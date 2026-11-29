@@ -8,8 +8,9 @@ source carries; set it to the new number with the release's section.
 
 ## v1.0.2 — 2026-11-29
 
-- Rackward behaves as it did in v1.0.1. The example addresses in the docs, on the Media setup form and in the recorded
-  test data have been renumbered.
+- Fixed: Showcase refused every picture when a device or guest was named like something the pictures write themselves,
+  such as `rackward` (the Proxmox helper's default container name), `uptime` or `services`.
+- The example addresses in the docs, on the Media setup form and in the recorded test data have been renumbered.
 - For contributors: the fixture scrubber now refuses anything in a recording that nobody has read and approved
   ([decision 0043](docs/decisions/0043-fixtures-refuse-by-default.md)).
 

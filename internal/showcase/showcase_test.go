@@ -1,6 +1,8 @@
 package showcase
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -243,3 +245,50 @@ func TestPage(t *testing.T) {
 }
 
 var testTime = time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+
+// A device may be named like something every picture writes itself: the
+// product ("rackward" is the Proxmox helper's default container name), a label
+// or a word of the markup. That isn't the name showing.
+func TestGuardIgnoresTheImagesOwnWords(t *testing.T) {
+	// A lab whose pictures hold no words of its own: no models, no title, fake names.
+	ds := []Device{
+		{ID: "a", Kind: "switch", IP: "172.16.1.2", Status: "up", X: 0, Y: 0, Placed: true},
+		{ID: "b", Kind: "server", IP: "172.16.1.20", Status: "down", Guests: 3, Running: 2, X: 300, Y: 200, Placed: true},
+	}
+	sc := NewScrubber(true, false, ds)
+	up, watts := 99.95, 180.0
+	var images []byte
+	for _, o := range []Options{{Scrub: true, Addresses: true}, {Scrub: true, Dark: true}} {
+		images = append(images, MapSVG(Map{Devices: ds, Links: []Link{{A: "a", B: "b", Source: "fdb", SpeedMbps: 10000},
+			{A: "a", B: "b", Source: "manual", Down: true}}}, sc, o)...)
+		images = append(images, CardSVG(Stats{Devices: 2, Guests: 3, Services: 4, Links: 2, FastLinks: 1, Uptime: &up, Watts: &watts}, o)...)
+		images = append(images, RackSVG(Rack{Index: 1, Units: 6, Width: 19, Items: []RackItem{
+			{Kind: "switch", DeviceID: "a", Position: 1, Height: 1}, {Kind: "patch", Position: 2, Height: 1}}}, sc, o)...)
+	}
+	said := regexp.MustCompile(`[a-z]+…`).ReplaceAllString(strings.ToLower(string(images)), "") // cut-off words aren't words
+	words := regexp.MustCompile(`[a-z]{3,}(?:-[a-z]{2,})*`).FindAllString(said, -1)
+	slices.Sort(words)
+	if words = slices.Compact(words); len(words) < 30 || !slices.Contains(words, "rackward") {
+		t.Fatalf("the images say too little to prove anything: %v", words)
+	}
+	for _, name := range append(words, "Rackward") {
+		g := NewGuard(Secrets{Words: []string{name}}, Allowed(ds), sc.FakeIPs())
+		if leaks := g.Check(images); len(leaks) > 0 {
+			t.Errorf("a device named %q blocks the pictures: %v", name, leaks)
+		}
+	}
+	// Names that only contain such a word, or are part of one, are still found.
+	for name, shown := range map[string]string{
+		"rackward-jane":  "<text>rackward-jane</text>",
+		"janes-network":  "<text>janes-network</text>",
+		"connect":        "<text>connect</text>", // part of "connections"
+		"jane.rackward":  "<title>jane.rackward</title>",
+		"Jane's uptime":  "<text>Jane&#39;s uptime</text>",
+		"my power draws": "<text>my power draws</text>",
+	} {
+		g := NewGuard(Secrets{Words: []string{name}}, nil, nil)
+		if leaks := g.Check([]byte(shown)); len(leaks) == 0 {
+			t.Errorf("%q shown but not found", name)
+		}
+	}
+}

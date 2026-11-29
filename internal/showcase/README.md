@@ -11,5 +11,7 @@ Pictures of the lab to show off, drawn as SVG on the server, and the public shar
 - `Guard` (`NewGuard(secrets, Allowed(devices), scrubber.FakeIPs())`): `Check` lists every known name, hostname, domain
   (and its registrable part), serial, MAC (any spelling), real IP, any MAC-shaped string and any IPv4 the scrubber didn't
   hand out, in the raw and entity-decoded text, case-insensitive, names also hex-encoded; short names as whole words.
-  Product words (vendors, models, kinds, rack item kinds) and already-generic names (`server-01`) aren't secrets.
+  Product words (vendors, models, kinds, rack item kinds), already-generic names (`server-01`) and the pictures'
+  own words (`rackward`, `uptime`, their markup) aren't secrets; a name that is only part of such a word is found
+  as a whole word.
 - `Page` + `PageCSP`: the share page (inline SVGs, a download link each, no script; its one style allowed by hash).

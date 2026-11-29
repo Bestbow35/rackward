@@ -43,8 +43,18 @@ var localTLDs = map[string]bool{"local": true, "lan": true, "home": true, "inter
 
 var reDigits = regexp.MustCompile(`^\d+$`)
 
+// ownWords are what the pictures write themselves: the product's name, their
+// labels and their markup. A device named like one of them (the Proxmox helper
+// names its container "rackward") is not showing through.
+var ownWords = strings.Fields(`rackward made with network map homelab devices connections guests running vms and containers
+	services uptime days power draw cables faster used rack patch panel
+	svg xmlns http www org width height viewbox rect circle line path text title role img aria label aria-label
+	fill stroke stroke-width stroke-dasharray text-anchor anchor middle end
+	font font-family font-size font-weight system system-ui apple apple-system segoe roboto helvetica arial sans serif sans-serif`)
+
 // NewGuard builds a guard over sec. allow are words that identify nothing
-// (vendors, models, kinds): a device named after its model isn't a secret.
+// (vendors, models, kinds): a device named after its model isn't a secret,
+// and neither is one named like the pictures' own words.
 // fakes are the scrubber's addresses, the only IPv4 addresses an image may hold.
 func NewGuard(sec Secrets, allow []string, fakes []string) *Guard {
 	g := &Guard{realIP: map[string]bool{}, fakeIP: map[string]bool{}}
@@ -58,6 +68,22 @@ func NewGuard(sec Secrets, allow []string, fakes []string) *Guard {
 	for _, t := range rackKindTitle {
 		ok[strings.ToLower(t)] = true
 	}
+	for _, w := range ownWords {
+		ok[w] = true
+	}
+	for _, c := range ownColors() {
+		ok[c] = true
+	}
+	// within: s is a piece of a word that identifies nothing ("connect" of
+	// "connections"), so only s as a word of its own shows it.
+	within := func(s string) bool {
+		for w := range ok {
+			if strings.Contains(w, s) {
+				return true
+			}
+		}
+		return false
+	}
 	seen := map[string]bool{}
 	add := func(what, s string) {
 		s = strings.ToLower(strings.TrimSpace(s))
@@ -66,7 +92,7 @@ func NewGuard(sec Secrets, allow []string, fakes []string) *Guard {
 		}
 		seen[s] = true
 		n := needle{what: what, s: s}
-		if len(s) <= 4 {
+		if len(s) <= 4 || within(s) {
 			n.re = regexp.MustCompile(`(?i)(^|[^\pL\pN])` + regexp.QuoteMeta(s) + `($|[^\pL\pN])`)
 		}
 		g.words = append(g.words, n)
@@ -188,6 +214,20 @@ func (g *Guard) Check(b []byte) []string {
 	}
 	slices.Sort(found)
 	return slices.Compact(found)
+}
+
+// ownColors are the pictures' colours, without the "#".
+func ownColors() []string {
+	var out []string
+	for _, p := range []palette{light, dark} {
+		for _, c := range []string{p.bg, p.card, p.border, p.text, p.muted, p.edge, p.up, p.down, p.warn, p.accent, p.rail, p.empty} {
+			out = append(out, strings.TrimPrefix(c, "#"))
+		}
+	}
+	for _, c := range rackKindColor {
+		out = append(out, strings.TrimPrefix(c, "#"))
+	}
+	return out
 }
 
 // Allowed are the product words of devices: vendors, models, kinds. A
