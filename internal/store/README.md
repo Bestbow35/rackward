@@ -77,7 +77,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   (`SaveWebIdent`; `KeepIcon` leaves the icon of a failed read; `PruneWebIdents`), read by `WebIdents` (no bytes) and
   `WebIcon`. `home_tile` (the user's name, category, hidden NULL|0|1, pinned, position; and links, `manual = 1`,
   `link:<n>`, http(s) URL only) written **only** by the API (`SetHomeTile`, `AddHomeLink`, `SetHomeOrder`,
-  `DeleteHomeTile`); discovery never touches it. `ui_setting` (key/value: `default_page`).
+  `DeleteHomeTile`); discovery never touches it. `ui_setting` (key/value: `default_page`, `nav`).
 - Routes (M11, migration `00019`, decision 0025): `route` (source, proxy, name, host, path, backend, tls, enabled,
   device_id of the proxy) rewritten whole by `SaveCycle` from `State.Routes`, read back by `LoadState`. Certificates are
   `health` rows of kind `cert` (not_before / not_after in `detail`).
@@ -134,3 +134,6 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   parts = the drawn SVGs as JSON, created / updated, optional expiry, creator, views, last viewed). Written **only** by the
   API (`AddShare`, `SetShareParts` (refresh), `DeleteShare` (revoke), `ShareViewed`); `ShareByToken` loads the images,
   `Shares` / `ShareByID` don't. The token is stored as is so the owner can copy the link again: what it opens is scrubbed.
+- Account (`account.go`, migrations `00020` + `00035`, decisions 0027 + 0044): `admin_account`, one row: username,
+  bcrypt hash, `recovery_hash` (SHA-256 of the recovery code) and `replaces_config` (the config hash it stands in
+  for). Written only by the API; `DeleteAccount` is `rackward reset-login`.

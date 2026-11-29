@@ -137,6 +137,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/logout", s.auth.handleLogout)
 	mux.HandleFunc("POST /api/setup", s.auth.handleSetup)
 	mux.HandleFunc("POST /api/account/password", s.auth.handlePassword)
+	mux.HandleFunc("POST /api/account/recovery", s.auth.handleRecovery)
+	mux.HandleFunc("POST /api/account/reset", s.auth.handleReset)
 
 	api := func(pattern string, h http.HandlerFunc) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -184,6 +186,7 @@ func New(d Deps) http.Handler {
 	api("PUT /api/assets/settings", s.putAssetSettings)
 	api("PUT /api/assets/{id}", s.putAsset)
 	api("DELETE /api/assets/{id}", s.deleteAsset)
+	api("GET /api/portmap", s.portMap)
 	api("GET /api/labels/options", s.labelOptions)
 	api("POST /api/labels", s.labelLayout)
 	api("POST /api/labels.pdf", s.labelPDF)

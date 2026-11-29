@@ -1,7 +1,8 @@
 // The map's side panel for one device: who it is, its live front panel (for
 // anything with ports), its facts, its connections, guests and recent changes.
 import { useEffect, useState } from "react";
-import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type TopoNode } from "./api";
+import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type TopoNode, type WirelessLink } from "./api";
+import { bandText, rateText, signalColor, wifiText } from "./wifi";
 import { ManualDeviceActions, RemoveCableButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
 import { timeAgo } from "./time";
@@ -50,6 +51,47 @@ function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: 
         {l.source === "manual" && <RemoveCableButton id={l.id} onDone={onChanged} />}
       </span>
     </li>
+  );
+}
+
+/** An access point's Wi-Fi devices; one on the map can be picked. */
+function OnThisAP({ clients, onMap, onSelect }: { clients: WirelessLink[]; onMap: TopoNode[]; onSelect: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const here = new Set(onMap.map((n) => n.id));
+  // Those on the map first.
+  const sorted = [...clients].sort((a, b) => Number(here.has(b.device_id)) - Number(here.has(a.device_id)));
+  const shown = all ? sorted : sorted.slice(0, 8);
+  return (
+    <section className="sp-sec">
+      <h3>
+        On Wi-Fi here <span className="count">{clients.length}</span>
+      </h3>
+      <ul className="sp-wifi">
+        {shown.map((w) => (
+          <li key={w.device_id} title={wifiText(w)}>
+            <span className="wifi-dot" style={{ background: signalColor(w.quality) }} aria-hidden="true" />
+            <span className="name">
+              {here.has(w.device_id) ? (
+                <button className="linklike" onClick={() => onSelect(w.device_id)}>
+                  {w.device_name}
+                </button>
+              ) : (
+                <a href={href({ page: "device", id: w.device_id })}>{w.device_name}</a>
+              )}
+            </span>
+            <span className="muted small">
+              {w.band ? `${w.band} GHz · ` : ""}
+              {w.signal_dbm} dBm
+            </span>
+          </li>
+        ))}
+      </ul>
+      {clients.length > 8 && (
+        <button className="linklike small" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${clients.length}`}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -148,6 +190,8 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     (a, b) => (a.local.label || "~").localeCompare(b.local.label || "~", undefined, { numeric: true }) || a.remote_name.localeCompare(b.remote_name),
   );
   const down = links.filter((l) => l.status === "down").length;
+  const wifi = d.wireless.find((w) => w.device_id === d.id);
+  const clients = d.wireless.filter((w) => w.ap_id === d.id);
 
   return (
     <aside className="panel" aria-label={`${d.name} details`}>
@@ -221,19 +265,46 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
 
       <section className="sp-sec">
         <h3>
-          Connections <span className="count">{links.length}</span>
+          Connections <span className="count">{links.length + (wifi ? 1 : 0)}</span>
           {down > 0 && <span className="count bad">{down} down</span>}
         </h3>
-        {links.length === 0 ? (
+        {links.length === 0 && !wifi ? (
           <p className="muted">No cables known. Use “Add cable…” for one discovery can't see.</p>
         ) : (
           <ul className="sp-links">
+            {wifi && (
+              <li className="sp-link on-wifi" style={{ ["--lc" as string]: signalColor(wifi.quality) }}>
+                <span className="sp-port">
+                  <Icon name="wifi" size={13} /> Wi-Fi
+                </span>
+                <span className="sp-wire" aria-hidden="true" />
+                <span className="sp-remote">
+                  <button className="linklike" onClick={() => onSelect(wifi.ap_id)}>
+                    {wifi.ap_name}
+                  </button>
+                  <span className="sp-remote-port">
+                    {bandText(wifi)}
+                    {wifi.channel ? ` · channel ${wifi.channel}` : ""}
+                  </span>
+                </span>
+                <span className="sp-meta">
+                  <span className="sp-speed" title={rateText(wifi) || undefined}>
+                    {wifi.signal_dbm} dBm
+                  </span>
+                  <span className="src" title={`Signal as ${wifi.ap_name} hears it, from ${wifi.source}`}>
+                    {wifi.quality}
+                  </span>
+                </span>
+              </li>
+            )}
             {links.map((l) => (
               <Connection key={l.id} l={l} onSelect={onSelect} onChanged={changed} />
             ))}
           </ul>
         )}
       </section>
+
+      {clients.length > 0 && <OnThisAP clients={clients} onMap={nodes} onSelect={onSelect} />}
 
       <ImpactSection deviceId={d.id} refresh={`${version}-${d.last_seen}`} />
 

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, HttpError, type AlertDTO, type AlertList, type AlertRuleDTO, type IncidentDTO, type NotificationDTO } from "./api";
 import { KIND_TEXT, RuleForm, RulePresets, TargetPicker } from "./AlertSetup";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -87,15 +87,17 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
     <div className="page">
       <PageBar stream={stream} current="alerts" />
       <main className="page-body">
-        <header className="dev-head">
-          <h1>Alerts</h1>
-          {list && (
-            <span className="muted">
-              {list.open > 0 ? <span className="bad">{list.open} open</span> : "nothing open"}
-              {" · "}one message per root cause
-            </span>
-          )}
-        </header>
+        <PageHeader
+          title="Alerts"
+          sub={
+            list && (
+              <>
+                {list.open > 0 ? <span className="bad">{list.open} open</span> : "nothing open"}
+                {" · "}one message per root cause
+              </>
+            )
+          }
+        />
         {err && <p className="error">{err}</p>}
 
         {list && <HowItWorks list={list} open={!configured(list)} />}

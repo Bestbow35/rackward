@@ -4,7 +4,7 @@
 // and the latest version changes.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type UpdateItem, type UpdateStatus, type UpdatesReport, type Vuln } from "./api";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -99,11 +99,11 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar stream={stream} current="updates" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Updates</h1>
-            {rep && rep.items.length > 0 && (
-              <div className="muted dev-head-sub">
+        <PageHeader
+          title="Updates"
+          sub={
+            rep && rep.items.length > 0 && (
+              <>
                 {rep.summary.outdated > 0 ? (
                   <span className="warn-text">
                     {rep.summary.outdated} need{rep.summary.outdated === 1 ? "s" : ""} updating
@@ -119,25 +119,24 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 )}
                 {rep.summary.unknown > 0 && <> · {rep.summary.unknown} not known</>}
                 {rep.online && rep.last_checked && <> · looked up {timeAgo(rep.last_checked)}</>}
-              </div>
-            )}
-          </div>
-          <div className="dev-head-actions">
-            {rep?.online && rep.can_check && (
-              <button onClick={checkNow} disabled={busy || rep.checking}>
-                {rep.checking ? "Looking up…" : "Check now"}
-              </button>
-            )}
-            <span className="seg" role="group" aria-label="Show">
-              <button aria-pressed={show === "problems"} onClick={() => setShow("problems")}>
-                Needs a look
-              </button>
-              <button aria-pressed={show === "all"} onClick={() => setShow("all")}>
-                All
-              </button>
-            </span>
-          </div>
-        </header>
+              </>
+            )
+          }
+        >
+          {rep?.online && rep.can_check && (
+            <button onClick={checkNow} disabled={busy || rep.checking}>
+              {rep.checking ? "Looking up…" : "Check now"}
+            </button>
+          )}
+          <span className="seg" role="group" aria-label="Show">
+            <button aria-pressed={show === "problems"} onClick={() => setShow("problems")}>
+              Needs a look
+            </button>
+            <button aria-pressed={show === "all"} onClick={() => setShow("all")}>
+              All
+            </button>
+          </span>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
 
         {rep && (

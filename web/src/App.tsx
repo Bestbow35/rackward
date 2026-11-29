@@ -1,6 +1,6 @@
 import { Component, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
-import { api, HttpError, type Session } from "./api";
+import { api, HttpError, type AccountResult, type Session, type UISettings } from "./api";
 import { Topology } from "./Topology";
 import { DevicePage } from "./DevicePage";
 import { ModelsPage } from "./ModelsPage";
@@ -30,7 +30,11 @@ import { Shell } from "./Shell";
 import { GettingStarted } from "./GettingStarted";
 import { AccountPage } from "./AccountPage";
 import { Logo } from "./Icons";
-import { navigate, useRoute } from "./route";
+import { navigate, useRoute, type Route } from "./route";
+import { SettingsPage } from "./SettingsPage";
+import { RecoveryCode } from "./RecoveryCode";
+import { NoRecoveryCode, ResetPassword } from "./ResetPassword";
+import { UIProvider, useUI } from "./uiSettings";
 
 function LoginBrand() {
   return (
@@ -44,11 +48,30 @@ function LoginBrand() {
   );
 }
 
+const signedIn = ({ recovery_code: _, ...s }: AccountResult): Session => s;
+
+/** After setup or a reset: the new recovery code, then into the app. */
+function NewCode({ result, onDone }: { result: AccountResult; onDone: (s: Session) => void }) {
+  return (
+    <div className="login">
+      <LoginBrand />
+      <RecoveryCode
+        username={result.user ?? ""}
+        code={result.recovery_code!}
+        done="I've saved it, continue"
+        onDone={() => onDone(signedIn(result))}
+      />
+    </div>
+  );
+}
+
 function Login({ session, onDone }: { session: Session; onDone: (s: Session) => void }) {
   const [user, setUser] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [reset, setReset] = useState<AccountResult | null>(null);
 
   if (session.mode === "proxy") {
     return (
@@ -60,6 +83,44 @@ function Login({ session, onDone }: { session: Session; onDone: (s: Session) => 
     );
   }
   if (session.setup) return <CreateAccount onDone={onDone} />;
+  if (reset) return <NewCode result={reset} onDone={onDone} />;
+
+  const back = (
+    <button type="button" onClick={() => setForgot(false)}>
+      Back to log in
+    </button>
+  );
+  if (forgot) {
+    return (
+      <div className="login">
+        <LoginBrand />
+        <h2 className="login-title">Reset your password</h2>
+        {session.recovery ? (
+          <>
+            <ResetPassword username={user} onReset={(r) => (r.recovery_code ? setReset(r) : onDone(signedIn(r)))}>
+              {back}
+            </ResetPassword>
+            <details className="small">
+              <summary>No recovery code either?</summary>
+              <NoRecoveryCode />
+            </details>
+          </>
+        ) : (
+          <>
+            <p className="small">
+              This account has no recovery code, so the password can't be reset from here. Once you're back in, make one on the
+              Account page: then this page can reset it.
+            </p>
+            <NoRecoveryCode />
+            <p className="muted small">
+              If the password is set in <code>config.yaml</code>, change it there instead (<code>rackward hash-password</code>).
+            </p>
+            {back}
+          </>
+        )}
+      </div>
+    );
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -86,9 +147,9 @@ function Login({ session, onDone }: { session: Session; onDone: (s: Session) => 
       <button type="submit" className="primary" disabled={busy || pw === ""}>
         {busy ? "Logging in…" : "Log in"}
       </button>
-      <p className="muted small login-foot">
-        Forgot it? On the Rackward host run <code>rackward reset-login</code>, restart Rackward and create a new account.
-      </p>
+      <button type="button" className="linklike login-foot" onClick={() => (setForgot(true), setErr(""))}>
+        Forgot your password?
+      </button>
     </form>
   );
 }
@@ -100,15 +161,20 @@ function CreateAccount({ onDone }: { onDone: (s: Session) => void }) {
   const [pw2, setPw2] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState<AccountResult | null>(null);
   const short = pw !== "" && pw.length < 8;
   const differ = pw2 !== "" && pw !== pw2;
+
+  if (made) return <NewCode result={made} onDone={onDone} />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
     try {
-      onDone(await api.setup(user.trim(), pw, pw2));
+      const r = await api.setup(user.trim(), pw, pw2);
+      if (r.recovery_code) setMade(r);
+      else onDone(signedIn(r));
     } catch (x) {
       setErr(x instanceof HttpError ? x.message : "Could not reach the server.");
     } finally {
@@ -167,7 +233,7 @@ class PageBoundary extends Component<{ page: string; children: ReactNode }, { er
       <main className="page-body">
         <section className="card crash">
           <h3>This page hit a problem</h3>
-          <p className="muted">The rest of Rackward still works: pick another page in the sidebar, or try this one again.</p>
+          <p className="muted">The rest of Rackward still works: pick another page in the sidebar or under Settings, or try this one again.</p>
           <pre className="al-body">{this.state.error.message}</pre>
           <button className="primary" onClick={() => this.setState({ error: null })}>
             Try again
@@ -182,8 +248,8 @@ export function App() {
   const route = useRoute();
   const [session, setSession] = useState<Session | null>(null);
   const [err, setErr] = useState("");
-  // The page #/ opens (M10): the map until the user picks the start page.
-  const [defaultPage, setDefaultPage] = useState<"map" | "home" | null>(null);
+  // The start page and the sidebar's pinned pages (decision 0044).
+  const [settings, setSettings] = useState<UISettings | null>(null);
   // A new install with no sources opens on Get started (decision 0027).
   const [fresh, setFresh] = useState<boolean | null>(null);
 
@@ -195,17 +261,20 @@ export function App() {
   }, []);
   useEffect(check, [check]);
   const authed = !!session?.authenticated;
+  const demo = !!session?.demo;
   useEffect(() => {
-    if (!authed) return;
+    // Signed out: read them again next time, they may have changed elsewhere.
+    if (!authed) return setSettings(null);
     api
       .settings()
-      .then((s) => setDefaultPage(s.default_page === "home" ? "home" : "map"))
-      .catch(() => setDefaultPage("map"));
+      .then(setSettings)
+      .catch(() => setSettings({ default_page: "map", nav: null }));
+    if (demo) return setFresh(false); // the demo's sources are built in
     api
       .sources()
       .then((r) => setFresh(r.sources.length === 0))
-      .catch(() => setFresh(false)); // the demo's sources are built in
-  }, [authed]);
+      .catch(() => setFresh(false));
+  }, [authed, demo]);
 
   // Land a new install on Get started, with its address (so the sidebar marks it).
   useEffect(() => {
@@ -223,22 +292,45 @@ export function App() {
   }
   if (!session) return null;
   if (!session.authenticated) return <Login session={session} onDone={setSession} />;
-  if (!defaultPage || fresh === null) return null;
-  const which = route.page === "root" ? (fresh ? "start" : defaultPage) : route.page;
+  if (!settings || fresh === null) return null;
+  return (
+    <UIProvider initial={settings} onLoggedOut={check}>
+      <Pages route={route} session={session} fresh={fresh} onSession={setSession} onLoggedOut={check} />
+    </UIProvider>
+  );
+}
+
+function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: {
+  route: Route;
+  session: Session;
+  fresh: boolean;
+  onSession: (s: Session) => void;
+  onLoggedOut: () => void;
+}) {
+  const { startPage } = useUI();
+  // #/ shows the start page as chosen when you got there: its address stays #/,
+  // so changing the choice there doesn't move the page being looked at.
+  const [home, setHome] = useState(startPage);
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
+    if (asked.page === "root") setHome(startPage);
+  }
+  const route: Route = asked.page === "root" ? ({ page: fresh ? "start" : home } as Route) : asked;
   let page;
-  if (which === "start") page = <GettingStarted onLoggedOut={check} />;
-  else if (which === "account") page = <AccountPage session={session} onChanged={setSession} />;
-  else if (which === "home")
-    page = <HomePage defaultPage={defaultPage} onDefaultPage={setDefaultPage} onLoggedOut={check} />;
-  else if (which === "domains") page = <DomainsPage onLoggedOut={check} />;
+  if (route.page === "start") page = <GettingStarted demo={!!session.demo} onLoggedOut={check} />;
+  else if (route.page === "account") page = <AccountPage session={session} onChanged={onSession} />;
+  else if (route.page === "settings") page = <SettingsPage session={session} onLoggedOut={check} />;
+  else if (route.page === "home") page = <HomePage onLoggedOut={check} />;
+  else if (route.page === "domains") page = <DomainsPage onLoggedOut={check} />;
   else if (route.page === "device") page = <DevicePage id={route.id} port={route.port} onLoggedOut={check} />;
   else if (route.page === "models") page = <ModelsPage onLoggedOut={check} />;
   else if (route.page === "racks") page = <RacksPage onLoggedOut={check} />;
   else if (route.page === "floors") page = <FloorsPage floorId={route.id} itemId={route.item} onLoggedOut={check} />;
   else if (route.page === "services") page = <ServicesPage open={route.id} onLoggedOut={check} />;
   else if (route.page === "alerts") page = <AlertsPage open={route.id} onLoggedOut={check} />;
-  else if (route.page === "media") page = <MediaPage open={route.id} onLoggedOut={check} />;
-  else if (route.page === "sources") page = <SourcesPage add={route.add} onLoggedOut={check} />;
+  else if (route.page === "media") page = <MediaPage open={route.id} demo={!!session.demo} onLoggedOut={check} />;
+  else if (route.page === "sources") page = <SourcesPage add={route.add} demo={!!session.demo} onLoggedOut={check} />;
   else if (route.page === "health") page = <HealthPage onLoggedOut={check} />;
   else if (route.page === "exposure") page = <ExposurePage onLoggedOut={check} />;
   else if (route.page === "backups") page = <BackupsPage onLoggedOut={check} />;
@@ -259,9 +351,10 @@ export function App() {
         <Topology onLoggedOut={check} />
       </ReactFlowProvider>
     );
+  const shown = route.page === "root" ? "map" : route.page;
   return (
-    <Shell route={route} session={session} defaultPage={defaultPage} onLoggedOut={check}>
-      <PageBoundary page={which}>{page}</PageBoundary>
+    <Shell route={asked} page={shown} session={session} onLoggedOut={check}>
+      <PageBoundary page={shown}>{page}</PageBoundary>
       <WhatsNew />
     </Shell>
   );

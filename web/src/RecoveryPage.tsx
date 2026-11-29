@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, HttpError, type DRDoc, type DRGap } from "./api";
 import { Icon } from "./Icons";
 import { Markdown } from "./markdown";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 
 const gapText: Record<DRGap["kind"], string> = {
@@ -35,28 +35,26 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar current="recovery" />
       <main className="page-body">
-        <header className="dev-head no-print">
-          <div className="dev-head-text">
-            <h1>Recovery plan</h1>
-            <div className="muted dev-head-sub">
-              {doc
-                ? `${doc.devices} devices, ${doc.guests} guests, ${doc.services} services · ${doc.documented} of ${doc.devices} devices documented · built ${new Date(doc.generated_at).toLocaleString()}`
-                : "Boot order, credentials locations, runbooks and backups for when the lab is down."}
-            </div>
-          </div>
-          <div className="dev-head-actions">
-            <button onClick={load}>
-              <Icon name="refresh" size={16} /> Rebuild
-            </button>
-            <a className="button" href="/api/dr.md" download>
-              <Icon name="download" size={16} /> Markdown
-            </a>
-            <a className="button primary" href="/api/dr.pdf" download>
-              <Icon name="download" size={16} /> PDF
-            </a>
-            <button onClick={() => window.print()}>Print</button>
-          </div>
-        </header>
+        <PageHeader
+          title="Recovery plan"
+          sub={
+            doc
+              ? `${doc.devices} devices, ${doc.guests} guests, ${doc.services} services · ${doc.documented} of ${doc.devices} devices documented · built ${new Date(doc.generated_at).toLocaleString()}`
+              : "Boot order, credentials locations, runbooks and backups for when the lab is down."
+          }
+          className="no-print"
+        >
+          <button onClick={load}>
+            <Icon name="refresh" size={16} /> Rebuild
+          </button>
+          <a className="button" href="/api/dr.md" download>
+            <Icon name="download" size={16} /> Markdown
+          </a>
+          <a className="button primary" href="/api/dr.pdf" download>
+            <Icon name="download" size={16} /> PDF
+          </a>
+          <button onClick={() => window.print()}>Print</button>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         <div className="callout no-print">
           <Icon name="lifebuoy" />

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/Bestbow35/rackward/internal/store"
 )
 
 func TestVersionAndUsage(t *testing.T) {
@@ -190,6 +193,29 @@ func TestServeWithoutPasswordAsksForAccount(t *testing.T) {
 	if code := run(context.Background(), []string{"reset-login", "-config", cfg}, &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "removed") {
 		t.Errorf("reset-login: exit %d, %q %q", code, out.String(), errb.String())
+	}
+
+	// With a password in the config there's nothing to remove here, unless it
+	// was changed in the app (decision 0044): then the config's applies again.
+	t.Setenv("RACKWARD_SERVER_ADMIN_PASSWORD_HASH", "$2a$10$abcdefghijklmnopqrstuuVwK1yZ8c2m0Yb6uQ3n5f7h9j1l3n5pa")
+	errb.Reset()
+	if code := run(context.Background(), []string{"reset-login", "-config", cfg}, &out, &errb); code != 1 ||
+		!strings.Contains(errb.String(), "config") {
+		t.Errorf("reset-login with a config password: exit %d, %q", code, errb.String())
+	}
+	st, err := store.Open(context.Background(), filepath.Join(dir, "p.db"), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = st.CreateAccount(context.Background(), store.Account{Username: "admin", PasswordHash: "h", ReplacesConfig: "c"})
+	_ = st.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run(context.Background(), []string{"reset-login", "-config", cfg}, &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "applies again") {
+		t.Errorf("reset-login over a replaced password: exit %d, %q %q", code, out.String(), errb.String())
 	}
 }
 

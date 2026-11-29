@@ -132,7 +132,7 @@ func TestHomeAPI(t *testing.T) {
 	}
 
 	// Default page.
-	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/settings", `{"default_page":"racks"}`); resp.StatusCode != 400 {
+	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/settings", `{"default_page":"account"}`); resp.StatusCode != 400 {
 		t.Errorf("bad page: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/settings", `{"default_page":"home"}`); resp.StatusCode != 204 {

@@ -3,7 +3,8 @@
 // opens the device page's picker.
 import { useCallback, useEffect, useState } from "react";
 import { api, HttpError, type FaceplateRow } from "./api";
-import { PageBar } from "./Shell";
+import { PortMapMenu } from "./PortMapExport";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 
 const layoutName: Record<string, string> = {
@@ -38,12 +39,12 @@ export function ModelsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar current="models" />
       <main className="page-body">
-        <header className="dev-head">
-          <h1>Models and faceplates</h1>
-          <span className="muted">
-            {rows ? `${rows.length} devices, ${unmatched} with ports and a model not in the catalog` : ""}
-          </span>
-        </header>
+        <PageHeader
+          title="Models and faceplates"
+          sub={rows ? `${rows.length} devices, ${unmatched} with ports and a model not in the catalog` : ""}
+        >
+          <PortMapMenu />
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         <section className="card">
           <p className="muted small">

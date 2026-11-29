@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, HttpError, money, type Asset, type AssetDevice, type AssetInput, type AssetStatus, type AssetsReport, type DateState } from "./api";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 
 export const statusText: Record<AssetStatus, string> = { in_use: "In use", spare: "Spare", retired: "Retired" };
@@ -398,24 +398,21 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
     <div className="page">
       <PageBar current="assets" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Assets</h1>
-            <div className="muted dev-head-sub">
-              {rep
-                ? `${rep.items.length} records · ${tot!.owned.units} things owned · warnings ${rep.warranty_window_days} days before a warranty ends`
-                : "Purchases, warranties, end of life, where things are and what's in the spare-parts bins."}
-            </div>
-          </div>
-          <div className="dev-head-actions">
-            <a className="button" href={href({ page: "labels" })}>
-              <Icon name="tag" size={16} /> Labels
-            </a>
-            <button className="primary" onClick={() => navigate({ page: "assets", device: "" })}>
-              <Icon name="plus" size={16} /> Add asset
-            </button>
-          </div>
-        </header>
+        <PageHeader
+          title="Assets"
+          sub={
+            rep
+              ? `${rep.items.length} records · ${tot!.owned.units} things owned · warnings ${rep.warranty_window_days} days before a warranty ends`
+              : "Purchases, warranties, end of life, where things are and what's in the spare-parts bins."
+          }
+        >
+          <a className="button" href={href({ page: "labels" })}>
+            <Icon name="tag" size={16} /> Labels
+          </a>
+          <button className="primary" onClick={() => navigate({ page: "assets", device: "" })}>
+            <Icon name="plus" size={16} /> Add asset
+          </button>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         {!rep && !err && <p className="muted">Loading…</p>}
         {rep && tot && (

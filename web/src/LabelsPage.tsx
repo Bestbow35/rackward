@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, labelsPDF, type Label, type LabelOptions, type LabelRequest, type QRMode } from "./api";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 
 type Kind = "devices" | "cables" | "ports";
@@ -241,17 +241,14 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
     <div className="page">
       <PageBar current="labels" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Labels</h1>
-            <div className="muted dev-head-sub">Devices with a QR code to their page, both ends of a cable, ports. Brother and Dymo sizes, or a sheet.</div>
-          </div>
-          <div className="dev-head-actions">
-            <button className="primary" onClick={download} disabled={count === 0 || busy || !!lerr}>
-              <Icon name="download" size={16} /> PDF{count > 0 && ` (${count})`}
-            </button>
-          </div>
-        </header>
+        <PageHeader
+          title="Labels"
+          sub="Devices with a QR code to their page, both ends of a cable, ports. Brother and Dymo sizes, or a sheet."
+        >
+          <button className="primary" onClick={download} disabled={count === 0 || busy || !!lerr}>
+            <Icon name="download" size={16} /> PDF{count > 0 && ` (${count})`}
+          </button>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         {!opt && !err && <p className="muted">Loading…</p>}
         {opt && (

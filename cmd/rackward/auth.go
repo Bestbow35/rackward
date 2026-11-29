@@ -106,9 +106,11 @@ func readPassword(stdin *os.File, stderr io.Writer) ([]byte, error) {
 	return a, nil
 }
 
-// resetLogin deletes the admin account made in the app (decision 0027), so the
-// next visit to the UI asks for a new one. For a forgotten password; restart
-// the server afterwards (it keeps the account it read in memory).
+// resetLogin deletes the admin account kept in the database, for a forgotten
+// password with no recovery code. Without a password in the config, the next
+// visit to the UI asks for a new account (decision 0027); with one, the config
+// password applies again (decision 0044). Restart the server afterwards: it
+// keeps the account it read in memory.
 func resetLogin(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("reset-login", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -120,23 +122,26 @@ func resetLogin(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if !ok {
 		return 1
 	}
-	if cfg.Server.AdminPasswordHash != "" {
-		fmt.Fprintln(stderr, "rackward reset-login: the password is set in the config (server.admin_password_hash /"+
-			" RACKWARD_SERVER_ADMIN_PASSWORD_HASH); remove it there to create an account in the app instead")
-		return 1
-	}
 	st, err := store.Open(ctx, cfg.Storage.Path, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "rackward reset-login: %v\n", err)
 		return 1
 	}
 	defer func() { _ = st.Close() }()
+	fromConfig := cfg.Server.AdminPasswordHash != ""
 	switch err := st.DeleteAccount(ctx); {
+	case errors.Is(err, store.ErrNotFound) && fromConfig:
+		fmt.Fprintln(stderr, "rackward reset-login: the password is set in the config (server.admin_password_hash /"+
+			" RACKWARD_SERVER_ADMIN_PASSWORD_HASH): change it there (rackward hash-password makes a new one)")
+		return 1
 	case errors.Is(err, store.ErrNotFound):
 		fmt.Fprintln(stdout, "No admin account to reset: the next visit to the web page creates one.")
 	case err != nil:
 		fmt.Fprintf(stderr, "rackward reset-login: %v\n", err)
 		return 1
+	case fromConfig:
+		fmt.Fprintln(stdout, "The password set in the app was removed. Restart Rackward (systemctl restart rackward): "+
+			"the password in the config applies again.")
 	default:
 		fmt.Fprintln(stdout, "Admin account removed. Restart Rackward (systemctl restart rackward), then open the web page to create a new one.")
 	}

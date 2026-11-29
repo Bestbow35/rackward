@@ -22,23 +22,26 @@ export interface Progress {
 
 export function progressOf(s: SetupState): Progress {
   const cat = (x: SourceInfo) => s.kinds.find((k) => k.kind === x.kind)?.category ?? "";
-  const network = s.sources.some((x) => cat(x) === "network");
-  const servers = s.sources.some((x) => cat(x) === "servers" || cat(x) === "storage");
-  const scanned = s.sources.some((x) => x.last_run?.ok);
+  // The demo's sources are built in, so those steps are done.
+  const network = s.demo || s.sources.some((x) => cat(x) === "network");
+  const servers = s.demo || s.sources.some((x) => cat(x) === "servers" || cat(x) === "storage");
+  const scanned = s.demo || s.sources.some((x) => x.last_run?.ok);
   const alerts = !!s.alerts && s.alerts.targets.length > 0 && s.alerts.rules.length > 0;
   const steps = [network, servers, scanned, alerts];
   return { network, servers, scanned, alerts, done: steps.filter(Boolean).length, total: steps.length };
 }
 
 /** Loads what the checklist needs. reload() refetches. */
-export function useSetupState(onLoggedOut?: () => void) {
+export function useSetupState(onLoggedOut?: () => void, demo = false) {
   const [state, setState] = useState<SetupState | null>(null);
   const reload = useCallback(() => {
     Promise.all([
-      api.sources().catch((e: unknown) => {
-        if (e instanceof HttpError && e.status === 401) throw e;
-        return null; // demo: sources are built in
-      }),
+      demo
+        ? null // the demo's sources are built in; asking answers 503
+        : api.sources().catch((e: unknown) => {
+            if (e instanceof HttpError && e.status === 401) throw e;
+            return null;
+          }),
       api.alerts(1).catch(() => null),
       api.mediaApps().catch(() => null),
     ])
@@ -48,13 +51,13 @@ export function useSetupState(onLoggedOut?: () => void) {
           kinds: src?.kinds ?? [],
           alerts,
           mediaApps: media?.apps.length ?? 0,
-          demo: src === null,
+          demo,
         }),
       )
       .catch((e: unknown) => {
         if (e instanceof HttpError && e.status === 401) onLoggedOut?.();
       });
-  }, [onLoggedOut]);
+  }, [onLoggedOut, demo]);
   useEffect(reload, [reload]);
   return { state, reload };
 }

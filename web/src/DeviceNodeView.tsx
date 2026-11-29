@@ -1,5 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import type { TopoNode } from "./api";
+import type { TopoNode, WirelessLink } from "./api";
+import { Icon } from "./Icons";
+import { bandText, signalColor, wifiText } from "./wifi";
 import { bmcKind, controllerKind, hostName } from "./bmc";
 import type { CardDetails, PoolBlock } from "./cardDetails";
 
@@ -7,6 +9,7 @@ export interface DeviceNodeData extends Record<string, unknown> {
   device: TopoNode;
   flash: boolean; // changed in a recent event
   cables?: number; // links touching it
+  wifi?: WirelessLink; // the access point it's on
   topSpeed?: number; // its fastest link that is up, Mb/s
   dim?: boolean; // not matching the map's search
   details?: CardDetails; // what's running on it, its pools and drives
@@ -195,14 +198,22 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
       </div>
     );
   }
-  if (compactKinds.has(d.kind)) {
+  if (compactKinds.has(d.kind) || d.wifi_only) {
     return (
-      <div className={`${cls} compact`} title={`${d.name} · ${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}`}>
+      <div
+        className={`${cls} compact`}
+        title={`${d.name} · ${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\nOn ${data.wifi.ap_name}: ${wifiText(data.wifi)}` : ""}`}
+      >
         {handles}
         <span className="node-icon">
           <KindIcon kind={d.kind} />
         </span>
         <span className="node-name">{d.name || d.mgmt_ip}</span>
+        {data.wifi && (
+          <span className="node-air" style={{ color: signalColor(data.wifi.quality) }} aria-label={`Wi-Fi, ${data.wifi.quality} signal`}>
+            <Icon name="wifi" size={13} />
+          </span>
+        )}
         <span className={`node-dot dot-${st}`} aria-label={statusText[st]} />
       </div>
     );
@@ -221,12 +232,21 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>
       </div>
       <div className="node-foot">
-        <span className="nf" title="Cables to this device">
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M3 6h10M3 10h10M6 3v3M10 3v3M6 10v3M10 10v3" />
-          </svg>
-          {data.cables ?? 0}
-        </span>
+        {/* A device that's only on Wi-Fi has no cable count to show. */}
+        {(!data.wifi || !!data.cables) && (
+          <span className="nf" title="Cables to this device">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 6h10M3 10h10M6 3v3M10 3v3M6 10v3M10 10v3" />
+            </svg>
+            {data.cables ?? 0}
+          </span>
+        )}
+        {data.wifi && (
+          <span className="nf wifi" style={{ color: signalColor(data.wifi.quality) }} title={`On ${data.wifi.ap_name}: ${wifiText(data.wifi)}`}>
+            <Icon name="wifi" size={12} />
+            {bandText(data.wifi)}
+          </span>
+        )}
         {(data.topSpeed ?? 0) > 0 && (
           <span className={`nf speed ${(data.topSpeed ?? 0) >= 10000 ? "fast" : ""}`} title="Fastest link that is up">
             {speedText(data.topSpeed!)}

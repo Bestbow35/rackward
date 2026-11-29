@@ -527,7 +527,7 @@ ul.plain li {
   overflow-y: auto;
   padding: 4px 10px;
 }
-.side-section + .side-section {
+.side-break {
   margin-top: 14px;
 }
 .side-title {
@@ -581,33 +581,192 @@ button.side-link:hover:not(:disabled),
 }
 .side-foot {
   border-top: 1px solid var(--side-line);
-  padding: 12px 10px 12px;
+  padding: 8px 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 2px;
 }
-.side-foot .live {
-  color: var(--side-ink);
-  padding: 2px 10px;
-  font-size: 13px;
-}
-.theme-seg {
-  background: rgb(255 255 255 / 6%);
-  margin: 0 6px;
-  align-self: flex-start;
-}
-.theme-seg button {
+.side-more {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--side-muted);
-  padding: 4px 12px;
 }
-.theme-seg button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 8%);
+.side-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 0;
+  margin-top: 4px;
+  border-top: 1px solid var(--side-line);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.side-status .live {
+  color: var(--side-ink);
+  gap: 6px;
+}
+.side-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+  color: var(--side-muted);
+}
+.side-version:hover,
+.side-version[aria-current="page"] {
   color: #fff;
 }
-.theme-seg button[aria-pressed="true"] {
-  background: rgb(255 255 255 / 14%);
+.side-version.has-update {
+  color: var(--side-ink);
+}
+/* The collapsed sidebar shows About as an icon, in the warning color when there's a newer release. */
+.side-version-icon {
+  display: none;
+}
+.shell.slim .side-version {
+  margin: 0;
+}
+.shell.slim .side-version-icon {
+  display: block;
+}
+.shell.slim .side-version.has-update {
+  color: var(--warn);
+}
+/* A page that isn't pinned shows while it's open, with a button to keep it. */
+.side-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.side-temp .side-link {
+  padding-right: 36px;
+}
+.side-pin,
+button.side-pin:hover:not(:disabled) {
+  position: absolute;
+  right: 4px;
+  padding: 4px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--side-muted);
+}
+button.side-pin:hover:not(:disabled) {
+  background: var(--side-hover);
   color: #fff;
 }
+/* Putting the tabs in order: drag one, or "Rearrange tabs" for grips and arrows. */
+.side-nav {
+  user-select: none;
+}
+.side-nav .side-link {
+  -webkit-touch-callout: none;
+}
+.side-nav.reordering,
+.side-nav.reordering * {
+  cursor: grabbing !important;
+}
+.side-row.dragging {
+  opacity: 0.45;
+}
+.side-row.drop-before::after,
+.side-row.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 3px;
+  background: #6aa8ff;
+  pointer-events: none;
+}
+.side-row.drop-before::after {
+  top: -2px;
+}
+.side-row.drop-after::after {
+  bottom: -2px;
+}
+.side-row.arranging {
+  gap: 2px;
+  margin: 2px 0;
+  border: 1px dashed var(--side-line);
+  border-radius: 8px;
+}
+.side-row.arranging .side-link {
+  margin: 0;
+  padding-left: 4px;
+  gap: 8px;
+  cursor: grab;
+  min-width: 0;
+}
+.side-row.arranging .side-link[aria-current="page"]::before {
+  display: none;
+}
+.side-grip {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 28px;
+  flex: none;
+  color: var(--side-muted);
+  cursor: grab;
+  touch-action: none; /* a finger here drags the tab instead of scrolling */
+}
+.side-moves {
+  display: flex;
+  flex: none;
+  padding-right: 2px;
+}
+.side-moves button {
+  padding: 5px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--side-ink);
+}
+.side-moves button:hover:not(:disabled) {
+  background: var(--side-hover);
+  color: #fff;
+}
+.side-moves button:disabled {
+  opacity: 0.25;
+}
+.side-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 8px 10px;
+  font-size: 12px;
+  color: var(--side-ink);
+}
+.side-hint p {
+  margin: 0;
+}
+.side-hint button {
+  padding: 2px 10px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--side-ink);
+  border-color: var(--side-muted);
+}
+.side-hint button:hover:not(:disabled) {
+  background: var(--side-hover);
+  color: #fff;
+}
+.side-actions .side-link[aria-pressed="false"] {
+  color: var(--side-muted);
+}
+.side-actions .arrange-btn[aria-pressed="true"] {
+  color: #fff;
+  background: var(--side-active);
+}
+.shell.slim .arrange-btn {
+  display: none;
+}
+
 .side-actions {
   display: flex;
   flex-direction: column;
@@ -630,15 +789,15 @@ button.side-link:hover:not(:disabled),
   justify-content: center;
   padding: 9px 0;
 }
-.shell.slim .side-title {
-  height: 1px;
-  padding: 0;
+.shell.slim .side-break {
   margin: 10px 8px;
+  height: 1px;
   background: var(--side-line);
 }
-.shell.slim .side-foot .live {
+.shell.slim .side-status {
+  flex-direction: column;
   justify-content: center;
-  padding: 2px 0;
+  padding: 8px 0 0;
 }
 
 .content {
@@ -737,11 +896,24 @@ button.side-link:hover:not(:disabled),
     justify-content: flex-start;
     padding: 8px 10px;
   }
-  .shell.slim .side-title {
+  .shell.slim .side-break {
+    margin: 14px 0 0;
     height: auto;
-    padding: 6px 10px;
-    margin: 0;
     background: none;
+  }
+  .shell.slim .arrange-btn {
+    display: flex;
+  }
+  .shell.slim .side-status {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 8px 10px 0;
+  }
+  .shell.slim .side-version {
+    margin-left: auto;
+  }
+  .shell.slim .side-version-icon {
+    display: none;
   }
   .collapse-btn {
     display: none;
@@ -768,8 +940,8 @@ button.side-link:hover:not(:disabled),
 }
 .dev-head {
   display: flex;
-  align-items: center;
-  gap: 8px 14px;
+  align-items: flex-start;
+  gap: 10px 20px;
   flex-wrap: wrap;
   margin-bottom: 20px;
 }
@@ -792,7 +964,9 @@ button.side-link:hover:not(:disabled),
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 320px;
   min-width: 0;
+  max-width: 100%;
 }
 .dev-head-sub {
   font-size: 14px;
@@ -800,8 +974,14 @@ button.side-link:hover:not(:disabled),
 .dev-head-actions {
   margin-left: auto;
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+  max-width: 100%;
+}
+.dev-head-actions:empty {
+  display: none;
 }
 .dev-head h1 .dot {
   width: 11px;
@@ -2039,6 +2219,13 @@ a.linklike:hover {
   stroke: var(--down);
   stroke-dasharray: 6 5;
 }
+.lg-wifi {
+  fill: none;
+  stroke: var(--heat-good);
+  stroke-width: 2.6;
+  stroke-dasharray: 0.5 6;
+  stroke-linecap: round;
+}
 
 .feed {
   position: absolute;
@@ -2898,6 +3085,13 @@ a.linklike:hover {
 .svc-tbl td {
   vertical-align: top;
 }
+/* "not checked yet" and "HTTP :30013" read on one line. */
+@media (min-width: 701px) {
+  .svc-tbl > tbody > tr:not(.row-detail) > td:nth-child(1),
+  .svc-tbl > tbody > tr:not(.row-detail) > td:nth-child(3) {
+    white-space: nowrap;
+  }
+}
 .ubars {
   display: inline-flex;
   gap: 2px;
@@ -3673,9 +3867,9 @@ a.linklike:hover {
   font-size: 12.5px;
   font-weight: 550;
 }
+/* A checkbox and its words read as one line of text, not as columns. */
 .ms-grid label.small {
-  flex-direction: row;
-  align-items: center;
+  display: block;
   font-weight: 400;
 }
 .ms-wide {
@@ -3908,7 +4102,7 @@ h3 .health-sum {
   border-radius: 2px;
   background: var(--chip);
   overflow: hidden;
-  margin: -4px 0 12px;
+  margin: -4px 0 22px; /* clear of the "cables leave the rack" counts on the cabinet's top edge */
 }
 .rk-meter span {
   display: block;
@@ -6383,59 +6577,6 @@ label.radio {
   box-shadow: var(--shadow);
 }
 
-.lg-menu {
-  position: relative;
-}
-.lg-menu > summary {
-  list-style: none;
-}
-.lg-menu > summary::-webkit-details-marker {
-  display: none;
-}
-summary.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 20px;
-  padding: 5px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
-  background: var(--panel);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  user-select: none;
-}
-summary.button:hover {
-  background: var(--hover);
-}
-.lg-menu-list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 20;
-  min-width: 220px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px !important;
-  margin: 0 !important;
-  box-shadow: var(--shadow-lg) !important;
-}
-.lg-menu-list a {
-  padding: 6px 10px;
-  border-radius: var(--r-sm);
-  color: var(--ink);
-}
-.lg-menu-list a:hover {
-  background: var(--hover);
-  text-decoration: none;
-}
-.lg-menu-list .muted {
-  padding: 4px 10px 2px;
-}
-
 .lg-detail {
   position: fixed;
   top: 16px;
@@ -6504,29 +6645,6 @@ summary.button:hover {
 .lg-snippet h4 {
   margin: 12px 0 6px;
 }
-.lg-code {
-  position: relative;
-}
-.lg-code pre {
-  font-family: var(--mono);
-  font-size: 12px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 10px 12px;
-  padding-right: 70px;
-  overflow-x: auto;
-  margin: 0;
-  white-space: pre;
-}
-.lg-copy {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  padding: 1px 9px;
-  font-size: 12px;
-}
-
 .lg-mini {
   list-style: none;
   margin: 0 0 10px;
@@ -7316,26 +7434,43 @@ button.sp-kind[aria-pressed="true"] {
   margin: 0 0 4px;
   line-height: 1.5;
 }
-.sp-code {
-  position: relative;
-  margin: 6px 0 4px;
-}
-.sp-code pre {
-  margin: 0;
-  padding: 8px 34px 8px 10px;
+/* Commands to copy: the button sits above the text, so it never covers it. */
+.code-block {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0 8px;
+  border: 1px solid var(--line);
   border-radius: var(--r-sm);
   background: var(--chip);
-  font-size: 12px;
-  overflow-x: auto;
-  white-space: pre;
+  overflow: hidden;
 }
-button.sp-copy {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 4px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+.code-block .copy-btn {
+  align-self: flex-end;
+  margin: 6px 6px 0;
+}
+.code-block pre {
+  margin: 0;
+  padding: 6px 10px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  /* Wrapped, so the whole command can be read; the copy button copies it as written. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+button.copy-btn {
+  padding: 2px 9px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+button.copy-btn.copy-done {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line-strong));
+}
+button.copy-btn.copy-failed {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--line-strong));
 }
 
 /* ---------- alerts setup (decision 0027) ---------- */
@@ -7475,9 +7610,8 @@ button.sp-copy {
 .ip-bar.bad > span {
   background: var(--down);
 }
-.ip-copy {
-  vertical-align: middle;
-  padding: 2px;
+button.copy-btn.ip-copy {
+  padding: 2px 5px;
 }
 .ip-detail-head {
   flex-wrap: wrap;
@@ -7628,16 +7762,6 @@ button.sp-copy {
 }
 
 /* --- Version in the sidebar, updates, About (M19) ------------------------------ */
-.side-version {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.side-version .side-label {
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  display: flex;
-}
 .side-badge {
   background: var(--warn);
   color: var(--panel);
@@ -7645,12 +7769,6 @@ button.sp-copy {
   padding: 0 6px;
   font-size: 10.5px;
   font-weight: 650;
-}
-.side-version.has-update {
-  color: var(--ink);
-}
-.shell.slim .side-version.has-update svg {
-  color: var(--warn);
 }
 .up-online {
   padding: 12px 16px;
@@ -9409,14 +9527,6 @@ button.sp-copy {
   .item-preview:not(.mini) {
     zoom: 0.55; /* the 500 px face in a phone's dialog */
   }
-  /* Setup commands wrap; the copy button still copies them as written. */
-  .sp-code pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .ms-grid label.small {
-    display: block;
-  }
   .ms-form .svc-actions + p {
     margin-top: 12px;
   }
@@ -9428,5 +9538,436 @@ button.sp-copy {
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+
+/* ---------- decision 0044: start page, settings, exports, account ---------- */
+
+.badge-ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 13%, var(--panel));
+}
+
+button.start-btn[aria-pressed="false"] {
+  color: var(--ink-2);
+}
+button.start-btn.on {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+button.map-start {
+  padding: 2px 9px;
+  font-size: 12px;
+  margin-top: 4px;
+}
+@media (max-width: 700px) {
+  .map-top .map-title {
+    flex-wrap: wrap; /* the start-page button goes under the counts */
+  }
+}
+
+.dropdown {
+  display: inline-flex;
+}
+.dropdown-list {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  min-width: 250px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+  text-align: left;
+}
+.dropdown-title {
+  padding: 5px 10px 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dropdown-list a {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.dropdown-list a:hover,
+.dropdown-list a:focus-visible {
+  background: var(--hover);
+  text-decoration: none;
+}
+.dropdown-list a .icon {
+  margin-top: 1px;
+  color: var(--muted);
+}
+.dropdown-list a small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.st .card > p.muted.small:last-child {
+  margin-bottom: 0;
+}
+.st .seg + p {
+  margin-top: 10px;
+}
+
+/* Settings */
+.st {
+  max-width: 980px;
+}
+.st-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.st-head h3 {
+  margin-bottom: 4px;
+}
+.st-head p {
+  margin: 0;
+  max-width: 62ch;
+}
+.st-start {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 4px;
+  font-weight: 600;
+}
+.st-group h4 {
+  margin: 18px 0 4px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+.st-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  column-gap: 24px;
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.st-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 4px;
+  color: var(--ink);
+}
+.st-open:hover {
+  text-decoration: none;
+}
+.st-open:hover strong {
+  color: var(--accent);
+}
+.st-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--chip);
+  color: var(--ink-2);
+}
+.st-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.st-badge {
+  margin: 0;
+}
+.st-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 8px 0 8px 4px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.st-exports {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 10px;
+}
+.st-export {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  color: var(--ink);
+}
+.st-export:hover {
+  background: var(--hover);
+  border-color: var(--accent);
+  text-decoration: none;
+}
+.st-export span {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.st-export > .icon {
+  color: var(--muted);
+}
+.st-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 0 18px;
+  align-items: start;
+}
+.st-links {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.st-links li {
+  padding: 4px 0;
+}
+
+/* Recovery codes and password reset */
+.recovery h3 {
+  margin: 0 0 6px;
+}
+.recovery p {
+  margin: 0 0 10px;
+}
+.recovery-code {
+  display: block;
+  padding: 12px;
+  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
+  user-select: all;
+}
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.recovery-actions button,
+.login .recovery-actions button {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13.5px;
+}
+.reset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reset-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.reset-form label .small {
+  font-weight: 400;
+}
+.reset-form .error {
+  margin: 0;
+}
+.reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.card .reset-form {
+  max-width: 420px;
+}
+.login .code-block pre {
+  white-space: pre-wrap;
+}
+.login summary {
+  cursor: pointer;
+}
+.login button.login-foot {
+  align-self: center;
+  margin-top: 0;
+  padding: 2px 4px;
+  font-size: 13px;
+}
+.login .code-block button.copy-btn {
+  margin-top: 6px;
+  padding: 2px 9px;
+}
+
+@media (max-width: 700px) {
+  .map-actions .dropdown {
+    flex: 1 1 0;
+    max-width: 44px;
+    min-width: 0;
+  }
+  .map-actions .dropdown > button {
+    width: 100%;
+    max-width: none;
+  }
+  button.map-start {
+    margin-top: 0;
+  }
+  .st-row {
+    flex-wrap: wrap;
+  }
+  .st-open {
+    flex-basis: 100%;
+    padding-bottom: 0;
+  }
+  .st-pin {
+    padding: 4px 0 10px 48px;
+  }
+}
+
+@media print {
+  .start-btn,
+  .dropdown {
+    display: none !important;
+  }
+}
+
+/* ---------- Wi-Fi connections (decision 0045) ---------- */
+
+/* Round dots on an arc, drifting from the access point: never mistaken for a cable. */
+.react-flow__edge-path.wifi {
+  fill: none;
+  stroke-dasharray: 0.5 7;
+  stroke-linecap: round;
+  animation: wifimarch 1.6s linear infinite;
+}
+@keyframes wifimarch {
+  to {
+    stroke-dashoffset: -30;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__edge-path.wifi {
+    animation: none;
+  }
+}
+.edge-wifi {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 600 10px/1.2 var(--mono);
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--sc) 55%, var(--line));
+}
+.edge-wifi .icon {
+  color: var(--sc);
+}
+.edge-wifi.show {
+  color: var(--ink);
+  z-index: 5;
+}
+.nf.wifi .icon {
+  width: 12px;
+  height: 12px;
+}
+.wifi-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.sp-link.on-wifi .sp-port {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sp-link.on-wifi .sp-wire {
+  background: none;
+  border-top: 3px dotted var(--lc);
+}
+.sp-wifi {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.sp-wifi li {
+  display: flex;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sp-wifi li:last-child {
+  border-bottom: 0;
+}
+.sp-wifi .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 8px;
+}
+.node-air {
+  display: inline-flex;
+  flex: none;
+}
+.react-flow__edge-path.wifi.quiet:not(.hl) {
+  opacity: 0.55;
+}
+/* A narrow phone's toolbar stays one row with room for a finger: "Scan" is its
+ * icon, the picture shortcut is left to the Showcase page, and the rest share
+ * the width evenly (a basis of 0 would starve the export button's wrapper). */
+@media (max-width: 420px) {
+  .map-scan .scan-label,
+  .map-share {
+    display: none !important;
+  }
+  .map-actions .icon-btn,
+  .map-actions .dropdown {
+    flex: 1 1 30px;
+    min-width: 0;
+  }
+  .map-actions .icon-btn {
+    padding-inline: 0;
   }
 }

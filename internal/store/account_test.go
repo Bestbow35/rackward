@@ -28,10 +28,11 @@ func TestAccountOnceOnly(t *testing.T) {
 	if err != nil || a.Username != "owner" || a.PasswordHash != "h1" {
 		t.Fatalf("account = %+v, %v", a, err)
 	}
-	if err := s.UpdateAccount(ctx, Account{Username: "owner", PasswordHash: "h3"}); err != nil {
+	next := Account{Username: "owner", PasswordHash: "h3", RecoveryHash: "r1", ReplacesConfig: "c1"}
+	if err := s.UpdateAccount(ctx, next); err != nil {
 		t.Fatal(err)
 	}
-	if a, _ := s.Account(ctx); a.PasswordHash != "h3" {
+	if a, _ := s.Account(ctx); a != next {
 		t.Fatalf("after update: %+v", a)
 	}
 	if err := s.DeleteAccount(ctx); err != nil {

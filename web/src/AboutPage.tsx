@@ -7,7 +7,7 @@ import { Fragment, useCallback, useEffect, useState, type ReactNode } from "reac
 import { ActionsCard } from "./ActionsCard";
 import { api, HttpError, type AboutReport, type ChangelogSection } from "./api";
 import { Modal } from "./ManualTools";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
 
 // One fetch shared by the sidebar, the What's new panel and the page.
@@ -38,15 +38,17 @@ export function versionLabel(v: string): string {
 }
 
 // A small Markdown subset for the changelog: ### headings, - lists, `code`,
-// [links](url), paragraphs. Text only: React escapes it.
+// [links](url), paragraphs. Text only: React escapes it. A link to a file in
+// the repository (docs/…) shows as its text: there's nothing here to open.
 function inline(s: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*/g;
+  const re = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(s))) {
     if (m.index > last) out.push(s.slice(last, m.index));
     if (m[1] !== undefined) out.push(<code key={m.index}>{m[1]}</code>);
+    else if (m[2] !== undefined && !/^https?:\/\//i.test(m[3]!)) out.push(m[2]);
     else if (m[2] !== undefined)
       out.push(
         <a key={m.index} href={m[3]} target="_blank" rel="noreferrer">
@@ -164,12 +166,10 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar current="about" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>About Rackward</h1>
-            {a && <div className="muted dev-head-sub">{versionLabel(a.version)}</div>}
-          </div>
-        </header>
+        <PageHeader
+          title="About Rackward"
+          sub={a && versionLabel(a.version)}
+        />
         {err && <p className="error">{err}</p>}
         {a && (
           <>

@@ -1,9 +1,9 @@
-// Tiny hash router: #/ (the default page: map or home), #/start, #/account, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health, #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>]], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health, #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>]], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useEffect, useState } from "react";
 
 export type Route =
-  | { page: "root" } // #/: the page the user chose to open on (M10)
+  | { page: "root" } // #/: the page the user chose to open on (M10, decision 0044)
   | { page: "map" }
   | { page: "home" }
   | { page: "domains" }
@@ -17,6 +17,7 @@ export type Route =
   | { page: "sources"; add?: string } // add: a source kind to open the form for
   | { page: "start" } // Get started: the setup checklist (decision 0027)
   | { page: "account" }
+  | { page: "settings" } // every page, what's pinned, the start page, appearance, exports
   | { page: "health" }
   | { page: "ipam"; tab?: "vlans" } // M16
   | { page: "exposure" } // M17
@@ -84,6 +85,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "sources") return { page: "sources", add: parts[1] || undefined };
   if (parts[0] === "start") return { page: "start" };
   if (parts[0] === "account") return { page: "account" };
+  if (parts[0] === "settings") return { page: "settings" };
   if (parts[0] === "health") return { page: "health" };
   if (parts[0] === "exposure") return { page: "exposure" };
   if (parts[0] === "backups") return { page: "backups" };
@@ -127,6 +129,8 @@ export function href(r: Route): string {
       return "#/start";
     case "account":
       return "#/account";
+    case "settings":
+      return "#/settings";
     case "health":
       return "#/health";
     case "exposure":

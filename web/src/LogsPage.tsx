@@ -17,9 +17,11 @@ import {
   type LogSummary,
   type Severity,
 } from "./api";
+import { CodeBlock, CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
 import { Modal } from "./ManualTools";
-import { PageBar } from "./Shell";
+import { Menu } from "./Menu";
+import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -281,7 +283,6 @@ function Detail({ e, repeats, onClose, onFilter }: {
   onClose: () => void;
   onFilter: (f: Partial<LogFilter>) => void;
 }) {
-  const [copied, setCopied] = useState(false);
   useEffect(() => {
     const k = (ev: KeyboardEvent) => ev.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -295,12 +296,6 @@ function Detail({ e, repeats, onClose, onFilter }: {
       category: undefined,
       device: e.device_id,
       host: e.device_id ? undefined : e.host,
-    });
-  };
-  const copy = () => {
-    void navigator.clipboard?.writeText(JSON.stringify(e, null, 2)).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
     });
   };
   return (
@@ -369,9 +364,7 @@ function Detail({ e, repeats, onClose, onFilter }: {
         {e.actor && <button onClick={() => onFilter({ actor: e.actor })}>Only {e.actor}</button>}
         {e.remote && <button onClick={() => onFilter({ remote: e.remote })}>Only from {e.remote}</button>}
         {e.device_id && <button onClick={() => onFilter({ device: e.device_id })}>Only this device</button>}
-        <button onClick={copy}>
-          <Icon name="copy" size={15} /> {copied ? "Copied" : "Copy as JSON"}
-        </button>
+        <CopyButton text={JSON.stringify(e, null, 2)} label="Copy as JSON" title="Copy this entry as JSON" />
       </div>
     </aside>
   );
@@ -380,27 +373,11 @@ function Detail({ e, repeats, onClose, onFilter }: {
 // --- "send logs here" ------------------------------------------------------------
 
 function Snippet({ title, children, code }: { title: string; children?: ReactNode; code?: string }) {
-  const [copied, setCopied] = useState(false);
   return (
     <div className="lg-snippet">
       <h4>{title}</h4>
       {children}
-      {code && (
-        <div className="lg-code">
-          <pre>{code}</pre>
-          <button
-            className="lg-copy"
-            onClick={() =>
-              void navigator.clipboard?.writeText(code).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              })
-            }
-          >
-            {copied ? "Copied" : "Copy"}
-          </button>
-        </div>
-      )}
+      {code && <CodeBlock code={code} />}
     </div>
   );
 }
@@ -838,15 +815,17 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
     <div className="page">
       <PageBar stream={fixed ? undefined : stream} current="logs" />
       <main className="page-body lg-page">
-        <header className="dev-head">
-          <h1>Logs</h1>
-          {sum && (
-            <span className="muted">
-              {sum.total.toLocaleString()} {sum.total === 1 ? "entry" : "entries"}
-              {fixed ? "" : ` in the last ${rangeLabel[f.range ?? "24h"] ?? f.range}`}
-            </span>
-          )}
-          <div className="spacer" />
+        <PageHeader
+          title="Logs"
+          sub={
+            sum && (
+              <>
+                {sum.total.toLocaleString()} {sum.total === 1 ? "entry" : "entries"}
+                {fixed ? "" : ` in the last ${rangeLabel[f.range ?? "24h"] ?? f.range}`}
+              </>
+            )
+          }
+        >
           <span className="seg" role="group" aria-label="Time range">
             {ranges.map((r) => (
               <button key={r} aria-pressed={!fixed && (f.range ?? "24h") === r} onClick={() => set({ range: r })}>
@@ -854,24 +833,32 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
               </button>
             ))}
           </span>
-          <details className="lg-menu">
-            <summary className="button">
-              <Icon name="download" size={16} /> Export
-            </summary>
-            <div className="lg-menu-list card">
-              <a href={api.logExportURL(f, "csv")} download>
-                CSV (spreadsheets)
-              </a>
-              <a href={api.logExportURL(f, "json")} download>
-                JSON
-              </a>
-              <span className="muted small">What's filtered now, up to 50,000 entries</span>
-            </div>
-          </details>
+          <Menu
+            title="Export these log entries"
+            label={
+              <>
+                <Icon name="download" size={16} /> Export <Icon name="chevronDown" size={14} />
+              </>
+            }
+          >
+            <div className="dropdown-title">What's filtered now, up to 50,000 entries</div>
+            <a role="menuitem" href={api.logExportURL(f, "csv")} download>
+              <Icon name="list" size={16} />
+              <span>
+                CSV<small>For spreadsheets</small>
+              </span>
+            </a>
+            <a role="menuitem" href={api.logExportURL(f, "json")} download>
+              <Icon name="config" size={16} />
+              <span>
+                JSON<small>For scripts</small>
+              </span>
+            </a>
+          </Menu>
           <button onClick={() => setSetup(true)}>
             <Icon name="sources" size={16} /> Where logs come from
           </button>
-        </header>
+        </PageHeader>
 
         <section className="card lg-filters" aria-label="Filters">
           <div className="lg-filter-row">

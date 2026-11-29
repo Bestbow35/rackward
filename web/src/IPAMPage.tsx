@@ -4,8 +4,9 @@
 // subnet; the VLAN matrix (switch ports × VLANs) with each VLAN's devices.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type IPAMReport, type IPDeviceRef, type IPRow, type IPUse, type SubnetDTO, type VLANPort } from "./api";
+import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -47,26 +48,6 @@ function Devices({ list }: { list: IPDeviceRef[] }) {
         </Fragment>
       ))}
     </>
-  );
-}
-
-function Copy({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      className="icon-btn ip-copy"
-      title={`Copy ${text}`}
-      aria-label={`Copy ${text}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        navigator.clipboard?.writeText(text).then(
-          () => (setDone(true), setTimeout(() => setDone(false), 1200)),
-          () => undefined,
-        );
-      }}
-    >
-      <Icon name={done ? "check" : "copy"} size={14} />
-    </button>
   );
 }
 
@@ -115,7 +96,7 @@ function SubnetDetail({ s }: { s: SubnetDTO }) {
         ))}
         {s.next_free && (
           <span>
-            Next free outside the pool <span className="mono">{s.next_free}</span> <Copy text={s.next_free} />
+            Next free outside the pool <span className="mono">{s.next_free}</span> <CopyButton text={s.next_free} title={`Copy ${s.next_free}`} className="ip-copy" iconOnly />
           </span>
         )}
         <span className="muted small">From: {s.sources.join(", ")}</span>
@@ -264,7 +245,7 @@ function Subnets({ rep, q }: { rep: IPAMReport; q: string }) {
                 <td>
                   {s.next_free ? (
                     <span className="nowrap">
-                      <span className="mono">{s.next_free}</span> <Copy text={s.next_free} />
+                      <span className="mono">{s.next_free}</span> <CopyButton text={s.next_free} title={`Copy ${s.next_free}`} className="ip-copy" iconOnly />
                     </span>
                   ) : (
                     <span className="muted">—</span>
@@ -424,11 +405,11 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
     <div className="page">
       <PageBar stream={stream} current="ipam" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>IP addresses</h1>
-            {rep && (
-              <div className="muted dev-head-sub">
+        <PageHeader
+          title="IP addresses"
+          sub={
+            rep && (
+              <>
                 {rep.subnets.length} subnet{rep.subnets.length === 1 ? "" : "s"} · {used} addresses in use · {rep.vlans.length} VLAN
                 {rep.vlans.length === 1 ? "" : "s"}
                 {rep.conflicts.length > 0 && (
@@ -439,26 +420,25 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
                     </span>
                   </>
                 )}
-              </div>
-            )}
-          </div>
-          <div className="dev-head-actions">
-            <span className="seg" role="group" aria-label="Show">
-              <button aria-pressed={tab !== "vlans"} onClick={() => go()}>
-                Subnets
-              </button>
-              <button aria-pressed={tab === "vlans"} onClick={() => go("vlans")}>
-                VLANs
-              </button>
-            </span>
-            {tab !== "vlans" && (
-              <label className="home-search">
-                <Icon name="search" size={16} />
-                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search addresses, names" aria-label="Search" />
-              </label>
-            )}
-          </div>
-        </header>
+              </>
+            )
+          }
+        >
+          <span className="seg" role="group" aria-label="Show">
+            <button aria-pressed={tab !== "vlans"} onClick={() => go()}>
+              Subnets
+            </button>
+            <button aria-pressed={tab === "vlans"} onClick={() => go("vlans")}>
+              VLANs
+            </button>
+          </span>
+          {tab !== "vlans" && (
+            <label className="home-search">
+              <Icon name="search" size={16} />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search addresses, names" aria-label="Search" />
+            </label>
+          )}
+        </PageHeader>
         {err && <p className="error">{err}</p>}
 
         {rep && rep.conflicts.length > 0 && (

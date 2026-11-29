@@ -2,7 +2,6 @@
 // decision 0017). Discovery never changes or removes what is added here.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api, manualKinds, type DeviceDetail, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
-import { HANDHELD, matches } from "./usePhone";
 
 const kindLabel: Record<string, string> = {
   unmanaged: "unmanaged switch",
@@ -265,7 +264,22 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
 /** Ports that look like they lead to an unmanaged switch: accept or dismiss. */
 export function SuggestionsCard({ version, onChanged, onSelect }: { version: number; onChanged: () => void; onSelect: (id: string) => void }) {
   const [list, setList] = useState<SuggestionDTO[]>([]);
-  const [open, setOpen] = useState(() => !matches(HANDHELD)); // folded on a phone: it would cover the map
+  // Folded until opened, so it never hides devices on the map; the choice is kept.
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem("rackward.suggestions") === "open";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem("rackward.suggestions", open ? "closed" : "open");
+    } catch {
+      /* storage blocked: the choice holds for this page */
+    }
+  };
   const [names, setNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -302,7 +316,7 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
 
   return (
     <section className="suggest" aria-label="Suggested unmanaged switches">
-      <button className="feed-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button className="feed-head" onClick={toggle} aria-expanded={open}>
         Possible unmanaged switch{list.length > 1 ? "es" : ""} <span className="muted">({list.length})</span>
         <span className="chev">{open ? "▾" : "▸"}</span>
       </button>

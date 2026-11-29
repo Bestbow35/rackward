@@ -103,3 +103,36 @@ func TestParseWiFiEdges(t *testing.T) {
 		t.Errorf("band from channel = %+v", ap.Clients[1])
 	}
 }
+
+// A camera from the Protect list is a wireless interface when the controller
+// has it as a Wi-Fi client, so it gets no Ethernet port it doesn't have.
+func TestWirelessProtectCamera(t *testing.T) {
+	snap, err := Parse("unifi", load(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	onAP := map[string]bool{}
+	for _, ap := range snap.WiFi {
+		for _, c := range ap.Clients {
+			onAP[c.DeviceKey] = true
+		}
+	}
+	cams := map[model.InterfaceKind]int{}
+	for _, d := range snap.Devices {
+		if d.Model != "G4 Instant" && d.Model != "G4 Pro" {
+			continue
+		}
+		for _, i := range snap.Interfaces {
+			if i.DeviceKey != d.Key {
+				continue
+			}
+			cams[i.Kind]++
+			if wifi := d.Model == "G4 Instant"; wifi != (i.Kind == model.IfWireless) || wifi != onAP[d.Key] {
+				t.Errorf("%s: interface %q, on an access point %v", d.Model, i.Kind, onAP[d.Key])
+			}
+		}
+	}
+	if cams[model.IfWireless] != 2 || cams[model.IfEthernet] != 3 {
+		t.Errorf("camera interfaces: %v", cams)
+	}
+}

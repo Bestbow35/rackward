@@ -13,8 +13,9 @@ import {
   type SourceKind,
   type SourceTestResult,
 } from "./api";
+import { CodeBlock } from "./CopyButton";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -44,13 +45,14 @@ interface Draft {
   secrets: Record<string, string>;
 }
 
-export function SourcesPage({ add, onLoggedOut }: { add?: string; onLoggedOut: () => void }) {
+export function SourcesPage({ add, demo, onLoggedOut }: { add?: string; demo: boolean; onLoggedOut: () => void }) {
   const [list, setList] = useState<SourceInfo[] | null>(null);
   const [kinds, setKinds] = useState<SourceKind[]>([]);
   const [cats, setCats] = useState<SourceCategory[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [err, setErr] = useState("");
   const load = useCallback(() => {
+    if (demo) return;
     api
       .sources()
       .then((r) => (setList(r.sources), setKinds(r.kinds), setCats(r.categories), setErr("")))
@@ -58,7 +60,7 @@ export function SourcesPage({ add, onLoggedOut }: { add?: string; onLoggedOut: (
         if (e instanceof HttpError && e.status === 401) onLoggedOut();
         else setErr(errText(e));
       });
-  }, [onLoggedOut]);
+  }, [onLoggedOut, demo]);
   useEffect(load, [load]);
   const stream = useStream({ onEvents: () => undefined, onCycle: load, onError: () => undefined });
 
@@ -89,96 +91,104 @@ export function SourcesPage({ add, onLoggedOut }: { add?: string; onLoggedOut: (
     <div className="page">
       <PageBar stream={stream} current="sources" />
       <main className="page-body">
-        <header className="dev-head">
-          <h1>Sources</h1>
-          <span className="muted">where Rackward reads your network from · read-only access is enough</span>
-        </header>
+        <PageHeader title="Sources" sub="Where Rackward reads your network from. Read-only access is enough." />
         {err && <p className="error">{err}</p>}
+        {demo && (
+          <section className="card">
+            <h3>This is the demo lab</h3>
+            <p className="muted">
+              Its sources are built in, so there's nothing to set up, and nothing on your network is contacted. To add your own,
+              run <code>rackward serve</code> without <code>--demo</code>.
+            </p>
+          </section>
+        )}
         {draft && kindOf(draft.kind) && (
           <SourceForm draft={draft} kind={kindOf(draft.kind)!} onCancel={cancel} onSaved={saved} />
         )}
-        <section className="card">
-          <h3>Your sources</h3>
-          {list && list.length === 0 && (
-            <p className="muted">
-              None yet. Pick one below: start with your network (router, switches, Wi-Fi), then your servers and NAS. Each
-              one has a step-by-step guide, and the map fills in on the first scan after you save.
+        {!demo && (
+          <section className="card">
+            <h3>Your sources</h3>
+            {list && list.length === 0 && (
+              <p className="muted">
+                None yet. Pick one below: start with your network (router, switches, Wi-Fi), then your servers and NAS. Each
+                one has a step-by-step guide, and the map fills in on the first scan after you save.
+              </p>
+            )}
+            {list && list.length > 0 && (
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Address</th>
+                    <th>Last read</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((s) => {
+                    const r = runText(s);
+                    return (
+                      <tr key={s.name}>
+                        <td>
+                          <strong>{s.name}</strong> <span className="badge">{kindOf(s.kind)?.label ?? s.kind}</span>
+                          {s.from === "config" && <span className="badge">config.yaml</span>}
+                          {!s.enabled && <span className="badge badge-warn">off</span>}
+                          {s.secret_error && <div className="small bad">{s.secret_error}</div>}
+                        </td>
+                        <td className="mono small">{String(s.fields.url ?? s.fields.target ?? "")}</td>
+                        <td className={`small ${r.bad ? "bad" : ""}`}>{r.text}</td>
+                        <td className="ms-actions">
+                          {s.from === "ui" && (
+                            <>
+                              <button
+                                onClick={() =>
+                                  setDraft({
+                                    editing: s.name,
+                                    name: s.name,
+                                    kind: s.kind,
+                                    fields: Object.fromEntries(Object.entries(s.fields).map(([k, v]) => [k, typeof v === "number" ? String(v) : v])),
+                                    secrets: {},
+                                  })
+                                }
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() =>
+                                  api
+                                    .editSource(s.name, { enabled: !s.enabled })
+                                    .then(load)
+                                    .catch((e) => setErr(errText(e)))
+                                }
+                              >
+                                {s.enabled ? "Turn off" : "Turn on"}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  if (!window.confirm(`Remove ${s.name}? Devices only it reported are marked gone after two scans.`)) return;
+                                  api
+                                    .removeSource(s.name)
+                                    .then(load)
+                                    .catch((e) => setErr(errText(e)));
+                                }}
+                              >
+                                Remove
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <p className="muted small">
+              Passwords, tokens and keys are stored encrypted (with <code>secret.key</code> next to the database: back it up with
+              the database) and never shown again. A change applies on the next scan, which starts right away.
             </p>
-          )}
-          {list && list.length > 0 && (
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Source</th>
-                  <th>Address</th>
-                  <th>Last read</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((s) => {
-                  const r = runText(s);
-                  return (
-                    <tr key={s.name}>
-                      <td>
-                        <strong>{s.name}</strong> <span className="badge">{kindOf(s.kind)?.label ?? s.kind}</span>
-                        {s.from === "config" && <span className="badge">config.yaml</span>}
-                        {!s.enabled && <span className="badge badge-warn">off</span>}
-                        {s.secret_error && <div className="small bad">{s.secret_error}</div>}
-                      </td>
-                      <td className="mono small">{String(s.fields.url ?? s.fields.target ?? "")}</td>
-                      <td className={`small ${r.bad ? "bad" : ""}`}>{r.text}</td>
-                      <td className="ms-actions">
-                        {s.from === "ui" && (
-                          <>
-                            <button
-                              onClick={() =>
-                                setDraft({
-                                  editing: s.name,
-                                  name: s.name,
-                                  kind: s.kind,
-                                  fields: Object.fromEntries(Object.entries(s.fields).map(([k, v]) => [k, typeof v === "number" ? String(v) : v])),
-                                  secrets: {},
-                                })
-                              }
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() =>
-                                api
-                                  .editSource(s.name, { enabled: !s.enabled })
-                                  .then(load)
-                                  .catch((e) => setErr(errText(e)))
-                              }
-                            >
-                              {s.enabled ? "Turn off" : "Turn on"}
-                            </button>
-                            <button
-                              onClick={() => {
-                                if (!window.confirm(`Remove ${s.name}? Devices only it reported are marked gone after two scans.`)) return;
-                                api
-                                  .removeSource(s.name)
-                                  .then(load)
-                                  .catch((e) => setErr(errText(e)));
-                              }}
-                            >
-                              Remove
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-          <p className="muted small">
-            Passwords, tokens and keys are stored encrypted (with <code>secret.key</code> next to the database: back it up with
-            the database) and never shown again. A change applies on the next scan, which starts right away.
-          </p>
-        </section>
+          </section>
+        )}
         {kinds.length > 0 && (
           <section className="card">
             <h3>Add a source</h3>
@@ -383,26 +393,6 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
   );
 }
 
-function Copy({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className="ghost sp-copy"
-      onClick={() =>
-        navigator.clipboard
-          ?.writeText(text)
-          .then(() => (setDone(true), window.setTimeout(() => setDone(false), 1500)))
-          .catch(() => undefined)
-      }
-      title="Copy"
-      aria-label="Copy to the clipboard"
-    >
-      <Icon name={done ? "check" : "copy"} size={14} />
-    </button>
-  );
-}
-
 /** The step-by-step guide beside the form (decision 0027). */
 function GuidePanel({ kind, guide }: { kind: SourceKind; guide: SourceGuide }) {
   return (
@@ -422,12 +412,7 @@ function GuidePanel({ kind, guide }: { kind: SourceKind; guide: SourceGuide }) {
         {guide.steps.map((st, i) => (
           <li key={i}>
             {st.text}
-            {st.code && (
-              <div className="sp-code">
-                <pre>{st.code}</pre>
-                <Copy text={st.code} />
-              </div>
-            )}
+            {st.code && <CodeBlock code={st.code} />}
           </li>
         ))}
       </ol>

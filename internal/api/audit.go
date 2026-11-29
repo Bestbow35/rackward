@@ -26,6 +26,10 @@ type auditAction struct {
 var auditActions = map[string]auditAction{
 	"POST /api/login":                        {}, // recorded by the sign-in itself
 	"POST /api/logout":                       {},
+	"POST /api/setup":                        {}, // account changes write their own entries
+	"POST /api/account/password":             {},
+	"POST /api/account/recovery":             {},
+	"POST /api/account/reset":                {},
 	"PUT /api/layout":                        {model.LogConfig, "Rearranged the map"},
 	"POST /api/scan":                         {model.LogTask, "Started a scan"},
 	"PUT /api/devices/{id}":                  {model.LogConfig, "Changed device {id}"},
@@ -79,7 +83,7 @@ var auditActions = map[string]auditAction{
 	"POST /api/home/links":                   {model.LogConfig, "Added a link to the start page"},
 	"PUT /api/home/order":                    {model.LogConfig, "Rearranged the start page"},
 	"POST /api/home/refresh":                 {model.LogTask, "Read the start page's apps again"},
-	"PUT /api/settings":                      {model.LogConfig, "Changed the default page"},
+	"PUT /api/settings":                      {model.LogConfig, "Changed the start page or the sidebar"},
 	"POST /api/notes":                        {model.LogConfig, "Added a note"},
 	"PUT /api/notes/{id}":                    {model.LogConfig, "Changed note {id}"},
 	"DELETE /api/notes/{id}":                 {model.LogConfig, "Removed note {id}"},

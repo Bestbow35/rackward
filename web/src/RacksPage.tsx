@@ -16,6 +16,7 @@ import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { KindIcon, kindLabel, statusOf } from "./DeviceNodeView";
 import { Icon } from "./Icons";
 import { Modal } from "./ManualTools";
+import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { RackFace } from "./RackFace";
 import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Category, type Preset } from "./hardware";
@@ -557,6 +558,7 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
               : "Draw your racks and mount your hardware in them."
           }
         >
+          <PortMapMenu />
           {!cabling && (
             <>
               <button onClick={() => setDraft({ init: {} })} disabled={!racks?.length}>

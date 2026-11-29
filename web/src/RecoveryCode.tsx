@@ -1,0 +1,57 @@
+// A new recovery code, shown once: copy it or save it as a file (decision 0044).
+import { useRef } from "react";
+import { CopyButton } from "./CopyButton";
+import { Icon } from "./Icons";
+
+function save(username: string, code: string) {
+  const text = [
+    "Rackward password recovery code",
+    "",
+    `Server:   ${window.location.origin}`,
+    `Username: ${username}`,
+    `Code:     ${code}`,
+    "",
+    'If you forget the password, open Rackward, choose "Forgot your password?" and enter this code.',
+    "It works once: resetting the password gives you a new one.",
+    "",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "rackward-recovery-code.txt";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function RecoveryCode({ username, code, onDone, done = "I've saved it" }: {
+  username: string;
+  code: string;
+  onDone: () => void;
+  done?: string;
+}) {
+  const shown = useRef<HTMLElement>(null);
+  return (
+    <div className="recovery" role="status">
+      <h3>Save your recovery code</h3>
+      <p className="small">
+        If you forget the password, this code resets it from the sign-in page. It's shown <b>only now</b> and works once. Keep it
+        in your password manager or on paper, not on this server.
+      </p>
+      <code className="recovery-code" ref={shown}>
+        {code}
+      </code>
+      <div className="recovery-actions">
+        <CopyButton text={code} title="Copy the recovery code" source={() => shown.current} />
+        <button type="button" onClick={() => save(username, code)}>
+          <Icon name="download" size={15} /> Save as a file
+        </button>
+        <span className="spacer" />
+        <button type="button" className="primary" onClick={onDone}>
+          {done}
+        </button>
+      </div>
+    </div>
+  );
+}

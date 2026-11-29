@@ -53,11 +53,6 @@ type HomeDTO struct {
 	Summary     HomeSummary `json:"summary"`
 }
 
-// Default pages the UI can open on.
-var defaultPages = []string{"map", "home"}
-
-const settingDefaultPage = "default_page"
-
 func (s *server) homeData(w http.ResponseWriter) (HomeData, bool) {
 	h, ok := s.data.(HomeData)
 	if !ok {
@@ -339,56 +334,6 @@ func (s *server) putHomeOrder(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	if err := hd.SetHomeOrder(ctx, b.Keys); err != nil {
 		s.manualError(w, "order the tiles", err)
-		return
-	}
-	s.broker.PublishHome()
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// GET /api/settings
-func (s *server) settings(w http.ResponseWriter, r *http.Request) {
-	hd, ok := s.homeData(w)
-	if !ok {
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	def, err := hd.UISetting(ctx, settingDefaultPage)
-	if err != nil {
-		s.log.Error("api: settings", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not load the settings")
-		return
-	}
-	if def == "" {
-		def = "map"
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"default_page": def})
-}
-
-// PUT /api/settings {default_page: "map" | "home"}
-func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
-	hd, ok := s.homeData(w)
-	if !ok {
-		return
-	}
-	var b struct {
-		DefaultPage string `json:"default_page"`
-	}
-	if !decodeStrict(w, r, &b) {
-		return
-	}
-	valid := false
-	for _, p := range defaultPages {
-		valid = valid || p == b.DefaultPage
-	}
-	if !valid {
-		writeError(w, http.StatusBadRequest, "default_page is map or home")
-		return
-	}
-	ctx, cancel := manualCtx(r)
-	defer cancel()
-	if err := hd.SetUISetting(ctx, settingDefaultPage, b.DefaultPage); err != nil {
-		s.manualError(w, "save the settings", err)
 		return
 	}
 	s.broker.PublishHome()

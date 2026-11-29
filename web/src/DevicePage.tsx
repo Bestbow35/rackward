@@ -35,7 +35,9 @@ import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
 import { fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
-import { PageBar } from "./Shell";
+import { PortMapMenu } from "./PortMapExport";
+import { PageBar, PageHeader } from "./Shell";
+import { WirelessCard } from "./WirelessCard";
 
 const sourceName: Record<string, string> = { lldp: "LLDP", lacp: "LACP", fdb: "MAC table", manual: "manual" };
 
@@ -506,15 +508,21 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
         <a className="crumb" href={href({ page: "map" })}>
           ← Network map
         </a>
-        <header className="dev-head">
-          <h1>
-            <span className={`dot dot-${d.present ? d.status : "gone"}`} /> {d.name}
-          </h1>
-          <span className="muted">
-            {d.model_name || d.model || (d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : d.kind)}
-            {phys.length > 0 && ` · ${phys.length} ports, ${up} up, ${linked} with a known device`}
-          </span>
-        </header>
+        <PageHeader
+          title={
+            <>
+              <span className={`dot dot-${d.present ? d.status : "gone"}`} /> {d.name}
+            </>
+          }
+          sub={
+            <>
+              {d.model_name || d.model || (d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : d.kind)}
+              {phys.length > 0 && ` · ${phys.length} ports, ${up} up, ${linked} with a known device`}
+            </>
+          }
+        >
+          {phys.length > 0 && <PortMapMenu device={id} />}
+        </PageHeader>
 
         {fp && fp.groups.length + fp.extra.length > 0 && (
           <section className="card" ref={fpRef}>
@@ -529,8 +537,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               <button onClick={() => setMode(mode === "edit" ? "" : "edit")} disabled={!fp.layout || fp.layout.groups.length === 0}>
                 Edit layout
               </button>
-              <a className="button" href={api.exportURL(id)} download>
-                Export
+              <a className="button" href={api.exportURL(id)} download title="This faceplate layout as a hint file (YAML)">
+                Export layout
               </a>
               {ov && (
                 <button onClick={() => window.confirm("Remove your saved model choice and layout for this device?") && void save(null, "Override removed.")}>
@@ -581,6 +589,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
         <div className="dev-cols">
           <div className="dev-main">
             {sel && <PortCard p={sel} onClose={() => select(null)} />}
+            <WirelessCard id={d.id} links={d.wireless} />
             <RouterCard deviceId={d.id} refresh={d.last_seen} />
             <DNSCard deviceId={d.id} refresh={d.last_seen} />
 

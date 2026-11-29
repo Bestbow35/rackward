@@ -4,7 +4,7 @@
 // powers is typed in here (nothing can discover a power cable).
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type PowerChoice, type PowerMeter, type PowerReport, type PowerTarget } from "./api";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -371,11 +371,11 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar stream={stream} current="power" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Power</h1>
-            {rep && !none && (
-              <div className="muted dev-head-sub">
+        <PageHeader
+          title="Power"
+          sub={
+            rep && !none && (
+              <>
                 The lab draws <strong>{watts(rep.lab.watts, rep.lab.estimated)}</strong> now
                 {rep.hours_30d > 0 && <> · {rep.kwh_month} kWh a month at the last {Math.max(1, Math.round(rep.hours_30d / 24))} days' average</>}
                 {rep.price_per_kwh > 0 && rep.cost_month > 0 && <> · about {money(rep.cost_month, rep.currency)} a month</>}
@@ -387,15 +387,12 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     </span>
                   </>
                 )}
-              </div>
-            )}
-          </div>
-          {rep && !none && (
-            <div className="dev-head-actions">
-              <PriceForm key={`${rep.price_per_kwh}|${rep.currency}`} rep={rep} onSaved={load} />
-            </div>
-          )}
-        </header>
+              </>
+            )
+          }
+        >
+          {rep && !none && <PriceForm key={`${rep.price_per_kwh}|${rep.currency}`} rep={rep} onSaved={load} />}
+        </PageHeader>
         {err && <p className="error">{err}</p>}
 
         {none && (

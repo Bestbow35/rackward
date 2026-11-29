@@ -40,7 +40,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | **Map** | Drag devices and they snap into line; point at a cable to see both ports. Server cards list what runs on them, NAS cards their pools and drives. |
 | **Front panels** | Each switch and router drawn port by port (embedded NetBox device-type library plus verified layout hints). Click a port to see what's plugged into it. |
 | **Racks and floor plans** | Draw your 19″ or 10″ racks, mount hardware and patch cables through patch panels. Place access points and wall jacks on a floor plan, trace a jack to its switch port and estimate Wi-Fi coverage. |
-| **Start page and network** | Every web app found, with domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach. |
+| **Start page and network** | Every web app found, with domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach. The port map exports to PDF or CSV. |
 | **Hand edits** | Add a dumb switch or a cable discovery can't see. Discovered data never overwrites what you entered. |
 
 **Watch**

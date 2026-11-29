@@ -8,18 +8,25 @@ import (
 	"strings"
 )
 
-// Account is the admin account created in the app on first run (decision
-// 0027). PasswordHash is bcrypt; the store never sees a plain password.
+// Account is the admin account kept in the app: made on first run (decision
+// 0027), or standing in for the config's password once that was changed in the
+// app (decision 0044). PasswordHash is bcrypt; the store never sees a plain
+// password or recovery code.
 type Account struct {
 	Username     string
 	PasswordHash string
+	// RecoveryHash is the SHA-256 of the one-time recovery code; "" = none.
+	RecoveryHash string
+	// ReplacesConfig is the fingerprint of the config hash this account stands
+	// in for; "" = an account made in the app.
+	ReplacesConfig string
 }
 
 // Account returns the admin account, or ErrNotFound if none was created yet.
 func (s *Store) Account(ctx context.Context) (Account, error) {
 	var a Account
-	err := s.db.QueryRowContext(ctx, `SELECT username, password_hash FROM admin_account WHERE id = 1`).
-		Scan(&a.Username, &a.PasswordHash)
+	err := s.db.QueryRowContext(ctx, `SELECT username, password_hash, recovery_hash, replaces_config
+		FROM admin_account WHERE id = 1`).Scan(&a.Username, &a.PasswordHash, &a.RecoveryHash, &a.ReplacesConfig)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, ErrNotFound
 	}
@@ -29,18 +36,19 @@ func (s *Store) Account(ctx context.Context) (Account, error) {
 // CreateAccount stores the admin account. ErrExists if one already exists:
 // the first-run setup can't be repeated to take an install over.
 func (s *Store) CreateAccount(ctx context.Context, a Account) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO admin_account (id, username, password_hash) VALUES (1, ?, ?)`,
-		a.Username, a.PasswordHash)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO admin_account (id, username, password_hash, recovery_hash, replaces_config)
+		VALUES (1, ?, ?, ?, ?)`, a.Username, a.PasswordHash, a.RecoveryHash, a.ReplacesConfig)
 	if err != nil && (strings.Contains(err.Error(), "UNIQUE") || strings.Contains(err.Error(), "PRIMARY KEY")) {
 		return ErrExists
 	}
 	return err
 }
 
-// UpdateAccount replaces the admin account's username and password hash.
+// UpdateAccount replaces the stored admin account.
 func (s *Store) UpdateAccount(ctx context.Context, a Account) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE admin_account SET username = ?, password_hash = ?,
-		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = 1`, a.Username, a.PasswordHash)
+	res, err := s.db.ExecContext(ctx, `UPDATE admin_account SET username = ?, password_hash = ?, recovery_hash = ?,
+		replaces_config = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = 1`,
+		a.Username, a.PasswordHash, a.RecoveryHash, a.ReplacesConfig)
 	if err != nil {
 		return err
 	}

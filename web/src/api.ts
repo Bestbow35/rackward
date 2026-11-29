@@ -11,6 +11,7 @@ export interface Point {
 
 export interface TopoNode {
   id: string;
+  wifi_only?: boolean; // on the map only because every Wi-Fi device was asked for
   name: string;
   kind: DeviceKind;
   vendor?: string;
@@ -111,9 +112,27 @@ export interface TopoLink {
   last_seen: string;
 }
 
+/** A device on Wi-Fi: the access point it's on, as the controller says (decision 0045). */
+export interface WirelessLink {
+  ap_id: string;
+  ap_name: string;
+  device_id: string;
+  device_name: string;
+  band?: "2.4" | "5" | "6";
+  channel?: number;
+  signal_dbm: number;
+  quality: "excellent" | "good" | "fair" | "weak" | "very weak";
+  tx_mbps?: number;
+  rx_mbps?: number;
+  source: string;
+  read_at: string;
+}
+
 export interface Topology {
   nodes: TopoNode[];
   links: TopoLink[];
+  wireless: WirelessLink[];
+  wifi_more: number; // devices on those access points that only ?wifi=1 shows
   last_cycle: string | null;
 }
 
@@ -194,6 +213,7 @@ export interface EventDTO {
 }
 
 export interface DeviceDetail extends DeviceDTO {
+  wireless: WirelessLink[]; // the access point it's on, or every device on it
   parent_name?: string;
   interfaces: InterfaceDTO[];
   addresses: { ip: string; prefix_len?: number; interface?: string }[];
@@ -369,8 +389,20 @@ export interface Session {
   user?: string;
   demo?: boolean; // serve --demo: the built-in fake lab
   setup?: boolean; // no admin account yet: the first visitor creates it (decision 0027)
-  account?: "app" | "config"; // where the password lives; "app" can be changed in the UI
+  account?: "app" | "config"; // where the password in use lives
+  recovery?: boolean; // a recovery code exists: a forgotten password can be reset here (decision 0044)
 }
+
+/** An answer that made a recovery code: shown once, only its hash is kept. */
+export type AccountResult = Session & { recovery_code?: string };
+
+/** The start page and the sidebar's pinned pages (internal/api/settings.go). */
+export interface UISettings {
+  default_page: string;
+  nav: string[] | null; // null = the app's own choice
+}
+
+export type PortMapFormat = "pdf" | "csv" | "cables";
 
 export interface CycleInfo {
   started: string;
@@ -2199,11 +2231,17 @@ export const api = {
   aboutSeen: () => call<void>("POST", "/api/about/seen", {}),
   login: (username: string, password: string) => call<Session>("POST", "/api/login", { username, password }),
   setup: (username: string, password: string, confirm: string) =>
-    call<Session>("POST", "/api/setup", { username, password, confirm }),
+    call<AccountResult>("POST", "/api/setup", { username, password, confirm }),
   changeAccount: (b: { current: string; password?: string; confirm?: string; username?: string }) =>
     call<Session>("POST", "/api/account/password", b),
+  newRecoveryCode: (current: string) => call<AccountResult>("POST", "/api/account/recovery", { current }),
+  resetPassword: (b: { username: string; code: string; password: string; confirm: string }) =>
+    call<AccountResult>("POST", "/api/account/reset", b),
+  portMapURL: (format: PortMapFormat, device?: string) =>
+    `/api/portmap?format=${format}${device ? `&device=${encodeURIComponent(device)}` : ""}`,
   logout: () => call<Session>("POST", "/api/logout", {}),
-  topology: () => call<Topology>("GET", "/api/topology"),
+  /** allWiFi: also every device on one of the map's access points. */
+  topology: (allWiFi = false) => call<Topology>("GET", allWiFi ? "/api/topology?wifi=1" : "/api/topology"),
   device: (id: string) => call<DeviceDetail>("GET", `/api/devices/${encodeURIComponent(id)}`),
   health: () => call<{ items: HealthDTO[]; counts: HealthBadge }>("GET", "/api/health"),
   events: (limit = 40) => call<{ events: EventDTO[] }>("GET", `/api/events?limit=${limit}`),
@@ -2254,8 +2292,8 @@ export const api = {
     call<{ key: string }>("POST", "/api/home/links", t),
   orderTiles: (keys: string[]) => call<void>("PUT", "/api/home/order", { keys }),
   refreshHome: () => call<void>("POST", "/api/home/refresh", {}),
-  settings: () => call<{ default_page: string }>("GET", "/api/settings"),
-  saveSettings: (s: { default_page: "map" | "home" }) => call<void>("PUT", "/api/settings", s),
+  settings: () => call<UISettings>("GET", "/api/settings"),
+  saveSettings: (s: Partial<UISettings>) => call<void>("PUT", "/api/settings", s),
   services: (window: UptimeWindow) => call<ServiceList>("GET", `/api/services?window=${window}`),
   service: (id: number, window: UptimeWindow) => call<ServiceDetail>("GET", `/api/services/${id}?window=${window}`),
   editService: (id: number, edit: ServiceEdit) => call<ServiceDetail>("PUT", `/api/services/${id}`, edit),

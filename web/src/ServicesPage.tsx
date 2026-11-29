@@ -13,7 +13,7 @@ import {
   type UptimeBar,
   type UptimeWindow,
 } from "./api";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -117,22 +117,24 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
     <div className="page">
       <PageBar stream={stream} current="services" />
       <main className="page-body">
-        <header className="dev-head">
-          <h1>Services</h1>
-          {list && (
-            <span className="muted">
-              {list.services.length === 0 && !onlyDown ? "none found yet" : `${list.summary.up} up`}
-              {list.summary.down > 0 && (
-                <>
-                  {" · "}
-                  <span className="bad">{list.summary.down} down</span>
-                </>
-              )}
-              {list.summary.unknown > 0 && ` · ${list.summary.unknown} not checked yet`}
-              {list.summary.paused > 0 && ` · ${list.summary.paused} paused`}
-            </span>
-          )}
-        </header>
+        <PageHeader
+          title="Services"
+          sub={
+            list && (
+              <>
+                {list.services.length === 0 && !onlyDown ? "none found yet" : `${list.summary.up} up`}
+                {list.summary.down > 0 && (
+                  <>
+                    {" · "}
+                    <span className="bad">{list.summary.down} down</span>
+                  </>
+                )}
+                {list.summary.unknown > 0 && ` · ${list.summary.unknown} not checked yet`}
+                {list.summary.paused > 0 && ` · ${list.summary.paused} paused`}
+              </>
+            )
+          }
+        />
         {err && <p className="error">{err}</p>}
         <section className="card">
           <div className="svc-tools">

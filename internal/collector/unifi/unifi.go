@@ -267,7 +267,13 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	known := map[string]bool{} // MACs of devices UniFi itself manages
+	known := map[string]bool{}  // MACs of devices UniFi itself manages
+	onWiFi := map[string]bool{} // MACs the controller has as wireless clients
+	for _, cl := range clients.Data {
+		if mac := model.MustMAC(cl.MAC); mac != "" && !cl.IsWired {
+			onWiFi[mac] = true
+		}
+	}
 	var gw *wireDevice
 	for i, d := range devs.Data {
 		parseDevice(snap, d, st)
@@ -324,8 +330,13 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 					Source: Kind,
 				}
 				snap.Devices = append(snap.Devices, dev)
+				// A Wi-Fi camera has no network port: its interface is its radio.
+				kind := model.IfEthernet
+				if onWiFi[mac] {
+					kind = model.IfWireless
+				}
 				snap.Interfaces = append(snap.Interfaces, model.Interface{
-					DeviceKey: dev.Key, MAC: mac, Kind: model.IfEthernet, OperUp: dev.Status == model.StatusUp, Source: Kind,
+					DeviceKey: dev.Key, MAC: mac, Kind: kind, OperUp: dev.Status == model.StatusUp, Source: Kind,
 				})
 				addAddr(snap, dev.Key, "", dev.MgmtIP)
 			}

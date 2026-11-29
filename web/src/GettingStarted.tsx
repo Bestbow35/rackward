@@ -40,8 +40,8 @@ function Step({
   );
 }
 
-export function GettingStarted({ onLoggedOut }: { onLoggedOut: () => void }) {
-  const { state, reload } = useSetupState(onLoggedOut);
+export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedOut: () => void }) {
+  const { state, reload } = useSetupState(onLoggedOut, demo);
   useEffect(() => {
     const t = window.setInterval(reload, 15000); // a scan finishing ticks step 3
     return () => window.clearInterval(t);
@@ -146,7 +146,9 @@ export function GettingStarted({ onLoggedOut }: { onLoggedOut: () => void }) {
               ) : undefined
             }
           >
-            {p.scanned ? (
+            {state.demo ? (
+              <p>The demo lab is scanned every half minute.</p>
+            ) : p.scanned ? (
               <p>
                 Found {devices} {devices === 1 ? "device" : "devices"}
                 {lastScan && <> · last read {timeAgo(lastScan)}</>}. Scans repeat by themselves every few minutes.

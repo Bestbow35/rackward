@@ -19,7 +19,8 @@ Keep this thin: parse flags, load config, wire packages, run.
   server (it's needed when the lab is down): Markdown, or a PDF with `-pdf`. `-o` writes the file mode 0600.
 - `serve --demo` seeds the demo's power feeds (`demo.SeedPower`) and notes + credentials locations
   (`demo.SeedNotes`) once, after the first cycle, on a fresh demo database.
-- `reset-login` deletes the account made in the UI (forgotten password); restart, then the UI asks again.
+- `reset-login` deletes the account kept in the database (forgotten password and no recovery code); restart, then
+  the UI asks again, or the config password applies again if there is one (decision 0044).
 - `rollback` (M19, decision 0034) puts back `<binary>.prev` (kept by install.sh) and, when the upgrade migrated the
   database, the pre-upgrade copy; stops / starts the unit unless `-no-service`; asks unless `-yes`. `version` also
   prints the newest database schema the binary knows.

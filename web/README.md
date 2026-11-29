@@ -11,18 +11,28 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
   Add, Scan now. The change feed starts collapsed to one line.
 - `src/DeviceNodeView.tsx`: infrastructure as a card (kind color, status, cables, top speed, guests, health),
   clients as a compact pill.
+- `src/wifi.ts` + `WirelessCard.tsx` (decision 0045): Wi-Fi connections: dotted arcs on the map (`WifiEdgeView`),
+  a chip on the card, the side panel's row and the device page's card. The map's Wi-Fi button asks for every Wi-Fi
+  device; `placeOnAir` (`layout.ts`) arranges those by their access point without saving positions.
 - `src/edges.ts` + `LinkEdgeView.tsx`: bond members are drawn as one edge. Color and width by speed (the rack's
   speed bands), line by evidence (solid LLDP / dashed inferred / dotted manual), red dashed when down; a
   selected device's links glow and carry a moving dash. A port label shows only when the port is known.
 - `src/SidePanel.tsx`: the device's header and status, actions, its live front panel (`src/PortPanel.tsx`: the
   faceplate with the rack view's jacks, plugs in speed colors, click a port for its details), facts,
   connections (port → device and port, speed, evidence), guests, recent changes.
-- `src/route.ts`: hash routes `#/` (map), `#/device/<id>[/<port>]`, `#/models` (no router dependency).
+- `src/route.ts`: hash routes `#/` (the start page), `#/device/<id>[/<port>]`, `#/models` (no router dependency).
 - `src/DevicePage.tsx` (M4): faceplate + port card (what's plugged in) + port table, model picker, layout
   editor (`layoutPreview.ts` mirrors the server's placement), export. `src/Faceplate.tsx` draws a panel.
   `src/ModelsPage.tsx`: model match + layout source per device, unmatched first.
-- `src/Shell.tsx` (decision 0019): the sidebar frame around every page (nav, live state, Auto/Light/Dark theme,
-  collapse, mobile drawer). Pages keep their own SSE stream and report it with `<PageBar stream>`.
+- `src/Shell.tsx` (decisions 0019, 0044): the sidebar frame around every page (the pinned pages, Settings, live
+  state, collapse, mobile drawer) and `PageHeader`, which every page uses and which adds "Make this my start page".
+  Pages keep their own SSE stream and report it with `<PageBar stream>`. `src/SideTabs.tsx` draws the tabs and
+  reorders them (pointer events, so mouse and touch alike); `src/sidebar.ts` is the order's logic.
+- `src/pages.ts`: the one list of pages (sidebar, Settings, start-page choice; mirrors
+  `internal/api/settings.go`). `src/uiSettings.tsx`: the saved start page and pinned pages. `src/SettingsPage.tsx`.
+- `src/clipboard.ts` + `CopyButton.tsx`: every copy goes through here. `navigator.clipboard` doesn't exist over
+  plain http, so never call it directly.
+- `src/PortMapExport.tsx` (+ `Menu.tsx`): the port map downloads. `src/theme.ts`: Auto / Light / Dark.
   `src/Icons.tsx`: inline SVG icons. `src/styles.css`: design tokens for light and dark, then components.
 - `src/RacksPage.tsx` (`#/racks`): 19″ and 10″ racks of 1–60 U, in two modes. **Arrange hardware**: drag devices
   or library hardware in, edit with a live preview. **Cabling**: the hardware is locked and the racks sit on a

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActionsCard } from "./ActionsCard";
 import { api, HttpError, type MediaAppDTO, type MediaDTO, type MediaRequestDTO } from "./api";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { MediaSetup } from "./MediaSetup";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -48,7 +48,7 @@ function dur(fromIso?: string, toIso?: string): string {
 
 type Filter = "active" | "stuck" | "all";
 
-export function MediaPage({ open, onLoggedOut }: { open?: string; onLoggedOut: () => void }) {
+export function MediaPage({ open, demo, onLoggedOut }: { open?: string; demo: boolean; onLoggedOut: () => void }) {
   const [m, setM] = useState<MediaDTO | null>(null);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Filter>("active");
@@ -84,30 +84,34 @@ export function MediaPage({ open, onLoggedOut }: { open?: string; onLoggedOut: (
     <div className="page">
       <PageBar stream={stream} current="media" />
       <main className="page-body">
-        <header className="dev-head">
-          <h1>Media</h1>
-          {m && apps.length > 0 && (
-            <span className="muted">
-              {apps.length} stages
-              {down.length > 0 ? (
-                <>
-                  {" · "}
-                  <span className="bad">{down.map((a) => a.name).join(", ")} down</span>
-                </>
-              ) : (
-                " · all answering"
-              )}
-              {blocked > 0 && <span className="bad"> · {blocked} requests blocked</span>}
-              {stuck > 0 && ` · ${stuck} stuck`}
-              {m.at && ` · read ${timeAgo(m.at)}`}
-            </span>
-          )}
-          <span className="spacer" />
+        <PageHeader
+          title="Media"
+          sub={
+            m && apps.length > 0 ? (
+              <>
+                {apps.length} stages
+                {down.length > 0 ? (
+                  <>
+                    {" · "}
+                    <span className="bad">{down.map((a) => a.name).join(", ")} down</span>
+                  </>
+                ) : (
+                  " · all answering"
+                )}
+                {blocked > 0 && <span className="bad"> · {blocked} requests blocked</span>}
+                {stuck > 0 && ` · ${stuck} stuck`}
+                {m.at && ` · read ${timeAgo(m.at)}`}
+              </>
+            ) : (
+              "Follow a request from your request app to the screen."
+            )
+          }
+        >
           <button onClick={() => setSetup((x) => !x)} aria-expanded={setup}>
             {setup ? "Close setup" : "Set up apps"}
           </button>
-        </header>
-        {(setup || (m !== null && apps.length === 0)) && <MediaSetup onChanged={load} />}
+        </PageHeader>
+        {(setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} onChanged={load} />}
         {err && <p className="error">{err}</p>}
         {apps.length > 0 && m && <Pipeline m={m} />}
         {m && m.requests.length > 0 && (

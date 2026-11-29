@@ -27,7 +27,7 @@ import {
 import { cableHex } from "./cables";
 import { bandName, field, heatColors, levelOf, paint } from "./coverage";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { usePanZoom, useZoom } from "./usePanZoom";
 import { useStream } from "./useStream";
@@ -151,16 +151,17 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
     <div className="page">
       <PageBar stream={stream} current="floors" />
       <main className="page-body fl-page">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Floor plans</h1>
-            <div className="muted dev-head-sub">
+        <PageHeader
+          title="Floor plans"
+          sub={
+            <>
               Where things are: access points, wall jacks, racks and devices. Each jack traces through its patch panel to the switch port;
               the access points show an estimate of Wi-Fi coverage.
-            </div>
-          </div>
+            </>
+          }
+        >
           {floors.length > 0 && (
-            <div className="dev-head-actions">
+            <>
               <div className="seg" role="tablist">
                 {floors.map((f) => (
                   <button key={f.id} aria-pressed={f.id === floor?.id} onClick={() => navigate({ page: "floors", id: f.id })}>
@@ -171,9 +172,9 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
               <button onClick={() => setAdding(true)}>
                 <Icon name="plus" size={16} /> Floor
               </button>
-            </div>
+            </>
           )}
-        </header>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         {rep && (floors.length === 0 || adding) && (
           <NewFloor

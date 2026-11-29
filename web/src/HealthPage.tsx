@@ -5,7 +5,7 @@
 // every cycle (health is re-read every schedule.health).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -181,10 +181,7 @@ export function HealthPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar stream={stream} current="health" />
       <main className="page-body">
-        <header className="dev-head">
-          <h1>Health</h1>
-          {counts && <HealthSummary b={counts} />}
-          <div className="spacer" />
+        <PageHeader title="Health" sub={counts ? <HealthSummary b={counts} /> : "Disks, pools, storage, backups and certificates."}>
           <span className="seg" role="group" aria-label="Show">
             <button aria-pressed={!problems} onClick={() => setProblems(false)}>
               All
@@ -193,7 +190,7 @@ export function HealthPage({ onLoggedOut }: { onLoggedOut: () => void }) {
               Problems only
             </button>
           </span>
-        </header>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         {items && items.length === 0 && (
           <section className="card">

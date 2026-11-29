@@ -4,7 +4,7 @@
 // their last runs, PBS datastores, and copies nothing claims.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type BackupItem, type BackupJob, type BackupStatus, type BackupsReport, type RunStatus } from "./api";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -90,11 +90,11 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar stream={stream} current="backups" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Backups</h1>
-            {rep && !none && (
-              <div className="muted dev-head-sub">
+        <PageHeader
+          title="Backups"
+          sub={
+            rep && !none && (
+              <>
                 {rep.items.length - flagged} of {rep.items.length} backed up in the last {rep.max_age}
                 {(rep.counts.missing ?? 0) + (rep.counts.stale ?? 0) + (rep.counts.failed ?? 0) > 0 && (
                   <>
@@ -110,20 +110,19 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     </span>
                   </>
                 )}
-              </div>
-            )}
-          </div>
-          <div className="dev-head-actions">
-            <span className="seg" role="group" aria-label="Show">
-              <button aria-pressed={show === "problems"} onClick={() => setShow("problems")}>
-                Needs a look
-              </button>
-              <button aria-pressed={show === "all"} onClick={() => setShow("all")}>
-                All
-              </button>
-            </span>
-          </div>
-        </header>
+              </>
+            )
+          }
+        >
+          <span className="seg" role="group" aria-label="Show">
+            <button aria-pressed={show === "problems"} onClick={() => setShow("problems")}>
+              Needs a look
+            </button>
+            <button aria-pressed={show === "all"} onClick={() => setShow("all")}>
+              All
+            </button>
+          </span>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
 
         {none && (

@@ -5,7 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type RouteCert, type RouteDTO, type RouteStep } from "./api";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -162,11 +162,11 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar stream={stream} current="domains" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Domains</h1>
-            {routes && (
-              <div className="muted dev-head-sub">
+        <PageHeader
+          title="Domains"
+          sub={
+            routes && (
+              <>
                 {routes.length} names on {proxies} {proxies === 1 ? "proxy" : "proxies"}
                 {expiring > 0 && (
                   <>
@@ -176,16 +176,15 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     </span>
                   </>
                 )}
-              </div>
-            )}
-          </div>
-          <div className="dev-head-actions">
-            <label className="home-search">
-              <Icon name="search" size={16} />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names, apps, hosts" aria-label="Search" />
-            </label>
-          </div>
-        </header>
+              </>
+            )
+          }
+        >
+          <label className="home-search">
+            <Icon name="search" size={16} />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names, apps, hosts" aria-label="Search" />
+          </label>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
 
         {routes && routes.length === 0 && (

@@ -113,7 +113,7 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function MediaSetup({ onChanged }: { onChanged: () => void }) {
+export function MediaSetup({ demo, onChanged }: { demo: boolean; onChanged: () => void }) {
   const [apps, setApps] = useState<MediaAppInfo[] | null>(null);
   const [sug, setSug] = useState<MediaSuggestion[] | null>(null);
   const [looking, setLooking] = useState(false);
@@ -122,14 +122,15 @@ export function MediaSetup({ onChanged }: { onChanged: () => void }) {
   // Servers set up as sources: media apps are found on their guests (decision 0027).
   const [servers, setServers] = useState<number | null>(null);
   useEffect(() => {
+    if (demo) return; // its sources are built in
     api
       .sources()
       .then((r) => {
         const cat = (k: string) => r.kinds.find((x) => x.kind === k)?.category;
         setServers(r.sources.filter((x) => cat(x.kind) === "servers" || cat(x.kind) === "storage").length);
       })
-      .catch(() => setServers(-1)); // demo: built-in sources
-  }, []);
+      .catch(() => setServers(-1));
+  }, [demo]);
 
   const load = useCallback(() => {
     api

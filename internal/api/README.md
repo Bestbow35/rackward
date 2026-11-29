@@ -19,7 +19,20 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   until `POST /api/setup {username, password, confirm}` (open, works once; logs that browser in) creates the
   account (`AccountStore`: `admin_account`). `POST /api/login {username, password}` (the config's hash is user
   `admin`, empty username accepted). `POST /api/account/password {current, password?, confirm?, username?}`
-  (app accounts only; a new password ends every other session). `/api/session` adds `account: app|config`.
+  (a new password ends every other session). `/api/session` adds `account: app|config`.
+- Password reset and settings (decision 0044, `account.go`, `settings.go`): setup also answers `recovery_code`.
+  `POST /api/account/recovery {current}` → a new code. `POST /api/account/reset {username, code, password, confirm?}`
+  (open, rate limited; the code works once) → signed in, with the next code. `/api/session` adds `recovery: true`
+  when a code exists. Changing a config password stores an account that replaces that hash only while the config
+  holds it. `GET /api/settings` → `{default_page, nav}` (`nav` null = the UI's default sidebar); `PUT /api/settings`
+  takes either or both (`"nav": null` = default).
+- Wi-Fi (decision 0045, `wireless.go`): `/api/topology` adds `wireless` (`{ap_id, ap_name, device_id, device_name,
+  band, channel, signal_dbm, quality, tx_mbps, rx_mbps, source, read_at}`, both ends on the map);
+  `/api/devices/{id}` adds `wireless` (the device's access point, or every device on an access point). Not links.
+  `/api/topology` also has `wifi_more` (devices on those access points not shown by default); `?wifi=1` adds them as
+  nodes with `wifi_only: true`.
+- Port map (decision 0044, `portmap.go`): `GET /api/portmap?format=pdf|csv|cables[&device=]` (attachment;
+  `internal/portmap` documents the counting).
 - Auth (`auth.go`): `password` (bcrypt + in-memory session cookie, login rate limit) | `proxy`
   (trusted header from trusted addresses only) | `none`. An unknown mode locks `/api`. Everything under
   `/api/` except session/login/logout needs a user. Cross-origin writes are refused
@@ -91,8 +104,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   (`{name, category, hidden: bool|null, pinned, url}`; `url` only for `link:` keys; other keys must be `service:` or
   `source:`), `DELETE /api/home/tiles/{key}` (removes a link, resets any other tile), `POST /api/home/links`,
   `PUT /api/home/order` (`{keys}`: every tile in its new order), `POST /api/home/refresh` (503 when
-  `services.identify` is off), `GET|PUT /api/settings` (`{default_page: "map"|"home"}`). SSE `home` after every
-  edit and whenever the home loop's reads change a tile.
+  `services.identify` is off). SSE `home` after every edit and whenever the home loop's reads change a tile.
 - Domains (M11, `routes.go`, decision 0025): `GET /api/routes` (`{routes}`: each name with its proxy, backend, the
   `cert` its proxy serves (status, issuer, expiry, days left, trusted) and `chain`: domain → proxy | tunnel → service |
   backend → guest → host → port steps with device / service IDs and statuses). `/api/home` tiles open on a service's

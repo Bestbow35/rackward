@@ -6,6 +6,34 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.1.0 — 2026-11-29
+
+**Upgrading:** the database is copied, then upgraded (`rackward rollback` goes back). The sidebar is shorter: every
+page is under **Settings**. Existing accounts have no recovery code yet: make one on the Account page.
+
+- **Wi-Fi connections on the map.** A device on Wi-Fi, such as a wireless camera, is joined to its access point by a
+  dotted arc colored by signal, with the band on it. Its panel and page show the access point, channel and signal,
+  and an access point lists everything on it. They aren't cables: roaming raises no alerts. UniFi reports them. The
+  map's **Wi-Fi button** also shows every phone, laptop and other device on your access points.
+- Fixed: UniFi Wi-Fi cameras were given an Ethernet port they don't have.
+- **A shorter sidebar.** It shows the daily pages; the new **Settings** page lists every page with an *In sidebar*
+  tick to keep it on the main menu. The theme switch moved there. The choice is the same in every browser.
+- **Put the sidebar's tabs in your order**: drag them, or press *Rearrange tabs* for grips and arrows (for phones
+  and keyboards; Alt + ↑ / ↓ works too).
+- **Make this my start page** is on every page worth opening Rackward on, not only Home: the map, racks, floor
+  plans, health, services, logs and the rest.
+- **Export the port map** from the map, Racks, Models, Settings or a device's page: a PDF, or spreadsheets with a
+  row per port or per cable. What is plugged in where, where each cable goes, how many there are, speeds, cable
+  types and colors, patch panels, wall jacks, VLANs, PoE and free ports.
+- **Reset a forgotten password in the app** with a recovery code, from the sign-in page or the Account page. Make one
+  on the Account page (new installs get one at first run). A password set in the config can now be changed in the
+  app too.
+- Fixed: the copy buttons did nothing when Rackward was opened over plain http by address (the usual way on a home
+  network), including the setup commands on Sources.
+- Fixed: the unmanaged-switch suggestion no longer covers devices on the map (it starts folded), long page summaries
+  no longer push the buttons out of line, the demo's Sources, Account and Get started pages read properly, and
+  links in the release notes no longer show as raw text.
+
 ## v1.0.2 — 2026-11-29
 
 - Fixed: Showcase refused every picture when a device or guest was named like something the pictures write themselves,

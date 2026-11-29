@@ -1,0 +1,164 @@
+// Settings (decision 0044): every page of the app with a tick to pin it to the
+// sidebar, the page Rackward opens on, appearance, the port map export and the
+// account.
+import { api, type Session } from "./api";
+import { Icon } from "./Icons";
+import { groups, pages, type NavPage } from "./pages";
+import { portMapFormats } from "./PortMapExport";
+import { href, type Route } from "./route";
+import { PageBar, PageHeader } from "./Shell";
+import { useTheme, type Theme } from "./theme";
+import { useUI } from "./uiSettings";
+import { useAbout, versionLabel } from "./AboutPage";
+
+const themes: { theme: Theme; label: string; icon: "auto" | "sun" | "moon" }[] = [
+  { theme: "auto", label: "System", icon: "auto" },
+  { theme: "light", label: "Light", icon: "sun" },
+  { theme: "dark", label: "Dark", icon: "moon" },
+];
+
+export function SettingsPage({ session, onLoggedOut }: { session: Session; onLoggedOut: () => void }) {
+  const ui = useUI();
+  const [theme, pickTheme] = useTheme();
+  const about = useAbout();
+  const listed = pages.filter((p) => p.page !== "account" || session.mode === "password");
+
+  return (
+    <div className="page">
+      <PageBar />
+      <main className="page-body st">
+        <PageHeader title="Settings" sub="Every page, what the sidebar shows, where Rackward opens, and exports." />
+        {ui.error && (
+          <p className="error" role="alert">
+            {ui.error}
+          </p>
+        )}
+
+        <section className="card" aria-labelledby="st-pages">
+          <div className="st-head">
+            <div>
+              <h3 id="st-pages">Pages</h3>
+              <p className="muted small">
+                Tick <b>In sidebar</b> to keep a page on the main menu. Everything else stays here. To change the order, drag the tabs
+                in the sidebar, or press <b>Rearrange tabs</b> under them. The same sidebar and start page show in every browser.
+              </p>
+            </div>
+            <button onClick={ui.resetPinned} disabled={!ui.customNav}>
+              <Icon name="refresh" size={15} /> Reset the sidebar
+            </button>
+          </div>
+          <label className="st-start">
+            Rackward opens on
+            <select value={ui.startPage} onChange={(e) => ui.setStartPage(e.target.value as NavPage)}>
+              {pages
+                .filter((p) => p.start)
+                .map((p) => (
+                  <option key={p.page} value={p.page}>
+                    {p.label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {groups.map((g) => (
+            <div className="st-group" key={g}>
+              <h4>{g}</h4>
+              <ul className="st-list">
+                {listed
+                  .filter((p) => p.group === g)
+                  .map((p) => (
+                    <li key={p.page} className="st-row">
+                      <a className="st-open" href={href({ page: p.page } as Route)}>
+                        <span className="st-icon">
+                          <Icon name={p.icon} />
+                        </span>
+                        <span className="st-text">
+                          <strong>{p.label}</strong>
+                          <span className="muted small">{p.about}</span>
+                        </span>
+                      </a>
+                      {ui.startPage === p.page && <span className="badge st-badge">start page</span>}
+                      <label className="st-pin">
+                        <input
+                          type="checkbox"
+                          checked={ui.pinned.includes(p.page)}
+                          onChange={(e) => ui.setPinned(p.page, e.target.checked)}
+                        />
+                        <span>
+                          In sidebar<span className="sr-only">: {p.label}</span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+
+        <section className="card" aria-labelledby="st-export">
+          <h3 id="st-export">Export the port map</h3>
+          <p className="muted small">
+            What is plugged in where, where every cable goes and how many there are: speeds, cable types and colors, patch panels,
+            wall jacks, VLANs, PoE and free ports. For one device, use the export button on its page.
+          </p>
+          <div className="st-exports">
+            {portMapFormats.map((f) => (
+              <a key={f.format} className="st-export" href={api.portMapURL(f.format)} download>
+                <Icon name={f.icon} size={20} />
+                <span>
+                  <strong>{f.title}</strong>
+                  <span className="muted small">{f.about}</span>
+                </span>
+                <Icon name="download" size={16} />
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <div className="st-cols">
+          <section className="card" aria-labelledby="st-look">
+            <h3 id="st-look">Appearance</h3>
+            <div className="seg" role="group" aria-label="Theme">
+              {themes.map((t) => (
+                <button key={t.theme} aria-pressed={theme === t.theme} onClick={() => pickTheme(t.theme)}>
+                  <Icon name={t.icon} size={15} /> {t.label}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">Kept in this browser.</p>
+          </section>
+
+          <section className="card" aria-labelledby="st-system">
+            <h3 id="st-system">Account and system</h3>
+            <ul className="st-links">
+              {session.mode === "password" ? (
+                <li>
+                  <a href={href({ page: "account" })}>Password and recovery code</a>
+                  <span className="muted small"> logged in as {session.user}</span>
+                </li>
+              ) : (
+                <li className="muted small">
+                  {session.mode === "proxy"
+                    ? "Your reverse proxy handles the login."
+                    : "This server has no login (server.auth is none)."}
+                </li>
+              )}
+              <li>
+                <a href={href({ page: "sources" })}>Sources</a>
+                <span className="muted small"> where the lab is read from</span>
+              </li>
+              <li>
+                <a href={href({ page: "about" })}>About Rackward</a>
+                {about && <span className="muted small"> {versionLabel(about.version)}</span>}
+              </li>
+            </ul>
+            {session.mode === "password" && (
+              <button onClick={() => api.logout().finally(onLoggedOut)}>
+                <Icon name="logout" size={15} /> Log out
+              </button>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}

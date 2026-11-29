@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, HttpError, type HomeData, type HomeTile } from "./api";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { fmtPct } from "./ServicesPage";
 import { href } from "./route";
 import { useStream } from "./useStream";
@@ -328,11 +328,7 @@ function AddLink({ cats, onDone }: { cats: string[]; onDone: () => void }) {
   );
 }
 
-export function HomePage({ defaultPage, onDefaultPage, onLoggedOut }: {
-  defaultPage: "map" | "home";
-  onDefaultPage: (p: "map" | "home") => void;
-  onLoggedOut: () => void;
-}) {
+export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [data, setData] = useState<HomeData | null>(null);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
@@ -416,14 +412,6 @@ export function HomePage({ defaultPage, onDefaultPage, onLoggedOut }: {
     }
   };
 
-  const makeDefault = async (p: "map" | "home") => {
-    try {
-      await api.saveSettings({ default_page: p });
-      onDefaultPage(p);
-    } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not save.");
-    }
-  };
   const refresh = async () => {
     try {
       await api.refreshHome();
@@ -453,12 +441,12 @@ export function HomePage({ defaultPage, onDefaultPage, onLoggedOut }: {
     <div className="page">
       <PageBar stream={stream} current="home" />
       <main className="page-body home">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Home</h1>
-            {s && (
-              <div className="muted dev-head-sub">
-                {shown.length} apps
+        <PageHeader
+          title="Home"
+          sub={
+            s && (
+              <>
+                {shown.length} {shown.length === 1 ? "app" : "apps"}
                 {s.up > 0 && <> · <span className="good">{s.up} up</span></>}
                 {s.down > 0 && <> · <span className="bad">{s.down} down</span></>}
                 {outdated > 0 && (
@@ -469,39 +457,29 @@ export function HomePage({ defaultPage, onDefaultPage, onLoggedOut }: {
                     </a>
                   </>
                 )}
-              </div>
-            )}
-          </div>
-          <div className="dev-head-actions">
-            <label className="home-search">
-              <Icon name="search" size={16} />
-              <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey}
-                placeholder="Search apps  /" aria-label="Search apps" />
-            </label>
-            <span className="seg" role="group" aria-label="Group by">
-              <button aria-pressed={by === "category"} onClick={() => pickGroup("category")}>
-                Kind
-              </button>
-              <button aria-pressed={by === "device"} onClick={() => pickGroup("device")}>
-                Device
-              </button>
-            </span>
-            <button aria-pressed={edit} onClick={() => setEdit(!edit)}>
-              <Icon name={edit ? "close" : "edit"} size={15} /> {edit ? "Done" : "Edit"}
+              </>
+            )
+          }
+        >
+          <label className="home-search">
+            <Icon name="search" size={16} />
+            <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey}
+              placeholder="Search apps  /" aria-label="Search apps" />
+          </label>
+          <span className="seg" role="group" aria-label="Group by">
+            <button aria-pressed={by === "category"} onClick={() => pickGroup("category")}>
+              Kind
             </button>
-          </div>
-        </header>
+            <button aria-pressed={by === "device"} onClick={() => pickGroup("device")}>
+              Device
+            </button>
+          </span>
+          <button aria-pressed={edit} onClick={() => setEdit(!edit)}>
+            <Icon name={edit ? "close" : "edit"} size={15} /> {edit ? "Done" : "Edit"}
+          </button>
+        </PageHeader>
 
         {err && <p className="error">{err}</p>}
-
-        {defaultPage !== "home" && data && tiles.length > 0 && !edit && (
-          <div className="home-hint">
-            <span>Open Rackward on this page instead of the map?</span>
-            <button className="primary" onClick={() => makeDefault("home")}>
-              Make this my start page
-            </button>
-          </div>
-        )}
 
         {edit && (
           <div className="home-hint">
@@ -513,11 +491,6 @@ export function HomePage({ defaultPage, onDefaultPage, onLoggedOut }: {
               <button onClick={refresh} title="Read every app's page and icon again">
                 <Icon name="refresh" size={15} /> Read apps again
               </button>
-            )}
-            {defaultPage === "home" ? (
-              <button onClick={() => makeDefault("map")}>Open on the map instead</button>
-            ) : (
-              <button onClick={() => makeDefault("home")}>Make this my start page</button>
             )}
           </div>
         )}

@@ -105,7 +105,7 @@ func (s *server) loadShowLab(ctx context.Context, sd ShowcaseData) (*showLab, er
 		return nil, err
 	}
 	ix := newIndex(st)
-	topo, err := s.buildTopology(ctx, ix)
+	topo, err := s.buildTopology(ctx, ix, false)
 	if err != nil {
 		return nil, err
 	}

@@ -62,6 +62,8 @@ type Node struct {
 	Position  *Point       `json:"position"`         // null = not placed yet
 	BMC       *BMCRef      `json:"bmc,omitempty"`    // its iLO / iDRAC (decision 0019)
 	BMCOf     *BMCHost     `json:"bmc_of,omitempty"` // it is the iLO / iDRAC of this
+	// WiFiOnly: on the map only because every Wi-Fi device was asked for.
+	WiFiOnly bool `json:"wifi_only,omitempty"`
 }
 
 // End is one end of a link.
@@ -89,8 +91,13 @@ type LinkDTO struct {
 
 // Topology is GET /api/topology.
 type Topology struct {
-	Nodes     []Node     `json:"nodes"`
-	Links     []LinkDTO  `json:"links"`
+	Nodes []Node    `json:"nodes"`
+	Links []LinkDTO `json:"links"`
+	// Wireless are the Wi-Fi connections between devices on the map.
+	Wireless []WirelessDTO `json:"wireless"`
+	// WiFiMore counts the devices on the map's access points that aren't shown
+	// without ?wifi=1.
+	WiFiMore  int        `json:"wifi_more"`
 	LastCycle *time.Time `json:"last_cycle"`
 }
 
@@ -178,6 +185,9 @@ type DeviceDetail struct {
 	HealthBadge *HealthBadge `json:"health_badge,omitempty"`
 	BMC         *BMCRef      `json:"bmc,omitempty"`
 	BMCOf       *BMCHost     `json:"bmc_of,omitempty"`
+	// Wireless is the access point this device is on, or, for an access
+	// point, every device on it.
+	Wireless []WirelessDTO `json:"wireless"`
 }
 
 // EventDTO is an event.
@@ -367,7 +377,8 @@ func (s *server) topology(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cancel()
-	out, err := s.buildTopology(ctx, ix)
+	// ?wifi=1: also every device on one of the map's access points (decision 0045).
+	out, err := s.buildTopology(ctx, ix, r.URL.Query().Get("wifi") == "1")
 	if err != nil {
 		s.log.Error("api: load layout", "err", err)
 		writeError(w, http.StatusInternalServerError, "could not read the map layout")
@@ -378,7 +389,7 @@ func (s *server) topology(w http.ResponseWriter, r *http.Request) {
 
 // buildTopology is the map: what GET /api/topology answers and the showcase
 // map image draws (M25).
-func (s *server) buildTopology(ctx context.Context, ix *index) (Topology, error) {
+func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (Topology, error) {
 	layout, err := s.data.Layout(ctx)
 	if err != nil {
 		return Topology{}, err
@@ -392,9 +403,23 @@ func (s *server) buildTopology(ctx context.Context, ix *index) (Topology, error)
 	shown := map[string]bool{}
 	badges := healthBadges(ix.st)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
+	cabled := map[string]bool{} // on the map by the usual rule
+	for i := range ix.st.Devices {
+		if d := &ix.st.Devices[i]; onMap(d, linked[d.ID]) {
+			cabled[d.ID] = true
+		}
+	}
+	// Devices only their access point puts there.
+	onAir := map[string]bool{}
+	for _, a := range ix.st.Associations() {
+		if d := ix.devices[a.Client.DeviceID]; d != nil && d.Present && !d.IsGuest() && !cabled[d.ID] && cabled[a.APID] {
+			onAir[d.ID] = true
+		}
+	}
+	out.WiFiMore = len(onAir)
 	for i := range ix.st.Devices {
 		d := &ix.st.Devices[i]
-		if !onMap(d, linked[d.ID]) {
+		if !cabled[d.ID] && (!allWiFi || !onAir[d.ID]) {
 			continue
 		}
 		shown[d.ID] = true
@@ -420,6 +445,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index) (Topology, error)
 		}
 		n.Health = badges[d.ID]
 		n.BMC, n.BMCOf = bmcHosts[d.ID], bmcCtls[d.ID]
+		n.WiFiOnly = !cabled[d.ID]
 		if p, ok := layout[d.ID]; ok {
 			n.Position = &Point{X: p.X, Y: p.Y}
 		}
@@ -431,6 +457,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index) (Topology, error)
 			out.Links = append(out.Links, ix.link(l))
 		}
 	}
+	out.Wireless = ix.wireless(func(ap, d string) bool { return shown[ap] && shown[d] })
 	if runs, err := s.data.LastRuns(ctx); err == nil {
 		for _, r := range runs {
 			if out.LastCycle == nil || r.Started.After(*out.LastCycle) {
@@ -541,6 +568,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out.Links = append(out.Links, ix.deviceLinks(d.ID)...)
+	out.Wireless = ix.wireless(func(ap, dev string) bool { return ap == d.ID || dev == d.ID })
 	for _, g := range ix.guests[d.ID] {
 		out.Guests = append(out.Guests, deviceDTO(g))
 	}

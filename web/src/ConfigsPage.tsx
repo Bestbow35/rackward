@@ -15,7 +15,7 @@ import {
   type DiffRow,
   type EventDTO,
 } from "./api";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -95,17 +95,17 @@ function ConfigList({ rep }: { rep: ConfigsReport | null }) {
   }, [rep]);
   return (
     <>
-      <header className="dev-head">
-        <div className="dev-head-text">
-          <h1>Configs</h1>
-          {rep && rep.configs.length > 0 && (
-            <div className="muted dev-head-sub">
+      <PageHeader
+        title="Configs"
+        sub={
+          rep && rep.configs.length > 0 && (
+            <>
               {rep.configs.length} config{rep.configs.length === 1 ? "" : "s"} from {devices} device{devices === 1 ? "" : "s"}
               {last && <> · last change {timeAgo(last)}</>}
-            </div>
-          )}
-        </div>
-      </header>
+            </>
+          )
+        }
+      />
 
       {rep && rep.configs.length === 0 && (
         <section className="card">

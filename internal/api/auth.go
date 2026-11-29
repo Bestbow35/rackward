@@ -82,32 +82,61 @@ type auth struct {
 	audit func(model.LogEntry) // the log's audit trail (decision 0021); nil = not recorded
 	proxy proxySeen
 
-	acctMu sync.Mutex     // guards acct and setup
-	acct   *store.Account // the in-app account once read (nil = not read yet or none)
+	acctMu sync.Mutex     // guards acct and absent
+	acct   *store.Account // the stored account once read (nil = not read yet or none)
+	absent bool           // there's a config password and nothing stored beside it
+
+	changeMu sync.Mutex // one account change at a time
 }
 
-// account returns the admin account: the config's hash (user "admin") or the
-// one made in the app. ok is false when there is none yet.
+// account returns the admin account: the one kept in the app, else the
+// config's hash (user "admin"). A stored account stands in for the config's
+// password only while the config holds the hash it was changed from (decision
+// 0044), so putting a new hash in the config takes the login back. ok is false
+// when there is none yet, or the database can't say.
 func (a *auth) account(ctx context.Context) (acct store.Account, fromConfig, ok bool) {
-	if len(a.cfg.PasswordHash) > 0 {
-		return store.Account{Username: configUser, PasswordHash: string(a.cfg.PasswordHash)}, true, true
+	x, found, err := a.stored(ctx)
+	if len(a.cfg.PasswordHash) == 0 {
+		return x, false, found
 	}
-	if a.cfg.Accounts == nil {
+	switch {
+	case err != nil:
+		// The stored account may have replaced this password: let nobody in
+		// rather than accept the old one.
 		return store.Account{}, false, false
+	case found && x.ReplacesConfig == fingerprint(a.cfg.PasswordHash):
+		return x, false, true
+	}
+	return store.Account{Username: configUser, PasswordHash: string(a.cfg.PasswordHash)}, true, true
+}
+
+// stored reads the account kept in the database, once.
+func (a *auth) stored(ctx context.Context) (store.Account, bool, error) {
+	if a.cfg.Accounts == nil {
+		return store.Account{}, false, nil
 	}
 	a.acctMu.Lock()
 	defer a.acctMu.Unlock()
 	if a.acct != nil {
-		return *a.acct, false, true
+		return *a.acct, true, nil
+	}
+	if a.absent {
+		return store.Account{}, false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
 	defer cancel()
 	x, err := a.cfg.Accounts.Account(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		// Without a config password the account can still appear (first-run
+		// setup), so only the other case is remembered.
+		a.absent = len(a.cfg.PasswordHash) > 0
+		return store.Account{}, false, nil
+	}
 	if err != nil {
-		return store.Account{}, false, false
+		return store.Account{}, false, err
 	}
 	a.acct = &x
-	return x, false, true
+	return x, true, nil
 }
 
 // setupNeeded: password login is on and no account exists yet, so the first
@@ -116,8 +145,8 @@ func (a *auth) setupNeeded(ctx context.Context) bool {
 	if a.cfg.Mode != AuthPassword || a.cfg.Accounts == nil || len(a.cfg.PasswordHash) > 0 {
 		return false
 	}
-	_, _, ok := a.account(ctx)
-	return !ok
+	_, found, err := a.stored(ctx)
+	return !found && err == nil
 }
 
 // SetupNeeded reports whether the first visitor still has to create the admin
@@ -257,7 +286,7 @@ func (a *auth) failed(client string) {
 func (a *auth) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		open := r.URL.Path == "/api/session" || r.URL.Path == "/api/login" || r.URL.Path == "/api/logout" ||
-			r.URL.Path == "/api/setup"
+			r.URL.Path == "/api/setup" || r.URL.Path == "/api/account/reset"
 		if !strings.HasPrefix(r.URL.Path, "/api/") || open {
 			next.ServeHTTP(w, r)
 			return
@@ -281,25 +310,35 @@ type sessionInfo struct {
 	Demo          bool   `json:"demo,omitempty"` // serve --demo: the built-in fake lab (M9)
 	// Setup: no admin account yet; the UI shows "create your account" (0027).
 	Setup bool `json:"setup,omitempty"`
-	// Account: where the password lives: "app" (can be changed in the UI) or
-	// "config" (admin_password_hash). Password mode only, once logged in.
+	// Account: where the password in use lives: "app" or "config"
+	// (admin_password_hash). Password mode only, once logged in.
 	Account string `json:"account,omitempty"`
+	// Recovery: a recovery code exists, so a forgotten password can be reset in
+	// the UI (decision 0044).
+	Recovery bool `json:"recovery,omitempty"`
 }
 
 func (a *auth) info(r *http.Request) sessionInfo {
 	u := a.user(r)
 	out := sessionInfo{Mode: a.cfg.Mode, Authenticated: u != "", User: u, Demo: a.cfg.Demo}
 	if a.cfg.Mode == AuthPassword {
-		if u == "" {
+		acct, fromConfig, ok := a.account(r.Context())
+		out.Recovery = ok && acct.RecoveryHash != ""
+		switch {
+		case u == "":
 			out.Setup = a.setupNeeded(r.Context())
-		} else if _, fromConfig, ok := a.account(r.Context()); ok {
-			out.Account = "app"
-			if fromConfig {
-				out.Account = "config"
-			}
+		case ok:
+			out.Account = accountPlace(fromConfig)
 		}
 	}
 	return out
+}
+
+func accountPlace(fromConfig bool) string {
+	if fromConfig {
+		return "config"
+	}
+	return "app"
 }
 
 func (a *auth) handleSession(w http.ResponseWriter, r *http.Request) {
@@ -331,153 +370,6 @@ func checkNewPassword(pw, confirm string) string {
 		return "the two passwords don't match"
 	}
 	return ""
-}
-
-// handleSetup is POST /api/setup {username, password}: create the admin
-// account on first run (decision 0027). Only while none exists; it logs the
-// browser in.
-func (a *auth) handleSetup(w http.ResponseWriter, r *http.Request) {
-	if a.cfg.Mode != AuthPassword || a.cfg.Accounts == nil {
-		writeError(w, http.StatusBadRequest, "account setup is not available (server.auth is "+a.cfg.Mode+")")
-		return
-	}
-	var body struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
-		Confirm  string `json:"confirm"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, `body must be JSON: {"username": "…", "password": "…"}`)
-		return
-	}
-	body.Username = strings.TrimSpace(body.Username)
-	if !reUsername.MatchString(body.Username) {
-		writeError(w, http.StatusBadRequest, "username: letters, digits and . _ @ - (up to 64), starting with a letter or digit")
-		return
-	}
-	if msg := checkNewPassword(body.Password, body.Confirm); msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
-	}
-	a.acctMu.Lock()
-	defer a.acctMu.Unlock()
-	if len(a.cfg.PasswordHash) > 0 || a.acct != nil {
-		writeError(w, http.StatusConflict, "an admin account already exists: log in")
-		return
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not hash the password")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	acct := store.Account{Username: body.Username, PasswordHash: string(hash)}
-	switch err := a.cfg.Accounts.CreateAccount(ctx, acct); {
-	case errors.Is(err, store.ErrExists):
-		writeError(w, http.StatusConflict, "an admin account already exists: log in")
-		return
-	case err != nil:
-		writeError(w, http.StatusInternalServerError, "could not save the account")
-		return
-	}
-	a.acct = &acct
-	a.record(model.LogEntry{Category: model.LogLogin, Action: "account_created", Actor: acct.Username,
-		Remote: a.clientAddr(r), Message: "Admin account created", Attrs: userAgent(r), Severity: model.SevInfo,
-		Outcome: model.OutcomeSuccess})
-	if err := a.setCookie(w, r); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not create a session")
-		return
-	}
-	writeJSON(w, http.StatusOK, sessionInfo{Mode: a.cfg.Mode, Authenticated: true, User: acct.Username, Account: "app"})
-}
-
-// handlePassword is POST /api/account/password {current, password, username?}:
-// change the in-app account. Other sessions are logged out.
-func (a *auth) handlePassword(w http.ResponseWriter, r *http.Request) {
-	if a.cfg.Mode != AuthPassword {
-		writeError(w, http.StatusBadRequest, "password login is not enabled")
-		return
-	}
-	acct, fromConfig, ok := a.account(r.Context())
-	if !ok {
-		writeError(w, http.StatusConflict, "no account yet")
-		return
-	}
-	if fromConfig {
-		writeError(w, http.StatusConflict, "the password is set in the config (server.admin_password_hash): change it there")
-		return
-	}
-	var body struct {
-		Current  string `json:"current"`
-		Password string `json:"password"`
-		Confirm  string `json:"confirm"`
-		Username string `json:"username"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, `body must be JSON: {"current": "…", "password": "…"}`)
-		return
-	}
-	client := "?"
-	if ip, ok := remoteIP(r); ok {
-		client = ip.String()
-	}
-	if a.limited(client) {
-		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusTooManyRequests, "too many failed attempts; wait a minute")
-		return
-	}
-	if bcrypt.CompareHashAndPassword([]byte(acct.PasswordHash), []byte(body.Current)) != nil {
-		a.failed(client)
-		writeError(w, http.StatusForbidden, "the current password is wrong")
-		return
-	}
-	next := acct
-	if u := strings.TrimSpace(body.Username); u != "" {
-		if !reUsername.MatchString(u) {
-			writeError(w, http.StatusBadRequest, "username: letters, digits and . _ @ - (up to 64)")
-			return
-		}
-		next.Username = u
-	}
-	if body.Password != "" {
-		if msg := checkNewPassword(body.Password, body.Confirm); msg != "" {
-			writeError(w, http.StatusBadRequest, msg)
-			return
-		}
-		hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "could not hash the password")
-			return
-		}
-		next.PasswordHash = string(hash)
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	if err := a.cfg.Accounts.UpdateAccount(ctx, next); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save the account")
-		return
-	}
-	a.acctMu.Lock()
-	a.acct = &next
-	a.acctMu.Unlock()
-	if body.Password != "" { // log out every other browser
-		keep := ""
-		if c, err := r.Cookie(sessionCookie); err == nil {
-			keep = c.Value
-		}
-		a.mu.Lock()
-		for t := range a.sessions {
-			if t != keep {
-				delete(a.sessions, t)
-			}
-		}
-		a.mu.Unlock()
-	}
-	a.record(model.LogEntry{Category: model.LogLogin, Action: "account_changed", Actor: next.Username,
-		Remote: a.clientAddr(r), Message: "Admin account changed", Attrs: userAgent(r), Severity: model.SevInfo,
-		Outcome: model.OutcomeSuccess})
-	writeJSON(w, http.StatusOK, a.info(r))
 }
 
 func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -523,11 +415,8 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.signIn(r, "login", "Signed in", true)
-	out := sessionInfo{Mode: a.cfg.Mode, Authenticated: true, User: acct.Username, Account: "app"}
-	if fromConfig {
-		out.Account = "config"
-	}
-	writeJSON(w, http.StatusOK, out)
+	writeJSON(w, http.StatusOK, sessionInfo{Mode: a.cfg.Mode, Authenticated: true, User: acct.Username,
+		Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != ""})
 }
 
 func (a *auth) handleLogout(w http.ResponseWriter, r *http.Request) {

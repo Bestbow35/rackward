@@ -14,7 +14,7 @@ import {
 } from "./api";
 import { Icon } from "./Icons";
 import { Markdown } from "./markdown";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { revealOnPhone } from "./usePhone";
@@ -75,20 +75,19 @@ export function NotesPage({ id, subject, q, onLoggedOut }: { id?: number; subjec
     <div className="page">
       <PageBar current="notes" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Notes and runbooks</h1>
-            <div className="muted dev-head-sub">
+        <PageHeader
+          title="Notes and runbooks"
+          sub={
+            <>
               Markdown about a device, a service or the whole lab. Every save is kept; the{" "}
               <a href={href({ page: "recovery" })}>recovery plan</a> includes them all.
-            </div>
-          </div>
-          <div className="dev-head-actions">
-            <button className="primary" onClick={() => navigate({ page: "notes", subject: "" })}>
-              New note
-            </button>
-          </div>
-        </header>
+            </>
+          }
+        >
+          <button className="primary" onClick={() => navigate({ page: "notes", subject: "" })}>
+            New note
+          </button>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         <div className={`notes-layout ${creating || open ? "with-detail" : ""}`}>
           <section className="card notes-list">

@@ -53,7 +53,7 @@ Commands:
   alerts    Alerts: 'alerts list' (incidents), 'alerts test <target>'
   media     Read the media apps once and print what was read (JSON)
   hash-password  Hash an admin password for server.admin_password_hash
-  reset-login    Remove the admin account made in the app (forgot the password)
+  reset-login    Remove the account or password set in the app (forgot the password)
   check-config   Validate a config file the way serve reads it
   catalog   Faceplate catalog: 'catalog info', 'catalog update'
   rollback  Put back the version (and database) from before the last upgrade

@@ -4,8 +4,9 @@
 // snapshot served by this Rackward. Links are off until turned on here.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, showcaseSVG, type ShareLink, type ShowcaseReport, type ShowSpec } from "./api";
+import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
-import { PageBar } from "./Shell";
+import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
 
 type Opts = Omit<ShowSpec, "items">;
@@ -138,23 +139,22 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
     <div className="page">
       <PageBar current="showcase" />
       <main className="page-body">
-        <header className="dev-head">
-          <div className="dev-head-text">
-            <h1>Showcase</h1>
-            <div className="muted dev-head-sub">
+        <PageHeader
+          title="Showcase"
+          sub={
+            <>
               A picture of your map, a rack or your lab in numbers, to post anywhere. Names, addresses, MACs, serials and domains are
               replaced unless you say otherwise.
-            </div>
-          </div>
-          <div className="dev-head-actions">
-            <button onClick={downloadSVG} disabled={!svg}>
-              <Icon name="download" size={16} /> SVG
-            </button>
-            <button className="primary" onClick={() => void downloadPNG()} disabled={!svg || busy}>
-              <Icon name="download" size={16} /> PNG
-            </button>
-          </div>
-        </header>
+            </>
+          }
+        >
+          <button onClick={downloadSVG} disabled={!svg}>
+            <Icon name="download" size={16} /> SVG
+          </button>
+          <button className="primary" onClick={() => void downloadPNG()} disabled={!svg || busy}>
+            <Icon name="download" size={16} /> PNG
+          </button>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
         {!rep && !err && <p className="muted">Loading…</p>}
         {rep && (
@@ -280,7 +280,6 @@ function ShareLinks({
   const [items, setItems] = useState<Set<string>>(() => new Set([current === "card" ? "card" : current, "card"]));
   const [days, setDays] = useState(0);
   const [made, setMade] = useState<string>("");
-  const [copied, setCopied] = useState("");
   const base = (rep.base_url || window.location.origin).replace(/\/$/, "");
   const choices = ["map", "card", ...rep.racks.map((r) => `rack:${r.id}`)];
 
@@ -313,11 +312,6 @@ function ShareLinks({
       });
       setMade(base + r.path);
     }, "Could not make the link.");
-  const copy = (url: string) =>
-    void navigator.clipboard?.writeText(url).then(
-      () => (setCopied(url), window.setTimeout(() => setCopied(""), 1500)),
-      () => setErr("Copy failed: select the link and copy it by hand."),
-    );
   const revoke = (s: ShareLink) => {
     if (!window.confirm(`Revoke "${s.title}"? The link stops working at once, for everyone.`)) return;
     void run(() => api.revokeShare(s.id), "Could not revoke the link.");
@@ -391,9 +385,7 @@ function ShareLinks({
             <a href={made} target="_blank" rel="noreferrer noopener">
               {made}
             </a>{" "}
-            <button className="linklike small" onClick={() => copy(made)}>
-              {copied === made ? "Copied" : "Copy"}
-            </button>
+            <CopyButton text={made} title="Copy the link" className="small" />
           </p>
         </div>
       )}
@@ -432,9 +424,7 @@ function ShareLinks({
                     {s.last_viewed && <span className="muted"> · last {timeAgo(s.last_viewed)}</span>}
                   </td>
                   <td className="sc-actions">
-                    <button className="linklike small" onClick={() => copy(url)}>
-                      {copied === url ? "Copied" : "Copy"}
-                    </button>
+                    <CopyButton text={url} title="Copy the link" className="small" />
                     <button
                       className="linklike small"
                       title="Draw the pictures again from the lab as it is now, same link"

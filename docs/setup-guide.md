@@ -73,6 +73,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Exposure (§14c) | UniFi (UDM-SE: 1 forward, WireGuard + IPsec servers, UPnP off), Cloudflare Tunnel (12 names) | ✅ every forward, tunnel and VPN listed and traced; a forward added by hand → 1 `exposure_new`, deleted → 1 `exposure_gone` after 2 scans (2026-11-26) |
 | IP addresses + VLAN matrix (§14b) | UniFi (UDM-SE, 3 switches), SwOS 2.18, PVE 9.2, TrueNAS 25.10.3 | ✅ every lab subnet listed with its use; two guests on one address → 1 `ip_conflict`, one stopped → 1 `ip_conflict_cleared` after 2 scans (2026-11-26) |
 | Wi-Fi for floor plans: UniFi AP radios + client signal (§3, M23) | UniFi OS console (UDM-SE), 3 APs (U6 family, one with 6 GHz), View Only account | ⏳ parsed from the scrubbed lab capture (radios with running channel and power, every wireless client on its AP); coverage on a drawn plan checked on the demo, live check pending |
+| Wi-Fi connections on the map: UniFi (§3, decision 0045) | UniFi OS console (UDM-SE), 3 APs, 2 Protect cameras on Wi-Fi, View Only account | ✅ read live: both cameras joined to their access point with band, channel and signal, neither given an Ethernet port (2026-11-29) |
 | Power: APC UPS over SNMP (§14g) | Smart-UPS X 3000, AP9630 card (AOS 5.1.3, PowerNet-MIB, v2c) | ✅ read live: state, charge, runtime, load, volts, self-test, outlet groups; merged with its UniFi client; mains pulled → 1 `ups_on_battery` within ~20 s, back → 1 `ups_on_mains` (2026-11-26) |
 | Power: NUT, APC rPDU2 and UPS-MIB over SNMP, Shelly, Tasmota, Redfish (§14g) | NUT network protocol, PowerNet-MIB, RFC 1628, Shelly Gen1/Gen2 and Tasmota API docs, DMTF Redfish schemas | ⚠️ synthetic fixtures; NUT, plugs and Redfish also against fakes over the network. The lab's iDRAC needs a read-only account first |
 | SNMP v1/v2c (§9) | SwOS 2.18 agent on CRS317-1G-16S+ (v2c, swos collector off) | ✅ §9 + §5 note: gate, map and ports graded with the switch read over SNMP alone (2026-11-22) |
@@ -169,10 +170,13 @@ The map shows your whole network, so the UI and API need a login by default (`se
 decision 0009). Pick one:
 - **`password`** (default): one admin account. On a fresh install there is none: the first visit to the
   web page asks you to **create it** (username + password, like Nginx Proxy Manager), and logs you in. Do it
-  right away: whoever opens the page first sets it. Change it later on the **Account** page. Forgot the
-  password? On the Rackward host run `rackward reset-login`, restart Rackward, and create it again (sources,
-  alerts and settings are kept). To set the password in the config instead (user `admin`; the app then can't
-  change it), store only its bcrypt hash:
+  right away: whoever opens the page first sets it. Change it later on the **Account** page.
+  **Save the recovery code** shown after you create the account (or make one on the Account page): with it,
+  *Forgot your password?* on the sign-in page sets a new password. It works once, and you get a new one. Without a
+  code: on the Rackward host run `rackward reset-login`, restart Rackward, and create the account again (sources,
+  alerts and settings are kept). To set the password in the config instead (user `admin`), store only its bcrypt
+  hash. You can still change it on the Account page; that change applies until you put a different hash in the
+  config (`reset-login` removes it too).
   ```sh
   ./rackward hash-password                      # prompts twice, prints $2a$10$…
   # rackward.env — single quotes: the hash contains '$'
@@ -299,7 +303,9 @@ their product names. For the IP addresses page (M16, §14b) it also reads the si
 (`rest/setting`: only `upnp_enabled`) and lists its **VPN servers** from the networks (WireGuard / OpenVPN / L2TP
 server ports, site-to-site peers). For the floor plans' Wi-Fi coverage (M23) it keeps, from the same `stat/device` and
 `stat/sta` it already reads, each access point's **radios** (band, channel, width, transmit power, antenna gain, clients,
-channel use) and each wireless client's **AP, band, channel and signal** (how well the AP hears it). No new endpoint,
+channel use) and each wireless client's **AP, band, channel and signal** (how well the AP hears it). The map uses the
+same to join a wireless device on it (a Wi-Fi camera) to its access point (its Wi-Fi button shows every device on
+your access points), and device pages to say which access point a device is on and what each access point carries. No new endpoint,
 no new permission. Passwords and keys in the network config and the settings are never kept: a View
 Only account doesn't get them, and the config history (§14f) masks any it finds.
 
@@ -1427,8 +1433,13 @@ self-signed certificate is read as discovery found it) or the source's `insecure
 
 **Make it yours.** *Edit* renames, regroups, pins (Favorites), hides and moves tiles and adds
 links by hand. *Make this my start page* opens Rackward on Home instead of the map, on every
-browser. Your changes are stored on the server and never overwritten by a scan. Press `/` to
-search and Enter to open the first match.
+browser; the map, racks and the other pages that show the lab have the same button. Your changes are stored on the
+server and never overwritten by a scan. Press `/` to search and Enter to open the first match.
+
+**The sidebar** shows the daily pages. **Settings** (at the bottom of it) lists every page: tick *In sidebar* to
+keep one on the main menu. Drag the tabs to change their order, or press *Rearrange tabs* (on a phone: then drag a
+tab by its grip, or use its arrows). Settings also has the theme and **Export the port map** (a PDF, or CSV spreadsheets with
+a row per port or per cable), which the map, Racks, Models and each device's page offer too.
 
 ## 11b. Reverse proxies, tunnels and certificates
 

@@ -5,7 +5,7 @@
 // Other parallel cables between the same two devices get side-by-side offsets.
 
 import type { Edge } from "@xyflow/react";
-import type { End, LinkSource, TopoLink } from "./api";
+import type { End, LinkSource, TopoLink, WirelessLink } from "./api";
 import type { Route } from "./cableRoutes";
 
 export interface LinkEdgeData extends Record<string, unknown> {
@@ -31,7 +31,27 @@ export interface MgmtEdgeData extends Record<string, unknown> {
   highlight?: boolean;
 }
 export type MgmtEdge = Edge<MgmtEdgeData, "mgmt">;
-export type MapEdge = LinkEdge | MgmtEdge;
+
+/** A device on Wi-Fi, joined to its access point (not a cable). */
+export interface WifiEdgeData extends Record<string, unknown> {
+  wifi: WirelessLink;
+  quiet?: boolean; // one of the many shown by "all Wi-Fi devices": no label until lit
+  highlight?: boolean; // an end device is selected
+  pointed?: boolean; // under the pointer, or tapped
+}
+export type WifiEdge = Edge<WifiEdgeData, "wifi">;
+export type MapEdge = LinkEdge | MgmtEdge | WifiEdge;
+
+export function wifiEdges(wireless: WirelessLink[], quiet: ReadonlySet<string>): WifiEdge[] {
+  return wireless.map((w) => ({
+    id: `w:${w.device_id}`,
+    type: "wifi",
+    source: w.ap_id,
+    target: w.device_id,
+    selectable: false,
+    data: { wifi: w, quiet: quiet.has(w.device_id) },
+  }));
+}
 
 const strength: Record<LinkSource, number> = { manual: 4, lldp: 3, lacp: 2, fdb: 1 };
 

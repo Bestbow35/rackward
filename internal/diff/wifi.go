@@ -57,3 +57,36 @@ func (d *differ) wifi(next *State) {
 	}
 	slices.SortStableFunc(next.WiFi, func(a, b WiFiState) int { return strings.Compare(a.Key(), b.Key()) })
 }
+
+// Association is a device on Wi-Fi: the access point it's on now.
+type Association struct {
+	APID   string
+	Client model.WiFiClient // Client.DeviceID is the device
+	Source string
+	ReadAt time.Time
+}
+
+// Associations says which access point each wireless device is on, by device
+// ID. Two reports of one device (it roamed between reads of two controllers,
+// or one stopped answering): the newer read wins, then the stronger signal.
+func (s *State) Associations() []Association {
+	best := map[string]Association{}
+	for _, w := range s.WiFi {
+		for _, c := range w.Clients {
+			if c.DeviceID == "" || c.DeviceID == w.DeviceID {
+				continue
+			}
+			a := Association{APID: w.DeviceID, Client: c, Source: w.Source, ReadAt: w.ReadAt}
+			old, seen := best[c.DeviceID]
+			if !seen || a.ReadAt.After(old.ReadAt) || a.ReadAt.Equal(old.ReadAt) && c.SignalDBm > old.Client.SignalDBm {
+				best[c.DeviceID] = a
+			}
+		}
+	}
+	out := make([]Association, 0, len(best))
+	for _, a := range best {
+		out = append(out, a)
+	}
+	slices.SortFunc(out, func(a, b Association) int { return strings.Compare(a.Client.DeviceID, b.Client.DeviceID) })
+	return out
+}
