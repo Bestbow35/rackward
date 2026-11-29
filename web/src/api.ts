@@ -1,0 +1,2349 @@
+// Types mirror internal/api (inventory.go, auth.go, stream.go).
+
+export type DeviceKind = "switch" | "router" | "ap" | "server" | "nas" | "unmanaged" | "client" | "other";
+export type Status = "up" | "down" | "unknown";
+export type LinkSource = "lldp" | "lacp" | "fdb" | "manual";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface TopoNode {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  vendor?: string;
+  model?: string;
+  model_name?: string;
+  mgmt_ip?: string;
+  status: Status;
+  present: boolean;
+  observed?: boolean;
+  source: string;
+  sources: string[];
+  ports: number;
+  guests?: { total: number; running: number };
+  health?: HealthBadge; // disks, pools, storage, backups (M7)
+  position: Point | null;
+  bmc?: BMCRef; // its iLO / iDRAC (decision 0019)
+  bmc_of?: BMCHost; // it is the iLO / iDRAC of this
+}
+
+// --- management controllers (decision 0019; internal/api/bmc.go) ---
+
+/** A host's management controller (iLO, iDRAC, IPMI), as seen on the host. */
+export interface BMCRef {
+  device_id: string;
+  name: string;
+  vendor?: string;
+  mgmt_ip?: string;
+  status: "up" | "down" | "unknown" | "gone";
+}
+
+/** The machine a controller manages: a device, or a rack item that isn't one. */
+export interface BMCHost {
+  device_id?: string;
+  item_id?: number;
+  name: string; // "" = an unnamed rack item: name it from its preset
+  vendor?: string;
+  item_kind?: string;
+  item_preset?: string;
+}
+
+export interface BMC {
+  device_id: string;
+  host_device_id?: string;
+  host_item_id?: number;
+}
+
+// --- health (M7; internal/api/health.go) ---
+
+export type HealthStatus = "unknown" | "ok" | "warning" | "degraded";
+export type HealthKind = "disk" | "pool" | "storage" | "backup" | "cert" | "gateway" | "vpn" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
+
+export interface HealthBadge {
+  status: HealthStatus;
+  ok: number;
+  warning: number;
+  degraded: number;
+  unknown: number;
+}
+
+export interface HealthDTO {
+  device_id: string;
+  device_name: string;
+  kind: HealthKind;
+  name: string;
+  status: HealthStatus;
+  summary: string;
+  reasons: string[];
+  used_pct?: number;
+  life_left_pct?: number;
+  temp_c?: number;
+  last_scrub?: string;
+  last_success?: string;
+  not_after?: string; // cert (M11)
+  detail?: Record<string, unknown>;
+  source: string;
+  since: string;
+  read_at: string;
+}
+
+export interface End {
+  device_id: string;
+  interface: string;
+  label: string;
+  bond?: string;
+  speed_mbps?: number;
+}
+
+export interface TopoLink {
+  id: string;
+  a: End;
+  b: End;
+  source: LinkSource;
+  confidence: number;
+  status: "up" | "down";
+  speed_mbps?: number;
+  evidence?: string[];
+  first_seen: string;
+  last_seen: string;
+}
+
+export interface Topology {
+  nodes: TopoNode[];
+  links: TopoLink[];
+  last_cycle: string | null;
+}
+
+export interface DeviceDTO {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  hostname?: string;
+  vendor?: string;
+  model?: string;
+  model_code?: string;
+  model_name?: string;
+  serial?: string;
+  os?: string;
+  os_version?: string;
+  mgmt_ip?: string;
+  macs?: string[];
+  parent_id?: string;
+  guest_kind?: "vm" | "lxc" | "container" | "app";
+  guest_id?: string;
+  image?: string; // a container's image (M14)
+  image_digest?: string; // its registry digest
+  status: Status;
+  present: boolean;
+  observed?: boolean;
+  source: string;
+  sources: string[];
+  manual_fields: string[];
+  first_seen: string;
+  last_seen: string;
+}
+
+export interface DOM {
+  tx_dbm?: number;
+  rx_dbm?: number;
+  temp_c?: number;
+  vendor?: string;
+  part?: string;
+  type?: string;
+}
+
+export interface InterfaceDTO {
+  name: string;
+  label?: string;
+  display: string;
+  aliases?: string[];
+  mac?: string;
+  kind?: string;
+  port_index?: number;
+  speed_mbps?: number;
+  oper_up: boolean;
+  poe_watts?: number;
+  native_vlan?: number;
+  tagged_vlans?: number[];
+  vlan_all?: boolean; // passes every VLAN tag (M16)
+  bond_parent?: string;
+  bridge?: string;
+  dom?: DOM;
+  source: string;
+}
+
+export interface DeviceLink extends TopoLink {
+  local: End;
+  remote: End;
+  remote_name: string;
+}
+
+export interface EventDTO {
+  id: number;
+  ts: string;
+  kind: string;
+  device_id?: string;
+  link_id?: string;
+  subject?: string;
+  summary: string;
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+}
+
+export interface DeviceDetail extends DeviceDTO {
+  parent_name?: string;
+  interfaces: InterfaceDTO[];
+  addresses: { ip: string; prefix_len?: number; interface?: string }[];
+  links: DeviceLink[];
+  guests: DeviceDTO[];
+  events: EventDTO[];
+  services: ServiceDTO[];
+  health: HealthDTO[];
+  health_badge?: HealthBadge;
+  bmc?: BMCRef;
+  bmc_of?: BMCHost;
+}
+
+// --- faceplates (M4; internal/faceplate, internal/api/ports.go) ---
+
+export interface FaceplateGroup {
+  type: string;
+  count: number;
+  rows?: number;
+  order?: "sequential" | "odd-top";
+  start?: number;
+  cluster?: number;
+  label?: string;
+  name_pattern?: string;
+  name_patterns?: Record<string, string>;
+}
+
+export interface Layout {
+  model: string;
+  height_u: number;
+  groups: FaceplateGroup[];
+}
+
+export interface Slot {
+  slot: number;
+  number: number;
+  row: number;
+  col: number;
+  label: string;
+  kind: string;
+  name?: string;
+  poe?: boolean;
+  interface?: string;
+  matched_by?: string;
+}
+
+export interface Block {
+  type: string;
+  label?: string;
+  rows: number;
+  cols: number;
+  cluster_cols?: number;
+  ports: Slot[];
+}
+
+export interface ModelMatch {
+  by: string;
+  input: string;
+  sku?: string;
+  name?: string;
+  slug?: string;
+  manufacturer?: string;
+  model?: string;
+  part_number?: string;
+}
+
+export type FaceplateSource = "override" | "local-hint" | "hint" | "rule" | "catalog" | "generic";
+
+export interface Faceplate {
+  source: FaceplateSource;
+  approximate: boolean;
+  hint_file?: string;
+  rule?: string;
+  match: ModelMatch | null;
+  height_u: number;
+  groups: Block[];
+  extra: string[];
+  layout: Layout | null;
+  override?: { device_id: string; model?: string; layout?: Layout; updated_at: string };
+}
+
+export interface PortDTO extends InterfaceDTO {
+  physical: boolean;
+  slot?: number;
+  links: DeviceLink[];
+  jacks?: JackRef[]; // M23: wall jacks whose cable ends here
+}
+
+export interface Ports {
+  device_id: string;
+  name: string;
+  kind: DeviceKind;
+  faceplate: Faceplate | null;
+  ports: PortDTO[];
+  unattached: DeviceLink[];
+}
+
+export interface FaceplateRow {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  vendor?: string;
+  model?: string;
+  model_code?: string;
+  match: ModelMatch | null;
+  source: FaceplateSource;
+  approximate: boolean;
+  ports: number;
+  placed: number;
+  extra: number;
+  overridden: boolean;
+  height_u?: number; // rack units from the layout or catalog
+}
+
+// --- racks (decision 0019; internal/api/racks.go) ---
+
+export type RackItemKind =
+  | "server" | "storage" | "switch" | "router" | "patch" | "ups" | "battery" | "pdu"
+  | "kvm" | "console" | "shelf" | "cable" | "blank" | "fan" | "computer" | "other";
+
+export interface RackItem {
+  id: number;
+  rack_id: number;
+  kind: RackItemKind; // the hardware type
+  device_id?: string; // linked inventory device: live status and ports
+  label?: string;
+  model?: string;
+  preset?: string; // hardware library look (hardware.ts)
+  ports?: number;
+  position: number; // lowest unit, U1 = bottom
+  height: number;
+}
+
+export interface Rack {
+  id: number;
+  name: string;
+  units: number;
+  width: 19 | 10; // inches: standard or mini rack
+  items: RackItem[];
+}
+
+export type RackItemInput = Omit<RackItem, "id">;
+
+/** A patch cord between two drawn ports in one rack (port = interface name or a drawn key: "12", "p7", "s2"). */
+export interface RackCable {
+  id: number;
+  a_item: number;
+  a_port: string;
+  b_item?: number; // none: the cable leaves the rack, to exit
+  b_port?: string;
+  exit?: string;
+  color: string;
+  label?: string;
+  media?: "" | "copper" | "fiber" | "dac";
+  speed_mbps?: number; // 0 = from the live link
+  link_id?: string; // the discovered link it carries
+  jack_id?: number; // M23: the wall jack (a floor item) it runs to; exit names it
+  jack_port?: number;
+}
+
+export interface CatalogEntry {
+  slug: string;
+  manufacturer: string;
+  model: string;
+  part_number?: string;
+  u_height: number;
+  ports: number;
+}
+
+export interface Session {
+  mode: "password" | "proxy" | "none";
+  authenticated: boolean;
+  user?: string;
+  demo?: boolean; // serve --demo: the built-in fake lab
+  setup?: boolean; // no admin account yet: the first visitor creates it (decision 0027)
+  account?: "app" | "config"; // where the password lives; "app" can be changed in the UI
+}
+
+export interface CycleInfo {
+  started: string;
+  took_ms: number;
+  devices: number;
+  links: number;
+  events: number;
+  failed?: string[];
+}
+
+export type CheckStatus = "unknown" | "up" | "down" | "paused";
+export type UptimeWindow = "24h" | "7d" | "30d";
+
+export interface CheckDTO {
+  kind: "tcp" | "http" | "icmp";
+  target: string;
+  interval_s: number;
+  timeout_s: number;
+  expect?: string;
+  enabled: boolean;
+  insecure: boolean;
+  manual: boolean;
+  status: CheckStatus;
+  fails: number;
+  since: string | null;
+  last_ts: string | null;
+  last_ok: boolean;
+  last_latency_ms: number | null;
+  last_detail?: string;
+}
+
+export interface UptimeBar {
+  start: string;
+  ok: number;
+  fail: number;
+  pct: number | null;
+}
+
+export interface ServiceDTO {
+  id: number;
+  device_id?: string;
+  device_name?: string;
+  device_present: boolean;
+  name: string;
+  port?: number;
+  protocol?: string;
+  source: "scan" | "manual" | string;
+  first_seen: string | null;
+  last_seen: string | null;
+  check: CheckDTO;
+  uptime: Record<UptimeWindow, number | null>;
+  p95_ms: number | null;
+  bars?: UptimeBar[];
+}
+
+export interface ServiceList {
+  window: UptimeWindow;
+  now: string;
+  summary: { up: number; down: number; unknown: number; paused: number };
+  services: ServiceDTO[];
+}
+
+export interface CheckResultDTO {
+  ts: string;
+  ok: boolean;
+  latency_ms: number | null;
+  detail?: string;
+}
+
+export interface ServiceDetail extends ServiceDTO {
+  window: UptimeWindow;
+  results: CheckResultDTO[];
+}
+
+export interface ServiceEdit {
+  enabled?: boolean;
+  kind?: CheckDTO["kind"];
+  target?: string;
+  expect?: string;
+  interval_s?: number;
+  timeout_s?: number;
+  insecure?: boolean;
+  reset?: boolean;
+}
+
+export interface ChecksInfo {
+  at: string;
+  ran: number;
+  up: number;
+  down: number;
+  events: number;
+}
+
+// Media stack (M6b, internal/api/media.go).
+export interface MediaIssue {
+  level: "error" | "warning" | "info";
+  source?: string;
+  message: string;
+}
+export interface MediaStat {
+  label: string;
+  value: string;
+  bad?: boolean;
+}
+export interface MediaAppDTO {
+  name: string;
+  kind: string;
+  role: "requests" | "manage" | "indexers" | "proxy" | "download" | "process" | "library";
+  url: string;
+  version?: string;
+  status: "up" | "down";
+  health: "ok" | "degraded" | "down";
+  error?: string;
+  since?: string;
+  checked_at?: string;
+  device_id?: string;
+  service_id?: number;
+  issues: MediaIssue[];
+  stats: MediaStat[];
+  requests: number;
+  stuck: number;
+}
+export interface MediaEdgeDTO {
+  from: string;
+  to: string;
+  role: string;
+  detail: string;
+}
+export interface MediaStep {
+  stage: string;
+  app?: string;
+  at: string;
+}
+export interface MediaRequestDTO {
+  key: string;
+  app: string;
+  id: number;
+  type: "movie" | "tv";
+  title: string;
+  year?: number;
+  stage: string;
+  stage_app?: string;
+  since?: string;
+  stuck?: boolean;
+  blocked?: string;
+  reason?: string;
+  progress?: number;
+  detail?: string;
+  requested_at?: string;
+  available_at?: string;
+  steps: MediaStep[];
+}
+export interface MediaDTO {
+  at?: string;
+  apps: MediaAppDTO[];
+  edges: MediaEdgeDTO[];
+  requests: MediaRequestDTO[];
+  stages: string[];
+}
+
+// Sources: collectors set up in the app (decision 0015). Secrets go in, never come back.
+export interface SourceField {
+  name: string;
+  label: string;
+  type: "text" | "password" | "bool" | "select" | "number";
+  required?: boolean;
+  secret?: boolean;
+  options?: string[];
+  default?: string | boolean;
+  placeholder?: string;
+  help?: string;
+}
+export interface GuideStep {
+  text: string;
+  code?: string;
+}
+// How to get a source working, step by step (internal/sources/guides.go).
+export interface SourceGuide {
+  needs: string[];
+  steps: GuideStep[];
+  check?: string;
+  tips?: string[];
+  doc: string;
+}
+export interface SourceKind {
+  kind: string;
+  label: string;
+  help: string;
+  fields: SourceField[];
+  category: string;
+  adds: string;
+  guide: SourceGuide;
+}
+export interface SourceCategory {
+  id: string;
+  label: string;
+  help: string;
+}
+export interface RunInfo {
+  started: string;
+  finished: string;
+  ok: boolean;
+  error?: string;
+  counts?: Record<string, number>;
+}
+export interface SourceInfo {
+  name: string;
+  kind: string;
+  from: "config" | "ui";
+  enabled: boolean;
+  fields: Record<string, string | boolean | number>;
+  secrets: Record<string, boolean>;
+  secret_error?: string;
+  last_run?: RunInfo;
+}
+export interface SourceInput {
+  name?: string;
+  kind?: string;
+  fields?: Record<string, string | boolean>;
+  secrets?: Record<string, string | null>;
+  enabled?: boolean;
+}
+export interface FieldProblem {
+  field: string;
+  message: string;
+}
+export interface SourceTestResult {
+  ok: boolean;
+  error?: string;
+  problems?: FieldProblem[];
+  counts?: Record<string, number>;
+  warnings?: string[];
+  took_ms: number;
+}
+
+// Media app setup (decision 0014). Keys go in, never come back.
+export interface MediaAppInfo {
+  name: string;
+  kind: string;
+  url: string;
+  insecure: boolean;
+  enabled: boolean;
+  from: "config" | "ui";
+  key_set: boolean;
+  key_error?: string;
+  needs_key: boolean;
+}
+export interface MediaAppInput {
+  name?: string;
+  kind?: string;
+  url?: string;
+  api_key?: string;
+  insecure?: boolean;
+  enabled?: boolean;
+}
+export interface MediaSuggestion {
+  kind: string;
+  url: string;
+  device?: string;
+  version?: string;
+  name: string;
+  also_at?: { url: string; device?: string }[]; // the same app through another host's port forward
+}
+export interface MediaTestResult {
+  ok: boolean;
+  version?: string;
+  error?: string;
+  issues?: MediaIssue[];
+  stats?: MediaStat[];
+}
+
+// Alerts (M6, internal/api/alerts.go).
+export interface AlertDTO {
+  id: number;
+  rule: string;
+  event_id?: number;
+  kind: string;
+  subject: string;
+  summary: string;
+  state: "pending" | "root" | "suppressed" | "dropped";
+  suppressed_by?: string;
+  created_at: string;
+  recovered_at?: string;
+}
+
+export interface NotificationDTO {
+  id: number;
+  incident_id?: number;
+  rule?: string;
+  target: string;
+  kind: "problem" | "recovery" | "test";
+  state: "queued" | "sent" | "failed" | "cancelled";
+  due_at: string;
+  sent_at?: string;
+  attempts: number;
+  error?: string;
+  title?: string;
+  body?: string;
+}
+
+export interface IncidentDTO {
+  id: number;
+  key: string;
+  title: string;
+  cause?: string;
+  state: "open" | "recovering" | "resolved";
+  notice?: boolean;
+  device_id?: string;
+  service_id?: number;
+  link_id?: string;
+  opened_at: string;
+  cleared_at?: string;
+  resolved_at?: string;
+  note?: string;
+  suppressed: number;
+  sent: number;
+  alerts: AlertDTO[];
+  notifications: NotificationDTO[];
+}
+
+export interface AlertRuleDTO {
+  name: string;
+  kinds: string[];
+  device?: string[];
+  service?: string[];
+  notify: string[];
+  cooldown_s: number;
+  immediate?: boolean;
+  from?: "config" | "ui";
+}
+
+export interface TargetInfo {
+  name: string;
+  service: string;
+  from: "config" | "ui";
+  rules: string[];
+}
+
+export interface AlertList {
+  open: number;
+  incidents: IncidentDTO[];
+  targets: TargetInfo[];
+  tests: NotificationDTO[];
+  rules: AlertRuleDTO[];
+  rules_editable?: boolean; // rules can be added in the app (decision 0027)
+  group_wait_s: number;
+  recovery_wait_s: number;
+}
+
+// --- manual devices, cables and unmanaged-switch suggestions (M8; internal/api/manual.go) ---
+
+export interface ManualDeviceInput {
+  name: string;
+  kind: DeviceKind;
+  vendor?: string;
+  model?: string;
+  mgmt_ip?: string;
+  ports: number;
+}
+
+export interface CableEnd {
+  device_id: string;
+  interface?: string;
+}
+
+export interface SuggestionDTO {
+  id: string;
+  state: "open" | "dismissed" | "accepted";
+  present: boolean;
+  switch: End;
+  switch_name: string;
+  devices: { id: string; name: string; kind: DeviceKind }[];
+  unknown: number;
+  macs: string[];
+  evidence: string;
+  unmanaged_device_id?: string;
+  first_seen: string;
+  last_seen: string;
+  decided_at?: string;
+}
+
+export const manualKinds: DeviceKind[] = ["unmanaged", "switch", "router", "ap", "server", "nas", "client", "other"];
+
+// --- logs (decision 0021) ---
+
+export type LogCategory =
+  | "login" | "access" | "port" | "network" | "device" | "client"
+  | "service" | "health" | "task" | "config" | "security" | "system";
+export type Severity = "debug" | "info" | "notice" | "warning" | "error" | "critical";
+
+export interface LogEntryDTO {
+  id: number;
+  ts: string;
+  received_at?: string;
+  origin: string;
+  source?: string;
+  category: LogCategory;
+  action?: string;
+  severity: Severity;
+  outcome?: "success" | "failure";
+  device_id?: string;
+  device_name?: string;
+  host?: string;
+  host_ip?: string;
+  app?: string;
+  actor?: string;
+  remote?: string;
+  subject?: string;
+  message: string;
+  attrs?: Record<string, unknown>;
+  event_id?: number;
+}
+
+export interface LogBucket {
+  t: string;
+  info: number;
+  warning: number;
+  error: number;
+}
+
+export interface LogSummary {
+  total: number;
+  categories: Partial<Record<LogCategory, number>>;
+  severities: Partial<Record<Severity, number>>;
+  failures: number;
+  failed_logins: { value: string; n: number }[];
+  buckets: LogBucket[];
+  bucket_s: number;
+}
+
+export interface LogRecurring {
+  category: LogCategory;
+  action?: string;
+  severity: Severity;
+  app?: string;
+  subject?: string;
+  actor?: string;
+  remote?: string;
+  message: string;
+  n: number;
+  device_ids: string[];
+  device_names: string[];
+  hosts: string[];
+  last: string;
+}
+
+export interface LogSetup {
+  syslog: { on: boolean; listen: string; port: number; allow: string[]; rate: number; error?: string };
+  sources: { name: string; kind: string; reads: boolean; last_read?: string; problem?: string }[];
+  retention_days: number;
+  max_entries: number;
+}
+
+export interface LogSender {
+  addr: string;
+  host: string;
+  device_id?: string;
+  device_name?: string;
+  last: string;
+  count: number;
+}
+
+/** Filters shared by the list, the summary and the export. */
+export interface LogFilter {
+  range?: string; // 15m | 1h | 6h | 24h | 7d | 30d | 90d
+  from?: string; // RFC 3339; with to, replaces range
+  to?: string;
+  category?: LogCategory[];
+  severity?: Severity; // at least
+  device?: string;
+  origin?: string;
+  source?: string;
+  actor?: string;
+  remote?: string;
+  host?: string;
+  outcome?: "success" | "failure";
+  q?: string;
+}
+
+export function logParams(f: LogFilter): URLSearchParams {
+  const p = new URLSearchParams();
+  if (f.from && f.to) {
+    p.set("from", f.from);
+    p.set("to", f.to);
+  } else if (f.range) p.set("range", f.range);
+  if (f.category?.length) p.set("category", f.category.join(","));
+  for (const k of ["severity", "device", "origin", "source", "actor", "remote", "host", "outcome", "q"] as const) {
+    const v = f[k];
+    if (v) p.set(k, v);
+  }
+  return p;
+}
+
+export class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, credentials: "same-origin", headers: {} };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    (init.headers as Record<string, string>)["Content-Type"] = "application/json";
+  }
+  const res = await fetch(path, init);
+  const text = await res.text();
+  let data: unknown = undefined;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    /* not JSON */
+  }
+  if (!res.ok) {
+    const msg = (data as { error?: string } | undefined)?.error ?? `${res.status} ${res.statusText}`;
+    throw new HttpError(res.status, msg);
+  }
+  return data as T;
+}
+
+// --- floor plans (M23, decision 0038; internal/api/floors.go) ---
+
+export type WallMaterial = "drywall" | "wood" | "glass" | "brick" | "concrete" | "metal";
+export type Band = "2.4" | "5" | "6";
+export interface Wall {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  material: WallMaterial;
+}
+export interface Room {
+  name: string;
+  points: [number, number][];
+}
+export interface Drawing {
+  walls: Wall[];
+  rooms: Room[];
+}
+export type FloorItemKind = "device" | "jack" | "rack" | "panel" | "other";
+export interface JackPort {
+  port: number;
+  label?: string;
+  cable_id?: number; // the in-wall run (a rack cable) …
+  rack_item?: number; // … from this rack item's port
+  rack_port?: string;
+  device_id?: string; // or straight to a device's port
+  iface?: string;
+}
+export interface FloorItem {
+  id: number;
+  floor_id: number;
+  kind: FloorItemKind;
+  device_id?: string;
+  rack_id?: number;
+  rack_item_id?: number;
+  label?: string;
+  icon?: string;
+  ports?: number;
+  x: number; // metres from the top-left corner
+  y: number;
+  jack_ports?: JackPort[];
+}
+export type FloorItemInput = Omit<FloorItem, "id" | "jack_ports">;
+export interface Floor {
+  id: number;
+  name: string;
+  width_m: number;
+  height_m: number;
+  drawing: Drawing;
+  image_type?: string;
+  image_sha?: string; // "" = no image
+  updated_at: string;
+  items: FloorItem[];
+}
+export interface TraceHop {
+  kind: "jack" | "run" | "panel" | "cord" | "port";
+  text: string;
+  rack_id?: number;
+  item_id?: number;
+  port?: string;
+  cable_id?: number;
+  color?: string;
+  device_id?: string;
+  iface?: string;
+}
+export interface TracePeer {
+  device_id: string;
+  name: string;
+  kind?: string;
+  iface?: string;
+  source?: string;
+  up: boolean;
+}
+export interface TraceEnd {
+  device_id?: string;
+  name: string;
+  kind?: string;
+  iface?: string;
+  label?: string;
+  known: boolean;
+  up: boolean;
+  speed_mbps?: number;
+  poe_watts?: number;
+  item_id?: number;
+  port?: string;
+  peers: TracePeer[];
+}
+export interface Trace {
+  jack_id: number;
+  port: number;
+  jack: string;
+  floor: string;
+  hops: TraceHop[];
+  end?: TraceEnd;
+  problem?: string;
+}
+export interface JackRef {
+  floor_id: number;
+  floor: string;
+  jack_id: number;
+  port: number;
+  jack: string;
+}
+export interface RadioCoverage {
+  band: Band;
+  channel?: number;
+  width_mhz?: number;
+  tx_dbm: number;
+  gain_dbi: number;
+  assumed?: boolean;
+  ref_dbm: number;
+  clients: number;
+  util_pct?: number;
+  reach_m: number;
+}
+export interface ClientSignal {
+  device_id?: string;
+  mac: string;
+  name: string;
+  band?: Band;
+  signal_dbm: number;
+  placed: boolean;
+}
+export interface APCoverage {
+  item_id: number;
+  device_id: string;
+  name: string;
+  x: number;
+  y: number;
+  up: boolean;
+  radios: RadioCoverage[];
+  clients: ClientSignal[];
+  read_at?: string;
+}
+export interface PlacedSignal {
+  item_id: number;
+  device_id: string;
+  ap_item_id?: number;
+  ap_name: string;
+  band: Band;
+  signal_dbm: number;
+  dist_m?: number;
+  walls_db?: number;
+  expected_dbm?: number;
+}
+export interface CoverageFit {
+  band: Band;
+  exponent: number;
+  basis: "measured" | "other bands" | "default";
+  samples: number;
+  mae_db?: number;
+}
+export interface FloorCoverage {
+  floor_id: number;
+  aps: APCoverage[];
+  fits: CoverageFit[];
+  clients: PlacedSignal[];
+}
+export interface FloorsReport {
+  floors: Floor[];
+  traces: Trace[];
+  coverage: FloorCoverage[];
+  kinds: FloorItemKind[];
+  icons: string[];
+  materials: WallMaterial[];
+  wall_loss_db: Record<WallMaterial, Record<Band, number>>;
+  band_mhz: Record<Band, number>;
+  levels: { min_dbm: number; name: string }[];
+  client_tx_dbm: number;
+  max_image: number;
+  max_m: number;
+  max_ports: number;
+}
+export interface JackWire {
+  label: string;
+  rack_item?: number;
+  rack_port?: string;
+  device_id?: string;
+  iface?: string;
+}
+
+async function putImage(path: string, file: Blob): Promise<void> {
+  const res = await fetch(path, { method: "PUT", credentials: "same-origin", body: file });
+  if (!res.ok) {
+    let msg = `${res.status} ${res.statusText}`;
+    try {
+      msg = ((await res.json()) as { error?: string }).error ?? msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new HttpError(res.status, msg);
+  }
+}
+
+// --- domains (M11, decision 0025; internal/api/routes.go) ---
+
+export interface RouteStep {
+  kind: "domain" | "proxy" | "tunnel" | "service" | "backend" | "guest" | "host" | "device" | "port" | "forward" | "upnp" | "vpn";
+  label: string;
+  detail?: string;
+  device_id?: string;
+  service_id?: number;
+  port?: string;
+  status?: string;
+}
+
+export interface RouteCert {
+  status: HealthStatus;
+  issuer?: string;
+  not_after?: string;
+  days_left?: number;
+  trusted: boolean;
+  summary: string;
+  read_at?: string;
+}
+
+export interface RouteDTO {
+  host: string;
+  path?: string;
+  url: string;
+  proxy: string;
+  proxy_label: string;
+  name?: string;
+  source: string;
+  enabled: boolean;
+  tls: boolean;
+  backend: string;
+  device_id?: string;
+  service_id?: number;
+  proxy_id?: string;
+  cert?: RouteCert;
+  chain: RouteStep[];
+  resolved: boolean;
+}
+
+// --- DNS and DHCP servers (M15, decision 0030; internal/api/dns.go) ---
+
+export interface DNSRecordDTO {
+  name: string;
+  type: "A" | "AAAA" | "CNAME";
+  value: string;
+  enabled: boolean;
+  device_id?: string;
+  device_name?: string;
+}
+
+export interface DHCPPoolDTO {
+  name?: string;
+  subnet?: string;
+  start: string;
+  end: string;
+  gateway?: string;
+  leased: number;
+  size: number;
+}
+
+export interface DNSServerDTO {
+  source: string;
+  kind: string;
+  kind_label: string;
+  device_id?: string;
+  device_name?: string;
+  status?: string;
+  version?: string;
+  dns: boolean;
+  dhcp: boolean;
+  blocking?: "on" | "off" | "";
+  blocking_until?: string;
+  upstreams: string[];
+  records: DNSRecordDTO[];
+  pools: DHCPPoolDTO[];
+  leases: RouterLease[];
+  health: RouterGateway[];
+  missing: string[];
+}
+
+// --- routers (M13, decision 0028; internal/api/routers.go) ---
+
+export interface RouterNetwork {
+  name: string;
+  interface?: string;
+  role: "lan" | "wan" | "vpn" | "other";
+  vlan?: number;
+  parent?: string;
+  address?: string;
+  cidr?: string;
+  gateway?: string;
+  up: boolean;
+  dhcp_start?: string;
+  dhcp_end?: string;
+  address_kind?: "public" | "private" | "cgnat" | "";
+  leases: number;
+  hosts: number;
+}
+
+export interface RouterGateway {
+  name: string;
+  status: HealthStatus;
+  summary: string;
+  since: string;
+  detail?: Record<string, unknown>;
+}
+
+export interface RouterLease {
+  network?: string;
+  ip: string;
+  mac?: string;
+  hostname?: string;
+  expires?: string;
+  static?: boolean;
+  expired?: boolean;
+  device_id?: string;
+  device_name?: string;
+}
+
+export interface RouterForward {
+  name?: string;
+  interface?: string;
+  protocol: string;
+  ext_port: string;
+  ext_ip?: string;
+  from_net?: string;
+  int_ip: string;
+  int_port?: string;
+  enabled: boolean;
+  device_id?: string;
+  device_name?: string;
+  service_id?: number;
+  service_name?: string;
+}
+
+export interface RouterPeer {
+  kind: "wireguard" | "openvpn" | "ipsec";
+  tunnel: string;
+  name?: string;
+  id: string;
+  endpoint?: string;
+  addresses?: string[];
+  connected: boolean;
+  last_seen?: string;
+  rx_bytes?: number;
+  tx_bytes?: number;
+  status_known: boolean;
+}
+
+export interface RouterDTO {
+  source: string;
+  kind: string;
+  kind_label: string;
+  device_id?: string;
+  device_name?: string;
+  status?: string;
+  networks: RouterNetwork[];
+  gateways: RouterGateway[];
+  leases: RouterLease[];
+  forwards: RouterForward[];
+  peers: RouterPeer[];
+  missing: string[];
+}
+
+// --- start page (M10, decision 0024; internal/api/home.go, internal/home) ---
+
+export interface HomeAlt {
+  url: string;
+  label: string;
+}
+
+export interface HomeTile {
+  key: string;
+  kind: "service" | "source" | "link";
+  name: string;
+  app?: string;
+  app_name?: string;
+  category: string;
+  url: string;
+  icon_key?: string;
+  icon_hash?: string;
+  status: "up" | "down" | "unknown" | "paused" | "";
+  uptime_24h: number | null;
+  latency_ms: number | null;
+  device_id?: string;
+  device_name?: string;
+  address?: string;
+  domain?: string;
+  service_id?: number;
+  insecure?: boolean;
+  also?: HomeAlt[];
+  hidden: boolean;
+  auto_hidden?: boolean;
+  pinned: boolean;
+  position: number;
+  renamed?: boolean;
+  custom_category?: boolean;
+  members?: string[];
+}
+
+export interface HomeData {
+  tiles: HomeTile[];
+  categories: string[];
+  default_page: "map" | "home";
+  identify: boolean;
+  summary: { up: number; down: number; unknown: number; hidden: number };
+}
+
+export interface TileEdit {
+  name: string;
+  category: string;
+  url?: string;
+  hidden: boolean | null;
+  pinned: boolean;
+}
+
+// --- IPAM + VLAN matrix (M16, decision 0031; internal/ipam) ---
+
+export type IPUse = "gateway" | "reserved" | "dynamic" | "pool" | "static";
+
+export interface IPDeviceRef {
+  id: string;
+  name: string;
+  kind: string;
+  interface?: string;
+  present: boolean;
+  status?: string;
+  last_seen: string;
+  from_lease?: boolean;
+}
+
+export interface IPRow {
+  ip: string;
+  use: IPUse;
+  active: boolean;
+  devices: IPDeviceRef[];
+  lease?: { mac?: string; hostname?: string; static?: boolean; expires?: string; expired?: boolean; source: string };
+  sources: string[];
+  last_seen?: string;
+  conflict?: boolean;
+}
+
+export interface IPRange {
+  start: string;
+  end: string;
+  count: number;
+  in_pool?: boolean;
+  source?: string;
+}
+
+export interface SubnetDTO {
+  cidr: string;
+  name?: string;
+  role: "lan" | "wan" | "vpn" | "other" | "";
+  vlan?: number;
+  gateway?: string;
+  self?: string;
+  sources: string[];
+  also?: string[];
+  pools?: IPRange[];
+  ipv6?: boolean;
+  size: number;
+  used: number;
+  counts: Record<IPUse, number>;
+  ips: IPRow[];
+  free: IPRange[];
+  next_free?: string;
+  free_all: number;
+  scanned: boolean;
+}
+
+export interface IPConflictDTO {
+  ip: string;
+  devices: IPDeviceRef[];
+  since: string;
+  last_seen: string;
+  fading?: boolean;
+}
+
+export interface VLANDTO {
+  id: number;
+  name?: string;
+  subnets?: string[];
+  ports: number;
+  devices: IPDeviceRef[];
+}
+
+export interface VLANPort {
+  name: string;
+  label?: string;
+  index?: number;
+  kind?: string;
+  up: boolean;
+  bond?: string;
+  native?: number;
+  tagged?: number[];
+  all?: boolean;
+  peer_id?: string;
+  peer_name?: string;
+  peer_port?: string;
+}
+
+export interface IPAMReport {
+  subnets: SubnetDTO[];
+  outside: IPRow[];
+  conflicts: IPConflictDTO[];
+  vlans: VLANDTO[];
+  switches: { id: string; name: string; kind: string; ports: VLANPort[] }[];
+  have: { routers: number; dhcp: number; port_vlans: number };
+}
+
+// --- Exposure (M17, decision 0032; internal/api/exposure.go) ---
+
+export type ExposureKind = "forward" | "upnp" | "tunnel" | "domain" | "vpn";
+export type ExposureLevel = "danger" | "warning" | "ok";
+
+export interface ExposureDTO {
+  key: string;
+  kind: ExposureKind;
+  source: string;
+  router_id?: string;
+  proxy_id?: string;
+  label: string;
+  protocol?: string;
+  ext_port?: string;
+  host?: string;
+  path?: string;
+  target_ip?: string;
+  target_port?: number;
+  backend?: string;
+  tls?: boolean;
+  via?: string;
+  peer?: string;
+  level: ExposureLevel;
+  reasons: string[];
+  since?: string;
+  router_name?: string;
+  device_id?: string;
+  device_name?: string;
+  service_id?: number;
+  service_name?: string;
+  app?: string;
+  chain: RouteStep[];
+}
+
+export interface ExposureReport {
+  items: ExposureDTO[];
+  upnp: { source: string; router_id?: string; router_name?: string; enabled: boolean; mappings: number; mappings_unknown?: boolean }[];
+  off: string[];
+  counts: { danger: number; warning: number; ok: number };
+  have: { routers: number; proxies: number; tunnels: number };
+}
+
+// --- Backups (M18, decision 0033; internal/api/backups.go) ---
+
+export type BackupStatus = "ok" | "pending" | "local" | "stale" | "failed" | "missing";
+export type RunStatus = "ok" | "warning" | "failed" | "running" | "";
+
+export interface BackupRef {
+  source: string;
+  kind: string;
+  job?: string;
+  dest?: string;
+  last_run?: string;
+  last_status?: RunStatus;
+  last_error?: string;
+  last_success?: string;
+  count?: number;
+  size?: number;
+  verified?: "ok" | "failed" | "";
+}
+
+export interface BackupItem {
+  key: string;
+  target: string; // "ct/101", "vm/102", "dataset/tank/media"
+  name?: string;
+  device_id?: string;
+  device_name?: string;
+  origin: string;
+  system: string;
+  host_id?: string;
+  host_name?: string;
+  covered: boolean;
+  status: BackupStatus;
+  reasons: string[];
+  last_success?: string;
+  copies: BackupRef[];
+  since?: string;
+  flagged: boolean;
+}
+
+export interface BackupOther {
+  target: string;
+  name?: string;
+  dest?: string;
+  last_run?: string;
+  last_status?: RunStatus;
+  last_error?: string;
+  last_success?: string;
+  count?: number;
+  size?: number;
+  verified?: string;
+  source: string;
+  kind: string;
+  system_name: string;
+  device_id?: string;
+  device_name?: string;
+  stale: boolean;
+}
+
+export interface BackupJob {
+  id: string;
+  name?: string;
+  type: "backup" | "replication" | "cloudsync" | "snapshot" | "verify" | "prune" | "gc" | "sync";
+  schedule?: string;
+  enabled: boolean;
+  dest?: string;
+  all?: boolean;
+  targets?: string[];
+  exclude?: string[];
+  last_run?: string;
+  last_status?: RunStatus;
+  last_error?: string;
+  last_success?: string;
+  next_run?: string;
+  failed?: string[];
+  source: string;
+  system: string;
+  system_name: string;
+  device_id?: string;
+}
+
+export interface BackupStoreDTO {
+  name: string;
+  total?: number;
+  used?: number;
+  groups?: number;
+  snapshots?: number;
+  last_gc?: string;
+  gc_status?: RunStatus;
+  unverified?: number;
+  verify_failed?: number;
+  source: string;
+  used_pct?: number;
+  level: "ok" | "warning" | "degraded";
+  reasons: string[];
+}
+
+// Power (M21, decision 0036).
+export type PowerOutlet = { id: string; name?: string; on?: boolean; watts?: number };
+export type PowerTarget = {
+  device_id?: string;
+  rack_item_id?: number;
+  name: string;
+  kind: string;
+  outlet?: string;
+  watts?: number;
+  up: boolean;
+  feed?: string;
+  children?: PowerTarget[];
+};
+export type PowerStep = { at: string; after_s?: number; what: string; targets: string[] };
+export type PowerMeter = {
+  device_id: string;
+  device_name: string;
+  source: string;
+  kind: "ups" | "pdu" | "plug" | "server";
+  name: string;
+  model?: string;
+  vendor?: string;
+  via?: string;
+  watts?: number;
+  rated_w?: number;
+  energy_kwh?: number;
+  volts_in?: number;
+  volts_out?: number;
+  amps?: number;
+  on?: boolean;
+  state?: "online" | "on_battery" | "bypass" | "off" | "unknown";
+  flags?: string[];
+  low_battery?: boolean;
+  replace_battery?: boolean;
+  overload?: boolean;
+  charge_pct?: number;
+  load_pct?: number;
+  runtime_s?: number;
+  low_runtime_s?: number;
+  on_battery_s?: number;
+  temp_c?: number;
+  test_result?: string;
+  test_date?: string;
+  outlets?: PowerOutlet[];
+  read_at: string;
+  draw_w?: number;
+  estimated?: boolean;
+  rated_set?: number;
+  powers?: PowerTarget[];
+  clients?: string[];
+  shutdown?: PowerStep[];
+  avg_24h_w?: number;
+};
+export type PowerDraw = {
+  device_id?: string;
+  rack_item_id?: number;
+  name: string;
+  kind: string;
+  watts?: number;
+  via?: string;
+  ups?: string[];
+  rack?: string;
+  estimated?: boolean;
+};
+export type PowerTotal = { watts: number; estimated?: boolean; meters: number };
+export type PowerFeedRow = { id: number; feed: string; outlet?: string; device_id?: string; rack_item_id?: number };
+export type PowerChoice = { device_id?: string; rack_item_id?: number; name: string; kind: string; rack?: string };
+export type PowerReport = {
+  lab: PowerTotal;
+  kwh_30d: number;
+  hours_30d: number;
+  avg_w_30d: number;
+  kwh_month: number;
+  cost_month: number;
+  ups: PowerMeter[] | null;
+  meters: PowerMeter[] | null;
+  devices: PowerDraw[] | null;
+  racks: { id: number; name: string; total: PowerTotal; items: number; unmeasured: number }[] | null;
+  no_ups: PowerDraw[] | null;
+  history: { hour: string; watts: number }[] | null;
+  price_per_kwh: number;
+  currency: string;
+  feeds: PowerFeedRow[];
+  choices: PowerChoice[];
+  sources: number;
+};
+
+export interface BackupsReport {
+  items: BackupItem[];
+  others: BackupOther[];
+  jobs: BackupJob[];
+  stores: BackupStoreDTO[];
+  missing: string[];
+  counts: Partial<Record<BackupStatus, number>>;
+  max_age: string;
+  have: Record<string, number>;
+}
+
+// --- Updates and versions (M19, decision 0034; internal/api/updates.go) ---
+
+export type UpdateStatus = "outdated" | "current" | "unknown";
+
+export interface Vuln {
+  id: string;
+  severity?: string;
+  score?: number;
+  summary?: string;
+  fixed?: string;
+}
+
+export interface UpdateItem {
+  key: string;
+  device_id?: string;
+  kind: "os" | "firmware" | "container" | "app" | "media";
+  name: string;
+  product?: string;
+  version: string;
+  since?: string;
+  status: UpdateStatus;
+  latest?: string;
+  from?: "device" | "release" | "registry";
+  packages?: number;
+  notes?: string;
+  url?: string;
+  checked?: string;
+  cves?: Vuln[];
+  device_name?: string;
+  host_name?: string;
+}
+
+export interface UpdatesReport {
+  online: boolean;
+  cves: boolean;
+  rackward_releases: boolean;
+  checking: boolean;
+  can_check: boolean;
+  items: UpdateItem[];
+  summary: { outdated: number; current: number; unknown: number; vulnerable: number };
+  last_checked?: string;
+  errors: string[];
+  recent: EventDTO[];
+}
+
+export interface ChangelogSection {
+  version: string;
+  date?: string;
+  body: string;
+}
+
+export interface AboutReport {
+  version: string;
+  commit: string;
+  date: string;
+  schema: number;
+  release: boolean;
+  rackward_releases: boolean;
+  latest?: { version?: string; url?: string; published?: string; newer: boolean; checked: string; error?: string };
+  whats_new?: { from: string; to: string; sections: ChangelogSection[] };
+  changelog: ChangelogSection[];
+  last_upgrade?: { from_schema: number; to_schema: number; at: string; by?: string };
+}
+
+// --- Config backups and diffs (M20, decision 0035; internal/api/configs.go) ---
+
+export interface ConfigInfo {
+  key: string;
+  device_id?: string;
+  device_name?: string;
+  device_kind?: string;
+  source: string;
+  name: string;
+  format: string;
+  ext: string;
+  hash: string;
+  masked: number;
+  size: number;
+  since: string;
+  checked: string;
+  versions: number;
+}
+
+export interface ConfigsReport {
+  configs: ConfigInfo[];
+  recent: EventDTO[];
+}
+
+export interface ConfigVersion {
+  id: number;
+  hash: string;
+  at: string;
+  added: number;
+  removed: number;
+  size: number;
+}
+
+export interface DiffCell {
+  n: number;
+  text: string;
+}
+
+export interface DiffRow {
+  kind: "same" | "changed" | "removed" | "added" | "skip";
+  left?: DiffCell;
+  right?: DiffCell;
+  skip?: number;
+}
+
+export interface ConfigDiff {
+  from: string;
+  to: string;
+  added: number;
+  removed: number;
+  sections: string[];
+  rows: DiffRow[];
+}
+
+function configQuery(p: Record<string, string | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (v !== undefined) q.set(k, v);
+  return q.toString();
+}
+
+/** The URL of a config version's text (download: as a file to save). */
+export function configTextURL(key: string, hash?: string, download = false): string {
+  return "/api/configs/text?" + configQuery({ key, hash, download: download ? "1" : undefined });
+}
+
+// --- notes, runbooks, blast radius, DR document (M22, decision 0037; internal/api/notes.go) ---
+
+export type NoteKind = "note" | "runbook";
+
+export interface Attachment {
+  id: number;
+  note_id: number;
+  name: string;
+  type: string;
+  size: number;
+  sha256: string;
+  created_at: string;
+  created_by?: string;
+}
+
+export interface Note {
+  id: number;
+  subject: string; // device:<id> | service:<id> | "" (the whole lab)
+  kind: NoteKind;
+  title: string;
+  body: string;
+  version: number;
+  created_at: string;
+  created_by?: string;
+  updated_at: string;
+  updated_by?: string;
+  attachments: Attachment[];
+  subject_name?: string;
+  subject_gone?: boolean;
+  device_id?: string;
+  snippet?: string;
+  secret_warning?: boolean;
+}
+
+export interface NoteVersion {
+  version: number;
+  kind: NoteKind;
+  title: string;
+  body?: string;
+  at: string;
+  author?: string;
+  size: number;
+}
+
+export interface CredentialRef {
+  subject: string;
+  location: string;
+  updated_at: string;
+  updated_by?: string;
+}
+
+export interface NoteList {
+  notes: Note[];
+  credentials: CredentialRef[];
+  max_attachment: number;
+}
+
+export interface NoteInput {
+  subject: string;
+  kind: NoteKind;
+  title: string;
+  body: string;
+  version?: number;
+}
+
+export interface ImpactDevice {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  guest?: boolean;
+  reason: "runs_on" | "cut_off" | "power";
+  via: string;
+  via_id: string;
+  status: string;
+  still?: string[];
+}
+
+export interface Impact {
+  subject: string;
+  name: string;
+  devices: ImpactDevice[];
+  degraded: ImpactDevice[];
+  services: { id: number; name: string; device_id?: string; device_name?: string; target?: string }[];
+  apps: string[];
+  domains: { host: string; url: string }[];
+}
+
+/** An opt-in action offered now (M26, internal/api/actions.go). */
+export interface Action {
+  kind: string;
+  verb: string;
+  arg?: string;
+  label: string;
+  target: string;
+  via: string;
+  detail: string;
+  /** The target's name must be typed. */
+  dangerous: boolean;
+  /** Devices whose blast radius the confirm dialog shows. */
+  affects?: string[];
+}
+
+export interface DRGap {
+  kind: "credentials" | "runbook" | "backup";
+  device_id?: string;
+  name: string;
+  text: string;
+}
+
+export interface DRDoc {
+  title: string;
+  markdown: string;
+  gaps: DRGap[];
+  devices: number;
+  guests: number;
+  services: number;
+  documented: number;
+  generated_at: string;
+}
+
+function noteQuery(p: Record<string, string | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (v) q.set(k, v);
+  return q.toString();
+}
+
+/** Uploads a file to a note (multipart). */
+export async function uploadAttachment(noteId: number, file: File): Promise<Attachment> {
+  const fd = new FormData();
+  fd.append("file", file, file.name);
+  const res = await fetch(`/api/notes/${noteId}/attachments`, { method: "POST", body: fd, credentials: "same-origin" });
+  const text = await res.text();
+  let data: unknown = undefined;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    /* not JSON */
+  }
+  if (!res.ok) throw new HttpError(res.status, (data as { error?: string } | undefined)?.error ?? `${res.status} ${res.statusText}`);
+  return data as Attachment;
+}
+
+export const attachmentURL = (id: number, inline = false) => `/api/attachments/${id}${inline ? "?inline=1" : ""}`;
+
+
+// --- assets and labels (M24, decision 0039; internal/api/assets.go, labels.go) ---
+
+export type AssetStatus = "in_use" | "spare" | "retired";
+export type DateState = "none" | "ok" | "ending" | "ended";
+
+export interface AssetInput {
+  device_id: string; // "" = not an inventory device
+  name: string;
+  status: AssetStatus;
+  vendor: string;
+  model: string;
+  serial: string;
+  quantity: number;
+  purchased: string; // YYYY-MM-DD or ""
+  price_cents: number | null; // per unit
+  seller: string;
+  warranty_until: string;
+  eol: string;
+  location: string;
+  bin: string;
+  note: string;
+}
+
+export interface Asset extends Omit<AssetInput, "price_cents" | "device_id"> {
+  id: number;
+  device_id?: string;
+  price_cents?: number;
+  warned_for?: string;
+  created_at: string;
+  updated_at: string;
+  updated_by?: string;
+  // judged
+  device_name?: string;
+  device_kind?: string;
+  device_gone?: boolean;
+  rack?: string; // where its device is mounted
+  discovered?: { vendor?: string; model?: string; serial?: string };
+  warranty: DateState;
+  warranty_days?: number; // days left (negative = ended)
+  eol_state: DateState;
+  eol_days?: number;
+  total_cents?: number;
+  age_months?: number;
+}
+
+export interface AssetDevice {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  vendor?: string;
+  model?: string;
+  serial?: string;
+  present: boolean;
+  guest?: boolean;
+  location?: string;
+}
+
+export interface Money {
+  cents: number;
+  count: number;
+  units: number;
+  unpriced: number;
+}
+
+export interface AssetGroup {
+  name: string;
+  cost: Money;
+  items: number[];
+}
+
+export interface AssetsReport {
+  items: Asset[];
+  totals: { in_use: Money; spare: Money; owned: Money; retired: Money; all: Money };
+  warranties: number[];
+  end_of_life: number[];
+  locations: AssetGroup[];
+  bins: AssetGroup[];
+  untracked: AssetDevice[];
+  devices: AssetDevice[];
+  warranty_window_days: number;
+  counts: {
+    warranty_active: number;
+    warranty_ending: number;
+    warranty_ended: number;
+    warranty_none: number;
+    eol_soon: number;
+    eol_past: number;
+  };
+  currency: string;
+  today: string;
+}
+
+export interface LabelSize {
+  id: string;
+  brand: string;
+  name: string;
+  w: number;
+  h: number;
+  tape?: boolean;
+}
+
+export interface LabelEnd {
+  device_id: string;
+  device: string;
+  iface?: string;
+  port?: string;
+}
+
+export interface LabelOptions {
+  sizes: LabelSize[];
+  sheets: string[];
+  base?: string;
+  devices: { id: string; name: string; kind: DeviceKind; model?: string; address?: string; location?: string; guest?: boolean; present: boolean }[];
+  cables: { id: string; tag: string; a: LabelEnd; b: LabelEnd; speed?: string; source: string }[];
+  ports: Record<string, { iface: string; port: string; peer?: string }[]>;
+}
+
+export type QRMode = "devices" | "all" | "none";
+
+export interface LabelRequest {
+  size: string;
+  w?: number;
+  h?: number;
+  sheet?: string;
+  qr?: QRMode;
+  base?: string;
+  devices?: string[];
+  cables?: string[];
+  ports?: string[]; // "<device>|<iface>"
+}
+
+export interface Label {
+  kind: "device" | "cable" | "port";
+  ref: string;
+  w: number;
+  h: number;
+  qr?: { x: number; y: number; size: number; module: number; rows: string[]; link: string };
+  lines: { x: number; y: number; size: number; bold?: boolean; text: string; width: number }[];
+  warning?: string;
+}
+
+/** The labels as a PDF to print. */
+export async function labelsPDF(req: LabelRequest): Promise<Blob> {
+  const res = await fetch("/api/labels.pdf", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    let msg = `${res.status} ${res.statusText}`;
+    try {
+      msg = ((await res.json()) as { error?: string }).error ?? msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new HttpError(res.status, msg);
+  }
+  return res.blob();
+}
+
+/** An amount in the lab's currency: "€ 1,234.50" style, by the browser's locale. */
+export function money(cents: number | undefined, currency: string): string {
+  if (cents === undefined) return "—";
+  const n = (cents / 100).toLocaleString(undefined, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+  return currency ? `${n} ${currency}` : n;
+}
+
+// --- showcase (M25, decision 0041; internal/api/showcase.go) ---
+
+/** What to draw and how. items: "map" | "card" | "rack:<id>". */
+export interface ShowSpec {
+  items: string[];
+  scrub?: boolean; // default true; share links are always scrubbed
+  hide_names?: boolean;
+  models?: boolean; // default true
+  addresses?: boolean;
+  dark?: boolean;
+  title?: string;
+}
+export interface ShowStats {
+  Devices: number;
+  Guests: number;
+  Services: number;
+  Links: number;
+  FastLinks: number;
+  Uptime?: number | null;
+  Watts?: number | null;
+}
+export interface ShareLink {
+  id: number;
+  token: string;
+  title: string;
+  path: string; // "/share/<token>"
+  items: string[];
+  created_at: string;
+  updated_at: string;
+  expires_at: string | null;
+  expired: boolean;
+  created_by?: string;
+  views: number;
+  last_viewed: string | null;
+}
+export interface ShowcaseReport {
+  sharing: boolean;
+  racks: { id: number; name: string; units: number }[];
+  stats: ShowStats;
+  summary: string;
+  shares: ShareLink[];
+  base_url?: string;
+  map_devices: number;
+  defaults: { scrub: boolean; models: boolean; title: string };
+}
+
+function showQuery(what: string, sp: Omit<ShowSpec, "items">): string {
+  const q = new URLSearchParams({ what });
+  if (sp.scrub === false) q.set("scrub", "0");
+  if (sp.hide_names) q.set("names", "hidden");
+  if (sp.models === false) q.set("models", "0");
+  if (sp.addresses) q.set("addresses", "1");
+  if (sp.dark) q.set("theme", "dark");
+  if (sp.title) q.set("title", sp.title);
+  return q.toString();
+}
+
+/** One image as SVG text. A refused one (it would show something that identifies the lab) is a 422 HttpError. */
+export async function showcaseSVG(what: string, sp: Omit<ShowSpec, "items">): Promise<string> {
+  const res = await fetch("/api/showcase/image?" + showQuery(what, sp), { credentials: "same-origin" });
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = `${res.status} ${res.statusText}`;
+    try {
+      msg = (JSON.parse(text) as { error?: string }).error ?? msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new HttpError(res.status, msg);
+  }
+  return text;
+}
+
+export const api = {
+  showcase: () => call<ShowcaseReport>("GET", "/api/showcase"),
+  showcaseSettings: (sharing: boolean) => call<void>("PUT", "/api/showcase/settings", { sharing }),
+  addShare: (sp: ShowSpec & { expires_days: number }) => call<{ id: number; token: string; path: string }>("POST", "/api/shares", sp),
+  refreshShare: (id: number) => call<void>("POST", `/api/shares/${id}/refresh`),
+  revokeShare: (id: number) => call<void>("DELETE", `/api/shares/${id}`),
+  assets: () => call<AssetsReport>("GET", "/api/assets"),
+  addAsset: (a: AssetInput) => call<{ id: number }>("POST", "/api/assets", a),
+  saveAsset: (id: number, a: AssetInput) => call<void>("PUT", `/api/assets/${id}`, a),
+  removeAsset: (id: number) => call<void>("DELETE", `/api/assets/${id}`),
+  assetSettings: (s: { currency?: string; warranty_window_days?: number }) => call<void>("PUT", "/api/assets/settings", s),
+  labelOptions: () => call<LabelOptions>("GET", "/api/labels/options"),
+  labels: (req: LabelRequest) => call<{ labels: Label[] }>("POST", "/api/labels", req).then((r) => r.labels ?? []),
+  notes: (p: { q?: string; subject?: string; lab?: boolean; kind?: string; device?: string } = {}) =>
+    call<NoteList>("GET", "/api/notes?" + noteQuery({ ...p, lab: p.lab ? "1" : undefined })),
+  note: (id: number) => call<Note>("GET", `/api/notes/${id}`),
+  addNote: (n: NoteInput) => call<Note>("POST", "/api/notes", n),
+  saveNote: (id: number, n: NoteInput) => call<Note>("PUT", `/api/notes/${id}`, n),
+  removeNote: (id: number) => call<void>("DELETE", `/api/notes/${id}`),
+  noteVersions: (id: number) => call<{ versions: NoteVersion[] }>("GET", `/api/notes/${id}/versions`).then((r) => r.versions ?? []),
+  noteVersion: (id: number, v: number) => call<NoteVersion>("GET", `/api/notes/${id}/versions/${v}`),
+  removeAttachment: (id: number) => call<void>("DELETE", `/api/attachments/${id}`),
+  setCredentials: (subject: string, location: string) =>
+    call<void>("PUT", `/api/credentials/${encodeURIComponent(subject)}`, { location }),
+  impact: (subject: string) => call<Impact>("GET", "/api/impact?" + noteQuery({ subject })),
+  dr: () => call<DRDoc>("GET", "/api/dr"),
+  configs: (device?: string) => call<ConfigsReport>("GET", "/api/configs?" + configQuery({ device })),
+  configVersions: (key: string) =>
+    call<{ config: ConfigInfo; versions: ConfigVersion[] }>("GET", "/api/configs/versions?" + configQuery({ key })),
+  configDiff: (key: string, to?: string, from?: string, context?: number | "all") =>
+    call<ConfigDiff>(
+      "GET",
+      "/api/configs/diff?" + configQuery({ key, to, from, context: context === undefined ? undefined : String(context) }),
+    ),
+  session: () => call<Session>("GET", "/api/session"),
+  updates: () => call<UpdatesReport>("GET", "/api/updates"),
+  updateSettings: (b: { online?: boolean; rackward_releases?: boolean }) => call<void>("PUT", "/api/updates/settings", b),
+  checkUpdates: () => call<void>("POST", "/api/updates/check", {}),
+  deviceVersions: (id: string) =>
+    call<{ items: UpdateItem[]; history: EventDTO[] }>("GET", `/api/devices/${encodeURIComponent(id)}/versions`),
+  actions: (subject: string) =>
+    call<{ actions: Action[] }>("GET", "/api/actions?" + noteQuery({ subject })).then((r) => r.actions ?? []),
+  runAction: (b: { subject: string; kind: string; verb: string; arg?: string; confirm?: string }) =>
+    call<{ message: string; pending?: boolean }>("POST", "/api/actions", b),
+  about: () => call<AboutReport>("GET", "/api/about"),
+  aboutSeen: () => call<void>("POST", "/api/about/seen", {}),
+  login: (username: string, password: string) => call<Session>("POST", "/api/login", { username, password }),
+  setup: (username: string, password: string, confirm: string) =>
+    call<Session>("POST", "/api/setup", { username, password, confirm }),
+  changeAccount: (b: { current: string; password?: string; confirm?: string; username?: string }) =>
+    call<Session>("POST", "/api/account/password", b),
+  logout: () => call<Session>("POST", "/api/logout", {}),
+  topology: () => call<Topology>("GET", "/api/topology"),
+  device: (id: string) => call<DeviceDetail>("GET", `/api/devices/${encodeURIComponent(id)}`),
+  health: () => call<{ items: HealthDTO[]; counts: HealthBadge }>("GET", "/api/health"),
+  events: (limit = 40) => call<{ events: EventDTO[] }>("GET", `/api/events?limit=${limit}`),
+  logs: (f: LogFilter, before = "", limit = 200) => {
+    const p = logParams(f);
+    p.set("limit", String(limit));
+    if (before) p.set("before", before);
+    return call<{ entries: LogEntryDTO[]; next?: string }>("GET", `/api/logs?${p}`).then((r) => ({ ...r, entries: r.entries ?? [] }));
+  },
+  logSummary: (f: LogFilter) =>
+    call<{ summary: LogSummary; recurring?: LogRecurring[]; from: string; to: string }>("GET", `/api/logs/summary?${logParams(f)}`),
+  deviceList: () => call<{ devices: DeviceDTO[] }>("GET", "/api/devices").then((r) => r.devices ?? []),
+  logSetup: () => call<{ setup: LogSetup; senders: LogSender[] }>("GET", "/api/logs/setup"),
+  logExportURL: (f: LogFilter, format: "csv" | "json") => {
+    const p = logParams(f);
+    p.set("format", format);
+    return `/api/logs/export?${p}`;
+  },
+  saveLayout: (positions: { device_id: string; x: number; y: number }[]) =>
+    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions }),
+  scan: () => call<{ queued: boolean }>("POST", "/api/scan", {}),
+  ports: (id: string) => call<Ports>("GET", `/api/devices/${encodeURIComponent(id)}/ports`),
+  saveFaceplate: (id: string, faceplate: { model?: string; layout?: Layout | null } | null) =>
+    call<{ faceplate: Faceplate }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { faceplate }),
+  faceplates: () => call<{ devices: FaceplateRow[]; catalog: { commit: string; commit_date: string; types: number } }>("GET", "/api/faceplates"),
+  catalogSearch: (q: string, vendor = "") =>
+    call<{ types: CatalogEntry[] }>("GET", `/api/catalog/search?q=${encodeURIComponent(q)}&vendor=${encodeURIComponent(vendor)}`),
+  exportURL: (id: string) => `/api/devices/${encodeURIComponent(id)}/faceplate.yaml`,
+  routes: () => call<{ routes: RouteDTO[] }>("GET", "/api/routes").then((r) => r.routes ?? []),
+  dnsServers: (device?: string) =>
+    call<{ servers: DNSServerDTO[] }>("GET", "/api/dns" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.servers ?? []),
+  ipam: () => call<IPAMReport>("GET", "/api/ipam"),
+  exposure: () => call<ExposureReport>("GET", "/api/exposure"),
+  backups: () => call<BackupsReport>("GET", "/api/backups"),
+  power: () => call<PowerReport>("GET", "/api/power"),
+  powerSettings: (b: { price_per_kwh?: number; currency?: string; rated?: Record<string, number | null> }) =>
+    call<void>("PUT", "/api/power/settings", b),
+  powerFeeds: (feed: string, targets: { device_id?: string; rack_item_id?: number; outlet?: string }[]) =>
+    call<void>("PUT", "/api/power/feeds", { feed, targets }),
+  routers: (device?: string) =>
+    call<{ routers: RouterDTO[] }>("GET", "/api/routers" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.routers ?? []),
+  home: () =>
+    call<HomeData>("GET", "/api/home").then((h) => ({ ...h, tiles: h.tiles ?? [], categories: h.categories ?? [] })),
+  homeIconURL: (key: string, hash?: string) => `/api/home/icon/${encodeURIComponent(key)}${hash ? `?v=${hash}` : ""}`,
+  saveTile: (key: string, t: TileEdit) => call<void>("PUT", `/api/home/tiles/${encodeURIComponent(key)}`, t),
+  resetTile: (key: string) => call<void>("DELETE", `/api/home/tiles/${encodeURIComponent(key)}`),
+  addLink: (t: { name: string; url: string; category: string; pinned: boolean }) =>
+    call<{ key: string }>("POST", "/api/home/links", t),
+  orderTiles: (keys: string[]) => call<void>("PUT", "/api/home/order", { keys }),
+  refreshHome: () => call<void>("POST", "/api/home/refresh", {}),
+  settings: () => call<{ default_page: string }>("GET", "/api/settings"),
+  saveSettings: (s: { default_page: "map" | "home" }) => call<void>("PUT", "/api/settings", s),
+  services: (window: UptimeWindow) => call<ServiceList>("GET", `/api/services?window=${window}`),
+  service: (id: number, window: UptimeWindow) => call<ServiceDetail>("GET", `/api/services/${id}?window=${window}`),
+  editService: (id: number, edit: ServiceEdit) => call<ServiceDetail>("PUT", `/api/services/${id}`, edit),
+  removeService: (id: number) => call<{ removed: number }>("DELETE", `/api/services/${id}`),
+  alerts: (limit = 50, before = 0) =>
+    call<AlertList>("GET", `/api/alerts?limit=${limit}${before ? `&before=${before}` : ""}`).then((l) => ({
+      ...l,
+      // Older servers sent null for an empty list.
+      incidents: l.incidents ?? [],
+      targets: (l.targets ?? []).map((t) => ({ ...t, rules: t.rules ?? [] })),
+      tests: l.tests ?? [],
+      rules: l.rules ?? [],
+    })),
+  incident: (id: number) => call<IncidentDTO>("GET", `/api/alerts/${id}`),
+  media: () => call<MediaDTO>("GET", "/api/media"),
+  mediaApps: () => call<{ apps: MediaAppInfo[]; kinds: string[] }>("GET", "/api/media/apps"),
+  mediaSuggestions: () => call<{ suggestions: MediaSuggestion[] }>("GET", "/api/media/suggestions"),
+  addMediaApp: (a: MediaAppInput) => call<{ added: string }>("POST", "/api/media/apps", a),
+  editMediaApp: (name: string, a: MediaAppInput) =>
+    call<{ saved: string }>("PUT", `/api/media/apps/${encodeURIComponent(name)}`, a),
+  removeMediaApp: (name: string) => call<{ removed: string }>("DELETE", `/api/media/apps/${encodeURIComponent(name)}`),
+  testMediaApp: (a: MediaAppInput) => call<MediaTestResult>("POST", "/api/media/test", a),
+  testTarget: (target: string) => call<{ ok: boolean; error?: string }>("POST", "/api/alerts/test", { target }),
+  testTargetURL: (url: string) => call<{ ok: boolean; error?: string }>("POST", "/api/alerts/test", { url }),
+  saveTarget: (name: string, url: string) =>
+    call<{ saved: string }>("PUT", `/api/alerts/targets/${encodeURIComponent(name)}`, { url }),
+  removeTarget: (name: string) => call<{ removed: string }>("DELETE", `/api/alerts/targets/${encodeURIComponent(name)}`),
+  saveRule: (r: AlertRuleDTO) => call<{ saved: string }>("PUT", `/api/alerts/rules/${encodeURIComponent(r.name)}`, r),
+  removeRule: (name: string) => call<{ removed: string }>("DELETE", `/api/alerts/rules/${encodeURIComponent(name)}`),
+  sources: () =>
+    call<{ sources: SourceInfo[]; kinds: SourceKind[]; categories?: SourceCategory[] }>("GET", "/api/sources").then((r) => ({
+      ...r,
+      categories: r.categories ?? [],
+    })),
+  addSource: (s: SourceInput) => call<{ added: string }>("POST", "/api/sources", s),
+  editSource: (name: string, s: SourceInput) => call<{ saved: string }>("PUT", `/api/sources/${encodeURIComponent(name)}`, s),
+  removeSource: (name: string) => call<{ removed: string }>("DELETE", `/api/sources/${encodeURIComponent(name)}`),
+  testSource: (s: SourceInput) => call<SourceTestResult>("POST", "/api/sources/test", s),
+  addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
+  editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
+  removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
+  addCable: (a: CableEnd, b: CableEnd) => call<{ id: string }>("POST", "/api/links", { a, b }),
+  removeCable: (id: string) => call<void>("DELETE", `/api/links/${encodeURIComponent(id)}`),
+  suggestions: (all = false) => call<{ suggestions: SuggestionDTO[] }>("GET", `/api/suggestions${all ? "?all=1" : ""}`),
+  acceptSuggestion: (id: string, name: string) =>
+    call<{ id: string }>("POST", `/api/suggestions/${encodeURIComponent(id)}/accept`, { name }),
+  dismissSuggestion: (id: string) => call<void>("POST", `/api/suggestions/${encodeURIComponent(id)}/dismiss`, {}),
+  floors: () => call<FloorsReport>("GET", "/api/floors"),
+  addFloor: (name: string, width_m: number, height_m: number) => call<{ id: number }>("POST", "/api/floors", { name, width_m, height_m }),
+  editFloor: (id: number, f: { name: string; width_m: number; height_m: number; drawing?: Drawing }) =>
+    call<void>("PUT", `/api/floors/${id}`, f),
+  scaleFloor: (id: number, factor: number) => call<void>("POST", `/api/floors/${id}/scale`, { factor }),
+  removeFloor: (id: number) => call<void>("DELETE", `/api/floors/${id}`),
+  floorImage: (id: number, file: Blob) => putImage(`/api/floors/${id}/image`, file),
+  removeFloorImage: (id: number) => call<void>("DELETE", `/api/floors/${id}/image`),
+  place: (it: FloorItemInput) => call<{ id: number }>("POST", "/api/floor-items", it),
+  // Only the input's fields are sent: callers pass a whole FloorItem, and the API refuses its id and jack_ports.
+  editPlaced: (id: number, { floor_id, kind, device_id, rack_id, rack_item_id, label, icon, ports, x, y }: FloorItemInput) =>
+    call<void>("PUT", `/api/floor-items/${id}`, { floor_id, kind, device_id, rack_id, rack_item_id, label, icon, ports, x, y }),
+  unplace: (id: number) => call<void>("DELETE", `/api/floor-items/${id}`),
+  wireJack: (id: number, port: number, w: JackWire) => call<Trace>("PUT", `/api/floor-items/${id}/ports/${port}`, w),
+  racks: () => call<{ racks: Rack[]; cables: RackCable[]; kinds: RackItemKind[]; colors: string[]; max_units: number }>("GET", "/api/racks"),
+  patch: (c: Omit<RackCable, "id">) => call<{ id: number }>("POST", "/api/rack-cables", c),
+  bmcs: () => call<{ bmcs: BMC[] }>("GET", "/api/bmcs").then((r) => r.bmcs ?? []),
+  setBmc: (device: string, host: { host_device_id: string } | { host_item_id: number }) =>
+    call<{ device_id: string }>("PUT", `/api/bmcs/${encodeURIComponent(device)}`, host),
+  clearBmc: (device: string) => call<void>("DELETE", `/api/bmcs/${encodeURIComponent(device)}`),
+  editPatch: (
+    id: number,
+    l: { color: string; label: string; media: string; speed_mbps: number; exit: string; a_port?: string; b_port?: string; b_item?: number; leaves?: boolean },
+  ) =>
+    call<{ id: number }>("PUT", `/api/rack-cables/${id}`, l),
+  route: (cables: Omit<RackCable, "id">[]) => call<{ ids: number[] }>("POST", "/api/rack-routes", { cables }),
+  unroute: (link: string) => call<{ removed: number }>("DELETE", `/api/rack-routes/${encodeURIComponent(link)}`),
+  unpatch: (id: number) => call<void>("DELETE", `/api/rack-cables/${id}`),
+  addRack: (name: string, units: number, width: number) => call<{ id: number }>("POST", "/api/racks", { name, units, width }),
+  editRack: (id: number, name: string, units: number, width: number) =>
+    call<{ id: number }>("PUT", `/api/racks/${id}`, { name, units, width }),
+  removeRack: (id: number) => call<void>("DELETE", `/api/racks/${id}`),
+  mount: (it: RackItemInput) => call<{ id: number }>("POST", "/api/rack-items", it),
+  editItem: (id: number, it: RackItemInput) => call<{ id: number }>("PUT", `/api/rack-items/${id}`, it),
+  unmount: (id: number) => call<void>("DELETE", `/api/rack-items/${id}`),
+  restoreSuggestion: (id: string) => call<void>("POST", `/api/suggestions/${encodeURIComponent(id)}/restore`, {}),
+};
+
+/** Words for a guest's kind, and whether its ID is worth showing (a Proxmox VMID, not a UUID or a name). */
+export const guestWord: Record<string, string> = { vm: "VM", lxc: "LXC", container: "container", app: "app" };
+export function guestIdShown(g: { guest_id?: string; name?: string }): string {
+  const id = g.guest_id ?? "";
+  return id && id !== g.name && id.length <= 8 ? id : "";
+}

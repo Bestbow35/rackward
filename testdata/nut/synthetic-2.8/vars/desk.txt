@@ -1,0 +1,12 @@
+BEGIN LIST VAR desk
+VAR desk battery.charge "41"
+VAR desk battery.runtime "300"
+VAR desk device.mfr "CPS"
+VAR desk device.model "CP1500EPFCLCD"
+VAR desk device.serial "unknown"
+VAR desk device.type "ups"
+VAR desk input.voltage "0.0"
+VAR desk ups.load "12"
+VAR desk ups.realpower "108"
+VAR desk ups.status "OB DISCHRG LB"
+END LIST VAR desk

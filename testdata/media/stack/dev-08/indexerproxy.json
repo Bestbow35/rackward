@@ -1,0 +1,24 @@
+[
+  {
+    "name": "label-412",
+    "implementation": "FlareSolverr",
+    "enable": false,
+    "fields": [
+      {
+        "name": "host",
+        "value": "http://10.0.3.10:8191/"
+      }
+    ]
+  },
+  {
+    "name": "label-413",
+    "implementation": "FlareSolverr",
+    "enable": false,
+    "fields": [
+      {
+        "name": "host",
+        "value": "http://10.0.3.20:8191"
+      }
+    ]
+  }
+]

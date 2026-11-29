@@ -1,0 +1,274 @@
+// The map's side panel for one device: who it is, its live front panel (for
+// anything with ports), its facts, its connections, guests and recent changes.
+import { useEffect, useState } from "react";
+import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type TopoNode } from "./api";
+import { ManualDeviceActions, RemoveCableButton } from "./ManualTools";
+import { formatSpeed } from "./edges";
+import { timeAgo } from "./time";
+import { href } from "./route";
+import { KindIcon, kindLabel } from "./DeviceNodeView";
+import { PortPanel } from "./PortPanel";
+import { speedColor, UNKNOWN_SPEED } from "./cables";
+import { Icon } from "./Icons";
+import { BmcCard } from "./BmcCard";
+import { ImpactSection } from "./ImpactCard";
+import { controllerKind, hostName } from "./bmc";
+
+const sourceName: Record<string, string> = {
+  lldp: "LLDP",
+  lacp: "LACP",
+  fdb: "MAC table",
+  manual: "by hand",
+};
+const sourceHelp: Record<string, string> = {
+  lldp: "Both ends announced themselves (LLDP)",
+  lacp: "Inferred from a LACP bond",
+  fdb: "Inferred from a switch's MAC address table",
+  manual: "Added by hand",
+};
+
+function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged: () => void }) {
+  const down = l.status === "down";
+  const color = down ? "var(--down)" : l.speed_mbps ? speedColor(l.speed_mbps) : UNKNOWN_SPEED;
+  return (
+    <li className={`sp-link ${down ? "down" : ""}`} style={{ ["--lc" as string]: color }}>
+      <span className="sp-port" title={l.local.label ? `This device's port ${l.local.label}` : "This device's port isn't reported"}>
+        {l.local.label || <span className="muted">—</span>}
+      </span>
+      <span className="sp-wire" aria-hidden="true" />
+      <span className="sp-remote">
+        <button className="linklike" onClick={() => onSelect(l.remote.device_id)}>
+          {l.remote_name}
+        </button>
+        <span className="sp-remote-port">{l.remote.label ? l.remote.label : "port not reported"}</span>
+      </span>
+      <span className="sp-meta">
+        <span className={`sp-speed ${down ? "bad" : ""}`}>{down ? "down" : formatSpeed(l.speed_mbps ?? 0) || "—"}</span>
+        <span className={`src src-${l.source}`} title={[sourceHelp[l.source], ...(l.evidence ?? [])].filter(Boolean).join("\n")}>
+          {sourceName[l.source] ?? l.source}
+        </span>
+        {l.source === "manual" && <RemoveCableButton id={l.id} onDone={onChanged} />}
+      </span>
+    </li>
+  );
+}
+
+export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet }: {
+  id: string;
+  version: number;
+  nodes: TopoNode[];
+  onClose: () => void;
+  onSelect: (id: string) => void;
+  onChanged: () => void; // a manual change: reload the map
+  onBmcSet?: (set: { ctl: string; host?: string }) => void; // a controller was given a host
+}) {
+  const [d, setD] = useState<DeviceDetail | null>(null);
+  const [ports, setPorts] = useState<Ports | null>(null);
+  const [err, setErr] = useState("");
+  const [mine, setMine] = useState(0);
+  const changed = () => {
+    setMine((x) => x + 1);
+    onChanged();
+  };
+  const hasPorts = (nodes.find((n) => n.id === id)?.ports ?? 0) > 0;
+
+  useEffect(() => {
+    let live = true;
+    api
+      .device(id)
+      .then((x) => live && (setD(x), setErr("")))
+      .catch((e: Error) => live && setErr(e.message));
+    return () => {
+      live = false;
+    };
+  }, [id, version, mine]);
+  useEffect(() => {
+    let live = true;
+    if (!hasPorts) {
+      setPorts(null);
+      return;
+    }
+    api
+      .ports(id)
+      .then((p) => live && setPorts(p))
+      .catch(() => live && setPorts(null));
+    return () => {
+      live = false;
+    };
+  }, [id, version, hasPorts]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, select, textarea, .modal") && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+
+  const close = (
+    <button className="close" onClick={onClose} aria-label="Close" title="Close (Esc)">
+      <Icon name="close" size={18} />
+    </button>
+  );
+  if (err) {
+    return (
+      <aside className="panel">
+        {close}
+        <p className="error">{err}</p>
+      </aside>
+    );
+  }
+  if (!d || d.id !== id) {
+    return (
+      <aside className="panel">
+        {close}
+        <div className="sp-skeleton" aria-label="Loading">
+          <i />
+          <i />
+          <i />
+        </div>
+      </aside>
+    );
+  }
+
+  const st = d.present ? d.status : "gone";
+  const model = d.model_name || [d.vendor, d.model || d.model_code].filter(Boolean).join(" ");
+  const ctlKind = d.bmc_of ? controllerKind(d.bmc_of, d) : "";
+  const facts: [string, string | undefined, boolean?][] = [
+    ["Kind", d.bmc_of ? `Management controller (${ctlKind})` : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
+    ["Management IP", d.mgmt_ip, true],
+    ["Hostname", d.hostname],
+    [d.guest_kind === "app" ? "App" : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
+    ["Serial", d.serial, true],
+    ["MAC", d.macs?.[0], true],
+    ["Runs on", d.parent_name],
+    ["Seen by", d.sources.join(", ")],
+    ["First seen", new Date(d.first_seen).toLocaleDateString()],
+    ["Last seen", timeAgo(d.last_seen)],
+  ];
+  const running = d.guests.filter((g) => g.present && g.status === "up").length;
+  const links = [...d.links].sort(
+    (a, b) => (a.local.label || "~").localeCompare(b.local.label || "~", undefined, { numeric: true }) || a.remote_name.localeCompare(b.remote_name),
+  );
+  const down = links.filter((l) => l.status === "down").length;
+
+  return (
+    <aside className="panel" aria-label={`${d.name} details`}>
+      {close}
+      <header className="sp-head">
+        <span className={`sp-icon node-${d.kind} ${d.bmc_of ? "bmc" : ""}`}>
+          <KindIcon kind={d.bmc_of ? "other" : d.kind} />
+        </span>
+        <div className="sp-title">
+          <h2>{d.name}</h2>
+          <div className="sp-sub">
+            {d.bmc_of && (
+              <>
+                <span className="bmc-tag">{ctlKind}</span> of {hostName(d.bmc_of)} ·{" "}
+              </>
+            )}
+            {[model || d.vendor, d.mgmt_ip].filter(Boolean).join(" · ") || (d.guest_kind ? guestWord[d.guest_kind] : kindLabel[d.kind])}
+          </div>
+        </div>
+      </header>
+      <div className="sp-status">
+        <span className={`pill s-${st}`}>
+          <span className={`dot dot-${st}`} /> {st === "unknown" ? "status unknown" : st}
+        </span>
+        <span className="muted small">seen {timeAgo(d.last_seen)}</span>
+        {d.health_badge && d.health_badge.status !== "unknown" && (
+          <span className={`pill ${d.health_badge.status === "ok" ? "s-up" : d.health_badge.status === "degraded" ? "s-down" : "warn"}`}>
+            health {d.health_badge.status}
+          </span>
+        )}
+      </div>
+      <div className="sp-actions">
+        <a className="button primary" href={href({ page: "device", id: d.id })}>
+          Open device page
+        </a>
+        {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
+      </div>
+
+      <BmcCard
+        d={d}
+        nodes={nodes}
+        onDevice={onSelect}
+        onChanged={(set) => {
+          changed();
+          if (set) onBmcSet?.(set);
+        }}
+      />
+
+      {ports && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
+        <section className="sp-sec">
+          <h3>
+            Front panel <span className="live-tag">live</span>
+          </h3>
+          <PortPanel data={ports} onDevice={onSelect} />
+        </section>
+      ) : null}
+
+      <section className="sp-sec">
+        <h3>Details</h3>
+        <dl className="sp-facts">
+          {facts
+            .filter(([, v]) => v)
+            .map(([k, v, mono]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd className={mono ? "mono" : ""}>{v}</dd>
+              </div>
+            ))}
+        </dl>
+      </section>
+
+      <section className="sp-sec">
+        <h3>
+          Connections <span className="count">{links.length}</span>
+          {down > 0 && <span className="count bad">{down} down</span>}
+        </h3>
+        {links.length === 0 ? (
+          <p className="muted">No cables known. Use “Add cable…” for one discovery can't see.</p>
+        ) : (
+          <ul className="sp-links">
+            {links.map((l) => (
+              <Connection key={l.id} l={l} onSelect={onSelect} onChanged={changed} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ImpactSection deviceId={d.id} refresh={`${version}-${d.last_seen}`} />
+
+      {d.guests.length > 0 && (
+        <section className="sp-sec">
+          <h3>
+            Guests <span className="count">{running}/{d.guests.length} running</span>
+          </h3>
+          <ul className="sp-guests">
+            {d.guests.map((g) => (
+              <li key={g.id} className={g.present && g.status === "up" ? "" : "off"}>
+                <span className={`dot dot-${g.present ? g.status : "gone"}`} />
+                <span className="mono muted">{guestIdShown(g)}</span>
+                <span className="name">{g.name}</span>
+                <span className="tag">{guestWord[g.guest_kind ?? ""] ?? g.guest_kind}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {d.events.length > 0 && (
+        <section className="sp-sec">
+          <h3>Recent changes</h3>
+          <ul className="events compact">
+            {d.events.slice(0, 10).map((e) => (
+              <li key={e.id}>
+                <span className={`ev ev-${e.kind}`}>{e.kind.replace(/_/g, " ")}</span>
+                <span className="ev-sum">{e.summary}</span>
+                <time className="muted">{timeAgo(e.ts)}</time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </aside>
+  );
+}

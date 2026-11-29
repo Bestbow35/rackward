@@ -1,0 +1,11 @@
+[
+  {
+    "id": 0,
+    "hostname": "dev-84",
+    "port": 8989,
+    "useSsl": false,
+    "apiKey": "keyid:f400000000000001",
+    "activeDirectory": "/mnt/TvShows",
+    "is4k": false
+  }
+]

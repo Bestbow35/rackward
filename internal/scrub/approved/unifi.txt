@@ -1,0 +1,341 @@
+# Approved for committed unifi recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+field rest/networkconf.json: .data[]._id
+field rest/networkconf.json: .data[].attr_no_delete
+field rest/networkconf.json: .data[].dhcpd_enabled
+field rest/networkconf.json: .data[].dhcpd_start
+field rest/networkconf.json: .data[].dhcpd_stop
+field rest/networkconf.json: .data[].enabled
+field rest/networkconf.json: .data[].ip_subnet
+field rest/networkconf.json: .data[].ipsec_peer_ip
+field rest/networkconf.json: .data[].local_port
+field rest/networkconf.json: .data[].name
+field rest/networkconf.json: .data[].purpose
+field rest/networkconf.json: .data[].purpose = corporate
+field rest/networkconf.json: .data[].purpose = remote-user-vpn
+field rest/networkconf.json: .data[].purpose = site-vpn
+field rest/networkconf.json: .data[].purpose = wan
+field rest/networkconf.json: .data[].vlan
+field rest/networkconf.json: .data[].vlan_enabled
+field rest/networkconf.json: .data[].vpn_type
+field rest/networkconf.json: .data[].vpn_type = ipsec-vpn
+field rest/networkconf.json: .data[].vpn_type = wireguard-server
+field rest/networkconf.json: .data[].wan_networkgroup
+field rest/networkconf.json: .data[].wan_networkgroup = WAN
+field rest/networkconf.json: .data[].wan_networkgroup = WAN#
+field rest/networkconf.json: .data[].wireguard_interface
+field rest/networkconf.json: .data[].wireguard_interface = wan
+field rest/networkconf.json: .meta.rc
+field rest/networkconf.json: .meta.rc = ok
+field rest/portconf.json: .meta.rc
+field rest/portconf.json: .meta.rc = ok
+field rest/portforward.json: .data[].destination_ip
+field rest/portforward.json: .data[].destination_ip = any
+field rest/portforward.json: .data[].dst_port
+field rest/portforward.json: .data[].enabled
+field rest/portforward.json: .data[].fwd
+field rest/portforward.json: .data[].fwd_port
+field rest/portforward.json: .data[].name
+field rest/portforward.json: .data[].pfwd_interface
+field rest/portforward.json: .data[].pfwd_interface = wan
+field rest/portforward.json: .data[].proto
+field rest/portforward.json: .data[].proto = tcp_udp
+field rest/portforward.json: .meta.rc
+field rest/portforward.json: .meta.rc = ok
+field rest/setting.json: .data[].key
+field rest/setting.json: .data[].key = auto_speedtest
+field rest/setting.json: .data[].key = connectivity
+field rest/setting.json: .data[].key = country
+field rest/setting.json: .data[].key = dashboard
+field rest/setting.json: .data[].key = device_supervision
+field rest/setting.json: .data[].key = doh
+field rest/setting.json: .data[].key = dpi
+field rest/setting.json: .data[].key = element_adopt
+field rest/setting.json: .data[].key = ether_lighting
+field rest/setting.json: .data[].key = global_nat
+field rest/setting.json: .data[].key = global_network
+field rest/setting.json: .data[].key = global_switch
+field rest/setting.json: .data[].key = guest_access
+field rest/setting.json: .data[].key = igmp_snooping
+field rest/setting.json: .data[].key = ips
+field rest/setting.json: .data[].key = ips_suppression
+field rest/setting.json: .data[].key = ipsec
+field rest/setting.json: .data[].key = lcm
+field rest/setting.json: .data[].key = locale
+field rest/setting.json: .data[].key = magic_site_to_site_vpn
+field rest/setting.json: .data[].key = mdns
+field rest/setting.json: .data[].key = mgmt
+field rest/setting.json: .data[].key = netflow
+field rest/setting.json: .data[].key = network_optimization
+field rest/setting.json: .data[].key = ntp
+field rest/setting.json: .data[].key = openvpn
+field rest/setting.json: .data[].key = peer_to_peer
+field rest/setting.json: .data[].key = radio_ai
+field rest/setting.json: .data[].key = radius
+field rest/setting.json: .data[].key = rsyslogd
+field rest/setting.json: .data[].key = snmp
+field rest/setting.json: .data[].key = ssl_inspection
+field rest/setting.json: .data[].key = teleport
+field rest/setting.json: .data[].key = test_and_commit
+field rest/setting.json: .data[].key = traffic_flow
+field rest/setting.json: .data[].key = ugw
+field rest/setting.json: .data[].key = usg
+field rest/setting.json: .data[].key = usg_geo
+field rest/setting.json: .data[].upnp_enabled
+field rest/setting.json: .data[].upnp_nat_pmp_enabled
+field rest/setting.json: .meta.rc
+field rest/setting.json: .meta.rc = ok
+field rest/user.json: .data[].fixed_ip
+field rest/user.json: .data[].hostname
+field rest/user.json: .data[].mac
+field rest/user.json: .data[].name
+field rest/user.json: .data[].use_fixedip
+field rest/user.json: .meta.rc
+field rest/user.json: .meta.rc = ok
+field rest/wlanconf.json: .data[]._id
+field rest/wlanconf.json: .data[].enabled
+field rest/wlanconf.json: .data[].group_rekey
+field rest/wlanconf.json: .data[].is_guest
+field rest/wlanconf.json: .data[].name
+field rest/wlanconf.json: .data[].name = guest-wifi
+field rest/wlanconf.json: .data[].name = lab-wifi
+field rest/wlanconf.json: .data[].networkconf_id
+field rest/wlanconf.json: .data[].security
+field rest/wlanconf.json: .data[].security = open
+field rest/wlanconf.json: .data[].security = wpapsk
+field rest/wlanconf.json: .data[].wpa_mode
+field rest/wlanconf.json: .data[].wpa_mode = wpa#
+field rest/wlanconf.json: .data[].x_passphrase
+field rest/wlanconf.json: .data[].x_passphrase = correct-horse-battery
+field rest/wlanconf.json: .meta.rc
+field rest/wlanconf.json: .meta.rc = ok
+field self.json: .data[].is_super
+field self.json: .data[].name
+field self.json: .meta.rc
+field self.json: .meta.rc = ok
+field stat/device.json: .data[].ethernet_table[].mac
+field stat/device.json: .data[].ethernet_table[].name
+field stat/device.json: .data[].ethernet_table[].name = eth#
+field stat/device.json: .data[].ethernet_table[].name = rt#
+field stat/device.json: .data[].ethernet_table[].name = srv#
+field stat/device.json: .data[].ethernet_table[].num_port
+field stat/device.json: .data[].ethernet_table[].port_idx
+field stat/device.json: .data[].ip
+field stat/device.json: .data[].lan_ip
+field stat/device.json: .data[].lldp_table[].chassis_id
+field stat/device.json: .data[].lldp_table[].is_wired
+field stat/device.json: .data[].lldp_table[].local_port_idx
+field stat/device.json: .data[].lldp_table[].local_port_name
+field stat/device.json: .data[].lldp_table[].local_port_name = Port #
+field stat/device.json: .data[].lldp_table[].local_port_name = SFP_ #
+field stat/device.json: .data[].lldp_table[].local_port_name = eth#
+field stat/device.json: .data[].lldp_table[].mgmt_ips[]
+field stat/device.json: .data[].lldp_table[].mgmt_ips[] = <ip#>
+field stat/device.json: .data[].lldp_table[].port_id
+field stat/device.json: .data[].lldp_table[].port_id = Port #
+field stat/device.json: .data[].lldp_table[].port_id = local Port #
+field stat/device.json: .data[].mac
+field stat/device.json: .data[].model
+field stat/device.json: .data[].model = U#ENT
+field stat/device.json: .data[].model = UAPA#
+field stat/device.json: .data[].model = UDMPROSE
+field stat/device.json: .data[].model = USL#LP
+field stat/device.json: .data[].model = USMINI
+field stat/device.json: .data[].model = USPM#P
+field stat/device.json: .data[].name
+field stat/device.json: .data[].port_overrides[].name
+field stat/device.json: .data[].port_overrides[].name = ap-hall-#
+field stat/device.json: .data[].port_overrides[].name = nas-#
+field stat/device.json: .data[].port_overrides[].native_networkconf_id
+field stat/device.json: .data[].port_overrides[].poe_mode
+field stat/device.json: .data[].port_overrides[].poe_mode = auto
+field stat/device.json: .data[].port_overrides[].poe_mode = off
+field stat/device.json: .data[].port_overrides[].port_idx
+field stat/device.json: .data[].port_table[].aggregated_by
+field stat/device.json: .data[].port_table[].enable
+field stat/device.json: .data[].port_table[].forward
+field stat/device.json: .data[].port_table[].forward = all
+field stat/device.json: .data[].port_table[].ifname
+field stat/device.json: .data[].port_table[].ifname = eth#
+field stat/device.json: .data[].port_table[].is_uplink
+field stat/device.json: .data[].port_table[].mac
+field stat/device.json: .data[].port_table[].media
+field stat/device.json: .data[].port_table[].media = #.#GE
+field stat/device.json: .data[].port_table[].media = #P#GE
+field stat/device.json: .data[].port_table[].media = GE
+field stat/device.json: .data[].port_table[].media = SFP+
+field stat/device.json: .data[].port_table[].name
+field stat/device.json: .data[].port_table[].name = Port #
+field stat/device.json: .data[].port_table[].name = SFP+ #
+field stat/device.json: .data[].port_table[].native_networkconf_id
+field stat/device.json: .data[].port_table[].network_name
+field stat/device.json: .data[].port_table[].network_name = lan
+field stat/device.json: .data[].port_table[].network_name = wan
+field stat/device.json: .data[].port_table[].poe_power
+field stat/device.json: .data[].port_table[].port_idx
+field stat/device.json: .data[].port_table[].speed
+field stat/device.json: .data[].port_table[].tagged_vlan_mgmt
+field stat/device.json: .data[].port_table[].tagged_vlan_mgmt = auto
+field stat/device.json: .data[].port_table[].up
+field stat/device.json: .data[].radio_table[].antenna_gain
+field stat/device.json: .data[].radio_table[].channel
+field stat/device.json: .data[].radio_table[].channel = auto
+field stat/device.json: .data[].radio_table[].ht
+field stat/device.json: .data[].radio_table[].max_txpower
+field stat/device.json: .data[].radio_table[].radio
+field stat/device.json: .data[].radio_table[].radio = #e
+field stat/device.json: .data[].radio_table[].radio = na
+field stat/device.json: .data[].radio_table[].radio = ng
+field stat/device.json: .data[].radio_table_stats[].channel
+field stat/device.json: .data[].radio_table_stats[].cu_total
+field stat/device.json: .data[].radio_table_stats[].num_sta
+field stat/device.json: .data[].radio_table_stats[].radio
+field stat/device.json: .data[].radio_table_stats[].radio = #e
+field stat/device.json: .data[].radio_table_stats[].radio = na
+field stat/device.json: .data[].radio_table_stats[].radio = ng
+field stat/device.json: .data[].radio_table_stats[].tx_power
+field stat/device.json: .data[].serial
+field stat/device.json: .data[].shortname
+field stat/device.json: .data[].shortname = G#LT
+field stat/device.json: .data[].shortname = U#ENT
+field stat/device.json: .data[].shortname = UDMPROSE
+field stat/device.json: .data[].shortname = USL#LP
+field stat/device.json: .data[].shortname = USMINI
+field stat/device.json: .data[].shortname = USPM#P
+field stat/device.json: .data[].snmp_location
+field stat/device.json: .data[].snmp_location = rack-#
+field stat/device.json: .data[].state
+field stat/device.json: .data[].stp_priority
+field stat/device.json: .data[].type
+field stat/device.json: .data[].type = uap
+field stat/device.json: .data[].type = udm
+field stat/device.json: .data[].type = usw
+field stat/device.json: .data[].upgradable
+field stat/device.json: .data[].upgrade_to_firmware
+field stat/device.json: .data[].uplink.name
+field stat/device.json: .data[].uplink.name = eth#
+field stat/device.json: .data[].uplink.port_idx
+field stat/device.json: .data[].uplink.type
+field stat/device.json: .data[].uplink.type = wire
+field stat/device.json: .data[].uplink.uplink_mac
+field stat/device.json: .data[].uplink.uplink_remote_port
+field stat/device.json: .data[].version
+field stat/device.json: .data[].wan#.ifname
+field stat/device.json: .data[].wan#.ifname = eth#
+field stat/device.json: .data[].wan#.ip
+field stat/device.json: .data[].wan#.netmask
+field stat/device.json: .data[].wan#.up
+field stat/device.json: .meta.rc
+field stat/device.json: .meta.rc = ok
+field stat/sta.json: .data[].ap_mac
+field stat/sta.json: .data[].channel
+field stat/sta.json: .data[].dhcpend_time
+field stat/sta.json: .data[].fixed_ip
+field stat/sta.json: .data[].hostname
+field stat/sta.json: .data[].ip
+field stat/sta.json: .data[].is_wired
+field stat/sta.json: .data[].mac
+field stat/sta.json: .data[].name
+field stat/sta.json: .data[].network
+field stat/sta.json: .data[].network_id
+field stat/sta.json: .data[].noise
+field stat/sta.json: .data[].oui
+field stat/sta.json: .data[].oui = American Power Conversion Corp
+field stat/sta.json: .data[].oui = Arcadyan Corporation
+field stat/sta.json: .data[].oui = Bose Corporation
+field stat/sta.json: .data[].oui = Dell Inc.
+field stat/sta.json: .data[].oui = G-Pro Computer
+field stat/sta.json: .data[].oui = Google, Inc.
+field stat/sta.json: .data[].oui = Hewlett Packard
+field stat/sta.json: .data[].oui = Hewlett Packard Enterprise
+field stat/sta.json: .data[].oui = Intel Corporate
+field stat/sta.json: .data[].oui = Murata Manufacturing Co., Ltd.
+field stat/sta.json: .data[].oui = Proxmox Server Solutions GmbH
+field stat/sta.json: .data[].oui = Routerboard.com
+field stat/sta.json: .data[].oui = Samsung Electro-Mechanics(Thailand)
+field stat/sta.json: .data[].oui = Samsung Electronics Co.,Ltd
+field stat/sta.json: .data[].oui = Select Comfort
+field stat/sta.json: .data[].oui = Super Micro Computer, Inc.
+field stat/sta.json: .data[].oui = TP-Link Corporation Limited
+field stat/sta.json: .data[].oui = Tesla,Inc.
+field stat/sta.json: .data[].oui = Ubiquiti Inc
+field stat/sta.json: .data[].radio
+field stat/sta.json: .data[].radio = #e
+field stat/sta.json: .data[].radio = na
+field stat/sta.json: .data[].radio = ng
+field stat/sta.json: .data[].rx_rate
+field stat/sta.json: .data[].satisfaction
+field stat/sta.json: .data[].signal
+field stat/sta.json: .data[].sw_mac
+field stat/sta.json: .data[].sw_port
+field stat/sta.json: .data[].tx_rate
+field stat/sta.json: .data[].use_fixedip
+field stat/sta.json: .data[].vlan
+field stat/sta.json: .meta.rc
+field stat/sta.json: .meta.rc = ok
+field v#/device.json: .access_devices[].ip
+field v#/device.json: .access_devices[].is_wired
+field v#/device.json: .access_devices[].mac
+field v#/device.json: .access_devices[].model
+field v#/device.json: .access_devices[].model = UA Hub Door Mini
+field v#/device.json: .access_devices[].name
+field v#/device.json: .access_devices[].product_line
+field v#/device.json: .access_devices[].product_line = ACCESS
+field v#/device.json: .access_devices[].state
+field v#/device.json: .access_devices[].uplink_mac
+field v#/device.json: .network_devices[].ip
+field v#/device.json: .network_devices[].mac
+field v#/device.json: .network_devices[].model
+field v#/device.json: .network_devices[].model = U#ENT
+field v#/device.json: .network_devices[].model = UAPA#
+field v#/device.json: .network_devices[].model = UDMPROSE
+field v#/device.json: .network_devices[].model = USL#LP
+field v#/device.json: .network_devices[].model = USMINI
+field v#/device.json: .network_devices[].model = USPM#P
+field v#/device.json: .network_devices[].name
+field v#/device.json: .network_devices[].product_line
+field v#/device.json: .network_devices[].product_line = NETWORK
+field v#/device.json: .network_devices[].state
+field v#/device.json: .network_devices[].type
+field v#/device.json: .network_devices[].type = uap
+field v#/device.json: .network_devices[].type = udm
+field v#/device.json: .network_devices[].type = usw
+field v#/device.json: .protect_devices[].ip
+field v#/device.json: .protect_devices[].is_wired
+field v#/device.json: .protect_devices[].mac
+field v#/device.json: .protect_devices[].model
+field v#/device.json: .protect_devices[].model = Chime PoE
+field v#/device.json: .protect_devices[].model = G# Bullet
+field v#/device.json: .protect_devices[].model = G# Instant
+field v#/device.json: .protect_devices[].model = G# Pro
+field v#/device.json: .protect_devices[].model = G# Pro Entry
+field v#/device.json: .protect_devices[].name
+field v#/device.json: .protect_devices[].product_line
+field v#/device.json: .protect_devices[].product_line = PROTECT
+field v#/device.json: .protect_devices[].state
+field v#/device.json: .protect_devices[].uplink_mac
+field v#/firewall-policies.json: []._id
+field v#/firewall-policies.json: [].action
+field v#/firewall-policies.json: [].action = ALLOW
+field v#/firewall-policies.json: [].destination.ips[]
+field v#/firewall-policies.json: [].destination.zone_id
+field v#/firewall-policies.json: [].destination.zone_id = lan
+field v#/firewall-policies.json: [].enabled
+field v#/firewall-policies.json: [].hits
+field v#/firewall-policies.json: [].index
+field v#/firewall-policies.json: [].last_hit
+field v#/firewall-policies.json: [].name
+field v#/firewall-policies.json: [].name = Allow LAN to NAS
+field v#/firewall-policies.json: [].source.zone_id
+field v#/firewall-policies.json: [].source.zone_id = lan
+file rest/networkconf.json
+file rest/portconf.json
+file rest/portforward.json
+file rest/setting.json
+file rest/user.json
+file rest/wlanconf.json
+file self.json
+file stat/device.json
+file stat/sta.json
+file v#/device.json
+file v#/firewall-policies.json

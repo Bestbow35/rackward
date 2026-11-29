@@ -1,0 +1,4 @@
+[
+{"audit_id":"00000000-0000-4000-8000-000000000101","message_timestamp":1795397700,"address":"","username":"nas_admin","service":"SUDO","event":"ACCEPT","event_data":{"sudo":{"accept":{"command":"/usr/sbin/zpool","command_args":"zpool status tank","runuser":"root","submituser":"nas_admin"}}},"success":true},
+{"audit_id":"00000000-0000-4000-8000-000000000102","message_timestamp":1795397800,"address":"","username":"guest","service":"SUDO","event":"REJECT","event_data":{"sudo":{"reject":{"command":"/bin/bash","runuser":"root","submituser":"guest"}}},"success":false}
+]

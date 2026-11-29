@@ -1,0 +1,44 @@
+# internal/alert — M6
+Rules, dependency suppression and notifications (plan §8, decision 0013). Reads and writes only
+through `store` methods (`Store` interface); the scheduler and check loop feed it.
+
+- `Rule` (from `alerts.rules`): event kinds + optional device/service globs → target names. Problem kinds
+  (`service_down guest_stopped device_down device_gone link_down`) open incidents with a recovery message;
+  notice kinds (`device_new ip_changed link_moved ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing version_changed config_changed warranty_ending`) are one-off messages.
+- `Graph` (`graph.go`): the stored inventory as dependencies. `chain` = subject → device → (guest) host →
+  uplink towards the router (BFS from routers, single parent only) → … `Check(key)` says whether a thing is
+  down now: service check down; device gone / reported down / **cut off** (every link to its parent down,
+  debounced or a port reported down now) / **not answering** (all its and its running guests' checks
+  failing, ≥ 2 checks, a host ≥ 2 devices); link down. `Root(key)` = topmost down thing in the chain.
+- `Loop` (`engine.go`), one `Step` per event/cycle/check round and every 5 s:
+  1. match → pending `alert` rows; ask for a cycle (`Trigger`) and re-run the host's checks (`Recheck`);
+  2. assign (after the fresh cycle + 15 s, at most `CycleWait`): root cause → join an incident that covers
+     it, or one opened < 5 min ago under the same group (service's device / guest's host), or open one;
+     a subject that is healthy again is dropped;
+  3. track: roots up → `recovering`; everything back (or `RecoveryWait`) → `resolved` + one recovery
+     message per target that got the problem message; what's still down is re-alerted on its own;
+  4. deliver: problem messages `GroupWait` after the incident opened, once per target; a rule's cooldown
+     postpones (never drops) a repeat; 3 attempts, 15 s each. Notices are dropped during a cooldown.
+  `Rule.Immediate` (critical services) skips the wait in 2 and the group wait in 4.
+- Media (M6b): `app:<name>` and `request:<seerr>/<id>` are graph nodes too: request → the app at its stage
+  (or blocking it) → that app's checked service → its guest → …; requests stuck at one stage group under it.
+- Health (M7): `health:<device>/<kind>/<name>` is a graph node: down when the item is **degraded** (a warning
+  never opens an incident); its chain is its device's; it groups under its device (`<host>: N health problems`).
+  `health_degraded` is a problem kind, `health_warning` a notice, `health_ok` a recovery kind.
+- Rules made in the app (decision 0027, `userrules.go`): `RuleStore` (`alert_rule`), merged with `Loop.Rules`
+  (config wins a name) at every step that has events (`loadRules`); `RuleList` / `SaveRule` (kinds must be
+  problem/notice kinds, targets must exist, cooldown ≤ 24 h) / `RemoveRule`. `RemoveTarget` refuses a target an
+  app rule still sends to (`ErrTargetInUse`).
+- Targets: `config.yaml` `alerts.targets` + targets added in the app (`TargetStore`, URL sealed with `Box`;
+  `SaveTarget`, `RemoveTarget`, `TestURL`). `TargetList` gives name, service and origin, never a URL.
+- `notify.go`: shoutrrr (`nicholas-fedor/shoutrrr`). Target URLs carry tokens: they never leave this
+  package. Errors are passed through `Redact`, and the UI only gets `TargetList()` (name + service).
+- M21 (decision 0036): `ups_on_battery` and `ups_low_battery` are problem kinds (recoveries `ups_on_mains`,
+  `ups_battery_ok`). Their subject is the UPS's health item, so the walk and recovery treat them like health; the
+  finding's title says "on battery" / "battery low".
+- M22 (decision 0037, `impact.go`): **blast radius**. `Graph.Impact(key)` walks the graph *down* from a device or
+  service: a guest dies with its host, a device whose parents are all dead is cut off, a device whose power feeds
+  (`SetPower`, from `PowerFeeders(power_feed rows)`) all come from dead devices loses power; repeated until nothing
+  changes. Devices with only some parents / feeds dead are `Degraded` (lose redundancy). Then the services on dead
+  devices and the media apps on them. Lists are `[]`, never nil. `Hops` and `Parents` expose the tree for the DR doc.
+  Power feeds are used only here, not for root causes.

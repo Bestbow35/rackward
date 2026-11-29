@@ -1,0 +1,13 @@
+{"data":{"info":{"networkInterfaces":[
+{"name":"lo","macAddress":"00:00:00:00:00:00","operstate":"unknown","speed":null,"virtual":true,"ipAddress":"127.0.0.1","netmask":"255.0.0.0"},
+{"name":"eth0","macAddress":"02:00:00:00:21:01","operstate":"up","speed":2500,"virtual":false,"ipAddress":"","netmask":""},
+{"name":"eth1","macAddress":"02:00:00:00:21:02","operstate":"down","speed":-1,"virtual":false,"ipAddress":"","netmask":""},
+{"name":"bond0","macAddress":"02:00:00:00:21:01","operstate":"up","speed":2500,"virtual":true,"ipAddress":"","netmask":""},
+{"name":"br0","macAddress":"02:00:00:00:21:01","operstate":"up","speed":2500,"virtual":true,"ipAddress":"10.0.0.21","netmask":"255.255.255.0"},
+{"name":"br0.20","macAddress":"02:00:00:00:21:01","operstate":"up","speed":2500,"virtual":true,"ipAddress":"","netmask":""},
+{"name":"docker0","macAddress":"02:00:00:00:21:a0","operstate":"up","speed":null,"virtual":true,"ipAddress":"172.17.0.1","netmask":"255.255.0.0"},
+{"name":"shim-br0","macAddress":"02:00:00:00:21:a1","operstate":"up","speed":null,"virtual":true,"ipAddress":"","netmask":""},
+{"name":"vethb3c1f2a","macAddress":"02:00:00:00:21:a2","operstate":"up","speed":10000,"virtual":true,"ipAddress":"","netmask":""},
+{"name":"virbr0","macAddress":"02:00:00:00:21:a3","operstate":"down","speed":null,"virtual":true,"ipAddress":"10.122.0.1","netmask":"255.255.255.0"},
+{"name":"vnet0","macAddress":"02:00:00:00:21:a4","operstate":"up","speed":10,"virtual":true,"ipAddress":"","netmask":""}
+]}}}

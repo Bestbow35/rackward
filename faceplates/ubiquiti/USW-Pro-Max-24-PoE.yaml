@@ -1,0 +1,17 @@
+# Verified 2026-11-21 against NetBox devicetype-library front image
+# (elevation-images/Ubiquiti/ubiquiti-unifi-switch-pro-max-24-poe.front.png).
+# Ports 1-16: 1 GbE (1-8 PoE+, 9-16 PoE++); 17-24: 2.5 GbE PoE++; 25-26: SFP+.
+model: "USW-Pro-Max-24-PoE"
+height_u: 1
+groups:
+  - type: rj45
+    count: 24
+    rows: 1               # single row, left → right
+    order: sequential
+    cluster: 8            # three blocks of 8
+    name_pattern: "Port {n}"
+  - type: sfp+
+    count: 2
+    rows: 1
+    start: 25
+    name_pattern: "Port {n}"

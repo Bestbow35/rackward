@@ -1,0 +1,97 @@
+{
+  "data": [
+    {
+      "iface": "vmbr40",
+      "type": "bridge",
+      "active": 1,
+      "address": "10.0.2.13",
+      "cidr": "10.0.2.13/24",
+      "bridge_ports": "bond0.40"
+    },
+    {
+      "iface": "ens3f0",
+      "type": "eth"
+    },
+    {
+      "iface": "eno3",
+      "type": "eth",
+      "altnames": [
+        "enp2s0f2",
+        "enx02000000004c"
+      ]
+    },
+    {
+      "iface": "bond0",
+      "type": "bond",
+      "active": 1,
+      "slaves": "eno5 eno6",
+      "bond_mode": "802.3ad"
+    },
+    {
+      "iface": "eno6",
+      "type": "eth",
+      "active": 1,
+      "altnames": [
+        "enp93s0f1",
+        "enx02000000004d"
+      ]
+    },
+    {
+      "iface": "eno5",
+      "type": "eth",
+      "active": 1,
+      "altnames": [
+        "enp93s0f0",
+        "enx020000000006"
+      ]
+    },
+    {
+      "iface": "eno1",
+      "type": "eth",
+      "altnames": [
+        "enp2s0f0",
+        "enx02000000004e"
+      ]
+    },
+    {
+      "iface": "vmbr1",
+      "type": "bridge",
+      "active": 1
+    },
+    {
+      "iface": "ens3f1",
+      "type": "eth"
+    },
+    {
+      "iface": "eno4",
+      "type": "eth",
+      "altnames": [
+        "enp2s0f3",
+        "enx02000000004f"
+      ]
+    },
+    {
+      "iface": "bond0.40",
+      "type": "vlan",
+      "active": 1,
+      "vlan-raw-device": "bond0",
+      "vlan-id": "40"
+    },
+    {
+      "iface": "eno2",
+      "type": "eth",
+      "altnames": [
+        "enp2s0f1",
+        "enx020000000050"
+      ]
+    },
+    {
+      "iface": "vmbr0",
+      "type": "bridge",
+      "active": 1,
+      "address": "10.0.1.16",
+      "cidr": "10.0.1.16/24",
+      "bridge_ports": "bond0"
+    }
+  ]
+}

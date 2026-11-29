@@ -1,0 +1,56 @@
+{
+  "interface": [
+    {
+      "interface": "lan",
+      "up": true,
+      "proto": "static",
+      "device": "eth0",
+      "l3_device": "eth0",
+      "ipv4-address": [
+        {
+          "address": "10.0.3.1",
+          "mask": 24
+        }
+      ]
+    },
+    {
+      "interface": "loopback",
+      "up": true,
+      "proto": "static",
+      "device": "lo",
+      "l3_device": "lo",
+      "ipv4-address": [
+        {
+          "address": "127.0.0.1",
+          "mask": 8
+        }
+      ]
+    },
+    {
+      "interface": "tun0",
+      "up": false,
+      "proto": "dhcp",
+      "device": "tun0"
+    },
+    {
+      "interface": "wan",
+      "up": true,
+      "proto": "dhcp",
+      "device": "eth1",
+      "l3_device": "eth1",
+      "ipv4-address": [
+        {
+          "address": "10.0.1.106",
+          "mask": 24
+        }
+      ],
+      "route": [
+        {
+          "target": "0.0.0.0",
+          "mask": 0,
+          "nexthop": "10.0.1.1"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+# testdata — recorded API responses (FAKE data only)
+
+Layout: `testdata/<collector>/<variant>/<raw file>`. The raw file names are a
+collector's `Raw` keys (`stat/device.json`, `nodes/<node>/network.json`, `sys.b`), so a
+directory can be replayed with `rackward probe <kind> -replay <dir>`.
+
+| Directory | What |
+|---|---|
+| `unifi/unifi-os/` | UniFi OS console (UDM-SE), Network app: self, stat/device, stat/sta, v2 device list |
+| `swos/2.18/` | SwitchOS 2.18, CRS317-1G-16S+: sys, link, dhost, lacp, sfp |
+| `proxmox/9.2/` | PVE 9.2.21, one node, 24 guests. M5 added each running container's `interfaces.json` and the notes' port hints (`agent`/`description`) from a later recording of the same lab, merged into the existing files so the set stays consistent with the gate key. M7 added the health files (`cluster/backup.json`, `cluster/not-backed-up.json`, `nodes/<n>/disks/…`, `storage.json`, `tasks-vzdump.json`, `time.json`) the same way: scrubbed from a 2026-11-22 recording, only those files copied in. `time.json`'s timezone was replaced by the same-offset `Etc/GMT+8` by hand (the real zone name says where the lab is) |
+| `truenas/25.10/` | TrueNAS 25.10.3 (JSON-RPC API v25.10.2), the lab NAS (M7): system, NICs/bond/VLAN, 4 pools incl. boot, 26 disks, temperatures, disk alerts (none). Recorded 2026-11-22; same scrub map, so its MACs match the other sets |
+| `media/stack/` | Media stack (M6b): Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, FlareSolverr 3.3, Byparr, qBittorrent 4.5, FileFlows 26.07, Plex 1.43, read with `rackward media -record`. Already pruned at fetch time (no keys); titles and paths scrubbed with `scrub:"path"` |
+| `snmp/swos-2.18/` | The lab CRS317 on SwitchOS 2.18 read over **SNMP v2c** (M8, 2026-11-22, cabling unchanged): `walk.txt` + `target.txt`. Same scrub map, so `TestFixtureGateSNMP` grades it with the unifi/proxmox/truenas sets |
+| `snmp/synthetic-lldp/` | **SYNTHETIC** SNMP walk (LLDP-MIB, Q-BRIDGE, ENTITY, LAG MIB), hand-written from the MIBs |
+| `mikrotik/synthetic-7/` | **SYNTHETIC** RouterOS v7 (hand-written, see its README). Replace with a recording |
+| `<kind>/synthetic-logs/` | **SYNTHETIC** log reads for proxmox, truenas, unifi, mikrotik (decision 0021), hand-written in the shapes seen on the lab; each has a README |
+| `gate/expected-topology.yaml` | scrubbed answer key for the recordings above (`TestFixtureGate`) |
+| `config/` | sample configs |
+
+The unifi / swos / proxmox sets were recorded **at the same moment** from the dev lab, so
+together they are a consistent lab: same fake MAC = same device everywhere, and the CI gate
+(`internal/gate` `TestFixtureGate`) grades them against `gate/expected-topology.yaml`. The truenas set
+(M7) joined later from the same, unchanged cabling. The committed key still lists guest LXC 108
+(removed from the lab since, decision 0012) because the proxmox recording has it: when re-scrubbing the
+key, keep it in sync with the recordings, not with today's lab.
+
+## Recording
+1. Capture: `rackward probe <collector> -record testdata/<kind>/raw/<name>` (writes the
+   exact responses; `raw/` is **gitignored**).
+2. Scrub: `make fixtures` (or `go run ./tools/scrub -kind <kind> -in <raw dir> -out <dir>`).
+   The scrubber:
+   - prunes every file to the fields the parser reads (re-encoded through the collector's
+     wire types). Files the parser doesn't read are dropped, never copied.
+   - replaces identifiers through the persistent map `lab/scrub-map.json` (gitignored), so
+     the same real MAC maps to the same fake MAC in every collector's fixtures.
+   - **refuses to write** if any real value survives in any encoding.
+   - **refuses to write** anything not approved (below).
+3. Re-check everything: `make check-fixtures`. Then review the diff by eye before committing.
+
+## Approval: refused unless somebody has read it (decision 0043)
+A leak check only finds values it already knows. So every file name, field and piece of text in a recorded fixture
+is listed in `internal/scrub/approved/<kind>.txt`, with fake identifiers shown as `<name>`, `<ip>`, … and digits as
+`#`. A new field, key or word stops the scrubber and fails `go test ./internal/scrub`.
+- See what isn't approved: `go run ./tools/scrub -kind <kind> -review testdata/<kind>/<variant>`
+- Read each line. If it names a person, a place or something particular to one network, replace it (a `scrub:` tag
+  on the wire type, then scrub again). Add only the rest to the list.
+- A new fixture directory is either listed as recorded in `internal/scrub/approve_test.go` or named `synthetic-…`.
+
+## Scrubbing rules (plan §14): deterministic, so cross-references still line up
+| Real value | Replaced with |
+|---|---|
+| MAC (any case, `:`/`-`/no separator, `enx…` names, SwOS hex) | `02:00:00:xx:xx:xx` |
+| Private IPv4 | `10.x.y.z`: one fake /24 per real /24, with an unrelated last number (`.1` and `.254` stay) (also SwOS little-endian ints) |
+| Public IPv4 | `10.250.x.y` |
+| IPv6 | `fd00::n` (link-local: `fe80::n`; EUI-64 addresses embed MACs) |
+| Device / host names (`scrub:"name"`/`"host"`, SwOS `id`) | `dev-NN` (also in file paths) |
+| Port labels (`scrub:"label"`, SwOS `nm`) | `label-NN`. Factory names (`Port 1`, `SFP+ 1`, `MGMT`) are kept |
+| Serials | `SN-FAKE-NNNN` |
+| Record IDs (UUIDs, 24- and 40-digit hex IDs, the media collector's key fingerprints) | `f4000000-…` of the same shape |
+| SNMP walks | the same rules by OID, in values and in table indices (MAC-table rows, ipAddrTable, LLDP addresses); OIDs the parser doesn't read are dropped |
+| Tokens, cookies, CSRF headers | never recorded (not in response bodies) |
+
+A real name that collides with a harmless vendor/product string (a client called "Samsung",
+OUI "Samsung Electronics") goes in the map's `allow` list after review. Only generic and product names belong there.

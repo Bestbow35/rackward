@@ -1,0 +1,33 @@
+{
+  "values": {
+    "cfg01411c": {
+      ".type": "dnsmasq",
+      ".index": 0
+    },
+    "cfg05fe63": {
+      ".type": "host",
+      ".index": 4,
+      "name": "dev-143",
+      "mac": [
+        "02:00:00:00:00:DF"
+      ]
+    },
+    "lan": {
+      ".type": "dhcp",
+      ".index": 1,
+      "interface": "lan",
+      "start": "100",
+      "limit": "150"
+    },
+    "odhcpd": {
+      ".type": "odhcpd",
+      ".index": 3
+    },
+    "wan": {
+      ".type": "dhcp",
+      ".index": 2,
+      "interface": "wan",
+      "ignore": "1"
+    }
+  }
+}

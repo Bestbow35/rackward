@@ -1,0 +1,1 @@
+{"rows": [{"vlanif": "vlan01", "if": "igb1", "tag": "30", "descr": "IoT"}]}

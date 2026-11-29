@@ -1,0 +1,21 @@
+# Vendor layout heuristics for models with no hint file (decision 0003, layer 2).
+# A faceplate drawn from a rule is marked "approximate" in the UI.
+# Every rule must cite ≥ 2 models whose front photos confirm it (verified_on).
+#
+# A rule applies to the catalog's ports for a model: consecutive ports of the same
+# connector type form one block; `copper` lays out RJ45 blocks, `cages` every
+# SFP/SFP+/SFP28/QSFP block. Fields as in hint-file groups: rows, order, cluster.
+# model_pattern is a regular expression on the catalog part number (or model name).
+rules:
+  - vendor: ubiquiti
+    model_pattern: "^USW-Pro-Max-(16|24)(-PoE)?$"
+    copper: { rows: 1, order: sequential, cluster: 8 }
+    cages: { rows: 1, order: sequential }
+    # NetBox front images, checked 2026-11-21
+    verified_on: [USW-Pro-Max-24-PoE, USW-Pro-Max-24, USW-Pro-Max-16-PoE]
+  - vendor: ubiquiti
+    model_pattern: "^USW-Pro-Max-48(-PoE)?$"
+    copper: { rows: 2, order: odd-top, cluster: 16 }
+    cages: { rows: 2, order: odd-top }
+    # NetBox front images, checked 2026-11-21
+    verified_on: [USW-Pro-Max-48-PoE, USW-Pro-Max-48]

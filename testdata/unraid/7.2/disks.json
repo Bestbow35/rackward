@@ -1,0 +1,9 @@
+{"data":{"disks":[
+{"device":"/dev/sda","name":"Flash Drive","vendor":"SanDisk","size":30765219840,"serialNum":"FAKE-USB-0001","interfaceType":"USB","smartStatus":"UNKNOWN","temperature":null},
+{"device":"/dev/sdb","name":"WDC WD120EFBX-68B0EN0","vendor":"Western Digital","size":12000138625024,"serialNum":"FAKE-HDD-0001","interfaceType":"SATA","smartStatus":"OK","temperature":34},
+{"device":"/dev/sdc","name":"WDC WD120EFBX-68B0EN0","vendor":"Western Digital","size":12000138625024,"serialNum":"FAKE-HDD-0002","interfaceType":"SATA","smartStatus":"OK","temperature":33},
+{"device":"/dev/sdd","name":"ST12000VN0008-2YS101","vendor":"Seagate","size":12000138625024,"serialNum":"FAKE-HDD-0003","interfaceType":"SATA","smartStatus":"OK","temperature":null},
+{"device":"/dev/nvme0n1","name":"Samsung SSD 980 1TB","vendor":"Samsung","size":1000204886016,"serialNum":"FAKE-NVME-0001","interfaceType":"PCIE","smartStatus":"OK","temperature":41},
+{"device":"/dev/nvme1n1","name":"Samsung SSD 980 1TB","vendor":"Samsung","size":1000204886016,"serialNum":"FAKE-NVME-0002","interfaceType":"PCIE","smartStatus":"OK","temperature":39},
+{"device":"/dev/sde","name":"CT500MX500SSD1","vendor":"Crucial","size":500107862016,"serialNum":"FAKE-SSD-0001","interfaceType":"SATA","smartStatus":"OK","temperature":29}
+]}}

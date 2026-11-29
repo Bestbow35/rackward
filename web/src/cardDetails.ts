@@ -1,0 +1,181 @@
+// What a map card lists under its summary: on a host, what's running on it
+// (its guests and containers with their open ports, and its own services); on
+// a NAS, also its pools with the drives in each. Built from what the other
+// pages already read.
+
+import type { DeviceDTO, HealthDTO, HealthStatus, ServiceDTO, Status, TopoNode } from "./api";
+
+export interface ServiceRow {
+  key: string;
+  name: string;
+  ports: string;
+  status: Status;
+  title: string;
+}
+
+export interface Drive {
+  name: string;
+  status: HealthStatus;
+  title: string;
+}
+
+export interface PoolBlock {
+  name: string;
+  status?: HealthStatus; // none for drives that are in no pool
+  used?: number; // percent
+  about: string; // "raidz1 · 24 TB"
+  drives: Drive[];
+  drivesAbout: string; // "4 × 8.0 TB HDD · 36–38 °C"
+}
+
+export interface CardDetails {
+  services: ServiceRow[];
+  stopped: string[]; // guests that aren't running
+  pools: PoolBlock[];
+}
+
+const MAX_PORTS = 3;
+
+/** A size as the API gives it: bytes, or text such as "8000 GB". */
+export function sizeText(v: unknown): string {
+  let n = typeof v === "number" ? v : 0;
+  if (typeof v === "string") {
+    const gb = /^([\d.]+)\s*GB$/.exec(v);
+    if (!gb) return v;
+    n = Number(gb[1]) * 1e9;
+  }
+  if (!(n > 0)) return "";
+  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+  let i = 0;
+  while (n >= 1000 && i < units.length - 1) (n /= 1000), i++;
+  return `${n >= 100 || Number.isInteger(n) ? n.toFixed(0) : n.toFixed(1)} ${units[i]}`;
+}
+
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true });
+
+function checkStatus(s: ServiceDTO): Status {
+  return s.check.status === "up" || s.check.status === "down" ? s.check.status : "unknown";
+}
+
+function running(node: TopoNode, guests: Map<string, DeviceDTO[]>, services: Map<string, ServiceDTO[]>): Pick<CardDetails, "services" | "stopped"> {
+  const rows: ServiceRow[] = [];
+  const stopped: string[] = [];
+  const describe = (s: ServiceDTO) => `${s.name}${s.port && !s.name.includes(`:${s.port}`) ? ` :${s.port}` : ""}: ${checkStatus(s)}`;
+  // The device's own services, one each.
+  for (const s of [...(services.get(node.id) ?? [])].sort((a, b) => (a.port ?? 0) - (b.port ?? 0))) {
+    const name = s.port ? s.name.replace(` :${s.port}`, "") : s.name;
+    rows.push({ key: `s${s.id}`, name, ports: s.port ? `:${s.port}` : "", status: checkStatus(s), title: describe(s) });
+  }
+  // Its guests, and theirs (containers in a VM).
+  const all: DeviceDTO[] = [];
+  const queue = [node.id];
+  const seen = new Set(queue);
+  while (queue.length > 0) {
+    for (const g of guests.get(queue.shift()!) ?? []) {
+      if (seen.has(g.id) || !g.present) continue;
+      seen.add(g.id);
+      queue.push(g.id);
+      all.push(g);
+    }
+  }
+  for (const g of all.sort(byName)) {
+    if (g.status === "down") {
+      stopped.push(g.name);
+      continue;
+    }
+    const mine = services.get(g.id) ?? [];
+    const ports = [...new Set(mine.flatMap((s) => (s.port ? [s.port] : [])))].sort((a, b) => a - b);
+    const shown = ports.slice(0, MAX_PORTS).map((p) => `:${p}`);
+    if (ports.length > MAX_PORTS) shown.push(`+${ports.length - MAX_PORTS}`);
+    const status = mine.some((s) => checkStatus(s) === "down") ? "down" : g.status;
+    rows.push({ key: g.id, name: g.name, ports: shown.join(" "), status, title: [g.name, ...mine.map(describe)].join("\n") });
+  }
+  return { services: rows, stopped };
+}
+
+function drive(h: HealthDTO): Drive {
+  const d = h.detail ?? {};
+  const facts = [text(d.model), sizeText(d.size), h.temp_c === undefined ? "" : `${h.temp_c} °C`, h.summary];
+  return { name: h.name, status: h.status, title: [h.name, ...facts.filter(Boolean)].join("\n") };
+}
+
+function drivesAbout(disks: HealthDTO[]): string {
+  const kinds = new Map<string, number>();
+  for (const h of disks) {
+    const d = h.detail ?? {};
+    const k = [sizeText(d.size), text(d.type).toUpperCase()].filter(Boolean).join(" ") || "drive";
+    kinds.set(k, (kinds.get(k) ?? 0) + 1);
+  }
+  const temps = disks.flatMap((h) => (h.temp_c === undefined ? [] : [h.temp_c]));
+  const lo = Math.min(...temps);
+  const hi = Math.max(...temps);
+  return [...[...kinds].map(([k, n]) => `${n} × ${k}`), temps.length === 0 ? "" : lo === hi ? `${lo} °C` : `${lo}–${hi} °C`].filter(Boolean).join(" · ");
+}
+
+function storage(items: HealthDTO[]): PoolBlock[] {
+  const disks = items.filter((h) => h.kind === "disk").sort(byName);
+  let pools = items.filter((h) => h.kind === "pool");
+  if (pools.length === 0) pools = items.filter((h) => h.kind === "storage");
+  const inPool = new Set<string>();
+  const members = (p: HealthDTO) => disks.filter((h) => text(h.detail?.pool) === p.name);
+  // The pool with the most drives first.
+  pools.sort((a, b) => members(b).length - members(a).length || byName(a, b));
+  const out: PoolBlock[] = pools.map((p) => {
+    const mine = members(p);
+    for (const h of mine) inPool.add(h.name);
+    const d = p.detail ?? {};
+    return {
+      name: p.name,
+      status: p.status,
+      used: p.used_pct,
+      about: [text(d.layout), sizeText(p.kind === "pool" ? d.size : d.total)].filter(Boolean).join(" · "),
+      drives: mine.map(drive),
+      drivesAbout: drivesAbout(mine),
+    };
+  });
+  const loose = disks.filter((h) => !inPool.has(h.name));
+  if (loose.length > 0) {
+    out.push({ name: inPool.size > 0 ? "Other drives" : "Drives", about: "", drives: loose.map(drive), drivesAbout: drivesAbout(loose) });
+  }
+  return out;
+}
+
+function group<T>(items: T[], key: (t: T) => string | undefined): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const t of items) {
+    const k = key(t);
+    if (!k) continue;
+    const g = out.get(k);
+    if (g) g.push(t);
+    else out.set(k, [t]);
+  }
+  return out;
+}
+
+/** Details per map node, for the nodes that have any. */
+export function cardDetails(nodes: TopoNode[], devices: DeviceDTO[], services: ServiceDTO[], health: HealthDTO[]): Map<string, CardDetails> {
+  const guests = group(devices, (d) => d.parent_id);
+  const svcs = group(services, (s) => s.device_id);
+  const items = group(health, (h) => h.device_id);
+  const out = new Map<string, CardDetails>();
+  for (const n of nodes) {
+    if (n.kind === "client" || n.bmc_of) continue;
+    const host = n.kind === "server" || n.kind === "nas" || guests.has(n.id);
+    const d: CardDetails = {
+      ...(host ? running(n, guests, svcs) : { services: [], stopped: [] }),
+      pools: n.kind === "nas" ? storage(items.get(n.id) ?? []) : [],
+    };
+    if (d.services.length > 0 || d.stopped.length > 0 || d.pools.length > 0) out.set(n.id, d);
+  }
+  return out;
+}
+
+/** Roughly how tall the details make a card, for placing devices before
+ * they've been drawn. */
+export function detailsHeight(d: CardDetails | undefined): number {
+  if (!d) return 0;
+  const running = d.services.length || d.stopped.length ? 34 + 18 * d.services.length + (d.stopped.length ? 18 : 0) : 0;
+  const pools = d.pools.reduce((h, p) => h + 30 + (p.used === undefined ? 0 : 9) + (p.drives.length ? 18 + 30 * Math.ceil(p.drives.length / 8) : 0), 0);
+  return running + (pools ? pools + 14 : 0);
+}

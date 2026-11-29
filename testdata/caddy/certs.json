@@ -1,0 +1,5 @@
+[
+  {"host": "grafana.lab.example.com", "subject": "", "issuer": "Caddy Local Authority - ECC Intermediate", "sans": ["grafana.lab.example.com"], "not_before": "2026-11-23T08:00:00Z", "not_after": "2026-11-23T20:00:00Z", "trusted": false},
+  {"host": "photos.lab.example.com", "subject": "", "issuer": "Let's Encrypt E6", "sans": ["photos.lab.example.com"], "not_before": "2026-10-01T00:00:00Z", "not_after": "2026-12-30T00:00:00Z", "trusted": true},
+  {"host": "files.lab.example.com", "error": "dial tcp 10.0.2.30:443: connect: connection refused"}
+]

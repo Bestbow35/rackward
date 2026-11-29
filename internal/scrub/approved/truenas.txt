@@ -1,0 +1,291 @@
+# Approved for committed truenas recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+field api/versions.json: []
+field api/versions.json: [] = v#.#.#
+field boot.get_state.json: .allocated
+field boot.get_state.json: .free
+field boot.get_state.json: .healthy
+field boot.get_state.json: .name
+field boot.get_state.json: .name = boot-pool
+field boot.get_state.json: .scan.end_time.$date
+field boot.get_state.json: .scan.errors
+field boot.get_state.json: .scan.function
+field boot.get_state.json: .scan.function = SCRUB
+field boot.get_state.json: .scan.percentage
+field boot.get_state.json: .scan.start_time.$date
+field boot.get_state.json: .scan.state
+field boot.get_state.json: .scan.state = FINISHED
+field boot.get_state.json: .size
+field boot.get_state.json: .status
+field boot.get_state.json: .status = ONLINE
+field boot.get_state.json: .status_detail
+field boot.get_state.json: .topology.data[].disk
+field boot.get_state.json: .topology.data[].disk = sdv
+field boot.get_state.json: .topology.data[].stats.checksum_errors
+field boot.get_state.json: .topology.data[].stats.read_errors
+field boot.get_state.json: .topology.data[].stats.write_errors
+field boot.get_state.json: .topology.data[].status
+field boot.get_state.json: .topology.data[].status = ONLINE
+field boot.get_state.json: .topology.data[].type
+field boot.get_state.json: .topology.data[].type = DISK
+field boot.get_state.json: .warning
+field disk.query.json: [].model
+field disk.query.json: [].model = KINGSTON_SUV#G
+field disk.query.json: [].model = KPM#XRUG#T#
+field disk.query.json: [].model = MZILS#HCGR
+field disk.query.json: [].model = ST#NE#-#CR#
+field disk.query.json: [].model = ST#NM#J
+field disk.query.json: [].model = ST#NM#J-#TV#
+field disk.query.json: [].name
+field disk.query.json: [].name = sda
+field disk.query.json: [].name = sdb
+field disk.query.json: [].name = sdc
+field disk.query.json: [].name = sdd
+field disk.query.json: [].name = sde
+field disk.query.json: [].name = sdf
+field disk.query.json: [].name = sdg
+field disk.query.json: [].name = sdh
+field disk.query.json: [].name = sdi
+field disk.query.json: [].name = sdj
+field disk.query.json: [].name = sdk
+field disk.query.json: [].name = sdl
+field disk.query.json: [].name = sdm
+field disk.query.json: [].name = sdn
+field disk.query.json: [].name = sdo
+field disk.query.json: [].name = sdp
+field disk.query.json: [].name = sdq
+field disk.query.json: [].name = sdr
+field disk.query.json: [].name = sds
+field disk.query.json: [].name = sdt
+field disk.query.json: [].name = sdu
+field disk.query.json: [].name = sdv
+field disk.query.json: [].name = sdw
+field disk.query.json: [].name = sdx
+field disk.query.json: [].name = sdy
+field disk.query.json: [].name = sdz
+field disk.query.json: [].serial
+field disk.query.json: [].size
+field disk.query.json: [].type
+field disk.query.json: [].type = HDD
+field disk.query.json: [].type = SSD
+field disk.temperatures.json: .sda
+field disk.temperatures.json: .sdb
+field disk.temperatures.json: .sdc
+field disk.temperatures.json: .sdd
+field disk.temperatures.json: .sde
+field disk.temperatures.json: .sdf
+field disk.temperatures.json: .sdg
+field disk.temperatures.json: .sdh
+field disk.temperatures.json: .sdi
+field disk.temperatures.json: .sdj
+field disk.temperatures.json: .sdk
+field disk.temperatures.json: .sdl
+field disk.temperatures.json: .sdm
+field disk.temperatures.json: .sdn
+field disk.temperatures.json: .sdo
+field disk.temperatures.json: .sdp
+field disk.temperatures.json: .sdq
+field disk.temperatures.json: .sdr
+field disk.temperatures.json: .sds
+field disk.temperatures.json: .sdt
+field disk.temperatures.json: .sdu
+field disk.temperatures.json: .sdv
+field disk.temperatures.json: .sdw
+field disk.temperatures.json: .sdx
+field disk.temperatures.json: .sdy
+field disk.temperatures.json: .sdz
+field interface.query.json: [].lag_ports[]
+field interface.query.json: [].lag_ports[] = ens#f#
+field interface.query.json: [].lag_protocol
+field interface.query.json: [].lag_protocol = LACP
+field interface.query.json: [].name
+field interface.query.json: [].name = bond#
+field interface.query.json: [].name = eno#
+field interface.query.json: [].name = ens#f#
+field interface.query.json: [].name = vlan#
+field interface.query.json: [].state.active_media_subtype
+field interface.query.json: [].state.active_media_subtype = #Mb/s Direct Attach Copper
+field interface.query.json: [].state.active_media_subtype = #Mb/s Other
+field interface.query.json: [].state.active_media_subtype = Unknown Twisted Pair
+field interface.query.json: [].state.aliases[].address
+field interface.query.json: [].state.aliases[].address = <ip#>
+field interface.query.json: [].state.aliases[].netmask
+field interface.query.json: [].state.aliases[].type
+field interface.query.json: [].state.aliases[].type = INET
+field interface.query.json: [].state.aliases[].type = INET#
+field interface.query.json: [].state.link_address
+field interface.query.json: [].state.link_state
+field interface.query.json: [].state.link_state = LINK_STATE_DOWN
+field interface.query.json: [].state.link_state = LINK_STATE_UP
+field interface.query.json: [].state.mtu
+field interface.query.json: [].state.permanent_link_address
+field interface.query.json: [].type
+field interface.query.json: [].type = LINK_AGGREGATION
+field interface.query.json: [].type = PHYSICAL
+field interface.query.json: [].type = VLAN
+field interface.query.json: [].vlan_parent_interface
+field interface.query.json: [].vlan_parent_interface = bond#
+field interface.query.json: [].vlan_tag
+field pool.dataset.query.json: [].name
+field pool.dataset.query.json: [].name = Home
+field pool.dataset.query.json: [].name = Home/<name>
+field pool.dataset.query.json: [].name = Home/<name>/<name>
+field pool.dataset.query.json: [].name = Home/<name>/<name>/<name>
+field pool.dataset.query.json: [].name = ProxMox-Back-Up
+field pool.dataset.query.json: [].name = ProxMox-Back-Up/<name>
+field pool.dataset.query.json: [].name = SSD_FAST
+field pool.dataset.query.json: [].name = SSD_FAST/<name>
+field pool.dataset.query.json: [].pool
+field pool.dataset.query.json: [].pool = Home
+field pool.dataset.query.json: [].pool = ProxMox-Back-Up
+field pool.dataset.query.json: [].pool = SSD_FAST
+field pool.dataset.query.json: [].type
+field pool.dataset.query.json: [].type = FILESYSTEM
+field pool.dataset.query.json: [].type = VOLUME
+field pool.query.json: [].allocated
+field pool.query.json: [].free
+field pool.query.json: [].healthy
+field pool.query.json: [].name
+field pool.query.json: [].name = Home
+field pool.query.json: [].name = ProxMox-Back-Up
+field pool.query.json: [].name = SSD_FAST
+field pool.query.json: [].scan.end_time.$date
+field pool.query.json: [].scan.errors
+field pool.query.json: [].scan.function
+field pool.query.json: [].scan.function = SCRUB
+field pool.query.json: [].scan.percentage
+field pool.query.json: [].scan.start_time.$date
+field pool.query.json: [].scan.state
+field pool.query.json: [].scan.state = FINISHED
+field pool.query.json: [].size
+field pool.query.json: [].status
+field pool.query.json: [].status = ONLINE
+field pool.query.json: [].status_detail
+field pool.query.json: [].topology.cache[].disk
+field pool.query.json: [].topology.cache[].disk = sda
+field pool.query.json: [].topology.cache[].stats.checksum_errors
+field pool.query.json: [].topology.cache[].stats.read_errors
+field pool.query.json: [].topology.cache[].stats.write_errors
+field pool.query.json: [].topology.cache[].status
+field pool.query.json: [].topology.cache[].status = ONLINE
+field pool.query.json: [].topology.cache[].type
+field pool.query.json: [].topology.cache[].type = DISK
+field pool.query.json: [].topology.data[].children[].disk
+field pool.query.json: [].topology.data[].children[].disk = sdb
+field pool.query.json: [].topology.data[].children[].disk = sdc
+field pool.query.json: [].topology.data[].children[].disk = sdd
+field pool.query.json: [].topology.data[].children[].disk = sde
+field pool.query.json: [].topology.data[].children[].disk = sdf
+field pool.query.json: [].topology.data[].children[].disk = sdg
+field pool.query.json: [].topology.data[].children[].disk = sdh
+field pool.query.json: [].topology.data[].children[].disk = sdi
+field pool.query.json: [].topology.data[].children[].disk = sdj
+field pool.query.json: [].topology.data[].children[].disk = sdk
+field pool.query.json: [].topology.data[].children[].disk = sdl
+field pool.query.json: [].topology.data[].children[].disk = sdm
+field pool.query.json: [].topology.data[].children[].disk = sdn
+field pool.query.json: [].topology.data[].children[].disk = sdo
+field pool.query.json: [].topology.data[].children[].disk = sdp
+field pool.query.json: [].topology.data[].children[].disk = sdq
+field pool.query.json: [].topology.data[].children[].disk = sdr
+field pool.query.json: [].topology.data[].children[].disk = sds
+field pool.query.json: [].topology.data[].children[].disk = sdt
+field pool.query.json: [].topology.data[].children[].disk = sdu
+field pool.query.json: [].topology.data[].children[].disk = sdw
+field pool.query.json: [].topology.data[].children[].disk = sdy
+field pool.query.json: [].topology.data[].children[].disk = sdz
+field pool.query.json: [].topology.data[].children[].stats.checksum_errors
+field pool.query.json: [].topology.data[].children[].stats.read_errors
+field pool.query.json: [].topology.data[].children[].stats.write_errors
+field pool.query.json: [].topology.data[].children[].status
+field pool.query.json: [].topology.data[].children[].status = ONLINE
+field pool.query.json: [].topology.data[].children[].type
+field pool.query.json: [].topology.data[].children[].type = DISK
+field pool.query.json: [].topology.data[].stats.checksum_errors
+field pool.query.json: [].topology.data[].stats.read_errors
+field pool.query.json: [].topology.data[].stats.write_errors
+field pool.query.json: [].topology.data[].status
+field pool.query.json: [].topology.data[].status = ONLINE
+field pool.query.json: [].topology.data[].type
+field pool.query.json: [].topology.data[].type = MIRROR
+field pool.query.json: [].topology.data[].type = RAIDZ#
+field pool.query.json: [].topology.spare[].disk
+field pool.query.json: [].topology.spare[].disk = sdx
+field pool.query.json: [].topology.spare[].stats.checksum_errors
+field pool.query.json: [].topology.spare[].stats.read_errors
+field pool.query.json: [].topology.spare[].stats.write_errors
+field pool.query.json: [].topology.spare[].status
+field pool.query.json: [].topology.spare[].status = ONLINE
+field pool.query.json: [].topology.spare[].type
+field pool.query.json: [].topology.spare[].type = DISK
+field pool.query.json: [].warning
+field pool.snapshottask.query.json: [].dataset
+field pool.snapshottask.query.json: [].dataset = Home
+field pool.snapshottask.query.json: [].dataset = ProxMox-Back-Up
+field pool.snapshottask.query.json: [].dataset = SSD_FAST
+field pool.snapshottask.query.json: [].enabled
+field pool.snapshottask.query.json: [].id
+field pool.snapshottask.query.json: [].lifetime_unit
+field pool.snapshottask.query.json: [].lifetime_unit = MONTH
+field pool.snapshottask.query.json: [].lifetime_value
+field pool.snapshottask.query.json: [].recursive
+field pool.snapshottask.query.json: [].schedule.dom
+field pool.snapshottask.query.json: [].schedule.dow
+field pool.snapshottask.query.json: [].schedule.dow = sun
+field pool.snapshottask.query.json: [].schedule.hour
+field pool.snapshottask.query.json: [].schedule.minute
+field pool.snapshottask.query.json: [].schedule.month
+field pool.snapshottask.query.json: [].state.datetime.$date
+field pool.snapshottask.query.json: [].state.state
+field pool.snapshottask.query.json: [].state.state = FINISHED
+field system.info.json: .hostname
+field system.info.json: .system_manufacturer
+field system.info.json: .system_manufacturer = Dell Inc.
+field system.info.json: .system_product
+field system.info.json: .system_product = PowerEdge R#xd#
+field system.info.json: .system_serial
+field system.info.json: .version
+field update.status.json: .code
+field update.status.json: .code = NORMAL
+field update.status.json: .error
+field update.status.json: .status.current_version.matches_profile
+field update.status.json: .status.current_version.profile
+field update.status.json: .status.current_version.profile = MISSION_CRITICAL
+field update.status.json: .status.current_version.train
+field update.status.json: .status.current_version.train = TrueNAS-SCALE-Goldeye
+field update.status.json: .status.new_version.manifest.changelog
+field update.status.json: .status.new_version.manifest.checksum
+field update.status.json: .status.new_version.manifest.checksum = c518e5407759686d1ba46512900b887ad4d8f5f7f80e40bc3317bf38b035190d
+field update.status.json: .status.new_version.manifest.date
+field update.status.json: .status.new_version.manifest.date = #-#-#T#:#:#.#
+field update.status.json: .status.new_version.manifest.filename
+field update.status.json: .status.new_version.manifest.filename = TrueNAS-SCALE-#.#.#.update
+field update.status.json: .status.new_version.manifest.filesize
+field update.status.json: .status.new_version.manifest.profile
+field update.status.json: .status.new_version.manifest.profile = GENERAL
+field update.status.json: .status.new_version.manifest.train
+field update.status.json: .status.new_version.manifest.train = TrueNAS-SCALE-Goldeye
+field update.status.json: .status.new_version.manifest.version
+field update.status.json: .status.new_version.release_notes
+field update.status.json: .status.new_version.release_notes = sha256:736349e11a0ee853 ## TrueNAS #.#.#\n\nThis maintenance release updates the Linux…
+field update.status.json: .status.new_version.release_notes_url
+field update.status.json: .status.new_version.release_notes_url = https://www.truenas.com/docs/scale/#.#/gettingstarted/scalereleasenotes/##
+field update.status.json: .status.new_version.version
+field update.status.json: .update_download_progress.description
+field update.status.json: .update_download_progress.description = Update downloaded.
+field update.status.json: .update_download_progress.percent
+field update.status.json: .update_download_progress.version
+file alert.list.json
+file api/versions.json
+file boot.get_state.json
+file cloudsync.query.json
+file disk.query.json
+file disk.temperatures.json
+file interface.query.json
+file pool.dataset.query.json
+file pool.query.json
+file pool.snapshottask.query.json
+file replication.query.json
+file rsynctask.query.json
+file system.info.json
+file update.status.json

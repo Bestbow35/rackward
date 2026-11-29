@@ -1,0 +1,286 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// ManualData is what the manual-device, manual-link and suggestion
+// endpoints need from the store (M8, decision 0017).
+type ManualData interface {
+	AddManualDevice(ctx context.Context, in store.ManualDevice) (string, error)
+	UpdateManualDevice(ctx context.Context, id string, in store.ManualDevice) error
+	DeleteManualDevice(ctx context.Context, id string) error
+	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd) (string, error)
+	DeleteManualLink(ctx context.Context, id string) error
+	Suggestions(ctx context.Context, all bool) ([]store.Suggestion, error)
+	DismissSuggestion(ctx context.Context, id string, restore bool) error
+	AcceptSuggestion(ctx context.Context, id, name string) (string, error)
+}
+
+func (s *server) manual(w http.ResponseWriter) (ManualData, bool) {
+	m, ok := s.data.(ManualData)
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "this store can't save manual devices")
+	}
+	return m, ok
+}
+
+// manualError maps store errors to HTTP answers.
+func (s *server) manualError(w http.ResponseWriter, what string, err error) {
+	switch {
+	case errors.Is(err, store.ErrInvalid):
+		writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), store.ErrInvalid.Error()+": "))
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, store.ErrNotManual):
+		writeError(w, http.StatusConflict, "found by a source: only devices and cables added by hand can be changed or removed")
+	case errors.Is(err, store.ErrConflict):
+		writeError(w, http.StatusConflict, strings.TrimPrefix(err.Error(), store.ErrConflict.Error()+": "))
+	default:
+		s.log.Error("api: "+what, "err", err)
+		writeError(w, http.StatusInternalServerError, "could not "+what)
+	}
+}
+
+// changed runs a cycle so manual changes (and the links they imply) show up.
+func (s *server) changed() {
+	if s.trigger != nil {
+		s.trigger()
+	}
+}
+
+func decodeStrict(w http.ResponseWriter, r *http.Request, v any) bool {
+	b, err := readBody(w, r, 64<<10)
+	if err == nil {
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		err = dec.Decode(v)
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad request body: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func manualCtx(r *http.Request) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(r.Context(), dbTimeout)
+}
+
+// POST /api/devices {name, kind, vendor, model, mgmt_ip, ports}
+func (s *server) addDevice(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var in store.ManualDevice
+	if !decodeStrict(w, r, &in) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	id, err := m.AddManualDevice(ctx, in)
+	if err != nil {
+		s.manualError(w, "add the device", err)
+		return
+	}
+	s.log.Info("device added by hand", "device", id, "name", in.Name, "kind", in.Kind)
+	s.changed()
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id})
+}
+
+// putManual handles PUT /api/devices/{id} {"manual": {...}}.
+func (s *server) putManual(w http.ResponseWriter, r *http.Request, raw json.RawMessage) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var in store.ManualDevice
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "manual: "+err.Error())
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.UpdateManualDevice(ctx, r.PathValue("id"), in); err != nil {
+		s.manualError(w, "save the device", err)
+		return
+	}
+	s.changed()
+	writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id")})
+}
+
+// DELETE /api/devices/{id} (manual devices only).
+func (s *server) deleteDevice(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.DeleteManualDevice(ctx, r.PathValue("id")); err != nil {
+		s.manualError(w, "remove the device", err)
+		return
+	}
+	s.log.Info("device removed by hand", "device", r.PathValue("id"))
+	s.changed()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/links {"a": {device_id, interface}, "b": {...}}
+func (s *server) addLink(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var in struct {
+		A store.ManualLinkEnd `json:"a"`
+		B store.ManualLinkEnd `json:"b"`
+	}
+	if !decodeStrict(w, r, &in) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	id, err := m.AddManualLink(ctx, in.A, in.B)
+	if err != nil {
+		s.manualError(w, "add the cable", err)
+		return
+	}
+	s.log.Info("cable added by hand", "link", id)
+	s.changed()
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id})
+}
+
+// DELETE /api/links/{id} (manual links only).
+func (s *server) deleteLink(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.DeleteManualLink(ctx, r.PathValue("id")); err != nil {
+		s.manualError(w, "remove the cable", err)
+		return
+	}
+	s.log.Info("cable removed by hand", "link", r.PathValue("id"))
+	s.changed()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// SuggestedDevice is a device seen behind a suggested port.
+type SuggestedDevice struct {
+	ID   string           `json:"id"`
+	Name string           `json:"name"`
+	Kind model.DeviceKind `json:"kind"`
+}
+
+// SuggestionDTO is a possible unmanaged switch (GET /api/suggestions).
+type SuggestionDTO struct {
+	ID          string            `json:"id"`
+	State       string            `json:"state"`
+	Present     bool              `json:"present"`
+	Switch      End               `json:"switch"` // the managed switch's port
+	SwitchName  string            `json:"switch_name"`
+	Devices     []SuggestedDevice `json:"devices"`
+	Unknown     int               `json:"unknown"`
+	MACs        []string          `json:"macs"`
+	Evidence    string            `json:"evidence"`
+	UnmanagedID string            `json:"unmanaged_device_id,omitempty"`
+	FirstSeen   time.Time         `json:"first_seen"`
+	LastSeen    time.Time         `json:"last_seen"`
+	DecidedAt   *time.Time        `json:"decided_at,omitempty"`
+}
+
+// GET /api/suggestions?all=1 (default: the open ones).
+func (s *server) suggestionList(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	ix, ctx, cancel, ok := s.load(w, r)
+	if !ok {
+		return
+	}
+	defer cancel()
+	list, err := m.Suggestions(ctx, r.URL.Query().Get("all") == "1")
+	if err != nil {
+		s.manualError(w, "read the suggestions", err)
+		return
+	}
+	out := []SuggestionDTO{}
+	for _, x := range list {
+		d := ix.devices[x.DeviceID]
+		if d == nil {
+			continue
+		}
+		dto := SuggestionDTO{ID: x.ID, State: x.State, Present: x.Present, SwitchName: displayName(d),
+			Switch: ix.end(model.Endpoint{DeviceID: x.DeviceID, Interface: x.Port}), Devices: []SuggestedDevice{},
+			Unknown: x.Unknown, MACs: nonNil(x.MACs), Evidence: x.Evidence, UnmanagedID: x.UnmanagedID,
+			FirstSeen: x.FirstSeen, LastSeen: x.LastSeen}
+		if !x.DecidedAt.IsZero() {
+			t := x.DecidedAt
+			dto.DecidedAt = &t
+		}
+		for _, id := range x.Devices {
+			if b := ix.devices[id]; b != nil {
+				dto.Devices = append(dto.Devices, SuggestedDevice{ID: id, Name: displayName(b), Kind: b.Kind})
+			}
+		}
+		out = append(out, dto)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"suggestions": out})
+}
+
+// POST /api/suggestions/{id}/accept {"name": "…"} → a manual unmanaged switch.
+func (s *server) acceptSuggestion(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var in struct {
+		Name string `json:"name"`
+	}
+	if r.ContentLength != 0 && !decodeStrict(w, r, &in) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	id, err := m.AcceptSuggestion(ctx, r.PathValue("id"), in.Name)
+	if err != nil {
+		s.manualError(w, "accept the suggestion", err)
+		return
+	}
+	s.log.Info("suggestion accepted", "suggestion", r.PathValue("id"), "device", id)
+	s.changed()
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id})
+}
+
+// POST /api/suggestions/{id}/dismiss and …/restore.
+func (s *server) dismissSuggestion(restore bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		m, ok := s.manual(w)
+		if !ok {
+			return
+		}
+		ctx, cancel := manualCtx(r)
+		defer cancel()
+		if err := m.DismissSuggestion(ctx, r.PathValue("id"), restore); err != nil {
+			s.manualError(w, "change the suggestion", err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

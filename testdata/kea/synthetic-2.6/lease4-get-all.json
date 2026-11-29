@@ -1,0 +1,31 @@
+{
+ "leases": [
+  {
+   "hw-address": "02:00:00:00:04:02",
+   "ip-address": "10.0.3.101",
+   "hostname": "cam-01.",
+   "cltt": 1795608000,
+   "valid-lft": 3600,
+   "state": 0,
+   "subnet-id": 1
+  },
+  {
+   "hw-address": "02:00:00:00:04:01",
+   "ip-address": "10.0.3.21",
+   "hostname": "",
+   "cltt": 1795608000,
+   "valid-lft": 3600,
+   "state": 0,
+   "subnet-id": 1
+  },
+  {
+   "hw-address": "02:00:00:00:04:03",
+   "ip-address": "10.0.3.102",
+   "hostname": "gone-01",
+   "cltt": 1795518000,
+   "valid-lft": 3600,
+   "state": 2,
+   "subnet-id": 1
+  }
+ ]
+}

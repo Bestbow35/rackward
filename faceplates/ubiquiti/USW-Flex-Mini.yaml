@@ -1,0 +1,16 @@
+# Verified 2026-11-21 against Ubiquiti's product image in its public device catalog
+# (static.ui.com fingerprint image for SKU USW-Flex-Mini; NetBox has no front image).
+# 5 × 1 GbE in one row, left → right; port 1 is the PoE input (printed "PoE IN").
+model: "USW-Flex-Mini"
+height_u: 0
+groups:
+  - type: rj45
+    count: 1
+    rows: 1
+    label: "PoE IN"
+    name_pattern: "Port {n}"
+  - type: rj45
+    count: 4
+    rows: 1
+    order: sequential
+    name_pattern: "Port {n}"

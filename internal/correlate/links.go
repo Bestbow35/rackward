@@ -1,0 +1,731 @@
+package correlate
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// end is one side of a candidate link.
+type end struct {
+	dev, port string // port "" = unknown
+}
+
+type cand struct {
+	a, b     end
+	src      model.LinkSource
+	conf     int
+	evidence []string
+}
+
+// obs is one LLDP observation after resolution.
+type obs struct {
+	dev, port   string // reporter
+	rdev, rport string // resolved neighbour (rport may be "")
+	raw         model.Neighbor
+}
+
+func (s *state) links(res *Result) {
+	var cands []cand
+	covered := map[end]bool{} // ports with manual/LLDP/LACP evidence: no FDB guessing there
+	s.nbrPorts = map[end]bool{}
+
+	// 0. Manual links (M8) take their ports first.
+	manual := s.manualLinks()
+	for _, c := range manual {
+		cands = append(cands, c)
+		for _, e := range []end{c.a, c.b} {
+			if e.port != "" {
+				covered[e] = true
+			}
+		}
+	}
+
+	// 1–2. LLDP.
+	var all []obs
+	for si, sn := range s.snaps {
+		for _, n := range sn.Neighbors {
+			ri, ok := s.byKey[key(si, n.DeviceKey)]
+			if !ok {
+				continue
+			}
+			o := obs{dev: s.recs[ri].id, port: n.LocalPort, raw: n}
+			if p := s.port(o.dev, n.LocalPort); p != nil {
+				o.port = p.Name
+			}
+			o.rdev = s.resolveNeighbor(n)
+			if o.rdev != o.dev && (o.rdev != "" || !s.isSelf(o.dev, n)) {
+				s.nbrPorts[end{o.dev, o.port}] = true
+			}
+			if o.rdev == o.dev || (o.rdev == "" && s.isSelf(o.dev, n)) {
+				s.notes = append(s.notes, fmt.Sprintf("dropped self-neighbour: %s %s reports itself (chassis %s)",
+					s.name(o.dev), o.port, n.ChassisID))
+				continue
+			}
+			if o.rdev == "" {
+				res.Unresolved = append(res.Unresolved, Unresolved{
+					DeviceID: o.dev, Port: o.port, Kind: "lldp",
+					Detail: fmt.Sprintf("chassis %s port %s sysname %q not a known device", n.ChassisID, n.PortID, n.SysName),
+				})
+				continue
+			}
+			o.rport = s.resolvePort(o.rdev, n)
+			all = append(all, o)
+			covered[end{o.dev, o.port}] = true
+		}
+	}
+	cands = append(cands, s.pairLLDP(all)...)
+
+	// 3. LACP partner → bond.
+	for _, id := range s.order {
+		for _, i := range s.ifaces[id] {
+			if i.LACPPartner == "" || i.Name == "" {
+				continue
+			}
+			r := s.owner(i.LACPPartner)
+			if r == "" || r == id {
+				if r == "" {
+					res.Unresolved = append(res.Unresolved, Unresolved{
+						DeviceID: id, Port: i.Name, Kind: "lacp",
+						Detail: "LACP partner " + i.LACPPartner + " is not a known device",
+					})
+				}
+				continue
+			}
+			rport := ""
+			if ri, ok := s.ifByMAC[i.LACPPartner]; ok && ri.DeviceID == r {
+				rport = ri.Name
+				if ri.BondParent != "" {
+					rport = ri.BondParent // bond-level: which member is unknown
+				}
+			}
+			ev := fmt.Sprintf("LACP partner on %s %s is %s", s.name(id), i.Name, i.LACPPartner)
+			if rport != "" {
+				ev += " (" + s.name(r) + " " + rport + ")"
+			}
+			cands = append(cands, cand{a: end{id, i.Name}, b: end{r, rport}, src: model.LinkLACP, conf: model.ConfLACP, evidence: []string{ev}})
+			covered[end{id, i.Name}] = true
+		}
+	}
+
+	// 4. MAC tables.
+	s.buildFDBViews()
+	cands = append(cands, s.fdbLinks(covered)...)
+	cands = append(cands, s.behindUnmanaged(manual)...)
+
+	res.Links = s.accept(cands)
+	res.Suggestions = s.suggestions(covered, res.Links)
+}
+
+// manualLinks turns the user's links (stable IDs) into candidates. A link
+// whose device isn't in this cycle is skipped here; the stored link stays.
+func (s *state) manualLinks() []cand {
+	if s.man == nil {
+		return nil
+	}
+	resolve := func(e model.Endpoint) (end, bool) {
+		id := ManualID(e.DeviceID)
+		if s.devs[id] == nil {
+			id = s.man.CorrelateIDs[e.DeviceID]
+		}
+		if s.devs[id] == nil {
+			return end{}, false
+		}
+		port := e.Interface
+		if p := s.port(id, port); p != nil {
+			port = p.Name
+		}
+		return end{id, port}, true
+	}
+	var out []cand
+	for _, l := range s.man.Links {
+		a, okA := resolve(l.A)
+		b, okB := resolve(l.B)
+		if !okA || !okB {
+			continue
+		}
+		out = append(out, cand{a: a, b: b, src: model.LinkManual, conf: model.ConfManual,
+			evidence: []string{"added by hand"}})
+	}
+	return out
+}
+
+// behindUnmanaged: a switch port cabled by hand to an unmanaged switch U
+// puts every known device in that port's MAC table behind U (fdb, 50; U's
+// port unknown). Not when a known switch is among them: then the port is an
+// uplink, not the unmanaged switch's only way in.
+func (s *state) behindUnmanaged(manual []cand) []cand {
+	var out []cand
+	for _, c := range manual {
+		for _, pair := range [][2]end{{c.a, c.b}, {c.b, c.a}} {
+			sw, u := pair[0], pair[1]
+			d := s.devs[u.dev]
+			v := s.fdbViews[sw]
+			if d == nil || d.Kind != model.KindUnmanaged || v == nil || s.infraBehind(v) {
+				continue
+			}
+			for _, host := range sortedKeys(v.known) {
+				out = append(out, cand{
+					a: end{u.dev, ""}, b: end{host, s.farPort(host, v.known[host])}, src: model.LinkFDB, conf: model.ConfFDB,
+					evidence: []string{fmt.Sprintf("MAC table: %s %s (cabled by hand to %s) holds %s (%s)",
+						s.name(sw.dev), sw.port, s.name(u.dev), s.name(host), strings.Join(v.known[host], ","))},
+				})
+			}
+		}
+	}
+	return out
+}
+
+// infraBehind: the view holds a switch, router, AP or unmanaged switch (or
+// any device that reports a MAC table).
+func (s *state) infraBehind(v *fdbView) bool {
+	for id := range v.known {
+		if s.fdbDevs[id] {
+			return true
+		}
+		switch s.devs[id].Kind {
+		case model.KindSwitch, model.KindRouter, model.KindAP, model.KindUnmanaged:
+			return true
+		}
+	}
+	return false
+}
+
+// suggestions lists ports that look like they lead to an unmanaged switch
+// (plan §6 rule 5): no link, no manual/LLDP/LACP evidence, no LLDP
+// neighbour, and MACs of two or more devices (known or not, none of them
+// infrastructure) in the MAC table.
+func (s *state) suggestions(covered map[end]bool, links []model.Link) []Suggestion {
+	linked := map[end]bool{}
+	for _, l := range links {
+		linked[end{l.A.DeviceID, l.A.Interface}] = true
+		linked[end{l.B.DeviceID, l.B.Interface}] = true
+	}
+	var out []Suggestion
+	for _, k := range s.fdbKeys {
+		v := s.fdbViews[k]
+		if k.port == "" || linked[k] || s.nbrPorts[k] || s.coveredPort(covered, k) || s.infraBehind(v) {
+			continue
+		}
+		if p := s.port(k.dev, k.port); p != nil && (p.BondParent != "" && linked[end{k.dev, p.BondParent}]) {
+			continue
+		}
+		n := len(v.known) + len(v.unknownMACs)
+		if n < 2 {
+			continue
+		}
+		sg := Suggestion{DeviceID: k.dev, Port: k.port, Devices: sortedKeys(v.known), Unknown: len(v.unknownMACs)}
+		var names []string
+		for _, id := range sg.Devices {
+			names = append(names, s.name(id))
+			sg.MACs = append(sg.MACs, v.known[id]...)
+		}
+		sg.MACs = append(sg.MACs, v.unknownMACs...)
+		sort.Strings(sg.MACs)
+		if len(sg.MACs) > maxSuggestionMACs {
+			sg.MACs = sg.MACs[:maxSuggestionMACs]
+		}
+		what := strings.Join(names, ", ")
+		if sg.Unknown > 0 {
+			if what != "" {
+				what += " and "
+			}
+			what += fmt.Sprintf("%d unknown MAC", sg.Unknown)
+			if sg.Unknown > 1 {
+				what += "s"
+			}
+		}
+		sg.Evidence = fmt.Sprintf("MAC table: %s %s holds %s, with no cable or LLDP neighbour to any of them",
+			s.name(k.dev), k.port, what)
+		out = append(out, sg)
+	}
+	return out
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// farPort: the host's port that owns one of these MACs (its bond if any).
+func (s *state) farPort(host string, macs []string) string {
+	rport := ""
+	for _, m := range macs {
+		if i, ok := s.ifByMAC[m]; ok && i.DeviceID == host && i.Name != "" {
+			rport = i.Name
+			if i.BondParent != "" {
+				rport = i.BondParent
+			}
+		}
+	}
+	return rport
+}
+
+func (s *state) name(id string) string {
+	if d := s.devs[id]; d != nil && d.Name != "" {
+		return d.Name
+	}
+	return id
+}
+
+// isSelf: the neighbour's chassis is one of the reporter's own MACs.
+func (s *state) isSelf(id string, n model.Neighbor) bool {
+	m := model.MustMAC(n.ChassisID)
+	return m != "" && contains(s.devs[id].MACs, m)
+}
+
+// resolveNeighbor: chassis ID → MAC owner; else management IP; else a
+// unique name match (weakest, tie-break only).
+func (s *state) resolveNeighbor(n model.Neighbor) string {
+	if m := model.MustMAC(n.ChassisID); m != "" {
+		if id := s.owner(m); id != "" {
+			return s.physical(id)
+		}
+	} else if id, ok := s.byChas[n.ChassisID]; ok {
+		return s.physical(id)
+	}
+	for _, ip := range n.MgmtIPs {
+		if ids := s.byIP[usableIP(ip)]; len(ids) == 1 {
+			return s.physical(ids[0])
+		}
+	}
+	if n.SysName != "" {
+		var hit []string
+		for _, id := range s.order {
+			d := s.devs[id]
+			if !d.IsGuest() && (strings.EqualFold(d.Name, n.SysName) || strings.EqualFold(d.Hostname, n.SysName)) {
+				hit = append(hit, id)
+			}
+		}
+		if len(hit) == 1 {
+			return hit[0]
+		}
+	}
+	return ""
+}
+
+// physical maps a guest to its host: cables plug into hosts, not VMs.
+func (s *state) physical(id string) string {
+	for range 4 {
+		d := s.devs[id]
+		if d == nil || !d.IsGuest() || d.ParentID == "" {
+			return id
+		}
+		id = d.ParentID
+	}
+	return id
+}
+
+// resolvePort finds the neighbour's port from its LLDP port ID (or
+// description): by name/alias, by port MAC, or — when the port ID is just
+// the chassis MAC — the device's only physical port.
+func (s *state) resolvePort(id string, n model.Neighbor) string {
+	for _, cand := range []string{n.PortID, n.PortDesc} {
+		if p := s.port(id, cand); p != nil {
+			return p.Name
+		}
+	}
+	if m := model.MustMAC(n.PortID); m != "" {
+		if i, ok := s.ifByMAC[m]; ok && i.DeviceID == id && i.Name != "" {
+			return i.Name
+		}
+		var phys []*model.Interface
+		for _, i := range s.ifaces[id] {
+			if i.Kind.IsPhysical() && i.Name != "" {
+				phys = append(phys, i)
+			}
+		}
+		if len(phys) == 1 && contains(s.devs[id].MACs, m) {
+			return phys[0].Name
+		}
+	}
+	return ""
+}
+
+// pairLLDP turns observations into links: a pair of observations from both
+// ends that agree on ports → 100; anything left → 80.
+func (s *state) pairLLDP(all []obs) []cand {
+	// Dedupe (same reporter port → same neighbour).
+	seen := map[string]bool{}
+	var list []obs
+	for _, o := range all {
+		k := o.dev + "|" + o.port + "|" + o.rdev
+		if !seen[k] {
+			seen[k] = true
+			list = append(list, o)
+		}
+	}
+	used := make([]bool, len(list))
+	var out []cand
+	both := func(i, j int) {
+		a, b := list[i], list[j]
+		used[i], used[j] = true, true
+		out = append(out, cand{
+			a: end{a.dev, a.port}, b: end{b.dev, b.port}, src: model.LinkLLDP, conf: model.ConfLLDPBoth,
+			evidence: []string{
+				fmt.Sprintf("LLDP: %s %s sees %s %s", s.name(a.dev), a.port, s.name(b.dev), orQ(a.raw.PortID)),
+				fmt.Sprintf("LLDP: %s %s sees %s %s", s.name(b.dev), b.port, s.name(a.dev), orQ(b.raw.PortID)),
+			},
+		})
+	}
+	// Exact: each side's resolved remote port is the other's local port.
+	for i := range list {
+		for j := i + 1; j < len(list) && !used[i]; j++ {
+			a, b := list[i], list[j]
+			if used[j] || a.rdev != b.dev || b.rdev != a.dev {
+				continue
+			}
+			if a.rport == b.port && b.rport == a.port {
+				both(i, j)
+			}
+		}
+	}
+	// Compatible and unambiguous (a side whose port ID didn't resolve).
+	compat := func(a, b obs) bool {
+		return a.rdev == b.dev && b.rdev == a.dev &&
+			(a.rport == "" || a.rport == b.port) && (b.rport == "" || b.rport == a.port)
+	}
+	for changed := true; changed; {
+		changed = false
+		for i := range list {
+			if used[i] {
+				continue
+			}
+			var m []int
+			for j := range list {
+				if j != i && !used[j] && compat(list[i], list[j]) {
+					m = append(m, j)
+				}
+			}
+			if len(m) != 1 {
+				continue
+			}
+			var back int
+			for k := range list {
+				if k != m[0] && !used[k] && compat(list[m[0]], list[k]) {
+					back++
+				}
+			}
+			if back == 1 {
+				both(i, m[0])
+				changed = true
+			}
+		}
+	}
+	for i, o := range list {
+		if used[i] {
+			continue
+		}
+		out = append(out, cand{
+			a: end{o.dev, o.port}, b: end{o.rdev, o.rport}, src: model.LinkLLDP, conf: model.ConfLLDPOne,
+			evidence: []string{fmt.Sprintf("LLDP (one end only): %s %s sees %s %s",
+				s.name(o.dev), o.port, s.name(o.rdev), orQ(o.raw.PortID))},
+		})
+	}
+	return out
+}
+
+func orQ(s string) string {
+	if s == "" {
+		return "?"
+	}
+	return s
+}
+
+// fdbView is what one switch port's MAC table says.
+type fdbView struct {
+	dev, port   string
+	known       map[string][]string // device id → MACs that resolve to it
+	unknown     int                 // entries no source knows
+	unknownMACs []string            // the same, distinct MACs
+}
+
+// fdbLinks infers links from MAC tables (confidence 50):
+//
+//   - Switch to switch: port P of S has learned T's MAC, port Q of T has
+//     learned S's MAC, and no other known device appears behind both — so
+//     nothing sits between them.
+//   - End host: the port's MAC table resolves to exactly one known device
+//     (its guests count as the host) and holds no unknown MACs.
+//
+// Ports that already have LLDP or LACP evidence are skipped: an uplink sees
+// every MAC in the network.
+func (s *state) buildFDBViews() {
+	views := map[end]*fdbView{}
+	for si, sn := range s.snaps {
+		for _, e := range sn.FDB {
+			ri, ok := s.byKey[key(si, e.DeviceKey)]
+			if !ok || !model.UsableMAC(e.MAC) {
+				continue
+			}
+			id := s.recs[ri].id
+			s.fdbDevs[id] = true
+			port := e.Port
+			if p := s.port(id, port); p != nil {
+				port = p.Name
+			}
+			k := end{id, port}
+			v := views[k]
+			if v == nil {
+				v = &fdbView{dev: id, port: port, known: map[string][]string{}}
+				views[k] = v
+			}
+			o := s.owner(e.MAC)
+			switch {
+			case o == "":
+				v.unknown++
+				if !contains(v.unknownMACs, e.MAC) {
+					v.unknownMACs = append(v.unknownMACs, e.MAC)
+				}
+			case s.physical(o) == id:
+				// The switch's own MAC (or one of its guests): not downstream.
+			default:
+				p := s.physical(o)
+				if !contains(v.known[p], e.MAC) {
+					v.known[p] = append(v.known[p], e.MAC)
+				}
+			}
+		}
+	}
+	s.fdbViews = views
+	s.fdbKeys = make([]end, 0, len(views))
+	for k := range views {
+		s.fdbKeys = append(s.fdbKeys, k)
+	}
+	sort.Slice(s.fdbKeys, func(i, j int) bool {
+		if s.fdbKeys[i].dev != s.fdbKeys[j].dev {
+			return s.fdbKeys[i].dev < s.fdbKeys[j].dev
+		}
+		return s.fdbKeys[i].port < s.fdbKeys[j].port
+	})
+}
+
+func (s *state) fdbLinks(covered map[end]bool) []cand {
+	views := s.fdbViews
+	var keys []end
+	for _, k := range s.fdbKeys {
+		if !s.coveredPort(covered, k) {
+			keys = append(keys, k)
+		}
+	}
+
+	var out []cand
+	done := map[end]bool{}
+	// Switch to switch.
+	for _, ka := range keys {
+		a := views[ka]
+		for t := range a.known {
+			if !s.fdbDevs[t] || t < a.dev {
+				continue // each pair once, from the lower id
+			}
+			var match []*fdbView
+			for _, kb := range keys {
+				b := views[kb]
+				if b.dev != t || len(b.known[a.dev]) == 0 {
+					continue
+				}
+				between := false
+				for x := range a.known {
+					if x != t && len(b.known[x]) > 0 {
+						between = true
+						break
+					}
+				}
+				if !between {
+					match = append(match, b)
+				}
+			}
+			if len(match) != 1 {
+				continue
+			}
+			b := match[0]
+			done[ka], done[end{b.dev, b.port}] = true, true
+			out = append(out, cand{
+				a: ka, b: end{b.dev, b.port}, src: model.LinkFDB, conf: model.ConfFDB,
+				evidence: []string{fmt.Sprintf("MAC tables: %s %s learned %s (%s); %s %s learned %s (%s); nothing known behind both",
+					s.name(a.dev), a.port, s.name(t), strings.Join(a.known[t], ","),
+					s.name(t), b.port, s.name(a.dev), strings.Join(b.known[a.dev], ","))},
+			})
+		}
+	}
+	// End host.
+	for _, k := range keys {
+		v := views[k]
+		if done[k] || len(v.known) != 1 || v.unknown > 0 {
+			continue
+		}
+		var host string
+		for h := range v.known {
+			host = h
+		}
+		if s.fdbDevs[host] {
+			continue // a switch: only the two-sided rule above may link it
+		}
+		rport := s.farPort(host, v.known[host])
+		out = append(out, cand{
+			a: k, b: end{host, rport}, src: model.LinkFDB, conf: model.ConfFDB,
+			evidence: []string{fmt.Sprintf("MAC table: %s %s holds only %s (%s)",
+				s.name(v.dev), v.port, s.name(host), strings.Join(v.known[host], ","))},
+		})
+	}
+	return out
+}
+
+// coveredPort: the port, its bond, or (for a bond) any member has LLDP/LACP evidence.
+func (s *state) coveredPort(covered map[end]bool, k end) bool {
+	if covered[k] {
+		return true
+	}
+	p := s.port(k.dev, k.port)
+	if p == nil {
+		return false
+	}
+	if p.BondParent != "" && covered[end{k.dev, p.BondParent}] {
+		return true
+	}
+	for _, i := range s.ifaces[k.dev] {
+		if i.BondParent == p.Name && covered[end{k.dev, i.Name}] {
+			return true
+		}
+	}
+	return false
+}
+
+// exclusive: a named physical port carries exactly one cable. A bond (or an
+// unknown port) can be the far end of several member links.
+func (s *state) exclusive(e end) bool {
+	if e.port == "" {
+		return false
+	}
+	p := s.port(e.dev, e.port)
+	return p == nil || p.Kind != model.IfBond
+}
+
+var srcRank = map[model.LinkSource]int{model.LinkManual: 0, model.LinkLLDP: 1, model.LinkLACP: 2, model.LinkFDB: 3}
+
+func (s *state) accept(cands []cand) []model.Link {
+	sort.SliceStable(cands, func(i, j int) bool {
+		if cands[i].conf != cands[j].conf {
+			return cands[i].conf > cands[j].conf
+		}
+		return srcRank[cands[i].src] < srcRank[cands[j].src]
+	})
+	type taken struct {
+		link  int
+		other end
+	}
+	used := map[end]taken{}
+	var links []model.Link
+	for _, c := range cands {
+		ta, aUsed := used[c.a]
+		tb, bUsed := used[c.b]
+		if !s.exclusive(c.a) {
+			aUsed = false
+		}
+		if !s.exclusive(c.b) {
+			bUsed = false
+		}
+		if aUsed || bUsed {
+			// Weaker evidence for an already-linked port: merge it if it agrees.
+			t, mine, theirs := ta, c.a, c.b
+			if !aUsed {
+				t, mine, theirs = tb, c.b, c.a
+			}
+			l := &links[t.link]
+			if s.agrees(t.other, theirs) {
+				l.Evidence = append(l.Evidence, c.evidence...)
+			} else {
+				s.notes = append(s.notes, fmt.Sprintf("ignored %s evidence for %s %s → %s %s: port already linked to %s %s (%s)",
+					c.src, s.name(mine.dev), mine.port, s.name(theirs.dev), orQ(theirs.port),
+					s.name(t.other.dev), orQ(t.other.port), l.Source))
+			}
+			continue
+		}
+		a, b := c.a, c.b
+		if s.lessEnd(b, a) {
+			a, b = b, a
+		}
+		l := model.Link{
+			A:          model.Endpoint{DeviceID: a.dev, Interface: a.port, Bond: s.bondOf(a)},
+			B:          model.Endpoint{DeviceID: b.dev, Interface: b.port, Bond: s.bondOf(b)},
+			Source:     c.src,
+			Confidence: c.conf,
+			Evidence:   c.evidence,
+			Sources:    union(s.devs[a.dev].Sources, s.devs[b.dev].Sources),
+		}
+		links = append(links, l)
+		used[c.a] = taken{len(links) - 1, c.b}
+		used[c.b] = taken{len(links) - 1, c.a}
+	}
+	// Bond grouping from weaker evidence (LACP on a member already linked by LLDP).
+	for i := range links {
+		for _, e := range []*model.Endpoint{&links[i].A, &links[i].B} {
+			if e.Bond == "" {
+				e.Bond = s.bondOf(end{e.DeviceID, e.Interface})
+			}
+		}
+	}
+	sort.SliceStable(links, func(i, j int) bool {
+		a, b := links[i], links[j]
+		if a.A.DeviceID != b.A.DeviceID {
+			return s.less(a.A.DeviceID, b.A.DeviceID)
+		}
+		pa, pb := s.portIndex(a.A), s.portIndex(b.A)
+		if pa != pb {
+			return pa < pb
+		}
+		return a.A.Interface < b.A.Interface
+	})
+	return links
+}
+
+// agrees: two ends name the same place (same port, a member of the named
+// bond, or one of them doesn't know the port).
+func (s *state) agrees(x, y end) bool {
+	if x.dev != y.dev {
+		return false
+	}
+	if x.port == "" || y.port == "" || x.port == y.port {
+		return true
+	}
+	return s.bondOf(x) == y.port || s.bondOf(y) == x.port
+}
+
+func union(a, b []string) []string {
+	out := append([]string(nil), a...)
+	for _, x := range b {
+		if !contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (s *state) bondOf(e end) string {
+	if p := s.port(e.dev, e.port); p != nil {
+		return p.BondParent
+	}
+	return ""
+}
+
+func (s *state) portIndex(e model.Endpoint) int {
+	if p := s.port(e.DeviceID, e.Interface); p != nil && p.PortIndex > 0 {
+		return p.PortIndex
+	}
+	return 1 << 20
+}
+
+// lessEnd orders link ends: infrastructure (router, switch …) on the A side.
+func (s *state) lessEnd(a, b end) bool {
+	if a.dev == b.dev {
+		return a.port < b.port
+	}
+	return s.less(a.dev, b.dev)
+}

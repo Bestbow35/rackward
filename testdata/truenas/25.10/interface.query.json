@@ -1,0 +1,97 @@
+[
+  {
+    "name": "eno1",
+    "type": "PHYSICAL",
+    "state": {
+      "link_state": "LINK_STATE_DOWN",
+      "active_media_subtype": "Unknown Twisted Pair",
+      "link_address": "02:00:00:00:00:6f",
+      "permanent_link_address": "02:00:00:00:00:6f",
+      "mtu": 1500
+    }
+  },
+  {
+    "name": "eno2",
+    "type": "PHYSICAL",
+    "state": {
+      "link_state": "LINK_STATE_DOWN",
+      "active_media_subtype": "Unknown Twisted Pair",
+      "link_address": "02:00:00:00:00:70",
+      "permanent_link_address": "02:00:00:00:00:70",
+      "mtu": 1500
+    }
+  },
+  {
+    "name": "ens2f0",
+    "type": "PHYSICAL",
+    "state": {
+      "link_state": "LINK_STATE_UP",
+      "active_media_subtype": "10000Mb/s Direct Attach Copper",
+      "link_address": "02:00:00:00:00:1e",
+      "permanent_link_address": "02:00:00:00:00:1e",
+      "mtu": 1500
+    }
+  },
+  {
+    "name": "ens2f1",
+    "type": "PHYSICAL",
+    "state": {
+      "link_state": "LINK_STATE_UP",
+      "active_media_subtype": "10000Mb/s Direct Attach Copper",
+      "link_address": "02:00:00:00:00:1e",
+      "permanent_link_address": "02:00:00:00:00:71",
+      "mtu": 1500
+    }
+  },
+  {
+    "name": "bond0",
+    "type": "LINK_AGGREGATION",
+    "lag_ports": [
+      "ens2f0",
+      "ens2f1"
+    ],
+    "lag_protocol": "LACP",
+    "state": {
+      "link_state": "LINK_STATE_UP",
+      "active_media_subtype": "20000Mb/s Other",
+      "link_address": "02:00:00:00:00:1e",
+      "aliases": [
+        {
+          "type": "INET",
+          "address": "10.0.1.14",
+          "netmask": 24
+        },
+        {
+          "type": "INET6",
+          "address": "fe80::19",
+          "netmask": 64
+        }
+      ],
+      "mtu": 1500
+    }
+  },
+  {
+    "name": "vlan40",
+    "type": "VLAN",
+    "vlan_tag": 40,
+    "vlan_parent_interface": "bond0",
+    "state": {
+      "link_state": "LINK_STATE_UP",
+      "active_media_subtype": "20000Mb/s Other",
+      "link_address": "02:00:00:00:00:1e",
+      "aliases": [
+        {
+          "type": "INET",
+          "address": "10.0.2.12",
+          "netmask": 24
+        },
+        {
+          "type": "INET6",
+          "address": "fe80::19",
+          "netmask": 64
+        }
+      ],
+      "mtu": 1500
+    }
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "source": "UpdateCheck",
+    "type": "warning",
+    "message": "label-415"
+  },
+  {
+    "source": "RemovedMovieCheck",
+    "type": "error",
+    "message": "label-416"
+  }
+]

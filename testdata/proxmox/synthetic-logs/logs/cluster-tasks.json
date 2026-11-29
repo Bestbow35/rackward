@@ -1,0 +1,9 @@
+{"data":[
+{"upid":"UPID:pve-01:0000A001:00000001:6B000001:vncshell::root@pam:","node":"pve-01","type":"vncshell","id":"","user":"root@pam","status":"OK","starttime":1795399060,"endtime":1795399072},
+{"upid":"UPID:pve-01:0000A002:00000002:6B000002:vncproxy:101:alice@pve:","node":"pve-01","type":"vncproxy","id":"101","user":"alice@pve","starttime":1795399072},
+{"upid":"UPID:pve-01:0000A003:00000003:6B000003:qmstart:101:alice@pve:","node":"pve-01","type":"qmstart","id":"101","user":"alice@pve","status":"OK","starttime":1795398000,"endtime":1795398004},
+{"upid":"UPID:pve-01:0000A004:00000004:6B000004:vzdump::root@pam:","node":"pve-01","type":"vzdump","id":"","user":"root@pam","status":"WARNINGS: 1","starttime":1795370000,"endtime":1795371800},
+{"upid":"UPID:pve-01:0000A005:00000005:6B000005:vzstop:105:root@pam:","node":"pve-01","type":"vzstop","id":"105","user":"root@pam","status":"command 'lxc-stop -n 105' failed: exit code 1","starttime":1795360000,"endtime":1795360030},
+{"upid":"UPID:pve-01:0000A006:00000006:6B000006:aptupdate::root@pam:","node":"pve-01","type":"aptupdate","id":"","user":"root@pam","status":"OK","starttime":1795350000,"endtime":1795350020},
+{"upid":"UPID:pve-01:0000A007:00000007:6B000007:frobnicate:7:root@pam:","node":"pve-01","type":"frobnicate","id":"7","user":"root@pam","status":"OK","starttime":1795340000,"endtime":1795340001}
+]}

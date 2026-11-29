@@ -1,0 +1,14 @@
+[
+  {
+    "Uid": "f4000000-0000-4000-8000-000000000011",
+    "Name": "label-373",
+    "Path": "/mnt/movies",
+    "Enabled": true
+  },
+  {
+    "Uid": "f4000000-0000-4000-8000-000000000010",
+    "Name": "label-374",
+    "Path": "/mnt/tvshows",
+    "Enabled": true
+  }
+]

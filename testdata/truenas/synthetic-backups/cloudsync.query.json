@@ -1,0 +1,7 @@
+[
+  {"id": 4, "description": "photos to bucket", "path": "/mnt/tank/photos", "direction": "PUSH", "enabled": true,
+   "schedule": {"minute": "30", "hour": "1", "dom": "*", "month": "*", "dow": "*"},
+   "credentials": {"name": "b2-bucket", "provider": {"type": "B2"}},
+   "job": {"state": "FAILED", "time_started": {"$date": 1795237200000}, "time_finished": {"$date": 1795237260000},
+           "error": "Failed to copy: 401 bad credentials\nmore detail"}}
+]

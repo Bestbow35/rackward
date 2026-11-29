@@ -1,0 +1,11 @@
+[{"identifier": "wan", "description": "WAN", "device": "igb0", "status": "up", "enabled": true, "macaddr": "02:00:00:00:02:01",
+  "addr4": "10.0.0.2/24", "ipv4": [{"ipaddr": "10.0.0.2/24"}], "vlan_tag": null, "gateways": ["10.0.0.1"]},
+ {"identifier": "lan", "description": "LAN", "device": "igb1", "status": "up", "enabled": true, "macaddr": "02:00:00:00:02:02",
+  "addr4": "10.0.60.1/24", "ipv4": [{"ipaddr": "10.0.60.1/24"}], "vlan_tag": null, "gateways": []},
+ {"identifier": "opt1", "description": "IoT", "device": "vlan01", "status": "up", "enabled": true, "macaddr": "02:00:00:00:02:02",
+  "addr4": "10.0.30.1/24", "ipv4": [{"ipaddr": "10.0.30.1/24"}], "vlan_tag": "30"},
+ {"identifier": "opt2", "description": "WG", "device": "wg1", "status": "up", "enabled": true,
+  "addr4": "10.0.98.1/24", "ipv4": [{"ipaddr": "10.0.98.1/24"}]},
+ {"identifier": "", "description": "Unassigned Interface", "device": "igb2", "status": "no carrier", "macaddr": "02:00:00:00:02:03"},
+ {"identifier": "", "description": "Unassigned Interface", "device": "lo0", "status": "up"},
+ {"identifier": "", "description": "Unassigned Interface", "device": "pflog0", "status": "up"}]

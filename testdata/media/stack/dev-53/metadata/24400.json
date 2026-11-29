@@ -1,0 +1,20 @@
+{
+  "MediaContainer": {
+    "Metadata": [
+      {
+        "ratingKey": "24400",
+        "type": "movie",
+        "title": "label-388",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/media/plex/Movies/label-350/label-350.mkv"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

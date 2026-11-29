@@ -1,0 +1,198 @@
+// Tiny hash router: #/ (the default page: map or home), #/start, #/account, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health, #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>]], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// #/logs[?filters]. No dependency needed.
+import { useEffect, useState } from "react";
+
+export type Route =
+  | { page: "root" } // #/: the page the user chose to open on (M10)
+  | { page: "map" }
+  | { page: "home" }
+  | { page: "domains" }
+  | { page: "device"; id: string; port?: string }
+  | { page: "models" }
+  | { page: "racks" }
+  | { page: "floors"; id?: number; item?: number } // M23: a floor, an item on it
+  | { page: "services"; id?: number }
+  | { page: "alerts"; id?: number }
+  | { page: "media"; id?: string }
+  | { page: "sources"; add?: string } // add: a source kind to open the form for
+  | { page: "start" } // Get started: the setup checklist (decision 0027)
+  | { page: "account" }
+  | { page: "health" }
+  | { page: "ipam"; tab?: "vlans" } // M16
+  | { page: "exposure" } // M17
+  | { page: "backups" } // M18
+  | { page: "power" } // M21
+  | { page: "updates" } // M19
+  | { page: "about" } // M19
+  | { page: "configs"; key?: string; to?: string; from?: string } // M20
+  | { page: "notes"; id?: number; subject?: string; q?: string } // M22: id = a note, subject = a new note about it ("" = the lab)
+  | { page: "recovery" } // M22
+  | { page: "assets"; id?: number; device?: string } // M24: id = an asset to edit; device = a new record for it ("" = not a device)
+  | { page: "labels"; device?: string; kind?: "devices" | "cables" | "ports" } // M24: device = labels for it
+  | { page: "showcase"; what?: string } // M25: what = map | card | rack:<id> to start on
+  | { page: "logs"; q?: string }; // q: the filters as a query string
+
+export function parseRoute(hash: string): Route {
+  const [path = "", query] = hash.replace(/^#\/?/, "").split("?", 2);
+  if (path === "logs") return { page: "logs", q: query || undefined };
+  if (path.startsWith("notes")) {
+    const q = new URLSearchParams(query ?? "").get("q") || undefined;
+    const rest = path.split("/").slice(1);
+    if (rest[0] === "new") {
+      let subject = "";
+      try {
+        subject = decodeURIComponent(rest.slice(1).join("/"));
+      } catch {
+        /* keep "" */
+      }
+      return { page: "notes", subject };
+    }
+    const id = Number(rest[0]);
+    return { page: "notes", id: Number.isInteger(id) && id > 0 ? id : undefined, q };
+  }
+  if (path === "showcase") return { page: "showcase", what: new URLSearchParams(query ?? "").get("what") || undefined };
+  if (path.startsWith("labels")) {
+    const q = new URLSearchParams(query ?? "");
+    const kind = q.get("kind");
+    return {
+      page: "labels",
+      device: q.get("device") || undefined,
+      kind: kind === "devices" || kind === "cables" || kind === "ports" ? kind : undefined,
+    };
+  }
+  if (path === "configs") {
+    const q = new URLSearchParams(query ?? "");
+    return { page: "configs", key: q.get("key") || undefined, to: q.get("to") || undefined, from: q.has("from") ? (q.get("from") ?? "") : undefined };
+  }
+  const parts = path.split("/").map((p) => {
+    try {
+      return decodeURIComponent(p);
+    } catch {
+      return p;
+    }
+  });
+  if (parts[0] === "device" && parts[1]) return { page: "device", id: parts[1], port: parts[2] || undefined };
+  if (parts[0] === "map") return { page: "map" };
+  if (parts[0] === "home") return { page: "home" };
+  if (parts[0] === "domains") return { page: "domains" };
+  if (parts[0] === "models") return { page: "models" };
+  if (parts[0] === "racks") return { page: "racks" };
+  if (parts[0] === "floors") {
+    const id = Number(parts[1]) || undefined;
+    return { page: "floors", id, item: id ? Number(parts[2]) || undefined : undefined };
+  }
+  if (parts[0] === "sources") return { page: "sources", add: parts[1] || undefined };
+  if (parts[0] === "start") return { page: "start" };
+  if (parts[0] === "account") return { page: "account" };
+  if (parts[0] === "health") return { page: "health" };
+  if (parts[0] === "exposure") return { page: "exposure" };
+  if (parts[0] === "backups") return { page: "backups" };
+  if (parts[0] === "power") return { page: "power" };
+  if (parts[0] === "recovery") return { page: "recovery" };
+  if (parts[0] === "assets") {
+    if (parts[1] === "new") return { page: "assets", device: parts[2] ?? "" };
+    const id = Number(parts[1]);
+    return { page: "assets", id: Number.isInteger(id) && id > 0 ? id : undefined };
+  }
+  if (parts[0] === "updates") return { page: "updates" };
+  if (parts[0] === "about") return { page: "about" };
+  if (parts[0] === "ipam") return { page: "ipam", tab: parts[1] === "vlans" ? "vlans" : undefined };
+  if (parts[0] === "media") return { page: "media", id: parts.slice(1).join("/") || undefined };
+  if (parts[0] === "services" || parts[0] === "alerts") {
+    const id = Number(parts[1]);
+    return { page: parts[0], id: Number.isInteger(id) && id > 0 ? id : undefined };
+  }
+  return { page: "root" };
+}
+
+export function href(r: Route): string {
+  switch (r.page) {
+    case "device":
+      return `#/device/${encodeURIComponent(r.id)}${r.port ? "/" + encodeURIComponent(r.port) : ""}`;
+    case "map":
+      return "#/map";
+    case "home":
+      return "#/home";
+    case "domains":
+      return "#/domains";
+    case "models":
+      return "#/models";
+    case "racks":
+      return "#/racks";
+    case "floors":
+      return r.id ? `#/floors/${r.id}${r.item ? "/" + r.item : ""}` : "#/floors";
+    case "sources":
+      return r.add ? `#/sources/${encodeURIComponent(r.add)}` : "#/sources";
+    case "start":
+      return "#/start";
+    case "account":
+      return "#/account";
+    case "health":
+      return "#/health";
+    case "exposure":
+      return "#/exposure";
+    case "backups":
+      return "#/backups";
+    case "power":
+      return "#/power";
+    case "recovery":
+      return "#/recovery";
+    case "assets":
+      if (r.device !== undefined) return `#/assets/new${r.device ? "/" + encodeURIComponent(r.device) : ""}`;
+      return r.id ? `#/assets/${r.id}` : "#/assets";
+    case "labels": {
+      const q = new URLSearchParams();
+      if (r.device) q.set("device", r.device);
+      if (r.kind) q.set("kind", r.kind);
+      const qs = q.toString();
+      return qs ? `#/labels?${qs}` : "#/labels";
+    }
+    case "showcase":
+      return r.what ? `#/showcase?what=${encodeURIComponent(r.what)}` : "#/showcase";
+    case "notes":
+      if (r.subject !== undefined) return `#/notes/new${r.subject ? "/" + encodeURIComponent(r.subject) : ""}`;
+      if (r.id) return `#/notes/${r.id}`;
+      return r.q ? `#/notes?q=${encodeURIComponent(r.q)}` : "#/notes";
+    case "updates":
+      return "#/updates";
+    case "about":
+      return "#/about";
+    case "configs": {
+      const q = new URLSearchParams();
+      if (r.key) q.set("key", r.key);
+      if (r.to) q.set("to", r.to);
+      if (r.from !== undefined) q.set("from", r.from);
+      const qs = q.toString();
+      return qs ? `#/configs?${qs}` : "#/configs";
+    }
+    case "ipam":
+      return r.tab ? `#/ipam/${r.tab}` : "#/ipam";
+    case "logs":
+      return r.q ? `#/logs?${r.q}` : "#/logs";
+    case "services":
+      return r.id ? `#/services/${r.id}` : "#/services";
+    case "alerts":
+      return r.id ? `#/alerts/${r.id}` : "#/alerts";
+    case "media":
+      return r.id ? `#/media/${r.id.split("/").map(encodeURIComponent).join("/")}` : "#/media";
+    default:
+      return "#/";
+  }
+}
+
+export function navigate(r: Route, replace = false) {
+  const h = href(r);
+  if (replace) window.history.replaceState(null, "", h);
+  else window.location.hash = h;
+  if (replace) window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
+export function useRoute(): Route {
+  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+  useEffect(() => {
+    const on = () => setRoute(parseRoute(window.location.hash));
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return route;
+}

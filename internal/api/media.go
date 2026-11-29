@@ -1,0 +1,293 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/media"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// MediaData is the slice of the store the media endpoint reads (M6b).
+type MediaData interface {
+	LoadMedia(ctx context.Context) (*store.MediaState, error)
+}
+
+// MediaAppDTO is one stage of the pipeline.
+type MediaAppDTO struct {
+	Name      string             `json:"name"`
+	Kind      string             `json:"kind"`
+	Role      string             `json:"role"` // requests | manage | indexers | proxy | download | process | library
+	URL       string             `json:"url"`
+	Version   string             `json:"version,omitempty"`
+	Status    string             `json:"status"`
+	Health    string             `json:"health"`
+	Error     string             `json:"error,omitempty"`
+	Since     *time.Time         `json:"since,omitempty"`
+	CheckedAt *time.Time         `json:"checked_at,omitempty"`
+	DeviceID  string             `json:"device_id,omitempty"`
+	ServiceID int64              `json:"service_id,omitempty"`
+	Issues    []store.MediaIssue `json:"issues"`
+	Stats     []store.MediaStat  `json:"stats"`
+	Requests  int                `json:"requests"` // requests at this stage now (not done)
+	Stuck     int                `json:"stuck"`
+}
+
+// MediaEdgeDTO is a link between stages.
+type MediaEdgeDTO struct {
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Role   string `json:"role"`
+	Detail string `json:"detail"`
+}
+
+// MediaRequestDTO is one request and where it is.
+type MediaRequestDTO struct {
+	Key         string            `json:"key"`
+	App         string            `json:"app"`
+	ID          int               `json:"id"`
+	Type        string            `json:"type"`
+	Title       string            `json:"title"`
+	Year        int               `json:"year,omitempty"`
+	Stage       string            `json:"stage"`
+	StageApp    string            `json:"stage_app,omitempty"`
+	Since       *time.Time        `json:"since,omitempty"`
+	Stuck       bool              `json:"stuck,omitempty"`
+	Blocked     string            `json:"blocked,omitempty"`
+	Reason      string            `json:"reason,omitempty"`
+	Progress    *float64          `json:"progress,omitempty"`
+	Detail      string            `json:"detail,omitempty"`
+	RequestedAt *time.Time        `json:"requested_at,omitempty"`
+	AvailableAt *time.Time        `json:"available_at,omitempty"`
+	Steps       []store.MediaStep `json:"steps"`
+}
+
+// MediaDTO is GET /api/media.
+type MediaDTO struct {
+	At       *time.Time        `json:"at,omitempty"`
+	Apps     []MediaAppDTO     `json:"apps"`
+	Edges    []MediaEdgeDTO    `json:"edges"`
+	Requests []MediaRequestDTO `json:"requests"`
+	Stages   []string          `json:"stages"` // request stages, in order
+}
+
+var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
+	"flaresolverr": "proxy", "qbittorrent": "download", "fileflows": "process", "plex": "library"}
+
+// mediaStages mirrors media.Stages (no import: the API only reads the store).
+var mediaStages = []string{"pending", "declined", "sending", "unreleased", "searching", "downloading", "importing",
+	"processing", "adding", "available"}
+
+func (s *server) media(w http.ResponseWriter, r *http.Request) {
+	md, ok := s.data.(MediaData)
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "no media store")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	st, err := md.LoadMedia(ctx)
+	if err != nil {
+		s.log.Error("api: media", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not load the media pipeline")
+		return
+	}
+	out := MediaDTO{At: optTime(st.At), Apps: []MediaAppDTO{}, Edges: []MediaEdgeDTO{}, Requests: []MediaRequestDTO{},
+		Stages: mediaStages}
+	at := map[string]*MediaAppDTO{}
+	for _, a := range st.Apps {
+		out.Apps = append(out.Apps, MediaAppDTO{Name: a.Name, Kind: a.Kind, Role: mediaRoles[a.Kind], URL: a.URL,
+			Version: a.Version, Status: a.Status, Health: a.Health, Error: a.Error, Since: optTime(a.Since),
+			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
+			Stats: nonNil(a.Stats)})
+	}
+	for i := range out.Apps {
+		at[out.Apps[i].Name] = &out.Apps[i]
+	}
+	for _, e := range st.Edges {
+		out.Edges = append(out.Edges, MediaEdgeDTO{From: e.From, To: e.To, Role: e.Role, Detail: e.Detail})
+	}
+	for _, x := range st.Requests {
+		d := MediaRequestDTO{Key: x.Key(), App: x.App, ID: x.ID, Type: x.Type, Title: x.Title, Year: x.Year, Stage: x.Stage,
+			StageApp: x.StageApp, Since: optTime(x.Since), Stuck: x.Stuck, Blocked: x.Blocked, Reason: x.Reason,
+			Detail: x.Detail, RequestedAt: optTime(x.RequestedAt), AvailableAt: optTime(x.AvailableAt), Steps: nonNil(x.Steps)}
+		if x.Progress >= 0 {
+			p := x.Progress
+			d.Progress = &p
+		}
+		out.Requests = append(out.Requests, d)
+		if a := at[x.StageApp]; a != nil && x.Stage != "available" && x.Stage != "declined" {
+			a.Requests++
+			if x.Stuck {
+				a.Stuck++
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// MediaSetup is the media app catalog (decision 0014): list, add, edit,
+// remove, test, suggest. Keys go in, never out.
+type MediaSetup interface {
+	List(ctx context.Context) ([]media.AppInfo, error)
+	Add(ctx context.Context, in media.AppInput) error
+	Update(ctx context.Context, name string, in media.AppInput) error
+	Remove(ctx context.Context, name string) error
+	Test(ctx context.Context, in media.AppInput) media.TestResult
+	Suggest(ctx context.Context) ([]media.Suggestion, error)
+}
+
+func (s *server) mediaSetup(w http.ResponseWriter) (MediaSetup, bool) {
+	if s.mediaSet == nil {
+		writeError(w, http.StatusServiceUnavailable, "media setup isn't available")
+		return nil, false
+	}
+	return s.mediaSet, true
+}
+
+// mediaApps is GET /api/media/apps.
+func (s *server) mediaApps(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	list, err := m.List(ctx)
+	if err != nil {
+		s.log.Error("api: media apps", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not load the media apps")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"apps": nonNil(list), "kinds": config.MediaKinds})
+}
+
+func decodeAppInput(w http.ResponseWriter, r *http.Request) (media.AppInput, bool) {
+	var in media.AppInput
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "bad JSON: "+err.Error())
+		return in, false
+	}
+	return in, true
+}
+
+// setupError maps catalog errors to HTTP answers.
+func (s *server) setupError(w http.ResponseWriter, err error) {
+	var inv *media.ErrInvalid
+	switch {
+	case errors.As(err, &inv):
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": inv.Error(), "problems": inv.Problems})
+	case errors.Is(err, media.ErrFromConfig):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, store.ErrExists):
+		writeError(w, http.StatusConflict, "an app with that name exists")
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "no such app")
+	case errors.Is(err, media.ErrNoBox):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+	default:
+		s.log.Error("api: media setup", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not save")
+	}
+}
+
+// addMediaApp is POST /api/media/apps.
+func (s *server) addMediaApp(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	in, ok := decodeAppInput(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := m.Add(ctx, in); err != nil {
+		s.setupError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"added": in.Name})
+}
+
+// putMediaApp is PUT /api/media/apps/{name}: URL, insecure, enabled, and a
+// new key if api_key is given (omitted = keep the stored one).
+func (s *server) putMediaApp(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	in, ok := decodeAppInput(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := m.Update(ctx, r.PathValue("name"), in); err != nil {
+		s.setupError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"saved": r.PathValue("name")})
+}
+
+// deleteMediaApp is DELETE /api/media/apps/{name}.
+func (s *server) deleteMediaApp(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := m.Remove(ctx, r.PathValue("name")); err != nil {
+		s.setupError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"removed": r.PathValue("name")})
+}
+
+// mediaTestLock: one connection test at a time.
+var mediaTestLock sync.Mutex
+
+// testMediaApp is POST /api/media/test: read the app once (GET only).
+func (s *server) testMediaApp(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	in, ok := decodeAppInput(w, r)
+	if !ok {
+		return
+	}
+	if !mediaTestLock.TryLock() {
+		writeError(w, http.StatusTooManyRequests, "a test is already running")
+		return
+	}
+	defer mediaTestLock.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, m.Test(ctx, in))
+}
+
+// mediaSuggestions is GET /api/media/suggestions.
+func (s *server) mediaSuggestions(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	list, err := m.Suggest(ctx)
+	if err != nil {
+		s.log.Error("api: media suggestions", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not look for media apps")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"suggestions": nonNil(list)})
+}

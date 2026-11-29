@@ -1,0 +1,46 @@
+{
+  "data": {
+    "name": "rpool",
+    "state": "ONLINE",
+    "scan": "scrub repaired 0B in 00:01:13 with 0 errors on Sun Nov  8 00:25:15 2026",
+    "errors": "No known data errors",
+    "children": [
+      {
+        "name": "rpool",
+        "state": "ONLINE",
+        "leaf": 0,
+        "read": 0,
+        "write": 0,
+        "cksum": 0,
+        "children": [
+          {
+            "name": "mirror-0",
+            "state": "ONLINE",
+            "leaf": 0,
+            "read": 0,
+            "write": 0,
+            "cksum": 0,
+            "children": [
+              {
+                "name": "SN-FAKE-0109",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0110",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

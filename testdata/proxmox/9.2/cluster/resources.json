@@ -1,0 +1,196 @@
+{
+  "data": [
+    {
+      "id": "lxc/100",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-03",
+      "vmid": 100,
+      "status": "running"
+    },
+    {
+      "id": "lxc/101",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-04",
+      "vmid": 101,
+      "status": "running"
+    },
+    {
+      "id": "lxc/102",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-05",
+      "vmid": 102,
+      "status": "running"
+    },
+    {
+      "id": "lxc/103",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-06",
+      "vmid": 103,
+      "status": "running"
+    },
+    {
+      "id": "lxc/104",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-07",
+      "vmid": 104,
+      "status": "running"
+    },
+    {
+      "id": "lxc/105",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-08",
+      "vmid": 105,
+      "status": "running"
+    },
+    {
+      "id": "lxc/106",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-09",
+      "vmid": 106,
+      "status": "running"
+    },
+    {
+      "id": "lxc/107",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-10",
+      "vmid": 107,
+      "status": "running"
+    },
+    {
+      "id": "lxc/108",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-11",
+      "vmid": 108,
+      "status": "running"
+    },
+    {
+      "id": "lxc/109",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-12",
+      "vmid": 109,
+      "status": "running"
+    },
+    {
+      "id": "lxc/110",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-13",
+      "vmid": 110,
+      "status": "running"
+    },
+    {
+      "id": "qemu/112",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-14",
+      "vmid": 112,
+      "status": "running"
+    },
+    {
+      "id": "qemu/113",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-15",
+      "vmid": 113,
+      "status": "stopped"
+    },
+    {
+      "id": "qemu/114",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-16",
+      "vmid": 114,
+      "status": "running"
+    },
+    {
+      "id": "lxc/115",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-17",
+      "vmid": 115,
+      "status": "running"
+    },
+    {
+      "id": "lxc/116",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-18",
+      "vmid": 116,
+      "status": "running"
+    },
+    {
+      "id": "qemu/117",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-19",
+      "vmid": 117,
+      "status": "running"
+    },
+    {
+      "id": "lxc/118",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-20",
+      "vmid": 118,
+      "status": "running"
+    },
+    {
+      "id": "lxc/121",
+      "type": "lxc",
+      "node": "dev-02",
+      "name": "dev-21",
+      "vmid": 121,
+      "status": "running"
+    },
+    {
+      "id": "qemu/201",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-22",
+      "vmid": 201,
+      "status": "running"
+    },
+    {
+      "id": "qemu/202",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-23",
+      "vmid": 202,
+      "status": "running"
+    },
+    {
+      "id": "qemu/203",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-24",
+      "vmid": 203,
+      "status": "running"
+    },
+    {
+      "id": "qemu/204",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-25",
+      "vmid": 204,
+      "status": "running"
+    },
+    {
+      "id": "qemu/205",
+      "type": "qemu",
+      "node": "dev-02",
+      "name": "dev-26",
+      "vmid": 205,
+      "status": "running"
+    }
+  ]
+}

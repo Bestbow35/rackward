@@ -1,0 +1,89 @@
+{
+  "data": [
+    {
+      "storage": "NFS_Downloads",
+      "type": "nfs",
+      "content": "images",
+      "enabled": 1,
+      "active": 1,
+      "shared": 1,
+      "total": 54499822534656,
+      "used": 1671763591168,
+      "avail": 52828058943488
+    },
+    {
+      "storage": "NFS_BackUp",
+      "type": "nfs",
+      "content": "backup",
+      "enabled": 1,
+      "active": 1,
+      "shared": 1,
+      "total": 11483513618432,
+      "used": 1998519795712,
+      "avail": 9484993822720
+    },
+    {
+      "storage": "SSD",
+      "type": "zfspool",
+      "content": "rootdir,images",
+      "enabled": 1,
+      "active": 1,
+      "total": 8962008893472,
+      "used": 3326728014154,
+      "avail": 5635280879318
+    },
+    {
+      "storage": "NFS_TvShows",
+      "type": "nfs",
+      "content": "images",
+      "enabled": 1,
+      "active": 1,
+      "shared": 1,
+      "total": 60784502636544,
+      "used": 7956443693056,
+      "avail": 52828058943488
+    },
+    {
+      "storage": "SSD_FAST",
+      "type": "lvmthin",
+      "content": "rootdir,images",
+      "enabled": 1,
+      "active": 1,
+      "total": 9895604649984,
+      "used": 12864286044,
+      "avail": 9882740363940
+    },
+    {
+      "storage": "local",
+      "type": "dir",
+      "content": "backup,vztmpl,iso",
+      "enabled": 1,
+      "active": 1,
+      "total": 215086399488,
+      "used": 10151395328,
+      "avail": 204935004160
+    },
+    {
+      "storage": "iSCSI_SSD_FAST",
+      "type": "iscsi",
+      "content": "images",
+      "enabled": 1,
+      "active": 1,
+      "shared": 1,
+      "total": 0,
+      "used": 0,
+      "avail": 0
+    },
+    {
+      "storage": "NFS_Movies",
+      "type": "nfs",
+      "content": "images",
+      "enabled": 1,
+      "active": 1,
+      "shared": 1,
+      "total": 58588526542848,
+      "used": 5760467599360,
+      "avail": 52828058943488
+    }
+  ]
+}

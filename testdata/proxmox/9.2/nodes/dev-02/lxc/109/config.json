@@ -1,0 +1,7 @@
+{
+  "data": {
+    "hostname": "dev-12",
+    "net0": "name=eth0,bridge=vmbr1,hwaddr=02:00:00:00:00:48,ip=dhcp,type=veth",
+    "description": "http://guest:7878"
+  }
+}

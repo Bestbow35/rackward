@@ -1,0 +1,1 @@
+wireguard status: ubus luci.wireguard getWgInstances: Object not found

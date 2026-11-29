@@ -1,0 +1,51 @@
+# internal/diff — M2
+`Diff(prev State, res *correlate.Result, Options) (next State, events)`. Pure: no I/O, no clock.
+Rules in detail: package doc in `diff.go` and decision 0008.
+
+- Stable IDs: `dev_<hash>` / `lnk_<hash>`. Match order: last correlate ID → serial → guest
+  (host + kind + id) → shared MAC. An observed-only record never overwrites a self-reported device.
+- Debounce: a device/link must be missing `gone_after_cycles` (default 2) consecutive cycles
+  before `device_gone` / `link_down`. A cycle with a failed collector (`Options.Failed`) doesn't
+  count its devices/links as missing. Identical input twice → zero events.
+- Source-reported status changes are immediate: `guest_started/stopped`, `device_up/down`,
+  plus `ip_changed`. `link_moved` when a new link takes a named port from a vanished one.
+- The same cable reported more or less precisely (far port unknown) is not a change.
+- Transient clients (observed-only, no LLDP/LACP link): `device_new` once, otherwise silent.
+- `manual_fields` are never overwritten; `source = manual` devices/links never age out.
+- First cycle on an empty inventory → one `inventory_baseline` event.
+- Manual (M8): a `manual/<id>` correlate ID matches stored device `<id>`. A discovered link whose named port a
+  manual link took is dropped quietly (no `link_down`). `ManualInput(state)` builds correlate's manual input;
+  `State.Suggestions` carries the result's suggestions with stable IDs (not diffed: the store keeps decisions).
+- IP conflicts (M16, `conflicts.go`, decision 0031): a countable address (`model.CountableIP`) or management IP that
+  two or more devices **seen this cycle and not down** carry → `ip_conflict` at once (subject `ip:<addr>`);
+  gone `GoneAfter` cycles in a row (cycles where one of its devices' sources failed don't count) →
+  `ip_conflict_cleared`. `State.Conflicts` keeps the open ones. A conflict on the baseline cycle is reported with it.
+- Exposures (M17, `exposures.go`, decision 0032): `exposure.Collect` over the next state each cycle. A new key is
+  `exposure_new` only if its source is in `prev.ExposureSources` (a source's first read, the first cycle and the first
+  cycle after an upgrade are inventory); gone `GoneAfter` cycles → `exposure_gone`; a removed source's are dropped
+  silently. `State.Exposures` / `State.ExposureSources` are stored. `Owner` maps an address to its present device.
+- Backups (M18, `backups.go`, decision 0033): `State.Backups` carried per source (replaced when it reports, kept when it
+  ran without reporting or failed, dropped when it's gone); `backup.Assess` judges every protected thing,
+  `State.BackupStates` keeps each one's status, since and first seen. `backup_failed`: a job's last run failed and is
+  new (per copy on a system without backup jobs, PBS); `backup_missing`: a thing turned missing / stale. Neither on the
+  baseline or for a source read for the first time. Backup health items raise no health events any more.
+- Updates and versions (M19, `versions.go`, decision 0034): `State.Updates` (what systems say about their own
+  updates) carried per source like backups. `State.Versions`: what every present, self-reported device runs
+  (`os:<id>`), each container's image + digest (`container:<id>`), each DNS server's version (`app:<id>/<kind>`), with
+  since when; a device not read keeps its versions, one gone from the inventory loses them. `version_changed` when a
+  fresh read reports another version (or digest), never on first sight or the baseline; subject `version:<key>`.
+- Configs (M20, `configs.go`, decision 0035): `State.Configs` holds each config's latest version with its text
+  (`ConfigState`: hash, since, checked). A read whose hash differs → `config_changed` (summary with the line count
+  and the sections touched; before/after carry both hashes), never on first sight or the baseline; `New` tells
+  SaveCycle to keep the version. A config not read this cycle is kept while its device is in the inventory (a gone
+  device keeps its last config); one without a device while its source runs. Subject `config:<key>`.
+- Health (M7, `health.go`): a device+source with a fresh read (`Result.HealthRead`) gets exactly the
+  items read now; others keep theirs. → degraded `health_degraded`; ok/unknown → warning
+  `health_warning`; better again `health_ok`; → unknown nothing. `Since` changes with the status.
+- VPN tunnels (`vpn.go`, decision 0040): a `vpn` health item the router reports up is `degraded` when bytes went in but
+  nothing came out since the last time something arrived (4 min at least, 50 kB), and stays so until bytes arrive.
+- Wi-Fi (M23, `wifi.go`, decision 0038): access points' radios and clients carried per source like power; a client
+  whose device left the inventory keeps only its MAC. No events.
+- Power (M21, `power.go`, decision 0036): readings carried per source (a failed source keeps its last; `Fresh` marks this
+  cycle's for the rollups). A UPS's `ups` / `battery` health items raise `ups_on_battery` / `ups_on_mains` /
+  `ups_low_battery` / `ups_battery_ok` instead of the generic health kinds (`upsEvent`).

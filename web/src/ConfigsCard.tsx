@@ -1,0 +1,67 @@
+// A device's configs (M20, decision 0035): each config Rackward keeps for
+// it, when it last changed, and a link to the diff.
+import { useEffect, useState } from "react";
+import { api, configTextURL, type ConfigsReport } from "./api";
+import { changeHref, when } from "./ConfigsPage";
+import { href } from "./route";
+import { timeAgo } from "./time";
+
+export function ConfigsCard({ deviceId, refresh }: { deviceId: string; refresh?: string }) {
+  const [rep, setRep] = useState<ConfigsReport | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .configs(deviceId)
+      .then((r) => live && setRep(r))
+      .catch(() => live && setRep(null));
+    return () => {
+      live = false;
+    };
+  }, [deviceId, refresh]);
+  if (!rep || rep.configs.length === 0) return null;
+  return (
+    <section className="card dv-configs">
+      <h3>Config</h3>
+      <table className="tbl">
+        <tbody>
+          {rep.configs.map((c) => (
+            <tr key={c.key}>
+              <td>
+                <a href={href({ page: "configs", key: c.key })}>{c.name}</a>
+              </td>
+              <td className="muted small">
+                {c.versions} version{c.versions === 1 ? "" : "s"}
+              </td>
+              <td className="muted small" title={when(c.since)}>
+                {c.versions > 1 ? `changed ${timeAgo(c.since)}` : `read since ${timeAgo(c.since)}`}
+              </td>
+              <td className="nowrap">
+                <a className="small" href={configTextURL(c.key, undefined, true)} download>
+                  Download
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rep.recent.length > 0 && (
+        <>
+          <h4>Changes</h4>
+          <ul className="plain">
+            {rep.recent.slice(0, 8).map((e) => {
+              const h = changeHref(e);
+              return (
+                <li key={e.id}>
+                  <span className="muted small nowrap" title={when(e.ts)}>
+                    {timeAgo(e.ts)}
+                  </span>{" "}
+                  {h ? <a href={h}>{e.summary}</a> : e.summary}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

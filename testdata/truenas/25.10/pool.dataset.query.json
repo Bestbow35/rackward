@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Home",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-492",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-492/label-490",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-492/label-490/label-493",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-492/label-490/label-374",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-492/label-490/label-373",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-494",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-495",
+    "pool": "Home",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "Home/label-496",
+    "pool": "Home",
+    "type": "VOLUME"
+  },
+  {
+    "name": "ProxMox-Back-Up",
+    "pool": "ProxMox-Back-Up",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "ProxMox-Back-Up/label-02",
+    "pool": "ProxMox-Back-Up",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "SSD_FAST",
+    "pool": "SSD_FAST",
+    "type": "FILESYSTEM"
+  },
+  {
+    "name": "SSD_FAST/label-497",
+    "pool": "SSD_FAST",
+    "type": "VOLUME"
+  },
+  {
+    "name": "SSD_FAST/label-498",
+    "pool": "SSD_FAST",
+    "type": "FILESYSTEM"
+  }
+]

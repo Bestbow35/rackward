@@ -1,0 +1,94 @@
+{
+  "data": {
+    "name": "SSD",
+    "state": "ONLINE",
+    "scan": "scrub repaired 0B in 00:24:01 with 0 errors on Sun Nov  8 00:48:02 2026",
+    "errors": "No known data errors",
+    "children": [
+      {
+        "name": "SSD",
+        "state": "ONLINE",
+        "leaf": 0,
+        "read": 0,
+        "write": 0,
+        "cksum": 0,
+        "children": [
+          {
+            "name": "raidz2-0",
+            "state": "ONLINE",
+            "leaf": 0,
+            "read": 0,
+            "write": 0,
+            "cksum": 0,
+            "children": [
+              {
+                "name": "SN-FAKE-0101",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0102",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0103",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0104",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0105",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0106",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0107",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              },
+              {
+                "name": "SN-FAKE-0108",
+                "state": "ONLINE",
+                "leaf": 1,
+                "read": 0,
+                "write": 0,
+                "cksum": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

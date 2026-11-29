@@ -1,0 +1,44 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Leave out passwords, keys, public IP addresses, domains and serial numbers. Security problems go through
+        the Security tab instead (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `rackward version`
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it runs
+      options: [systemd (install.sh), Proxmox LXC, demo, built from source]
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source involved
+      description: For example UniFi, Proxmox or TrueNAS, with its version
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: "`journalctl -u rackward`, with anything private removed"
+      render: shell

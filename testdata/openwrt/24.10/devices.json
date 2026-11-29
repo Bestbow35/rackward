@@ -1,0 +1,43 @@
+{
+  "br-lan": {
+    "type": "bridge",
+    "up": false,
+    "carrier": false,
+    "present": true,
+    "bridge-members": [
+      "eth0"
+    ]
+  },
+  "eth0": {
+    "type": "Network device",
+    "devtype": "ethernet",
+    "up": true,
+    "carrier": true,
+    "present": true,
+    "macaddr": "02:00:00:00:00:51"
+  },
+  "eth1": {
+    "type": "Network device",
+    "devtype": "ethernet",
+    "up": true,
+    "carrier": true,
+    "present": true,
+    "macaddr": "02:00:00:00:00:3c"
+  },
+  "lo": {
+    "type": "Network device",
+    "up": true,
+    "carrier": true,
+    "present": true,
+    "macaddr": "00:00:00:00:00:00"
+  },
+  "tun0": {
+    "type": "Network device",
+    "devtype": "none",
+    "up": true,
+    "carrier": true,
+    "present": true,
+    "macaddr": "00:00:00:00:00:00",
+    "speed": "10000F"
+  }
+}

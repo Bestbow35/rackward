@@ -1,0 +1,27 @@
+{
+  "totalRecords": 2,
+  "records": [
+    {
+      "movieId": 529,
+      "downloadId": "SN-FAKE-0017",
+      "status": "warning",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 11623392611,
+      "sizeleft": 3414163456,
+      "added": "2025-12-31T08:04:47Z",
+      "errorMessage": "label-469"
+    },
+    {
+      "movieId": 327,
+      "downloadId": "SN-FAKE-0016",
+      "status": "warning",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 6438174482,
+      "sizeleft": 6413008658,
+      "added": "2025-12-31T07:55:36Z",
+      "errorMessage": "label-469"
+    }
+  ]
+}

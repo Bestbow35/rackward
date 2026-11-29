@@ -1,0 +1,38 @@
+# internal/demo — M9 (decision 0018)
+The built-in fake lab behind `rackward serve --demo`. Never imports or copies anything from `lab/`.
+
+- `New(now)` starts a lab; `Collectors()` are collectors of kind `demo` (`demo-unifi`, `demo-mikrotik`,
+  `demo-proxmox`, `demo-truenas`, `demo-proxy`, `demo-router` (M13: the gateway's networks, VLANs, forwards; M17: a WireGuard server, UPnP on with one
+  mapping, an SSH forward to build-01 while it runs → `exposure_new` / `exposure_gone`),
+  `demo-docker` (M14: monitor-01 runs Docker; four containers, published ports, health checks)). M18: demo-proxmox's
+  nightly vzdump job (win-test excluded: a standing "no backup"; `BackupFail` makes a run fail for media-01 →
+  `backup_failed`, a retry at its end works), demo-truenas's replication, cloud sync and local-only snapshots. M19: update reports (Proxmox 9.1 → 9.1.7, TrueNAS
+  25.10.1 → 25.10.2, RouterOS 7.19.4 → 7.20.6, sw-core-01 firmware), and ap-hall-01 takes its offered firmware once,
+  `APUpgrade` after the start (`version_changed`). No online lookups in the demo. M20: sw-agg-01's RouterOS
+  configuration (port 5's comment changes once, `PortRenamed` after the start: `config_changed`) and every guest's
+  config. Each reports only what its kind of source would see (no merging), so the
+  real correlate / diff / store / checks / alerts run on it. Health only when `collector.HealthDue`.
+- `RunCheck` and `Probe` answer service checks and discovery for the guests (the check loop's `RunCheck` and
+  `Discoverer`): no network access at all.
+- `Script` (one `Period` = 15 min, repeating from start): an IP clash (tv-lounge takes printer-01's address: M16), web app 502, VM running, NAS disk offline → resilver,
+  desk switch without power. Tests: `TestTopology` (exact links, no duplicates, one unmanaged-switch
+  suggestion), `TestFaceplates` (hint files match), `TestScriptThroughPipeline` (one period through the
+  scheduler, check loop and store; every scripted event, then calm).
+- `Config(dir)`: the demo's whole config (30 s cycles, no login, loopback, a `logger://` alert target).
+- Identifiers: `10.10.0.0/16`, `02:00:00:…` MACs, `DEMO…` serials, invented names. Keep it that way.
+- Power (M21, `power.go`): `demo-power` reports a UPS (mains gone 2:00–3:00 each period, battery low from 2:30), a
+  metered PDU on it, a plug under sw-desk-01 (off while it has no power) and pve-01's controller reading. `serve --demo`
+  seeds `PowerFeeds` once on a fresh database.
+- Notes (M22, `notes.go`): `Notes` (a lab-wide runbook and note, runbooks / notes on gw-01, sw-core-01, pve-01,
+  nas-01) and `Credentials` (where each login is kept), written by `SeedNotes` once on a fresh demo database;
+  `SeedPower` does the same for the power feeds. `TestBlastRadiusAndDRDoc` checks M22's Done-when on the demo.
+- Floor plan (M23, `floor.go`): a second AP (ap-office-01, core Port 2) and 7 wireless clients with signals (UniFi-like
+  `WiFi`). `SeedFloor`, once on a database with no floor and no rack: rack-01 (12U) with gw-01, a 24-port patch panel
+  cabled to sw-core-01, sw-core-01 and sw-agg-01; the "Ground floor" (16 × 10 m, walls, rooms), both APs, 7 wall jacks
+  (`DemoJacks`: 6 ports wired through the panel's back, 3 not) and placed devices, 3 of them wireless clients that calibrate
+  the coverage. `TestFloorPlanDoneWhen` checks M23's Done-when on the demo.
+- Assets (M24, `assets.go`): `Assets`, seeded once on a fresh demo database by `SeedAssets` with dates relative to the day:
+  every infrastructure device priced, sw-core-01's and gw-01's warranties ending within 30 days (two `warranty_ending`),
+  sw-desk-01's ended, pve-01 at end of life in 60 days, a UPS that isn't an inventory device, spares in three bins (SFP+
+  modules, a disk, patch cables) and a retired router. The demo's currency is "€". `TestAssetsAndLabels` checks M24's
+  Done-when on the demo (totals, warranties soonest first, once-only events, a label's QR link opens the device page).

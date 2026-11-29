@@ -1,0 +1,267 @@
+{
+  "values": {
+    "cfg01e63d": {
+      ".type": "defaults",
+      ".index": 0
+    },
+    "cfg02dc81": {
+      ".type": "zone",
+      ".index": 1,
+      "name": "dev-150",
+      "network": [
+        "lan"
+      ]
+    },
+    "cfg03dc81": {
+      ".type": "zone",
+      ".index": 2,
+      "name": "dev-161",
+      "network": [
+        "wan"
+      ],
+      "masq": "1"
+    },
+    "cfg0492bd": {
+      ".type": "rule",
+      ".index": 3,
+      "proto": [
+        "udp"
+      ],
+      "name": "dev-151",
+      "src": "wan",
+      "dest_port": "68",
+      "target": "ACCEPT"
+    },
+    "cfg0592bd": {
+      ".type": "rule",
+      ".index": 4,
+      "proto": [
+        "icmp"
+      ],
+      "name": "dev-152",
+      "src": "wan",
+      "target": "ACCEPT"
+    },
+    "cfg0692bd": {
+      ".type": "rule",
+      ".index": 5,
+      "proto": [
+        "igmp"
+      ],
+      "name": "dev-162",
+      "src": "wan",
+      "target": "ACCEPT"
+    },
+    "cfg0792bd": {
+      ".type": "rule",
+      ".index": 6,
+      "proto": [
+        "udp"
+      ],
+      "name": "dev-153",
+      "src": "wan",
+      "dest_port": "546",
+      "target": "ACCEPT"
+    },
+    "cfg0892bd": {
+      ".type": "rule",
+      ".index": 7,
+      "proto": [
+        "icmp"
+      ],
+      "name": "dev-166",
+      "src": "wan",
+      "src_ip": "fe80::/10",
+      "target": "ACCEPT"
+    },
+    "cfg0992bd": {
+      ".type": "rule",
+      ".index": 8,
+      "proto": [
+        "icmp"
+      ],
+      "name": "dev-154",
+      "src": "wan",
+      "target": "ACCEPT",
+      "limit": "1000/sec"
+    },
+    "cfg0a92bd": {
+      ".type": "rule",
+      ".index": 9,
+      "proto": [
+        "icmp"
+      ],
+      "name": "dev-149",
+      "src": "wan",
+      "target": "ACCEPT",
+      "limit": "1000/sec"
+    },
+    "cfg0b92bd": {
+      ".type": "rule",
+      ".index": 10,
+      "proto": [
+        "esp"
+      ],
+      "name": "dev-167",
+      "src": "wan",
+      "target": "ACCEPT"
+    },
+    "cfg0c92bd": {
+      ".type": "rule",
+      ".index": 11,
+      "proto": [
+        "udp"
+      ],
+      "name": "dev-159",
+      "src": "wan",
+      "dest_port": "500",
+      "target": "ACCEPT"
+    },
+    "cfg0d3837": {
+      ".type": "redirect",
+      ".index": 12,
+      "name": "dev-160",
+      "src": "wan",
+      "src_dport": "8090",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.11",
+      "dest_port": "8090",
+      "target": "DNAT"
+    },
+    "cfg0e3837": {
+      ".type": "redirect",
+      ".index": 13,
+      "name": "dev-144",
+      "src": "wan",
+      "src_dport": "8989",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.14",
+      "dest_port": "8989",
+      "target": "DNAT"
+    },
+    "cfg0f3837": {
+      ".type": "redirect",
+      ".index": 14,
+      "name": "dev-145",
+      "src": "wan",
+      "src_dport": "7878",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.18",
+      "dest_port": "7878",
+      "target": "DNAT"
+    },
+    "cfg103837": {
+      ".type": "redirect",
+      ".index": 15,
+      "name": "dev-163",
+      "src": "wan",
+      "src_dport": "5055",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.22",
+      "dest_port": "5055",
+      "target": "DNAT"
+    },
+    "cfg113837": {
+      ".type": "redirect",
+      ".index": 16,
+      "name": "dev-146",
+      "src": "wan",
+      "src_dport": "9696",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.16",
+      "dest_port": "9696",
+      "target": "DNAT"
+    },
+    "cfg123837": {
+      ".type": "redirect",
+      ".index": 17,
+      "name": "dev-155",
+      "src": "wan",
+      "src_dport": "54321",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.1",
+      "dest_port": "54321",
+      "target": "DNAT"
+    },
+    "cfg133837": {
+      ".type": "redirect",
+      ".index": 18,
+      "name": "dev-147",
+      "src": "wan",
+      "src_dport": "8081",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.12",
+      "dest_port": "8081",
+      "target": "DNAT"
+    },
+    "cfg143837": {
+      ".type": "redirect",
+      ".index": 19,
+      "name": "dev-156",
+      "src": "wan",
+      "src_dport": "9705",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.15",
+      "dest_port": "9705",
+      "target": "DNAT"
+    },
+    "cfg15dc81": {
+      ".type": "zone",
+      ".index": 20,
+      "name": "dev-148",
+      "network": [
+        "tun0"
+      ],
+      "masq": "1"
+    },
+    "cfg16ad58": {
+      ".type": "forwarding",
+      ".index": 21,
+      "src": "lan"
+    },
+    "cfg1792bd": {
+      ".type": "rule",
+      ".index": 22,
+      "proto": [
+        "tcp"
+      ],
+      "name": "dev-157",
+      "src": "wan",
+      "dest_port": "22",
+      "target": "ACCEPT"
+    },
+    "cfg1892bd": {
+      ".type": "rule",
+      ".index": 23,
+      "proto": [
+        "tcp"
+      ],
+      "name": "dev-164",
+      "src": "wan",
+      "src_ip": "10.0.1.25",
+      "target": "ACCEPT"
+    },
+    "cfg193837": {
+      ".type": "redirect",
+      ".index": 24,
+      "name": "dev-165",
+      "src": "wan",
+      "src_dport": "9117",
+      "src_dip": "10.0.1.106",
+      "dest_ip": "10.0.3.13",
+      "target": "DNAT"
+    },
+    "rackward_read": {
+      ".type": "rule",
+      ".index": 25,
+      "proto": [
+        "tcp"
+      ],
+      "name": "dev-158",
+      "src": "wan",
+      "src_ip": "10.0.1.25",
+      "dest_port": "80 443",
+      "target": "ACCEPT"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+ "ID": "FAKE0001-0000-0000-0000-000000000001",
+ "Name": "docker-01",
+ "OperatingSystem": "Debian GNU/Linux 13 (trixie)",
+ "OSType": "linux",
+ "Architecture": "x86_64",
+ "KernelVersion": "6.12.38-amd64",
+ "ServerVersion": "28.3.2",
+ "NCPU": 4,
+ "MemTotal": 8337092608
+}

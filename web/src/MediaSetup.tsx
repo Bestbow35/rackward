@@ -1,0 +1,488 @@
+// Media app setup (decision 0014): the apps Rackward reads, suggestions found
+// on discovered services, and a form to add or edit one with its API key.
+// Keys are sent to the server once and never shown again: the server stores
+// them encrypted and only says "key set".
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { api, HttpError, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
+import { Icon } from "./Icons";
+import { href } from "./route";
+
+// Each app's setup steps (decision 0027): where its key is and what Rackward reads.
+const KINDS: { kind: string; label: string; key: string; port: string; steps: string[] }[] = [
+  {
+    kind: "seerr",
+    label: "Seerr / Overseerr / Jellyseerr",
+    key: "Settings → General → API Key",
+    port: "5055",
+    steps: ["Open Seerr → Settings → General.", "Copy the API Key at the top.", "Rackward reads requests and their state, and who asked."],
+  },
+  {
+    kind: "sonarr",
+    label: "Sonarr",
+    key: "Settings → General → Security → API Key",
+    port: "8989",
+    steps: ["Open Sonarr → Settings → General (Show Advanced isn't needed).", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and what's missing."],
+  },
+  {
+    kind: "radarr",
+    label: "Radarr",
+    key: "Settings → General → Security → API Key",
+    port: "7878",
+    steps: ["Open Radarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and what's missing."],
+  },
+  {
+    kind: "prowlarr",
+    label: "Prowlarr",
+    key: "Settings → General → Security → API Key",
+    port: "9696",
+    steps: ["Open Prowlarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads which indexers work and which fail."],
+  },
+  {
+    kind: "qbittorrent",
+    label: "qBittorrent",
+    key: "No key. In qBittorrent: Settings → Web UI → “Bypass authentication for clients in whitelisted IP subnets”, add this Rackward host only.",
+    port: "8080",
+    steps: [
+      "Open qBittorrent → Settings (gear) → Web UI.",
+      "Tick “Bypass authentication for clients in whitelisted IP subnets” and enter the Rackward host's IP with /32 (only this host).",
+      "Save. Rackward reads the torrents and their progress; it never adds or removes one.",
+    ],
+  },
+  {
+    kind: "flaresolverr",
+    label: "FlareSolverr / Byparr",
+    key: "No key needed.",
+    port: "8191",
+    steps: ["Nothing to set up: Rackward only checks that it answers."],
+  },
+  {
+    kind: "fileflows",
+    label: "FileFlows",
+    key: "No key needed.",
+    port: "19200",
+    steps: ["Nothing to set up: Rackward reads its processing queue from the web page's API."],
+  },
+  {
+    kind: "plex",
+    label: "Plex",
+    key: "Your Plex token: Plex Web → any item → ⋯ → Get Info → View XML; the URL ends in X-Plex-Token=…",
+    port: "32400",
+    steps: [
+      "In Plex Web, open any movie or episode → ⋯ → Get Info → View XML.",
+      "A new tab opens: its address ends in X-Plex-Token=… — copy what follows the =.",
+      "Use the server's own address (http://<ip>:32400). Rackward reads libraries, what's playing and recently added.",
+    ],
+  },
+];
+
+const kindLabel = (k: string) => KINDS.find((x) => x.kind === k)?.label ?? k;
+
+interface Draft {
+  editing?: string; // name of the app being edited
+  name: string;
+  kind: string;
+  url: string;
+  key: string;
+  insecure: boolean;
+  needsKey: boolean;
+}
+
+// freeName is kind, or kind-2, kind-3… if taken.
+function freeName(kind: string, taken: string[]): string {
+  const t = new Set(taken.map((x) => x.toLowerCase()));
+  let name = kind;
+  for (let n = 2; t.has(name); n++) name = `${kind}-${n}`;
+  return name;
+}
+
+function newDraft(taken: string[], s?: MediaSuggestion): Draft {
+  const kind = s?.kind ?? "sonarr";
+  const url = s?.url ?? "";
+  return {
+    name: s?.name ?? freeName(kind, taken),
+    kind,
+    url,
+    key: "",
+    // Plex certificates are issued for its plex.direct name, not the IP.
+    insecure: kind === "plex" && /^https:\/\/\d+\.\d+\.\d+\.\d+/.test(url),
+    needsKey: kind !== "qbittorrent" && kind !== "flaresolverr" && kind !== "fileflows",
+  };
+}
+
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export function MediaSetup({ onChanged }: { onChanged: () => void }) {
+  const [apps, setApps] = useState<MediaAppInfo[] | null>(null);
+  const [sug, setSug] = useState<MediaSuggestion[] | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [err, setErr] = useState("");
+  // Servers set up as sources: media apps are found on their guests (decision 0027).
+  const [servers, setServers] = useState<number | null>(null);
+  useEffect(() => {
+    api
+      .sources()
+      .then((r) => {
+        const cat = (k: string) => r.kinds.find((x) => x.kind === k)?.category;
+        setServers(r.sources.filter((x) => cat(x.kind) === "servers" || cat(x.kind) === "storage").length);
+      })
+      .catch(() => setServers(-1)); // demo: built-in sources
+  }, []);
+
+  const load = useCallback(() => {
+    api
+      .mediaApps()
+      .then((r) => (setApps(r.apps), setErr("")))
+      .catch((e) => setErr(errText(e)));
+  }, []);
+  const look = useCallback(() => {
+    setLooking(true);
+    api
+      .mediaSuggestions()
+      .then((r) => setSug(r.suggestions))
+      .catch((e) => setErr(errText(e)))
+      .finally(() => setLooking(false));
+  }, []);
+  useEffect(() => {
+    load();
+    look();
+  }, [load, look]);
+
+  const names = (apps ?? []).map((a) => a.name);
+  const saved = () => {
+    setDraft(null);
+    load();
+    look();
+    onChanged();
+  };
+
+  return (
+    <section className="card ms">
+      <h3>Media apps</h3>
+      {servers === 0 && (
+        <div className="callout callout-warn" role="note">
+          <Icon name="sources" />
+          <div>
+            <p>
+              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, Plex
+              and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
+              your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid or Synology).
+            </p>
+            <p>
+              After the first scan (about a minute) the apps show up below under <em>Found on your network</em>, with
+              their address filled in; you only add each one's API key.{" "}
+              <a href={href({ page: "start" })}>Get started</a> · <a href={href({ page: "sources", add: "servers" })}>Add a server</a>
+            </p>
+          </div>
+        </div>
+      )}
+      {servers !== null && servers > 0 && (
+        <div className="callout" role="note">
+          <Icon name="media" />
+          <p className="small">
+            Apps on the servers you added are found by themselves and listed under <em>Found on your network</em>. If one is
+            missing, check that its server is a source (Sources page) and its VM or container is running, then{" "}
+            <em>look again</em>. You can also add it by hand.
+          </p>
+        </div>
+      )}
+      <p className="muted small">
+        Rackward reads each app with GET requests only. Keys are stored encrypted and never shown again. Apps from{" "}
+        <code>config.yaml</code> are listed too, and are edited there.
+      </p>
+      {err && <p className="error">{err}</p>}
+      {apps && apps.length > 0 && (
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>App</th>
+              <th>Address</th>
+              <th>Key</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {apps.map((a) => (
+              <AppRow
+                key={a.name}
+                a={a}
+                onEdit={() =>
+                  setDraft({
+                    editing: a.name,
+                    name: a.name,
+                    kind: a.kind,
+                    url: a.url,
+                    key: "",
+                    insecure: a.insecure,
+                    needsKey: a.needs_key,
+                  })
+                }
+                onChanged={saved}
+                onError={setErr}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
+      {apps && apps.length === 0 && <p className="muted">No media apps yet.</p>}
+
+      <h4>
+        Found on your network{" "}
+        <button className="linklike small" onClick={look} disabled={looking}>
+          {looking ? "looking…" : "look again"}
+        </button>
+      </h4>
+      {sug === null && looking && <p className="muted small">Checking the services Rackward discovered…</p>}
+      {sug && sug.length === 0 && (
+        <p className="muted small">
+          Nothing new. Rackward looks at the web services it discovered on your guests; an app it can't reach or doesn't
+          recognise can still be added by hand.
+        </p>
+      )}
+      {sug && new Set(sug.map((s) => s.kind)).size < sug.length && (
+        <p className="muted small">
+          Some apps show up at more than one address and Rackward can't tell for sure whether they're one app or two. If
+          one is a router's port forward, set up the app's own address (on its own guest); Rackward then learns the
+          forwarded address and stops suggesting it.
+        </p>
+      )}
+      {sug && sug.length > 0 && (
+        <ul className="plain ms-sug">
+          {sug.map((s) => (
+            <li key={s.url}>
+              <span>
+                <strong>{kindLabel(s.kind)}</strong>
+                {s.version && <span className="muted"> {s.version}</span>} <span className="mono small">{s.url}</span>
+                {s.device && <span className="muted small"> · on {s.device}</span>}
+                {s.also_at && s.also_at.length > 0 && (
+                  <span className="muted small ms-also" title="The same app, reached through another host that forwards this port to it">
+                    {" "}
+                    · also at{" "}
+                    {s.also_at.map((f, i) => (
+                      <span key={f.url}>
+                        {i > 0 && ", "}
+                        <span className="mono">{f.url.replace(/^https?:\/\//, "")}</span>
+                        {f.device ? ` (port forward on ${f.device})` : " (port forward)"}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <button onClick={() => setDraft(newDraft(names, s))}>Set up</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!draft && (
+        <p>
+          <button onClick={() => setDraft(newDraft(names))}>Add an app by hand</button>
+        </p>
+      )}
+      {draft && <AppForm draft={draft} taken={names} onCancel={() => setDraft(null)} onSaved={saved} />}
+    </section>
+  );
+}
+
+function AppRow({
+  a,
+  onEdit,
+  onChanged,
+  onError,
+}: {
+  a: MediaAppInfo;
+  onEdit: () => void;
+  onChanged: () => void;
+  onError: (s: string) => void;
+}) {
+  const toggle = async () => {
+    try {
+      await api.editMediaApp(a.name, { url: a.url, insecure: a.insecure, enabled: !a.enabled });
+      onChanged();
+    } catch (e) {
+      onError(errText(e));
+    }
+  };
+  const remove = async () => {
+    if (!window.confirm(`Remove ${a.name}? Its key is deleted; Rackward stops reading it.`)) return;
+    try {
+      await api.removeMediaApp(a.name);
+      onChanged();
+    } catch (e) {
+      onError(errText(e));
+    }
+  };
+  return (
+    <tr>
+      <td>
+        <strong>{a.name}</strong> <span className="badge">{kindLabel(a.kind)}</span>
+        {a.from === "config" && <span className="badge">config.yaml</span>}
+        {!a.enabled && <span className="badge badge-warn">off</span>}
+      </td>
+      <td className="mono small">{a.url}</td>
+      <td className="small">
+        {a.key_error ? (
+          <span className="bad">{a.key_error}</span>
+        ) : !a.needs_key ? (
+          <span className="muted">not needed</span>
+        ) : a.key_set ? (
+          "set ✓"
+        ) : (
+          <span className="bad">missing</span>
+        )}
+      </td>
+      <td className="ms-actions">
+        {a.from === "ui" && (
+          <>
+            <button onClick={onEdit}>Edit</button>
+            <button onClick={toggle}>{a.enabled ? "Turn off" : "Turn on"}</button>
+            <button onClick={remove}>Remove</button>
+          </>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function AppForm({
+  draft,
+  taken,
+  onCancel,
+  onSaved,
+}: {
+  draft: Draft;
+  taken: string[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [d, setD] = useState(draft);
+  const [test, setTest] = useState<MediaTestResult | null>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => (setD(draft), setTest(null), setErr("")), [draft]);
+  const k = KINDS.find((x) => x.kind === d.kind);
+  const needsKey = d.kind !== "qbittorrent" && d.kind !== "flaresolverr" && d.kind !== "fileflows";
+  const editing = d.editing !== undefined;
+
+  const input = (): MediaAppInput => {
+    const out: MediaAppInput = { name: d.name.trim(), kind: d.kind, url: d.url.trim(), insecure: d.insecure };
+    if (d.key.trim() !== "" || (!editing && needsKey)) out.api_key = d.key.trim();
+    return out;
+  };
+  const runTest = async () => {
+    setBusy("test");
+    setErr("");
+    try {
+      setTest(await api.testMediaApp(input()));
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy("save");
+    setErr("");
+    try {
+      if (editing) await api.editMediaApp(d.editing!, input());
+      else await api.addMediaApp(input());
+      onSaved();
+    } catch (x) {
+      setErr(x instanceof HttpError ? x.message : errText(x));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <form className="card ms-form" onSubmit={save}>
+      <h4>{editing ? `Edit ${d.editing}` : "Add a media app"}</h4>
+      <div className="ms-grid">
+        <label>
+          Kind
+          <select
+            value={d.kind}
+            disabled={editing}
+            onChange={(e) =>
+              setD({ ...d, kind: e.target.value, name: d.name === freeName(d.kind, taken) ? freeName(e.target.value, taken) : d.name })
+            }
+          >
+            {KINDS.map((x) => (
+              <option key={x.kind} value={x.kind}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Name
+          <input value={d.name} disabled={editing} onChange={(e) => setD({ ...d, name: e.target.value })} required />
+        </label>
+        <label className="ms-wide">
+          Address
+          <input
+            value={d.url}
+            placeholder={`http://10.0.1.26:${k?.port ?? "8080"}`}
+            onChange={(e) => setD({ ...d, url: e.target.value })}
+            required
+          />
+          <span className="muted small">
+            The app's own address (its IP, not a port forward), so Rackward can place it on its guest.
+          </span>
+        </label>
+        {needsKey && (
+          <label className="ms-wide">
+            {d.kind === "plex" ? "Plex token" : "API key"}
+            <input
+              type="password"
+              autoComplete="off"
+              value={d.key}
+              placeholder={editing ? "leave empty to keep the current one" : ""}
+              onChange={(e) => setD({ ...d, key: e.target.value })}
+              required={!editing}
+            />
+            <span className="muted small">{k?.key}</span>
+          </label>
+        )}
+        {k && (
+          <div className="sp-guide ms-wide">
+            <h4>
+              <Icon name="book" size={16} /> Setting up {k.label}
+            </h4>
+            <ol className="sp-steps small">
+              {k.steps.map((st) => (
+                <li key={st}>{st}</li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <label className="small ms-wide">
+          <input type="checkbox" checked={d.insecure} onChange={(e) => setD({ ...d, insecure: e.target.checked })} /> Don't
+          verify the TLS certificate (self-signed, or Plex's plex.direct certificate on an IP address)
+        </label>
+      </div>
+      {test && (
+        <p className={test.ok ? "ok" : "bad"} role="status">
+          {test.ok ? `Connected${test.version ? `: version ${test.version}` : ""}.` : `Didn't work: ${test.error}`}
+          {test.ok && test.issues && test.issues.filter((i) => i.level === "error").length > 0 && (
+            <span className="muted"> It reports problems of its own; they'll show on its stage.</span>
+          )}
+        </p>
+      )}
+      {err && <p className="error">{err}</p>}
+      <div className="svc-actions">
+        <button type="button" onClick={runTest} disabled={busy !== "" || d.url.trim() === ""}>
+          {busy === "test" ? "Testing…" : "Test"}
+        </button>
+        <button type="submit" className="primary" disabled={busy !== ""}>
+          {busy === "save" ? "Saving…" : "Save"}
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "id": 1, "created_on": "2026-11-23 08:00:00", "modified_on": "2026-11-23 08:00:00", "owner_user_id": 1,
+    "domain_names": ["home.lab.example.com"], "forward_host": "10.0.2.20", "forward_port": 3000,
+    "access_list_id": 0, "certificate_id": 2, "ssl_forced": 1, "caching_enabled": 0, "block_exploits": 1,
+    "advanced_config": "", "meta": {"letsencrypt_agree": false, "dns_challenge": false},
+    "allow_websocket_upgrade": 1, "http2_support": 1, "forward_scheme": "http", "enabled": 1,
+    "locations": [{"path": "/api", "forward_scheme": "http", "forward_host": "10.0.2.21", "forward_port": 8080}],
+    "hsts_enabled": 0, "hsts_subdomains": 0,
+    "certificate": {"id": 2, "provider": "other", "nice_name": "lab wildcard", "domain_names": ["*.lab.example.com"], "expires_on": "2027-11-23 08:00:00"}
+  },
+  {
+    "id": 2, "domain_names": ["stats.lab.example.com", "TRACE.lab.example.com"], "forward_host": "10.0.2.22", "forward_port": 3000,
+    "certificate_id": 0, "forward_scheme": "http", "enabled": true, "locations": [], "certificate": null
+  },
+  {
+    "id": 3, "domain_names": ["old.lab.example.com"], "forward_host": "10.0.2.23", "forward_port": 443,
+    "certificate_id": 2, "forward_scheme": "https", "enabled": 0, "locations": null,
+    "certificate": {"id": 2, "provider": "other", "nice_name": "lab wildcard", "domain_names": ["*.lab.example.com"], "expires_on": "2027-11-23 08:00:00"}
+  }
+]

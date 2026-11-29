@@ -1,0 +1,88 @@
+// A device's purchase, warranty and end of life (M24, decision 0039), on its
+// page, with a link to print its label. Edited on the Assets page.
+import { useEffect, useState } from "react";
+import { api, money, type Asset } from "./api";
+import { ageText, statusText, WarrantyPill } from "./AssetsPage";
+import { Icon } from "./Icons";
+import { href } from "./route";
+
+export function DeviceAssetCard({ deviceId }: { deviceId: string }) {
+  const [asset, setAsset] = useState<Asset | null | undefined>(undefined);
+  const [cur, setCur] = useState("");
+  useEffect(() => {
+    api
+      .assets()
+      .then((r) => {
+        setAsset(r.items.find((a) => a.device_id === deviceId) ?? null);
+        setCur(r.currency);
+      })
+      .catch(() => setAsset(null));
+  }, [deviceId]);
+  if (asset === undefined) return null;
+  return (
+    <section className="card dev-asset">
+      <h3>
+        <a href={href({ page: "assets" })}>Asset</a>
+      </h3>
+      {asset ? (
+        <dl className="facts">
+          <div>
+            <dt>Status</dt>
+            <dd>{statusText[asset.status]}</dd>
+          </div>
+          <div>
+            <dt>Purchased</dt>
+            <dd>
+              {asset.purchased || <span className="muted">—</span>}
+              {asset.age_months !== undefined && <span className="muted small"> · {ageText(asset.age_months)}</span>}
+              {asset.seller && <span className="muted small"> · {asset.seller}</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>Price</dt>
+            <dd>{money(asset.total_cents, cur)}</dd>
+          </div>
+          <div>
+            <dt>Warranty</dt>
+            <dd>
+              <WarrantyPill state={asset.warranty} days={asset.warranty_days} date={asset.warranty_until} />
+            </dd>
+          </div>
+          {asset.eol && (
+            <div>
+              <dt>End of life</dt>
+              <dd>
+                <WarrantyPill state={asset.eol_state} days={asset.eol_days} date={asset.eol} what="end-of-life" />
+              </dd>
+            </div>
+          )}
+          {(asset.location || asset.bin) && (
+            <div>
+              <dt>Where</dt>
+              <dd>{[asset.location, asset.bin && `bin ${asset.bin}`].filter(Boolean).join(" · ")}</dd>
+            </div>
+          )}
+          {asset.serial && (
+            <div>
+              <dt>Serial</dt>
+              <dd className="mono">{asset.serial}</dd>
+            </div>
+          )}
+        </dl>
+      ) : (
+        <p className="small muted">No purchase or warranty recorded.</p>
+      )}
+      <div className="row-actions">
+        <a className="button" href={href(asset ? { page: "assets", id: asset.id } : { page: "assets", device: deviceId })}>
+          <Icon name={asset ? "edit" : "plus"} size={15} /> {asset ? "Edit" : "Add purchase & warranty"}
+        </a>
+        <a className="button" href={href({ page: "labels", device: deviceId })}>
+          <Icon name="tag" size={15} /> Label
+        </a>
+        <a className="button" href={href({ page: "labels", device: deviceId, kind: "ports" })}>
+          Port labels
+        </a>
+      </div>
+    </section>
+  );
+}

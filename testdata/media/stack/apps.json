@@ -1,0 +1,55 @@
+{
+  "at": "2026-11-22T04:14:38.015024971Z",
+  "apps": [
+    {
+      "name": "dev-05",
+      "kind": "seerr",
+      "url": "http://10.0.1.23:5055",
+      "key_id": "keyid:f400000000000005"
+    },
+    {
+      "name": "dev-13",
+      "kind": "sonarr",
+      "url": "http://10.0.3.14:8989",
+      "key_id": "keyid:f400000000000001"
+    },
+    {
+      "name": "dev-12",
+      "kind": "radarr",
+      "url": "http://10.0.3.18:7878",
+      "key_id": "keyid:f400000000000004"
+    },
+    {
+      "name": "dev-08",
+      "kind": "prowlarr",
+      "url": "http://10.0.3.16:9696",
+      "key_id": "keyid:f400000000000003"
+    },
+    {
+      "name": "dev-09",
+      "kind": "flaresolverr",
+      "url": "http://10.0.3.20:8191"
+    },
+    {
+      "name": "dev-07",
+      "kind": "flaresolverr",
+      "url": "http://10.0.3.10:8191"
+    },
+    {
+      "name": "dev-10",
+      "kind": "qbittorrent",
+      "url": "http://10.0.3.11:8090"
+    },
+    {
+      "name": "dev-36",
+      "kind": "fileflows",
+      "url": "http://10.0.2.27:19200"
+    },
+    {
+      "name": "dev-53",
+      "kind": "plex",
+      "url": "https://10.0.1.126:32400",
+      "key_id": "keyid:f400000000000002"
+    }
+  ]
+}

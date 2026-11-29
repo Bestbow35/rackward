@@ -1,0 +1,53 @@
+# --- Secrets & local config (plan §14: never commit secrets) ---
+config.yaml
+config.local.yaml
+*.env
+.env
+.env.*
+!.env.example
+
+# --- Real lab data (real IPs/MACs/hostnames must never reach git) ---
+/lab/*
+!/lab/README.md
+!/lab/*.example.yaml
+testdata/**/raw/
+*.raw.json
+
+# --- Runtime data ---
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/data/
+
+# --- Go build output ---
+/rackward
+/bin/
+/dist/
+*.test
+*.out
+/coverage.*
+
+# --- Frontend ---
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+web/.vite/
+
+# --- Editors / OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+
+# --- Local tooling and private working notes ---
+.claude/
+CLAUDE.md
+docs/milestones.md
+graphify-out/
+
+# Log exports from a running Rackward (real lab data)
+/log/
+rackward-logs-*.csv
+rackward-logs-*.json

@@ -1,0 +1,6 @@
+{
+ "upstream_dns": [
+  "tls://dns.example",
+  "10.0.1.1"
+ ]
+}

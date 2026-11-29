@@ -1,0 +1,23 @@
+# internal/home — M10 start page
+Builds the start page (decision 0024): every web app Rackward found, recognised by what its page answers,
+with its own icon and live status. **No store writes except `web_ident`**, through `LoopStore`.
+
+- `Apps` / `Identify(Page)`: fingerprints of ~200 common homelab apps. Titles first (whole words, any
+  case) for every app, then the `WWW-Authenticate` realm, headers, body markers. **Never a port alone.**
+  `ByGuestName` is the fallback (a guest named `sonarr-4k` with one unrecognised web service).
+  `NameFromTitle` names unknown apps by a real page title ("Login", errors and addresses are not names).
+- `HTTPReader.Read(ctx, url, insecure)`: GET only, no proxy, no keep-alives; follows up to 3 redirects
+  **on the same host**; page ≤ 256 KiB; then the best icon the page names (SVG, apple-touch-icon, larger
+  sizes first), else `/favicon.ico`, same host only, ≤ 128 KiB, type taken from the bytes (`ImageType`).
+  5 s per request. Nothing off the service's own host is ever contacted.
+- `Loop`: every minute (and after each check round, `Trigger`), reads services whose check is HTTP and
+  sources whose kind has a web UI (`SourceApps`) when new, when the address changed, after 24 h, or after
+  1 h if the last read failed. 8 in flight, 10 s per service. A failed read keeps the last app and icon
+  (`KeepIcon`). `Refresh` reads everything. Reads of removed services/sources are pruned.
+- `Build(Input) []Tile` (pure): one tile per app per device (verified HTTPS > HTTPS > HTTP, then lowest
+  port; the rest in `Also`); port forwards folded into the app they reach (decision 0020's rule); a
+  source's UI that is already a service merges into it; the user's `Choice`s applied from any member key;
+  links added by hand; same names get the device appended. Sorted pinned, position, category, name.
+- Metrics endpoints (`App.Hidden`: Node Exporter, cAdvisor, any "… Exporter") start hidden.
+- Tests: `apps_test.go` (fixtures in `testdata/home/`), `fetch_test.go` (httptest: redirects, off-host,
+  icon limits, timeout), `tiles_test.go`, `loop_test.go`.

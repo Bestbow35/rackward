@@ -1,0 +1,371 @@
+# Approved for committed proxmox recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+field cluster/backup.json: .data[].all
+field cluster/backup.json: .data[].enabled
+field cluster/backup.json: .data[].id
+field cluster/backup.json: .data[].id = backup-f#-#
+field cluster/backup.json: .data[].next-run
+field cluster/backup.json: .data[].node
+field cluster/backup.json: .data[].schedule
+field cluster/backup.json: .data[].schedule = sun #:#
+field cluster/backup.json: .data[].storage
+field cluster/backup.json: .data[].storage = NFS_BackUp
+field cluster/backup.json: .data[].type
+field cluster/backup.json: .data[].type = vzdump
+field cluster/resources.json: .data[].id
+field cluster/resources.json: .data[].id = lxc/#
+field cluster/resources.json: .data[].id = qemu/#
+field cluster/resources.json: .data[].name
+field cluster/resources.json: .data[].node
+field cluster/resources.json: .data[].status
+field cluster/resources.json: .data[].status = running
+field cluster/resources.json: .data[].status = stopped
+field cluster/resources.json: .data[].type
+field cluster/resources.json: .data[].type = lxc
+field cluster/resources.json: .data[].type = qemu
+field cluster/resources.json: .data[].vmid
+field cluster/status.json: .data[].ip
+field cluster/status.json: .data[].name
+field cluster/status.json: .data[].online
+field cluster/status.json: .data[].type
+field cluster/status.json: .data[].type = node
+field nodes.json: .data[].node
+field nodes.json: .data[].status
+field nodes.json: .data[].status = online
+field nodes/<name>/apt-update.json: .data[].OldVersion
+field nodes/<name>/apt-update.json: .data[].OldVersion = #.#.#+dfsg-#
+field nodes/<name>/apt-update.json: .data[].Origin
+field nodes/<name>/apt-update.json: .data[].Origin = Debian
+field nodes/<name>/apt-update.json: .data[].Origin = Proxmox
+field nodes/<name>/apt-update.json: .data[].Package
+field nodes/<name>/apt-update.json: .data[].Package = libzstd#
+field nodes/<name>/apt-update.json: .data[].Package = proxmox-ve
+field nodes/<name>/apt-update.json: .data[].Package = pve-manager
+field nodes/<name>/apt-update.json: .data[].Package = qemu-server
+field nodes/<name>/apt-update.json: .data[].Priority
+field nodes/<name>/apt-update.json: .data[].Priority = optional
+field nodes/<name>/apt-update.json: .data[].Section
+field nodes/<name>/apt-update.json: .data[].Section = admin
+field nodes/<name>/apt-update.json: .data[].Section = libs
+field nodes/<name>/apt-update.json: .data[].Version
+field nodes/<name>/apt-update.json: .data[].Version = #.#.#+dfsg-#+deb#u#
+field nodes/<name>/disks/list.json: .data[].devpath
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sda
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdb
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdc
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdd
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sde
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdf
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdg
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdh
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdi
+field nodes/<name>/disks/list.json: .data[].devpath = /dev/sdk
+field nodes/<name>/disks/list.json: .data[].health
+field nodes/<name>/disks/list.json: .data[].health = OK
+field nodes/<name>/disks/list.json: .data[].health = PASSED
+field nodes/<name>/disks/list.json: .data[].model
+field nodes/<name>/disks/list.json: .data[].model = HUSMR#ASS#
+field nodes/<name>/disks/list.json: .data[].model = LB#R
+field nodes/<name>/disks/list.json: .data[].model = MR#GWFLU
+field nodes/<name>/disks/list.json: .data[].serial
+field nodes/<name>/disks/list.json: .data[].size
+field nodes/<name>/disks/list.json: .data[].type
+field nodes/<name>/disks/list.json: .data[].type = ssd
+field nodes/<name>/disks/list.json: .data[].used
+field nodes/<name>/disks/list.json: .data[].used = ZFS
+field nodes/<name>/disks/list.json: .data[].used = zfs_member
+field nodes/<name>/disks/list.json: .data[].vendor
+field nodes/<name>/disks/list.json: .data[].vendor = ATA
+field nodes/<name>/disks/list.json: .data[].vendor = HGST
+field nodes/<name>/disks/list.json: .data[].vendor = Pliant
+field nodes/<name>/disks/list.json: .data[].wearout
+field nodes/<name>/disks/list.json: .data[].wearout = N/A
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].id
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Power_On_Hours
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Program_Fail_Count_Chip
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Raw_Read_Error_Rate
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Reallocated_Event_Count
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Reallocated_Sector_Ct
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Temperature_Celsius
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Unknown_Attribute
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].name = Unused_Rsvd_Blk_Cnt_Tot
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].normalized
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].raw
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].raw = # (Min/Max #/#)
+field nodes/<name>/disks/smart/sda.json: .data.attributes[].threshold
+field nodes/<name>/disks/smart/sda.json: .data.health
+field nodes/<name>/disks/smart/sda.json: .data.health = PASSED
+field nodes/<name>/disks/smart/sda.json: .data.type
+field nodes/<name>/disks/smart/sda.json: .data.type = ata
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].id
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Power_On_Hours
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Program_Fail_Count_Chip
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Raw_Read_Error_Rate
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Reallocated_Event_Count
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Reallocated_Sector_Ct
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Temperature_Celsius
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Unknown_Attribute
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].name = Unused_Rsvd_Blk_Cnt_Tot
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].normalized
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].raw
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].raw = # (Min/Max #/#)
+field nodes/<name>/disks/smart/sdb.json: .data.attributes[].threshold
+field nodes/<name>/disks/smart/sdb.json: .data.health
+field nodes/<name>/disks/smart/sdb.json: .data.health = PASSED
+field nodes/<name>/disks/smart/sdb.json: .data.type
+field nodes/<name>/disks/smart/sdb.json: .data.type = ata
+field nodes/<name>/disks/smart/sdc.json: .data.health
+field nodes/<name>/disks/smart/sdc.json: .data.health = OK
+field nodes/<name>/disks/smart/sdc.json: .data.text
+field nodes/<name>/disks/smart/sdc.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sdc.json: .data.type
+field nodes/<name>/disks/smart/sdc.json: .data.type = text
+field nodes/<name>/disks/smart/sdd.json: .data.health
+field nodes/<name>/disks/smart/sdd.json: .data.health = OK
+field nodes/<name>/disks/smart/sdd.json: .data.text
+field nodes/<name>/disks/smart/sdd.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sdd.json: .data.type
+field nodes/<name>/disks/smart/sdd.json: .data.type = text
+field nodes/<name>/disks/smart/sde.json: .data.health
+field nodes/<name>/disks/smart/sde.json: .data.health = OK
+field nodes/<name>/disks/smart/sde.json: .data.text
+field nodes/<name>/disks/smart/sde.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sde.json: .data.type
+field nodes/<name>/disks/smart/sde.json: .data.type = text
+field nodes/<name>/disks/smart/sdf.json: .data.health
+field nodes/<name>/disks/smart/sdf.json: .data.health = OK
+field nodes/<name>/disks/smart/sdf.json: .data.text
+field nodes/<name>/disks/smart/sdf.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sdf.json: .data.type
+field nodes/<name>/disks/smart/sdf.json: .data.type = text
+field nodes/<name>/disks/smart/sdg.json: .data.health
+field nodes/<name>/disks/smart/sdg.json: .data.health = OK
+field nodes/<name>/disks/smart/sdg.json: .data.text
+field nodes/<name>/disks/smart/sdg.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sdg.json: .data.type
+field nodes/<name>/disks/smart/sdg.json: .data.type = text
+field nodes/<name>/disks/smart/sdh.json: .data.health
+field nodes/<name>/disks/smart/sdh.json: .data.health = OK
+field nodes/<name>/disks/smart/sdh.json: .data.text
+field nodes/<name>/disks/smart/sdh.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sdh.json: .data.type
+field nodes/<name>/disks/smart/sdh.json: .data.type = text
+field nodes/<name>/disks/smart/sdi.json: .data.health
+field nodes/<name>/disks/smart/sdi.json: .data.health = OK
+field nodes/<name>/disks/smart/sdi.json: .data.text
+field nodes/<name>/disks/smart/sdi.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sdi.json: .data.type
+field nodes/<name>/disks/smart/sdi.json: .data.type = text
+field nodes/<name>/disks/smart/sdk.json: .data.health
+field nodes/<name>/disks/smart/sdk.json: .data.health = OK
+field nodes/<name>/disks/smart/sdk.json: .data.text
+field nodes/<name>/disks/smart/sdk.json: .data.text = Current Drive Temperature:     # C\nAccumulated power on time, hours:minutes #:#\nElements in grown defect list: #
+field nodes/<name>/disks/smart/sdk.json: .data.type
+field nodes/<name>/disks/smart/sdk.json: .data.type = text
+field nodes/<name>/disks/zfs.json: .data[].alloc
+field nodes/<name>/disks/zfs.json: .data[].frag
+field nodes/<name>/disks/zfs.json: .data[].free
+field nodes/<name>/disks/zfs.json: .data[].health
+field nodes/<name>/disks/zfs.json: .data[].health = ONLINE
+field nodes/<name>/disks/zfs.json: .data[].name
+field nodes/<name>/disks/zfs.json: .data[].name = SSD
+field nodes/<name>/disks/zfs.json: .data[].name = rpool
+field nodes/<name>/disks/zfs.json: .data[].size
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].children[].cksum
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].children[].leaf
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].children[].name
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].children[].read
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].children[].state
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].children[].state = ONLINE
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].children[].write
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].cksum
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].leaf
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].name
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].name = raidz#-#
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].read
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].state
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].state = ONLINE
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].children[].write
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].cksum
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].leaf
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].name
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].name = SSD
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].read
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].state
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].state = ONLINE
+field nodes/<name>/disks/zfs/SSD.json: .data.children[].write
+field nodes/<name>/disks/zfs/SSD.json: .data.errors
+field nodes/<name>/disks/zfs/SSD.json: .data.errors = No known data errors
+field nodes/<name>/disks/zfs/SSD.json: .data.name
+field nodes/<name>/disks/zfs/SSD.json: .data.name = SSD
+field nodes/<name>/disks/zfs/SSD.json: .data.scan
+field nodes/<name>/disks/zfs/SSD.json: .data.scan = scrub repaired #B in #:#:# with # errors on Sun Nov  # #:#:# #
+field nodes/<name>/disks/zfs/SSD.json: .data.state
+field nodes/<name>/disks/zfs/SSD.json: .data.state = ONLINE
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].children[].cksum
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].children[].leaf
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].children[].name
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].children[].read
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].children[].state
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].children[].state = ONLINE
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].children[].write
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].cksum
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].leaf
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].name
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].name = mirror-#
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].read
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].state
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].state = ONLINE
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].children[].write
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].cksum
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].leaf
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].name
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].name = rpool
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].read
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].state
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].state = ONLINE
+field nodes/<name>/disks/zfs/rpool.json: .data.children[].write
+field nodes/<name>/disks/zfs/rpool.json: .data.errors
+field nodes/<name>/disks/zfs/rpool.json: .data.errors = No known data errors
+field nodes/<name>/disks/zfs/rpool.json: .data.name
+field nodes/<name>/disks/zfs/rpool.json: .data.name = rpool
+field nodes/<name>/disks/zfs/rpool.json: .data.scan
+field nodes/<name>/disks/zfs/rpool.json: .data.scan = scrub repaired #B in #:#:# with # errors on Sun Nov  # #:#:# #
+field nodes/<name>/disks/zfs/rpool.json: .data.state
+field nodes/<name>/disks/zfs/rpool.json: .data.state = ONLINE
+field nodes/<name>/lxc/#/config.json: .data.description
+field nodes/<name>/lxc/#/config.json: .data.description = http://guest:#
+field nodes/<name>/lxc/#/config.json: .data.description = https://guest:#
+field nodes/<name>/lxc/#/config.json: .data.hostname
+field nodes/<name>/lxc/#/config.json: .data.net#
+field nodes/<name>/lxc/#/config.json: .data.net# = name=eth#,bridge=vmbr#,hwaddr=<mac>,ip=dhcp,type=veth
+field nodes/<name>/lxc/#/interfaces.json: .data[].hardware-address
+field nodes/<name>/lxc/#/interfaces.json: .data[].hwaddr
+field nodes/<name>/lxc/#/interfaces.json: .data[].ip-addresses[].ip-address
+field nodes/<name>/lxc/#/interfaces.json: .data[].ip-addresses[].ip-address = <ip#>
+field nodes/<name>/lxc/#/interfaces.json: .data[].ip-addresses[].ip-address-type
+field nodes/<name>/lxc/#/interfaces.json: .data[].ip-addresses[].ip-address-type = inet
+field nodes/<name>/lxc/#/interfaces.json: .data[].ip-addresses[].ip-address-type = inet#
+field nodes/<name>/lxc/#/interfaces.json: .data[].ip-addresses[].prefix
+field nodes/<name>/lxc/#/interfaces.json: .data[].name
+field nodes/<name>/lxc/#/interfaces.json: .data[].name = eth#
+field nodes/<name>/lxc/#/interfaces.json: .data[].name = lo
+field nodes/<name>/network.json: .data[].active
+field nodes/<name>/network.json: .data[].address
+field nodes/<name>/network.json: .data[].altnames[]
+field nodes/<name>/network.json: .data[].altnames[] = enp#s#f#
+field nodes/<name>/network.json: .data[].bond_mode
+field nodes/<name>/network.json: .data[].bond_mode = #.#ad
+field nodes/<name>/network.json: .data[].bridge_ports
+field nodes/<name>/network.json: .data[].bridge_ports = bond#
+field nodes/<name>/network.json: .data[].bridge_ports = bond#.#
+field nodes/<name>/network.json: .data[].cidr
+field nodes/<name>/network.json: .data[].iface
+field nodes/<name>/network.json: .data[].iface = bond#
+field nodes/<name>/network.json: .data[].iface = bond#.#
+field nodes/<name>/network.json: .data[].iface = eno#
+field nodes/<name>/network.json: .data[].iface = ens#f#
+field nodes/<name>/network.json: .data[].iface = vmbr#
+field nodes/<name>/network.json: .data[].slaves
+field nodes/<name>/network.json: .data[].slaves = eno# eno#
+field nodes/<name>/network.json: .data[].type
+field nodes/<name>/network.json: .data[].type = bond
+field nodes/<name>/network.json: .data[].type = bridge
+field nodes/<name>/network.json: .data[].type = eth
+field nodes/<name>/network.json: .data[].type = vlan
+field nodes/<name>/network.json: .data[].vlan-id
+field nodes/<name>/network.json: .data[].vlan-raw-device
+field nodes/<name>/network.json: .data[].vlan-raw-device = bond#
+field nodes/<name>/qemu/#/config.json: .data.agent
+field nodes/<name>/qemu/#/config.json: .data.name
+field nodes/<name>/qemu/#/config.json: .data.net#
+field nodes/<name>/qemu/#/config.json: .data.net# = virtio=<mac>,bridge=vmbr#
+field nodes/<name>/qemu/#/config.json: .data.net# = virtio=<mac>,bridge=vmbr#,firewall=#
+field nodes/<name>/storage.json: .data[].active
+field nodes/<name>/storage.json: .data[].avail
+field nodes/<name>/storage.json: .data[].content
+field nodes/<name>/storage.json: .data[].content = backup
+field nodes/<name>/storage.json: .data[].content = backup,vztmpl,iso
+field nodes/<name>/storage.json: .data[].content = images
+field nodes/<name>/storage.json: .data[].content = rootdir,images
+field nodes/<name>/storage.json: .data[].enabled
+field nodes/<name>/storage.json: .data[].shared
+field nodes/<name>/storage.json: .data[].storage
+field nodes/<name>/storage.json: .data[].storage = NFS_BackUp
+field nodes/<name>/storage.json: .data[].storage = NFS_Downloads
+field nodes/<name>/storage.json: .data[].storage = NFS_Movies
+field nodes/<name>/storage.json: .data[].storage = NFS_TvShows
+field nodes/<name>/storage.json: .data[].storage = SSD
+field nodes/<name>/storage.json: .data[].storage = SSD_FAST
+field nodes/<name>/storage.json: .data[].storage = iSCSI_SSD_FAST
+field nodes/<name>/storage.json: .data[].storage = local
+field nodes/<name>/storage.json: .data[].total
+field nodes/<name>/storage.json: .data[].type
+field nodes/<name>/storage.json: .data[].type = dir
+field nodes/<name>/storage.json: .data[].type = iscsi
+field nodes/<name>/storage.json: .data[].type = lvmthin
+field nodes/<name>/storage.json: .data[].type = nfs
+field nodes/<name>/storage.json: .data[].type = zfspool
+field nodes/<name>/storage.json: .data[].used
+field nodes/<name>/tasks-vzdump.json: .data[].endtime
+field nodes/<name>/tasks-vzdump.json: .data[].starttime
+field nodes/<name>/tasks-vzdump.json: .data[].status
+field nodes/<name>/tasks-vzdump.json: .data[].status = OK
+field nodes/<name>/tasks-vzdump.json: .data[].status = job errors
+field nodes/<name>/tasks-vzdump.json: .data[].type
+field nodes/<name>/tasks-vzdump.json: .data[].type = vzdump
+field nodes/<name>/tasks-vzdump.json: .data[].upid
+field nodes/<name>/time.json: .data.timezone
+field nodes/<name>/time.json: .data.timezone = Etc/GMT+#
+field nodes/<name>/vzdump-runs/#.json: .end
+field nodes/<name>/vzdump-runs/#.json: .guests[].error
+field nodes/<name>/vzdump-runs/#.json: .guests[].finished
+field nodes/<name>/vzdump-runs/#.json: .guests[].name
+field nodes/<name>/vzdump-runs/#.json: .guests[].ok
+field nodes/<name>/vzdump-runs/#.json: .guests[].size
+field nodes/<name>/vzdump-runs/#.json: .guests[].size = #.#GB
+field nodes/<name>/vzdump-runs/#.json: .guests[].size = #MB
+field nodes/<name>/vzdump-runs/#.json: .guests[].started
+field nodes/<name>/vzdump-runs/#.json: .guests[].type
+field nodes/<name>/vzdump-runs/#.json: .guests[].type = lxc
+field nodes/<name>/vzdump-runs/#.json: .guests[].type = qemu
+field nodes/<name>/vzdump-runs/#.json: .guests[].vmid
+field nodes/<name>/vzdump-runs/#.json: .start
+field nodes/<name>/vzdump-runs/#.json: .status
+field nodes/<name>/vzdump-runs/#.json: .status = OK
+field nodes/<name>/vzdump-runs/#.json: .status = job errors
+field nodes/<name>/vzdump-runs/#.json: .storage
+field nodes/<name>/vzdump-runs/#.json: .storage = NFS_BackUp
+field version.json: .data.release
+field version.json: .data.version
+file cluster/backup.json
+file cluster/not-backed-up.json
+file cluster/resources.json
+file cluster/status.json
+file nodes.json
+file nodes/<name>/apt-update.json
+file nodes/<name>/disks/list.json
+file nodes/<name>/disks/smart/sda.json
+file nodes/<name>/disks/smart/sdb.json
+file nodes/<name>/disks/smart/sdc.json
+file nodes/<name>/disks/smart/sdd.json
+file nodes/<name>/disks/smart/sde.json
+file nodes/<name>/disks/smart/sdf.json
+file nodes/<name>/disks/smart/sdg.json
+file nodes/<name>/disks/smart/sdh.json
+file nodes/<name>/disks/smart/sdi.json
+file nodes/<name>/disks/smart/sdk.json
+file nodes/<name>/disks/zfs.json
+file nodes/<name>/disks/zfs/SSD.json
+file nodes/<name>/disks/zfs/rpool.json
+file nodes/<name>/lxc/#/config.json
+file nodes/<name>/lxc/#/interfaces.json
+file nodes/<name>/network.json
+file nodes/<name>/qemu/#/config.json
+file nodes/<name>/storage.json
+file nodes/<name>/tasks-vzdump.json
+file nodes/<name>/time.json
+file nodes/<name>/vzdump-runs/#.json
+file version.json

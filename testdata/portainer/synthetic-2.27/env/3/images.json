@@ -1,0 +1,20 @@
+[
+ {
+  "Id": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "RepoTags": [
+   "jellyfin/jellyfin:10.10.7"
+  ],
+  "RepoDigests": [
+   "jellyfin/jellyfin@sha256:9999999999999999999999999999999999999999999999999999999999999999"
+  ]
+ },
+ {
+  "Id": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "RepoTags": [
+   "containrrr/watchtower:latest"
+  ],
+  "RepoDigests": [
+   "containrrr/watchtower@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ]
+ }
+]

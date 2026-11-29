@@ -1,0 +1,20 @@
+# Approved for committed snmp recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+file target.txt
+file walk.txt
+oid .1.3.6.1.2.1.1.1 = sha256:f3183cae3584ecfe APC Web/SNMP Management Card (MB:v#.#.# PF:v#.#.# PN:apc_hw#…
+oid .1.3.6.1.2.1.1.4 = Unknown
+oid .1.3.6.1.2.1.1.5 = Unknown
+oid .1.3.6.1.2.1.1.6 = Unknown
+oid .1.3.6.1.2.1.2.2.1.2 = LOOPBACK
+oid .1.3.6.1.2.1.2.2.1.2 = lance
+oid .1.3.6.1.4.1.318.1.1.1.1.1.1 = Smart-UPS X #
+oid .1.3.6.1.4.1.318.1.1.1.1.2.1 = UPS #.# / MCU #.# / UBL #.# / MBL #.#
+oid .1.3.6.1.4.1.318.1.1.1.1.2.3 = AS#
+oid .1.3.6.1.4.1.318.1.1.1.12.1.2.1.2 = Outlet Group #
+oid .1.3.6.1.2.1.1.1 = CRS#-#G-#S+ SwOS v#.#
+oid .1.3.6.1.2.1.2.2.1.2 = MGMT
+oid .1.3.6.1.2.1.2.2.1.2 = SFP#
+oid .1.3.6.1.2.1.31.1.1.1.1 = MGMT
+oid .1.3.6.1.2.1.31.1.1.1.1 = SFP#
+oid .1.3.6.1.4.1.14988.1.1.19.1.1.2 = SFP#

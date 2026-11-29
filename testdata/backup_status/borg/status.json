@@ -1,0 +1,8 @@
+{"archives": [
+  {"name": "nas-2026-11-24", "start": "2026-11-24T01:00:00.000000", "end": "2026-11-24T01:20:00.000000", "hostname": "nas-01",
+   "stats": {"original_size": 500000000}},
+  {"name": "nas-2026-11-25", "start": "2026-11-25T01:00:00.000000", "end": "2026-11-25T01:22:00.000000", "hostname": "nas-01",
+   "stats": {"original_size": 510000000}}
+ ],
+ "repository": {"id": "0000", "location": "ssh://backup@10.0.0.40/./nas", "last_modified": "2026-11-25T01:22:01.000000"},
+ "encryption": {"mode": "repokey"}}

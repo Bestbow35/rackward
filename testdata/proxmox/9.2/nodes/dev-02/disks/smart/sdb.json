@@ -1,0 +1,62 @@
+{
+  "data": {
+    "health": "PASSED",
+    "type": "ata",
+    "attributes": [
+      {
+        "id": "  1",
+        "name": "Raw_Read_Error_Rate",
+        "raw": "0",
+        "normalized": 100,
+        "threshold": 50
+      },
+      {
+        "id": "  5",
+        "name": "Reallocated_Sector_Ct",
+        "raw": "0",
+        "normalized": 100,
+        "threshold": 10
+      },
+      {
+        "id": "  9",
+        "name": "Power_On_Hours",
+        "raw": "55105",
+        "normalized": 100
+      },
+      {
+        "id": "173",
+        "name": "Unknown_Attribute",
+        "raw": "137",
+        "normalized": 96,
+        "threshold": 10
+      },
+      {
+        "id": "175",
+        "name": "Program_Fail_Count_Chip",
+        "raw": "0",
+        "normalized": 100,
+        "threshold": 1
+      },
+      {
+        "id": "180",
+        "name": "Unused_Rsvd_Blk_Cnt_Tot",
+        "raw": "0",
+        "normalized": 100,
+        "threshold": 1
+      },
+      {
+        "id": "194",
+        "name": "Temperature_Celsius",
+        "raw": "38 (Min/Max 18/60)",
+        "normalized": 62
+      },
+      {
+        "id": "196",
+        "name": "Reallocated_Event_Count",
+        "raw": "0",
+        "normalized": 100,
+        "threshold": 1
+      }
+    ]
+  }
+}

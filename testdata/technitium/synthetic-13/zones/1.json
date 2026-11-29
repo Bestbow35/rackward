@@ -1,0 +1,37 @@
+{
+ "status": "ok",
+ "response": {
+  "records": [
+   {
+    "name": "lan",
+    "type": "SOA",
+    "disabled": false,
+    "rData": {}
+   },
+   {
+    "name": "nas.lan",
+    "type": "A",
+    "disabled": false,
+    "rData": {
+     "ipAddress": "10.0.2.20"
+    }
+   },
+   {
+    "name": "www.lan",
+    "type": "CNAME",
+    "disabled": false,
+    "rData": {
+     "cname": "nas.lan"
+    }
+   },
+   {
+    "name": "old.lan",
+    "type": "A",
+    "disabled": true,
+    "rData": {
+     "ipAddress": "10.0.2.40"
+    }
+   }
+  ]
+ }
+}

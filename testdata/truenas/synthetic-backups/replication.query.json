@@ -1,0 +1,10 @@
+[
+  {"id": 1, "name": "media to nas-02", "direction": "PUSH", "transport": "SSH", "source_datasets": ["tank/media"],
+   "target_dataset": "backup/media", "recursive": true, "enabled": true, "auto": true,
+   "schedule": {"minute": "0", "hour": "2", "dom": "*", "month": "*", "dow": "*"},
+   "state": {"state": "FINISHED", "datetime": {"$date": 1795240800000}}},
+  {"id": 2, "name": "docs from nas-02", "direction": "PULL", "transport": "SSH", "source_datasets": ["backup/docs"],
+   "target_dataset": "tank/docs", "recursive": false, "enabled": true, "auto": true,
+   "schedule": {"minute": "0", "hour": "3", "dom": "*", "month": "*", "dow": "*"},
+   "state": {"state": "FINISHED", "datetime": {"$date": 1795244400000}}}
+]

@@ -1,0 +1,116 @@
+package snmp
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// enterprises maps IANA private enterprise numbers (sysObjectID
+// 1.3.6.1.4.1.<n>…) to a vendor name. Only used when ENTITY-MIB names none.
+var enterprises = map[int]string{
+	9:     "Cisco",
+	11:    "HPE",
+	171:   "D-Link",
+	2011:  "Huawei",
+	2636:  "Juniper",
+	4413:  "Broadcom", // FASTPATH-based switches of several brands
+	4526:  "Netgear",
+	8072:  "net-snmp",
+	11863: "TP-Link",
+	12356: "Fortinet",
+	14823: "Aruba",
+	14988: "MikroTik",
+	25506: "H3C",
+	41112: "Ubiquiti",
+}
+
+func vendorOf(oid string) string {
+	rest, ok := strings.CutPrefix(oid, ".1.3.6.1.4.1.")
+	if !ok {
+		return ""
+	}
+	n, err := strconv.Atoi(strings.SplitN(rest, ".", 2)[0])
+	if err != nil {
+		return ""
+	}
+	return enterprises[n]
+}
+
+// quirks are vendor facts the standard MIBs don't carry. Each one is keyed by
+// what the agent itself says (sysObjectID / sysDescr), never by a device's
+// name or address.
+type quirks struct {
+	vendor string
+	// labelNames: ifName/ifDescr are user labels, not port names. Ports are
+	// then named Port<ifIndex>, like that vendor's other collector, and the
+	// text goes to Label (display only, never evidence).
+	labelNames bool
+	sfp        map[int]bool // ifIndex of SFP cages (vendor optical table)
+	swos       bool
+	routeros   bool
+}
+
+func quirksFor(w Walk) quirks {
+	q := quirks{sfp: map[int]bool{}}
+	oid, descr := w[sysObjectID].Str, w.Text(sysDescr)
+	if oid == mikrotikEnterprise || strings.HasPrefix(oid, mikrotikEnterprise+".") {
+		q.vendor = "MikroTik"
+		// SwitchOS: sysObjectID …14988.2, sysDescr "<board> SwOS v<ver>"; its
+		// IF-MIB names are the port labels typed in the web UI (decision 0017).
+		q.swos = oid == mikrotikEnterprise+".2" || strings.Contains(descr, " SwOS")
+		q.routeros = !q.swos && strings.HasPrefix(descr, "RouterOS")
+		q.labelNames = q.swos
+		for k := range w.Column(mtxrOpticalName) {
+			if n := atoi(k); n > 0 {
+				q.sfp[n] = true
+			}
+		}
+	}
+	return q
+}
+
+// device applies vendor facts to the device record.
+func (q quirks) device(w Walk, d *model.Device, descr string) {
+	if q.vendor == "" {
+		if d.Model == "" && d.OS == "" {
+			d.OS = firstLine(descr)
+		}
+		return
+	}
+	if d.Vendor == "" || q.vendor == "MikroTik" {
+		d.Vendor = q.vendor
+	}
+	if s := strings.TrimSpace(w.Text(mtxrSerialNumber)); s != "" && d.Serial == "" {
+		d.Serial = s
+	}
+	switch {
+	case q.swos:
+		d.OS = "SwOS"
+		board, ver, _ := strings.Cut(descr, " SwOS")
+		if d.Model == "" {
+			d.Model = strings.TrimSpace(board)
+		}
+		if s := strings.TrimSpace(w.Text(mtxrFirmwareVer)); s != "" {
+			d.OSVersion = s
+		} else if v := strings.TrimPrefix(strings.TrimSpace(ver), "v"); v != "" {
+			d.OSVersion = v
+		}
+	case q.routeros:
+		d.OS = "RouterOS"
+		if s := strings.TrimSpace(w.Text(mtxrBoardName)); s != "" && d.Model == "" {
+			d.Model = s
+		} else if d.Model == "" {
+			d.Model = strings.TrimSpace(strings.TrimPrefix(descr, "RouterOS"))
+		}
+	}
+}
+
+func firstLine(s string) string {
+	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
+	if len(s) > 120 {
+		s = s[:120]
+	}
+	return strings.TrimSpace(s)
+}

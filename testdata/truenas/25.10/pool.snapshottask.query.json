@@ -1,0 +1,65 @@
+[
+  {
+    "id": 1,
+    "dataset": "Home",
+    "recursive": false,
+    "enabled": true,
+    "lifetime_value": 2,
+    "lifetime_unit": "MONTH",
+    "schedule": {
+      "minute": "0",
+      "hour": "0",
+      "dom": "*",
+      "month": "*",
+      "dow": "sun"
+    },
+    "state": {
+      "state": "FINISHED",
+      "datetime": {
+        "$date": 1795334400000
+      }
+    }
+  },
+  {
+    "id": 3,
+    "dataset": "ProxMox-Back-Up",
+    "recursive": false,
+    "enabled": true,
+    "lifetime_value": 2,
+    "lifetime_unit": "MONTH",
+    "schedule": {
+      "minute": "0",
+      "hour": "0",
+      "dom": "*",
+      "month": "*",
+      "dow": "sun"
+    },
+    "state": {
+      "state": "FINISHED",
+      "datetime": {
+        "$date": 1795334400000
+      }
+    }
+  },
+  {
+    "id": 4,
+    "dataset": "SSD_FAST",
+    "recursive": false,
+    "enabled": true,
+    "lifetime_value": 2,
+    "lifetime_unit": "MONTH",
+    "schedule": {
+      "minute": "0",
+      "hour": "0",
+      "dom": "*",
+      "month": "*",
+      "dow": "sun"
+    },
+    "state": {
+      "state": "FINISHED",
+      "datetime": {
+        "$date": 1795334400000
+      }
+    }
+  }
+]

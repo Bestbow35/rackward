@@ -1,0 +1,6 @@
+{"data": [
+  {"backup-type": "ct", "backup-id": "101", "last-backup": 1795330800, "backup-count": 14, "comment": "web-01"},
+  {"backup-type": "vm", "backup-id": "102", "last-backup": 1795327200, "backup-count": 14, "comment": "media-vm"},
+  {"backup-type": "ct", "backup-id": "105", "last-backup": 1794726000, "backup-count": 7, "comment": "db-01"},
+  {"backup-type": "host", "backup-id": "build-01", "last-backup": 1795334400, "backup-count": 30}
+]}

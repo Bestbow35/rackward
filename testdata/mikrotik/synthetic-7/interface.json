@@ -1,0 +1,184 @@
+[
+  {
+    ".id": "*1",
+    "name": "ether1",
+    "default-name": "ether1",
+    "type": "ether",
+    "mac-address": "02:00:00:00:00:42",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*2",
+    "name": "sfp-sfpplus1",
+    "default-name": "sfp-sfpplus1",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:01",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*3",
+    "name": "sfp-sfpplus2",
+    "default-name": "sfp-sfpplus2",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:02",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*4",
+    "name": "sfp-sfpplus3",
+    "default-name": "sfp-sfpplus3",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:03",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*5",
+    "name": "sfp-sfpplus4",
+    "default-name": "sfp-sfpplus4",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:04",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*6",
+    "name": "sfp-sfpplus5",
+    "default-name": "sfp-sfpplus5",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:05",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*7",
+    "name": "sfp-sfpplus6",
+    "default-name": "sfp-sfpplus6",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:06",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*8",
+    "name": "sfp-sfpplus7",
+    "default-name": "sfp-sfpplus7",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:07",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*9",
+    "name": "sfp-sfpplus8",
+    "default-name": "sfp-sfpplus8",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:08",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*A",
+    "name": "sfp-sfpplus9",
+    "default-name": "sfp-sfpplus9",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:09",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*B",
+    "name": "sfp-sfpplus10",
+    "default-name": "sfp-sfpplus10",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:0A",
+    "running": "false",
+    "disabled": "false"
+  },
+  {
+    ".id": "*C",
+    "name": "sfp-sfpplus11",
+    "default-name": "sfp-sfpplus11",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:0B",
+    "running": "true",
+    "disabled": "false",
+    "slave": "true"
+  },
+  {
+    ".id": "*D",
+    "name": "sfp-sfpplus12",
+    "default-name": "sfp-sfpplus12",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:0C",
+    "running": "true",
+    "disabled": "false",
+    "slave": "true"
+  },
+  {
+    ".id": "*E",
+    "name": "sfp-sfpplus13",
+    "default-name": "sfp-sfpplus13",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:0D",
+    "running": "true",
+    "disabled": "false",
+    "slave": "true"
+  },
+  {
+    ".id": "*F",
+    "name": "sfp-sfpplus14",
+    "default-name": "sfp-sfpplus14",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:0E",
+    "running": "true",
+    "disabled": "false",
+    "slave": "true"
+  },
+  {
+    ".id": "*10",
+    "name": "sfp-sfpplus15",
+    "default-name": "sfp-sfpplus15",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:0F",
+    "running": "true",
+    "disabled": "false",
+    "comment": "label-01"
+  },
+  {
+    ".id": "*11",
+    "name": "sfp-sfpplus16",
+    "default-name": "sfp-sfpplus16",
+    "type": "ether",
+    "mac-address": "02:00:00:AA:01:10",
+    "running": "true",
+    "disabled": "false"
+  },
+  {
+    ".id": "*20",
+    "name": "bond-srv1",
+    "type": "bond",
+    "mac-address": "02:00:00:AA:01:0D",
+    "running": "true",
+    "disabled": "false"
+  },
+  {
+    ".id": "*21",
+    "name": "bond-nas",
+    "type": "bond",
+    "mac-address": "02:00:00:AA:01:0B",
+    "running": "true",
+    "disabled": "false"
+  },
+  {
+    ".id": "*22",
+    "name": "bridge",
+    "type": "bridge",
+    "mac-address": "02:00:00:00:00:42",
+    "running": "true",
+    "disabled": "false"
+  }
+]

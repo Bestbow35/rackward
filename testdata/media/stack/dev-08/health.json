@@ -1,0 +1,17 @@
+[
+  {
+    "source": "IndexerNoDefinitionCheck",
+    "type": "error",
+    "message": "label-402"
+  },
+  {
+    "source": "UpdateCheck",
+    "type": "warning",
+    "message": "label-403"
+  },
+  {
+    "source": "IndexerLongTermStatusCheck",
+    "type": "warning",
+    "message": "label-404"
+  }
+]

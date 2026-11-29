@@ -1,0 +1,8 @@
+{"values": {
+ "cfg01dc81": {".type": "zone", ".index": 1, "name": "lan", "network": ["lan", "iot"]},
+ "cfg02dc81": {".type": "zone", ".index": 2, "name": "wan", "network": ["wan", "wan6"], "masq": "1"},
+ "cfg0a92bd": {".type": "redirect", ".index": 10, "name": "radarr", "src": "wan", "proto": ["tcp"], "src_dport": "7878", "src_dip": "10.0.0.140", "dest_ip": "10.0.50.12", "dest_port": "7878", "target": "DNAT"},
+ "cfg0b92bd": {".type": "redirect", ".index": 11, "name": "games", "src": "wan", "src_dport": "27015", "dest_ip": "10.0.50.30", "enabled": "0"},
+ "cfg0c92bd": {".type": "redirect", ".index": 12, "name": "web range", "src": "wan", "proto": "tcp", "src_dport": "8000-8010", "src_ip": "10.0.0.0/24", "dest_ip": "10.0.50.40", "dest_port": "8000-8010"},
+ "cfg0d92bd": {".type": "redirect", ".index": 13, "name": "snat rule", "src": "lan", "target": "SNAT", "dest_ip": "10.0.0.1"}
+}}

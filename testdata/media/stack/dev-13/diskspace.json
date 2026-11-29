@@ -1,0 +1,17 @@
+[
+  {
+    "path": "/",
+    "freeSpace": 2556166144,
+    "totalSpace": 4294967296
+  },
+  {
+    "path": "/mnt/Downloads",
+    "freeSpace": 52746876092416,
+    "totalSpace": 54416503734272
+  },
+  {
+    "path": "/mnt/TvShows",
+    "freeSpace": 52746876092416,
+    "totalSpace": 60703320834048
+  }
+]

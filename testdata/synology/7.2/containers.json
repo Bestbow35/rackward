@@ -1,0 +1,5 @@
+{"data":{"containers":[
+{"name":"jellyfin","image":"jellyfin/jellyfin:latest","status":"running","State":{"Status":"running","Running":true},"up_status":"Up 2 days","port_bindings":[{"container_port":8096,"host_port":8096,"type":"tcp"},{"container_port":7359,"host_port":7359,"type":"udp"}]},
+{"name":"adguard","image":"adguard/adguardhome:latest","status":"running","profile":{"port_bindings":[{"container_port":3000,"host_port":3001,"type":"tcp"},{"container_port":53,"host_port":53,"type":"udp"}]}},
+{"name":"old-test","image":"example/test:0.1","status":"exited","State":{"Status":"exited","Running":false},"port_bindings":[]}
+],"limit":-1,"offset":0,"total":3},"success":true}

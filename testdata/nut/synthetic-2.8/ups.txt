@@ -1,0 +1,4 @@
+BEGIN LIST UPS
+UPS rack "APC Smart-UPS 1500 on USB"
+UPS desk "Description unavailable"
+END LIST UPS

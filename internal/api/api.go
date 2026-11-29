@@ -1,0 +1,402 @@
+// Package api serves the REST API, SSE stream (M3+) and the embedded web UI.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"path"
+	"strings"
+	"sync"
+	"testing/fstest"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/faceplate"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// Pinger is the slice of the store that /healthz needs.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// BuildInfo is reported by /healthz.
+type BuildInfo struct {
+	Version string `json:"version"`
+	Commit  string `json:"commit"`
+	Date    string `json:"date"`
+}
+
+// Deps are everything the HTTP layer needs.
+type Deps struct {
+	Log   *slog.Logger
+	Store Pinger
+	Data  Data  // inventory reads + map layout; nil = /api answers 503
+	Web   fs.FS // built frontend; must contain index.html to serve the UI
+	Build BuildInfo
+	Auth  AuthConfig
+	// Broker feeds /api/stream; nil = a broker nobody publishes to.
+	Broker *Broker
+	// Trigger queues a collection cycle (POST /api/scan); nil = 503.
+	Trigger func()
+	// Collectors are the enabled collectors (GET /api/collectors).
+	Collectors []CollectorInfo
+	// Faceplates resolves front panels (M4); nil = the ports endpoints answer 503.
+	Faceplates *faceplate.Resolver
+	// Alerts is the alert loop (M6): test sends and the target list. nil =
+	// history only, POST /api/alerts/test answers 503.
+	Alerts        Alerter
+	AlertSettings AlertSettings
+	// Media is the media app catalog (in-app setup, decision 0014); nil = the
+	// setup endpoints answer 503.
+	Media MediaSetup
+	// Sources is the collector catalog (in-app setup, decision 0015). When set,
+	// /api/collectors lists it instead of Collectors.
+	Sources SourceSetup
+	// Logs is the log catalog (decision 0021); nil = /api/logs answers 503.
+	Logs LogData
+	// LogSetup describes the syslog listener and the sources that read logs.
+	LogSetup func(ctx context.Context) LogSetup
+	// Audit records sign-ins and API writes in the log; nil = not recorded.
+	Audit func(model.LogEntry)
+	// Home links the start page (M10) to the sources and the home loop.
+	Home HomeSetup
+	// Health are the thresholds (config health:): backup_max_age and storage
+	// use grade the Backups page (M18). Zero = the defaults.
+	Health config.Health
+	// Updates links the Updates and About pages (M19); zero = only the
+	// version is shown.
+	Updates UpdatesSetup
+	// Power holds the Power page's defaults (M21).
+	Power PowerSetup
+	// Assets links the Assets page to the warranty watch (M24).
+	Assets AssetsSetup
+	// BaseURL is server.base_url: the address label QR codes link to (M24);
+	// "" = the address the browser uses.
+	BaseURL string
+	// Actions offers and runs the opt-in actions (M26); nil = none exist.
+	Actions ActionRunner
+}
+
+// fallbackPage is served if the binary was built without `make web`.
+const fallbackPage = `<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Rackward</title><body style="font-family:system-ui;margin:3rem">
+<h1>Rackward</h1><p>The web UI was not built into this binary. Run <code>make build</code>.</p>
+<p><a href="/healthz">/healthz</a></p></body></html>`
+
+type server struct {
+	log      *slog.Logger
+	data     Data
+	auth     *auth
+	broker   *Broker
+	trigger  func()
+	fp       *faceplate.Resolver
+	alerter  Alerter
+	mediaSet MediaSetup
+	sources  SourceSetup
+	logs     LogData
+	logSetup func(ctx context.Context) LogSetup
+	homeSet  HomeSetup
+	resolver *nameResolver
+
+	collectorList []CollectorInfo
+	alertSettings AlertSettings
+	rules         config.Health
+	updatesSet    UpdatesSetup
+	powerSet      PowerSetup
+	assetsSet     AssetsSetup
+	baseURL       string
+	build         BuildInfo
+	runner        ActionRunner
+	actionBusy    sync.Map // subject → true while an action on it runs
+}
+
+// New returns the root handler.
+func New(d Deps) http.Handler {
+	if d.Broker == nil {
+		d.Broker = NewBroker()
+	}
+	if d.Web == nil {
+		d.Web = fstest.MapFS{} // serves the fallback page
+	}
+	s := &server{log: d.Log, data: d.Data, auth: newAuth(d.Auth), broker: d.Broker, trigger: d.Trigger,
+		collectorList: d.Collectors, fp: d.Faceplates, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
+		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, resolver: newResolver(), rules: d.Health,
+		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,
+		runner: d.Actions}
+	s.auth.audit = d.Audit
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", d.healthz)
+
+	mux.HandleFunc("GET /api/session", s.auth.handleSession)
+	mux.HandleFunc("POST /api/login", s.auth.handleLogin)
+	mux.HandleFunc("POST /api/logout", s.auth.handleLogout)
+	mux.HandleFunc("POST /api/setup", s.auth.handleSetup)
+	mux.HandleFunc("POST /api/account/password", s.auth.handlePassword)
+
+	api := func(pattern string, h http.HandlerFunc) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			if s.data == nil {
+				writeError(w, http.StatusServiceUnavailable, "no inventory store")
+				return
+			}
+			h(w, r)
+		})
+	}
+	api("GET /api/topology", s.topology)
+	api("GET /api/routes", s.routes)
+	api("GET /api/routers", s.routers)
+	api("GET /api/ipam", s.ipam)
+	api("GET /api/exposure", s.exposure)
+	api("GET /api/backups", s.backups)
+	api("GET /api/power", s.powerPage)
+	api("PUT /api/power/settings", s.putPowerSettings)
+	api("PUT /api/power/feeds", s.putPowerFeeds)
+	api("GET /api/updates", s.updatesPage)
+	api("PUT /api/updates/settings", s.putUpdateSettings)
+	api("POST /api/updates/check", s.checkUpdates)
+	api("GET /api/devices/{id}/versions", s.deviceVersions)
+	api("GET /api/configs", s.configsPage)
+	api("GET /api/configs/versions", s.configVersions)
+	api("GET /api/configs/diff", s.configDiff)
+	api("GET /api/configs/text", s.configText)
+	api("GET /api/notes", s.noteList)
+	api("POST /api/notes", s.addNote)
+	api("GET /api/notes/{id}", s.getNote)
+	api("PUT /api/notes/{id}", s.putNote)
+	api("DELETE /api/notes/{id}", s.deleteNote)
+	api("GET /api/notes/{id}/versions", s.noteVersions)
+	api("GET /api/notes/{id}/versions/{v}", s.noteVersion)
+	api("POST /api/notes/{id}/attachments", s.addAttachment)
+	api("GET /api/attachments/{id}", s.attachment)
+	api("DELETE /api/attachments/{id}", s.deleteAttachment)
+	api("PUT /api/credentials/{subject}", s.putCredential)
+	api("GET /api/impact", s.impact)
+	api("GET /api/dr", s.drDoc(""))
+	api("GET /api/dr.md", s.drDoc("md"))
+	api("GET /api/dr.pdf", s.drDoc("pdf"))
+	api("GET /api/assets", s.assetList)
+	api("POST /api/assets", s.addAsset)
+	api("PUT /api/assets/settings", s.putAssetSettings)
+	api("PUT /api/assets/{id}", s.putAsset)
+	api("DELETE /api/assets/{id}", s.deleteAsset)
+	api("GET /api/labels/options", s.labelOptions)
+	api("POST /api/labels", s.labelLayout)
+	api("POST /api/labels.pdf", s.labelPDF)
+	mux.HandleFunc("GET /d/{id}", deviceLink) // a label's QR code (M24)
+	api("GET /api/showcase", s.showcasePage)
+	api("GET /api/showcase/image", s.showcaseImage)
+	api("PUT /api/showcase/settings", s.putShowcaseSettings)
+	api("POST /api/shares", s.addShare)
+	api("POST /api/shares/{id}/refresh", s.refreshShare)
+	api("DELETE /api/shares/{id}", s.deleteShare)
+	// Public share links (M25): no login, a frozen scrubbed snapshot only.
+	mux.HandleFunc("GET /share/{token}", s.sharePage)
+	mux.HandleFunc("GET /share/{token}/{file}", s.shareFile)
+	api("GET /api/actions", s.actionList)
+	api("POST /api/actions", s.runAction)
+	mux.HandleFunc("GET /api/about", s.about)
+	mux.HandleFunc("POST /api/about/seen", s.aboutSeen)
+	api("GET /api/dns", s.dnsServers)
+	api("GET /api/home", s.home)
+	api("GET /api/home/icon/{key}", s.homeIcon)
+	api("PUT /api/home/tiles/{key}", s.putHomeTile)
+	api("DELETE /api/home/tiles/{key}", s.deleteHomeTile)
+	api("POST /api/home/links", s.addHomeLink)
+	api("PUT /api/home/order", s.putHomeOrder)
+	api("POST /api/home/refresh", s.refreshHome)
+	api("GET /api/settings", s.settings)
+	api("PUT /api/settings", s.putSettings)
+	api("GET /api/devices", s.devices)
+	api("GET /api/health", s.health)
+	api("GET /api/devices/{id}", s.device)
+	api("GET /api/events", s.events)
+	api("GET /api/collectors", s.collectors)
+	api("GET /api/stream", s.stream)
+	api("PUT /api/layout", s.saveLayout)
+	api("GET /api/devices/{id}/ports", s.ports)
+	api("GET /api/devices/{id}/faceplate.yaml", s.exportFaceplate)
+	api("PUT /api/devices/{id}", s.putDevice)
+	api("POST /api/devices", s.addDevice)
+	api("DELETE /api/devices/{id}", s.deleteDevice)
+	api("POST /api/links", s.addLink)
+	api("DELETE /api/links/{id}", s.deleteLink)
+	api("GET /api/suggestions", s.suggestionList)
+	api("POST /api/suggestions/{id}/accept", s.acceptSuggestion)
+	api("POST /api/suggestions/{id}/dismiss", s.dismissSuggestion(false))
+	api("POST /api/suggestions/{id}/restore", s.dismissSuggestion(true))
+	api("GET /api/racks", s.rackList)
+	api("POST /api/racks", s.addRack)
+	api("PUT /api/racks/{id}", s.putRack)
+	api("DELETE /api/racks/{id}", s.deleteRack)
+	api("POST /api/rack-items", s.addRackItem)
+	api("PUT /api/rack-items/{id}", s.putRackItem)
+	api("DELETE /api/rack-items/{id}", s.deleteRackItem)
+	api("POST /api/rack-cables", s.addRackCable)
+	api("PUT /api/rack-cables/{id}", s.putRackCable)
+	api("DELETE /api/rack-cables/{id}", s.deleteRackCable)
+	api("POST /api/rack-routes", s.addRackRoute)
+	api("DELETE /api/rack-routes/{link}", s.deleteRackRoute)
+	api("GET /api/floors", s.floorList)
+	api("POST /api/floors", s.addFloor)
+	api("PUT /api/floors/{id}", s.putFloor)
+	api("DELETE /api/floors/{id}", s.deleteFloor)
+	api("POST /api/floors/{id}/scale", s.scaleFloor)
+	api("GET /api/floors/{id}/image", s.floorImage)
+	api("PUT /api/floors/{id}/image", s.putFloorImage)
+	api("DELETE /api/floors/{id}/image", s.deleteFloorImage)
+	api("POST /api/floor-items", s.addFloorItem)
+	api("PUT /api/floor-items/{id}", s.putFloorItem)
+	api("DELETE /api/floor-items/{id}", s.deleteFloorItem)
+	api("PUT /api/floor-items/{id}/ports/{port}", s.putJackPort)
+	api("GET /api/bmcs", s.bmcList)
+	api("PUT /api/bmcs/{device}", s.putBMC)
+	api("DELETE /api/bmcs/{device}", s.deleteBMC)
+	api("GET /api/faceplates", s.faceplateList)
+	api("GET /api/catalog/search", s.catalogSearch)
+	api("GET /api/services", s.services)
+	api("GET /api/services/{id}", s.service)
+	api("PUT /api/services/{id}", s.putService)
+	api("DELETE /api/services/{id}", s.deleteService)
+	api("GET /api/alerts", s.alerts)
+	api("GET /api/alerts/{id}", s.alertByID)
+	api("POST /api/alerts/test", s.alertTest)
+	api("GET /api/media", s.media)
+	api("GET /api/media/apps", s.mediaApps)
+	api("POST /api/media/apps", s.addMediaApp)
+	api("PUT /api/media/apps/{name}", s.putMediaApp)
+	api("DELETE /api/media/apps/{name}", s.deleteMediaApp)
+	api("POST /api/media/test", s.testMediaApp)
+	api("GET /api/media/suggestions", s.mediaSuggestions)
+	api("GET /api/sources", s.sourceList)
+	api("POST /api/sources", s.addSource)
+	api("PUT /api/sources/{name}", s.putSource)
+	api("DELETE /api/sources/{name}", s.deleteSource)
+	api("POST /api/sources/test", s.testSource)
+	api("PUT /api/alerts/targets/{name}", s.putTarget)
+	api("DELETE /api/alerts/targets/{name}", s.deleteTarget)
+	api("PUT /api/alerts/rules/{name}", s.putRule)
+	api("DELETE /api/alerts/rules/{name}", s.deleteRule)
+	mux.HandleFunc("POST /api/scan", s.scan)
+	mux.HandleFunc("GET /api/logs", s.logList)
+	mux.HandleFunc("GET /api/logs/summary", s.logSummary)
+	mux.HandleFunc("GET /api/logs/export", s.logExport)
+	mux.HandleFunc("GET /api/logs/setup", s.logSetupInfo)
+	mux.HandleFunc("GET /api/logs/{id}", s.logByID)
+
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "not found")
+	})
+	// Registered without a method: "GET /" would conflict with "/api/" (neither is
+	// more specific), so the UI handler checks the method itself.
+	mux.Handle("/", d.ui())
+
+	// Cross-origin POST/PUT (CSRF) is refused before auth runs; the session
+	// cookie is also SameSite=Strict.
+	csrf := http.NewCrossOriginProtection()
+	return withLogging(d.Log, withSecurityHeaders(csrf.Handler(s.auth.middleware(s.auth.auditWrites(mux)))))
+}
+
+func (d Deps) healthz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	status, code, dbState := "ok", http.StatusOK, "ok"
+	if err := d.Store.Ping(ctx); err != nil {
+		d.Log.Warn("healthz: database ping failed", "err", err)
+		status, code, dbState = "degraded", http.StatusServiceUnavailable, "error"
+	}
+	writeJSON(w, code, map[string]any{
+		"status":   status,
+		"database": dbState,
+		"build":    d.Build,
+	})
+}
+
+// ui serves static files from the embedded build, falling back to index.html
+// for client-side routes (SPA). Missing assets with an extension are a real 404.
+func (d Deps) ui() http.Handler {
+	index, err := fs.ReadFile(d.Web, "index.html")
+	if err != nil {
+		index = []byte(fallbackPage)
+	}
+	files := http.FileServerFS(d.Web)
+
+	serveIndex := func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(index)
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		if name == "" || name == "index.html" {
+			serveIndex(w)
+			return
+		}
+		if fi, err := fs.Stat(d.Web, name); err == nil && !fi.IsDir() && !strings.HasPrefix(path.Base(name), ".") {
+			files.ServeHTTP(w, r)
+			return
+		}
+		if path.Ext(name) != "" {
+			http.NotFound(w, r)
+			return
+		}
+		serveIndex(w)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+func withSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		// React Flow positions nodes with inline styles, hence 'unsafe-inline' for styles only.
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
+			"img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusRecorder) WriteHeader(code int) {
+	s.status = code
+	s.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap lets http.ResponseController reach Flush on the underlying writer (SSE in M3).
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+func withLogging(log *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		log.Debug("http", "method", r.Method, "path", r.URL.Path, "status", rec.status,
+			"took", time.Since(start).Round(time.Microsecond))
+	})
+}

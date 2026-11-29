@@ -1,0 +1,8 @@
+{
+  "meta": {"rc": "ok"},
+  "data": [
+    {"_id": "60000000000000000000b001", "name": "lab-wifi", "enabled": true, "security": "wpapsk", "wpa_mode": "wpa2",
+     "x_passphrase": "correct-horse-battery", "networkconf_id": "60000000000000000000a001", "group_rekey": 3600},
+    {"_id": "60000000000000000000b002", "name": "guest-wifi", "enabled": true, "security": "open", "is_guest": true}
+  ]
+}

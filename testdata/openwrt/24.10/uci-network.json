@@ -1,0 +1,53 @@
+{
+  "values": {
+    "cfg030f15": {
+      ".type": "device",
+      ".index": 2,
+      "name": "dev-168"
+    },
+    "globals": {
+      ".type": "globals",
+      ".index": 1
+    },
+    "lan": {
+      ".type": "interface",
+      ".index": 4,
+      "proto": [
+        "static"
+      ],
+      "device": [
+        "eth0"
+      ]
+    },
+    "loopback": {
+      ".type": "interface",
+      ".index": 0,
+      "proto": [
+        "static"
+      ],
+      "device": [
+        "lo"
+      ]
+    },
+    "tun0": {
+      ".type": "interface",
+      ".index": 5,
+      "proto": [
+        "dhcp"
+      ],
+      "device": [
+        "tun0"
+      ]
+    },
+    "wan": {
+      ".type": "interface",
+      ".index": 3,
+      "proto": [
+        "dhcp"
+      ],
+      "device": [
+        "eth1"
+      ]
+    }
+  }
+}

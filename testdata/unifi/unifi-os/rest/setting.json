@@ -1,0 +1,123 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "key": "connectivity"
+    },
+    {
+      "key": "element_adopt"
+    },
+    {
+      "key": "guest_access"
+    },
+    {
+      "key": "ntp"
+    },
+    {
+      "key": "mgmt"
+    },
+    {
+      "key": "dpi"
+    },
+    {
+      "key": "lcm"
+    },
+    {
+      "key": "usg",
+      "upnp_enabled": false,
+      "upnp_nat_pmp_enabled": true
+    },
+    {
+      "key": "ugw"
+    },
+    {
+      "key": "rsyslogd"
+    },
+    {
+      "key": "dashboard"
+    },
+    {
+      "key": "global_switch"
+    },
+    {
+      "key": "teleport"
+    },
+    {
+      "key": "magic_site_to_site_vpn"
+    },
+    {
+      "key": "radio_ai"
+    },
+    {
+      "key": "ips"
+    },
+    {
+      "key": "doh"
+    },
+    {
+      "key": "ether_lighting"
+    },
+    {
+      "key": "peer_to_peer"
+    },
+    {
+      "key": "global_nat"
+    },
+    {
+      "key": "netflow"
+    },
+    {
+      "key": "traffic_flow"
+    },
+    {
+      "key": "network_optimization"
+    },
+    {
+      "key": "country"
+    },
+    {
+      "key": "locale"
+    },
+    {
+      "key": "openvpn"
+    },
+    {
+      "key": "auto_speedtest"
+    },
+    {
+      "key": "igmp_snooping"
+    },
+    {
+      "key": "ips_suppression"
+    },
+    {
+      "key": "usg_geo"
+    },
+    {
+      "key": "global_network"
+    },
+    {
+      "key": "device_supervision"
+    },
+    {
+      "key": "radius"
+    },
+    {
+      "key": "ipsec"
+    },
+    {
+      "key": "snmp"
+    },
+    {
+      "key": "test_and_commit"
+    },
+    {
+      "key": "mdns"
+    },
+    {
+      "key": "ssl_inspection"
+    }
+  ]
+}

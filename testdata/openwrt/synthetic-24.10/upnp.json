@@ -1,0 +1,4 @@
+{"rules": [
+ {"num": "1", "proto": "UDP", "extport": 3074, "intaddr": "10.0.50.40", "intport": 3074, "expires": 3600, "descr": "game console", "host_hint": "console-01"},
+ {"num": "2", "proto": "TCP", "extport": "32401", "intaddr": "10.0.50.12", "intport": "32400", "expires": 0, "descr": "Plex Media Server"}
+]}

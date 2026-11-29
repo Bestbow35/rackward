@@ -1,0 +1,10 @@
+{
+ "ID": "FAKE0001-0000-0000-0000-000000000003",
+ "Name": "docker-02",
+ "OperatingSystem": "Debian GNU/Linux 12 (bookworm)",
+ "OSType": "linux",
+ "Architecture": "aarch64",
+ "ServerVersion": "27.5.1",
+ "NCPU": 4,
+ "MemTotal": 8201000000
+}

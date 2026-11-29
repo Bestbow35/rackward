@@ -1,0 +1,27 @@
+# internal/scheduler — M2 (collectors), M5 (checks)
+**Collector loop** (`Scheduler`, `schedule.collectors`, 5 m): one cycle = run all collectors in
+parallel (each under `collector_timeout`, panics recovered) → correlate → load stored state → diff →
+`store.SaveCycle` (state + events + `collector_run`, one tx) → `Publish(events)` + `Done(cycle)`
+(SSE `/api/stream`, M3). Cycles never overlap; `Trigger()` queues one extra cycle (`POST /api/scan`).
+A cycle cut short by shutdown is discarded, not half-recorded. With `Sources` set (serve, `rackward
+cycle`), the collectors come from the sources catalog every cycle (decision 0015), so sources added in the UI
+apply without a restart. `rackward cycle` runs one by hand.
+
+**Check loop** (`CheckLoop`, M5, decision 0011): every `Tick` (5 s) run the checks that are due
+(`checks.Due`: interval, or `retry` while failing), up to 16 at once. Then one
+`store.SaveCheckResults` per round (results + check state + hourly rollups + `service_down/up`
+events) → `Publish(events)` + `Done(round)` (SSE `checks`). Disabled checks and checks of gone
+devices are set `paused`. Every 30 s a discovery pass (`Discover`, in the background, one at a time)
+syncs `services.manual` and probes guests that are new, changed IPs/hints, or weren't probed for
+`rescan`. Hourly: retention (`PruneChecks`). `rackward checks` runs a discovery pass + one round by
+hand. `Recheck(ids)` makes checks due on the next tick (the alert loop's fresh look, M6).
+`RunCheck` (nil = `checks.Run`) and `Discoverer` (a `Prober`: `*checks.Discoverer`, nil = off) are
+swappable: the demo lab (M9) answers both without touching the network.
+
+**Health** (M7, decision 0016) rides on the collector cycle: a collector whose last health read is
+`HealthEvery` (`schedule.health`) old, less up to 30 s slack, gets a ctx marked with
+`collector.WithHealth`; 0 = every cycle (`rackward cycle`). Each snapshot's items are graded with
+`health.Grade(HealthRules)` before correlation.
+
+**Alerts** (M6): `serve` feeds both loops' saved events to `alert.Loop.Events`, cycles to `CycleDone`, check
+rounds to `ChecksDone`; the alert loop calls back `Trigger` and `Recheck` (decision 0013).

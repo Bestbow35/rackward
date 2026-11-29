@@ -1,0 +1,6 @@
+[
+  {".id": "*1", "dst-address": "0.0.0.0/0", "gateway": "10.0.0.1", "distance": "1", "routing-table": "main", "active": "true",
+   "dynamic": "false", "disabled": "false", "static": "true", "immediate-gw": "10.0.0.1%bridge", "inactive": "false"},
+  {".id": "*80000001", "dst-address": "10.0.0.0/24", "gateway": "bridge", "distance": "0", "routing-table": "main",
+   "active": "true", "dynamic": "true", "connect": "true", "disabled": "false", "inactive": "false"}
+]

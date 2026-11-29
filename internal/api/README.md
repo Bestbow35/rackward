@@ -1,0 +1,160 @@
+# internal/api — M0 (/healthz), M3 (REST + SSE + login), M4 (ports), M5 (services), M6 (alerts), M6b (media), M7 (health), M8 (manual), racks, M10 (start page)
+Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serves the embedded
+`web/dist` for every non-API path (SPA fallback to index.html). Decision 0009 has the reasoning.
+
+- **Reads only**, through `Data` (the store). The writes are map positions (`PUT /api/layout` → `store.SaveLayout`),
+  faceplate overrides (`PUT /api/devices/{id}` → `store.SaveFaceplateOverride`) and check edits
+  (`PUT /api/services/{id}` → `store.EditCheck`). Discovery data is written only by the scheduler.
+- Endpoints: `GET /api/topology | /api/devices | /api/devices/{id} | /api/events | /api/collectors |
+  /api/stream`, `PUT /api/layout`, `POST /api/scan`; `GET /api/session`, `POST /api/login | /api/logout`.
+  M4 (`ports.go`, decision 0010): `GET /api/devices/{id}/ports` (faceplate + every interface with its links;
+  bond members also list the bond's links), `GET /api/devices/{id}/faceplate.yaml` (export),
+  `PUT /api/devices/{id}` (`{"faceplate": {model, layout} | null}` only), `GET /api/faceplates`,
+  `GET /api/catalog/search?q=&vendor=`. Only the ports page and PUT may trigger the online catalog fetch.
+  Response shapes are the DTOs in `inventory.go`. Change them together with `web/src/api.ts`.
+  A link end's `label` is the port as people know it, and empty exactly when the port isn't known (a client
+  seen in a MAC table, a cable added by hand without a port); it is never a placeholder like "?".
+  Lists are sent as `[]`, never `null` (e.g. `GET /api/alerts` `targets` with no target set up).
+- First run (decision 0027): in `password` mode without a config hash, `GET /api/session` says `"setup": true`
+  until `POST /api/setup {username, password, confirm}` (open, works once; logs that browser in) creates the
+  account (`AccountStore`: `admin_account`). `POST /api/login {username, password}` (the config's hash is user
+  `admin`, empty username accepted). `POST /api/account/password {current, password?, confirm?, username?}`
+  (app accounts only; a new password ends every other session). `/api/session` adds `account: app|config`.
+- Auth (`auth.go`): `password` (bcrypt + in-memory session cookie, login rate limit) | `proxy`
+  (trusted header from trusted addresses only) | `none`. An unknown mode locks `/api`. Everything under
+  `/api/` except session/login/logout needs a user. Cross-origin writes are refused
+  (`http.CrossOriginProtection`), and the UI gets a strict CSP. `AuthConfig.Demo` (M9, `serve --demo`) adds
+  `"demo": true` to `/api/session` (the map shows a badge) and makes `/api/sources` say the sources are built in.
+- Map rules (`onMap`): non-guest devices except clients, plus clients with a cable. Guests are counted on
+  their host. Link speed = the slower end (a bond = the sum of its up members).
+- SSE (`stream.go`): `hello`, `events` (id = last event ID; `Last-Event-ID` replays missed ones),
+  `cycle` after every cycle. Slow clients are dropped (they reconnect). Every DB call has a 10 s deadline.
+- Services (M5, `services.go`, decision 0011): `GET /api/services?window=24h|7d|30d&device=&status=` (status,
+  last result, uptime % for all three windows, bars for the chosen one; a window without results is `null`),
+  `GET /api/services/{id}` (+ the newest 60 raw results), `DELETE /api/services/{id}` (discovered only; 409 for config
+  services; decision 0011 amendment), `PUT /api/services/{id}` (`enabled`, or check edits
+  → the check becomes manual; `reset` hands it back; manual-config services: only `enabled`, else 409).
+  `GET /api/devices/{id}` lists the services of the device and of its guests. SSE adds a `checks` message
+  after every check round.
+- Alerts (M6, `alerts.go`, decision 0013): `GET /api/alerts?limit=&before=&open=1` (incidents with their alerts
+  and messages, the rules, targets as name + service only, recent test sends), `GET /api/alerts/{id}`,
+  `POST /api/alerts/test {"target"}` (one at a time; 502 with the redacted error if the send fails). SSE adds
+  an `alerts` message whenever alert state changes.
+- Media (M6b, `media.go`): `GET /api/media` (stages with role, health, issues, stats, device/service, requests
+  waiting there; edges; requests with stage, stuck/blocked, progress, stage history). SSE `media` after every round.
+- Media setup (decision 0014, `media.go`): `GET /api/media/apps` (config + UI apps, `key_set`, never a key),
+  `POST /api/media/apps`, `PUT|DELETE /api/media/apps/{name}` (config apps: 409), `POST /api/media/test` (one
+  read, version or error; one at a time), `GET /api/media/suggestions` (each `{kind, url, device, version,
+  name, also_at?}`; `also_at`: the same app through another host's port forward, decision 0020). Keys are
+  accepted in request bodies only.
+- Health (M7, `health.go`): `GET /api/health?status=&kind=&device=` (items worst first, then pools, disks,
+  storage, backups; `counts` over the device/kind filter). `GET /api/devices/{id}` adds `health` +
+  `health_badge`; `/api/topology` nodes carry `health` (worst status + counts). Live: the `cycle` message.
+- Sources (decision 0015, `sources.go`): `GET /api/sources` (every source + last run + addable kinds with their
+  fields; secrets only as "set"), `POST /api/sources`, `PUT|DELETE /api/sources/{name}` (config sources: 409),
+  `POST /api/sources/test` (one collection; one at a time). `/api/collectors` lists the live catalog.
+  Targets: `PUT|DELETE /api/alerts/targets/{name}` (`{"url"}`, sealed, never returned; DELETE 409 while an app
+  rule sends there); `POST /api/alerts/test` also takes `{"url"}` to test before saving. `GET /api/sources` adds
+  `categories`, and each kind its `category`, `adds` and step-by-step `guide` (decision 0027).
+  Rules (0027): `PUT|DELETE /api/alerts/rules/{name}` (`{kinds, notify, device?, service?, cooldown_s, immediate}`;
+  config rules 409); `GET /api/alerts` lists config + app rules with `from` and `rules_editable`.
+- Manual (M8, `manual.go`, decision 0017): `POST /api/devices` (`{name, kind, vendor, model, mgmt_ip, ports}`),
+  `PUT /api/devices/{id}` `{"manual": {…}}` (devices added by hand only; `faceplate` and `manual` are sent
+  separately), `DELETE /api/devices/{id}`, `POST /api/links` (`{a: {device_id, interface}, b: …}`, interface
+  optional), `DELETE /api/links/{id}`. Discovered things answer 409. `GET /api/suggestions[?all=1]`,
+  `POST /api/suggestions/{id}/accept` (`{name}` optional) | `/dismiss` | `/restore`. Each manual write queues a cycle.
+- Racks (`racks.go`, decision 0019): `GET /api/racks` (`{racks: [{id, name, units, width, items}], kinds, widths,
+  max_units}`), `POST /api/racks` / `PUT /api/racks/{id}` (`{name, units, width}`, width 19 or 10, default 19),
+  `DELETE /api/racks/{id}`, `POST /api/rack-items` and `PUT /api/rack-items/{id}` (`{rack_id, kind, device_id?, label,
+  model, preset, ports, position, height}`; PUT replaces every field), `DELETE /api/rack-items/{id}`. Overlaps, a device
+  linked twice and shrinking below what is mounted answer 409, out-of-range 400. No cycle is queued.
+  Cables: `GET /api/racks` adds `cables`, `colors`, `media`; `POST /api/rack-cables` (`{a_item, a_port, b_item?, b_port?,
+  exit?, color, label, media, speed_mbps, link_id}`; no b_item = leaves the rack, exit required; a port takes one cable
+  → else 409), `PUT /api/rack-cables/{id}` (`{color, label, media, speed_mbps, exit, a_port?, b_port?, b_item? |
+  leaves?}`: replug an end, move the far end to any item's port, or make it leave the rack), `DELETE`.
+  Management controllers (`bmc.go`): `GET /api/bmcs`, `PUT /api/bmcs/{device}` (`{host_device_id}` or
+  `{host_item_id}`), `DELETE /api/bmcs/{device}`. `/api/topology` nodes and `/api/devices/{id}` carry `bmc` (on a
+  host: its controller's id, name, IP, status) and `bmc_of` (on a controller: its host, a device or a rack item). Routes: `POST /api/rack-routes` (`{cables: [...]}`, all or none), `DELETE /api/rack-routes/{link}`.
+  `GET /api/faceplates` rows carry `height_u` so the UI can suggest a device's height.
+- Logs (`logs.go`, `audit.go`, decision 0021): `GET /api/logs?range=|from=&to=&category=&severity=&device=&origin=&source=
+  &actor=&remote=&host=&outcome=&q=&before=&after_id=&limit=` (entries with `device_name`, `next` cursor `<unix ms>.<id>`),
+  `GET /api/logs/summary` (same filters; `bucket_s` picked for ≤ 120 bars), `GET /api/logs/export?format=csv|json`
+  (≤ 50,000, attachment, formula cells prefixed with `'`), `GET /api/logs/setup` (`Deps.LogSetup` + syslog senders),
+  `GET /api/logs/{id}`. SSE `logs` (`{entries, more}`, no SSE id). `Deps.Audit` receives the audit trail: password
+  sign-ins / failures / rate limits and sign-outs (`auth.signIn`), a proxy user's first request per address per 12 h,
+  and every API write after it's answered (`auth.auditWrites`, between auth and the mux so `r.Pattern` and path values
+  are known), named by `auditActions`. Bodies are never recorded; writes that make an event are skipped.
+- Start page (M10, `home.go`, decision 0024): `GET /api/home` (`{tiles, categories, default_page, identify, summary}`;
+  tiles from `home.Build` over HTTP services, `Deps.Home.Sources` and the stored reads and choices; sources' status
+  from their last run), `GET /api/home/icon/{key}` (an app's own icon; re-checked with `home.ImageType`, served with
+  `Content-Security-Policy: default-src 'none'; sandbox` so an SVG can't run scripts), `PUT /api/home/tiles/{key}`
+  (`{name, category, hidden: bool|null, pinned, url}`; `url` only for `link:` keys; other keys must be `service:` or
+  `source:`), `DELETE /api/home/tiles/{key}` (removes a link, resets any other tile), `POST /api/home/links`,
+  `PUT /api/home/order` (`{keys}`: every tile in its new order), `POST /api/home/refresh` (503 when
+  `services.identify` is off), `GET|PUT /api/settings` (`{default_page: "map"|"home"}`). SSE `home` after every
+  edit and whenever the home loop's reads change a tile.
+- Domains (M11, `routes.go`, decision 0025): `GET /api/routes` (`{routes}`: each name with its proxy, backend, the
+  `cert` its proxy serves (status, issuer, expiry, days left, trusted) and `chain`: domain → proxy | tunnel → service |
+  backend → guest → host → port steps with device / service IDs and statuses). `/api/home` tiles open on a service's
+  proxied name (enabled, HTTPS first, no path). `GET /api/health` items carry `not_after` for certificates.
+- Updates (M19, `updates.go`, decision 0034): `GET /api/updates` (items from `updates.Assess` with device and host
+  names, summary, the switches, online lookups' last time and errors, the latest `version_changed` events),
+  `PUT /api/updates/settings` (`{online?, rackward_releases?}`; stored in `setting`, triggers a lookup round),
+  `POST /api/updates/check` (503 without a lookup loop: demo), `GET /api/devices/{id}/versions` (its items + its
+  `version_changed` history). Live: the `updates` stream message after a lookup round.
+- Configs (M20, `configs.go`): `GET /api/configs[?device=]` (each config with its device's name, sorted by it; the
+  latest `config_changed` events), `GET /api/configs/versions?key=`, `GET /api/configs/diff?key=&to=[&from=]
+  [&context=N|all]` (from omitted = the version before to; `from=` empty = the whole of to; rows side by side,
+  unchanged runs collapsed to `skip`), `GET /api/configs/text?key=&hash=[&download=1]` (text/plain or XML;
+  `download` names the file after the device, config and time). A hash must belong to the key.
+- About (M19): `GET /api/about` (version, commit, date, schema, release build?, the changelog's sections, the last
+  upgrade's copy record without its path, Rackward's newest release when its check is on, What's new between the
+  version seen last and this one — the first sight of a release only records it), `POST /api/about/seen`.
+- Power (M21, `power.go`, decision 0036): `GET /api/power` (`internal/power.Assess` over the state, feeds, racks,
+  rollups and settings, plus what can be put on a feed), `PUT /api/power/settings` (price, currency, rated watts per
+  UPS), `PUT /api/power/feeds` (what one UPS / PDU / plug powers). Both writes are audited.
+- Notes, blast radius, DR doc (M22, `notes.go`, decision 0037): `GET /api/notes?q=&subject=&lab=1&kind=&device=`
+  (`device=` = the device's notes and its services'; adds `credentials` and `max_attachment`; each note its subject's
+  name, `subject_gone`, a search `snippet`, `secret_warning`), `POST /api/notes`, `GET|PUT|DELETE /api/notes/{id}` (PUT
+  with `version` → 409 if someone saved since), `GET /api/notes/{id}/versions[/{v}]`, `POST /api/notes/{id}/attachments`
+  (multipart `file`, ≤ 25 MB), `GET /api/attachments/{id}[?inline=1]` (always `Content-Disposition`, sandbox CSP,
+  `nosniff`; only PDFs and raster images whose bytes agree may be inline, else `application/octet-stream`),
+  `DELETE /api/attachments/{id}`, `PUT /api/credentials/{subject} {location}` (400 if it looks like a secret; empty
+  clears), `GET /api/impact?subject=device:<id>|service:<id>` (`alert.Impact` + the domains that go dark),
+  `GET /api/dr` (Markdown + gaps + counts), `GET /api/dr.md`, `GET /api/dr.pdf`. Writes are in the audit log.
+- Floor plans (M23, `floors.go`, decision 0038): `GET /api/floors` (floors with their drawing and items, every wall
+  jack port's `floorplan.Trace`, every floor's `floorplan.Coverage`, plus kinds, icons, materials, wall losses, levels),
+  `POST /api/floors`, `PUT /api/floors/{id}` (name, size, optional drawing; body up to 2 MB), `DELETE /api/floors/{id}`,
+  `POST /api/floors/{id}/scale {factor}`, `GET|PUT|DELETE /api/floors/{id}/image` (PUT: the raw bytes, PNG / JPEG /
+  GIF / WebP by content, ≤ 10 MB; GET checks the bytes again, sandbox CSP, ETag), `POST /api/floor-items`,
+  `PUT|DELETE /api/floor-items/{id}`, `PUT /api/floor-items/{id}/ports/{port}` (`store.JackWire` → the port's trace).
+  `GET /api/devices/{id}/ports` adds each port's `jacks` (`floorplan.JacksAt`). Writes are in the audit log.
+- Assets and labels (M24, `assets.go`, `labels.go`, decision 0039): `GET /api/assets` (`assets.View` + currency + today:
+  items with warranty / end-of-life states, totals, warranties soonest first, locations, bins, untracked devices),
+  `POST /api/assets`, `PUT|DELETE /api/assets/{id}`, `PUT /api/assets/settings {currency, warranty_window_days}` (the
+  currency is the Power page's `power.currency`). Each write calls `AssetsSetup.Changed` (the warranty watch looks again).
+  `GET /api/labels/options` (sizes, sheets, `server.base_url`, devices, cables = links except bond-level ones (a bond at one end and no
+  physical port at either; an end known only as a bond names the device alone) + rack
+  cables that carry no link, physical ports per device with what's plugged in), `POST /api/labels` (the layout, for the
+  preview) and `POST /api/labels.pdf` (`LabelRequest`: size or custom w × h, sheet, qr mode, base, devices, cables,
+  `<device>|<iface>` ports; not in the audit log: nothing changes). The QR base is `server.base_url`, else the browser's
+  http(s) origin. `GET /d/{id}[?p=<iface>]` (no login: it reveals nothing) redirects to `/#/device/<id>[/<iface>]`: the
+  short link a label's QR code holds; IDs with `/`, `\`, spaces or over 128 bytes are a 404, so it never leaves the app.
+- Showcase (M25, `showcase.go`, decision 0041): `GET /api/showcase` (sharing on?, racks, the card's stats + summary, share
+  links with `path`, `items`, views, expiry), `GET /api/showcase/image?what=map|card|rack:<id>&scrub=&names=hidden&models=
+  &addresses=&theme=dark&title=[&download=1]` (`internal/showcase` SVG; sandbox CSP; scrubbed by default and then checked by
+  `showcase.Guard` against `labSecrets` (every name, hostname, IP, MAC, serial, rack / asset label, domain in the store):
+  a hit is a 422 with `leaks`), `PUT /api/showcase/settings {sharing}` (setting `showcase.sharing`, off by default),
+  `POST /api/shares {items, title, hide_names, models, addresses, dark, expires_days: 0|1|7|30}` (409 while sharing is off;
+  `scrub: false` is a 400; draws and guards once, title included, and stores the frozen SVGs), `POST /api/shares/{id}/refresh`,
+  `DELETE /api/shares/{id}` (revoke: the row is gone). Public, no login: `GET /share/{token}` (the stored page, CSP
+  `default-src 'none'` + the style's hash, `noindex`, `no-store`, no cookie; counts a view) and `GET /share/{token}/{n}.svg`.
+  Off, unknown, revoked or expired: the same plain 404. Writes are in the audit log. The map image uses `buildTopology`,
+  the same nodes and links as `GET /api/topology`.
+- Actions (M26, `actions.go`, decisions 0023, 0042): `GET /api/actions?subject=device:<id>|app:<name>|rackward`
+  (`{actions: [{kind, verb, arg, label, target, via, detail, dangerous, affects}]}`; empty unless `Deps.Actions` is
+  enabled **and** `server.auth` is password or proxy), `POST /api/actions {subject, kind, verb, arg, confirm}`. The
+  offer is decided again; a dangerous one needs `confirm` = `target` (400); one at a time per subject (409); not
+  offered (409); off (403); the system's failure (502). Runs on a context the browser can't cancel; a success
+  triggers a scan. Each attempt writes exactly one log entry (`action_<kind>`, category config, actor, address,
+  device, outcome; empty outcome = accepted, end not seen); the generic audit entry is skipped.

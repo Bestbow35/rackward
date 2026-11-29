@@ -1,0 +1,4 @@
+[
+  {"_id": "60000000000000000000c001", "name": "Allow LAN to NAS", "enabled": true, "action": "ALLOW", "index": 10000,
+   "source": {"zone_id": "lan"}, "destination": {"zone_id": "lan", "ips": ["10.0.0.20"]}, "hits": 1532, "last_hit": 1764000000}
+]

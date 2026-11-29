@@ -1,0 +1,576 @@
+// Command rackward discovers a homelab and charts its physical topology.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+
+	rackward "github.com/Bestbow35/rackward"
+	"github.com/Bestbow35/rackward/internal/actions"
+	"github.com/Bestbow35/rackward/internal/api"
+	"github.com/Bestbow35/rackward/internal/assets"
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/demo"
+	"github.com/Bestbow35/rackward/internal/feeds"
+	"github.com/Bestbow35/rackward/internal/home"
+	"github.com/Bestbow35/rackward/internal/logs"
+	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/power"
+	"github.com/Bestbow35/rackward/internal/scheduler"
+	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/web"
+)
+
+// Set at build time via -ldflags "-X main.version=... -X main.commit=... -X main.date=...".
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
+
+const usage = `Usage: rackward <command> [flags]
+
+Commands:
+  serve     Run the server (web UI + API); 'serve --demo' runs a built-in fake lab
+  probe     Run one collector and print its normalized snapshot as JSON
+  links     Run every collector, correlate, and print the port-to-device table
+  cycle     Run one collection cycle into the database and print its events
+  checks    Discover services on guests, run every check once, print the results
+  events    Print recent events from the database
+  dr        Write the disaster-recovery document (Markdown, or -pdf) from the database
+  alerts    Alerts: 'alerts list' (incidents), 'alerts test <target>'
+  media     Read the media apps once and print what was read (JSON)
+  hash-password  Hash an admin password for server.admin_password_hash
+  reset-login    Remove the admin account made in the app (forgot the password)
+  check-config   Validate a config file the way serve reads it
+  catalog   Faceplate catalog: 'catalog info', 'catalog update'
+  rollback  Put back the version (and database) from before the last upgrade
+  version   Print version information
+  licenses  Print Rackward's license and those of the software built into it
+
+Run 'rackward <command> -h' for command flags.
+`
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	store.Version = version // recorded with a pre-upgrade copy of the database
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	switch args[0] {
+	case "serve":
+		return serve(ctx, args[1:], stderr)
+	case "--demo", "-demo", "demo":
+		return serve(ctx, append([]string{"-demo"}, args[1:]...), stderr)
+	case "probe":
+		return probe(ctx, args[1:], stdout, stderr)
+	case "links":
+		return links(ctx, args[1:], stdout, stderr)
+	case "cycle":
+		return cycle(ctx, args[1:], stdout, stderr)
+	case "events":
+		return events(ctx, args[1:], stdout, stderr)
+	case "dr":
+		return dr(ctx, args[1:], stdout, stderr)
+	case "checks":
+		return checksCmd(ctx, args[1:], stdout, stderr)
+	case "alerts":
+		return alertsCmd(ctx, args[1:], stdout, stderr)
+	case "media":
+		return mediaCmd(ctx, args[1:], stdout, stderr)
+	case "catalog":
+		return catalogCmd(ctx, args[1:], stdout, stderr)
+	case "check-config":
+		return checkConfig(args[1:], stdout, stderr)
+	case "hash-password":
+		return hashPassword(args[1:], os.Stdin, stdout, stderr)
+	case "reset-login":
+		return resetLogin(ctx, args[1:], stdout, stderr)
+	case "rollback":
+		return rollback(ctx, args[1:], os.Stdin, stdout, stderr)
+	case "version", "--version", "-v":
+		fmt.Fprintf(stdout, "rackward %s (built %s, database schema %d)\n", version, date, store.LatestSchema())
+		return 0
+	case "licenses":
+		fmt.Fprint(stdout, rackward.License, "\n", rackward.ThirdPartyNotices)
+		return 0
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usage)
+		return 0
+	default:
+		fmt.Fprintf(stderr, "rackward: unknown command %q\n\n%s", args[0], usage)
+		return 2
+	}
+}
+
+func serve(ctx context.Context, args []string, stderr io.Writer) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	configPath := fs.String("config", defaultConfigPath(), "path to config file (env RACKWARD_CONFIG)")
+	demoMode := fs.Bool("demo", false, "run a built-in fake lab: no config, no login, nothing on your network is contacted")
+	listen := fs.String("listen", "", "listen address (overrides server.listen; demo default 127.0.0.1:8080)")
+	dataDir := fs.String("data", "", "demo only: keep the demo database in this directory (default: a temporary one, removed on exit)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *demoMode {
+		return serveDemo(ctx, *listen, *dataDir, stderr)
+	}
+	if *dataDir != "" {
+		fmt.Fprintln(stderr, "rackward serve: -data is for -demo; set storage.path in the config")
+		return 2
+	}
+
+	res, err := config.Load(*configPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "rackward: %s: %v\n", *configPath, err)
+		return 1
+	}
+	cfg := res.Config
+	if *listen != "" {
+		cfg.Server.Listen = *listen
+	}
+	log := newLogger(cfg.Log, stderr)
+	for _, w := range res.Warnings {
+		log.Warn("config: " + w)
+	}
+
+	if err := runServer(ctx, cfg, nil, log); err != nil {
+		log.Error("server stopped", "err", err)
+		return 1
+	}
+	return 0
+}
+
+// serveDemo runs the server on the built-in fake lab (M9): its own config and
+// a throwaway database, no login, and no network access beyond the listener.
+func serveDemo(ctx context.Context, listen, dataDir string, stderr io.Writer) int {
+	dir := dataDir
+	if dir == "" {
+		tmp, err := os.MkdirTemp("", "rackward-demo-")
+		if err != nil {
+			fmt.Fprintf(stderr, "rackward demo: %v\n", err)
+			return 1
+		}
+		defer func() { _ = os.RemoveAll(tmp) }()
+		dir = tmp
+	} else if err := os.MkdirAll(dir, 0o750); err != nil {
+		fmt.Fprintf(stderr, "rackward demo: %v\n", err)
+		return 1
+	}
+	cfg, err := demo.Config(dir)
+	if err != nil {
+		fmt.Fprintf(stderr, "rackward demo: %v\n", err)
+		return 1
+	}
+	if listen != "" {
+		cfg.Server.Listen = listen
+	}
+	log := newLogger(cfg.Log, stderr)
+	log.Info("demo mode: a built-in fake lab; nothing on your network is contacted",
+		"data", dir, "script", demo.Period.String()+" loop")
+	if err := runServer(ctx, cfg, demo.New(nil), log); err != nil {
+		log.Error("server stopped", "err", err)
+		return 1
+	}
+	return 0
+}
+
+// runServer runs everything `serve` runs. With lab set (demo mode), the
+// collectors, service checks and discovery come from the fake lab instead of
+// the network, and sources can't be added in the UI.
+func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog.Logger) error {
+	log.Info("starting rackward", "version", version, "commit", commit, "demo", lab != nil)
+
+	st, err := store.Open(ctx, cfg.Storage.Path, log)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := st.Close(); err != nil {
+			log.Warn("closing database", "err", err)
+		}
+	}()
+
+	srcs, err := newSources(cfg, st, log)
+	if err != nil {
+		return err
+	}
+	broker := api.NewBroker()
+
+	// The log catalog (decision 0021). Its writer outlives every loop that
+	// records into it and stops just before the database closes.
+	logWriter := &logs.Writer{Store: st, Log: log}
+	logWriter.Publish = func(es []model.LogEntry) { broker.PublishLogs(es, logWriter.Name) }
+	wctx, wcancel := context.WithCancel(context.WithoutCancel(ctx))
+	writerDone := make(chan struct{})
+	go func() {
+		defer close(writerDone)
+		logWriter.Run(wctx)
+	}()
+	defer func() {
+		logWriter.Record(systemEntry("rackward_stopped", "Rackward stopped"))
+		wcancel()
+		<-writerDone
+	}()
+	logWriter.Record(systemEntry("rackward_started", "Rackward "+version+" started"))
+	alerts, err := newAlertLoop(cfg, st, log)
+	if err != nil {
+		return err
+	}
+	if alerts.Box, err = loadBox(cfg); err != nil {
+		return err
+	}
+	if err := useMaskKey(cfg); err != nil {
+		return err
+	}
+	alerts.TargetStore, alerts.RuleStore = st, st
+	sched := newScheduler(cfg, st, nil, log)
+	sched.HealthEvery = cfg.Schedule.Health // disks, pools, storage, backups (M7)
+	sched.Sources = srcs.Collectors         // sources added in the UI apply on the next cycle (0015)
+	srcs.Changed = sched.Trigger
+	checkLoop := newCheckLoop(cfg, st, log)
+	var sourceSetup api.SourceSetup = srcs
+	var collectorList []api.CollectorInfo
+	if lab != nil {
+		sched.Collectors, sched.Sources, sourceSetup = lab.Collectors(), nil, nil
+		for _, c := range sched.Collectors {
+			collectorList = append(collectorList, api.CollectorInfo{Name: c.Name(), Kind: c.Kind()})
+		}
+		checkLoop.Discoverer, checkLoop.RunCheck = lab, lab.RunCheck
+	}
+	logLoop := newLogLoop(cfg, st, logWriter, log)
+	if cfg.Logs.ReadSourcesOn() {
+		logLoop.Sources = srcs.Collectors
+		if lab != nil {
+			labCollectors := sched.Collectors
+			logLoop.Sources = func(context.Context) ([]collector.Collector, error) { return labCollectors, nil }
+		}
+	}
+	// Saved events go to the live stream, the alert engine (M6) and the log (0021).
+	sched.Publish = func(evs []model.Event) { broker.PublishEvents(evs); alerts.Events(evs); logLoop.EventsSaved() }
+	// Assets (M24, decision 0039): warranties announced (warranty_ending) at
+	// start, hourly and soon after an asset is saved.
+	assetWatch := &assets.Watch{Store: st, Every: time.Hour, Publish: sched.Publish, Log: log}
+	var seedOnce sync.Once
+	sched.Done = func(c *scheduler.Cycle) {
+		if lab != nil {
+			seedOnce.Do(func() {
+				seedDemoPower(ctx, st, log)
+				if err := demo.SeedNotes(ctx, st, time.Now()); err != nil {
+					log.Warn("demo: notes", "err", err)
+				}
+				if err := demo.SeedFloor(ctx, st); err != nil {
+					log.Warn("demo: floor plan", "err", err)
+				}
+				if err := demo.SeedAssets(ctx, st, time.Now()); err != nil {
+					log.Warn("demo: assets", "err", err)
+				}
+				assetWatch.Trigger()
+			})
+		}
+		broker.PublishCycle(c)
+		alerts.CycleDone(c.Started)
+		logWriter.Refresh()
+		logLoop.CycleDone(c.Runs)
+	}
+	// The start page (M10, decision 0024): pages and icons of web services.
+	homeSet := api.HomeSetup{Identify: cfg.Services.IdentifyOn()}
+	if lab == nil {
+		homeSet.Sources = homeSources(srcs)
+	}
+	var homeLoop *home.Loop
+	if homeSet.Identify {
+		homeLoop = newHomeLoop(cfg, st, log)
+		homeLoop.Sources = homeSet.Sources
+		if lab != nil {
+			homeLoop.Reader = lab
+		}
+		homeLoop.Changed = broker.PublishHome
+		homeSet.Refresh = homeLoop.Refresh
+	}
+	checkLoop.Publish = sched.Publish
+	checkLoop.Done = func(r *scheduler.Round) {
+		broker.PublishChecks(r)
+		alerts.ChecksDone()
+		if homeLoop != nil {
+			homeLoop.Trigger() // a newly found service is named within seconds
+		}
+	}
+	alerts.Trigger, alerts.Recheck, alerts.Changed = sched.Trigger, checkLoop.Recheck, broker.PublishAlerts
+
+	schedDone := make(chan struct{})
+	go func() {
+		defer close(schedDone)
+		_ = sched.Run(ctx)
+	}()
+	defer func() { <-schedDone }() // let an in-flight cycle finish before the DB closes
+
+	checksDone := make(chan struct{})
+	go func() {
+		defer close(checksDone)
+		_ = checkLoop.Run(ctx)
+	}()
+	defer func() { <-checksDone }()
+
+	catalog, err := newCatalog(cfg, st, log)
+	if err != nil {
+		return err
+	}
+	mediaLoop := newMediaLoop(cfg, catalog, st, log)
+	mediaLoop.Publish = sched.Publish
+	mediaLoop.Done = func(m *store.MediaState) { broker.PublishMedia(m); alerts.ChecksDone() }
+	catalog.Changed = mediaLoop.Trigger
+	mediaDone := make(chan struct{})
+	go func() {
+		defer close(mediaDone)
+		_ = mediaLoop.Run(ctx)
+	}()
+	defer func() { <-mediaDone }()
+
+	if homeLoop != nil {
+		homeDone := make(chan struct{})
+		go func() {
+			defer close(homeDone)
+			_ = homeLoop.Run(ctx)
+		}()
+		defer func() { <-homeDone }()
+	}
+
+	logsDone := make(chan struct{})
+	go func() {
+		defer close(logsDone)
+		_ = logLoop.Run(ctx)
+	}()
+	defer func() { <-logsDone }()
+	syslogErr := startSyslog(ctx, cfg, lab != nil, logWriter, log)
+
+	alertsDone := make(chan struct{})
+	go func() {
+		defer close(alertsDone)
+		_ = alerts.Run(ctx)
+	}()
+	defer func() { <-alertsDone }()
+
+	// Updates (M19, decision 0034): online lookups only when switched on; none in the demo.
+	upSettings := &feeds.Settings{Store: st, OnlineDefault: cfg.Updates.Online, RackwardDefault: cfg.Updates.RackwardReleases}
+	upSet := api.UpdatesSetup{Store: st, Settings: upSettings, CVEs: cfg.Updates.CVEsOn(), Changelog: rackward.Changelog,
+		Schema: st.SchemaVersion(), DBPath: cfg.Storage.Path}
+	if lab == nil {
+		feedLoop := &feeds.Loop{Store: st, Settings: upSettings, CVEs: cfg.Updates.CVEsOn(), Every: cfg.Updates.Interval, Log: log,
+			Fetch: &feeds.Fetcher{GitHubToken: cfg.Updates.GitHubToken, NVDKey: cfg.Updates.NVDAPIKey}, Changed: broker.PublishUpdates}
+		upSet.Loop = feedLoop
+		feedsDone := make(chan struct{})
+		go func() {
+			defer close(feedsDone)
+			_ = feedLoop.Run(ctx)
+		}()
+		defer func() { <-feedsDone }()
+	} else {
+		upSettings.OnlineDefault, upSettings.RackwardDefault = false, false
+	}
+
+	// Power (M21, decision 0036): UPSes asked every power.watch; a change scans now.
+	powerSources := srcs.Collectors
+	if lab != nil {
+		labCollectors := sched.Collectors
+		powerSources = func(context.Context) ([]collector.Collector, error) { return labCollectors, nil }
+	}
+	powerSet := api.PowerSetup{PricePerKWh: cfg.Power.PricePerKWh, Currency: cfg.Power.Currency,
+		Sources: func(ctx context.Context) int { return countPowerSources(ctx, powerSources) }}
+	if every := cfg.Power.WatchEvery(); every > 0 {
+		watch := &power.Watch{Sources: powerSources, Every: every, Trigger: sched.Trigger, Log: log}
+		watchDone := make(chan struct{})
+		go func() {
+			defer close(watchDone)
+			_ = watch.Run(ctx)
+		}()
+		defer func() { <-watchDone }()
+	}
+
+	assetsDone := make(chan struct{})
+	go func() {
+		defer close(assetsDone)
+		_ = assetWatch.Run(ctx)
+	}()
+	defer func() { <-assetsDone }()
+
+	authCfg, err := apiAuth(cfg.Server)
+	if err != nil {
+		return err
+	}
+	authCfg.Demo = lab != nil
+	authCfg.Accounts = st
+	if api.SetupNeeded(ctx, authCfg) {
+		where := cfg.Server.BaseURL
+		if where == "" {
+			where = "http://" + cfg.Server.Listen
+		}
+		log.Warn("no admin account yet: open the web page and create it (the first visitor does)", "url", where)
+	}
+	fp, err := newResolver(cfg, st, log)
+	if err != nil {
+		return fmt.Errorf("faceplates: %w", err)
+	}
+	// Opt-in actions (M26, decision 0023): off unless config.yaml turns them
+	// on; never in the demo.
+	var runner api.ActionRunner
+	if lab == nil && cfg.Actions.Enabled {
+		runner = actions.New(cfg.Actions, actions.Options{Version: version, Log: log})
+		if cfg.Actions.Upgrade {
+			upgradeDone := make(chan struct{})
+			go func() {
+				defer close(upgradeDone)
+				watchUpgrade(ctx, actions.DefaultUpgradeFiles.Result, 15*time.Second, logWriter.Record)
+			}()
+			defer func() { <-upgradeDone }()
+		}
+	}
+	handler := api.New(api.Deps{
+		Log:     log,
+		Store:   st,
+		Data:    st,
+		Web:     web.Dist(),
+		Build:   api.BuildInfo{Version: version, Commit: commit, Date: date},
+		Auth:    authCfg,
+		Broker:  broker,
+		Trigger: sched.Trigger,
+
+		Collectors: collectorList,
+
+		Faceplates: fp,
+
+		Media:         catalog,
+		Sources:       sourceSetup,
+		Alerts:        alerts,
+		AlertSettings: api.AlertSettingsFrom(alerts.Rules, alerts.GroupWait, alerts.RecoveryWait),
+
+		Logs:     st,
+		LogSetup: logSetup(cfg, lab != nil, logLoop, syslogErr),
+		Audit:    logWriter.Record,
+
+		Home:    homeSet,
+		Health:  cfg.Health,
+		Updates: upSet,
+		Power:   powerSet,
+		Assets:  api.AssetsSetup{Changed: assetWatch.Trigger},
+		BaseURL: cfg.Server.BaseURL,
+		Actions: runner,
+	})
+	srv := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// No WriteTimeout: /api/stream (SSE) holds responses open.
+		BaseContext: func(net.Listener) context.Context { return ctx },
+		ErrorLog:    slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+	}
+
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", cfg.Server.Listen)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
+	}
+	log.Info("listening", "addr", ln.Addr().String(), "database", cfg.Storage.Path, "auth", cfg.Server.Auth)
+
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+
+	log.Info("shutting down")
+	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	if err := <-errc; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	log.Info("stopped")
+	return nil
+}
+
+// watchUpgrade logs what the upgrade helper said (install.sh
+// --allow-upgrades): it writes the result once the new version, or the old one
+// put back, is running.
+func watchUpgrade(ctx context.Context, path string, every time.Duration, record func(model.LogEntry)) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		if msg, ok, found := actions.UpgradeResult(path); found {
+			e := systemEntry("rackward_upgrade", msg)
+			e.Category = model.LogConfig
+			if ok {
+				e.Outcome = model.OutcomeSuccess
+			} else {
+				e.Severity, e.Outcome = model.SevError, model.OutcomeFailure
+			}
+			record(e)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// seedDemoPower says what the demo's UPS, PDU and plug power (M21), once,
+// on a demo database that has no feeds yet: as a user would on the Power page.
+func seedDemoPower(ctx context.Context, st *store.Store, log *slog.Logger) {
+	if err := demo.SeedPower(ctx, st); err != nil {
+		log.Warn("demo: power feeds", "err", err)
+	}
+}
+
+// countPowerSources counts the sources that can read power: UPSes (NUT,
+// SNMP), PDUs, plugs and server controllers.
+func countPowerSources(ctx context.Context, list func(context.Context) ([]collector.Collector, error)) int {
+	cs, err := list(ctx)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, c := range cs {
+		switch c.Kind() {
+		case "nut", "smartplug", "redfish", "snmp":
+			n++
+		}
+	}
+	return n
+}
+
+func newLogger(c config.Log, w io.Writer) *slog.Logger {
+	var level slog.Level
+	_ = level.UnmarshalText([]byte(c.Level)) // validated by config
+	opts := &slog.HandlerOptions{Level: level}
+	if c.Format == "json" {
+		return slog.New(slog.NewJSONHandler(w, opts))
+	}
+	return slog.New(slog.NewTextHandler(w, opts))
+}

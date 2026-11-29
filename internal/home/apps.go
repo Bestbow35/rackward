@@ -1,0 +1,398 @@
+package home
+
+import (
+	"regexp"
+	"strings"
+)
+
+// Categories group tiles on the start page, in this order.
+const (
+	CatMedia        = "Media"
+	CatDownloads    = "Downloads"
+	CatHome         = "Home & IoT"
+	CatFiles        = "Files & photos"
+	CatProductivity = "Productivity"
+	CatNetwork      = "Network"
+	CatInfra        = "Infrastructure"
+	CatMonitoring   = "Monitoring"
+	CatSecurity     = "Security"
+	CatDev          = "Development"
+	CatGames        = "Games"
+	CatOther        = "Other"
+)
+
+// Categories lists every category in display order.
+var Categories = []string{CatMedia, CatDownloads, CatHome, CatFiles, CatProductivity, CatNetwork, CatInfra,
+	CatMonitoring, CatSecurity, CatDev, CatGames, CatOther}
+
+// App is a fingerprint: how a common homelab app is recognised from what its
+// web page answers (decision 0024). Never from a port alone.
+type App struct {
+	Slug     string
+	Name     string
+	Category string
+	// Path is appended to the service's base URL to open the app (Plex: "/web").
+	Path string
+	// Hidden: a metrics endpoint, not something to open; hidden by default.
+	Hidden bool
+
+	Titles  []string // whole words in the page title, any case
+	Realms  []string // in a WWW-Authenticate realm, any case
+	Headers []string // "Name" (present) or "Name=value part" (any case)
+	Body    []string // exact substrings of the page
+	Names   []string // guest names (tokens) that mean this app; default the slug
+}
+
+// Apps are the fingerprints, most specific first within each kind of match.
+var Apps = []App{
+	// Infrastructure
+	{Slug: "proxmox-backup", Name: "Proxmox Backup Server", Category: CatInfra, Titles: []string{"Proxmox Backup Server"}, Names: []string{"pbs"}},
+	{Slug: "proxmox", Name: "Proxmox VE", Category: CatInfra, Titles: []string{"Proxmox Virtual Environment"}, Names: []string{"pve", "proxmox"}},
+	{Slug: "truenas", Name: "TrueNAS", Category: CatInfra, Titles: []string{"TrueNAS"}},
+	{Slug: "unraid", Name: "Unraid", Category: CatInfra, Body: []string{"/webGui/"}},
+	{Slug: "synology", Name: "Synology DSM", Category: CatInfra, Titles: []string{"Synology DiskStation", "Synology"}, Body: []string{"SYNO.SDS"}, Names: []string{"dsm"}},
+	{Slug: "qnap", Name: "QNAP QTS", Category: CatInfra, Titles: []string{"QTS", "QuTS hero"}},
+	{Slug: "openmediavault", Name: "openmediavault", Category: CatInfra, Titles: []string{"openmediavault"}, Names: []string{"omv"}},
+	{Slug: "xen-orchestra", Name: "Xen Orchestra", Category: CatInfra, Titles: []string{"Xen Orchestra"}, Names: []string{"xo"}},
+	{Slug: "esxi", Name: "VMware ESXi", Category: CatInfra, Titles: []string{"VMware ESXi", "ESXi"}},
+	{Slug: "portainer", Name: "Portainer", Category: CatInfra, Titles: []string{"Portainer"}},
+	{Slug: "dockge", Name: "Dockge", Category: CatInfra, Titles: []string{"Dockge"}},
+	{Slug: "komodo", Name: "Komodo", Category: CatInfra, Titles: []string{"Komodo"}},
+	{Slug: "rancher", Name: "Rancher", Category: CatInfra, Titles: []string{"Rancher"}},
+	{Slug: "cockpit", Name: "Cockpit", Category: CatInfra, Titles: []string{"Cockpit"}, Body: []string{"cockpit/static"}},
+	{Slug: "webmin", Name: "Webmin", Category: CatInfra, Titles: []string{"Webmin"}},
+	{Slug: "idrac", Name: "iDRAC", Category: CatInfra, Titles: []string{"iDRAC", "Integrated Dell Remote Access Controller"}},
+	{Slug: "ilo", Name: "iLO", Category: CatInfra, Titles: []string{"iLO"}},
+	{Slug: "guacamole", Name: "Guacamole", Category: CatInfra, Titles: []string{"Guacamole"}, Names: []string{"guac"}},
+	{Slug: "meshcentral", Name: "MeshCentral", Category: CatInfra, Titles: []string{"MeshCentral"}},
+	{Slug: "kasm", Name: "Kasm Workspaces", Category: CatInfra, Titles: []string{"Kasm Workspaces", "Kasm"}},
+	{Slug: "duplicati", Name: "Duplicati", Category: CatInfra, Titles: []string{"Duplicati"}},
+	{Slug: "kopia", Name: "Kopia", Category: CatInfra, Titles: []string{"Kopia", "KopiaUI"}},
+	{Slug: "urbackup", Name: "UrBackup", Category: CatInfra, Titles: []string{"UrBackup"}},
+	{Slug: "backrest", Name: "Backrest", Category: CatInfra, Titles: []string{"Backrest"}},
+	{Slug: "cups", Name: "CUPS", Category: CatInfra, Titles: []string{"CUPS"}},
+
+	// Network
+	{Slug: "pihole", Name: "Pi-hole", Category: CatNetwork, Titles: []string{"Pi-hole"}, Names: []string{"pihole", "pi-hole"}},
+	{Slug: "adguard", Name: "AdGuard Home", Category: CatNetwork, Titles: []string{"AdGuard Home"}, Names: []string{"adguard", "adguardhome"}},
+	{Slug: "technitium", Name: "Technitium DNS", Category: CatNetwork, Titles: []string{"Technitium DNS Server", "Technitium"}},
+	{Slug: "nginx-proxy-manager", Name: "Nginx Proxy Manager", Category: CatNetwork, Titles: []string{"Nginx Proxy Manager"}, Names: []string{"npm", "nginxproxymanager"}},
+	{Slug: "traefik", Name: "Traefik", Category: CatNetwork, Titles: []string{"Traefik"}},
+	{Slug: "zoraxy", Name: "Zoraxy", Category: CatNetwork, Titles: []string{"Zoraxy"}},
+	{Slug: "opnsense", Name: "OPNsense", Category: CatNetwork, Titles: []string{"OPNsense"}},
+	{Slug: "pfsense", Name: "pfSense", Category: CatNetwork, Titles: []string{"pfSense"}},
+	{Slug: "openwrt", Name: "OpenWrt", Category: CatNetwork, Titles: []string{"LuCI", "OpenWrt"}, Body: []string{"/luci-static/"}},
+	{Slug: "unifi", Name: "UniFi", Category: CatNetwork, Titles: []string{"UniFi OS", "UniFi Network", "UniFi"}},
+	{Slug: "omada", Name: "Omada Controller", Category: CatNetwork, Titles: []string{"Omada Controller", "Omada"}},
+	{Slug: "routeros", Name: "MikroTik RouterOS", Category: CatNetwork, Titles: []string{"RouterOS"}},
+	{Slug: "swos", Name: "MikroTik SwitchOS", Category: CatNetwork, Titles: []string{"SwOS", "SwitchOS"}},
+	{Slug: "wg-easy", Name: "WireGuard", Category: CatNetwork, Titles: []string{"WireGuard"}, Names: []string{"wireguard", "wg"}},
+	{Slug: "headscale", Name: "Headscale", Category: CatNetwork, Titles: []string{"Headscale", "headplane"}},
+	{Slug: "netbox", Name: "NetBox", Category: CatNetwork, Titles: []string{"NetBox"}},
+	{Slug: "phpipam", Name: "phpIPAM", Category: CatNetwork, Titles: []string{"phpIPAM"}},
+	{Slug: "speedtest-tracker", Name: "Speedtest Tracker", Category: CatNetwork, Titles: []string{"Speedtest Tracker"}},
+	{Slug: "librespeed", Name: "LibreSpeed", Category: CatNetwork, Titles: []string{"LibreSpeed"}},
+	{Slug: "myspeed", Name: "MySpeed", Category: CatNetwork, Titles: []string{"MySpeed"}},
+	{Slug: "rackward", Name: "Rackward", Category: CatNetwork, Titles: []string{"Rackward"}},
+	{Slug: "nginx", Name: "nginx", Category: CatOther, Titles: []string{"Welcome to nginx"}},
+	{Slug: "apache", Name: "Apache", Category: CatOther, Titles: []string{"Apache2 Ubuntu Default Page", "Apache2 Debian Default Page", "Apache HTTP Server Test Page"}},
+
+	// Media
+	{Slug: "plex", Name: "Plex", Category: CatMedia, Path: "/web", Headers: []string{"X-Plex-Protocol"}, Titles: []string{"Plex"}},
+	{Slug: "jellyfin", Name: "Jellyfin", Category: CatMedia, Titles: []string{"Jellyfin"}},
+	{Slug: "emby", Name: "Emby", Category: CatMedia, Titles: []string{"Emby"}},
+	{Slug: "jellyseerr", Name: "Jellyseerr", Category: CatMedia, Titles: []string{"Jellyseerr"}},
+	{Slug: "overseerr", Name: "Overseerr", Category: CatMedia, Titles: []string{"Overseerr"}},
+	{Slug: "seerr", Name: "Seerr", Category: CatMedia, Titles: []string{"Seerr"}},
+	{Slug: "ombi", Name: "Ombi", Category: CatMedia, Titles: []string{"Ombi"}},
+	{Slug: "tautulli", Name: "Tautulli", Category: CatMedia, Titles: []string{"Tautulli"}},
+	{Slug: "jellystat", Name: "Jellystat", Category: CatMedia, Titles: []string{"Jellystat"}},
+	{Slug: "tracearr", Name: "Tracearr", Category: CatMedia, Titles: []string{"Tracearr"}},
+	{Slug: "wizarr", Name: "Wizarr", Category: CatMedia, Titles: []string{"Wizarr"}},
+	{Slug: "maintainerr", Name: "Maintainerr", Category: CatMedia, Titles: []string{"Maintainerr"}},
+	{Slug: "audiobookshelf", Name: "Audiobookshelf", Category: CatMedia, Titles: []string{"audiobookshelf"}, Names: []string{"abs"}},
+	{Slug: "navidrome", Name: "Navidrome", Category: CatMedia, Titles: []string{"Navidrome"}},
+	{Slug: "kavita", Name: "Kavita", Category: CatMedia, Titles: []string{"Kavita"}},
+	{Slug: "komga", Name: "Komga", Category: CatMedia, Titles: []string{"Komga"}},
+	{Slug: "calibre-web", Name: "Calibre-Web", Category: CatMedia, Titles: []string{"Calibre-Web"}, Names: []string{"calibre", "calibreweb"}},
+	{Slug: "stash", Name: "Stash", Category: CatMedia, Titles: []string{"Stash"}},
+	{Slug: "tdarr", Name: "Tdarr", Category: CatMedia, Titles: []string{"Tdarr"}},
+	{Slug: "fileflows", Name: "FileFlows", Category: CatMedia, Titles: []string{"FileFlows"}},
+	{Slug: "owncast", Name: "Owncast", Category: CatMedia, Titles: []string{"Owncast"}},
+
+	// Downloads
+	{Slug: "sonarr", Name: "Sonarr", Category: CatDownloads, Titles: []string{"Sonarr"}, Realms: []string{"Sonarr"}},
+	{Slug: "radarr", Name: "Radarr", Category: CatDownloads, Titles: []string{"Radarr"}, Realms: []string{"Radarr"}},
+	{Slug: "lidarr", Name: "Lidarr", Category: CatDownloads, Titles: []string{"Lidarr"}, Realms: []string{"Lidarr"}},
+	{Slug: "readarr", Name: "Readarr", Category: CatDownloads, Titles: []string{"Readarr"}, Realms: []string{"Readarr"}},
+	{Slug: "prowlarr", Name: "Prowlarr", Category: CatDownloads, Titles: []string{"Prowlarr"}, Realms: []string{"Prowlarr"}},
+	{Slug: "whisparr", Name: "Whisparr", Category: CatDownloads, Titles: []string{"Whisparr"}, Realms: []string{"Whisparr"}},
+	{Slug: "bazarr", Name: "Bazarr", Category: CatDownloads, Titles: []string{"Bazarr"}},
+	{Slug: "mylar", Name: "Mylar3", Category: CatDownloads, Titles: []string{"Mylar", "Mylar3"}},
+	{Slug: "jackett", Name: "Jackett", Category: CatDownloads, Titles: []string{"Jackett"}},
+	{Slug: "flaresolverr", Name: "FlareSolverr", Category: CatDownloads, Body: []string{"FlareSolverr is ready"}},
+	{Slug: "byparr", Name: "Byparr", Category: CatDownloads, Titles: []string{"Byparr"}},
+	{Slug: "autobrr", Name: "autobrr", Category: CatDownloads, Titles: []string{"autobrr"}},
+	{Slug: "qbittorrent", Name: "qBittorrent", Category: CatDownloads, Titles: []string{"qBittorrent Web UI", "qBittorrent WebUI", "qBittorrent"}, Names: []string{"qbit", "qbt"}},
+	{Slug: "transmission", Name: "Transmission", Category: CatDownloads, Titles: []string{"Transmission Web Interface", "Transmission"}, Realms: []string{"Transmission"}},
+	{Slug: "deluge", Name: "Deluge", Category: CatDownloads, Titles: []string{"Deluge"}},
+	{Slug: "rutorrent", Name: "ruTorrent", Category: CatDownloads, Titles: []string{"ruTorrent"}},
+	{Slug: "flood", Name: "Flood", Category: CatDownloads, Titles: []string{"Flood"}},
+	{Slug: "sabnzbd", Name: "SABnzbd", Category: CatDownloads, Titles: []string{"SABnzbd"}, Names: []string{"sab"}},
+	{Slug: "nzbget", Name: "NZBGet", Category: CatDownloads, Titles: []string{"NZBGet"}, Realms: []string{"NZBGet"}},
+	{Slug: "metube", Name: "MeTube", Category: CatDownloads, Titles: []string{"MeTube"}},
+	{Slug: "pinchflat", Name: "Pinchflat", Category: CatDownloads, Titles: []string{"Pinchflat"}},
+	{Slug: "tubearchivist", Name: "Tube Archivist", Category: CatDownloads, Titles: []string{"TubeArchivist", "Tube Archivist"}},
+	{Slug: "jdownloader", Name: "JDownloader", Category: CatDownloads, Titles: []string{"JDownloader"}},
+	{Slug: "notifiarr", Name: "Notifiarr", Category: CatDownloads, Titles: []string{"Notifiarr"}},
+
+	// Home & IoT
+	{Slug: "home-assistant", Name: "Home Assistant", Category: CatHome, Titles: []string{"Home Assistant"}, Names: []string{"homeassistant", "hass", "ha"}},
+	{Slug: "node-red", Name: "Node-RED", Category: CatHome, Titles: []string{"Node-RED"}, Names: []string{"nodered"}},
+	{Slug: "zigbee2mqtt", Name: "Zigbee2MQTT", Category: CatHome, Titles: []string{"Zigbee2MQTT"}, Names: []string{"z2m"}},
+	{Slug: "zwave-js-ui", Name: "Z-Wave JS UI", Category: CatHome, Titles: []string{"Z-Wave JS UI", "ZwaveJS2Mqtt"}, Names: []string{"zwave", "zwavejs"}},
+	{Slug: "esphome", Name: "ESPHome", Category: CatHome, Titles: []string{"ESPHome"}},
+	{Slug: "homebridge", Name: "Homebridge", Category: CatHome, Titles: []string{"Homebridge"}},
+	{Slug: "openhab", Name: "openHAB", Category: CatHome, Titles: []string{"openHAB"}},
+	{Slug: "domoticz", Name: "Domoticz", Category: CatHome, Titles: []string{"Domoticz"}},
+	{Slug: "phoscon", Name: "Phoscon", Category: CatHome, Titles: []string{"Phoscon", "deCONZ"}},
+	{Slug: "frigate", Name: "Frigate", Category: CatHome, Titles: []string{"Frigate"}},
+	{Slug: "scrypted", Name: "Scrypted", Category: CatHome, Titles: []string{"Scrypted"}},
+	{Slug: "go2rtc", Name: "go2rtc", Category: CatHome, Titles: []string{"go2rtc"}},
+	{Slug: "motioneye", Name: "motionEye", Category: CatHome, Titles: []string{"motionEye"}},
+	{Slug: "shinobi", Name: "Shinobi", Category: CatHome, Titles: []string{"Shinobi"}},
+	{Slug: "zoneminder", Name: "ZoneMinder", Category: CatHome, Titles: []string{"ZoneMinder"}},
+	{Slug: "octoprint", Name: "OctoPrint", Category: CatHome, Titles: []string{"OctoPrint"}},
+	{Slug: "mainsail", Name: "Mainsail", Category: CatHome, Titles: []string{"Mainsail"}},
+	{Slug: "fluidd", Name: "Fluidd", Category: CatHome, Titles: []string{"Fluidd"}},
+	{Slug: "valetudo", Name: "Valetudo", Category: CatHome, Titles: []string{"Valetudo"}},
+	{Slug: "evcc", Name: "evcc", Category: CatHome, Titles: []string{"evcc"}},
+
+	// Files & photos
+	{Slug: "nextcloud", Name: "Nextcloud", Category: CatFiles, Titles: []string{"Nextcloud"}, Names: []string{"nc"}},
+	{Slug: "owncloud", Name: "ownCloud", Category: CatFiles, Titles: []string{"ownCloud"}},
+	{Slug: "immich", Name: "Immich", Category: CatFiles, Titles: []string{"Immich"}, Body: []string{"immich-ui-theme", "To use Immich"}},
+	{Slug: "photoprism", Name: "PhotoPrism", Category: CatFiles, Titles: []string{"PhotoPrism"}},
+	{Slug: "seafile", Name: "Seafile", Category: CatFiles, Titles: []string{"Seafile"}},
+	{Slug: "syncthing", Name: "Syncthing", Category: CatFiles, Titles: []string{"Syncthing"}},
+	{Slug: "filebrowser", Name: "File Browser", Category: CatFiles, Titles: []string{"File Browser", "FileBrowser"}},
+	{Slug: "paperless", Name: "Paperless-ngx", Category: CatFiles, Titles: []string{"Paperless-ngx", "Paperless"}, Names: []string{"paperless-ngx", "paperlessngx"}},
+	{Slug: "minio", Name: "MinIO", Category: CatFiles, Titles: []string{"MinIO Console", "MinIO"}},
+	{Slug: "pingvin-share", Name: "Pingvin Share", Category: CatFiles, Titles: []string{"Pingvin Share"}},
+	{Slug: "pairdrop", Name: "PairDrop", Category: CatFiles, Titles: []string{"PairDrop"}},
+	{Slug: "copyparty", Name: "copyparty", Category: CatFiles, Titles: []string{"copyparty"}},
+	{Slug: "stirling-pdf", Name: "Stirling-PDF", Category: CatFiles, Titles: []string{"Stirling PDF", "Stirling-PDF"}, Names: []string{"stirling", "stirlingpdf"}},
+
+	// Productivity
+	{Slug: "homepage", Name: "Homepage", Category: CatProductivity, Titles: []string{"Homepage"}},
+	{Slug: "homarr", Name: "Homarr", Category: CatProductivity, Titles: []string{"Homarr"}},
+	{Slug: "heimdall", Name: "Heimdall", Category: CatProductivity, Titles: []string{"Heimdall"}},
+	{Slug: "dashy", Name: "Dashy", Category: CatProductivity, Titles: []string{"Dashy"}},
+	{Slug: "organizr", Name: "Organizr", Category: CatProductivity, Titles: []string{"Organizr"}},
+	{Slug: "glance", Name: "Glance", Category: CatProductivity, Titles: []string{"Glance"}},
+	{Slug: "actual", Name: "Actual Budget", Category: CatProductivity, Titles: []string{"Actual"}, Names: []string{"actualbudget", "actual-budget"}},
+	{Slug: "firefly", Name: "Firefly III", Category: CatProductivity, Titles: []string{"Firefly III"}, Names: []string{"firefly-iii", "fireflyiii"}},
+	{Slug: "mealie", Name: "Mealie", Category: CatProductivity, Titles: []string{"Mealie"}},
+	{Slug: "tandoor", Name: "Tandoor Recipes", Category: CatProductivity, Titles: []string{"Tandoor"}},
+	{Slug: "grocy", Name: "Grocy", Category: CatProductivity, Titles: []string{"grocy"}},
+	{Slug: "bookstack", Name: "BookStack", Category: CatProductivity, Titles: []string{"BookStack"}},
+	{Slug: "wikijs", Name: "Wiki.js", Category: CatProductivity, Titles: []string{"Wiki.js"}, Names: []string{"wiki-js"}},
+	{Slug: "outline", Name: "Outline", Category: CatProductivity, Titles: []string{"Outline"}},
+	{Slug: "docmost", Name: "Docmost", Category: CatProductivity, Titles: []string{"Docmost"}},
+	{Slug: "trilium", Name: "Trilium Notes", Category: CatProductivity, Titles: []string{"Trilium Notes", "TriliumNext"}},
+	{Slug: "memos", Name: "Memos", Category: CatProductivity, Titles: []string{"Memos"}},
+	{Slug: "hedgedoc", Name: "HedgeDoc", Category: CatProductivity, Titles: []string{"HedgeDoc"}},
+	{Slug: "vikunja", Name: "Vikunja", Category: CatProductivity, Titles: []string{"Vikunja"}},
+	{Slug: "planka", Name: "Planka", Category: CatProductivity, Titles: []string{"Planka"}},
+	{Slug: "linkwarden", Name: "Linkwarden", Category: CatProductivity, Titles: []string{"Linkwarden"}},
+	{Slug: "karakeep", Name: "Karakeep", Category: CatProductivity, Titles: []string{"Karakeep", "Hoarder"}, Names: []string{"hoarder"}},
+	{Slug: "freshrss", Name: "FreshRSS", Category: CatProductivity, Titles: []string{"FreshRSS"}},
+	{Slug: "miniflux", Name: "Miniflux", Category: CatProductivity, Titles: []string{"Miniflux"}},
+	{Slug: "searxng", Name: "SearXNG", Category: CatProductivity, Titles: []string{"SearXNG"}, Names: []string{"searx"}},
+	{Slug: "homebox", Name: "Homebox", Category: CatProductivity, Titles: []string{"Homebox"}},
+	{Slug: "wallos", Name: "Wallos", Category: CatProductivity, Titles: []string{"Wallos"}},
+	{Slug: "excalidraw", Name: "Excalidraw", Category: CatProductivity, Titles: []string{"Excalidraw"}},
+	{Slug: "it-tools", Name: "IT Tools", Category: CatProductivity, Titles: []string{"IT Tools"}, Names: []string{"ittools"}},
+	{Slug: "changedetection", Name: "changedetection.io", Category: CatProductivity, Titles: []string{"Change Detection", "changedetection.io"}},
+	{Slug: "n8n", Name: "n8n", Category: CatProductivity, Titles: []string{"n8n.io", "n8n"}},
+	{Slug: "open-webui", Name: "Open WebUI", Category: CatProductivity, Titles: []string{"Open WebUI"}, Names: []string{"openwebui"}},
+	{Slug: "ollama", Name: "Ollama", Category: CatProductivity, Body: []string{"Ollama is running"}},
+	{Slug: "ghost", Name: "Ghost", Category: CatProductivity, Titles: []string{"Ghost Admin"}},
+	{Slug: "wordpress", Name: "WordPress", Category: CatProductivity, Body: []string{"/wp-content/", "/wp-includes/"}, Names: []string{"wp"}},
+
+	// Monitoring
+	{Slug: "grafana", Name: "Grafana", Category: CatMonitoring, Titles: []string{"Grafana"}},
+	{Slug: "prometheus", Name: "Prometheus", Category: CatMonitoring, Titles: []string{"Prometheus Time Series Collection and Processing Server", "Prometheus"}, Names: []string{"prom"}},
+	{Slug: "alertmanager", Name: "Alertmanager", Category: CatMonitoring, Titles: []string{"Alertmanager"}},
+	{Slug: "uptime-kuma", Name: "Uptime Kuma", Category: CatMonitoring, Titles: []string{"Uptime Kuma"}, Names: []string{"uptimekuma", "kuma"}},
+	{Slug: "gatus", Name: "Gatus", Category: CatMonitoring, Titles: []string{"Gatus"}},
+	{Slug: "beszel", Name: "Beszel", Category: CatMonitoring, Titles: []string{"Beszel"}},
+	{Slug: "netdata", Name: "Netdata", Category: CatMonitoring, Titles: []string{"Netdata", "netdata dashboard"}},
+	{Slug: "glances", Name: "Glances", Category: CatMonitoring, Titles: []string{"Glances"}},
+	{Slug: "dozzle", Name: "Dozzle", Category: CatMonitoring, Titles: []string{"Dozzle"}},
+	{Slug: "scrutiny", Name: "Scrutiny", Category: CatMonitoring, Titles: []string{"Scrutiny"}},
+	{Slug: "healthchecks", Name: "Healthchecks", Category: CatMonitoring, Titles: []string{"Healthchecks.io", "Healthchecks"}},
+	{Slug: "influxdb", Name: "InfluxDB", Category: CatMonitoring, Titles: []string{"InfluxDB"}, Names: []string{"influx"}},
+	{Slug: "zabbix", Name: "Zabbix", Category: CatMonitoring, Titles: []string{"Zabbix"}},
+	{Slug: "librenms", Name: "LibreNMS", Category: CatMonitoring, Titles: []string{"LibreNMS"}},
+	{Slug: "checkmk", Name: "Checkmk", Category: CatMonitoring, Titles: []string{"Checkmk"}},
+	{Slug: "ntopng", Name: "ntopng", Category: CatMonitoring, Titles: []string{"ntopng"}},
+	{Slug: "graylog", Name: "Graylog", Category: CatMonitoring, Titles: []string{"Graylog Web Interface", "Graylog"}},
+	{Slug: "kibana", Name: "Kibana", Category: CatMonitoring, Titles: []string{"Kibana", "Elastic"}},
+	{Slug: "smokeping", Name: "SmokePing", Category: CatMonitoring, Titles: []string{"SmokePing"}},
+	{Slug: "gotify", Name: "Gotify", Category: CatMonitoring, Titles: []string{"Gotify"}},
+	{Slug: "ntfy", Name: "ntfy", Category: CatMonitoring, Titles: []string{"ntfy"}},
+	{Slug: "node-exporter", Name: "Node Exporter", Category: CatMonitoring, Hidden: true, Titles: []string{"Node Exporter"}},
+	{Slug: "cadvisor", Name: "cAdvisor", Category: CatMonitoring, Hidden: true, Titles: []string{"cAdvisor"}},
+	{Slug: "exporter", Name: "Metrics exporter", Category: CatMonitoring, Hidden: true, Titles: []string{"Exporter"}},
+
+	// Security
+	{Slug: "vaultwarden", Name: "Vaultwarden", Category: CatSecurity, Titles: []string{"Vaultwarden Web", "Vaultwarden"}, Names: []string{"vw", "bitwarden"}},
+	{Slug: "bitwarden", Name: "Bitwarden", Category: CatSecurity, Titles: []string{"Bitwarden Web Vault", "Bitwarden"}},
+	{Slug: "authentik", Name: "authentik", Category: CatSecurity, Titles: []string{"authentik"}},
+	{Slug: "authelia", Name: "Authelia", Category: CatSecurity, Titles: []string{"Authelia"}},
+	{Slug: "keycloak", Name: "Keycloak", Category: CatSecurity, Titles: []string{"Keycloak"}},
+	{Slug: "pocket-id", Name: "Pocket ID", Category: CatSecurity, Titles: []string{"Pocket ID"}, Names: []string{"pocketid"}},
+	{Slug: "crowdsec", Name: "CrowdSec", Category: CatSecurity, Titles: []string{"CrowdSec"}},
+	{Slug: "wazuh", Name: "Wazuh", Category: CatSecurity, Titles: []string{"Wazuh"}},
+	{Slug: "vault", Name: "HashiCorp Vault", Category: CatSecurity, Titles: []string{"Vault"}},
+	{Slug: "passbolt", Name: "Passbolt", Category: CatSecurity, Titles: []string{"Passbolt"}},
+	{Slug: "2fauth", Name: "2FAuth", Category: CatSecurity, Titles: []string{"2FAuth"}},
+
+	// Development
+	{Slug: "forgejo", Name: "Forgejo", Category: CatDev, Titles: []string{"Forgejo"}},
+	{Slug: "gitea", Name: "Gitea", Category: CatDev, Titles: []string{"Gitea"}},
+	{Slug: "gitlab", Name: "GitLab", Category: CatDev, Titles: []string{"GitLab"}},
+	{Slug: "jenkins", Name: "Jenkins", Category: CatDev, Titles: []string{"Jenkins"}},
+	{Slug: "woodpecker", Name: "Woodpecker CI", Category: CatDev, Titles: []string{"Woodpecker"}},
+	{Slug: "drone", Name: "Drone", Category: CatDev, Titles: []string{"Drone"}},
+	{Slug: "code-server", Name: "code-server", Category: CatDev, Titles: []string{"code-server"}, Names: []string{"codeserver", "vscode"}},
+	{Slug: "jupyter", Name: "Jupyter", Category: CatDev, Titles: []string{"JupyterLab", "Jupyter Notebook", "Jupyter Server", "Jupyter"}},
+	{Slug: "harbor", Name: "Harbor", Category: CatDev, Titles: []string{"Harbor"}},
+	{Slug: "semaphore", Name: "Semaphore", Category: CatDev, Titles: []string{"Semaphore UI", "Ansible Semaphore"}},
+	{Slug: "coder", Name: "Coder", Category: CatDev, Titles: []string{"Coder"}},
+
+	// Games
+	{Slug: "crafty", Name: "Crafty Controller", Category: CatGames, Titles: []string{"Crafty Controller", "Crafty"}},
+	{Slug: "pterodactyl", Name: "Pterodactyl", Category: CatGames, Titles: []string{"Pterodactyl"}},
+	{Slug: "pelican", Name: "Pelican Panel", Category: CatGames, Titles: []string{"Pelican"}},
+}
+
+// SourceApps maps a source kind to the app its web UI is.
+var SourceApps = map[string]string{
+	"proxmox": "proxmox", "truenas": "truenas", "unifi": "unifi", "mikrotik": "routeros", "swos": "swos",
+}
+
+var (
+	bySlug  = map[string]*App{}
+	titleRe = map[*App][]*regexp.Regexp{}
+	byName  = map[string]*App{}
+)
+
+func init() {
+	for i := range Apps {
+		a := &Apps[i]
+		bySlug[a.Slug] = a
+		for _, t := range a.Titles {
+			titleRe[a] = append(titleRe[a], wordRe(t))
+		}
+		names := append([]string{a.Slug}, a.Names...)
+		for _, n := range names {
+			if _, dup := byName[n]; !dup {
+				byName[n] = a
+			}
+		}
+	}
+}
+
+// wordRe matches s as whole words in any case.
+func wordRe(s string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)(^|[^\pL\pN])` + regexp.QuoteMeta(s) + `($|[^\pL\pN])`)
+}
+
+// AppBySlug returns a fingerprint, nil if unknown.
+func AppBySlug(slug string) *App { return bySlug[slug] }
+
+// Identify returns the app a page is, nil if none matches. Titles are tried
+// first for every app, then auth realms, headers and body markers, so a page
+// whose title names an app is never mistaken for another app it mentions.
+func Identify(p Page) *App {
+	if p.Title != "" {
+		for i := range Apps {
+			for _, re := range titleRe[&Apps[i]] {
+				if re.MatchString(p.Title) {
+					return &Apps[i]
+				}
+			}
+		}
+	}
+	if realm := realmOf(p.Header.Get("WWW-Authenticate")); realm != "" {
+		for i := range Apps {
+			for _, r := range Apps[i].Realms {
+				if strings.EqualFold(realm, r) || wordRe(r).MatchString(realm) {
+					return &Apps[i]
+				}
+			}
+		}
+	}
+	for i := range Apps {
+		for _, h := range Apps[i].Headers {
+			name, val, hasVal := strings.Cut(h, "=")
+			got := p.Header.Values(name)
+			if len(got) == 0 {
+				continue
+			}
+			if !hasVal {
+				return &Apps[i]
+			}
+			for _, g := range got {
+				if strings.Contains(strings.ToLower(g), strings.ToLower(val)) {
+					return &Apps[i]
+				}
+			}
+		}
+	}
+	if p.Body != "" {
+		for i := range Apps {
+			for _, b := range Apps[i].Body {
+				if strings.Contains(p.Body, b) {
+					return &Apps[i]
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// realmOf returns the realm of a WWW-Authenticate header ("" if none).
+func realmOf(h string) string {
+	i := strings.Index(strings.ToLower(h), "realm=")
+	if i < 0 {
+		return ""
+	}
+	v := strings.TrimSpace(h[i+len("realm="):])
+	if strings.HasPrefix(v, `"`) {
+		v = v[1:]
+		if j := strings.IndexByte(v, '"'); j >= 0 {
+			v = v[:j]
+		}
+	} else if j := strings.IndexAny(v, ", "); j >= 0 {
+		v = v[:j]
+	}
+	return v
+}
+
+// ByGuestName returns the app a guest's name means ("sonarr", "sonarr-4k",
+// "lxc-grafana"), nil if no token of it is an app's name.
+func ByGuestName(name string) *App {
+	name = strings.ToLower(name)
+	if a := byName[name]; a != nil {
+		return a
+	}
+	for _, tok := range strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' || r == '.' || r == ' ' }) {
+		if a := byName[tok]; a != nil {
+			return a
+		}
+	}
+	return nil
+}

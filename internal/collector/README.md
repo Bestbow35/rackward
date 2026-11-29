@@ -1,0 +1,68 @@
+# internal/collector — M1
+`Collector` interface + `Snapshot` (plan §5) + a registry keyed by config type.
+`httpx/` is the shared HTTP client; `all/` links every kind in (blank import).
+
+Contract for every subpackage:
+- `Collect(ctx)` returns what the source sees. **No store writes, no merging, no guessing.**
+  (Reporting one thing once is not merging: e.g. UniFi lists a camera as a device *and*
+  a client — that is one device.)
+- Implement `Fetcher`: `Fetch(ctx) (Raw, error)` does all I/O, `Parse(Raw)` is pure. Register
+  the parser with `RegisterParser` so `rackward probe <kind> -replay dir` and tests can run it.
+- Raw file names are relative paths (`stat/device.json`, `nodes/<node>/network.json`, `sys.b`)
+  — they are also the fixture layout under `testdata/<kind>/<variant>/`.
+- Honour `ctx` on every request; use `httpx` (per-request timeout, TLS verify on, `insecure`
+  logged as a warning, non-GET requests refused unless allow-listed, digest/basic/header auth).
+- Export `WireType(file) any` for JSON sources: the fixture scrubber re-encodes captures through
+  these types (dropping every unread field). Tag identifying strings `scrub:"name|host|label|serial"`.
+- Keys (`Device.Key`) only need to be unique within one snapshot; `correlate` assigns IDs.
+- Health (M7, decision 0016): read only when `collector.HealthDue(ctx, name)` (every `schedule.health`).
+  Report the source's verdict as `Health.Status` + `Reasons`, the numbers as facts (`UsedPct`,
+  `LifeLeftPct`, `TempC`, `LastScrub`, `LastSuccess`) and list the device keys read in `HealthRead`.
+  Thresholds are applied centrally (`internal/health`). A slow health read must not fail the inventory.
+- Logs (decision 0021): optionally implement `LogReader` — `FetchLogs(ctx, since)` (all I/O; a part the
+  credentials can't read goes in `_missing.txt`, not an error) and pure `ParseLogs(raw)`. Entries carry a `Key`
+  stable per source (re-reads upsert) and `Host` / `HostIP` / `GuestID` so `internal/logs` can put them on devices.
+  Use `internal/logs/logparse` for syslog-style lines. Runs on the log loop, never in a cycle. Log fixtures are
+  hand-written under `testdata/<kind>/synthetic-logs/` (no wire types: the scrubber drops log files).
+- Adding a vendor = one new folder. That's the community contribution path.
+
+| Package | Milestone | API |
+|---|---|---|
+| unifi | M1 (M23: Wi-Fi) | Controller / UniFi OS Network API |
+| mikrotik | M1 | RouterOS v7 REST (synthetic fixtures until recorded) |
+| swos | M1 | MikroTik SwitchOS web UI data files (HTTP digest, unofficial; no LLDP) — decision 0004 |
+| proxmox | M1 (inventory), M5 (guest IPs, port hints), M7 (health), M18 (backups), M19 (pending updates) | PVE REST, API token |
+| pbs | M18 (decision 0033) | Proxmox Backup Server REST, Audit token, GET only: datastores + usage, newest backup per guest / host, verify / prune / sync / GC jobs, failed backup tasks |
+| backupfile (`backup_status`) | M18 (decision 0033) | a JSON status file over HTTP(S) or `file://`: `restic snapshots --json`, `borg list|info --json`, Rackward's own format |
+| docker | M14 (decision 0029) | Docker Engine API through a read-only socket proxy (or a unix socket), GET only: host, containers (guests), images + digests, published ports, macvlan/ipvlan addresses, health checks. Data source only |
+| portainer | M14 (decision 0029) | Portainer API with an access token, GET only: every Docker environment it manages, through its Docker proxy |
+| truenas | M7, M18 | JSON-RPC over WebSocket (decisions 0005, 0016): system, NICs, apps; pools, disks, temperatures, disk alerts; replication / cloud sync / rsync / snapshot tasks, dataset names (M18); `update.status` (M19) |
+| unraid | M12 | GraphQL API (`POST /graphql`, queries only), Viewer API key (decision 0026): system, NICs, containers, VMs; array, disks, cache pools, shares, parity |
+| synology | M12 | DSM 7 Web API, dedicated user (decision 0026): system, NICs, packages (apps), containers, VMs; pools, volumes, drives, Hyper Backup |
+| dns | M15 (decision 0030) | Pi-hole v6, AdGuard Home, Technitium, Kea Control Agent (read-only where the server allows; GET only otherwise, plus allow-listed logins / commands): records, upstreams, blocking, DHCP pools, leases, reservations; name hints for devices |
+| router | M13 (decision 0028) | OpenWrt (ubus over rpcd JSON-RPC, read-only ACL), OPNsense API and pfSense REST API v2 (GET only): the router, ARP, networks, VLANs, WAN gateways, leases, forwards, VPN peers |
+| snmp | M8, M21 | IF-MIB, LLDP-MIB, Q-BRIDGE-MIB/BRIDGE-MIB, ENTITY-MIB, IEEE8023-LAG-MIB; v1/v2c/v3, GET only (decision 0017). M21: APC PowerNet UPS + rPDU2, RFC 1628 UPS-MIB (decision 0036) |
+| nut | M21 (decision 0036) | Network UPS Tools upsd (3493): `LIST UPS`, `LIST VAR`, `LIST CLIENT`, `GET VAR` only, no login: each UPS (or PDU) with its status, battery, runtime, load, watts, upsmon clients |
+| plug (`smartplug`) | M21 (decision 0036) | One Shelly (Gen1 `/status`, Gen2+ RPC) or Tasmota (`Status 0` only) plug: watts, energy, relay |
+| redfish | M21 (decision 0036) | A server's BMC over Redfish, GET + basic auth, read-only account: power state, NIC MACs, watts, temperatures, fans, PSUs |
+| powerx | M21 | Shared by the power collectors: a UPS reading's output + battery health items |
+
+`Snapshot.Updates` (M19, decision 0034) is what a system says about its own updates (`model.UpdateInfo`: product,
+running version, the newer one it offers, pending packages): Proxmox `apt/update`, TrueNAS `update.status` (both
+with health), UniFi `upgradable` firmware, RouterOS `system/package/update` and RouterBOOT `upgrade-firmware`.
+Reading it never starts a check. Carried like backups: a run that didn't read them keeps the last.
+
+`Snapshot.Configs` (M20, decision 0035) are devices' configurations (`model.ConfigFile`): text rendered the same way
+every time, **every secret masked by the collector before anything keeps it** (`internal/configs.Mask`; for a file
+that arrives with secrets, at fetch time, so a recording never holds them). SwitchOS backup, RouterOS configuration
+(GETs), UniFi device and site settings, Proxmox guest configs, OpenWrt UCI, OPNsense config.xml (optional privilege).
+A config read replaces the last one of its key; one not read this time is kept.
+
+`Snapshot.Power` (M21, decision 0036) is what UPSes, PDUs, plugs and servers' controllers report (`model.PowerInfo`):
+watts when measured, a UPS's state, charge, load, runtime, flags, outlets. Read every cycle, carried per source like
+updates. A UPS also reports two health items (`ups`, `battery`; `powerx.UPSHealth`) and lists its device in `HealthRead`
+every cycle. A collector that reads UPSes implements `PowerWatcher` (one cheap read for the 30 s watch).
+
+`Snapshot.WiFi` (M23, decision 0038) is what Wi-Fi controllers report about their access points (`model.WiFiAP`): each
+radio (band, channel, power, gain) and each wireless client on it with its signal. UniFi only so far. Carried per source
+like power; it feeds the floor plans' coverage estimate, never correlation.

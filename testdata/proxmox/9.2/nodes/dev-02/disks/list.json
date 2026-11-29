@@ -1,0 +1,114 @@
+{
+  "data": [
+    {
+      "devpath": "/dev/sda",
+      "vendor": "ATA",
+      "model": "MR000240GWFLU",
+      "serial": "SN-FAKE-0091",
+      "size": 240057409536,
+      "type": "ssd",
+      "used": "zfs_member",
+      "health": "PASSED",
+      "wearout": "N/A"
+    },
+    {
+      "devpath": "/dev/sdb",
+      "vendor": "ATA",
+      "model": "MR000240GWFLU",
+      "serial": "SN-FAKE-0092",
+      "size": 240057409536,
+      "type": "ssd",
+      "used": "zfs_member",
+      "health": "PASSED",
+      "wearout": "N/A"
+    },
+    {
+      "devpath": "/dev/sdc",
+      "vendor": "HGST",
+      "model": "HUSMR1616ASS200",
+      "serial": "SN-FAKE-0093",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "ZFS",
+      "health": "OK",
+      "wearout": 98
+    },
+    {
+      "devpath": "/dev/sdd",
+      "vendor": "HGST",
+      "model": "HUSMR1616ASS200",
+      "serial": "SN-FAKE-0094",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "ZFS",
+      "health": "OK",
+      "wearout": 98
+    },
+    {
+      "devpath": "/dev/sde",
+      "vendor": "HGST",
+      "model": "HUSMR1616ASS200",
+      "serial": "SN-FAKE-0095",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "zfs_member",
+      "health": "OK",
+      "wearout": 98
+    },
+    {
+      "devpath": "/dev/sdf",
+      "vendor": "HGST",
+      "model": "HUSMR1616ASS200",
+      "serial": "SN-FAKE-0096",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "ZFS",
+      "health": "OK",
+      "wearout": 99
+    },
+    {
+      "devpath": "/dev/sdg",
+      "vendor": "HGST",
+      "model": "HUSMR1616ASS200",
+      "serial": "SN-FAKE-0097",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "ZFS",
+      "health": "OK",
+      "wearout": 98
+    },
+    {
+      "devpath": "/dev/sdh",
+      "vendor": "HGST",
+      "model": "HUSMR1616ASS200",
+      "serial": "SN-FAKE-0098",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "ZFS",
+      "health": "OK",
+      "wearout": 98
+    },
+    {
+      "devpath": "/dev/sdi",
+      "vendor": "Pliant",
+      "model": "LB1606R",
+      "serial": "SN-FAKE-0099",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "ZFS",
+      "health": "OK",
+      "wearout": 91
+    },
+    {
+      "devpath": "/dev/sdk",
+      "vendor": "Pliant",
+      "model": "LB1606R",
+      "serial": "SN-FAKE-0100",
+      "size": 1600321314816,
+      "type": "ssd",
+      "used": "ZFS",
+      "health": "OK",
+      "wearout": 91
+    }
+  ]
+}

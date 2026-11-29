@@ -1,0 +1,7 @@
+{
+  "data": {
+    "name": "dev-14",
+    "net0": "virtio=02:00:00:00:00:51,bridge=vmbr1",
+    "net1": "virtio=02:00:00:00:00:3C,bridge=vmbr0"
+  }
+}

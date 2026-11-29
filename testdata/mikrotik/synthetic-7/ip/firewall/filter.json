@@ -1,0 +1,6 @@
+[
+  {".id": "*1", "chain": "input", "action": "accept", "connection-state": "established,related", "bytes": "123456",
+   "packets": "789", "disabled": "false", "dynamic": "false", "invalid": "false", "log": "false", "log-prefix": ""},
+  {".id": "*2", "chain": "input", "action": "drop", "in-interface-list": "WAN", "comment": "drop the rest from WAN",
+   "bytes": "42", "packets": "1", "disabled": "false", "dynamic": "false", "invalid": "false", "log": "false", "log-prefix": ""}
+]

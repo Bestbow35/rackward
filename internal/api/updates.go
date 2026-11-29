@@ -1,0 +1,350 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/about"
+	"github.com/Bestbow35/rackward/internal/feeds"
+	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/internal/updates"
+)
+
+// UpdatesSetup links the Updates and About pages to the version data and
+// the opt-in online lookups (M19, decision 0034).
+type UpdatesSetup struct {
+	Store    feeds.Store
+	Settings *feeds.Settings
+	// Loop runs the lookups; nil = "Check now" answers 503 (demo).
+	Loop *feeds.Loop
+	CVEs bool // updates.cves
+	// About: the changelog the binary carries, the database's schema and path
+	// (for the last upgrade's copy).
+	Changelog string
+	Schema    int64
+	DBPath    string
+}
+
+// UpdateItemDTO is one thing that runs a version, with where it runs.
+type UpdateItemDTO struct {
+	updates.Item
+	DeviceName string `json:"device_name,omitempty"`
+	HostName   string `json:"host_name,omitempty"`
+}
+
+// UpdatesReport is the Updates page.
+type UpdatesReport struct {
+	Online           bool            `json:"online"`
+	CVEs             bool            `json:"cves"`
+	RackwardReleases bool            `json:"rackward_releases"`
+	Checking         bool            `json:"checking"`
+	CanCheck         bool            `json:"can_check"`
+	Items            []UpdateItemDTO `json:"items"`
+	Summary          updates.Summary `json:"summary"`
+	LastChecked      *time.Time      `json:"last_checked,omitempty"`
+	Errors           []string        `json:"errors"` // online lookups that failed last time
+	Recent           []model.Event   `json:"recent"` // the latest version changes
+}
+
+func (s *server) updatesStore(w http.ResponseWriter) (UpdatesSetup, bool) {
+	u := s.updatesSet
+	if u.Store == nil {
+		writeError(w, http.StatusServiceUnavailable, "updates are not set up")
+		return u, false
+	}
+	return u, true
+}
+
+// GET /api/updates
+func (s *server) updatesPage(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.updatesStore(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	rep, err := s.buildUpdates(ctx, u)
+	if err != nil {
+		s.log.Error("api: updates", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not load the versions")
+		return
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
+func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesReport, error) {
+	st, err := s.data.LoadState(ctx)
+	if err != nil {
+		return nil, err
+	}
+	running, err := feeds.RunningNow(ctx, u.Store)
+	if err != nil {
+		return nil, err
+	}
+	cache, err := u.Store.ReleaseCache(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rep := &UpdatesReport{Online: u.Settings.Online(ctx), CVEs: u.CVEs, RackwardReleases: u.Settings.Rackward(ctx),
+		CanCheck: u.Loop != nil, Items: []UpdateItemDTO{}, Errors: []string{}, Recent: []model.Event{}}
+	if u.Loop != nil {
+		rep.Checking = u.Loop.Running()
+	}
+	var known updates.Known
+	if rep.Online {
+		known = feeds.KnownFrom(cache)
+	}
+	for k, c := range cache {
+		if k == feeds.RackwardKey || !rep.Online {
+			continue
+		}
+		if rep.LastChecked == nil || c.FetchedAt.After(*rep.LastChecked) {
+			t := c.FetchedAt
+			rep.LastChecked = &t
+		}
+		if c.Error != "" {
+			rep.Errors = append(rep.Errors, c.Error)
+		}
+	}
+	slices.Sort(rep.Errors)
+	ix := newIndex(st)
+	items := updates.Assess(running, st.Updates, known)
+	rep.Summary = updates.Summarize(items)
+	for _, it := range items {
+		d := UpdateItemDTO{Item: it}
+		if dev := ix.devices[it.DeviceID]; dev != nil {
+			d.DeviceName = firstNonEmpty(dev.Name, dev.Hostname, dev.MgmtIP)
+			if h := ix.devices[dev.ParentID]; h != nil {
+				d.HostName = firstNonEmpty(h.Name, h.Hostname, h.MgmtIP)
+			}
+		}
+		rep.Items = append(rep.Items, d)
+	}
+	if evs, err := s.data.Events(ctx, store.EventQuery{Kinds: []string{string(model.EventVersionChanged)}, Limit: 20}); err == nil {
+		rep.Recent = append(rep.Recent, evs...)
+	}
+	return rep, nil
+}
+
+type updateSettingsBody struct {
+	Online           *bool `json:"online"`
+	RackwardReleases *bool `json:"rackward_releases"`
+}
+
+// PUT /api/updates/settings: the two opt-in switches.
+func (s *server) putUpdateSettings(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.updatesStore(w)
+	if !ok {
+		return
+	}
+	var b updateSettingsBody
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	for key, v := range map[string]*bool{feeds.SettingOnline: b.Online, feeds.SettingRackward: b.RackwardReleases} {
+		if v == nil {
+			continue
+		}
+		if err := u.Settings.Set(ctx, key, *v); err != nil {
+			s.manualError(w, "save the setting", err)
+			return
+		}
+	}
+	if u.Loop != nil {
+		u.Loop.Trigger() // a switch turned on: look up now
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/updates/check: look up now (what wasn't looked up in the last minutes).
+func (s *server) checkUpdates(w http.ResponseWriter, _ *http.Request) {
+	if s.updatesSet.Loop == nil {
+		writeError(w, http.StatusServiceUnavailable, "online checks aren't available here")
+		return
+	}
+	s.updatesSet.Loop.Trigger()
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// VersionsReport is a device's versions and their history (device page).
+type VersionsReport struct {
+	Items   []updates.Item `json:"items"`
+	History []model.Event  `json:"history"`
+}
+
+// GET /api/devices/{id}/versions
+func (s *server) deviceVersions(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.updatesStore(w)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	st, err := s.data.LoadState(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the inventory")
+		return
+	}
+	running, err := feeds.RunningNow(ctx, u.Store)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the versions")
+		return
+	}
+	var mine []updates.Running
+	for _, x := range running {
+		if x.DeviceID == id {
+			mine = append(mine, x)
+		}
+	}
+	var reports []model.UpdateInfo
+	for _, x := range st.Updates {
+		if x.DeviceID == id {
+			reports = append(reports, x)
+		}
+	}
+	var known updates.Known
+	if u.Settings.Online(ctx) {
+		if cache, err := u.Store.ReleaseCache(ctx); err == nil {
+			known = feeds.KnownFrom(cache)
+		}
+	}
+	rep := VersionsReport{Items: updates.Assess(mine, reports, known), History: []model.Event{}}
+	if rep.Items == nil {
+		rep.Items = []updates.Item{}
+	}
+	evs, err := s.data.Events(ctx, store.EventQuery{DeviceID: id, Kinds: []string{string(model.EventVersionChanged)}, Limit: 200})
+	if err == nil {
+		rep.History = append(rep.History, evs...)
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
+// --- About (Rackward's own version) ---
+
+// ReleaseDTO is Rackward's newest release, as GitHub says.
+type ReleaseDTO struct {
+	Version   string     `json:"version,omitempty"`
+	URL       string     `json:"url,omitempty"`
+	Published *time.Time `json:"published,omitempty"`
+	Newer     bool       `json:"newer"` // newer than what runs
+	Checked   time.Time  `json:"checked"`
+	Error     string     `json:"error,omitempty"`
+}
+
+// WhatsNewDTO is the changelog between the version seen last and this one.
+type WhatsNewDTO struct {
+	From     string          `json:"from"`
+	To       string          `json:"to"`
+	Sections []about.Section `json:"sections"`
+}
+
+// AboutReport is the About page and the sidebar's version line.
+type AboutReport struct {
+	Version          string          `json:"version"`
+	Commit           string          `json:"commit"`
+	Date             string          `json:"date"`
+	Schema           int64           `json:"schema"`
+	Release          bool            `json:"release"` // a release build (not dev)
+	RackwardReleases bool            `json:"rackward_releases"`
+	Latest           *ReleaseDTO     `json:"latest,omitempty"`
+	WhatsNew         *WhatsNewDTO    `json:"whats_new,omitempty"`
+	Changelog        []about.Section `json:"changelog"`
+	LastUpgrade      *store.Backup   `json:"last_upgrade,omitempty"`
+}
+
+// settingSeen is the last version the What's new panel was shown for.
+const settingSeen = "about.seen_version"
+
+// GET /api/about
+func (s *server) about(w http.ResponseWriter, r *http.Request) {
+	u := s.updatesSet
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	rep := AboutReport{Version: s.build.Version, Commit: s.build.Commit, Date: s.build.Date, Schema: u.Schema,
+		Release: about.IsRelease(s.build.Version), Changelog: about.Parse(u.Changelog)}
+	if rep.Changelog == nil {
+		rep.Changelog = []about.Section{}
+	}
+	if u.Store == nil {
+		writeJSON(w, http.StatusOK, rep)
+		return
+	}
+	rep.RackwardReleases = u.Settings.Rackward(ctx)
+	if u.DBPath != "" {
+		if b, err := store.ReadBackup(u.DBPath); err == nil {
+			b.File = "" // where it is is the host's business
+			rep.LastUpgrade = b
+		}
+	}
+	if rep.RackwardReleases {
+		if cache, err := u.Store.ReleaseCache(ctx); err == nil {
+			if c, ok := cache[feeds.RackwardKey]; ok {
+				rep.Latest = latestDTO(c, s.build.Version)
+			}
+		}
+	}
+	rep.WhatsNew = s.whatsNew(ctx, u, rep.Changelog)
+	writeJSON(w, http.StatusOK, rep)
+}
+
+func latestDTO(c store.Cached, running string) *ReleaseDTO {
+	d := &ReleaseDTO{Checked: c.FetchedAt, Error: c.Error}
+	var rel updates.Release
+	if err := json.Unmarshal([]byte(c.Data), &rel); err == nil && rel.Version != "" {
+		d.Version, d.URL = rel.Version, rel.URL
+		if !rel.Published.IsZero() {
+			p := rel.Published
+			d.Published = &p
+		}
+		d.Newer = about.IsRelease(running) && updates.Compare(running, rel.Version) < 0
+	}
+	return d
+}
+
+// whatsNew is the changelog since the version last seen. The first time a
+// version is seen at all (a new install) there's nothing to show: it's
+// recorded as seen.
+func (s *server) whatsNew(ctx context.Context, u UpdatesSetup, cl []about.Section) *WhatsNewDTO {
+	cur := s.build.Version
+	if !about.IsRelease(cur) {
+		return nil
+	}
+	seen, ok, err := u.Store.Setting(ctx, settingSeen)
+	if err != nil {
+		return nil
+	}
+	if !ok || !about.IsRelease(seen) {
+		_ = u.Store.SetSetting(ctx, settingSeen, cur)
+		return nil
+	}
+	if updates.Compare(seen, cur) >= 0 {
+		return nil
+	}
+	secs := about.Between(cl, seen, cur)
+	if len(secs) == 0 {
+		return nil
+	}
+	return &WhatsNewDTO{From: seen, To: cur, Sections: secs}
+}
+
+// POST /api/about/seen: the What's new panel was read.
+func (s *server) aboutSeen(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.updatesStore(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := u.Store.SetSetting(ctx, settingSeen, s.build.Version); err != nil {
+		s.manualError(w, "save", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

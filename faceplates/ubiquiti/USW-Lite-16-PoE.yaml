@@ -1,0 +1,12 @@
+# Verified 2026-11-21 against Ubiquiti's product image in its public device catalog
+# (static.ui.com fingerprint image for SKU USW-Lite-16-PoE; NetBox has no front image).
+# 16 × 1 GbE in two rows, odd on top, two blocks of 8; ports 1-8 are PoE+.
+model: "USW-Lite-16-PoE"
+height_u: 1
+groups:
+  - type: rj45
+    count: 16
+    rows: 2
+    order: odd-top
+    cluster: 8            # 4 columns × 2 rows per block
+    name_pattern: "Port {n}"

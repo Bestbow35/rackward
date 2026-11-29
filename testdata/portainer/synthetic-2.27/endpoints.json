@@ -1,0 +1,29 @@
+[
+ {
+  "Id": 1,
+  "Name": "local",
+  "Type": 1,
+  "URL": "unix:///var/run/docker.sock",
+  "Status": 1
+ },
+ {
+  "Id": 3,
+  "Name": "docker-02",
+  "Type": 2,
+  "URL": "tcp://10.0.0.31:9001",
+  "Status": 1
+ },
+ {
+  "Id": 4,
+  "Name": "nas-edge",
+  "Type": 4,
+  "Status": 2
+ },
+ {
+  "Id": 5,
+  "Name": "k3s",
+  "Type": 5,
+  "URL": "https://10.0.0.40:6443",
+  "Status": 1
+ }
+]

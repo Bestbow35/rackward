@@ -1,0 +1,89 @@
+# Ground truth for the M1 gate. Copy to lab/expected-topology.yaml (gitignored)
+# and fill in from the PHYSICAL rack — every cable, both ends.
+# `rackward links` output is diffed against this file.
+#
+# Example values only: 10.0.0.0/8, made-up names, locally-administered MACs.
+
+devices:
+  - name: gw-01
+    kind: router            # switch | router | ap | server | nas | unmanaged | client | other
+    vendor: ubiquiti
+    model: UDM-SE
+    mgmt_ip: 10.0.0.1       # IP only — API ports belong in config.yaml
+    sources: [unifi]        # which collectors should see it
+  - name: sw-core-01
+    kind: switch
+    vendor: mikrotik
+    model: CRS317-1G-16S+
+    mgmt_ip: 10.0.0.2
+    sources: [mikrotik]     # [swos] if booted into SwitchOS
+    os: routeros            # routeros | swos (MikroTik dual-boot, decision 0004)
+                            # swos → links use port_swos + expect_source_swos
+                            # swos read over SNMP alone (M8: add snmp to sources) → port_snmp +
+                            # expect_source_snmp when they differ (a LAG: BridgePort<n>, fdb)
+  - name: sw-access-01
+    kind: switch
+    vendor: ubiquiti
+    model: USW-Pro-Max-24-PoE
+    mgmt_ip: 10.0.0.3
+    sources: [unifi]
+  - name: pve-01
+    kind: server
+    vendor: hpe
+    model: ProLiant DL360
+    mgmt_ip: 10.0.0.10
+    sources: [proxmox]
+    lldpd: true
+  - name: nas-01
+    kind: nas
+    mgmt_ip: 10.0.0.20
+    aliases: [nas-client]   # other names sources use (e.g. a controller's client alias)
+    sources: [truenas]      # if none of these collectors ran, its port names aren't graded
+    lldpd: false            # → expect an FDB-derived link (confidence 50)
+
+# One entry per physical cable. Port names as the DEVICE itself reports them
+# (UniFi: "Port 25 (SFP+ 1)" or "Port 25"; SwitchOS: Port1..PortN by position → port_swos).
+# Each link: verified: true + verified_by: rack | lldp-both | lacp | host-fdb (see docs/lab-prerequisites.md §2).
+links:
+  - a: { device: gw-01,        port: "Port 10 (SFP+)" }
+    b: { device: sw-core-01,   port: sfp-sfpplus1, port_swos: Port1 }
+    expect_source: lldp
+    expect_source_swos: fdb     # SwitchOS sends no LLDP: MAC tables / LACP only
+    verified: true
+    verified_by: rack
+  - a: { device: sw-core-01,   port: sfp-sfpplus15, port_swos: Port15 }
+    b: { device: pve-01,       port: enp1s0f0 }
+    expect_source: lldp
+    expect_source_swos: lacp    # bond-level only on SwitchOS
+    bond: { a: bond-pve01, b: bond0 }     # LAG member — both members listed separately
+    verified: true
+    verified_by: lacp
+  - a: { device: sw-core-01,   port: sfp-sfpplus16, port_swos: Port16 }
+    b: { device: pve-01,       port: enp1s0f1 }
+    expect_source: lldp
+    expect_source_swos: lacp
+    bond: { a: bond-pve01, b: bond0 }
+    verified: true
+    verified_by: lacp
+  - a: { device: sw-core-01,   port: ether1, port_swos: Port17 }
+    b: { device: sw-access-01, port: "Port 26" }
+    expect_source: lldp
+    expect_source_swos: fdb
+    verified: true
+    verified_by: lldp-both
+  - a: { device: sw-access-01, port: "Port 5" }
+    b: { device: nas-01,       port: enp3s0 }
+    expect_source: fdb
+    verified: true
+    verified_by: host-fdb
+
+# Guests that should attach to their host, never become physical devices.
+guests:
+  - { name: plex,   host: pve-01, kind: vm,  id: 101 }
+  - { name: pihole, host: pve-01, kind: lxc, id: 111 }
+
+# Hard requirements of the gate
+gate:
+  duplicate_devices: 0
+  missing_links: 0
+  wrong_links: 0

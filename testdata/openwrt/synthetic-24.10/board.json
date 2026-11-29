@@ -1,0 +1,2 @@
+{"hostname": "gw-lab-01", "model": "QEMU Standard PC (Q35 + ICH9, 2009)",
+ "release": {"distribution": "OpenWrt", "version": "24.10.4", "revision": "r28959-29397011cc", "target": "x86/64"}}

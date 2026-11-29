@@ -1,0 +1,5 @@
+{"rows": [
+ {"id": "1", "type": "server", "description": "roadwarrior", "status": "ok"},
+ {"id": "1", "type": "server", "description": "roadwarrior", "common_name": "laptop-02", "real_address": "10.0.0.99:51000",
+  "virtual_address": "10.0.97.2", "connected_since": "2026-11-25 09:00:00", "bytes_received": 100, "bytes_sent": 200}
+]}

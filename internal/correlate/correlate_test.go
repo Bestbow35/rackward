@@ -1,0 +1,504 @@
+package correlate
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	_ "github.com/Bestbow35/rackward/internal/collector/all"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// --- tiny snapshot builder ---
+
+type sb struct{ s *collector.Snapshot }
+
+func snap(name, kind string) *sb { return &sb{collector.NewSnapshot(name, kind)} }
+
+func (b *sb) dev(d model.Device) *sb {
+	if d.Source == "" {
+		d.Source = b.s.Kind
+	}
+	if d.Kind == "" {
+		d.Kind = model.KindSwitch
+	}
+	if d.IsGuest() {
+		b.s.Guests = append(b.s.Guests, d)
+	} else {
+		b.s.Devices = append(b.s.Devices, d)
+	}
+	return b
+}
+
+func (b *sb) port(dev, name, mac string, mods ...func(*model.Interface)) *sb {
+	i := model.Interface{DeviceKey: dev, Name: name, MAC: mac, Kind: model.IfSFPPlus, OperUp: true, Source: b.s.Kind}
+	for _, m := range mods {
+		m(&i)
+	}
+	b.s.Interfaces = append(b.s.Interfaces, i)
+	return b
+}
+
+func (b *sb) lldp(dev, local, chassis, port string) *sb {
+	b.s.Neighbors = append(b.s.Neighbors, model.Neighbor{DeviceKey: dev, LocalPort: local, Protocol: "lldp", ChassisID: chassis, PortID: port, Source: b.s.Kind})
+	return b
+}
+
+func (b *sb) fdb(dev, port string, macs ...string) *sb {
+	for _, m := range macs {
+		b.s.FDB = append(b.s.FDB, model.FDBEntry{DeviceKey: dev, Port: port, MAC: m, Source: b.s.Kind})
+	}
+	return b
+}
+
+func (b *sb) addr(dev, ip string) *sb {
+	b.s.Addresses = append(b.s.Addresses, model.Address{DeviceKey: dev, IP: ip, Source: b.s.Kind})
+	return b
+}
+
+func mac(n int) string { return fmt.Sprintf("02:00:00:00:%02x:%02x", n>>8, n&0xff) }
+
+func bond(name string) func(*model.Interface) {
+	return func(i *model.Interface) { i.BondParent = name }
+}
+func kind(k model.InterfaceKind) func(*model.Interface) {
+	return func(i *model.Interface) { i.Kind = k }
+}
+func partner(m string) func(*model.Interface) {
+	return func(i *model.Interface) { i.LACPPartner = m }
+}
+
+func run(t *testing.T, bs ...*sb) *Result {
+	t.Helper()
+	var snaps []*collector.Snapshot
+	for _, b := range bs {
+		snaps = append(snaps, b.s)
+	}
+	r := Correlate(snaps)
+	if d := Duplicates(r); len(d) > 0 {
+		t.Errorf("duplicates: %v", d)
+	}
+	return r
+}
+
+// linkStr renders links as "devA:portA-devB:portB src conf" with names.
+func linkStr(r *Result) []string {
+	var out []string
+	for _, l := range r.Links {
+		n := func(e model.Endpoint) string {
+			p := e.Interface
+			if p == "" {
+				p = "?"
+			}
+			return r.Device(e.DeviceID).Name + ":" + p
+		}
+		out = append(out, fmt.Sprintf("%s-%s %s %d", n(l.A), n(l.B), l.Source, l.Confidence))
+	}
+	return out
+}
+
+func wantLinks(t *testing.T, r *Result, want ...string) {
+	t.Helper()
+	got := linkStr(r)
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("links:\n got %q\nwant %q\nnotes %v", got, want, r.Notes)
+	}
+}
+
+// --- identity ---
+
+func TestMergeByMACAcrossSources(t *testing.T) {
+	ctl := snap("ctl", "unifi").
+		dev(model.Device{Key: "c1", Kind: model.KindClient, Name: "alias-from-controller", Observed: true}).
+		port("c1", "", mac(1))
+	hv := snap("hv", "proxmox").
+		dev(model.Device{Key: "n1", Kind: model.KindServer, Name: "pve-01"}).
+		port("n1", "eno1", mac(1))
+	r := run(t, ctl, hv)
+	if len(r.Devices) != 1 {
+		t.Fatalf("devices = %d", len(r.Devices))
+	}
+	d := r.Devices[0]
+	if d.Name != "pve-01" || d.Kind != model.KindServer || d.Observed || len(d.Sources) != 2 {
+		t.Errorf("self-reported fields must win over a client observation: %+v", d)
+	}
+}
+
+func TestMergeBySerialAndIP(t *testing.T) {
+	a := snap("a", "swos").dev(model.Device{Key: "s", Serial: "SN-1", MACs: []string{mac(1)}})
+	b := snap("b", "snmp").dev(model.Device{Key: "s", Serial: "sn-1", MACs: []string{mac(2)}})
+	c := snap("c", "unifi").dev(model.Device{Key: "x", Kind: model.KindClient, Observed: true, MgmtIP: "10.0.0.7"})
+	d := snap("d", "proxmox").dev(model.Device{Key: "y", Kind: model.KindServer}).addr("y", "10.0.0.7")
+	if r := run(t, a, b, c, d); len(r.Devices) != 2 {
+		t.Errorf("want 2 devices (serial merge, mgmt-IP merge), got %d", len(r.Devices))
+	}
+}
+
+func TestMergeVetoes(t *testing.T) {
+	// Same source → never merged, even with a shared MAC.
+	same := snap("a", "unifi").
+		dev(model.Device{Key: "1", MACs: []string{mac(1)}}).
+		dev(model.Device{Key: "2", MACs: []string{mac(1)}})
+	r := Correlate([]*collector.Snapshot{same.s})
+	if len(r.Devices) != 2 || len(r.Notes) == 0 {
+		t.Errorf("same-source records merged: %d devices, notes %v", len(r.Devices), r.Notes)
+	}
+	// Different serials → not merged.
+	a := snap("a", "swos").dev(model.Device{Key: "s", Serial: "SN-1", MACs: []string{mac(3)}})
+	b := snap("b", "mikrotik").dev(model.Device{Key: "s", Serial: "SN-2", MACs: []string{mac(3)}})
+	if r := Correlate([]*collector.Snapshot{a.s, b.s}); len(r.Devices) != 2 {
+		t.Error("devices with different serials merged")
+	}
+	// A guest never merges with a physical device.
+	g := snap("hv", "proxmox").
+		dev(model.Device{Key: "n", Kind: model.KindServer}).
+		dev(model.Device{Key: "vm", GuestKind: model.GuestVM, GuestID: "100", ParentKey: "n"}).
+		port("vm", "net0", mac(4), kind(model.IfVirtual))
+	p := snap("sw", "mikrotik").dev(model.Device{Key: "s", MACs: []string{mac(4)}})
+	if r := Correlate([]*collector.Snapshot{g.s, p.s}); len(r.Devices) != 3 {
+		t.Errorf("guest merged into a physical device: %d devices", len(r.Devices))
+	}
+}
+
+func TestClientMergesIntoGuest(t *testing.T) {
+	hv := snap("hv", "proxmox").
+		dev(model.Device{Key: "n", Kind: model.KindServer, Name: "pve-01"}).
+		dev(model.Device{Key: "vm", Name: "media-vm", GuestKind: model.GuestVM, GuestID: "101", ParentKey: "n"}).
+		port("vm", "net0", mac(5), kind(model.IfVirtual))
+	ctl := snap("ctl", "unifi").
+		dev(model.Device{Key: "c", Kind: model.KindClient, Name: "media-client", Observed: true}).port("c", "", mac(5))
+	r := run(t, hv, ctl)
+	if len(r.Devices) != 2 {
+		t.Fatalf("devices = %d", len(r.Devices))
+	}
+	for _, d := range r.Devices {
+		if d.Name == "media-vm" && (!d.IsGuest() || r.Device(d.ParentID).Name != "pve-01") {
+			t.Errorf("guest = %+v", d)
+		}
+	}
+}
+
+// --- LLDP ---
+
+func TestLLDPBothEnds(t *testing.T) {
+	// B reports its port ID as the port's MAC (UniFi gateways do).
+	s := snap("ctl", "unifi").
+		dev(model.Device{Key: "A", Name: "sw-a", ChassisID: mac(1), MACs: []string{mac(1)}}).
+		dev(model.Device{Key: "B", Name: "gw-b", ChassisID: mac(2), MACs: []string{mac(2)}, Kind: model.KindRouter}).
+		port("A", "Port 26", "").port("B", "Port 11", mac(0x2b)).
+		lldp("A", "Port 26", mac(2), mac(0x2b)).
+		lldp("B", "Port 11", mac(1), "Port 26")
+	wantLinks(t, run(t, s), "gw-b:Port 11-sw-a:Port 26 lldp 100")
+}
+
+func TestLLDPUnresolvablePortIDPairs(t *testing.T) {
+	// A sees B's chassis MAC as port ID (no port carries that MAC); B's own
+	// report names A's port. Unambiguous → both ends.
+	s := snap("ctl", "unifi").
+		dev(model.Device{Key: "A", Name: "sw-a", MACs: []string{mac(1)}}).
+		dev(model.Device{Key: "B", Name: "sw-b", MACs: []string{mac(2)}}).
+		port("A", "Port 13", "").port("B", "Port 1", "").port("B", "Port 2", "").
+		lldp("A", "Port 13", mac(2), mac(2)).
+		lldp("B", "Port 1", mac(1), "Port 13")
+	wantLinks(t, run(t, s), "sw-a:Port 13-sw-b:Port 1 lldp 100")
+}
+
+func TestLLDPOneEndAndSelfNeighbor(t *testing.T) {
+	sw := snap("sw", "mikrotik").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "sfp1", mac(0x11)).
+		lldp("s", "sfp1", mac(0x21), "eno1"). // a server running lldpd
+		lldp("s", "sfp1", mac(1), "sfp1")     // itself (reflected)
+	hv := snap("hv", "proxmox").
+		dev(model.Device{Key: "n", Name: "pve-01", Kind: model.KindServer}).
+		port("n", "eno1", mac(0x21), kind(model.IfEthernet))
+	r := run(t, sw, hv)
+	wantLinks(t, r, "sw-core:sfp1-pve-01:eno1 lldp 80")
+	if !strings.Contains(strings.Join(r.Notes, "\n"), "self-neighbour") {
+		t.Errorf("self-neighbour not reported: %v", r.Notes)
+	}
+}
+
+func TestLLDPResolvesByMgmtIPThenName(t *testing.T) {
+	sw := snap("sw", "mikrotik").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "sfp1", "").port("s", "sfp2", "")
+	sw.s.Neighbors = append(sw.s.Neighbors,
+		model.Neighbor{DeviceKey: "s", LocalPort: "sfp1", ChassisID: mac(0x99), PortID: "eno1", MgmtIPs: []string{"10.0.0.10"}},
+		model.Neighbor{DeviceKey: "s", LocalPort: "sfp2", ChassisID: mac(0x98), PortID: "eno2", SysName: "PVE-01"})
+	hv := snap("hv", "proxmox").
+		dev(model.Device{Key: "n", Name: "pve-01", Kind: model.KindServer, MgmtIP: "10.0.0.10"}).
+		port("n", "eno1", "", kind(model.IfEthernet)).port("n", "eno2", "", kind(model.IfEthernet))
+	wantLinks(t, run(t, sw, hv), "sw-core:sfp1-pve-01:eno1 lldp 80", "sw-core:sfp2-pve-01:eno2 lldp 80")
+}
+
+// --- bonds / LACP ---
+
+func TestLACPBondLevel(t *testing.T) {
+	sw := snap("sw", "swos").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port13", "", bond("LAG2"), partner(mac(0x21))).
+		port("s", "Port14", "", bond("LAG2"), partner(mac(0x21))).
+		port("s", "LAG2", "", kind(model.IfBond)).
+		fdb("s", "LAG2", mac(0x21), mac(0x31)) // host + its VM: must not add an fdb link
+	hv := snap("hv", "proxmox").
+		dev(model.Device{Key: "n", Name: "pve-01", Kind: model.KindServer}).
+		dev(model.Device{Key: "vm", Name: "vm", GuestKind: model.GuestVM, GuestID: "1", ParentKey: "n"}).
+		port("n", "eno5", mac(0x21), kind(model.IfEthernet), bond("bond0")).
+		port("n", "eno6", mac(0x22), kind(model.IfEthernet), bond("bond0")).
+		port("n", "bond0", "", kind(model.IfBond)).
+		port("vm", "net0", mac(0x31), kind(model.IfVirtual))
+	r := run(t, sw, hv)
+	wantLinks(t, r, "sw-core:Port13-pve-01:bond0 lacp 60", "sw-core:Port14-pve-01:bond0 lacp 60")
+	for _, l := range r.Links {
+		if l.A.Bond != "LAG2" {
+			t.Errorf("member link not grouped under LAG2: %+v", l)
+		}
+	}
+}
+
+func TestLLDPMembersGroupedUnderBond(t *testing.T) {
+	sw := snap("sw", "mikrotik").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "sfp13", "", bond("bond-pve"), partner(mac(0x21))).
+		port("s", "sfp14", "", bond("bond-pve"), partner(mac(0x21))).
+		port("s", "bond-pve", "", kind(model.IfBond)).
+		lldp("s", "sfp13", mac(0x21), "eno6").
+		lldp("s", "sfp14", mac(0x21), "eno5")
+	hv := snap("hv", "proxmox").
+		dev(model.Device{Key: "n", Name: "pve-01", Kind: model.KindServer}).
+		port("n", "eno5", mac(0x21), kind(model.IfEthernet), bond("bond0")).
+		port("n", "eno6", mac(0x22), kind(model.IfEthernet), bond("bond0")).
+		port("n", "bond0", "", kind(model.IfBond))
+	r := run(t, sw, hv)
+	wantLinks(t, r, "sw-core:sfp13-pve-01:eno6 lldp 80", "sw-core:sfp14-pve-01:eno5 lldp 80")
+	for _, l := range r.Links {
+		if l.A.Bond != "bond-pve" || l.B.Bond != "bond0" {
+			t.Errorf("bond grouping: %+v", l)
+		}
+		if len(l.Evidence) < 2 {
+			t.Errorf("LACP evidence should be merged into the LLDP link: %v", l.Evidence)
+		}
+	}
+}
+
+// --- MAC tables ---
+
+func TestFDBEndHostAndOwnMACs(t *testing.T) {
+	sw := snap("sw", "swos").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port15", mac(0x15)).port("s", "Port16", "").port("s", "Port17", "").
+		fdb("s", "Port15", mac(0x41), mac(1)).      // the PC + the switch's own MAC
+		fdb("s", "Port16", mac(0x42), mac(0x7777)). // a known host + an unknown MAC
+		fdb("s", "Port17", mac(0x43), mac(0x44))    // two known clients: an unmanaged switch?
+	ctl := snap("ctl", "unifi").
+		dev(model.Device{Key: "pc", Kind: model.KindClient, Name: "pc", Observed: true}).port("pc", "", mac(0x41)).
+		dev(model.Device{Key: "h", Kind: model.KindClient, Name: "h", Observed: true}).port("h", "", mac(0x42)).
+		dev(model.Device{Key: "c3", Kind: model.KindClient, Name: "c3", Observed: true}).port("c3", "", mac(0x43)).
+		dev(model.Device{Key: "c4", Kind: model.KindClient, Name: "c4", Observed: true}).port("c4", "", mac(0x44))
+	wantLinks(t, run(t, sw, ctl), "sw-core:Port15-pc:? fdb 50")
+}
+
+func TestFDBSwitchToSwitch(t *testing.T) {
+	// A:1 — B:9 — B:2 — C:5, a host H on C. Each switch learns the others.
+	a := snap("a", "swos").dev(model.Device{Key: "A", Name: "sw-a", MACs: []string{mac(1)}}).
+		port("A", "1", "").fdb("A", "1", mac(2), mac(3), mac(9))
+	b := snap("b", "snmp").dev(model.Device{Key: "B", Name: "sw-b", MACs: []string{mac(2)}}).
+		port("B", "9", "").port("B", "2", "").
+		fdb("B", "9", mac(1)).fdb("B", "2", mac(3), mac(9))
+	c := snap("c", "mikrotik").dev(model.Device{Key: "C", Name: "sw-c", MACs: []string{mac(3)}}).
+		port("C", "5", "").port("C", "7", "").
+		fdb("C", "5", mac(1), mac(2)).fdb("C", "7", mac(9))
+	h := snap("h", "proxmox").dev(model.Device{Key: "H", Name: "host", Kind: model.KindServer}).
+		port("H", "eno1", mac(9), kind(model.IfEthernet))
+	// Not A–C: B is behind both A:1 and C:5.
+	wantLinks(t, run(t, a, b, c, h),
+		"sw-a:1-sw-b:9 fdb 50", "sw-b:2-sw-c:5 fdb 50", "sw-c:7-host:eno1 fdb 50")
+}
+
+func TestNoFDBOnLLDPPort(t *testing.T) {
+	s := snap("ctl", "unifi").
+		dev(model.Device{Key: "A", Name: "sw-a", MACs: []string{mac(1)}}).
+		dev(model.Device{Key: "B", Name: "sw-b", MACs: []string{mac(2)}}).
+		port("A", "Port 1", "").port("B", "Port 2", "").
+		lldp("A", "Port 1", mac(2), "Port 2").
+		fdb("A", "Port 1", mac(0x50)).
+		dev(model.Device{Key: "c", Kind: model.KindClient, Name: "c", Observed: true}).port("c", "", mac(0x50))
+	wantLinks(t, run(t, s), "sw-a:Port 1-sw-b:Port 2 lldp 80")
+}
+
+// --- recorded lab: RouterOS variant (synthetic RouterOS + real UniFi/Proxmox) ---
+
+func TestRouterOSVariant(t *testing.T) {
+	var snaps []*collector.Snapshot
+	for _, f := range []struct{ kind, dir string }{
+		{"unifi", "../../testdata/unifi/unifi-os"},
+		{"proxmox", "../../testdata/proxmox/9.2"},
+		{"mikrotik", "../../testdata/mikrotik/synthetic-7"},
+	} {
+		raw, err := collector.ReadRaw(f.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _ := collector.ParserFor(f.kind)
+		s, err := p(f.kind, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snaps = append(snaps, s)
+	}
+	r := Correlate(snaps)
+	if d := Duplicates(r); len(d) > 0 {
+		t.Errorf("duplicates: %v", d)
+	}
+	var sw string
+	for _, d := range r.Devices {
+		if d.OS == "RouterOS" {
+			sw = d.ID
+			if len(d.Sources) != 2 {
+				t.Errorf("RouterOS switch should merge with its UniFi client entry: %v", d.Sources)
+			}
+		}
+	}
+	got := map[string]string{}
+	for _, l := range r.Links {
+		if l.A.DeviceID != sw && l.B.DeviceID != sw {
+			continue
+		}
+		local, far := l.A, l.B
+		if far.DeviceID == sw {
+			local, far = far, local
+		}
+		got[local.Interface] = fmt.Sprintf("%s:%s %s %d bond=%s/%s", r.Device(far.DeviceID).Name, far.Interface,
+			l.Source, l.Confidence, local.Bond, far.Bond)
+	}
+	want := map[string]string{
+		"sfp-sfpplus11": "dev-38: lacp 60 bond=bond-nas/",
+		"sfp-sfpplus12": "dev-38: lacp 60 bond=bond-nas/",
+		"sfp-sfpplus13": "dev-02:eno6 lldp 80 bond=bond-srv1/bond0",
+		"sfp-sfpplus14": "dev-02:eno5 lldp 80 bond=bond-srv1/bond0",
+		"sfp-sfpplus15": "dev-41: fdb 50 bond=/",
+		"sfp-sfpplus16": "dev-28:Port 25 lldp 80 bond=/",
+	}
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s: got %q, want %q", p, got[p], w)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("links on the switch: %v", got)
+	}
+}
+
+// --- M8: unmanaged-switch suggestions, manual devices and links ---
+
+// Ports holding two or more devices (known or unknown) with no cable, no LLDP
+// and no switch behind them are suggested as unmanaged switches.
+func TestSuggestions(t *testing.T) {
+	sw := snap("sw", "swos").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port15", "").port("s", "Port16", "").port("s", "Port17", "").port("s", "Port18", "").
+		port("s", "Port19", "").port("s", "Port20", "").
+		fdb("s", "Port15", mac(0x41)).                   // one host: a link, no suggestion
+		fdb("s", "Port16", mac(0x42), mac(0x7777)).      // a known host + an unknown MAC
+		fdb("s", "Port17", mac(0x43), mac(0x44)).        // two known clients
+		fdb("s", "Port18", mac(0x7001), mac(0x7002)).    // two unknown MACs
+		fdb("s", "Port19", mac(0x45), mac(0x7003)).      // an LLDP neighbour: not a suggestion
+		fdb("s", "Port20", mac(2), mac(0x46), mac(0x47)) // another switch behind: an uplink
+	other := snap("b", "snmp").dev(model.Device{Key: "B", Name: "sw-b", MACs: []string{mac(2)}}).
+		port("B", "1", "").fdb("B", "1", mac(0x46))
+	sw.lldp("s", "Port19", "02:00:00:00:99:99", "eth0")
+	ctl := snap("ctl", "unifi")
+	for i, n := range []string{"pc", "h", "c3", "c4", "c5", "c6", "c7"} {
+		ctl.dev(model.Device{Key: n, Kind: model.KindClient, Name: n, Observed: true}).port(n, "", mac(0x41+i))
+	}
+	r := run(t, sw, other, ctl)
+	var got []string
+	for _, s := range r.Suggestions {
+		got = append(got, fmt.Sprintf("%s %d+%d", s.Port, len(s.Devices), s.Unknown))
+		if s.Evidence == "" || len(s.MACs) != len(s.Devices)+s.Unknown {
+			t.Errorf("suggestion %+v", s)
+		}
+	}
+	if strings.Join(got, ",") != "Port16 1+1,Port17 2+0,Port18 0+2" {
+		t.Errorf("suggestions: %v", got)
+	}
+}
+
+func manualSet(devs []model.Device, ifs []model.Interface, links ...model.Link) *Manual {
+	return &Manual{Devices: devs, Interfaces: ifs, Links: links, CorrelateIDs: map[string]string{}}
+}
+
+// A dumb switch added by hand and cabled to a port: the manual link wins the
+// port, the devices behind the port hang off the dumb switch (fdb 50), the
+// suggestion for that port goes away, and the manual device never merges.
+func TestManualUnmanagedSwitch(t *testing.T) {
+	sw := snap("sw", "swos").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port17", "").port("s", "Port18", "").
+		fdb("s", "Port17", mac(0x43), mac(0x44), mac(0x7001)).
+		fdb("s", "Port18", mac(0x45))
+	ctl := snap("ctl", "unifi").
+		dev(model.Device{Key: "c3", Kind: model.KindClient, Name: "c3", Observed: true}).port("c3", "", mac(0x43)).
+		dev(model.Device{Key: "c4", Kind: model.KindClient, Name: "c4", Observed: true}).port("c4", "", mac(0x44)).
+		dev(model.Device{Key: "c5", Kind: model.KindClient, Name: "c5", Observed: true}).port("c5", "", mac(0x45))
+	snaps := []*collector.Snapshot{sw.s, ctl.s}
+	before := Correlate(snaps)
+	if len(before.Suggestions) != 1 || before.Suggestions[0].Port != "Port17" {
+		t.Fatalf("suggestions before: %+v", before.Suggestions)
+	}
+	swID := before.Device("sw/s").ID
+	dumb := model.Device{ID: "dev_dumb", Kind: model.KindUnmanaged, Name: "desk switch", MgmtIP: "10.0.0.9", Status: model.StatusUnknown}
+	ports := []model.Interface{{DeviceID: "dev_dumb", Name: "Port1", Kind: model.IfRJ45, PortIndex: 1}, {DeviceID: "dev_dumb", Name: "Port2", Kind: model.IfRJ45, PortIndex: 2}}
+	man := manualSet([]model.Device{dumb}, ports,
+		model.Link{A: model.Endpoint{DeviceID: "dev_sw", Interface: "Port17"}, B: model.Endpoint{DeviceID: "dev_dumb", Interface: "Port1"}, Source: model.LinkManual},
+		// A second manual link to a port discovery also links (Port18 → c5): manual wins.
+		model.Link{A: model.Endpoint{DeviceID: "dev_sw", Interface: "Port18"}, B: model.Endpoint{DeviceID: "dev_dumb", Interface: "Port2"}, Source: model.LinkManual})
+	man.CorrelateIDs["dev_sw"] = swID
+	r := CorrelateWith(snaps, man)
+	if d := Duplicates(r); len(d) > 0 {
+		t.Errorf("duplicates: %v", d)
+	}
+	if r.Device(ManualID("dev_dumb")) == nil || r.Interface(ManualID("dev_dumb"), "Port2") == nil {
+		t.Fatalf("manual device or its ports missing: %+v", r.Devices)
+	}
+	wantLinks(t, r,
+		"sw-core:Port17-desk switch:Port1 manual 100",
+		"sw-core:Port18-desk switch:Port2 manual 100",
+		"desk switch:?-c3:? fdb 50",
+		"desk switch:?-c4:? fdb 50",
+		"desk switch:?-c5:? fdb 50")
+	if len(r.Suggestions) != 0 {
+		t.Errorf("a port cabled by hand is no suggestion: %+v", r.Suggestions)
+	}
+	// Sharing an IP with a discovered device must not merge a manual one.
+	ctl.addr("c3", "10.0.0.9")
+	r = CorrelateWith([]*collector.Snapshot{sw.s, ctl.s}, man)
+	if r.Device(ManualID("dev_dumb")) == nil || len(r.Device(ManualID("dev_dumb")).Sources) != 1 {
+		t.Errorf("manual device merged: %+v", r.Device(ManualID("dev_dumb")))
+	}
+	// The far device not seen this cycle: the manual link is skipped, nothing else breaks.
+	man.CorrelateIDs["dev_sw"] = "gone/x"
+	r = CorrelateWith([]*collector.Snapshot{sw.s, ctl.s}, man)
+	for _, l := range r.Links {
+		if l.Source == model.LinkManual {
+			t.Errorf("manual link to an absent device: %+v", l)
+		}
+	}
+}
+
+// Behind a port that also carries another switch's MAC (an uplink) nothing
+// is put behind a hand-added unmanaged switch.
+func TestManualUnmanagedOnUplink(t *testing.T) {
+	sw := snap("sw", "swos").dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port1", "").fdb("s", "Port1", mac(2), mac(0x43))
+	b := snap("b", "snmp").dev(model.Device{Key: "B", Name: "sw-b", MACs: []string{mac(2)}})
+	ctl := snap("ctl", "unifi").
+		dev(model.Device{Key: "c3", Kind: model.KindClient, Name: "c3", Observed: true}).port("c3", "", mac(0x43))
+	snaps := []*collector.Snapshot{sw.s, b.s, ctl.s}
+	man := manualSet([]model.Device{{ID: "dev_dumb", Kind: model.KindUnmanaged, Name: "dumb"}}, nil,
+		model.Link{A: model.Endpoint{DeviceID: "dev_sw", Interface: "Port1"}, B: model.Endpoint{DeviceID: "dev_dumb"}, Source: model.LinkManual})
+	man.CorrelateIDs["dev_sw"] = "sw/s"
+	wantLinks(t, CorrelateWith(snaps, man), "sw-core:Port1-dumb:? manual 100")
+}

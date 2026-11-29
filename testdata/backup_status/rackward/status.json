@@ -1,0 +1,7 @@
+{"rackward_backup_status": 1, "jobs": [
+  {"name": "nightly", "host": "web-01", "paths": ["/srv"], "tool": "restic", "dest": "b2 bucket", "schedule": "02:00 daily",
+   "last_run": "2026-11-26T02:00:00Z", "status": "failed", "error": "repository is already locked",
+   "last_success": "2026-11-25T02:03:00Z", "next_run": "2026-11-27T02:00:00Z"},
+  {"name": "configs", "host": "router-01", "status": "ok", "last_run": "2026-11-26T03:00:00Z", "size": 4096},
+  {"name": "never", "status": ""}
+]}

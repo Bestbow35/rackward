@@ -1,0 +1,5 @@
+{"code": 200, "status": "ok", "response_id": "SUCCESS", "message": "", "data": [
+ {"enabled": true, "tun": "tun_wg0", "endpoint": "10.0.0.55", "port": "51820", "descr": "office", "persistentkeepalive": 25,
+  "publickey": "PEERDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD=", "allowedips": [{"address": "10.0.96.2", "mask": 32, "descr": ""}]},
+ {"enabled": false, "tun": "tun_wg0", "endpoint": "", "port": "51820", "descr": "off", "publickey": "PEEREEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE=", "allowedips": []}
+]}

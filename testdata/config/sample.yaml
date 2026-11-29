@@ -1,0 +1,10 @@
+# Minimal sample config: no collectors, no secrets needed.
+# Used by tests and the M0 Done-when check:  ./rackward serve -config testdata/config/sample.yaml
+server:
+  listen: "127.0.0.1:8080"
+  auth: none          # loopback-only sample; real configs use password or proxy (decision 0009)
+storage:
+  path: "./data/sample.db"
+log:
+  level: info
+  format: text

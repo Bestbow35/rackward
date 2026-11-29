@@ -1,0 +1,166 @@
+{
+  "access_devices": [
+    {
+      "mac": "02:00:00:00:00:0b",
+      "ip": "10.0.1.80",
+      "name": "dev-72",
+      "model": "UA Hub Door Mini",
+      "product_line": "ACCESS",
+      "uplink_mac": "02:00:00:00:00:23",
+      "state": 1,
+      "is_wired": true
+    }
+  ],
+  "apollo_devices": [],
+  "connect_devices": [],
+  "drive_devices": [],
+  "led_devices": [],
+  "network_devices": [
+    {
+      "mac": "02:00:00:00:00:23",
+      "ip": "10.0.1.51",
+      "name": "dev-28",
+      "model": "USPM24P",
+      "product_line": "NETWORK",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:2d",
+      "ip": "10.0.1.137",
+      "name": "dev-29",
+      "model": "U6ENT",
+      "product_line": "NETWORK",
+      "type": "uap",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:04",
+      "ip": "10.0.1.37",
+      "name": "dev-30",
+      "model": "UAPA693",
+      "product_line": "NETWORK",
+      "type": "uap",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:1a",
+      "ip": "10.0.1.124",
+      "name": "dev-31",
+      "model": "UAPA693",
+      "product_line": "NETWORK",
+      "type": "uap",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:56",
+      "ip": "10.250.0.12",
+      "name": "dev-32",
+      "model": "UDMPROSE",
+      "product_line": "NETWORK",
+      "type": "udm",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:30",
+      "ip": "10.0.1.33",
+      "name": "dev-33",
+      "model": "USL16LP",
+      "product_line": "NETWORK",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:55",
+      "ip": "10.0.1.110",
+      "name": "dev-34",
+      "model": "USMINI",
+      "product_line": "NETWORK",
+      "type": "usw",
+      "state": 1
+    }
+  ],
+  "protect_devices": [
+    {
+      "mac": "02:00:00:00:00:62",
+      "ip": "10.0.1.87",
+      "name": "dev-73",
+      "model": "G4 Pro",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:23",
+      "state": 1,
+      "is_wired": true
+    },
+    {
+      "mac": "02:00:00:00:00:63",
+      "ip": "10.0.1.89",
+      "name": "dev-74",
+      "model": "G4 Instant",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:2d",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:68",
+      "ip": "10.0.1.136",
+      "name": "dev-75",
+      "model": "G6 Pro Entry",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:23",
+      "state": 1,
+      "is_wired": true
+    },
+    {
+      "mac": "02:00:00:00:00:69",
+      "ip": "10.0.1.79",
+      "name": "dev-76",
+      "model": "G5 Bullet",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:23",
+      "state": 1,
+      "is_wired": true
+    },
+    {
+      "mac": "02:00:00:00:00:6a",
+      "ip": "10.0.1.74",
+      "name": "dev-77",
+      "model": "G4 Pro",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:23",
+      "state": 1,
+      "is_wired": true
+    },
+    {
+      "mac": "02:00:00:00:00:6c",
+      "ip": "10.0.1.53",
+      "name": "dev-78",
+      "model": "G4 Pro",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:23",
+      "state": 1,
+      "is_wired": true
+    },
+    {
+      "mac": "02:00:00:00:00:1f",
+      "ip": "10.0.1.55",
+      "name": "dev-79",
+      "model": "Chime PoE",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:30",
+      "state": 1,
+      "is_wired": true
+    },
+    {
+      "mac": "02:00:00:00:00:6e",
+      "ip": "10.0.1.92",
+      "name": "dev-80",
+      "model": "G4 Instant",
+      "product_line": "PROTECT",
+      "uplink_mac": "02:00:00:00:00:1a",
+      "state": 1
+    }
+  ],
+  "remote_devices": [],
+  "talk_devices": [],
+  "unmanaged_devices": []
+}

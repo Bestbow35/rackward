@@ -1,0 +1,130 @@
+package diff
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/health"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// HealthItem is a stored health item (M7) with its tracking state.
+type HealthItem struct {
+	model.Health           // DeviceID = stable device ID
+	Since        time.Time `json:"since"`   // when Status last changed
+	ReadAt       time.Time `json:"read_at"` // last fresh read
+}
+
+// HealthSubject is the event subject of a health item.
+func HealthSubject(deviceID string, h *model.Health) string {
+	return "health:" + deviceID + "/" + h.Key()
+}
+
+// health merges the cycle's fresh health reads into the stored items:
+//   - a device + source with a fresh read gets exactly the items read now
+//     (an item missing from the read is dropped);
+//   - every other stored item is kept as it was (health is read every
+//     schedule.health, and a failed collector reads nothing);
+//   - status changes are events: → degraded = health_degraded, ok/unknown →
+//     warning = health_warning, degraded/warning → better = health_ok.
+//     A new item that's already warning/degraded raises its event too;
+//     unknown never does. Backup items raise none: backup_failed and
+//     backup_missing cover them (M18).
+func (d *differ) health(next *State) {
+	fresh := map[string]bool{}
+	for _, k := range d.res.HealthRead {
+		cid, src, _ := strings.Cut(k, "|")
+		if id, ok := d.mapping[cid]; ok {
+			fresh[id+"|"+src] = true
+		}
+	}
+	prev := map[string]*HealthItem{}
+	for i := range d.prev.Health {
+		p := &d.prev.Health[i]
+		prev[p.DeviceID+"|"+p.Key()] = p
+	}
+	seen := map[string]bool{}
+	for _, h := range d.res.Health {
+		id, ok := d.mapping[h.DeviceID]
+		if !ok || !fresh[id+"|"+h.Source] || d.next[id] == nil {
+			continue
+		}
+		h.DeviceID = id
+		k := id + "|" + h.Key()
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		n := HealthItem{Health: h, Since: d.o.Now, ReadAt: d.o.Now}
+		p := prev[k]
+		if n.Kind == model.HealthVPN {
+			d.vpnTraffic(p, &n)
+		}
+		if p != nil && p.Status == h.Status {
+			n.Since = p.Since
+		}
+		d.healthEvent(p, &n)
+		next.Health = append(next.Health, n)
+	}
+	for _, p := range d.prev.Health {
+		k := p.DeviceID + "|" + p.Key()
+		if seen[k] || fresh[p.DeviceID+"|"+p.Source] || d.next[p.DeviceID] == nil {
+			continue
+		}
+		next.Health = append(next.Health, p)
+	}
+	slices.SortStableFunc(next.Health, func(a, b HealthItem) int {
+		if c := strings.Compare(a.DeviceID, b.DeviceID); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Key(), b.Key())
+	})
+}
+
+func (d *differ) healthEvent(p, n *HealthItem) {
+	from := model.HealthUnknown
+	if p != nil {
+		from = p.Status
+	}
+	to := n.Status
+	if from == to || to == model.HealthUnknown {
+		return
+	}
+	if n.Kind == model.HealthBackup {
+		return // backup_failed / backup_missing say it (M18, decision 0033)
+	}
+	var kind model.EventKind
+	var what string
+	if k, w, ok := upsEvent(p, n); ok {
+		kind, what = k, w
+		if len(n.Reasons) > 0 && (k == model.EventUPSOnBattery || k == model.EventUPSLowBattery) {
+			what = health.Summary(&n.Health) // "on battery, 38 min left", "low (12%, 2 min left)"
+		}
+	}
+	switch {
+	case kind != "":
+	case to == model.HealthDegraded:
+		kind, what = model.EventHealthDegraded, "degraded: "+health.Summary(&n.Health)
+	case to == model.HealthWarning && from.Rank() < model.HealthWarning.Rank():
+		kind, what = model.EventHealthWarning, "needs a look: "+health.Summary(&n.Health)
+	case p != nil && to.Rank() < from.Rank():
+		kind, what = model.EventHealthOK, "no longer "+string(from)
+		if to == model.HealthWarning {
+			what += " (still: " + health.Summary(&n.Health) + ")"
+		}
+	default:
+		return
+	}
+	dev := n.DeviceID
+	if x := d.next[dev]; x != nil {
+		dev = label(&x.Device)
+	}
+	e := model.Event{Kind: kind, DeviceID: n.DeviceID, Subject: HealthSubject(n.DeviceID, &n.Health),
+		Summary: dev + " · " + health.Label(&n.Health) + " " + what,
+		After:   map[string]any{"status": to, "reasons": n.Reasons}}
+	if p != nil {
+		e.Before = map[string]any{"status": from, "reasons": p.Reasons}
+	}
+	d.emit(e)
+}

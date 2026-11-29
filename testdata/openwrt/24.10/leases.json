@@ -1,0 +1,52 @@
+{
+  "dhcp_leases": [
+    {
+      "expires": 24458,
+      "hostname": "dev-107",
+      "macaddr": "02:00:00:00:00:52",
+      "ipaddr": "10.0.3.19"
+    },
+    {
+      "expires": 26647,
+      "hostname": "dev-12",
+      "macaddr": "02:00:00:00:00:48",
+      "ipaddr": "10.0.3.18"
+    },
+    {
+      "expires": 27123,
+      "hostname": "dev-17",
+      "macaddr": "02:00:00:00:00:4A",
+      "ipaddr": "10.0.3.17"
+    },
+    {
+      "expires": 42273,
+      "hostname": "dev-08",
+      "macaddr": "02:00:00:00:00:44",
+      "ipaddr": "10.0.3.16"
+    },
+    {
+      "expires": 32042,
+      "hostname": "dev-07",
+      "macaddr": "02:00:00:00:00:43",
+      "ipaddr": "10.0.3.10"
+    },
+    {
+      "expires": 33354,
+      "hostname": "dev-10",
+      "macaddr": "02:00:00:00:00:46",
+      "ipaddr": "10.0.3.11"
+    },
+    {
+      "expires": 31919,
+      "hostname": "dev-13",
+      "macaddr": "02:00:00:00:00:49",
+      "ipaddr": "10.0.3.14"
+    },
+    {
+      "expires": 25291,
+      "hostname": "dev-09",
+      "macaddr": "02:00:00:00:00:45",
+      "ipaddr": "10.0.3.20"
+    }
+  ]
+}

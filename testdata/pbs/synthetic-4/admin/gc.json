@@ -1,0 +1,2 @@
+{"data": [{"store": "main", "schedule": "daily", "last-run-state": "ok", "last-run-endtime": 1795300000},
+          {"store": "offsite", "last-run-state": "ok", "last-run-endtime": 1795200000}]}

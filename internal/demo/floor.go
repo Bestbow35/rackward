@@ -1,0 +1,173 @@
+package demo
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// The demo's rack and floor plan (M23): a 12U rack in the utility room with a
+// 24-port patch panel cabled to the core switch, and the ground floor of a
+// small house with its walls, rooms, both APs, wall jacks wired through the
+// panel, and a few wireless clients placed where they are (they calibrate
+// the coverage estimate). Seeded once on a fresh demo database, as a user
+// would draw it.
+
+// FloorStore is what SeedFloor writes through (the store).
+type FloorStore interface {
+	LoadState(ctx context.Context) (*diff.State, error)
+	Racks(ctx context.Context) ([]store.Rack, error)
+	AddRack(ctx context.Context, name string, units, width int) (int64, error)
+	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
+	AddRackCable(ctx context.Context, c store.RackCable) (int64, error)
+	Floors(ctx context.Context) ([]store.Floor, error)
+	AddFloor(ctx context.Context, name string, w, h float64) (int64, error)
+	UpdateFloor(ctx context.Context, id int64, e store.FloorEdit) error
+	AddFloorItem(ctx context.Context, it store.FloorItem) (int64, error)
+	SetJackPort(ctx context.Context, item int64, port int, w store.JackWire) error
+}
+
+// FloorName is the demo floor's name.
+const FloorName = "Ground floor"
+
+// demoJack is a wall jack and, per port, the patch panel port behind it (0 =
+// not wired). Panel port N is cabled to the core switch's "Port N".
+type demoJack struct {
+	label string
+	x, y  float64
+	panel []int
+}
+
+// DemoJacks are the floor's wall jacks.
+var DemoJacks = []demoJack{
+	{"hall ceiling", 10.2, 5.75, []int{1}},
+	{"office ceiling", 3.4, 7.8, []int{2}},
+	{"office desk", 0.35, 9.4, []int{5, 0}},
+	{"hall 1", 15.6, 5.4, []int{12}},
+	{"front door", 0.35, 6.1, []int{17}},
+	{"living tv", 4.2, 0.35, []int{20, 0}},
+	{"bedroom 1", 15.6, 9.6, []int{0}},
+}
+
+// demoPlaced are devices placed on the floor, by name.
+var demoPlaced = []struct {
+	name string
+	x, y float64
+}{
+	{"ap-hall-01", 8.5, 5.75}, {"ap-office-01", 2.2, 7.8}, {"sw-desk-01", 1.6, 9.1}, {"desktop-01", 3.4, 9.3},
+	{"Office printer", 13.8, 5.9}, {"cam-door-01", 1.8, 5.6}, {"tv-lounge", 2.6, 1.2}, {"console-01", 6, 1.2},
+	{"thermostat-01", 4.5, 4.7}, {"speaker-kitchen", 14, 2}, {"tv-bedroom", 14.5, 8.5},
+}
+
+func demoDrawing() store.Drawing {
+	brick, dry := "brick", "drywall"
+	w := func(x1, y1, x2, y2 float64, m string) store.Wall {
+		return store.Wall{X1: x1, Y1: y1, X2: x2, Y2: y2, Material: m}
+	}
+	room := func(name string, x1, y1, x2, y2 float64) store.Room {
+		return store.Room{Name: name, Points: [][2]float64{{x1, y1}, {x2, y1}, {x2, y2}, {x1, y2}}}
+	}
+	return store.Drawing{
+		Walls: []store.Wall{
+			w(0, 0, 16, 0, brick), w(16, 0, 16, 10, brick), w(16, 10, 0, 10, brick), w(0, 10, 0, 0, brick),
+			w(0, 5, 4, 5, dry), w(5, 5, 12, 5, dry), w(13, 5, 16, 5, dry), w(9, 0, 9, 5, dry),
+			w(0, 6.5, 2, 6.5, dry), w(3, 6.5, 6, 6.5, dry), w(7, 6.5, 10, 6.5, dry), w(11, 6.5, 16, 6.5, dry),
+			w(5, 6.5, 5, 10, dry), w(8, 6.5, 8, 10, brick),
+		},
+		Rooms: []store.Room{
+			room("Living room", 0, 0, 9, 5), room("Kitchen", 9, 0, 16, 5), room("Hall", 0, 5, 16, 6.5),
+			room("Office", 0, 6.5, 5, 10), room("Utility", 5, 6.5, 8, 10), room("Bedroom", 8, 6.5, 16, 10),
+		},
+	}
+}
+
+// SeedFloor draws the demo's rack and floor once, on a demo database with
+// neither, after the first cycle (it needs the devices' IDs).
+func SeedFloor(ctx context.Context, st FloorStore) error {
+	floors, err := st.Floors(ctx)
+	if err != nil || len(floors) > 0 {
+		return err
+	}
+	racks, err := st.Racks(ctx)
+	if err != nil || len(racks) > 0 {
+		return err
+	}
+	state, err := st.LoadState(ctx)
+	if err != nil {
+		return err
+	}
+	id := map[string]string{}
+	for _, d := range state.Devices {
+		id[d.Name] = d.ID
+	}
+	if id["sw-core-01"] == "" {
+		return nil // not discovered yet
+	}
+
+	rack, err := st.AddRack(ctx, "rack-01", 12, 19)
+	if err != nil {
+		return fmt.Errorf("rack: %w", err)
+	}
+	mount := func(kind, dev, label, model, preset string, ports, pos, height int) (int64, error) {
+		return st.AddRackItem(ctx, store.RackItem{RackID: rack, Kind: kind, DeviceID: id[dev], Label: label, Model: model,
+			Preset: preset, Ports: ports, Position: pos, Height: height})
+	}
+	if _, err := mount("router", "gw-01", "", "", "", 0, 11, 1); err != nil {
+		return fmt.Errorf("rack gw: %w", err)
+	}
+	panel, err := mount("patch", "", "patch-01", "Patch panel, 24 ports", "patch-24", 24, 10, 1)
+	if err != nil {
+		return fmt.Errorf("rack panel: %w", err)
+	}
+	core, err := mount("switch", "sw-core-01", "", "", "", 0, 9, 1)
+	if err != nil {
+		return fmt.Errorf("rack core: %w", err)
+	}
+	if _, err := mount("switch", "sw-agg-01", "", "", "", 0, 7, 1); err != nil {
+		return fmt.Errorf("rack agg: %w", err)
+	}
+	colors := map[int]string{1: "blue", 2: "blue", 5: "green", 12: "yellow", 17: "red", 20: "green"}
+	for _, n := range []int{1, 2, 5, 12, 17, 20} {
+		if _, err := st.AddRackCable(ctx, store.RackCable{AItem: panel, APort: fmt.Sprint(n), BItem: core,
+			BPort: fmt.Sprintf("Port %d", n), Color: colors[n], Media: "copper"}); err != nil {
+			return fmt.Errorf("rack cable %d: %w", n, err)
+		}
+	}
+
+	floor, err := st.AddFloor(ctx, FloorName, 16, 10)
+	if err != nil {
+		return fmt.Errorf("floor: %w", err)
+	}
+	d := demoDrawing()
+	if err := st.UpdateFloor(ctx, floor, store.FloorEdit{Name: FloorName, WidthM: 16, HeightM: 10, Drawing: &d}); err != nil {
+		return fmt.Errorf("floor drawing: %w", err)
+	}
+	if _, err := st.AddFloorItem(ctx, store.FloorItem{FloorID: floor, Kind: "rack", RackID: rack, X: 6.5, Y: 8.25}); err != nil {
+		return fmt.Errorf("floor rack: %w", err)
+	}
+	for _, p := range demoPlaced {
+		if id[p.name] == "" {
+			continue
+		}
+		if _, err := st.AddFloorItem(ctx, store.FloorItem{FloorID: floor, Kind: "device", DeviceID: id[p.name], X: p.x, Y: p.y}); err != nil {
+			return fmt.Errorf("floor %s: %w", p.name, err)
+		}
+	}
+	for _, j := range DemoJacks {
+		jack, err := st.AddFloorItem(ctx, store.FloorItem{FloorID: floor, Kind: "jack", Label: j.label, Ports: len(j.panel), X: j.x, Y: j.y})
+		if err != nil {
+			return fmt.Errorf("jack %s: %w", j.label, err)
+		}
+		for i, n := range j.panel {
+			if n == 0 {
+				continue
+			}
+			if err := st.SetJackPort(ctx, jack, i+1, store.JackWire{RackItem: panel, RackPort: fmt.Sprintf("r%d", n)}); err != nil {
+				return fmt.Errorf("jack %s: %w", j.label, err)
+			}
+		}
+	}
+	return nil
+}

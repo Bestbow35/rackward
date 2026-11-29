@@ -1,0 +1,278 @@
+# Approved for committed media recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+<name>/app/version.txt = v#.#.#
+field <name>/applications.json: [].enable
+field <name>/applications.json: [].fields[].name
+field <name>/applications.json: [].fields[].name = baseUrl
+field <name>/applications.json: [].fields[].value
+field <name>/applications.json: [].fields[].value = http://<ip>:#
+field <name>/applications.json: [].implementation
+field <name>/applications.json: [].implementation = Radarr
+field <name>/applications.json: [].implementation = Sonarr
+field <name>/applications.json: [].name
+field <name>/diskspace.json: [].freeSpace
+field <name>/diskspace.json: [].path
+field <name>/diskspace.json: [].path = /mnt/Downloads
+field <name>/diskspace.json: [].path = /mnt/Movies
+field <name>/diskspace.json: [].path = /mnt/TvShows
+field <name>/diskspace.json: [].totalSpace
+field <name>/downloadclient.json: [].enable
+field <name>/downloadclient.json: [].fields[].name
+field <name>/downloadclient.json: [].fields[].name = host
+field <name>/downloadclient.json: [].fields[].name = movieCategory
+field <name>/downloadclient.json: [].fields[].name = port
+field <name>/downloadclient.json: [].fields[].name = tvCategory
+field <name>/downloadclient.json: [].fields[].name = urlBase
+field <name>/downloadclient.json: [].fields[].name = useSsl
+field <name>/downloadclient.json: [].fields[].value
+field <name>/downloadclient.json: [].fields[].value = Movies
+field <name>/downloadclient.json: [].fields[].value = tv-shows
+field <name>/downloadclient.json: [].implementation
+field <name>/downloadclient.json: [].implementation = QBittorrent
+field <name>/downloadclient.json: [].name
+field <name>/health.json: [].message
+field <name>/health.json: [].source
+field <name>/health.json: [].source = IndexerLongTermStatusCheck
+field <name>/health.json: [].source = IndexerNoDefinitionCheck
+field <name>/health.json: [].source = MetadataCheck
+field <name>/health.json: [].source = RemovedMovieCheck
+field <name>/health.json: [].source = UpdateCheck
+field <name>/health.json: [].type
+field <name>/health.json: [].type = error
+field <name>/health.json: [].type = warning
+field <name>/identity.json: .MediaContainer.machineIdentifier
+field <name>/identity.json: .MediaContainer.version
+field <name>/identity.json: .MediaContainer.version = #.#.#.#-b#b#e#
+field <name>/indexer.json: [].enable
+field <name>/indexer.json: [].enableAutomaticSearch
+field <name>/indexer.json: [].enableInteractiveSearch
+field <name>/indexer.json: [].enableRss
+field <name>/indexer.json: [].fields[].name
+field <name>/indexer.json: [].fields[].name = baseUrl
+field <name>/indexer.json: [].fields[].value
+field <name>/indexer.json: [].fields[].value = http://<ip>:#/#/
+field <name>/indexer.json: [].id
+field <name>/indexer.json: [].implementation
+field <name>/indexer.json: [].implementation = Torznab
+field <name>/indexer.json: [].name
+field <name>/indexerproxy.json: [].enable
+field <name>/indexerproxy.json: [].fields[].name
+field <name>/indexerproxy.json: [].fields[].name = host
+field <name>/indexerproxy.json: [].fields[].value
+field <name>/indexerproxy.json: [].fields[].value = http://<ip>:#
+field <name>/indexerproxy.json: [].fields[].value = http://<ip>:#/
+field <name>/indexerproxy.json: [].implementation
+field <name>/indexerproxy.json: [].implementation = FlareSolverr
+field <name>/indexerproxy.json: [].name
+field <name>/indexerstatus.json: [].disabledTill
+field <name>/indexerstatus.json: [].disabledTill = #-#-#T#:#:#Z
+field <name>/indexerstatus.json: [].indexerId
+field <name>/library-file/list-#.json: [].dn
+field <name>/library-file/list-#.json: [].dn = <name>/<name>.avi
+field <name>/library-file/list-#.json: [].dn = <name>/<name>.mkv
+field <name>/library-file/list-#.json: [].dn = <name>/<name>.mp#
+field <name>/library-file/list-#.json: [].dn = <name>/<name>/<name>.mkv
+field <name>/library-file/list-#.json: [].dn = <name>/<name>/<name>.mp#
+field <name>/library-file/list-#.json: [].dt
+field <name>/library-file/list-#.json: [].dt = #-#-#T#:#:#.#Z
+field <name>/library-file/list-#.json: [].dt = #-#-#T#:#:#Z
+field <name>/library-file/list-#.json: [].lu
+field <name>/library-file/list-#.json: [].s
+field <name>/library-file/status.json: [].Status
+field <name>/library-file/status.json: [].StatusCount
+field <name>/library.json: [].Enabled
+field <name>/library.json: [].Name
+field <name>/library.json: [].Path
+field <name>/library.json: [].Path = /mnt/movies
+field <name>/library.json: [].Path = /mnt/tvshows
+field <name>/library.json: [].Uid
+field <name>/metadata/#.json: .MediaContainer.Metadata[].Media[].Part[].file
+field <name>/metadata/#.json: .MediaContainer.Metadata[].Media[].Part[].file = /media/plex/Movies/<name>/<name>.mkv
+field <name>/metadata/#.json: .MediaContainer.Metadata[].Media[].Part[].file = /media/plex/Movies/<name>/<name>.mp#
+field <name>/metadata/#.json: .MediaContainer.Metadata[].leafCount
+field <name>/metadata/#.json: .MediaContainer.Metadata[].ratingKey
+field <name>/metadata/#.json: .MediaContainer.Metadata[].title
+field <name>/metadata/#.json: .MediaContainer.Metadata[].type
+field <name>/metadata/#.json: .MediaContainer.Metadata[].type = movie
+field <name>/metadata/#.json: .MediaContainer.Metadata[].type = show
+field <name>/movie/#.json: .added
+field <name>/movie/#.json: .added = #-#-#T#:#:#Z
+field <name>/movie/#.json: .hasFile
+field <name>/movie/#.json: .id
+field <name>/movie/#.json: .isAvailable
+field <name>/movie/#.json: .movieFile.relativePath
+field <name>/movie/#.json: .movieFile.relativePath = <name>.mkv
+field <name>/movie/#.json: .movieFile.relativePath = <name>.mp#
+field <name>/movie/#.json: .path
+field <name>/movie/#.json: .path = /mnt/Movies/<name>
+field <name>/movie/#.json: .rootFolderPath
+field <name>/movie/#.json: .rootFolderPath = /mnt/Movies
+field <name>/movie/#.json: .title
+field <name>/movie/#.json: .year
+field <name>/queue.json: .records[].added
+field <name>/queue.json: .records[].added = #-#-#T#:#:#Z
+field <name>/queue.json: .records[].downloadId
+field <name>/queue.json: .records[].errorMessage
+field <name>/queue.json: .records[].movieId
+field <name>/queue.json: .records[].seriesId
+field <name>/queue.json: .records[].size
+field <name>/queue.json: .records[].sizeleft
+field <name>/queue.json: .records[].status
+field <name>/queue.json: .records[].status = completed
+field <name>/queue.json: .records[].status = queued
+field <name>/queue.json: .records[].status = warning
+field <name>/queue.json: .records[].trackedDownloadState
+field <name>/queue.json: .records[].trackedDownloadState = downloading
+field <name>/queue.json: .records[].trackedDownloadState = importBlocked
+field <name>/queue.json: .records[].trackedDownloadState = importPending
+field <name>/queue.json: .records[].trackedDownloadStatus
+field <name>/queue.json: .records[].trackedDownloadStatus = ok
+field <name>/queue.json: .records[].trackedDownloadStatus = warning
+field <name>/queue.json: .totalRecords
+field <name>/request.json: .pageInfo.results
+field <name>/request.json: .results[].createdAt
+field <name>/request.json: .results[].createdAt = #-#-#T#:#:#Z
+field <name>/request.json: .results[].id
+field <name>/request.json: .results[].is#k
+field <name>/request.json: .results[].media.externalServiceId
+field <name>/request.json: .results[].media.ratingKey
+field <name>/request.json: .results[].media.serviceId
+field <name>/request.json: .results[].media.status
+field <name>/request.json: .results[].media.status#k
+field <name>/request.json: .results[].serverId
+field <name>/request.json: .results[].status
+field <name>/request.json: .results[].type
+field <name>/request.json: .results[].type = movie
+field <name>/request.json: .results[].type = tv
+field <name>/request.json: .results[].updatedAt
+field <name>/request.json: .results[].updatedAt = #-#-#T#:#:#Z
+field <name>/rootfolder.json: [].accessible
+field <name>/rootfolder.json: [].path
+field <name>/rootfolder.json: [].path = /mnt/Downloads/Movies
+field <name>/rootfolder.json: [].path = /mnt/Downloads/tv-shows
+field <name>/rootfolder.json: [].path = /mnt/Movies
+field <name>/rootfolder.json: [].path = /mnt/TvShows
+field <name>/sections.json: .MediaContainer.Directory[].Location[].path
+field <name>/sections.json: .MediaContainer.Directory[].Location[].path = /media/plex/Movies
+field <name>/sections.json: .MediaContainer.Directory[].Location[].path = /media/plex/TvShows
+field <name>/sections.json: .MediaContainer.Directory[].key
+field <name>/sections.json: .MediaContainer.Directory[].title
+field <name>/sections.json: .MediaContainer.Directory[].type
+field <name>/sections.json: .MediaContainer.Directory[].type = movie
+field <name>/sections.json: .MediaContainer.Directory[].type = show
+field <name>/series/#.json: .added
+field <name>/series/#.json: .added = #-#-#T#:#:#Z
+field <name>/series/#.json: .id
+field <name>/series/#.json: .path
+field <name>/series/#.json: .path = /mnt/TvShows/<name>
+field <name>/series/#.json: .rootFolderPath
+field <name>/series/#.json: .rootFolderPath = /mnt/TvShows
+field <name>/series/#.json: .statistics.episodeCount
+field <name>/series/#.json: .statistics.episodeFileCount
+field <name>/series/#.json: .title
+field <name>/series/#.json: .year
+field <name>/sessions.json: .MediaContainer.size
+field <name>/settings/plex.json: .ip
+field <name>/settings/plex.json: .machineId
+field <name>/settings/plex.json: .port
+field <name>/settings/radarr.json: [].activeDirectory
+field <name>/settings/radarr.json: [].activeDirectory = /mnt/Movies
+field <name>/settings/radarr.json: [].apiKey
+field <name>/settings/radarr.json: [].hostname
+field <name>/settings/radarr.json: [].id
+field <name>/settings/radarr.json: [].is#k
+field <name>/settings/radarr.json: [].port
+field <name>/settings/radarr.json: [].useSsl
+field <name>/settings/sonarr.json: [].activeDirectory
+field <name>/settings/sonarr.json: [].activeDirectory = /mnt/TvShows
+field <name>/settings/sonarr.json: [].apiKey
+field <name>/settings/sonarr.json: [].hostname
+field <name>/settings/sonarr.json: [].id
+field <name>/settings/sonarr.json: [].is#k
+field <name>/settings/sonarr.json: [].port
+field <name>/settings/sonarr.json: [].useSsl
+field <name>/status.json: .msg
+field <name>/status.json: .msg = Byparr is working!
+field <name>/status.json: .msg = FlareSolverr is ready!
+field <name>/status.json: .processed
+field <name>/status.json: .processing
+field <name>/status.json: .queue
+field <name>/status.json: .status
+field <name>/status.json: .status = ok
+field <name>/status.json: .version
+field <name>/status.json: .version = unknown
+field <name>/system/status.json: .appName
+field <name>/system/status.json: .appName = Prowlarr
+field <name>/system/status.json: .appName = Radarr
+field <name>/system/status.json: .appName = Sonarr
+field <name>/system/status.json: .version
+field <name>/torrents/queue-radarr.json: [].dlspeed
+field <name>/torrents/queue-radarr.json: [].eta
+field <name>/torrents/queue-radarr.json: [].hash
+field <name>/torrents/queue-radarr.json: [].progress
+field <name>/torrents/queue-radarr.json: [].state
+field <name>/torrents/queue-radarr.json: [].state = stalledDL
+field <name>/torrents/queue-sonarr.json: [].dlspeed
+field <name>/torrents/queue-sonarr.json: [].eta
+field <name>/torrents/queue-sonarr.json: [].hash
+field <name>/torrents/queue-sonarr.json: [].progress
+field <name>/torrents/queue-sonarr.json: [].state
+field <name>/torrents/queue-sonarr.json: [].state = metaDL
+field <name>/torrents/queue-sonarr.json: [].state = stalledDL
+field <name>/torrents/queue-sonarr.json: [].state = stalledUP
+field <name>/torrents/stalled.json: [].dlspeed
+field <name>/torrents/stalled.json: [].eta
+field <name>/torrents/stalled.json: [].hash
+field <name>/torrents/stalled.json: [].progress
+field <name>/torrents/stalled.json: [].state
+field <name>/torrents/stalled.json: [].state = stalledDL
+field <name>/transfer/info.json: .connection_status
+field <name>/transfer/info.json: .connection_status = firewalled
+field <name>/transfer/info.json: .dl_info_speed
+field <name>/transfer/info.json: .up_info_speed
+field apps.json: .apps[].key_id
+field apps.json: .apps[].kind
+field apps.json: .apps[].kind = fileflows
+field apps.json: .apps[].kind = flaresolverr
+field apps.json: .apps[].kind = plex
+field apps.json: .apps[].kind = prowlarr
+field apps.json: .apps[].kind = qbittorrent
+field apps.json: .apps[].kind = radarr
+field apps.json: .apps[].kind = seerr
+field apps.json: .apps[].kind = sonarr
+field apps.json: .apps[].name
+field apps.json: .apps[].url
+field apps.json: .apps[].url = http://<ip>:#
+field apps.json: .apps[].url = https://<ip>:#
+field apps.json: .at
+field apps.json: .at = #-#-#T#:#:#.#Z
+file <name>/app/version.txt
+file <name>/applications.json
+file <name>/diskspace.json
+file <name>/downloadclient.json
+file <name>/health.json
+file <name>/identity.json
+file <name>/indexer.json
+file <name>/indexerproxy.json
+file <name>/indexerstatus.json
+file <name>/library-file/list-#.json
+file <name>/library-file/status.json
+file <name>/library.json
+file <name>/metadata/#.json
+file <name>/movie/#.json
+file <name>/queue.json
+file <name>/request.json
+file <name>/rootfolder.json
+file <name>/sections.json
+file <name>/series/#.json
+file <name>/sessions.json
+file <name>/settings/plex.json
+file <name>/settings/radarr.json
+file <name>/settings/sonarr.json
+file <name>/status.json
+file <name>/system/status.json
+file <name>/torrents/queue-radarr.json
+file <name>/torrents/queue-sonarr.json
+file <name>/torrents/stalled.json
+file <name>/transfer/info.json
+file apps.json

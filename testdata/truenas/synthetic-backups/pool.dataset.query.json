@@ -1,0 +1,11 @@
+[
+  {"name": "tank", "pool": "tank", "type": "FILESYSTEM"},
+  {"name": "tank/media", "pool": "tank", "type": "FILESYSTEM"},
+  {"name": "tank/media/movies", "pool": "tank", "type": "FILESYSTEM"},
+  {"name": "tank/photos", "pool": "tank", "type": "FILESYSTEM"},
+  {"name": "tank/docs", "pool": "tank", "type": "FILESYSTEM"},
+  {"name": "tank/scratch", "pool": "tank", "type": "VOLUME"},
+  {"name": "tank/.system", "pool": "tank", "type": "FILESYSTEM"},
+  {"name": "tank/ix-apps", "pool": "tank", "type": "FILESYSTEM"},
+  {"name": "boot-pool", "pool": "boot-pool", "type": "FILESYSTEM"}
+]

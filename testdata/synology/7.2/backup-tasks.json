@@ -1,0 +1,5 @@
+{"data":{"task_list":[
+{"task_id":1,"name":"Photos to cloud","state":"backupable","status":"none","target_type":"cloud_image","data_type":"data"},
+{"task_id":2,"name":"Docker configs to USB","state":"backupable","status":"none","target_type":"local","data_type":"data"},
+{"task_id":3,"name":"New task","state":"backupable","status":"none","target_type":"remote","data_type":"data"}
+],"total":3},"success":true}

@@ -1,0 +1,66 @@
+# Release on a version tag (M9). Uploads exactly what `make dist` builds: static binaries
+# for linux amd64 + arm64, install.sh, proxmox-lxc.sh, rackward.service, CHANGELOG.md, LICENSE,
+# THIRD_PARTY_NOTICES.txt, SHA256SUMS.
+# The release notes are the tag's section of CHANGELOG.md (decision 0034): no section, no release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git describe needs the tags
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          if [ "$v" != "$(cat VERSION)" ]; then
+            echo "the VERSION file says $(cat VERSION), the tag says $v: change one before tagging" >&2
+            exit 1
+          fi
+          awk -v v="$v" '
+            /^## / { h = $0; sub(/^## +\[?v?/, "", h); split(h, w, /[] ]/); p = (w[1] == v); next }
+            p { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no '## ${GITHUB_REF_NAME} — date' section: add one before tagging" >&2
+            exit 1
+          fi
+
+      - name: Test
+        run: make build && make check-notices && make test
+
+      - name: Build release files
+        run: make dist VERSION=${GITHUB_REF_NAME}
+
+      - name: Check the binaries
+        run: |
+          ./dist/rackward-linux-amd64 version | grep -q "${GITHUB_REF_NAME}"
+          file dist/rackward-linux-amd64 | grep -q 'statically linked'
+          file dist/rackward-linux-arm64 | grep -q 'ARM aarch64'
+          (cd dist && sha256sum -c SHA256SUMS)
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --verify-tag --notes-file notes.md \
+            --title "Rackward ${GITHUB_REF_NAME}" dist/*

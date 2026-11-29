@@ -1,0 +1,11 @@
+[
+  {
+    ".id": "*1",
+    "address": "10.0.1.103/24",
+    "network": "10.0.1.0",
+    "interface": "bridge",
+    "disabled": "false",
+    "invalid": "false",
+    "dynamic": "false"
+  }
+]

@@ -1,0 +1,58 @@
+# Rackward — systemd unit (M9). Installed by deploy/install.sh as
+# /etc/systemd/system/rackward.service. Runs the native binary (decision 0002).
+#
+#   config   /etc/rackward/config.yaml   (root:rackward 0640)
+#   secrets  /etc/rackward/rackward.env  (root:rackward 0640, RACKWARD_* variables)
+#   data     /var/lib/rackward           (database, secret.key, faceplates/, catalog/)
+#
+# Local changes go in a drop-in (systemctl edit rackward), not in this file:
+# install.sh overwrites it on upgrade.
+[Unit]
+Description=Rackward homelab discovery, topology and alerts
+Documentation=https://github.com/Bestbow35/rackward
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=rackward
+Group=rackward
+EnvironmentFile=-/etc/rackward/rackward.env
+ExecStart=/usr/local/bin/rackward serve -config /etc/rackward/config.yaml
+WorkingDirectory=/var/lib/rackward
+StateDirectory=rackward
+StateDirectoryMode=0750
+UMask=0027
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# ICMP service checks: raw sockets when unprivileged ping is refused.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=true
+
+# Sandboxing. These need mount namespaces; in an unprivileged LXC turn on
+# "nesting" (the LXC helper does). install.sh adds a drop-in that relaxes them
+# if the service can't start because of them (status 226/NAMESPACE).
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rackward
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

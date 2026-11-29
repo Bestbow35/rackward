@@ -1,0 +1,1 @@
+{"code": 200, "status": "ok", "response_id": "SUCCESS", "message": "", "data": [{"if": "igc1", "tag": 40, "vlanif": "igc1.40", "pcp": null, "descr": "guest"}]}

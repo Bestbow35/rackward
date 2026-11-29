@@ -1,0 +1,21 @@
+# Verified 2026-11-21 against NetBox devicetype-library front image
+# (elevation-images/MikroTik/mikrotik-crs317-1g-16s-plus-rm.front.png).
+# Port names/types match device-types/MikroTik/CRS317-1G-16S-Plus-RM.yaml.
+model: "CRS317-1G-16S+"
+height_u: 1
+groups:
+  - type: sfp+
+    count: 16
+    rows: 1               # single row, left → right
+    order: sequential
+    cluster: 4            # four cages of 4 with a gap between
+    name_pattern: "sfp-sfpplus{n}"   # RouterOS
+    name_pattern_swos: "SFP{n}"      # SwitchOS default names (verified SwOS 2.18); users can
+                                    # rename ports, so SwOS matches by position (link.b order)
+  - type: rj45            # ETH/BOOT, stacked under the (non-network) console port
+    count: 1
+    rows: 1
+    start: 1              # RouterOS calls it ether1; on the faceplate it is position 17
+    label: "ETH/BOOT"
+    name_pattern: "ether{n}"         # RouterOS
+    name_pattern_swos: "MGMT"        # SwitchOS (port 17 in link.b)

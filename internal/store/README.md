@@ -1,0 +1,136 @@
+# internal/store — M0 (open/migrate), M2 (full model), M5 (services), M6 (alerts), M6b (media), M7 (health), M8 (manual), racks, M10 (start page), M16 (IP conflicts), M22 (notes), M23 (floor plans), M24 (assets)
+SQLite via `modernc.org/sqlite`, pragmas WAL + busy_timeout + foreign_keys.
+Migrations: `migrations/*.sql`, embedded, applied by goose on startup
+(`00001` collector_run, `00002` the full plan §4 model, `00003` map `layout`, `00004` faceplates,
+`00005` services + check state, `00006` alerts, `00007` media + `event.subject`, `00008`/`00009` UI sources, `00010` health tracking).
+
+- Only this package writes the DB. `SaveCycle` writes one cycle in **one transaction**: devices,
+  interfaces, addresses, links (upserts; rows no longer in the state are removed, but discovery
+  never removes devices), events and collector runs. `LoadState` reads it back for the next diff.
+- Upserts never overwrite columns listed in a row's `manual_fields`, enforced in SQL. Only
+  `SetManualFields` changes the list. Every row carries `source`.
+- `updated_at` changes only when content changes (not on every cycle's `last_seen`).
+- `device.image` / `image_digest` (migration 00022, M14): a container's image and registry digest. Not lockable;
+  always the latest discovered value. Kept for the update tracker (M19).
+- IDs: devices/links use stable TEXT IDs from `internal/diff`; interface = `<device>/<name>`.
+- `layout(device_id, x, y)`: map positions (M3). Written only via `SaveLayout` (from `PUT /api/layout`),
+  never by discovery. Unknown device IDs are skipped, not errors. Rows cascade when a device is deleted.
+- `faceplate_override(device_id, model, layout)` (M4): a device's chosen catalog model (slug) and/or
+  layout (hint-file JSON). Written only via `SaveFaceplateOverride` (from `PUT /api/devices/{id}`); an empty
+  override deletes the row. `devicetype_cache(key, data, fetched_at)`: online-fetch results (`CacheGet/CachePut`).
+- Services (M5, `services.go`, decision 0011): `service_hint` (collectors' port hints) is rewritten by
+  `SaveCycle` from `State.Services`. `SaveDiscovered` adds services found by the probe (one per device
+  port, each with its own `check`). It only adds: a known service gets `last_seen`, and its target unless
+  the check is `manual` (user-edited). One exception (M14, decision 0029): a find with `Claim` (a container on
+  its host's address) takes over the host's *scanned* service at that port, check and history included. `SyncManualServices` mirrors `services.manual` (keyed by name).
+  `EditCheck` is the API's edit. `SaveCheckResults` writes a round in **one transaction**: `check_result`,
+  check state, the touched hours' `check_rollup` (recomputed from raw results: exact counts + p95), events.
+  `PruneChecks` applies retention. Events from cycles and check rounds share `insertEvents` (`service_id` set).
+- Alerts (M6, `alerts.go`, decision 0013): `incident` (one root cause: key, title, roots, covers, state
+  open | recovering | resolved), `alert` (an event a rule matched: rule name, subject key, pending | root |
+  suppressed | dropped, `suppressed_by_device_id`) and `notification` (target **name**, problem | recovery |
+  test, queued | sent | failed | cancelled). Written only by the alert loop (and its test send).
+  `LiveAlerts` is the loop's working set; `LastProblemSent` drives cooldowns. Target URLs are never stored.
+- Media (M6b, `media.go`, decision 0012): `media_app`, `media_edge`, `media_request` hold the pipeline as of the
+  last round; `SaveMedia` replaces them and inserts the round's events in **one transaction**; `LoadMedia` reads
+  them back. `event.subject` names what isn't a device/link/service (`app:<name>`, `request:<seerr>/<id>`).
+- `media_source` (migration `00008`, decision 0014): media apps added in the UI, with the **sealed** API key
+  only (`internal/secret`); the store never sees a plain key. `MediaSources`, `AddMediaSource`,
+  `UpdateMediaSource` (keep or replace the key), `DeleteMediaSource`.
+- Health (M7, `health.go`, migration `00010`, decision 0016): the `health` table holds every device's
+  items as of their last read (`since` = status changed, `read_at` = last fresh read; reasons and facts
+  in `detail`). Written by `SaveCycle` from `State.Health` (upsert by device+kind+name, rows no longer
+  in the state removed); read back by `LoadState`.
+- `source`, `alert_target` (migration `00009`, decision 0015): sources and alert targets added in the UI.
+  `source.secrets` maps a field to its **sealed** value; `alert_target.url` is sealed. The store never sees
+  a plain secret.
+- Manual (M8, `manual.go`, migration `00011`, decision 0017): devices / interfaces / links with `source = manual`,
+  written **only** here (`AddManualDevice`, `UpdateManualDevice`, `DeleteManualDevice`, `AddManualLink`,
+  `DeleteManualLink`), each with an event (`device_added|device_removed|link_added|link_removed`) in the same
+  transaction. `SaveCycle` never upserts or deletes manual rows. Removing a manual cable also removes the `fdb`
+  links it put behind a manual unmanaged switch. `suggestion` (one row per switch port): `SaveCycle` upserts the
+  cycle's ones, deletes open ones that no longer qualify, keeps dismissed/accepted ones (`present = 0`).
+  `AcceptSuggestion` makes the unmanaged switch + its cable in one transaction; `DismissSuggestion` (restore).
+- Racks (`rack.go`, migrations `00012` + `00013`, decision 0019): `rack(id, name, units, width 19|10)` and
+  `rack_item(rack_id, kind, device_id NULL, label, model, preset, ports, position, height)`, written **only** by the API
+  (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`); discovery never touches them.
+  `kind` is the hardware type; any item may link one device. U1 is the bottom; `position` is an item's lowest unit.
+  Overlaps, items past the top, a device linked twice and shrinking a rack below what is mounted are refused.
+  Items cascade with their rack or device. `rack_cable` (migrations `00014` + `00015`): cables from a drawn port to a
+  port in any rack, or out of the rack (`exit`), one per port, with media/speed and the discovered `link_id` they
+  carry (`AddRackCable`, `AddRackRoute` (one transaction), `UpdateRackCable` (also replugs an end), `DeleteRackCable`,
+  `DeleteRackRoute`). They never feed discovery. `UpdateRackCable` can also move the far end to another item
+  (`BItem` + `BPort`) or make it leave the rack (`Leaves` + `Exit`).
+  `device_bmc` (migration `00016`): a device that is another machine's management controller (iLO / iDRAC / IPMI);
+  the host is a device, or a rack item not linked to one (a server that is off). One per host, set by the user only
+  (`BMCs`, `SetBMC` (a linked item is stored as its device; replaces the controller's or host's old one),
+  `DeleteBMC`). Cascades with the device or the item.
+- Logs (`logs.go`, migration `00017`, decision 0021): `log_entry`, written **only** through `SaveLogs` (by
+  `internal/logs`), in one transaction. An entry with a key upserts by (origin, source, key) and is returned only
+  when its message, outcome or severity changed; an entry with an event ID is stored once. `Logs` (filters,
+  newest first by (ts, id), `Before` cursor, `AfterID`), `LogEntry`, `LogSummary` (per category over the other
+  filters, per severity, failures, top failed-login addresses, timeline buckets), `LatestLog`, `LastMirroredEvent`
+  + `EventsAfter` (the event mirror's cursor), `CountLogs` (flapping), `PruneLogs` (age, then a row cap), `LogSenders`.
+  `device_id` has no FK: an entry outlives a removed device.
+- Start page (`home.go`, migration `00018`, decision 0024): `web_ident` (one row per `service:<id>` / `source:<name>`:
+  app slug, title, final URL, icon bytes + type + hash, last error, read time), written **only** by the home loop
+  (`SaveWebIdent`; `KeepIcon` leaves the icon of a failed read; `PruneWebIdents`), read by `WebIdents` (no bytes) and
+  `WebIcon`. `home_tile` (the user's name, category, hidden NULL|0|1, pinned, position; and links, `manual = 1`,
+  `link:<n>`, http(s) URL only) written **only** by the API (`SetHomeTile`, `AddHomeLink`, `SetHomeOrder`,
+  `DeleteHomeTile`); discovery never touches it. `ui_setting` (key/value: `default_page`).
+- Routes (M11, migration `00019`, decision 0025): `route` (source, proxy, name, host, path, backend, tls, enabled,
+  device_id of the proxy) rewritten whole by `SaveCycle` from `State.Routes`, read back by `LoadState`. Certificates are
+  `health` rows of kind `cert` (not_before / not_after in `detail`).
+- IPAM (M16, migration `00024`, decision 0031): `interface.vlan_all` (the port passes every VLAN tag); `ip_conflict`
+  (ip, sorted device IDs, since, last seen, missing cycles) rewritten whole by `SaveCycle` from `State.Conflicts`, read
+  back by `LoadState`. The IP addresses page itself is computed (`internal/ipam`), not stored.
+- Exposure (M17, migration `00025`, decision 0032): `router.vpn_servers` (JSON) and `router.upnp` (JSON, NULL = not
+  read); `exposure` (key, kind, source, label, since, last seen, missing cycles) and `exposure_source` (the sources
+  whose exposures are tracked), both rewritten whole by `SaveCycle` from the diff state.
+- Backups (M18, migration `00026`, decision 0033): `backup_info` (one row per source + kind + device, the
+  `model.BackupInfo` as JSON) and `backup_state` (key, status, since, first seen), rewritten whole by `SaveCycle`.
+- Updates (M19, migration `00027`, decision 0034): `update_info` (`model.UpdateInfo` JSON per source + device +
+  product) and `version_state` (key, device, kind, name, version, digest, since), rewritten whole by `SaveCycle`;
+  `release_cache` (online lookups' JSON, error, fetched at: `ReleaseCache`, `PutReleaseCache`); `setting` (key →
+  value: the app's switches, the version What's new was seen for); index `event_subject` (`EventQuery.Subject`).
+- Configs (M20, migration `00028`): `config_blob` (gzip text by SHA-256, once), `config` (each config's latest,
+  rewritten by SaveCycle), `config_version` (a row per change; 500 per config kept; unused texts dropped). The state
+  loads each latest text (`State.Configs`); `Configs`, `Config`, `ConfigVersions`, `ConfigText` serve the API.
+- Upgrades (M19): `Open` copies an existing database (`VACUUM INTO <path>.pre-upgrade`, record
+  `<path>.pre-upgrade.json`) before applying pending migrations and puts it back (owner kept) if one fails.
+  `Restore`, `ReadBackup`, `SchemaOf` (read-only), `LatestSchema` serve `rackward rollback` / `version`. The
+  `upgradetest` build tag adds a migration that always fails (live check only).
+- Power (`power.go`, migration `00029`, decision 0036): `power_info` (each reading as of its last read, rewritten whole by
+  `SaveCycle`), `power_rollup` (per reading and hour: samples, sum / max watts, sum of load %, added by `SaveCycle` from
+  fresh reads only, pruned with check rollups by `PruneChecks`), `power_feed` (a device or an unlinked rack item on a
+  UPS / PDU / plug reading, at an outlet; written **only** by `SetPowerFeeds` from the API, one feed's list in one
+  transaction; a linked rack item is stored as its device; cascades with the device or item). Price, currency and rated
+  watts per UPS are `setting` rows (`power.*`).
+- Notes (M22, `notes.go`, migration `00030`, decision 0037): `note` (subject `device:<id>` | `service:<id>` | `""` = the
+  lab, kind `note` | `runbook`, title, Markdown body, version), `note_version` (every save, all kept; saving the same
+  text again makes no version; `UpdateNote` with a stale version is `ErrConflict`), `attachment` (bytes in the DB, ≤ 25 MB,
+  once per note by SHA-256; cascades with the note), `credential_ref` (subject → *where* its login is kept; the API
+  refuses secrets). Written **only** by the API; no foreign key to `device` (a note outlives its device). `NoteList`
+  searches title, body and attachment names with `LIKE` (wildcards escaped), newest change first.
+- Floor plans + Wi-Fi (M23, `floor.go`, `wifi.go`, migration `00031`, decision 0038): `wifi_info` (each AP's radios and
+  clients as of its last read, rewritten whole by `SaveCycle`, read back by `LoadState`). `floor` (name, size in metres,
+  drawing JSON: walls with a material + named rooms, optional raster image ≤ 10 MB by content, never SVG), `floor_item`
+  (a device at most once across floors and `SET NULL` with it; a jack with a label unique per floor and 1–24 ports; a rack;
+  a patch panel; anything else), `jack_port` (a port's label and a device port it's wired straight to, one jack per device
+  port), and `rack_cable.jack_id / jack_port`: the in-wall run into a rack is a rack cable that leaves the rack and ends at
+  the jack, its `exit` the jack's name ("<floor> · <jack>[ / n]", kept in step on renames). Written **only** by the API
+  (`AddFloor`, `UpdateFloor` (refuses shrinking under what's drawn or placed), `ScaleFloor` (everything, one transaction),
+  `DeleteFloor`, `SetFloorImage`, `FloorImage`, `AddFloorItem`, `UpdateFloorItem`, `DeleteFloorItem`, `SetJackPort`
+  (takes over a cable that already leaves the rack there, else lays one; rewiring removes the old run unless it carries a
+  routed link, which is only detached)). `UpdateRackCable` plugging a run's far end into a port ends the run.
+- Assets (M24, `assets.go`, migration `00032`, decision 0039): `asset` (a device by `device_id`, at most one record per
+  device, no foreign key: the record outlives the device; or anything else by name; status `in_use | spare | retired`,
+  vendor, model, serial, quantity (1 for a device), purchase date, price per unit in cents (NULL = not recorded), seller,
+  warranty until (the last day covered), end of life, location, spare-parts bin, a short note). Written **only** by the
+  API (`AddAsset`, `UpdateAsset`, `DeleteAsset`; dates are real `YYYY-MM-DD` days, a warranty can't end before the
+  purchase) and by `SaveWarrantyEvents`, which sets `warned_for` to the warranty date it announces and inserts the
+  `warranty_ending` event in one transaction (skipped when the date changed meanwhile or was already announced).
+- Share links (M25, `share.go`, migration `00033`, decision 0041): `share` (token, title, spec = what was chosen as JSON,
+  parts = the drawn SVGs as JSON, created / updated, optional expiry, creator, views, last viewed). Written **only** by the
+  API (`AddShare`, `SetShareParts` (refresh), `DeleteShare` (revoke), `ShareViewed`); `ShareByToken` loads the images,
+  `Shares` / `ShareByID` don't. The token is stored as is so the owner can copy the link again: what it opens is scrubbed.

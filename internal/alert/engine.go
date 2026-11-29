@@ -1,0 +1,972 @@
+// Package alert turns events into notifications (plan §8, decision 0013):
+// rules pick events, dependency suppression finds one root cause for many
+// problems, and each root cause gets one message per target and one recovery
+// message when it clears.
+//
+// The flow for a problem event (service_down, guest_stopped, link_down…):
+//  1. Every rule that matches it records a pending alert. Rackward asks for a
+//     collection cycle and re-runs the checks on the same host, so the root
+//     cause is decided on a fresh look (a VM shows as stopped, a switch port
+//     as down) rather than on minutes-old inventory.
+//  2. Once that look is in (or CycleWait passed), the dependency chain
+//     service → device → host → uplink → upstream switch… is walked, and the
+//     topmost thing that is down is the root cause. An alert joins an open
+//     incident that already covers that root; otherwise it opens one. Problems
+//     under the same host or device that arrive within the group window join
+//     the same incident too.
+//  3. An incident's first message goes out GroupWait after it opened, once per
+//     target, unless a rule's cooldown for the same thing is still running
+//     (then it waits; if the problem clears first, nothing is sent).
+//  4. When every root of an incident is up again and everything it took down
+//     is back (or RecoveryWait passed), it is resolved, and each target that
+//     got the problem message gets one recovery message.
+package alert
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/secret"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// Store is what the alert loop needs from the database.
+type Store interface {
+	LoadState(ctx context.Context) (*diff.State, error)
+	Services(ctx context.Context) ([]store.Service, error)
+	LoadMedia(ctx context.Context) (*store.MediaState, error)
+	AddAlerts(ctx context.Context, as []store.Alert) ([]store.Alert, error)
+	UpdateAlert(ctx context.Context, a store.Alert) error
+	CreateIncident(ctx context.Context, in store.Incident) (int64, error)
+	UpdateIncident(ctx context.Context, in store.Incident) error
+	AddNotification(ctx context.Context, n store.Notification) (int64, error)
+	UpdateNotification(ctx context.Context, n store.Notification) error
+	LastProblemSent(ctx context.Context, rule string, incidentID int64) (time.Time, error)
+	LiveAlerts(ctx context.Context) (*store.LiveAlerts, error)
+}
+
+// Defaults.
+const (
+	DefaultSettle    = 15 * time.Second // re-run checks get this long before a root cause is decided
+	DefaultCycleWait = 90 * time.Second // the longest a problem waits for a fresh collection cycle
+	DefaultTick      = 5 * time.Second
+	// groupWindow: an open incident absorbs problems under the same host or
+	// device for this long after it opened (one message for a host shutting
+	// down guest by guest).
+	groupWindow = 5 * time.Minute
+	maxAttempts = 3
+	retryAfter  = time.Minute
+	recheckGap  = 30 * time.Second
+)
+
+// Loop runs the alert engine.
+type Loop struct {
+	Store   Store
+	Rules   []Rule
+	Targets map[string]string // config.yaml targets: name → shoutrrr URL
+	// TargetStore + Box: targets added in the UI, URLs sealed (decision 0015). Optional.
+	TargetStore TargetStore
+	Box         *secret.Box
+	// RuleStore: rules added in the app (decision 0027). Optional.
+	RuleStore RuleStore
+	Sender    Sender
+
+	GroupWait    time.Duration
+	RecoveryWait time.Duration
+	Settle       time.Duration
+	CycleWait    time.Duration
+	Tick         time.Duration
+
+	// Trigger asks for a collection cycle now (scheduler.Trigger). Optional.
+	Trigger func()
+	// Recheck asks the check loop to run these checks now. Optional.
+	Recheck func(checkIDs []int64)
+	BaseURL string // server.base_url, for links in messages
+	Log     *slog.Logger
+	// Changed is called after a step that changed alert state (SSE). Optional.
+	Changed func()
+	Now     func() time.Time
+
+	once      sync.Once
+	mu        sync.Mutex // guards queue, lastCycle, rechecked
+	queue     []model.Event
+	lastCycle time.Time
+	rechecked map[string]time.Time
+	active    []Rule // config + app rules as of the last load
+	wake      chan struct{}
+	step      sync.Mutex // one step at a time
+}
+
+func (l *Loop) init() {
+	l.once.Do(func() {
+		if l.Log == nil {
+			l.Log = slog.Default()
+		}
+		if l.Now == nil {
+			l.Now = time.Now
+		}
+		if l.Sender == nil {
+			l.Sender = Shoutrrr{}
+		}
+		if l.Settle <= 0 {
+			l.Settle = DefaultSettle
+		}
+		if l.CycleWait <= 0 {
+			l.CycleWait = DefaultCycleWait
+		}
+		if l.Tick <= 0 {
+			l.Tick = DefaultTick
+		}
+		if l.RecoveryWait <= 0 {
+			l.RecoveryWait = 10 * time.Minute
+		}
+		l.rechecked = map[string]time.Time{}
+		l.wake = make(chan struct{}, 1)
+	})
+}
+
+func (l *Loop) poke() {
+	select {
+	case l.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Events queues saved events (the scheduler's and check loop's Publish).
+func (l *Loop) Events(evs []model.Event) {
+	l.init()
+	if len(evs) == 0 {
+		return
+	}
+	l.mu.Lock()
+	l.queue = append(l.queue, evs...)
+	l.mu.Unlock()
+	l.poke()
+}
+
+// CycleDone records a finished collection cycle that started at started.
+func (l *Loop) CycleDone(started time.Time) {
+	l.init()
+	l.mu.Lock()
+	if started.After(l.lastCycle) {
+		l.lastCycle = started
+	}
+	l.mu.Unlock()
+	l.poke()
+}
+
+// ChecksDone wakes the loop after a check round.
+func (l *Loop) ChecksDone() {
+	l.init()
+	l.poke()
+}
+
+// Run steps until ctx is done: on every wake-up and every Tick.
+func (l *Loop) Run(ctx context.Context) error {
+	l.init()
+	if len(l.loadRules(ctx)) == 0 {
+		l.Log.Info("alerts: no rules yet (add them on the Alerts page); events are not sent anywhere")
+	}
+	t := time.NewTicker(l.Tick)
+	defer t.Stop()
+	for {
+		if err := l.Step(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			l.Log.Error("alerts step failed", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		case <-l.wake:
+		}
+	}
+}
+
+// working is one step's view: the live set plus a lazily loaded graph.
+type working struct {
+	l       *Loop
+	ctx     context.Context
+	now     time.Time
+	g       *Graph
+	incs    []*store.Incident
+	queued  []*store.Notification
+	changed bool
+}
+
+func (w *working) graph() (*Graph, error) {
+	if w.g == nil {
+		st, err := w.l.Store.LoadState(w.ctx)
+		if err != nil {
+			return nil, err
+		}
+		svcs, err := w.l.Store.Services(w.ctx)
+		if err != nil {
+			return nil, err
+		}
+		med, err := w.l.Store.LoadMedia(w.ctx)
+		if err != nil {
+			return nil, err
+		}
+		w.g = NewGraph(st, svcs, med, w.now)
+	}
+	return w.g, nil
+}
+
+// Step does one round: record new matches, decide root causes, track
+// recoveries, deliver due messages.
+func (l *Loop) Step(ctx context.Context) error {
+	l.init()
+	l.step.Lock()
+	defer l.step.Unlock()
+	w := &working{l: l, ctx: ctx, now: l.Now().UTC()}
+	l.mu.Lock()
+	evs, lastCycle := l.queue, l.lastCycle
+	l.queue = nil
+	l.mu.Unlock()
+	defer func() {
+		if w.changed && l.Changed != nil {
+			l.Changed()
+		}
+	}()
+
+	if len(evs) > 0 && len(l.loadRules(ctx)) > 0 {
+		if err := l.match(w, evs); err != nil {
+			return err
+		}
+	}
+	live, err := l.Store.LiveAlerts(ctx)
+	if err != nil {
+		return err
+	}
+	if len(live.Pending)+len(live.Incidents)+len(live.Queued) == 0 {
+		return nil
+	}
+	g, err := w.graph()
+	if err != nil {
+		return err
+	}
+	for i := range live.Incidents {
+		w.incs = append(w.incs, &live.Incidents[i])
+	}
+	for i := range live.Queued {
+		w.queued = append(w.queued, &live.Queued[i])
+	}
+	if err := l.assign(w, g, live.Pending, lastCycle); err != nil {
+		return err
+	}
+	if err := l.track(w, g); err != nil {
+		return err
+	}
+	return l.deliver(w, g)
+}
+
+// match records a pending alert for every rule that matches an event.
+func (l *Loop) match(w *working, evs []model.Event) error {
+	g, err := w.graph()
+	if err != nil {
+		return err
+	}
+	var add []store.Alert
+	for _, e := range evs {
+		subj := SubjectOf(e)
+		if e.ID == 0 || subj == "" {
+			continue
+		}
+		for _, r := range l.activeRules() {
+			if r.Matches(e, g) {
+				add = append(add, store.Alert{Rule: r.Name, EventID: e.ID, Kind: string(e.Kind), Subject: subj,
+					Summary: e.Summary, State: store.AlertPending, CreatedAt: w.now})
+			}
+		}
+	}
+	if len(add) == 0 {
+		return nil
+	}
+	if _, err := l.Store.AddAlerts(w.ctx, add); err != nil {
+		return err
+	}
+	w.changed = true
+	l.freshLook(g, add, w.now)
+	return nil
+}
+
+// freshLook asks for a collection cycle and re-runs the checks on the hosts
+// the new problems are on, so their root cause is decided on current data.
+func (l *Loop) freshLook(g *Graph, add []store.Alert, now time.Time) {
+	var ids []int64
+	problem := false
+	l.mu.Lock()
+	for _, a := range add {
+		if !IsProblem(model.EventKind(a.Kind)) {
+			continue
+		}
+		problem = true
+		host, checkIDs := g.related(a.Subject)
+		if host == "" || now.Sub(l.rechecked[host]) < recheckGap {
+			continue
+		}
+		l.rechecked[host] = now
+		ids = append(ids, checkIDs...)
+	}
+	l.mu.Unlock()
+	if problem && l.Trigger != nil {
+		l.Trigger()
+	}
+	if len(ids) > 0 && l.Recheck != nil {
+		l.Recheck(ids)
+	}
+}
+
+func (l *Loop) rule(name string) (Rule, bool) {
+	for _, r := range l.activeRules() {
+		if r.Name == name {
+			return r, true
+		}
+	}
+	return Rule{}, false
+}
+
+// --- assign: decide pending alerts' root causes ---
+
+func (l *Loop) assign(w *working, g *Graph, pending []store.Alert, lastCycle time.Time) error {
+	for i := range pending {
+		a := &pending[i]
+		var in *store.Incident
+		var err error
+		if IsNotice(model.EventKind(a.Kind)) {
+			in, err = l.notice(w, a)
+		} else {
+			age := w.now.Sub(a.CreatedAt)
+			r, _ := l.rule(a.Rule)
+			if !r.Immediate && (age < l.Settle || (lastCycle.Before(a.CreatedAt) && age < l.CycleWait)) {
+				continue // waiting for a fresh look (an immediate rule decides on what is stored now)
+			}
+			if g.Healthy(a.Subject) {
+				a.State = store.AlertDropped
+				if err := l.Store.UpdateAlert(w.ctx, *a); err != nil {
+					return err
+				}
+				w.changed = true
+				l.Log.Info("alert dropped: cleared before it was sent", "rule", a.Rule, "subject", g.Name(a.Subject))
+				continue
+			}
+			in, err = l.place(w, g, a)
+		}
+		if err != nil {
+			return err
+		}
+		a.IncidentID = in.ID
+		if a.State == store.AlertPending {
+			a.State = store.AlertRoot
+		}
+		if err := l.Store.UpdateAlert(w.ctx, *a); err != nil {
+			return err
+		}
+		in.Alerts = append(in.Alerts, *a)
+		w.changed = true
+		if err := l.queueProblem(w, in, a.Rule); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// notice files a one-off event (device_new…) as a resolved incident, one per
+// event however many rules matched it.
+func (l *Loop) notice(w *working, a *store.Alert) (*store.Incident, error) {
+	for _, in := range w.incs {
+		if in.Notice && len(in.Alerts) > 0 && in.Alerts[0].EventID == a.EventID {
+			return in, nil
+		}
+	}
+	in := &store.Incident{Key: a.Subject, Title: a.Summary, Notice: true, State: store.IncidentResolved,
+		OpenedAt: w.now, ResolvedAt: w.now, Roots: []string{a.Subject}, Covers: []string{a.Subject}}
+	l.refs(in, a.Subject)
+	id, err := l.Store.CreateIncident(w.ctx, *in)
+	if err != nil {
+		return nil, err
+	}
+	in.ID = id
+	w.incs = append(w.incs, in)
+	return in, nil
+}
+
+// refs fills an incident's device/service/link from its key (for UI links).
+func (l *Loop) refs(in *store.Incident, key string) {
+	in.DeviceID, in.ServiceID, in.LinkID = "", 0, ""
+	switch {
+	case isDevice(key):
+		in.DeviceID = deviceOf(key)
+	case isService(key):
+		in.ServiceID = serviceOf(key)
+	case isLink(key):
+		in.LinkID = linkOf(key)
+	}
+}
+
+func addUnique(list []string, keys ...string) []string {
+	for _, k := range keys {
+		if k != "" && !slices.Contains(list, k) {
+			list = append(list, k)
+		}
+	}
+	return list
+}
+
+// place finds or opens the incident for a problem alert.
+func (l *Loop) place(w *working, g *Graph, a *store.Alert) (*store.Incident, error) {
+	root := g.Root(a.Subject)
+	if a.Subject != root.Key {
+		a.State = store.AlertSuppressed
+		if isDevice(root.Key) {
+			a.SuppressedBy = root.DeviceID
+		}
+	}
+	grp := g.GroupOf(root.Key)
+	for _, in := range w.incs {
+		if in.Notice || in.State == store.IncidentResolved {
+			continue
+		}
+		covered := slices.Contains(in.Covers, root.Key) || slices.Contains(in.Covers, a.Subject)
+		recent := w.now.Sub(in.OpenedAt) < groupWindow
+		// The root is the device this incident's problems are grouped under,
+		// soon after it opened (a host whose guests alerted is now unreachable).
+		parent := recent && g.GroupOf(in.Key) == root.Key
+		// A sibling under the same host or device, soon after it opened.
+		sibling := recent && grp != "" && (in.Key == grp || g.GroupOf(in.Key) == grp)
+		if !covered && !parent && !sibling {
+			continue
+		}
+		if !slices.Contains(in.Roots, root.Key) {
+			in.Roots = append(in.Roots, root.Key)
+		}
+		in.Covers = addUnique(in.Covers, root.Key)
+		in.Covers = addUnique(in.Covers, root.Covers...)
+		// The incident's title follows what it now knows, even after its
+		// message went out (the recovery message names both).
+		switch {
+		case parent || root.Key == in.Key:
+			in.Key, in.Title, in.Cause = root.Key, root.Title, root.Cause
+			l.refs(in, root.Key)
+		case sibling:
+			in.Key = grp
+			in.Title, in.Cause = groupTitle(g, grp, in.Roots)
+			in.Covers = addUnique(in.Covers, grp)
+			l.refs(in, grp)
+		}
+		if err := l.Store.UpdateIncident(w.ctx, *in); err != nil {
+			return nil, err
+		}
+		return in, nil
+	}
+	in := &store.Incident{Key: root.Key, Title: root.Title, Cause: root.Cause, Roots: []string{root.Key},
+		Covers: addUnique([]string{root.Key}, root.Covers...), State: store.IncidentOpen, OpenedAt: w.now}
+	l.refs(in, root.Key)
+	id, err := l.Store.CreateIncident(w.ctx, *in)
+	if err != nil {
+		return nil, err
+	}
+	in.ID = id
+	w.incs = append(w.incs, in)
+	l.Log.Info("incident opened", "id", id, "title", in.Title, "cause", in.Cause)
+	return in, nil
+}
+
+// groupTitle describes several problems under one host or device.
+func groupTitle(g *Graph, grp string, roots []string) (title, cause string) {
+	name := g.Name(grp)
+	guests, services, requests, healths := 0, 0, 0, 0
+	var titles []string
+	for _, r := range roots {
+		f := g.Check(r)
+		titles = append(titles, f.Title)
+		switch {
+		case isRequest(r):
+			requests++
+		case isHealth(r):
+			healths++
+		case isService(r):
+			services++
+		case isDevice(r) && g.dev[deviceOf(r)] != nil && g.dev[deviceOf(r)].IsGuest():
+			guests++
+		}
+	}
+	switch len(roots) {
+	case guests:
+		title = fmt.Sprintf("%s: %d guests down", name, guests)
+	case services:
+		title = fmt.Sprintf("%s: %d services down", name, services)
+	case requests:
+		title = fmt.Sprintf("%s: %d requests stuck", name, requests)
+	case healths:
+		title = fmt.Sprintf("%s: %d health problems", name, healths)
+	default:
+		title = fmt.Sprintf("%s: %d problems", name, len(roots))
+	}
+	return title, list(titles)
+}
+
+// queueProblem queues the incident's problem message for a rule's targets
+// that don't have one yet.
+func (l *Loop) queueProblem(w *working, in *store.Incident, ruleName string) error {
+	r, ok := l.rule(ruleName)
+	if !ok {
+		return nil // rule removed from the config since the alert was recorded
+	}
+	due := in.OpenedAt.Add(l.GroupWait)
+	if in.Notice || r.Immediate {
+		due = w.now
+	}
+	for _, t := range r.Notify {
+		dup := false
+		for i := range in.Notifications {
+			n := &in.Notifications[i]
+			if n.Kind != store.NotifyProblem || n.Target != t || n.State == store.NotifyCancelled {
+				continue
+			}
+			dup = true
+			// An immediate rule pulls a message that is still waiting forward.
+			if r.Immediate && n.State == store.NotifyQueued && n.Due.After(due) {
+				n.Due = due
+				if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
+					return err
+				}
+				for _, q := range w.queued {
+					if q.ID == n.ID {
+						q.Due = due
+					}
+				}
+			}
+			break
+		}
+		if dup {
+			continue
+		}
+		n := &store.Notification{IncidentID: in.ID, Rule: r.Name, Target: t, Kind: store.NotifyProblem,
+			State: store.NotifyQueued, Due: due, CreatedAt: w.now}
+		if in.Notice {
+			n.Title, n.Body = problemMessage(in, w.g, l.BaseURL)
+		}
+		id, err := l.Store.AddNotification(w.ctx, *n)
+		if err != nil {
+			return err
+		}
+		n.ID = id
+		in.Notifications = append(in.Notifications, *n)
+		w.queued = append(w.queued, n)
+	}
+	return nil
+}
+
+// --- track: recoveries ---
+
+func (l *Loop) track(w *working, g *Graph) error {
+	for _, in := range w.incs {
+		if in.Notice || in.State == store.IncidentResolved {
+			continue
+		}
+		down := false
+		for _, k := range in.Roots {
+			if g.Check(k).Down {
+				down = true
+				break
+			}
+		}
+		allBack := true
+		for i := range in.Alerts {
+			a := &in.Alerts[i]
+			if a.State == store.AlertDropped {
+				continue
+			}
+			healthy := g.Healthy(a.Subject)
+			if !healthy {
+				allBack = false
+			}
+			switch {
+			case healthy && a.RecoveredAt.IsZero():
+				a.RecoveredAt = w.now
+			case !healthy && !a.RecoveredAt.IsZero():
+				a.RecoveredAt = time.Time{} // went down again
+			default:
+				continue
+			}
+			if err := l.Store.UpdateAlert(w.ctx, *a); err != nil {
+				return err
+			}
+			w.changed = true
+		}
+		prev := in.State
+		switch {
+		case in.State == store.IncidentOpen && !down:
+			in.State, in.ClearedAt = store.IncidentRecovering, w.now
+		case in.State == store.IncidentRecovering && down:
+			in.State, in.ClearedAt = store.IncidentOpen, time.Time{}
+		}
+		if in.State == store.IncidentRecovering && (allBack || w.now.Sub(in.ClearedAt) >= l.RecoveryWait) {
+			if err := l.resolve(w, g, in, allBack); err != nil {
+				return err
+			}
+			continue
+		}
+		if in.State != prev {
+			if err := l.Store.UpdateIncident(w.ctx, *in); err != nil {
+				return err
+			}
+			w.changed = true
+		}
+	}
+	return nil
+}
+
+// resolve closes an incident: unsent problem messages are cancelled, targets
+// that got one get a recovery message, and whatever is still down alerts on
+// its own from now on.
+func (l *Loop) resolve(w *working, g *Graph, in *store.Incident, allBack bool) error {
+	in.State, in.ResolvedAt = store.IncidentResolved, w.now
+	var again []store.Alert
+	if !allBack {
+		var names []string
+		seen := map[string]bool{}
+		for _, a := range in.Alerts {
+			if a.State == store.AlertDropped || g.Healthy(a.Subject) || seen[a.Subject+"|"+a.Rule] {
+				continue
+			}
+			seen[a.Subject+"|"+a.Rule] = true
+			if !slices.Contains(names, g.Name(a.Subject)) {
+				names = append(names, g.Name(a.Subject))
+			}
+			// Same event, same rule, ready at once: decided again on its own.
+			again = append(again, store.Alert{Rule: a.Rule, EventID: a.EventID, Kind: a.Kind, Subject: a.Subject,
+				Summary: a.Summary, State: store.AlertPending, CreatedAt: a.CreatedAt})
+		}
+		in.Note = fmt.Sprintf("Still down after %s: %s. These now alert on their own.", l.RecoveryWait, list(names))
+	}
+	if err := l.Store.UpdateIncident(w.ctx, *in); err != nil {
+		return err
+	}
+	if len(again) > 0 {
+		if _, err := l.Store.AddAlerts(w.ctx, again); err != nil {
+			return err
+		}
+	}
+	targets := map[string]bool{}
+	for i := range in.Notifications {
+		n := &in.Notifications[i]
+		if n.Kind != store.NotifyProblem {
+			continue
+		}
+		switch n.State {
+		case store.NotifyQueued:
+			n.State, n.Error = store.NotifyCancelled, "cleared before it was sent"
+			if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
+				return err
+			}
+		case store.NotifySent:
+			if targets[n.Target] {
+				continue
+			}
+			targets[n.Target] = true
+			r := store.Notification{IncidentID: in.ID, Rule: n.Rule, Target: n.Target, Kind: store.NotifyRecovery,
+				State: store.NotifyQueued, Due: w.now, CreatedAt: w.now}
+			r.Title, r.Body = recoveryMessage(in, g, l.BaseURL, w.now)
+			id, err := l.Store.AddNotification(w.ctx, r)
+			if err != nil {
+				return err
+			}
+			r.ID = id
+			w.queued = append(w.queued, &r)
+		}
+	}
+	w.changed = true
+	l.Log.Info("incident resolved", "id", in.ID, "title", in.Title, "recovery_messages", len(targets),
+		"still_down", len(again))
+	return nil
+}
+
+// --- deliver ---
+
+type job struct {
+	n   *store.Notification
+	err error
+}
+
+func (l *Loop) deliver(w *working, g *Graph) error {
+	byID := map[int64]*store.Incident{}
+	for _, in := range w.incs {
+		byID[in.ID] = in
+	}
+	var jobs []*job
+	for _, n := range w.queued {
+		if n.State != store.NotifyQueued || n.Due.After(w.now) {
+			continue
+		}
+		in := byID[n.IncidentID]
+		if n.Kind == store.NotifyProblem && n.Title == "" {
+			if in == nil || in.State == store.IncidentResolved {
+				n.State, n.Error = store.NotifyCancelled, "cleared before it was sent"
+				if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if n.Kind == store.NotifyProblem {
+			if wait, err := l.cooldown(w, n); err != nil {
+				return err
+			} else if !wait.IsZero() {
+				if n.Title != "" { // a notice: late is pointless, drop it
+					n.State, n.Error = store.NotifyCancelled, "cooldown"
+				} else {
+					n.Due = wait
+				}
+				if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
+					return err
+				}
+				w.changed = true
+				continue
+			}
+			if n.Title == "" {
+				n.Title, n.Body = problemMessage(in, g, l.BaseURL)
+			}
+		}
+		jobs = append(jobs, &job{n: n})
+	}
+	if len(jobs) == 0 {
+		return nil
+	}
+	targets := l.allTargets(w.ctx)
+	var wg sync.WaitGroup
+	for _, j := range jobs {
+		wg.Go(func() {
+			j.err = sendTo(w.ctx, l.Sender, targets, j.n.Target, j.n.Title, j.n.Body)
+		})
+	}
+	wg.Wait()
+	for _, j := range jobs {
+		n := j.n
+		n.Attempts++
+		if j.err == nil {
+			n.State, n.SentAt, n.Error = store.NotifySent, l.Now().UTC(), ""
+			l.Log.Info("notification sent", "target", n.Target, "kind", n.Kind, "title", n.Title)
+		} else {
+			n.Error = j.err.Error()
+			if n.Attempts >= maxAttempts {
+				n.State = store.NotifyFailed
+			} else {
+				n.Due = w.now.Add(retryAfter)
+			}
+			l.Log.Warn("notification failed", "target", n.Target, "kind", n.Kind, "attempt", n.Attempts, "err", n.Error)
+		}
+		if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
+			return err
+		}
+		if in := byID[n.IncidentID]; in != nil {
+			for i := range in.Notifications {
+				if in.Notifications[i].ID == n.ID {
+					in.Notifications[i] = *n
+				}
+			}
+		}
+	}
+	w.changed = true
+	return nil
+}
+
+// cooldown returns when a problem message may go out, or zero for now.
+func (l *Loop) cooldown(w *working, n *store.Notification) (time.Time, error) {
+	r, ok := l.rule(n.Rule)
+	if !ok || r.Cooldown <= 0 {
+		return time.Time{}, nil
+	}
+	last, err := l.Store.LastProblemSent(w.ctx, n.Rule, n.IncidentID)
+	if err != nil || last.IsZero() {
+		return time.Time{}, err
+	}
+	if until := last.Add(r.Cooldown); until.After(w.now) {
+		return until, nil
+	}
+	return time.Time{}, nil
+}
+
+// TargetStore holds the targets added in the UI.
+type TargetStore interface {
+	AlertTargets(ctx context.Context) ([]store.AlertTarget, error)
+	SaveAlertTarget(ctx context.Context, t store.AlertTarget) error
+	DeleteAlertTarget(ctx context.Context, name string) error
+}
+
+func targetContext(name string) string { return "target:" + strings.ToLower(name) }
+
+// allTargets is config.yaml's targets plus the UI's (config wins a name).
+func (l *Loop) allTargets(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	if l.TargetStore != nil && l.Box != nil {
+		ts, err := l.TargetStore.AlertTargets(ctx)
+		if err != nil {
+			l.Log.Warn("alert targets", "err", err)
+		}
+		for _, t := range ts {
+			url, err := l.Box.Open(t.URL, targetContext(t.Name))
+			if err != nil {
+				l.Log.Warn("alert target skipped: its stored URL can't be read; enter it again", "target", t.Name)
+				continue
+			}
+			out[t.Name] = url
+		}
+	}
+	for k, v := range l.Targets {
+		out[k] = v
+	}
+	return out
+}
+
+// Test sends a test message to a named target now and records it.
+func (l *Loop) Test(ctx context.Context, target string) error {
+	l.init()
+	targets := l.allTargets(ctx)
+	if _, ok := targets[target]; !ok {
+		return fmt.Errorf("no target named %q", target)
+	}
+	title, body := TestMessage(l.BaseURL)
+	err := sendTo(ctx, l.Sender, targets, target, title, body)
+	now := l.Now().UTC()
+	n := store.Notification{Target: target, Kind: store.NotifyTest, State: store.NotifySent, Due: now, SentAt: now,
+		Attempts: 1, Title: title, Body: body, CreatedAt: now}
+	if err != nil {
+		n.State, n.SentAt, n.Error = store.NotifyFailed, time.Time{}, err.Error()
+	}
+	if _, serr := l.Store.AddNotification(ctx, n); serr != nil {
+		l.Log.Warn("recording test message", "err", serr)
+	}
+	if l.Changed != nil {
+		l.Changed()
+	}
+	if err != nil {
+		l.Log.Warn("test message failed", "target", target, "err", err)
+		return err
+	}
+	l.Log.Info("test message sent", "target", target)
+	return nil
+}
+
+// TestURL sends a test message to a URL that isn't saved yet.
+func (l *Loop) TestURL(ctx context.Context, url string) error {
+	l.init()
+	if err := ValidateURL(url); err != nil {
+		return err
+	}
+	title, body := TestMessage(l.BaseURL)
+	return sendTo(ctx, l.Sender, map[string]string{"new": url}, "new", title, body)
+}
+
+// Target sources.
+const (
+	FromConfig = "config"
+	FromUI     = "ui"
+)
+
+// TargetInfo is a target as the UI may show it: never its URL.
+type TargetInfo struct {
+	Name    string   `json:"name"`
+	Service string   `json:"service"`
+	From    string   `json:"from"`
+	Rules   []string `json:"rules"`
+}
+
+var reTarget = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// ErrTargetInUse: rules made in the app still send to the target.
+var ErrTargetInUse = errors.New("rules still send to this target; change or remove them first")
+
+// ErrTargetFromConfig: the target is in config.yaml.
+var ErrTargetFromConfig = errors.New("this target is defined in config.yaml: edit it there")
+
+// TargetList describes every target (config.yaml's and the UI's).
+func (l *Loop) TargetList(ctx context.Context) []TargetInfo {
+	l.init()
+	out := []TargetInfo{} // never nil: the UI reads targets.length
+	add := func(name, service, from string) {
+		t := TargetInfo{Name: name, Service: service, From: from, Rules: []string{}}
+		for _, r := range l.activeRules() {
+			if slices.Contains(r.Notify, name) {
+				t.Rules = append(t.Rules, r.Name)
+			}
+		}
+		out = append(out, t)
+	}
+	for name, url := range l.Targets {
+		add(name, Service(url), FromConfig)
+	}
+	if l.TargetStore != nil {
+		if ts, err := l.TargetStore.AlertTargets(ctx); err == nil {
+			for _, t := range ts {
+				if _, cfg := l.Targets[t.Name]; !cfg {
+					add(t.Name, t.Service, FromUI)
+				}
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b TargetInfo) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// SaveTarget adds or replaces a UI target (its URL sealed).
+func (l *Loop) SaveTarget(ctx context.Context, name, url string) error {
+	l.init()
+	name, url = strings.TrimSpace(name), strings.TrimSpace(url)
+	switch {
+	case l.TargetStore == nil || l.Box == nil:
+		return errors.New("targets can't be added in the UI (no secret key)")
+	case !reTarget.MatchString(name):
+		return errors.New("name: letters, digits, '-' and '_' only (up to 64)")
+	}
+	if _, cfg := l.Targets[name]; cfg {
+		return ErrTargetFromConfig
+	}
+	if err := ValidateURL(url); err != nil {
+		return fmt.Errorf("url: %w", err)
+	}
+	sealed, err := l.Box.Seal(url, targetContext(name))
+	if err != nil {
+		return err
+	}
+	if err := l.TargetStore.SaveAlertTarget(ctx, store.AlertTarget{Name: name, URL: sealed, Service: Service(url)}); err != nil {
+		return err
+	}
+	l.Log.Info("alert target saved", "target", name, "service", Service(url))
+	return nil
+}
+
+// RemoveTarget deletes a UI target.
+func (l *Loop) RemoveTarget(ctx context.Context, name string) error {
+	l.init()
+	if _, cfg := l.Targets[name]; cfg {
+		return ErrTargetFromConfig
+	}
+	if l.TargetStore == nil {
+		return store.ErrNotFound
+	}
+	var users []string
+	for _, r := range l.RuleList(ctx) {
+		if r.From == FromUI && slices.Contains(r.Notify, name) {
+			users = append(users, r.Name)
+		}
+	}
+	if len(users) > 0 {
+		return fmt.Errorf("%w: %s", ErrTargetInUse, strings.Join(users, ", "))
+	}
+	if err := l.TargetStore.DeleteAlertTarget(ctx, name); err != nil {
+		return err
+	}
+	l.Log.Info("alert target removed", "target", name)
+	return nil
+}

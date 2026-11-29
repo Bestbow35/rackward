@@ -1,0 +1,6 @@
+{"br-lan": {"type": "bridge", "devtype": "bridge", "up": true, "carrier": true, "present": true, "macaddr": "02:00:00:00:01:02", "speed": "10000F", "bridge-members": ["eth1"]},
+ "br-lan.20": {"type": "VLAN", "devtype": "vlan", "up": true, "carrier": true, "present": true, "macaddr": "02:00:00:00:01:02"},
+ "eth0": {"type": "Network device", "devtype": "ethernet", "up": true, "carrier": true, "present": true, "macaddr": "02:00:00:00:01:01", "speed": "10000F"},
+ "eth1": {"type": "Network device", "devtype": "ethernet", "up": true, "carrier": true, "present": true, "macaddr": "02:00:00:00:01:02", "speed": "10000F"},
+ "lo": {"type": "Network device", "up": true, "present": true, "macaddr": "00:00:00:00:00:00"},
+ "wg0": {"type": "Network device", "devtype": "wireguard", "up": true, "present": true}}

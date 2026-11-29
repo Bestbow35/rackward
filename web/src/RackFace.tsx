@@ -1,0 +1,522 @@
+// Draws the front of one rack item (decision 0019): drive bays, switch
+// ports, keystones, outlets… from its hardware preset. Ports are sized to the
+// space they get, drawn as RJ45 jacks (keyed, pins, link/activity LEDs) or
+// SFP cages (a module when in use), and carry a key (data-pk) so the rack can
+// route cables to them. A switch or router linked to a device with a
+// faceplate draws that faceplate with live port states; a linked server
+// shows its NICs live.
+import type { CSSProperties, ReactNode } from "react";
+import type { PortDTO, Ports, RackItem, TopoNode } from "./api";
+import { cage, describe, portState, type PortState } from "./Faceplate";
+import { formatSpeed } from "./edges";
+import type { Look, Preset } from "./hardware";
+import { kindNames } from "./hardware";
+import { statusOf } from "./DeviceNodeView";
+import { bmcKind } from "./bmc";
+
+export interface FaceProps {
+  item: RackItem;
+  preset: Preset;
+  node?: TopoNode;
+  live?: Ports;
+  narrow: boolean; // a 10" rack
+  widthPx: number; // the item's drawn width
+  heightPx: number; // the item's drawn height
+  /** Port key → cable color: draws a plug in it. */
+  plugs?: Map<string, string>;
+  selected?: string; // a port key picked while patching
+  onPort?: (key: string, iface?: string) => void;
+  thumb?: boolean; // a small library preview: no name plate
+  /** A server's management controller (iLO / iDRAC): its name for the port, whether it's up. */
+  mgmt?: { kind: string; on: boolean; name?: string };
+}
+
+const quiet = new Set(["blank", "brush", "dring", "fan", "shelf", "drawer", "pi"]);
+const DEFAULT_PLUG = "#5d6b80";
+
+function range(n: number) {
+  return Array.from({ length: Math.max(0, n) }, (_, i) => i);
+}
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function Led({ st }: { st: string }) {
+  return <span className={`hw-led ${st === "up" ? "on" : st === "down" ? "bad" : ""}`} />;
+}
+
+interface PortCtx {
+  itemId: number;
+  plugs?: Map<string, string>;
+  selected?: string;
+  onPort?: (key: string, iface?: string) => void;
+}
+
+/** One jack or cage. */
+function Jack({ ctx, k, kind, flip, p, title, keystone, at, lit, num }: {
+  ctx: PortCtx;
+  k: string;
+  kind: string;
+  flip?: boolean;
+  p?: PortDTO;
+  title: string;
+  keystone?: boolean;
+  at?: { row: number; col: number }; // 1-based grid cell
+  lit?: boolean; // no port data, but the device is up: show a link
+  num?: string; // printed next to it: above, or below a flipped (bottom-row) port
+}) {
+  const st: PortState | "" = p ? portState(p) : lit ? "linked" : "";
+  const sfp = cage(kind);
+  const cable = ctx.plugs?.get(k) ?? (p?.oper_up ? DEFAULT_PLUG : undefined);
+  const fast = !!p?.oper_up && (p.speed_mbps ?? 0) >= 10000;
+  const cls = `pt ${sfp ? "sfp" : "rj"} ${flip ? "flip" : ""} ${st ? `st-${st}` : ""} ${fast ? "fast" : ""} ${cable ? "plugged" : ""} ${
+    ctx.selected === k ? "sel" : ""
+  } ${ctx.onPort ? "click" : ""} ${keystone ? "key" : ""}`;
+  const place = at ? { gridRow: at.row, gridColumn: at.col } : {};
+  const jack = (
+    <i
+      className={cls}
+      data-pk={`${ctx.itemId}:${k}`}
+      title={title}
+      style={{ ...(cable ? ({ "--cc": cable } as CSSProperties) : {}), ...(num === undefined ? place : {}) }}
+      onClick={
+        ctx.onPort
+          ? (e) => {
+              e.stopPropagation();
+              ctx.onPort!(k, p?.name);
+            }
+          : undefined
+      }
+    >
+      {!keystone && <b className="lk" />}
+      {!keystone && !sfp && <b className="ac" />}
+      {cable && <u />}
+    </i>
+  );
+  if (num === undefined) return jack;
+  return (
+    <span className={`pn ${flip ? "below" : ""}`} style={place}>
+      <small>{num}</small>
+      {jack}
+    </span>
+  );
+}
+
+/** A port's printed name, short: "eno5" → "5", "ens2f0" → "2f0", "Port 12" → "12". */
+function shortName(name: string): string {
+  const t = name.replace(/^(port|ether|eth|eno|ens|enp|em|nic|sfp-sfpplus|sfpplus|sfp|lan|ge-0\/0\/|xe-0\/0\/)\s*/i, "");
+  return (t || name).slice(0, 5);
+}
+
+/** Port size from the space, in a jack's real proportions (an RJ45 opening is
+ * a little wider than tall), leaving a line per row for the printed numbers. */
+function sizeVars(mainW: number, mainH: number, cols: number, rows: number, extraGaps: number): { vars: CSSProperties; tiny: boolean } {
+  const label = clamp(Math.round(mainH / rows / 4.2), 4, 8); // number line height
+  const fitW = Math.floor((mainW - extraGaps - cols * 2) / Math.max(cols, 1));
+  const fitH = Math.floor((mainH - 2 - (rows - 1) * 2 - rows * (label + 1)) / Math.max(rows, 1));
+  const ptw = clamp(Math.min(fitW, Math.round(fitH * 1.3)), 4, 30);
+  const pt = clamp(Math.min(fitH, Math.round(ptw * 0.82)), 3, 24);
+  return {
+    vars: { ["--ptw" as string]: `${ptw}px`, ["--pt" as string]: `${pt}px`, ["--pnf" as string]: `${label}px` },
+    tiny: ptw < 9 || pt < 7,
+  };
+}
+
+/** The device's own faceplate, live. */
+function LivePorts({ live, ctx, mainW, mainH }: { live: Ports; ctx: PortCtx; mainW: number; mainH: number }) {
+  const byName = new Map(live.ports.map((p) => [p.name, p]));
+  const blocks = live.faceplate!.groups;
+  const cols = blocks.reduce((n, b) => n + b.cols * (cage(b.type) ? 1.3 : 1), 0);
+  const rows = Math.max(...blocks.map((b) => b.rows));
+  const gaps = blocks.reduce((n, b) => n + (b.cluster_cols ? Math.floor((b.cols - 1) / b.cluster_cols) * 4 : 0), 0) + (blocks.length - 1) * 8;
+  const { vars, tiny } = sizeVars(mainW, mainH, Math.ceil(cols), rows, gaps);
+  return (
+    <span className={`hw-ports ${tiny ? "tiny" : ""}`} style={vars}>
+      {blocks.map((b, bi) => (
+        <span
+          key={bi}
+          className="hw-grid"
+          style={{
+            gridTemplateRows: `repeat(${b.rows}, auto)`,
+            gridTemplateColumns: range(b.cols)
+              .map((c) => {
+                const w = cage(b.type) ? "calc(var(--ptw) * 1.3)" : "var(--ptw)";
+                return b.cluster_cols && c > 0 && c % b.cluster_cols === 0 ? `3px ${w}` : w;
+              })
+              .join(" "),
+          }}
+        >
+          {b.ports.map((s) => {
+            const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
+            const p = s.interface ? byName.get(s.interface) : undefined;
+            const k = s.interface || `slot${s.slot}`;
+            const title = p
+              ? describe({ slot: 0, number: 0, row: 0, col: 0, label: s.label, kind: s.kind || b.type, name: p.name, interface: p.name }, p)
+              : `${s.label} · not reported`;
+            const num = b.label && b.ports.length === 1 ? b.label.split("/")[0]!.slice(0, 5) : s.label;
+            return <Jack key={s.slot} ctx={ctx} k={k} kind={s.kind || b.type} flip={b.rows > 1 && s.row % 2 === 1} p={p} title={title} at={{ row: s.row + 1, col }} num={num} />;
+          })}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Ports of gear with no live data: odd on top, in groups of six. */
+function SyntheticPorts({ rj, sfp, ctx, mainW, mainH }: { rj: number; sfp: number; ctx: PortCtx; mainW: number; mainH: number }) {
+  const rows = rj > 12 || mainH > 40 ? 2 : 1;
+  const rjCols = Math.ceil(rj / rows);
+  const sfpRows = sfp > 4 ? 2 : 1;
+  const sfpCols = Math.ceil(sfp / sfpRows);
+  const groups = rjCols > 8 ? Math.floor((rjCols - 1) / 6) : 0;
+  const { vars, tiny } = sizeVars(mainW, mainH, Math.ceil(rjCols + sfpCols * 1.3), Math.max(rows, sfpRows), groups * 4 + (sfp && rj ? 8 : 0));
+  const colsTemplate = range(rjCols)
+    .map((c) => (c > 0 && rjCols > 8 && c % 6 === 0 ? "3px var(--ptw)" : "var(--ptw)"))
+    .join(" ");
+  return (
+    <span className={`hw-ports ${tiny ? "tiny" : ""}`} style={vars}>
+      {rj > 0 && (
+        <span className="hw-grid" style={{ gridTemplateRows: `repeat(${rows}, auto)`, gridTemplateColumns: colsTemplate }}>
+          {range(rj).map((i) => {
+            const n = i + 1;
+            const row = rows === 2 ? i % 2 : 0;
+            const col = rows === 2 ? Math.floor(i / 2) : i;
+            const gc = col + 1 + (rjCols > 8 ? Math.floor(col / 6) : 0);
+            return <Jack key={i} ctx={ctx} k={`p${n}`} kind="rj45" flip={row === 1} title={`Port ${n}`} at={{ row: row + 1, col: gc }} num={String(n)} />;
+          })}
+        </span>
+      )}
+      {sfp > 0 && (
+        <span className="hw-grid" style={{ gridTemplateRows: `repeat(${sfpRows}, auto)`, gridTemplateColumns: `repeat(${sfpCols}, calc(var(--ptw) * 1.3))` }}>
+          {range(sfp).map((i) => {
+            const row = sfpRows === 2 ? i % 2 : 0;
+            const col = sfpRows === 2 ? Math.floor(i / 2) : i;
+            return (
+              <Jack key={i} ctx={ctx} k={`s${i + 1}`} kind="sfp+" flip={row === 1} title={`SFP ${i + 1} (port ${rj + i + 1})`} at={{ row: row + 1, col: col + 1 }} num={String(rj + i + 1)} />
+            );
+          })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Keystones with their numbers printed above. */
+function PatchPorts({ n, rows, fiber, ctx, mainW, mainH }: { n: number; rows: number; fiber?: boolean; ctx: PortCtx; mainW: number; mainH: number }) {
+  const cols = Math.ceil(n / rows);
+  const groups = Math.floor((cols - 1) / 6);
+  const numbers = true;
+  const { vars, tiny } = sizeVars(mainW, mainH, cols, rows, groups * 4);
+  return (
+    <span className={`hw-patch ${fiber ? "fiber" : ""} ${tiny ? "tiny" : ""}`} style={vars}>
+      {range(rows).map((r) => (
+        <span key={r} className="row">
+          {range(cols).map((c) => {
+            const num = r * cols + c + 1;
+            if (num > n) return null;
+            return (
+              <span key={c} className={`kp ${c > 0 && c % 6 === 0 ? "gap" : ""}`}>
+                {numbers && <small>{num}</small>}
+                <Jack ctx={ctx} k={String(num)} kind={fiber ? "lc" : "rj45"} title={`Port ${num}`} keystone />
+              </span>
+            );
+          })}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The device's own network port ("nic"): where a cable whose port isn't
+ * known plugs in (a UPS's network card). Lit only when that's the device's one
+ * port; a server has real NICs, so there it's never lit. */
+function NetJack({ ctx, on, num }: { ctx: PortCtx; on: boolean; num?: string }) {
+  return <Jack ctx={ctx} k="nic" kind="rj45" lit={on} num={num} title={`Network port (which one isn't known)${on ? " · device up" : ""}`} />;
+}
+
+/** A server's management port (iLO / iDRAC / IPMI): "bmc". */
+function BmcJack({ ctx, mgmt, num }: { ctx: PortCtx; mgmt: { kind: string; on: boolean; name?: string }; num?: string }) {
+  return (
+    <Jack
+      ctx={ctx}
+      k="bmc"
+      kind="rj45"
+      lit={mgmt.on}
+      num={num}
+      title={`${mgmt.kind} (management port)${mgmt.name ? ` · ${mgmt.name}` : " · not set: say which device it is on the map or in this item"}${mgmt.on ? " · up" : ""}`}
+    />
+  );
+}
+
+/** A server's NICs, live, as small jacks, after its management port. */
+function Nics({ live, ctx, mgmt }: { live: Ports; ctx: PortCtx; mgmt: { kind: string; on: boolean; name?: string } }) {
+  const phys = live.ports.filter((p) => p.physical).slice(0, 12);
+  return (
+    <span className="hw-nics" title="Network ports (live)" style={{ ["--ptw" as string]: "9px", ["--pt" as string]: "7px", ["--pnf" as string]: "5px" }}>
+      <span className="mgmt-port">
+        <BmcJack ctx={ctx} mgmt={mgmt} num={mgmt.kind} />
+      </span>
+      {phys.length > 0 && <i className="nic-sep" />}
+      {phys.map((p) => (
+        <Jack
+          key={p.name}
+          ctx={ctx}
+          k={p.name}
+          kind={p.kind ?? "rj45"}
+          p={p}
+          num={shortName(p.display || p.name)}
+          title={describe({ slot: 0, number: 0, row: 0, col: 0, label: p.display || p.name, kind: p.kind ?? "rj45", name: p.name, interface: p.name }, p)}
+        />
+      ))}
+      {ctx.plugs?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
+    </span>
+  );
+}
+
+function bayGrid(look: Extract<Look, { t: "server" }>, height: number): { rows: number; cols: number } {
+  if (look.bay === "sff") {
+    const rows = height >= 4 ? 2 : 1;
+    return { rows, cols: Math.ceil(look.bays / rows) };
+  }
+  const rows = height === 1 ? 1 : height === 2 ? (look.bays > 8 ? 3 : 2) : Math.max(2, Math.ceil(look.bays / 6));
+  return { rows, cols: Math.ceil(look.bays / rows) };
+}
+
+function Main({ look, item, preset, node, live, on, ctx, narrow, mainW, mainH }: {
+  look: Look;
+  item: RackItem;
+  preset: Preset;
+  node?: TopoNode;
+  live?: Ports;
+  on: boolean;
+  ctx: PortCtx;
+  narrow: boolean;
+  mainW: number;
+  mainH: number;
+}): ReactNode {
+  const ports = item.ports || preset.ports || 0;
+  switch (look.t) {
+    case "server": {
+      const { rows, cols } = bayGrid(look, item.height);
+      return (
+        <span className={`hw-bays ${look.bay}`} style={{ gridTemplateRows: `repeat(${rows}, 1fr)`, gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+          {range(look.bays).map((i) => (
+            <i key={i} className="bay">
+              <b className={on ? "on" : ""} />
+            </i>
+          ))}
+        </span>
+      );
+    }
+    case "blade":
+      return (
+        <span className="hw-sleds" style={{ gridTemplateColumns: look.sleds >= 4 ? "1fr 1fr" : "1fr", gridTemplateRows: `repeat(2, 1fr)` }}>
+          {range(look.sleds).map((i) => (
+            <i key={i} className="sled">
+              <b className={on ? "on" : ""} />
+              <u />
+              <u />
+            </i>
+          ))}
+        </span>
+      );
+    case "pc":
+      return (
+        <span className="hw-pc">
+          {range(Math.min(3, item.height)).map((i) => (
+            <i key={i} className="fanc" />
+          ))}
+          <span className="drives">
+            {range(Math.max(1, item.height - 1)).map((i) => (
+              <i key={i} />
+            ))}
+          </span>
+        </span>
+      );
+    case "switch": {
+      const hasLive = !!live?.faceplate && live.faceplate.groups.length > 0;
+      const sys = mainW > 150 && mainH >= 18;
+      const portW = mainW - (sys ? 14 : 0) - (look.screen ? 30 : 0);
+      return (
+        <span className="hw-switch">
+          {look.screen && <span className="hw-screen">{on ? "●" : ""}</span>}
+          {sys && (
+            <span className="hw-sys" aria-hidden="true">
+              <span className="sysled">
+                <b className={node ? (on ? "on" : "bad") : "on"} />
+                <b className={on ? "on" : ""} />
+              </span>
+            </span>
+          )}
+          {hasLive ? (
+            <LivePorts live={live!} ctx={ctx} mainW={portW} mainH={mainH} />
+          ) : (
+            <SyntheticPorts rj={ports} sfp={look.sfp} ctx={ctx} mainW={portW} mainH={mainH} />
+          )}
+        </span>
+      );
+    }
+    case "patch": {
+      const n = ports || 24;
+      const rows = Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)));
+      return <PatchPorts n={n} rows={rows} fiber={look.fiber} ctx={ctx} mainW={mainW} mainH={mainH} />;
+    }
+    case "ups":
+      return (
+        <span className="hw-ups">
+          <span className="lcd">{on ? "ON LINE" : item.device_id ? "OFFLINE" : "UPS"}</span>
+          <span className="btns">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="vents" />
+        </span>
+      );
+    case "battery":
+      return (
+        <span className="hw-battery">
+          <span className="vents" />
+          <span className="tag">battery pack</span>
+        </span>
+      );
+    case "pdu":
+      return (
+        <span className="hw-pdu">
+          <i className="brk" />
+          {range(ports || 8).map((i) => (
+            <span key={i} className="pn" style={{ ["--pnf" as string]: "5px" }}>
+              <small>{i + 1}</small>
+              <i className="out" />
+            </span>
+          ))}
+        </span>
+      );
+    case "kvm":
+      return (
+        <span className="hw-kvm">
+          {range(ports || 8).map((i) => (
+            <i key={i} title={`Port ${i + 1}`}>
+              <b />
+              <small>{i + 1}</small>
+            </i>
+          ))}
+        </span>
+      );
+    case "console":
+      return (
+        <span className="hw-console">
+          <i className="handle" />
+          {ports > 0 && <small>{ports}-port KVM</small>}
+        </span>
+      );
+    case "monitor":
+      return <span className="hw-monitor" />;
+    case "shelf":
+      return (
+        <span className={`hw-shelf ${look.holds ?? ""}`}>
+          {look.holds === "minipc" && range(narrow ? 1 : 3).map((i) => <i key={i} className="box" />)}
+          {look.holds === "desktop" && <i className="box big" />}
+          <span className="lip" />
+        </span>
+      );
+    case "pi":
+      return (
+        <span className="hw-pi">
+          {range(ports || 4).map((i) => (
+            <i key={i}>
+              <b />
+            </i>
+          ))}
+        </span>
+      );
+    case "brush":
+      return <span className="hw-brush" />;
+    case "dring":
+      return (
+        <span className="hw-dring">
+          {range(narrow ? 3 : 5).map((i) => (
+            <i key={i} />
+          ))}
+        </span>
+      );
+    case "blank":
+      return <span className={`hw-blank ${look.vented ? "vented" : ""}`} />;
+    case "fan":
+      return (
+        <span className="hw-fans">
+          {range(look.fans).map((i) => (
+            <i key={i} />
+          ))}
+        </span>
+      );
+    case "drawer":
+      return (
+        <span className="hw-drawer">
+          <i className="handle" />
+        </span>
+      );
+    case "minipc":
+      return (
+        <span className="hw-minipc">
+          <i />
+        </span>
+      );
+    default:
+      return <span className="hw-generic" />;
+  }
+}
+
+/** The whole front: ears, a name plate and the hardware. */
+export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn }: FaceProps) {
+  const look = preset.look;
+  const st = node ? statusOf(node) : "";
+  const on = st === "up";
+  const name = item.label || node?.name || item.model || preset.name;
+  const model = item.model || (preset.vendor ? `${preset.vendor} ${preset.name}` : preset.name);
+  const sub = [name !== model ? model : kindNames[item.kind], node?.mgmt_ip].filter(Boolean).join(" · ");
+  const style = "style" in look ? look.style : "generic";
+  const showPlate = !thumb && (!quiet.has(look.t) || !!item.label || !!node);
+  const isServer = look.t === "server" || look.t === "blade" || look.t === "pc";
+  const mgmt = mgmtIn ?? { kind: bmcKind(preset.vendor, item.model, item.preset, node?.vendor), on: false };
+  const portHeavy = look.t === "switch" || look.t === "patch";
+  const plateFrac = !showPlate ? 0 : narrow ? 0.4 : portHeavy ? 0.25 : 0.32;
+  const mainW = Math.max(20, (widthPx - 14) * (1 - plateFrac) - 10);
+  const mainH = Math.max(8, heightPx - 4);
+  const speed = live?.ports.filter((p) => p.physical && p.oper_up).reduce((m, p) => Math.max(m, p.speed_mbps ?? 0), 0) ?? 0;
+  const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
+  return (
+    <span className={`hw t-${look.t} s-${style} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""} ${thumb ? "thumb" : ""}`}>
+      <span className="hw-ear l" />
+      {showPlate && (
+        <span className="hw-plate" style={{ flexBasis: `${plateFrac * 100}%` }}>
+          <span className="hw-name">
+            {node && <Led st={st} />}
+            <span>{name}</span>
+          </span>
+          {item.height > 1 || narrow ? <span className="hw-sub">{sub}</span> : <span className="hw-sub inline">{sub}</span>}
+          {isServer && live && item.height > 1 && <Nics live={live} ctx={ctx} mgmt={mgmt} />}
+          {isServer && !(live && item.height > 1) && (
+            <span className="hw-net" style={{ ["--ptw" as string]: "10px", ["--pt" as string]: "8px", ["--pnf" as string]: item.height > 1 ? "6px" : "4.5px" }}>
+              <span className="mgmt-port">
+                <BmcJack ctx={ctx} mgmt={mgmt} num={mgmt.kind} />
+              </span>
+              {plugs?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
+            </span>
+          )}
+          {node && !portHeavy && !isServer && (
+            <span className="hw-net" style={{ ["--ptw" as string]: "10px", ["--pt" as string]: "8px", ["--pnf" as string]: item.height > 1 ? "6px" : "4.5px" }}>
+              <NetJack ctx={ctx} on={on} num="NET" />
+            </span>
+          )}
+          {isServer && live && item.height > 1 && speed > 0 && <span className="hw-sub">up to {formatSpeed(speed)}</span>}
+        </span>
+      )}
+      <span className="hw-main">
+        <Main look={look} item={item} preset={preset} node={node} live={live} on={on} ctx={ctx} narrow={narrow} mainW={mainW} mainH={mainH} />
+      </span>
+      <span className="hw-ear r" />
+    </span>
+  );
+}

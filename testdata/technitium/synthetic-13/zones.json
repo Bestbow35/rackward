@@ -1,0 +1,37 @@
+{
+ "status": "ok",
+ "response": {
+  "zones": [
+   {
+    "name": "lan",
+    "type": "Primary",
+    "internal": false,
+    "disabled": false
+   },
+   {
+    "name": "0.in-addr.arpa",
+    "type": "Primary",
+    "internal": true,
+    "disabled": false
+   },
+   {
+    "name": "localhost",
+    "type": "Primary",
+    "internal": true,
+    "disabled": false
+   },
+   {
+    "name": "2.0.10.in-addr.arpa",
+    "type": "Primary",
+    "internal": false,
+    "disabled": false
+   },
+   {
+    "name": "corp.example",
+    "type": "Forwarder",
+    "internal": false,
+    "disabled": false
+   }
+  ]
+ }
+}

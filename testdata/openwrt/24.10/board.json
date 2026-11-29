@@ -1,0 +1,10 @@
+{
+  "hostname": "dev-46",
+  "model": "QEMU Standard PC (i440FX + PIIX, 1996)",
+  "release": {
+    "distribution": "OpenWrt",
+    "version": "24.10.2",
+    "revision": "r28739-d9340319c6",
+    "target": "x86/64"
+  }
+}

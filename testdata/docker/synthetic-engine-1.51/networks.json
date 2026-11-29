@@ -1,0 +1,22 @@
+[
+ {
+  "Id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "Name": "bridge",
+  "Driver": "bridge"
+ },
+ {
+  "Id": "0000000000000000000000000000000000000000000000000000000000000000",
+  "Name": "host",
+  "Driver": "host"
+ },
+ {
+  "Id": "n000000000000000000000000000000000000000000000000000000000000000",
+  "Name": "none",
+  "Driver": "null"
+ },
+ {
+  "Id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "Name": "lan",
+  "Driver": "macvlan"
+ }
+]

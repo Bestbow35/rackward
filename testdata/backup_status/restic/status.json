@@ -1,0 +1,8 @@
+[
+  {"time": "2026-11-24T02:00:01.123456789Z", "hostname": "web-01", "paths": ["/etc", "/srv"], "short_id": "a1b2c3d4",
+   "summary": {"backup_end": "2026-11-24T02:03:10.5Z", "total_bytes_processed": 1048576}},
+  {"time": "2026-11-25T02:00:01.123456789Z", "hostname": "web-01", "paths": ["/srv", "/etc"], "short_id": "b2c3d4e5",
+   "summary": {"backup_end": "2026-11-25T02:02:40Z", "total_bytes_processed": 2097152}},
+  {"time": "2026-11-25T03:00:00+01:00", "hostname": "web-01", "paths": ["/var/lib/postgresql"], "short_id": "c3d4e5f6"},
+  {"time": "2026-11-20T04:00:00Z", "hostname": "build-01", "paths": ["/home"], "short_id": "d4e5f6a7"}
+]

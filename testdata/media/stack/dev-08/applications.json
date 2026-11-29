@@ -1,0 +1,24 @@
+[
+  {
+    "name": "label-400",
+    "implementation": "Radarr",
+    "enable": true,
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "http://10.0.3.18:7878"
+      }
+    ]
+  },
+  {
+    "name": "label-401",
+    "implementation": "Sonarr",
+    "enable": true,
+    "fields": [
+      {
+        "name": "baseUrl",
+        "value": "http://10.0.3.14:8989"
+      }
+    ]
+  }
+]

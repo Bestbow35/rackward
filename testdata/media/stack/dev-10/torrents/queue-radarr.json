@@ -1,0 +1,16 @@
+[
+  {
+    "hash": "SN-FAKE-0016",
+    "state": "stalledDL",
+    "progress": 0.0039088446686804165,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0017",
+    "state": "stalledDL",
+    "progress": 0.706267905570965,
+    "dlspeed": 0,
+    "eta": 8640000
+  }
+]

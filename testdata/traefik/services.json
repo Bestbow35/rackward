@@ -1,0 +1,7 @@
+[
+  {"loadBalancer": {"servers": [{"url": "http://10.0.2.15:3000/"}], "passHostHeader": true}, "status": "enabled", "usedBy": ["grafana@file"], "name": "grafana@file", "provider": "file", "type": "loadbalancer"},
+  {"loadBalancer": {"servers": [{"url": "http://10.0.2.40:32400"}, {"url": "http://10.0.2.41:32400"}]}, "status": "enabled", "name": "media@docker", "provider": "docker", "type": "loadbalancer"},
+  {"loadBalancer": {"servers": [{"url": "http://10.0.2.17:8000"}]}, "status": "enabled", "name": "wiki@file", "provider": "file", "type": "loadbalancer"},
+  {"status": "enabled", "name": "api@internal", "provider": "internal"},
+  {"status": "enabled", "name": "noop@internal", "provider": "internal"}
+]

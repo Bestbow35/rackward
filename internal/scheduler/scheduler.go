@@ -1,0 +1,217 @@
+// Package scheduler runs the collection loop (plan §7): every interval, run
+// all collectors in parallel (each under its own timeout), correlate, diff
+// against the stored state, write state + events + collector runs in one
+// transaction, then publish the events. Cycles never overlap.
+// Health (M7) rides on the cycle: a collector reads it when its last read is
+// schedule.health old (HealthEvery), and health.Grade applies the thresholds.
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/correlate"
+	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/health"
+	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// Store is what a cycle needs from the database.
+type Store interface {
+	LoadState(ctx context.Context) (*diff.State, error)
+	SaveCycle(ctx context.Context, next *diff.State, events []model.Event, runs []store.Run) ([]model.Event, error)
+}
+
+// Scheduler runs collection cycles.
+type Scheduler struct {
+	Collectors []collector.Collector
+	// Sources, if set, returns the collectors to run each cycle instead of
+	// Collectors (sources added in the UI apply without a restart, 0015).
+	Sources   func(ctx context.Context) ([]collector.Collector, error)
+	Store     Store
+	Interval  time.Duration // between cycle starts
+	Timeout   time.Duration // per collector, per cycle
+	GoneAfter int           // debounce for device_gone / link_down
+	// HealthEvery is how often each collector reads health (disks, pools,
+	// storage, backups); 0 = every cycle (rackward cycle). Health is read in
+	// the first cycle at or after it's due.
+	HealthEvery time.Duration
+	// HealthRules are the thresholds health items are graded against.
+	HealthRules health.Rules
+	Log         *slog.Logger
+	// Publish receives each cycle's saved events (SSE, /api/stream). Optional.
+	Publish func([]model.Event)
+	// Done is called after every saved cycle, events or not, so live views
+	// can refresh state that changes without an event (speeds, last seen). Optional.
+	Done func(*Cycle)
+
+	Now func() time.Time // for tests; default time.Now
+
+	mu       sync.Mutex           // one cycle at a time
+	healthAt map[string]time.Time // collector name → last health read
+	trigger  chan struct{}
+	once     sync.Once
+}
+
+// Cycle is one cycle's outcome.
+type Cycle struct {
+	Started time.Time
+	Took    time.Duration
+	Runs    []store.Run
+	Events  []model.Event
+	Result  *correlate.Result
+	Devices int
+	Links   int
+}
+
+func (s *Scheduler) init() {
+	s.once.Do(func() {
+		s.trigger = make(chan struct{}, 1)
+		s.healthAt = map[string]time.Time{}
+		if s.Log == nil {
+			s.Log = slog.Default()
+		}
+		if s.Now == nil {
+			s.Now = time.Now
+		}
+	})
+}
+
+// Trigger asks Run for an extra cycle as soon as the current one (if any) ends.
+func (s *Scheduler) Trigger() {
+	s.init()
+	select {
+	case s.trigger <- struct{}{}:
+	default: // one is already queued
+	}
+}
+
+// Run cycles until ctx is done: one cycle right away, then every Interval.
+func (s *Scheduler) Run(ctx context.Context) error {
+	s.init()
+	if len(s.Collectors) == 0 && s.Sources == nil {
+		s.Log.Warn("scheduler: no collectors enabled; nothing to discover")
+	}
+	t := time.NewTicker(s.Interval)
+	defer t.Stop()
+	for {
+		if _, err := s.RunCycle(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			s.Log.Error("cycle failed", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		case <-s.trigger:
+			t.Reset(s.Interval)
+		}
+	}
+}
+
+// RunCycle performs one collection cycle and returns what it did.
+func (s *Scheduler) RunCycle(ctx context.Context) (*Cycle, error) {
+	s.init()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	start := s.Now().UTC()
+	c := &Cycle{Started: start}
+	cs := s.Collectors
+	if s.Sources != nil {
+		var err error
+		if cs, err = s.Sources(ctx); err != nil {
+			return nil, fmt.Errorf("sources: %w", err)
+		}
+	}
+	due := s.healthDue(cs, start)
+	results := collector.RunAll(collector.WithHealth(ctx, func(n string) bool { return due[n] }), cs, s.Timeout)
+	if err := ctx.Err(); err != nil {
+		return nil, err // shutting down: don't record a half-cancelled cycle
+	}
+
+	failed := map[string]bool{}
+	var snaps []*collector.Snapshot
+	for _, r := range results {
+		run := store.Run{Collector: r.Collector.Name(), Started: start, Finished: start.Add(r.Took), OK: r.Err == nil}
+		if r.Err != nil {
+			failed[r.Collector.Name()] = true
+			run.Error = r.Err.Error()
+			s.Log.Error("collector failed", "collector", r.Collector.Name(), "took", r.Took.Round(time.Millisecond), "err", r.Err)
+		} else {
+			r.Snapshot.CollectedAt = start
+			if due[r.Collector.Name()] {
+				s.healthAt[r.Collector.Name()] = start
+			}
+			health.Grade(r.Snapshot.Health, s.HealthRules, start)
+			snaps = append(snaps, r.Snapshot)
+			run.Counts = map[string]int{
+				"devices": len(r.Snapshot.Devices), "interfaces": len(r.Snapshot.Interfaces),
+				"neighbors": len(r.Snapshot.Neighbors), "fdb": len(r.Snapshot.FDB), "guests": len(r.Snapshot.Guests),
+				"warnings": len(r.Snapshot.Warnings),
+			}
+			if len(r.Snapshot.HealthRead) > 0 {
+				run.Counts["health"] = len(r.Snapshot.Health)
+			}
+			for _, w := range r.Snapshot.Warnings {
+				s.Log.Warn(w, "collector", r.Collector.Name())
+			}
+		}
+		c.Runs = append(c.Runs, run)
+	}
+
+	prev, err := s.Store.LoadState(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load state: %w", err)
+	}
+	// What the user added by hand (M8) joins the cycle from the stored state.
+	c.Result = correlate.CorrelateWith(snaps, diff.ManualInput(prev))
+	next, events := diff.Diff(prev, c.Result, diff.Options{Now: start, GoneAfter: s.GoneAfter, Failed: failed,
+		BackupMaxAge: s.HealthRules.BackupMaxAge})
+	saved, err := s.Store.SaveCycle(ctx, next, events, c.Runs)
+	if err != nil {
+		return nil, fmt.Errorf("save cycle: %w", err)
+	}
+	c.Events, c.Took = saved, s.Now().Sub(start)
+	for _, d := range next.Devices {
+		if d.Present {
+			c.Devices++
+		}
+	}
+	for _, l := range next.Links {
+		if l.Status == diff.LinkUp {
+			c.Links++
+		}
+	}
+	for _, e := range saved {
+		s.Log.Info("event", "kind", e.Kind, "summary", e.Summary)
+	}
+	s.Log.Info("cycle done", "took", c.Took.Round(time.Millisecond), "collectors", len(results),
+		"failed", len(failed), "devices", c.Devices, "links", c.Links, "events", len(saved))
+	if s.Publish != nil && len(saved) > 0 {
+		s.Publish(saved)
+	}
+	if s.Done != nil {
+		s.Done(c)
+	}
+	return c, nil
+}
+
+// healthDue says which collectors read health this cycle: those whose last
+// read is HealthEvery old, less a little slack (cycle start times jitter).
+func (s *Scheduler) healthDue(cs []collector.Collector, now time.Time) map[string]bool {
+	slack := min(30*time.Second, s.Interval/2)
+	due := map[string]bool{}
+	for _, c := range cs {
+		last, ok := s.healthAt[c.Name()]
+		if s.HealthEvery <= 0 || !ok || now.Sub(last) >= s.HealthEvery-slack {
+			due[c.Name()] = true
+		}
+	}
+	return due
+}

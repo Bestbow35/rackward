@@ -1,0 +1,2157 @@
+{
+ "version": "8f35c6d915f720ef562c9a221e989df8ef1e22d6",
+ "models": {
+  "AF11FX": {
+   "sku": "AF-11FX",
+   "name": "airFiber 11FX"
+  },
+  "AF24": {
+   "sku": "AF-24",
+   "name": "airFiber 24"
+  },
+  "AF24HD": {
+   "sku": "AF-24HD",
+   "name": "airFiber 24HD"
+  },
+  "AF2X": {
+   "sku": "AF-2X",
+   "name": "airFiber 2X"
+  },
+  "AF3X": {
+   "sku": "AF3X",
+   "name": "airFiber 3X"
+  },
+  "AF4X": {
+   "sku": "AF-4X",
+   "name": "airFiber 4X"
+  },
+  "AF5": {
+   "sku": "AF-5",
+   "name": "airFiber 5"
+  },
+  "AF5U": {
+   "sku": "AF-5U",
+   "name": "airFiber 5U"
+  },
+  "AF5X": {
+   "sku": "POE-24-AF5X",
+   "name": "airFiber 5X"
+  },
+  "AF60": {
+   "sku": "AF60",
+   "name": "airFiber 60"
+  },
+  "AF60HD": {
+   "sku": "AF60-HD",
+   "name": "airFiber 60 HD"
+  },
+  "AF60XG": {
+   "sku": "AF60-XG",
+   "name": "airFiber 60 XG"
+  },
+  "AG5": {
+   "sku": "AG5",
+   "name": "airGrid M5"
+  },
+  "AGW": {
+   "sku": "AGW",
+   "name": "airGateway"
+  },
+  "AIRGATEWAY": {
+   "sku": "AGW",
+   "name": "airGateway"
+  },
+  "AIRROUTER": {
+   "sku": "LAP",
+   "name": "airRouter"
+  },
+  "AIRWIRE": {
+   "sku": "U-AirWire",
+   "name": "AirWire"
+  },
+  "B2N": {
+   "sku": "BulletM2-HP",
+   "name": "Bullet M2 HP"
+  },
+  "B2T": {
+   "sku": "B2T",
+   "name": "Bullet M2 Titanium"
+  },
+  "B36": {
+   "sku": "NBM365",
+   "name": "NanoBridge M365"
+  },
+  "B5N": {
+   "sku": "B5N",
+   "name": "Bullet M5 HP"
+  },
+  "B5T": {
+   "sku": "B5T",
+   "name": "Bullet M5 Titanium"
+  },
+  "BZ2": {
+   "sku": "UAP",
+   "name": "Access Point"
+  },
+  "BZ2LR": {
+   "sku": "UAP-LR",
+   "name": "Access Point Long-Range"
+  },
+  "CLOUD": {
+   "sku": "CLOUD-CONSOLE",
+   "name": "Official Hosting"
+  },
+  "CONTROLLER": {
+   "sku": "SELF-HOSTED-NETWORK-SERVER",
+   "name": "Self Hosted Network Server"
+  },
+  "E7A": {
+   "sku": "E7-Audience",
+   "name": "Access Point E7 Audience"
+  },
+  "E7AEU": {
+   "sku": "E7-Audience-EU",
+   "name": "Access Point E7 Audience"
+  },
+  "E7AI": {
+   "sku": "E7-Audience-Indoor",
+   "name": "Access Point E7 Audience Indoor"
+  },
+  "E7C": {
+   "sku": "E7-Campus",
+   "name": "Access Point E7 Campus"
+  },
+  "E7CEU": {
+   "sku": "E7-Campus-EU",
+   "name": "Access Point E7 Campus"
+  },
+  "E7CI": {
+   "sku": "E7-Campus-Indoor",
+   "name": "Access Point E7 Campus Indoor"
+  },
+  "EAS24P": {
+   "sku": "ECS-24-PoE",
+   "name": "Switch Enterprise Campus 24 PoE"
+  },
+  "EAS24S": {
+   "sku": "ECS-24S",
+   "name": "Switch Enterprise Campus 24S"
+  },
+  "EAS24SP": {
+   "sku": "ECS-24S-PoE",
+   "name": "Switch Enterprise Campus 24S PoE"
+  },
+  "EAS48P": {
+   "sku": "ECS-48-PoE",
+   "name": "Switch Enterprise Campus 48 PoE"
+  },
+  "EAS48S": {
+   "sku": "ECS-48S",
+   "name": "Switch Enterprise Campus 48S"
+  },
+  "EAS48SP": {
+   "sku": "ECS-48S-PoE",
+   "name": "Switch Enterprise Campus 48S PoE"
+  },
+  "EAV24P": {
+   "sku": "EAV-XG-24-PoE",
+   "name": "Switch Enterprise AV XG 24 PoE"
+  },
+  "EAVAGG": {
+   "sku": "EAV-Fiber",
+   "name": "Switch Enterprise AV Fiber"
+  },
+  "EAVBRIDGE": {
+   "sku": "EAVBRIDGE",
+   "name": "EAV Bridge"
+  },
+  "ECS24P": {
+   "sku": "ECS-24-PoE",
+   "name": "Switch Enterprise Campus 24 PoE"
+  },
+  "ECS24S": {
+   "sku": "ECS-24S",
+   "name": "Switch Enterprise Campus 24S"
+  },
+  "ECS24SP": {
+   "sku": "ECS-24S-PoE",
+   "name": "Switch Enterprise Campus 24S PoE"
+  },
+  "ECS48P": {
+   "sku": "ECS-48-PoE",
+   "name": "Switch Enterprise Campus 48 PoE"
+  },
+  "ECS48S": {
+   "sku": "ECS-48S",
+   "name": "Switch Enterprise Campus 48S"
+  },
+  "ECS48SP": {
+   "sku": "ECS-48S-PoE",
+   "name": "Switch Enterprise Campus 48S PoE"
+  },
+  "ECSAGG": {
+   "sku": "ECS-Aggregation",
+   "name": "Switch Enterprise Campus Aggregation"
+  },
+  "ECSCORE": {
+   "sku": "ECS-Core",
+   "name": "Switch Enterprise Campus Core"
+  },
+  "EFCORE": {
+   "sku": "EF-Core",
+   "name": "Enterprise Firewall Core"
+  },
+  "EFG": {
+   "sku": "EFG",
+   "name": "Enterprise Firewall"
+  },
+  "EFGCORE": {
+   "sku": "EF-Core",
+   "name": "Enterprise Firewall Core"
+  },
+  "ENAS": {
+   "sku": "ENAS",
+   "name": "Enterprise NAS"
+  },
+  "ENVR": {
+   "sku": "ENVR",
+   "name": "Enterprise Network Video Recorder"
+  },
+  "ENVRCORE": {
+   "sku": "ENVR-Core",
+   "name": "Enterprise Network Video Recorder Core"
+  },
+  "ESP32": {
+   "sku": "UP-Siren-PoE",
+   "name": "Protect Siren PoE"
+  },
+  "G6EDGEBULLET": {
+   "sku": "UVC-G6-Edge-Bullet",
+   "name": "Camera G6 Edge Bullet"
+  },
+  "G6EDGEDOME": {
+   "sku": "UVC-G6-Edge-Dome",
+   "name": "Camera G6 Edge Dome"
+  },
+  "G6EDGETURRET": {
+   "sku": "UVC-G6-Edge-Turret",
+   "name": "Camera G6 Edge Turret"
+  },
+  "G7IW": {
+   "sku": "U7-IW",
+   "name": "Access Point U7 In Wall"
+  },
+  "G7LRV2": {
+   "sku": "U7-LR",
+   "name": "Access Point U7 Long-Range"
+  },
+  "G7LT": {
+   "sku": "U7-Lite",
+   "name": "Access Point U7 Lite"
+  },
+  "GBE": {
+   "sku": "GBE",
+   "name": "GigaBEAM"
+  },
+  "GIGABEAM": {
+   "sku": "GBE",
+   "name": "GigaBEAM"
+  },
+  "IWD1U": {
+   "sku": "mFI-LD",
+   "name": "Dimmer Switch"
+  },
+  "IWO2U": {
+   "sku": "IWO2U",
+   "name": "In-Wall Outlet"
+  },
+  "IWS1U": {
+   "sku": "mFI-LD",
+   "name": "Dimmer Switch"
+  },
+  "LAP": {
+   "sku": "LAP",
+   "name": "airRouter"
+  },
+  "LB5": {
+   "sku": "LBE-M5-23",
+   "name": "LiteBeam M5"
+  },
+  "LM2": {
+   "sku": "LocoM2",
+   "name": "NanoStation loco M2"
+  },
+  "LM5": {
+   "sku": "LocoM5",
+   "name": "NanoStation loco M5"
+  },
+  "LOCO5AC": {
+   "sku": "Loco5AC-5",
+   "name": "NanoStation 5AC loco"
+  },
+  "LOCOM2": {
+   "sku": "LocoM2",
+   "name": "NanoStation loco M2"
+  },
+  "LOCOM5": {
+   "sku": "LocoM5",
+   "name": "NanoStation loco M5"
+  },
+  "LOCOM9": {
+   "sku": "N9N",
+   "name": "NanoStation loco M900"
+  },
+  "M2M": {
+   "sku": "M2M",
+   "name": "mPort"
+  },
+  "M2S": {
+   "sku": "M2S",
+   "name": "mPort Serial"
+  },
+  "MPORT": {
+   "sku": "M2M",
+   "name": "mPort"
+  },
+  "MPOWER": {
+   "sku": "P3U",
+   "name": "mPower"
+  },
+  "N2N": {
+   "sku": "NSM2",
+   "name": "NanoStation M2"
+  },
+  "N36": {
+   "sku": "NSM365",
+   "name": "NanoStation M365"
+  },
+  "N5B": {
+   "sku": "NBE-M5-16",
+   "name": "NanoBeam M5 16"
+  },
+  "N5N": {
+   "sku": "N5N",
+   "name": "NanoStation M5"
+  },
+  "N9N": {
+   "sku": "N9N",
+   "name": "NanoStation loco M900"
+  },
+  "NANOSWITCH": {
+   "sku": "N-SW",
+   "name": "NanoSwitch"
+  },
+  "NB2": {
+   "sku": "NB2",
+   "name": "NanoBridge M2"
+  },
+  "NB3": {
+   "sku": "NB3",
+   "name": "NanoBridge M3"
+  },
+  "NB9": {
+   "sku": "NB9",
+   "name": "NanoBridge M900"
+  },
+  "NBM3": {
+   "sku": "NB3",
+   "name": "NanoBridge M3"
+  },
+  "NBM365": {
+   "sku": "NBM365",
+   "name": "NanoBridge M365"
+  },
+  "NBM5": {
+   "sku": "NBM5",
+   "name": "NanoBridge M5"
+  },
+  "NBM9": {
+   "sku": "NB9",
+   "name": "NanoBridge M900"
+  },
+  "NS3": {
+   "sku": "NS3",
+   "name": "NanoStation M3"
+  },
+  "NSM2": {
+   "sku": "NSM2",
+   "name": "NanoStation M2"
+  },
+  "NSM3": {
+   "sku": "NS3",
+   "name": "NanoStation M3"
+  },
+  "NSM365": {
+   "sku": "NSM365",
+   "name": "NanoStation M365"
+  },
+  "NSM5": {
+   "sku": "N5N",
+   "name": "NanoStation M5"
+  },
+  "NVR": {
+   "sku": "NVR",
+   "name": "Network Video Recorder"
+  },
+  "P1E": {
+   "sku": "P1E",
+   "name": "mPower mini"
+  },
+  "P1U": {
+   "sku": "P1U",
+   "name": "mPower mini"
+  },
+  "P2N": {
+   "sku": "PICOM2HP",
+   "name": "airMAX PicoStation M2"
+  },
+  "P36": {
+   "sku": "P36",
+   "name": "PowerBridge M365"
+  },
+  "P3E": {
+   "sku": "P3E",
+   "name": "mPower"
+  },
+  "P3U": {
+   "sku": "P3U",
+   "name": "mPower"
+  },
+  "P6E": {
+   "sku": "P6E",
+   "name": "mPower Pro"
+  },
+  "P8U": {
+   "sku": "P8U",
+   "name": "mPower Pro"
+  },
+  "PB3": {
+   "sku": "PB3",
+   "name": "PowerBridge M3"
+  },
+  "PB5": {
+   "sku": "PB5",
+   "name": "PowerBridge M5"
+  },
+  "PBM10": {
+   "sku": "PBM10",
+   "name": "PowerBridge M10"
+  },
+  "PBM3": {
+   "sku": "PB3",
+   "name": "PowerBridge M3"
+  },
+  "PBM365": {
+   "sku": "P36",
+   "name": "PowerBridge M365"
+  },
+  "PBM5": {
+   "sku": "PB5",
+   "name": "PowerBridge M5"
+  },
+  "PICOM2HP": {
+   "sku": "PICOM2HP",
+   "name": "airMAX PicoStation M2"
+  },
+  "R2AC": {
+   "sku": "R2AC-PRISM",
+   "name": "Rocket 2AC Prism"
+  },
+  "R2N": {
+   "sku": "RocketM2",
+   "name": "Rocket M2"
+  },
+  "R2T": {
+   "sku": "R2T",
+   "name": "Rocket M2 Titanium"
+  },
+  "R36": {
+   "sku": "R36",
+   "name": "Rocket M365"
+  },
+  "R5N": {
+   "sku": "ROCKETM5",
+   "name": "Rocket M5"
+  },
+  "R6N": {
+   "sku": "R6N",
+   "name": "Rocket M6"
+  },
+  "R9N": {
+   "sku": "R9N",
+   "name": "Rocket M900"
+  },
+  "RM3": {
+   "sku": "RM3",
+   "name": "Rocket M3"
+  },
+  "ROCKETM2": {
+   "sku": "RocketM2",
+   "name": "Rocket M2"
+  },
+  "ROCKETM3": {
+   "sku": "RM3",
+   "name": "Rocket M3"
+  },
+  "ROCKETM365": {
+   "sku": "R36",
+   "name": "Rocket M365"
+  },
+  "ROCKETM5": {
+   "sku": "ROCKETM5",
+   "name": "Rocket M5"
+  },
+  "ROCKETM9": {
+   "sku": "R9N",
+   "name": "Rocket M900"
+  },
+  "S216150": {
+   "sku": "US-16-150W",
+   "name": "Switch 16 PoE 150W"
+  },
+  "S224250": {
+   "sku": "US-24-250W",
+   "name": "Switch 24 PoE 250W"
+  },
+  "S224500": {
+   "sku": "US-24-500W",
+   "name": "Switch 24 PoE 500W"
+  },
+  "S248500": {
+   "sku": "US-48-500W",
+   "name": "Switch 48 PoE 500W"
+  },
+  "S248750": {
+   "sku": "US-48-750W",
+   "name": "Switch 48 PoE 750W"
+  },
+  "S28150": {
+   "sku": "US-8-150W",
+   "name": "Switch 8 PoE 150W"
+  },
+  "SOFTWARE": {
+   "sku": "SELF-HOSTED-NETWORK-SERVER",
+   "name": "Self Hosted Network Server"
+  },
+  "SOLARPOINT": {
+   "sku": "SM-SP-40",
+   "name": "SunMAX SolarPoint"
+  },
+  "SOLARSWITCH": {
+   "sku": "SM-SW-40",
+   "name": "SunMAX SolarSwitch"
+  },
+  "U2HSR": {
+   "sku": "UAP-Outdoor+",
+   "name": "Access Point Outdoor+"
+  },
+  "U2IW": {
+   "sku": "UAP-IW",
+   "name": "Access Point In-Wall"
+  },
+  "U2L48": {
+   "sku": "UAP-LR",
+   "name": "Access Point Long-Range"
+  },
+  "U2LV2": {
+   "sku": "UAP-LRv2",
+   "name": "Access Point Long-Range"
+  },
+  "U2O": {
+   "sku": "UAP-Outdoor",
+   "name": "Access Point Outdoor"
+  },
+  "U2S48": {
+   "sku": "UAP",
+   "name": "Access Point"
+  },
+  "U2SV2": {
+   "sku": "UAPv2",
+   "name": "Access Point"
+  },
+  "U5GLINK": {
+   "sku": "U5G-Max",
+   "name": "U5G Max"
+  },
+  "U5GMAX": {
+   "sku": "U5G-Max",
+   "name": "U5G Max"
+  },
+  "U5GMAXO": {
+   "sku": "U5G-Max-Outdoor",
+   "name": "U5G Max Outdoor"
+  },
+  "U5O": {
+   "sku": "UAP-Outdoor-5",
+   "name": "Access Point Outdoor 5"
+  },
+  "U6ENT": {
+   "sku": "U6-Enterprise",
+   "name": "Access Point U6 Enterprise"
+  },
+  "U6ENTIW": {
+   "sku": "U6-Enterprise-IW",
+   "name": "Access Point U6 Enterprise In-Wall"
+  },
+  "U6EXT": {
+   "sku": "U6-Extender",
+   "name": "Access Point U6 Extender"
+  },
+  "U6IW": {
+   "sku": "U6-IW",
+   "name": "Access Point U6 In-Wall"
+  },
+  "U6M": {
+   "sku": "U6-Mesh",
+   "name": "Access Point U6 Mesh"
+  },
+  "U6MP": {
+   "sku": "U6-Mesh-Pro",
+   "name": "Access Point U6 Mesh Pro"
+  },
+  "U7E": {
+   "sku": "UAP-AC",
+   "name": "Access Point AC"
+  },
+  "U7EDU": {
+   "sku": "UAP-AC-EDU",
+   "name": "Access Point AC EDU"
+  },
+  "U7EV2": {
+   "sku": "UAP-AC",
+   "name": "Access Point AC"
+  },
+  "U7HD": {
+   "sku": "UAP-AC-HD",
+   "name": "Access Point AC HD"
+  },
+  "U7I": {
+   "sku": "U7-Industrial",
+   "name": "Access Point U7 Industrial"
+  },
+  "U7IW": {
+   "sku": "UAP-AC-IW",
+   "name": "Access Point AC In-Wall"
+  },
+  "U7IWP": {
+   "sku": "UAP-AC-IW-Pro",
+   "name": "Access Point AC In-Wall Pro"
+  },
+  "U7LR": {
+   "sku": "UAP-AC-LR",
+   "name": "Access Point AC Long-Range"
+  },
+  "U7LT": {
+   "sku": "UAP-AC-LITE",
+   "name": "Access Point AC Lite"
+  },
+  "U7M": {
+   "sku": "U7-Mesh",
+   "name": "Access Point U7 Mesh"
+  },
+  "U7MP": {
+   "sku": "UAP-AC-M-PRO",
+   "name": "Access Point AC Mesh Pro"
+  },
+  "U7MSH": {
+   "sku": "UAP-AC-M",
+   "name": "Access Point AC Mesh"
+  },
+  "U7NHD": {
+   "sku": "UAP-nanoHD",
+   "name": "Access Point Nano HD"
+  },
+  "U7O": {
+   "sku": "UAP-AC-Outdoor",
+   "name": "Access Point AC Outdoor"
+  },
+  "U7P": {
+   "sku": "UAP-Pro",
+   "name": "Access Point Pro"
+  },
+  "U7PG2": {
+   "sku": "UAP-AC-Pro",
+   "name": "Access Point AC Pro"
+  },
+  "U7PIW": {
+   "sku": "U7-Pro-Wall",
+   "name": "Access Point U7 Pro Wall"
+  },
+  "U7PO": {
+   "sku": "U7-Pro-Outdoor",
+   "name": "Access Point U7 Pro Outdoor"
+  },
+  "U7POEU": {
+   "sku": "U7-Pro-Outdoor-EU",
+   "name": "Access Point U7 Pro Outdoor"
+  },
+  "U7PRO": {
+   "sku": "U7-Pro",
+   "name": "Access Point U7 Pro"
+  },
+  "U7PROMAX": {
+   "sku": "U7-Pro-Max",
+   "name": "Access Point U7 Pro Max"
+  },
+  "U7PROXG": {
+   "sku": "U7-Pro-XG",
+   "name": "Access Point U7 Pro XG"
+  },
+  "U7PROXGB": {
+   "sku": "U7-Pro-XG-B",
+   "name": "Access Point U7 Pro XG"
+  },
+  "U7PROXGS": {
+   "sku": "U7-Pro-XGS",
+   "name": "Access Point U7 Pro XGS"
+  },
+  "U7PROXGSB": {
+   "sku": "U7-Pro-XGS-B",
+   "name": "Access Point U7 Pro XGS"
+  },
+  "U7PROXGW": {
+   "sku": "U7-Pro-XG-Wall",
+   "name": "Access Point U7 Pro XG Wall"
+  },
+  "U7SHD": {
+   "sku": "UAP-AC-SHD",
+   "name": "Access Point AC SHD"
+  },
+  "U7SHDV2": {
+   "sku": "UAP-AC-SHD",
+   "name": "Access Point AC SHD"
+  },
+  "U7UKU": {
+   "sku": "UK-Ultra",
+   "name": "Swiss Army Knife"
+  },
+  "UACCEA03": {
+   "sku": "UDB-IoT",
+   "name": "Device Bridge IoT"
+  },
+  "UACCMPOEAF": {
+   "sku": "UDB",
+   "name": "Device Bridge"
+  },
+  "UAE6": {
+   "sku": "U6-Extender",
+   "name": "Access Point U6 Extender"
+  },
+  "UAH": {
+   "sku": "UA-Hub",
+   "name": "Access Hub"
+  },
+  "UAIW6": {
+   "sku": "U6-IW",
+   "name": "Access Point U6 In-Wall"
+  },
+  "UAL6": {
+   "sku": "U6-Lite",
+   "name": "Access Point U6 Lite"
+  },
+  "UALR6": {
+   "sku": "U6-LR-EA",
+   "name": "Access Point U6 Long-Range"
+  },
+  "UALR6V2": {
+   "sku": "U6-LR",
+   "name": "Access Point U6 Long-Range"
+  },
+  "UALR6V3": {
+   "sku": "U6-LR",
+   "name": "Access Point U6 Long-Range"
+  },
+  "UALRPL6": {
+   "sku": "U6-PLUS-LR",
+   "name": "Access Point U6 Long-Range+"
+  },
+  "UAM6": {
+   "sku": "U6-Mesh",
+   "name": "Access Point U6 Mesh"
+  },
+  "UAP": {
+   "sku": "UAP",
+   "name": "Access Point"
+  },
+  "UAP6MP": {
+   "sku": "U6-Pro",
+   "name": "Access Point U6 Pro"
+  },
+  "UAPA610": {
+   "sku": "U6-IW",
+   "name": "Access Point U6 In-Wall"
+  },
+  "UAPA611": {
+   "sku": "U6-Mesh",
+   "name": "Access Point U6 Mesh"
+  },
+  "UAPA612": {
+   "sku": "U6-Lite",
+   "name": "Access Point U6 Lite"
+  },
+  "UAPA613": {
+   "sku": "U6-Extender",
+   "name": "Access Point U6 Extender"
+  },
+  "UAPA614": {
+   "sku": "U6-LR-EA",
+   "name": "Access Point U6 Long-Range"
+  },
+  "UAPA620": {
+   "sku": "U6-LR",
+   "name": "Access Point U6 Long-Range"
+  },
+  "UAPA638": {
+   "sku": "U6-LR",
+   "name": "Access Point U6 Long-Range"
+  },
+  "UAPA642": {
+   "sku": "U6+",
+   "name": "Access Point U6+"
+  },
+  "UAPA643": {
+   "sku": "U6-PLUS-LR",
+   "name": "Access Point U6 Long-Range+"
+  },
+  "UAPA650": {
+   "sku": "U6-Pro",
+   "name": "Access Point U6 Pro"
+  },
+  "UAPA651": {
+   "sku": "U6-Mesh",
+   "name": "Access Point U6 Mesh"
+  },
+  "UAPA652": {
+   "sku": "U6-IW",
+   "name": "Access Point U6 In-Wall"
+  },
+  "UAPA653": {
+   "sku": "U6-Extender",
+   "name": "Access Point U6 Extender"
+  },
+  "UAPA654": {
+   "sku": "U6-Enterprise",
+   "name": "Access Point U6 Enterprise"
+  },
+  "UAPA656": {
+   "sku": "U6-Enterprise-IW",
+   "name": "Access Point U6 Enterprise In-Wall"
+  },
+  "UAPA686": {
+   "sku": "U7-Pro-Wall",
+   "name": "Access Point U7 Pro Wall"
+  },
+  "UAPA688": {
+   "sku": "U7-Outdoor",
+   "name": "Access Point U7 Outdoor"
+  },
+  "UAPA693": {
+   "sku": "U7-Lite",
+   "name": "Access Point U7 Lite"
+  },
+  "UAPA696": {
+   "sku": "U7-Pro-Max",
+   "name": "Access Point U7 Pro Max"
+  },
+  "UAPA697": {
+   "sku": "E7",
+   "name": "Access Point E7"
+  },
+  "UAPA698": {
+   "sku": "E7-Campus",
+   "name": "Access Point E7 Campus"
+  },
+  "UAPA699": {
+   "sku": "E7-Audience",
+   "name": "Access Point E7 Audience"
+  },
+  "UAPA69E": {
+   "sku": "U7-Mesh",
+   "name": "Access Point U7 Mesh"
+  },
+  "UAPA6A1": {
+   "sku": "U6-Mesh-Pro",
+   "name": "Access Point U6 Mesh Pro"
+  },
+  "UAPA6A4": {
+   "sku": "U7-Pro-XGS",
+   "name": "Access Point U7 Pro XGS"
+  },
+  "UAPA6A5": {
+   "sku": "U7-IW",
+   "name": "Access Point U7 In Wall"
+  },
+  "UAPA6A6": {
+   "sku": "U7-Pro-Outdoor",
+   "name": "Access Point U7 Pro Outdoor"
+  },
+  "UAPA6A9": {
+   "sku": "U7-Pro-XG",
+   "name": "Access Point U7 Pro XG"
+  },
+  "UAPA6AB": {
+   "sku": "E7-Audience-EU",
+   "name": "Access Point E7 Audience"
+  },
+  "UAPA6AC": {
+   "sku": "U7-Pro-XGS-B",
+   "name": "Access Point U7 Pro XGS"
+  },
+  "UAPA6AE": {
+   "sku": "U7-Pro-XG-B",
+   "name": "Access Point U7 Pro XG"
+  },
+  "UAPA6AF": {
+   "sku": "E7-Audience-Indoor",
+   "name": "Access Point E7 Audience Indoor"
+  },
+  "UAPA6B0": {
+   "sku": "U7-Pro-Outdoor-EU",
+   "name": "Access Point U7 Pro Outdoor"
+  },
+  "UAPA6B1": {
+   "sku": "E7-Campus-EU",
+   "name": "Access Point E7 Campus"
+  },
+  "UAPA6B3": {
+   "sku": "U7-LR",
+   "name": "Access Point U7 Long-Range"
+  },
+  "UAPA6BA": {
+   "sku": "U7-Pro-XG-Wall",
+   "name": "Access Point U7 Pro XG Wall"
+  },
+  "UAPA6BC": {
+   "sku": "E7-Campus-Indoor",
+   "name": "Access Point E7 Campus Indoor"
+  },
+  "UAPA6BE": {
+   "sku": "U7-Industrial",
+   "name": "Access Point U7 Industrial"
+  },
+  "UAPAC14": {
+   "sku": "Wave-AP",
+   "name": "Wave Access Point"
+  },
+  "UAPAC16": {
+   "sku": "Wave-AP-Micro",
+   "name": "Wave Micro"
+  },
+  "UAPAC18": {
+   "sku": "Wave-Pro",
+   "name": "Wave Pro"
+  },
+  "UAPAC19": {
+   "sku": "Wave-Pro",
+   "name": "Wave Pro"
+  },
+  "UAPAC1A": {
+   "sku": "Wave-AP",
+   "name": "Wave Access Point"
+  },
+  "UAPAC1B": {
+   "sku": "Wave-AP",
+   "name": "Wave Access Point"
+  },
+  "UAPAC20": {
+   "sku": "Wave-AP-Gen2",
+   "name": "Wave Access Point"
+  },
+  "UAPAE0A": {
+   "sku": "Wave-AP",
+   "name": "Wave Access Point"
+  },
+  "UAPDC9F": {
+   "sku": "Wave-AP",
+   "name": "Wave Access Point"
+  },
+  "UAPE4A2": {
+   "sku": "LAP",
+   "name": "airRouter"
+  },
+  "UAPE4B2": {
+   "sku": "LAP-HP",
+   "name": "airRouter HP"
+  },
+  "UAPE502": {
+   "sku": "UAP",
+   "name": "Access Point"
+  },
+  "UAPE507": {
+   "sku": "UAP-Pro",
+   "name": "Access Point Pro"
+  },
+  "UAPE512": {
+   "sku": "UAP-LR",
+   "name": "Access Point Long-Range"
+  },
+  "UAPE515": {
+   "sku": "UAP-Outdoor-5",
+   "name": "Access Point Outdoor 5"
+  },
+  "UAPE517": {
+   "sku": "UAP-AC-LITE",
+   "name": "Access Point AC Lite"
+  },
+  "UAPE527": {
+   "sku": "UAP-AC-LR",
+   "name": "Access Point AC Long-Range"
+  },
+  "UAPE530": {
+   "sku": "UAP-AC-HD",
+   "name": "Access Point AC HD"
+  },
+  "UAPE532": {
+   "sku": "UAP-Outdoor",
+   "name": "Access Point Outdoor"
+  },
+  "UAPE537": {
+   "sku": "UAP-AC-Pro",
+   "name": "Access Point AC Pro"
+  },
+  "UAPE540": {
+   "sku": "UAP-AC-SHD",
+   "name": "Access Point AC SHD"
+  },
+  "UAPE542": {
+   "sku": "UAP",
+   "name": "Access Point"
+  },
+  "UAPE547": {
+   "sku": "UAP-AC-EDU",
+   "name": "Access Point AC EDU"
+  },
+  "UAPE552": {
+   "sku": "UAP-LR",
+   "name": "Access Point Long-Range"
+  },
+  "UAPE557": {
+   "sku": "UAP-AC-M",
+   "name": "Access Point AC Mesh"
+  },
+  "UAPE560": {
+   "sku": "UAP-XG",
+   "name": "Access Point XG"
+  },
+  "UAPE562": {
+   "sku": "UAP-Outdoor+",
+   "name": "Access Point Outdoor+"
+  },
+  "UAPE567": {
+   "sku": "UAP-AC-M-PRO",
+   "name": "Access Point AC Mesh Pro"
+  },
+  "UAPE572": {
+   "sku": "UAPv2",
+   "name": "Access Point"
+  },
+  "UAPE580": {
+   "sku": "UWB-XG",
+   "name": "WiFi BaseStation XG"
+  },
+  "UAPE582": {
+   "sku": "UAP-LRv2",
+   "name": "Access Point Long-Range"
+  },
+  "UAPE585": {
+   "sku": "UWB-XG-BK",
+   "name": "WiFi BaseStation XG"
+  },
+  "UAPE587": {
+   "sku": "UAP-AC-IW",
+   "name": "Access Point AC In-Wall"
+  },
+  "UAPE592": {
+   "sku": "UAP-IW",
+   "name": "Access Point In-Wall"
+  },
+  "UAPE597": {
+   "sku": "UAP-AC-IW-Pro",
+   "name": "Access Point AC In-Wall Pro"
+  },
+  "UAPE8E5": {
+   "sku": "LAP-120",
+   "name": "LAP-120"
+  },
+  "UAPE8F7": {
+   "sku": "ACB-ISP",
+   "name": "airCube ISP"
+  },
+  "UAPE8F8": {
+   "sku": "ACB-AC",
+   "name": "airCube AC"
+  },
+  "UAPE900": {
+   "sku": "UAP-AC",
+   "name": "Access Point AC"
+  },
+  "UAPE910": {
+   "sku": "UAP-AC-Outdoor",
+   "name": "Access Point AC Outdoor"
+  },
+  "UAPE920": {
+   "sku": "UAP-AC",
+   "name": "Access Point AC"
+  },
+  "UAPEA07": {
+   "sku": "U-AirWire",
+   "name": "AirWire"
+  },
+  "UAPEC20": {
+   "sku": "UAP-nanoHD",
+   "name": "Access Point Nano HD"
+  },
+  "UAPEC22": {
+   "sku": "UAP-IW-HD",
+   "name": "Access Point In-Wall HD"
+  },
+  "UAPEC25": {
+   "sku": "UAP-BeaconHD",
+   "name": "Access Point BeaconHD"
+  },
+  "UAPEC26": {
+   "sku": "UAP-FlexHD",
+   "name": "Access Point FlexHD"
+  },
+  "UAPL6": {
+   "sku": "U6+",
+   "name": "Access Point U6+"
+  },
+  "UAPV2": {
+   "sku": "UAPv2",
+   "name": "Access Point"
+  },
+  "UAS": {
+   "sku": "UAS-XG",
+   "name": "Application Server XG"
+  },
+  "UASXG": {
+   "sku": "UAS-XG",
+   "name": "Application Server XG"
+  },
+  "UAVAA06": {
+   "sku": "EAVBRIDGE",
+   "name": "EAV Bridge"
+  },
+  "UAW": {
+   "sku": "U-AirWire",
+   "name": "AirWire"
+  },
+  "UBB": {
+   "sku": "UBB",
+   "name": "Building Bridge"
+  },
+  "UBBXG": {
+   "sku": "UBB-XG",
+   "name": "Building Bridge XG"
+  },
+  "UBI": {
+   "sku": "ETH-SP-G2",
+   "name": "Ethernet Surge Protector"
+  },
+  "UCGA6AD": {
+   "sku": "UCG-Industrial",
+   "name": "Cloud Gateway Industrial"
+  },
+  "UCGF": {
+   "sku": "UCG-Fiber",
+   "name": "Cloud Gateway Fiber"
+  },
+  "UCGFIBER": {
+   "sku": "UCG-Fiber",
+   "name": "Cloud Gateway Fiber"
+  },
+  "UCGMAX": {
+   "sku": "UCG-Max",
+   "name": "Cloud Gateway Max"
+  },
+  "UCI": {
+   "sku": "UCI",
+   "name": "Cable Internet"
+  },
+  "UCK": {
+   "sku": "UCK",
+   "name": "CloudKey"
+  },
+  "UCKENT": {
+   "sku": "CK-Enterprise",
+   "name": "CloudKey Enterprise"
+  },
+  "UCKG2": {
+   "sku": "UCK-G2",
+   "name": "CloudKey"
+  },
+  "UCKP": {
+   "sku": "UCK-G2-PLUS",
+   "name": "CloudKey+"
+  },
+  "UCXG": {
+   "sku": "UAP-XG",
+   "name": "Access Point XG"
+  },
+  "UDA": {
+   "sku": "UA-Pro",
+   "name": "Reader Pro"
+  },
+  "UDB": {
+   "sku": "UDB-Pro",
+   "name": "Device Bridge Pro"
+  },
+  "UDBA69F": {
+   "sku": "UDB-Switch",
+   "name": "Device Bridge Switch"
+  },
+  "UDBE802": {
+   "sku": "UDB-Pro-Sector",
+   "name": "Device Bridge Pro Sector"
+  },
+  "UDBIOT": {
+   "sku": "UDB-IoT",
+   "name": "Device Bridge IoT"
+  },
+  "UDBPROSECTOR": {
+   "sku": "UDB-Pro-Sector",
+   "name": "Device Bridge Pro Sector"
+  },
+  "UDBSECTOR": {
+   "sku": "UDB-Pro-Sector",
+   "name": "Device Bridge Pro Sector"
+  },
+  "UDBSW": {
+   "sku": "UDB-Switch",
+   "name": "Device Bridge Switch"
+  },
+  "UDC48X6": {
+   "sku": "USW-Leaf",
+   "name": "Switch Leaf"
+  },
+  "UDM": {
+   "sku": "UDM",
+   "name": "Dream Machine"
+  },
+  "UDMA67A": {
+   "sku": "UDR7",
+   "name": "Dream Router 7"
+  },
+  "UDMA69B": {
+   "sku": "UX7",
+   "name": "Express 7"
+  },
+  "UDMA6A8": {
+   "sku": "UCG-Fiber",
+   "name": "Cloud Gateway Fiber"
+  },
+  "UDMA6AD": {
+   "sku": "UCG-Industrial",
+   "name": "Cloud Gateway Industrial"
+  },
+  "UDMA6B9": {
+   "sku": "UDR-5G-Max",
+   "name": "Dream Router 5G Max"
+  },
+  "UDMB": {
+   "sku": "UAP-BeaconHD",
+   "name": "Access Point BeaconHD"
+  },
+  "UDMEA4B": {
+   "sku": "EF-Core",
+   "name": "Enterprise Firewall Core"
+  },
+  "UDMEA4C": {
+   "sku": "UDM-Beast",
+   "name": "Dream Machine Beast"
+  },
+  "UDMENT": {
+   "sku": "EFG",
+   "name": "Enterprise Firewall"
+  },
+  "UDMP": {
+   "sku": "UDM-Pro",
+   "name": "Dream Machine Pro"
+  },
+  "UDMPRO": {
+   "sku": "UDM-Pro",
+   "name": "Dream Machine Pro"
+  },
+  "UDMPROMAX": {
+   "sku": "UDM-Pro-Max",
+   "name": "Dream Machine Pro Max"
+  },
+  "UDMPROSE": {
+   "sku": "UDM-SE",
+   "name": "Dream Machine Special Edition"
+  },
+  "UDMSE": {
+   "sku": "UDM-SE",
+   "name": "Dream Machine Special Edition"
+  },
+  "UDR": {
+   "sku": "UDR",
+   "name": "Dream Router"
+  },
+  "UDR5G": {
+   "sku": "UDR-5G-Max",
+   "name": "Dream Router 5G Max"
+  },
+  "UDR7": {
+   "sku": "UDR7",
+   "name": "Dream Router 7"
+  },
+  "UDRULT": {
+   "sku": "UCG-Ultra",
+   "name": "Cloud Gateway Ultra"
+  },
+  "UDW": {
+   "sku": "UDW",
+   "name": "Dream Wall"
+  },
+  "UEX": {
+   "sku": "UX",
+   "name": "Express"
+  },
+  "UFLHD": {
+   "sku": "UAP-FlexHD",
+   "name": "Access Point FlexHD"
+  },
+  "UGW3": {
+   "sku": "USG-3P",
+   "name": "Security Gateway 3P"
+  },
+  "UGW4": {
+   "sku": "USG-PRO-4",
+   "name": "Security Gateway Pro"
+  },
+  "UGW8": {
+   "sku": "UGW8",
+   "name": "USG Pro"
+  },
+  "UGWHD4": {
+   "sku": "USG",
+   "name": "Security Gateway"
+  },
+  "UGWXG": {
+   "sku": "USG-XG-8",
+   "name": "Security Gateway XG 8"
+  },
+  "UHDIW": {
+   "sku": "UAP-IW-HD",
+   "name": "Access Point In-Wall HD"
+  },
+  "UKPW": {
+   "sku": "U7-Outdoor",
+   "name": "Access Point U7 Outdoor"
+  },
+  "ULD3AC": {
+   "sku": "UDIM-AC",
+   "name": "Dimmer Switch AC"
+  },
+  "ULD3PE": {
+   "sku": "UDIM-AT",
+   "name": "Dimmer Switch AT"
+  },
+  "ULDAC": {
+   "sku": "UDIM-AC-OLD",
+   "name": "Dimmer Switch AC"
+  },
+  "ULDAC2": {
+   "sku": "UDIM-AC-OLD",
+   "name": "Dimmer Switch AC"
+  },
+  "ULDPE": {
+   "sku": "UDIM-AT-OLD",
+   "name": "Dimmer Switch AT"
+  },
+  "ULDPE2": {
+   "sku": "UDIM-AT-OLD",
+   "name": "Dimmer Switch AT"
+  },
+  "ULP2AC": {
+   "sku": "ULED-AC-OLD",
+   "name": "LED Panel AC"
+  },
+  "ULP2AC2": {
+   "sku": "ULED-AC-OLD",
+   "name": "LED Panel AC"
+  },
+  "ULP2AC3": {
+   "sku": "ULED-AC-OLD",
+   "name": "LED Panel AC"
+  },
+  "ULP2PE": {
+   "sku": "ULED-AT-OLD",
+   "name": "LED Panel AT"
+  },
+  "ULP2PE2": {
+   "sku": "ULED-AT-OLD",
+   "name": "LED Panel AT"
+  },
+  "ULP3AC": {
+   "sku": "ULED-AC",
+   "name": "LED Panel AC"
+  },
+  "ULP3PE": {
+   "sku": "ULED-AT",
+   "name": "LED Panel AT"
+  },
+  "ULS": {
+   "sku": "ULS",
+   "name": "Motion Sensor"
+  },
+  "ULTE": {
+   "sku": "U-LTE",
+   "name": "LTE Backup"
+  },
+  "ULTEPEU": {
+   "sku": "U-LTE-Backup Pro",
+   "name": "LTE Backup Pro"
+  },
+  "ULTEPUS": {
+   "sku": "U-LTE-Backup Pro",
+   "name": "LTE Backup Pro"
+  },
+  "UMBBE630": {
+   "sku": "U5G-Max",
+   "name": "U5G Max"
+  },
+  "UMBBE631": {
+   "sku": "U5G-Max-Outdoor",
+   "name": "U5G Max Outdoor"
+  },
+  "UMBBE633": {
+   "sku": "U5G-US",
+   "name": "U5G Backup"
+  },
+  "UMBBE634": {
+   "sku": "U5G-EU",
+   "name": "U5G Backup"
+  },
+  "UMR": {
+   "sku": "UMR",
+   "name": "Mobile Router"
+  },
+  "UNAS2B": {
+   "sku": "UNAS-2-B",
+   "name": "UNAS 2"
+  },
+  "UNAS2W": {
+   "sku": "UNAS-2-W",
+   "name": "UNAS 2"
+  },
+  "UNAS4B": {
+   "sku": "UNAS-4-B",
+   "name": "UNAS 4"
+  },
+  "UNAS4W": {
+   "sku": "UNAS-4-W",
+   "name": "UNAS 4"
+  },
+  "UNASEA63": {
+   "sku": "UNAS-Pro-8",
+   "name": "UNAS Pro 8"
+  },
+  "UNASEA64": {
+   "sku": "ENAS",
+   "name": "Enterprise NAS"
+  },
+  "UNASEA65": {
+   "sku": "UNAS-4-W",
+   "name": "UNAS 4"
+  },
+  "UNASEA66": {
+   "sku": "UNAS-4-B",
+   "name": "UNAS 4"
+  },
+  "UNASEA67": {
+   "sku": "UNAS-Pro-4",
+   "name": "UNAS Pro 4"
+  },
+  "UNASPRO": {
+   "sku": "UNAS-Pro",
+   "name": "UNAS Pro"
+  },
+  "UNASPRO4": {
+   "sku": "UNAS-Pro-4",
+   "name": "UNAS Pro 4"
+  },
+  "UNASPRO8": {
+   "sku": "UNAS-Pro-8",
+   "name": "UNAS Pro 8"
+  },
+  "UNKNOWN": {
+   "sku": "UNKNOWN",
+   "name": "Unknown Device"
+  },
+  "UNVR": {
+   "sku": "UNVR",
+   "name": "Network Video Recorder"
+  },
+  "UNVR4": {
+   "sku": "UNVR",
+   "name": "Network Video Recorder"
+  },
+  "UNVRAI4": {
+   "sku": "UNVR-G2",
+   "name": "Network Video Recorder Gen 2"
+  },
+  "UNVRAI8": {
+   "sku": "UNVR-G2-Pro",
+   "name": "Network Video Recorder Gen 2 Pro"
+  },
+  "UNVREA68": {
+   "sku": "UNVR-G2",
+   "name": "Network Video Recorder Gen 2"
+  },
+  "UNVREA69": {
+   "sku": "UNVR-G2-Pro",
+   "name": "Network Video Recorder Gen 2 Pro"
+  },
+  "UNVRINS": {
+   "sku": "UNVR-Instant",
+   "name": "Network Video Recorder Instant"
+  },
+  "UNVRINSTANT": {
+   "sku": "UNVR-Instant",
+   "name": "Network Video Recorder Instant"
+  },
+  "UNVRPRO": {
+   "sku": "UNVR-Pro",
+   "name": "Network Video Recorder Pro"
+  },
+  "UOSSERVER": {
+   "sku": "UOSSERVER",
+   "name": "UOS Server"
+  },
+  "UP1": {
+   "sku": "USP-Plug",
+   "name": "SmartPower Plug"
+  },
+  "UP4": {
+   "sku": "UVP-X",
+   "name": "Talk Phone X"
+  },
+  "UP5": {
+   "sku": "UVP",
+   "name": "Talk Phone"
+  },
+  "UP5C": {
+   "sku": "UVP",
+   "name": "Talk Phone"
+  },
+  "UP5T": {
+   "sku": "UVP-Pro",
+   "name": "Phone Professional"
+  },
+  "UP5TC": {
+   "sku": "UVP-Pro",
+   "name": "Phone Professional"
+  },
+  "UP6": {
+   "sku": "USP-Strip",
+   "name": "SmartPower Strip"
+  },
+  "UP7": {
+   "sku": "UVP-Executive",
+   "name": "Phone Executive"
+  },
+  "UP7C": {
+   "sku": "UVP-Executive",
+   "name": "Phone Executive"
+  },
+  "UPS23": {
+   "sku": "UPS-Tower-US",
+   "name": "UPS Tower"
+  },
+  "UPS24": {
+   "sku": "UPS-Tower-EU",
+   "name": "UPS Tower"
+  },
+  "UPS25": {
+   "sku": "UPS-2U-US",
+   "name": "UPS 2U"
+  },
+  "UPS26": {
+   "sku": "UPS-2U-EU",
+   "name": "UPS 2U"
+  },
+  "UPSLEU": {
+   "sku": "USL-Gateway-EU",
+   "name": "SuperLink Gateway"
+  },
+  "UPSLUS": {
+   "sku": "USL-Gateway-US",
+   "name": "SuperLink Gateway"
+  },
+  "UPSPROEU": {
+   "sku": "UPS-2U-Pro-EU",
+   "name": "UPS 2U Pro"
+  },
+  "UPSPROUS": {
+   "sku": "UPS-2U-Pro-US",
+   "name": "UPS 2U Pro"
+  },
+  "US16P150": {
+   "sku": "US-16-150W",
+   "name": "Switch 16 PoE 150W"
+  },
+  "US24": {
+   "sku": "US-24-G1",
+   "name": "Switch 24"
+  },
+  "US24P250": {
+   "sku": "US-24-250W",
+   "name": "Switch 24 PoE 250W"
+  },
+  "US24P500": {
+   "sku": "US-24-500W",
+   "name": "Switch 24 PoE 500W"
+  },
+  "US24PL2": {
+   "sku": "US-L2-24-PoE",
+   "name": "Switch L2 24 PoE"
+  },
+  "US24PRO": {
+   "sku": "USW-Pro-24-PoE",
+   "name": "Switch Pro 24 PoE"
+  },
+  "US24PRO2": {
+   "sku": "USW-Pro-24",
+   "name": "Switch Pro 24"
+  },
+  "US48": {
+   "sku": "US-48-G1",
+   "name": "Switch 48"
+  },
+  "US48P500": {
+   "sku": "US-48-500W",
+   "name": "Switch 48 PoE 500W"
+  },
+  "US48P750": {
+   "sku": "US-48-750W",
+   "name": "Switch 48 PoE 750W"
+  },
+  "US48PL2": {
+   "sku": "US-L2-48-PoE",
+   "name": "Switch L2 48 PoE"
+  },
+  "US48PRO": {
+   "sku": "USW-Pro-48-PoE",
+   "name": "Switch Pro 48 PoE"
+  },
+  "US48PRO2": {
+   "sku": "USW-Pro-48",
+   "name": "Switch Pro 48"
+  },
+  "US624P": {
+   "sku": "USW-Enterprise-24-PoE",
+   "name": "Switch Enterprise 24 PoE"
+  },
+  "US648P": {
+   "sku": "USW-Enterprise-48-PoE",
+   "name": "Switch Enterprise 48 PoE"
+  },
+  "US68P": {
+   "sku": "USW-Enterprise-8-PoE",
+   "name": "Switch Enterprise 8 PoE"
+  },
+  "US6XG150": {
+   "sku": "US-XG-6PoE",
+   "name": "Switch XG 6 PoE"
+  },
+  "US8": {
+   "sku": "US-8",
+   "name": "Switch 8"
+  },
+  "US8P150": {
+   "sku": "US-8-150W",
+   "name": "Switch 8 PoE 150W"
+  },
+  "US8P60": {
+   "sku": "US-8-60W",
+   "name": "Switch 8 60W"
+  },
+  "USAGGPRO": {
+   "sku": "USW-Pro-Aggregation",
+   "name": "Switch Pro Aggregation"
+  },
+  "USC8": {
+   "sku": "US-8",
+   "name": "Switch 8"
+  },
+  "USC8P150": {
+   "sku": "US-8-150W",
+   "name": "Switch 8 PoE 150W"
+  },
+  "USC8P450": {
+   "sku": "USW-Industrial",
+   "name": "Switch Industrial"
+  },
+  "USC8P60": {
+   "sku": "US-8-60W",
+   "name": "Switch 8 60W"
+  },
+  "USF5P": {
+   "sku": "USW-Flex",
+   "name": "Switch Flex"
+  },
+  "USFPW": {
+   "sku": "UACC-SFP-Wizard",
+   "name": "SFP Wizard"
+  },
+  "USFXG": {
+   "sku": "USW-Flex-XG",
+   "name": "Switch Flex XG"
+  },
+  "USG": {
+   "sku": "USG",
+   "name": "Security Gateway"
+  },
+  "USI8P": {
+   "sku": "USW-Industrial",
+   "name": "Switch Industrial"
+  },
+  "USID2P5G8P": {
+   "sku": "USW-Industrial-DIN-2.5G-8-PoE",
+   "name": "Switch Industrial DIN 2.5G 8 PoE"
+  },
+  "USID8": {
+   "sku": "USW-Industrial-DIN-8",
+   "name": "Switch Industrial DIN 8"
+  },
+  "USID8P": {
+   "sku": "USW-Industrial-DIN-8-PoE",
+   "name": "Switch Industrial DIN 8 PoE"
+  },
+  "USL16LP": {
+   "sku": "USW-Lite-16-PoE",
+   "name": "Switch Lite 16 PoE"
+  },
+  "USL16LPB": {
+   "sku": "USW-Lite-16-PoE",
+   "name": "Switch Lite 16 PoE"
+  },
+  "USL16P": {
+   "sku": "USW-16-PoE",
+   "name": "Switch 16 PoE"
+  },
+  "USL16PB": {
+   "sku": "USW-16-PoE",
+   "name": "Switch 16 PoE"
+  },
+  "USL24": {
+   "sku": "USW-24",
+   "name": "Switch 24"
+  },
+  "USL24B": {
+   "sku": "USW-24",
+   "name": "Switch 24"
+  },
+  "USL24P": {
+   "sku": "USW-24-PoE",
+   "name": "Switch 24 PoE"
+  },
+  "USL24PB": {
+   "sku": "USW-24-PoE",
+   "name": "Switch 24 PoE"
+  },
+  "USL48": {
+   "sku": "USW-48",
+   "name": "Switch 48"
+  },
+  "USL48B": {
+   "sku": "USW-48",
+   "name": "Switch 48"
+  },
+  "USL48P": {
+   "sku": "USW-48-PoE",
+   "name": "Switch 48 PoE"
+  },
+  "USL48PB": {
+   "sku": "USW-48-PoE",
+   "name": "Switch 48 PoE"
+  },
+  "USL8A": {
+   "sku": "USW-Aggregation",
+   "name": "Switch Aggregation"
+  },
+  "USL8LP": {
+   "sku": "USW-Lite-8-PoE",
+   "name": "Switch Lite 8 PoE"
+  },
+  "USL8LPB": {
+   "sku": "USW-Lite-8-PoE",
+   "name": "Switch Lite 8 PoE"
+  },
+  "USL8MP": {
+   "sku": "USW-Mission-Critical",
+   "name": "Switch Mission Critical"
+  },
+  "USLP24P": {
+   "sku": "USW-Pro-24-PoE",
+   "name": "Switch Pro 24 PoE"
+  },
+  "USLP48P": {
+   "sku": "USW-Pro-48-PoE",
+   "name": "Switch Pro 48 PoE"
+  },
+  "USLP8P": {
+   "sku": "USW-Pro-8-PoE",
+   "name": "Switch Pro 8 PoE"
+  },
+  "USLSP": {
+   "sku": "UP-Siren-PoE",
+   "name": "Protect Siren PoE"
+  },
+  "USM25G5": {
+   "sku": "USW-Flex-2.5G-5",
+   "name": "Switch Flex 2.5G 5"
+  },
+  "USM25G8": {
+   "sku": "USW-Flex-2.5G-8",
+   "name": "Switch Flex 2.5G 8"
+  },
+  "USM25G8P": {
+   "sku": "USW-Flex-2.5G-8-POE",
+   "name": "Switch Flex 2.5G 8 PoE"
+  },
+  "USM8P": {
+   "sku": "USW-Ultra",
+   "name": "Switch Ultra"
+  },
+  "USM8P210": {
+   "sku": "USW-Ultra-210W",
+   "name": "Switch Ultra 210W"
+  },
+  "USM8P60": {
+   "sku": "USW-Ultra-60W",
+   "name": "Switch Ultra 60W"
+  },
+  "USMINI": {
+   "sku": "USW-Flex-Mini",
+   "name": "Switch Flex Mini"
+  },
+  "USMINI2": {
+   "sku": "USW-Flex-Mini",
+   "name": "Switch Flex Mini"
+  },
+  "USMLR8P": {
+   "sku": "USW-LR-Switch-8-PoE",
+   "name": "Switch LR 8 PoE"
+  },
+  "USPDA2B": {
+   "sku": "UPS-2U-Pro-US",
+   "name": "UPS 2U Pro"
+  },
+  "USPDA2C": {
+   "sku": "UPS-2U-Pro-EU",
+   "name": "UPS 2U Pro"
+  },
+  "USPED18": {
+   "sku": "USP-PDU-Pro-EU",
+   "name": "Power Distribution Pro"
+  },
+  "USPH24": {
+   "sku": "USW-Pro-HD-24",
+   "name": "Switch Pro HD 24"
+  },
+  "USPH24P": {
+   "sku": "USW-Pro-HD-24-PoE",
+   "name": "Switch Pro HD 24 PoE"
+  },
+  "USPM16": {
+   "sku": "USW-Pro-Max-16",
+   "name": "Switch Pro Max 16"
+  },
+  "USPM16P": {
+   "sku": "USW-Pro-Max-16-PoE",
+   "name": "Switch Pro Max 16 PoE"
+  },
+  "USPM24": {
+   "sku": "USW-Pro-Max-24",
+   "name": "Switch Pro Max 24"
+  },
+  "USPM24P": {
+   "sku": "USW-Pro-Max-24-PoE",
+   "name": "Switch Pro Max 24 PoE"
+  },
+  "USPM48": {
+   "sku": "USW-Pro-Max-48",
+   "name": "Switch Pro Max 48"
+  },
+  "USPM48P": {
+   "sku": "USW-Pro-Max-48-PoE",
+   "name": "Switch Pro Max 48 PoE"
+  },
+  "USPPDUHD": {
+   "sku": "USP-PDU-HD",
+   "name": "Power Distribution Hi-Density"
+  },
+  "USPPDUP": {
+   "sku": "USP-PDU-Pro",
+   "name": "Power Distribution Pro"
+  },
+  "USPPDUPAU": {
+   "sku": "USP-PDU-Pro-AU",
+   "name": "Power Distribution Pro"
+  },
+  "USPPDUPEU": {
+   "sku": "USP-PDU-Pro-EU",
+   "name": "Power Distribution Pro"
+  },
+  "USPPDUPUK": {
+   "sku": "USP-PDU-Pro-UK",
+   "name": "Power Distribution Pro"
+  },
+  "USPRPS": {
+   "sku": "USP-RPS",
+   "name": "Power Backup"
+  },
+  "USPRPSP": {
+   "sku": "USP-RPS-Pro",
+   "name": "Power Backup Pro"
+  },
+  "USPXG10P": {
+   "sku": "USW-Pro-XG-10-PoE",
+   "name": "Switch Pro XG 10 PoE"
+  },
+  "USPXG8P": {
+   "sku": "USW-Pro-XG-8-PoE",
+   "name": "Switch Pro XG 8 PoE"
+  },
+  "USWDA23": {
+   "sku": "UPS-Tower-US",
+   "name": "UPS Tower"
+  },
+  "USWDA24": {
+   "sku": "UPS-Tower-EU",
+   "name": "UPS Tower"
+  },
+  "USWDA25": {
+   "sku": "UPS-2U-US",
+   "name": "UPS 2U"
+  },
+  "USWDA26": {
+   "sku": "UPS-2U-EU",
+   "name": "UPS 2U"
+  },
+  "USWED05": {
+   "sku": "USW-Industrial",
+   "name": "Switch Industrial"
+  },
+  "USWED06": {
+   "sku": "USW-Lite-16-PoE",
+   "name": "Switch Lite 16 PoE"
+  },
+  "USWED08": {
+   "sku": "USW-24-PoE",
+   "name": "Switch 24 PoE"
+  },
+  "USWED35": {
+   "sku": "USW-Flex-2.5G-5",
+   "name": "Switch Flex 2.5G 5"
+  },
+  "USWED36": {
+   "sku": "USW-Flex-2.5G-8",
+   "name": "Switch Flex 2.5G 8"
+  },
+  "USWED37": {
+   "sku": "USW-Flex-2.5G-8-POE",
+   "name": "Switch Flex 2.5G 8 PoE"
+  },
+  "USWED42": {
+   "sku": "USW-Pro-XG-48-PoE",
+   "name": "Switch Pro XG 48 PoE"
+  },
+  "USWED43": {
+   "sku": "USW-Pro-XG-48",
+   "name": "Switch Pro XG 48"
+  },
+  "USWED44": {
+   "sku": "USW-Pro-XG-24-PoE",
+   "name": "Switch Pro XG 24 PoE"
+  },
+  "USWED45": {
+   "sku": "USW-Pro-XG-24",
+   "name": "Switch Pro XG 24"
+  },
+  "USWED72": {
+   "sku": "USW-Pro-HD-24-PoE",
+   "name": "Switch Pro HD 24 PoE"
+  },
+  "USWED73": {
+   "sku": "USW-Pro-HD-24",
+   "name": "Switch Pro HD 24"
+  },
+  "USWED74": {
+   "sku": "USW-WAN",
+   "name": "Switch WAN Relay SFP+"
+  },
+  "USWED75": {
+   "sku": "USW-WAN-RJ45",
+   "name": "Switch WAN Relay RJ45"
+  },
+  "USWED76": {
+   "sku": "USW-Pro-XG-8-PoE",
+   "name": "Switch Pro XG 8 PoE"
+  },
+  "USWED77": {
+   "sku": "USW-Pro-XG-10-PoE",
+   "name": "Switch Pro XG 10 PoE"
+  },
+  "USWED97": {
+   "sku": "USW-Industrial-DIN-8-PoE",
+   "name": "Switch Industrial DIN 8 PoE"
+  },
+  "USWED98": {
+   "sku": "USW-Industrial-DIN-8",
+   "name": "Switch Industrial DIN 8"
+  },
+  "USWED99": {
+   "sku": "USW-LR-Switch-8-PoE",
+   "name": "Switch LR 8 PoE"
+  },
+  "USWED9B": {
+   "sku": "USW-Industrial-DIN-2.5G-8-PoE",
+   "name": "Switch Industrial DIN 2.5G 8 PoE"
+  },
+  "USWF001": {
+   "sku": "EAV-XG-24-PoE",
+   "name": "Switch Enterprise AV XG 24 PoE"
+  },
+  "USWF002": {
+   "sku": "EAV-Fiber",
+   "name": "Switch Enterprise AV Fiber"
+  },
+  "USWF003": {
+   "sku": "USW-Pro-XG-Aggregation",
+   "name": "Switch Pro XG Aggregation"
+  },
+  "USWF004": {
+   "sku": "ECS-24S-PoE",
+   "name": "Switch Enterprise Campus 24S PoE"
+  },
+  "USWF005": {
+   "sku": "ECS-24S",
+   "name": "Switch Enterprise Campus 24S"
+  },
+  "USWF006": {
+   "sku": "ECS-48S-PoE",
+   "name": "Switch Enterprise Campus 48S PoE"
+  },
+  "USWF007": {
+   "sku": "ECS-48S",
+   "name": "Switch Enterprise Campus 48S"
+  },
+  "USWF066": {
+   "sku": "ECS-Aggregation",
+   "name": "Switch Enterprise Campus Aggregation"
+  },
+  "USWF067": {
+   "sku": "ECS-24-PoE",
+   "name": "Switch Enterprise Campus 24 PoE"
+  },
+  "USWF069": {
+   "sku": "ECS-48-PoE",
+   "name": "Switch Enterprise Campus 48 PoE"
+  },
+  "USWF07D": {
+   "sku": "ECS-Core",
+   "name": "Switch Enterprise Campus Core"
+  },
+  "USWPXG24": {
+   "sku": "USW-Pro-XG-24",
+   "name": "Switch Pro XG 24"
+  },
+  "USWPXG24P": {
+   "sku": "USW-Pro-XG-24-PoE",
+   "name": "Switch Pro XG 24 PoE"
+  },
+  "USWPXG48": {
+   "sku": "USW-Pro-XG-48",
+   "name": "Switch Pro XG 48"
+  },
+  "USWPXG48P": {
+   "sku": "USW-Pro-XG-48-PoE",
+   "name": "Switch Pro XG 48 PoE"
+  },
+  "USWPXGAGG": {
+   "sku": "USW-Pro-XG-Aggregation",
+   "name": "Switch Pro XG Aggregation"
+  },
+  "USXG": {
+   "sku": "US-16-XG",
+   "name": "Switch XG 16"
+  },
+  "USXG24": {
+   "sku": "USW-EnterpriseXG-24",
+   "name": "Switch EnterpriseXG 24"
+  },
+  "UTR": {
+   "sku": "UTR",
+   "name": "Travel Router"
+  },
+  "UTREA06": {
+   "sku": "UTR",
+   "name": "Travel Router"
+  },
+  "UTREA08": {
+   "sku": "UTR-LR",
+   "name": "Travel Router Long-Range"
+  },
+  "UVC": {
+   "sku": "UVC-G2-Bullet",
+   "name": "Camera G2 Bullet"
+  },
+  "UVP": {
+   "sku": "UVP",
+   "name": "Talk Phone"
+  },
+  "UX7": {
+   "sku": "UX7",
+   "name": "Express 7"
+  },
+  "UXBSDM": {
+   "sku": "UWB-XG-BK",
+   "name": "WiFi BaseStation XG"
+  },
+  "UXG": {
+   "sku": "UXG-Lite",
+   "name": "Gateway Lite"
+  },
+  "UXGA6AA": {
+   "sku": "UXG-Fiber",
+   "name": "Gateway Fiber"
+  },
+  "UXGB": {
+   "sku": "UXG-Max",
+   "name": "Gateway Max"
+  },
+  "UXGENT": {
+   "sku": "UXG-Enterprise",
+   "name": "Gateway Enterprise"
+  },
+  "UXGPRO": {
+   "sku": "UXG-Pro",
+   "name": "Gateway Pro"
+  },
+  "UXMAX": {
+   "sku": "UX7",
+   "name": "Express 7"
+  },
+  "UXSDM": {
+   "sku": "UWB-XG",
+   "name": "WiFi BaseStation XG"
+  },
+  "WAVEAP": {
+   "sku": "Wave-AP",
+   "name": "Wave Access Point"
+  },
+  "WRS3": {
+   "sku": "USW-WAN-RJ45",
+   "name": "Switch WAN Relay RJ45"
+  },
+  "WRS3F": {
+   "sku": "USW-WAN",
+   "name": "Switch WAN Relay SFP+"
+  }
+ }
+}

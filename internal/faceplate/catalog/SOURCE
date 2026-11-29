@@ -1,0 +1,5 @@
+devicetype-library https://github.com/netbox-community/devicetype-library.git
+commit 87aa47037687e5d9efa192f6fec44759c13788d2 (2026-11-21T01:42:33Z)
+types 14701 (with physical ports)
+unifi catalog https://static.ui.com/fingerprint/ui/public.json version 8f35c6d915f720ef562c9a221e989df8ef1e22d6, 538 model codes
+license: devicetype-library is CC0; only a derived code→SKU table is kept from the UniFi catalog

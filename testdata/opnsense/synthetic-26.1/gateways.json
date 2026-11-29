@@ -1,0 +1,5 @@
+{"items": [
+ {"name": "WAN_DHCP", "address": "10.0.0.1", "status": "none", "loss": "0.0 %", "delay": "0.4 ms", "stddev": "0.1 ms", "monitor": "10.0.0.1", "status_translated": "Online"},
+ {"name": "WAN2_GW", "address": "10.0.1.1", "status": "loss", "loss": "22.0 %", "delay": "30.1 ms", "stddev": "4.0 ms", "monitor": "10.0.1.1", "status_translated": "Packetloss"},
+ {"name": "WG_GW", "address": "~", "status": "none", "loss": "~", "delay": "~", "stddev": "~", "monitor": "~", "status_translated": "Online"}
+]}

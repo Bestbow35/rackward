@@ -1,0 +1,6 @@
+{"values": {
+ "lan": {".type": "dhcp", ".index": 1, "interface": "lan", "start": "100", "limit": "150"},
+ "iot": {".type": "dhcp", ".index": 2, "interface": "iot", "start": "50", "limit": "100"},
+ "wan": {".type": "dhcp", ".index": 3, "interface": "wan", "ignore": "1"},
+ "cfg06fe63": {".type": "host", ".index": 4, "name": "radarr", "mac": ["02:00:00:00:50:12"], "ip": "10.0.50.12"}
+}}

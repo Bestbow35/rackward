@@ -1,0 +1,8 @@
+{"rows": [
+ {"uuid": "11111111-0000-0000-0000-000000000001", "interface": "wan", "ipprotocol": "inet", "protocol": "tcp",
+  "source.network": "any", "source.port": "", "destination.network": "wanip", "destination.port": "443",
+  "target": "10.0.60.21", "local-port": "8443", "descr": "nas web", "disabled": "0", "sequence": "1"},
+ {"uuid": "11111111-0000-0000-0000-000000000002", "interface": "wan", "ipprotocol": "inet", "protocol": "TCP/UDP",
+  "source.network": "10.0.0.0/24", "source.port": "", "destination.network": "any", "destination.port": "5000:5010",
+  "target": "10.0.60.30", "local-port": "", "descr": "range", "disabled": "1", "sequence": "2"}
+], "rowCount": 2, "total": 2, "current": 1}

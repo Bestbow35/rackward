@@ -1,0 +1,11 @@
+{"data":{"array":{"state":"STARTED","capacity":{"kilobytes":{"free":"5859442688","used":"17578328064","total":"23437770752"}},"boot":{"device":"sda"},
+"parities":[{"name":"parity","device":"sdb","size":"11718885376","status":"DISK_OK","temp":34,"numErrors":"0","type":"PARITY","isSpinning":true}],
+"disks":[
+{"name":"disk1","device":"sdc","size":"11718885376","status":"DISK_OK","temp":33,"numErrors":"0","fsSize":"11718885324","fsUsed":"10547000000","fsType":"xfs","type":"DATA","isSpinning":true},
+{"name":"disk2","device":"sdd","size":"11718885376","status":"DISK_OK","temp":null,"numErrors":"12","fsSize":"11718885324","fsUsed":"7031328064","fsType":"xfs","type":"DATA","isSpinning":false},
+{"name":"disk3","device":"","size":"0","status":"DISK_NP","temp":null,"numErrors":"0","fsSize":null,"fsUsed":null,"fsType":"","type":"DATA","isSpinning":null}
+],
+"caches":[
+{"name":"cache","device":"nvme0n1","size":"976762584","status":"DISK_OK","temp":41,"numErrors":"0","fsSize":"976762532","fsUsed":"835000000","fsType":"btrfs","type":"CACHE","isSpinning":true},
+{"name":"cache2","device":"nvme1n1","size":"976762584","status":"DISK_OK","temp":39,"numErrors":"0","fsSize":null,"fsUsed":null,"fsType":"btrfs","type":"CACHE","isSpinning":true}
+]}}}

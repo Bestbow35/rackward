@@ -1,0 +1,5 @@
+{"rows": [
+ {"type": "interface", "if": "wg1", "name": "home", "public-key": "IFACEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},
+ {"type": "peer", "if": "wg1", "ifname": "wg1", "name": "phone-02", "public-key": "PEERCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=",
+  "endpoint": "10.0.0.88:40001", "allowed-ips": "10.0.98.2/32", "latest-handshake": 1795607900, "transfer-rx": 5000, "transfer-tx": 7000}
+], "rowCount": 2}

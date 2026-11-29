@@ -1,0 +1,14 @@
+{"interface": [
+ {"interface": "lan", "up": true, "proto": "static", "device": "br-lan", "l3_device": "br-lan",
+  "ipv4-address": [{"address": "10.0.50.1", "mask": 24}], "route": []},
+ {"interface": "iot", "up": true, "proto": "static", "device": "br-lan.20", "l3_device": "br-lan.20",
+  "ipv4-address": [{"address": "10.0.20.1", "mask": 24}], "route": []},
+ {"interface": "loopback", "up": true, "proto": "static", "device": "lo", "l3_device": "lo",
+  "ipv4-address": [{"address": "127.0.0.1", "mask": 8}]},
+ {"interface": "wan", "up": true, "proto": "dhcp", "device": "eth0", "l3_device": "eth0",
+  "ipv4-address": [{"address": "10.0.0.140", "mask": 24}],
+  "route": [{"target": "0.0.0.0", "mask": 0, "nexthop": "10.0.0.1"}]},
+ {"interface": "wan6", "up": false, "proto": "dhcpv6", "device": "eth0"},
+ {"interface": "wg0", "up": true, "proto": "wireguard", "device": "wg0", "l3_device": "wg0",
+  "ipv4-address": [{"address": "10.0.99.1", "mask": 24}]}
+]}

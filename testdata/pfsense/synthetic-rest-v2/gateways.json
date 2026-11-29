@@ -1,0 +1,4 @@
+{"code": 200, "status": "ok", "response_id": "SUCCESS", "message": "", "data": [
+ {"name": "WAN_DHCP", "srcip": "10.0.0.3", "monitorip": "10.0.0.1", "delay": 0.512, "stddev": 0.1, "loss": 0.0, "status": "online", "substatus": "none"},
+ {"name": "LTE_BACKUP", "srcip": "", "monitorip": "10.0.2.1", "delay": 0.0, "stddev": 0.0, "loss": 100.0, "status": "down", "substatus": "down"}
+]}

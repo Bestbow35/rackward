@@ -1,0 +1,1 @@
+{"wifi_sta":{"connected":true,"ssid":"lab","ip":"10.0.0.41","rssi":-61},"mac":"0200000000D1","relays":[{"ison":true,"has_timer":false,"overpower":false}],"meters":[{"power":38.62,"overpower":0.0,"is_valid":true,"timestamp":1764200000,"counters":[38.1,38.4,38.7],"total":5112000}],"temperature":31.4,"overtemperature":false,"uptime":861234}

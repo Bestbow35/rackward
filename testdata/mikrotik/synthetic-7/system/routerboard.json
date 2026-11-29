@@ -1,0 +1,8 @@
+{
+  "routerboard": "true",
+  "model": "CRS317-1G-16S+",
+  "serial-number": "SN-FAKE-0007",
+  "firmware-type": "dx3230L",
+  "current-firmware": "7.19.4",
+  "upgrade-firmware": "7.20.4"
+}

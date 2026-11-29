@@ -1,0 +1,10 @@
+{
+ "ID": "FAKE0001-0000-0000-0000-000000000002",
+ "Name": "portainer-01",
+ "OperatingSystem": "Ubuntu 24.04.2 LTS",
+ "OSType": "linux",
+ "Architecture": "x86_64",
+ "ServerVersion": "28.1.1",
+ "NCPU": 2,
+ "MemTotal": 4103000064
+}

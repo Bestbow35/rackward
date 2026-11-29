@@ -1,0 +1,1 @@
+{"@odata.id":"/redfish/v1/Systems/System.Embedded.1","Id":"System.Embedded.1","Manufacturer":"Dell Inc.","Model":"PowerEdge R740xd2","HostName":"nas-01","PowerState":"On","SKU":"FAKE001","SerialNumber":"CNFAKE0000000001","Status":{"Health":"OK","State":"Enabled"},"EthernetInterfaces":{"@odata.id":"/redfish/v1/Systems/System.Embedded.1/EthernetInterfaces"}}

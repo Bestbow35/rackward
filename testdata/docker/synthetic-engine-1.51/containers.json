@@ -1,0 +1,214 @@
+[
+ {
+  "Id": "1111111111111111111111111111111111111111111111111111111111111111",
+  "Names": [
+   "/homepage"
+  ],
+  "Image": "ghcr.io/gethomepage/homepage:latest",
+  "ImageID": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "State": "running",
+  "Status": "Up 3 hours (healthy)",
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 3000,
+    "PublicPort": 3000,
+    "Type": "tcp"
+   },
+   {
+    "IP": "::",
+    "PrivatePort": 3000,
+    "PublicPort": 3000,
+    "Type": "tcp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "172.17.0.2",
+     "MacAddress": "02:42:ac:11:00:02"
+    }
+   }
+  }
+ },
+ {
+  "Id": "2222222222222222222222222222222222222222222222222222222222222222",
+  "Names": [
+   "/uptime-kuma"
+  ],
+  "Image": "louislam/uptime-kuma:1",
+  "ImageID": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "State": "running",
+  "Status": "Up 3 hours (unhealthy)",
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 3001,
+    "PublicPort": 3001,
+    "Type": "tcp"
+   },
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 3001,
+    "PublicPort": 3001,
+    "Type": "udp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "172.17.0.3",
+     "MacAddress": "02:42:ac:11:00:03"
+    }
+   }
+  }
+ },
+ {
+  "Id": "3333333333333333333333333333333333333333333333333333333333333333",
+  "Names": [
+   "/pihole"
+  ],
+  "Image": "pihole/pihole:2025.06.0",
+  "ImageID": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "State": "running",
+  "Status": "Up 3 hours (health: starting)",
+  "Ports": [
+   {
+    "PrivatePort": 53,
+    "Type": "tcp"
+   },
+   {
+    "PrivatePort": 53,
+    "Type": "udp"
+   },
+   {
+    "PrivatePort": 80,
+    "Type": "tcp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "lan"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "lan": {
+     "NetworkID": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "IPAddress": "10.0.0.53",
+     "MacAddress": "02:00:00:00:30:53"
+    }
+   }
+  }
+ },
+ {
+  "Id": "4444444444444444444444444444444444444444444444444444444444444444",
+  "Names": [
+   "/postgres"
+  ],
+  "Image": "postgres:16",
+  "ImageID": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "State": "exited",
+  "Status": "Exited (0) 2 days ago",
+  "Ports": [],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "",
+     "MacAddress": ""
+    }
+   }
+  }
+ },
+ {
+  "Id": "5555555555555555555555555555555555555555555555555555555555555555",
+  "Names": [
+   "/tools"
+  ],
+  "Image": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "ImageID": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "State": "running",
+  "Status": "Up 5 days",
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 8080,
+    "PublicPort": 8085,
+    "Type": "tcp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "172.17.0.5",
+     "MacAddress": "02:42:ac:11:00:05"
+    }
+   }
+  }
+ },
+ {
+  "Id": "6666666666666666666666666666666666666666666666666666666666666666",
+  "Names": [
+   "/grafana"
+  ],
+  "Image": "grafana/grafana:12.0.2",
+  "ImageID": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+  "State": "running",
+  "Status": "Up 3 hours",
+  "Ports": [
+   {
+    "IP": "127.0.0.1",
+    "PrivatePort": 3000,
+    "PublicPort": 3002,
+    "Type": "tcp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "172.17.0.6",
+     "MacAddress": "02:42:ac:11:00:06"
+    }
+   }
+  }
+ },
+ {
+  "Id": "8888888888888888888888888888888888888888888888888888888888888888",
+  "Names": [
+   "/node-exporter"
+  ],
+  "Image": "prom/node-exporter:v1.9.1",
+  "ImageID": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+  "State": "restarting",
+  "Status": "Restarting (1) 4 seconds ago",
+  "Ports": [],
+  "HostConfig": {
+   "NetworkMode": "host"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "host": {
+     "NetworkID": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   }
+  }
+ }
+]

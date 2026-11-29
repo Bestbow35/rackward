@@ -1,0 +1,231 @@
+# Approved for committed swos recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+field backup.swb: ..pwd.b.pwd
+field backup.swb: ..pwd.b.pwd = [masked]
+field backup.swb: .fwd.b.dvid[]
+field backup.swb: .fwd.b.fmc
+field backup.swb: .fwd.b.fp1
+field backup.swb: .fwd.b.fp10
+field backup.swb: .fwd.b.fp11
+field backup.swb: .fwd.b.fp12
+field backup.swb: .fwd.b.fp13
+field backup.swb: .fwd.b.fp14
+field backup.swb: .fwd.b.fp15
+field backup.swb: .fwd.b.fp16
+field backup.swb: .fwd.b.fp17
+field backup.swb: .fwd.b.fp2
+field backup.swb: .fwd.b.fp3
+field backup.swb: .fwd.b.fp4
+field backup.swb: .fwd.b.fp5
+field backup.swb: .fwd.b.fp6
+field backup.swb: .fwd.b.fp7
+field backup.swb: .fwd.b.fp8
+field backup.swb: .fwd.b.fp9
+field backup.swb: .fwd.b.fvid
+field backup.swb: .fwd.b.imr
+field backup.swb: .fwd.b.ir[]
+field backup.swb: .fwd.b.lck
+field backup.swb: .fwd.b.lckf
+field backup.swb: .fwd.b.mrto
+field backup.swb: .fwd.b.omr
+field backup.swb: .fwd.b.srt[]
+field backup.swb: .fwd.b.suni
+field backup.swb: .fwd.b.vlan[]
+field backup.swb: .fwd.b.vlni[]
+field backup.swb: .lacp.b.mode[]
+field backup.swb: .lacp.b.sgrp[]
+field backup.swb: .link.b.an
+field backup.swb: .link.b.blkp
+field backup.swb: .link.b.cm[]
+field backup.swb: .link.b.dpxc
+field backup.swb: .link.b.en
+field backup.swb: .link.b.fctc
+field backup.swb: .link.b.fctr
+field backup.swb: .link.b.nm[]
+field backup.swb: .link.b.nm[] = MGMT
+field backup.swb: .link.b.nm[] = SFP#
+field backup.swb: .link.b.qtyp[]
+field backup.swb: .link.b.sfpr[]
+field backup.swb: .link.b.spdc[]
+field backup.swb: .rstp.b.ena
+field backup.swb: .snmp.b.ci
+field backup.swb: .snmp.b.com
+field backup.swb: .snmp.b.com = [masked]
+field backup.swb: .snmp.b.en
+field backup.swb: .snmp.b.loc
+field backup.swb: .sys.b.ainf
+field backup.swb: .sys.b.alla
+field backup.swb: .sys.b.allm
+field backup.swb: .sys.b.allp
+field backup.swb: .sys.b.avln
+field backup.swb: .sys.b.cost
+field backup.swb: .sys.b.dsc
+field backup.swb: .sys.b.dtrp
+field backup.swb: .sys.b.frmc
+field backup.swb: .sys.b.id
+field backup.swb: .sys.b.igfl
+field backup.swb: .sys.b.igmp
+field backup.swb: .sys.b.igmq
+field backup.swb: .sys.b.igve
+field backup.swb: .sys.b.ip
+field backup.swb: .sys.b.iptp
+field backup.swb: .sys.b.ivl
+field backup.swb: .sys.b.mgmt
+field backup.swb: .sys.b.pdsc
+field backup.swb: .sys.b.poe
+field backup.swb: .sys.b.prio
+field backup.swb: .sys.b.wdt
+field dhost.b: [].adr
+field dhost.b: [].prt
+field dhost.b: [].vid
+field fwd.b: .dvid[]
+field fwd.b: .fmc
+field fwd.b: .fp1
+field fwd.b: .fp10
+field fwd.b: .fp11
+field fwd.b: .fp12
+field fwd.b: .fp13
+field fwd.b: .fp14
+field fwd.b: .fp15
+field fwd.b: .fp16
+field fwd.b: .fp17
+field fwd.b: .fp2
+field fwd.b: .fp3
+field fwd.b: .fp4
+field fwd.b: .fp5
+field fwd.b: .fp6
+field fwd.b: .fp7
+field fwd.b: .fp8
+field fwd.b: .fp9
+field fwd.b: .fvid
+field fwd.b: .imr
+field fwd.b: .ir[]
+field fwd.b: .lck
+field fwd.b: .lckf
+field fwd.b: .mrto
+field fwd.b: .omr
+field fwd.b: .srt[]
+field fwd.b: .suni
+field fwd.b: .vlan[]
+field fwd.b: .vlni[]
+field lacp.b: .grp[]
+field lacp.b: .mac[]
+field lacp.b: .mode[]
+field lacp.b: .sgrp[]
+field link.b: .an
+field link.b: .blkp
+field link.b: .cm[]
+field link.b: .comb
+field link.b: .dpx
+field link.b: .dpxc
+field link.b: .en
+field link.b: .fctc
+field link.b: .fctr
+field link.b: .flt[]
+field link.b: .hop[]
+field link.b: .hops[]
+field link.b: .len[]
+field link.b: .lnk
+field link.b: .nm[]
+field link.b: .nm[] = MGMT
+field link.b: .nm[] = SFP#
+field link.b: .pair[]
+field link.b: .paus
+field link.b: .prt
+field link.b: .qsfo
+field link.b: .qsfp
+field link.b: .qtyp[]
+field link.b: .rfct
+field link.b: .sfp
+field link.b: .sfpo
+field link.b: .sfpr[]
+field link.b: .spd[]
+field link.b: .spdc[]
+field link.b: .tfct
+field sfp.b: .dat[]
+field sfp.b: .pnr[]
+field sfp.b: .pnr[] = SFP-#G-SR
+field sfp.b: .pnr[] = SFP-H#GB-CU#M
+field sfp.b: .pnr[] = UACC-CM-RJ#-MG
+field sfp.b: .rev[]
+field sfp.b: .rev[] = R
+field sfp.b: .rev[] = U#
+field sfp.b: .rpw[]
+field sfp.b: .ser[]
+field sfp.b: .tbs[]
+field sfp.b: .tmp[]
+field sfp.b: .tpw[]
+field sfp.b: .typ[]
+field sfp.b: .typ[] = #m copper
+field sfp.b: .typ[] = #nm &mmf
+field sfp.b: .vcc[]
+field sfp.b: .vnd[]
+field sfp.b: .vnd[] = Molex Inc.
+field sfp.b: .vnd[] = OEM
+field sfp.b: .vnd[] = Ubiquiti Inc.
+field sfp.b: .wln[]
+field sys.b: .ainf
+field sys.b: .alla
+field sys.b: .allm
+field sys.b: .allp
+field sys.b: .avln
+field sys.b: .bld
+field sys.b: .brd
+field sys.b: .brd = CRS#-#G-#S+
+field sys.b: .btm1
+field sys.b: .btm2
+field sys.b: .cip
+field sys.b: .cost
+field sys.b: .dsc
+field sys.b: .dtrp
+field sys.b: .fan1
+field sys.b: .fan2
+field sys.b: .fan3
+field sys.b: .fan4
+field sys.b: .frmc
+field sys.b: .id
+field sys.b: .igfl
+field sys.b: .igmp
+field sys.b: .igmq
+field sys.b: .igve
+field sys.b: .ip
+field sys.b: .iptp
+field sys.b: .ivl
+field sys.b: .mac
+field sys.b: .mgmt
+field sys.b: .mrkt
+field sys.b: .npoe
+field sys.b: .p1c
+field sys.b: .p1f
+field sys.b: .p1p
+field sys.b: .p1s
+field sys.b: .p1t
+field sys.b: .p1v
+field sys.b: .p2c
+field sys.b: .p2f
+field sys.b: .p2p
+field sys.b: .p2s
+field sys.b: .p2t
+field sys.b: .p2v
+field sys.b: .pdsc
+field sys.b: .phyt
+field sys.b: .poe
+field sys.b: .poes
+field sys.b: .prio
+field sys.b: .rev
+field sys.b: .rmac
+field sys.b: .rpr
+field sys.b: .sid
+field sys.b: .temp
+field sys.b: .upgr
+field sys.b: .upt
+field sys.b: .ver
+field sys.b: .wdt
+file backup.swb
+file dhost.b
+file fwd.b
+file lacp.b
+file link.b
+file sfp.b
+file sys.b
+file vlan.b

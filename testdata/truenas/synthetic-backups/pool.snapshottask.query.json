@@ -1,0 +1,5 @@
+[
+  {"id": 7, "dataset": "tank", "recursive": true, "enabled": true, "lifetime_value": 2, "lifetime_unit": "WEEK",
+   "schedule": {"minute": "0", "hour": "*", "dom": "*", "month": "*", "dow": "*"},
+   "state": {"state": "FINISHED", "datetime": {"$date": 1795248000000}}}
+]

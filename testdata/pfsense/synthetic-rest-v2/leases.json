@@ -1,0 +1,5 @@
+{"code": 200, "status": "ok", "response_id": "SUCCESS", "message": "", "data": [
+ {"ip": "10.0.70.15", "mac": "02:00:00:00:70:15", "hostname": "printer-01", "if": "lan", "starts": "2026/11/25 10:00:00", "ends": "2026/11/25 14:00:00", "active_status": "active", "online_status": "online", "descr": ""},
+ {"ip": "10.0.70.5", "mac": "02:00:00:00:70:05", "hostname": "nas-02", "if": "lan", "starts": "", "ends": "", "active_status": "static", "online_status": "offline", "descr": "reserved"},
+ {"ip": "10.0.40.9", "mac": "02:00:00:00:40:09", "hostname": "old-phone", "if": "opt1", "starts": "2026/11/20 10:00:00", "ends": "2026/11/20 12:00:00", "active_status": "expired", "online_status": "offline", "descr": ""}
+]}

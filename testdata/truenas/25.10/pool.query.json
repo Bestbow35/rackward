@@ -1,0 +1,422 @@
+[
+  {
+    "name": "Home",
+    "status": "ONLINE",
+    "healthy": true,
+    "warning": false,
+    "status_detail": null,
+    "size": 125979980726272,
+    "allocated": 42002803347456,
+    "free": 83977177378816,
+    "scan": {
+      "function": "SCRUB",
+      "state": "FINISHED",
+      "start_time": {
+        "$date": 1792911602000
+      },
+      "end_time": {
+        "$date": 1792941675000
+      },
+      "percentage": 100.00004768371582,
+      "errors": 0
+    },
+    "topology": {
+      "data": [
+        {
+          "type": "RAIDZ2",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdr",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdq",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sds",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdd",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdo",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sde",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdp",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "type": "DISK",
+          "status": "ONLINE",
+          "disk": "sda",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "ProxMox-Back-Up",
+    "status": "ONLINE",
+    "healthy": true,
+    "warning": false,
+    "status_detail": null,
+    "size": 15994458210304,
+    "allocated": 2750679736320,
+    "free": 13243778473984,
+    "scan": {
+      "function": "SCRUB",
+      "state": "FINISHED",
+      "start_time": {
+        "$date": 1793516402000
+      },
+      "end_time": {
+        "$date": 1793523100000
+      },
+      "percentage": 100.00003576278687,
+      "errors": 0
+    },
+    "topology": {
+      "data": [
+        {
+          "type": "RAIDZ1",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdb",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdj",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdc",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdy",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "SSD_FAST",
+    "status": "ONLINE",
+    "healthy": true,
+    "warning": false,
+    "status_detail": null,
+    "size": 22986664968192,
+    "allocated": 77268062208,
+    "free": 22909396905984,
+    "scan": {
+      "function": "SCRUB",
+      "state": "FINISHED",
+      "start_time": {
+        "$date": 1793516402000
+      },
+      "end_time": {
+        "$date": 1793516433000
+      },
+      "percentage": 99.9998390674591,
+      "errors": 0
+    },
+    "topology": {
+      "data": [
+        {
+          "type": "MIRROR",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdm",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdu",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        },
+        {
+          "type": "MIRROR",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdt",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdl",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        },
+        {
+          "type": "MIRROR",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdn",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdk",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        },
+        {
+          "type": "MIRROR",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdh",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdg",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        },
+        {
+          "type": "MIRROR",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdi",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdw",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        },
+        {
+          "type": "MIRROR",
+          "status": "ONLINE",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          },
+          "children": [
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdf",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            },
+            {
+              "type": "DISK",
+              "status": "ONLINE",
+              "disk": "sdz",
+              "stats": {
+                "read_errors": 0,
+                "write_errors": 0,
+                "checksum_errors": 0
+              }
+            }
+          ]
+        }
+      ],
+      "spare": [
+        {
+          "type": "DISK",
+          "status": "ONLINE",
+          "disk": "sdx",
+          "stats": {
+            "read_errors": 0,
+            "write_errors": 0,
+            "checksum_errors": 0
+          }
+        }
+      ]
+    }
+  }
+]

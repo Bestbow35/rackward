@@ -1,0 +1,36 @@
+{
+  "name": "boot-pool",
+  "status": "ONLINE",
+  "healthy": true,
+  "warning": false,
+  "status_detail": null,
+  "size": 238370684928,
+  "allocated": 15321579520,
+  "free": 223049105408,
+  "scan": {
+    "function": "SCRUB",
+    "state": "FINISHED",
+    "start_time": {
+      "$date": 1794829502000
+    },
+    "end_time": {
+      "$date": 1794829586000
+    },
+    "percentage": 99.99157786369324,
+    "errors": 0
+  },
+  "topology": {
+    "data": [
+      {
+        "type": "DISK",
+        "status": "ONLINE",
+        "disk": "sdv",
+        "stats": {
+          "read_errors": 0,
+          "write_errors": 0,
+          "checksum_errors": 0
+        }
+      }
+    ]
+  }
+}

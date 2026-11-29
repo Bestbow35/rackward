@@ -1,0 +1,5 @@
+{"code": 200, "status": "ok", "response_id": "SUCCESS", "message": "", "data": [
+ {"hostname": "?", "ip_address": "10.0.0.1", "mac_address": "02:00:00:00:00:01", "interface": "igc0", "type": "ethernet", "permanent": false, "expires": "Expires in 1185 seconds"},
+ {"hostname": "printer-01.example.lan", "ip_address": "10.0.70.15", "mac_address": "02:00:00:00:70:15", "interface": "igc1", "type": "ethernet", "permanent": false, "expires": "Expires in 600 seconds"},
+ {"hostname": "", "ip_address": "10.0.70.16", "mac_address": "02:00:00:00:70:16", "interface": "igc1", "type": "ethernet", "permanent": false, "expires": "Expired"}
+]}

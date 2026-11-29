@@ -1,0 +1,25 @@
+[
+ {
+  "domain": "nas.home.arpa",
+  "answer": "10.0.1.26",
+  "enabled": true
+ },
+ {
+  "domain": "*.apps.home.arpa",
+  "answer": "10.0.1.23",
+  "enabled": true
+ },
+ {
+  "domain": "old.home.arpa",
+  "answer": "10.0.1.40",
+  "enabled": false
+ },
+ {
+  "domain": "git.home.arpa",
+  "answer": "proxy.home.arpa"
+ },
+ {
+  "domain": "keep.home.arpa",
+  "answer": "A"
+ }
+]

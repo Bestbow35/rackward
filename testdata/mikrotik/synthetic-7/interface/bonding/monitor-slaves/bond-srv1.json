@@ -1,0 +1,16 @@
+[
+  {
+    "interface": "sfp-sfpplus13",
+    "active": "true",
+    "partner-sys-id": "02:00:00:00:00:06",
+    "partner-port-number": "2",
+    "partner-key": "15"
+  },
+  {
+    "interface": "sfp-sfpplus14",
+    "active": "true",
+    "partner-sys-id": "02:00:00:00:00:06",
+    "partner-port-number": "1",
+    "partner-key": "15"
+  }
+]

@@ -1,0 +1,6 @@
+{"data": [
+  {"worker_id": "main:ct/105", "starttime": 1795330000, "endtime": 1795330100, "status": "backup failed: connection reset by peer"},
+  {"worker_id": "main:ct/101", "starttime": 1795330700, "endtime": 1795330800, "status": "OK"},
+  {"worker_id": "main:lab2:ct/101", "starttime": 1795319900, "endtime": 1795320000, "status": "OK"},
+  {"worker_id": "main:ct/105", "starttime": 1794725900, "endtime": 1794726000, "status": "OK"}
+]}

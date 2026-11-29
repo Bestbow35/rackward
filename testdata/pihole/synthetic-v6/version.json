@@ -1,0 +1,14 @@
+{
+ "version": {
+  "core": {
+   "local": {
+    "version": "v6.1.4"
+   }
+  },
+  "ftl": {
+   "local": {
+    "version": "v6.2.3"
+   }
+  }
+ }
+}

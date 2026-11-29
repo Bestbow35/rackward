@@ -1,0 +1,5 @@
+{"data":{"dns":["10.0.0.1"],"gateway":"10.0.0.1","hostname":"nas-02","interfaces":[
+{"id":"eth0","ip":[{"address":"10.0.0.22","netmask":"255.255.255.0"}],"ipv6":[{"address":"fe80::200:ff:fe00:2201","prefix_length":64,"scope":"link"}],"mac":"02-00-00-00-22-01","type":"lan"},
+{"id":"eth1","ip":[{"address":"169.254.12.7","netmask":"255.255.0.0"}],"mac":"02-00-00-00-22-02","type":"lan"},
+{"id":"tun1000","ip":[{"address":"10.8.0.1","netmask":"255.255.255.0"}],"type":"pppoe"}
+],"workgroup":"WORKGROUP"},"success":true}

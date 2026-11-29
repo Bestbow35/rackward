@@ -1,0 +1,2439 @@
+# Setup guide — connecting Rackward to your network
+
+Rackward discovers your network **automatically**. You never list devices or cables.
+You give it **one entry per source** (a controller, hypervisor, switch or NAS) with an
+address and **read-only** credentials, and it finds every device, port, cable, VM and
+container those sources can see.
+
+This guide walks through creating that read-only access for each supported source,
+proving it works *and* that it really is read-only, and adding it to the config.
+
+> Addresses in this guide are examples (`10.0.0.0/8`). The Rackward host is `10.0.0.5`.
+
+## Contents
+0. [In the app: Get started](#0-in-the-app-get-started)
+1. [Before you start](#1-before-you-start)
+2. [Proxmox VE](#2-proxmox-ve)
+3. [UniFi Network](#3-unifi-network)
+4. [MikroTik — RouterOS](#4-mikrotik--routeros)
+5. [MikroTik — SwitchOS](#5-mikrotik--switchos)
+   - 5a. [OpenWrt](#5a-openwrt)
+   - 5b. [OPNsense](#5b-opnsense)
+   - 5c. [pfSense](#5c-pfsense)
+   - 5d. [DNS and DHCP servers](#5d-dns-and-dhcp-servers-pi-hole-adguard-home-technitium-kea)
+6. [TrueNAS](#6-truenas)
+   - 6a. [Unraid](#6a-unraid)
+   - 6b. [Synology](#6b-synology)
+7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
+8. [Docker hosts (optional)](#8-docker-hosts-optional)
+   - 8a. [Portainer](#8a-portainer)
+9. [Generic SNMP devices](#9-generic-snmp-devices)
+   - 9a. [Devices no source can see (dumb switches)](#9a-devices-no-source-can-see-dumb-switches)
+10. [Bonds and LAGs](#10-bonds-and-lags)
+11. [Service checks](#11-service-checks)
+    - 11a. [The start page (Home)](#11a-the-start-page-home)
+    - 11b. [Reverse proxies, tunnels and certificates](#11b-reverse-proxies-tunnels-and-certificates)
+12. [Alerts](#12-alerts)
+13. [Media stack (Seerr, Sonarr, Radarr, …)](#13-media-stack-seerr-sonarr-radarr-)
+14. [Health (disks, pools, storage, backups)](#14-health-disks-pools-storage-backups)
+    - 14a. [Logs (sign-ins, SSH, ports, changes, everything)](#14a-logs-sign-ins-ssh-ports-changes-everything)
+    - 14b. [IP addresses and VLANs](#14b-ip-addresses-and-vlans)
+    - 14c. [Exposure: what the internet can reach](#14c-exposure-what-the-internet-can-reach)
+    - 14d. [Backups (Proxmox, PBS, TrueNAS, Synology, restic / Borg)](#14d-backups-proxmox-pbs-truenas-synology-restic--borg)
+    - 14e. [Updates and versions](#14e-updates-and-versions)
+    - 14f. [Configs: every version, side by side](#14f-configs-every-version-side-by-side)
+    - 14g. [Power and UPS](#14g-power-and-ups)
+    - 14h. [Actions (optional, off by default)](#14h-actions-optional-off-by-default)
+15. [Troubleshooting](#15-troubleshooting)
+
+### What's been verified
+
+| Source | Verified against | Status |
+|---|---|---|
+| Proxmox VE | PVE 9.2 | ✅ every step in §2 |
+| UniFi Network | UniFi OS console (UDM-SE), Network app | ✅ every step in §3, incl. networks, port VLANs, reservations and forwards (M16, View Only account, 2026-11-25) |
+| MikroTik SwitchOS | SwOS 2.18 on CRS317-1G-16S+ | ✅ every step in §5 (incl. `lacp.b`, `sfp.b`, 2026-11-21; `fwd.b` + an empty `vlan.b`, 2026-11-25) |
+| TrueNAS | TrueNAS 25.10.3, 25.10.8 | ✅ every step in §6, incl. the M7 collector (2026-11-22); 25.10.8 read over API v25.10.5 (older versions fail there), 2026-11-27 |
+| Health (disks, SMART, pools, storage, backups) | PVE 9.2 (10 disks, 2 pools, 8 storages, vzdump), TrueNAS 25.10.3 (4 pools, 26 disks) | ✅ §14: all visible; a disk taken offline → pool degraded → 1 message, 1 on recovery (2026-11-22) |
+| `lldpd` | Proxmox VE 9.2 (Debian 13) | ✅ every step in §7 |
+| Service checks (guest IPs, probing, checks) | PVE 9.2 guests (15 LXC, 9 VM) | ✅ every step in §11 and the §2 guest-IP calls (2026-11-21) |
+| Proxies, tunnels, certificates (§11b) | Nginx Proxy Manager 2.17.1, Cloudflare Tunnel API | ✅ routes, chains to the switch port, certificates by handshake; a 90-day certificate with 2 days left → 1 alert, renewed → 1 recovery (2026-11-23) |
+| Caddy, Traefik (§11b) | — | ⚠️ written from their docs (synthetic fixtures) |
+| Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
+| Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
+| Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22) |
+| MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
+| Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
+| Backups: PBS, TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from the PBS 4 API reference, TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
+| TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture; the call and the read-only role work live, no app read live yet |
+| Updates: what systems report themselves (§14e) | PVE 9.2 (PVEAuditor token: `/nodes/<n>/apt/update`, 38 pending, pve-manager 9.2.32 → 9.3.1), TrueNAS 25.10.3 (Read-only Administrator key: `update.status` → 25.10.8), UniFi OS console (7 devices' firmware, all current) | ✅ read live; a Proxmox upgrade 9.2.32 → 9.3.1 and a TrueNAS one 25.10.3 → 25.10.8 → 1 `version_changed` each (2026-11-27) |
+| Configs: SwitchOS backup, UniFi device and site settings, Proxmox guest configs (§14f) | SwOS 2.18 (`/backup.swb`, admin password and SNMP community masked), UniFi OS console (View Only: 7 devices, 11 site settings endpoints), PVE 9.2 (26 guest configs) | ✅ read live, no false changes; a SwOS port renamed by hand → 1 `config_changed` with its diff in one scan, renamed back → 1 more (2026-11-26) |
+| Configs: RouterOS (GETs of the configuration menus), OpenWrt UCI, OPNsense config.xml (§14f) | MikroTik REST docs, OpenWrt ubus `uci get`, OPNsense `core/backup/download/this` | ⚠️ synthetic fixtures (OpenWrt UCI read live 2026-11-26); pfSense configs aren't read (no read path) |
+| Updates: RouterOS `/system/package/update`, online lookups (GitHub, MikroTik, OpenWrt, registries, NVD), Rackward releases (§14e) | NVD's CPE dictionary (product names checked 2026-11-26) | ⚠️ RouterOS from MikroTik docs (synthetic fixture); the lookups against fakes of each service |
+| Exposure (§14c) | UniFi (UDM-SE: 1 forward, WireGuard + IPsec servers, UPnP off), Cloudflare Tunnel (12 names) | ✅ every forward, tunnel and VPN listed and traced; a forward added by hand → 1 `exposure_new`, deleted → 1 `exposure_gone` after 2 scans (2026-11-26) |
+| IP addresses + VLAN matrix (§14b) | UniFi (UDM-SE, 3 switches), SwOS 2.18, PVE 9.2, TrueNAS 25.10.3 | ✅ every lab subnet listed with its use; two guests on one address → 1 `ip_conflict`, one stopped → 1 `ip_conflict_cleared` after 2 scans (2026-11-26) |
+| Wi-Fi for floor plans: UniFi AP radios + client signal (§3, M23) | UniFi OS console (UDM-SE), 3 APs (U6 family, one with 6 GHz), View Only account | ⏳ parsed from the scrubbed lab capture (radios with running channel and power, every wireless client on its AP); coverage on a drawn plan checked on the demo, live check pending |
+| Power: APC UPS over SNMP (§14g) | Smart-UPS X 3000, AP9630 card (AOS 5.1.3, PowerNet-MIB, v2c) | ✅ read live: state, charge, runtime, load, volts, self-test, outlet groups; merged with its UniFi client; mains pulled → 1 `ups_on_battery` within ~20 s, back → 1 `ups_on_mains` (2026-11-26) |
+| Power: NUT, APC rPDU2 and UPS-MIB over SNMP, Shelly, Tasmota, Redfish (§14g) | NUT network protocol, PowerNet-MIB, RFC 1628, Shelly Gen1/Gen2 and Tasmota API docs, DMTF Redfish schemas | ⚠️ synthetic fixtures; NUT, plugs and Redfish also against fakes over the network. The lab's iDRAC needs a read-only account first |
+| SNMP v1/v2c (§9) | SwOS 2.18 agent on CRS317-1G-16S+ (v2c, swos collector off) | ✅ §9 + §5 note: gate, map and ports graded with the switch read over SNMP alone (2026-11-22) |
+| SNMP v3, LLDP-MIB, Q-BRIDGE (§9) | — | ⚠️ written from the MIBs (synthetic fixture); no lab device serves them (UniFi is read through its API) |
+| Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
+| Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
+| Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
+| OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
+| OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
+| Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
+| Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); no Docker host or Portainer in the lab |
+| Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
+| Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
+| Logs: TrueNAS audit (§14a) | TrueNAS 25.10.3, Read-only Administrator key | ✅ `audit.query` per database (MIDDLEWARE, SUDO, SMB): sign-ins, sign-outs, admin changes; Rackward's own logins left out (2026-11-22). No sudo entries on the lab yet |
+| Logs: UniFi system log (§14a) | UniFi OS console (UDM-SE), View Only account | ✅ `system-log/all`: admin access with IP, changes, clients, Teleport VPN, firewall blocks, STP flap (2026-11-22) |
+| Logs: RouterOS `/rest/log` (§14a) | — | ⚠️ written from MikroTik docs (synthetic fixture) |
+| Logs: syslog listener (§14a) | `logger` (util-linux) on the Rackward host, UDP and TCP | ✅ SSH failure, sudo and link-down lines received and sorted (2026-11-22) |
+| Actions (§14h): Wake-on-LAN, Proxmox guest power, Docker / Portainer restart, SSH service restart, UniFi AP reboot and PoE cycle, qBittorrent pause, upgrade | Proxmox VE, Docker Engine, Portainer, UniFi and qBittorrent API docs; stand-ins in tests (an in-process SSH server for the restart) | ⚠️ not yet run against live systems |
+
+When you verify an unverified section, update this table.
+
+---
+
+## 0. In the app: Get started
+
+A new install opens on **Get started**, a checklist that ticks itself off: (1) connect your network (router,
+switches, Wi-Fi controller), (2) add your servers and storage, (3) let the first scan finish, (4) set up alerts.
+Every source on the **Sources** page has these same steps beside its form (what you need, what to do on the
+device, how to tell the access is read-only, common failures). The sections below are the long form, with
+commands to check each access by hand.
+
+## 1. Before you start
+
+### The Rackward host
+- Linux, running the Rackward binary (see `docs/decisions/0002`).
+- Must reach every source's management address:
+
+| Source | Port | Needed from |
+|---|---|---|
+| UniFi OS console / self-hosted controller | 443/tcp / 8443/tcp | M1 |
+| MikroTik RouterOS REST | 443/tcp | M1 |
+| MikroTik SwitchOS web UI | 80/tcp | M1 |
+| Proxmox VE API | 8006/tcp | M1 |
+| TrueNAS API | 443/tcp | M7 |
+| OpenWrt (ubus) / OPNsense / pfSense API | 80 or 443/tcp | M13 |
+| Docker hosts (optional) | 2375/tcp via read-only proxy | M14 |
+| Portainer (optional) | 9443/tcp | M14 |
+| Pi-hole / AdGuard Home / Technitium / Kea Control Agent | 80 / 3000 / 5380 / 8000 tcp (and 53/tcp for the check) | M15 |
+| SNMP | 161/udp | M8 |
+| Services on Proxmox guests (checks, §11) | the guests' service ports (TCP), ICMP for ping checks | M5 |
+
+Quick check from the Rackward host:
+```sh
+for t in 10.0.0.1:443 10.0.0.2:443 10.0.0.10:8006 10.0.0.20:443; do
+  timeout 3 bash -c "</dev/tcp/${t%:*}/${t#*:}" && echo "ok   $t" || echo "FAIL $t"
+done
+```
+
+### Secrets
+- Secrets never go in `config.yaml` directly. The config references environment variables
+  with `${VAR}`, and the values live in an env file only you can read:
+  ```sh
+  install -m 600 /dev/null rackward.env        # then add lines like:
+  # RACKWARD_PROXMOX_TOKEN_SECRET=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+  set -a; . ./rackward.env; set +a             # load for a test run
+  ```
+  Installed with `deploy/install.sh` (README, "Install"), that file is `/etc/rackward/rackward.env`
+  (root:rackward, mode 0640) and the systemd unit loads it with `EnvironmentFile=`; the config is
+  `/etc/rackward/config.yaml`. `install.sh --env FILE` appends a file's `RACKWARD_*` lines to it.
+  Check a config the way the service reads it with
+  `sudo -u rackward sh -c 'set -a; . /etc/rackward/rackward.env; rackward check-config -ready -config /etc/rackward/config.yaml'`.
+- Format: `NAME=value`, no spaces around `=`, no quotes needed.
+- In `config.yaml`, a `${VAR}` inside inline `{ … }` YAML must be quoted: `password: "${VAR}"`.
+
+### Testing without leaking secrets
+The verification commands below read credentials from env vars into a private temp **file**
+(`curl -H @file`, `-d @file`, `--netrc-file file`), so they never appear in your shell history
+or in the process list (`curl -u user:pass` would show them to every user on the machine).
+Each block deletes its file at the end.
+Put anything containing `!` in **single quotes**: inside double quotes, interactive bash
+treats `!` as history expansion.
+
+### The security model
+- Every source gets a **dedicated, read-only** identity named `rackward`, never your admin login.
+- "The login works" proves nothing about permissions. Every section below includes a step
+  that proves the account **cannot** do admin things.
+- Rackward only issues reads (plan §1). The one exception is SwitchOS, which has no
+  read-only accounts (§5); there Rackward only sends GET requests.
+- **Rackward is read-only unless you turn actions on** (§14h): then only what `config.yaml`
+  lists, with separate credentials, and only when someone signed in asks.
+
+### Logging in to Rackward itself
+The map shows your whole network, so the UI and API need a login by default (`server.auth`,
+decision 0009). Pick one:
+- **`password`** (default): one admin account. On a fresh install there is none: the first visit to the
+  web page asks you to **create it** (username + password, like Nginx Proxy Manager), and logs you in. Do it
+  right away: whoever opens the page first sets it. Change it later on the **Account** page. Forgot the
+  password? On the Rackward host run `rackward reset-login`, restart Rackward, and create it again (sources,
+  alerts and settings are kept). To set the password in the config instead (user `admin`; the app then can't
+  change it), store only its bcrypt hash:
+  ```sh
+  ./rackward hash-password                      # prompts twice, prints $2a$10$…
+  # rackward.env — single quotes: the hash contains '$'
+  # RACKWARD_SERVER_ADMIN_PASSWORD_HASH='$2a$10$…'
+  ```
+  A login lasts `server.session_ttl` (7 days). Sessions are kept in memory, so restarting Rackward logs you out.
+  After 5 wrong passwords from one address, logins from it are refused for a minute.
+- **`proxy`**: your reverse proxy (Authelia, authentik, oauth2-proxy…) logs users in and sends
+  their name in `server.proxy_header` (default `Remote-User`). Rackward trusts that header
+  **only** from `server.trusted_proxies` (default: loopback). Make the proxy overwrite the
+  header so clients can't set it themselves.
+- **`none`**: no login, logged as a warning at start-up. Use it only when something else
+  already protects the port, e.g. `listen: 127.0.0.1:8080` behind an SSH tunnel.
+
+If `base_url` is `https://…`, the session cookie is marked `Secure`.
+
+---
+
+## 2. Proxmox VE
+
+**Rackward reads:** nodes, VMs, LXCs, bridges, bonds and NICs, guest NIC MACs, guest IPs, disks +
+SMART, storage, backup jobs.
+M1 reads `/version`, `/cluster/status`, `/nodes`, `/cluster/resources?type=vm`,
+`/nodes/<node>/network` and each guest's `/config`. M5 adds each running container's
+`/lxc/<vmid>/interfaces` and, for running VMs with the agent option on, the guest agent's
+`/qemu/<vmid>/agent/network-get-interfaces` (the guests' IPs, for service checks, §11), plus the
+port numbers in URLs in a guest's **Notes**. M7 adds health, read every `schedule.health` (15 min) per
+node: `/nodes/<node>/disks/list` (disks, SMART verdict, SSD wearout), `/disks/smart?disk=…` per
+disk (temperature, reallocated/pending sectors), `/disks/zfs` + `/disks/zfs/<pool>` (pool state,
+last scrub, vdev errors), `/storage` (usage, active), `/tasks?typefilter=vzdump` (backup results),
+`/time` (the node's timezone: zpool prints local times), and `/cluster/backup` +
+`/cluster/backup-info/not-backed-up` (jobs, guests in no job). All need only `Sys.Audit` /
+`Datastore.Audit`, which PVEAuditor has (§14 has the details).
+
+### Create read-only access
+On any cluster node, as root:
+```sh
+pveum user add rackward@pve --comment "Rackward read-only"
+pveum acl modify / --users rackward@pve --roles PVEAuditor
+# Privilege-separated token: gets only what its own ACL grants (∩ the user's privileges)
+pveum user token add rackward@pve rackward --privsep 1
+pveum acl modify / --tokens 'rackward@pve!rackward' --roles PVEAuditor
+```
+Copy the printed secret (a UUID; it's shown **once**) to `RACKWARD_PROXMOX_TOKEN_SECRET`.
+
+### Verify
+```sh
+umask 077
+printf 'Authorization: PVEAPIToken=rackward@pve!rackward=%s\n' "$RACKWARD_PROXMOX_TOKEN_SECRET" > /tmp/pve.h
+P=https://10.0.0.10:8006/api2/json
+curl -sk -H @/tmp/pve.h $P/version                       # 200 + version → token works
+curl -sk -H @/tmp/pve.h $P/access/permissions             # what the token may do (see below)
+curl -sk -H @/tmp/pve.h $P/cluster/resources              # nodes, VMs, LXCs
+curl -sk -H @/tmp/pve.h $P/nodes/<node>/network           # bridges, bonds, NICs
+curl -sk -H @/tmp/pve.h $P/nodes/<node>/qemu/<vmid>/config   # net0: virtio=<MAC>,bridge=…
+curl -sk -H @/tmp/pve.h $P/nodes/<node>/lxc/<vmid>/interfaces # running container: its IPs (M5)
+curl -sk -H @/tmp/pve.h $P/nodes/<node>/qemu/<vmid>/agent/network-get-interfaces  # VM IPs; 500 = no agent (M5)
+curl -sk -H @/tmp/pve.h $P/nodes/<node>/disks/list        # M7: disks + SMART verdict (slow: runs smartctl)
+curl -sk -H @/tmp/pve.h "$P/nodes/<node>/disks/smart?disk=/dev/sda"   # M7
+curl -sk -H @/tmp/pve.h $P/nodes/<node>/disks/zfs         # M7: ZFS pools (then /disks/zfs/<pool>)
+curl -sk -H @/tmp/pve.h $P/nodes/<node>/storage           # M7 (can take ~20 s with a slow NFS/iSCSI storage)
+curl -sk -H @/tmp/pve.h "$P/nodes/<node>/tasks?typefilter=vzdump&limit=30"   # M7: backup runs
+curl -sk -H @/tmp/pve.h $P/cluster/backup                 # M7: backup jobs
+rm /tmp/pve.h
+```
+**Read-only proof:** `/access/permissions` should list only `*.Audit` privileges on `/`.
+On PVE 9.2: `Datastore.Audit, Mapping.Audit, Pool.Audit, SDN.Audit, Sys.Audit, VM.Audit,
+VM.GuestAgent.Audit`. Anything like `VM.PowerMgmt` or `Sys.Modify` means the wrong role.
+
+### Config
+
+**In the app (easiest):** Sources → **Proxmox VE** → fill in the same values, **Test**, **Save**. The secret is stored
+encrypted and the source is read on the next scan, with no restart. **Or** in `config.yaml`:
+```yaml
+collectors:
+  proxmox:
+    - name: pve-01
+      enabled: true
+      url: "https://10.0.0.10:8006"
+      token_id: "rackward@pve!rackward"
+      token_secret: ${RACKWARD_PROXMOX_TOKEN_SECRET}
+      insecure: true            # Proxmox's default self-signed certificate
+```
+One entry covers a whole cluster.
+
+### Notes
+- **Guest IPs** (M5): containers report theirs through `/lxc/<vmid>/interfaces` (`VM.Audit`).
+  VMs need the **QEMU guest agent** running inside them and the VM's *Options → QEMU Guest Agent*
+  on. Reading it is in PVEAuditor on **PVE 9** (`VM.GuestAgent.Audit`); on **PVE 8** it needs
+  `VM.Monitor`, which PVEAuditor lacks. It's optional: a VM's IP also comes from a UniFi
+  controller's client list (same MAC).
+- **Notes as hints** (M5): if a guest's *Notes* contain a URL with a port, such as
+  `http://10.0.0.40:8096`, Rackward also tries that port on the guest (§11). Only the scheme and
+  port are used. An old IP in the notes does no harm.
+- HTTP **500** from that call = the QEMU guest agent isn't running *inside that guest*;
+  **403** = missing privilege.
+- **Logs** (§14a): the task list (`/cluster/tasks`) needs only PVEAuditor. Each node's journal
+  (SSH logins, sudo, failed web logins, NIC link changes) needs one more read-only privilege,
+  `Sys.Syslog`, granted on `/` (not `/nodes`: see §14a); without it the app says so on
+  *Logs → Where logs come from* and reads the rest.
+- **Backups** (§14d): the jobs (`/cluster/backup`, `/cluster/backup-info/not-backed-up`) and the
+  logs of each node's 6 newest vzdump tasks (`/nodes/<n>/tasks/<upid>/log`), read with health.
+  PVEAuditor can't list a storage's backup files (that needs `VM.Backup` or
+  `Datastore.AllocateSpace`, neither read-only), so each guest's last backup comes from the logs.
+- **Updates** (§14e): each node's pending package updates (`/nodes/<n>/apt/update`, the list from the node's own
+  last apt check: reading it starts none), read with health. In PVEAuditor (`Sys.Audit`).
+- **Config history** (§14f): every guest's config (`/nodes/<n>/<qemu|lxc>/<vmid>/config`, read every cycle anyway)
+  is kept as *VM config* / *Container config*, the lines of `/etc/pve/…/<vmid>.conf` sorted. Proxmox already hides
+  `cipassword`.
+- **NIC MACs:** the network API has no MAC field. Rackward reads each NIC's MAC from its
+  systemd `enx<mac>` altname, which PVE 9.2 lists under `altnames`. A NIC without one has
+  no known MAC, and Rackward then identifies the host by its IP addresses instead.
+
+---
+
+## 3. UniFi Network
+
+**Rackward reads:** every UniFi device (model, ports, PoE, VLANs, LLDP neighbors, uplinks),
+every client and the switch port it's on, plus Protect / Access / Talk devices with
+their product names. For the IP addresses page (M16, §14b) it also reads the site's **networks**
+(`rest/networkconf`: subnets, VLAN IDs, DHCP ranges, VPN and WAN networks), **port profiles**
+(`rest/portconf`), **known clients** (`rest/user`, for DHCP reservations of clients that are offline) and
+**port forwards** (`rest/portforward`). For the Exposure page (M17, §14c) it reads the gateway's **UPnP setting**
+(`rest/setting`: only `upnp_enabled`) and lists its **VPN servers** from the networks (WireGuard / OpenVPN / L2TP
+server ports, site-to-site peers). For the floor plans' Wi-Fi coverage (M23) it keeps, from the same `stat/device` and
+`stat/sta` it already reads, each access point's **radios** (band, channel, width, transmit power, antenna gain, clients,
+channel use) and each wireless client's **AP, band, channel and signal** (how well the AP hears it). No new endpoint,
+no new permission. Passwords and keys in the network config and the settings are never kept: a View
+Only account doesn't get them, and the config history (§14f) masks any it finds.
+
+### Create read-only access
+UniFi OS console → *Admins & Users → Add Admin*:
+- **Restrict to local access only**, username `rackward`, strong password
+- Network role: **View Only** (no access to other apps is needed)
+- MFA **off** for this account (API logins can't answer MFA)
+
+Copy the password to `RACKWARD_UNIFI_PASSWORD`.
+
+### Verify
+```sh
+B=https://10.0.0.1
+umask 077; printf '{"username":"rackward","password":"%s"}' "$RACKWARD_UNIFI_PASSWORD" > /tmp/u.json
+curl -sk -c /tmp/uc -H 'content-type: application/json' -d @/tmp/u.json $B/api/auth/login -o /dev/null -w '%{http_code}\n'   # 200
+curl -sk -b /tmp/uc $B/proxy/network/api/self | grep -o '"is_super":[a-z]*'              # "is_super":false
+curl -sk -b /tmp/uc $B/proxy/network/api/stat/admin -o /dev/null -w '%{http_code}\n'     # 403 (admin-only)
+curl -sk -b /tmp/uc $B/proxy/network/api/s/default/stat/device | head -c 300; echo      # devices
+curl -sk -b /tmp/uc $B/proxy/network/api/s/default/stat/sta    | head -c 300; echo      # clients
+curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/networkconf | head -c 300; echo # networks + VLANs (M16)
+curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/portconf    | head -c 300; echo # port profiles (M16)
+curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/user -o /dev/null -w '%{http_code}\n'        # 200 (M16)
+curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/portforward | head -c 300; echo # forwards (M16)
+curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/setting | grep -o '"upnp_enabled":[a-z]*'      # UPnP (M17)
+rm /tmp/u.json /tmp/uc
+```
+**Read-only proof:** `is_super` must be `false` **and** `stat/admin` must return `403`.
+If `is_super` is `true`, the account is a super admin: set its Network role to **View Only**.
+Don't test with a write request. UniFi may answer a bad write with `400` (bad data) before
+checking permissions, which proves nothing.
+
+Self-hosted controller (not UniFi OS): log in with `POST https://<host>:8443/api/login`, and
+drop the `/proxy/network` prefix from every path.
+
+### Config
+
+**In the app (easiest):** Sources → **UniFi Network** → fill in the same values, **Test**, **Save**. The secret is stored
+encrypted and the source is read on the next scan, with no restart. **Or** in `config.yaml`:
+```yaml
+collectors:
+  unifi:
+    - name: unifi
+      enabled: true
+      url: "https://10.0.0.1"
+      flavor: unifi-os          # unifi-os | controller
+      site: default
+      username: rackward
+      password: ${RACKWARD_UNIFI_PASSWORD}
+      insecure: true
+```
+One entry covers every UniFi device that console manages.
+
+### Notes
+- The API reports **model codes** (`USPM24P`, `UAPA693`), not names. Rackward resolves them
+  automatically from Ubiquiti's public device catalog (decision 0003). Nothing to configure.
+- UniFi devices see each other via LLDP from both ends, so UniFi-to-UniFi cables are
+  identified with full confidence.
+- UniFi switches also answer SNMP (§9), but the UniFi collector already reads everything SNMP
+  would. Only enable it to try the SNMP collector.
+- **Networks and VLANs** (M16): each LAN network's subnet, VLAN and DHCP range, the VPN subnets and the WAN
+  (its address from the gateway's `wan1`/`wan2`; a WAN configured with nothing plugged in is left out) show on the
+  gateway's device page and the IP addresses page. A port's VLANs come from its own settings or its port profile:
+  the default network is VLAN 1 (untagged), "Allow all" tags every other VLAN network, "Block all" none, "Custom"
+  all but the excluded ones; the gateway's WAN port carries none. APs aren't read for VLANs.
+- **Leases:** UniFi doesn't give lease end times. A client that got its address by DHCP from the gateway (it has
+  `dhcpend_time`, which is a duration, not a time) is a lease; a fixed IP is a reservation. Clients with an
+  address and neither (a static address set on the device, or DHCP the gateway didn't see) show as *in pool* or
+  *static* by where the address is.
+- **UPnP** (M17): UniFi says whether UPnP is on but has no endpoint that lists the ports it opened; with UPnP on, the
+  Exposure page says so and that the mappings can't be listed.
+- If a `rest/*` call is refused, the rest is still read: no networks means no port VLANs and no named subnets;
+  no `rest/portforward` is listed on the device page as a missing part.
+- **Firmware updates** (§14e): each device's `upgradable` / `upgrade_to_firmware` from the device list it already
+  reads: the controller's own firmware check.
+- **Config history** (§14f): each device's settings (name, port overrides, LEDs, radios, SNMP, STP: the setting
+  fields of the device list) and the site's settings: `rest/networkconf`, `wlanconf`, `portconf`, `portforward`,
+  `firewallrule`, `firewallgroup`, `routing`, `dynamicdns`, `radiusprofile`, `setting` and
+  `v2/api/site/<site>/firewall-policies` (zone firewall, Network 9+), all GETs a View Only account may make. The
+  controller leaves secret fields (`x_passphrase` and the other `x_*`) out for a View Only account; they'd be masked
+  anyway. Firewall hit counters are left out.
+- **Logs** (§14a): the Network app's system log is read every minute with
+  `POST /proxy/network/v2/api/site/<site>/system-log/all`. It's a query (a time window and a page),
+  the one POST besides login/logout the collector may send, on its own session. A View Only account
+  can read it.
+
+---
+
+## 4. MikroTik — RouterOS
+
+> ⚠️ Not yet verified on a live device. Written from MikroTik documentation.
+> Verify it and update the table at the top.
+
+**Rackward reads:** identity, model + serial, interfaces, bonds, MAC table, LLDP neighbors,
+IP addresses, LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
+GET `/rest/system/identity`, `/system/resource`, `/system/routerboard`, `/interface`,
+`/interface/bonding`, `/interface/bridge/host`, `/interface/bridge`, `/interface/bridge/port`,
+`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, plus one
+read-only command per 802.3ad bond: `POST /rest/interface/bonding/monitor-slaves`
+`{"bond":"<name>","once":""}` (LACP partner data). Rackward's HTTP client refuses every
+other non-GET request.
+**RouterOS is optional.** Where the hardware can run either OS (CRS3xx dual-boots), RouterOS
+gives more data: LLDP (confirmed cables), HTTPS, a read-only user and SNMPv3. SwitchOS is
+fully supported (§5), so stay on it if RouterOS doesn't suit your network. Moving resets the
+switch's config, and RouterOS's L2 setup must be rebuilt correctly to keep hardware offload.
+
+### Create read-only access
+```routeros
+/user group add name=rackward-ro policy=read,api,rest-api
+/user add name=rackward group=rackward-ro password=<strong> address=10.0.0.5/32
+
+# HTTPS for REST (self-signed; use insecure: true, or ca_file with the exported CA)
+/certificate add name=rackward-ca common-name=rackward-ca key-usage=key-cert-sign,crl-sign
+/certificate sign rackward-ca
+/certificate add name=rest common-name=10.0.0.2 subject-alt-name=IP:10.0.0.2
+/certificate sign rest ca=rackward-ca
+/ip service set www-ssl certificate=rest disabled=no address=10.0.0.5/32
+
+# LLDP on every port
+/ip neighbor discovery-settings set discover-interface-list=all protocol=cdp,lldp,mndp
+```
+Copy the password to `RACKWARD_MIKROTIK_PASSWORD`.
+
+### Verify
+```sh
+umask 077; printf 'machine 10.0.0.2 login rackward password %s\n' "$RACKWARD_MIKROTIK_PASSWORD" > /tmp/mt.netrc
+R=https://10.0.0.2/rest; C="curl -sk --netrc-file /tmp/mt.netrc"
+$C $R/system/routerboard        # model + serial
+$C $R/interface                 # ports
+$C $R/interface/bridge/host     # MAC table
+$C $R/ip/neighbor               # LLDP neighbors
+$C $R/interface/bonding         # bonds
+$C $R/interface/bridge/vlan     # bridge VLANs: tagged / untagged ports (M16)
+$C $R/interface/bridge/port     # each port's PVID (M16)
+$C -X POST $R/interface/bonding/monitor-slaves \
+   -H 'content-type: application/json' -d '{"bond":"<bond>","once":""}'            # LACP partners
+$C -X POST $R/interface/ethernet/monitor \
+   -H 'content-type: application/json' -d '{"numbers":"sfp-sfpplus1","once":""}'   # SFP diagnostics (M4)
+rm /tmp/mt.netrc
+```
+**Read-only proof:** a change must be refused, e.g. `PATCH $R/system/identity` → 401/403.
+If `monitor-slaves` or `ethernet/monitor` is refused for the read-only group, record which
+policy it needs before granting anything extra. Without `monitor-slaves`, bonds to hosts
+without LLDP (e.g. a NAS) can't be linked.
+
+### Config
+
+**In the app (easiest):** Sources → **MikroTik RouterOS** → fill in the same values, **Test**, **Save**. The secret is stored
+encrypted and the source is read on the next scan, with no restart. **Or** in `config.yaml`:
+```yaml
+collectors:
+  mikrotik:
+    - name: sw-core-01
+      enabled: true
+      url: "https://10.0.0.2"
+      username: rackward
+      password: ${RACKWARD_MIKROTIK_PASSWORD}
+      insecure: true            # or ca_file: /etc/rackward/mikrotik-ca.pem
+```
+
+**VLANs (M16):** a bridge port's untagged VLAN is its `pvid` (none with `frame-types=admit-only-vlan-tagged`); its
+tagged VLANs are the `/interface/bridge/vlan` rows that list it in `current-tagged` (or `tagged`). A bond's VLANs show
+on its member ports too. On a bridge with `vlan-filtering=no`, every port passes every tag. Not verified on a live
+RouterOS bridge (synthetic fixtures).
+
+**Config history (M20, §14f):** RouterOS's REST API has no GET export (`/export` is a command, a POST), so the
+configuration is built from GETs of its menus (identity, clock, NTP, logging, user groups, interfaces, Ethernet,
+bridge / ports / VLANs, bonding, VLAN, WireGuard and peers, interface lists, IP addresses, pools, DHCP server /
+networks / leases, DHCP client, DNS and static DNS, routes, firewall filter / NAT / mangle, IP services, IPv6
+addresses and filter, SNMP and communities, RoMON) and rendered like `/export`: static items only, counters and state
+left out. The `read,api,rest-api` group has no `sensitive` policy, so RouterOS sends no secrets; an SNMP community's
+name is masked anyway. A menu of a package that isn't installed is left out.
+
+**Updates (M19, §14e):** `GET /rest/system/package/update` returns the result of the last *Check for updates* (run it
+in WinBox or `/system package update check-for-updates`, or turn on *Auto check*: Rackward never starts one), and
+`/system/routerboard` says when RouterBOOT firmware is waiting to be installed. Both need only the `read` policy.
+
+### Moving a CRS3xx from SwitchOS to RouterOS
+The switch boots with a different config. **Everything behind it is offline until RouterOS is
+configured**, so do this in a maintenance window.
+1. Screenshot every SwitchOS tab (Link, VLAN, VLANs, LAG, Forwarding, System).
+2. Have out-of-band access: the management port cabled to a laptop, ideally the serial console too.
+3. Switch OS using MikroTik's dual-boot procedure in the CRS3xx manual (check the exact steps
+   for your SwOS version). To return later: `/system routerboard settings set boot-os=swos`.
+4. Rebuild L2 so the switch chip still forwards in hardware:
+   ```routeros
+   /interface bonding add name=bond-srv1 mode=802.3ad transmit-hash-policy=layer-3-and-4 \
+       slaves=sfp-sfpplusX,sfp-sfpplusY
+   /interface bridge add name=bridge vlan-filtering=no
+   /interface bridge port add bridge=bridge interface=bond-srv1
+   /interface bridge port add bridge=bridge interface=sfp-sfpplusN    # each port in use
+   # recreate VLANs (/interface bridge vlan …), then in Safe Mode (Ctrl-X):
+   # /interface bridge set bridge vlan-filtering=yes
+   /interface bridge port print      # every port should show "H" (hardware offload)
+   ```
+5. Upgrade to current RouterOS v7 stable, then follow the steps above.
+
+---
+
+## 5. MikroTik — SwitchOS
+
+**Rackward reads** (web UI data files, HTTP digest auth, GET only): model, serial, version,
+port link/speed, the MAC table (which MAC is on which port and VLAN), LAG membership and
+each LAG port's LACP partner, SFP module info, and each port's VLANs (M16). Files: `sys.b`, `link.b`, `!dhost.b`,
+`lacp.b`, `sfp.b`, `fwd.b`, `vlan.b`.
+**SwitchOS limits:** no API, no HTTPS, **no LLDP**, one admin account. Cables on a SwitchOS
+switch are inferred from MAC tables and LACP rather than confirmed by LLDP. See §4 for moving
+to RouterOS (optional).
+
+### Secure it first
+SwitchOS ships with a **blank admin password**. Check yours:
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' --digest -u 'admin:' http://10.0.0.2/link.b   # 401 = good, 200 = BLANK
+```
+In the web UI, **System** tab:
+- set a strong password, then copy it to `RACKWARD_SWOS_PASSWORD`
+- **Allow From**: restrict to the Rackward host and your admin workstation. Plain HTTP is
+  the only option, so this is the main protection.
+
+### Verify
+```sh
+umask 077; printf 'machine 10.0.0.2 login admin password %s\n' "$RACKWARD_SWOS_PASSWORD" > /tmp/sw.netrc
+C="curl -s --digest --netrc-file /tmp/sw.netrc"
+$C http://10.0.0.2/sys.b      | head -c 200; echo    # model, serial, version
+$C http://10.0.0.2/link.b     | head -c 200; echo    # ports
+$C 'http://10.0.0.2/!dhost.b' | head -c 200; echo    # MAC table
+$C http://10.0.0.2/lacp.b     | head -c 200; echo    # LAG groups + LACP partner MACs
+$C http://10.0.0.2/sfp.b      | head -c 200; echo    # SFP modules
+$C http://10.0.0.2/fwd.b      | head -c 200; echo    # per-port VLAN mode, receive filter, default VLAN (M16)
+$C http://10.0.0.2/vlan.b     | head -c 200; echo    # the VLAN table ([] when it's empty) (M16)
+rm /tmp/sw.netrc
+```
+The output looks like `{en:0x0001ffff,spd:[0x07,…]}`. It's not JSON, and that's expected
+(format: `internal/collector/swos/README.md`). A `303` means a wrong file name.
+
+### Config
+
+**In the app (easiest):** Sources → **MikroTik SwitchOS** → fill in the same values, **Test**, **Save**. The secret is stored
+encrypted and the source is read on the next scan, with no restart. **Or** in `config.yaml`:
+```yaml
+collectors:
+  swos:
+    - name: sw-core-01
+      enabled: true
+      url: "http://10.0.0.2"
+      username: admin
+      password: ${RACKWARD_SWOS_PASSWORD}
+```
+Rackward logs a warning at startup that SwitchOS is plain HTTP. That's expected.
+For a dual-boot switch, keep a `mikrotik` *and* a `swos` entry and enable the one matching
+the running OS.
+
+### Notes
+- Port names in SwitchOS are free-text labels and go stale. Rackward never uses them to
+  decide what's connected. It names the ports `Port1`…`PortN` by position and shows the
+  label next to the name: `Port16 (UpLink)`.
+- No LLDP means cables on this switch are inferred: from MAC tables on both sides
+  (switch-to-switch), a port that holds exactly one known device, or a LAG's LACP partner
+  (bond-level).
+- **VLANs (M16):** from the VLAN tab (`fwd.b`) and the VLANs table (`vlan.b`): the untagged VLAN is the port's
+  *Default VLAN ID*; tagged are the table's VLANs the port is a member of; a port in VLAN mode *disabled* or
+  *optional* also passes every other tag (shown as "passes every tag"). *VLAN Receive: only tagged* means no
+  untagged VLAN, *only untagged* nothing tagged. Verified on SwOS 2.18 with an empty VLAN table (every port
+  optional, VLAN 1); the table's format (`vid`, `mbr`) is MikroTik's documented one.
+- **Config history** (§14f): `GET /backup.swb`, the file *System › Backup* downloads, read every cycle (~2 KB). It
+  holds the **admin password** and the **SNMP community**: both are masked the moment it's read, before anything
+  keeps it. It's kept as text, one setting per line (`nm Port5 = 'nas'`, `en = ports 1-16`).
+- SNMP (M8, §9): SwitchOS 2.18 answers **v1 and v2c** (no v3), with the community set on its
+  SNMP tab (default `public`). Over SNMP it gives ports, link/speed, the MAC table, model and
+  serial, but no LACP: a LAG shows as one bond-level link from a `BridgePort<n>`, its member ports
+  unknown. Keep the swos collector for member ports and LACP partners; SNMP is the fallback.
+
+---
+
+## 5a. OpenWrt
+
+**Rackward reads** (OpenWrt 21.02 or newer with LuCI), every cycle, over ubus (rpcd's JSON-RPC at `/ubus`, the
+endpoint LuCI uses): the router (`system board`), its interfaces and their state (`network.interface dump`,
+`network.device status`), the network, firewall and DHCP config (`uci get`: VLANs, which zone is WAN, port
+forwards, DHCP pools, reservations, WireGuard peers' names), DHCP leases and host names (`luci-rpc`), the ARP
+table (`/proc/net/arp`), WireGuard's live state (`luci.wireguard`, when luci-proto-wireguard is installed) and, for
+the Exposure page (M17, §14c), UPnP: miniupnpd's config (`uci get upnpd`) and the ports devices opened
+(`luci.upnp get_status`, when luci-app-upnp is installed; without miniupnpd neither exists and UPnP isn't listed).
+A WireGuard interface with a `listen_port` is listed as a VPN server.
+Every request is a `POST /ubus` (ubus over JSON-RPC is always a POST): Rackward sends `session login` and only the
+calls listed in the ACL below, and refuses anything else before it leaves the process. The network config holds
+WireGuard private keys and PPPoE passwords: they're masked as the answer arrives (the config history, §14f, keeps
+the settings, never the secrets), so they're never kept, stored or logged.
+
+### Create read-only access
+On the router as root (SSH), once:
+```sh
+cat > /usr/share/rpcd/acl.d/rackward.json <<'ACL'
+{
+  "rackward-read": {
+    "description": "Rackward: read-only",
+    "read": {
+      "ubus": {
+        "system": ["board"],
+        "network.interface": ["dump"],
+        "network.device": ["status"],
+        "uci": ["get"],
+        "luci-rpc": ["getDHCPLeases", "getHostHints"],
+        "luci.wireguard": ["getWgInstances"],
+        "luci.upnp": ["get_status"],
+        "file": ["read"]
+      },
+      "uci": ["network", "firewall", "dhcp", "upnpd", "system", "wireless", "dropbear", "uhttpd"],
+      "file": { "/proc/net/arp": ["read"] }
+    }
+  }
+}
+ACL
+uci add rpcd login
+uci set rpcd.@login[-1].username='rackward'
+uci set rpcd.@login[-1].password="$(uhttpd -m 'a-long-password')"
+uci add_list rpcd.@login[-1].read='rackward-read'
+uci commit rpcd
+/etc/init.d/rpcd restart
+```
+The login has a `read` list and no `write` list, so rpcd refuses every call that changes something, whatever is
+sent. `uhttpd -m` stores the password as a hash. `system`, `wireless`, `dropbear` and `uhttpd` are read for the
+config history only (§14f; added in M20: an older ACL without them still works, those packages are just left out of
+the config). `rpcd` is deliberately not in the list: it holds this login's password hash.
+
+If Rackward reaches the router from its **WAN side** (a router VM, or Rackward on the upstream network), OpenWrt's
+firewall drops it by default. Allow only the Rackward host to the web port:
+```sh
+uci add firewall rule
+uci set firewall.@rule[-1].name='rackward-read'
+uci set firewall.@rule[-1].src='wan'
+uci set firewall.@rule[-1].src_ip='<rackward-ip>'
+uci set firewall.@rule[-1].proto='tcp'
+uci set firewall.@rule[-1].dest_port='80 443'
+uci set firewall.@rule[-1].target='ACCEPT'
+uci commit firewall
+service firewall restart
+```
+
+### Verify
+```sh
+R=http://10.0.0.1/ubus
+SID=$(curl -s $R -d '{"jsonrpc":"2.0","id":1,"method":"call","params":["00000000000000000000000000000000","session","login",{"username":"rackward","password":"a-long-password"}]}' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"][1]["ubus_rpc_session"])')
+curl -s $R -d '{"jsonrpc":"2.0","id":1,"method":"call","params":["'$SID'","system","board",{}]}'
+```
+**Read-only proof:** a write is refused with `[6]` (permission denied):
+```sh
+curl -s $R -d '{"jsonrpc":"2.0","id":1,"method":"call","params":["'$SID'","uci","set",{"config":"system","section":"@system[0]","values":{"hostname":"x"}}]}'
+# → {"jsonrpc":"2.0","id":1,"result":[6]}
+```
+Rackward also checks the login's ACLs when it logs in and warns if any group can write.
+
+### Config
+```yaml
+collectors:
+  openwrt:
+    - name: openwrt
+      enabled: true
+      url: "http://10.0.0.1"          # https:// with luci-ssl; then insecure: true for its self-signed certificate
+      username: rackward
+      password: ${RACKWARD_OPENWRT_PASSWORD}
+```
+**In the app:** Sources → **OpenWrt** → address, user, password, **Test**, **Save**.
+
+### Notes
+- **The router is a device** of kind router, with its ports, bridges and VLAN interfaces and their addresses. A
+  router running in a VM merges with that VM (by MAC), so the Proxmox guest *is* the router.
+- **The ARP table feeds correlation:** each host the router sees becomes an observed record that merges with the
+  device or guest that has its MAC (a known device gains its address on that network); unknown ones are clients,
+  named from DHCP when the router knows the name.
+- **WAN:** a network in a masquerading zone (or named `wan*`) is the WAN, except one on a `tun` / `tap` device (an
+  OpenVPN tunnel: listed as a VPN, up when the device is). Its state is a **gateway** health item
+  (up / down → `health_degraded` → one alert, one recovery). The WAN address is shown as public, private (double
+  NAT: the router sits behind another one) or CGNAT, from the address itself; nothing on the internet is asked.
+- **VPN tunnels are watched:** each tunnel interface (WireGuard, OpenVPN, or one on a `tun` / `tap` device) is a
+  health item. It raises `health_degraded` when it is **down**, and when it is up but **nothing comes back**: bytes go
+  in and none arrive for a cycle (OpenVPN with `persist-tun` keeps the device after losing the server). `health_ok`
+  when it recovers. Seen within one collector cycle for a dropped tunnel, two for a silent one. A tunnel that carries
+  no traffic at all can't be judged, and an interface set not to start (`auto '0'`) isn't watched. OpenWrt only.
+- **Networks and VLANs** come from the interfaces' running state and the network config (802.1q devices and DSA
+  bridge VLANs). **Port forwards** are the firewall's DNAT redirects, each tied to the device and checked service
+  it reaches. **DHCP:** pools from the config, leases with their device, reservations marked.
+- **WireGuard** peers with their last handshake (connected = a handshake in the last 3 minutes) when
+  luci-proto-wireguard is installed; without it, the configured peers without state.
+- **LLDP:** Rackward doesn't read the router's own LLDP table. Install `lldpd` on the router and its neighbours'
+  LLDP tables (UniFi, RouterOS, SNMP switches) name it, so its cables are found at confidence 100/80.
+
+## 5b. OPNsense
+
+> ⚠️ Not yet verified on a live firewall. Written from OPNsense's API documentation (synthetic fixtures).
+
+**Rackward reads** (OPNsense 24.1 or newer), every cycle, **GET requests only** with an API key + secret: system
+information, interfaces (`interfaces/overview/export`), VLANs, gateway status (`routes/gateway/status`), the ARP
+table, DHCP leases (Dnsmasq, Kea or ISC, whichever answers), port forwards (`firewall/d_nat`, **26.1+**: older
+releases have no API for them), WireGuard (`wireguard/service/show`) and OpenVPN sessions. OPNsense makes every
+change through POST, which the shared HTTP client refuses before it leaves the process.
+
+### Create read-only access
+1. *System › Access › Groups › Add*: name `rackward`. Assigned privileges, only: **Dashboard (all)**, **Status:
+   Interfaces**, **Status: Gateways**, **Interfaces: Other Types: VLAN**, **Diagnostics: ARP Table**, **Status: DHCP
+   leases** (or *Services: Dnsmasq DNS/DHCP* / *Kea DHCP: Leases*, whichever serves DHCP), **Firewall: NAT: Port
+   Forward**, **VPN: WireGuard**, **Status: OpenVPN**.
+2. *System › Access › Users › Add*: `rackward`, a long random password, member of `rackward` only.
+3. Edit the user › *API keys* › **+**: a file with the key and secret downloads (shown once). Put them in
+   `RACKWARD_OPNSENSE_KEY` / `RACKWARD_OPNSENSE_SECRET`.
+
+### Verify
+```sh
+curl -sk -u "$RACKWARD_OPNSENSE_KEY:$RACKWARD_OPNSENSE_SECRET" https://10.0.0.1/api/routes/gateway/status
+```
+**Read-only proof:** the user's group holds only the pages above; a page outside them answers 403. A part Rackward
+can't read is listed on the source with the privilege it needs (*"forwards: not allowed (give the user Firewall:
+NAT: Port Forward)"*); the rest still works.
+
+### Config
+```yaml
+collectors:
+  opnsense:
+    - name: opnsense
+      enabled: true
+      url: "https://10.0.0.1"
+      api_key: ${RACKWARD_OPNSENSE_KEY}
+      api_secret: ${RACKWARD_OPNSENSE_SECRET}
+      insecure: true                  # the default self-signed certificate
+```
+**In the app:** Sources → **OPNsense** → address, key, secret, **Test**, **Save**.
+
+### Notes
+- Each gateway dpinger monitors is a **gateway** health item: online → ok, packet loss / high latency → warning,
+  down → degraded (one alert, one recovery). Everything else as for OpenWrt (§5a notes): the router as a device,
+  ARP feeding correlation, the WAN address kind, forwards tied to what they reach. `os-lldpd` makes it visible to
+  its neighbours' LLDP.
+- **Config history (optional, §14f):** config.xml (`GET /api/core/backup/download/this`) needs the privilege
+  **Diagnostics: Configuration History**. That page can also *revert* the configuration, so it isn't a read-only
+  privilege, and it isn't in the steps above: add it only if you want OPNsense's config versions in Rackward and
+  accept that. Rackward still only sends GETs; passwords, API keys and secrets, certificate private keys, OpenVPN
+  static keys, TOTP seeds and PSKs are masked before anything is kept. Without it nothing is listed as missing.
+
+## 5c. pfSense
+
+> ⚠️ Not yet verified on a live firewall. Written from the REST API package's v2 documentation (synthetic fixtures).
+
+**Rackward reads** (pfSense CE 2.7+ or Plus, with the **REST API package v2**; pfSense has no API of its own),
+every cycle, **GET requests only** with an API key: version and hostname, interface status, VLANs, gateway status,
+the ARP table, DHCP leases, port forwards, WireGuard peers (as configured: the package doesn't report their state)
+and OpenVPN servers with their clients.
+
+### Create read-only access
+1. Install the package from its GitHub releases (`pkg-static add <release URL for your version>`), then *System ›
+   REST API › Settings*: enabled, authentication methods include **API Key**.
+2. *System › User Manager › Add*: `rackward`, a long random password. Privileges, only these `-get` ones:
+   `api-v2-system-version-get`, `api-v2-system-hostname-get`, `api-v2-status-interfaces-get`,
+   `api-v2-interface-vlans-get`, `api-v2-status-gateways-get`, `api-v2-diagnostics-arp_table-get`,
+   `api-v2-status-dhcp_server-leases-get`, `api-v2-firewall-nat-port_forwards-get`,
+   `api-v2-vpn-wireguard-peers-get`, `api-v2-status-openvpn-servers-get`. No WebCfg pages.
+3. *System › REST API › Keys › Add* for `rackward`; copy the key (shown once) to `RACKWARD_PFSENSE_KEY`.
+
+### Verify
+```sh
+curl -sk -H "X-API-Key: $RACKWARD_PFSENSE_KEY" https://10.0.0.1/api/v2/status/gateways
+```
+**Read-only proof:** every privilege above is a `-get` one, so the key can read those endpoints and nothing else
+(a POST answers 403).
+
+### Config
+```yaml
+collectors:
+  pfsense:
+    - name: pfsense
+      enabled: true
+      url: "https://10.0.0.1"
+      api_key: ${RACKWARD_PFSENSE_KEY}
+      insecure: true
+```
+**In the app:** Sources → **pfSense** → address and key, **Test**, **Save**.
+
+### Notes
+- As for OPNsense (§5b notes); WireGuard peers are listed without a connected / last-handshake state.
+- **No config history** (§14f): the REST API package has no way to read config.xml, and the backup page is a form
+  POST with a web session. Use pfSense's own *AutoConfigBackup* or a scheduled `scp` of `/cf/conf/config.xml`.
+
+---
+
+## 5d. DNS and DHCP servers (Pi-hole, AdGuard Home, Technitium, Kea)
+
+> ⚠️ Not yet verified on a live server (the lab's DNS and DHCP are the UniFi gateway's). Written from each
+> server's API documentation, tested on synthetic fixtures and end to end against a fake Pi-hole (decision 0030).
+
+**What you get**, whichever server you add:
+- **Real names for your devices.** A DHCP reservation's name, a local DNS record (`nas.lan → 10.0.0.20`), or a
+  client you named in AdGuard names the device with that MAC or address, unless the device reports its own name
+  (Proxmox, a switch) or you named it by hand. A lease's hostname names a device that has nothing better. Names
+  never make a device of their own: a stale record names nothing. Several names on one address (a reverse proxy's
+  services) don't rename that address's device.
+- **The server is checked**: its DNS port (53, TCP) and its web UI, on bare metal too. A stopped server is **one
+  alert** (its ports group under it), and one recovery.
+- **Blocking** (Pi-hole, AdGuard, Technitium): turned off is a *warning* (a notice, `health_warning`), with when it
+  comes back on if it's a timed pause; on again is `health_ok`.
+- **On its device page**: upstreams, local records (each linked to the device it points at), DHCP pools with how
+  much is in use, leases and reservations (each linked to its device).
+
+The server itself merges with the guest or device that has the address in its URL.
+
+### Pi-hole (v6)
+Pi-hole 5 isn't supported (no REST API): update first. Pi-hole has no read-only login. Create an **app password**:
+*Settings › Web interface / API* (expert mode) › **Configure app password** › copy it (shown once) to
+`RACKWARD_PIHOLE_PASSWORD`. Rackward logs in once (`POST /api/auth`, the only non-GET request it sends), keeps the
+session, and otherwise sends GET requests only: `/api/info/version`, `/api/info/host`, `/api/config/dns`,
+`/api/config/dhcp`, `/api/dhcp/leases`, `/api/dns/blocking`. A Pi-hole without a password needs none.
+```sh
+curl -s -X POST http://10.0.0.5/api/auth -d '{"password":"<app password>"}'    # → "valid": true and a sid
+```
+
+### AdGuard Home
+AdGuard Home has no read-only user. Use its login, or add a second user to `users:` in `AdGuardHome.yaml` (a bcrypt
+password: `htpasswd -B -n -b rackward '<password>'`) and restart it. Rackward sends GET requests only (every change
+in AdGuard's API is a POST): `/control/status`, `/control/dns_info`, `/control/rewrite/list`, `/control/dhcp/status`,
+`/control/clients`. If its web UI answers but its DNS server isn't running, the server shows *degraded*.
+```sh
+curl -s -u rackward:'<password>' http://10.0.0.6:3000/control/status
+```
+
+### Technitium DNS Server
+1. *Administration › Groups › Add* `rackward`: permission **View** only, on Dashboard, Zones, Settings, DHCP Server.
+2. *Administration › Users › Add* `rackward` (a long random password), member of that group only.
+3. *Administration › Sessions › Create Token* for `rackward`; copy it (shown once) to `RACKWARD_TECHNITIUM_TOKEN`.
+
+The group can only view, so Technitium refuses any change. Rackward sends GET requests only: settings, the zone
+list, the records of your own primary zones (not reverse or built-in ones; up to 20), DHCP scopes and leases. The
+token goes in the query string, as Technitium's API expects; Rackward never logs a URL.
+```sh
+curl -s "http://10.0.0.7:5380/api/settings/get?token=$RACKWARD_TECHNITIUM_TOKEN" | head -c 200
+```
+
+### Kea (DHCPv4)
+Rackward reads Kea through its **Control Agent** (`kea-ctrl-agent`). Make it listen where Rackward can reach it
+(`http-host` in `kea-ctrl-agent.conf`; 127.0.0.1 by default), firewall its port (8000) to the Rackward host, and
+turn on basic auth (`"authentication": {"type": "basic", "clients": [{"user": "rackward", "password": "…"}]}`).
+For leases, load the `lease_cmds` hook in `kea-dhcp4.conf` (`libdhcp_lease_cmds.so`); without it Rackward reads
+subnets, pools and reservations only and says so. Every command is a POST; Rackward sends only `config-get` and
+`lease4-get-all`, refuses any other before it's sent, and keeps only subnets, pools and reservations from the
+config (the lease database's password in it is dropped as it arrives). If the agent answers but `kea-dhcp4`
+doesn't, the server shows *degraded* (one alert).
+```sh
+curl -s -u rackward:'<password>' -H 'Content-Type: application/json' \
+  -d '{"command":"config-get","service":["dhcp4"]}' http://10.0.0.8:8000/ | head -c 200
+```
+
+### Config
+```yaml
+collectors:
+  pihole:
+    - name: pihole
+      enabled: true
+      url: "http://10.0.0.5"
+      password: ${RACKWARD_PIHOLE_PASSWORD}     # an app password; omit if it has none
+  adguard:
+    - name: adguard
+      enabled: true
+      url: "http://10.0.0.6:3000"
+      username: rackward
+      password: ${RACKWARD_ADGUARD_PASSWORD}
+  technitium:
+    - name: technitium
+      enabled: true
+      url: "http://10.0.0.7:5380"
+      token: ${RACKWARD_TECHNITIUM_TOKEN}
+  kea:
+    - name: kea
+      enabled: true
+      url: "http://10.0.0.8:8000"               # the Control Agent
+      username: rackward                        # only with basic auth on
+      password: ${RACKWARD_KEA_PASSWORD}
+```
+**In the app:** Sources → **Pi-hole** / **AdGuard Home** / **Technitium DNS** / **Kea DHCP**, **Test**, **Save**.
+
+---
+
+## 6. TrueNAS
+
+**Rackward reads:** system info, NICs and bonds and the installed apps (every cycle); pools incl. the boot
+pool, disks, temperatures, scrub/resilver state and SMART/temperature alerts (every `schedule.health`). Methods
+sent: `auth.login_with_api_key`, `auth.me` (once, to warn if the key's user can do more than read),
+`system.info`, `interface.query`, `app.query`, `pool.query`, `boot.get_state`, `disk.query`, `disk.temperatures`,
+`alert.list`, plus the backup and update calls under *Notes*. Any other method is refused inside Rackward before
+it's sent.
+TrueNAS 25.10 has no SMART API any more: a disk's health comes from its state in its pool (ONLINE,
+OFFLINE, FAULTED, REMOVED…), its read/write/checksum error counters, and TrueNAS's own SMART and
+temperature alerts.
+
+### Create read-only access
+*Credentials → Users → Add*: username `rackward`, role **Read-only Administrator**, no shell.
+Then *API Keys → Add*, bound to `rackward`. Copy the key to `RACKWARD_TRUENAS_API_KEY`.
+
+### Verify
+TrueNAS 25.x serves its API as **JSON-RPC over WebSocket**. **Don't test with the old REST
+API:** on 25.10 every authenticated REST call returns `403`, even with a valid key
+(decision 0005). Anonymous check of what's served:
+```sh
+curl -sk https://10.0.0.20/api/versions      # e.g. ["v25.04.0", …, "v25.10.2"]
+```
+Key + role check (Python standard library only; prints roles, never the key):
+```python
+# save as truenas_check.py, run:  python3 truenas_check.py 10.0.0.20
+import base64, json, os, socket, ssl, struct, sys
+host = sys.argv[1]
+ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+s = ctx.wrap_socket(socket.create_connection((host, 443), timeout=15), server_hostname=host)
+s.sendall((f"GET /api/current HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+           f"Sec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+buf = b""
+while b"\r\n\r\n" not in buf: buf += s.recv(1)
+def rx(n):
+    b = b""
+    while len(b) < n: b += s.recv(n - len(b))
+    return b
+def frame():                      # one complete message (joins fragments, skips control frames)
+    msg = b""
+    while True:
+        h = rx(2); fin, op, ln = h[0] & 0x80, h[0] & 0x0F, h[1] & 0x7F
+        ln = struct.unpack(">H", rx(2))[0] if ln == 126 else struct.unpack(">Q", rx(8))[0] if ln == 127 else ln
+        data = rx(ln)
+        if op >= 8: continue           # ping/pong/close control frames
+        msg += data
+        if fin: return json.loads(msg)
+def call(i, method, *params):
+    data = json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": list(params)}).encode()
+    mask, n = os.urandom(4), len(data)
+    hdr = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0xFE]) + struct.pack(">H", n))
+    s.sendall(hdr + mask + bytes(b ^ mask[k % 4] for k, b in enumerate(data)))
+    while True:
+        msg = frame()
+        if msg.get("id") == i: return msg.get("result"), msg.get("error")
+print("login:", call(1, "auth.login_with_api_key", os.environ["RACKWARD_TRUENAS_API_KEY"])[0])
+me, _ = call(2, "auth.me")
+roles = me["privilege"]["roles"]; roles = roles.get("$set", roles) if isinstance(roles, dict) else roles
+print("user:", me["pw_name"], "| non-read roles:", [r for r in roles if not (r.endswith("_READ") or r == "READONLY_ADMIN")] or "none ✓")
+print("version:", call(3, "system.info")[0]["version"])
+```
+**Read-only proof:** `non-read roles: none ✓`.
+
+### Config
+```yaml
+collectors:
+  truenas:
+    - name: nas-01
+      enabled: true
+      url: "https://10.0.0.20"
+      api_key: ${RACKWARD_TRUENAS_API_KEY}
+      api: jsonrpc
+      insecure: true
+```
+**In the app:** Sources → **TrueNAS** → address + API key, **Test**, **Save** (the key is stored encrypted).
+
+### Notes
+- **API version:** Rackward reads `/api/versions` (anonymous) and connects to the newest version
+  it was checked against (`v25.10.2` … `v25.04.0`), so an upgrade can't change response shapes
+  under it. If none is served it uses the newest one and logs a warning.
+- **TrueNAS older than 25.04** (REST only) isn't supported: `api: rest` is a config error.
+- **Names:** once TrueNAS is a source, the NAS shows on the map under its own hostname (System →
+  General → Hostname), not a controller's client alias.
+- **Logs** (§14a): `audit.query` (in the Read-only Administrator role), one call per audit database
+  (25.10 refuses more than one per call): MIDDLEWARE (web/API sign-ins, failed ones, sign-outs, settings
+  changed), SUDO, and SMB sign-ins (file access is left out: far too chatty). Entries by the API key's
+  own user are filtered out, so Rackward's logins every cycle don't fill the log. Use a dedicated user
+  for Rackward's key.
+- **Backups** (§14d): `replication.query`, `cloudsync.query`, `rsynctask.query`,
+  `pool.snapshottask.query` and `pool.dataset.query` (names only), read with health. All in the
+  Read-only Administrator role.
+- **Updates** (§14e): `update.status`, the result of the NAS's own last update check (TrueNAS 25.04 and
+  later), read with health. Read-only Administrator role; nothing is downloaded or applied.
+- **Apps** (`app.query`, every cycle; in the Read-only Administrator role): each installed app appears under the
+  NAS, like a guest, with whether it runs, the TCP ports it publishes (checked, and on the start page), a health
+  item (degraded when it or one of its containers crashed), and, with the update call above, its version and
+  whether TrueNAS offers a newer one. Rackward asks with `retrieve_config: false`: an app's settings, which hold
+  its passwords, are never requested or stored. Containers started some other way (not listed on the *Apps*
+  screen) aren't in this answer; §8 reads those.
+  - Check what Rackward will see: the TrueNAS *Apps* screen lists the same apps.
+
+---
+
+## 6a. Unraid
+
+**Rackward reads** (Unraid 7.2 or newer, where the API is built in; on 6.12–7.1 install the **Unraid Connect**
+plugin, which brings the same API): the server, its NICs and addresses, Docker containers (with the ports they
+publish and their WebUI address) and VMs every cycle; the array, its disks, cache pools, shares and parity-check
+history every `schedule.health`. It sends only GraphQL **queries** (no mutations) to `POST /graphql`: the request
+is a POST because GraphQL is, and any document other than a query is refused inside Rackward before it's sent.
+
+### Create read-only access
+*Settings › Management Access › API Keys › Create*: name `rackward`, role **Viewer** ("read-only access to all
+resources"), no extra permissions. Copy the key to `RACKWARD_UNRAID_API_KEY`.
+
+### Verify
+```sh
+curl -sk https://10.0.0.21/graphql -H "x-api-key: $RACKWARD_UNRAID_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"query":"query { me { name roles } info { os { hostname } versions { core { unraid } } } }"}'
+```
+**Read-only proof:** `"roles":["VIEWER"]`. Rackward checks this once and logs a warning if the key has another role.
+
+### Config
+```yaml
+collectors:
+  unraid:
+    - name: tower
+      enabled: true
+      url: "https://10.0.0.21"
+      api_key: ${RACKWARD_UNRAID_API_KEY}
+      insecure: true            # Unraid's self-signed certificate; or use its myunraid.net name, or http:// on the LAN
+```
+**In the app:** Sources → **Unraid** → address + API key, **Test**, **Save**.
+
+### Notes
+- **Health:** the array is a pool item (started or not, how full, the last parity check and its errors, the shares
+  in its details); each assigned disk is a disk item under its slot name (`parity`, `disk1`, `cache`) with its
+  state (a disabled, missing or wrong disk is *degraded*), error count and temperature (none while spun down);
+  each cache pool is a pool item graded on how full it is. Disks outside the array show as *unassigned*. The
+  USB flash Unraid boots from is left out. Unraid's API gives SMART only as OK / unknown.
+- **Containers:** each one is a guest of the server. One on a custom network named after a host interface
+  (`br0`, `eth0`, `bond0`, `br0.10`: macvlan/ipvlan) has its own address and MAC. The others share the server's
+  address: their service checks use the server's address **at the ports they publish only** (decision 0026).
+- **Older Unraid API versions** that lack a field Rackward asks for: it retries without that field (for example
+  without the container WebUI address), and lists what it couldn't read as a warning on the source.
+
+---
+
+## 6b. Synology
+
+**Rackward reads** (DSM 7): the system and its NICs, the packages you installed, Container Manager containers
+and Virtual Machine Manager guests every cycle; disks, storage pools, volumes and Hyper Backup tasks every
+`schedule.health`. One session per cycle: a login (`SYNO.API.Auth`, the only POST, password in the body), then
+these reads only, then a logout: `SYNO.API.Info query`, `SYNO.DSM.Info getinfo`, `SYNO.DSM.Network list`,
+`SYNO.Core.Package list`, `SYNO.Docker.Container list`, `SYNO.Virtualization.Guest list`,
+`SYNO.Storage.CGI.Storage load_info`, `SYNO.Backup.Task list` / `status`. Any other API or method is refused
+inside Rackward before it's sent.
+
+### Create access
+DSM has **no read-only administrator**: disks, pools and volumes (`SYNO.Storage.CGI.Storage`) answer only a
+user in the *administrators* group. Make a dedicated user that can't do anything else:
+1. *Control Panel › User & Group › Create*: name `rackward`, a long random password.
+2. *User Groups*: **administrators** (without it Rackward reads the system, NICs, packages and what else DSM
+   allows, and lists the rest as "not read").
+3. *Assign shared folders permissions*: **No access** on every folder.
+4. *Assign application permissions*: **Deny** every application.
+5. If 2-step verification is enforced (*Control Panel › Security › Account*), exempt this user; Rackward can't
+   answer a one-time code.
+
+Put the password in `RACKWARD_SYNOLOGY_PASSWORD`.
+
+### Verify
+```sh
+NAS=https://10.0.0.22:5001
+curl -sk "$NAS/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth,SYNO.Storage.CGI.Storage"
+SID=$(curl -sk "$NAS/webapi/entry.cgi" -d api=SYNO.API.Auth -d version=6 -d method=login -d account=rackward \
+  --data-urlencode "passwd=$RACKWARD_SYNOLOGY_PASSWORD" -d session=Rackward -d format=sid \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["sid"])')
+curl -sk "$NAS/webapi/entry.cgi?api=SYNO.Storage.CGI.Storage&version=1&method=load_info&_sid=$SID" | head -c 300; echo
+curl -sk "$NAS/webapi/entry.cgi?api=SYNO.API.Auth&version=6&method=logout&session=Rackward&_sid=$SID"
+```
+`{"error":{"code":105},"success":false}` on the storage call: the user isn't in *administrators*.
+
+### Config
+```yaml
+collectors:
+  synology:
+    - name: nas-02
+      enabled: true
+      url: "https://10.0.0.22:5001"
+      username: rackward
+      password: ${RACKWARD_SYNOLOGY_PASSWORD}
+      insecure: true            # DSM's self-signed certificate
+```
+**In the app:** Sources → **Synology** → address, user and password, **Test**, **Save**.
+
+### Notes
+- **Health:** each storage pool is a pool item (its RAID type, failed drives, a repair in progress), each volume a
+  storage item graded on how full it is, each drive a disk item (DSM's status and SMART verdict, bad sectors and
+  endurance over DSM's limits, uncorrectable errors, endurance left, temperature). Each Hyper Backup task is a
+  backup item: its last result, and its last good run against `health.backup_max_age`; it is a job on the Backups page too (§14d). Hyper Backup's times have
+  no time zone: they're read in the Rackward host's zone.
+- **Apps and containers:** installed packages are *apps* of the NAS (DSM's own built-in packages are left out);
+  Container Manager containers are guests; their published TCP ports are checked on the NAS's address (§6a's
+  rule).
+- A health read that fails for a moment (not a missing permission) keeps what was stored, rather than items
+  vanishing and coming back.
+
+---
+
+## 7. Linux servers — `lldpd`
+
+Hosts need **no agent and no SSH access** from Rackward. Running `lldpd` makes each server
+announce itself on every cable, so the switch reports exactly which server NIC is on which
+port. Do this on every physical server (Proxmox hosts included).
+
+### Install (Debian / Ubuntu / Proxmox)
+```sh
+apt update && apt install -y lldpd
+cat >/etc/lldpd.d/rackward.conf <<'EOF'
+# Announce the interface name (eno1) as the port ID instead of its MAC
+configure lldp portidsubtype ifname
+# Physical NICs only. Without this, on Proxmox lldpd talks to itself over the per-VM
+# firewall links (fwpr*/fwln*) and leaks LLDP into guest networks.
+configure system interface pattern *,!fw*,!veth*,!tap*,!vmbr*
+EOF
+systemctl enable --now lldpd && systemctl restart lldpd
+```
+On Proxmox, a `401` from `enterprise.proxmox.com` during `apt update` is only the paid repo.
+It doesn't block the install.
+
+### Verify (wait ~30 s; lldpd announces every 30 s)
+```sh
+lldpcli show neighbors summary
+```
+- Neighbors on your physical NICs = working.
+- **Empty** is correct when the switch doesn't speak LLDP (e.g. SwitchOS).
+- A neighbor whose `SysName` is **this host itself** means the interface pattern is missing.
+
+### Check the NIC driver
+```sh
+ethtool -i <nic> | head -1
+```
+**Intel `i40e` (X710/XL710) or `ice` (E810):** the card's firmware swallows LLDP, so neither
+side sees the other. Disable it and persist it (on Proxmox, as a `post-up` line in
+`/etc/network/interfaces`):
+```sh
+ethtool --set-priv-flags <nic> disable-fw-lldp on    # i40e
+ethtool --set-priv-flags <nic> fw-lldp-agent off     # ice
+```
+Other drivers (e.g. Broadcom/QLogic `bnx2x`) need nothing. If LLDP still never appears on
+such a card while the switch *does* speak LLDP, check whether DCB/DCBX is enabled in the
+card's firmware.
+
+---
+
+## 8. Docker hosts (optional)
+
+> ⚠️ Not yet verified on a live Docker host (the lab has none). Written from the Docker Engine API reference (1.51)
+> and tested on synthetic fixtures and over HTTP against a fake engine.
+
+Skip this section unless you have machines running Docker (or Podman) whose containers you want to see. Rackward
+reads each host's Engine API.
+
+**Rackward reads**, every cycle, **GET requests only**: the host (`/info`: hostname, OS), its containers
+(`/containers/json?all=1`: name, state, image, published ports, networks, health-check result), images
+(`/images/json`: registry digests) and networks (`/networks`: which are macvlan/ipvlan). Every answer is cut down to
+those fields as it arrives: labels, commands, environment variables and mounts are never kept.
+
+What you get:
+- **The host** merges with the device that has the address Rackward reached it at: a Proxmox VM or LXC, a server
+  another source reports, or a device of its own when nothing else knows it. Its **containers are guests** under it
+  (running / stopped; a container that keeps restarting counts as stopped), named by their container name.
+- **Ports a container publishes** are checked on the host's address, at those ports only, and get their start
+  page tile. A host that is itself a VM or LXC stops claiming those ports for itself; a port it already held moves to
+  the container, with its history (decision 0029). Ports bound to `127.0.0.1` can't be reached and are skipped.
+- **macvlan / ipvlan** containers have an address (and MAC) of their own on the LAN and are checked there like
+  any guest.
+- **Health checks** (`HEALTHCHECK` in the image or `healthcheck:` in compose): healthy → ok, unhealthy →
+  *degraded* (one alert, one recovery), starting → unknown. Containers without one have no health item.
+- **Image and digest** are kept on each container (for the update tracker, M19). A locally built image has no
+  digest.
+
+### Create read-only access
+Never expose the Docker socket itself over TCP: it gives full control of the host. Run a **socket proxy** that
+passes only the read sections Rackward needs (`POST: 0` refuses every change), bound to the host's LAN address:
+```yaml
+# ~/rackward-proxy/compose.yaml on the Docker host, then: docker compose up -d
+services:
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy
+    environment: { CONTAINERS: 1, IMAGES: 1, NETWORKS: 1, INFO: 1, POST: 0 }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    ports: ["10.0.0.30:2375:2375"]     # the host's LAN address only
+    restart: unless-stopped
+```
+Allow only the Rackward host to that port (`sudo ufw allow from <rackward-ip> to any port 2375 proto tcp`, or
+your firewall's equivalent). **Podman:** run its Docker-compatible service (`systemctl --user enable --now
+podman.socket`) and point the same proxy at that socket.
+
+Docker on the **Rackward host itself**: `unix:///var/run/docker.sock` works, but Rackward's user must then be in the
+`docker` group, which is root on that machine. Prefer the proxy on `127.0.0.1` there too.
+
+### Verify
+```sh
+curl -s http://10.0.0.30:2375/containers/json | head -c 300; echo
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://10.0.0.30:2375/containers/x/stop   # → 403
+```
+**Read-only proof:** the POST answers 403 (the proxy refuses it); Rackward also refuses every non-GET request
+before it leaves the process. A section left off answers 403 too, and the source lists it: *"images (digests): not
+allowed (IMAGES=1)"*.
+
+### Config
+```yaml
+collectors:
+  docker:
+    - name: docker-01
+      enabled: true
+      url: "tcp://10.0.0.30:2375"     # the socket proxy (plain HTTP on the LAN); https:// with ca_file if you put TLS in front
+```
+**In the app:** Sources → **Docker host** → address, **Test**, **Save**.
+
+### Notes
+- Docker's TLS mode (port 2376 with client certificates) isn't supported: a client certificate gives full control
+  of the daemon. Use the proxy.
+- Containers on Docker's default bridge have addresses private to the host (172.17.x): they're never used.
+- Container identity is its name: recreating a container (an update, `docker compose up`) keeps it the same guest.
+
+## 8a. Portainer
+
+> ⚠️ Not yet verified on a live Portainer (the lab has none). Written from Portainer's API reference (2.27).
+
+**Rackward reads** every Docker environment one Portainer server manages, through Portainer's own Docker proxy
+(`/api/endpoints/<id>/docker/…`): the same reads as §8 per environment, GET only, with an access token. Local-socket
+environments are the Portainer host's own Docker; agents' hosts are found by the address in their URL; edge agents
+by their host name. An environment Portainer marks down is listed on the source and skipped (its containers keep
+their last state). Kubernetes environments are skipped.
+
+### Create access
+- **Business Edition:** *Administration › User-related › Users › Add user* `rackward`, then give it the **Read-only
+  user** role on every environment (each environment's *Manage access*, or through a team).
+- **Community Edition** has no read-only role, and a standard user may not see containers created outside
+  Portainer. Use an administrator's token; Rackward sends GET requests only (every change in Portainer is a POST,
+  PUT or DELETE, refused inside Rackward before it's sent).
+
+Logged in as that user: user menu › *My account* › *Access tokens* › **Add access token**, description `rackward`.
+Copy it (shown once) to `RACKWARD_PORTAINER_TOKEN`.
+
+### Verify
+```sh
+curl -sk -H "X-API-Key: $RACKWARD_PORTAINER_TOKEN" 'https://10.0.0.32:9443/api/endpoints?excludeSnapshots=true' | head -c 300
+```
+
+### Config
+```yaml
+collectors:
+  portainer:
+    - name: portainer
+      enabled: true
+      url: "https://10.0.0.32:9443"
+      api_key: ${RACKWARD_PORTAINER_TOKEN}
+      insecure: true                  # Portainer's self-signed certificate
+```
+**In the app:** Sources → **Portainer** → address and token, **Test**, **Save**.
+
+### Notes
+- Don't add a host both as a Docker host (§8) and through Portainer: it would be read twice (it still shows once).
+
+---
+
+## 9. Generic SNMP devices
+
+> ✅ v1/v2c verified (SwOS 2.18, 2026-11-22). v3 + LLDP-MIB + Q-BRIDGE: written from the MIBs.
+
+For switches and routers with no supported API. Rackward reads, **GET/GETNEXT/GETBULK only** (it
+never sends SET):
+
+| MIB | Gives |
+|---|---|
+| SNMPv2-MIB system | name, description, vendor (sysObjectID), layer (sysServices) |
+| IF-MIB (+ ifXTable) | ports, MAC, link, speed, label (ifAlias) |
+| IP-MIB ipAddrTable | the device's IPv4 addresses |
+| BRIDGE-MIB / Q-BRIDGE-MIB | MAC table (with VLAN), port VLANs (PVID, tagged) |
+| LLDP-MIB | neighbours (confirmed cables) |
+| ENTITY-MIB | model, vendor, serial, software version |
+| IEEE8023-LAG-MIB | LAG members and LACP partner |
+
+What a device doesn't serve is skipped, not an error. Prefer **v3** with authentication and
+privacy. Use v2c/v1 only when the device offers nothing else: the community travels in clear text,
+so keep SNMP on a management network.
+```yaml
+collectors:
+  snmp:
+    - name: sw-edge-01
+      enabled: true
+      target: "10.0.0.3"            # host or host:port (default 161)
+      version: v3                   # v1 | v2c | v3
+      username: rackward
+      auth_protocol: SHA256         # MD5 | SHA | SHA224 | SHA256 | SHA384 | SHA512
+      auth_password: ${RACKWARD_SNMP_AUTH}   # at least 8 characters
+      priv_protocol: AES            # DES | AES | AES192 | AES256 | AES192C | AES256C
+      priv_password: ${RACKWARD_SNMP_PRIV}   # at least 8 characters
+    - name: sw-old-01
+      enabled: true
+      target: "10.0.0.4"
+      version: v2c
+      community: ${RACKWARD_SNMP_COMMUNITY}
+```
+Or add it on the **Sources** page (kind "SNMP device"). The community and passwords are stored
+encrypted.
+
+Verify from the Rackward host:
+```sh
+# v2c / v1: model and name
+snmpget -v2c -c "$RACKWARD_SNMP_COMMUNITY" 10.0.0.4 1.3.6.1.2.1.1.1.0 1.3.6.1.2.1.1.5.0
+# v3: LLDP neighbour names (empty if the device has no LLDP-MIB)
+snmpwalk -v3 -l authPriv -u rackward -a SHA-256 -A "$RACKWARD_SNMP_AUTH" -x AES -X "$RACKWARD_SNMP_PRIV" 10.0.0.3 1.0.8802.1.1.2.1.4.1.1.9
+# what Rackward makes of it
+rackward probe sw-edge-01
+```
+
+### Notes
+- Port names come from ifName (or ifDescr). On **MikroTik SwitchOS** those are the labels typed
+  in its web UI, so Rackward names the ports `Port1`…`PortN` like the SwitchOS collector, and shows
+  the label beside them.
+- A switch that puts a LAG's MACs on a bridge port with no interface (SwitchOS does) gets a
+  `BridgePort<n>` entry. The LAG's cables show there at bond level. Which member carries which
+  cable is unknown without LLDP or the LAG MIB.
+- One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
+  its port names may differ between them. Read each device with one collector.
+
+## 9a. Devices no source can see (dumb switches)
+
+Nothing has to be set up. Two ways to get a dumb switch, a patch panel or a device without an API
+onto the map:
+- **Suggestions.** When one switch port's MAC table holds two or more devices with no cable or LLDP
+  to any of them, the map shows *Possible unmanaged switch*. **Accept** adds an unmanaged switch
+  (name it, or keep the default) cabled to that port, and the devices on that port then hang off
+  it. **Dismiss** when it isn't a switch (a PC with a bridged VM or a BMC shares a port too). That
+  port isn't suggested again.
+- **By hand.** *Add device* on the map (kind, optional port count, optional cable to a switch
+  port) and *Add cable* between any two devices. A cable added by hand wins its ports. Edit or
+  remove them from the side panel; discovery never changes or removes them.
+
+---
+
+## 10. Bonds and LAGs
+
+Bonded links (LACP / 802.3ad) appear as several cables between the same two devices.
+- With LLDP on both sides, each member cable is identified exactly.
+- Without LLDP (e.g. SwitchOS), Rackward still links the **bond** via LACP, but can't tell
+  which member cable goes to which NIC.
+
+To see the per-member mapping yourself on any Linux host (Proxmox, TrueNAS shell, …), no
+unplugging needed:
+```sh
+awk '/^Slave Interface/{s=$3} /partner lacp pdu/{p=1} p&&/port number/{print s, "-> switch port", $3; p=0}' /proc/net/bonding/bond0
+```
+Example output: `eno5 -> switch port 14`. The partner `system mac address` in the same file
+is the switch's MAC.
+
+---
+
+## 11. Service checks
+
+> ✅ Verified 2026-11-21 against the dev lab (PVE 9.2; 36 services found on 18 guests).
+
+Rackward finds the services on your **running Proxmox guests** by itself and checks them every
+`schedule.checks` (60 s). There's nothing to set up on the guests.
+
+**How services are found.** For each running guest with a known IPv4 address (§2 "Guest IPs"),
+Rackward opens a TCP connection to ~80 common homelab ports (SSH, web UIs on 80/443/3000/8080/…,
+the usual media, monitoring and home-automation ports). It also tries any port named in the guest's
+Notes. On each open port it sends one `GET /`, over HTTPS first, then HTTP, to choose an HTTP(S)
+check or a plain TCP check. That happens when a guest first appears, when its IPs change, and once
+a day. Nothing is changed on the guest. It's a TCP connect and one request per open port.
+- Don't want it? `services.discover: false` turns probing off (only `services.manual` is checked).
+  `services.skip_ports: [22]` drops ports you don't care about (e.g. SSH), and
+  `services.extra_ports` adds your own.
+- The Rackward host must reach the guests' IPs. A guest behind NAT shows up where it's reachable:
+  ports forwarded by a router VM show up as that VM's services.
+- A self-signed HTTPS certificate still gets a check, marked **cert not verified** in the UI. Turn
+  verification on per check (Services → the service → *Edit check*) if the certificate is real.
+
+**What "down" means.** HTTP checks pass on any status 200–499 (the service answered; a login
+redirect or 401 counts). TCP checks pass when the connection is accepted. After **3 failures in a
+row** the service is **down** and a `service_down` event is recorded. A failing check is retried
+every `services.retry` (20 s), so a stopped service is reported down in under 2 minutes. One
+success brings it back up (`service_up`).
+
+**A service that isn't really there?** For example a port that only answered through a router's
+port forward. Services → the service → **Remove** deletes it and its history; discovery adds it
+back only if the port answers on that guest again. Services from `services.manual` are removed
+from the config instead.
+
+**Uptime.** The Services page shows 24 h / 7 d / 30 d uptime and bars per hour or day. Raw results
+are kept `retention.check_results` (7 d), hourly summaries `retention.check_rollups` (1 y).
+
+**Check a service by hand** (writes to the database in `storage.path`):
+```sh
+rackward checks -config config.yaml        # probe guests, run every check once, print the table
+```
+
+**Services discovery can't find** (another host, an ICMP ping, a health URL) go in the config:
+```yaml
+services:
+  manual:
+    - name: gateway ping
+      kind: icmp            # tcp (host:port) | http (URL) | icmp (host)
+      target: 10.0.0.1
+      device: gw-01         # optional: the device it runs on
+    - name: app health
+      kind: http
+      target: "https://app.lab.example/health"
+      expect: "200"
+```
+**ICMP** needs either unprivileged ping (`sysctl net.ipv4.ping_group_range` includes Rackward's
+group; the default on most distributions, `0 2147483647`) or `CAP_NET_RAW` (the systemd unit, M9).
+
+## 11a. The start page (Home)
+
+> ✅ Verified 2026-11-23 against the dev lab: 35 web services and 4 source UIs; 30 apps recognised,
+> 17 with their own icon, 4 router port forwards folded, 10 Node Exporters hidden. A fresh install
+> fills it in under a minute.
+
+**Home** in the sidebar lists every web app Rackward found, with its own icon and live status. It
+uses what Rackward already reads, so **there's nothing to set up**:
+- every HTTP(S) service from §11 (found on guests, or from `services.manual`);
+- the web UI of each source that has one (Proxmox, TrueNAS, UniFi, MikroTik), at the address in
+  the source's settings, with its status from the source's last read.
+
+**How apps are recognised.** Once a day (and right after a service is found) Rackward sends one
+`GET /` to each web service and follows up to 3 redirects **on the same address** (most apps
+redirect to `/login`). It reads the page title, the `WWW-Authenticate` realm, a few headers and
+body markers, and matches them against ~200 common homelab apps. It never guesses from a port
+number. It then fetches the app's **own icon** (the one the page links to, or `/favicon.ico`,
+≤ 128 KiB, same address only). Nothing is sent to any other host, and no logos ship with Rackward.
+Service checks and `services.timeout` are unaffected. TLS follows the service's check (a
+self-signed certificate is read as discovery found it) or the source's `insecure` setting.
+- An app whose every page needs a login (Sonarr with basic auth) gets its name from the realm or
+  from the guest's name (a guest called `sonarr` or `sonarr-4k`), and a colored letter tile.
+- Unknown apps are named by their page title, or `<guest> · :<port>`.
+- Metrics endpoints (Node Exporter, cAdvisor) start under **Hidden**.
+- Ports a router VM forwards to another guest fold into that guest's tile ("also via openwrt").
+- Don't want the pages read? `services.identify: false`: tiles then use service and guest names.
+
+**Make it yours.** *Edit* renames, regroups, pins (Favorites), hides and moves tiles and adds
+links by hand. *Make this my start page* opens Rackward on Home instead of the map, on every
+browser. Your changes are stored on the server and never overwritten by a scan. Press `/` to
+search and Enter to open the first match.
+
+## 11b. Reverse proxies, tunnels and certificates
+
+> ✅ Verified 2026-11-23 against the dev lab: Nginx Proxy Manager 2.17.1 (native LXC, View Only user) and
+> Cloudflare Tunnel (5 tunnels, 12 hostnames, a Tunnel-Read-only token). ⚠️ Caddy and Traefik are written
+> from their docs and tested on sample data only.
+
+Add your reverse proxy or tunnel as a source and Rackward shows, on **Domains**, every name it serves, the
+certificate behind it, and the path from the name to the switch port: *domain → proxy → service → guest →
+host → port*. Start page tiles open on the name. Every source is read-only.
+
+**Certificates** are read every `schedule.health` (15 min) with a TLS handshake to the proxy's HTTPS port
+(`tls_port`, default 443), once per name. Nothing is sent over that connection. A certificate with 14 days
+left is a **warning**; 3 days or expired is **degraded** and sends an alert, with a recovery when it's
+renewed. Short-lived certificates (Caddy's local CA: 12 h) use a fifth / a twelfth of their lifetime
+instead, so they only warn when renewal failed. Change the limits with `health.cert_warn` / `cert_degraded`.
+
+### Caddy
+
+Caddy's admin API (`localhost:2019`) has **no authentication and can rewrite your config**: never expose it.
+Instead add a **read-only window** to your Caddyfile: a site on another port that passes only
+`GET /config…` to the admin API, behind a password.
+```
+:2020 {
+	basicauth {
+		rackward <output of: caddy hash-password --plaintext 'a-password'>
+	}
+	@read {
+		method GET
+		path /config /config/*
+	}
+	handle @read {
+		reverse_proxy localhost:2019 {
+			header_up Host localhost:2019
+		}
+	}
+	respond 403
+}
+```
+`systemctl reload caddy`, then verify from the Rackward host:
+```sh
+curl -s -u rackward:a-password http://<caddy>:2020/config/ | head -c 200     # JSON
+curl -s -o /dev/null -w '%{http_code}\n' -u rackward:a-password -X POST http://<caddy>:2020/load   # 403
+```
+Source: **Caddy**, address `http://<caddy>:2020`, user `rackward` and the password.
+
+### Nginx Proxy Manager
+
+In NPM: **Users → Add User** (e.g. `rackward@…`, not an administrator) → **Permissions**: *Item Visibility*
+**All Items**, *Proxy Hosts* **View Only**, *Certificates* **View Only**, everything else **Hidden**. Set a
+password for it. Verify:
+```sh
+TOKEN=$(curl -s http://<npm>:81/api/tokens -H 'Content-Type: application/json' \
+  -d '{"identity":"rackward@…","secret":"…"}' | jq -r .token)
+curl -s -H "Authorization: Bearer $TOKEN" http://<npm>:81/api/nginx/proxy-hosts | jq '.[].domain_names'
+```
+Source: **Nginx Proxy Manager**, address `http://<npm>:81`, the user's email and password. Rackward logs in
+(one POST to `/api/tokens`) and only reads after that.
+
+### Traefik
+
+Traefik's API is read-only. Enable it (`api: {}` with a router to `api@internal`, or `api.insecure: true` on
+port 8080 on a trusted network), ideally behind basic auth. Verify:
+`curl -s http://<traefik>:8080/api/http/routers | jq '.[].rule'`. Source: **Traefik**, the API address.
+
+### Cloudflare Tunnel
+
+Cloudflare dashboard → **My Profile → API Tokens → Create Token → Custom token**: Permissions **Account ›
+Cloudflare Tunnel › Read**, Account Resources: your account. Nothing else. Verify:
+```sh
+curl -s -H "Authorization: Bearer <token>" https://api.cloudflare.com/client/v4/user/tokens/verify | jq .result.status   # "active"
+curl -s -H "Authorization: Bearer <token>" \
+  "https://api.cloudflare.com/client/v4/accounts/<account id>/cfd_tunnel?is_deleted=false" | jq '.result[].name'
+```
+Source: **Cloudflare Tunnel**, the token and your **Account ID** (on your account's home page in the
+dashboard, right column). A token that can only read tunnels can't list accounts, so `/accounts` above
+answers an empty list: that's expected. Public hostnames come from
+tunnels managed in the dashboard; a tunnel run from a local `config.yml` is listed with a note. Cloudflare's
+own edge certificates are Cloudflare's to renew and aren't checked.
+
+**How a name is matched to your lab.** The proxy is placed on the guest that has its address (the URL's
+host). A backend is matched by its address, or by a device's name (`wiki-01:8000`), or `localhost` (the
+proxy itself), and then to the service on that port.
+
+---
+
+## 12. Alerts
+
+Rackward sends a message when something breaks, and one when it's back. It sends **one message per
+root cause**: when a host goes away you get "pve-01 unreachable: its links to sw-core-01 Port13,
+Port14 are down", not one message per service on it.
+
+**In the app (easiest):** the Alerts page walks you through it in two steps. (1) *Where should alerts go?*: pick
+ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, a webhook or any shoutrrr URL, fill in its few fields
+(each service's own steps are shown beside them; Rackward builds the URL), **Send a test message**, **Save**.
+(2) *What do you want to hear about?*: tick it in plain words (services down, devices offline, links down, disk
+or certificate trouble, and more); each choice becomes a rule. Edit rules or add your own later (only some
+devices or services, cooldown, urgent). Settings are stored encrypted and never shown again. Or in the config:
+
+**1. Pick where messages go.** Any [shoutrrr](https://shoutrrr.nickfedor.com) URL works: ntfy,
+Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. The URL
+contains your token, so put it in an env var, not in the config file:
+```sh
+# /etc/rackward/env  (or lab/secrets.env while testing; single-quote anything with $ or !)
+RACKWARD_NOTIFY_NTFY='ntfy://ntfy.sh/your-long-random-topic'
+```
+
+**2. Add targets and rules** to `config.yaml`:
+```yaml
+alerts:
+  targets:
+    ntfy: ${RACKWARD_NOTIFY_NTFY}
+  rules:
+    - name: services
+      match: { kind: [service_down] }
+      notify: [ntfy]
+    - name: infra
+      match: { kind: [device_down, device_gone, guest_stopped, link_down] }
+      notify: [ntfy]
+      cooldown: 30m
+```
+`match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
+health_degraded media_stage_down media_request_stuck`), which get a recovery message by themselves,
+and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone`).
+Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
+`match.service: ["HTTP*"]`.
+
+**Critical services: `immediate: true`.** A rule with `immediate: true` sends its problems as
+soon as they're recorded. That's about 1–2 minutes after the stop, because a check needs 3
+failures in a row. It skips the fresh look and the group wait, which saves about 45–75 s.
+Its root cause is decided on what Rackward already knows. If the service's host is already known
+to be down, you get the host's message, not the service's. If the host dies at the same moment,
+you get the critical service's message first and the host's a minute later. Put the critical
+services in their own rule and keep the default rule for the rest:
+```yaml
+    - name: critical
+      match: { kind: [service_down], device: ["plex", "home-assistant"] }
+      notify: [ntfy]
+      immediate: true
+    - name: services                # everything else: one message per root cause
+      match: { kind: [service_down] }
+      notify: [ntfy]
+```
+A service both rules match is still sent once per target. The cooldown still applies.
+
+**3. Test each target** (restart Rackward after editing the config):
+```sh
+rackward alerts test ntfy -config config.yaml    # or: Alerts page → Send test
+```
+A failure shows shoutrrr's error with the URL removed.
+
+**What to expect.** A stopped service is detected in under 2 minutes (§11). Rackward then takes a
+fresh look before it sends anything: it runs a collection cycle and re-runs the checks on the same
+host. Then it waits `alerts.group_wait` (30 s) so related problems join the same message. Expect
+the message about 2.5–3 minutes after the stop. It walks up from the problem (service → its guest →
+the host → the host's uplink → the switch → …) and blames the topmost thing that is down: a stopped
+VM, a device its controller reports offline, a device whose switch ports went down, or a host none
+of whose services answer. If a problem clears before its message is due, nothing is sent. The
+recovery message goes out when the root cause and what it took down are back. Anything still down
+`alerts.recovery_wait` (10 min) later alerts on its own. `cooldown` (default 10 min) holds back a
+repeat about the same thing. It's dropped if it clears in the meantime.
+
+**History:** the Alerts page (or `rackward alerts list`) shows every incident, the alerts folded
+into it, and each message with its delivery state.
+
+---
+
+## 13. Media stack (Seerr, Sonarr, Radarr, …)
+
+Rackward can show your media stack as one pipeline: each app's health, how they're connected,
+and recent requests followed from Seerr all the way to Plex. It reads every app with **GET
+requests only**.
+
+**First: add your network and servers.** Rackward finds the apps on the VMs and containers its other
+sources discovered (Proxmox, TrueNAS, Unraid, Synology) and suggests them on the Media page under *Found on
+your network*, address filled in. With no server source it finds nothing, and the Media page says so. Add the
+apps' servers on the Sources page first (§2–§6b), wait for the first scan, then come back.
+
+**The keys are admin keys.** None of these apps offers a read-only API key: a Sonarr key can
+change Sonarr. Rackward only ever sends GET requests with them (its HTTP client refuses anything
+else), never stores them in its database, and never records them. If you don't want to hand
+it these keys, leave this section out: the apps' ports are still checked (§11).
+
+**1. Reach every app.** The Rackward host must reach each app's own address. Apps on a LAN behind
+a router VM (OpenWrt…) need a route to that LAN on the Rackward host, plus a firewall rule on the
+router that lets only the Rackward host in. For example, on a NetworkManager host:
+```sh
+sudo nmcli connection modify "<your connection>" +ipv4.routes "192.168.1.0/24 <router VM's WAN IP>"
+sudo nmcli device reapply <interface>
+```
+and on OpenWrt, a `wan` → `lan` ACCEPT rule with `src_ip` = the Rackward host. Check with
+`nc -zv <app IP> <port>`.
+
+**2. Set them up in the app:** Media → **Set up apps**. Rackward lists the media apps it found on your
+guests (it recognises them from their public pages, without any key). Click **Set up** on each, paste its key,
+**Test**, **Save**. Apps it didn't find (another host, a port discovery doesn't try) are added with
+**Add an app by hand**. Changes apply on the next round, with no restart.
+
+Where the keys are:
+- **Seerr / Overseerr / Jellyseerr:** Settings → General → API Key
+- **Sonarr, Radarr, Prowlarr:** Settings → General → Security → API Key
+- **Plex token:** on the Plex server, `sudo grep -o 'PlexOnlineToken="[^"]*"' "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml"`,
+  or in Plex Web: an item → ⋯ → Get Info → View XML, the URL ends in `X-Plex-Token=…`. It is your
+  account's token.
+- **qBittorrent:** no key, if *Settings → Web UI → Bypass authentication for clients in whitelisted IP
+  subnets* lists the Rackward host (keep that list narrow: one /32, or your management network; never
+  `0.0.0.0/0`). Rackward doesn't log in.
+- **FlareSolverr / Byparr, FileFlows:** nothing. FileFlows: versions whose API answers without a login are read
+  in full (queue, processing, failed files). Newer FileFlows (26.11) keeps its API behind a FileFlows
+  subscription; then Rackward reads only its public web page and shows that it's up and its version, with a
+  note on the app. Its default port, 19200, is scanned, so it's suggested under *Found on your network*.
+
+Use each app's **own** address (not a port forward), and its IP rather than a name, so Rackward can place it
+on its guest. Tick *Don't verify the TLS certificate* for Plex on an IP address (its certificate is issued for
+its `plex.direct` name).
+
+**How keys are kept.** Encrypted in Rackward's database (AES-256-GCM) with a key in `secret.key` next to the
+database (mode 0600, made on first start), or `RACKWARD_SECRET_KEY` (base64 of 32 random bytes:
+`head -c 32 /dev/urandom | base64`). They are never shown again, logged or sent anywhere but their own app.
+**Back up `secret.key` together with the database**: without it, the keys have to be entered again.
+
+**Or in `config.yaml`** (hosts managed as code; these appear in the app as read-only):
+```yaml
+media:
+  apps:
+    - { name: seerr,    kind: seerr,        url: "http://10.0.1.23:5055",  api_key: "${RACKWARD_SEERR_API_KEY}" }
+    - { name: sonarr,   kind: sonarr,       url: "http://10.0.3.14:8989", api_key: "${RACKWARD_SONARR_API_KEY}" }
+    - { name: radarr,   kind: radarr,       url: "http://10.0.3.18:7878", api_key: "${RACKWARD_RADARR_API_KEY}" }
+    - { name: prowlarr, kind: prowlarr,     url: "http://10.0.3.16:9696", api_key: "${RACKWARD_PROWLARR_API_KEY}" }
+    - { name: flaresolverr, kind: flaresolverr, url: "http://10.0.3.20:8191" }  # also Byparr
+    - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }
+    - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200" }
+    - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
+```
+
+**3. Check it:** the **Media** page shows each stage, the links between them and every followed request;
+`rackward media -config config.yaml -pipeline` prints the same.
+
+**How things are linked.** Never by names: Seerr → Sonarr/Radarr by the API key Seerr stores (so
+port forwards don't matter), Seerr → Plex by its machine ID, Sonarr/Radarr → their download client
+and Prowlarr by address, Prowlarr → its apps and FlareSolverr/Byparr by address, and Sonarr/Radarr →
+FileFlows/Plex when the same file (path relative to each app's library) shows up in both.
+
+**Stages of a request:** waiting for approval → sending to Sonarr/Radarr → (not released yet) →
+searching → downloading → importing → processing (FileFlows) → adding to Plex → playable. A request
+is **stuck** after `media.stuck_after` at a stage (searching 24 h, downloading 6 h, importing 1 h,
+processing 2 h, adding 1 h, sending 30 min), or at once on an explicit failure (FileFlows failed, an
+import blocked). If an app it waits on is **down**, it's *blocked*: held at its stage, and stuck
+after `stuck_after.blocked` (15 min). Alert on `media_stage_down` and `media_request_stuck` (§12):
+a stopped stage gives one message, with every request stuck behind it folded in.
+
+---
+
+## 14. Health (disks, pools, storage, backups)
+
+Comes from the sources you already have; there's nothing to install. **Proxmox** (§2): every disk
+with its SMART verdict, SSD endurance and temperature, ZFS pools, each storage's usage, and backup
+results per node. **TrueNAS** (§6): every pool (incl. the boot pool), every disk with its state in its
+pool, error counters and temperature. Health is read every `schedule.health` (15 min), with the first
+collection cycle that's due, and shown on the **Health** page, on each device page, and as a badge on
+the map (`2 degraded`, `1 warning`, `health ok`).
+
+**Statuses.** `ok`; `warning` = works, needs a look; `degraded` = broken or at risk now. The
+source's own verdict always counts: a pool that isn't ONLINE, a disk that's OFFLINE/FAULTED/REMOVED,
+SMART FAILED, a storage that isn't active, a failed backup run are **degraded**; a resilver, error
+counters, reallocated sectors, backup warnings are **warnings**. Numbers add to that:
+```yaml
+health:
+  storage_warn: 85        # % used → warning (storages and pools)
+  storage_degraded: 95    # % used → degraded
+  life_left_warn: 10      # SSD endurance left ≤ 10 % → warning
+  scrub_max_age: 840h     # no finished scrub for 35 days → warning
+  backup_max_age: 192h    # no good backup for 8 days → warning (set it to your schedule)
+```
+
+**Events and alerts.** → degraded: `health_degraded` (a problem: one message per root cause, one
+recovery message when it's no longer degraded). ok → warning: `health_warning` (a one-off notice).
+Better again: `health_ok`. A failing disk and the pool it degrades are one incident on their device,
+and nothing is sent about a device that is itself down (its host's message covers it):
+```yaml
+alerts:
+  rules:
+    - name: infra
+      match: { kind: [device_down, device_gone, guest_stopped, link_down, health_degraded] }
+      notify: [ntfy]
+```
+
+**Backups (Proxmox).** One item per node, named `vzdump`: the newest finished backup run on that
+node decides the status (OK / WARNINGS / failed). Proxmox's task list doesn't say which job started a
+run, so with several jobs per node they're graded together; the jobs and the number of guests in no
+job are listed in the detail. Since M18 these items raise no health events: `backup_failed` and
+`backup_missing` (§14d) say it, per guest.
+
+**Test it safely** (verified 2026-11-22): on a pool with redundancy, take one disk offline
+(TrueNAS: Storage → pool → Manage Devices → disk → **Offline**). Within `schedule.health` the pool and
+the disk show **degraded** and one message is sent. Bring it **Online**: the pool resilvers what it
+missed (shown as a warning), then goes back to ok, with one recovery message. **Don't do this on a
+RAIDZ1 or a two-way mirror you can't afford to lose**: while the disk is offline it has no redundancy.
+
+**Notes**
+- Disks are named as the system names them (`sda`…). After a reboot that reorders them, the old
+  names drop out and the new ones appear (no events, unless one is unhealthy).
+- `/storage` on Proxmox asks every storage for its status; a slow NFS/iSCSI target can make it take
+  20 s. Health reads run alongside the inventory and stop 3 s before `collector_timeout`: if they run
+  late, only health is skipped for that round (a warning in the log), never the map.
+
+## 14a. Logs (sign-ins, SSH, ports, changes, everything)
+
+The **Logs** page is one timeline of everything that happened, newest first, with categories
+(Sign-ins, SSH & shell, Ports, Network, Devices, Clients, Services, Health, Tasks, Changes, Security,
+System), a severity timeline, search, filters kept in the URL (so a filtered view can be bookmarked),
+a detail panel and CSV / JSON export. Each device page shows its own recent activity. Decision 0021
+has the reasoning.
+
+Where entries come from:
+
+| From | What | Needs |
+|---|---|---|
+| Rackward itself | every sign-in (failed ones too, with address and browser), sign-out, every change made in the app (sources, racks, cables, checks, alert targets…), scans | nothing |
+| Events | devices and guests appearing/going/down/up, IP changes, cables up/down/moved, **ports** up/down and speed changes (a slower speed is a warning), services, media, health | nothing |
+| Port flapping | a port that went up and down 6 times in 30 min gets one warning | nothing |
+| Sources failing | a source that stops answering, and when it answers again | nothing |
+| Proxmox (§2) | task list: who started/stopped/backed up what, web shells and consoles; with `Sys.Syslog`, each node's journal (SSH, sudo, failed web logins, link changes) | PVEAuditor (+ `Sys.Syslog`) |
+| TrueNAS (§6) | audit log: sign-ins, sudo, settings changed, SMB sign-ins | Read-only Administrator |
+| UniFi (§3) | system log: admin sign-ins and changes, clients, VPN, firewall blocks, port and WAN trouble | View Only |
+| RouterOS (§4) | its log: logins (SSH, Winbox, web), failed logins, link changes, config changes | `read` group |
+| Syslog | anything a host sends: SSH logins and failures, sudo/su, console logins, NIC link changes, firewall drops, OOM kills, failed systemd units, SMART warnings | send it to Rackward |
+
+Sources' logs are read every `logs.interval` (1 min); the first read goes back `logs.backfill` (24 h).
+
+### Syslog
+Rackward listens on **UDP and TCP 5514** (`logs.syslog_listen`) and accepts RFC 5424 and BSD (RFC 3164)
+messages, newline-framed or octet-counted over TCP. Only private, link-local and loopback senders are
+accepted by default (`logs.syslog_allow`), at most 200 messages a second each (`logs.syslog_rate`).
+Syslog isn't authenticated: anyone allowed to send can write entries, so keep the allow list to your
+LAN. What a guest sends is filtered on arrival, because apps log a lot that nobody reads:
+- lines Rackward recognises (sign-ins, SSH, sudo, failed services, link changes, OOM kills…) are always kept;
+- other lines are kept from `logs.syslog_level` up (default `notice`). Apps that write to stdout reach syslog
+  at "info" whatever they meant, so the level they print in the line wins (`[debug]`, `level=warn`, `ERROR`,
+  zerolog's `WRN`), and terminal colour codes are removed;
+- routine noise is dropped: timers starting and finishing, a failing unit's extra lines (one warning per
+  failure is kept), QEMU guest-agent pings, cron and PAM sessions (`logs.keep_debug: true` keeps these).
+
+On the lab (12 senders) this took a day from about 40,000 lines to 3,300, 3,000 of them one broken timer.
+The **Recurring problems** box on the Logs page groups warnings and errors that keep coming back (a timer
+failing every two minutes is one row with a count, and the devices it's on).
+*Logs → Where logs come from* shows the address and copy-paste setup for each kind of device, and
+which hosts are sending.
+
+Any Linux host (Debian, Ubuntu, Proxmox; install `rsyslog` first if it isn't there):
+```sh
+echo '*.info;auth,authpriv.*  @@10.0.0.5:5514' > /etc/rsyslog.d/90-rackward.conf   # @@ = TCP, @ = UDP
+systemctl restart rsyslog
+```
+
+Every Proxmox guest at once: *Logs → Where logs come from → Proxmox* has two copy-paste blocks for the
+Proxmox host's shell, **Every container at once** (`pct exec`) and **Every VM at once** (QEMU guest agent,
+`qm guest exec`), with Rackward's address filled in. Each running Debian/Ubuntu guest gets rsyslog (installed
+if missing) and the line above, and OpenWrt its built-in remote log (`uci set system.@system[0].log_ip=…`); Rackward's own guest, Windows and non-Debian guests are skipped; nothing is
+restarted. A VM whose agent doesn't answer gets the agent option turned on and a note: install
+`qemu-guest-agent` in it, shut it down and start it from Proxmox, run the block again. The same as one script:
+`deploy/forward-guest-logs.sh <rackward-ip>:5514 [--skip IDS]`.
+
+Proxmox journal through the API instead (no change on the node; names as in §2). Grant it on `/`, next
+to PVEAuditor:
+```sh
+pveum role add RackwardLogs -privs "Sys.Syslog"
+pveum acl modify / --users rackward@pve --roles RackwardLogs
+pveum acl modify / --tokens 'rackward@pve!rackward' --roles RackwardLogs
+```
+> ⚠️ Not on `/nodes`: in Proxmox a role granted on a deeper path **replaces** what is inherited there
+> for that user or token, so the token keeps only `Sys.Syslog` on the nodes and loses PVEAuditor's
+> `Sys.Audit` (the node time, some health reads). If you granted it there, move it:
+> ```sh
+> pveum acl delete /nodes --users rackward@pve --roles RackwardLogs
+> pveum acl delete /nodes --tokens 'rackward@pve!rackward' --roles RackwardLogs
+> ```
+> then run the two `/` lines above. `pveum user token permissions rackward@pve rackward` shows the result:
+> `/nodes` should list the Audit privileges *and* `Sys.Syslog`.
+
+PVE keeps ~50,000 journal lines a day per node; Rackward keeps only the ones its classifier knows
+(SSH logins, failures, aborted attempts and logouts, sudo / su, console logins, failed web logins, NIC
+and bond link changes, OOM kills, failed units, SMART). PVE logs a "successful auth" for every ticket
+renewal (every 15 min per open browser tab), so those aren't kept; failed ones are. Journal times are
+local: the zone comes from `/nodes/<node>/time`, or, when the token can't read that, from the journal's
+own cursor.
+
+OpenWrt (nothing to install; dropbear SSH and LuCI logins become sign-ins):
+```sh
+uci set system.@system[0].log_ip='10.0.0.5'; uci set system.@system[0].log_port='5514'
+uci set system.@system[0].log_proto='udp'; uci commit system && /etc/init.d/log restart
+```
+
+TrueNAS: *System → Advanced Settings → Syslog*: server `10.0.0.5:5514`. UniFi: *Settings*, search for
+"Syslog" (Activity Logging / SIEM server). RouterOS:
+```
+/system logging action add name=rackward target=remote remote=10.0.0.5 remote-port=5514
+/system logging add topics=info action=rackward
+/system logging add topics=account action=rackward
+```
+
+### Verify
+```sh
+logger -n 10.0.0.5 -P 5514 -T -t sshd -p auth.info "Failed password for invalid user test from 10.0.0.66 port 1 ssh2"
+```
+Within a few seconds the Logs page shows it under **SSH & shell** as a failed attempt by `test` from
+`10.0.0.66`, and the failed-sign-ins banner names that address.
+
+### Config
+```yaml
+logs:
+  syslog_listen: ":5514"   # "off" to turn the listener off
+  syslog_allow: []         # default: private, link-local and loopback ranges
+  syslog_rate: 200         # messages/s per sender
+  syslog_level: notice     # lines Rackward doesn't recognise: keep this level and up
+  read_sources: true       # read each source's own log
+  interval: 1m
+  backfill: 24h
+  retention: 2160h         # 90 days
+  max_entries: 500000      # the oldest go first; 0 = no cap
+  keep_debug: false
+```
+
+### Notes
+- Request bodies are never logged (they can hold passwords and keys): a change is recorded as what was
+  done and to what ("Changed source gw-01"), by whom, from where.
+- Entries are put on devices by the guest a source names (Proxmox VMID), the sender's address, then the
+  host name. A name two devices share isn't used.
+- Small devices with an unset clock: a syslog time more than 7 days off is replaced by the time it arrived.
+- The exports are capped at 50,000 entries; spreadsheet formulas in cells are neutralised.
+
+---
+
+## 14b. IP addresses and VLANs
+
+Nothing to set up: the **IP addresses** page (Network → IP addresses) is built from the sources you already have
+(M16, decision 0031).
+
+**Subnets** come from:
+- routers: UniFi's networks (§3), OpenWrt / OPNsense / pfSense networks (§5a–§5c): name, VLAN, gateway, DHCP pool;
+- DHCP servers (§5d): their pools;
+- every device's own addresses with a prefix (Proxmox, TrueNAS, Unraid, Synology, RouterOS, routers…), so a
+  network no router reports still shows up (unnamed).
+
+Container and VM plumbing isn't a subnet: addresses on `docker*`, Docker's `br-<id>` bridges, `veth*`, `virbr*`,
+`lxcbr*`, `podman*`, CNI / Flannel / Calico / Cilium devices and Proxmox's `fw*` bridges are left out, as are
+loopback and link-local addresses.
+
+**Each address** shows its device(s), the sources that report it, when it was last seen, and its use:
+
+| Use | Meaning |
+|---|---|
+| gateway | the router's own address in the subnet |
+| reserved | a DHCP reservation (static lease) |
+| dynamic | a DHCP lease |
+| in pool | inside a DHCP pool with no lease Rackward sees: most likely DHCP, maybe a static address in the pool |
+| static | outside every pool and no lease: set on the device |
+
+A device that's gone keeps its address on the page (greyed, with when it was last seen) and the address isn't
+offered as free. **Free** lists the free ranges of an IPv4 subnet up to a /16, split where the DHCP pool starts and
+ends, and the **next free address outside the pool** (for a static address), with a copy button. WAN subnets are
+the ISP's: only the router's address is shown. Addresses no subnet explains are listed under *Outside every known
+subnet*.
+
+**IP conflicts:** when two or more devices seen in the same cycle (and not reported down: a stopped VM's
+configured address isn't on the network) carry one address, Rackward raises **`ip_conflict`** at once, and
+**`ip_conflict_cleared`** once it's been gone for `gone_after_cycles` cycles. Both are notices (§12: the *IP
+conflicts* preset). A conflict on the very first scan is reported along with the baseline.
+
+**VLANs:** each VLAN with its name (from the router), subnet, the number of switch ports that carry it and the
+devices on it (an address in its subnet, a VLAN interface, or a guest NIC tagged with it). The **matrix** shows each
+switch's ports × VLANs: **U** untagged (the port's PVID), **T** tagged, **·** passes every tag (no VLAN filtering
+on that port). Port VLANs come from UniFi (§3), SwitchOS (§5), RouterOS (§4) and SNMP Q-BRIDGE-MIB (§9).
+
+---
+
+## 14c. Exposure: what the internet can reach
+
+Nothing to set up: the **Exposure** page (Network → Exposure) lists what the internet can reach, from the sources you
+already have (M17, decision 0032):
+
+| What | From |
+|---|---|
+| Port forwards | routers: UniFi (§3), OpenWrt (§5a), OPNsense (§5b), pfSense (§5c) — enabled ones; turned-off ones listed apart |
+| UPnP mappings | OpenWrt with luci-app-upnp (§5a); UniFi says only whether UPnP is on |
+| Tunnel names | Cloudflare Tunnel (§11b) |
+| VPN servers | UniFi (WireGuard / OpenVPN / L2TP servers, site-to-site tunnels), OpenWrt (WireGuard with a listen port) |
+| Proxied names | a reverse proxy's names (§11b) when a forward on 80 / 443 goes to the proxy |
+
+Each one is **traced** like a domain (§11b): forward → the service at its address and port → its guest → host →
+switch port. And **graded**:
+
+- **Fix**: a port that shouldn't face the internet (SSH, RDP, VNC, SMB, databases, the Docker API, Proxmox's
+  8006, SNMP, DNS…), an app that manages the lab (Proxmox, TrueNAS, Portainer, routers, NPM's admin…), or an app
+  with no login out of the box (Homepage, Dashy, FlareSolverr, Prometheus…).
+- **Check**: plain HTTP, a web page Rackward can't tell asks for a login, a port no known service answers, an
+  address no known device has, a UPnP mapping.
+- **OK**: HTTPS (or a tunnel) to an app with its own login or a page that answers 401 / 403; a VPN server.
+
+The app and the login come from the start page's read of each service's page (§11a). Whether it's outdated comes
+with update tracking (M19).
+
+**Events:** something new becoming reachable is **`exposure_new`** (a notice; the *Internet exposure* alert preset is
+on by default); something no longer reachable for `gone_after_cycles` cycles is **`exposure_gone`**. A source read for
+the first time (or the first scan after upgrading) is inventory: its forwards and names don't each raise an event.
+A failed source keeps its last state; a removed source's exposures are dropped without events.
+
+## 14d. Backups (Proxmox, PBS, TrueNAS, Synology, restic / Borg)
+
+The **Backups** page (Monitoring → Backups) lists every VM, container and NAS dataset with its newest
+good copy, from any system Rackward reads, the jobs with their last runs, backup datastores, and copies
+nothing else claims (M18, decision 0033). Read every `schedule.health`.
+
+| What | From | Setup |
+|---|---|---|
+| Proxmox guests and vzdump jobs | the Proxmox source: its backup jobs and the logs of each node's last 6 backup runs | nothing more (§2) |
+| Proxmox Backup Server | datastores and usage, the newest backup of every guest and host, verify / prune / sync / garbage-collection jobs, failed backups | a `pbs` source, below |
+| NAS datasets | TrueNAS: replication, cloud sync and rsync tasks, snapshot tasks | nothing more (§6) |
+| Synology Hyper Backup | its tasks | nothing more (§6b) |
+| restic, Borg, your own scripts | a status file the script writes | a `backup_status` source, below |
+
+**What counts.** A guest counts copies from any system: Proxmox's own, and PBS's when the PBS backup's
+comment is the guest's name (Proxmox's default notes template, `{{guestname}}`). A dataset counts only
+copies its NAS makes elsewhere: push replication, cloud sync, rsync. Snapshot tasks keep copies on
+the same pool, which die with it: those datasets show **Snapshots only**. The datasets listed are each
+pool's direct children (or the pool itself, if it has none), never TrueNAS's own.
+
+| Status | Means |
+|---|---|
+| **Backed up** | a good copy less than `health.backup_max_age` (8 days) old |
+| **Not yet** | in a backup job, first seen less than `backup_max_age` ago, and no run since |
+| **Snapshots only** | only snapshot tasks on the same pool |
+| **Too old** | the last good copy is older than `backup_max_age` |
+| **Failed** | the newest attempt failed after the last good copy, or the newest copy failed verification (PBS) |
+| **No backup** | in no backup job, or in one whose last run left it out |
+
+Set `backup_max_age` to your schedule (a weekly job wants more than 7 days, a monthly one 32):
+```yaml
+health:
+  backup_max_age: 192h
+```
+
+**Events:** a failed run is **`backup_failed`** (once per run: the job's on Proxmox, TrueNAS, Synology and
+status files; each guest's on PBS, which has no backup jobs of its own). A VM, container or dataset going
+**No backup** or **Too old** is **`backup_missing`** (once). Both are notices; the *Backups* alert preset
+(both) is on by default. A source read for the first time (or the first scan after upgrading) is inventory:
+what's already missing is shown, not sent.
+
+### Proxmox Backup Server
+
+On the backup server as root (*Administration → Shell* works), a user and a token, both with the read-only
+**Audit** role (tokens don't inherit their user's rights):
+```bash
+proxmox-backup-manager user create rackward@pbs --comment "Rackward read-only"
+proxmox-backup-manager acl update / Audit --auth-id rackward@pbs
+proxmox-backup-manager user generate-token rackward@pbs rackward
+proxmox-backup-manager acl update / Audit --auth-id 'rackward@pbs!rackward'
+```
+Copy the token's `value` (a UUID). Verify (read-only):
+```bash
+curl -sk -H "Authorization: PBSAPIToken=rackward@pbs!rackward:$RACKWARD_PBS_TOKEN_SECRET" \
+  https://<pbs-ip>:8007/api2/json/admin/datastore | jq '.data[].store'
+```
+```yaml
+collectors:
+  pbs:
+    - name: pbs-01
+      enabled: true
+      url: "https://10.0.0.12:8007"
+      token_id: "rackward@pbs!rackward"
+      token_secret: ${RACKWARD_PBS_TOKEN_SECRET}
+      insecure: true            # PBS's default self-signed certificate
+```
+Read (GET only): `/version`, `/admin/datastore`, `/status/datastore-usage`, each store's `namespace`,
+`groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc`, and
+`/nodes/localhost/tasks?typefilter=backup` (a backup that failed after a group's last good one).
+
+### Backup status files (restic, Borg, scripts)
+
+Rackward reads a JSON file your backup script writes, over HTTP(S) or from a path on the Rackward host.
+It never talks to the repository and needs no repository password (restic's REST server and Borg
+repositories are encrypted: reading them would need the backups' key, so they aren't read).
+
+- restic: `restic snapshots --json > /var/www/html/restic-status.json` after each backup. The newest
+  snapshot per host and set of paths is its copy.
+- Borg: `borg list --json "$BORG_REPO" > …` (or `borg info --json`, whose archives name their host).
+- Your own, to report failures too (restic and Borg list only what worked):
+```json
+{"rackward_backup_status": 1, "jobs": [
+  {"name": "nightly", "host": "web-01", "paths": ["/srv"], "tool": "restic", "dest": "b2 bucket",
+   "last_run": "2026-11-26T02:00:00Z", "status": "failed", "error": "repository is already locked",
+   "last_success": "2026-11-25T02:03:00Z", "next_run": "2026-11-27T02:00:00Z"}]}
+```
+`status` is `ok`, `warning` or `failed`; times are RFC 3339.
+```yaml
+collectors:
+  backup_status:
+    - name: restic-web
+      enabled: true
+      url: "https://10.0.0.20/restic-status.json"   # or file:///var/lib/backup/status.json
+      # username / password: if the web server asks for them
+```
+Hosts backed up this way are listed under *Other copies*, linked to their device by name.
+
+---
+
+## 14e. Updates and versions
+
+*Monitoring → Updates* lists what every device, container and app runs, whether a newer version is known, and known
+CVEs for the version that runs. Every version change is kept with its date (a `version_changed` event): on the
+device's page under *Versions*, on the Updates page and in Logs (*config* category). No setup is needed for what
+systems say about themselves; everything that asks the internet is **off until you turn it on**.
+
+**Always read, with the access you already gave** (nothing is checked, downloaded or installed):
+
+| Source | What | Read with |
+|---|---|---|
+| Proxmox VE | pending package updates, Proxmox VE's newer version (`pve-manager`) — §2 | health (`schedule.health`) |
+| TrueNAS | the NAS's own last update check (`update.status`) and, for each app, the version it offers — §6 | health |
+| UniFi | each device's firmware the controller offers (`upgradable`) — §3 | every cycle |
+| RouterOS | `/system/package/update` (the result of the last *Check for updates*; Rackward never starts one) and RouterBOOT's `upgrade-firmware` — §4 | every cycle |
+| Media apps, DNS servers, containers | the version they report (their image and digest for containers) | every round |
+
+**Online lookups (opt-in).** Turn on *Look up newer versions online* on the Updates page (or `updates.online: true`).
+Once a day Rackward then asks:
+- **GitHub** for the latest release of the apps it knows a repository for (Sonarr, Radarr, Prowlarr, FlareSolverr,
+  AdGuard Home, Technitium, OPNsense);
+- **MikroTik** (`upgrade.mikrotik.com`) for RouterOS's newest stable version, **OpenWrt** (`downloads.openwrt.org`)
+  for its current release;
+- the **registry** of each container image (Docker Hub, GHCR, lscr.io, any OCI registry; anonymous pull tokens,
+  public images only) for newer tags of the same form (`1.27` → `1.29`, `1.27.3-alpine` → `1.28.0-alpine`) and the
+  digest its tag points at now (a `latest` image rebuilt since you pulled it shows as *newer image*);
+- **NVD** (`updates.cves`, on by default) for every CVE listed against each product it knows by name (RouterOS,
+  OpenWrt, OPNsense, pfSense, Proxmox VE, Synology DSM, Unraid, Pi-hole, AdGuard Home, Technitium, Sonarr, Plex,
+  qBittorrent). The versions are matched in Rackward.
+
+What leaves the host: the product names, image names and image tags being looked up, with the User-Agent
+`rackward`. Never the versions you run (except an image's tag), addresses, names or anything else about the lab.
+Lookups are spaced out (NVD: one every 6.5 s without a key) and cached; a failed one is retried after 6 hours.
+Optional keys raise the services' limits:
+```yaml
+updates:
+  online: true
+  # github_token: ${RACKWARD_UPDATES_GITHUB_TOKEN}   # a token with no scopes is enough
+  # nvd_api_key: ${RACKWARD_UPDATES_NVD_API_KEY}     # free: nvd.nist.gov/developers/request-an-api-key
+```
+Not covered: SwitchOS, Synology DSM, Unraid, pfSense and Plex publish no feed Rackward can read (their version is
+shown, the newest as *not known*); TrueNAS SCALE and UniFi firmware aren't in NVD's dictionary by a name Rackward
+can match.
+
+### Rackward's own version
+- The sidebar shows the version; *About* (click it) shows the version, commit, build date and database schema,
+  the release notes the binary carries, and *What's new* once after an upgrade.
+- *Tell me when a new Rackward is released* (About page, or `updates.rackward_releases: true`) asks GitHub once a day.
+  Nothing is sent but the request.
+- **Upgrading:** run the installer again on the Rackward host (`bash install.sh`, or with `--binary`). It keeps the
+  version that runs as `/usr/local/bin/rackward.prev`. On its first start the new version copies the database
+  (`rackward.db.pre-upgrade`, next to it) before it migrates it, and if a migration fails it puts the copy back and
+  stops. If the new version doesn't come up within 30 seconds, the installer rolls back to the previous binary and
+  database by itself.
+- **Rolling back later:** `sudo rackward rollback` stops the service, puts the previous binary back (the other one is
+  kept as `rackward.failed`) and, if the upgrade migrated the database, the copy from before it. It asks first:
+  everything recorded since the upgrade is lost.
+
+---
+
+## 14f. Configs: every version, side by side
+
+*Monitoring → Configs* keeps every version of every device configuration Rackward reads with the access it already
+has, and shows what changed between two versions side by side. A device's page has a **Config** card with its
+configs and their changes.
+
+| Source | What is kept | Needs |
+|---|---|---|
+| SwitchOS (§5) | the backup file (`/backup.swb`), one setting per line | nothing new |
+| RouterOS (§4) | the configuration, `/export`-like, from GETs of its menus | nothing new |
+| UniFi (§3) | each device's settings; the site's networks, Wi-Fi, port profiles, forwards, firewall, routes, settings | nothing new |
+| Proxmox (§2) | every guest's config | nothing new |
+| OpenWrt (§5a) | system, network, wireless, dhcp, firewall, dropbear, uhttpd, upnpd, `uci export`-like | the four new packages in the ACL |
+| OPNsense (§5b) | config.xml | *Diagnostics: Configuration History* (optional: it can also revert) |
+| pfSense (§5c) | not kept: no read path | — |
+
+- **When:** every collector cycle (`schedule.collectors`, 5 minutes by default). A setting changed by hand shows
+  within one cycle as a **`config_changed`** event ("sw-core-01: SwitchOS backup changed (+1 −1 lines): link.b") in
+  Logs (*config*) and on the device page. It's a notice kind for alert rules (§12), in no preset.
+- **Versions:** a new version is kept only when the text differs from the last one; the same text coming back is a
+  new entry that shares the stored text. 500 versions per config are kept. A device that's gone keeps its last
+  config: the one to set up a replacement from.
+- **Secrets are masked before anything is stored:** passwords, keys, PSKs, tokens, SNMP communities, certificate
+  private keys. A masked value reads `[masked 3fa1]`: the four characters are a fingerprint keyed from this install's
+  secret key (`secret.key`), so a changed password shows as a changed line without being readable. Downloads are
+  masked too: they document and compare, but put the secrets back before restoring one on a device.
+- **Download** any version from the config's page (*Download this version*) or the list. The file is named after the
+  device, the config and the version's time.
+- **First read:** the first version is just kept (no event). Nothing to set up beyond the sources themselves.
+
+## 14g. Power and UPS
+
+*Monitoring → Power* shows what the lab draws and costs, every UPS with its battery, runtime and what it powers, and
+what happens in a power cut. A device's page gets a **Power** card. Everything here is optional, and read-only like the
+rest.
+
+| Source | Gives | Needs |
+|---|---|---|
+| UPS or PDU with a network card, as an **SNMP device** (§9) | UPS: on mains / on battery, charge, runtime, load, watts (if it measures them), mains volts, self-test, outlet groups. PDU: total watts, energy, each outlet's state and watts | SNMP on the card, a read-only community or v3 user |
+| **NUT** server (`nut`) | every UPS it watches (a UPS on USB to the NAS, the Proxmox host or a Pi), the same figures, and the machines set to shut down on it | upsd listening on the network (port 3493); no account |
+| **Smart plug** (`smartplug`): Shelly Gen1/Gen2+, Tasmota | what the thing plugged into it draws, its energy counter, the relay | its local HTTP API on; its password if it has one |
+| **Server controller** (`redfish`): iDRAC, iLO, XClarity, Supermicro, ASRock Rack… | what the server draws, its temperatures, fans and power supplies (Health page, with alerts), on / off | a Read Only (iDRAC) / Login-only (iLO) account |
+
+### UPS or PDU over SNMP
+Add the card as an **SNMP device** (Sources → Network → SNMP device, or `collectors.snmp`), exactly like a switch.
+Rackward asks it one GET for the APC PowerNet MIB (Smart-UPS, rack PDUs: `rPDU2`) and the standard UPS-MIB (RFC 1628:
+Eaton Network-M2, CyberPower RMCARD, Tripp Lite, Vertiv); an agent that answers neither is read as before.
+
+1. On the card's web page (APC: *Configuration → Network → SNMPv1 → Access Control*), set a **read-only** community and
+   allow only the Rackward host, or set up an SNMPv3 user with read access. APC cards ship with v1 enabled and community
+   `public`, which is a *write* community on many firmware versions: change it.
+2. Check from the Rackward host:
+   ```bash
+   snmpget -v2c -c <community> <ups-ip> 1.3.6.1.4.1.318.1.1.1.4.1.1.0   # APC: 2 = on line, 3 = on battery
+   snmpget -v2c -c <community> <ups-ip> 1.3.6.1.2.1.33.1.4.1.0         # UPS-MIB: 3 = normal, 5 = battery
+   ```
+3. Add it in Rackward (address, version, community) → **Test** → Save.
+
+### NUT (Network UPS Tools)
+TrueNAS (*System → Services → UPS*), Synology (*Control Panel → Hardware & Power → UPS → Enable network UPS server*),
+Unraid (*Settings → UPS Settings*, NUT plugin) and OPNsense (*Services → UPS*) run NUT for a UPS on USB. On Debian or
+Proxmox: `apt install nut`, then set the UPS up in `/etc/nut/ups.conf` as NUT's docs say.
+
+1. Let upsd answer on the network: in `/etc/nut/upsd.conf` `LISTEN 0.0.0.0 3493` (TrueNAS / Synology: the
+   *network UPS server* switch, with the Rackward host allowed), then `systemctl restart nut-server`.
+2. Check from the Rackward host: `upsc -l <nut-host>`, then `upsc <ups>@<nut-host>`.
+3. Add a **UPS via NUT** source with the host's address → **Test** → Save.
+
+Rackward sends only `LIST UPS`, `LIST VAR`, `LIST CLIENT`, `GET VAR` and `LOGOUT`. It never logs in, so it can't run
+a UPS command (shut down, test, beeper) or set a variable: those need a NUT user with `actions` / `instcmds`.
+`LIST CLIENT` shows which machines watch the UPS (upsmon) to shut down on low battery; an older NUT that refuses it
+without a login only leaves that list empty.
+
+### Smart plugs (Shelly, Tasmota)
+One source per plug. Give the plug a fixed address (a DHCP reservation) and check it answers on its own web page
+(not only in the vendor's app).
+
+- Shelly: `curl http://<plug-ip>/shelly`. Gen1 is read with `/status` (basic auth), Gen2+ with `Shelly.GetDeviceInfo`
+  and `Shelly.GetStatus` (digest auth, user `admin`).
+- Tasmota: `curl 'http://<plug-ip>/cm?cmnd=Status%200'`. Rackward sends exactly this one command (read-only); its `/cm`
+  endpoint runs commands, so the query is fixed in code. A web password goes in the query, as Tasmota wants.
+
+Plugs have no read-only account and speak plain HTTP: keep them on a trusted network, and their password only in
+Rackward's source. Rackward never switches the relay.
+
+### Server controllers (Redfish)
+1. Create a read-only account. iDRAC: *iDRAC Settings → Users → Local Users*, role **Read Only**; or with racadm:
+   ```bash
+   racadm set iDRAC.Users.<n>.UserName rackward
+   racadm set iDRAC.Users.<n>.Password '<password>'
+   racadm set iDRAC.Users.<n>.Privilege 0x1      # Login only
+   racadm set iDRAC.Users.<n>.Enable 1
+   ```
+   iLO: *Administration → User Administration → New*, only **Login** ticked. Supermicro: a user with privilege *User*.
+2. Check: `curl -sk -u rackward:'<password>' https://<controller-ip>/redfish/v1/Systems`.
+3. Add a **Server controller (Redfish)** source → **Test** → Save. Tick *Don't verify the TLS certificate* for the
+   controller's self-signed one.
+
+Rackward reads `/redfish/v1` with GET and basic auth (no session): systems (power state, NICs), every chassis's
+`Power` and `Thermal` (or `EnvironmentMetrics` on newer controllers). The server merges with what its OS's source
+reports through its network cards' MACs. IPMI over LAN isn't read: Redfish replaced it on every controller sold in
+the last decade (iDRAC 7+ with firmware 2.40+, iLO 4 2.30+, Supermicro X10+).
+
+### The Power page
+- **What's on each UPS, PDU and plug** is typed in on the page (*Say what's plugged in*): tick devices or rack items,
+  and the outlet if you know it. Nothing can discover a power cable. A PDU or plug on a UPS brings what it powers along.
+- **Watts**: each device draws its own reading (a server's controller), else the plug or PDU outlet that feeds only
+  it. The lab and each rack count every watt once: a PDU on a UPS is inside the UPS's figure. A UPS that reports only
+  its load (many APC cards) needs its **rated power** (on its label; e.g. 2700 W for a Smart-UPS X 3000), typed on its
+  card; its watts are then shown with ≈.
+- **Cost**: set the price per kWh and the currency at the top of the page (or `power.price_per_kwh` /
+  `power.currency`). The month's cost is the last 30 days' average draw × 730.5 hours × the price. Only hourly averages
+  are kept (a year), never raw readings.
+- **In a power cut**, each UPS card lists: what goes off at once (network gear and servers on no UPS), what shuts down
+  at low battery (the machines watching the UPS, their VMs and containers first), and what loses power when the battery
+  is empty, with times at the current load.
+
+### Alerts
+- **`ups_on_battery`** when a UPS loses mains (with the runtime left), **`ups_low_battery`** when its battery is low
+  (it'll shut down soon); each gets its recovery (`ups_on_mains`, `ups_battery_ok`). Both are in the *Power cuts*
+  preset, on by default (§12). A battery that needs replacing or failed its self-test is a health warning.
+- **How fast:** every UPS source is asked every `power.watch` (30 s) whether its state changed; a change starts a scan
+  at once. A power cut is recorded in about 30–60 seconds.
+- Server temperatures over their warning threshold, a dead fan or a power supply without input are health items
+  (`sensor`, `psu`): a warning, or `health_degraded` when critical.
+
+### Config
+```yaml
+collectors:
+  snmp:
+    - { name: ups-rack, enabled: true, target: "10.0.0.60", version: v2c, community: "${RACKWARD_UPS_COMMUNITY}" }
+  nut:
+    - { name: nut-nas, enabled: true, target: "10.0.0.5" }
+  smartplug:
+    - { name: plug-desk, enabled: true, url: "http://10.0.0.40", type: auto }
+  redfish:
+    - { name: idrac-nas, enabled: true, url: "https://10.0.0.21", username: rackward, password: "${RACKWARD_REDFISH_PASSWORD}", insecure: true }
+power:
+  price_per_kwh: 0.25
+  currency: "€"
+  # watch: 30s
+```
+
+---
+
+## 14h. Actions (optional, off by default)
+
+**Rackward is read-only unless you turn actions on.** Skip this section and nothing in Rackward can change
+anything on your network.
+
+Turned on, the device page (and the Media and About pages) shows an **Actions** card with only what you enabled
+here. Every action asks first, says what happens and what goes down with it, and is written to **Logs** (category
+*changes*) with who, from where, what and the outcome. Powering a guest off or rebooting it, rebooting an access
+point and power-cycling a port also need the target's name typed. Nothing ever runs by itself.
+
+| Kind | What it does | Needs |
+|---|---|---|
+| `wol` | Wake-on-LAN for a physical machine that isn't up | nothing but its MAC (from discovery) |
+| `guest_power` | Start, shut down, reboot or power off a Proxmox VM or container | a second Proxmox token |
+| `container_restart` | Restart a Docker container | a second socket proxy, or a second Portainer token |
+| `service_restart` | `systemctl restart` of units you list, over SSH | an SSH key and a sudoers line |
+| `ap_reboot`, `port_cycle` | Reboot a UniFi access point; power-cycle a PoE port | a second UniFi account |
+| `download_pause` | Pause or resume every torrent in qBittorrent | qBittorrent's web login |
+| `rackward_upgrade` | Install a newer Rackward release | a root helper from the installer |
+
+> ⚠️ Not yet verified on live systems: written from each API's documentation and tested against stand-ins.
+
+### Rules
+- Actions are set in **`config.yaml` only**, never in the app: a web login can't give itself write access.
+- A **login is required** (`server.auth: password` or `proxy`; with `none` the config is refused).
+- Every entry has **its own address and credential**. Nothing is taken from the source, and reusing a source's
+  read token or account is refused.
+- An entry is named after the **source** whose devices it acts on (`proxmox.pve` acts on what the source `pve`
+  reports), and lists its kinds in `allow`.
+- Secrets go in `/etc/rackward/rackward.env` as `RACKWARD_ACTION_*` variables.
+
+```yaml
+actions:
+  enabled: true            # the master switch (default false)
+  # timeout: 60s           # per action
+  wol:
+    enabled: true
+    # broadcast: ["10.0.20.255"]   # more addresses to send to (see below)
+  proxmox:
+    pve:                   # the source's name
+      allow: [guest_power]
+      url: "https://10.0.0.10:8006"
+      token_id: "rackward-actions@pve!power"
+      token_secret: "${RACKWARD_ACTION_PVE_TOKEN_SECRET}"
+      insecure: true       # self-signed certificate; or ca_file
+  docker:
+    docker-01:
+      allow: [container_restart]
+      url: "tcp://10.0.0.30:2376"    # a second proxy, not the one the source reads from
+  portainer:
+    portainer:
+      allow: [container_restart]
+      url: "https://10.0.0.31:9443"
+      api_key: "${RACKWARD_ACTION_PORTAINER_KEY}"
+  unifi:
+    unifi:
+      allow: [ap_reboot, port_cycle]
+      url: "https://10.0.0.1"
+      insecure: true
+      username: rackward-actions
+      password: "${RACKWARD_ACTION_UNIFI_PASSWORD}"
+      # site: default      # flavor: controller for a self-hosted controller
+  qbittorrent:
+    qbittorrent:           # the media app's name (Media page)
+      allow: [download_pause]
+      url: "http://10.0.0.40:8080"
+      username: admin
+      password: "${RACKWARD_ACTION_QBIT_PASSWORD}"
+  ssh:
+    web:                   # any name
+      allow: [service_restart]
+      address: "10.0.0.50"           # host or host:port
+      # device: web-01               # default: the device that has this address
+      user: rackward-actions
+      key_file: /etc/rackward/ssh/actions
+      host_key: "ssh-ed25519 AAAA…"  # the host's own key, pinned
+      units: [nginx.service]
+  upgrade: true
+```
+
+### Wake-on-LAN
+Turn Wake-on-LAN on in the machine's firmware (often *Wake on PCIe* or *Resume by LAN*) and, on Linux,
+`ethtool -s <nic> wol g` (made permanent your distribution's way). **Wake** appears on a physical machine that
+isn't up. Rackward sends the magic packet (UDP port 9) for each of its MAC addresses to the broadcast address of
+every subnet it was seen in, of each network the Rackward host is on, and to `255.255.255.255`.
+
+A packet for **another VLAN** only arrives if the router forwards directed broadcasts (usually off). The simplest
+fix is to give the Rackward host an address in that VLAN; otherwise enable forwarding on the router for that one
+subnet and, if its broadcast address isn't already sent to, list it in `wol.broadcast`.
+
+### Proxmox: a token that can only switch guests on and off
+```sh
+pveum role add RackwardPower --privs "VM.PowerMgmt VM.Audit"
+pveum user add rackward-actions@pve --comment "Rackward actions"
+pveum acl modify /vms --users rackward-actions@pve --roles RackwardPower
+pveum user token add rackward-actions@pve power --privsep 1
+pveum acl modify /vms --tokens 'rackward-actions@pve!power' --roles RackwardPower
+```
+Grant `/vms/<vmid>` instead of `/vms` to allow only some guests. Before it writes, Rackward checks that the VMID
+is still the guest you clicked (Proxmox reuses VMIDs).
+
+### Docker: a second socket proxy that only restarts
+```yaml
+  docker-restart-proxy:
+    image: tecnativa/docker-socket-proxy
+    environment: { INFO: 1, POST: 1, ALLOW_RESTARTS: 1, CONTAINERS: 0 }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    ports: ["10.0.0.30:2376:2375"]
+    restart: unless-stopped
+```
+Allow only the Rackward host to that port. `ALLOW_RESTARTS` also lets that address **stop and kill** containers
+(Rackward only restarts). Leave `CONTAINERS: 0`: with `POST: 1` it would allow creating containers, which is control
+of the whole host. Rackward checks the engine's own host name against the container's host before restarting.
+
+**Portainer:** make a separate user with access to the environments, and an access token for it
+(*My account → Access tokens*). Community Edition has no restart-only role.
+
+### UniFi
+Create a **local** account (Settings → Admins & Users, restrict to local access, no MFA) with the Network
+application's **Site Admin** role and nothing else. UniFi has no narrower role that may reboot a device, so
+this account can change the whole site: keep its password only in `rackward.env`. **Power-cycle** is offered on
+ports that are supplying PoE.
+
+### qBittorrent
+Its web UI has one account, which can do everything. Rackward logs in, pauses or resumes all torrents, and logs
+out. Failed logins can get Rackward's address banned: check the password before the first try.
+
+### Restarting a service over SSH
+On the Rackward host:
+```sh
+sudo install -d -m 0750 -o root -g rackward /etc/rackward/ssh
+sudo ssh-keygen -t ed25519 -N '' -C rackward-actions -f /etc/rackward/ssh/actions
+sudo chown root:rackward /etc/rackward/ssh/actions && sudo chmod 0640 /etc/rackward/ssh/actions
+```
+On the server, as root (one sudoers command per unit, so the key can restart those and nothing else):
+```sh
+useradd --create-home --shell /bin/bash rackward-actions
+install -d -m 0700 -o rackward-actions -g rackward-actions /home/rackward-actions/.ssh
+echo 'restrict <contents of actions.pub>' > /home/rackward-actions/.ssh/authorized_keys
+chown rackward-actions: /home/rackward-actions/.ssh/authorized_keys
+echo 'rackward-actions ALL=(root) NOPASSWD: /usr/bin/systemctl restart -- nginx.service' > /etc/sudoers.d/rackward-actions
+chmod 0440 /etc/sudoers.d/rackward-actions && visudo -c
+cat /etc/ssh/ssh_host_ed25519_key.pub        # → host_key: the first two words
+```
+Take `host_key` from the server's own console, as above (or compare `ssh-keyscan -t ed25519 <host>` with it).
+Rackward refuses any other key. Write the unit in `units` exactly as in the sudoers line.
+
+### Upgrading Rackward from the app
+Run the installer once with the helper (then set `actions.upgrade: true` and turn on the release check on **About**):
+```sh
+bash install.sh --allow-upgrades        # --no-allow-upgrades removes it again
+```
+When a newer release is known, **About** offers it. Rackward only writes the version it wants; a root service
+(`rackward-upgrade.path` → `.service`) checks that it is a newer `vX.Y.Z`, downloads that release's installer,
+checks it against `SHA256SUMS` and runs it, which keeps the old version and rolls back if the new one doesn't
+start. The result appears in **Logs**. (Releases can't be downloaded while the repository is private.)
+
+### Check
+```sh
+rackward check-config -config /etc/rackward/config.yaml   # one warning per enabled kind
+systemctl restart rackward
+```
+Open a device the entry covers: its **Actions** card lists what you enabled, and nothing else. A refusal names
+what's missing (a privilege, a changed VMID, a wrong host name). Logs → *changes* shows each attempt.
+
+---
+
+## 15. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Proxmox `401` | wrong token ID or secret; or `!` expanded by bash | single-quote anything with `!`; the secret is the UUID only |
+| Proxmox `403` on one endpoint | token lacks that privilege | check `/access/permissions`; PVEAuditor on `/` |
+| Proxmox guest-agent `500` | agent not running in that guest | install/enable qemu-guest-agent in the guest, or ignore (optional) |
+| A guest has no services | no IP known, guest stopped, or none of its ports answer from the Rackward host | check the device page's Addresses; `nc -zv <ip> <port>` from the Rackward host; add the port with `services.extra_ports` |
+| A service shows "cert not verified" | self-signed certificate, or one issued for a name, not the IP | expected in a lab; edit the check to use the name and turn verification on |
+| ICMP check: "ICMP not permitted" | no unprivileged ping, no `CAP_NET_RAW` | `sysctl -w net.ipv4.ping_group_range="0 2147483647"` or grant `CAP_NET_RAW` |
+| `rackward serve`: `alerts.targets.x: unknown notification service` | typo in the URL's scheme, or a service shoutrrr doesn't have | check the scheme against the shoutrrr docs (`ntfy://`, `telegram://`, `generic+https://`…) |
+| Test message fails | wrong token/topic, or the Rackward host can't reach the service | read the error on the Alerts page; try the same URL with the `shoutrrr` CLI |
+| No alert though a service is down | no rule matches its kind/device, or it's folded into an incident about its host | Alerts page → the open incident lists what joined it |
+| Media page: an app "down" with `HTTP 401` | wrong or old API key / Plex token | Set up apps → Edit → paste the key again (config apps: the env file + restart) |
+| Set up apps: "the stored key can't be read" | `secret.key` was lost or replaced (e.g. a restore without it) | enter the key again, and back up `secret.key` with the database |
+| Sources page: a source "can't be read (the secret key changed?)" | `secret.key` lost or replaced | Edit → enter the password/token again; back up `secret.key` with the database |
+| Startup warns `target "x" isn't in alerts.targets` | a rule names a target that's only added in the app (or not at all) | add it on the Alerts page, or fix the name |
+| An app is suggested twice | a router's port forward makes it answer at a second address | set up its own address; the forward is learnt once Seerr's settings show it |
+| Media: Seerr's Sonarr/Radarr not linked | Seerr uses a different key than `media.apps` (two instances?) | use the same instance's key; Rackward matches by key |
+| Media: all requests "sending" | Seerr hasn't sent them, or its Sonarr/Radarr isn't in `media.apps` | add that app; the request's reason says which |
+| UniFi login `200` but account can do everything | account is a super admin | Network role → **View Only**; re-check `is_super` |
+| UniFi login fails with correct password | MFA enabled on the account | use a local-only account with MFA off |
+| SwitchOS answers with an empty password | default blank admin password | set a password + Allow From (§5) |
+| SwitchOS `303` | wrong data-file name | use `sys.b`, `link.b`, `!dhost.b`, `lacp.b`, `sfp.b` |
+| TrueNAS `403` on REST with a valid key | REST no longer serves API keys (25.10) | use JSON-RPC (`api: jsonrpc`) |
+| `lldpcli` shows the host itself as neighbor | lldpd running on virtual interfaces | add the interface pattern (§7) |
+| No LLDP neighbors on an Intel 10G NIC | NIC firmware eats LLDP | disable firmware LLDP (§7) |
+| Port label says one thing, cable goes elsewhere | labels are free text and go stale | trust LLDP/LACP/MAC tables, never labels |
+| `rackward serve`: `invalid config … unset environment variables` | env file not loaded | `set -a; . ./rackward.env; set +a` |
+| YAML parse error near `${VAR}` | `${VAR}` inside inline `{ … }` unquoted | write `"${VAR}"` |

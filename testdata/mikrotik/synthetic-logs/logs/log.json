@@ -1,0 +1,12 @@
+[
+{".id":"*1","time":"nov/21 23:59:10","topics":"system,info","message":"router rebooted"},
+{".id":"*2","time":"09:00:01","topics":"system,info,account","message":"user admin logged in from 10.0.0.50 via winbox"},
+{".id":"*3","time":"09:01:00","topics":"system,error,critical","message":"login failure for user admin from 10.0.0.66 via ssh"},
+{".id":"*4","time":"09:02:00","topics":"interface,info","message":"sfp-sfpplus1 link down"},
+{".id":"*5","time":"09:02:05","topics":"interface,info","message":"sfp-sfpplus1 link up (speed 10G, full duplex)"},
+{".id":"*6","time":"09:03:00","topics":"system,info","message":"bridge port added by admin"},
+{".id":"*7","time":"09:04:00","topics":"dhcp,info","message":"dhcp1 assigned 10.0.0.120 to 02:00:00:00:20:01"},
+{".id":"*8","time":"09:05:00","topics":"system,info,account","message":"user admin logged out from 10.0.0.50 via winbox"},
+{".id":"*9","time":"09:06:00","topics":"debug,packet","message":"noise that is dropped"},
+{".id":"*A","time":"2026-11-22 09:07:00","topics":"system,info,account","message":"user admin logged in from 10.0.0.50 via ssh"}
+]

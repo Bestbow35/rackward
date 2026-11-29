@@ -1,0 +1,50 @@
+# Build, vet, race tests and lint on a plain runner.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Only needed once the React app exists (M3).
+      - uses: actions/setup-node@v7
+        if: hashFiles('web/package-lock.json') != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build
+        run: make build
+
+      - name: License notices up to date
+        run: make check-notices
+
+      - name: Vet
+        run: make vet
+
+      - name: Test (race)
+        run: make test-race
+
+      - name: Lint
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          make lint
+
+      - name: Single binary check
+        run: |
+          ./rackward version
+          file rackward | grep -q 'statically linked'

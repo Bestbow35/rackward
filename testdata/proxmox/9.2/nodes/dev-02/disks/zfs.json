@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "name": "SSD",
+      "health": "ONLINE",
+      "size": 12799002542080,
+      "alloc": 723024666624,
+      "free": 12075977875456,
+      "frag": 27
+    },
+    {
+      "name": "rpool",
+      "health": "ONLINE",
+      "size": 238370684928,
+      "alloc": 26055290880,
+      "free": 212315394048,
+      "frag": 23
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/sources"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// SourceSetup is the sources catalog (decision 0015): collectors from
+// config.yaml (read-only) and added in the UI. Secrets go in, never out.
+type SourceSetup interface {
+	List(ctx context.Context) ([]sources.Info, error)
+	Add(ctx context.Context, in sources.Input) error
+	Update(ctx context.Context, name string, in sources.Input) error
+	Remove(ctx context.Context, name string) error
+	Test(ctx context.Context, in sources.Input) sources.TestResult
+}
+
+// SourceDTO is a source with its last run.
+type SourceDTO struct {
+	sources.Info
+	LastRun *RunDTO `json:"last_run,omitempty"`
+}
+
+func (s *server) sourceSetup(w http.ResponseWriter) (SourceSetup, bool) {
+	if s.sources == nil {
+		msg := "source setup isn't available"
+		if s.auth.cfg.Demo {
+			msg = "this is the demo lab (rackward serve --demo): its sources are built in. Run rackward without --demo to add yours"
+		}
+		writeError(w, http.StatusServiceUnavailable, msg)
+		return nil, false
+	}
+	return s.sources, true
+}
+
+// sourceList is GET /api/sources: every source, its last run, and the kinds
+// the UI can add (with their fields).
+func (s *server) sourceList(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.sourceSetup(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	list, err := ss.List(ctx)
+	if err != nil {
+		s.log.Error("api: sources", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not load the sources")
+		return
+	}
+	runs, _ := s.data.LastRuns(ctx)
+	last := map[string]*RunDTO{}
+	for _, r := range runs {
+		last[r.Collector] = &RunDTO{Started: r.Started, Finished: r.Finished, OK: r.OK, Error: r.Error, Counts: r.Counts}
+	}
+	out := []SourceDTO{}
+	for _, x := range list {
+		out = append(out, SourceDTO{Info: x, LastRun: last[x.Name]})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sources": out, "kinds": sources.Kinds(), "categories": sources.Categories})
+}
+
+func decodeSourceInput(w http.ResponseWriter, r *http.Request) (sources.Input, bool) {
+	var in sources.Input
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "bad JSON: "+err.Error())
+		return in, false
+	}
+	return in, true
+}
+
+func (s *server) sourceError(w http.ResponseWriter, err error) {
+	var inv *sources.ErrInvalid
+	switch {
+	case errors.As(err, &inv):
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": inv.Error(), "problems": inv.Problems})
+	case errors.Is(err, sources.ErrFromConfig):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, store.ErrExists):
+		writeError(w, http.StatusConflict, "a source with that name exists")
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "no such source")
+	case errors.Is(err, sources.ErrKind):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, sources.ErrNoBox):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+	default:
+		s.log.Error("api: source setup", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not save")
+	}
+}
+
+func (s *server) addSource(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.sourceSetup(w)
+	if !ok {
+		return
+	}
+	in, ok := decodeSourceInput(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := ss.Add(ctx, in); err != nil {
+		s.sourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"added": in.Name})
+}
+
+func (s *server) putSource(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.sourceSetup(w)
+	if !ok {
+		return
+	}
+	in, ok := decodeSourceInput(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := ss.Update(ctx, r.PathValue("name"), in); err != nil {
+		s.sourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"saved": r.PathValue("name")})
+}
+
+func (s *server) deleteSource(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.sourceSetup(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := ss.Remove(ctx, r.PathValue("name")); err != nil {
+		s.sourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"removed": r.PathValue("name")})
+}
+
+var sourceTestLock sync.Mutex
+
+// testSource is POST /api/sources/test: one collection with these settings.
+func (s *server) testSource(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.sourceSetup(w)
+	if !ok {
+		return
+	}
+	in, ok := decodeSourceInput(w, r)
+	if !ok {
+		return
+	}
+	if !sourceTestLock.TryLock() {
+		writeError(w, http.StatusTooManyRequests, "a test is already running")
+		return
+	}
+	defer sourceTestLock.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, ss.Test(ctx, in))
+}

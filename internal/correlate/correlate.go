@@ -1,0 +1,915 @@
+// Package correlate merges every snapshot of one cycle into one desired
+// state: one device per real thing, plus the links between them (plan §6).
+//
+// Identity: records are merged by serial, then LLDP chassis ID, then any
+// shared MAC, then management IP. Names never merge devices; they only break
+// ties when resolving an LLDP neighbour that offers nothing better. Two
+// records from the same snapshot are never merged (the source already said
+// they are different things), nor are a guest and a physical device.
+//
+// Links, strongest first: LLDP seen from both ends (100), from one end (80),
+// LACP partner → bond (60), MAC table (50). One link per physical port.
+package correlate
+
+import (
+	"fmt"
+	"net/netip"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// Result is the correlated state.
+type Result struct {
+	Devices    []model.Device    `json:"devices"`
+	Interfaces []model.Interface `json:"interfaces"`
+	Links      []model.Link      `json:"links"`
+	Addresses  []model.Address   `json:"addresses"`
+	// Services are collectors' port hints (M5), DeviceID set. Discovery
+	// confirms them before anything is checked.
+	Services []model.Service `json:"services,omitempty"`
+	// Health is the health items read this cycle (M7), DeviceID set.
+	// HealthRead lists the devices (correlate IDs) with a fresh health read,
+	// each with the source kinds that read it: "<device id>|<source>".
+	Health     []model.Health `json:"health,omitempty"`
+	HealthRead []string       `json:"health_read,omitempty"`
+	// Routes are reverse proxies' and tunnels' names (M11), DeviceID set to
+	// the proxy's device when the proxy reported one.
+	Routes []model.Route `json:"routes,omitempty"`
+	// Routers are routers' networks, leases, forwards and VPN peers (M13),
+	// DeviceID set to the router's device.
+	Routers []model.RouterInfo `json:"routers,omitempty"`
+	// DNS are DNS / DHCP servers' records, leases and state (M15), DeviceID
+	// set to the server's device.
+	DNS []model.DNSServer `json:"dns,omitempty"`
+	// Backups are backup systems' jobs, copies and what they should protect
+	// (M18), every DeviceKey turned into a DeviceID.
+	Backups []model.BackupInfo `json:"backups,omitempty"`
+	// Updates are what systems say about their own updates (M19), with
+	// device IDs; reports for a device correlate didn't find are dropped.
+	Updates []model.UpdateInfo `json:"updates,omitempty"`
+	// Configs are devices' configurations (M20), with device IDs; a config
+	// of a device correlate didn't find is dropped. One without a device (a
+	// UniFi site without a gateway) is kept, by source.
+	Configs []model.ConfigFile `json:"configs,omitempty"`
+	// Power are UPSes', PDUs', plugs' and servers' power readings (M21), with
+	// device IDs; a reading of a device correlate didn't find is dropped.
+	Power []model.PowerInfo `json:"power,omitempty"`
+	// WiFi are access points' radios and clients (M23), with device IDs for
+	// the AP and each client it could place; an AP correlate didn't find is
+	// dropped.
+	WiFi []model.WiFiAP `json:"wifi,omitempty"`
+	// Collectors maps each snapshot's collector name to its kind.
+	Collectors map[string]string `json:"collectors"`
+	// Unresolved lists evidence that points at nothing known (an LLDP
+	// neighbour or LACP partner no source reports as a device).
+	Unresolved []Unresolved `json:"unresolved,omitempty"`
+	// Suggestions are switch ports that look like they lead to an unmanaged
+	// switch (M8): the user accepts or dismisses each one.
+	Suggestions []Suggestion `json:"suggestions,omitempty"`
+	// Notes are decisions worth a human look: refused merges, conflicting
+	// link evidence, dropped self-neighbours.
+	Notes []string `json:"notes,omitempty"`
+}
+
+// Suggestion: a switch port whose MAC table holds two or more devices (known
+// or not, none of them a switch) with no cable to any of them and no LLDP
+// neighbour — most likely a switch nobody can see (plan §6 rule 5).
+type Suggestion struct {
+	DeviceID string   `json:"device_id"`
+	Port     string   `json:"port"`
+	Devices  []string `json:"devices,omitempty"` // known devices behind the port
+	Unknown  int      `json:"unknown,omitempty"` // MACs no source knows
+	MACs     []string `json:"macs,omitempty"`    // MACs learned there (at most maxSuggestionMACs)
+	Evidence string   `json:"evidence"`
+}
+
+const maxSuggestionMACs = 20
+
+// Manual is what the user added by hand (M8), as stored: stable device IDs.
+type Manual struct {
+	Devices    []model.Device    // ID = stable ID, Source = manual
+	Interfaces []model.Interface // DeviceID = stable ID (ports of manual devices)
+	Links      []model.Link      // ends name stable device IDs
+	// CorrelateIDs maps a discovered device's stable ID to its correlate ID
+	// in the last cycle (how a manual link's end is found again).
+	CorrelateIDs map[string]string
+}
+
+// ManualSource is the source and collector name of manual records.
+const ManualSource = model.SourceManual
+
+// ManualID is the correlate ID of a manual device.
+func ManualID(stableID string) string { return ManualSource + "/" + stableID }
+
+// Unresolved is one piece of evidence that names an unknown device.
+type Unresolved struct {
+	DeviceID string `json:"device_id"`
+	Port     string `json:"port"`
+	Kind     string `json:"kind"` // lldp | lacp
+	Detail   string `json:"detail"`
+}
+
+// Device returns the device with id, or nil.
+func (r *Result) Device(id string) *model.Device {
+	for i := range r.Devices {
+		if r.Devices[i].ID == id {
+			return &r.Devices[i]
+		}
+	}
+	return nil
+}
+
+// Interface returns the named interface of a device, or nil.
+func (r *Result) Interface(devID, name string) *model.Interface {
+	for i := range r.Interfaces {
+		if r.Interfaces[i].DeviceID == devID && r.Interfaces[i].Name == name {
+			return &r.Interfaces[i]
+		}
+	}
+	return nil
+}
+
+// record is one device as one snapshot reported it.
+type record struct {
+	snap  int
+	dev   model.Device
+	ifs   []model.Interface
+	addrs []model.Address
+	svcs  []model.Service
+	hlth  []model.Health
+	hread bool // the snapshot read this record's health
+	ips   []string
+	id    string // assigned group ID
+}
+
+type state struct {
+	snaps []*collector.Snapshot
+	recs  []*record
+	byKey map[string]int // snap|key → rec index
+	uf    []int
+	notes []string
+
+	devs    map[string]*model.Device      // id → merged device
+	ifaces  map[string][]*model.Interface // id → interfaces
+	order   []string                      // device ids, sorted
+	byMAC   map[string]string             // mac → device id
+	ifByMAC map[string]*model.Interface
+	byIP    map[string][]string // ip → device ids
+	byChas  map[string]string   // non-MAC chassis id → device id
+	fdbDevs map[string]bool     // devices that report a MAC table
+	// nameRank: how much each device's Name is worth (selfNamed for a name
+	// the device reported itself; M15, decision 0030).
+	nameRank map[string]int
+
+	man      *Manual
+	manSnap  int              // index of the manual snapshot, -1 if none
+	nbrPorts map[end]bool     // ports with any LLDP neighbour (resolved or not)
+	fdbViews map[end]*fdbView // MAC table per switch port
+	fdbKeys  []end            // fdbViews keys, sorted
+}
+
+// Correlate merges snapshots into one Result. Input order does not matter.
+func Correlate(snaps []*collector.Snapshot) *Result { return CorrelateWith(snaps, nil) }
+
+// CorrelateWith also takes what the user added by hand: manual devices join
+// as records of their own (never merged with discovered ones), manual links
+// take their ports first, and the devices behind a port cabled to a manual
+// unmanaged switch are linked to it.
+func CorrelateWith(snaps []*collector.Snapshot, man *Manual) *Result {
+	snaps = append([]*collector.Snapshot(nil), snaps...)
+	if man != nil && len(man.Devices) > 0 {
+		ms := collector.NewSnapshot(ManualSource, ManualSource)
+		for _, d := range man.Devices {
+			d.Key, d.ID, d.Source = d.ID, "", ManualSource
+			ms.Devices = append(ms.Devices, d)
+		}
+		for _, i := range man.Interfaces {
+			i.DeviceKey, i.DeviceID, i.Source = i.DeviceID, "", ManualSource
+			ms.Interfaces = append(ms.Interfaces, i)
+		}
+		snaps = append(snaps, ms)
+	}
+	sort.SliceStable(snaps, func(i, j int) bool {
+		if snaps[i].Kind != snaps[j].Kind {
+			return snaps[i].Kind < snaps[j].Kind
+		}
+		return snaps[i].Collector < snaps[j].Collector
+	})
+	s := &state{snaps: snaps, byKey: map[string]int{}, man: man, manSnap: -1}
+	for i, sn := range snaps {
+		if sn.Kind == ManualSource && sn.Collector == ManualSource {
+			s.manSnap = i
+		}
+	}
+	s.collect()
+	s.merge()
+	s.build()
+	res := &Result{}
+	s.links(res)
+	s.output(res)
+	res.Notes = append(res.Notes, s.notes...)
+	return res
+}
+
+func key(snap int, k string) string { return fmt.Sprintf("%d|%s", snap, k) }
+
+func (s *state) collect() {
+	for si, sn := range s.snaps {
+		for _, list := range [][]model.Device{sn.Devices, sn.Guests} {
+			for _, d := range list {
+				r := &record{snap: si, dev: d}
+				s.byKey[key(si, d.Key)] = len(s.recs)
+				s.recs = append(s.recs, r)
+			}
+		}
+		for _, i := range sn.Interfaces {
+			if ri, ok := s.byKey[key(si, i.DeviceKey)]; ok {
+				s.recs[ri].ifs = append(s.recs[ri].ifs, i)
+			}
+		}
+		for _, v := range sn.Services {
+			if ri, ok := s.byKey[key(si, v.DeviceKey)]; ok {
+				s.recs[ri].svcs = append(s.recs[ri].svcs, v)
+			}
+		}
+		for _, h := range sn.Health {
+			if ri, ok := s.byKey[key(si, h.DeviceKey)]; ok {
+				s.recs[ri].hlth = append(s.recs[ri].hlth, h)
+			}
+		}
+		for _, k := range sn.HealthRead {
+			if ri, ok := s.byKey[key(si, k)]; ok {
+				s.recs[ri].hread = true
+			}
+		}
+		for _, a := range sn.Addresses {
+			if ri, ok := s.byKey[key(si, a.DeviceKey)]; ok {
+				s.recs[ri].addrs = append(s.recs[ri].addrs, a)
+				if ip := usableIP(a.IP); ip != "" {
+					s.recs[ri].ips = append(s.recs[ri].ips, ip)
+				}
+			}
+		}
+	}
+	for _, r := range s.recs {
+		if ip := usableIP(r.dev.MgmtIP); ip != "" {
+			r.ips = append(r.ips, ip)
+		}
+	}
+}
+
+func usableIP(s string) string {
+	a, err := netip.ParseAddr(s)
+	if err != nil || a.IsLoopback() || a.IsUnspecified() || a.IsLinkLocalUnicast() || a.IsMulticast() {
+		return ""
+	}
+	return a.Unmap().String()
+}
+
+func (r *record) macs() []string {
+	var out []string
+	add := func(m string) {
+		if model.UsableMAC(m) {
+			out = append(out, m)
+		}
+	}
+	for _, m := range r.dev.MACs {
+		add(m)
+	}
+	add(model.MustMAC(r.dev.ChassisID))
+	for _, i := range r.ifs {
+		add(i.MAC)
+	}
+	return out
+}
+
+var junkSerials = map[string]bool{
+	"": true, "0": true, "NONE": true, "N/A": true, "NA": true, "DEFAULT STRING": true,
+	"TO BE FILLED BY O.E.M.": true, "SYSTEM SERIAL NUMBER": true, "0123456789": true,
+}
+
+func serial(d *model.Device) string {
+	s := strings.ToUpper(strings.TrimSpace(d.Serial))
+	if junkSerials[s] {
+		return ""
+	}
+	return s
+}
+
+// --- identity merge (union-find with veto rules) ---
+
+func (s *state) find(i int) int {
+	for s.uf[i] != i {
+		s.uf[i] = s.uf[s.uf[i]]
+		i = s.uf[i]
+	}
+	return i
+}
+
+// members returns every record in i's group.
+func (s *state) members(i int) []*record {
+	root := s.find(i)
+	var out []*record
+	for j := range s.recs {
+		if s.find(j) == root {
+			out = append(out, s.recs[j])
+		}
+	}
+	return out
+}
+
+// veto says why two groups must not merge, or "".
+func (s *state) veto(a, b int) string {
+	ga, gb := s.members(a), s.members(b)
+	for _, r := range append(append([]*record(nil), ga...), gb...) {
+		if r.snap == s.manSnap {
+			return "added by hand (manual devices are never merged)"
+		}
+	}
+	snapsA := map[int]bool{}
+	serA := map[string]bool{}
+	guestA, physA := false, false
+	for _, r := range ga {
+		snapsA[r.snap] = true
+		if x := serial(&r.dev); x != "" {
+			serA[x] = true
+		}
+		if !r.dev.Observed && !r.dev.MayBeGuest {
+			guestA = guestA || r.dev.IsGuest()
+			physA = physA || !r.dev.IsGuest()
+		}
+	}
+	serB := map[string]bool{}
+	guestB, physB := false, false
+	for _, r := range gb {
+		if snapsA[r.snap] {
+			return "both reported as separate devices by " + s.snaps[r.snap].Collector
+		}
+		if x := serial(&r.dev); x != "" {
+			serB[x] = true
+		}
+		if !r.dev.Observed && !r.dev.MayBeGuest {
+			guestB = guestB || r.dev.IsGuest()
+			physB = physB || !r.dev.IsGuest()
+		}
+	}
+	if len(serA) > 0 && len(serB) > 0 {
+		shared := false
+		for x := range serA {
+			shared = shared || serB[x]
+		}
+		if !shared {
+			return "different serial numbers"
+		}
+	}
+	if (guestA && physB) || (physA && guestB) {
+		return "a guest and a physical device"
+	}
+	return ""
+}
+
+func (s *state) union(a, b int, why string) {
+	ra, rb := s.find(a), s.find(b)
+	if ra == rb {
+		return
+	}
+	if v := s.veto(a, b); v != "" {
+		s.notes = append(s.notes, fmt.Sprintf("not merged: %s and %s share %s, but are %s",
+			s.label(a), s.label(b), why, v))
+		return
+	}
+	if rb < ra {
+		ra, rb = rb, ra
+	}
+	s.uf[rb] = ra
+}
+
+func (s *state) label(i int) string {
+	r := s.recs[i]
+	n := r.dev.Name
+	if n == "" {
+		n = r.dev.Key
+	}
+	return fmt.Sprintf("%q (%s)", n, s.snaps[r.snap].Collector)
+}
+
+func (s *state) merge() {
+	s.uf = make([]int, len(s.recs))
+	for i := range s.uf {
+		s.uf[i] = i
+	}
+	pass := func(why string, idents func(r *record) []string) {
+		first := map[string]int{}
+		for i, r := range s.recs {
+			for _, id := range idents(r) {
+				if j, ok := first[id]; ok {
+					s.union(j, i, why+" "+id)
+				} else {
+					first[id] = i
+				}
+			}
+		}
+	}
+	pass("serial", func(r *record) []string {
+		if x := serial(&r.dev); x != "" {
+			return []string{x}
+		}
+		return nil
+	})
+	pass("LLDP chassis ID", func(r *record) []string {
+		if c := strings.TrimSpace(r.dev.ChassisID); c != "" && model.MustMAC(c) == "" {
+			return []string{c}
+		}
+		return nil
+	})
+	pass("MAC", func(r *record) []string { return r.macs() })
+	// Management IP: one record's mgmt IP among another's addresses.
+	holders := map[string][]int{}
+	for i, r := range s.recs {
+		seen := map[string]bool{}
+		for _, ip := range r.ips {
+			if !seen[ip] {
+				seen[ip] = true
+				holders[ip] = append(holders[ip], i)
+			}
+		}
+	}
+	for i, r := range s.recs {
+		ip := usableIP(r.dev.MgmtIP)
+		for _, j := range holders[ip] {
+			if j != i {
+				s.union(i, j, "management IP "+ip)
+			}
+		}
+	}
+}
+
+// --- merged devices ---
+
+var kindRank = map[model.DeviceKind]int{
+	model.KindRouter: 0, model.KindSwitch: 1, model.KindAP: 2, model.KindUnmanaged: 2, model.KindServer: 3,
+	model.KindNAS: 3, model.KindOther: 5, model.KindClient: 6,
+}
+
+func (s *state) build() {
+	groups := map[int][]int{}
+	for i := range s.recs {
+		groups[s.find(i)] = append(groups[s.find(i)], i)
+	}
+	s.devs = map[string]*model.Device{}
+	s.ifaces = map[string][]*model.Interface{}
+	s.byMAC = map[string]string{}
+	s.ifByMAC = map[string]*model.Interface{}
+	s.byIP = map[string][]string{}
+	s.byChas = map[string]string{}
+	s.fdbDevs = map[string]bool{}
+	s.nameRank = map[string]int{}
+
+	roots := make([]int, 0, len(groups))
+	for r := range groups {
+		roots = append(roots, r)
+	}
+	sort.Ints(roots)
+	for _, root := range roots {
+		idx := groups[root]
+		// Self-reported records first, then snapshot order.
+		sort.SliceStable(idx, func(a, b int) bool {
+			ra, rb := s.recs[idx[a]], s.recs[idx[b]]
+			if ra.dev.Observed != rb.dev.Observed {
+				return !ra.dev.Observed
+			}
+			return ra.snap < rb.snap
+		})
+		p := s.recs[idx[0]]
+		d := p.dev
+		d.ID = s.snaps[p.snap].Collector + "/" + p.dev.Key // manual: ManualID(stable ID)
+		d.Key = ""
+		d.MACs = nil
+		d.Sources = nil
+		d.Observed = true
+		for _, i := range idx {
+			r := s.recs[i]
+			r.id = d.ID
+			fill(&d, &r.dev)
+			d.Observed = d.Observed && r.dev.Observed
+			src := s.snaps[r.snap].Collector
+			if !contains(d.Sources, src) {
+				d.Sources = append(d.Sources, src)
+			}
+			for _, m := range r.macs() {
+				if !contains(d.MACs, m) {
+					d.MACs = append(d.MACs, m)
+				}
+			}
+		}
+		// The name: a self-reported one first (fill already took it), else
+		// the best-ranked observed one (an alias beats an announced hostname).
+		best, name := -1, ""
+		for _, i := range idx {
+			r := s.recs[i]
+			if r.dev.Name == "" {
+				continue
+			}
+			rank := r.dev.NameRank
+			if !r.dev.Observed {
+				rank = selfNamed
+			}
+			if rank > best {
+				best, name = rank, r.dev.Name
+			}
+		}
+		if name != "" {
+			d.Name = name
+		}
+		s.nameRank[d.ID] = best
+		sort.Strings(d.MACs)
+		s.devs[d.ID] = &d
+		s.order = append(s.order, d.ID)
+	}
+	// Parents (guest → host) and interfaces.
+	for _, r := range s.recs {
+		d := s.devs[r.id]
+		if r.dev.ParentKey != "" {
+			if pi, ok := s.byKey[key(r.snap, r.dev.ParentKey)]; ok {
+				d.ParentID = s.recs[pi].id
+			}
+		}
+		for _, i := range r.ifs {
+			s.addIface(d.ID, i)
+		}
+	}
+	for _, id := range s.order {
+		d := s.devs[id]
+		for _, m := range d.MACs {
+			if _, taken := s.byMAC[m]; !taken {
+				s.byMAC[m] = id
+			}
+		}
+		if c := strings.TrimSpace(d.ChassisID); c != "" && model.MustMAC(c) == "" {
+			s.byChas[c] = id
+		}
+	}
+	for _, r := range s.recs {
+		for _, ip := range r.ips {
+			if !contains(s.byIP[ip], r.id) {
+				s.byIP[ip] = append(s.byIP[ip], r.id)
+			}
+		}
+	}
+	s.names()
+	sort.SliceStable(s.order, func(a, b int) bool { return s.less(s.order[a], s.order[b]) })
+}
+
+// selfNamed ranks a name a device reported about itself: no hint replaces it.
+const selfNamed = 100
+
+// names applies the snapshots' name hints (DNS records, DHCP leases and
+// reservations: M15, decision 0030) to the devices other sources found: the
+// one with the hint's MAC, else the only one with its address. A hint
+// replaces a name only when it ranks higher, so a device's own name, or an
+// alias someone gave it, stays. Hints never make a device or merge two.
+func (s *state) names() {
+	for _, sn := range s.snaps {
+		for _, h := range sn.Names {
+			name := strings.TrimSpace(h.Name)
+			if name == "" {
+				continue
+			}
+			id := ""
+			if m := model.MustMAC(h.MAC); m != "" {
+				id = s.byMAC[m]
+			}
+			if ip := usableIP(h.IP); id == "" && ip != "" && len(s.byIP[ip]) == 1 {
+				id = s.byIP[ip][0]
+			}
+			d := s.devs[id]
+			if d == nil || h.Rank <= s.nameRank[id] {
+				continue
+			}
+			d.Name, s.nameRank[id] = name, h.Rank
+		}
+	}
+}
+
+func (s *state) less(a, b string) bool {
+	da, db := s.devs[a], s.devs[b]
+	if kindRank[da.Kind] != kindRank[db.Kind] {
+		return kindRank[da.Kind] < kindRank[db.Kind]
+	}
+	if da.Name != db.Name {
+		return da.Name < db.Name
+	}
+	return a < b
+}
+
+// fill copies empty fields of dst from src.
+func fill(dst, src *model.Device) {
+	str := func(d *string, v string) {
+		if *d == "" {
+			*d = v
+		}
+	}
+	str(&dst.Name, src.Name)
+	str(&dst.Hostname, src.Hostname)
+	str(&dst.Vendor, src.Vendor)
+	str(&dst.Model, src.Model)
+	str(&dst.ModelCode, src.ModelCode)
+	str(&dst.Serial, src.Serial)
+	str(&dst.OS, src.OS)
+	str(&dst.OSVersion, src.OSVersion)
+	str(&dst.MgmtIP, src.MgmtIP)
+	str(&dst.ChassisID, src.ChassisID)
+	str(&dst.Image, src.Image)
+	str(&dst.ImageDigest, src.ImageDigest)
+	if dst.Kind == "" || (dst.Kind == model.KindClient && !src.Observed) ||
+		(dst.Kind == model.KindOther && src.MayBeGuest && src.Kind != "") {
+		// A router OS reporting itself says what the VM it runs in is (M13).
+		dst.Kind = src.Kind
+	}
+	if dst.GuestKind == "" {
+		dst.GuestKind, dst.GuestID = src.GuestKind, src.GuestID
+	}
+	if dst.Status == "" || dst.Status == model.StatusUnknown {
+		dst.Status = src.Status
+	}
+}
+
+func (s *state) addIface(id string, i model.Interface) {
+	i.DeviceID = id
+	i.DeviceKey = ""
+	list := s.ifaces[id]
+	for _, x := range list {
+		sameName := i.Name != "" && x.Name == i.Name
+		sameMAC := i.MAC != "" && x.MAC == i.MAC && (i.Name == "" || x.Name == "")
+		if sameName || sameMAC {
+			if x.Name == "" {
+				x.Name = i.Name
+			}
+			if x.MAC == "" {
+				x.MAC = i.MAC
+			}
+			if x.Kind == "" || (x.Kind == model.IfEthernet && i.Kind != "") {
+				if i.Kind != "" && i.Kind != model.IfWireless {
+					x.Kind = i.Kind
+				}
+			}
+			for _, a := range i.Aliases {
+				if !contains(x.Aliases, a) {
+					x.Aliases = append(x.Aliases, a)
+				}
+			}
+			if x.Label == "" {
+				x.Label = i.Label
+			}
+			return
+		}
+	}
+	c := i
+	s.ifaces[id] = append(list, &c)
+	if model.UsableMAC(c.MAC) {
+		if _, taken := s.ifByMAC[c.MAC]; !taken || c.Name != "" {
+			s.ifByMAC[c.MAC] = &c
+		}
+	}
+}
+
+// port finds a device's interface by name or alias (never by label).
+func (s *state) port(id, name string) *model.Interface {
+	if name == "" {
+		return nil
+	}
+	for _, x := range s.ifaces[id] {
+		if x.Name == name {
+			return x
+		}
+	}
+	for _, x := range s.ifaces[id] {
+		if contains(x.Aliases, name) || strings.EqualFold(x.Name, name) {
+			return x
+		}
+	}
+	return nil
+}
+
+// owner is the device a MAC belongs to (interface MACs, device MACs, chassis).
+func (s *state) owner(mac string) string {
+	if i, ok := s.ifByMAC[mac]; ok {
+		return i.DeviceID
+	}
+	return s.byMAC[mac]
+}
+
+func (s *state) output(res *Result) {
+	res.Collectors = map[string]string{}
+	for _, sn := range s.snaps {
+		res.Collectors[sn.Collector] = sn.Kind
+	}
+	seenAddr := map[string]bool{}
+	for _, r := range s.recs {
+		for _, a := range r.addrs {
+			a.DeviceID, a.DeviceKey = r.id, ""
+			k := a.DeviceID + "|" + a.Interface + "|" + a.IP
+			if !seenAddr[k] {
+				seenAddr[k] = true
+				res.Addresses = append(res.Addresses, a)
+			}
+		}
+	}
+	seenSvc := map[string]bool{}
+	for _, r := range s.recs {
+		for _, v := range r.svcs {
+			v.DeviceID, v.DeviceKey = r.id, ""
+			k := fmt.Sprintf("%s|%d|%s", v.DeviceID, v.Port, v.Protocol)
+			if !seenSvc[k] {
+				seenSvc[k] = true
+				res.Services = append(res.Services, v)
+			}
+		}
+	}
+	seenH := map[string]bool{}
+	for _, r := range s.recs {
+		if r.hread {
+			k := r.id + "|" + s.snaps[r.snap].Kind
+			if !seenH[k] {
+				seenH[k] = true
+				res.HealthRead = append(res.HealthRead, k)
+			}
+		}
+		for _, h := range r.hlth {
+			if !r.hread {
+				continue // only a fresh read replaces what's stored
+			}
+			h.DeviceID, h.DeviceKey = r.id, ""
+			k := h.DeviceID + "|" + h.Key()
+			if !seenH[k] {
+				seenH[k] = true
+				res.Health = append(res.Health, h)
+			}
+		}
+	}
+	for si, sn := range s.snaps {
+		for _, rt := range sn.Routes {
+			if rt.DeviceKey != "" {
+				if ri, ok := s.byKey[key(si, rt.DeviceKey)]; ok {
+					rt.DeviceID = s.recs[ri].id
+				}
+			}
+			rt.DeviceKey = ""
+			res.Routes = append(res.Routes, rt)
+		}
+	}
+	for si, sn := range s.snaps {
+		for _, ri := range sn.Routers {
+			if x, ok := s.byKey[key(si, ri.DeviceKey)]; ok && ri.DeviceKey != "" {
+				ri.DeviceID = s.recs[x].id
+			}
+			ri.DeviceKey = ""
+			res.Routers = append(res.Routers, ri)
+		}
+	}
+	sort.SliceStable(res.Routers, func(i, j int) bool { return res.Routers[i].Source < res.Routers[j].Source })
+	for si, sn := range s.snaps {
+		for _, x := range sn.DNS {
+			if i, ok := s.byKey[key(si, x.DeviceKey)]; ok && x.DeviceKey != "" {
+				x.DeviceID = s.recs[i].id
+			}
+			x.DeviceKey = ""
+			res.DNS = append(res.DNS, x)
+		}
+	}
+	sort.SliceStable(res.DNS, func(i, j int) bool { return res.DNS[i].Source < res.DNS[j].Source })
+	for si, sn := range s.snaps {
+		id := func(k string) string {
+			if i, ok := s.byKey[key(si, k)]; ok && k != "" {
+				return s.recs[i].id
+			}
+			return ""
+		}
+		for _, b := range sn.Backups {
+			b.DeviceID, b.DeviceKey = id(b.DeviceKey), ""
+			b.Copies = slices.Clone(b.Copies)
+			for i := range b.Copies {
+				c := &b.Copies[i]
+				c.DeviceID, c.DeviceKey = id(c.DeviceKey), ""
+			}
+			b.Protect = slices.Clone(b.Protect)
+			for i := range b.Protect {
+				t := &b.Protect[i]
+				t.DeviceID, t.DeviceKey = id(t.DeviceKey), ""
+			}
+			res.Backups = append(res.Backups, b)
+		}
+		for _, u := range sn.Updates {
+			u.DeviceID, u.DeviceKey = id(u.DeviceKey), ""
+			if u.DeviceID != "" {
+				res.Updates = append(res.Updates, u)
+			}
+		}
+		for _, p := range sn.Power {
+			p.DeviceID, p.DeviceKey, p.Source = id(p.DeviceKey), "", sn.Collector
+			if p.DeviceID != "" {
+				p.Outlets = slices.Clone(p.Outlets)
+				res.Power = append(res.Power, p)
+			}
+		}
+		for _, w := range sn.WiFi {
+			w.DeviceID, w.DeviceKey, w.Source = id(w.DeviceKey), "", sn.Collector
+			if w.DeviceID == "" {
+				continue
+			}
+			w.Radios = slices.Clone(w.Radios)
+			w.Clients = slices.Clone(w.Clients)
+			for i := range w.Clients {
+				c := &w.Clients[i]
+				c.DeviceID, c.DeviceKey = id(c.DeviceKey), ""
+			}
+			res.WiFi = append(res.WiFi, w)
+		}
+		for _, c := range sn.Configs {
+			had := c.DeviceKey != ""
+			c.DeviceID, c.DeviceKey, c.Source = id(c.DeviceKey), "", sn.Collector
+			if c.DeviceID != "" || !had {
+				res.Configs = append(res.Configs, c)
+			}
+		}
+	}
+	sort.SliceStable(res.Configs, func(i, j int) bool { return res.Configs[i].Key() < res.Configs[j].Key() })
+	sort.SliceStable(res.Backups, func(i, j int) bool { return res.Backups[i].Key() < res.Backups[j].Key() })
+	sort.SliceStable(res.Updates, func(i, j int) bool { return res.Updates[i].Key() < res.Updates[j].Key() })
+	sort.SliceStable(res.Power, func(i, j int) bool { return res.Power[i].Key() < res.Power[j].Key() })
+	sort.SliceStable(res.WiFi, func(i, j int) bool { return res.WiFi[i].Key() < res.WiFi[j].Key() })
+	sort.SliceStable(res.Routes, func(i, j int) bool {
+		a, b := res.Routes[i], res.Routes[j]
+		if a.Source != b.Source {
+			return a.Source < b.Source
+		}
+		return a.Key() < b.Key()
+	})
+	sort.Strings(res.HealthRead)
+	sort.SliceStable(res.Health, func(i, j int) bool {
+		a, b := res.Health[i], res.Health[j]
+		if a.DeviceID != b.DeviceID {
+			return a.DeviceID < b.DeviceID
+		}
+		return a.Key() < b.Key()
+	})
+	sort.SliceStable(res.Services, func(i, j int) bool {
+		a, b := res.Services[i], res.Services[j]
+		if a.DeviceID != b.DeviceID {
+			return a.DeviceID < b.DeviceID
+		}
+		if a.Port != b.Port {
+			return a.Port < b.Port
+		}
+		return a.Protocol < b.Protocol
+	})
+	sort.SliceStable(res.Addresses, func(i, j int) bool {
+		a, b := res.Addresses[i], res.Addresses[j]
+		if a.DeviceID != b.DeviceID {
+			return a.DeviceID < b.DeviceID
+		}
+		return a.IP < b.IP
+	})
+	for _, id := range s.order {
+		res.Devices = append(res.Devices, *s.devs[id])
+		list := s.ifaces[id]
+		sort.SliceStable(list, func(a, b int) bool {
+			x, y := list[a], list[b]
+			if x.PortIndex != y.PortIndex {
+				if x.PortIndex == 0 || y.PortIndex == 0 {
+					return y.PortIndex == 0
+				}
+				return x.PortIndex < y.PortIndex
+			}
+			if x.Name != y.Name {
+				return x.Name < y.Name
+			}
+			return x.MAC < y.MAC
+		})
+		for _, i := range list {
+			res.Interfaces = append(res.Interfaces, *i)
+		}
+	}
+	if res.Devices == nil {
+		res.Devices = []model.Device{}
+	}
+	if res.Interfaces == nil {
+		res.Interfaces = []model.Interface{}
+	}
+	if res.Links == nil {
+		res.Links = []model.Link{}
+	}
+}
+
+func contains(xs []string, s string) bool {
+	for _, x := range xs {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}

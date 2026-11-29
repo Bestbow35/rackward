@@ -1,0 +1,35 @@
+[
+  {
+    ".id": "*1",
+    "interface": "sfp-sfpplus13,bond-srv1,bridge",
+    "mac-address": "02:00:00:00:00:06",
+    "identity": "dev-02",
+    "interface-name": "eno6",
+    "address": "10.0.1.16",
+    "address4": "10.0.1.16",
+    "discovered-by": "lldp",
+    "platform": "",
+    "system-description": "Debian GNU/Linux 13 (trixie) Linux 6.14.8-2-pve"
+  },
+  {
+    ".id": "*2",
+    "interface": "sfp-sfpplus14,bond-srv1,bridge",
+    "mac-address": "02:00:00:00:00:06",
+    "identity": "dev-02",
+    "interface-name": "eno5",
+    "address": "10.0.1.16",
+    "address4": "10.0.1.16",
+    "discovered-by": "lldp",
+    "platform": ""
+  },
+  {
+    ".id": "*3",
+    "interface": "sfp-sfpplus16,bridge",
+    "mac-address": "02:00:00:00:00:23",
+    "identity": "dev-28",
+    "interface-name": "Port 25",
+    "address4": "10.0.1.51",
+    "discovered-by": "lldp",
+    "platform": ""
+  }
+]

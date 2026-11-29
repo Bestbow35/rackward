@@ -1,0 +1,61 @@
+# Changelog
+
+What changed in each Rackward release. Versions follow [semver](https://semver.org): `vMAJOR.MINOR.PATCH`.
+Each release gets a `## vX.Y.Z — YYYY-MM-DD` section before it's tagged: the release workflow attaches this file
+and uses the section as the release notes, and the app shows it under *What's new* after an upgrade
+(decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
+source carries; set it to the new number with the release's section.
+
+## v1.0.2 — 2026-11-29
+
+- Rackward behaves as it did in v1.0.1. The example addresses in the docs, on the Media setup form and in the recorded
+  test data have been renumbered.
+- For contributors: the fixture scrubber now refuses anything in a recording that nobody has read and approved
+  ([decision 0043](docs/decisions/0043-fixtures-refuse-by-default.md)).
+
+## v1.0.1 — 2026-11-28
+
+- Security: the WebSocket library that talks to TrueNAS now takes its masking keys from a secure random source
+  ([GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278)).
+- Releases now include `LICENSE` and `THIRD_PARTY_NOTICES.txt`, the licenses of the software built into Rackward,
+  and `rackward licenses` prints both.
+
+## v1.0.0 — 2026-11-28
+
+The first release. Some sources have been run against real hardware and others are built from their vendor's
+documentation only: [which is which](https://github.com/Bestbow35/rackward#sources).
+
+### Find and map the lab
+- Discovery from one config entry per source: UniFi, MikroTik RouterOS and SwitchOS, Proxmox VE, TrueNAS, generic
+  SNMP, Unraid, Synology, OPNsense, pfSense, OpenWrt, Docker and Portainer, Pi-hole, AdGuard Home, Technitium, Kea,
+  Nginx Proxy Manager, Caddy, Traefik, Cloudflare Tunnel, Proxmox Backup Server, restic and Borg status files.
+- A live topology map, faceplates with every port, racks with cabling, device pages, devices and cables added by hand.
+  Dragged devices snap into line with each other, links move, and pointing at one shows the ports at both ends.
+  Server cards list what's running on them, and NAS cards their pools and drives.
+- TrueNAS apps: listed under the NAS with their state, ports, health and offered updates, on the map, start page,
+  services, health, updates, domains and the recovery plan.
+- Start page with every web app found, domains with reverse proxies and certificates, IP addresses and VLANs,
+  what the internet can reach.
+- Every page fits a phone: wide tables become one block per row, and the map, racks and floor plans work with
+  fingers (pinch to zoom; things move only when you choose to move them).
+
+### Watch it
+- Service checks with uptime, health (disks, pools, storage), backups (what has none, what failed), updates
+  (what's outdated, known CVEs, every version change kept), media pipeline, logs from every source and syslog.
+- Config history: every version of switch, router, UniFi and Proxmox guest configs, secrets masked, side-by-side
+  diffs, any version to download.
+- Alerts: one message per root cause, notices for new devices, exposures, failed backups.
+
+### Show it off, act on it
+- Pictures of the map, a rack or a stats card with names and addresses replaced, and public read-only links
+  you can revoke.
+- Opt-in actions, off unless `config.yaml` turns them on: Wake-on-LAN, Proxmox guest power, container and
+  service restarts, access point reboot, PoE port cycle, qBittorrent pause, upgrading Rackward. Confirmed,
+  logged, with credentials of their own.
+
+### Run it
+- One static binary; systemd unit, installer and a Proxmox LXC helper; `--demo` with a built-in fake lab.
+- First run creates the admin account in the app; sources, media apps and alert targets are set up in the app.
+- Upgrades copy the database before migrating it and put it back if a migration fails; the installer keeps the
+  previous version and rolls back to it when the new one doesn't start; `rackward rollback` does it by hand.
+- The app shows its version, can tell you about a new release (opt-in), and shows what's new after an upgrade.

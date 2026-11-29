@@ -1,0 +1,317 @@
+[
+ {
+  "name": "jellyfin",
+  "id": "jellyfin",
+  "state": "RUNNING",
+  "version": "1.1.4",
+  "human_version": "2.4.1_1.1.4",
+  "latest_version": "1.1.6",
+  "upgrade_available": true,
+  "image_updates_available": false,
+  "custom_app": false,
+  "migrated": false,
+  "metadata": {
+   "name": "jellyfin",
+   "title": "Jellyfin",
+   "app_version": "2.4.1",
+   "train": "stable"
+  },
+  "portals": {
+   "Web UI": "http://0.0.0.0:30013/web/"
+  },
+  "notes": null,
+  "active_workloads": {
+   "containers": 1,
+   "used_host_ips": [
+    "0.0.0.0"
+   ],
+   "used_ports": [
+    {
+     "container_port": 8096,
+     "protocol": "tcp",
+     "host_ports": [
+      {
+       "host_port": 30013,
+       "host_ip": "0.0.0.0"
+      },
+      {
+       "host_port": 30013,
+       "host_ip": "::"
+      }
+     ]
+    },
+    {
+     "container_port": 7359,
+     "protocol": "udp",
+     "host_ports": [
+      {
+       "host_port": 7359,
+       "host_ip": "0.0.0.0"
+      }
+     ]
+    },
+    {
+     "container_port": 9000,
+     "protocol": "tcp",
+     "host_ports": [
+      {
+       "host_port": 9000,
+       "host_ip": "127.0.0.1"
+      }
+     ]
+    }
+   ],
+   "container_details": [
+    {
+     "id": "jellyfin-0",
+     "service_name": "jellyfin-0",
+     "image": "ghcr.io/example/jellyfin:2.4.1",
+     "state": "running"
+    }
+   ]
+  },
+  "config": {
+   "environment": {
+    "ADMIN_PASSWORD": "not-a-real-password"
+   }
+  }
+ },
+ {
+  "name": "plex",
+  "id": "plex",
+  "state": "RUNNING",
+  "version": "1.0.0",
+  "human_version": "2.4.1_1.0.0",
+  "latest_version": null,
+  "upgrade_available": false,
+  "image_updates_available": false,
+  "custom_app": false,
+  "migrated": false,
+  "metadata": {
+   "name": "plex",
+   "title": "Plex",
+   "app_version": "2.4.1",
+   "train": "stable"
+  },
+  "portals": {
+   "Web UI": "http://10.0.1.14:32400/web",
+   "Docs": "https://docs.example.com/plex"
+  },
+  "notes": null,
+  "active_workloads": {
+   "containers": 1,
+   "used_host_ips": [
+    "0.0.0.0"
+   ],
+   "used_ports": [],
+   "container_details": [
+    {
+     "id": "plex-0",
+     "service_name": "plex-0",
+     "image": "ghcr.io/example/plex:2.4.1",
+     "state": "running"
+    }
+   ]
+  }
+ },
+ {
+  "name": "notes",
+  "id": "notes",
+  "state": "RUNNING",
+  "version": "1.0.0",
+  "human_version": "2.4.1_1.0.0",
+  "latest_version": null,
+  "upgrade_available": false,
+  "image_updates_available": true,
+  "custom_app": true,
+  "migrated": false,
+  "metadata": {
+   "name": "notes",
+   "title": "notes",
+   "app_version": "2.4.1",
+   "train": "stable"
+  },
+  "portals": {
+   "Public": "https://notes.example.com/"
+  },
+  "notes": null,
+  "active_workloads": {
+   "containers": 1,
+   "used_host_ips": [
+    "0.0.0.0"
+   ],
+   "used_ports": [
+    {
+     "container_port": 443,
+     "protocol": "tcp",
+     "host_ports": [
+      {
+       "host_port": 8443,
+       "host_ip": "0.0.0.0"
+      }
+     ]
+    }
+   ],
+   "container_details": [
+    {
+     "id": "notes-0",
+     "service_name": "notes-0",
+     "image": "ghcr.io/example/notes:2.4.1",
+     "state": "running"
+    }
+   ]
+  }
+ },
+ {
+  "name": "paperless",
+  "id": "paperless",
+  "state": "CRASHED",
+  "version": "1.0.0",
+  "human_version": "2.4.1_1.0.0",
+  "latest_version": null,
+  "upgrade_available": false,
+  "image_updates_available": false,
+  "custom_app": false,
+  "migrated": false,
+  "metadata": {
+   "name": "paperless",
+   "title": "Paperless",
+   "app_version": "2.4.1",
+   "train": "stable"
+  },
+  "portals": {
+   "Web UI": "http://0.0.0.0:30070/"
+  },
+  "notes": null,
+  "active_workloads": {
+   "containers": 1,
+   "used_host_ips": [
+    "0.0.0.0"
+   ],
+   "used_ports": [],
+   "container_details": [
+    {
+     "id": "paperless-0",
+     "service_name": "paperless-0",
+     "image": "ghcr.io/example/paperless:2.4.1",
+     "state": "crashed"
+    }
+   ]
+  }
+ },
+ {
+  "name": "immich",
+  "id": "immich",
+  "state": "RUNNING",
+  "version": "1.0.0",
+  "human_version": "2.4.1_1.0.0",
+  "latest_version": null,
+  "upgrade_available": false,
+  "image_updates_available": false,
+  "custom_app": false,
+  "migrated": false,
+  "metadata": {
+   "name": "immich",
+   "title": "Immich",
+   "app_version": "2.4.1",
+   "train": "stable"
+  },
+  "portals": {},
+  "notes": null,
+  "active_workloads": {
+   "containers": 2,
+   "used_host_ips": [
+    "0.0.0.0"
+   ],
+   "used_ports": [
+    {
+     "container_port": 2283,
+     "protocol": "tcp",
+     "host_ports": [
+      {
+       "host_port": 30041,
+       "host_ip": "0.0.0.0"
+      }
+     ]
+    }
+   ],
+   "container_details": [
+    {
+     "id": "immich-0",
+     "service_name": "immich-0",
+     "image": "ghcr.io/example/immich:2.4.1",
+     "state": "running"
+    },
+    {
+     "id": "immich-1",
+     "service_name": "immich-1",
+     "image": "ghcr.io/example/immich:2.4.1",
+     "state": "crashed"
+    }
+   ]
+  }
+ },
+ {
+  "name": "syncthing",
+  "id": "syncthing",
+  "state": "STOPPED",
+  "version": "1.0.0",
+  "human_version": "2.4.1_1.0.0",
+  "latest_version": null,
+  "upgrade_available": false,
+  "image_updates_available": false,
+  "custom_app": false,
+  "migrated": false,
+  "metadata": {
+   "name": "syncthing",
+   "title": "Syncthing",
+   "app_version": "2.4.1",
+   "train": "stable"
+  },
+  "portals": {},
+  "notes": null,
+  "active_workloads": {
+   "containers": 0,
+   "used_host_ips": [
+    "0.0.0.0"
+   ],
+   "used_ports": [],
+   "container_details": []
+  }
+ },
+ {
+  "name": "nextcloud",
+  "id": "nextcloud",
+  "state": "DEPLOYING",
+  "version": "1.0.0",
+  "human_version": "2.4.1_1.0.0",
+  "latest_version": null,
+  "upgrade_available": false,
+  "image_updates_available": false,
+  "custom_app": false,
+  "migrated": false,
+  "metadata": {
+   "name": "nextcloud",
+   "title": "Nextcloud",
+   "app_version": "2.4.1",
+   "train": "stable"
+  },
+  "portals": {},
+  "notes": null,
+  "active_workloads": {
+   "containers": 1,
+   "used_host_ips": [
+    "0.0.0.0"
+   ],
+   "used_ports": [],
+   "container_details": [
+    {
+     "id": "nextcloud-0",
+     "service_name": "nextcloud-0",
+     "image": "ghcr.io/example/nextcloud:2.4.1",
+     "state": "starting"
+    }
+   ]
+  }
+ }
+]

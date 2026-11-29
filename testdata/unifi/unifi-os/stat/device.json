@@ -1,0 +1,1249 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "mac": "02:00:00:00:00:23",
+      "ip": "10.0.1.51",
+      "name": "dev-28",
+      "model": "USPM24P",
+      "shortname": "USPM24P",
+      "type": "usw",
+      "serial": "SN-FAKE-0008",
+      "version": "7.5.15.17146",
+      "upgradable": true,
+      "upgrade_to_firmware": "7.6.11.17272",
+      "state": 1,
+      "port_table": [
+        {
+          "port_idx": 1,
+          "name": "Port 1",
+          "media": "GE",
+          "speed": 100,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 2,
+          "name": "Port 2",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 3,
+          "name": "Port 3",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 4,
+          "name": "Port 4",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 5,
+          "name": "Port 5",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 6,
+          "name": "Port 6",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 7,
+          "name": "Port 7",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 8,
+          "name": "Port 8",
+          "media": "GE",
+          "speed": 100,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "1.09",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 9,
+          "name": "Port 9",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 10,
+          "name": "Port 10",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 11,
+          "name": "Port 11",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 12,
+          "name": "Port 12",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 13,
+          "name": "Port 13",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "1.42",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 14,
+          "name": "Port 14",
+          "media": "GE",
+          "speed": 10,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 15,
+          "name": "Port 15",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "5.32",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 16,
+          "name": "Port 16",
+          "media": "GE",
+          "speed": 100,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "2.27",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 17,
+          "name": "Port 17",
+          "media": "2P5GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 18,
+          "name": "Port 18",
+          "media": "2P5GE",
+          "speed": 2500,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "6.26",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 19,
+          "name": "Port 19",
+          "media": "2P5GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "6.86",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 20,
+          "name": "Port 20",
+          "media": "2P5GE",
+          "speed": 2500,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "6.97",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 21,
+          "name": "Port 21",
+          "media": "2P5GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "5.57",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 22,
+          "name": "Port 22",
+          "media": "2P5GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "4.96",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 23,
+          "name": "Port 23",
+          "media": "2P5GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 24,
+          "name": "Port 24",
+          "media": "2P5GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 25,
+          "name": "SFP+ 1",
+          "media": "SFP+",
+          "speed": 10000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 26,
+          "name": "SFP+ 2",
+          "media": "SFP+",
+          "speed": 10000,
+          "up": true,
+          "enable": true,
+          "is_uplink": true,
+          "aggregated_by": false,
+          "forward": "all"
+        }
+      ],
+      "ethernet_table": [
+        {
+          "mac": "02:00:00:00:00:23",
+          "name": "eth0",
+          "num_port": 26
+        },
+        {
+          "mac": "02:00:00:00:00:53",
+          "name": "srv0"
+        },
+        {
+          "mac": "02:00:00:00:00:54",
+          "name": "rt0"
+        }
+      ],
+      "lldp_table": [
+        {
+          "chassis_id": "02:00:00:00:00:55",
+          "port_id": "02:00:00:00:00:55",
+          "local_port_idx": 13,
+          "local_port_name": "Port 13",
+          "is_wired": true
+        },
+        {
+          "chassis_id": "02:00:00:00:00:30",
+          "port_id": "Port 16",
+          "local_port_idx": 17,
+          "local_port_name": "Port 17",
+          "is_wired": true,
+          "mgmt_ips": [
+            "fe80::1",
+            "fd00::2",
+            "10.0.1.33"
+          ]
+        },
+        {
+          "chassis_id": "02:00:00:00:00:04",
+          "port_id": "02:00:00:00:00:04",
+          "local_port_idx": 18,
+          "local_port_name": "Port 18",
+          "is_wired": true,
+          "mgmt_ips": [
+            "fe80::3",
+            "10.0.1.37"
+          ]
+        },
+        {
+          "chassis_id": "02:00:00:00:00:1a",
+          "port_id": "02:00:00:00:00:1A",
+          "local_port_idx": 20,
+          "local_port_name": "Port 20",
+          "is_wired": true,
+          "mgmt_ips": [
+            "fe80::4",
+            "10.0.1.124"
+          ]
+        },
+        {
+          "chassis_id": "02:00:00:00:00:56",
+          "port_id": "02:00:00:00:00:57",
+          "local_port_idx": 26,
+          "local_port_name": "SFP_ 2",
+          "is_wired": true,
+          "mgmt_ips": [
+            "fe80::5",
+            "10.0.1.1"
+          ]
+        }
+      ],
+      "uplink": {
+        "uplink_mac": "02:00:00:00:00:56",
+        "uplink_remote_port": 11,
+        "port_idx": 26,
+        "name": "eth0",
+        "type": "wire"
+      },
+      "port_overrides": [
+        {
+          "port_idx": 5,
+          "name": "nas-01",
+          "native_networkconf_id": "60000000000000000000a001",
+          "poe_mode": "off"
+        },
+        {
+          "port_idx": 2,
+          "name": "ap-hall-01",
+          "poe_mode": "auto"
+        }
+      ],
+      "snmp_location": "rack-01",
+      "stp_priority": "32768"
+    },
+    {
+      "mac": "02:00:00:00:00:2d",
+      "ip": "10.0.1.137",
+      "name": "dev-29",
+      "model": "U6ENT",
+      "shortname": "U6ENT",
+      "type": "uap",
+      "serial": "SN-FAKE-0009",
+      "version": "6.8.2.15592",
+      "state": 1,
+      "ethernet_table": [
+        {
+          "mac": "02:00:00:00:00:2d",
+          "name": "eth0",
+          "num_port": 1
+        }
+      ],
+      "lldp_table": [
+        {
+          "chassis_id": "02:00:00:00:00:30",
+          "port_id": "local Port 2",
+          "local_port_idx": 1,
+          "local_port_name": "eth0",
+          "is_wired": true
+        }
+      ],
+      "uplink": {
+        "uplink_mac": "02:00:00:00:00:30",
+        "uplink_remote_port": 2,
+        "port_idx": 1,
+        "name": "eth0",
+        "type": "wire"
+      },
+      "radio_table": [
+        {
+          "radio": "ng",
+          "channel": 11,
+          "ht": 40,
+          "max_txpower": 22,
+          "antenna_gain": 3
+        },
+        {
+          "radio": "na",
+          "channel": "auto",
+          "ht": 80,
+          "max_txpower": 26,
+          "antenna_gain": 5
+        },
+        {
+          "radio": "6e",
+          "channel": "auto",
+          "ht": 160,
+          "max_txpower": 26,
+          "antenna_gain": 6
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "radio": "ng",
+          "channel": 11,
+          "tx_power": 22,
+          "num_sta": 23,
+          "cu_total": 38
+        },
+        {
+          "radio": "na",
+          "channel": 120,
+          "tx_power": 24,
+          "num_sta": 3,
+          "cu_total": 61
+        },
+        {
+          "radio": "6e",
+          "channel": 37,
+          "tx_power": 21,
+          "num_sta": 1,
+          "cu_total": 0
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:00:04",
+      "ip": "10.0.1.37",
+      "name": "dev-30",
+      "model": "UAPA693",
+      "shortname": "G7LT",
+      "type": "uap",
+      "serial": "SN-FAKE-0010",
+      "version": "8.8.14.20179",
+      "state": 1,
+      "ethernet_table": [
+        {
+          "mac": "02:00:00:00:00:04",
+          "name": "eth0",
+          "num_port": 1
+        }
+      ],
+      "lldp_table": [
+        {
+          "chassis_id": "02:00:00:00:00:23",
+          "port_id": "local Port 18",
+          "local_port_idx": 1,
+          "local_port_name": "eth0",
+          "is_wired": true,
+          "mgmt_ips": [
+            "10.0.1.51",
+            "fd00::6",
+            "fe80::7"
+          ]
+        }
+      ],
+      "uplink": {
+        "uplink_mac": "02:00:00:00:00:23",
+        "uplink_remote_port": 18,
+        "port_idx": 1,
+        "name": "eth0",
+        "type": "wire"
+      },
+      "radio_table": [
+        {
+          "radio": "ng",
+          "channel": "auto",
+          "ht": 40,
+          "max_txpower": 23,
+          "antenna_gain": 4
+        },
+        {
+          "radio": "na",
+          "channel": "auto",
+          "ht": 80,
+          "max_txpower": 24,
+          "antenna_gain": 5
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "radio": "ng",
+          "channel": 1,
+          "tx_power": 23,
+          "num_sta": 3,
+          "cu_total": 71
+        },
+        {
+          "radio": "na",
+          "channel": 64,
+          "tx_power": 24,
+          "num_sta": 1,
+          "cu_total": 2
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:00:1a",
+      "ip": "10.0.1.124",
+      "name": "dev-31",
+      "model": "UAPA693",
+      "shortname": "G7LT",
+      "type": "uap",
+      "serial": "SN-FAKE-0011",
+      "version": "8.8.14.20179",
+      "state": 1,
+      "ethernet_table": [
+        {
+          "mac": "02:00:00:00:00:1a",
+          "name": "eth0",
+          "num_port": 1
+        }
+      ],
+      "lldp_table": [
+        {
+          "chassis_id": "02:00:00:00:00:23",
+          "port_id": "local Port 20",
+          "local_port_idx": 1,
+          "local_port_name": "eth0",
+          "is_wired": true,
+          "mgmt_ips": [
+            "10.0.1.51",
+            "fd00::6",
+            "fe80::7"
+          ]
+        }
+      ],
+      "uplink": {
+        "uplink_mac": "02:00:00:00:00:23",
+        "uplink_remote_port": 20,
+        "port_idx": 1,
+        "name": "eth0",
+        "type": "wire"
+      },
+      "radio_table": [
+        {
+          "radio": "ng",
+          "channel": "auto",
+          "ht": 40,
+          "max_txpower": 23,
+          "antenna_gain": 4
+        },
+        {
+          "radio": "na",
+          "channel": "auto",
+          "ht": 80,
+          "max_txpower": 24,
+          "antenna_gain": 5
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "radio": "ng",
+          "channel": 1,
+          "tx_power": 23,
+          "num_sta": 6,
+          "cu_total": 60
+        },
+        {
+          "radio": "na",
+          "channel": 128,
+          "tx_power": 24,
+          "num_sta": 4,
+          "cu_total": 81
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:00:56",
+      "ip": "10.250.0.12",
+      "lan_ip": "10.0.1.1",
+      "name": "dev-32",
+      "model": "UDMPROSE",
+      "shortname": "UDMPROSE",
+      "type": "udm",
+      "serial": "SN-FAKE-0012",
+      "version": "6.0.16.36521",
+      "state": 1,
+      "port_table": [
+        {
+          "port_idx": 1,
+          "name": "Port 1",
+          "ifname": "eth0",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:56",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 10,
+          "name": "SFP+ 1",
+          "ifname": "eth9",
+          "media": "SFP+",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:31",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 11,
+          "name": "SFP+ 2",
+          "ifname": "eth10",
+          "media": "SFP+",
+          "speed": 10000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:57",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 2,
+          "name": "Port 2",
+          "ifname": "eth1",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:58",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 3,
+          "name": "Port 3",
+          "ifname": "eth2",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:59",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 4,
+          "name": "Port 4",
+          "ifname": "eth3",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:5a",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 5,
+          "name": "Port 5",
+          "ifname": "eth4",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:5b",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 6,
+          "name": "Port 6",
+          "ifname": "eth5",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:5c",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 7,
+          "name": "Port 7",
+          "ifname": "eth6",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:5d",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 8,
+          "name": "Port 8",
+          "ifname": "eth7",
+          "media": "GE",
+          "speed": 10,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "mac": "02:00:00:00:00:5e",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "lan"
+        },
+        {
+          "port_idx": 9,
+          "name": "Port 9",
+          "ifname": "eth8",
+          "media": "2.5GE",
+          "speed": 2500,
+          "up": true,
+          "enable": true,
+          "is_uplink": true,
+          "mac": "02:00:00:00:00:5f",
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "network_name": "wan"
+        }
+      ],
+      "ethernet_table": [
+        {
+          "mac": "02:00:00:00:00:56",
+          "name": "eth0",
+          "num_port": 1,
+          "port_idx": 1
+        },
+        {
+          "mac": "02:00:00:00:00:58",
+          "name": "eth1",
+          "num_port": 1,
+          "port_idx": 2
+        },
+        {
+          "mac": "02:00:00:00:00:57",
+          "name": "eth10",
+          "num_port": 1,
+          "port_idx": 11
+        },
+        {
+          "mac": "02:00:00:00:00:59",
+          "name": "eth2",
+          "num_port": 1,
+          "port_idx": 3
+        },
+        {
+          "mac": "02:00:00:00:00:5a",
+          "name": "eth3",
+          "num_port": 1,
+          "port_idx": 4
+        },
+        {
+          "mac": "02:00:00:00:00:5b",
+          "name": "eth4",
+          "num_port": 1,
+          "port_idx": 5
+        },
+        {
+          "mac": "02:00:00:00:00:5c",
+          "name": "eth5",
+          "num_port": 1,
+          "port_idx": 6
+        },
+        {
+          "mac": "02:00:00:00:00:5d",
+          "name": "eth6",
+          "num_port": 1,
+          "port_idx": 7
+        },
+        {
+          "mac": "02:00:00:00:00:5e",
+          "name": "eth7",
+          "num_port": 1,
+          "port_idx": 8
+        },
+        {
+          "mac": "02:00:00:00:00:5f",
+          "name": "eth8",
+          "num_port": 1,
+          "port_idx": 9
+        },
+        {
+          "mac": "02:00:00:00:00:31",
+          "name": "eth9",
+          "num_port": 1,
+          "port_idx": 10
+        }
+      ],
+      "lldp_table": [
+        {
+          "chassis_id": "02:00:00:00:00:23",
+          "port_id": "local Port 26",
+          "local_port_idx": 11,
+          "local_port_name": "eth10",
+          "is_wired": true
+        }
+      ],
+      "uplink": {
+        "port_idx": 9,
+        "name": "eth8",
+        "type": "wire"
+      },
+      "wan1": {
+        "ip": "10.250.0.12",
+        "netmask": "255.255.254.0",
+        "ifname": "eth8",
+        "up": true
+      }
+    },
+    {
+      "mac": "02:00:00:00:00:30",
+      "ip": "10.0.1.33",
+      "name": "dev-33",
+      "model": "USL16LP",
+      "shortname": "USL16LP",
+      "type": "usw",
+      "serial": "SN-FAKE-0013",
+      "version": "7.5.15.17146",
+      "state": 1,
+      "port_table": [
+        {
+          "port_idx": 1,
+          "name": "Port 1",
+          "media": "GE",
+          "speed": 100,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "1.13",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 2,
+          "name": "Port 2",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "12.63",
+          "aggregated_by": false,
+          "forward": "all",
+          "native_networkconf_id": "f4000000-0000-4000-8000-000000000004",
+          "tagged_vlan_mgmt": "auto"
+        },
+        {
+          "port_idx": 3,
+          "name": "Port 3",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all",
+          "native_networkconf_id": "f4000000-0000-4000-8000-000000000004",
+          "tagged_vlan_mgmt": "auto"
+        },
+        {
+          "port_idx": 4,
+          "name": "Port 4",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 5,
+          "name": "Port 5",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 6,
+          "name": "Port 6",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 7,
+          "name": "Port 7",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 8,
+          "name": "Port 8",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "poe_power": "0.00",
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 9,
+          "name": "Port 9",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 10,
+          "name": "Port 10",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 11,
+          "name": "Port 11",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 12,
+          "name": "Port 12",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 13,
+          "name": "Port 13",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 14,
+          "name": "Port 14",
+          "media": "GE",
+          "speed": 100,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 15,
+          "name": "Port 15",
+          "media": "GE",
+          "speed": 100,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 16,
+          "name": "Port 16",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": true,
+          "aggregated_by": false,
+          "forward": "all",
+          "native_networkconf_id": "f4000000-0000-4000-8000-000000000004",
+          "tagged_vlan_mgmt": "auto"
+        }
+      ],
+      "ethernet_table": [
+        {
+          "mac": "02:00:00:00:00:30",
+          "name": "eth0",
+          "num_port": 16
+        },
+        {
+          "mac": "02:00:00:00:00:60",
+          "name": "srv0"
+        }
+      ],
+      "lldp_table": [
+        {
+          "chassis_id": "02:00:00:00:00:2d",
+          "port_id": "02:00:00:00:00:2D",
+          "local_port_idx": 2,
+          "local_port_name": "Port 2",
+          "is_wired": true,
+          "mgmt_ips": [
+            "fd00::8",
+            "10.0.1.137"
+          ]
+        },
+        {
+          "chassis_id": "02:00:00:00:00:23",
+          "port_id": "Port 17",
+          "local_port_idx": 16,
+          "local_port_name": "Port 16",
+          "is_wired": true,
+          "mgmt_ips": [
+            "fe80::7",
+            "fd00::6",
+            "10.0.1.51"
+          ]
+        }
+      ],
+      "uplink": {
+        "uplink_mac": "02:00:00:00:00:23",
+        "uplink_remote_port": 17,
+        "port_idx": 16,
+        "name": "eth0",
+        "type": "wire"
+      }
+    },
+    {
+      "mac": "02:00:00:00:00:55",
+      "ip": "10.0.1.110",
+      "name": "dev-34",
+      "model": "USMINI",
+      "shortname": "USMINI",
+      "type": "usw",
+      "serial": "SN-FAKE-0014",
+      "version": "2.1.6.762",
+      "state": 1,
+      "port_table": [
+        {
+          "port_idx": 1,
+          "name": "Port 1",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": true,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 2,
+          "name": "Port 2",
+          "media": "GE",
+          "speed": 1000,
+          "up": true,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 3,
+          "name": "Port 3",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 4,
+          "name": "Port 4",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        },
+        {
+          "port_idx": 5,
+          "name": "Port 5",
+          "media": "GE",
+          "speed": 0,
+          "up": false,
+          "enable": true,
+          "is_uplink": false,
+          "aggregated_by": false,
+          "forward": "all"
+        }
+      ],
+      "ethernet_table": [
+        {
+          "mac": "02:00:00:00:00:55",
+          "name": "eth0",
+          "num_port": 5
+        }
+      ],
+      "lldp_table": [
+        {
+          "chassis_id": "02:00:00:00:00:23",
+          "port_id": "Port 13",
+          "local_port_idx": 1,
+          "local_port_name": "eth0",
+          "is_wired": true
+        }
+      ],
+      "uplink": {
+        "uplink_mac": "02:00:00:00:00:23",
+        "uplink_remote_port": 13,
+        "port_idx": 1,
+        "name": "eth0",
+        "type": "wire"
+      }
+    }
+  ]
+}

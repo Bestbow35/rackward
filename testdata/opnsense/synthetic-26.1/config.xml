@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<opnsense>
+  <theme>opnsense</theme>
+  <sysctl version="1.0.1"/>
+  <system>
+    <hostname>fw-01</hostname>
+    <domain>example.lan</domain>
+    <timezone>Etc/UTC</timezone>
+    <user uuid="00000000-0000-4000-8000-000000000001">
+      <name>root</name>
+      <password>$2y$11$fakefakefakefakefakefakefakefakefakefakefakefakefake</password>
+      <apikeys>
+        <item>
+          <key>FAKEAPIKEY0000000000000000000000000000000000000000000000000000</key>
+          <secret>$6$fakehash$fakefakefake</secret>
+        </item>
+      </apikeys>
+    </user>
+  </system>
+  <interfaces>
+    <wan>
+      <if>igb0</if>
+      <ipaddr>dhcp</ipaddr>
+    </wan>
+    <lan>
+      <if>igb1</if>
+      <ipaddr>10.0.0.1</ipaddr>
+      <subnet>24</subnet>
+    </lan>
+  </interfaces>
+  <cert>
+    <descr>Web GUI</descr>
+    <crt>LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCkZBS0UKLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=</crt>
+    <prv>LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCkZBS0UKLS0tLS1FTkQgUFJJVkFURSBLRVktLS0tLQo=</prv>
+  </cert>
+  <revision>
+    <username>root@10.0.0.50</username>
+    <time>1764000000.0000</time>
+    <description>/firewall_rules.php made changes</description>
+  </revision>
+</opnsense>

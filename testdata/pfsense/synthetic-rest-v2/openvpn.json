@@ -1,0 +1,4 @@
+{"code": 200, "status": "ok", "response_id": "SUCCESS", "message": "", "data": [
+ {"name": "remote access", "vpnid": 1, "conns": [
+  {"common_name": "laptop-03", "real_address": "10.0.0.66:40000", "virtual_addr": "10.0.95.2", "connect_time": "Wed Nov 25 09:00:00 2026", "bytes_recv": 1000, "bytes_sent": 2000}]}
+]}

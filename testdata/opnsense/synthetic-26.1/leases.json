@@ -1,0 +1,4 @@
+{"rows": [
+ {"address": "10.0.60.21", "hwaddr": "02:00:00:00:60:21", "hostname": "nas-01", "expire": 1795611600, "if": "igb1", "if_descr": "LAN", "lease_type": "static", "is_reserved": ["hwaddr"]},
+ {"address": "10.0.30.5", "hwaddr": "02:00:00:00:30:05", "hostname": "cam-01", "expire": 1795608600, "if": "vlan01", "if_descr": "IoT", "lease_type": "dynamic", "is_reserved": []}
+], "rowCount": 2, "total": 2, "current": 1}

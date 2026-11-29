@@ -1,0 +1,7 @@
+[
+  {"entryPoints": ["websecure"], "service": "grafana", "rule": "Host(`grafana.lab.example.com`)", "tls": {"certResolver": "le"}, "status": "enabled", "using": ["websecure"], "name": "grafana@file", "provider": "file"},
+  {"entryPoints": ["websecure"], "service": "media@docker", "rule": "Host(`plex.lab.example.com`, `media.lab.example.com`) && PathPrefix(`/web`)", "tls": {}, "status": "enabled", "name": "media@docker", "provider": "docker"},
+  {"entryPoints": ["web"], "service": "wiki", "rule": "Host(`wiki.home.arpa`) || Host(`docs.home.arpa`)", "status": "disabled", "name": "wiki@file", "provider": "file"},
+  {"entryPoints": ["traefik"], "service": "api@internal", "rule": "PathPrefix(`/api`)", "status": "enabled", "name": "api@internal", "provider": "internal"},
+  {"entryPoints": ["web"], "service": "noop@internal", "rule": "HostRegexp(`.+`)", "status": "enabled", "name": "redirect@file", "provider": "file"}
+]

@@ -1,0 +1,216 @@
+// A device's front panel, live, small enough for the map's side panel: the
+// faceplate layout (rows, clusters, odd ports on top) with the same jacks the
+// rack view draws. A port that is up has a plug in its speed color. Clicking a
+// port shows what it is and what is plugged into it.
+import { useLayoutEffect, useRef, useState } from "react";
+import type { Block, PortDTO, Ports, Slot } from "./api";
+import { cage, describe, portState } from "./Faceplate";
+import { formatSpeed } from "./edges";
+import { speedColor } from "./cables";
+import { href } from "./route";
+
+const sourceName: Record<string, string> = { lldp: "LLDP", lacp: "LACP", fdb: "MAC table", manual: "added by hand" };
+
+/** Ports with no place on a layout, in one row, labelled by name. */
+function portBlock(ports: PortDTO[], label?: string): Block {
+  const rows = ports.length > 12 ? 2 : 1;
+  const cols = Math.ceil(ports.length / rows);
+  return {
+    type: ports.some((p) => cage(p.kind ?? "rj45")) ? "sfp+" : "rj45",
+    label,
+    rows,
+    cols,
+    ports: ports.map((p, i): Slot => ({
+      slot: 1000 + i,
+      number: i + 1,
+      row: rows === 2 ? i % 2 : 0,
+      col: rows === 2 ? Math.floor(i / 2) : i,
+      label: p.display || p.name,
+      kind: p.kind ?? "rj45",
+      interface: p.name,
+    })),
+  };
+}
+
+/** The faceplate when its slots match the device's ports (plus any port it
+ * has no slot for); else the device's own physical ports. */
+function panelBlocks(data: Ports, byName: Map<string, PortDTO>): Block[] {
+  const fp = data.faceplate;
+  const matched = !!fp && fp.groups.some((g) => g.ports.some((s) => s.interface && byName.has(s.interface)));
+  if (fp && matched) {
+    const extra = (fp.extra ?? []).map((n) => byName.get(n)).filter((p): p is PortDTO => !!p && p.physical);
+    return extra.length ? [...fp.groups, portBlock(extra, "other")] : fp.groups;
+  }
+  const phys = data.ports.filter((p) => p.physical);
+  return phys.length ? [portBlock(phys)] : [];
+}
+
+export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: string) => void }) {
+  const byName = new Map(data.ports.map((p) => [p.name, p]));
+  const blocks = panelBlocks(data, byName);
+  const [sel, setSel] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(380);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  if (blocks.length === 0) return null;
+
+  // One cell size for every port, as large as fits (cages are a bit wider).
+  const units = blocks.reduce((n, b) => n + b.cols * (cage(b.type) ? 1.3 : 1), 0);
+  const gapPx = blocks.reduce((n, b) => n + (b.cluster_cols ? Math.floor((b.cols - 1) / b.cluster_cols) * 5 : 0), 0) + (blocks.length - 1) * 10;
+  const cols = blocks.reduce((n, b) => n + b.cols, 0);
+  const cell = Math.max(11, Math.min(26, Math.floor((width - 20 - gapPx - cols * 2) / units)));
+
+  const phys = data.ports.filter((p) => p.physical);
+  const up = phys.filter((p) => p.oper_up).length;
+  const known = phys.filter((p) => p.links.length > 0).length;
+  const poe = phys.reduce((w, p) => w + (p.poe_watts ?? 0), 0);
+  const selected = sel ? byName.get(sel) : undefined;
+
+  return (
+    <div className="pp" ref={box}>
+      <div className="pp-chassis" role="group" aria-label="Front panel, live">
+        {blocks.map((b, bi) => (
+          <div key={bi} className="pp-block">
+            <div
+              className="pp-grid"
+              style={{
+                gridTemplateRows: `repeat(${b.rows}, auto)`,
+                gridTemplateColumns: Array.from({ length: b.cols }, (_, c) =>
+                  b.cluster_cols && c > 0 && c % b.cluster_cols === 0 ? `3px auto` : "auto",
+                ).join(" "),
+              }}
+            >
+              {b.ports.map((s) => {
+                const p = s.interface ? byName.get(s.interface) : undefined;
+                const kind = s.kind || b.type;
+                const sfp = cage(kind);
+                const st = portState(p);
+                const speed = p?.oper_up ? (p.speed_mbps ?? 0) : 0;
+                const bottom = b.rows > 1 && s.row % 2 === 1;
+                const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
+                const label = b.label && b.ports.length === 1 && s.slot < 1000 ? b.label : s.label;
+                return (
+                  <button
+                    key={s.slot}
+                    type="button"
+                    className={`pp-port ${bottom ? "bottom" : ""} ${sel && sel === s.interface ? "sel" : ""}`}
+                    style={{ gridRow: s.row + 1, gridColumn: col }}
+                    title={describe(s, p)}
+                    aria-label={describe(s, p)}
+                    aria-pressed={!!sel && sel === s.interface}
+                    disabled={!s.interface}
+                    onClick={() => s.interface && setSel(sel === s.interface ? null : s.interface)}
+                  >
+                    <small>{label}</small>
+                    <i
+                      className={`pt ${sfp ? "sfp" : "rj"} ${bottom ? "flip" : ""} st-${st} ${speed >= 10000 ? "fast" : ""} ${p?.oper_up ? "plugged" : ""}`}
+                      style={{
+                        ["--ptw" as string]: `${Math.round(cell * (sfp ? 1.3 : 1))}px`,
+                        ["--pt" as string]: `${Math.round(cell * 0.78)}px`,
+                        ...(p?.oper_up ? { ["--cc" as string]: speedColor(speed) } : {}),
+                      }}
+                    >
+                      <b className="lk" />
+                      {!sfp && <b className="ac" />}
+                      {p?.oper_up && <u />}
+                    </i>
+                  </button>
+                );
+              })}
+            </div>
+            {b.label && b.ports.length > 1 && <span className="pp-label">{b.label}</span>}
+          </div>
+        ))}
+      </div>
+      <div className="pp-sum">
+        <span>
+          <strong>{up}</strong> of {phys.length} ports up
+        </span>
+        <span>
+          <strong>{known}</strong> with a known device
+        </span>
+        {poe > 0 && (
+          <span>
+            PoE <strong>{poe.toFixed(0)} W</strong>
+          </span>
+        )}
+        {!sel && <span className="muted">Click a port for details</span>}
+      </div>
+      {selected && (
+        <div className="pp-detail">
+          <div className="pp-detail-head">
+            <strong>{selected.display || selected.name}</strong>
+            <span className={`pill s-${selected.oper_up ? "up" : "down"}`}>{selected.oper_up ? "up" : "no link"}</span>
+            {selected.oper_up && selected.speed_mbps ? <span className="pill">{formatSpeed(selected.speed_mbps)}</span> : null}
+            {selected.poe_watts ? <span className="pill warn">PoE {selected.poe_watts.toFixed(1)} W</span> : null}
+            <button type="button" className="icon-close" onClick={() => setSel(null)} aria-label="Close port details">
+              ×
+            </button>
+          </div>
+          <dl className="pp-facts">
+            {selected.native_vlan !== undefined && (
+              <div>
+                <dt>VLAN</dt>
+                <dd>
+                  {selected.native_vlan}
+                  {selected.tagged_vlans?.length ? ` + tagged ${selected.tagged_vlans.join(", ")}` : ""}
+                  {selected.vlan_all ? " · passes every tag" : ""}{" "}
+                  <a className="small" href={href({ page: "ipam", tab: "vlans" })}>
+                    VLANs
+                  </a>
+                </dd>
+              </div>
+            )}
+            {selected.bond_parent && (
+              <div>
+                <dt>Bond</dt>
+                <dd>{selected.bond_parent}</dd>
+              </div>
+            )}
+            {selected.mac && (
+              <div>
+                <dt>MAC</dt>
+                <dd className="mono">{selected.mac}</dd>
+              </div>
+            )}
+          </dl>
+          {selected.links.length > 0 ? (
+            <ul className="pp-links">
+              {selected.links.map((l) => (
+                <li key={l.id}>
+                  <span className="arrow">→</span>
+                  <button className="linklike" onClick={() => onDevice(l.remote.device_id)}>
+                    {l.remote_name}
+                  </button>
+                  {l.remote.label && <span className="mono muted"> {l.remote.label}</span>}
+                  <span className={`src src-${l.source}`}>{sourceName[l.source] ?? l.source}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted small">{selected.oper_up ? "Up, but nothing identified on it." : "Nothing plugged in."}</p>
+          )}
+          {(selected.jacks ?? []).map((j) => (
+            <p key={`${j.jack_id}/${j.port}`} className="small">
+              Wall jack{" "}
+              <a href={href({ page: "floors", id: j.floor_id, item: j.jack_id })}>
+                {j.jack}
+              </a>{" "}
+              <span className="muted">({j.floor})</span>
+            </p>
+          ))}
+          <a className="small" href={href({ page: "device", id: data.device_id, port: selected.name })}>
+            Open this port on the device page →
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,53 @@
+# web — React + TypeScript + Vite (M3, M4; redesign + racks: decision 0019)
+Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into the binary with
+`go:embed`. Versions are pinned exactly in `package.json` (policy in
+`docs/dependencies.md`). Decision 0009 explains the choices.
+
+- `src/api.ts`: types mirroring `internal/api` DTOs, plus fetch helpers (same-origin cookie, JSON).
+- `src/Topology.tsx`: the map (`@xyflow/react` 12). Refetches `/api/topology` on every SSE message.
+  Positions are saved with `PUT /api/layout`; new devices are auto-placed (`layout.ts`) and saved,
+  so a refresh never moves anything.
+  Toolbar: up/down counts, "Find a device" (flies to it), show/hide clients, port labels, legend, re-arrange,
+  Add, Scan now. The change feed starts collapsed to one line.
+- `src/DeviceNodeView.tsx`: infrastructure as a card (kind color, status, cables, top speed, guests, health),
+  clients as a compact pill.
+- `src/edges.ts` + `LinkEdgeView.tsx`: bond members are drawn as one edge. Color and width by speed (the rack's
+  speed bands), line by evidence (solid LLDP / dashed inferred / dotted manual), red dashed when down; a
+  selected device's links glow and carry a moving dash. A port label shows only when the port is known.
+- `src/SidePanel.tsx`: the device's header and status, actions, its live front panel (`src/PortPanel.tsx`: the
+  faceplate with the rack view's jacks, plugs in speed colors, click a port for its details), facts,
+  connections (port → device and port, speed, evidence), guests, recent changes.
+- `src/route.ts`: hash routes `#/` (map), `#/device/<id>[/<port>]`, `#/models` (no router dependency).
+- `src/DevicePage.tsx` (M4): faceplate + port card (what's plugged in) + port table, model picker, layout
+  editor (`layoutPreview.ts` mirrors the server's placement), export. `src/Faceplate.tsx` draws a panel.
+  `src/ModelsPage.tsx`: model match + layout source per device, unmatched first.
+- `src/Shell.tsx` (decision 0019): the sidebar frame around every page (nav, live state, Auto/Light/Dark theme,
+  collapse, mobile drawer). Pages keep their own SSE stream and report it with `<PageBar stream>`.
+  `src/Icons.tsx`: inline SVG icons. `src/styles.css`: design tokens for light and dark, then components.
+- `src/RacksPage.tsx` (`#/racks`): 19″ and 10″ racks of 1–60 U, in two modes. **Arrange hardware**: drag devices
+  or library hardware in, edit with a live preview. **Cabling**: the hardware is locked and the racks sit on a
+  canvas (`src/usePanZoom.ts`): the wheel zooms around the cursor, dragging pans, a press that doesn't move is
+  a click; the zoom is a CSS transform on a fixed layout, so ports never resize or move. Click a port, then
+  the other end; click a cable to edit it in the panel on the right. `src/hardware.ts`: the hardware library
+  (heights, port counts, drawing hints, model matching). `src/RackFace.tsx`: draws an item's front (jacks,
+  cages, keystones, `data-pk` per port; each port is placed in its own grid cell); linked switches use their
+  live faceplate, linked servers their live NICs, and any linked device has a network/management jack (`nic`).
+  `src/RackCables.tsx`: which cables to draw (typed in + discovered), one SVG over all racks measured from the
+  drawn ports in the canvas's own (unscaled) coordinates, the cable and route forms. `src/cables.ts`: cable
+  colors, speed bands, media.
+- Management controllers (`src/bmc.ts`, `src/BmcCard.tsx`): mark a device as a server's iLO / iDRAC / IPMI from
+  the map's side panel, the device page or a rack item's form (the server can be a rack item that's off). The map
+  draws it as "iDRAC · server" tied to its server, the server's card shows its status; in the racks every server
+  has a management jack (`bmc`), links to the controller land there, and a cable's far end can be moved there
+  (the cable editor suggests it).
+- Every port in the rack drawings has its number or name printed by it. Cabling mode's **New cable route** builder
+  (`RouteBuilder` in `src/RackCables.tsx`) lays a run by hand: start port, patch panels, end port or out of the
+  rack, picked from lists or by clicking ports in the rack.
+- `src/MediaPage.tsx`: the media pipeline as a board: headline figures (in flight, stuck, apps answering, playing),
+  each stage a numbered node on an animated pipe (moving while requests are in flight, red where a stage is
+  down), its apps as brand-colored cards (live status light, figures that count up, disks by folder, links as
+  chips, issues that unfold). Motion is off with "reduce motion".
+- `src/App.tsx` wraps each page in an error boundary: a page that fails to draw shows an error card, and
+  the rest of the app keeps working.
+- Dev loop: `make dev` (server on :8080) + `make web-dev` (Vite on :5173, proxies `/api`).
+- `dist/.gitkeep` keeps `go:embed` compiling before the first build. The build script recreates it.

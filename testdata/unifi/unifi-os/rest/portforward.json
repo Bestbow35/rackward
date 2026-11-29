@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "name": "label-490",
+      "enabled": true,
+      "dst_port": "32400",
+      "destination_ip": "any",
+      "fwd": "10.0.1.126",
+      "fwd_port": "32400",
+      "proto": "tcp_udp",
+      "pfwd_interface": "wan"
+    }
+  ]
+}

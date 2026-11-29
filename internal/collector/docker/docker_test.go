@@ -1,0 +1,435 @@
+package docker
+
+import (
+	"context"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+const (
+	engineDir    = "../../../testdata/docker/synthetic-engine-1.51"
+	portainerDir = "../../../testdata/portainer/synthetic-2.27"
+)
+
+func load(t *testing.T, dir string) collector.Raw {
+	t.Helper()
+	raw, err := collector.ReadRaw(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func guest(s *collector.Snapshot, key string) *model.Device {
+	for i := range s.Guests {
+		if s.Guests[i].Key == key {
+			return &s.Guests[i]
+		}
+	}
+	return nil
+}
+
+func ports(s *collector.Snapshot, key string) []int {
+	var out []int
+	for _, v := range s.Services {
+		if v.DeviceKey == key {
+			out = append(out, v.Port)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestParseEngine(t *testing.T) {
+	snap, err := ParseEngine("docker-01", load(t, engineDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The host: observed, with the address from the URL, so it merges with the guest or server that has it.
+	if len(snap.Devices) != 1 {
+		t.Fatalf("devices = %+v", snap.Devices)
+	}
+	h := snap.Devices[0]
+	if h.Key != "host" || h.Name != "docker-01" || !h.Observed || h.MgmtIP != "10.0.0.30" || h.Kind != model.KindServer ||
+		h.OS != "Debian GNU/Linux 13 (trixie)" {
+		t.Errorf("host = %+v", h)
+	}
+	if len(snap.Guests) != 7 {
+		t.Fatalf("guests = %d", len(snap.Guests))
+	}
+	for _, g := range snap.Guests {
+		if g.ParentKey != "host" || g.GuestKind != model.GuestContainer || g.GuestID != g.Name || g.Kind != model.KindOther {
+			t.Errorf("guest = %+v", g)
+		}
+	}
+
+	// Status, image and digest.
+	for key, want := range map[string]struct {
+		status        model.Status
+		image, digest string
+	}{
+		"ct:homepage":      {model.StatusUp, "ghcr.io/gethomepage/homepage:latest", "sha256:" + strings.Repeat("1", 64)},
+		"ct:postgres":      {model.StatusDown, "postgres:16", "sha256:" + strings.Repeat("5", 64)},
+		"ct:node-exporter": {model.StatusDown, "prom/node-exporter:v1.9.1", "sha256:" + strings.Repeat("7", 64)}, // restarting
+		// The tag moved on: Docker shows the image ID; the image's own tag is used. Built locally: no digest.
+		"ct:tools": {model.StatusUp, "registry.local:5000/tools/app:2.1", ""},
+		// Two digests: the one of the repository the reference names.
+		"ct:pihole": {model.StatusUp, "pihole/pihole:2025.06.0", "sha256:" + strings.Repeat("4", 64)},
+	} {
+		g := guest(snap, key)
+		if g == nil || g.Status != want.status || g.Image != want.image || g.ImageDigest != want.digest {
+			t.Errorf("%s = %+v, want %+v", key, g, want)
+		}
+	}
+
+	// Ports: published TCP ones (IPv4 and IPv6 bindings once), not UDP, not
+	// one bound to loopback; the macvlan container's exposed ports.
+	for key, want := range map[string][]int{
+		"ct:homepage": {3000}, "ct:uptime-kuma": {3001}, "ct:tools": {8085}, "ct:grafana": nil, "ct:pihole": {53, 80},
+		"ct:node-exporter": nil, "ct:postgres": nil,
+	} {
+		if got := ports(snap, key); !slices.Equal(got, want) {
+			t.Errorf("%s ports = %v, want %v", key, got, want)
+		}
+	}
+
+	// Only the macvlan container has an address (and a MAC) of its own; bridge addresses are private to the host.
+	var addrs []string
+	for _, a := range snap.Addresses {
+		addrs = append(addrs, a.DeviceKey+"="+a.IP)
+	}
+	if !slices.Equal(addrs, []string{"ct:pihole=10.0.0.53", "host=10.0.0.30"}) {
+		t.Errorf("addresses = %v", addrs)
+	}
+	if len(snap.Interfaces) != 1 || snap.Interfaces[0].MAC != "02:00:00:00:30:53" || snap.Interfaces[0].DeviceKey != "ct:pihole" {
+		t.Errorf("interfaces = %+v", snap.Interfaces)
+	}
+
+	// Health checks: healthy, unhealthy, starting; none for containers without one or not running.
+	got := map[string]model.HealthStatus{}
+	for _, x := range snap.Health {
+		if x.Kind != model.HealthContainer || x.DeviceKey != "ct:"+x.Name {
+			t.Errorf("health = %+v", x)
+		}
+		got[x.Name] = x.Status
+	}
+	if len(got) != 3 || got["homepage"] != model.HealthOK || got["uptime-kuma"] != model.HealthDegraded ||
+		got["pihole"] != model.HealthUnknown {
+		t.Errorf("health = %v", got)
+	}
+	// Every container's health counts as read, so a removed health check drops its item.
+	if len(snap.HealthRead) != 7 {
+		t.Errorf("health read = %v", snap.HealthRead)
+	}
+}
+
+func TestParseEngineWithoutOptionalParts(t *testing.T) {
+	raw := load(t, engineDir)
+	delete(raw, FileImages)
+	delete(raw, FileNetworks)
+	raw[FileMissing] = []byte("images (digests): not allowed (IMAGES=1)\n")
+	snap, err := ParseEngine("d", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := guest(snap, "ct:homepage"); g.Image != "ghcr.io/gethomepage/homepage:latest" || g.ImageDigest != "" {
+		t.Errorf("homepage = %+v", g)
+	}
+	// Without the network list, no driver is known: no container claims an address of its own.
+	if g := guest(snap, "ct:tools"); g.Image != "sha256:"+strings.Repeat("f", 64) {
+		t.Errorf("tools = %+v", g)
+	}
+	if len(snap.Interfaces) != 0 || len(snap.Warnings) != 1 {
+		t.Errorf("interfaces = %+v, warnings = %v", snap.Interfaces, snap.Warnings)
+	}
+	delete(raw, FileContainers)
+	if _, err := ParseEngine("d", raw); err == nil {
+		t.Error("parsed without containers")
+	}
+}
+
+func TestParsePortainer(t *testing.T) {
+	snap, err := ParsePortainer("portainer", load(t, portainerDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two Docker environments that answered; the edge one is down, the Kubernetes one isn't Docker.
+	if len(snap.Devices) != 2 || snap.Devices[0].Key != "env/1:host" || snap.Devices[1].Key != "env/3:host" {
+		t.Fatalf("devices = %+v", snap.Devices)
+	}
+	// The local-socket environment runs on Portainer's own host; the agent on its URL's.
+	if snap.Devices[0].MgmtIP != "10.0.0.32" || snap.Devices[0].Name != "portainer-01" ||
+		snap.Devices[1].MgmtIP != "10.0.0.31" || snap.Devices[1].Name != "docker-02" {
+		t.Errorf("hosts = %+v", snap.Devices)
+	}
+	if g := guest(snap, "env/3:ct:jellyfin"); g == nil || g.ParentKey != "env/3:host" || g.Status != model.StatusUp {
+		t.Errorf("jellyfin = %+v", g)
+	}
+	if g := guest(snap, "env/3:ct:watchtower"); g == nil || g.Status != model.StatusDown {
+		t.Errorf("watchtower = %+v", g)
+	}
+	if got := ports(snap, "env/1:ct:portainer"); !slices.Equal(got, []int{8000, 9443}) {
+		t.Errorf("portainer ports = %v", got)
+	}
+	if len(snap.Warnings) != 1 || !strings.Contains(snap.Warnings[0], "nas-edge") {
+		t.Errorf("warnings = %v", snap.Warnings)
+	}
+}
+
+func TestImageOf(t *testing.T) {
+	for ref, want := range map[string]string{
+		"nginx:1.27": "nginx", "nginx": "nginx", "ghcr.io/org/app:1.2": "ghcr.io/org/app",
+		"localhost:5000/app": "localhost:5000/app", "localhost:5000/app:2": "localhost:5000/app",
+		"nginx@sha256:abc": "nginx", "nginx:1.27@sha256:abc": "nginx",
+	} {
+		if got := repoOf(ref); got != want {
+			t.Errorf("repoOf(%q) = %q, want %q", ref, got, want)
+		}
+	}
+	// A tag moved on and the image is untagged now: no reference, but the digest stays.
+	byID := map[string]Image{"sha256:x": {ID: "sha256:x", RepoTags: []string{"<none>:<none>"}, RepoDigests: []string{"app@sha256:d"}}}
+	if ref, dg := imageOf(Container{Image: "sha256:x", ImageID: "sha256:x"}, byID); ref != "" || dg != "sha256:d" {
+		t.Errorf("untagged = %q %q", ref, dg)
+	}
+}
+
+// fakeEngine answers like the Engine API (or a socket proxy) from fixture files.
+type fakeEngine struct {
+	mu   sync.Mutex
+	reqs []string
+	raw  collector.Raw
+	deny map[string]bool // paths answered 403, as a socket proxy does for a section that's off
+}
+
+func (f *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	f.reqs = append(f.reqs, r.Method+" "+r.URL.RequestURI())
+	f.mu.Unlock()
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	file := map[string]string{"/info": FileInfo, "/containers/json": FileContainers, "/images/json": FileImages,
+		"/networks": FileNetworks}[r.URL.Path]
+	if f.deny[r.URL.Path] {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	b, ok := f.raw[file]
+	if file == "" || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if file == FileContainers {
+		// What a real engine sends and Rackward must not keep: labels (an app's settings, a secret).
+		var cs []map[string]any
+		_ = json.Unmarshal(b, &cs)
+		for _, c := range cs {
+			c["Labels"] = map[string]string{"com.example.password": "hunter2", "com.docker.compose.project": "stack"}
+			c["Command"] = "run --token=SECRETTOKEN"
+		}
+		b, _ = json.Marshal(cs)
+	}
+	_, _ = w.Write(b)
+}
+
+func TestEngineFetch(t *testing.T) {
+	fx := &fakeEngine{raw: load(t, engineDir), deny: map[string]bool{"/images/json": true}}
+	srv := httptest.NewServer(fx)
+	defer srv.Close()
+	e, err := NewEngine(config.Docker{Common: config.Common{Name: "d", URL: "tcp://" + strings.TrimPrefix(srv.URL, "http://")}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := e.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(fx.reqs, []string{"GET /info", "GET /containers/json?all=1", "GET /images/json", "GET /networks"}) {
+		t.Errorf("requests = %v", fx.reqs)
+	}
+	if m := string(raw[FileMissing]); m != "images (digests): not allowed (IMAGES=1)\n" {
+		t.Errorf("missing = %q", m)
+	}
+	// A test server on 127.0.0.1 is this machine: its LAN addresses (if any) identify the host, never loopback.
+	if strings.Contains(string(raw[FileHost]), "127.0.0.1") {
+		t.Errorf("host = %q", raw[FileHost])
+	}
+	for f, b := range raw {
+		for _, s := range []string{"hunter2", "SECRETTOKEN", "com.docker.compose"} {
+			if strings.Contains(string(b), s) {
+				t.Errorf("%s keeps %q", f, s)
+			}
+		}
+	}
+	if _, err := e.Parse(raw); err != nil {
+		t.Fatal(err)
+	}
+
+	// Containers are required: a proxy without CONTAINERS=1 is an error that says so.
+	fx.deny["/containers/json"] = true
+	if _, err := e.Fetch(context.Background()); err == nil || !strings.Contains(err.Error(), "CONTAINERS=1") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestEngineUnixSocket(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "docker.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Skip("no unix sockets here:", err)
+	}
+	fx := &fakeEngine{raw: load(t, engineDir), deny: map[string]bool{}}
+	srv := &http.Server{Handler: fx}
+	go func() { _ = srv.Serve(ln) }()
+	defer func() { _ = srv.Close() }()
+	e, err := NewEngine(config.Docker{Common: config.Common{Name: "local", URL: "unix://" + sock}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := e.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fx.reqs) != 4 || raw[FileContainers] == nil {
+		t.Errorf("requests = %v", fx.reqs)
+	}
+}
+
+func TestEngineURLs(t *testing.T) {
+	for _, bad := range []string{"ftp://x", "unix://", "tcp://"} {
+		if _, err := NewEngine(config.Docker{Common: config.Common{Name: "d", URL: bad}}, nil); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	e, err := NewEngine(config.Docker{Common: config.Common{Name: "d", URL: "tcp://10.0.0.30:2375"}}, nil)
+	if err != nil || e.base != "http://10.0.0.30:2375" || e.local || e.host != "10.0.0.30" {
+		t.Errorf("engine = %+v, %v", e, err)
+	}
+}
+
+// fakePortainer serves the Portainer fixtures, and each environment's Docker
+// answers through /api/endpoints/<id>/docker/….
+type fakePortainer struct {
+	mu   sync.Mutex
+	reqs []string
+	raw  collector.Raw
+	key  string
+	fail map[string]bool // environment IDs whose Docker proxy answers 502
+}
+
+func (f *fakePortainer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	f.reqs = append(f.reqs, r.Method+" "+r.URL.RequestURI())
+	f.mu.Unlock()
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	if r.Header.Get("X-API-Key") != f.key {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	switch p := r.URL.Path; {
+	case p == "/api/system/status":
+		_, _ = w.Write(f.raw[FileStatus])
+	case p == "/api/endpoints":
+		_, _ = w.Write(f.raw[FileEnvironments])
+	case strings.HasPrefix(p, "/api/endpoints/"):
+		rest := strings.TrimPrefix(p, "/api/endpoints/")
+		id, sub, _ := strings.Cut(rest, "/docker")
+		if f.fail[id] {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		file := map[string]string{"/info": FileInfo, "/containers/json": FileContainers, "/images/json": FileImages,
+			"/networks": FileNetworks}[sub]
+		b, ok := f.raw["env/"+id+"/"+file]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(b)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func TestPortainerFetch(t *testing.T) {
+	fx := &fakePortainer{raw: load(t, portainerDir), key: "ptr_k", fail: map[string]bool{"3": true}}
+	srv := httptest.NewServer(fx)
+	defer srv.Close()
+	p, err := NewPortainer(config.Portainer{Common: config.Common{Name: "ptr", URL: srv.URL}, APIKey: "ptr_k"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := p.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range fx.reqs {
+		if !strings.HasPrefix(r, "GET ") {
+			t.Errorf("sent %s", r)
+		}
+		// The edge environment is down; the Kubernetes one isn't Docker: neither is asked.
+		if strings.Contains(r, "/endpoints/4/") || strings.Contains(r, "/endpoints/5/") {
+			t.Errorf("asked %s", r)
+		}
+	}
+	if !slices.Contains(fx.reqs, "GET /api/endpoints?excludeSnapshots=true") {
+		t.Errorf("requests = %v", fx.reqs)
+	}
+	m := string(raw[FileMissing])
+	if !strings.Contains(m, "environment nas-edge: down in Portainer") || !strings.Contains(m, "environment docker-02: host info") {
+		t.Errorf("missing = %q", m)
+	}
+	// The failed environment leaves nothing half-read behind.
+	for f := range raw {
+		if strings.HasPrefix(f, "env/3/") {
+			t.Errorf("kept %s", f)
+		}
+	}
+	// The local-socket environment's host is Portainer's own address.
+	if string(raw["env/1/"+FileHost]) != "127.0.0.1\n" {
+		t.Errorf("env/1 host = %q", raw["env/1/"+FileHost])
+	}
+	snap, err := p.Parse(raw)
+	if err != nil || len(snap.Devices) != 1 || len(snap.Guests) != 1 {
+		t.Fatalf("snap = %+v, %v", snap, err)
+	}
+
+	bad, _ := NewPortainer(config.Portainer{Common: config.Common{Name: "ptr", URL: srv.URL}, APIKey: "wrong"}, nil)
+	if _, err := bad.Fetch(context.Background()); err == nil || !strings.Contains(err.Error(), "access token") {
+		t.Errorf("wrong key: %v", err)
+	}
+}
+
+// Every fixture file decodes through its wire type (the scrubber relies on it).
+func TestWireTypes(t *testing.T) {
+	for _, dir := range []string{engineDir, portainerDir} {
+		for f, b := range load(t, dir) {
+			wt := WireType(f)
+			if strings.HasPrefix(filepath.Base(f), "_") {
+				continue
+			}
+			if wt == nil {
+				t.Errorf("%s: no wire type", f)
+				continue
+			}
+			if err := json.Unmarshal(b, wt); err != nil {
+				t.Errorf("%s: %v", f, err)
+			}
+		}
+	}
+}

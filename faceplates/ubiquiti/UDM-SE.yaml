@@ -1,0 +1,23 @@
+# Verified 2026-11-21 against NetBox devicetype-library front image
+# (elevation-images/Ubiquiti/ubiquiti-unifi-dream-machine-pro-special-edition.front.png) and the
+# port diagram in Ubiquiti's public device catalog ("01 03 05 07 __ __ 10" / "02 04 06 08 __ 09 11").
+# Ports 1-8: 1 GbE LAN (2 rows, odd on top); 9: 2.5 GbE WAN; 10: SFP+ WAN 2; 11: SFP+ LAN.
+# NetBox files this model as UniFi-Dream-Machine-Pro-Special-Edition (part_number UDM-SE).
+model: "UDM-SE"
+height_u: 1
+groups:
+  - type: rj45
+    count: 8
+    rows: 2
+    order: odd-top
+    name_pattern: "Port {n}"
+  - type: rj45
+    count: 1
+    rows: 1
+    label: "WAN"
+    name_pattern: "Port {n}"
+  - type: sfp+
+    count: 2
+    rows: 2               # stacked: 10 (WAN 2) on top, 11 (LAN) below
+    order: odd-top
+    name_pattern: "Port {n}"

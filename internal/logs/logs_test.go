@@ -1,0 +1,312 @@
+package logs
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/netip"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+func openStore(t *testing.T) *store.Store {
+	t.Helper()
+	s, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "p.db"), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
+
+type sink struct {
+	mu sync.Mutex
+	es []model.LogEntry
+}
+
+func (s *sink) add(e model.LogEntry) { s.mu.Lock(); s.es = append(s.es, e); s.mu.Unlock() }
+func (s *sink) all() []model.LogEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]model.LogEntry(nil), s.es...)
+}
+
+func waitFor(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 200 {
+		if ok() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func freeAddr(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().String()
+}
+
+func TestListenerUDPAndTCP(t *testing.T) {
+	addr := freeAddr(t)
+	var got sink
+	l := &Listener{Addr: addr, Handle: got.add, Allow: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- l.Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+
+	var u net.Conn
+	waitFor(t, "listener", func() bool {
+		c, err := net.Dial("tcp", addr)
+		if err != nil {
+			return false
+		}
+		_ = c.Close()
+		u, err = net.Dial("udp", addr)
+		return err == nil
+	})
+	defer u.Close()
+	_, _ = u.Write([]byte("<38>Nov 22 10:00:00 host-01 sshd[1]: Accepted password for root from 10.0.0.50 port 2 ssh2"))
+	_, _ = u.Write([]byte("<78>Nov 22 10:00:00 host-01 CRON[2]: pam_unix(cron:session): session opened for user root")) // debug: dropped
+
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := "<34>1 2026-11-22T10:00:01Z host-02 su - - - FAILED su for root by bob"
+	_, _ = fmt.Fprintf(c, "%d %s", len(msg), msg)                                            // octet counting
+	_, _ = fmt.Fprint(c, "<13>Nov 22 10:00:02 host-02 kernel: eth0: Link is Down\n")         // newline framing
+	_, _ = fmt.Fprint(c, "<13>Nov 22 10:00:03 host-02 kernel: eth0: Link is Up 1000 Mbps\n") // newline framing
+	_ = c.Close()
+
+	waitFor(t, "4 entries", func() bool { return len(got.all()) == 4 })
+	actions := map[string]model.LogEntry{}
+	for _, e := range got.all() {
+		actions[e.Action] = e
+		if e.Origin != model.OriginSyslog || e.Source != "127.0.0.1" {
+			t.Errorf("origin/source: %+v", e)
+		}
+	}
+	for _, a := range []string{"ssh_login", "su_failed", "port_down", "port_up"} {
+		if _, ok := actions[a]; !ok {
+			t.Errorf("no %s entry: %v", a, actions)
+		}
+	}
+	if actions["su_failed"].Host != "host-02" || actions["su_failed"].Actor != "bob" {
+		t.Errorf("5424 over TCP: %+v", actions["su_failed"])
+	}
+}
+
+func TestListenerAllowAndRate(t *testing.T) {
+	var got sink
+	l := &Listener{Handle: got.add, Rate: 1, Allow: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+		Now: func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }, Loc: time.UTC,
+		buckets: map[string]*bucket{}, dropped: map[string]int{}}
+	if l.allowed(netip.MustParseAddr("192.0.2.1")) || !l.allowed(netip.MustParseAddr("10.1.2.3")) {
+		t.Error("allow list")
+	}
+	for range 8 { // burst 5×1, clock frozen
+		l.handle(netip.MustParseAddr("10.1.2.3"), "<14>Jan  1 00:00:00 h app: x")
+	}
+	if n := len(got.all()); n != 5 || l.dropped["10.1.2.3"] != 3 {
+		t.Errorf("kept %d (want 5), dropped %d", n, l.dropped["10.1.2.3"])
+	}
+}
+
+func TestResolver(t *testing.T) {
+	st := &diff.State{Devices: []diff.Device{
+		{Device: model.Device{ID: "dev_pve", Name: "pve-01", Hostname: "pve-01.lab.example", MgmtIP: "10.0.0.3"}},
+		{Device: model.Device{ID: "dev_vm", Name: "web", ParentID: "dev_pve", GuestKind: model.GuestVM, GuestID: "101"}},
+		{Device: model.Device{ID: "dev_a", Name: "twin"}},
+		{Device: model.Device{ID: "dev_b", Name: "twin"}},
+	}, Addresses: []model.Address{{DeviceID: "dev_vm", IP: "10.0.0.101"}}}
+	r := NewResolver(st)
+	for _, c := range []struct {
+		e    model.LogEntry
+		want string
+	}{
+		{model.LogEntry{Host: "pve-01", GuestID: "101"}, "dev_vm"},
+		{model.LogEntry{Host: "PVE-01.lab.example"}, "dev_pve"},
+		{model.LogEntry{HostIP: "10.0.0.101", Host: "pve-01"}, "dev_vm"},
+		{model.LogEntry{Host: "10.0.0.3"}, "dev_pve"},
+		{model.LogEntry{Host: "twin"}, ""}, // ambiguous
+		{model.LogEntry{DeviceID: "dev_gone", Host: "pve-01"}, "dev_pve"},
+		{model.LogEntry{Host: "unknown"}, ""},
+	} {
+		if got := r.Device(&c.e); got != c.want {
+			t.Errorf("%+v → %q, want %q", c.e, got, c.want)
+		}
+	}
+	if r.Name("dev_vm") != "web" {
+		t.Error("name")
+	}
+}
+
+type fakeReader struct {
+	name  string
+	since []time.Time
+	raw   collector.Raw
+}
+
+func (f *fakeReader) Name() string                                         { return f.name }
+func (f *fakeReader) Kind() string                                         { return "fake" }
+func (f *fakeReader) Collect(context.Context) (*collector.Snapshot, error) { return nil, nil }
+func (f *fakeReader) FetchLogs(_ context.Context, since time.Time) (collector.Raw, error) {
+	f.since = append(f.since, since)
+	return f.raw, nil
+}
+func (f *fakeReader) ParseLogs(collector.Raw) ([]model.LogEntry, error) {
+	return []model.LogEntry{
+		{TS: time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC), Category: model.LogLogin, Action: "login", Message: "a", Key: "1", Host: "pve-01"},
+		{TS: time.Date(2026, 11, 22, 9, 5, 0, 0, time.UTC), Category: model.LogTask, Action: "task", Message: "b", Key: "2"},
+	}, nil
+}
+
+func TestLoop(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t)
+	now := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
+	st := &diff.State{Devices: []diff.Device{{Device: model.Device{ID: "dev_pve", Name: "pve-01", Kind: model.KindServer}, Present: true,
+		FirstSeen: now, LastSeen: now}}}
+	// Events to mirror: a port going up and down 6 times, and a service down.
+	var evs []model.Event
+	for i := range 6 {
+		k := model.EventPortDown
+		if i%2 == 1 {
+			k = model.EventPortUp
+		}
+		evs = append(evs, model.Event{TS: now.Add(time.Duration(i) * time.Minute), Kind: k, DeviceID: "dev_pve",
+			Subject: "port:dev_pve/eno1", Summary: "port x: pve-01 eno1"})
+	}
+	evs = append(evs, model.Event{TS: now, Kind: model.EventServiceDown, Summary: "service down: web"})
+	if _, err := s.SaveCycle(ctx, st, evs, nil); err != nil {
+		t.Fatal(err)
+	}
+	var published sink
+	w := &Writer{Store: s, Publish: func(es []model.LogEntry) {
+		for _, e := range es {
+			published.add(e)
+		}
+	}}
+	rd := &fakeReader{name: "src"}
+	l := &Loop{Store: s, Writer: w, Now: func() time.Time { return now },
+		Sources: func(context.Context) ([]collector.Collector, error) { return []collector.Collector{rd}, nil }}
+	l.init()
+	l.mirror(ctx)
+	wctx, cancel := context.WithCancel(ctx)
+	wdone := make(chan struct{})
+	go func() { defer close(wdone); w.Run(wctx) }()
+	rd.raw = collector.Raw{"_missing.txt": []byte("journal: needs Sys.Syslog\n")}
+	l.readSources(ctx)
+	l.readSources(ctx)
+	if p := l.ReadErrors()["src"]; p != "missing:journal: needs Sys.Syslog" {
+		t.Errorf("a part that can't be read should stay listed after later reads, got %q", p)
+	}
+	l.CycleDone([]store.Run{{Collector: "src", OK: false, Error: "timeout", Finished: now}})
+	l.CycleDone([]store.Run{{Collector: "src", OK: false, Error: "timeout", Finished: now}}) // still failing: no second entry
+	l.CycleDone([]store.Run{{Collector: "src", OK: true, Finished: now.Add(time.Minute)}})
+	waitFor(t, "flapping + source entries", func() bool {
+		es, _ := s.Logs(ctx, store.LogQuery{Categories: []string{"port", "system"}})
+		n := 0
+		for _, e := range es {
+			if e.Action == "port_flapping" || e.Action == "source_failed" || e.Action == "source_ok" {
+				n++
+			}
+		}
+		return n == 3
+	})
+	cancel()
+	<-wdone
+
+	all, _ := s.Logs(ctx, store.LogQuery{})
+	by := map[string]int{}
+	for _, e := range all {
+		by[e.Action]++
+	}
+	if by["port_down"] != 3 || by["port_up"] != 3 || by["service_down"] != 1 || by["port_flapping"] != 1 ||
+		by["login"] != 1 || by["task"] != 1 || by["source_failed"] != 1 || by["source_ok"] != 1 {
+		t.Errorf("entries by action: %v", by)
+	}
+	// The source's entries went on the device its host names, and the second
+	// read started where the first one ended (less the overlap).
+	es, _ := s.Logs(ctx, store.LogQuery{Origins: []string{"fake"}})
+	for _, e := range es {
+		if e.Action == "login" && e.DeviceID != "dev_pve" {
+			t.Errorf("login not on its device: %+v", e)
+		}
+		if e.Source != "src" {
+			t.Errorf("source: %+v", e)
+		}
+	}
+	if len(rd.since) != 2 || !rd.since[0].Equal(now.Add(-24*time.Hour-2*time.Minute)) ||
+		!rd.since[1].Equal(time.Date(2026, 11, 22, 9, 3, 0, 0, time.UTC)) {
+		t.Errorf("read windows: %v", rd.since)
+	}
+	if len(published.all()) == 0 {
+		t.Error("nothing published")
+	}
+	// Mirroring again adds nothing (events are stored once).
+	l2 := &Loop{Store: s, Writer: w}
+	l2.init()
+	l2.lastEv = 0
+	l2.mirror(ctx)
+	if again, _ := s.Logs(ctx, store.LogQuery{}); len(again) != len(all) {
+		t.Errorf("re-mirror added %d", len(again)-len(all))
+	}
+}
+
+func TestFromEvent(t *testing.T) {
+	e := FromEvent(model.Event{ID: 9, Kind: model.EventPortSpeed, DeviceID: "d", Summary: "port speed changed: sw 1 1 Gbps → 100 Mbps",
+		Before: map[string]any{"speed_mbps": float64(1000)}, After: map[string]any{"speed_mbps": float64(100)}})
+	if e.Category != model.LogPort || e.Severity != model.SevWarning || e.Action != "port_slower" || e.EventID != 9 ||
+		e.Message != "Port speed changed: sw 1 1 Gbps → 100 Mbps" {
+		t.Errorf("slower port: %+v", e)
+	}
+	if e := FromEvent(model.Event{Kind: model.EventHealthDegraded, Summary: "x"}); e.Category != model.LogHealth || e.Severity != model.SevError {
+		t.Errorf("health: %+v", e)
+	}
+	if e := FromEvent(model.Event{Kind: "something_new", Summary: "x"}); e.Category != model.LogSystem {
+		t.Errorf("unknown kind: %+v", e)
+	}
+	for k := range eventClasses {
+		_ = k
+	}
+}
+
+// Lines no rule knows are kept only at MinLevel and up; known ones always.
+func TestListenerMinLevel(t *testing.T) {
+	var got sink
+	l := &Listener{Handle: got.add, MinLevel: model.SevNotice, Loc: time.UTC, Now: time.Now,
+		Rate: 1000, buckets: map[string]*bucket{}, dropped: map[string]int{}}
+	ip := netip.MustParseAddr("10.0.0.7")
+	for _, line := range []string{
+		"<14>Nov 23 11:00:00 h app[1]: just chatting",                                         // unknown, info: dropped
+		"<13>Nov 23 11:00:00 h app[1]: worth a look",                                          // unknown, notice: kept
+		"<14>Nov 23 11:00:00 h app[1]: ERROR could not reach the database",                    // unknown, printed ERROR: kept
+		"<86>Nov 23 11:00:00 h sshd[1]: Accepted password for root from 10.0.0.5 port 1 ssh2", // known: kept
+	} {
+		l.handle(ip, line)
+	}
+	if n := len(got.all()); n != 3 {
+		t.Errorf("kept %d of 4, want 3: %+v", n, got.all())
+	}
+}

@@ -1,0 +1,21 @@
+name: Source support
+description: A device or system Rackward should read, or one that was never tested live
+labels: [enhancement]
+body:
+  - type: input
+    id: system
+    attributes:
+      label: Device or system, and its version
+    validations:
+      required: true
+  - type: textarea
+    id: access
+    attributes:
+      label: How it can be read without changing anything
+      description: An API, SNMP or a status file, and whether it has a read-only login
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What you'd like to see from it
+    validations:
+      required: true

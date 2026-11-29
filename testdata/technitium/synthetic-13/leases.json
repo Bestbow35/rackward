@@ -1,0 +1,23 @@
+{
+ "status": "ok",
+ "response": {
+  "leases": [
+   {
+    "scope": "Default",
+    "type": "Dynamic",
+    "hardwareAddress": "02-00-00-00-03-01",
+    "address": "10.0.2.101",
+    "hostName": "desktop-01.lan",
+    "leaseExpires": "2026-11-26T10:00:00Z"
+   },
+   {
+    "scope": "Default",
+    "type": "Reserved",
+    "hardwareAddress": "02-00-00-00-03-02",
+    "address": "10.0.2.21",
+    "hostName": "printer-02",
+    "leaseExpires": "2026-11-26T10:00:00Z"
+   }
+  ]
+ }
+}

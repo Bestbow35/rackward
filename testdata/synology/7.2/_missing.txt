@@ -1,0 +1,1 @@
+vms: SYNO.Virtualization.Guest: DSM error 105 (this user isn't allowed to read it)

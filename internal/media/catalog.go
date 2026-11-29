@@ -1,0 +1,672 @@
+package media
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/secret"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// CatalogStore is what the catalog needs from the database.
+type CatalogStore interface {
+	MediaSources(ctx context.Context) ([]store.MediaSource, error)
+	AddMediaSource(ctx context.Context, m store.MediaSource) error
+	UpdateMediaSource(ctx context.Context, m store.MediaSource, keepKey bool) error
+	DeleteMediaSource(ctx context.Context, name string) error
+	Services(ctx context.Context) ([]store.Service, error)
+	LoadMedia(ctx context.Context) (*store.MediaState, error)
+}
+
+// Catalog is the list of media apps: the ones in config.yaml (read-only)
+// and the ones added in the UI (stored with their key encrypted, decision
+// 0014). The media loop asks it for Sources every round, so changes apply
+// without a restart.
+type Catalog struct {
+	Config   []config.MediaApp
+	Store    CatalogStore
+	Box      *secret.Box // nil: UI-added apps can't be stored
+	Timeout  time.Duration
+	Log      *slog.Logger
+	Changed  func() // an app was added, edited or removed (the loop reads again)
+	ProbeGap time.Duration
+
+	mu      sync.Mutex
+	clients map[string]*Source // fingerprint → source with its client
+	smu     sync.Mutex
+	sugAt   time.Time
+	sug     []Suggestion
+}
+
+// Where an app comes from.
+const (
+	FromConfig = "config"
+	FromUI     = "ui"
+)
+
+// AppInfo is an app as the UI may see it: never its key.
+type AppInfo struct {
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	URL      string `json:"url"`
+	Insecure bool   `json:"insecure"`
+	Enabled  bool   `json:"enabled"`
+	From     string `json:"from"`
+	KeySet   bool   `json:"key_set"`
+	KeyError string `json:"key_error,omitempty"`
+	NeedsKey bool   `json:"needs_key"`
+}
+
+// AppInput is an add/edit from the UI. APIKey nil = keep the stored one.
+type AppInput struct {
+	Name     string  `json:"name"`
+	Kind     string  `json:"kind"`
+	URL      string  `json:"url"`
+	APIKey   *string `json:"api_key,omitempty"`
+	Insecure bool    `json:"insecure"`
+	Enabled  *bool   `json:"enabled,omitempty"`
+}
+
+// ErrInvalid wraps field problems.
+type ErrInvalid struct{ Problems []config.FieldProblem }
+
+func (e *ErrInvalid) Error() string {
+	var parts []string
+	for _, p := range e.Problems {
+		parts = append(parts, p.Field+": "+p.Message)
+	}
+	return strings.Join(parts, "; ")
+}
+
+// Errors for the API.
+var (
+	ErrFromConfig = errors.New("this app is defined in config.yaml: edit it there")
+	ErrNoBox      = errors.New("no secret key: apps can't be added in the UI")
+)
+
+func (c *Catalog) log() *slog.Logger {
+	if c.Log == nil {
+		return slog.Default()
+	}
+	return c.Log
+}
+
+func context4(name string) string { return "media:" + strings.ToLower(name) }
+
+func (c *Catalog) inConfig(name string) bool {
+	for _, a := range c.Config {
+		if strings.EqualFold(a.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// List returns every app, config ones first.
+func (c *Catalog) List(ctx context.Context) ([]AppInfo, error) {
+	var out []AppInfo
+	for _, a := range c.Config {
+		out = append(out, AppInfo{Name: a.Name, Kind: a.Kind, URL: a.URL, Insecure: a.Insecure, Enabled: a.On(),
+			From: FromConfig, KeySet: a.APIKey != "", NeedsKey: config.MediaNeedsKey(a.Kind)})
+	}
+	ms, err := c.Store.MediaSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range ms {
+		if c.inConfig(m.Name) {
+			continue
+		}
+		info := AppInfo{Name: m.Name, Kind: m.Kind, URL: m.URL, Insecure: m.Insecure, Enabled: m.Enabled, From: FromUI,
+			KeySet: m.SealedKey != "", NeedsKey: config.MediaNeedsKey(m.Kind)}
+		if m.SealedKey != "" {
+			if c.Box == nil {
+				info.KeyError = ErrNoBox.Error()
+			} else if _, err := c.Box.Open(m.SealedKey, context4(m.Name)); err != nil {
+				info.KeyError = "the stored key can't be read (the secret key changed?): enter it again"
+			}
+		}
+		out = append(out, info)
+	}
+	return out, nil
+}
+
+// Sources returns the enabled apps with their keys, for the media loop.
+// Clients are reused while an app's settings stay the same.
+func (c *Catalog) Sources(ctx context.Context) ([]*Source, error) {
+	var want []*Source
+	for _, a := range c.Config {
+		if a.On() {
+			want = append(want, &Source{App: App{Name: a.Name, Kind: a.Kind, URL: strings.TrimSuffix(a.URL, "/")},
+				Key: a.APIKey, Insecure: a.Insecure})
+		}
+	}
+	ms, err := c.Store.MediaSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range ms {
+		if !m.Enabled || c.inConfig(m.Name) {
+			continue
+		}
+		key := ""
+		if m.SealedKey != "" {
+			if c.Box == nil {
+				c.log().Warn("media app skipped: no secret key to read its API key", "app", m.Name)
+				continue
+			}
+			if key, err = c.Box.Open(m.SealedKey, context4(m.Name)); err != nil {
+				c.log().Warn("media app skipped: its stored key can't be read; enter it again", "app", m.Name)
+				continue
+			}
+		}
+		want = append(want, &Source{App: App{Name: m.Name, Kind: m.Kind, URL: strings.TrimSuffix(m.URL, "/")}, Key: key,
+			Insecure: m.Insecure})
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.clients == nil {
+		c.clients = map[string]*Source{}
+	}
+	next := map[string]*Source{}
+	out := make([]*Source, 0, len(want))
+	for _, s := range want {
+		fp := strings.Join([]string{s.Name, s.Kind, s.URL, KeyID(s.Key), strconv.FormatBool(s.Insecure)}, "|")
+		if old, ok := c.clients[fp]; ok {
+			next[fp] = old
+			out = append(out, old)
+			continue
+		}
+		if err := c.prepare(s); err != nil {
+			c.log().Error("media app skipped", "app", s.Name, "err", err)
+			continue
+		}
+		next[fp] = s
+		out = append(out, s)
+	}
+	for fp, old := range c.clients {
+		if _, kept := next[fp]; !kept {
+			old.close()
+		}
+	}
+	c.clients = next
+	return out, nil
+}
+
+// prepare builds an app's client.
+func (c *Catalog) prepare(s *Source) error { return s.build(c.Timeout, c.log()) }
+
+func (s *Source) close() {
+	if s.client != nil {
+		s.client.CloseIdleConnections()
+	}
+}
+
+func (c *Catalog) check(in AppInput, key string) error {
+	a := config.MediaApp{Name: in.Name, Kind: in.Kind, URL: in.URL, APIKey: key, Insecure: in.Insecure}
+	probs, _ := config.CheckMediaApp(a)
+	if len(probs) > 0 {
+		return &ErrInvalid{Problems: probs}
+	}
+	return nil
+}
+
+// Add stores a new UI-added app (its key encrypted).
+func (c *Catalog) Add(ctx context.Context, in AppInput) error {
+	if c.Box == nil {
+		return ErrNoBox
+	}
+	in.Name, in.URL = strings.TrimSpace(in.Name), strings.TrimSuffix(strings.TrimSpace(in.URL), "/")
+	if c.inConfig(in.Name) {
+		return ErrFromConfig
+	}
+	key := ""
+	if in.APIKey != nil {
+		key = strings.TrimSpace(*in.APIKey)
+	}
+	if err := c.check(in, key); err != nil {
+		return err
+	}
+	m := store.MediaSource{Name: in.Name, Kind: in.Kind, URL: in.URL, Insecure: in.Insecure, Enabled: in.Enabled == nil || *in.Enabled}
+	if key != "" {
+		sealed, err := c.Box.Seal(key, context4(in.Name))
+		if err != nil {
+			return err
+		}
+		m.SealedKey = sealed
+	}
+	if err := c.Store.AddMediaSource(ctx, m); err != nil {
+		return err
+	}
+	c.log().Info("media app added", "app", in.Name, "kind", in.Kind)
+	c.changed()
+	return nil
+}
+
+// Update edits a UI-added app; a nil APIKey keeps the stored key.
+func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
+	if c.inConfig(name) {
+		return ErrFromConfig
+	}
+	if c.Box == nil {
+		return ErrNoBox
+	}
+	cur, err := c.stored(ctx, name)
+	if err != nil {
+		return err
+	}
+	in.Name, in.Kind = cur.Name, cur.Kind // name and kind are fixed: remove and add to change them
+	in.URL = strings.TrimSuffix(strings.TrimSpace(in.URL), "/")
+	if in.URL == "" {
+		in.URL = cur.URL
+	}
+	keep := in.APIKey == nil
+	key := ""
+	if keep {
+		if cur.SealedKey != "" {
+			if key, err = c.Box.Open(cur.SealedKey, context4(name)); err != nil {
+				key = "" // unreadable: validation asks for a new one
+			}
+		}
+	} else {
+		key = strings.TrimSpace(*in.APIKey)
+	}
+	if err := c.check(in, key); err != nil {
+		return err
+	}
+	m := store.MediaSource{Name: name, URL: in.URL, Insecure: in.Insecure, Enabled: cur.Enabled}
+	if in.Enabled != nil {
+		m.Enabled = *in.Enabled
+	}
+	if !keep && key != "" {
+		if m.SealedKey, err = c.Box.Seal(key, context4(name)); err != nil {
+			return err
+		}
+	}
+	if err := c.Store.UpdateMediaSource(ctx, m, keep); err != nil {
+		return err
+	}
+	c.log().Info("media app edited", "app", name, "key_replaced", !keep)
+	c.changed()
+	return nil
+}
+
+// Remove deletes a UI-added app.
+func (c *Catalog) Remove(ctx context.Context, name string) error {
+	if c.inConfig(name) {
+		return ErrFromConfig
+	}
+	if err := c.Store.DeleteMediaSource(ctx, name); err != nil {
+		return err
+	}
+	c.log().Info("media app removed", "app", name)
+	c.changed()
+	return nil
+}
+
+func (c *Catalog) stored(ctx context.Context, name string) (store.MediaSource, error) {
+	ms, err := c.Store.MediaSources(ctx)
+	if err != nil {
+		return store.MediaSource{}, err
+	}
+	for _, m := range ms {
+		if strings.EqualFold(m.Name, name) {
+			return m, nil
+		}
+	}
+	return store.MediaSource{}, store.ErrNotFound
+}
+
+func (c *Catalog) changed() {
+	c.smu.Lock()
+	c.sugAt = time.Time{} // suggestions depend on what's configured
+	c.smu.Unlock()
+	if c.Changed != nil {
+		c.Changed()
+	}
+}
+
+// TestResult is what a connection test found.
+type TestResult struct {
+	OK      bool    `json:"ok"`
+	Version string  `json:"version,omitempty"`
+	Error   string  `json:"error,omitempty"`
+	Issues  []Issue `json:"issues,omitempty"`
+	Stats   []Stat  `json:"stats,omitempty"`
+}
+
+// arrAppName: Sonarr/Radarr/Prowlarr name themselves in system/status.
+var arrAppName = regexp.MustCompile(`(?i)"appName"\s*:\s*"([a-z]+)"`)
+
+// Test reads an app once (its own state, GET only) and reports what it saw.
+// A nil APIKey uses the stored key of the app named in.Name.
+func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
+	in.URL = strings.TrimSuffix(strings.TrimSpace(in.URL), "/")
+	key := ""
+	switch {
+	case in.APIKey != nil:
+		key = strings.TrimSpace(*in.APIKey)
+	case in.Name != "":
+		if cur, err := c.stored(ctx, in.Name); err == nil && cur.SealedKey != "" && c.Box != nil {
+			key, _ = c.Box.Open(cur.SealedKey, context4(cur.Name))
+		}
+		for _, a := range c.Config {
+			if strings.EqualFold(a.Name, in.Name) {
+				key = a.APIKey
+			}
+		}
+	}
+	if err := c.check(AppInput{Name: "test", Kind: in.Kind, URL: in.URL, Insecure: in.Insecure}, key); err != nil {
+		return TestResult{Error: err.Error()}
+	}
+	src := &Source{App: App{Name: "test", Kind: in.Kind, URL: in.URL}, Key: key, Insecure: in.Insecure}
+	f, err := NewFetcher([]*Source{src}, min(c.Timeout, 15*time.Second), 1, c.log())
+	if err != nil {
+		return TestResult{Error: err.Error()}
+	}
+	defer src.close()
+	w := &raw{r: collector.Raw{}}
+	m := meta{At: time.Now().UTC(), Apps: []App{src.App}}
+	mb, _ := json.Marshal(m)
+	w.put("apps.json", mb)
+	f.phase1(ctx, src, w)
+	snap, err := Parse(w.r)
+	if err != nil || len(snap.Apps) != 1 {
+		return TestResult{Error: "unexpected answer"}
+	}
+	a := snap.Apps[0]
+	res := TestResult{OK: a.Up, Version: a.Version, Error: a.Error, Issues: a.Issues, Stats: a.Stats}
+	if a.Up && (in.Kind == "sonarr" || in.Kind == "radarr" || in.Kind == "prowlarr") {
+		if m := arrAppName.FindSubmatch(w.r["test/system/status.json"]); m != nil && !strings.EqualFold(string(m[1]), in.Kind) {
+			res.OK, res.Error = false, fmt.Sprintf("this is %s, not %s: choose that kind", m[1], in.Kind)
+		}
+	}
+	return res
+}
+
+// --- suggestions ---
+
+// Suggestion is a media app found on a discovered service, not configured yet.
+type Suggestion struct {
+	Kind    string `json:"kind"`
+	URL     string `json:"url"`
+	Device  string `json:"device,omitempty"`
+	Version string `json:"version,omitempty"`
+	Name    string `json:"name"` // a proposed app name
+	// AlsoAt: the same app reached through another host's port forward.
+	AlsoAt []Forward `json:"also_at,omitempty"`
+}
+
+// Forward is an app's address on a host that forwards ports to it (a router
+// VM, a reverse proxy).
+type Forward struct {
+	URL    string `json:"url"`
+	Device string `json:"device,omitempty"`
+}
+
+// sameApp: two answers can be one app (same kind, port and, when both are
+// known, version).
+func sameApp(a, b Suggestion) bool {
+	_, pa := hostPort(a.URL, 0)
+	_, pb := hostPort(b.URL, 0)
+	return a.Kind == b.Kind && pa == pb && (a.Version == "" || b.Version == "" || a.Version == b.Version)
+}
+
+// mergeForwards folds port forwards into the app they reach. A host that
+// answers as two or more different media apps forwards ports (one machine rarely
+// runs several of them on their default ports and *also* has each one at its
+// own address). Its answer for an app is folded into that app's own suggestion
+// when exactly one other host answers the same way, or dropped when exactly
+// one app set up already is that app. Anything less certain stays listed.
+func mergeForwards(found []Suggestion, configured []AppInfo) []Suggestion {
+	kinds := map[string]map[string]bool{} // host → kinds it answers as
+	for _, s := range found {
+		h, _ := hostPort(s.URL, 0)
+		if kinds[h] == nil {
+			kinds[h] = map[string]bool{}
+		}
+		kinds[h][s.Kind] = true
+	}
+	drop := map[int]bool{}
+	also := map[int][]Forward{}
+	for i, s := range found {
+		h, _ := hostPort(s.URL, 0)
+		if len(kinds[h]) < 2 {
+			continue
+		}
+		var own []int
+		for j, t := range found {
+			if th, _ := hostPort(t.URL, 0); j != i && th != h && len(kinds[th]) < 2 && sameApp(s, t) {
+				own = append(own, j)
+			}
+		}
+		if len(own) == 1 {
+			also[own[0]] = append(also[own[0]], Forward{URL: s.URL, Device: s.Device})
+			drop[i] = true
+			continue
+		}
+		if len(own) == 0 {
+			n := 0
+			for _, a := range configured {
+				if sameApp(s, Suggestion{Kind: a.Kind, URL: a.URL}) {
+					n++
+				}
+			}
+			if n == 1 {
+				drop[i] = true
+			}
+		}
+	}
+	out := make([]Suggestion, 0, len(found))
+	for i, s := range found {
+		if drop[i] {
+			continue
+		}
+		s.AlsoAt = also[i]
+		out = append(out, s)
+	}
+	return out
+}
+
+// suggestTTL: detection runs at most this often.
+const suggestTTL = 10 * time.Minute
+
+// Suggest tells which discovered HTTP services are media apps that aren't
+// configured yet. Each candidate gets a few unauthenticated GETs (no key is
+// ever sent); nothing is added until the user saves it with a key.
+func (c *Catalog) Suggest(ctx context.Context) ([]Suggestion, error) {
+	c.smu.Lock()
+	defer c.smu.Unlock()
+	if !c.sugAt.IsZero() && time.Since(c.sugAt) < suggestTTL {
+		return c.sug, nil
+	}
+	apps, err := c.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	have := map[string]bool{}
+	for _, a := range apps {
+		h, p := hostPort(a.URL, 0)
+		have[net.JoinHostPort(h, strconv.Itoa(p))] = true
+	}
+	// Addresses other apps reach a configured app at (a port forward) are that app.
+	if st, err := c.Store.LoadMedia(ctx); err == nil {
+		for _, a := range st.Apps {
+			for _, al := range a.Aliases {
+				have[al] = true
+			}
+		}
+	}
+	svcs, err := c.Store.Services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	type cand struct{ url, device string }
+	var cands []cand
+	seen := map[string]bool{}
+	for _, v := range svcs {
+		if v.Check.Kind != "http" || !v.DevicePresent || v.Check.Status == "down" {
+			continue
+		}
+		base := strings.TrimSuffix(v.Check.Target, "/")
+		h, p := hostPort(base, 0)
+		hp := net.JoinHostPort(h, strconv.Itoa(p))
+		if h == "" || have[hp] || seen[hp] {
+			continue
+		}
+		seen[hp] = true
+		cands = append(cands, cand{base, v.DeviceName})
+	}
+	client := &http.Client{Timeout: 20 * time.Second, // per request: get() bounds each one
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // reading public status pages only, no key sent
+			Proxy: nil, DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	var mu sync.Mutex
+	var out []Suggestion
+	sem := make(chan struct{}, 8)
+	var wg sync.WaitGroup
+	for _, cd := range cands {
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			kind, version := identify(ctx, client, cd.url)
+			if kind == "" {
+				return
+			}
+			mu.Lock()
+			out = append(out, Suggestion{Kind: kind, URL: cd.url, Device: cd.device, Version: version})
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	sort.Slice(out, func(i, j int) bool { return out[i].URL < out[j].URL }) // stable input for the merge
+	out = mergeForwards(out, apps)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Kind != out[j].Kind {
+			return out[i].Kind < out[j].Kind
+		}
+		return out[i].URL < out[j].URL
+	})
+	taken := map[string]bool{}
+	for _, a := range apps {
+		taken[strings.ToLower(a.Name)] = true
+	}
+	for i := range out {
+		name := out[i].Kind
+		for n := 2; taken[name]; n++ {
+			name = out[i].Kind + "-" + strconv.Itoa(n)
+		}
+		taken[name] = true
+		out[i].Name = name
+	}
+	c.sug, c.sugAt = out, time.Now()
+	c.log().Info("media apps detected", "candidates", len(cands), "found", len(out))
+	return out, nil
+}
+
+// get fetches path without any credentials (up to 64 KiB), within 4 s.
+func get(ctx context.Context, c *http.Client, url string) (int, http.Header, []byte) {
+	return getWithin(ctx, c, url, 4*time.Second)
+}
+
+func getWithin(ctx context.Context, c *http.Client, url string, d time.Duration) (int, http.Header, []byte) {
+	ctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, nil, nil
+	}
+	resp, err := c.Do(req) //nolint:gosec // G107: a discovered service's own address
+	if err != nil {
+		return 0, nil, nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	return resp.StatusCode, resp.Header, b
+}
+
+var (
+	reTitle   = regexp.MustCompile(`(?i)<title>([^<]*)</title>`)
+	reVersion = regexp.MustCompile(`"version"\s*:\s*"([^"]+)"`)
+	reMachine = regexp.MustCompile(`machineIdentifier="[^"]+"[^>]*version="([^"]+)"|version="([^"]+)"[^>]*machineIdentifier=`)
+)
+
+// identify tells which media app answers at base, from its public endpoints.
+func identify(ctx context.Context, c *http.Client, base string) (kind, version string) {
+	// Seerr / Overseerr / Jellyseerr: public status with a commit tag.
+	if code, _, b := get(ctx, c, base+"/api/v1/status"); code == 200 && strings.Contains(string(b), `"commitTag"`) {
+		if m := reVersion.FindSubmatch(b); m != nil {
+			version = string(m[1])
+		}
+		return config.MediaSeerr, version
+	}
+	// Plex: /identity names the server.
+	if code, _, b := get(ctx, c, base+"/identity"); code == 200 && strings.Contains(string(b), "machineIdentifier") {
+		if m := reMachine.FindSubmatch(b); m != nil {
+			version = string(m[1]) + string(m[2])
+		}
+		return config.MediaPlex, version
+	}
+	// FileFlows: its status counts files.
+	if code, _, b := get(ctx, c, base+"/api/status"); code == 200 && strings.Contains(string(b), `"processed"`) &&
+		strings.Contains(string(b), `"queue"`) {
+		return config.MediaFileFlows, ""
+	}
+	code, hdr, b := get(ctx, c, base+"/")
+	// FileFlows without its API (a subscription feature): its web page.
+	if code == 200 && strings.Contains(string(b), "<title>FileFlows</title>") {
+		if m := reFFVersion.FindSubmatch(b); m != nil {
+			version = string(m[1])
+		}
+		return config.MediaFileFlows, version
+	}
+	// FlareSolverr answers / with its status; Byparr redirects to its docs.
+	if code == 200 && strings.Contains(string(b), "FlareSolverr is ready") {
+		if m := reVersion.FindSubmatch(b); m != nil {
+			version = string(m[1])
+		}
+		return config.MediaFlareSolverr, version
+	}
+	if code >= 300 && code < 400 && strings.HasSuffix(hdr.Get("Location"), "/docs") {
+		// Byparr's health check starts a browser: give it time.
+		if hc, _, hb := getWithin(ctx, c, base+"/health", 15*time.Second); hc == 200 && strings.Contains(strings.ToLower(string(hb)), "ok") {
+			return config.MediaFlareSolverr, ""
+		}
+	}
+	// qBittorrent: its web UI's title.
+	if m := reTitle.FindSubmatch(b); m != nil && strings.Contains(strings.ToLower(string(m[1])), "qbittorrent") {
+		if vc, _, vb := get(ctx, c, base+"/api/v2/app/version"); vc == 200 {
+			version = strings.TrimPrefix(strings.TrimSpace(string(vb)), "v")
+		}
+		return config.MediaQBittorrent, version
+	}
+	// Sonarr / Radarr / Prowlarr: /ping, then the login page names the app.
+	if pc, _, pb := get(ctx, c, base+"/ping"); pc == 200 && strings.Contains(string(pb), `"OK"`) {
+		_, _, lb := get(ctx, c, base+"/login")
+		page := strings.ToLower(string(lb))
+		if m := reTitle.FindSubmatch(b); m != nil {
+			page += " " + strings.ToLower(string(m[1]))
+		}
+		for _, k := range []string{config.MediaSonarr, config.MediaRadarr, config.MediaProwlarr} {
+			if strings.Contains(page, k) {
+				return k, ""
+			}
+		}
+	}
+	return "", ""
+}

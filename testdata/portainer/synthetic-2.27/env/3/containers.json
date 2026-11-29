@@ -1,0 +1,55 @@
+[
+ {
+  "Id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "Names": [
+   "/jellyfin"
+  ],
+  "Image": "jellyfin/jellyfin:10.10.7",
+  "ImageID": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "State": "running",
+  "Status": "Up 2 days (healthy)",
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 8096,
+    "PublicPort": 8096,
+    "Type": "tcp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "172.17.0.2",
+     "MacAddress": "02:42:ac:11:00:02"
+    }
+   }
+  }
+ },
+ {
+  "Id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "Names": [
+   "/watchtower"
+  ],
+  "Image": "containrrr/watchtower",
+  "ImageID": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "State": "exited",
+  "Status": "Exited (1) 6 hours ago",
+  "Ports": [],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "",
+     "MacAddress": ""
+    }
+   }
+  }
+ }
+]

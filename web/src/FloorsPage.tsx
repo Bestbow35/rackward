@@ -1,0 +1,1502 @@
+// Floor plans (M23, decision 0038): draw a floor (or upload a plan and set
+// its scale), place access points, wall jacks, racks, patch panels, cameras
+// and any device on it, wire each jack to a port in a rack (through patch
+// panels) or straight to a device, and trace it to its switch port. Placed
+// APs paint an estimate of Wi-Fi coverage, calibrated by the wireless clients
+// placed near them. Nothing here is discovered: the user draws it.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  api,
+  HttpError,
+  type APCoverage,
+  type Band,
+  type DeviceDTO,
+  type Drawing,
+  type Floor,
+  type FloorItem,
+  type FloorItemInput,
+  type FloorsReport,
+  type JackPort,
+  type JackWire,
+  type Ports,
+  type Rack,
+  type RackItem,
+  type Trace,
+  type WallMaterial,
+} from "./api";
+import { cableHex } from "./cables";
+import { bandName, field, heatColors, levelOf, paint } from "./coverage";
+import { Icon } from "./Icons";
+import { PageBar } from "./Shell";
+import { href, navigate } from "./route";
+import { usePanZoom, useZoom } from "./usePanZoom";
+import { useStream } from "./useStream";
+import { TOUCH, useMedia } from "./usePhone";
+
+const PX = 48; // pixels per metre at 100 %
+type Mode = "select" | "wall" | "room" | "measure" | "place";
+type Sel = { t: "item"; id: number } | { t: "wall"; i: number } | { t: "room"; i: number } | null;
+type Pt = { x: number; y: number };
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const m = (v: number) => `${Math.round(v * 10) / 10} m`;
+
+function errText(x: unknown, fallback: string): string {
+  return x instanceof HttpError ? x.message : fallback;
+}
+
+/** What a rack item is called: its device, label or model. */
+function rackItemName(it: RackItem, devs: Map<string, DeviceDTO>): string {
+  return (it.device_id && devs.get(it.device_id)?.name) || it.label || it.model || it.kind;
+}
+
+/** The ports a jack can be wired to on a rack item ("r7" is a patch panel's back). */
+function rackPorts(it: RackItem | undefined, live?: Ports): { key: string; text: string }[] {
+  if (!it) return [];
+  if (it.kind === "patch") {
+    const n = it.ports || 24;
+    const out: { key: string; text: string }[] = [];
+    for (let i = 1; i <= n; i++) out.push({ key: `r${i}`, text: `back ${i}` });
+    for (let i = 1; i <= n; i++) out.push({ key: `${i}`, text: `front ${i}` });
+    return out;
+  }
+  if (live) return live.ports.filter((p) => p.physical).map((p) => ({ key: p.name, text: p.label ? `${p.name} (${p.label})` : p.name }));
+  const out = [];
+  for (let i = 1; i <= (it.ports || 0); i++) out.push({ key: `p${i}`, text: `port ${i}` });
+  return out;
+}
+
+function itemTitle(it: FloorItem, devs: Map<string, DeviceDTO>, racks: Map<number, Rack>, rackItems: Map<number, RackItem>): string {
+  switch (it.kind) {
+    case "jack":
+      return it.label || "Wall jack";
+    case "rack":
+      return racks.get(it.rack_id ?? 0)?.name ?? "Rack";
+    case "panel": {
+      const ri = rackItems.get(it.rack_item_id ?? 0);
+      return ri ? rackItemName(ri, devs) : "Patch panel";
+    }
+  }
+  return (it.device_id && devs.get(it.device_id)?.name) || it.label || "Item";
+}
+
+function itemIcon(it: FloorItem, devs: Map<string, DeviceDTO>): string {
+  if (it.kind !== "device" && it.kind !== "other") return it.kind;
+  if (it.icon) return it.icon;
+  const d = it.device_id ? devs.get(it.device_id) : undefined;
+  switch (d?.kind) {
+    case "ap":
+      return "ap";
+    case "switch":
+    case "unmanaged":
+      return "switch";
+    case "router":
+      return "router";
+    case "server":
+    case "nas":
+      return "server";
+  }
+  const v = `${d?.name ?? ""} ${d?.vendor ?? ""}`.toLowerCase();
+  if (/cam|reolink|hikvision|axis|protect/.test(v)) return "camera";
+  if (/print|brother|epson|canon/.test(v)) return "printer";
+  if (/tv|lg elec|samsung|roku|chromecast/.test(v)) return "tv";
+  if (/phone|pixel|iphone|android/.test(v)) return "phone";
+  if (/sonos|speaker|echo|homepod/.test(v)) return "speaker";
+  return "computer";
+}
+
+const glyph: Record<string, string> = {
+  ap: "◉",
+  camera: "◐",
+  computer: "▭",
+  phone: "▯",
+  printer: "▤",
+  tv: "▬",
+  speaker: "◍",
+  sensor: "◇",
+  server: "▥",
+  switch: "▦",
+  router: "◈",
+  other: "●",
+};
+
+// --- the page ----------------------------------------------------------------
+
+export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number; itemId?: number; onLoggedOut: () => void }) {
+  const [rep, setRep] = useState<FloorsReport | null>(null);
+  const [racks, setRacks] = useState<Rack[]>([]);
+  const [devices, setDevices] = useState<DeviceDTO[]>([]);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => {
+    Promise.all([api.floors(), api.racks().catch(() => null), api.deviceList().catch(() => [] as DeviceDTO[])])
+      .then(([f, r, d]) => {
+        setRep(f);
+        if (r) setRacks(r.racks ?? []);
+        setDevices(d);
+        setErr("");
+      })
+      .catch((x) => {
+        if (x instanceof HttpError && x.status === 401) onLoggedOut();
+        else setErr(errText(x, "Could not load the floor plans."));
+      });
+  }, [onLoggedOut]);
+  useEffect(load, [load]);
+  const stream = useStream({ onEvents: () => undefined, onCycle: load, onError: () => undefined });
+
+  const floors = rep?.floors ?? [];
+  const floor = floors.find((f) => f.id === floorId) ?? floors[0];
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <div className="page">
+      <PageBar stream={stream} current="floors" />
+      <main className="page-body fl-page">
+        <header className="dev-head">
+          <div className="dev-head-text">
+            <h1>Floor plans</h1>
+            <div className="muted dev-head-sub">
+              Where things are: access points, wall jacks, racks and devices. Each jack traces through its patch panel to the switch port;
+              the access points show an estimate of Wi-Fi coverage.
+            </div>
+          </div>
+          {floors.length > 0 && (
+            <div className="dev-head-actions">
+              <div className="seg" role="tablist">
+                {floors.map((f) => (
+                  <button key={f.id} aria-pressed={f.id === floor?.id} onClick={() => navigate({ page: "floors", id: f.id })}>
+                    {f.name}
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => setAdding(true)}>
+                <Icon name="plus" size={16} /> Floor
+              </button>
+            </div>
+          )}
+        </header>
+        {err && <p className="error">{err}</p>}
+        {rep && (floors.length === 0 || adding) && (
+          <NewFloor
+            first={floors.length === 0}
+            onCancel={floors.length ? () => setAdding(false) : undefined}
+            onAdded={(id) => {
+              setAdding(false);
+              load();
+              navigate({ page: "floors", id });
+            }}
+          />
+        )}
+        {rep && floor && (
+          <FloorEditor key={floor.id} rep={rep} floor={floor} racks={racks} devices={devices} focus={itemId} reload={load} />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function NewFloor({ first, onAdded, onCancel }: { first: boolean; onAdded: (id: number) => void; onCancel?: () => void }) {
+  const [name, setName] = useState(first ? "Ground floor" : "");
+  const [w, setW] = useState("15");
+  const [h, setH] = useState("10");
+  const [err, setErr] = useState("");
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    api.addFloor(name, Number(w), Number(h)).then((r) => onAdded(r.id), (x) => setErr(errText(x, "Could not add the floor.")));
+  };
+  return (
+    <section className="card">
+      <h3>{first ? "Draw your first floor" : "Add a floor"}</h3>
+      {first && (
+        <p className="muted">
+          Optional: Rackward works without one. A floor plan shows where things are, traces each wall jack to its switch port, and estimates
+          Wi-Fi coverage from where the access points hang. Start with the floor's outer size; you can upload a plan image and fix the scale
+          later.
+        </p>
+      )}
+      <form className="form-grid" onSubmit={submit}>
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Upstairs" required />
+        </label>
+        <label className="field">
+          <span className="field-label">Width (m)</span>
+          <input inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field-label">Depth (m)</span>
+          <input inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} />
+        </label>
+        <div className="form-actions">
+          <button type="submit" className="primary">
+            Add floor
+          </button>
+          {onCancel && (
+            <button type="button" onClick={onCancel}>
+              Cancel
+            </button>
+          )}
+        </div>
+      </form>
+      {err && <p className="error">{err}</p>}
+    </section>
+  );
+}
+
+// --- the editor ----------------------------------------------------------------
+
+interface EditorProps {
+  rep: FloorsReport;
+  floor: Floor;
+  racks: Rack[];
+  devices: DeviceDTO[];
+  focus?: number;
+  reload: () => void;
+}
+
+function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps) {
+  const W = floor.width_m;
+  const H = floor.height_m;
+  const devs = useMemo(() => new Map(devices.map((d) => [d.id, d])), [devices]);
+  const rackMap = useMemo(() => new Map(racks.map((r) => [r.id, r])), [racks]);
+  const rackItems = useMemo(() => {
+    const mp = new Map<number, RackItem>();
+    for (const r of racks) for (const it of r.items) mp.set(it.id, it);
+    return mp;
+  }, [racks]);
+  const cov = rep.coverage.find((c) => c.floor_id === floor.id);
+  const traces = useMemo(() => {
+    const mp = new Map<string, Trace>();
+    for (const t of rep.traces) mp.set(`${t.jack_id}/${t.port}`, t);
+    return mp;
+  }, [rep.traces]);
+
+  const [mode, setMode] = useState<Mode>("select");
+  const [sel, setSel] = useState<Sel>(focus ? { t: "item", id: focus } : null);
+  const [material, setMaterial] = useState<WallMaterial>("drywall");
+  const [draft, setDraft] = useState<Pt[]>([]);
+  const [hover, setHover] = useState<Pt | null>(null);
+  const [placing, setPlacing] = useState<FloorItemInput | null>(null);
+  const [drag, setDrag] = useState<{ id: number; x: number; y: number } | null>(null);
+  const [err, setErr] = useState("");
+  const [drawing, setDrawing] = useState<Drawing>(floor.drawing);
+  useEffect(() => setDrawing(floor.drawing), [floor.drawing]);
+  const [settings, setSettings] = useState(false);
+
+  const bands = useMemo(() => {
+    const b = new Set<Band>();
+    for (const a of cov?.aps ?? []) for (const r of a.radios) b.add(r.band);
+    return (["2.4", "5", "6"] as Band[]).filter((x) => b.has(x));
+  }, [cov]);
+  const [band, setBand] = useState<Band | "">("");
+  const heatBand: Band | "" = band === "" ? (bands.includes("5") ? "5" : (bands[0] ?? "")) : band;
+  const [heatOn, setHeatOn] = useState(true);
+  const touch = useMedia(TOUCH);
+  const sideRef = useRef<HTMLElement | null>(null);
+
+  // Pan and zoom; fit the floor in the stage on first show.
+  const pz = usePanZoom({ min: 0.15, max: 6, enabled: true });
+  const zoom = useZoom(pz);
+  const { stageRef, setView } = pz; // stable, unlike pz: a re-render must not fit again and undo a zoom
+  const fit = useCallback(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const pad = el.clientWidth < 500 ? 56 : 40; // names of things by the edges reach past the floor
+    const s = Math.min((el.clientWidth - pad) / (W * PX), (el.clientHeight - pad) / (H * PX), 3);
+    setView({ s, x: (el.clientWidth - W * PX * s) / 2, y: (el.clientHeight - H * PX * s) / 2 });
+  }, [stageRef, setView, W, H]);
+  useEffect(() => {
+    const t = window.setTimeout(fit, 0);
+    return () => window.clearTimeout(t);
+  }, [fit]);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const toM = (e: { clientX: number; clientY: number }): Pt => {
+    const svg = svgRef.current;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm) return { x: 0, y: 0 };
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    return { x: Math.min(W, Math.max(0, p.x)), y: Math.min(H, Math.max(0, p.y)) };
+  };
+  /** Snap to wall ends within 30 cm, else to a 10 cm grid; straighten nearly level lines. */
+  const snap = (p: Pt, from?: Pt): Pt => {
+    for (const w of drawing.walls) {
+      for (const q of [
+        { x: w.x1, y: w.y1 },
+        { x: w.x2, y: w.y2 },
+      ]) {
+        if (Math.hypot(q.x - p.x, q.y - p.y) < 0.3) return q;
+      }
+    }
+    let x = Math.round(p.x * 10) / 10;
+    let y = Math.round(p.y * 10) / 10;
+    if (from) {
+      const a = Math.abs(Math.atan2(y - from.y, x - from.x));
+      if (a < 0.12 || Math.abs(a - Math.PI) < 0.12) y = from.y;
+      else if (Math.abs(a - Math.PI / 2) < 0.12) x = from.x;
+    }
+    return { x: Math.min(W, Math.max(0, x)), y: Math.min(H, Math.max(0, y)) };
+  };
+
+  const saveDrawing = (d: Drawing) => {
+    setDrawing(d);
+    api.editFloor(floor.id, { name: floor.name, width_m: W, height_m: H, drawing: d }).then(
+      () => (setErr(""), reload()),
+      (x) => (setErr(errText(x, "Could not save the drawing.")), setDrawing(floor.drawing)),
+    );
+  };
+
+  const finishDraft = () => {
+    if (mode === "room" && draft.length >= 3) {
+      const name = window.prompt("Room name (optional)", "") ?? "";
+      saveDrawing({ ...drawing, rooms: [...drawing.rooms, { name, points: draft.map((p) => [r2(p.x), r2(p.y)]) }] });
+    }
+    setDraft([]);
+  };
+  const changeMode = (md: Mode) => {
+    finishDraft();
+    setMode(md);
+    setPlacing(null);
+    if (md !== "select") setSel(null);
+  };
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select")) return;
+      if (e.key === "Escape") {
+        if (draft.length) setDraft([]);
+        else if (placing) setPlacing(null);
+        else if (mode !== "select") setMode("select");
+        else setSel(null);
+      } else if (e.key === "Enter") finishDraft();
+      else if ((e.key === "Delete" || e.key === "Backspace") && sel) removeSel();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+
+  const removeSel = () => {
+    if (!sel) return;
+    if (sel.t === "wall") saveDrawing({ ...drawing, walls: drawing.walls.filter((_, i) => i !== sel.i) });
+    else if (sel.t === "room") saveDrawing({ ...drawing, rooms: drawing.rooms.filter((_, i) => i !== sel.i) });
+    else {
+      const it = floor.items.find((x) => x.id === sel.id);
+      if (it?.kind === "jack" && it.jack_ports?.some((p) => p.cable_id || p.device_id)) {
+        if (!window.confirm(`Remove ${it.label}? Its in-wall cables stay in their racks, leaving to "${it.label}".`)) return;
+      }
+      api.unplace(sel.id).then(reload, (x) => setErr(errText(x, "Could not remove it.")));
+    }
+    setSel(null);
+  };
+
+  const onCanvasClick = (e: React.MouseEvent) => {
+    const raw = toM(e);
+    if (mode === "place" && placing) {
+      api.place({ ...placing, floor_id: floor.id, x: r2(raw.x), y: r2(raw.y) }).then(
+        (r) => {
+          setPlacing(null);
+          setMode("select");
+          setSel({ t: "item", id: r.id });
+          reload();
+        },
+        (x) => setErr(errText(x, "Could not place it.")),
+      );
+      return;
+    }
+    if (mode === "wall") {
+      const p = snap(raw, draft[draft.length - 1]);
+      if (e.detail >= 2) return setDraft([]); // a double click ends the run
+      const a = draft[draft.length - 1];
+      if (a) {
+        if (a.x !== p.x || a.y !== p.y) {
+          saveDrawing({ ...drawing, walls: [...drawing.walls, { x1: r2(a.x), y1: r2(a.y), x2: r2(p.x), y2: r2(p.y), material }] });
+        }
+      }
+      setDraft([p]);
+      return;
+    }
+    if (mode === "room") {
+      const p = snap(raw, draft[draft.length - 1]);
+      const first = draft[0];
+      if (first && draft.length >= 3 && Math.hypot(first.x - p.x, first.y - p.y) < 0.3) return finishDraft();
+      setDraft([...draft, p]);
+      return;
+    }
+    if (mode === "measure") {
+      const p = snap(raw);
+      const a = draft[0];
+      if (!a) return setDraft([p]);
+      const d = Math.hypot(p.x - a.x, p.y - a.y);
+      setDraft([]);
+      if (d < 0.05) return;
+      const real = Number(window.prompt(`This line is ${m(d)} on the plan. How long is it really (m)?`, (Math.round(d * 100) / 100).toString()));
+      if (!real || real <= 0) return;
+      api.scaleFloor(floor.id, real / d).then(
+        () => (setMode("select"), reload(), window.setTimeout(fit, 50)),
+        (x) => setErr(errText(x, "Could not rescale the floor.")),
+      );
+      return;
+    }
+    setSel(null);
+  };
+
+  // Dragging an item (select mode). A finger drags only the selected item, so
+  // a swipe across the plan pans it instead of moving whatever it started on.
+  const draggable = (it: FloorItem) => mode === "select" && (!touch || (sel?.t === "item" && sel.id === it.id));
+  const startDrag = (e: React.PointerEvent, it: FloorItem) => {
+    if (!draggable(it) || e.button !== 0) return;
+    e.stopPropagation();
+    const start = { x: e.clientX, y: e.clientY };
+    let moved = false;
+    const el = e.currentTarget as Element;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return;
+      moved = true;
+      const p = toM(ev);
+      setDrag({ id: it.id, x: r2(p.x), y: r2(p.y) });
+    };
+    const done = () => {
+      el.removeEventListener("pointermove", move as EventListener);
+      el.removeEventListener("pointerup", up as EventListener);
+      el.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("pointerdown", second, true);
+    };
+    const cancel = () => (done(), setDrag(null));
+    // A second finger is a pinch, not a move.
+    const second = (ev: PointerEvent) => ev.pointerId !== e.pointerId && cancel();
+    const up = (ev: PointerEvent) => {
+      done();
+      setSel({ t: "item", id: it.id });
+      if (!moved) return;
+      const p = toM(ev);
+      const next = { ...it, x: r2(p.x), y: r2(p.y) };
+      api.editPlaced(it.id, next).then(
+        () => (setDrag(null), reload()),
+        (x) => (setDrag(null), setErr(errText(x, "Could not move it."))),
+      );
+    };
+    el.addEventListener("pointermove", move as EventListener);
+    el.addEventListener("pointerup", up as EventListener);
+    el.addEventListener("pointercancel", cancel);
+    window.addEventListener("pointerdown", second, true);
+  };
+
+  // The heatmap image, repainted when the inputs change.
+  const heat = useMemo(() => {
+    if (!heatOn || !heatBand || !cov || cov.aps.length === 0) return "";
+    const f = field({ ...floor, drawing }, cov, heatBand, rep.wall_loss_db);
+    return paint(f, rep.levels, heatColors());
+  }, [heatOn, heatBand, cov, floor, drawing, rep.wall_loss_db, rep.levels]);
+
+  const pos = (it: FloorItem): Pt => (drag?.id === it.id ? drag : it);
+  const selItem = sel?.t === "item" ? floor.items.find((i) => i.id === sel.id) : undefined;
+  const selWall = sel?.t === "wall" ? drawing.walls[sel.i] : undefined;
+  const selRoom = sel?.t === "room" ? drawing.rooms[sel.i] : undefined;
+  // A selected jack's trace line to the rack (or panel) it runs to, when it's on this floor.
+  const traceLines = useMemo(() => {
+    if (!selItem || selItem.kind !== "jack") return [];
+    const out: { a: Pt; b: Pt }[] = [];
+    for (const jp of selItem.jack_ports ?? []) {
+      const tr = traces.get(`${selItem.id}/${jp.port}`);
+      const hop = tr?.hops.find((h) => h.item_id);
+      if (!hop) continue;
+      const target = floor.items.find(
+        (x) => (x.kind === "panel" && x.rack_item_id === hop.item_id) || (x.kind === "rack" && x.rack_id === hop.rack_id),
+      );
+      if (target) out.push({ a: selItem, b: pos(target) });
+    }
+    return out;
+  }, [selItem, traces, floor.items, drag]);
+  const placedSignal = useMemo(() => new Map((cov?.clients ?? []).map((c) => [c.item_id, c])), [cov]);
+  const apItems = useMemo(() => new Map((cov?.aps ?? []).map((a) => [a.item_id, a])), [cov]);
+
+  const sizeU = 1 / Math.max(zoom, 0.3); // keep marks a readable size when zoomed out
+  const last = draft[draft.length - 1];
+  const preview = hover && last && (mode === "wall" || mode === "room" || mode === "measure") ? snap(hover, mode === "measure" ? undefined : last) : null;
+
+  return (
+    <div className="fl-editor">
+      <div className="fl-toolbar">
+        <div className="seg">
+          {(
+            [
+              ["select", "Select"],
+              ["wall", "Wall"],
+              ["room", "Room"],
+              ["measure", "Set scale"],
+            ] as [Mode, string][]
+          ).map(([md, label]) => (
+            <button key={md} aria-pressed={mode === md} onClick={() => changeMode(md)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {mode === "wall" && (
+          <label className="small">
+            Material{" "}
+            <select value={material} onChange={(e) => setMaterial(e.target.value as WallMaterial)}>
+              {rep.materials.map((x) => (
+                <option key={x} value={x}>
+                  {x} ({rep.wall_loss_db[x]["5"]} dB at 5 GHz)
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <button onClick={() => (changeMode("place"), setSel(null))} aria-pressed={mode === "place"}>
+          <Icon name="plus" size={16} /> Place…
+        </button>
+        <span className="spacer" />
+        {bands.length > 0 && (
+          <div className="fl-heat-ctl">
+            <label className="check small">
+              <input type="checkbox" checked={heatOn} onChange={(e) => setHeatOn(e.target.checked)} /> Wi-Fi coverage
+            </label>
+            {heatOn && (
+              <div className="seg">
+                {bands.map((b) => (
+                  <button key={b} aria-pressed={heatBand === b} onClick={() => setBand(b)}>
+                    {bandName[b]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="seg">
+          <button title="Zoom out" onClick={() => pz.zoomBy(1 / 1.25)}>
+            −
+          </button>
+          <button title="Fit" onClick={fit}>
+            {Math.round(zoom * 100)} %
+          </button>
+          <button title="Zoom in" onClick={() => pz.zoomBy(1.25)}>
+            +
+          </button>
+        </div>
+        <button className="icon-btn ghost" title="Floor settings" onClick={() => setSettings((s) => !s)}>
+          <Icon name="edit" size={18} />
+        </button>
+      </div>
+      {err && (
+        <p className="error">
+          {err}{" "}
+          <button className="linklike small" onClick={() => setErr("")}>
+            dismiss
+          </button>
+        </p>
+      )}
+      <p className="muted small fl-hint">
+        {mode === "select" &&
+          (touch
+            ? "Tap something to select it, then drag it to move it. Drag the plan to pan, pinch to zoom."
+            : "Drag things to move them; click one to see and edit it. Scroll to zoom, drag the plan to pan.")}
+        {mode === "wall" &&
+          (touch
+            ? "Tap to start a wall, tap again for each corner. Tap Select to finish. Ends snap to other walls."
+            : "Click to start a wall, click again for each corner. Double-click or Esc ends it. Ends snap to other walls.")}
+        {mode === "room" && (touch ? "Tap each corner; tap the first one again to close the room." : "Click each corner; click the first one again (or press Enter) to close the room.")}
+        {mode === "measure" && `${touch ? "Tap" : "Click"} both ends of something whose real length you know; everything is rescaled to match.`}
+        {mode === "place" && (placing ? `${touch ? "Tap" : "Click"} on the plan where it is.` : "Choose what to place from the list.")}
+      </p>
+
+      <div className="fl-body">
+        <div className={`fl-stage mode-${mode}`} ref={pz.stage}>
+          <div className="fl-canvas" ref={pz.canvas as (el: HTMLDivElement | null) => void}>
+            <svg
+              ref={svgRef}
+              width={W * PX}
+              height={H * PX}
+              viewBox={`0 0 ${W} ${H}`}
+              className="fl-svg"
+              onClick={onCanvasClick}
+              onPointerMove={(e) => (mode === "wall" || mode === "room" || mode === "measure") && setHover(toM(e))}
+              onPointerLeave={() => setHover(null)}
+            >
+              <rect x={0} y={0} width={W} height={H} className="fl-floor" />
+              {floor.image_sha && (
+                <image href={`/api/floors/${floor.id}/image?v=${floor.image_sha}`} x={0} y={0} width={W} height={H} preserveAspectRatio="none" />
+              )}
+              <Grid w={W} h={H} />
+              {drawing.rooms.map((r, i) => {
+                // The name in the room's top-left corner, clear of things placed in its middle.
+                const cx = Math.min(...r.points.map((p) => p[0])) + 0.25;
+                const cy = Math.min(...r.points.map((p) => p[1])) + 0.45;
+                return (
+                  <g key={`r${i}`} className={`fl-room ${sel?.t === "room" && sel.i === i ? "sel" : ""}`}>
+                    <polygon
+                      points={r.points.map((p) => p.join(",")).join(" ")}
+                      onClick={(e) => mode === "select" && (e.stopPropagation(), setSel({ t: "room", i }))}
+                    />
+                    {r.name && (
+                      <text x={cx} y={cy} fontSize={0.45 * Math.min(1.6, sizeU)} className="fl-room-name">
+                        {r.name}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+              {heat && <image href={heat} x={0} y={0} width={W} height={H} preserveAspectRatio="none" className="fl-heat" />}
+              {drawing.walls.map((w, i) => (
+                <line
+                  key={`w${i}`}
+                  x1={w.x1}
+                  y1={w.y1}
+                  x2={w.x2}
+                  y2={w.y2}
+                  className={`fl-wall m-${w.material} ${sel?.t === "wall" && sel.i === i ? "sel" : ""}`}
+                  onClick={(e) => mode === "select" && (e.stopPropagation(), setSel({ t: "wall", i }))}
+                />
+              ))}
+              {traceLines.map((l, i) => (
+                <line key={`t${i}`} x1={l.a.x} y1={l.a.y} x2={l.b.x} y2={l.b.y} className="fl-trace" />
+              ))}
+              {draft.length > 0 && (
+                <polyline
+                  className={`fl-draft ${mode}`}
+                  points={[...draft, ...(preview ? [preview] : [])].map((p) => `${p.x},${p.y}`).join(" ")}
+                />
+              )}
+              {preview && last && (
+                <text x={(last.x + preview.x) / 2} y={(last.y + preview.y) / 2 - 0.15} fontSize={0.35 * sizeU} className="fl-measure">
+                  {m(Math.hypot(preview.x - last.x, preview.y - last.y))}
+                </text>
+              )}
+              {floor.items.map((it) => {
+                const p = pos(it);
+                const ap = apItems.get(it.id);
+                const sig = placedSignal.get(it.id);
+                const kind = itemIcon(it, devs);
+                const d = it.device_id ? devs.get(it.device_id) : undefined;
+                const down = d ? d.status !== "up" : ap ? !ap.up : false;
+                const s = 0.32 * Math.min(1.8, sizeU);
+                return (
+                  <g
+                    key={it.id}
+                    className={`fl-item k-${kind} ${sel?.t === "item" && sel.id === it.id ? "sel" : ""} ${down ? "down" : ""}`}
+                    transform={`translate(${p.x} ${p.y})`}
+                    data-nopan={draggable(it) ? "" : undefined}
+                    onPointerDown={(e) => startDrag(e, it)}
+                    onClick={(e) => mode === "select" && (e.stopPropagation(), setSel({ t: "item", id: it.id }))}
+                  >
+                    {it.kind === "jack" ? (
+                      <rect x={-s * 0.8} y={-s * 0.8} width={s * 1.6} height={s * 1.6} rx={s * 0.2} className="fl-mark" />
+                    ) : it.kind === "rack" || it.kind === "panel" ? (
+                      <rect x={-s * 0.9} y={-s * 1.2} width={s * 1.8} height={s * 2.4} rx={s * 0.15} className="fl-mark" />
+                    ) : (
+                      <circle r={s} className="fl-mark" />
+                    )}
+                    <text y={s * 0.36} fontSize={s * 1.05} className="fl-glyph">
+                      {it.kind === "jack" ? String(it.ports ?? 1) : (glyph[kind] ?? "●")}
+                    </text>
+                    <text y={s * 2.3} fontSize={s * 0.85} className="fl-label">
+                      {itemTitle(it, devs, rackMap, rackItems)}
+                    </text>
+                    {sig && (
+                      <text y={-s * 1.4} fontSize={s * 0.8} className={`fl-sig l${levelOf(sig.signal_dbm, rep.levels)}`}>
+                        {sig.signal_dbm} dBm
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+          {heat && <HeatLegend rep={rep} cov={cov} band={heatBand as Band} />}
+        </div>
+
+        {/* On a phone the panel is below the plan: this takes you to it. */}
+        {(mode === "place" ? !placing : !!sel || settings) && (
+          <button className="fl-jump" onClick={() => sideRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+            {mode === "place" ? "Choose what to place" : settings ? "Floor settings" : "Details"} <Icon name="chevronDown" size={14} />
+          </button>
+        )}
+
+        <aside className="fl-side" data-nopan="" ref={sideRef}>
+          {settings ? (
+            <FloorSettings floor={floor} reload={reload} onClose={() => setSettings(false)} onScale={() => (setSettings(false), changeMode("measure"))} />
+          ) : mode === "place" ? (
+            <PlacePanel floor={floor} rep={rep} devices={devices} racks={racks} placing={placing} onPick={setPlacing} />
+          ) : selWall ? (
+            <WallPanel
+              wall={selWall}
+              rep={rep}
+              onChange={(mat) => saveDrawing({ ...drawing, walls: drawing.walls.map((w) => (w === selWall ? { ...w, material: mat } : w)) })}
+              onRemove={removeSel}
+            />
+          ) : selRoom ? (
+            <RoomPanel
+              name={selRoom.name}
+              onRename={(name) => saveDrawing({ ...drawing, rooms: drawing.rooms.map((r) => (r === selRoom ? { ...r, name } : r)) })}
+              onRemove={removeSel}
+            />
+          ) : selItem ? (
+            <ItemPanel
+              key={selItem.id}
+              item={selItem}
+              rep={rep}
+              floor={floor}
+              devs={devs}
+              racks={racks}
+              rackItems={rackItems}
+              traces={traces}
+              ap={apItems.get(selItem.id)}
+              reload={reload}
+              onRemove={removeSel}
+            />
+          ) : (
+            <Overview floor={floor} rep={rep} traces={traces} cov={cov} onSelect={(id) => setSel({ t: "item", id })} />
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Grid({ w, h }: { w: number; h: number }) {
+  const step = w * h > 4000 ? 5 : 1;
+  const lines = [];
+  for (let x = step; x < w; x += step) lines.push(<line key={`x${x}`} x1={x} y1={0} x2={x} y2={h} />);
+  for (let y = step; y < h; y += step) lines.push(<line key={`y${y}`} x1={0} y1={y} x2={w} y2={y} />);
+  return <g className="fl-grid">{lines}</g>;
+}
+
+function HeatLegend({ rep, cov, band }: { rep: FloorsReport; cov?: FloorCoverageT; band: Band }) {
+  const fit = cov?.fits.find((f) => f.band === band);
+  return (
+    <div className="fl-legend" data-nopan="">
+      <strong>Estimate</strong> · {bandName[band]}
+      {rep.levels.map((l, i) => (
+        <span key={l.name} className="fl-legend-item" title={`${l.name}: ${l.min_dbm} dBm or better`}>
+          <span className={`fl-swatch l${i}`} /> {l.min_dbm}
+        </span>
+      ))}
+      <span className="fl-legend-item" title="weaker">
+        <span className="fl-swatch lnone" /> weaker
+      </span>
+      <span className="muted">
+        {" "}
+        · n = {fit?.exponent ?? "?"}
+        {fit?.basis === "measured" ? ` (${fit.samples} client${fit.samples === 1 ? "" : "s"})` : fit?.basis === "default" ? " (typical)" : ""}
+      </span>
+    </div>
+  );
+}
+type FloorCoverageT = FloorsReport["coverage"][number];
+
+function Overview({
+  floor,
+  rep,
+  traces,
+  cov,
+  onSelect,
+}: {
+  floor: Floor;
+  rep: FloorsReport;
+  traces: Map<string, Trace>;
+  cov?: FloorCoverageT;
+  onSelect: (id: number) => void;
+}) {
+  const jacks = floor.items.filter((i) => i.kind === "jack");
+  return (
+    <div className="fl-panel">
+      <h3>{floor.name}</h3>
+      <p className="muted small">
+        {m(floor.width_m)} × {m(floor.height_m)} · {floor.items.length} placed · {floor.drawing.walls.length} walls
+      </p>
+      <h4>Wall jacks</h4>
+      {jacks.length === 0 ? (
+        <p className="muted small">None yet. Use Place… → Wall jack.</p>
+      ) : (
+        <ul className="fl-list">
+          {jacks.map((j) =>
+            (j.jack_ports ?? []).map((jp) => {
+              const tr = traces.get(`${j.id}/${jp.port}`);
+              return (
+                <li key={`${j.id}/${jp.port}`}>
+                  <button className="linklike" onClick={() => onSelect(j.id)}>
+                    {tr?.jack ?? j.label}
+                  </button>{" "}
+                  {tr?.end ? (
+                    <span className="small">
+                      → {tr.end.name} {tr.end.label || tr.end.iface || ""} <span className={`dot ${tr.end.up ? "dot-up" : "dot-down"}`} />
+                    </span>
+                  ) : (
+                    <span className="muted small">{tr?.problem ?? "not wired"}</span>
+                  )}
+                </li>
+              );
+            }),
+          )}
+        </ul>
+      )}
+      <h4>Access points</h4>
+      {(cov?.aps.length ?? 0) === 0 ? (
+        <p className="muted small">
+          Place an access point (Place… → a device) to see its estimated coverage. Its radios are read from the Wi-Fi controller (UniFi).
+        </p>
+      ) : (
+        <ul className="fl-list">
+          {cov!.aps.map((a) => (
+            <li key={a.item_id}>
+              <button className="linklike" onClick={() => onSelect(a.item_id)}>
+                {a.name}
+              </button>{" "}
+              <span className="muted small">
+                {a.radios.map((r) => `${bandName[r.band]} ch ${r.channel ?? "?"}`).join(" · ")} · {a.clients.length} clients
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(cov?.aps.length ?? 0) > 0 && <CoverageNote rep={rep} cov={cov!} />}
+    </div>
+  );
+}
+
+function CoverageNote({ rep, cov }: { rep: FloorsReport; cov: FloorCoverageT }) {
+  return (
+    <>
+      <h4>About the coverage</h4>
+      <p className="muted small">
+        An estimate, not a survey: each access point's power and antenna, the distance, and the walls drawn (
+        {rep.materials.map((x) => `${x} ${rep.wall_loss_db[x]["5"]} dB`).join(", ")} at 5 GHz). How fast the signal fades (n) is fitted to
+        how well each access point hears the wireless clients placed on this plan, assuming a client sends at {rep.client_tx_dbm} dBm.
+      </p>
+      <ul className="fl-list small">
+        {cov.fits.map((f) => (
+          <li key={f.band}>
+            {bandName[f.band]}: n = {f.exponent}{" "}
+            <span className="muted">
+              {f.basis === "measured"
+                ? `from ${f.samples} placed client${f.samples === 1 ? "" : "s"}${f.mae_db !== undefined ? `, off by ${f.mae_db} dB on average` : ""}`
+                : f.basis === "other bands"
+                  ? "from placed clients on other bands"
+                  : "typical indoor value: place a few wireless clients to calibrate it"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; reload: () => void; onClose: () => void; onScale: () => void }) {
+  const [name, setName] = useState(floor.name);
+  const [w, setW] = useState(String(floor.width_m));
+  const [h, setH] = useState(String(floor.height_m));
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    api.editFloor(floor.id, { name, width_m: Number(w), height_m: Number(h) }).then(
+      () => (reload(), onClose()),
+      (x) => setErr(errText(x, "Could not save the floor.")),
+    );
+  };
+  const upload = (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      // The image covers the whole floor: keep the width, match the depth to the image.
+      const depth = Math.round(((Number(w) || floor.width_m) * img.naturalHeight * 100) / img.naturalWidth) / 100;
+      api
+        .floorImage(floor.id, f)
+        .then(() => api.editFloor(floor.id, { name, width_m: Number(w) || floor.width_m, height_m: depth }))
+        .then(
+          () => (reload(), setH(String(depth)), setErr("")),
+          (x) => setErr(errText(x, "Could not use that image.")),
+        )
+        .finally(() => setBusy(false));
+    };
+    img.onerror = () => (URL.revokeObjectURL(url), setBusy(false), setErr("That file isn't an image the browser can read."));
+    img.src = url;
+  };
+  const remove = () => {
+    if (!window.confirm(`Remove ${floor.name} and everything placed on it? Racks and their cables stay.`)) return;
+    api.removeFloor(floor.id).then(() => navigate({ page: "floors" }), (x) => setErr(errText(x, "Could not remove the floor.")));
+  };
+  return (
+    <div className="fl-panel">
+      <h3>Floor settings</h3>
+      <form className="fl-form" onSubmit={save}>
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+        </label>
+        <div className="row">
+          <label className="field">
+            <span className="field-label">Width (m)</span>
+            <input inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} />
+          </label>
+          <label className="field">
+            <span className="field-label">Depth (m)</span>
+            <input inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} />
+          </label>
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="primary">
+            Save
+          </button>
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </form>
+      <h4>Plan image</h4>
+      <p className="muted small">
+        A PNG, JPEG or WebP of the floor plan (up to 10 MB), stretched over the whole floor; the depth follows the image. Then use{" "}
+        <button className="linklike small" onClick={onScale}>
+          Set scale
+        </button>{" "}
+        on a wall you know the length of.
+      </p>
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
+      {floor.image_sha && (
+        <button className="linklike small" onClick={() => api.removeFloorImage(floor.id).then(reload, (x) => setErr(errText(x, "Could not remove it.")))}>
+          Remove the image
+        </button>
+      )}
+      <h4>Remove</h4>
+      <button className="danger" onClick={remove}>
+        Remove this floor
+      </button>
+      {err && <p className="error">{err}</p>}
+    </div>
+  );
+}
+
+function WallPanel({ wall, rep, onChange, onRemove }: { wall: Drawing["walls"][number]; rep: FloorsReport; onChange: (m: WallMaterial) => void; onRemove: () => void }) {
+  return (
+    <div className="fl-panel">
+      <h3>Wall</h3>
+      <p className="muted small">{m(Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1))} long</p>
+      <label className="field">
+        <span className="field-label">Material</span>
+        <select value={wall.material} onChange={(e) => onChange(e.target.value as WallMaterial)}>
+          {rep.materials.map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted small">
+        Takes {rep.wall_loss_db[wall.material]["2.4"]} dB at 2.4 GHz, {rep.wall_loss_db[wall.material]["5"]} dB at 5 GHz,{" "}
+        {rep.wall_loss_db[wall.material]["6"]} dB at 6 GHz off the estimate.
+      </p>
+      <button className="danger" onClick={onRemove}>
+        Remove wall
+      </button>
+    </div>
+  );
+}
+
+function RoomPanel({ name, onRename, onRemove }: { name: string; onRename: (n: string) => void; onRemove: () => void }) {
+  const [v, setV] = useState(name);
+  return (
+    <div className="fl-panel">
+      <h3>Room</h3>
+      <form
+        className="fl-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onRename(v.trim());
+        }}
+      >
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input value={v} maxLength={60} onChange={(e) => setV(e.target.value)} />
+        </label>
+        <div className="form-actions">
+          <button type="submit">Rename</button>
+          <button type="button" className="danger" onClick={onRemove}>
+            Remove room
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// --- placing -----------------------------------------------------------------
+
+function PlacePanel({
+  floor,
+  rep,
+  devices,
+  racks,
+  placing,
+  onPick,
+}: {
+  floor: Floor;
+  rep: FloorsReport;
+  devices: DeviceDTO[];
+  racks: Rack[];
+  placing: FloorItemInput | null;
+  onPick: (it: FloorItemInput | null) => void;
+}) {
+  const placed = useMemo(() => {
+    const s = new Set<string>();
+    for (const f of rep.floors) for (const it of f.items) if (it.device_id) s.add(it.device_id);
+    return s;
+  }, [rep.floors]);
+  const placedRacks = useMemo(() => new Set(rep.floors.flatMap((f) => f.items.map((i) => i.rack_id ?? 0))), [rep.floors]);
+  const placedPanels = useMemo(() => new Set(rep.floors.flatMap((f) => f.items.map((i) => i.rack_item_id ?? 0))), [rep.floors]);
+  const [q, setQ] = useState("");
+  const [jack, setJack] = useState({ label: "", ports: "1" });
+  const [other, setOther] = useState({ label: "", icon: "other" });
+  const base = { floor_id: floor.id, x: 0, y: 0 };
+  const order: Record<string, number> = { ap: 0, switch: 1, router: 2, server: 3, nas: 4, unmanaged: 5, other: 6, client: 7 };
+  const list = devices
+    .filter((d) => !d.parent_id && !placed.has(d.id) && d.present !== false)
+    .filter((d) => !q || `${d.name} ${d.vendor ?? ""} ${d.model ?? ""} ${d.mgmt_ip ?? ""}`.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || a.name.localeCompare(b.name))
+    .slice(0, 60);
+  const picked = (it: FloorItemInput) => placing && placing.kind === it.kind && placing.device_id === it.device_id && placing.rack_id === it.rack_id;
+  return (
+    <div className="fl-panel">
+      <h3>Place on {floor.name}</h3>
+      {placing && <p className="fl-placing small">Now click on the plan where it is. Esc to cancel.</p>}
+      <h4>Wall jack</h4>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onPick({ ...base, kind: "jack", label: jack.label.trim(), ports: Number(jack.ports) || 1 });
+        }}
+      >
+        <input placeholder="office 2" value={jack.label} maxLength={80} required onChange={(e) => setJack({ ...jack, label: e.target.value })} />
+        <select value={jack.ports} onChange={(e) => setJack({ ...jack, ports: e.target.value })} title="Ports">
+          {[1, 2, 3, 4, 6, 8, 12, 24].map((n) => (
+            <option key={n} value={n}>
+              {n} port{n === 1 ? "" : "s"}
+            </option>
+          ))}
+        </select>
+        <button type="submit">Place</button>
+      </form>
+      <h4>A device</h4>
+      <input className="wide" placeholder="Search devices" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul className="fl-pick">
+        {list.map((d) => {
+          const it = { ...base, kind: "device" as const, device_id: d.id };
+          return (
+            <li key={d.id}>
+              <button className={picked(it) ? "sel" : ""} onClick={() => onPick(it)}>
+                <span className={`dot ${d.status === "up" ? "dot-up" : "dot-down"}`} /> {d.name}
+                <span className="muted small"> {d.kind}</span>
+              </button>
+            </li>
+          );
+        })}
+        {list.length === 0 && <li className="muted small">Every device is placed (or none match).</li>}
+      </ul>
+      {racks.length > 0 && (
+        <>
+          <h4>A rack or patch panel</h4>
+          <ul className="fl-pick">
+            {racks
+              .filter((r) => !placedRacks.has(r.id))
+              .map((r) => {
+                const it = { ...base, kind: "rack" as const, rack_id: r.id };
+                return (
+                  <li key={`r${r.id}`}>
+                    <button className={picked(it) ? "sel" : ""} onClick={() => onPick(it)}>
+                      {r.name} <span className="muted small">{r.units}U rack</span>
+                    </button>
+                  </li>
+                );
+              })}
+            {racks.flatMap((r) =>
+              r.items
+                .filter((i) => i.kind === "patch" && !placedPanels.has(i.id))
+                .map((i) => {
+                  const it = { ...base, kind: "panel" as const, rack_item_id: i.id };
+                  return (
+                    <li key={`p${i.id}`}>
+                      <button className={placing?.rack_item_id === i.id ? "sel" : ""} onClick={() => onPick(it)}>
+                        {i.label || i.model || "Patch panel"} <span className="muted small">in {r.name} (if it's somewhere else)</span>
+                      </button>
+                    </li>
+                  );
+                }),
+            )}
+          </ul>
+        </>
+      )}
+      <h4>Something else</h4>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onPick({ ...base, kind: "other", label: other.label.trim(), icon: other.icon });
+        }}
+      >
+        <input placeholder="smoke detector" value={other.label} maxLength={80} required onChange={(e) => setOther({ ...other, label: e.target.value })} />
+        <select value={other.icon} onChange={(e) => setOther({ ...other, icon: e.target.value })}>
+          {rep.icons
+            .filter((i) => i)
+            .map((i) => (
+              <option key={i} value={i}>
+                {i}
+              </option>
+            ))}
+        </select>
+        <button type="submit">Place</button>
+      </form>
+    </div>
+  );
+}
+
+// --- what's selected -----------------------------------------------------------
+
+interface ItemPanelProps {
+  item: FloorItem;
+  rep: FloorsReport;
+  floor: Floor;
+  devs: Map<string, DeviceDTO>;
+  racks: Rack[];
+  rackItems: Map<number, RackItem>;
+  traces: Map<string, Trace>;
+  ap?: APCoverage;
+  reload: () => void;
+  onRemove: () => void;
+}
+
+function ItemPanel(p: ItemPanelProps) {
+  const { item, devs } = p;
+  const d = item.device_id ? devs.get(item.device_id) : undefined;
+  const title = itemTitle(item, devs, new Map(p.racks.map((r) => [r.id, r])), p.rackItems);
+  return (
+    <div className="fl-panel">
+      <h3>
+        {d && <span className={`dot ${d.status === "up" ? "dot-up" : "dot-down"}`} />} {title}
+      </h3>
+      <p className="muted small">
+        {item.kind === "jack" ? `Wall jack · ${item.ports} port${item.ports === 1 ? "" : "s"}` : item.kind === "rack" ? "Rack" : item.kind === "panel" ? "Patch panel" : (d?.kind ?? item.icon ?? "")}
+        {d?.mgmt_ip && ` · ${d.mgmt_ip}`} · at {m(item.x)}, {m(item.y)}
+      </p>
+      {d && (
+        <p>
+          <a href={href({ page: "device", id: d.id })}>Open the device page</a>
+        </p>
+      )}
+      {item.kind === "rack" && (
+        <p>
+          <a href={href({ page: "racks" })}>Open the racks</a>
+        </p>
+      )}
+      {item.kind === "jack" && <JackPanel {...p} />}
+      {p.ap && <APPanel ap={p.ap} rep={p.rep} />}
+      <ClientSignalNote {...p} />
+      {(item.kind === "other" || item.kind === "jack") && <RelabelForm item={item} reload={p.reload} />}
+      <button className="danger" onClick={p.onRemove}>
+        Remove from the plan
+      </button>
+    </div>
+  );
+}
+
+function RelabelForm({ item, reload }: { item: FloorItem; reload: () => void }) {
+  const [label, setLabel] = useState(item.label ?? "");
+  const [ports, setPorts] = useState(String(item.ports ?? 1));
+  const [err, setErr] = useState("");
+  return (
+    <form
+      className="fl-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const { jack_ports: _jp, id: _id, ...rest } = item;
+        api
+          .editPlaced(item.id, { ...rest, label: label.trim(), ports: item.kind === "jack" ? Number(ports) : undefined })
+          .then(() => (setErr(""), reload()), (x) => setErr(errText(x, "Could not save it.")));
+      }}
+    >
+      <div className="row">
+        <label className="field">
+          <span className="field-label">Label</span>
+          <input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} />
+        </label>
+        {item.kind === "jack" && (
+          <label className="field">
+            <span className="field-label">Ports</span>
+            <input inputMode="numeric" value={ports} onChange={(e) => setPorts(e.target.value)} style={{ width: "4em" }} />
+          </label>
+        )}
+        <button type="submit">Save</button>
+      </div>
+      {err && <p className="error">{err}</p>}
+    </form>
+  );
+}
+
+function JackPanel(p: ItemPanelProps) {
+  return (
+    <div className="fl-jack">
+      {(p.item.jack_ports ?? []).map((jp) => (
+        <JackPortCard key={jp.port} {...p} jp={jp} trace={p.traces.get(`${p.item.id}/${jp.port}`)} />
+      ))}
+    </div>
+  );
+}
+
+function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
+  const { item, jp, trace, racks, rackItems, devs } = p;
+  const [editing, setEditing] = useState(!jp.cable_id && !jp.device_id);
+  const [to, setTo] = useState<"rack" | "device">(jp.device_id ? "device" : "rack");
+  const [rackItem, setRackItem] = useState<number>(jp.rack_item ?? 0);
+  const [rackPort, setRackPort] = useState(jp.rack_port ?? "");
+  const [dev, setDev] = useState(jp.device_id ?? "");
+  const [iface, setIface] = useState(jp.iface ?? "");
+  const [label, setLabel] = useState(jp.label ?? "");
+  const [live, setLive] = useState<Ports | undefined>();
+  const [err, setErr] = useState("");
+  const liveDev = to === "rack" ? rackItems.get(rackItem)?.device_id : dev;
+  useEffect(() => {
+    setLive(undefined);
+    if (!liveDev) return;
+    let alive = true;
+    api.ports(liveDev).then((r) => alive && setLive(r), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [liveDev]);
+  const options = to === "rack" ? rackPorts(rackItems.get(rackItem), live) : (live?.ports ?? []).filter((x) => x.physical).map((x) => ({ key: x.name, text: x.label ? `${x.name} (${x.label})` : x.name }));
+  const save = (w: JackWire) =>
+    api.wireJack(item.id, jp.port, w).then(
+      () => (setErr(""), setEditing(false), p.reload()),
+      (x) => setErr(errText(x, "Could not wire the jack.")),
+    );
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (to === "rack") save({ label, rack_item: rackItem || undefined, rack_port: rackItem ? rackPort : undefined });
+    else save({ label, device_id: dev || undefined, iface: dev ? iface : undefined });
+  };
+  const sortedItems = racks.flatMap((r) =>
+    [...r.items].sort((a, b) => (a.kind === "patch" ? 0 : 1) - (b.kind === "patch" ? 0 : 1) || b.position - a.position).map((it) => ({ r, it })),
+  );
+  const devList = [...devs.values()].filter((d) => !d.parent_id && d.kind !== "client").sort((a, b) => a.name.localeCompare(b.name));
+  const name = item.ports && item.ports > 1 ? `Port ${jp.port}` : "The cable";
+
+  return (
+    <section className="fl-port">
+      <h4>
+        {item.ports && item.ports > 1 ? `Port ${jp.port}` : "Cable"}
+        {jp.label && <span className="muted small"> · {jp.label}</span>}
+      </h4>
+      {trace && <TraceView trace={trace} />}
+      {!editing ? (
+        <button className="linklike small" onClick={() => setEditing(true)}>
+          {jp.cable_id || jp.device_id ? "Change where it goes" : "Say where it goes"}
+        </button>
+      ) : (
+        <form className="fl-form" onSubmit={submit}>
+          <div className="seg small">
+            <button type="button" aria-pressed={to === "rack"} onClick={() => setTo("rack")} disabled={racks.length === 0}>
+              Into a rack
+            </button>
+            <button type="button" aria-pressed={to === "device"} onClick={() => setTo("device")}>
+              Straight to a device
+            </button>
+          </div>
+          {to === "rack" ? (
+            <>
+              <label className="field">
+                <span className="field-label">{name} runs to</span>
+                <select value={rackItem} onChange={(e) => (setRackItem(Number(e.target.value)), setRackPort(""))}>
+                  <option value={0}>— not wired —</option>
+                  {sortedItems.map(({ r, it }) => (
+                    <option key={it.id} value={it.id}>
+                      {r.name} U{it.position} · {rackItemName(it, devs)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {rackItem > 0 && (
+                <label className="field">
+                  <span className="field-label">Port</span>
+                  <input list={`fl-ports-${item.id}-${jp.port}`} value={rackPort} onChange={(e) => setRackPort(e.target.value)} placeholder={rackItems.get(rackItem)?.kind === "patch" ? "r7 (back 7)" : "port"} required />
+                  <datalist id={`fl-ports-${item.id}-${jp.port}`}>
+                    {options.map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.text}
+                      </option>
+                    ))}
+                  </datalist>
+                </label>
+              )}
+              {racks.length > 0 && rackItems.get(rackItem)?.kind === "patch" && (
+                <p className="muted small">An in-wall run usually ends on the panel's back (r1, r2…). Its front is cabled to the switch on the Racks page.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <label className="field">
+                <span className="field-label">{name} goes to</span>
+                <select value={dev} onChange={(e) => (setDev(e.target.value), setIface(""))}>
+                  <option value="">— not wired —</option>
+                  {devList.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {dev && (
+                <label className="field">
+                  <span className="field-label">Port</span>
+                  <input list={`fl-if-${item.id}-${jp.port}`} value={iface} onChange={(e) => setIface(e.target.value)} />
+                  <datalist id={`fl-if-${item.id}-${jp.port}`}>
+                    {options.map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.text}
+                      </option>
+                    ))}
+                  </datalist>
+                </label>
+              )}
+            </>
+          )}
+          <label className="field">
+            <span className="field-label">Port label (optional)</span>
+            <input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="data, phone, AP" />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="primary">
+              Save
+            </button>
+            {(jp.cable_id || jp.device_id) && (
+              <button type="button" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+            )}
+          </div>
+          {err && <p className="error">{err}</p>}
+        </form>
+      )}
+    </section>
+  );
+}
+
+export function TraceView({ trace }: { trace: Trace }) {
+  const e = trace.end;
+  return (
+    <div className="fl-trace-view">
+      <ol className="fl-hops">
+        {trace.hops.map((h, i) => (
+          <li key={i} className={`hop-${h.kind}`}>
+            {h.color && <span className="fl-cord" style={{ background: cableHex[h.color] }} />}
+            {h.kind === "port" && h.device_id ? (
+              <a href={href({ page: "device", id: h.device_id, port: h.iface || undefined })}>{h.text}</a>
+            ) : h.kind === "panel" || (h.kind === "port" && h.rack_id) ? (
+              <a href={href({ page: "racks" })}>{h.text}</a>
+            ) : (
+              h.text
+            )}
+          </li>
+        ))}
+      </ol>
+      {e && e.device_id && (
+        <p className="small">
+          <span className={`dot ${e.up ? "dot-up" : "dot-down"}`} /> {e.known ? (e.up ? `up${e.speed_mbps ? ` at ${e.speed_mbps >= 1000 ? `${e.speed_mbps / 1000} G` : `${e.speed_mbps} M`}` : ""}` : "down") : "port not reported by the device"}
+          {e.poe_watts ? ` · PoE ${e.poe_watts} W` : ""}
+          {e.peers.length > 0 && (
+            <>
+              {" · plugged in now: "}
+              {e.peers.map((pe, i) => (
+                <span key={pe.device_id}>
+                  {i > 0 && ", "}
+                  <a href={href({ page: "device", id: pe.device_id })}>{pe.name}</a>
+                </span>
+              ))}
+            </>
+          )}
+          {e.known && e.peers.length === 0 && " · nothing seen on it"}
+        </p>
+      )}
+      {trace.problem && <p className="small warn-text">{trace.problem}</p>}
+    </div>
+  );
+}
+
+function APPanel({ ap, rep }: { ap: APCoverage; rep: FloorsReport }) {
+  return (
+    <div className="fl-ap">
+      <h4>Radios</h4>
+      <table className="tbl small">
+        <thead>
+          <tr>
+            <th>Band</th>
+            <th>Channel</th>
+            <th className="num">Power</th>
+            <th className="num">Clients</th>
+            <th className="num">Reach*</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ap.radios.map((r) => (
+            <tr key={r.band}>
+              <td>{bandName[r.band]}</td>
+              <td>
+                {r.channel ?? "auto"}
+                {r.width_mhz ? ` · ${r.width_mhz} MHz` : ""}
+              </td>
+              <td className="num">
+                {r.tx_dbm} dBm{r.assumed ? " (assumed)" : ""}
+              </td>
+              <td className="num">{r.clients}</td>
+              <td className="num">{m(r.reach_m)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">* how far "{rep.levels[2]?.name}" reaches in open space, before walls.</p>
+      <h4>Clients, weakest first</h4>
+      {ap.clients.length === 0 ? (
+        <p className="muted small">No clients now.</p>
+      ) : (
+        <ul className="fl-list">
+          {ap.clients.slice(0, 30).map((c) => (
+            <li key={c.mac}>
+              <span className={`fl-sig-chip l${levelOf(c.signal_dbm, rep.levels)}`}>{c.signal_dbm}</span>{" "}
+              {c.device_id ? <a href={href({ page: "device", id: c.device_id })}>{c.name}</a> : c.name}
+              <span className="muted small">
+                {" "}
+                {c.band ? bandName[c.band] : ""}
+                {c.placed ? " · placed" : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted small">Signal is how well the access point hears each client (dBm). Placing clients on the plan calibrates the estimate.</p>
+    </div>
+  );
+}
+
+function ClientSignalNote({ item, rep, floor }: ItemPanelProps) {
+  const cov = rep.coverage.find((c) => c.floor_id === floor.id);
+  const s = cov?.clients.find((c) => c.item_id === item.id);
+  if (!s) return null;
+  return (
+    <div className="fl-ap">
+      <h4>Wi-Fi</h4>
+      <p className="small">
+        On <strong>{s.ap_name}</strong> ({bandName[s.band]}), heard at <strong>{s.signal_dbm} dBm</strong>
+        {s.dist_m !== undefined && ` · ${m(s.dist_m)} away`}
+        {s.walls_db ? ` through ${s.walls_db} dB of walls` : ""}.
+      </p>
+      {s.expected_dbm !== undefined ? (
+        <p className="muted small">
+          The estimate expects {s.expected_dbm} dBm here ({Math.abs(Math.round((s.expected_dbm - s.signal_dbm) * 10) / 10)} dB off).
+        </p>
+      ) : (
+        <p className="muted small">Place its access point on this floor to use it for the estimate.</p>
+      )}
+    </div>
+  );
+}

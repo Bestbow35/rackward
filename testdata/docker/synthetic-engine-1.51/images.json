@@ -1,0 +1,63 @@
+[
+ {
+  "Id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "RepoTags": [
+   "ghcr.io/gethomepage/homepage:latest"
+  ],
+  "RepoDigests": [
+   "ghcr.io/gethomepage/homepage@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  ]
+ },
+ {
+  "Id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "RepoTags": [
+   "louislam/uptime-kuma:1"
+  ],
+  "RepoDigests": [
+   "louislam/uptime-kuma@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  ]
+ },
+ {
+  "Id": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "RepoTags": [
+   "pihole/pihole:2025.06.0"
+  ],
+  "RepoDigests": [
+   "docker.io/pihole/pihole@sha256:3333333333333333333333333333333333333333333333333333333333333333",
+   "pihole/pihole@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+  ]
+ },
+ {
+  "Id": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "RepoTags": [
+   "postgres:16"
+  ],
+  "RepoDigests": [
+   "postgres@sha256:5555555555555555555555555555555555555555555555555555555555555555"
+  ]
+ },
+ {
+  "Id": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "RepoTags": [
+   "registry.local:5000/tools/app:2.1"
+  ]
+ },
+ {
+  "Id": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+  "RepoTags": [
+   "grafana/grafana:12.0.2"
+  ],
+  "RepoDigests": [
+   "grafana/grafana@sha256:6666666666666666666666666666666666666666666666666666666666666666"
+  ]
+ },
+ {
+  "Id": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+  "RepoTags": [
+   "prom/node-exporter:v1.9.1"
+  ],
+  "RepoDigests": [
+   "prom/node-exporter@sha256:7777777777777777777777777777777777777777777777777777777777777777"
+  ]
+ }
+]

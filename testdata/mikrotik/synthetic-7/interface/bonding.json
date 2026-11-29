@@ -1,0 +1,18 @@
+[
+  {
+    ".id": "*20",
+    "name": "bond-srv1",
+    "slaves": "sfp-sfpplus13,sfp-sfpplus14",
+    "mode": "802.3ad",
+    "mac-address": "02:00:00:AA:01:0D",
+    "transmit-hash-policy": "layer-3-and-4"
+  },
+  {
+    ".id": "*21",
+    "name": "bond-nas",
+    "slaves": "sfp-sfpplus11,sfp-sfpplus12",
+    "mode": "802.3ad",
+    "mac-address": "02:00:00:AA:01:0B",
+    "transmit-hash-policy": "layer-3-and-4"
+  }
+]

@@ -1,0 +1,4 @@
+{"data":[
+{"id":"10000000-0000-4000-8000-000000000001","timestamp":1795394660002,"category":"AUDIT","event":"ADMIN_ACCESS","severity":"MEDIUM","message_raw":"{ADMIN} accessed UniFi Network using the {PLATFORM}. Source IP: {IP}","parameters":{"ADMIN":{"name":"Jamie Admin"},"IP":{"name":"10.0.0.50"},"PLATFORM":{"name":"web"}}},
+{"id":"10000000-0000-4000-8000-000000000010","timestamp":1795395400000,"category":"UNIFI_DEVICES","subcategory":"SYSTEM_DEVICES","event":"DEVICE_UNREACHABLE","key":"DEVICE_UNREACHABLE","severity":"HIGH","message_raw":"{DEVICE} went offline.","parameters":{"DEVICE":{"name":"ap-hall","ip":"10.0.0.21"},"CONSOLE_NAME":{"name":"gw-01"}}}
+],"page_number":1,"total_element_count":10,"total_page_count":2}

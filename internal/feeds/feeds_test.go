@@ -1,0 +1,267 @@
+package feeds
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/internal/updates"
+)
+
+// fakeWeb plays GitHub, MikroTik, OpenWrt, a registry (with an anonymous
+// token and two pages of tags) and NVD. It records every request.
+type fakeWeb struct {
+	mu   sync.Mutex
+	reqs []string
+	srv  *httptest.Server
+}
+
+func newFakeWeb(t *testing.T) *fakeWeb {
+	t.Helper()
+	w := &fakeWeb{}
+	w.srv = httptest.NewServer(http.HandlerFunc(w.serve))
+	t.Cleanup(w.srv.Close)
+	return w
+}
+
+func (w *fakeWeb) serve(rw http.ResponseWriter, r *http.Request) {
+	w.mu.Lock()
+	w.reqs = append(w.reqs, r.Method+" "+r.URL.RequestURI()+" ua="+r.UserAgent())
+	w.mu.Unlock()
+	p := r.URL.Path
+	switch {
+	case p == "/repos/Bestbow35/rackward/releases/latest":
+		fmt.Fprint(rw, `{"tag_name":"v1.1.0","html_url":"https://example.invalid/r/v1.1.0","published_at":"2026-12-01T10:00:00Z","draft":false}`)
+	case p == "/repos/Radarr/Radarr/releases/latest":
+		fmt.Fprint(rw, `{"tag_name":"v6.0.4.10291","html_url":"https://example.invalid/radarr"}`)
+	case p == "/repos/none/none/releases/latest":
+		rw.WriteHeader(http.StatusNotFound)
+	case p == "/routeros/NEWESTa7.stable":
+		fmt.Fprint(rw, "7.20.6 1764000000")
+	case p == "/.versions.json":
+		fmt.Fprint(rw, `{"stable_version":"24.10.4","oldstable_version":"23.05.6"}`)
+	case p == "/token":
+		if r.URL.Query().Get("scope") != "repository:library/nginx:pull" || r.URL.Query().Get("service") != "reg" {
+			rw.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		fmt.Fprint(rw, `{"token":"t0k"}`)
+	case strings.HasPrefix(p, "/v2/"):
+		if r.Header.Get("Authorization") != "Bearer t0k" {
+			rw.Header().Set("WWW-Authenticate", `Bearer realm="`+w.srv.URL+`/token",service="reg",scope="repository:library/nginx:pull"`)
+			rw.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch {
+		case p == "/v2/library/nginx/tags/list" && r.URL.Query().Get("last") == "":
+			rw.Header().Set("Link", `</v2/library/nginx/tags/list?last=1.27.4&n=1000>; rel="next"`)
+			fmt.Fprint(rw, `{"name":"library/nginx","tags":["1.26","1.27","1.27.3","1.27.4"]}`)
+		case p == "/v2/library/nginx/tags/list":
+			fmt.Fprint(rw, `{"name":"library/nginx","tags":["1.28","1.29","1.29.1","latest","mainline"]}`)
+		case p == "/v2/library/nginx/manifests/1.27" && r.Method == http.MethodHead:
+			rw.Header().Set("Docker-Content-Digest", "sha256:new")
+		default:
+			rw.WriteHeader(http.StatusNotFound)
+		}
+	case p == "/rest/json/cves/2.0":
+		if r.URL.Query().Get("virtualMatchString") != "cpe:2.3:o:mikrotik:routeros" {
+			rw.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		fmt.Fprint(rw, nvdSample)
+	default:
+		rw.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func (w *fakeWeb) fetcher() *Fetcher {
+	u := w.srv.URL
+	return &Fetcher{GitHub: u, MikroTik: u, OpenWrt: u, NVD: u, Registry: func(string) string { return u }}
+}
+
+func (w *fakeWeb) requests() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]string(nil), w.reqs...)
+}
+
+// One CVE with a range for RouterOS and one for another product (ignored),
+// one rejected.
+const nvdSample = `{"totalResults":2,"vulnerabilities":[
+ {"cve":{"id":"CVE-2025-1111","vulnStatus":"Analyzed","descriptions":[{"lang":"en","value":"A bug in the web interface."}],
+  "metrics":{"cvssMetricV31":[{"type":"Secondary","cvssData":{"baseScore":5.0,"baseSeverity":"MEDIUM"}},
+   {"type":"Primary","cvssData":{"baseScore":7.5,"baseSeverity":"HIGH"}}]},
+  "configurations":[{"nodes":[{"cpeMatch":[
+   {"vulnerable":true,"criteria":"cpe:2.3:o:mikrotik:routeros:*:*:*:*:*:*:*:*","versionStartIncluding":"7.0","versionEndExcluding":"7.20.5"},
+   {"vulnerable":true,"criteria":"cpe:2.3:o:other:thing:1.0:*:*:*:*:*:*:*"},
+   {"vulnerable":false,"criteria":"cpe:2.3:h:mikrotik:crs317:-:*:*:*:*:*:*:*"}]}]}]}},
+ {"cve":{"id":"CVE-2025-2222","vulnStatus":"Rejected","configurations":[{"nodes":[{"cpeMatch":[
+   {"vulnerable":true,"criteria":"cpe:2.3:o:mikrotik:routeros:7.20.4:*:*:*:*:*:*:*"}]}]}]}}]}`
+
+func TestFetchers(t *testing.T) {
+	w := newFakeWeb(t)
+	f := w.fetcher()
+	ctx := context.Background()
+
+	rel, err := f.Rackward(ctx)
+	if err != nil || rel.Version != "1.1.0" || rel.URL == "" || rel.Published.IsZero() {
+		t.Errorf("rackward = %+v, %v", rel, err)
+	}
+	if rel, err = f.Release(ctx, "github:Radarr/Radarr"); err != nil || rel.Version != "6.0.4.10291" {
+		t.Errorf("radarr = %+v, %v", rel, err)
+	}
+	if _, err = f.Release(ctx, "github:none/none"); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Errorf("missing repo: %v", err)
+	}
+	if rel, err = f.Release(ctx, "mikrotik:routeros"); err != nil || rel.Version != "7.20.6" || rel.Published.Year() != 2025 {
+		t.Errorf("routeros = %+v, %v", rel, err)
+	}
+	if rel, err = f.Release(ctx, "openwrt"); err != nil || rel.Version != "24.10.4" || !strings.Contains(rel.URL, "24.10") {
+		t.Errorf("openwrt = %+v, %v", rel, err)
+	}
+
+	im, _ := updates.ParseImage("nginx:1.27")
+	info, err := f.Image(ctx, im)
+	if err != nil || info.Newer != "1.29" || info.Digest != "sha256:new" {
+		t.Errorf("image = %+v, %v", info, err)
+	}
+
+	cves, err := f.CVEs(ctx, "o:mikrotik:routeros", nil)
+	if err != nil || len(cves) != 1 || cves[0].Score != 7.5 || cves[0].Severity != "HIGH" || len(cves[0].Ranges) != 1 ||
+		cves[0].Ranges[0].EndExcluding != "7.20.5" {
+		t.Errorf("cves = %+v, %v", cves, err)
+	}
+	if v := updates.Affecting(cves, "7.20.4"); len(v) != 1 || v[0].Fixed != "7.20.5" {
+		t.Errorf("affecting = %+v", v)
+	}
+
+	// Nothing sent but the request: a generic user agent, no version.
+	for _, r := range w.requests() {
+		if !strings.HasSuffix(r, " ua=rackward") || strings.Contains(r, "7.20.4") {
+			t.Errorf("request %q", r)
+		}
+	}
+}
+
+func TestNextLinkStaysOnTheRegistry(t *testing.T) {
+	if got := nextLink("https://reg.example", `<https://evil.example/v2/x?last=a>; rel="next"`); got != "" {
+		t.Errorf("followed a link to another host: %q", got)
+	}
+	if got := nextLink("https://reg.example", `</v2/x/tags/list?last=a>; rel="next"`); got != "https://reg.example/v2/x/tags/list?last=a" {
+		t.Errorf("relative link = %q", got)
+	}
+}
+
+// memStore is the loop's store, in memory.
+type memStore struct {
+	mu       sync.Mutex
+	versions []diff.VersionState
+	media    *store.MediaState
+	cache    map[string]store.Cached
+	settings map[string]string
+}
+
+func (m *memStore) Versions(context.Context) ([]diff.VersionState, error) { return m.versions, nil }
+func (m *memStore) LoadMedia(context.Context) (*store.MediaState, error)  { return m.media, nil }
+func (m *memStore) ReleaseCache(context.Context) (map[string]store.Cached, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]store.Cached{}
+	for k, v := range m.cache {
+		out[k] = v
+	}
+	return out, nil
+}
+func (m *memStore) PutReleaseCache(_ context.Context, cs []store.Cached, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, c := range cs {
+		m.cache[c.Key] = c
+	}
+	return nil
+}
+func (m *memStore) Setting(_ context.Context, k string) (string, bool, error) {
+	v, ok := m.settings[k]
+	return v, ok, nil
+}
+func (m *memStore) SetSetting(_ context.Context, k, v string) error { m.settings[k] = v; return nil }
+
+func TestLoopRound(t *testing.T) {
+	w := newFakeWeb(t)
+	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	st := &memStore{cache: map[string]store.Cached{}, settings: map[string]string{},
+		versions: []diff.VersionState{
+			{Key: "os:crs", DeviceID: "crs", Kind: "os", Name: "RouterOS", Version: "7.20.4"},
+			{Key: "os:sw", DeviceID: "sw", Kind: "os", Name: "SwOS", Version: "2.18"}, // nothing to look up
+			{Key: "container:web", DeviceID: "web", Kind: "container", Name: "nginx", Version: "nginx:1.27", Digest: "sha256:old"},
+		},
+		media: &store.MediaState{Apps: []store.MediaApp{{Name: "radarr", Kind: "radarr", Version: "5.26.2.10099"}}}}
+	l := &Loop{Store: st, Fetch: w.fetcher(), Settings: &Settings{Store: st}, CVEs: true, Now: func() time.Time { return now }}
+
+	// Both switches off (the default): nothing is fetched.
+	l.Round(context.Background(), false)
+	if n := len(w.requests()); n != 0 {
+		t.Fatalf("%d requests with online checks off", n)
+	}
+
+	if err := l.Settings.Set(context.Background(), SettingOnline, true); err != nil {
+		t.Fatal(err)
+	}
+	l.Round(context.Background(), false)
+	want := []string{updates.FeedKey("mikrotik:routeros"), updates.CVEKey("o:mikrotik:routeros"),
+		"image:docker.io/library/nginx:1.27", updates.FeedKey("github:Radarr/Radarr")}
+	for _, k := range want {
+		if c, ok := st.cache[k]; !ok || c.Error != "" {
+			t.Errorf("%s = %+v", k, c)
+		}
+	}
+	if _, ok := st.cache[RackwardKey]; ok || len(st.cache) != len(want) {
+		t.Errorf("cache = %v", st.cache)
+	}
+	k := KnownFrom(st.cache)
+	items := updates.Assess(must(RunningNow(context.Background(), st)), nil, k)
+	got := map[string]string{}
+	for _, it := range items {
+		got[it.Key] = it.Status + " " + it.Latest
+	}
+	if got["os:crs"] != "outdated 7.20.6" || got["container:web"] != "outdated 1.29" || got["media:radarr"] != "outdated 6.0.4.10291" ||
+		got["os:sw"] != "unknown " {
+		t.Errorf("assessed = %v", got)
+	}
+
+	// A round an hour later fetches nothing; a day later everything again.
+	n := len(w.requests())
+	now = now.Add(time.Hour)
+	l.Round(context.Background(), false)
+	if len(w.requests()) != n {
+		t.Error("fetched again within a day")
+	}
+	// Rackward's own check, on its own switch.
+	_ = l.Settings.Set(context.Background(), SettingOnline, false)
+	_ = l.Settings.Set(context.Background(), SettingRackward, true)
+	l.Round(context.Background(), false)
+	var rel updates.Release
+	if err := json.Unmarshal([]byte(st.cache[RackwardKey].Data), &rel); err != nil || rel.Version != "1.1.0" {
+		t.Errorf("rackward release = %+v %v", st.cache[RackwardKey], err)
+	}
+	for _, r := range w.requests()[n:] {
+		if !strings.Contains(r, "/repos/Bestbow35/rackward/") {
+			t.Errorf("with only Rackward's check on, fetched %q", r)
+		}
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}

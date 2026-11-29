@@ -1,0 +1,4 @@
+[
+  {".id": "*0", "name": "lab-community", "addresses": "10.0.0.0/24", "read-access": "true", "write-access": "false",
+   "security": "none", "authentication-protocol": "MD5", "encryption-protocol": "DES", "default": "true", "disabled": "false"}
+]

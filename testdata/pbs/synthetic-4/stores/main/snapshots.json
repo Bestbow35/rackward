@@ -1,0 +1,6 @@
+{"data": [
+  {"backup-type": "ct", "backup-id": "101", "backup-time": 1795330800, "size": 2147483648, "verification": {"state": "ok"}},
+  {"backup-type": "vm", "backup-id": "102", "backup-time": 1795327200, "size": 34359738368, "verification": {"state": "failed"}},
+  {"backup-type": "ct", "backup-id": "105", "backup-time": 1794726000, "size": 1073741824},
+  {"backup-type": "host", "backup-id": "build-01", "backup-time": 1795334400, "size": 5368709120, "verification": {"state": "ok"}}
+]}

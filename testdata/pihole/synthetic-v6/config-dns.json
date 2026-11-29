@@ -1,0 +1,19 @@
+{
+ "config": {
+  "dns": {
+   "upstreams": [
+    "10.0.0.1",
+    "127.0.0.1#5335"
+   ],
+   "hosts": [
+    "10.0.0.20 nas.lan",
+    "10.0.0.12 proxy.lan grafana.lan",
+    "10.0.0.13 jellyfin.lan"
+   ],
+   "cnameRecords": [
+    "photos.lan,proxy.lan",
+    "wiki.lan,proxy.lan,300"
+   ]
+  }
+ }
+}

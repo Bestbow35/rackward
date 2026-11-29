@@ -1,0 +1,3 @@
+[
+{"audit_id":"00000000-0000-4000-8000-000000000201","message_timestamp":1795397900,"address":"10.0.0.70","username":"bob","service":"SMB","event":"AUTHENTICATION","event_data":{"logonType":3,"serviceDescription":"SMB2","clientAccount":"bob"},"success":true}
+]

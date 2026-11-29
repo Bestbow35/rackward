@@ -1,0 +1,310 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// The start page (M10, decision 0024): what web pages answered (web_ident,
+// written by the home loop), the user's tile choices and links (home_tile,
+// written by the API) and small UI settings (ui_setting).
+
+// WebIdent is what a web service or a source's web UI answered when read.
+type WebIdent struct {
+	Key      string // "service:<id>" | "source:<name>"
+	Target   string // the URL that was read
+	OK       bool
+	Status   int
+	App      string // fingerprint slug, "" = not recognised
+	Title    string
+	FinalURL string
+	Icon     []byte // nil = none; only loaded by WebIcon
+	IconType string
+	IconHash string
+	Error    string
+	ReadAt   time.Time
+	// KeepIcon: leave the stored icon as it is (a failed read).
+	KeepIcon bool
+}
+
+// WebIdents returns every stored read, without icon bytes.
+func (s *Store) WebIdents(ctx context.Context) (map[string]WebIdent, error) {
+	out := map[string]WebIdent{}
+	err := s.each(ctx, "web idents", `SELECT key, target, ok, status, app, title, final_url, icon_type, icon_hash,
+		error, read_at FROM web_ident`, func(rows *sql.Rows) error {
+		var w WebIdent
+		var ok int
+		var read string
+		if err := rows.Scan(&w.Key, &w.Target, &ok, &w.Status, &w.App, &w.Title, &w.FinalURL, &w.IconType,
+			&w.IconHash, &w.Error, &read); err != nil {
+			return err
+		}
+		w.OK, w.ReadAt = ok == 1, parseTS(read)
+		out[w.Key] = w
+		return nil
+	})
+	return out, err
+}
+
+// SaveWebIdent stores one read, replacing the previous one for its key.
+func (s *Store) SaveWebIdent(ctx context.Context, w WebIdent) error {
+	var icon any
+	if len(w.Icon) > 0 {
+		icon = w.Icon
+	} else {
+		w.IconType, w.IconHash = "", ""
+	}
+	if w.KeepIcon {
+		_, err := s.db.ExecContext(ctx, `INSERT INTO web_ident (key, target, ok, status, app, title, final_url,
+			error, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (key) DO UPDATE SET target = excluded.target, ok = excluded.ok, status = excluded.status,
+			app = excluded.app, title = excluded.title, final_url = excluded.final_url, error = excluded.error,
+			read_at = excluded.read_at`,
+			w.Key, w.Target, b2i(w.OK), w.Status, w.App, w.Title, w.FinalURL, w.Error, ts(w.ReadAt))
+		if err != nil {
+			return fmt.Errorf("store: save web ident: %w", err)
+		}
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO web_ident (key, target, ok, status, app, title, final_url, icon,
+		icon_type, icon_hash, error, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET target = excluded.target, ok = excluded.ok, status = excluded.status,
+		app = excluded.app, title = excluded.title, final_url = excluded.final_url, icon = excluded.icon,
+		icon_type = excluded.icon_type, icon_hash = excluded.icon_hash, error = excluded.error,
+		read_at = excluded.read_at`,
+		w.Key, w.Target, b2i(w.OK), w.Status, w.App, w.Title, w.FinalURL, icon, w.IconType, w.IconHash, w.Error,
+		ts(w.ReadAt))
+	if err != nil {
+		return fmt.Errorf("store: save web ident: %w", err)
+	}
+	return nil
+}
+
+// PruneWebIdents deletes reads whose key isn't in keep.
+func (s *Store) PruneWebIdents(ctx context.Context, keep map[string]bool) (int, error) {
+	var drop []string
+	if err := s.each(ctx, "web idents", `SELECT key FROM web_ident`, func(rows *sql.Rows) error {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return err
+		}
+		if !keep[k] {
+			drop = append(drop, k)
+		}
+		return nil
+	}); err != nil {
+		return 0, err
+	}
+	for _, k := range drop {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM web_ident WHERE key = ?`, k); err != nil {
+			return 0, fmt.Errorf("store: prune web idents: %w", err)
+		}
+	}
+	return len(drop), nil
+}
+
+// WebIcon returns a stored icon. ErrNotFound if there is none.
+func (s *Store) WebIcon(ctx context.Context, key string) (data []byte, typ string, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT icon, icon_type FROM web_ident WHERE key = ? AND icon IS NOT NULL`, key).
+		Scan(&data, &typ)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("store: web icon: %w", err)
+	}
+	return data, typ, nil
+}
+
+// HomeTile is the user's choices for one tile, or a link added by hand.
+type HomeTile struct {
+	Key      string
+	Name     string // "" = the discovered name
+	Category string // "" = the discovered category
+	URL      string // links only
+	Hidden   *bool  // nil = the tile's default
+	Pinned   bool
+	Position int // 0 = not placed by the user
+	Manual   bool
+}
+
+// Limits on what the user types.
+const (
+	maxTileName     = 80
+	maxTileCategory = 40
+	maxTileURL      = 2000
+)
+
+func (t *HomeTile) clean() error {
+	t.Name, t.Category, t.URL = strings.TrimSpace(t.Name), strings.TrimSpace(t.Category), strings.TrimSpace(t.URL)
+	switch {
+	case t.Key == "" || len(t.Key) > 200:
+		return fmt.Errorf("%w: a tile needs a key", ErrInvalid)
+	case len([]rune(t.Name)) > maxTileName:
+		return fmt.Errorf("%w: the name is longer than %d characters", ErrInvalid, maxTileName)
+	case len([]rune(t.Category)) > maxTileCategory:
+		return fmt.Errorf("%w: the group is longer than %d characters", ErrInvalid, maxTileCategory)
+	case len(t.URL) > maxTileURL:
+		return fmt.Errorf("%w: the address is too long", ErrInvalid)
+	}
+	if t.Manual {
+		if t.Name == "" {
+			return fmt.Errorf("%w: a link needs a name", ErrInvalid)
+		}
+		if !strings.HasPrefix(strings.ToLower(t.URL), "http://") && !strings.HasPrefix(strings.ToLower(t.URL), "https://") {
+			return fmt.Errorf("%w: a link's address starts with http:// or https://", ErrInvalid)
+		}
+	} else {
+		t.URL = ""
+	}
+	return nil
+}
+
+// HomeTiles returns every stored tile choice and link, links in the order added.
+func (s *Store) HomeTiles(ctx context.Context) ([]HomeTile, error) {
+	var out []HomeTile
+	err := s.each(ctx, "home tiles", `SELECT key, name, category, url, hidden, pinned, position, manual FROM home_tile
+		ORDER BY created_at, key`, func(rows *sql.Rows) error {
+		var t HomeTile
+		var hidden sql.NullInt64
+		var pinned, manual int
+		if err := rows.Scan(&t.Key, &t.Name, &t.Category, &t.URL, &hidden, &pinned, &t.Position, &manual); err != nil {
+			return err
+		}
+		if hidden.Valid {
+			h := hidden.Int64 == 1
+			t.Hidden = &h
+		}
+		t.Pinned, t.Manual = pinned == 1, manual == 1
+		out = append(out, t)
+		return nil
+	})
+	return out, err
+}
+
+// SetHomeTile stores the user's choices for a discovered tile (Manual false)
+// or edits a link (Manual true, the link must exist). Position is kept.
+func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
+	if err := t.clean(); err != nil {
+		return err
+	}
+	var hidden any
+	if t.Hidden != nil {
+		hidden = b2i(*t.Hidden)
+	}
+	if t.Manual {
+		res, err := s.db.ExecContext(ctx, `UPDATE home_tile SET name = ?, category = ?, url = ?, hidden = ?, pinned = ?
+			WHERE key = ? AND manual = 1`, t.Name, t.Category, t.URL, hidden, b2i(t.Pinned), t.Key)
+		if err != nil {
+			return fmt.Errorf("store: edit link: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	}
+	if strings.HasPrefix(t.Key, "link:") {
+		return fmt.Errorf("%w: %s is a link", ErrInvalid, t.Key)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, hidden, pinned) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET name = excluded.name, category = excluded.category, hidden = excluded.hidden,
+		pinned = excluded.pinned WHERE manual = 0`, t.Key, t.Name, t.Category, hidden, b2i(t.Pinned))
+	if err != nil {
+		return fmt.Errorf("store: save tile: %w", err)
+	}
+	return nil
+}
+
+// AddHomeLink adds a link by hand and returns its key ("link:<n>").
+func (s *Store) AddHomeLink(ctx context.Context, t HomeTile) (string, error) {
+	t.Manual = true
+	t.Key = "link:new"
+	if err := t.clean(); err != nil {
+		return "", err
+	}
+	var key string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var n int64
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(max(CAST(substr(key, 6) AS INTEGER)), 0) + 1 FROM home_tile
+			WHERE key LIKE 'link:%'`).Scan(&n); err != nil {
+			return err
+		}
+		key = fmt.Sprintf("link:%d", n)
+		var pos int
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(max(position), 0) + 1 FROM home_tile`).Scan(&pos); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, url, pinned, position, manual)
+			VALUES (?, ?, ?, ?, ?, ?, 1)`, key, t.Name, t.Category, t.URL, b2i(t.Pinned), pos)
+		return err
+	})
+	if err != nil {
+		return "", fmt.Errorf("store: add link: %w", err)
+	}
+	return key, nil
+}
+
+// DeleteHomeTile removes a link, or resets a discovered tile to its defaults.
+// ErrNotFound if there was nothing stored for the key.
+func (s *Store) DeleteHomeTile(ctx context.Context, key string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM home_tile WHERE key = ?`, key)
+	if err != nil {
+		return fmt.Errorf("store: delete tile: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SetHomeOrder gives the keys positions 1..n (the UI sends every tile in its
+// new order). Keys of discovered tiles without a stored choice get a row.
+func (s *Store) SetHomeOrder(ctx context.Context, keys []string) error {
+	if len(keys) > 2000 {
+		return fmt.Errorf("%w: too many tiles", ErrInvalid)
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		for i, k := range keys {
+			if k == "" || len(k) > 200 {
+				return fmt.Errorf("%w: a tile needs a key", ErrInvalid)
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO home_tile (key, position) VALUES (?, ?)
+				ON CONFLICT (key) DO UPDATE SET position = excluded.position`, k, i+1); err != nil {
+				return fmt.Errorf("store: order tiles: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
+// UISetting returns a UI setting, "" if unset.
+func (s *Store) UISetting(ctx context.Context, key string) (string, error) {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM ui_setting WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: ui setting: %w", err)
+	}
+	return v, nil
+}
+
+// SetUISetting stores a UI setting; "" removes it.
+func (s *Store) SetUISetting(ctx context.Context, key, value string) error {
+	var err error
+	if value == "" {
+		_, err = s.db.ExecContext(ctx, `DELETE FROM ui_setting WHERE key = ?`, key)
+	} else {
+		_, err = s.db.ExecContext(ctx, `INSERT INTO ui_setting (key, value) VALUES (?, ?)
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
+	}
+	if err != nil {
+		return fmt.Errorf("store: set ui setting: %w", err)
+	}
+	return nil
+}

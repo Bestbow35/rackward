@@ -1,0 +1,274 @@
+# Approved for committed openwrt recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+_at.txt = #-#-#T#:#:#Z
+_missing.txt = wireguard status: ubus luci.wireguard getWgInstances: Object not found
+field arp.json: [].device
+field arp.json: [].device = eth#
+field arp.json: [].ip
+field arp.json: [].mac
+field board.json: .hostname
+field board.json: .model
+field board.json: .model = QEMU Standard PC (i#FX + PIIX, #)
+field board.json: .release.distribution
+field board.json: .release.distribution = OpenWrt
+field board.json: .release.revision
+field board.json: .release.revision = r#-d#c#
+field board.json: .release.target
+field board.json: .release.target = x#/#
+field board.json: .release.version
+field devices.json: .br-lan.bridge-members[]
+field devices.json: .br-lan.bridge-members[] = eth#
+field devices.json: .br-lan.carrier
+field devices.json: .br-lan.present
+field devices.json: .br-lan.type
+field devices.json: .br-lan.type = bridge
+field devices.json: .br-lan.up
+field devices.json: .eth#.carrier
+field devices.json: .eth#.devtype
+field devices.json: .eth#.devtype = ethernet
+field devices.json: .eth#.macaddr
+field devices.json: .eth#.present
+field devices.json: .eth#.type
+field devices.json: .eth#.type = Network device
+field devices.json: .eth#.up
+field devices.json: .lo.carrier
+field devices.json: .lo.macaddr
+field devices.json: .lo.present
+field devices.json: .lo.type
+field devices.json: .lo.type = Network device
+field devices.json: .lo.up
+field devices.json: .tun#.carrier
+field devices.json: .tun#.devtype
+field devices.json: .tun#.devtype = none
+field devices.json: .tun#.macaddr
+field devices.json: .tun#.present
+field devices.json: .tun#.speed
+field devices.json: .tun#.speed = #F
+field devices.json: .tun#.type
+field devices.json: .tun#.type = Network device
+field devices.json: .tun#.up
+field hosts.json: .<mac>.name
+field interfaces.json: .interface[].device
+field interfaces.json: .interface[].device = eth#
+field interfaces.json: .interface[].device = lo
+field interfaces.json: .interface[].device = tun#
+field interfaces.json: .interface[].interface
+field interfaces.json: .interface[].interface = lan
+field interfaces.json: .interface[].interface = loopback
+field interfaces.json: .interface[].interface = tun#
+field interfaces.json: .interface[].interface = wan
+field interfaces.json: .interface[].ipv#-address[].address
+field interfaces.json: .interface[].ipv#-address[].mask
+field interfaces.json: .interface[].l#_device
+field interfaces.json: .interface[].l#_device = eth#
+field interfaces.json: .interface[].l#_device = lo
+field interfaces.json: .interface[].proto
+field interfaces.json: .interface[].proto = dhcp
+field interfaces.json: .interface[].proto = static
+field interfaces.json: .interface[].route[].mask
+field interfaces.json: .interface[].route[].nexthop
+field interfaces.json: .interface[].route[].target
+field interfaces.json: .interface[].up
+field leases.json: .dhcp_leases[].expires
+field leases.json: .dhcp_leases[].hostname
+field leases.json: .dhcp_leases[].ipaddr
+field leases.json: .dhcp_leases[].macaddr
+field uci-dhcp.json: .values.cfg#c..index
+field uci-dhcp.json: .values.cfg#c..type
+field uci-dhcp.json: .values.cfg#c..type = dnsmasq
+field uci-dhcp.json: .values.cfg#fe#..index
+field uci-dhcp.json: .values.cfg#fe#..type
+field uci-dhcp.json: .values.cfg#fe#..type = host
+field uci-dhcp.json: .values.cfg#fe#.mac[]
+field uci-dhcp.json: .values.cfg#fe#.name
+field uci-dhcp.json: .values.lan..index
+field uci-dhcp.json: .values.lan..type
+field uci-dhcp.json: .values.lan..type = dhcp
+field uci-dhcp.json: .values.lan.interface
+field uci-dhcp.json: .values.lan.interface = lan
+field uci-dhcp.json: .values.lan.limit
+field uci-dhcp.json: .values.lan.start
+field uci-dhcp.json: .values.odhcpd..index
+field uci-dhcp.json: .values.odhcpd..type
+field uci-dhcp.json: .values.odhcpd..type = odhcpd
+field uci-dhcp.json: .values.wan..index
+field uci-dhcp.json: .values.wan..type
+field uci-dhcp.json: .values.wan..type = dhcp
+field uci-dhcp.json: .values.wan.ignore
+field uci-dhcp.json: .values.wan.interface
+field uci-dhcp.json: .values.wan.interface = wan
+field uci-firewall.json: .values.cfg#..index
+field uci-firewall.json: .values.cfg#..type
+field uci-firewall.json: .values.cfg#..type = redirect
+field uci-firewall.json: .values.cfg#.dest_ip
+field uci-firewall.json: .values.cfg#.dest_port
+field uci-firewall.json: .values.cfg#.name
+field uci-firewall.json: .values.cfg#.src
+field uci-firewall.json: .values.cfg#.src = wan
+field uci-firewall.json: .values.cfg#.src_dip
+field uci-firewall.json: .values.cfg#.src_dport
+field uci-firewall.json: .values.cfg#.target
+field uci-firewall.json: .values.cfg#.target = DNAT
+field uci-firewall.json: .values.cfg#a#bd..index
+field uci-firewall.json: .values.cfg#a#bd..type
+field uci-firewall.json: .values.cfg#a#bd..type = rule
+field uci-firewall.json: .values.cfg#a#bd.limit
+field uci-firewall.json: .values.cfg#a#bd.limit = #/sec
+field uci-firewall.json: .values.cfg#a#bd.name
+field uci-firewall.json: .values.cfg#a#bd.proto[]
+field uci-firewall.json: .values.cfg#a#bd.proto[] = icmp
+field uci-firewall.json: .values.cfg#a#bd.src
+field uci-firewall.json: .values.cfg#a#bd.src = wan
+field uci-firewall.json: .values.cfg#a#bd.target
+field uci-firewall.json: .values.cfg#a#bd.target = ACCEPT
+field uci-firewall.json: .values.cfg#ad#..index
+field uci-firewall.json: .values.cfg#ad#..type
+field uci-firewall.json: .values.cfg#ad#..type = forwarding
+field uci-firewall.json: .values.cfg#ad#.src
+field uci-firewall.json: .values.cfg#ad#.src = lan
+field uci-firewall.json: .values.cfg#b#bd..index
+field uci-firewall.json: .values.cfg#b#bd..type
+field uci-firewall.json: .values.cfg#b#bd..type = rule
+field uci-firewall.json: .values.cfg#b#bd.name
+field uci-firewall.json: .values.cfg#b#bd.proto[]
+field uci-firewall.json: .values.cfg#b#bd.proto[] = esp
+field uci-firewall.json: .values.cfg#b#bd.src
+field uci-firewall.json: .values.cfg#b#bd.src = wan
+field uci-firewall.json: .values.cfg#b#bd.target
+field uci-firewall.json: .values.cfg#b#bd.target = ACCEPT
+field uci-firewall.json: .values.cfg#bd..index
+field uci-firewall.json: .values.cfg#bd..type
+field uci-firewall.json: .values.cfg#bd..type = rule
+field uci-firewall.json: .values.cfg#bd.dest_port
+field uci-firewall.json: .values.cfg#bd.limit
+field uci-firewall.json: .values.cfg#bd.limit = #/sec
+field uci-firewall.json: .values.cfg#bd.name
+field uci-firewall.json: .values.cfg#bd.proto[]
+field uci-firewall.json: .values.cfg#bd.proto[] = icmp
+field uci-firewall.json: .values.cfg#bd.proto[] = igmp
+field uci-firewall.json: .values.cfg#bd.proto[] = tcp
+field uci-firewall.json: .values.cfg#bd.proto[] = udp
+field uci-firewall.json: .values.cfg#bd.src
+field uci-firewall.json: .values.cfg#bd.src = wan
+field uci-firewall.json: .values.cfg#bd.src_ip
+field uci-firewall.json: .values.cfg#bd.src_ip = fe#::/#
+field uci-firewall.json: .values.cfg#bd.target
+field uci-firewall.json: .values.cfg#bd.target = ACCEPT
+field uci-firewall.json: .values.cfg#c#bd..index
+field uci-firewall.json: .values.cfg#c#bd..type
+field uci-firewall.json: .values.cfg#c#bd..type = rule
+field uci-firewall.json: .values.cfg#c#bd.dest_port
+field uci-firewall.json: .values.cfg#c#bd.name
+field uci-firewall.json: .values.cfg#c#bd.proto[]
+field uci-firewall.json: .values.cfg#c#bd.proto[] = udp
+field uci-firewall.json: .values.cfg#c#bd.src
+field uci-firewall.json: .values.cfg#c#bd.src = wan
+field uci-firewall.json: .values.cfg#c#bd.target
+field uci-firewall.json: .values.cfg#c#bd.target = ACCEPT
+field uci-firewall.json: .values.cfg#d#..index
+field uci-firewall.json: .values.cfg#d#..type
+field uci-firewall.json: .values.cfg#d#..type = redirect
+field uci-firewall.json: .values.cfg#d#.dest_ip
+field uci-firewall.json: .values.cfg#d#.dest_port
+field uci-firewall.json: .values.cfg#d#.name
+field uci-firewall.json: .values.cfg#d#.src
+field uci-firewall.json: .values.cfg#d#.src = wan
+field uci-firewall.json: .values.cfg#d#.src_dip
+field uci-firewall.json: .values.cfg#d#.src_dport
+field uci-firewall.json: .values.cfg#d#.target
+field uci-firewall.json: .values.cfg#d#.target = DNAT
+field uci-firewall.json: .values.cfg#dc#..index
+field uci-firewall.json: .values.cfg#dc#..type
+field uci-firewall.json: .values.cfg#dc#..type = zone
+field uci-firewall.json: .values.cfg#dc#.masq
+field uci-firewall.json: .values.cfg#dc#.name
+field uci-firewall.json: .values.cfg#dc#.network[]
+field uci-firewall.json: .values.cfg#dc#.network[] = lan
+field uci-firewall.json: .values.cfg#dc#.network[] = tun#
+field uci-firewall.json: .values.cfg#dc#.network[] = wan
+field uci-firewall.json: .values.cfg#e#..index
+field uci-firewall.json: .values.cfg#e#..type
+field uci-firewall.json: .values.cfg#e#..type = redirect
+field uci-firewall.json: .values.cfg#e#.dest_ip
+field uci-firewall.json: .values.cfg#e#.dest_port
+field uci-firewall.json: .values.cfg#e#.name
+field uci-firewall.json: .values.cfg#e#.src
+field uci-firewall.json: .values.cfg#e#.src = wan
+field uci-firewall.json: .values.cfg#e#.src_dip
+field uci-firewall.json: .values.cfg#e#.src_dport
+field uci-firewall.json: .values.cfg#e#.target
+field uci-firewall.json: .values.cfg#e#.target = DNAT
+field uci-firewall.json: .values.cfg#e#d..index
+field uci-firewall.json: .values.cfg#e#d..type
+field uci-firewall.json: .values.cfg#e#d..type = defaults
+field uci-firewall.json: .values.cfg#f#..index
+field uci-firewall.json: .values.cfg#f#..type
+field uci-firewall.json: .values.cfg#f#..type = redirect
+field uci-firewall.json: .values.cfg#f#.dest_ip
+field uci-firewall.json: .values.cfg#f#.dest_port
+field uci-firewall.json: .values.cfg#f#.name
+field uci-firewall.json: .values.cfg#f#.src
+field uci-firewall.json: .values.cfg#f#.src = wan
+field uci-firewall.json: .values.cfg#f#.src_dip
+field uci-firewall.json: .values.cfg#f#.src_dport
+field uci-firewall.json: .values.cfg#f#.target
+field uci-firewall.json: .values.cfg#f#.target = DNAT
+field uci-firewall.json: .values.rackward_read..index
+field uci-firewall.json: .values.rackward_read..type
+field uci-firewall.json: .values.rackward_read..type = rule
+field uci-firewall.json: .values.rackward_read.dest_port
+field uci-firewall.json: .values.rackward_read.name
+field uci-firewall.json: .values.rackward_read.proto[]
+field uci-firewall.json: .values.rackward_read.proto[] = tcp
+field uci-firewall.json: .values.rackward_read.src
+field uci-firewall.json: .values.rackward_read.src = wan
+field uci-firewall.json: .values.rackward_read.src_ip
+field uci-firewall.json: .values.rackward_read.target
+field uci-firewall.json: .values.rackward_read.target = ACCEPT
+field uci-network.json: .values.cfg#f#..index
+field uci-network.json: .values.cfg#f#..type
+field uci-network.json: .values.cfg#f#..type = device
+field uci-network.json: .values.cfg#f#.name
+field uci-network.json: .values.globals..index
+field uci-network.json: .values.globals..type
+field uci-network.json: .values.globals..type = globals
+field uci-network.json: .values.lan..index
+field uci-network.json: .values.lan..type
+field uci-network.json: .values.lan..type = interface
+field uci-network.json: .values.lan.device[]
+field uci-network.json: .values.lan.device[] = eth#
+field uci-network.json: .values.lan.proto[]
+field uci-network.json: .values.lan.proto[] = static
+field uci-network.json: .values.loopback..index
+field uci-network.json: .values.loopback..type
+field uci-network.json: .values.loopback..type = interface
+field uci-network.json: .values.loopback.device[]
+field uci-network.json: .values.loopback.device[] = lo
+field uci-network.json: .values.loopback.proto[]
+field uci-network.json: .values.loopback.proto[] = static
+field uci-network.json: .values.tun#..index
+field uci-network.json: .values.tun#..type
+field uci-network.json: .values.tun#..type = interface
+field uci-network.json: .values.tun#.device[]
+field uci-network.json: .values.tun#.device[] = tun#
+field uci-network.json: .values.tun#.proto[]
+field uci-network.json: .values.tun#.proto[] = dhcp
+field uci-network.json: .values.wan..index
+field uci-network.json: .values.wan..type
+field uci-network.json: .values.wan..type = interface
+field uci-network.json: .values.wan.device[]
+field uci-network.json: .values.wan.device[] = eth#
+field uci-network.json: .values.wan.proto[]
+field uci-network.json: .values.wan.proto[] = dhcp
+file _at.txt
+file _host.txt
+file _missing.txt
+file arp.json
+file board.json
+file devices.json
+file hosts.json
+file interfaces.json
+file leases.json
+file uci-dhcp.json
+file uci-firewall.json
+file uci-network.json

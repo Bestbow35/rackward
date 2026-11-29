@@ -1,0 +1,11 @@
+[
+  {
+    "id": 0,
+    "hostname": "dev-84",
+    "port": 7878,
+    "useSsl": false,
+    "apiKey": "keyid:f400000000000004",
+    "activeDirectory": "/mnt/Movies",
+    "is4k": false
+  }
+]

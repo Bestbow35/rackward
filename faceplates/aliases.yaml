@@ -1,0 +1,9 @@
+# Manual overrides: collector-reported model string → device-type-library part_number.
+# Most vendors need nothing here:
+#   - normalization (lowercase, strip -/_/space, + → plus, drop rm) handles MikroTik etc.
+#   - UniFi codes (USPM24P, UAPA693, …) resolve automatically via Ubiquiti's public device
+#     catalog — see docs/decisions/0003 ("Vendor model-code catalogs").
+# Add an entry only when both fail, and only from real collector output — never guess.
+
+ubiquiti: {}
+mikrotik: {}

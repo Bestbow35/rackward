@@ -1,0 +1,38 @@
+[
+ {
+  "Id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "Names": [
+   "/portainer"
+  ],
+  "Image": "portainer/portainer-ce:2.27.1",
+  "ImageID": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "State": "running",
+  "Status": "Up 9 days",
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 9443,
+    "PublicPort": 9443,
+    "Type": "tcp"
+   },
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 8000,
+    "PublicPort": 8000,
+    "Type": "tcp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "172.17.0.2",
+     "MacAddress": "02:42:ac:11:00:02"
+    }
+   }
+  }
+ }
+]

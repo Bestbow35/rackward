@@ -1,0 +1,6 @@
+{
+  "data": {
+    "hostname": "dev-18",
+    "net0": "name=eth0,bridge=vmbr40,hwaddr=02:00:00:00:00:4B,ip=dhcp,type=veth"
+  }
+}

@@ -1,0 +1,5 @@
+{"dhcp_leases": [
+ {"expires": 3600, "hostname": "radarr", "macaddr": "02:00:00:00:50:12", "ipaddr": "10.0.50.12"},
+ {"expires": 600, "hostname": "plug-01", "macaddr": "02:00:00:00:20:07", "ipaddr": "10.0.20.57"},
+ {"expires": false, "hostname": "*", "macaddr": "02:00:00:00:50:30", "ipaddr": "10.0.50.30"}
+]}

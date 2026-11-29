@@ -1,0 +1,247 @@
+[
+  {
+    "hash": "SN-FAKE-0018",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0026",
+    "state": "stalledDL",
+    "progress": 0.5104500971251497,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0028",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0030",
+    "state": "stalledDL",
+    "progress": 0.03192339593407292,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0031",
+    "state": "stalledDL",
+    "progress": 0.025009892223922716,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0032",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0034",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0036",
+    "state": "stalledDL",
+    "progress": 0.9785090641197425,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0038",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0039",
+    "state": "stalledDL",
+    "progress": 0.043698829616315285,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0041",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0016",
+    "state": "stalledDL",
+    "progress": 0.0039088446686804165,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0044",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0045",
+    "state": "stalledDL",
+    "progress": 0.045704000545137353,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0047",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0051",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0052",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0053",
+    "state": "stalledDL",
+    "progress": 0.4413249890801609,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0055",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0057",
+    "state": "stalledDL",
+    "progress": 0.3798960434347692,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0058",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0061",
+    "state": "stalledDL",
+    "progress": 0.29023428737620033,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0067",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0070",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0071",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0076",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0077",
+    "state": "stalledDL",
+    "progress": 0.04683941323308617,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0078",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0017",
+    "state": "stalledDL",
+    "progress": 0.706267905570965,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0080",
+    "state": "stalledDL",
+    "progress": 0.0546741137292906,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0082",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0083",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0086",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0087",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  },
+  {
+    "hash": "SN-FAKE-0089",
+    "state": "stalledDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 8640000
+  }
+]

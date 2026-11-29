@@ -1,0 +1,7 @@
+{
+  "data": {
+    "name": "dev-25",
+    "net0": "virtio=02:00:00:00:00:19,bridge=vmbr0,firewall=1",
+    "agent": "1"
+  }
+}

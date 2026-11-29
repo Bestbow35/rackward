@@ -1,0 +1,8 @@
+{"data":{"packages":[
+{"additional":{"install_type":"system","status":"running"},"id":"FileStation","name":"File Station","timestamp":1794160354853,"version":"1.4.2-1575"},
+{"additional":{"install_type":"system_hidden","status":"running"},"id":"SMBService","name":"SMB Service","timestamp":1794160354853,"version":"4.15.13-0947"},
+{"additional":{"install_type":"","status":"running"},"id":"ContainerManager","name":"Container Manager","timestamp":1794160354853,"version":"24.0.2-1543"},
+{"additional":{"install_type":"","status":"running"},"id":"HyperBackup","name":"Hyper Backup","timestamp":1794160354853,"version":"4.1.0-3718"},
+{"additional":{"install_type":"","status":"running"},"id":"SynologyPhotos","name":"Synology Photos","timestamp":1794160354853,"version":"1.7.1-10015"},
+{"additional":{"install_type":"","status":"stop"},"id":"PlexMediaServer","name":"Plex Media Server","timestamp":1794160354853,"version":"1.41.2.9200-1"}
+],"total":6},"success":true}

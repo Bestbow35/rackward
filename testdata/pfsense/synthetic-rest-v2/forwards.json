@@ -1,0 +1,4 @@
+{"code": 200, "status": "ok", "response_id": "SUCCESS", "message": "", "data": [
+ {"interface": "wan", "ipprotocol": "inet", "protocol": "tcp", "source": "any", "source_port": null, "destination": "wanip",
+  "destination_port": "32400", "target": "10.0.70.5", "local_port": "32400", "disabled": false, "nordr": false, "descr": "plex", "natreflection": null}
+]}

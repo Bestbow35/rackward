@@ -1,0 +1,184 @@
+[
+  {
+    "name": "sdj",
+    "serial": "SN-FAKE-0111",
+    "model": "ST4000NE001-3CR101",
+    "type": "HDD",
+    "size": 4000787030016
+  },
+  {
+    "name": "sdb",
+    "serial": "SN-FAKE-0112",
+    "model": "ST4000NE001-3CR101",
+    "type": "HDD",
+    "size": 4000787030016
+  },
+  {
+    "name": "sdy",
+    "serial": "SN-FAKE-0113",
+    "model": "ST4000NE001-3CR101",
+    "type": "HDD",
+    "size": 4000787030016
+  },
+  {
+    "name": "sdc",
+    "serial": "SN-FAKE-0114",
+    "model": "ST4000NE001-3CR101",
+    "type": "HDD",
+    "size": 4000787030016
+  },
+  {
+    "name": "sdv",
+    "serial": "SN-FAKE-0115",
+    "model": "KINGSTON_SUV500240G",
+    "type": "SSD",
+    "size": 240057409536
+  },
+  {
+    "name": "sda",
+    "serial": "SN-FAKE-0116",
+    "model": "MZILS480HCGR",
+    "type": "SSD",
+    "size": 480103981056
+  },
+  {
+    "name": "sdq",
+    "serial": "SN-FAKE-0117",
+    "model": "ST18000NM000J-2TV103",
+    "type": "HDD",
+    "size": 18000207937536
+  },
+  {
+    "name": "sdr",
+    "serial": "SN-FAKE-0118",
+    "model": "ST18000NM000J-2TV103",
+    "type": "HDD",
+    "size": 18000207937536
+  },
+  {
+    "name": "sdo",
+    "serial": "SN-FAKE-0119",
+    "model": "ST18000NM000J-2TV103",
+    "type": "HDD",
+    "size": 18000207937536
+  },
+  {
+    "name": "sdd",
+    "serial": "SN-FAKE-0120",
+    "model": "ST18000NM000J-2TV103",
+    "type": "HDD",
+    "size": 18000207937536
+  },
+  {
+    "name": "sds",
+    "serial": "SN-FAKE-0121",
+    "model": "ST18000NM000J-2TV103",
+    "type": "HDD",
+    "size": 18000207937536
+  },
+  {
+    "name": "sde",
+    "serial": "SN-FAKE-0122",
+    "model": "ST18000NM000J-2TV103",
+    "type": "HDD",
+    "size": 18000207937536
+  },
+  {
+    "name": "sdp",
+    "serial": "SN-FAKE-0123",
+    "model": "ST18000NM013J",
+    "type": "HDD",
+    "size": 18000207937536
+  },
+  {
+    "name": "sdz",
+    "serial": "SN-FAKE-0124",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdf",
+    "serial": "SN-FAKE-0125",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdi",
+    "serial": "SN-FAKE-0126",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdh",
+    "serial": "SN-FAKE-0127",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdg",
+    "serial": "SN-FAKE-0128",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdw",
+    "serial": "SN-FAKE-0129",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdl",
+    "serial": "SN-FAKE-0130",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdn",
+    "serial": "SN-FAKE-0131",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdt",
+    "serial": "SN-FAKE-0132",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdm",
+    "serial": "SN-FAKE-0133",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdk",
+    "serial": "SN-FAKE-0134",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdu",
+    "serial": "SN-FAKE-0135",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  },
+  {
+    "name": "sdx",
+    "serial": "SN-FAKE-0136",
+    "model": "KPM5XRUG3T84",
+    "type": "SSD",
+    "size": 3840755982336
+  }
+]

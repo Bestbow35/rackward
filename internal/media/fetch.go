@@ -1,0 +1,361 @@
+package media
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
+)
+
+// Source is a configured app with what Fetch needs to reach it.
+type Source struct {
+	App
+	Key      string // API key / Plex token: sent as a header, never recorded
+	Insecure bool
+	client   *http.Client
+}
+
+// meta is the recording's "apps.json": the apps and when they were read.
+type meta struct {
+	At   time.Time `json:"at"`
+	Apps []App     `json:"apps"`
+}
+
+// Fetcher reads every app. It only sends GET requests (httpx refuses the rest).
+type Fetcher struct {
+	Sources  []*Source
+	Timeout  time.Duration // per request
+	Requests int           // newest Seerr requests to follow
+	Log      *slog.Logger
+	Now      func() time.Time
+}
+
+// NewFetcher builds a client per app.
+func NewFetcher(srcs []*Source, timeout time.Duration, requests int, log *slog.Logger) (*Fetcher, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+	for _, s := range srcs {
+		if s.client == nil {
+			if err := s.build(timeout, log); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &Fetcher{Sources: srcs, Timeout: timeout, Requests: requests, Log: log, Now: time.Now}, nil
+}
+
+// build makes the app's client: GET only, its key as a header, TLS verified
+// unless Insecure.
+func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
+	s.KeyID = KeyID(s.Key)
+	key, kind := s.Key, s.Kind
+	c, err := httpx.New(httpx.Options{Collector: s.Name, Insecure: s.Insecure, Timeout: timeout, Log: log,
+		Auth: func(r *http.Request) {
+			r.Header.Set("Accept", "application/json")
+			switch {
+			case key == "":
+			case kind == "plex":
+				r.Header.Set("X-Plex-Token", key)
+			default:
+				r.Header.Set("X-Api-Key", key)
+			}
+		}})
+	if err != nil {
+		return fmt.Errorf("media app %s: %w", s.Name, err)
+	}
+	s.client = c
+	return nil
+}
+
+// raw collects one round's files, safely from several goroutines.
+type raw struct {
+	mu sync.Mutex
+	r  collector.Raw
+}
+
+func (w *raw) put(name string, b []byte) {
+	w.mu.Lock()
+	w.r[name] = b
+	w.mu.Unlock()
+}
+
+// get fetches one endpoint, prunes it through its wire type (or keeps text)
+// and stores it as <app>/<file>.
+func (f *Fetcher) get(ctx context.Context, s *Source, w *raw, file, path string) error {
+	u := strings.TrimSuffix(s.URL, "/") + path
+	body, err := httpx.Get(ctx, s.client, u)
+	if err != nil {
+		return err
+	}
+	out, err := prune(s.Kind, file, body)
+	if err != nil {
+		return fmt.Errorf("GET %s: %w", strings.SplitN(path, "?", 2)[0], err)
+	}
+	w.put(s.Name+"/"+file, out)
+	return nil
+}
+
+// prune decodes body into its wire type and re-encodes it: unread fields
+// (and secrets) are gone. Seerr's copies of the arr API keys become KeyIDs.
+func prune(kind, file string, body []byte) ([]byte, error) {
+	if textFile(kind, file) {
+		s := strings.TrimSpace(string(body))
+		if len(s) > 64 {
+			s = s[:64]
+		}
+		return []byte(s), nil
+	}
+	v := WireType(kind, file)
+	if v == nil {
+		return nil, fmt.Errorf("no wire type for %s %s", kind, file)
+	}
+	if err := json.Unmarshal(body, v); err != nil {
+		return nil, fmt.Errorf("unexpected response: %w", err)
+	}
+	if srv, ok := v.(*seerrServers); ok {
+		for i := range *srv {
+			(*srv)[i].APIKey = KeyID((*srv)[i].APIKey)
+		}
+	}
+	if q, ok := v.(*arrQueue); ok { // the download client reports hashes in lower case
+		for i := range q.Records {
+			q.Records[i].DownloadID = strings.ToLower(q.Records[i].DownloadID)
+		}
+	}
+	return json.MarshalIndent(v, "", "  ")
+}
+
+type endpoint struct{ file, path string }
+
+// base lists each kind's phase-1 endpoints. The first one answers "is it up?".
+func (f *Fetcher) base(kind string) []endpoint {
+	switch kind {
+	case "seerr":
+		return []endpoint{{"status.json", "/api/v1/status"}, {"settings/sonarr.json", "/api/v1/settings/sonarr"},
+			{"settings/radarr.json", "/api/v1/settings/radarr"}, {"settings/plex.json", "/api/v1/settings/plex"},
+			{"request.json", "/api/v1/request?take=" + strconv.Itoa(f.Requests) + "&skip=0&sort=added&filter=all"}}
+	case "sonarr", "radarr":
+		return []endpoint{{"system/status.json", "/api/v3/system/status"}, {"health.json", "/api/v3/health"},
+			{"queue.json", "/api/v3/queue?page=1&pageSize=200"}, {"diskspace.json", "/api/v3/diskspace"},
+			{"downloadclient.json", "/api/v3/downloadclient"}, {"indexer.json", "/api/v3/indexer"},
+			{"rootfolder.json", "/api/v3/rootfolder"}}
+	case "prowlarr":
+		return []endpoint{{"system/status.json", "/api/v1/system/status"}, {"health.json", "/api/v1/health"},
+			{"applications.json", "/api/v1/applications"}, {"indexerproxy.json", "/api/v1/indexerproxy"},
+			{"indexerstatus.json", "/api/v1/indexerstatus"}, {"indexer.json", "/api/v1/indexer"}}
+	case "qbittorrent":
+		return []endpoint{{"app/version.txt", "/api/v2/app/version"}, {"transfer/info.json", "/api/v2/transfer/info"},
+			{"torrents/stalled.json", "/api/v2/torrents/info?filter=stalled_downloading"}}
+	case "fileflows":
+		return []endpoint{{"status.json", "/api/status"}, {"library.json", "/api/library"},
+			{"library-file/status.json", "/api/library-file/status"},
+			{"library-file/list-0.json", "/api/library-file/list-all?status=0"},
+			{"library-file/list-2.json", "/api/library-file/list-all?status=2"},
+			{"library-file/list-4.json", "/api/library-file/list-all?status=4"}}
+	case "plex":
+		return []endpoint{{"identity.json", "/identity"}, {"sections.json", "/library/sections"},
+			{"sessions.json", "/status/sessions"}}
+	}
+	return nil
+}
+
+// phase1 reads an app's own state. If its first endpoint fails the app is
+// down (error.txt); a later endpoint failing is a warning (warnings.txt).
+func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
+	if s.Kind == "flaresolverr" {
+		f.flare(ctx, s, w)
+		return
+	}
+	if s.Kind == "fileflows" && f.fileflowsWebOnly(ctx, s, w) {
+		return
+	}
+	var warns []string
+	for i, e := range f.base(s.Kind) {
+		if err := f.get(ctx, s, w, e.file, e.path); err != nil {
+			if i == 0 {
+				w.put(s.Name+"/error.txt", []byte(err.Error()))
+				return
+			}
+			warns = append(warns, err.Error())
+		}
+	}
+	if len(warns) > 0 {
+		w.put(s.Name+"/warnings.txt", []byte(strings.Join(warns, "\n")))
+	}
+}
+
+// reFFVersion: FileFlows' web page names its version in a meta tag.
+var reFFVersion = regexp.MustCompile(`<meta name="(?:app-)?version" content="([^"]+)"`)
+
+// fileflowsWebOnly: when FileFlows' API doesn't answer (newer versions keep it
+// behind a subscription), its public web page still tells that it is up and
+// its version. Reports true when it handled the app that way.
+func (f *Fetcher) fileflowsWebOnly(ctx context.Context, s *Source, w *raw) bool {
+	base := strings.TrimSuffix(s.URL, "/")
+	if _, err := httpx.Get(ctx, s.client, base+"/api/status"); err == nil {
+		return false // the API answers: read it the usual way
+	}
+	body, err := httpx.Get(ctx, s.client, base+"/")
+	if err != nil || !strings.Contains(string(body), "<title>FileFlows</title>") {
+		return false // not even the page: phase 1 reports the API's error
+	}
+	web := ffWeb{}
+	if m := reFFVersion.FindSubmatch(body); m != nil {
+		web.Version = string(m[1])
+	}
+	b, _ := json.MarshalIndent(web, "", "  ")
+	w.put(s.Name+"/web.json", b)
+	return true
+}
+
+// flare: FlareSolverr answers GET / with a status; Byparr redirects / to its
+// docs and has GET /health (slow: it starts a browser).
+func (f *Fetcher) flare(ctx context.Context, s *Source, w *raw) {
+	base := strings.TrimSuffix(s.URL, "/")
+	body, err := httpx.Get(ctx, s.client, base+"/")
+	if err == nil {
+		var st flareStatus
+		if json.Unmarshal(body, &st) == nil && (st.Msg != "" || st.Version != "") {
+			b, _ := json.MarshalIndent(st, "", "  ")
+			w.put(s.Name+"/status.json", b)
+			return
+		}
+	}
+	var se *httpx.StatusError
+	if err != nil && !errors.As(err, &se) {
+		w.put(s.Name+"/error.txt", []byte(err.Error()))
+		return
+	}
+	hctx, cancel := context.WithTimeout(ctx, max(f.Timeout, 20*time.Second))
+	defer cancel()
+	body, err = httpx.Get(hctx, s.client, base+"/health")
+	if err != nil {
+		w.put(s.Name+"/error.txt", []byte(err.Error()))
+		return
+	}
+	st := flareStatus{Status: "ok"}
+	_ = json.Unmarshal(body, &st)
+	b, _ := json.MarshalIndent(st, "", "  ")
+	w.put(s.Name+"/status.json", b)
+}
+
+// Fetch reads every app: phase 1 (each app's own state, in parallel), then
+// phase 2 (what the tracked requests need: their Sonarr/Radarr items, their
+// torrents, their Plex items).
+func (f *Fetcher) Fetch(ctx context.Context) (collector.Raw, error) {
+	w := &raw{r: collector.Raw{}}
+	m := meta{At: f.Now().UTC()}
+	for _, s := range f.Sources {
+		m.Apps = append(m.Apps, s.App)
+	}
+	mb, _ := json.MarshalIndent(m, "", "  ")
+	w.put("apps.json", mb)
+
+	var wg sync.WaitGroup
+	for _, s := range f.Sources {
+		wg.Go(func() { f.phase1(ctx, s, w) })
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	snap, err := Parse(w.r)
+	if err != nil {
+		return nil, err
+	}
+	needs := phase2Needs(snap)
+	for _, s := range f.Sources {
+		paths := needs[s.Name]
+		if len(paths) == 0 {
+			continue
+		}
+		wg.Go(func() {
+			var warns []string
+			for _, e := range paths {
+				if err := f.get(ctx, s, w, e.file, e.path); err != nil {
+					var se *httpx.StatusError
+					if errors.As(err, &se) && se.Code == http.StatusNotFound {
+						continue // removed from the app: the request shows that
+					}
+					warns = append(warns, err.Error())
+				}
+			}
+			if len(warns) > 0 {
+				w.mu.Lock()
+				old := string(w.r[s.Name+"/warnings.txt"])
+				w.mu.Unlock()
+				w.put(s.Name+"/warnings.txt", []byte(strings.TrimSpace(old+"\n"+strings.Join(warns, "\n"))))
+			}
+		})
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return w.r, nil
+}
+
+// phase2Needs lists the per-item lookups the tracked requests need, by app.
+func phase2Needs(s *Snapshot) map[string][]endpoint {
+	needs := map[string][]endpoint{}
+	seen := map[string]bool{}
+	add := func(app string, e endpoint) {
+		if app == "" || seen[app+"|"+e.file] {
+			return
+		}
+		seen[app+"|"+e.file] = true
+		needs[app] = append(needs[app], e)
+	}
+	for _, r := range s.Requests {
+		arr := s.arrFor(r)
+		if arr != nil && arr.Up && r.ItemID > 0 {
+			id := strconv.Itoa(r.ItemID)
+			if arr.Kind == "radarr" {
+				add(arr.Name, endpoint{"movie/" + id + ".json", "/api/v3/movie/" + id})
+			} else {
+				add(arr.Name, endpoint{"series/" + id + ".json", "/api/v3/series/" + id})
+			}
+		}
+		if r.RatingKey != "" {
+			for _, p := range s.plexFor(r.App) {
+				add(p.Name, endpoint{"metadata/" + r.RatingKey + ".json", "/library/metadata/" + url.PathEscape(r.RatingKey)})
+			}
+		}
+	}
+	// Torrents of everything in the *arr queues, from each download client they use.
+	for arrName, q := range s.Queue {
+		var hashes []string
+		for _, x := range q {
+			if x.DownloadID != "" {
+				hashes = append(hashes, strings.ToLower(x.DownloadID))
+			}
+		}
+		if len(hashes) == 0 {
+			continue
+		}
+		sort.Strings(hashes)
+		for _, qb := range s.downloadersOf(arrName) {
+			add(qb.Name, endpoint{"torrents/queue-" + arrName + ".json", "/api/v2/torrents/info?hashes=" + strings.Join(hashes, "|")})
+		}
+	}
+	return needs
+}
+
+// ThresholdsFrom maps the config's stuck_after values to stages.
+func ThresholdsFrom(sending, searching, downloading, importing, processing, adding time.Duration) Thresholds {
+	return Thresholds{StageSending: sending, StageSearching: searching, StageDownloading: downloading,
+		StageImporting: importing, StageProcessing: processing, StageAdding: adding}
+}

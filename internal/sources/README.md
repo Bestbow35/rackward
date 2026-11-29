@@ -1,0 +1,13 @@
+# internal/sources — in-app source setup (decision 0015)
+The collectors Rackward reads: `config.yaml` ones (built once, read-only here) and ones added in the UI
+(`store.Source`, secrets sealed per field with `internal/secret`). No store writes beyond its own table.
+
+- `Kinds()`: the form spec per kind (fields, help, which are secret); only kinds with a registered collector.
+  Each carries its `category`, `adds` and step-by-step `guide` from `guides.go` (decision 0027);
+  `TestEveryKindHasAGuide` fails for a registered collector without a form and a guide.
+- A UI source is built like a config one: its fields → `config.OneCollector` (defaults, validation, **no**
+  `${ENV}` expansion) → `collector.BuildOne`. Secrets are opened only to build the collector.
+- `Collectors(ctx)`: what the scheduler runs this cycle (`Scheduler.Sources`); UI collectors are rebuilt only
+  when their settings change. `List()` never returns a secret, only which are set.
+- `Add` / `Update` (secret nil = keep, "" = clear) / `Remove` call `Changed` (the scheduler's `Trigger`).
+- `Test(input)`: one real collection with the given settings (stored secrets fill the blanks), counts or error.

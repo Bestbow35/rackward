@@ -1,0 +1,12 @@
+[
+  {
+    "source": "UpdateCheck",
+    "type": "warning",
+    "message": "label-470"
+  },
+  {
+    "source": "MetadataCheck",
+    "type": "warning",
+    "message": "label-471"
+  }
+]

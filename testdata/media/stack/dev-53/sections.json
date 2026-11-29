@@ -1,0 +1,26 @@
+{
+  "MediaContainer": {
+    "Directory": [
+      {
+        "key": "1",
+        "type": "movie",
+        "title": "label-373",
+        "Location": [
+          {
+            "path": "/media/plex/Movies"
+          }
+        ]
+      },
+      {
+        "key": "2",
+        "type": "show",
+        "title": "label-399",
+        "Location": [
+          {
+            "path": "/media/plex/TvShows"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,305 @@
+package synology
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+const fixtures = "../../../testdata/synology/7.2"
+
+func load(t *testing.T) collector.Raw {
+	t.Helper()
+	raw, err := collector.ReadRaw(fixtures)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func TestParse(t *testing.T) {
+	snap, err := Parse("nas-02", load(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := snap.Devices[0]
+	if len(snap.Devices) != 1 || d.Kind != model.KindNAS || d.Name != "nas-02" || d.Vendor != "Synology" || d.Model != "DS920+" ||
+		d.OS != "DSM" || d.OSVersion != "7.2.1-69057 Update 5" || d.Serial != "FAKE-SYNO-0001" {
+		t.Errorf("device %+v", d)
+	}
+	ifs := map[string]model.Interface{}
+	for _, i := range snap.Interfaces {
+		ifs[i.Name] = i
+	}
+	if e := ifs["eth0"]; e.MAC != "02:00:00:00:22:01" || !e.OperUp || e.Kind != model.IfEthernet || e.PortIndex != 1 || e.Label != "LAN 1" {
+		t.Errorf("eth0 %+v", e)
+	}
+	if _, ok := ifs["tun1000"]; ok {
+		t.Error("a VPN tunnel is not a NIC")
+	}
+	if len(snap.Addresses) != 1 || snap.Addresses[0].IP != "10.0.0.22" || snap.Addresses[0].PrefixLen != 24 {
+		t.Errorf("addresses %+v (link-local left out)", snap.Addresses)
+	}
+
+	guests := map[string]model.Device{}
+	for _, g := range snap.Guests {
+		guests[g.Key] = g
+	}
+	// Apps: the owner's packages only; DSM's own are left out.
+	for _, k := range []string{"pkg:FileStation", "pkg:SMBService"} {
+		if _, ok := guests[k]; ok {
+			t.Errorf("%s is part of DSM", k)
+		}
+	}
+	if g := guests["pkg:PlexMediaServer"]; g.GuestKind != model.GuestApp || g.Name != "Plex Media Server" || g.Status != model.StatusDown {
+		t.Errorf("plex %+v", g)
+	}
+	if guests["pkg:ContainerManager"].Status != model.StatusUp {
+		t.Error("running package is up")
+	}
+	if g := guests["ct:jellyfin"]; g.GuestKind != model.GuestContainer || g.Status != model.StatusUp || g.ParentKey != devKey {
+		t.Errorf("jellyfin %+v", g)
+	}
+	if guests["ct:old-test"].Status != model.StatusDown {
+		t.Error("exited container is down")
+	}
+	if len(guests) != 7 {
+		t.Errorf("guests %d: %v", len(guests), guests)
+	}
+	hints := map[string]int{}
+	for _, s := range snap.Services {
+		hints[s.DeviceKey] = s.Port
+	}
+	if len(snap.Services) != 2 || hints["ct:jellyfin"] != 8096 || hints["ct:adguard"] != 3001 {
+		t.Errorf("hints %+v (TCP host ports, UDP left out)", snap.Services)
+	}
+
+	h := map[string]model.Health{}
+	for _, x := range snap.Health {
+		h[x.Key()] = x
+	}
+	if p := h["pool/pool1"]; p.Status != model.HealthOK || p.Detail["raid"] != "shr" {
+		t.Errorf("pool %+v", p)
+	}
+	if v := h["storage/volume1"]; v.Status != model.HealthOK || v.UsedPct == nil || int(*v.UsedPct) != 90 || v.Detail["pool"] != "pool1" {
+		t.Errorf("volume1 %+v", v)
+	}
+	if v := h["storage/volume2"]; v.Status != model.HealthWarning || v.Reasons[0] != "volume attention" {
+		t.Errorf("volume2 %+v", v)
+	}
+	if d := h["disk/sata1"]; d.Status != model.HealthOK || d.TempC == nil || *d.TempC != 34 || d.Detail["model"] != "Seagate ST4000VN008-2DR166" ||
+		d.Detail["slot"] != "Drive 1" || d.Detail["pool"] != "pool1" || d.LifeLeftPct != nil {
+		t.Errorf("sata1 %+v", d)
+	}
+	if d := h["disk/sata3"]; d.Status != model.HealthWarning || !strings.Contains(strings.Join(d.Reasons, ";"), "8 uncorrectable errors") ||
+		strings.Join(d.Reasons, ";") != "SMART warning;8 uncorrectable errors" {
+		t.Errorf("sata3 %+v", d)
+	}
+	if d := h["disk/nvme0n1"]; d.LifeLeftPct == nil || *d.LifeLeftPct != 97 {
+		t.Errorf("nvme %+v", d)
+	}
+	if b := h["backup/Photos to cloud"]; b.Status != model.HealthOK || b.LastSuccess == nil ||
+		!b.LastSuccess.Equal(time.Date(2026, 11, 23, 3, 0, 0, 0, time.Local)) || b.Detail["target"] != "cloud_image" {
+		t.Errorf("backup 1 %+v", b)
+	}
+	if b := h["backup/Docker configs to USB"]; b.Status != model.HealthDegraded || b.Reasons[0] != "last backup failed" {
+		t.Errorf("backup 2 %+v", b)
+	}
+	if b := h["backup/New task"]; b.Status != model.HealthWarning || b.LastSuccess == nil || !b.LastSuccess.IsZero() {
+		t.Errorf("never-run backup %+v", b)
+	}
+	if len(snap.HealthRead) != 1 {
+		t.Errorf("health read %v", snap.HealthRead)
+	}
+	if len(snap.Warnings) != 1 || !strings.Contains(snap.Warnings[0], "105") {
+		t.Errorf("warnings %v", snap.Warnings)
+	}
+}
+
+func TestOnlyReads(t *testing.T) {
+	for _, r := range append(reads, backupStatus) {
+		if !allowed(r.api, r.method) {
+			t.Errorf("%s %s", r.api, r.method)
+		}
+		for _, w := range []string{"set", "create", "delete", "start", "stop", "backup", "cancel", "update", "upgrade", "install"} {
+			if strings.EqualFold(r.method, w) {
+				t.Errorf("%s %s is not a read", r.api, r.method)
+			}
+		}
+	}
+	if allowed("SYNO.Docker.Container", "stop") || allowed("SYNO.Backup.Task", "backup") || allowed("SYNO.API.Auth", "token") {
+		t.Error("writes must not be allowed")
+	}
+}
+
+type fake struct {
+	mu      sync.Mutex
+	posts   []string // api/method of every POST
+	gets    []string
+	logouts int
+	deny    map[string]int // api → error code
+	loginOK bool
+}
+
+func (f *fake) server(t *testing.T) *httptest.Server {
+	t.Helper()
+	raw := load(t)
+	files := map[string]string{"SYNO.DSM.Info": FileInfo, "SYNO.DSM.Network": FileNetwork, "SYNO.Core.Package": FilePackages,
+		"SYNO.Docker.Container": FileContainers, "SYNO.Storage.CGI.Storage": FileStorage, "SYNO.Backup.Task": FileBackups}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		api, method := r.Form.Get("api"), r.Form.Get("method")
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if r.Method == http.MethodPost {
+			f.posts = append(f.posts, api+" "+method)
+			if r.URL.Query().Get("passwd") != "" {
+				t.Error("password in the URL")
+			}
+			if api == apiAuth && method == "login" && r.PostForm.Get("account") == "rackward" && r.PostForm.Get("passwd") == "pw" && f.loginOK {
+				_, _ = w.Write([]byte(`{"data":{"sid":"SID123"},"success":true}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"error":{"code":400},"success":false}`))
+			return
+		}
+		f.gets = append(f.gets, api+" "+method)
+		switch {
+		case api == apiInfo:
+			_, _ = w.Write(raw[FileAPIs])
+			return
+		case r.Form.Get("_sid") != "SID123":
+			_, _ = w.Write([]byte(`{"error":{"code":119},"success":false}`))
+			return
+		case api == apiAuth && method == "logout":
+			f.logouts++
+			_, _ = w.Write([]byte(`{"success":true}`))
+			return
+		}
+		if c := f.deny[api]; c != 0 {
+			_, _ = w.Write([]byte(`{"error":{"code":` + itoa(c) + `},"success":false}`))
+			return
+		}
+		if api == "SYNO.Backup.Task" && method == "status" {
+			_, _ = w.Write(raw[BackupStatusFile(atoi(r.Form.Get("task_id")))])
+			return
+		}
+		if b, ok := raw[files[api]]; ok {
+			_, _ = w.Write(b)
+			return
+		}
+		_, _ = w.Write([]byte(`{"error":{"code":102},"success":false}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
+
+func TestFetch(t *testing.T) {
+	f := &fake{loginOK: true, deny: map[string]int{"SYNO.Virtualization.Guest": 105}}
+	srv := f.server(t)
+	c, err := New(config.Synology{Common: config.Common{Name: "nas-02", URL: srv.URL}, Username: "rackward", Password: "pw"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := collector.WithHealth(context.Background(), func(string) bool { return true })
+	snap, err := c.Collect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.posts) != 1 || f.posts[0] != "SYNO.API.Auth login" {
+		t.Errorf("POSTs %v: the login is the only one", f.posts)
+	}
+	if f.logouts != 1 {
+		t.Errorf("logouts %d", f.logouts)
+	}
+	if len(snap.Health) == 0 || len(snap.Guests) != 7 {
+		t.Errorf("health %d, guests %d", len(snap.Health), len(snap.Guests))
+	}
+	n := 0
+	for _, g := range f.gets {
+		if g == "SYNO.Backup.Task status" {
+			n++
+		}
+	}
+	if n != 3 {
+		t.Errorf("backup status reads %d", n)
+	}
+	if !strings.Contains(strings.Join(snap.Warnings, "|"), "Virtualization") {
+		t.Errorf("warnings %v", snap.Warnings)
+	}
+}
+
+func TestFetchNotAdmin(t *testing.T) {
+	f := &fake{loginOK: true, deny: map[string]int{"SYNO.Storage.CGI.Storage": 105, "SYNO.Virtualization.Guest": 105}}
+	srv := f.server(t)
+	c, _ := New(config.Synology{Common: config.Common{Name: "nas-02", URL: srv.URL}, Username: "rackward", Password: "pw"}, nil)
+	snap, err := c.Collect(collector.WithHealth(context.Background(), func(string) bool { return true }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := strings.Join(snap.Warnings, "|")
+	if !strings.Contains(w, "administrators group") {
+		t.Errorf("warnings %v", snap.Warnings)
+	}
+	// Backups still read: health is fresh for what the user can see.
+	if len(snap.HealthRead) != 1 {
+		t.Errorf("health read %v", snap.HealthRead)
+	}
+	for _, h := range snap.Health {
+		if h.Kind != model.HealthBackup {
+			t.Errorf("unexpected %s", h.Key())
+		}
+	}
+}
+
+func TestFetchHealthFlaky(t *testing.T) {
+	f := &fake{loginOK: true, deny: map[string]int{"SYNO.Storage.CGI.Storage": 100}}
+	srv := f.server(t)
+	c, _ := New(config.Synology{Common: config.Common{Name: "nas-02", URL: srv.URL}, Username: "rackward", Password: "pw"}, nil)
+	snap, err := c.Collect(collector.WithHealth(context.Background(), func(string) bool { return true }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Health) != 0 || len(snap.HealthRead) != 0 {
+		t.Errorf("a failed health read keeps what's stored: %d items, read %v", len(snap.Health), snap.HealthRead)
+	}
+}
+
+func TestFetchLoginRefused(t *testing.T) {
+	f := &fake{}
+	srv := f.server(t)
+	c, _ := New(config.Synology{Common: config.Common{Name: "nas-02", URL: srv.URL}, Username: "rackward", Password: "pw"}, nil)
+	_, err := c.Collect(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "wrong username or password") {
+		t.Errorf("err %v", err)
+	}
+}
+
+// M18: Hyper Backup tasks are the NAS's backup jobs too.
+func TestBackupJobs(t *testing.T) {
+	snap, err := Parse("syn", load(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Backups) != 1 || len(snap.Backups[0].Jobs) != 3 {
+		t.Fatalf("backups %+v", snap.Backups)
+	}
+	j := snap.Backups[0].Jobs
+	if j[0].LastStatus != model.BackupOK || j[0].LastSuccess == nil || j[1].LastStatus != model.BackupFailed ||
+		j[1].LastSuccess != nil || j[2].LastRun != nil || j[2].LastStatus != "" {
+		t.Errorf("jobs %+v", j)
+	}
+}

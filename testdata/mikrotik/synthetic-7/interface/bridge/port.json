@@ -1,0 +1,7 @@
+[
+  {"interface": "ether1", "bridge": "bridge", "pvid": "60", "frame-types": "admit-only-untagged-and-priority-tagged", "disabled": "false"},
+  {"interface": "bond-srv1", "bridge": "bridge", "pvid": "1", "frame-types": "admit-all", "disabled": "false"},
+  {"interface": "bond-nas", "bridge": "bridge", "pvid": "1", "frame-types": "admit-all", "disabled": "false"},
+  {"interface": "sfp-sfpplus15", "bridge": "bridge", "pvid": "1", "frame-types": "admit-all", "disabled": "false"},
+  {"interface": "sfp-sfpplus16", "bridge": "bridge", "pvid": "1", "frame-types": "admit-only-vlan-tagged", "disabled": "false"}
+]

@@ -1,0 +1,8 @@
+{
+  "data": [
+    {"Package": "proxmox-ve", "Version": "9.3.0", "OldVersion": "9.2.0", "Origin": "Proxmox", "Priority": "optional", "Section": "admin"},
+    {"Package": "pve-manager", "Version": "9.3.1", "OldVersion": "9.2.21", "Origin": "Proxmox", "Priority": "optional", "Section": "admin"},
+    {"Package": "qemu-server", "Version": "9.2.24", "OldVersion": "9.2.20", "Origin": "Proxmox", "Priority": "optional", "Section": "admin"},
+    {"Package": "libzstd1", "Version": "1.5.7+dfsg-1+deb13u1", "OldVersion": "1.5.7+dfsg-1", "Origin": "Debian", "Priority": "optional", "Section": "libs"}
+  ]
+}

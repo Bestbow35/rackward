@@ -1,0 +1,12 @@
+# internal/exposure — M17 (decision 0032)
+What the internet can reach, and how worrying each thing is. Pure; depends on `model` only (diff and the API use it).
+
+- `Collect(routers, routes, owner)` → `[]Item`: enabled port forwards, UPnP mappings, enabled VPN servers, Cloudflare
+  Tunnel names, and a reverse proxy's names when a TCP forward reaches the proxy's device on 443 (HTTPS names) / 80.
+  `Item.Key` is stable across cycles (`<kind>|<source>|…`); `owner(ip)` is the device with an address.
+- `Grade(Facts)` → `danger | warning | ok` + reasons, worst first: risky ports (`riskyPorts`), admin apps
+  (`adminApps`), apps without a login (`noLogin`), plain HTTP, no login seen, nothing known answering, unknown target,
+  UPnP; ok for HTTPS / tunnels to an app with its own login or a 401/403 page, and VPN servers. No version grading
+  until M19.
+- Events (`exposure_new` / `exposure_gone`) are raised by `internal/diff` (`exposures.go`); the page is `GET
+  /api/exposure` (`internal/api/exposure.go`).

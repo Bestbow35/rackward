@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "id": "backup-f4000000-0001",
+      "type": "vzdump",
+      "node": "dev-02",
+      "schedule": "sun 01:00",
+      "storage": "NFS_BackUp",
+      "enabled": 1,
+      "next-run": 1795942800,
+      "all": 1
+    }
+  ]
+}

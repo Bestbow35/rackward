@@ -1,0 +1,171 @@
+package proxy
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
+	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// caddy reads GET /config/ through the read-only window (setup guide §11b).
+type caddy struct {
+	base string
+	hc   *http.Client
+}
+
+// NewCaddy builds a Caddy collector.
+func NewCaddy(c config.Caddy, log *slog.Logger) (collector.Collector, error) {
+	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 10 * time.Second}
+	if c.Username != "" || c.Password != "" {
+		u, p := c.Username, c.Password
+		o.Auth = func(r *http.Request) { r.SetBasicAuth(u, p) }
+	}
+	hc, err := httpx.New(o)
+	if err != nil {
+		return nil, err
+	}
+	f := &caddy{base: strings.TrimRight(c.URL, "/"), hc: hc}
+	return &base{name: c.Name, kind: KindCaddy, host: hostOf(c.URL), tlsPort: c.TLSPort, f: f, parse: ParseCaddy}, nil
+}
+
+func (c *caddy) fetch(ctx context.Context, raw collector.Raw) error {
+	body, err := httpx.Get(ctx, c.hc, c.base+"/config/")
+	if err != nil {
+		return err
+	}
+	raw["config.json"] = body
+	return nil
+}
+
+// Caddy's JSON config, the parts that say where names go.
+type caddyConfig struct {
+	Apps struct {
+		HTTP struct {
+			Servers map[string]caddyServer `json:"servers"`
+		} `json:"http"`
+	} `json:"apps"`
+}
+
+type caddyServer struct {
+	Listen         []string        `json:"listen"`
+	Routes         []caddyRoute    `json:"routes"`
+	TLSPolicies    json.RawMessage `json:"tls_connection_policies"`
+	AutomaticHTTPS *struct {
+		Disable bool `json:"disable"`
+	} `json:"automatic_https"`
+}
+
+type caddyRoute struct {
+	Match  []map[string]json.RawMessage `json:"match"`
+	Handle []caddyHandler               `json:"handle"`
+}
+
+type caddyHandler struct {
+	Handler   string       `json:"handler"`
+	Routes    []caddyRoute `json:"routes"` // subroute
+	Upstreams []struct {
+		Dial string `json:"dial"`
+	} `json:"upstreams"`
+	Transport *struct {
+		Protocol string          `json:"protocol"`
+		TLS      json.RawMessage `json:"tls"`
+	} `json:"transport"`
+}
+
+// ParseCaddy turns Caddy's config into routes: every reverse_proxy under a
+// host matcher, with the paths that lead to it.
+func ParseCaddy(name string, raw collector.Raw) (*collector.Snapshot, error) {
+	snap := collector.NewSnapshot(name, KindCaddy)
+	body, ok := raw["config.json"]
+	if !ok {
+		return nil, errors.New("caddy: config.json missing")
+	}
+	var cfg caddyConfig
+	if err := json.Unmarshal(body, &cfg); err != nil {
+		return nil, fmt.Errorf("caddy: config.json: %w", err)
+	}
+	seen := map[string]bool{}
+	for _, srv := range cfg.Apps.HTTP.Servers {
+		tlsOn := serverTLS(srv)
+		var walk func(routes []caddyRoute, hosts []string, path string)
+		walk = func(routes []caddyRoute, hosts []string, path string) {
+			for _, rt := range routes {
+				h, p := hosts, path
+				for _, m := range rt.Match {
+					var hs, ps []string
+					if b, ok := m["host"]; ok {
+						_ = json.Unmarshal(b, &hs)
+					}
+					if b, ok := m["path"]; ok {
+						_ = json.Unmarshal(b, &ps)
+					}
+					if len(hs) > 0 {
+						h = hs
+					}
+					if len(ps) > 0 {
+						p = strings.TrimSuffix(ps[0], "*")
+					}
+				}
+				for _, hd := range rt.Handle {
+					switch hd.Handler {
+					case "subroute":
+						walk(hd.Routes, h, p)
+					case "reverse_proxy":
+						scheme := "http"
+						if hd.Transport != nil && len(hd.Transport.TLS) > 0 && string(hd.Transport.TLS) != "null" {
+							scheme = "https"
+						}
+						for _, up := range hd.Upstreams {
+							host, port, err := net.SplitHostPort(up.Dial)
+							if err != nil || strings.ContainsAny(up.Dial, "{}") {
+								continue // a unix socket or a placeholder
+							}
+							for _, name := range h {
+								r := model.Route{Proxy: KindCaddy, Host: strings.ToLower(name), Path: p,
+									Backend: scheme + "://" + net.JoinHostPort(host, port), TLS: tlsOn, Enabled: true,
+									Source: snap.Collector}
+								if !seen[r.Key()] {
+									seen[r.Key()] = true
+									snap.Routes = append(snap.Routes, r)
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		walk(srv.Routes, nil, "")
+	}
+	if err := finish(snap, raw, "Caddy"); err != nil {
+		return nil, fmt.Errorf("caddy: %w", err)
+	}
+	snap.Sort()
+	return snap, nil
+}
+
+// serverTLS: Caddy serves HTTPS on a server that listens on 443, or has TLS
+// connection policies, unless automatic HTTPS is off and there are none.
+func serverTLS(s caddyServer) bool {
+	if len(s.TLSPolicies) > 0 && string(s.TLSPolicies) != "null" {
+		return true
+	}
+	if s.AutomaticHTTPS != nil && s.AutomaticHTTPS.Disable {
+		return false
+	}
+	for _, l := range s.Listen {
+		if strings.HasSuffix(l, ":443") {
+			return true
+		}
+	}
+	return false
+}

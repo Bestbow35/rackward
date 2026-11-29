@@ -1,0 +1,249 @@
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	_ "github.com/Bestbow35/rackward/internal/collector/all"
+	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/store"
+)
+
+// replay is a collector that parses a fixture directory; mutate can edit the
+// snapshot (e.g. stop a VM) before it's returned.
+type replay struct {
+	name, kind, dir string
+	mutate          func(*collector.Snapshot)
+	err             error
+	hang, panics    bool
+}
+
+func (r *replay) Name() string { return r.name }
+func (r *replay) Kind() string { return r.kind }
+func (r *replay) Collect(ctx context.Context) (*collector.Snapshot, error) {
+	switch {
+	case r.panics:
+		panic("boom")
+	case r.hang:
+		<-ctx.Done()
+		return nil, ctx.Err()
+	case r.err != nil:
+		return nil, r.err
+	}
+	raw, err := collector.ReadRaw(r.dir)
+	if err != nil {
+		return nil, err
+	}
+	p, _ := collector.ParserFor(r.kind)
+	s, err := p(r.name, raw)
+	if err == nil && r.mutate != nil {
+		r.mutate(s)
+	}
+	return s, err
+}
+
+func labCollectors() (u, sw, pve *replay) {
+	return &replay{name: "unifi", kind: "unifi", dir: "../../testdata/unifi/unifi-os"},
+		&replay{name: "swos", kind: "swos", dir: "../../testdata/swos/2.18"},
+		&replay{name: "proxmox", kind: "proxmox", dir: "../../testdata/proxmox/9.2"}
+}
+
+func newSched(t *testing.T, cs ...collector.Collector) (*Scheduler, *store.Store) {
+	t.Helper()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "p.db"), log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
+	return &Scheduler{Collectors: cs, Store: st, Interval: time.Hour, Timeout: 200 * time.Millisecond,
+		GoneAfter: 2, Log: log, Now: func() time.Time { now = now.Add(time.Second); return now }}, st
+}
+
+func kinds(evs []model.Event) []model.EventKind {
+	var out []model.EventKind
+	for _, e := range evs {
+		out = append(out, e.Kind)
+	}
+	return out
+}
+
+// M2 Done-when, on recorded data: VM stop → guest_stopped within one cycle;
+// a pulled cable → link_down after two cycles; no change → zero events.
+func TestDoneWhenOnFixtures(t *testing.T) {
+	u, sw, pve := labCollectors()
+	s, st := newSched(t, u, sw, pve)
+	ctx := context.Background()
+
+	c, err := s.RunCycle(ctx)
+	if err != nil || len(c.Events) != 1 || c.Events[0].Kind != model.EventBaseline {
+		t.Fatalf("baseline: %v %v", kinds(c.Events), err)
+	}
+	for i := range 2 {
+		if c, _ := s.RunCycle(ctx); len(c.Events) != 0 {
+			t.Fatalf("no-change cycle %d: %v", i, kinds(c.Events))
+		}
+	}
+
+	pve.mutate = func(s *collector.Snapshot) { s.Guests[3].Status = model.StatusDown }
+	if c, _ := s.RunCycle(ctx); len(c.Events) != 1 || c.Events[0].Kind != model.EventGuestStopped {
+		t.Fatalf("stop a VM: %v", kinds(c.Events))
+	}
+	pve.mutate = nil
+	_, _ = s.RunCycle(ctx) // started again
+
+	u.mutate = func(s *collector.Snapshot) {
+		var keep []model.Neighbor
+		for _, n := range s.Neighbors {
+			if n.LocalPort != "Port 17" && n.PortID != "Port 17" {
+				keep = append(keep, n)
+			}
+		}
+		s.Neighbors = keep
+	}
+	if c, _ := s.RunCycle(ctx); len(c.Events) != 0 {
+		t.Fatalf("unplug, cycle 1: %v", kinds(c.Events))
+	}
+	if c, _ := s.RunCycle(ctx); len(c.Events) != 1 || c.Events[0].Kind != model.EventLinkDown {
+		t.Fatalf("unplug, cycle 2: %v", kinds(c.Events))
+	}
+
+	evs, err := st.Events(ctx, store.EventQuery{})
+	if err != nil || len(evs) != 4 { // baseline, stopped, started, link_down
+		t.Errorf("stored events: %v %v", kinds(evs), err)
+	}
+}
+
+func TestSlowFailingAndPanickingCollectors(t *testing.T) {
+	u, sw, pve := labCollectors()
+	slow := &replay{name: "slow", kind: "unifi", hang: true}
+	bad := &replay{name: "bad", kind: "unifi", err: errors.New("HTTP 401")}
+	crash := &replay{name: "crash", kind: "unifi", panics: true}
+	s, st := newSched(t, u, sw, pve, slow, bad, crash)
+	c, err := s.RunCycle(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The hanging collector is cut off at its own timeout (200 ms), however
+	// long the rest of the cycle takes on a slow (race-enabled) CI runner.
+	for _, r := range c.Runs {
+		if r.Collector == "slow" && (r.OK || r.Finished.Sub(r.Started) > time.Second) {
+			t.Errorf("hanging collector not cut off at its timeout: ok=%v took %s", r.OK, r.Finished.Sub(r.Started))
+		}
+	}
+	if c.Devices < 50 {
+		t.Errorf("healthy collectors' data missing: %d devices", c.Devices)
+	}
+	runs, _ := st.LastRuns(context.Background())
+	failed := map[string]string{}
+	for _, r := range runs {
+		if !r.OK {
+			failed[r.Collector] = r.Error
+		}
+	}
+	if len(runs) != 6 || len(failed) != 3 || failed["bad"] != "HTTP 401" {
+		t.Errorf("runs: %+v", runs)
+	}
+}
+
+func TestRunLoopAndTrigger(t *testing.T) {
+	var n atomic.Int32
+	u, _, _ := labCollectors()
+	u.mutate = func(*collector.Snapshot) { n.Add(1) }
+	s, _ := newSched(t, u)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for n.Load() < 1 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	s.Trigger()
+	for n.Load() < 2 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("Run returned %v", err)
+	}
+	if n.Load() < 2 {
+		t.Errorf("cycles run: %d (first cycle + trigger)", n.Load())
+	}
+}
+
+// Publish gets only cycles with events; Done gets every saved cycle.
+func TestPublishAndDoneHooks(t *testing.T) {
+	u, sw, pve := labCollectors()
+	s, _ := newSched(t, u, sw, pve)
+	var published, done int
+	s.Publish = func(evs []model.Event) { published += len(evs) }
+	s.Done = func(c *Cycle) { done++ }
+	for range 2 {
+		if _, err := s.RunCycle(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if published != 1 || done != 2 {
+		t.Errorf("published %d events (want the 1 baseline), done %d cycles (want 2)", published, done)
+	}
+}
+
+// Health is read on the first cycle, then again only once schedule.health
+// has passed; a cycle in between keeps the stored health (no events).
+func TestHealthReadWhenDue(t *testing.T) {
+	u, sw, pve := labCollectors()
+	var due []bool
+	probe := &dueProbe{replay: pve, seen: &due}
+	s, st := newSched(t, u, sw, probe)
+	s.Interval, s.HealthEvery = time.Minute, 3*time.Minute
+	base := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
+	cycleAt := func(at time.Duration) *Cycle {
+		t.Helper()
+		s.Now = func() time.Time { return base.Add(at) }
+		c, err := s.RunCycle(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	for i := 0; i < 5; i++ {
+		c := cycleAt(time.Duration(i) * time.Minute)
+		if i > 0 && len(c.Events) != 0 {
+			t.Errorf("cycle %d: events %v", i, kinds(c.Events))
+		}
+	}
+	// Due at 0, then at 3 min (less up to 30 s slack for start jitter).
+	if want := []bool{true, false, false, true, false}; fmt.Sprint(due) != fmt.Sprint(want) {
+		t.Errorf("health due per cycle = %v, want %v", due, want)
+	}
+	state, err := st.LoadState(context.Background())
+	if err != nil || len(state.Health) != 21 {
+		t.Errorf("stored health = %d (%v), want the recording's 21 kept between reads", len(state.Health), err)
+	}
+}
+
+// dueProbe records whether each run was asked to read health, and drops
+// the health from its snapshot when it wasn't (like a real collector).
+type dueProbe struct {
+	*replay
+	seen *[]bool
+}
+
+func (d *dueProbe) Collect(ctx context.Context) (*collector.Snapshot, error) {
+	due := collector.HealthDue(ctx, d.Name())
+	*d.seen = append(*d.seen, due)
+	s, err := d.replay.Collect(ctx)
+	if err == nil && !due {
+		s.Health, s.HealthRead = nil, nil
+	}
+	return s, err
+}

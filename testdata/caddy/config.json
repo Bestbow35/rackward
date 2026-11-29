@@ -1,0 +1,47 @@
+{
+  "apps": {
+    "http": {
+      "servers": {
+        "srv0": {
+          "listen": [":443"],
+          "routes": [
+            {
+              "match": [{"host": ["grafana.lab.example.com"]}],
+              "handle": [{"handler": "subroute", "routes": [{"handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "10.0.2.15:3000"}]}]}]}],
+              "terminal": true
+            },
+            {
+              "match": [{"host": ["photos.lab.example.com"]}],
+              "handle": [{"handler": "subroute", "routes": [
+                {"match": [{"path": ["/api/*"]}], "handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "10.0.2.16:3001"}]}]},
+                {"handle": [{"handler": "reverse_proxy", "transport": {"protocol": "http", "tls": {"insecure_skip_verify": true}}, "upstreams": [{"dial": "10.0.2.16:2283"}]}]}
+              ]}],
+              "terminal": true
+            },
+            {
+              "match": [{"host": ["files.lab.example.com"]}],
+              "handle": [{"handler": "subroute", "routes": [{"handle": [{"handler": "file_server", "root": "/srv"}]}]}],
+              "terminal": true
+            }
+          ],
+          "tls_connection_policies": [{}]
+        },
+        "srv1": {
+          "listen": [":2020"],
+          "routes": [
+            {"match": [{"method": ["GET"], "path": ["/config", "/config/*"]}], "handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "localhost:2019"}]}]},
+            {"handle": [{"handler": "static_response", "status_code": 403}]}
+          ],
+          "automatic_https": {"disable": true}
+        },
+        "srv2": {
+          "listen": [":80"],
+          "routes": [
+            {"match": [{"host": ["wiki.home.arpa"]}], "handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "wiki-01:8000"}, {"dial": "unix//run/app.sock"}]}]}
+          ],
+          "automatic_https": {"disable": true}
+        }
+      }
+    }
+  }
+}

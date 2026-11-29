@@ -1,0 +1,10 @@
+[
+  {
+    "path": "/mnt/Movies",
+    "accessible": true
+  },
+  {
+    "path": "/mnt/Downloads/Movies",
+    "accessible": true
+  }
+]

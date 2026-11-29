@@ -1,0 +1,10 @@
+[
+  {"bridge": "bridge", "vlan-ids": "1", "tagged": "", "untagged": "", "current-tagged": "",
+   "current-untagged": "bridge,bond-srv1,bond-nas,sfp-sfpplus15", "disabled": "false"},
+  {"bridge": "bridge", "vlan-ids": "10,40", "tagged": "bridge,bond-srv1,bond-nas,sfp-sfpplus16", "untagged": "",
+   "current-tagged": "bridge,bond-srv1,bond-nas,sfp-sfpplus16", "current-untagged": "", "disabled": "false"},
+  {"bridge": "bridge", "vlan-ids": "50-51", "tagged": "bridge,sfp-sfpplus16", "untagged": "", "current-tagged": "",
+   "current-untagged": "", "disabled": "false"},
+  {"bridge": "bridge", "vlan-ids": "60", "tagged": "bridge,sfp-sfpplus16", "untagged": "ether1",
+   "current-tagged": "bridge,sfp-sfpplus16", "current-untagged": "ether1", "disabled": "false"}
+]

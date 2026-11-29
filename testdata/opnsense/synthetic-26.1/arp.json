@@ -1,0 +1,3 @@
+[{"mac": "02:00:00:00:00:01", "ip": "10.0.0.1", "intf": "igb0", "expired": false, "expires": 1100, "permanent": false, "type": "ethernet", "manufacturer": "", "hostname": "", "intf_description": "WAN"},
+ {"mac": "02:00:00:00:60:21", "ip": "10.0.60.21", "intf": "igb1", "expired": false, "expires": 900, "permanent": false, "type": "ethernet", "manufacturer": "", "hostname": "nas-01", "intf_description": "LAN"},
+ {"mac": "02:00:00:00:30:05", "ip": "10.0.30.5", "intf": "vlan01", "expired": true, "expires": -1, "permanent": false, "type": "ethernet", "manufacturer": "", "hostname": "", "intf_description": "IoT"}]

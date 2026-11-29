@@ -1,0 +1,36 @@
+# Known-vulnerability scans: the Go modules (govulncheck, which also says whether the code calls
+# the vulnerable part) and the web packages (npm audit). Weekly too, so a newly published advisory
+# shows up without a push. Separate from ci, so an advisory doesn't read as a broken build.
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 14 * * 1" # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Go modules
+        run: make vuln-go
+
+      - name: Web packages
+        if: ${{ !cancelled() }}
+        run: make vuln-web

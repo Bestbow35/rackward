@@ -1,0 +1,57 @@
+# internal/correlate — M1 (the hard part, plan §6)
+Input: all Snapshots from one cycle (+ manual devices/links from the store via `CorrelateWith`, M8).
+Output: `Result` — one device per real thing, its interfaces and addresses, the links,
+plus `unresolved` evidence (LLDP/LACP pointing at nothing known) and `notes`
+(refused merges, conflicting evidence, dropped self-neighbours). Pure: no I/O.
+
+## Identity (union-find, strongest first)
+serial → LLDP chassis ID (non-MAC) → any shared MAC (device, interface, chassis) → mgmt IP
+(one record's mgmt IP among another's addresses). Names never merge devices; they only break
+ties when an LLDP neighbour offers nothing else.
+Vetoes: same snapshot · different serials · guest vs physical device.
+Merged fields: self-reported records first (an `observed` client entry never wins), then
+snapshot order. Device ID = `<collector>/<key>` of the winning record (M2 store assigns its own).
+**Names (M15, decision 0030):** a self-reported name wins; among observed records the highest `NameRank` wins
+(`NameChosen`: an alias, a reservation > `NameLease`: an announced hostname > 0). Then `Snapshot.Names` hints are
+applied (`names()`): to the device with the hint's MAC, else the only device with its address, when the hint ranks
+higher than the name it has. Hints never make or merge devices. Manual names stay locked in diff.
+Guests: a guest's MAC resolves to its host for link purposes; guests never get links.
+
+## Links (one per physical port; decision 0006)
+| Evidence | Source | Conf |
+|---|---|---|
+| LLDP from both ends, ports agree (or one side's port ID unresolvable but unambiguous) | lldp | 100 |
+| LLDP from one end | lldp | 80 |
+| LACP partner system MAC = a known device (far end = its bond when the MAC is a bond member) | lacp | 60 |
+| MAC tables, switch↔switch: each learned the other, nothing known behind both | fdb | 50 |
+| MAC table holds exactly one known device (guests count as host) and no unknown MACs | fdb | 50 |
+| Manual (M8): a cable added by hand (takes its ports first) | manual | 100 |
+| Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink) | fdb | 50 |
+Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evidence → `notes`.
+
+## Manual input and suggestions (M8, decision 0017)
+- `CorrelateWith(snaps, *Manual)`: manual devices (stable IDs) become records of a `manual` snapshot, correlate
+  ID `manual/<stable id>`, never merged with anything (veto). Manual links' discovered ends are found through
+  `Manual.CorrelateIDs` (last cycle's correlate ID); a link whose end isn't present is skipped (the store keeps it).
+- `Result.Suggestions`: possible unmanaged switches — a port with no link, no manual/LLDP/LACP evidence, no LLDP
+  neighbour, holding MACs of ≥ 2 devices (known or unknown) none of which is a switch/router/AP/MAC-table device.
+Bond grouping: each endpoint carries `bond` (its BondParent); member links are listed individually.
+
+Neighbour port resolution: name → alias (ifname/altname) → port MAC → "port ID is the chassis
+MAC and the device has one physical port". Never labels.
+
+## Pitfalls (each has a test in correlate_test.go)
+- LAG/bond members: one link per member, grouped by bond; LACP on SwOS is bond-level only.
+- Switch's own MACs (per-port and bridge MAC) are not downstream devices.
+- Uplink ports carry every MAC — no FDB inference on ports with LLDP/LACP evidence.
+- VMs bridged on a host share the host's uplink in FDB; virtual MACs are not physical devices.
+- Self-neighbours (lldpd over Proxmox `fwpr*`/`fwln*`): dropped, noted.
+- Switch↔switch FDB with a third switch in between: not linked (`TestFDBSwitchToSwitch`).
+
+## Routes (M11, decision 0025)
+`Snapshot.Routes` pass through with `DeviceID` = the correlate ID of the record their `DeviceKey` names (a proxy's
+observed own record, merged with the guest that holds its address by the management-IP rule); routes without a
+device (Cloudflare Tunnel) keep an empty `DeviceID`. Nothing is merged or guessed from route data.
+
+## Routers and DNS servers (M13, M15)
+`Snapshot.Routers` and `Snapshot.DNS` pass through like routes, `DeviceID` set from their `DeviceKey`.

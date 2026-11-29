@@ -1,0 +1,476 @@
+package synology
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/netip"
+	"path"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// devKey: a Synology collector reports one NAS.
+const devKey = "nas"
+
+func decode[T any](raw collector.Raw, file string) (*T, error) {
+	b, ok := raw[file]
+	if !ok {
+		return nil, nil
+	}
+	var env Envelope[T]
+	if err := json.Unmarshal(b, &env); err != nil {
+		return nil, fmt.Errorf("synology %s: %w", file, err)
+	}
+	if !env.Success {
+		return nil, nil
+	}
+	return env.Data, nil
+}
+
+var reVersion = regexp.MustCompile(`^DSM\s+`)
+
+func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, error) {
+	snap := collector.NewSnapshot(name, Kind)
+	info, err := decode[DSMInfo](raw, FileInfo)
+	if err != nil {
+		return nil, err
+	}
+	if info == nil {
+		return nil, fmt.Errorf("synology: %s missing", FileInfo)
+	}
+	dev := model.Device{Key: devKey, Kind: model.KindNAS, Vendor: "Synology", Model: strings.TrimSpace(info.Model),
+		Serial: strings.TrimSpace(info.Serial), OS: "DSM", OSVersion: reVersion.ReplaceAllString(strings.TrimSpace(info.VersionString), ""),
+		Status: model.StatusUp, Source: Kind}
+	if a, err := netip.ParseAddr(host); err == nil {
+		dev.MgmtIP = a.String()
+	}
+
+	net, err := decode[Network](raw, FileNetwork)
+	if err != nil {
+		return nil, err
+	}
+	if net != nil {
+		dev.Name, dev.Hostname = net.Hostname, net.Hostname
+		parseNetwork(snap, net)
+	}
+	if dev.Name == "" {
+		dev.Name = dev.Model
+	}
+	snap.Devices = append(snap.Devices, dev)
+
+	if err := parsePackages(snap, raw); err != nil {
+		return nil, err
+	}
+	if err := parseContainers(snap, raw); err != nil {
+		return nil, err
+	}
+	if err := parseVMs(snap, raw); err != nil {
+		return nil, err
+	}
+	if err := parseStorage(snap, raw); err != nil {
+		return nil, err
+	}
+	if err := parseBackups(snap, raw); err != nil {
+		return nil, err
+	}
+	if raw[FileStorage] != nil || raw[FileBackups] != nil {
+		snap.HealthRead = append(snap.HealthRead, devKey)
+	}
+	if m, ok := raw[FileMissing]; ok {
+		for _, l := range strings.Split(strings.TrimSpace(string(m)), "\n") {
+			snap.Warnf("not read: %s", l)
+		}
+	}
+	snap.Sort()
+	return snap, nil
+}
+
+// --- network ---
+
+func parseNetwork(snap *collector.Snapshot, n *Network) {
+	for _, i := range n.Interfaces {
+		if i.Type != "" && i.Type != "lan" {
+			continue // pppoe, VPN tunnels
+		}
+		x := model.Interface{DeviceKey: devKey, Name: i.ID, OperUp: len(i.IP) > 0, Source: Kind}
+		switch {
+		case strings.HasPrefix(i.ID, "ovs_"):
+			x.Kind = model.IfBridge // Open vSwitch (Virtual Machine Manager): carries its port's MAC
+		case strings.HasPrefix(i.ID, "bond"):
+			x.Kind = model.IfBond
+		case strings.Contains(i.ID, "."):
+			x.Kind = model.IfVLAN
+			_, tag, _ := strings.Cut(i.ID, ".")
+			x.NativeVLAN, _ = strconv.Atoi(tag)
+		default:
+			x.Kind = model.IfEthernet
+			x.MAC = model.MustMAC(i.MAC)
+			// DSM's ethN is the port labelled LAN N+1 on the box: its faceplate position.
+			if n, err := strconv.Atoi(strings.TrimPrefix(i.ID, "eth")); err == nil && strings.HasPrefix(i.ID, "eth") {
+				x.PortIndex, x.Label = n+1, fmt.Sprintf("LAN %d", n+1)
+			}
+		}
+		snap.Interfaces = append(snap.Interfaces, x)
+		for _, a := range i.IP {
+			ip, err := netip.ParseAddr(a.Address)
+			if err != nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+				continue
+			}
+			snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: devKey, Interface: i.ID, IP: ip.String(),
+				PrefixLen: maskBits(a.Netmask), Source: Kind})
+		}
+	}
+}
+
+func maskBits(m string) int {
+	a, err := netip.ParseAddr(m)
+	if err != nil || !a.Is4() {
+		n, _ := strconv.Atoi(m)
+		return n
+	}
+	n := 0
+	for _, x := range a.As4() {
+		for ; x&0x80 != 0; x <<= 1 {
+			n++
+		}
+	}
+	return n
+}
+
+// --- guests ---
+
+// parsePackages: the packages the owner installed are the NAS's apps.
+// DSM's own (install_type system / system_hidden) are left out.
+func parsePackages(snap *collector.Snapshot, raw collector.Raw) error {
+	p, err := decode[Packages](raw, FilePackages)
+	if err != nil || p == nil {
+		return err
+	}
+	for _, x := range p.Packages {
+		if x.ID == "" || strings.HasPrefix(x.Additional.InstallType, "system") {
+			continue
+		}
+		st := model.StatusUnknown
+		switch strings.ToLower(x.Additional.Status) {
+		case "running":
+			st = model.StatusUp
+		case "stop", "stopped":
+			st = model.StatusDown
+		}
+		name := x.Name
+		if name == "" {
+			name = x.ID
+		}
+		snap.Guests = append(snap.Guests, model.Device{Key: "pkg:" + x.ID, Kind: model.KindOther, Name: name, ParentKey: devKey,
+			GuestKind: model.GuestApp, GuestID: x.ID, Status: st, Source: Kind})
+	}
+	return nil
+}
+
+func parseContainers(snap *collector.Snapshot, raw collector.Raw) error {
+	c, err := decode[Containers](raw, FileContainers)
+	if err != nil || c == nil {
+		return err
+	}
+	for _, x := range c.Containers {
+		name := strings.TrimPrefix(x.Name, "/")
+		if name == "" {
+			continue
+		}
+		status := strings.ToLower(x.Status)
+		if status == "" && x.State != nil {
+			status = strings.ToLower(x.State.Status)
+			if x.State.Running {
+				status = "running"
+			}
+		}
+		st := model.StatusUnknown
+		switch status {
+		case "running":
+			st = model.StatusUp
+		case "stopped", "exited", "paused", "created", "dead":
+			st = model.StatusDown
+		}
+		g := model.Device{Key: "ct:" + name, Kind: model.KindOther, Name: name, ParentKey: devKey,
+			GuestKind: model.GuestContainer, GuestID: name, Status: st, Source: Kind}
+		snap.Guests = append(snap.Guests, g)
+		ports := x.PortBindings
+		if len(ports) == 0 && x.Profile != nil {
+			ports = x.Profile.PortBindings
+		}
+		seen := map[int]bool{}
+		for _, p := range ports {
+			if p.HostPort <= 0 || p.HostPort > 65535 || seen[p.HostPort] || (p.Type != "" && !strings.EqualFold(p.Type, "tcp")) {
+				continue
+			}
+			seen[p.HostPort] = true
+			snap.Services = append(snap.Services, model.Service{DeviceKey: g.Key, Port: p.HostPort, Source: Kind})
+		}
+	}
+	return nil
+}
+
+func parseVMs(snap *collector.Snapshot, raw collector.Raw) error {
+	v, err := decode[VMs](raw, FileVMs)
+	if err != nil || v == nil {
+		return err
+	}
+	for _, g := range v.Guests {
+		if g.GuestID == "" {
+			continue
+		}
+		st := model.StatusDown
+		switch strings.ToLower(g.Status) {
+		case "running":
+			st = model.StatusUp
+		case "", "unknown":
+			st = model.StatusUnknown
+		}
+		snap.Guests = append(snap.Guests, model.Device{Key: "vm:" + g.GuestID, Kind: model.KindOther, Name: g.Name, ParentKey: devKey,
+			GuestKind: model.GuestVM, GuestID: g.GuestID, Status: st, Source: Kind})
+	}
+	return nil
+}
+
+// --- health ---
+
+// grade maps a DSM status word to a status: "normal" is fine; words meaning
+// broken are degraded; anything else needs a look.
+func grade(s string) model.HealthStatus {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "normal", "initialized", "not_initialized", "background", "":
+		return model.HealthOK
+	case "crashed", "degraded", "failing", "failed", "abnormal", "damage", "damaged", "critical", "broken", "missing":
+		return model.HealthDegraded
+	}
+	return model.HealthWarning
+}
+
+func words(s string) string { return strings.ReplaceAll(strings.ToLower(s), "_", " ") }
+
+func parseStorage(snap *collector.Snapshot, raw collector.Raw) error {
+	s, err := decode[Storage](raw, FileStorage)
+	if err != nil || s == nil {
+		return err
+	}
+	poolName := map[string]string{} // pool id → "1"
+	for _, p := range s.StoragePools {
+		n := "pool" + strconv.Itoa(p.NumID) // like DSM's volume1
+		if p.NumID == 0 {
+			n = p.ID
+		}
+		poolName[p.ID] = n
+		h := model.Health{DeviceKey: devKey, Kind: model.HealthPool, Name: n, Source: Kind, Status: grade(p.Status),
+			Detail: map[string]any{"raid": p.DeviceType, "disks": p.Disks, "state": p.Status}}
+		if h.Status != model.HealthOK {
+			h.Reasons = append(h.Reasons, "storage pool "+words(p.Status))
+		}
+		if p.DiskFailureNumber > 0 {
+			h.Status = h.Status.Worse(model.HealthDegraded)
+			h.Reasons = append(h.Reasons, fmt.Sprintf("%d failed drive(s)", p.DiskFailureNumber))
+		}
+		if p.Size.Total.ok {
+			h.Detail["size"] = p.Size.Total.v
+		}
+		if p.ScrubbingStatus != "" && p.ScrubbingStatus != "no_action" {
+			h.Detail["scrubbing"] = p.ScrubbingStatus
+		}
+		if pr := p.Progress; pr != nil && pr.Step != "" && pr.Step != "none" {
+			h.Detail["progress"] = map[string]string{"step": pr.Step, "percent": pr.Percent}
+			if strings.Contains(pr.Step, "repair") || strings.Contains(pr.Step, "rebuild") {
+				h.Status = h.Status.Worse(model.HealthWarning)
+				h.Reasons = append(h.Reasons, words(pr.Step)+pctText(pr.Percent))
+			}
+		}
+		snap.Health = append(snap.Health, h)
+	}
+	for _, v := range s.Volumes {
+		n := path.Base(v.VolPath)
+		if v.VolPath == "" {
+			n = strings.ReplaceAll(v.ID, "_", "")
+		}
+		h := model.Health{DeviceKey: devKey, Kind: model.HealthStorage, Name: n, Source: Kind, Status: grade(v.Status),
+			Detail: map[string]any{"fs": v.FSType, "pool": poolName[v.PoolPath], "state": v.Status}}
+		if h.Status != model.HealthOK {
+			h.Reasons = append(h.Reasons, "volume "+words(v.Status))
+		}
+		if v.Size.Total.ok && v.Size.Total.v > 0 && v.Size.Used.ok {
+			u := v.Size.Used.v / v.Size.Total.v * 100
+			h.UsedPct = &u
+			h.Detail["size"], h.Detail["used"] = v.Size.Total.v, v.Size.Used.v
+		}
+		snap.Health = append(snap.Health, h)
+	}
+	for _, d := range s.Disks {
+		id := d.ID
+		if id == "" {
+			id = strings.TrimPrefix(d.Device, "/dev/")
+		}
+		h := model.Health{DeviceKey: devKey, Kind: model.HealthDisk, Name: id, Source: Kind, Status: model.HealthOK,
+			Detail: map[string]any{"model": strings.TrimSpace(strings.TrimSpace(d.Vendor) + " " + strings.TrimSpace(d.Model)),
+				"serial": strings.TrimSpace(d.Serial), "slot": d.Name, "type": d.DiskType, "ssd": d.IsSSD, "smart": d.SmartStatus}}
+		if d.SizeTotal.ok {
+			h.Detail["size"] = d.SizeTotal.v
+		}
+		if p := poolName[d.UsedBy]; p != "" {
+			h.Detail["pool"] = p
+		}
+		for _, w := range []struct{ what, s string }{{"", d.Status}, {"SMART ", d.SmartStatus}, {"", d.OverviewStatus}} {
+			if g := grade(w.s); g != model.HealthOK {
+				h.Status = h.Status.Worse(g)
+				why := w.what + words(w.s)
+				if !slices.ContainsFunc(h.Reasons, func(r string) bool { return strings.HasSuffix(r, words(w.s)) }) {
+					h.Reasons = append(h.Reasons, why)
+				}
+			}
+		}
+		if d.ExceedBadSector {
+			h.Status = h.Status.Worse(model.HealthWarning)
+			h.Reasons = append(h.Reasons, "bad sectors over DSM's limit")
+		}
+		if d.BelowRemainLife {
+			h.Status = h.Status.Worse(model.HealthWarning)
+			h.Reasons = append(h.Reasons, "endurance below DSM's limit")
+		}
+		if d.Unc.ok && d.Unc.v > 0 {
+			h.Status = h.Status.Worse(model.HealthWarning)
+			h.Reasons = append(h.Reasons, fmt.Sprintf("%.0f uncorrectable errors", d.Unc.v))
+		}
+		if d.RemainLife.ok && d.RemainLife.v >= 0 && d.RemainLife.v <= 100 {
+			l := d.RemainLife.v
+			h.LifeLeftPct = &l
+		}
+		if d.Temp.ok && d.Temp.v > 0 {
+			t := d.Temp.v
+			h.TempC = &t
+		}
+		snap.Health = append(snap.Health, h)
+	}
+	return nil
+}
+
+func pctText(p string) string {
+	if f, err := strconv.ParseFloat(p, 64); err == nil && f >= 0 {
+		return fmt.Sprintf(" (%.0f%%)", f)
+	}
+	return ""
+}
+
+// parseBackups: one health item per Hyper Backup task.
+func parseBackups(snap *collector.Snapshot, raw collector.Raw) error {
+	list, err := decode[BackupTasks](raw, FileBackups)
+	if err != nil || list == nil {
+		return err
+	}
+	// The same tasks as backup jobs (M18): the Backups page and backup_failed.
+	info := model.BackupInfo{DeviceKey: devKey, Kind: Kind, Source: snap.Collector, Jobs: []model.BackupJob{}, Copies: []model.BackupCopy{}}
+	defer func() { snap.Backups = append(snap.Backups, info) }()
+	for _, t := range append(list.TaskList, list.Tasks...) {
+		h := model.Health{DeviceKey: devKey, Kind: model.HealthBackup, Name: t.Name, Source: Kind, Status: model.HealthUnknown,
+			Detail: map[string]any{"tool": "Hyper Backup", "target": t.TargetType, "task_id": t.TaskID}}
+		if h.Name == "" {
+			h.Name = "task " + strconv.Itoa(t.TaskID)
+		}
+		st, err := decode[BackupStatus](raw, BackupStatusFile(t.TaskID))
+		if err != nil {
+			return err
+		}
+		job := model.BackupJob{ID: "hyperbackup:" + strconv.Itoa(t.TaskID), Name: h.Name, Type: model.JobBackup, Enabled: true,
+			Dest: words(t.TargetType)}
+		if st == nil {
+			info.Jobs = append(info.Jobs, job)
+			continue // its status wasn't read: what's stored stays
+		}
+		state := t.State
+		if st.State != "" {
+			state = st.State
+		}
+		h.Detail["state"], h.Detail["last_result"] = state, st.LastResult
+		last := parseTime(st.LastEndTime)
+		if last.IsZero() {
+			last = parseTime(st.LastTime)
+		}
+		if !last.IsZero() {
+			h.Detail["last_run"] = last
+		}
+		if n := parseTime(st.NextTime); !n.IsZero() {
+			h.Detail["next_run"] = n
+		}
+		switch r := strings.ToLower(st.LastResult); r {
+		case "done", "success", "succeeded":
+			h.Status = model.HealthOK
+			if s := parseTime(st.LastSuccessTime); !s.IsZero() {
+				last = s
+			}
+			h.LastSuccess = &last
+		case "", "none":
+			if strings.EqualFold(st.Status, "none") || st.Status == "" {
+				h.Status = model.HealthWarning
+				z := time.Time{}
+				h.LastSuccess = &z // never run: "no successful backup on record"
+			}
+		case "failed", "error", "fail":
+			h.Status, h.Reasons = model.HealthDegraded, []string{"last backup failed"}
+		default: // partial, cancel, suspended, version_deleting…
+			h.Status, h.Reasons = model.HealthWarning, []string{"last backup " + words(r)}
+		}
+		if s := parseTime(st.LastSuccessTime); !s.IsZero() && h.LastSuccess == nil {
+			h.LastSuccess = &s
+		}
+		switch strings.ToLower(state) {
+		case "broken", "error_detect", "restore_only", "unavailable":
+			h.Status = h.Status.Worse(model.HealthWarning)
+			h.Reasons = append(h.Reasons, "task "+words(state))
+		}
+		if strings.EqualFold(st.Status, "backup") || strings.EqualFold(st.Status, "backing_up") {
+			h.Detail["running"] = true
+		}
+		snap.Health = append(snap.Health, h)
+		if !last.IsZero() {
+			job.LastRun = &last
+		}
+		switch r := strings.ToLower(st.LastResult); r {
+		case "done", "success", "succeeded":
+			job.LastStatus = model.BackupOK
+		case "failed", "error", "fail":
+			job.LastStatus, job.LastError = model.BackupFailed, "last backup failed"
+		case "", "none":
+		default:
+			job.LastStatus, job.LastError = model.BackupWarning, "last backup "+words(r)
+		}
+		if h.LastSuccess != nil && !h.LastSuccess.IsZero() {
+			ls := *h.LastSuccess
+			job.LastSuccess = &ls
+		}
+		if n := parseTime(st.NextTime); !n.IsZero() {
+			job.NextRun = &n
+		}
+		info.Jobs = append(info.Jobs, job)
+	}
+	return nil
+}
+
+// parseTime reads Hyper Backup's times: "2026/11/23 03:00", ISO 8601, or Unix
+// seconds. Times without a zone are the NAS's local time, taken as the
+// Rackward host's.
+func parseTime(s string) time.Time {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "-" {
+		return time.Time{}
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil && n > 0 {
+		return time.Unix(n, 0).UTC()
+	}
+	for _, f := range []string{time.RFC3339, "2006/01/02 15:04:05", "2006/01/02 15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
+		if t, err := time.ParseInLocation(f, s, time.Local); err == nil {
+			return t.UTC()
+		}
+	}
+	return time.Time{}
+}
