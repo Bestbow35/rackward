@@ -44,6 +44,19 @@ jobs:
             echo "CHANGELOG.md has no '## ${GITHUB_REF_NAME} — date' section: add one before tagging" >&2
             exit 1
           fi
+          # Every release page says how to update (README, "Updating").
+          cat >> notes.md <<'EOF'
+
+          ## How to update
+          Installed with the installer (Linux host or LXC): on that machine, as root:
+
+          ```sh
+          curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash
+          ```
+
+          Your config, secrets and data are kept, and a version that doesn't start is rolled back by itself.
+          Proxmox container, source build, going back: [Updating](https://github.com/Bestbow35/rackward#updating).
+          EOF
 
       - name: Test
         run: make build && make check-notices && make test

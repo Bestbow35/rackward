@@ -71,6 +71,35 @@ func TestRollback(t *testing.T) {
 	}
 }
 
+// "rackward rollback" on an installed host, as the docs say it: no config in
+// the current folder, secrets the shell doesn't have.
+func TestRollbackFindsTheInstalledDatabase(t *testing.T) {
+	dir := t.TempDir()
+	oldCfg, oldData := installedConfig, installedData
+	t.Cleanup(func() { installedConfig, installedData = oldCfg, oldData })
+	installedConfig, installedData = filepath.Join(dir, "etc.yaml"), filepath.Join(dir, "lib")
+	t.Chdir(t.TempDir())
+	if _, err := rollbackDB("config.yaml"); err == nil {
+		t.Error("no config anywhere, no error")
+	}
+	cfg := "collectors:\n  proxmox:\n    - name: a\n      token_secret: ${RACKWARD_NOT_IN_THIS_SHELL}\nstorage:\n  path: /srv/r.db\n"
+	if err := os.WriteFile(installedConfig, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := rollbackDB("config.yaml"); err != nil || db != "/srv/r.db" {
+		t.Errorf("installed: %q %v", db, err)
+	}
+	_ = os.WriteFile(installedConfig, []byte("server: {}\n"), 0o600)
+	if db, err := rollbackDB(installedConfig); err != nil || db != filepath.Join(installedData, "data/rackward.db") {
+		t.Errorf("installed, no path: %q %v", db, err)
+	}
+	// A config in the current folder, or one named, wins.
+	_ = os.WriteFile("config.yaml", []byte("storage: { path: here.db }\n"), 0o600)
+	if db, err := rollbackDB("config.yaml"); err != nil || db != "here.db" {
+		t.Errorf("here: %q %v", db, err)
+	}
+}
+
 func copyTo(from, to string) error {
 	b, err := os.ReadFile(from)
 	if err != nil {

@@ -10,7 +10,7 @@ import { Modal } from "./ManualTools";
 import { href } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
-import { UpgradeCommand } from "./UpdateNotice";
+import { UpdateSteps } from "./UpdateNotice";
 
 // One fetch shared by the sidebar, the What's new panel and the page.
 let cached: Promise<AboutReport> | null = null;
@@ -206,6 +206,14 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </section>
 
             <section className="card ab-card">
+              <h3>How to update</h3>
+              <p className="small">Rackward doesn't update itself. How was it installed?</p>
+              <div className="small">
+                <UpdateSteps />
+              </div>
+            </section>
+
+            <section className="card ab-card">
               <h3>New releases</h3>
               <label className="ab-switch">
                 <input type="checkbox" checked={a.rackward_releases} disabled={busy} onChange={(e) => save({ rackward_releases: e.target.checked })} />
@@ -261,17 +269,6 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 </p>
               )}
               {a.rackward_releases && !a.latest && <p className="muted small">Checking…</p>}
-              <h4>Upgrading</h4>
-              <p className="small">
-                Run the installer again, as root, on the machine Rackward is installed on (in its container, if the Proxmox script made
-                one):
-              </p>
-              <UpgradeCommand />
-              <p className="small">
-                It keeps your settings and data, keeps the version that runs now, copies the database before the new version changes it,
-                and goes back to the old one by itself if the new one doesn't start. To go back later: <code>rackward rollback</code> (as
-                root).
-              </p>
             </section>
 
             <ActionsCard subject="rackward" refresh={a.latest?.version} />

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -44,8 +46,9 @@ Flags:
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	cfg, _, ok := loadConfig(*configPath, stderr)
-	if !ok {
+	db, err := rollbackDB(*configPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "rackward rollback: %v\n", err)
 		return 1
 	}
 	bin := *binary
@@ -62,7 +65,6 @@ Flags:
 		fmt.Fprintf(stderr, "rackward rollback: no previous version kept at %s (install.sh keeps one on every upgrade)\n", prev)
 		return 1
 	}
-	db := cfg.Storage.Path
 	schema, _ := store.SchemaOf(ctx, db)
 	backup, berr := store.ReadBackup(db)
 	restoreDB := berr == nil && schema > backup.From
@@ -103,6 +105,48 @@ Flags:
 		fmt.Fprintln(stdout, "Started rackward.")
 	}
 	return 0
+}
+
+// Where install.sh puts the config, and the folder the service runs in.
+var (
+	installedConfig = "/etc/rackward/config.yaml"
+	installedData   = "/var/lib/rackward"
+)
+
+// rollbackDB reads where the database is from the config, and nothing else:
+// rolling back has to work when the rest of it doesn't (secrets that only the
+// service has in its environment, a setting the other version doesn't know).
+// With no config named and none here, it is the installed service's.
+func rollbackDB(path string) (string, error) {
+	installed := false
+	if path == "config.yaml" {
+		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+			if _, err := os.Stat(installedConfig); err == nil {
+				path, installed = installedConfig, true
+			}
+		}
+	}
+	installed = installed || path == installedConfig
+	b, err := os.ReadFile(path) // #nosec G304 -- the operator's config
+	if err != nil {
+		return "", fmt.Errorf("read the config (name it with -config): %w", err)
+	}
+	var c struct {
+		Storage struct {
+			Path string `yaml:"path"`
+		} `yaml:"storage"`
+	}
+	if err := yaml.Unmarshal(b, &c); err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	db := os.ExpandEnv(c.Storage.Path)
+	if db == "" {
+		db = "./data/rackward.db"
+	}
+	if installed && !filepath.IsAbs(db) {
+		db = filepath.Join(installedData, db)
+	}
+	return db, nil
 }
 
 // swap moves bin aside as .failed and prev into its place.

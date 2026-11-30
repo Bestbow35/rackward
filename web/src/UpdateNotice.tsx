@@ -6,16 +6,94 @@ import { refreshAbout, useAbout, versionLabel } from "./AboutPage";
 import { api, HttpError } from "./api";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
-import { href } from "./route";
 
 /** The installer, run again, is the upgrade. */
 export const UPGRADE_COMMAND = "curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash";
 
-export function UpgradeCommand() {
+function Command({ text }: { text: string }) {
   return (
     <div className="up-cmd">
-      <code>{UPGRADE_COMMAND}</code>
-      <CopyButton text={UPGRADE_COMMAND} />
+      <code>{text}</code>
+      <CopyButton text={text} />
+    </div>
+  );
+}
+
+/** The same instructions as the README's "Updating" section: keep them in step. */
+const README_UPDATING = "https://github.com/Bestbow35/rackward#updating";
+
+type Way = "installer" | "proxmox" | "source";
+
+const WAYS: { id: Way; label: string }[] = [
+  { id: "installer", label: "Installer (Linux or LXC)" },
+  { id: "proxmox", label: "Proxmox script" },
+  { id: "source", label: "Built from source" },
+];
+
+/** How to update, for each way of installing. */
+export function UpdateSteps() {
+  const [way, setWay] = useState<Way>("installer");
+  return (
+    <div className="up-steps">
+      <span className="seg" role="group" aria-label="How was Rackward installed?">
+        {WAYS.map((w) => (
+          <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => setWay(w.id)}>
+            {w.label}
+          </button>
+        ))}
+      </span>
+      {way === "installer" && (
+        <ol>
+          <li>
+            Open a terminal on the machine Rackward runs on, as root.
+          </li>
+          <li>
+            Run the installer again:
+            <Command text={UPGRADE_COMMAND} />
+            <span className="muted">
+              “curl: command not found”? Run <code>apt-get update && apt-get install -y curl</code> first.
+            </span>
+          </li>
+        </ol>
+      )}
+      {way === "proxmox" && (
+        <ol>
+          <li>
+            In the Proxmox host's shell, find the Rackward container's number:
+            <Command text="pct list" />
+          </li>
+          <li>
+            Go into it (replace 100 with your number):
+            <Command text="pct enter 100" />
+          </li>
+          <li>
+            Inside the container, run:
+            <Command text={`apt-get update && apt-get install -y curl && ${UPGRADE_COMMAND}`} />
+          </li>
+          <li>
+            Type <code>exit</code> to leave the container.
+          </li>
+        </ol>
+      )}
+      {way === "source" && (
+        <ol>
+          <li>
+            In the folder you built it from:
+            <Command text="git pull && make build && sudo bash deploy/install.sh --binary ./rackward" />
+          </li>
+        </ol>
+      )}
+      <p>
+        <strong>Your settings, passwords and data are kept.</strong> The database is copied before the new version changes it, and if the
+        new version doesn't start, the previous one is put back by itself.
+      </p>
+      <p>
+        <strong>Check it worked:</strong> reload this page; the version is shown on the About page. <strong>To go back</strong>, run{" "}
+        <code>rackward rollback</code> as root on the same machine (it asks first; anything recorded since the update is lost).{" "}
+        <a href={README_UPDATING} target="_blank" rel="noreferrer">
+          These steps on GitHub
+        </a>
+      </p>
     </div>
   );
 }
@@ -101,7 +179,7 @@ export function UpdateBanner() {
   if (!a?.rackward_releases || !l?.newer || !l.version || l.dismissed || closed === l.version) return null;
   const version = l.version;
   return (
-    <aside className="up-banner" aria-label="Rackward update">
+    <aside className={`up-banner ${how ? "open" : ""}`} aria-label="Rackward update">
       <div className="up-line">
         <Icon name="update" />
         <p role="status">
@@ -127,14 +205,7 @@ export function UpdateBanner() {
       </div>
       {how && (
         <div className="up-how small">
-          <p>
-            Run this on the machine Rackward is installed on, as root (in its container, if the Proxmox script made one). It keeps your
-            settings and data, and goes back to this version by itself if the new one doesn't start.
-          </p>
-          <UpgradeCommand />
-          <p className="muted">
-            Installed another way, or want the details? <a href={href({ page: "about" })}>About Rackward</a>
-          </p>
+          <UpdateSteps />
         </div>
       )}
     </aside>

@@ -10258,6 +10258,25 @@ button.map-start {
 .up-how p {
   margin: 6px 0;
 }
+/* Open, the instructions are tall: they scroll away with the page. */
+.up-banner.open {
+  position: static;
+}
+.up-steps ol {
+  margin: 10px 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+.up-steps li > .up-cmd {
+  margin: 4px 0;
+}
+.up-steps .seg {
+  flex-wrap: wrap;
+}
+.up-steps p {
+  margin: 8px 0 0;
+}
 .up-cmd {
   display: flex;
   align-items: center;

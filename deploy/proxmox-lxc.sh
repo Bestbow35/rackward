@@ -199,3 +199,4 @@ pct exec "$CTID" -- rm -rf /root/rackward-install # it may hold secrets
 
 echo
 say "Done in $(($(date +%s) - START_TS)) s: container $CTID ($HOSTNAME_). Shell: pct enter $CTID"
+echo "    to update later: pct enter $CTID, then run the installer again (README, \"Updating\")"

@@ -6,6 +6,16 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.2.1 — 2026-11-30
+
+**Upgrading:** no database change. In a Proxmox container, if the installer command says `curl: command not found`, run
+`apt-get update && apt-get install -y curl` first.
+
+- **How to update**, step by step, for the installer, the Proxmox script and a source build: in the app (About and
+  the update banner), in the README and at the end of each release's notes.
+- Fixed: `rackward rollback` on an installed host stopped with "no such file": it looked for `config.yaml` in the
+  current folder. It now finds the installed one.
+
 ## v1.2.0 — 2026-11-30
 
 **Upgrading:** the database is copied, then upgraded (`rackward rollback` goes back). The app will ask whether to tell

@@ -136,13 +136,55 @@ bash deploy/proxmox-lxc.sh --binary ./rackward                  # on a Proxmox h
 Sources and alert targets can also be written in `config.yaml`; [config.example.yaml](config.example.yaml)
 documents every setting.
 
-## Hearing about updates
-Rackward doesn't update itself. It asks once, in the app, whether to tell you about new releases; say yes and a
-banner appears on every page when there is one, and your alert targets get a message. To upgrade, run the installer
-again (the command above): it keeps your config and data.
+## Updating
 
-On **v1.1.0 or earlier** the app doesn't ask: tick *Tell me when a new Rackward is released* on the About page, or
-on GitHub choose **Watch → Custom → Releases** for this repository.
+Rackward doesn't update itself. It asks once, in the app, whether to tell you about new releases; say yes and a
+banner appears on every page when there is one, and your alert targets get a message. The same steps as below are
+in the app, under **About → How to update**.
+
+**Installed with the installer** (a Linux host or LXC): on the machine Rackward runs on, as root:
+
+```sh
+curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash
+```
+
+`curl: command not found`? Run `apt-get update && apt-get install -y curl` first.
+
+**Installed with the Proxmox script:** in the Proxmox host's shell, find the container's number and go into it
+(100 here), then run the installer inside it:
+
+```sh
+pct list
+pct enter 100
+apt-get update && apt-get install -y curl && curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash
+exit
+```
+
+**Built from source:** in your checkout:
+
+```sh
+git pull && make build && sudo bash deploy/install.sh --binary ./rackward
+```
+
+**What an update does.** Your config, secrets and data are kept. The version that ran is kept too, the database is
+copied before the new version changes it, and if the new version doesn't start within 30 seconds the previous one
+is put back by itself.
+
+**Check it worked:** the app's **About** page, or `rackward version` on the host, shows the new version.
+
+**Go back:** as root on the host (it asks first; anything recorded since the update is lost):
+
+```sh
+rackward rollback -config /etc/rackward/config.yaml
+```
+
+On v1.2.0 and earlier, if your `config.yaml` uses `${RACKWARD_…}` secrets, load them first:
+`set -a; . /etc/rackward/rackward.env; set +a`
+
+**A particular release:** add `-s -- --version v1.2.0` after `bash` in the installer command.
+
+On **v1.1.0 or earlier** the app doesn't ask about updates: tick *Tell me when a new Rackward is released* on its
+About page, or on GitHub choose **Watch → Custom → Releases** for this repository.
 
 ## Build from source
 

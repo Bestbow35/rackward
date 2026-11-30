@@ -2161,16 +2161,17 @@ can match.
   nothing is sent but the request. A newer release shows as a **banner on every page** (with the command to install
   it; *Hide until the next release* closes it), a badge beside the version, and **one message to every alert target**
   (§12; untick it on About). No target yet: it's sent once you add one.
-- **Upgrading:** run the installer again on the Rackward host, as root:
+- **Updating:** run the installer again on the Rackward host, as root:
   `curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash`
-  (in its container, if the Proxmox script made one; from a checkout, `bash deploy/install.sh --binary ./rackward`). It keeps the
-  version that runs as `/usr/local/bin/rackward.prev`. On its first start the new version copies the database
-  (`rackward.db.pre-upgrade`, next to it) before it migrates it, and if a migration fails it puts the copy back and
-  stops. If the new version doesn't come up within 30 seconds, the installer rolls back to the previous binary and
-  database by itself.
-- **Rolling back later:** `sudo rackward rollback` stops the service, puts the previous binary back (the other one is
-  kept as `rackward.failed`) and, if the upgrade migrated the database, the copy from before it. It asks first:
-  everything recorded since the upgrade is lost.
+  (the Proxmox container, a checkout and a particular release: README, *Updating*, also in the app under
+  *About → How to update*). It keeps the version that runs as `/usr/local/bin/rackward.prev`. On its first start the
+  new version copies the database (`rackward.db.pre-upgrade`, next to it) before it migrates it, and if a migration
+  fails it puts the copy back and stops. If the new version doesn't come up within 30 seconds, the installer rolls
+  back to the previous binary and database by itself.
+- **Rolling back later:** `sudo rackward rollback -config /etc/rackward/config.yaml` stops the service, puts the
+  previous binary back (the other one is kept as `rackward.failed`) and, if the upgrade migrated the database, the
+  copy from before it. It asks first: everything recorded since the upgrade is lost. (From v1.2.1
+  `sudo rackward rollback` is enough.)
 
 ---
 
