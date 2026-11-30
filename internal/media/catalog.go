@@ -208,12 +208,21 @@ func (c *Catalog) Sources(ctx context.Context) ([]*Source, error) {
 	return out, nil
 }
 
+// Refresh has every app read again now, libraries included (decision 0046).
+func (c *Catalog) Refresh() {
+	if c.Changed != nil {
+		c.Changed()
+	}
+}
+
 // prepare builds an app's client.
 func (c *Catalog) prepare(s *Source) error { return s.build(c.Timeout, c.log()) }
 
 func (s *Source) close() {
-	if s.client != nil {
-		s.client.CloseIdleConnections()
+	for _, c := range []*http.Client{s.client, s.slow} {
+		if c != nil {
+			c.CloseIdleConnections()
+		}
 	}
 }
 

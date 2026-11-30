@@ -1,0 +1,679 @@
+// Media → Library & storage (decision 0046): how much Sonarr, Radarr and Plex
+// hold and how much room it takes, side by side with the NAS datasets that
+// store it; what differs between them; and the torrents by state. Everything
+// shown here is chosen in its settings.
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  api,
+  HttpError,
+  type MediaAreaDTO,
+  type MediaCategory,
+  type MediaComparisonDTO,
+  type MediaDiffEntry,
+  type MediaDiffList,
+  type MediaLibraryDTO,
+  type MediaSettingsDTO,
+  type MediaTorrentsDTO,
+} from "./api";
+import { Icon } from "./Icons";
+import { href } from "./route";
+import { timeAgo } from "./time";
+
+const CATEGORIES: { id: MediaCategory; label: string }[] = [
+  { id: "movies", label: "Movies" },
+  { id: "tv", label: "Series" },
+  { id: "downloads", label: "Downloads" },
+];
+
+/** Bytes in the binary units the apps and the NAS use. */
+export function size(n: number): string {
+  if (!(n > 0)) return "0 B";
+  const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) (n /= 1024), i++;
+  return `${n >= 100 || i === 0 ? n.toFixed(0) : n.toFixed(1)} ${u[i]}`;
+}
+
+const count = (n: number, one: string, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+const everyText = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${m / 60} h` : "day");
+
+const areaName = (a: MediaAreaDTO) => `${a.name}${a.device_name ? ` on ${a.device_name}` : ""}`;
+
+/** The name in an area key ("<source>|<name>"). */
+const keyName = (k: string) => k.slice(k.indexOf("|") + 1);
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function MediaLibrary({
+  tick,
+  onChanged,
+  onLoggedOut,
+}: {
+  tick: number;
+  onChanged: () => void; // settings saved: the stage cards show some of them
+  onLoggedOut: () => void;
+}) {
+  const [d, setD] = useState<MediaLibraryDTO | null>(null);
+  const [err, setErr] = useState("");
+  const [settings, setSettings] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const fail = useCallback(
+    (e: unknown) => {
+      if (e instanceof HttpError && e.status === 401) onLoggedOut();
+      else setErr(errText(e));
+    },
+    [onLoggedOut],
+  );
+  const load = useCallback(() => {
+    api
+      .mediaLibrary()
+      .then((x) => (setD(x), setErr("")))
+      .catch(fail);
+  }, [fail]);
+  useEffect(load, [load, tick]);
+  // "Read now" is done when a newer reading (or failure) arrives.
+  const newest = Math.max(0, ...(d?.apps ?? []).map((a) => Date.parse(a.tried_at ?? "") || 0));
+  useEffect(() => setAsked(false), [newest]);
+
+  if (!d) return err ? <p className="error">{err}</p> : <p className="muted">Loading…</p>;
+  const off = d.settings.library_off;
+  const readAt = d.apps
+    .map((a) => a.read_at)
+    .filter((x): x is string => !!x)
+    .sort()[0];
+  const readNow = () => {
+    setAsked(true);
+    api.readMediaLibrary().catch(fail);
+  };
+  // keys null: back to finding it automatically.
+  const choose = (cat: MediaCategory, keys: string[] | null) => {
+    const storage = { ...d.settings.storage };
+    if (keys) storage[cat] = keys;
+    else delete storage[cat];
+    api
+      .saveMediaSettings({ ...d.settings, storage })
+      .then(() => (load(), onChanged()))
+      .catch(fail);
+  };
+
+  return (
+    <>
+      <div className="ml-bar">
+        <span className="muted small">
+          {off
+            ? "Reading the libraries is switched off."
+            : d.apps.length === 0
+              ? "No Sonarr, Radarr or Plex set up yet."
+              : `${readAt ? `Libraries read ${timeAgo(readAt)}` : "Libraries not read yet"} · read every ${everyText(d.settings.library_minutes)}`}
+        </span>
+        {!off && d.apps.length > 0 && (
+          <button onClick={readNow} disabled={asked}>
+            {asked ? "Reading…" : "Read now"}
+          </button>
+        )}
+        <button onClick={() => setSettings((x) => !x)} aria-expanded={settings}>
+          {settings ? "Close settings" : "Settings"}
+        </button>
+      </div>
+      {err && <p className="error">{err}</p>}
+      {settings && (
+        <LibrarySettings
+          d={d}
+          onClose={() => setSettings(false)}
+          onSaved={() => {
+            setSettings(false);
+            load();
+            onChanged();
+          }}
+          onError={fail}
+        />
+      )}
+      {d.apps
+        .filter((a) => a.error)
+        .map((a) => (
+          <p className="error" key={a.name}>
+            Couldn't read what {a.name} holds ({a.tried_at ? timeAgo(a.tried_at) : "last try"}): {a.error}
+            {a.read_at ? ` The figures below are from ${timeAgo(a.read_at)}.` : ""}
+          </p>
+        ))}
+      <div className="ml-grid">
+        {CATEGORIES.map((c) => (
+          <CategoryCard key={c.id} d={d} cat={c.id} label={c.label} onChoose={choose} onSettings={() => setSettings(true)} />
+        ))}
+      </div>
+      {!off && <Differences d={d} />}
+    </>
+  );
+}
+
+function CategoryCard({
+  d,
+  cat,
+  label,
+  onChoose,
+  onSettings,
+}: {
+  d: MediaLibraryDTO;
+  cat: MediaCategory;
+  label: string;
+  onChoose: (cat: MediaCategory, keys: string[] | null) => void;
+  onSettings: () => void;
+}) {
+  const kind = cat === "movies" ? "radarr" : "sonarr";
+  // Sonarr / Radarr first, then Plex: what was fetched, then what can be watched.
+  const apps = d.apps.filter((a) => a.kind === kind || a.kind === "plex").sort((a, b) => Number(a.kind === "plex") - Number(b.kind === "plex"));
+  const noun = cat === "movies" ? "movie" : "series";
+  return (
+    <section className="card ml-card">
+      <h3>{label}</h3>
+      {cat === "downloads" ? (
+        <>
+          {d.downloads.length === 0 && (
+            <p className="muted small">No torrent counts yet. Add qBittorrent under Set up apps.</p>
+          )}
+          {d.downloads.map((x) => (
+            <Torrents key={x.app} app={x.app} t={x.torrents} />
+          ))}
+        </>
+      ) : d.settings.library_off ? (
+        <p className="muted small">Switch library reading on in Settings to count and size what the apps hold.</p>
+      ) : (
+        <>
+          {apps.length === 0 && (
+            <p className="muted small">
+              Add {cat === "movies" ? "Radarr" : "Sonarr"} and Plex under Set up apps.
+            </p>
+          )}
+          <ul className="plain ml-rows">
+            {apps.map((a) => {
+              const t = cat === "movies" ? a.movies : a.shows;
+              const compared = d.sections.filter((s) => s.app === a.name && s.compared && s.type === (cat === "movies" ? "movie" : "show"));
+              return (
+                <li key={a.name}>
+                  <span className="ml-who">
+                    <strong>{a.name}</strong>
+                    {a.kind === "plex" && compared.length > 0 && (
+                      <small>{compared.map((s) => s.title).join(", ")}</small>
+                    )}
+                  </span>
+                  {!t ? (
+                    <span className="muted small ml-wait">{a.error ? "not read" : "waiting for the first read"}</span>
+                  ) : (
+                    <>
+                      <span className="ml-n">
+                        <b>{(a.kind === "plex" ? t.titles : t.with_file).toLocaleString()}</b>
+                        <small>
+                          {a.kind === "plex"
+                            ? cat === "movies"
+                              ? t.titles === 1 ? "movie" : "movies"
+                              : t.titles === 1 ? "show" : "shows"
+                            : `${noun === "movie" ? (t.with_file === 1 ? "movie" : "movies") : "series"} downloaded`}
+                        </small>
+                      </span>
+                      <span className="ml-size">{size(t.size)}</span>
+                      <span className="ml-sub">
+                        {[
+                          cat === "tv" && count(t.episodes, "episode"),
+                          a.kind !== "plex" && `${count(t.titles, noun, noun === "series" ? "series" : "movies")} in the library`,
+                          a.kind !== "plex" && t.missing > 0 && `${t.missing.toLocaleString()} ${cat === "tv" ? "with episodes missing" : "missing"}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <OnNAS d={d} cat={cat} onChoose={onChoose} onSettings={onSettings} />
+    </section>
+  );
+}
+
+const KIND: Record<MediaAreaDTO["kind"], string> = {
+  dataset: "dataset",
+  share: "share",
+  volume: "volume",
+  array: "array",
+  pool: "pool",
+};
+
+/** What an area takes, in words. */
+function areaSize(a: MediaAreaDTO): string {
+  if (a.unsized) return "no size reported";
+  return `${size(a.used)} used${a.available ? ` · ${size(a.available)} free` : ""}`;
+}
+
+// The category's size as the NAS counts it: found automatically, or chosen.
+function OnNAS({
+  d,
+  cat,
+  onChoose,
+  onSettings,
+}: {
+  d: MediaLibraryDTO;
+  cat: MediaCategory;
+  onChoose: (cat: MediaCategory, keys: string[] | null) => void;
+  onSettings: () => void;
+}) {
+  const s = d.storage[cat];
+  if (!s) return null;
+  const areas = new Map(d.areas.map((a) => [a.key, a]));
+  const holder = (a: MediaAreaDTO) => d.areas.find((x) => x.source === a.source && x.name === a.in);
+  const picks = s.picks.flatMap((p) => {
+    const a = areas.get(p.key);
+    return a ? [{ ...p, a }] : [];
+  });
+  const readAt = picks
+    .map((p) => p.a.read_at)
+    .filter((x): x is string => !!x)
+    .sort()[0];
+  const nothing = picks.length === 0 && s.ambiguous.length === 0;
+  return (
+    <div className="ml-nas">
+      <div className="ml-nas-head">
+        <span>On the NAS</span>
+        {s.counted > 0 && <span className="ml-size">{size(s.used)}</span>}
+      </div>
+      {picks.length > 0 && (
+        <ul className="plain">
+          {picks.map(({ a, inside, nested }) => {
+            const on = a.in ? holder(a) : undefined;
+            return (
+              <li key={a.key} className={inside ? "ml-aside" : ""}>
+                <span className="mono">
+                  {inside ? "also in a folder inside " : ""}
+                  {areaName(a)}
+                </span>
+                <span className="muted">
+                  {nested
+                    ? "counted in its parent"
+                    : inside
+                      ? a.unsized
+                        ? "not counted"
+                        : `not counted: everything in it takes ${size(a.used)}`
+                      : areaSize(a)}
+                </span>
+                {!inside && !nested && !a.unsized && !!a.snapshots && (
+                  <span className="muted ml-split">
+                    {size(Math.max(a.used - a.snapshots, 0))} of files · {size(a.snapshots)} of snapshots
+                  </span>
+                )}
+                {!inside && a.unsized && (
+                  <span className="muted ml-split">
+                    The NAS gives this {KIND[a.kind]} no size of its own.
+                    {on && ` Its ${KIND[on.kind]} ${on.name} takes ${size(on.used)} for everything on it.`}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {s.ambiguous.map((m) => (
+        <div className="small ml-suggest" key={m.folder}>
+          <p>
+            Several places could hold <span className="mono">{m.folder}</span>. Which is it?
+          </p>
+          <div className="ml-actions">
+            {m.keys.map((k) => {
+              const a = areas.get(k);
+              return (
+                a && (
+                  <button key={k} onClick={() => onChoose(cat, [...new Set([...picks.filter((p) => !p.inside).map((p) => p.key), k])])}>
+                    {areaName(a)} {a.unsized ? "" : `(${size(a.used)})`}
+                  </button>
+                )
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {nothing &&
+        (d.areas.length === 0 ? (
+          <p className="small muted">
+            No NAS sizes yet. Add a TrueNAS, Unraid or Synology on the{" "}
+            <a href={href({ page: "sources", add: "storage" })}>Sources page</a>: this fills in by itself after its first scan.
+          </p>
+        ) : !s.auto ? (
+          <p className="small muted">Nothing chosen.</p>
+        ) : (
+          <p className="small muted">
+            {s.unmatched.length > 0
+              ? `Nothing on the NAS matches ${s.unmatched.join(", ")}.`
+              : "No app says where this is kept yet."}
+          </p>
+        ))}
+      {!nothing && s.unmatched.length > 0 && <p className="small muted">Not found on the NAS: {s.unmatched.join(", ")}.</p>}
+      {s.gone.length > 0 && <p className="small bad">No longer on the NAS: {s.gone.map(keyName).join(", ")}.</p>}
+      {d.areas.length > 0 && (
+        <p className="muted small">
+          <span title={picks.map((p) => p.why && `${p.a.name}: ${p.why}`).filter(Boolean).join("\n")}>
+            {s.auto ? "Found automatically" : "Chosen by you"}
+          </span>
+          {readAt && ` · read ${timeAgo(readAt)}`}
+          {" · "}
+          <button className="linklike" onClick={onSettings}>
+            change
+          </button>
+          {!s.auto && (
+            <>
+              {" · "}
+              <button className="linklike" onClick={() => onChoose(cat, null)}>
+                find automatically
+              </button>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Torrent states in the order shown; the first three always.
+const STATES: { key: keyof MediaTorrentsDTO; label: string; bad?: boolean; always?: boolean; help: string }[] = [
+  { key: "downloading", label: "downloading", always: true, help: "data is coming in right now" },
+  { key: "stalled", label: "stalled", bad: true, always: true, help: "wants data, but nobody is sending it" },
+  { key: "completed", label: "completed", always: true, help: "fully downloaded, whatever it is doing now" },
+  { key: "seeding", label: "seeding", help: "complete and shared" },
+  { key: "queued", label: "queued", help: "waiting its turn" },
+  { key: "stopped", label: "stopped", help: "paused or stopped" },
+  { key: "metadata", label: "metadata", help: "still fetching what the torrent holds" },
+  { key: "checking", label: "checking", help: "checking, allocating or moving files" },
+  { key: "errored", label: "errored", bad: true, help: "an error, or files are missing" },
+  { key: "other", label: "other", help: "a state Rackward doesn't know" },
+];
+
+function Torrents({ app, t }: { app: string; t: MediaTorrentsDTO }) {
+  return (
+    <div className="ml-torrents">
+      <div className="ml-who">
+        <strong>{app}</strong>
+        <small>{count(t.total, "torrent")}</small>
+      </div>
+      <div className="ml-states">
+        {STATES.filter((s) => s.always || (t[s.key] as number) > 0).map((s) => (
+          <div key={s.key} className={`mp-fig ${s.bad && (t[s.key] as number) > 0 ? "bad" : ""}`} title={s.help}>
+            <span className="v">{(t[s.key] as number).toLocaleString()}</span>
+            <span className="l">{s.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">
+        {size(t.done)} downloaded of {size(t.size)} · completed torrents take {size(t.completed_size)}
+      </p>
+    </div>
+  );
+}
+
+const LISTS: { key: MediaDiffList; title: (arr: string) => string; help: (arr: string) => string; bad?: boolean }[] = [
+  {
+    key: "missing_in_plex",
+    title: () => "Downloaded, but not in Plex",
+    help: (arr) =>
+      `${arr} has a file that Plex doesn't list. Check that a Plex library includes the folder shown, then scan it. Something imported just now may not be scanned yet.`,
+    bad: true,
+  },
+  {
+    key: "episodes",
+    title: () => "Different episode counts",
+    help: (arr) => `${arr} and Plex have the show with a different number of episodes. Fewer in Plex: scan the library. More: ${arr} may need a rescan of the series.`,
+    bad: true,
+  },
+  {
+    key: "no_file_in_arr",
+    title: (arr) => `In Plex, but ${arr} says it isn't downloaded`,
+    help: (arr) => `Rescan it in ${arr}, or check that its path there is where the file really is.`,
+    bad: true,
+  },
+  {
+    key: "only_in_plex",
+    title: (arr) => `In Plex only: ${arr} doesn't list it`,
+    help: () => "Added by hand, removed from the app, or matched to a different title in Plex. Leave a library out in Settings if the apps aren't meant to manage it.",
+  },
+  {
+    key: "duplicates",
+    title: () => "Listed twice in one Plex library",
+    help: () => "Plex shows the same title as two entries. Merge them in Plex, or remove the extra copy.",
+  },
+];
+
+function Differences({ d }: { d: MediaLibraryDTO }) {
+  if (d.apps.length === 0) return null;
+  const has = (k: string) => d.apps.some((a) => a.kind === k);
+  return (
+    <section className="card">
+      <h3>Sonarr and Radarr against Plex</h3>
+      {d.comparisons.length === 0 && (
+        <p className="muted small">
+          {!has("plex")
+            ? "Add Plex under Set up apps to compare."
+            : !has("radarr") && !has("sonarr")
+              ? "Add Radarr or Sonarr under Set up apps to compare."
+              : "Nothing to compare yet: both sides have to be read first, and at least one Plex library has to be included (Settings)."}
+        </p>
+      )}
+      {d.comparisons.map((c) => (
+        <Compared key={c.type + c.plex} c={c} />
+      ))}
+    </section>
+  );
+}
+
+function Compared({ c }: { c: MediaComparisonDTO }) {
+  const arr = c.arrs.join(" + ");
+  const noun = c.type === "movie" ? "movies" : "series";
+  const total = (k: MediaDiffList) => c[k].length + (c.more[k] ?? 0);
+  const differ = LISTS.filter((l) => total(l.key) > 0);
+  return (
+    <div className="ml-cmp">
+      <h4>
+        {c.type === "movie" ? "Movies" : "Series"} · {arr} ↔ {c.plex}
+      </h4>
+      <p className="small">
+        <strong>
+          {c.matched.toLocaleString()} of {c.arr_has.toLocaleString()}
+        </strong>{" "}
+        downloaded {noun} are in Plex
+        <span className="muted">
+          {" "}
+          · libraries compared: {c.sections.join(", ")} · {c.plex_has.toLocaleString()} {noun} there · as of {timeAgo(c.read_at)}
+        </span>
+      </p>
+      {differ.length === 0 && <p className="ml-same small">✓ Everything matches.</p>}
+      {differ.map((l) => (
+        <details key={l.key} className={`ml-diff ${l.bad ? "ml-warn" : ""}`}>
+          <summary>
+            <span className="ml-count">{total(l.key).toLocaleString()}</span> {l.title(arr)}
+          </summary>
+          <p className="muted small">{l.help(arr)}</p>
+          <DiffTable list={c[l.key]} episodes={l.key === "episodes"} showWhere={l.key !== "episodes"} />
+          {(c.more[l.key] ?? 0) > 0 && <p className="muted small">…and {c.more[l.key]!.toLocaleString()} more.</p>}
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function DiffTable({ list, episodes, showWhere }: { list: MediaDiffEntry[]; episodes: boolean; showWhere: boolean }) {
+  return (
+    <div className="ml-scroll">
+      <table className="tbl no-stack">
+        <thead>
+          <tr>
+            <th>Title</th>
+            {showWhere && <th>Where</th>}
+            {episodes && <th className="num">Sonarr</th>}
+            {episodes && <th className="num">Plex</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((e, i) => (
+            <tr key={i}>
+              <td>
+                {e.title}
+                {e.year ? ` (${e.year})` : ""}
+              </td>
+              {showWhere && (
+                <td className="small muted">
+                  <span className="ml-where">
+                    {e.app}
+                    {e.where ? ` · ${e.where}` : ""}
+                  </span>
+                </td>
+              )}
+              {episodes && <td className="num">{e.arr ?? 0}</td>}
+              {episodes && <td className="num">{e.plex ?? 0}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function LibrarySettings({
+  d,
+  onClose,
+  onSaved,
+  onError,
+}: {
+  d: MediaLibraryDTO;
+  onClose: () => void;
+  onSaved: () => void;
+  onError: (e: unknown) => void;
+}) {
+  const [s, setS] = useState<MediaSettingsDTO>(d.settings);
+  const [busy, setBusy] = useState(false);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    api
+      .saveMediaSettings(s)
+      .then(onSaved)
+      .catch(onError)
+      .finally(() => setBusy(false));
+  };
+  const toggle = (list: string[], x: string, on: boolean) => (on ? [...list.filter((v) => v !== x), x] : list.filter((v) => v !== x));
+  return (
+    <form className="card ml-settings" onSubmit={save}>
+      <h3>Library and storage settings</h3>
+      <h4>Reading the libraries</h4>
+      <label className="ml-check">
+        <input type="checkbox" checked={!s.library_off} onChange={(e) => setS({ ...s, library_off: !e.target.checked })} />
+        Count and compare what Sonarr, Radarr and Plex hold
+      </label>
+      <label className="ml-check">
+        Read it every
+        <select
+          value={s.library_minutes}
+          disabled={s.library_off}
+          onChange={(e) => setS({ ...s, library_minutes: Number(e.target.value) })}
+        >
+          {d.intervals.map((m) => (
+            <option key={m} value={m}>
+              {everyText(m)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted small">The whole library is read each time. With a very large one, read it less often.</p>
+
+      <h4>Plex libraries to compare</h4>
+      {d.sections.length === 0 ? (
+        <p className="muted small">They show up here after Plex's libraries are first read.</p>
+      ) : (
+        d.sections.map((x) => (
+          <label className="ml-check" key={x.id}>
+            <input
+              type="checkbox"
+              checked={!s.skip_sections.includes(x.id)}
+              onChange={(e) => setS({ ...s, skip_sections: toggle(s.skip_sections, x.id, !e.target.checked) })}
+            />
+            {x.title}
+            <span className="muted small">
+              {x.app} · {x.type === "movie" ? count(x.totals.titles, "movie") : count(x.totals.titles, "show")} · {size(x.totals.size)}
+            </span>
+          </label>
+        ))
+      )}
+
+      <h4>Where it's stored on the NAS</h4>
+      {d.areas.length === 0 ? (
+        <p className="muted small">
+          No NAS sizes read yet. Add a TrueNAS, Unraid or Synology on the <a href={href({ page: "sources", add: "storage" })}>Sources page</a>;
+          this then fills in by itself.
+        </p>
+      ) : (
+        <>
+          <p className="muted small">
+            Found automatically from the folders Radarr, Sonarr, Plex and qBittorrent use. Untick <em>automatic</em> to pick
+            yourself. A plain folder inside a dataset or share has no size of its own.
+          </p>
+          <div className="ml-pickers">
+            {CATEGORIES.map((c) => {
+              const chosen = s.storage[c.id];
+              const auto = chosen === undefined;
+              const found = d.storage[c.id]?.auto ? d.storage[c.id]!.picks.filter((p) => !p.inside).map((p) => p.key) : [];
+              const on = chosen ?? found;
+              const set = (keys: string[] | null) => {
+                const storage = { ...s.storage };
+                if (keys) storage[c.id] = keys;
+                else delete storage[c.id];
+                setS({ ...s, storage });
+              };
+              // Ticked first, then by name.
+              const rank = (a: MediaAreaDTO) => ((d.settings.storage[c.id] ?? found).includes(a.key) ? 0 : 1);
+              const gone = on.filter((k) => !d.areas.some((a) => a.key === k));
+              return (
+                <fieldset key={c.id}>
+                  <legend>{c.label}</legend>
+                  <label className="ml-check ml-auto">
+                    <input type="checkbox" checked={auto} onChange={(e) => set(e.target.checked ? null : on)} />
+                    automatic
+                  </label>
+                  {gone.map((k) => (
+                    <label className="ml-check" key={k}>
+                      <input type="checkbox" checked onChange={() => set(toggle(on, k, false))} />
+                      <span className="mono small">{keyName(k)}</span>
+                      <span className="bad small">no longer on the NAS</span>
+                    </label>
+                  ))}
+                  {[...d.areas]
+                    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+                    .map((a) => (
+                      <label className="ml-check ml-area" key={a.key}>
+                        <input type="checkbox" disabled={auto} checked={on.includes(a.key)} onChange={(e) => set(toggle(on, a.key, e.target.checked))} />
+                        <span className="mono small">{a.name}</span>
+                        <span className="muted small">
+                          {KIND[a.kind]} · {a.unsized ? "no size" : size(a.used)}
+                          {a.device_name ? ` · ${a.device_name}` : ""}
+                        </span>
+                      </label>
+                    ))}
+                </fieldset>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {d.areas.length > 0 && (
+        <p className="muted small ml-hint">
+          <Icon name="health" size={14} /> Sizes are read with health, every 15 minutes unless changed in config.yaml.
+        </p>
+      )}
+      <div className="svc-actions">
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

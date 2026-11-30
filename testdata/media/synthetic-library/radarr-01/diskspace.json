@@ -1,0 +1,17 @@
+[
+  {
+    "path": "/",
+    "freeSpace": 1073741824,
+    "totalSpace": 4294967296
+  },
+  {
+    "path": "/mnt/movies",
+    "freeSpace": 9895604649984,
+    "totalSpace": 15393162788864
+  },
+  {
+    "path": "/mnt/downloads",
+    "freeSpace": 9895604649984,
+    "totalSpace": 10995116277760
+  }
+]

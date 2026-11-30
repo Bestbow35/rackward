@@ -296,7 +296,8 @@ updates:
                            # and known CVEs (NVD). Sends product / image names and image tags,
                            # never the versions you run.
   # cves: true             # with online: the NVD lookups too
-  rackward_releases: false # true = ask GitHub once a day for a newer Rackward (nothing else sent)
+  # rackward_releases: true # ask GitHub once a day for a newer Rackward (nothing else sent). Left out,
+                           # the app asks once.
   # interval: 24h          # between two lookups of one thing (at least 6h)
   # github_token: ${RACKWARD_UPDATES_GITHUB_TOKEN}  # optional: GitHub allows 60 lookups/hour without
   # nvd_api_key: ${RACKWARD_UPDATES_NVD_API_KEY}    # optional: faster CVE lookups (free at nvd.nist.gov)

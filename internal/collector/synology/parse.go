@@ -76,6 +76,14 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 	if err := parseStorage(snap, raw); err != nil {
 		return nil, err
 	}
+	if err := parseShares(snap, raw); err != nil {
+		return nil, err
+	}
+	// The shared folders failed for now: report no storage, so the last
+	// reading stays whole.
+	if _, failed := raw[FileSharesFailed]; failed {
+		snap.Storage = nil
+	}
 	if err := parseBackups(snap, raw); err != nil {
 		return nil, err
 	}
@@ -254,6 +262,44 @@ func grade(s string) model.HealthStatus {
 
 func words(s string) string { return strings.ReplaceAll(strings.ToLower(s), "_", " ") }
 
+// parseShares lists the shared folders (decision 0046), after the volumes
+// are known. A folder's own size is only trusted where DSM reports it: a zero
+// off btrfs means nothing was counted.
+func parseShares(snap *collector.Snapshot, raw collector.Raw) error {
+	sh, err := decode[Shares](raw, FileShares)
+	if err != nil || sh == nil {
+		return err
+	}
+	st, err := decode[Storage](raw, FileStorage)
+	if err != nil {
+		return err
+	}
+	btrfs := map[string]bool{}
+	free := map[string]int64{}
+	if st != nil {
+		for _, v := range st.Volumes {
+			btrfs[v.VolPath] = v.FSType == "btrfs"
+			if v.Size.Total.ok && v.Size.Used.ok {
+				free[v.VolPath] = max(int64(v.Size.Total.v-v.Size.Used.v), 0)
+			}
+		}
+	}
+	for _, s := range sh.Shares {
+		if s.Name == "" {
+			continue
+		}
+		a := model.StorageArea{DeviceKey: devKey, Source: snap.Collector, Kind: model.AreaShare, Name: s.Name, Unsized: true}
+		if s.VolPath != "" {
+			a.Path, a.In = path.Join(s.VolPath, s.Name), path.Base(s.VolPath)
+		}
+		if u := s.Used; u != nil && u.ok && (u.v > 0 || btrfs[s.VolPath]) {
+			a.Unsized, a.Used, a.Available = false, int64(u.v*(1<<20)), free[s.VolPath]
+		}
+		snap.Storage = append(snap.Storage, a)
+	}
+	return nil
+}
+
 func parseStorage(snap *collector.Snapshot, raw collector.Raw) error {
 	s, err := decode[Storage](raw, FileStorage)
 	if err != nil || s == nil {
@@ -304,6 +350,10 @@ func parseStorage(snap *collector.Snapshot, raw collector.Raw) error {
 			u := v.Size.Used.v / v.Size.Total.v * 100
 			h.UsedPct = &u
 			h.Detail["size"], h.Detail["used"] = v.Size.Total.v, v.Size.Used.v
+			// The volume's size (decision 0046).
+			snap.Storage = append(snap.Storage, model.StorageArea{DeviceKey: devKey, Source: snap.Collector,
+				Kind: model.AreaVolume, Name: n, Path: v.VolPath, Used: int64(v.Size.Used.v),
+				Available: max(int64(v.Size.Total.v-v.Size.Used.v), 0), Own: int64(v.Size.Used.v)})
 		}
 		snap.Health = append(snap.Health, h)
 	}

@@ -95,6 +95,9 @@ type State struct {
 	// (M18), carried per source; BackupStates each protected thing's status.
 	Backups      []model.BackupInfo
 	BackupStates []BackupState
+	// Storage are NAS datasets, shares and volumes with their sizes
+	// (decision 0046), carried per source like Backups.
+	Storage []model.StorageArea
 	// Updates are what systems say about their own updates (M19), carried
 	// per source like Backups; Versions what each device, container and app
 	// runs, and since when.
@@ -148,6 +151,7 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 	for _, id := range sortedKeys(d.next) {
 		next.Devices = append(next.Devices, *d.next[id])
 	}
+	d.storage(next)
 	d.updates(next)
 	d.power(next)
 	d.wifi(next)

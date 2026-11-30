@@ -233,6 +233,7 @@ func (c *Collector) fetch(ctx context.Context, raw collector.Raw, ver string) (c
 		raw[x.file] = b
 	}
 	if health {
+		c.fetchDatasets(ctx, conn, raw)
 		c.fetchBackups(ctx, conn, raw)
 		// Updates (M19): the NAS's own last update check; reading it starts none.
 		if b, err := conn.Call(ctx, "update.status"); err == nil {
@@ -244,10 +245,22 @@ func (c *Collector) fetch(ctx context.Context, raw collector.Raw, ver string) (c
 	return raw, nil
 }
 
-// fetchBackups reads the backup tasks and the dataset names (M18). All or
-// nothing: a part missing would show datasets as unprotected that aren't.
+// fetchDatasets reads the datasets with their sizes (decision 0046); backups
+// use their names too.
+func (c *Collector) fetchDatasets(ctx context.Context, conn *rpcConn, raw collector.Raw) {
+	b, err := conn.Call(ctx, "pool.dataset.query", datasetQuery...)
+	if err != nil {
+		c.log.Warn("truenas: datasets not read", "collector", c.name, "err", err)
+		raw["_storage_missing.txt"] = []byte("pool.dataset.query: " + err.Error() + "\n")
+		return
+	}
+	raw[FileDatasets] = b
+}
+
+// fetchBackups reads the backup tasks (M18). All or nothing: a part missing
+// would show datasets as unprotected that aren't.
 func (c *Collector) fetchBackups(ctx context.Context, conn *rpcConn, raw collector.Raw) {
-	files := []string{FileReplication, FileCloudSync, FileRsync, FileSnapTasks, FileDatasets}
+	files := []string{FileReplication, FileCloudSync, FileRsync, FileSnapTasks}
 	for _, x := range []struct {
 		file, method string
 		params       []any
@@ -256,7 +269,6 @@ func (c *Collector) fetchBackups(ctx context.Context, conn *rpcConn, raw collect
 		{FileCloudSync, "cloudsync.query", nil},
 		{FileRsync, "rsynctask.query", nil},
 		{FileSnapTasks, "pool.snapshottask.query", nil},
-		{FileDatasets, "pool.dataset.query", datasetQuery},
 	} {
 		b, err := conn.Call(ctx, x.method, x.params...)
 		if err != nil {

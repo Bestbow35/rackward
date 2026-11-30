@@ -3,6 +3,7 @@ package unraid
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -64,6 +65,10 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 	}
 	if err := parseHealth(snap, raw); err != nil {
 		return nil, err
+	}
+	// Without the shares, report no storage: the last reading stays whole.
+	if _, ok := raw[FileShares]; !ok {
+		snap.Storage = nil
 	}
 	if m, ok := raw[FileMissing]; ok {
 		for _, l := range strings.Split(strings.TrimSpace(string(m)), "\n") {
@@ -300,6 +305,22 @@ var diskStates = map[string]struct {
 
 func kb(n num) float64 { return n.v * 1024 }
 
+const arrayName = "array"
+
+// shareIn is the pool or array whose usage a share reports ("" = neither fits).
+func shareIn(used num, caches []wireArrayDisk, arrayUsed num) string {
+	fits := func(x num) bool { return used.ok && x.ok && x.v > 0 && math.Abs(used.v-x.v) <= x.v/100 }
+	for _, d := range caches {
+		if fits(d.FSUsed) {
+			return d.Name
+		}
+	}
+	if fits(arrayUsed) {
+		return arrayName
+	}
+	return ""
+}
+
 func parseHealth(snap *collector.Snapshot, raw collector.Raw) error {
 	arr, errs, err := decode[Array](raw, FileArray)
 	if err != nil || arr == nil {
@@ -327,6 +348,19 @@ func parseHealth(snap *collector.Snapshot, raw collector.Raw) error {
 		pool.Reasons = append(pool.Reasons, "array "+arrayState(a.State))
 	}
 	k := a.Capacity.Kilobytes
+	// The array and each cache pool have sizes of their own.
+	if k.Used.ok && k.Free.ok && k.Total.v > 0 {
+		snap.Storage = append(snap.Storage, model.StorageArea{DeviceKey: devKey, Source: snap.Collector,
+			Kind: model.AreaArray, Name: arrayName, Used: int64(kb(k.Used)), Available: int64(kb(k.Free)),
+			Own: int64(kb(k.Used))})
+	}
+	for _, d := range a.Caches {
+		if d.Name != "" && d.FSSize.ok && d.FSSize.v > 0 && d.FSUsed.ok {
+			snap.Storage = append(snap.Storage, model.StorageArea{DeviceKey: devKey, Source: snap.Collector,
+				Kind: model.AreaPool, Name: d.Name, Path: "/mnt/" + d.Name, Used: int64(kb(d.FSUsed)),
+				Available: max(int64(kb(d.FSSize)-kb(d.FSUsed)), 0), Own: int64(kb(d.FSUsed))})
+		}
+	}
 	if k.Total.ok && k.Total.v > 0 && k.Used.ok {
 		u := k.Used.v / k.Total.v * 100
 		pool.UsedPct = &u
@@ -349,6 +383,11 @@ func parseHealth(snap *collector.Snapshot, raw collector.Raw) error {
 				m["cache"] = *s.Cache
 			}
 			list = append(list, m)
+			// A share has no size of its own: its "used" is that of the array or
+			// pool it is on, which also tells where it is (decision 0046).
+			snap.Storage = append(snap.Storage, model.StorageArea{DeviceKey: devKey, Source: snap.Collector,
+				Kind: model.AreaShare, Name: s.Name, Path: "/mnt/user/" + s.Name, Unsized: true,
+				In: shareIn(s.Used, a.Caches, k.Used)})
 		}
 		pool.Detail["shares"] = list
 	}

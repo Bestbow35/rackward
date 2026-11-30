@@ -13,6 +13,7 @@ Fixtures: `testdata/truenas/25.10/` (TrueNAS 25.10.3, API v25.10.2).
 | `app.query` | `app.query.json` | apps as guests (`app`): state, published TCP ports, crashed containers; version and offered update | every run (updates: health due) |
 | `pool.query`, `boot.get_state` | `pool.query.json`, `boot.get_state.json` | pool state, usage, scan (scrub/resilver), vdev tree with disk states + error counters | health due |
 | `disk.query`, `disk.temperatures` | `disk.query.json`, `disk.temperatures.json` | disks (model, serial, size), °C | health due |
+| `pool.dataset.query` | `pool.dataset.query.json` | datasets: names (backups), mount point and used / available / referenced / snapshot bytes (`StorageArea`, decision 0046) | health due |
 | `alert.list` | `alert.list.json` | SMART* / DiskTemperature* alerts (others are dropped on decoding) | health due |
 
 ## Notes
@@ -24,12 +25,18 @@ Fixtures: `testdata/truenas/25.10/` (TrueNAS 25.10.3, API v25.10.2).
 
 ## Backups (M18, decision 0033)
 Read with health, all or nothing (a part missing would show datasets as unprotected that aren't): `replication.query`,
-`cloudsync.query`, `rsynctask.query`, `pool.snapshottask.query`, `pool.dataset.query` (names only) →
+`cloudsync.query`, `rsynctask.query`, `pool.snapshottask.query`, plus the dataset names (`pool.dataset.query`, read
+on its own) →
 `replication.query.json` … `pool.dataset.query.json`. One `BackupInfo`: every task as a job; protect = each pool's
 direct children (the pool itself if it has none; never `.system` / `ix-*` / the boot pool); covered by an enabled push
 replication, cloud sync or rsync (pulls copy another system's data here), local only with an enabled snapshot task
 (recursive for children); one copy per covered dataset per covering job. Fixtures: `testdata/truenas/25.10` (the
 lab: snapshot tasks only), `testdata/truenas/synthetic-backups` (replication, cloud sync, a failure).
+
+## Dataset sizes (decision 0046)
+Every filesystem with a `used` property, except the boot pool and TrueNAS's own datasets, is a `StorageArea`.
+`Snapshots` adds up the children's (their space is in `used`); `Own` = `referenced`, what a mount of it shows.
+Fixture: `testdata/truenas/synthetic-storage` (hand-written; the lab recording has names only).
 
 ## Apps (plan §3: "pools, disks, NICs, apps")
 `app.query` with `retrieve_config: false`: configurations hold passwords and are never asked for; the wire type

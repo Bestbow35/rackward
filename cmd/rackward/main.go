@@ -18,6 +18,7 @@ import (
 
 	rackward "github.com/Bestbow35/rackward"
 	"github.com/Bestbow35/rackward/internal/actions"
+	"github.com/Bestbow35/rackward/internal/alert"
 	"github.com/Bestbow35/rackward/internal/api"
 	"github.com/Bestbow35/rackward/internal/assets"
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -30,6 +31,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/power"
 	"github.com/Bestbow35/rackward/internal/scheduler"
 	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/internal/updates"
 	"github.com/Bestbow35/rackward/web"
 )
 
@@ -379,6 +381,16 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		feedLoop := &feeds.Loop{Store: st, Settings: upSettings, CVEs: cfg.Updates.CVEsOn(), Every: cfg.Updates.Interval, Log: log,
 			Fetch: &feeds.Fetcher{GitHubToken: cfg.Updates.GitHubToken, NVDKey: cfg.Updates.NVDAPIKey}, Changed: broker.PublishUpdates}
 		upSet.Loop = feedLoop
+		// A newer Rackward also goes to the alert targets (decision 0047).
+		feedLoop.Version = version
+		feedLoop.Announce = func(ctx context.Context, r updates.Release) (int, int) {
+			title, body := alert.ReleaseMessage(version, r.Version, r.URL, cfg.Server.BaseURL)
+			targets, sent := alerts.Broadcast(ctx, title, body)
+			if sent > 0 {
+				logWriter.Record(systemEntry("rackward_release", fmt.Sprintf("%s; sent to %d of %d alert targets", title, sent, targets)))
+			}
+			return targets, sent
+		}
 		feedsDone := make(chan struct{})
 		go func() {
 			defer close(feedsDone)

@@ -6,6 +6,25 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.2.0 — 2026-11-30
+
+**Upgrading:** the database is copied, then upgraded (`rackward rollback` goes back). The app will ask whether to tell
+you about new releases. If you had the release check on already, new releases now also go to your alert targets
+(switch it off on the About page). Media libraries are read every 15 minutes; change or switch that off on the Media
+page. NAS storage appears after the first scan.
+
+- **Hear about updates.** Rackward now asks once whether to tell you about new releases. Say yes and a banner on
+  every page names the new version with the command to install it, and a message goes to your alert targets (turn
+  that off on the About page). Nothing contacts GitHub unless you say yes.
+- **Media → Library & storage.** How many movies and series Radarr and Sonarr hold and how much room they take,
+  side by side with what Plex has; lists of what differs (downloaded but not in Plex, episode counts, and more);
+  and every qBittorrent torrent counted by state.
+- **NAS storage on the Media page** fills in by itself from a TrueNAS, Unraid or Synology source: where your movies,
+  series and downloads are and what they take. Change it any time.
+- The Media page's app cards show each library's size and the downloads on the NAS, and no longer list free disk
+  space (a disk under 5% free is reported as an issue instead).
+- Unraid and Synology storage has only been tested against made-up data: please report what it shows on yours.
+
 ## v1.1.0 — 2026-11-29
 
 **Upgrading:** the database is copied, then upgraded (`rackward rollback` goes back). The sidebar is shorter: every

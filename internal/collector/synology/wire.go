@@ -175,6 +175,16 @@ type Storage struct {
 	} `json:"volumes"`
 }
 
+// Shares is SYNO.Core.Share list: every shared folder. share_quota_used is
+// what it uses, in MiB, on volumes that keep count (btrfs).
+type Shares struct {
+	Shares []struct {
+		Name    string `json:"name" scrub:"label"`
+		VolPath string `json:"vol_path,omitempty"` // /volume1
+		Used    *num   `json:"share_quota_used,omitempty"`
+	} `json:"shares"`
+}
+
 // BackupTasks is SYNO.Backup.Task list (Hyper Backup).
 type BackupTasks struct {
 	TaskList []wireTask `json:"task_list,omitempty"`
@@ -216,6 +226,8 @@ func WireType(file string) any {
 		return &Envelope[VMs]{}
 	case file == FileStorage:
 		return &Envelope[Storage]{}
+	case file == FileShares:
+		return &Envelope[Shares]{}
 	case file == FileBackups:
 		return &Envelope[BackupTasks]{}
 	case strings.HasPrefix(file, "backup-status-"):

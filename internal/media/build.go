@@ -82,6 +82,7 @@ func Build(s *Snapshot, prev *store.MediaState, inv Inventory, o Options) (*stor
 	next.Edges = b.edges()
 	b.aliases(next.Apps, inv)
 	next.Requests = b.requests()
+	next.Libraries = s.Libraries
 	if len(prev.Apps) == 0 {
 		b.events = nil // first round: a baseline, not a list of changes
 	}
@@ -111,7 +112,7 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 	for _, a := range b.s.Apps {
 		p, had := b.prevApp[a.Name]
 		x := store.MediaApp{Name: a.Name, Kind: a.Kind, URL: a.URL, Version: a.Version, CheckedAt: b.now,
-			Issues: issues(a.Issues), Stats: stats(a.Stats)}
+			Issues: issues(a.Issues), Stats: stats(a.Stats), Torrents: a.Torrents}
 		x.DeviceID, x.ServiceID = matchDevice(a.URL, inv)
 		if a.Version == "" && had && !a.Up { // down: show the version it last reported
 			x.Version = p.Version
@@ -123,13 +124,19 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 			// Failed once: still up, but say so.
 			x.Status, x.Fails, x.Error = "up", p.Fails+1, a.Error
 			x.Issues = append(x.Issues, store.MediaIssue{Level: "warning", Source: "rackward", Message: "didn't answer: " + a.Error})
-			x.Stats = p.Stats
+			x.Stats, x.Torrents = p.Stats, p.Torrents
 		default:
 			x.Status, x.Fails, x.Error = "down", p.Fails+1, a.Error
 		}
 		x.Since = p.Since
 		if !had || p.Status != x.Status || x.Since.IsZero() {
 			x.Since = b.now
+		}
+		// Where it keeps things; what it last said when this round didn't.
+		if f := a.Folders; a.Up && (len(f.Roots)+len(f.SavePaths)+len(f.Sections) > 0) {
+			x.Folders = &f
+		} else if had {
+			x.Folders = p.Folders
 		}
 		x.Health = health(x)
 		if had && p.Status != x.Status {

@@ -360,3 +360,38 @@ func TestFetchBadKey(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// The array and cache pools have sizes; shares don't, but say which they're
+// on (decision 0046).
+func TestStorage(t *testing.T) {
+	snap, err := parse("tower", load(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.StorageArea{}
+	for _, a := range snap.Storage {
+		if a.Source != "tower" || a.DeviceKey != devKey {
+			t.Errorf("area %+v", a)
+		}
+		got[a.Name] = a
+	}
+	if len(got) != 5 {
+		t.Fatalf("storage %+v", snap.Storage)
+	}
+	if a := got["array"]; a.Kind != model.AreaArray || a.Used != 17578328064*1024 || a.Own != a.Used || a.Unsized {
+		t.Errorf("array %+v", a)
+	}
+	if c := got["cache"]; c.Kind != model.AreaPool || c.Used != 835000000*1024 || c.Available != (976762532-835000000)*1024 {
+		t.Errorf("cache %+v", c)
+	}
+	for name, on := range map[string]string{"appdata": "cache", "media": "array", "isos": "array"} {
+		if s := got[name]; s.Kind != model.AreaShare || !s.Unsized || s.Used != 0 || s.In != on || s.Path != "/mnt/user/"+name {
+			t.Errorf("share %+v", s)
+		}
+	}
+	raw := load(t)
+	delete(raw, FileShares)
+	if snap, err = parse("tower", raw, ""); err != nil || len(snap.Storage) != 0 {
+		t.Errorf("without shares: %+v %v", snap.Storage, err)
+	}
+}

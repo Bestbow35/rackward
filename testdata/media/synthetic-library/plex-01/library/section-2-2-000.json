@@ -1,0 +1,36 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "totalSize": 3,
+    "Metadata": [
+      {
+        "ratingKey": "s1",
+        "title": "Show 1",
+        "year": 2011,
+        "guid": "plex://show/label-02",
+        "Guid": [
+          {
+            "id": "tvdb://900000101"
+          }
+        ]
+      },
+      {
+        "ratingKey": "s2",
+        "title": "Show 2",
+        "year": 2012,
+        "guid": "plex://show/label-02",
+        "Guid": [
+          {
+            "id": "tvdb://900000102"
+          }
+        ]
+      },
+      {
+        "ratingKey": "s4",
+        "title": "Renamed",
+        "year": 2014,
+        "guid": "plex://show/label-02"
+      }
+    ]
+  }
+}

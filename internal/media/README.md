@@ -32,3 +32,13 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
   The `Loop` asks the catalog every round, and `Trigger()`s a round after a change.
 - Version history (M19, decision 0034): an app that reports another version than the round before raises
   `version_changed` (subject `version:media:<name>`).
+- Libraries (decision 0046, `library.go`): when `Fetcher.Library` names an app, phase 3 reads all it holds
+  (Radarr movies, Sonarr series, Plex libraries paged; a longer-timeout client; 90 s in all), completely or
+  not at all (`library/error.txt`). `Parse` → `Snapshot.Libraries` → `store.SaveMedia` (a failed read keeps the
+  last good one). The `Loop` decides who is due (`ui` settings interval; `Trigger` = all now; a failure
+  retries in 5 min). qBittorrent's whole torrent list is counted by state every round.
+- `Compare` (`compare.go`, pure): Plex against Radarr / Sonarr by catalogue ID, else relative path; never title.
+- `FindStorage` / `Nested` (`storage.go`, pure): which NAS areas hold movies / series / downloads, from the
+  apps' folders (`store.MediaFolders`, kept per app every round): disk size, then folder names, then a
+  conventional name. Doubts and misses are reported, never guessed. The user's choice overrides it (API).
+- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries).

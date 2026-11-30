@@ -162,3 +162,17 @@ func TestMessage(base string) (title, body string) {
 	}
 	return "Rackward test", body
 }
+
+// ReleaseMessage says that a newer Rackward is out (decision 0047).
+func ReleaseMessage(running, newest, notes, base string) (title, body string) {
+	body = "Rackward " + newest + " is available. This installation runs " + running + "."
+	if notes != "" {
+		body += "\nWhat's new: " + notes
+	}
+	if base != "" {
+		body += "\nHow to update: " + strings.TrimSuffix(base, "/") + "/#/about"
+	} else {
+		body += "\nHow to update: open Rackward's About page."
+	}
+	return "Rackward " + newest + " is available", body
+}

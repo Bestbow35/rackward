@@ -242,6 +242,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if err != nil {
 		return nil, err
 	}
+	if st.Storage, err = s.StorageAreas(ctx); err != nil {
+		return nil, err
+	}
 	err = s.each(ctx, "backup states", `SELECT key, status, since, first_seen FROM backup_state ORDER BY key`,
 		func(rows *sql.Rows) error {
 			var x diff.BackupState
@@ -651,6 +654,17 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO backup_state (key, status, since, first_seen) VALUES (?, ?, ?, ?)
 			ON CONFLICT DO NOTHING`, x.Key, x.Status, ts(x.Since), ts(x.FirstSeen)); err != nil {
 			return nil, fmt.Errorf("store: backup state: %w", err)
+		}
+	}
+
+	// NAS storage areas (decision 0046): small, rewritten whole.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM storage_area`); err != nil {
+		return nil, fmt.Errorf("store: storage: %w", err)
+	}
+	for _, a := range next.Storage {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO storage_area (key, source, data) VALUES (?, ?, ?)
+			ON CONFLICT DO NOTHING`, a.Key(), a.Source, js(a)); err != nil {
+			return nil, fmt.Errorf("store: storage area: %w", err)
 		}
 	}
 

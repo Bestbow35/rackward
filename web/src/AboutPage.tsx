@@ -7,8 +7,10 @@ import { Fragment, useCallback, useEffect, useState, type ReactNode } from "reac
 import { ActionsCard } from "./ActionsCard";
 import { api, HttpError, type AboutReport, type ChangelogSection } from "./api";
 import { Modal } from "./ManualTools";
+import { href } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
+import { UpgradeCommand } from "./UpdateNotice";
 
 // One fetch shared by the sidebar, the What's new panel and the page.
 let cached: Promise<AboutReport> | null = null;
@@ -124,7 +126,8 @@ export function WhatsNew() {
     setClosed(true);
     api.aboutSeen().catch(() => undefined);
   }, []);
-  if (!a?.whats_new || closed) return null;
+  // The update question comes first (UpdateNotice.tsx).
+  if (!a?.whats_new || a.ask_releases || closed) return null;
   return (
     <Modal title={`What's new in Rackward ${versionLabel(a.whats_new.to)}`} onClose={done}>
       <p className="muted">Updated from {versionLabel(a.whats_new.from)}.</p>
@@ -146,11 +149,11 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => setA(shared), [shared]);
-  const toggle = (on: boolean) => {
+  const save = (b: { rackward_releases?: boolean; release_alerts?: boolean }) => {
     setBusy(true);
     api
-      .updateSettings({ rackward_releases: on })
-      .then(() => new Promise((r) => setTimeout(r, on ? 2500 : 0))) // the check runs right away
+      .updateSettings(b)
+      .then(() => new Promise((r) => setTimeout(r, b.rackward_releases ? 2500 : 0))) // the check runs right away
       .then(refreshAbout)
       .then((x) => (setA(x), setErr("")))
       .catch((x) => {
@@ -205,12 +208,34 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <section className="card ab-card">
               <h3>New releases</h3>
               <label className="ab-switch">
-                <input type="checkbox" checked={a.rackward_releases} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
+                <input type="checkbox" checked={a.rackward_releases} disabled={busy} onChange={(e) => save({ rackward_releases: e.target.checked })} />
                 <span>
                   Tell me when a new Rackward is released
                   <span className="muted small">
                     {" "}
                     — asks GitHub once a day. Nothing is sent but the request itself: not your version, not anything about your lab.
+                  </span>
+                </span>
+              </label>
+              <label className="ab-switch">
+                <input
+                  type="checkbox"
+                  checked={a.release_alerts}
+                  disabled={busy || !a.rackward_releases}
+                  onChange={(e) => save({ release_alerts: e.target.checked })}
+                />
+                <span>
+                  Also send a message to my alert targets
+                  <span className="muted small">
+                    {" "}
+                    — once per release.{" "}
+                    {a.alert_targets === 0 ? (
+                      <>
+                        No target yet: <a href={href({ page: "alerts" })}>add one on the Alerts page</a>.
+                      </>
+                    ) : (
+                      `${a.alert_targets} target${a.alert_targets === 1 ? "" : "s"}.`
+                    )}
                   </span>
                 </span>
               </label>
@@ -238,9 +263,14 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
               {a.rackward_releases && !a.latest && <p className="muted small">Checking…</p>}
               <h4>Upgrading</h4>
               <p className="small">
-                Run the installer again on the Rackward host: <code>bash install.sh</code> (it keeps your config). It keeps the version that
-                runs now, copies the database before the new version changes it, and goes back to the old one by itself if the new one
-                doesn't start. To go back later: <code>rackward rollback</code> (as root on the host).
+                Run the installer again, as root, on the machine Rackward is installed on (in its container, if the Proxmox script made
+                one):
+              </p>
+              <UpgradeCommand />
+              <p className="small">
+                It keeps your settings and data, keeps the version that runs now, copies the database before the new version changes it,
+                and goes back to the old one by itself if the new one doesn't start. To go back later: <code>rackward rollback</code> (as
+                root).
               </p>
             </section>
 

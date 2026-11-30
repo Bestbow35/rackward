@@ -36,8 +36,11 @@ const (
 	FileContainers = "containers.json"
 	FileVMs        = "vms.json"
 	FileStorage    = "storage.json"
-	FileBackups    = "backup-tasks.json"
-	FileMissing    = "_missing.txt" // parts that weren't read, one per line
+	FileShares     = "shares.json"
+	// FileSharesFailed marks a shared folder read that may work next time.
+	FileSharesFailed = "_shares_failed.txt"
+	FileBackups      = "backup-tasks.json"
+	FileMissing      = "_missing.txt" // parts that weren't read, one per line
 )
 
 // BackupStatusFile is one Hyper Backup task's status.
@@ -57,6 +60,7 @@ type read struct {
 	health            bool
 	required          bool
 	optional          bool // a package that may not be installed: skipped silently when the NAS doesn't list it
+	extra             bool // a health read that nothing else depends on: its failure keeps the rest
 }
 
 var reads = []read{
@@ -68,6 +72,9 @@ var reads = []read{
 		params: url.Values{"limit": {"-1"}, "offset": {"0"}, "type": {"all"}}},
 	{file: FileVMs, api: "SYNO.Virtualization.Guest", method: "list", version: 1, optional: true},
 	{file: FileStorage, api: "SYNO.Storage.CGI.Storage", method: "load_info", version: 1, health: true},
+	// Shared folders with how much each uses (decision 0046; btrfs reports it).
+	{file: FileShares, api: "SYNO.Core.Share", method: "list", version: 1, health: true, extra: true,
+		params: url.Values{"additional": {`["share_quota"]`}}},
 	{file: FileBackups, api: "SYNO.Backup.Task", method: "list", version: 1, health: true, optional: true},
 }
 
@@ -229,7 +236,11 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 			}
 			missing = append(missing, missingLine(r, err))
 			if r.health && !permanent(err) {
-				healthFailed = true
+				if r.extra {
+					raw[FileSharesFailed] = []byte(err.Error() + "\n")
+				} else {
+					healthFailed = true
+				}
 			}
 			continue
 		}

@@ -1,0 +1,6 @@
+{"data":{"shares":[
+{"name":"media","vol_path":"/volume1","desc":"","share_quota_used":5240000.5},
+{"name":"downloads","vol_path":"/volume1","share_quota_used":"819200"},
+{"name":"surveillance","vol_path":"/volume2"},
+{"name":"homes","vol_path":"/volume1","share_quota_used":0}
+],"total":4},"success":true}

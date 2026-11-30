@@ -8,7 +8,11 @@ Opt-in network fetches. Collectors never import this package.
   rejected CVEs dropped), `Rackward()` (this repository's latest release). Every request: a timeout, a 32 MB cap,
   User-Agent `rackward`, nothing else about the lab. Base URLs are fields so tests use a local server.
 - `Settings`: the two switches (`updates.online`, `updates.rackward_releases`), stored in the `setting` table once
-  changed in the app; the config gives the defaults.
+  changed in the app; the config gives the defaults. `Answered` (has anyone said yes or no to the release check:
+  until then the app asks) and `ReleaseAlerts` (`updates.release_alerts`, on unless switched off).
+- Release notices (decision 0047): when the newest release is newer than `Loop.Version`, one log warning per start
+  and `Loop.Announce` (the alert targets) once per release (`updates.release_announced`; retried while there's no
+  target or none is reached).
 - `Loop`: an hourly look at what's due (a thing at most once per `Every`, a failure again after 6 h, "Check now" not
   within 10 min), one request at a time, NVD spaced 6.5 s (0.7 s with a key), results in `release_cache` (a failed
   lookup keeps the last good answer with the error). `RunningNow` (stored versions + media apps) and `KnownFrom`

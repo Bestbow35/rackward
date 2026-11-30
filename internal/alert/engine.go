@@ -858,6 +858,21 @@ func (l *Loop) Test(ctx context.Context, target string) error {
 	return nil
 }
 
+// Broadcast sends one message to every target, outside any rule: how many
+// targets there are and how many it reached.
+func (l *Loop) Broadcast(ctx context.Context, title, body string) (targets, sent int) {
+	l.init()
+	all := l.allTargets(ctx)
+	for name := range all {
+		if err := sendTo(ctx, l.Sender, all, name, title, body); err != nil {
+			l.Log.Warn("message not sent", "target", name, "err", err)
+			continue
+		}
+		sent++
+	}
+	return len(all), sent
+}
+
 // TestURL sends a test message to a URL that isn't saved yet.
 func (l *Loop) TestURL(ctx context.Context, url string) error {
 	l.init()

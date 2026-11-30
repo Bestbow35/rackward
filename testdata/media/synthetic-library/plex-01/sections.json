@@ -1,0 +1,46 @@
+{
+  "MediaContainer": {
+    "Directory": [
+      {
+        "key": "1",
+        "type": "movie",
+        "title": "Movies",
+        "Location": [
+          {
+            "path": "/data/movies"
+          }
+        ]
+      },
+      {
+        "key": "2",
+        "type": "show",
+        "title": "TV",
+        "Location": [
+          {
+            "path": "/data/tv"
+          }
+        ]
+      },
+      {
+        "key": "3",
+        "type": "movie",
+        "title": "Home videos",
+        "Location": [
+          {
+            "path": "/data/home"
+          }
+        ]
+      },
+      {
+        "key": "4",
+        "type": "artist",
+        "title": "Music",
+        "Location": [
+          {
+            "path": "/data/music"
+          }
+        ]
+      }
+    ]
+  }
+}

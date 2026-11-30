@@ -715,6 +715,19 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 		in("apps", disk("nas", "nvme1n1", "WD Red SN700 1TB", "ssd", 1000, 95, 42)),
 		in("boot-pool", disk("nas", "sde", "Kingston DC600M 256GB", "ssd", 256, 99, 33)),
 	)
+	// Dataset sizes (decision 0046): what the Media page's storage picker lists.
+	const tib = int64(1) << 40
+	for _, d := range []struct {
+		name              string
+		used, avail, snap int64
+	}{
+		{"tank/media", 91 * tib / 10, 9 * tib, tib / 5}, {"tank/media/movies", 52 * tib / 10, 9 * tib, tib / 10},
+		{"tank/media/tv", 39 * tib / 10, 9 * tib, tib / 10}, {"tank/downloads", 8 * tib / 10, 9 * tib, 0},
+		{"tank/photos", tib / 2, 9 * tib, tib / 50}, {"apps/config", tib / 20, 7 * tib / 10, tib / 100},
+	} {
+		s.Storage = append(s.Storage, model.StorageArea{DeviceKey: "nas", Source: s.Collector, Kind: model.AreaDataset,
+			Name: d.name, Path: "/mnt/" + d.name, Used: d.used, Available: d.avail, Snapshots: d.snap, Own: d.used - d.snap})
+	}
 	// Backups (M18): media replicated off the box, photos to a bucket, the
 	// apps pool with local snapshots only.
 	repl := at.Add(-5 * time.Hour).Truncate(time.Hour)

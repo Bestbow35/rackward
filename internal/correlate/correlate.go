@@ -48,6 +48,9 @@ type Result struct {
 	// Backups are backup systems' jobs, copies and what they should protect
 	// (M18), every DeviceKey turned into a DeviceID.
 	Backups []model.BackupInfo `json:"backups,omitempty"`
+	// Storage are NAS datasets, shares and volumes with their sizes
+	// (decision 0046), with device IDs.
+	Storage []model.StorageArea `json:"storage,omitempty"`
 	// Updates are what systems say about their own updates (M19), with
 	// device IDs; reports for a device correlate didn't find are dropped.
 	Updates []model.UpdateInfo `json:"updates,omitempty"`
@@ -803,6 +806,10 @@ func (s *state) output(res *Result) {
 			}
 			res.Backups = append(res.Backups, b)
 		}
+		for _, a := range sn.Storage {
+			a.DeviceID, a.DeviceKey, a.Source = id(a.DeviceKey), "", sn.Collector
+			res.Storage = append(res.Storage, a)
+		}
 		for _, u := range sn.Updates {
 			u.DeviceID, u.DeviceKey = id(u.DeviceKey), ""
 			if u.DeviceID != "" {
@@ -839,6 +846,7 @@ func (s *state) output(res *Result) {
 	}
 	sort.SliceStable(res.Configs, func(i, j int) bool { return res.Configs[i].Key() < res.Configs[j].Key() })
 	sort.SliceStable(res.Backups, func(i, j int) bool { return res.Backups[i].Key() < res.Backups[j].Key() })
+	sort.SliceStable(res.Storage, func(i, j int) bool { return res.Storage[i].Key() < res.Storage[j].Key() })
 	sort.SliceStable(res.Updates, func(i, j int) bool { return res.Updates[i].Key() < res.Updates[j].Key() })
 	sort.SliceStable(res.Power, func(i, j int) bool { return res.Power[i].Key() < res.Power[j].Key() })
 	sort.SliceStable(res.WiFi, func(i, j int) bool { return res.WiFi[i].Key() < res.WiFi[j].Key() })

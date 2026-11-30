@@ -1,0 +1,96 @@
+[
+  {
+    "title": "Movie 1",
+    "year": 2001,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 1073741824,
+    "path": "/mnt/movies/Movie 1",
+    "rootFolderPath": "/mnt/movies",
+    "tmdbId": 900000001,
+    "imdbId": "tt900000001",
+    "movieFile": {
+      "relativePath": "movie-1.mkv"
+    }
+  },
+  {
+    "title": "Movie 2",
+    "year": 2002,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 2147483648,
+    "path": "/mnt/movies/Movie 2",
+    "rootFolderPath": "/mnt/movies",
+    "movieFile": {
+      "relativePath": "movie-2.mkv"
+    }
+  },
+  {
+    "title": "Movie 3",
+    "year": 2003,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 3221225472,
+    "path": "/mnt/movies/Movie 3",
+    "rootFolderPath": "/mnt/movies",
+    "tmdbId": 900000003,
+    "imdbId": "tt900000003",
+    "movieFile": {
+      "relativePath": "movie-3.mkv"
+    }
+  },
+  {
+    "title": "Movie 4",
+    "year": 2004,
+    "monitored": true,
+    "hasFile": false,
+    "isAvailable": true,
+    "sizeOnDisk": 0,
+    "path": "/mnt/movies/Movie 4",
+    "rootFolderPath": "/mnt/movies",
+    "tmdbId": 900000004,
+    "imdbId": "tt900000004"
+  },
+  {
+    "title": "Movie 5",
+    "year": 2005,
+    "monitored": true,
+    "hasFile": false,
+    "isAvailable": true,
+    "sizeOnDisk": 0,
+    "path": "/mnt/movies/Movie 5",
+    "rootFolderPath": "/mnt/movies",
+    "tmdbId": 900000005,
+    "imdbId": "tt900000005"
+  },
+  {
+    "title": "Movie 6",
+    "year": 2006,
+    "monitored": true,
+    "hasFile": false,
+    "isAvailable": false,
+    "sizeOnDisk": 0,
+    "path": "/mnt/movies/Movie 6",
+    "rootFolderPath": "/mnt/movies",
+    "tmdbId": 900000006,
+    "imdbId": "tt900000006"
+  },
+  {
+    "title": "Movie 7",
+    "year": 2007,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 7516192768,
+    "path": "/mnt/downloads/movies/Movie 7",
+    "rootFolderPath": "/mnt/downloads/movies",
+    "tmdbId": 900000007,
+    "imdbId": "tt900000007",
+    "movieFile": {
+      "relativePath": "movie-7.mkv"
+    }
+  }
+]

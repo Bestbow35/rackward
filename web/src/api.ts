@@ -524,6 +524,9 @@ export interface MediaAppDTO {
   stats: MediaStat[];
   requests: number;
   stuck: number;
+  // A download client: the downloads on the NAS. areas make up used; within
+  // hold them without a size of their own; both empty: not found.
+  nas?: { areas: string[]; within: string[]; used: number; snapshots: number };
 }
 export interface MediaEdgeDTO {
   from: string;
@@ -561,6 +564,110 @@ export interface MediaDTO {
   edges: MediaEdgeDTO[];
   requests: MediaRequestDTO[];
   stages: string[];
+}
+
+// Media libraries and NAS storage (decision 0046, internal/api/media_library.go).
+export type MediaCategory = "movies" | "tv" | "downloads";
+export interface MediaSettingsDTO {
+  library_off: boolean;
+  library_minutes: number;
+  skip_sections: string[]; // Plex libraries left out of the comparison
+  // NAS area keys the user chose; a category left out is found automatically.
+  storage: Partial<Record<MediaCategory, string[]>>;
+}
+export interface MediaTotals {
+  titles: number;
+  with_file: number;
+  missing: number;
+  episodes: number;
+  wanted: number;
+  size: number;
+}
+export interface MediaTorrentsDTO {
+  total: number;
+  downloading: number;
+  stalled: number;
+  metadata: number;
+  seeding: number;
+  queued: number;
+  stopped: number;
+  checking: number;
+  errored: number;
+  other: number;
+  completed: number;
+  size: number;
+  done: number;
+  completed_size: number;
+}
+export interface MediaDiffEntry {
+  title: string;
+  year?: number;
+  app: string;
+  where?: string;
+  arr?: number;
+  plex?: number;
+}
+export type MediaDiffList = "missing_in_plex" | "no_file_in_arr" | "only_in_plex" | "episodes" | "duplicates";
+export type MediaComparisonDTO = Record<MediaDiffList, MediaDiffEntry[]> & {
+  type: "movie" | "show";
+  plex: string;
+  arrs: string[];
+  sections: string[];
+  arr_has: number;
+  plex_has: number;
+  matched: number;
+  read_at: string;
+  more: Partial<Record<MediaDiffList, number>>;
+};
+export interface MediaAreaDTO {
+  key: string;
+  source: string;
+  kind: "dataset" | "share" | "volume" | "array" | "pool";
+  unsized?: boolean; // the NAS reports no size for it
+  in?: string; // the volume, array or pool a share is on
+  name: string;
+  path?: string;
+  used: number;
+  available?: number;
+  snapshots?: number;
+  read_at?: string;
+  device_id?: string;
+  device_name?: string;
+}
+export interface MediaPickDTO {
+  key: string;
+  inside: boolean; // the files are in a folder inside it
+  nested: boolean; // inside another counted area
+  counted: boolean; // part of the total
+  why?: string;
+}
+export interface MediaStorageDTO {
+  auto: boolean;
+  picks: MediaPickDTO[];
+  gone: string[];
+  counted: number;
+  used: number;
+  snapshots: number;
+  ambiguous: { folder: string; keys: string[] }[];
+  unmatched: string[];
+}
+export interface MediaLibraryDTO {
+  settings: MediaSettingsDTO;
+  intervals: number[];
+  apps: {
+    name: string;
+    kind: string;
+    read_at?: string;
+    error?: string;
+    tried_at?: string;
+    movies?: MediaTotals;
+    shows?: MediaTotals;
+  }[];
+  sections: { app: string; id: string; title: string; type: "movie" | "show"; compared: boolean; totals: MediaTotals }[];
+  downloads: { app: string; torrents: MediaTorrentsDTO }[];
+  comparisons: MediaComparisonDTO[];
+  areas: MediaAreaDTO[];
+  storage: Partial<Record<MediaCategory, MediaStorageDTO>>;
 }
 
 // Sources: collectors set up in the app (decision 0015). Secrets go in, never come back.
@@ -1726,7 +1833,10 @@ export interface AboutReport {
   schema: number;
   release: boolean;
   rackward_releases: boolean;
-  latest?: { version?: string; url?: string; published?: string; newer: boolean; checked: string; error?: string };
+  ask_releases?: boolean; // nobody has said yet: the app asks
+  release_alerts: boolean; // a new release also goes to the alert targets
+  alert_targets: number;
+  latest?: { version?: string; url?: string; published?: string; newer: boolean; dismissed?: boolean; checked: string; error?: string };
   whats_new?: { from: string; to: string; sections: ChangelogSection[] };
   changelog: ChangelogSection[];
   last_upgrade?: { from_schema: number; to_schema: number; at: string; by?: string };
@@ -2219,7 +2329,8 @@ export const api = {
     ),
   session: () => call<Session>("GET", "/api/session"),
   updates: () => call<UpdatesReport>("GET", "/api/updates"),
-  updateSettings: (b: { online?: boolean; rackward_releases?: boolean }) => call<void>("PUT", "/api/updates/settings", b),
+  updateSettings: (b: { online?: boolean; rackward_releases?: boolean; release_alerts?: boolean }) =>
+    call<void>("PUT", "/api/updates/settings", b),
   checkUpdates: () => call<void>("POST", "/api/updates/check", {}),
   deviceVersions: (id: string) =>
     call<{ items: UpdateItem[]; history: EventDTO[] }>("GET", `/api/devices/${encodeURIComponent(id)}/versions`),
@@ -2229,6 +2340,7 @@ export const api = {
     call<{ message: string; pending?: boolean }>("POST", "/api/actions", b),
   about: () => call<AboutReport>("GET", "/api/about"),
   aboutSeen: () => call<void>("POST", "/api/about/seen", {}),
+  dismissRelease: (version: string) => call<void>("POST", "/api/about/dismiss", { version }),
   login: (username: string, password: string) => call<Session>("POST", "/api/login", { username, password }),
   setup: (username: string, password: string, confirm: string) =>
     call<AccountResult>("POST", "/api/setup", { username, password, confirm }),
@@ -2309,6 +2421,9 @@ export const api = {
     })),
   incident: (id: number) => call<IncidentDTO>("GET", `/api/alerts/${id}`),
   media: () => call<MediaDTO>("GET", "/api/media"),
+  mediaLibrary: () => call<MediaLibraryDTO>("GET", "/api/media/library"),
+  saveMediaSettings: (s: MediaSettingsDTO) => call<void>("PUT", "/api/media/library/settings", s),
+  readMediaLibrary: () => call<void>("POST", "/api/media/library/read"),
   mediaApps: () => call<{ apps: MediaAppInfo[]; kinds: string[] }>("GET", "/api/media/apps"),
   mediaSuggestions: () => call<{ suggestions: MediaSuggestion[] }>("GET", "/api/media/suggestions"),
   addMediaApp: (a: MediaAppInput) => call<{ added: string }>("POST", "/api/media/apps", a),

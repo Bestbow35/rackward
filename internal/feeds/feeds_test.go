@@ -259,6 +259,69 @@ func TestLoopRound(t *testing.T) {
 	}
 }
 
+// A newer Rackward goes to the alert targets once: not before there is a
+// target, again until one is reached, never with the switch off.
+func TestAnnounceRelease(t *testing.T) {
+	w := newFakeWeb(t) // GitHub says 1.1.0
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	st := &memStore{cache: map[string]store.Cached{}, settings: map[string]string{}, media: &store.MediaState{}}
+	targets, sent, calls := 0, 0, 0
+	loop := func(version string) *Loop {
+		return &Loop{Store: st, Fetch: w.fetcher(), Settings: &Settings{Store: st}, Version: version, Now: func() time.Time { return now },
+			Announce: func(_ context.Context, r updates.Release) (int, int) {
+				calls++
+				if r.Version != "1.1.0" {
+					t.Errorf("announced %q", r.Version)
+				}
+				return targets, sent
+			}}
+	}
+	l, ctx := loop("v1.0.0"), context.Background()
+	round := func() { now = now.Add(time.Hour); l.Round(ctx, false) }
+	round()
+	if calls != 0 || l.Settings.Answered(ctx) {
+		t.Fatalf("before an answer: %d calls, answered %v", calls, l.Settings.Answered(ctx))
+	}
+	_ = l.Settings.Set(ctx, SettingRackward, true)
+	if !l.Settings.Answered(ctx) || !l.Settings.ReleaseAlerts(ctx) {
+		t.Fatal("yes isn't an answer, or messages aren't on by default")
+	}
+	round() // no target yet
+	targets = 2
+	round() // none reached
+	sent = 1
+	round() // reached
+	round() // already told
+	if calls != 3 {
+		t.Errorf("calls %d, want 3", calls)
+	}
+	// After a restart it isn't told again.
+	l = loop("v1.0.0")
+	round()
+	if calls != 3 {
+		t.Errorf("told again after a restart: %d", calls)
+	}
+	delete(st.settings, settingAnnounced)
+	_ = l.Settings.Set(ctx, SettingReleaseAlerts, false)
+	round()
+	_ = l.Settings.Set(ctx, SettingReleaseAlerts, true)
+	for _, version := range []string{"v1.1.0", "v1.2.0", "v1.0.0-3-gabc"} { // newest, newer, a dev build
+		l = loop(version)
+		round()
+	}
+	if calls != 3 {
+		t.Errorf("announced when it shouldn't: %d", calls)
+	}
+	// "No" and the config's yes both settle the question.
+	no := &Settings{Store: &memStore{settings: map[string]string{SettingRackward: "off"}}}
+	if !no.Answered(ctx) || no.Rackward(ctx) {
+		t.Error("no isn't an answer")
+	}
+	if !(&Settings{Store: &memStore{settings: map[string]string{}}, RackwardDefault: true}).Answered(ctx) {
+		t.Error("asked although the config switches it on")
+	}
+}
+
 func must[T any](v T, err error) T {
 	if err != nil {
 		panic(err)

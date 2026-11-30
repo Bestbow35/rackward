@@ -21,14 +21,14 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     label: "Sonarr",
     key: "Settings → General → Security → API Key",
     port: "8989",
-    steps: ["Open Sonarr → Settings → General (Show Advanced isn't needed).", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and what's missing."],
+    steps: ["Open Sonarr → Settings → General (Show Advanced isn't needed).", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and the list of series (how many, their episodes and size)."],
   },
   {
     kind: "radarr",
     label: "Radarr",
     key: "Settings → General → Security → API Key",
     port: "7878",
-    steps: ["Open Radarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and what's missing."],
+    steps: ["Open Radarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and the list of movies (how many, downloaded or missing, and size)."],
   },
   {
     kind: "prowlarr",
@@ -45,7 +45,7 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     steps: [
       "Open qBittorrent → Settings (gear) → Web UI.",
       "Tick “Bypass authentication for clients in whitelisted IP subnets” and enter the Rackward host's IP with /32 (only this host).",
-      "Save. Rackward reads the torrents and their progress; it never adds or removes one.",
+      "Save. Rackward reads the torrents' state, progress and size; it never adds or removes one.",
     ],
   },
   {
@@ -70,7 +70,7 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     steps: [
       "In Plex Web, open any movie or episode → ⋯ → Get Info → View XML.",
       "A new tab opens: its address ends in X-Plex-Token=… — copy what follows the =.",
-      "Use the server's own address (http://<ip>:32400). Rackward reads libraries, what's playing and recently added.",
+      "Use the server's own address (http://<ip>:32400). Rackward reads the libraries and what's in them (titles, files, sizes), and how many are playing.",
     ],
   },
 ];

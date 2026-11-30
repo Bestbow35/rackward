@@ -444,7 +444,7 @@ var guides = map[string]kindInfo{
 			Doc: "§2 Proxmox VE",
 		}},
 	"truenas": {Category: "storage",
-		Adds: "Your TrueNAS system, NICs and bonds, installed apps (whether they run, their ports and updates), pools (with scrub and resilver), disks, temperatures, TrueNAS's own SMART alerts, and which datasets replication, cloud sync or rsync copy off the box, and the TrueNAS update the NAS has found.",
+		Adds: "Your TrueNAS system, NICs and bonds, installed apps (whether they run, their ports and updates), pools (with scrub and resilver), dataset sizes (for the Media page's storage), disks, temperatures, TrueNAS's own SMART alerts, and which datasets replication, cloud sync or rsync copy off the box, and the TrueNAS update the NAS has found.",
 		Guide: Guide{
 			Needs: []string{
 				"TrueNAS 25.04 or newer (older versions only have the REST API, which isn't supported).",
@@ -507,7 +507,7 @@ var guides = map[string]kindInfo{
 			Doc: "§8a Portainer",
 		}},
 	"unraid": {Category: "storage",
-		Adds: "Your Unraid server, its Docker containers and VMs, the array, disks, cache pools, shares and parity checks.",
+		Adds: "Your Unraid server, its Docker containers and VMs, the array, disks, cache pools, shares (the Media page finds your media on them; Unraid gives sizes for the array and pools only) and parity checks.",
 		Guide: Guide{
 			Needs: []string{
 				"Unraid 7.2 or newer (the API is built in). On 6.12–7.1, install the Unraid Connect plugin first.",
@@ -522,7 +522,7 @@ var guides = map[string]kindInfo{
 			Doc:   "§6a Unraid",
 		}},
 	"synology": {Category: "storage",
-		Adds: "Your Synology NAS: NICs, installed packages, Container Manager containers, VMs, disks, storage pools, volumes and Hyper Backup tasks.",
+		Adds: "Your Synology NAS: NICs, installed packages, Container Manager containers, VMs, disks, storage pools, volumes and shared folders (with their sizes, for the Media page's storage) and Hyper Backup tasks.",
 		Guide: Guide{
 			Needs: []string{
 				"DSM 7 and an admin login.",

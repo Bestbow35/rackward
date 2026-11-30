@@ -13,7 +13,8 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
 | `SYNO.Core.Package` list | `packages.json` | installed packages → guests of kind `app` (DSM's own left out) | every run |
 | `SYNO.Docker.Container` list | `containers.json` | containers → guests; published TCP host ports → service hints | every run, if installed |
 | `SYNO.Virtualization.Guest` list | `vms.json` | VMM guests → guests | every run, if installed |
-| `SYNO.Storage.CGI.Storage` load_info | `storage.json` | storage pools, volumes, drives | health due |
+| `SYNO.Storage.CGI.Storage` load_info | `storage.json` | storage pools, volumes, drives; each volume also a `StorageArea` (decision 0046) | health due |
+| `SYNO.Core.Share` list (`share_quota`) | `shares.json` | shared folders as `StorageArea`s: `share_quota_used` MiB (btrfs), else unsized. A failure for now (`_shares_failed.txt`) reports no storage; its failure never drops health | health due |
 | `SYNO.Backup.Task` list / status | `backup-tasks.json`, `backup-status-<id>.json` | Hyper Backup tasks: last result and time; also a `BackupInfo` with one job per task (M18) | health due, if installed |
 
 ## Notes

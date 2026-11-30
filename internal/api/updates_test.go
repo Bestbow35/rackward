@@ -130,3 +130,60 @@ func TestAbout(t *testing.T) {
 		t.Errorf("changelog = %+v", a.Changelog)
 	}
 }
+
+// The question is asked until answered (decision 0047), and the banner stays
+// until closed for that release.
+func TestReleaseQuestionAndBanner(t *testing.T) {
+	st, _ := labStore(t)
+	// A lookup loop that isn't running: switching a check on only asks it.
+	up := UpdatesSetup{Store: st, Settings: &feeds.Settings{Store: st}, Loop: &feeds.Loop{}, Schema: st.SchemaVersion()}
+	server := func(u UpdatesSetup, version string) string {
+		return apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}, Updates: u, Build: BuildInfo{Version: version}}).URL
+	}
+	get := func(url string) AboutReport {
+		_, body := do(t, nil, http.MethodGet, url+"/api/about", "")
+		return decode[AboutReport](t, body)
+	}
+	send := func(url, method, path, body string, code int) {
+		t.Helper()
+		if resp, b := do(t, nil, method, url+path, body, "Origin", url, "Content-Type", "application/json"); resp.StatusCode != code {
+			t.Fatalf("%s %s: %d %s", method, path, resp.StatusCode, b)
+		}
+	}
+	// Not asked where an answer would do nothing: a dev build, the demo.
+	if get(server(up, "v1.1.0-3-gabc")).AskReleases {
+		t.Error("a dev build asks")
+	}
+	demo := up
+	demo.Loop = nil
+	if get(server(demo, "v1.1.0")).AskReleases {
+		t.Error("asked without a way to look")
+	}
+	url := server(up, "v1.1.0")
+	if a := get(url); !a.AskReleases || a.RackwardReleases || !a.ReleaseAlerts {
+		t.Fatalf("a new install: %+v", a)
+	}
+	send(url, http.MethodPut, "/api/updates/settings", `{"rackward_releases":true,"release_alerts":false}`, 204)
+	if a := get(url); a.AskReleases || !a.RackwardReleases || a.ReleaseAlerts {
+		t.Fatalf("after yes: %+v", a)
+	}
+	cache := func(v string) {
+		rel, _ := json.Marshal(updates.Release{Version: v})
+		if err := st.PutReleaseCache(context.Background(), []store.Cached{{Key: feeds.RackwardKey, Data: string(rel), FetchedAt: time.Now()}}, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cache("1.2.0")
+	if a := get(url); a.Latest == nil || !a.Latest.Newer || a.Latest.Dismissed {
+		t.Fatalf("banner: %+v", a.Latest)
+	}
+	send(url, http.MethodPost, "/api/about/dismiss", `{"version":"1.2.0"}`, 204)
+	if a := get(url); !a.Latest.Dismissed || !a.Latest.Newer {
+		t.Errorf("closed: %+v", a.Latest)
+	}
+	cache("1.3.0") // the next release shows again
+	if a := get(url); a.Latest.Dismissed {
+		t.Errorf("the next release stays closed: %+v", a.Latest)
+	}
+	send(url, http.MethodPost, "/api/about/dismiss", `{"version":"x"}`, 400)
+}

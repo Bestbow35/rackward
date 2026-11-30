@@ -1,0 +1,122 @@
+[
+  {
+    "hash": "f400000000000000000000000000000000000001",
+    "state": "downloading",
+    "progress": 0.5,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 5368709120,
+    "save_path": "/mnt/downloads/movies"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000002",
+    "state": "forcedDL",
+    "progress": 0.2,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 2147483648,
+    "save_path": "/mnt/downloads/tv/"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000003",
+    "state": "stalledDL",
+    "progress": 0.1,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 1073741824,
+    "save_path": "/mnt/downloads/movies"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000004",
+    "state": "metaDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 0,
+    "save_path": "/mnt/downloads/tv/"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000005",
+    "state": "uploading",
+    "progress": 1,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 10737418240,
+    "save_path": "/mnt/downloads/movies"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000006",
+    "state": "stalledUP",
+    "progress": 1,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 10737418240,
+    "save_path": "/mnt/downloads/tv/"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000007",
+    "state": "queuedDL",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 0,
+    "save_path": "/mnt/downloads/movies"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000008",
+    "state": "stoppedUP",
+    "progress": 1,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 10737418240,
+    "save_path": "/mnt/downloads/tv/"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000009",
+    "state": "pausedDL",
+    "progress": 0.3,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 3221225472,
+    "save_path": "/mnt/downloads/movies"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000010",
+    "state": "checkingUP",
+    "progress": 1,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 10737418240,
+    "save_path": "/mnt/downloads/tv/"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000011",
+    "state": "missingFiles",
+    "progress": 0.9,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 9663676416,
+    "save_path": "/mnt/downloads/movies"
+  },
+  {
+    "hash": "f400000000000000000000000000000000000012",
+    "state": "somethingNew",
+    "progress": 0,
+    "dlspeed": 0,
+    "eta": 0,
+    "size": 10737418240,
+    "completed": 0,
+    "save_path": "/mnt/downloads/tv/"
+  }
+]

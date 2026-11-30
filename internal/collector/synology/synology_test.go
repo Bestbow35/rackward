@@ -154,7 +154,8 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 	t.Helper()
 	raw := load(t)
 	files := map[string]string{"SYNO.DSM.Info": FileInfo, "SYNO.DSM.Network": FileNetwork, "SYNO.Core.Package": FilePackages,
-		"SYNO.Docker.Container": FileContainers, "SYNO.Storage.CGI.Storage": FileStorage, "SYNO.Backup.Task": FileBackups}
+		"SYNO.Docker.Container": FileContainers, "SYNO.Storage.CGI.Storage": FileStorage, "SYNO.Backup.Task": FileBackups,
+		"SYNO.Core.Share": FileShares}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		api, method := r.Form.Get("api"), r.Form.Get("method")
@@ -301,5 +302,58 @@ func TestBackupJobs(t *testing.T) {
 	if j[0].LastStatus != model.BackupOK || j[0].LastSuccess == nil || j[1].LastStatus != model.BackupFailed ||
 		j[1].LastSuccess != nil || j[2].LastRun != nil || j[2].LastStatus != "" {
 		t.Errorf("jobs %+v", j)
+	}
+}
+
+// Volumes have sizes; shared folders their own where DSM counts it (btrfs),
+// and none otherwise (decision 0046).
+func TestStorage(t *testing.T) {
+	snap, err := parse("syn", load(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.StorageArea{}
+	for _, a := range snap.Storage {
+		if a.Source != "syn" || a.DeviceKey != devKey {
+			t.Errorf("area %+v", a)
+		}
+		got[a.Name] = a
+	}
+	if len(got) != 6 {
+		t.Fatalf("storage %+v", snap.Storage)
+	}
+	v := got["volume1"]
+	if v.Kind != model.AreaVolume || v.Used != 6905000000000 || v.Own != v.Used || v.Unsized {
+		t.Errorf("volume %+v", v)
+	}
+	m := got["media"]
+	if m.Kind != model.AreaShare || m.Unsized || m.Used != int64(5240000.5*(1<<20)) || m.In != "volume1" ||
+		m.Path != "/volume1/media" || m.Available != 7672030584832-6905000000000 || m.Own != 0 {
+		t.Errorf("media %+v", m)
+	}
+	if d := got["downloads"]; d.Used != 819200<<20 {
+		t.Errorf("downloads %+v", d)
+	}
+	// No figure, so no size; an empty folder on btrfs really is empty.
+	if s := got["surveillance"]; !s.Unsized || s.Used != 0 || s.In != "volume2" {
+		t.Errorf("surveillance %+v", s)
+	}
+	if h := got["homes"]; h.Unsized || h.Used != 0 {
+		t.Errorf("homes %+v", h)
+	}
+}
+
+// A shared folder read that fails for now reports no storage (the last
+// reading stays); one the user may not read leaves the volumes.
+func TestStorageSharesFailed(t *testing.T) {
+	raw := load(t)
+	delete(raw, FileShares)
+	snap, err := parse("syn", raw, "")
+	if err != nil || len(snap.Storage) != 2 {
+		t.Fatalf("denied: %+v %v", snap.Storage, err)
+	}
+	raw[FileSharesFailed] = []byte("timeout\n")
+	if snap, err = parse("syn", raw, ""); err != nil || len(snap.Storage) != 0 || len(snap.Health) == 0 {
+		t.Fatalf("failed: %+v %v", snap.Storage, err)
 	}
 }

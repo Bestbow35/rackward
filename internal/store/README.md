@@ -100,6 +100,11 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `<path>.pre-upgrade.json`) before applying pending migrations and puts it back (owner kept) if one fails.
   `Restore`, `ReadBackup`, `SchemaOf` (read-only), `LatestSchema` serve `rackward rollback` / `version`. The
   `upgradetest` build tag adds a migration that always fails (live check only).
+- Media libraries and storage (migration `00036`, decision 0046): `storage_area` (`model.StorageArea` JSON,
+  rewritten by `SaveCycle`), `media_library` (per app: `MediaLibrary` JSON, last error, tried at; written by
+  `SaveMedia` only for the libraries it is given, dropped with the app), `media_app.torrents`,
+  `media_app.folders` (migration `00037`: root folders, disks, save paths, Plex libraries); the Media page's
+  settings are the `media` UI setting (`MediaSettings`).
 - Power (`power.go`, migration `00029`, decision 0036): `power_info` (each reading as of its last read, rewritten whole by
   `SaveCycle`), `power_rollup` (per reading and hour: samples, sum / max watts, sum of load %, added by `SaveCycle` from
   fresh reads only, pruned with check rollups by `PruneChecks`), `power_feed` (a device or an unlinked rack item on a

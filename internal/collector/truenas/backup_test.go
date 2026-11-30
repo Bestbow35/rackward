@@ -102,3 +102,46 @@ func TestBackupsPartial(t *testing.T) {
 		t.Errorf("backups %+v", snap.Backups)
 	}
 }
+
+// Dataset sizes (decision 0046). The lab's recording has names only, which
+// gives no storage; the synthetic answer has sizes.
+func TestStorage(t *testing.T) {
+	snap, err := Parse("nas", load(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Storage) != 0 {
+		t.Fatalf("storage without sizes: %+v", snap.Storage)
+	}
+	raw := load(t)
+	over, err := collector.ReadRaw("../../../testdata/truenas/synthetic-storage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range over {
+		raw[k] = v
+	}
+	if snap, err = Parse("nas", raw); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.StorageArea{}
+	for _, a := range snap.Storage {
+		got[a.Name] = a
+	}
+	// No zvols, boot pool or TrueNAS's own datasets.
+	if len(got) != 3 {
+		t.Fatalf("storage %+v", snap.Storage)
+	}
+	want := model.StorageArea{DeviceKey: devKey, Source: "nas", Kind: model.AreaDataset, Name: "tank/media",
+		Path: "/mnt/tank/media", Used: 6000, Available: 4000, Snapshots: 100, Own: 5000}
+	if got["tank/media"] != want {
+		t.Errorf("media %+v", got["tank/media"])
+	}
+	// The pool's root counts every child's snapshots, and has its own files only.
+	if r := got["tank"]; r.Snapshots != 650 || r.Own != 200 {
+		t.Errorf("root %+v", r)
+	}
+	if a := got["tank/downloads"]; a.Path != "/mnt/tank/downloads" || a.Used != 900 || a.Own != 800 { // mountpoint as {"value": …}
+		t.Errorf("downloads %+v", a)
+	}
+}

@@ -1,0 +1,24 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "totalSize": 1,
+    "Metadata": [
+      {
+        "ratingKey": "31",
+        "title": "Holiday",
+        "year": 2030,
+        "guid": "plex://movie/label-01",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/home/holiday.mp4",
+                "size": 32212254720
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

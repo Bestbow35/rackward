@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/diff"
@@ -19,6 +20,7 @@ type Store interface {
 	Services(ctx context.Context) ([]store.Service, error)
 	LoadMedia(ctx context.Context) (*store.MediaState, error)
 	SaveMedia(ctx context.Context, st *store.MediaState, events []model.Event) ([]model.Event, error)
+	MediaSettings(ctx context.Context) (store.MediaSettings, error)
 }
 
 // RoundTimeout bounds one whole round (every app, both phases).
@@ -42,7 +44,14 @@ type Loop struct {
 
 	once    sync.Once
 	trigger chan struct{}
+	// refresh: read every library at the next round. libDue: when each app's
+	// library is read next (RunRound only).
+	refresh atomic.Bool
+	libDue  map[string]time.Time
 }
+
+// libraryRetry: how soon a failed library read is tried again.
+const libraryRetry = 5 * time.Minute
 
 func (l *Loop) init() {
 	l.once.Do(func() {
@@ -53,9 +62,11 @@ func (l *Loop) init() {
 	})
 }
 
-// Trigger asks for a round now (an app was added or edited).
+// Trigger asks for a round now (an app was added or edited, or the user asked
+// to read the libraries again), libraries included.
 func (l *Loop) Trigger() {
 	l.init()
+	l.refresh.Store(true)
 	select {
 	case l.trigger <- struct{}{}:
 	default:
@@ -99,6 +110,7 @@ func (l *Loop) RunRound(ctx context.Context) (*store.MediaState, []model.Event, 
 	if err != nil {
 		return nil, nil, err
 	}
+	f.Library = l.dueLibraries(ctx, srcs, start)
 	rctx, cancel := context.WithTimeout(ctx, RoundTimeout)
 	defer cancel()
 	raw, err := f.Fetch(rctx)
@@ -112,7 +124,57 @@ func (l *Loop) RunRound(ctx context.Context) (*store.MediaState, []model.Event, 
 	if err != nil {
 		return nil, nil, err
 	}
-	return l.Save(ctx, snap, start)
+	st, evs, err := l.Save(ctx, snap, start)
+	if err == nil {
+		l.readLibraries(ctx, snap, start)
+	}
+	return st, evs, err
+}
+
+// dueLibraries names the apps whose library is read this round: all of them
+// after a Trigger, else those whose time has come. None when switched off.
+func (l *Loop) dueLibraries(ctx context.Context, srcs []*Source, now time.Time) map[string]bool {
+	refresh := l.refresh.Swap(false)
+	set, err := l.Store.MediaSettings(ctx)
+	if err != nil {
+		l.Log.Warn("media: settings not read; libraries skipped this round", "err", err)
+		return nil
+	}
+	if set.LibraryOff {
+		l.libDue = nil // switched on again: read at once
+		return nil
+	}
+	out := map[string]bool{}
+	for _, s := range srcs {
+		if hasLibrary(s.Kind) && (refresh || !now.Before(l.libDue[s.Name])) {
+			out[s.Name] = true
+		}
+	}
+	return out
+}
+
+// readLibraries schedules the next read of each library just attempted. An app
+// that was down wasn't attempted: it stays due.
+func (l *Loop) readLibraries(ctx context.Context, snap *Snapshot, start time.Time) {
+	if len(snap.Libraries) == 0 {
+		return
+	}
+	set, err := l.Store.MediaSettings(ctx)
+	if err != nil {
+		return
+	}
+	if l.libDue == nil {
+		l.libDue = map[string]time.Time{}
+	}
+	every := time.Duration(set.LibraryMinutes) * time.Minute
+	for _, lib := range snap.Libraries {
+		wait := every
+		if lib.Error != "" {
+			wait = min(every, libraryRetry)
+			l.Log.Warn("media: library not read", "app", lib.App, "err", lib.Error)
+		}
+		l.libDue[lib.App] = start.Add(wait)
+	}
 }
 
 // Save builds the next state from a snapshot and stores it.

@@ -1,0 +1,189 @@
+[
+  {
+    "name": "tank",
+    "pool": "tank",
+    "type": "FILESYSTEM",
+    "used": {
+      "parsed": 7000,
+      "rawvalue": "7000",
+      "value": "7000",
+      "source": "NONE"
+    },
+    "available": {
+      "parsed": 4000,
+      "rawvalue": "4000",
+      "value": "4000",
+      "source": "NONE"
+    },
+    "usedbysnapshots": {
+      "parsed": 100,
+      "rawvalue": "100",
+      "value": "100",
+      "source": "NONE"
+    },
+    "mountpoint": "/mnt/tank",
+    "referenced": {
+      "parsed": 200,
+      "rawvalue": "200",
+      "value": "200",
+      "source": "NONE"
+    }
+  },
+  {
+    "name": "tank/media",
+    "pool": "tank",
+    "type": "FILESYSTEM",
+    "used": {
+      "parsed": 6000,
+      "rawvalue": "6000",
+      "value": "6000",
+      "source": "NONE"
+    },
+    "available": {
+      "parsed": 4000,
+      "rawvalue": "4000",
+      "value": "4000",
+      "source": "NONE"
+    },
+    "usedbysnapshots": {
+      "parsed": 100,
+      "rawvalue": "100",
+      "value": "100",
+      "source": "NONE"
+    },
+    "mountpoint": "/mnt/tank/media",
+    "referenced": {
+      "parsed": 5000,
+      "rawvalue": "5000",
+      "value": "5000",
+      "source": "NONE"
+    }
+  },
+  {
+    "name": "tank/downloads",
+    "pool": "tank",
+    "type": "FILESYSTEM",
+    "used": {
+      "parsed": 900,
+      "rawvalue": "900",
+      "value": "900",
+      "source": "NONE"
+    },
+    "available": {
+      "parsed": 4000,
+      "rawvalue": "4000",
+      "value": "4000",
+      "source": "NONE"
+    },
+    "usedbysnapshots": {
+      "parsed": 100,
+      "rawvalue": "100",
+      "value": "100",
+      "source": "NONE"
+    },
+    "mountpoint": {
+      "value": "/mnt/tank/downloads"
+    }
+  },
+  {
+    "name": "tank/vm-disk",
+    "pool": "tank",
+    "type": "VOLUME",
+    "used": {
+      "parsed": 50,
+      "rawvalue": "50",
+      "value": "50",
+      "source": "NONE"
+    },
+    "available": {
+      "parsed": 4000,
+      "rawvalue": "4000",
+      "value": "4000",
+      "source": "NONE"
+    },
+    "usedbysnapshots": {
+      "parsed": 150,
+      "rawvalue": "150",
+      "value": "150",
+      "source": "NONE"
+    }
+  },
+  {
+    "name": "tank/.system",
+    "pool": "tank",
+    "type": "FILESYSTEM",
+    "used": {
+      "parsed": 10,
+      "rawvalue": "10",
+      "value": "10",
+      "source": "NONE"
+    },
+    "available": {
+      "parsed": 4000,
+      "rawvalue": "4000",
+      "value": "4000",
+      "source": "NONE"
+    },
+    "usedbysnapshots": {
+      "parsed": 100,
+      "rawvalue": "100",
+      "value": "100",
+      "source": "NONE"
+    },
+    "mountpoint": "/mnt/tank/.system"
+  },
+  {
+    "name": "tank/ix-apps/x",
+    "pool": "tank",
+    "type": "FILESYSTEM",
+    "used": {
+      "parsed": 10,
+      "rawvalue": "10",
+      "value": "10",
+      "source": "NONE"
+    },
+    "available": {
+      "parsed": 4000,
+      "rawvalue": "4000",
+      "value": "4000",
+      "source": "NONE"
+    },
+    "usedbysnapshots": {
+      "parsed": 100,
+      "rawvalue": "100",
+      "value": "100",
+      "source": "NONE"
+    },
+    "mountpoint": "/mnt/tank/ix-apps/x"
+  },
+  {
+    "name": "boot-pool/ROOT",
+    "pool": "boot-pool",
+    "type": "FILESYSTEM",
+    "used": {
+      "parsed": 10,
+      "rawvalue": "10",
+      "value": "10",
+      "source": "NONE"
+    },
+    "available": {
+      "parsed": 4000,
+      "rawvalue": "4000",
+      "value": "4000",
+      "source": "NONE"
+    },
+    "usedbysnapshots": {
+      "parsed": 100,
+      "rawvalue": "100",
+      "value": "100",
+      "source": "NONE"
+    },
+    "mountpoint": "/mnt/boot-pool/ROOT"
+  },
+  {
+    "name": "backup",
+    "pool": "backup",
+    "type": "FILESYSTEM",
+    "mountpoint": "/mnt/backup"
+  }
+]

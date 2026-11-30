@@ -1,0 +1,53 @@
+[
+  {
+    "title": "Show 1",
+    "year": 2011,
+    "tvdbId": 900000101,
+    "monitored": true,
+    "path": "/mnt/tv/Show 1",
+    "rootFolderPath": "/mnt/tv",
+    "statistics": {
+      "episodeFileCount": 2,
+      "episodeCount": 2,
+      "sizeOnDisk": 2147483648
+    }
+  },
+  {
+    "title": "Show 2",
+    "year": 2012,
+    "tvdbId": 900000102,
+    "monitored": true,
+    "path": "/mnt/tv/Show 2",
+    "rootFolderPath": "/mnt/tv",
+    "statistics": {
+      "episodeFileCount": 3,
+      "episodeCount": 4,
+      "sizeOnDisk": 3221225472
+    }
+  },
+  {
+    "title": "Show 3",
+    "year": 2013,
+    "tvdbId": 900000103,
+    "monitored": true,
+    "path": "/mnt/tv/Show 3",
+    "rootFolderPath": "/mnt/tv",
+    "statistics": {
+      "episodeFileCount": 1,
+      "episodeCount": 1,
+      "sizeOnDisk": 1073741824
+    }
+  },
+  {
+    "title": "Show 4",
+    "year": 2014,
+    "monitored": true,
+    "path": "/mnt/tv/Show 4",
+    "rootFolderPath": "/mnt/tv",
+    "statistics": {
+      "episodeFileCount": 1,
+      "episodeCount": 1,
+      "sizeOnDisk": 1073741824
+    }
+  }
+]

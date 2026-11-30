@@ -55,6 +55,11 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   an `alerts` message whenever alert state changes.
 - Media (M6b, `media.go`): `GET /api/media` (stages with role, health, issues, stats, device/service, requests
   waiting there; edges; requests with stage, stuck/blocked, progress, stage history). SSE `media` after every round.
+- Media libraries (decision 0046, `media_library.go`): `GET /api/media/library` (each app's totals, Plex
+  libraries, torrents by state, comparisons capped at 300 per list, NAS areas, each category's storage: found
+  automatically or chosen, with totals, doubts and misses, settings), `PUT /api/media/library/settings` (the whole `store.MediaSettings`; a new interval or
+  switching reading on reads at once), `POST /api/media/library/read` (202). `GET /api/media` adds each app's
+  library figures to its stats, and `nas` (the chosen downloads storage) to a download client.
 - Media setup (decision 0014, `media.go`): `GET /api/media/apps` (config + UI apps, `key_set`, never a key),
   `POST /api/media/apps`, `PUT|DELETE /api/media/apps/{name}` (config apps: 409), `POST /api/media/test` (one
   read, version or error; one at a time), `GET /api/media/suggestions` (each `{kind, url, device, version,
@@ -111,7 +116,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   proxied name (enabled, HTTPS first, no path). `GET /api/health` items carry `not_after` for certificates.
 - Updates (M19, `updates.go`, decision 0034): `GET /api/updates` (items from `updates.Assess` with device and host
   names, summary, the switches, online lookups' last time and errors, the latest `version_changed` events),
-  `PUT /api/updates/settings` (`{online?, rackward_releases?}`; stored in `setting`, triggers a lookup round),
+  `PUT /api/updates/settings` (`{online?, rackward_releases?, release_alerts?}`; stored in `setting`, triggers a lookup round),
   `POST /api/updates/check` (503 without a lookup loop: demo), `GET /api/devices/{id}/versions` (its items + its
   `version_changed` history). Live: the `updates` stream message after a lookup round.
 - Configs (M20, `configs.go`): `GET /api/configs[?device=]` (each config with its device's name, sorted by it; the
@@ -121,7 +126,9 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `download` names the file after the device, config and time). A hash must belong to the key.
 - About (M19): `GET /api/about` (version, commit, date, schema, release build?, the changelog's sections, the last
   upgrade's copy record without its path, Rackward's newest release when its check is on, What's new between the
-  version seen last and this one — the first sight of a release only records it), `POST /api/about/seen`.
+  version seen last and this one — the first sight of a release only records it), `POST /api/about/seen`. Update
+  notices (decision 0047): `ask_releases` (a release build that can look, and no answer yet), `release_alerts`,
+  `alert_targets`, `latest.dismissed`; `POST /api/about/dismiss {version}` closes the banner for that release.
 - Power (M21, `power.go`, decision 0036): `GET /api/power` (`internal/power.Assess` over the state, feeds, racks,
   rollups and settings, plus what can be put on a feed), `PUT /api/power/settings` (price, currency, rated watts per
   UPS), `PUT /api/power/feeds` (what one UPS / PDU / plug powers). Both writes are audited.

@@ -1,0 +1,88 @@
+{
+  "MediaContainer": {
+    "size": 5,
+    "totalSize": 5,
+    "Metadata": [
+      {
+        "ratingKey": "e1",
+        "grandparentRatingKey": "s1",
+        "title": "e1",
+        "guid": "plex://episode/label-03",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/tv/Show 1/Season 1/double.mkv",
+                "size": 1073741824
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "e2",
+        "grandparentRatingKey": "s1",
+        "title": "e2",
+        "guid": "plex://episode/label-03",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/tv/Show 1/Season 1/double.mkv",
+                "size": 1073741824
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "e3",
+        "grandparentRatingKey": "s2",
+        "title": "e3",
+        "guid": "plex://episode/label-03",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/tv/Show 2/Season 1/a.mkv",
+                "size": 1073741824
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "e4",
+        "grandparentRatingKey": "s2",
+        "title": "e4",
+        "guid": "plex://episode/label-03",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/tv/Show 2/Season 1/b.mkv",
+                "size": 1073741824
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "e5",
+        "grandparentRatingKey": "s4",
+        "title": "e5",
+        "guid": "plex://episode/label-03",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/tv/Show 4/Season 1/a.mkv",
+                "size": 1073741824
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

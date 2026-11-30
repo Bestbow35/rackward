@@ -1,6 +1,7 @@
 package truenas
 
 import (
+	"encoding/json"
 	"fmt"
 	"path"
 	"slices"
@@ -22,10 +23,12 @@ const (
 	FileDatasets    = "pool.dataset.query.json"
 )
 
-// datasetQuery asks only for names: no properties, no children trees.
+// datasetQuery asks for names, where each is mounted and its sizes (decision
+// 0046): no other properties, no children trees.
 var datasetQuery = []any{[]any{}, map[string]any{
-	"extra":  map[string]any{"flat": true, "properties": []string{"name"}, "retrieve_children": true},
-	"select": []string{"name", "pool", "type"},
+	"extra": map[string]any{"flat": true, "retrieve_children": true,
+		"properties": []string{"name", "mountpoint", "used", "available", "usedbysnapshots", "referenced"}},
+	"select": []string{"name", "pool", "type", "mountpoint", "used", "available", "usedbysnapshots", "referenced"},
 }}
 
 // --- wire types ---
@@ -132,9 +135,41 @@ type SnapTasks []struct {
 
 // Datasets is pool.dataset.query (flat).
 type Datasets []struct {
-	Name string `json:"name" scrub:"path"`
-	Pool string `json:"pool" scrub:"root"`
-	Type string `json:"type"` // FILESYSTEM | VOLUME
+	Name       string     `json:"name" scrub:"path"`
+	Pool       string     `json:"pool" scrub:"root"`
+	Type       string     `json:"type"` // FILESYSTEM | VOLUME
+	Mountpoint zfsText    `json:"mountpoint,omitempty" scrub:"path"`
+	Used       *zfsNumber `json:"used,omitempty"`
+	Available  *zfsNumber `json:"available,omitempty"`
+	Snapshots  *zfsNumber `json:"usedbysnapshots,omitempty"`
+	Referenced *zfsNumber `json:"referenced,omitempty"`
+}
+
+// zfsNumber is a numeric ZFS property: {"parsed": <bytes>, …}.
+type zfsNumber struct {
+	Parsed int64 `json:"parsed"`
+}
+
+// zfsText is a text property, given either as a string or as {"value": "…"}.
+// A dataset that isn't mounted has none.
+type zfsText string
+
+// UnmarshalJSON accepts both shapes.
+func (t *zfsText) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil {
+		var p struct {
+			Value *string `json:"value"`
+		}
+		if err := json.Unmarshal(b, &p); err != nil {
+			return err
+		}
+		if p.Value != nil {
+			s = *p.Value
+		}
+	}
+	*t = zfsText(s)
+	return nil
 }
 
 // --- parse ---
@@ -246,6 +281,45 @@ func firstNonEmpty(xs ...string) string {
 		}
 	}
 	return ""
+}
+
+// parseStorage lists the filesystems with their sizes (decision 0046). TrueNAS's
+// own datasets and the boot pool aren't user data. Datasets read without sizes
+// (an older recording) give nothing.
+func parseStorage(snap *collector.Snapshot, raw collector.Raw, bootPool string) error {
+	var ds Datasets
+	ok, err := decode(raw, FileDatasets, &ds)
+	if err != nil || !ok {
+		return err
+	}
+	for _, d := range ds {
+		if d.Type != "FILESYSTEM" || d.Pool == bootPool || skipDataset(d.Name) || d.Used == nil {
+			continue
+		}
+		a := model.StorageArea{DeviceKey: devKey, Source: snap.Collector, Kind: model.AreaDataset, Name: d.Name,
+			Used: d.Used.Parsed}
+		if m := string(d.Mountpoint); strings.HasPrefix(m, "/") {
+			a.Path = m
+		}
+		if d.Available != nil {
+			a.Available = d.Available.Parsed
+		}
+		// Used counts the children's snapshots too, so Snapshots does.
+		for _, c := range ds {
+			if c.Snapshots != nil && (c.Name == d.Name || strings.HasPrefix(c.Name, d.Name+"/")) {
+				a.Snapshots += c.Snapshots.Parsed
+			}
+		}
+		// What a mount of it shows as used.
+		switch {
+		case d.Referenced != nil:
+			a.Own = d.Referenced.Parsed
+		case d.Snapshots != nil:
+			a.Own = max(d.Used.Parsed-d.Snapshots.Parsed, 0)
+		}
+		snap.Storage = append(snap.Storage, a)
+	}
+	return nil
 }
 
 // parseBackups builds the NAS's BackupInfo. Nothing is reported when the

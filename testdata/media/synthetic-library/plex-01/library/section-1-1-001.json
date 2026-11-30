@@ -1,0 +1,32 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "totalSize": 5,
+    "Metadata": [
+      {
+        "ratingKey": "19",
+        "title": "Movie 1",
+        "year": 2001,
+        "guid": "plex://movie/label-01",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/movies/Movie 1b/copy.mkv",
+                "size": 1073741824
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "tmdb://900000001"
+          },
+          {
+            "id": "imdb://tt900000001"
+          }
+        ]
+      }
+    ]
+  }
+}

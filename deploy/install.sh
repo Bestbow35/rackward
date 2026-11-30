@@ -529,4 +529,5 @@ fi
 if [ "$NEWCFG" -eq 1 ] && [ -z "$CONFIG_SRC" ]; then
 	echo "    then: follow Get started in the app; each source has its own step-by-step guide"
 fi
+echo "    updates: the app asks once whether to tell you about new releases (say yes to hear of them)"
 echo "    logs: journalctl -u rackward -f    config: $CFG"

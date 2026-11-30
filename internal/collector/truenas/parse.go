@@ -68,6 +68,12 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 	if m, ok := raw["_backup_missing.txt"]; ok {
 		snap.Warnf("backups not read: %s", strings.TrimSpace(string(m)))
 	}
+	if err := parseStorage(snap, raw, boot.Name); err != nil {
+		return nil, err
+	}
+	if m, ok := raw["_storage_missing.txt"]; ok {
+		snap.Warnf("dataset sizes not read: %s", strings.TrimSpace(string(m)))
+	}
 	if err := parseUpdate(snap, raw, sys.Version); err != nil {
 		return nil, err
 	}

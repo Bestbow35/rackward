@@ -138,6 +138,9 @@ type Snapshot struct {
 	// the clients on them (M23). A source that read them replaces its own;
 	// one that failed keeps the last.
 	WiFi []model.WiFiAP `json:"wifi,omitempty"`
+	// Storage are a NAS's datasets, shares or volumes with their sizes
+	// (decision 0046). Read with health.
+	Storage []model.StorageArea `json:"storage,omitempty"`
 	// Names are name hints for devices other sources find (M15): never a
 	// device of their own. Applied by correlate after merging.
 	Names []model.NameHint `json:"names,omitempty"`
@@ -173,6 +176,7 @@ func (s *Snapshot) Warnf(format string, args ...any) {
 
 // Sort orders every slice deterministically so snapshots diff cleanly.
 func (s *Snapshot) Sort() {
+	sort.SliceStable(s.Storage, func(i, j int) bool { return s.Storage[i].Name < s.Storage[j].Name })
 	sort.SliceStable(s.Devices, func(i, j int) bool { return s.Devices[i].Key < s.Devices[j].Key })
 	sort.SliceStable(s.Guests, func(i, j int) bool { return s.Guests[i].Key < s.Guests[j].Key })
 	sort.SliceStable(s.Interfaces, func(i, j int) bool {

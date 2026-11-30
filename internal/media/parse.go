@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/store"
 )
 
 // seerrServer is one Sonarr/Radarr server in Seerr's settings.
@@ -24,10 +25,11 @@ type seerrServer struct {
 
 // parsed holds what references are resolved against.
 type parsed struct {
-	keyID   map[string]string // app → KeyID of its configured key
-	machine map[string]string // plex app → machine identifier
-	servers map[string][]seerrServer
-	plexRef map[string]Ref // seerr app → its Plex
+	keyID    map[string]string // app → KeyID of its configured key
+	machine  map[string]string // plex app → machine identifier
+	servers  map[string][]seerrServer
+	plexRef  map[string]Ref                  // seerr app → its Plex
+	sections map[string][]store.MediaSection // Plex app → its libraries
 }
 
 // Parse turns a recording into a Snapshot. Pure: no I/O, no clock (the
@@ -40,7 +42,7 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 	s := &Snapshot{At: m.At, Items: map[string]map[int]ArrItem{}, Queue: map[string][]QueueItem{},
 		Torrents: map[string]Torrent{}, PlexItems: map[string]PlexItem{},
 		p: &parsed{keyID: map[string]string{}, machine: map[string]string{}, servers: map[string][]seerrServer{},
-			plexRef: map[string]Ref{}}}
+			plexRef: map[string]Ref{}, sections: map[string][]store.MediaSection{}}}
 	for _, a := range m.Apps {
 		st := &AppState{Name: a.Name, Kind: a.Kind, URL: a.URL}
 		s.Apps = append(s.Apps, st)
@@ -93,7 +95,9 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 		}
 		if err != nil {
 			st.Up, st.Error = false, err.Error()
+			continue
 		}
+		s.parseLibrary(st, files)
 	}
 	return s, nil
 }
@@ -130,6 +134,9 @@ func hostPort(raw string, defPort int) (string, int) {
 	}
 	return strings.ToLower(u.Hostname()), port
 }
+
+// Size writes a number of bytes as the stages do.
+func Size(n int64) string { return gib(n) }
 
 func gib(n int64) string {
 	if n >= 1<<40 {
@@ -247,6 +254,7 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 	if err := decode(f, "rootfolder.json", &arrRoots{}, func(v *arrRoots) {
 		for _, x := range *v {
 			st.Roots = append(st.Roots, strings.TrimSuffix(x.Path, "/"))
+			st.Folders.Roots = append(st.Folders.Roots, strings.TrimSuffix(x.Path, "/"))
 			if !x.Accessible {
 				st.Issues = append(st.Issues, Issue{Level: "error", Source: "RootFolder", Message: "root folder not accessible: " + x.Path})
 			}
@@ -276,8 +284,16 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 		return err
 	}
 	if err := decode(f, "diskspace.json", &arrDisk{}, func(v *arrDisk) {
-		// Free space on the disk under each root folder (longest matching mount), once per disk.
-		shown := map[string]bool{}
+		for _, d := range *v {
+			if d.Path != "/" {
+				st.Folders.Disks = append(st.Folders.Disks, store.MediaDisk{Path: strings.TrimSuffix(d.Path, "/"),
+					Free: d.FreeSpace, Total: d.TotalSpace})
+			}
+		}
+		// A nearly full disk under a root folder (longest matching mount) is an
+		// issue, said once per disk. Free space itself isn't a figure: beside the
+		// library's size it read as one.
+		seen := map[string]bool{}
 		for _, root := range st.Roots {
 			best := -1
 			for i, d := range *v {
@@ -286,11 +302,13 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 					best = i
 				}
 			}
-			if best >= 0 && !shown[(*v)[best].Path] {
+			if best >= 0 && !seen[(*v)[best].Path] {
 				d := (*v)[best]
-				shown[d.Path] = true
-				low := d.TotalSpace > 0 && float64(d.FreeSpace)/float64(d.TotalSpace) < 0.05
-				st.Stats = append(st.Stats, Stat{Label: "free on " + d.Path, Value: gib(d.FreeSpace), Bad: low})
+				seen[d.Path] = true
+				if d.TotalSpace > 0 && float64(d.FreeSpace)/float64(d.TotalSpace) < 0.05 {
+					st.Issues = append(st.Issues, Issue{Level: "error", Source: "rackward",
+						Message: "less than 5% free on " + d.Path + " (" + gib(d.FreeSpace) + " left)"})
+				}
 			}
 		}
 	}); err != nil {
@@ -415,9 +433,14 @@ func (s *Snapshot) parseQbit(st *AppState, f map[string][]byte) error {
 	}); err != nil {
 		return err
 	}
-	if err := decode(f, "torrents/stalled.json", &qbitTorrents{}, func(v *qbitTorrents) {
-		if len(*v) > 0 {
-			st.Stats = append(st.Stats, Stat{Label: "stalled", Value: strconv.Itoa(len(*v)), Bad: true})
+	if err := decode(f, "torrents/info.json", &qbitTorrents{}, func(v *qbitTorrents) {
+		t := countTorrents(*v)
+		st.Torrents, st.Folders.SavePaths = t, savePaths(*v)
+		st.Stats = append(st.Stats, Stat{Label: "downloading", Value: strconv.Itoa(t.Downloading)},
+			Stat{Label: "stalled", Value: strconv.Itoa(t.Stalled), Bad: t.Stalled > 0},
+			Stat{Label: "completed", Value: strconv.Itoa(t.Completed)})
+		if t.Errored > 0 {
+			st.Stats = append(st.Stats, Stat{Label: "errored", Value: strconv.Itoa(t.Errored), Bad: true})
 		}
 	}); err != nil {
 		return err
@@ -506,8 +529,14 @@ func (s *Snapshot) parsePlex(st *AppState, f map[string][]byte) error {
 	if err := decode(f, "sections.json", &plexSections{}, func(v *plexSections) {
 		st.Stats = append(st.Stats, Stat{Label: "libraries", Value: strconv.Itoa(len(v.MediaContainer.Directory))})
 		for _, d := range v.MediaContainer.Directory {
+			sec := store.MediaSection{Key: d.Key, Title: d.Title, Type: d.Type}
 			for _, l := range d.Location {
 				st.Roots = append(st.Roots, strings.TrimSuffix(l.Path, "/"))
+				sec.Roots = append(sec.Roots, strings.TrimSuffix(l.Path, "/"))
+			}
+			if d.Type == "movie" || d.Type == "show" {
+				s.p.sections[st.Name] = append(s.p.sections[st.Name], sec)
+				st.Folders.Sections = append(st.Folders.Sections, sec)
 			}
 		}
 	}); err != nil {

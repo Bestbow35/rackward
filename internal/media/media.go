@@ -13,6 +13,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/store"
 )
 
 // App is a configured app as Fetch/Parse see it. KeyID is a short hash of the
@@ -71,6 +73,10 @@ type AppState struct {
 	Stats   []Stat
 	Refs    []Ref
 	Roots   []string // root folders (arr) or library paths (FileFlows, Plex)
+	// Torrents by state (qBittorrent).
+	Torrents *store.MediaTorrents
+	// Folders: where it keeps things.
+	Folders store.MediaFolders
 }
 
 // Request is a media request from Seerr.
@@ -158,6 +164,9 @@ type Snapshot struct {
 	Torrents  map[string]Torrent         // lower-case hash → torrent
 	FFFiles   []FFFile
 	PlexItems map[string]PlexItem // rating key → item
+	// Libraries are what apps hold, for the apps whose library was read this
+	// round (decision 0046).
+	Libraries []store.MediaLibrary
 
 	p *parsed // reference-resolution tables
 }

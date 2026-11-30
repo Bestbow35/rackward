@@ -2,10 +2,13 @@
 // a stage with its health and key figures; the links between stages come from
 // the apps' own settings. Below, recent requests followed through every stage
 // until they're playable. Refetches after every media round (SSE "media").
+// A second view, #/media/library, counts, sizes and compares what the apps
+// hold (decision 0046, MediaLibrary.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActionsCard } from "./ActionsCard";
 import { api, HttpError, type MediaAppDTO, type MediaDTO, type MediaRequestDTO } from "./api";
 import { PageBar, PageHeader } from "./Shell";
+import { MediaLibrary, size } from "./MediaLibrary";
 import { MediaSetup } from "./MediaSetup";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -53,6 +56,8 @@ export function MediaPage({ open, demo, onLoggedOut }: { open?: string; demo: bo
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Filter>("active");
   const [setup, setSetup] = useState(false);
+  const library = open === "library";
+  const [tick, setTick] = useState(0); // the library view reads again
   const load = useCallback(() => {
     api
       .media()
@@ -63,7 +68,9 @@ export function MediaPage({ open, demo, onLoggedOut }: { open?: string; demo: bo
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
-  const stream = useStream({ onEvents: load, onCycle: () => undefined, onMedia: load, onError: () => undefined });
+  const again = useCallback(() => (load(), setTick((n) => n + 1)), [load]);
+  // A cycle brings new NAS sizes.
+  const stream = useStream({ onEvents: load, onCycle: () => setTick((n) => n + 1), onMedia: again, onError: () => undefined });
 
   const apps = m?.apps ?? [];
   const down = apps.filter((a) => a.status === "down");
@@ -111,10 +118,21 @@ export function MediaPage({ open, demo, onLoggedOut }: { open?: string; demo: bo
             {setup ? "Close setup" : "Set up apps"}
           </button>
         </PageHeader>
-        {(setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} onChanged={load} />}
+        {(setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} onChanged={again} />}
         {err && <p className="error">{err}</p>}
-        {apps.length > 0 && m && <Pipeline m={m} />}
-        {m && m.requests.length > 0 && (
+        {apps.length > 0 && (
+          <span className="seg ml-views" role="group" aria-label="Which view">
+            <button aria-pressed={!library} onClick={() => navigate({ page: "media" }, true)}>
+              Pipeline
+            </button>
+            <button aria-pressed={library} onClick={() => navigate({ page: "media", id: "library" }, true)}>
+              Library &amp; storage
+            </button>
+          </span>
+        )}
+        {library && apps.length > 0 && <MediaLibrary tick={tick} onChanged={load} onLoggedOut={onLoggedOut} />}
+        {!library && apps.length > 0 && m && <Pipeline m={m} />}
+        {!library && m && m.requests.length > 0 && (
           <section className="card">
             <div className="svc-tools">
               <h3 style={{ margin: 0 }}>Requests</h3>
@@ -298,17 +316,12 @@ function Pipeline({ m }: { m: MediaDTO }) {
   );
 }
 
-/** "free on /mnt/Movies" → a disk stat. */
-const diskStat = (label: string) => /^free on (.+)$/.exec(label)?.[1];
-
 function Stage({ a, out, downNames, delay }: { a: MediaAppDTO; out: MediaDTO["edges"]; downNames: Set<string>; delay: number }) {
   const [more, setMore] = useState(false);
   const problems = a.issues.filter((x) => x.level !== "info");
   const notes = a.issues.filter((x) => x.level === "info");
   const errors = problems.filter((x) => x.level === "error").length;
   const b = brand(a.kind);
-  const disks = a.stats.filter((s) => diskStat(s.label));
-  const figures = a.stats.filter((s) => !diskStat(s.label));
   const speed = (label: string) => (label === "down" ? "↓ down" : label === "up" ? "↑ up" : label);
   return (
     <div className={`mp-stage mp-${a.health}`} style={{ ["--brand" as string]: b.color, animationDelay: `${delay}ms` }}>
@@ -344,9 +357,9 @@ function Stage({ a, out, downNames, delay }: { a: MediaAppDTO; out: MediaDTO["ed
           pipeline blocked here: {a.requests} request{a.requests === 1 ? "" : "s"} waiting
         </div>
       )}
-      {figures.length > 0 && (
+      {a.stats.length > 0 && (
         <div className="mp-figs">
-          {figures.map((s) => (
+          {a.stats.map((s) => (
             <div key={s.label} className={`mp-fig ${s.bad ? "bad" : ""} ${a.kind === "qbittorrent" && (s.label === "down" || s.label === "up") ? "speed" : ""}`}>
               <span className="v">
                 <CountUp value={s.value} />
@@ -356,20 +369,7 @@ function Stage({ a, out, downNames, delay }: { a: MediaAppDTO; out: MediaDTO["ed
           ))}
         </div>
       )}
-      {disks.length > 0 && (
-        <ul className="plain mp-disks">
-          {disks.map((s) => (
-            <li key={s.label} title={`${s.value} free on ${diskStat(s.label)}`}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="6" width="18" height="12" rx="2" />
-                <path d="M7 14h.01M11 14h6" />
-              </svg>
-              <span className="path">{diskStat(s.label)!.split("/").filter(Boolean).pop() ?? diskStat(s.label)}</span>
-              <span className="free">{s.value}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {a.nas && <DownloadsOnNAS nas={a.nas} />}
       {a.status === "up" && a.requests > 0 && (
         <div className={`mp-reqs ${a.stuck > 0 ? "has-stuck" : ""}`}>
           <span className="mp-reqs-bar" aria-hidden="true">
@@ -413,6 +413,29 @@ function Stage({ a, out, downNames, delay }: { a: MediaAppDTO; out: MediaDTO["ed
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// A download client's card: what the downloads take on the NAS.
+function DownloadsOnNAS({ nas }: { nas: NonNullable<MediaAppDTO["nas"]> }) {
+  if (nas.areas.length === 0) {
+    return (
+      <a className="mp-note" href={href({ page: "media", id: "library" })}>
+        {nas.within.length > 0
+          ? `Downloads are inside ${nas.within.join(", ")} on the NAS, with no size of their own`
+          : "Downloads not found on the NAS: choose where they are"}
+      </a>
+    );
+  }
+  return (
+    <div className="mp-nas">
+      <div className="ml-nas-head">
+        <span>Downloads on the NAS</span>
+        <span className="ml-size">{size(nas.used)}</span>
+      </div>
+      <span className="mono">{nas.areas.join(", ")}</span>
+      {nas.snapshots > 0 && <span>{size(nas.snapshots)} of it is snapshots</span>}
     </div>
   );
 }

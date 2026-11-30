@@ -215,6 +215,81 @@ type qbitTorrents []struct {
 	Progress float64 `json:"progress"`
 	Dlspeed  int64   `json:"dlspeed"`
 	Eta      int64   `json:"eta"`
+	// For the counts and sizes (decision 0046). Names aren't read.
+	Size      int64  `json:"size,omitempty"`
+	Completed int64  `json:"completed,omitempty"`
+	SavePath  string `json:"save_path,omitempty" scrub:"root"`
+}
+
+// --- libraries (decision 0046) ---
+
+// radarrLibrary is GET /api/v3/movie: every movie.
+type radarrLibrary []struct {
+	Title       string `json:"title" scrub:"label"`
+	Year        int    `json:"year"`
+	TmdbID      int    `json:"tmdbId,omitempty" scrub:"id"`
+	ImdbID      string `json:"imdbId,omitempty" scrub:"guid"`
+	Monitored   bool   `json:"monitored"`
+	HasFile     bool   `json:"hasFile"`
+	IsAvailable bool   `json:"isAvailable"`
+	SizeOnDisk  int64  `json:"sizeOnDisk"`
+	Statistics  *struct {
+		SizeOnDisk int64 `json:"sizeOnDisk"`
+	} `json:"statistics,omitempty"`
+	Path           string `json:"path" scrub:"path"`
+	RootFolderPath string `json:"rootFolderPath" scrub:"root"`
+	MovieFile      *struct {
+		RelativePath string `json:"relativePath" scrub:"path"`
+	} `json:"movieFile,omitempty"`
+}
+
+// sonarrLibrary is GET /api/v3/series: every series.
+type sonarrLibrary []struct {
+	Title          string `json:"title" scrub:"label"`
+	Year           int    `json:"year"`
+	TvdbID         int    `json:"tvdbId,omitempty" scrub:"id"`
+	TmdbID         int    `json:"tmdbId,omitempty" scrub:"id"`
+	ImdbID         string `json:"imdbId,omitempty" scrub:"guid"`
+	Monitored      bool   `json:"monitored"`
+	Path           string `json:"path" scrub:"path"`
+	RootFolderPath string `json:"rootFolderPath" scrub:"root"`
+	Statistics     struct {
+		EpisodeFileCount int   `json:"episodeFileCount"`
+		EpisodeCount     int   `json:"episodeCount"`
+		SizeOnDisk       int64 `json:"sizeOnDisk"`
+	} `json:"statistics"`
+}
+
+// ignored drops a value. Plex sends "guid" (a string) beside "Guid" (the
+// list): JSON field names match case-insensitively, so the first needs a
+// field of its own to stay out of the second.
+type ignored bool
+
+// UnmarshalJSON reads nothing.
+func (*ignored) UnmarshalJSON([]byte) error { return nil }
+
+// plexList is a page of GET /library/sections/{key}/all.
+type plexList struct {
+	MediaContainer struct {
+		Size      int `json:"size"`
+		TotalSize int `json:"totalSize"`
+		Metadata  []struct {
+			RatingKey            string  `json:"ratingKey"`
+			GrandparentRatingKey string  `json:"grandparentRatingKey,omitempty"`
+			Title                string  `json:"title" scrub:"label"`
+			Year                 int     `json:"year,omitempty"`
+			LegacyGUID           ignored `json:"guid,omitempty"`
+			GUIDs                []struct {
+				ID string `json:"id" scrub:"guid"`
+			} `json:"Guid,omitempty"`
+			Media []struct {
+				Part []struct {
+					File string `json:"file" scrub:"path"`
+					Size int64  `json:"size,omitempty"`
+				} `json:"Part"`
+			} `json:"Media,omitempty"`
+		} `json:"Metadata"`
+	} `json:"MediaContainer"`
 }
 
 // --- FlareSolverr / Byparr ---
@@ -341,6 +416,10 @@ func WireType(kind, file string) any {
 			return &radarrMovie{}
 		case strings.HasPrefix(file, "series/"):
 			return &sonarrSeries{}
+		case file == "library/movie.json":
+			return &radarrLibrary{}
+		case file == "library/series.json":
+			return &sonarrLibrary{}
 		}
 	case "qbittorrent":
 		switch {
@@ -376,6 +455,8 @@ func WireType(kind, file string) any {
 			return &plexSessions{}
 		case strings.HasPrefix(file, "metadata/"):
 			return &plexMetadata{}
+		case strings.HasPrefix(file, "library/section-"):
+			return &plexList{}
 		}
 	}
 	return nil

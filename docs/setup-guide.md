@@ -62,6 +62,8 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22) |
+| Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
+| Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
 | Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
 | Backups: PBS, TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from the PBS 4 API reference, TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
@@ -888,7 +890,7 @@ collectors:
 ## 6. TrueNAS
 
 **Rackward reads:** system info, NICs and bonds and the installed apps (every cycle); pools incl. the boot
-pool, disks, temperatures, scrub/resilver state and SMART/temperature alerts (every `schedule.health`). Methods
+pool, disks, temperatures, scrub/resilver state, SMART/temperature alerts and each dataset's size (every `schedule.health`). Methods
 sent: `auth.login_with_api_key`, `auth.me` (once, to warn if the key's user can do more than read),
 `system.info`, `interface.query`, `app.query`, `pool.query`, `boot.get_state`, `disk.query`, `disk.temperatures`,
 `alert.list`, plus the backup and update calls under *Notes*. Any other method is refused inside Rackward before
@@ -974,7 +976,8 @@ collectors:
   own user are filtered out, so Rackward's logins every cycle don't fill the log. Use a dedicated user
   for Rackward's key.
 - **Backups** (§14d): `replication.query`, `cloudsync.query`, `rsynctask.query`,
-  `pool.snapshottask.query` and `pool.dataset.query` (names only), read with health. All in the
+  `pool.snapshottask.query` and `pool.dataset.query` (names, mount points and sizes: used, available, held by
+  snapshots; the sizes are for Media → *Library & storage*, §13), read with health. All in the
   Read-only Administrator role.
 - **Updates** (§14e): `update.status`, the result of the NAS's own last update check (TrueNAS 25.04 and
   later), read with health. Read-only Administrator role; nothing is downloaded or applied.
@@ -993,7 +996,8 @@ collectors:
 **Rackward reads** (Unraid 7.2 or newer, where the API is built in; on 6.12–7.1 install the **Unraid Connect**
 plugin, which brings the same API): the server, its NICs and addresses, Docker containers (with the ports they
 publish and their WebUI address) and VMs every cycle; the array, its disks, cache pools, shares and parity-check
-history every `schedule.health`. It sends only GraphQL **queries** (no mutations) to `POST /graphql`: the request
+history every `schedule.health` (the array's and each pool's size are used by Media → *Library & storage*, §13;
+Unraid reports no size per share). It sends only GraphQL **queries** (no mutations) to `POST /graphql`: the request
 is a POST because GraphQL is, and any document other than a query is refused inside Rackward before it's sent.
 
 ### Create read-only access
@@ -1036,11 +1040,13 @@ collectors:
 ## 6b. Synology
 
 **Rackward reads** (DSM 7): the system and its NICs, the packages you installed, Container Manager containers
-and Virtual Machine Manager guests every cycle; disks, storage pools, volumes and Hyper Backup tasks every
+and Virtual Machine Manager guests every cycle; disks, storage pools, volumes, shared folders with how much each
+uses (for Media → *Library & storage*, §13; DSM counts that on btrfs volumes) and Hyper Backup tasks every
 `schedule.health`. One session per cycle: a login (`SYNO.API.Auth`, the only POST, password in the body), then
 these reads only, then a logout: `SYNO.API.Info query`, `SYNO.DSM.Info getinfo`, `SYNO.DSM.Network list`,
 `SYNO.Core.Package list`, `SYNO.Docker.Container list`, `SYNO.Virtualization.Guest list`,
-`SYNO.Storage.CGI.Storage load_info`, `SYNO.Backup.Task list` / `status`. Any other API or method is refused
+`SYNO.Storage.CGI.Storage load_info`, `SYNO.Core.Share list` (with `share_quota`), `SYNO.Backup.Task list` /
+`status`. Any other API or method is refused
 inside Rackward before it's sent.
 
 ### Create access
@@ -1691,6 +1697,63 @@ import blocked). If an app it waits on is **down**, it's *blocked*: held at its 
 after `stuck_after.blocked` (15 min). Alert on `media_stage_down` and `media_request_stuck` (§12):
 a stopped stage gives one message, with every request stuck behind it folded in.
 
+### Library & storage
+
+Media → **Library & storage** counts and sizes what Radarr, Sonarr and Plex hold, shows qBittorrent's
+torrents by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
+in the apps.
+
+**What is read** (GET only):
+
+| App | Request | When |
+|---|---|---|
+| Radarr | `/api/v3/movie` (every movie) | every 15 min |
+| Sonarr | `/api/v3/series` (every series) | every 15 min |
+| Plex | `/library/sections/{library}/all` (movies; shows and episodes), 500 at a time | every 15 min |
+| qBittorrent | `/api/v2/torrents/info` (state, progress, size, save path; not names) | every round |
+
+**Settings** (the *Settings* button on that view):
+- **Reading the libraries:** on or off, and every 5 min, 15 min, 1 h, 6 h or day. *Read now* reads at once.
+  With tens of thousands of items, read less often.
+- **Plex libraries to compare:** untick the ones Sonarr and Radarr don't manage (home videos…).
+- **Where it's stored on the NAS:** found automatically (below); untick *automatic* for a kind to pick the
+  datasets, shares or volumes yourself.
+
+**NAS storage fills in by itself.** Add the NAS on the Sources page (§6 TrueNAS, §6a Unraid, §6b Synology) and
+the media apps: within a scan, each kind shows where it is kept. Nothing more to set. Rackward goes by what the
+apps say: Radarr's and Sonarr's root folders and the disks they see, qBittorrent's save paths, and Plex's
+library folders when there is no Radarr / Sonarr.
+
+1. A disk an app sees with the same used and free space as a dataset, volume or array is that one.
+2. Otherwise the folder names must match (`/data/media/movies` → `tank/media/movies`).
+3. If no app says where a kind is kept, an area named for it (`movies`, `tv`, `downloads`…) is taken.
+
+It never guesses between two fits: you're asked (one click). A folder that matches nothing is named as not
+found. *Found automatically* · *change* shows why when you hover it.
+
+| NAS | What has a size | Notes |
+|---|---|---|
+| TrueNAS | every dataset: total, and how much of it is snapshots | a plain folder inside a dataset is shown as "inside" it and not counted |
+| Unraid | the array and each cache pool | **shares have no size**: Unraid reports the whole array's or pool's usage for them. The share is found and the array's size shown beside it |
+| Synology | each volume, and each shared folder on **btrfs** | shared folders on ext4 have no size: the volume's is shown beside them |
+
+Sizes are read with health (every 15 minutes). Radarr's and Sonarr's figures leave out snapshots and anything
+they don't manage, so a dataset is often larger than the library in it.
+
+**Reading the comparison.** Titles are matched by their TMDB / TVDB / IMDb IDs, else by the same file or
+series folder, never by title.
+
+| List | Usually means |
+|---|---|
+| Downloaded, but not in Plex | the folder isn't in a Plex library, or Plex hasn't scanned it yet |
+| Different episode counts | Plex hasn't scanned new episodes, or Sonarr needs a rescan of the series |
+| In Plex, but Radarr / Sonarr says it isn't downloaded | its path in the app isn't where the file is: rescan it there |
+| In Plex only | added by hand, removed from the app, or matched to another title in Plex |
+| Listed twice in one Plex library | two Plex entries for one title: merge them, or remove a copy |
+
+Plex needs to give IDs for its items (the current Plex agents do; libraries on very old agents match by
+path only).
+
 ---
 
 ## 14. Health (disks, pools, storage, backups)
@@ -2093,9 +2156,14 @@ can match.
 ### Rackward's own version
 - The sidebar shows the version; *About* (click it) shows the version, commit, build date and database schema,
   the release notes the binary carries, and *What's new* once after an upgrade.
-- *Tell me when a new Rackward is released* (About page, or `updates.rackward_releases: true`) asks GitHub once a day.
-  Nothing is sent but the request.
-- **Upgrading:** run the installer again on the Rackward host (`bash install.sh`, or with `--binary`). It keeps the
+- **New releases:** the app asks once whether to tell you about them (also the switch on About, or
+  `updates.rackward_releases: true` in the config, which skips the question). With yes, GitHub is asked once a day;
+  nothing is sent but the request. A newer release shows as a **banner on every page** (with the command to install
+  it; *Hide until the next release* closes it), a badge beside the version, and **one message to every alert target**
+  (§12; untick it on About). No target yet: it's sent once you add one.
+- **Upgrading:** run the installer again on the Rackward host, as root:
+  `curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash`
+  (in its container, if the Proxmox script made one; from a checkout, `bash deploy/install.sh --binary ./rackward`). It keeps the
   version that runs as `/usr/local/bin/rackward.prev`. On its first start the new version copies the database
   (`rackward.db.pre-upgrade`, next to it) before it migrates it, and if a migration fails it puts the copy back and
   stops. If the new version doesn't come up within 30 seconds, the installer rolls back to the previous binary and

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/about"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/store"
 	"github.com/Bestbow35/rackward/internal/updates"
@@ -30,6 +31,11 @@ type Store interface {
 const (
 	SettingOnline   = "updates.online"
 	SettingRackward = "updates.rackward_releases"
+	// SettingReleaseAlerts: also tell the alert targets about a new release
+	// (on unless switched off; only with the release check).
+	SettingReleaseAlerts = "updates.release_alerts"
+	// settingAnnounced is the release the alert targets were told about.
+	settingAnnounced = "updates.release_announced"
 )
 
 // Settings are the two opt-in switches.
@@ -60,6 +66,23 @@ func (s *Settings) Rackward(ctx context.Context) bool {
 	return s.get(ctx, SettingRackward, s.RackwardDefault)
 }
 
+// Answered reports whether someone has said yes or no to the release check
+// (in the app), or the config switches it on. Until then the app asks
+// (decision 0047). An unreadable setting counts as answered: never nag over
+// an error.
+func (s *Settings) Answered(ctx context.Context) bool {
+	if s == nil || s.Store == nil || s.RackwardDefault {
+		return true
+	}
+	_, ok, err := s.Store.Setting(ctx, SettingRackward)
+	return ok || err != nil
+}
+
+// ReleaseAlerts reports whether new releases also go to the alert targets.
+func (s *Settings) ReleaseAlerts(ctx context.Context) bool {
+	return s.get(ctx, SettingReleaseAlerts, true)
+}
+
 // Set turns a switch on or off.
 func (s *Settings) Set(ctx context.Context, key string, on bool) error {
 	v := "off"
@@ -82,11 +105,17 @@ type Loop struct {
 	Now      func() time.Time
 	// Changed is called after a round that fetched something.
 	Changed func()
+	// Version is the Rackward that runs: a newer release is announced.
+	Version string
+	// Announce tells the alert targets about a release: how many there are,
+	// and how many it reached. Optional.
+	Announce func(ctx context.Context, r updates.Release) (targets, sent int)
 
 	once    sync.Once
 	trigger chan struct{}
 	mu      sync.Mutex
 	running bool
+	logged  string // the newer release already logged since the start
 }
 
 func (l *Loop) init() {
@@ -203,6 +232,7 @@ func (l *Loop) Round(ctx context.Context, force bool) {
 		}
 	}
 	if len(jobs) == 0 {
+		l.announce(ctx, cache) // a message that failed is tried again
 		return
 	}
 	var out []store.Cached
@@ -249,8 +279,46 @@ func (l *Loop) Round(ctx context.Context, force bool) {
 		return
 	}
 	l.Log.Info("updates: looked up", "lookups", len(out))
+	if cache == nil {
+		cache = map[string]store.Cached{}
+	}
+	for _, c := range out {
+		cache[c.Key] = c
+	}
+	l.announce(ctx, cache)
 	if l.Changed != nil {
 		l.Changed()
+	}
+}
+
+// announce says that a newer Rackward is out: once per start in the server's
+// log, and once per release to the alert targets. With no target, or none
+// reached, the next round tries again.
+func (l *Loop) announce(ctx context.Context, cache map[string]store.Cached) {
+	if !l.Settings.Rackward(ctx) || !about.IsRelease(l.Version) {
+		return
+	}
+	var r updates.Release
+	if json.Unmarshal([]byte(cache[RackwardKey].Data), &r) != nil || r.Version == "" ||
+		updates.Compare(l.Version, r.Version) >= 0 {
+		return
+	}
+	if l.logged != r.Version {
+		l.logged = r.Version
+		l.Log.Warn("a newer Rackward is available", "running", l.Version, "newest", r.Version, "notes", r.URL)
+	}
+	if l.Announce == nil || !l.Settings.ReleaseAlerts(ctx) {
+		return
+	}
+	if told, ok, err := l.Store.Setting(ctx, settingAnnounced); err != nil || (ok && told == r.Version) {
+		return
+	}
+	targets, sent := l.Announce(ctx, r)
+	if targets == 0 || sent == 0 {
+		return
+	}
+	if err := l.Store.SetSetting(ctx, settingAnnounced, r.Version); err != nil {
+		l.Log.Warn("updates: announced release not saved", "err", err)
 	}
 }
 

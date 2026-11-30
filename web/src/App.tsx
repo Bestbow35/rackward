@@ -13,6 +13,7 @@ import { IPAMPage } from "./IPAMPage";
 import { BackupsPage } from "./BackupsPage";
 import { PowerPage } from "./PowerPage";
 import { AboutPage, WhatsNew } from "./AboutPage";
+import { ReleaseQuestion } from "./UpdateNotice";
 import { UpdatesPage } from "./UpdatesPage";
 import { ConfigsPage } from "./ConfigsPage";
 import { NotesPage } from "./NotesPage";
@@ -355,6 +356,7 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   return (
     <Shell route={asked} page={shown} session={session} onLoggedOut={check}>
       <PageBoundary page={shown}>{page}</PageBoundary>
+      <ReleaseQuestion />
       <WhatsNew />
     </Shell>
   );

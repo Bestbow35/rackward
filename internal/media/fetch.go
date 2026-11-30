@@ -25,6 +25,8 @@ type Source struct {
 	Key      string // API key / Plex token: sent as a header, never recorded
 	Insecure bool
 	client   *http.Client
+	// slow reads whole libraries, which take longer than a status page.
+	slow *http.Client
 }
 
 // meta is the recording's "apps.json": the apps and when they were read.
@@ -38,8 +40,11 @@ type Fetcher struct {
 	Sources  []*Source
 	Timeout  time.Duration // per request
 	Requests int           // newest Seerr requests to follow
-	Log      *slog.Logger
-	Now      func() time.Time
+	// Library names the apps whose whole library is read this round (decision
+	// 0046): it is large, so it isn't read every round.
+	Library map[string]bool
+	Log     *slog.Logger
+	Now     func() time.Time
 }
 
 // NewFetcher builds a client per app.
@@ -62,7 +67,7 @@ func NewFetcher(srcs []*Source, timeout time.Duration, requests int, log *slog.L
 func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 	s.KeyID = KeyID(s.Key)
 	key, kind := s.Key, s.Kind
-	c, err := httpx.New(httpx.Options{Collector: s.Name, Insecure: s.Insecure, Timeout: timeout, Log: log,
+	o := httpx.Options{Collector: s.Name, Insecure: s.Insecure, Timeout: timeout, Log: log,
 		Auth: func(r *http.Request) {
 			r.Header.Set("Accept", "application/json")
 			switch {
@@ -72,11 +77,17 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 			default:
 				r.Header.Set("X-Api-Key", key)
 			}
-		}})
+		}}
+	c, err := httpx.New(o)
 	if err != nil {
 		return fmt.Errorf("media app %s: %w", s.Name, err)
 	}
-	s.client = c
+	o.Timeout, o.Log = max(timeout, libraryRequestTimeout), slog.New(slog.DiscardHandler) // warned once, above
+	slow, err := httpx.New(o)
+	if err != nil {
+		return fmt.Errorf("media app %s: %w", s.Name, err)
+	}
+	s.client, s.slow = c, slow
 	return nil
 }
 
@@ -95,8 +106,12 @@ func (w *raw) put(name string, b []byte) {
 // get fetches one endpoint, prunes it through its wire type (or keeps text)
 // and stores it as <app>/<file>.
 func (f *Fetcher) get(ctx context.Context, s *Source, w *raw, file, path string) error {
+	return f.getWith(ctx, s.client, s, w, file, path)
+}
+
+func (f *Fetcher) getWith(ctx context.Context, c *http.Client, s *Source, w *raw, file, path string) error {
 	u := strings.TrimSuffix(s.URL, "/") + path
-	body, err := httpx.Get(ctx, s.client, u)
+	body, err := httpx.Get(ctx, c, u)
 	if err != nil {
 		return err
 	}
@@ -158,7 +173,7 @@ func (f *Fetcher) base(kind string) []endpoint {
 			{"indexerstatus.json", "/api/v1/indexerstatus"}, {"indexer.json", "/api/v1/indexer"}}
 	case "qbittorrent":
 		return []endpoint{{"app/version.txt", "/api/v2/app/version"}, {"transfer/info.json", "/api/v2/transfer/info"},
-			{"torrents/stalled.json", "/api/v2/torrents/info?filter=stalled_downloading"}}
+			{"torrents/info.json", "/api/v2/torrents/info"}}
 	case "fileflows":
 		return []endpoint{{"status.json", "/api/status"}, {"library.json", "/api/library"},
 			{"library-file/status.json", "/api/library-file/status"},
@@ -302,6 +317,10 @@ func (f *Fetcher) Fetch(ctx context.Context) (collector.Raw, error) {
 		})
 	}
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.libraries(ctx, snap, w)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

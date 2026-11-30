@@ -36,6 +36,18 @@ type MediaAppDTO struct {
 	Stats     []store.MediaStat  `json:"stats"`
 	Requests  int                `json:"requests"` // requests at this stage now (not done)
 	Stuck     int                `json:"stuck"`
+	// NAS: for a download client, the downloads as the NAS counts them
+	// (decision 0046). Absent when no NAS sizes are read.
+	NAS *MediaAppNAS `json:"nas,omitempty"`
+}
+
+// MediaAppNAS is the downloads storage: Areas make up Used; Within hold the
+// downloads without giving them a size of their own. Both empty: not found.
+type MediaAppNAS struct {
+	Areas     []string `json:"areas"`
+	Within    []string `json:"within"`
+	Used      int64    `json:"used"`
+	Snapshots int64    `json:"snapshots"`
 }
 
 // MediaEdgeDTO is a link between stages.
@@ -97,6 +109,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load the media pipeline")
 		return
 	}
+	figures, downloads := s.mediaFigures(ctx, st.Apps)
 	out := MediaDTO{At: optTime(st.At), Apps: []MediaAppDTO{}, Edges: []MediaEdgeDTO{}, Requests: []MediaRequestDTO{},
 		Stages: mediaStages}
 	at := map[string]*MediaAppDTO{}
@@ -104,7 +117,10 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		out.Apps = append(out.Apps, MediaAppDTO{Name: a.Name, Kind: a.Kind, Role: mediaRoles[a.Kind], URL: a.URL,
 			Version: a.Version, Status: a.Status, Health: a.Health, Error: a.Error, Since: optTime(a.Since),
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
-			Stats: nonNil(a.Stats)})
+			Stats: nonNil(append(figures[a.Name], a.Stats...))})
+		if a.Kind == "qbittorrent" {
+			out.Apps[len(out.Apps)-1].NAS = downloads
+		}
 	}
 	for i := range out.Apps {
 		at[out.Apps[i].Name] = &out.Apps[i]
@@ -140,6 +156,8 @@ type MediaSetup interface {
 	Remove(ctx context.Context, name string) error
 	Test(ctx context.Context, in media.AppInput) media.TestResult
 	Suggest(ctx context.Context) ([]media.Suggestion, error)
+	// Refresh has every app read again now, libraries included.
+	Refresh()
 }
 
 func (s *server) mediaSetup(w http.ResponseWriter) (MediaSetup, bool) {

@@ -19,6 +19,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Bestbow35/rackward/internal/model"
@@ -202,6 +203,45 @@ func (m *Map) fake(tbl map[string]string, prefix, real string) string {
 	return f
 }
 
+// fakeNumbers start here: a number at or above it is one number made.
+const fakeNumbers = 900_000_000
+
+// number maps a public catalogue number (a movie's TMDB ID) to a fake one:
+// which titles a library holds is the owner's own business.
+func (m *Map) number(real int64) int64 {
+	if real >= fakeNumbers {
+		return real
+	}
+	key := "num:" + strconv.FormatInt(real, 10)
+	if f, ok := m.IDs[key]; ok {
+		n, err := strconv.ParseInt(f, 10, 64)
+		if err == nil {
+			return n
+		}
+	}
+	n := fakeNumbers + int64(len(m.IDs)) + 1
+	m.IDs[key] = strconv.FormatInt(n, 10)
+	return n
+}
+
+var reGUID = regexp.MustCompile(`^((?:[a-z0-9.]+://)?(?:[a-z]+/)?(?:tt)?)([0-9a-fA-F]+)(.*)$`)
+
+// GUID maps a catalogue reference ("tmdb://603", "imdb://tt0133093",
+// "tt0133093") keeping its shape, with the same fake number the plain number
+// gets, so the apps' libraries still match each other. Anything else becomes a
+// label.
+func (m *Map) GUID(real string) string {
+	g := reGUID.FindStringSubmatch(real)
+	if g == nil {
+		return m.Label(real)
+	}
+	n, err := strconv.ParseInt(g[2], 10, 64)
+	if err != nil || g[3] != "" { // a hash ("plex://movie/5d77…")
+		return g[1] + m.fake(m.Labels, "label", g[2]+g[3])
+	}
+	return g[1] + strconv.FormatInt(m.number(n), 10)
+}
+
 // Name maps a device / host name ("dev-01").
 func (m *Map) Name(real string) string { return m.fake(m.Names, "dev", real) }
 
@@ -259,11 +299,17 @@ func (m *Map) walk(v reflect.Value, tag string) {
 			m.walk(e, tag)
 			v.SetMapIndex(k, e)
 		}
+	case reflect.Int, reflect.Int64:
+		if tag == "id" && v.CanSet() && v.Int() > 0 {
+			v.SetInt(m.number(v.Int()))
+		}
 	case reflect.String:
 		if !v.CanSet() || v.String() == "" {
 			return
 		}
 		switch tag {
+		case "guid":
+			v.SetString(m.GUID(v.String()))
 		case "name", "host":
 			v.SetString(m.Name(v.String()))
 		case "label":

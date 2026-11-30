@@ -1,0 +1,25 @@
+{
+  "at": "2026-11-29T12:00:00Z",
+  "apps": [
+    {
+      "name": "plex-01",
+      "kind": "plex",
+      "url": "http://10.0.1.10:32400"
+    },
+    {
+      "name": "qbit-01",
+      "kind": "qbittorrent",
+      "url": "http://10.0.1.11:8080"
+    },
+    {
+      "name": "radarr-01",
+      "kind": "radarr",
+      "url": "http://10.0.1.12:7878"
+    },
+    {
+      "name": "sonarr-01",
+      "kind": "sonarr",
+      "url": "http://10.0.1.13:8989"
+    }
+  ]
+}

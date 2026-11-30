@@ -1,0 +1,104 @@
+{
+  "MediaContainer": {
+    "size": 4,
+    "totalSize": 5,
+    "Metadata": [
+      {
+        "ratingKey": "11",
+        "title": "Movie 1",
+        "year": 2001,
+        "guid": "plex://movie/label-01",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/movies/Movie 1/other-name.mkv",
+                "size": 1073741824
+              }
+            ]
+          },
+          {
+            "Part": [
+              {
+                "file": "/data/movies/Movie 1/other-name.mkv.4k.mkv",
+                "size": 1073741824
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "tmdb://900000001"
+          },
+          {
+            "id": "imdb://tt900000001"
+          }
+        ]
+      },
+      {
+        "ratingKey": "12",
+        "title": "Another title",
+        "year": 2002,
+        "guid": "plex://movie/label-01",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/movies/Movie 2/movie-2.mkv",
+                "size": 2147483648
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "14",
+        "title": "Movie 4",
+        "year": 2004,
+        "guid": "plex://movie/label-01",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/movies/Movie 4/movie-4.mkv",
+                "size": 4294967296
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "tmdb://900000004"
+          },
+          {
+            "id": "imdb://tt900000004"
+          }
+        ]
+      },
+      {
+        "ratingKey": "18",
+        "title": "Movie 8",
+        "year": 2008,
+        "guid": "plex://movie/label-01",
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/data/movies/Movie 8/movie-8.mkv",
+                "size": 8589934592
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "tmdb://900000008"
+          },
+          {
+            "id": "imdb://tt900000008"
+          }
+        ]
+      }
+    ]
+  }
+}

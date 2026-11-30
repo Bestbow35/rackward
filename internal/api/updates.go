@@ -133,9 +133,11 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 type updateSettingsBody struct {
 	Online           *bool `json:"online"`
 	RackwardReleases *bool `json:"rackward_releases"`
+	ReleaseAlerts    *bool `json:"release_alerts"`
 }
 
-// PUT /api/updates/settings: the two opt-in switches.
+// PUT /api/updates/settings: the opt-in switches, and whether a new Rackward
+// also goes to the alert targets.
 func (s *server) putUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.updatesStore(w)
 	if !ok {
@@ -147,7 +149,8 @@ func (s *server) putUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	for key, v := range map[string]*bool{feeds.SettingOnline: b.Online, feeds.SettingRackward: b.RackwardReleases} {
+	for key, v := range map[string]*bool{feeds.SettingOnline: b.Online, feeds.SettingRackward: b.RackwardReleases,
+		feeds.SettingReleaseAlerts: b.ReleaseAlerts} {
 		if v == nil {
 			continue
 		}
@@ -234,8 +237,10 @@ type ReleaseDTO struct {
 	URL       string     `json:"url,omitempty"`
 	Published *time.Time `json:"published,omitempty"`
 	Newer     bool       `json:"newer"` // newer than what runs
-	Checked   time.Time  `json:"checked"`
-	Error     string     `json:"error,omitempty"`
+	// Dismissed: the banner was closed for this release.
+	Dismissed bool      `json:"dismissed,omitempty"`
+	Checked   time.Time `json:"checked"`
+	Error     string    `json:"error,omitempty"`
 }
 
 // WhatsNewDTO is the changelog between the version seen last and this one.
@@ -247,20 +252,30 @@ type WhatsNewDTO struct {
 
 // AboutReport is the About page and the sidebar's version line.
 type AboutReport struct {
-	Version          string          `json:"version"`
-	Commit           string          `json:"commit"`
-	Date             string          `json:"date"`
-	Schema           int64           `json:"schema"`
-	Release          bool            `json:"release"` // a release build (not dev)
-	RackwardReleases bool            `json:"rackward_releases"`
-	Latest           *ReleaseDTO     `json:"latest,omitempty"`
-	WhatsNew         *WhatsNewDTO    `json:"whats_new,omitempty"`
-	Changelog        []about.Section `json:"changelog"`
-	LastUpgrade      *store.Backup   `json:"last_upgrade,omitempty"`
+	Version          string `json:"version"`
+	Commit           string `json:"commit"`
+	Date             string `json:"date"`
+	Schema           int64  `json:"schema"`
+	Release          bool   `json:"release"` // a release build (not dev)
+	RackwardReleases bool   `json:"rackward_releases"`
+	// AskReleases: nobody has said yet whether to look for new releases: the
+	// app asks (decision 0047). ReleaseAlerts: a new one also goes to the
+	// AlertTargets.
+	AskReleases   bool            `json:"ask_releases,omitempty"`
+	ReleaseAlerts bool            `json:"release_alerts"`
+	AlertTargets  int             `json:"alert_targets"`
+	Latest        *ReleaseDTO     `json:"latest,omitempty"`
+	WhatsNew      *WhatsNewDTO    `json:"whats_new,omitempty"`
+	Changelog     []about.Section `json:"changelog"`
+	LastUpgrade   *store.Backup   `json:"last_upgrade,omitempty"`
 }
 
-// settingSeen is the last version the What's new panel was shown for.
-const settingSeen = "about.seen_version"
+// settingSeen is the last version the What's new panel was shown for;
+// settingDismissed the release whose banner was closed.
+const (
+	settingSeen      = "about.seen_version"
+	settingDismissed = "about.dismissed_release"
+)
 
 // GET /api/about
 func (s *server) about(w http.ResponseWriter, r *http.Request) {
@@ -277,6 +292,12 @@ func (s *server) about(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep.RackwardReleases = u.Settings.Rackward(ctx)
+	// Asked only where an answer does something: a release build that can look.
+	rep.AskReleases = rep.Release && u.Loop != nil && !u.Settings.Answered(ctx)
+	rep.ReleaseAlerts = u.Settings.ReleaseAlerts(ctx)
+	if s.alerter != nil {
+		rep.AlertTargets = len(s.alerter.TargetList(ctx))
+	}
 	if u.DBPath != "" {
 		if b, err := store.ReadBackup(u.DBPath); err == nil {
 			b.File = "" // where it is is the host's business
@@ -287,6 +308,9 @@ func (s *server) about(w http.ResponseWriter, r *http.Request) {
 		if cache, err := u.Store.ReleaseCache(ctx); err == nil {
 			if c, ok := cache[feeds.RackwardKey]; ok {
 				rep.Latest = latestDTO(c, s.build.Version)
+				if v, ok, err := u.Store.Setting(ctx, settingDismissed); err == nil && ok {
+					rep.Latest.Dismissed = v == rep.Latest.Version
+				}
 			}
 		}
 	}
@@ -332,6 +356,31 @@ func (s *server) whatsNew(ctx context.Context, u UpdatesSetup, cl []about.Sectio
 		return nil
 	}
 	return &WhatsNewDTO{From: seen, To: cur, Sections: secs}
+}
+
+// POST /api/about/dismiss {version}: close the banner for that release.
+func (s *server) aboutDismiss(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.updatesStore(w)
+	if !ok {
+		return
+	}
+	var b struct {
+		Version string `json:"version"`
+	}
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	if !about.IsRelease(b.Version) || len(b.Version) > 40 {
+		writeError(w, http.StatusBadRequest, "version: a release, like v1.2.0")
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := u.Store.SetSetting(ctx, settingDismissed, b.Version); err != nil {
+		s.manualError(w, "save", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // POST /api/about/seen: the What's new panel was read.

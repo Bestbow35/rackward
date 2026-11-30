@@ -136,6 +136,14 @@ bash deploy/proxmox-lxc.sh --binary ./rackward                  # on a Proxmox h
 Sources and alert targets can also be written in `config.yaml`; [config.example.yaml](config.example.yaml)
 documents every setting.
 
+## Hearing about updates
+Rackward doesn't update itself. It asks once, in the app, whether to tell you about new releases; say yes and a
+banner appears on every page when there is one, and your alert targets get a message. To upgrade, run the installer
+again (the command above): it keeps your config and data.
+
+On **v1.1.0 or earlier** the app doesn't ask: tick *Tell me when a new Rackward is released* on the About page, or
+on GitHub choose **Watch → Custom → Releases** for this repository.
+
 ## Build from source
 
 Needs Go (see `go.mod`) and Node 22 with npm.

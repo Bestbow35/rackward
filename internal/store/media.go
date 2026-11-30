@@ -49,6 +49,89 @@ type MediaApp struct {
 	AliasServices []int64
 	Issues        []MediaIssue
 	Stats         []MediaStat
+	// Torrents: qBittorrent's torrents by state (nil for other apps).
+	Torrents *MediaTorrents
+	// Folders: where it keeps things, as last read.
+	Folders *MediaFolders
+}
+
+// MediaFolders is where an app keeps things (decision 0046): how the NAS
+// storage behind it is found.
+type MediaFolders struct {
+	Roots     []string       `json:"roots,omitempty"`      // Sonarr / Radarr root folders
+	Disks     []MediaDisk    `json:"disks,omitempty"`      // the filesystems Sonarr / Radarr see
+	SavePaths []string       `json:"save_paths,omitempty"` // where the download client saves
+	Sections  []MediaSection `json:"sections,omitempty"`   // Plex libraries
+}
+
+// MediaTorrents counts a download client's torrents (decision 0046). Each is
+// in exactly one of the states; Completed counts those fully downloaded,
+// whatever their state.
+type MediaTorrents struct {
+	Total       int `json:"total"`
+	Downloading int `json:"downloading"` // data coming in
+	Stalled     int `json:"stalled"`     // wants data, nobody is sending
+	Metadata    int `json:"metadata"`    // still fetching what the torrent holds
+	Seeding     int `json:"seeding"`
+	Queued      int `json:"queued"`
+	Stopped     int `json:"stopped"`
+	Checking    int `json:"checking"` // checking, allocating, moving
+	Errored     int `json:"errored"`  // errors, missing files
+	Other       int `json:"other"`
+	Completed   int `json:"completed"`
+	// Size is what the torrents will take when complete; Done what is
+	// downloaded; CompletedSize what the complete ones take.
+	Size          int64 `json:"size"`
+	Done          int64 `json:"done"`
+	CompletedSize int64 `json:"completed_size"`
+}
+
+// MediaDisk is a filesystem as Sonarr / Radarr sees it.
+type MediaDisk struct {
+	Path  string `json:"path"`
+	Free  int64  `json:"free"`
+	Total int64  `json:"total"`
+}
+
+// MediaSection is a Plex library.
+type MediaSection struct {
+	Key   string   `json:"key"`
+	Title string   `json:"title"`
+	Type  string   `json:"type"` // movie | show
+	Roots []string `json:"roots,omitempty"`
+}
+
+// MediaItem is a movie or a series as one app holds it.
+type MediaItem struct {
+	Section string   `json:"section,omitempty"` // Plex: the library's key
+	Type    string   `json:"type"`              // movie | show
+	Title   string   `json:"title"`
+	Year    int      `json:"year,omitempty"`
+	IDs     []string `json:"ids,omitempty"` // "tmdb:603", "tvdb:81189", "imdb:tt0133093"
+	// Paths are a movie's files, or a series' folders, relative to the root
+	// folder or library they are in (Root).
+	Paths []string `json:"paths,omitempty"`
+	Root  string   `json:"root,omitempty"`
+	Size  int64    `json:"size,omitempty"`
+	// Files: a movie's files (0 = not downloaded; Plex may hold several
+	// versions), or a series' episodes with a file.
+	Files    int  `json:"files"`
+	Episodes int  `json:"episodes,omitempty"` // Sonarr: episodes aired and monitored
+	Monitor  bool `json:"monitored,omitempty"`
+	Released bool `json:"released,omitempty"`
+}
+
+// MediaLibrary is everything one app holds (decision 0046): Radarr's movies,
+// Sonarr's series, Plex's libraries. ReadAt is the last successful read (zero:
+// never); Error and TriedAt describe the last attempt when it failed.
+type MediaLibrary struct {
+	App      string         `json:"app"`
+	Kind     string         `json:"kind"`
+	ReadAt   time.Time      `json:"read_at,omitzero"`
+	Sections []MediaSection `json:"sections,omitempty"`
+	Items    []MediaItem    `json:"items,omitempty"`
+	Error    string         `json:"-"`
+	TriedAt  time.Time      `json:"-"`
 }
 
 // MediaEdge is a link between two stages, from the apps' own configuration
@@ -98,18 +181,22 @@ type MediaState struct {
 	Apps     []MediaApp
 	Edges    []MediaEdge
 	Requests []MediaRequest
+	// Libraries are the ones read this round, for SaveMedia; LoadMedia leaves
+	// them out (LoadMediaLibraries reads them).
+	Libraries []MediaLibrary
 }
 
 // LoadMedia reads the stored pipeline.
 func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 	st := &MediaState{}
 	err := s.each(ctx, "media apps", `SELECT name, kind, url, version, status, health, error, fails, since, checked_at,
-		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats FROM media_app ORDER BY name`,
+		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats, torrents, folders
+		FROM media_app ORDER BY name`,
 		func(rows *sql.Rows) error {
 			var a MediaApp
-			var since, checked, aliases, aliasSvcs, issues, stats string
+			var since, checked, aliases, aliasSvcs, issues, stats, torrents, folders string
 			if err := rows.Scan(&a.Name, &a.Kind, &a.URL, &a.Version, &a.Status, &a.Health, &a.Error, &a.Fails, &since, &checked,
-				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats); err != nil {
+				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats, &torrents, &folders); err != nil {
 				return err
 			}
 			_ = json.Unmarshal([]byte(aliases), &a.Aliases)
@@ -117,6 +204,12 @@ func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 			a.Since, a.CheckedAt = parseOptTS(since), parseOptTS(checked)
 			_ = json.Unmarshal([]byte(issues), &a.Issues)
 			_ = json.Unmarshal([]byte(stats), &a.Stats)
+			if torrents != "" {
+				_ = json.Unmarshal([]byte(torrents), &a.Torrents)
+			}
+			if folders != "" {
+				_ = json.Unmarshal([]byte(folders), &a.Folders)
+			}
 			if a.CheckedAt.After(st.At) {
 				st.At = a.CheckedAt
 			}
@@ -189,12 +282,19 @@ func (s *Store) SaveMedia(ctx context.Context, st *MediaState, events []model.Ev
 				svc = a.ServiceID
 			}
 		}
+		torrents, folders := "", ""
+		if a.Torrents != nil {
+			torrents = js(a.Torrents)
+		}
+		if a.Folders != nil {
+			folders = js(a.Folders)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO media_app (name, kind, url, version, status, health, error, fails, since,
-			checked_at, device_id, service_id, aliases, alias_services, issues, stats)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			checked_at, device_id, service_id, aliases, alias_services, issues, stats, torrents, folders)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			a.Name, a.Kind, a.URL, a.Version, a.Status, a.Health, a.Error, a.Fails, optTS(a.Since), optTS(a.CheckedAt),
 			dev, svc, js(nonNilSlice(a.Aliases)), js(nonNilSlice(a.AliasServices)), js(nonNilSlice(a.Issues)),
-			js(nonNilSlice(a.Stats))); err != nil {
+			js(nonNilSlice(a.Stats)), torrents, folders); err != nil {
 			return nil, fmt.Errorf("store: media app %s: %w", a.Name, err)
 		}
 	}
@@ -213,6 +313,9 @@ func (s *Store) SaveMedia(ctx context.Context, st *MediaState, events []model.Ev
 			return nil, fmt.Errorf("store: media request %s: %w", r.Key(), err)
 		}
 	}
+	if err := saveLibraries(ctx, tx, st); err != nil {
+		return nil, err
+	}
 	saved, err := insertEvents(ctx, tx, events)
 	if err != nil {
 		return nil, err
@@ -228,6 +331,105 @@ func nonNilSlice[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// saveLibraries drops the libraries of apps that are gone and writes the ones
+// read this round. A failed read keeps the last good one and records why.
+func saveLibraries(ctx context.Context, tx *sql.Tx, st *MediaState) error {
+	// The apps of this round are already written: the others are gone.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM media_library WHERE app NOT IN (SELECT name FROM media_app)`); err != nil {
+		return fmt.Errorf("store: media libraries: %w", err)
+	}
+	keep := map[string]bool{}
+	for _, a := range st.Apps {
+		keep[a.Name] = true
+	}
+	for _, l := range st.Libraries {
+		if !keep[l.App] {
+			continue
+		}
+		var err error
+		if l.Error != "" {
+			_, err = tx.ExecContext(ctx, `INSERT INTO media_library (app, error, tried_at) VALUES (?, ?, ?)
+				ON CONFLICT (app) DO UPDATE SET error = excluded.error, tried_at = excluded.tried_at`,
+				l.App, l.Error, optTS(l.TriedAt))
+		} else {
+			_, err = tx.ExecContext(ctx, `INSERT INTO media_library (app, data, error, tried_at) VALUES (?, ?, '', ?)
+				ON CONFLICT (app) DO UPDATE SET data = excluded.data, error = '', tried_at = excluded.tried_at`,
+				l.App, js(l), optTS(l.TriedAt))
+		}
+		if err != nil {
+			return fmt.Errorf("store: media library %s: %w", l.App, err)
+		}
+	}
+	return nil
+}
+
+// LoadMediaLibraries reads what each media app holds (decision 0046).
+func (s *Store) LoadMediaLibraries(ctx context.Context) ([]MediaLibrary, error) {
+	var out []MediaLibrary
+	err := s.each(ctx, "media libraries", `SELECT app, data, error, tried_at FROM media_library ORDER BY app`,
+		func(rows *sql.Rows) error {
+			var app, data, errText, tried string
+			if err := rows.Scan(&app, &data, &errText, &tried); err != nil {
+				return err
+			}
+			var l MediaLibrary
+			if err := json.Unmarshal([]byte(data), &l); err != nil {
+				return err
+			}
+			l.App, l.Error, l.TriedAt = app, errText, parseOptTS(tried)
+			out = append(out, l)
+			return nil
+		})
+	return out, err
+}
+
+// MediaSettings are the Media page's choices (decision 0046), kept as one
+// UI setting.
+type MediaSettings struct {
+	// LibraryOff stops reading what the apps hold; LibraryMinutes is how often
+	// it is read otherwise.
+	LibraryOff     bool `json:"library_off"`
+	LibraryMinutes int  `json:"library_minutes"`
+	// SkipSections are Plex libraries left out of the comparison ("<app>/<key>").
+	SkipSections []string `json:"skip_sections"`
+	// Storage names the NAS areas (model.StorageArea keys) the user chose for
+	// a category: "movies", "tv", "downloads". A category left out is found
+	// automatically; an empty list means none.
+	Storage map[string][]string `json:"storage"`
+}
+
+// DefaultLibraryMinutes is how often libraries are read unless set otherwise.
+const DefaultLibraryMinutes = 15
+
+const settingMedia = "media"
+
+// MediaSettings returns the Media page's choices, with defaults filled in.
+func (s *Store) MediaSettings(ctx context.Context) (MediaSettings, error) {
+	var out MediaSettings
+	v, err := s.UISetting(ctx, settingMedia)
+	if err != nil {
+		return out, err
+	}
+	if v != "" {
+		if err := json.Unmarshal([]byte(v), &out); err != nil {
+			return out, fmt.Errorf("store: media settings: %w", err)
+		}
+	}
+	if out.LibraryMinutes <= 0 {
+		out.LibraryMinutes = DefaultLibraryMinutes
+	}
+	out.SkipSections = nonNilSlice(out.SkipSections)
+	if out.Storage == nil {
+		out.Storage = map[string][]string{}
+	}
+	return out, nil
+}
+
+// SetMediaSettings stores the Media page's choices.
+func (s *Store) SetMediaSettings(ctx context.Context, m MediaSettings) error {
+	return s.SetUISetting(ctx, settingMedia, js(m))
 }
 
 // MediaSource is a media app added in the UI. SealedKey is the encrypted
