@@ -4,6 +4,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
 > Keeps watch over your rack, and charts every port in it.
+> Join the telegram Chat if you have any issues Questions or suggestions https://t.me/+BjS_6yiBFb45Yjhh
 
 Self-hosted homelab discovery. Rackward reads your router, switches, access points, hypervisors and NAS
 through their own read-only APIs, draws the physical topology down to the switch port, records
