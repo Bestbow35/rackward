@@ -1,9 +1,10 @@
 // The order of the sidebar's tabs (decision 0044): saved as it is shown.
-import { groups, pageInfo, pages, type NavPage, type PageGroup, type PageInfo } from "./pages";
+import { fixedPage, groups, pageInfo, pages, type NavPage, type PageGroup, type PageInfo } from "./pages";
 
-/** The saved tabs in their order, without any this version no longer has. */
+/** The saved tabs in their order, without any this version no longer has, and
+ *  without the page that has its own place at the bottom. */
 export function knownTabs(list: string[]): NavPage[] {
-  return [...new Set(list)].filter((p) => pageInfo(p)) as NavPage[];
+  return [...new Set(list)].filter((p) => pageInfo(p) && p !== fixedPage) as NavPage[];
 }
 
 const usual = (p: NavPage) => pages.findIndex((x) => x.page === p);

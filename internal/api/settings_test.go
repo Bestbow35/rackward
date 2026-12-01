@@ -46,7 +46,7 @@ func TestUISettings(t *testing.T) {
 		t.Errorf("back to the default: %+v", s)
 	}
 	for _, bad := range []string{`{}`, `{"default_page":""}`, `{"default_page":"sources"}`, `{"nav":["nope"]}`,
-		`{"nav":["map","map"]}`, `{"nav":"map"}`, `{"other":1}`, `{"default_page":"home","nav":["x"]}`} {
+		`{"nav":["map","map"]}`, `{"nav":["account"]}`, `{"nav":"map"}`, `{"other":1}`, `{"default_page":"home","nav":["x"]}`} {
 		put(bad, 400)
 	}
 	// A refused request saves none of it.

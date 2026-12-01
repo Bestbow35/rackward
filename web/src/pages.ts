@@ -60,5 +60,10 @@ export function pageInfo(p: string): PageInfo | undefined {
   return pages.find((x) => x.page === p);
 }
 
-/** What the sidebar shows until someone chooses: the daily pages. */
-export const defaultNav: NavPage[] = ["home", "map", "racks", "services", "health", "backups", "updates", "alerts", "logs"];
+/** What the sidebar shows until someone chooses (decision 0049). */
+export const defaultNav: NavPage[] = [
+  "home", "map", "racks", "services", "backups", "power", "updates", "alerts", "logs", "media", "sources",
+];
+
+/** Always at the very bottom of the sidebar (with a login), so never one of its tabs. */
+export const fixedPage: NavPage = "account";

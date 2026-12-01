@@ -2,6 +2,7 @@ package alert
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -133,7 +134,12 @@ func recoveryMessage(in *store.Incident, g *Graph, base string, now time.Time) (
 	if end.IsZero() {
 		end = now
 	}
-	fmt.Fprintf(&b, "Back after %s.\n", end.Sub(started(in)).Round(time.Second))
+	removed := len(in.Roots) > 0 && !slices.ContainsFunc(in.Roots, func(k string) bool { return !g.removed(k) })
+	if removed {
+		b.WriteString("Removed from the inventory: there is nothing left to watch.\n")
+	} else {
+		fmt.Fprintf(&b, "Back after %s.\n", end.Sub(started(in)).Round(time.Second))
+	}
 	for _, n := range in.Notifications {
 		if n.Kind == store.NotifyProblem && n.State == store.NotifySent && n.Title != "DOWN: "+in.Title {
 			fmt.Fprintf(&b, "First reported as %q.\n", strings.TrimPrefix(n.Title, "DOWN: "))
@@ -143,6 +149,7 @@ func recoveryMessage(in *store.Incident, g *Graph, base string, now time.Time) (
 	switch names := affected(in, g); {
 	case in.Note != "":
 		b.WriteString(in.Note + "\n")
+	case removed:
 	case len(names) == 1:
 		fmt.Fprintf(&b, "The %s it affected is back too.\n", counted(in)[2:])
 	case len(names) > 1:

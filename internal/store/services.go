@@ -153,6 +153,12 @@ func (s *Store) SaveDiscovered(ctx context.Context, found []Discovered, now time
 	var added []int64
 	for _, f := range found {
 		var id, checkID int64
+		// The device may have been removed while it was being probed.
+		if there, err := exists(ctx, tx, `SELECT count(*) FROM device WHERE id = ?`, f.DeviceID); err != nil {
+			return nil, fmt.Errorf("store: find device: %w", err)
+		} else if !there {
+			continue
+		}
 		err := tx.QueryRowContext(ctx, `SELECT id, check_id FROM service WHERE device_id = ? AND port = ?
 			AND source <> 'manual'`, f.DeviceID, f.Port).Scan(&id, &checkID)
 		if errors.Is(err, sql.ErrNoRows) && f.Claim != "" {
@@ -407,6 +413,12 @@ func (s *Store) SaveCheckResults(ctx context.Context, outs []Outcome, events []m
 	}
 	hours := map[hourKey]bool{}
 	for _, o := range outs {
+		// The service may have been removed while its check ran.
+		if there, err := exists(ctx, tx, `SELECT count(*) FROM "check" WHERE id = ?`, o.CheckID); err != nil {
+			return nil, fmt.Errorf("store: check %d: %w", o.CheckID, err)
+		} else if !there {
+			continue
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO check_result (check_id, ts, ok, latency_ms, detail) VALUES (?, ?, ?, ?, ?)`,
 			o.CheckID, ts(o.TS), b2i(o.OK), o.LatencyMS, o.Detail); err != nil {
 			return nil, fmt.Errorf("store: check_result: %w", err)
@@ -423,7 +435,18 @@ func (s *Store) SaveCheckResults(ctx context.Context, outs []Outcome, events []m
 			return nil, err
 		}
 	}
-	saved, err := insertEvents(ctx, tx, events)
+	var live []model.Event // a removed service has nothing to report
+	for _, e := range events {
+		if e.ServiceID != "" {
+			if there, err := exists(ctx, tx, `SELECT count(*) FROM service WHERE id = ?`, e.ServiceID); err != nil {
+				return nil, fmt.Errorf("store: service %s: %w", e.ServiceID, err)
+			} else if !there {
+				continue
+			}
+		}
+		live = append(live, e)
+	}
+	saved, err := insertEvents(ctx, tx, live)
 	if err != nil {
 		return nil, err
 	}
@@ -431,6 +454,13 @@ func (s *Store) SaveCheckResults(ctx context.Context, outs []Outcome, events []m
 		return nil, fmt.Errorf("store: commit: %w", err)
 	}
 	return saved, nil
+}
+
+// exists runs a count query and says whether it found a row.
+func exists(ctx context.Context, tx *sql.Tx, query string, arg any) (bool, error) {
+	var n int
+	err := tx.QueryRowContext(ctx, query, arg).Scan(&n)
+	return n > 0, err
 }
 
 // rollupHour recomputes one check's rollup for the hour starting at h.

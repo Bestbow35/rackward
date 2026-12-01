@@ -7389,6 +7389,17 @@ button.sp-kind[aria-pressed="true"] {
 .sp-form h3 {
   margin-top: 0;
 }
+.sp-warnings {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+  max-height: 180px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.sp-cert {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
 .sp-guide {
   min-width: 0;
   padding: 14px 16px;

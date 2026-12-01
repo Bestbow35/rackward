@@ -2,10 +2,11 @@
 // reads, its last run, and setup: add one (fields from its kind), test it,
 // save, edit, turn off, remove. Secrets are sent once and never shown again.
 // Sources from config.yaml are listed read-only.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import {
   api,
   HttpError,
+  type CertificateCheck,
   type FieldProblem,
   type SourceCategory,
   type SourceGuide,
@@ -238,12 +239,13 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => (setD(draft), setTest(null), setProblems([]), setErr("")), [draft]);
+  const cert = useCertificate(draft, kind, setD);
   useEffect(() => {
     document.querySelector(".sp-setup")?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [draft]);
   const editing = d.editing !== undefined;
 
-  const input = () => {
+  const input = (insecure?: boolean) => {
     const secrets: Record<string, string> = {};
     for (const [k, v] of Object.entries(d.secrets)) if (v !== "") secrets[k] = v;
     const fields: Record<string, string | boolean> = {};
@@ -252,6 +254,9 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       const v = d.fields[f.name];
       if (v !== undefined && v !== "" && v !== false) fields[f.name] = v;
     }
+    // The certificate check may have set the box after this draw.
+    if (insecure === true) fields.insecure = true;
+    else if (insecure === false) delete fields.insecure;
     return { name: d.name.trim(), kind: d.kind, fields, secrets };
   };
   const problemFor = (name: string) => problems.find((p) => p.field === name)?.message;
@@ -260,7 +265,8 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     setErr("");
     setProblems([]);
     try {
-      const r = await api.testSource(input());
+      const box = await cert.settle(String(d.fields.url ?? ""));
+      const r = await api.testSource(input(box.insecure));
       setTest(r);
       setProblems(r.problems ?? []);
     } catch (e) {
@@ -275,8 +281,11 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     setErr("");
     setProblems([]);
     try {
-      if (editing) await api.editSource(d.editing!, input());
-      else await api.addSource(input());
+      const box = await cert.settle(String(d.fields.url ?? ""));
+      // Verification is never turned off unseen: show why first, save on the next press.
+      if (box.turnedOff) return;
+      if (editing) await api.editSource(d.editing!, input(box.insecure));
+      else await api.addSource(input(box.insecure));
       onSaved();
     } catch (x) {
       setErr(errText(x));
@@ -299,17 +308,28 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
         {kind.fields.map((f) => {
           const id = `f-${f.name}`;
           if (f.type === "bool") {
+            const tls = f.name === "insecure";
             return (
-              <label key={f.name} className="small ms-wide" htmlFor={id}>
-                <input
-                  id={id}
-                  type="checkbox"
-                  checked={d.fields[f.name] === true}
-                  onChange={(e) => setD({ ...d, fields: { ...d.fields, [f.name]: e.target.checked } })}
-                />{" "}
-                {f.label}
-                {f.help && <span className="muted"> · {f.help}</span>}
-              </label>
+              <div key={f.name} className="ms-wide">
+                <label className="small" htmlFor={id}>
+                  <input
+                    id={id}
+                    type="checkbox"
+                    checked={d.fields[f.name] === true}
+                    onChange={(e) => {
+                      if (tls) cert.chose();
+                      setD({ ...d, fields: { ...d.fields, [f.name]: e.target.checked } });
+                    }}
+                  />{" "}
+                  {f.label}
+                  {f.help && <span className="muted"> · {f.help}</span>}
+                </label>
+                {tls && (
+                  <p className={`small sp-cert ${cert.tone}`} role="status">
+                    {cert.checking ? "Checking the certificate…" : cert.message}
+                  </p>
+                )}
+              </div>
             );
           }
           const wide = f.name === "url" || f.name === "target" || f.secret;
@@ -344,7 +364,12 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
                   inputMode={f.type === "number" ? "numeric" : undefined}
                   value={String(d.fields[f.name] ?? "")}
                   placeholder={f.placeholder ?? (f.type === "number" && f.default !== undefined ? String(f.default) : undefined)}
-                  onChange={(e) => setD({ ...d, fields: { ...d.fields, [f.name]: e.target.value } })}
+                  onChange={(e) => {
+                    const fields = { ...d.fields, [f.name]: e.target.value };
+                    if (f.name === "url" && cert.moved(e.target.value)) delete fields.insecure;
+                    setD({ ...d, fields });
+                  }}
+                  onBlur={f.name === "url" ? (e) => void cert.settle(e.target.value) : undefined}
                 />
               )}
               {f.help && <span className="muted small">{f.help}</span>}
@@ -357,15 +382,26 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
         <p className="bad small">{problems.filter((p) => p.field === "").map((p) => p.message).join("; ")}</p>
       )}
       {test && test.ok && (
-        <p className="ok" role="status">
+        <div role="status">
+        <p className="ok">
           Read it in {(test.took_ms / 1000).toFixed(1)} s:{" "}
           {Object.entries(test.counts ?? {})
             .filter(([, n]) => n > 0)
             .map(([k, n]) => `${n} ${k.replace("_", " ")}`)
             .join(", ") || "nothing reported"}
           .
-          {test.warnings && test.warnings.length > 0 && <span className="muted"> {test.warnings.length} warnings.</span>}
         </p>
+        {test.warnings && test.warnings.length > 0 && (
+          <>
+            <p className="small warn-text">It works, with these warnings. The guide says what to change:</p>
+            <ul className="small sp-warnings">
+              {test.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        </div>
       )}
       {test && !test.ok && (
         <p className="bad" role="status">
@@ -393,6 +429,87 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
   );
 }
 
+interface Box {
+  /** What the checkbox is now to be; undefined = as it is drawn. */
+  insecure?: boolean;
+  /** This call's wait ended with verification being turned off. */
+  turnedOff: boolean;
+}
+
+/** Sets "Don't verify the TLS certificate" from what the address presents
+ *  (decision 0049): when the address is typed or changed, never over a tick
+ *  made by hand, and not for a saved source until its address changes. */
+function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateAction<Draft>>) {
+  const applies = kind.fields.some((f) => f.name === "insecure") && kind.fields.some((f) => f.name === "url");
+  const [result, setResult] = useState<CertificateCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  const state = useRef({ url: "", byHand: false, auto: false, pending: null as Promise<Box> | null });
+  useEffect(() => {
+    // A saved source's address counts as already checked.
+    const url = draft.editing === undefined ? "" : String(draft.fields.url ?? "").trim();
+    state.current = { url, byHand: false, auto: false, pending: null };
+    setResult(null);
+    setChecking(false);
+  }, [draft]);
+
+  const settle = (address: string): Promise<Box> => {
+    const url = address.trim();
+    const s = state.current;
+    if (!applies || url === "") return Promise.resolve({ turnedOff: false });
+    if (url === s.url) return s.pending ?? Promise.resolve({ turnedOff: false });
+    s.url = url;
+    setChecking(true);
+    const current = () => state.current === s && s.url === url; // not overtaken by another address
+    const pending = api.checkCertificate(url).then(
+      (r): Box => {
+        if (!current()) return { turnedOff: false };
+        s.pending = null;
+        setResult(r);
+        setChecking(false);
+        if (r.insecure === null || s.byHand) return { turnedOff: false };
+        const on = r.insecure;
+        s.auto = on;
+        setD((prev) => ({ ...prev, fields: { ...prev.fields, insecure: on } }));
+        return { insecure: on, turnedOff: on };
+      },
+      // The check is a help: when it fails, the box is left to the person.
+      (): Box => {
+        if (current()) {
+          s.pending = null;
+          s.url = "";
+          setChecking(false);
+        }
+        return { turnedOff: false };
+      },
+    );
+    s.pending = pending;
+    return pending;
+  };
+
+  return {
+    settle,
+    checking,
+    message: result?.message ?? (applies && draft.editing === undefined ? "Set for you once you've typed the address." : ""),
+    tone: checking || !result ? "muted" : result.state === "trusted" ? "ok" : result.state === "none" ? "muted" : "warn-text",
+    /** The box was clicked: it's theirs from now on. */
+    chose: () => {
+      state.current.byHand = true;
+    },
+    /** The address is being changed. True = the box was set for the old one: clear it. */
+    moved: (address: string) => {
+      const s = state.current;
+      if (address.trim() === s.url) return false;
+      setResult(null);
+      setChecking(false);
+      const clear = s.auto && !s.byHand;
+      s.url = "";
+      s.pending = null;
+      s.auto = false;
+      return clear;
+    },
+  };
+}
+
 /** The step-by-step guide beside the form (decision 0027). */
 function GuidePanel({ kind, guide }: { kind: SourceKind; guide: SourceGuide }) {
   return (
@@ -416,6 +533,20 @@ function GuidePanel({ kind, guide }: { kind: SourceKind; guide: SourceGuide }) {
           </li>
         ))}
       </ol>
+      {guide.more?.map((m) => (
+        <Fragment key={m.title}>
+          <h5>{m.title}</h5>
+          {m.intro && <p className="small">{m.intro}</p>}
+          <ol className="sp-steps small">
+            {m.steps.map((st, i) => (
+              <li key={i}>
+                {st.text}
+                {st.code && <CodeBlock code={st.code} />}
+              </li>
+            ))}
+          </ol>
+        </Fragment>
+      ))}
       {guide.check && (
         <>
           <h5>Read-only?</h5>

@@ -131,8 +131,8 @@ func (c *Config) validateCollectors(v *validator) {
 		names[name] = path
 	}
 
-	checkHTTP := func(path string, cm Common) {
-		checkName(path, cm.Name)
+	// checkURL is checkHTTP for an entry whose name is already checked.
+	checkURL := func(path string, cm Common) {
 		if !cm.Enabled {
 			return
 		}
@@ -150,6 +150,10 @@ func (c *Config) validateCollectors(v *validator) {
 		if cm.Insecure {
 			v.warn(path+".insecure", "TLS certificate verification is disabled")
 		}
+	}
+	checkHTTP := func(path string, cm Common) {
+		checkName(path, cm.Name)
+		checkURL(path, cm)
 	}
 
 	for i, x := range c.Collectors.UniFi {
@@ -326,7 +330,7 @@ func (c *Config) validateCollectors(v *validator) {
 				v.bad(p+".url", "a file URL needs an absolute path: file:///var/lib/backup/status.json, got %q", x.URL)
 			}
 		case u.Scheme == "http" || u.Scheme == "https":
-			checkHTTP(p, x.Common)
+			checkURL(p, x.Common)
 		default:
 			v.bad(p+".url", "must be http(s)://… or file:///path, got %q", x.URL)
 		}

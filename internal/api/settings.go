@@ -22,8 +22,9 @@ var startPages = []string{"home", "map", "racks", "floors", "domains", "ipam", "
 	"notes", "recovery", "assets"}
 
 // navPages can be pinned to the sidebar: the start pages, plus the tools and
-// setup pages.
-var navPages = append(slices.Clone(startPages), "labels", "showcase", "start", "sources", "account")
+// setup pages. Account isn't one: it has a fixed place at the bottom of the
+// sidebar (decision 0049), so a list saved with it is read without it.
+var navPages = append(slices.Clone(startPages), "labels", "showcase", "start", "sources")
 
 // UISettings is GET /api/settings.
 type UISettings struct {

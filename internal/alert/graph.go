@@ -594,6 +594,18 @@ func (g *Graph) Root(key string) Finding {
 // Healthy: key is not down any more.
 func (g *Graph) Healthy(key string) bool { return !g.Check(key).Down }
 
+// removed: key is a device or service that no longer exists (it counts as
+// healthy, but it isn't "back").
+func (g *Graph) removed(key string) bool {
+	switch {
+	case isService(key):
+		return g.svc[serviceOf(key)] == nil
+	case isDevice(key):
+		return g.dev[deviceOf(key)] == nil
+	}
+	return false
+}
+
 // GroupOf is the device problems with key are grouped under when several
 // show up together: a service's device, a guest's host. "" = none.
 func (g *Graph) GroupOf(key string) string {

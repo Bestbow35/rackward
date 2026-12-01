@@ -130,6 +130,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if err != nil {
 		return nil, err
 	}
+	if st.Removed, err = s.loadRemovedMACs(ctx); err != nil {
+		return nil, err
+	}
 	err = s.each(ctx, "addresses", `SELECT device_id, interface, ip, prefix_len, vlan, source FROM address ORDER BY id`,
 		func(rows *sql.Rows) error {
 			var a model.Address
@@ -446,9 +449,12 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 			return nil, fmt.Errorf("store: device %s: %w", d.ID, err)
 		}
 	}
-	// Discovery never deletes devices (gone ones keep their history), but a
-	// device dropped from the state on purpose is removed.
-	if err := deleteMissing(ctx, tx, "device", known); err != nil {
+	// Gone devices stay in the state (and keep their history); one dropped from
+	// it on purpose, a deleted Proxmox guest (decision 0048), is removed.
+	if err := dropDevices(ctx, tx, known); err != nil {
+		return nil, err
+	}
+	if err := saveRemovedMACs(ctx, tx, next.Removed); err != nil {
 		return nil, err
 	}
 

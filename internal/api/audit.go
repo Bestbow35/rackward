@@ -78,6 +78,7 @@ var auditActions = map[string]auditAction{
 	"PUT /api/sources/{name}":                {model.LogConfig, "Changed source {name}"},
 	"DELETE /api/sources/{name}":             {model.LogConfig, "Removed source {name}"},
 	"POST /api/sources/test":                 {model.LogTask, "Tested a source"},
+	"POST /api/sources/certificate":          {}, // only looks at the certificate an address presents
 	"PUT /api/home/tiles/{key}":              {model.LogConfig, "Changed start page tile {key}"},
 	"DELETE /api/home/tiles/{key}":           {model.LogConfig, "Reset start page tile {key}"},
 	"POST /api/home/links":                   {model.LogConfig, "Added a link to the start page"},

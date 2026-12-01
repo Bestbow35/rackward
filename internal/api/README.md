@@ -70,7 +70,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `health_badge`; `/api/topology` nodes carry `health` (worst status + counts). Live: the `cycle` message.
 - Sources (decision 0015, `sources.go`): `GET /api/sources` (every source + last run + addable kinds with their
   fields; secrets only as "set"), `POST /api/sources`, `PUT|DELETE /api/sources/{name}` (config sources: 409),
-  `POST /api/sources/test` (one collection; one at a time). `/api/collectors` lists the live catalog.
+  `POST /api/sources/test` (one collection; one at a time), `POST /api/sources/certificate {url}` (a TLS handshake:
+  whether the address needs `insecure`, decision 0049). `/api/collectors` lists the live catalog.
   Targets: `PUT|DELETE /api/alerts/targets/{name}` (`{"url"}`, sealed, never returned; DELETE 409 while an app
   rule sends there); `POST /api/alerts/test` also takes `{"url"}` to test before saving. `GET /api/sources` adds
   `categories`, and each kind its `category`, `adds` and step-by-step `guide` (decision 0027).

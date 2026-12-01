@@ -31,6 +31,11 @@ func TestEveryKindHasAGuide(t *testing.T) {
 		case len(g.Guide.Needs) == 0 || len(g.Guide.Steps) < 2 || g.Guide.Doc == "":
 			t.Errorf("%s: a guide needs Needs, at least 2 Steps and a Doc section", kind)
 		}
+		for _, m := range g.Guide.More {
+			if m.Title == "" || len(m.Steps) == 0 || slices.ContainsFunc(m.Steps, func(s GuideStep) bool { return s.Text == "" }) {
+				t.Errorf("%s: a further section needs a title and steps with text", kind)
+			}
+		}
 		for i, s := range g.Guide.Steps {
 			if s.Text == "" {
 				t.Errorf("%s: step %d has no text", kind, i+1)

@@ -6,6 +6,36 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.3.0 — 2026-12-01
+
+**Upgrading:** the database is copied, then upgraded (`rackward rollback` goes back). VMs and containers already
+deleted in Proxmox are removed from Rackward in the first scans after the upgrade, with their services and check
+history.
+
+**If you run a Docker socket proxy for Rackward and limited it with `ufw`, as the old guide said: it is open to your
+whole network.** Docker's published ports bypass `ufw`. Add the `DOCKER-USER` rule from the new guide (*Sources →
+Docker host*, or the setup guide §8).
+
+- Adding a source, **Rackward checks the certificate and sets "Don't verify the TLS certificate" for you**: ticked for
+  a self-signed one, left off for a trusted one. A trusted certificate with the wrong name or past its date stays
+  verified, with what to fix. Your own tick is never changed.
+- **Every source's setup guide was gone through**: the port Rackward needs, missing steps, and what the usual errors
+  mean. The Docker, UniFi and NUT steps are corrected.
+- The Proxmox guide now says how to get **every VM and container showing up fully**: the QEMU guest agent per
+  operating system, how to check it, and the rest.
+- **A source's Test says more**: it lists its warnings, such as a missing permission (it only counted them), and
+  counts routes, DNS records, leases, backups and power readings, so a working source no longer says "nothing
+  reported".
+- **A new sidebar**: Home, Map, Racks, Services, Backups, Power, Updates, Alerts, Logs, Media and Sources, with
+  Account always at the very bottom. Health is under *Settings*. A sidebar you arranged keeps its tabs.
+- Fixed: **a VM or container deleted in Proxmox stayed in the app**, sometimes with its services shown as down. It's
+  now removed after two scans, with its services, their check history and the containers inside it. Events, notes and
+  asset records stay. If an old guest's services moved to a new guest that got the same ID, remove them once under
+  *Services*.
+- Fixed: **a backup status file with an `http://` or `https://` address couldn't be added**, in the app or in
+  `config.yaml` ("duplicate collector name").
+- Fixed: a container running in a VM or LXC could be listed without that host.
+
 ## v1.2.1 — 2026-11-30
 
 **Upgrading:** no database change. In a Proxmox container, if the installer command says `curl: command not found`, run

@@ -3,7 +3,7 @@
 // the arrows shown while rearranging.
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon } from "./Icons";
-import { pageInfo, type NavPage, type PageInfo } from "./pages";
+import { fixedPage, pageInfo, type NavPage, type PageInfo } from "./pages";
 import { href, type Route } from "./route";
 import { layoutTabs, usualOrder } from "./sidebar";
 import { useUI } from "./uiSettings";
@@ -14,22 +14,20 @@ interface Drop {
   after: boolean;
 }
 
-export function SideTabs({ current, slim, arranging, setup, account }: {
+export function SideTabs({ current, slim, arranging, setup }: {
   /** The tab to light up. */
   current: string;
   slim: boolean;
   arranging: boolean;
   /** Setup steps done, while some are left: Get started then stays on top. */
   setup: { done: number; total: number } | null;
-  /** There is a login, so there is an Account page. */
-  account: boolean;
 }) {
   const ui = useUI();
   const [drop, setDrop] = useState<Drop | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
 
-  const listed = (p: PageInfo) => (p.page !== "account" || account) && !(setup && p.page === "start");
+  const listed = (p: PageInfo) => p.page !== fixedPage && !(setup && p.page === "start");
   const tabs = ui.pinned.map((p) => pageInfo(p)!).filter(listed);
   // The page being looked at shows too when it isn't pinned, so the sidebar always says where you are.
   const open = pageInfo(current);

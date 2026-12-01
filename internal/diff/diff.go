@@ -11,6 +11,9 @@
 //     not count as missing.
 //   - Status changes reported by a source (VM stopped, AP offline) are events
 //     right away: the source said so explicitly.
+//   - A Proxmox VM or container its Proxmox source no longer lists is removed
+//     (device_removed) after GoneAfter cycles, or at once when another guest
+//     has taken its ID (deleted.go, decision 0048).
 //   - Fields listed in ManualFields are never overwritten; manual devices and
 //     links are never aged out by discovery.
 //   - An observed-only view (a controller's client entry) never overwrites a
@@ -71,6 +74,8 @@ type State struct {
 	// Services are collectors' port hints (M5), DeviceID = stable ID. Kept like
 	// addresses: replaced for devices this cycle fully reports.
 	Services []model.Service
+	// Removed are deleted guests' MACs (decision 0048).
+	Removed []RemovedMAC
 	// Health is every device's disks, pools, storage and backups (M7).
 	Health []HealthItem
 	// Routes are reverse proxies' and tunnels' names (M11), DeviceID = stable
@@ -139,8 +144,10 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 	}
 	d := &differ{o: o, prev: prev, res: res, mapping: map[string]string{}, claimed: map[string]bool{},
 		next: map[string]*Device{}, full: map[string]bool{}}
-	d.devices()
+	before := prev.Removed
+	d.devices() // may drop deleted guests' rows from d.prev
 	next := &State{}
+	d.remember(next, before)
 	d.interfaces(next)
 	d.links(next)
 	d.health(next)
@@ -184,6 +191,8 @@ type differ struct {
 	full    map[string]bool // stable IDs updated from a self-reported record (interfaces replaced)
 	strong  map[string]bool // stable IDs with an LLDP/LACP link (not transient)
 	events  []model.Event
+	// removedMACs: of the guests deleted this cycle.
+	removedMACs []RemovedMAC
 }
 
 func (d *differ) emit(e model.Event) {
@@ -226,17 +235,19 @@ func (d *differ) devices() {
 	}
 
 	// Hosts before guests: a guest is matched through its host's stable ID.
+	// A host can be a guest itself (the VM that containers run in).
 	order := make([]*model.Device, 0, len(d.res.Devices))
 	for i := range d.res.Devices {
-		if !d.res.Devices[i].IsGuest() {
-			order = append(order, &d.res.Devices[i])
-		}
+		order = append(order, &d.res.Devices[i])
 	}
-	for i := range d.res.Devices {
-		if d.res.Devices[i].IsGuest() {
-			order = append(order, &d.res.Devices[i])
+	depth := func(c *model.Device) int {
+		n := 0
+		for ; c != nil && c.IsGuest() && n < 5; c = d.res.Device(c.ParentID) {
+			n++
 		}
+		return n
 	}
+	slices.SortStableFunc(order, func(a, b *model.Device) int { return depth(a) - depth(b) })
 
 	type decision struct {
 		c      *model.Device
@@ -244,6 +255,8 @@ func (d *differ) devices() {
 		parent string
 	}
 	var plan []decision
+	listers := d.listers()
+	replaced := map[string]bool{} // a different guest now has this one's ID
 	for _, c := range order {
 		parent := ""
 		if c.ParentID != "" {
@@ -252,6 +265,10 @@ func (d *differ) devices() {
 		compatible := func(id string) bool {
 			p := byID[id]
 			if p == nil || d.claimed[id] {
+				return false
+			}
+			if !c.Observed && hypervisorGuest(p, listers) && otherGuest(p, c) {
+				replaced[id] = true
 				return false
 			}
 			return c.Observed || p.IsGuest() == c.IsGuest()
@@ -274,6 +291,9 @@ func (d *differ) devices() {
 			try(byMAC[m])
 		}
 		id := match
+		if id == "" && d.forgotten(c) {
+			continue // a deleted guest an ARP table or client list still names
+		}
 		if id == "" {
 			id = d.newID(c, parent)
 			d.next[id] = nil // reserve
@@ -282,7 +302,22 @@ func (d *differ) devices() {
 		plan = append(plan, decision{c, match, parent})
 	}
 	d.computeStrong() // needs the full mapping
+	listed := map[string]bool{}
 	for _, x := range plan {
+		if x.match != "" && !x.c.Observed && x.c.IsGuest() {
+			listed[x.match] = true
+		}
+	}
+	gone := map[string]bool{} // guests their hypervisor no longer lists
+	for i := range d.prev.Devices {
+		if p := &d.prev.Devices[i]; !listed[p.ID] && hypervisorGuest(p, listers) {
+			gone[p.ID] = true
+		}
+	}
+	for _, x := range plan {
+		if gone[x.match] {
+			continue // only another source's view of it: unlisted decides
+		}
 		if x.match == "" {
 			d.add(x.c, x.parent)
 		} else {
@@ -293,7 +328,7 @@ func (d *differ) devices() {
 	// Not seen this cycle.
 	for i := range d.prev.Devices {
 		p := d.prev.Devices[i]
-		if d.claimed[p.ID] {
+		if d.claimed[p.ID] || gone[p.ID] {
 			continue
 		}
 		n := p
@@ -310,6 +345,7 @@ func (d *differ) devices() {
 		}
 		d.next[p.ID] = &n
 	}
+	d.unlisted(gone, replaced)
 }
 
 func (d *differ) add(c *model.Device, parent string) {
@@ -406,6 +442,11 @@ func (d *differ) newID(c *model.Device, parent string) string {
 		basis = "sn:" + serialKey(c.Serial)
 	case c.IsGuest() && parent != "":
 		basis = "guest:" + guestKey(parent, c.GuestKind, c.GuestID)
+		if isProxmoxGuest(c) && len(c.MACs) > 0 {
+			// The next guest to get this ID is another device: it must not
+			// inherit this one's notes (decision 0048).
+			basis += "/" + slices.Min(c.MACs)
+		}
 	case len(c.MACs) > 0:
 		basis = "mac:" + slices.Min(c.MACs)
 	}
@@ -638,7 +679,7 @@ func (d *differ) links(next *State) {
 	for _, l := range d.res.Links {
 		a, okA := d.mapping[l.A.DeviceID]
 		b, okB := d.mapping[l.B.DeviceID]
-		if !okA || !okB {
+		if !okA || !okB || d.next[a] == nil || d.next[b] == nil {
 			continue
 		}
 		l.A.DeviceID, l.B.DeviceID = a, b
@@ -816,13 +857,13 @@ func (d *differ) suggestions() []correlate.Suggestion {
 	var out []correlate.Suggestion
 	for _, sg := range d.res.Suggestions {
 		id, ok := d.mapping[sg.DeviceID]
-		if !ok {
+		if !ok || d.next[id] == nil {
 			continue
 		}
 		sg.DeviceID = id
 		var devs []string
 		for _, x := range sg.Devices {
-			if m, ok := d.mapping[x]; ok {
+			if m, ok := d.mapping[x]; ok && d.next[m] != nil {
 				devs = append(devs, m)
 			}
 		}

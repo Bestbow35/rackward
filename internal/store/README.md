@@ -5,8 +5,10 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 `00005` services + check state, `00006` alerts, `00007` media + `event.subject`, `00008`/`00009` UI sources, `00010` health tracking).
 
 - Only this package writes the DB. `SaveCycle` writes one cycle in **one transaction**: devices,
-  interfaces, addresses, links (upserts; rows no longer in the state are removed, but discovery
-  never removes devices), events and collector runs. `LoadState` reads it back for the next diff.
+  interfaces, addresses, links (upserts; rows no longer in the state are removed), events and collector runs.
+  The state keeps gone devices; it drops only deleted Proxmox guests (decision 0048), whose checks and start page
+  entries go too (`removed.go`; config services stay, without a device) and whose MACs are kept in `removed_mac`
+  (migration `00038`). Check results and finds for a service or device removed meanwhile are ignored. `LoadState` reads it back for the next diff.
 - Upserts never overwrite columns listed in a row's `manual_fields`, enforced in SQL. Only
   `SetManualFields` changes the list. Every row carries `source`.
 - `updated_at` changes only when content changes (not on every cycle's `last_seen`).

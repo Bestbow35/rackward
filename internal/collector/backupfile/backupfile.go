@@ -289,7 +289,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		info.Kind = "status"
 		err = parseStatus(&info, b)
 	default:
-		err = errors.New("not a restic, Borg or Rackward status file (see setup guide §7c)")
+		err = errors.New("not a restic, Borg or Rackward status file (see setup guide §14d)")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("backup status: %w", err)

@@ -69,10 +69,12 @@ var specs = []KindSpec{
 			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.1"},
 			{Name: "flavor", Label: "Type", Type: "select", Options: []string{"unifi-os", "controller"}, Default: "unifi-os",
 				Help: "unifi-os: a UniFi OS console; controller: a self-hosted Network application (usually :8443)."},
-			{Name: "site", Label: "Site", Type: "text", Default: "default"},
+			{Name: "site", Label: "Site", Type: "text", Default: "default",
+				Help: "default, or the site's code from the browser's address bar."},
 			{Name: "username", Label: "Username", Type: "text", Help: "A local View Only account, MFA off."},
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
-			{Name: "api_key", Label: "API key (instead of username + password)", Type: "password", Secret: true},
+			{Name: "api_key", Label: "API key (instead of username + password)", Type: "password", Secret: true,
+				Help: "Leave empty: the username and password are the tested way."},
 			insecureField,
 		}},
 	{Kind: "proxmox", Label: "Proxmox VE",
@@ -242,7 +244,8 @@ var specs = []KindSpec{
 	{Kind: "truenas", Label: "TrueNAS",
 		Help: "TrueNAS 25.04 or newer over its JSON-RPC API, with an API key of a Read-only Administrator user (setup guide §6).",
 		Fields: []Field{
-			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.20"},
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.20",
+				Help: "Use https://: TrueNAS revokes a key sent over http."},
 			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true},
 			insecureField,
 		}},
@@ -293,8 +296,34 @@ func Kinds() []KindSpec {
 		if _, ok := spec(s.Kind); ok {
 			g := guides[s.Kind]
 			s.Category, s.Adds, s.Guide = g.Category, g.Adds, g.Guide
+			s.Guide.Tips = append(slices.Clone(g.Guide.Tips), addressTips(s.Kind, s.Fields)...)
 			out = append(out, s)
 		}
+	}
+	return out
+}
+
+// addressTips are what a Test can say about any source reached at a web
+// address, whatever answers there.
+func addressTips(kind string, fields []Field) []string {
+	has := func(name string) bool {
+		return slices.ContainsFunc(fields, func(f Field) bool { return f.Name == name })
+	}
+	if !has("url") {
+		return nil
+	}
+	var out []string
+	if kind != "backup_status" { // its address is a file's, path and all
+		out = append(out, "Write the address like the example in the field, without anything the browser shows after the port.")
+	}
+	out = append(out,
+		"\"connection refused\": nothing listens on that port, or the device only allows other addresses.",
+		"\"deadline exceeded\" or \"i/o timeout\": wrong address, or a firewall between the Rackward host and it.",
+		"\"no such host\": the Rackward host can't resolve the name. Use the IP address.",
+		"\"server gave HTTP response to HTTPS client\": the address should start with http://.",
+		"\"HTTP 301\" or \"HTTP 302\": it redirects, which Rackward doesn't follow. Use the address you're sent to (often https://).")
+	if has("insecure") {
+		out = append(out, "\"x509\" or \"certificate\": it can't be verified. See the note under \"Don't verify the TLS certificate\".")
 	}
 	return out
 }
@@ -825,6 +854,15 @@ func (c *Catalog) Test(ctx context.Context, in Input) TestResult {
 	s := res.Snapshot
 	out.OK, out.Warnings = true, s.Warnings
 	out.Counts = map[string]int{"devices": len(s.Devices), "ports": len(s.Interfaces), "neighbors": len(s.Neighbors),
-		"mac_table": len(s.FDB), "guests": len(s.Guests), "addresses": len(s.Addresses)}
+		"mac_table": len(s.FDB), "guests": len(s.Guests), "addresses": len(s.Addresses),
+		"routes": len(s.Routes), "power_readings": len(s.Power)}
+	for _, d := range s.DNS {
+		out.Counts["dns_records"] += len(d.Records)
+		out.Counts["dhcp_leases"] += len(d.Leases)
+	}
+	for _, b := range s.Backups {
+		out.Counts["backup_jobs"] += len(b.Jobs)
+		out.Counts["backup_copies"] += len(b.Copies)
+	}
 	return out
 }

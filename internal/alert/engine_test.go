@@ -816,3 +816,13 @@ func TestRulesAddedInTheApp(t *testing.T) {
 		t.Errorf("remove the target after its rule: %v", err)
 	}
 }
+
+// A removed device resolves its incident without claiming it came back.
+func TestRecoveryMessageForARemovedDevice(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	in := &store.Incident{Title: "db-01 stopped", Roots: []string{DeviceKey("dev_gone")}, OpenedAt: now, ClearedAt: now}
+	_, body := recoveryMessage(in, NewGraph(&diff.State{}, nil, nil, now), "", now)
+	if !strings.Contains(body, "Removed from the inventory") || strings.Contains(body, "Back after") {
+		t.Errorf("body = %q", body)
+	}
+}

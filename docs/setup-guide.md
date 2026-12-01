@@ -251,7 +251,9 @@ VM.GuestAgent.Audit`. Anything like `VM.PowerMgmt` or `Sys.Modify` means the wro
 ### Config
 
 **In the app (easiest):** Sources → **Proxmox VE** → fill in the same values, **Test**, **Save**. The secret is stored
-encrypted and the source is read on the next scan, with no restart. **Or** in `config.yaml`:
+encrypted and the source is read on the next scan, with no restart. For every source with an `https://` address, the
+form reads its certificate and sets *Don't verify the TLS certificate*: on for a self-signed one, off for a trusted one
+(a trusted certificate with the wrong name or past its date stays verified, and the form says why). **Or** in `config.yaml`:
 ```yaml
 collectors:
   proxmox:
@@ -264,7 +266,39 @@ collectors:
 ```
 One entry covers a whole cluster.
 
+### So every VM and container shows up fully
+Every guest is listed from the first scan. Its **address**, and so its web apps and checks (§11), needs the guest
+running and its address known. **Containers** report theirs by themselves. **VMs** need the QEMU guest agent
+(the same steps are in the app, in the Proxmox source's guide):
+
+| Guest | Inside the VM |
+|---|---|
+| Debian / Ubuntu | `apt update && apt install -y qemu-guest-agent` |
+| Fedora / Rocky / Alma | `dnf install -y qemu-guest-agent` |
+| Alpine | `apk add qemu-guest-agent && rc-update add qemu-guest-agent && rc-service qemu-guest-agent start` |
+| OpenWrt | `opkg update && opkg install qemu-ga` (24.10 and older) or `apk update && apk add qemu-ga` |
+| Windows | `virtio-win-guest-tools.exe` from the VirtIO driver ISO |
+| OPNsense | *System → Firmware → Plugins → os-qemu-guest-agent* |
+| Home Assistant OS | built in |
+
+1. Install it, then turn on the VM's *Options → QEMU Guest Agent* (or `qm set <vmid> --agent enabled=1`).
+2. **Shut the VM down and start it** from Proxmox. A reboot from inside isn't enough.
+3. Check, in the Proxmox shell:
+```sh
+for id in $(qm list | awk 'NR>1 && $3=="running" {print $1}'); do
+  if qm agent "$id" ping >/dev/null 2>&1; then echo "VM $id: agent answers"; else echo "VM $id: no answer"; fi
+done
+```
+
+Also: the Rackward host must reach the guests (for a network behind a router VM, add a route to it and let the
+Rackward host through that router's firewall); a URL with a port in a guest's *Notes* adds that port to discovery;
+logs from inside guests are in §14a; `lldpd` on each Proxmox host (§7) puts the host on its switch port.
+
 ### Notes
+- **Deleted guests:** a VM or container that Proxmox no longer lists is removed from Rackward after two scans, with its
+  services and their check history; events, notes and asset records stay. A failed read removes nothing, and neither
+  does an answer with no guests at all (a token that lost its permission): those are only marked *gone*. A token
+  limited to some guests removes the ones it can no longer see.
 - **Guest IPs** (M5): containers report theirs through `/lxc/<vmid>/interfaces` (`VM.Audit`).
   VMs need the **QEMU guest agent** running inside them and the VM's *Options → QEMU Guest Agent*
   on. Reading it is in PVEAuditor on **PVE 9** (`VM.GuestAgent.Audit`); on **PVE 8** it needs
@@ -524,8 +558,8 @@ curl -s -o /dev/null -w '%{http_code}\n' --digest -u 'admin:' http://10.0.0.2/li
 ```
 In the web UI, **System** tab:
 - set a strong password, then copy it to `RACKWARD_SWOS_PASSWORD`
-- **Allow From**: restrict to the Rackward host and your admin workstation. Plain HTTP is
-  the only option, so this is the main protection.
+- **Allow From**: one address or network that holds both the Rackward host and your admin workstation (leave
+  yours out and you lock yourself out). Plain HTTP is the only option, so this is the main protection.
 
 ### Verify
 ```sh
@@ -757,7 +791,9 @@ the ARP table, DHCP leases, port forwards, WireGuard peers (as configured: the p
 and OpenVPN servers with their clients.
 
 ### Create read-only access
-1. Install the package from its GitHub releases (`pkg-static add <release URL for your version>`), then *System ›
+1. Install the package from its [GitHub releases](https://github.com/pfrest/pfSense-pkg-RESTAPI/releases)
+   (`pkg-static add <release URL for your version>`; **install it again after every pfSense upgrade**, which removes
+   it), then *System ›
    REST API › Settings*: enabled, authentication methods include **API Key**.
 2. *System › User Manager › Add*: `rackward`, a long random password. Privileges, only these `-get` ones:
    `api-v2-system-version-get`, `api-v2-system-hostname-get`, `api-v2-status-interfaces-get`,
@@ -824,7 +860,8 @@ curl -s -X POST http://10.0.0.5/api/auth -d '{"password":"<app password>"}'    #
 
 ### AdGuard Home
 AdGuard Home has no read-only user. Use its login, or add a second user to `users:` in `AdGuardHome.yaml` (a bcrypt
-password: `htpasswd -B -n -b rackward '<password>'`) and restart it. Rackward sends GET requests only (every change
+password: `htpasswd -B -n -b rackward '<password>'`). Stop AdGuard Home before editing (it overwrites the file
+while running), then start it. Rackward sends GET requests only (every change
 in AdGuard's API is a POST): `/control/status`, `/control/dns_info`, `/control/rewrite/list`, `/control/dhcp/status`,
 `/control/clients`. If its web UI answers but its DNS server isn't running, the server shows *degraded*.
 ```sh
@@ -832,7 +869,8 @@ curl -s -u rackward:'<password>' http://10.0.0.6:3000/control/status
 ```
 
 ### Technitium DNS Server
-1. *Administration › Groups › Add* `rackward`: permission **View** only, on Dashboard, Zones, Settings, DHCP Server.
+1. *Administration › Groups › Add* `rackward`, then *Administration › Permissions*: give it **View** only on
+   Dashboard, Zones, Settings and DHCP Server. Zones also have their own permissions: View there too.
 2. *Administration › Users › Add* `rackward` (a long random password), member of that group only.
 3. *Administration › Sessions › Create Token* for `rackward`; copy it (shown once) to `RACKWARD_TECHNITIUM_TOKEN`.
 
@@ -902,6 +940,8 @@ temperature alerts.
 ### Create read-only access
 *Credentials → Users → Add*: username `rackward`, role **Read-only Administrator**, no shell.
 Then *API Keys → Add*, bound to `rackward`. Copy the key to `RACKWARD_TRUENAS_API_KEY`.
+
+> ⚠️ Only ever use the key over **https**. TrueNAS revokes an API key sent over plain http.
 
 ### Verify
 TrueNAS 25.x serves its API as **JSON-RPC over WebSocket**. **Don't test with the old REST
@@ -1187,8 +1227,23 @@ services:
     ports: ["10.0.0.30:2375:2375"]     # the host's LAN address only
     restart: unless-stopped
 ```
-Allow only the Rackward host to that port (`sudo ufw allow from <rackward-ip> to any port 2375 proto tcp`, or
-your firewall's equivalent). **Podman:** run its Docker-compatible service (`systemctl --user enable --now
+Allow only the Rackward host to that port. **`ufw` can't do this: Docker's published ports bypass it.** Put the
+rule in Docker's `DOCKER-USER` chain, kept across reboots by a small service (on the Docker host, as root):
+```sh
+cat > /etc/systemd/system/rackward-proxy-firewall.service <<'EOF'
+[Unit]
+Description=Only Rackward may reach the Docker socket proxy
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 2375 --ctdir ORIGINAL ! -s <rackward-ip> -j DROP
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload && systemctl enable --now rackward-proxy-firewall
+```
+Check from a third computer that port 2375 times out. **Podman:** run its Docker-compatible service (`systemctl --user enable --now
 podman.socket`) and point the same proxy at that socket.
 
 Docker on the **Rackward host itself**: `unix:///var/run/docker.sock` works, but Rackward's user must then be in the
@@ -1442,7 +1497,8 @@ links by hand. *Make this my start page* opens Rackward on Home instead of the m
 browser; the map, racks and the other pages that show the lab have the same button. Your changes are stored on the
 server and never overwritten by a scan. Press `/` to search and Enter to open the first match.
 
-**The sidebar** shows the daily pages. **Settings** (at the bottom of it) lists every page: tick *In sidebar* to
+**The sidebar** starts with Home, Map, Racks, Services, Backups, Power, Updates, Alerts, Logs, Media and Sources;
+**Account** is always at the very bottom. **Settings** lists every page: tick *In sidebar* to
 keep one on the main menu. Drag the tabs to change their order, or press *Rearrange tabs* (on a phone: then drag a
 tab by its grip, or use its arrows). Settings also has the theme and **Export the port map** (a PDF, or CSV spreadsheets with
 a row per port or per cable), which the map, Racks, Models and each device's page offer too.
@@ -1470,7 +1526,7 @@ Instead add a **read-only window** to your Caddyfile: a site on another port tha
 `GET /config…` to the admin API, behind a password.
 ```
 :2020 {
-	basicauth {
+	basic_auth {          # Caddy older than 2.8: basicauth
 		rackward <output of: caddy hash-password --plaintext 'a-password'>
 	}
 	@read {
@@ -2238,6 +2294,9 @@ TrueNAS (*System → Services → UPS*), Synology (*Control Panel → Hardware &
 Unraid (*Settings → UPS Settings*, NUT plugin) and OPNsense (*Services → UPS*) run NUT for a UPS on USB. On Debian or
 Proxmox: `apt install nut`, then set the UPS up in `/etc/nut/ups.conf` as NUT's docs say.
 
+On Debian and Proxmox, also set `MODE=netserver` in `/etc/nut/nut.conf` (without it the server doesn't start). A USB
+UPS usually needs only this in `/etc/nut/ups.conf`: a `[ups]` section with `driver = usbhid-ups` and `port = auto`.
+
 1. Let upsd answer on the network: in `/etc/nut/upsd.conf` `LISTEN 0.0.0.0 3493` (TrueNAS / Synology: the
    *network UPS server* switch, with the Rackward host allowed), then `systemctl restart nut-server`.
 2. Check from the Rackward host: `upsc -l <nut-host>`, then `upsc <ups>@<nut-host>`.
@@ -2270,7 +2329,7 @@ Rackward's source. Rackward never switches the relay.
    ```
    iLO: *Administration → User Administration → New*, only **Login** ticked. Supermicro: a user with privilege *User*.
 2. Check: `curl -sk -u rackward:'<password>' https://<controller-ip>/redfish/v1/Systems`.
-3. Add a **Server controller (Redfish)** source → **Test** → Save. Tick *Don't verify the TLS certificate* for the
+3. Add a **Server controller (Redfish)** source → **Test** → Save. Rackward ticks *Don't verify the TLS certificate* for the
    controller's self-signed one.
 
 Rackward reads `/redfish/v1` with GET and basic auth (no session): systems (power state, NICs), every chassis's

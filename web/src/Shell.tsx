@@ -132,7 +132,6 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
             slim={slim}
             arranging={arranging}
             setup={unfinished ? progress : null}
-            account={session.mode === "password"}
           />
 
           <div className="side-foot">
@@ -166,6 +165,18 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
                 <Icon name={slim ? "expand" : "collapse"} />
                 <span className="side-label">Collapse</span>
               </button>
+              {/* Always last: not a tab, so it can't be moved or unpinned (decision 0049). */}
+              {session.mode === "password" && (
+                <a
+                  className="side-link"
+                  href={href({ page: "account" })}
+                  aria-current={current === "account" ? "page" : undefined}
+                  title={slim ? "Account" : "Your username, password and recovery code"}
+                >
+                  <Icon name="user" />
+                  <span className="side-label">Account</span>
+                </a>
+              )}
             </div>
             <div className="side-status">
               {live && (

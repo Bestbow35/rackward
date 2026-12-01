@@ -687,9 +687,22 @@ export interface GuideStep {
   code?: string;
 }
 // How to get a source working, step by step (internal/sources/guides.go).
+/** Whether a source's address needs "Don't verify the TLS certificate". */
+export interface CertificateCheck {
+  state: "none" | "trusted" | "untrusted" | "wrong_name" | "expired" | "unreachable";
+  /** What the checkbox should be; null = leave it. */
+  insecure: boolean | null;
+  message: string;
+}
+export interface GuideSection {
+  title: string;
+  intro?: string;
+  steps: GuideStep[];
+}
 export interface SourceGuide {
   needs: string[];
   steps: GuideStep[];
+  more?: GuideSection[];
   check?: string;
   tips?: string[];
   doc: string;
@@ -2447,6 +2460,7 @@ export const api = {
   editSource: (name: string, s: SourceInput) => call<{ saved: string }>("PUT", `/api/sources/${encodeURIComponent(name)}`, s),
   removeSource: (name: string) => call<{ removed: string }>("DELETE", `/api/sources/${encodeURIComponent(name)}`),
   testSource: (s: SourceInput) => call<SourceTestResult>("POST", "/api/sources/test", s),
+  checkCertificate: (url: string) => call<CertificateCheck>("POST", "/api/sources/certificate", { url }),
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),

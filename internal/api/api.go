@@ -284,6 +284,7 @@ func New(d Deps) http.Handler {
 	api("PUT /api/sources/{name}", s.putSource)
 	api("DELETE /api/sources/{name}", s.deleteSource)
 	api("POST /api/sources/test", s.testSource)
+	api("POST /api/sources/certificate", s.sourceCertificate)
 	api("PUT /api/alerts/targets/{name}", s.putTarget)
 	api("DELETE /api/alerts/targets/{name}", s.deleteTarget)
 	api("PUT /api/alerts/rules/{name}", s.putRule)

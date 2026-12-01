@@ -3,7 +3,7 @@
 // account.
 import { api, type Session } from "./api";
 import { Icon } from "./Icons";
-import { groups, pages, type NavPage } from "./pages";
+import { fixedPage, groups, pages, type NavPage } from "./pages";
 import { portMapFormats } from "./PortMapExport";
 import { href, type Route } from "./route";
 import { PageBar, PageHeader } from "./Shell";
@@ -77,16 +77,20 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
                         </span>
                       </a>
                       {ui.startPage === p.page && <span className="badge st-badge">start page</span>}
-                      <label className="st-pin">
-                        <input
-                          type="checkbox"
-                          checked={ui.pinned.includes(p.page)}
-                          onChange={(e) => ui.setPinned(p.page, e.target.checked)}
-                        />
-                        <span>
-                          In sidebar<span className="sr-only">: {p.label}</span>
-                        </span>
-                      </label>
+                      {p.page === fixedPage ? (
+                        <span className="muted small">Always at the bottom of the sidebar</span>
+                      ) : (
+                        <label className="st-pin">
+                          <input
+                            type="checkbox"
+                            checked={ui.pinned.includes(p.page)}
+                            onChange={(e) => ui.setPinned(p.page, e.target.checked)}
+                          />
+                          <span>
+                            In sidebar<span className="sr-only">: {p.label}</span>
+                          </span>
+                        </label>
+                      )}
                     </li>
                   ))}
               </ul>
