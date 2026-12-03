@@ -32,15 +32,19 @@ func Scrub(w Walk, m Mapper) Walk {
 		}
 		col, idx := splitColumn(oid)
 		switch col {
-		case sysName, sysContact, sysLocation, lldpLocSysName, lldpRemSysName, apcName, upsIdentName, rPDU2IdentName:
+		case sysName, sysContact, sysLocation, lldpLocSysName, lldpRemSysName, apcName, upsIdentName, rPDU2IdentName,
+			vmwVmDisplayName:
 			v = text(v, m.Name)
 		case ifName, ifDescr, ifAlias, lldpLocPortDesc, lldpRemPortDesc, mtxrOpticalName,
-			apcOutletGroupName, rPDU2OutletSwitchedName, rPDU2OutletMeteredName:
+			apcOutletGroupName, rPDU2OutletSwitchedName, rPDU2OutletMeteredName,
+			vmwVmNetName, vmwVmNetNetwork, hrStorageDescr:
 			v = text(v, m.Label)
 		case entPhysicalSerialNum, mtxrSerialNumber, apcSerial, rPDU2IdentSerial:
 			v = text(v, m.Serial)
-		case ifPhysAddress, dot1dBaseBridgeAddress, dot3adAggPortPartnerOperSystemID:
+		case ifPhysAddress, dot1dBaseBridgeAddress, dot3adAggPortPartnerOperSystemID, vmwVmMAC:
 			v = macValue(v, m)
+		case vmwVmGuestOS:
+			free = append(free, oid)
 		case lldpLocChassisID:
 			v = chassisValue(v, sub(lldpLocChassisIDSubtype, idx), m)
 		case lldpRemChassisID:
@@ -87,8 +91,10 @@ func splitColumn(oid string) (string, string) {
 
 func allRoots() []string {
 	out := append([]string(nil), walkRoots...)
-	for _, rs := range vendorRoots {
-		out = append(out, rs...)
+	for _, m := range []map[string][]string{vendorRoots, vendorHealthRoots} {
+		for _, rs := range m {
+			out = append(out, rs...)
+		}
 	}
 	return append(out, powerRoots...)
 }

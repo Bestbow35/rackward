@@ -213,9 +213,13 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 	}
 	oid := w[sysObjectID].Str
+	health := collector.HealthDue(ctx, c.name)
 	for ent, roots := range vendorRoots {
 		if oid != ent && !strings.HasPrefix(oid, ent+".") {
 			continue
+		}
+		if health {
+			roots = append(append([]string(nil), roots...), vendorHealthRoots[ent]...)
 		}
 		for _, root := range roots {
 			if err := walk(root); err != nil {

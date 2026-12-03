@@ -71,7 +71,9 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	vlans(w, bridge, byIndex)
 
 	fdb, extra := macTable(w, bridge, byIndex)
-	if len(bridge) > 1 || len(fdb) > 0 {
+	if q.esxi { // a hypervisor; its vSwitches serve no BRIDGE-MIB anyway
+		dev.Kind = model.KindServer
+	} else if len(bridge) > 1 || len(fdb) > 0 {
 		dev.Kind = model.KindSwitch
 	} else if n, ok := w[sysServices].Number(); ok && n&4 != 0 {
 		dev.Kind = model.KindRouter
@@ -85,6 +87,12 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if len(pw.health) > 0 {
 		snap.Health = append(snap.Health, pw.health...)
 		snap.HealthRead = append(snap.HealthRead, dev.Key) // read every cycle: a power cut can't wait for schedule.health
+	}
+	if q.esxi {
+		esxiGuests(snap, w, dev.Key)
+		if esxiStorage(snap, w, dev.Key) && !contains(snap.HealthRead, dev.Key) {
+			snap.HealthRead = append(snap.HealthRead, dev.Key)
+		}
 	}
 
 	for _, r := range rows {
