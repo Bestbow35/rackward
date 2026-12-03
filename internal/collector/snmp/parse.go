@@ -66,8 +66,21 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	for _, r := range rows {
 		byIndex[r.index] = r
 	}
+	// ifIndex → the ifIndex MIB tables mean by it: itself, or on Junos the
+	// port under a logical unit.
+	at := func(n int) int {
+		if r := byIndex[n]; r != nil && q.unitLLDP {
+			if p := physicalOfUnit(r.Name, byIndex); p != nil {
+				return p.index
+			}
+		}
+		return n
+	}
 	bridge := bridgePorts(w)
-	lag(w, byIndex)
+	for bp, n := range bridge {
+		bridge[bp] = at(n)
+	}
+	lag(w, byIndex, at)
 	vlans(w, bridge, byIndex)
 
 	fdb, extra := macTable(w, bridge, byIndex)
@@ -95,6 +108,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 	}
 
+	nbrs, warn := neighbors(w, byIndex, q)
 	for _, r := range rows {
 		r.DeviceKey, r.Source = dev.Key, Kind
 		snap.Interfaces = append(snap.Interfaces, r.Interface)
@@ -107,7 +121,6 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		e.DeviceKey, e.Source = dev.Key, Kind
 		snap.FDB = append(snap.FDB, e)
 	}
-	nbrs, warn := neighbors(w, byIndex)
 	for _, n := range nbrs {
 		n.DeviceKey, n.Source = dev.Key, Kind
 		snap.Neighbors = append(snap.Neighbors, n)
@@ -277,11 +290,11 @@ func bridgePorts(w Walk) map[int]int {
 }
 
 // lag applies IEEE8023-LAG-MIB: member → aggregate, LACP partner system and port.
-func lag(w Walk, rows map[int]*ifRow) {
+func lag(w Walk, rows map[int]*ifRow, at func(int) int) {
 	for k, v := range w.Column(dot3adAggPortAttachedAggID) {
-		m, agg := rows[atoi(k)], 0
+		m, agg := rows[at(atoi(k))], 0
 		if n, ok := v.Number(); ok {
-			agg = int(n)
+			agg = at(int(n))
 		}
 		if m == nil || agg <= 0 || agg == m.index || rows[agg] == nil {
 			continue
@@ -418,14 +431,24 @@ func skipStatus(v Value) bool {
 
 // neighbors reads the LLDP remote table. The local port number is resolved
 // through lldpLocPortTable (by name, then MAC), falling back to the same
-// ifIndex.
-func neighbors(w Walk, rows map[int]*ifRow) ([]model.Neighbor, []string) {
+// ifIndex. Where LLDP runs on logical units, a unit stands for its physical
+// port, which also takes the advertised port ID as an alias so that the
+// neighbour's view of it resolves.
+func neighbors(w Walk, rows map[int]*ifRow, q quirks) ([]model.Neighbor, []string) {
 	local := map[int]string{}
 	for k, v := range w.Column(lldpLocPortID) {
 		n := atoi(k)
 		st, _ := w[lldpLocPortIDSubtype+"."+k].Number()
 		desc := strings.TrimSpace(w.Text(lldpLocPortDesc + "." + k))
 		if name := matchLocal(st, v, desc, rows); name != "" {
+			if q.unitLLDP {
+				if r := physicalOfUnit(name, rows); r != nil {
+					name = r.Name
+					if id := strings.TrimSpace(v.Text()); st == 7 && id != "" && !contains(r.Aliases, id) {
+						r.Aliases = append(r.Aliases, id)
+					}
+				}
+			}
 			local[n] = name
 		}
 	}
@@ -471,6 +494,21 @@ func neighbors(w Walk, rows map[int]*ifRow) ([]model.Neighbor, []string) {
 		out = append(out, n)
 	}
 	return out, warn
+}
+
+// physicalOfUnit is the physical port or aggregate a logical unit
+// ("<port>.<n>") is on, or nil when name isn't a unit of one.
+func physicalOfUnit(name string, rows map[int]*ifRow) *ifRow {
+	i := strings.LastIndexByte(name, '.')
+	if i < 0 {
+		return nil
+	}
+	for _, r := range sortedRows(rows) {
+		if r.Name == name[:i] && (r.Kind.IsPhysical() || r.Kind == model.IfBond) {
+			return r
+		}
+	}
+	return nil
 }
 
 // matchLocal finds the interface an lldpLocPortId names.

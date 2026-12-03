@@ -51,11 +51,15 @@ type quirks struct {
 	swos       bool
 	routeros   bool
 	esxi       bool // VMware ESXi (esxi.go)
+	// unitLLDP: LLDP runs on logical units ("ge-0/0/1.0") and a port is
+	// advertised as that unit's ifIndex (Junos).
+	unitLLDP bool
 }
 
 func quirksFor(w Walk) quirks {
 	q := quirks{sfp: map[int]bool{}}
 	oid, descr := w[sysObjectID].Str, w.Text(sysDescr)
+	q.unitLLDP = strings.HasPrefix(oid, juniperEnterprise+".")
 	if oid == mikrotikEnterprise || strings.HasPrefix(oid, mikrotikEnterprise+".") {
 		q.vendor = "MikroTik"
 		// SwitchOS: sysObjectID …14988.2, sysDescr "<board> SwOS v<ver>"; its

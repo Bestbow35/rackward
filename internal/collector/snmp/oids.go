@@ -71,6 +71,7 @@ const (
 	dot3adAggPortPartnerOperPort     = ".1.2.840.10006.300.43.1.2.1.1.17"
 
 	// MIKROTIK-MIB (read only from MikroTik agents).
+	juniperEnterprise  = ".1.3.6.1.4.1.2636"
 	mikrotikEnterprise = ".1.3.6.1.4.1.14988"
 	mtxrSerialNumber   = ".1.3.6.1.4.1.14988.1.1.7.3.0"
 	mtxrFirmwareVer    = ".1.3.6.1.4.1.14988.1.1.7.4.0"
