@@ -37,10 +37,11 @@ An agent with sysObjectID `…6876.4.1`, or a sysDescr starting with "VMware ESX
     MAC);
   - when health is due (`vendorHealthRoots`), hrStorageTable.
 - **Host:** kind server. Vendor, model and serial come from the top ENTITY-MIB entry, which ESXi reports as
-  class backplane, not chassis. OS "VMware ESXi". Version `6.7.0 U3 (build 15160138)` on 6.x; from 7.0 the
+  class backplane(4), not chassis. Backplane is accepted only from ESXi agents (`hostEntity`); for every other
+  vendor `entity()` still reads chassis only. OS "VMware ESXi". Version `6.7.0 U3 (build 15160138)` on 6.x; from 7.0 the
   update is the third number, so `8.0.3 (build 24677879)`.
 - **Guests:**
-  - `vm:<VM ID>` with parent `self`;
+  - in `Snapshot.Guests`, `vm:<VM ID>` with parent `self` (how they're keyed: decision 0050);
   - up when powered on, down when powered off or suspended;
   - OS from VMware Tools; without Tools the agent says "E: tools not installed", and the OS stays empty;
   - NICs are virtual interfaces with their MAC (none until the VM first runs: ESXi reports zeros),

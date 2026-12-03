@@ -42,20 +42,34 @@ Both releases offer only SHA1 and AES128 for v3. Neither answers a SET: no respo
   to scrub.
 - **Host:**
   - kind `server`;
-  - vendor, model and serial from the top ENTITY-MIB entry (contained in 0), whatever its class;
+  - vendor, model and serial from the top ENTITY-MIB entry (contained in 0) of class backplane(4). That class is
+    accepted only from ESXi agents (`hostEntity` in `esxi.go`); `entity()` still reads chassis(3) only, so no
+    other vendor's record changes;
   - OS "VMware ESXi", version `<version> U<update> (build <build>)`, else from sysDescr. From 7.0 the
     version's third number is the update ("8.0.3" is 8.0 U3), and then " U<n>" isn't added;
   - no vendor guessed from the enterprise number: VMware makes the OS, not the box.
-- **Guests:**
-  - one per vmwVmTable row: key `vm:<VM ID>` (the host's own ID, as `vim-cmd vmsvc/getallvms` shows it),
-    `GuestKind` vm, parent `self`;
+- **Guests** go in `Snapshot.Guests`, as Proxmox's do (the `snmp` collector reported none before):
+  - one per vmwVmTable row, `GuestKind` vm, parent `self` (the host's key), keyed as below;
   - status up when powered on, down when powered off or suspended, else unknown;
   - OS is the first line of what VMware Tools reports. An "E: …" or "W: …" status in its place is not an OS, so
     the OS stays empty;
   - each NIC is a virtual interface named as ESXi names it ("Ethernet 1", else `nic<n>`), with its MAC,
     `Bridge` = the port group, and link up when connected.
 
-  The MACs are what lets `correlate` find VMs in switches' MAC tables. The agent gives no guest IPs.
+  The MACs are normalised like every other MAC (`aa:bb:cc:dd:ee:ff`, lowercase). One that `model.UsableMAC`
+  refuses (a never-run VM's all-zero MAC) is left empty. They are what lets `correlate` find VMs in switches' MAC
+  tables. The agent gives no guest IPs.
+
+### How guests are keyed
+- **Key `vm:<VM ID>`**, `GuestID` `<VM ID>`. The VM ID is the vmwVmTable index, which is the host's own VM ID
+  (the one `vim-cmd vmsvc/getallvms` lists; checked on both hosts). This is the same shape as Proxmox's
+  `qemu:<vmid>`.
+- **The key is only unique within the snapshot** (model.go). Across cycles a guest is matched by host + guest
+  kind + guest ID (0008), so two ESXi hosts can each have a `vm:1`.
+- **Not the name:** a renamed VM stays the same guest.
+- **Not `vmwVmUUID`:** it would be one more identifier to read and scrub, for no gain on a standalone host.
+- **A VM registered on another host is a different guest there**, because its parent and ID are the other host's.
+  Merging it across hosts would need vCenter, which this collector doesn't read.
 - **Health:**
   - `vendorHealthRoots` (new) are walked like `vendorRoots` but only when `collector.HealthDue`;
   - for ESXi, that's hrStorageTable;
