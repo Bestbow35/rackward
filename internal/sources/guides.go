@@ -466,7 +466,7 @@ var guides = map[string]kindInfo{
 			Doc: "§5d DNS and DHCP servers",
 		}},
 	"snmp": {Category: "network",
-		Adds: "Any switch or router that answers SNMP: ports, link and speed, the MAC table, VLANs, LLDP neighbours when it has them, model and serial. Also a UPS or rack PDU with a network card (APC, Eaton, CyberPower, Tripp Lite…): battery, runtime, load, watts and outlets.",
+		Adds: "Any switch or router that answers SNMP: ports, link and speed, the MAC table, VLANs, LLDP neighbours when it has them, model and serial. Also a UPS or rack PDU with a network card (APC, Eaton, CyberPower, Tripp Lite…): battery, runtime, load, watts and outlets. And a VMware ESXi host: its VMs with their network cards' MACs, the hardware and the datastores.",
 		Guide: Guide{
 			Needs: []string{
 				"SNMP turned on in the device's settings (usually under System or Management).",
@@ -487,6 +487,7 @@ var guides = map[string]kindInfo{
 				"Timeout: SNMP is off, the community/user is wrong (devices don't answer a wrong one at all), or a firewall blocks UDP 161.",
 				"Read each device with one source: a UniFi or MikroTik device already read by its own source doesn't need SNMP too.",
 				"A UPS or PDU card (APC Network Management Card, Eaton Network-M2, CyberPower RMCARD): add it as an SNMP device like a switch; Rackward reads its UPS or PDU MIB (setup guide §14g). APC cards ship with v1 community public: set your own, read-only.",
+				"A VMware ESXi host: its SNMP agent is off by default and is set up over SSH with esxcli, a v3 user included (setup guide §9b). Rackward then reads its VMs and their MACs, the hardware and the datastores (shown by their UUID: ESXi gives no datastore names over SNMP).",
 			},
 			Doc: "§9 Generic SNMP devices",
 		}},
