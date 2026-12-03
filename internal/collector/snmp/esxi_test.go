@@ -191,3 +191,34 @@ func TestESXiRootsAllowed(t *testing.T) {
 		t.Error("vmwVmConfigFile allowed")
 	}
 }
+
+// Only an ESXi agent's backplane(4) entity is read as the host hardware: any
+// other class from ESXi, and a backplane from any other agent, give nothing.
+func TestESXiBackplaneOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name, oid, descr, class, model string
+	}{
+		{"esxi backplane", ".1.3.6.1.4.1.6876.4.1", "VMware ESXi 8.0.3 build-1 VMware, Inc. x86_64", "4", "Box-1"},
+		{"esxi module", ".1.3.6.1.4.1.6876.4.1", "VMware ESXi 8.0.3 build-1 VMware, Inc. x86_64", "9", ""},
+		{"other agent backplane", ".1.3.6.1.4.1.8072.3.2.10", "Linux host 6.1.0", "4", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := collector.Raw{WalkFile: []byte(`.1.3.6.1.2.1.1.1.0 s "` + tc.descr + `"
+.1.3.6.1.2.1.1.2.0 o ` + tc.oid + `
+.1.3.6.1.2.1.1.5.0 s "h"
+.1.3.6.1.2.1.47.1.1.1.1.4.1 i 0
+.1.3.6.1.2.1.47.1.1.1.1.5.1 i ` + tc.class + `
+.1.3.6.1.2.1.47.1.1.1.1.11.1 s "SN-FAKE-0009"
+.1.3.6.1.2.1.47.1.1.1.1.12.1 s "Maker"
+.1.3.6.1.2.1.47.1.1.1.1.13.1 s "Box-1"
+`)}
+			s, err := Parse("t", raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d := s.Devices[0]; d.Model != tc.model {
+				t.Errorf("model %q, want %q (%+v)", d.Model, tc.model, d)
+			}
+		})
+	}
+}

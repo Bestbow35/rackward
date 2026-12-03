@@ -19,6 +19,9 @@ import (
 //   - HOST-RESOURCES-MIB hrStorageTable: VMFS / NFS volumes, as health.
 // The agent serves no BRIDGE-MIB, LLDP-MIB or ipAddrTable.
 
+// entClassBackplane is entPhysicalClass backplane(4).
+const entClassBackplane = 4
+
 // esxiDevice fills the host's identity: hardware from ENTITY-MIB, OS from
 // VMWARE-SYSTEM-MIB (else sysDescr). Parse makes it a server.
 func esxiDevice(w Walk, d *model.Device, descr string) {
@@ -54,13 +57,18 @@ func esxiDevice(w Walk, d *model.Device, descr string) {
 	d.OSVersion = ver
 }
 
-// hostEntity reads the ENTITY-MIB entry at the top of the containment tree
-// (contained in 0, lowest index), whatever its class.
+// hostEntity reads the top-level ENTITY-MIB entry of class backplane(4)
+// (contained in 0, lowest index): where ESXi puts the host hardware. Only
+// ESXi agents get here, so entity() keeps reading chassis(3) only for every
+// other vendor.
 func hostEntity(w Walk, d *model.Device) {
 	best := 0
 	for idx, v := range w.Column(entPhysicalContainedIn) {
 		n := atoi(idx)
 		if c, ok := v.Number(); !ok || c != 0 || n <= 0 {
+			continue
+		}
+		if cl, ok := w[entPhysicalClass+"."+idx].Number(); !ok || cl != entClassBackplane {
 			continue
 		}
 		if best == 0 || n < best {
