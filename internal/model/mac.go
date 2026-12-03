@@ -77,13 +77,14 @@ func MustMAC(s string) string {
 }
 
 // UsableMAC reports whether a normalised MAC can identify a device:
-// not all-zero, not broadcast/multicast, not a well-known shared virtual MAC
-// (VRRP 00:00:5e:00:01:xx / 00:00:5e:00:02:xx).
+// not all-zero, not broadcast/multicast, not a well-known shared MAC
+// (VRRP 00:00:5e:00:01:xx / 00:00:5e:00:02:xx, Junos internal 00:0b:ca:fe:00:00).
 func UsableMAC(mac string) bool {
 	if len(mac) != 17 {
 		return false
 	}
-	if mac == "00:00:00:00:00:00" {
+	// 00:0b:ca:fe:00:00 is on the internal bme0 interface of every Junos EX switch.
+	if mac == "00:00:00:00:00:00" || mac == "00:0b:ca:fe:00:00" {
 		return false
 	}
 	b, err := hex.DecodeString(mac[0:2])
