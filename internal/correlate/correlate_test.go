@@ -179,6 +179,57 @@ func TestClientMergesIntoGuest(t *testing.T) {
 	}
 }
 
+// A router's ARP table (or a controller's client list) shows a guest's address
+// on a MAC the guest doesn't have: two devices share the address (an IP
+// conflict, or a stale entry), so they must not become one device.
+func TestIPMergeNeedsAgreeingMACs(t *testing.T) {
+	hv := func() *sb {
+		b := snap("hv", "proxmox").
+			dev(model.Device{Key: "n", Kind: model.KindServer, Name: "pve-01", MgmtIP: "10.0.0.2"}).
+			dev(model.Device{Key: "vm", Name: "web-vm", GuestKind: model.GuestVM, GuestID: "101", ParentKey: "n"}).
+			port("vm", "net0", mac(5), kind(model.IfVirtual)).
+			port("n", "vmbr0", "", kind(model.IfVirtual)) // a bridge: no MAC from the API
+		b.s.Addresses = append(b.s.Addresses,
+			model.Address{DeviceKey: "vm", Interface: "net0", IP: "10.0.0.50", Source: "proxmox"},
+			model.Address{DeviceKey: "n", Interface: "vmbr0", IP: "10.0.0.2", Source: "proxmox"})
+		return b
+	}
+	arp := func(m, ip string) *sb {
+		return snap("gw", "unifi").
+			dev(model.Device{Key: "client:" + m, Kind: model.KindClient, Observed: true, MgmtIP: ip}).
+			port("client:"+m, "", m).addr("client:"+m, ip)
+	}
+
+	// The guest's address on another MAC: two devices, both carrying it.
+	r := run(t, hv(), arp(mac(9), "10.0.0.50"))
+	if len(r.Devices) != 3 {
+		t.Fatalf("devices = %d, want 3 (host, guest, the other device); notes %v", len(r.Devices), r.Notes)
+	}
+	holders := map[string]bool{}
+	for _, a := range r.Addresses {
+		if a.IP == "10.0.0.50" {
+			holders[a.DeviceID] = true
+		}
+	}
+	if len(holders) != 2 {
+		t.Errorf("10.0.0.50 held by %d devices, want 2 (so the IP conflict shows)", len(holders))
+	}
+	for _, d := range r.Devices {
+		if d.Name == "web-vm" && contains(d.MACs, mac(9)) {
+			t.Errorf("the guest took the other device's MAC: %+v", d)
+		}
+	}
+	if !strings.Contains(strings.Join(r.Notes, "\n"), "not merged") {
+		t.Errorf("no note about the refused merge: %v", r.Notes)
+	}
+
+	// No MAC known for the interface holding the address (the host's bridge):
+	// the address alone still merges, as before.
+	if r := run(t, hv(), arp(mac(7), "10.0.0.2")); len(r.Devices) != 2 {
+		t.Errorf("host's own address on an unknown-MAC bridge: devices = %d, want 2; notes %v", len(r.Devices), r.Notes)
+	}
+}
+
 // --- LLDP ---
 
 func TestLLDPBothEnds(t *testing.T) {

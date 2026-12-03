@@ -12,6 +12,9 @@ import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
 import { UpdateSteps } from "./UpdateNotice";
 
+// The project's chat: questions, problems and ideas. Only a link; Rackward sends nothing there.
+const CHAT_URL = "https://t.me/+BjS_6yiBFb45Yjhh";
+
 // One fetch shared by the sidebar, the What's new panel and the page.
 let cached: Promise<AboutReport> | null = null;
 const listeners = new Set<(a: AboutReport) => void>();
@@ -269,6 +272,19 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 </p>
               )}
               {a.rackward_releases && !a.latest && <p className="muted small">Checking…</p>}
+            </section>
+
+            <section className="card ab-card ab-chat">
+              <div className="ab-chat-text">
+                <h3>Join the chat</h3>
+                <p className="small">
+                  Ask a question, report a problem, or tell us what you'd like Rackward to do next. It helps to say
+                  what gear you run, so we know which sources matter most.
+                </p>
+              </div>
+              <a className="button primary" href={CHAT_URL} target="_blank" rel="noreferrer">
+                Open the Telegram chat
+              </a>
             </section>
 
             <ActionsCard subject="rackward" refresh={a.latest?.version} />

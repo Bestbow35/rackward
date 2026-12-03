@@ -444,11 +444,62 @@ func (s *state) merge() {
 	for i, r := range s.recs {
 		ip := usableIP(r.dev.MgmtIP)
 		for _, j := range holders[ip] {
-			if j != i {
-				s.union(i, j, "management IP "+ip)
+			if j == i || s.find(i) == s.find(j) {
+				continue
 			}
+			// The same address on two different MACs is two devices (an IP
+			// conflict, or a stale ARP entry or lease), not one.
+			if a, b := r.macsOn(ip), s.recs[j].macsOn(ip); len(a) > 0 && len(b) > 0 && !overlap(a, b) {
+				s.notes = append(s.notes, fmt.Sprintf("not merged: %s and %s share management IP %s, but it is on MAC %s for one and %s for the other",
+					s.label(i), s.label(j), ip, strings.Join(a, ", "), strings.Join(b, ", ")))
+				continue
+			}
+			s.union(i, j, "management IP "+ip)
 		}
 	}
+}
+
+// macsOn returns the MACs the record holds ip on: the MACs of the interfaces
+// its addresses put ip on, or, for an observed record with a single MAC (an
+// ARP entry, a lease, a controller's client), that MAC. Empty when unknown,
+// like a bridge whose MAC the source doesn't report.
+func (r *record) macsOn(ip string) []string {
+	names := map[string]bool{}
+	for _, a := range r.addrs {
+		if a.Interface != "" && usableIP(a.IP) == ip {
+			names[a.Interface] = true
+		}
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, i := range r.ifs {
+		if names[i.Name] && model.UsableMAC(i.MAC) && !seen[i.MAC] {
+			seen[i.MAC] = true
+			out = append(out, i.MAC)
+		}
+	}
+	if len(out) == 0 && r.dev.Observed {
+		for _, m := range r.macs() {
+			if !seen[m] {
+				seen[m] = true
+				out = append(out, m)
+			}
+		}
+		if len(out) != 1 {
+			return nil
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func overlap(a, b []string) bool {
+	for _, x := range a {
+		if contains(b, x) {
+			return true
+		}
+	}
+	return false
 }
 
 // --- merged devices ---

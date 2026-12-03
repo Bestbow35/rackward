@@ -7815,6 +7815,25 @@ button.copy-btn.ip-copy {
   flex: none;
   margin-top: 3px;
 }
+.ab-chat {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  display: flex;
+}
+.ab-chat-text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.ab-chat h3 {
+  margin: 0 0 4px;
+}
+.ab-chat p {
+  margin: 0;
+}
+.ab-chat .button {
+  flex: none;
+}
 .ab-newer {
   background: color-mix(in srgb, var(--warn) 12%, var(--panel));
   border-radius: 8px;

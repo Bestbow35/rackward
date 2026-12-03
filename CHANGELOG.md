@@ -6,6 +6,17 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.3.1 — 2026-12-03
+
+- **A device on a VM's or container's address is no longer folded into it.** When the router or controller saw the
+  address on a different MAC than the one Rackward knows for it (a second device on the same IP, or a stale entry),
+  the two became one device: the VM picked up the other MAC and no IP conflict was reported. Now they stay two
+  devices and the address is reported as an IP conflict (IPAM, the changes list, and any alert rule for it).
+- MAC addresses written without leading zeros (`2:c4:b5:0:1a:71`, as BSD and macOS `arp` print them) are recognised.
+- **About has a *Join the chat* card** with a link to the project's Telegram chat, and the README says what to write
+  there: what you'd like Rackward to do, what gear you run, and your version.
+- Every release's database is now upgraded in the tests to the current version, checking that nothing is lost.
+
 ## v1.3.0 — 2026-12-01
 
 **Upgrading:** the database is copied, then upgraded (`rackward rollback` goes back). VMs and containers already

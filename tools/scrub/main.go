@@ -14,8 +14,11 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"flag"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -74,6 +77,13 @@ func main() {
 				b, err := os.ReadFile(p) //nolint:gosec // dev tool walking testdata
 				if err != nil {
 					return err
+				}
+				if strings.HasSuffix(p, ".gz") {
+					// What's inside, not the compressed bytes: those are noise
+					// that matches a short label now and then, and hide a real leak.
+					if b, err = gunzip(b); err != nil {
+						return fmt.Errorf("%s: %w", p, err)
+					}
 				}
 				files[p] = b
 			}
@@ -224,4 +234,14 @@ func report(leaks []string) {
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, "scrub:", err)
 	os.Exit(1)
+}
+
+// gunzip returns a gzipped file's contents.
+func gunzip(b []byte) ([]byte, error) {
+	z, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = z.Close() }()
+	return io.ReadAll(z)
 }

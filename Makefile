@@ -13,7 +13,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.dat
 
 .DEFAULT_GOAL := build
 .PHONY: build web web-dev test test-race lint vet fmt dev demo dist clean help gate gate-snmp map-check ports-check fixtures check-fixtures catalog \
-	notices check-notices vuln vuln-go vuln-web
+	notices check-notices vuln vuln-go vuln-web upgrade-fixture
 
 # NetBox devicetype-library commit the embedded port catalog is built from (decision 0003).
 # Bump deliberately (at least once per release), then run `make catalog` and commit the result.
@@ -142,6 +142,19 @@ fixtures:
 ## check-fixtures: grep every committed fixture for real values (needs lab/scrub-map.json)
 check-fixtures:
 	$(GO) run ./tools/scrub -check testdata
+
+## upgrade-fixture: at each release, save this version's demo database for the upgrade test
+##                  (testdata/store/synthetic-releases/README.md); commit the file with the release
+UPGRADE_FIXTURE ?= testdata/store/synthetic-releases/$(VERSION).db.gz
+upgrade-fixture: build
+	@command -v sqlite3 >/dev/null || { echo "upgrade-fixture needs the sqlite3 command"; exit 1; }
+	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+		echo "running the demo lab for 100 s ..." && \
+		{ timeout -s INT 100 ./$(BINARY) serve --demo -listen 127.0.0.1:0 -data "$$tmp/data" >"$$tmp/log" 2>&1; \
+		  [ $$? -eq 124 ] || { cat "$$tmp/log"; exit 1; }; } && \
+		sqlite3 "$$tmp/data/rackward.db" "VACUUM INTO '$$tmp/fixture.db'" && \
+		gzip -9 -n -c "$$tmp/fixture.db" > $(UPGRADE_FIXTURE) && \
+		echo "wrote $(UPGRADE_FIXTURE)"
 
 ## clean: remove build output (keeps web/dist/.gitkeep)
 clean:

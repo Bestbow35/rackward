@@ -4,7 +4,9 @@
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
 > Keeps watch over your rack, and charts every port in it.
-> Join the telegram Chat if you have any issues Questions or suggestions https://t.me/+BjS_6yiBFb45Yjhh
+
+[![Join the Rackward chat on Telegram](https://img.shields.io/badge/Telegram-join%20the%20chat-26a5e4?logo=telegram&logoColor=white)](https://t.me/+BjS_6yiBFb45Yjhh)
+&nbsp;Questions, problems and ideas are welcome.
 
 Self-hosted homelab discovery. Rackward reads your router, switches, access points, hypervisors and NAS
 through their own read-only APIs, draws the physical topology down to the switch port, records
@@ -202,6 +204,17 @@ make dist         # release files in dist/: binaries for amd64 + arm64, scripts,
 `./rackward help` lists the commands: `serve`, `probe` (one collector's view as JSON), `links`
 (the cable table), `cycle`, `events`, `checks`, `alerts`, `media`, `dr` (the recovery document),
 `check-config`, `hash-password`, `reset-login`, `rollback`, `catalog`, `version`, `licenses`.
+
+## Join the chat
+
+[**Rackward on Telegram**](https://t.me/+BjS_6yiBFb45Yjhh) is where to ask questions, report a problem, and say what
+you'd like Rackward to do next.
+
+When you write, it helps to say:
+
+1. **What you'd like it to do**, or what's missing or annoying today.
+2. **What gear you run** (router, switches, hypervisor, NAS, UPS), so we know which sources matter most.
+3. **Your version** (the *About* page) and what you expected to happen, if something went wrong.
 
 ## Documentation
 

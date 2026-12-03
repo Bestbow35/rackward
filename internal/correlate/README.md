@@ -8,7 +8,10 @@ plus `unresolved` evidence (LLDP/LACP pointing at nothing known) and `notes`
 serial → LLDP chassis ID (non-MAC) → any shared MAC (device, interface, chassis) → mgmt IP
 (one record's mgmt IP among another's addresses). Names never merge devices; they only break
 ties when an LLDP neighbour offers nothing else.
-Vetoes: same snapshot · different serials · guest vs physical device.
+Vetoes: same snapshot · different serials · guest vs physical device · (mgmt IP only) the address is on
+different MACs: the MACs of the interfaces each record puts it on, or an observed single-MAC record's MAC
+(an ARP entry, a lease, a client). That is two devices on one address (an IP conflict, or a stale entry), so
+both keep it and M16 reports the conflict. No MAC known on one side (a bridge the API gives no MAC for): merge.
 Merged fields: self-reported records first (an `observed` client entry never wins), then
 snapshot order. Device ID = `<collector>/<key>` of the winning record (M2 store assigns its own).
 **Names (M15, decision 0030):** a self-reported name wins; among observed records the highest `NameRank` wins

@@ -6,10 +6,14 @@ import (
 )
 
 // NormalizeMAC accepts aa:bb:cc:dd:ee:ff, AA-BB-CC-DD-EE-FF, aabb.ccdd.eeff and
-// aabbccddeeff and returns lowercase aa:bb:cc:dd:ee:ff. ok is false for
-// anything that is not exactly six bytes.
+// aabbccddeeff and returns lowercase aa:bb:cc:dd:ee:ff. Leading zeros may be
+// left out of a colon or dash group (2:c4:b5:0:1a:71, as BSD and macOS arp
+// print it). ok is false for anything that is not exactly six bytes.
 func NormalizeMAC(s string) (mac string, ok bool) {
 	s = strings.TrimSpace(s)
+	if p := unpadded(s); p != "" {
+		s = p
+	}
 	r := strings.NewReplacer(":", "", "-", "", ".", "")
 	h := r.Replace(s)
 	if len(h) != 12 {
@@ -24,6 +28,33 @@ func NormalizeMAC(s string) (mac string, ok bool) {
 		return "", false
 	}
 	return FormatMAC(b), true
+}
+
+// unpadded pads a MAC written as six colon- or dash-separated groups of one
+// or two hex digits with at least one short group ("2:c4:b5:0:1a:71"), or
+// returns "".
+func unpadded(s string) string {
+	for _, sep := range []string{":", "-"} {
+		g := strings.Split(s, sep)
+		if len(g) != 6 {
+			continue
+		}
+		short := false
+		for i, x := range g {
+			if len(x) < 1 || len(x) > 2 {
+				return ""
+			}
+			if len(x) == 1 {
+				short = true
+				g[i] = "0" + x
+			}
+		}
+		if short {
+			return strings.Join(g, sep)
+		}
+		return ""
+	}
+	return ""
 }
 
 // FormatMAC formats six raw bytes as aa:bb:cc:dd:ee:ff.
