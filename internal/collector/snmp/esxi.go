@@ -41,8 +41,12 @@ func esxiDevice(w Walk, d *model.Device, descr string) {
 	if ver == "" {
 		return
 	}
+	// 6.x: "6.7.0" + update 3 → "6.7.0 U3". From 7.0 the third number is the
+	// update ("8.0.3" is 8.0 Update 3): it isn't repeated.
 	if u := strings.TrimSpace(w.Text(vmwProdUpdate)); u != "" && u != "0" {
-		ver += " U" + u
+		if parts := strings.Split(ver, "."); len(parts) < 3 || parts[2] != u {
+			ver += " U" + u
+		}
 	}
 	if build != "" {
 		ver += " (build " + build + ")"
@@ -100,7 +104,7 @@ func esxiGuests(snap *collector.Snapshot, w Walk, hostKey string) {
 			Key:       fmt.Sprintf("vm:%d", id),
 			Kind:      model.KindOther,
 			Name:      at(vmwVmDisplayName),
-			OS:        firstLine(at(vmwVmGuestOS)),
+			OS:        guestOS(at(vmwVmGuestOS)),
 			ParentKey: hostKey,
 			GuestKind: model.GuestVM,
 			GuestID:   fmt.Sprint(id),
@@ -129,6 +133,16 @@ func esxiGuests(snap *collector.Snapshot, w Walk, hostKey string) {
 			snap.Interfaces = append(snap.Interfaces, x)
 		}
 	}
+}
+
+// guestOS is what VMware Tools reports as the VM's OS (first line). Without
+// Tools the agent writes a status instead, "E: tools not installed" (ESXi
+// 8.0 U3); its other tables use "W: …" the same way. Those aren't an OS.
+func guestOS(s string) string {
+	if strings.HasPrefix(s, "E: ") || strings.HasPrefix(s, "W: ") {
+		return ""
+	}
+	return firstLine(s)
 }
 
 // vmState maps vmwVmState ("powered on", "powered off", "suspended"; some

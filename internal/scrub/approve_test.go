@@ -19,6 +19,7 @@ var recorded = map[string]string{
 	"proxmox/9.2":      "proxmox",
 	"snmp/apc-smx3000": "snmp",
 	"snmp/esxi-6.7u3":  "snmp",
+	"snmp/esxi-8.0u3":  "snmp",
 	"snmp/swos-2.18":   "snmp",
 	"swos/2.18":        "swos",
 	"truenas/25.10":    "truenas",

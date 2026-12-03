@@ -77,6 +77,53 @@ func TestParseESXi67(t *testing.T) {
 	}
 }
 
+// ESXi 8.0 U3, nested (a VM under VMware Workstation), SNMPv3, scrubbed
+// recording with health. Its one VM has never run and has no VMware Tools:
+// the agent then says "E: tools not installed" for the OS and all zeros for
+// the MAC. ESXi 7+ lists the OSDATA (VMFS-L) system volume as a fixed disk.
+func TestParseESXi80(t *testing.T) {
+	s := load(t, "esxi-8.0u3")
+	d := s.Devices[0]
+	if d.Kind != model.KindServer || d.OS != "VMware ESXi" || d.OSVersion != "8.0.3 (build 24677879)" ||
+		d.Vendor != "VMware, Inc." || d.Model != "VMware20,1" || !strings.HasPrefix(d.Serial, "SN-FAKE-") {
+		t.Errorf("host: %+v", d)
+	}
+	if len(s.Guests) != 1 {
+		t.Fatalf("guests: %d", len(s.Guests))
+	}
+	g := s.Guests[0]
+	if g.Key != "vm:1" || g.Status != model.StatusDown || g.OS != "" {
+		t.Errorf("guest: %+v", g)
+	}
+	for _, i := range s.Interfaces {
+		if i.DeviceKey == g.Key && (i.MAC != "" || i.OperUp || i.Bridge == "") {
+			t.Errorf("never-run guest's NIC: %+v", i)
+		}
+	}
+	// The datastore and OSDATA; not the two boot banks, not memory.
+	if len(s.Health) != 2 || len(s.HealthRead) != 1 {
+		t.Errorf("health %+v read %v", s.Health, s.HealthRead)
+	}
+	for _, h := range s.Health {
+		if h.Kind != model.HealthStorage || h.UsedPct == nil || h.Detail["type"] != "vmfs" {
+			t.Errorf("storage: %+v", h)
+		}
+	}
+}
+
+func TestGuestOS(t *testing.T) {
+	for in, want := range map[string]string{
+		"Linux 6.8.0-149-generic Ubuntu 24.04.5 LTS": "Linux 6.8.0-149-generic Ubuntu 24.04.5 LTS",
+		"E: tools not installed":                     "",
+		"W: unknown":                                 "",
+		"":                                           "",
+	} {
+		if got := guestOS(in); got != want {
+			t.Errorf("guestOS(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // Health is read only when due: a walk without hrStorageTable reports no
 // health and doesn't claim to have read it (stale items stay as they were).
 func TestParseESXiWithoutHealth(t *testing.T) {
