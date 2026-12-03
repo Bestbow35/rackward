@@ -1474,6 +1474,8 @@ Or on the **Sources** page, kind "SNMP device".
 - A VM that has never been powered on has no MAC yet (ESXi reports zeros), so it isn't placed on the map until
   it runs.
 - A VM's ID (`vm:<n>`) is the host's own, as `vim-cmd vmsvc/getallvms` lists it.
+- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's are removed
+  (decision 0048).
 - 6.7 and 8.0 serve the same tables. The OS version reads `6.7.0 U3 (build …)` on 6.x and `8.0.3 (build …)`
   from 7.0, where the third number is the update.
 

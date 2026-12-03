@@ -102,7 +102,7 @@ var specs = []KindSpec{
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 		}},
 	{Kind: "snmp", Label: "SNMP device",
-		Help: "Any switch, router, UPS or PDU that answers SNMP (v3 preferred; SwitchOS: v1/v2c). Reads ports, LLDP neighbours, the MAC table, VLANs and the model; a UPS's battery, runtime and load, a PDU's outlets. Read-only: GET requests only (setup guide §9, §14g).",
+		Help: "Any switch, router, UPS, PDU or VMware ESXi host that answers SNMP (v3 preferred; SwitchOS: v1/v2c). Reads ports, LLDP neighbours, the MAC table, VLANs and the model; a UPS's battery, runtime and load, a PDU's outlets; an ESXi host's VMs and datastores. Read-only: GET requests only (setup guide §9, §9b, §14g).",
 		Fields: []Field{
 			{Name: "target", Label: "Address", Type: "text", Required: true, Placeholder: "10.0.0.3 (or 10.0.0.3:161)"},
 			{Name: "version", Label: "Version", Type: "select", Options: []string{"v2c", "v3", "v1"}, Default: "v2c"},
