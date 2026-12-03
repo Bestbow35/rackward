@@ -6,7 +6,8 @@ Service, Health, Link/Endpoint, Event. No DB or HTTP logic here.
   `service_down` / `service_up` events come from the check loop (decision 0011).
 
 - Every discovered record carries `Source`. MACs are normalised to lowercase
-  `aa:bb:cc:dd:ee:ff` (`NormalizeMAC`); `UsableMAC` rejects zero/multicast/VRRP MACs.
+  `aa:bb:cc:dd:ee:ff` (`NormalizeMAC`); `UsableMAC` rejects zero/multicast/VRRP MACs and the
+  Junos internal `bme0` MAC.
 - `Key` / `DeviceKey` are snapshot-local (set by collectors); `ID` / `DeviceID` are set by
   `correlate`.
 - `Device.Observed`: the record is another device's view (a controller's client list).

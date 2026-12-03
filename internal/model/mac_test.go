@@ -34,6 +34,7 @@ func TestUsableMAC(t *testing.T) {
 		"ff:ff:ff:ff:ff:ff": false,
 		"01:80:c2:00:00:0e": false, // LLDP multicast
 		"00:00:5e:00:01:01": false, // VRRP
+		"00:0b:ca:fe:00:00": false, // Junos internal bme0, the same on every EX switch
 		"bad":               false,
 	} {
 		if got := UsableMAC(mac); got != want {

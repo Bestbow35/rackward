@@ -125,6 +125,18 @@ func TestMergeByMACAcrossSources(t *testing.T) {
 	}
 }
 
+// Every Junos EX switch has the same MAC on its internal bme0 interface. Two
+// switches sharing only that are still two switches.
+func TestJunosInternalMACDoesNotMergeSwitches(t *testing.T) {
+	const bme0 = "00:0b:ca:fe:00:00"
+	a := snap("sw1", "snmp").dev(model.Device{Key: "a", Name: "sw-1"}).port("a", "bme0", bme0).port("a", "ge-0/0/0", mac(1))
+	b := snap("sw2", "snmp").dev(model.Device{Key: "b", Name: "sw-2"}).port("b", "bme0", bme0).port("b", "ge-0/0/0", mac(2))
+	r := run(t, a, b)
+	if len(r.Devices) != 2 {
+		t.Fatalf("got %d devices, want 2: %v", len(r.Devices), r.Notes)
+	}
+}
+
 func TestMergeBySerialAndIP(t *testing.T) {
 	a := snap("a", "swos").dev(model.Device{Key: "s", Serial: "SN-1", MACs: []string{mac(1)}})
 	b := snap("b", "snmp").dev(model.Device{Key: "s", Serial: "sn-1", MACs: []string{mac(2)}})
