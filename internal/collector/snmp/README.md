@@ -20,6 +20,8 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - MikroTik SwitchOS: IF-MIB names are user labels, so ports are `Port<ifIndex>` (like the swos
     collector), the text is the label, and model/version come from sysDescr.
   - MikroTik: serial and version from MIKROTIK-MIB, SFP cages from its optical table.
+  - Juniper: LLDP local ports, bridge ports and LAG members can be logical units (`ge-0/0/1.0`), so each is mapped
+    to the physical port or aggregate under it; an LLDP port ID of subtype 7 (the unit's ifIndex) becomes an alias.
 - Scrubbing: `Scrub(walk, mapper)` keeps only the OIDs above and maps names, labels, serials, MACs and IPs
   in values **and table indices** (FDB rows, ipAddrTable, LLDP management addresses).
 
