@@ -190,17 +190,20 @@ func esxiStorage(snap *collector.Snapshot, w Walk, hostKey string) bool {
 		if descr == "" || name == "." || name == "/" {
 			name = "storage" + idx
 		}
-		unit, _ := w[hrStorageAllocationUnits+"."+idx].Number()
-		size, _ := w[hrStorageSize+"."+idx].Number()
-		used, _ := w[hrStorageUsed+"."+idx].Number()
-		h := model.Health{DeviceKey: hostKey, Kind: model.HealthStorage, Name: name, Source: Kind, Status: model.HealthOK,
-			Detail: map[string]any{"path": descr, "type": "vmfs", "total": size * unit, "used": used * unit}}
+		h := model.Health{DeviceKey: hostKey, Kind: model.HealthStorage, Name: name, Source: Kind, Status: model.HealthUnknown,
+			Detail: map[string]any{"path": descr, "type": "vmfs"}}
 		if t == hrStorageNetworkDisk {
 			h.Detail["type"] = "nfs"
 		}
-		if size > 0 && unit > 0 {
+		// Each column is walked on its own, so one can be missing: then the
+		// use isn't known, rather than 0 %.
+		unit, okU := w[hrStorageAllocationUnits+"."+idx].Number()
+		size, okS := w[hrStorageSize+"."+idx].Number()
+		used, okD := w[hrStorageUsed+"."+idx].Number()
+		if okU && okS && okD && unit > 0 && size > 0 {
 			p := float64(used) / float64(size) * 100
-			h.UsedPct = &p
+			h.Status, h.UsedPct = model.HealthOK, &p
+			h.Detail["total"], h.Detail["used"] = size*unit, used*unit
 		}
 		snap.Health = append(snap.Health, h)
 	}

@@ -31,8 +31,8 @@ Both releases offer only SHA1 and AES128 for v3. Neither answers a SET: no respo
 
 ## Decision
 - **Not a new kind.** ESXi is a quirk of `snmp` (`esxi.go`), keyed on what the agent says: sysObjectID
-  `.1.3.6.1.4.1.6876.4.1` or a sysDescr starting with "VMware ESXi". A config entry stays an ordinary SNMP
-  device.
+  `.1.3.6.1.4.1.6876.4.1`, as MikroTik is keyed on its enterprise. sysDescr ("VMware ESXi 6.7.0 build-…") only
+  fills the version when VMWARE-SYSTEM-MIB is missing. A config entry stays an ordinary SNMP device.
 - **Extra columns** under the VMware entry of `vendorRoots`, walked only from agents under enterprise 6876:
   - `vmwProdName`, `vmwProdVersion`, `vmwProdBuild`, `vmwProdUpdate`;
   - `vmwVmDisplayName`, `vmwVmGuestOS`, `vmwVmState`;
@@ -74,7 +74,8 @@ Both releases offer only SHA1 and AES128 for v3. Neither answers a SET: no respo
   - `vendorHealthRoots` (new) are walked like `vendorRoots` but only when `collector.HealthDue`;
   - for ESXi, that's hrStorageTable;
   - fixed-disk (VMFS) and network-disk (NFS) rows become `storage` items named by the path's last element,
-    with `UsedPct` and the sizes in `Detail`;
+    with `UsedPct` and the sizes in `Detail`. Each column is walked on its own, so a row can arrive without its
+    size or use; it is then `unknown`, with no use, rather than 0 % used;
   - RAM-disk rows (boot banks, scratch) and memory are skipped. OSDATA can't be told from a datastore over
     SNMP, so it is reported too: its filling up matters as much;
   - a walk with the table lists the host in `HealthRead`; one without (health not due) doesn't.
@@ -85,8 +86,12 @@ Both releases offer only SHA1 and AES128 for v3. Neither answers a SET: no respo
   - the guest OS is free text.
 
 ## Consequences
-- Pointing an `snmp` source at an ESXi host now gives its VMs on the map, behind the switch port their MACs are
-  seen on. Before, it gave three interfaces and no guests.
+- Pointing an `snmp` source at an ESXi host now gives its VMs as the host's guests, with their MACs. Before, it
+  gave three interfaces and no guests. The MACs are what lets `correlate` put a VM behind the switch port it's
+  seen on. That wasn't checked end to end: no switch was read in the test network.
+- A VM deleted on the host stays in the inventory as gone, like every guest except Proxmox's. Decision 0048
+  removes only Proxmox's, whose guest list is complete or an error. Treating vmwVmTable the same way would be
+  a change to 0048, left for later.
 - Datastores show by UUID, not by name. Reading names would need the vSphere API, a separate future collector.
 - A host read over both SNMP and a future vSphere collector would merge by MAC/serial as usual.
 - Fixtures: `testdata/snmp/esxi-6.7u3` and `testdata/snmp/esxi-8.0u3` (both recorded, scrubbed).

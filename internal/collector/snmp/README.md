@@ -20,6 +20,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - MikroTik SwitchOS: IF-MIB names are user labels, so ports are `Port<ifIndex>` (like the swos
     collector), the text is the label, and model/version come from sysDescr.
   - MikroTik: serial and version from MIKROTIK-MIB, SFP cages from its optical table.
+  - VMware ESXi: the host, its VMs as guests and its datastores ("VMware ESXi" below).
 - Scrubbing: `Scrub(walk, mapper)` keeps only the OIDs above and maps names, labels, serials, MACs and IPs
   in values **and table indices** (FDB rows, ipAddrTable, LLDP management addresses).
 
@@ -29,7 +30,8 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
 | `synthetic-lldp/` | **SYNTHETIC**, hand-written from the MIBs: LLDP-MIB, Q-BRIDGE, ENTITY, LAG MIB, ipAddrTable |
 
 ### VMware ESXi (decision 0050, `esxi.go`)
-An agent with sysObjectID `…6876.4.1`, or a sysDescr starting with "VMware ESXi", is read as a hypervisor.
+An agent with sysObjectID `…6876.4.1` is read as a hypervisor. Its sysDescr only fills the version when
+VMWARE-SYSTEM-MIB is missing.
 
 - **Extra walks**, only from VMware agents:
   - VMWARE-SYSTEM-MIB product, version, build and update;
@@ -48,7 +50,7 @@ An agent with sysObjectID `…6876.4.1`, or a sysDescr starting with "VMware ESX
     `Bridge` = port group.
 - **Health:** VMFS and NFS volumes become `storage` items named by the path's last element (ESXi gives no
   datastore name over SNMP). RAM-disk rows (boot banks) and memory are skipped. ESXi 7+ lists OSDATA (VMFS-L)
-  as a fixed disk too.
+  as a fixed disk too. A row missing its size or use (a column's walk failed) is `unknown`, not 0 % used.
 - **Not served:** BRIDGE-MIB, LLDP-MIB, ipAddrTable. The agent also has no SET support at all.
 - **Scrubbing:** VM names → names; NIC names, port groups and volume paths → labels; VM MACs → MACs; guest OS →
   free text.

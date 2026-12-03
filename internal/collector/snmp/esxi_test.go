@@ -61,6 +61,13 @@ func TestParseESXi67(t *testing.T) {
 			t.Errorf("no guest with VM ID %s", id)
 		}
 	}
+	// Guest MACs are normalised (lowercase aa:bb:cc:dd:ee:ff), as switches'
+	// MAC tables are, so correlate can find them there.
+	for _, i := range s.Interfaces {
+		if i.DeviceKey == "vm:1" && (i.MAC != "02:00:00:00:00:04" || model.MustMAC(i.MAC) != i.MAC) {
+			t.Errorf("vm:1 MAC %q", i.MAC)
+		}
+	}
 
 	// Only the VMFS volume: boot banks (RAM disks) and memory are skipped.
 	if len(s.Health) != 1 || len(s.HealthRead) != 1 || s.HealthRead[0] != "self" {
@@ -164,6 +171,46 @@ func TestParseESXiFromSysDescr(t *testing.T) {
 	}
 	if len(s.Guests) != 0 || len(s.Health) != 0 {
 		t.Errorf("guests %v health %v", s.Guests, s.Health)
+	}
+}
+
+// ESXi is keyed on sysObjectID, like MikroTik: a sysDescr that says "VMware
+// ESXi" from any other agent changes nothing.
+func TestESXiKeyedOnObjectID(t *testing.T) {
+	raw := collector.Raw{WalkFile: []byte(`.1.3.6.1.2.1.1.1.0 s "VMware ESXi 8.0.3 build-24022510 VMware, Inc. x86_64"
+.1.3.6.1.2.1.1.2.0 o .1.3.6.1.4.1.8072.3.2.10
+.1.3.6.1.2.1.1.5.0 s "h"
+`)}
+	s, err := Parse("t", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := s.Devices[0]; d.Kind == model.KindServer || d.OSVersion != "" {
+		t.Errorf("treated as ESXi: %+v", d)
+	}
+}
+
+// A storage row whose size or use didn't arrive (one column's walk failed)
+// has no use to report: unknown, not 0 % used.
+func TestESXiStoragePartial(t *testing.T) {
+	raw := collector.Raw{WalkFile: []byte(`.1.3.6.1.2.1.1.1.0 s "VMware ESXi 8.0.3 build-1 VMware, Inc. x86_64"
+.1.3.6.1.2.1.1.2.0 o .1.3.6.1.4.1.6876.4.1
+.1.3.6.1.2.1.1.5.0 s "h"
+.1.3.6.1.2.1.25.2.3.1.2.1 o .1.3.6.1.2.1.25.2.1.4
+.1.3.6.1.2.1.25.2.3.1.3.1 s "/vmfs/volumes/ds-1"
+.1.3.6.1.2.1.25.2.3.1.4.1 i 1048576
+.1.3.6.1.2.1.25.2.3.1.5.1 i 1000
+`)}
+	s, err := Parse("t", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Health) != 1 {
+		t.Fatalf("health: %+v", s.Health)
+	}
+	h := s.Health[0]
+	if h.Name != "ds-1" || h.Status != model.HealthUnknown || h.UsedPct != nil || h.Detail["used"] != nil {
+		t.Errorf("storage: %+v used %v", h, h.UsedPct)
 	}
 }
 

@@ -69,8 +69,10 @@ func quirksFor(w Walk) quirks {
 			}
 		}
 	}
-	// ESXi: sysObjectID …6876.4.1 (vmwESX), sysDescr "VMware ESXi <ver> build-<n> …".
-	q.esxi = oid == esxiObjectID || strings.HasPrefix(descr, "VMware ESXi ")
+	// ESXi: keyed on sysObjectID …6876.4.1 (vmwESX), as MikroTik is on its
+	// enterprise; sysDescr ("VMware ESXi <ver> build-<n> …") only fills the
+	// version when VMWARE-SYSTEM-MIB is missing.
+	q.esxi = oid == esxiObjectID
 	return q
 }
 
