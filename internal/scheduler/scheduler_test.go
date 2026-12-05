@@ -193,7 +193,9 @@ func TestScanRunsGoneAfterCycles(t *testing.T) {
 	go func() { done <- s.Run(ctx) }()
 	waitFor := func(want int32) {
 		t.Helper()
-		for deadline := time.Now().Add(10 * time.Second); n.Load() < want && time.Now().Before(deadline); {
+		// A cycle takes a second or two under the race detector; a loaded CI runner needs far longer.
+		// The wait ends as soon as the count is reached, so a generous limit costs nothing.
+		for deadline := time.Now().Add(60 * time.Second); n.Load() < want && time.Now().Before(deadline); {
 			time.Sleep(10 * time.Millisecond)
 		}
 		if n.Load() != want {
