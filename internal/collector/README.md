@@ -41,7 +41,7 @@ Contract for every subpackage:
 | synology | M12 | DSM 7 Web API, dedicated user (decision 0026): system, NICs, packages (apps), containers, VMs; pools, volumes, drives, Hyper Backup |
 | dns | M15 (decision 0030) | Pi-hole v6, AdGuard Home, Technitium, Kea Control Agent (read-only where the server allows; GET only otherwise, plus allow-listed logins / commands): records, upstreams, blocking, DHCP pools, leases, reservations; name hints for devices |
 | router | M13 (decision 0028) | OpenWrt (ubus over rpcd JSON-RPC, read-only ACL), OPNsense API and pfSense REST API v2 (GET only): the router, ARP, networks, VLANs, WAN gateways, leases, forwards, VPN peers |
-| snmp | M8, M21 | IF-MIB, LLDP-MIB, Q-BRIDGE-MIB/BRIDGE-MIB, ENTITY-MIB, IEEE8023-LAG-MIB; v1/v2c/v3, GET only (decision 0017). M21: APC PowerNet UPS + rPDU2, RFC 1628 UPS-MIB (decision 0036) |
+| snmp | M8, M21 | IF-MIB, LLDP-MIB, Q-BRIDGE-MIB/BRIDGE-MIB, ENTITY-MIB, IEEE8023-LAG-MIB; v1/v2c/v3, GET only (decision 0017). M21: APC PowerNet UPS + rPDU2, RFC 1628 UPS-MIB (decision 0036). VMware ESXi: VMWARE-SYSTEM-MIB, VMWARE-VMINFO-MIB (VMs as guests), hrStorageTable (decision 0051) |
 | nut | M21 (decision 0036) | Network UPS Tools upsd (3493): `LIST UPS`, `LIST VAR`, `LIST CLIENT`, `GET VAR` only, no login: each UPS (or PDU) with its status, battery, runtime, load, watts, upsmon clients |
 | plug (`smartplug`) | M21 (decision 0036) | One Shelly (Gen1 `/status`, Gen2+ RPC) or Tasmota (`Status 0` only) plug: watts, energy, relay |
 | redfish | M21 (decision 0036) | A server's BMC over Redfish, GET + basic auth, read-only account: power state, NIC MACs, watts, temperatures, fans, PSUs |

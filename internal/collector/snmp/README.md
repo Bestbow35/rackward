@@ -20,6 +20,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - MikroTik SwitchOS: IF-MIB names are user labels, so ports are `Port<ifIndex>` (like the swos
     collector), the text is the label, and model/version come from sysDescr.
   - MikroTik: serial and version from MIKROTIK-MIB, SFP cages from its optical table.
+  - VMware ESXi: the host, its VMs as guests and its datastores ("VMware ESXi" below).
 - Scrubbing: `Scrub(walk, mapper)` keeps only the OIDs above and maps names, labels, serials, MACs and IPs
   in values **and table indices** (FDB rows, ipAddrTable, LLDP management addresses).
 
@@ -27,6 +28,37 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
 |---|---|
 | `swos-2.18/` | CRS317-1G-16S+ on SwitchOS 2.18, v2c, scrubbed recording (2026-11-22). IF-MIB, BRIDGE-MIB, MikroTik OIDs |
 | `synthetic-lldp/` | **SYNTHETIC**, hand-written from the MIBs: LLDP-MIB, Q-BRIDGE, ENTITY, LAG MIB, ipAddrTable |
+
+### VMware ESXi (decision 0051, `esxi.go`)
+An agent with sysObjectID `…6876.4.1` is read as a hypervisor. Its sysDescr only fills the version when
+VMWARE-SYSTEM-MIB is missing.
+
+- **Extra walks**, only from VMware agents:
+  - VMWARE-SYSTEM-MIB product, version, build and update;
+  - VMWARE-VMINFO-MIB vmwVmTable (name, guest OS, state) and vmwVmNetTable (NIC name, port group, connected,
+    MAC);
+  - when health is due (`vendorHealthRoots`), hrStorageTable.
+- **Host:** kind server. Vendor, model and serial come from the top ENTITY-MIB entry, which ESXi reports as
+  class backplane(4), not chassis. Backplane is accepted only from ESXi agents (`hostEntity`); for every other
+  vendor `entity()` still reads chassis only. OS "VMware ESXi". Version `6.7.0 U3 (build 15160138)` on 6.x; from 7.0 the
+  update is the third number, so `8.0.3 (build 24677879)`.
+- **Guests:**
+  - in `Snapshot.Guests`, `vm:<VM ID>` with parent `self` (how they're keyed: decision 0051);
+  - up when powered on, down when powered off or suspended;
+  - OS from VMware Tools; without Tools the agent says "E: tools not installed", and the OS stays empty;
+  - NICs are virtual interfaces with their MAC (none until the VM first runs: ESXi reports zeros),
+    `Bridge` = port group.
+- **Health:** VMFS and NFS volumes become `storage` items named by the path's last element (ESXi gives no
+  datastore name over SNMP). RAM-disk rows (boot banks) and memory are skipped. ESXi 7+ lists OSDATA (VMFS-L)
+  as a fixed disk too. A row missing its size or use (a column's walk failed) is `unknown`, not 0 % used.
+- **Not served:** BRIDGE-MIB, LLDP-MIB, ipAddrTable. The agent also has no SET support at all.
+- **Scrubbing:** VM names → names; NIC names, port groups and volume paths → labels; VM MACs → MACs; guest OS →
+  free text.
+
+| Fixture | What |
+|---|---|
+| `esxi-6.7u3/` | ESXi 6.7 U3 on a mini PC, v3 (SHA/AES), scrubbed recording with health (2026-12-02): 4 VMs, one VMFS volume |
+| `esxi-8.0u3/` | ESXi 8.0 U3 nested under VMware Workstation, v3 (SHA/AES), scrubbed recording with health (2026-12-02): one never-run VM without Tools, a datastore and OSDATA |
 
 ### UPSes and PDUs (M21, decision 0036, `power.go`)
 One probe GET (`upsIdentModel`; on APC agents also `upsBasicIdentModel` and `rPDU2IdentModelNumber.1`); an agent that

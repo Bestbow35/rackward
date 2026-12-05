@@ -29,6 +29,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 8a. [Portainer](#8a-portainer)
 9. [Generic SNMP devices](#9-generic-snmp-devices)
    - 9a. [Devices no source can see (dumb switches)](#9a-devices-no-source-can-see-dumb-switches)
+   - 9b. [VMware ESXi (over SNMP)](#9b-vmware-esxi-over-snmp)
 10. [Bonds and LAGs](#10-bonds-and-lags)
 11. [Service checks](#11-service-checks)
     - 11a. [The start page (Home)](#11a-the-start-page-home)
@@ -79,7 +80,9 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Power: APC UPS over SNMP (§14g) | Smart-UPS X 3000, AP9630 card (AOS 5.1.3, PowerNet-MIB, v2c) | ✅ read live: state, charge, runtime, load, volts, self-test, outlet groups; merged with its UniFi client; mains pulled → 1 `ups_on_battery` within ~20 s, back → 1 `ups_on_mains` (2026-11-26) |
 | Power: NUT, APC rPDU2 and UPS-MIB over SNMP, Shelly, Tasmota, Redfish (§14g) | NUT network protocol, PowerNet-MIB, RFC 1628, Shelly Gen1/Gen2 and Tasmota API docs, DMTF Redfish schemas | ⚠️ synthetic fixtures; NUT, plugs and Redfish also against fakes over the network. The lab's iDRAC needs a read-only account first |
 | SNMP v1/v2c (§9) | SwOS 2.18 agent on CRS317-1G-16S+ (v2c, swos collector off) | ✅ §9 + §5 note: gate, map and ports graded with the switch read over SNMP alone (2026-11-22) |
-| SNMP v3, LLDP-MIB, Q-BRIDGE (§9) | — | ⚠️ written from the MIBs (synthetic fixture); no lab device serves them (UniFi is read through its API) |
+| SNMP v3 (§9) | ESXi 6.7 U3 and 8.0 U3 agents (SHA1 + AES128, authPriv) | ✅ read live (2026-12-02); other auth / privacy protocols only against the config's checks |
+| LLDP-MIB, Q-BRIDGE (§9) | — | ⚠️ written from the MIBs (synthetic fixture); no lab device serves them (UniFi is read through its API) |
+| VMware ESXi over SNMP (§9b) | ESXi 6.7 U3 (mini PC, 4 VMs), ESXi 8.0 U3 (nested under VMware Workstation, 1 VM) | ✅ every step in §9b: v3 user by `esxcli`, VMs with MACs and port groups, hardware, datastores and OSDATA with sizes matching `esxcli storage filesystem list`, a SET ignored (8.0), firewall limited to one address (8.0) (2026-12-02). VMs on the map behind a switch port: not checked (no switch read in that network) |
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
@@ -1389,6 +1392,92 @@ onto the map:
 - **By hand.** *Add device* on the map (kind, optional port count, optional cable to a switch
   port) and *Add cable* between any two devices. A cable added by hand wins its ports. Edit or
   remove them from the side panel; discovery never changes or removes them.
+
+## 9b. VMware ESXi (over SNMP)
+
+> ✅ Verified on ESXi 6.7 U3 (a mini PC, 4 VMs) and ESXi 8.0 U3 (nested under VMware Workstation), 2026-12-02.
+
+A standalone ESXi host is an ordinary SNMP source (§9). Rackward recognises the agent (decision 0051) and also
+reads:
+
+| MIB | Gives |
+|---|---|
+| VMWARE-SYSTEM-MIB | OS and version: `VMware ESXi 6.7.0 U3 (build 15160138)` |
+| VMWARE-VMINFO-MIB | every VM (name, guest OS, power state) and its network cards (MAC, port group, connected) |
+| ENTITY-MIB | the host hardware's vendor, model and serial |
+| HOST-RESOURCES-MIB hrStorageTable | VMFS and NFS datastores, size and use (with health, §14) |
+
+The VMs' MACs are what places them on the map, behind the switch port they're seen on. ESXi's agent serves no
+MAC table, LLDP or IP table. It has **no SET support at all**: a SET gets no answer and changes nothing, whatever
+the user's rights.
+
+### Create read-only access
+The agent is off by default. Turn on SSH (host client: *Manage → Services → TSM-SSH → Start*), log in as root,
+and put each v3 password (8+ characters) in a file of its own. `esxcli system snmp hash` reads them from the
+files, so neither ends up in the shell history:
+```sh
+printf '%s' 'auth-password' > /tmp/snmp-auth
+printf '%s' 'privacy-password' > /tmp/snmp-priv
+chmod 600 /tmp/snmp-auth /tmp/snmp-priv
+esxcli system snmp set --authentication SHA1 --privacy AES128   # the only ones 6.7 and 8.0 offer
+esxcli system snmp set --enable true                 # generates the engine ID the hashes depend on
+esxcli system snmp hash --auth-hash /tmp/snmp-auth --priv-hash /tmp/snmp-priv
+#   Authhash: <a>    Privhash: <p>
+esxcli system snmp set --users rackward/<a>/<p>/priv
+rm /tmp/snmp-auth /tmp/snmp-priv
+esxcli system snmp get                               # Enable: true, Users: rackward/…/priv
+```
+Change the engine ID later (`--engineid`) and the hashes no longer match: run `hash` and `--users` again.
+ESXi opens the `snmp` firewall ruleset itself when the agent starts (8.0 shows it off until then); it allows any
+address. To allow only the Rackward host:
+```sh
+esxcli network firewall ruleset set -r snmp --allowed-all false
+esxcli network firewall ruleset allowedip add -r snmp -i 10.0.0.5
+```
+
+### Verify
+From the Rackward host:
+```sh
+# the system group and the VM names
+snmpget  -v3 -l authPriv -u rackward -a SHA -A "$RACKWARD_SNMP_AUTH" -x AES -X "$RACKWARD_SNMP_PRIV" 10.0.0.20 1.3.6.1.2.1.1.1.0
+snmpwalk -v3 -l authPriv -u rackward -a SHA -A "$RACKWARD_SNMP_AUTH" -x AES -X "$RACKWARD_SNMP_PRIV" 10.0.0.20 1.3.6.1.4.1.6876.2.1.1.2
+# it can't change anything: no answer (Timeout), and sysContact reads back unchanged
+snmpset  -v3 -l authPriv -u rackward -a SHA -A "$RACKWARD_SNMP_AUTH" -x AES -X "$RACKWARD_SNMP_PRIV" -r 0 10.0.0.20 1.3.6.1.2.1.1.4.0 s test
+snmpget  -v3 -l authPriv -u rackward -a SHA -A "$RACKWARD_SNMP_AUTH" -x AES -X "$RACKWARD_SNMP_PRIV" 10.0.0.20 1.3.6.1.2.1.1.4.0
+# what Rackward makes of it
+rackward probe esxi-01
+```
+
+### Config
+```yaml
+collectors:
+  snmp:
+    - name: esxi-01
+      enabled: true
+      target: "10.0.0.20"
+      version: v3
+      username: rackward
+      auth_protocol: SHA            # esxcli SHA1
+      auth_password: ${RACKWARD_SNMP_AUTH}
+      priv_protocol: AES            # esxcli AES128
+      priv_password: ${RACKWARD_SNMP_PRIV}
+```
+Or on the **Sources** page, kind "SNMP device".
+
+### Notes
+- **Datastores show by UUID** (`612bb77e-…`), not by name: ESXi's agent only gives each volume's path
+  (`esxcli storage filesystem list` maps UUIDs to names). Boot banks and scratch (RAM disks) are left out.
+  ESXi 7 and later also list the **OSDATA** system volume (VMFS-L) as a disk, so it shows as a storage item too.
+- **No guest IPs**: the agent doesn't serve them. A VM's address has to come from another source.
+- A VM's OS is what VMware Tools reports. Without Tools ESXi reports none ("E: tools not installed"), and the
+  OS stays empty.
+- A VM that has never been powered on has no MAC yet (ESXi reports zeros), so it isn't placed on the map until
+  it runs.
+- A VM's ID (`vm:<n>`) is the host's own, as `vim-cmd vmsvc/getallvms` lists it.
+- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's are removed
+  (decision 0048).
+- 6.7 and 8.0 serve the same tables. The OS version reads `6.7.0 U3 (build …)` on 6.x and `8.0.3 (build …)`
+  from 7.0, where the third number is the update.
 
 ---
 

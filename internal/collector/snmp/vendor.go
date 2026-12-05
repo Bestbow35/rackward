@@ -50,6 +50,7 @@ type quirks struct {
 	sfp        map[int]bool // ifIndex of SFP cages (vendor optical table)
 	swos       bool
 	routeros   bool
+	esxi       bool // VMware ESXi (esxi.go)
 }
 
 func quirksFor(w Walk) quirks {
@@ -68,11 +69,19 @@ func quirksFor(w Walk) quirks {
 			}
 		}
 	}
+	// ESXi: keyed on sysObjectID …6876.4.1 (vmwESX), as MikroTik is on its
+	// enterprise; sysDescr ("VMware ESXi <ver> build-<n> …") only fills the
+	// version when VMWARE-SYSTEM-MIB is missing.
+	q.esxi = oid == esxiObjectID
 	return q
 }
 
 // device applies vendor facts to the device record.
 func (q quirks) device(w Walk, d *model.Device, descr string) {
+	if q.esxi {
+		esxiDevice(w, d, descr)
+		return
+	}
 	if q.vendor == "" {
 		if d.Model == "" && d.OS == "" {
 			d.OS = firstLine(descr)

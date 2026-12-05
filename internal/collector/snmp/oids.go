@@ -76,6 +76,33 @@ const (
 	mtxrFirmwareVer    = ".1.3.6.1.4.1.14988.1.1.7.4.0"
 	mtxrBoardName      = ".1.3.6.1.4.1.14988.1.1.7.8.0"
 	mtxrOpticalName    = ".1.3.6.1.4.1.14988.1.1.19.1.1.2" // index = ifIndex of an SFP cage
+
+	// VMware ESXi (read only from VMware agents). VMWARE-SYSTEM-MIB scalars.
+	vmwareEnterprise = ".1.3.6.1.4.1.6876"
+	esxiObjectID     = ".1.3.6.1.4.1.6876.4.1" // sysObjectID of an ESXi host (vmwESX)
+	vmwProdName      = ".1.3.6.1.4.1.6876.1.1.0"
+	vmwProdVersion   = ".1.3.6.1.4.1.6876.1.2.0"
+	vmwProdBuild     = ".1.3.6.1.4.1.6876.1.4.0"
+	vmwProdUpdate    = ".1.3.6.1.4.1.6876.1.5.0"
+	// VMWARE-VMINFO-MIB vmwVmTable (index = the host's VM ID).
+	vmwVmDisplayName = ".1.3.6.1.4.1.6876.2.1.1.2"
+	vmwVmGuestOS     = ".1.3.6.1.4.1.6876.2.1.1.4"
+	vmwVmState       = ".1.3.6.1.4.1.6876.2.1.1.6"
+	// vmwVmNetTable (index = VM ID + NIC index).
+	vmwVmNetName      = ".1.3.6.1.4.1.6876.2.4.1.3"
+	vmwVmNetNetwork   = ".1.3.6.1.4.1.6876.2.4.1.4" // the port group
+	vmwVmNetConnected = ".1.3.6.1.4.1.6876.2.4.1.6"
+	vmwVmMAC          = ".1.3.6.1.4.1.6876.2.4.1.7"
+
+	// HOST-RESOURCES-MIB hrStorageTable (index = hrStorageIndex). Read as
+	// health, only from VMware agents (their VMFS / NFS volumes).
+	hrStorageType            = ".1.3.6.1.2.1.25.2.3.1.2"
+	hrStorageDescr           = ".1.3.6.1.2.1.25.2.3.1.3"
+	hrStorageAllocationUnits = ".1.3.6.1.2.1.25.2.3.1.4"
+	hrStorageSize            = ".1.3.6.1.2.1.25.2.3.1.5"
+	hrStorageUsed            = ".1.3.6.1.2.1.25.2.3.1.6"
+	hrStorageFixedDisk       = ".1.3.6.1.2.1.25.2.1.4"
+	hrStorageNetworkDisk     = ".1.3.6.1.2.1.25.2.1.10"
 )
 
 // walkRoots are read in this order. The system group comes first: it proves
@@ -100,6 +127,15 @@ var walkRoots = []string{
 // vendorRoots are read only when sysObjectID is under the vendor's tree.
 var vendorRoots = map[string][]string{
 	mikrotikEnterprise: {mtxrSerialNumber, mtxrFirmwareVer, mtxrBoardName, mtxrOpticalName},
+	vmwareEnterprise: {vmwProdName, vmwProdVersion, vmwProdBuild, vmwProdUpdate,
+		vmwVmDisplayName, vmwVmGuestOS, vmwVmState,
+		vmwVmNetName, vmwVmNetNetwork, vmwVmNetConnected, vmwVmMAC},
+}
+
+// vendorHealthRoots are read like vendorRoots, but only when health is due
+// (collector.HealthDue), like every collector's disks and storage.
+var vendorHealthRoots = map[string][]string{
+	vmwareEnterprise: {hrStorageType, hrStorageDescr, hrStorageAllocationUnits, hrStorageSize, hrStorageUsed},
 }
 
 // walkRoot is the subtree to walk for a scalar or column: a scalar's ".0"
@@ -123,10 +159,12 @@ func allowed(oid string) bool {
 			return true
 		}
 	}
-	for _, rs := range vendorRoots {
-		for _, r := range rs {
-			if in(r) {
-				return true
+	for _, m := range []map[string][]string{vendorRoots, vendorHealthRoots} {
+		for _, rs := range m {
+			for _, r := range rs {
+				if in(r) {
+					return true
+				}
 			}
 		}
 	}
