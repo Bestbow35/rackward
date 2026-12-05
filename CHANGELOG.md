@@ -6,6 +6,31 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.3.2 — 2026-12-04
+
+- **VMware ESXi over SNMP** (from a contribution by robkleinpeter): add an ESXi host as an SNMP source and Rackward reads
+  the host's hardware, its VMs as guests with their network cards' MACs and port groups, and its datastores as storage
+  health. ESXi 6.7 U3 and 8.0 U3 were recorded; setup guide §9b and the in-app SNMP guide have the `esxcli` steps.
+  Read-only: the ESXi agent has no SET support at all.
+- **Scan now confirms a move.** A device that moved (to another access point, or off a switch port) used to show in both
+  places until the next scheduled scan, because a cable only goes down after it's missing for `gone_after_cycles` cycles
+  (default 2). *Scan now* now runs that many cycles in a row, so one click shows the move. The button stays on
+  *Scanning…* until they're done. Decision 0052.
+- **Wi-Fi roaming is recorded.** A device that moves to another access point is a `wifi_roamed` change (which AP to which, and
+  the signal) in the changes list and the log. It sends no message unless you make an alert rule for it (Alerts → *Add a custom
+  rule*), since phones roam all day. The demo shows one: `phone-01` walks to the other access point and back. Decision 0053.
+- **Map: a *Select* button** in the toolbar. Switch it on, then drag a box on the map or click devices (tap on a phone) to pick
+  several; drag one and they all move, and all are saved. Right-drag or Space-drag pans, **Esc** drops the picks (again: leaves
+  Select mode). Shift-drag a box or Ctrl/Cmd-click does the same without the button.
+- **Map: Wi-Fi devices go with their access point.** In Select mode, dragging an access point carries the Wi-Fi devices on it, and
+  they settle in a neat block under it when you let go. A Wi-Fi device you placed by hand is organised under its new access point
+  when it moves to another one, instead of staying behind. Decision 0054.
+- **Map: line up the picked devices in a grid.** Choose *Rows* or *Columns* and how many, and the other direction grows as
+  far as it needs (3 rows: as many columns as it takes; 3 columns: as many rows). Two sliders set the space across and the
+  space down, 0 to 200 px, and the devices follow as you move them. *Undo* puts them back. Your choice is remembered.
+- **Map: the devices on an access point stand in a column under it** (a second one past 8), and a device added later goes
+  at the bottom of it. Names sort naturally in a fresh layout (`c2` before `c10`).
+
 ## v1.3.1 — 2026-12-03
 
 - **A device on a VM's or container's address is no longer folded into it.** When the router or controller saw the

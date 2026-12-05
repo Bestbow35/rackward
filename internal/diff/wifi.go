@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -56,6 +57,29 @@ func (d *differ) wifi(next *State) {
 		next.WiFi = append(next.WiFi, w)
 	}
 	slices.SortStableFunc(next.WiFi, func(a, b WiFiState) int { return strings.Compare(a.Key(), b.Key()) })
+	d.roams(next)
+}
+
+// roams is wifi_roamed: a device that was on one access point at the last
+// read and is on another now. Only devices both reads know, so the first
+// read of a source, a new device and a device that left Wi-Fi say nothing.
+// A read that failed keeps the old one, so it can't make a roam.
+func (d *differ) roams(next *State) {
+	was := map[string]Association{}
+	for _, a := range d.prev.Associations() {
+		was[a.Client.DeviceID] = a
+	}
+	for _, a := range next.Associations() {
+		old, ok := was[a.Client.DeviceID]
+		if !ok || old.APID == a.APID || d.next[a.Client.DeviceID] == nil || d.next[a.APID] == nil || d.next[old.APID] == nil {
+			continue
+		}
+		from, to := label(&d.next[old.APID].Device), label(&d.next[a.APID].Device)
+		d.emit(model.Event{Kind: model.EventWiFiRoamed, DeviceID: a.Client.DeviceID, Subject: "wifi:" + a.Client.DeviceID,
+			Summary: fmt.Sprintf("%s moved from %s to %s", label(&d.next[a.Client.DeviceID].Device), from, to),
+			Before:  map[string]any{"ap": old.APID, "ap_name": from, "signal_dbm": old.Client.SignalDBm},
+			After:   map[string]any{"ap": a.APID, "ap_name": to, "signal_dbm": a.Client.SignalDBm, "band": a.Client.Band}})
+	}
 }
 
 // Association is a device on Wi-Fi: the access point it's on now.

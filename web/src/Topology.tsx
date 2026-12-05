@@ -3,8 +3,11 @@ import {
   Background,
   Controls,
   MiniMap,
+  Panel,
   ReactFlow,
+  SelectionMode,
   useNodesState,
+  useStoreApi,
   ViewportPortal,
   type NodeChange,
   type NodeTypes,
@@ -22,7 +25,7 @@ import { LinkEdgeView, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
 import { buildEdges, midText, wifiEdges, type MapEdge } from "./edges";
 import { routeCables } from "./cableRoutes";
 import { controllerKind } from "./bmc";
-import { NODE_H, NODE_W, placeNew, placeOnAir, treeLayout } from "./layout";
+import { DEFAULT_GRID, GAP_MAX, gridPositions, NODE_H, NODE_W, placeNew, placeOnAir, treeLayout, type Grid } from "./layout";
 import { GRID, snap, type Box, type Guide } from "./snap";
 import { SidePanel } from "./SidePanel";
 import { CableForm, DeviceForm, SuggestionsCard } from "./ManualTools";
@@ -55,6 +58,9 @@ function onAirPositions(t: Topo, at: (id: string) => Point | undefined, extra: (
   return placeOnAir(air, boxes, pinned);
 }
 const FLASH_MS = 20_000;
+const NONE: ReadonlySet<string> = new Set();
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
+
 /** How close, in screen pixels, a dragged device snaps into line with another. */
 const SNAP_PX = 10;
 
@@ -103,6 +109,22 @@ function setPref(key: string, v: string) {
   }
 }
 
+/** How picked devices are set out, as last chosen on this browser. */
+function savedGrid(): Grid {
+  try {
+    const g = JSON.parse(pref("rackward.grid", "")) as Partial<Grid>;
+    const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && v >= lo && v <= hi ? Math.round(v) : d);
+    return {
+      by: g.by === "rows" || g.by === "columns" ? g.by : DEFAULT_GRID.by,
+      count: num(g.count, 1, 99, DEFAULT_GRID.count),
+      gapX: num(g.gapX, 0, GAP_MAX, DEFAULT_GRID.gapX),
+      gapY: num(g.gapY, 0, GAP_MAX, DEFAULT_GRID.gapY),
+    };
+  } catch {
+    return DEFAULT_GRID;
+  }
+}
+
 /** Room around the fitted map; on a phone, clear of the search box above it and the buttons below. */
 function fitOptions(duration: number) {
   return matches(HANDHELD)
@@ -145,6 +167,10 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [topo, setTopo] = useState<Topo | null>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNode>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  // Everything React Flow has picked: a click, a Shift-drag box, a Ctrl/Cmd-click, or Select mode.
+  // It comes from React Flow's own "select" changes (see onChanges), not from the nodes' flags.
+  // `selected` is the one whose panel is open.
+  const [group, setGroup] = useState<ReadonlySet<string>>(NONE);
   const [events, setEvents] = useState<EventDTO[]>([]);
   const [flash, setFlash] = useState<Map<string, number>>(new Map());
   const [error, setError] = useState("");
@@ -166,6 +192,14 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [qOpen, setQOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [scan, setScan] = useState<"" | "queued" | "error">("");
+  // Scan now runs several cycles in a row: it's over a few seconds after the last one ends.
+  const scanTimer = useRef<number>(0);
+  const scanning = useRef(false);
+  scanning.current = scan === "queued";
+  const scanEnds = (ms: number) => {
+    window.clearTimeout(scanTimer.current);
+    scanTimer.current = window.setTimeout(() => setScan(""), ms);
+  };
   const [adding, setAdding] = useState<"" | "device" | "cable">("");
   const phone = useMedia(PHONE);
   const handheld = useMedia(HANDHELD);
@@ -173,6 +207,30 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // With a finger, a swipe that starts on a device would drag it and save that,
   // so devices stay put until "Move devices" is switched on.
   const [moving, setMoving] = useState(false);
+  // Select mode (the Select button): a click picks or drops a device, a drag on the empty map draws a box
+  // (a finger still pans), and Line up appears. Shift-drag and Ctrl-click work without it.
+  const [picking, setPicking] = useState(false);
+  const pickingRef = useRef(false);
+  pickingRef.current = picking;
+  const flowStore = useStoreApi();
+  // How picked devices are set out (rows or columns, how many, the gaps), and, once Line up has been
+  // pressed, where they stood before: changing the settings then sets them out again from there, live.
+  const [grid, setGrid] = useState<Grid>(savedGrid);
+  const [lined, setLined] = useState<{ ids: string[]; from: Map<string, Point> } | null>(null);
+  const saveTimer = useRef(0);
+  // Saves in flight or about to start: a refresh of the map waits for them, or it would put the old places back for a moment.
+  const writes = useRef(0);
+  const loadAgain = useRef(0);
+  const loadRef = useRef<(() => Promise<void>) | null>(null);
+  // The Line up settings take room: open on a screen with plenty, folded away on a phone until asked for.
+  const [arrangeOpen, setArrangeOpen] = useState(() => !window.matchMedia(PHONE).matches);
+  // In Select mode a click on a device adds it to the picked ones (or drops it), as Ctrl-click does: React Flow is told so
+  // just for that click. Grabbing a device that isn't picked starts a new pick of that one, and moves only it.
+  const clickAdds = (e: React.MouseEvent) => {
+    if (!picking || !(e.target instanceof Element) || !e.target.closest(".react-flow__node")) return;
+    flowStore.setState({ multiSelectionActive: true });
+    window.setTimeout(() => flowStore.setState({ multiSelectionActive: false }), 0);
+  };
   // The cable whose card shows: the one under the pointer, else the one last
   // clicked or tapped (a phone has no pointer to rest on it).
   const [hovered, setHovered] = useState<string | null>(null);
@@ -181,6 +239,9 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [guides, setGuides] = useState<{ lines: Guide[]; px: number }>({ lines: [], px: 1 });
   // Set while a device is being dragged: where each one was snapped to.
   const drag = useRef<Map<string, Point> | null>(null);
+  // While dragging in Select mode: each Wi-Fi device's place relative to its access point, so that it
+  // goes where the access point goes.
+  const follow = useRef<Map<string, { ap: string; dx: number; dy: number }>>(new Map());
   const [, tick] = useState(0);
   const rf = useRef<ReactFlowInstance<DeviceNode, MapEdge> | null>(null);
   const fitted = useRef(false);
@@ -196,10 +257,18 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     [onLoggedOut],
   );
 
+  // A Wi-Fi device that is saved is pinned: its access point is saved with it, so that when it joins
+  // another one the pin is dropped and it's placed under the new one (see load).
   const savePositions = useCallback(
-    (ps: Map<string, Point>) => {
-      if (ps.size === 0) return;
-      api.saveLayout([...ps].map(([device_id, p]) => ({ device_id, ...round(p) }))).catch(handleAuthError);
+    (ps: Map<string, Point>): Promise<void> => {
+      if (ps.size === 0) return Promise.resolve();
+      const t = topoRef.current;
+      const ap = new Map(t?.wireless.map((w) => [w.device_id, w.ap_id]));
+      const wifi = new Set(t?.nodes.filter((n) => n.wifi_only).map((n) => n.id));
+      return api
+        .saveLayout([...ps].map(([device_id, p]) => ({ device_id, ...round(p), ...(wifi.has(device_id) && ap.has(device_id) ? { anchor: ap.get(device_id) } : {}) })))
+        .then(() => undefined)
+        .catch(handleAuthError);
     },
     [handleAuthError],
   );
@@ -208,6 +277,11 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // nodes without one are placed automatically and the placement is saved,
   // so the layout never jumps on refresh.
   const load = useCallback(async () => {
+    if (drag.current || writes.current > 0) {
+      window.clearTimeout(loadAgain.current);
+      loadAgain.current = window.setTimeout(() => void loadRef.current?.(), 400);
+      return;
+    }
     let t: Topo;
     try {
       t = await api.topology(showWiFiRef.current);
@@ -247,14 +321,21 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     const here = new Set(base.map((n) => n.id));
     const fresh = placeNew(base, joins(t).filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), placed, extra);
     savePositions(fresh);
-    const dragged = new Map(t.nodes.filter((n) => n.wifi_only && n.position).map((n) => [n.id, n.position!]));
+    // A pinned Wi-Fi device whose access point has changed since it was put there is let go: it is
+    // placed under the new one. One pinned before the access point was recorded is recorded now.
+    const apOf = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
+    const pinned = t.nodes.filter((n) => n.wifi_only && n.position && apOf.has(n.id));
+    const let_go = new Set(pinned.filter((n) => n.anchor && n.anchor !== apOf.get(n.id)).map((n) => n.id));
+    if (let_go.size > 0) void api.saveLayout([], [...let_go]).catch(handleAuthError);
+    savePositions(new Map(pinned.filter((n) => !n.anchor).map((n) => [n.id, n.position!])));
+    const dragged = new Map(t.nodes.filter((n) => n.wifi_only && n.position && !let_go.has(n.id)).map((n) => [n.id, n.position!]));
     const air = onAirPositions(t, (id) => placed.get(id) ?? fresh.get(id), extra, dragged);
     setNodes(
       t.nodes.map((d) => ({
         id: d.id,
         type: "device" as const,
         // One that was dragged stays where it was put.
-        position: (d.wifi_only ? (d.position ?? air.get(d.id)) : (placed.get(d.id) ?? fresh.get(d.id))) ?? { x: 0, y: 0 },
+        position: (d.wifi_only ? ((let_go.has(d.id) ? undefined : d.position) ?? air.get(d.id)) : (placed.get(d.id) ?? fresh.get(d.id))) ?? { x: 0, y: 0 },
         measured: cur.get(d.id)?.measured,
         data: { device: d, flash: false },
       })),
@@ -268,6 +349,8 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       setTimeout(() => rf.current && openView(rf.current, joins(t)), 60);
     }
   }, [handleAuthError, savePositions, setNodes]);
+
+  loadRef.current = load;
 
   // Coalesce bursts (events + cycle arrive together) into one refetch.
   const pending = useRef<number | undefined>(undefined);
@@ -307,7 +390,10 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       });
       reload();
     },
-    onCycle: () => reload(),
+    onCycle: () => {
+      reload();
+      if (scanning.current) scanEnds(4000);
+    },
     onError: () => {
       api
         .session()
@@ -364,7 +450,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     () =>
       nodes.map((n) => {
         const f = flash.has(n.id);
-        const sel = n.id === selected;
+        const sel = n.id === selected || group.has(n.id);
         const ls = linkStats.get(n.id);
         const dim = q !== "" && !matchIds.has(n.id);
         // "Show clients" is about the cabled ones; the Wi-Fi button has its own.
@@ -374,7 +460,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         if (more === n.data.details && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed) return n;
         return { ...n, selected: sel, hidden, data: { ...n.data, flash: f, dim, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, wifi } };
       }),
-    [nodes, flash, selected, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, onWiFi],
+    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, onWiFi],
   );
   const flyTo = (id: string) => {
     const n = rf.current?.getNode(id);
@@ -442,7 +528,19 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // While dragging, move devices to the snapped spot instead of exactly under
   // the pointer (see snap.ts). Keyboard moves are left alone.
   const onChanges = useCallback(
-    (changes: NodeChange<DeviceNode>[]) => {
+    (all: NodeChange<DeviceNode>[]) => {
+      // Who is picked is kept here, and the nodes follow it (shownNodes): React Flow's own
+      // select changes are read and not passed on, or the nodes would fight over it.
+      const picks = all.filter((c) => c.type === "select");
+      if (picks.length > 0) {
+        setGroup((g) => {
+          const next = new Set(g);
+          for (const c of picks) if (c.type === "select") c.selected ? next.add(c.id) : next.delete(c.id);
+          return sameSet(g, next) ? g : next;
+        });
+      }
+      const changes = picks.length > 0 ? all.filter((c) => c.type !== "select") : all;
+      if (changes.length === 0) return;
       const inst = rf.current;
       const lead = changes.find((c) => c.type === "position" && c.position);
       if (!drag.current || !inst || lead?.type !== "position" || !lead.position) return onNodesChange(changes);
@@ -450,7 +548,15 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         const m = inst.getInternalNode(id)?.measured;
         return { ...p, w: m?.width ?? NODE_W, h: m?.height ?? NODE_H };
       };
-      const dragged = new Set(changes.map((c) => (c.type === "position" ? c.id : "")));
+      // An access point on the move takes its Wi-Fi devices with it (Select mode).
+      const moving = new Map(changes.flatMap((c) => (c.type === "position" && c.position ? [[c.id, c.position] as const] : [])));
+      const carried: NodeChange<DeviceNode>[] = [];
+      for (const [id, f] of follow.current) {
+        const ap = moving.get(f.ap);
+        if (ap && !moving.has(id)) carried.push({ type: "position", id, position: { x: ap.x + f.dx, y: ap.y + f.dy }, dragging: true });
+      }
+      const moved = carried.length > 0 ? [...changes, ...carried] : changes;
+      const dragged = new Set(moved.map((c) => (c.type === "position" ? c.id : "")));
       const others = nodesRef.current.filter((n) => !dragged.has(n.id) && !inst.getNode(n.id)?.hidden).map((n) => box(n.id, n.position));
       const zoom = inst.getZoom();
       const to = snap(box(lead.id, lead.position), others, SNAP_PX / zoom);
@@ -458,7 +564,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       const dy = to.y - lead.position.y;
       setGuides({ lines: lead.dragging ? to.guides : [], px: 1 / zoom });
       onNodesChange(
-        changes.map((c) => {
+        moved.map((c) => {
           if (c.type !== "position" || !c.position) return c;
           const position = { x: c.position.x + dx, y: c.position.y + dy };
           drag.current?.set(c.id, position);
@@ -471,6 +577,17 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
 
   const onDragStart = useCallback(() => {
     drag.current = new Map();
+    follow.current = new Map();
+    const t = topoRef.current;
+    if (pickingRef.current && t) {
+      const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
+      const wifi = new Set(t.nodes.filter((n) => n.wifi_only).map((n) => n.id));
+      for (const w of t.wireless) {
+        const ap = at.get(w.ap_id);
+        const me = at.get(w.device_id);
+        if (ap && me && wifi.has(w.device_id)) follow.current.set(w.device_id, { ap: w.ap_id, dx: me.x - ap.x, dy: me.y - ap.y });
+      }
+    }
     setHovered(null);
     setPicked(null);
   }, []);
@@ -478,11 +595,25 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     (_e, _node, dragged) => {
       // React Flow reports where the pointer is; save where the device landed.
       const landed = drag.current;
+      const carried = follow.current;
       drag.current = null;
+      follow.current = new Map();
+      setLined(null);
       setGuides({ lines: [], px: 1 });
-      savePositions(new Map(dragged.map((n) => [n.id, landed?.get(n.id) ?? n.position])));
+      const t = topoRef.current;
+      const saves = new Map(dragged.map((n) => [n.id, landed?.get(n.id) ?? n.position]));
+      // A Wi-Fi device that went along with its access point is saved only if it was pinned: the others
+      // are placed under the access point again, which is what lets them follow it when they roam.
+      const pins = new Set(t?.nodes.filter((n) => n.wifi_only && n.position).map((n) => n.id));
+      for (const [id, f] of carried) if (landed?.has(id) && landed.has(f.ap) && pins.has(id)) saves.set(id, landed.get(id)!);
+      // An access point that moved: settle its unpinned Wi-Fi devices under it once its place is saved.
+      const settle = (t?.wireless ?? []).some((w) => saves.has(w.ap_id) && !saves.has(w.device_id));
+      writes.current++;
+      void savePositions(saves)
+        .finally(() => void (writes.current--))
+        .then(() => settle && void load());
     },
-    [savePositions],
+    [savePositions, load],
   );
 
   const relayout = () => {
@@ -502,15 +633,88 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     setTimeout(() => rf.current?.fitView(fitOptions(300)), 60);
   };
 
+  // The picked devices that are on the map now.
+  const chosen = useMemo(() => shownNodes.filter((n) => group.has(n.id) && !n.hidden).map((n) => n.id), [shownNodes, group]);
+  const clearGroup = () => setGroup(NONE);
+  // One device picked is the one whose panel is open: closing the panel, or opening another, drops it.
+  useEffect(() => {
+    setGroup((g) => {
+      if (g.size === 0) return g;
+      if (selected && !(g.size === 1 && g.has(selected))) return NONE;
+      if (!selected && g.size === 1 && !picking) return NONE;
+      return g;
+    });
+  }, [selected, picking, group]);
+
+  // Escape: drop the picked devices; again, leave Select mode.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (el.isContentEditable || (el.tagName === "INPUT" && (el as HTMLInputElement).type !== "range") || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      if (group.size > 0) setGroup(NONE);
+      else if (picking) setPicking(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [group, picking]);
+
+  // Set the picked devices out in a grid. `from` is where they stood before Line up, so the settings can be
+  // changed over and over without the devices drifting; the new places are kept a moment after the last change.
+  const setOut = (g: Grid, ids: string[], from: Map<string, Point>) => {
+    const inst = rf.current;
+    if (!inst) return;
+    const items = ids.map((id) => {
+      const m = inst.getInternalNode(id)?.measured;
+      return { id, ...(from.get(id) ?? { x: 0, y: 0 }), w: m?.width ?? NODE_W, h: m?.height ?? NODE_H };
+    });
+    const to = gridPositions(items, g);
+    setNodes((ns) => ns.map((n) => ({ ...n, position: to.get(n.id) ?? n.position })));
+    if (!saveTimer.current) writes.current++;
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = 0;
+      void savePositions(to).finally(() => void (writes.current--));
+    }, 300);
+  };
+  const lineUp = () => {
+    if (chosen.length < 2) return;
+    const from = lined && lined.ids.length === chosen.length && chosen.every((id) => lined.ids.includes(id)) ? lined.from : new Map(nodesRef.current.filter((n) => chosen.includes(n.id)).map((n) => [n.id, n.position]));
+    setLined({ ids: chosen, from });
+    setOut(grid, chosen, from);
+  };
+  const changeGrid = (patch: Partial<Grid>) => {
+    const next = { ...grid, ...patch };
+    setGrid(next);
+    setPref("rackward.grid", JSON.stringify(next));
+    if (lined) setOut(next, lined.ids, lined.from);
+  };
+  const undoLineUp = () => {
+    if (!lined) return;
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = 0;
+      writes.current--;
+    }
+    setNodes((ns) => ns.map((n) => ({ ...n, position: lined.from.get(n.id) ?? n.position })));
+    writes.current++;
+    void savePositions(lined.from).finally(() => void (writes.current--));
+    setLined(null);
+  };
+  // A different set of devices, or a drag, ends the live adjusting.
+  useEffect(() => {
+    if (lined && (chosen.length !== lined.ids.length || chosen.some((id) => !lined.ids.includes(id)))) setLined(null);
+  }, [chosen, lined]);
+
   const scanNow = () => {
     api
       .scan()
-      .then(() => setScan("queued"))
+      .then(() => (setScan("queued"), scanEnds(90_000)))
       .catch((e) => {
         setScan("error");
+        scanEnds(8000);
         handleAuthError(e);
       });
-    window.setTimeout(() => setScan(""), 8000);
   };
 
   const togglePorts = () => {
@@ -580,7 +784,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       {error && <div className="banner">{error}</div>}
 
       <main className="main">
-        <div className="map">
+        <div className={picking && !touch ? "map selecting" : "map"} onClickCapture={clickAdds}>
           <div className="map-top">
           <div className="map-toolbar">
             <div className="map-title floating">
@@ -690,6 +894,15 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
                   <Icon name="move" />
                 </button>
               )}
+              <button
+                className="ghost map-select"
+                onClick={() => (setPicking(!picking), picking && clearGroup())}
+                aria-pressed={picking}
+                title="Pick several devices to move together or line up (Shift-drag a box or Ctrl-click does the same)"
+              >
+                <Icon name="check" />
+                <span>Select</span>
+              </button>
               <button className="icon-btn ghost" onClick={relayout} title="Re-arrange every device automatically">
                 <Icon name="layout" />
               </button>
@@ -763,8 +976,15 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
             onNodeDragStop={onDragStop}
             nodeDragThreshold={5}
             nodeClickDistance={5}
-            onNodeClick={(_, n) => (setSelected(n.id), setPicked(null))}
+            onNodeClick={(e, n) => {
+              setPicked(null);
+              // In Select mode, or with Ctrl/Cmd/Shift, a click picks or drops a device and the panel closes.
+              setSelected(picking || e.ctrlKey || e.metaKey || e.shiftKey ? null : n.id);
+            }}
             onPaneClick={() => (setSelected(null), setPicked(null))}
+            onSelectionStart={() => setSelected(null)}
+            onSelectionDragStart={() => onDragStart()}
+            onSelectionDragStop={(e, ns) => onDragStop(e.nativeEvent, ns[0]!, ns)}
             onEdgeMouseEnter={(_, e) => setHovered(e.id)}
             onEdgeMouseLeave={() => setHovered(null)}
             onEdgeClick={(_, e) => setPicked(e.id)}
@@ -772,13 +992,97 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
               rf.current = inst;
             }}
             nodesConnectable={false}
-            nodesDraggable={!touch || moving}
+            nodesDraggable={!touch || moving || picking}
+            selectionOnDrag={picking && !touch}
+            panOnDrag={picking && !touch ? [1, 2] : true}
+            selectionMode={SelectionMode.Partial}
             deleteKeyCode={null}
             minZoom={0.1}
             maxZoom={2.5}
             proOptions={{ hideAttribution: true }}
           >
             <Background gap={2 * GRID} size={1.4} />
+            {(picking || chosen.length > 1) && (
+              <Panel position="bottom-center" className="map-group floating">
+                <div className="map-group-head">
+                  <strong>{chosen.length === 0 ? "Select devices" : `${chosen.length} selected`}</strong>
+                  <span className="map-group-end">
+                    {chosen.length > 1 && (
+                      <button className="ghost" aria-expanded={arrangeOpen} onClick={() => setArrangeOpen(!arrangeOpen)}>
+                        {arrangeOpen ? "Hide line up" : "Line up…"}
+                      </button>
+                    )}
+                    {chosen.length > 0 && (
+                      <button className="ghost" onClick={clearGroup}>
+                        Clear
+                      </button>
+                    )}
+                    {picking && (
+                      <button className="ghost" onClick={() => (setPicking(false), clearGroup())}>
+                        Done
+                      </button>
+                    )}
+                  </span>
+                </div>
+                <div className="muted small map-hint">
+                  {chosen.length < 2
+                    ? touch
+                      ? "tap devices to pick them"
+                      : "drag a box on the map or click devices · right-drag or Space-drag to pan · Esc to finish"
+                    : "drag one to move them all"}
+                </div>
+                {chosen.length > 1 && arrangeOpen && (
+                  <div className="map-arrange" role="group" aria-label="Line up the selected devices">
+                    <div className="map-arrange-row">
+                      <span className="seg" role="group" aria-label="Count">
+                        <button className={grid.by === "rows" ? "on" : ""} aria-pressed={grid.by === "rows"} onClick={() => changeGrid({ by: "rows" })}>
+                          Rows
+                        </button>
+                        <button className={grid.by === "columns" ? "on" : ""} aria-pressed={grid.by === "columns"} onClick={() => changeGrid({ by: "columns" })}>
+                          Columns
+                        </button>
+                      </span>
+                      <span className="stepper">
+                        <button className="ghost" aria-label="One fewer" disabled={grid.count <= 1} onClick={() => changeGrid({ count: grid.count - 1 })}>
+                          −
+                        </button>
+                        <output aria-label={grid.by === "rows" ? "Rows" : "Columns"}>{Math.min(grid.count, chosen.length)}</output>
+                        <button className="ghost" aria-label="One more" disabled={grid.count >= chosen.length} onClick={() => changeGrid({ count: Math.min(grid.count + 1, chosen.length) })}>
+                          +
+                        </button>
+                      </span>
+                      <span className="muted small">{grid.by === "rows" ? "as many columns as it takes" : "as many rows as it takes"}</span>
+                    </div>
+                    <div className="map-arrange-row">
+                      <label className="gap">
+                        <span>Space across</span>
+                        <input type="range" min={0} max={GAP_MAX} step={2} value={grid.gapX} onChange={(e) => changeGrid({ gapX: Number(e.target.value) })} />
+                        <output>{grid.gapX}px</output>
+                      </label>
+                      <label className="gap">
+                        <span>Space down</span>
+                        <input type="range" min={0} max={GAP_MAX} step={2} value={grid.gapY} onChange={(e) => changeGrid({ gapY: Number(e.target.value) })} />
+                        <output>{grid.gapY}px</output>
+                      </label>
+                    </div>
+                    <div className="map-arrange-row">
+                      {lined ? (
+                        <>
+                          <span className="muted small">Lined up: change the settings above and it follows.</span>
+                          <button className="ghost" onClick={undoLineUp}>
+                            Undo
+                          </button>
+                        </>
+                      ) : (
+                        <button className="primary" onClick={lineUp}>
+                          Line up
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </Panel>
+            )}
             <ViewportPortal>
               {guides.lines.map((g) => {
                 const line = guides.px * 1.5;

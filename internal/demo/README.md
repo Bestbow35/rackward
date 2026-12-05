@@ -7,7 +7,7 @@ The built-in fake lab behind `rackward serve --demo`. Never imports or copies an
   `demo-docker` (M14: monitor-01 runs Docker; four containers, published ports, health checks)). M18: demo-proxmox's
   nightly vzdump job (win-test excluded: a standing "no backup"; `BackupFail` makes a run fail for media-01 →
   `backup_failed`, a retry at its end works), demo-truenas's replication, cloud sync and local-only snapshots. M19: update reports (Proxmox 9.1 → 9.1.7, TrueNAS
-  25.10.1 → 25.10.2, RouterOS 7.19.4 → 7.20.6, sw-core-01 firmware), and ap-hall-01 takes its offered firmware once,
+  25.10.1 → 25.10.2, RouterOS 7.19.4 → 7.20.6, sw-core-01 firmware), phone-01 roams to ap-office-01 and back (`PhoneRoams`: two `wifi_roamed`), and ap-hall-01 takes its offered firmware once,
   `APUpgrade` after the start (`version_changed`). No online lookups in the demo. M20: sw-agg-01's RouterOS
   configuration (port 5's comment changes once, `PortRenamed` after the start: `config_changed`) and every guest's
   config. Each reports only what its kind of source would see (no merging), so the

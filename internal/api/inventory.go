@@ -21,6 +21,7 @@ type Data interface {
 	Events(ctx context.Context, q store.EventQuery) ([]model.Event, error)
 	Layout(ctx context.Context) (map[string]store.Position, error)
 	SaveLayout(ctx context.Context, ps []store.Position) ([]string, error)
+	ClearLayout(ctx context.Context, ids []string) error
 	LastRuns(ctx context.Context) ([]store.Run, error)
 }
 
@@ -60,8 +61,10 @@ type Node struct {
 	Guests    *GuestCount  `json:"guests,omitempty"`
 	Health    *HealthBadge `json:"health,omitempty"` // disks, pools, storage, backups (M7)
 	Position  *Point       `json:"position"`         // null = not placed yet
-	BMC       *BMCRef      `json:"bmc,omitempty"`    // its iLO / iDRAC (decision 0019)
-	BMCOf     *BMCHost     `json:"bmc_of,omitempty"` // it is the iLO / iDRAC of this
+	// Anchor: the access point a pinned Wi-Fi device was on when it was put there.
+	Anchor string   `json:"anchor,omitempty"`
+	BMC    *BMCRef  `json:"bmc,omitempty"`    // its iLO / iDRAC (decision 0019)
+	BMCOf  *BMCHost `json:"bmc_of,omitempty"` // it is the iLO / iDRAC of this
 	// WiFiOnly: on the map only because every Wi-Fi device was asked for.
 	WiFiOnly bool `json:"wifi_only,omitempty"`
 }
@@ -448,6 +451,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 		n.WiFiOnly = !cabled[d.ID]
 		if p, ok := layout[d.ID]; ok {
 			n.Position = &Point{X: p.X, Y: p.Y}
+			n.Anchor = p.Anchor
 		}
 		out.Nodes = append(out.Nodes, n)
 	}
@@ -634,17 +638,26 @@ const maxLayoutPositions = 5000
 func (s *server) saveLayout(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Positions []store.Position `json:"positions"`
+		// Clear lists devices whose saved place is forgotten.
+		Clear []string `json:"clear"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "body must be JSON: {\"positions\": [{\"device_id\", \"x\", \"y\"}]}")
+		writeError(w, http.StatusBadRequest, "body must be JSON: {\"positions\": [{\"device_id\", \"x\", \"y\"}], \"clear\": [\"device_id\"]}")
 		return
 	}
-	if len(body.Positions) > maxLayoutPositions {
+	if len(body.Positions) > maxLayoutPositions || len(body.Clear) > maxLayoutPositions {
 		writeError(w, http.StatusBadRequest, "too many positions")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
+	if len(body.Clear) > 0 {
+		if err := s.data.ClearLayout(ctx, body.Clear); err != nil {
+			s.log.Error("api: clear layout", "err", err)
+			writeError(w, http.StatusBadRequest, "could not clear the layout")
+			return
+		}
+	}
 	skipped, err := s.data.SaveLayout(ctx, body.Positions)
 	if err != nil {
 		s.log.Error("api: save layout", "err", err)
@@ -655,11 +668,15 @@ func (s *server) saveLayout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) scan(w http.ResponseWriter, _ *http.Request) {
-	if s.trigger == nil {
+	run := s.scanNow
+	if run == nil {
+		run = s.trigger
+	}
+	if run == nil {
 		writeError(w, http.StatusServiceUnavailable, "the scheduler isn't running")
 		return
 	}
-	s.trigger()
+	run()
 	writeJSON(w, http.StatusAccepted, map[string]bool{"queued": true})
 }
 

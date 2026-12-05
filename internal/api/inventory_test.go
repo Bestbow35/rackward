@@ -374,6 +374,26 @@ func TestLayoutSavedAndServed(t *testing.T) {
 	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/layout", `not json`); resp.StatusCode != 400 {
 		t.Errorf("bad body: %d", resp.StatusCode)
 	}
+
+	// A pin remembers its access point; "clear" forgets the place.
+	if resp, body := do(t, nil, "PUT", srv.URL+"/api/layout", `{"positions":[{"device_id":"`+id+`","x":5,"y":6,"anchor":"dev_ap"}]}`); resp.StatusCode != 200 {
+		t.Fatalf("pin: %d %s", resp.StatusCode, body)
+	}
+	_, body = do(t, nil, "GET", srv.URL+"/api/topology", "")
+	for _, n := range decode[Topology](t, body).Nodes {
+		if n.ID == id && (n.Anchor != "dev_ap" || n.Position == nil) {
+			t.Errorf("anchor not served back: %+v", n)
+		}
+	}
+	if resp, body := do(t, nil, "PUT", srv.URL+"/api/layout", `{"positions":[],"clear":["`+id+`"]}`); resp.StatusCode != 200 {
+		t.Fatalf("clear: %d %s", resp.StatusCode, body)
+	}
+	_, body = do(t, nil, "GET", srv.URL+"/api/topology", "")
+	for _, n := range decode[Topology](t, body).Nodes {
+		if n.ID == id && (n.Position != nil || n.Anchor != "") {
+			t.Errorf("not cleared: %+v", n)
+		}
+	}
 }
 
 func TestScanAndCollectors(t *testing.T) {
@@ -383,6 +403,12 @@ func TestScanAndCollectors(t *testing.T) {
 		Collectors: []CollectorInfo{{Name: "unifi", Kind: "unifi"}, {Name: "sw", Kind: "swos"}}})
 	if resp, _ := do(t, nil, "POST", srv.URL+"/api/scan", "{}"); resp.StatusCode != http.StatusAccepted || n != 1 {
 		t.Errorf("scan: %d, triggered %d", resp.StatusCode, n)
+	}
+	// With a Scan, that is what a person's scan queues, not the trigger.
+	scans := 0
+	srv2 := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}, Trigger: func() { n++ }, Scan: func() { scans++ }})
+	if resp, _ := do(t, nil, "POST", srv2.URL+"/api/scan", "{}"); resp.StatusCode != http.StatusAccepted || n != 1 || scans != 1 {
+		t.Errorf("scan with Scan: %d, triggered %d, scanned %d", resp.StatusCode, n, scans)
 	}
 	_, body := do(t, nil, "GET", srv.URL+"/api/collectors", "")
 	cs := decode[struct{ Collectors []CollectorStatus }](t, body)

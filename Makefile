@@ -74,6 +74,10 @@ web-dev:
 test:
 	$(GO) test ./...
 
+## web-test: the React app's unit tests (layout maths); needs `make web` once for node_modules
+web-test:
+	cd web && npm test
+
 ## test-race: run tests with the race detector (needs a C compiler)
 test-race:
 	CGO_ENABLED=1 $(GO) test -race ./...

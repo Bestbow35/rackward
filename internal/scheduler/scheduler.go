@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -56,8 +57,12 @@ type Scheduler struct {
 	mu       sync.Mutex           // one cycle at a time
 	healthAt map[string]time.Time // collector name → last health read
 	trigger  chan struct{}
+	confirm  atomic.Bool // the next cycle is a person's Scan: repeat it (see Scan)
 	once     sync.Once
 }
+
+// maxScanCycles caps how many cycles one Scan now runs, whatever gone_after_cycles says.
+const maxScanCycles = 5
 
 // Cycle is one cycle's outcome.
 type Cycle struct {
@@ -83,6 +88,17 @@ func (s *Scheduler) init() {
 	})
 }
 
+// Scan is a person's "Scan now": Trigger, and the cycle it starts is repeated
+// GoneAfter times in a row. A device or cable that moved is only taken as gone
+// once it's been missing for that many cycles, so a single cycle would still
+// show it in its old place next to the new one. Triggers from anywhere else
+// (a source saved, an action) stay one cycle.
+func (s *Scheduler) Scan() {
+	s.init()
+	s.confirm.Store(true)
+	s.Trigger()
+}
+
 // Trigger asks Run for an extra cycle as soon as the current one (if any) ends.
 func (s *Scheduler) Trigger() {
 	s.init()
@@ -101,8 +117,17 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	t := time.NewTicker(s.Interval)
 	defer t.Stop()
 	for {
-		if _, err := s.RunCycle(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			s.Log.Error("cycle failed", "err", err)
+		cycles := 1
+		if s.confirm.Swap(false) {
+			cycles = min(max(s.GoneAfter, 1), maxScanCycles)
+		}
+		for range cycles {
+			if _, err := s.RunCycle(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				s.Log.Error("cycle failed", "err", err)
+			}
+			if ctx.Err() != nil {
+				break
+			}
 		}
 		select {
 		case <-ctx.Done():

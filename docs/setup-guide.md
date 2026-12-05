@@ -1714,7 +1714,7 @@ alerts:
 ```
 `match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
 health_degraded media_stage_down media_request_stuck`), which get a recovery message by themselves,
-and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone`).
+and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone`; also `wifi_roamed`, a device moving to another access point, which is in no preset because phones roam all day).
 Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
 `match.service: ["HTTP*"]`.
 

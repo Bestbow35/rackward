@@ -360,8 +360,9 @@ export const KIND_TEXT: Record<string, string> = {
   version_changed: "a device's firmware, an app or a container image changed version",
   config_changed: "a device's configuration changed (a setting changed by hand, a guest edited)",
   warranty_ending: "an asset's warranty ends soon (Assets page), once per date",
+  wifi_roamed: "a device on Wi-Fi moves to another access point (phones do it all day: pick a rule with care)",
 };
-export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed", "warranty_ending"];
+export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed", "warranty_ending", "wifi_roamed"];
 export const PROBLEM_KINDS = Object.keys(KIND_TEXT).filter((k) => !NOTICE_KINDS.includes(k));
 
 interface Preset {

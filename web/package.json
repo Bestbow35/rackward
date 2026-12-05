@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit -p .",
-    "build": "tsc --noEmit -p . && vite build && touch dist/.gitkeep"
+    "build": "tsc --noEmit -p . && vite build && touch dist/.gitkeep",
+    "test": "vitest run"
   },
   "dependencies": {
     "@xyflow/react": "12.12.1",
@@ -18,6 +19,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
     "typescript": "7.0.2",
-    "vite": "8.3.6"
+    "vite": "8.3.6",
+    "vitest": "5.1.1"
   }
 }

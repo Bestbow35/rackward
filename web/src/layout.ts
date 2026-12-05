@@ -2,7 +2,9 @@
 //
 // - Nothing placed yet: a tree from the router (or the best-connected
 //   device), one tier per hop. A device's leaf neighbours (end hosts) sit in
-//   a small grid under it so a 24-port switch doesn't make a 24-wide row.
+//   a small grid under it so a 24-port switch doesn't make a 24-wide row. An
+//   access point's devices stand in one column under it instead (a second
+//   column only past 8), so what's on an AP reads at a glance.
 // - Some nodes placed: each new node goes under its first placed neighbour,
 //   in the first free slot, so nothing that was already placed ever moves.
 
@@ -20,11 +22,13 @@ const COL = NODE_W + 40;
 const TIER = 170;
 const ROW = NODE_H + 34;
 const GRID_COLS = 4;
+/** The devices on an access point stand in columns under it, this many to a column (as the Wi-Fi-only ones do). */
+const AP_COLUMN = 8;
 
 const kindRank: Record<string, number> = { router: 0, switch: 1, server: 2, nas: 3, ap: 4, unmanaged: 5, other: 6, client: 7 };
 
 function byKindThenName(a: TopoNode, b: TopoNode): number {
-  return (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9) || a.name.localeCompare(b.name);
+  return (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9) || a.name.localeCompare(b.name, undefined, { numeric: true });
 }
 
 function adjacency(nodes: TopoNode[], links: Join[]): Map<string, Set<string>> {
@@ -78,12 +82,15 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
     }
 
     const isLeaf = (id: string) => (children.get(id)?.length ?? 0) === 0;
+    // How many columns a node's leaf neighbours take.
+    const leafCols = (id: string, leaves: number) =>
+      byId.get(id)?.kind === "ap" ? Math.min(GRID_COLS, Math.max(1, Math.ceil(leaves / AP_COLUMN))) : Math.min(GRID_COLS, leaves);
     const width = new Map<string, number>();
     const measure = (id: string): number => {
       const kids = children.get(id) ?? [];
       const inner = kids.filter((k) => !isLeaf(k.id));
       const leaves = kids.length - inner.length;
-      const w = Math.max(1, inner.reduce((s, k) => s + measure(k.id), 0) + Math.min(GRID_COLS, leaves));
+      const w = Math.max(1, inner.reduce((s, k) => s + measure(k.id), 0) + leafCols(id, leaves));
       width.set(id, w);
       return w;
     };
@@ -97,12 +104,25 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
         c += width.get(k.id) ?? 1;
       }
       const leaves = kids.filter((k) => isLeaf(k.id));
-      const cols = Math.min(GRID_COLS, leaves.length);
-      let top = y + TIER + extra(id);
-      for (let i = 0; i < leaves.length; i += cols) {
-        const row = leaves.slice(i, i + cols);
-        row.forEach((k, j) => out.set(k.id, { x: (c + j) * COL, y: top }));
-        top += ROW + Math.max(...row.map((k) => extra(k.id)));
+      const cols = leafCols(id, leaves.length);
+      const top = y + TIER + extra(id);
+      if (byId.get(id)?.kind === "ap") {
+        // Down each column in turn.
+        const per = Math.ceil(leaves.length / cols);
+        for (let j = 0; j < cols; j++) {
+          let at = top;
+          for (const k of leaves.slice(j * per, (j + 1) * per)) {
+            out.set(k.id, { x: (c + j) * COL, y: at });
+            at += ROW + extra(k.id);
+          }
+        }
+      } else {
+        let at = top;
+        for (let i = 0; i < leaves.length; i += cols) {
+          const row = leaves.slice(i, i + cols);
+          row.forEach((k, j) => out.set(k.id, { x: (c + j) * COL, y: at }));
+          at += ROW + Math.max(...row.map((k) => extra(k.id)));
+        }
       }
     };
     measure(root.id);
@@ -128,6 +148,7 @@ export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, P
   if (placed.size === 0) return treeLayout(nodes, links, extra);
 
   const adj = adjacency(nodes, links);
+  const kinds = new Map(nodes.map((n) => [n.id, n.kind]));
   const taken = [...placed.values()];
   const out = new Map<string, Point>();
   const all = () => [...taken, ...out.values()];
@@ -144,6 +165,8 @@ export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, P
     let p: Point;
     if (anchor) {
       p = { x: anchor.x, y: anchor.y + TIER };
+      // Under an access point: straight down its column, as far as it takes.
+      for (let i = 1; kinds.get(anchorId!) === "ap" && overlaps(p, all()) && i < 60; i++) p = { x: anchor.x, y: anchor.y + TIER + i * ROW };
       for (let i = 1; overlaps(p, all()) && i < 400; i++) {
         // spiral outwards: right, left, then a row further down
         const ring = Math.ceil(i / 2);
@@ -233,5 +256,65 @@ export function placeOnAir(
       if (p.y >= block.y + block.h) taken.push({ ...p, w: NODE_W, h: AIR_H - 12 });
     });
   }
+  return out;
+}
+
+/** A device's box on the map. */
+export interface Placed {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** How picked devices are set out: `count` rows (and as many columns as it takes) or `count` columns (and as many rows). */
+export interface Grid {
+  by: "rows" | "columns";
+  count: number;
+  /** Space between columns and between rows, in map pixels. */
+  gapX: number;
+  gapY: number;
+}
+
+export const GAP_MAX = 200;
+export const DEFAULT_GRID: Grid = { by: "columns", count: 3, gapX: 24, gapY: 16 };
+
+/**
+ * Sets devices out in a grid from the top-left corner of where they stand now.
+ * `count` rows fill down a column at a time and grow to the right without
+ * limit; `count` columns fill across a row at a time and grow downward. They
+ * keep their order on the map (left to right for rows, top to bottom for
+ * columns). A column is as wide as its widest card and a row as tall as its
+ * tallest, so tall cards never touch what's below them.
+ */
+export function gridPositions(items: Placed[], grid: Grid): Map<string, Point> {
+  const out = new Map<string, Point>();
+  if (items.length === 0) return out;
+  const count = Math.min(Math.max(1, Math.round(grid.count)), items.length);
+  const byRows = grid.by === "rows";
+  const sorted = [...items].sort((a, b) => (byRows ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x) || a.id.localeCompare(b.id));
+  const cell = (i: number) => (byRows ? { col: Math.floor(i / count), row: i % count } : { col: i % count, row: Math.floor(i / count) });
+  const cols = new Map<number, number>(); // column → widest card
+  const rows = new Map<number, number>(); // row → tallest card
+  sorted.forEach((it, i) => {
+    const c = cell(i);
+    cols.set(c.col, Math.max(cols.get(c.col) ?? 0, it.w));
+    rows.set(c.row, Math.max(rows.get(c.row) ?? 0, it.h));
+  });
+  const at = (sizes: Map<number, number>, gap: number) => {
+    const starts: number[] = [];
+    let pos = 0;
+    for (let i = 0; i < sizes.size; i++) (starts.push(pos), (pos += (sizes.get(i) ?? 0) + gap));
+    return starts;
+  };
+  const xs = at(cols, Math.max(0, grid.gapX));
+  const ys = at(rows, Math.max(0, grid.gapY));
+  const x0 = Math.min(...items.map((i) => i.x));
+  const y0 = Math.min(...items.map((i) => i.y));
+  sorted.forEach((it, i) => {
+    const c = cell(i);
+    out.set(it.id, { x: x0 + xs[c.col]!, y: y0 + ys[c.row]! });
+  });
   return out;
 }

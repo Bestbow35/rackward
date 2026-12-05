@@ -90,6 +90,11 @@ const (
 	EventUPSLowBattery EventKind = "ups_low_battery"
 	EventUPSBatteryOK  EventKind = "ups_battery_ok"
 
+	// Wi-Fi (decision 0053): a wireless device is on another access point than
+	// at the last read (both reads fresh). Info only, and a rule can match it
+	// (phones roam all day, so it's in no preset). Subject "wifi:<device id>".
+	EventWiFiRoamed EventKind = "wifi_roamed"
+
 	// Assets (M24, decision 0039): an asset's warranty ends within the
 	// warning window (assets.warranty_days, 30 by default), or ended while
 	// nobody was told. Once per warranty date. Subject "asset:<id>".

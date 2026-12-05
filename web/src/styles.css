@@ -1955,6 +1955,101 @@ a.linklike:hover {
 .nd-drive.unknown {
   color: var(--muted);
 }
+/* several devices picked together on the map */
+.map-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-group-head,
+.map-arrange-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.map-group-head {
+  justify-content: space-between;
+}
+.map-hint {
+  margin-top: 2px;
+}
+.map-group-end {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6px;
+}
+.map-arrange {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.map-arrange .seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.map-arrange .seg button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 5px 14px;
+}
+.map-arrange .seg button.on {
+  background: var(--accent);
+  color: #fff;
+}
+.map-arrange .stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.map-arrange .stepper output {
+  min-width: 24px;
+  text-align: center;
+  font-weight: 650;
+  font-size: 15px;
+}
+.map-arrange .gap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.map-arrange .gap > span {
+  min-width: 92px;
+}
+.map-arrange .gap input[type="range"] {
+  width: 140px;
+  accent-color: var(--accent);
+}
+.map-arrange .gap output {
+  min-width: 46px;
+  font-variant-numeric: tabular-nums;
+}
+.react-flow__panel.map-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: min(560px, calc(100vw - 24px));
+  padding: 8px 14px;
+  margin-bottom: 70px; /* clear of the Recent changes card */
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  /* above the Recent changes card and the bottom toolbar */
+  .react-flow__panel.map-group {
+    margin-bottom: 150px;
+    max-width: calc(100vw - 24px);
+  }
+}
+/* Select mode: a drag on the empty map draws a box */
+.map.selecting .react-flow__pane {
+  cursor: crosshair;
+}
 /* the line a dragged device snapped to */
 .snap-guide {
   position: absolute;

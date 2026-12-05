@@ -40,6 +40,30 @@ func TestLayoutRoundTripAndSkipsUnknownDevices(t *testing.T) {
 		t.Error("NaN position must be refused")
 	}
 
+	// A pinned Wi-Fi device remembers its access point; a plain save forgets it; Clear drops the position.
+	ap := next.Devices[1].ID
+	if _, err := s.SaveLayout(ctx, []Position{{DeviceID: id, X: 1, Y: 2, Anchor: ap}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Layout(ctx); got[id].Anchor != ap || got[id].X != 1 {
+		t.Errorf("anchor = %+v", got[id])
+	}
+	if _, err := s.SaveLayout(ctx, []Position{{DeviceID: id, X: 3, Y: 4}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Layout(ctx); got[id].Anchor != "" {
+		t.Errorf("a save without an anchor keeps %q", got[id].Anchor)
+	}
+	if err := s.ClearLayout(ctx, []string{id, "dev_nope"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Layout(ctx); len(got) != 0 {
+		t.Errorf("after clear: %+v", got)
+	}
+	if _, err := s.SaveLayout(ctx, []Position{{DeviceID: id, X: 30.5, Y: -4}}); err != nil {
+		t.Fatal(err)
+	}
+
 	// A cycle that keeps the device keeps its position.
 	next2, evs2 := diff.Diff(next, labResult(t), diff.Options{Now: now.Add(time.Minute), GoneAfter: 2})
 	if _, err := s.SaveCycle(ctx, next2, evs2, nil); err != nil {

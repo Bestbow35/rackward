@@ -213,7 +213,7 @@ func TestScriptThroughPipeline(t *testing.T) {
 		"inventory_baseline", "service_down", "service_up", "guest_started", "guest_stopped",
 		"health_degraded", "health_ok", "device_down", "device_up", "link_down", "ip_conflict", "ip_conflict_cleared",
 		"exposure_new", "exposure_gone", "backup_failed", "version_changed", "config_changed",
-		"ups_on_battery", "ups_on_mains", "ups_low_battery", "ups_battery_ok",
+		"ups_on_battery", "ups_on_mains", "ups_low_battery", "ups_battery_ok", "wifi_roamed",
 	} {
 		if !seen[want] {
 			t.Errorf("no %s event in one period:\n%s", want, all)
@@ -224,7 +224,8 @@ func TestScriptThroughPipeline(t *testing.T) {
 		"Reachable from the internet: TCP 2222 → 10.10.1.22:22 (build-01 ssh)",
 		"Backup failed: backup job backup-nightly on pve-01 · media-01 (ct/103)",
 		"ap-hall-01: UniFi 6.7.31 → 6.7.35",
-		"sw-agg-01: RouterOS configuration changed (+1 −1 lines): /interface ethernet"} {
+		"sw-agg-01: RouterOS configuration changed (+1 −1 lines): /interface ethernet",
+		"phone-01 moved from ap-hall-01 to ap-office-01", "phone-01 moved from ap-office-01 to ap-hall-01"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("no event mentions %q:\n%s", want, all)
 		}

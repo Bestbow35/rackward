@@ -15,7 +15,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - `device.image` / `image_digest` (migration 00022, M14): a container's image and registry digest. Not lockable;
   always the latest discovered value. Kept for the update tracker (M19).
 - IDs: devices/links use stable TEXT IDs from `internal/diff`; interface = `<device>/<name>`.
-- `layout(device_id, x, y)`: map positions (M3). Written only via `SaveLayout` (from `PUT /api/layout`),
+- `layout(device_id, x, y, anchor_id)`: map positions (M3); `anchor_id` (migration `00039`, decision 0054) is the access point a pinned
+  Wi-Fi device was on when it was put there. `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `SaveLayout` (from `PUT /api/layout`),
   never by discovery. Unknown device IDs are skipped, not errors. Rows cascade when a device is deleted.
 - `faceplate_override(device_id, model, layout)` (M4): a device's chosen catalog model (slug) and/or
   layout (hint-file JSON). Written only via `SaveFaceplateOverride` (from `PUT /api/devices/{id}`); an empty

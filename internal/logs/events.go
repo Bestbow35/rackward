@@ -22,6 +22,7 @@ var eventClasses = map[model.EventKind]eventClass{
 	model.EventGuestStarted: {model.LogDevice, model.SevInfo},
 	model.EventGuestStopped: {model.LogDevice, model.SevNotice},
 	model.EventIPChanged:    {model.LogDevice, model.SevNotice},
+	model.EventWiFiRoamed:   {model.LogDevice, model.SevInfo},
 
 	model.EventIPConflict:        {model.LogDevice, model.SevWarning},
 	model.EventIPConflictCleared: {model.LogDevice, model.SevInfo},

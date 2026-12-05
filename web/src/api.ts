@@ -12,6 +12,7 @@ export interface Point {
 export interface TopoNode {
   id: string;
   wifi_only?: boolean; // on the map only because every Wi-Fi device was asked for
+  anchor?: string; // a pinned Wi-Fi device: the access point it was on when put there
   name: string;
   kind: DeviceKind;
   vendor?: string;
@@ -2385,8 +2386,8 @@ export const api = {
     p.set("format", format);
     return `/api/logs/export?${p}`;
   },
-  saveLayout: (positions: { device_id: string; x: number; y: number }[]) =>
-    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions }),
+  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = []) =>
+    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear }),
   scan: () => call<{ queued: boolean }>("POST", "/api/scan", {}),
   ports: (id: string) => call<Ports>("GET", `/api/devices/${encodeURIComponent(id)}/ports`),
   saveFaceplate: (id: string, faceplate: { model?: string; layout?: Layout | null } | null) =>

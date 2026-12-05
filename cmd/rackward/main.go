@@ -466,6 +466,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		Auth:    authCfg,
 		Broker:  broker,
 		Trigger: sched.Trigger,
+		Scan:    sched.Scan,
 
 		Collectors: collectorList,
 

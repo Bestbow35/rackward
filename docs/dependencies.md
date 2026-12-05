@@ -57,6 +57,8 @@ Pinned in M3 (2026-11-21) with exact versions in `web/package.json`, each ≥ 14
 `react`/`react-dom` 19.3.1, `@xyflow/react` **12.12.1** (13.0.x was 4 days old and a new major),
 `vite` **8.3.6** (8.3.8 was 10 days old), `@vitejs/plugin-react` **6.2.1**, `typescript` 7.0.2 (the
 native compiler: `tsc --noEmit` works with our strict config), `@types/react`/`@types/react-dom` 19.3.0.
+Added 2026-12-04 (dev only, `make web-test`): `vitest` **5.1.1** (5.1.2 was 9 days old; peer range covers Vite 8), for the
+map's layout maths. Installed with `--legacy-peer-deps`: npm 9.2's resolver fails on it, and all of vitest's peers are optional.
 
 | Package | Latest at survey | Notes |
 |---|---|---|

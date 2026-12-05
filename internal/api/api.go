@@ -42,6 +42,9 @@ type Deps struct {
 	Broker *Broker
 	// Trigger queues a collection cycle (POST /api/scan); nil = 503.
 	Trigger func()
+	// Scan, if set, is what POST /api/scan queues instead of Trigger: the
+	// cycles a person's "Scan now" should run (the scheduler's Scan).
+	Scan func()
 	// Collectors are the enabled collectors (GET /api/collectors).
 	Collectors []CollectorInfo
 	// Faceplates resolves front panels (M4); nil = the ports endpoints answer 503.
@@ -93,6 +96,7 @@ type server struct {
 	auth     *auth
 	broker   *Broker
 	trigger  func()
+	scanNow  func() // POST /api/scan; the trigger when nil
 	fp       *faceplate.Resolver
 	alerter  Alerter
 	mediaSet MediaSetup
@@ -122,7 +126,7 @@ func New(d Deps) http.Handler {
 	if d.Web == nil {
 		d.Web = fstest.MapFS{} // serves the fallback page
 	}
-	s := &server{log: d.Log, data: d.Data, auth: newAuth(d.Auth), broker: d.Broker, trigger: d.Trigger,
+	s := &server{log: d.Log, data: d.Data, auth: newAuth(d.Auth), broker: d.Broker, trigger: d.Trigger, scanNow: d.Scan,
 		collectorList: d.Collectors, fp: d.Faceplates, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
 		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, resolver: newResolver(), rules: d.Health,
 		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,

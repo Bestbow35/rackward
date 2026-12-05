@@ -180,6 +180,41 @@ func TestRunLoopAndTrigger(t *testing.T) {
 	}
 }
 
+// A person's Scan runs gone_after_cycles cycles in a row, so a device that
+// moved is confirmed by one click; a plain Trigger stays one cycle.
+func TestScanRunsGoneAfterCycles(t *testing.T) {
+	var n atomic.Int32
+	u, _, _ := labCollectors()
+	u.mutate = func(*collector.Snapshot) { n.Add(1) }
+	s, _ := newSched(t, u)
+	s.GoneAfter = 3
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx) }()
+	waitFor := func(want int32) {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); n.Load() < want && time.Now().Before(deadline); {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if n.Load() != want {
+			t.Fatalf("cycles run: %d, want %d", n.Load(), want)
+		}
+	}
+	waitFor(1) // the first cycle
+	s.Trigger()
+	waitFor(2) // one for a plain trigger
+	s.Scan()
+	waitFor(5) // three for a scan
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("Run returned %v", err)
+	}
+	if n.Load() != 5 {
+		t.Errorf("cycles run: %d, want 5", n.Load())
+	}
+}
+
 // Publish gets only cycles with events; Done gets every saved cycle.
 func TestPublishAndDoneHooks(t *testing.T) {
 	u, sw, pve := labCollectors()

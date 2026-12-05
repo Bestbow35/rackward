@@ -486,6 +486,23 @@ func TestNoticeOncePerEvent(t *testing.T) {
 	l.wantSent(1, "new device web")
 }
 
+// A roam is a notice a rule has to ask for: one message when it does, none from a rule for other kinds.
+func TestWiFiRoamedNotice(t *testing.T) {
+	if !IsNotice(model.EventWiFiRoamed) {
+		t.Fatal("wifi_roamed is not a notice kind")
+	}
+	l := newLab(t, Rule{Name: "roams", Kinds: []string{"wifi_roamed"}, Notify: []string{"ntfy"}},
+		Rule{Name: "others", Kinds: []string{"device_new", "ip_changed", "link_moved"}, Notify: []string{"ntfy"}})
+	saved, err := l.st.SaveCheckResults(l.ctx, nil, []model.Event{{TS: l.now, Kind: model.EventWiFiRoamed, DeviceID: "web",
+		Subject: "wifi:web", Summary: "phone-01 moved from ap-hall to ap-office"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.loop.Events(saved)
+	l.wait(10 * time.Second)
+	l.wantSent(1, "phone-01 moved from ap-hall to ap-office")
+}
+
 func TestTestMessage(t *testing.T) {
 	l := newLab(t)
 	if err := l.loop.Test(l.ctx, "ntfy"); err != nil {
