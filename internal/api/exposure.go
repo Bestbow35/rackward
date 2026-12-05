@@ -68,12 +68,22 @@ func (s *server) exposure(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load the inventory")
 		return
 	}
+	rep, err := s.exposureFor(ctx, st)
+	if err != nil {
+		s.log.Error("api: exposure", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not load the services")
+		return
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
+// exposureFor grades everything the internet can reach in a loaded state.
+func (s *server) exposureFor(ctx context.Context, st *diff.State) (ExposureReport, error) {
 	var svcs []store.Service
+	var err error
 	if rd, ok := s.data.(RouteData); ok {
 		if svcs, err = rd.Services(ctx); err != nil {
-			s.log.Error("api: exposure", "err", err)
-			writeError(w, http.StatusInternalServerError, "could not load the services")
-			return
+			return ExposureReport{}, err
 		}
 	}
 	var idents map[string]store.WebIdent
@@ -82,7 +92,7 @@ func (s *server) exposure(w http.ResponseWriter, r *http.Request) {
 			s.log.Warn("api: exposure: web pages", "err", err)
 		}
 	}
-	writeJSON(w, http.StatusOK, buildExposure(st, svcs, idents, time.Now()))
+	return buildExposure(st, svcs, idents, time.Now()), nil
 }
 
 func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store.WebIdent, now time.Time) ExposureReport {

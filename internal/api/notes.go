@@ -17,6 +17,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/alert"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/drdoc"
+	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/notes"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -38,6 +39,12 @@ type NotesData interface {
 	DeleteAttachment(ctx context.Context, id int64) error
 	CredentialRefs(ctx context.Context) ([]store.CredentialRef, error)
 	SetCredentialRef(ctx context.Context, subject, location, by string, now time.Time) error
+	// M29, decision 0057.
+	MarkNoteReviewed(ctx context.Context, id int64, now time.Time) error
+	NoteRefs(ctx context.Context) ([]store.NoteRef, error)
+	NoteBacklinks(ctx context.Context, id int64) ([]store.Note, error)
+	NotesMentioning(ctx context.Context, kind string, targets ...string) ([]store.Note, error)
+	Events(ctx context.Context, q store.EventQuery) ([]model.Event, error)
 }
 
 // ImpactData is what the blast radius needs besides the state.
@@ -55,6 +62,12 @@ type NoteDTO struct {
 	DeviceID      string `json:"device_id,omitempty"`    // the device it's about (a service's device)
 	Snippet       string `json:"snippet,omitempty"`      // around the search match
 	SecretWarning bool   `json:"secret_warning,omitempty"`
+	// Review (M29): DueAt is when it should be read again (absent when it has
+	// no schedule); Due says that date has passed.
+	DueAt *time.Time `json:"due_at,omitempty"`
+	Due   bool       `json:"due,omitempty"`
+	// LinkedFrom lists the notes that link here (a single note only, without text).
+	LinkedFrom []NoteDTO `json:"linked_from,omitempty"`
 }
 
 func (s *server) notesData(w http.ResponseWriter) (NotesData, bool) {
@@ -75,6 +88,7 @@ type subjects struct {
 	dev  map[string]*diff.Device
 	svc  map[int64]store.Service
 	name func(id string) string
+	now  time.Time
 }
 
 func (s *server) subjects(ctx context.Context) (*subjects, error) {
@@ -82,7 +96,7 @@ func (s *server) subjects(ctx context.Context) (*subjects, error) {
 	if err != nil {
 		return nil, err
 	}
-	sb := &subjects{dev: map[string]*diff.Device{}, svc: map[int64]store.Service{}}
+	sb := &subjects{dev: map[string]*diff.Device{}, svc: map[int64]store.Service{}, now: time.Now()}
 	for i := range st.Devices {
 		sb.dev[st.Devices[i].ID] = &st.Devices[i]
 	}
@@ -112,6 +126,9 @@ func (s *server) subjects(ctx context.Context) (*subjects, error) {
 
 func (sb *subjects) dto(n store.Note, q string) NoteDTO {
 	d := NoteDTO{Note: n, SecretWarning: notes.LooksSecret(n.Body) || notes.LooksSecret(n.Title)}
+	if at, ok := n.DueAt(); ok {
+		d.DueAt, d.Due = &at, !at.After(sb.now)
+	}
 	if q != "" {
 		d.Snippet = notes.Snippet(n.Body, q, 160)
 	}
@@ -150,6 +167,9 @@ func (s *server) noteList(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	qv := r.URL.Query()
 	q := store.NoteQuery{Q: strings.TrimSpace(qv.Get("q")), Subject: qv.Get("subject"), Lab: qv.Get("lab") == "1", Kind: qv.Get("kind")}
+	if qv.Get("due") == "1" {
+		q.Due = time.Now()
+	}
 	list, err := nd.NoteList(ctx, q)
 	if err != nil {
 		s.log.Error("api: notes", "err", err)
@@ -186,8 +206,59 @@ func (s *server) noteList(w http.ResponseWriter, r *http.Request) {
 		}
 		creds = kept
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"notes": out, "credentials": creds,
-		"max_attachment": store.MaxAttachment})
+	due := 0
+	for _, n := range out {
+		if n.Due {
+			due++
+		}
+	}
+	res := map[string]any{"notes": out, "credentials": creds, "max_attachment": store.MaxAttachment, "due_count": due}
+	if dev != "" {
+		// Notes about something else that mention this device or its services.
+		res["mentioned"], err = s.mentioning(ctx, nd, sb, dev, out)
+		if err != nil {
+			s.log.Error("api: notes mentioning", "err", err)
+			writeError(w, http.StatusInternalServerError, "could not load the notes")
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// mentioning lists the notes that link to a device or one of its services and
+// aren't already about it.
+func (s *server) mentioning(ctx context.Context, nd NotesData, sb *subjects, dev string, own []NoteDTO) ([]NoteDTO, error) {
+	have := map[int64]bool{}
+	for _, n := range own {
+		have[n.ID] = true
+	}
+	out := []NoteDTO{}
+	add := func(ns []store.Note) {
+		for _, n := range ns {
+			if !have[n.ID] {
+				have[n.ID] = true
+				out = append(out, sb.dto(n, ""))
+			}
+		}
+	}
+	ns, err := nd.NotesMentioning(ctx, notes.LinkDevice, dev)
+	if err != nil {
+		return nil, err
+	}
+	add(ns)
+	var svcs []string
+	for id, v := range sb.svc {
+		if v.DeviceID == dev {
+			svcs = append(svcs, strconv.FormatInt(id, 10))
+		}
+	}
+	if len(svcs) > 0 {
+		if ns, err = nd.NotesMentioning(ctx, notes.LinkService, svcs...); err != nil {
+			return nil, err
+		}
+		add(ns)
+	}
+	return out, nil
 }
 
 type noteBody struct {
@@ -196,6 +267,8 @@ type noteBody struct {
 	Title   string `json:"title"`
 	Body    string `json:"body"`
 	Version int    `json:"version,omitempty"` // PUT: the version it was edited from (0 = don't check)
+	// ReviewEvery is months between reviews (0, 3, 6, 12); absent keeps what the note has (M29).
+	ReviewEvery *int `json:"review_every,omitempty"`
 }
 
 func noteID(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -218,7 +291,16 @@ func (s *server) writeNote(w http.ResponseWriter, ctx context.Context, nd NotesD
 		s.manualError(w, "load the note", err)
 		return
 	}
-	writeJSON(w, code, sb.dto(n, ""))
+	d := sb.dto(n, "")
+	from, err := nd.NoteBacklinks(ctx, id)
+	if err != nil {
+		s.manualError(w, "load the note", err)
+		return
+	}
+	for _, f := range from {
+		d.LinkedFrom = append(d.LinkedFrom, sb.dto(f, ""))
+	}
+	writeJSON(w, code, d)
 }
 
 // readNoteBody reads a note's JSON: larger than other writes (a body of up
@@ -252,7 +334,7 @@ func (s *server) addNote(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	id, err := nd.AddNote(ctx, store.NoteInput{Subject: b.Subject, Kind: b.Kind, Title: b.Title, Body: b.Body}, requestUser(r), time.Now())
+	id, err := nd.AddNote(ctx, store.NoteInput{Subject: b.Subject, Kind: b.Kind, Title: b.Title, Body: b.Body, ReviewEvery: b.ReviewEvery}, requestUser(r), time.Now())
 	if err != nil {
 		s.manualError(w, "save the note", err)
 		return
@@ -291,7 +373,7 @@ func (s *server) putNote(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	if _, err := nd.UpdateNote(ctx, id, store.NoteInput{Subject: b.Subject, Kind: b.Kind, Title: b.Title, Body: b.Body},
+	if _, err := nd.UpdateNote(ctx, id, store.NoteInput{Subject: b.Subject, Kind: b.Kind, Title: b.Title, Body: b.Body, ReviewEvery: b.ReviewEvery},
 		b.Version, requestUser(r), time.Now()); err != nil {
 		s.manualError(w, "save the note", err)
 		return

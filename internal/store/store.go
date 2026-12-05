@@ -95,6 +95,10 @@ func Open(ctx context.Context, path string, log *slog.Logger) (*Store, error) {
 		}
 		return nil, err
 	}
+	if err := s.indexLegacyNoteLinks(ctx); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return s, nil
 }
 

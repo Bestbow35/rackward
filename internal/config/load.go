@@ -145,6 +145,7 @@ func overlayEnv(cfg *Config, lookup func(string) (string, bool)) error {
 		{"faceplates", &cfg.Faceplates},
 		{"services", &cfg.Services},
 		{"logs", &cfg.Logs},
+		{"metrics", &cfg.Metrics},
 	}
 	var problems []string
 	for _, s := range sections {

@@ -7,10 +7,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Bestbow35/rackward/internal/notes"
 )
 
 // Notes (M22, decision 0037): Markdown notes and runbooks about a device, a
@@ -47,6 +50,27 @@ type Note struct {
 	UpdatedAt   time.Time    `json:"updated_at"`
 	UpdatedBy   string       `json:"updated_by,omitempty"`
 	Attachments []Attachment `json:"attachments"`
+	// ReviewEvery is how often the note should be read again, in months (0 =
+	// never); ReviewedAt is the last save that changed it or "Mark reviewed" (M29).
+	ReviewEvery int       `json:"review_every"`
+	ReviewedAt  time.Time `json:"reviewed_at"`
+}
+
+// ReviewOptions are the intervals a note can be set to (months; 0 = off).
+var ReviewOptions = []int{0, 3, 6, 12}
+
+// DueAt is when the note is due for review; false when it isn't set to be.
+func (n Note) DueAt() (time.Time, bool) {
+	if n.ReviewEvery <= 0 || n.ReviewedAt.IsZero() {
+		return time.Time{}, false
+	}
+	return n.ReviewedAt.AddDate(0, n.ReviewEvery, 0), true
+}
+
+// Due says whether the note's review date has passed.
+func (n Note) Due(now time.Time) bool {
+	at, ok := n.DueAt()
+	return ok && !at.After(now)
 }
 
 // NoteVersion is one saved version.
@@ -78,6 +102,9 @@ type NoteInput struct {
 	Kind    string
 	Title   string
 	Body    string
+	// ReviewEvery is months (0, 3, 6 or 12); nil keeps what the note has (a
+	// new note: 0). The schedule isn't part of a version.
+	ReviewEvery *int
 }
 
 // NoteQuery filters NoteList. Subject "" with Lab false = every subject.
@@ -86,6 +113,7 @@ type NoteQuery struct {
 	Subject string // one subject ("device:<id>")
 	Lab     bool   // only lab-wide notes
 	Kind    string
+	Due     time.Time // not zero: only notes whose review date has passed by then (M29)
 }
 
 // ValidSubject: "", device:<id>, service:<number>.
@@ -118,6 +146,8 @@ func (in *NoteInput) check() error {
 		return fmt.Errorf("%w: the text is longer than %d KiB", ErrInvalid, MaxNoteBody>>10)
 	case !utf8.ValidString(in.Title) || !utf8.ValidString(in.Body):
 		return fmt.Errorf("%w: not valid UTF-8 text", ErrInvalid)
+	case in.ReviewEvery != nil && !slices.Contains(ReviewOptions, *in.ReviewEvery):
+		return fmt.Errorf("%w: review every 3, 6 or 12 months, or never", ErrInvalid)
 	}
 	return nil
 }
@@ -132,8 +162,12 @@ func (s *Store) AddNote(ctx context.Context, in NoteInput, by string, now time.T
 		return 0, fmt.Errorf("store: add note: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `INSERT INTO note (subject, kind, title, body, version, created_at, created_by, updated_at, updated_by)
-		VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`, in.Subject, in.Kind, in.Title, in.Body, ts(now), by, ts(now), by)
+	every := 0
+	if in.ReviewEvery != nil {
+		every = *in.ReviewEvery
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO note (subject, kind, title, body, version, created_at, created_by, updated_at, updated_by, review_every, reviewed_at)
+		VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`, in.Subject, in.Kind, in.Title, in.Body, ts(now), by, ts(now), by, every, ts(now))
 	if err != nil {
 		return 0, fmt.Errorf("store: add note: %w", err)
 	}
@@ -141,6 +175,9 @@ func (s *Store) AddNote(ctx context.Context, in NoteInput, by string, now time.T
 	if _, err := tx.ExecContext(ctx, `INSERT INTO note_version (note_id, version, kind, title, body, at, author)
 		VALUES (?, 1, ?, ?, ?, ?, ?)`, id, in.Kind, in.Title, in.Body, ts(now), by); err != nil {
 		return 0, fmt.Errorf("store: add note version: %w", err)
+	}
+	if err := replaceNoteLinks(ctx, tx, id, in.Body); err != nil {
+		return 0, err
 	}
 	return id, tx.Commit()
 }
@@ -157,10 +194,10 @@ func (s *Store) UpdateNote(ctx context.Context, id int64, in NoteInput, version 
 		return 0, fmt.Errorf("store: update note: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	var cur int
+	var cur, every int
 	var subject, kind, title, body string
-	err = tx.QueryRowContext(ctx, `SELECT version, subject, kind, title, body FROM note WHERE id = ?`, id).
-		Scan(&cur, &subject, &kind, &title, &body)
+	err = tx.QueryRowContext(ctx, `SELECT version, subject, kind, title, body, review_every FROM note WHERE id = ?`, id).
+		Scan(&cur, &subject, &kind, &title, &body, &every)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNoNote
 	}
@@ -170,19 +207,46 @@ func (s *Store) UpdateNote(ctx context.Context, id int64, in NoteInput, version 
 	if version > 0 && version != cur {
 		return 0, fmt.Errorf("%w: this note was changed since you opened it (now version %d); reload it first", ErrConflict, cur)
 	}
+	newEvery := every
+	if in.ReviewEvery != nil {
+		newEvery = *in.ReviewEvery
+	}
 	if subject == in.Subject && kind == in.Kind && title == in.Title && body == in.Body {
+		// Only the schedule may have changed: not a version, not a review.
+		if newEvery != every {
+			if _, err := tx.ExecContext(ctx, `UPDATE note SET review_every = ? WHERE id = ?`, newEvery, id); err != nil {
+				return 0, fmt.Errorf("store: update note: %w", err)
+			}
+			return cur, tx.Commit()
+		}
 		return cur, nil
 	}
 	next := cur + 1
-	if _, err := tx.ExecContext(ctx, `UPDATE note SET subject = ?, kind = ?, title = ?, body = ?, version = ?, updated_at = ?, updated_by = ?
-		WHERE id = ?`, in.Subject, in.Kind, in.Title, in.Body, next, ts(now), by, id); err != nil {
+	// Saving a change counts as having read it again.
+	if _, err := tx.ExecContext(ctx, `UPDATE note SET subject = ?, kind = ?, title = ?, body = ?, version = ?, updated_at = ?, updated_by = ?,
+		review_every = ?, reviewed_at = ? WHERE id = ?`, in.Subject, in.Kind, in.Title, in.Body, next, ts(now), by, newEvery, ts(now), id); err != nil {
 		return 0, fmt.Errorf("store: update note: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO note_version (note_id, version, kind, title, body, at, author)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`, id, next, in.Kind, in.Title, in.Body, ts(now), by); err != nil {
 		return 0, fmt.Errorf("store: note version: %w", err)
 	}
+	if err := replaceNoteLinks(ctx, tx, id, in.Body); err != nil {
+		return 0, err
+	}
 	return next, tx.Commit()
+}
+
+// MarkNoteReviewed says the note was read again and is still right (M29).
+func (s *Store) MarkNoteReviewed(ctx context.Context, id int64, now time.Time) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE note SET reviewed_at = ? WHERE id = ?`, ts(now), id)
+	if err != nil {
+		return fmt.Errorf("store: note reviewed: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoNote
+	}
+	return nil
 }
 
 // DeleteNote removes a note, its versions and attachments.
@@ -197,13 +261,17 @@ func (s *Store) DeleteNote(ctx context.Context, id int64) error {
 	return nil
 }
 
-const noteSelect = `SELECT id, subject, kind, title, body, version, created_at, created_by, updated_at, updated_by FROM note`
+const noteSelect = `SELECT id, subject, kind, title, body, version, created_at, created_by, updated_at, updated_by, review_every, reviewed_at FROM note`
+
+// noteSelectLight is noteSelect without the text, for lists of what links
+// to what.
+const noteSelectLight = `SELECT id, subject, kind, title, '', version, created_at, created_by, updated_at, updated_by, review_every, reviewed_at FROM note`
 
 func scanNote(rows interface{ Scan(...any) error }) (Note, error) {
 	var n Note
-	var created, updated string
-	err := rows.Scan(&n.ID, &n.Subject, &n.Kind, &n.Title, &n.Body, &n.Version, &created, &n.CreatedBy, &updated, &n.UpdatedBy)
-	n.CreatedAt, n.UpdatedAt = parseTS(created), parseTS(updated)
+	var created, updated, reviewed string
+	err := rows.Scan(&n.ID, &n.Subject, &n.Kind, &n.Title, &n.Body, &n.Version, &created, &n.CreatedBy, &updated, &n.UpdatedBy, &n.ReviewEvery, &reviewed)
+	n.CreatedAt, n.UpdatedAt, n.ReviewedAt = parseTS(created), parseTS(updated), parseTS(reviewed)
 	n.Attachments = []Attachment{}
 	return n, err
 }
@@ -257,6 +325,9 @@ func (s *Store) NoteList(ctx context.Context, q NoteQuery) ([]Note, error) {
 		n, err := scanNote(rows)
 		if err != nil {
 			return err
+		}
+		if !q.Due.IsZero() && !n.Due(q.Due) {
+			return nil
 		}
 		idx[n.ID] = len(out)
 		out = append(out, n)
@@ -442,4 +513,157 @@ func (s *Store) SetCredentialRef(ctx context.Context, subject, location, by stri
 		return fmt.Errorf("store: credential ref: %w", err)
 	}
 	return nil
+}
+
+// --- links (M29, decision 0057) ---
+
+// replaceNoteLinks makes note_link match the links in body.
+func replaceNoteLinks(ctx context.Context, tx *sql.Tx, id int64, body string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM note_link WHERE note_id = ?`, id); err != nil {
+		return fmt.Errorf("store: note links: %w", err)
+	}
+	for _, l := range notes.ParseLinks(body) {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO note_link (note_id, kind, target) VALUES (?, ?, ?)`, id, l.Kind, l.Key()); err != nil {
+			return fmt.Errorf("store: note links: %w", err)
+		}
+	}
+	return nil
+}
+
+// ReindexNoteLinks rebuilds every note's links from its text. Open runs it
+// once for notes written before links existed; it's safe to run any time.
+func (s *Store) ReindexNoteLinks(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: note links: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	todo, err := notesWithLinks(ctx, tx)
+	if err != nil {
+		return err
+	}
+	for id, body := range todo {
+		if err := replaceNoteLinks(ctx, tx, id, body); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// notesWithLinks reads the text of every note that may hold a link, all
+// before any write (the database has one connection).
+func notesWithLinks(ctx context.Context, tx *sql.Tx) (map[int64]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT id, body FROM note WHERE body LIKE '%[[%'`)
+	if err != nil {
+		return nil, fmt.Errorf("store: note links: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var body string
+		if err := rows.Scan(&id, &body); err != nil {
+			return nil, fmt.Errorf("store: note links: %w", err)
+		}
+		out[id] = body
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: note links: %w", err)
+	}
+	return out, nil
+}
+
+// indexLegacyNoteLinks indexes the notes of a database that has links in
+// notes but no index yet (written before M29).
+func (s *Store) indexLegacyNoteLinks(ctx context.Context) error {
+	var links, linked int
+	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM note_link), (SELECT COUNT(*) FROM note WHERE body LIKE '%[[%')`).
+		Scan(&links, &linked); err != nil {
+		return fmt.Errorf("store: note links: %w", err)
+	}
+	if links > 0 || linked == 0 {
+		return nil
+	}
+	return s.ReindexNoteLinks(ctx)
+}
+
+// NoteRef is a note named without its text: what lists of links need.
+type NoteRef struct {
+	ID      int64  `json:"id"`
+	Subject string `json:"subject"`
+	Kind    string `json:"kind"`
+	Title   string `json:"title"`
+}
+
+// NoteRefs lists every note by title (for the link picker and to resolve links).
+func (s *Store) NoteRefs(ctx context.Context) ([]NoteRef, error) {
+	out := []NoteRef{}
+	err := s.each(ctx, "note refs", `SELECT id, subject, kind, title FROM note ORDER BY title COLLATE NOCASE, id`, func(rows *sql.Rows) error {
+		var r NoteRef
+		if err := rows.Scan(&r.ID, &r.Subject, &r.Kind, &r.Title); err != nil {
+			return err
+		}
+		out = append(out, r)
+		return nil
+	})
+	return out, err
+}
+
+// NoteBacklinks lists the notes that link to this one, by its ID or by its
+// title (when it's the oldest note of that title: a title link goes to the
+// first), newest change first, without their text.
+func (s *Store) NoteBacklinks(ctx context.Context, id int64) ([]Note, error) {
+	refs, err := s.NoteRefs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var title string
+	first := map[string]int64{}
+	found := false
+	for _, r := range refs {
+		k := notes.LowerTitle(r.Title)
+		if f, ok := first[k]; !ok || r.ID < f {
+			first[k] = r.ID
+		}
+		if r.ID == id {
+			title, found = k, true
+		}
+	}
+	if !found {
+		return nil, ErrNoNote
+	}
+	byTitle := ""
+	if first[title] == id {
+		byTitle = title
+	}
+	return s.noteLight(ctx, `WHERE id != ? AND id IN (SELECT note_id FROM note_link
+		WHERE (kind = 'note' AND target = ?) OR (kind = 'title' AND target = ? AND ? != ''))`,
+		id, strconv.FormatInt(id, 10), byTitle, byTitle)
+}
+
+// NotesMentioning lists the notes that link to a device or a service (kind
+// "device" or "service"; targets are IDs or numbers), without their text.
+func (s *Store) NotesMentioning(ctx context.Context, kind string, targets ...string) ([]Note, error) {
+	if len(targets) == 0 {
+		return []Note{}, nil
+	}
+	args := []any{kind}
+	for _, t := range targets {
+		args = append(args, t)
+	}
+	return s.noteLight(ctx, `WHERE id IN (SELECT note_id FROM note_link WHERE kind = ? AND target IN (`+
+		strings.TrimSuffix(strings.Repeat("?, ", len(targets)), ", ")+`))`, args...)
+}
+
+func (s *Store) noteLight(ctx context.Context, where string, args ...any) ([]Note, error) {
+	out := []Note{}
+	err := s.each(ctx, "notes", noteSelectLight+` `+where+` ORDER BY updated_at DESC, id DESC`, func(rows *sql.Rows) error {
+		n, err := scanNote(rows)
+		if err != nil {
+			return err
+		}
+		out = append(out, n)
+		return nil
+	}, args...)
+	return out, err
 }

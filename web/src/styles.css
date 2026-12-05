@@ -8565,6 +8565,115 @@ button.copy-btn.ip-copy {
 .dev-note-list li {
   padding: 3px 0;
 }
+
+/* ---------- linked notes, review dates, templates (M29, decision 0057) ---------- */
+
+.md a.md-wiki {
+  text-decoration-style: dotted;
+}
+.md .md-missing {
+  color: var(--warn);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+.md .md-gone {
+  color: var(--muted);
+  text-decoration: line-through;
+  cursor: help;
+}
+.badge-due {
+  background: color-mix(in srgb, var(--warn) 16%, var(--panel));
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--warn) 50%, var(--line));
+}
+.note-review {
+  margin: 6px 0 0;
+}
+.note-review.due {
+  color: var(--ink);
+}
+.note-review button {
+  margin-left: 4px;
+}
+.note-review-pick {
+  align-items: center;
+  flex-flow: row wrap !important;
+  gap: 8px;
+  display: flex;
+}
+.note-review-pick select {
+  width: auto;
+}
+.note-changes {
+  margin: 8px 0;
+}
+.note-changes ul {
+  margin: 6px 0;
+}
+.note-changes li {
+  padding: 1px 0;
+}
+.note-linked {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 8px;
+}
+.note-linked h4 {
+  margin: 0 0 6px;
+}
+.note-linked li {
+  padding: 2px 0;
+}
+.dev-mentions {
+  margin-top: 8px;
+}
+.link-text {
+  flex-direction: column;
+  gap: 4px;
+  display: flex;
+}
+.link-text-bar {
+  align-items: baseline;
+  gap: 2px;
+  display: flex;
+}
+.link-picker-wrap {
+  position: relative;
+}
+.link-picker-wrap textarea {
+  width: 100%;
+}
+.link-picker {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  max-height: 260px;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  position: absolute;
+  top: 2.2em;
+  left: 8px;
+  right: 8px;
+  overflow-y: auto;
+  z-index: 20;
+}
+.link-picker li {
+  cursor: pointer;
+  border-radius: 6px;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 8px;
+  display: flex;
+}
+.link-picker li.selected {
+  background: var(--accent-soft);
+}
+.link-picker-label {
+  overflow-wrap: anywhere;
+}
 .dr-doc {
   max-width: 900px;
 }
@@ -10449,4 +10558,65 @@ button.map-start {
 }
 .up-foot {
   margin: 14px 0 0;
+}
+
+/* Settings → API tokens (M27) */
+.tk-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-end;
+  margin: 10px 0;
+}
+.tk-new label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tk-scopes {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  order: 5;
+}
+.tk-scopes legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.tk-new label.tk-scope {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+}
+.tk-help {
+  flex: 1 1 100%;
+  margin: 0;
+  order: 9;
+}
+.tk-made {
+  flex-direction: column;
+  align-items: stretch;
+}
+.tk-made > svg {
+  display: none;
+}
+.tk-made .code-block pre {
+  user-select: all;
+}
+.tk-more {
+  margin-top: 10px;
+}
+.tk-more > summary {
+  cursor: pointer;
+}
+.tk-routes {
+  columns: 2;
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+@media (max-width: 640px) {
+  .tk-routes {
+    columns: 1;
+  }
 }

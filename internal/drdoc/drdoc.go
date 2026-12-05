@@ -21,6 +21,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/proxmox"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/notes"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -852,6 +853,31 @@ func demote(body string, level int) string {
 	})
 }
 
+// plainLinks turns a note's [[links]] into the names they stand for: the
+// document is read without Rackward, where a link goes nowhere (M29).
+func (b *builder) plainLinks(body string) string {
+	return notes.RewriteLinks(body, func(l notes.Link) string {
+		if l.Label != "" {
+			return l.Label
+		}
+		switch l.Kind {
+		case notes.LinkDevice:
+			if b.dev[l.Target] != nil {
+				return b.name(l.Target)
+			}
+		case notes.LinkNote:
+			for _, ns := range b.notesOf {
+				for _, n := range ns {
+					if strconv.FormatInt(n.ID, 10) == l.Target {
+						return n.Title
+					}
+				}
+			}
+		}
+		return l.Target
+	})
+}
+
 func (b *builder) note(n store.Note, level int) {
 	kind := "Note"
 	if n.Kind == store.NoteKindRunbook {
@@ -863,7 +889,7 @@ func (b *builder) note(n store.Note, level int) {
 		by = " by " + esc(n.UpdatedBy)
 	}
 	b.p("*Version %d, %s%s*\n\n", n.Version, n.UpdatedAt.In(b.in.Now.Location()).Format("2006-01-02"), by)
-	body := strings.TrimSpace(demote(n.Body, level))
+	body := strings.TrimSpace(demote(b.plainLinks(n.Body), level))
 	if body != "" {
 		b.p("%s\n\n", body)
 	}

@@ -6,6 +6,31 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.4.0 — 2026-12-05
+
+- **API tokens.** Settings → *API tokens* makes read-only keys for dashboards and automations. A token is shown once, kept only
+  as a SHA-256, can expire, is revocable, and records when and from where it was last used. It can only `GET`, only the pages on
+  its scope's list (*Read*, *Metrics*), and never notes, config backups, logs, accounts or actions; a token in the address is
+  refused. Tokens need a login (`server.auth: password` or `proxy`). Decision 0055, `docs/integrations.md`.
+- **`/api/summary` and a gethomepage widget.** The lab in a dozen counts (devices and services up and down, alerts open, updates,
+  exposures, backups, certificates, UPSes on battery, sources that failed) for a dashboard. Settings shows a ready widget.
+- **`/metrics` for Prometheus**, written by hand in the text format (no new dependency): one series per device, service, cable,
+  UPS, disk, certificate and source, current state only, and no sample where something isn't known. A `metrics` token reads it
+  (or set `metrics.public: true` for a Prometheus that can't send a header; `check-config` warns). Includes a Grafana dashboard
+  in `docs/` and a Home Assistant `rest:` configuration shown in Settings. Decision 0056.
+- **Linked notes.** `[[Note title]]`, `[[device:…|label]]` and `[[service:…|label]]` link notes to each other and to what they're
+  about; typing `[[` opens a picker. Each note lists what it is *Linked from*, a device's page lists the notes that mention it,
+  a note that isn't written yet is shown as such (click to write it), and a removed device says so. Notes outlive devices.
+- **Notes that stay current.** A note can ask to be read again every 3, 6 or 12 months: a *Due* filter, a badge, a count on
+  Home, and *Mark reviewed*. A device's note shows what changed on the device since it was last edited or reviewed (config,
+  updates, cables, addresses, guests), with a link to its changes. New notes can start from a runbook, incident, decision or
+  service template.
+- **Export every note as Markdown.** Notes → *Export*: a zip of plain files, one per note, attachments beside them, links turned
+  into links between the files. The recovery plan writes note links as plain names. Decision 0057.
+- A device ID inside a note's link no longer trips the "looks like a password" warning.
+- Database schema 41 (two migrations: tokens, note links and review dates). The copy `install.sh` makes before migrating still
+  applies.
+
 ## v1.3.2 — 2026-12-04
 
 - **VMware ESXi over SNMP** (from a contribution by robkleinpeter): add an ESXi host as an SNMP source and Rackward reads

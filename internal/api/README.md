@@ -142,6 +142,15 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `DELETE /api/attachments/{id}`, `PUT /api/credentials/{subject} {location}` (400 if it looks like a secret; empty
   clears), `GET /api/impact?subject=device:<id>|service:<id>` (`alert.Impact` + the domains that go dark),
   `GET /api/dr` (Markdown + gaps + counts), `GET /api/dr.md`, `GET /api/dr.pdf`. Writes are in the audit log.
+  Linked notes (M29, `notes_links.go`, decision 0057): `GET /api/notes/targets` (every note by title, device and service
+  a `[[link]]` can point at: the picker's list and how the page tells a link from a missing one), `GET /api/notes/{id}`
+  adds `linked_from` (notes that link here, no text), `GET /api/notes?device=` adds `mentioned` (notes about something
+  else that link to the device or its services), `due=1` lists notes whose review date passed, every list adds `due_count`
+  and every note `review_every`, `reviewed_at`, `due_at`, `due`; `PUT|POST` take `review_every` (0, 3, 6, 12; absent keeps
+  it), `POST /api/notes/{id}/reviewed`, `GET /api/notes/{id}/changes` (changes on the note's device since it was last
+  edited or reviewed: config, updates, cables, addresses, guests added or removed; 400 for a lab-wide note),
+  `GET /api/notes/export.zip` (every note as Markdown files with attachments, `internal/noteexport`). **None of these is
+  readable with a token** (notes aren't in any scope, 0055). The DR document writes `[[links]]` as plain names.
 - Floor plans (M23, `floors.go`, decision 0038): `GET /api/floors` (floors with their drawing and items, every wall
   jack port's `floorplan.Trace`, every floor's `floorplan.Coverage`, plus kinds, icons, materials, wall losses, levels),
   `POST /api/floors`, `PUT /api/floors/{id}` (name, size, optional drawing; body up to 2 MB), `DELETE /api/floors/{id}`,
@@ -171,6 +180,23 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `default-src 'none'` + the style's hash, `noindex`, `no-store`, no cookie; counts a view) and `GET /share/{token}/{n}.svg`.
   Off, unknown, revoked or expired: the same plain 404. Writes are in the audit log. The map image uses `buildTopology`,
   the same nodes and links as `GET /api/topology`.
+- API tokens (M27, `tokens.go`, `summary.go`, decision 0055): a person's login makes and revokes them: `GET /api/tokens`
+  (`{enabled, mode, max, scopes: [{name, label, about, reads}], tokens: [...]}`: never a secret or hash; `enabled` is
+  false with `auth: none`), `POST /api/tokens {name, scopes, expires_days: 0|30|90|365}` → 201 `{token, item}` (the only
+  time the secret is shown; `no-store`), `DELETE /api/tokens/{id}` → 204 (revoked at once). A token is sent as
+  `Authorization: Bearer rwt_…` only (a `rwt_` value in a query string is a 400), in `password` and `proxy` modes. A token
+  request is `GET` on a route in `tokenRoutes` whose scope it holds, else 403 (never a write, never actions, accounts,
+  sources, notes, configs, logs, settings). A bad token is 401 and counts towards a limiter of its own. Adding a route a
+  token may read means adding it to `tokenRoutes`; `TestTokensNeverWrite` and `TestNoSecretsThroughTokens` walk them.
+  `GET /api/summary` (`"v": 1`, `Summary`): devices / guests / services / alerts / updates / exposures / backups /
+  certificates / power (`ups`, `on_battery`, M28) / scan counts and `missing` (what couldn't be counted); see
+  `docs/integrations.md`.
+- Metrics (M28, `metrics.go`, decision 0056): `GET /metrics`, the Prometheus text format from `internal/metrics`, built per
+  scrape from the same functions as the pages (nothing cached). Outside `/api`, but guarded the same way by `auth.middleware`:
+  a `metrics`-scope token (`tokenRoutes`), a signed-in person, or anyone with `AuthConfig.MetricsPublic`
+  (`metrics.public`, not under an unknown auth mode). A state that isn't known has no sample. `Deps.Loops` (`*LoopStats`,
+  fed by the scheduler's `Done` hooks) gives the last cycle's and check round's duration since start; nil = those series
+  are left out. Adding a series means documenting it in `docs/integrations.md` (`TestDocsNameTheSeriesThatExist`).
 - Actions (M26, `actions.go`, decisions 0023, 0042): `GET /api/actions?subject=device:<id>|app:<name>|rackward`
   (`{actions: [{kind, verb, arg, label, target, via, detail, dangerous, affects}]}`; empty unless `Deps.Actions` is
   enabled **and** `server.auth` is password or proxy), `POST /api/actions {subject, kind, verb, arg, confirm}`. The

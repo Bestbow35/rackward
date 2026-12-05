@@ -21,6 +21,13 @@ var pemBlock = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
 // sentence is fine; a "password: …" pair, a private key or a long token mixing
 // letters, digits and symbols is not.
 func LooksSecret(text string) bool {
+	// A [[link]] holds an ID (letters, digits and symbols, 12+ characters): not a secret.
+	text = RewriteLinks(text, func(l Link) string {
+		if l.Label != "" || l.Kind == LinkTitle {
+			return l.Label + titleOnly(l)
+		}
+		return ""
+	})
 	if keyValue.MatchString(text) || pemBlock.MatchString(text) {
 		return true
 	}
@@ -129,4 +136,12 @@ func Inline(typ string) bool {
 		return true
 	}
 	return false
+}
+
+// titleOnly is a title link's text when it has no label (it's words, not an ID).
+func titleOnly(l Link) string {
+	if l.Kind == LinkTitle && l.Label == "" {
+		return l.Target
+	}
+	return ""
 }

@@ -361,3 +361,23 @@ func TestOneCollector(t *testing.T) {
 		t.Fatal("unknown field accepted")
 	}
 }
+
+// metrics.public (M28) is off by default, can be set in the file or the
+// environment, and check-config warns when it's on.
+func TestMetricsPublic(t *testing.T) {
+	r := mustParse(t, "", nil)
+	if r.Config.Metrics.Public || strings.Contains(strings.Join(r.Warnings, "\n"), "metrics") {
+		t.Errorf("metrics.public is on by default or warns: %+v %v", r.Config.Metrics, r.Warnings)
+	}
+	for name, r := range map[string]*Result{
+		"file": mustParse(t, "metrics: { public: true }\n", nil),
+		"env":  mustParse(t, "", map[string]string{"RACKWARD_METRICS_PUBLIC": "true"}),
+	} {
+		if !r.Config.Metrics.Public {
+			t.Errorf("%s: not set", name)
+		}
+		if w := strings.Join(r.Warnings, "\n"); !strings.Contains(w, "metrics.public: true: /metrics answers anyone") {
+			t.Errorf("%s: no warning in %q", name, w)
+		}
+	}
+}

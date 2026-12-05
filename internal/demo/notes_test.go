@@ -56,6 +56,41 @@ func TestBlastRadiusAndDRDoc(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// M29: the demo notes link each other and a device; one is due for review.
+	all, err := st.NoteList(ctx, store.NoteQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTitle := map[string]store.Note{}
+	for _, n := range all {
+		byTitle[n.Title] = n
+		if strings.Contains(n.Body, "{{") {
+			t.Errorf("%q still has a placeholder", n.Title)
+		}
+	}
+	power := byTitle["Power cut: bringing the lab back"]
+	from, err := st.NoteBacklinks(ctx, power.ID)
+	if err != nil || len(from) < 2 {
+		t.Errorf("the power cut runbook is linked from %d notes: %v", len(from), err)
+	}
+	if _, ok := byTitle["Rack move checklist"]; ok {
+		t.Error("the demo shows a missing link: the note it names must not exist")
+	}
+	pve := ""
+	if st0, err := st.LoadState(ctx); err == nil {
+		for _, d := range st0.Devices {
+			if d.Name == "pve-01" {
+				pve = d.ID
+			}
+		}
+	}
+	if m, err := st.NotesMentioning(ctx, "device", pve); err != nil || len(m) < 2 {
+		t.Errorf("notes mentioning pve-01: %d %v", len(m), err)
+	}
+	if due, err := st.NoteList(ctx, store.NoteQuery{Due: c.Now()}); err != nil || len(due) != 1 || due[0].Title != "Internet and DNS" {
+		t.Errorf("due for review: %+v %v", due, err)
+	}
+
 	state, err := st.LoadState(ctx)
 	if err != nil {
 		t.Fatal(err)

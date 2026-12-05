@@ -308,6 +308,14 @@ power:
   # currency: "€"
   # watch: 30s             # how often UPSes are asked whether they're on battery; a change scans at once (0 = off)
 
+# --- Metrics (M28) — see docs/integrations.md and decision 0056 ---------------------
+# GET /metrics is the lab as Prometheus gauges. It needs an API token with the `metrics` scope
+# (Settings → API tokens), sent as `Authorization: Bearer`. Only if your Prometheus can't send a
+# header and the network is yours alone, `public` lets any client that can reach this server scrape it
+# (names of devices, services and links, never a stored secret). check-config warns when it is on.
+metrics:
+  # public: false          # RACKWARD_METRICS_PUBLIC
+
 # --- Services and checks (M5) — see docs/decisions/0011 --------------------------
 # Every running Proxmox guest with a known IP is probed for common service ports (TCP
 # connect, then one GET / on open ports to tell HTTP(S) from plain TCP). Each open port

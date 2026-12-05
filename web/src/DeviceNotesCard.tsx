@@ -13,6 +13,7 @@ const other = "\u0000other"; // not a location anyone can type
 
 export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
+  const [mentioned, setMentioned] = useState<Note[]>([]); // notes about something else that link here (M29)
   const [cred, setCred] = useState<CredentialRef | null>(null);
   const [editing, setEditing] = useState(false);
   const [used, setUsed] = useState<string[]>([]); // locations recorded anywhere in the lab
@@ -26,6 +27,7 @@ export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
       .notes({ device: deviceId })
       .then((r) => {
         setNotes(r.notes ?? []);
+        setMentioned(r.mentioned ?? []);
         setCred((r.credentials ?? []).find((c) => c.subject === subject) ?? null);
       })
       .catch(() => setNotes([]));
@@ -131,6 +133,12 @@ export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
             <li key={n.id}>
               <span className={`badge ${n.kind === "runbook" ? "badge-runbook" : ""}`}>{kindLabel[n.kind]}</span>{" "}
               <a href={href({ page: "notes", id: n.id })}>{n.title}</a>
+              {n.due && (
+                <>
+                  {" "}
+                  <span className="badge badge-due">Due for review</span>
+                </>
+              )}
               <span className="small muted">
                 {n.subject.startsWith("service:") ? ` · ${n.subject_name}` : ""} · {timeAgo(n.updated_at)}
                 {n.attachments.length > 0 ? ` · ${n.attachments.length} file${n.attachments.length === 1 ? "" : "s"}` : ""}
@@ -138,6 +146,22 @@ export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {mentioned.length > 0 && (
+        <div className="dev-mentions">
+          <span className="small muted">Mentioned in</span>
+          <ul className="plain dev-note-list">
+            {mentioned.map((n) => (
+              <li key={n.id}>
+                <span className={`badge ${n.kind === "runbook" ? "badge-runbook" : ""}`}>{kindLabel[n.kind]}</span>{" "}
+                <a href={href({ page: "notes", id: n.id })}>{n.title}</a>
+                <span className="small muted">
+                  {n.subject_name ? ` · about ${n.subject_name}` : " · whole lab"} · {timeAgo(n.updated_at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <p className="small">
         <a href={href({ page: "notes", subject })}>Write a note or runbook</a>

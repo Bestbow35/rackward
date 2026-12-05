@@ -356,6 +356,14 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .catch(() => undefined);
   }, []);
   useEffect(reloadUpdates, [reloadUpdates]);
+  // "N notes due for review" (M29): only the notes that are due come back.
+  const [dueNotes, setDueNotes] = useState(0);
+  useEffect(() => {
+    api
+      .notes({ due: true })
+      .then((r) => setDueNotes(r.due_count))
+      .catch(() => undefined);
+  }, []);
   const stream = useStream({
     onEvents: reload,
     onCycle: () => (reload(), reloadUpdates()),
@@ -454,6 +462,14 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     {" · "}
                     <a className="warn-text" href={href({ page: "updates" })}>
                       {outdated} {outdated === 1 ? "thing needs" : "things need"} updating
+                    </a>
+                  </>
+                )}
+                {dueNotes > 0 && (
+                  <>
+                    {" · "}
+                    <a className="warn-text" href={href({ page: "notes", due: true })}>
+                      {dueNotes} {dueNotes === 1 ? "note is" : "notes are"} due for review
                     </a>
                   </>
                 )}

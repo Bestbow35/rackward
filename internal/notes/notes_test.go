@@ -60,3 +60,23 @@ func TestInline(t *testing.T) {
 		}
 	}
 }
+
+func TestLinksAreNotSecrets(t *testing.T) {
+	for _, ok := range []string{
+		"See [[device:dev_9fK2x7Qp3LmZ4w|pve-01]] and [[device:dev_9fK2x7Qp3LmZ4w]].",
+		"[[service:123456789012|HTTP]] and [[note:12|Power cut]] and [[Power cut: the plan]]",
+	} {
+		if LooksSecret(ok) {
+			t.Errorf("%q looks secret", ok)
+		}
+	}
+	for _, bad := range []string{
+		"[[device:d1|pve-01]] password: hunter22",
+		"[[Power cut]] then Xk9#mQ2!vLp7",
+		"[[x|password: hunter22]]",
+	} {
+		if !LooksSecret(bad) {
+			t.Errorf("%q doesn't look secret", bad)
+		}
+	}
+}

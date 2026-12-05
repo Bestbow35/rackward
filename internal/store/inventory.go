@@ -787,6 +787,10 @@ type EventQuery struct {
 	DeviceID string
 	Kinds    []string
 	Subject  string // exact subject ("version:os:<device>")
+	// DeviceIDs matches any of several devices (a host and its guests); Since
+	// keeps events after that time (M29).
+	DeviceIDs []string
+	Since     time.Time
 }
 
 // Events returns events, newest first.
@@ -806,6 +810,15 @@ func (s *Store) Events(ctx context.Context, q EventQuery) ([]model.Event, error)
 	}
 	if q.Subject != "" {
 		where, args = append(where, "subject = ?"), append(args, q.Subject)
+	}
+	if len(q.DeviceIDs) > 0 {
+		where = append(where, "device_id IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(q.DeviceIDs)), ", ")+")")
+		for _, d := range q.DeviceIDs {
+			args = append(args, d)
+		}
+	}
+	if !q.Since.IsZero() {
+		where, args = append(where, "ts > ?"), append(args, ts(q.Since))
 	}
 	if len(q.Kinds) > 0 {
 		where = append(where, "kind IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(q.Kinds)), ", ")+")")

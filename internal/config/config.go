@@ -28,6 +28,16 @@ type Config struct {
 	Updates    Updates    `yaml:"updates"`
 	Power      Power      `yaml:"power"`
 	Actions    Actions    `yaml:"actions"`
+	Metrics    Metrics    `yaml:"metrics"`
+}
+
+// Metrics is GET /metrics, the Prometheus text format (M28, decision 0056).
+// It always needs a `metrics` API token unless Public is set.
+type Metrics struct {
+	// Public lets anyone who can reach the server scrape /metrics with no
+	// token, for a Prometheus on the LAN that can't send a header. Off by
+	// default; check-config warns when it's on.
+	Public bool `yaml:"public"`
 }
 
 // Power is the power page (M21, decision 0036).

@@ -79,9 +79,11 @@ func TestCheckLoopDownAndUp(t *testing.T) {
 	}
 	if r := step(0); r.Ran != 1 || r.Up != 1 || len(r.Events) != 0 {
 		t.Fatalf("first round: %+v", r)
+	} else if r.Took <= 0 || r.Took > time.Minute { // wall time, for /metrics (M28), not the fake clock's
+		t.Fatalf("a round that ran a check took %s", r.Took)
 	}
-	if r := step(30 * time.Second); r.Ran != 0 {
-		t.Fatalf("not due yet, ran %d", r.Ran)
+	if r := step(30 * time.Second); r.Ran != 0 || r.Took != 0 {
+		t.Fatalf("not due yet, ran %d in %s", r.Ran, r.Took)
 	}
 
 	svc.stop()

@@ -2,8 +2,70 @@
 // decision 0037). It builds React elements, never HTML, so nothing in a note
 // can run on the page. Links open only http(s), mailto and in-app (#/) ones.
 // The subset: ATX headings, paragraphs, **bold**, *italic*, `code`, links,
-// lists (nested, numbered, tasks), > quotes, fenced code, tables, rules.
+// lists (nested, numbered, tasks), > quotes, fenced code, tables, rules, and
+// (M29, decision 0057) [[links]] to notes, devices and services, which a
+// resolver the page passes in turns into links, or says are missing or gone.
+// The Go side (internal/notes/links.go) reads links by the same rules.
 import { Fragment, type ReactNode } from "react";
+
+export type WikiKind = "note" | "title" | "device" | "service";
+
+/** A [[link]]: target is a note's ID, a note's title, a device's ID or a service's number. */
+export interface WikiLink {
+  kind: WikiKind;
+  target: string;
+  label: string;
+  raw: string;
+}
+
+/** How the page shows a link: ok, a note that isn't written yet, or something removed. */
+export interface LinkView {
+  text: string;
+  href?: string;
+  state: "ok" | "missing" | "gone";
+  hint?: string;
+}
+
+export type LinkResolver = (l: WikiLink) => LinkView;
+
+/** Reads the inside of [[…]]; null when it isn't a link. */
+export function parseWikiLink(raw: string): WikiLink | null {
+  const bar = raw.indexOf("|");
+  const target = (bar < 0 ? raw : raw.slice(0, bar)).trim();
+  const label = bar < 0 ? "" : raw.slice(bar + 1).trim();
+  if (!target || [...raw].length > 300) return null;
+  const number = (rest: string) => (/^\d+$/.test(rest) && Number(rest) > 0 ? String(Number(rest)) : "");
+  if (target.startsWith("device:")) {
+    const id = target.slice(7);
+    return id && !/[\s/]/.test(id) ? { kind: "device", target: id, label, raw } : null;
+  }
+  if (target.startsWith("service:")) {
+    const n = number(target.slice(8));
+    return n ? { kind: "service", target: n, label, raw } : null;
+  }
+  if (target.startsWith("note:")) {
+    const n = number(target.slice(5));
+    return n ? { kind: "note", target: n, label, raw } : null;
+  }
+  return { kind: "title", target, label, raw };
+}
+
+/** Lower case with spaces collapsed: how titles are compared. */
+export const lowerTitle = (s: string) => s.trim().split(/\s+/).join(" ").toLowerCase();
+
+function wiki(l: WikiLink, links: LinkResolver | undefined, key: string): ReactNode {
+  const v: LinkView = links ? links(l) : { text: l.label || l.target, state: "ok" };
+  const cls = `md-wiki${v.state === "ok" ? "" : ` md-${v.state}`}`;
+  return v.href ? (
+    <a key={key} className={cls} href={v.href} title={v.hint}>
+      {v.text}
+    </a>
+  ) : (
+    <span key={key} className={cls} title={v.hint}>
+      {v.text}
+    </span>
+  );
+}
 
 type Block =
   | { kind: "p"; text: string }
@@ -135,7 +197,7 @@ function findLink(s: string): { text: string; url: string; len: number } | null 
 const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 
 /** Inline Markdown → React nodes. */
-export function inline(s: string, keyBase = "i"): ReactNode[] {
+export function inline(s: string, keyBase = "i", links?: LinkResolver): ReactNode[] {
   const out: ReactNode[] = [];
   let buf = "";
   let k = 0;
@@ -166,7 +228,7 @@ export function inline(s: string, keyBase = "i"): ReactNode[] {
         continue;
       }
       flush();
-      out.push(<strong key={key()}>{inline(s.slice(i + 2, end), key())}</strong>);
+      out.push(<strong key={key()}>{inline(s.slice(i + 2, end), key(), links)}</strong>);
       i = end + 1;
     } else if ((c === "*" || (c === "_" && !isWord(s[i - 1]))) && s[i + 1] !== " ") {
       let end = -1;
@@ -181,7 +243,7 @@ export function inline(s: string, keyBase = "i"): ReactNode[] {
         continue;
       }
       flush();
-      out.push(<em key={key()}>{inline(s.slice(i + 1, end), key())}</em>);
+      out.push(<em key={key()}>{inline(s.slice(i + 1, end), key(), links)}</em>);
       i = end;
     } else if (c === "!" && s[i + 1] === "[") {
       const l = findLink(s.slice(i + 1));
@@ -191,6 +253,17 @@ export function inline(s: string, keyBase = "i"): ReactNode[] {
       }
       buf += `[image: ${l.text}]`;
       i += l.len;
+    } else if (c === "[" && s[i + 1] === "[") {
+      const j = s.indexOf("]]", i + 2);
+      const inner = j < 0 ? "" : s.slice(i + 2, j);
+      const w = j >= 0 && !/[[\]]/.test(inner) ? parseWikiLink(inner) : null;
+      if (!w) {
+        buf += c;
+        continue;
+      }
+      flush();
+      out.push(wiki(w, links, key()));
+      i = j + 1;
     } else if (c === "[") {
       const l = findLink(s.slice(i));
       if (!l) {
@@ -199,7 +272,7 @@ export function inline(s: string, keyBase = "i"): ReactNode[] {
       }
       flush();
       const h = safeHref(l.url);
-      const kids = inline(l.text, key());
+      const kids = inline(l.text, key(), links);
       out.push(
         h ? (
           <a key={key()} href={h} {...(h.startsWith("#") ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
@@ -233,7 +306,7 @@ function headingId(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
-function renderBlocks(bs: Block[], prefix: string): ReactNode[] {
+function renderBlocks(bs: Block[], prefix: string, links?: LinkResolver): ReactNode[] {
   const out: ReactNode[] = [];
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i]!;
@@ -243,18 +316,18 @@ function renderBlocks(bs: Block[], prefix: string): ReactNode[] {
       const run: Extract<Block, { kind: "li" }>[] = [];
       while (i < bs.length && bs[i]!.kind === "li") run.push(bs[i++] as Extract<Block, { kind: "li" }>);
       i--;
-      out.push(<Fragment key={key}>{renderList(run, 0, key)}</Fragment>);
+      out.push(<Fragment key={key}>{renderList(run, 0, key, links)}</Fragment>);
       continue;
     }
     switch (b.kind) {
       case "p":
-        out.push(<p key={key}>{inline(b.text, key)}</p>);
+        out.push(<p key={key}>{inline(b.text, key, links)}</p>);
         break;
       case "h": {
         const H = `h${Math.min(6, b.level)}` as "h1";
         out.push(
           <H key={key} id={headingId(b.text)}>
-            {inline(b.text, key)}
+            {inline(b.text, key, links)}
           </H>,
         );
         break;
@@ -267,7 +340,7 @@ function renderBlocks(bs: Block[], prefix: string): ReactNode[] {
         );
         break;
       case "quote":
-        out.push(<blockquote key={key}>{renderBlocks(b.inner, key + "q")}</blockquote>);
+        out.push(<blockquote key={key}>{renderBlocks(b.inner, key + "q", links)}</blockquote>);
         break;
       case "hr":
         out.push(<hr key={key} />);
@@ -280,7 +353,7 @@ function renderBlocks(bs: Block[], prefix: string): ReactNode[] {
               <thead>
                 <tr>
                   {head.map((c, j) => (
-                    <th key={j}>{inline(c, `${key}h${j}`)}</th>
+                    <th key={j}>{inline(c, `${key}h${j}`, links)}</th>
                   ))}
                 </tr>
               </thead>
@@ -288,7 +361,7 @@ function renderBlocks(bs: Block[], prefix: string): ReactNode[] {
                 {rows.map((r, ri) => (
                   <tr key={ri}>
                     {head.map((_, j) => (
-                      <td key={j}>{inline(r[j] ?? "", `${key}r${ri}c${j}`)}</td>
+                      <td key={j}>{inline(r[j] ?? "", `${key}r${ri}c${j}`, links)}</td>
                     ))}
                   </tr>
                 ))}
@@ -303,7 +376,7 @@ function renderBlocks(bs: Block[], prefix: string): ReactNode[] {
   return out;
 }
 
-function renderList(items: Extract<Block, { kind: "li" }>[], depth: number, key: string): ReactNode {
+function renderList(items: Extract<Block, { kind: "li" }>[], depth: number, key: string, links?: LinkResolver): ReactNode {
   const groups: ReactNode[] = [];
   let i = 0;
   const ordered = items[0]?.ordered ?? false;
@@ -316,8 +389,8 @@ function renderList(items: Extract<Block, { kind: "li" }>[], depth: number, key:
     groups.push(
       <li key={`${key}-${i}`} className={it.task >= 0 ? "md-task" : undefined}>
         {it.task >= 0 && <input type="checkbox" checked={it.task === 1} readOnly disabled aria-label={it.task === 1 ? "done" : "to do"} />}
-        {inline(it.text, `${key}-${i}`)}
-        {kids.length > 0 && renderList(kids, depth + 1, `${key}-${i}n`)}
+        {inline(it.text, `${key}-${i}`, links)}
+        {kids.length > 0 && renderList(kids, depth + 1, `${key}-${i}n`, links)}
       </li>,
     );
     i = j;
@@ -326,6 +399,6 @@ function renderList(items: Extract<Block, { kind: "li" }>[], depth: number, key:
 }
 
 /** Renders Markdown as React elements. */
-export function Markdown({ text, className }: { text: string; className?: string }) {
-  return <div className={`md ${className ?? ""}`}>{renderBlocks(parseBlocks(text), "b")}</div>;
+export function Markdown({ text, className, links }: { text: string; className?: string; links?: LinkResolver }) {
+  return <div className={`md ${className ?? ""}`}>{renderBlocks(parseBlocks(text), "b", links)}</div>;
 }

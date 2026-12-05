@@ -102,6 +102,9 @@ func (c *Config) validate() (warnings, problems []string) {
 	c.validateAlerts(v)
 	c.validateMedia(v)
 	c.validateActions(v)
+	if c.Metrics.Public {
+		v.warn("metrics.public", "true: /metrics answers anyone who can reach %s with no token (device, service and link names, never a secret)", c.Server.Listen)
+	}
 	if w := c.Power.WatchEvery(); w != 0 && w < 10*time.Second {
 		v.bad("power.watch", "must be 0 (off) or at least 10s, got %s", w)
 	}

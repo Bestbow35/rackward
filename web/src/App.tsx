@@ -339,7 +339,7 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   else if (route.page === "updates") page = <UpdatesPage onLoggedOut={check} />;
   else if (route.page === "about") page = <AboutPage onLoggedOut={check} />;
   else if (route.page === "configs") page = <ConfigsPage onLoggedOut={check} cfgKey={route.key} to={route.to} from={route.from} />;
-  else if (route.page === "notes") page = <NotesPage id={route.id} subject={route.subject} q={route.q} onLoggedOut={check} />;
+  else if (route.page === "notes") page = <NotesPage id={route.id} subject={route.subject} q={route.q} title={route.title} due={route.due} onLoggedOut={check} />;
   else if (route.page === "recovery") page = <RecoveryPage onLoggedOut={check} />;
   else if (route.page === "assets") page = <AssetsPage id={route.id} device={route.device} onLoggedOut={check} />;
   else if (route.page === "labels") page = <LabelsPage device={route.device} kind={route.kind} onLoggedOut={check} />;

@@ -1,4 +1,4 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health, #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>]], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health, #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useEffect, useState } from "react";
 
@@ -26,7 +26,7 @@ export type Route =
   | { page: "updates" } // M19
   | { page: "about" } // M19
   | { page: "configs"; key?: string; to?: string; from?: string } // M20
-  | { page: "notes"; id?: number; subject?: string; q?: string } // M22: id = a note, subject = a new note about it ("" = the lab)
+  | { page: "notes"; id?: number; subject?: string; q?: string; title?: string; due?: boolean } // M22: id = a note, subject = a new note about it ("" = the lab); M29: title = the new note's title, due = only those due for review
   | { page: "recovery" } // M22
   | { page: "assets"; id?: number; device?: string } // M24: id = an asset to edit; device = a new record for it ("" = not a device)
   | { page: "labels"; device?: string; kind?: "devices" | "cables" | "ports" } // M24: device = labels for it
@@ -37,7 +37,8 @@ export function parseRoute(hash: string): Route {
   const [path = "", query] = hash.replace(/^#\/?/, "").split("?", 2);
   if (path === "logs") return { page: "logs", q: query || undefined };
   if (path.startsWith("notes")) {
-    const q = new URLSearchParams(query ?? "").get("q") || undefined;
+    const params = new URLSearchParams(query ?? "");
+    const q = params.get("q") || undefined;
     const rest = path.split("/").slice(1);
     if (rest[0] === "new") {
       let subject = "";
@@ -46,10 +47,10 @@ export function parseRoute(hash: string): Route {
       } catch {
         /* keep "" */
       }
-      return { page: "notes", subject };
+      return { page: "notes", subject, title: params.get("title") || undefined };
     }
     const id = Number(rest[0]);
-    return { page: "notes", id: Number.isInteger(id) && id > 0 ? id : undefined, q };
+    return { page: "notes", id: Number.isInteger(id) && id > 0 ? id : undefined, q, due: params.get("due") === "1" || undefined };
   }
   if (path === "showcase") return { page: "showcase", what: new URLSearchParams(query ?? "").get("what") || undefined };
   if (path.startsWith("labels")) {
@@ -154,8 +155,10 @@ export function href(r: Route): string {
     case "showcase":
       return r.what ? `#/showcase?what=${encodeURIComponent(r.what)}` : "#/showcase";
     case "notes":
-      if (r.subject !== undefined) return `#/notes/new${r.subject ? "/" + encodeURIComponent(r.subject) : ""}`;
+      if (r.subject !== undefined)
+        return `#/notes/new${r.subject ? "/" + encodeURIComponent(r.subject) : ""}${r.title ? "?title=" + encodeURIComponent(r.title) : ""}`;
       if (r.id) return `#/notes/${r.id}`;
+      if (r.due) return "#/notes?due=1";
       return r.q ? `#/notes?q=${encodeURIComponent(r.q)}` : "#/notes";
     case "updates":
       return "#/updates";

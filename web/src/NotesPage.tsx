@@ -1,19 +1,27 @@
 // Notes and runbooks (M22, decision 0037): Markdown about a device, a service
 // or the whole lab, every save kept as a version, files attached (manuals,
-// invoices). Searchable. The recovery plan includes them.
+// invoices). Searchable. The recovery plan includes them. Since M29 (decision
+// 0057) notes link to each other, to devices and to services; each shows what
+// links to it; and a note can ask to be read again every few months.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   api,
   attachmentURL,
   HttpError,
+  notesExportURL,
   uploadAttachment,
   type DeviceDTO,
+  type LinkTargets,
   type Note,
+  type NoteChanges,
   type NoteKind,
   type NoteVersion,
 } from "./api";
 import { Icon } from "./Icons";
 import { Markdown } from "./markdown";
+import { LinkTextarea, useLinkTargets } from "./NoteLinkPicker";
+import { makeResolver } from "./noteLinks";
+import { noteTemplates } from "./noteTemplates";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -32,6 +40,18 @@ function errText(x: unknown, fallback: string): string {
   return x instanceof HttpError ? x.message : fallback;
 }
 
+const reviewLabel: Record<number, string> = { 0: "Never", 3: "Every 3 months", 6: "Every 6 months", 12: "Every 12 months" };
+
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : "");
+
+const categoryWord: Record<string, [string, string]> = {
+  config: ["config change", "config changes"],
+  version: ["update", "updates"],
+  link: ["cable change", "cable changes"],
+  address: ["address change", "address changes"],
+  guest: ["guest added or removed", "guests added or removed"],
+};
+
 /** What a note is about, as a link. */
 function About({ n, lower }: { n: Note; lower?: boolean }) {
   if (!n.subject) return <span className="muted">{lower ? "the whole lab" : "Whole lab"}</span>;
@@ -48,17 +68,34 @@ function About({ n, lower }: { n: Note; lower?: boolean }) {
   );
 }
 
-export function NotesPage({ id, subject, q, onLoggedOut }: { id?: number; subject?: string; q?: string; onLoggedOut: () => void }) {
+export function NotesPage({
+  id,
+  subject,
+  q,
+  title,
+  due,
+  onLoggedOut,
+}: {
+  id?: number;
+  subject?: string;
+  q?: string;
+  title?: string;
+  due?: boolean;
+  onLoggedOut: () => void;
+}) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [err, setErr] = useState("");
   const [query, setQuery] = useState(q ?? "");
-  const [filter, setFilter] = useState<"all" | "runbook" | "lab">("all");
+  const [filter, setFilter] = useState<"all" | "runbook" | "lab" | "due">(due ? "due" : "all");
   const [maxFile, setMaxFile] = useState(25e6);
+  const [dueCount, setDueCount] = useState(0);
+  const [targets, reloadTargets] = useLinkTargets();
+  useEffect(() => setFilter(due ? "due" : "all"), [due]);
 
   const load = useCallback(() => {
     api
-      .notes({ q: query.trim() || undefined, kind: filter === "runbook" ? "runbook" : undefined, lab: filter === "lab" })
-      .then((r) => (setNotes(r.notes ?? []), setMaxFile(r.max_attachment), setErr("")))
+      .notes({ q: query.trim() || undefined, kind: filter === "runbook" ? "runbook" : undefined, lab: filter === "lab", due: filter === "due" })
+      .then((r) => (setNotes(r.notes ?? []), setMaxFile(r.max_attachment), setDueCount(r.due_count), setErr("")))
       .catch((x: unknown) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
         else setErr(errText(x, "Could not load the notes."));
@@ -84,6 +121,9 @@ export function NotesPage({ id, subject, q, onLoggedOut }: { id?: number; subjec
             </>
           }
         >
+          <a className="button" href={notesExportURL} download title="Every note as Markdown files in a zip, with their attachments: readable without Rackward">
+            <Icon name="download" size={16} /> Export
+          </a>
           <button className="primary" onClick={() => navigate({ page: "notes", subject: "" })}>
             New note
           </button>
@@ -112,12 +152,15 @@ export function NotesPage({ id, subject, q, onLoggedOut }: { id?: number; subjec
                 <button aria-pressed={filter === "lab"} onClick={() => setFilter("lab")}>
                   Whole lab
                 </button>
+                <button aria-pressed={filter === "due"} onClick={() => setFilter("due")} title="Notes due for review: their review date has passed">
+                  Due{dueCount > 0 && filter !== "due" ? ` (${dueCount})` : ""}
+                </button>
               </span>
             </div>
             {notes === null && <p className="muted">Loading…</p>}
             {notes?.length === 0 && (
               <p className="muted">
-                {query ? "Nothing matches." : "No notes yet. Write one here, or from a device's page: how to rebuild it, where its manual is, what to do when it fails."}
+                {query ? "Nothing matches." : filter === "due" ? "Nothing is due for review." : "No notes yet. Write one here, or from a device's page: how to rebuild it, where its manual is, what to do when it fails."}
               </p>
             )}
             <ul className="plain note-items">
@@ -127,6 +170,7 @@ export function NotesPage({ id, subject, q, onLoggedOut }: { id?: number; subjec
                     <span className="note-item-head">
                       <span className={`badge ${n.kind === "runbook" ? "badge-runbook" : ""}`}>{kindLabel[n.kind]}</span>
                       <strong>{n.title}</strong>
+                      {n.due && <span className="badge badge-due">Due for review</span>}
                     </span>
                     <span className="small muted">
                       <About n={n} /> · {timeAgo(n.updated_at)}
@@ -138,8 +182,26 @@ export function NotesPage({ id, subject, q, onLoggedOut }: { id?: number; subjec
               ))}
             </ul>
           </section>
-          {creating && <NoteEditor subject={subject} onSaved={(n) => (load(), navigate({ page: "notes", id: n.id }, true))} onCancel={() => history.back()} />}
-          {open && !creating && <NoteView key={id} id={id} maxFile={maxFile} onChanged={load} onLoggedOut={onLoggedOut} />}
+          {creating && (
+            <NoteEditor
+              key={`${subject}|${title ?? ""}`}
+              subject={subject}
+              title={title}
+              targets={targets}
+              onSaved={(n) => (load(), reloadTargets(), navigate({ page: "notes", id: n.id }, true))}
+              onCancel={() => history.back()}
+            />
+          )}
+          {open && !creating && (
+            <NoteView
+              key={id}
+              id={id}
+              maxFile={maxFile}
+              targets={targets}
+              onChanged={() => (load(), reloadTargets())}
+              onLoggedOut={onLoggedOut}
+            />
+          )}
         </div>
       </main>
     </div>
@@ -189,22 +251,58 @@ function SubjectPicker({ value, onChange }: { value: string; onChange: (s: strin
 }
 
 /** Writes a new note, or edits one (note set). */
-function NoteEditor({ subject, note, onSaved, onCancel }: { subject?: string; note?: Note; onSaved: (n: Note) => void; onCancel: () => void }) {
+function NoteEditor({
+  subject,
+  note,
+  title: firstTitle,
+  targets,
+  onSaved,
+  onCancel,
+}: {
+  subject?: string;
+  note?: Note;
+  title?: string;
+  targets: LinkTargets | null;
+  onSaved: (n: Note) => void;
+  onCancel: () => void;
+}) {
   const [subj, setSubj] = useState(note?.subject ?? subject ?? "");
   const [kind, setKind] = useState<NoteKind>(note?.kind ?? "note");
-  const [title, setTitle] = useState(note?.title ?? "");
+  const [title, setTitle] = useState(note?.title ?? firstTitle ?? "");
   const [body, setBody] = useState(note?.body ?? "");
+  const [review, setReview] = useState(note?.review_every ?? 0);
+  const [tpl, setTpl] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const dirty = !note || subj !== note.subject || kind !== note.kind || title !== note.title || body !== note.body;
+  const links = useMemo(() => makeResolver(targets), [targets]);
+  const dirty = !note || subj !== note.subject || kind !== note.kind || title !== note.title || body !== note.body || review !== note.review_every;
+
+  // A template only fills in a start: the title if it's still empty (or the
+  // last template's), the text, the kind. Written text isn't replaced unasked.
+  const applyTemplate = (tid: string) => {
+    const all = noteTemplates(new Date().toISOString().slice(0, 10));
+    const t = all.find((x) => x.id === tid);
+    const prev = all.find((x) => x.id === tpl);
+    const untouched = body.trim() === "" || (prev !== undefined && body === prev.body);
+    if (!untouched && !window.confirm("Replace what you've written with this template?")) return;
+    setTpl(tid);
+    if (!t) {
+      setBody("");
+      if (prev && title === prev.title) setTitle("");
+      return;
+    }
+    setKind(t.kind);
+    setBody(t.body);
+    if (!title.trim() || (prev && title === prev.title)) setTitle(t.title);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
     try {
-      const input = { subject: subj, kind, title, body, version: note?.version };
+      const input = { subject: subj, kind, title, body, version: note?.version, review_every: review };
       onSaved(note ? await api.saveNote(note.id, input) : await api.addNote(input));
     } catch (x) {
       setErr(errText(x, "Could not save the note."));
@@ -230,6 +328,19 @@ function NoteEditor({ subject, note, onSaved, onCancel }: { subject?: string; no
           </button>
         </span>
       </div>
+      {!note && (
+        <label>
+          Start from
+          <select value={tpl} onChange={(e) => applyTemplate(e.target.value)} aria-label="Start from a template">
+            <option value="">A blank note</option>
+            {noteTemplates("").map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Title
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required placeholder={kind === "runbook" ? "Replace a failed disk" : "Where the manual is"} />
@@ -243,17 +354,27 @@ function NoteEditor({ subject, note, onSaved, onCancel }: { subject?: string; no
         </button>
       </div>
       {tab === "write" ? (
-        <textarea
-          className="note-body-input mono"
+        <LinkTextarea
           value={body}
-          onChange={(e) => setBody(e.target.value)}
-          rows={16}
-          aria-label="Text (Markdown)"
-          placeholder={"Markdown: # headings, **bold**, - lists, 1. steps, - [ ] checklists, `code`, ```blocks```, | tables |"}
+          onChange={setBody}
+          targets={targets}
+          label="Text (Markdown)"
+          placeholder={"Markdown: # headings, **bold**, - lists, 1. steps, - [ ] checklists, `code`, ```blocks```, | tables |, [[links]]"}
         />
       ) : (
-        <div className="note-preview">{body.trim() ? <Markdown text={body} /> : <p className="muted">Nothing to preview.</p>}</div>
+        <div className="note-preview">{body.trim() ? <Markdown text={body} links={links} /> : <p className="muted">Nothing to preview.</p>}</div>
       )}
+      <label className="note-review-pick">
+        Read it again
+        <select value={review} onChange={(e) => setReview(Number(e.target.value))} aria-label="How often to review this note">
+          {[0, 3, 6, 12].map((m) => (
+            <option key={m} value={m}>
+              {reviewLabel[m]}
+            </option>
+          ))}
+        </select>
+        <span className="small muted">{review ? "It's flagged when that long has passed since it was last changed or reviewed." : "No reminder."}</span>
+      </label>
       <p className="small muted">
         <Icon name="lock" size={14} /> Never write passwords or keys here: write where they're kept (a password manager entry).
       </p>
@@ -271,8 +392,22 @@ function NoteEditor({ subject, note, onSaved, onCancel }: { subject?: string; no
 }
 
 /** One note: read, edit, versions, files. */
-function NoteView({ id, maxFile, onChanged, onLoggedOut }: { id: number; maxFile: number; onChanged: () => void; onLoggedOut: () => void }) {
+function NoteView({
+  id,
+  maxFile,
+  targets,
+  onChanged,
+  onLoggedOut,
+}: {
+  id: number;
+  maxFile: number;
+  targets: LinkTargets | null;
+  onChanged: () => void;
+  onLoggedOut: () => void;
+}) {
   const [n, setN] = useState<Note | null>(null);
+  const [changes, setChanges] = useState<NoteChanges | null>(null);
+  const links = useMemo(() => makeResolver(targets), [targets]);
   const [err, setErr] = useState("");
   const [editing, setEditing] = useState(false);
   const [versions, setVersions] = useState<NoteVersion[] | null>(null);
@@ -297,12 +432,28 @@ function NoteView({ id, maxFile, onChanged, onLoggedOut }: { id: number; maxFile
     load();
   }, [load]);
 
+  // What changed on the device since the note was written (M29).
+  const changeKey = n ? `${n.id}/${n.version}/${n.reviewed_at}/${n.device_id ?? ""}/${n.subject_gone ? 1 : 0}` : "";
+  useEffect(() => {
+    setChanges(null);
+    if (!n?.device_id || n.subject_gone) return;
+    let live = true;
+    api
+      .noteChanges(n.id)
+      .then((c) => live && setChanges(c))
+      .catch(() => undefined); // the note reads fine without it
+    return () => {
+      live = false;
+    };
+  }, [changeKey]);
+
   if (err) return <section className="card">{<p className="error">{err}</p>}</section>;
   if (!n) return <section className="card muted">Loading…</section>;
   if (editing)
     return (
       <NoteEditor
         note={n}
+        targets={targets}
         onSaved={(x) => (setN(x), setEditing(false), setVersions(null), onChanged())}
         onCancel={() => setEditing(false)}
       />
@@ -332,6 +483,14 @@ function NoteView({ id, maxFile, onChanged, onLoggedOut }: { id: number; maxFile
       onChanged();
     } catch (e) {
       setErr(errText(e, "Could not restore it."));
+    }
+  };
+  const markReviewed = async () => {
+    try {
+      setN(await api.noteReviewed(id));
+      onChanged();
+    } catch (e) {
+      setErr(errText(e, "Could not mark it reviewed."));
     }
   };
   const remove = async () => {
@@ -397,6 +556,16 @@ function NoteView({ id, maxFile, onChanged, onLoggedOut }: { id: number; maxFile
           )}
         </div>
       </div>
+      {!old && n.review_every > 0 && (
+        <p className={`small note-review ${n.due ? "due" : "muted"}`}>
+          {n.due && <span className="badge badge-due">Due for review</span>} Read again {reviewLabel[n.review_every]?.toLowerCase()}: last changed or reviewed{" "}
+          {timeAgo(n.reviewed_at)}, {n.due ? "was due" : "due"} {day(n.due_at)}.{" "}
+          <button className={n.due ? "primary" : ""} onClick={() => void markReviewed()} title="You read it again and it's still right">
+            Mark reviewed
+          </button>
+        </p>
+      )}
+      {!old && changes && <ChangesSince c={changes} />}
       {n.secret_warning && !old && (
         <p className="callout callout-warn small">
           This note looks like it holds a password or key. Rackward keeps every version, so remove it, save, and write where the secret is kept instead.
@@ -431,7 +600,29 @@ function NoteView({ id, maxFile, onChanged, onLoggedOut }: { id: number; maxFile
           ))}
         </ol>
       )}
-      {shown.body?.trim() ? <Markdown text={shown.body} /> : <p className="muted">No text.</p>}
+      {shown.body?.trim() ? <Markdown text={shown.body} links={links} /> : <p className="muted">No text.</p>}
+
+      {!old && (
+        <section className="note-linked">
+          <h4>Linked from</h4>
+          {!n.linked_from?.length ? (
+            <p className="small muted">No other note links here. Link to it from another with [[ in the editor.</p>
+          ) : (
+            <ul className="plain">
+              {n.linked_from.map((f) => (
+                <li key={f.id}>
+                  <span className={`badge ${f.kind === "runbook" ? "badge-runbook" : ""}`}>{kindLabel[f.kind]}</span>{" "}
+                  <a href={href({ page: "notes", id: f.id })}>{f.title}</a>
+                  <span className="small muted">
+                    {" "}
+                    · <About n={f} lower />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {!old && (
         <section className="note-files">
@@ -466,5 +657,40 @@ function NoteView({ id, maxFile, onChanged, onLoggedOut }: { id: number; maxFile
         </section>
       )}
     </article>
+  );
+}
+
+/** What changed on a note's device since the note was last edited or reviewed. */
+export function ChangesSince({ c }: { c: NoteChanges }) {
+  const since = timeAgo(c.since);
+  if (c.total === 0)
+    return (
+      <p className="small muted note-changes">
+        Nothing has changed on {c.device_name} since this note was last edited or reviewed ({since}).
+      </p>
+    );
+  const parts = Object.entries(c.counts)
+    .filter(([, n]) => (n ?? 0) > 0)
+    .map(([k, n]) => `${n} ${categoryWord[k]?.[n === 1 ? 0 : 1] ?? k}`);
+  const to = new Date(Date.now() + 864e5).toISOString();
+  return (
+    <div className="callout callout-warn small note-changes">
+      <p>
+        <strong>
+          {c.total} {c.total === 1 ? "change" : "changes"}
+        </strong>{" "}
+        on {c.device_name} since this note was last edited or reviewed ({since}): {parts.join(", ")}. Is it still right?
+      </p>
+      <ul className="plain">
+        {c.items.map((e, i) => (
+          <li key={i}>
+            <span className="muted">{timeAgo(e.ts)}</span> {e.summary}
+            {e.device_id !== c.device_id && <span className="muted"> ({e.device_name})</span>}
+          </li>
+        ))}
+      </ul>
+      {c.total > c.items.length && <p className="muted">…and {c.total - c.items.length} more.</p>}
+      <a href={href({ page: "logs", q: new URLSearchParams({ device: c.device_id, from: c.since, to }).toString() })}>All changes to {c.device_name}</a>
+    </div>
   );
 }

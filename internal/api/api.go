@@ -82,6 +82,9 @@ type Deps struct {
 	BaseURL string
 	// Actions offers and runs the opt-in actions (M26); nil = none exist.
 	Actions ActionRunner
+	// Loops receives the scheduler loops' timings for /metrics (M28); nil =
+	// those series are left out.
+	Loops *LoopStats
 }
 
 // fallbackPage is served if the binary was built without `make web`.
@@ -115,11 +118,19 @@ type server struct {
 	baseURL       string
 	build         BuildInfo
 	runner        ActionRunner
+	loops         *LoopStats
 	actionBusy    sync.Map // subject → true while an action on it runs
 }
 
 // New returns the root handler.
 func New(d Deps) http.Handler {
+	h, _ := build(d)
+	return h
+}
+
+// build makes the root handler and lists every route pattern it registered
+// (the token tests walk them).
+func build(d Deps) (http.Handler, []string) {
 	if d.Broker == nil {
 		d.Broker = NewBroker()
 	}
@@ -130,22 +141,27 @@ func New(d Deps) http.Handler {
 		collectorList: d.Collectors, fp: d.Faceplates, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
 		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, resolver: newResolver(), rules: d.Health,
 		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,
-		runner: d.Actions}
+		runner: d.Actions, loops: d.Loops}
 	s.auth.audit = d.Audit
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", d.healthz)
+	var patterns []string
+	handle := func(pattern string, h http.HandlerFunc) {
+		patterns = append(patterns, pattern)
+		mux.HandleFunc(pattern, h)
+	}
+	handle("GET /healthz", d.healthz)
 
-	mux.HandleFunc("GET /api/session", s.auth.handleSession)
-	mux.HandleFunc("POST /api/login", s.auth.handleLogin)
-	mux.HandleFunc("POST /api/logout", s.auth.handleLogout)
-	mux.HandleFunc("POST /api/setup", s.auth.handleSetup)
-	mux.HandleFunc("POST /api/account/password", s.auth.handlePassword)
-	mux.HandleFunc("POST /api/account/recovery", s.auth.handleRecovery)
-	mux.HandleFunc("POST /api/account/reset", s.auth.handleReset)
+	handle("GET /api/session", s.auth.handleSession)
+	handle("POST /api/login", s.auth.handleLogin)
+	handle("POST /api/logout", s.auth.handleLogout)
+	handle("POST /api/setup", s.auth.handleSetup)
+	handle("POST /api/account/password", s.auth.handlePassword)
+	handle("POST /api/account/recovery", s.auth.handleRecovery)
+	handle("POST /api/account/reset", s.auth.handleReset)
 
 	api := func(pattern string, h http.HandlerFunc) {
-		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		handle(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if s.data == nil {
 				writeError(w, http.StatusServiceUnavailable, "no inventory store")
 				return
@@ -171,9 +187,13 @@ func New(d Deps) http.Handler {
 	api("GET /api/configs/diff", s.configDiff)
 	api("GET /api/configs/text", s.configText)
 	api("GET /api/notes", s.noteList)
+	api("GET /api/notes/targets", s.noteTargets)
+	api("GET /api/notes/export.zip", s.noteExport)
 	api("POST /api/notes", s.addNote)
 	api("GET /api/notes/{id}", s.getNote)
 	api("PUT /api/notes/{id}", s.putNote)
+	api("POST /api/notes/{id}/reviewed", s.noteReviewed)
+	api("GET /api/notes/{id}/changes", s.noteChanges)
 	api("DELETE /api/notes/{id}", s.deleteNote)
 	api("GET /api/notes/{id}/versions", s.noteVersions)
 	api("GET /api/notes/{id}/versions/{v}", s.noteVersion)
@@ -194,7 +214,12 @@ func New(d Deps) http.Handler {
 	api("GET /api/labels/options", s.labelOptions)
 	api("POST /api/labels", s.labelLayout)
 	api("POST /api/labels.pdf", s.labelPDF)
-	mux.HandleFunc("GET /d/{id}", deviceLink) // a label's QR code (M24)
+	handle("GET /d/{id}", deviceLink) // a label's QR code (M24)
+	api("GET /api/summary", s.summary)
+	handle("GET /metrics", s.metricsPage) // Prometheus (M28): a token with the metrics scope, or metrics.public
+	handle("GET /api/tokens", s.tokenList)
+	handle("POST /api/tokens", s.addToken)
+	handle("DELETE /api/tokens/{id}", s.revokeToken)
 	api("GET /api/showcase", s.showcasePage)
 	api("GET /api/showcase/image", s.showcaseImage)
 	api("PUT /api/showcase/settings", s.putShowcaseSettings)
@@ -202,13 +227,13 @@ func New(d Deps) http.Handler {
 	api("POST /api/shares/{id}/refresh", s.refreshShare)
 	api("DELETE /api/shares/{id}", s.deleteShare)
 	// Public share links (M25): no login, a frozen scrubbed snapshot only.
-	mux.HandleFunc("GET /share/{token}", s.sharePage)
-	mux.HandleFunc("GET /share/{token}/{file}", s.shareFile)
+	handle("GET /share/{token}", s.sharePage)
+	handle("GET /share/{token}/{file}", s.shareFile)
 	api("GET /api/actions", s.actionList)
 	api("POST /api/actions", s.runAction)
-	mux.HandleFunc("GET /api/about", s.about)
-	mux.HandleFunc("POST /api/about/seen", s.aboutSeen)
-	mux.HandleFunc("POST /api/about/dismiss", s.aboutDismiss)
+	handle("GET /api/about", s.about)
+	handle("POST /api/about/seen", s.aboutSeen)
+	handle("POST /api/about/dismiss", s.aboutDismiss)
 	api("GET /api/dns", s.dnsServers)
 	api("GET /api/home", s.home)
 	api("GET /api/home/icon/{key}", s.homeIcon)
@@ -293,24 +318,29 @@ func New(d Deps) http.Handler {
 	api("DELETE /api/alerts/targets/{name}", s.deleteTarget)
 	api("PUT /api/alerts/rules/{name}", s.putRule)
 	api("DELETE /api/alerts/rules/{name}", s.deleteRule)
-	mux.HandleFunc("POST /api/scan", s.scan)
-	mux.HandleFunc("GET /api/logs", s.logList)
-	mux.HandleFunc("GET /api/logs/summary", s.logSummary)
-	mux.HandleFunc("GET /api/logs/export", s.logExport)
-	mux.HandleFunc("GET /api/logs/setup", s.logSetupInfo)
-	mux.HandleFunc("GET /api/logs/{id}", s.logByID)
+	handle("POST /api/scan", s.scan)
+	handle("GET /api/logs", s.logList)
+	handle("GET /api/logs/summary", s.logSummary)
+	handle("GET /api/logs/export", s.logExport)
+	handle("GET /api/logs/setup", s.logSetupInfo)
+	handle("GET /api/logs/{id}", s.logByID)
 
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+	handle("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	})
 	// Registered without a method: "GET /" would conflict with "/api/" (neither is
 	// more specific), so the UI handler checks the method itself.
+	patterns = append(patterns, "/")
 	mux.Handle("/", d.ui())
 
 	// Cross-origin POST/PUT (CSRF) is refused before auth runs; the session
 	// cookie is also SameSite=Strict.
 	csrf := http.NewCrossOriginProtection()
-	return withLogging(d.Log, withSecurityHeaders(csrf.Handler(s.auth.middleware(s.auth.auditWrites(mux)))))
+	s.auth.route = func(r *http.Request) string {
+		_, pattern := mux.Handler(r)
+		return pattern
+	}
+	return withLogging(d.Log, withSecurityHeaders(csrf.Handler(s.auth.middleware(s.auth.auditWrites(mux))))), patterns
 }
 
 func (d Deps) healthz(w http.ResponseWriter, r *http.Request) {

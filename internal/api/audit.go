@@ -87,6 +87,7 @@ var auditActions = map[string]auditAction{
 	"PUT /api/settings":                      {model.LogConfig, "Changed the start page or the sidebar"},
 	"POST /api/notes":                        {model.LogConfig, "Added a note"},
 	"PUT /api/notes/{id}":                    {model.LogConfig, "Changed note {id}"},
+	"POST /api/notes/{id}/reviewed":          {model.LogConfig, "Marked note {id} reviewed"},
 	"DELETE /api/notes/{id}":                 {model.LogConfig, "Removed note {id}"},
 	"POST /api/notes/{id}/attachments":       {model.LogConfig, "Attached a file to note {id}"},
 	"DELETE /api/attachments/{id}":           {model.LogConfig, "Removed attachment {id}"},
@@ -96,6 +97,8 @@ var auditActions = map[string]auditAction{
 	"DELETE /api/assets/{id}":                {model.LogConfig, "Removed asset {id}"},
 	"PUT /api/assets/settings":               {model.LogConfig, "Changed the asset settings"},
 	"POST /api/actions":                      {}, // each action writes its own entry (M26)
+	"POST /api/tokens":                       {}, // the token's own entries name it (M27)
+	"DELETE /api/tokens/{id}":                {},
 	"POST /api/labels":                       {}, // a preview: nothing changes
 	"POST /api/labels.pdf":                   {},
 	"PUT /api/showcase/settings":             {model.LogConfig, "Changed the public share link setting"},

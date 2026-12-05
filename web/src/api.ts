@@ -1953,6 +1953,15 @@ export interface Note {
   device_id?: string;
   snippet?: string;
   secret_warning?: boolean;
+  /** Months between reviews: 0 (never), 3, 6 or 12 (M29, decision 0057). */
+  review_every: number;
+  reviewed_at: string;
+  /** When it should be read again; absent when it has no schedule. */
+  due_at?: string;
+  /** That date has passed. */
+  due?: boolean;
+  /** The notes that link here (a single note only, without their text). */
+  linked_from?: Note[];
 }
 
 export interface NoteVersion {
@@ -1976,6 +1985,10 @@ export interface NoteList {
   notes: Note[];
   credentials: CredentialRef[];
   max_attachment: number;
+  /** How many of the notes listed are due for review. */
+  due_count: number;
+  /** With device=: notes about something else that link to the device or its services. */
+  mentioned?: Note[];
 }
 
 export interface NoteInput {
@@ -1984,6 +1997,27 @@ export interface NoteInput {
   title: string;
   body: string;
   version?: number;
+  /** Absent keeps the note's schedule. */
+  review_every?: number;
+}
+
+/** Everything a [[link]] can point at (GET /api/notes/targets). */
+export interface LinkTargets {
+  notes: { id: number; title: string; kind: NoteKind; about?: string }[];
+  devices: { id: string; name: string; kind: DeviceKind; guest?: boolean; present: boolean }[];
+  services: { id: number; name: string; device_id?: string; device_name?: string }[];
+}
+
+export type NoteChangeCategory = "config" | "version" | "link" | "address" | "guest";
+
+/** What changed on a note's device since the note was edited or reviewed. */
+export interface NoteChanges {
+  since: string;
+  device_id: string;
+  device_name: string;
+  total: number;
+  counts: Partial<Record<NoteChangeCategory, number>>;
+  items: { ts: string; category: NoteChangeCategory; kind: string; summary: string; device_id: string; device_name: string }[];
 }
 
 export interface ImpactDevice {
@@ -2040,6 +2074,9 @@ export interface DRDoc {
   documented: number;
   generated_at: string;
 }
+
+/** Every note as Markdown files in a zip (M29). */
+export const notesExportURL = "/api/notes/export.zip";
 
 function noteQuery(p: Record<string, string | undefined>): string {
   const q = new URLSearchParams();
@@ -2234,6 +2271,50 @@ export function money(cents: number | undefined, currency: string): string {
   return currency ? `${n} ${currency}` : n;
 }
 
+// --- API tokens and the summary (M27, decision 0055; internal/api/tokens.go, summary.go) ---
+
+export interface TokenScope {
+  name: string;
+  label: string;
+  about: string;
+  reads: string[]; // the routes it may GET
+}
+export interface ApiToken {
+  id: number;
+  name: string;
+  hint: string; // the last characters of the secret
+  scopes: string[];
+  status: "active" | "expired" | "revoked";
+  created_at: string;
+  created_by?: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  last_used_from?: string;
+  revoked_at: string | null;
+}
+export interface TokenList {
+  /** False with server.auth: none: nothing is asked for, so tokens aren't needed. */
+  enabled: boolean;
+  mode: string;
+  max: number;
+  scopes: TokenScope[];
+  tokens: ApiToken[];
+}
+export interface Summary {
+  v: number;
+  generated_at: string;
+  devices: { total: number; up: number; down: number; unknown: number };
+  guests: { total: number; running: number };
+  services: { total: number; up: number; down: number; unknown: number; paused: number };
+  alerts: { open: number; recovering: number };
+  updates: { available: number; vulnerable: number };
+  exposures: { fix: number; check: number };
+  backups: { failing: number; missing: number };
+  certificates: { expiring: number; expired: number };
+  scan: { last: string | null; sources: number; failed: number; failed_names: string[] };
+  missing: string[];
+}
+
 // --- showcase (M25, decision 0041; internal/api/showcase.go) ---
 
 /** What to draw and how. items: "map" | "card" | "rack:<id>". */
@@ -2308,6 +2389,11 @@ export async function showcaseSVG(what: string, sp: Omit<ShowSpec, "items">): Pr
 }
 
 export const api = {
+  tokens: () => call<TokenList>("GET", "/api/tokens"),
+  makeToken: (t: { name: string; scopes: string[]; expires_days: number }) =>
+    call<{ token: string; item: ApiToken }>("POST", "/api/tokens", t),
+  revokeToken: (id: number) => call<void>("DELETE", `/api/tokens/${id}`),
+  summary: () => call<Summary>("GET", "/api/summary"),
   showcase: () => call<ShowcaseReport>("GET", "/api/showcase"),
   showcaseSettings: (sharing: boolean) => call<void>("PUT", "/api/showcase/settings", { sharing }),
   addShare: (sp: ShowSpec & { expires_days: number }) => call<{ id: number; token: string; path: string }>("POST", "/api/shares", sp),
@@ -2320,8 +2406,11 @@ export const api = {
   assetSettings: (s: { currency?: string; warranty_window_days?: number }) => call<void>("PUT", "/api/assets/settings", s),
   labelOptions: () => call<LabelOptions>("GET", "/api/labels/options"),
   labels: (req: LabelRequest) => call<{ labels: Label[] }>("POST", "/api/labels", req).then((r) => r.labels ?? []),
-  notes: (p: { q?: string; subject?: string; lab?: boolean; kind?: string; device?: string } = {}) =>
-    call<NoteList>("GET", "/api/notes?" + noteQuery({ ...p, lab: p.lab ? "1" : undefined })),
+  notes: (p: { q?: string; subject?: string; lab?: boolean; kind?: string; device?: string; due?: boolean } = {}) =>
+    call<NoteList>("GET", "/api/notes?" + noteQuery({ ...p, lab: p.lab ? "1" : undefined, due: p.due ? "1" : undefined })),
+  noteTargets: () => call<LinkTargets>("GET", "/api/notes/targets"),
+  noteReviewed: (id: number) => call<Note>("POST", `/api/notes/${id}/reviewed`),
+  noteChanges: (id: number) => call<NoteChanges>("GET", `/api/notes/${id}/changes`),
   note: (id: number) => call<Note>("GET", `/api/notes/${id}`),
   addNote: (n: NoteInput) => call<Note>("POST", "/api/notes", n),
   saveNote: (id: number, n: NoteInput) => call<Note>("PUT", `/api/notes/${id}`, n),

@@ -10,6 +10,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { useTheme, type Theme } from "./theme";
 import { useUI } from "./uiSettings";
 import { useAbout, versionLabel } from "./AboutPage";
+import { ApiTokens } from "./ApiTokens";
 
 const themes: { theme: Theme; label: string; icon: "auto" | "sun" | "moon" }[] = [
   { theme: "auto", label: "System", icon: "auto" },
@@ -117,6 +118,8 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
             ))}
           </div>
         </section>
+
+        <ApiTokens />
 
         <div className="st-cols">
           <section className="card" aria-labelledby="st-look">

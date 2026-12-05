@@ -86,6 +86,7 @@ type probeMark struct {
 // Round is one check round's outcome.
 type Round struct {
 	At     time.Time
+	Took   time.Duration // wall time of a round that ran checks (the real clock, not Now)
 	Ran    int
 	Up     int // checks up after the round (all checks, not only those that ran)
 	Down   int
@@ -216,6 +217,7 @@ func (l *CheckLoop) RunRound(ctx context.Context) (*Round, error) {
 	if len(due) == 0 {
 		return round, nil
 	}
+	began := time.Now()
 
 	results := make([]checks.Result, len(due))
 	at := make([]time.Time, len(due))
@@ -257,7 +259,7 @@ func (l *CheckLoop) RunRound(ctx context.Context) (*Round, error) {
 	if err != nil {
 		return nil, fmt.Errorf("save check results: %w", err)
 	}
-	round.Ran, round.Events = len(due), saved
+	round.Ran, round.Events, round.Took = len(due), saved, time.Since(began)
 	for _, s := range status {
 		switch s {
 		case checks.StatusUp:

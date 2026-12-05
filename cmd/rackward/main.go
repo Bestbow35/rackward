@@ -274,7 +274,9 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	// start, hourly and soon after an asset is saved.
 	assetWatch := &assets.Watch{Store: st, Every: time.Hour, Publish: sched.Publish, Log: log}
 	var seedOnce sync.Once
+	loops := &api.LoopStats{} // for /metrics (M28)
 	sched.Done = func(c *scheduler.Cycle) {
+		loops.CycleDone(c.Started, c.Took)
 		if lab != nil {
 			seedOnce.Do(func() {
 				seedDemoPower(ctx, st, log)
@@ -312,6 +314,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 	checkLoop.Publish = sched.Publish
 	checkLoop.Done = func(r *scheduler.Round) {
+		loops.RoundDone(r.At, r.Took)
 		broker.PublishChecks(r)
 		alerts.ChecksDone()
 		if homeLoop != nil {
@@ -432,6 +435,8 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 	authCfg.Demo = lab != nil
 	authCfg.Accounts = st
+	authCfg.Tokens = st
+	authCfg.MetricsPublic = cfg.Metrics.Public
 	if api.SetupNeeded(ctx, authCfg) {
 		where := cfg.Server.BaseURL
 		if where == "" {
@@ -488,6 +493,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		Assets:  api.AssetsSetup{Changed: assetWatch.Trigger},
 		BaseURL: cfg.Server.BaseURL,
 		Actions: runner,
+		Loops:   loops,
 	})
 	srv := &http.Server{
 		Handler:           handler,

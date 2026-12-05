@@ -714,24 +714,34 @@ func (s *server) collectors(w http.ResponseWriter, r *http.Request) {
 	for _, r := range runs {
 		last[r.Collector] = &RunDTO{Started: r.Started, Finished: r.Finished, OK: r.OK, Error: r.Error, Counts: r.Counts}
 	}
-	list := s.collectorList
-	if s.sources != nil { // live: includes sources added in the UI
-		list = nil
-		infos, err := s.sources.List(ctx)
-		if err != nil {
-			s.log.Error("api: sources", "err", err)
-			writeError(w, http.StatusInternalServerError, "could not read the sources")
-			return
-		}
-		for _, x := range infos {
-			if x.Enabled {
-				list = append(list, CollectorInfo{Name: x.Name, Kind: x.Kind})
-			}
-		}
+	list, err := s.enabledCollectors(ctx)
+	if err != nil {
+		s.log.Error("api: sources", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not read the sources")
+		return
 	}
 	out := []CollectorStatus{}
 	for _, c := range list {
 		out = append(out, CollectorStatus{CollectorInfo: c, LastRun: last[c.Name]})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"collectors": out})
+}
+
+// enabledCollectors are the sources that run: the live catalog (it includes
+// sources added in the UI) when there is one, else the configured list.
+func (s *server) enabledCollectors(ctx context.Context) ([]CollectorInfo, error) {
+	if s.sources == nil {
+		return s.collectorList, nil
+	}
+	infos, err := s.sources.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var list []CollectorInfo
+	for _, x := range infos {
+		if x.Enabled {
+			list = append(list, CollectorInfo{Name: x.Name, Kind: x.Kind})
+		}
+	}
+	return list, nil
 }

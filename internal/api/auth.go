@@ -39,6 +39,12 @@ type AuthConfig struct {
 	// Accounts keeps the admin account made in the app on first run (decision
 	// 0027), used in password mode when PasswordHash is empty. nil = no setup.
 	Accounts AccountStore
+	// Tokens keeps the API tokens (M27, decision 0055); nil = none can exist.
+	// Used in password and proxy modes only.
+	Tokens TokenStore
+	// MetricsPublic lets /metrics answer without a token (metrics.public,
+	// M28, decision 0056). Off by default.
+	MetricsPublic bool
 }
 
 // AccountStore is the admin account in the database (decision 0027).
@@ -87,6 +93,11 @@ type auth struct {
 	absent bool           // there's a config password and nothing stored beside it
 
 	changeMu sync.Mutex // one account change at a time
+
+	touched map[int64]time.Time // token ID → last recorded use (guarded by mu)
+	// route says which route pattern a request will reach (set by New, from
+	// the mux): a token may only read the routes on its scope's list.
+	route func(*http.Request) string
 }
 
 // account returns the admin account: the one kept in the app, else the
@@ -282,17 +293,42 @@ func (a *auth) failed(client string) {
 	a.fails[client] = append(a.fails[client], a.now())
 }
 
+// openAPIPath: the endpoints the login page needs, answered without a user.
+func openAPIPath(p string) bool {
+	return p == "/api/session" || p == "/api/login" || p == "/api/logout" || p == "/api/setup" || p == "/api/account/reset"
+}
+
 // middleware guards /api/*, except the endpoints the login page needs.
 func (a *auth) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		open := r.URL.Path == "/api/session" || r.URL.Path == "/api/login" || r.URL.Path == "/api/logout" ||
-			r.URL.Path == "/api/setup" || r.URL.Path == "/api/account/reset"
-		if !strings.HasPrefix(r.URL.Path, "/api/") || open {
+		// /metrics is guarded like /api (M28): it answers a token with the
+		// metrics scope, a signed-in person, or anyone with metrics.public.
+		metricsPath := r.URL.Path == "/metrics"
+		if (!strings.HasPrefix(r.URL.Path, "/api/") && !metricsPath) || openAPIPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if a.cfg.Mode == AuthPassword || a.cfg.Mode == AuthProxy {
+			if tokenInURL(r) {
+				writeError(w, http.StatusBadRequest, "send a token in the Authorization header (Bearer), never in the address")
+				return
+			}
+			if secret, ok := bearer(r); ok {
+				a.tokenRequest(w, r, secret, next)
+				return
+			}
+		}
+		if metricsPath && a.cfg.MetricsPublic && a.knownMode() {
 			next.ServeHTTP(w, r)
 			return
 		}
 		u := a.user(r)
 		if u == "" {
+			if metricsPath {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="rackward"`)
+				writeError(w, http.StatusUnauthorized, "send an API token with the metrics scope: Authorization: Bearer rwt_…")
+				return
+			}
 			writeError(w, http.StatusUnauthorized, "not logged in")
 			return
 		}
@@ -301,6 +337,12 @@ func (a *auth) middleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, u)))
 	})
+}
+
+// knownMode: an unknown server.auth locks everything (validation refuses one,
+// this is the backstop), metrics.public included.
+func (a *auth) knownMode() bool {
+	return a.cfg.Mode == AuthPassword || a.cfg.Mode == AuthProxy || a.cfg.Mode == AuthNone
 }
 
 type sessionInfo struct {

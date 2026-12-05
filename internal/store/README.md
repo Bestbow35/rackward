@@ -1,4 +1,4 @@
-# internal/store — M0 (open/migrate), M2 (full model), M5 (services), M6 (alerts), M6b (media), M7 (health), M8 (manual), racks, M10 (start page), M16 (IP conflicts), M22 (notes), M23 (floor plans), M24 (assets)
+# internal/store — M0 (open/migrate), M2 (full model), M5 (services), M6 (alerts), M6b (media), M7 (health), M8 (manual), racks, M10 (start page), M16 (IP conflicts), M22 (notes), M29 (note links, review dates), M23 (floor plans), M24 (assets)
 SQLite via `modernc.org/sqlite`, pragmas WAL + busy_timeout + foreign_keys.
 Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 (`00001` collector_run, `00002` the full plan §4 model, `00003` map `layout`, `00004` faceplates,
@@ -122,6 +122,13 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   once per note by SHA-256; cascades with the note), `credential_ref` (subject → *where* its login is kept; the API
   refuses secrets). Written **only** by the API; no foreign key to `device` (a note outlives its device). `NoteList`
   searches title, body and attachment names with `LIKE` (wildcards escaped), newest change first.
+  M29 (migration `00041`, decision 0057): `note_link(note_id, kind, target)` holds every `[[link]]` of a note's latest text
+  (kind `note` = by ID, `title` = by lower-cased title, resolved when read; `device`, `service`), **rewritten in the same
+  transaction as each version** (`AddNote`, `UpdateNote`; `Open` indexes older notes once). `NoteBacklinks` (by ID, or by
+  title when it's the oldest note of that title), `NotesMentioning(kind, targets…)`, `NoteRefs` (ID, title, kind, subject:
+  what the picker and the page resolve links with). `note.review_every` (0 | 3 | 6 | 12 months) and `reviewed_at`: set by
+  every save that changes the text and by `MarkNoteReviewed`; changing only the interval is no version and no review;
+  `NoteInput.ReviewEvery` nil keeps it; `NoteQuery.Due` lists the notes due by a time. `EventQuery` gained `DeviceIDs` and `Since`.
 - Floor plans + Wi-Fi (M23, `floor.go`, `wifi.go`, migration `00031`, decision 0038): `wifi_info` (each AP's radios and
   clients as of its last read, rewritten whole by `SaveCycle`, read back by `LoadState`). `floor` (name, size in metres,
   drawing JSON: walls with a material + named rooms, optional raster image ≤ 10 MB by content, never SVG), `floor_item`
