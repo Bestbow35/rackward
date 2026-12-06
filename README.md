@@ -40,7 +40,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | | |
 |---|---|
 | **Topology** | Merges what every source sees (LLDP, LACP, MAC tables) into one device per real thing and one link per cable, each with its evidence and a confidence. Bonds, LAGs, guests on hosts, clients behind unmanaged switches. |
-| **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once); point at a cable to see both ports. Server cards list what runs on them, NAS cards their pools and drives. |
+| **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once; an access point can keep its Wi-Fi devices as a Wi-Fi group, so devices that join or roam there fall into place); point at a cable to see both ports. Server cards list what runs on them, NAS cards their pools and drives. |
 | **Front panels** | Each switch and router drawn port by port (embedded NetBox device-type library plus verified layout hints). Click a port to see what's plugged into it. |
 | **Racks and floor plans** | Draw your 19″ or 10″ racks, mount hardware and patch cables through patch panels. Place access points and wall jacks on a floor plan, trace a jack to its switch port and estimate Wi-Fi coverage. |
 | **Start page and network** | Every web app found, with domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach. The port map exports to PDF or CSV. |
