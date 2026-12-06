@@ -19,6 +19,7 @@ type wifiData struct {
 func (d wifiData) LoadState(context.Context) (*diff.State, error)                  { return d.st, nil }
 func (d wifiData) Layout(context.Context) (map[string]store.Position, error)       { return nil, nil }
 func (d wifiData) LastRuns(context.Context) ([]store.Run, error)                   { return nil, nil }
+func (d wifiData) WiFiGroups(context.Context) ([]store.WiFiGroup, error)           { return nil, nil }
 func (d wifiData) Events(context.Context, store.EventQuery) ([]model.Event, error) { return nil, nil }
 
 // A camera on Wi-Fi is on the map joined to its access point, which isn't a

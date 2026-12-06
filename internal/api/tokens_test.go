@@ -521,7 +521,15 @@ func (summaryData) Layout(context.Context) (map[string]store.Position, error) { 
 func (summaryData) SaveLayout(context.Context, []store.Position) ([]string, error) {
 	return nil, nil
 }
-func (summaryData) ClearLayout(context.Context, []string) error   { return nil }
+func (summaryData) ClearLayout(context.Context, []string) error { return nil }
+func (summaryData) WiFiGroups(context.Context) ([]store.WiFiGroup, error) {
+	return nil, nil
+}
+func (summaryData) SaveWiFiGroup(context.Context, store.WiFiGroup, []string) error { return nil }
+func (summaryData) DeleteWiFiGroup(context.Context, string) error                  { return nil }
+func (summaryData) SetWiFiGroupOut(context.Context, string, string, bool) error {
+	return nil
+}
 func (summaryData) LastRuns(context.Context) ([]store.Run, error) { return nil, nil }
 
 // The store-backed parts: services, open alerts and the sources that ran.

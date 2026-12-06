@@ -3,8 +3,6 @@ SQLite via `modernc.org/sqlite`, pragmas WAL + busy_timeout + foreign_keys.
 Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 (`00001` collector_run, `00002` the full plan §4 model, `00003` map `layout`, `00004` faceplates,
 `00005` services + check state, `00006` alerts, `00007` media + `event.subject`, `00008`/`00009` UI sources, `00010` health tracking).
-**`00042` is reserved** for Wi-Fi groups (decision 0059, an open contribution): the next other migration is `00043`. goose refuses a
-missing older migration, so if one must be released before Wi-Fi groups are merged, it takes `00042` instead and they move on.
 
 - Only this package writes the DB. `SaveCycle` writes one cycle in **one transaction**: devices,
   interfaces, addresses, links (upserts; rows no longer in the state are removed), events and collector runs.
@@ -20,6 +18,13 @@ missing older migration, so if one must be released before Wi-Fi groups are merg
 - `layout(device_id, x, y, anchor_id)`: map positions (M3); `anchor_id` (migration `00039`, decision 0054) is the access point a pinned
   Wi-Fi device was on when it was put there. `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `SaveLayout` (from `PUT /api/layout`),
   never by discovery. Unknown device IDs are skipped, not errors. Rows cascade when a device is deleted.
+- `wifi_group(ap_id, by, count, gap_x, gap_y, dx, dy)` and `wifi_group_out(ap_id, device_id)` (migration
+  `00042`, decision 0059): an access point's Wi-Fi group on the map, the grid its Wi-Fi devices are set out in and
+  where it sits relative to the access point, and the devices taken out of it by hand. Written only from the
+  map (`PUT | DELETE /api/wifi-groups/{id}`); the settings are checked like Line up's (rows | columns, 1–99,
+  gaps 0–200, a finite offset). `SaveWiFiGroup` forgets the `layout` rows of the devices it's given in the same
+  transaction, and adding back a device that was out (`SetWiFiGroupOut`, out false) forgets its row too: the group
+  sets them out from then on. Removing a Wi-Fi group forgets who was out; both cascade with their devices.
 - `faceplate_override(device_id, model, layout)` (M4): a device's chosen catalog model (slug) and/or
   layout (hint-file JSON). Written only via `SaveFaceplateOverride` (from `PUT /api/devices/{id}`); an empty
   override deletes the row. `devicetype_cache(key, data, fetched_at)`: online-fetch results (`CacheGet/CachePut`).

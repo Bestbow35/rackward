@@ -22,6 +22,10 @@ type Data interface {
 	Layout(ctx context.Context) (map[string]store.Position, error)
 	SaveLayout(ctx context.Context, ps []store.Position) ([]string, error)
 	ClearLayout(ctx context.Context, ids []string) error
+	WiFiGroups(ctx context.Context) ([]store.WiFiGroup, error)
+	SaveWiFiGroup(ctx context.Context, g store.WiFiGroup, unpin []string) error
+	DeleteWiFiGroup(ctx context.Context, apID string) error
+	SetWiFiGroupOut(ctx context.Context, apID, deviceID string, out bool) error
 	LastRuns(ctx context.Context) ([]store.Run, error)
 }
 
@@ -102,6 +106,8 @@ type Topology struct {
 	// without ?wifi=1.
 	WiFiMore  int        `json:"wifi_more"`
 	LastCycle *time.Time `json:"last_cycle"`
+	// WiFiGroups are the access points' Wi-Fi groups on the map (decision 0059).
+	WiFiGroups []WiFiGroupDTO `json:"wifi_groups"`
 }
 
 // DeviceDTO is a device in lists and on the device page.
@@ -390,6 +396,30 @@ func (s *server) topology(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// mapDevices splits the devices on the map: cabled are there by the usual rule;
+// onAir are there only because their access point (cabled) puts them there,
+// shown when every Wi-Fi device is asked for (decision 0045).
+func (ix *index) mapDevices() (cabled, onAir map[string]bool) {
+	linked := map[string]bool{}
+	for i := range ix.st.Links {
+		l := &ix.st.Links[i]
+		linked[l.A.DeviceID], linked[l.B.DeviceID] = true, true
+	}
+	cabled = map[string]bool{}
+	for i := range ix.st.Devices {
+		if d := &ix.st.Devices[i]; onMap(d, linked[d.ID]) {
+			cabled[d.ID] = true
+		}
+	}
+	onAir = map[string]bool{}
+	for _, a := range ix.st.Associations() {
+		if d := ix.devices[a.Client.DeviceID]; d != nil && d.Present && !d.IsGuest() && !cabled[d.ID] && cabled[a.APID] {
+			onAir[d.ID] = true
+		}
+	}
+	return cabled, onAir
+}
+
 // buildTopology is the map: what GET /api/topology answers and the showcase
 // map image draws (M25).
 func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (Topology, error) {
@@ -397,28 +427,15 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 	if err != nil {
 		return Topology{}, err
 	}
-	out := Topology{Nodes: []Node{}, Links: []LinkDTO{}}
-	linked := map[string]bool{}
-	for i := range ix.st.Links {
-		l := &ix.st.Links[i]
-		linked[l.A.DeviceID], linked[l.B.DeviceID] = true, true
+	groups, err := s.data.WiFiGroups(ctx)
+	if err != nil {
+		return Topology{}, err
 	}
+	out := Topology{Nodes: []Node{}, Links: []LinkDTO{}, WiFiGroups: wifiGroupDTOs(groups)}
 	shown := map[string]bool{}
 	badges := healthBadges(ix.st)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
-	cabled := map[string]bool{} // on the map by the usual rule
-	for i := range ix.st.Devices {
-		if d := &ix.st.Devices[i]; onMap(d, linked[d.ID]) {
-			cabled[d.ID] = true
-		}
-	}
-	// Devices only their access point puts there.
-	onAir := map[string]bool{}
-	for _, a := range ix.st.Associations() {
-		if d := ix.devices[a.Client.DeviceID]; d != nil && d.Present && !d.IsGuest() && !cabled[d.ID] && cabled[a.APID] {
-			onAir[d.ID] = true
-		}
-	}
+	cabled, onAir := ix.mapDevices()
 	out.WiFiMore = len(onAir)
 	for i := range ix.st.Devices {
 		d := &ix.st.Devices[i]

@@ -3,6 +3,10 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
 `web/dist` for every non-API path (SPA fallback to index.html). Decision 0009 has the reasoning.
 
 - **Reads only**, through `Data` (the store). The writes are map positions (`PUT /api/layout` → `store.SaveLayout`),
+  access points' Wi-Fi groups on the map (`PUT | DELETE /api/wifi-groups/{id}`, `PUT /api/wifi-groups/{id}/out`
+  → `store.SaveWiFiGroup` / `DeleteWiFiGroup` / `SetWiFiGroupOut`, decision 0059; saving one unpins, in the same
+  write, the access point's Wi-Fi-only devices not taken out of it (`wifiMembers`, the map's own rule via
+  `index.mapDevices`); `GET /api/topology` answers them as `wifi_groups`),
   faceplate overrides (`PUT /api/devices/{id}` → `store.SaveFaceplateOverride`) and check edits
   (`PUT /api/services/{id}` → `store.EditCheck`). Discovery data is written only by the scheduler.
 - Endpoints: `GET /api/topology | /api/devices | /api/devices/{id} | /api/events | /api/collectors |
