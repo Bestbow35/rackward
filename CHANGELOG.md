@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.5.1 — 2026-12-06
 
 - **VMware ESXi under Servers.** Sources → *Servers and virtual machines* now has **VMware ESXi**, with a form that has only
   what ESXi uses (v3, SHA and AES already set) and the whole setup guide in the app: turning the agent on, the user from
