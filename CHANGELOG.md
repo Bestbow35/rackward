@@ -6,12 +6,18 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.5.0 — 2026-12-06
 
 - **Wi-Fi groups.** An access point can keep the layout of its Wi-Fi devices: *Arrange Wi-Fi devices* on its panel sets them
   out with Line up and *Save as …'s Wi-Fi group layout* keeps that grid for the access point. Devices that join or roam in
   fill it by name, one that leaves closes the gap, and the group moves with its access point and keeps its grid on
   *Re-arrange*. A device dragged out of it stays out until added back. Decision 0059 (contributed).
+- **Juniper EX switches.** Two EX switches are no longer merged into one device on the MAC every Junos switch reports on its
+  internal `bme0` interface; more generally, two devices that each report their own LLDP chassis MAC stay two devices even if
+  they share another MAC or management address (a shared serial still merges them), and a store that already merged them splits
+  them again (decision 0058). Logical interfaces such as `ge-0/1/0.0` map to their physical port, or `ae0.0` to `ae0`, for any
+  vendor (IF-MIB `ifStackTable`), so a cable no longer shows twice and MAC tables, VLANs and LAG members land on the real port.
+  (contributed)
 
 ## v1.4.0 — 2026-12-05
 
