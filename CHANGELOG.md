@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Wi-Fi groups.** An access point can keep the layout of its Wi-Fi devices: *Arrange Wi-Fi devices* on its panel sets them
+  out with Line up and *Save as …'s Wi-Fi group layout* keeps that grid for the access point. Devices that join or roam in
+  fill it by name, one that leaves closes the gap, and the group moves with its access point and keeps its grid on
+  *Re-arrange*. A device dragged out of it stays out until added back. Decision 0059 (contributed).
+
 ## v1.4.0 — 2026-12-05
 
 - **API tokens.** Settings → *API tokens* makes read-only keys for dashboards and automations. A token is shown once, kept only

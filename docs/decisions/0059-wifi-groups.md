@@ -1,5 +1,5 @@
 # 0059 — An access point keeps the layout of its Wi-Fi devices (Wi-Fi groups)
-Status: proposed
+Status: accepted
 Date: 2026-12-05
 Amends: 0045 (Wi-Fi devices under their access point), 0053 (Line up), 0054 (Wi-Fi devices follow their access point)
 
