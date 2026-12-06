@@ -444,3 +444,34 @@ func (w *world) stateDevice(id string) *Device {
 	}
 	return nil
 }
+
+// Two switches wrongly merged into one (a MAC they share, before it was known
+// to be shared) split in place: the first keeps the stored device and its
+// ID, the second is new, and nothing is matched twice.
+func TestMergedSwitchesSplit(t *testing.T) {
+	m := func(n int) string { return fmt.Sprintf("02:00:00:00:01:%02x", n) }
+	merged := model.Device{ID: "sw1/self", Kind: model.KindSwitch, Name: "sw-1", MACs: []string{m(1), m(2)},
+		Serial: "SN-1", Status: model.StatusUp, Sources: []string{"sw1", "sw2"}}
+	sw1 := merged
+	sw1.MACs, sw1.Sources = []string{m(1)}, []string{"sw1"}
+	sw2 := model.Device{ID: "sw2/self", Kind: model.KindSwitch, Name: "sw-2", MACs: []string{m(2)},
+		Serial: "SN-2", Status: model.StatusUp, Sources: []string{"sw2"}}
+	now := time.Now()
+	o := func() Options { now = now.Add(time.Minute); return Options{Now: now, GoneAfter: 2} }
+	st, _ := Diff(nil, res([]model.Device{merged}), o())
+	old := st.Devices[0].ID
+	st, evs := Diff(st, res([]model.Device{sw1, sw2}), o())
+	if len(st.Devices) != 2 {
+		t.Fatalf("devices after the split: %d, want 2", len(st.Devices))
+	}
+	byName := map[string]string{}
+	for _, d := range st.Devices {
+		byName[d.Name] = d.ID
+	}
+	if byName["sw-1"] != old || byName["sw-2"] == old || byName["sw-2"] == "" {
+		t.Errorf("IDs after the split: %v, sw-1 should keep %s", byName, old)
+	}
+	if !strings.Contains(kinds(evs), "device_new") {
+		t.Errorf("the second switch isn't announced:\n%s", kinds(evs))
+	}
+}

@@ -137,6 +137,40 @@ func TestJunosInternalMACDoesNotMergeSwitches(t *testing.T) {
 	}
 }
 
+// Any shared MAC, not only the ones UsableMAC knows: two devices that each
+// announce a different LLDP chassis ID stay two, and the refusal is noted.
+func TestDifferentChassisIDsVetoSharedMAC(t *testing.T) {
+	shared := mac(99) // a vendor's internal MAC nobody has listed yet
+	a := snap("sw1", "snmp").dev(model.Device{Key: "a", Name: "sw-1", ChassisID: mac(1)}).port("a", "int0", shared)
+	b := snap("sw2", "snmp").dev(model.Device{Key: "b", Name: "sw-2", ChassisID: mac(2)}).port("b", "int0", shared)
+	r := run(t, a, b)
+	if len(r.Devices) != 2 {
+		t.Fatalf("got %d devices, want 2", len(r.Devices))
+	}
+	if !strings.Contains(strings.Join(r.Notes, "\n"), "different LLDP chassis IDs") {
+		t.Errorf("no note for the refused merge: %v", r.Notes)
+	}
+
+	// The same chassis from two sources is one device; so is a shared serial
+	// (a stronger identity than LLDP); and an observed record's chassis is
+	// another device's view, not its own.
+	for name, b := range map[string]*sb{
+		"same chassis": snap("sw2", "unifi").dev(model.Device{Key: "b", ChassisID: mac(1)}).port("b", "int0", shared),
+		"same serial": snap("sw2", "unifi").dev(model.Device{Key: "b", ChassisID: mac(2), Serial: "SN-1"}).
+			port("b", "int0", shared),
+		"observed": snap("sw2", "unifi").dev(model.Device{Key: "b", ChassisID: mac(2), Observed: true}).
+			port("b", "int0", shared),
+	} {
+		a := snap("sw1", "snmp").dev(model.Device{Key: "a", ChassisID: mac(1), Serial: "SN-1"}).port("a", "int0", shared)
+		if name != "same serial" {
+			a.s.Devices[0].Serial = ""
+		}
+		if r := run(t, a, b); len(r.Devices) != 1 {
+			t.Errorf("%s: got %d devices, want 1: %v", name, len(r.Devices), r.Notes)
+		}
+	}
+}
+
 func TestMergeBySerialAndIP(t *testing.T) {
 	a := snap("a", "swos").dev(model.Device{Key: "s", Serial: "SN-1", MACs: []string{mac(1)}})
 	b := snap("b", "snmp").dev(model.Device{Key: "s", Serial: "sn-1", MACs: []string{mac(2)}})

@@ -156,10 +156,13 @@ type state struct {
 	uf    []int
 	notes []string
 
-	devs    map[string]*model.Device      // id → merged device
-	ifaces  map[string][]*model.Interface // id → interfaces
-	order   []string                      // device ids, sorted
-	byMAC   map[string]string             // mac → device id
+	devs   map[string]*model.Device      // id → merged device
+	ifaces map[string][]*model.Interface // id → interfaces
+	order  []string                      // device ids, sorted
+	byMAC  map[string]string             // mac → device id
+	// shared: MACs held by devices that announce different LLDP chassis IDs
+	// (a vendor's internal MAC): they identify none of them.
+	shared  map[string]bool
 	ifByMAC map[string]*model.Interface
 	byIP    map[string][]string // ip → device ids
 	byChas  map[string]string   // non-MAC chassis id → device id
@@ -325,8 +328,9 @@ func (s *state) members(i int) []*record {
 	return out
 }
 
-// veto says why two groups must not merge, or "".
-func (s *state) veto(a, b int) string {
+// veto says why two groups must not merge, or "". bySerial: the evidence is a
+// shared serial number, which outranks the LLDP chassis ID check.
+func (s *state) veto(a, b int, bySerial bool) string {
 	ga, gb := s.members(a), s.members(b)
 	for _, r := range append(append([]*record(nil), ga...), gb...) {
 		if r.snap == s.manSnap {
@@ -372,15 +376,39 @@ func (s *state) veto(a, b int) string {
 	if (guestA && physB) || (physA && guestB) {
 		return "a guest and a physical device"
 	}
+	// Each announces its own, different LLDP identity: a MAC or address they
+	// share is a shared one (a vendor's internal MAC, a cloned config), not
+	// one device.
+	if ca, cb := ownChassis(ga), ownChassis(gb); !bySerial && len(ca) > 0 && len(cb) > 0 && !overlap(ca, cb) {
+		return chassisVeto + " (" + strings.Join(ca, ", ") + " and " + strings.Join(cb, ", ") + ")"
+	}
 	return ""
 }
 
-func (s *state) union(a, b int, why string) {
+const chassisVeto = "different LLDP chassis IDs"
+
+// ownChassis lists the LLDP chassis MACs a group's records report about
+// themselves (an observed record's view of another device doesn't count).
+func ownChassis(g []*record) []string {
+	var out []string
+	for _, r := range g {
+		if m := model.MustMAC(r.dev.ChassisID); !r.dev.Observed && model.UsableMAC(m) && !contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (s *state) union(a, b int, why string, bySerial bool) {
 	ra, rb := s.find(a), s.find(b)
 	if ra == rb {
 		return
 	}
-	if v := s.veto(a, b); v != "" {
+	if v := s.veto(a, b, bySerial); v != "" {
+		if m, ok := strings.CutPrefix(why, "MAC "); ok && strings.HasPrefix(v, chassisVeto) {
+			s.shared[m] = true
+		}
 		s.notes = append(s.notes, fmt.Sprintf("not merged: %s and %s share %s, but are %s",
 			s.label(a), s.label(b), why, v))
 		return
@@ -402,6 +430,7 @@ func (s *state) label(i int) string {
 
 func (s *state) merge() {
 	s.uf = make([]int, len(s.recs))
+	s.shared = map[string]bool{}
 	for i := range s.uf {
 		s.uf[i] = i
 	}
@@ -410,7 +439,7 @@ func (s *state) merge() {
 		for i, r := range s.recs {
 			for _, id := range idents(r) {
 				if j, ok := first[id]; ok {
-					s.union(j, i, why+" "+id)
+					s.union(j, i, why+" "+id, why == "serial")
 				} else {
 					first[id] = i
 				}
@@ -454,7 +483,7 @@ func (s *state) merge() {
 					s.label(i), s.label(j), ip, strings.Join(a, ", "), strings.Join(b, ", ")))
 				continue
 			}
-			s.union(i, j, "management IP "+ip)
+			s.union(i, j, "management IP "+ip, false)
 		}
 	}
 }
@@ -555,7 +584,7 @@ func (s *state) build() {
 				d.Sources = append(d.Sources, src)
 			}
 			for _, m := range r.macs() {
-				if !contains(d.MACs, m) {
+				if !contains(d.MACs, m) && !s.shared[m] {
 					d.MACs = append(d.MACs, m)
 				}
 			}
@@ -724,7 +753,7 @@ func (s *state) addIface(id string, i model.Interface) {
 	}
 	c := i
 	s.ifaces[id] = append(list, &c)
-	if model.UsableMAC(c.MAC) {
+	if model.UsableMAC(c.MAC) && !s.shared[c.MAC] {
 		if _, taken := s.ifByMAC[c.MAC]; !taken || c.Name != "" {
 			s.ifByMAC[c.MAC] = &c
 		}
