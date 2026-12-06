@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -125,15 +126,44 @@ func TestServeFlags(t *testing.T) {
 	if code := run(context.Background(), []string{"serve", "-data", t.TempDir(), "-config", "nope.yaml"}, &out, &errb); code != 2 {
 		t.Errorf("-data without -demo: exit %d", code)
 	}
-	// The demo starts with no config at all, and stops cleanly.
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	// The demo starts with no config at all, and stops cleanly. It is stopped once it
+	// listens, not after a fixed time: under -race on a busy CI runner the migrations
+	// alone can take longer than a couple of seconds.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	errb.Reset()
-	code := run(ctx, []string{"--demo", "-listen", "127.0.0.1:0", "-data", t.TempDir()}, &out, &errb)
+	logs := &untilWriter{want: "listening", then: cancel}
+	code := run(ctx, []string{"--demo", "-listen", "127.0.0.1:0", "-data", t.TempDir()}, &out, logs)
+	got := logs.String()
 	if code != 0 {
-		t.Errorf("demo: exit %d: %s", code, errb.String())
+		t.Errorf("demo: exit %d: %s", code, got)
 	}
-	if !strings.Contains(errb.String(), "demo mode") || !strings.Contains(errb.String(), "listening") {
-		t.Errorf("demo didn't say it's the demo:\n%s", errb.String())
+	if !strings.Contains(got, "demo mode") || !strings.Contains(got, "listening") {
+		t.Errorf("demo didn't say it's the demo:\n%s", got)
 	}
+}
+
+// untilWriter keeps what is written and calls then once it has seen want.
+type untilWriter struct {
+	mu   sync.Mutex
+	buf  bytes.Buffer
+	want string
+	then func()
+	done bool
+}
+
+func (w *untilWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	n, err := w.buf.Write(p)
+	if !w.done && strings.Contains(w.buf.String(), w.want) {
+		w.done = true
+		w.then()
+	}
+	return n, err
+}
+
+func (w *untilWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.buf.String()
 }
