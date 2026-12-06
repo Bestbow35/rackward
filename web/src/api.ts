@@ -135,6 +135,19 @@ export interface Topology {
   wireless: WirelessLink[];
   wifi_more: number; // devices on those access points that only ?wifi=1 shows
   last_cycle: string | null;
+  wifi_groups: WiFiGroup[];
+}
+
+/** An access point's Wi-Fi group on the map (decision 0059): the grid its Wi-Fi devices are set out in, sorted by name. */
+export interface WiFiGroup {
+  ap_id: string;
+  by: "rows" | "columns";
+  count: number;
+  gap_x: number;
+  gap_y: number;
+  dx: number; // the grid's top-left corner, relative to the access point
+  dy: number;
+  out: string[]; // taken out by hand: they stay out until added back
 }
 
 export interface DeviceDTO {
@@ -2477,6 +2490,11 @@ export const api = {
   },
   saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = []) =>
     call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear }),
+  saveWiFiGroup: (ap: string, c: Omit<WiFiGroup, "ap_id" | "out">) =>
+    call<{ saved: boolean }>("PUT", `/api/wifi-groups/${encodeURIComponent(ap)}`, c),
+  deleteWiFiGroup: (ap: string) => call<{ deleted: boolean }>("DELETE", `/api/wifi-groups/${encodeURIComponent(ap)}`),
+  setWiFiGroupOut: (ap: string, device_id: string, out: boolean) =>
+    call<{ saved: boolean }>("PUT", `/api/wifi-groups/${encodeURIComponent(ap)}/out`, { device_id, out }),
   scan: () => call<{ queued: boolean }>("POST", "/api/scan", {}),
   ports: (id: string) => call<Ports>("GET", `/api/devices/${encodeURIComponent(id)}/ports`),
   saveFaceplate: (id: string, faceplate: { model?: string; layout?: Layout | null } | null) =>

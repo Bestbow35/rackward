@@ -95,7 +95,7 @@ function OnThisAP({ clients, onMap, onSelect }: { clients: WirelessLink[]; onMap
   );
 }
 
-export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet }: {
+export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, arrange, arranged, group }: {
   id: string;
   version: number;
   nodes: TopoNode[];
@@ -103,6 +103,11 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   onSelect: (id: string) => void;
   onChanged: () => void; // a manual change: reload the map
   onBmcSet?: (set: { ctl: string; host?: string }) => void; // a controller was given a host
+  // An access point on the map: set out its Wi-Fi devices, and save that as its Wi-Fi group layout (decision 0059).
+  arrange?: () => void;
+  arranged?: boolean; // it has a Wi-Fi group
+  // A Wi-Fi device on an access point with a Wi-Fi group: in it, or taken out (and how to add it back).
+  group?: { apName: string; out: boolean; onAddBack: () => void };
 }) {
   const [d, setD] = useState<DeviceDetail | null>(null);
   const [ports, setPorts] = useState<Ports | null>(null);
@@ -228,7 +233,18 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
           Open device page
         </a>
         {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
+        {arrange && (
+          <button onClick={arrange} title={arranged ? "Change how its Wi-Fi group is set out" : "Set out its Wi-Fi devices in a grid, and save it as its Wi-Fi group layout"}>
+            {arranged ? "Edit Wi-Fi group layout" : "Arrange Wi-Fi devices"}
+          </button>
+        )}
+        {group?.out && (
+          <button onClick={group.onAddBack} title={`Set it out in ${group.apName}'s Wi-Fi group again`}>
+            Add back to {group.apName}'s Wi-Fi group
+          </button>
+        )}
       </div>
+      {group && !group.out && <p className="muted small sp-note">Part of {group.apName}'s Wi-Fi group.</p>}
 
       <BmcCard
         d={d}

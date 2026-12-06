@@ -185,11 +185,43 @@ export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, P
 }
 
 /** A box on the map. */
-interface Space {
+export interface Space {
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+/**
+ * The nearest free spot for a w × h block to just below `at` (an access
+ * point), clear of everything `taken` with a margin: below is preferred to
+ * beside, beside to above. A map with no room that close: below everything.
+ * Used for an access point's Wi-Fi block and, on Re-arrange, its Wi-Fi group.
+ */
+export function nearestFree(at: Space, w: number, h: number, taken: Space[]): Space {
+  const hit = (s: Space, t: Space) => s.x < t.x + t.w + 20 && t.x < s.x + s.w + 20 && s.y < t.y + t.h + 16 && t.y < s.y + s.h + 16;
+  const free = (s: Space) => !taken.some((t) => hit(s, t));
+  const cx = at.x + at.w / 2;
+  const foot = at.y + at.h;
+  let best: Space | undefined;
+  let bestCost = Infinity;
+  for (let dy = -h - at.h - 600; dy <= 2400; dy += 40) {
+    for (let dx = -2400; dx <= 2400; dx += 60) {
+      const s = { x: cx - w / 2 + dx, y: foot + 50 + dy, w, h };
+      const cost = Math.abs(dx) * 1.2 + (dy >= 0 ? dy : -dy * 1.8);
+      if (cost < bestCost && free(s)) (best = s), (bestCost = cost);
+    }
+  }
+  return best ?? { x: cx - w / 2, y: Math.max(...taken.map((t) => t.y + t.h)) + 60, w, h };
+}
+
+/** The room an access point's Wi-Fi group takes for `n` devices: its grid, in cells of one size (at least one cell). */
+export function groupSize(n: number, grid: Grid, cell: { w: number; h: number }): { w: number; h: number } {
+  const k = Math.max(1, n);
+  const count = Math.min(Math.max(1, Math.round(grid.count)), k);
+  const cols = grid.by === "columns" ? count : Math.ceil(k / count);
+  const rows = grid.by === "columns" ? Math.ceil(k / count) : count;
+  return { w: cols * cell.w + (cols - 1) * Math.max(0, grid.gapX), h: rows * cell.h + (rows - 1) * Math.max(0, grid.gapY) };
 }
 
 const AIR_W = 215; // a pill and the space beside it
@@ -226,22 +258,8 @@ export function placeOnAir(
     const cols = Math.max(1, Math.min(4, Math.ceil(list.length / 8)));
     const w = cols * AIR_W - (AIR_W - NODE_W);
     const h = Math.ceil(list.length / cols) * AIR_H;
-    const cx = at.x + at.w / 2;
-    const foot = at.y + at.h;
-    // The nearest free spot to just below the access point; below is preferred to beside, beside to above.
-    let best: Space | undefined;
-    let bestCost = Infinity;
-    for (let dy = -h - at.h - 600; dy <= 2400; dy += 40) {
-      for (let dx = -2400; dx <= 2400; dx += 60) {
-        const s = { x: cx - w / 2 + dx, y: foot + 50 + dy, w, h };
-        const cost = Math.abs(dx) * 1.2 + (dy >= 0 ? dy : -dy * 1.8);
-        if (cost < bestCost && free(s)) (best = s), (bestCost = cost);
-      }
-    }
-    // A map with no room that close: below everything.
-    best ??= { x: cx - w / 2, y: Math.max(...taken.map((t) => t.y + t.h)) + 60, w, h };
-    taken.push(best);
-    const block = best;
+    const block = nearestFree(at, w, h, taken);
+    taken.push(block);
     const cell = (i: number) => ({ x: Math.round(block.x + (i % cols) * AIR_W), y: Math.round(block.y + Math.floor(i / cols) * AIR_H) });
     let spare = Math.ceil(list.length / cols) * cols; // the first cell below the block
     list.forEach((d, i) => {
@@ -289,11 +307,29 @@ export const DEFAULT_GRID: Grid = { by: "columns", count: 3, gapX: 24, gapY: 16 
  * tallest, so tall cards never touch what's below them.
  */
 export function gridPositions(items: Placed[], grid: Grid): Map<string, Point> {
-  const out = new Map<string, Point>();
-  if (items.length === 0) return out;
-  const count = Math.min(Math.max(1, Math.round(grid.count)), items.length);
+  if (items.length === 0) return new Map();
   const byRows = grid.by === "rows";
   const sorted = [...items].sort((a, b) => (byRows ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x) || a.id.localeCompare(b.id));
+  return gridFrom(sorted, grid, { x: Math.min(...items.map((i) => i.x)), y: Math.min(...items.map((i) => i.y)) });
+}
+
+/**
+ * An access point's Wi-Fi group (decision 0059): its Wi-Fi devices set out in
+ * the Wi-Fi group's grid, in natural name order, from the Wi-Fi group's top-left
+ * corner, wherever they stand now. A device that joins slots in by name and
+ * one that leaves closes the gap. It is the grid Line up makes.
+ */
+export function groupPositions(items: { id: string; name: string; w: number; h: number }[], grid: Grid, corner: Point): Map<string, Point> {
+  if (items.length === 0) return new Map();
+  const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id));
+  return gridFrom(sorted, grid, corner);
+}
+
+/** The grid itself, shared by Line up and Wi-Fi groups: `sorted` fill it in order from the corner. */
+function gridFrom(sorted: { id: string; w: number; h: number }[], grid: Grid, { x: x0, y: y0 }: Point): Map<string, Point> {
+  const out = new Map<string, Point>();
+  const count = Math.min(Math.max(1, Math.round(grid.count)), sorted.length);
+  const byRows = grid.by === "rows";
   const cell = (i: number) => (byRows ? { col: Math.floor(i / count), row: i % count } : { col: i % count, row: Math.floor(i / count) });
   const cols = new Map<number, number>(); // column → widest card
   const rows = new Map<number, number>(); // row → tallest card
@@ -310,11 +346,70 @@ export function gridPositions(items: Placed[], grid: Grid): Map<string, Point> {
   };
   const xs = at(cols, Math.max(0, grid.gapX));
   const ys = at(rows, Math.max(0, grid.gapY));
-  const x0 = Math.min(...items.map((i) => i.x));
-  const y0 = Math.min(...items.map((i) => i.y));
   sorted.forEach((it, i) => {
     const c = cell(i);
     out.set(it.id, { x: x0 + xs[c.col]!, y: y0 + ys[c.row]! });
   });
   return out;
+}
+
+/** What the map was holding when devices were let go (Select mode or a single drag). */
+export interface Drop {
+  /** Every device dragged by the reader, where it landed. */
+  dragged: Map<string, Point>;
+  /** Wi-Fi devices that went along with their dragged access point: device → access point, and where they landed. */
+  carried: Map<string, { ap: string; at: Point }>;
+  /** Wi-Fi devices that have a saved place (pinned). */
+  pinned: Set<string>;
+  /** Devices in a Wi-Fi group: device → its access point. */
+  members: Map<string, string>;
+  /** Where each access point with a Wi-Fi group stands. */
+  groups: Map<string, Point>;
+}
+
+/** What to do about a drop: places to save, Wi-Fi groups moved (their new offset), devices to ask about. */
+export interface DropResult {
+  saves: Map<string, Point>;
+  moved: { ap: string; dx: number; dy: number }[];
+  /** Some of a Wi-Fi group's devices were dragged without the rest: ask whether to take them out of it. */
+  takeOut: { ap: string; ids: string[] }[];
+}
+
+/**
+ * The drop rules for Wi-Fi devices (decisions 0054, 0059), apart from the drag code so they can be tested.
+ * - **Carry:** a Wi-Fi device that went along with its access point is saved only if it was pinned; the others
+ *   are placed under the access point again, which lets them follow it when they roam. A Wi-Fi group's devices
+ *   that went along aren't saved either: the group goes with its access point.
+ * - **Move the group:** all of a Wi-Fi group's devices dragged together (without their access point) move the
+ *   group: its corner, the top-left of where they landed, is saved relative to the access point. They aren't pinned.
+ * - **Remove some:** some of them dragged on their own are to be taken out of the group, if the reader says so
+ *   (`takeOut`); they're in `saves`, where they were dropped, and come out of it if the reader says no.
+ */
+export function dropRules(d: Drop): DropResult {
+  const saves = new Map(d.dragged);
+  for (const [id, c] of d.carried) if (d.dragged.has(c.ap) && d.pinned.has(id)) saves.set(id, c.at);
+  const moved: DropResult["moved"] = [];
+  const takeOut: DropResult["takeOut"] = [];
+  const byAP = new Map<string, string[]>();
+  for (const id of saves.keys()) {
+    const ap = d.members.get(id);
+    if (ap) byAP.set(ap, [...(byAP.get(ap) ?? []), id]);
+  }
+  for (const [ap, ids] of byAP) {
+    const at = d.groups.get(ap);
+    if (saves.has(ap) || !at) {
+      ids.forEach((id) => saves.delete(id));
+      continue;
+    }
+    const all = [...d.members].filter(([, a]) => a === ap).map(([id]) => id);
+    if (all.every((id) => saves.has(id))) {
+      const x = Math.min(...all.map((id) => saves.get(id)!.x));
+      const y = Math.min(...all.map((id) => saves.get(id)!.y));
+      all.forEach((id) => saves.delete(id));
+      moved.push({ ap, dx: Math.round(x - at.x), dy: Math.round(y - at.y) });
+      continue;
+    }
+    takeOut.push({ ap, ids });
+  }
+  return { saves, moved, takeOut };
 }

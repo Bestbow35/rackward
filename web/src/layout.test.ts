@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { TopoNode } from "./api";
-import { gridPositions, NODE_H, NODE_W, placeNew, treeLayout, type Join } from "./layout";
+import { dropRules, groupPositions, groupSize, gridPositions, nearestFree, NODE_H, NODE_W, placeNew, treeLayout, type Drop, type Join } from "./layout";
 
 const node = (id: string, kind: string): TopoNode => ({ id, kind, name: id }) as TopoNode;
 const join = (a: string, b: string): Join => ({ a: { device_id: a }, b: { device_id: b } });
@@ -133,5 +133,152 @@ describe("gridPositions", () => {
     expect(Math.min(...[...p.values()].map((q) => q.x))).toBe(500);
     expect(Math.min(...[...p.values()].map((q) => q.y))).toBe(100);
     expect(new Set([...p.values()].map((q) => q.y)).size).toBe(1);
+  });
+});
+
+describe("groupPositions", () => {
+  const pill = (id: string, name = id, w = 200, h = 34) => ({ id, name, w, h });
+  const grid = { by: "columns" as const, count: 2, gapX: 10, gapY: 6 };
+  const at = { x: 100, y: 500 };
+
+  it("sets an access point's devices out by name from the Wi-Fi group's corner, wherever they stand", () => {
+    const p = groupPositions([pill("x", "phone-10"), pill("y", "phone-2"), pill("z", "phone-1")], grid, at);
+    expect(p.get("z")).toEqual({ x: 100, y: 500 }); // phone-1
+    expect(p.get("y")).toEqual({ x: 310, y: 500 }); // phone-2
+    expect(p.get("x")).toEqual({ x: 100, y: 540 }); // phone-10: natural order, next row
+  });
+
+  it("slots a newcomer in by name and closes the gap when one leaves", () => {
+    const three = groupPositions([pill("a", "cam"), pill("c", "tv"), pill("d", "watch")], grid, at);
+    const four = groupPositions([pill("a", "cam"), pill("b", "phone"), pill("c", "tv"), pill("d", "watch")], grid, at);
+    expect(four.get("b")).toEqual(three.get("c")); // phone takes tv's place, tv moves on
+    expect(four.get("c")).toEqual(three.get("d"));
+    const left = groupPositions([pill("a", "cam"), pill("d", "watch")], grid, at);
+    expect(left.get("d")).toEqual(three.get("c")); // tv left: watch moves up
+  });
+
+  it("fills rows as Line up does, and grows as far as it needs", () => {
+    const p = groupPositions(["a", "b", "c", "d", "e"].map((x) => pill(x)), { by: "rows", count: 2, gapX: 0, gapY: 0 }, at);
+    expect(new Set([...p.values()].map((q) => q.y)).size).toBe(2);
+    expect(new Set([...p.values()].map((q) => q.x)).size).toBe(3);
+  });
+
+  it("is the same grid Line up makes, at the same corner", () => {
+    const items = [pill("a"), pill("b"), pill("c")];
+    const lined = gridPositions(items.map((i, n) => ({ ...i, x: at.x + n, y: at.y })), grid);
+    const kept = groupPositions(items, grid, at);
+    for (const i of items) expect(kept.get(i.id)).toEqual(lined.get(i.id));
+  });
+
+  it("an empty Wi-Fi group places nothing", () => {
+    expect(groupPositions([], grid, at).size).toBe(0);
+  });
+});
+
+describe("groupSize", () => {
+  const cell = { w: 200, h: 35 };
+  it("is the grid its devices fill", () => {
+    // 12 devices in 2 columns: 6 rows
+    expect(groupSize(12, { by: "columns", count: 2, gapX: 24, gapY: 16 }, cell)).toEqual({ w: 424, h: 6 * 35 + 5 * 16 });
+    // 5 devices in 2 rows: 3 columns
+    expect(groupSize(5, { by: "rows", count: 2, gapX: 10, gapY: 0 }, cell)).toEqual({ w: 3 * 200 + 2 * 10, h: 70 });
+  });
+  it("never more columns or rows than devices, and an empty Wi-Fi group still takes a cell", () => {
+    expect(groupSize(2, { by: "columns", count: 4, gapX: 24, gapY: 16 }, cell)).toEqual({ w: 424, h: 35 });
+    expect(groupSize(0, { by: "columns", count: 3, gapX: 24, gapY: 16 }, cell)).toEqual({ w: 200, h: 35 });
+  });
+});
+
+describe("nearestFree", () => {
+  const ap = { x: 1000, y: 300, w: NODE_W, h: NODE_H };
+  const clear = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+  it("puts a block just below its access point, centred, on an empty map", () => {
+    const s = nearestFree(ap, 424, 100, [ap]);
+    expect(s.x + s.w / 2).toBe(ap.x + ap.w / 2);
+    // 50 px below it, to within the search's 40 px step
+    expect(s.y).toBeGreaterThanOrEqual(ap.y + ap.h + 50);
+    expect(s.y).toBeLessThan(ap.y + ap.h + 90);
+  });
+  it("keeps clear of what is already there", () => {
+    const under = { x: 950, y: 420, w: 300, h: 200 };
+    const s = nearestFree(ap, 424, 100, [ap, under]);
+    expect(clear(s, under)).toBe(true);
+    expect(clear(s, ap)).toBe(true);
+  });
+});
+
+describe("dropRules", () => {
+  const p = (x: number, y: number) => ({ x, y });
+  // ap1 at (0, 0) has a Wi-Fi group of phone-a and phone-b; tablet is on ap1 but taken out; cam is cabled.
+  const base = (): Drop => ({
+    dragged: new Map(),
+    carried: new Map(),
+    pinned: new Set(["tablet"]),
+    members: new Map([
+      ["phone-a", "ap1"],
+      ["phone-b", "ap1"],
+    ]),
+    groups: new Map([["ap1", p(0, 0)]]),
+  });
+
+  it("saves a device that isn't in a Wi-Fi group where it was dropped", () => {
+    const d = base();
+    d.dragged.set("cam", p(10, 20));
+    expect(dropRules(d)).toEqual({ saves: new Map([["cam", p(10, 20)]]), moved: [], takeOut: [] });
+  });
+
+  it("carry: the access point's place is saved; its pinned Wi-Fi devices go along and are saved, the rest aren't", () => {
+    const d = base();
+    d.dragged.set("ap1", p(100, 0));
+    d.carried.set("tablet", { ap: "ap1", at: p(140, 120) });
+    d.carried.set("laptop", { ap: "ap1", at: p(100, 120) }); // in the usual block: placed under ap1 again
+    d.carried.set("phone-a", { ap: "ap1", at: p(80, 200) }); // in the group: it goes with ap1
+    d.carried.set("phone-b", { ap: "ap1", at: p(300, 200) });
+    const r = dropRules(d);
+    expect(r.saves).toEqual(
+      new Map([
+        ["ap1", p(100, 0)],
+        ["tablet", p(140, 120)],
+      ]),
+    );
+    expect(r.moved).toEqual([]);
+    expect(r.takeOut).toEqual([]);
+  });
+
+  it("carry: a Wi-Fi group's devices dragged along with their access point aren't saved", () => {
+    const d = base();
+    d.dragged.set("ap1", p(100, 0)).set("phone-a", p(80, 200)).set("phone-b", p(300, 200));
+    expect(dropRules(d)).toEqual({ saves: new Map([["ap1", p(100, 0)]]), moved: [], takeOut: [] });
+  });
+
+  it("move the group: all its devices dragged together save its new corner relative to the access point, rounded", () => {
+    const d = base();
+    d.groups.set("ap1", p(10, 5));
+    d.dragged.set("phone-a", p(-40.4, 130.6)).set("phone-b", p(170, 130.6)).set("cam", p(1, 2));
+    expect(dropRules(d)).toEqual({ saves: new Map([["cam", p(1, 2)]]), moved: [{ ap: "ap1", dx: -50, dy: 126 }], takeOut: [] });
+  });
+
+  it("remove some: part of a Wi-Fi group dragged is to be asked about, and saved where it was dropped meanwhile", () => {
+    const d = base();
+    d.dragged.set("phone-b", p(500, 500));
+    expect(dropRules(d)).toEqual({ saves: new Map([["phone-b", p(500, 500)]]), moved: [], takeOut: [{ ap: "ap1", ids: ["phone-b"] }] });
+  });
+
+  it("each access point's Wi-Fi group is decided on its own", () => {
+    const d = base();
+    d.members.set("tv", "ap2").set("speaker", "ap2");
+    d.groups.set("ap2", p(400, 0));
+    d.dragged.set("phone-a", p(0, 200)).set("tv", p(400, 300)).set("speaker", p(600, 300));
+    const r = dropRules(d);
+    expect(r.saves).toEqual(new Map([["phone-a", p(0, 200)]]));
+    expect(r.moved).toEqual([{ ap: "ap2", dx: 0, dy: 300 }]);
+    expect(r.takeOut).toEqual([{ ap: "ap1", ids: ["phone-a"] }]);
+  });
+
+  it("a device whose access point isn't on the map now (no place known) is put back, not saved", () => {
+    const d = base();
+    d.groups.delete("ap1");
+    d.dragged.set("phone-a", p(9, 9));
+    expect(dropRules(d)).toEqual({ saves: new Map(), moved: [], takeOut: [] });
   });
 });

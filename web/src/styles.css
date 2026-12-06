@@ -1974,6 +1974,28 @@ a.linklike:hover {
 .map-hint {
   margin-top: 2px;
 }
+/* an access point's Wi-Fi group being set (decision 0059) */
+.map-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-save input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.sp-note {
+  margin: -8px 0 12px;
+}
+.map-note {
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--accent);
+}
 .map-group-end {
   margin-left: auto;
   display: inline-flex;
@@ -10619,4 +10641,24 @@ button.map-start {
   .tk-routes {
     columns: 1;
   }
+}
+
+/* A Wi-Fi group's frame (decision 0059): while it is arranged, and while its access point is dragged. */
+.wifi-frame {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border: 1.5px dashed var(--accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.wifi-frame-label {
+  position: absolute;
+  left: 8px;
+  bottom: 100%;
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
 }

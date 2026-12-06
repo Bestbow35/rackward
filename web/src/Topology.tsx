@@ -17,7 +17,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { api, HttpError, type EventDTO, type Point, type Topology as Topo } from "./api";
+import { api, HttpError, type WiFiGroup, type EventDTO, type Point, type Topology as Topo } from "./api";
 import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
 import { compactKinds, DeviceNodeView, KindIcon, kindLabel, statusOf, type DeviceNode } from "./DeviceNodeView";
 import { speedBands, UNKNOWN_SPEED } from "./cables";
@@ -25,7 +25,7 @@ import { LinkEdgeView, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
 import { buildEdges, midText, wifiEdges, type MapEdge } from "./edges";
 import { routeCables } from "./cableRoutes";
 import { controllerKind } from "./bmc";
-import { DEFAULT_GRID, GAP_MAX, gridPositions, NODE_H, NODE_W, placeNew, placeOnAir, treeLayout, type Grid } from "./layout";
+import { dropRules, groupPositions, groupSize, DEFAULT_GRID, GAP_MAX, gridPositions, nearestFree, NODE_H, NODE_W, placeNew, placeOnAir, treeLayout, type Grid, type Space } from "./layout";
 import { GRID, snap, type Box, type Guide } from "./snap";
 import { SidePanel } from "./SidePanel";
 import { CableForm, DeviceForm, SuggestionsCard } from "./ManualTools";
@@ -44,18 +44,78 @@ const edgeTypes: EdgeTypes = { link: LinkEdgeView, mgmt: MgmtEdgeView, wifi: Wif
 /** What the layout puts near each other: cabled devices, and a Wi-Fi device and its access point. */
 const joins = (t: Topo) => [...t.links, ...t.wireless.map((w) => ({ a: { device_id: w.ap_id }, b: { device_id: w.device_id } }))];
 
-/** Positions for the devices shown for their Wi-Fi alone, around their access
- * points. `at` and `extra` say where every other device is and how much taller
- * its card is; pinned are the Wi-Fi ones that were dragged. */
-function onAirPositions(t: Topo, at: (id: string) => Point | undefined, extra: (id: string) => number, pinned: Map<string, Point>): Map<string, Point> {
+/** A cell of an access point's Wi-Fi group: a Wi-Fi pill is 35 px tall and 120–200 px wide by its name, so
+ * every cell is as wide as the widest pill. Columns then stay put whatever names join or leave. */
+const CELL = { w: 200, h: 35 };
+/** How far a Wi-Fi group's frame stands off its cells. */
+const FRAME_PAD = 8;
+
+/** Positions for the devices shown for their Wi-Fi alone. A device in its access point's Wi-Fi group
+ * (decision 0059) is set out in it by name; the others go in a block under their access point, clear of
+ * the Wi-Fi groups. `at` and `extra` say where every other device is and how much taller its card is;
+ * pinned are the Wi-Fi ones that were dragged. `members` is who is in which access point's Wi-Fi group. */
+function onAirPositions(
+  t: Topo,
+  at: (id: string) => Point | undefined,
+  extra: (id: string) => number,
+  pinned: Map<string, Point>,
+): { pos: Map<string, Point>; members: Map<string, string> } {
   const ap = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
-  const air = t.nodes.filter((n) => n.wifi_only).map((n) => ({ id: n.id, ap: ap.get(n.id) ?? "", name: n.name }));
-  if (air.length === 0) return new Map();
+  const groups = new Map((t.wifi_groups ?? []).map((c) => [c.ap_id, c]));
+  const members = new Map<string, string>();
+  const pos = new Map<string, Point>();
+  const blocks: { x: number; y: number; w: number; h: number }[] = [];
+  const wifi = t.nodes.filter((n) => n.wifi_only);
+  for (const c of groups.values()) {
+    const base = at(c.ap_id);
+    if (!base) continue;
+    const mine = wifi.filter((n) => ap.get(n.id) === c.ap_id && !c.out.includes(n.id) && !pinned.has(n.id));
+    const ps = groupPositions(mine.map((n) => ({ id: n.id, name: n.name, ...CELL })), gridOf(c), { x: base.x + c.dx, y: base.y + c.dy });
+    for (const [id, p] of ps) (pos.set(id, p), members.set(id, c.ap_id));
+    if (ps.size > 0) {
+      const xs = [...ps.values()].map((p) => p.x);
+      const ys = [...ps.values()].map((p) => p.y);
+      blocks.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + CELL.w, h: Math.max(...ys) - Math.min(...ys) + CELL.h });
+    }
+  }
+  const air = wifi.filter((n) => !members.has(n.id)).map((n) => ({ id: n.id, ap: ap.get(n.id) ?? "", name: n.name }));
+  if (air.length === 0) return { pos, members };
   // The usual card sizes, not the measured ones: those aren't known on the first draw.
   const boxes = new Map(
     t.nodes.filter((n) => !n.wifi_only).map((n) => [n.id, { ...(at(n.id) ?? { x: 0, y: 0 }), w: NODE_W, h: NODE_H + extra(n.id) }]),
   );
-  return placeOnAir(air, boxes, pinned);
+  blocks.forEach((b, i) => boxes.set(`group:${i}`, b));
+  for (const [id, p] of placeOnAir(air, boxes, pinned)) pos.set(id, p);
+  return { pos, members };
+}
+
+/** The Wi-Fi devices on an access point that Arrange picks: every one shown for its Wi-Fi alone, except those
+ * taken out of its Wi-Fi group. */
+function wifiOf(t: Topo, ap: string): string[] {
+  const c = t.wifi_groups?.find((x) => x.ap_id === ap);
+  const wifi = new Set(t.nodes.filter((n) => n.wifi_only).map((n) => n.id));
+  return t.wireless.filter((w) => w.ap_id === ap && wifi.has(w.device_id) && !c?.out.includes(w.device_id)).map((w) => w.device_id);
+}
+
+/** A Wi-Fi group's grid in Line up's terms. */
+const gridOf = (c: WiFiGroup): Grid => ({ by: c.by, count: c.count, gapX: c.gap_x, gapY: c.gap_y });
+
+/** Re-arrange: every Wi-Fi group keeps its grid but goes under its own access point again, at the nearest free
+ * spot below it (as the Wi-Fi block does), the busiest first. `at` is where Re-arrange put the other devices. */
+function groupsUnder(t: Topo, at: Map<string, Point>, extra: (id: string) => number): WiFiGroup[] {
+  const ap = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
+  const size = (c: WiFiGroup) => t.nodes.filter((n) => n.wifi_only && ap.get(n.id) === c.ap_id && !c.out.includes(n.id)).length;
+  const taken: Space[] = t.nodes.filter((n) => !n.wifi_only && at.has(n.id)).map((n) => ({ ...at.get(n.id)!, w: NODE_W, h: NODE_H + extra(n.id) }));
+  const moved = new Map<string, WiFiGroup>();
+  for (const c of [...(t.wifi_groups ?? [])].sort((a, b) => size(b) - size(a) || a.ap_id.localeCompare(b.ap_id))) {
+    const p = at.get(c.ap_id);
+    if (!p) continue;
+    const { w, h } = groupSize(size(c), gridOf(c), CELL);
+    const spot = nearestFree({ ...p, w: NODE_W, h: NODE_H + extra(c.ap_id) }, w, h, taken);
+    taken.push(spot);
+    moved.set(c.ap_id, { ...c, dx: Math.round(spot.x - p.x), dy: Math.round(spot.y - p.y) });
+  }
+  return (t.wifi_groups ?? []).map((c) => moved.get(c.ap_id) ?? c);
 }
 const FLASH_MS = 20_000;
 const NONE: ReadonlySet<string> = new Set();
@@ -217,6 +277,23 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // pressed, where they stood before: changing the settings then sets them out again from there, live.
   const [grid, setGrid] = useState<Grid>(savedGrid);
   const [lined, setLined] = useState<{ ids: string[]; from: Map<string, Point> } | null>(null);
+  // An access point's Wi-Fi group being set (decision 0059): Arrange Wi-Fi devices, on its panel, picks
+  // them and opens Line up with "Save as …'s Wi-Fi group layout". `saved` is that box.
+  const [arranging, setArranging] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  // Access points with a Wi-Fi group being dragged now: their groups' frames show while they move.
+  const [movingAPs, setMovingAPs] = useState<string[]>([]);
+  const arrangeIds = useRef<string[]>([]);
+  const startArrange = useRef<string | null>(null); // picked once the map has its Wi-Fi devices
+  // Who is in which access point's Wi-Fi group, as last placed: a drag of one asks before taking it out.
+  const members = useRef<Map<string, string>>(new Map());
+  const groupTimer = useRef(0);
+  // Who joined or left the access point while its devices are being arranged (a refresh): said in the bar
+  // for a moment, so a device sliding into place has a reason.
+  const [arrangeNote, setArrangeNote] = useState("");
+  const noteTimer = useRef(0);
+  const withWiFi = useRef(false); // the map on screen has every Wi-Fi device
+  const prevNames = useRef<Map<string, string>>(new Map()); // the last map's device names
   const saveTimer = useRef(0);
   // Saves in flight or about to start: a refresh of the map waits for them, or it would put the old places back for a moment.
   const writes = useRef(0);
@@ -257,6 +334,18 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     [onLoggedOut],
   );
 
+  // The map's own copy of an access point's Wi-Fi group, kept in step with what was just saved (or removed),
+  // so the bar and Arrange opened again show it before the next refresh does.
+  const groupHere = useCallback((ap: string, c: Omit<WiFiGroup, "ap_id" | "out"> | null) => {
+    const t = topoRef.current;
+    if (!t) return;
+    const was = t.wifi_groups?.find((x) => x.ap_id === ap);
+    const rest = (t.wifi_groups ?? []).filter((x) => x.ap_id !== ap);
+    const next = { ...t, wifi_groups: c ? [...rest, { ...c, ap_id: ap, out: was?.out ?? [] }] : rest };
+    topoRef.current = next;
+    setTopo(next);
+  }, []);
+
   // A Wi-Fi device that is saved is pinned: its access point is saved with it, so that when it joins
   // another one the pin is dropped and it's placed under the new one (see load).
   const savePositions = useCallback(
@@ -283,8 +372,9 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       return;
     }
     let t: Topo;
+    const asked = showWiFiRef.current;
     try {
-      t = await api.topology(showWiFiRef.current);
+      t = await api.topology(asked);
     } catch (e) {
       handleAuthError(e);
       return;
@@ -305,7 +395,9 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         setFlash((f) => new Map([...f, ...changed.map((id) => [id, until] as [string, number])]));
       }
     }
+    if (topoRef.current) prevNames.current = new Map(topoRef.current.nodes.map((n) => [n.id, n.name]));
     topoRef.current = t;
+    withWiFi.current = asked;
     setTopo(t);
     setVersion((v) => v + 1);
     const cur = new Map(nodesRef.current.map((n) => [n.id, n]));
@@ -329,7 +421,8 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     if (let_go.size > 0) void api.saveLayout([], [...let_go]).catch(handleAuthError);
     savePositions(new Map(pinned.filter((n) => !n.anchor).map((n) => [n.id, n.position!])));
     const dragged = new Map(t.nodes.filter((n) => n.wifi_only && n.position && !let_go.has(n.id)).map((n) => [n.id, n.position!]));
-    const air = onAirPositions(t, (id) => placed.get(id) ?? fresh.get(id), extra, dragged);
+    const { pos: air, members: inside } = onAirPositions(t, (id) => placed.get(id) ?? fresh.get(id), extra, dragged);
+    members.current = inside;
     setNodes(
       t.nodes.map((d) => ({
         id: d.id,
@@ -575,10 +668,12 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     [onNodesChange],
   );
 
-  const onDragStart = useCallback(() => {
+  const onDragStart: OnNodeDrag<DeviceNode> = useCallback((_e, _node, dragged) => {
     drag.current = new Map();
     follow.current = new Map();
     const t = topoRef.current;
+    const grouped = new Set(t?.wifi_groups?.map((c) => c.ap_id));
+    setMovingAPs(dragged.map((n) => n.id).filter((id) => grouped.has(id)));
     if (pickingRef.current && t) {
       const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
       const wifi = new Set(t.nodes.filter((n) => n.wifi_only).map((n) => n.id));
@@ -600,20 +695,55 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       follow.current = new Map();
       setLined(null);
       setGuides({ lines: [], px: 1 });
+      setMovingAPs([]);
       const t = topoRef.current;
-      const saves = new Map(dragged.map((n) => [n.id, landed?.get(n.id) ?? n.position]));
-      // A Wi-Fi device that went along with its access point is saved only if it was pinned: the others
-      // are placed under the access point again, which is what lets them follow it when they roam.
-      const pins = new Set(t?.nodes.filter((n) => n.wifi_only && n.position).map((n) => n.id));
-      for (const [id, f] of carried) if (landed?.has(id) && landed.has(f.ap) && pins.has(id)) saves.set(id, landed.get(id)!);
+      // The drop rules (decisions 0054, 0059) are dropRules in layout.ts: carry, move a Wi-Fi group, remove some.
+      const groups = new Map<string, Point>();
+      for (const c of t?.wifi_groups ?? []) {
+        const at = nodesRef.current.find((n) => n.id === c.ap_id)?.position;
+        if (at) groups.set(c.ap_id, at);
+      }
+      const { saves, moved, takeOut } = dropRules({
+        dragged: new Map(dragged.map((n) => [n.id, landed?.get(n.id) ?? n.position])),
+        carried: new Map([...carried].flatMap(([id, f]) => (landed?.has(id) && landed.has(f.ap) ? [[id, { ap: f.ap, at: landed.get(id)! }] as const] : []))),
+        pinned: new Set(t?.nodes.filter((n) => n.wifi_only && n.position).map((n) => n.id)),
+        members: members.current,
+        groups,
+      });
+      for (const m of moved) {
+        const c = t?.wifi_groups?.find((x) => x.ap_id === m.ap);
+        if (!c) continue;
+        const next = { by: c.by, count: c.count, gap_x: c.gap_x, gap_y: c.gap_y, dx: m.dx, dy: m.dy };
+        groupHere(m.ap, next);
+        writes.current++;
+        void api
+          .saveWiFiGroup(m.ap, next)
+          .catch(handleAuthError)
+          .finally(() => void (writes.current--));
+      }
+      for (const { ap, ids } of takeOut) {
+        const names = ids.map((id) => t?.nodes.find((n) => n.id === id)?.name ?? id);
+        const apName = t?.nodes.find((n) => n.id === ap)?.name ?? "the access point";
+        const what = names.length === 1 ? names[0] : `these ${names.length} devices`;
+        const it = names.length === 1 ? "it" : "they";
+        if (window.confirm(`Remove ${what} from ${apName}'s Wi-Fi group?\n\nOK: ${it} stay${names.length === 1 ? "s" : ""} where you dropped ${names.length === 1 ? "it" : "them"} and won't rejoin when ${it} reconnect${names.length === 1 ? "s" : ""}.\nCancel: put ${names.length === 1 ? "it" : "them"} back.`)) {
+          writes.current++;
+          void Promise.all(ids.map((id) => api.setWiFiGroupOut(ap, id, true)))
+            .catch(handleAuthError)
+            .finally(() => void (writes.current--));
+        } else {
+          ids.forEach((id) => saves.delete(id));
+        }
+      }
+      const reshape = moved.length > 0 || takeOut.length > 0;
       // An access point that moved: settle its unpinned Wi-Fi devices under it once its place is saved.
-      const settle = (t?.wireless ?? []).some((w) => saves.has(w.ap_id) && !saves.has(w.device_id));
+      const settle = reshape || (t?.wireless ?? []).some((w) => saves.has(w.ap_id) && !saves.has(w.device_id));
       writes.current++;
       void savePositions(saves)
         .finally(() => void (writes.current--))
         .then(() => settle && void load());
     },
-    [savePositions, load],
+    [savePositions, load, handleAuthError, groupHere],
   );
 
   const relayout = () => {
@@ -622,7 +752,21 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     const base = topo.nodes.filter((n) => !n.wifi_only);
     const here = new Set(base.map((n) => n.id));
     const ps = treeLayout(base, joins(topo).filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), extra);
-    const air = onAirPositions(topo, (id) => ps.get(id), extra, new Map());
+    // The Wi-Fi groups keep their grids and go under their own access points (decision 0059).
+    const groups = groupsUnder(topo, ps, extra);
+    for (const c of groups) {
+      const was = topo.wifi_groups?.find((x) => x.ap_id === c.ap_id);
+      if (!was || (was.dx === c.dx && was.dy === c.dy)) continue;
+      writes.current++;
+      void api
+        .saveWiFiGroup(c.ap_id, { by: c.by, count: c.count, gap_x: c.gap_x, gap_y: c.gap_y, dx: c.dx, dy: c.dy })
+        .catch(handleAuthError)
+        .finally(() => void (writes.current--));
+    }
+    const arranged = { ...topo, wifi_groups: groups };
+    topoRef.current = arranged;
+    setTopo(arranged);
+    const { pos: air } = onAirPositions(arranged, (id) => ps.get(id), extra, new Map());
     setNodes((ns) => ns.map((n) => ({ ...n, position: ps.get(n.id) ?? air.get(n.id) ?? n.position })));
     // A Wi-Fi device that had been dragged is saved at its new place too, or it would jump back.
     for (const n of topo.nodes) {
@@ -664,12 +808,28 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const setOut = (g: Grid, ids: string[], from: Map<string, Point>) => {
     const inst = rf.current;
     if (!inst) return;
+    // An access point's Wi-Fi devices being arranged are set out as its Wi-Fi group sets them: by name, in
+    // cells of one size. Once saved, the grid is saved for the access point and not the devices' places.
+    if (arranging) {
+      const name = (id: string) => topoRef.current?.nodes.find((n) => n.id === id)?.name ?? id;
+      // From the access point, not from where its devices stand. A saved group keeps its centre as the settings change
+      // (`grid` is still the settings before this change), so one centred under its access point stays so.
+      const at = groupCorner(arranging, g, ids);
+      const corner = saved ? { x: at.x + (groupWidth(grid, ids) - groupWidth(g, ids)) / 2, y: at.y } : at;
+      const to = groupPositions(ids.map((id) => ({ id, name: name(id), ...CELL })), g, corner);
+      setNodes((ns) => ns.map((n) => ({ ...n, position: to.get(n.id) ?? n.position })));
+      if (saved) return saveGroupSoon(arranging, g, corner);
+      return saveSoon(to);
+    }
     const items = ids.map((id) => {
       const m = inst.getInternalNode(id)?.measured;
       return { id, ...(from.get(id) ?? { x: 0, y: 0 }), w: m?.width ?? NODE_W, h: m?.height ?? NODE_H };
     });
-    const to = gridPositions(items, g);
-    setNodes((ns) => ns.map((n) => ({ ...n, position: to.get(n.id) ?? n.position })));
+    saveSoon(gridPositions(items, g), true);
+  };
+  // The places set out, kept a moment after the last change (Line up's live adjusting).
+  const saveSoon = (to: Map<string, Point>, move = false) => {
+    if (move) setNodes((ns) => ns.map((n) => ({ ...n, position: to.get(n.id) ?? n.position })));
     if (!saveTimer.current) writes.current++;
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
@@ -688,6 +848,11 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     setGrid(next);
     setPref("rackward.grid", JSON.stringify(next));
     if (lined) setOut(next, lined.ids, lined.from);
+    else if (arranging && saved) {
+      // A saved group keeps its centre as its settings change, so one centred under its access point stays so.
+      const at = groupCorner(arranging, grid, chosen);
+      saveGroupSoon(arranging, next, { x: at.x + (groupWidth(grid, chosen) - groupWidth(next, chosen)) / 2, y: at.y });
+    }
   };
   const undoLineUp = () => {
     if (!lined) return;
@@ -701,10 +866,180 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     void savePositions(lined.from).finally(() => void (writes.current--));
     setLined(null);
   };
+  // How wide the devices ids are as grid g sets them out, as drawn.
+  const groupWidth = (g: Grid, ids: string[]) => {
+    if (ids.length === 0) return CELL.w;
+    const name = (id: string) => topoRef.current?.nodes.find((n) => n.id === id)?.name ?? id;
+    const cells = groupPositions(ids.map((id) => ({ id, name: name(id), ...CELL })), g, { x: 0, y: 0 });
+    return Math.max(...ids.map((id) => cells.get(id)!.x + (nodesRef.current.find((x) => x.id === id)?.measured?.width ?? CELL.w)));
+  };
+  // Where an access point's Wi-Fi group starts: as saved, else centred just under the access point (as its Wi-Fi block
+  // is): the devices ids as grid g sets them out, measured as drawn. Never where its devices happen to stand, so one
+  // device dropped far away can't drag the grid with it.
+  const groupCorner = (ap: string, g: Grid, ids: string[]): Point => {
+    const at = nodesRef.current.find((x) => x.id === ap);
+    const p = at?.position ?? { x: 0, y: 0 };
+    const c = topoRef.current?.wifi_groups?.find((x) => x.ap_id === ap);
+    if (c) return { x: p.x + c.dx, y: p.y + c.dy };
+    const w = groupWidth(g, ids);
+    return { x: p.x + (at?.measured?.width ?? NODE_W) / 2 - w / 2, y: p.y + (at?.measured?.height ?? NODE_H) + 50 };
+  };
+  // The frame around a Wi-Fi group (decision 0059): around its devices as its grid sets them out from its corner, so
+  // it follows the access point as it moves, named after it. Shown only while it is being arranged and while its
+  // access point is dragged. An empty group is framed as one cell.
+  const frames = useMemo(() => {
+    const out: { ap: string; x: number; y: number; w: number; h: number; label: string }[] = [];
+    const nameOf = (id: string) => topo?.nodes.find((n) => n.id === id)?.name;
+    const size = new Map(nodes.map((n) => [n.id, n.measured]));
+    const frame = (ap: string, g: Grid, ids: string[]) => {
+      const corner = groupCorner(ap, g, ids);
+      const cells = groupPositions(ids.map((id) => ({ id, name: nameOf(id) ?? id, ...CELL })), g, corner);
+      const boxes = ids.map((id) => {
+        const at = cells.get(id)!;
+        const m = size.get(id); // as React Flow measured it
+        return { x: at.x, y: at.y, r: at.x + (m?.width ?? CELL.w), b: at.y + (m?.height ?? CELL.h) };
+      });
+      if (boxes.length === 0) boxes.push({ ...corner, r: corner.x + CELL.w, b: corner.y + CELL.h });
+      const x = Math.min(...boxes.map((b) => b.x));
+      const y = Math.min(...boxes.map((b) => b.y));
+      const n = ids.length;
+      const name = nameOf(ap) ?? "Access point";
+      out.push({ ap, x, y, w: Math.max(...boxes.map((b) => b.r)) - x, h: Math.max(...boxes.map((b) => b.b)) - y, label: `${name}'s Wi-Fi group · ${n} device${n === 1 ? "" : "s"}` });
+    };
+    if (arranging) frame(arranging, grid, chosen);
+    for (const ap of movingAPs) {
+      const c = topo?.wifi_groups?.find((x) => x.ap_id === ap);
+      if (c && ap !== arranging) frame(ap, gridOf(c), [...members.current].filter(([, a]) => a === ap).map(([id]) => id));
+    }
+    return out;
+    // nodes: the frames follow the access points as they move.
+  }, [arranging, grid, chosen, movingAPs, topo, nodes]);
+  // Save the access point's Wi-Fi group a moment after the last change.
+  const saveGroupSoon = (ap: string, g: Grid, corner: Point) => {
+    const at = nodesRef.current.find((n) => n.id === ap)?.position ?? { x: 0, y: 0 };
+    const c = { by: g.by, count: g.count, gap_x: g.gapX, gap_y: g.gapY, dx: Math.round(corner.x - at.x), dy: Math.round(corner.y - at.y) };
+    groupHere(ap, c);
+    if (!groupTimer.current) writes.current++;
+    window.clearTimeout(groupTimer.current);
+    groupTimer.current = window.setTimeout(() => {
+      groupTimer.current = 0;
+      void api
+        .saveWiFiGroup(ap, c)
+        .catch(handleAuthError)
+        .finally(() => void (writes.current--));
+    }, 300);
+  };
+  // "Save as …'s Wi-Fi group layout": on, the grid is saved for the access point and its devices' own places are
+  // forgotten (they are set out in it from now on); off, the Wi-Fi group goes and they are placed as before.
+  const toggleSaved = (on: boolean) => {
+    if (!arranging) return;
+    const ap = arranging;
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = 0;
+      writes.current--;
+    }
+    setSaved(on);
+    setLined(null);
+    const ids = chosen;
+    const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
+    const corner = groupCorner(ap, grid, ids);
+    const base = at.get(ap) ?? { x: 0, y: 0 };
+    const settings = { by: grid.by, count: grid.count, gap_x: grid.gapX, gap_y: grid.gapY, dx: Math.round(corner.x - base.x), dy: Math.round(corner.y - base.y) };
+    groupHere(ap, on ? settings : null);
+    const name = (id: string) => topoRef.current?.nodes.find((n) => n.id === id)?.name ?? id;
+    const placed = groupPositions(ids.map((id) => ({ id, name: name(id), ...CELL })), grid, corner);
+    writes.current++;
+    const done = on
+      ? api
+          .saveWiFiGroup(ap, settings) // the server lets its devices' own places go in the same write
+      : api.deleteWiFiGroup(ap);
+    void done
+      .catch(handleAuthError)
+      .finally(() => void (writes.current--))
+      .then(() => load())
+      .then(() => {
+        if (on) setLined({ ids, from: placed });
+      });
+  };
+  // Arrange Wi-Fi devices / Edit Wi-Fi group layout (an access point's panel): Select mode, every Wi-Fi device on it that isn't
+  // taken out picked, and Line up open with the Wi-Fi group's settings. The Wi-Fi devices are shown first.
+  const arrange = (ap: string) => {
+    setSelected(null);
+    startArrange.current = ap;
+    if (!showWiFi) toggleWiFi();
+    else tick((x) => x + 1);
+  };
+  useEffect(() => {
+    const ap = startArrange.current;
+    if (!ap || !topo || !withWiFi.current) return;
+    startArrange.current = null;
+    const c = topo.wifi_groups?.find((x) => x.ap_id === ap);
+    const ids = wifiOf(topo, ap);
+    arrangeIds.current = ids;
+    setArranging(ap);
+    setPicking(true);
+    setGroup(new Set(ids));
+    setArrangeOpen(!window.matchMedia(PHONE).matches); // on a phone, folded behind Line up… as Select has it (0053)
+    setSaved(!!c);
+    if (c) setGrid(gridOf(c));
+    setLined(c && ids.length > 0 ? { ids, from: new Map(nodesRef.current.filter((n) => ids.includes(n.id)).map((n) => [n.id, n.position])) } : null);
+  });
+  // While arranging, the picks follow the access point's Wi-Fi devices as they join and leave (a scan), so
+  // the bar keeps working. Not saved yet, the grid takes newcomers in at once, from the same corner.
+  useEffect(() => {
+    if (!arranging || startArrange.current || !topo) return;
+    const ids = wifiOf(topo, arranging);
+    if (ids.length === arrangeIds.current.length && ids.every((id) => arrangeIds.current.includes(id))) return;
+    const name = (id: string) => topo.nodes.find((n) => n.id === id)?.name ?? prevNames.current.get(id) ?? "a device";
+    const joined = ids.filter((id) => !arrangeIds.current.includes(id)).map(name);
+    const left = arrangeIds.current.filter((id) => !ids.includes(id)).map(name);
+    const said = (names: string[], verb: string) =>
+      names.length === 0 ? "" : `${names.length > 3 ? `${names.length} devices` : names.join(", ")} ${verb}`;
+    setArrangeNote([said(joined, "joined"), said(left, "left")].filter(Boolean).join(" · "));
+    window.clearTimeout(noteTimer.current);
+    noteTimer.current = window.setTimeout(() => setArrangeNote(""), 10_000);
+    arrangeIds.current = ids;
+    setGroup(new Set(ids));
+    if (lined) {
+      const corner = groupCorner(arranging, grid, ids);
+      const from = new Map(ids.map((id) => [id, lined.from.get(id) ?? corner]));
+      setLined({ ids, from });
+      if (!saved) setOut(grid, ids, from);
+    }
+    // On a fresh map only: the rest is read as it stands then.
+  }, [topo]);
+  // Leaving Select mode, or picking other devices yourself, ends arranging.
+  useEffect(() => {
+    if (!arranging || startArrange.current) return;
+    const same = group.size === arrangeIds.current.length && arrangeIds.current.every((id) => group.has(id));
+    if (!picking || !same) (setArranging(null), setSaved(false), setArrangeNote(""));
+  }, [arranging, picking, group]);
+  // Add back to the Wi-Fi group (a device's panel): it is placed in it again (the server forgets its own place).
+  const addBackToGroup = (ap: string, id: string) => {
+    writes.current++;
+    void api
+      .setWiFiGroupOut(ap, id, false)
+      .catch(handleAuthError)
+      .finally(() => void (writes.current--))
+      .then(() => load());
+  };
+  // What the panel of the device that is open says about Wi-Fi groups.
+  const panelGroup = useMemo(() => {
+    if (!selected || !topo) return {};
+    const n = topo.nodes.find((x) => x.id === selected);
+    if (n?.kind === "ap") return { arrange: () => arrange(selected), arranged: !!topo.wifi_groups?.some((c) => c.ap_id === selected) };
+    const ap = topo.wireless.find((w) => w.device_id === selected)?.ap_id;
+    const c = ap ? topo.wifi_groups?.find((x) => x.ap_id === ap) : undefined;
+    if (!n?.wifi_only || !ap || !c) return {};
+    const apName = topo.nodes.find((x) => x.id === ap)?.name ?? "its access point";
+    return { group: { apName, out: c.out.includes(selected), onAddBack: () => addBackToGroup(ap, selected) } };
+  }, [selected, topo]);
   // A different set of devices, or a drag, ends the live adjusting.
   useEffect(() => {
+    if (arranging) return;
     if (lined && (chosen.length !== lined.ids.length || chosen.some((id) => !lined.ids.includes(id)))) setLined(null);
-  }, [chosen, lined]);
+  }, [chosen, lined, arranging]);
 
   const scanNow = () => {
     api
@@ -983,7 +1318,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
             }}
             onPaneClick={() => (setSelected(null), setPicked(null))}
             onSelectionStart={() => setSelected(null)}
-            onSelectionDragStart={() => onDragStart()}
+            onSelectionDragStart={(e, ns) => onDragStart(e.nativeEvent, ns[0]!, ns)}
             onSelectionDragStop={(e, ns) => onDragStop(e.nativeEvent, ns[0]!, ns)}
             onEdgeMouseEnter={(_, e) => setHovered(e.id)}
             onEdgeMouseLeave={() => setHovered(null)}
@@ -1005,9 +1340,15 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
             {(picking || chosen.length > 1) && (
               <Panel position="bottom-center" className="map-group floating">
                 <div className="map-group-head">
-                  <strong>{chosen.length === 0 ? "Select devices" : `${chosen.length} selected`}</strong>
+                  <strong>
+                    {arranging
+                      ? `${topo?.nodes.find((n) => n.id === arranging)?.name ?? "The access point"}'s Wi-Fi group layout: ${chosen.length} device${chosen.length === 1 ? "" : "s"}`
+                      : chosen.length === 0
+                        ? "Select devices"
+                        : `${chosen.length} selected`}
+                  </strong>
                   <span className="map-group-end">
-                    {chosen.length > 1 && (
+                    {(chosen.length > 1 || arranging) && (
                       <button className="ghost" aria-expanded={arrangeOpen} onClick={() => setArrangeOpen(!arrangeOpen)}>
                         {arrangeOpen ? "Hide line up" : "Line up…"}
                       </button>
@@ -1025,13 +1366,20 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
                   </span>
                 </div>
                 <div className="muted small map-hint">
-                  {chosen.length < 2
+                  {arranging
+                    ? "sorted by name · devices that connect later fill in automatically"
+                    : chosen.length < 2
                     ? touch
                       ? "tap devices to pick them"
                       : "drag a box on the map or click devices · right-drag or Space-drag to pan · Esc to finish"
                     : "drag one to move them all"}
                 </div>
-                {chosen.length > 1 && arrangeOpen && (
+                {arranging && arrangeNote && (
+                  <div className="small map-note" role="status">
+                    {arrangeNote}
+                  </div>
+                )}
+                {(chosen.length > 1 || arranging) && arrangeOpen && (
                   <div className="map-arrange" role="group" aria-label="Line up the selected devices">
                     <div className="map-arrange-row">
                       <span className="seg" role="group" aria-label="Count">
@@ -1046,8 +1394,13 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
                         <button className="ghost" aria-label="One fewer" disabled={grid.count <= 1} onClick={() => changeGrid({ count: grid.count - 1 })}>
                           −
                         </button>
-                        <output aria-label={grid.by === "rows" ? "Rows" : "Columns"}>{Math.min(grid.count, chosen.length)}</output>
-                        <button className="ghost" aria-label="One more" disabled={grid.count >= chosen.length} onClick={() => changeGrid({ count: Math.min(grid.count + 1, chosen.length) })}>
+                        <output aria-label={grid.by === "rows" ? "Rows" : "Columns"}>{arranging ? grid.count : Math.min(grid.count, chosen.length)}</output>
+                        <button
+                          className="ghost"
+                          aria-label="One more"
+                          disabled={grid.count >= (arranging ? 99 : chosen.length)}
+                          onClick={() => changeGrid({ count: Math.min(grid.count + 1, arranging ? 99 : chosen.length) })}
+                        >
                           +
                         </button>
                       </span>
@@ -1065,8 +1418,18 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
                         <output>{grid.gapY}px</output>
                       </label>
                     </div>
+                    {arranging && (
+                      <div className="map-arrange-row">
+                        <label className="map-save">
+                          <input type="checkbox" checked={saved} onChange={(e) => toggleSaved(e.target.checked)} />
+                          <span>Save as {topo?.nodes.find((n) => n.id === arranging)?.name ?? "the access point"}'s Wi-Fi group layout</span>
+                        </label>
+                      </div>
+                    )}
                     <div className="map-arrange-row">
-                      {lined ? (
+                      {arranging && saved ? (
+                        <span className="muted small">Saved: changes apply as you make them.</span>
+                      ) : lined ? (
                         <>
                           <span className="muted small">Lined up: change the settings above and it follows.</span>
                           <button className="ghost" onClick={undoLineUp}>
@@ -1084,6 +1447,11 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
               </Panel>
             )}
             <ViewportPortal>
+              {frames.map((f) => (
+                <div key={f.ap} className="wifi-frame" style={{ left: f.x - FRAME_PAD, top: f.y - FRAME_PAD, width: f.w + 2 * FRAME_PAD, height: f.h + 2 * FRAME_PAD }}>
+                  <span className="wifi-frame-label">{f.label}</span>
+                </div>
+              ))}
               {guides.lines.map((g) => {
                 const line = guides.px * 1.5;
                 const spare = guides.px * 18; // run a little past the outermost devices
@@ -1201,6 +1569,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
             onSelect={setSelected}
             onChanged={reload}
             onBmcSet={placeNear}
+            {...panelGroup}
           />
         )}
       </main>
