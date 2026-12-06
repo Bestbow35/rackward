@@ -24,6 +24,10 @@ const (
 	ifHighSpeed   = ".1.3.6.1.2.1.31.1.1.1.15"
 	ifAlias       = ".1.3.6.1.2.1.31.1.1.1.18"
 
+	// IF-MIB ifStackTable (index = higher-layer ifIndex . lower-layer ifIndex):
+	// which port a logical interface sits on (stack.go).
+	ifStackStatus = ".1.3.6.1.2.1.31.1.2.1.3"
+
 	// IP-MIB ipAddrTable (index = the address).
 	ipAdEntIfIndex = ".1.3.6.1.2.1.4.20.1.2"
 	ipAdEntNetMask = ".1.3.6.1.2.1.4.20.1.3"
@@ -71,7 +75,6 @@ const (
 	dot3adAggPortPartnerOperPort     = ".1.2.840.10006.300.43.1.2.1.1.17"
 
 	// MIKROTIK-MIB (read only from MikroTik agents).
-	juniperEnterprise  = ".1.3.6.1.4.1.2636"
 	mikrotikEnterprise = ".1.3.6.1.4.1.14988"
 	mtxrSerialNumber   = ".1.3.6.1.4.1.14988.1.1.7.3.0"
 	mtxrFirmwareVer    = ".1.3.6.1.4.1.14988.1.1.7.4.0"
@@ -111,7 +114,7 @@ const (
 var walkRoots = []string{
 	sysDescr, sysObjectID, sysContact, sysName, sysLocation, sysServices,
 	ifDescr, ifType, ifSpeed, ifPhysAddress, ifAdminStatus, ifOperStatus,
-	ifName, ifHighSpeed, ifAlias,
+	ifName, ifHighSpeed, ifAlias, ifStackStatus,
 	ipAdEntIfIndex, ipAdEntNetMask,
 	dot1dBaseBridgeAddress, dot1dBasePortIfIndex, dot1dTpFdbPort, dot1dTpFdbStatus,
 	dot1qTpFdbPort, dot1qTpFdbStatus, dot1qVlanFdbID, dot1qVlanStaticEgressPorts,

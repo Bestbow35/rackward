@@ -83,6 +83,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | SNMP v3 (§9) | ESXi 6.7 U3 and 8.0 U3 agents (SHA1 + AES128, authPriv) | ✅ read live (2026-12-02); other auth / privacy protocols only against the config's checks |
 | LLDP-MIB, Q-BRIDGE (§9) | — | ⚠️ written from the MIBs (synthetic fixture); no lab device serves them (UniFi is read through its API) |
 | VMware ESXi over SNMP (§9b) | ESXi 6.7 U3 (mini PC, 4 VMs), ESXi 8.0 U3 (nested under VMware Workstation, 1 VM) | ✅ every step in §9b: v3 user by `esxcli`, VMs with MACs and port groups, hardware, datastores and OSDATA with sizes matching `esxcli storage filesystem list`, a SET ignored (8.0), firewall limited to one address (8.0) (2026-12-02). VMs on the map behind a switch port: not checked (no switch read in that network) |
+| Junos EX over SNMP (§9) | 2× EX2200-C-12P-2G, Junos 12.3R12, non-ELS (v2c), reported by a contributor | ⚠️ two switches shown as two devices, four cables as four links (two LAG members under `ae0`) with the name rule (2026-12-03). The ifStackTable path and the chassis-ID veto (decision 0058) are not yet checked on a live Junos switch |
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
@@ -1329,7 +1330,7 @@ never sends SET):
 | MIB | Gives |
 |---|---|
 | SNMPv2-MIB system | name, description, vendor (sysObjectID), layer (sysServices) |
-| IF-MIB (+ ifXTable) | ports, MAC, link, speed, label (ifAlias) |
+| IF-MIB (+ ifXTable, ifStackTable) | ports, MAC, link, speed, label (ifAlias), the port under a logical interface |
 | IP-MIB ipAddrTable | the device's IPv4 addresses |
 | BRIDGE-MIB / Q-BRIDGE-MIB | MAC table (with VLAN), port VLANs (PVID, tagged) |
 | LLDP-MIB | neighbours (confirmed cables) |
