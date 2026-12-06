@@ -3,6 +3,8 @@ SQLite via `modernc.org/sqlite`, pragmas WAL + busy_timeout + foreign_keys.
 Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 (`00001` collector_run, `00002` the full plan §4 model, `00003` map `layout`, `00004` faceplates,
 `00005` services + check state, `00006` alerts, `00007` media + `event.subject`, `00008`/`00009` UI sources, `00010` health tracking).
+**`00042` is reserved** for Wi-Fi groups (decision 0059, an open contribution): the next other migration is `00043`. goose refuses a
+missing older migration, so if one must be released before Wi-Fi groups are merged, it takes `00042` instead and they move on.
 
 - Only this package writes the DB. `SaveCycle` writes one cycle in **one transaction**: devices,
   interfaces, addresses, links (upserts; rows no longer in the state are removed), events and collector runs.
