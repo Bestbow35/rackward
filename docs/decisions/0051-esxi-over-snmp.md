@@ -1,5 +1,5 @@
 # 0051 — VMware ESXi over SNMP, as a quirk of the snmp collector
-Status: proposed
+Status: accepted
 Date: 2026-12-02
 Amends: 0017 (the snmp collector), 0022 (ESXi was on the "Later" list)
 

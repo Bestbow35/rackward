@@ -1463,7 +1463,8 @@ collectors:
       priv_protocol: AES            # esxcli AES128
       priv_password: ${RACKWARD_SNMP_PRIV}
 ```
-Or on the **Sources** page, kind "SNMP device".
+Or on the **Sources** page: *Servers and virtual machines* → **VMware ESXi** (decision 0060). Its form has only what
+ESXi uses, with v3, `SHA` and `AES` already set, and its guide is this section's steps; it is read as an SNMP source.
 
 ### Notes
 - **Datastores show by UUID** (`612bb77e-…`), not by name: ESXi's agent only gives each volume's path

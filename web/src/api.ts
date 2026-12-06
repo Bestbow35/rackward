@@ -723,6 +723,7 @@ export interface SourceGuide {
 }
 export interface SourceKind {
   kind: string;
+  as?: string; // a preset of this collector (decision 0060)
   label: string;
   help: string;
   fields: SourceField[];

@@ -34,7 +34,7 @@ func TestFilledFormsAreAccepted(t *testing.T) {
 				m[f.Name] = "rackward"
 			}
 		}
-		check(t, k.Kind, m)
+		check(t, collectorKind(k.Kind), m) // a preset is read by its collector (decision 0060)
 		// A status file can also be a path on this host.
 		if k.Kind == "backup_status" {
 			delete(m, "username")

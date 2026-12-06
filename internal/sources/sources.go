@@ -52,6 +52,9 @@ type KindSpec struct {
 	Label  string  `json:"label"`
 	Help   string  `json:"help"`
 	Fields []Field `json:"fields"`
+	// As: a preset, saved under its own kind but read by this collector with
+	// these fields (decision 0060). Empty: the kind is its own collector.
+	As string `json:"as,omitempty"`
 	// Category, Adds and Guide come from guides.go (decision 0027).
 	Category string `json:"category"`
 	Adds     string `json:"adds"`
@@ -86,6 +89,21 @@ var specs = []KindSpec{
 				Help: "The UUID shown once when the token was created."},
 			insecureField,
 		}},
+	// ESXi is read by the snmp collector (decision 0051); the preset lists it with the servers (decision 0060).
+	{Kind: "esxi", As: "snmp", Label: "VMware ESXi",
+		Help: "A standalone ESXi host (6.7 or later), read over its own SNMP agent with an SNMPv3 user (setup guide §9b). The agent can't change anything: it has no SET support.",
+		Fields: []Field{
+			{Name: "target", Label: "Address", Type: "text", Required: true, Placeholder: "10.0.0.20"},
+			{Name: "version", Label: "Version", Type: "select", Options: []string{"v3"}, Default: "v3"},
+			{Name: "username", Label: "User", Type: "text", Required: true, Default: "rackward",
+				Help: "The user created with esxcli system snmp set --users."},
+			{Name: "auth_protocol", Label: "Authentication", Type: "select", Options: []string{"SHA"}, Default: "SHA",
+				Help: "SHA, which esxcli calls SHA1: the only one ESXi offers."},
+			{Name: "auth_password", Label: "Authentication password", Type: "password", Secret: true, Required: true},
+			{Name: "priv_protocol", Label: "Privacy", Type: "select", Options: []string{"AES"}, Default: "AES",
+				Help: "AES, which esxcli calls AES128: the only one ESXi offers."},
+			{Name: "priv_password", Label: "Privacy password", Type: "password", Secret: true, Required: true},
+		}},
 	{Kind: "mikrotik", Label: "MikroTik RouterOS",
 		Help: "RouterOS v7 over its REST API (HTTPS), with a user in a read-only group (setup guide §4).",
 		Fields: []Field{
@@ -102,7 +120,7 @@ var specs = []KindSpec{
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 		}},
 	{Kind: "snmp", Label: "SNMP device",
-		Help: "Any switch, router, UPS, PDU or VMware ESXi host that answers SNMP (v3 preferred; SwitchOS: v1/v2c). Reads ports, LLDP neighbours, the MAC table, VLANs and the model; a UPS's battery, runtime and load, a PDU's outlets; an ESXi host's VMs and datastores. Read-only: GET requests only (setup guide §9, §9b, §14g).",
+		Help: "Any switch, router, UPS, PDU or VMware ESXi host that answers SNMP (v3 preferred; SwitchOS: v1/v2c). Reads ports, LLDP neighbours, the MAC table, VLANs and the model; a UPS's battery, runtime and load, a PDU's outlets; an ESXi host's VMs and datastores (or add it under Servers → VMware ESXi, with its settings filled in). Read-only: GET requests only (setup guide §9, §9b, §14g).",
 		Fields: []Field{
 			{Name: "target", Label: "Address", Type: "text", Required: true, Placeholder: "10.0.0.3 (or 10.0.0.3:161)"},
 			{Name: "version", Label: "Version", Type: "select", Options: []string{"v2c", "v3", "v1"}, Default: "v2c"},
@@ -282,11 +300,23 @@ var specs = []KindSpec{
 
 func spec(kind string) (KindSpec, bool) {
 	for _, s := range specs {
-		if s.Kind == kind && slices.Contains(collector.Kinds(), kind) {
+		if s.Kind == kind && slices.Contains(collector.Kinds(), collectorKind(kind)) {
 			return s, true
 		}
 	}
 	return KindSpec{}, false
+}
+
+// collectorKind is the collector that reads a kind: a preset's (As), else the
+// kind's own. A source keeps its preset's kind in the store, so the app shows
+// it as added (decision 0060).
+func collectorKind(kind string) string {
+	for _, s := range specs {
+		if s.Kind == kind && s.As != "" {
+			return s.As
+		}
+	}
+	return kind
 }
 
 // Kinds lists the kinds the UI can add, with their setup guides.
@@ -567,6 +597,7 @@ func fingerprint(kind string, m map[string]any) string {
 
 // build makes the collector of one source from its fields.
 func (c *Catalog) build(kind string, m map[string]any) (collector.Collector, []config.FieldProblem, error) {
+	kind = collectorKind(kind)
 	cfg, probs, _, err := config.OneCollector(kind, m)
 	if err != nil {
 		return nil, []config.FieldProblem{{Message: err.Error()}}, nil
@@ -718,7 +749,7 @@ func (c *Catalog) prepare(in Input, cur store.Source) (store.Source, error) {
 			return x, &ErrInvalid{[]config.FieldProblem{{Field: k, Message: "not a setting of " + s.Label}}}
 		}
 	}
-	if _, probs, _, err := config.OneCollector(in.Kind, plain); err != nil {
+	if _, probs, _, err := config.OneCollector(collectorKind(in.Kind), plain); err != nil {
 		return x, &ErrInvalid{[]config.FieldProblem{{Message: err.Error()}}}
 	} else if len(probs) > 0 {
 		return x, &ErrInvalid{probs}

@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **VMware ESXi under Servers.** Sources → *Servers and virtual machines* now has **VMware ESXi**, with a form that has only
+  what ESXi uses (v3, SHA and AES already set) and the whole setup guide in the app: turning the agent on, the user from
+  hashed passwords, the firewall, checking it answers, proving it can't change anything, and what to expect. It is read
+  over SNMP as before and listed as VMware ESXi. Decision 0060.
+
 ## v1.5.0 — 2026-12-06
 
 - **Wi-Fi groups.** An access point can keep the layout of its Wi-Fi devices: *Arrange Wi-Fi devices* on its panel sets them
