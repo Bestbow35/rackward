@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.5.3 — 2026-12-07
 
 - **Rackward fits big screens.** On a 1440p screen pages use more of the width. On a 4K screen everything is drawn larger
   (to look about as it does on a 1440p screen; with display scaling, less), instead of small text in a narrow column. The map,
