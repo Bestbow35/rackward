@@ -290,7 +290,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // so devices stay put until "Move devices" is switched on.
   const [moving, setMoving] = useState(false);
   // Select mode (the Select button): a click picks or drops a device, a drag on the empty map draws a box
-  // (a finger still pans), and Line up appears. Shift-drag and Ctrl-click work without it.
+  // (a finger still pans), and Line up appears. Shift-drag, Shift-click and Ctrl-click work without it.
   const [picking, setPicking] = useState(false);
   const pickingRef = useRef(false);
   pickingRef.current = picking;
@@ -333,11 +333,11 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const loadRef = useRef<(() => Promise<void>) | null>(null);
   // The Line up settings take room: open on a screen with plenty, folded away on a phone until asked for.
   const [arrangeOpen, setArrangeOpen] = useState(() => !window.matchMedia(PHONE).matches);
-  // In Select mode a click on a device adds it to the picked ones (or drops it), as Ctrl-click does: React Flow is told so
-  // just for that click. Grabbing a device that isn't picked starts a new pick of that one, and moves only it.
+  // In Select mode, or with Shift, a click on a device adds it to the picked ones (or drops it), as Ctrl-click does: React
+  // Flow is told so just for that click. Grabbing a device that isn't picked starts a new pick of that one, and moves only it.
   const clickAdds = (e: React.MouseEvent) => {
     // Editing a Wi-Fi group, a click on a device finishes it and opens that device (onNodeClick), it doesn't pick.
-    if (!picking || editing || !(e.target instanceof Element) || !e.target.closest(".react-flow__node")) return;
+    if (!(picking || e.shiftKey) || editing || !(e.target instanceof Element) || !e.target.closest(".react-flow__node")) return;
     flowStore.setState({ multiSelectionActive: true });
     window.setTimeout(() => flowStore.setState({ multiSelectionActive: false }), 0);
   };
@@ -683,6 +683,9 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // device stays focused after it is clicked: Escape could then never leave Select mode. Set during an Escape key
   // press, so the pick it makes is ignored; Enter and Space still pick from the keyboard.
   const escaping = useRef(false);
+  // A box being drawn (Shift-drag, or a drag in Select mode): it picks devices as Select mode does.
+  const boxing = useRef(false);
+  const pickedSeveral = useRef(false); // the last pick was one of those (a first Shift-click is kept, see below)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -705,8 +708,11 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         setGroup((g) => {
           const next = new Set(g);
           for (const c of picks) if (c.type === "select") c.selected ? adding && next.add(c.id) : next.delete(c.id);
-          // In Select mode a Wi-Fi group is picked and dropped whole, so it can't be split (decision 0062).
-          const whole = pickingRef.current ? wholeGroups(g, next, members.current) : next;
+          // Picking several (Select mode, a box, Shift- or Ctrl/Cmd-click), a Wi-Fi group is picked and dropped whole, so
+          // it can't be split (decision 0062). A plain click picks just that device and opens its panel.
+          const several = pickingRef.current || boxing.current || flowStore.getState().multiSelectionActive;
+          pickedSeveral.current = several;
+          const whole = several ? wholeGroups(g, next, members.current) : next;
           return sameSet(g, whole) ? g : whole;
         });
       }
@@ -876,12 +882,13 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // The picked devices that are on the map now.
   const chosen = useMemo(() => shownNodes.filter((n) => group.has(n.id) && !n.hidden).map((n) => n.id), [shownNodes, group]);
   const clearGroup = () => setGroup(NONE);
-  // One device picked is the one whose panel is open: closing the panel, or opening another, drops it.
+  // One device picked is the one whose panel is open: closing the panel, or opening another, drops it. Not the first of
+  // several picked with Shift or Ctrl/Cmd: it has no panel.
   useEffect(() => {
     setGroup((g) => {
       if (g.size === 0) return g;
       if (selected && !(g.size === 1 && g.has(selected))) return NONE;
-      if (!selected && g.size === 1 && !picking) return NONE;
+      if (!selected && g.size === 1 && !picking && !pickedSeveral.current) return NONE;
       return g;
     });
   }, [selected, picking, group]);
@@ -1182,11 +1189,12 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     startArrange.current = null;
     beginArrange(topo, ap, true);
   });
-  // Picks in Select mode that are exactly one access point's Wi-Fi devices are its Wi-Fi group being arranged: an
-  // existing group (picking one of its devices picks them all), or two or more to make one (decision 0062). With
-  // every Wi-Fi device on the map, so none is missed.
+  // Picks that are exactly one access point's Wi-Fi devices are its Wi-Fi group being arranged: an existing group
+  // (picking one of its devices picks them all), or two or more to make one (decision 0062). In Select mode, or picked
+  // with Shift or Ctrl/Cmd (two at least: one device on its own is a plain click, its panel), which then turns Select
+  // mode on. With every Wi-Fi device on the map, so none is missed.
   useEffect(() => {
-    if (arranging || startArrange.current || !picking || !topo || !withWiFi.current || chosen.length === 0) return;
+    if (arranging || startArrange.current || !(picking || chosen.length >= 2) || !topo || !withWiFi.current || chosen.length === 0) return;
     const apOf = new Map(topo.wireless.filter((w) => topo.nodes.some((n) => n.id === w.device_id && n.wifi_only)).map((w) => [w.device_id, w.ap_id]));
     const ap = wholeWiFiOf(chosen, apOf, (a) => wifiOf(topo, a));
     if (ap && (chosen.length >= 2 || topo.wifi_groups?.some((c) => c.ap_id === ap))) beginArrange(topo, ap, false);
@@ -1457,7 +1465,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
                 className="ghost map-select"
                 onClick={() => (setPicking(!picking), picking && clearGroup())}
                 aria-pressed={picking}
-                title="Pick several devices to move together or line up (Shift-drag a box or Ctrl-click does the same)"
+                title="Pick several devices to move together or line up (Shift-drag a box, Shift-click or Ctrl-click does the same)"
               >
                 <Icon name="check" />
                 <span>Select</span>
@@ -1543,7 +1551,8 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
               setSelected(picking || e.ctrlKey || e.metaKey || e.shiftKey ? null : n.id);
             }}
             onPaneClick={() => (setSelected(null), setPicked(null), editing && finishArrange())}
-            onSelectionStart={() => setSelected(null)}
+            onSelectionStart={() => (setSelected(null), (boxing.current = true))}
+            onSelectionEnd={() => void (boxing.current = false)}
             onSelectionDragStart={(e, ns) => onDragStart(e.nativeEvent, ns[0]!, ns)}
             onSelectionDragStop={(e, ns) => onDragStop(e.nativeEvent, ns[0]!, ns)}
             onEdgeMouseEnter={(_, e) => setHovered(e.id)}

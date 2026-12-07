@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Shift-click and Ctrl-click keep Wi-Fi groups whole too.** Picking devices on the map with Shift-click, Ctrl/Cmd-click
+  or a Shift-drag box, without Select mode, now follows the same rule as Select mode: one device of a Wi-Fi group picks
+  the whole group, dropping one drops them all, and picking exactly one group opens its editor. Shift-click now adds a
+  device to the picks as Ctrl-click does, and the first device picked that way stays picked.
+
 ## v1.5.2 — 2026-12-07
 
 - **Updates no longer sign you out.** Logins are kept in the database, so a restart or an update leaves you signed in

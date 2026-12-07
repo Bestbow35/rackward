@@ -29,7 +29,9 @@ the access point; unticked, it was Line up again, by name. Where they met they d
 the access point's panel, or picking exactly that group in Select mode.
 - **A group is picked whole.** In Select mode picking one of its devices (a click or a box over part of it) picks all
   of them, and un-picking one un-picks them all (`wholeGroups`). One group picked on its own is its editor; the group
-  with other devices is a mass selection.
+  with other devices is a mass selection. Picking several without Select mode follows the same rule: Shift-click
+  (which adds a device as Ctrl/Cmd-click does), Ctrl/Cmd-click and a Shift-drag box; a group picked that way on its own
+  opens its editor and turns Select mode on. Only a plain click picks a single device, for its panel.
 - **A mass selection leaves groups alone.** Line up skips their devices, and the bar says so (*N in Wi-Fi groups: they
   stay in their groups and go where their access point goes*). A group's devices can't be dragged unless it is being
   arranged; moving the access point carries the group, as before.
