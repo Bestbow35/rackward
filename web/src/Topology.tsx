@@ -59,6 +59,7 @@ import { PageBar } from "./Shell";
 import { StartPageButton } from "./StartPageButton";
 import { href } from "./route";
 import { HANDHELD, PHONE, TOUCH, matches, useMedia } from "./usePhone";
+import { uiScale } from "./uiSize";
 
 const nodeTypes: NodeTypes = { device: DeviceNodeView };
 const edgeTypes: EdgeTypes = { link: LinkEdgeView, mgmt: MgmtEdgeView, wifi: WifiEdgeView };
@@ -208,10 +209,13 @@ function savedGrid(): Grid {
 }
 
 /** Room around the fitted map; on a phone, clear of the search box above it and the buttons below. */
+/** Room left around the map for its panels, which are drawn at the UI size. */
 function fitOptions(duration: number) {
+  const k = uiScale();
+  const px = (n: number) => `${Math.round(n * k)}px` as const;
   return matches(HANDHELD)
-    ? { padding: { top: "112px", bottom: "84px", left: "10px", right: "10px" } as const, duration }
-    : { padding: { top: "190px", bottom: "90px", left: "48px", right: "48px" } as const, duration };
+    ? { padding: { top: px(112), bottom: px(84), left: px(10), right: px(10) }, duration }
+    : { padding: { top: px(190), bottom: px(90), left: px(48), right: px(48) }, duration };
 }
 
 /** The whole map is too small to read on a phone: open close up on the device

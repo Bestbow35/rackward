@@ -25,6 +25,7 @@ import { useStream } from "./useStream";
 import { cableHex, speedText } from "./cables";
 import { buildWires, CableForm, CableLegend, CableOverlay, itemName, portName, RouteBuilder, RouteForm, wireColor, type ColorMode, type Wire, type WireEnd } from "./RackCables";
 import { usePanZoom, useZoom, type PanZoom } from "./usePanZoom";
+import { uiScale } from "./uiSize";
 import { PHONE, TOUCH, matches, useMedia } from "./usePhone";
 
 // The racks are always laid out at one size: px per rack unit and a 19" rack's width.
@@ -249,12 +250,13 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       const cv = canvasRef.current;
       if (!st || !cv) return;
       const beside = dockOpen && !matches(PHONE); // on a phone the panel is a sheet at the bottom
-      const free = st.clientWidth - (beside ? DOCK_W + 24 : 0) - 32;
+      const k = uiScale(); // the panel is drawn at the UI size
+      const free = st.clientWidth - (beside ? (DOCK_W + 24) * k : 0) - 32;
       const cw = cv.offsetWidth;
       const ch = cv.offsetHeight;
       if (!cw || !ch) return;
       const sw = free / cw;
-      const s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, how === "all" ? Math.min(sw, (st.clientHeight - 32) / ch) : Math.min(sw, 1.6)));
+      const s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, how === "all" ? Math.min(sw, (st.clientHeight - 32) / ch) : Math.min(sw, 1.6 * k)));
       setView({ s, x: 16 + Math.max(0, (free - cw * s) / 2), y: how === "all" ? Math.max(16, (st.clientHeight - ch * s) / 2) : 16 });
     },
     [dockOpen, setView, stageRef, canvasRef],
@@ -906,36 +908,47 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   );
 }
 
-/** On a phone, scale the racks down until the widest fits the screen. A
- * transform, so the cable overlay keeps measuring true (it reads the scale). */
-function useFitWidth(on: boolean) {
+/** Draw the racks at the UI size (1 on ordinary screens, decision 0064), and on a phone
+ * scale them down until the widest fits the screen. A transform, so the cable overlay
+ * keeps measuring true (it reads the scale). */
+function useFitWidth(phone: boolean) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const room = el?.parentElement;
-    if (!el || !room || !on) return;
+    if (!el || !room) return;
     let last = "";
     const fit = () => {
-      const key = `${room.clientWidth}/${el.offsetHeight}/${el.childElementCount}`;
+      const target = phone ? 1 : uiScale();
+      const key = `${room.clientWidth}/${el.offsetHeight}/${el.childElementCount}/${target}`;
       if (key === last) return;
       el.style.width = el.style.transform = el.style.marginBottom = "";
-      const wide = el.scrollWidth;
-      const s = Math.min(1, room.clientWidth / Math.max(1, wide));
-      if (s < 1) {
+      const avail = el.clientWidth; // its grid column (the device panel may sit beside it)
+      // Wrap the racks as if the room were already drawn at the UI size.
+      if (target > 1) el.style.width = `${avail / target}px`;
+      // The racks' own extent: the cable overlay keeps the size it was drawn at, so scrollWidth can't tell.
+      const racks = [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains("rk"));
+      const wide = racks.length ? Math.max(...racks.map((c) => c.offsetLeft + c.offsetWidth)) + 2 : el.scrollWidth;
+      const fits = avail / Math.max(1, wide);
+      // A phone shrinks to fit; a desktop never shrinks (wide racks scroll, as they always did).
+      const s = phone ? Math.min(1, fits) : Math.max(1, Math.min(target, fits));
+      if (s !== 1) {
         el.style.width = `${wide}px`;
         el.style.transform = `scale(${s})`;
         el.style.marginBottom = `${Math.round(el.offsetHeight * (s - 1))}px`;
-      }
-      last = `${room.clientWidth}/${el.offsetHeight}/${el.childElementCount}`;
+      } else el.style.width = "";
+      last = `${room.clientWidth}/${el.offsetHeight}/${el.childElementCount}/${target}`;
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(room);
     ro.observe(el);
+    window.addEventListener("rackward:uisize", fit);
     return () => {
       ro.disconnect();
+      window.removeEventListener("rackward:uisize", fit);
       el.style.width = el.style.transform = el.style.marginBottom = "";
     };
-  }, [el, on]);
+  }, [el, phone]);
   return setEl;
 }
 
@@ -1171,7 +1184,8 @@ function RackView({ r, byId, live, U, W, plugs, locked, pending, onPort, draggin
                   draggable={!locked}
                   onDragStart={(e) => {
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                    const offset = Math.min(it.height - 1, Math.max(0, Math.floor((rect.bottom - e.clientY) / U)));
+                    const unit = rect.height / it.height; // U on screen, at any scale
+                    const offset = Math.min(it.height - 1, Math.max(0, Math.floor((rect.bottom - e.clientY) / unit)));
                     onDragStart(e, { what: "item", item: it, offset });
                   }}
                   onDragEnd={onDragEnd}

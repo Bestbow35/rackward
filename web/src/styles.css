@@ -198,6 +198,21 @@
   color-scheme: dark;
 }
 
+/* ---------- UI size (decision 0064) ----------
+   The build writes every length as a multiple of --px (src/pxscale.ts). It is
+   1px on phones and ordinary screens; src/uiSize.ts sets it on the root for a
+   very large screen (a 4K one gets 1.5px) or the size chosen in Settings. */
+:root {
+  --px: 1px;
+}
+/* Drawings laid out in JS keep their own units, and their own zoom. */
+.react-flow__viewport,
+.rk,
+.rk-canvas,
+.fl-canvas {
+  --px: 1px;
+}
+
 /* ---------- base ---------- */
 
 * {
@@ -932,6 +947,12 @@ button.side-pin:hover:not(:disabled) {
   max-width: 1440px;
   width: 100%;
   margin: 0 auto;
+}
+/* A 1440p screen and up: use more of the width than a 1080p one. */
+@media (min-width: 2200px) {
+  .page-body {
+    max-width: 1800px;
+  }
 }
 @media (max-width: 700px) {
   .page-body {
@@ -4152,6 +4173,8 @@ h3 .health-sum {
   }
 }
 .rk-racks {
+  --px: 1px; /* scaled as a whole by useFitWidth (RacksPage.tsx) */
+  transform-origin: 0 0;
   display: flex;
   flex-wrap: wrap;
   gap: 28px 24px;
@@ -10648,7 +10671,7 @@ button.map-start {
   color: var(--accent);
   white-space: nowrap;
 }
-/* The Wi-Fi group being arranged: grabbed by its edges or its name to put it anywhere (decision 0062). */
+/* The Wi-Fi group being arranged: grabbed by its edges or its name to put it anywhere (decision 0064). */
 .wifi-frame.grab .wifi-frame-label {
   pointer-events: auto;
   cursor: grab;

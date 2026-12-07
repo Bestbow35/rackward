@@ -8,6 +8,7 @@ import { portMapFormats } from "./PortMapExport";
 import { href, type Route } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { useTheme, type Theme } from "./theme";
+import { uiSizes, useUISize } from "./uiSize";
 import { useUI } from "./uiSettings";
 import { useAbout, versionLabel } from "./AboutPage";
 import { ApiTokens } from "./ApiTokens";
@@ -21,6 +22,7 @@ const themes: { theme: Theme; label: string; icon: "auto" | "sun" | "moon" }[] =
 export function SettingsPage({ session, onLoggedOut }: { session: Session; onLoggedOut: () => void }) {
   const ui = useUI();
   const [theme, pickTheme] = useTheme();
+  const [size, pickSize] = useUISize();
   const about = useAbout();
   const listed = pages.filter((p) => p.page !== "account" || session.mode === "password");
 
@@ -131,7 +133,18 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
                 </button>
               ))}
             </div>
-            <p className="muted small">Kept in this browser.</p>
+            <h4 id="st-size">UI size</h4>
+            <div className="seg" role="group" aria-labelledby="st-size">
+              {uiSizes.map((z) => (
+                <button key={z} aria-pressed={size === z} onClick={() => pickSize(z)}>
+                  {z === "auto" ? "Auto" : `${z} %`}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">
+              Auto draws a very large screen about as a 1440p one: bigger on 4K, the same on 1080p, 1440p and phones. Both
+              are kept in this browser.
+            </p>
           </section>
 
           <section className="card" aria-labelledby="st-system">

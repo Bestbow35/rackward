@@ -8,6 +8,10 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **Rackward fits big screens.** On a 1440p screen pages use more of the width. On a 4K screen everything is drawn larger
+  (to look about as it does on a 1440p screen; with display scaling, less), instead of small text in a narrow column. The map,
+  racks and floor plans scale with it. Phones and 1080p look exactly as before. To choose a size yourself, use
+  Settings → Appearance → UI size (kept in that browser). Decision 0064.
 - **The demo looks like a real homelab.** `rackward serve --demo` now runs a lab the size Rackward is built for: four
   UniFi switches and three Wi-Fi 6/7 access points, a 10G aggregation switch with a bonded rack server and NAS, 23
   guests running a typical self-hosted stack (media server and its apps, photos, monitoring, Home Assistant, a router
