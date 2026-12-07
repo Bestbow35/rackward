@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"embed"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -159,7 +160,7 @@ func (f *facts) walk(file string, body []byte) {
 			continue
 		}
 		typ, val, _ := strings.Cut(rest, " ")
-		if typ == "s" || typ == "a" { // text and addresses; an "o" value is an OID, which only looks like one
+		if (typ == "s" || typ == "a") && !isNetmask(oid, val) { // text and addresses; an "o" value is an OID, which only looks like one
 			f.addresses(snmp.WalkFile, val)
 		}
 		f.index(oid)
@@ -183,6 +184,17 @@ func (f *facts) walk(file string, body []byte) {
 	}
 }
 
+// isNetmask reports whether val is a subnet mask in ipAddrTable's mask column.
+func isNetmask(oid, val string) bool {
+	a, err := netip.ParseAddr(val)
+	if err != nil || !a.Is4() || !strings.HasPrefix(oid, ".1.3.6.1.2.1.4.20.1.3.") {
+		return false
+	}
+	b := a.As4()
+	host := ^binary.BigEndian.Uint32(b[:])
+	return host&(host+1) == 0
+}
+
 // index refuses a real address inside a table index: the IP tables
 // (ipAddrTable, ipNetToMedia) end in an IPv4 address, the bridge forwarding
 // tables in a MAC.
@@ -192,7 +204,7 @@ func (f *facts) index(oid string) {
 	case (strings.HasPrefix(oid, ".1.3.6.1.2.1.4.20.") || strings.HasPrefix(oid, ".1.3.6.1.2.1.4.22.")) && len(p) > 4:
 		f.addresses(snmp.WalkFile, strings.Join(p[len(p)-4:], "."))
 	case (strings.HasPrefix(oid, ".1.3.6.1.2.1.17.4.3.") || strings.HasPrefix(oid, ".1.3.6.1.2.1.17.7.1.2.2.")) && len(p) > 6:
-		if tail := p[len(p)-6:]; tail[0] != "2" || tail[1] != "0" || tail[2] != "0" {
+		if tail := p[len(p)-6:]; strings.Join(tail, ".") != "0.0.0.0.0.0" && (tail[0] != "2" || tail[1] != "0" || tail[2] != "0") {
 			f.add("real MAC in the walk's table index: " + oid)
 		}
 	}

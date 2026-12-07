@@ -260,7 +260,9 @@ func (m *Map) Serial(real string) string {
 
 // defaultLabel matches factory port names, which identify nothing and are
 // kept so fixtures stay realistic ("Port 25", "SFP+ 1", "MGMT").
-var defaultLabel = regexp.MustCompile(`^(?i:port ?\d+|sfp\+? ?\d+|sfp28 ?\d+|qsfp\S* ?\d+|mgmt|eth\d+|ether\d+|sfp-sfpplus\d+|lan ?\d*|wan ?\d*)$`)
+var defaultLabel = regexp.MustCompile(`^(?i:port ?\d+|sfp\+? ?\d+|sfp28 ?\d+|qsfp\S* ?\d+|mgmt|eth\d+|ether\d+|sfp-sfpplus\d+|lan ?\d*|wan ?\d*|` +
+	// Junos, with or without a logical unit.
+	`(?:(?:ge|xe|et)-\d+/\d+/\d+|ae\d+|me0|vme|bme0|lo0|vlan|lsi|dsc|tap|gre|ipip|pime|pimd|mtun)(?:\.\d+)?)$`)
 
 // Label maps a user port label ("label-01"); factory names are kept.
 func (m *Map) Label(real string) string {

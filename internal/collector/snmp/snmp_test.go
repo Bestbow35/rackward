@@ -238,3 +238,16 @@ func TestConfig(t *testing.T) {
 		t.Error("unknown auth protocol must fail")
 	}
 }
+
+// The local chassis ID and its subtype are scalars: a MAC chassis ID there must
+// be mapped as a MAC, not taken for a name.
+func TestScrubLocalChassisMAC(t *testing.T) {
+	w := Walk{
+		lldpLocChassisIDSubtype: {Type: 'i', Int: 4},
+		lldpLocChassisID:        {Type: 'x', Bytes: []byte{0x02, 0, 0, 0, 0xfe, 0x01}},
+	}
+	got := Scrub(w, fakeMapper{})[lldpLocChassisID]
+	if got.Type != 'x' || len(got.Bytes) != 6 || string(got.Bytes) == string(w[lldpLocChassisID].Bytes) {
+		t.Errorf("local chassis ID not mapped as a MAC: %c %x", got.Type, got.Bytes)
+	}
+}
