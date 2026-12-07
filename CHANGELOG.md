@@ -16,6 +16,21 @@ source carries; set it to the new number with the release's section.
   it was reloaded by hand. It now notices the new version when it reconnects and reloads. If something you typed isn't
   saved yet, it asks first with a *Reload* bar instead. A tab opened before this release still needs one manual refresh.
   Decision 0061.
+- **One way to arrange Wi-Fi devices on the map.** Line up and Wi-Fi groups now work as one. Pick exactly one access
+  point's Wi-Fi devices, from *Arrange Wi-Fi devices* on its panel or by hand, and *Line up* makes them its Wi-Fi group;
+  the *Save as … layout* checkbox is gone, and *Remove Wi-Fi group* is in the bar. A Wi-Fi device's panel says how it's
+  placed, and one placed by hand has *Put back under …* to follow its access point again.
+- **Select leaves Wi-Fi groups alone.** Select is for the map's main devices: picking one device of a Wi-Fi group picks
+  the whole group (and un-picking one un-picks it), Line up skips group devices, and they can't be dragged out of their
+  group. A group changes only in its editor (*Edit Wi-Fi group*, or that group picked on its own), and one device is taken
+  out with *Take out of …'s Wi-Fi group* on its panel. Devices an earlier Line up had quietly pulled out of a group are
+  listed as taken out, with *Add back*.
+- **Put a Wi-Fi group where you want it.** While arranging, *Above · Below · Left · Right* in the bar puts the group on
+  that side of its access point, and it stays on that side as you change rows or columns. Or drag the group's frame by
+  its edge or its name to put it anywhere. Dragging the access point no longer closes the bar, and a click anywhere
+  else on the map finishes arranging, as *Done* does.
+- **Escape leaves Select mode on the map** again after a device had been clicked; it used to pick that device instead.
+  Decision 0062.
 
 ## v1.5.1 — 2026-12-06
 

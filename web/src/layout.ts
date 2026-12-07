@@ -353,6 +353,112 @@ function gridFrom(sorted: { id: string; w: number; h: number }[], grid: Grid, { 
   return out;
 }
 
+/** Which side of its access point a Wi-Fi group sits on (decision 0062). */
+export type Side = "below" | "above" | "left" | "right";
+/** How far a Wi-Fi group stands off its access point when put on a side. */
+export const SIDE_GAP = 50;
+type Rect = { x: number; y: number; w: number; h: number };
+
+/** Where a block of `size` goes on `side` of `ap`: centred on that side, `gap` away. */
+export function sideCorner(side: Side, ap: Rect, size: { w: number; h: number }, gap = SIDE_GAP): Point {
+  const cx = ap.x + ap.w / 2 - size.w / 2;
+  const cy = ap.y + ap.h / 2 - size.h / 2;
+  switch (side) {
+    case "above":
+      return { x: cx, y: ap.y - gap - size.h };
+    case "left":
+      return { x: ap.x - gap - size.w, y: cy };
+    case "right":
+      return { x: ap.x + ap.w + gap, y: cy };
+    default:
+      return { x: cx, y: ap.y + ap.h + gap };
+  }
+}
+
+/** Which side of `ap` a block is on: the way its centre lies furthest, measured in the gap between them. */
+export function sideOf(ap: Rect, block: Rect): Side {
+  const dx = block.x + block.w / 2 - (ap.x + ap.w / 2);
+  const dy = block.y + block.h / 2 - (ap.y + ap.h / 2);
+  // Past the access point's own half and the block's: how far apart they are each way.
+  const gx = Math.abs(dx) - (ap.w + block.w) / 2;
+  const gy = Math.abs(dy) - (ap.h + block.h) / 2;
+  if (gx > gy) return dx < 0 ? "left" : "right";
+  return dy < 0 ? "above" : "below";
+}
+
+/**
+ * Where a block that was `was` and is now `size` (its settings changed) goes so it stays on the same side of its
+ * access point: the middle of the edge that faces it stays put. Below: the top's middle; above: the bottom's;
+ * left: the right edge's; right: the left edge's.
+ */
+export function keepSide(side: Side, was: Rect, size: { w: number; h: number }): Point {
+  const cx = was.x + was.w / 2 - size.w / 2;
+  const cy = was.y + was.h / 2 - size.h / 2;
+  switch (side) {
+    case "above":
+      return { x: cx, y: was.y + was.h - size.h };
+    case "left":
+      return { x: was.x + was.w - size.w, y: cy };
+    case "right":
+      return { x: was.x, y: cy };
+    default:
+      return { x: cx, y: was.y };
+  }
+}
+
+/**
+ * The access point whose Wi-Fi devices are exactly the picked ones (decision 0062), or null. Picked that way,
+ * however they were picked, Line up arranges that access point's Wi-Fi group. `apOf` is each Wi-Fi device's
+ * access point (devices shown for their Wi-Fi alone); `ofAP` the ones on an access point that a Wi-Fi group
+ * sets out (not taken out of it).
+ */
+export function wholeWiFiOf(picked: string[], apOf: Map<string, string>, ofAP: (ap: string) => string[]): string | null {
+  const ap = apOf.get(picked[0] ?? "");
+  if (!ap || picked.some((id) => apOf.get(id) !== ap)) return null;
+  const all = ofAP(ap);
+  return all.length === picked.length && all.every((id) => picked.includes(id)) ? ap : null;
+}
+
+/** ids by the access point `apOf` gives each, in the order given; those without one are left out. */
+function byAP(ids: string[], apOf: Map<string, string>): { ap: string; ids: string[] }[] {
+  const out = new Map<string, string[]>();
+  for (const id of ids) {
+    const ap = apOf.get(id);
+    if (ap) out.set(ap, [...(out.get(ap) ?? []), id]);
+  }
+  return [...out].map(([ap, ids]) => ({ ap, ids }));
+}
+
+/**
+ * The picks in Select mode with every Wi-Fi group whole (decision 0062): Select works on the map's main devices
+ * and never splits a Wi-Fi group, so picking one of its devices picks them all, and dropping one drops them all.
+ * `before` and `after` are the picks before and after a change; `members` is each group device's access point.
+ */
+export function wholeGroups(before: ReadonlySet<string>, after: ReadonlySet<string>, members: Map<string, string>): Set<string> {
+  const out = new Set(after);
+  for (const { ids } of byAP([...members.keys()], members)) {
+    const added = ids.some((id) => after.has(id) && !before.has(id));
+    const dropped = ids.some((id) => before.has(id) && !after.has(id));
+    if (dropped) ids.forEach((id) => out.delete(id));
+    else if (added) ids.forEach((id) => out.add(id));
+  }
+  return out;
+}
+
+/**
+ * Wi-Fi devices with a place of their own on an access point with a Wi-Fi group that aren't listed as taken
+ * out of it (decision 0062). A place of its own keeps a device out of the grid, so it is out: these are
+ * recorded as such, for its panel to say so and offer Add back. Before 0062 a Line up of a group's devices
+ * left them like this. `pinned` are the Wi-Fi devices with a saved place on the access point they're on now.
+ */
+export function strayMembers(pinned: { id: string; ap: string }[], groups: { ap_id: string; out: string[] }[]): { ap: string; ids: string[] }[] {
+  const out = new Map(groups.map((c) => [c.ap_id, new Set(c.out)]));
+  return byAP(
+    pinned.filter((p) => out.has(p.ap) && !out.get(p.ap)!.has(p.id)).map((p) => p.id),
+    new Map(pinned.map((p) => [p.id, p.ap])),
+  );
+}
+
 /** What the map was holding when devices were let go (Select mode or a single drag). */
 export interface Drop {
   /** Every device dragged by the reader, where it landed. */

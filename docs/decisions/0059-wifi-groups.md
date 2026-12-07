@@ -2,6 +2,7 @@
 Status: accepted
 Date: 2026-12-05
 Amends: 0045 (Wi-Fi devices under their access point), 0053 (Line up), 0054 (Wi-Fi devices follow their access point)
+*(Amended by 0062: Line up and Wi-Fi groups work as one.)*
 
 ## Context
 Line up (0053) sets picked devices out in a grid, and saves each device's place, which pins it. That suits cabled

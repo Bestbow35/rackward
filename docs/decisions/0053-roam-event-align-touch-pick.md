@@ -2,6 +2,7 @@
 Status: accepted
 Date: 2026-12-04
 Amends: 0038 (Wi-Fi was "no events"), 0052 (what it left open)
+*(Amended by 0062: Line up and Wi-Fi groups work as one.)*
 
 ## Context
 Decision 0052 left five things open. The first four are small changes; the fifth is a gap in how the web app is checked.

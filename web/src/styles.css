@@ -1974,20 +1974,6 @@ a.linklike:hover {
 .map-hint {
   margin-top: 2px;
 }
-/* an access point's Wi-Fi group being set (decision 0059) */
-.map-save {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.map-save input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--accent);
-}
 .sp-note {
   margin: -8px 0 12px;
 }
@@ -10661,4 +10647,52 @@ button.map-start {
   font-weight: 600;
   color: var(--accent);
   white-space: nowrap;
+}
+/* The Wi-Fi group being arranged: grabbed by its edges or its name to put it anywhere (decision 0062). */
+.wifi-frame.grab .wifi-frame-label {
+  pointer-events: auto;
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.wifi-frame-edge {
+  position: absolute;
+  pointer-events: auto;
+  cursor: grab;
+}
+.wifi-frame-edge.e-t,
+.wifi-frame-edge.e-b {
+  left: -6px;
+  right: -6px;
+  height: 12px;
+}
+.wifi-frame-edge.e-t {
+  top: -6px;
+}
+.wifi-frame-edge.e-b {
+  bottom: -6px;
+}
+.wifi-frame-edge.e-l,
+.wifi-frame-edge.e-r {
+  top: -6px;
+  bottom: -6px;
+  width: 12px;
+}
+.wifi-frame-edge.e-l {
+  left: -6px;
+}
+.wifi-frame-edge.e-r {
+  right: -6px;
+}
+.wifi-frame.grab:hover {
+  border-style: solid;
+}
+.wifi-frame.moving,
+.wifi-frame.moving .wifi-frame-label,
+.wifi-frame.moving .wifi-frame-edge {
+  cursor: grabbing;
 }

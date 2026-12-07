@@ -95,7 +95,27 @@ function OnThisAP({ clients, onMap, onSelect }: { clients: WirelessLink[]; onMap
   );
 }
 
-export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, arrange, arranged, group }: {
+/**
+ * Where a Wi-Fi device is placed on the map (decision 0062): in its access point's Wi-Fi group, taken out of it,
+ * placed by hand, or under its access point as the map places it. onBack: Add back to the Wi-Fi group (out), or
+ * Put back under the access point (placed by hand).
+ */
+export interface WiFiPlace {
+  apName: string;
+  place: "group" | "out" | "hand" | "auto";
+  onBack?: () => void;
+  /** In the group: take it out (the one way to split a group outside editing it). */
+  onTakeOut?: () => void;
+}
+
+const placeText: Record<WiFiPlace["place"], (ap: string) => string> = {
+  group: (ap) => `Part of ${ap}'s Wi-Fi group.`,
+  out: (ap) => `Taken out of ${ap}'s Wi-Fi group: it stays where it was put.`,
+  hand: (ap) => `Placed by hand: it stays there while it's on ${ap}.`,
+  auto: (ap) => `Placed under ${ap}: it follows when it moves to another access point.`,
+};
+
+export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, arrange, arranged, wifiPlace }: {
   id: string;
   version: number;
   nodes: TopoNode[];
@@ -103,11 +123,11 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   onSelect: (id: string) => void;
   onChanged: () => void; // a manual change: reload the map
   onBmcSet?: (set: { ctl: string; host?: string }) => void; // a controller was given a host
-  // An access point on the map: set out its Wi-Fi devices, and save that as its Wi-Fi group layout (decision 0059).
+  // An access point on the map: set out its Wi-Fi devices as its Wi-Fi group (decisions 0059, 0062).
   arrange?: () => void;
   arranged?: boolean; // it has a Wi-Fi group
-  // A Wi-Fi device on an access point with a Wi-Fi group: in it, or taken out (and how to add it back).
-  group?: { apName: string; out: boolean; onAddBack: () => void };
+  // A Wi-Fi device on the map: how it is placed, and how to put it back (decision 0062).
+  wifiPlace?: WiFiPlace;
 }) {
   const [d, setD] = useState<DeviceDetail | null>(null);
   const [ports, setPorts] = useState<Ports | null>(null);
@@ -234,17 +254,27 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
         </a>
         {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
         {arrange && (
-          <button onClick={arrange} title={arranged ? "Change how its Wi-Fi group is set out" : "Set out its Wi-Fi devices in a grid, and save it as its Wi-Fi group layout"}>
-            {arranged ? "Edit Wi-Fi group layout" : "Arrange Wi-Fi devices"}
+          <button onClick={arrange} title={arranged ? "Change how its Wi-Fi group is set out" : "Set out its Wi-Fi devices in a grid by name, kept as its Wi-Fi group"}>
+            {arranged ? "Edit Wi-Fi group" : "Arrange Wi-Fi devices"}
           </button>
         )}
-        {group?.out && (
-          <button onClick={group.onAddBack} title={`Set it out in ${group.apName}'s Wi-Fi group again`}>
-            Add back to {group.apName}'s Wi-Fi group
+        {wifiPlace?.onBack && wifiPlace.place === "out" && (
+          <button onClick={wifiPlace.onBack} title={`Set it out in ${wifiPlace.apName}'s Wi-Fi group again`}>
+            Add back to {wifiPlace.apName}'s Wi-Fi group
+          </button>
+        )}
+        {wifiPlace?.onTakeOut && (
+          <button onClick={wifiPlace.onTakeOut} title={`It is placed apart from the group and can then be moved on its own; Add back puts it in again`}>
+            Take out of {wifiPlace.apName}'s Wi-Fi group
+          </button>
+        )}
+        {wifiPlace?.onBack && wifiPlace.place === "hand" && (
+          <button onClick={wifiPlace.onBack} title={`Forget where it was put: it is placed under ${wifiPlace.apName} again and follows it`}>
+            Put back under {wifiPlace.apName}
           </button>
         )}
       </div>
-      {group && !group.out && <p className="muted small sp-note">Part of {group.apName}'s Wi-Fi group.</p>}
+      {wifiPlace && <p className="muted small sp-note">{placeText[wifiPlace.place](wifiPlace.apName)}</p>}
 
       <BmcCard
         d={d}

@@ -1,7 +1,25 @@
 import { describe, expect, it } from "vitest";
 
 import type { TopoNode } from "./api";
-import { dropRules, groupPositions, groupSize, gridPositions, nearestFree, NODE_H, NODE_W, placeNew, treeLayout, type Drop, type Join } from "./layout";
+import {
+  dropRules,
+  groupPositions,
+  groupSize,
+  gridPositions,
+  keepSide,
+  nearestFree,
+  NODE_H,
+  NODE_W,
+  placeNew,
+  sideCorner,
+  sideOf,
+  strayMembers,
+  treeLayout,
+  wholeGroups,
+  wholeWiFiOf,
+  type Drop,
+  type Join,
+} from "./layout";
 
 const node = (id: string, kind: string): TopoNode => ({ id, kind, name: id }) as TopoNode;
 const join = (a: string, b: string): Join => ({ a: { device_id: a }, b: { device_id: b } });
@@ -280,5 +298,120 @@ describe("dropRules", () => {
     d.groups.delete("ap1");
     d.dragged.set("phone-a", p(9, 9));
     expect(dropRules(d)).toEqual({ saves: new Map(), moved: [], takeOut: [] });
+  });
+});
+
+describe("wholeWiFiOf", () => {
+  // ap1 has phone-a, phone-b and tablet (taken out of its group); ap2 has tv.
+  const apOf = new Map([
+    ["phone-a", "ap1"],
+    ["phone-b", "ap1"],
+    ["tablet", "ap1"],
+    ["tv", "ap2"],
+  ]);
+  const ofAP = (ap: string) => (ap === "ap1" ? ["phone-a", "phone-b"] : ap === "ap2" ? ["tv"] : []);
+
+  it("is the access point when every one of its Wi-Fi devices is picked, in any order", () => {
+    expect(wholeWiFiOf(["phone-b", "phone-a"], apOf, ofAP)).toBe("ap1");
+    expect(wholeWiFiOf(["tv"], apOf, ofAP)).toBe("ap2");
+  });
+
+  it("is none for some of them, one taken out besides, another access point's, a cabled device, or nothing", () => {
+    expect(wholeWiFiOf(["phone-a"], apOf, ofAP)).toBeNull();
+    expect(wholeWiFiOf(["phone-a", "phone-b", "tablet"], apOf, ofAP)).toBeNull();
+    expect(wholeWiFiOf(["phone-a", "phone-b", "tv"], apOf, ofAP)).toBeNull();
+    expect(wholeWiFiOf(["phone-a", "phone-b", "cam"], apOf, ofAP)).toBeNull();
+    expect(wholeWiFiOf(["cam", "phone-a", "phone-b"], apOf, ofAP)).toBeNull();
+    expect(wholeWiFiOf([], apOf, ofAP)).toBeNull();
+  });
+});
+
+describe("wholeGroups", () => {
+  // ap1's Wi-Fi group is phone-a, phone-b and tv; ap2's is laptop alone. sw and nas are cabled.
+  const members = new Map([
+    ["phone-a", "ap1"],
+    ["phone-b", "ap1"],
+    ["tv", "ap1"],
+    ["laptop", "ap2"],
+  ]);
+  const set = (...ids: string[]) => new Set(ids);
+
+  it("picking one device of a Wi-Fi group picks the whole group", () => {
+    expect(wholeGroups(set("sw"), set("sw", "phone-b"), members)).toEqual(set("sw", "phone-a", "phone-b", "tv"));
+    expect(wholeGroups(set(), set("laptop"), members)).toEqual(set("laptop"));
+  });
+
+  it("a box over part of a group picks the whole group", () => {
+    expect(wholeGroups(set(), set("nas", "tv", "phone-a"), members)).toEqual(set("nas", "tv", "phone-a", "phone-b"));
+  });
+
+  it("dropping one device of a picked group drops the whole group, and nothing else", () => {
+    expect(wholeGroups(set("sw", "phone-a", "phone-b", "tv"), set("sw", "phone-a", "tv"), members)).toEqual(set("sw"));
+  });
+
+  it("leaves picks without Wi-Fi group devices as they are", () => {
+    expect(wholeGroups(set("sw"), set("sw", "nas"), members)).toEqual(set("sw", "nas"));
+    expect(wholeGroups(set("sw", "nas"), set("nas"), members)).toEqual(set("nas"));
+  });
+
+  it("each group on its own: dropping one doesn't touch another that is picked", () => {
+    expect(wholeGroups(set("phone-a", "phone-b", "tv", "laptop"), set("phone-a", "phone-b", "laptop"), members)).toEqual(set("laptop"));
+  });
+});
+
+describe("strayMembers", () => {
+  const groups = [
+    { ap_id: "ap1", out: ["tablet"] },
+    { ap_id: "ap2", out: [] },
+  ];
+
+  it("lists devices with a place of their own on an access point with a Wi-Fi group that aren't taken out", () => {
+    const pinned = [
+      { id: "phone-a", ap: "ap1" }, // lined up before 0062: out of the grid, not listed
+      { id: "tablet", ap: "ap1" }, // taken out properly
+      { id: "tv", ap: "ap2" },
+      { id: "laptop", ap: "ap3" }, // no Wi-Fi group on ap3: an ordinary placed device
+    ];
+    expect(strayMembers(pinned, groups)).toEqual([
+      { ap: "ap1", ids: ["phone-a"] },
+      { ap: "ap2", ids: ["tv"] },
+    ]);
+  });
+
+  it("is nothing when every placed device is accounted for", () => {
+    expect(strayMembers([{ id: "tablet", ap: "ap1" }], groups)).toEqual([]);
+    expect(strayMembers([], groups)).toEqual([]);
+  });
+});
+
+describe("sides of an access point", () => {
+  const ap = { x: 0, y: 0, w: 200, h: 80 };
+  const size = { w: 400, h: 100 };
+
+  it("puts a block centred on each side, the gap away", () => {
+    expect(sideCorner("below", ap, size)).toEqual({ x: -100, y: 130 });
+    expect(sideCorner("above", ap, size)).toEqual({ x: -100, y: -150 });
+    expect(sideCorner("left", ap, size)).toEqual({ x: -450, y: -10 });
+    expect(sideCorner("right", ap, size)).toEqual({ x: 250, y: -10 });
+  });
+
+  it("tells each of those sides back", () => {
+    for (const side of ["below", "above", "left", "right"] as const) {
+      expect(sideOf(ap, { ...sideCorner(side, ap, size), ...size })).toBe(side);
+    }
+  });
+
+  it("goes by the gap, not the centres: a wide block just under the access point is below it", () => {
+    expect(sideOf(ap, { x: 150, y: 90, w: 900, h: 40 })).toBe("below");
+    expect(sideOf(ap, { x: -700, y: -60, w: 400, h: 300 })).toBe("left");
+  });
+
+  it("keeps the edge facing the access point where it was as the block changes size", () => {
+    const was = { x: -100, y: 130, w: 400, h: 100 };
+    const now = { w: 200, h: 300 };
+    expect(keepSide("below", was, now)).toEqual({ x: 0, y: 130 }); // top's middle stays
+    expect(keepSide("above", was, now)).toEqual({ x: 0, y: -70 }); // bottom stays at 230
+    expect(keepSide("left", was, now)).toEqual({ x: 100, y: 30 }); // right edge stays at 300
+    expect(keepSide("right", was, now)).toEqual({ x: -100, y: 30 }); // left edge stays at -100
   });
 });

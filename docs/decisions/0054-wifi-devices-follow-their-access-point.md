@@ -2,6 +2,7 @@
 Status: accepted
 Date: 2026-12-04
 Amends: 0038 (a dragged Wi-Fi device "stays where it was put")
+*(Amended by 0062: Line up and Wi-Fi groups work as one.)*
 
 ## Context
 The map shows a Wi-Fi device under its access point, placed automatically (`placeOnAir`) and never saved, so it follows the
