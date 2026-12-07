@@ -65,12 +65,13 @@ func TestFloorPlanDoneWhen(t *testing.T) {
 		byJack[tr.Jack] = tr
 	}
 	want := map[string]struct{ port, peer string }{
-		"hall ceiling":    {"Port 1", "ap-hall-01"},
-		"office ceiling":  {"Port 2", "ap-office-01"},
-		"office desk / 1": {"Port 5", "sw-desk-01"},
+		"hall ceiling":    {"Port 18", "ap-hall-01"},
+		"office ceiling":  {"Port 20", "ap-office-01"},
+		"office desk / 1": {"Port 13", "sw-desk-01"},
 		"hall 1":          {"Port 12", "Office printer"},
-		"front door":      {"Port 17", "cam-door-01"},
-		"living tv / 1":   {"Port 20", ""}, // two clients behind an unmanaged switch: no link
+		"front door":      {"Port 1", "cam-door-01"},
+		"living tv / 1":   {"Port 7", ""}, // two clients behind an unmanaged switch: no link
+		"living room":     {"Port 17", "sw-access-01"},
 	}
 	for jack, w := range want {
 		tr, ok := byJack[jack]
@@ -109,8 +110,8 @@ func TestFloorPlanDoneWhen(t *testing.T) {
 			core = d.ID
 		}
 	}
-	if refs := at[core+"/Port 17"]; len(refs) != 1 || refs[0].Jack != "front door" {
-		t.Errorf("jacks at Port 17 = %+v", refs)
+	if refs := at[core+"/Port 1"]; len(refs) != 1 || refs[0].Jack != "front door" {
+		t.Errorf("jacks at Port 1 = %+v", refs)
 	}
 	// The rack shows where the runs go.
 	exits := 0
@@ -122,16 +123,16 @@ func TestFloorPlanDoneWhen(t *testing.T) {
 			}
 		}
 	}
-	if exits != 6 {
-		t.Errorf("in-wall runs = %d, want 6", exits)
+	if exits != 7 {
+		t.Errorf("in-wall runs = %d, want 7", exits)
 	}
 
 	covs := floorplan.Coverages(in)
-	if len(covs) != 1 || len(covs[0].APs) != 2 {
+	if len(covs) != 1 || len(covs[0].APs) != 3 {
 		t.Fatalf("coverage = %+v", covs)
 	}
 	for _, a := range covs[0].APs {
-		if len(a.Radios) != 2 || len(a.Clients) == 0 || !a.Up {
+		if len(a.Radios) != 3 || len(a.Clients) == 0 || !a.Up {
 			t.Errorf("AP %s: radios %d clients %d up %v", a.Name, len(a.Radios), len(a.Clients), a.Up)
 		}
 		for _, r := range a.Radios {
@@ -145,7 +146,7 @@ func TestFloorPlanDoneWhen(t *testing.T) {
 			t.Errorf("fit %+v", f)
 		}
 	}
-	if len(covs[0].Clients) != 3 {
+	if len(covs[0].Clients) != 4 { // one per band at least, so every band's fit is measured
 		t.Errorf("placed wireless clients = %+v", covs[0].Clients)
 	}
 }

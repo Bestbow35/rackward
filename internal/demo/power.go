@@ -55,15 +55,15 @@ func buildPower(l *Lab) func(s *collector.Snapshot, st state, _ bool) {
 		s.Devices = append(s.Devices, model.Device{Key: "ups/ups-01", Kind: model.KindOther, Name: "ups-01",
 			Vendor: "American Power Conversion", Model: "Smart-UPS 1500", Serial: "DEMO00000030", OSVersion: "UPS 15.5", Status: up})
 		u := model.PowerInfo{DeviceKey: "ups/ups-01", Kind: model.PowerUPS, Name: "ups-01", Vendor: "American Power Conversion",
-			Model: "Smart-UPS 1500", Via: "NUT on 10.10.0.10:3493", RatedW: model.F(1000), LoadPct: model.F(27),
-			ChargePct: model.F(100), RuntimeS: model.F(2280), LowRuntimeS: model.F(120), VoltsIn: model.F(230), VoltsOut: model.F(230),
+			Model: "Smart-UPS 1500", Via: "NUT on 10.10.0.10:3493", RatedW: model.F(1000), LoadPct: model.F(46),
+			ChargePct: model.F(100), RuntimeS: model.F(1260), LowRuntimeS: model.F(120), VoltsIn: model.F(230), VoltsOut: model.F(230),
 			TempC: model.F(28), State: model.UPSOnline, Flags: []string{"OL"}, TestResult: "passed",
 			Clients: []string{"10.10.0.10", "10.10.0.20"}}
 		if cut {
 			u.State, u.Flags, u.VoltsIn = model.UPSOnBattery, []string{"OB", "DISCHRG"}, model.F(0)
 			u.OnBatteryS = model.F(into.Seconds())
 			u.ChargePct = model.F(max(8, 100-into.Seconds()*1.4))
-			u.RuntimeS = model.F(max(60, 2280-into.Seconds()*36))
+			u.RuntimeS = model.F(max(60, 1260-into.Seconds()*20))
 		}
 		if low {
 			u.LowBattery, u.Flags = true, append(u.Flags, "LB")
@@ -78,9 +78,9 @@ func buildPower(l *Lab) func(s *collector.Snapshot, st state, _ bool) {
 			Model: "AP8853", Serial: "DEMO00000031", MgmtIP: "10.10.0.30", MACs: []string{devMAC(31)}, Status: up})
 		on, off := true, false
 		s.Power = append(s.Power, model.PowerInfo{DeviceKey: "pdu", Kind: model.PowerPDU, Name: "pdu", Vendor: "APC", Model: "AP8853",
-			Via: "SNMP (APC rPDU2)", Watts: model.F(208), EnergyKWh: model.F(1834.2), Outlets: []model.Outlet{
-				{ID: "1", Name: "pve-01", On: &on, Watts: model.F(131)},
-				{ID: "2", Name: "nas-01", On: &on, Watts: model.F(77)},
+			Via: "SNMP (APC rPDU2)", Watts: model.F(400), EnergyKWh: model.F(3521.7), Outlets: []model.Outlet{
+				{ID: "1", Name: "pve-01", On: &on, Watts: model.F(214)},
+				{ID: "2", Name: "nas-01", On: &on, Watts: model.F(186)},
 				{ID: "3", Name: "spare", On: &off, Watts: model.F(0)}}})
 
 		// The plug under the desk switch (Shelly-like): off while the switch has no power.
@@ -94,19 +94,23 @@ func buildPower(l *Lab) func(s *collector.Snapshot, st state, _ bool) {
 			Model: "SNPL-00116US", Via: "Shelly Gen2", Watts: model.F(plugW), On: &plugOn, EnergyKWh: model.F(61.4)})
 
 		// pve-01's management controller (Redfish-like), merged with pve-01 by serial.
-		s.Devices = append(s.Devices, model.Device{Key: "system/1", Kind: model.KindServer, Vendor: "Supermicro",
-			Model: "SYS-E300-9D", Serial: "DEMO00000006", MACs: []string{portMAC(nPVE, 1)}, Status: up})
+		s.Devices = append(s.Devices, model.Device{Key: "system/1", Kind: model.KindServer, Vendor: "HPE",
+			Model: "ProLiant DL360 Gen10", Serial: "DEMO00000006", MACs: []string{portMAC(nPVE, 1)}, Status: up})
 		s.Power = append(s.Power, model.PowerInfo{DeviceKey: "system/1", Kind: model.PowerServer, Name: "1", Via: "Redfish",
-			Watts: model.F(126), TempC: model.F(24)})
+			Watts: model.F(214), TempC: model.F(24)})
 		sensor := func(name string, st model.HealthStatus, t *float64, d map[string]any) model.Health {
 			return model.Health{DeviceKey: "system/1", Kind: model.HealthSensor, Name: name, Status: st, TempC: t, Detail: d}
 		}
 		s.Health = append(s.Health,
 			sensor("System Inlet Temp", model.HealthOK, model.F(24), map[string]any{"type": "temperature", "inlet": true}),
-			sensor("CPU Temp", model.HealthOK, model.F(57), map[string]any{"type": "temperature"}),
-			sensor("FAN1", model.HealthOK, nil, map[string]any{"type": "fan", "reading": 4200.0, "unit": "RPM"}),
+			sensor("CPU 1", model.HealthOK, model.F(52), map[string]any{"type": "temperature"}),
+			sensor("CPU 2", model.HealthOK, model.F(55), map[string]any{"type": "temperature"}),
+			sensor("Fan 1", model.HealthOK, nil, map[string]any{"type": "fan", "reading": 23.0, "unit": "Percent"}),
+			sensor("Fan 2", model.HealthOK, nil, map[string]any{"type": "fan", "reading": 23.0, "unit": "Percent"}),
 			model.Health{DeviceKey: "system/1", Kind: model.HealthPSU, Name: "PSU1", Status: model.HealthOK,
-				Detail: map[string]any{"input_w": 126.0, "capacity_w": 400.0}})
+				Detail: map[string]any{"input_w": 108.0, "capacity_w": 800.0}},
+			model.Health{DeviceKey: "system/1", Kind: model.HealthPSU, Name: "PSU2", Status: model.HealthOK,
+				Detail: map[string]any{"input_w": 106.0, "capacity_w": 800.0}})
 		s.HealthRead = append(s.HealthRead, "system/1")
 	}
 }

@@ -48,7 +48,7 @@ If the lab is down because of a power cut, start with [[Power cut: bringing the 
 	{"gw-01", "runbook", "Restore the router", `1. Factory-reset it and connect a laptop to port 2.
 2. Restore the last config backup (Monitoring › Configs keeps a masked copy: put the secrets back from the password manager).
 3. Re-create the port forwards listed on the Exposure page.`, 0, 0},
-	{"sw-core-01", "note", "Uplinks", "Port 1 goes to gw-01, ports 9–10 are the bond to sw-agg-01. Spare SFP+ modules are in the drawer under the rack. Cabling rules for new devices: [[Rack move checklist]] (not written yet).", 0, 0},
+	{"sw-core-01", "note", "Uplinks", "Port 26 goes to gw-01, Port 25 to sw-agg-01 (10G), Port 17 to sw-access-01 in the living room. Spare SFP+ modules are in the drawer under the rack. Cabling rules for new devices: [[Rack move checklist]] (not written yet).", 0, 0},
 	{"pve-01", "runbook", "Boot pve-01 after a failure", `1. Check the controller (BMC) shows no hardware fault.
 2. Power on; the host starts its guests in their own order (see *Boot order*).
 3. If a guest won't start, look at its task log in the Proxmox UI.
@@ -65,7 +65,7 @@ Part of [[Power cut: bringing the lab back]]; the disks are looked after in [[Re
 var Credentials = map[string]string{
 	"gw-01":      "Password manager › Lab › gw-01 admin",
 	"sw-core-01": "Password manager › Lab › switches",
-	"pve-01":     "Password manager › Lab › pve-01 root (and the iDRAC entry)",
+	"pve-01":     "Password manager › Lab › pve-01 root (and the iLO entry)",
 	"nas-01":     "Password manager › Lab › nas-01 admin",
 	"ups-01":     "Sticker inside the UPS's front cover",
 }

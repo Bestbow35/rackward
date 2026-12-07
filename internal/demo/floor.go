@@ -42,12 +42,13 @@ type demoJack struct {
 
 // DemoJacks are the floor's wall jacks.
 var DemoJacks = []demoJack{
-	{"hall ceiling", 10.2, 5.75, []int{1}},
-	{"office ceiling", 3.4, 7.8, []int{2}},
-	{"office desk", 0.35, 9.4, []int{5, 0}},
+	{"hall ceiling", 10.2, 5.75, []int{18}},
+	{"office ceiling", 3.4, 7.8, []int{20}},
+	{"office desk", 0.35, 9.4, []int{13, 0}},
 	{"hall 1", 15.6, 5.4, []int{12}},
-	{"front door", 0.35, 6.1, []int{17}},
-	{"living tv", 4.2, 0.35, []int{20, 0}},
+	{"front door", 0.35, 6.1, []int{1}},
+	{"living tv", 4.2, 0.35, []int{7, 0}},
+	{"living room", 8.65, 0.6, []int{17}},
 	{"bedroom 1", 15.6, 9.6, []int{0}},
 }
 
@@ -59,6 +60,8 @@ var demoPlaced = []struct {
 	{"ap-hall-01", 8.5, 5.75}, {"ap-office-01", 2.2, 7.8}, {"sw-desk-01", 1.6, 9.1}, {"desktop-01", 3.4, 9.3},
 	{"Office printer", 13.8, 5.9}, {"cam-door-01", 1.8, 5.6}, {"tv-lounge", 2.6, 1.2}, {"console-01", 6, 1.2},
 	{"thermostat-01", 4.5, 4.7}, {"speaker-kitchen", 14, 2}, {"tv-bedroom", 14.5, 8.5},
+	{"ap-lounge-01", 5.5, 2.4}, {"sw-access-01", 7.8, 0.6}, {"htpc-01", 3.4, 0.8}, {"speaker-living", 1.2, 3.8},
+	{"ws-01", 1.2, 9.3}, {"laptop-02", 2.4, 2.6}, {"cam-drive-01", 0.3, 0.4}, {"cam-garden-01", 15.7, 0.4}, {"cam-back-01", 15.7, 9.6},
 }
 
 func demoDrawing() store.Drawing {
@@ -128,8 +131,14 @@ func SeedFloor(ctx context.Context, st FloorStore) error {
 	if _, err := mount("switch", "sw-agg-01", "", "", "", 0, 7, 1); err != nil {
 		return fmt.Errorf("rack agg: %w", err)
 	}
-	colors := map[int]string{1: "blue", 2: "blue", 5: "green", 12: "yellow", 17: "red", 20: "green"}
-	for _, n := range []int{1, 2, 5, 12, 17, 20} {
+	if _, err := mount("server", "pve-01", "", "", "", 0, 4, 2); err != nil {
+		return fmt.Errorf("rack pve: %w", err)
+	}
+	if _, err := mount("storage", "nas-01", "", "", "", 0, 1, 2); err != nil {
+		return fmt.Errorf("rack nas: %w", err)
+	}
+	colors := map[int]string{1: "red", 7: "green", 12: "yellow", 13: "green", 17: "blue", 18: "blue", 20: "blue"}
+	for _, n := range []int{1, 7, 12, 13, 17, 18, 20} {
 		if _, err := st.AddRackCable(ctx, store.RackCable{AItem: panel, APort: fmt.Sprint(n), BItem: core,
 			BPort: fmt.Sprintf("Port %d", n), Color: colors[n], Media: "copper"}); err != nil {
 			return fmt.Errorf("rack cable %d: %w", n, err)

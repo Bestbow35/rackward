@@ -81,17 +81,26 @@ func TestTopology(t *testing.T) {
 	}
 	want := []string{
 		"Office printer:? sw-core-01:Port 12 fdb 50", // named by the demo Pi-hole's reservation (M15)
-		"ap-hall-01:Port 1 sw-core-01:Port 1 lldp 100",
-		"ap-office-01:Port 1 sw-core-01:Port 2 lldp 100",
-		"cam-door-01:? sw-core-01:Port 17 fdb 50",
+		"ap-hall-01:Port 1 sw-core-01:Port 18 lldp 100",
+		"ap-lounge-01:Port 1 sw-access-01:Port 2 lldp 100",
+		"ap-office-01:Port 1 sw-core-01:Port 20 lldp 100",
+		"cam-back-01:? sw-core-01:Port 5 fdb 50",
+		"cam-door-01:? sw-core-01:Port 1 fdb 50",
+		"cam-drive-01:? sw-core-01:Port 2 fdb 50",
+		"cam-garden-01:? sw-core-01:Port 3 fdb 50",
 		"desktop-01:? sw-desk-01:Port 3 fdb 50",
-		"gw-01:Port 11 sw-core-01:Port 25 lldp 100",
-		"nas-01:bond0 sw-agg-01:sfp-sfpplus5 lacp 60",
-		"nas-01:bond0 sw-agg-01:sfp-sfpplus6 lacp 60",
-		"pve-01:eno1 sw-agg-01:sfp-sfpplus3 lldp 100",
-		"pve-01:eno2 sw-agg-01:sfp-sfpplus4 lldp 100",
-		"sw-agg-01:sfp-sfpplus1 sw-core-01:Port 26 lldp 100",
-		"sw-core-01:Port 5 sw-desk-01:Port 1 lldp 100",
+		"door-hub-01:? sw-core-01:Port 4 fdb 50",
+		"gw-01:Port 11 sw-core-01:Port 26 lldp 100",
+		"htpc-01:? sw-access-01:Port 5 fdb 50",
+		"nas-01:bond0 sw-agg-01:sfp-sfpplus11 lacp 60",
+		"nas-01:bond0 sw-agg-01:sfp-sfpplus12 lacp 60",
+		"pve-01:eno5 sw-agg-01:sfp-sfpplus14 lldp 100",
+		"pve-01:eno6 sw-agg-01:sfp-sfpplus13 lldp 100",
+		"speaker-living:? sw-access-01:Port 6 fdb 50",
+		"sw-access-01:Port 16 sw-core-01:Port 17 lldp 100",
+		"sw-agg-01:sfp-sfpplus15 ws-01:? fdb 50", // the 10G workstation: only sw-agg-01's MAC table knows it
+		"sw-agg-01:sfp-sfpplus16 sw-core-01:Port 25 lldp 100",
+		"sw-core-01:Port 13 sw-desk-01:Port 1 lldp 100",
 	}
 	if got := linkStr(r); !slices.Equal(got, want) {
 		t.Errorf("links:\n got %q\nwant %q\nnotes %v", got, want, r.Notes)
@@ -108,9 +117,9 @@ func TestTopology(t *testing.T) {
 			}
 		}
 	}
-	// 8 Proxmox guests + 4 containers on monitor-01's Docker (M14), which merges into that LXC, + 3 apps on the NAS.
-	if guests != 15 {
-		t.Errorf("guests: %d, want 15", guests)
+	// 23 Proxmox guests + 4 containers on monitor-01's Docker (M14), which merges into that LXC, + 3 apps on the NAS.
+	if guests != 30 {
+		t.Errorf("guests: %d, want 30", guests)
 	}
 	byID := map[string]string{}
 	for _, d := range r.Devices {
@@ -125,7 +134,7 @@ func TestTopology(t *testing.T) {
 		}
 	}
 	if len(r.Suggestions) != 1 {
-		t.Errorf("want one unmanaged-switch suggestion (sw-core-01 Port 20), got %+v", r.Suggestions)
+		t.Errorf("want one unmanaged-switch suggestion (sw-core-01 Port 7), got %+v", r.Suggestions)
 	}
 }
 
@@ -136,7 +145,7 @@ func TestFaceplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := correlate.Correlate(collect(t, demo.New(nil), false))
-	hinted := map[string]bool{"gw-01": true, "sw-core-01": true, "sw-agg-01": true, "sw-desk-01": true}
+	hinted := map[string]bool{"gw-01": true, "sw-core-01": true, "sw-access-01": true, "sw-agg-01": true, "sw-desk-01": true}
 	for _, d := range r.Devices {
 		if !hinted[d.Name] {
 			continue
@@ -222,8 +231,8 @@ func TestScriptThroughPipeline(t *testing.T) {
 	for _, want := range []string{"wiki-01 · HTTP :8000 down", "build-01", "pool tank degraded", "disk sdc degraded",
 		"sw-desk-01 is down", "10.10.20.31 is used by Office printer and tv-lounge",
 		"Reachable from the internet: TCP 2222 → 10.10.1.22:22 (build-01 ssh)",
-		"Backup failed: backup job backup-nightly on pve-01 · media-01 (ct/103)",
-		"ap-hall-01: UniFi 6.7.31 → 6.7.35",
+		"Backup failed: backup job backup-nightly on pve-01 · media-01 (ct/103) · 1 of 22 guests failed",
+		"ap-hall-01: UniFi 8.0.21 → 8.0.24",
 		"sw-agg-01: RouterOS configuration changed (+1 −1 lines): /interface ethernet",
 		"phone-01 moved from ap-hall-01 to ap-office-01", "phone-01 moved from ap-office-01 to ap-hall-01"} {
 		if !strings.Contains(all, want) {

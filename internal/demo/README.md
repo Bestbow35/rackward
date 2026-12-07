@@ -1,5 +1,9 @@
 # internal/demo — M9 (decision 0018)
-The built-in fake lab behind `rackward serve --demo`. Never imports or copies anything from `lab/`.
+The built-in fake lab behind `rackward serve --demo`. Shaped like a real homelab (decision 0063): a UDM-SE gateway,
+sw-core-01 (USW-Pro-Max-24-PoE), sw-access-01 (USW-Lite-16-PoE, ap-lounge-01 U6-Enterprise on it), sw-desk-01 (Flex Mini),
+ap-hall-01 and ap-office-01 (U7-Lite), sw-agg-01 (CRS317: NAS bond sfp11/12, Proxmox bond sfp13/14, ws-01 on sfp15 seen only
+in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 guests) and nas-01 (R740xd2-class, 12 × 16 TB in
+2 × RAID-Z2). Never imports or copies anything from `lab/`; every name, address, MAC and serial is invented.
 
 - `New(now)` starts a lab; `Collectors()` are collectors of kind `demo` (`demo-unifi`, `demo-mikrotik`,
   `demo-proxmox`, `demo-truenas`, `demo-proxy`, `demo-router` (M13: the gateway's networks, VLANs, forwards; M17: a WireGuard server, UPnP on with one

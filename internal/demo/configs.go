@@ -21,23 +21,25 @@ func aggConfig(renamed bool) string {
 	var b strings.Builder
 	b.WriteString("/system identity\nset name=sw-agg-01\n")
 	b.WriteString("/interface bonding\n")
-	b.WriteString("add mode=802.3ad name=bond-pve slaves=sfp-sfpplus3,sfp-sfpplus4 transmit-hash-policy=layer-3-and-4\n")
-	b.WriteString("add mode=802.3ad name=bond-nas slaves=sfp-sfpplus5,sfp-sfpplus6 transmit-hash-policy=layer-3-and-4\n")
+	b.WriteString("add mode=802.3ad name=bond-pve slaves=sfp-sfpplus13,sfp-sfpplus14 transmit-hash-policy=layer-3-and-4\n")
+	b.WriteString("add mode=802.3ad name=bond-nas slaves=sfp-sfpplus11,sfp-sfpplus12 transmit-hash-policy=layer-3-and-4\n")
 	b.WriteString("/interface ethernet\n")
 	for p := 1; p <= 16; p++ {
 		comment := ""
 		switch p {
-		case 1:
+		case 16:
 			comment = ` comment="uplink core"`
-		case 5:
+		case 15:
+			comment = ` comment="ws-01"`
+		case 11:
 			comment = fmt.Sprintf(` comment="%s"`, nas)
 		}
 		fmt.Fprintf(&b, "set [ find default-name=sfp-sfpplus%d ]%s l2mtu=1592 mtu=1500\n", p, comment)
 	}
 	b.WriteString("/interface bridge\nadd name=bridge vlan-filtering=yes\n")
-	b.WriteString("/interface bridge port\nadd bridge=bridge interface=sfp-sfpplus1\nadd bridge=bridge interface=bond-pve\n" +
+	b.WriteString("/interface bridge port\nadd bridge=bridge interface=sfp-sfpplus16\nadd bridge=bridge interface=sfp-sfpplus15\nadd bridge=bridge interface=bond-pve\n" +
 		"add bridge=bridge interface=bond-nas pvid=20\n")
-	b.WriteString("/interface bridge vlan\nadd bridge=bridge tagged=sfp-sfpplus1,bond-pve vlan-ids=10,20\n")
+	b.WriteString("/interface bridge vlan\nadd bridge=bridge tagged=sfp-sfpplus16,bond-pve vlan-ids=10,20\n")
 	b.WriteString("/ip address\nadd address=10.10.0.3/24 interface=bridge network=10.10.0.0\n")
 	b.WriteString("/ip route\nadd dst-address=0.0.0.0/0 gateway=10.10.0.1 routing-table=main\n")
 	b.WriteString("/snmp\nset contact=lab enabled=yes location=rack-01\n")

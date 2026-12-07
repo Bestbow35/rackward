@@ -8,6 +8,10 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **The demo looks like a real homelab.** `rackward serve --demo` now runs a lab the size Rackward is built for: four
+  UniFi switches and three Wi-Fi 6/7 access points, a 10G aggregation switch with a bonded rack server and NAS, 23
+  guests running a typical self-hosted stack (media server and its apps, photos, monitoring, Home Assistant, a router
+  VM), a 12-disk NAS, cameras and 25 clients. The same problems still happen every 15 minutes. Decision 0063.
 - **Shift-click and Ctrl-click keep Wi-Fi groups whole too.** Picking devices on the map with Shift-click, Ctrl/Cmd-click
   or a Shift-drag box, without Select mode, now follows the same rule as Select mode: one device of a Wi-Fi group picks
   the whole group, dropping one drops them all, and picking exactly one group opens its editor. Shift-click now adds a

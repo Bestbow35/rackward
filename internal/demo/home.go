@@ -25,14 +25,25 @@ type demoPage struct {
 
 // pages by guest name and port. Icons are plain generated tiles, not logos.
 var pages = map[string]demoPage{
-	"dns-01:80":        {title: "Pi-hole - dns-01", color: "#96060c"},
-	"proxy-01:80":      {title: "Nginx Proxy Manager", color: "#f15833"},
-	"proxy-01:443":     {title: "Nginx Proxy Manager", color: "#f15833"},
-	"media-01:32400":   {title: "Unauthorized", status: http.StatusUnauthorized, header: map[string]string{"X-Plex-Protocol": "1.0"}},
-	"wiki-01:8000":     {title: "BookStack", color: "#206ea7"},
-	"monitor-01:3000":  {title: "Grafana", color: "#f05a28"},
-	"monitor-01:9090":  {title: "Prometheus Time Series Collection and Processing Server", color: "#e6522c"},
-	"homeauto-01:8123": {title: "Home Assistant", color: "#18bcf2"},
+	"dns-01:80":         {title: "Pi-hole - dns-01", color: "#96060c"},
+	"proxy-01:80":       {title: "Nginx Proxy Manager", color: "#f15833"},
+	"proxy-01:443":      {title: "Nginx Proxy Manager", color: "#f15833"},
+	"media-01:32400":    {title: "Unauthorized", status: http.StatusUnauthorized, header: map[string]string{"X-Plex-Protocol": "1.0"}},
+	"wiki-01:8000":      {title: "BookStack", color: "#206ea7"},
+	"monitor-01:3000":   {title: "Grafana", color: "#f05a28"},
+	"monitor-01:9090":   {title: "Prometheus Time Series Collection and Processing Server", color: "#e6522c"},
+	"homeauto-01:8123":  {title: "Home Assistant", color: "#18bcf2"},
+	"homepage:3000":     {title: "Homepage", color: "#334155"},
+	"seerr:5055":        {title: "Seerr", color: "#6366f1"},
+	"prowlarr:9696":     {title: "Prowlarr", color: "#e66000"},
+	"qbittorrent:8080":  {title: "qBittorrent WebUI", color: "#2f67ba"},
+	"radarr:7878":       {title: "Radarr", color: "#ffc230"},
+	"sonarr:8989":       {title: "Sonarr", color: "#35c5f4"},
+	"immich:2283":       {title: "Immich", color: "#4250af"},
+	"actualbudget:5006": {title: "Actual", color: "#8719e0"},
+	"openwrt-01:80":     {title: "OpenWrt - LuCI", color: "#00a3e0"},
+	"fileflows:19200":   {title: "FileFlows", color: "#ff4500"},
+	"web-01:80":         {title: "Welcome to nginx!"},
 }
 
 // Read is the start page's page reader against the lab.

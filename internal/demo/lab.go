@@ -1,8 +1,10 @@
 // Package demo is the built-in fake lab behind `rackward serve --demo` (M9).
 //
-// It is a made-up homelab: a gateway, a core switch, an aggregation switch, an
-// access point, a desk switch, a Proxmox host with guests and a NAS, plus a few
-// clients. Its collectors return snapshots the way the real ones do (each source
+// It is shaped like a real homelab (decision 0063): a UniFi gateway and three
+// UniFi switches with three access points, a 10G aggregation switch with a
+// bonded Proxmox host, a bonded NAS and a 10G workstation, a media stack and
+// the usual self-hosted apps, cameras and a houseful of clients. Every name,
+// address, MAC and serial is invented. Its collectors return snapshots the way the real ones do (each source
 // reports only what it would see), so everything after them — correlation,
 // diffing, the store, checks, alerts, the UI — is the real pipeline.
 //
@@ -208,6 +210,8 @@ const (
 	nPVE
 	nNAS
 	nAP2
+	nAccess
+	nAP3
 )
 
 // --- the network (UniFi-like controller) -------------------------------------
@@ -216,17 +220,27 @@ type client struct {
 	n          int
 	name, ip   string
 	vendor     string
-	sw, port   string // switch key + port name
+	sw, port   string // switch key + port name ("" = the controller doesn't know the port)
 	switchPort int
+	vlan       int
 }
 
 var clients = []client{
-	{1, "printer-01", "10.10.20.31", "Brother", "core", "Port 12", 12},
-	{2, "cam-door-01", "10.10.30.21", "Reolink", "core", "Port 17", 17},
-	{3, "desktop-01", "10.10.20.41", "ASUSTek", "desk", "Port 3", 3},
+	{1, "printer-01", "10.10.20.31", "Brother", "core", "Port 12", 12, 20},
+	{2, "cam-door-01", "10.10.30.21", "Ubiquiti", "core", "Port 1", 1, 30},
+	{3, "desktop-01", "10.10.20.41", "ASUSTek", "desk", "Port 3", 3, 20},
 	// Two clients behind one port with no LLDP: Rackward suggests an unmanaged switch there.
-	{4, "tv-lounge", "10.10.20.51", "LG Electronics", "core", "Port 20", 20},
-	{5, "console-01", "10.10.20.52", "Sony", "core", "Port 20", 20},
+	{4, "tv-lounge", "10.10.20.51", "LG Electronics", "core", "Port 7", 7, 20},
+	{5, "console-01", "10.10.20.52", "Sony", "core", "Port 7", 7, 20},
+	{6, "cam-drive-01", "10.10.30.22", "Ubiquiti", "core", "Port 2", 2, 30},
+	{7, "cam-garden-01", "10.10.30.23", "Ubiquiti", "core", "Port 3", 3, 30},
+	{8, "cam-back-01", "10.10.30.24", "Ubiquiti", "core", "Port 5", 5, 30},
+	{9, "door-hub-01", "10.10.30.25", "Ubiquiti", "core", "Port 4", 4, 30},
+	{30, "htpc-01", "10.10.20.42", "Intel", "access", "Port 5", 5, 20},
+	{31, "speaker-living", "10.10.20.43", "Sonos", "access", "Port 6", 6, 20},
+	// The 10G workstation sits on the aggregation switch, which isn't a UniFi
+	// device: the controller lists it without a port; sw-agg-01's MAC table has it.
+	{32, "ws-01", "10.10.20.40", "Aquantia", "", "", 0, 20},
 }
 
 // wifiClient is a wireless client (M23): which AP, band and channel, and how
@@ -247,6 +261,12 @@ var wifiClients = []wifiClient{
 	{14, "phone-02", "10.10.20.72", "Google", "ap2", model.Band24, 1, -63},
 	{15, "tablet-01", "10.10.20.73", "Apple", "ap2", model.Band5, 100, -49},
 	{16, "laptop-01", "10.10.20.74", "Intel", "ap2", model.Band5, 100, -47},
+	{17, "laptop-02", "10.10.20.75", "Apple", "ap3", model.Band6, 37, -46},
+	{18, "phone-03", "10.10.20.76", "Samsung", "ap3", model.Band5, 149, -56},
+	{19, "vacuum-01", "10.10.20.77", "Roborock", "ap3", model.Band24, 11, -67},
+	{20, "watch-01", "10.10.20.78", "Apple", "ap", model.Band5, 36, -64},
+	{21, "plug-tv", "10.10.20.79", "Shelly", "ap3", model.Band24, 11, -59},
+	{22, "cam-bell-01", "10.10.30.26", "Ubiquiti", "ap2", model.Band24, 1, -62},
 }
 
 // wobble is a client's signal change this minute (−2 … +2 dB).
@@ -264,8 +284,11 @@ func buildUniFi(s *collector.Snapshot, st state, _ bool) {
 	core := model.Device{Key: "core", Kind: model.KindSwitch, Name: "sw-core-01", Vendor: "Ubiquiti",
 		Model: "USW-Pro-Max-24-PoE", Serial: "DEMO00000002", OS: "UniFi", OSVersion: "7.2.123",
 		MgmtIP: "10.10.0.2", ChassisID: devMAC(nCore), MACs: []string{devMAC(nCore)}, Status: up}
-	ap := model.Device{Key: "ap", Kind: model.KindAP, Name: "ap-hall-01", Vendor: "Ubiquiti", Model: "U6-Pro",
-		Serial: "DEMO00000004", OS: "UniFi", OSVersion: "6.7.31", MgmtIP: "10.10.0.4",
+	access := model.Device{Key: "access", Kind: model.KindSwitch, Name: "sw-access-01", Vendor: "Ubiquiti",
+		Model: "USW-Lite-16-PoE", Serial: "DEMO00000009", OS: "UniFi", OSVersion: "7.2.123",
+		MgmtIP: "10.10.0.6", ChassisID: devMAC(nAccess), MACs: []string{devMAC(nAccess)}, Status: up}
+	ap := model.Device{Key: "ap", Kind: model.KindAP, Name: "ap-hall-01", Vendor: "Ubiquiti", Model: "U7-Lite",
+		Serial: "DEMO00000004", OS: "UniFi", OSVersion: "8.0.21", MgmtIP: "10.10.0.4",
 		ChassisID: devMAC(nAP), MACs: []string{devMAC(nAP)}, Status: up}
 	desk := model.Device{Key: "desk", Kind: model.KindSwitch, Name: "sw-desk-01", Vendor: "Ubiquiti",
 		Model: "USW-Flex-Mini", Serial: "DEMO00000005", OS: "UniFi", OSVersion: "2.1.6", MgmtIP: "10.10.0.5",
@@ -274,22 +297,25 @@ func buildUniFi(s *collector.Snapshot, st state, _ bool) {
 		desk.Status = model.StatusDown
 	}
 	if st.apUpgraded {
-		ap.OSVersion = "6.7.35"
+		ap.OSVersion = "8.0.24"
 	}
-	ap2 := model.Device{Key: "ap2", Kind: model.KindAP, Name: "ap-office-01", Vendor: "Ubiquiti", Model: "U6-Pro",
-		Serial: "DEMO00000008", OS: "UniFi", OSVersion: "6.7.35", MgmtIP: "10.10.0.8",
+	ap2 := model.Device{Key: "ap2", Kind: model.KindAP, Name: "ap-office-01", Vendor: "Ubiquiti", Model: "U7-Lite",
+		Serial: "DEMO00000008", OS: "UniFi", OSVersion: "8.0.24", MgmtIP: "10.10.0.8",
 		ChassisID: devMAC(nAP2), MACs: []string{devMAC(nAP2)}, Status: up}
-	s.Devices = append(s.Devices, gw, core, ap, desk, ap2)
-	// The controller's firmware list (M19): the core switch has newer
-	// firmware waiting; the AP had until it took it.
-	for _, d := range []model.Device{gw, core, ap, desk, ap2} {
+	ap3 := model.Device{Key: "ap3", Kind: model.KindAP, Name: "ap-lounge-01", Vendor: "Ubiquiti", Model: "U6-Enterprise",
+		Serial: "DEMO00000010", OS: "UniFi", OSVersion: "6.7.35", MgmtIP: "10.10.0.7",
+		ChassisID: devMAC(nAP3), MACs: []string{devMAC(nAP3)}, Status: up}
+	s.Devices = append(s.Devices, gw, core, access, ap, desk, ap2, ap3)
+	// The controller's firmware list (M19): the switches have newer firmware
+	// waiting; ap-hall-01 had until it took it.
+	for _, d := range []model.Device{gw, core, access, ap, desk, ap2, ap3} {
 		u := model.UpdateInfo{DeviceKey: d.Key, Source: s.Collector, Product: "UniFi firmware", Current: d.OSVersion}
 		switch d.Key {
-		case "core":
+		case "core", "access":
 			u.Latest = "7.2.130"
 		case "ap":
 			if !st.apUpgraded {
-				u.Latest = "6.7.35"
+				u.Latest = "8.0.24"
 			}
 		}
 		if d.Key == "gw" {
@@ -314,7 +340,12 @@ func buildUniFi(s *collector.Snapshot, st state, _ bool) {
 	addr(s, "gw", "10.10.0.1")
 
 	// Core switch: 24 RJ45 (1-8 PoE+, 9-16 PoE++, 17-24 2.5G) + 2 SFP+.
-	coreUp := map[int]bool{1: true, 2: true, 5: !st.deskDown, 12: true, 17: true, 20: true, 25: true, 26: true}
+	// 1-5 cameras and the door hub, 7 the lounge, 12 the printer, 13 the
+	// desk switch, 17 the access switch, 18 and 20 the U7 APs, 25 sw-agg-01,
+	// 26 the gateway.
+	coreUp := map[int]bool{1: true, 2: true, 3: true, 4: true, 5: true, 7: true, 12: true, 13: !st.deskDown, 17: true, 18: true,
+		20: true, 25: true, 26: true}
+	poe := map[int]float64{1: 4.1, 2: 4.3, 3: 4.0, 4: 3.2, 5: 4.4, 13: 2.4, 18: 11.6, 20: 10.9}
 	for p := 1; p <= 26; p++ {
 		k, speed := model.IfRJ45, 1000
 		if p >= 17 && p <= 24 {
@@ -327,38 +358,55 @@ func buildUniFi(s *collector.Snapshot, st state, _ bool) {
 			SpeedMbps: speed, MAC: portMAC(nCore, p), OperUp: coreUp[p], NativeVLAN: 1}
 		if !i.OperUp {
 			i.SpeedMbps = 0
+		} else {
+			i.PoEWatts = poe[p]
 		}
 		switch p {
-		case 1:
-			i.PoEWatts = 9.8 // the AP
-		case 2:
-			i.PoEWatts = 8.6 // the office AP
-		case 5:
-			if i.OperUp {
-				i.PoEWatts = 2.4 // the desk switch runs on PoE
-			}
-		case 17:
-			i.PoEWatts = 4.1 // the camera
+		case 1, 2, 3, 4, 5:
 			i.NativeVLAN = 30
+		case 17:
+			i.SpeedMbps = 1000 // the Lite 16 has gigabit ports
+			i.TaggedVLANs = []int{20, 30}
 		case 25, 26:
 			i.TaggedVLANs = []int{20, 30}
 		}
 		s.Interfaces = append(s.Interfaces, i)
 	}
-	label(s, "core", "Port 20", "lounge")
+	label(s, "core", "Port 7", "lounge")
 	addr(s, "core", "10.10.0.2")
 
-	// AP: one uplink port, powered by the core switch.
-	s.Interfaces = append(s.Interfaces,
-		model.Interface{DeviceKey: "ap", Name: "Port 1", PortIndex: 1, Kind: model.IfRJ45, SpeedMbps: 2500,
-			MAC: portMAC(nAP, 1), OperUp: true},
-		model.Interface{DeviceKey: "ap", Name: "wifi0", Kind: model.IfWireless, MAC: portMAC(nAP, 0x10), OperUp: true})
-	addr(s, "ap", "10.10.0.4")
-	s.Interfaces = append(s.Interfaces,
-		model.Interface{DeviceKey: "ap2", Name: "Port 1", PortIndex: 1, Kind: model.IfRJ45, SpeedMbps: 1000,
-			MAC: portMAC(nAP2, 1), OperUp: true},
-		model.Interface{DeviceKey: "ap2", Name: "wifi0", Kind: model.IfWireless, MAC: portMAC(nAP2, 0x10), OperUp: true})
-	addr(s, "ap2", "10.10.0.8")
+	// Access switch: 16 RJ45 (1-8 PoE+), port 16 the uplink.
+	accessUp := map[int]bool{2: true, 5: true, 6: true, 16: true}
+	for p := 1; p <= 16; p++ {
+		i := model.Interface{DeviceKey: "access", Name: "Port " + strconv.Itoa(p), PortIndex: p, Kind: model.IfRJ45,
+			MAC: portMAC(nAccess, p), OperUp: accessUp[p], NativeVLAN: 1}
+		if i.OperUp {
+			i.SpeedMbps = 1000
+		}
+		switch p {
+		case 2:
+			i.PoEWatts = 13.2 // the U6-Enterprise
+		case 16:
+			i.TaggedVLANs = []int{20, 30}
+		}
+		s.Interfaces = append(s.Interfaces, i)
+	}
+	label(s, "access", "Port 16", "uplink core")
+	addr(s, "access", "10.10.0.6")
+
+	// APs: one uplink port each, powered by the switch they hang off.
+	for _, a := range []struct {
+		key   string
+		n     int
+		speed int
+		ip    string
+	}{{"ap", nAP, 2500, "10.10.0.4"}, {"ap2", nAP2, 2500, "10.10.0.8"}, {"ap3", nAP3, 1000, "10.10.0.7"}} {
+		s.Interfaces = append(s.Interfaces,
+			model.Interface{DeviceKey: a.key, Name: "Port 1", PortIndex: 1, Kind: model.IfRJ45, SpeedMbps: a.speed,
+				MAC: portMAC(a.n, 1), OperUp: true},
+			model.Interface{DeviceKey: a.key, Name: "wifi0", Kind: model.IfWireless, MAC: portMAC(a.n, 0x10), OperUp: true})
+		addr(s, a.key, a.ip)
+	}
 
 	// Desk switch: 5 ports, port 1 is the PoE-powered uplink.
 	for p := 1; p <= 5; p++ {
@@ -368,17 +416,22 @@ func buildUniFi(s *collector.Snapshot, st state, _ bool) {
 	}
 	addr(s, "desk", "10.10.0.5")
 
-	// LLDP as UniFi reports it: every UniFi device's neighbours.
-	lldp(s, "gw", "Port 11", devMAC(nCore), "Port 25", "sw-core-01")
-	lldp(s, "core", "Port 25", devMAC(nGateway), "Port 11", "gw-01")
-	lldp(s, "core", "Port 26", devMAC(nAgg), "sfp-sfpplus1", "sw-agg-01")
-	lldp(s, "core", "Port 1", devMAC(nAP), "Port 1", "ap-hall-01")
-	lldp(s, "ap", "Port 1", devMAC(nCore), "Port 1", "sw-core-01")
-	lldp(s, "core", "Port 2", devMAC(nAP2), "Port 1", "ap-office-01")
-	lldp(s, "ap2", "Port 1", devMAC(nCore), "Port 2", "sw-core-01")
+	// LLDP as UniFi reports it: every UniFi device's neighbours. sw-agg-01
+	// sends LLDP too, so the core sees it on Port 25.
+	lldp(s, "gw", "Port 11", devMAC(nCore), "Port 26", "sw-core-01")
+	lldp(s, "core", "Port 26", devMAC(nGateway), "Port 11", "gw-01")
+	lldp(s, "core", "Port 25", devMAC(nAgg), "sfp-sfpplus16", "sw-agg-01")
+	lldp(s, "core", "Port 17", devMAC(nAccess), "Port 16", "sw-access-01")
+	lldp(s, "access", "Port 16", devMAC(nCore), "Port 17", "sw-core-01")
+	lldp(s, "core", "Port 18", devMAC(nAP), "Port 1", "ap-hall-01")
+	lldp(s, "ap", "Port 1", devMAC(nCore), "Port 18", "sw-core-01")
+	lldp(s, "core", "Port 20", devMAC(nAP2), "Port 1", "ap-office-01")
+	lldp(s, "ap2", "Port 1", devMAC(nCore), "Port 20", "sw-core-01")
+	lldp(s, "access", "Port 2", devMAC(nAP3), "Port 1", "ap-lounge-01")
+	lldp(s, "ap3", "Port 1", devMAC(nAccess), "Port 2", "sw-access-01")
 	if !st.deskDown {
-		lldp(s, "core", "Port 5", devMAC(nDesk), "Port 1", "sw-desk-01")
-		lldp(s, "desk", "Port 1", devMAC(nCore), "Port 5", "sw-core-01")
+		lldp(s, "core", "Port 13", devMAC(nDesk), "Port 1", "sw-desk-01")
+		lldp(s, "desk", "Port 1", devMAC(nCore), "Port 13", "sw-core-01")
 	}
 
 	// Clients, and where the controller says each wired one is plugged in.
@@ -395,24 +448,29 @@ func buildUniFi(s *collector.Snapshot, st state, _ bool) {
 			NameRank: model.NameLease, Vendor: c.vendor, MgmtIP: ip, Status: up, Observed: true})
 		s.Interfaces = append(s.Interfaces, model.Interface{DeviceKey: key, MAC: clientMAC(c.n), Kind: model.IfEthernet, OperUp: true})
 		addr(s, key, ip)
-		s.FDB = append(s.FDB, model.FDBEntry{DeviceKey: c.sw, Port: c.port, MAC: clientMAC(c.n), VLAN: 20})
+		if c.sw != "" {
+			s.FDB = append(s.FDB, model.FDBEntry{DeviceKey: c.sw, Port: c.port, MAC: clientMAC(c.n), VLAN: c.vlan})
+		}
 	}
 	buildWiFi(s, st)
 }
 
-// buildWiFi: the two APs' radios and the wireless clients on them (M23).
+// buildWiFi: the three APs' radios and the wireless clients on them (M23).
+// The U7s and the U6-Enterprise also have a 6 GHz radio.
 func buildWiFi(s *collector.Snapshot, st state) {
-	radios := func(ch24, ch5 int, n24, n5 int) []model.WiFiRadio {
+	radios := func(ch24, ch5, ch6 int, n map[string]int) []model.WiFiRadio {
 		return []model.WiFiRadio{
-			{Band: model.Band24, Name: "ng", Channel: ch24, WidthMHz: 20, TxPowerDBm: model.F(20), AntennaGainDBi: model.F(4), Clients: n24, UtilPct: model.F(31)},
-			{Band: model.Band5, Name: "na", Channel: ch5, WidthMHz: 80, TxPowerDBm: model.F(23), AntennaGainDBi: model.F(6), Clients: n5, UtilPct: model.F(12)},
+			{Band: model.Band24, Name: "ng", Channel: ch24, WidthMHz: 20, TxPowerDBm: model.F(20), AntennaGainDBi: model.F(4), Clients: n[model.Band24], UtilPct: model.F(31)},
+			{Band: model.Band5, Name: "na", Channel: ch5, WidthMHz: 80, TxPowerDBm: model.F(23), AntennaGainDBi: model.F(6), Clients: n[model.Band5], UtilPct: model.F(12)},
+			{Band: model.Band6, Name: "6e", Channel: ch6, WidthMHz: 160, TxPowerDBm: model.F(23), AntennaGainDBi: model.F(6), Clients: n[model.Band6], UtilPct: model.F(4)},
 		}
 	}
 	aps := map[string]*model.WiFiAP{
 		"ap":  {DeviceKey: "ap", Source: s.Collector},
 		"ap2": {DeviceKey: "ap2", Source: s.Collector},
+		"ap3": {DeviceKey: "ap3", Source: s.Collector},
 	}
-	count := map[string]map[string]int{"ap": {}, "ap2": {}}
+	count := map[string]map[string]int{"ap": {}, "ap2": {}, "ap3": {}}
 	for _, c := range wifiClients {
 		if st.phoneRoamed && c.name == "phone-01" {
 			c.ap, c.band, c.channel = "ap2", model.Band5, 100 // walked into the office
@@ -427,17 +485,24 @@ func buildWiFi(s *collector.Snapshot, st state) {
 		if c.dBm < -60 {
 			sat = 82
 		}
+		tx, rx := 864.0, 720.0
+		if c.band == model.Band6 {
+			tx, rx = 2402, 2041
+		}
 		aps[c.ap].Clients = append(aps[c.ap].Clients, model.WiFiClient{DeviceKey: key, MAC: clientMAC(c.n), Band: c.band,
-			Channel: c.channel, SignalDBm: c.dBm + wobble(c.n, st.at), NoiseDBm: &noise, TxMbps: 864, RxMbps: 720, Satisfaction: &sat})
+			Channel: c.channel, SignalDBm: c.dBm + wobble(c.n, st.at), NoiseDBm: &noise, TxMbps: tx, RxMbps: rx, Satisfaction: &sat})
 		count[c.ap][c.band]++
 	}
-	aps["ap"].Radios = radios(6, 36, count["ap"][model.Band24], count["ap"][model.Band5])
-	aps["ap2"].Radios = radios(1, 100, count["ap2"][model.Band24], count["ap2"][model.Band5])
-	s.WiFi = append(s.WiFi, *aps["ap"], *aps["ap2"])
+	aps["ap"].Radios = radios(6, 36, 5, count["ap"])
+	aps["ap2"].Radios = radios(1, 100, 69, count["ap2"])
+	aps["ap3"].Radios = radios(11, 149, 37, count["ap3"])
+	s.WiFi = append(s.WiFi, *aps["ap"], *aps["ap2"], *aps["ap3"])
 }
 
 // --- aggregation switch (RouterOS-like) --------------------------------------
 
+// The 10G switch: sfp-sfpplus11/12 the NAS bond, 13/14 the Proxmox bond, 15
+// the workstation, 16 the uplink to the core switch.
 func buildMikroTik(s *collector.Snapshot, st state, _ bool) {
 	addAggConfig(s, st)
 	s.Devices = append(s.Devices, model.Device{Key: "agg", Kind: model.KindSwitch, Name: "sw-agg-01",
@@ -446,7 +511,7 @@ func buildMikroTik(s *collector.Snapshot, st state, _ bool) {
 	s.Updates = append(s.Updates,
 		model.UpdateInfo{DeviceKey: "agg", Source: s.Collector, Product: "RouterOS", Current: "7.19.4", Latest: "7.20.6", Notes: "stable channel"},
 		model.UpdateInfo{DeviceKey: "agg", Source: s.Collector, Product: "RouterBOOT", Current: "7.19.4"})
-	up := map[int]bool{1: true, 3: true, 4: true, 5: true, 6: true}
+	up := map[int]bool{11: true, 12: true, 13: true, 14: true, 15: true, 16: true}
 	for p := 1; p <= 16; p++ {
 		i := model.Interface{DeviceKey: "agg", Name: "sfp-sfpplus" + strconv.Itoa(p), PortIndex: p,
 			Kind: model.IfSFPPlus, MAC: portMAC(nAgg, p), OperUp: up[p]}
@@ -454,14 +519,19 @@ func buildMikroTik(s *collector.Snapshot, st state, _ bool) {
 			i.SpeedMbps = 10000
 		}
 		switch p {
-		case 3, 4:
-			i.BondParent, i.LACPPartner = "bond-pve", portMAC(nPVE, 1)
-		case 5, 6:
+		case 11, 12:
 			i.BondParent, i.LACPPartner = "bond-nas", portMAC(nNAS, 1)
+		case 13, 14:
+			i.BondParent, i.LACPPartner = "bond-pve", portMAC(nPVE, 1)
 		}
-		if p == 1 {
-			tx, rx, t := -2.1, -2.6, 41.0
-			i.DOM = &model.DOM{TxDBm: &tx, RxDBm: &rx, TempC: &t, Type: "10GBASE-SR"}
+		if i.OperUp {
+			tx, rx, t := -2.1-float64(p%3)/10, -2.6-float64(p%4)/10, 38.0+float64(p%5)
+			typ := "10GBASE-SR"
+			if p == 15 {
+				typ = "10GBASE-T" // a copper module for the workstation's RJ45 NIC: it runs hot
+				t = 67
+			}
+			i.DOM = &model.DOM{TxDBm: &tx, RxDBm: &rx, TempC: &t, Type: typ}
 		}
 		s.Interfaces = append(s.Interfaces, i)
 	}
@@ -469,11 +539,14 @@ func buildMikroTik(s *collector.Snapshot, st state, _ bool) {
 		model.Interface{DeviceKey: "agg", Name: "ether1", PortIndex: 17, Kind: model.IfRJ45, MAC: portMAC(nAgg, 17)},
 		model.Interface{DeviceKey: "agg", Name: "bond-pve", Kind: model.IfBond, OperUp: true, SpeedMbps: 20000},
 		model.Interface{DeviceKey: "agg", Name: "bond-nas", Kind: model.IfBond, OperUp: true, SpeedMbps: 20000})
-	label(s, "agg", "sfp-sfpplus1", "uplink core")
+	label(s, "agg", "sfp-sfpplus16", "uplink core")
+	label(s, "agg", "sfp-sfpplus15", "ws-01")
 	addr(s, "agg", "10.10.0.3")
-	lldp(s, "agg", "sfp-sfpplus1", devMAC(nCore), "Port 26", "sw-core-01")
-	lldp(s, "agg", "sfp-sfpplus3", portMAC(nPVE, 1), "eno1", "pve-01")
-	lldp(s, "agg", "sfp-sfpplus4", portMAC(nPVE, 1), "eno2", "pve-01")
+	lldp(s, "agg", "sfp-sfpplus16", devMAC(nCore), "Port 25", "sw-core-01")
+	lldp(s, "agg", "sfp-sfpplus13", portMAC(nPVE, 2), "eno6", "pve-01")
+	lldp(s, "agg", "sfp-sfpplus14", portMAC(nPVE, 1), "eno5", "pve-01")
+	// The workstation runs no LLDP: only the MAC table knows where it is.
+	s.FDB = append(s.FDB, model.FDBEntry{DeviceKey: "agg", Port: "sfp-sfpplus15", MAC: clientMAC(32), VLAN: 1})
 }
 
 // --- the Proxmox host ----------------------------------------------------------
@@ -485,6 +558,7 @@ type guest struct {
 	ip    string
 	ports []port // what listens on it
 	hint  int    // a port its notes name (a collector hint)
+	os    string // "" = Debian 13
 }
 
 type port struct {
@@ -493,15 +567,35 @@ type port struct {
 	tcp   bool // plain TCP (SSH, DNS)
 }
 
+var ssh = port{n: 22, tcp: true}
+
+// guests are a typical self-hosted stack: DNS, a reverse proxy, a media
+// server with its download and request apps, monitoring, photos, budgeting,
+// a router VM and a few VMs of the owner's own projects.
 var guests = []guest{
-	{101, model.GuestLXC, "dns-01", "10.10.1.11", []port{{n: 22, tcp: true}, {n: 53, tcp: true}, {n: 80}}, 0},
-	{102, model.GuestLXC, "proxy-01", "10.10.1.12", []port{{n: 22, tcp: true}, {n: 80}, {n: 443, https: true}}, 0},
-	{103, model.GuestLXC, "media-01", "10.10.1.13", []port{{n: 22, tcp: true}, {n: 32400}}, 32400},
-	{104, model.GuestLXC, "wiki-01", "10.10.1.14", []port{{n: 22, tcp: true}, {n: 8000}}, 8000},
-	{105, model.GuestLXC, "monitor-01", "10.10.1.15", []port{{n: 22, tcp: true}, {n: 3000}, {n: 3001}, {n: 9090}}, 0}, // Docker: demo-docker
-	{201, model.GuestVM, "homeauto-01", "10.10.1.21", []port{{n: 22, tcp: true}, {n: 8123}}, 8123},
-	{202, model.GuestVM, "build-01", "10.10.1.22", []port{{n: 22, tcp: true}}, 0},
-	{203, model.GuestVM, "win-test", "", nil, 0},
+	{100, model.GuestLXC, "homepage", "10.10.1.30", []port{{n: 3000}}, 3000, ""},
+	{101, model.GuestLXC, "dns-01", "10.10.1.11", []port{ssh, {n: 53, tcp: true}, {n: 80}}, 0, ""},
+	{102, model.GuestLXC, "proxy-01", "10.10.1.12", []port{ssh, {n: 80}, {n: 443, https: true}}, 0, ""},
+	{103, model.GuestLXC, "media-01", "10.10.1.13", []port{ssh, {n: 32400}}, 32400, ""},
+	{104, model.GuestLXC, "wiki-01", "10.10.1.14", []port{ssh, {n: 8000}}, 8000, ""},
+	{105, model.GuestLXC, "monitor-01", "10.10.1.15", []port{ssh, {n: 3000}, {n: 3001}, {n: 9090}}, 0, ""}, // Docker: demo-docker
+	{106, model.GuestLXC, "seerr", "10.10.1.36", []port{{n: 5055}}, 5055, ""},
+	{107, model.GuestLXC, "prowlarr", "10.10.1.37", []port{{n: 9696}}, 9696, ""},
+	{108, model.GuestLXC, "flaresolverr", "10.10.1.38", []port{{n: 8191}}, 0, ""},
+	{109, model.GuestLXC, "qbittorrent", "10.10.1.39", []port{{n: 8080}}, 8080, ""},
+	{110, model.GuestLXC, "radarr", "10.10.1.40", []port{{n: 7878}}, 7878, ""},
+	{111, model.GuestLXC, "sonarr", "10.10.1.41", []port{{n: 8989}}, 8989, ""},
+	{112, model.GuestLXC, "recyclarr", "10.10.1.42", nil, 0, ""},
+	{113, model.GuestLXC, "immich", "10.10.1.43", []port{{n: 2283}}, 2283, ""},
+	{114, model.GuestLXC, "actualbudget", "10.10.1.44", []port{{n: 5006}}, 5006, ""},
+	{201, model.GuestVM, "homeauto-01", "10.10.1.21", []port{ssh, {n: 8123}}, 8123, "Home Assistant OS"},
+	{202, model.GuestVM, "build-01", "10.10.1.22", []port{ssh}, 0, ""},
+	{203, model.GuestVM, "win-test", "", nil, 0, "Windows 11"},
+	{204, model.GuestVM, "openwrt-01", "10.10.1.54", []port{ssh, {n: 80}}, 0, "OpenWrt 24.10"},
+	{205, model.GuestVM, "fileflows", "10.10.1.55", []port{{n: 19200}}, 19200, "Ubuntu 24.04"},
+	{206, model.GuestVM, "web-01", "10.10.1.56", []port{ssh, {n: 80}}, 0, "Ubuntu 24.04"},
+	{207, model.GuestVM, "bot-01", "10.10.1.57", []port{ssh}, 0, "Ubuntu 24.04"},
+	{208, model.GuestVM, "bot-02", "10.10.1.58", []port{ssh}, 0, "Ubuntu 24.04"},
 }
 
 // nasIP is the demo NAS's address; its apps answer there.
@@ -531,20 +625,24 @@ func (g guest) running(st state) bool {
 
 func buildProxmox(s *collector.Snapshot, st state, health bool) {
 	s.Devices = append(s.Devices, model.Device{Key: "pve", Kind: model.KindServer, Name: "pve-01", Hostname: "pve-01",
-		Vendor: "Supermicro", Model: "SYS-E300-9D", Serial: "DEMO00000006", OS: "Proxmox VE", OSVersion: "9.1",
+		Vendor: "HPE", Model: "ProLiant DL360 Gen10", Serial: "DEMO00000006", OS: "Proxmox VE", OSVersion: "9.1",
 		MgmtIP: "10.10.0.10", ChassisID: portMAC(nPVE, 1), MACs: []string{portMAC(nPVE, 1)}, Status: model.StatusUp})
+	// Four onboard gigabit ports (unused) and a two-port 10G card: eno5 + eno6 bonded.
+	for i := 1; i <= 4; i++ {
+		s.Interfaces = append(s.Interfaces, model.Interface{DeviceKey: "pve", Name: "eno" + strconv.Itoa(i), Kind: model.IfEthernet,
+			MAC: portMAC(nPVE, 2+i)})
+	}
 	s.Interfaces = append(s.Interfaces,
-		model.Interface{DeviceKey: "pve", Name: "eno1", Kind: model.IfEthernet, MAC: portMAC(nPVE, 1), OperUp: true,
+		model.Interface{DeviceKey: "pve", Name: "eno5", Kind: model.IfEthernet, MAC: portMAC(nPVE, 1), OperUp: true,
 			SpeedMbps: 10000, BondParent: "bond0"},
-		model.Interface{DeviceKey: "pve", Name: "eno2", Kind: model.IfEthernet, MAC: portMAC(nPVE, 2), OperUp: true,
+		model.Interface{DeviceKey: "pve", Name: "eno6", Kind: model.IfEthernet, MAC: portMAC(nPVE, 2), OperUp: true,
 			SpeedMbps: 10000, BondParent: "bond0"},
-		model.Interface{DeviceKey: "pve", Name: "eno3", Kind: model.IfEthernet, MAC: portMAC(nPVE, 3)},
 		model.Interface{DeviceKey: "pve", Name: "bond0", Kind: model.IfBond, OperUp: true, SpeedMbps: 20000, Bridge: "vmbr0"},
 		model.Interface{DeviceKey: "pve", Name: "vmbr0", Kind: model.IfBridge, OperUp: true})
 	s.Addresses = append(s.Addresses, model.Address{DeviceKey: "pve", Interface: "vmbr0", IP: "10.10.0.10", PrefixLen: 16})
 	// lldpd on the host sees the aggregation switch on both bond members.
-	lldp(s, "pve", "eno1", devMAC(nAgg), "sfp-sfpplus3", "sw-agg-01")
-	lldp(s, "pve", "eno2", devMAC(nAgg), "sfp-sfpplus4", "sw-agg-01")
+	lldp(s, "pve", "eno5", devMAC(nAgg), "sfp-sfpplus14", "sw-agg-01")
+	lldp(s, "pve", "eno6", devMAC(nAgg), "sfp-sfpplus13", "sw-agg-01")
 
 	for _, g := range guests {
 		key := "guest:" + strconv.Itoa(g.vmid)
@@ -552,12 +650,9 @@ func buildProxmox(s *collector.Snapshot, st state, health bool) {
 		if g.running(st) {
 			status = model.StatusUp
 		}
-		os := "Debian 13"
-		switch g.name {
-		case "homeauto-01":
-			os = "Home Assistant OS"
-		case "win-test":
-			os = "Windows 11"
+		os := g.os
+		if os == "" {
+			os = "Debian 13"
 		}
 		s.Guests = append(s.Guests, model.Device{Key: key, Kind: model.KindServer, Name: g.name, Hostname: g.name,
 			GuestKind: g.kind, GuestID: strconv.Itoa(g.vmid), ParentKey: "pve", OS: os, Status: status})
@@ -587,13 +682,18 @@ func buildProxmox(s *collector.Snapshot, st state, health bool) {
 	oldScrub := at.Add(-41 * 24 * time.Hour).Truncate(time.Hour) // past health.scrub_max_age: a standing warning
 	backup := at.Add(-9 * time.Hour).Truncate(time.Hour)
 	s.Health = append(s.Health,
-		disk("pve", "nvme0n1", "Samsung SSD 980 PRO 1TB", "ssd", 1000, 91, 44),
-		disk("pve", "sda", "WDC WD40EFPX", "hdd", 4000, 0, 35),
-		disk("pve", "sdb", "WDC WD40EFPX", "hdd", 4000, 0, 36),
+		disk("pve", "sda", "HPE MK000480GWXFF 480GB", "ssd", 480, 93, 31),
+		disk("pve", "sdb", "HPE MK000480GWXFF 480GB", "ssd", 480, 94, 31),
+		disk("pve", "nvme0n1", "Samsung SSD 990 PRO 2TB", "ssd", 2000, 88, 46),
+		disk("pve", "nvme1n1", "Samsung SSD 990 PRO 2TB", "ssd", 2000, 89, 45),
+		disk("pve", "sdc", "HPE EG001200JWJNQ 1.2TB", "hdd", 1200, 0, 33),
+		disk("pve", "sdd", "HPE EG001200JWJNQ 1.2TB", "hdd", 1200, 0, 34),
 		model.Health{DeviceKey: "pve", Kind: model.HealthPool, Name: "rpool", Status: model.HealthOK,
-			UsedPct: pct(38), LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "1 TB"}},
+			UsedPct: pct(22), LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "480 GB"}},
+		model.Health{DeviceKey: "pve", Kind: model.HealthPool, Name: "fast", Status: model.HealthOK,
+			UsedPct: pct(61), LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "2 TB"}},
 		model.Health{DeviceKey: "pve", Kind: model.HealthPool, Name: "data", Status: model.HealthOK,
-			UsedPct: pct(52), LastScrub: &oldScrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "4 TB"}},
+			UsedPct: pct(52), LastScrub: &oldScrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "1.2 TB"}},
 		model.Health{DeviceKey: "pve", Kind: model.HealthStorage, Name: "local", Status: model.HealthOK, UsedPct: pct(31),
 			Detail: map[string]any{"type": "dir", "content": "iso,vztmpl,backup"}},
 		model.Health{DeviceKey: "pve", Kind: model.HealthStorage, Name: "local-zfs", Status: model.HealthOK, UsedPct: pct(38),
@@ -601,10 +701,13 @@ func buildProxmox(s *collector.Snapshot, st state, health bool) {
 		model.Health{DeviceKey: "pve", Kind: model.HealthStorage, Name: "nas-backups", Status: model.HealthOK, UsedPct: pct(64),
 			Detail: map[string]any{"type": "nfs", "content": "backup"}},
 		model.Health{DeviceKey: "pve", Kind: model.HealthBackup, Name: "backup-nightly", Status: model.HealthOK,
-			LastSuccess: &backup, Detail: map[string]any{"schedule": "02:00", "storage": "nas-backups", "guests": 7}},
+			LastSuccess: &backup, Detail: map[string]any{"schedule": "02:00", "storage": "nas-backups", "guests": backedUp()}},
 	)
 	s.Backups = append(s.Backups, pveBackups(s.Collector, st, backup))
 }
+
+// backedUp is how many guests the nightly job covers (all but win-test).
+func backedUp() int { return len(guests) - 1 }
 
 // pveBackups: the nightly vzdump job covers every guest but win-test, which
 // has no backup at all (a standing "no backup"). In BackupFail a run fails
@@ -620,7 +723,7 @@ func pveBackups(source string, st state, nightly time.Time) model.BackupInfo {
 		last = st.backupRun.UTC()
 		info.Jobs[0].LastRun = &last
 		if st.backupFailed {
-			info.Jobs[0].LastStatus, info.Jobs[0].LastError, info.Jobs[0].Failed = model.BackupFailed, "1 of 7 guests failed",
+			info.Jobs[0].LastStatus, info.Jobs[0].LastError, info.Jobs[0].Failed = model.BackupFailed, fmt.Sprintf("1 of %d guests failed", backedUp()),
 				[]string{"media-01 (ct/103)"}
 		} else {
 			info.Jobs[0].LastSuccess = &last
@@ -656,12 +759,14 @@ func pveBackups(source string, st state, nightly time.Time) model.BackupInfo {
 
 func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 	s.Devices = append(s.Devices, model.Device{Key: "nas", Kind: model.KindNAS, Name: "nas-01", Hostname: "nas-01",
-		Vendor: "iXsystems", Model: "TrueNAS Mini X", Serial: "DEMO00000007", OS: "TrueNAS", OSVersion: "25.10.1",
+		Vendor: "Dell", Model: "PowerEdge R740xd2", Serial: "DEMO00000007", OS: "TrueNAS", OSVersion: "25.10.1",
 		MgmtIP: "10.10.0.20", MACs: []string{portMAC(nNAS, 1)}, Status: model.StatusUp})
 	s.Interfaces = append(s.Interfaces,
-		model.Interface{DeviceKey: "nas", Name: "enp1s0f0", Kind: model.IfEthernet, MAC: portMAC(nNAS, 1), OperUp: true,
+		model.Interface{DeviceKey: "nas", Name: "eno1", Kind: model.IfEthernet, MAC: portMAC(nNAS, 3)},
+		model.Interface{DeviceKey: "nas", Name: "eno2", Kind: model.IfEthernet, MAC: portMAC(nNAS, 4)},
+		model.Interface{DeviceKey: "nas", Name: "ens2f0", Kind: model.IfEthernet, MAC: portMAC(nNAS, 1), OperUp: true,
 			SpeedMbps: 10000, BondParent: "bond0"},
-		model.Interface{DeviceKey: "nas", Name: "enp1s0f1", Kind: model.IfEthernet, MAC: portMAC(nNAS, 2), OperUp: true,
+		model.Interface{DeviceKey: "nas", Name: "ens2f1", Kind: model.IfEthernet, MAC: portMAC(nNAS, 2), OperUp: true,
 			SpeedMbps: 10000, BondParent: "bond0"},
 		model.Interface{DeviceKey: "nas", Name: "bond0", Kind: model.IfBond, OperUp: true, SpeedMbps: 20000})
 	s.Addresses = append(s.Addresses, model.Address{DeviceKey: "nas", Interface: "bond0", IP: nasIP, PrefixLen: 16})
@@ -691,36 +796,39 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 	}
 	at := st.at.UTC()
 	scrub := at.Add(-11 * 24 * time.Hour).Truncate(time.Hour)
+	// tank: two six-disk RAID-Z2 vdevs of 16 TB disks (sda–sdl); sdc drops out in the script.
 	tank := model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "tank", Status: model.HealthOK, UsedPct: pct(58),
-		LastScrub: &scrub, Detail: map[string]any{"layout": "raidz1", "state": "ONLINE", "size": "24 TB", "disks": 4}}
-	sdc := disk("nas", "sdc", "Seagate IronWolf 8TB", "hdd", 8000, 0, 37)
+		LastScrub: &scrub, Detail: map[string]any{"layout": "2 × raidz2", "state": "ONLINE", "size": "128 TB", "disks": 12}}
 	switch {
 	case st.diskOffline:
 		tank.Status, tank.Reasons = model.HealthDegraded, []string{"DEGRADED: sdc is OFFLINE"}
 		tank.Detail["state"] = "DEGRADED"
-		sdc.Status, sdc.Reasons = model.HealthDegraded, []string{"OFFLINE in tank"}
-		sdc.TempC = nil
 	case st.resilver:
 		tank.Status, tank.Reasons = model.HealthWarning, []string{"resilvering (62% done)"}
 	}
-	sdc.Detail["pool"] = "tank"
 	in := func(pool string, h model.Health) model.Health {
 		h.Detail["pool"] = pool
 		return h
 	}
+	s.Health = append(s.Health, tank)
+	for i := range 12 {
+		name := "sd" + string(rune('a'+i))
+		d := in("tank", disk("nas", name, "Seagate Exos X16 16TB", "hdd", 16000, 0, float64(34+i%5)))
+		if name == "sdc" && st.diskOffline {
+			d.Status, d.Reasons = model.HealthDegraded, []string{"OFFLINE in tank"}
+			d.TempC = nil
+		}
+		s.Health = append(s.Health, d)
+	}
 	s.Health = append(s.Health,
-		tank,
 		model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "apps", Status: model.HealthOK, UsedPct: pct(27),
-			LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "1 TB"}},
+			LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "2 TB"}},
 		model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "boot-pool", Status: model.HealthOK, UsedPct: pct(4),
-			LastScrub: &scrub, Detail: map[string]any{"layout": "stripe", "state": "ONLINE", "size": "256 GB"}},
-		in("tank", disk("nas", "sda", "Seagate IronWolf 8TB", "hdd", 8000, 0, 36)),
-		in("tank", disk("nas", "sdb", "Seagate IronWolf 8TB", "hdd", 8000, 0, 38)),
-		sdc,
-		in("tank", disk("nas", "sdd", "Seagate IronWolf 8TB", "hdd", 8000, 0, 37)),
-		in("apps", disk("nas", "nvme0n1", "WD Red SN700 1TB", "ssd", 1000, 96, 41)),
-		in("apps", disk("nas", "nvme1n1", "WD Red SN700 1TB", "ssd", 1000, 95, 42)),
-		in("boot-pool", disk("nas", "sde", "Kingston DC600M 256GB", "ssd", 256, 99, 33)),
+			LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "240 GB"}},
+		in("apps", disk("nas", "nvme0n1", "WD Red SN700 2TB", "ssd", 2000, 96, 41)),
+		in("apps", disk("nas", "nvme1n1", "WD Red SN700 2TB", "ssd", 2000, 95, 42)),
+		in("boot-pool", disk("nas", "sdm", "Dell BOSS-S1 M.2 240GB", "ssd", 240, 99, 33)),
+		in("boot-pool", disk("nas", "sdn", "Dell BOSS-S1 M.2 240GB", "ssd", 240, 99, 34)),
 	)
 	// Dataset sizes (decision 0046): what the Media page's storage picker lists.
 	const tib = int64(1) << 40
@@ -728,9 +836,10 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 		name              string
 		used, avail, snap int64
 	}{
-		{"tank/media", 91 * tib / 10, 9 * tib, tib / 5}, {"tank/media/movies", 52 * tib / 10, 9 * tib, tib / 10},
-		{"tank/media/tv", 39 * tib / 10, 9 * tib, tib / 10}, {"tank/downloads", 8 * tib / 10, 9 * tib, 0},
-		{"tank/photos", tib / 2, 9 * tib, tib / 50}, {"apps/config", tib / 20, 7 * tib / 10, tib / 100},
+		{"tank/media", 61 * tib, 48 * tib, tib / 5}, {"tank/media/movies", 34 * tib, 48 * tib, tib / 10},
+		{"tank/media/tv", 27 * tib, 48 * tib, tib / 10}, {"tank/downloads", 18 * tib / 10, 48 * tib, 0},
+		{"tank/photos", 21 * tib / 10, 48 * tib, tib / 50}, {"tank/backups", 31 * tib / 10, 48 * tib, tib / 4},
+		{"apps/config", tib / 10, 13 * tib / 10, tib / 100},
 	} {
 		s.Storage = append(s.Storage, model.StorageArea{DeviceKey: "nas", Source: s.Collector, Kind: model.AreaDataset,
 			Name: d.name, Path: "/mnt/" + d.name, Used: d.used, Available: d.avail, Snapshots: d.snap, Own: d.used - d.snap})
