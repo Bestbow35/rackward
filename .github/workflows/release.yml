@@ -44,6 +44,7 @@ jobs:
             echo "CHANGELOG.md has no '## ${GITHUB_REF_NAME} — date' section: add one before tagging" >&2
             exit 1
           fi
+          cp notes.md changes.md # the section alone, for the Telegram post
           # Every release page says how to update (README, "Updating").
           cat >> notes.md <<'EOF'
 
@@ -77,3 +78,12 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" --verify-tag --notes-file notes.md \
             --title "Rackward ${GITHUB_REF_NAME}" dist/*
+
+      # Once the release and its downloads are up: the version and its notes in the Rackward Telegram chat, posted
+      # by a bot that is a member of it. Without the secrets this step says so and does nothing.
+      - name: Announce on Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
+        run: python3 -I .github/telegram-announce.py "${GITHUB_REF_NAME}" changes.md
