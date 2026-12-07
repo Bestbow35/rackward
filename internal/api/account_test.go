@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -175,6 +177,109 @@ func TestConfigPasswordAccount(t *testing.T) {
 	}
 	if code := login(changed.URL, "admin", "new in the config"); code != 200 {
 		t.Errorf("the new config password: %d", code)
+	}
+}
+
+// Login sessions outlive a restart (decision 0061): an update doesn't sign
+// anyone out. Only the token's hash is kept. Logging out, a new password, a
+// new hash in the config and a removed account each end them for good.
+func TestSessionsSurviveARestart(t *testing.T) {
+	ctx := context.Background()
+	st, _ := labStore(t)
+	auth := AuthConfig{Mode: AuthPassword, Accounts: st, Sessions: st}
+	restart := func() string { return apiServer(t, Deps{Data: st, Auth: auth}).URL }
+	signedIn := func(c *http.Client, url string) bool {
+		resp, _ := do(t, c, "GET", url+"/api/topology", "")
+		return resp.StatusCode == 200
+	}
+	login := func(url, pw string) *http.Client {
+		c := jarClient(t)
+		if resp, body := do(t, c, "POST", url+"/api/login", `{"username":"owner","password":"`+pw+`"}`); resp.StatusCode != 200 {
+			t.Fatalf("login: %d %s", resp.StatusCode, body)
+		}
+		return c
+	}
+
+	url := restart()
+	owner := jarClient(t)
+	if resp, body := do(t, owner, "POST", url+"/api/setup", `{"username":"owner","password":"correct horse"}`); resp.StatusCode != 200 {
+		t.Fatalf("setup: %d %s", resp.StatusCode, body)
+	}
+	phone, laptop := login(url, "correct horse"), login(url, "correct horse")
+
+	// The database holds hashes, never a token a copy of it could sign in with.
+	kept, err := st.LoginSessions(ctx, time.Now())
+	if err != nil || len(kept) != 3 {
+		t.Fatalf("kept sessions: %v, %v", kept, err)
+	}
+	stored := map[string]bool{}
+	for _, x := range kept {
+		stored[x.Hash] = true
+	}
+	u, _ := neturl.Parse(url)
+	for _, c := range []*http.Client{owner, phone, laptop} {
+		for _, k := range c.Jar.Cookies(u) {
+			if k.Name == sessionCookie && (stored[k.Value] || !stored[tokenHash(k.Value)]) {
+				t.Fatal("the database must hold each token's hash, never the token")
+			}
+		}
+	}
+
+	url = restart()
+	if !signedIn(owner, url) || !signedIn(phone, url) || !signedIn(laptop, url) {
+		t.Fatal("a restart signed someone out")
+	}
+	// Logging out is for good.
+	do(t, laptop, "POST", url+"/api/logout", "")
+	if url = restart(); signedIn(laptop, url) {
+		t.Error("signed out, yet back after a restart")
+	}
+	// A new password ends the other browsers, before and after a restart; the
+	// one that changed it stays in.
+	if resp, body := do(t, owner, "POST", url+"/api/account/password", `{"current":"correct horse","password":"new password 1"}`); resp.StatusCode != 200 {
+		t.Fatalf("change password: %d %s", resp.StatusCode, body)
+	}
+	if signedIn(phone, url) || !signedIn(owner, url) {
+		t.Fatal("after a new password: only the browser that changed it stays in")
+	}
+	if url = restart(); signedIn(phone, url) || !signedIn(owner, url) {
+		t.Error("after a new password and a restart: only the browser that changed it stays in")
+	}
+	// reset-login removes the account; a new one made with the same name and
+	// password doesn't bring the old sessions back.
+	if err := st.DeleteAccount(ctx); err != nil {
+		t.Fatal(err)
+	}
+	url = restart()
+	if signedIn(owner, url) {
+		t.Error("signed in with no account")
+	}
+	again := jarClient(t)
+	if resp, _ := do(t, again, "POST", url+"/api/setup", `{"username":"owner","password":"new password 1"}`); resp.StatusCode != 200 {
+		t.Fatalf("setup again: %d", resp.StatusCode)
+	}
+	if signedIn(owner, url) || !signedIn(again, url) {
+		t.Error("a session from the removed account works for the new one")
+	}
+}
+
+// A new hash in the config ends the sessions opened with the old one, though
+// they're kept across the restart that brings it in.
+func TestNewConfigPasswordEndsKeptSessions(t *testing.T) {
+	st, _ := labStore(t)
+	hash, _ := bcrypt.GenerateFromPassword([]byte("from the config"), bcrypt.MinCost)
+	auth := AuthConfig{Mode: AuthPassword, PasswordHash: hash, Accounts: st, Sessions: st}
+	url := apiServer(t, Deps{Data: st, Auth: auth}).URL
+	c := jarClient(t)
+	if resp, _ := do(t, c, "POST", url+"/api/login", `{"password":"from the config"}`); resp.StatusCode != 200 {
+		t.Fatalf("login: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, c, "GET", apiServer(t, Deps{Data: st, Auth: auth}).URL+"/api/topology", ""); resp.StatusCode != 200 {
+		t.Fatalf("same config after a restart: %d", resp.StatusCode)
+	}
+	auth.PasswordHash, _ = bcrypt.GenerateFromPassword([]byte("new in the config"), bcrypt.MinCost)
+	if resp, _ := do(t, c, "GET", apiServer(t, Deps{Data: st, Auth: auth}).URL+"/api/topology", ""); resp.StatusCode != 401 {
+		t.Errorf("new config hash: %d, want 401", resp.StatusCode)
 	}
 }
 

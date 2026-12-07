@@ -11,7 +11,7 @@ import { useAbout, versionLabel } from "./AboutPage";
 import type { NavPage } from "./pages";
 import { SideTabs } from "./SideTabs";
 import { StartPageButton } from "./StartPageButton";
-import { UpdateBanner } from "./UpdateNotice";
+import { TopBanner } from "./UpdateNotice";
 import { matches } from "./usePhone";
 
 type Live = "" | "live" | "connecting" | "reconnecting";
@@ -202,7 +202,7 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
         </nav>
 
         <div className="content">
-          <UpdateBanner />
+          <TopBanner />
           {/* The page itself, not the entry it lights up: a device page isn't the map. */}
           <PageContext.Provider value={page}>{children}</PageContext.Provider>
         </div>

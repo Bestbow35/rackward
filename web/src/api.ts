@@ -405,6 +405,7 @@ export interface Session {
   setup?: boolean; // no admin account yet: the first visitor creates it (decision 0027)
   account?: "app" | "config"; // where the password in use lives
   recovery?: boolean; // a recovery code exists: a forgotten password can be reset here (decision 0044)
+  ui?: string; // the web build the server serves; differs from this page's after an update
 }
 
 /** An answer that made a recovery code: shown once, only its hash is kept. */

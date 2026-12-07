@@ -4,8 +4,34 @@
 import { useEffect, useState } from "react";
 import { refreshAbout, useAbout, versionLabel } from "./AboutPage";
 import { api, HttpError } from "./api";
+import { loadNewBuild, useNewBuild } from "./build";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
+
+/**
+ * The top of every page: Rackward was updated while this page was open and
+ * something typed here isn't saved, so it asks before loading the new version
+ * (decision 0061); otherwise the release banner.
+ */
+export function TopBanner() {
+  return useNewBuild() ? <NewBuildBar /> : <UpdateBanner />;
+}
+
+function NewBuildBar() {
+  return (
+    <aside className="up-banner" aria-label="Rackward was updated">
+      <div className="up-line">
+        <Icon name="update" />
+        <p role="status">
+          <strong>Rackward was updated.</strong> Save what you're typing, then reload to use the new version.
+        </p>
+        <button className="primary" onClick={loadNewBuild}>
+          Reload
+        </button>
+      </div>
+    </aside>
+  );
+}
 
 /** The installer, run again, is the upgrade. */
 export const UPGRADE_COMMAND = "curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash";

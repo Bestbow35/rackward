@@ -105,6 +105,37 @@ func TestUIRouting(t *testing.T) {
 	}
 }
 
+// The page carries its build's ID and /api/session the server's: they match,
+// and a different build gives a different ID (so an old tab loads the new one).
+func TestPageAndSessionCarryTheUIBuild(t *testing.T) {
+	built := func(js string) fstest.MapFS {
+		return fstest.MapFS{"index.html": {Data: []byte(`<!doctype html><html><head><title>R</title><script src="/assets/` + js + `"></script></head><body></body></html>`)}}
+	}
+	uiOf := func(srv *httptest.Server) (page, session string) {
+		_, body := get(t, srv.URL+"/devices/1")
+		_, page, _ = strings.Cut(body, `<meta name="rackward-ui" content="`)
+		page, _, _ = strings.Cut(page, `"`)
+		_, js := get(t, srv.URL+"/api/session")
+		var s struct{ UI string }
+		if err := json.Unmarshal([]byte(js), &s); err != nil {
+			t.Fatal(err)
+		}
+		return page, s.UI
+	}
+	oldPage, oldSession := uiOf(newTestServer(t, fakeStore{}, built("index-aaa.js")))
+	newPage, newSession := uiOf(newTestServer(t, fakeStore{}, built("index-bbb.js")))
+	if oldPage == "" || oldPage != oldSession || newPage != newSession {
+		t.Fatalf("page and session disagree: %q/%q, %q/%q", oldPage, oldSession, newPage, newSession)
+	}
+	if oldPage == newPage {
+		t.Errorf("two builds share the ID %q", oldPage)
+	}
+	// No <head> (or no built UI): nothing stamped, nothing claimed.
+	if page, session := uiOf(newTestServer(t, fakeStore{}, site)); page != "" || session != "" {
+		t.Errorf("headless page: %q/%q, want none", page, session)
+	}
+}
+
 func TestFallbackPageWithoutBuiltUI(t *testing.T) {
 	srv := newTestServer(t, fakeStore{}, fstest.MapFS{})
 	resp, body := get(t, srv.URL+"/")

@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChecksInfo, CycleInfo, EventDTO, LogEntryDTO } from "./api";
+import { noticeBuild } from "./build";
 
 export type StreamState = "connecting" | "live" | "reconnecting";
 
@@ -23,7 +24,15 @@ export function useStream(handlers: {
 
   useEffect(() => {
     const es = new EventSource("/api/stream");
-    es.addEventListener("hello", () => setState("live"));
+    es.addEventListener("hello", (m) => {
+      setState("live");
+      // After an update the stream reconnects to the new server: load its build.
+      try {
+        noticeBuild((JSON.parse((m as MessageEvent<string>).data) as { ui?: string }).ui);
+      } catch {
+        /* ignore a malformed message */
+      }
+    });
     es.addEventListener("events", (m) => {
       try {
         ref.current.onEvents(JSON.parse((m as MessageEvent<string>).data) as EventDTO[]);

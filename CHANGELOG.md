@@ -6,6 +6,17 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Updates no longer sign you out.** Logins are kept in the database, so a restart or an update leaves you signed in
+  until the login expires (`server.session_ttl`, 7 days), you log out, or the password changes. Only a hash of each
+  login is stored, so a copy or backup of the database can't be used to sign in. A new password in the config, or
+  `rackward reset-login`, still ends every login.
+- **An open page moves to the new version by itself.** After an update, a tab left open used to keep the old version until
+  it was reloaded by hand. It now notices the new version when it reconnects and reloads. If something you typed isn't
+  saved yet, it asks first with a *Reload* bar instead. A tab opened before this release still needs one manual refresh.
+  Decision 0061.
+
 ## v1.5.1 — 2026-12-06
 
 - **VMware ESXi under Servers.** Sources → *Servers and virtual machines* now has **VMware ESXi**, with a form that has only

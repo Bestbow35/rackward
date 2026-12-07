@@ -37,7 +37,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   nodes with `wifi_only: true`.
 - Port map (decision 0044, `portmap.go`): `GET /api/portmap?format=pdf|csv|cables[&device=]` (attachment;
   `internal/portmap` documents the counting).
-- Auth (`auth.go`): `password` (bcrypt + in-memory session cookie, login rate limit) | `proxy`
+- Auth (`auth.go`): `password` (bcrypt + session cookie, kept in memory and in the store by the token's hash so a restart keeps it,
+  decision 0061; login rate limit) | `proxy`
   (trusted header from trusted addresses only) | `none`. An unknown mode locks `/api`. Everything under
   `/api/` except session/login/logout needs a user. Cross-origin writes are refused
   (`http.CrossOriginProtection`), and the UI gets a strict CSP. `AuthConfig.Demo` (M9, `serve --demo`) adds

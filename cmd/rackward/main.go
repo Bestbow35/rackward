@@ -436,6 +436,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	authCfg.Demo = lab != nil
 	authCfg.Accounts = st
 	authCfg.Tokens = st
+	authCfg.Sessions = st
 	authCfg.MetricsPublic = cfg.Metrics.Public
 	if api.SetupNeeded(ctx, authCfg) {
 		where := cfg.Server.BaseURL

@@ -161,3 +161,6 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Account (`account.go`, migrations `00020` + `00035`, decisions 0027 + 0044): `admin_account`, one row: username,
   bcrypt hash, `recovery_hash` (SHA-256 of the recovery code) and `replaces_config` (the config hash it stands in
   for). Written only by the API; `DeleteAccount` is `rackward reset-login`.
+- Login sessions (`session.go`, migration `00043`, decision 0061): `login_session` (hash = SHA-256 of the cookie's token,
+  never the token; cred = SHA-256 of the password hash it was opened with; expires_at in Unix seconds). Written only by
+  the API; `LoginSessions` drops the expired ones as it reads.

@@ -19,7 +19,8 @@ the map, how bonds are drawn, or how "the map matches the lab" is checked.
   (`probe`, `links`, `cycle`) don't serve the UI and don't need it.
   - Sessions are random 256-bit tokens, kept **in memory** (TTL `server.session_ttl`, 7 d).
     A restart logs everyone out. That's acceptable for one admin, and it avoids storing a
-    signing key. Capped at 256 sessions.
+    signing key. Capped at 256 sessions. *(Amended by 0061: sessions are also kept in the database,
+    by the token's hash, so a restart no longer logs anyone out.)*
   - Cookie: `HttpOnly`, `SameSite=Strict`, `Secure` when `base_url` is https or the request came
     over TLS. Plain-HTTP LAN installs can't use `Secure`.
   - 5 failed logins per client address in a minute → 429 for the rest of that minute.

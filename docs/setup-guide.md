@@ -188,7 +188,8 @@ decision 0009). Pick one:
   # rackward.env — single quotes: the hash contains '$'
   # RACKWARD_SERVER_ADMIN_PASSWORD_HASH='$2a$10$…'
   ```
-  A login lasts `server.session_ttl` (7 days). Sessions are kept in memory, so restarting Rackward logs you out.
+  A login lasts `server.session_ttl` (7 days), across restarts and updates. Logging out ends it, and changing the
+  password ends every other browser's.
   After 5 wrong passwords from one address, logins from it are refused for a minute.
 - **`proxy`**: your reverse proxy (Authelia, authentik, oauth2-proxy…) logs users in and sends
   their name in `server.proxy_header` (default `Remote-User`). Rackward trusts that header

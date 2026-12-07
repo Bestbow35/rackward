@@ -92,15 +92,31 @@ func (a *auth) save(ctx context.Context, next store.Account, fromConfig bool) er
 	return nil
 }
 
-// endOtherSessions logs out every browser but the one holding keep.
-func (a *auth) endOtherSessions(keep string) {
+// endOtherSessions logs out every browser but the one holding the token keep
+// ("" = all of them). The one kept moves to the password cred identifies.
+func (a *auth) endOtherSessions(keep, cred string) {
+	h := ""
+	if keep != "" {
+		h = tokenHash(keep)
+	}
 	a.mu.Lock()
-	defer a.mu.Unlock()
+	x, kept := a.sessions[h]
 	for t := range a.sessions {
-		if t != keep {
+		if t != h {
 			delete(a.sessions, t)
 		}
 	}
+	if kept {
+		x.cred = cred
+		a.sessions[h] = x
+	}
+	a.mu.Unlock()
+	a.persist("end the other sessions", func(ctx context.Context, s SessionStore) error {
+		if err := s.DeleteLoginSessionsExcept(ctx, h); err != nil || !kept {
+			return err
+		}
+		return s.SaveLoginSession(ctx, store.LoginSession{Hash: h, Cred: cred, Expires: x.exp})
+	})
 }
 
 // recordAccount puts an account change, or a refused one, in the audit log.
@@ -222,12 +238,12 @@ func (a *auth) handleSetup(w http.ResponseWriter, r *http.Request) {
 
 // signedIn starts this browser's session and answers with it.
 func (a *auth) signedIn(w http.ResponseWriter, r *http.Request, acct store.Account, fromConfig bool, code string) {
-	if err := a.setCookie(w, r); err != nil {
+	if err := a.setCookie(w, r, acct); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create a session")
 		return
 	}
 	writeJSON(w, http.StatusOK, accountResult{sessionInfo: sessionInfo{Mode: a.cfg.Mode, Authenticated: true,
-		User: acct.Username, Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != ""}, RecoveryCode: code})
+		User: acct.Username, Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != "", UI: a.ui}, RecoveryCode: code})
 }
 
 // handlePassword is POST /api/account/password {current, password?, confirm?,
@@ -284,7 +300,7 @@ func (a *auth) handlePassword(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(sessionCookie); err == nil {
 			keep = c.Value
 		}
-		a.endOtherSessions(keep)
+		a.endOtherSessions(keep, credential(next))
 	}
 	a.recordAccount(r, "account_changed", next.Username, "Admin account changed", true)
 	writeJSON(w, http.StatusOK, a.info(r))
@@ -376,7 +392,7 @@ func (a *auth) handleReset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the account")
 		return
 	}
-	a.endOtherSessions("")
+	a.endOtherSessions("", "")
 	a.recordAccount(r, "password_reset", acct.Username, "Password reset with the recovery code", true)
 	a.signedIn(w, r, acct, false, code)
 }

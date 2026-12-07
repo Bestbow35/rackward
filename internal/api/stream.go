@@ -209,7 +209,8 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Accel-Buffering", "no") // nginx: don't buffer the stream
 	w.WriteHeader(http.StatusOK)
 
-	hello, _ := json.Marshal(map[string]any{"ts": time.Now().UTC()})
+	// ui: the web build served, so a page reconnecting after an update loads it (decision 0061).
+	hello, _ := json.Marshal(map[string]any{"ts": time.Now().UTC(), "ui": s.auth.ui})
 	if _, err := fmt.Fprint(w, "retry: 3000\n"); err != nil {
 		return
 	}

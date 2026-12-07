@@ -36,6 +36,7 @@ import { SettingsPage } from "./SettingsPage";
 import { RecoveryCode } from "./RecoveryCode";
 import { NoRecoveryCode, ResetPassword } from "./ResetPassword";
 import { UIProvider, useUI } from "./uiSettings";
+import { noticeBuild } from "./build";
 
 function LoginBrand() {
   return (
@@ -247,7 +248,12 @@ class PageBoundary extends Component<{ page: string; children: ReactNode }, { er
 
 export function App() {
   const route = useRoute();
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSessionNow] = useState<Session | null>(null);
+  // A session answer from a server with a newer build loads it (build.ts):
+  // signed out, there's nothing typed to lose.
+  const setSession = useCallback((s: Session) => {
+    if (!noticeBuild(s.ui, s.authenticated)) setSessionNow(s);
+  }, []);
   const [err, setErr] = useState("");
   // The start page and the sidebar's pinned pages (decision 0044).
   const [settings, setSettings] = useState<UISettings | null>(null);
@@ -259,7 +265,7 @@ export function App() {
       .session()
       .then((s) => (setSession(s), setErr("")))
       .catch(() => setErr("Could not reach the Rackward server."));
-  }, []);
+  }, [setSession]);
   useEffect(check, [check]);
   const authed = !!session?.authenticated;
   const demo = !!session?.demo;

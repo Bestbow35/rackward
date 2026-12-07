@@ -18,7 +18,7 @@ server:
   # bcrypt hash, made with:  rackward hash-password   (or set RACKWARD_SERVER_ADMIN_PASSWORD_HASH;
   # in a shell env file, single-quote it — the hash contains '$')
   admin_password_hash: ${RACKWARD_ADMIN_PASSWORD_HASH}
-  session_ttl: 168h        # a login lasts this long (sessions are in memory: a restart logs you out)
+  session_ttl: 168h        # a login lasts this long, across restarts and updates
   # proxy_header: Remote-User            # auth: proxy only
   # trusted_proxies: ["127.0.0.1", "::1"] # IPs/CIDRs the header is accepted from
 

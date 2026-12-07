@@ -2,12 +2,16 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"testing/fstest"
@@ -143,6 +147,11 @@ func build(d Deps) (http.Handler, []string) {
 		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,
 		runner: d.Actions, loops: d.Loops}
 	s.auth.audit = d.Audit
+	s.auth.log = d.Log
+	_, s.auth.ui = indexPage(d.Web)
+	if err := s.auth.loadSessions(context.Background()); err != nil && d.Log != nil {
+		d.Log.Warn("login sessions: could not read the kept ones; everyone signs in again", "err", err)
+	}
 
 	mux := http.NewServeMux()
 	var patterns []string
@@ -362,13 +371,35 @@ func (d Deps) healthz(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// uiBuildMeta names the <meta> that carries the page's build ID.
+const uiBuildMeta = "rackward-ui"
+
+// indexPage returns the page to serve and the ID of the web build it belongs to:
+// a hash of the built index.html, which names the bundle's hashed files, so it
+// changes whenever the UI does. The ID goes into the page (a <meta>) and into
+// every session answer and the stream's hello: a tab still showing an older
+// build after an update sees the two differ and loads the new one (decision 0061).
+// Without a built UI the ID is "" and nothing is stamped.
+func indexPage(web fs.FS) (page []byte, id string) {
+	index, err := fs.ReadFile(web, "index.html")
+	if err != nil {
+		return []byte(fallbackPage), ""
+	}
+	sum := sha256.Sum256(index)
+	id = hex.EncodeToString(sum[:6])
+	head := bytes.Index(index, []byte("<head>"))
+	if head < 0 {
+		return index, ""
+	}
+	head += len("<head>")
+	meta := `<meta name="` + uiBuildMeta + `" content="` + id + `">`
+	return slices.Concat(index[:head], []byte(meta), index[head:]), id
+}
+
 // ui serves static files from the embedded build, falling back to index.html
 // for client-side routes (SPA). Missing assets with an extension are a real 404.
 func (d Deps) ui() http.Handler {
-	index, err := fs.ReadFile(d.Web, "index.html")
-	if err != nil {
-		index = []byte(fallbackPage)
-	}
+	index, _ := indexPage(d.Web)
 	files := http.FileServerFS(d.Web)
 
 	serveIndex := func(w http.ResponseWriter) {

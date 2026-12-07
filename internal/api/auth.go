@@ -3,9 +3,12 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -42,6 +45,9 @@ type AuthConfig struct {
 	// Tokens keeps the API tokens (M27, decision 0055); nil = none can exist.
 	// Used in password and proxy modes only.
 	Tokens TokenStore
+	// Sessions keeps the login sessions so a restart doesn't sign anyone out
+	// (decision 0061); nil = in memory only, a restart ends them.
+	Sessions SessionStore
 	// MetricsPublic lets /metrics answer without a token (metrics.public,
 	// M28, decision 0056). Off by default.
 	MetricsPublic bool
@@ -52,6 +58,15 @@ type AccountStore interface {
 	Account(ctx context.Context) (store.Account, error)
 	CreateAccount(ctx context.Context, a store.Account) error
 	UpdateAccount(ctx context.Context, a store.Account) error
+}
+
+// SessionStore keeps the login sessions in the database (decision 0061), by
+// the SHA-256 of their token.
+type SessionStore interface {
+	LoginSessions(ctx context.Context, now time.Time) ([]store.LoginSession, error)
+	SaveLoginSession(ctx context.Context, x store.LoginSession) error
+	DeleteLoginSessions(ctx context.Context, hashes ...string) error
+	DeleteLoginSessionsExcept(ctx context.Context, keep string) error
 }
 
 // configUser is the account name when the password hash comes from the config.
@@ -76,13 +91,20 @@ type ctxKey int
 
 const sessionKey ctxKey = iota
 
-// auth holds the in-memory sessions. A restart logs everyone out (decision 0009).
+// session is one signed-in browser, kept by the SHA-256 of its token.
+type session struct {
+	exp  time.Time
+	cred string // credential(account) when it was opened: another password ends it
+}
+
+// auth holds the sessions: in memory, and in cfg.Sessions when set, so a
+// restart doesn't sign anyone out (decision 0061, amending 0009).
 type auth struct {
 	cfg AuthConfig
 	now func() time.Time
 
 	mu       sync.Mutex
-	sessions map[string]time.Time // token → expiry
+	sessions map[string]session // tokenHash(token) → session
 	fails    map[string][]time.Time
 
 	audit func(model.LogEntry) // the log's audit trail (decision 0021); nil = not recorded
@@ -98,6 +120,10 @@ type auth struct {
 	// route says which route pattern a request will reach (set by New, from
 	// the mux): a token may only read the routes on its scope's list.
 	route func(*http.Request) string
+
+	ui string // the web build's ID, sent with every session answer (indexPage)
+
+	log *slog.Logger // nil = not logged
 }
 
 // account returns the admin account: the one kept in the app, else the
@@ -170,7 +196,57 @@ func newAuth(cfg AuthConfig) *auth {
 	if cfg.SessionTTL <= 0 {
 		cfg.SessionTTL = 7 * 24 * time.Hour
 	}
-	return &auth{cfg: cfg, now: time.Now, sessions: map[string]time.Time{}, fails: map[string][]time.Time{}}
+	return &auth{cfg: cfg, now: time.Now, sessions: map[string]session{}, fails: map[string][]time.Time{}}
+}
+
+// tokenHash is how a session is kept: never the token itself.
+func tokenHash(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// credential identifies the password an account has now. A session opened
+// with another one (changed in the config, or the account removed and made
+// again) is over.
+func credential(acct store.Account) string { return fingerprint([]byte(acct.PasswordHash)) }
+
+// loadSessions reads the kept sessions back after a restart (decision 0061).
+// None are lost to a shorter session_ttl: each ends by the new TTL at the latest.
+func (a *auth) loadSessions(ctx context.Context) error {
+	if a.cfg.Sessions == nil || a.cfg.Mode != AuthPassword {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	now := a.now()
+	kept, err := a.cfg.Sessions.LoginSessions(ctx, now)
+	if err != nil {
+		return err
+	}
+	last := now.Add(a.cfg.SessionTTL)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, x := range kept {
+		exp := x.Expires
+		if exp.After(last) {
+			exp = last
+		}
+		a.sessions[x.Hash] = session{exp: exp, cred: x.Cred}
+	}
+	return nil
+}
+
+// persist runs a write to the kept sessions, if there are any. A failure only
+// means the change doesn't outlive a restart, so it's logged, not returned.
+func (a *auth) persist(what string, f func(ctx context.Context, s SessionStore) error) {
+	if a.cfg.Sessions == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	defer cancel()
+	if err := f(ctx, a.cfg.Sessions); err != nil && a.log != nil {
+		a.log.Warn("login sessions: could not "+what, "err", err)
+	}
 }
 
 // user returns who the request is, or "" if it isn't authenticated.
@@ -184,11 +260,15 @@ func (a *auth) user(r *http.Request) string {
 		}
 		return strings.TrimSpace(r.Header.Get(a.cfg.ProxyHeader))
 	case AuthPassword:
-		if c, err := r.Cookie(sessionCookie); err == nil && a.valid(c.Value) {
-			if acct, _, ok := a.account(r.Context()); ok {
-				return acct.Username
-			}
-			return configUser
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			return ""
+		}
+		// No account (removed with reset-login), or one the database can't
+		// read: no session stands for it.
+		acct, _, ok := a.account(r.Context())
+		if ok && a.valid(c.Value, credential(acct)) {
+			return acct.Username
 		}
 	}
 	return ""
@@ -219,49 +299,63 @@ func remoteIP(r *http.Request) (netip.Addr, bool) {
 	return ip.Unmap().WithZone(""), true
 }
 
-func (a *auth) valid(token string) bool {
+// valid reports whether token is a live session opened with the password cred
+// identifies. One that has expired or belongs to another password is ended.
+func (a *auth) valid(token, cred string) bool {
+	h := tokenHash(token)
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	exp, ok := a.sessions[token]
-	if !ok {
-		return false
+	x, ok := a.sessions[h]
+	over := ok && (!a.now().Before(x.exp) || x.cred != cred)
+	if over {
+		delete(a.sessions, h)
 	}
-	if !a.now().Before(exp) {
-		delete(a.sessions, token)
-		return false
+	a.mu.Unlock()
+	if over {
+		a.persist("end a session", func(ctx context.Context, s SessionStore) error { return s.DeleteLoginSessions(ctx, h) })
 	}
-	return true
+	return ok && !over
 }
 
 // stillValid is checked by long-lived requests (SSE) so a logout or an
 // expired session ends them.
 func (a *auth) stillValid(r *http.Request) bool { return a.user(r) != "" }
 
-func (a *auth) newSession() (string, time.Time, error) {
+// newSession opens a session for the account's password (cred) and keeps it.
+func (a *auth) newSession(cred string) (string, time.Time, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", time.Time{}, err
 	}
 	token := base64.RawURLEncoding.EncodeToString(b)
+	h := tokenHash(token)
 	now := a.now()
 	exp := now.Add(a.cfg.SessionTTL)
+	var gone []string
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	for t, e := range a.sessions {
-		if !now.Before(e) {
+	for t, x := range a.sessions {
+		if !now.Before(x.exp) {
 			delete(a.sessions, t)
+			gone = append(gone, t)
 		}
 	}
 	for len(a.sessions) >= maxSessions { // drop the one closest to expiry
 		var oldest string
-		for t, e := range a.sessions {
-			if oldest == "" || e.Before(a.sessions[oldest]) {
+		for t, x := range a.sessions {
+			if oldest == "" || x.exp.Before(a.sessions[oldest].exp) {
 				oldest = t
 			}
 		}
 		delete(a.sessions, oldest)
+		gone = append(gone, oldest)
 	}
-	a.sessions[token] = exp
+	a.sessions[h] = session{exp: exp, cred: cred}
+	a.mu.Unlock()
+	a.persist("keep a session", func(ctx context.Context, s SessionStore) error {
+		if err := s.DeleteLoginSessions(ctx, gone...); err != nil {
+			return err
+		}
+		return s.SaveLoginSession(ctx, store.LoginSession{Hash: h, Cred: cred, Expires: exp})
+	})
 	return token, exp, nil
 }
 
@@ -358,11 +452,14 @@ type sessionInfo struct {
 	// Recovery: a recovery code exists, so a forgotten password can be reset in
 	// the UI (decision 0044).
 	Recovery bool `json:"recovery,omitempty"`
+	// UI: the web build this server serves. A page showing another build loads
+	// this one (after an update, signing in again would otherwise keep the old).
+	UI string `json:"ui,omitempty"`
 }
 
 func (a *auth) info(r *http.Request) sessionInfo {
 	u := a.user(r)
-	out := sessionInfo{Mode: a.cfg.Mode, Authenticated: u != "", User: u, Demo: a.cfg.Demo}
+	out := sessionInfo{Mode: a.cfg.Mode, Authenticated: u != "", User: u, Demo: a.cfg.Demo, UI: a.ui}
 	if a.cfg.Mode == AuthPassword {
 		acct, fromConfig, ok := a.account(r.Context())
 		out.Recovery = ok && acct.RecoveryHash != ""
@@ -387,9 +484,9 @@ func (a *auth) handleSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a.info(r))
 }
 
-// setCookie starts a session for this browser.
-func (a *auth) setCookie(w http.ResponseWriter, r *http.Request) error {
-	token, exp, err := a.newSession()
+// setCookie starts a session for this browser, signed in to acct.
+func (a *auth) setCookie(w http.ResponseWriter, r *http.Request, acct store.Account) error {
+	token, exp, err := a.newSession(credential(acct))
 	if err != nil {
 		return err
 	}
@@ -452,22 +549,24 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "wrong username or password")
 		return
 	}
-	if err := a.setCookie(w, r); err != nil {
+	if err := a.setCookie(w, r, acct); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create a session")
 		return
 	}
 	a.signIn(r, "login", "Signed in", true)
 	writeJSON(w, http.StatusOK, sessionInfo{Mode: a.cfg.Mode, Authenticated: true, User: acct.Username,
-		Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != ""})
+		Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != "", UI: a.ui})
 }
 
 func (a *auth) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
+		h := tokenHash(c.Value)
 		a.mu.Lock()
-		_, had := a.sessions[c.Value]
-		delete(a.sessions, c.Value)
+		_, had := a.sessions[h]
+		delete(a.sessions, h)
 		a.mu.Unlock()
 		if had {
+			a.persist("end a session", func(ctx context.Context, s SessionStore) error { return s.DeleteLoginSessions(ctx, h) })
 			a.signIn(r, "logout", "Signed out", true)
 		}
 	}
