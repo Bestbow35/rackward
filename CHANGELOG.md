@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.5.2 — 2026-12-07
 
 - **Updates no longer sign you out.** Logins are kept in the database, so a restart or an update leaves you signed in
   until the login expires (`server.session_ttl`, 7 days), you log out, or the password changes. Only a hash of each
