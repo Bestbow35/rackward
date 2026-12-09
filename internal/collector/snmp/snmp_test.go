@@ -251,3 +251,52 @@ func TestScrubLocalChassisMAC(t *testing.T) {
 		t.Errorf("local chassis ID not mapped as a MAC: %c %x", got.Type, got.Bytes)
 	}
 }
+
+// Two Juniper EX2200-C on Junos 12.3, scrubbed recordings: IF-MIB with
+// ifStackTable, BRIDGE-MIB, LLDP and a two-link LAG (ae0). Logical units
+// (ge-0/0/11.0) stay virtual; LLDP and the LAG land on the physical ports.
+func TestParseJunosEX2200C(t *testing.T) {
+	for _, c := range []struct {
+		dir, name, ip, chassis string
+		neighbors              []string
+	}{
+		{"ex2200c-12.3-01", "dev-03", "10.0.1.10", "02:00:00:00:00:4a", []string{"ge-0/0/0", "ge-0/0/11", "ge-0/1/0", "ge-0/1/1", "me0"}},
+		{"ex2200c-12.3-02", "dev-02", "10.0.1.11", "02:00:00:00:00:02", []string{"ge-0/0/11", "ge-0/1/0", "ge-0/1/1", "me0"}},
+	} {
+		t.Run(c.dir, func(t *testing.T) {
+			s := load(t, c.dir)
+			if len(s.Devices) != 1 {
+				t.Fatalf("devices: %d", len(s.Devices))
+			}
+			d := s.Devices[0]
+			if d.Kind != model.KindSwitch || d.Vendor != "Juniper" || d.Name != c.name || d.MgmtIP != c.ip || d.ChassisID != c.chassis {
+				t.Errorf("device: %+v", d)
+			}
+			if len(s.Interfaces) != 45 {
+				t.Errorf("interfaces: %d, want 45", len(s.Interfaces))
+			}
+			if ae := iface(t, s, "ae0"); ae.Kind != model.IfBond || ae.SpeedMbps != 2000 {
+				t.Errorf("ae0: %+v", ae)
+			}
+			for _, m := range []string{"ge-0/1/0", "ge-0/1/1"} {
+				if i := iface(t, s, m); !i.Kind.IsPhysical() || i.BondParent != "ae0" {
+					t.Errorf("%s: %+v, want a physical member of ae0", m, i)
+				}
+			}
+			if u := iface(t, s, "ge-0/0/11.0"); u.Kind != model.IfVirtual {
+				t.Errorf("logical unit ge-0/0/11.0 is %s, want virtual", u.Kind)
+			}
+			var got []string
+			for _, n := range s.Neighbors {
+				got = append(got, n.LocalPort)
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, c.neighbors) {
+				t.Errorf("LLDP neighbours on %q, want %q", got, c.neighbors)
+			}
+			if len(s.FDB) == 0 {
+				t.Error("no MAC table")
+			}
+		})
+	}
+}

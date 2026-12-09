@@ -6,7 +6,7 @@ import (
 )
 
 // An all-zero forwarding entry and a subnet mask identify nothing; a real
-// address elsewhere, and a mask-shaped value outside the mask column, still do.
+// address elsewhere, and a mask-shaped value outside ipAdEntNetMask, still do.
 func TestWalkConstantsAreNotLeaks(t *testing.T) {
 	check := func(walk string) string {
 		bad, err := Unapproved("snmp", map[string][]byte{"walk.txt": []byte(walk)})
@@ -19,7 +19,7 @@ func TestWalkConstantsAreNotLeaks(t *testing.T) {
 		t.Errorf("constants reported as real:\n%s", got)
 	}
 	for _, walk := range []string{
-		".1.3.6.1.2.1.4.20.1.3.10.0.0.1 a 192.168.7.9\n",
+		".1.3.6.1.2.1.4.20.1.3.10.0.0.1 a 203.0.113.9\n",
 		".1.3.6.1.2.1.4.21.1.7.10.0.0.1 a 192.0.0.0\n",
 		".1.3.6.1.2.1.17.7.1.2.2.1.2.3.0.17.34.51.68.85 i 1\n",
 	} {
