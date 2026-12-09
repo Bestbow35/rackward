@@ -24,7 +24,13 @@ type Mapper interface {
 // identifier in values and table indices (MACs, IPs) replaced through m.
 func Scrub(w Walk, m Mapper) Walk {
 	out := Walk{}
-	sub := func(col, idx string) int64 { n, _ := w[col+"."+idx].Number(); return n }
+	sub := func(col, idx string) int64 {
+		if idx != "" { // a scalar's OID already ends in its ".0"
+			col += "." + idx
+		}
+		n, _ := w[col].Number()
+		return n
+	}
 	var free []string
 	for oid, v := range w {
 		if !allowed(oid) {

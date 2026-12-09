@@ -13,17 +13,19 @@ import (
 // recorded is every committed fixture that came from real equipment, with the
 // kind whose approval list covers it.
 var recorded = map[string]string{
-	"gate":             KindKey,
-	"media/stack":      "media",
-	"openwrt/24.10":    "openwrt",
-	"proxmox/9.2":      "proxmox",
-	"snmp/apc-smx3000": "snmp",
-	"snmp/esxi-6.7u3":  "snmp",
-	"snmp/esxi-8.0u3":  "snmp",
-	"snmp/swos-2.18":   "snmp",
-	"swos/2.18":        "swos",
-	"truenas/25.10":    "truenas",
-	"unifi/unifi-os":   "unifi",
+	"gate":                 KindKey,
+	"media/stack":          "media",
+	"openwrt/24.10":        "openwrt",
+	"proxmox/9.2":          "proxmox",
+	"snmp/apc-smx3000":     "snmp",
+	"snmp/esxi-6.7u3":      "snmp",
+	"snmp/esxi-8.0u3":      "snmp",
+	"snmp/swos-2.18":       "snmp",
+	"snmp/ex2200c-12.3-01": "snmp",
+	"snmp/ex2200c-12.3-02": "snmp",
+	"swos/2.18":            "swos",
+	"truenas/25.10":        "truenas",
+	"unifi/unifi-os":       "unifi",
 }
 
 // handWritten are the fixtures written from vendors' documentation whose names
