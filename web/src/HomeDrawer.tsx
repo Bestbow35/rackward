@@ -1,81 +1,10 @@
-// Home's editing drawer and autosave (decision 0073): whatever is edited shows
-// on the page at once and is saved a moment later, with a quiet "Saved".
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { HttpError } from "./api";
+// Home's editing drawer (decision 0073): whatever is edited shows on the page
+// at once and is saved a moment later, with a quiet "Saved".
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icons";
 
-export type SaveState = "idle" | "saving" | "saved" | "error";
-
-export const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x.message : dflt);
-
-/**
- * Saves a moment after the last change. `queue` marks a change (and when to
- * save it), `flush` saves now. Saves never overlap: one that comes while
- * another runs waits for it, then sends the latest. Anything unsaved is saved
- * when the editor closes.
- */
-export function useAutosave(save: () => Promise<void>, delay = 500) {
-  const [state, setState] = useState<SaveState>("idle");
-  const [error, setError] = useState("");
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  const timer = useRef(0);
-  const dirty = useRef(false);
-  const running = useRef<Promise<void> | null>(null);
-
-  const run = useCallback(async (): Promise<void> => {
-    window.clearTimeout(timer.current);
-    timer.current = 0;
-    if (running.current) await running.current.catch(() => undefined);
-    if (!dirty.current) return;
-    dirty.current = false;
-    setState("saving");
-    const p = saveRef.current();
-    running.current = p;
-    try {
-      await p;
-      setError("");
-      setState(dirty.current ? "saving" : "saved");
-    } catch (x) {
-      setState("error");
-      setError(errText(x, "Could not save."));
-    } finally {
-      if (running.current === p) running.current = null;
-    }
-  }, []);
-
-  const queue = useCallback(
-    (d = delay) => {
-      dirty.current = true;
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => void run(), d);
-    },
-    [delay, run],
-  );
-
-  useEffect(
-    () => () => {
-      if (dirty.current) void run();
-    },
-    [run],
-  );
-  return { state, error, queue, flush: run, dirty: () => dirty.current };
-}
-
-export function SaveStatus({ state, error }: { state: SaveState; error?: string }) {
-  if (state === "idle") return null;
-  return (
-    <span className={`save-status save-${state}`} role="status" aria-live="polite" title={error || undefined}>
-      {state === "saving" && "Saving…"}
-      {state === "saved" && (
-        <>
-          <Icon name="check" size={13} /> Saved
-        </>
-      )}
-      {state === "error" && (error || "Could not save")}
-    </span>
-  );
-}
+// The save helpers live in autosave.tsx (decision 0075); Home's editors import them from here too.
+export { errText, SaveStatus, useAutosave, type SaveState } from "./autosave";
 
 /** The drawer on the right (a sheet from the bottom on a phone). The page stays usable behind it. */
 export function Drawer({ title, sub, status, onClose, children, footer, wide }: {

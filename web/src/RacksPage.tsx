@@ -15,6 +15,7 @@ import { api, HttpError, type BMC, type Ports, type Rack, type RackCable, type R
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { KindIcon, kindLabel, statusOf } from "./DeviceNodeView";
 import { Icon } from "./Icons";
+import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { Modal } from "./ManualTools";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
@@ -695,6 +696,7 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       portChoices={portChoices}
                       onClose={() => setWireEdit(null)}
                       onDone={formDone}
+                      onStored={loadRacks}
                     />
                   ) : wireEdit && wireEdit.link ? (
                     <RouteForm
@@ -854,11 +856,15 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           maxUnits={maxUnits}
           onClose={() => setRackForm(null)}
           onSave={async (name, units, width) => {
-            if (rackForm === "new") await api.addRack(name, units, width);
-            else await api.editRack(rackForm.id, name, units, width);
+            await api.addRack(name, units, width);
             setRackForm(null);
             await loadRacks();
-            say(rackForm === "new" ? `Rack “${name}” created.` : "Rack saved.");
+            say(`Rack “${name}” created.`);
+          }}
+          onStore={async (name, units, width) => {
+            if (rackForm === "new") return;
+            await api.editRack(rackForm.id, name, units, width);
+            await loadRacks();
           }}
           onRemove={
             rackForm === "new"
@@ -891,6 +897,14 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             await loadRacks();
             void loadNodes();
             say(draft.id ? "Saved." : "Mounted.");
+          }}
+          onStore={async (it, ctl, was) => {
+            if (!draft.id) return;
+            await api.editItem(draft.id, it);
+            if (ctl && ctl !== was) await api.setBmc(ctl, it.device_id ? { host_device_id: it.device_id } : { host_item_id: draft.id });
+            else if (ctl === "" && was) await api.clearBmc(was);
+            await loadRacks();
+            void loadNodes();
           }}
           onRemove={
             draft.id
@@ -1222,11 +1236,16 @@ function RackView({ r, byId, live, U, W, plugs, locked, pending, onPort, draggin
   );
 }
 
-function RackForm({ rack, maxUnits, onClose, onSave, onRemove }: {
+/** A rack's settings. An existing rack saves by itself; a new one is made with Create, and what was typed is kept
+ *  as a draft until then (decision 0075). */
+function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
   rack: Rack | null;
   maxUnits: number;
   onClose: () => void;
+  /** Create the rack (and close). */
   onSave: (name: string, units: number, width: number) => Promise<void>;
+  /** Save an existing rack's change, staying open. */
+  onStore: (name: string, units: number, width: number) => Promise<void>;
   onRemove?: () => Promise<void>;
 }) {
   const [name, setName] = useState(rack?.name ?? "");
@@ -1246,13 +1265,25 @@ function RackForm({ rack, maxUnits, onClose, onSave, onRemove }: {
       setBusy(false);
     }
   };
+  const valid = name.trim() !== "" && units >= 1 && units <= maxUnits && units >= top;
+  const saver = useSavedValue({ name: name.trim(), units, width }, (v) => onStore(v.name, v.units, v.width), {
+    delay: 800,
+    enabled: !!rack,
+    valid: () => valid,
+  });
+  const draft = useDraft(rack ? null : "rack-new", { name, units, width }, (d) => (setName(d.name), setUnits(d.units), setWidth(d.width)));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void run(() => onSave(name.trim(), units, width));
+    if (rack) void saver.flush().then(() => saver.state !== "error" && onClose());
+    else void run(async () => (await onSave(name.trim(), units, width), draft.clear()));
   };
-  const valid = name.trim() !== "" && units >= 1 && units <= maxUnits && units >= top;
+  const close = () => {
+    if (rack) void saver.flush();
+    onClose();
+  };
   return (
-    <Modal title={rack ? `Edit ${rack.name}` : "New rack"} onClose={onClose}>
+    <Modal title={rack ? `Edit ${rack.name}` : "New rack"} onClose={close}>
+      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setName(""), setWidth(19), setUnits(12))} />}
       <form onSubmit={submit}>
         <div className="form-grid">
           <label className="wide">
@@ -1318,12 +1349,24 @@ function RackForm({ rack, maxUnits, onClose, onSave, onRemove }: {
             </button>
           )}
           <span className="spacer" />
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="primary" disabled={busy || !valid}>
-            {busy ? "Saving…" : rack ? "Save" : "Create rack"}
-          </button>
+          {rack ? (
+            <>
+              <SaveStatus state={saver.state} error={saver.error} />
+              {!valid && <span className="warn-text small">Not saved until it has a name and a height that fits.</span>}
+              <button type="submit" className="primary">
+                Done
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => (draft.clear(), onClose())} title="Close and forget what was typed">
+                Discard
+              </button>
+              <button type="submit" className="primary" disabled={busy || !valid}>
+                {busy ? "Saving…" : "Create rack"}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </Modal>
@@ -1332,7 +1375,8 @@ function RackForm({ rack, maxUnits, onClose, onSave, onRemove }: {
 
 const portLooks = new Set(["switch", "patch", "pdu", "kvm", "pi", "console"]);
 
-function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, heights, live, onClose, onSave, onRemove }: {
+/** Hardware in a rack. A mounted item saves by itself (decision 0075); a new one is mounted with Mount. */
+function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, heights, live, onClose, onSave, onStore, onRemove }: {
   ctl?: string; // its management controller now
   draft: Draft;
   racks: Rack[];
@@ -1342,6 +1386,8 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, heights, live, onCl
   live: Map<string, Ports>;
   onClose: () => void;
   onSave: (it: RackItemInput, ctl: string | undefined) => Promise<void>; // ctl: "" = none, undefined = unchanged
+  /** Save a mounted item's change, staying open; `was` is its controller before. */
+  onStore: (it: RackItemInput, ctl: string | undefined, was: string | undefined) => Promise<void>;
   onRemove?: () => Promise<void>;
 }) {
   const i = draft.init;
@@ -1398,8 +1444,28 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, heights, live, onCl
     }
   };
 
+  const input: RackItemInput = { rack_id: rackId, kind, preset, device_id: deviceId || undefined, label: label.trim(), model: model.trim(), ports, position, height };
+  const ctlNow = useRef(ctl0 ?? "");
+  const saver = useSavedValue(
+    { input, ctl: hasMgmtPort(lookFor({ kind, preset, height }, deviceId ? nodes.find((n) => n.id === deviceId) : undefined).look.t) ? ctl : ctlNow.current },
+    async (v) => {
+      const was = ctlNow.current;
+      await onStore(v.input, v.ctl !== was ? v.ctl : undefined, was || undefined);
+      ctlNow.current = v.ctl;
+    },
+    { delay: 800, enabled: !!draft.id, valid: (v) => !!v.input.position && starts.includes(v.input.position) },
+  );
+  const close = () => {
+    if (draft.id) void saver.flush();
+    onClose();
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (draft.id) {
+      await saver.flush();
+      if (saver.state !== "error") onClose();
+      return;
+    }
     setBusy(true);
     setErr("");
     try {
@@ -1415,7 +1481,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, heights, live, onCl
   const title = draft.id ? `Edit ${label || node?.name || model || p.name}` : node ? `Mount ${node.name}` : "Add hardware";
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={close}>
       <form onSubmit={submit} className="item-form">
         <div className={`item-preview ${rack.width === 10 ? "mini" : ""}`} aria-hidden="true">
           <span className="rk-item" style={{ height: Math.min(height, 6) * 30 - 2, width: rack.width === 10 ? 250 : 500 }}>
@@ -1571,12 +1637,23 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, heights, live, onCl
             </button>
           )}
           <span className="spacer" />
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="primary" disabled={busy || starts.length === 0 || !position}>
-            {busy ? "Saving…" : draft.id ? "Save" : "Mount"}
-          </button>
+          {draft.id ? (
+            <>
+              <SaveStatus state={saver.state} error={saver.error} />
+              <button type="submit" className="primary">
+                Done
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="primary" disabled={busy || starts.length === 0 || !position}>
+                {busy ? "Saving…" : "Mount"}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </Modal>

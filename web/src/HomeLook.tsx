@@ -119,6 +119,7 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
     </label>
   );
   const close = async () => {
+    if (newTab.trim()) addTab(); // a typed tab is kept
     await saver.flush();
     onClose();
   };
@@ -211,7 +212,8 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
           )}
           <span className="hd-inline">
             <input value={newTab} onChange={(e) => setNewTab(e.target.value)} placeholder="A new tab, like Media" maxLength={40}
-              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTab())} disabled={l.tabs.length >= 12} />
+              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTab())} disabled={l.tabs.length >= 12}
+              onBlur={() => newTab.trim() && addTab()} />
             <button type="button" onClick={addTab} disabled={!newTab.trim()}>
               <Icon name="plus" size={14} /> Add
             </button>

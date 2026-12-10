@@ -42,7 +42,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 |---|---|
 | **Every app, found** | Each web app Rackward finds gets a card with its icon, status, response time and uptime, its full address and the VM or container it runs in. Groups, tabs, bookmarks and Favorites; typing anywhere searches. |
 | **Widgets** | Live numbers on the cards from [169 apps](docs/widgets.md), ported from Homepage: Pi-hole's blocked queries, Sonarr's queue, Proxmox's guests, qBittorrent's speeds… Set up in the browser, and they can reuse a source you already added. Every widget only reads. An info strip on top holds a greeting, the time, search, the host's resources and the weather. |
-| **Arrange it live** | Drag cards, groups, bookmarks and info items where you want them, with a mouse or a finger, and widen a card by its corner. Every change shows as you make it and saves by itself, with Undo. Cards can have their own colour, and a background image of your own can sit behind the whole app. |
+| **Arrange it live** | Drag cards, groups, bookmarks and info items where you want them, with a mouse or a finger, and widen a card by its corner. Every change shows as you make it and saves by itself, with Undo; something new is added as soon as it's complete, even if you just click away. Cards can have their own colour, and a background image of your own can sit behind the whole app. |
 | **Coming from Homepage** | Import your Homepage `settings.yaml`, `services.yaml`, `bookmarks.yaml` and `widgets.yaml`, see the plan first, and export back. Docker containers' `homepage.*` labels are offered as suggestions on their cards. |
 
 ![Home with a background image, frosted cards, live widgets and the info strip](docs/screenshots/home.png)

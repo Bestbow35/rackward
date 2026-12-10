@@ -1,8 +1,9 @@
 // A device's notes and runbooks and where its credentials are kept (M22,
 // decision 0037), on its page. Writing a note opens the Notes page.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, HttpError, type CredentialRef, type Note } from "./api";
+import { api, type CredentialRef, type Note } from "./api";
 import { Icon } from "./Icons";
+import { SaveStatus, useSavedValue } from "./autosave";
 import { kindLabel } from "./NotesPage";
 import { href } from "./route";
 import { timeAgo } from "./time";
@@ -35,6 +36,7 @@ export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
   useEffect(load, [load]);
 
   const edit = () => {
+    saver.reset(cred?.location ?? ""); // what's stored now counts as saved
     setChoice(cred?.location ?? "");
     setText("");
     setEditing(true);
@@ -47,16 +49,21 @@ export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
   const mine = cred && !used.includes(cred.location) ? [cred.location, ...used] : used;
   const common = places.filter((p) => !mine.includes(p));
 
+  // Saves by itself: a pick at once, typed text a moment after typing stops (decision 0075).
+  const where = choice === other ? text.trim() : choice;
+  const saver = useSavedValue(
+    where,
+    async (w) => {
+      await api.setCredentials(subject, w);
+      setErr("");
+      load();
+    },
+    { delay: choice === other ? 900 : 0, enabled: editing, valid: (w) => choice !== other || w !== "" },
+  );
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    setErr("");
-    try {
-      await api.setCredentials(subject, choice === other ? text : choice);
-      setEditing(false);
-      load();
-    } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not save it.");
-    }
+    await saver.flush();
+    if (saver.state !== "error") setEditing(false);
   };
 
   if (!notes) return null;
@@ -110,11 +117,9 @@ export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
               />
             )}
             <button className="primary" type="submit">
-              Save
+              Done
             </button>
-            <button type="button" onClick={() => (setEditing(false), setErr(""))}>
-              Cancel
-            </button>
+            <SaveStatus state={saver.state} error={saver.error} />
             <span className="small muted">Where they're kept, never the password itself.</span>
             {err && <span className="small bad">{err}</span>}
           </form>

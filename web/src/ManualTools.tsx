@@ -2,6 +2,7 @@
 // decision 0017). Discovery never changes or removes what is added here.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api, manualKinds, type DeviceDetail, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
+import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 
 const kindLabel: Record<string, string> = {
   unmanaged: "unmanaged switch",
@@ -91,7 +92,16 @@ function PortPick({ id, deviceID, value, onChange }: { id: string; deviceID: str
 }
 
 /** Add (or edit) a device by hand, optionally cabled to a port right away. */
-export function DeviceForm({ nodes, edit, onClose, onDone }: { nodes: TopoNode[]; edit?: DeviceDetail; onClose: () => void; onDone: (id: string) => void }) {
+/** A device added by hand. Editing one saves by itself; a new one is added with Add, and what was typed is kept as
+ *  a draft until then (decision 0075). */
+export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
+  nodes: TopoNode[];
+  edit?: DeviceDetail;
+  onClose: () => void;
+  onDone: (id: string) => void;
+  /** An edit was saved; the form stays open. */
+  onStored?: () => void;
+}) {
   const [d, setD] = useState<ManualDeviceInput>(() =>
     edit
       ? { name: edit.name, kind: edit.kind, vendor: edit.vendor ?? "", model: edit.model ?? "", mgmt_ip: edit.mgmt_ip ?? "",
@@ -103,18 +113,33 @@ export function DeviceForm({ nodes, edit, onClose, onDone }: { nodes: TopoNode[]
   const [myPort, setMyPort] = useState("Port1");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const saver = useSavedValue(
+    d,
+    async (v) => {
+      if (!edit) return;
+      await api.editDevice(edit.id, v);
+      onStored?.();
+    },
+    { delay: 800, enabled: !!edit, valid: (v) => v.name.trim() !== "" },
+  );
+  const draft = useDraft(edit ? null : "manual-device-new", { d, to, toPort, myPort }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort)));
+  const close = () => {
+    if (edit) void saver.flush();
+    onClose();
+  };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (edit) {
+      await saver.flush();
+      if (saver.state !== "error" && !saver.invalid) onDone(edit.id);
+      return;
+    }
     setBusy(true);
     setErr("");
     try {
-      if (edit) {
-        await api.editDevice(edit.id, d);
-        onDone(edit.id);
-        return;
-      }
       const { id } = await api.addDevice(d);
+      draft.clear();
       if (to) {
         try {
           await api.addCable({ device_id: to, interface: toPort || undefined }, { device_id: id, interface: d.ports > 0 ? myPort : undefined });
@@ -132,10 +157,15 @@ export function DeviceForm({ nodes, edit, onClose, onDone }: { nodes: TopoNode[]
   };
 
   return (
-    <Modal title={edit ? `Edit ${edit.name}` : "Add a device by hand"} onClose={onClose}>
+    <Modal title={edit ? `Edit ${edit.name}` : "Add a device by hand"} onClose={close}>
       <p className="muted small">
         For things no source can see: a dumb switch, a patch panel's far end, a device without an API. Discovery never changes or removes it.
       </p>
+      {draft.restored && (
+        <DraftNote
+          onDiscard={() => (draft.clear(), setD({ name: "", kind: "unmanaged", vendor: "", model: "", mgmt_ip: "", ports: 8 }), setTo(""), setToPort(""), setMyPort("Port1"))}
+        />
+      )}
       <form className="ms-grid" onSubmit={save}>
         <label className="ms-wide" htmlFor="md-name">
           Name *
@@ -193,12 +223,24 @@ export function DeviceForm({ nodes, edit, onClose, onDone }: { nodes: TopoNode[]
         )}
         {err && <p className="error ms-wide">{err}</p>}
         <div className="svc-actions ms-wide">
-          <button type="submit" className="primary" disabled={busy || !d.name.trim()}>
-            {busy ? "Saving…" : edit ? "Save" : "Add"}
-          </button>
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
+          {edit ? (
+            <>
+              <button type="submit" className="primary">
+                Done
+              </button>
+              <SaveStatus state={saver.state} error={saver.error} />
+              {saver.invalid && <span className="warn-text small">Not saved until it has a name.</span>}
+            </>
+          ) : (
+            <>
+              <button type="submit" className="primary" disabled={busy || !d.name.trim()}>
+                {busy ? "Saving…" : "Add"}
+              </button>
+              <button type="button" onClick={() => (draft.clear(), onClose())} title="Close and forget what was typed">
+                Discard
+              </button>
+            </>
+          )}
         </div>
       </form>
     </Modal>
@@ -213,12 +255,15 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
   const [bp, setBp] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // Closed before Add: what was picked is put back next time (decision 0075).
+  const draft = useDraft(`cable-new:${from ?? ""}`, { a, ap, b, bp }, (x) => (setA(x.a), setAp(x.ap), setB(x.b), setBp(x.bp)));
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
     try {
       await api.addCable({ device_id: a, interface: ap || undefined }, { device_id: b, interface: bp || undefined });
+      draft.clear();
       onDone();
     } catch (x) {
       setErr((x as Error).message);
@@ -230,6 +275,7 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
       <p className="muted small">
         A cable added by hand wins its ports: discovery won't put another link there, and never removes it. Leave a port unknown if you don't know it.
       </p>
+      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setA(from ?? ""), setAp(""), setB(""), setBp(""))} />}
       <form className="ms-grid" onSubmit={save}>
         <label htmlFor="mc-a">
           From
@@ -252,8 +298,8 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
           <button type="submit" className="primary" disabled={busy || !a || !b}>
             {busy ? "Saving…" : "Add cable"}
           </button>
-          <button type="button" onClick={onClose}>
-            Cancel
+          <button type="button" onClick={() => (draft.clear(), onClose())} title="Close and forget what was picked">
+            Discard
           </button>
         </div>
       </form>
@@ -385,7 +431,7 @@ export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: Dev
         )}
       </div>
       {err && <p className="error">{err}</p>}
-      {editing && <DeviceForm nodes={nodes} edit={d} onClose={() => setEditing(false)} onDone={() => (setEditing(false), onChanged())} />}
+      {editing && <DeviceForm nodes={nodes} edit={d} onClose={() => setEditing(false)} onDone={() => (setEditing(false), onChanged())} onStored={onChanged} />}
       {cable && <CableForm nodes={nodes} from={d.id} onClose={() => setCable(false)} onDone={() => (setCable(false), onChanged())} />}
     </>
   );

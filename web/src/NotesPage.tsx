@@ -18,6 +18,7 @@ import {
   type NoteVersion,
 } from "./api";
 import { Icon } from "./Icons";
+import { DraftNote, SaveStatus, useAutosave, useDraft } from "./autosave";
 import { Markdown } from "./markdown";
 import { LinkTextarea, useLinkTargets } from "./NoteLinkPicker";
 import { makeResolver } from "./noteLinks";
@@ -189,6 +190,7 @@ export function NotesPage({
               title={title}
               targets={targets}
               onSaved={(n) => (load(), reloadTargets(), navigate({ page: "notes", id: n.id }, true))}
+              onStored={() => (load(), reloadTargets())}
               onCancel={() => history.back()}
             />
           )}
@@ -250,20 +252,26 @@ function SubjectPicker({ value, onChange }: { value: string; onChange: (s: strin
   );
 }
 
-/** Writes a new note, or edits one (note set). */
+/** Writes a new note, or edits one (note set). Every save is a version, so it saves when it's left (Done, another
+ *  page, the tab hidden or closed), not after each pause; meanwhile what's written is a draft in this browser
+ *  (decision 0075). */
 function NoteEditor({
   subject,
   note,
   title: firstTitle,
   targets,
   onSaved,
+  onStored,
   onCancel,
 }: {
   subject?: string;
   note?: Note;
   title?: string;
   targets: LinkTargets | null;
+  /** Done: saved, close the editor. */
   onSaved: (n: Note) => void;
+  /** Saved without Done (the editor was left): the list is out of date. */
+  onStored: (n: Note) => void;
   onCancel: () => void;
 }) {
   const [subj, setSubj] = useState(note?.subject ?? subject ?? "");
@@ -273,10 +281,42 @@ function NoteEditor({
   const [review, setReview] = useState(note?.review_every ?? 0);
   const [tpl, setTpl] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const links = useMemo(() => makeResolver(targets), [targets]);
-  const dirty = !note || subj !== note.subject || kind !== note.kind || title !== note.title || body !== note.body || review !== note.review_every;
+  const value = { subject: subj, kind, title, body, review_every: review };
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const idRef = useRef(note?.id ?? 0);
+  const verRef = useRef(note?.version);
+  const discarded = useRef(false);
+  const lastSaved = useRef<Note | undefined>(note);
+  const storedRef = useRef(onStored);
+  storedRef.current = onStored;
+  const draft = useDraft(note ? `note:${note.id}` : `note-new:${subject ?? ""}`, value, (d) => {
+    setSubj(d.subject);
+    setKind(d.kind);
+    setTitle(d.title);
+    setBody(d.body);
+    setReview(d.review_every);
+  });
+  const draftClear = useRef(draft.clear);
+  draftClear.current = draft.clear;
+  const saver = useAutosave(async () => {
+    const v = valueRef.current;
+    if (discarded.current || !v.title.trim()) return; // no title yet: the draft keeps it
+    const n = idRef.current ? await api.saveNote(idRef.current, { ...v, version: verRef.current }) : await api.addNote(v);
+    idRef.current = n.id;
+    verRef.current = n.version;
+    lastSaved.current = n;
+    draftClear.current();
+    storedRef.current(n);
+  });
+  const first = useRef(JSON.stringify(value));
+  const json = JSON.stringify(value);
+  const queue = saver.queue;
+  useEffect(() => {
+    if (json !== first.current) queue(-1); // saved when the editor is left
+  }, [json, queue]);
 
   // A template only fills in a start: the title if it's still empty (or the
   // last template's), the text, the kind. Written text isn't replaced unasked.
@@ -299,21 +339,40 @@ function NoteEditor({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    setErr("");
-    try {
-      const input = { subject: subj, kind, title, body, version: note?.version, review_every: review };
-      onSaved(note ? await api.saveNote(note.id, input) : await api.addNote(input));
-    } catch (x) {
-      setErr(errText(x, "Could not save the note."));
-    } finally {
-      setBusy(false);
+    if (!title.trim()) {
+      setErr("A note needs a title. What you wrote is kept.");
+      return;
     }
+    setErr("");
+    await saver.flush();
+    if (saver.dirty()) return;
+    if (lastSaved.current) onSaved(lastSaved.current);
+    else onCancel();
+  };
+  const discard = () => {
+    const changed = json !== first.current;
+    if (changed && !window.confirm(note ? "Forget the changes you made?" : "Forget this note?")) return;
+    discarded.current = true;
+    draft.clear();
+    onCancel();
   };
 
   return (
     <form ref={revealOnPhone} className="card note-editor" onSubmit={submit}>
       <h3>{note ? "Edit" : "New note"}</h3>
+      {draft.restored && (
+        <DraftNote
+          onDiscard={() => {
+            draft.clear();
+            setSubj(note?.subject ?? subject ?? "");
+            setKind(note?.kind ?? "note");
+            setTitle(note?.title ?? firstTitle ?? "");
+            setBody(note?.body ?? "");
+            setReview(note?.review_every ?? 0);
+          }}>
+          Put back what you wrote last time and didn't save.
+        </DraftNote>
+      )}
       <div className="note-meta-row">
         <label>
           About
@@ -380,12 +439,14 @@ function NoteEditor({
       </p>
       {err && <p className="error">{err}</p>}
       <div className="row-actions">
-        <button className="primary" type="submit" disabled={busy || !title.trim() || !dirty}>
-          {busy ? "Saving…" : "Save"}
+        <button className="primary" type="submit" disabled={saver.state === "saving"}>
+          Done
         </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
+        <button type="button" onClick={discard} title={note ? "Close without saving the changes" : "Close without keeping this note"}>
+          {note ? "Discard changes" : "Discard"}
         </button>
+        <SaveStatus state={saver.state} error={saver.error} />
+        <span className="muted small">{title.trim() ? "Saved when you leave it, as a new version" : "Kept here until it has a title"}</span>
       </div>
     </form>
   );
@@ -455,6 +516,7 @@ function NoteView({
         note={n}
         targets={targets}
         onSaved={(x) => (setN(x), setEditing(false), setVersions(null), onChanged())}
+        onStored={(x) => (x.id === id && setN(x), setVersions(null), onChanged())}
         onCancel={() => setEditing(false)}
       />
     );

@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type AlertRuleDTO, type TargetInfo } from "./api";
 import { Icon } from "./Icons";
+import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 
 // --- where messages go ---------------------------------------------------------------
 
@@ -561,18 +562,23 @@ export function RulePresets({
   );
 }
 
-/** One rule, by hand: what, where to, and optional narrowing. */
+/** One rule, by hand: what, where to, and optional narrowing. A rule being edited saves by itself; a new one is
+ *  added with Add, and what was set is kept as a draft until then (decision 0075). */
 export function RuleForm({
   rule,
   targets,
   taken,
   onSaved,
+  onStored,
   onCancel,
 }: {
   rule?: AlertRuleDTO;
   targets: TargetInfo[];
   taken: string[];
+  /** Added (or Done): close. */
   onSaved: () => void;
+  /** An edit was saved; the form stays open. */
+  onStored: () => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(rule?.name ?? "");
@@ -591,23 +597,48 @@ export function RuleForm({
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);
+  const min = Number(cooldown);
+  const body = {
+    name: name.trim(),
+    kinds,
+    notify: to,
+    device: list(device),
+    service: list(service),
+    cooldown_s: Math.round(min * 60),
+    immediate,
+  };
+  const okCooldown = Number.isFinite(min) && min >= 0 && min <= 1440;
+  const saver = useSavedValue(
+    body,
+    async (b) => {
+      await api.saveRule(b);
+      onStored();
+    },
+    { delay: 800, enabled: editing, valid: (b) => b.kinds.length > 0 && b.notify.length > 0 && Number.isFinite(b.cooldown_s) && b.cooldown_s >= 0 && b.cooldown_s <= 86400 },
+  );
+  const draft = useDraft(editing ? null : "alert-rule-new", { name, kinds, to, device, service, cooldown, immediate }, (d) => {
+    setName(d.name);
+    setKinds(d.kinds);
+    setTo(d.to.filter((t) => targets.some((x) => x.name === t)));
+    setDevice(d.device);
+    setService(d.service);
+    setCooldown(d.cooldown);
+    setImmediate(d.immediate);
+  });
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editing && taken.includes(name.trim())) return setErr("A rule with that name exists.");
-    const min = Number(cooldown);
-    if (!Number.isFinite(min) || min < 0 || min > 1440) return setErr("Cooldown: 0 to 1440 minutes.");
+    if (editing) {
+      await saver.flush();
+      if (saver.state !== "error" && !saver.invalid) onSaved();
+      return;
+    }
+    if (taken.includes(name.trim())) return setErr("A rule with that name exists.");
+    if (!okCooldown) return setErr("Cooldown: 0 to 1440 minutes.");
     setBusy(true);
     setErr("");
     try {
-      await api.saveRule({
-        name: name.trim(),
-        kinds,
-        notify: to,
-        device: list(device),
-        service: list(service),
-        cooldown_s: Math.round(min * 60),
-        immediate,
-      });
+      await api.saveRule(body);
+      draft.clear();
       onSaved();
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
@@ -625,6 +656,20 @@ export function RuleForm({
   return (
     <form className="card ms-form" onSubmit={save}>
       <h4>{editing ? `Edit ${rule.name}` : "Add a rule"}</h4>
+      {draft.restored && (
+        <DraftNote
+          onDiscard={() => {
+            draft.clear();
+            setName("");
+            setKinds(["service_down"]);
+            setTo(targets.map((t) => t.name));
+            setDevice("");
+            setService("");
+            setCooldown("10");
+            setImmediate(false);
+          }}
+        />
+      )}
       <div className="ms-grid">
         <label className="ms-wide">
           Name
@@ -673,12 +718,26 @@ export function RuleForm({
       </details>
       {err && <p className="error">{err}</p>}
       <div className="svc-actions">
-        <button type="submit" className="primary" disabled={busy || kinds.length === 0 || to.length === 0 || name.trim() === ""}>
-          {busy ? "Saving…" : "Save"}
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
+        {editing ? (
+          <>
+            <button type="submit" className="primary">
+              Done
+            </button>
+            <SaveStatus state={saver.state} error={saver.error} />
+            {(saver.invalid || !okCooldown) && (
+              <span className="warn-text small">Not saved until it has something to tell, somewhere to send it and a cooldown of 0 to 1440 minutes.</span>
+            )}
+          </>
+        ) : (
+          <>
+            <button type="submit" className="primary" disabled={busy || kinds.length === 0 || to.length === 0 || name.trim() === ""}>
+              {busy ? "Saving…" : "Add the rule"}
+            </button>
+            <button type="button" onClick={() => (draft.clear(), onCancel())} title="Close and forget what was set">
+              Discard
+            </button>
+          </>
+        )}
       </div>
     </form>
   );

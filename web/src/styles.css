@@ -11600,6 +11600,18 @@ a.bm:focus-visible {
   color: var(--down);
   white-space: normal;
 }
+/* A form put back from what was typed last time (decision 0075). */
+.draft-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--ink);
+}
 .home-err {
   display: flex;
   align-items: center;

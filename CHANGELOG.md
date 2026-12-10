@@ -6,6 +6,29 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.6.1 — 2026-12-10
+
+- **Nothing you set up is lost by clicking away.** Changes now save by themselves across the whole app, not only on
+  Home.
+  - **On Home**, a new widget, link or bookmark adds itself once it's complete: a widget once it can be read, a link
+    or bookmark once it has a name and an address. Closing the drawer is enough; no *Add* or *Done* needed. A new
+    group or tab name you typed is kept too.
+  - **Elsewhere, editing something saves as you go:**
+    - service checks, faceplate layouts and devices added by hand;
+    - assets and their settings;
+    - floors, rooms and labels;
+    - racks and mounted hardware;
+    - Power's price and outlets, and Media's library settings;
+    - where a device's credentials are kept, and alert rules.
+  - **Notes save when you leave them**, so each edit is one version instead of one per pause. Rack cables and wall
+    jacks also save when you leave them, never while a port name is half typed.
+  - **A form you leave unfinished remembers what you typed** in this browser, and puts it back next time with a way
+    to start over. Passwords and keys are never kept this way.
+  - *Cancel* is now *Discard*: the way to close without keeping it.
+
+  Sign-in, passwords, API tokens and the forms that take an app's credentials still save with their button, on
+  purpose. Decision 0075.
+
 ## v1.6.0 — 2026-12-10
 
 - **Home is now a start page you build yourself.** It still finds every web app by itself. Each card now also shows:

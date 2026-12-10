@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, type HomeBookmark, type HomeTile } from "./api";
 import { IconPicker } from "./HomeWidgets";
-import { Drawer, errText, SaveStatus, useAutosave } from "./HomeDrawer";
+import { Drawer, SaveStatus, useAutosave } from "./HomeDrawer";
+import { DraftNote, useDraft } from "./autosave";
 import { arrange, arrowStep, dndItem, dndList, type DragKind, type DragState } from "./homeDrag";
 import { Icon } from "./Icons";
 
@@ -170,7 +171,8 @@ function Fields({ b, groups, onChange }: { b: BookmarkDraft; groups: string[]; o
 
 const draftOf = (b: HomeBookmark): BookmarkDraft => ({ group: b.group, name: b.name, abbr: b.abbr, icon: b.icon, url: b.url, description: b.description });
 
-/** The drawer for a bookmark: an existing one saves itself; a new one is added with Add. */
+/** The drawer for a bookmark. It saves itself; a new one is added by itself as soon as it has a name and an
+ *  address (decision 0075), and until then what was typed is kept as a draft in this browser. */
 export function BookmarkDrawer({ bookmark, groups, group, onDraft, onChanged, onAdded, onRemove, onClose }: {
   bookmark?: HomeBookmark;
   groups: string[];
@@ -179,22 +181,40 @@ export function BookmarkDrawer({ bookmark, groups, group, onDraft, onChanged, on
   /** The bookmark as it's edited, drawn on the page (null: done). */
   onDraft: (id: number, b: BookmarkDraft | null) => void;
   onChanged: () => void;
+  /** Add the bookmark was clicked: it exists now. */
   onAdded?: (id: number) => void;
   onRemove: (b: HomeBookmark) => void;
   onClose: () => void;
 }) {
-  const [b, setB] = useState<BookmarkDraft>(() =>
-    bookmark ? draftOf(bookmark) : { group: group || groups[0] || "Bookmarks", name: "", abbr: "", icon: "", url: "", description: "" },
-  );
+  const blankDraft: BookmarkDraft = { group: group || groups[0] || "Bookmarks", name: "", abbr: "", icon: "", url: "", description: "" };
+  const [b, setB] = useState<BookmarkDraft>(() => (bookmark ? draftOf(bookmark) : blankDraft));
   const bRef = useRef(b);
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const id = bookmark?.id ?? 0;
+  const idRef = useRef(bookmark?.id ?? 0);
+  const [createdId, setCreatedId] = useState(0);
+  const id = bookmark?.id ?? createdId;
+  const discarded = useRef(false);
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
+  const draft = useDraft(bookmark || createdId ? null : "bookmark-new", b, (d) => {
+    bRef.current = d;
+    setB(d);
+  });
+  const draftClear = useRef(draft.clear);
+  draftClear.current = draft.clear;
   const saver = useAutosave(async () => {
     const x = bRef.current;
-    if (!x.name.trim() || !validURL(x.url) || !x.group.trim()) return; // not valid yet: kept until it is
-    await api.saveBookmark(id, x);
-    onChanged();
+    if (discarded.current || !validBookmark(x)) return; // not valid yet: kept until it is
+    if (idRef.current) {
+      await api.saveBookmark(idRef.current, x);
+    } else {
+      const r = await api.addBookmark(x);
+      idRef.current = r.id;
+      draftClear.current();
+      setCreatedId(r.id);
+    }
+    setErr("");
+    onChangedRef.current();
   }, 500);
   const onDraftRef = useRef(onDraft);
   onDraftRef.current = onDraft;
@@ -204,57 +224,66 @@ export function BookmarkDrawer({ bookmark, groups, group, onDraft, onChanged, on
     const n = { ...bRef.current, ...p };
     bRef.current = n;
     setB(n);
-    if (bookmark) {
-      onDraft(id, n);
-      saver.queue(delay);
-    }
+    if (idRef.current) onDraft(idRef.current, n);
+    saver.queue(delay);
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (bookmark) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const r = await api.addBookmark(bRef.current);
-      onChanged();
-      onAdded?.(r.id);
-    } catch (x) {
-      setErr(errText(x, "Could not add the bookmark."));
-    } finally {
-      setBusy(false);
+    if (!validBookmark(bRef.current)) {
+      setErr("A bookmark needs a name and an address that starts with http:// or https://. What you typed is kept.");
+      return;
     }
+    saver.queue(0);
+    await saver.flush();
+    if (idRef.current && !bookmark) onAdded?.(idRef.current);
   };
   const close = async () => {
     await saver.flush();
     onClose();
   };
-  const invalid = bookmark && (!b.name.trim() || !validURL(b.url));
+  const discard = () => {
+    discarded.current = true;
+    draft.clear();
+    onClose();
+  };
+  const exists = !!id;
+  const invalid = !validBookmark(b);
   return (
-    <Drawer title={bookmark ? b.name || "Bookmark" : "Add a bookmark"} sub={bookmark ? `In ${b.group}` : "A link in a bookmark group, with an icon or letters."}
-      status={bookmark && <SaveStatus state={saver.state} error={saver.error} />} onClose={() => void close()}
+    <Drawer title={exists ? b.name || "Bookmark" : "Add a bookmark"} sub={exists ? `In ${b.group}` : "A link in a bookmark group, with an icon or letters."}
+      status={<SaveStatus state={saver.state} error={saver.error} />} onClose={() => void close()}
       footer={
-        bookmark ? (
+        exists ? (
           <>
             <button type="button" className="primary" onClick={() => void close()}>
               Done
             </button>
             {invalid && <span className="warn-text small">Not saved until it has a name and an address.</span>}
             <span className="spacer" />
-            <button type="button" className="danger" onClick={() => onRemove(bookmark)}>
+            <button type="button" className="danger" onClick={() => onRemove({ ...(bookmark ?? { position: 0 }), ...b, id } as HomeBookmark)}>
               <Icon name="trash" size={14} /> Remove
             </button>
           </>
         ) : (
           <>
-            <button type="submit" form="bm-new" className="primary" disabled={busy || !b.name.trim() || !validURL(b.url)}>
+            <button type="submit" form="bm-new" className="primary" disabled={saver.state === "saving"}>
               Add the bookmark
             </button>
-            <button type="button" onClick={onClose}>
-              Cancel
+            <button type="button" onClick={discard} title="Close without adding it, and forget what was typed">
+              Discard
             </button>
+            <span className="muted small">{invalid ? "Added by itself once it has a name and an address" : "Adding…"}</span>
           </>
         )
       }>
+      {draft.restored && (
+        <DraftNote
+          onDiscard={() => {
+            draft.clear();
+            bRef.current = blankDraft;
+            setB(blankDraft);
+          }}
+        />
+      )}
       <form id="bm-new" className="hd-form" onSubmit={add}>
         <Fields b={b} groups={groups} onChange={change} />
       </form>
@@ -262,3 +291,5 @@ export function BookmarkDrawer({ bookmark, groups, group, onDraft, onChanged, on
     </Drawer>
   );
 }
+
+const validBookmark = (x: BookmarkDraft) => !!x.name.trim() && validURL(x.url) && !!x.group.trim();

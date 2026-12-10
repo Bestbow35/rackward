@@ -310,6 +310,7 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
           targets={list.targets}
           taken={list.rules.map((r) => r.name)}
           onSaved={done}
+          onStored={onChanged}
           onCancel={() => setEdit(null)}
         />
       )}

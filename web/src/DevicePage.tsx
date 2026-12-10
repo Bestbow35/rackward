@@ -33,6 +33,7 @@ import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
+import { SaveStatus, useSavedValue } from "./autosave";
 import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
 import { PortMapMenu } from "./PortMapExport";
@@ -202,15 +203,15 @@ function ModelPicker({ vendor, current, onPick, onCancel }: {
   );
 }
 
-function LayoutEditor({ initial, ports, onSave, onCancel }: {
+/** The faceplate layout; it saves by itself a moment after each change (decision 0075). */
+function LayoutEditor({ initial, ports, onSave, onClose }: {
   initial: Layout;
   ports: Map<string, PortDTO>;
   onSave: (l: Layout) => Promise<void>;
-  onCancel: () => void;
+  onClose: () => void;
 }) {
   const [l, setL] = useState<Layout>(() => JSON.parse(JSON.stringify(initial)) as Layout);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
+  const saver = useSavedValue(l, onSave, { delay: 900, valid: (x) => x.groups.length > 0 && x.groups.every((g) => g.count > 0) });
   const blocks = useMemo(() => previewBlocks(l), [l]);
   const total = l.groups.reduce((n, g) => n + (g.count || 0), 0);
   const live = [...ports.values()].filter((p) => p.physical).length;
@@ -227,21 +228,14 @@ function LayoutEditor({ initial, ports, onSave, onCancel }: {
     });
   const num = (v: string) => (v === "" ? undefined : Math.max(0, Math.floor(Number(v))));
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr("");
-    try {
-      await onSave(l);
-    } catch (x) {
-      setErr(x instanceof Error ? x.message : String(x));
-    } finally {
-      setBusy(false);
-    }
+  const done = async (e?: FormEvent) => {
+    e?.preventDefault();
+    await saver.flush();
+    if (!saver.invalid) onClose();
   };
 
   return (
-    <form className="card editor" onSubmit={save}>
+    <form className="card editor" onSubmit={(e) => void done(e)}>
       <h4>Edit the faceplate layout</h4>
       <p className="muted small">
         Port positions are counted left to right across groups; the device's port number <em>n</em> goes in position <em>n</em>.
@@ -314,12 +308,13 @@ function LayoutEditor({ initial, ports, onSave, onCancel }: {
       </div>
       <h4>Preview</h4>
       <FaceplateView blocks={blocks} compact />
-      {err && <p className="error">{err}</p>}
       <div className="row">
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? "Saving…" : "Save layout"}
+        <button type="submit" className="primary">
+          Done
         </button>
-        <button type="button" onClick={onCancel}>Cancel</button>
+        <SaveStatus state={saver.state} error={saver.error} />
+        {saver.invalid && <span className="warn-text small">Not saved until every group has at least one port.</span>}
+        <span className="muted small">Changes save by themselves.</span>
       </div>
     </form>
   );
@@ -571,8 +566,11 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               <LayoutEditor
                 initial={fp.layout}
                 ports={byName}
-                onCancel={() => setMode("")}
-                onSave={(l) => save({ model: ov?.model ?? "", layout: l }, "Layout saved.")}
+                onClose={() => setMode("")}
+                onSave={async (l) => {
+                  await api.saveFaceplate(id, { model: ov?.model ?? "", layout: l });
+                  load();
+                }}
               />
             )}
             <FaceplateView blocks={fp.groups} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />

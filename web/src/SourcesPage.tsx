@@ -16,6 +16,7 @@ import {
 } from "./api";
 import { CodeBlock } from "./CopyButton";
 import { Icon } from "./Icons";
+import { DraftNote, useDraft } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { navigate } from "./route";
 import { timeAgo } from "./time";
@@ -239,6 +240,11 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => (setD(draft), setTest(null), setProblems([]), setErr("")), [draft]);
+  // A source holds credentials, so it's saved with Save (after Test); what was typed apart from passwords and keys is
+  // kept as a draft in this browser until then (decision 0075).
+  const kept = useDraft(`source:${draft.editing ?? `new:${draft.kind}`}`, { name: d.name, fields: d.fields }, (x) =>
+    setD((cur) => ({ ...cur, name: x.name, fields: { ...cur.fields, ...x.fields } })),
+  );
   const cert = useCertificate(draft, kind, setD);
   useEffect(() => {
     document.querySelector(".sp-setup")?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -286,6 +292,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       if (box.turnedOff) return;
       if (editing) await api.editSource(d.editing!, input(box.insecure));
       else await api.addSource(input(box.insecure));
+      kept.clear();
       onSaved();
     } catch (x) {
       setErr(errText(x));
@@ -298,6 +305,11 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     <section className="card sp-setup" aria-label={editing ? `Edit ${d.editing}` : `Add ${kind.label}`}>
     <form className="ms-form sp-form" onSubmit={save}>
       <h3>{editing ? `Edit ${d.editing}` : `Add ${kind.label}`}</h3>
+      {kept.restored && (
+        <DraftNote onDiscard={() => (kept.clear(), setD(draft))}>
+          Put back what you typed last time and didn't save{kind.fields.some((f) => f.secret) ? " (passwords and keys aren't kept)" : ""}.
+        </DraftNote>
+      )}
       <p className="muted small">{kind.help}</p>
       <div className="ms-grid">
         <label className="ms-wide">
@@ -416,8 +428,8 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
         <button type="submit" className="primary" disabled={busy !== ""}>
           {busy === "save" ? "Saving…" : "Save"}
         </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
+        <button type="button" onClick={() => (kept.clear(), onCancel())} title="Close and forget what was typed">
+          {editing ? "Discard changes" : "Discard"}
         </button>
       </div>
       {test && !test.ok && kind.guide?.tips && kind.guide.tips.length > 0 && (

@@ -27,6 +27,7 @@ import {
 import { cableHex } from "./cables";
 import { bandName, field, heatColors, levelOf, paint } from "./coverage";
 import { Icon } from "./Icons";
+import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { usePanZoom, useZoom } from "./usePanZoom";
@@ -200,9 +201,14 @@ function NewFloor({ first, onAdded, onCancel }: { first: boolean; onAdded: (id: 
   const [w, setW] = useState("15");
   const [h, setH] = useState("10");
   const [err, setErr] = useState("");
+  // Left before Add floor: what was typed is put back next time (decision 0075).
+  const draft = useDraft("floor-new", { name, w, h }, (d) => (setName(d.name), setW(d.w), setH(d.h)));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    api.addFloor(name, Number(w), Number(h)).then((r) => onAdded(r.id), (x) => setErr(errText(x, "Could not add the floor.")));
+    api.addFloor(name, Number(w), Number(h)).then(
+      (r) => (draft.clear(), onAdded(r.id)),
+      (x) => setErr(errText(x, "Could not add the floor.")),
+    );
   };
   return (
     <section className="card">
@@ -232,12 +238,13 @@ function NewFloor({ first, onAdded, onCancel }: { first: boolean; onAdded: (id: 
             Add floor
           </button>
           {onCancel && (
-            <button type="button" onClick={onCancel}>
-              Cancel
+            <button type="button" onClick={() => (draft.clear(), onCancel())} title="Close and forget what was typed">
+              Discard
             </button>
           )}
         </div>
       </form>
+      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setName(first ? "Ground floor" : ""), setW("15"), setH("10"))} />}
       {err && <p className="error">{err}</p>}
     </section>
   );
@@ -727,6 +734,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
             />
           ) : selRoom ? (
             <RoomPanel
+              key={`room-${sel?.t === "room" ? sel.i : ""}`}
               name={selRoom.name}
               onRename={(name) => saveDrawing({ ...drawing, rooms: drawing.rooms.map((r) => (r === selRoom ? { ...r, name } : r)) })}
               onRemove={removeSel}
@@ -888,12 +896,18 @@ function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; relo
   const [h, setH] = useState(String(floor.height_m));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // Saves by itself (decision 0075).
+  const saver = useSavedValue(
+    { name: name.trim(), width_m: Number(w), height_m: Number(h) },
+    async (v) => {
+      await api.editFloor(floor.id, v);
+      reload();
+    },
+    { delay: 900, valid: (v) => v.name !== "" && v.width_m > 0 && v.height_m > 0 },
+  );
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    api.editFloor(floor.id, { name, width_m: Number(w), height_m: Number(h) }).then(
-      () => (reload(), onClose()),
-      (x) => setErr(errText(x, "Could not save the floor.")),
-    );
+    void saver.flush().then(() => !saver.invalid && saver.state !== "error" && onClose());
   };
   const upload = (f: File | undefined) => {
     if (!f) return;
@@ -940,11 +954,10 @@ function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; relo
         </div>
         <div className="form-actions">
           <button type="submit" className="primary">
-            Save
+            Done
           </button>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
+          <SaveStatus state={saver.state} error={saver.error} />
+          {saver.invalid && <span className="warn-text small">Not saved until it has a name and a width and depth above 0.</span>}
         </div>
       </form>
       <h4>Plan image</h4>
@@ -996,8 +1009,10 @@ function WallPanel({ wall, rep, onChange, onRemove }: { wall: Drawing["walls"][n
   );
 }
 
+/** A room's name, saved a moment after typing stops (decision 0075). */
 function RoomPanel({ name, onRename, onRemove }: { name: string; onRename: (n: string) => void; onRemove: () => void }) {
   const [v, setV] = useState(name);
+  const saver = useSavedValue(v.trim(), async (n) => onRename(n), { delay: 900, valid: (n) => n !== "" });
   return (
     <div className="fl-panel">
       <h3>Room</h3>
@@ -1005,7 +1020,7 @@ function RoomPanel({ name, onRename, onRemove }: { name: string; onRename: (n: s
         className="fl-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onRename(v.trim());
+          void saver.flush();
         }}
       >
         <label className="field">
@@ -1013,7 +1028,8 @@ function RoomPanel({ name, onRename, onRemove }: { name: string; onRename: (n: s
           <input value={v} maxLength={60} onChange={(e) => setV(e.target.value)} />
         </label>
         <div className="form-actions">
-          <button type="submit">Rename</button>
+          <SaveStatus state={saver.state} error={saver.error} />
+          <span className="spacer" />
           <button type="button" className="danger" onClick={onRemove}>
             Remove room
           </button>
@@ -1194,7 +1210,7 @@ function ItemPanel(p: ItemPanelProps) {
       {item.kind === "jack" && <JackPanel {...p} />}
       {p.ap && <APPanel ap={p.ap} rep={p.rep} />}
       <ClientSignalNote {...p} />
-      {(item.kind === "other" || item.kind === "jack") && <RelabelForm item={item} reload={p.reload} />}
+      {(item.kind === "other" || item.kind === "jack") && <RelabelForm key={item.id} item={item} maxPorts={p.rep.max_ports} reload={p.reload} />}
       <button className="danger" onClick={p.onRemove}>
         Remove from the plan
       </button>
@@ -1202,19 +1218,27 @@ function ItemPanel(p: ItemPanelProps) {
   );
 }
 
-function RelabelForm({ item, reload }: { item: FloorItem; reload: () => void }) {
+/** A placed item's label (and a jack's ports), saved a moment after typing stops (decision 0075). */
+function RelabelForm({ item, maxPorts, reload }: { item: FloorItem; maxPorts: number; reload: () => void }) {
   const [label, setLabel] = useState(item.label ?? "");
   const [ports, setPorts] = useState(String(item.ports ?? 1));
-  const [err, setErr] = useState("");
+  const itemRef = useRef(item);
+  itemRef.current = item;
+  const saver = useSavedValue(
+    { label: label.trim(), ports: item.kind === "jack" ? Number(ports) : undefined },
+    async (v) => {
+      const { jack_ports: _jp, id: _id, ...rest } = itemRef.current;
+      await api.editPlaced(itemRef.current.id, { ...rest, ...v });
+      reload();
+    },
+    { delay: 900, valid: (v) => v.ports === undefined || (Number.isInteger(v.ports) && v.ports >= 1 && v.ports <= maxPorts) },
+  );
   return (
     <form
       className="fl-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const { jack_ports: _jp, id: _id, ...rest } = item;
-        api
-          .editPlaced(item.id, { ...rest, label: label.trim(), ports: item.kind === "jack" ? Number(ports) : undefined })
-          .then(() => (setErr(""), reload()), (x) => setErr(errText(x, "Could not save it.")));
+        void saver.flush();
       }}
     >
       <div className="row">
@@ -1228,9 +1252,9 @@ function RelabelForm({ item, reload }: { item: FloorItem; reload: () => void }) 
             <input inputMode="numeric" value={ports} onChange={(e) => setPorts(e.target.value)} style={{ width: "4em" }} />
           </label>
         )}
-        <button type="submit">Save</button>
+        <SaveStatus state={saver.state} error={saver.error} />
       </div>
-      {err && <p className="error">{err}</p>}
+      {saver.invalid && <p className="warn-text small">Not saved until the ports are a whole number from 1 to {maxPorts}.</p>}
     </form>
   );
 }
@@ -1267,15 +1291,27 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
     };
   }, [liveDev]);
   const options = to === "rack" ? rackPorts(rackItems.get(rackItem), live) : (live?.ports ?? []).filter((x) => x.physical).map((x) => ({ key: x.name, text: x.label ? `${x.name} (${x.label})` : x.name }));
-  const save = (w: JackWire) =>
-    api.wireJack(item.id, jp.port, w).then(
-      () => (setErr(""), setEditing(false), p.reload()),
-      (x) => setErr(errText(x, "Could not wire the jack.")),
-    );
+  // Where a cable goes is saved when the form is left (a click elsewhere, Done, another item), not while a port
+  // name is half typed (decision 0075).
+  const wire: JackWire =
+    to === "rack" ? { label, rack_item: rackItem || undefined, rack_port: rackItem ? rackPort.trim() : undefined } : { label, device_id: dev || undefined, iface: dev ? iface.trim() : undefined };
+  const reloadRef = useRef(p.reload);
+  reloadRef.current = p.reload;
+  const saver = useSavedValue(
+    wire,
+    async (w) => {
+      await api.wireJack(item.id, jp.port, w);
+      setErr("");
+      reloadRef.current();
+    },
+    { delay: -1, valid: (w) => !w.rack_item || !!w.rack_port },
+  );
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (to === "rack") save({ label, rack_item: rackItem || undefined, rack_port: rackItem ? rackPort : undefined });
-    else save({ label, device_id: dev || undefined, iface: dev ? iface : undefined });
+    void saver.flush().then(() => saver.state !== "error" && !saver.invalid && setEditing(false));
+  };
+  const leave = (e: React.FocusEvent<HTMLFormElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void saver.flush();
   };
   const sortedItems = racks.flatMap((r) =>
     [...r.items].sort((a, b) => (a.kind === "patch" ? 0 : 1) - (b.kind === "patch" ? 0 : 1) || b.position - a.position).map((it) => ({ r, it })),
@@ -1295,7 +1331,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
           {jp.cable_id || jp.device_id ? "Change where it goes" : "Say where it goes"}
         </button>
       ) : (
-        <form className="fl-form" onSubmit={submit}>
+        <form className="fl-form" onSubmit={submit} onBlur={leave}>
           <div className="seg small">
             <button type="button" aria-pressed={to === "rack"} onClick={() => setTo("rack")} disabled={racks.length === 0}>
               Into a rack
@@ -1368,13 +1404,10 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
           </label>
           <div className="form-actions">
             <button type="submit" className="primary">
-              Save
+              Done
             </button>
-            {(jp.cable_id || jp.device_id) && (
-              <button type="button" onClick={() => setEditing(false)}>
-                Cancel
-              </button>
-            )}
+            <SaveStatus state={saver.state} error={saver.error} />
+            {saver.invalid && <span className="warn-text small">Not saved until it has a port.</span>}
           </div>
           {err && <p className="error">{err}</p>}
         </form>

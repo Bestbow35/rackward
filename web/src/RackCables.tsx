@@ -10,6 +10,7 @@ import { api, type Ports, type Rack, type RackCable, type RackItem, type TopoLin
 import { cableHex, guessMedia, mediaNames, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
 import { presetFor } from "./hardware";
 import { Icon } from "./Icons";
+import { SaveStatus, useSavedValue } from "./autosave";
 
 export interface WireEnd {
   item: number;
@@ -603,7 +604,7 @@ function EndPort({ label, choices, value, onChange, saved }: {
 }
 
 /** Edit a cable that was typed in. */
-export function CableForm({ wire, ends, colors, portChoices, racks, byId, suggest, onClose, onDone }: {
+export function CableForm({ wire, ends, colors, portChoices, racks, byId, suggest, onClose, onDone, onStored }: {
   wire: Wire;
   ends: [string, string];
   colors: string[];
@@ -614,6 +615,8 @@ export function CableForm({ wire, ends, colors, portChoices, racks, byId, sugges
   suggest?: { item: number; port: string; why: string };
   onClose: () => void;
   onDone: (msg: string) => void;
+  /** Saved because the panel was left (another cable picked, the tab hidden): reload, keep what's open. */
+  onStored?: () => Promise<void>;
 }) {
   const c = wire.cable!;
   const [color, setColor] = useState(c.color);
@@ -635,26 +638,45 @@ export function CableForm({ wire, ends, colors, portChoices, racks, byId, sugges
     else setBPort(ch[0]?.name ?? "");
   };
   const { err, busy, run } = useRun();
+  const moved = bItem !== (c.b_item ?? 0);
+  const body = {
+    color,
+    label: label.trim(),
+    media,
+    speed_mbps: speed,
+    exit: exit.trim(),
+    a_port: aPort !== c.a_port ? aPort : undefined,
+    ...(moved && bItem ? { b_item: bItem, b_port: bPort } : {}),
+    ...(moved && !bItem ? { leaves: true } : {}),
+    ...(!moved && bItem && bPort !== c.b_port ? { b_port: bPort } : {}),
+  };
+  // Saved when the panel is left: Save, ×, Esc or another cable (decision 0075). Not on every pick, because moving
+  // an end is one change.
+  const stored = useRef(false);
+  const saver = useSavedValue(
+    body,
+    async (b) => {
+      await api.editPatch(c.id, b);
+      stored.current = true;
+      await onStored?.();
+    },
+    { delay: -1 },
+  );
   const save = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const moved = bItem !== (c.b_item ?? 0);
-      await api.editPatch(c.id, {
-        color,
-        label: label.trim(),
-        media,
-        speed_mbps: speed,
-        exit: exit.trim(),
-        a_port: aPort !== c.a_port ? aPort : undefined,
-        ...(moved && bItem ? { b_item: bItem, b_port: bPort } : {}),
-        ...(moved && !bItem ? { leaves: true } : {}),
-        ...(!moved && bItem && bPort !== c.b_port ? { b_port: bPort } : {}),
-      });
-      onDone("Cable saved.");
+      await saver.flush();
+      if (saver.state === "error") throw new Error(saver.error);
+      if (stored.current) onDone("Cable saved.");
+      else onClose();
     });
   };
+  const close = () =>
+    void saver.flush().then(() => {
+      if (saver.state !== "error") onClose();
+    });
   return (
-    <DockPanel title={wire.rear ? "Cable behind the rack" : c.b_item ? "Patch cable" : "Cable leaving the rack"} onClose={onClose}>
+    <DockPanel title={wire.rear ? "Cable behind the rack" : c.b_item ? "Patch cable" : "Cable leaving the rack"} onClose={close}>
       <form onSubmit={save}>
         <div className="cable-ends" style={{ ["--cc" as string]: cableHex[color] ?? color }}>
           <span className="end">{ends[0]}</span>
@@ -752,11 +774,9 @@ export function CableForm({ wire, ends, colors, portChoices, racks, byId, sugges
             </button>
           )}
           <span className="spacer" />
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
+          <SaveStatus state={saver.state} error={saver.error} />
           <button type="submit" className="primary" disabled={busy}>
-            Save
+            Done
           </button>
         </div>
       </form>

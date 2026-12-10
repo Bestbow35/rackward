@@ -26,6 +26,7 @@ import {
 } from "./api";
 import { Icon } from "./Icons";
 import { errText, SaveStatus, useAutosave } from "./HomeDrawer";
+import { DraftNote, useDraft } from "./autosave";
 
 // --- values ---
 
@@ -656,7 +657,7 @@ type How = "display" | "typing" | "reading";
 /** One widget's settings: where it reads, what it shows. A new widget is added
  * with Add; an existing one saves itself as it's changed (decision 0073). The
  * values a test reads show on the card at once. */
-export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, onSaved, onPreview, onRemove }: {
+export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, onSaved, onPreview, onRemove, onCreated }: {
   t: HomeTile;
   defs: WidgetDefs;
   cfg?: WidgetConfig; // editing; else a new widget
@@ -671,6 +672,8 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   onPreview?: (v: WidgetValues | null) => void;
   /** An existing widget's Remove. */
   onRemove?: () => void;
+  /** A new widget was added by itself (decision 0075): the editor goes on editing it. */
+  onCreated?: (id: number) => void;
 }) {
   const kinds = defs.defs.filter((d) => (info ? d.info : !d.info_only));
   const sugg = suggested(kinds, t);
@@ -699,6 +702,29 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   const testSeq = useRef(0);
   const testTimer = useRef(0);
   const typing = useRef(false);
+  // A new widget is added by itself once it can be read and something was set (decision 0075); from then on it is
+  // edited like any other. Until then what was typed is a draft in this browser, keys left out.
+  const [createdId, setCreatedId] = useState<number>();
+  const idRef = useRef<number | undefined>(cfg?.id);
+  const exists = !!(cfg || createdId);
+  const touched = useRef(false);
+  const discarded = useRef(false);
+  const creating = useRef<Promise<boolean> | null>(null);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
+  const onCreatedRef = useRef(onCreated);
+  onCreatedRef.current = onCreated;
+  const { secrets: _typedKeys, ...wKept } = w;
+  void _typedKeys;
+  const draft = useDraft(!cfg && !createdId ? `widget-new:${info ? "info" : t.key}` : null, { slug, w: wKept }, (d) => {
+    setSlug(d.slug);
+    const next = { ...d.w, secrets: {} };
+    wRef.current = next;
+    setWState(next);
+    touched.current = true;
+  });
+  const draftClear = useRef(draft.clear);
+  draftClear.current = draft.clear;
 
   const chosenOf = (x: Partial<WidgetConfig>): FieldChoice[] => {
     const f = x.fields ?? [];
@@ -706,7 +732,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
     return [...def.fields.filter((d) => d.default).map((d) => ({ key: d.key })), ...(x.custom ?? []).map((c) => ({ key: c.key }))];
   };
   const bodyOf = (x: Partial<WidgetConfig>): Partial<WidgetConfig> => {
-    const b = { ...x, fields: chosenOf(x), id: cfg?.id };
+    const b = { ...x, fields: chosenOf(x), id: idRef.current };
     if (b.borrow) b.url = "";
     return b;
   };
@@ -721,10 +747,11 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   };
 
   const saver = useAutosave(async () => {
-    if (!cfg) return;
+    const id = idRef.current;
+    if (!id) return;
     setProblems([]);
     try {
-      await api.saveWidget(cfg.id, bodyOf(wRef.current));
+      await api.saveWidget(id, bodyOf(wRef.current));
     } catch (x) {
       if (x instanceof HttpError && x.message.includes(";")) setProblems(x.message.split("; "));
       throw x;
@@ -750,22 +777,61 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
     testTimer.current = window.setTimeout(() => void runTest(), d);
   };
 
+  /** Adds a new widget once it can be read; true when it exists. */
+  const create = (): Promise<boolean> => {
+    if (idRef.current) return Promise.resolve(true);
+    if (creating.current) return creating.current;
+    if (discarded.current || !ready(wRef.current)) return Promise.resolve(false);
+    const p = (async () => {
+      setBusy(true);
+      setErr("");
+      setProblems([]);
+      try {
+        const r = await api.addWidget(bodyOf(wRef.current));
+        idRef.current = r.id;
+        draftClear.current();
+        setCreatedId(r.id);
+        previewRef.current?.(null);
+        onCreatedRef.current?.(r.id);
+        onSavedRef.current();
+        return true;
+      } catch (x) {
+        setErr(errText(x, "Could not add the widget."));
+        if (x instanceof HttpError && x.message.includes(";")) setProblems(x.message.split("; "));
+        return false;
+      } finally {
+        setBusy(false);
+        creating.current = null;
+      }
+    })();
+    creating.current = p;
+    return p;
+  };
+  const createRef = useRef(create);
+  createRef.current = create; // the unmount below needs this render's kind, not the first one's
+  /** Saves an existing widget, or adds a new one that can now be read. */
+  const keep = (d: number) => {
+    if (idRef.current) saver.queue(d);
+    else void create();
+  };
+
   const change = (p: Partial<WidgetConfig>, how: How) => {
     const next = { ...wRef.current, ...p };
     wRef.current = next;
     setWState(next);
+    touched.current = true;
     if (how === "typing") {
       typing.current = true;
       return;
     }
-    if (cfg) saver.queue(how === "display" ? 600 : 0);
+    keep(how === "display" ? 600 : 0);
     if (how === "reading" && ready(next)) testSoon();
   };
   /** A typed address, key or setting is done: save it and read again. */
   const commitTyping = () => {
     if (!typing.current) return;
     typing.current = false;
-    if (cfg) saver.queue(0);
+    keep(0);
     if (ready(wRef.current)) testSoon(0);
   };
 
@@ -774,7 +840,9 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
     if (ready(wRef.current)) void runTest();
     return () => {
       window.clearTimeout(testTimer.current);
-      if (typing.current && cfg) saver.queue(0); // closed while typing: keep it
+      if (idRef.current) {
+        if (typing.current) saver.queue(0); // closed while typing: keep it
+      } else if (touched.current) void createRef.current(); // closed before Add: add it if it can be read, else the draft keeps it
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -790,6 +858,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   useEffect(() => () => previewRef.current?.(null), []);
 
   const pickDef = (s: string) => {
+    touched.current = true;
     setSlug(s);
     const d = defs.defs.find((x) => x.slug === s);
     if (d) {
@@ -836,27 +905,26 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (cfg) {
+    if (idRef.current) {
       commitTyping(); // Enter in a field
       return;
     }
-    setBusy(true);
-    setErr("");
-    setProblems([]);
-    try {
-      await api.addWidget(bodyOf(wRef.current));
-      onSaved();
-      onClose();
-    } catch (x) {
-      setErr(errText(x, "Could not add the widget."));
-      if (x instanceof HttpError && x.message.includes(";")) setProblems(x.message.split("; "));
-    } finally {
-      setBusy(false);
+    typing.current = false;
+    if (!ready(wRef.current)) {
+      setErr("Fill in what's marked as needed first; what you typed is kept.");
+      return;
     }
+    if (await create()) onClose();
   };
   const done = async () => {
     commitTyping();
     await saver.flush();
+    onClose();
+  };
+  const discard = () => {
+    discarded.current = true;
+    touched.current = false;
+    draftClear.current();
     onClose();
   };
 
@@ -881,12 +949,26 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
     if (e.key === "Enter") commitTyping();
   };
 
+  const startOver = () => {
+    draft.clear();
+    const next = blank(t, def, defs);
+    wRef.current = next;
+    setWState(next);
+    touched.current = false;
+    setTest(null);
+  };
+
   return (
     <form className="wg-editor" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
+      {draft.restored && (
+        <DraftNote onDiscard={startOver}>
+          Put back what you set up last time{def.inputs.some((i) => i.secret) ? " (keys aren't kept: type them again)" : ""}.
+        </DraftNote>
+      )}
       <div className="wg-editor-row">
         <label className="grow">
           Widget
-          <select value={slug} onChange={(e) => pickDef(e.target.value)} disabled={!!cfg}>
+          <select value={slug} onChange={(e) => pickDef(e.target.value)} disabled={exists}>
             {sugg.length > 0 && (
               <optgroup label="For this app">
                 {sugg.map((d) => (
@@ -1180,9 +1262,9 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
         </ul>
       )}
       {err && problems.length === 0 && <p className="error small">{err}</p>}
-      {cfg && saver.state === "error" && problems.length === 0 && <p className="error small">{saver.error}</p>}
+      {exists && saver.state === "error" && problems.length === 0 && <p className="error small">{saver.error}</p>}
       <div className="tile-editor-actions">
-        {cfg ? (
+        {exists ? (
           <>
             <button type="button" className="primary" onClick={() => void done()}>
               Done
@@ -1211,9 +1293,10 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
             <button type="submit" className="primary" disabled={busy}>
               Add widget
             </button>
-            <button type="button" onClick={onClose}>
-              Cancel
+            <button type="button" onClick={discard} title="Close without adding it, and forget what was typed">
+              Discard
             </button>
+            <span className="muted small">Added by itself once it can be read</span>
           </>
         )}
       </div>
@@ -1230,8 +1313,10 @@ export function CardWidgets({ t, defs, configs, onChanged, onPreview }: {
   /** A widget's test values while it's edited (id -1: a new one). */
   onPreview?: (id: number, v: WidgetValues | null) => void;
 }) {
-  const mine = configs.filter((c) => c.tile === t.key || (t.members ?? []).includes(c.tile));
   const [open, setOpen] = useState<number | "new" | null>(null);
+  // A new widget that added itself stays in the "new" editor until it closes (decision 0075).
+  const [fresh, setFresh] = useState<number>();
+  const mine = configs.filter((c) => (c.tile === t.key || (t.members ?? []).includes(c.tile)) && !(open === "new" && c.id === fresh));
   const [err, setErr] = useState("");
   const remove = async (id: number) => {
     try {
@@ -1274,7 +1359,8 @@ export function CardWidgets({ t, defs, configs, onChanged, onPreview }: {
       )}
       {open === "new" ? (
         <div className="wg-card-open">
-          <WidgetEditor t={t} defs={defs} onClose={() => setOpen(null)} onSaved={onChanged} onPreview={(v) => onPreview?.(-1, v)} />
+          <WidgetEditor t={t} defs={defs} onClose={() => (setOpen(null), setFresh(undefined))} onSaved={onChanged}
+            onPreview={(v) => onPreview?.(fresh ?? -1, v)} onCreated={setFresh} />
         </div>
       ) : (
         mine.length < 8 && (

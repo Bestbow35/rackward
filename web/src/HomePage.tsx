@@ -614,6 +614,22 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     [run],
   );
   const flushAll = useCallback(() => Promise.all([...pend.current.keys()].map(flushTile)), [flushTile]);
+  // Leaving Home, hiding the tab or closing it saves what is still waiting (decision 0075).
+  const flushAllRef = useRef(flushAll);
+  flushAllRef.current = flushAll;
+  useEffect(() => {
+    const away = () => {
+      if (document.visibilityState === "hidden") void flushAllRef.current();
+    };
+    const leave = () => void flushAllRef.current();
+    document.addEventListener("visibilitychange", away);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      window.removeEventListener("pagehide", leave);
+      void flushAllRef.current();
+    };
+  }, []);
 
   /** A change to a card: drawn now, saved after `delay` ms (merged with any change still waiting). */
   const patchTile = useCallback(
@@ -1426,7 +1442,11 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {edit && importOpen && <HomeImport onClose={() => setImportOpen(false)} onDone={changed} />}
         {edit && newGroup !== null && (
-          <form className="card home-newgroup" onSubmit={(e) => (e.preventDefault(), addGroup(newGroup))}>
+          <form className="card home-newgroup" onSubmit={(e) => (e.preventDefault(), addGroup(newGroup))}
+            onBlur={(e) => {
+              // Clicking away keeps a typed name: the group is made (decision 0075). Cancel drops it.
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null) && newGroup.trim()) addGroup(newGroup);
+            }}>
             <label>
               The new group's name
               <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} maxLength={40} placeholder="Family" autoFocus
@@ -1519,7 +1539,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         </aside>
       )}
       {edit && drawer?.kind === "link-new" && (
-        <AddLinkDrawer groups={groupNames} group={drawer.group} onClose={closeDrawer}
+        <AddLinkDrawer groups={groupNames} group={drawer.group} onClose={closeDrawer} onCreated={() => reload()}
           onAdded={(key) => {
             reload();
             setDrawer({ kind: "card", key });

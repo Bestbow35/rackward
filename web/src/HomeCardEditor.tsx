@@ -2,10 +2,11 @@
 // favourite and hidden switches, icon and widgets. Every change shows on the
 // card at once and is saved a moment later; a widget's values show on the card
 // as soon as a test reads them. Replaces the card's inline editor (M10, M32).
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { api, type HomeTile, type WidgetConfig, type WidgetDefs, type WidgetValues } from "./api";
 import { CardWidgets, IconPicker, WidgetEditor } from "./HomeWidgets";
-import { Choice, ColorSwatches, Drawer, errText, Toggle } from "./HomeDrawer";
+import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
+import { DraftNote, useDraft } from "./autosave";
 import type { TilePatch } from "./homeModel";
 import { Icon } from "./Icons";
 
@@ -241,61 +242,125 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, status, onPatch
 }
 
 /** "Add a link": a card of your own, in a group. Opens its card once added. */
-export function AddLinkDrawer({ groups, group, onAdded, onClose }: {
+export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
   groups: string[];
   group?: string;
+  /** Add the link was clicked: open the link's own editor. */
   onAdded: (key: string) => void;
+  /** The link was added by itself (decision 0075): show it on the page. */
+  onCreated: (key: string) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [cat, setCat] = useState(group || groups[0] || "Other");
-  const [pinned, setPinned] = useState(false);
+  const blankLink = { name: "", url: "", cat: group || groups[0] || "Other", pinned: false };
+  const [v, setV] = useState(blankLink);
+  const vRef = useRef(v);
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
+  const keyRef = useRef("");
+  const [created, setCreated] = useState("");
+  const discarded = useRef(false);
+  const cb = useRef({ onCreated });
+  cb.current = { onCreated };
+  const draft = useDraft(created ? null : "link-new", v, (d) => {
+    vRef.current = d;
+    setV(d);
+  });
+  const draftClear = useRef(draft.clear);
+  draftClear.current = draft.clear;
+  const valid = (x: typeof v) => !!x.name.trim() && validURL(x.url);
+  // A link is added once it has a name and an address, then saves itself like any card.
+  const saver = useAutosave(async () => {
+    const x = vRef.current;
+    if (discarded.current || !valid(x)) return;
+    const body = { name: x.name.trim(), url: x.url.trim(), category: x.cat, pinned: x.pinned };
+    if (keyRef.current) {
+      await api.saveTile(keyRef.current, { ...body, hidden: null });
+    } else {
+      const r = await api.addLink(body);
+      keyRef.current = r.key;
+      draftClear.current();
+      setCreated(r.key);
+    }
+    setErr("");
+    cb.current.onCreated(keyRef.current);
+  }, 600);
+  const set = (p: Partial<typeof v>, delay?: number) => {
+    const n = { ...vRef.current, ...p };
+    vRef.current = n;
+    setV(n);
+    saver.queue(delay);
+  };
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    setErr("");
-    try {
-      const r = await api.addLink({ name: name.trim(), url: url.trim(), category: cat, pinned });
-      onAdded(r.key);
-    } catch (x) {
-      setErr(errText(x, "Could not add the link."));
-    } finally {
-      setBusy(false);
+    if (!valid(vRef.current)) {
+      setErr("A link needs a name and an address that starts with http:// or https://. What you typed is kept.");
+      return;
     }
+    saver.queue(0);
+    await saver.flush();
+    if (keyRef.current) onAdded(keyRef.current);
+  };
+  const close = async () => {
+    await saver.flush();
+    onClose();
+  };
+  const discard = () => {
+    discarded.current = true;
+    draft.clear();
+    onClose();
   };
   return (
-    <Drawer title="Add a link" sub="A card of your own, for anything Rackward doesn't find." onClose={onClose}
+    <Drawer title={created ? v.name || "Link" : "Add a link"} sub="A card of your own, for anything Rackward doesn't find."
+      status={<SaveStatus state={saver.state} error={saver.error} />} onClose={() => void close()}
       footer={
-        <>
-          <button type="submit" form="link-new" className="primary" disabled={busy || !name.trim() || !validURL(url)}>
-            Add the link
-          </button>
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-        </>
+        created ? (
+          <>
+            <button type="button" className="primary" onClick={() => void close()}>
+              Done
+            </button>
+            <span className="spacer" />
+            <button type="button" onClick={() => onAdded(created)} title="Its icon, description, width and colour">
+              More settings
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="submit" form="link-new" className="primary" disabled={saver.state === "saving"}>
+              Add the link
+            </button>
+            <button type="button" onClick={discard} title="Close without adding it, and forget what was typed">
+              Discard
+            </button>
+            <span className="muted small">{valid(v) ? "Adding…" : "Added by itself once it has a name and an address"}</span>
+          </>
+        )
       }>
+      {draft.restored && (
+        <DraftNote
+          onDiscard={() => {
+            draft.clear();
+            vRef.current = blankLink;
+            setV(blankLink);
+          }}
+        />
+      )}
       <form id="link-new" className="hd-form" onSubmit={add}>
         <label className="hd-field-col">
           Name
-          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} placeholder="Router admin" />
+          <input value={v.name} onChange={(e) => set({ name: e.target.value }, 700)} required maxLength={80} placeholder="Router admin" />
         </label>
         <label className="hd-field-col">
           Address
-          <input value={url} onChange={(e) => setUrl(e.target.value)} required maxLength={2000} placeholder="https://10.0.0.1" inputMode="url" />
-          {url && !validURL(url) && <span className="warn-text small">An address starts with http:// or https://</span>}
+          <input value={v.url} onChange={(e) => set({ url: e.target.value }, 900)} required maxLength={2000} placeholder="https://10.0.0.1" inputMode="url" />
+          {v.url && !validURL(v.url) && <span className="warn-text small">An address starts with http:// or https://</span>}
         </label>
         <div className="hd-field-col">
           Group
-          <GroupPicker value={cat} groups={groups} onChange={setCat} />
+          <GroupPicker value={v.cat} groups={groups} onChange={(cat) => set({ cat }, 0)} />
         </div>
-        <Toggle checked={pinned} onChange={setPinned}>
+        <Toggle checked={v.pinned} onChange={(pinned) => set({ pinned }, 0)}>
           <Icon name="pin" size={14} /> In Favorites, at the top
         </Toggle>
-        <p className="muted small">Once it's added you can give it an icon, a description and a width.</p>
+        <p className="muted small">Once it's added you can give it an icon, a description, a width and a colour.</p>
       </form>
       {err && <p className="error small">{err}</p>}
     </Drawer>

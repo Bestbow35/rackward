@@ -14,6 +14,7 @@ import {
   type UptimeWindow,
 } from "./api";
 import { Icon } from "./Icons";
+import { SaveStatus, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -352,7 +353,7 @@ function ServicePanel({
           </dl>
           <div className="svc-actions">
             <button onClick={() => save({ enabled: !c.enabled })}>{c.enabled ? "Disable check" : "Enable check"}</button>
-            {d.source !== "manual" && <button onClick={() => setEditing((x) => !x)}>{editing ? "Cancel" : "Edit check"}</button>}
+            {d.source !== "manual" && <button onClick={() => setEditing((x) => !x)}>{editing ? "Close the editor" : "Edit check"}</button>}
             {c.manual && d.source !== "manual" && (
               <button onClick={() => save({ reset: true })} title="Discovery updates the target again (e.g. a new IP)">
                 Hand back to discovery
@@ -381,7 +382,13 @@ function ServicePanel({
               </button>
             )}
           </div>
-          {editing && <CheckEditor c={c} onSave={save} />}
+          {editing && (
+            <CheckEditor c={c} onDone={() => setEditing(false)}
+              onSave={async (e) => {
+                setD(await api.editService(id, e));
+                onChanged?.();
+              }} />
+          )}
           <RoutesCard serviceId={d.id} />
         </div>
         <div>
@@ -403,23 +410,29 @@ function ServicePanel({
   );
 }
 
-function CheckEditor({ c, onSave }: { c: CheckDTO; onSave: (e: ServiceEdit) => Promise<void> }) {
+/** A check's settings; they save by themselves (decision 0075). */
+function CheckEditor({ c, onSave, onDone }: { c: CheckDTO; onSave: (e: ServiceEdit) => Promise<void>; onDone: () => void }) {
   const [kind, setKind] = useState(c.kind);
   const [target, setTarget] = useState(c.target);
   const [expect, setExpect] = useState(c.expect ?? "");
   const [intervalS, setIntervalS] = useState(String(c.interval_s));
   const [timeoutS, setTimeoutS] = useState(String(c.timeout_s));
   const [insecure, setInsecure] = useState(c.insecure);
+  const edit: ServiceEdit = {
+    kind,
+    target,
+    expect: kind === "http" ? expect : "",
+    interval_s: Number(intervalS),
+    timeout_s: Number(timeoutS),
+    insecure: kind === "http" ? insecure : false,
+  };
+  const saver = useSavedValue(edit, onSave, {
+    delay: 900,
+    valid: (x) => x.target!.trim() !== "" && x.interval_s! >= 5 && x.timeout_s! >= 1,
+  });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void onSave({
-      kind,
-      target,
-      expect: kind === "http" ? expect : "",
-      interval_s: Number(intervalS),
-      timeout_s: Number(timeoutS),
-      insecure: kind === "http" ? insecure : false,
-    });
+    void saver.flush();
   };
   return (
     <form className="svc-edit" onSubmit={submit}>
@@ -455,10 +468,14 @@ function CheckEditor({ c, onSave }: { c: CheckDTO; onSave: (e: ServiceEdit) => P
           certificate
         </label>
       )}
-      <button type="submit" className="primary">
-        Save
+      <button type="button" className="primary" onClick={() => void saver.flush().then(onDone)}>
+        Done
       </button>
-      <p className="muted small">An edited check keeps its settings: discovery won't change its target any more.</p>
+      <SaveStatus state={saver.state} error={saver.error} />
+      {saver.invalid && <span className="warn-text small">Not saved until it has a target, runs every 5 s or more and waits 1 s or more.</span>}
+      <p className="muted small">
+        Changes save by themselves. An edited check keeps its settings: discovery won't change its target any more.
+      </p>
     </form>
   );
 }

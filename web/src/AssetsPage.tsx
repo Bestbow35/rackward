@@ -2,9 +2,10 @@
 // life, location and spare-parts bin per asset; the lab's total cost; the
 // warranties soonest-ending first; the devices with no record yet. Typed in
 // here; discovery fills in what it knows (model, serial) as a hint.
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, HttpError, money, type Asset, type AssetDevice, type AssetInput, type AssetStatus, type AssetsReport, type DateState } from "./api";
 import { Icon } from "./Icons";
+import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 
@@ -190,7 +191,6 @@ function AssetForm({
   const [f, setF] = useState<AssetInput>(start);
   const [price, setPrice] = useState(priceText(start.price_cents));
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
   const dev = devices.find((d) => d.id === f.device_id);
   const set = <K extends keyof AssetInput>(k: K, v: AssetInput[K]) => setF((x) => ({ ...x, [k]: v }));
 
@@ -199,25 +199,55 @@ function AssetForm({
     setF((x) => ({ ...x, device_id: id, quantity: id ? 1 : x.quantity, name: d && (!x.name || x.name === dev?.name) ? d.name : x.name }));
   };
 
-  const submit = async (e: FormEvent) => {
+  // It saves by itself (decision 0075): a new one is added once it has a name, then saved like any other. Until then
+  // what was typed is a draft in this browser.
+  const idRef = useRef(asset?.id ?? 0);
+  const [createdId, setCreatedId] = useState(0);
+  const changed = useRef(false);
+  const cents = parsePrice(price);
+  const draft = useDraft(asset || createdId ? null : `asset-new:${start.device_id}`, { f, price }, (d) => {
+    setF(d.f);
+    setPrice(d.price);
+  });
+  const draftClear = useRef(draft.clear);
+  draftClear.current = draft.clear;
+  const saver = useSavedValue(
+    { ...f, price_cents: cents },
+    async (body) => {
+      if (idRef.current) await api.saveAsset(idRef.current, body);
+      else {
+        const r = await api.addAsset(body);
+        idRef.current = r.id;
+        draftClear.current();
+        setCreatedId(r.id);
+      }
+      changed.current = true;
+    },
+    { delay: 800, valid: (b) => b.name.trim() !== "" && !Number.isNaN(b.price_cents) },
+  );
+  const close = async () => {
+    await saver.flush();
+    if (saver.state === "error" && !window.confirm(`The last change wasn't saved (${saver.error}). Close anyway?`)) return;
+    if (saver.invalid && saver.changed && idRef.current && !window.confirm("It has no name or a price that isn't a number, so the last change isn't saved. Close anyway?"))
+      return;
+    onDone(changed.current);
+  };
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    const cents = parsePrice(price);
-    if (Number.isNaN(cents)) {
-      setErr("The price is a number, like 459 or 459.90.");
+    void close();
+  };
+  const discard = async () => {
+    draft.clear();
+    if (idRef.current && !asset) {
+      try {
+        await api.removeAsset(idRef.current);
+      } catch {
+        /* it stays; the list shows it */
+      }
+      onDone(true);
       return;
     }
-    setBusy(true);
-    setErr("");
-    try {
-      const body = { ...f, price_cents: cents };
-      if (asset) await api.saveAsset(asset.id, body);
-      else await api.addAsset(body);
-      onDone(true);
-    } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not save it.");
-    } finally {
-      setBusy(false);
-    }
+    onDone(changed.current);
   };
   const remove = async () => {
     if (!asset || !window.confirm(`Remove the record of ${asset.name}? The device itself stays in the inventory.`)) return;
@@ -230,9 +260,18 @@ function AssetForm({
   };
 
   return (
-    <div className="modal-back" onClick={() => onDone(false)}>
+    <div className="modal-back" onClick={() => void close()}>
       <section className="card modal as-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Asset">
-        <h3>{asset ? `Edit ${asset.name}` : "Add an asset"}</h3>
+        <h3>{asset || createdId ? `Edit ${f.name || "the asset"}` : "Add an asset"}</h3>
+        {draft.restored && (
+          <DraftNote
+            onDiscard={() => {
+              draft.clear();
+              setF(start);
+              setPrice(priceText(start.price_cents));
+            }}
+          />
+        )}
         <form className="form-grid" onSubmit={submit}>
           <label className="wide">
             Device
@@ -332,12 +371,20 @@ function AssetForm({
           </label>
           {err && <p className="error wide">{err}</p>}
           <div className="form-actions wide">
-            <button className="primary" type="submit" disabled={busy}>
-              Save
+            <button className="primary" type="submit">
+              Done
             </button>
-            <button type="button" onClick={() => onDone(false)}>
-              Cancel
-            </button>
+            {!asset && (
+              <button type="button" onClick={() => void discard()} title="Close without keeping it, and forget what was typed">
+                Discard
+              </button>
+            )}
+            <SaveStatus state={saver.state} error={saver.error} />
+            {Number.isNaN(cents) ? (
+              <span className="warn-text small">The price is a number, like 459 or 459.90; not saved until it is.</span>
+            ) : (
+              !f.name.trim() && <span className="muted small">{asset ? "Not saved until it has a name." : "Added by itself once it has a name."}</span>
+            )}
             <span className="spacer" />
             {asset && (
               <button type="button" className="danger" onClick={remove}>
@@ -662,16 +709,18 @@ function AssetName({ a }: { a: Asset }) {
 function Settings({ rep, onSaved }: { rep: AssetsReport; onSaved: () => void }) {
   const [cur, setCur] = useState(rep.currency);
   const [days, setDays] = useState(String(rep.warranty_window_days));
-  const [msg, setMsg] = useState("");
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      await api.assetSettings({ currency: cur, warranty_window_days: Number(days) });
-      setMsg("Saved.");
+  // Saves by itself (decision 0075).
+  const saver = useSavedValue(
+    { currency: cur, warranty_window_days: Number(days) },
+    async (v) => {
+      await api.assetSettings(v);
       onSaved();
-    } catch (x) {
-      setMsg(x instanceof HttpError ? x.message : "Could not save it.");
-    }
+    },
+    { delay: 900, valid: (v) => v.currency.trim() !== "" && v.warranty_window_days >= 1 && v.warranty_window_days <= 365 },
+  );
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void saver.flush();
   };
   return (
     <section className="card">
@@ -685,8 +734,8 @@ function Settings({ rep, onSaved }: { rep: AssetsReport; onSaved: () => void }) 
           Warn before a warranty ends <span className="muted small">(days)</span>
           <input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} className="num" />
         </label>
-        <button type="submit">Save</button>
-        {msg && <span className="small muted">{msg}</span>}
+        <SaveStatus state={saver.state} error={saver.error} />
+        {saver.invalid && <span className="warn-text small">Not saved until there's a currency and 1 to 365 days.</span>}
       </form>
       <p className="small muted">
         A warranty inside this window raises <code>warranty_ending</code> once per date: it shows in Logs and can be sent by an alert rule

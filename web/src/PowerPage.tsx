@@ -8,6 +8,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { SaveStatus, useSavedValue } from "./autosave";
 
 export function duration(s?: number): string {
   if (s === undefined || s === null) return "";
@@ -82,8 +83,6 @@ function FeedEditor({
     return m;
   });
   const [q, setQ] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
   const choices = useMemo(() => {
     const ql = q.trim().toLowerCase();
     return rep.choices
@@ -92,17 +91,19 @@ function FeedEditor({
       .sort((a, b) => Number(sel[ckey(b)] !== undefined) - Number(sel[ckey(a)] !== undefined));
   }, [rep.choices, q, sel, meter.device_id]);
   const outlets = meter.outlets ?? [];
-  const save = () => {
-    setBusy(true);
-    const targets = Object.entries(sel).map(([k, outlet]) =>
-      k.startsWith("d:") ? { device_id: k.slice(2), outlet } : { rack_item_id: Number(k.slice(2)), outlet },
-    );
-    api
-      .powerFeeds(key, targets)
-      .then(() => (onSaved(), onClose()))
-      .catch((x) => setErr(x instanceof HttpError ? x.message : "Could not save."))
-      .finally(() => setBusy(false));
-  };
+  // Ticks and outlets save by themselves (decision 0075).
+  const saver = useSavedValue(
+    sel,
+    async (v) => {
+      const targets = Object.entries(v).map(([k, outlet]) =>
+        k.startsWith("d:") ? { device_id: k.slice(2), outlet } : { rack_item_id: Number(k.slice(2)), outlet },
+      );
+      await api.powerFeeds(key, targets);
+      onSaved();
+    },
+    { delay: 700 },
+  );
+  const close = () => void saver.flush().then(() => (saver.state === "error" ? undefined : onClose()));
   const toggle = (c: PowerChoice) => {
     const k = ckey(c);
     const n = { ...sel };
@@ -111,7 +112,7 @@ function FeedEditor({
     setSel(n);
   };
   return (
-    <div className="modal-back" onClick={onClose}>
+    <div className="modal-back" onClick={close}>
       <section className="card modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="What it powers">
         <h3>What's plugged into {meter.device_name}?</h3>
         <p className="muted small">
@@ -152,11 +153,10 @@ function FeedEditor({
           })}
           {choices.length === 0 && <p className="muted small">Nothing matches.</p>}
         </div>
-        {err && <p className="error">{err}</p>}
         <div className="pw-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button className="primary" onClick={save} disabled={busy}>
-            Save
+          <SaveStatus state={saver.state} error={saver.error} />
+          <button className="primary" onClick={close}>
+            Done
           </button>
         </div>
       </section>
@@ -167,15 +167,17 @@ function FeedEditor({
 function RatedInput({ meter, onSaved }: { meter: PowerMeter; onSaved: () => void }) {
   const key = `${meter.kind}:${meter.device_id}/${meter.name}`;
   const [v, setV] = useState(meter.rated_set ? String(meter.rated_set) : "");
-  const save = () => {
-    const n = Number(v);
-    api.powerSettings({ rated: { [key]: v.trim() === "" || !(n > 0) ? null : n } }).then(onSaved, () => undefined);
-  };
+  const n = Number(v);
+  const saver = useSavedValue(v.trim() === "" || !(n > 0) ? null : n, async (w) => {
+    await api.powerSettings({ rated: { [key]: w } });
+    onSaved();
+  }, { delay: 900 });
+  const save = () => void saver.flush();
   return (
     <label className="pw-rated small">
       Rated power{" "}
       <input inputMode="numeric" value={v} placeholder={meter.rated_w ? String(meter.rated_w) : "W"} onChange={(e) => setV(e.target.value)} onBlur={save} />{" "}
-      W <span className="muted">(on its label; the UPS reports only its load)</span>
+      W <span className="muted">(on its label; the UPS reports only its load)</span> <SaveStatus state={saver.state} error={saver.error} />
     </label>
   );
 }
@@ -323,14 +325,18 @@ function History({ rep }: { rep: PowerReport }) {
 function PriceForm({ rep, onSaved }: { rep: PowerReport; onSaved: () => void }) {
   const [price, setPrice] = useState(rep.price_per_kwh ? String(rep.price_per_kwh) : "");
   const [cur, setCur] = useState(rep.currency);
-  const [busy, setBusy] = useState(false);
+  // Saves by itself (decision 0075).
+  const saver = useSavedValue(
+    { price_per_kwh: Number(price.replace(",", ".")), currency: cur.trim() },
+    async (v) => {
+      await api.powerSettings(v);
+      onSaved();
+    },
+    { delay: 900, valid: (v) => Number.isFinite(v.price_per_kwh) && v.price_per_kwh >= 0 },
+  );
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    api
-      .powerSettings({ price_per_kwh: Number(price) || 0, currency: cur })
-      .then(onSaved, () => undefined)
-      .finally(() => setBusy(false));
+    void saver.flush();
   };
   return (
     <form className="pw-price" onSubmit={save}>
@@ -340,9 +346,8 @@ function PriceForm({ rep, onSaved }: { rep: PowerReport; onSaved: () => void }) 
       <label className="small">
         Currency <input value={cur} placeholder="€, $, kr" maxLength={8} onChange={(e) => setCur(e.target.value)} />
       </label>
-      <button type="submit" disabled={busy}>
-        Save
-      </button>
+      <SaveStatus state={saver.state} error={saver.error} />
+      {saver.invalid && <span className="warn-text small">The price is a number, like 0.25.</span>}
     </form>
   );
 }
@@ -391,7 +396,7 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             )
           }
         >
-          {rep && !none && <PriceForm key={`${rep.price_per_kwh}|${rep.currency}`} rep={rep} onSaved={load} />}
+          {rep && !none && <PriceForm rep={rep} onSaved={load} />}
         </PageHeader>
         {err && <p className="error">{err}</p>}
 

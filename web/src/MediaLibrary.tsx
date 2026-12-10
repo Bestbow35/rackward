@@ -16,6 +16,7 @@ import {
   type MediaTorrentsDTO,
 } from "./api";
 import { Icon } from "./Icons";
+import { SaveStatus, useSavedValue } from "./autosave";
 import { href } from "./route";
 import { timeAgo } from "./time";
 
@@ -122,7 +123,6 @@ export function MediaLibrary({
           d={d}
           onClose={() => setSettings(false)}
           onSaved={() => {
-            setSettings(false);
             load();
             onChanged();
           }}
@@ -548,15 +548,14 @@ function LibrarySettings({
   onError: (e: unknown) => void;
 }) {
   const [s, setS] = useState<MediaSettingsDTO>(d.settings);
-  const [busy, setBusy] = useState(false);
+  // Saves by itself (decision 0075).
+  const saver = useSavedValue(s, async (v) => {
+    await api.saveMediaSettings(v);
+    onSaved();
+  }, { delay: 600 });
   const save = (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    api
-      .saveMediaSettings(s)
-      .then(onSaved)
-      .catch(onError)
-      .finally(() => setBusy(false));
+    void saver.flush().then(() => (saver.state === "error" ? onError(new Error(saver.error)) : onClose()));
   };
   const toggle = (list: string[], x: string, on: boolean) => (on ? [...list.filter((v) => v !== x), x] : list.filter((v) => v !== x));
   return (
@@ -667,12 +666,10 @@ function LibrarySettings({
         </p>
       )}
       <div className="svc-actions">
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? "Saving…" : "Save"}
+        <button type="submit" className="primary">
+          Done
         </button>
-        <button type="button" onClick={onClose}>
-          Cancel
-        </button>
+        <SaveStatus state={saver.state} error={saver.error} />
       </div>
     </form>
   );
