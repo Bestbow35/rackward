@@ -1,0 +1,25 @@
+- logo:
+    icon: proxmox.png
+- greeting:
+    text: Hello lab
+    text_size: xl
+- datetime:
+    locale: en-GB
+    format:
+      dateStyle: long
+      hourCycle: h23
+- search:
+    provider: [duckduckgo, google]
+    target: _blank
+- resources:
+    cpu: true
+    memory: true
+    disk: /
+- openmeteo:
+    label: Home
+    latitude: 50.1
+    longitude: 8.6
+    units: metric
+- kubernetes:
+    cluster:
+      show: true

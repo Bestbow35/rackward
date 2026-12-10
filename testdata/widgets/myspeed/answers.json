@@ -1,0 +1,11 @@
+{
+  "GET /api/speedtests": [
+    {
+      "id": 9,
+      "download": 512.4,
+      "upload": 48.2,
+      "ping": 11,
+      "error": null
+    }
+  ]
+}

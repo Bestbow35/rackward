@@ -1,0 +1,13 @@
+{
+  "GET /api/v1/node/7": {
+    "node": {
+      "givenName": "pve-01",
+      "ipAddresses": [
+        "10.64.0.7",
+        "fd7a::7"
+      ],
+      "lastSeen": "2026-12-09T11:58:00Z",
+      "online": true
+    }
+  }
+}

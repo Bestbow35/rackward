@@ -1,0 +1,16 @@
+{
+  "GET /api/v1/get/domain/all": [
+    {
+      "domain_name": "example.org",
+      "mboxes_in_domain": "4",
+      "msgs_total": "1200",
+      "bytes_total": "3000000000"
+    },
+    {
+      "domain_name": "mail.example",
+      "mboxes_in_domain": "1",
+      "msgs_total": "30",
+      "bytes_total": "5000000"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "inputs": {
+    "queries": "[{\"entity\": \"sensor.outside_temperature\"}, {\"label\": \"Grid\", \"entity\": \"sensor.grid_power\", \"value\": \"{state} W now\"}, {\"label\": \"People home\", \"template\": \"{{ states.person|selectattr('state','equalto','home')|list|length }} / {{ states.person|list|length }}\"}]"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "GET /api/v3/checks/": {
+    "checks": [
+      {
+        "status": "up"
+      },
+      {
+        "status": "up"
+      },
+      {
+        "status": "down"
+      },
+      {
+        "status": "grace"
+      }
+    ]
+  },
+  "GET /api/v3/checks/0000-aaaa": {
+    "status": "up",
+    "last_ping": "2026-12-09T11:30:00+00:00"
+  }
+}

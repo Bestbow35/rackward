@@ -1,0 +1,118 @@
+[
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 12.5
+  },
+  {
+    "key": "load",
+    "label": "Load",
+    "format": "number",
+    "value": 0.42
+  },
+  {
+    "key": "memory",
+    "label": "Memory",
+    "format": "percent",
+    "value": 37.5
+  },
+  {
+    "key": "mem_used",
+    "label": "Memory used",
+    "format": "bytes",
+    "value": 3221225472
+  },
+  {
+    "key": "mem_free",
+    "label": "Memory free",
+    "format": "bytes",
+    "value": 5368709120
+  },
+  {
+    "key": "mem_total",
+    "label": "Memory total",
+    "format": "bytes",
+    "value": 8589934592
+  },
+  {
+    "key": "disk1",
+    "label": "/",
+    "format": "percent",
+    "value": 40,
+    "dynamic": true
+  },
+  {
+    "key": "disk1_free",
+    "label": "/ free",
+    "format": "bytes",
+    "value": 59055800320,
+    "dynamic": true
+  },
+  {
+    "key": "disk2",
+    "label": "Disk 2 used",
+    "format": "percent",
+    "value": null,
+    "error": "/mnt/data: not found"
+  },
+  {
+    "key": "disk2_free",
+    "label": "Disk 2 free",
+    "format": "bytes",
+    "value": null,
+    "error": "/mnt/data: not found"
+  },
+  {
+    "key": "disk3",
+    "label": "Disk 3 used",
+    "format": "percent",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "disk3_free",
+    "label": "Disk 3 free",
+    "format": "bytes",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "disk4",
+    "label": "Disk 4 used",
+    "format": "percent",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "disk4_free",
+    "label": "Disk 4 free",
+    "format": "bytes",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 273600
+  },
+  {
+    "key": "temp",
+    "label": "CPU temperature",
+    "format": "temperature",
+    "value": 48.5
+  },
+  {
+    "key": "net_rx",
+    "label": "Received",
+    "format": "byterate",
+    "value": 125000
+  },
+  {
+    "key": "net_tx",
+    "label": "Sent",
+    "format": "byterate",
+    "value": 31250
+  }
+]

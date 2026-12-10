@@ -1,0 +1,37 @@
+[
+  {
+    "key": "wanted",
+    "label": "Wanted",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "queued",
+    "label": "Queued",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "series",
+    "label": "Series",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "queue",
+    "label": "Queue",
+    "format": "list",
+    "value": [
+      {
+        "title": "Show One · Episode 3",
+        "sub": "downloading · 00:10:00",
+        "progress": 50
+      },
+      {
+        "title": "Show Two · Episode 1",
+        "sub": "queued",
+        "progress": 90
+      }
+    ]
+  }
+]

@@ -1,0 +1,42 @@
+{
+  "GET /api/v1/projects": [
+    {
+      "id": -1,
+      "title": "Saved filter"
+    },
+    {
+      "id": 1,
+      "title": "Lab"
+    },
+    {
+      "id": 2,
+      "title": "Home"
+    }
+  ],
+  "GET /api/v1/tasks": [
+    {
+      "id": 1,
+      "title": "Replace UPS battery",
+      "due_date": "2026-12-05T00:00:00Z",
+      "percent_done": 0
+    },
+    {
+      "id": 2,
+      "title": "Label patch panel",
+      "due_date": "2026-12-12T00:00:00Z",
+      "percent_done": 0.5
+    },
+    {
+      "id": 3,
+      "title": "Plan VLANs",
+      "due_date": "2027-02-01T00:00:00Z",
+      "percent_done": 0
+    },
+    {
+      "id": 4,
+      "title": "Someday",
+      "due_date": "0001-01-01T00:00:00Z",
+      "percent_done": 0
+    }
+  ]
+}

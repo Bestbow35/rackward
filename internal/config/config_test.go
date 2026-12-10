@@ -303,6 +303,28 @@ func TestServicesDefaultsAndEnv(t *testing.T) {
 	}
 }
 
+// M30: services.checks: false turns discovery and page reads off with the
+// checks, and says so (twice when manual services are listed in vain).
+func TestServicesChecksOff(t *testing.T) {
+	if c := mustParse(t, "", nil).Config; !c.Services.ChecksOn() || !c.Services.IdentifyOn() {
+		t.Errorf("checks are on by default: %+v", c.Services)
+	}
+	r := mustParse(t, "services:\n  checks: false\n  discover: true\n  identify: true\n  manual:\n    - {name: ping, kind: icmp, target: 10.0.0.1}\n", nil)
+	sv := r.Config.Services
+	if sv.ChecksOn() || sv.DiscoverOn() || sv.IdentifyOn() {
+		t.Errorf("checks off must turn discovery and page reads off: %+v", sv)
+	}
+	w := strings.Join(r.Warnings, "\n")
+	for _, want := range []string{"services.checks: false: no service checks", "services.manual: 1 listed, none checked"} {
+		if !strings.Contains(w, want) {
+			t.Errorf("missing warning %q in:\n%s", want, w)
+		}
+	}
+	if c := mustParse(t, "", map[string]string{"RACKWARD_SERVICES_CHECKS": "false"}).Config; c.Services.ChecksOn() {
+		t.Error("RACKWARD_SERVICES_CHECKS=false is not read")
+	}
+}
+
 func TestServicesValidation(t *testing.T) {
 	_, err := Parse([]byte(`
 services:

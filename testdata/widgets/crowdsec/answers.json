@@ -1,0 +1,18 @@
+{
+  "POST /v1/watchers/login": {
+    "code": 200,
+    "expire": "2026-12-09T13:00:00Z",
+    "token": "tok-2"
+  },
+  "GET /v1/alerts": [
+    {
+      "id": 1
+    },
+    {
+      "id": 2
+    },
+    {
+      "id": 3
+    }
+  ]
+}

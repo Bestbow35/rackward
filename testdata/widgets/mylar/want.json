@@ -1,0 +1,20 @@
+[
+  {
+    "key": "series",
+    "label": "Series",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "issues",
+    "label": "Issues",
+    "format": "number",
+    "value": 154
+  },
+  {
+    "key": "wanted",
+    "label": "Wanted",
+    "format": "number",
+    "value": 4
+  }
+]

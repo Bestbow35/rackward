@@ -1,0 +1,26 @@
+[
+  {
+    "key": "queries",
+    "label": "Queries",
+    "format": "number",
+    "value": 51234
+  },
+  {
+    "key": "blocked",
+    "label": "Blocked",
+    "format": "number",
+    "value": 7300
+  },
+  {
+    "key": "blocked_percent",
+    "label": "Blocked %",
+    "format": "percent",
+    "value": 14.25
+  },
+  {
+    "key": "gravity",
+    "label": "Gravity",
+    "format": "number",
+    "value": 182000
+  }
+]

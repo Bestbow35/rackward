@@ -22,12 +22,14 @@ required), `/images/json`, `/networks` (optional; a 403 names the proxy setting:
 Portainer: `/api/system/status` (or `/api/status`), `/api/endpoints?excludeSnapshots=true`, then per Docker
 environment (types 1, 2, 4; Kubernetes skipped) the same four reads. An environment that is down or fails is listed
 in `_missing.txt` and skipped, the others still read. Every answer is re-encoded through its wire type at fetch time:
-labels, commands, env and mounts are never kept.
+commands, env and mounts are never kept. Of the labels, only `homepage.*` ones are kept (M36, `labels.go`,
+`KeepHomeLabel`): none whose path carries a credential word, at most 64, keys ≤ 200 and values ≤ 1000 bytes. They
+go onto the container's device (`HomeLabels`) and become Home suggestions (`internal/homeimport.Suggest`).
 
 Raw files: `info.json`, `containers.json`, `images.json`, `networks.json`, `_host.txt` (addresses, one per line),
 `_missing.txt`; Portainer adds `status.json`, `endpoints.json` and puts each environment's under `env/<id>/`.
 
 Fixtures: `testdata/docker/synthetic-engine-1.51/`, `testdata/portainer/synthetic-2.27/` (synthetic, from the API
 references). Tests: `docker_test.go` (both parsers, fetch over httptest and a unix socket, 403 hints, secrets
-dropped, wire types), `correlate/docker_test.go` (a host merging into its VM), `checks` and `store` tests for the
+dropped, homepage labels kept minus planted credential ones, wire types), `correlate/docker_test.go` (a host merging into its VM), `checks` and `store` tests for the
 port skip / claim.

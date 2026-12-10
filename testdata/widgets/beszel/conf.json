@@ -1,0 +1,6 @@
+{
+  "inputs": {
+    "username": "rackward@lab.example",
+    "systemId": "pve-01"
+  }
+}

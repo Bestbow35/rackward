@@ -1,0 +1,14 @@
+[
+  {
+    "key": "unread",
+    "label": "Unread",
+    "format": "number",
+    "value": 42
+  },
+  {
+    "key": "subscriptions",
+    "label": "Feeds",
+    "format": "number",
+    "value": 3
+  }
+]

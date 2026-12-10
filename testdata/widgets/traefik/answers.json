@@ -1,0 +1,17 @@
+{
+  "GET /api/overview": {
+    "http": {
+      "routers": {
+        "total": 12,
+        "warnings": 0,
+        "errors": 0
+      },
+      "services": {
+        "total": 10
+      },
+      "middlewares": {
+        "total": 4
+      }
+    }
+  }
+}

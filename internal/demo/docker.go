@@ -31,7 +31,8 @@ func buildDocker(s *collector.Snapshot, _ state, _ bool) {
 			status = model.StatusUp
 		}
 		s.Guests = append(s.Guests, model.Device{Key: key, Kind: model.KindOther, Name: c.name, ParentKey: "dk",
-			GuestKind: model.GuestContainer, GuestID: c.name, Status: status, Image: c.image, ImageDigest: c.digest})
+			GuestKind: model.GuestContainer, GuestID: c.name, Status: status, Image: c.image, ImageDigest: c.digest,
+			HomeLabels: demoHomeLabels[c.name]})
 		if c.port > 0 {
 			s.Services = append(s.Services, model.Service{DeviceKey: key, Port: c.port})
 		}
@@ -44,4 +45,18 @@ func buildDocker(s *collector.Snapshot, _ state, _ bool) {
 			s.Health = append(s.Health, h)
 		}
 	}
+}
+
+// demoHomeLabels are Homepage's labels on a demo container (M36): Home's edit
+// mode suggests what they say. Like the real collector, no credential label.
+var demoHomeLabels = map[string]map[string]string{
+	"uptime-kuma": {
+		"homepage.group":       "Monitoring",
+		"homepage.name":        "Status page",
+		"homepage.description": "Uptime checks",
+		"homepage.icon":        "uptime-kuma.png",
+		"homepage.widget.type": "uptimekuma",
+		"homepage.widget.url":  "http://10.10.1.15:3001",
+		"homepage.widget.slug": "demo",
+	},
 }

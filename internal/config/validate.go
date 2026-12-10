@@ -616,6 +616,12 @@ func (c *Config) RequireAuthReady() error { return nil }
 
 func (c *Config) validateServices(v *validator) {
 	sv := c.Services
+	if !sv.ChecksOn() {
+		v.warn("services.checks", "false: no service checks, no discovery probes and no page reads; services and alerts on them stay paused")
+		if len(sv.Manual) > 0 {
+			v.warn("services.manual", "%d listed, none checked: services.checks is false", len(sv.Manual))
+		}
+	}
 	for _, d := range []struct {
 		path string
 		val  time.Duration

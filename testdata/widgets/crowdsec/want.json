@@ -1,0 +1,14 @@
+[
+  {
+    "key": "alerts",
+    "label": "Alerts (24 h)",
+    "format": "text",
+    "value": "3"
+  },
+  {
+    "key": "bans",
+    "label": "Bans",
+    "format": "number",
+    "value": 3
+  }
+]

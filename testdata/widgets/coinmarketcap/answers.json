@@ -1,0 +1,30 @@
+{
+  "GET /v1/cryptocurrency/quotes/latest": {
+    "data": {
+      "BTC": {
+        "id": 1,
+        "name": "Bitcoin",
+        "slug": "bitcoin",
+        "quote": {
+          "EUR": {
+            "price": 61234.5678,
+            "percent_change_1h": 0.42,
+            "percent_change_24h": -1.5
+          }
+        }
+      },
+      "DOGE": {
+        "id": 74,
+        "name": "Dogecoin",
+        "slug": "dogecoin",
+        "quote": {
+          "EUR": {
+            "price": 0.12345678,
+            "percent_change_1h": -0.3,
+            "percent_change_24h": 2
+          }
+        }
+      }
+    }
+  }
+}

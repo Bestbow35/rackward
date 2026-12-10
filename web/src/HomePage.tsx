@@ -1,11 +1,45 @@
 // Start page (M10, decision 0024): every web app Rackward found, with its own
-// icon and live status, grouped by kind or by device. Edit mode renames,
-// hides, pins and moves tiles and adds links; the choices are stored on the
-// server and never overwritten by discovery.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { api, HttpError, type HomeData, type HomeTile } from "./api";
+// icon and live status, grouped by kind or by device. M32 (decision 0065):
+// cards carry a description, a bundled or uploaded icon, a guest's status line
+// and widgets with live numbers; groups have their own columns and fold. M36
+// (decision 0072): the info strip, tabs, each group's style, icon and tab,
+// bookmarks, the page's layout and appearance, quick launch, Homepage import
+// and export, and what a container's homepage.* labels suggest.
+//
+// Decision 0073: edit mode is the page itself. Cards keep their widgets and
+// status; cards, groups, bookmarks and the info strip's items are dragged into
+// place (or moved with the arrow keys on their grip); a card's corner drags to
+// make it wider; clicking anything opens it in a drawer where every change
+// shows at once and saves itself. Moves can be undone from the note they leave.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  api,
+  HttpError,
+  lookOf,
+  type HomeBookmark,
+  type HomeData,
+  type HomeGroup,
+  type HomeInfo,
+  type HomeLook,
+  type HomeTile,
+  type InfoKind,
+  type WidgetConfig,
+  type WidgetDefs,
+  type WidgetValues,
+} from "./api";
+import { allSuggested, CardIcon, IconPicker, WidgetBlocks } from "./HomeWidgets";
+import { InfoDrawer, infoDefaults, InfoStrip, kindName } from "./HomeInfo";
+import { BookmarkDrawer, BookmarkList, type BookmarkDraft } from "./HomeBookmarks";
+import { LookDrawer } from "./HomeLook";
+import { HomeImport } from "./HomeImport";
+import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
+import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
+import { arrange, arrowStep, dndItem, dndList, placeAmong, swallowClick, useDrag, type DragKind, type DragState } from "./homeDrag";
+import { applyTilePatch, sentPatch, tileEdit, type TilePatch } from "./homeModel";
+import { Menu } from "./Menu";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
+import { inkOn, useReportBackdrop } from "./backdrop";
 import { fmtPct } from "./ServicesPage";
 import { href } from "./route";
 import { useStream } from "./useStream";
@@ -40,22 +74,23 @@ function initials(name: string): string {
   return (words[0] ?? name).slice(0, 2).replace(/^./, (c) => c.toUpperCase());
 }
 
+// The icon order (decision 0065) is the server's: uploaded → bundled → the
+// app's own → a letter.
 function TileIcon({ t }: { t: HomeTile }) {
-  const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [t.icon_hash]);
-  if (t.icon_key && !broken) {
-    return (
-      <span className="tile-icon">
-        <img src={api.homeIconURL(t.icon_key, t.icon_hash)} alt="" loading="lazy" onError={() => setBroken(true)} />
-      </span>
-    );
-  }
   const name = t.app_name || t.name;
-  return (
+  const letter = (
     <span className="tile-icon tile-letter" style={{ background: `hsl(${hue(name)} 52% 44%)` }} aria-hidden="true">
       {t.kind === "link" ? <Icon name="external" size={20} /> : initials(name)}
     </span>
   );
+  return <CardIcon t={t} letter={letter} />;
+}
+
+function guestLine(t: HomeTile): string {
+  const g = t.guest;
+  if (!g) return "";
+  const kind = g.kind === "vm" ? "VM" : g.kind === "lxc" ? "LXC" : "Container";
+  return `${kind} ${g.status}${g.host ? ` on ${g.host}` : ""}`;
 }
 
 function statusLabel(t: HomeTile): string {
@@ -84,29 +119,40 @@ function tileTitle(t: HomeTile): string {
   return parts.join("\n");
 }
 
+function words(q: string): string[] {
+  return q.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
 function matches(t: HomeTile, q: string): boolean {
   if (!q) return true;
-  const hay = [t.name, t.app_name, t.device_name, t.address, t.category, t.url].join(" ").toLowerCase();
-  return q
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((w) => hay.includes(w));
+  const hay = [t.name, t.app_name, t.device_name, t.address, t.category, t.url, t.description].join(" ").toLowerCase();
+  return words(q).every((w) => hay.includes(w));
+}
+
+function bookmarkMatches(b: HomeBookmark, q: string): boolean {
+  if (!q) return true;
+  const hay = [b.name, b.description, b.url, b.group, b.abbr].join(" ").toLowerCase();
+  return words(q).every((w) => hay.includes(w));
 }
 
 interface Group {
   name: string;
   tiles: HomeTile[];
+  bookmarks: HomeBookmark[];
+}
+
+function groupOf(t: HomeTile, by: GroupBy): string {
+  return by === "category" ? t.category || "Other" : t.kind === "link" ? "Links" : t.device_name || "Other";
 }
 
 function groupTiles(tiles: HomeTile[], by: GroupBy, cats: string[]): Group[] {
   const m = new Map<string, HomeTile[]>();
   for (const t of tiles) {
-    const g = by === "category" ? t.category || "Other" : t.kind === "link" ? "Links" : t.device_name || "Other";
+    const g = groupOf(t, by);
     if (!m.has(g)) m.set(g, []);
     m.get(g)!.push(t);
   }
-  const groups = [...m.entries()].map(([name, ts]) => ({ name, tiles: ts }));
+  const groups = [...m.entries()].map(([name, ts]) => ({ name, tiles: ts, bookmarks: [] as HomeBookmark[] }));
   const idx = (n: string) => {
     const i = cats.indexOf(n);
     return i < 0 ? cats.length - 0.5 : i; // custom groups before "Other"'s neighbours at the end
@@ -116,237 +162,379 @@ function groupTiles(tiles: HomeTile[], by: GroupBy, cats: string[]): Group[] {
   return groups;
 }
 
-function TileEditor({ t, cats, onClose, onSaved }: {
-  t: HomeTile;
-  cats: string[];
-  onClose: () => void;
-  onSaved: () => void;
+const fallbackLook: HomeLook = lookOf(undefined);
+
+/** The page's card colour and opacity as CSS variables (decision 0074). */
+function cardLook(l: HomeLook): { cls: string; style?: React.CSSProperties } {
+  const color = l.card_color;
+  if (!color && l.card_opacity >= 100) return { cls: "" };
+  const ink = color ? inkOn(color) : "";
+  const style = {
+    "--card-base": color || "var(--panel)",
+    "--card-alpha": `${l.card_opacity}%`,
+    ...(ink ? { "--card-ink": ink } : {}),
+  } as React.CSSProperties;
+  return { cls: `home-card-custom ${ink ? "home-card-ink" : ""}`, style };
+}
+
+/** A card's own colour as a class and CSS variables (decision 0074). */
+function tilePaint(t: HomeTile): { cls: string; vars?: Record<string, string> } {
+  if (!t.color) return { cls: "" };
+  const style = t.color_style || "tint";
+  const vars: Record<string, string> = { "--tile-color": t.color };
+  if (style === "solid") vars["--tile-ink"] = inkOn(t.color);
+  return { cls: `tile-color tile-color-${style}`, vars };
+}
+
+const blankGroup = (name: string): HomeGroup => ({
+  name, position: 0, columns: 0, collapsed: false, own: false, style: "", icon: "", tab: "", hide_header: false,
+});
+
+/** A grid of cards that knows how many columns it has (a card is never wider than its grid). */
+function TileGrid({ list, columns, stacked, equal, edit, children }: {
+  list: string;
+  columns: number;
+  stacked: boolean;
+  equal: boolean;
+  edit: boolean;
+  children: (cols: number) => ReactNode;
 }) {
-  const [name, setName] = useState(t.renamed || t.kind === "link" ? t.name : "");
-  const [cat, setCat] = useState(t.category);
-  const [url, setUrl] = useState(t.url);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const allCats = cats.includes(t.category) ? cats : [...cats, t.category];
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr("");
-    try {
-      await api.saveTile(t.key, {
-        name,
-        category: cat !== t.category || t.custom_category ? cat : "",
-        url: t.kind === "link" ? url : undefined,
-        hidden: t.kind !== "link" && t.hidden === !!t.auto_hidden ? null : t.hidden,
-        pinned: t.pinned,
-      });
-      onSaved();
-      onClose();
-    } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not save.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const reset = async () => {
-    setBusy(true);
-    try {
-      await api.resetTile(t.key);
-      onSaved();
-      onClose();
-    } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not reset.");
-      setBusy(false);
-    }
-  };
-
+  const ref = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(stacked ? 1 : columns || 4);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const n = getComputedStyle(el).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+      setCols((c) => (c === n ? c : n));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [columns, stacked]);
   return (
-    <form className="tile-editor" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
-      <label>
-        Name
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.app_name || t.name} autoFocus maxLength={80} />
-      </label>
-      {t.kind === "link" && (
-        <label>
-          Address
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" required maxLength={2000} />
-        </label>
-      )}
-      <label>
-        Group
-        <select value={cat} onChange={(e) => setCat(e.target.value)}>
-          {allCats.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </label>
-      {err && <p className="error small">{err}</p>}
-      <div className="tile-editor-actions">
-        <button type="submit" className="primary" disabled={busy}>
-          Save
-        </button>
-        <button type="button" onClick={onClose}>
-          Cancel
-        </button>
-        <span className="spacer" />
-        <button type="button" className={t.kind === "link" ? "danger" : ""} onClick={reset} disabled={busy}
-          title={t.kind === "link" ? "Remove this link" : "Forget every change to this tile"}>
-          {t.kind === "link" ? "Remove" : "Reset"}
-        </button>
-      </div>
-    </form>
+    <div ref={ref} className={`tile-grid ${columns ? "tile-grid-cols" : ""} ${stacked ? "tile-grid-stack" : ""} ${equal ? "tile-grid-equal" : ""}`}
+      style={columns && !stacked ? ({ "--cols": columns } as React.CSSProperties) : undefined} {...(edit ? dndList("tile", list) : {})}>
+      {children(cols)}
+    </div>
   );
 }
 
-function Tile({ t, edit, cats, first, last, onMove, onChanged, onError }: {
+interface TileProps {
   t: HomeTile;
+  look: HomeLook;
   edit: boolean;
-  cats: string[];
-  first: boolean;
-  last: boolean;
-  onMove: (t: HomeTile, dir: -1 | 1) => void;
-  onChanged: () => void;
-  onError: (msg: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const dot = t.status === "up" ? "up" : t.status === "down" ? "down" : t.status ? "gone" : "";
-  const sub = [t.device_name, t.address].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
+  list: string;
+  index: number;
+  span: number;
+  placeholder: boolean;
+  editing: boolean;
+  resizing: boolean;
+  canResize: boolean;
+  start: (e: React.PointerEvent, kind: DragKind, id: string, handle?: boolean) => void;
+  onOpen: (t: HomeTile) => void;
+  onPatch: (t: HomeTile, p: TilePatch, note?: string) => void;
+  onKeyMove: (key: string, step: -1 | 1) => void;
+  onResizeStart: (e: React.PointerEvent, t: HomeTile) => void;
+}
 
-  const toggle = async (field: "pinned" | "hidden") => {
-    const next = { ...t, [field]: !t[field] };
-    try {
-      await api.saveTile(t.key, {
-        name: t.renamed || t.kind === "link" ? t.name : "",
-        category: t.custom_category || t.kind === "link" ? t.category : "",
-        url: t.kind === "link" ? t.url : undefined,
-        hidden: next.hidden === !!t.auto_hidden && t.kind !== "link" ? null : next.hidden,
-        pinned: next.pinned,
-      });
-      onChanged();
-    } catch (x) {
-      onError(x instanceof HttpError ? x.message : "Could not save.");
-    }
-  };
-
-  const body = (
+function Tile({ t, look, edit, list, index, span, placeholder, editing, resizing, canResize, start, onOpen, onPatch, onKeyMove, onResizeStart }: TileProps) {
+  const dot = look.status === "off" ? "" : t.status === "up" ? "up" : t.status === "down" ? "down" : t.status ? "gone" : "";
+  // The device's name (when it isn't the card's) and, on a line of its own, the full address.
+  const device = t.device_name && t.device_name.toLowerCase() !== t.name.toLowerCase() ? t.device_name : "";
+  const sub = t.description || device;
+  const addr = t.address || t.url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  const guest = guestLine(t);
+  const paint = tilePaint(t);
+  const style = span > 1 || paint.vars ? ({ ...(span > 1 ? { gridColumn: `span ${span}` } : {}), ...paint.vars } as React.CSSProperties) : undefined;
+  const cls = `tile tile-${t.status || "link"} ${t.widgets.length ? "tile-wide" : ""} ${span > 1 ? "tile-spanned" : ""} ${paint.cls}`;
+  const content = (
     <>
-      <TileIcon t={t} />
-      <span className="tile-text">
-        <span className="tile-name">{t.name}</span>
-        <span className="tile-sub">{sub || t.url}</span>
+      <span className="tile-row">
+        <TileIcon t={t} />
+        <span className="tile-text">
+          <span className="tile-head">
+            <span className="tile-name">{t.name}</span>
+            {(dot || (look.stats && t.status === "up" && t.latency_ms !== null)) && (
+              <span className="tile-status">
+                {look.stats && t.status === "up" && t.latency_ms !== null && <span className="tile-ms">{Math.round(t.latency_ms)} ms</span>}
+                {dot && look.status === "dot" && <span className={`dot dot-${dot}`} aria-label={statusLabel(t)} />}
+                {dot && look.status === "text" && <span className={`tile-status-text tile-status-${dot}`}>{statusLabel(t)}</span>}
+              </span>
+            )}
+          </span>
+          {sub && <span className="tile-sub">{sub}</span>}
+          {addr && <span className="tile-addr">{addr}</span>}
+          {guest && <span className={`tile-guest tile-guest-${t.guest!.status}`}>{guest}</span>}
+        </span>
       </span>
-      {dot && <span className={`dot dot-${dot}`} aria-label={statusLabel(t)} />}
+      {t.uptime_24h !== null && t.status === "down" && look.status !== "off" && <span className="tile-badge">down</span>}
+      {look.stats && t.uptime_24h !== null && t.status !== "down" && <span className="tile-uptime small muted">{fmtPct(t.uptime_24h)} up in 24 h</span>}
+      <WidgetBlocks t={t} />
     </>
   );
 
   if (!edit) {
     return (
-      <a className={`tile tile-${t.status || "link"}`} href={t.url} target="_blank" rel="noopener noreferrer" title={tileTitle(t)}>
-        {body}
-        {t.uptime_24h !== null && t.status === "down" && <span className="tile-badge">down</span>}
+      <a className={cls} style={style} href={t.url} target={look.target} rel="noopener noreferrer" title={tileTitle(t)}>
+        {content}
       </a>
     );
   }
+  const keyMove = (e: KeyboardEvent) => {
+    const s = arrowStep(e);
+    if (s) (e.preventDefault(), onKeyMove(t.key, s));
+  };
   return (
-    <div className={`tile tile-edit tile-${t.status || "link"} ${t.hidden ? "tile-hidden" : ""}`} title={tileTitle(t)}>
-      <div className="tile-row">{body}</div>
-      <div className="tile-tools">
-        <button className="icon-btn ghost" onClick={() => onMove(t, -1)} disabled={first} aria-label="Move left" title="Move left">
-          <Icon name="arrowLeft" size={15} />
+    <div className={`${cls} tile-editing ${t.hidden ? "tile-hidden" : ""} ${placeholder ? "dnd-placeholder" : ""} ${editing ? "is-editing" : ""}
+      ${resizing ? "is-resizing" : ""}`} style={style} {...dndItem("tile", list, t.key, index, "x")}
+      role="button" tabIndex={0} aria-label={`${t.name}: open its settings`} title="Drag to move · click to change"
+      onPointerDown={(e) => start(e, "tile", t.key)} onClick={() => onOpen(t)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") (e.preventDefault(), onOpen(t));
+      }}>
+      {content}
+      <span className="tile-ov" data-no-drag="">
+        <button type="button" className="icon-btn ghost dnd-grip" aria-label={`Move ${t.name} (drag, or the arrow keys)`} title="Drag to move"
+          onPointerDown={(e) => start(e, "tile", t.key, true)} onClick={(e) => e.stopPropagation()} onKeyDown={keyMove}>
+          <Icon name="grip" size={15} />
         </button>
-        <button className="icon-btn ghost" onClick={() => onMove(t, 1)} disabled={last} aria-label="Move right" title="Move right">
-          <Icon name="arrowRight" size={15} />
-        </button>
-        <span className="spacer" />
-        <button className="icon-btn ghost" aria-pressed={t.pinned} onClick={() => toggle("pinned")} title={t.pinned ? "Unpin" : "Pin to Favorites"} aria-label={t.pinned ? "Unpin" : "Pin"}>
+        <button type="button" className="icon-btn ghost" aria-pressed={t.pinned} title={t.pinned ? "Take out of Favorites" : "Pin to Favorites"}
+          aria-label={t.pinned ? `Unpin ${t.name}` : `Pin ${t.name}`}
+          onClick={(e) => (e.stopPropagation(), onPatch(t, { pinned: !t.pinned }, t.pinned ? `${t.name} is out of Favorites` : `${t.name} is in Favorites`))}>
           <Icon name="pin" size={15} />
         </button>
-        <button className="icon-btn ghost" onClick={() => toggle("hidden")} title={t.hidden ? "Show" : "Hide"} aria-label={t.hidden ? "Show" : "Hide"}>
+        <button type="button" className="icon-btn ghost" title={t.hidden ? "Show" : "Hide"} aria-label={t.hidden ? `Show ${t.name}` : `Hide ${t.name}`}
+          onClick={(e) => (e.stopPropagation(), onPatch(t, { hidden: !t.hidden }, t.hidden ? `${t.name} is shown` : `${t.name} is hidden`))}>
           <Icon name={t.hidden ? "eye" : "eyeOff"} size={15} />
         </button>
-        <button className="icon-btn ghost" onClick={() => setEditing(true)} title="Rename, regroup" aria-label="Edit">
+        <button type="button" className="icon-btn ghost" title="Change it" aria-label={`Change ${t.name}`} onClick={(e) => (e.stopPropagation(), onOpen(t))}>
           <Icon name="edit" size={15} />
         </button>
-      </div>
-      {editing && <TileEditor t={t} cats={cats} onClose={() => setEditing(false)} onSaved={onChanged} />}
+      </span>
+      {t.suggest && (
+        <span className="tile-suggest" title="Its container's homepage labels suggest changes: open it to see">
+          <Icon name="tag" size={12} /> labels
+        </span>
+      )}
+      {canResize && (
+        <span className="tile-resize" data-no-drag="" title="Drag to make it wider or narrower" aria-hidden="true"
+          onPointerDown={(e) => onResizeStart(e, t)} onClick={(e) => e.stopPropagation()} />
+      )}
+      {resizing && <span className="tile-span-badge">{span === 1 ? "1 column" : `${span} columns`}</span>}
     </div>
   );
 }
 
-function AddLink({ cats, onDone }: { cats: string[]; onDone: () => void }) {
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [cat, setCat] = useState("Other");
-  const [pinned, setPinned] = useState(false);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr("");
-    try {
-      await api.addLink({ name, url, category: cat, pinned });
-      setName("");
-      setUrl("");
-      onDone();
-    } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not add the link.");
-    } finally {
-      setBusy(false);
-    }
-  };
+/** A group's settings, under its heading in edit mode; each choice shows at once. */
+function GroupSettings({ name, gl, tabs, canRename, canRemove, onChange, onRename, onRemove, onClose }: {
+  name: string;
+  gl: HomeGroup;
+  tabs: string[];
+  canRename: boolean;
+  canRemove: boolean;
+  onChange: (c: Partial<HomeGroup>) => void;
+  onRename: (n: string) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const [icon, setIcon] = useState(false);
+  const [newName, setNewName] = useState(name);
+  const stacked = gl.style === "column";
   return (
-    <form className="card home-add" onSubmit={submit}>
-      <h3>Add a link</h3>
-      <div className="home-add-row">
-        <label>
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} placeholder="Router admin" />
+    <div className="card home-group-settings" onPointerDown={(e) => e.stopPropagation()}>
+      {canRename && (
+        <label className="hd-field">
+          <span className="hd-label">Name</span>
+          <span className="hd-inline">
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40}
+              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), onRename(newName))} onBlur={() => newName.trim() !== name && onRename(newName)} />
+          </span>
         </label>
-        <label className="grow">
-          Address
-          <input value={url} onChange={(e) => setUrl(e.target.value)} required maxLength={2000} placeholder="https://10.0.0.1" />
-        </label>
-        <label>
-          Group
-          <select value={cat} onChange={(e) => setCat(e.target.value)}>
-            {cats.map((c) => (
-              <option key={c}>{c}</option>
+      )}
+      <div className="hd-field">
+        <span className="hd-label">Cards</span>
+        <Choice label="Layout" value={stacked ? "column" : "row"} onChange={(v) => onChange({ style: v === "column" ? "column" : "" })}
+          options={[
+            { value: "row", label: "Side by side", title: "Cards in a grid across the page" },
+            { value: "column", label: "Stacked", title: "Cards in one column; stacked groups sit next to each other" },
+          ]} />
+      </div>
+      {!stacked && (
+        <div className="hd-field">
+          <span className="hd-label">Columns</span>
+          <Choice label="Columns" value={gl.columns} onChange={(v) => onChange({ columns: v })}
+            options={[{ value: 0, label: "Auto", title: "As many as fit" }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))]} />
+        </div>
+      )}
+      {tabs.length > 0 && (
+        <label className="hd-field">
+          <span className="hd-label">Tab</span>
+          <select value={gl.tab} onChange={(e) => onChange({ tab: e.target.value })}>
+            <option value="">every tab</option>
+            {tabs.map((t) => (
+              <option key={t}>{t}</option>
             ))}
           </select>
         </label>
-        <label className="check">
-          <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Favorite
-        </label>
-        <button type="submit" className="primary" disabled={busy}>
-          Add
+      )}
+      <Toggle checked={!gl.hide_header} onChange={(v) => onChange({ hide_header: !v })}>Show the heading</Toggle>
+      <Toggle checked={gl.collapsed} onChange={(v) => onChange({ collapsed: v })}>Folded (click the heading to open it)</Toggle>
+      <div className="hd-inline">
+        <button type="button" onClick={() => setIcon(!icon)} aria-expanded={icon}>
+          <Icon name="tag" size={14} /> {gl.icon ? "Change the icon" : "Give it an icon"}
+        </button>
+        {gl.icon && (
+          <button type="button" className="link-btn" onClick={() => onChange({ icon: "" })}>
+            No icon
+          </button>
+        )}
+        <span className="spacer" />
+        {canRemove && (
+          <button type="button" className="danger" onClick={onRemove}>
+            <Icon name="trash" size={14} /> Remove the empty group
+          </button>
+        )}
+        <button type="button" className="primary" onClick={onClose}>
+          Done
         </button>
       </div>
-      {err && <p className="error small">{err}</p>}
-    </form>
+      {icon && (
+        <IconPicker t={{ key: "group", app: gl.icon } as unknown as HomeTile} choice={gl.icon} bundledOnly automatic="None"
+          onChoice={(v) => onChange({ icon: v })} onChanged={() => undefined} />
+      )}
+    </div>
   );
 }
 
+type DrawerState =
+  | { kind: "card"; key: string }
+  | { kind: "link-new"; group?: string }
+  | { kind: "look" }
+  | { kind: "info"; id: number }
+  | { kind: "info-widget" }
+  | { kind: "bookmark"; id: number }
+  | { kind: "bookmark-new"; group?: string }
+  | null;
+
+interface Toast {
+  id: number;
+  msg: string;
+  undo?: () => void;
+}
+
 export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
-  const [data, setData] = useState<HomeData | null>(null);
+  const [data, setDataState] = useState<HomeData | null>(null);
+  const dataRef = useRef<HomeData | null>(null);
+  const setData = useCallback((f: (d: HomeData | null) => HomeData | null) => {
+    setDataState((d) => {
+      const n = f(d);
+      dataRef.current = n;
+      return n;
+    });
+  }, []);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [by, setBy] = useState<GroupBy>(() => (load("rackward.home.group") === "device" ? "device" : "category"));
   const [edit, setEdit] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [tab, setTab] = useState(() => load("rackward.home.tab") ?? "");
+  const [drawer, setDrawer] = useState<DrawerState>(null);
+  const [groupOpen, setGroupOpen] = useState<string | null>(null);
+  const [newGroup, setNewGroup] = useState<string | null>(null);
+  const [resize, setResize] = useState<{ key: string; span: number } | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [saveErr, setSaveErr] = useState("");
+  // Drafts drawn while something is edited in the drawer.
+  const [lookDraft, setLookDraft] = useState<HomeLook | null>(null);
+  const [bgDraft, setBgDraft] = useState<string | null | undefined>(undefined);
+  const [infoDrafts, setInfoDrafts] = useState<Map<number, Record<string, string>>>(new Map());
+  const [bmDrafts, setBmDrafts] = useState<Map<number, BookmarkDraft>>(new Map());
+  const [previews, setPreviews] = useState<Map<string, WidgetValues>>(new Map());
   const search = useRef<HTMLInputElement>(null);
+  const refocus = useRef<{ kind: DragKind; id: string } | null>(null);
+  // The edit mode's widget catalog and settings (never on the page otherwise).
+  const [defs, setDefs] = useState<WidgetDefs | null>(null);
+  const [configs, setConfigs] = useState<WidgetConfig[]>([]);
+
+  // Card changes waiting to be sent (and sent but not yet answered): a reload keeps drawing them.
+  const pend = useRef(new Map<string, { patch: TilePatch; timer: number; v: number }>());
+  const inflight = useRef(new Map<string, { patch: TilePatch; v: number }>());
+  const ver = useRef(0);
+  const running = useRef(0);
+
+  const withPending = useCallback((d: HomeData): HomeData => {
+    if (!pend.current.size && !inflight.current.size) return d;
+    return {
+      ...d,
+      tiles: d.tiles.map((t) => {
+        let n = t;
+        const a = inflight.current.get(t.key);
+        if (a) n = applyTilePatch(n, a.patch);
+        const b = pend.current.get(t.key);
+        if (b) n = applyTilePatch(n, b.patch);
+        return n;
+      }),
+    };
+  }, []);
 
   const reload = useCallback(() => {
     api
       .home()
-      .then((d) => (setData(d), setErr("")))
+      .then((d) => (setData(() => withPending(d)), setErr("")))
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
         else setErr(x instanceof HttpError ? x.message : "Could not load the start page.");
       });
-  }, [onLoggedOut]);
+  }, [onLoggedOut, setData, withPending]);
   useEffect(reload, [reload]);
+  const reloadWidgets = useCallback(() => {
+    api
+      .widgets()
+      .then(setConfigs)
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!edit || !data?.widgets) return;
+    api
+      .widgetDefs()
+      .then(setDefs)
+      .catch((x) => setErr(x instanceof HttpError ? x.message : "Could not load the widgets."));
+    reloadWidgets();
+  }, [edit, data?.widgets, reloadWidgets]);
+  // Home is open: widgets are read at their own pace (not every 5 minutes).
+  useEffect(() => {
+    const beat = () => {
+      if (document.visibilityState === "visible") api.watchHome().catch(() => undefined);
+    };
+    const id = window.setInterval(beat, 60_000);
+    document.addEventListener("visibilitychange", beat);
+    return () => (window.clearInterval(id), document.removeEventListener("visibilitychange", beat));
+  }, []);
+  // New values from the stream go straight onto their cards.
+  const onWidgets = useCallback(
+    (ws: WidgetValues[]) => {
+      setData((d) => {
+        if (!d) return d;
+        const byId = new Map(ws.map((w) => [w.id, w]));
+        return {
+          ...d,
+          info: d.info.map((it) => (it.widget && byId.has(it.widget.id) ? { ...it, widget: { ...byId.get(it.widget.id)!, tile: it.widget.tile } } : it)),
+          tiles: d.tiles.map((t) =>
+            t.widgets.some((w) => byId.has(w.id))
+              ? { ...t, widgets: t.widgets.map((w) => (byId.has(w.id) ? { ...byId.get(w.id)!, tile: w.tile } : w)) }
+              : t,
+          ),
+        };
+      });
+    },
+    [setData],
+  );
+  const changed = useCallback(() => (reload(), reloadWidgets()), [reload, reloadWidgets]);
   // "N things need updating" (M19): from the Updates page's count.
   const [outdated, setOutdated] = useState(0);
   const reloadUpdates = useCallback(() => {
@@ -370,87 +558,741 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     onChecks: reload,
     onHome: reload,
     onUpdates: reloadUpdates,
+    onWidgets,
     onError: () => undefined,
   });
 
-  // "/" focuses the search.
+  // --- saving ---
+
+  const showToast = useCallback((msg: string, undo?: () => void) => {
+    setToast({ id: Date.now(), msg, undo });
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast((x) => (x?.id === toast.id ? null : x)), toast.undo ? 7000 : 3500);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  /** Tracks a save: "Saving…", then "Saved", or the error and a reload to show what's really stored. */
+  const run = useCallback(
+    (p: Promise<unknown>, what = "Could not save.") => {
+      running.current++;
+      setSaveState("saving");
+      return p
+        .then(
+          () => true,
+          (x) => {
+            const m = errText(x, what);
+            setSaveErr(m);
+            setErr(m);
+            setSaveState("error");
+            reload();
+            return false;
+          },
+        )
+        .finally(() => {
+          running.current--;
+          if (!running.current && !pend.current.size) setSaveState((s) => (s === "error" ? s : "saved"));
+        });
+    },
+    [reload],
+  );
+
+  const flushTile = useCallback(
+    (key: string) => {
+      const e = pend.current.get(key);
+      if (!e) return Promise.resolve(true);
+      window.clearTimeout(e.timer);
+      pend.current.delete(key);
+      const t = dataRef.current?.tiles.find((x) => x.key === key);
+      if (!t) return Promise.resolve(true);
+      inflight.current.set(key, { patch: e.patch, v: e.v });
+      return run(api.saveTile(key, tileEdit(t, sentPatch(e.patch)))).finally(() => {
+        if (inflight.current.get(key)?.v === e.v) inflight.current.delete(key);
+      });
+    },
+    [run],
+  );
+  const flushAll = useCallback(() => Promise.all([...pend.current.keys()].map(flushTile)), [flushTile]);
+
+  /** A change to a card: drawn now, saved after `delay` ms (merged with any change still waiting). */
+  const patchTile = useCallback(
+    (key: string, p: TilePatch, delay = 0) => {
+      setData((d) => d && { ...d, tiles: d.tiles.map((t) => (t.key === key ? applyTilePatch(t, p) : t)) });
+      const cur = pend.current.get(key);
+      if (cur) window.clearTimeout(cur.timer);
+      const v = ++ver.current;
+      pend.current.set(key, { patch: { ...cur?.patch, ...p }, v, timer: window.setTimeout(() => void flushTile(key), delay) });
+      setSaveState("saving");
+    },
+    [flushTile, setData],
+  );
+
+  /** Pin or hide from the card's toolbar, with an Undo. */
+  const quickPatch = (t: HomeTile, p: TilePatch, note?: string) => {
+    const back: TilePatch = {};
+    if (p.pinned !== undefined) back.pinned = t.pinned;
+    if (p.hidden !== undefined) back.hidden = t.hidden;
+    patchTile(t.key, p);
+    if (note) showToast(note, () => patchTile(t.key, back));
+  };
+
+  // --- what's shown ---
+
+  const look: HomeLook = lookDraft ?? data?.look ?? fallbackLook;
+  const quick = look.quick_launch;
+  // A picked image is drawn until the server's address for it (or its removal) arrives.
+  useEffect(() => setBgDraft(undefined), [data?.background]);
+  const bg = bgDraft === null ? undefined : bgDraft ?? data?.background;
+  // The app frame draws the background behind every page (decision 0074).
+  useReportBackdrop(data ? { background: bg, look } : undefined);
+
+  // "/" focuses the search; with quick launch (M36), typing anywhere starts it.
   useEffect(() => {
     const k = (e: globalThis.KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.key === "/" && !(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT"))) {
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (e.key === "/") {
         e.preventDefault();
+        search.current?.focus();
+      } else if (quick && !edit && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setQ((x) => x + e.key);
         search.current?.focus();
       }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [quick, edit]);
+  useEffect(() => {
+    const prev = document.title;
+    if (look.title) document.title = look.title;
+    return () => {
+      document.title = prev;
+    };
+  }, [look.title]);
 
   const pickGroup = (g: GroupBy) => {
     setBy(g);
     save("rackward.home.group", g);
   };
 
-  const cats = data?.categories ?? [];
+  const cats = useMemo(() => data?.categories ?? [], [data]);
   const tiles = useMemo(() => data?.tiles ?? [], [data]);
+  const tileMap = useMemo(() => new Map(tiles.map((t) => [t.key, t])), [tiles]);
+  const allBookmarks = useMemo(
+    () =>
+      (data?.bookmarks ?? []).map((b) => {
+        const d = bmDrafts.get(b.id);
+        if (!d) return b;
+        const icon = d.icon !== b.icon ? (d.icon ? `/api/home/icons/bundled/${encodeURIComponent(d.icon)}` : undefined) : b.icon_url;
+        return { ...b, ...d, icon_url: icon, icon_dark: d.icon !== b.icon ? icon : b.icon_dark };
+      }),
+    [data, bmDrafts],
+  );
+  const bmMap = useMemo(() => new Map(allBookmarks.map((b) => [String(b.id), b])), [allBookmarks]);
+  // A widget's test values replace its values on the card while it's edited (decision 0073).
+  const withPreview = useCallback(
+    (t: HomeTile): HomeTile => {
+      if (!previews.size) return t;
+      const ws = t.widgets.map((w) => previews.get(`${t.key}:${w.id}`) ?? w);
+      const added = previews.get(`${t.key}:-1`);
+      return { ...t, widgets: added ? [...ws, added] : ws };
+    },
+    [previews],
+  );
   const shown = tiles.filter((t) => !t.hidden && matches(t, q));
   const hidden = tiles.filter((t) => t.hidden && matches(t, q));
   const pinned = shown.filter((t) => t.pinned);
-  const groups = groupTiles(
+  const looks = new Map<string, HomeGroup>((data?.groups ?? []).map((g) => [g.name, g]));
+  const allGroups = groupTiles(
     shown.filter((t) => !t.pinned),
     by,
     cats,
   );
+  // Bookmark groups (M36) sit among the card groups; one with a card group's name joins it.
+  for (const b of allBookmarks.filter((b) => bookmarkMatches(b, q))) {
+    let g = allGroups.find((x) => x.name === b.group);
+    if (!g) {
+      g = { name: b.group, tiles: [], bookmarks: [] };
+      allGroups.push(g);
+    }
+    g.bookmarks.push(b);
+  }
+  // Groups made in edit mode (decision 0073) show there while empty, as places to drop into.
+  if (edit && by === "category" && !q) {
+    for (const g of data?.groups ?? []) {
+      if (g.own && !allGroups.some((x) => x.name === g.name)) allGroups.push({ name: g.name, tiles: [], bookmarks: [] });
+    }
+  }
+  // A group's own place, when someone moved it, comes before the usual order.
+  allGroups.sort((a, b) => (looks.get(a.name)?.position || 1e6) - (looks.get(b.name)?.position || 1e6));
+  // Tabs (M36): a group without a tab shows on every tab; searching shows them all.
+  const tabs = look.tabs;
+  const curTab = tabs.includes(tab) ? tab : tabs[0] ?? "";
+  const groups = allGroups.filter((g) => !curTab || q || !looks.get(g.name)?.tab || looks.get(g.name)?.tab === curTab);
+  const groupNames = [...new Set([...cats, ...tiles.map((t) => t.category), ...(data?.groups ?? []).filter((g) => g.own).map((g) => g.name)])].filter(Boolean);
+  const bookmarkGroups = [...new Set([...allBookmarks.map((b) => b.group), ...allGroups.map((g) => g.name)])];
+  const pickTab = (t: string) => {
+    setTab(t);
+    save("rackward.home.tab", t);
+  };
 
-  const move = async (t: HomeTile, dir: -1 | 1) => {
-    const list = t.pinned ? pinned : groups.find((g) => g.tiles.some((x) => x.key === t.key))?.tiles ?? [];
-    const i = list.findIndex((x) => x.key === t.key);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    // The new order of every tile: the page as shown, with the two swapped.
-    const flat = [...pinned, ...groups.flatMap((g) => g.tiles), ...tiles.filter((x) => x.hidden || !matches(x, q))];
-    const a = flat.findIndex((x) => x.key === t.key);
-    const b = flat.findIndex((x) => x.key === list[j]!.key);
-    [flat[a], flat[b]] = [flat[b]!, flat[a]!];
-    try {
-      await api.orderTiles(flat.map((x) => x.key));
-      reload();
-    } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not move the tile.");
+  // The lists as drawn before a drag: what a drop is worked out from.
+  const lists = new Map<string, string[]>();
+  lists.set("__pinned", pinned.map((t) => t.key));
+  lists.set("__hidden", hidden.map((t) => t.key));
+  for (const g of groups) lists.set(`g:${g.name}`, g.tiles.map((t) => t.key));
+  for (const g of groups) lists.set(`b:${g.name}`, g.bookmarks.map((b) => String(b.id)));
+  lists.set("groups", groups.map((g) => g.name));
+  lists.set("info", (data?.info ?? []).map((i) => String(i.id)));
+  const listsRef = useRef(lists);
+  listsRef.current = lists;
+  const allGroupsRef = useRef(allGroups);
+  allGroupsRef.current = allGroups;
+
+  // --- moving things (drag and drop, and the arrow keys) ---
+
+  const tileGroupOf = (key: string) => {
+    const t = dataRef.current?.tiles.find((x) => x.key === key);
+    return t ? groupOf(t, by) : "";
+  };
+  const accepts = (kind: DragKind, id: string, list: string) => {
+    switch (kind) {
+      case "tile":
+        return list === "__pinned" || list === "__hidden" || (list.startsWith("g:") && (by === "category" || list === `g:${tileGroupOf(id)}`));
+      case "bookmark":
+        return list.startsWith("b:");
+      case "group":
+        return list === "groups";
+      case "info":
+        return list === "info";
     }
   };
 
+  const dropTile = (d: DragState) => {
+    const cur = dataRef.current;
+    const t = cur?.tiles.find((x) => x.key === d.id);
+    if (!cur || !t) return;
+    const to = d.over.list;
+    const p: TilePatch = {};
+    let note = `Moved ${t.name}`;
+    if (to === "__pinned") {
+      if (!t.pinned) (p.pinned = true), (note = `${t.name} is in Favorites`);
+      if (t.hidden) p.hidden = false;
+    } else if (to === "__hidden") {
+      if (!t.hidden) (p.hidden = true), (note = `${t.name} is hidden`);
+      if (t.pinned) p.pinned = false;
+    } else {
+      const g = to.slice(2);
+      if (t.pinned) p.pinned = false;
+      if (t.hidden) p.hidden = false;
+      if (by === "category" && g !== t.category) p.category = g;
+      if (p.category || t.pinned || t.hidden) note = `Moved ${t.name} to ${g}`;
+    }
+    const before = cur.tiles.map((x) => x.key);
+    const order = placeAmong(before, t.key, arrange(to, listsRef.current.get(to) ?? [], d));
+    const reorder = (keys: string[], patch?: TilePatch, back?: HomeTile) =>
+      setData((x) => {
+        if (!x) return x;
+        const m = new Map(x.tiles.map((y) => [y.key, y]));
+        if (patch) m.set(t.key, applyTilePatch(m.get(t.key)!, patch));
+        if (back) m.set(t.key, { ...m.get(t.key)!, pinned: back.pinned, hidden: back.hidden, category: back.category, custom_category: back.custom_category });
+        return { ...x, tiles: keys.map((k) => m.get(k)!).filter(Boolean) };
+      });
+    reorder(order, p);
+    const changes = Object.keys(p).length > 0;
+    void run(
+      (async () => {
+        if (changes) await api.saveTile(t.key, tileEdit(t, p));
+        await api.orderTiles(order);
+      })(),
+      "Could not move the card.",
+    );
+    showToast(note, () => {
+      reorder(before, undefined, t);
+      void run(
+        (async () => {
+          if (changes) await api.saveTile(t.key, tileEdit(t, {}));
+          await api.orderTiles(before);
+        })(),
+      );
+    });
+  };
+
+  const dropGroup = (d: DragState) => {
+    const before = allGroupsRef.current.map((g) => g.name);
+    const order = placeAmong(before, d.id, arrange("groups", listsRef.current.get("groups") ?? [], d));
+    const setOrder = (names: string[]) =>
+      setData((x) => {
+        if (!x) return x;
+        const m = new Map(x.groups.map((g) => [g.name, g]));
+        for (const n of names) if (!m.has(n)) m.set(n, blankGroup(n));
+        return { ...x, groups: [...m.values()].map((g) => ({ ...g, position: names.includes(g.name) ? names.indexOf(g.name) + 1 : g.position })) };
+      });
+    setOrder(order);
+    void run(api.orderGroups(order), "Could not move the group.");
+    showToast(`Moved the group ${d.id}`, () => {
+      setOrder(before);
+      void run(api.orderGroups(before));
+    });
+  };
+
+  const dropBookmark = (d: DragState) => {
+    const cur = dataRef.current;
+    const b = cur?.bookmarks.find((x) => String(x.id) === d.id);
+    if (!cur || !b) return;
+    const g = d.over.list.slice(2);
+    const before = cur.bookmarks.map((x) => String(x.id));
+    const order = placeAmong(before, d.id, arrange(d.over.list, listsRef.current.get(d.over.list) ?? [], d));
+    const apply = (ids: string[], group: string) =>
+      setData((x) => {
+        if (!x) return x;
+        const m = new Map(x.bookmarks.map((y) => [String(y.id), y]));
+        m.set(d.id, { ...m.get(d.id)!, group });
+        return { ...x, bookmarks: ids.map((k) => m.get(k)!).filter(Boolean) };
+      });
+    apply(order, g);
+    const fields = { group: b.group, name: b.name, abbr: b.abbr, icon: b.icon, url: b.url, description: b.description };
+    void run(
+      (async () => {
+        if (g !== b.group) await api.saveBookmark(b.id, { ...fields, group: g });
+        await api.orderBookmarks(order.map(Number));
+      })(),
+      "Could not move the bookmark.",
+    );
+    showToast(g !== b.group ? `Moved ${b.name} to ${g}` : `Moved ${b.name}`, () => {
+      apply(before, b.group);
+      void run(
+        (async () => {
+          if (g !== b.group) await api.saveBookmark(b.id, fields);
+          await api.orderBookmarks(before.map(Number));
+        })(),
+      );
+    });
+  };
+
+  const dropInfo = (d: DragState) => {
+    const before = listsRef.current.get("info") ?? [];
+    const order = arrange("info", before, d);
+    const apply = (ids: string[]) =>
+      setData((x) => {
+        if (!x) return x;
+        const m = new Map(x.info.map((i) => [String(i.id), i]));
+        return { ...x, info: ids.map((k) => m.get(k)!).filter(Boolean) };
+      });
+    apply(order);
+    void run(api.orderInfo(order.map(Number)), "Could not move it.");
+  };
+
+  const onDrop = (d: DragState) => {
+    switch (d.kind) {
+      case "tile":
+        return dropTile(d);
+      case "group":
+        return dropGroup(d);
+      case "bookmark":
+        return dropBookmark(d);
+      case "info":
+        return dropInfo(d);
+    }
+  };
+  const { drag, start } = useDrag({ accepts, onDrop });
+
+  /** The arrow keys on a grip: one place earlier or later in its list. */
+  const keyMove = (kind: DragKind, id: string, step: -1 | 1) => {
+    let list = "";
+    for (const [name, ids] of listsRef.current) {
+      if (ids.includes(id) && (kind === "tile" ? name.startsWith("g:") || name.startsWith("__") : kind === "bookmark" ? name.startsWith("b:") : name === (kind === "group" ? "groups" : "info"))) {
+        list = name;
+        break;
+      }
+    }
+    const ids = listsRef.current.get(list) ?? [];
+    const i = ids.indexOf(id);
+    const j = i + step;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    refocus.current = { kind, id };
+    onDrop({ kind, id, from: { list, index: i }, over: { list, index: j } });
+  };
+  useEffect(() => {
+    const r = refocus.current;
+    if (!r) return;
+    refocus.current = null;
+    document.querySelector<HTMLElement>(`[data-dnd-kind="${r.kind}"][data-dnd-id="${CSS.escape(r.id)}"] .dnd-grip`)?.focus();
+  });
+
+  // A card's corner: drag to make it wider or narrower.
+  const startResize = (e: React.PointerEvent, t: HomeTile) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const tileEl = (e.currentTarget as HTMLElement).closest<HTMLElement>(".tile");
+    const grid = tileEl?.closest<HTMLElement>(".tile-grid");
+    if (!tileEl || !grid) return;
+    const cs = getComputedStyle(grid);
+    const cols = cs.gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+    const gap = parseFloat(cs.columnGap) || 0;
+    const colW = (grid.clientWidth - gap * (cols - 1)) / cols;
+    const startW = tileEl.getBoundingClientRect().width;
+    const x0 = e.clientX;
+    const most = Math.min(4, cols);
+    let span = Math.min(Math.max(1, t.span ?? 0), most);
+    setResize({ key: t.key, span });
+    document.body.classList.add("dnd-resizing");
+    const mv = (ev: PointerEvent) => {
+      const n = Math.max(1, Math.min(most, Math.round((startW + ev.clientX - x0 + gap) / (colW + gap))));
+      if (n !== span) (span = n), setResize({ key: t.key, span: n });
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      document.body.classList.remove("dnd-resizing");
+      swallowClick();
+      setResize(null);
+      const v = span > 1 ? span : 0;
+      if ((t.span ?? 0) !== v) {
+        patchTile(t.key, { span: v });
+        const was = t.span ?? 0;
+        showToast(`${t.name} is ${v > 1 ? `${v} columns` : "1 column"} wide`, () => patchTile(t.key, { span: was }));
+      }
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+
+  // --- groups ---
+
+  const saveGroupLook = (name: string, change: Partial<HomeGroup>) => {
+    const g = { ...(looks.get(name) ?? blankGroup(name)), ...change };
+    setData((x) => x && { ...x, groups: x.groups.some((y) => y.name === name) ? x.groups.map((y) => (y.name === name ? g : y)) : [...x.groups, g] });
+    void run(
+      api.saveGroup(name, { columns: g.columns, collapsed: g.collapsed, style: g.style, icon: g.icon, tab: g.tab, hide_header: g.hide_header }),
+      "Could not save the group.",
+    );
+  };
+  const addGroup = (raw: string) => {
+    const name = raw.trim();
+    setNewGroup(null);
+    if (!name) return;
+    if (!allGroups.some((g) => g.name === name)) {
+      const pos = Math.max(0, ...(data?.groups ?? []).map((g) => g.position)) + 1;
+      setData((x) => x && { ...x, groups: [...x.groups, { ...blankGroup(name), own: true, position: pos }] });
+      void run(api.saveGroup(name, { columns: 0, collapsed: false, own: true }), "Could not make the group.");
+    }
+    window.setTimeout(() => document.querySelector(`[data-dnd-kind="group"][data-dnd-id="${CSS.escape(name)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+    showToast(`Made the group ${name}: drag cards or bookmarks into it`);
+  };
+  const renameGroup = (old: string, raw: string) => {
+    const name = raw.trim();
+    if (!name || name === old || !data) return;
+    setGroupOpen(name);
+    const gl = looks.get(old);
+    const moving = data.tiles.filter((t) => t.category === old);
+    const bms = data.bookmarks.filter((b) => b.group === old);
+    const order = allGroups.map((g) => (g.name === old ? name : g.name)).filter((n, i, a) => a.indexOf(n) === i);
+    setData((x) =>
+      x && {
+        ...x,
+        tiles: x.tiles.map((t) => (t.category === old ? applyTilePatch(t, { category: name }) : t)),
+        bookmarks: x.bookmarks.map((b) => (b.group === old ? { ...b, group: name } : b)),
+        groups: [...x.groups.filter((g) => g.name !== old && g.name !== name), { ...(gl ?? blankGroup(name)), name, position: order.indexOf(name) + 1 }],
+      },
+    );
+    void run(
+      (async () => {
+        for (const t of moving) await api.saveTile(t.key, tileEdit(t, { category: name }));
+        for (const b of bms) await api.saveBookmark(b.id, { group: name, name: b.name, abbr: b.abbr, icon: b.icon, url: b.url, description: b.description });
+        if (gl) {
+          await api.saveGroup(name, { columns: gl.columns, collapsed: gl.collapsed, own: gl.own, style: gl.style, icon: gl.icon, tab: gl.tab, hide_header: gl.hide_header });
+        }
+        await api.orderGroups(order);
+        if (gl) await api.removeGroup(old).catch(() => undefined);
+      })(),
+      "Could not rename the group.",
+    );
+    showToast(`Renamed ${old} to ${name}`);
+  };
+  const removeGroup = (name: string) => {
+    setGroupOpen(null);
+    setData((x) => x && { ...x, groups: x.groups.filter((g) => g.name !== name) });
+    void run(api.removeGroup(name), "Could not remove the group.");
+  };
+
+  // --- the drawer ---
+
+  const openDrawer = (d: DrawerState) => {
+    void flushAll();
+    setDrawer(d);
+    if (d?.kind === "card") {
+      window.setTimeout(() => document.querySelector(`[data-dnd-kind="tile"][data-dnd-id="${CSS.escape(d.key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 30);
+    }
+  };
+  const closeDrawer = () => {
+    void flushAll();
+    setDrawer(null);
+  };
+  const setPreview = useCallback((key: string, v: WidgetValues | null) => {
+    setPreviews((m) => {
+      if (!v && !m.has(key)) return m;
+      const n = new Map(m);
+      if (v) n.set(key, v);
+      else n.delete(key);
+      return n;
+    });
+  }, []);
+
+  const addInfo = async (kind: InfoKind) => {
+    if (kind === "widget") return openDrawer({ kind: "info-widget" });
+    try {
+      const r = await api.addInfo(kind, infoDefaults[kind]);
+      setData((x) => x && { ...x, info: [...x.info, { id: r.id, kind, settings: infoDefaults[kind] }] });
+      openDrawer({ kind: "info", id: r.id });
+      reload();
+    } catch (x) {
+      setErr(errText(x, "Could not add it."));
+    }
+  };
+  const removeInfo = (it: HomeInfo) => {
+    const at = (data?.info ?? []).findIndex((x) => x.id === it.id);
+    setData((x) => x && { ...x, info: x.info.filter((y) => y.id !== it.id) });
+    if (drawer?.kind === "info" && drawer.id === it.id) setDrawer(null);
+    void run(api.removeInfo(it.id), "Could not remove it.");
+    if (it.kind === "widget") return showToast("Removed the widget");
+    showToast(`Removed the ${kindName[it.kind].toLowerCase()}`, () => {
+      void run(
+        (async () => {
+          const r = await api.addInfo(it.kind, it.settings);
+          const ids = (dataRef.current?.info ?? []).map((x) => x.id).filter((x) => x !== r.id);
+          ids.splice(Math.max(0, at), 0, r.id);
+          await api.orderInfo(ids);
+          reload();
+        })(),
+      );
+    });
+  };
+  const removeBookmark = (b: HomeBookmark) => {
+    setData((x) => x && { ...x, bookmarks: x.bookmarks.filter((y) => y.id !== b.id) });
+    setDrawer(null);
+    void run(api.removeBookmark(b.id), "Could not remove the bookmark.");
+    showToast(`Removed ${b.name}`, () => {
+      void run(
+        (async () => {
+          const before = (data?.bookmarks ?? []).map((x) => x.id);
+          const r = await api.addBookmark({ group: b.group, name: b.name, abbr: b.abbr, icon: b.icon, url: b.url, description: b.description });
+          await api.orderBookmarks(before.map((x) => (x === b.id ? r.id : x)));
+          reload();
+        })(),
+      );
+    });
+  };
+  const resetTile = async (t: HomeTile) => {
+    pend.current.delete(t.key);
+    await api.resetTile(t.key);
+    setDrawer(null);
+    if (t.kind === "link") {
+      setData((x) => x && { ...x, tiles: x.tiles.filter((y) => y.key !== t.key) });
+      showToast(`Removed ${t.name}`, () => {
+        void run(api.addLink({ name: t.name, url: t.url, category: t.category, pinned: t.pinned, description: t.description, icon: t.icon_choice }).then(reload));
+      });
+    } else showToast(`${t.name} is back to what Rackward found`);
+    changed();
+  };
+
+  const finishEdit = async () => {
+    await flushAll();
+    setDrawer(null);
+    setGroupOpen(null);
+    setNewGroup(null);
+    setImportOpen(false);
+    setEdit(false);
+  };
+
+  const suggestions = defs && data ? allSuggested(tiles, defs, configs) : [];
+  const addSuggested = async () => {
+    let failed = 0;
+    for (const w of suggestions) {
+      try {
+        await api.addWidget(w);
+      } catch {
+        failed++;
+      }
+    }
+    if (failed) setErr(`${failed} of ${suggestions.length} widgets could not be added: add them one by one to see why.`);
+    else showToast(`Added ${suggestions.length} widgets`);
+    changed();
+  };
   const refresh = async () => {
     try {
       await api.refreshHome();
+      showToast("Reading every app's page and icon again");
     } catch (x) {
       setErr(x instanceof HttpError ? x.message : "Could not start reading.");
     }
   };
+  const target = look.target;
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Escape") setQ("");
-    if (e.key === "Enter") {
-      const first = pinned[0] ?? groups[0]?.tiles[0];
-      if (first && !edit) window.open(first.url, "_blank", "noopener,noreferrer");
+    if (e.key === "Escape") {
+      setQ("");
+      search.current?.blur();
+    }
+    if (e.key === "Enter" && q && !edit) {
+      const first = pinned[0]?.url ?? groups.find((g) => g.tiles.length)?.tiles[0]?.url ?? groups.find((g) => g.bookmarks.length)?.bookmarks[0]?.url;
+      if (first) {
+        if (target === "_self") window.location.assign(first);
+        else window.open(first, "_blank", "noopener,noreferrer");
+        setQ("");
+      }
     }
   };
 
-  const grid = (list: HomeTile[]) => (
-    <div className="tile-grid">
-      {list.map((t, i) => (
-        <Tile key={t.key} t={t} edit={edit} cats={cats} first={i === 0} last={i === list.length - 1} onMove={move}
-          onChanged={reload} onError={setErr} />
-      ))}
-    </div>
-  );
+  // --- drawing ---
+
+  const tileDrag = drag?.kind === "tile" ? drag : null;
+  const editingKey = drawer?.kind === "card" ? drawer.key : null;
+  const tileList = (list: string, base: HomeTile[], columns = 0, stacked = false, after?: ReactNode) => {
+    const ids = arrange(list, base.map((t) => t.key), tileDrag);
+    return (
+      <TileGrid list={list} columns={columns} stacked={stacked} equal={look.equal_heights} edit={edit}>
+        {(cols) => (
+          <>
+            {ids.length === 0 && edit && <div className="dnd-empty muted small">{list === "__hidden" ? "Drop a card here to hide it" : list === "__pinned" ? "Drop a card here to pin it" : "Drop cards here"}</div>}
+            {ids.map((key, i) => {
+              const raw = tileMap.get(key);
+              if (!raw) return null;
+              const t = withPreview(raw);
+              const want = resize?.key === key ? resize.span : Math.max(1, t.span ?? 0);
+              return (
+                <Tile key={key} t={t} look={look} edit={edit} list={list} index={i} span={stacked ? 1 : Math.min(want, cols)}
+                  placeholder={tileDrag?.id === key} editing={editingKey === key} resizing={resize?.key === key} canResize={!stacked && cols > 1}
+                  start={start} onOpen={(x) => openDrawer({ kind: "card", key: x.key })} onPatch={quickPatch}
+                  onKeyMove={(k, s) => keyMove("tile", k, s)} onResizeStart={startResize} />
+              );
+            })}
+            {after}
+          </>
+        )}
+      </TileGrid>
+    );
+  };
+
+  const groupDrag = drag?.kind === "group" ? drag : null;
+  const bmDrag = drag?.kind === "bookmark" ? drag : null;
+  const groupSection = (g: Group, gi: number, axis: "x" | "y") => {
+    const gl = looks.get(g.name) ?? blankGroup(g.name);
+    const folded = gl.collapsed && !q && !edit;
+    const stacked = gl.style === "column";
+    const count = g.tiles.length + g.bookmarks.length;
+    const showHead = edit || !gl.hide_header;
+    const own = !!looks.get(g.name)?.own;
+    const empty = count === 0;
+    // Nothing appears or goes when a drag starts (the page doesn't jump under the pointer): a group
+    // without cards (or bookmarks) takes them anywhere on it, and opens a place for them once one is over it.
+    const hasT = g.tiles.length > 0;
+    const hasB = g.bookmarks.length > 0;
+    const showTiles = hasT || (edit && (empty || tileDrag?.over.list === `g:${g.name}`));
+    const showBms = hasB || (edit && bmDrag?.over.list === `b:${g.name}`);
+    const wrap = !edit ? {} : !hasT && !empty ? dndList("tile", `g:${g.name}`) : !hasB ? dndList("bookmark", `b:${g.name}`) : {};
+    const addTile =
+      edit && by === "category" ? (
+        <button type="button" className="tile tile-add" onClick={() => openDrawer({ kind: "link-new", group: g.name })} title={`Add a link to ${g.name}`}>
+          <Icon name="plus" size={18} /> <span>Add a link</span>
+        </button>
+      ) : undefined;
+    return (
+      <section key={g.name} className={`home-group ${folded ? "home-folded" : ""} ${stacked ? "home-group-column" : ""} ${groupDrag?.id === g.name ? "dnd-placeholder" : ""}
+        ${edit ? "home-group-edit" : ""} ${gl.hide_header ? "home-group-nohead" : ""}`}
+        {...(edit ? dndItem("group", "groups", g.name, gi, axis) : {})}>
+        <div className="home-group-body" {...wrap}>
+        {showHead && (
+          <h2 className="home-group-head">
+            {edit && (
+              <button type="button" className="icon-btn ghost dnd-grip" aria-label={`Move the group ${g.name} (drag, or the arrow keys)`} title="Drag to move the group"
+                onPointerDown={(e) => start(e, "group", g.name, true)}
+                onKeyDown={(e) => {
+                  const s = arrowStep(e);
+                  if (s) (e.preventDefault(), keyMove("group", g.name, s));
+                }}>
+                <Icon name="grip" size={15} />
+              </button>
+            )}
+            {!edit && (
+              <button className="link-btn home-fold" onClick={() => saveGroupLook(g.name, { collapsed: !gl.collapsed })} aria-expanded={!folded}
+                title={gl.collapsed ? "Unfold" : "Fold"}>
+                <Icon name={gl.collapsed ? "chevronRight" : "chevronDown"} size={15} />
+              </button>
+            )}
+            {gl.icon && (
+              <span className="home-group-icon" style={{ "--icon": `url("/api/home/icons/bundled/${encodeURIComponent(gl.icon)}")` } as React.CSSProperties}
+                aria-hidden="true" />
+            )}
+            {edit && by === "category" ? (
+              <button type="button" className="home-group-name" onClick={() => setGroupOpen(groupOpen === g.name ? null : g.name)} title="The group's settings">
+                {g.name}
+              </button>
+            ) : (
+              <span>{g.name}</span>
+            )}
+            <span className="count">{count}</span>
+            {edit && (
+              <span className="home-group-tools">
+                {gl.hide_header && <span className="muted small">heading hidden</span>}
+                {gl.tab && <span className="home-group-chip">{gl.tab}</span>}
+                {stacked && <span className="home-group-chip">stacked</span>}
+                {!stacked && gl.columns > 0 && <span className="home-group-chip">{gl.columns} columns</span>}
+                <button type="button" className="icon-btn ghost" aria-expanded={groupOpen === g.name} onClick={() => setGroupOpen(groupOpen === g.name ? null : g.name)}
+                  aria-label={`Settings of the group ${g.name}`} title="Layout, columns, tab, icon">
+                  <Icon name="settings" size={15} />
+                </button>
+              </span>
+            )}
+          </h2>
+        )}
+        {edit && groupOpen === g.name && (
+          <GroupSettings key={g.name} name={g.name} gl={gl} tabs={tabs} canRename={by === "category"} canRemove={empty && own}
+            onChange={(c) => saveGroupLook(g.name, c)} onRename={(n) => renameGroup(g.name, n)} onRemove={() => removeGroup(g.name)}
+            onClose={() => setGroupOpen(null)} />
+        )}
+        {!folded && showTiles && tileList(`g:${g.name}`, g.tiles, gl.columns, stacked, addTile)}
+        {!folded && showBms && (
+          <BookmarkList group={g.name} items={g.bookmarks} all={bmMap} edit={edit} target={target} columns={stacked ? 0 : gl.columns}
+            axis={stacked ? "y" : "x"} drag={bmDrag} start={start} editing={drawer?.kind === "bookmark" ? drawer.id : null}
+            onEdit={(id) => openDrawer({ kind: "bookmark", id })} onKeyMove={(id, s) => keyMove("bookmark", String(id), s)}
+            onAdd={edit ? () => openDrawer({ kind: "bookmark-new", group: g.name }) : undefined} />
+        )}
+        </div>
+      </section>
+    );
+  };
+
+  // Column groups next to each other share a row (Homepage's "column" style), up to max_group_columns.
+  const drawnGroups = arrange("groups", groups.map((g) => g.name), groupDrag).map((n) => groups.find((g) => g.name === n)!).filter(Boolean);
+  const runs: Group[][] = [];
+  for (const g of drawnGroups) {
+    const col = looks.get(g.name)?.style === "column";
+    const last = runs[runs.length - 1];
+    if (col && last && looks.get(last[0]!.name)?.style === "column") last.push(g);
+    else runs.push([g]);
+  }
+  const maxCols = look.max_group_columns;
+  const cardVars = cardLook(look);
+
+  const drawerTile = drawer?.kind === "card" ? tileMap.get(drawer.key) : undefined;
+  const drawerInfo = drawer?.kind === "info" ? data?.info.find((i) => i.id === drawer.id) : undefined;
+  const drawerBm = drawer?.kind === "bookmark" ? data?.bookmarks.find((b) => b.id === drawer.id) : undefined;
+  const pageStatus = <SaveStatus state={saveState} error={saveErr} />;
 
   const s = data?.summary;
   return (
     <div className="page">
       <PageBar stream={stream} current="home" />
-      <main className="page-body home">
+      <main className={`page-body home ${look.full_width ? "home-full" : ""} ${look.card_blur ? `home-blur-${look.card_blur}` : ""} ${bg ? "home-has-bg" : ""}
+        home-head-${look.header_style} ${look.card_size ? `home-cards-${look.card_size}` : ""} ${cardVars.cls} ${edit ? "home-editing" : ""} ${drawer && edit ? "home-drawer-open" : ""}
+        ${drag ? `dnd-dragging dnd-dragging-${drag.kind}` : ""}`} style={cardVars.style}>
         <PageHeader
-          title="Home"
+          title={look.title || "Home"}
           sub={
             s && (
               <>
@@ -480,7 +1322,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <label className="home-search">
             <Icon name="search" size={16} />
             <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey}
-              placeholder="Search apps  /" aria-label="Search apps" />
+              placeholder={quick && !edit ? "Type to search  /" : "Search apps  /"} aria-label="Search apps and bookmarks" />
           </label>
           <span className="seg" role="group" aria-label="Group by">
             <button aria-pressed={by === "category"} onClick={() => pickGroup("category")}>
@@ -490,29 +1332,125 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               Device
             </button>
           </span>
-          <button aria-pressed={edit} onClick={() => setEdit(!edit)}>
-            <Icon name={edit ? "close" : "edit"} size={15} /> {edit ? "Done" : "Edit"}
-          </button>
+          {!edit && (
+            <button onClick={() => setEdit(true)} title="Arrange and change Home: drag cards, groups and bookmarks, add widgets, set the look">
+              <Icon name="edit" size={15} /> Edit
+            </button>
+          )}
         </PageHeader>
 
-        {err && <p className="error">{err}</p>}
-
         {edit && (
-          <div className="home-hint">
-            <span className="muted">
-              Rename, regroup, pin, hide or move tiles. Your changes stay when Rackward scans again.
+          <div className="home-editbar" role="toolbar" aria-label="Edit Home">
+            <span className="home-editbar-text">
+              <b>Editing Home</b>
+              <span className="muted small">Drag to arrange · click anything to change it · changes save by themselves</span>
             </span>
-            <span className="spacer" />
-            {data?.identify && (
-              <button onClick={refresh} title="Read every app's page and icon again">
-                <Icon name="refresh" size={15} /> Read apps again
+            {pageStatus}
+            <span className="home-editbar-actions">
+            <Menu title="Add to Home" align="right" label={<><Icon name="plus" size={15} /> Add</>}>
+              <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "link-new" })}>
+                <Icon name="external" /> A link
+                <small>A card for anything Rackward doesn't find</small>
               </button>
-            )}
+              <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "bookmark-new" })}>
+                <Icon name="book" /> A bookmark
+                <small>A small link in a bookmark group</small>
+              </button>
+              {by === "category" && (
+                <button type="button" role="menuitem" onClick={() => setNewGroup("")}>
+                  <Icon name="layout" /> A group
+                  <small>An empty group to drag cards into</small>
+                </button>
+              )}
+              <button type="button" role="menuitem"
+                onClick={() =>
+                  window.setTimeout(() => {
+                    const b = document.querySelector<HTMLElement>(".info-strip .info-add");
+                    b?.scrollIntoView({ block: "center", behavior: "smooth" });
+                    b?.click();
+                  }, 0)
+                }>
+                <Icon name="info" /> To the info strip
+                <small>A greeting, the time, a search box or a widget</small>
+              </button>
+            </Menu>
+            <button type="button" onClick={() => openDrawer({ kind: "look" })} aria-pressed={drawer?.kind === "look"}>
+              <Icon name="settings" size={15} /> Page settings
+            </button>
+            <Menu title="More" align="right" label={<>More <Icon name="chevronDown" size={14} /></>}>
+              {suggestions.length > 0 && (
+                <button type="button" role="menuitem" onClick={() => void addSuggested()}>
+                  <Icon name="plus" /> Add all suggested widgets ({suggestions.length})
+                  <small>Cards whose app a source you set up can read</small>
+                </button>
+              )}
+              {data?.identify && (
+                <button type="button" role="menuitem" onClick={() => void refresh()}>
+                  <Icon name="refresh" /> Read apps again
+                  <small>Every app's page and icon</small>
+                </button>
+              )}
+              <button type="button" role="menuitem" onClick={() => setImportOpen(true)}>
+                <Icon name="upload" /> Import from Homepage
+                <small>Its services, bookmarks, widgets and settings files</small>
+              </button>
+              <a role="menuitem" href={api.homeExportURL()} download>
+                <Icon name="download" />
+                <span>
+                  Export for Homepage
+                  <small>Home as Homepage's four files, without keys</small>
+                </span>
+              </a>
+            </Menu>
+            <button type="button" className="primary" onClick={() => void finishEdit()}>
+              <Icon name="check" size={15} /> Done
+            </button>
+            </span>
           </div>
         )}
-        {edit && <AddLink cats={cats} onDone={reload} />}
 
-        {data && tiles.length === 0 && (
+        {err && (
+          <p className="error home-err">
+            {err}{" "}
+            <button type="button" className="link-btn" onClick={() => setErr("")}>
+              Dismiss
+            </button>
+          </p>
+        )}
+
+        {data && (
+          <InfoStrip items={data.info} edit={edit} drag={drag} start={start} editing={drawer?.kind === "info" ? drawer.id : null} drafts={infoDrafts}
+            previews={previews} canAddWidget={!!data.widgets} onEdit={(id) => openDrawer({ kind: "info", id })} onRemove={removeInfo}
+            onKeyMove={(id, st) => keyMove("info", String(id), st)} onAdd={(k) => void addInfo(k)} />
+        )}
+
+        {edit && importOpen && <HomeImport onClose={() => setImportOpen(false)} onDone={changed} />}
+        {edit && newGroup !== null && (
+          <form className="card home-newgroup" onSubmit={(e) => (e.preventDefault(), addGroup(newGroup))}>
+            <label>
+              The new group's name
+              <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} maxLength={40} placeholder="Family" autoFocus
+                onKeyDown={(e) => e.key === "Escape" && setNewGroup(null)} />
+            </label>
+            <button type="submit" className="primary" disabled={!newGroup.trim()}>
+              Make it
+            </button>
+            <button type="button" onClick={() => setNewGroup(null)}>
+              Cancel
+            </button>
+          </form>
+        )}
+        {tabs.length > 0 && (
+          <nav className="home-tabs seg" aria-label="Tabs">
+            {tabs.map((t) => (
+              <button key={t} aria-pressed={!q && curTab === t} onClick={() => pickTab(t)}>
+                {t}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {data && tiles.length === 0 && allBookmarks.length === 0 && (
           <section className="card home-empty">
             <h3>No web apps found yet</h3>
             <p className="muted">
@@ -522,41 +1460,126 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </p>
           </section>
         )}
-        {data && tiles.length > 0 && shown.length === 0 && q && <p className="muted">Nothing matches “{q}”.</p>}
+        {data && q && shown.length === 0 && !groups.some((g) => g.bookmarks.length) && <p className="muted">Nothing matches “{q}”.</p>}
 
-        {pinned.length > 0 && (
-          <section className="home-group">
-            <h2>
+        {(pinned.length > 0 || edit) && (
+          <section className="home-group home-favorites">
+            <h2 className="home-group-head">
               <Icon name="pin" size={15} /> Favorites
             </h2>
-            {grid(pinned)}
+            {tileList("__pinned", pinned)}
           </section>
         )}
-        {groups.map((g) => (
-          <section className="home-group" key={g.name}>
-            <h2>
-              {g.name} <span className="count">{g.tiles.length}</span>
-            </h2>
-            {grid(g.tiles)}
-          </section>
-        ))}
+        {runs.map((run) =>
+          run.length === 1 && looks.get(run[0]!.name)?.style !== "column" ? (
+            groupSection(run[0]!, drawnGroups.indexOf(run[0]!), "y")
+          ) : (
+            <div key={"cols:" + run[0]!.name} className="home-columns" style={{ "--gcols": Math.min(run.length, maxCols) } as React.CSSProperties}>
+              {run.map((g) => groupSection(g, drawnGroups.indexOf(g), "x"))}
+            </div>
+          ),
+        )}
+        {edit && by === "category" && newGroup === null && !drag && (
+          <button type="button" className="home-addgroup" onClick={() => setNewGroup("")}>
+            <Icon name="plus" size={15} /> A new group
+          </button>
+        )}
 
-        {hidden.length > 0 && (
+        {(hidden.length > 0 || (edit && !q)) && (
           <section className="home-group home-hidden">
-            <button className="link-btn" onClick={() => setShowHidden(!showHidden)} aria-expanded={showHidden}>
-              <Icon name={showHidden ? "chevronDown" : "chevronRight"} size={15} /> Hidden ({hidden.length})
-            </button>
-            {showHidden && (
+            {edit ? (
+              <h2 className="home-group-head">
+                <Icon name="eyeOff" size={15} /> Hidden <span className="count">{hidden.length}</span>
+              </h2>
+            ) : (
+              <button className="link-btn" onClick={() => setShowHidden(!showHidden)} aria-expanded={showHidden}>
+                <Icon name={showHidden ? "chevronDown" : "chevronRight"} size={15} /> Hidden ({hidden.length})
+              </button>
+            )}
+            {(showHidden || edit) && (
               <>
                 <p className="muted small">
-                  Metrics endpoints (like Node Exporter) start hidden. Use <b>Edit</b> to show one.
+                  {edit ? "Only you see these, here in edit mode. Drag a card here to hide it, or out to show it." : "Metrics endpoints (like Node Exporter) start hidden. Use Edit to show one."}
                 </p>
-                {grid(hidden)}
+                {tileList("__hidden", hidden)}
               </>
             )}
           </section>
         )}
       </main>
+
+      {edit && drawer?.kind === "card" && drawerTile && (
+        <CardDrawer key={drawerTile.key} t={drawerTile} groups={groupNames} byDevice={by === "device"} defs={defs} configs={configs} status={pageStatus}
+          onPatch={(p, delay) => patchTile(drawerTile.key, p, delay)} onReset={() => resetTile(drawerTile)}
+          onPreview={(id, v) => setPreview(`${drawerTile.key}:${id}`, v)} onChanged={changed} onClose={closeDrawer} />
+      )}
+      {edit && drawer?.kind === "card" && !drawerTile && (
+        <aside className="home-drawer">
+          <div className="home-drawer-body muted">Adding…</div>
+        </aside>
+      )}
+      {edit && drawer?.kind === "link-new" && (
+        <AddLinkDrawer groups={groupNames} group={drawer.group} onClose={closeDrawer}
+          onAdded={(key) => {
+            reload();
+            setDrawer({ kind: "card", key });
+          }} />
+      )}
+      {edit && drawer?.kind === "look" && data && (
+        <LookDrawer look={data.look} background={data.background} onPreview={setLookDraft} onBackground={setBgDraft} onChanged={reload}
+          onClose={() => {
+            if (lookDraft) setData((x) => x && { ...x, look: lookDraft });
+            setLookDraft(null);
+            setDrawer(null);
+          }} />
+      )}
+      {edit && (drawer?.kind === "info" || drawer?.kind === "info-widget") && (drawerInfo || drawer.kind === "info-widget") && (
+        <InfoDrawer key={drawer.kind === "info" ? drawer.id : "new"} item={drawerInfo} defs={defs} configs={configs}
+          onDraft={(id, st) =>
+            setInfoDrafts((m) => {
+              const n = new Map(m);
+              if (st) n.set(id, st);
+              else {
+                const last = m.get(id);
+                if (last) setData((x) => x && { ...x, info: x.info.map((i) => (i.id === id ? { ...i, settings: last } : i)) });
+                n.delete(id);
+              }
+              return n;
+            })
+          }
+          onPreview={(wid, v) => setPreview(`info:${wid}`, v)} onChanged={changed} onRemove={removeInfo} onClose={closeDrawer} />
+      )}
+      {edit && (drawer?.kind === "bookmark" || drawer?.kind === "bookmark-new") && (drawerBm || drawer.kind === "bookmark-new") && (
+        <BookmarkDrawer key={drawer.kind === "bookmark" ? drawer.id : "new"} bookmark={drawerBm} groups={bookmarkGroups}
+          group={drawer.kind === "bookmark-new" ? drawer.group : undefined}
+          onDraft={(id, b) =>
+            setBmDrafts((m) => {
+              const n = new Map(m);
+              if (b) n.set(id, b);
+              else {
+                const last = m.get(id);
+                if (last) setData((x) => x && { ...x, bookmarks: x.bookmarks.map((y) => (y.id === id ? { ...y, ...last } : y)) });
+                n.delete(id);
+              }
+              return n;
+            })
+          }
+          onChanged={reload} onAdded={(id) => (reload(), setDrawer({ kind: "bookmark", id }))} onRemove={removeBookmark} onClose={closeDrawer} />
+      )}
+
+      {toast && (
+        <div className="toast home-toast" role="status" key={toast.id}>
+          <span>{toast.msg}</span>
+          {toast.undo && (
+            <button type="button" className="link-btn" onClick={() => (toast.undo!(), setToast(null))}>
+              Undo
+            </button>
+          )}
+          <button type="button" className="icon-btn ghost" onClick={() => setToast(null)} aria-label="Dismiss">
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

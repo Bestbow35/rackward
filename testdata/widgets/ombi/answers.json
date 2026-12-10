@@ -1,0 +1,7 @@
+{
+  "GET /api/v1/Request/count": {
+    "pending": 4,
+    "approved": 12,
+    "available": 230
+  }
+}

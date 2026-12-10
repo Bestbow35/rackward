@@ -1,0 +1,38 @@
+[
+  {
+    "key": "load",
+    "label": "Load",
+    "format": "number",
+    "value": 0.21
+  },
+  {
+    "key": "memory",
+    "label": "Memory",
+    "format": "percent",
+    "value": 23.5
+  },
+  {
+    "key": "temp",
+    "label": "Temp °C",
+    "format": "number",
+    "value": 48
+  },
+  {
+    "key": "wanStatus",
+    "label": "WAN",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "wanIP",
+    "label": "WAN IP",
+    "format": "text",
+    "value": "10.0.0.1"
+  },
+  {
+    "key": "disk",
+    "label": "Disk",
+    "format": "percent",
+    "value": 11.2
+  }
+]

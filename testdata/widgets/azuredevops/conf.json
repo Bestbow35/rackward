@@ -1,0 +1,9 @@
+{
+  "inputs": {
+    "organization": "org-a",
+    "project": "proj-a",
+    "definition_id": "7",
+    "repository_id": "repo-1",
+    "user_email": "dev@corp.example"
+  }
+}

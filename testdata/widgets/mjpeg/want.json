@@ -1,0 +1,8 @@
+[
+  {
+    "key": "stream",
+    "label": "Camera",
+    "format": "stream",
+    "value": "contain"
+  }
+]

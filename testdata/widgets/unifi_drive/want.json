@@ -1,0 +1,26 @@
+[
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "bytes",
+    "value": 12000000000000
+  },
+  {
+    "key": "used",
+    "label": "Used",
+    "format": "bytes",
+    "value": 4000000000000
+  },
+  {
+    "key": "available",
+    "label": "Free",
+    "format": "bytes",
+    "value": 8000000000000
+  },
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Healthy"
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "key": "download",
+    "label": "Downloaded",
+    "format": "number",
+    "value": 120
+  },
+  {
+    "key": "nondownload",
+    "label": "Not downloaded",
+    "format": "number",
+    "value": 880
+  },
+  {
+    "key": "read",
+    "label": "Read",
+    "format": "number",
+    "value": 400
+  },
+  {
+    "key": "unread",
+    "label": "Unread",
+    "format": "number",
+    "value": 600
+  },
+  {
+    "key": "downloadedread",
+    "label": "Downloaded \u0026 read",
+    "format": "number",
+    "value": 70
+  },
+  {
+    "key": "downloadedunread",
+    "label": "Downloaded \u0026 unread",
+    "format": "number",
+    "value": 50
+  },
+  {
+    "key": "nondownloadedread",
+    "label": "Not downloaded \u0026 read",
+    "format": "number",
+    "value": 330
+  },
+  {
+    "key": "nondownloadedunread",
+    "label": "Not downloaded \u0026 unread",
+    "format": "number",
+    "value": 550
+  }
+]

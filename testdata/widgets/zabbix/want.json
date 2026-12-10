@@ -1,0 +1,38 @@
+[
+  {
+    "key": "unclassified",
+    "label": "Not classified",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "information",
+    "label": "Information",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "warning",
+    "label": "Warning",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "average",
+    "label": "Average",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "high",
+    "label": "High",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "disaster",
+    "label": "Disaster",
+    "format": "number",
+    "value": 1
+  }
+]

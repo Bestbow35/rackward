@@ -1,0 +1,28 @@
+{
+  "POST /api_jsonrpc.php trigger.get": {
+    "jsonrpc": "2.0",
+    "result": [
+      {
+        "triggerid": "1",
+        "priority": "5"
+      },
+      {
+        "triggerid": "2",
+        "priority": "4"
+      },
+      {
+        "triggerid": "3",
+        "priority": "2"
+      },
+      {
+        "triggerid": "4",
+        "priority": "2"
+      },
+      {
+        "triggerid": "5",
+        "priority": "0"
+      }
+    ],
+    "id": 1
+  }
+}

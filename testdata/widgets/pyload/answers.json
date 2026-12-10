@@ -1,0 +1,11 @@
+{
+  "GET /api/status_server": {
+    "pause": false,
+    "active": 2,
+    "queue": 5,
+    "total": 9,
+    "speed": 1048576,
+    "download": true,
+    "reconnect": false
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "GET /api/v1/watch": {
+    "a1": {
+      "url": "http://10.0.0.60/a",
+      "last_changed": 1765000000,
+      "viewed": false
+    },
+    "b2": {
+      "url": "http://10.0.0.60/b",
+      "last_changed": 1765000000,
+      "viewed": true
+    },
+    "c3": {
+      "url": "http://10.0.0.60/c",
+      "last_changed": 0,
+      "viewed": false
+    }
+  }
+}

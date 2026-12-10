@@ -90,7 +90,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
-| Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); no Docker host or Portainer in the lab |
+| Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
 | Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
 | Logs: TrueNAS audit (§14a) | TrueNAS 25.10.3, Read-only Administrator key | ✅ `audit.query` per database (MIDDLEWARE, SUDO, SMB): sign-ins, sign-outs, admin changes; Rackward's own logins left out (2026-11-22). No sudo entries on the lab yet |
@@ -1203,7 +1203,9 @@ reads each host's Engine API.
 **Rackward reads**, every cycle, **GET requests only**: the host (`/info`: hostname, OS), its containers
 (`/containers/json?all=1`: name, state, image, published ports, networks, health-check result), images
 (`/images/json`: registry digests) and networks (`/networks`: which are macvlan/ipvlan). Every answer is cut down to
-those fields as it arrives: labels, commands, environment variables and mounts are never kept.
+those fields as it arrives: commands, environment variables and mounts are never kept, and of the labels only
+Homepage's `homepage.*` ones are (M36), minus any whose name carries a credential word (`key`, `password`, `token`,
+`secret`, `username`, `auth` and the like). At most 64 per container.
 
 What you get:
 - **The host** merges with the device that has the address Rackward reached it at: a Proxmox VM or LXC, a server
@@ -1218,6 +1220,9 @@ What you get:
   *degraded* (one alert, one recovery), starting → unknown. Containers without one have no health item.
 - **Image and digest** are kept on each container (for the update tracker, M19). A locally built image has no
   digest.
+- **Homepage labels** (`homepage.name`, `homepage.group`, `homepage.icon`, `homepage.description`,
+  `homepage.widget.*`…) become suggestions on the container's Home card in edit mode. Nothing is applied until you
+  press *Use them* or *Add the widget*. A widget's key is never read from a label: type it in the widget editor.
 
 ### Create read-only access
 Never expose the Docker socket itself over TCP: it gives full control of the host. Run a **socket proxy** that
@@ -1515,6 +1520,9 @@ Notes. On each open port it sends one `GET /`, over HTTPS first, then HTTP, to c
 check or a plain TCP check. That happens when a guest first appears, when its IPs change, and once
 a day. Nothing is changed on the guest. It's a TCP connect and one request per open port.
 - Don't want it? `services.discover: false` turns probing off (only `services.manual` is checked).
+- Another tool already does your monitoring? `services.checks: false` turns service checks off altogether: no checks, no
+  probing, no page reads for the start page, and no service alerts. Services found before are kept, paused. The
+  Services page and each device page say checks are off, and `rackward check-config` prints `checks off`.
   `services.skip_ports: [22]` drops ports you don't care about (e.g. SSH), and
   `services.extra_ports` adds your own.
 - The Rackward host must reach the guests' IPs. A guest behind NAT shows up where it's reachable:

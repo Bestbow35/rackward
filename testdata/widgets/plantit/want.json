@@ -1,0 +1,26 @@
+[
+  {
+    "key": "events",
+    "label": "Events",
+    "format": "number",
+    "value": 58
+  },
+  {
+    "key": "plants",
+    "label": "Plants",
+    "format": "number",
+    "value": 23
+  },
+  {
+    "key": "photos",
+    "label": "Photos",
+    "format": "number",
+    "value": 140
+  },
+  {
+    "key": "species",
+    "label": "Species",
+    "format": "number",
+    "value": 17
+  }
+]

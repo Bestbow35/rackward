@@ -1,0 +1,27 @@
+{
+  "GET /api/v1/wanted/missing": {
+    "page": 1,
+    "pageSize": 1,
+    "totalRecords": 23,
+    "records": []
+  },
+  "GET /api/v1/queue/status": {
+    "totalCount": 2,
+    "count": 2,
+    "errors": false
+  },
+  "GET /api/v1/artist": [
+    {
+      "id": 1,
+      "artistName": "The Examples"
+    },
+    {
+      "id": 2,
+      "artistName": "Demo Band"
+    },
+    {
+      "id": 3,
+      "artistName": "Sample Trio"
+    }
+  ]
+}

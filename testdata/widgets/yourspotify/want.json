@@ -1,0 +1,20 @@
+[
+  {
+    "key": "songs",
+    "label": "Songs",
+    "format": "number",
+    "value": 321
+  },
+  {
+    "key": "time",
+    "label": "Time",
+    "format": "duration",
+    "value": 61200
+  },
+  {
+    "key": "artists",
+    "label": "Artists",
+    "format": "number",
+    "value": 3
+  }
+]

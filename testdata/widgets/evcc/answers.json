@@ -1,0 +1,17 @@
+{
+  "GET /api/state": {
+    "pvPower": 4250,
+    "grid": {
+      "power": -1200
+    },
+    "homePower": 830,
+    "loadpoints": [
+      {
+        "chargePower": 3700
+      },
+      {
+        "chargePower": 0
+      }
+    ]
+  }
+}

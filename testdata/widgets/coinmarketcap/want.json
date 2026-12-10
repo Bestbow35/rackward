@@ -1,0 +1,17 @@
+[
+  {
+    "key": "coins",
+    "label": "Coins",
+    "format": "list",
+    "value": [
+      {
+        "title": "Bitcoin",
+        "sub": "61234.57 EUR · +0.42 %"
+      },
+      {
+        "title": "Dogecoin",
+        "sub": "0.123457 EUR · -0.30 %"
+      }
+    ]
+  }
+]

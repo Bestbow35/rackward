@@ -1,0 +1,37 @@
+[
+  {
+    "key": "rate",
+    "label": "Rate",
+    "format": "bitrate",
+    "value": 10000000
+  },
+  {
+    "key": "remaining",
+    "label": "Remaining",
+    "format": "bytes",
+    "value": 2147483648
+  },
+  {
+    "key": "downloaded",
+    "label": "Downloaded",
+    "format": "bytes",
+    "value": 10737418240
+  },
+  {
+    "key": "queue",
+    "label": "Queue",
+    "format": "list",
+    "value": [
+      {
+        "title": "Example.Show.S01E02.1080p",
+        "sub": "downloading",
+        "progress": 60
+      },
+      {
+        "title": "Example.Movie.2024.2160p",
+        "sub": "queued",
+        "progress": 0
+      }
+    ]
+  }
+]

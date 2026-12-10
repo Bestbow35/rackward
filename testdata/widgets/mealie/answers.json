@@ -1,0 +1,8 @@
+{
+  "GET /api/households/statistics": {
+    "totalRecipes": 87,
+    "totalUsers": 3,
+    "totalCategories": 11,
+    "totalTags": 25
+  }
+}

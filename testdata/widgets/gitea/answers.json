@@ -1,0 +1,6 @@
+{
+  "GET /api/v1/notifications?limit=1": "header:X-Total-Count: 4\n[]",
+  "GET /api/v1/repos/issues/search?type=issues&limit=1": "header:X-Total-Count: 17\n[]",
+  "GET /api/v1/repos/issues/search?type=pulls&limit=1": "header:X-Total-Count: 2\n[]",
+  "GET /api/v1/repos/search?limit=1": "header:X-Total-Count: 9\n{\"ok\":true,\"data\":[]}"
+}

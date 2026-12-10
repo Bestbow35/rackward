@@ -90,6 +90,28 @@ rest:
         value_template: "{{ value_json.power.on_battery > 0 }}"`;
 }
 
+/** Claude Code: the HTTP transport straight to /mcp (M31). */
+export function mcpClaudeCodeSnippet(origin: string, token: string): string {
+  return `claude mcp add --transport http rackward ${origin}/mcp --header "Authorization: Bearer ${token}"`;
+}
+
+/** Claude Desktop and other clients that only start local commands: the
+ *  stdio bridge, with the token in a file of its own (M31). */
+export function mcpBridgeSnippet(origin: string): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        rackward: {
+          command: "/usr/local/bin/rackward",
+          args: ["mcp", "-url", origin, "-token-file", "/path/to/rackward-mcp.token"],
+        },
+      },
+    },
+    null,
+    2,
+  );
+}
+
 function when(iso: string | null): string {
   return iso ? timeAgo(iso) : "never";
 }
@@ -244,6 +266,14 @@ export function ApiTokens() {
                 </p>
                 {made.scopes.includes("read") && <CodeBlock code={homepageSnippet(origin, made.token)} />}
                 {made.scopes.includes("metrics") && <CodeBlock code={prometheusSnippet(origin)} />}
+                {made.scopes.includes("mcp") && (
+                  <>
+                    <p className="small muted">
+                      For Claude Code, this adds Rackward&apos;s MCP server. What the assistant reads goes to its AI provider.
+                    </p>
+                    <CodeBlock code={mcpClaudeCodeSnippet(origin, made.token)} />
+                  </>
+                )}
                 <button className="linklike small" onClick={() => setMade(null)}>
                   I&apos;ve copied it
                 </button>
@@ -338,13 +368,42 @@ export function ApiTokens() {
         <CodeBlock code={homeAssistantSnippet(origin)} />
         <CopyButton text={homeAssistantSnippet(origin)} label="Copy the Home Assistant configuration" title="Copy the Home Assistant configuration" />
       </details>
+      <details className="tk-more">
+        <summary>AI assistants: Rackward&apos;s MCP server</summary>
+        <p className="callout callout-warn small" role="note">
+          <Icon name="info" size={16} />
+          <span>
+            What an assistant reads through this goes to <strong>its AI provider</strong>: device names, addresses, MACs, cabling,
+            alerts, notes and the recovery plan. Make an <b>MCP</b> token only if you&apos;re fine with that, and revoke it when
+            you stop. Its tools only read: nothing can be changed through it, and notes Rackward flags as holding a password are
+            withheld.
+          </span>
+        </p>
+        <p className="muted small">
+          Make a token that can read <b>MCP (AI assistants)</b>. The server is at <code>{origin}/mcp</code> (Streamable HTTP, MCP{" "}
+          2026-07-28, older clients too). It answers questions like &quot;what changed on the core switch this week&quot;, &quot;what
+          goes down if this host dies&quot; or &quot;where is 10.0.1.23 plugged in&quot;.
+        </p>
+        <h4 className="small">Claude Code</h4>
+        <CodeBlock code={mcpClaudeCodeSnippet(origin, "rwt_…")} />
+        <h4 className="small">Claude Desktop, or any client that starts a local command</h4>
+        <p className="muted small">
+          It runs the <code>rackward</code> binary as a bridge on that computer. Put only the token in a file there, readable by you
+          alone (<code>chmod 600</code>).
+        </p>
+        <CodeBlock code={mcpBridgeSnippet(origin)} />
+        <h4 className="small">Any MCP client</h4>
+        <p className="muted small">
+          URL <code>{origin}/mcp</code>, header <code>Authorization: Bearer rwt_…</code>. Never put the token in the address.
+        </p>
+      </details>
       {list && (
         <details className="tk-more">
           <summary>Everything a token can open</summary>
           {list.scopes.map((sc) => (
             <div key={sc.name}>
               <p className="small">
-                <strong>{sc.label}</strong> <span className="muted">GET only</span>
+                <strong>{sc.label}</strong> <span className="muted">{sc.name === "mcp" ? "its tools only read" : "GET only"}</span>
               </p>
               <ul className="tk-routes small">
                 {sc.reads.map((r) => (
@@ -355,7 +414,7 @@ export function ApiTokens() {
               </ul>
             </div>
           ))}
-          <p className="muted small">Everything else, and every request that isn&apos;t a GET, answers 403.</p>
+          <p className="muted small">Everything else, and every request that isn&apos;t a GET (but the MCP server&apos;s), answers 403.</p>
         </details>
       )}
     </section>

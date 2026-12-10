@@ -1,0 +1,37 @@
+{
+  "GET /api/v1/endpoints/statuses": [
+    {
+      "name": "web",
+      "results": [
+        {
+          "success": true
+        },
+        {
+          "success": true
+        }
+      ]
+    },
+    {
+      "name": "dns",
+      "results": [
+        {
+          "success": true
+        },
+        {
+          "success": false
+        }
+      ]
+    },
+    {
+      "name": "nas",
+      "results": [
+        {
+          "success": true
+        },
+        {
+          "success": true
+        }
+      ]
+    }
+  ]
+}

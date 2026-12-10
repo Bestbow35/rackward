@@ -1,0 +1,38 @@
+[
+  {
+    "key": "sitesUp",
+    "label": "Up",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "sitesDown",
+    "label": "Down",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "uptime",
+    "label": "Up for",
+    "format": "duration",
+    "value": 86400
+  },
+  {
+    "key": "lastDown",
+    "label": "Last down",
+    "format": "date",
+    "value": 1796700000
+  },
+  {
+    "key": "downDuration",
+    "label": "Down for",
+    "format": "duration",
+    "value": 300
+  }
+]

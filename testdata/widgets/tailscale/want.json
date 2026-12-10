@@ -1,0 +1,80 @@
+[
+  {
+    "key": "address",
+    "label": "Address",
+    "format": "text",
+    "value": "10.64.0.9"
+  },
+  {
+    "key": "last_seen",
+    "label": "Last seen",
+    "format": "date",
+    "value": "2026-12-09T11:59:00Z"
+  },
+  {
+    "key": "expires",
+    "label": "Key expires",
+    "format": "date",
+    "value": "2027-03-01T00:00:00Z"
+  },
+  {
+    "key": "user",
+    "label": "User",
+    "format": "text",
+    "value": "admin@example.org"
+  },
+  {
+    "key": "hostname",
+    "label": "Hostname",
+    "format": "text",
+    "value": "pve-01"
+  },
+  {
+    "key": "name",
+    "label": "Name",
+    "format": "text",
+    "value": "pve-01.tail0000.ts.example"
+  },
+  {
+    "key": "os",
+    "label": "Os",
+    "format": "text",
+    "value": "linux"
+  },
+  {
+    "key": "client_version",
+    "label": "Version",
+    "format": "text",
+    "value": "1.80.0"
+  },
+  {
+    "key": "created",
+    "label": "Created",
+    "format": "date",
+    "value": "2026-01-02T00:00:00Z"
+  },
+  {
+    "key": "authorized",
+    "label": "Authorized",
+    "format": "text",
+    "value": "Yes"
+  },
+  {
+    "key": "is_external",
+    "label": "External",
+    "format": "text",
+    "value": "No"
+  },
+  {
+    "key": "update_available",
+    "label": "Update",
+    "format": "text",
+    "value": "Yes"
+  },
+  {
+    "key": "tags",
+    "label": "Tags",
+    "format": "text",
+    "value": "tag:server, tag:lab"
+  }
+]

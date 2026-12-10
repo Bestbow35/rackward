@@ -1,0 +1,7 @@
+{
+  "GET /api/v1/devices/ups": {
+    "battery.charge": 100,
+    "ups.load": 23,
+    "ups.status": "OL"
+  }
+}

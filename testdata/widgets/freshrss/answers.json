@@ -1,0 +1,20 @@
+{
+  "POST /api/greader.php/accounts/ClientLogin": "text:SID=x\nLSID=null\nAuth=rackward/fixturetoken\n",
+  "GET /api/greader.php/reader/api/0/subscription/list": {
+    "subscriptions": [
+      {
+        "id": "feed/1"
+      },
+      {
+        "id": "feed/2"
+      },
+      {
+        "id": "feed/3"
+      }
+    ]
+  },
+  "GET /api/greader.php/reader/api/0/unread-count": {
+    "max": 42,
+    "unreadcounts": []
+  }
+}

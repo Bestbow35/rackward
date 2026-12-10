@@ -1,0 +1,34 @@
+{
+  "GET /ocs/v2.php/apps/serverinfo/api/v1/info": {
+    "ocs": {
+      "meta": {
+        "status": "ok"
+      },
+      "data": {
+        "nextcloud": {
+          "system": {
+            "cpuload": [
+              0.52,
+              0.4,
+              0.3
+            ],
+            "mem_total": 8000000,
+            "mem_free": 2000000,
+            "freespace": 123456789012
+          },
+          "storage": {
+            "num_files": 54321
+          },
+          "shares": {
+            "num_shares": 17
+          }
+        },
+        "activeUsers": {
+          "last5minutes": 1,
+          "last1hour": 2,
+          "last24hours": 3
+        }
+      }
+    }
+  }
+}

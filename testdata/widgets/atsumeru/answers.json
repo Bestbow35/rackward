@@ -1,0 +1,10 @@
+{
+  "GET /api/server/info": {
+    "stats": {
+      "total_series": 42,
+      "total_archives": 380,
+      "total_chapters": 5120,
+      "total_categories": 9
+    }
+  }
+}

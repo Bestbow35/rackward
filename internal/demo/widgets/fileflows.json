@@ -1,0 +1,8 @@
+{
+  "GET /api/status": {
+    "queue": 3,
+    "processing": 1,
+    "processed": 120,
+    "time": "0:42"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "GET /api/v1/targets": {
+    "status": "success",
+    "data": {
+      "activeTargets": [
+        {
+          "health": "up"
+        },
+        {
+          "health": "up"
+        },
+        {
+          "health": "down"
+        },
+        {
+          "health": "unknown"
+        }
+      ]
+    }
+  }
+}

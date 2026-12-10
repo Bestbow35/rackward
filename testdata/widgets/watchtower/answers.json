@@ -1,0 +1,3 @@
+{
+  "GET /v1/metrics": "text:# HELP watchtower_containers_scanned x\nwatchtower_containers_scanned 14\nwatchtower_containers_updated 2\nwatchtower_containers_failed 0\nwatchtower_scans_total 120\n"
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "key": "datastore_usage",
+    "label": "Datastore",
+    "format": "percent",
+    "value": 25
+  },
+  {
+    "key": "failed_tasks_24h",
+    "label": "Failed tasks",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "cpu_usage",
+    "label": "CPU",
+    "format": "percent",
+    "value": 5
+  },
+  {
+    "key": "memory_usage",
+    "label": "Memory",
+    "format": "percent",
+    "value": 25
+  }
+]

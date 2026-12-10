@@ -1,0 +1,15 @@
+{
+  "GET /api/server/statistics": {
+    "photos": 15321,
+    "videos": 842,
+    "usage": 412345678901,
+    "usageByUser": [
+      {
+        "userName": "a"
+      },
+      {
+        "userName": "b"
+      }
+    ]
+  }
+}

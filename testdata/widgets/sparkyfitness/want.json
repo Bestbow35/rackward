@@ -1,0 +1,26 @@
+[
+  {
+    "key": "eaten",
+    "label": "Eaten",
+    "format": "number",
+    "value": 1650
+  },
+  {
+    "key": "burned",
+    "label": "Burned",
+    "format": "number",
+    "value": 420
+  },
+  {
+    "key": "remaining",
+    "label": "Remaining",
+    "format": "number",
+    "value": 770
+  },
+  {
+    "key": "steps",
+    "label": "Steps",
+    "format": "number",
+    "value": 8123
+  }
+]

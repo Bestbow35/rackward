@@ -1,0 +1,8 @@
+{
+  "GET /data/2.5/weather": {
+    "weather": [{"id": 500, "main": "Rain", "description": "light rain"}],
+    "main": {"temp": 6.2, "humidity": 87},
+    "wind": {"speed": 4.1},
+    "name": "Testville"
+  }
+}

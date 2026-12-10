@@ -1,0 +1,30 @@
+{
+  "POST /api/graphql": {
+    "data": {
+      "download": {
+        "totalCount": 120
+      },
+      "nondownload": {
+        "totalCount": 880
+      },
+      "read": {
+        "totalCount": 400
+      },
+      "unread": {
+        "totalCount": 600
+      },
+      "downloadedread": {
+        "totalCount": 70
+      },
+      "downloadedunread": {
+        "totalCount": 50
+      },
+      "nondownloadedread": {
+        "totalCount": 330
+      },
+      "nondownloadedunread": {
+        "totalCount": 550
+      }
+    }
+  }
+}

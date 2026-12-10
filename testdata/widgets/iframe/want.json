@@ -1,0 +1,12 @@
+[
+  {
+    "key": "frame",
+    "label": "Page",
+    "format": "frame",
+    "value": {
+      "src": "http://10.0.0.40:3000/d/home",
+      "height": 360,
+      "scroll": true
+    }
+  }
+]

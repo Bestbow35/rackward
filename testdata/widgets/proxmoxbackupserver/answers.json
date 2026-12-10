@@ -1,0 +1,36 @@
+{
+  "GET /api2/json/status/datastore-usage": {
+    "data": [
+      {
+        "store": "main",
+        "used": 400,
+        "total": 1000
+      },
+      {
+        "store": "offsite",
+        "used": 100,
+        "total": 1000
+      }
+    ]
+  },
+  "GET /api2/json/nodes/localhost/tasks": {
+    "total": 2,
+    "data": [
+      {
+        "upid": "x"
+      },
+      {
+        "upid": "y"
+      }
+    ]
+  },
+  "GET /api2/json/nodes/localhost/status": {
+    "data": {
+      "cpu": 0.05,
+      "memory": {
+        "used": 2147483648,
+        "total": 8589934592
+      }
+    }
+  }
+}

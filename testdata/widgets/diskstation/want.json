@@ -1,0 +1,38 @@
+[
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 443045
+  },
+  {
+    "key": "volumeAvailable",
+    "label": "Free",
+    "format": "bytes",
+    "value": 10000000000000
+  },
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 10
+  },
+  {
+    "key": "mem",
+    "label": "Memory",
+    "format": "percent",
+    "value": 41
+  },
+  {
+    "key": "volumes",
+    "label": "Volumes",
+    "format": "list",
+    "value": [
+      {
+        "title": "volume_1",
+        "sub": "normal",
+        "progress": 37.5
+      }
+    ]
+  }
+]

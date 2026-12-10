@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -130,6 +131,36 @@ type HomeTile struct {
 	Pinned   bool
 	Position int // 0 = not placed by the user
 	Manual   bool
+	// Description is shown under the card's name (M32); Icon is "" (automatic),
+	// a bundled icon's name, or "upload" (home_icon).
+	Description string
+	Icon        string
+	// Span is how many grid columns the card takes (decision 0073): 0 = one,
+	// 2–4 = that many.
+	Span int
+	// Color is the card's own colour, "" (the page's) or #rrggbb, and
+	// ColorStyle how it is laid on: "" a tint, "gradient" or "solid" (decision 0074).
+	Color      string
+	ColorStyle string
+}
+
+// MaxTileSpan is the most columns a card takes.
+const MaxTileSpan = 4
+
+// TileColorStyles are the ways a card's colour is laid on.
+var TileColorStyles = []string{"", "gradient", "solid"}
+
+// IsHexColor says whether s is a #rrggbb colour.
+func IsHexColor(s string) bool {
+	if len(s) != 7 || s[0] != '#' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // Limits on what the user types.
@@ -137,10 +168,14 @@ const (
 	maxTileName     = 80
 	maxTileCategory = 40
 	maxTileURL      = 2000
+	maxTileDesc     = 200
+	maxTileIcon     = 100
 )
 
 func (t *HomeTile) clean() error {
 	t.Name, t.Category, t.URL = strings.TrimSpace(t.Name), strings.TrimSpace(t.Category), strings.TrimSpace(t.URL)
+	t.Description, t.Icon = strings.TrimSpace(t.Description), strings.TrimSpace(t.Icon)
+	t.Color = strings.ToLower(strings.TrimSpace(t.Color))
 	switch {
 	case t.Key == "" || len(t.Key) > 200:
 		return fmt.Errorf("%w: a tile needs a key", ErrInvalid)
@@ -150,6 +185,22 @@ func (t *HomeTile) clean() error {
 		return fmt.Errorf("%w: the group is longer than %d characters", ErrInvalid, maxTileCategory)
 	case len(t.URL) > maxTileURL:
 		return fmt.Errorf("%w: the address is too long", ErrInvalid)
+	case len([]rune(t.Description)) > maxTileDesc:
+		return fmt.Errorf("%w: the description is longer than %d characters", ErrInvalid, maxTileDesc)
+	case len(t.Icon) > maxTileIcon:
+		return fmt.Errorf("%w: the icon name is too long", ErrInvalid)
+	case t.Span < 0 || t.Span > MaxTileSpan:
+		return fmt.Errorf("%w: a card takes 1 to %d columns", ErrInvalid, MaxTileSpan)
+	case t.Color != "" && !IsHexColor(t.Color):
+		return fmt.Errorf("%w: a card's colour is #rrggbb", ErrInvalid)
+	case !slices.Contains(TileColorStyles, t.ColorStyle):
+		return fmt.Errorf("%w: a card's colour is a tint, a gradient or solid", ErrInvalid)
+	}
+	if t.Color == "" {
+		t.ColorStyle = ""
+	}
+	if t.Span == 1 {
+		t.Span = 0
 	}
 	if t.Manual {
 		if t.Name == "" {
@@ -167,12 +218,13 @@ func (t *HomeTile) clean() error {
 // HomeTiles returns every stored tile choice and link, links in the order added.
 func (s *Store) HomeTiles(ctx context.Context) ([]HomeTile, error) {
 	var out []HomeTile
-	err := s.each(ctx, "home tiles", `SELECT key, name, category, url, hidden, pinned, position, manual FROM home_tile
-		ORDER BY created_at, key`, func(rows *sql.Rows) error {
+	err := s.each(ctx, "home tiles", `SELECT key, name, category, url, hidden, pinned, position, manual, description, icon,
+		span, color, color_style FROM home_tile ORDER BY created_at, key`, func(rows *sql.Rows) error {
 		var t HomeTile
 		var hidden sql.NullInt64
 		var pinned, manual int
-		if err := rows.Scan(&t.Key, &t.Name, &t.Category, &t.URL, &hidden, &pinned, &t.Position, &manual); err != nil {
+		if err := rows.Scan(&t.Key, &t.Name, &t.Category, &t.URL, &hidden, &pinned, &t.Position, &manual,
+			&t.Description, &t.Icon, &t.Span, &t.Color, &t.ColorStyle); err != nil {
 			return err
 		}
 		if hidden.Valid {
@@ -197,8 +249,9 @@ func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
 		hidden = b2i(*t.Hidden)
 	}
 	if t.Manual {
-		res, err := s.db.ExecContext(ctx, `UPDATE home_tile SET name = ?, category = ?, url = ?, hidden = ?, pinned = ?
-			WHERE key = ? AND manual = 1`, t.Name, t.Category, t.URL, hidden, b2i(t.Pinned), t.Key)
+		res, err := s.db.ExecContext(ctx, `UPDATE home_tile SET name = ?, category = ?, url = ?, hidden = ?, pinned = ?,
+			description = ?, icon = ?, span = ?, color = ?, color_style = ? WHERE key = ? AND manual = 1`, t.Name,
+			t.Category, t.URL, hidden, b2i(t.Pinned), t.Description, t.Icon, t.Span, t.Color, t.ColorStyle, t.Key)
 		if err != nil {
 			return fmt.Errorf("store: edit link: %w", err)
 		}
@@ -210,9 +263,13 @@ func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
 	if strings.HasPrefix(t.Key, "link:") {
 		return fmt.Errorf("%w: %s is a link", ErrInvalid, t.Key)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, hidden, pinned) VALUES (?, ?, ?, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, hidden, pinned, description, icon, span,
+		color, color_style) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET name = excluded.name, category = excluded.category, hidden = excluded.hidden,
-		pinned = excluded.pinned WHERE manual = 0`, t.Key, t.Name, t.Category, hidden, b2i(t.Pinned))
+		pinned = excluded.pinned, description = excluded.description, icon = excluded.icon, span = excluded.span,
+		color = excluded.color, color_style = excluded.color_style
+		WHERE manual = 0`,
+		t.Key, t.Name, t.Category, hidden, b2i(t.Pinned), t.Description, t.Icon, t.Span, t.Color, t.ColorStyle)
 	if err != nil {
 		return fmt.Errorf("store: save tile: %w", err)
 	}
@@ -238,8 +295,9 @@ func (s *Store) AddHomeLink(ctx context.Context, t HomeTile) (string, error) {
 		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(max(position), 0) + 1 FROM home_tile`).Scan(&pos); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, url, pinned, position, manual)
-			VALUES (?, ?, ?, ?, ?, ?, 1)`, key, t.Name, t.Category, t.URL, b2i(t.Pinned), pos)
+		_, err := tx.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, url, pinned, position, manual,
+			description, icon, span, color, color_style) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`, key, t.Name,
+			t.Category, t.URL, b2i(t.Pinned), pos, t.Description, t.Icon, t.Span, t.Color, t.ColorStyle)
 		return err
 	})
 	if err != nil {

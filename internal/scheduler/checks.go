@@ -139,6 +139,28 @@ func (l *CheckLoop) Recheck(ids []int64) {
 	l.fmu.Unlock()
 }
 
+// PauseAll pauses every check that isn't paused yet: services.checks is false
+// (M30), so the loop doesn't run, and nothing should stay up or down on a
+// check that no longer runs (the alert engine and Home skip paused checks).
+// With checks on again, the loop runs them like re-enabled ones.
+func (l *CheckLoop) PauseAll(ctx context.Context) (int, error) {
+	l.init()
+	svcs, err := l.Store.Services(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for _, v := range svcs {
+		if v.Check.Status != checks.StatusPaused {
+			ids = append(ids, v.Check.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	return len(ids), l.Store.SetCheckStatus(ctx, ids, checks.StatusPaused, l.Now().UTC())
+}
+
 // Run loops until ctx is done.
 func (l *CheckLoop) Run(ctx context.Context) error {
 	l.init()

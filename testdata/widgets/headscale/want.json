@@ -1,0 +1,26 @@
+[
+  {
+    "key": "name",
+    "label": "Name",
+    "format": "text",
+    "value": "pve-01"
+  },
+  {
+    "key": "address",
+    "label": "Address",
+    "format": "text",
+    "value": "10.64.0.7"
+  },
+  {
+    "key": "last_seen",
+    "label": "Last seen",
+    "format": "date",
+    "value": "2026-12-09T11:58:00Z"
+  },
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Online"
+  }
+]

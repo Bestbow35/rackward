@@ -1,0 +1,38 @@
+[
+  {
+    "key": "streams",
+    "label": "Streams",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "albums",
+    "label": "Albums",
+    "format": "number",
+    "value": 120
+  },
+  {
+    "key": "movies",
+    "label": "Movies",
+    "format": "number",
+    "value": 412
+  },
+  {
+    "key": "tv",
+    "label": "TV shows",
+    "format": "number",
+    "value": 57
+  },
+  {
+    "key": "nowplaying",
+    "label": "Now playing",
+    "format": "list",
+    "value": [
+      {
+        "title": "A Show · Pilot",
+        "sub": "sam · playing",
+        "progress": 25
+      }
+    ]
+  }
+]

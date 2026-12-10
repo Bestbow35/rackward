@@ -1,0 +1,32 @@
+[
+  {
+    "key": "up",
+    "label": "Up",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "down",
+    "label": "Down",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "grace",
+    "label": "Late",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "last_ping",
+    "label": "Last ping",
+    "format": "date",
+    "value": "2026-12-09T11:30:00+00:00"
+  }
+]

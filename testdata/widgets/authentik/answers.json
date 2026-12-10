@@ -1,0 +1,26 @@
+{
+  "GET /api/v3/core/users/": {
+    "pagination": {
+      "count": 17
+    },
+    "results": []
+  },
+  "GET /api/v3/events/events/volume/": [
+    {
+      "action": "login",
+      "count": 25
+    },
+    {
+      "action": "login_failed",
+      "count": 2
+    },
+    {
+      "action": "authorize_application",
+      "count": 40
+    },
+    {
+      "action": "login",
+      "count": 3
+    }
+  ]
+}

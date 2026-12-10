@@ -1,0 +1,33 @@
+[
+  {
+    "key": "place",
+    "label": "Place",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "temp",
+    "label": "Temperature",
+    "format": "temperature",
+    "value": 6.2
+  },
+  {
+    "key": "condition",
+    "label": "Weather",
+    "format": "text",
+    "value": "Light rain"
+  },
+  {
+    "key": "humidity",
+    "label": "Humidity",
+    "format": "percent",
+    "value": 87
+  },
+  {
+    "key": "wind",
+    "label": "Wind",
+    "format": "text",
+    "value": "15 km/h"
+  }
+]

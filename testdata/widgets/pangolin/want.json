@@ -1,0 +1,38 @@
+[
+  {
+    "key": "sites",
+    "label": "Sites online",
+    "format": "text",
+    "value": "1 / 2"
+  },
+  {
+    "key": "resources",
+    "label": "Resources healthy",
+    "format": "text",
+    "value": "2 / 3"
+  },
+  {
+    "key": "targets",
+    "label": "Targets healthy",
+    "format": "text",
+    "value": "1 / 3"
+  },
+  {
+    "key": "traffic",
+    "label": "Traffic",
+    "format": "bytes",
+    "value": 160500000
+  },
+  {
+    "key": "in",
+    "label": "In",
+    "format": "bytes",
+    "value": 120500000
+  },
+  {
+    "key": "out",
+    "label": "Out",
+    "format": "bytes",
+    "value": 40000000
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "key": "leech",
+    "label": "Leech",
+    "format": "text",
+    "value": "3 / 5"
+  },
+  {
+    "key": "download",
+    "label": "Download",
+    "format": "bitrate",
+    "value": 40000000
+  },
+  {
+    "key": "seed",
+    "label": "Seed",
+    "format": "text",
+    "value": "30 / 35"
+  },
+  {
+    "key": "upload",
+    "label": "Upload",
+    "format": "bitrate",
+    "value": 6400000
+  },
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "number",
+    "value": 40
+  },
+  {
+    "key": "errored",
+    "label": "Errored",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "ratio",
+    "label": "Ratio",
+    "format": "number",
+    "value": 1.85
+  },
+  {
+    "key": "freeSpace",
+    "label": "Free",
+    "format": "bytes",
+    "value": 1200000000000
+  }
+]

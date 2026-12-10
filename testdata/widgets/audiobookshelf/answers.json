@@ -1,0 +1,26 @@
+{
+  "GET /api/libraries": {
+    "libraries": [
+      {
+        "id": "lib-books",
+        "name": "Audiobooks",
+        "mediaType": "book"
+      },
+      {
+        "id": "lib-pods",
+        "name": "Podcasts",
+        "mediaType": "podcast"
+      }
+    ]
+  },
+  "GET /api/libraries/lib-books/stats": {
+    "totalItems": 128,
+    "totalDuration": 3456000.5,
+    "totalSize": 98765432100
+  },
+  "GET /api/libraries/lib-pods/stats": {
+    "totalItems": 14,
+    "totalDuration": 720000,
+    "totalSize": 1234567890
+  }
+}

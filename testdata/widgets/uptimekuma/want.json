@@ -1,0 +1,26 @@
+[
+  {
+    "key": "up",
+    "label": "Up",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "down",
+    "label": "Down",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "percent",
+    "value": 96.5
+  },
+  {
+    "key": "incident",
+    "label": "Incident",
+    "format": "text",
+    "value": "Storage maintenance"
+  }
+]

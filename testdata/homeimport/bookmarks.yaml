@@ -1,0 +1,11 @@
+- Docs:
+    - Wiki:
+        - abbr: WK
+          href: https://wiki.example.invalid/
+          description: The wiki
+    - Code:
+        - icon: github.png
+          href: https://git.example.invalid/
+    - Bad:
+        - abbr: XX
+          href: javascript:alert(1)

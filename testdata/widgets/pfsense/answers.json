@@ -1,0 +1,28 @@
+{
+  "GET /api/v2/status/system": {
+    "data": {
+      "cpu_load_avg": [
+        0.21,
+        0.18,
+        0.15
+      ],
+      "mem_usage": 23.5,
+      "temp_c": 48.0,
+      "disk_usage": 11.2
+    }
+  },
+  "GET /api/v2/status/interfaces": {
+    "data": [
+      {
+        "hwif": "igb0",
+        "status": "up",
+        "ipaddr": "10.0.0.1"
+      },
+      {
+        "hwif": "igb1",
+        "status": "up",
+        "ipaddr": "10.0.10.1"
+      }
+    ]
+  }
+}

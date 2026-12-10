@@ -1,0 +1,28 @@
+{
+  "GET /api/subscriptions/get_subscriptions.php": {
+    "success": true,
+    "subscriptions": [
+      {
+        "name": "Domain"
+      },
+      {
+        "name": "VPS"
+      }
+    ]
+  },
+  "GET /api/subscriptions/get_monthly_cost.php?api_key=test-key&month=11&year=2026": {
+    "success": true,
+    "localized_monthly_cost": "€40.10",
+    "currency_symbol": "€"
+  },
+  "GET /api/subscriptions/get_monthly_cost.php?api_key=test-key&month=12&year=2026": {
+    "success": true,
+    "localized_monthly_cost": "€42.00",
+    "currency_symbol": "€"
+  },
+  "GET /api/subscriptions/get_monthly_cost.php?api_key=test-key&month=1&year=2027": {
+    "success": true,
+    "localized_monthly_cost": "€55.50",
+    "currency_symbol": "€"
+  }
+}

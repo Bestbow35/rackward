@@ -1,0 +1,21 @@
+title: Lab home
+headerStyle: boxed
+target: _self
+statusStyle: dot
+useEqualHeights: true
+cardBlur: md
+layout:
+  Media:
+    style: row
+    columns: 3
+    tab: Media
+  Infrastructure:
+    icon: proxmox.png
+    tab: Lab
+    initiallyCollapsed: true
+  Docs:
+    style: column
+    header: false
+providers:
+  openweathermap: "{{HOMEPAGE_VAR_OWM}}"
+color: slate

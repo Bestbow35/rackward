@@ -1,0 +1,50 @@
+{
+  "POST /api/v1/auth/login": {
+    "AccessToken": "tok-3"
+  },
+  "GET /api/v1/backups": [
+    {
+      "Backup": {
+        "ID": "1",
+        "Name": "Photos",
+        "Metadata": {
+          "LastBackupFinished": "20261209T030512Z",
+          "TargetFilesSize": "52428800000"
+        }
+      },
+      "Schedule": {
+        "Time": "2026-12-10T03:00:00Z"
+      }
+    },
+    {
+      "Backup": {
+        "ID": "2",
+        "Name": "Docs",
+        "Metadata": {
+          "LastBackupFinished": "20261208T020000Z",
+          "TargetFilesSize": "1048576000"
+        }
+      },
+      "Schedule": {
+        "Time": "2026-12-09T20:00:00Z"
+      }
+    }
+  ],
+  "GET /api/v1/serverstate": {
+    "ActiveTask": null
+  },
+  "GET /api/v1/notifications": [
+    {
+      "BackupID": "2",
+      "Type": "Warning"
+    },
+    {
+      "BackupID": "2",
+      "Type": "Error"
+    },
+    {
+      "BackupID": null,
+      "Type": "Error"
+    }
+  ]
+}

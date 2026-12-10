@@ -1,0 +1,29 @@
+{
+  "GET /api/v1/wanted/missing": {
+    "totalRecords": 9,
+    "records": []
+  },
+  "GET /api/v1/queue/status": {
+    "totalCount": 1
+  },
+  "GET /api/v1/book": [
+    {
+      "id": 1,
+      "statistics": {
+        "bookFileCount": 1
+      }
+    },
+    {
+      "id": 2,
+      "statistics": {
+        "bookFileCount": 0
+      }
+    },
+    {
+      "id": 3,
+      "statistics": {
+        "bookFileCount": 2
+      }
+    }
+  ]
+}

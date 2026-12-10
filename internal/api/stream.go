@@ -24,6 +24,7 @@ const (
 	msgHome    = "home"    // the start page changed (M10): apps read, tiles edited
 	msgLogs    = "logs"    // new log entries (decision 0021); no SSE id: the logs page refetches after a reconnect
 	msgUpdates = "updates" // online version lookups finished (M19): the updates page refetches
+	msgWidgets = "widgets" // home widgets read anew (M32): their values, never their settings
 )
 
 const (

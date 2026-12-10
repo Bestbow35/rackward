@@ -1,0 +1,33 @@
+[
+  {
+    "key": "queue",
+    "label": "Queue",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "processing",
+    "label": "Processing",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "processed",
+    "label": "Processed",
+    "format": "number",
+    "value": 120
+  },
+  {
+    "key": "time",
+    "label": "Time",
+    "format": "text",
+    "value": "0:42"
+  },
+  {
+    "key": "failed",
+    "label": "Failed",
+    "format": "number",
+    "value": null,
+    "error": "not given by this API version"
+  }
+]

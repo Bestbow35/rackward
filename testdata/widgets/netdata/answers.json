@@ -1,0 +1,10 @@
+{
+  "GET /api/v1/info": {
+    "version": "v2.0.0",
+    "alarms": {
+      "normal": 120,
+      "warning": 2,
+      "critical": 1
+    }
+  }
+}

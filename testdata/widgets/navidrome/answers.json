@@ -1,0 +1,21 @@
+{
+  "GET /rest/getNowPlaying": {
+    "subsonic-response": {
+      "status": "ok",
+      "version": "1.16.1",
+      "type": "navidrome",
+      "nowPlaying": {
+        "entry": [
+          {
+            "id": "1",
+            "title": "Blue Hour",
+            "artist": "The Examples",
+            "album": "Night Drive",
+            "username": "listener",
+            "minutesAgo": 0
+          }
+        ]
+      }
+    }
+  }
+}

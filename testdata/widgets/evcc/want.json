@@ -1,0 +1,26 @@
+[
+  {
+    "key": "pv_power",
+    "label": "PV (kW)",
+    "format": "number",
+    "value": 4.3
+  },
+  {
+    "key": "grid_power",
+    "label": "Grid (kW)",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "home_power",
+    "label": "Home (kW)",
+    "format": "number",
+    "value": 0.8
+  },
+  {
+    "key": "charge_power",
+    "label": "Charging (kW)",
+    "format": "number",
+    "value": 3.7
+  }
+]

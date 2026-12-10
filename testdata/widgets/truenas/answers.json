@@ -1,0 +1,33 @@
+{
+  "RPC system.info": {
+    "loadavg": [
+      0.42,
+      0.3,
+      0.25
+    ],
+    "uptime_seconds": 345600
+  },
+  "RPC alert.list": [
+    {
+      "dismissed": false
+    },
+    {
+      "dismissed": true
+    },
+    {
+      "dismissed": false
+    }
+  ],
+  "RPC pool.query": [
+    {
+      "name": "tank",
+      "healthy": true,
+      "status": "ONLINE"
+    },
+    {
+      "name": "fast",
+      "healthy": false,
+      "status": "DEGRADED"
+    }
+  ]
+}

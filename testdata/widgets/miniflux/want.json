@@ -1,0 +1,14 @@
+[
+  {
+    "key": "unread",
+    "label": "Unread",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "read",
+    "label": "Read",
+    "format": "number",
+    "value": 150
+  }
+]

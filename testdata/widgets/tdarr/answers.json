@@ -1,0 +1,18 @@
+{
+  "POST /api/v2/cruddb": {
+    "_id": "statistics",
+    "table1Count": "12",
+    "table1ViewableCount": 12,
+    "table2Count": "900",
+    "table2ViewableCount": 900,
+    "table3Count": "4",
+    "table3ViewableCount": 4,
+    "table4Count": "3",
+    "table4ViewableCount": 0,
+    "table5Count": "200",
+    "table5ViewableCount": 200,
+    "table6Count": "1",
+    "table6ViewableCount": 1,
+    "sizeDiff": 812.5
+  }
+}

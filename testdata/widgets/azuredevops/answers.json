@@ -1,0 +1,50 @@
+{
+  "GET /org-a/proj-a/_apis/build/builds": {
+    "count": 1,
+    "value": [
+      {
+        "id": 41,
+        "status": "completed",
+        "result": "succeeded"
+      }
+    ]
+  },
+  "GET /org-a/proj-a/_apis/git/repositories/repo-1/pullrequests": {
+    "count": 3,
+    "value": [
+      {
+        "pullRequestId": 1,
+        "createdBy": {
+          "uniqueName": "dev@corp.example"
+        },
+        "reviewers": [
+          {
+            "vote": 10
+          }
+        ]
+      },
+      {
+        "pullRequestId": 2,
+        "createdBy": {
+          "uniqueName": "DEV@corp.example"
+        },
+        "reviewers": [
+          {
+            "vote": 0
+          }
+        ]
+      },
+      {
+        "pullRequestId": 3,
+        "createdBy": {
+          "uniqueName": "other@corp.example"
+        },
+        "reviewers": [
+          {
+            "vote": 5
+          }
+        ]
+      }
+    ]
+  }
+}

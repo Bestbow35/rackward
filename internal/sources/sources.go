@@ -897,3 +897,43 @@ func (c *Catalog) Test(ctx context.Context, in Input) TestResult {
 	}
 	return out
 }
+
+// Lend returns a source's kind, address and fields with its secrets opened,
+// for one home widget read (M32, decision 0065: a widget uses a source's
+// credentials without a copy). Never for the API.
+func (c *Catalog) Lend(ctx context.Context, name string) (kind string, fields map[string]string, err error) {
+	str := func(m map[string]any) map[string]string {
+		out := map[string]string{}
+		for k, v := range m {
+			switch x := v.(type) {
+			case string:
+				out[k] = x
+			case bool:
+				out[k] = strconv.FormatBool(x)
+			case int, int64, float64:
+				out[k] = fmt.Sprint(x)
+			}
+		}
+		return out
+	}
+	for _, e := range c.configEntries() {
+		if n, _ := e.fields["name"].(string); strings.EqualFold(n, name) {
+			if en, ok := e.fields["enabled"].(bool); ok && !en {
+				return "", nil, fmt.Errorf("source %s is off", name)
+			}
+			return e.kind, str(e.fields), nil
+		}
+	}
+	x, err := c.stored(ctx, name)
+	if err != nil {
+		return "", nil, err
+	}
+	if !x.Enabled {
+		return "", nil, fmt.Errorf("source %s is off", name)
+	}
+	m, err := c.entry(x)
+	if err != nil {
+		return "", nil, err
+	}
+	return x.Kind, str(m), nil
+}

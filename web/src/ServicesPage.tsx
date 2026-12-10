@@ -13,6 +13,7 @@ import {
   type UptimeBar,
   type UptimeWindow,
 } from "./api";
+import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -40,6 +41,20 @@ export function statusText(c: CheckDTO, present = true): string {
     default:
       return c.fails > 0 ? `checking (${c.fails} failed)` : "not checked yet";
   }
+}
+
+/** services.checks: false in the config (M30): said on Services and on device pages. */
+export function ChecksOffNote() {
+  return (
+    <p className="callout" role="note">
+      <Icon name="info" size={16} />
+      <span>
+        Service checks are off in the config (<code>services.checks: false</code>): Rackward doesn't probe or check
+        anything here and raises no service alerts, for labs where another tool does the monitoring. Services found
+        before are kept, paused. Remove the line (or set it to <code>true</code>) and restart to turn checks on.
+      </span>
+    </p>
+  );
 }
 
 export function StatusDot({ c }: { c: CheckDTO }) {
@@ -122,7 +137,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
           sub={
             list && (
               <>
-                {list.services.length === 0 && !onlyDown ? "none found yet" : `${list.summary.up} up`}
+                {list.checks_off ? "checks off" : list.services.length === 0 && !onlyDown ? "none found yet" : `${list.summary.up} up`}
                 {list.summary.down > 0 && (
                   <>
                     {" · "}
@@ -136,6 +151,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
           }
         />
         {err && <p className="error">{err}</p>}
+        {list?.checks_off && <ChecksOffNote />}
         <section className="card">
           <div className="svc-tools">
             <span className="seg" role="group" aria-label="Uptime window">
@@ -156,7 +172,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
               <input type="checkbox" checked={onlyDown} onChange={(e) => setOnlyDown(e.target.checked)} /> only down
             </label>
           </div>
-          {list && list.services.length === 0 && (
+          {list && list.services.length === 0 && !list.checks_off && (
             <p className="muted">
               No services yet. Rackward looks for them on running Proxmox guests with a known IP address (it tries common
               service ports). The first scan runs a minute or so after start-up. Services you add under{" "}

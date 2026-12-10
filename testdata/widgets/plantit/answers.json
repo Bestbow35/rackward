@@ -1,0 +1,8 @@
+{
+  "GET /api/stats": {
+    "diaryEntryCount": 58,
+    "plantCount": 23,
+    "imageCount": 140,
+    "botanicalInfoCount": 17
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "GET /api/torrents": {
+    "id": 1,
+    "torrents": {
+      "H1": {
+        "name": "archlinux-2026.12.01-x86_64.iso",
+        "downRate": 3000000,
+        "upRate": 50000,
+        "status": [
+          "downloading",
+          "active"
+        ],
+        "percentComplete": 61.2,
+        "eta": 420
+      },
+      "H2": {
+        "name": "fedora-workstation-42.iso",
+        "downRate": 0,
+        "upRate": 220000,
+        "status": [
+          "seeding",
+          "complete",
+          "active"
+        ],
+        "percentComplete": 100,
+        "eta": -1
+      },
+      "H3": {
+        "name": "debian-13.0.0-amd64-netinst.iso",
+        "downRate": 0,
+        "upRate": 0,
+        "status": [
+          "stopped",
+          "inactive"
+        ],
+        "percentComplete": 10,
+        "eta": -1
+      }
+    }
+  }
+}

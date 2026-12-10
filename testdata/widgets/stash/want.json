@@ -1,0 +1,86 @@
+[
+  {
+    "key": "scenes",
+    "label": "Scenes",
+    "format": "number",
+    "value": 420
+  },
+  {
+    "key": "scenesPlayed",
+    "label": "Scenes played",
+    "format": "number",
+    "value": 210
+  },
+  {
+    "key": "playCount",
+    "label": "Total plays",
+    "format": "number",
+    "value": 500
+  },
+  {
+    "key": "playDuration",
+    "label": "Time watched",
+    "format": "duration",
+    "value": 360000
+  },
+  {
+    "key": "sceneSize",
+    "label": "Scenes size",
+    "format": "bytes",
+    "value": 1099511627776
+  },
+  {
+    "key": "sceneDuration",
+    "label": "Scenes duration",
+    "format": "duration",
+    "value": 864000
+  },
+  {
+    "key": "images",
+    "label": "Images",
+    "format": "number",
+    "value": 3300
+  },
+  {
+    "key": "imageSize",
+    "label": "Images size",
+    "format": "bytes",
+    "value": 21474836480
+  },
+  {
+    "key": "galleries",
+    "label": "Galleries",
+    "format": "number",
+    "value": 60
+  },
+  {
+    "key": "performers",
+    "label": "Performers",
+    "format": "number",
+    "value": 150
+  },
+  {
+    "key": "studios",
+    "label": "Studios",
+    "format": "number",
+    "value": 25
+  },
+  {
+    "key": "movies",
+    "label": "Movies",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "tags",
+    "label": "Tags",
+    "format": "number",
+    "value": 90
+  },
+  {
+    "key": "oCount",
+    "label": "O count",
+    "format": "number",
+    "value": 7
+  }
+]

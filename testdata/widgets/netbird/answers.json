@@ -1,0 +1,27 @@
+{
+  "GET /api/peers": [
+    {
+      "connected": true,
+      "login_expired": false
+    },
+    {
+      "connected": true,
+      "login_expired": false
+    },
+    {
+      "connected": false,
+      "login_expired": true
+    }
+  ],
+  "GET /api/users": [
+    {
+      "is_service_user": false
+    },
+    {
+      "is_service_user": false
+    },
+    {
+      "is_service_user": true
+    }
+  ]
+}

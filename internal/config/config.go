@@ -199,6 +199,10 @@ type Faceplates struct {
 // Services controls service discovery and checks (M5, decision 0011). The
 // check interval is schedule.checks.
 type Services struct {
+	// Checks: false turns service checks off altogether (M30): no checks, no
+	// discovery probes, no page reads for the start page. For labs where
+	// another tool does the monitoring. Default true.
+	Checks *bool `yaml:"checks"`
 	// Discover probes running guests' IPs for well-known ports (default true).
 	Discover *bool `yaml:"discover"`
 	// Rescan: probe each guest again this often (also whenever its IPs change).
@@ -215,11 +219,15 @@ type Services struct {
 	Identify *bool `yaml:"identify"`
 }
 
-// DiscoverOn reports whether discovery is enabled.
-func (s Services) DiscoverOn() bool { return s.Discover == nil || *s.Discover }
+// ChecksOn reports whether service checks run at all (services.checks).
+func (s Services) ChecksOn() bool { return s.Checks == nil || *s.Checks }
 
-// IdentifyOn reports whether web pages are read for the start page.
-func (s Services) IdentifyOn() bool { return s.Identify == nil || *s.Identify }
+// DiscoverOn reports whether discovery is enabled (never with checks off).
+func (s Services) DiscoverOn() bool { return s.ChecksOn() && (s.Discover == nil || *s.Discover) }
+
+// IdentifyOn reports whether web pages are read for the start page (never
+// with checks off: reading them is a probe too).
+func (s Services) IdentifyOn() bool { return s.ChecksOn() && (s.Identify == nil || *s.Identify) }
 
 // ManualService is a service to check that discovery doesn't find (or an
 // ICMP check). The config is the truth for it.

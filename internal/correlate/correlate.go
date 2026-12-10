@@ -708,6 +708,9 @@ func fill(dst, src *model.Device) {
 	str(&dst.ChassisID, src.ChassisID)
 	str(&dst.Image, src.Image)
 	str(&dst.ImageDigest, src.ImageDigest)
+	if len(dst.HomeLabels) == 0 && len(src.HomeLabels) > 0 {
+		dst.HomeLabels = src.HomeLabels
+	}
 	if dst.Kind == "" || (dst.Kind == model.KindClient && !src.Observed) ||
 		(dst.Kind == model.KindOther && src.MayBeGuest && src.Kind != "") {
 		// A router OS reporting itself says what the VM it runs in is (M13).

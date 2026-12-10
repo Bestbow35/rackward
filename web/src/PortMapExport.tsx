@@ -10,15 +10,23 @@ export const portMapFormats: { format: PortMapFormat; icon: IconName; title: str
   { format: "cables", icon: "cable", title: "Spreadsheet, a row per cable", about: "CSV: both ends, color, label, speed" },
 ];
 
-/** The export button and its three formats. device: that device's ports only. */
-export function PortMapMenu({ device, iconOnly = false, label = "Export port map" }: {
+/** The device inventory (M30): one row per device, where it is and what it's plugged into. */
+export const deviceExportFormats: { format: "csv" | "md"; icon: IconName; title: string; about: string }[] = [
+  { format: "csv", icon: "list", title: "Devices, a row each (CSV)", about: "Name, model, serial, addresses, rack, floor, switch port" },
+  { format: "md", icon: "book", title: "Devices as Markdown", about: "The same table, for notes or a wiki" },
+];
+
+/** The export button and its three formats. device: that device's ports only.
+ *  inventory: the device inventory too (the map's button). */
+export function PortMapMenu({ device, iconOnly = false, inventory = false, label = "Export port map" }: {
   device?: string;
   iconOnly?: boolean;
+  inventory?: boolean;
   label?: string;
 }) {
   return (
     <Menu
-      title={device ? "Export this device's port map" : "Export the port map: what is plugged in where"}
+      title={device ? "Export this device's port map" : inventory ? "Export the port map or the device inventory" : "Export the port map: what is plugged in where"}
       className={iconOnly ? "icon-btn ghost" : ""}
       label={
         iconOnly ? (
@@ -40,6 +48,20 @@ export function PortMapMenu({ device, iconOnly = false, label = "Export port map
           </span>
         </a>
       ))}
+      {inventory && (
+        <>
+          <div className="dropdown-title">Device inventory</div>
+          {deviceExportFormats.map((f) => (
+            <a key={f.format} role="menuitem" href={api.deviceExportURL(f.format)} download>
+              <Icon name={f.icon} size={16} />
+              <span>
+                {f.title}
+                <small>{f.about}</small>
+              </span>
+            </a>
+          ))}
+        </>
+      )}
     </Menu>
   );
 }

@@ -1,0 +1,19 @@
+{
+  "GET /api/diagnostics/activity/getActivity": {
+    "headers": [
+      "last pid: 1",
+      "load averages: 0.1",
+      "CPU:  2.1% user,  0.0% nice,  1.2% system,  0.3% interrupt, 96.4% idle",
+      "Mem: 412M Active, 1200M Inact, 800M Wired, 5G Free",
+      "Swap: 0"
+    ]
+  },
+  "GET /api/diagnostics/traffic/interface": {
+    "interfaces": {
+      "wan": {
+        "bytes transmitted": "123456789",
+        "bytes received": "987654321"
+      }
+    }
+  }
+}

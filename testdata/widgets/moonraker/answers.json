@@ -1,0 +1,21 @@
+{
+  "GET /printer/objects/query": {
+    "result": {
+      "status": {
+        "print_stats": {
+          "state": "printing",
+          "info": {
+            "current_layer": 42,
+            "total_layer": 120
+          }
+        },
+        "display_status": {
+          "progress": 0.35
+        },
+        "webhooks": {
+          "state": "ready"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "inputs": {
+    "network": "eth0",
+    "disk": "sda",
+    "fs": "/",
+    "sensor": "Package id 0",
+    "gpu": "nvidia0"
+  }
+}

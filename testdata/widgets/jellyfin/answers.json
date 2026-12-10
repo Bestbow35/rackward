@@ -1,0 +1,64 @@
+{
+  "GET /Sessions": [
+    {
+      "Id": "s1",
+      "UserName": "viewer",
+      "Client": "Web",
+      "DeviceName": "living-room-tv",
+      "NowPlayingItem": {
+        "Name": "The Long Night",
+        "SeriesName": "Example Show",
+        "Type": "Episode",
+        "ParentIndexNumber": 2,
+        "IndexNumber": 5,
+        "RunTimeTicks": 30000000000
+      },
+      "PlayState": {
+        "PositionTicks": 12000000000,
+        "IsPaused": false,
+        "IsMuted": false
+      },
+      "TranscodingInfo": {
+        "IsVideoDirect": false,
+        "VideoDecoderIsHardware": true,
+        "VideoEncoderIsHardware": true
+      }
+    },
+    {
+      "Id": "s2",
+      "UserName": "guest",
+      "Client": "Android",
+      "DeviceName": "phone-01",
+      "PlayState": {
+        "PositionTicks": 0,
+        "IsPaused": false
+      }
+    },
+    {
+      "Id": "s3",
+      "UserName": "listener",
+      "Client": "Finamp",
+      "DeviceName": "kitchen",
+      "NowPlayingItem": {
+        "Name": "Blue Hour",
+        "Album": "Night Drive",
+        "AlbumArtist": "The Examples",
+        "Type": "Audio",
+        "RunTimeTicks": 2400000000
+      },
+      "PlayState": {
+        "PositionTicks": 600000000,
+        "IsPaused": true,
+        "IsMuted": false
+      }
+    }
+  ],
+  "GET /Items/Counts": {
+    "MovieCount": 812,
+    "SeriesCount": 96,
+    "EpisodeCount": 4210,
+    "SongCount": 15000,
+    "AlbumCount": 1300,
+    "ArtistCount": 400
+  }
+}

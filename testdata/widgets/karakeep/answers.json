@@ -1,0 +1,10 @@
+{
+  "GET /api/v1/users/me/stats": {
+    "numBookmarks": 210,
+    "numFavorites": 12,
+    "numArchived": 40,
+    "numHighlights": 7,
+    "numLists": 5,
+    "numTags": 33
+  }
+}

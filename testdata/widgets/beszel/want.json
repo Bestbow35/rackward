@@ -1,0 +1,86 @@
+[
+  {
+    "key": "systems",
+    "label": "Systems",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "up",
+    "label": "Up",
+    "format": "text",
+    "value": "2 / 3"
+  },
+  {
+    "key": "name",
+    "label": "Name",
+    "format": "text",
+    "value": "pve-01"
+  },
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "updated",
+    "label": "Updated",
+    "format": "date",
+    "value": "2026-12-09T11:59:00Z"
+  },
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 12.5
+  },
+  {
+    "key": "memory",
+    "label": "Memory",
+    "format": "percent",
+    "value": 48.2
+  },
+  {
+    "key": "disk",
+    "label": "Disk",
+    "format": "percent",
+    "value": 61
+  },
+  {
+    "key": "network",
+    "label": "Network",
+    "format": "byterate",
+    "value": 125000
+  },
+  {
+    "key": "temp",
+    "label": "Temp",
+    "format": "temperature",
+    "value": 52
+  },
+  {
+    "key": "load",
+    "label": "Load",
+    "format": "number",
+    "value": 0.8
+  },
+  {
+    "key": "gpu",
+    "label": "GPU",
+    "format": "percent",
+    "value": 0
+  },
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 864000
+  },
+  {
+    "key": "agent",
+    "label": "Agent",
+    "format": "text",
+    "value": "0.12.0"
+  }
+]

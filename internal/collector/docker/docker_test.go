@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -236,7 +237,19 @@ func (f *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var cs []map[string]any
 		_ = json.Unmarshal(b, &cs)
 		for _, c := range cs {
-			c["Labels"] = map[string]string{"com.example.password": "hunter2", "com.docker.compose.project": "stack"}
+			c["Labels"] = map[string]string{"com.example.password": "hunter2", "com.docker.compose.project": "stack",
+				// Homepage's labels are kept (M36), except every one that carries a credential.
+				"homepage.group": "Media", "homepage.name": "Media server", "homepage.widget.type": "jellyfin",
+				"homepage.widget.url":        "http://10.0.0.30:8096",
+				"homepage.widget.key":        "PLANTEDKEY",
+				"homepage.widget.password":   "PLANTEDPASSWORD",
+				"homepage.widget.token":      "PLANTEDTOKEN",
+				"homepage.widget.username":   "PLANTEDUSERNAME",
+				"homepage.widget.api_key":    "PLANTEDAPIKEY",
+				"homepage.widgets[1].secret": "PLANTEDSECRET",
+				"homepage.widget.auth":       "PLANTEDAUTH",
+				"homepage.widget.user":       "PLANTEDUSER",
+			}
 			c["Command"] = "run --token=SECRETTOKEN"
 		}
 		b, _ = json.Marshal(cs)
@@ -267,14 +280,30 @@ func TestEngineFetch(t *testing.T) {
 		t.Errorf("host = %q", raw[FileHost])
 	}
 	for f, b := range raw {
-		for _, s := range []string{"hunter2", "SECRETTOKEN", "com.docker.compose"} {
+		for _, s := range []string{"hunter2", "SECRETTOKEN", "com.docker.compose", "PLANTED"} {
 			if strings.Contains(string(b), s) {
 				t.Errorf("%s keeps %q", f, s)
 			}
 		}
 	}
-	if _, err := e.Parse(raw); err != nil {
+	snap, err := e.Parse(raw)
+	if err != nil {
 		t.Fatal(err)
+	}
+	labelled := 0
+	for _, g := range snap.Guests {
+		if g.HomeLabels == nil {
+			continue
+		}
+		labelled++
+		want := map[string]string{"homepage.group": "Media", "homepage.name": "Media server",
+			"homepage.widget.type": "jellyfin", "homepage.widget.url": "http://10.0.0.30:8096"}
+		if !maps.Equal(g.HomeLabels, want) {
+			t.Errorf("%s: home labels = %v", g.Name, g.HomeLabels)
+		}
+	}
+	if labelled == 0 {
+		t.Error("no container kept its homepage labels")
 	}
 
 	// Containers are required: a proxy without CONTAINERS=1 is an error that says so.
@@ -430,6 +459,26 @@ func TestWireTypes(t *testing.T) {
 			if err := json.Unmarshal(b, wt); err != nil {
 				t.Errorf("%s: %v", f, err)
 			}
+		}
+	}
+}
+
+// TestKeepHomeLabel: Homepage's labels are kept, credentials never (M36).
+func TestKeepHomeLabel(t *testing.T) {
+	for name, want := range map[string]bool{
+		"homepage.group": true, "homepage.name": true, "homepage.icon": true, "homepage.href": true,
+		"homepage.description": true, "homepage.widget.type": true, "homepage.widget.url": true,
+		"homepage.widget.fields": true, "homepage.widgets[0].type": true, "homepage.ping": true,
+		"homepage.instance.public.href": true,
+		"homepage.widget.key":           false, "homepage.widget.password": false, "homepage.widget.token": false,
+		"homepage.widget.username": false, "homepage.widget.user": false, "homepage.widget.api_key": false,
+		"homepage.widget.apiKey": false, "homepage.widgets[1].secret": false, "homepage.widget.auth": false,
+		"homepage.widget.client_secret": false, "homepage.widget.cookie": false, "homepage.widget.session_id": false,
+		"homepage.widget.access-token": false, "homepage.widget.pass": false,
+		"com.docker.compose.project": false, "traefik.http.routers.x.rule": false, "": false,
+	} {
+		if got := KeepHomeLabel(name); got != want {
+			t.Errorf("KeepHomeLabel(%q) = %v, want %v", name, got, want)
 		}
 	}
 }

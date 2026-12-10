@@ -1,0 +1,21 @@
+{
+  "GET /api/environments/0/containers/counts": {
+    "data": {
+      "runningContainers": 12,
+      "stoppedContainers": 2,
+      "totalContainers": 14
+    }
+  },
+  "GET /api/environments/0/images/counts": {
+    "data": {
+      "totalImages": 30,
+      "imagesInuse": 14,
+      "imagesUnused": 16
+    }
+  },
+  "GET /api/environments/0/image-updates/summary": {
+    "data": {
+      "imagesWithUpdates": 3
+    }
+  }
+}

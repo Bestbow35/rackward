@@ -1,0 +1,26 @@
+[
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "number",
+    "value": 42
+  },
+  {
+    "key": "connected",
+    "label": "Connected",
+    "format": "number",
+    "value": 31
+  },
+  {
+    "key": "new_devices",
+    "label": "New",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "down_alerts",
+    "label": "Down alerts",
+    "format": "number",
+    "value": 1
+  }
+]

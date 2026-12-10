@@ -15,7 +15,9 @@ devices are set `paused`. Every 30 s a discovery pass (`Discover`, in the backgr
 syncs `services.manual` and probes guests that are new, changed IPs/hints, or weren't probed for
 `rescan`. Hourly: retention (`PruneChecks`). `rackward checks` runs a discovery pass + one round by
 hand. `Recheck(ids)` makes checks due on the next tick (the alert loop's fresh look, M6).
-`RunCheck` (nil = `checks.Run`) and `Discoverer` (a `Prober`: `*checks.Discoverer`, nil = off) are
+With `services.checks: false` (M30) `serve` never
+runs the loop: `PauseAll` pauses every stored check once at start (alerts and Home skip paused checks), and turning
+checks on again resumes them like re-enabled ones (no `service_up`). `RunCheck` (nil = `checks.Run`) and `Discoverer` (a `Prober`: `*checks.Discoverer`, nil = off) are
 swappable: the demo lab (M9) answers both without touching the network.
 
 **Health** (M7, decision 0016) rides on the collector cycle: a collector whose last health read is

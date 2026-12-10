@@ -1,0 +1,26 @@
+{
+  "GET /api/resources": {
+    "resources": [
+      {
+        "type": "node",
+        "status": "online"
+      },
+      {
+        "type": "vm",
+        "status": "running"
+      },
+      {
+        "type": "vm",
+        "status": "stopped"
+      },
+      {
+        "type": "container",
+        "status": "running"
+      },
+      {
+        "type": "container",
+        "status": "running"
+      }
+    ]
+  }
+}

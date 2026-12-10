@@ -1,0 +1,50 @@
+{
+  "GET /api2/json/cluster/resources": {
+    "data": [
+      {
+        "type": "node",
+        "node": "pve-01",
+        "status": "online",
+        "cpu": 0.25,
+        "maxcpu": 8,
+        "mem": 17179869184,
+        "maxmem": 68719476736
+      },
+      {
+        "type": "qemu",
+        "node": "pve-01",
+        "status": "running",
+        "template": 0
+      },
+      {
+        "type": "qemu",
+        "node": "pve-01",
+        "status": "stopped",
+        "template": 0
+      },
+      {
+        "type": "qemu",
+        "node": "pve-01",
+        "status": "stopped",
+        "template": 1
+      },
+      {
+        "type": "lxc",
+        "node": "pve-01",
+        "status": "running",
+        "template": 0
+      },
+      {
+        "type": "lxc",
+        "node": "pve-01",
+        "status": "running",
+        "template": 0
+      },
+      {
+        "type": "storage",
+        "node": "pve-01",
+        "status": "available"
+      }
+    ]
+  }
+}

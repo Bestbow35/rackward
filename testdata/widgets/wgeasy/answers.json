@@ -1,0 +1,16 @@
+{
+  "GET /api/client": [
+    {
+      "enabled": true,
+      "latestHandshakeAt": "2026-12-09T11:59:30Z"
+    },
+    {
+      "enabled": true,
+      "latestHandshakeAt": "2026-12-09T09:00:00Z"
+    },
+    {
+      "enabled": false,
+      "latestHandshakeAt": null
+    }
+  ]
+}

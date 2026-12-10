@@ -1,7 +1,7 @@
 // The start page, the pages pinned to the sidebar and their order (decision
 // 0044). Saved on the server, so every browser and phone gets the same.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, HttpError, type UISettings } from "./api";
+import { api, HttpError, type InternetService, type UISettings } from "./api";
 import { defaultNav, pageInfo, type NavPage } from "./pages";
 import { insertTab, knownTabs, placeTab, usualOrder } from "./sidebar";
 
@@ -21,6 +21,13 @@ export interface UI {
   /** Back to the usual order, keeping the same tabs. */
   sortTabs: () => void;
   resetPinned: () => void;
+  /** Home cards show the app's own icon before the bundled one (M32). */
+  ownIconFirst: boolean;
+  setOwnIconFirst: (on: boolean) => void;
+  /** Home widgets that call internet services are allowed (M34). */
+  internetWidgets: boolean;
+  internetServices: InternetService[];
+  setInternetWidgets: (on: boolean) => void;
 }
 
 const Context = createContext<UI | null>(null);
@@ -97,6 +104,11 @@ export function UIProvider({ initial, onLoggedOut, children }: {
       },
       sortTabs: () => change({ nav: usualOrder(now()) }),
       resetPinned: () => change({ nav: null }),
+      ownIconFirst: !!settings.own_icon_first,
+      setOwnIconFirst: (on) => change({ own_icon_first: on }),
+      internetWidgets: !!settings.internet_widgets,
+      internetServices: settings.internet_services ?? [],
+      setInternetWidgets: (on) => change({ internet_widgets: on }),
     };
   }, [settings, error, change]);
   return <Context.Provider value={ui}>{children}</Context.Provider>;

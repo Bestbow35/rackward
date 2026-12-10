@@ -1,0 +1,13 @@
+{
+  "GET /etapi/metrics": {
+    "version": {
+      "app": "0.95.1"
+    },
+    "database": {
+      "activeNotes": 1540
+    },
+    "statistics": {
+      "databaseSizeBytes": 52428800
+    }
+  }
+}

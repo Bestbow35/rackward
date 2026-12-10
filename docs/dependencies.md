@@ -38,6 +38,7 @@ Optional CLI tools (Debian/Ubuntu): `sudo apt install sqlite3 snmp`.
 | `github.com/prometheus-community/pro-bing` | v0.9.1 | ICMP checks (M5) | **Used** (M5, v0.9.1 of 2026-06-29; pulls `golang.org/x/net` v0.62.0 of 2026-10-27). Tries unprivileged ICMP first, then a raw socket (`CAP_NET_RAW`); handle both in deploy. |
 | `golang.org/x/crypto` | v0.59.0 | bcrypt for the admin password (M3, decision 0009) | **Use** v0.58.0 (v0.59.0 was 10 days old). `bcrypt`, and since M26 `ssh` (restarting a listed unit, decision 0042). |
 | `golang.org/x/term` | v0.48.0 | No-echo password prompt in `rackward hash-password` | **Use** v0.47.0 (same reason). |
+| `github.com/modelcontextprotocol/go-sdk` | — | MCP server (M31) | **Not used** (decision 0071). A tools-only, read-only server over Streamable HTTP with JSON answers is one JSON-RPC handler: `internal/mcp` writes it by hand on the stdlib, so the package imports nothing that could write. |
 | `github.com/luthermonson/go-proxmox` | v0.10.0 | Proxmox client | **Don't start with it.** API is simple; call REST directly (plan §2). Revisit if auth/pagination gets painful. |
 | `github.com/unpoller/unifi/v5` | v5.31.0 | UniFi client | **Don't start with it.** Same reasoning; useful as a reference for endpoint shapes. |
 
@@ -50,6 +51,15 @@ CLI (`flag`), SSE (plain `http.Flusher`), embedding (`embed`).
 |---|---|---|---|
 | Ubiquiti public device catalog (`static.ui.com/fingerprint/ui/public.json`) | `8f35c6d9…` (M4, 2026-11-21) → 538 codes | UniFi model code → SKU + product name (decision 0003) | 701 devices / ~830 KB at survey. Reuse terms unstated → ship only a derived code→SKU table. |
 | NetBox `devicetype-library` | `87aa4703…` (2026-11-21, `CATALOG_REF` in the Makefile) → 14,701 types, 383 KB | Embedded port catalog (decision 0003) | **CC0.** 15,641 device types / 474 vendors / 15.8 MB raw YAML at survey. Use `device-types/` only; never ship `elevation-images/` (1.08 GB, vendor renders). |
+| homarr-labs `dashboard-icons` | `a3b1928c…` (2026-12-08, `ICONS_REF` in the Makefile) → 207 app icons, 3.3 MB | Bundled app icons on Home (M32, decision 0065) | **Apache-2.0** (notice in `THIRD_PARTY.md`). Only the apps Rackward recognises (`make icons`), never the whole set; never fetched at run time. |
+| gethomepage `homepage` | `v2.9.1` (`HOMEPAGE_REF`, `internal/widgets/common.go`) | The home widgets are ported from it (M32–M35, decision 0065) | **GPL-3.0.** Not a Go/npm dependency: its widget logic is rewritten in Go; each ported file says so in its header (`THIRD_PARTY.md`). |
+
+## Protocols written by hand
+
+| Protocol | Revision | Where | Notes |
+|---|---|---|---|
+| MCP (Model Context Protocol) | **2026-07-28** (current at build, 2026-12-09); also answers 2025-11-25, 2025-06-18, 2025-03-26 | `internal/mcp` (M31, decision 0071) | Streamable HTTP, JSON answers only. Modern: stateless, `_meta` version + capabilities, `MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` headers checked, `server/discover`, `resultType`, `ttlMs` + `cacheScope` on lists. Legacy: `initialize`, `ping`, no session ID. Re-check on the next spec release: <https://modelcontextprotocol.io/specification/versioning>. |
+| Prometheus text exposition | 0.0.4 | `internal/metrics` (M28, decision 0056) | |
 
 ## Web
 

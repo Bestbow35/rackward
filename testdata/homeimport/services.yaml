@@ -1,0 +1,36 @@
+# A synthetic Homepage services.yaml (invented names, 10.0.0.0/8 addresses).
+- Media:
+    - Sonarr:
+        icon: sonarr.png
+        href: http://10.0.0.20:8989
+        description: TV shows
+        widget:
+          type: sonarr
+          url: http://10.0.0.20:8989
+          key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+    - Jellyfin:
+        icon: mdi-television
+        href: https://media.example.invalid
+        container: jellyfin
+        widget:
+          type: jellyfin
+          url: http://10.0.0.21:8096
+          key: "{{HOMEPAGE_FILE_JELLYFIN_KEY}}"
+          enableBlocks: true
+- Infrastructure:
+    - Proxmox:
+        icon: proxmox.png
+        href: https://10.0.0.2:8006
+        widget:
+          type: proxmox
+          url: https://10.0.0.2:8006
+          username: api@pam!homepage
+          password: "{{HOMEPAGE_VAR_PVE_SECRET}}"
+    - Wiki:
+        href: http://10.0.0.30:3000
+        description: Notes
+    - Broken:
+        description: no address
+    - Lab:
+        - Printer:
+            href: http://10.0.0.40

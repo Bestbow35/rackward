@@ -1,0 +1,8 @@
+{
+  "GET /api/v4/users/12/associations_count": {
+    "groups_count": 3,
+    "projects_count": 14,
+    "issues_count": 27,
+    "merge_requests_count": 5
+  }
+}

@@ -2,7 +2,7 @@
 // Last-Event-ID, so the server replays events missed while disconnected.
 
 import { useEffect, useRef, useState } from "react";
-import type { ChecksInfo, CycleInfo, EventDTO, LogEntryDTO } from "./api";
+import type { ChecksInfo, CycleInfo, EventDTO, LogEntryDTO, WidgetValues } from "./api";
 import { noticeBuild } from "./build";
 
 export type StreamState = "connecting" | "live" | "reconnecting";
@@ -15,6 +15,7 @@ export function useStream(handlers: {
   onMedia?: () => void; // a media round finished (M6b)
   onHome?: () => void; // the start page changed (M10)
   onUpdates?: () => void; // online version lookups finished (M19)
+  onWidgets?: (w: WidgetValues[]) => void; // home widgets read anew (M32)
   onLogs?: (entries: LogEntryDTO[], more: number) => void; // new log entries (decision 0021)
   onError: () => void;
 }) {
@@ -58,6 +59,13 @@ export function useStream(handlers: {
     es.addEventListener("media", () => ref.current.onMedia?.());
     es.addEventListener("home", () => ref.current.onHome?.());
     es.addEventListener("updates", () => ref.current.onUpdates?.());
+    es.addEventListener("widgets", (m) => {
+      try {
+        ref.current.onWidgets?.(JSON.parse((m as MessageEvent<string>).data) as WidgetValues[]);
+      } catch {
+        /* a bad message: the next reload shows the values */
+      }
+    });
     es.addEventListener("logs", (m) => {
       try {
         const d = JSON.parse((m as MessageEvent<string>).data) as { entries: LogEntryDTO[]; more: number };

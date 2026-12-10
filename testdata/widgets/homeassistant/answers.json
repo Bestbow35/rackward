@@ -1,0 +1,19 @@
+{
+  "GET /api/states/sensor.outside_temperature": {
+    "entity_id": "sensor.outside_temperature",
+    "state": "4.5",
+    "attributes": {
+      "friendly_name": "Outside",
+      "unit_of_measurement": "°C"
+    }
+  },
+  "GET /api/states/sensor.grid_power": {
+    "entity_id": "sensor.grid_power",
+    "state": "830",
+    "attributes": {
+      "friendly_name": "Grid power",
+      "unit_of_measurement": "W"
+    }
+  },
+  "POST /api/template": "text:2 / 3"
+}

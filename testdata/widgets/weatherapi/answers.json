@@ -1,0 +1,6 @@
+{
+  "GET /v1/current.json": {
+    "location": {"name": "Testville"},
+    "current": {"temp_c": 5.0, "temp_f": 41.0, "is_day": 0, "condition": {"text": "Partly cloudy", "code": 1003}, "wind_kph": 9.4, "humidity": 76}
+  }
+}

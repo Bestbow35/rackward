@@ -189,6 +189,11 @@ type DeviceDetail struct {
 	Events     []EventDTO     `json:"events"`
 	// Services on this device and, for a host, on its guests (M5).
 	Services []ServiceDTO `json:"services"`
+	// ChecksOff: services.checks is false in the config (M30).
+	ChecksOff bool `json:"checks_off,omitempty"`
+	// Place is where the device is: its rack and units, its floor (M31: the
+	// MCP device tool; the same lookup as the inventory export).
+	Place *DevicePlace `json:"place,omitempty"`
 	// Health is the device's disks, pools, storage and backups (M7), worst first.
 	Health      []HealthDTO  `json:"health"`
 	HealthBadge *HealthBadge `json:"health_badge,omitempty"`
@@ -197,6 +202,12 @@ type DeviceDetail struct {
 	// Wireless is the access point this device is on, or, for an access
 	// point, every device on it.
 	Wireless []WirelessDTO `json:"wireless"`
+}
+
+// DevicePlace is a device's rack (and units) and floor.
+type DevicePlace struct {
+	Rack  string `json:"rack,omitempty"`
+	Floor string `json:"floor,omitempty"`
 }
 
 // EventDTO is an event.
@@ -496,6 +507,14 @@ func (s *server) devices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cancel()
+	out := s.filterDevices(r, ix)
+	writeJSON(w, http.StatusOK, map[string]any{"devices": out})
+}
+
+// filterDevices is GET /api/devices' list: the query's filters (kind, q,
+// present, guests), sorted by name. The inventory export (M30) uses it too,
+// so an export holds what the list shows.
+func (s *server) filterDevices(r *http.Request, ix *index) []DeviceDTO {
 	q := r.URL.Query()
 	kinds := splitList(q.Get("kind"))
 	text := strings.ToLower(strings.TrimSpace(q.Get("q")))
@@ -518,7 +537,7 @@ func (s *server) devices(w http.ResponseWriter, r *http.Request) {
 		out = append(out, dto)
 	}
 	slices.SortFunc(out, func(a, b DeviceDTO) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
-	writeJSON(w, http.StatusOK, map[string]any{"devices": out})
+	return out
 }
 
 func matches(text string, d DeviceDTO) bool {
@@ -552,7 +571,13 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DeviceDetail{DeviceDTO: deviceDTO(d), Interfaces: []InterfaceDTO{}, Addresses: []AddressDTO{},
-		Links: []DeviceLink{}, Guests: []DeviceDTO{}, Events: []EventDTO{}, Services: []ServiceDTO{}, Health: []HealthDTO{}}
+		Links: []DeviceLink{}, Guests: []DeviceDTO{}, Events: []EventDTO{}, Services: []ServiceDTO{}, Health: []HealthDTO{},
+		ChecksOff: s.checksOff}
+	if places, err := s.exportPlaces(ctx); err != nil {
+		s.log.Warn("api: device place", "err", err)
+	} else if rk, fl := places.rack[d.ID], places.floor[d.ID]; rk != "" || fl != "" {
+		out.Place = &DevicePlace{Rack: rk, Floor: fl}
+	}
 	for i := range ix.st.Health {
 		if h := &ix.st.Health[i]; h.DeviceID == d.ID {
 			out.Health = append(out.Health, healthDTO(ix, h))

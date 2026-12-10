@@ -1,0 +1,82 @@
+{
+  "GET /api/4/quicklook": {
+    "cpu": 12.3,
+    "mem": 45.6,
+    "swap": 0.0,
+    "cpu_name": "Example CPU 8-Core",
+    "percpu": []
+  },
+  "GET /api/4/system": {
+    "hostname": "pve-01",
+    "linux_distro": "Debian 13",
+    "os_version": "6.12.0"
+  },
+  "GET /api/4/mem": {
+    "total": 68719476736,
+    "used": 30000000000,
+    "available": 38719476736
+  },
+  "GET /api/4/network": [
+    {
+      "interface_name": "eth0",
+      "key": "interface_name",
+      "bytes_recv": 1250000,
+      "bytes_sent": 250000,
+      "time_since_update": 2.0
+    }
+  ],
+  "GET /api/4/diskio": [
+    {
+      "disk_name": "sda",
+      "key": "disk_name",
+      "read_bytes": 4000000,
+      "write_bytes": 1000000,
+      "time_since_update": 2.0
+    }
+  ],
+  "GET /api/4/fs": [
+    {
+      "mnt_point": "/",
+      "key": "mnt_point",
+      "size": 100000000000,
+      "free": 40000000000,
+      "used": 60000000000
+    }
+  ],
+  "GET /api/4/sensors": [
+    {
+      "label": "Package id 0",
+      "key": "label",
+      "value": 48.0,
+      "unit": "C"
+    }
+  ],
+  "GET /api/4/gpu": [
+    {
+      "gpu_id": "nvidia0",
+      "key": "gpu_id",
+      "proc": 17.0,
+      "mem": 22.0,
+      "temperature": 51
+    }
+  ],
+  "GET /api/4/processlist": [
+    {
+      "name": "qemu",
+      "cpu_percent": 4.0
+    },
+    {
+      "name": "rackward",
+      "cpu_percent": 9.5
+    }
+  ],
+  "GET /api/4/containers": [
+    {
+      "name": "web",
+      "status": "running",
+      "cpu": {
+        "total": 1.5
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "GET /api/space/": [
+    {
+      "user_count": 2,
+      "recipe_count": 64
+    }
+  ],
+  "GET /api/keyword/": {
+    "count": 38,
+    "results": []
+  }
+}

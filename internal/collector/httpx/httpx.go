@@ -4,9 +4,11 @@
 package httpx
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,7 +18,9 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"os"
+	"path"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -36,8 +40,27 @@ type Options struct {
 
 	// AllowWrite lists "METHOD /path" pairs that may be sent although they are
 	// not GET/HEAD — e.g. a login POST, or a read-only monitor command. Every
-	// other non-GET request is refused before it leaves the process.
+	// other non-GET request is refused before it leaves the process. A "*" in
+	// an entry matches within one path segment (path.Match): for a read whose
+	// path holds a session ID, like "POST /t_*/downloadsV2/queryPackages".
 	AllowWrite []string
+	// AllowRPC lists "METHOD /path name" entries: a JSON-RPC request to that path
+	// passes only when every call in its body names an allowed method (RPC uses
+	// one path for reads and writes, so the path alone can't tell). The name is
+	// the call's "method"; a ubus "call" is named "call <object> <method>" from
+	// its params; a GraphQL body is "query" or "mutation"; a {"cmd": …} body is
+	// "cmd <name>" (see RPCNames). A body that is none of these is refused.
+	AllowRPC []string
+	// AllowBody lists "METHOD /path body" entries: a request to that path passes
+	// only when its body is exactly that body (an API that reads and writes on
+	// one path with a fixed read request, like "POST /plugins/httprpc/action.php mode=list").
+	AllowBody []string
+	// AllowForm lists "METHOD /path?query field1 field2…" entries: a request to
+	// that path with exactly that query passes only when its body is a form
+	// (application/x-www-form-urlencoded) with no field but the listed ones. For
+	// an API that names the call in the query and takes its session in a form,
+	// like UrBackup's "POST /x?a=status ses" (M34).
+	AllowForm []string
 
 	// Auth decorates every outgoing request (headers, basic auth). Optional.
 	Auth func(*http.Request)
@@ -45,6 +68,9 @@ type Options struct {
 	Digest *Credentials
 	// Cookies keeps a cookie jar (session logins).
 	Cookies bool
+	// Transport replaces the network under the read-only guard and the auth
+	// hooks (tests: a recording server). Nil = TCP with Insecure / CAFile.
+	Transport http.RoundTripper
 	// UnixSocket sends every request over this Unix socket instead of TCP
 	// (a local Docker socket: M14). The request URL's host is then ignored.
 	UnixSocket string
@@ -106,13 +132,16 @@ func New(o Options) (*http.Client, error) {
 	}
 
 	var rt http.RoundTripper = base
+	if o.Transport != nil {
+		rt = o.Transport
+	}
 	if o.Digest != nil {
 		rt = &digestTransport{next: rt, creds: *o.Digest}
 	}
 	if o.Auth != nil {
 		rt = authTransport{next: rt, decorate: o.Auth}
 	}
-	rt = guard{next: rt, allow: o.AllowWrite}
+	rt = guard{next: rt, allow: o.AllowWrite, rpc: o.AllowRPC, body: o.AllowBody, form: o.AllowForm}
 
 	c := &http.Client{
 		Transport: rt,
@@ -143,14 +172,246 @@ var ErrWriteRefused = errors.New("httpx: refusing non-read request (collectors a
 type guard struct {
 	next  http.RoundTripper
 	allow []string
+	rpc   []string
+	body  []string
+	form  []string
 }
 
+// maxRPCBody caps a JSON-RPC request body the guard reads to check it.
+const maxRPCBody = 1 << 20
+
 func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead &&
-		!slices.Contains(g.allow, r.Method+" "+r.URL.Path) {
-		return nil, fmt.Errorf("%w: %s %s", ErrWriteRefused, r.Method, r.URL.Path)
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || allowed(g.allow, r.Method+" "+r.URL.Path) {
+		return g.next.RoundTrip(r)
+	}
+	if r.URL.RawQuery != "" {
+		if fields, ok := g.formEntry(r.Method + " " + r.URL.Path + "?" + r.URL.RawQuery); ok {
+			if err := checkForm(r, fields); err != nil {
+				return nil, err
+			}
+			return g.next.RoundTrip(r)
+		}
+	}
+	prefix := r.Method + " " + r.URL.Path + " "
+	if slices.ContainsFunc(g.body, func(e string) bool { return strings.HasPrefix(e, prefix) }) {
+		if err := g.checkBody(r, prefix); err != nil {
+			return nil, err
+		}
+		return g.next.RoundTrip(r)
+	}
+	if err := g.checkRPC(r); err != nil {
+		return nil, err
 	}
 	return g.next.RoundTrip(r)
+}
+
+// allowed reports whether "METHOD /path" is in the list; an entry with a "*"
+// matches within one path segment.
+func allowed(list []string, req string) bool {
+	for _, e := range list {
+		if e == req {
+			return true
+		}
+		if strings.Contains(e, "*") {
+			if ok, err := path.Match(e, req); err == nil && ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// readBody reads a request body (up to maxRPCBody) and puts it back.
+func readBody(r *http.Request) ([]byte, bool) {
+	if r.Body == nil || r.Body == http.NoBody {
+		return nil, false
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxRPCBody+1))
+	_ = r.Body.Close()
+	if err != nil || len(body) > maxRPCBody {
+		return nil, false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	r.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
+	return body, true
+}
+
+// formEntry finds the AllowForm entry for "METHOD /path?query" and its fields.
+func (g guard) formEntry(req string) ([]string, bool) {
+	for _, e := range g.form {
+		parts := strings.Fields(e)
+		if len(parts) >= 2 && parts[0]+" "+parts[1] == req {
+			return parts[2:], true
+		}
+	}
+	return nil, false
+}
+
+// checkForm lets a request through when its body is a form with only the
+// allowed fields.
+func checkForm(r *http.Request, fields []string) error {
+	refuse := fmt.Errorf("%w: %s %s (not the allowed form)", ErrWriteRefused, r.Method, r.URL.Path)
+	body, ok := readBody(r)
+	if !ok {
+		body = nil
+	}
+	vals, err := url.ParseQuery(string(body))
+	if err != nil {
+		return refuse
+	}
+	for k := range vals {
+		if !slices.Contains(fields, k) {
+			return fmt.Errorf("%w: field %q isn't allowed", refuse, k)
+		}
+	}
+	return nil
+}
+
+// checkBody lets a request through when its body is exactly an AllowBody one.
+func (g guard) checkBody(r *http.Request, prefix string) error {
+	refuse := fmt.Errorf("%w: %s %s (not the allowed read request)", ErrWriteRefused, r.Method, r.URL.Path)
+	body, ok := readBody(r)
+	if !ok || !slices.Contains(g.body, prefix+string(body)) {
+		return refuse
+	}
+	return nil
+}
+
+// checkRPC lets a JSON-RPC request through when its path has AllowRPC
+// entries and every call in its body is one of them.
+func (g guard) checkRPC(r *http.Request) error {
+	refuse := fmt.Errorf("%w: %s %s", ErrWriteRefused, r.Method, r.URL.Path)
+	prefix := r.Method + " " + r.URL.Path + " "
+	if !slices.ContainsFunc(g.rpc, func(e string) bool { return strings.HasPrefix(e, prefix) }) {
+		return refuse
+	}
+	body, ok := readBody(r)
+	if !ok {
+		return refuse
+	}
+	names, err := RPCNames(body)
+	if err != nil || len(names) == 0 {
+		return fmt.Errorf("%w (not a JSON-RPC request)", refuse)
+	}
+	for _, n := range names {
+		if !slices.Contains(g.rpc, prefix+n) {
+			return fmt.Errorf("%w: JSON-RPC method %q isn't a read", refuse, n)
+		}
+	}
+	return nil
+}
+
+// RPCNames lists the call names in a JSON-RPC body (one call or a batch).
+// A ubus call ({"method":"call","params":[session, object, method, args]})
+// is named "call <object> <method>", because "call" alone could be anything.
+// A GraphQL request ({"query": "…"}) is named "query" when every operation in
+// it is a query, else "mutation". A command body ({"cmd": "status"}, xTeVe) is
+// named "cmd <name>"; an openmediavault call ({"service": "smart", "method":
+// "getListBg"}) "<service>.<method>".
+func RPCNames(body []byte) ([]string, error) {
+	type call struct {
+		Method string            `json:"method"`
+		Params []json.RawMessage `json:"params"`
+	}
+	var calls []call
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) > 0 && trimmed[0] == '[' {
+		if err := json.Unmarshal(trimmed, &calls); err != nil {
+			return nil, err
+		}
+	} else {
+		var one struct {
+			Method  string          `json:"method"`
+			Service string          `json:"service"`
+			Params  json.RawMessage `json:"params"`
+			Query   *string         `json:"query"`
+			Cmd     *string         `json:"cmd"`
+		}
+		if err := json.Unmarshal(trimmed, &one); err != nil {
+			return nil, err
+		}
+		switch {
+		case one.Method == "" && one.Query != nil:
+			return []string{graphQLKind(*one.Query)}, nil
+		case one.Method == "" && one.Cmd != nil && *one.Cmd != "":
+			return []string{"cmd " + *one.Cmd}, nil
+		}
+		if one.Service != "" && one.Method != "" {
+			// openmediavault: {"service": "Smart", "method": "getListBg"}.
+			return []string{one.Service + "." + one.Method}, nil
+		}
+		c := call{Method: one.Method}
+		if len(one.Params) > 0 && one.Params[0] == '[' {
+			_ = json.Unmarshal(one.Params, &c.Params)
+		}
+		calls = []call{c}
+	}
+	var out []string
+	for _, c := range calls {
+		if c.Method == "" {
+			return nil, errors.New("a call without a method")
+		}
+		name := c.Method
+		if c.Method == "call" {
+			var obj, m string
+			if len(c.Params) < 3 || json.Unmarshal(c.Params[1], &obj) != nil || json.Unmarshal(c.Params[2], &m) != nil {
+				return nil, errors.New("a ubus call without an object and method")
+			}
+			name = "call " + obj + " " + m
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}
+
+// graphQLKind is "query" when a GraphQL document holds only queries (and
+// fragments), else "mutation": any "mutation" or "subscription" keyword
+// outside braces, strings and comments counts.
+func graphQLKind(doc string) string {
+	if strings.Contains(doc, `"""`) {
+		return "mutation" // block strings: not worth parsing for a read
+	}
+	depth := 0
+	word := strings.Builder{}
+	flush := func() bool {
+		w := word.String()
+		word.Reset()
+		return depth == 0 && (w == "mutation" || w == "subscription")
+	}
+	for i := 0; i < len(doc); i++ {
+		ch := doc[i]
+		switch {
+		case ch == '#':
+			for i < len(doc) && doc[i] != '\n' {
+				i++
+			}
+		case ch == '"':
+			if flush() {
+				return "mutation"
+			}
+			for i++; i < len(doc) && doc[i] != '"'; i++ {
+				if doc[i] == '\\' {
+					i++
+				}
+			}
+		case ch == '_' || ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9':
+			word.WriteByte(ch)
+		default:
+			if flush() {
+				return "mutation"
+			}
+			switch ch {
+			case '{':
+				depth++
+			case '}':
+				depth--
+			}
+		}
+	}
+	if flush() {
+		return "mutation"
+	}
+	return "query"
 }
 
 type authTransport struct {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -109,6 +110,42 @@ func TestHomeTiles(t *testing.T) {
 	}
 	if x := got["service:7"]; x.Position != 3 || x.Hidden != nil {
 		t.Errorf("service:7 %+v", x)
+	}
+	// A card's width (decision 0073): 0–4 columns, 1 stored as 0, kept by an order.
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Name: "Dashboards", Span: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "link:2", Name: "Two", URL: "http://10.0.0.9", Manual: true, Span: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []int{-1, 5} {
+		if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Span: bad}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("span %d: %v", bad, err)
+		}
+	}
+	// A card's colour (decision 0074): #rrggbb, lower case; no colour, no style.
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Name: "Dashboards", Span: 3, Color: "#AABBCC", ColorStyle: "solid"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "link:2", Name: "Two", URL: "http://10.0.0.9", Manual: true, ColorStyle: "solid"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []HomeTile{{Key: "service:1", Color: "blue"}, {Key: "service:1", Color: "#abc"}, {Key: "service:1", Color: "#aabbcc", ColorStyle: "neon"}} {
+		if err := s.SetHomeTile(ctx, bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("colour %+v: %v", bad, err)
+		}
+	}
+	if err := s.SetHomeOrder(ctx, []string{"service:1", "link:2"}); err != nil {
+		t.Fatal(err)
+	}
+	tiles, _ = s.HomeTiles(ctx)
+	for _, x := range tiles {
+		if want := map[string]int{"service:1": 3}[x.Key]; x.Span != want {
+			t.Errorf("%s span %d, want %d", x.Key, x.Span, want)
+		}
+		if want := map[string]string{"service:1": "#aabbcc solid"}[x.Key]; strings.TrimSpace(x.Color+" "+x.ColorStyle) != want {
+			t.Errorf("%s colour %q %q, want %q", x.Key, x.Color, x.ColorStyle, want)
+		}
 	}
 	if err := s.DeleteHomeTile(ctx, "link:1"); err != nil {
 		t.Fatal(err)

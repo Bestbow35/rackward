@@ -1,0 +1,35 @@
+[
+  {
+    "key": "load",
+    "label": "Load",
+    "format": "number",
+    "value": 0.42
+  },
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 345600
+  },
+  {
+    "key": "alerts",
+    "label": "Alerts",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "pools",
+    "label": "Pools",
+    "format": "list",
+    "value": [
+      {
+        "title": "tank",
+        "sub": "healthy"
+      },
+      {
+        "title": "fast",
+        "sub": "DEGRADED"
+      }
+    ]
+  }
+]

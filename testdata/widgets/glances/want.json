@@ -1,0 +1,130 @@
+[
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 12.3
+  },
+  {
+    "key": "mem",
+    "label": "Memory",
+    "format": "percent",
+    "value": 45.6
+  },
+  {
+    "key": "swap",
+    "label": "Swap",
+    "format": "percent",
+    "value": 0
+  },
+  {
+    "key": "cpu_name",
+    "label": "CPU model",
+    "format": "text",
+    "value": "Example CPU 8-Core"
+  },
+  {
+    "key": "hostname",
+    "label": "Host",
+    "format": "text",
+    "value": "pve-01"
+  },
+  {
+    "key": "os",
+    "label": "OS",
+    "format": "text",
+    "value": "Debian 13 · 6.12.0"
+  },
+  {
+    "key": "mem_used",
+    "label": "Memory used",
+    "format": "bytes",
+    "value": 30000000000
+  },
+  {
+    "key": "mem_total",
+    "label": "Memory",
+    "format": "bytes",
+    "value": 68719476736
+  },
+  {
+    "key": "net_rx",
+    "label": "Received",
+    "format": "bitrate",
+    "value": 5000000
+  },
+  {
+    "key": "net_tx",
+    "label": "Sent",
+    "format": "bitrate",
+    "value": 1000000
+  },
+  {
+    "key": "disk_read",
+    "label": "Read",
+    "format": "byterate",
+    "value": 2000000
+  },
+  {
+    "key": "disk_write",
+    "label": "Write",
+    "format": "byterate",
+    "value": 500000
+  },
+  {
+    "key": "fs_used",
+    "label": "Disk used",
+    "format": "percent",
+    "value": 60
+  },
+  {
+    "key": "fs_free",
+    "label": "Disk free",
+    "format": "bytes",
+    "value": 40000000000
+  },
+  {
+    "key": "temp",
+    "label": "Temperature",
+    "format": "temperature",
+    "value": 48
+  },
+  {
+    "key": "gpu_proc",
+    "label": "GPU",
+    "format": "percent",
+    "value": 17
+  },
+  {
+    "key": "gpu_mem",
+    "label": "GPU memory",
+    "format": "percent",
+    "value": 22
+  },
+  {
+    "key": "processes",
+    "label": "Top processes",
+    "format": "list",
+    "value": [
+      {
+        "title": "rackward",
+        "sub": "9.5 % CPU"
+      },
+      {
+        "title": "qemu",
+        "sub": "4.0 % CPU"
+      }
+    ]
+  },
+  {
+    "key": "containers",
+    "label": "Containers",
+    "format": "list",
+    "value": [
+      {
+        "title": "web",
+        "sub": "running · 1.5 % CPU"
+      }
+    ]
+  }
+]

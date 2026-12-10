@@ -1,0 +1,26 @@
+[
+  {
+    "key": "yieldDay",
+    "label": "Today (Wh)",
+    "format": "number",
+    "value": 2311
+  },
+  {
+    "key": "relativePower",
+    "label": "Of limit",
+    "format": "percent",
+    "value": 44
+  },
+  {
+    "key": "absolutePower",
+    "label": "Power (W)",
+    "format": "number",
+    "value": 612
+  },
+  {
+    "key": "limit",
+    "label": "Limit (W)",
+    "format": "number",
+    "value": 1400
+  }
+]

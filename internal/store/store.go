@@ -192,6 +192,28 @@ func SchemaOf(ctx context.Context, path string) (int64, error) {
 	return v.Int64, nil
 }
 
+// UISettingOf reads one UI setting from a database file without migrating
+// it (check-config, M34). "" for a new file, an old schema or an unset key.
+func UISettingOf(ctx context.Context, path, key string) (string, error) {
+	if _, err := os.Stat(path); err != nil {
+		return "", err
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = db.Close() }()
+	var v string
+	err = db.QueryRowContext(ctx, `SELECT value FROM ui_setting WHERE key = ?`, key).Scan(&v)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", nil
+	case err != nil && strings.Contains(err.Error(), "no such table"):
+		return "", nil
+	}
+	return v, err
+}
+
 // LatestSchema is the newest schema version this binary knows.
 func LatestSchema() int64 {
 	var newest int64

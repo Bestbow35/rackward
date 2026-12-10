@@ -1,0 +1,8 @@
+{
+  "GET /stats/getViewsByLibraryType": {
+    "Audio": 120,
+    "Movie": 45,
+    "Series": 210,
+    "Other": 3
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "POST /json web.update_ui": {
+    "result": {
+      "connected": true,
+      "torrents": {
+        "aa11": {
+          "queue": 0,
+          "name": "debian-13.0.0-amd64-netinst.iso",
+          "total_wanted": 700000000,
+          "state": "Downloading",
+          "progress": 42.5,
+          "download_payload_rate": 2500000,
+          "upload_payload_rate": 12000,
+          "total_remaining": 402500000,
+          "eta": 161
+        },
+        "bb22": {
+          "queue": -1,
+          "name": "ubuntu-24.04-desktop-amd64.iso",
+          "total_wanted": 6000000000,
+          "state": "Seeding",
+          "progress": 100,
+          "download_payload_rate": 0,
+          "upload_payload_rate": 150000,
+          "total_remaining": 0,
+          "eta": 0
+        },
+        "cc33": {
+          "queue": 1,
+          "name": "fedora-workstation-42.iso",
+          "total_wanted": 2200000000,
+          "state": "Queued",
+          "progress": 0,
+          "download_payload_rate": 0,
+          "upload_payload_rate": 0,
+          "total_remaining": 2200000000,
+          "eta": 0
+        }
+      }
+    },
+    "error": null,
+    "id": 1
+  }
+}

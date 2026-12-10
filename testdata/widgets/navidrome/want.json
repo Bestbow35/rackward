@@ -1,0 +1,19 @@
+[
+  {
+    "key": "playing",
+    "label": "Playing",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "nowplaying",
+    "label": "Now playing",
+    "format": "list",
+    "value": [
+      {
+        "title": "The Examples - Blue Hour",
+        "sub": "Night Drive · listener"
+      }
+    ]
+  }
+]

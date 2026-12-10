@@ -1,0 +1,30 @@
+{
+  "GET /api/v1/test-key/?cmd=shows.stats": {
+    "result": "success",
+    "message": "",
+    "data": {
+      "ep_snatched": 4,
+      "shows_active": 37,
+      "shows_total": 40
+    }
+  },
+  "GET /api/v1/test-key/?cmd=future": {
+    "result": "success",
+    "message": "",
+    "data": {
+      "later": [
+        {},
+        {},
+        {}
+      ],
+      "missed": [
+        {}
+      ],
+      "soon": [
+        {},
+        {}
+      ],
+      "today": []
+    }
+  }
+}

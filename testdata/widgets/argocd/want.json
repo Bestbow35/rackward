@@ -1,0 +1,56 @@
+[
+  {
+    "key": "apps",
+    "label": "Apps",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "synced",
+    "label": "Synced",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "outOfSync",
+    "label": "Out of sync",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "healthy",
+    "label": "Healthy",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "progressing",
+    "label": "Progressing",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "degraded",
+    "label": "Degraded",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "suspended",
+    "label": "Suspended",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "missing",
+    "label": "Missing",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "unknown",
+    "label": "Unknown",
+    "format": "number",
+    "value": 0
+  }
+]

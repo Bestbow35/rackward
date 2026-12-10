@@ -1,0 +1,14 @@
+[
+  {
+    "key": "configured",
+    "label": "Configured",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "errored",
+    "label": "Errored",
+    "format": "number",
+    "value": 1
+  }
+]

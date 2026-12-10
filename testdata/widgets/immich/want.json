@@ -1,0 +1,26 @@
+[
+  {
+    "key": "users",
+    "label": "Users",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "photos",
+    "label": "Photos",
+    "format": "number",
+    "value": 15321
+  },
+  {
+    "key": "videos",
+    "label": "Videos",
+    "format": "number",
+    "value": 842
+  },
+  {
+    "key": "storage",
+    "label": "Storage",
+    "format": "bytes",
+    "value": 412345678901
+  }
+]

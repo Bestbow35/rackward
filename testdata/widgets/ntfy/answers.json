@@ -1,0 +1,3 @@
+{
+  "GET /lab-alerts/json": "text:{\"id\":\"a1\",\"time\":1765270000,\"event\":\"message\",\"topic\":\"lab-alerts\",\"title\":\"Disk\",\"message\":\"pool-a at 80 %\",\"priority\":4,\"tags\":[\"warning\",\"disk\"]}\n{\"id\":\"a2\",\"time\":1765275000,\"event\":\"message\",\"topic\":\"lab-alerts\",\"title\":\"Backup\",\"message\":\"done\",\"priority\":2}\n"
+}

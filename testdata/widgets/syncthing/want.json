@@ -1,0 +1,26 @@
+[
+  {
+    "key": "connected",
+    "label": "Connected",
+    "format": "text",
+    "value": "2 / 3"
+  },
+  {
+    "key": "synced",
+    "label": "Synced",
+    "format": "percent",
+    "value": 99.5
+  },
+  {
+    "key": "errors",
+    "label": "Errors",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "storage",
+    "label": "Storage",
+    "format": "bytes",
+    "value": 214748364800
+  }
+]

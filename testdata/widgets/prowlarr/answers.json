@@ -1,0 +1,18 @@
+{
+  "GET /api/v1/indexerstats": {
+    "indexers": [
+      {
+        "numberOfGrabs": 10,
+        "numberOfQueries": 200,
+        "numberOfFailedGrabs": 1,
+        "numberOfFailedQueries": 4
+      },
+      {
+        "numberOfGrabs": 5,
+        "numberOfQueries": 90,
+        "numberOfFailedGrabs": 0,
+        "numberOfFailedQueries": 2
+      }
+    ]
+  }
+}

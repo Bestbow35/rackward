@@ -1,0 +1,38 @@
+[
+  {
+    "key": "platforms",
+    "label": "Platforms",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "totalRoms",
+    "label": "Games",
+    "format": "number",
+    "value": 860
+  },
+  {
+    "key": "saves",
+    "label": "Saves",
+    "format": "number",
+    "value": 44
+  },
+  {
+    "key": "states",
+    "label": "States",
+    "format": "number",
+    "value": 19
+  },
+  {
+    "key": "screenshots",
+    "label": "Screenshots",
+    "format": "number",
+    "value": 120
+  },
+  {
+    "key": "totalfilesize",
+    "label": "Total size",
+    "format": "bytes",
+    "value": 250000000000
+  }
+]

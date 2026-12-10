@@ -290,6 +290,22 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <ActionsCard subject="rackward" refresh={a.latest?.version} />
 
             <section className="card ab-card">
+              <h3>Built with</h3>
+              <p className="small">
+                Home's widgets are ported from{" "}
+                <a href="https://github.com/gethomepage/homepage" target="_blank" rel="noreferrer">
+                  Homepage
+                </a>{" "}
+                (GPL-3.0), rewritten in Go to only read. Its app icons come from{" "}
+                <a href="https://github.com/homarr-labs/dashboard-icons" target="_blank" rel="noreferrer">
+                  dashboard-icons
+                </a>{" "}
+                (Apache-2.0); the logos belong to their owners. Port layouts come from the NetBox devicetype-library (CC0).
+                Every license is in THIRD_PARTY_NOTICES.txt, or run <code>rackward licenses</code>.
+              </p>
+            </section>
+
+            <section className="card ab-card">
               <h3>Release notes</h3>
               {released.length > 0 && <Sections sections={released} />}
               {unreleased && released.length === 0 && (

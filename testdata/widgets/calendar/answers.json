@@ -1,0 +1,48 @@
+{
+  "GET /api/v3/calendar?includeSeries=true&includeEpisodeFile=false&includeEpisodeImages=false&end=2027-01-23T00%3A00%3A00Z&start=2026-12-01T00%3A00%3A00Z": [
+    {
+      "title": "Pilot",
+      "seasonNumber": 1,
+      "episodeNumber": 1,
+      "airDateUtc": "2026-12-03T01:00:00Z",
+      "hasFile": true,
+      "series": {
+        "title": "Fixture Show",
+        "titleSlug": "fixture-show"
+      }
+    },
+    {
+      "title": "Next",
+      "seasonNumber": 1,
+      "episodeNumber": 2,
+      "airDateUtc": "2026-12-10T01:00:00Z",
+      "hasFile": false,
+      "series": {
+        "title": "Fixture Show",
+        "titleSlug": "fixture-show"
+      }
+    }
+  ],
+  "GET /api/v3/calendar": [
+    {
+      "title": "Fixture Film",
+      "titleSlug": "fixture-film-2026",
+      "hasFile": false,
+      "inCinemas": "2026-12-18T00:00:00Z",
+      "digitalRelease": "2027-01-20T00:00:00Z"
+    }
+  ],
+  "GET /api/v1/calendar": [
+    {
+      "title": "Album Two",
+      "releaseDate": "2026-12-12T00:00:00Z",
+      "artist": {
+        "artistName": "Band A"
+      },
+      "statistics": {
+        "trackFileCount": 0
+      }
+    }
+  ],
+  "GET /team.ics": "text:BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//fixture//EN\r\nBEGIN:VEVENT\r\nUID:standup\r\nSUMMARY:Lab stand-up\r\nDTSTART;TZID=Europe/Berlin:20261201T093000\r\nRRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=8\r\nEXDATE;TZID=Europe/Berlin:20261210T093000\r\nLOCATION:Basement\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:standup\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261215T093000\r\nSUMMARY:Lab stand-up (moved)\r\nDTSTART;TZID=Europe/Berlin:20261216T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:holiday\r\nSUMMARY:Office closed\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261227\r\nBEGIN:VALARM\r\nSUMMARY:ignored\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:gone\r\nSUMMARY:Cancelled thing\r\nDTSTART:20261211T120000Z\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Long ago\r\nDTSTART:20250101T120000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:patch\r\nSUMMARY:Patch day\r\nDTSTART:20260310T180000Z\r\nRRULE:FREQ=MONTHLY;BYDAY=2TU\r\nURL:https://wiki.home.example/patch\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+}

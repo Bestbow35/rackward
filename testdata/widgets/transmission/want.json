@@ -1,0 +1,38 @@
+[
+  {
+    "key": "leech",
+    "label": "Leech",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "download",
+    "label": "Download",
+    "format": "bitrate",
+    "value": 20000000
+  },
+  {
+    "key": "seed",
+    "label": "Seed",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "upload",
+    "label": "Upload",
+    "format": "bitrate",
+    "value": 1296000
+  },
+  {
+    "key": "leechProgress",
+    "label": "Downloading",
+    "format": "list",
+    "value": [
+      {
+        "title": "debian-13.0.0-amd64-netinst.iso",
+        "sub": "downloading · 2m 41s left",
+        "progress": 42.5
+      }
+    ]
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 3.5999999999999943
+  },
+  {
+    "key": "memory",
+    "label": "Memory",
+    "format": "text",
+    "value": "412M"
+  },
+  {
+    "key": "wanUpload",
+    "label": "WAN up",
+    "format": "bytes",
+    "value": 123456789
+  },
+  {
+    "key": "wanDownload",
+    "label": "WAN down",
+    "format": "bytes",
+    "value": 987654321
+  }
+]

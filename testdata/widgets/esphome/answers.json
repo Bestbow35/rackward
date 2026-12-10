@@ -1,0 +1,8 @@
+{
+  "GET /ping": {
+    "sensor-kitchen.yaml": true,
+    "plug-01.yaml": true,
+    "shed.yaml": false,
+    "new.yaml": null
+  }
+}

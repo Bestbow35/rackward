@@ -1,0 +1,26 @@
+[
+  {
+    "key": "speed",
+    "label": "Speed",
+    "format": "bitrate",
+    "value": 8388608
+  },
+  {
+    "key": "active",
+    "label": "Active",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "queue",
+    "label": "Queue",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "number",
+    "value": 9
+  }
+]

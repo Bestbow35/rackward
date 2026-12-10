@@ -1,0 +1,35 @@
+[
+  {
+    "key": "cameras",
+    "label": "Cameras",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 360000
+  },
+  {
+    "key": "version",
+    "label": "Version",
+    "format": "text",
+    "value": "0.16.1"
+  },
+  {
+    "key": "events",
+    "label": "Recent events",
+    "format": "list",
+    "value": [
+      {
+        "title": "front (person 82 %)",
+        "sub": "2026-12-09 09:53 UTC"
+      },
+      {
+        "title": "yard (cat 71 %)",
+        "sub": "2026-12-09 08:30 UTC"
+      }
+    ]
+  }
+]

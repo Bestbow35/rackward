@@ -1,0 +1,55 @@
+{
+  "POST /x?a=salt": {
+    "salt": "s4lt",
+    "rnd": "r4nd",
+    "pbkdf2_rounds": 1000,
+    "ses": "ses1"
+  },
+  "POST /x?a=login": {
+    "success": true
+  },
+  "POST /x?a=status": {
+    "status": [
+      {
+        "name": "pc-01",
+        "lastbackup": 1796800000,
+        "lastbackup_image": 1796800000,
+        "file_ok": true,
+        "image_ok": true,
+        "delete_pending": ""
+      },
+      {
+        "name": "pc-02",
+        "lastbackup": 1796800000,
+        "image_disabled": true,
+        "file_ok": false,
+        "delete_pending": ""
+      },
+      {
+        "name": "pc-03",
+        "lastbackup": 1790000000,
+        "lastbackup_image": 1790000000,
+        "file_ok": true,
+        "image_ok": true,
+        "delete_pending": ""
+      },
+      {
+        "name": "old",
+        "lastbackup": 0,
+        "delete_pending": "1"
+      }
+    ]
+  },
+  "POST /x?a=usage": {
+    "usage": [
+      {
+        "name": "pc-01",
+        "used": 250000000000.0
+      },
+      {
+        "name": "pc-02",
+        "used": 50000000000.0
+      }
+    ]
+  }
+}

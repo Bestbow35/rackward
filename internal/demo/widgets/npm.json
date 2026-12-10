@@ -1,0 +1,20 @@
+{
+  "POST /api/tokens": {
+    "token": "TOKEN-TEST",
+    "expires": "2030-01-01T00:00:00Z"
+  },
+  "GET /api/nginx/proxy-hosts": [
+    {
+      "id": 1,
+      "enabled": 1
+    },
+    {
+      "id": 2,
+      "enabled": 1
+    },
+    {
+      "id": 3,
+      "enabled": 0
+    }
+  ]
+}

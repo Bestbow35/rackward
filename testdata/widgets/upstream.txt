@@ -1,0 +1,195 @@
+# The widgets of gethomepage/homepage v2.9.1 (HOMEPAGE_REF, src/widgets/*) and the milestone each is
+# ported in (decision 0065). TestUpstreamIsPorted fails for a widget due by now that isn't in the catalog
+# and isn't left out with a reason.
+#   <widget> <milestone>
+#   <widget> status <what does its job>      (not a service widget: a card's status line)
+#   <widget> left-out <reason>
+
+adguard M32
+apcups M34
+arcane M34
+argocd M35
+atsumeru M33
+audiobookshelf M33
+authentik M34
+autobrr M33
+azuredevops M35
+backrest M34
+bazarr M33
+beszel M34
+booklore M33
+bookorbit M33
+caddy M32
+calendar M35
+calibreweb M33
+changedetectionio M35
+channelsdvrserver M33
+checkmk M34
+cloudflared M32
+coinmarketcap M35
+crowdsec M34
+customapi M32
+deluge M33
+develancacheui M33
+diskstation M32
+dispatcharr M33
+dockhand M34
+downloadstation M33
+duplicati M34
+emby M33
+esphome M34
+evcc M34
+feed M35
+filebrowser M35
+fileflows M32
+firefly M35
+flood M33
+freshrss M35
+frigate M34
+fritzbox M34
+gamedig M35
+gatus M34
+ghostfolio M35
+gitea M35
+gitlab M35
+glances M34
+gluetun M34
+gotify M35
+grafana M34
+hdhomerun M33
+headscale M34
+healthchecks M34
+homeassistant M34
+homebox M35
+homebridge M34
+iframe M35
+immich M35
+jackett M33
+jdownloader M33
+jellyfin M33
+jellystat M33
+karakeep M35
+kavita M33
+komga M33
+komodo M34
+kopia M34
+lidarr M33
+linkwarden M35
+lubelogger M35
+mailcow M34
+maintainerr M33
+mastodon M35
+mealie M35
+medusa M33
+mikrotik M32
+minecraft M35
+miniflux M35
+mjpeg M35
+moonraker M34
+mylar M33
+myspeed M34
+navidrome M33
+netalertx M34
+netbird M34
+netdata M34
+nextcloud M35
+nextdns M34
+npm M32
+ntfy M35
+nzbget M33
+octoprint M34
+omada M34
+ombi M33
+opendtu M34
+openmediavault M34
+openwrt M32
+opnsense M32
+overseerr M32
+pangolin M34
+paperlessngx M35
+peanut M34
+pfsense M32
+photoprism M35
+pihole M32
+plantit M35
+plex M32
+portainer M32
+prometheus M34
+prometheusmetric M34
+prowlarr M32
+proxmox M32
+proxmoxbackupserver M32
+pterodactyl M35
+pulse M34
+pyload M33
+qbittorrent M32
+qnap M34
+qui M33
+radarr M32
+readarr M33
+romm M33
+rutorrent M33
+sabnzbd M33
+scrutiny M34
+seerr M32
+slskd M33
+sonarr M32
+sparkyfitness M35
+speedtest M34
+spoolman M34
+sportarr M33
+stash M33
+stocks M35
+strelaysrv M34
+suwayomi M33
+swagdashboard M34
+syncthing M34
+tailscale M34
+tandoor M35
+tautulli M33
+tdarr M33
+technitium M32
+tracearr M33
+traefik M32
+transmission M33
+trilium M35
+truenas M32
+tubearchivist M33
+unifi M32
+unifi_drive M34
+unmanic M33
+unraid M32
+uptimekuma M34
+uptimerobot M34
+urbackup M34
+vikunja M35
+wallos M35
+watchtower M34
+wgeasy M34
+whatsupdocker M34
+xteve M33
+yourspotify M33
+zabbix M34
+
+docker status the container status line of a card whose device is a container (M32)
+proxmoxvm status the guest status line of a card whose device is a VM or LXC (M32)
+kubernetes left-out needs cluster access and Rackward has no Kubernetes source (decision 0065: Later, next to k3s)
+
+# Homepage's 14 info widgets (src/components/widgets/*, the strip at the top of the page), M36:
+#   info <widget> M36 page            (drawn by Home's page itself: store.InfoKinds)
+#   info <widget> M36 widget <slug>   (a catalog widget with Info set)
+#   info <widget> left-out <reason>
+info customapi M36 widget customapi
+info datetime M36 page
+info glances M36 widget glances
+info greeting M36 page
+info kubernetes left-out needs cluster access and Rackward has no Kubernetes source (Later, with k3s)
+info logo M36 page
+info longhorn left-out needs cluster access and Rackward has no Kubernetes source (Later, with k3s)
+info openmeteo M36 widget openmeteo
+info openweathermap M36 widget openweathermap
+info resources M36 widget resources
+info search M36 page
+info stocks M36 widget stocks
+info unifi_console M36 widget unifi
+info weatherapi M36 widget weatherapi

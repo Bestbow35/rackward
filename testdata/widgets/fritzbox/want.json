@@ -1,0 +1,68 @@
+[
+  {
+    "key": "connectionStatus",
+    "label": "Status",
+    "format": "text",
+    "value": "Connected"
+  },
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": "345600"
+  },
+  {
+    "key": "maxDown",
+    "label": "Max down",
+    "format": "bitrate",
+    "value": "250000000"
+  },
+  {
+    "key": "maxUp",
+    "label": "Max up",
+    "format": "bitrate",
+    "value": "40000000"
+  },
+  {
+    "key": "down",
+    "label": "Down",
+    "format": "byterate",
+    "value": "540000"
+  },
+  {
+    "key": "up",
+    "label": "Up",
+    "format": "byterate",
+    "value": "12000"
+  },
+  {
+    "key": "received",
+    "label": "Received",
+    "format": "bytes",
+    "value": "120000000000"
+  },
+  {
+    "key": "sent",
+    "label": "Sent",
+    "format": "bytes",
+    "value": "9000000000"
+  },
+  {
+    "key": "externalIPAddress",
+    "label": "IPv4",
+    "format": "text",
+    "value": "10.250.0.2"
+  },
+  {
+    "key": "externalIPv6Address",
+    "label": "IPv6",
+    "format": "text",
+    "value": "2001:db8::2"
+  },
+  {
+    "key": "externalIPv6Prefix",
+    "label": "IPv6 prefix",
+    "format": "text",
+    "value": "2001:db8:1::/56"
+  }
+]

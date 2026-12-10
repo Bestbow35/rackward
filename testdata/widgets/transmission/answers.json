@@ -1,0 +1,33 @@
+{
+  "POST /transmission/rpc torrent-get": {
+    "arguments": {
+      "torrents": [
+        {
+          "name": "debian-13.0.0-amd64-netinst.iso",
+          "percentDone": 0.425,
+          "status": 4,
+          "rateDownload": 2500000,
+          "rateUpload": 12000,
+          "eta": 161
+        },
+        {
+          "name": "ubuntu-24.04-desktop-amd64.iso",
+          "percentDone": 1,
+          "status": 6,
+          "rateDownload": 0,
+          "rateUpload": 150000,
+          "eta": -1
+        },
+        {
+          "name": "fedora-workstation-42.iso",
+          "percentDone": 0,
+          "status": 0,
+          "rateDownload": 0,
+          "rateUpload": 0,
+          "eta": -1
+        }
+      ]
+    },
+    "result": "success"
+  }
+}

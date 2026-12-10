@@ -1,0 +1,19 @@
+{
+  "POST /api/auth": {
+    "session": {
+      "valid": true,
+      "sid": "SID-TEST",
+      "validity": 1800
+    }
+  },
+  "GET /api/stats/summary": {
+    "queries": {
+      "total": 51234,
+      "blocked": 7300,
+      "percent_blocked": 14.25
+    },
+    "gravity": {
+      "domains_being_blocked": 182000
+    }
+  }
+}

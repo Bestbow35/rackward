@@ -21,3 +21,8 @@ with its own icon and live status. **No store writes except `web_ident`**, throu
 - Metrics endpoints (`App.Hidden`: Node Exporter, cAdvisor, any "… Exporter") start hidden.
 - Tests: `apps_test.go` (fixtures in `testdata/home/`), `fetch_test.go` (httptest: redirects, off-host,
   icon limits, timeout), `tiles_test.go`, `loop_test.go`.
+- Page settings (M36, `look.go`, decision 0072): `Look` (title, tabs, card target, status style, stats, equal heights,
+  full width, most group columns, background filters, card blur, header style, quick launch, and card size `""`/`sm`/`lg`
+  from decision 0073; from decision 0074 where the background shows `bg_scope` `""` every page / `home`, the sidebar's
+  opacity over it, and the cards' colour `#rrggbb` and opacity), stored as JSON in the
+  UI setting `home_look`. `DefaultLook`, `ParseLook` (unreadable = default), `Clean` (checks and bounds every value).

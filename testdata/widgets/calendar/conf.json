@@ -1,0 +1,42 @@
+{
+  "inputs": {
+    "ical1": "http://10.0.0.30/team.ics",
+    "ical2": "",
+    "ical3": "",
+    "apps": ""
+  },
+  "arrs": [
+    {
+      "Name": "Sonarr",
+      "Kind": "sonarr",
+      "URL": "http://10.0.0.21:8989",
+      "Fields": {
+        "api_key": "test"
+      }
+    },
+    {
+      "Name": "Radarr",
+      "Kind": "radarr",
+      "URL": "http://10.0.0.22:7878",
+      "Fields": {
+        "api_key": "test"
+      }
+    },
+    {
+      "Name": "Lidarr",
+      "Kind": "lidarr",
+      "URL": "http://10.0.0.23:8686",
+      "Fields": {
+        "api_key": "test"
+      }
+    },
+    {
+      "Name": "Bazarr",
+      "Kind": "bazarr",
+      "URL": "http://10.0.0.24:6767",
+      "Fields": {
+        "api_key": "test"
+      }
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "GET /emby/Sessions": [
+    {
+      "Id": "s1",
+      "UserName": "viewer",
+      "Client": "Web",
+      "DeviceName": "living-room-tv",
+      "NowPlayingItem": {
+        "Name": "The Long Night",
+        "SeriesName": "Example Show",
+        "Type": "Episode",
+        "ParentIndexNumber": 2,
+        "IndexNumber": 5,
+        "RunTimeTicks": 30000000000
+      },
+      "PlayState": {
+        "PositionTicks": 12000000000,
+        "IsPaused": false,
+        "IsMuted": false
+      },
+      "TranscodingInfo": {
+        "IsVideoDirect": false,
+        "VideoDecoderIsHardware": true,
+        "VideoEncoderIsHardware": true
+      }
+    },
+    {
+      "Id": "s2",
+      "UserName": "guest",
+      "Client": "Android",
+      "DeviceName": "phone-01",
+      "PlayState": {
+        "PositionTicks": 0,
+        "IsPaused": false
+      }
+    },
+    {
+      "Id": "s3",
+      "UserName": "viewer",
+      "NowPlayingItem": {
+        "Name": "Example Movie",
+        "Type": "Movie",
+        "RunTimeTicks": 72000000000
+      },
+      "PlayState": {
+        "PositionTicks": 3600000000,
+        "IsPaused": false
+      }
+    }
+  ],
+  "GET /emby/Items/Counts": {
+    "MovieCount": 812,
+    "SeriesCount": 96,
+    "EpisodeCount": 4210,
+    "SongCount": 15000,
+    "AlbumCount": 1300,
+    "ArtistCount": 400
+  }
+}

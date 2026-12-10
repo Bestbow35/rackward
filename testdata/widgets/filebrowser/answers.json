@@ -1,0 +1,7 @@
+{
+  "POST /api/login": "text:eyJhbGciOiJIUzI1NiJ9.fixture.sig",
+  "GET /api/usage": {
+    "total": 1000000000000,
+    "used": 250000000000
+  }
+}

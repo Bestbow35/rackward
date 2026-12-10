@@ -1,0 +1,37 @@
+{
+  "GET /api/v1/public/streams": {
+    "data": [
+      {
+        "id": "a",
+        "mediaType": "episode",
+        "mediaTitle": "The Long Night",
+        "showTitle": "Example Show",
+        "seasonNumber": 2,
+        "episodeNumber": 5,
+        "username": "viewer",
+        "state": "playing",
+        "progressMs": 1200000,
+        "durationMs": 3000000,
+        "videoDecision": "transcode",
+        "audioDecision": "copy"
+      },
+      {
+        "id": "b",
+        "mediaType": "movie",
+        "mediaTitle": "Example Movie",
+        "username": "guest",
+        "state": "paused",
+        "progressMs": 600000,
+        "durationMs": 7200000,
+        "videoDecision": "directplay",
+        "audioDecision": "directplay"
+      }
+    ],
+    "summary": {
+      "total": 2,
+      "transcodes": 1,
+      "directPlays": 1,
+      "totalBitrate": "18.4 Mbps"
+    }
+  }
+}

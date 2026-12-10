@@ -1,0 +1,44 @@
+[
+  {
+    "key": "jobs",
+    "label": "Jobs",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "stored",
+    "label": "Stored",
+    "format": "bytes",
+    "value": 53477376000
+  },
+  {
+    "key": "lastBackup",
+    "label": "Last backup",
+    "format": "date",
+    "value": "2026-12-09T03:05:12Z"
+  },
+  {
+    "key": "nextRun",
+    "label": "Next run",
+    "format": "date",
+    "value": "2026-12-09T20:00:00Z"
+  },
+  {
+    "key": "running",
+    "label": "Running",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "warnings",
+    "label": "Warnings",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "errors",
+    "label": "Errors",
+    "format": "number",
+    "value": 1
+  }
+]

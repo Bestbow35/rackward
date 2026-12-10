@@ -1,0 +1,14 @@
+[
+  {
+    "key": "diffsDetected",
+    "label": "Changes",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "totalObserved",
+    "label": "Watched",
+    "format": "number",
+    "value": 3
+  }
+]

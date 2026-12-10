@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -105,6 +106,66 @@ func TestServeStartsAndStops(t *testing.T) {
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("server did not shut down")
+	}
+}
+
+// M30: serve with services.checks: false runs no check loop. A service listed
+// in the config is never connected to, the Services list says checks are off,
+// and the log says why.
+func TestServeChecksOff(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var accepted atomic.Int32
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			accepted.Add(1)
+			_ = c.Close()
+		}
+	}()
+	port := freePort(t)
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "c.yaml")
+	body := fmt.Sprintf("server: { listen: \"127.0.0.1:%d\", auth: none }\nstorage: { path: %q }\n"+
+		"services:\n  checks: false\n  manual:\n    - { name: app, kind: tcp, target: %q }\n",
+		port, filepath.Join(dir, "p.db"), ln.Addr().String())
+	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan int, 1)
+	var logs bytes.Buffer
+	go func() { done <- run(ctx, []string{"serve", "-config", cfg}, io.Discard, &logs) }()
+	base := fmt.Sprintf("http://127.0.0.1:%d", port)
+	waitFor(t, base+"/healthz")
+	// A running check loop syncs the listed service at once (and checks it on
+	// its next tick): give it the time to show up.
+	time.Sleep(1500 * time.Millisecond)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/services", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(b), `"checks_off":true`) || !strings.Contains(string(b), `"services":[]`) {
+		t.Errorf("services: %s", b)
+	}
+	cancel()
+	if code := <-done; code != 0 {
+		t.Errorf("exit %d: %s", code, logs.String())
+	}
+	if n := accepted.Load(); n != 0 {
+		t.Errorf("the listed service was connected to %d times with checks off", n)
+	}
+	if !strings.Contains(logs.String(), "service checks are off") {
+		t.Errorf("the log doesn't say checks are off:\n%s", logs.String())
 	}
 }
 

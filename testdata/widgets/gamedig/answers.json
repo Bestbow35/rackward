@@ -1,0 +1,11 @@
+{
+  "GAME valve": {
+    "online": true,
+    "name": "Lab Valheim",
+    "map": "Midgard",
+    "players": 3,
+    "maxplayers": 10,
+    "bots": 0,
+    "ping": 12
+  }
+}

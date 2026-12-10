@@ -1,0 +1,12 @@
+{
+  "POST /api/Account/login": {
+    "username": "reader",
+    "token": "fixture-session",
+    "refreshToken": "fixture-refresh"
+  },
+  "GET /api/Stats/server/stats": {
+    "seriesCount": 154,
+    "totalFiles": 2311,
+    "volumeCount": 400
+  }
+}

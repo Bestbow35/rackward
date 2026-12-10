@@ -1,0 +1,20 @@
+[
+  {
+    "key": "wanted",
+    "label": "Wanted",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "queued",
+    "label": "Queued",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "leagues",
+    "label": "Leagues",
+    "format": "number",
+    "value": 4
+  }
+]

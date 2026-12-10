@@ -679,3 +679,32 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 	}
 	return "", ""
 }
+
+// Lend returns an enabled app's kind, address, TLS choice and key, for one
+// home widget read (M32, decision 0065: no copy). Never for the API.
+func (c *Catalog) Lend(ctx context.Context, name string) (kind, url string, insecure bool, key string, err error) {
+	for _, a := range c.Config {
+		if strings.EqualFold(a.Name, name) {
+			if !a.On() {
+				return "", "", false, "", fmt.Errorf("media app %s is off", name)
+			}
+			return a.Kind, strings.TrimSuffix(a.URL, "/"), a.Insecure, a.APIKey, nil
+		}
+	}
+	m, err := c.stored(ctx, name)
+	if err != nil {
+		return "", "", false, "", err
+	}
+	if !m.Enabled {
+		return "", "", false, "", fmt.Errorf("media app %s is off", name)
+	}
+	if m.SealedKey != "" {
+		if c.Box == nil {
+			return "", "", false, "", ErrNoBox
+		}
+		if key, err = c.Box.Open(m.SealedKey, context4(m.Name)); err != nil {
+			return "", "", false, "", fmt.Errorf("media app %s: its stored key can't be read; enter it again", name)
+		}
+	}
+	return m.Kind, strings.TrimSuffix(m.URL, "/"), m.Insecure, key, nil
+}

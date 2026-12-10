@@ -54,6 +54,7 @@ Commands:
   dr        Write the disaster-recovery document (Markdown, or -pdf) from the database
   alerts    Alerts: 'alerts list' (incidents), 'alerts test <target>'
   media     Read the media apps once and print what was read (JSON)
+  mcp       Relay an MCP client on stdio to a Rackward's read-only /mcp (-url, -token-file)
   hash-password  Hash an admin password for server.admin_password_hash
   reset-login    Remove the account or password set in the app (forgot the password)
   check-config   Validate a config file the way serve reads it
@@ -95,6 +96,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return dr(ctx, args[1:], stdout, stderr)
 	case "checks":
 		return checksCmd(ctx, args[1:], stdout, stderr)
+	case "mcp":
+		return mcpCmd(ctx, args[1:], stdout, stderr)
 	case "alerts":
 		return alertsCmd(ctx, args[1:], stdout, stderr)
 	case "media":
@@ -303,13 +306,19 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		homeSet.Sources = homeSources(srcs)
 	}
 	var homeLoop *home.Loop
+	var seedWidgets func() // the demo: widgets on the cards it recognises (set below)
 	if homeSet.Identify {
 		homeLoop = newHomeLoop(cfg, st, log)
 		homeLoop.Sources = homeSet.Sources
 		if lab != nil {
 			homeLoop.Reader = lab
 		}
-		homeLoop.Changed = broker.PublishHome
+		homeLoop.Changed = func() {
+			broker.PublishHome()
+			if seedWidgets != nil {
+				seedWidgets()
+			}
+		}
 		homeSet.Refresh = homeLoop.Refresh
 	}
 	checkLoop.Publish = sched.Publish
@@ -330,12 +339,23 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}()
 	defer func() { <-schedDone }() // let an in-flight cycle finish before the DB closes
 
-	checksDone := make(chan struct{})
-	go func() {
-		defer close(checksDone)
-		_ = checkLoop.Run(ctx)
-	}()
-	defer func() { <-checksDone }()
+	if cfg.Services.ChecksOn() {
+		checksDone := make(chan struct{})
+		go func() {
+			defer close(checksDone)
+			_ = checkLoop.Run(ctx)
+		}()
+		defer func() { <-checksDone }()
+	} else {
+		// services.checks: false (M30): nothing is probed or checked; what was
+		// found before stays listed, paused.
+		alerts.Recheck = nil // optional: no check loop to ask
+		n, err := checkLoop.PauseAll(ctx)
+		if err != nil {
+			log.Warn("service checks are off: could not pause the stored checks", "err", err)
+		}
+		log.Info("service checks are off (services.checks: false): no checks, no discovery probes, no page reads", "paused", n)
+	}
 
 	catalog, err := newCatalog(cfg, st, log)
 	if err != nil {
@@ -346,6 +366,30 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	mediaLoop.Done = func(m *store.MediaState) { broker.PublishMedia(m); alerts.ChecksDone() }
 	catalog.Changed = mediaLoop.Trigger
 	mediaDone := make(chan struct{})
+	// Home's widgets (M32, decision 0065): read at their own pace, values
+	// kept in memory and sent to open pages.
+	widgetSet := newWidgets(st, alerts.Box, srcs, catalog, lab, broker.PublishWidgets, log)
+	widgetsDone := make(chan struct{})
+	go func() {
+		defer close(widgetsDone)
+		_ = widgetSet.Loop.Run(ctx)
+	}()
+	defer func() { <-widgetsDone }()
+	if lab != nil {
+		if err := demo.SeedHomeLayout(ctx, st, widgetSet.Manager); err != nil {
+			log.Warn("demo: home layout", "err", err)
+		}
+		var seedMu sync.Mutex
+		seedWidgets = func() {
+			seedMu.Lock()
+			defer seedMu.Unlock()
+			if n, err := demo.SeedWidgets(ctx, st, widgetSet.Manager); err != nil {
+				log.Warn("demo: widgets", "err", err)
+			} else if n > 0 {
+				broker.PublishHome()
+			}
+		}
+	}
 	go func() {
 		defer close(mediaDone)
 		_ = mediaLoop.Run(ctx)
@@ -472,7 +516,9 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		Auth:    authCfg,
 		Broker:  broker,
 		Trigger: sched.Trigger,
-		Scan:    sched.Scan,
+		// services.checks: false (M30): the pages say why nothing is checked.
+		ChecksOff: !cfg.Services.ChecksOn(),
+		Scan:      sched.Scan,
 
 		Collectors: collectorList,
 
@@ -488,6 +534,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		Audit:    logWriter.Record,
 
 		Home:    homeSet,
+		Widgets: widgetSet,
 		Health:  cfg.Health,
 		Updates: upSet,
 		Power:   powerSet,

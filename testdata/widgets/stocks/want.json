@@ -1,0 +1,23 @@
+[
+  {
+    "key": "watchlist",
+    "label": "Watch list",
+    "format": "list",
+    "value": [
+      {
+        "title": "AAPL",
+        "sub": "231.40 USD · +1.23 %"
+      },
+      {
+        "title": "MSFT",
+        "sub": "no quote"
+      }
+    ]
+  },
+  {
+    "key": "market",
+    "label": "US market",
+    "format": "text",
+    "value": "Closed"
+  }
+]

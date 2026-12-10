@@ -1,0 +1,14 @@
+[
+  {
+    "key": "nodes",
+    "label": "Nodes",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "servers",
+    "label": "Servers",
+    "format": "number",
+    "value": 3
+  }
+]

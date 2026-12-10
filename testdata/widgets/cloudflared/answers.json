@@ -1,0 +1,23 @@
+{
+  "GET /client/v4/accounts/acc0123/cfd_tunnel/tun-0001": {
+    "success": true,
+    "result": {
+      "id": "tun-0001",
+      "status": "healthy"
+    }
+  },
+  "GET /client/v4/accounts/acc0123/cfd_tunnel/tun-0001/connections": {
+    "success": true,
+    "result": [
+      {
+        "id": "c1",
+        "conns": [
+          {
+            "colo_name": "ams01",
+            "origin_ip": "10.0.1.20"
+          }
+        ]
+      }
+    ]
+  }
+}

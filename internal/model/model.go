@@ -81,6 +81,10 @@ type Device struct {
 	// the update tracker (M19). Empty for everything else.
 	Image       string `json:"image,omitempty"`
 	ImageDigest string `json:"image_digest,omitempty"`
+	// HomeLabels are a container's homepage.* labels, minus any that carry a
+	// credential (M36, decision 0072): suggestions for its Home card. Empty
+	// for everything else.
+	HomeLabels map[string]string `json:"home_labels,omitempty"`
 
 	// Observed is true when the record comes from another device's view of it
 	// (a controller's client list), not from the device's own API. Observed

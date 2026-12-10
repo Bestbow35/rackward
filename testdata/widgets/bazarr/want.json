@@ -1,0 +1,14 @@
+[
+  {
+    "key": "missingEpisodes",
+    "label": "Missing episodes",
+    "format": "number",
+    "value": 17
+  },
+  {
+    "key": "missingMovies",
+    "label": "Missing movies",
+    "format": "number",
+    "value": 3
+  }
+]

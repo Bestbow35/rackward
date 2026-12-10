@@ -37,6 +37,10 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   nodes with `wifi_only: true`.
 - Port map (decision 0044, `portmap.go`): `GET /api/portmap?format=pdf|csv|cables[&device=]` (attachment;
   `internal/portmap` documents the counting).
+- Device inventory (M30, `inventory_export.go`): `GET /api/devices.csv | /api/devices.md` (attachment), one row per
+  device with `GET /api/devices`' filters (`filterDevices`): addresses, MACs, rack + U, floor (placed, or its rack is),
+  "connected to" (far ends of its links; network devices list only links to other network devices; Wi-Fi = its access
+  point), host for guests. CSV has a BOM and formula-looking cells start with `'`. Both readable with a `read` token.
 - Auth (`auth.go`): `password` (bcrypt + session cookie, kept in memory and in the store by the token's hash so a restart keeps it,
   decision 0061; login rate limit) | `proxy`
   (trusted header from trusted addresses only) | `none`. An unknown mode locks `/api`. Everything under
@@ -53,7 +57,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   services; decision 0011 amendment), `PUT /api/services/{id}` (`enabled`, or check edits
   → the check becomes manual; `reset` hands it back; manual-config services: only `enabled`, else 409).
   `GET /api/devices/{id}` lists the services of the device and of its guests. SSE adds a `checks` message
-  after every check round.
+  after every check round. `Deps.ChecksOff` (`services.checks: false`, M30) adds `checks_off: true` to both.
 - Alerts (M6, `alerts.go`, decision 0013): `GET /api/alerts?limit=&before=&open=1` (incidents with their alerts
   and messages, the rules, targets as name + service only, recent test sends), `GET /api/alerts/{id}`,
   `POST /api/alerts/test {"target"}` (one at a time; 502 with the redacted error if the send fails). SSE adds
@@ -112,10 +116,21 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   tiles from `home.Build` over HTTP services, `Deps.Home.Sources` and the stored reads and choices; sources' status
   from their last run), `GET /api/home/icon/{key}` (an app's own icon; re-checked with `home.ImageType`, served with
   `Content-Security-Policy: default-src 'none'; sandbox` so an SVG can't run scripts), `PUT /api/home/tiles/{key}`
-  (`{name, category, hidden: bool|null, pinned, url}`; `url` only for `link:` keys; other keys must be `service:` or
-  `source:`), `DELETE /api/home/tiles/{key}` (removes a link, resets any other tile), `POST /api/home/links`,
+  (`{name, category, hidden: bool|null, pinned, url, description, icon, span}`; `url` only for `link:` keys; other keys
+  must be `service:` or `source:`; `description`, `icon` and `span` omitted = kept; `span` 0–4 columns, decision 0073; `color` `#rrggbb` or `""` and `color_style` `""`/`gradient`/`solid`, decision 0074), `DELETE /api/home/tiles/{key}` (removes a link, resets any other tile), `POST /api/home/links`,
   `PUT /api/home/order` (`{keys}`: every tile in its new order), `POST /api/home/refresh` (503 when
   `services.identify` is off). SSE `home` after every edit and whenever the home loop's reads change a tile.
+- Home's layout (M36, `homelayout.go`, decision 0072): `GET /api/home` adds `look`, `background` (its address or none),
+  `info` (each item's settings, or its widget's values) and `bookmarks` (with bundled icon addresses); a card adds
+  `suggest`, what its container's `homepage.*` labels say minus what it already has. `PUT /api/home/look`;
+  `GET|PUT|DELETE /api/home/background` (raster only, served with the icon CSP); `GET /api/home/backdrop` (the image's
+  address and the look only, for the app frame that draws it behind every page, decision 0074); `POST /api/home/info`,
+  `PUT|DELETE /api/home/info/{id}`, `PUT /api/home/info-order` (an info widget is added through
+  `POST /api/home/widgets` with tile `info`, and removing either removes both); `POST /api/home/bookmarks`,
+  `PUT|DELETE /api/home/bookmarks/{id}`, `PUT /api/home/bookmarks-order`; `POST /api/home/import/preview` and
+  `POST /api/home/import` (`{files, vars, overwrite, hide_others}`, 5 MiB; `internal/homeimport`);
+  `GET /api/home/export` (a zip of Homepage's four files, no secrets). `PUT /api/home/groups/{name}` also takes
+  `style`, `icon`, `tab`, `hide_header` (absent = kept). Sessions only: no token reaches these routes.
 - Domains (M11, `routes.go`, decision 0025): `GET /api/routes` (`{routes}`: each name with its proxy, backend, the
   `cert` its proxy serves (status, issuer, expiry, days left, trusted) and `chain`: domain → proxy | tunnel → service |
   backend → guest → host → port steps with device / service IDs and statuses). `/api/home` tiles open on a service's
@@ -202,6 +217,10 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   (`metrics.public`, not under an unknown auth mode). A state that isn't known has no sample. `Deps.Loops` (`*LoopStats`,
   fed by the scheduler's `Done` hooks) gives the last cycle's and check round's duration since start; nil = those series
   are left out. Adding a series means documenting it in `docs/integrations.md` (`TestDocsNameTheSeriesThatExist`).
+- MCP (M31, `mcp.go`, decision 0071): `/mcp` is `internal/mcp`'s server. `auth.mcpRequest` guards it: a token with the
+  `mcp` scope (the one route a token may POST to; a session isn't enough), open with `auth: none`. Its tools read only
+  through `mcpReader`, which serves a GET from this mux in-process when its pattern is in `mcpRoutes`, else refuses.
+  `GET /api/devices/{id}` gained `place` (rack + floor, `exportPlaces`) for it.
 - Actions (M26, `actions.go`, decisions 0023, 0042): `GET /api/actions?subject=device:<id>|app:<name>|rackward`
   (`{actions: [{kind, verb, arg, label, target, via, detail, dangerous, affects}]}`; empty unless `Deps.Actions` is
   enabled **and** `server.auth` is password or proxy), `POST /api/actions {subject, kind, verb, arg, confirm}`. The

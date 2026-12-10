@@ -1,0 +1,17 @@
+{
+  "GET /api/v1/query": {
+    "status": "success",
+    "data": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1796817600,
+            "0.425"
+          ]
+        }
+      ]
+    }
+  }
+}

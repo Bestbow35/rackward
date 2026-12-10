@@ -1,0 +1,14 @@
+{
+  "GET /": {
+    "status": "ok",
+    "data": {
+      "count": 17,
+      "label": "nightly"
+    },
+    "items": [
+      {
+        "name": "first"
+      }
+    ]
+  }
+}

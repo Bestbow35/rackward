@@ -1,0 +1,14 @@
+[
+  {
+    "key": "monitoring",
+    "label": "Watched",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "updates",
+    "label": "Updates",
+    "format": "number",
+    "value": 1
+  }
+]

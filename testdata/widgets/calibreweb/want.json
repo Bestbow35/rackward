@@ -1,0 +1,26 @@
+[
+  {
+    "key": "books",
+    "label": "Books",
+    "format": "number",
+    "value": 512
+  },
+  {
+    "key": "authors",
+    "label": "Authors",
+    "format": "number",
+    "value": 201
+  },
+  {
+    "key": "categories",
+    "label": "Categories",
+    "format": "number",
+    "value": 33
+  },
+  {
+    "key": "series",
+    "label": "Series",
+    "format": "number",
+    "value": 48
+  }
+]

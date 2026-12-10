@@ -1,0 +1,37 @@
+[
+  {
+    "key": "rate",
+    "label": "Rate",
+    "format": "bitrate",
+    "value": 12582912
+  },
+  {
+    "key": "queue",
+    "label": "Queue",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "timeleft",
+    "label": "Time left",
+    "format": "text",
+    "value": "0:12:30"
+  },
+  {
+    "key": "queueList",
+    "label": "Queue",
+    "format": "list",
+    "value": [
+      {
+        "title": "Example.Movie.2024.1080p",
+        "sub": "Downloading · 0:10:00",
+        "progress": 45
+      },
+      {
+        "title": "Example.Show.S01E03",
+        "sub": "Queued · 0:02:30",
+        "progress": 0
+      }
+    ]
+  }
+]

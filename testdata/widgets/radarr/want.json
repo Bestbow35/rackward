@@ -1,0 +1,38 @@
+[
+  {
+    "key": "wanted",
+    "label": "Wanted",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "missing",
+    "label": "Missing",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "queued",
+    "label": "Queued",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "movies",
+    "label": "Movies",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "queue",
+    "label": "Queue",
+    "format": "list",
+    "value": [
+      {
+        "title": "Movie Two",
+        "sub": "downloading · 00:05:00",
+        "progress": 75
+      }
+    ]
+  }
+]

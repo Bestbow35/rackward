@@ -1,0 +1,26 @@
+{
+  "POST /v2/getMonitors": {
+    "stat": "ok",
+    "pagination": {
+      "total": 1
+    },
+    "monitors": [
+      {
+        "id": 1,
+        "status": 2,
+        "logs": [
+          {
+            "type": 2,
+            "datetime": 1796800000,
+            "duration": 86400
+          },
+          {
+            "type": 1,
+            "datetime": 1796700000,
+            "duration": 300
+          }
+        ]
+      }
+    ]
+  }
+}

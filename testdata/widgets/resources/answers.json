@@ -1,0 +1,16 @@
+{
+  "SYS stats": {
+    "cpu": 12.5,
+    "load1": 0.42,
+    "mem_total": 8589934592,
+    "mem_avail": 5368709120,
+    "mem_used": 3221225472,
+    "uptime": 273600,
+    "temp": 48.5,
+    "disks": [
+      {"path": "/", "total": 107374182400, "used": 42949672960, "free": 59055800320},
+      {"path": "/mnt/data", "error": "/mnt/data: not found"}
+    ],
+    "net": {"iface": "eth0", "rx": 125000, "tx": 31250}
+  }
+}

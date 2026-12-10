@@ -1,0 +1,58 @@
+[
+  {
+    "key": "e1",
+    "label": "Outside",
+    "format": "text",
+    "value": "4.5 °C",
+    "dynamic": true
+  },
+  {
+    "key": "e2",
+    "label": "Grid",
+    "format": "text",
+    "value": "830 W now",
+    "dynamic": true
+  },
+  {
+    "key": "e3",
+    "label": "People home",
+    "format": "text",
+    "value": "2 / 3",
+    "dynamic": true
+  },
+  {
+    "key": "e4",
+    "label": "Entity 4",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "e5",
+    "label": "Entity 5",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "e6",
+    "label": "Entity 6",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "e7",
+    "label": "Entity 7",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "e8",
+    "label": "Entity 8",
+    "format": "text",
+    "value": null,
+    "absent": true
+  }
+]

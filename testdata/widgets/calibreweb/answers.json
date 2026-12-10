@@ -1,0 +1,8 @@
+{
+  "GET /opds/stats": {
+    "books": 512,
+    "authors": 201,
+    "categories": 33,
+    "series": 48
+  }
+}

@@ -19,6 +19,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/faceplate"
+	"github.com/Bestbow35/rackward/internal/mcp"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -71,6 +72,8 @@ type Deps struct {
 	Audit func(model.LogEntry)
 	// Home links the start page (M10) to the sources and the home loop.
 	Home HomeSetup
+	// Widgets are Home's live numbers (M32); a zero value = none.
+	Widgets WidgetSetup
 	// Health are the thresholds (config health:): backup_max_age and storage
 	// use grade the Backups page (M18). Zero = the defaults.
 	Health config.Health
@@ -89,6 +92,9 @@ type Deps struct {
 	// Loops receives the scheduler loops' timings for /metrics (M28); nil =
 	// those series are left out.
 	Loops *LoopStats
+	// ChecksOff: services.checks is false (M30). The Services list and the
+	// device page say so.
+	ChecksOff bool
 }
 
 // fallbackPage is served if the binary was built without `make web`.
@@ -111,6 +117,7 @@ type server struct {
 	logs     LogData
 	logSetup func(ctx context.Context) LogSetup
 	homeSet  HomeSetup
+	widgets  WidgetSetup
 	resolver *nameResolver
 
 	collectorList []CollectorInfo
@@ -124,6 +131,7 @@ type server struct {
 	runner        ActionRunner
 	loops         *LoopStats
 	actionBusy    sync.Map // subject → true while an action on it runs
+	checksOff     bool
 }
 
 // New returns the root handler.
@@ -143,9 +151,9 @@ func build(d Deps) (http.Handler, []string) {
 	}
 	s := &server{log: d.Log, data: d.Data, auth: newAuth(d.Auth), broker: d.Broker, trigger: d.Trigger, scanNow: d.Scan,
 		collectorList: d.Collectors, fp: d.Faceplates, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
-		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, resolver: newResolver(), rules: d.Health,
+		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, widgets: d.Widgets, resolver: newResolver(), rules: d.Health,
 		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,
-		runner: d.Actions, loops: d.Loops}
+		runner: d.Actions, loops: d.Loops, checksOff: d.ChecksOff}
 	s.auth.audit = d.Audit
 	s.auth.log = d.Log
 	_, s.auth.ui = indexPage(d.Web)
@@ -251,9 +259,43 @@ func build(d Deps) (http.Handler, []string) {
 	api("POST /api/home/links", s.addHomeLink)
 	api("PUT /api/home/order", s.putHomeOrder)
 	api("POST /api/home/refresh", s.refreshHome)
+	api("PUT /api/home/watch", s.watchHome)
+	api("GET /api/home/widget-defs", s.widgetDefs)
+	api("GET /api/home/widgets", s.listWidgets)
+	api("POST /api/home/widgets", s.addWidget)
+	api("POST /api/home/widgets/test", s.testWidget)
+	api("PUT /api/home/widgets/{id}", s.putWidget)
+	api("DELETE /api/home/widgets/{id}", s.deleteWidget)
+	api("GET /api/home/widgets/{id}/stream", s.widgetStream)
+	api("PUT /api/home/groups/{name}", s.putHomeGroup)
+	api("DELETE /api/home/groups/{name}", s.deleteHomeGroup)
+	api("PUT /api/home/groups-order", s.putHomeGroupOrder)
+	api("PUT /api/home/look", s.putHomeLook)
+	api("GET /api/home/backdrop", s.homeBackdrop)
+	api("GET /api/home/background", s.homeBackground)
+	api("PUT /api/home/background", s.putHomeBackground)
+	api("DELETE /api/home/background", s.deleteHomeBackground)
+	api("POST /api/home/info", s.addHomeInfo)
+	api("PUT /api/home/info/{id}", s.putHomeInfo)
+	api("DELETE /api/home/info/{id}", s.deleteHomeInfo)
+	api("PUT /api/home/info-order", s.putHomeInfoOrder)
+	api("POST /api/home/bookmarks", s.addHomeBookmark)
+	api("PUT /api/home/bookmarks/{id}", s.putHomeBookmark)
+	api("DELETE /api/home/bookmarks/{id}", s.deleteHomeBookmark)
+	api("PUT /api/home/bookmarks-order", s.putHomeBookmarkOrder)
+	api("POST /api/home/import/preview", s.previewHomeImport)
+	api("POST /api/home/import", s.applyHomeImport)
+	api("GET /api/home/export", s.exportHome)
+	api("GET /api/home/icons/search", s.searchIcons)
+	api("GET /api/home/icons/bundled/{app}", s.bundledIcon)
+	api("GET /api/home/icons/upload/{key}/{variant}", s.uploadedIcon)
+	api("PUT /api/home/icons/upload/{key}/{variant}", s.putUploadedIcon)
+	api("DELETE /api/home/icons/upload/{key}/{variant}", s.deleteUploadedIcon)
 	api("GET /api/settings", s.settings)
 	api("PUT /api/settings", s.putSettings)
 	api("GET /api/devices", s.devices)
+	api("GET /api/devices.csv", s.deviceExport("csv")) // inventory export (M30)
+	api("GET /api/devices.md", s.deviceExport("md"))
 	api("GET /api/health", s.health)
 	api("GET /api/devices/{id}", s.device)
 	api("GET /api/events", s.events)
@@ -337,6 +379,10 @@ func build(d Deps) (http.Handler, []string) {
 	handle("GET /api/logs/setup", s.logSetupInfo)
 	handle("GET /api/logs/{id}", s.logByID)
 
+	// The read-only MCP server (M31, decision 0071): an mcp token, any method
+	// (it answers POST and refuses the rest); its tools read the routes in
+	// mcpRoutes from this mux.
+	handle("/mcp", (&mcp.Server{Reader: mcpReader{mux: mux}, Version: d.Build.Version, Log: d.Log}).ServeHTTP)
 	handle("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	})
@@ -352,7 +398,11 @@ func build(d Deps) (http.Handler, []string) {
 		_, pattern := mux.Handler(r)
 		return pattern
 	}
-	return withLogging(d.Log, withSecurityHeaders(csrf.Handler(s.auth.middleware(s.auth.auditWrites(mux))))), patterns
+	var frames func(context.Context) []string
+	if s.widgets.Manager != nil {
+		frames = s.widgets.Manager.FrameOrigins
+	}
+	return withLogging(d.Log, withSecurityHeaders(frames, csrf.Handler(s.auth.middleware(s.auth.auditWrites(mux))))), patterns
 }
 
 func (d Deps) healthz(w http.ResponseWriter, r *http.Request) {
@@ -441,15 +491,24 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]string{"error": msg})
 }
 
-func withSecurityHeaders(next http.Handler) http.Handler {
+// withSecurityHeaders sets the headers every answer carries. frames lists
+// the origins Home's embedded-page widgets show (M35): the CSP's frame-src
+// allows those only (nil = none).
+func withSecurityHeaders(frames func(context.Context) []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
+		frameSrc := "'self'"
+		if frames != nil && !strings.HasPrefix(r.URL.Path, "/api/") {
+			for _, o := range frames(r.Context()) {
+				frameSrc += " " + o // checked by widgets.FrameOrigin: scheme://host[:port], nothing else
+			}
+		}
 		// React Flow positions nodes with inline styles, hence 'unsafe-inline' for styles only.
 		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
-			"img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+			"img-src 'self' data:; connect-src 'self'; frame-src "+frameSrc+"; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		next.ServeHTTP(w, r)
 	})
 }

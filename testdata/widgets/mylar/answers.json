@@ -1,0 +1,35 @@
+{
+  "GET /api?cmd=seriesjsonListing": {
+    "success": true,
+    "data": [
+      {
+        "name": "Example Comics"
+      },
+      {
+        "name": "Demo Tales"
+      }
+    ]
+  },
+  "GET /api?cmd=getIndex": {
+    "success": true,
+    "data": [
+      {
+        "ComicName": "Example Comics",
+        "totalIssues": 120
+      },
+      {
+        "ComicName": "Demo Tales",
+        "totalIssues": 34
+      }
+    ]
+  },
+  "GET /api?cmd=getWanted": {
+    "issues": [
+      {},
+      {},
+      {},
+      {}
+    ],
+    "annuals": []
+  }
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "key": "connectedAp",
+    "label": "APs",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "activeUser",
+    "label": "Clients",
+    "format": "number",
+    "value": 37
+  },
+  {
+    "key": "alerts",
+    "label": "Alerts",
+    "format": "number",
+    "value": 4
+  },
+  {
+    "key": "connectedGateways",
+    "label": "Gateways",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "connectedSwitches",
+    "label": "Switches",
+    "format": "number",
+    "value": 2
+  }
+]

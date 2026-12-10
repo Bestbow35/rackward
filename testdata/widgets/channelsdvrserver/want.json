@@ -1,0 +1,26 @@
+[
+  {
+    "key": "shows",
+    "label": "Shows",
+    "format": "number",
+    "value": 64
+  },
+  {
+    "key": "recordings",
+    "label": "Recordings",
+    "format": "number",
+    "value": 1220
+  },
+  {
+    "key": "scheduled",
+    "label": "Scheduled",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "passes",
+    "label": "Passes",
+    "format": "number",
+    "value": 20
+  }
+]

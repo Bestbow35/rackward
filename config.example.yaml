@@ -321,6 +321,7 @@ metrics:
 # connect, then one GET / on open ports to tell HTTP(S) from plain TCP). Each open port
 # becomes a service with a check every schedule.checks. 3 failures in a row → service_down.
 services:
+  checks: true             # false = no service checks at all (no probes, no page reads): another tool monitors
   discover: true           # false = no probing; only services.manual are checked
   rescan: 24h              # probe each guest again this often (and whenever its IPs change)
   # extra_ports: [8765]    # more ports to try on every guest

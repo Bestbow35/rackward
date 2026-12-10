@@ -1,0 +1,33 @@
+{
+  "GET /api/v1/collections": {
+    "response": [
+      {
+        "id": 1,
+        "_count": {
+          "links": 20
+        }
+      },
+      {
+        "id": 2,
+        "_count": {
+          "links": 7
+        }
+      }
+    ]
+  },
+  "GET /api/v1/tags": {
+    "data": {
+      "tags": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ]
+    }
+  }
+}

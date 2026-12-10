@@ -99,6 +99,10 @@ func checksCmd(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if !ok {
 		return 1
 	}
+	if !cfg.Services.ChecksOn() {
+		fmt.Fprintln(stderr, "rackward checks: service checks are off in the config (services.checks: false); nothing was probed")
+		return 1
+	}
 	st, err := store.Open(ctx, cfg.Storage.Path, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "rackward checks: %v\n", err)

@@ -1,0 +1,43 @@
+{
+  "GET /api/info": {
+    "errorCode": 0,
+    "result": {
+      "controllerVer": "5.15.6",
+      "omadacId": "cid000"
+    }
+  },
+  "POST /cid000/api/v2/login": {
+    "errorCode": 0,
+    "msg": "Log in successfully.",
+    "result": {
+      "token": "tok-5"
+    }
+  },
+  "GET /cid000/api/v2/sites": {
+    "errorCode": 0,
+    "result": {
+      "data": [
+        {
+          "id": "site1",
+          "key": "k1",
+          "name": "Default"
+        }
+      ]
+    }
+  },
+  "GET /cid000/api/v2/sites/site1/dashboard/overviewDiagram": {
+    "errorCode": 0,
+    "result": {
+      "totalClientNum": 37,
+      "connectedApNum": 3,
+      "connectedGatewayNum": 1,
+      "connectedSwitchNum": 2
+    }
+  },
+  "GET /cid000/api/v2/sites/site1/alerts/num": {
+    "errorCode": 0,
+    "result": {
+      "alertNum": 4
+    }
+  }
+}

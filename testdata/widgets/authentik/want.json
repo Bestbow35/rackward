@@ -1,0 +1,26 @@
+[
+  {
+    "key": "users",
+    "label": "Users",
+    "format": "number",
+    "value": 17
+  },
+  {
+    "key": "loginsLast24H",
+    "label": "Logins (24 h)",
+    "format": "number",
+    "value": 28
+  },
+  {
+    "key": "failedLoginsLast24H",
+    "label": "Failed (24 h)",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "authorizationsLast24H",
+    "label": "Authorizations (24 h)",
+    "format": "number",
+    "value": 40
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "GET /api/v1/summary/basic": {
+    "net-worth-in-EUR": {
+      "key": "net-worth-in-EUR",
+      "value_parsed": "€12,345.67",
+      "monetary_value": "12345.67"
+    },
+    "balance-in-EUR": {
+      "value_parsed": "€1.00"
+    }
+  },
+  "GET /api/v1/available-budgets": {
+    "data": [
+      {
+        "type": "available_budgets",
+        "attributes": {
+          "amount": "1500.00",
+          "currency_symbol": "€",
+          "spent_in_budgets": [
+            {
+              "sum": "-432.10"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

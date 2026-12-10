@@ -1,0 +1,26 @@
+[
+  {
+    "key": "public_ip",
+    "label": "Public IP",
+    "format": "text",
+    "value": "10.200.0.7"
+  },
+  {
+    "key": "region",
+    "label": "Region",
+    "format": "text",
+    "value": "Example Region"
+  },
+  {
+    "key": "country",
+    "label": "Country",
+    "format": "text",
+    "value": "Exampleland"
+  },
+  {
+    "key": "port_forwarded",
+    "label": "Forwarded port",
+    "format": "number",
+    "value": 51413
+  }
+]

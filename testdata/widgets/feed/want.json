@@ -1,0 +1,22 @@
+[
+  {
+    "key": "items",
+    "label": "Latest",
+    "format": "list",
+    "value": [
+      {
+        "title": "Rack moved",
+        "date": "2026-12-08T10:00:00Z",
+        "link": "https://notes.example/posts/rack-moved"
+      },
+      {
+        "title": "New switch",
+        "date": "2026-12-07T09:30:00Z"
+      },
+      {
+        "title": "Backups \u0026 restores",
+        "link": "https://notes.example/posts/backups"
+      }
+    ]
+  }
+]

@@ -1480,7 +1480,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
               <a className="icon-btn ghost map-share" href={href({ page: "showcase", what: "map" })} title="A picture of the map to share (Showcase)" aria-label="Picture of the map">
                 <Icon name="share" />
               </a>
-              <PortMapMenu iconOnly />
+              <PortMapMenu iconOnly inventory />
               <span className="tb-sep" />
               <div className="menu-wrap">
                 <button

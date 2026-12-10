@@ -1,0 +1,57 @@
+{
+  "GET /status/sessions": {
+    "MediaContainer": {
+      "size": 1,
+      "Metadata": [
+        {
+          "title": "Pilot",
+          "grandparentTitle": "A Show",
+          "viewOffset": 600000,
+          "duration": 2400000,
+          "User": {
+            "title": "sam"
+          },
+          "Player": {
+            "state": "playing"
+          }
+        }
+      ]
+    }
+  },
+  "GET /library/sections": {
+    "MediaContainer": {
+      "Directory": [
+        {
+          "key": "1",
+          "type": "movie"
+        },
+        {
+          "key": "2",
+          "type": "show"
+        },
+        {
+          "key": "3",
+          "type": "artist"
+        }
+      ]
+    }
+  },
+  "GET /library/sections/1/all": {
+    "MediaContainer": {
+      "size": 0,
+      "totalSize": 412
+    }
+  },
+  "GET /library/sections/2/all": {
+    "MediaContainer": {
+      "size": 0,
+      "totalSize": 57
+    }
+  },
+  "GET /library/sections/3/albums": {
+    "MediaContainer": {
+      "size": 0,
+      "totalSize": 120
+    }
+  }
+}

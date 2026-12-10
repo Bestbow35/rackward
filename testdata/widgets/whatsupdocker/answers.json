@@ -1,0 +1,16 @@
+{
+  "GET /api/containers": [
+    {
+      "name": "a",
+      "updateAvailable": true
+    },
+    {
+      "name": "b",
+      "updateAvailable": false
+    },
+    {
+      "name": "c",
+      "updateAvailable": false
+    }
+  ]
+}

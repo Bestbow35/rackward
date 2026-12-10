@@ -1,0 +1,32 @@
+{
+  "POST /jsonrpc status": {
+    "version": "1.1",
+    "result": {
+      "DownloadRate": 1250000,
+      "RemainingSizeMB": 2048,
+      "DownloadedSizeMB": 10240,
+      "ServerStandBy": false
+    },
+    "id": 1
+  },
+  "POST /jsonrpc listgroups": {
+    "version": "1.1",
+    "result": [
+      {
+        "NZBID": 7,
+        "NZBName": "Example.Show.S01E02.1080p",
+        "FileSizeMB": 1500,
+        "RemainingSizeMB": 600,
+        "Status": "DOWNLOADING"
+      },
+      {
+        "NZBID": 8,
+        "NZBName": "Example.Movie.2024.2160p",
+        "FileSizeMB": 9000,
+        "RemainingSizeMB": 9000,
+        "Status": "QUEUED"
+      }
+    ],
+    "id": 2
+  }
+}

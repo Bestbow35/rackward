@@ -1,0 +1,38 @@
+[
+  {
+    "key": "bookmarks",
+    "label": "Bookmarks",
+    "format": "number",
+    "value": 210
+  },
+  {
+    "key": "favorites",
+    "label": "Favourites",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "archived",
+    "label": "Archived",
+    "format": "number",
+    "value": 40
+  },
+  {
+    "key": "highlights",
+    "label": "Highlights",
+    "format": "number",
+    "value": 7
+  },
+  {
+    "key": "lists",
+    "label": "Lists",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "tags",
+    "label": "Tags",
+    "format": "number",
+    "value": 33
+  }
+]

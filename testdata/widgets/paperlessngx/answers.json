@@ -1,0 +1,6 @@
+{
+  "GET /api/statistics/": {
+    "documents_total": 1234,
+    "documents_inbox": 6
+  }
+}

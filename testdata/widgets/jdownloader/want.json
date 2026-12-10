@@ -1,0 +1,38 @@
+[
+  {
+    "key": "downloadCount",
+    "label": "Queue",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "downloadTotalBytes",
+    "label": "Size",
+    "format": "bytes",
+    "value": 820000000
+  },
+  {
+    "key": "downloadBytesRemaining",
+    "label": "Remaining",
+    "format": "bytes",
+    "value": 350000000
+  },
+  {
+    "key": "downloadSpeed",
+    "label": "Speed",
+    "format": "bitrate",
+    "value": 20000000
+  },
+  {
+    "key": "queue",
+    "label": "Packages",
+    "format": "list",
+    "value": [
+      {
+        "title": "Example Linux ISOs",
+        "sub": "Downloading",
+        "progress": 50
+      }
+    ]
+  }
+]

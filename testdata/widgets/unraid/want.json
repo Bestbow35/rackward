@@ -1,0 +1,68 @@
+[
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Started"
+  },
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 6.5
+  },
+  {
+    "key": "memoryPercent",
+    "label": "Memory",
+    "format": "percent",
+    "value": 25
+  },
+  {
+    "key": "notifications",
+    "label": "Notifications",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "memoryAvailable",
+    "label": "Memory free",
+    "format": "bytes",
+    "value": 25769803776
+  },
+  {
+    "key": "memoryUsed",
+    "label": "Memory used",
+    "format": "bytes",
+    "value": 8589934592
+  },
+  {
+    "key": "arrayUsedSpace",
+    "label": "Array used",
+    "format": "bytes",
+    "value": 8000000000000
+  },
+  {
+    "key": "arrayFree",
+    "label": "Array free",
+    "format": "bytes",
+    "value": 4000000000000
+  },
+  {
+    "key": "arrayUsedPercent",
+    "label": "Array used %",
+    "format": "percent",
+    "value": 66.66666666666666
+  },
+  {
+    "key": "pools",
+    "label": "Pools",
+    "format": "list",
+    "value": [
+      {
+        "title": "cache",
+        "sub": "btrfs",
+        "progress": 60
+      }
+    ]
+  }
+]

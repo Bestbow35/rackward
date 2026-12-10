@@ -1,0 +1,26 @@
+{
+  "GET /api/torrents/cross-instance": {
+    "torrents": [],
+    "total": 40,
+    "stats": {
+      "total": 40,
+      "downloading": 3,
+      "seeding": 30,
+      "paused": 6,
+      "error": 1,
+      "totalDownloadSpeed": 5000000,
+      "totalUploadSpeed": 800000
+    },
+    "counts": {
+      "status": {
+        "all": 40,
+        "completed": 35,
+        "errored": 1
+      }
+    },
+    "serverState": {
+      "global_ratio": "1.85",
+      "free_space_on_disk": 1200000000000
+    }
+  }
+}

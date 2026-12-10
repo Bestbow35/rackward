@@ -1,0 +1,58 @@
+[
+  {
+    "key": "m1",
+    "label": "Load",
+    "format": "number",
+    "value": 0.425,
+    "dynamic": true
+  },
+  {
+    "key": "m2",
+    "label": "Disk used",
+    "format": "percent",
+    "value": 42.5,
+    "dynamic": true
+  },
+  {
+    "key": "m3",
+    "label": "Query 3",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "m4",
+    "label": "Query 4",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "m5",
+    "label": "Query 5",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "m6",
+    "label": "Query 6",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "m7",
+    "label": "Query 7",
+    "format": "text",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "m8",
+    "label": "Query 8",
+    "format": "text",
+    "value": null,
+    "absent": true
+  }
+]

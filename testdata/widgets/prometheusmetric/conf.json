@@ -1,0 +1,5 @@
+{
+  "inputs": {
+    "metrics": "[{\"label\": \"Load\", \"query\": \"node_load1\", \"format\": \"number\"}, {\"label\": \"Disk used\", \"query\": \"1 - node_filesystem_avail_bytes / node_filesystem_size_bytes\", \"format\": \"percent\", \"scale\": \"100\"}]"
+  }
+}

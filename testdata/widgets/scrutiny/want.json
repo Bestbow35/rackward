@@ -1,0 +1,20 @@
+[
+  {
+    "key": "passed",
+    "label": "Passed",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "failed",
+    "label": "Failed",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "unknown",
+    "label": "Unknown",
+    "format": "number",
+    "value": 1
+  }
+]

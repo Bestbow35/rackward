@@ -1,0 +1,27 @@
+{
+  "GET /api": {
+    "queue": {
+      "status": "Downloading",
+      "speed": "1.5 M",
+      "kbpersec": "1536.0",
+      "noofslots": 2,
+      "timeleft": "0:12:30",
+      "slots": [
+        {
+          "nzo_id": "SABnzbd_nzo_1",
+          "filename": "Example.Movie.2024.1080p",
+          "percentage": "45",
+          "timeleft": "0:10:00",
+          "status": "Downloading"
+        },
+        {
+          "nzo_id": "SABnzbd_nzo_2",
+          "filename": "Example.Show.S01E03",
+          "percentage": "0",
+          "timeleft": "0:02:30",
+          "status": "Queued"
+        }
+      ]
+    }
+  }
+}

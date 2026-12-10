@@ -1,0 +1,26 @@
+[
+  {
+    "key": "gross_percent_today",
+    "label": "Today",
+    "format": "percent",
+    "value": 1.23
+  },
+  {
+    "key": "gross_percent_1y",
+    "label": "One year",
+    "format": "percent",
+    "value": -5.25
+  },
+  {
+    "key": "gross_percent_max",
+    "label": "All time",
+    "format": "percent",
+    "value": 31
+  },
+  {
+    "key": "net_worth",
+    "label": "Net worth",
+    "format": "text",
+    "value": "25000.46 CHF"
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "key": "available",
+    "label": "Available",
+    "format": "bytes",
+    "value": 750000000000
+  },
+  {
+    "key": "used",
+    "label": "Used",
+    "format": "bytes",
+    "value": 250000000000
+  },
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "bytes",
+    "value": 1000000000000
+  }
+]

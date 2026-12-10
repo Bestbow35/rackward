@@ -1,0 +1,15 @@
+{
+  "GET /api/stats/download": {
+    "pending": 3,
+    "pending_videos": 3
+  },
+  "GET /api/stats/video": {
+    "doc_count": 820
+  },
+  "GET /api/stats/channel": {
+    "doc_count": 41
+  },
+  "GET /api/stats/playlist": {
+    "doc_count": 12
+  }
+}

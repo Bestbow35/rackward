@@ -1,0 +1,23 @@
+{
+  "GET /unmanic/api/v2/workers/status": {
+    "workers_status": [
+      {
+        "id": "W0",
+        "idle": false
+      },
+      {
+        "id": "W1",
+        "idle": true
+      },
+      {
+        "id": "W2",
+        "idle": true
+      }
+    ]
+  },
+  "POST /unmanic/api/v2/pending/tasks": {
+    "recordsTotal": 7,
+    "recordsFiltered": 7,
+    "results": []
+  }
+}

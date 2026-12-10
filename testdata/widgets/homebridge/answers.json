@@ -1,0 +1,29 @@
+{
+  "POST /api/auth/login": {
+    "access_token": "tok-4",
+    "expires_in": 28800
+  },
+  "GET /api/status/homebridge": {
+    "status": "up"
+  },
+  "GET /api/status/homebridge-version": {
+    "updateAvailable": false
+  },
+  "GET /api/status/homebridge/child-bridges": [
+    {
+      "status": "ok"
+    },
+    {
+      "status": "ok"
+    },
+    {
+      "status": "down"
+    }
+  ],
+  "GET /api/plugins": [
+    {
+      "name": "homebridge-a",
+      "updateAvailable": true
+    }
+  ]
+}

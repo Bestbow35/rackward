@@ -1,0 +1,62 @@
+[
+  {
+    "key": "channels",
+    "label": "Channels",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "hd",
+    "label": "HD",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "tunerCount",
+    "label": "Tuners",
+    "format": "text",
+    "value": "1 / 2"
+  },
+  {
+    "key": "channelNumber",
+    "label": "Channel",
+    "format": "text",
+    "value": "2.1"
+  },
+  {
+    "key": "channelNetwork",
+    "label": "Network",
+    "format": "text",
+    "value": "EXMP"
+  },
+  {
+    "key": "signalStrength",
+    "label": "Strength",
+    "format": "percent",
+    "value": 87
+  },
+  {
+    "key": "signalQuality",
+    "label": "Quality",
+    "format": "percent",
+    "value": 100
+  },
+  {
+    "key": "symbolQuality",
+    "label": "Symbol quality",
+    "format": "percent",
+    "value": 100
+  },
+  {
+    "key": "clientIP",
+    "label": "Client",
+    "format": "text",
+    "value": "10.0.0.31"
+  },
+  {
+    "key": "networkRate",
+    "label": "Bitrate",
+    "format": "bitrate",
+    "value": 8100000
+  }
+]

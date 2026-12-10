@@ -4,7 +4,7 @@
 import { api, type Session } from "./api";
 import { Icon } from "./Icons";
 import { fixedPage, groups, pages, type NavPage } from "./pages";
-import { portMapFormats } from "./PortMapExport";
+import { deviceExportFormats, portMapFormats } from "./PortMapExport";
 import { href, type Route } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { useTheme, type Theme } from "./theme";
@@ -101,6 +101,41 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
           ))}
         </section>
 
+        <section className="card" aria-labelledby="st-home">
+          <h3 id="st-home">Home</h3>
+          <label className="check">
+            <input type="checkbox" checked={ui.ownIconFirst} onChange={(e) => ui.setOwnIconFirst(e.target.checked)} /> Show
+            each app's own icon first
+          </label>
+          <p className="muted small">
+            Cards use an icon you uploaded, then the icon bundled with Rackward for a recognised app, then the icon the app
+            shows on its own page, then a letter. Tick this to put the app's own icon before the bundled one.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={ui.internetWidgets}
+              onChange={(e) => ui.setInternetWidgets(e.target.checked)}
+            />{" "}
+            Widgets that call internet services
+          </label>
+          <p className="muted small">
+            Off: no widget request leaves your network, and these widgets can't be added. On: they can be added, and each one
+            you add calls its service with the key you give it.
+            {ui.internetServices.some((s) => s.source) &&
+              " A widget that uses a source you set up, which already calls the service, works either way."}
+          </p>
+          {ui.internetServices.length > 0 && (
+            <ul className="st-calls muted small" aria-label="Services these widgets would call">
+              {ui.internetServices.map((s) => (
+                <li key={s.slug}>
+                  <strong>{s.name}</strong>: {s.calls.join(", ")}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <section className="card" aria-labelledby="st-export">
           <h3 id="st-export">Export the port map</h3>
           <p className="muted small">
@@ -110,6 +145,27 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
           <div className="st-exports">
             {portMapFormats.map((f) => (
               <a key={f.format} className="st-export" href={api.portMapURL(f.format)} download>
+                <Icon name={f.icon} size={20} />
+                <span>
+                  <strong>{f.title}</strong>
+                  <span className="muted small">{f.about}</span>
+                </span>
+                <Icon name="download" size={16} />
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <section className="card" aria-labelledby="st-inventory">
+          <h3 id="st-inventory">Export the device inventory</h3>
+          <p className="muted small">
+            One row per device: kind, vendor and model, serial, addresses, MACs, where it is (rack and U, floor, the switch
+            port it's plugged into, its host) and its sources and status. A <code>read</code> token can fetch it too:{" "}
+            <code>/api/devices.csv</code>, <code>/api/devices.md</code>.
+          </p>
+          <div className="st-exports">
+            {deviceExportFormats.map((f) => (
+              <a key={f.format} className="st-export" href={api.deviceExportURL(f.format)} download>
                 <Icon name={f.icon} size={20} />
                 <span>
                   <strong>{f.title}</strong>

@@ -1,0 +1,31 @@
+{
+  "GET /api/release/stats": {
+    "total_count": 400,
+    "filtered_count": 360,
+    "filter_rejected_count": 40,
+    "push_approved_count": 311,
+    "push_rejected_count": 42
+  },
+  "GET /api/filters": [
+    {
+      "id": 1,
+      "name": "tv-hd"
+    },
+    {
+      "id": 2,
+      "name": "movies-uhd"
+    },
+    {
+      "id": 3,
+      "name": "music-flac"
+    }
+  ],
+  "GET /api/release/indexers": [
+    {
+      "name": "tracker-a"
+    },
+    {
+      "name": "tracker-b"
+    }
+  ]
+}

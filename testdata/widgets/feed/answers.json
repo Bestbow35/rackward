@@ -1,0 +1,3 @@
+{
+  "GET /": "text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><channel><title>Lab notes</title><link>https://notes.example/</link>\n<item><title>Rack moved</title><link>/posts/rack-moved</link><pubDate>Tue, 08 Dec 2026 10:00:00 +0000</pubDate></item>\n<item><title>  New   switch </title><link>javascript:alert(1)</link><dc:date>2026-12-07T09:30:00Z</dc:date></item>\n<item><title></title><link>https://notes.example/untitled</link></item>\n<item><title>Backups &amp; restores</title><guid isPermaLink=\"true\">https://notes.example/posts/backups</guid></item>\n</channel></rss>"
+}

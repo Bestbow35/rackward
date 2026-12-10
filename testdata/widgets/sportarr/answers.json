@@ -1,0 +1,27 @@
+{
+  "GET /api/wanted/missing": {
+    "page": 1,
+    "pageSize": 1,
+    "totalRecords": 5,
+    "records": []
+  },
+  "GET /api/queue": [
+    {
+      "id": 1
+    }
+  ],
+  "GET /api/leagues": [
+    {
+      "id": 1
+    },
+    {
+      "id": 2
+    },
+    {
+      "id": 3
+    },
+    {
+      "id": 4
+    }
+  ]
+}

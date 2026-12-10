@@ -1,0 +1,26 @@
+[
+  {
+    "key": "approvedPushes",
+    "label": "Approved",
+    "format": "number",
+    "value": 311
+  },
+  {
+    "key": "rejectedPushes",
+    "label": "Rejected",
+    "format": "number",
+    "value": 42
+  },
+  {
+    "key": "filters",
+    "label": "Filters",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "indexers",
+    "label": "Indexers",
+    "format": "number",
+    "value": 2
+  }
+]

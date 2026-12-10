@@ -603,7 +603,7 @@ var guides = map[string]kindInfo{
 			Doc: "§6 TrueNAS",
 		}},
 	"docker": {Category: "servers",
-		Adds: "A Docker (or Podman) host: every container under the host it runs on, with its image and digest, the ports it publishes (checked and on the start page), its own LAN address on macvlan/ipvlan networks, and its health check.",
+		Adds: "A Docker (or Podman) host: every container under the host it runs on, with its image and digest, the ports it publishes (checked and on the start page), its own LAN address on macvlan/ipvlan networks, its health check, and its Homepage labels as Home suggestions.",
 		Guide: Guide{
 			Needs: []string{
 				"SSH to the Docker host, and Docker Compose on it (or docker run).",
@@ -627,6 +627,7 @@ var guides = map[string]kindInfo{
 				"A host that is a Proxmox VM or LXC: its containers appear under that guest (matched by address), not as a second machine.",
 				"Containers on the default bridge share the host's address: they're checked there, at the ports they publish only.",
 				"Podman: turn on its Docker-compatible API (systemctl --user enable --now podman.socket) and point the same proxy at that socket.",
+				"Homepage labels (homepage.name, homepage.group, homepage.widget.*…) become suggestions on the container's Home card in edit mode. Labels whose name carries a credential word (key, password, token, username…) are never kept: type a widget's key in its editor.",
 			},
 			Doc: "§8 Docker hosts",
 		}},

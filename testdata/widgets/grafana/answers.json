@@ -1,0 +1,15 @@
+{
+  "GET /api/admin/stats": {
+    "dashboards": 12,
+    "datasources": 3,
+    "alerts": 8
+  },
+  "GET /api/alertmanager/grafana/api/v2/alerts": [
+    {
+      "labels": {}
+    },
+    {
+      "labels": {}
+    }
+  ]
+}

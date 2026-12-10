@@ -1,0 +1,35 @@
+{
+  "GET /lineup.json": [
+    {
+      "GuideNumber": "2.1",
+      "GuideName": "EXMP",
+      "HD": 1
+    },
+    {
+      "GuideNumber": "4.1",
+      "GuideName": "DEMO",
+      "HD": 0
+    },
+    {
+      "GuideNumber": "5.1",
+      "GuideName": "TEST",
+      "HD": 1
+    }
+  ],
+  "GET /status.json": [
+    {
+      "Resource": "tuner0",
+      "VctNumber": "2.1",
+      "VctName": "EXMP",
+      "Frequency": 57000000,
+      "SignalStrengthPercent": 87,
+      "SignalQualityPercent": 100,
+      "SymbolQualityPercent": 100,
+      "TargetIP": "10.0.0.31",
+      "NetworkRate": 8100000
+    },
+    {
+      "Resource": "tuner1"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 86400
+  },
+  {
+    "key": "cpuLoad",
+    "label": "Load",
+    "format": "number",
+    "value": 0.25
+  },
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "bytesTx",
+    "label": "Sent",
+    "format": "bytes",
+    "value": 1048576
+  },
+  {
+    "key": "bytesRx",
+    "label": "Received",
+    "format": "bytes",
+    "value": 5242880
+  }
+]

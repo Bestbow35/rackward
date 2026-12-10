@@ -1,0 +1,26 @@
+[
+  {
+    "key": "dashboards",
+    "label": "Dashboards",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "datasources",
+    "label": "Data sources",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "totalalerts",
+    "label": "Alert rules",
+    "format": "number",
+    "value": 8
+  },
+  {
+    "key": "alertstriggered",
+    "label": "Firing",
+    "format": "number",
+    "value": 2
+  }
+]

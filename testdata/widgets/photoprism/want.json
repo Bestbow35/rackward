@@ -1,0 +1,26 @@
+[
+  {
+    "key": "albums",
+    "label": "Albums",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "photos",
+    "label": "Photos",
+    "format": "number",
+    "value": 4200
+  },
+  {
+    "key": "videos",
+    "label": "Videos",
+    "format": "number",
+    "value": 130
+  },
+  {
+    "key": "people",
+    "label": "People",
+    "format": "number",
+    "value": 9
+  }
+]

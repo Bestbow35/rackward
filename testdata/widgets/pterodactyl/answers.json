@@ -1,0 +1,44 @@
+{
+  "GET /api/application/nodes": {
+    "object": "list",
+    "data": [
+      {
+        "attributes": {
+          "id": 1,
+          "relationships": {
+            "servers": {
+              "data": [
+                {
+                  "attributes": {
+                    "id": 1
+                  }
+                },
+                {
+                  "attributes": {
+                    "id": 2
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "attributes": {
+          "id": 2,
+          "relationships": {
+            "servers": {
+              "data": [
+                {
+                  "attributes": {
+                    "id": 3
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

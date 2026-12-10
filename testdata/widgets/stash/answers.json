@@ -1,0 +1,22 @@
+{
+  "POST /graphql": {
+    "data": {
+      "stats": {
+        "scene_count": 420,
+        "scenes_size": 1099511627776,
+        "scenes_duration": 864000,
+        "image_count": 3300,
+        "images_size": 21474836480,
+        "gallery_count": 60,
+        "performer_count": 150,
+        "studio_count": 25,
+        "movie_count": 12,
+        "tag_count": 90,
+        "total_o_count": 7,
+        "total_play_duration": 360000,
+        "total_play_count": 500,
+        "scenes_played": 210
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "key": "result",
+    "label": "Pipeline",
+    "format": "text",
+    "value": "Succeeded"
+  },
+  {
+    "key": "totalPrs",
+    "label": "Pull requests",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "myPrs",
+    "label": "Mine",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "approved",
+    "label": "Approved",
+    "format": "number",
+    "value": 1
+  }
+]

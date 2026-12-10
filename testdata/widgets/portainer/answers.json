@@ -1,0 +1,19 @@
+{
+  "GET /api/endpoints/1/docker/containers/json": [
+    {
+      "Id": "a",
+      "State": "running"
+    },
+    {
+      "Id": "b",
+      "State": "running"
+    },
+    {
+      "Id": "c",
+      "State": "exited"
+    }
+  ],
+  "GET /api/kubernetes/1/applications/count": 4,
+  "GET /api/kubernetes/1/services/count": 6,
+  "GET /api/kubernetes/1/namespaces/count": 3
+}

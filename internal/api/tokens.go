@@ -34,7 +34,7 @@ type TokenStore interface {
 	TouchToken(ctx context.Context, id int64, at time.Time, from string) error
 }
 
-// Token scopes. Only the ones in tokenScopes can be given out; M31 adds mcp.
+// Token scopes. Only the ones in tokenScopes can be given out.
 const (
 	ScopeRead    = "read"
 	ScopeMetrics = "metrics"
@@ -56,6 +56,9 @@ var tokenScopes = []TokenScope{
 		"backups, logs, sources, alert targets, accounts or settings, and never a change of any kind."},
 	{Name: ScopeMetrics, Label: "Metrics", About: "The lab as Prometheus metrics at /metrics: whether each device, service and link is up, " +
 		"UPS and power readings, disk and pool health, backup age, certificate expiry and how Rackward itself is running. Nothing else."},
+	{Name: ScopeMCP, Label: "MCP (AI assistants)", About: "An AI assistant asks about the lab through Rackward's MCP server at /mcp: " +
+		"devices, cables, what changed, what goes down with what, alerts, addresses, exposure, backups, updates, certificates, " +
+		"notes and the recovery plan. Its tools only read. What the assistant reads goes to its AI provider."},
 }
 
 // tokenRoutes is every route a token may GET, and the scope that opens it.
@@ -68,6 +71,8 @@ var tokenRoutes = map[string]string{
 	"GET /api/summary":               ScopeRead,
 	"GET /api/topology":              ScopeRead,
 	"GET /api/devices":               ScopeRead,
+	"GET /api/devices.csv":           ScopeRead,
+	"GET /api/devices.md":            ScopeRead,
 	"GET /api/devices/{id}":          ScopeRead,
 	"GET /api/devices/{id}/versions": ScopeRead,
 	"GET /api/events":                ScopeRead,
@@ -172,6 +177,17 @@ func (a *auth) tokenRequest(w http.ResponseWriter, r *http.Request, secret strin
 		writeError(w, http.StatusUnauthorized, "invalid, revoked or expired token")
 		return
 	}
+	if r.URL.Path == "/mcp" {
+		// The MCP server (M31) is the one route a token POSTs to: its tools
+		// only read (internal/mcp, mcpRoutes). Its own scope, nothing else's.
+		if !slices.Contains(tok.Scopes, ScopeMCP) {
+			writeError(w, http.StatusForbidden, "this token has no mcp scope")
+			return
+		}
+		a.touchToken(r, tok)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, "token:"+tok.Name)))
+		return
+	}
 	if r.Method != http.MethodGet {
 		a.record(model.LogEntry{Category: model.LogLogin, Action: "token_refused", Actor: "token:" + tok.Name,
 			Remote: a.clientAddr(r), Severity: model.SevWarning, Outcome: model.OutcomeFailure,
@@ -273,6 +289,11 @@ func (s *server) tokensEnabled() bool {
 func scopeList() []TokenScope {
 	out := make([]TokenScope, len(tokenScopes))
 	for i, sc := range tokenScopes {
+		if sc.Name == ScopeMCP {
+			sc.Reads = []string{"POST /mcp"}
+			out[i] = sc
+			continue
+		}
 		sc.Reads = []string{}
 		for p, scope := range tokenRoutes {
 			if scope == sc.Name {

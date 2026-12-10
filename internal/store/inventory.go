@@ -83,14 +83,14 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	st := &diff.State{}
 	err := s.each(ctx, "devices", `SELECT id, COALESCE(correlate_id,''), kind, name, hostname, vendor, model,
 		model_code, serial, os, os_version, mgmt_ip, chassis_id, macs, COALESCE(parent_device_id,''), guest_kind,
-		guest_id, status, image, image_digest, observed, source, sources, manual_fields, present, missing_cycles,
-		first_seen, last_seen FROM device ORDER BY id`, func(rows *sql.Rows) error {
+		guest_id, status, image, image_digest, home_labels, observed, source, sources, manual_fields, present,
+		missing_cycles, first_seen, last_seen FROM device ORDER BY id`, func(rows *sql.Rows) error {
 		var d diff.Device
-		var macs, sources, manual, first, last, kind, status, gk string
+		var macs, sources, manual, first, last, kind, status, gk, labels string
 		var observed, present int
 		if err := rows.Scan(&d.ID, &d.CorrelateID, &kind, &d.Name, &d.Hostname, &d.Vendor, &d.Model, &d.ModelCode,
 			&d.Serial, &d.OS, &d.OSVersion, &d.MgmtIP, &d.ChassisID, &macs, &d.ParentID, &gk, &d.GuestID,
-			&status, &d.Image, &d.ImageDigest, &observed, &d.Source, &sources, &manual, &present, &d.Missing, &first,
+			&status, &d.Image, &d.ImageDigest, &labels, &observed, &d.Source, &sources, &manual, &present, &d.Missing, &first,
 			&last); err != nil {
 			return err
 		}
@@ -99,6 +99,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 		_ = json.Unmarshal([]byte(macs), &d.MACs)
 		_ = json.Unmarshal([]byte(sources), &d.Sources)
 		_ = json.Unmarshal([]byte(manual), &d.ManualFields)
+		if labels != "" && labels != "{}" {
+			_ = json.Unmarshal([]byte(labels), &d.HomeLabels)
+		}
 		d.FirstSeen, d.LastSeen = parseTS(first), parseTS(last)
 		st.Devices = append(st.Devices, d)
 		return nil
@@ -367,7 +370,8 @@ var lockable = []string{"kind", "name", "hostname", "vendor", "model", "model_co
 	"os_version", "mgmt_ip", "chassis_id", "macs", "parent_device_id", "guest_kind", "guest_id", "status"}
 
 var deviceCols = append(append([]string{"id", "correlate_id"}, lockable...),
-	"image", "image_digest", "observed", "source", "sources", "present", "missing_cycles", "first_seen", "last_seen")
+	"image", "image_digest", "home_labels", "observed", "source", "sources", "present", "missing_cycles", "first_seen",
+	"last_seen")
 
 // Content columns: a change bumps updated_at (tracking columns alone don't).
 var deviceContent = append(append([]string{}, lockable...), "image", "image_digest", "observed", "source", "present")
@@ -444,7 +448,8 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 		}
 		if _, err := tx.ExecContext(ctx, deviceUpsert, d.ID, cid, string(d.Kind), d.Name, d.Hostname, d.Vendor,
 			d.Model, d.ModelCode, d.Serial, d.OS, d.OSVersion, d.MgmtIP, d.ChassisID, js(d.MACs), parent,
-			string(d.GuestKind), d.GuestID, status, d.Image, d.ImageDigest, b2i(d.Observed), d.Source, js(d.Sources),
+			string(d.GuestKind), d.GuestID, status, d.Image, d.ImageDigest, labelsJSON(d.HomeLabels), b2i(d.Observed), d.Source,
+			js(d.Sources),
 			b2i(d.Present), d.Missing, ts(d.FirstSeen), ts(d.LastSeen)); err != nil {
 			return nil, fmt.Errorf("store: device %s: %w", d.ID, err)
 		}
@@ -869,4 +874,16 @@ func (s *Store) LastRuns(ctx context.Context) ([]Run, error) {
 		return nil
 	})
 	return out, err
+}
+
+// labelsJSON is a container's homepage.* labels as stored ("{}" for none).
+func labelsJSON(m map[string]string) string {
+	if len(m) == 0 {
+		return "{}"
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
 }

@@ -1,0 +1,20 @@
+[
+  {
+    "key": "nodes",
+    "label": "Nodes",
+    "format": "text",
+    "value": "1 / 1"
+  },
+  {
+    "key": "vms",
+    "label": "VMs",
+    "format": "text",
+    "value": "1 / 2"
+  },
+  {
+    "key": "lxcs",
+    "label": "LXCs",
+    "format": "text",
+    "value": "2 / 2"
+  }
+]

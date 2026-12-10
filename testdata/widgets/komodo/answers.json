@@ -1,0 +1,24 @@
+{
+  "POST /read {\"type\":\"GetDockerContainersSummary\",\"params\":{}}": {
+    "total": 25,
+    "running": 21,
+    "stopped": 2,
+    "unhealthy": 1,
+    "unknown": 1
+  },
+  "POST /read {\"type\":\"GetStacksSummary\",\"params\":{}}": {
+    "total": 6,
+    "running": 5,
+    "stopped": 1,
+    "down": 0,
+    "unhealthy": 0,
+    "unknown": 0
+  },
+  "POST /read {\"type\":\"GetServersSummary\",\"params\":{}}": {
+    "total": 3,
+    "healthy": 3,
+    "warning": 0,
+    "unhealthy": 0,
+    "disabled": 0
+  }
+}

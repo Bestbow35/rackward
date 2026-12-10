@@ -1,0 +1,14 @@
+{
+  "GET /api/v1/quote?symbol=AAPL": {
+    "c": 231.4,
+    "dp": 1.234
+  },
+  "GET /api/v1/quote?symbol=MSFT": {
+    "c": 0,
+    "dp": null
+  },
+  "GET /api/v1/stock/market-status": {
+    "exchange": "US",
+    "isOpen": false
+  }
+}

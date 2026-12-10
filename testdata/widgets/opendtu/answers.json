@@ -1,0 +1,24 @@
+{
+  "GET /api/livedata/status": {
+    "total": {
+      "Power": {
+        "v": 612.4,
+        "u": "W"
+      },
+      "YieldDay": {
+        "v": 2310.6,
+        "u": "Wh"
+      }
+    },
+    "inverters": [
+      {
+        "serial": "1",
+        "limit_absolute": 800
+      },
+      {
+        "serial": "2",
+        "limit_absolute": 600
+      }
+    ]
+  }
+}

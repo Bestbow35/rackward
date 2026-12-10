@@ -397,6 +397,10 @@ func (a *auth) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// /metrics is guarded like /api (M28): it answers a token with the
 		// metrics scope, a signed-in person, or anyone with metrics.public.
+		if r.URL.Path == "/mcp" {
+			a.mcpRequest(w, r, next)
+			return
+		}
 		metricsPath := r.URL.Path == "/metrics"
 		if (!strings.HasPrefix(r.URL.Path, "/api/") && !metricsPath) || openAPIPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
@@ -431,6 +435,30 @@ func (a *auth) middleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, u)))
 	})
+}
+
+// mcpRequest guards /mcp (M31): a token with the mcp scope, sent as a
+// Bearer header. A browser session isn't enough: an MCP client is a program
+// with its own key, revocable on its own. With server.auth: none it's open,
+// like the rest of the API.
+func (a *auth) mcpRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
+	switch {
+	case a.cfg.Mode == AuthNone:
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, "mcp")))
+		return
+	case a.cfg.Mode != AuthPassword && a.cfg.Mode != AuthProxy:
+		writeError(w, http.StatusUnauthorized, "not logged in")
+		return
+	case tokenInURL(r):
+		writeError(w, http.StatusBadRequest, "send a token in the Authorization header (Bearer), never in the address")
+		return
+	}
+	if secret, ok := bearer(r); ok {
+		a.tokenRequest(w, r, secret, next)
+		return
+	}
+	w.Header().Set("WWW-Authenticate", `Bearer realm="rackward"`)
+	writeError(w, http.StatusUnauthorized, "send an API token with the mcp scope: Authorization: Bearer rwt_…")
 }
 
 // knownMode: an unknown server.auth locks everything (validation refuses one,

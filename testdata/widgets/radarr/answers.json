@@ -1,0 +1,45 @@
+{
+  "GET /api/v3/movie": [
+    {
+      "id": 1,
+      "title": "Movie One",
+      "monitored": true,
+      "hasFile": true,
+      "isAvailable": true
+    },
+    {
+      "id": 2,
+      "title": "Movie Two",
+      "monitored": true,
+      "hasFile": false,
+      "isAvailable": true
+    },
+    {
+      "id": 3,
+      "title": "Movie Three",
+      "monitored": true,
+      "hasFile": false,
+      "isAvailable": false
+    },
+    {
+      "id": 4,
+      "title": "Movie Four",
+      "monitored": false,
+      "hasFile": false,
+      "isAvailable": true
+    }
+  ],
+  "GET /api/v3/queue/status": {
+    "totalCount": 1
+  },
+  "GET /api/v3/queue/details": [
+    {
+      "movieId": 2,
+      "size": 1000,
+      "sizeleft": 250,
+      "timeleft": "00:05:00",
+      "status": "downloading",
+      "trackedDownloadState": "downloading"
+    }
+  ]
+}

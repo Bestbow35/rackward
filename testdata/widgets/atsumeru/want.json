@@ -1,0 +1,26 @@
+[
+  {
+    "key": "series",
+    "label": "Series",
+    "format": "number",
+    "value": 42
+  },
+  {
+    "key": "archives",
+    "label": "Archives",
+    "format": "number",
+    "value": 380
+  },
+  {
+    "key": "chapters",
+    "label": "Chapters",
+    "format": "number",
+    "value": 5120
+  },
+  {
+    "key": "categories",
+    "label": "Categories",
+    "format": "number",
+    "value": 9
+  }
+]

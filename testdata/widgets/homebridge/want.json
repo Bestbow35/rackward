@@ -1,0 +1,20 @@
+[
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "updates",
+    "label": "Updates",
+    "format": "text",
+    "value": "Update available"
+  },
+  {
+    "key": "child_bridges",
+    "label": "Child bridges",
+    "format": "text",
+    "value": "2 / 3"
+  }
+]

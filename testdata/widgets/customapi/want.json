@@ -1,0 +1,16 @@
+[
+  {
+    "key": "custom1",
+    "label": "Count",
+    "format": "number",
+    "value": 17,
+    "custom": true
+  },
+  {
+    "key": "custom2",
+    "label": "First",
+    "format": "text",
+    "value": "first",
+    "custom": true
+  }
+]

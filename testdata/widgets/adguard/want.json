@@ -1,0 +1,26 @@
+[
+  {
+    "key": "queries",
+    "label": "Queries",
+    "format": "number",
+    "value": 48213
+  },
+  {
+    "key": "blocked",
+    "label": "Blocked",
+    "format": "number",
+    "value": 6120
+  },
+  {
+    "key": "filtered",
+    "label": "Filtered",
+    "format": "number",
+    "value": 15
+  },
+  {
+    "key": "latency",
+    "label": "Latency",
+    "format": "duration",
+    "value": 0.0042
+  }
+]

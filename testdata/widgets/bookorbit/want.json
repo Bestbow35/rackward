@@ -1,0 +1,38 @@
+[
+  {
+    "key": "books",
+    "label": "Books",
+    "format": "number",
+    "value": 640
+  },
+  {
+    "key": "authors",
+    "label": "Authors",
+    "format": "number",
+    "value": 212
+  },
+  {
+    "key": "series",
+    "label": "Series",
+    "format": "number",
+    "value": 37
+  },
+  {
+    "key": "storage",
+    "label": "Storage",
+    "format": "bytes",
+    "value": 21474836480
+  },
+  {
+    "key": "reading",
+    "label": "Reading",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "finished",
+    "label": "Finished",
+    "format": "number",
+    "value": 58
+  }
+]

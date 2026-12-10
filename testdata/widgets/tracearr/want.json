@@ -1,0 +1,43 @@
+[
+  {
+    "key": "streams",
+    "label": "Streams",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "transcodes",
+    "label": "Transcodes",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "directplay",
+    "label": "Direct play",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "bitrate",
+    "label": "Bitrate",
+    "format": "text",
+    "value": "18.4 Mbps"
+  },
+  {
+    "key": "nowplaying",
+    "label": "Now playing",
+    "format": "list",
+    "value": [
+      {
+        "title": "Example Movie",
+        "sub": "guest · paused · direct · 10:00",
+        "progress": 8.333333333333332
+      },
+      {
+        "title": "Example Show · The Long Night",
+        "sub": "viewer · playing · transcoding · 20:00",
+        "progress": 40
+      }
+    ]
+  }
+]

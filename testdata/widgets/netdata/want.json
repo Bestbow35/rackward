@@ -1,0 +1,14 @@
+[
+  {
+    "key": "warnings",
+    "label": "Warnings",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "criticals",
+    "label": "Critical",
+    "format": "number",
+    "value": 1
+  }
+]

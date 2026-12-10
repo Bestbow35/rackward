@@ -1,0 +1,14 @@
+[
+  {
+    "key": "networth",
+    "label": "Net worth",
+    "format": "text",
+    "value": "€12,345.67"
+  },
+  {
+    "key": "budget",
+    "label": "Budget",
+    "format": "text",
+    "value": "€ 432.10 / € 1500.00"
+  }
+]

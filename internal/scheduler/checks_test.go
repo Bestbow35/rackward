@@ -167,3 +167,42 @@ func TestCheckLoopDownAndUp(t *testing.T) {
 		t.Fatalf("status %s", v.Check.Status)
 	}
 }
+
+// M30: services.checks: false pauses every stored check, down ones included,
+// so nothing stays up or down on a check that no longer runs; a second call
+// finds nothing to pause. With checks on again the loop runs them as before.
+func TestPauseAll(t *testing.T) {
+	ctx := context.Background()
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "p.db"), quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	svc := &service{t: t, addr: "127.0.0.1:0"}
+	svc.start()
+	defer svc.stop()
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	l := &CheckLoop{Store: st, Interval: time.Minute, Timeout: time.Second, Log: quiet, Now: func() time.Time { return now },
+		Manual: []ManualService{{ManualService: store.ManualService{Name: "app", Kind: "tcp", Target: svc.addr, IntervalS: 60, TimeoutS: 1}}}}
+	if _, err := l.Discover(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := l.RunRound(ctx); err != nil || r.Up != 1 {
+		t.Fatalf("first round: %+v %v", r, err)
+	}
+	if n, err := l.PauseAll(ctx); err != nil || n != 1 {
+		t.Fatalf("PauseAll = %d, %v", n, err)
+	}
+	svcs, _ := st.Services(ctx)
+	if svcs[0].Check.Status != "paused" {
+		t.Errorf("status after PauseAll = %q", svcs[0].Check.Status)
+	}
+	if n, err := l.PauseAll(ctx); err != nil || n != 0 {
+		t.Errorf("second PauseAll = %d, %v", n, err)
+	}
+	now = now.Add(2 * time.Minute)
+	if r, err := l.RunRound(ctx); err != nil || r.Ran != 1 || r.Up != 1 || len(r.Events) != 0 {
+		t.Errorf("checks on again: %+v %v (no service_up for a paused check)", r, err)
+	}
+}

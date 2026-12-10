@@ -1,0 +1,22 @@
+{
+  "GET /cmk/check_mk/api/1.0/domain-types/service/collections/all": {
+    "value": [
+      {
+        "id": "a"
+      },
+      {
+        "id": "b"
+      },
+      {
+        "id": "c"
+      }
+    ]
+  },
+  "GET /cmk/check_mk/api/1.0/domain-types/host/collections/all": {
+    "value": [
+      {
+        "id": "h1"
+      }
+    ]
+  }
+}

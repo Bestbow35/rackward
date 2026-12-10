@@ -29,6 +29,7 @@ var pages = map[string]demoPage{
 	"proxy-01:80":       {title: "Nginx Proxy Manager", color: "#f15833"},
 	"proxy-01:443":      {title: "Nginx Proxy Manager", color: "#f15833"},
 	"media-01:32400":    {title: "Unauthorized", status: http.StatusUnauthorized, header: map[string]string{"X-Plex-Protocol": "1.0"}},
+	"media-01:8181":     {title: "Tautulli - Home", color: "#e5a00d"},
 	"wiki-01:8000":      {title: "BookStack", color: "#206ea7"},
 	"monitor-01:3000":   {title: "Grafana", color: "#f05a28"},
 	"monitor-01:9090":   {title: "Prometheus Time Series Collection and Processing Server", color: "#e6522c"},

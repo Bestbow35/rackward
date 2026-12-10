@@ -1,0 +1,16 @@
+{
+  "GET /proxy/drive/api/v2/storage": {
+    "pools": [
+      {
+        "capacity": 8000000000000,
+        "usage": 3000000000000,
+        "status": "fullyOperational"
+      },
+      {
+        "capacity": 4000000000000,
+        "usage": 1000000000000,
+        "status": "fullyOperational"
+      }
+    ]
+  }
+}

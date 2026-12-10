@@ -1,0 +1,26 @@
+[
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 1307045
+  },
+  {
+    "key": "cpuLoad",
+    "label": "CPU",
+    "format": "percent",
+    "value": 12
+  },
+  {
+    "key": "memoryUsed",
+    "label": "Memory",
+    "format": "percent",
+    "value": 25
+  },
+  {
+    "key": "numberOfLeases",
+    "label": "Leases",
+    "format": "number",
+    "value": 3
+  }
+]

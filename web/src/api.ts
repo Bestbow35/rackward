@@ -235,6 +235,7 @@ export interface DeviceDetail extends DeviceDTO {
   guests: DeviceDTO[];
   events: EventDTO[];
   services: ServiceDTO[];
+  checks_off?: boolean; // services.checks: false in the config (M30)
   health: HealthDTO[];
   health_badge?: HealthBadge;
   bmc?: BMCRef;
@@ -415,6 +416,19 @@ export type AccountResult = Session & { recovery_code?: string };
 export interface UISettings {
   default_page: string;
   nav: string[] | null; // null = the app's own choice
+  own_icon_first?: boolean; // Home cards: the app's own icon before the bundled one (M32)
+  /** Home widgets that call internet services are allowed (M34, off by default). */
+  internet_widgets?: boolean;
+  /** Those widgets and the hosts they call (read-only; the server's list). */
+  internet_services?: InternetService[];
+}
+
+export interface InternetService {
+  slug: string;
+  name: string;
+  calls: string[];
+  /** It can also use a source that already calls the service, with the switch off. */
+  source?: boolean;
 }
 
 export type PortMapFormat = "pdf" | "csv" | "cables";
@@ -478,6 +492,7 @@ export interface ServiceList {
   now: string;
   summary: { up: number; down: number; unknown: number; paused: number };
   services: ServiceDTO[];
+  checks_off?: boolean; // services.checks: false in the config (M30)
 }
 
 export interface CheckResultDTO {
@@ -1456,14 +1471,198 @@ export interface HomeTile {
   renamed?: boolean;
   custom_category?: boolean;
   members?: string[];
+  // M32: the card's description, icons, guest line and widget values.
+  description?: string;
+  icon_choice?: string;
+  icon?: string;
+  icon_dark?: string;
+  uploaded?: ("main" | "other")[];
+  guest?: { kind: "vm" | "lxc" | "container"; status: "running" | "stopped" | "unknown"; host?: string };
+  widgets: WidgetValues[];
+  /** M36: what the container's homepage.* labels suggest (applied only when asked). */
+  suggest?: LabelSuggestion;
+  /** Decision 0073: grid columns the card takes (absent: one). */
+  span?: number;
+  /** Decision 0074: the card's own colour (#rrggbb; absent: the page's) and how it is laid on. */
+  color?: string;
+  color_style?: CardColorStyle;
+}
+
+export type CardColorStyle = "" | "gradient" | "solid";
+
+export interface HomeGroup {
+  name: string;
+  position: number;
+  columns: number;
+  collapsed: boolean;
+  own: boolean;
+  // M36: "" | "row" = cards side by side; "column" = stacked, beside other column groups.
+  style: "" | "row" | "column";
+  icon: string;
+  tab: string;
+  hide_header: boolean;
+}
+
+// --- Home's layout, info strip, bookmarks, import (M36, decision 0072; internal/api/homelayout.go) ---
+
+export interface HomeLook {
+  title: string;
+  tabs: string[];
+  target: "_blank" | "_self";
+  status: "dot" | "text" | "off";
+  stats: boolean;
+  equal_heights: boolean;
+  full_width: boolean;
+  max_group_columns: number;
+  bg_blur: number;
+  bg_saturate: number;
+  bg_brightness: number;
+  bg_opacity: number;
+  card_blur: "" | "sm" | "md" | "lg" | "xl";
+  header_style: "underlined" | "boxed" | "clean";
+  quick_launch: boolean;
+  /** Decision 0073: cards small, as usual or large. */
+  card_size: "" | "sm" | "lg";
+  /** Decision 0074: the background behind every page ("") or Home only, the
+   * sidebar's opacity over it, and the cards' colour ("" = the theme's) and opacity. */
+  bg_scope: "" | "home";
+  side_opacity: number;
+  card_color: string;
+  card_opacity: number;
+}
+
+/** What the app frame draws behind every page (GET /api/home/backdrop). */
+export interface Backdrop {
+  background?: string;
+  look: HomeLook;
+}
+
+export type InfoKind = "greeting" | "datetime" | "logo" | "search" | "widget";
+
+export interface HomeInfo {
+  id: number;
+  kind: InfoKind;
+  settings: Record<string, string>;
+  widget?: WidgetValues;
+}
+
+export interface HomeBookmark {
+  id: number;
+  group: string;
+  name: string;
+  abbr: string;
+  icon: string;
+  url: string;
+  description: string;
+  position: number;
+  icon_url?: string;
+  icon_dark?: string;
+}
+
+export interface LabelSuggestion {
+  name?: string;
+  group?: string;
+  icon?: string;
+  description?: string;
+  href?: string;
+  widgets: {
+    type: string;
+    slug?: string;
+    name?: string;
+    url?: string;
+    settings: Record<string, string>;
+    fields: FieldChoice[];
+    missing?: string[];
+    problem?: string;
+  }[];
+}
+
+export interface ImportFiles {
+  services: string;
+  bookmarks: string;
+  widgets: string;
+  settings: string;
+}
+
+export interface ImportWidget {
+  type: string;
+  slug?: string;
+  name?: string;
+  keys?: string[];
+  missing?: string[];
+  borrow?: string;
+  unknown?: string[];
+  problem?: string;
+}
+
+export interface ImportPlan {
+  vars: { name: string; file: boolean; set: boolean }[];
+  groups: {
+    name: string;
+    layout?: { style: string; columns: number; icon?: string; tab?: string; collapsed?: boolean; hide_header?: boolean };
+    cards: {
+      name: string;
+      group: string;
+      href?: string;
+      description?: string;
+      icon?: string;
+      action: "update" | "link" | "skip";
+      match?: string;
+      match_name?: string;
+      match_by?: "address" | "container" | "link";
+      why?: string;
+      widgets: ImportWidget[];
+    }[];
+  }[];
+  bookmarks: { name: string; items: (HomeBookmark & { why?: string })[] }[];
+  info: { type: string; kind: InfoKind; settings: Record<string, string>; widget?: ImportWidget; problem?: string }[];
+  look?: HomeLook;
+  look_changes: string[];
+  unknown: string[];
+  conflicts: { id: string; what: string; current: string; new: string }[];
+  problems: string[];
+  counts: { groups: number; matched: number; links: number; skipped: number; widgets: number; bookmarks: number; info: number };
+}
+
+export interface ImportResult {
+  groups: number;
+  cards: number;
+  links: number;
+  widgets: number;
+  bookmarks: number;
+  info: number;
+  hidden: number;
+  look: boolean;
+  kept: number;
+  problems: string[];
+  keys_needed: string[];
 }
 
 export interface HomeData {
   tiles: HomeTile[];
   categories: string[];
+  groups: HomeGroup[];
   default_page: "map" | "home";
   identify: boolean;
+  widgets: boolean;
+  own_icon_first: boolean;
   summary: { up: number; down: number; unknown: number; hidden: number };
+  // M36
+  look: HomeLook;
+  background?: string;
+  info: HomeInfo[];
+  bookmarks: HomeBookmark[];
+}
+
+/** A look from the server, with what an older one lacks filled in. */
+export function lookOf(l: Partial<HomeLook> | undefined): HomeLook {
+  return {
+    title: "", target: "_blank", status: "dot", stats: true, equal_heights: false, full_width: false, max_group_columns: 4,
+    bg_blur: 0, bg_saturate: 100, bg_brightness: 100, bg_opacity: 100, card_blur: "", header_style: "underlined",
+    quick_launch: true, card_size: "", bg_scope: "", side_opacity: 55, card_color: "", card_opacity: 100,
+    ...l,
+    tabs: l?.tabs ?? [],
+  };
 }
 
 export interface TileEdit {
@@ -1472,6 +1671,219 @@ export interface TileEdit {
   url?: string;
   hidden: boolean | null;
   pinned: boolean;
+  description?: string;
+  icon?: string;
+  /** Decision 0073: grid columns (0 = one); absent keeps it. */
+  span?: number;
+  /** Decision 0074: the card's colour ("" = the page's) and its style; absent keeps them. */
+  color?: string;
+  color_style?: CardColorStyle;
+}
+
+// --- home widgets (M32, decision 0065; internal/widgets, internal/api/widgets.go) ---
+
+export type WidgetFormat =
+  | "number"
+  | "percent"
+  | "bytes"
+  | "bitrate"
+  | "byterate"
+  | "temperature"
+  | "duration"
+  | "date"
+  | "text"
+  | "list"
+  | "month"
+  | "agenda"
+  | "frame"
+  | "stream";
+
+export interface WidgetItem {
+  title: string;
+  sub?: string;
+  progress?: number;
+  /** RFC 3339, or YYYY-MM-DD for an all-day event (M35). */
+  date?: string;
+  /** An http(s) address the row opens (checked by the server). */
+  link?: string;
+  /** A calendar event's kind: tv, movie, music, book or event. */
+  tone?: string;
+  done?: boolean;
+}
+
+/** An embedded page's value (M35). */
+export interface WidgetFrame {
+  src: string;
+  height: number;
+  scroll: boolean;
+}
+
+export interface WidgetBlock {
+  key: string;
+  label: string;
+  format: WidgetFormat;
+  value: number | string | boolean | WidgetItem[] | WidgetFrame | null;
+  level?: "good" | "warn" | "danger";
+  value_only?: boolean;
+  error?: string;
+}
+
+export interface WidgetValues {
+  id: number;
+  tile: string;
+  slug: string;
+  name: string;
+  blocks: WidgetBlock[];
+  stale: boolean;
+  error?: string;
+  at?: string;
+  loading?: boolean;
+}
+
+export interface WidgetInput {
+  name: string;
+  label: string;
+  type?: string;
+  secret?: boolean;
+  required?: boolean;
+  options?: string[];
+  default?: string;
+  help?: string;
+  /** A "rows" input: a small table set here, sent as JSON (M34: PromQL queries, Home Assistant states). */
+  columns?: WidgetColumn[];
+  max_rows?: number;
+}
+
+export interface WidgetColumn {
+  name: string;
+  label: string;
+  options?: string[];
+  help?: string;
+}
+
+export interface WidgetDef {
+  slug: string;
+  name: string;
+  apps: string[];
+  inputs: WidgetInput[];
+  url_help?: string;
+  no_url?: boolean;
+  fields: { key: string; label: string; format: WidgetFormat; default: boolean }[];
+  docs: string[];
+  borrow: { from: "source" | "media"; kind: string; inputs: string[] }[];
+  internet?: boolean;
+  custom?: boolean;
+  guide: { needs: string; steps: string[]; read_only: string; failures: string[] };
+  /** Rows a list field shows unless the widget's list_len says. */
+  list_len: number;
+  /** Read no more often than this (seconds; a feed, M35). */
+  min_interval?: number;
+  /** Makes no request (an embedded page). */
+  local?: boolean;
+  /** A non-HTTP address: "tcp", "udp|tcp"… */
+  scheme?: string;
+  /** Can sit in Home's info strip; info_only: only there (M36). */
+  info?: boolean;
+  info_only?: boolean;
+}
+
+export interface Lendable {
+  from: "source" | "media";
+  name: string;
+  kind: string;
+  url?: string;
+}
+
+export interface WidgetDefs {
+  defs: WidgetDef[];
+  lendables: Lendable[];
+  min_interval: number;
+  default_interval: number;
+}
+
+export interface NumRule {
+  level: "good" | "warn" | "danger";
+  when: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "between" | "outside";
+  value?: number;
+  min?: number;
+  max?: number;
+  negate?: boolean;
+}
+
+export interface StrRule {
+  level: "good" | "warn" | "danger";
+  when: "equals" | "includes" | "startsWith" | "endsWith" | "regex";
+  value: string;
+  caseSensitive?: boolean;
+  negate?: boolean;
+}
+
+export interface Highlight {
+  numeric?: NumRule[];
+  string?: StrRule[];
+  valueOnly?: boolean;
+}
+
+export interface FieldChoice {
+  key: string;
+  label?: string;
+  highlight?: Highlight;
+  hide_zero?: boolean;
+}
+
+export interface CustomField {
+  key: string;
+  endpoint: string;
+  path: string;
+  label: string;
+  format: WidgetFormat;
+}
+
+export interface WidgetConfig {
+  id: number;
+  tile: string;
+  slug: string;
+  url: string;
+  insecure: boolean;
+  settings: Record<string, string>;
+  secrets_set?: Record<string, boolean>;
+  secrets?: Record<string, string | null>;
+  secret_error?: string;
+  fields: FieldChoice[];
+  custom: CustomField[];
+  interval: number;
+  list_len: number;
+  borrow?: { from: "source" | "media"; name: string } | null;
+  position: number;
+}
+
+export interface WidgetValue {
+  key: string;
+  label: string;
+  format: WidgetFormat;
+  value: WidgetBlock["value"];
+  error?: string;
+  custom?: boolean;
+  /** Nothing to show with these settings (a query row that isn't set). */
+  absent?: boolean;
+  /** Label and format come from the settings (a query row's own). */
+  dynamic?: boolean;
+}
+
+export interface WidgetTest {
+  ok: boolean;
+  error?: string;
+  problems?: string[];
+  values?: WidgetValue[];
+  defaults?: string[];
+}
+
+export interface IconHit {
+  app: string;
+  name: string;
+  aliases?: string[];
+  url: string;
+  url_dark: string;
 }
 
 // --- IPAM + VLAN matrix (M16, decision 0031; internal/ipam) ---
@@ -2484,6 +2896,8 @@ export const api = {
   logSummary: (f: LogFilter) =>
     call<{ summary: LogSummary; recurring?: LogRecurring[]; from: string; to: string }>("GET", `/api/logs/summary?${logParams(f)}`),
   deviceList: () => call<{ devices: DeviceDTO[] }>("GET", "/api/devices").then((r) => r.devices ?? []),
+  /** The device inventory as a file (M30): one row per device. */
+  deviceExportURL: (format: "csv" | "md") => `/api/devices.${format}`,
   logSetup: () => call<{ setup: LogSetup; senders: LogSender[] }>("GET", "/api/logs/setup"),
   logExportURL: (f: LogFilter, format: "csv" | "json") => {
     const p = logParams(f);
@@ -2519,14 +2933,66 @@ export const api = {
   routers: (device?: string) =>
     call<{ routers: RouterDTO[] }>("GET", "/api/routers" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.routers ?? []),
   home: () =>
-    call<HomeData>("GET", "/api/home").then((h) => ({ ...h, tiles: h.tiles ?? [], categories: h.categories ?? [] })),
+    call<HomeData>("GET", "/api/home").then((h) => ({
+      ...h,
+      tiles: (h.tiles ?? []).map((t) => ({ ...t, widgets: t.widgets ?? [] })),
+      categories: h.categories ?? [],
+      groups: h.groups ?? [],
+      info: h.info ?? [],
+      bookmarks: h.bookmarks ?? [],
+      look: lookOf(h.look),
+    })),
+  homeBackdrop: () => call<Backdrop>("GET", "/api/home/backdrop").then((b) => ({ ...b, look: lookOf(b.look) })),
   homeIconURL: (key: string, hash?: string) => `/api/home/icon/${encodeURIComponent(key)}${hash ? `?v=${hash}` : ""}`,
   saveTile: (key: string, t: TileEdit) => call<void>("PUT", `/api/home/tiles/${encodeURIComponent(key)}`, t),
   resetTile: (key: string) => call<void>("DELETE", `/api/home/tiles/${encodeURIComponent(key)}`),
-  addLink: (t: { name: string; url: string; category: string; pinned: boolean }) =>
+  addLink: (t: { name: string; url: string; category: string; pinned: boolean; description?: string; icon?: string }) =>
     call<{ key: string }>("POST", "/api/home/links", t),
   orderTiles: (keys: string[]) => call<void>("PUT", "/api/home/order", { keys }),
   refreshHome: () => call<void>("POST", "/api/home/refresh", {}),
+  watchHome: () => call<void>("PUT", "/api/home/watch", {}),
+  widgetDefs: () => call<WidgetDefs>("GET", "/api/home/widget-defs"),
+  widgets: () => call<WidgetConfig[]>("GET", "/api/home/widgets"),
+  addWidget: (w: Partial<WidgetConfig>) => call<{ id: number }>("POST", "/api/home/widgets", w),
+  saveWidget: (id: number, w: Partial<WidgetConfig>) => call<void>("PUT", `/api/home/widgets/${id}`, w),
+  removeWidget: (id: number) => call<void>("DELETE", `/api/home/widgets/${id}`),
+  testWidget: (w: Partial<WidgetConfig>) => call<WidgetTest>("POST", "/api/home/widgets/test", w),
+  saveGroup: (
+    name: string,
+    g: { columns: number; collapsed: boolean; own?: boolean; style?: string; icon?: string; tab?: string; hide_header?: boolean },
+  ) => call<void>("PUT", `/api/home/groups/${encodeURIComponent(name)}`, g),
+  saveLook: (l: HomeLook) => call<void>("PUT", "/api/home/look", l),
+  uploadBackground: (file: Blob) =>
+    fetch("/api/home/background", { method: "PUT", body: file, credentials: "same-origin" }).then(async (r) => {
+      if (!r.ok) throw new HttpError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? r.statusText);
+    }),
+  removeBackground: () => call<void>("DELETE", "/api/home/background"),
+  addInfo: (kind: InfoKind, settings: Record<string, string>) => call<{ id: number }>("POST", "/api/home/info", { kind, settings }),
+  saveInfo: (id: number, settings: Record<string, string>) => call<void>("PUT", `/api/home/info/${id}`, { settings }),
+  removeInfo: (id: number) => call<void>("DELETE", `/api/home/info/${id}`),
+  orderInfo: (ids: number[]) => call<void>("PUT", "/api/home/info-order", { ids }),
+  addBookmark: (b: Omit<HomeBookmark, "id" | "position">) => call<{ id: number }>("POST", "/api/home/bookmarks", b),
+  saveBookmark: (id: number, b: Omit<HomeBookmark, "id" | "position">) => call<void>("PUT", `/api/home/bookmarks/${id}`, b),
+  removeBookmark: (id: number) => call<void>("DELETE", `/api/home/bookmarks/${id}`),
+  orderBookmarks: (ids: number[]) => call<void>("PUT", "/api/home/bookmarks-order", { ids }),
+  previewImport: (files: ImportFiles, vars: Record<string, string>) =>
+    call<ImportPlan>("POST", "/api/home/import/preview", { files, vars }),
+  applyImport: (files: ImportFiles, vars: Record<string, string>, overwrite: string[], hide_others: boolean) =>
+    call<ImportResult>("POST", "/api/home/import", { files, vars, overwrite, hide_others }),
+  homeExportURL: () => "/api/home/export",
+  removeGroup: (name: string) => call<void>("DELETE", `/api/home/groups/${encodeURIComponent(name)}`),
+  orderGroups: (names: string[]) => call<void>("PUT", "/api/home/groups-order", { names }),
+  searchIcons: (q: string) => call<IconHit[]>("GET", `/api/home/icons/search?q=${encodeURIComponent(q)}`),
+  uploadIcon: (key: string, variant: "main" | "other", file: Blob) =>
+    fetch(`/api/home/icons/upload/${encodeURIComponent(key)}/${variant}`, {
+      method: "PUT",
+      body: file,
+      credentials: "same-origin",
+    }).then(async (r) => {
+      if (!r.ok) throw new HttpError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? r.statusText);
+    }),
+  removeIcon: (key: string, variant: "main" | "other") =>
+    call<void>("DELETE", `/api/home/icons/upload/${encodeURIComponent(key)}/${variant}`),
   settings: () => call<UISettings>("GET", "/api/settings"),
   saveSettings: (s: Partial<UISettings>) => call<void>("PUT", "/api/settings", s),
   services: (window: UptimeWindow) => call<ServiceList>("GET", `/api/services?window=${window}`),

@@ -1,0 +1,19 @@
+{
+  "GET /api/storage-metrics": {
+    "cleanupTotals": {
+      "itemsHandled": 58,
+      "episodesHandled": 30,
+      "moviesHandled": 20,
+      "showsHandled": 5,
+      "seasonsHandled": 3
+    },
+    "collectionSummary": {
+      "activeSizeBytes": 412000000000,
+      "movieSizeBytes": 300000000000,
+      "showSizeBytes": 112000000000
+    },
+    "totals": {
+      "totalSpace": 16000000000000
+    }
+  }
+}

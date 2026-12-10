@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+
+	"github.com/Bestbow35/rackward/internal/widgets"
 )
 
 const (
@@ -31,6 +33,13 @@ type UISettings struct {
 	DefaultPage string `json:"default_page"`
 	// Nav is the pages pinned to the sidebar; null = the UI's own choice.
 	Nav []string `json:"nav"`
+	// OwnIconFirst: Home cards show the app's own icon before the bundled one (M32).
+	OwnIconFirst bool `json:"own_icon_first"`
+	// InternetWidgets: Home widgets that call internet services are allowed
+	// (M34, off by default); InternetServices are those widgets and the hosts
+	// they would call.
+	InternetWidgets  bool                      `json:"internet_widgets"`
+	InternetServices []widgets.InternetService `json:"internet_services"`
 }
 
 // GET /api/settings
@@ -46,12 +55,20 @@ func (s *server) settings(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		nav, err = hd.UISetting(ctx, settingNav)
 	}
+	var own, inet string
+	if err == nil {
+		own, err = hd.UISetting(ctx, settingOwnIconFirst)
+	}
+	if err == nil {
+		inet, err = hd.UISetting(ctx, widgets.SettingInternet)
+	}
 	if err != nil {
 		s.log.Error("api: settings", "err", err)
 		writeError(w, http.StatusInternalServerError, "could not load the settings")
 		return
 	}
-	out := UISettings{DefaultPage: def}
+	out := UISettings{DefaultPage: def, OwnIconFirst: own == "1", InternetWidgets: inet == "1",
+		InternetServices: widgets.InternetServices()}
 	if !slices.Contains(startPages, out.DefaultPage) {
 		out.DefaultPage = "map"
 	}
@@ -73,13 +90,22 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		DefaultPage *string         `json:"default_page"`
-		Nav         json.RawMessage `json:"nav"`
+		DefaultPage  *string         `json:"default_page"`
+		Nav          json.RawMessage `json:"nav"`
+		OwnIconFirst *bool           `json:"own_icon_first"`
+		// InternetWidgets: M34's switch.
+		InternetWidgets *bool `json:"internet_widgets"`
 	}
 	if !decodeStrict(w, r, &b) {
 		return
 	}
 	save := map[string]string{}
+	if b.InternetWidgets != nil {
+		save[widgets.SettingInternet] = map[bool]string{true: "1", false: ""}[*b.InternetWidgets]
+	}
+	if b.OwnIconFirst != nil {
+		save[settingOwnIconFirst] = map[bool]string{true: "1", false: ""}[*b.OwnIconFirst]
+	}
 	if b.DefaultPage != nil {
 		if !slices.Contains(startPages, *b.DefaultPage) {
 			writeError(w, http.StatusBadRequest, "default_page: not a page Rackward can open on")
@@ -113,7 +139,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		save[settingNav] = string(enc)
 	}
 	if len(save) == 0 {
-		writeError(w, http.StatusBadRequest, "nothing to save: send default_page or nav")
+		writeError(w, http.StatusBadRequest, "nothing to save: send default_page, nav, own_icon_first or internet_widgets")
 		return
 	}
 	ctx, cancel := manualCtx(r)
@@ -122,6 +148,12 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		if err := hd.SetUISetting(ctx, k, v); err != nil {
 			s.manualError(w, "save the settings", err)
 			return
+		}
+	}
+	if b.InternetWidgets != nil {
+		s.log.Info("api: home widgets that call internet services", "on", *b.InternetWidgets)
+		if s.widgets.Loop != nil {
+			s.widgets.Loop.Trigger() // read (or stop reading) them now
 		}
 	}
 	s.broker.PublishHome()

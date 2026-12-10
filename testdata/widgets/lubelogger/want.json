@@ -1,0 +1,32 @@
+[
+  {
+    "key": "vehicles",
+    "label": "Vehicles",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "serviceRecords",
+    "label": "Service records",
+    "format": "number",
+    "value": 6
+  },
+  {
+    "key": "reminders",
+    "label": "Reminders",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "vehicle",
+    "label": "Vehicle",
+    "format": "text",
+    "value": "2019 Van"
+  },
+  {
+    "key": "nextReminder",
+    "label": "Next reminder",
+    "format": "date",
+    "value": "2027-01-15"
+  }
+]

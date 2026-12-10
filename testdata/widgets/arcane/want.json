@@ -1,0 +1,44 @@
+[
+  {
+    "key": "running",
+    "label": "Running",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "stopped",
+    "label": "Stopped",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "images",
+    "label": "Images",
+    "format": "number",
+    "value": 30
+  },
+  {
+    "key": "images_used",
+    "label": "Images used",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "images_unused",
+    "label": "Images unused",
+    "format": "number",
+    "value": 16
+  },
+  {
+    "key": "image_updates",
+    "label": "Updates",
+    "format": "number",
+    "value": 3
+  }
+]

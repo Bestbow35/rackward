@@ -33,7 +33,7 @@ import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
-import { fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
+import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
@@ -649,9 +649,16 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <HealthTable items={d.health} />
               </section>
             )}
+            {d.checks_off && d.services.length === 0 && (
+              <section className="card">
+                <h3>Services</h3>
+                <ChecksOffNote />
+              </section>
+            )}
             {d.services.length > 0 && (
               <section className="card">
                 <h3>Services</h3>
+                {d.checks_off && <ChecksOffNote />}
                 <table className="tbl">
                   <thead>
                     <tr>

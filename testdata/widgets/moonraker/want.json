@@ -1,0 +1,26 @@
+[
+  {
+    "key": "printer_state",
+    "label": "Printer",
+    "format": "text",
+    "value": "Ready"
+  },
+  {
+    "key": "layers",
+    "label": "Layers",
+    "format": "text",
+    "value": "42 / 120"
+  },
+  {
+    "key": "print_progress",
+    "label": "Progress",
+    "format": "percent",
+    "value": 35
+  },
+  {
+    "key": "print_status",
+    "label": "Status",
+    "format": "text",
+    "value": "Printing"
+  }
+]

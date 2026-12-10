@@ -1,0 +1,20 @@
+[
+  {
+    "key": "links",
+    "label": "Links",
+    "format": "number",
+    "value": 27
+  },
+  {
+    "key": "collections",
+    "label": "Collections",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "tags",
+    "label": "Tags",
+    "format": "number",
+    "value": 3
+  }
+]

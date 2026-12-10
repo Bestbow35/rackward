@@ -1,0 +1,18 @@
+{
+  "GET /api/v1/request/count": {
+    "total": 40,
+    "movie": 25,
+    "tv": 15,
+    "pending": 2,
+    "approved": 30,
+    "declined": 1,
+    "processing": 1,
+    "available": 25,
+    "completed": 26
+  },
+  "GET /api/v1/issue/count": {
+    "total": 5,
+    "open": 2,
+    "closed": 3
+  }
+}

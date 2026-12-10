@@ -1,0 +1,60 @@
+{
+  "GET /webapi/query.cgi": {
+    "data": {
+      "SYNO.DownloadStation.Task": {
+        "path": "DownloadStation/task.cgi",
+        "minVersion": 1,
+        "maxVersion": 3
+      }
+    },
+    "success": true
+  },
+  "POST /webapi/auth.cgi": {
+    "data": {
+      "sid": "fixture-sid"
+    },
+    "success": true
+  },
+  "GET /webapi/auth.cgi": {
+    "success": true
+  },
+  "GET /webapi/DownloadStation/task.cgi": {
+    "data": {
+      "offset": 0,
+      "total": 2,
+      "tasks": [
+        {
+          "id": "dbid_1",
+          "title": "debian-13.0.0-amd64-netinst.iso",
+          "size": 700000000,
+          "status": "downloading",
+          "type": "bt",
+          "additional": {
+            "transfer": {
+              "size_downloaded": 350000000,
+              "size_uploaded": 1000000,
+              "speed_download": 2500000,
+              "speed_upload": 10000
+            }
+          }
+        },
+        {
+          "id": "dbid_2",
+          "title": "ubuntu-24.04-desktop-amd64.iso",
+          "size": 6000000000,
+          "status": "seeding",
+          "type": "bt",
+          "additional": {
+            "transfer": {
+              "size_downloaded": 6000000000,
+              "size_uploaded": 900000000,
+              "speed_download": 0,
+              "speed_upload": 120000
+            }
+          }
+        }
+      ]
+    },
+    "success": true
+  }
+}

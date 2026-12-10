@@ -1,0 +1,59 @@
+{
+  "GET /api/dashboard/stats": [
+    {
+      "id": 1,
+      "name": "local",
+      "containers": {
+        "running": 10,
+        "stopped": 2,
+        "paused": 0,
+        "total": 12,
+        "pendingUpdates": 1
+      },
+      "metrics": {
+        "cpuPercent": 20,
+        "memoryPercent": 50
+      },
+      "images": {
+        "total": 20
+      },
+      "volumes": {
+        "total": 8
+      },
+      "stacks": {
+        "running": 3,
+        "total": 4
+      },
+      "events": {
+        "today": 5
+      }
+    },
+    {
+      "id": 2,
+      "name": "edge",
+      "containers": {
+        "running": 4,
+        "total": 5,
+        "paused": 1,
+        "pendingUpdates": 0
+      },
+      "metrics": {
+        "cpuPercent": 10,
+        "memoryPercent": 30
+      },
+      "images": {
+        "total": 6
+      },
+      "volumes": {
+        "total": 2
+      },
+      "stacks": {
+        "running": 1,
+        "total": 1
+      },
+      "events": {
+        "today": 1
+      }
+    }
+  ]
+}

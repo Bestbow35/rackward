@@ -2,7 +2,7 @@
 // one click from there, decision 0044), the live-update state and log out.
 // Pages report their SSE state with useShellLive so the shell doesn't open a
 // stream of its own.
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { api, type Session } from "./api";
 import { Icon, Logo } from "./Icons";
 import { href, type Route } from "./route";
@@ -13,6 +13,7 @@ import { SideTabs } from "./SideTabs";
 import { StartPageButton } from "./StartPageButton";
 import { TopBanner } from "./UpdateNotice";
 import { matches } from "./usePhone";
+import { BackdropProvider, backdropStyle, useBackdrop } from "./backdrop";
 
 type Live = "" | "live" | "connecting" | "reconnecting";
 const LiveContext = createContext<(s: Live) => void>(() => undefined);
@@ -96,117 +97,123 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
   // The device page belongs to the map; it has no entry of its own.
   const current = page === "device" ? "map" : page;
   const about = useAbout();
+  const [backdrop, setBackdrop] = useBackdrop();
+  const bgStyle = backdropStyle(backdrop, page);
+  const shellStyle = bgStyle ? ({ "--side-alpha": `${backdrop!.look.side_opacity}%` } as CSSProperties) : undefined;
 
   return (
     <LiveContext.Provider value={setLive}>
-      <div className={`shell ${slim ? "slim" : ""} ${open ? "drawer-open" : ""}`}>
-        <header className="topbar">
-          <button className="icon-btn ghost" onClick={() => setOpen(true)} aria-label="Open the menu">
-            <Icon name="menu" />
-          </button>
-          <a className="brand" href={href({ page: "root" })}>
-            <Logo size={22} /> Rackward
-          </a>
-          {live && <span className={`live live-${live}`} title="Live updates from the server"><span className="live-dot" /></span>}
-        </header>
-        <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
-
-        <nav className="sidebar" aria-label="Main">
-          <div className="side-head">
-            <a className="brand" href={href({ page: "root" })} title="Rackward">
-              <Logo />
-              <span className="brand-name">Rackward</span>
-            </a>
-            {session.demo && (
-              <span className="badge badge-demo side-label" title="The built-in fake lab (rackward serve --demo). Nothing on your network is read.">
-                demo
-              </span>
-            )}
-            <button className="icon-btn ghost drawer-close" onClick={() => setOpen(false)} aria-label="Close the menu">
-              <Icon name="close" />
+      <BackdropProvider set={setBackdrop}>
+        <div className={`shell ${slim ? "slim" : ""} ${open ? "drawer-open" : ""} ${bgStyle ? "has-backdrop" : ""}`} style={shellStyle}>
+          {bgStyle && <div className="app-bg" style={bgStyle} aria-hidden="true" />}
+          <header className="topbar">
+            <button className="icon-btn ghost" onClick={() => setOpen(true)} aria-label="Open the menu">
+              <Icon name="menu" />
             </button>
-          </div>
-
-          <SideTabs
-            current={current}
-            slim={slim}
-            arranging={arranging}
-            setup={unfinished ? progress : null}
-          />
-
-          <div className="side-foot">
-            <a
-              className="side-link"
-              href={href({ page: "settings" })}
-              aria-current={current === "settings" ? "page" : undefined}
-              title={slim ? "Settings and all pages" : "Every page, the sidebar, the start page, appearance and exports"}
-            >
-              <Icon name="settings" />
-              <span className="side-label">Settings</span>
-              <span className="side-label side-more">all pages</span>
+            <a className="brand" href={href({ page: "root" })}>
+              <Logo size={22} /> Rackward
             </a>
-            <div className="side-actions">
-              {session.mode === "password" && (
-                <button className="side-link" onClick={() => api.logout().finally(onLoggedOut)} title="Log out">
-                  <Icon name="logout" />
-                  <span className="side-label">Log out</span>
-                </button>
-              )}
-              <button
-                className="side-link arrange-btn"
-                aria-pressed={arranging}
-                onClick={() => setArranging(!arranging)}
-                title={arranging ? "Finish rearranging" : "Change the order of the tabs (or just drag one)"}
-              >
-                <Icon name={arranging ? "check" : "move"} />
-                <span className="side-label">{arranging ? "Done" : "Rearrange tabs"}</span>
-              </button>
-              <button className="side-link collapse-btn" onClick={toggleSlim} title={slim ? "Expand the sidebar" : "Collapse the sidebar"} aria-label={slim ? "Expand the sidebar" : "Collapse the sidebar"}>
-                <Icon name={slim ? "expand" : "collapse"} />
-                <span className="side-label">Collapse</span>
-              </button>
-              {/* Always last: not a tab, so it can't be moved or unpinned (decision 0049). */}
-              {session.mode === "password" && (
-                <a
-                  className="side-link"
-                  href={href({ page: "account" })}
-                  aria-current={current === "account" ? "page" : undefined}
-                  title={slim ? "Account" : "Your username, password and recovery code"}
-                >
-                  <Icon name="user" />
-                  <span className="side-label">Account</span>
-                </a>
-              )}
-            </div>
-            <div className="side-status">
-              {live && (
-                <span className={`live live-${live}`} title={`Live updates from the server: ${liveText[live].toLowerCase()}`}>
-                  <span className="live-dot" />
-                  <span className="side-label">{liveText[live]}</span>
+            {live && <span className={`live live-${live}`} title="Live updates from the server"><span className="live-dot" /></span>}
+          </header>
+          <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
+
+          <nav className="sidebar" aria-label="Main">
+            <div className="side-head">
+              <a className="brand" href={href({ page: "root" })} title="Rackward">
+                <Logo />
+                <span className="brand-name">Rackward</span>
+              </a>
+              {session.demo && (
+                <span className="badge badge-demo side-label" title="The built-in fake lab (rackward serve --demo). Nothing on your network is read.">
+                  demo
                 </span>
               )}
-              {about && (
-                <a
-                  className={`side-version ${about.latest?.newer ? "has-update" : ""}`}
-                  href={href({ page: "about" })}
-                  aria-current={current === "about" ? "page" : undefined}
-                  title={about.latest?.newer ? `Rackward ${versionLabel(about.latest.version ?? "")} is available` : "About Rackward"}
-                >
-                  <Icon name="info" size={18} className="side-version-icon" />
-                  <span className="side-label">Rackward {versionLabel(about.version)}</span>
-                  {about.latest?.newer && <span className="side-badge side-label">update</span>}
-                </a>
-              )}
+              <button className="icon-btn ghost drawer-close" onClick={() => setOpen(false)} aria-label="Close the menu">
+                <Icon name="close" />
+              </button>
             </div>
-          </div>
-        </nav>
 
-        <div className="content">
-          <TopBanner />
-          {/* The page itself, not the entry it lights up: a device page isn't the map. */}
-          <PageContext.Provider value={page}>{children}</PageContext.Provider>
+            <SideTabs
+              current={current}
+              slim={slim}
+              arranging={arranging}
+              setup={unfinished ? progress : null}
+            />
+
+            <div className="side-foot">
+              <a
+                className="side-link"
+                href={href({ page: "settings" })}
+                aria-current={current === "settings" ? "page" : undefined}
+                title={slim ? "Settings and all pages" : "Every page, the sidebar, the start page, appearance and exports"}
+              >
+                <Icon name="settings" />
+                <span className="side-label">Settings</span>
+                <span className="side-label side-more">all pages</span>
+              </a>
+              <div className="side-actions">
+                {session.mode === "password" && (
+                  <button className="side-link" onClick={() => api.logout().finally(onLoggedOut)} title="Log out">
+                    <Icon name="logout" />
+                    <span className="side-label">Log out</span>
+                  </button>
+                )}
+                <button
+                  className="side-link arrange-btn"
+                  aria-pressed={arranging}
+                  onClick={() => setArranging(!arranging)}
+                  title={arranging ? "Finish rearranging" : "Change the order of the tabs (or just drag one)"}
+                >
+                  <Icon name={arranging ? "check" : "move"} />
+                  <span className="side-label">{arranging ? "Done" : "Rearrange tabs"}</span>
+                </button>
+                <button className="side-link collapse-btn" onClick={toggleSlim} title={slim ? "Expand the sidebar" : "Collapse the sidebar"} aria-label={slim ? "Expand the sidebar" : "Collapse the sidebar"}>
+                  <Icon name={slim ? "expand" : "collapse"} />
+                  <span className="side-label">Collapse</span>
+                </button>
+                {/* Always last: not a tab, so it can't be moved or unpinned (decision 0049). */}
+                {session.mode === "password" && (
+                  <a
+                    className="side-link"
+                    href={href({ page: "account" })}
+                    aria-current={current === "account" ? "page" : undefined}
+                    title={slim ? "Account" : "Your username, password and recovery code"}
+                  >
+                    <Icon name="user" />
+                    <span className="side-label">Account</span>
+                  </a>
+                )}
+              </div>
+              <div className="side-status">
+                {live && (
+                  <span className={`live live-${live}`} title={`Live updates from the server: ${liveText[live].toLowerCase()}`}>
+                    <span className="live-dot" />
+                    <span className="side-label">{liveText[live]}</span>
+                  </span>
+                )}
+                {about && (
+                  <a
+                    className={`side-version ${about.latest?.newer ? "has-update" : ""}`}
+                    href={href({ page: "about" })}
+                    aria-current={current === "about" ? "page" : undefined}
+                    title={about.latest?.newer ? `Rackward ${versionLabel(about.latest.version ?? "")} is available` : "About Rackward"}
+                  >
+                    <Icon name="info" size={18} className="side-version-icon" />
+                    <span className="side-label">Rackward {versionLabel(about.version)}</span>
+                    {about.latest?.newer && <span className="side-badge side-label">update</span>}
+                  </a>
+                )}
+              </div>
+            </div>
+          </nav>
+
+          <div className="content">
+            <TopBanner />
+            {/* The page itself, not the entry it lights up: a device page isn't the map. */}
+            <PageContext.Provider value={page}>{children}</PageContext.Provider>
+          </div>
         </div>
-      </div>
+      </BackdropProvider>
     </LiveContext.Provider>
   );
 }

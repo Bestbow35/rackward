@@ -1,0 +1,45 @@
+{
+  "GET /api/summary": {
+    "data": {
+      "summary": {
+        "a": {
+          "device": {
+            "device_status": 0,
+            "archived": false
+          }
+        },
+        "b": {
+          "device": {
+            "device_status": 1,
+            "archived": false
+          }
+        },
+        "c": {
+          "device": {
+            "device_status": 2,
+            "archived": false
+          }
+        },
+        "d": {
+          "device": {
+            "device_status": 0,
+            "archived": true
+          }
+        },
+        "e": {
+          "device": {
+            "device_status": 9,
+            "archived": false
+          }
+        }
+      }
+    }
+  },
+  "GET /api/settings": {
+    "settings": {
+      "metrics": {
+        "status_threshold": 3
+      }
+    }
+  }
+}

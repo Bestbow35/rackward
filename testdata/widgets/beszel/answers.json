@@ -1,0 +1,46 @@
+{
+  "POST /api/collections/_superusers/auth-with-password": {
+    "token": "tok-1",
+    "record": {
+      "id": "u1"
+    }
+  },
+  "GET /api/collections/systems/records": {
+    "totalItems": 3,
+    "items": [
+      {
+        "id": "s1",
+        "name": "pve-01",
+        "status": "up",
+        "updated": "2026-12-09T11:59:00Z",
+        "info": {
+          "cpu": 12.5,
+          "mp": 48.2,
+          "dp": 61.0,
+          "bb": 125000,
+          "dt": 52.0,
+          "la": [
+            0.8,
+            0.6,
+            0.5
+          ],
+          "g": 0,
+          "u": 864000,
+          "v": "0.12.0"
+        }
+      },
+      {
+        "id": "s2",
+        "name": "nas-01",
+        "status": "up",
+        "info": {}
+      },
+      {
+        "id": "s3",
+        "name": "pi-01",
+        "status": "down",
+        "info": {}
+      }
+    ]
+  }
+}

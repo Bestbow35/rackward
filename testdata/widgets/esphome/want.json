@@ -1,0 +1,32 @@
+[
+  {
+    "key": "online",
+    "label": "Online",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "offline",
+    "label": "Offline",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "offline_alt",
+    "label": "Not online",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "unknown",
+    "label": "Unknown",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "number",
+    "value": 4
+  }
+]

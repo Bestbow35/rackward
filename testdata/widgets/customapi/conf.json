@@ -1,0 +1,18 @@
+{
+  "custom": [
+    {
+      "key": "custom1",
+      "endpoint": "answer",
+      "path": "data.count",
+      "label": "Count",
+      "format": "number"
+    },
+    {
+      "key": "custom2",
+      "endpoint": "answer",
+      "path": "items.0.name",
+      "label": "First",
+      "format": "text"
+    }
+  ]
+}

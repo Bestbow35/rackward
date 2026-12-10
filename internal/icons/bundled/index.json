@@ -1,0 +1,1327 @@
+[
+ {
+  "app": "2fauth",
+  "name": "2fauth",
+  "aliases": [
+   "2FA Authenticator"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "actual",
+  "name": "actual-budget",
+  "type": "svg"
+ },
+ {
+  "app": "adguard",
+  "name": "adguard-home",
+  "aliases": [
+   "AdGuard Home"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "alertmanager",
+  "name": "alertmanager",
+  "type": "svg"
+ },
+ {
+  "app": "apache",
+  "name": "apache",
+  "type": "svg"
+ },
+ {
+  "app": "audiobookshelf",
+  "name": "audiobookshelf",
+  "type": "svg"
+ },
+ {
+  "app": "authelia",
+  "name": "authelia",
+  "aliases": [
+   "identity-provider",
+   "reverse-proxy-auth"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "authentik",
+  "name": "authentik",
+  "type": "svg"
+ },
+ {
+  "app": "autobrr",
+  "name": "autobrr",
+  "type": "svg"
+ },
+ {
+  "app": "backrest",
+  "name": "backrest",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "bazarr",
+  "name": "bazarr",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "beszel",
+  "name": "beszel",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "bitwarden",
+  "name": "bitwarden",
+  "aliases": [
+   "Password Manager"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "bookstack",
+  "name": "bookstack",
+  "type": "svg"
+ },
+ {
+  "app": "byparr",
+  "name": "byparr",
+  "type": "svg"
+ },
+ {
+  "app": "cadvisor",
+  "name": "cadvisor",
+  "type": "png"
+ },
+ {
+  "app": "calibre-web",
+  "name": "calibre-web",
+  "type": "svg"
+ },
+ {
+  "app": "changedetection",
+  "name": "changedetection",
+  "type": "svg"
+ },
+ {
+  "app": "checkmk",
+  "name": "checkmk",
+  "type": "svg"
+ },
+ {
+  "app": "cockpit",
+  "name": "cockpit",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "code-server",
+  "name": "code-server",
+  "type": "png"
+ },
+ {
+  "app": "coder",
+  "name": "coder",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "copyparty",
+  "name": "copyparty",
+  "type": "svg"
+ },
+ {
+  "app": "crafty",
+  "name": "crafty-controller",
+  "type": "svg"
+ },
+ {
+  "app": "crowdsec",
+  "name": "crowdsec",
+  "type": "svg"
+ },
+ {
+  "app": "cups",
+  "name": "cups",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "dashy",
+  "name": "dashy",
+  "type": "png"
+ },
+ {
+  "app": "deluge",
+  "name": "deluge",
+  "aliases": [
+   "bittorrent-client",
+   "torrenting-app"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "dockge",
+  "name": "dockge",
+  "type": "svg"
+ },
+ {
+  "app": "docmost",
+  "name": "docmost",
+  "type": "png"
+ },
+ {
+  "app": "domoticz",
+  "name": "domoticz",
+  "type": "png"
+ },
+ {
+  "app": "dozzle",
+  "name": "dozzle",
+  "type": "svg"
+ },
+ {
+  "app": "drone",
+  "name": "drone",
+  "type": "png"
+ },
+ {
+  "app": "duplicati",
+  "name": "duplicati",
+  "type": "svg"
+ },
+ {
+  "app": "emby",
+  "name": "emby",
+  "type": "svg"
+ },
+ {
+  "app": "esphome",
+  "name": "esphome",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "esxi",
+  "name": "vmware-esxi",
+  "type": "svg"
+ },
+ {
+  "app": "evcc",
+  "name": "evcc",
+  "type": "svg"
+ },
+ {
+  "app": "excalidraw",
+  "name": "excalidraw",
+  "type": "svg"
+ },
+ {
+  "app": "filebrowser",
+  "name": "filebrowser",
+  "type": "svg"
+ },
+ {
+  "app": "fileflows",
+  "name": "fileflows",
+  "aliases": [
+   "media-processing",
+   "video-automation"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "firefly",
+  "name": "firefly",
+  "aliases": [
+   "Finance Manager"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "flaresolverr",
+  "name": "flaresolverr",
+  "type": "svg"
+ },
+ {
+  "app": "flood",
+  "name": "flood",
+  "type": "svg"
+ },
+ {
+  "app": "fluidd",
+  "name": "fluidd",
+  "type": "svg"
+ },
+ {
+  "app": "forgejo",
+  "name": "forgejo",
+  "aliases": [
+   "code-repository",
+   "gitea-fork"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "freshrss",
+  "name": "freshrss",
+  "aliases": [
+   "Feed Reader",
+   "RSS Reader"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "frigate",
+  "name": "frigate",
+  "aliases": [
+   "NVR"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "gatus",
+  "name": "gatus",
+  "aliases": [
+   "Uptime Monitor"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "ghost",
+  "name": "ghost",
+  "type": "png",
+  "on_dark": true
+ },
+ {
+  "app": "gitea",
+  "name": "gitea",
+  "type": "svg"
+ },
+ {
+  "app": "gitlab",
+  "name": "gitlab",
+  "aliases": [
+   "Code Hosting",
+   "GitLab"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "glance",
+  "name": "glance",
+  "type": "svg"
+ },
+ {
+  "app": "glances",
+  "name": "glances",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "go2rtc",
+  "name": "go2rtc",
+  "aliases": [
+   "RTSP Server"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "gotify",
+  "name": "gotify",
+  "type": "png"
+ },
+ {
+  "app": "grafana",
+  "name": "grafana",
+  "type": "svg"
+ },
+ {
+  "app": "graylog",
+  "name": "graylog",
+  "type": "svg"
+ },
+ {
+  "app": "grocy",
+  "name": "grocy",
+  "type": "svg"
+ },
+ {
+  "app": "guacamole",
+  "name": "guacamole",
+  "aliases": [
+   "rdp-gateway",
+   "vnc-gateway"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "harbor",
+  "name": "harbor",
+  "type": "svg"
+ },
+ {
+  "app": "headscale",
+  "name": "headscale",
+  "type": "svg"
+ },
+ {
+  "app": "healthchecks",
+  "name": "healthchecks",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "hedgedoc",
+  "name": "hedgedoc",
+  "aliases": [
+   "online-markdown-editor",
+   "realtime-markdown"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "heimdall",
+  "name": "heimdall",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "homarr",
+  "name": "homarr",
+  "aliases": [
+   "best-dashboard",
+   "dashboard",
+   "dashy",
+   "glance",
+   "homepage",
+   "homer"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "home-assistant",
+  "name": "home-assistant",
+  "type": "svg"
+ },
+ {
+  "app": "homebox",
+  "name": "homebox",
+  "type": "svg"
+ },
+ {
+  "app": "homebridge",
+  "name": "homebridge",
+  "aliases": [
+   "Smart Home Bridge"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "homepage",
+  "name": "homepage",
+  "type": "png"
+ },
+ {
+  "app": "idrac",
+  "name": "idrac",
+  "aliases": [
+   "Remote Access"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "ilo",
+  "name": "ilo",
+  "aliases": [
+   "Density Line (DL)",
+   "ProLiant"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "immich",
+  "name": "immich",
+  "type": "svg"
+ },
+ {
+  "app": "influxdb",
+  "name": "influxdb",
+  "type": "svg"
+ },
+ {
+  "app": "it-tools",
+  "name": "it-tools",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "jackett",
+  "name": "jackett",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "jdownloader",
+  "name": "jdownloader",
+  "type": "png"
+ },
+ {
+  "app": "jellyfin",
+  "name": "jellyfin",
+  "type": "svg"
+ },
+ {
+  "app": "jellyseerr",
+  "name": "jellyseerr",
+  "type": "svg"
+ },
+ {
+  "app": "jellystat",
+  "name": "jellystat",
+  "type": "png",
+  "on_dark": true
+ },
+ {
+  "app": "jenkins",
+  "name": "jenkins",
+  "aliases": [
+   "CI/CD"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "jupyter",
+  "name": "jupyter",
+  "type": "svg"
+ },
+ {
+  "app": "karakeep",
+  "name": "karakeep",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "kasm",
+  "name": "kasm",
+  "aliases": [
+   "Workspace Streaming"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "kavita",
+  "name": "kavita",
+  "type": "svg"
+ },
+ {
+  "app": "keycloak",
+  "name": "keycloak",
+  "type": "svg"
+ },
+ {
+  "app": "kibana",
+  "name": "kibana",
+  "aliases": [
+   "dashboarding-tool",
+   "log-analyzer"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "komga",
+  "name": "komga",
+  "type": "svg"
+ },
+ {
+  "app": "komodo",
+  "name": "komodo",
+  "aliases": [
+   "ide",
+   "text-editor"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "kopia",
+  "name": "kopia",
+  "type": "svg"
+ },
+ {
+  "app": "librenms",
+  "name": "librenms",
+  "type": "svg"
+ },
+ {
+  "app": "librespeed",
+  "name": "librespeed",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "lidarr",
+  "name": "lidarr",
+  "aliases": [
+   "audio-downloader",
+   "music-library-manager"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "linkwarden",
+  "name": "linkwarden",
+  "type": "png"
+ },
+ {
+  "app": "mainsail",
+  "name": "mainsail",
+  "type": "svg"
+ },
+ {
+  "app": "maintainerr",
+  "name": "maintainerr",
+  "type": "svg"
+ },
+ {
+  "app": "mealie",
+  "name": "mealie",
+  "aliases": [
+   "Recipe Manager"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "memos",
+  "name": "memos",
+  "type": "svg"
+ },
+ {
+  "app": "meshcentral",
+  "name": "meshcentral",
+  "type": "png"
+ },
+ {
+  "app": "metube",
+  "name": "metube",
+  "aliases": [
+   "video-downloader",
+   "youtube-dl-gui"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "miniflux",
+  "name": "miniflux",
+  "aliases": [
+   "feed-aggregator",
+   "minimalist-rss-reader"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "minio",
+  "name": "minio",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "motioneye",
+  "name": "motioneye",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "mylar",
+  "name": "mylar",
+  "type": "png"
+ },
+ {
+  "app": "myspeed",
+  "name": "myspeed",
+  "aliases": [
+   "Speed Test"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "n8n",
+  "name": "n8n",
+  "type": "svg"
+ },
+ {
+  "app": "navidrome",
+  "name": "navidrome",
+  "type": "svg"
+ },
+ {
+  "app": "netbox",
+  "name": "netbox",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "netdata",
+  "name": "netdata",
+  "type": "svg"
+ },
+ {
+  "app": "nextcloud",
+  "name": "nextcloud",
+  "type": "svg"
+ },
+ {
+  "app": "nginx",
+  "name": "nginx",
+  "aliases": [
+   "NGINX",
+   "Web Server"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "nginx-proxy-manager",
+  "name": "nginx-proxy-manager",
+  "aliases": [
+   "Reverse Proxy UI"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "node-red",
+  "name": "node-red",
+  "type": "svg"
+ },
+ {
+  "app": "notifiarr",
+  "name": "notifiarr",
+  "type": "svg"
+ },
+ {
+  "app": "ntfy",
+  "name": "ntfy",
+  "type": "svg"
+ },
+ {
+  "app": "ntopng",
+  "name": "ntopng",
+  "aliases": [
+   "network-analyzer",
+   "traffic-sniffer"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "nzbget",
+  "name": "nzbget",
+  "aliases": [
+   "nzb-downloader",
+   "usenet-client"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "octoprint",
+  "name": "octoprint",
+  "aliases": [
+   "3d-printer-server",
+   "printer-interface"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "ollama",
+  "name": "ollama",
+  "aliases": [
+   "LLM Server"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "omada",
+  "name": "omada",
+  "type": "svg"
+ },
+ {
+  "app": "ombi",
+  "name": "ombi",
+  "type": "svg"
+ },
+ {
+  "app": "open-webui",
+  "name": "open-webui",
+  "aliases": [
+   "llama-ui",
+   "ollama-webui"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "openhab",
+  "name": "openhab",
+  "aliases": [
+   "Home Automation"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "openmediavault",
+  "name": "openmediavault",
+  "type": "svg"
+ },
+ {
+  "app": "openwrt",
+  "name": "openwrt",
+  "aliases": [
+   "OpenWrt",
+   "custom-router-firmware",
+   "linux-based-router"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "opnsense",
+  "name": "opnsense",
+  "aliases": [
+   "Firewall",
+   "OPNsense",
+   "Router OS"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "organizr",
+  "name": "organizr",
+  "aliases": [
+   "Dashboard"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "outline",
+  "name": "outline",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "overseerr",
+  "name": "overseerr",
+  "aliases": [
+   "Media Request"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "owncast",
+  "name": "owncast",
+  "type": "svg"
+ },
+ {
+  "app": "owncloud",
+  "name": "owncloud",
+  "aliases": [
+   "Cloud Storage"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "pairdrop",
+  "name": "pairdrop",
+  "type": "png"
+ },
+ {
+  "app": "paperless",
+  "name": "paperless",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "passbolt",
+  "name": "passbolt",
+  "type": "svg"
+ },
+ {
+  "app": "pelican",
+  "name": "pelican-panel",
+  "type": "svg"
+ },
+ {
+  "app": "pfsense",
+  "name": "pfsense",
+  "aliases": [
+   "Firewall",
+   "Router OS",
+   "pfSense"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "phoscon",
+  "name": "phoscon",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "photoprism",
+  "name": "photoprism",
+  "aliases": [
+   "Photo Management"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "phpipam",
+  "name": "phpipam",
+  "type": "png"
+ },
+ {
+  "app": "pihole",
+  "name": "pi-hole",
+  "type": "svg"
+ },
+ {
+  "app": "pinchflat",
+  "name": "pinchflat",
+  "aliases": [
+   "bicycle-tech",
+   "bike-sensor"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "pingvin-share",
+  "name": "pingvin-share",
+  "aliases": [
+   "File Sharing"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "planka",
+  "name": "planka",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "plex",
+  "name": "plex",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "pocket-id",
+  "name": "pocket-id",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "portainer",
+  "name": "portainer",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "prometheus",
+  "name": "prometheus",
+  "type": "svg"
+ },
+ {
+  "app": "prowlarr",
+  "name": "prowlarr",
+  "type": "svg"
+ },
+ {
+  "app": "proxmox",
+  "name": "proxmox",
+  "aliases": [
+   "Virtualization Platform"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "proxmox-backup",
+  "name": "proxmox-backup-server",
+  "aliases": [
+   "pbs",
+   "proxmox-backup"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "pterodactyl",
+  "name": "pterodactyl",
+  "type": "svg"
+ },
+ {
+  "app": "qbittorrent",
+  "name": "qbittorrent",
+  "aliases": [
+   "qBittorrent"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "qnap",
+  "name": "qnap",
+  "type": "svg"
+ },
+ {
+  "app": "radarr",
+  "name": "radarr",
+  "type": "svg"
+ },
+ {
+  "app": "rancher",
+  "name": "rancher",
+  "type": "svg"
+ },
+ {
+  "app": "readarr",
+  "name": "readarr",
+  "type": "svg"
+ },
+ {
+  "app": "routeros",
+  "name": "mikrotik",
+  "aliases": [
+   "network-devices",
+   "router-manufacturer"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "rutorrent",
+  "name": "rutorrent",
+  "type": "svg"
+ },
+ {
+  "app": "sabnzbd",
+  "name": "sabnzbd",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "scrutiny",
+  "name": "scrutiny",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "scrypted",
+  "name": "scrypted",
+  "type": "png"
+ },
+ {
+  "app": "seafile",
+  "name": "seafile",
+  "aliases": [
+   "Cloud Storage",
+   "File Sync"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "searxng",
+  "name": "searxng",
+  "type": "svg"
+ },
+ {
+  "app": "seerr",
+  "name": "seerr",
+  "type": "svg"
+ },
+ {
+  "app": "semaphore",
+  "name": "semaphore",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "shinobi",
+  "name": "shinobi",
+  "aliases": [
+   "CCTV Software"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "smokeping",
+  "name": "smokeping",
+  "aliases": [
+   "latency-monitor",
+   "network-monitor"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "sonarr",
+  "name": "sonarr",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "speedtest-tracker",
+  "name": "speedtest-tracker",
+  "type": "png"
+ },
+ {
+  "app": "stash",
+  "name": "stash",
+  "aliases": [
+   "Media Manager"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "stirling-pdf",
+  "name": "stirling-pdf",
+  "type": "svg"
+ },
+ {
+  "app": "swos",
+  "name": "mikrotik",
+  "aliases": [
+   "network-devices",
+   "router-manufacturer"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "syncthing",
+  "name": "syncthing",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "synology",
+  "name": "synology",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "tandoor",
+  "name": "tandoor-recipes",
+  "aliases": [
+   "Recipe Manager"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "tautulli",
+  "name": "tautulli",
+  "aliases": [
+   "Plex Stats"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "tdarr",
+  "name": "tdarr",
+  "type": "svg"
+ },
+ {
+  "app": "technitium",
+  "name": "technitium",
+  "type": "svg"
+ },
+ {
+  "app": "tracearr",
+  "name": "tracearr",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "traefik",
+  "name": "traefik",
+  "aliases": [
+   "Reverse Proxy"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "transmission",
+  "name": "transmission",
+  "aliases": [
+   "Torrent Client"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "trilium",
+  "name": "trilium",
+  "type": "svg"
+ },
+ {
+  "app": "truenas",
+  "name": "truenas",
+  "aliases": [
+   "NAS OS",
+   "TrueNAS"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "tubearchivist",
+  "name": "tube-archivist",
+  "type": "png",
+  "on_dark": true
+ },
+ {
+  "app": "unifi",
+  "name": "unifi",
+  "aliases": [
+   "Network Devices",
+   "UniFi"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "unraid",
+  "name": "unraid",
+  "type": "svg"
+ },
+ {
+  "app": "uptime-kuma",
+  "name": "uptime-kuma",
+  "aliases": [
+   "status-page",
+   "website-monitor"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "urbackup",
+  "name": "urbackup",
+  "type": "png"
+ },
+ {
+  "app": "valetudo",
+  "name": "valetudo",
+  "type": "svg"
+ },
+ {
+  "app": "vault",
+  "name": "vault",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "vaultwarden",
+  "name": "vaultwarden",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "vikunja",
+  "name": "vikunja",
+  "aliases": [
+   "Task Management"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "wallos",
+  "name": "wallos",
+  "type": "png"
+ },
+ {
+  "app": "wazuh",
+  "name": "wazuh",
+  "type": "svg"
+ },
+ {
+  "app": "webmin",
+  "name": "webmin",
+  "type": "svg"
+ },
+ {
+  "app": "wg-easy",
+  "name": "wireguard",
+  "aliases": [
+   "WireGuard"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "whisparr",
+  "name": "whisparr",
+  "type": "svg"
+ },
+ {
+  "app": "wikijs",
+  "name": "wikijs",
+  "type": "svg"
+ },
+ {
+  "app": "wizarr",
+  "name": "wizarr",
+  "aliases": [
+   "Setup Wizard"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "woodpecker",
+  "name": "woodpecker-ci",
+  "aliases": [
+   "build-pipeline",
+   "continuous-integration"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "wordpress",
+  "name": "wordpress",
+  "type": "svg"
+ },
+ {
+  "app": "xen-orchestra",
+  "name": "xen-orchestra",
+  "type": "svg"
+ },
+ {
+  "app": "zabbix",
+  "name": "zabbix",
+  "aliases": [
+   "it-infrastructure-monitoring",
+   "server-monitor"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "zigbee2mqtt",
+  "name": "zigbee2mqtt",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "zoneminder",
+  "name": "zoneminder",
+  "type": "png"
+ },
+ {
+  "app": "zoraxy",
+  "name": "zoraxy",
+  "type": "svg"
+ },
+ {
+  "app": "zwave-js-ui",
+  "name": "z-wave-js-ui",
+  "type": "svg"
+ }
+]

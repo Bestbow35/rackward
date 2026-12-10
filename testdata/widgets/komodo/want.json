@@ -1,0 +1,68 @@
+[
+  {
+    "key": "servers",
+    "label": "Servers healthy",
+    "format": "text",
+    "value": "3 / 3"
+  },
+  {
+    "key": "stacks",
+    "label": "Stacks running",
+    "format": "text",
+    "value": "5 / 6"
+  },
+  {
+    "key": "containers",
+    "label": "Containers running",
+    "format": "text",
+    "value": "21 / 25"
+  },
+  {
+    "key": "total",
+    "label": "Containers",
+    "format": "number",
+    "value": 25
+  },
+  {
+    "key": "running",
+    "label": "Running",
+    "format": "number",
+    "value": 21
+  },
+  {
+    "key": "stopped",
+    "label": "Stopped",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "unhealthy",
+    "label": "Unhealthy",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "unknown",
+    "label": "Unknown",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "stacks_total",
+    "label": "Stacks",
+    "format": "number",
+    "value": 6
+  },
+  {
+    "key": "stacks_down",
+    "label": "Stacks down",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "stacks_unhealthy",
+    "label": "Stacks unhealthy",
+    "format": "number",
+    "value": 0
+  }
+]

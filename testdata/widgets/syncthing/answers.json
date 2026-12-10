@@ -1,0 +1,26 @@
+{
+  "GET /rest/system/connections": {
+    "connections": {
+      "AAA": {
+        "connected": true
+      },
+      "BBB": {
+        "connected": false
+      },
+      "CCC": {
+        "connected": true
+      }
+    }
+  },
+  "GET /rest/db/completion": {
+    "completion": 99.5,
+    "globalBytes": 214748364800
+  },
+  "GET /rest/system/error": {
+    "errors": [
+      {
+        "message": "folder x: permission denied"
+      }
+    ]
+  }
+}

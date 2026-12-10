@@ -1,0 +1,49 @@
+[
+  {
+    "key": "leech",
+    "label": "Leech",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "download",
+    "label": "Download",
+    "format": "bitrate",
+    "value": 10000000
+  },
+  {
+    "key": "seed",
+    "label": "Seed",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "upload",
+    "label": "Upload",
+    "format": "bitrate",
+    "value": 2000000
+  },
+  {
+    "key": "complete",
+    "label": "Complete",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "leechProgress",
+    "label": "Downloading",
+    "format": "list",
+    "value": [
+      {
+        "title": "debian-13.iso",
+        "sub": "downloading",
+        "progress": 40
+      },
+      {
+        "title": "ubuntu.iso",
+        "sub": "stalledDL",
+        "progress": 90
+      }
+    ]
+  }
+]

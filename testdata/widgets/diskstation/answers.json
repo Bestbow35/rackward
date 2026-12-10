@@ -1,0 +1,32 @@
+{
+  "POST /webapi/auth.cgi": {
+    "success": true,
+    "data": {
+      "sid": "SID-TEST"
+    }
+  },
+  "GET /webapi/auth.cgi": {
+    "success": true
+  },
+  "GET /webapi/entry.cgi": {
+    "success": true,
+    "data": {
+      "up_time": "123:04:05",
+      "vol_info": [
+        {
+          "name": "volume_1",
+          "status": "normal",
+          "total_size": "16000000000000",
+          "used_size": "6000000000000"
+        }
+      ],
+      "cpu": {
+        "user_load": 7,
+        "system_load": 3
+      },
+      "memory": {
+        "real_usage": 41
+      }
+    }
+  }
+}

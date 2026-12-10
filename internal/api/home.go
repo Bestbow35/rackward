@@ -7,8 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/home"
+	"github.com/Bestbow35/rackward/internal/homeimport"
+	"github.com/Bestbow35/rackward/internal/icons"
 	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/internal/widgets"
 )
 
 // HomeData is the slice of the store the start page uses (M10, decision 0024).
@@ -24,6 +28,15 @@ type HomeData interface {
 	SetHomeOrder(ctx context.Context, keys []string) error
 	UISetting(ctx context.Context, key string) (string, error)
 	SetUISetting(ctx context.Context, key, value string) error
+	// M32: groups and uploaded icons.
+	HomeGroups(ctx context.Context) ([]store.HomeGroup, error)
+	SetHomeGroup(ctx context.Context, g store.HomeGroup) error
+	SetHomeGroupOrder(ctx context.Context, names []string) error
+	DeleteHomeGroup(ctx context.Context, name string) error
+	SetHomeIcon(ctx context.Context, ic store.HomeIcon) error
+	HomeIconData(ctx context.Context, tileKey, variant string) (store.HomeIcon, error)
+	HomeIconHashes(ctx context.Context) (map[string]map[string]string, error)
+	DeleteHomeIcon(ctx context.Context, tileKey, variant string) error
 }
 
 // HomeSetup is the start page's link to the rest of the server.
@@ -46,11 +59,64 @@ type HomeSummary struct {
 
 // HomeDTO is GET /api/home.
 type HomeDTO struct {
-	Tiles       []home.Tile `json:"tiles"`
-	Categories  []string    `json:"categories"`
-	DefaultPage string      `json:"default_page"`
-	Identify    bool        `json:"identify"`
-	Summary     HomeSummary `json:"summary"`
+	Tiles       []HomeTileDTO `json:"tiles"`
+	Categories  []string      `json:"categories"`
+	Groups      []HomeGroup   `json:"groups"`
+	DefaultPage string        `json:"default_page"`
+	Identify    bool          `json:"identify"`
+	Summary     HomeSummary   `json:"summary"`
+	// Widgets: the widget catalog is there (the edit mode offers them).
+	Widgets bool `json:"widgets"`
+	// OwnIconFirst: a card shows the app's own icon before the bundled one.
+	OwnIconFirst bool `json:"own_icon_first"`
+	// M36: the page's layout and appearance, its background image's address
+	// ("" = none), the info strip and the bookmarks.
+	Look       home.Look         `json:"look"`
+	Background string            `json:"background,omitempty"`
+	Info       []HomeInfoDTO     `json:"info"`
+	Bookmarks  []HomeBookmarkDTO `json:"bookmarks"`
+}
+
+// HomeTileDTO is a card: the tile, its description and icons, its guest's
+// status line and its widgets' values (never their settings; M32).
+type HomeTileDTO struct {
+	home.Tile
+	Description string `json:"description,omitempty"`
+	IconChoice  string `json:"icon_choice,omitempty"` // a bundled icon picked by hand ("" = automatic)
+	Span        int    `json:"span,omitempty"`        // grid columns the card takes, 0 = one (decision 0073)
+	Color       string `json:"color,omitempty"`       // the card's own colour, #rrggbb ("" = the page's; decision 0074)
+	ColorStyle  string `json:"color_style,omitempty"` // "" a tint, gradient or solid
+	// Icon is the card's icon URL for light backgrounds, IconDark for dark
+	// ones (the same when there's one); "" = a letter.
+	Icon     string             `json:"icon,omitempty"`
+	IconDark string             `json:"icon_dark,omitempty"`
+	Uploaded []string           `json:"uploaded,omitempty"` // uploaded variants: main, other
+	Guest    *GuestLine         `json:"guest,omitempty"`
+	Widgets  []widgets.Rendered `json:"widgets"`
+	// Suggest: what the container's homepage.* labels say (M36), applied
+	// only when asked.
+	Suggest *homeimport.Suggestion `json:"suggest,omitempty"`
+}
+
+// GuestLine is a card's guest or container status line.
+type GuestLine struct {
+	Kind   string `json:"kind"` // vm | lxc | container
+	Status string `json:"status"`
+	Host   string `json:"host,omitempty"`
+}
+
+// HomeGroup is a section on Home: its order, columns and whether it's folded;
+// M36: its style, icon, tab and whether its heading shows.
+type HomeGroup struct {
+	Name       string `json:"name"`
+	Position   int    `json:"position"`
+	Columns    int    `json:"columns"`
+	Collapsed  bool   `json:"collapsed"`
+	Own        bool   `json:"own"`
+	Style      string `json:"style"`
+	Icon       string `json:"icon"`
+	Tab        string `json:"tab"`
+	HideHeader bool   `json:"hide_header"`
 }
 
 func (s *server) homeData(w http.ResponseWriter) (HomeData, bool) {
@@ -69,7 +135,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
-	in, err := s.homeInput(ctx, hd)
+	in, st, err := s.homeInput(ctx, hd)
 	if err != nil {
 		s.log.Error("api: start page", "err", err)
 		writeError(w, http.StatusInternalServerError, "could not load the start page")
@@ -82,9 +148,29 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	if def == "" {
 		def = "map"
 	}
-	out := HomeDTO{Tiles: home.Build(in), Categories: home.Categories, DefaultPage: def, Identify: s.homeSet.Identify}
-	if out.Tiles == nil {
-		out.Tiles = []home.Tile{}
+	out := HomeDTO{Categories: home.Categories, DefaultPage: def, Identify: s.homeSet.Identify, Widgets: s.widgets.Manager != nil,
+		Look: home.DefaultLook(), Info: []HomeInfoDTO{}, Bookmarks: []HomeBookmarkDTO{}}
+	own, _ := hd.UISetting(ctx, settingOwnIconFirst)
+	out.OwnIconFirst = own == "1"
+	if out.Tiles, err = s.homeCards(ctx, hd, home.Build(in), st, out.OwnIconFirst); err != nil {
+		s.log.Error("api: start page", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not load the start page")
+		return
+	}
+	if err := s.homeLayout(ctx, hd, &out, s.renderedWidgets(ctx)); err != nil {
+		s.log.Error("api: start page layout", "err", err)
+	}
+	labelSuggestions(out.Tiles, st, homeimport.Existing{})
+	groups, err := hd.HomeGroups(ctx)
+	if err != nil {
+		s.log.Error("api: start page groups", "err", err)
+	}
+	out.Groups = []HomeGroup{}
+	for _, g := range groups {
+		out.Groups = append(out.Groups, HomeGroup(g))
+	}
+	if s.widgets.Loop != nil {
+		s.widgets.Loop.Watching()
 	}
 	for _, t := range out.Tiles {
 		switch {
@@ -101,15 +187,14 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *server) homeInput(ctx context.Context, hd HomeData) (home.Input, error) {
-	var in home.Input
+func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st *diff.State, err error) {
 	svcs, err := hd.Services(ctx)
 	if err != nil {
-		return in, err
+		return in, nil, err
 	}
-	st, err := s.data.LoadState(ctx)
+	st, err = s.data.LoadState(ctx)
 	if err != nil {
-		return in, err
+		return in, nil, err
 	}
 	guest := map[string]bool{}
 	for _, d := range st.Devices {
@@ -118,7 +203,7 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (home.Input, error)
 	now := time.Now().UTC()
 	rolls, err := hd.Rollups(ctx, now.Truncate(time.Hour).Add(-23*time.Hour))
 	if err != nil {
-		return in, err
+		return in, st, err
 	}
 	// The best proxied name of each service (M11): enabled, HTTPS first, no path.
 	domains := map[int64]string{}
@@ -172,7 +257,7 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (home.Input, error)
 		}
 		runs, err := s.data.LastRuns(ctx)
 		if err != nil {
-			return in, err
+			return in, st, err
 		}
 		last := map[string]bool{}
 		seen := map[string]bool{}
@@ -193,7 +278,7 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (home.Input, error)
 	}
 	idents, err := hd.WebIdents(ctx)
 	if err != nil {
-		return in, err
+		return in, st, err
 	}
 	in.Reads = map[string]home.Read{}
 	for k, v := range idents {
@@ -201,13 +286,13 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (home.Input, error)
 	}
 	tiles, err := hd.HomeTiles(ctx)
 	if err != nil {
-		return in, err
+		return in, st, err
 	}
 	for _, t := range tiles {
 		in.Choices = append(in.Choices, home.Choice{Key: t.Key, Name: t.Name, Category: t.Category, URL: t.URL,
 			Hidden: t.Hidden, Pinned: t.Pinned, Position: t.Position, Manual: t.Manual})
 	}
-	return in, nil
+	return in, st, nil
 }
 
 // GET /api/home/icon/{key}: an app's own icon, sandboxed (an SVG can't run
@@ -247,6 +332,30 @@ type tileBody struct {
 	URL      string `json:"url"`
 	Hidden   *bool  `json:"hidden"`
 	Pinned   bool   `json:"pinned"`
+	// M32: nil = keep the stored one.
+	Description *string `json:"description"`
+	Icon        *string `json:"icon"`
+	// Span: how many grid columns the card takes (decision 0073); nil = keep.
+	Span *int `json:"span"`
+	// Color and ColorStyle: the card's own colour (decision 0074); nil = keep.
+	Color      *string `json:"color"`
+	ColorStyle *string `json:"color_style"`
+}
+
+// apply puts what the body sets on t.
+func (b tileBody) apply(t *store.HomeTile) {
+	if b.Span != nil {
+		t.Span = *b.Span
+	}
+	if b.Description != nil {
+		t.Description = *b.Description
+	}
+	if b.Color != nil {
+		t.Color = *b.Color
+	}
+	if b.ColorStyle != nil {
+		t.ColorStyle = *b.ColorStyle
+	}
 }
 
 // PUT /api/home/tiles/{key} {name, category, hidden, pinned, url (links)}
@@ -268,6 +377,28 @@ func (s *server) putHomeTile(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
+	if b.Description == nil || b.Icon == nil || b.Span == nil || b.Color == nil || b.ColorStyle == nil {
+		cur, err := hd.HomeTiles(ctx)
+		if err != nil {
+			s.manualError(w, "save the tile", err)
+			return
+		}
+		for _, c := range cur {
+			if c.Key == key {
+				t.Description, t.Icon, t.Span, t.Color, t.ColorStyle = c.Description, c.Icon, c.Span, c.Color, c.ColorStyle
+			}
+		}
+	}
+	b.apply(&t)
+	if b.Icon != nil {
+		if *b.Icon != "" {
+			if _, ok := icons.ForApp(*b.Icon); !ok {
+				writeError(w, http.StatusBadRequest, "icon: not a bundled icon")
+				return
+			}
+		}
+		t.Icon = *b.Icon
+	}
 	if err := hd.SetHomeTile(ctx, t); err != nil {
 		s.manualError(w, "save the tile", err)
 		return
@@ -309,7 +440,16 @@ func (s *server) addHomeLink(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	key, err := hd.AddHomeLink(ctx, store.HomeTile{Name: b.Name, Category: b.Category, URL: b.URL, Pinned: b.Pinned})
+	t := store.HomeTile{Name: b.Name, Category: b.Category, URL: b.URL, Pinned: b.Pinned}
+	b.apply(&t)
+	if b.Icon != nil {
+		if _, ok := icons.ForApp(*b.Icon); *b.Icon != "" && !ok {
+			writeError(w, http.StatusBadRequest, "icon: not a bundled icon")
+			return
+		}
+		t.Icon = *b.Icon
+	}
+	key, err := hd.AddHomeLink(ctx, t)
 	if err != nil {
 		s.manualError(w, "add the link", err)
 		return

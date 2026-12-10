@@ -1,0 +1,38 @@
+[
+  {
+    "key": "num_plans",
+    "label": "Plans",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "num_success_latest",
+    "label": "Last OK",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "num_failure_latest",
+    "label": "Last failed",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "num_success_30",
+    "label": "OK (30 d)",
+    "format": "number",
+    "value": 59
+  },
+  {
+    "key": "num_failure_30",
+    "label": "Failed (30 d)",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "bytes_added_30",
+    "label": "Added (30 d)",
+    "format": "bytes",
+    "value": 2252341248
+  }
+]

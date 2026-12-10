@@ -96,6 +96,9 @@ type ServiceList struct {
 	Now      time.Time      `json:"now"`
 	Summary  ServiceSummary `json:"summary"`
 	Services []ServiceDTO   `json:"services"`
+	// ChecksOff: services.checks is false in the config (M30): nothing is
+	// checked or probed; services found before are listed, paused.
+	ChecksOff bool `json:"checks_off,omitempty"`
 }
 
 // ResultDTO is one raw check result.
@@ -217,7 +220,7 @@ func (s *server) services(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load services")
 		return
 	}
-	out := ServiceList{Window: win, Now: time.Now().UTC(), Services: []ServiceDTO{}}
+	out := ServiceList{Window: win, Now: time.Now().UTC(), Services: []ServiceDTO{}, ChecksOff: s.checksOff}
 	status := r.URL.Query().Get("status")
 	for _, d := range list {
 		switch d.Check.Status {

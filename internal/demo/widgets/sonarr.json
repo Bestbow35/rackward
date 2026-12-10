@@ -1,0 +1,46 @@
+{
+  "GET /api/v3/wanted/missing": {
+    "page": 1,
+    "pageSize": 1,
+    "totalRecords": 14,
+    "records": []
+  },
+  "GET /api/v3/queue": {
+    "page": 1,
+    "pageSize": 1,
+    "totalRecords": 2,
+    "records": []
+  },
+  "GET /api/v3/series": [
+    {
+      "id": 1,
+      "title": "Show One"
+    },
+    {
+      "id": 2,
+      "title": "Show Two"
+    }
+  ],
+  "GET /api/v3/queue/details": [
+    {
+      "seriesId": 1,
+      "episode": {
+        "title": "Episode 3"
+      },
+      "size": 2000,
+      "sizeleft": 1000,
+      "timeleft": "00:10:00",
+      "status": "downloading"
+    },
+    {
+      "seriesId": 2,
+      "episode": {
+        "title": "Episode 1"
+      },
+      "size": 1000,
+      "sizeleft": 100,
+      "status": "queued",
+      "trackedDownloadState": "importPending"
+    }
+  ]
+}

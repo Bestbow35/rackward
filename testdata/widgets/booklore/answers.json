@@ -1,0 +1,37 @@
+{
+  "POST /api/v1/auth/login": {
+    "accessToken": "fixture-session",
+    "refreshToken": "fixture-refresh"
+  },
+  "GET /api/v1/libraries": [
+    {
+      "id": 1,
+      "name": "Fiction"
+    },
+    {
+      "id": 2,
+      "name": "Non-fiction"
+    }
+  ],
+  "GET /api/v1/books": [
+    {
+      "id": 1,
+      "readStatus": "READING"
+    },
+    {
+      "id": 2,
+      "readStatus": "READ"
+    },
+    {
+      "id": 3,
+      "readStatus": "read"
+    },
+    {
+      "id": 4,
+      "readStatus": "UNREAD"
+    },
+    {
+      "id": 5
+    }
+  ]
+}

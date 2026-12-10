@@ -1,0 +1,26 @@
+[
+  {
+    "key": "numberOfGrabs",
+    "label": "Grabs",
+    "format": "number",
+    "value": 15
+  },
+  {
+    "key": "numberOfQueries",
+    "label": "Queries",
+    "format": "number",
+    "value": 290
+  },
+  {
+    "key": "numberOfFailGrabs",
+    "label": "Fail grabs",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "numberOfFailQueries",
+    "label": "Fail queries",
+    "format": "number",
+    "value": 6
+  }
+]

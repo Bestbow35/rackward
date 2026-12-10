@@ -1,0 +1,32 @@
+[
+  {
+    "key": "title",
+    "label": "Title",
+    "format": "text",
+    "value": "Backup"
+  },
+  {
+    "key": "message",
+    "label": "Message",
+    "format": "text",
+    "value": "done"
+  },
+  {
+    "key": "priority",
+    "label": "Priority",
+    "format": "text",
+    "value": "low"
+  },
+  {
+    "key": "lastReceived",
+    "label": "Received",
+    "format": "date",
+    "value": 1765275000
+  },
+  {
+    "key": "tags",
+    "label": "Tags",
+    "format": "text",
+    "value": null
+  }
+]

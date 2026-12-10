@@ -1,0 +1,42 @@
+{
+  "POST /graphql": {
+    "data": {
+      "array": {
+        "state": "STARTED",
+        "capacity": {
+          "kilobytes": {
+            "free": "4000000000",
+            "total": "12000000000",
+            "used": "8000000000"
+          }
+        },
+        "caches": [
+          {
+            "name": "cache",
+            "fsType": "btrfs",
+            "fsSize": 1000000,
+            "fsFree": 400000,
+            "fsUsed": 600000
+          }
+        ]
+      },
+      "metrics": {
+        "memory": {
+          "active": 8589934592,
+          "available": 25769803776,
+          "percentTotal": 25.0
+        },
+        "cpu": {
+          "percentTotal": 6.5
+        }
+      },
+      "notifications": {
+        "overview": {
+          "unread": {
+            "total": 3
+          }
+        }
+      }
+    }
+  }
+}

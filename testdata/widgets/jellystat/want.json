@@ -1,0 +1,26 @@
+[
+  {
+    "key": "songs",
+    "label": "Songs",
+    "format": "number",
+    "value": 120
+  },
+  {
+    "key": "movies",
+    "label": "Movies",
+    "format": "number",
+    "value": 45
+  },
+  {
+    "key": "episodes",
+    "label": "Episodes",
+    "format": "number",
+    "value": 210
+  },
+  {
+    "key": "other",
+    "label": "Other",
+    "format": "number",
+    "value": 3
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "key": "download",
+    "label": "Download",
+    "format": "bitrate",
+    "value": 512400000
+  },
+  {
+    "key": "upload",
+    "label": "Upload",
+    "format": "bitrate",
+    "value": 48200000
+  },
+  {
+    "key": "ping",
+    "label": "Ping (ms)",
+    "format": "number",
+    "value": 11
+  }
+]

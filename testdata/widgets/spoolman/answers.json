@@ -1,0 +1,28 @@
+{
+  "GET /api/v1/spool": [
+    {
+      "id": 1,
+      "filament": {
+        "name": "PLA Black"
+      },
+      "remaining_weight": 620,
+      "initial_weight": 1000
+    },
+    {
+      "id": 4,
+      "filament": {
+        "name": "PETG Clear"
+      },
+      "remaining_weight": 150,
+      "initial_weight": 1000
+    },
+    {
+      "id": 7,
+      "filament": {
+        "name": "TPU Red"
+      },
+      "remaining_weight": 480,
+      "initial_weight": 500
+    }
+  ]
+}

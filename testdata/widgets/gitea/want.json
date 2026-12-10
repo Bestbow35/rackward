@@ -1,0 +1,26 @@
+[
+  {
+    "key": "notifications",
+    "label": "Notifications",
+    "format": "number",
+    "value": 4
+  },
+  {
+    "key": "issues",
+    "label": "Issues",
+    "format": "number",
+    "value": 17
+  },
+  {
+    "key": "pulls",
+    "label": "Pull requests",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "repositories",
+    "label": "Repositories",
+    "format": "number",
+    "value": 9
+  }
+]

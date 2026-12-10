@@ -1,0 +1,10 @@
+{
+  "GET /api/episodes/wanted": {
+    "total": 17,
+    "data": []
+  },
+  "GET /api/movies/wanted": {
+    "total": 3,
+    "data": []
+  }
+}

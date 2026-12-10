@@ -1,0 +1,68 @@
+[
+  {
+    "key": "totalQueries",
+    "label": "Queries",
+    "format": "number",
+    "value": 1000
+  },
+  {
+    "key": "totalNoError",
+    "label": "No error",
+    "format": "number",
+    "value": 900
+  },
+  {
+    "key": "totalServerFailure",
+    "label": "Failures",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "totalNxDomain",
+    "label": "NX domain",
+    "format": "number",
+    "value": 60
+  },
+  {
+    "key": "totalRefused",
+    "label": "Refused",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "totalAuthoritative",
+    "label": "Authoritative",
+    "format": "number",
+    "value": 120
+  },
+  {
+    "key": "totalRecursive",
+    "label": "Recursive",
+    "format": "number",
+    "value": 400
+  },
+  {
+    "key": "totalCached",
+    "label": "Cached",
+    "format": "number",
+    "value": 380
+  },
+  {
+    "key": "totalBlocked",
+    "label": "Blocked",
+    "format": "number",
+    "value": 100
+  },
+  {
+    "key": "totalDropped",
+    "label": "Dropped",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "totalClients",
+    "label": "Clients",
+    "format": "number",
+    "value": 14
+  }
+]

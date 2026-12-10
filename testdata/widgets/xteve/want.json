@@ -1,0 +1,20 @@
+[
+  {
+    "key": "streams_all",
+    "label": "All streams",
+    "format": "number",
+    "value": 250
+  },
+  {
+    "key": "streams_active",
+    "label": "Active streams",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "streams_xepg",
+    "label": "XEPG channels",
+    "format": "number",
+    "value": 180
+  }
+]

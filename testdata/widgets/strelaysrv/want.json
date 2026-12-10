@@ -1,0 +1,26 @@
+[
+  {
+    "key": "numActiveSessions",
+    "label": "Sessions",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "numConnections",
+    "label": "Connections",
+    "format": "number",
+    "value": 30
+  },
+  {
+    "key": "dataRelayed",
+    "label": "Relayed",
+    "format": "bytes",
+    "value": 7340032000
+  },
+  {
+    "key": "transferRate",
+    "label": "Rate (1 h)",
+    "format": "bitrate",
+    "value": 64000
+  }
+]

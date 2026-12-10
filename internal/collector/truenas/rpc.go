@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -120,4 +121,46 @@ func ctxErr(ctx context.Context, err error) error {
 		return ctx.Err()
 	}
 	return err
+}
+
+// ReadRPC logs in to a TrueNAS at base (https://host) with an API key over
+// /api/current and makes each call, for the home widget (M32). Only the
+// collector's read methods can be sent (readMethods); the answers come back
+// by method name.
+func ReadRPC(ctx context.Context, base, key string, tlsCfg *tls.Config, methods ...string) (map[string]json.RawMessage, error) {
+	for _, m := range methods {
+		if !slices.Contains(readMethods, m) {
+			return nil, fmt.Errorf("%w: %s", ErrNotRead, m)
+		}
+	}
+	ws := strings.TrimRight(base, "/")
+	switch {
+	case strings.HasPrefix(ws, "https://"):
+		ws = "wss://" + strings.TrimPrefix(ws, "https://")
+	case strings.HasPrefix(ws, "http://"):
+		ws = "ws://" + strings.TrimPrefix(ws, "http://")
+	default:
+		return nil, fmt.Errorf("the address must start with https://, got %q", base)
+	}
+	conn, err := dial(ctx, ws+"/api/current", tlsCfg)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+	ok, err := conn.Call(ctx, "auth.login_with_api_key", key)
+	if err != nil {
+		return nil, fmt.Errorf("login: %w", err)
+	}
+	if string(ok) != "true" {
+		return nil, errors.New("login: API key refused (check it, and that its user is enabled)")
+	}
+	out := map[string]json.RawMessage{}
+	for _, m := range methods {
+		b, err := conn.Call(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		out[m] = b
+	}
+	return out, nil
 }

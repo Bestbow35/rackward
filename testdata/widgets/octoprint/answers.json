@@ -1,0 +1,23 @@
+{
+  "GET /api/printer": {
+    "state": {
+      "text": "Printing"
+    },
+    "temperature": {
+      "tool0": {
+        "actual": 214.8,
+        "target": 215
+      },
+      "bed": {
+        "actual": 59.9,
+        "target": 60
+      }
+    }
+  },
+  "GET /api/job": {
+    "state": "Printing",
+    "progress": {
+      "completion": 37.25
+    }
+  }
+}

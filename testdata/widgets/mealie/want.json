@@ -1,0 +1,26 @@
+[
+  {
+    "key": "recipes",
+    "label": "Recipes",
+    "format": "number",
+    "value": 87
+  },
+  {
+    "key": "users",
+    "label": "Users",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "categories",
+    "label": "Categories",
+    "format": "number",
+    "value": 11
+  },
+  {
+    "key": "tags",
+    "label": "Tags",
+    "format": "number",
+    "value": 25
+  }
+]

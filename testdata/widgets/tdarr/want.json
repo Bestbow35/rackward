@@ -1,0 +1,26 @@
+[
+  {
+    "key": "queue",
+    "label": "Queue",
+    "format": "number",
+    "value": 15
+  },
+  {
+    "key": "processed",
+    "label": "Processed",
+    "format": "number",
+    "value": 1100
+  },
+  {
+    "key": "errored",
+    "label": "Errored",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "saved",
+    "label": "Saved",
+    "format": "bytes",
+    "value": 812500000000
+  }
+]

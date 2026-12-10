@@ -1,0 +1,38 @@
+[
+  {
+    "key": "place",
+    "label": "Place",
+    "format": "text",
+    "value": "Testville"
+  },
+  {
+    "key": "temp",
+    "label": "Temperature",
+    "format": "temperature",
+    "value": 7.4
+  },
+  {
+    "key": "condition",
+    "label": "Weather",
+    "format": "text",
+    "value": "Overcast"
+  },
+  {
+    "key": "wind",
+    "label": "Wind",
+    "format": "text",
+    "value": "13 km/h"
+  },
+  {
+    "key": "sunrise",
+    "label": "Sunrise",
+    "format": "text",
+    "value": "07:58"
+  },
+  {
+    "key": "sunset",
+    "label": "Sunset",
+    "format": "text",
+    "value": "16:02"
+  }
+]

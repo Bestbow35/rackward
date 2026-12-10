@@ -1,0 +1,44 @@
+{
+  "GET /v1/org/home/sites": {
+    "data": {
+      "sites": [
+        {
+          "online": true,
+          "megabytesIn": 120.5,
+          "megabytesOut": 40
+        },
+        {
+          "online": false,
+          "megabytesIn": 0,
+          "megabytesOut": 0
+        }
+      ]
+    }
+  },
+  "GET /v1/org/home/resources": {
+    "data": {
+      "resources": [
+        {
+          "targets": [
+            {
+              "healthStatus": "healthy"
+            },
+            {
+              "healthStatus": "unhealthy"
+            }
+          ]
+        },
+        {
+          "targets": [
+            {
+              "healthStatus": "unhealthy"
+            }
+          ]
+        },
+        {
+          "targets": []
+        }
+      ]
+    }
+  }
+}

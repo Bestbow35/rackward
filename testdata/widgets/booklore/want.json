@@ -1,0 +1,26 @@
+[
+  {
+    "key": "libraries",
+    "label": "Libraries",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "books",
+    "label": "Books",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "reading",
+    "label": "Reading",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "finished",
+    "label": "Finished",
+    "format": "number",
+    "value": 2
+  }
+]

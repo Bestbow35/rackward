@@ -29,10 +29,12 @@ var recorded = map[string]string{
 }
 
 // handWritten are the fixtures written from vendors' documentation whose names
-// don't say "synthetic". Nothing recorded belongs here.
+// don't say "synthetic" (widgets: M32's synthetic answers, every name invented;
+// homeimport: M36's invented Homepage config).
+// Nothing recorded belongs here.
 var handWritten = []string{
 	"backup_status/borg", "backup_status/rackward", "backup_status/restic", "caddy", "cloudflare", "config",
-	"home", "npm", "synology/7.2", "traefik", "unraid/7.2",
+	"home", "homeimport", "npm", "synology/7.2", "traefik", "unraid/7.2", "widgets",
 }
 
 // Everything committed from a real device holds only what has been approved.

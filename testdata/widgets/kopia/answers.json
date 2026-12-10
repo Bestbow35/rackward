@@ -1,0 +1,35 @@
+{
+  "GET /api/v1/sources": {
+    "sources": [
+      {
+        "source": {
+          "host": "nas-01",
+          "path": "/srv/photos"
+        },
+        "status": "IDLE",
+        "lastSnapshot": {
+          "startTime": "2026-12-09T03:00:00Z",
+          "stats": {
+            "totalSize": 52428800000,
+            "errorCount": 0
+          }
+        },
+        "nextSnapshotTime": "2026-12-10T03:00:00Z"
+      },
+      {
+        "source": {
+          "host": "nas-01",
+          "path": "/srv/docs"
+        },
+        "status": "IDLE",
+        "lastSnapshot": {
+          "startTime": "2026-12-09T03:10:00Z",
+          "stats": {
+            "totalSize": 1048576,
+            "errorCount": 1
+          }
+        }
+      }
+    ]
+  }
+}

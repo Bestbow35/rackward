@@ -52,6 +52,13 @@ The embedded port catalog is built from the NetBox devicetype-library
 (https://github.com/netbox-community/devicetype-library), which is dedicated to
 the public domain under CC0 1.0. Its table of UniFi model codes is derived from
 Ubiquiti's public device catalog. Neither project endorses Rackward.
+
+The home widgets (internal/widgets) are ported from gethomepage/homepage
+(https://github.com/gethomepage/homepage) v2.9.1, licensed under the GNU General
+Public License v3.0: rewritten in Go, each ported file names the file it comes
+from. The app icons on Home are from homarr-labs/dashboard-icons
+(https://github.com/homarr-labs/dashboard-icons), licensed under the Apache
+License 2.0; the logos in it belong to their owners. Both licenses are below.
 `
 
 type text struct{ name, body string }
@@ -79,7 +86,11 @@ func run(ctx context.Context, check bool) error {
 	if err != nil {
 		return err
 	}
-	out := render([]component{std}, mods, web)
+	data, err := dataComponents()
+	if err != nil {
+		return err
+	}
+	out := render([]component{std}, mods, web, data)
 	if !check {
 		return os.WriteFile(outFile, out, 0o644) //nolint:gosec // a public, committed file
 	}
@@ -91,6 +102,23 @@ func run(ctx context.Context, check bool) error {
 		return errors.New(outFile + " doesn't match the dependencies: run `make notices` and commit the result")
 	}
 	return nil
+}
+
+// dataComponents are the code and data ported or bundled from other projects
+// (M32): Homepage's widgets and the dashboard-icons set.
+func dataComponents() ([]component, error) {
+	var out []component
+	for _, d := range []struct{ name, version, file string }{
+		{"gethomepage/homepage (ported home widgets)", "v2.9.1", "internal/widgets/HOMEPAGE_LICENSE"},
+		{"homarr-labs/dashboard-icons (bundled app icons)", "", "internal/icons/bundled/LICENSE"},
+	} {
+		b, err := os.ReadFile(d.file)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, component{name: d.name, version: d.version, texts: []text{{name: "LICENSE", body: string(b)}}})
+	}
+	return out, nil
 }
 
 // goComponents returns the Go standard library and every module with a package

@@ -1,0 +1,14 @@
+[
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Healthy"
+  },
+  {
+    "key": "origin_ip",
+    "label": "Origin IP",
+    "format": "text",
+    "value": "10.0.1.20"
+  }
+]

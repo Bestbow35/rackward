@@ -1,0 +1,26 @@
+[
+  {
+    "key": "connected",
+    "label": "Connected",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "enabled",
+    "label": "Enabled",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "disabled",
+    "label": "Disabled",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "number",
+    "value": 3
+  }
+]

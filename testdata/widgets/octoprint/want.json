@@ -1,0 +1,26 @@
+[
+  {
+    "key": "printer_state",
+    "label": "State",
+    "format": "text",
+    "value": "Printing"
+  },
+  {
+    "key": "temp_tool",
+    "label": "Tool",
+    "format": "temperature",
+    "value": 214.8
+  },
+  {
+    "key": "temp_bed",
+    "label": "Bed",
+    "format": "temperature",
+    "value": 59.9
+  },
+  {
+    "key": "job_completion",
+    "label": "Done",
+    "format": "percent",
+    "value": 37.25
+  }
+]

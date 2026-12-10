@@ -205,3 +205,46 @@ func TestDocsNameTheSeriesThatExist(t *testing.T) {
 		}
 	}
 }
+
+// M31: the token page's MCP setup is the documented one, and the bridge's
+// arguments are flags `rackward mcp` has.
+func TestMCPSnippets(t *testing.T) {
+	docs := readFile(t, "../../docs/integrations.md")
+	tsx := readFile(t, "../../web/src/ApiTokens.tsx")
+	m := regexp.MustCompile("function mcpClaudeCodeSnippet\\(origin: string, token: string\\): string \\{\\s*return `(.*?)`;").FindStringSubmatch(tsx)
+	if m == nil {
+		t.Fatal("mcpClaudeCodeSnippet not found")
+	}
+	cmd := strings.NewReplacer("${origin}", "http://rackward:8080", "${token}", "rwt_…").Replace(m[1])
+	if !strings.Contains(docs, cmd) {
+		t.Errorf("docs/integrations.md lacks the page's Claude Code command:\n%s", cmd)
+	}
+	jm := regexp.MustCompile("(?s)```json\n(\\{\\s*\"mcpServers\".*?)```").FindStringSubmatch(docs)
+	if jm == nil {
+		t.Fatal("no json block with mcpServers in docs/integrations.md")
+	}
+	block := jm[1]
+	var cfg struct {
+		MCPServers map[string]struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal([]byte(block), &cfg); err != nil {
+		t.Fatalf("the bridge block isn't JSON: %v", err)
+	}
+	args := cfg.MCPServers["rackward"].Args
+	if len(args) != 5 || args[0] != "mcp" || args[1] != "-url" || args[3] != "-token-file" {
+		t.Errorf("bridge args = %v", args)
+	}
+	for _, f := range []string{`"url"`, `"token-file"`} {
+		if !strings.Contains(readFile(t, "../../cmd/rackward/mcp.go"), "fs.String("+f) {
+			t.Errorf("rackward mcp has no flag %s", f)
+		}
+	}
+	for _, k := range []string{`"/usr/local/bin/rackward"`, `"/path/to/rackward-mcp.token"`, `"-token-file"`} {
+		if !strings.Contains(tsx, k) {
+			t.Errorf("the page's bridge snippet lacks %s", k)
+		}
+	}
+}

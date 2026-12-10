@@ -19,6 +19,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/internal/widgets"
 )
 
 // tokenLab is a password-mode server over the lab store, with a person logged
@@ -125,7 +126,6 @@ func TestTokenLifecycle(t *testing.T) {
 		`{"name":"","scopes":["read"]}`:                                400,
 		`{"name":"x","scopes":[]}`:                                     400,
 		`{"name":"x","scopes":["write"]}`:                              400,
-		`{"name":"x","scopes":["mcp"]}`:                                400, // exists from M31
 		`{"name":"x","scopes":["read"],"expires_days":3}`:              400,
 		`{"name":"x","scopes":["read"],"surprise":1}`:                  400,
 		`{"name":"` + strings.Repeat("a", 65) + `","scopes":["read"]}`: 400,
@@ -418,8 +418,20 @@ func TestNoSecretsThroughTokens(t *testing.T) {
 		tgtURL   = "discord://TARGET-WEBHOOK-SECRET-5d41@12345"
 		recovery = "RECOVERY-HASH-2c9e"
 	)
+	const widgetKey = "W1DGET-API-KEY-3e8d70"
 	ctx := context.Background()
-	l := newTokenLab(t, nil)
+	var wm *widgets.Manager
+	l := newTokenLab(t, func(d *Deps) {
+		d.Widgets = widgetSetup(t, d.Data.(*store.Store))
+		wm = d.Widgets.Manager
+	})
+	key := widgetKey
+	if _, err := wm.Add(ctx, widgets.Config{Tile: "service:1", Slug: "sonarr", URL: "http://10.0.0.9:8989",
+		Secrets: map[string]*string{"key": &key}}); err != nil {
+		t.Fatal(err)
+	}
+	ws, _ := l.st.HomeWidgets(ctx)
+	sealedKey := ws[0].Secrets["key"]
 	if err := l.st.AddSource(ctx, store.Source{Name: "pve1", Kind: "proxmox", Enabled: true,
 		Fields: map[string]any{"url": "https://10.0.0.5:8006", "user": "audit@pve"}, Secrets: map[string]string{"token_secret": srcToken, "password": srcPass}}); err != nil {
 		t.Fatal(err)
@@ -432,7 +444,8 @@ func TestNoSecretsThroughTokens(t *testing.T) {
 	}
 	secret, _ := l.mintScopes(t, "reader", `"read","metrics"`) // every scope there is: every route a token can open
 	_, ownHash := hashOfSecret(secret)
-	secrets := []string{srcPass, srcToken, tgtURL, "TARGET-WEBHOOK-SECRET-5d41", recovery, "ACCOUNT-BCRYPT-HASH", string(l.hash), ownHash, secret}
+	secrets := []string{srcPass, srcToken, tgtURL, "TARGET-WEBHOOK-SECRET-5d41", recovery, "ACCOUNT-BCRYPT-HASH", string(l.hash), ownHash, secret,
+		widgetKey, sealedKey}
 
 	dev := l.state.Devices[0].ID
 	var seen int
@@ -453,6 +466,27 @@ func TestNoSecretsThroughTokens(t *testing.T) {
 	}
 	if seen < 10 {
 		t.Errorf("only %d routes answered 200: the scan isn't reading much", seen)
+	}
+	// M31: the same scan over every MCP tool's answer.
+	mcpTok, _ := l.mintScopes(t, "assistant", `"mcp"`)
+	secrets = append(secrets, mcpTok)
+	for _, c := range mcpToolCalls(dev) {
+		code, out := mcpPost(t, l.url, "tools/call", map[string]any{"name": c.name, "arguments": c.args}, bearerOf(mcpTok)...)
+		if code != 200 || out["result"] == nil {
+			t.Errorf("mcp %s: %d %v", c.name, code, out)
+		}
+		body := mustJSON(out)
+		for _, s := range secrets {
+			if strings.Contains(body, s) {
+				t.Errorf("mcp %s leaks %q", c.name, s)
+			}
+		}
+	}
+	// Tokens read widget values, never their settings.
+	for _, p := range []string{"/api/home/widgets", "/api/home/widget-defs"} {
+		if resp, _ := do(t, nil, "GET", l.url+p, "", bearerOf(secret)...); resp.StatusCode != http.StatusForbidden {
+			t.Errorf("a token read %s: %d", p, resp.StatusCode)
+		}
 	}
 	// The same planted secrets are in the store, so a scan that found nothing proves something.
 	if got, _ := l.st.Sources(ctx); len(got) != 1 || got[0].Secrets["password"] != srcPass {

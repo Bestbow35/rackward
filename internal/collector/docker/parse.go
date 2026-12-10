@@ -148,6 +148,9 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 		g := model.Device{Key: key, Kind: model.KindOther, Name: name, ParentKey: hostKey,
 			GuestKind: model.GuestContainer, GuestID: name, Status: containerStatus(c.State), Source: snap.Kind}
 		g.Image, g.ImageDigest = imageOf(c, byID)
+		if len(c.Labels) > 0 {
+			g.HomeLabels = map[string]string(c.Labels)
+		}
 		snap.Guests = append(snap.Guests, g)
 		up := g.Status == model.StatusUp
 

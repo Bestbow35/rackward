@@ -1,0 +1,20 @@
+[
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "players",
+    "label": "Players",
+    "format": "text",
+    "value": "2 / 20"
+  },
+  {
+    "key": "version",
+    "label": "Version",
+    "format": "text",
+    "value": "1.21.4"
+  }
+]

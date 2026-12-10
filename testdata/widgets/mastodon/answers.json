@@ -1,0 +1,10 @@
+{
+  "GET /api/v1/instance": {
+    "uri": "social.home.example",
+    "stats": {
+      "user_count": 4,
+      "status_count": 1280,
+      "domain_count": 3150
+    }
+  }
+}

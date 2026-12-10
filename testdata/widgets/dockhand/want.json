@@ -1,0 +1,68 @@
+[
+  {
+    "key": "running",
+    "label": "Running",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "stopped",
+    "label": "Stopped",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "paused",
+    "label": "Paused",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "pending_updates",
+    "label": "Updates",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "total",
+    "label": "Total",
+    "format": "number",
+    "value": 17
+  },
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 15
+  },
+  {
+    "key": "memory",
+    "label": "Memory",
+    "format": "percent",
+    "value": 40
+  },
+  {
+    "key": "images",
+    "label": "Images",
+    "format": "number",
+    "value": 26
+  },
+  {
+    "key": "volumes",
+    "label": "Volumes",
+    "format": "number",
+    "value": 10
+  },
+  {
+    "key": "stacks",
+    "label": "Stacks",
+    "format": "text",
+    "value": "4 / 5"
+  },
+  {
+    "key": "events_today",
+    "label": "Events today",
+    "format": "number",
+    "value": 6
+  }
+]

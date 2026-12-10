@@ -1,0 +1,19 @@
+{
+  "GET /rest/system/resource": {
+    "uptime": "2w1d03:04:05",
+    "cpu-load": "12",
+    "free-memory": "805306368",
+    "total-memory": "1073741824"
+  },
+  "GET /rest/ip/dhcp-server/lease": [
+    {
+      "address": "10.0.10.20"
+    },
+    {
+      "address": "10.0.10.21"
+    },
+    {
+      "address": "10.0.10.22"
+    }
+  ]
+}

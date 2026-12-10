@@ -1,0 +1,20 @@
+[
+  {
+    "key": "battery_charge",
+    "label": "Battery",
+    "format": "percent",
+    "value": 100
+  },
+  {
+    "key": "ups_load",
+    "label": "Load",
+    "format": "percent",
+    "value": 23
+  },
+  {
+    "key": "ups_status",
+    "label": "Status",
+    "format": "text",
+    "value": "Online"
+  }
+]

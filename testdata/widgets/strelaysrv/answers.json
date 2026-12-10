@@ -1,0 +1,15 @@
+{
+  "GET /status": {
+    "numActiveSessions": 12,
+    "numConnections": 30,
+    "bytesProxied": 7340032000,
+    "kbps10s1m5m15m30m60m": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      64
+    ]
+  }
+}

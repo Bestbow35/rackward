@@ -1,0 +1,56 @@
+[
+  {
+    "key": "itemsHandled",
+    "label": "Items handled",
+    "format": "number",
+    "value": 58
+  },
+  {
+    "key": "episodesHandled",
+    "label": "Episodes handled",
+    "format": "number",
+    "value": 30
+  },
+  {
+    "key": "moviesHandled",
+    "label": "Movies handled",
+    "format": "number",
+    "value": 20
+  },
+  {
+    "key": "showsHandled",
+    "label": "Shows handled",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "seasonsHandled",
+    "label": "Seasons handled",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "reclaimable",
+    "label": "Reclaimable",
+    "format": "bytes",
+    "value": 412000000000
+  },
+  {
+    "key": "movieReclaimable",
+    "label": "Movies reclaimable",
+    "format": "bytes",
+    "value": 300000000000
+  },
+  {
+    "key": "showReclaimable",
+    "label": "Shows reclaimable",
+    "format": "bytes",
+    "value": 112000000000
+  },
+  {
+    "key": "totalCapacity",
+    "label": "Total capacity",
+    "format": "bytes",
+    "value": 16000000000000
+  }
+]

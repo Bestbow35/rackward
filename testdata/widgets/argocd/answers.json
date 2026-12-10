@@ -1,0 +1,45 @@
+{
+  "GET /api/v1/applications": {
+    "items": [
+      {
+        "metadata": {
+          "name": "web"
+        },
+        "status": {
+          "sync": {
+            "status": "Synced"
+          },
+          "health": {
+            "status": "Healthy"
+          }
+        }
+      },
+      {
+        "metadata": {
+          "name": "api"
+        },
+        "status": {
+          "sync": {
+            "status": "OutOfSync"
+          },
+          "health": {
+            "status": "Progressing"
+          }
+        }
+      },
+      {
+        "metadata": {
+          "name": "db"
+        },
+        "status": {
+          "sync": {
+            "status": "Synced"
+          },
+          "health": {
+            "status": "Degraded"
+          }
+        }
+      }
+    ]
+  }
+}

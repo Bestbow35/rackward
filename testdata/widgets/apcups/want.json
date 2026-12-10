@@ -1,0 +1,26 @@
+[
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "ONLINE"
+  },
+  {
+    "key": "load",
+    "label": "Load",
+    "format": "percent",
+    "value": 18
+  },
+  {
+    "key": "bcharge",
+    "label": "Battery",
+    "format": "percent",
+    "value": 100
+  },
+  {
+    "key": "timeleft",
+    "label": "Runtime (min)",
+    "format": "number",
+    "value": 42.5
+  }
+]

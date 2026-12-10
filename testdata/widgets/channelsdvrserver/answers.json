@@ -1,0 +1,11 @@
+{
+  "GET /dvr": {
+    "busy": false,
+    "stats": {
+      "groups": 64,
+      "files": 1220,
+      "jobs": 12,
+      "rules": 20
+    }
+  }
+}

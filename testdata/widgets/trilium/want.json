@@ -1,0 +1,20 @@
+[
+  {
+    "key": "version",
+    "label": "Version",
+    "format": "text",
+    "value": "v0.95.1"
+  },
+  {
+    "key": "notesCount",
+    "label": "Notes",
+    "format": "number",
+    "value": 1540
+  },
+  {
+    "key": "dbSize",
+    "label": "Database",
+    "format": "bytes",
+    "value": 52428800
+  }
+]

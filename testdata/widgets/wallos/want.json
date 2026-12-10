@@ -1,0 +1,32 @@
+[
+  {
+    "key": "activeSubscriptions",
+    "label": "Active",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "nextRenewingSubscription",
+    "label": "Renews next",
+    "format": "text",
+    "value": "Domain"
+  },
+  {
+    "key": "previousMonthlyCost",
+    "label": "Last month",
+    "format": "text",
+    "value": "€40.10"
+  },
+  {
+    "key": "thisMonthlyCost",
+    "label": "This month",
+    "format": "text",
+    "value": "€42.00"
+  },
+  {
+    "key": "nextMonthlyCost",
+    "label": "Next month",
+    "format": "text",
+    "value": "€55.50"
+  }
+]

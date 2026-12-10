@@ -1,0 +1,25 @@
+[
+  {
+    "key": "spools",
+    "label": "Spools",
+    "format": "list",
+    "value": [
+      {
+        "title": "PLA Black",
+        "sub": "620 g left",
+        "progress": 62
+      },
+      {
+        "title": "PETG Clear",
+        "sub": "150 g left",
+        "progress": 15
+      }
+    ]
+  },
+  {
+    "key": "count",
+    "label": "Spools",
+    "format": "number",
+    "value": 3
+  }
+]

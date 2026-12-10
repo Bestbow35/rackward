@@ -1,0 +1,12 @@
+{
+  "count": 3,
+  "nested": {"name": "ok", "object": {"a": 1}, "list": [1, 2]},
+  "key": "PLANTED-KEY-1",
+  "password": "PLANTED-PASSWORD-2",
+  "token": "PLANTED-TOKEN-3",
+  "secret": "PLANTED-SECRET-4",
+  "apikey": "PLANTED-APIKEY-5",
+  "auth": "PLANTED-AUTH-6",
+  "settings": {"sonarr": [{"apiKey": "PLANTED-SONARR-KEY-7", "hostname": "sonarr-01"}], "Auth_Token": "PLANTED-AUTH-TOKEN-8"},
+  "long": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

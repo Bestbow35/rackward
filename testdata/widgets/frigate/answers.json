@@ -1,0 +1,35 @@
+{
+  "GET /api/stats": {
+    "cameras": {
+      "front": {},
+      "porch": {},
+      "yard": {}
+    },
+    "service": {
+      "uptime": 360000,
+      "version": "0.16.1"
+    }
+  },
+  "GET /api/events": [
+    {
+      "id": "e1",
+      "camera": "front",
+      "label": "person",
+      "start_time": 1796810000,
+      "data": {
+        "score": 0.82,
+        "type": "object"
+      }
+    },
+    {
+      "id": "e2",
+      "camera": "yard",
+      "label": "cat",
+      "start_time": 1796805000,
+      "data": {
+        "score": 0.71,
+        "type": "object"
+      }
+    }
+  ]
+}

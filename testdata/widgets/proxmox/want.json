@@ -1,0 +1,26 @@
+[
+  {
+    "key": "vms",
+    "label": "VMs",
+    "format": "text",
+    "value": "1 / 2"
+  },
+  {
+    "key": "lxc",
+    "label": "LXC",
+    "format": "text",
+    "value": "2 / 2"
+  },
+  {
+    "key": "cpu",
+    "label": "CPU",
+    "format": "percent",
+    "value": 25
+  },
+  {
+    "key": "mem",
+    "label": "Memory",
+    "format": "percent",
+    "value": 25
+  }
+]

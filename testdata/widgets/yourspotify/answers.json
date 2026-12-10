@@ -1,0 +1,30 @@
+{
+  "GET /spotify/songs_per": [
+    {
+      "_id": null,
+      "count": 321
+    }
+  ],
+  "GET /spotify/time_per": [
+    {
+      "_id": null,
+      "count": 61200000
+    }
+  ],
+  "GET /spotify/different_artists_per": [
+    {
+      "_id": null,
+      "artists": [
+        {
+          "name": "The Examples"
+        },
+        {
+          "name": "Demo Band"
+        },
+        {
+          "name": "Sample Trio"
+        }
+      ]
+    }
+  ]
+}

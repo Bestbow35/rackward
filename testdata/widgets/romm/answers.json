@@ -1,0 +1,10 @@
+{
+  "GET /api/stats": {
+    "PLATFORMS": 12,
+    "ROMS": 860,
+    "SAVES": 44,
+    "STATES": 19,
+    "SCREENSHOTS": 120,
+    "TOTAL_FILESIZE_BYTES": 250000000000
+  }
+}

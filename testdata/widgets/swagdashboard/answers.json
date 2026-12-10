@@ -1,0 +1,8 @@
+{
+  "GET /": {
+    "proxied": 14,
+    "auth": 9,
+    "outdated": 1,
+    "banned": 37
+  }
+}

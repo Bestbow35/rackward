@@ -6,6 +6,58 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.6.0 — 2026-12-10
+
+- **Home is now a start page you build yourself.** It still finds every web app by itself. Each card now also shows:
+  - the app's icon, its response time and uptime;
+  - its full address;
+  - the VM or container it runs in.
+
+  Arrange cards in groups, side by side or stacked, put groups on tabs, and add bookmarks and Favorites. An info strip
+  across the top holds a greeting, the date and time, a web search, this host's CPU, memory and disks, and the weather.
+  Typing anywhere searches. Decisions 0065, 0072.
+- **Live numbers from 169 apps.** Widgets ported from Homepage put an app's own numbers on its card: Pi-hole's blocked
+  queries, Sonarr's queue, Plex's streams, Proxmox's guests, qBittorrent's speeds, and many more.
+  - Add one in the browser. Rackward suggests the right widget for the app it found, and can reuse the address and key
+    of a source or media app you already set up. *Test* shows every value before you save.
+  - Every widget only reads, and keys are stored encrypted.
+  - Widgets that call a public internet service (weather, stocks…) stay off until you allow them in Settings.
+
+  The full list is in `docs/widgets.md`.
+- **Arrange Home by dragging, and see every change as you make it.** In edit mode:
+  - Drag cards, groups, bookmarks and info items anywhere, including into Favorites or Hidden. It works with a mouse,
+    a finger (hold for a moment), or the arrow keys. The page scrolls by itself near the edges, and every move has
+    *Undo*.
+  - Drag a card's corner to make it 2–4 columns wide, and pick small, normal or large cards for the page.
+  - Every setting, from a card's name to the background's blur, shows on the page while you change it and saves by
+    itself. There are no Save buttons any more.
+
+  Decision 0073.
+- **Your own background behind the whole app.** The image you pick for Home now sits behind the sidebar and every page,
+  or on Home only, if you prefer. The sidebar lets it show through: the new *Sidebar* slider sets how much. Text
+  over the image stays readable in both themes. This also fixes the image covering the sidebar at full opacity.
+  Decision 0074.
+- **Colour your cards.** Give every card a colour and opacity in Page settings, so the background shows through, or give
+  one card its own colour as a tint, a gradient or solid. With a solid colour, the text turns black or white to stay
+  readable.
+- **Coming from Homepage?** Import your `settings.yaml`, `services.yaml`, `bookmarks.yaml` and `widgets.yaml`. You see the
+  plan before anything changes, and can export back to the same four files. The `homepage.*` labels on Docker containers
+  are offered as suggestions on their cards.
+- **Ask your AI assistant about your lab.** A read-only MCP server at `/mcp`, for an API token with the new *MCP* scope.
+  It answers questions such as what changed this week, why a service is down, what a device takes down with it, where
+  something is plugged in, and what's exposed or outdated. The answers come from the same data the pages show, and it
+  can't change anything. For clients that only speak stdio, there is `rackward mcp`. Decision 0071.
+- **The device inventory as CSV or Markdown.** The map's export button, and `/api/devices.csv` or `.md` with a token, give
+  one row per device: model, serial, addresses, rack and U, floor, the switch port it's plugged into, and its host.
+  Decision 0070.
+- **Service checks can be turned off.** `services.checks: false` stops every probe and check Rackward makes on its own.
+  The pages, `check-config` and `rackward checks` say so. Decision 0070.
+- **Juniper EX2200-C switches over SNMP.** A switch that names itself by MAC address is no longer mistaken for a name.
+  This comes with recordings of two real switches, contributed in pull request #6.
+
+An update changes the database (schema 47). As always, the installer copies it first, and `rackward rollback` puts
+the previous version back.
+
 ## v1.5.3 — 2026-12-07
 
 - **Rackward fits big screens.** On a 1440p screen pages use more of the width. On a 4K screen everything is drawn larger

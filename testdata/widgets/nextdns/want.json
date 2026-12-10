@@ -1,0 +1,26 @@
+[
+  {
+    "key": "default",
+    "label": "Resolved",
+    "format": "number",
+    "value": 98000
+  },
+  {
+    "key": "blocked",
+    "label": "Blocked",
+    "format": "number",
+    "value": 12000
+  },
+  {
+    "key": "allowed",
+    "label": "Allowed",
+    "format": "number",
+    "value": 40
+  },
+  {
+    "key": "relayed",
+    "label": "Relayed",
+    "format": "number",
+    "value": 0
+  }
+]

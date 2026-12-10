@@ -1,0 +1,10 @@
+{
+  "GET /v1/publicip/ip": {
+    "public_ip": "10.200.0.7",
+    "region": "Example Region",
+    "country": "Exampleland"
+  },
+  "GET /v1/portforward": {
+    "port": 51413
+  }
+}

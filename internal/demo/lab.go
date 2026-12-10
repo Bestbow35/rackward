@@ -576,7 +576,7 @@ var guests = []guest{
 	{100, model.GuestLXC, "homepage", "10.10.1.30", []port{{n: 3000}}, 3000, ""},
 	{101, model.GuestLXC, "dns-01", "10.10.1.11", []port{ssh, {n: 53, tcp: true}, {n: 80}}, 0, ""},
 	{102, model.GuestLXC, "proxy-01", "10.10.1.12", []port{ssh, {n: 80}, {n: 443, https: true}}, 0, ""},
-	{103, model.GuestLXC, "media-01", "10.10.1.13", []port{ssh, {n: 32400}}, 32400, ""},
+	{103, model.GuestLXC, "media-01", "10.10.1.13", []port{ssh, {n: 32400}, {n: 8181}}, 32400, ""},
 	{104, model.GuestLXC, "wiki-01", "10.10.1.14", []port{ssh, {n: 8000}}, 8000, ""},
 	{105, model.GuestLXC, "monitor-01", "10.10.1.15", []port{ssh, {n: 3000}, {n: 3001}, {n: 9090}}, 0, ""}, // Docker: demo-docker
 	{106, model.GuestLXC, "seerr", "10.10.1.36", []port{{n: 5055}}, 5055, ""},

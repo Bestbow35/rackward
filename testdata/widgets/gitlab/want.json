@@ -1,0 +1,26 @@
+[
+  {
+    "key": "groups",
+    "label": "Groups",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "issues",
+    "label": "Issues",
+    "format": "number",
+    "value": 27
+  },
+  {
+    "key": "merges",
+    "label": "Merge requests",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "projects",
+    "label": "Projects",
+    "format": "number",
+    "value": 14
+  }
+]

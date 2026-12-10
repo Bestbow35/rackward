@@ -8,8 +8,9 @@ import (
 // Wire types: the fields Rackward reads from the Docker Engine API and from
 // Portainer. Fetch re-encodes every answer through them, so nothing else
 // (labels, which some apps take settings and secrets from, mounts, commands)
-// is ever kept, and the
-// fixture scrubber uses them to prune recordings.
+// is ever kept, and the fixture scrubber uses them to prune recordings. The
+// one exception is Homepage's own labels (homepage.*), minus any that carry a
+// credential (HomeLabels, M36).
 
 // Info is GET /info.
 type Info struct {
@@ -26,13 +27,15 @@ type Info struct {
 
 // Container is one entry of GET /containers/json?all=1.
 type Container struct {
-	ID         string   `json:"Id"`
-	Names      []string `json:"Names"` // "/plex": an app name, like its image; not scrubbed (as Unraid's)
-	Image      string   `json:"Image"` // the reference it was started with; "sha256:…" once the tag moved on
-	ImageID    string   `json:"ImageID,omitempty"`
-	State      string   `json:"State"`            // created | running | paused | restarting | removing | exited | dead
-	Status     string   `json:"Status,omitempty"` // "Up 2 hours (healthy)", "Exited (0) 3 days ago"
-	Ports      []Port   `json:"Ports"`
+	ID      string   `json:"Id"`
+	Names   []string `json:"Names"` // "/plex": an app name, like its image; not scrubbed (as Unraid's)
+	Image   string   `json:"Image"` // the reference it was started with; "sha256:…" once the tag moved on
+	ImageID string   `json:"ImageID,omitempty"`
+	State   string   `json:"State"`            // created | running | paused | restarting | removing | exited | dead
+	Status  string   `json:"Status,omitempty"` // "Up 2 hours (healthy)", "Exited (0) 3 days ago"
+	Ports   []Port   `json:"Ports"`
+	// Labels keeps only homepage.* labels without a credential (HomeLabels).
+	Labels     HomeLabels `json:"Labels,omitempty" scrub:"label"`
 	HostConfig *struct {
 		NetworkMode string `json:"NetworkMode,omitempty"`
 	} `json:"HostConfig,omitempty"`

@@ -85,9 +85,17 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Start page (`home.go`, migration `00018`, decision 0024): `web_ident` (one row per `service:<id>` / `source:<name>`:
   app slug, title, final URL, icon bytes + type + hash, last error, read time), written **only** by the home loop
   (`SaveWebIdent`; `KeepIcon` leaves the icon of a failed read; `PruneWebIdents`), read by `WebIdents` (no bytes) and
-  `WebIcon`. `home_tile` (the user's name, category, hidden NULL|0|1, pinned, position; and links, `manual = 1`,
+  `WebIcon`. `home_tile` (the user's name, category, hidden NULL|0|1, pinned, position, `span` 0–4 columns from migration `00046`
+  and decision 0073; `color` `#rrggbb` and `color_style` tint/`gradient`/`solid` from migration `00047` and decision 0074; and links, `manual = 1`,
   `link:<n>`, http(s) URL only) written **only** by the API (`SetHomeTile`, `AddHomeLink`, `SetHomeOrder`,
   `DeleteHomeTile`); discovery never touches it. `ui_setting` (key/value: `default_page`, `nav`).
+- Home's layout (M36, `homelayout.go`, migration `00045`, decision 0072): `home_group` gains `style` (`""`/`row`/`column`),
+  `icon`, `tab`, `hide_header`. `home_bookmark` (group, name, abbr ≤ 3, bundled icon, http(s) URL, description,
+  position; ≤ 500). `home_info` (the info strip: kind greeting/datetime/logo/search/widget, position, settings JSON,
+  `widget_id` of a widget on the card key `info`; ≤ `MaxInfoItems`; a widget item keeps only a `label`).
+  `home_background` (one raster image, checked by content like a floor plan, ≤ `MaxHomeBgImage`, with its hash).
+  `device.home_labels`: a container's `homepage.*` labels (JSON), saved by `SaveCycle`, read back by `LoadState`.
+  All written by the API only, except `home_labels`.
 - Routes (M11, migration `00019`, decision 0025): `route` (source, proxy, name, host, path, backend, tls, enabled,
   device_id of the proxy) rewritten whole by `SaveCycle` from `State.Routes`, read back by `LoadState`. Certificates are
   `health` rows of kind `cert` (not_before / not_after in `detail`).

@@ -1,0 +1,32 @@
+{
+  "GET /api/v2/torrents/info": [
+    {
+      "name": "debian-13.iso",
+      "state": "downloading",
+      "progress": 0.4,
+      "dlspeed": 1250000,
+      "upspeed": 0
+    },
+    {
+      "name": "ubuntu.iso",
+      "state": "stalledDL",
+      "progress": 0.9,
+      "dlspeed": 0,
+      "upspeed": 0
+    },
+    {
+      "name": "archlinux.iso",
+      "state": "uploading",
+      "progress": 1,
+      "dlspeed": 0,
+      "upspeed": 250000
+    },
+    {
+      "name": "fedora.iso",
+      "state": "pausedUP",
+      "progress": 1,
+      "dlspeed": 0,
+      "upspeed": 0
+    }
+  ]
+}

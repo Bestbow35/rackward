@@ -1,0 +1,48 @@
+[
+  {
+    "key": "running",
+    "label": "Running",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "stopped",
+    "label": "Stopped",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "total",
+    "label": "Services",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "passed",
+    "label": "SMART passed",
+    "format": "number",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "failed",
+    "label": "SMART failed",
+    "format": "number",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "downloading",
+    "label": "Downloading",
+    "format": "number",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "downloads",
+    "label": "Downloads",
+    "format": "number",
+    "value": null,
+    "absent": true
+  }
+]

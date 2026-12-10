@@ -1,0 +1,48 @@
+[
+  {
+    "key": "projects",
+    "label": "Projects",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "tasks7d",
+    "label": "Due in 7 days",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "tasksOverdue",
+    "label": "Overdue",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "tasksInProgress",
+    "label": "In progress",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "tasks",
+    "label": "Tasks",
+    "format": "list",
+    "value": [
+      {
+        "title": "Replace UPS battery",
+        "date": "2026-12-05T00:00:00Z"
+      },
+      {
+        "title": "Label patch panel",
+        "date": "2026-12-12T00:00:00Z"
+      },
+      {
+        "title": "Plan VLANs",
+        "date": "2027-02-01T00:00:00Z"
+      },
+      {
+        "title": "Someday"
+      }
+    ]
+  }
+]

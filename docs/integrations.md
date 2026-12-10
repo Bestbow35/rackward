@@ -50,6 +50,22 @@ Rackward can be read by a dashboard, a monitoring system or an automation withou
 - **missing** names anything that couldn't be counted, so a `0` is never mistaken for "all good".
 - `v` stays `1` until a field is removed or renamed. New fields can appear at any time: ignore ones you don't know.
 
+## The device inventory
+
+`GET /api/devices.csv` and `GET /api/devices.md` (M30) are every device as a file, one row each: name, kind, vendor and
+model, serial, addresses, MACs, rack and units, floor, what it's plugged into (switch and port, or its access point for
+Wi-Fi, or its host for a VM or container), sources, status, last seen and its ID. They take the same filters as
+`GET /api/devices`: `?guests=false` leaves VMs and containers out, `?kind=switch,router`, `?present=true`, `?q=` text.
+A `read` token reads them:
+
+```sh
+curl -H "Authorization: Bearer $RACKWARD_TOKEN" -o devices.csv http://rackward:8080/api/devices.csv
+```
+
+The CSV starts with a UTF-8 byte order mark, so Excel reads accented names right. A cell a spreadsheet would read as a
+formula (starting with `=`, `+`, `-` or `@`) starts with an apostrophe. In the app: the map's download button, or
+**Settings → Export the device inventory**.
+
 ## gethomepage
 
 In Homepage's `services.yaml`, with a token made for it:
@@ -217,7 +233,73 @@ source answered; *UPS on battery* turns on during a power cut, so an automation 
 number in the summary works the same way (`value_json.certificates.expiring`, and so on). Restart Home Assistant (or reload
 *REST*) after adding it. A native integration (HACS) is not planned; this needs nothing to install.
 
-## Coming next
+## AI assistants (MCP)
 
-Notes you can link and export (M29) and a read-only MCP server for AI assistants (M31) use the same tokens, each with its own
-scope.
+Rackward has a read-only [MCP](https://modelcontextprotocol.io) server at `/mcp` (M31). An AI assistant connected to it
+can answer "what changed on the core switch this week", "what goes down if pve-01 dies" or "where is 10.0.1.23 plugged
+in" from the lab as Rackward sees it.
+
+**What the assistant reads goes to its AI provider:** device names, addresses, MACs, cabling, alerts, notes and the
+recovery plan. Make an MCP token only if you're fine with that, and revoke it when you stop using it. Notes that Rackward
+flags as possibly holding a password or key are withheld (the assistant is told to read them in Rackward).
+
+- Make a token with the **MCP (AI assistants)** scope in **Settings → API tokens**. It opens `/mcp` and nothing else; a
+  `read` or `metrics` token doesn't open `/mcp`.
+- Transport: Streamable HTTP, JSON answers, protocol revision 2026-07-28 (stateless, `server/discover`), with clients on
+  2025-11-25 and earlier (`initialize`) answered too. `GET` and `DELETE` answer 405: there is no stream and no session.
+- With `server.auth: none`, `/mcp` is open like the rest of the API.
+
+**Claude Code** (talks HTTP itself):
+
+```sh
+claude mcp add --transport http rackward http://rackward:8080/mcp --header "Authorization: Bearer rwt_…"
+```
+
+**Claude Desktop, or any client that only starts a local command**: the `rackward` binary is the bridge. Copy it to that
+computer, put only the token in a file there (`chmod 600`), and add:
+
+```json
+{
+  "mcpServers": {
+    "rackward": {
+      "command": "/usr/local/bin/rackward",
+      "args": [
+        "mcp",
+        "-url",
+        "http://rackward:8080",
+        "-token-file",
+        "/path/to/rackward-mcp.token"
+      ]
+    }
+  }
+}
+```
+
+`rackward mcp` reads one JSON-RPC message per line on stdin, posts it to `/mcp` with the token and writes the answer on
+stdout. It logs only to stderr and keeps nothing between messages but the version an `initialize` agreed on.
+
+### The tools
+
+All 14 are marked `readOnlyHint` and answer from the same data the pages show. Lists are paged (`limit`, at most 100;
+`next_cursor`), and names come before IDs. A device can be named by its name, an address, a MAC or its ID.
+
+| Tool | What it answers |
+|---|---|
+| `search` | Devices, services and notes matching a text |
+| `device` | One device: identity, addresses, cables and ports, Wi-Fi, rack / floor / host, guests, services, health, versions, notes |
+| `what_changed` | Recorded changes since a time (`24h`, `7d`, a date), for the lab or one device |
+| `impact` | The blast radius of a device or service: devices, services, media apps and domains that go with it |
+| `why_down` | Why a device or service is down (status, open incidents with root cause, what it hangs off, latest events); without arguments, everything down |
+| `alerts` | Incidents, open or all |
+| `find` | An IP or MAC → the device, subnet, DHCP lease, switch port and wall jack, or access point |
+| `exposure` | What the internet can reach, graded fix / check / ok |
+| `backups` | What has no recent backup, and why |
+| `updates` | Outdated versions and known CVEs |
+| `certificates` | Proxy certificates by days left |
+| `ipam` | Subnets, free addresses and conflicts; one subnet's addresses |
+| `notes` | Notes and runbooks; one note's text |
+| `dr_document` | The disaster recovery document as Markdown, part by part |
+
+Read-only by construction: `internal/mcp` imports no other Rackward package, and its tools reach the lab only through a
+reader that GETs an allow-list of API routes in-process. A test scans every tool's answer for planted secrets, as for
+tokens.

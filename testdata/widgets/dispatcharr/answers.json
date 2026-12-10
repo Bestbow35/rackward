@@ -1,0 +1,37 @@
+{
+  "POST /api/accounts/token/": {
+    "access": "fixture-session",
+    "refresh": "fixture-refresh"
+  },
+  "GET /api/channels/channels/": [
+    {
+      "id": 1,
+      "name": "News 24"
+    },
+    {
+      "id": 2,
+      "name": "Weather"
+    },
+    {
+      "id": 3,
+      "name": "Sport One"
+    }
+  ],
+  "GET /proxy/ts/status": {
+    "count": 1,
+    "channels": [
+      {
+        "channel_name": "News 24",
+        "clients": [
+          {
+            "ip": "10.0.0.41"
+          },
+          {
+            "ip": "10.0.0.42"
+          }
+        ],
+        "avg_bitrate": "4.2 Mbps"
+      }
+    ]
+  }
+}

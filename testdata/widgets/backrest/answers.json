@@ -1,0 +1,29 @@
+{
+  "POST /v1.Backrest/GetSummaryDashboard": {
+    "planSummaries": [
+      {
+        "id": "photos",
+        "backupsSuccessLast30days": "30",
+        "backupsFailed30days": "1",
+        "bytesAddedLast30days": "2147483648",
+        "recentBackups": {
+          "status": [
+            "STATUS_SUCCESS",
+            "STATUS_ERROR"
+          ]
+        }
+      },
+      {
+        "id": "docs",
+        "backupsSuccessLast30days": "29",
+        "backupsFailed30days": "0",
+        "bytesAddedLast30days": "104857600",
+        "recentBackups": {
+          "status": [
+            "STATUS_ERROR"
+          ]
+        }
+      }
+    ]
+  }
+}

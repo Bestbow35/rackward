@@ -1,0 +1,26 @@
+[
+  {
+    "key": "ok",
+    "label": "OK",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "errored",
+    "label": "Errors",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "noRecent",
+    "label": "Not recent",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "totalUsed",
+    "label": "Used",
+    "format": "bytes",
+    "value": 300000000000
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "POST /api/ cmd status": {
+    "status": true,
+    "streams.all": 250,
+    "streams.active": 2,
+    "streams.xepg": 180,
+    "version.api": "1.1.0"
+  }
+}

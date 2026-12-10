@@ -12,12 +12,17 @@ DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
 
 .DEFAULT_GOAL := build
-.PHONY: build web web-dev test test-race lint vet fmt dev demo dist clean help gate gate-snmp map-check ports-check fixtures check-fixtures catalog \
+.PHONY: build web web-dev test test-race lint vet fmt dev demo dist clean help gate gate-snmp map-check ports-check fixtures check-fixtures catalog icons widgets-doc \
 	notices check-notices vuln vuln-go vuln-web upgrade-fixture
 
 # NetBox devicetype-library commit the embedded port catalog is built from (decision 0003).
 # Bump deliberately (at least once per release), then run `make catalog` and commit the result.
 CATALOG_REF ?= 87aa47037687e5d9efa192f6fec44759c13788d2
+
+# homarr-labs/dashboard-icons commit the bundled app icons come from (decision 0065, Apache-2.0).
+# Bump deliberately, then run `make icons` and commit internal/icons/bundled.
+ICONS_REF ?= a3b1928ca23eb004d33577c7473474aeb0d58bef
+ICONS_TMP ?= $(or $(TMPDIR),/tmp)/rackward-icons
 
 ## build: build the web UI and a single static binary (./rackward)
 build: web
@@ -133,6 +138,21 @@ ports-check:
 ## catalog: regenerate the embedded port catalog at CATALOG_REF (needs git + network; output is committed)
 catalog:
 	$(GO) run ./internal/faceplate/catalog/gen -ref $(CATALOG_REF)
+
+## icons: regenerate internal/icons/bundled at ICONS_REF, only the recognised apps' icons (needs git + network; committed)
+icons:
+	rm -rf $(ICONS_TMP) && git init -q $(ICONS_TMP)
+	git -C $(ICONS_TMP) fetch -q --depth 1 --filter=blob:none https://github.com/homarr-labs/dashboard-icons $(ICONS_REF)
+	git -C $(ICONS_TMP) checkout -q FETCH_HEAD -- metadata.json
+	$(GO) run ./tools/icons -src $(ICONS_TMP) -paths > $(ICONS_TMP)/want.txt
+	git -C $(ICONS_TMP) ls-tree -r --name-only FETCH_HEAD | grep -Fxf - $(ICONS_TMP)/want.txt > $(ICONS_TMP)/have.txt
+	git -C $(ICONS_TMP) checkout -q FETCH_HEAD -- $$(cat $(ICONS_TMP)/have.txt)
+	$(GO) run ./tools/icons -src $(ICONS_TMP)
+	rm -rf $(ICONS_TMP)
+
+## widgets-doc: regenerate docs/widgets.md from the widget catalog (a test fails when it's out of date)
+widgets-doc:
+	$(GO) run ./tools/widgetsdoc > docs/widgets.md
 
 ## fixtures: scrub raw lab captures (testdata/*/raw/lab, gitignored) into committed fixtures
 fixtures:

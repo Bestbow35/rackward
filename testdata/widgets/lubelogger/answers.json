@@ -1,0 +1,29 @@
+{
+  "GET /api/vehicle/info": [
+    {
+      "vehicleData": {
+        "id": 1,
+        "year": 2019,
+        "model": "Van"
+      },
+      "serviceRecordCount": 6,
+      "veryUrgentReminderCount": 1,
+      "urgentReminderCount": 0,
+      "notUrgentReminderCount": 2,
+      "nextReminder": {
+        "dueDate": "2027-01-15"
+      }
+    },
+    {
+      "vehicleData": {
+        "id": 2,
+        "year": 2015,
+        "model": "Bike"
+      },
+      "serviceRecordCount": 3,
+      "veryUrgentReminderCount": 0,
+      "urgentReminderCount": 1,
+      "notUrgentReminderCount": 0
+    }
+  ]
+}

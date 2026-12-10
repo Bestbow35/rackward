@@ -1,0 +1,20 @@
+{
+  "GET /api/dashboard/stats/get": {
+    "status": "ok",
+    "response": {
+      "stats": {
+        "totalQueries": 1000,
+        "totalNoError": 900,
+        "totalServerFailure": 5,
+        "totalNxDomain": 60,
+        "totalRefused": 0,
+        "totalAuthoritative": 120,
+        "totalRecursive": 400,
+        "totalCached": 380,
+        "totalBlocked": 100,
+        "totalDropped": 0,
+        "totalClients": 14
+      }
+    }
+  }
+}

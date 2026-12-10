@@ -1,0 +1,9 @@
+{
+  "GET /api/v1/results/latest": {
+    "data": {
+      "download": 62500000,
+      "upload": 6250000,
+      "ping": 9.4
+    }
+  }
+}

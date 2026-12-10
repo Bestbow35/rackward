@@ -1,0 +1,43 @@
+{
+  "POST /ubus call session login": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": [
+      0,
+      {
+        "ubus_rpc_session": "SESSION-TEST"
+      }
+    ]
+  },
+  "POST /ubus call system info": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": [
+      0,
+      {
+        "uptime": 86400,
+        "load": [
+          8192,
+          16384,
+          4096
+        ]
+      }
+    ]
+  },
+  "POST /ubus call network.device status": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": [
+      0,
+      {
+        "eth1": {
+          "up": true,
+          "statistics": {
+            "tx_bytes": 1048576,
+            "rx_bytes": 5242880
+          }
+        }
+      }
+    ]
+  }
+}

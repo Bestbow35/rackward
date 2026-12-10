@@ -1,0 +1,22 @@
+{
+  "POST /rpc.php services.getStatus": {
+    "response": {
+      "total": 3,
+      "data": [
+        {
+          "name": "ssh",
+          "running": true
+        },
+        {
+          "name": "smb",
+          "running": true
+        },
+        {
+          "name": "nfs",
+          "running": false
+        }
+      ]
+    },
+    "error": null
+  }
+}

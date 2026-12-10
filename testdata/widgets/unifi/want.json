@@ -1,0 +1,50 @@
+[
+  {
+    "key": "uptime",
+    "label": "Uptime",
+    "format": "duration",
+    "value": 1209600
+  },
+  {
+    "key": "wan",
+    "label": "WAN",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "lan_users",
+    "label": "LAN users",
+    "format": "number",
+    "value": 21
+  },
+  {
+    "key": "wlan_users",
+    "label": "WLAN users",
+    "format": "number",
+    "value": 9
+  },
+  {
+    "key": "lan_devices",
+    "label": "LAN devices",
+    "format": "number",
+    "value": 4
+  },
+  {
+    "key": "wlan_devices",
+    "label": "WLAN devices",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "lan",
+    "label": "LAN",
+    "format": "text",
+    "value": "Up"
+  },
+  {
+    "key": "wlan",
+    "label": "WLAN",
+    "format": "text",
+    "value": "Up"
+  }
+]

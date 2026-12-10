@@ -62,7 +62,7 @@ func TestHomeAPI(t *testing.T) {
 	if len(h.Tiles) != 2 || h.DefaultPage != "map" || !h.Identify || len(h.Categories) == 0 {
 		t.Fatalf("home: %+v", h)
 	}
-	var g, pve home.Tile
+	var g, pve HomeTileDTO
 	for _, x := range h.Tiles {
 		switch x.App {
 		case "grafana":
@@ -110,9 +110,31 @@ func TestHomeAPI(t *testing.T) {
 	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/home/order", `{"keys":["link:1","`+pve.Key+`"]}`); resp.StatusCode != 204 {
 		t.Errorf("order: %d", resp.StatusCode)
 	}
+	// A card's width (decision 0073): set alone, kept by an edit that leaves it out.
+	if resp, body := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false,"span":2}`); resp.StatusCode != 204 {
+		t.Fatalf("span: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false,"description":"notes"}`); resp.StatusCode != 204 {
+		t.Fatalf("edit without span: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false,"span":9}`); resp.StatusCode != 400 {
+		t.Errorf("span 9: %d", resp.StatusCode)
+	}
+	// A card's colour (decision 0074): set alone, kept by an edit that leaves it out, checked.
+	if resp, body := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false,"color":"#22C55E","color_style":"gradient"}`); resp.StatusCode != 204 {
+		t.Fatalf("color: %d %s", resp.StatusCode, body)
+	}
+	for _, bad := range []string{`"color":"green"`, `"color":"#22c55e","color_style":"neon"`} {
+		if resp, _ := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false,`+bad+`}`); resp.StatusCode != 400 {
+			t.Errorf("color %s: %d", bad, resp.StatusCode)
+		}
+	}
 	h = get()
 	if h.Tiles[0].Name != "Dashboards" || !h.Tiles[0].Pinned || h.Tiles[1].Name != "Wiki" || h.Tiles[2].App != "proxmox" {
 		t.Errorf("after edits: %+v", h.Tiles)
+	}
+	if h.Tiles[1].Span != 2 || h.Tiles[1].Description != "notes" || h.Tiles[1].Color != "#22c55e" || h.Tiles[1].ColorStyle != "gradient" {
+		t.Errorf("the link's span, description and colour: %+v", h.Tiles[1])
 	}
 	// Reset the tile, remove the link.
 	if resp, _ := do(t, nil, "DELETE", srv.URL+"/api/home/tiles/"+g.Key, ""); resp.StatusCode != 204 {

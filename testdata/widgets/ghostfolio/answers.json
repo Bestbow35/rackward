@@ -1,0 +1,23 @@
+{
+  "GET /api/v2/portfolio/performance?range=1d": {
+    "performance": {
+      "netPerformancePercentageWithCurrencyEffect": 0.012345,
+      "currentNetWorth": 25000.456
+    }
+  },
+  "GET /api/v2/portfolio/performance?range=1y": {
+    "performance": {
+      "grossPerformancePercentage": -0.0525
+    }
+  },
+  "GET /api/v2/portfolio/performance?range=max": {
+    "performance": {
+      "currentGrossPerformancePercent": 0.31
+    }
+  },
+  "GET /api/v1/user": {
+    "settings": {
+      "baseCurrency": "CHF"
+    }
+  }
+}

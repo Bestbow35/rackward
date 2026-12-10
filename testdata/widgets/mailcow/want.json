@@ -1,0 +1,26 @@
+[
+  {
+    "key": "domains",
+    "label": "Domains",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "mailboxes",
+    "label": "Mailboxes",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "mails",
+    "label": "Mails",
+    "format": "number",
+    "value": 1230
+  },
+  {
+    "key": "storage",
+    "label": "Storage",
+    "format": "bytes",
+    "value": 3005000000
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "POST /UI/Dashboard": "text:<html><body>Jackett</body></html>",
+  "GET /api/v2.0/indexers": [
+    {
+      "id": "tracker-a",
+      "name": "Tracker A",
+      "configured": true,
+      "last_error": ""
+    },
+    {
+      "id": "tracker-b",
+      "name": "Tracker B",
+      "configured": true,
+      "last_error": "The operation has timed out."
+    },
+    {
+      "id": "tracker-c",
+      "name": "Tracker C",
+      "configured": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "key": "targets_up",
+    "label": "Up",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "targets_down",
+    "label": "Down",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "targets_total",
+    "label": "Targets",
+    "format": "number",
+    "value": 4
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "key": "active_workers",
+    "label": "Active workers",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "total_workers",
+    "label": "Total workers",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "records_total",
+    "label": "Queue length",
+    "format": "number",
+    "value": 7
+  }
+]

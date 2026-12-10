@@ -1,0 +1,20 @@
+[
+  {
+    "key": "user_count",
+    "label": "Users",
+    "format": "number",
+    "value": 4
+  },
+  {
+    "key": "status_count",
+    "label": "Posts",
+    "format": "number",
+    "value": 1280
+  },
+  {
+    "key": "domain_count",
+    "label": "Domains",
+    "format": "number",
+    "value": 3150
+  }
+]

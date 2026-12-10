@@ -40,3 +40,12 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   sw-desk-01's ended, pve-01 at end of life in 60 days, a UPS that isn't an inventory device, spares in three bins (SFP+
   modules, a disk, patch cables) and a retired router. The demo's currency is "€". `TestAssetsAndLabels` checks M24's
   Done-when on the demo (totals, warranties soonest first, once-only events, a label's QR link opens the device page).
+- Widgets (M32–M33, `widgets.go`): `SeedWidgets` puts a widget on every recognised demo card whose app has answers in
+  `widgets/*.json` (Pi-hole, NPM, Plex, Tautulli, Seerr, Prowlarr, qBittorrent, Radarr, Sonarr, OpenWrt, FileFlows), one per app
+  and host. `WidgetTransport` answers their requests in process, through the real read-only guard and adapters; a
+  stopped guest refuses, so its card goes stale. The answers are the synthetic fixtures of `testdata/widgets`
+  (`TestDemoWidgetAnswers` keeps them equal). No network.
+- Home's layout (M36, `homelayout.go`): `SeedHomeLayout` gives a fresh demo Home an info strip (a greeting, the clock,
+  this host's resources, a web search), a *Docs* bookmark group of public documentation links, and two tabs (*Lab*,
+  *Media*). It does nothing once Home has an info strip, bookmarks or page settings. The `uptime-kuma` container
+  carries `homepage.*` labels (`demoHomeLabels`), so its card shows a suggestion in edit mode.

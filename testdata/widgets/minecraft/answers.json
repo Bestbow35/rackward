@@ -1,0 +1,10 @@
+{
+  "GAME minecraft": {
+    "online": true,
+    "version": "1.21.4",
+    "players": 2,
+    "maxplayers": 20,
+    "ping": 4,
+    "name": "Lab world"
+  }
+}

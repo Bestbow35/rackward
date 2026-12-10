@@ -1,0 +1,10 @@
+{
+  "GET /api/v1/config": {
+    "count": {
+      "albums": 12,
+      "photos": 4200,
+      "videos": 130,
+      "people": 9
+    }
+  }
+}

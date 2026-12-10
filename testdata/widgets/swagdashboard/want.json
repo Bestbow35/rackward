@@ -1,0 +1,26 @@
+[
+  {
+    "key": "proxied",
+    "label": "Proxied",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "auth",
+    "label": "Auth",
+    "format": "number",
+    "value": 9
+  },
+  {
+    "key": "outdated",
+    "label": "Outdated",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "banned",
+    "label": "Banned",
+    "format": "number",
+    "value": 37
+  }
+]

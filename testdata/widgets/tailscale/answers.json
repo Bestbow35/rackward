@@ -1,0 +1,23 @@
+{
+  "GET /api/v2/device/n123": {
+    "addresses": [
+      "10.64.0.9"
+    ],
+    "keyExpiryDisabled": false,
+    "lastSeen": "2026-12-09T11:59:00Z",
+    "expires": "2027-03-01T00:00:00Z",
+    "user": "admin@example.org",
+    "hostname": "pve-01",
+    "name": "pve-01.tail0000.ts.example",
+    "clientVersion": "1.80.0",
+    "os": "linux",
+    "created": "2026-01-02T00:00:00Z",
+    "authorized": true,
+    "isExternal": false,
+    "updateAvailable": true,
+    "tags": [
+      "tag:server",
+      "tag:lab"
+    ]
+  }
+}

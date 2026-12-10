@@ -1,0 +1,14 @@
+[
+  {
+    "key": "inbox",
+    "label": "Inbox",
+    "format": "number",
+    "value": 6
+  },
+  {
+    "key": "total",
+    "label": "Documents",
+    "format": "number",
+    "value": 1234
+  }
+]

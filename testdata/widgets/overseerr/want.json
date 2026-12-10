@@ -1,0 +1,26 @@
+[
+  {
+    "key": "pending",
+    "label": "Pending",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "processing",
+    "label": "Processing",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "approved",
+    "label": "Approved",
+    "format": "number",
+    "value": 30
+  },
+  {
+    "key": "available",
+    "label": "Available",
+    "format": "number",
+    "value": 25
+  }
+]

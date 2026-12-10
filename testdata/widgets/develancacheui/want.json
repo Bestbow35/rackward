@@ -1,0 +1,14 @@
+[
+  {
+    "key": "cachehitbytes",
+    "label": "Cache hits",
+    "format": "bytes",
+    "value": 123456789012
+  },
+  {
+    "key": "cachemissbytes",
+    "label": "Cache misses",
+    "format": "bytes",
+    "value": 9876543210
+  }
+]

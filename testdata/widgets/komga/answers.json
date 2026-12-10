@@ -1,0 +1,25 @@
+{
+  "GET /api/v1/libraries": [
+    {
+      "id": "lib1",
+      "name": "Comics"
+    },
+    {
+      "id": "lib2",
+      "name": "Manga"
+    },
+    {
+      "id": "lib3",
+      "name": "Old",
+      "unavailable": true
+    }
+  ],
+  "GET /api/v1/series": {
+    "totalElements": 88,
+    "content": []
+  },
+  "GET /api/v1/books": {
+    "totalElements": 1450,
+    "content": []
+  }
+}

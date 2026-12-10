@@ -1,0 +1,50 @@
+[
+  {
+    "key": "status",
+    "label": "Status",
+    "format": "text",
+    "value": "Online"
+  },
+  {
+    "key": "name",
+    "label": "Name",
+    "format": "text",
+    "value": "Lab Valheim"
+  },
+  {
+    "key": "map",
+    "label": "Map",
+    "format": "text",
+    "value": "Midgard"
+  },
+  {
+    "key": "currentPlayers",
+    "label": "Players",
+    "format": "text",
+    "value": "3 / 10"
+  },
+  {
+    "key": "players",
+    "label": "Players",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "maxPlayers",
+    "label": "Max players",
+    "format": "number",
+    "value": 10
+  },
+  {
+    "key": "bots",
+    "label": "Bots",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "ping",
+    "label": "Ping (ms)",
+    "format": "number",
+    "value": 12
+  }
+]

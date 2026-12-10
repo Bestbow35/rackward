@@ -1,0 +1,8 @@
+{
+  "GET /v1/forecast": {
+    "latitude": 10.0,
+    "longitude": 20.0,
+    "current_weather": {"temperature": 7.4, "windspeed": 12.6, "winddirection": 240, "weathercode": 3, "is_day": 1},
+    "daily": {"time": ["2026-12-09"], "sunrise": ["2026-12-09T07:58"], "sunset": ["2026-12-09T16:02"]}
+  }
+}

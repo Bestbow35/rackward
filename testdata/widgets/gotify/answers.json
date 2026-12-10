@@ -1,0 +1,31 @@
+{
+  "GET /application": [
+    {
+      "id": 1
+    },
+    {
+      "id": 2
+    }
+  ],
+  "GET /client": [
+    {
+      "id": 1
+    }
+  ],
+  "GET /message": {
+    "messages": [
+      {
+        "id": 3
+      },
+      {
+        "id": 2
+      },
+      {
+        "id": 1
+      }
+    ],
+    "paging": {
+      "size": 3
+    }
+  }
+}

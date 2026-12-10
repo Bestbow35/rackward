@@ -1,0 +1,38 @@
+[
+  {
+    "key": "cpuload",
+    "label": "CPU load",
+    "format": "number",
+    "value": 0.52
+  },
+  {
+    "key": "memoryusage",
+    "label": "Memory",
+    "format": "percent",
+    "value": 75
+  },
+  {
+    "key": "freespace",
+    "label": "Free",
+    "format": "bytes",
+    "value": 123456789012
+  },
+  {
+    "key": "activeusers",
+    "label": "Active users",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "numfiles",
+    "label": "Files",
+    "format": "number",
+    "value": 54321
+  },
+  {
+    "key": "numshares",
+    "label": "Shares",
+    "format": "number",
+    "value": 17
+  }
+]

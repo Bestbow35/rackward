@@ -1,0 +1,38 @@
+[
+  {
+    "key": "pending",
+    "label": "Pending",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "approved",
+    "label": "Approved",
+    "format": "number",
+    "value": 30
+  },
+  {
+    "key": "completed",
+    "label": "Completed",
+    "format": "number",
+    "value": 26
+  },
+  {
+    "key": "processing",
+    "label": "Processing",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "available",
+    "label": "Available",
+    "format": "number",
+    "value": 25
+  },
+  {
+    "key": "issues",
+    "label": "Issues",
+    "format": "text",
+    "value": "2 / 5"
+  }
+]

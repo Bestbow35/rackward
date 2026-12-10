@@ -1,0 +1,18 @@
+{
+  "GET /profiles/abc123/analytics/status": {
+    "data": [
+      {
+        "status": "default",
+        "queries": 98000
+      },
+      {
+        "status": "blocked",
+        "queries": 12000
+      },
+      {
+        "status": "allowed",
+        "queries": 40
+      }
+    ]
+  }
+}

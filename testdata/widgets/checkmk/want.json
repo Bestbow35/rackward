@@ -1,0 +1,14 @@
+[
+  {
+    "key": "services",
+    "label": "Service problems",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "hosts",
+    "label": "Host problems",
+    "format": "number",
+    "value": 1
+  }
+]

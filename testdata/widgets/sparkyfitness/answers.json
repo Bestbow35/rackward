@@ -1,0 +1,8 @@
+{
+  "GET /api/dashboard/stats": {
+    "eaten": 1650,
+    "burned": 420,
+    "remaining": 770,
+    "steps": 8123
+  }
+}

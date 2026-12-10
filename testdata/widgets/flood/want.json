@@ -1,0 +1,38 @@
+[
+  {
+    "key": "leech",
+    "label": "Leech",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "download",
+    "label": "Download",
+    "format": "bitrate",
+    "value": 24000000
+  },
+  {
+    "key": "seed",
+    "label": "Seed",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "upload",
+    "label": "Upload",
+    "format": "bitrate",
+    "value": 2160000
+  },
+  {
+    "key": "leechProgress",
+    "label": "Downloading",
+    "format": "list",
+    "value": [
+      {
+        "title": "archlinux-2026.12.01-x86_64.iso",
+        "sub": "downloading · 7m 00s left",
+        "progress": 61.2
+      }
+    ]
+  }
+]

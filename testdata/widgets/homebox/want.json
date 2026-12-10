@@ -1,0 +1,38 @@
+[
+  {
+    "key": "items",
+    "label": "Items",
+    "format": "number",
+    "value": 312
+  },
+  {
+    "key": "totalWithWarranty",
+    "label": "With warranty",
+    "format": "number",
+    "value": 21
+  },
+  {
+    "key": "locations",
+    "label": "Locations",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "labels",
+    "label": "Labels",
+    "format": "number",
+    "value": 9
+  },
+  {
+    "key": "users",
+    "label": "Users",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "totalValue",
+    "label": "Total value",
+    "format": "text",
+    "value": "18450.50 EUR"
+  }
+]

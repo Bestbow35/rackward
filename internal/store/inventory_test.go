@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -49,6 +50,8 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	s := open(t)
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: now, GoneAfter: 2})
+	// A container's homepage.* labels (M36) are kept too.
+	next.Devices[0].HomeLabels = map[string]string{"homepage.name": "Sonarr"}
 	saved, err := s.SaveCycle(ctx, next, evs, []Run{{Collector: "unifi", Started: now, Finished: now, OK: true, Counts: map[string]int{"devices": 3}}})
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +75,7 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	for _, d := range got.Devices {
 		w := byID[d.ID]
 		if !reflect.DeepEqual(d.MACs, w.MACs) || d.Name != w.Name || d.ParentID != w.ParentID ||
-			d.Status != w.Status || !d.FirstSeen.Equal(w.FirstSeen) || d.Present != w.Present {
+			d.Status != w.Status || !d.FirstSeen.Equal(w.FirstSeen) || d.Present != w.Present || !maps.Equal(d.HomeLabels, w.HomeLabels) {
 			t.Errorf("device %s round trip:\n got %+v\nwant %+v", d.ID, d, w)
 		}
 	}

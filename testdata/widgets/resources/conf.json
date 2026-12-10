@@ -1,0 +1,4 @@
+{
+  "inputs": {"disk": "/, /mnt/data"},
+  "errors": ["disk2", "disk2_free"]
+}

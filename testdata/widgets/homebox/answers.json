@@ -1,0 +1,18 @@
+{
+  "POST /api/v1/users/login": {
+    "token": "Bearer fixture",
+    "expiresAt": "2026-12-10T12:00:00Z"
+  },
+  "GET /api/v1/groups/statistics": {
+    "totalItems": 312,
+    "totalLocations": 14,
+    "totalLabels": 9,
+    "totalWithWarranty": 21,
+    "totalItemPrice": 18450.5,
+    "totalUsers": 2
+  },
+  "GET /api/v1/groups": {
+    "name": "Home",
+    "currency": "EUR"
+  }
+}

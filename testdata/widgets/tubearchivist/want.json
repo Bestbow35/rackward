@@ -1,0 +1,26 @@
+[
+  {
+    "key": "downloads",
+    "label": "Queue",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "videos",
+    "label": "Videos",
+    "format": "number",
+    "value": 820
+  },
+  {
+    "key": "channels",
+    "label": "Channels",
+    "format": "number",
+    "value": 41
+  },
+  {
+    "key": "playlists",
+    "label": "Playlists",
+    "format": "number",
+    "value": 12
+  }
+]

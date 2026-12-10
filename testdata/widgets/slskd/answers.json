@@ -1,0 +1,29 @@
+{
+  "GET /api/v0/application": {
+    "server": {
+      "isConnected": true,
+      "state": "Connected, LoggedIn"
+    },
+    "version": {
+      "current": "0.22.0",
+      "isUpdateAvailable": false
+    },
+    "shares": {
+      "directories": 300,
+      "files": 12345
+    }
+  },
+  "GET /api/v0/transfers/downloads": [
+    {
+      "username": "peer-a"
+    },
+    {
+      "username": "peer-b"
+    }
+  ],
+  "GET /api/v0/transfers/uploads": [
+    {
+      "username": "peer-c"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "key": "cpuUsage",
+    "label": "CPU",
+    "format": "percent",
+    "value": 14.2
+  },
+  {
+    "key": "memUsage",
+    "label": "Memory",
+    "format": "percent",
+    "value": 62.5
+  },
+  {
+    "key": "systemTempC",
+    "label": "Temperature",
+    "format": "temperature",
+    "value": 41
+  },
+  {
+    "key": "volumeUsage",
+    "label": "Storage used",
+    "format": "percent",
+    "value": 56.25
+  }
+]
