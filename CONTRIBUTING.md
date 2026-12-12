@@ -4,7 +4,8 @@ Thanks for helping. This file covers the rules every change follows, how to buil
 step by step how to add a collector for a new kind of device.
 
 By contributing you agree that your contribution is licensed under the
-[AGPL-3.0](LICENSE), like the rest of the project.
+[AGPL-3.0](LICENSE), like the rest of the project. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Ground rules
 

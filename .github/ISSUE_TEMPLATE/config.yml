@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Bestbow35/rackward/security/advisories/new
+    about: Report a vulnerability privately, never in a public issue (see SECURITY.md).
+  - name: Setup guide
+    url: https://github.com/Bestbow35/rackward/blob/main/docs/setup-guide.md
+    about: How to give each source a read-only account, step by step, with common failures.
