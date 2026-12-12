@@ -6,6 +6,15 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.6.2 — 2026-12-12
+
+- **Security fixes.** Rackward is now built with Go 1.27.5, which fixes five problems in Go's standard library that
+  Rackward's code reaches. Specially crafted JSON, file uploads (note attachments) or web requests could make it use
+  too much memory or CPU. A sixth fix, in how international domain names are handled, comes with `golang.org/x/net`
+  v0.64.0. None of them let anyone run code or read data. The risk was someone on your network slowing Rackward
+  down or stopping it. Nothing else changes, and nothing in the database changes.
+- **For contributors:** a code of conduct and a checklist for pull requests.
+
 ## v1.6.1 — 2026-12-10
 
 - **Nothing you set up is lost by clicking away.** Changes now save by themselves across the whole app, not only on

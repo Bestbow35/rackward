@@ -9,7 +9,7 @@ this file records *why* each one is there.
 
 | Tool | Version at survey | Status on dev box | Notes |
 |---|---|---|---|
-| Go | 1.27.4 | ✅ installed in `~/.local/go` (2026-11-21), on PATH via `~/.bashrc` | |
+| Go | 1.27.5 | ✅ installed in `~/.local/go` (2026-11-21; 1.27.5 on 2026-12-12), on PATH via `~/.bashrc` | |
 | Node.js | 22.x | installed (v22.22.1) | Fine for the Vite build. |
 | golangci-lint | 2.15.0 | ✅ installed in `~/go/bin` | For `make lint` / CI. |
 | sqlite3 CLI | 3.46.1 | ✅ installed (apt) | Optional, handy for inspecting `rackward.db`. |
@@ -17,7 +17,7 @@ this file records *why* each one is there.
 
 Install Go (no sudo, user-local):
 ```sh
-curl -fsSLo /tmp/go.tgz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
+curl -fsSLo /tmp/go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
 rm -rf ~/.local/go && tar -C ~/.local -xzf /tmp/go.tgz
 echo 'export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"' >> ~/.bashrc
 go version
@@ -35,9 +35,10 @@ Optional CLI tools (Debian/Ubuntu): `sudo apt install sqlite3 snmp`.
 | `github.com/gosnmp/gosnmp` | v1.47.0 | SNMP v1/v2c/v3 (M8) | **Used** v1.47.0 (2026-10-23). Only Walk/BulkWalk are called (GETNEXT/GETBULK, never Set): decision 0017. |
 | `github.com/nicholas-fedor/shoutrrr` | v0.25.0 | Notifications (M6) | **Used** v0.23.0 (2026-11-03; v0.25.0 of 11-17 and v0.24.0 of 11-11 were < 14 days old). `containrrr/shoutrrr` last released 2023-08 — confirmed stale. Compiles in every service (MQTT, XMPP, OAuth2 deps): binary 15.5 → 20.9 MB. Only `SendContext` and the router's scheme lookup are used (decision 0013). |
 | `github.com/gorilla/websocket` | v1.5.3 | WebSocket client for the TrueNAS JSON-RPC API (M7) | **Used** `v1.5.4-0.20240701034025-d67f41855da4`: v1.5.3, the latest tag, makes masking keys with `math/rand` ([GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278)) and the fix is only on the default branch; move to the next tag when there is one. Already in the binary through shoutrrr (MQTT), so no new module. Chosen over `coder/websocket`, decision 0005's candidate (decision 0016). Dial with our TLS config, read limit 64 MB, deadlines from ctx. |
-| `github.com/prometheus-community/pro-bing` | v0.9.1 | ICMP checks (M5) | **Used** (M5, v0.9.1 of 2026-06-29; pulls `golang.org/x/net` v0.62.0 of 2026-10-27). Tries unprivileged ICMP first, then a raw socket (`CAP_NET_RAW`); handle both in deploy. |
-| `golang.org/x/crypto` | v0.59.0 | bcrypt for the admin password (M3, decision 0009) | **Use** v0.58.0 (v0.59.0 was 10 days old). `bcrypt`, and since M26 `ssh` (restarting a listed unit, decision 0042). |
-| `golang.org/x/term` | v0.48.0 | No-echo password prompt in `rackward hash-password` | **Use** v0.47.0 (same reason). |
+| `github.com/prometheus-community/pro-bing` | v0.9.1 | ICMP checks (M5) | **Used** (M5, v0.9.1 of 2026-06-29; pulls `golang.org/x/net`, at v0.64.0 since 2026-12-12: see its row). Tries unprivileged ICMP first, then a raw socket (`CAP_NET_RAW`); handle both in deploy. |
+| `golang.org/x/crypto` | v0.59.0 | bcrypt for the admin password (M3, decision 0009) | **Use** v0.60.0 (was v0.58.0; v0.59.0 was 10 days old). `bcrypt`, and since M26 `ssh` (restarting a listed unit, decision 0042). Raised by `x/net` v0.64.0 (2026-12-12). |
+| `golang.org/x/term` | v0.48.0 | No-echo password prompt in `rackward hash-password` | **Use** v0.48.0 (was v0.47.0, same reason; raised by `x/net` v0.64.0 on 2026-12-12). |
+| `golang.org/x/net` | v0.64.0 | `html` for reading pages (Home); also pulled by `pro-bing` | **Use** v0.64.0 (2026-12-08, was v0.62.0). Taken at 4 days old, against the usual wait: it fixes GO-2026-7051 (excessive CPU in IDNA processing), which govulncheck found reachable from `internal/media`. From the Go team, like the toolchain. |
 | `github.com/modelcontextprotocol/go-sdk` | — | MCP server (M31) | **Not used** (decision 0071). A tools-only, read-only server over Streamable HTTP with JSON answers is one JSON-RPC handler: `internal/mcp` writes it by hand on the stdlib, so the package imports nothing that could write. |
 | `github.com/luthermonson/go-proxmox` | v0.10.0 | Proxmox client | **Don't start with it.** API is simple; call REST directly (plan §2). Revisit if auth/pagination gets painful. |
 | `github.com/unpoller/unifi/v5` | v5.31.0 | UniFi client | **Don't start with it.** Same reasoning; useful as a reference for endpoint shapes. |
