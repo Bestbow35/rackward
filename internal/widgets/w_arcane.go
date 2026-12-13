@@ -21,7 +21,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "arcane", Name: "Arcane", Upstream: up("arcane"),
+		Slug: "arcane", Name: "Arcane", Apps: []string{"arcane"}, Upstream: up("arcane"),
 		Auth: apiKeyHeader,
 		Inputs: []Input{keyInput("API key", "Settings → API Keys."),
 			required(Input{Name: "env", Label: "Environment ID", Type: "text", Default: "0", Help: "0 is the local Docker."}),

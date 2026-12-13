@@ -20,7 +20,7 @@ func init() {
 		return bearerSession(ctx, c, login, map[string]string{"channels": "/api/channels/channels/", "streams": "/proxy/ts/status"})
 	})
 	register(&Def{
-		Slug: "dispatcharr", Name: "Dispatcharr", Upstream: up("dispatcharr", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "dispatcharr", Name: "Dispatcharr", Apps: []string{"dispatcharr"}, Upstream: up("dispatcharr", "widget.js", "proxy.js", "component.jsx"),
 		Auth:       Auth{Kind: AuthSession},
 		Inputs:     []Input{required(userInput), required(passInput)},
 		Adapter:    adapter,

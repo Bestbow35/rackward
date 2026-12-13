@@ -1,14 +1,15 @@
 // A Home card's drawer (decision 0073): its name, description, group, width,
-// favourite and hidden switches, icon and widgets. Every change shows on the
+// favourite and hidden switches, icon and widgets (a link's too). Every change shows on the
 // card at once and is saved a moment later; a widget's values show on the card
 // as soon as a test reads them. Replaces the card's inline editor (M10, M32).
-import { useRef, useState, type ReactNode } from "react";
-import { api, type HomeTile, type WidgetConfig, type WidgetDefs, type WidgetValues } from "./api";
-import { CardWidgets, IconPicker, WidgetEditor } from "./HomeWidgets";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api, type HomeTile, type LinkGuess, type SourceOffer, type WidgetConfig, type WidgetDefs, type WidgetValues } from "./api";
+import { CardWidgets, credentialsNote, IconPicker, WidgetEditor } from "./HomeWidgets";
 import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
 import type { TilePatch } from "./homeModel";
 import { Icon } from "./Icons";
+import { href } from "./route";
 
 const validURL = (u: string) => /^https?:\/\/\S+$/i.test(u.trim());
 
@@ -117,6 +118,14 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, status, onPatch
   const [name, setName] = useState(t.renamed || link ? t.name : "");
   const [desc, setDesc] = useState(t.description ?? "");
   const [url, setUrl] = useState(t.url);
+  // A bare address (an IP and port) is looked up, then saved with its http:// or https://.
+  const look = useLinkGuess(url, link && !!url.trim() && !validURL(url), t.key);
+  useEffect(() => {
+    if (!look.guess) return;
+    setUrl(look.guess.url);
+    onPatch({ url: look.guess.url }, 0);
+  }, [look.guess]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offer = useTileSource(t);
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState("");
   const sub = [t.app_name && t.app_name !== t.name ? t.app_name : "", t.device_name, t.address].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
@@ -179,7 +188,7 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, status, onPatch
                 setUrl(e.target.value);
                 if (validURL(e.target.value)) onPatch({ url: e.target.value.trim() }, 700);
               }} />
-            {url && !validURL(url) && <span className="warn-text small">Not saved until it starts with http:// or https://</span>}
+            {url && !validURL(url) && <GuessLine {...look} />}
           </label>
         )}
         <div className="hd-field-col">
@@ -187,6 +196,7 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, status, onPatch
           <GroupPicker value={t.category} groups={groups} onChange={(category) => onPatch({ category })} />
         </div>
       </section>
+      {offer && <SourceOfferLine offer={offer} />}
 
       <section className="hd-sec">
         <h3>On the page</h3>
@@ -225,21 +235,174 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, status, onPatch
           onChoice={(icon, hit) => onPatch({ icon, iconURL: hit?.url, iconDark: hit?.url_dark })} />
       </section>
 
-      {!link && (
-        <section className="hd-sec">
-          <h3>Widgets</h3>
-          {defs ? (
-            <CardWidgets t={t} defs={defs} configs={configs} onChanged={onChanged} onPreview={onPreview} />
-          ) : (
-            <p className="muted small">Loading the widget kinds…</p>
-          )}
-        </section>
-      )}
+      <section className="hd-sec">
+        <h3>Widgets</h3>
+        {defs ? (
+          <CardWidgets t={t} defs={defs} configs={configs} onChanged={onChanged} onPreview={onPreview} />
+        ) : (
+          <p className="muted small">Loading the widget kinds…</p>
+        )}
+      </section>
       <LabelSuggestions t={t} defs={defs} onPatch={onPatch} onChanged={onChanged} />
       {err && <p className="error small">{err}</p>}
     </Drawer>
   );
 }
+
+/** Whether the card's app can be read as a source or a media app, and
+ * whether one reads its address already (decision 0079). */
+function useTileSource(t: HomeTile): SourceOffer | null {
+  const [offer, setOffer] = useState<SourceOffer | null>(null);
+  useEffect(() => {
+    setOffer(null);
+    if (!t.app || !t.url) return;
+    let live = true;
+    api
+      .tileSource(t.key)
+      .then((o) => live && setOffer(o))
+      .catch(() => undefined); // only an offer: nothing to say when it can't be had
+    return () => {
+      live = false;
+    };
+  }, [t.key, t.app, t.url]);
+  return offer;
+}
+
+/** "Rackward can also read this as a source": a link to its form with the
+ * address filled in, or which source reads it already (decision 0079). */
+function SourceOfferLine({ offer }: { offer: SourceOffer }) {
+  const as = offer.media ? "a media app" : "a source";
+  if (offer.already) {
+    return (
+      <p className="muted small hd-inline link-source">
+        <Icon name="check" size={12} /> Rackward reads it as {as} too ({offer.already}), so what it knows shows up across
+        Rackward, not only on this card.
+      </p>
+    );
+  }
+  const to = offer.media ? href({ page: "media", add: offer.kind, url: offer.url }) : href({ page: "sources", add: offer.kind, url: offer.url });
+  return (
+    <section className="hd-sec">
+      <div className="callout link-source" role="note">
+        <Icon name={offer.media ? "media" : "sources"} />
+        <div>
+          <p className="small">
+            <strong>Rackward can also read {offer.label} as {as}.</strong>{" "}
+            {offer.media
+              ? "It then joins the Media page: its queue, health and what it holds."
+              : "What it knows then shows up on Rackward's other pages too, not only on this card."}{" "}
+            Its form opens with this address filled in; you add a read-only login or key, with steps beside it.
+          </p>
+          <a className="button small" href={to}>
+            <Icon name="plus" size={12} /> Set it up as {as}
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** What a typed or pasted address is, looked up a moment after the typing
+ * stops (decision 0077). Off: nothing is looked up. */
+function useLinkGuess(address: string, on: boolean, except?: string) {
+  const [guess, setGuess] = useState<LinkGuess | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState("");
+  useEffect(() => {
+    const a = address.trim();
+    setGuess(null);
+    setBad("");
+    if (!on || !a) {
+      setBusy(false);
+      return;
+    }
+    let live = true;
+    setBusy(true);
+    const id = window.setTimeout(() => {
+      api
+        .identifyLink(a, except)
+        .then((g) => live && setGuess(g))
+        .catch((x) => live && setBad(errText(x, "Not an address Rackward can open.")))
+        .finally(() => live && setBusy(false));
+    }, 600);
+    return () => {
+      live = false;
+      window.clearTimeout(id);
+    };
+  }, [address, on, except]);
+  return { guess, busy, bad };
+}
+
+/** One line under the address: what the lookup found. */
+function GuessLine({ guess, busy, bad, onOpen }: ReturnType<typeof useLinkGuess> & { onOpen?: (key: string) => void }) {
+  if (busy) return <span className="muted small">Opening it to see what it is…</span>;
+  if (bad) return <span className="warn-text small">{bad}</span>;
+  if (!guess) return null;
+  const ex = guess.existing;
+  const already = ex && (
+    <span className="link-guess-creds warn-text">
+      <Icon name="info" size={12} /> Already on Home as <strong>{ex.name}</strong>
+      {ex.hidden ? " (hidden)" : ""}.{" "}
+      {onOpen ? (
+        <>
+          <button type="button" className="linklike" onClick={() => onOpen(ex.key)}>
+            Open that card
+          </button>{" "}
+          instead, or <em>Add the link</em> for a second one.
+        </>
+      ) : (
+        "This link would be a second card for it."
+      )}
+    </span>
+  );
+  const at = guess.url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  if (guess.app_name) {
+    return (
+      <span className="hd-inline small">
+        {guess.icon && (
+          <span className="tile-icon tile-icon-themed link-guess-icon" aria-hidden="true"
+            style={{ "--icon-light": `url("${guess.icon}")`, "--icon-dark": `url("${guess.icon_dark || guess.icon}")` } as React.CSSProperties} />
+        )}
+        <span>
+          <strong>{guess.app_name}</strong>
+          {guess.answered ? ` answered at ${guess.url}` : ` (going by its name: couldn't open ${at})`}
+          {guess.widget && (
+            <span className={`link-guess-creds ${guess.widget.credentials === "required" ? "warn-text" : "muted"}`}>
+              {guess.widget.credentials === "required" && <Icon name="lock" size={12} />} {credentialsNote(guess.app_name, guess.widget)}
+              {guess.widget.credentials !== "none" && " You add them in More settings → Widgets once the link is added."}
+            </span>
+          )}
+          {already}
+          {guess.source && !guess.source.already && (
+            <span className="link-guess-creds muted">
+              <Icon name={guess.source.media ? "media" : "sources"} size={12} /> Rackward can also read it as{" "}
+              {guess.source.media ? "a media app" : "a source"}: its card offers to set that up once the link is added.
+            </span>
+          )}
+        </span>
+      </span>
+    );
+  }
+  if (guess.answered) {
+    return (
+      <span className="muted small">
+        Something answered at {guess.url}
+        {guess.title ? ` (“${guess.title}”)` : ""}, but it isn't an app Rackward knows: give it a name, and pick its icon once
+        it's added.
+        {already}
+      </span>
+    );
+  }
+  return (
+    <span className="warn-text small">
+      {guess.error ? `Couldn't open ${at}: ${guess.error}.` : "Pages aren't opened on this server."} It's saved as{" "}
+      {guess.url}; give it a name.
+      {already}
+    </span>
+  );
+}
+
+type NewLink = { addr: string; name: string; url: string; cat: string; pinned: boolean };
 
 /** "Add a link": a card of your own, in a group. Opens its card once added. */
 export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
@@ -251,7 +414,8 @@ export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
   onCreated: (key: string) => void;
   onClose: () => void;
 }) {
-  const blankLink = { name: "", url: "", cat: group || groups[0] || "Other", pinned: false };
+  const startCat = group || groups[0] || "Other";
+  const blankLink: NewLink = { addr: "", name: "", url: "", cat: startCat, pinned: false };
   const [v, setV] = useState(blankLink);
   const vRef = useRef(v);
   const [err, setErr] = useState("");
@@ -261,16 +425,21 @@ export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
   const cb = useRef({ onCreated });
   cb.current = { onCreated };
   const draft = useDraft(created ? null : "link-new", v, (d) => {
-    vRef.current = d;
-    setV(d);
+    const x = { ...blankLink, ...d, addr: d.addr ?? d.url ?? "" };
+    vRef.current = x;
+    setV(x);
   });
   const draftClear = useRef(draft.clear);
   draftClear.current = draft.clear;
-  const valid = (x: typeof v) => !!x.name.trim() && validURL(x.url);
+  const valid = (x: NewLink) => !!x.name.trim() && validURL(x.url);
   // A link is added once it has a name and an address, then saves itself like any card.
+  // An address that already has a card isn't added by itself: only when
+  // "Add the link" asks for a second card.
+  const dupe = useRef({ existing: false, ok: false, looking: false });
   const saver = useAutosave(async () => {
     const x = vRef.current;
     if (discarded.current || !valid(x)) return;
+    if (!keyRef.current && !dupe.current.ok && (dupe.current.existing || dupe.current.looking)) return; // saved once the lookup is in
     const body = { name: x.name.trim(), url: x.url.trim(), category: x.cat, pinned: x.pinned };
     if (keyRef.current) {
       await api.saveTile(keyRef.current, { ...body, hidden: null });
@@ -283,21 +452,50 @@ export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
     setErr("");
     cb.current.onCreated(keyRef.current);
   }, 600);
-  const set = (p: Partial<typeof v>, delay?: number) => {
+  const set = (p: Partial<NewLink>, delay?: number) => {
     const n = { ...vRef.current, ...p };
     vRef.current = n;
     setV(n);
     saver.queue(delay);
   };
+  const look = useLinkGuess(v.addr, true);
+  dupe.current.existing = !!look.guess?.existing;
+  dupe.current.looking = look.busy;
+  useEffect(() => {
+    if (look.bad) saver.queue(0); // nothing to wait for
+  }, [look.bad]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the lookup found fills the name and group, unless they were typed or chosen.
+  const auto = useRef({ name: "", cat: "" });
+  useEffect(() => {
+    const g = look.guess;
+    if (!g) return;
+    const cur = vRef.current;
+    const p: Partial<NewLink> = { url: g.url };
+    if (g.name && (!cur.name.trim() || cur.name === auto.current.name)) {
+      p.name = g.name;
+      auto.current.name = g.name;
+    }
+    if (!group && g.category && (cur.cat === startCat || cur.cat === auto.current.cat)) {
+      p.cat = g.category;
+      auto.current.cat = g.category;
+    }
+    set(p, 0);
+  }, [look.guess]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid(vRef.current)) {
-      setErr("A link needs a name and an address that starts with http:// or https://. What you typed is kept.");
+      setErr(look.busy ? "Still looking the address up: a moment." : "A link needs an address and a name. What you typed is kept.");
       return;
     }
+    dupe.current.ok = true;
     saver.queue(0);
     await saver.flush();
     if (keyRef.current) onAdded(keyRef.current);
+  };
+  const openExisting = (key: string) => {
+    discarded.current = true;
+    draft.clear();
+    onAdded(key);
   };
   const close = async () => {
     await saver.flush();
@@ -318,7 +516,7 @@ export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
               Done
             </button>
             <span className="spacer" />
-            <button type="button" onClick={() => onAdded(created)} title="Its icon, description, width and colour">
+            <button type="button" onClick={() => onAdded(created)} title="Its icon, widgets, description, width and colour">
               More settings
             </button>
           </>
@@ -330,7 +528,13 @@ export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
             <button type="button" onClick={discard} title="Close without adding it, and forget what was typed">
               Discard
             </button>
-            <span className="muted small">{valid(v) ? "Adding…" : "Added by itself once it has a name and an address"}</span>
+            <span className="muted small">
+              {look.guess?.existing
+                ? "Already on Home: Add the link only for a second card"
+                : valid(v)
+                  ? "Adding…"
+                  : "Added by itself once it has an address and a name"}
+            </span>
           </>
         )
       }>
@@ -338,20 +542,34 @@ export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
         <DraftNote
           onDiscard={() => {
             draft.clear();
+            auto.current = { name: "", cat: "" };
             vRef.current = blankLink;
             setV(blankLink);
           }}
         />
       )}
+      <div className="hd-sec link-howto small">
+        <p>
+          <strong>Paste an address and Rackward fills in the rest.</strong> An IP with its port (<code>10.0.0.20:8123</code>),
+          a name (<code>nas.lan</code>) or a full <code>https://</code> address all work.
+        </p>
+        <p className="muted">
+          Rackward opens the page to see what app it is, then names the card, puts it in that app's group and gives it the
+          app's icon. Once it's added, <em>More settings</em> offers the app's widget. Change anything it filled in; what you
+          type yourself is kept. Only addresses on your own network are opened: a site on the internet is never contacted,
+          so name it yourself.
+        </p>
+      </div>
       <form id="link-new" className="hd-form" onSubmit={add}>
         <label className="hd-field-col">
-          Name
-          <input value={v.name} onChange={(e) => set({ name: e.target.value }, 700)} required maxLength={80} placeholder="Router admin" />
+          Address
+          <input value={v.addr} onChange={(e) => set({ addr: e.target.value, url: validURL(e.target.value) ? e.target.value.trim() : vRef.current.url }, 900)}
+            required maxLength={2000} placeholder="10.0.0.20:8123" inputMode="url" autoFocus />
+          <GuessLine {...look} onOpen={created ? undefined : openExisting} />
         </label>
         <label className="hd-field-col">
-          Address
-          <input value={v.url} onChange={(e) => set({ url: e.target.value }, 900)} required maxLength={2000} placeholder="https://10.0.0.1" inputMode="url" />
-          {v.url && !validURL(v.url) && <span className="warn-text small">An address starts with http:// or https://</span>}
+          Name
+          <input value={v.name} onChange={(e) => set({ name: e.target.value }, 700)} required maxLength={80} placeholder="Filled in from the address" />
         </label>
         <div className="hd-field-col">
           Group
@@ -360,7 +578,6 @@ export function AddLinkDrawer({ groups, group, onAdded, onCreated, onClose }: {
         <Toggle checked={v.pinned} onChange={(pinned) => set({ pinned }, 0)}>
           <Icon name="pin" size={14} /> In Favorites, at the top
         </Toggle>
-        <p className="muted small">Once it's added you can give it an icon, a description, a width and a colour.</p>
       </form>
       {err && <p className="error small">{err}</p>}
     </Drawer>

@@ -6,7 +6,7 @@ package widgets
 
 func init() {
 	register(&Def{
-		Slug: "sportarr", Name: "Sportarr", Upstream: up("sportarr"),
+		Slug: "sportarr", Name: "Sportarr", Apps: []string{"sportarr"}, Upstream: up("sportarr"),
 		Auth:   Auth{Kind: AuthQuery, Name: "apikey"},
 		Inputs: []Input{keyInput("API key", "Settings → General → Security.")},
 		Endpoints: []Endpoint{

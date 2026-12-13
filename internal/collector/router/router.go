@@ -32,6 +32,7 @@ const (
 	KindOpenWrt  = "openwrt"
 	KindOPNsense = "opnsense"
 	KindPfSense  = "pfsense"
+	// KindFritzBox is in fritzbox.go.
 )
 
 // Shared raw file names.
@@ -89,6 +90,19 @@ func init() {
 		}
 		return out, nil
 	}, ParsePfSense)
+	reg(KindFritzBox, func(cfg *config.Config, log *slog.Logger) ([]collector.Collector, error) {
+		var out []collector.Collector
+		for _, c := range cfg.Collectors.FritzBox {
+			if c.Enabled {
+				x, err := NewFritzBox(c, log)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", c.Name, err)
+				}
+				out = append(out, x)
+			}
+		}
+		return out, nil
+	}, ParseFritzBox)
 }
 
 // info is one router's state, vendor-neutral.
@@ -103,8 +117,9 @@ type info struct {
 	Leases       []model.Lease
 	Forwards     []model.Forward
 	Peers        []model.VPNPeer
-	VPNServers   []model.VPNServer // M17
-	UPnP         *model.UPnP       // M17; nil = not read
+	VPNServers   []model.VPNServer  // M17
+	UPnP         *model.UPnP        // M17; nil = not read
+	Updates      []model.UpdateInfo // what it says about its own firmware (FRITZ!Box, decision 0080)
 	Missing      []string
 }
 
@@ -336,6 +351,10 @@ func build(name, kind string, raw collector.Raw, in *info) *collector.Snapshot {
 		ri.Peers = []model.VPNPeer{}
 	}
 	snap.Routers = []model.RouterInfo{ri}
+	for _, u := range in.Updates {
+		u.DeviceKey, u.Source = deviceKey, name
+		snap.Updates = append(snap.Updates, u)
+	}
 	snap.Sort()
 	return snap
 }

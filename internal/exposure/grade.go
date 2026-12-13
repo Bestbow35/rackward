@@ -44,7 +44,7 @@ var adminApps = map[string]bool{
 	"rancher": true, "cockpit": true, "webmin": true, "idrac": true, "ilo": true, "opnsense": true, "pfsense": true,
 	"openwrt": true, "unifi": true, "omada": true, "routeros": true, "swos": true, "nginx-proxy-manager": true,
 	"traefik": true, "zoraxy": true, "pihole": true, "adguard": true, "technitium": true, "rackward": true,
-	"meshcentral": true, "guacamole": true,
+	"meshcentral": true, "guacamole": true, "fritzbox": true,
 }
 
 // noLogin: apps that answer without asking who you are, out of the box.

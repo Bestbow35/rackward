@@ -85,7 +85,7 @@ func init() {
 			From: []string{"counts"}, Value: pathNum("counts", s.key)})
 	}
 	register(&Def{
-		Slug: "suwayomi", Name: "Suwayomi", Upstream: up("suwayomi", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "suwayomi", Name: "Suwayomi", Apps: []string{"suwayomi"}, Upstream: up("suwayomi", "widget.js", "proxy.js", "component.jsx"),
 		Auth: Auth{Kind: AuthSession},
 		Inputs: []Input{userInput, passInput,
 			{Name: "category", Label: "Category ID", Type: "text", Help: "Count one category only; empty = the whole library."}},

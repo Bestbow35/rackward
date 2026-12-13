@@ -8,7 +8,7 @@ package widgets
 func init() {
 	workers := []string{"workers"}
 	register(&Def{
-		Slug: "unmanic", Name: "Unmanic", Upstream: up("unmanic"),
+		Slug: "unmanic", Name: "Unmanic", Apps: []string{"unmanic"}, Upstream: up("unmanic"),
 		Endpoints: []Endpoint{
 			{Name: "workers", Path: "/unmanic/api/v2/workers/status"},
 			{Name: "pending", Path: "/unmanic/api/v2/pending/tasks", Method: "POST", Body: "{}"},

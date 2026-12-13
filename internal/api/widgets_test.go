@@ -100,6 +100,52 @@ func TestWidgetAPI(t *testing.T) {
 	}
 }
 
+// A link can hold widgets and its own icon; removing the link removes them too.
+func TestRemovingALinkRemovesItsWidgets(t *testing.T) {
+	var ws WidgetSetup
+	l := newTokenLab(t, func(d *Deps) { ws = widgetSetup(t, d.Data.(*store.Store)); d.Widgets = ws })
+	resp, body := do(t, l.c, "POST", l.url+"/api/home/links", `{"name":"Shows","url":"http://sonarr.example.com:8989","category":"Media","pinned":false}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("link: %d %s", resp.StatusCode, body)
+	}
+	key := decode[map[string]string](t, body)["key"]
+	resp, body = do(t, l.c, "POST", l.url+"/api/home/widgets", `{"tile":"`+key+`","slug":"sonarr","url":"http://sonarr.example.com:8989","secrets":{"key":"k"}}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("widget on a link: %d %s", resp.StatusCode, body)
+	}
+	id := decode[map[string]int64](t, body)["id"]
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>`
+	if resp, body := do(t, l.c, "PUT", l.url+"/api/home/icons/upload/"+key+"/main", svg); resp.StatusCode != 204 {
+		t.Fatalf("icon on a link: %d %s", resp.StatusCode, body)
+	}
+	ws.Loop.Round(context.Background())
+	_, body = do(t, l.c, "GET", l.url+"/api/home", "")
+	var home struct {
+		Tiles []HomeTileDTO `json:"tiles"`
+	}
+	if err := json.Unmarshal([]byte(body), &home); err != nil {
+		t.Fatal(err)
+	}
+	var card *HomeTileDTO
+	for i := range home.Tiles {
+		if home.Tiles[i].Key == key {
+			card = &home.Tiles[i]
+		}
+	}
+	if card == nil || card.App != "sonarr" || len(card.Widgets) != 1 || card.Icon == "" {
+		t.Fatalf("the link's card: %+v", card)
+	}
+	if resp, _ := do(t, l.c, "DELETE", l.url+"/api/home/tiles/"+key, ""); resp.StatusCode != 204 {
+		t.Fatalf("remove link: %d", resp.StatusCode)
+	}
+	if _, err := ws.Manager.Config(context.Background(), id); err == nil {
+		t.Errorf("the removed link's widget is still there")
+	}
+	if resp, _ := do(t, l.c, "GET", l.url+"/api/home/icons/upload/"+key+"/main", ""); resp.StatusCode != 404 {
+		t.Errorf("the removed link's icon is still there: %d", resp.StatusCode)
+	}
+}
+
 func TestHomeIcons(t *testing.T) {
 	l := newTokenLab(t, nil)
 	resp, body := do(t, l.c, "GET", l.url+"/api/home/icons/bundled/pihole", "")
@@ -248,5 +294,45 @@ func TestFramesAndStreams(t *testing.T) {
 	}
 	if resp, _ := do(t, l.c, "GET", l.url+"/api/home/widgets/999/stream", ""); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("no such widget: %d", resp.StatusCode)
+	}
+}
+
+// A pasted address comes back with its scheme and a name; something that isn't an address is refused.
+func TestIdentifyHomeLink(t *testing.T) {
+	l := newTokenLab(t, nil)
+	resp, body := do(t, l.c, "POST", l.url+"/api/home/links/identify", `{"address":"homeassistant.lan:8123"}`)
+	g := decode[LinkGuess](t, body)
+	if resp.StatusCode != 200 || g.URL != "http://homeassistant.lan:8123" || g.App != "home-assistant" || g.Icon == "" {
+		t.Errorf("identify: %d %s", resp.StatusCode, body)
+	}
+	if g.Widget == nil || g.Widget.Slug != "homeassistant" || g.Widget.Credentials != widgets.CredsRequired || g.Widget.Needs == "" {
+		t.Errorf("the widget and its credentials: %+v", g.Widget)
+	}
+	if resp, body := do(t, l.c, "POST", l.url+"/api/home/links/identify", `{"address":"not an address"}`); resp.StatusCode != 400 {
+		t.Errorf("not an address: %d %s", resp.StatusCode, body)
+	}
+}
+
+// An address that already has a card says so, except for the link being edited.
+func TestIdentifyExistingCard(t *testing.T) {
+	l := newTokenLab(t, nil)
+	resp, body := do(t, l.c, "POST", l.url+"/api/home/links", `{"name":"House","url":"http://10.0.0.20:8123","category":"Other"}`)
+	if resp.StatusCode/100 != 2 {
+		t.Fatalf("add link: %d %s", resp.StatusCode, body)
+	}
+	key := decode[struct {
+		Key string `json:"key"`
+	}](t, body).Key
+	_, body = do(t, l.c, "POST", l.url+"/api/home/links/identify", `{"address":"10.0.0.20:8123"}`)
+	if g := decode[LinkGuess](t, body); g.Existing == nil || g.Existing.Key != key || g.Existing.Name != "House" {
+		t.Errorf("existing card: %s", body)
+	}
+	_, body = do(t, l.c, "POST", l.url+"/api/home/links/identify", `{"address":"10.0.0.20:8123","except":"`+key+`"}`)
+	if g := decode[LinkGuess](t, body); g.Existing != nil {
+		t.Errorf("the link itself counted: %s", body)
+	}
+	_, body = do(t, l.c, "POST", l.url+"/api/home/links/identify", `{"address":"10.0.0.20:8124"}`)
+	if g := decode[LinkGuess](t, body); g.Existing != nil {
+		t.Errorf("another port counted: %s", body)
 	}
 }

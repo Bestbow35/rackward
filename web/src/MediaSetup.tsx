@@ -2,7 +2,7 @@
 // on discovered services, and a form to add or edit one with its API key.
 // Keys are sent to the server once and never shown again: the server stores
 // them encrypted and only says "key set".
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, HttpError, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
 import { Icon } from "./Icons";
 import { href } from "./route";
@@ -95,7 +95,7 @@ function freeName(kind: string, taken: string[]): string {
   return name;
 }
 
-function newDraft(taken: string[], s?: MediaSuggestion): Draft {
+function newDraft(taken: string[], s?: Pick<MediaSuggestion, "kind" | "url"> & { name?: string }): Draft {
   const kind = s?.kind ?? "sonarr";
   const url = s?.url ?? "";
   return {
@@ -113,7 +113,12 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function MediaSetup({ demo, onChanged }: { demo: boolean; onChanged: () => void }) {
+export function MediaSetup({ demo, prefill, onChanged }: {
+  demo: boolean;
+  /** Open the form for this app at this address: a Home card's (decision 0079). */
+  prefill?: { kind: string; url: string };
+  onChanged: () => void;
+}) {
   const [apps, setApps] = useState<MediaAppInfo[] | null>(null);
   const [sug, setSug] = useState<MediaSuggestion[] | null>(null);
   const [looking, setLooking] = useState(false);
@@ -152,6 +157,14 @@ export function MediaSetup({ demo, onChanged }: { demo: boolean; onChanged: () =
   }, [load, look]);
 
   const names = (apps ?? []).map((a) => a.name);
+  const filled = useRef("");
+  useEffect(() => {
+    const k = prefill && `${prefill.kind} ${prefill.url}`;
+    if (!prefill || !k || !apps || filled.current === k || !KINDS.some((x) => x.kind === prefill.kind)) return;
+    filled.current = k;
+    setDraft(newDraft(names, prefill));
+    window.setTimeout(() => document.querySelector(".ms-form")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+  }, [prefill?.kind, prefill?.url, apps === null]); // eslint-disable-line react-hooks/exhaustive-deps
   const saved = () => {
     setDraft(null);
     load();

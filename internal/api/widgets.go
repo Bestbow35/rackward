@@ -193,18 +193,22 @@ func (s *server) widgetManager(w http.ResponseWriter) (*widgets.Manager, bool) {
 
 // WidgetDefDTO is one widget kind as the edit mode sees it.
 type WidgetDefDTO struct {
-	Slug     string           `json:"slug"`
-	Name     string           `json:"name"`
-	Apps     []string         `json:"apps"`
-	Inputs   []widgets.Input  `json:"inputs"`
-	URLHelp  string           `json:"url_help,omitempty"`
-	NoURL    bool             `json:"no_url,omitempty"`
-	Fields   []WidgetFieldDTO `json:"fields"`
-	Docs     []string         `json:"docs"` // what custom fields can point into
-	Borrow   []WidgetBorrow   `json:"borrow"`
-	Internet bool             `json:"internet,omitempty"`
-	Custom   bool             `json:"custom,omitempty"`
-	Guide    WidgetGuideDTO   `json:"guide"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	// Credentials: "required", "optional" (only when the app's login is on) or
+	// "none"; CredentialsWhat names them (decision 0078).
+	Credentials     string           `json:"credentials"`
+	CredentialsWhat []string         `json:"credentials_what"`
+	Apps            []string         `json:"apps"`
+	Inputs          []widgets.Input  `json:"inputs"`
+	URLHelp         string           `json:"url_help,omitempty"`
+	NoURL           bool             `json:"no_url,omitempty"`
+	Fields          []WidgetFieldDTO `json:"fields"`
+	Docs            []string         `json:"docs"` // what custom fields can point into
+	Borrow          []WidgetBorrow   `json:"borrow"`
+	Internet        bool             `json:"internet,omitempty"`
+	Custom          bool             `json:"custom,omitempty"`
+	Guide           WidgetGuideDTO   `json:"guide"`
 	// ListLen is how many rows a list field shows unless the widget says.
 	ListLen int `json:"list_len"`
 	// MinInterval: the widget isn't read more often (a feed, M35); 0 = the usual minimum.
@@ -262,6 +266,10 @@ func (s *server) widgetDefs(w http.ResponseWriter, r *http.Request) {
 			Guide: WidgetGuideDTO{Needs: d.Guide.Needs, Steps: d.Guide.Steps, ReadOnly: d.Guide.ReadOnly, Failures: d.Guide.Failures}}
 		if dto.Apps == nil {
 			dto.Apps = []string{}
+		}
+		dto.Credentials, dto.CredentialsWhat = d.Credentials()
+		if dto.CredentialsWhat == nil {
+			dto.CredentialsWhat = []string{}
 		}
 		if dto.Inputs == nil {
 			dto.Inputs = []widgets.Input{}

@@ -7,7 +7,7 @@ package widgets
 func init() {
 	app := []string{"application"}
 	register(&Def{
-		Slug: "slskd", Name: "slskd", Upstream: up("slskd"),
+		Slug: "slskd", Name: "slskd", Apps: []string{"slskd"}, Upstream: up("slskd"),
 		Auth:   Auth{Kind: AuthHeader, Name: "X-API-Key"},
 		Inputs: []Input{keyInput("API key", "slskd.yml → web.authentication.api_keys, with role readonly.")},
 		Endpoints: []Endpoint{

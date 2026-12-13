@@ -13,8 +13,8 @@ export type Route =
   | { page: "floors"; id?: number; item?: number } // M23: a floor, an item on it
   | { page: "services"; id?: number }
   | { page: "alerts"; id?: number }
-  | { page: "media"; id?: string }
-  | { page: "sources"; add?: string } // add: a source kind to open the form for
+  | { page: "media"; id?: string; add?: string; url?: string } // add + url: open setup with that app's form filled (decision 0079)
+  | { page: "sources"; add?: string; url?: string } // add: a source kind to open the form for; url: its address (decision 0079)
   | { page: "start" } // Get started: the setup checklist (decision 0027)
   | { page: "account" }
   | { page: "settings" } // every page, what's pinned, the start page, appearance, exports
@@ -83,7 +83,10 @@ export function parseRoute(hash: string): Route {
     const id = Number(parts[1]) || undefined;
     return { page: "floors", id, item: id ? Number(parts[2]) || undefined : undefined };
   }
-  if (parts[0] === "sources") return { page: "sources", add: parts[1] || undefined };
+  if (parts[0] === "sources") {
+    const url = new URLSearchParams(query ?? "").get("url") || undefined;
+    return { page: "sources", add: parts[1] || undefined, url: parts[1] ? url : undefined };
+  }
   if (parts[0] === "start") return { page: "start" };
   if (parts[0] === "account") return { page: "account" };
   if (parts[0] === "settings") return { page: "settings" };
@@ -100,7 +103,11 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "updates") return { page: "updates" };
   if (parts[0] === "about") return { page: "about" };
   if (parts[0] === "ipam") return { page: "ipam", tab: parts[1] === "vlans" ? "vlans" : undefined };
-  if (parts[0] === "media") return { page: "media", id: parts.slice(1).join("/") || undefined };
+  if (parts[0] === "media") {
+    const q = new URLSearchParams(query ?? "");
+    const add = q.get("add") || undefined;
+    return { page: "media", id: parts.slice(1).join("/") || undefined, add, url: add ? q.get("url") || undefined : undefined };
+  }
   if (parts[0] === "services" || parts[0] === "alerts") {
     const id = Number(parts[1]);
     return { page: parts[0], id: Number.isInteger(id) && id > 0 ? id : undefined };
@@ -125,7 +132,7 @@ export function href(r: Route): string {
     case "floors":
       return r.id ? `#/floors/${r.id}${r.item ? "/" + r.item : ""}` : "#/floors";
     case "sources":
-      return r.add ? `#/sources/${encodeURIComponent(r.add)}` : "#/sources";
+      return r.add ? `#/sources/${encodeURIComponent(r.add)}${r.url ? `?url=${encodeURIComponent(r.url)}` : ""}` : "#/sources";
     case "start":
       return "#/start";
     case "account":
@@ -181,6 +188,7 @@ export function href(r: Route): string {
     case "alerts":
       return r.id ? `#/alerts/${r.id}` : "#/alerts";
     case "media":
+      if (r.add) return `#/media?${new URLSearchParams({ add: r.add, ...(r.url ? { url: r.url } : {}) })}`;
       return r.id ? `#/media/${r.id.split("/").map(encodeURIComponent).join("/")}` : "#/media";
     default:
       return "#/";

@@ -6,6 +6,31 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.7.0 — 2026-12-13
+
+- **Links on Home get their app's icon and widgets.** A card added with *Add a link* (say, Home Assistant) is now
+  recognised like a found app: Rackward reads its page (only for addresses on your own network, never the internet),
+  or failing that goes by its name or host name. It shows the app's icon and suggests the app's widget, and every
+  link's settings have a Widgets section. Removing a link removes its widgets and uploaded icons too.
+- **Add a link from just an address.** Paste an IP and port (say `10.0.0.20:8123`), a name or a full address, and
+  Rackward opens it to see what app it is, then fills in the name, group and icon. What you type yourself is kept. The
+  form now explains how this works, and a link's settings take a bare address too. If the address already has a card,
+  it says so and offers to open that card instead of making a second one.
+- **39 more apps recognised**, each with its icon and widget suggestion: among them Arcane, Dockhand, What's up
+  Docker, Watchtower, Argo CD, FRITZ!Box, NetBird, Pangolin, NetAlertX, Channels DVR, Dispatcharr, Unmanic, BookLore,
+  Medusa, pyLoad, qui, slskd, Ghostfolio, mailcow, Spoolman and RomM.
+- **Rackward says what a widget needs.** When it recognises an app, *Add a link* and the card's Widgets section say
+  whether its widget needs an API key, token or password (or only when the app's login is on), and which.
+- **Set a card up as a source in one click.** When a card is an app Rackward can also read as a source or a media
+  app (Pi-hole, Proxmox, Nginx Proxy Manager, Sonarr, Plex and more), its settings offer *Set it up as a source*. The
+  form opens with the address filled in, and you only add the read-only login or key. If a source already reads that
+  address, the card says which.
+- **New source: FRITZ!Box.** Rackward reads a FRITZ!Box over TR-064: every device it knows (name, address, Wi-Fi or
+  cable) for the map, DHCP leases, firmware updates on the Updates page, and whether the internet connection is up
+  (with an alert when it drops). It uses a FRITZ!Box user with no rights ticked at all, so it can't change anything.
+  Port forwards and Wi-Fi settings aren't read, because the box shows those only to users who could also change
+  them. Written from FRITZ!'s documentation; not yet tried on a real box, so reports are welcome.
+
 ## v1.6.2 — 2026-12-12
 
 - **Security fixes.** Rackward is now built with Go 1.27.5, which fixes five problems in Go's standard library that

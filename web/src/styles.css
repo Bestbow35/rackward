@@ -12071,6 +12071,33 @@ a.bm:focus-visible {
 .hd-inline > input {
   flex: 1 1 160px;
 }
+/* "Add a link": how pasting an address works, and what the lookup found (decision 0077). */
+.link-howto {
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.link-howto p {
+  margin: 0;
+}
+.link-howto code {
+  font-size: 0.95em;
+}
+.link-guess-creds {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+.link-guess-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+.link-source .button { margin-top: 0.4rem; }
+p.link-source { margin: 0 0 0.6rem; }
 .hd-checks {
   display: flex;
   flex-wrap: wrap;

@@ -28,7 +28,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "booklore", Name: "Booklore", Upstream: up("booklore", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "booklore", Name: "Booklore", Apps: []string{"booklore"}, Upstream: up("booklore", "widget.js", "proxy.js", "component.jsx"),
 		Auth:       Auth{Kind: AuthSession},
 		Inputs:     []Input{required(userInput), required(passInput)},
 		Adapter:    adapter,

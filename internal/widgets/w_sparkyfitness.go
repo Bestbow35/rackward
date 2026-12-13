@@ -7,7 +7,7 @@ package widgets
 func init() {
 	from := []string{"stats"}
 	register(&Def{
-		Slug: "sparkyfitness", Name: "SparkyFitness", Upstream: up("sparkyfitness"),
+		Slug: "sparkyfitness", Name: "SparkyFitness", Apps: []string{"sparky-fitness"}, Upstream: up("sparkyfitness"),
 		Auth:      apiKeyHeader,
 		Inputs:    []Input{keyInput("API key", "Settings → API keys.")},
 		Endpoints: []Endpoint{{Name: "stats", Path: "/api/dashboard/stats"}},

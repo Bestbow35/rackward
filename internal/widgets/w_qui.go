@@ -31,7 +31,7 @@ func init() {
 	hasStatus := func(d Docs) bool { _, ok := get(d, "torrents", "counts.status").(map[string]any); return ok }
 	pair := func(a, b float64) string { return fmt.Sprintf("%.0f / %.0f", a, b) }
 	register(&Def{
-		Slug: "qui", Name: "qui", Upstream: up("qui"),
+		Slug: "qui", Name: "qui", Apps: []string{"qui"}, Upstream: up("qui"),
 		Auth:    Auth{Kind: AuthHeader, Name: "X-API-Key"},
 		Inputs:  []Input{keyInput("API key", "Settings → API Keys."), {Name: "instance", Label: "Instance ID", Type: "text", Help: "One qBittorrent instance's ID; empty = all instances."}},
 		Adapter: adapter,

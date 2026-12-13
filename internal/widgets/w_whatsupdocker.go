@@ -7,7 +7,7 @@ package widgets
 func init() {
 	from := []string{"containers"}
 	register(&Def{
-		Slug: "whatsupdocker", Name: "What's up Docker", Upstream: up("whatsupdocker"),
+		Slug: "whatsupdocker", Name: "What's up Docker", Apps: []string{"whats-up-docker"}, Upstream: up("whatsupdocker"),
 		Auth:      Auth{Kind: AuthBasic, Optional: true},
 		Inputs:    []Input{userInput, passInput},
 		Endpoints: []Endpoint{{Name: "containers", Path: "/api/containers"}},

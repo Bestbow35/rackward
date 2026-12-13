@@ -16,7 +16,7 @@ func init() {
 		return sumOf(a, "limit_absolute"), nil
 	}
 	register(&Def{
-		Slug: "opendtu", Name: "OpenDTU", Upstream: up("opendtu"),
+		Slug: "opendtu", Name: "OpenDTU", Apps: []string{"opendtu"}, Upstream: up("opendtu"),
 		Endpoints: []Endpoint{{Name: "status", Path: "/api/livedata/status"}},
 		Fields: []Field{
 			{Key: "yieldDay", Label: "Today (Wh)", Format: FNumber, Default: true, From: from, Value: func(d Docs, _ *Conf) (any, error) {

@@ -26,7 +26,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "pangolin", Name: "Pangolin", Upstream: up("pangolin"),
+		Slug: "pangolin", Name: "Pangolin", Apps: []string{"pangolin"}, Upstream: up("pangolin"),
 		Auth: Auth{Kind: AuthBearer},
 		Inputs: []Input{keyInput("API key", "Organization → API Keys: a key with only the List Sites and List Resources permissions."),
 			required(Input{Name: "org", Label: "Organization ID", Type: "text"})},

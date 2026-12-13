@@ -7,7 +7,7 @@ package widgets
 func init() {
 	from := []string{"dvr"}
 	register(&Def{
-		Slug: "channelsdvrserver", Name: "Channels DVR Server", Upstream: up("channelsdvrserver"),
+		Slug: "channelsdvrserver", Name: "Channels DVR Server", Apps: []string{"channels-dvr"}, Upstream: up("channelsdvrserver"),
 		Endpoints: []Endpoint{{Name: "dvr", Path: "/dvr"}},
 		URLHelp:   "Channels DVR's address, usually http://host:8089.",
 		Fields: []Field{

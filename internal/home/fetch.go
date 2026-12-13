@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -36,13 +39,46 @@ type HTTPReader struct {
 
 // NewHTTPReader returns a reader with fresh clients: no proxy, no
 // keep-alives, redirects handled by the reader.
-func NewHTTPReader(timeout time.Duration) *HTTPReader {
+func NewHTTPReader(timeout time.Duration) *HTTPReader { return newReader(timeout, false) }
+
+// NewLocalReader is an HTTPReader that connects only to local addresses
+// (LocalAddr), checked on the address each connection dials, so a host name
+// that resolves to the internet is refused too. It reads links added by
+// hand: Rackward calls nothing on the internet unless asked (decision 0068).
+func NewLocalReader(timeout time.Duration) *HTTPReader { return newReader(timeout, true) }
+
+// LocalAddr is an address on a local network: private (RFC 1918, ULA),
+// loopback, link-local, or shared (100.64.0.0/10, as Tailscale uses).
+func LocalAddr(a netip.Addr) bool {
+	a = a.Unmap()
+	return a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || cgnat.Contains(a)
+}
+
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// errNotLocal: a local reader was pointed at the internet.
+var errNotLocal = errors.New("not a local address: links on the internet are not read")
+
+func localOnly(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil || !LocalAddr(ap.Addr()) {
+		return errNotLocal
+	}
+	return nil
+}
+
+func newReader(timeout time.Duration, local bool) *HTTPReader {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
+	}
+	dialer := &net.Dialer{Timeout: timeout}
+	if local {
+		dialer.Control = localOnly
 	}
 	mk := func(insecure bool) *http.Client {
 		return &http.Client{
 			Transport: &http.Transport{
+				DialContext:       dialer.DialContext,
 				Proxy:             nil,
 				DisableKeepAlives: true,
 				TLSClientConfig: &tls.Config{

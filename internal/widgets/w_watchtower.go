@@ -24,7 +24,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "watchtower", Name: "Watchtower", Upstream: up("watchtower", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "watchtower", Name: "Watchtower", Apps: []string{"watchtower"}, Upstream: up("watchtower", "widget.js", "proxy.js", "component.jsx"),
 		Auth:      Auth{Kind: AuthBearer},
 		Inputs:    []Input{keyInput("HTTP API token", "The WATCHTOWER_HTTP_API_TOKEN the container runs with.")},
 		Endpoints: []Endpoint{{Name: "metrics", Path: "/v1/metrics", Text: true}},

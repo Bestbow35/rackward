@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/home"
 	"github.com/Bestbow35/rackward/internal/homeimport"
 	"github.com/Bestbow35/rackward/internal/icons"
+	"github.com/Bestbow35/rackward/internal/sources"
 	"github.com/Bestbow35/rackward/internal/store"
 	"github.com/Bestbow35/rackward/internal/widgets"
 )
@@ -45,6 +48,12 @@ type HomeSetup struct {
 	Sources func(ctx context.Context) ([]home.SourceRef, error)
 	// Refresh asks the home loop to read every page again; nil = 503.
 	Refresh func()
+	// Trigger asks the home loop to read what is due now (a link was added or
+	// its address changed); nil = nothing.
+	Trigger func()
+	// LinkReader reads a pasted address's page for "Add a link" (a local-only
+	// reader, decision 0077); nil = guessed from the address alone.
+	LinkReader home.Reader
 	// Identify: pages are read (services.identify).
 	Identify bool
 }
@@ -403,6 +412,9 @@ func (s *server) putHomeTile(w http.ResponseWriter, r *http.Request) {
 		s.manualError(w, "save the tile", err)
 		return
 	}
+	if t.Manual {
+		s.triggerHome() // its address may have changed: read its page
+	}
 	s.broker.PublishHome()
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -424,8 +436,47 @@ func (s *server) deleteHomeTile(w http.ResponseWriter, r *http.Request) {
 		s.manualError(w, "remove the tile", err)
 		return
 	}
+	if strings.HasPrefix(key, "link:") {
+		s.dropLinkExtras(ctx, hd, key)
+	}
 	s.broker.PublishHome()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// dropLinkExtras removes a removed link's widgets (so they stop reading the
+// app and their keys go) and its uploaded icons. Failures are logged: the
+// link itself is already gone.
+func (s *server) dropLinkExtras(ctx context.Context, hd HomeData, key string) {
+	if m := s.widgets.Manager; m != nil {
+		cfgs, err := m.List(ctx)
+		if err != nil {
+			s.log.Warn("api: a removed link's widgets", "err", err)
+		}
+		for _, c := range cfgs {
+			if c.Tile != key {
+				continue
+			}
+			if err := m.Remove(ctx, c.ID); err != nil {
+				s.log.Warn("api: remove a removed link's widget", "widget", c.ID, "err", err)
+				continue
+			}
+			if ld, ok := s.data.(HomeLayoutData); ok {
+				if err := ld.DeleteHomeInfoWidget(ctx, c.ID); err != nil {
+					s.log.Warn("api: remove an info item", "widget", c.ID, "err", err)
+				}
+			}
+		}
+	}
+	if err := hd.DeleteHomeIcon(ctx, key, ""); err != nil {
+		s.log.Warn("api: a removed link's icons", "err", err)
+	}
+}
+
+// triggerHome asks the home loop for a round now, if there is one.
+func (s *server) triggerHome() {
+	if s.homeSet.Trigger != nil {
+		s.homeSet.Trigger()
+	}
 }
 
 // POST /api/home/links {name, url, category, pinned}
@@ -454,6 +505,7 @@ func (s *server) addHomeLink(w http.ResponseWriter, r *http.Request) {
 		s.manualError(w, "add the link", err)
 		return
 	}
+	s.triggerHome() // read its page: its app and icon
 	s.broker.PublishHome()
 	writeJSON(w, http.StatusCreated, map[string]string{"key": key})
 }
@@ -478,6 +530,230 @@ func (s *server) putHomeOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	s.broker.PublishHome()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// LinkGuess is what a pasted address is, with the app's icon and the widget
+// that reads it.
+type LinkGuess struct {
+	home.Guess
+	Icon     string       `json:"icon,omitempty"`
+	IconDark string       `json:"icon_dark,omitempty"`
+	Widget   *LinkWidget  `json:"widget,omitempty"`
+	Source   *SourceOffer `json:"source,omitempty"`
+	// Existing is a card already on Home at that address (decision 0077):
+	// "Add a link" offers to open it instead of making a second one.
+	Existing *ExistingCard `json:"existing,omitempty"`
+}
+
+// ExistingCard names a card on Home.
+type ExistingCard struct {
+	Key    string `json:"key"`
+	Name   string `json:"name"`
+	Hidden bool   `json:"hidden,omitempty"`
+}
+
+// cardAt is the card on Home that opens addr (its address or another it's
+// reached at, like a proxy's name or a forward), skipping except (the link
+// being edited); nil if none.
+func (s *server) cardAt(ctx context.Context, addr, except string) *ExistingCard {
+	hd, ok := s.data.(HomeData)
+	if !ok || addr == "" {
+		return nil
+	}
+	in, _, err := s.homeInput(ctx, hd)
+	if err != nil {
+		s.log.Warn("api: cards for a pasted address", "err", err)
+		return nil
+	}
+	for _, t := range home.Build(in) {
+		if t.Key == except {
+			continue
+		}
+		hit := sameAddress(t.URL, addr)
+		for _, a := range t.Also {
+			hit = hit || sameAddress(a.URL, addr)
+		}
+		if hit {
+			return &ExistingCard{Key: t.Key, Name: t.Name, Hidden: t.Hidden}
+		}
+	}
+	return nil
+}
+
+// SourceOffer: the app at a card's address is something Rackward can read as
+// a source or a media app (decision 0079). Already names the source or media
+// app that reads that address now; "" = none yet, so the card offers to add one.
+type SourceOffer struct {
+	Kind    string `json:"kind"`
+	Label   string `json:"label"`
+	Media   bool   `json:"media,omitempty"`
+	URL     string `json:"url"`
+	Already string `json:"already,omitempty"`
+}
+
+// sourceOffer is what reads app at addr, nil if nothing can or setup isn't
+// available here (the demo).
+func (s *server) sourceOffer(ctx context.Context, app, addr string) *SourceOffer {
+	if app == "" || addr == "" {
+		return nil
+	}
+	if kind, ok := home.AppMedia[app]; ok && s.mediaSet != nil {
+		o := &SourceOffer{Kind: kind, Label: app, Media: true, URL: addr}
+		if a := home.AppBySlug(app); a != nil {
+			o.Label = a.Name
+		}
+		list, err := s.mediaSet.List(ctx)
+		if err != nil {
+			s.log.Warn("api: media apps for a card", "err", err)
+			return nil
+		}
+		for _, m := range list {
+			if sameAddress(m.URL, addr) {
+				o.Already = m.Name
+			}
+		}
+		// Another address an app is reached at (a router's port forward), as
+		// the Media page learnt it: the same app, not a new one.
+		if md, ok := s.data.(interface {
+			LoadMedia(ctx context.Context) (*store.MediaState, error)
+		}); ok && o.Already == "" {
+			if st, err := md.LoadMedia(ctx); err == nil && st != nil {
+				for _, a := range st.Apps {
+					for _, al := range a.Aliases {
+						if sameAddress(al, addr) {
+							o.Already = a.Name
+						}
+					}
+				}
+			}
+		}
+		return o
+	}
+	kind, ok := home.AppSources[app]
+	if !ok || s.sources == nil {
+		return nil
+	}
+	var o *SourceOffer
+	for _, k := range sources.Kinds() {
+		if k.Kind == kind {
+			o = &SourceOffer{Kind: kind, Label: k.Label, URL: addr}
+		}
+	}
+	if o == nil {
+		return nil // no collector for it in this build
+	}
+	list, err := s.sources.List(ctx)
+	if err != nil {
+		s.log.Warn("api: sources for a card", "err", err)
+		return nil
+	}
+	for _, src := range list {
+		if u, _ := src.Fields["url"].(string); sameAddress(u, addr) {
+			o.Already = src.Name
+		}
+	}
+	return o
+}
+
+// sameAddress: a and b reach the same host and port, whatever their paths
+// (a missing port is the scheme's own).
+func sameAddress(a, b string) bool {
+	hp := func(raw string) string {
+		if !strings.Contains(raw, "://") {
+			raw = "http://" + raw
+		}
+		u, err := url.Parse(strings.TrimSpace(raw))
+		if err != nil || u.Hostname() == "" {
+			return ""
+		}
+		port := u.Port()
+		if port == "" {
+			port = map[string]string{"http": "80", "https": "443"}[strings.ToLower(u.Scheme)]
+		}
+		return strings.ToLower(u.Hostname()) + ":" + port
+	}
+	x := hp(a)
+	return x != "" && x == hp(b)
+}
+
+// LinkWidget is the widget a recognised app gets, and the credentials it
+// needs (decision 0078).
+type LinkWidget struct {
+	Slug        string   `json:"slug"`
+	Name        string   `json:"name"`
+	Credentials string   `json:"credentials"` // required | optional | none
+	What        []string `json:"what,omitempty"`
+	Needs       string   `json:"needs,omitempty"`
+}
+
+// appWidget is the first widget that reads app (as the card's editor suggests
+// it), nil if none: never an internet or info-strip-only one.
+func appWidget(app string) *LinkWidget {
+	if app == "" {
+		return nil
+	}
+	for _, d := range widgets.All() {
+		if d.Internet || d.InfoOnly || !slices.Contains(d.Apps, app) {
+			continue
+		}
+		c, what := d.Credentials()
+		return &LinkWidget{Slug: d.Slug, Name: d.Name, Credentials: c, What: what, Needs: d.Guide.Needs}
+	}
+	return nil
+}
+
+// POST /api/home/links/identify {address}: what a pasted address is, for "Add
+// a link" (decision 0077). Its page is read only on a local address; nothing
+// is saved.
+func (s *server) identifyHomeLink(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Address string `json:"address"`
+		Except  string `json:"except,omitempty"` // the link being edited: not a card "already there"
+	}
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	var rd home.Reader
+	if s.homeSet.Identify {
+		rd = s.homeSet.LinkReader
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 13*time.Second)
+	defer cancel()
+	g, ok := home.GuessAddress(ctx, rd, b.Address)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "not a web address: an IP or a name, with a port if it has one")
+		return
+	}
+	out := LinkGuess{Guess: g, Widget: appWidget(g.App)}
+	if g.Answered {
+		out.Source = s.sourceOffer(ctx, g.App, g.URL)
+	}
+	out.Existing = s.cardAt(ctx, g.URL, b.Except)
+	out.Icon, out.IconDark = cardIcon(home.Tile{App: g.App}, "", nil, false)
+	writeJSON(w, http.StatusOK, out)
+}
+
+// GET /api/home/tiles/{key}/source: whether the card's app can be read as a
+// source or a media app, and whether one reads its address already
+// (decision 0079). null = it can't.
+func (s *server) homeTileSource(w http.ResponseWriter, r *http.Request) {
+	hd, ok := s.homeData(w)
+	if !ok {
+		return
+	}
+	in, _, err := s.homeInput(r.Context(), hd)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	key := r.PathValue("key")
+	for _, t := range home.Build(in) {
+		if t.Key == key {
+			writeJSON(w, http.StatusOK, s.sourceOffer(r.Context(), t.App, t.URL))
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "no such card")
 }
 
 // POST /api/home/refresh: read every page again now.

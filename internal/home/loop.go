@@ -30,19 +30,29 @@ type SourceRef struct {
 	Insecure bool
 }
 
-// Loop reads the page and icon of every web service and source UI that is
-// new, whose address changed, or that was read more than Stale ago.
+// LinkRef is a link added by hand, to read.
+type LinkRef struct {
+	Key string // "link:<n>"
+	URL string
+}
+
+// Loop reads the page and icon of every web service, source UI and link that
+// is new, whose address changed, or that was read more than Stale ago.
 type Loop struct {
-	Store    LoopStore
-	Sources  func(ctx context.Context) ([]SourceRef, error) // nil = no source tiles
-	Reader   Reader
-	Every    time.Duration // how often to look for work; default 1 min
-	Stale    time.Duration // read again after; default 24 h
-	Retry    time.Duration // a failed read again after; default 1 h
-	PerRead  time.Duration // one service's page + icon; default 10 s
-	Parallel int           // reads in flight; default 8
-	Log      *slog.Logger
-	Changed  func() // a tile's app, title or icon changed
+	Store   LoopStore
+	Sources func(ctx context.Context) ([]SourceRef, error) // nil = no source tiles
+	Reader  Reader
+	// Links lists the links added by hand, read with LinkReader (a local-only
+	// reader: NewLocalReader). Either nil = links aren't read.
+	Links      func(ctx context.Context) ([]LinkRef, error)
+	LinkReader Reader
+	Every      time.Duration // how often to look for work; default 1 min
+	Stale      time.Duration // read again after; default 24 h
+	Retry      time.Duration // a failed read again after; default 1 h
+	PerRead    time.Duration // one service's page + icon; default 10 s
+	Parallel   int           // reads in flight; default 8
+	Log        *slog.Logger
+	Changed    func() // a tile's app, title or icon changed
 
 	once sync.Once
 	trig chan struct{}
@@ -109,6 +119,7 @@ func (l *Loop) Run(ctx context.Context) error {
 type job struct {
 	key, target string
 	insecure    bool
+	reader      Reader
 	prev        store.WebIdent
 	had         bool
 }
@@ -127,14 +138,14 @@ func (l *Loop) Round(ctx context.Context, all bool) (int, error) {
 	}
 	keep := map[string]bool{}
 	var jobs []job
-	add := func(key, target string, insecure bool) {
+	add := func(key, target string, insecure bool, rd Reader) {
 		keep[key] = true
 		prev, had := have[key]
 		now := time.Now()
 		due := all || !had || prev.Target != target || now.Sub(prev.ReadAt) >= l.Stale ||
 			(!prev.OK && now.Sub(prev.ReadAt) >= l.Retry)
 		if due {
-			jobs = append(jobs, job{key: key, target: target, insecure: insecure, prev: prev, had: had})
+			jobs = append(jobs, job{key: key, target: target, insecure: insecure, reader: rd, prev: prev, had: had})
 		}
 	}
 	for _, s := range svcs {
@@ -142,7 +153,7 @@ func (l *Loop) Round(ctx context.Context, all bool) (int, error) {
 		if s.Check.Kind != "http" || (!strings.HasPrefix(t, "http://") && !strings.HasPrefix(t, "https://")) {
 			continue
 		}
-		add(ServiceKey(s.ID), t, s.Check.Insecure)
+		add(ServiceKey(s.ID), t, s.Check.Insecure, l.Reader)
 	}
 	if l.Sources != nil {
 		refs, err := l.Sources(ctx)
@@ -152,8 +163,19 @@ func (l *Loop) Round(ctx context.Context, all bool) (int, error) {
 		for _, r := range refs {
 			if _, ok := SourceApps[r.Kind]; ok {
 				if u := webURL(r.URL); u != "" {
-					add(SourceKey(r.Name), u, r.Insecure)
+					add(SourceKey(r.Name), u, r.Insecure, l.Reader)
 				}
+			}
+		}
+	}
+	if l.Links != nil && l.LinkReader != nil {
+		links, err := l.Links(ctx)
+		if err != nil {
+			l.Log.Warn("start page: listing links", "err", err)
+		}
+		for _, k := range links {
+			if strings.HasPrefix(k.URL, "http://") || strings.HasPrefix(k.URL, "https://") {
+				add(k.Key, k.URL, false, l.LinkReader) // TLS checked: a link has no insecure switch
 			}
 		}
 	}
@@ -205,7 +227,11 @@ func (l *Loop) Round(ctx context.Context, all bool) (int, error) {
 func (l *Loop) read(ctx context.Context, j job) store.WebIdent {
 	rctx, cancel := context.WithTimeout(ctx, l.PerRead)
 	defer cancel()
-	p, icon, err := l.Reader.Read(rctx, j.target, j.insecure)
+	rd := j.reader
+	if rd == nil {
+		rd = l.Reader
+	}
+	p, icon, err := rd.Read(rctx, j.target, j.insecure)
 	w := store.WebIdent{Key: j.key, Target: j.target, ReadAt: time.Now()}
 	if err != nil {
 		w.Error = err.Error()

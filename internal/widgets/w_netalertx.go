@@ -22,7 +22,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "netalertx", Name: "NetAlertX", Upstream: up("netalertx"),
+		Slug: "netalertx", Name: "NetAlertX", Apps: []string{"netalertx"}, Upstream: up("netalertx"),
 		Auth: Auth{Kind: AuthBearer, Optional: true},
 		Inputs: []Input{{Name: "key", Label: "API token", Type: "password", Secret: true, Help: "Settings → System → API token (version 2)."},
 			versionInput("2", "1", "2")},

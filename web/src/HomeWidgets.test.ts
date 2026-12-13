@@ -41,9 +41,9 @@ describe("allSuggested", () => {
     default_interval: 60,
     lendables: [{ from: "media", name: "sonarr", kind: "sonarr" }],
     defs: [
-      { slug: "sonarr", name: "Sonarr", apps: ["sonarr"], inputs: [], fields: [], docs: [],
+      { slug: "sonarr", name: "Sonarr", credentials: "required", credentials_what: ["API key"], apps: ["sonarr"], inputs: [], fields: [], docs: [],
         borrow: [{ from: "media", kind: "sonarr", inputs: ["key"] }], guide: { needs: "", steps: [], read_only: "", failures: [] }, list_len: 5 },
-      { slug: "radarr", name: "Radarr", apps: ["radarr"], inputs: [], fields: [], docs: [],
+      { slug: "radarr", name: "Radarr", credentials: "required", credentials_what: ["API key"], apps: ["radarr"], inputs: [], fields: [], docs: [],
         borrow: [{ from: "media", kind: "radarr", inputs: ["key"] }], guide: { needs: "", steps: [], read_only: "", failures: [] }, list_len: 5 },
     ],
   };

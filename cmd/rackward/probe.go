@@ -187,6 +187,7 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs.OpenWrt = filter(cs.OpenWrt, func(x config.OpenWrt) bool { return keep("openwrt", x.Name) })
 	cs.OPNsense = filter(cs.OPNsense, func(x config.OPNsense) bool { return keep("opnsense", x.Name) })
 	cs.PfSense = filter(cs.PfSense, func(x config.PfSense) bool { return keep("pfsense", x.Name) })
+	cs.FritzBox = filter(cs.FritzBox, func(x config.FritzBox) bool { return keep("fritzbox", x.Name) })
 	cs.Portainer = filter(cs.Portainer, func(x config.Portainer) bool { return keep("portainer", x.Name) })
 	cs.Pihole = filter(cs.Pihole, func(x config.Pihole) bool { return keep("pihole", x.Name) })
 	cs.AdGuard = filter(cs.AdGuard, func(x config.AdGuard) bool { return keep("adguard", x.Name) })

@@ -181,3 +181,32 @@ func TestBuildAppliesChoices(t *testing.T) {
 		t.Errorf("hidden choices: %+v / %+v", names["Prometheus"], names["Node Exporter"])
 	}
 }
+
+// A link added by hand gets the app it opens (its icon and widgets follow), and keeps its own name.
+func TestBuildRecognisesLinks(t *testing.T) {
+	ts := Build(Input{Choices: []Choice{
+		{Key: "link:1", Name: "House", URL: "http://homeassistant.lan:8123", Manual: true},
+		{Key: "link:2", Name: "Router admin", URL: "https://10.0.0.1", Manual: true},
+	}})
+	byKey := map[string]Tile{}
+	for _, x := range ts {
+		byKey[x.Key] = x
+	}
+	if x := byKey["link:1"]; x.Kind != "link" || x.App != "home-assistant" || x.AppName != "Home Assistant" || x.Name != "House" {
+		t.Errorf("recognised link: %+v", x)
+	}
+	if x := byKey["link:2"]; x.App != "" || x.AppName != "" {
+		t.Errorf("unrecognised link: %+v", x)
+	}
+}
+
+// A link whose page was read is the app the page is, whatever it's called, and shows the page's own icon.
+func TestBuildLinkFromItsPage(t *testing.T) {
+	ts := Build(Input{
+		Choices: []Choice{{Key: "link:1", Name: "House", URL: "http://10.0.0.20:8123", Manual: true}},
+		Reads:   map[string]Read{"link:1": {OK: true, App: "home-assistant", Title: "Home Assistant", IconHash: "ab12"}},
+	})
+	if len(ts) != 1 || ts[0].App != "home-assistant" || ts[0].IconKey != "link:1" || ts[0].IconHash != "ab12" || ts[0].Name != "House" {
+		t.Errorf("%+v", ts)
+	}
+}

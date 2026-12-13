@@ -27,7 +27,7 @@ func init() {
 	}
 	from := []string{"resources", "summary"}
 	register(&Def{
-		Slug: "pulse", Name: "Pulse", Upstream: up("pulse"),
+		Slug: "pulse", Name: "Pulse", Apps: []string{"pulse"}, Upstream: up("pulse"),
 		Auth:   Auth{Kind: AuthHeader, Name: "X-API-Token"},
 		Inputs: []Input{keyInput("API token", "Settings → Security → API tokens."), versionInput("1", "1", "2")},
 		Adapter: AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {

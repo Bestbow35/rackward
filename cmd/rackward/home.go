@@ -12,7 +12,21 @@ import (
 
 // newHomeLoop reads web services' pages for the start page (M10, decision 0024).
 func newHomeLoop(cfg *config.Config, st *store.Store, log *slog.Logger) *home.Loop {
-	return &home.Loop{Store: st, Reader: home.NewHTTPReader(0), Log: log}
+	return &home.Loop{Store: st, Reader: home.NewHTTPReader(0), Links: homeLinks(st), LinkReader: home.NewLocalReader(0), Log: log}
+}
+
+// homeLinks lists the links added by hand on Home, whose pages are read too.
+func homeLinks(st *store.Store) func(ctx context.Context) ([]home.LinkRef, error) {
+	return func(ctx context.Context) ([]home.LinkRef, error) {
+		tiles, err := st.HomeTiles(ctx)
+		var out []home.LinkRef
+		for _, t := range tiles {
+			if t.Manual && t.URL != "" {
+				out = append(out, home.LinkRef{Key: t.Key, URL: t.URL})
+			}
+		}
+		return out, err
+	}
 }
 
 // homeSources lists the enabled sources whose web UI is a start page tile.

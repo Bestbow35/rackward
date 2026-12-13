@@ -21,9 +21,9 @@ the page itself and need no widget.
 |---|---|---|---|---|
 | [AdGuard Home](#adguard) | adguard | basic | source adguard | Queries ✓, Blocked ✓, Filtered ✓, Latency ✓ |
 | [APC UPS (apcupsd)](#apcups) |  |  | – | Status ✓, Load ✓, Battery ✓, Runtime (min) ✓ |
-| [Arcane](#arcane) |  | header | – | Running ✓, Stopped ✓, Total ✓, Images, Images used, Images unused, Updates ✓ |
-| [Argo CD](#argocd) |  | bearer | – | Apps ✓, Synced ✓, Out of sync ✓, Healthy ✓, Progressing, Degraded, Suspended, Missing, Unknown |
-| [Atsumeru](#atsumeru) |  | basic | – | Series ✓, Archives ✓, Chapters ✓, Categories ✓ |
+| [Arcane](#arcane) | arcane | header | – | Running ✓, Stopped ✓, Total ✓, Images, Images used, Images unused, Updates ✓ |
+| [Argo CD](#argocd) | argo-cd | bearer | – | Apps ✓, Synced ✓, Out of sync ✓, Healthy ✓, Progressing, Degraded, Suspended, Missing, Unknown |
+| [Atsumeru](#atsumeru) | atsumeru | basic | – | Series ✓, Archives ✓, Chapters ✓, Categories ✓ |
 | [Audiobookshelf](#audiobookshelf) | audiobookshelf | bearer | – | Podcasts ✓, Podcast hours ✓, Books ✓, Book hours ✓ |
 | [authentik](#authentik) | authentik | bearer | – | Users ✓, Logins (24 h) ✓, Failed (24 h) ✓, Authorizations (24 h) |
 | [autobrr](#autobrr) | autobrr | header | – | Approved ✓, Rejected ✓, Filters ✓, Indexers ✓ |
@@ -31,23 +31,23 @@ the page itself and need no widget.
 | [Backrest](#backrest) | backrest | basic | – | Plans, Last OK ✓, Last failed ✓, OK (30 d), Failed (30 d) ✓, Added (30 d) ✓ |
 | [Bazarr](#bazarr) | bazarr | header | – | Missing episodes ✓, Missing movies ✓ |
 | [Beszel](#beszel) | beszel | session | – | Systems ✓, Up ✓, Name, Status, Updated, CPU, Memory, Disk, Network, Temp, Load, GPU, Uptime, Agent |
-| [Booklore](#booklore) |  | session | – | Libraries ✓, Books ✓, Reading ✓, Finished ✓ |
-| [BookOrbit](#bookorbit) |  | session | – | Books ✓, Authors ✓, Series, Storage, Reading ✓, Finished ✓ |
+| [Booklore](#booklore) | booklore | session | – | Libraries ✓, Books ✓, Reading ✓, Finished ✓ |
+| [BookOrbit](#bookorbit) | bookorbit | session | – | Books ✓, Authors ✓, Series, Storage, Reading ✓, Finished ✓ |
 | [Caddy](#caddy) |  | basic | source caddy | Upstreams ✓, Requests ✓, Failed ✓ |
 | [Calendar](#calendar) |  |  | – | Month ✓, Agenda |
 | [Calibre-Web](#calibreweb) | calibre-web | basic | – | Books ✓, Authors ✓, Categories ✓, Series ✓ |
 | [changedetection.io](#changedetectionio) | changedetection | header | – | Changes ✓, Watched ✓ |
-| [Channels DVR Server](#channelsdvrserver) |  |  | – | Shows ✓, Recordings ✓, Scheduled ✓, Passes ✓ |
+| [Channels DVR Server](#channelsdvrserver) | channels-dvr |  | – | Shows ✓, Recordings ✓, Scheduled ✓, Passes ✓ |
 | [Checkmk](#checkmk) | checkmk | header | – | Service problems ✓, Host problems ✓ |
 | [Cloudflare Tunnel](#cloudflared) |  | bearer, internet | source cloudflare | Status ✓, Origin IP ✓ |
 | [CoinMarketCap](#coinmarketcap) |  | header, internet | – | Coins ✓ |
 | [CrowdSec](#crowdsec) | crowdsec | session | – | Alerts (24 h) ✓, Bans ✓ |
 | [Any JSON API](#customapi) |  | basic, info strip | – |  |
 | [Deluge](#deluge) | deluge | session | – | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
-| [DeveLanCacheUI](#develancacheui) |  |  | – | Cache hits ✓, Cache misses ✓ |
+| [DeveLanCacheUI](#develancacheui) | develancacheui |  | – | Cache hits ✓, Cache misses ✓ |
 | [Synology DiskStation](#diskstation) | synology | session | source synology (some values from Rackward, no call) | Uptime ✓, Free ✓, CPU ✓, Memory ✓, Volumes |
-| [Dispatcharr](#dispatcharr) |  | session | – | Channels ✓, Streams ✓, Active streams |
-| [Dockhand](#dockhand) |  | session | – | Running ✓, Stopped, Paused, Updates, Total ✓, CPU ✓, Memory ✓, Images, Volumes, Stacks, Events today |
+| [Dispatcharr](#dispatcharr) | dispatcharr | session | – | Channels ✓, Streams ✓, Active streams |
+| [Dockhand](#dockhand) | dockhand | session | – | Running ✓, Stopped, Paused, Updates, Total ✓, CPU ✓, Memory ✓, Images, Volumes, Stacks, Events today |
 | [Synology Download Station](#downloadstation) | synology | session | source synology | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
 | [Duplicati](#duplicati) | duplicati | session | – | Jobs ✓, Stored, Last backup ✓, Next run ✓, Running, Warnings, Errors ✓ |
 | [Emby](#emby) | emby | header | – | Movies, Series, Episodes, Songs, Playing ✓, Transcoding, Now playing ✓ |
@@ -60,17 +60,17 @@ the page itself and need no widget.
 | [Flood](#flood) | flood | session | – | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
 | [FreshRSS](#freshrss) | freshrss | session | – | Unread ✓, Feeds ✓ |
 | [Frigate](#frigate) | frigate | session | – | Cameras ✓, Uptime ✓, Version ✓, Recent events |
-| [FRITZ!Box](#fritzbox) |  |  | – | Status ✓, Uptime ✓, Max down ✓, Max up ✓, Down, Up, Received, Sent, IPv4, IPv6, IPv6 prefix |
+| [FRITZ!Box](#fritzbox) | fritzbox |  | – | Status ✓, Uptime ✓, Max down ✓, Max up ✓, Down, Up, Received, Sent, IPv4, IPv6, IPv6 prefix |
 | [Game server](#gamedig) |  |  | – | Status, Name, Map ✓, Players ✓, Players, Max players, Bots, Ping (ms) ✓ |
 | [Gatus](#gatus) | gatus |  | – | Up ✓, Down ✓, Uptime ✓ |
-| [Ghostfolio](#ghostfolio) |  | bearer | – | Today ✓, One year ✓, All time ✓, Net worth |
+| [Ghostfolio](#ghostfolio) | ghostfolio | bearer | – | Today ✓, One year ✓, All time ✓, Net worth |
 | [Gitea / Forgejo](#gitea) | gitea, forgejo | bearer | – | Notifications ✓, Issues ✓, Pull requests ✓, Repositories ✓ |
 | [GitLab](#gitlab) | gitlab | header | – | Groups ✓, Issues ✓, Merge requests ✓, Projects ✓ |
 | [Glances](#glances) | glances | basic, info strip | – | CPU ✓, Memory ✓, Swap, CPU model, Host, OS, Memory used, Memory, Received, Sent, Read, Write, Disk used, Disk free, Temperature, GPU, GPU memory, Top processes, Containers |
-| [Gluetun](#gluetun) |  | header | – | Public IP ✓, Region ✓, Country ✓, Forwarded port |
+| [Gluetun](#gluetun) | gluetun | header | – | Public IP ✓, Region ✓, Country ✓, Forwarded port |
 | [Gotify](#gotify) | gotify | header | – | Apps ✓, Clients ✓, Messages ✓ |
 | [Grafana](#grafana) | grafana | basic | – | Dashboards ✓, Data sources ✓, Alert rules ✓, Firing ✓ |
-| [HDHomeRun](#hdhomerun) |  |  | – | Channels ✓, HD ✓, Tuners, Channel, Network, Strength, Quality, Symbol quality, Client, Bitrate |
+| [HDHomeRun](#hdhomerun) | hdhomerun |  | – | Channels ✓, HD ✓, Tuners, Channel, Network, Strength, Quality, Symbol quality, Client, Bitrate |
 | [Headscale](#headscale) | headscale | bearer | – | Name ✓, Address ✓, Last seen ✓, Status ✓ |
 | [Healthchecks](#healthchecks) | healthchecks | header | – | Up ✓, Down ✓, Late, Status, Last ping |
 | [Home Assistant](#homeassistant) | home-assistant | bearer | – | Entity 1 ✓, … |
@@ -89,12 +89,12 @@ the page itself and need no widget.
 | [Kopia](#kopia) | kopia | basic | – | Status ✓, Size ✓, Last run ✓, Next run ✓ |
 | [Lidarr](#lidarr) | lidarr | header | – | Wanted ✓, Queued ✓, Artists ✓ |
 | [Linkwarden](#linkwarden) | linkwarden | bearer | – | Links ✓, Collections ✓, Tags ✓ |
-| [LubeLogger](#lubelogger) |  | basic | – | Vehicles ✓, Service records ✓, Reminders ✓ |
-| [mailcow](#mailcow) |  | header | – | Domains ✓, Mailboxes ✓, Mails ✓, Storage ✓ |
+| [LubeLogger](#lubelogger) | lubelogger | basic | – | Vehicles ✓, Service records ✓, Reminders ✓ |
+| [mailcow](#mailcow) | mailcow | header | – | Domains ✓, Mailboxes ✓, Mails ✓, Storage ✓ |
 | [Maintainerr](#maintainerr) | maintainerr |  | – | Items handled ✓, Episodes handled ✓, Movies handled ✓, Shows handled, Seasons handled, Reclaimable ✓, Movies reclaimable, Shows reclaimable, Total capacity |
-| [Mastodon](#mastodon) |  |  | – | Users ✓, Posts ✓, Domains ✓ |
+| [Mastodon](#mastodon) | mastodon |  | – | Users ✓, Posts ✓, Domains ✓ |
 | [Mealie](#mealie) | mealie | bearer | – | Recipes ✓, Users ✓, Categories ✓, Tags ✓ |
-| [Medusa](#medusa) |  | session | – | Wanted ✓, Queued ✓, Series ✓ |
+| [Medusa](#medusa) | medusa | session | – | Wanted ✓, Queued ✓, Series ✓ |
 | [MikroTik RouterOS](#mikrotik) | routeros | basic | source mikrotik | Uptime ✓, CPU ✓, Memory ✓, Leases ✓ |
 | [Minecraft](#minecraft) |  |  | – | Status ✓, Players ✓, Version ✓ |
 | [Miniflux](#miniflux) | miniflux | header | – | Unread ✓, Read ✓ |
@@ -103,8 +103,8 @@ the page itself and need no widget.
 | [Mylar3](#mylar) | mylar | query | – | Series ✓, Issues ✓, Wanted ✓ |
 | [MySpeed](#myspeed) | myspeed | header | – | Download ✓, Upload ✓, Ping (ms) ✓ |
 | [Navidrome](#navidrome) | navidrome | session | – | Playing, Now playing ✓ |
-| [NetAlertX](#netalertx) |  | bearer | – | Total ✓, Connected ✓, New ✓, Down alerts ✓ |
-| [NetBird](#netbird) |  | header | – | Online ✓, Users ✓, Login expired |
+| [NetAlertX](#netalertx) | netalertx | bearer | – | Total ✓, Connected ✓, New ✓, Down alerts ✓ |
+| [NetBird](#netbird) | netbird | header | – | Online ✓, Users ✓, Login expired |
 | [Netdata](#netdata) | netdata |  | – | Warnings ✓, Critical ✓ |
 | [Nextcloud](#nextcloud) | nextcloud |  | – | CPU load, Memory, Free ✓, Active users ✓, Files ✓, Shares ✓ |
 | [NextDNS](#nextdns) |  | header, internet | – | Resolved ✓, Blocked ✓, Allowed ✓, Relayed |
@@ -114,20 +114,20 @@ the page itself and need no widget.
 | [OctoPrint](#octoprint) | octoprint | header | – | State ✓, Tool ✓, Bed ✓, Done ✓ |
 | [TP-Link Omada](#omada) | omada | session | – | APs ✓, Clients ✓, Alerts ✓, Gateways ✓, Switches |
 | [Ombi](#ombi) | ombi | header | – | Pending ✓, Approved ✓, Available ✓ |
-| [OpenDTU](#opendtu) |  |  | – | Today (Wh) ✓, Of limit ✓, Power (W) ✓, Limit (W) ✓ |
+| [OpenDTU](#opendtu) | opendtu |  | – | Today (Wh) ✓, Of limit ✓, Power (W) ✓, Limit (W) ✓ |
 | [openmediavault](#openmediavault) | openmediavault | session | – | Running ✓, Stopped ✓, Services ✓, SMART passed ✓, SMART failed ✓, Downloading ✓, Downloads ✓ |
 | [Weather (Open-Meteo)](#openmeteo) |  | , internet, info strip only | – | Temperature ✓, Weather ✓, Wind, Sunrise, Sunset |
 | [Weather (OpenWeatherMap)](#openweathermap) |  | , internet, info strip only | – | Temperature ✓, Weather ✓, Humidity, Wind |
 | [OpenWrt](#openwrt) | openwrt | session | source openwrt | Uptime ✓, Load ✓, Status, Sent, Received |
 | [OPNsense](#opnsense) | opnsense | basic | source opnsense | CPU ✓, Memory ✓, WAN up ✓, WAN down ✓ |
 | [Overseerr](#overseerr) | overseerr | header | media seerr | Pending ✓, Processing ✓, Approved ✓, Available ✓ |
-| [Pangolin](#pangolin) |  | bearer | – | Sites online ✓, Resources healthy ✓, Targets healthy ✓, Traffic ✓, In, Out |
+| [Pangolin](#pangolin) | pangolin | bearer | – | Sites online ✓, Resources healthy ✓, Targets healthy ✓, Traffic ✓, In, Out |
 | [Paperless-ngx](#paperlessngx) | paperless |  | – | Inbox ✓, Documents ✓ |
-| [PeaNUT](#peanut) |  | basic | – | Battery ✓, Load ✓, Status ✓ |
+| [PeaNUT](#peanut) | peanut | basic | – | Battery ✓, Load ✓, Status ✓ |
 | [pfSense](#pfsense) | pfsense | session | source pfsense | Load ✓, Memory ✓, Temp °C ✓, WAN ✓, WAN IP, Disk |
 | [PhotoPrism](#photoprism) | photoprism | session | – | Albums ✓, Photos ✓, Videos ✓, People ✓ |
 | [Pi-hole](#pihole) | pihole | session | source pihole | Queries ✓, Blocked ✓, Blocked % ✓, Gravity ✓ |
-| [Plant-it](#plantit) |  | header | – | Events ✓, Plants ✓, Photos ✓, Species ✓ |
+| [Plant-it](#plantit) | plant-it | header | – | Events ✓, Plants ✓, Photos ✓, Species ✓ |
 | [Plex](#plex) | plex | header | media plex | Streams ✓, Albums ✓, Movies ✓, TV shows ✓, Now playing |
 | [Portainer](#portainer) | portainer | header | source portainer (some values from Rackward, no call) | Running ✓, Stopped ✓, Total ✓, Applications, Services, Namespaces |
 | [Prometheus](#prometheus) | prometheus | basic | – | Up ✓, Down ✓, Targets ✓ |
@@ -136,30 +136,30 @@ the page itself and need no widget.
 | [Proxmox VE](#proxmox) | proxmox | header | source proxmox (some values from Rackward, no call) | VMs ✓, LXC ✓, CPU ✓, Memory ✓ |
 | [Proxmox Backup Server](#proxmoxbackupserver) | proxmox-backup | header | source pbs | Datastore ✓, Failed tasks ✓, CPU ✓, Memory ✓ |
 | [Pterodactyl](#pterodactyl) | pterodactyl | bearer | – | Nodes ✓, Servers ✓ |
-| [Pulse](#pulse) |  | header | – | Nodes ✓, VMs ✓, LXCs ✓ |
-| [pyLoad](#pyload) |  | session | – | Speed ✓, Active ✓, Queue ✓, Total ✓ |
+| [Pulse](#pulse) | pulse | header | – | Nodes ✓, VMs ✓, LXCs ✓ |
+| [pyLoad](#pyload) | pyload | session | – | Speed ✓, Active ✓, Queue ✓, Total ✓ |
 | [qBittorrent](#qbittorrent) | qbittorrent | session | media qbittorrent | Leech ✓, Download ✓, Seed ✓, Upload ✓, Complete, Downloading |
 | [QNAP](#qnap) | qnap | session | – | CPU ✓, Memory ✓, Temperature ✓, Storage used ✓ |
-| [qui](#qui) |  | header | – | Leech ✓, Download ✓, Seed ✓, Upload ✓, Total, Errored, Ratio, Free |
+| [qui](#qui) | qui | header | – | Leech ✓, Download ✓, Seed ✓, Upload ✓, Total, Errored, Ratio, Free |
 | [Radarr](#radarr) | radarr | header | media radarr | Wanted ✓, Missing ✓, Queued ✓, Movies ✓, Queue |
 | [Readarr](#readarr) | readarr | header | – | Wanted ✓, Queued ✓, Books ✓ |
 | [This host's resources](#resources) |  | none (this host), info strip only | – | CPU ✓, Load, Memory ✓, Memory used, Memory free, Memory total, Disk 1 used ✓, …, Uptime, CPU temperature, Received, Sent |
-| [RomM](#romm) |  | basic | – | Platforms ✓, Games ✓, Saves ✓, States ✓, Screenshots, Total size |
+| [RomM](#romm) | romm | basic | – | Platforms ✓, Games ✓, Saves ✓, States ✓, Screenshots, Total size |
 | [ruTorrent](#rutorrent) | rutorrent | basic | – | Active ✓, Download ✓, Upload ✓, Leech, Seed, Downloading |
 | [SABnzbd](#sabnzbd) | sabnzbd | query | – | Rate ✓, Queue ✓, Time left ✓, Queue |
 | [Scrutiny](#scrutiny) | scrutiny |  | – | Passed ✓, Failed ✓, Unknown ✓ |
 | [Seerr / Jellyseerr](#seerr) | seerr, jellyseerr | header | media seerr | Pending ✓, Approved ✓, Completed ✓, Processing, Available, Issues |
-| [slskd](#slskd) |  | header | – | Network ✓, Update, Downloads ✓, Uploads ✓, Files ✓ |
+| [slskd](#slskd) | slskd | header | – | Network ✓, Update, Downloads ✓, Uploads ✓, Files ✓ |
 | [Sonarr](#sonarr) | sonarr | header | media sonarr | Wanted ✓, Queued ✓, Series ✓, Queue |
-| [SparkyFitness](#sparkyfitness) |  | header | – | Eaten ✓, Burned ✓, Remaining ✓, Steps ✓ |
+| [SparkyFitness](#sparkyfitness) | sparky-fitness | header | – | Eaten ✓, Burned ✓, Remaining ✓, Steps ✓ |
 | [Speedtest Tracker](#speedtest) | speedtest-tracker | bearer | – | Download ✓, Upload ✓, Ping (ms) ✓ |
-| [Spoolman](#spoolman) |  |  | – | Spools ✓, Spools |
-| [Sportarr](#sportarr) |  | query | – | Wanted ✓, Queued ✓, Leagues ✓ |
+| [Spoolman](#spoolman) | spoolman |  | – | Spools ✓, Spools |
+| [Sportarr](#sportarr) | sportarr | query | – | Wanted ✓, Queued ✓, Leagues ✓ |
 | [Stash](#stash) | stash | header | – | Scenes ✓, Scenes played, Total plays, Time watched, Scenes size, Scenes duration, Images ✓, Images size, Galleries, Performers, Studios, Movies, Tags, O count |
 | [Stocks (Finnhub)](#stocks) |  | header, internet, info strip | – | Watch list ✓, US market |
 | [Syncthing relay](#strelaysrv) |  |  | – | Sessions ✓, Connections ✓, Relayed ✓, Rate (1 h) ✓ |
-| [Suwayomi](#suwayomi) |  | session | – | Downloaded ✓, Not downloaded ✓, Read ✓, Unread ✓, Downloaded & read, Downloaded & unread, Not downloaded & read, Not downloaded & unread |
-| [SWAG dashboard](#swagdashboard) |  |  | – | Proxied ✓, Auth ✓, Outdated ✓, Banned ✓ |
+| [Suwayomi](#suwayomi) | suwayomi | session | – | Downloaded ✓, Not downloaded ✓, Read ✓, Unread ✓, Downloaded & read, Downloaded & unread, Not downloaded & read, Not downloaded & unread |
+| [SWAG dashboard](#swagdashboard) | swag-dashboard |  | – | Proxied ✓, Auth ✓, Outdated ✓, Banned ✓ |
 | [Syncthing](#syncthing) | syncthing | header | – | Connected ✓, Synced ✓, Errors ✓, Storage ✓ |
 | [Tailscale](#tailscale) |  | bearer, internet | – | Address ✓, Last seen ✓, Key expires ✓, User, Hostname, Name, Os, Version, Created, Authorized, External, Update, Tags |
 | [Tandoor](#tandoor) | tandoor | bearer | – | Users ✓, Recipes ✓, Keywords ✓ |
@@ -173,20 +173,20 @@ the page itself and need no widget.
 | [TrueNAS](#truenas) | truenas | session | source truenas (some values from Rackward, no call) | Load ✓, Uptime ✓, Alerts ✓, Pools |
 | [Tube Archivist](#tubearchivist) | tubearchivist | header | – | Queue ✓, Videos ✓, Channels ✓, Playlists ✓ |
 | [UniFi Network](#unifi) | unifi | session, info strip | source unifi | Uptime ✓, WAN ✓, LAN users ✓, WLAN users ✓, LAN devices, WLAN devices, LAN, WLAN |
-| [UniFi Drive](#unifi_drive) |  | session | – | Total ✓, Used ✓, Free ✓, Status ✓ |
-| [Unmanic](#unmanic) |  |  | – | Active workers ✓, Total workers ✓, Queue length ✓ |
+| [UniFi Drive](#unifi_drive) | unifi | session | – | Total ✓, Used ✓, Free ✓, Status ✓ |
+| [Unmanic](#unmanic) | unmanic |  | – | Active workers ✓, Total workers ✓, Queue length ✓ |
 | [Unraid](#unraid) | unraid | session | source unraid (some values from Rackward, no call) | Status ✓, CPU ✓, Memory ✓, Notifications ✓, Memory free, Memory used, Array used, Array free, Array used %, Pools |
 | [Uptime Kuma](#uptimekuma) | uptime-kuma |  | – | Up ✓, Down ✓, Uptime ✓, Incident ✓ |
 | [UptimeRobot](#uptimerobot) |  | , internet | – | Up ✓, Down ✓, Status, Up for, Last down, Down for |
 | [UrBackup](#urbackup) | urbackup | session | – | OK ✓, Errors ✓, Not recent ✓, Used |
 | [Vikunja](#vikunja) | vikunja | bearer | – | Projects ✓, Due in 7 days ✓, Overdue ✓, In progress ✓, Tasks |
 | [Wallos](#wallos) | wallos | query | – | Active ✓, Renews next ✓, Last month, This month ✓, Next month ✓ |
-| [Watchtower](#watchtower) |  | bearer | – | Scanned ✓, Updated ✓, Failed ✓ |
+| [Watchtower](#watchtower) | watchtower | bearer | – | Scanned ✓, Updated ✓, Failed ✓ |
 | [Weather (WeatherAPI.com)](#weatherapi) |  | , internet, info strip only | – | Temperature ✓, Weather ✓, Humidity, Wind |
 | [wg-easy](#wgeasy) | wg-easy | basic | – | Connected ✓, Enabled ✓, Disabled, Total ✓ |
-| [What's up Docker](#whatsupdocker) |  | basic | – | Watched ✓, Updates ✓ |
-| [xTeVe](#xteve) |  | session | – | All streams ✓, Active streams ✓, XEPG channels ✓ |
-| [Your Spotify](#yourspotify) |  | query | – | Songs ✓, Time ✓, Artists ✓ |
+| [What's up Docker](#whatsupdocker) | whats-up-docker | basic | – | Watched ✓, Updates ✓ |
+| [xTeVe](#xteve) | xteve | session | – | All streams ✓, Active streams ✓, XEPG channels ✓ |
+| [Your Spotify](#yourspotify) | your-spotify | query | – | Songs ✓, Time ✓, Artists ✓ |
 | [Zabbix](#zabbix) | zabbix | session | – | Not classified, Information, Warning ✓, Average ✓, High ✓, Disaster ✓ |
 
 ## AdGuard Home

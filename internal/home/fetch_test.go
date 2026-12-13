@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -121,6 +122,38 @@ func TestReadRefusesOtherSchemes(t *testing.T) {
 	for _, u := range []string{"ftp://10.0.0.1/", "10.0.0.1:80", "javascript:alert(1)"} {
 		if _, _, err := NewHTTPReader(time.Second).Read(context.Background(), u, false); err == nil {
 			t.Errorf("%s: read", u)
+		}
+	}
+}
+
+// A local reader reads a local page, and refuses the internet without connecting (by address or by a name that
+// resolves there).
+func TestLocalReaderStaysLocal(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<title>Home Assistant</title>"))
+	}))
+	defer srv.Close()
+	r := NewLocalReader(time.Second)
+	p, _, err := r.Read(context.Background(), srv.URL, false)
+	if err != nil || p.Title != "Home Assistant" {
+		t.Fatalf("local page: %v %+v", err, p)
+	}
+	for _, u := range []string{"http://203.0.113.7/", "https://198.51.100.9:8443/", "http://[2001:db8::1]/"} {
+		if _, _, err := r.Read(context.Background(), u, false); err == nil || !strings.Contains(err.Error(), "not a local address") {
+			t.Errorf("%s: %v", u, err)
+		}
+	}
+}
+
+func TestLocalAddr(t *testing.T) {
+	for a, want := range map[string]bool{
+		"10.0.0.5": true, "192.168.1.2": true, "172.16.0.1": true, "127.0.0.1": true, "169.254.1.1": true,
+		"100.64.0.1": true, "fd00::1": true, "::1": true, "fe80::1": true, "::ffff:10.0.0.5": true,
+		"203.0.113.7": false, "198.51.100.20": false, "100.128.0.1": false, "2001:db8::1": false,
+	} {
+		if got := LocalAddr(netip.MustParseAddr(a)); got != want {
+			t.Errorf("%s: got %v", a, got)
 		}
 	}
 }

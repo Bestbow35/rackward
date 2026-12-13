@@ -441,3 +441,38 @@ func (d *Def) firstScheme() string {
 	s, _, _ := strings.Cut(d.Scheme, "|")
 	return s
 }
+
+// Credential needs, as Def.Credentials says them.
+const (
+	CredsRequired = "required" // a key, token or password, always
+	CredsOptional = "optional" // only when the app's own login is on
+	CredsNone     = "none"
+)
+
+// Credentials says whether the widget needs a key, token or password to read
+// its app, and what: the secret inputs' labels, a username first when it asks
+// for one. Shown when an app is recognised (decision 0078).
+func (d *Def) Credentials() (string, []string) {
+	var what []string
+	required, secret := false, false
+	for _, in := range d.Inputs {
+		if in.Name == "username" && (d.Auth.Kind == AuthBasic || d.Auth.Kind == AuthSession) {
+			what = append([]string{in.Label}, what...)
+		}
+		if in.Secret {
+			secret = true
+			what = append(what, in.Label)
+			required = required || in.Required
+		}
+	}
+	if d.Auth.Kind != "" && d.Auth.Kind != AuthNone && !d.Auth.Optional {
+		required = true
+	}
+	switch {
+	case required && len(what) > 0:
+		return CredsRequired, what
+	case secret || (d.Auth.Kind != "" && d.Auth.Kind != AuthNone):
+		return CredsOptional, what
+	}
+	return CredsNone, nil
+}

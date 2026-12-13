@@ -307,6 +307,14 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".api_key", x.APIKey)
 		}
 	}
+	for i, x := range c.Collectors.FritzBox {
+		p := fmt.Sprintf("collectors.fritzbox[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".username", x.Username)
+			v.required(p+".password", x.Password)
+		}
+	}
 	for i, x := range c.Collectors.PBS {
 		p := fmt.Sprintf("collectors.pbs[%d]", i)
 		checkHTTP(p, x.Common)

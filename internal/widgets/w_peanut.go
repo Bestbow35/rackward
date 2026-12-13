@@ -19,7 +19,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "peanut", Name: "PeaNUT", Upstream: up("peanut"),
+		Slug: "peanut", Name: "PeaNUT", Apps: []string{"peanut"}, Upstream: up("peanut"),
 		Auth:      Auth{Kind: AuthBasic, Optional: true},
 		Inputs:    []Input{required(Input{Name: "ups", Label: "UPS name", Type: "text", Help: "The UPS's name in NUT (ups.conf), like ups."}), userInput, passInput},
 		Endpoints: []Endpoint{{Name: "device", Path: "/api/v1/devices/{ups}"}},

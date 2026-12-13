@@ -30,7 +30,7 @@ func init() {
 	})
 	lib, rd := []string{"library"}, []string{"reading"}
 	register(&Def{
-		Slug: "bookorbit", Name: "BookOrbit", Upstream: up("bookorbit", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "bookorbit", Name: "BookOrbit", Apps: []string{"bookorbit"}, Upstream: up("bookorbit", "widget.js", "proxy.js", "component.jsx"),
 		Auth: Auth{Kind: AuthSession},
 		Inputs: []Input{{Name: "key", Label: "API key", Type: "password", Secret: true, Help: "Or a username and password."},
 			userInput, passInput},

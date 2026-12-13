@@ -1764,6 +1764,9 @@ export interface WidgetColumn {
 export interface WidgetDef {
   slug: string;
   name: string;
+  /** A key, token or password: always, only when the app's login is on, or none (decision 0078). */
+  credentials: Credentials;
+  credentials_what: string[];
   apps: string[];
   inputs: WidgetInput[];
   url_help?: string;
@@ -1877,6 +1880,42 @@ export interface WidgetTest {
   values?: WidgetValue[];
   defaults?: string[];
 }
+
+/** What a pasted address is (POST /api/home/links/identify). */
+/** A card's app can be read as a source or a media app (decision 0079). */
+export interface SourceOffer {
+  kind: string;
+  label: string;
+  media?: boolean;
+  url: string;
+  /** The source or media app that reads this address already; absent = none yet. */
+  already?: string;
+}
+
+export interface LinkGuess {
+  /** The address to save, with its scheme. */
+  url: string;
+  /** "" = nothing to go by. */
+  name: string;
+  app?: string;
+  app_name?: string;
+  category?: string;
+  title?: string;
+  /** A page answered. */
+  answered: boolean;
+  /** Why nothing answered. */
+  error?: string;
+  icon?: string;
+  icon_dark?: string;
+  /** The widget a recognised app gets, and what it needs. */
+  widget?: { slug: string; name: string; credentials: Credentials; what?: string[]; needs?: string };
+  /** The app can be read as a source or a media app (decision 0079). */
+  source?: SourceOffer;
+  /** A card already on Home at that address: "Add a link" offers to open it. */
+  existing?: { key: string; name: string; hidden?: boolean };
+}
+
+export type Credentials = "required" | "optional" | "none";
 
 export interface IconHit {
   app: string;
@@ -2948,6 +2987,10 @@ export const api = {
   resetTile: (key: string) => call<void>("DELETE", `/api/home/tiles/${encodeURIComponent(key)}`),
   addLink: (t: { name: string; url: string; category: string; pinned: boolean; description?: string; icon?: string }) =>
     call<{ key: string }>("POST", "/api/home/links", t),
+  /** What a pasted address is: its page read on a local address (decision 0077). */
+  identifyLink: (address: string, except?: string) =>
+    call<LinkGuess>("POST", "/api/home/links/identify", except ? { address, except } : { address }),
+  tileSource: (key: string) => call<SourceOffer | null>("GET", `/api/home/tiles/${encodeURIComponent(key)}/source`),
   orderTiles: (keys: string[]) => call<void>("PUT", "/api/home/order", { keys }),
   refreshHome: () => call<void>("POST", "/api/home/refresh", {}),
   watchHome: () => call<void>("PUT", "/api/home/watch", {}),

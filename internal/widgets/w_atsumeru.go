@@ -7,7 +7,7 @@ package widgets
 func init() {
 	from := []string{"info"}
 	register(&Def{
-		Slug: "atsumeru", Name: "Atsumeru", Upstream: up("atsumeru"),
+		Slug: "atsumeru", Name: "Atsumeru", Apps: []string{"atsumeru"}, Upstream: up("atsumeru"),
 		Auth:      Auth{Kind: AuthBasic},
 		Inputs:    []Input{userInput, passInput},
 		Endpoints: []Endpoint{{Name: "info", Path: "/api/server/info"}},

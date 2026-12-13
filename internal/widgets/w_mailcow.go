@@ -19,7 +19,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "mailcow", Name: "mailcow", Upstream: up("mailcow"),
+		Slug: "mailcow", Name: "mailcow", Apps: []string{"mailcow"}, Upstream: up("mailcow"),
 		Auth:      Auth{Kind: AuthHeader, Name: "X-API-Key"},
 		Inputs:    []Input{keyInput("Read-only API key", "System → Configuration → Access → API: the read-only key.")},
 		Endpoints: []Endpoint{{Name: "domains", Path: "/api/v1/get/domain/all"}},

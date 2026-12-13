@@ -7,7 +7,7 @@ package widgets
 func init() {
 	from := []string{"stats"}
 	register(&Def{
-		Slug: "swagdashboard", Name: "SWAG dashboard", Upstream: up("swagdashboard"),
+		Slug: "swagdashboard", Name: "SWAG dashboard", Apps: []string{"swag-dashboard"}, Upstream: up("swagdashboard"),
 		Endpoints: []Endpoint{{Name: "stats", Path: "/?stats=true"}},
 		Fields: []Field{
 			{Key: "proxied", Label: "Proxied", Format: FNumber, Default: true, From: from, Path: "proxied"},

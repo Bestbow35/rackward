@@ -7,7 +7,7 @@ package widgets
 func init() {
 	from := []string{"instance"}
 	register(&Def{
-		Slug: "mastodon", Name: "Mastodon", Upstream: up("mastodon"),
+		Slug: "mastodon", Name: "Mastodon", Apps: []string{"mastodon"}, Upstream: up("mastodon"),
 		Endpoints: []Endpoint{{Name: "instance", Path: "/api/v1/instance"}},
 		Fields: []Field{
 			{Key: "user_count", Label: "Users", Format: FNumber, Default: true, From: from, Path: "stats.user_count"},

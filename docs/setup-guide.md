@@ -21,6 +21,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 5b. [OPNsense](#5b-opnsense)
    - 5c. [pfSense](#5c-pfsense)
    - 5d. [DNS and DHCP servers](#5d-dns-and-dhcp-servers-pi-hole-adguard-home-technitium-kea)
+   - 5e. [FRITZ!Box](#5e-fritzbox)
 6. [TrueNAS](#6-truenas)
    - 6a. [Unraid](#6a-unraid)
    - 6b. [Synology](#6b-synology)
@@ -89,6 +90,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
+| FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
 | Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
@@ -927,6 +929,75 @@ collectors:
       password: ${RACKWARD_KEA_PASSWORD}
 ```
 **In the app:** Sources → **Pi-hole** / **AdGuard Home** / **Technitium DNS** / **Kea DHCP**, **Test**, **Save**.
+
+---
+
+## 5e. FRITZ!Box
+
+> ⚠️ Not yet verified on a live box. Written from FRITZ!'s TR-064 documents (synthetic fixtures).
+
+**Rackward reads** (FRITZ!OS 7.x or 8.x, over **TR-064** on port 49000, or 49443 for https), every cycle, with a
+FRITZ!OS user that has **no rights ticked**:
+the box itself (model, MAC, FRITZ!OS version, from `tr64desc.xml`, which needs no login), every device the box knows
+(`Hosts:1 GetGenericHostEntry`: name, address, MAC, Wi-Fi or cable, online or not, DHCP or static, lease time left),
+the firmware state (`UserInterface:1 GetInfo`: is an update offered, which version) and, when the box shares it over
+UPnP, the internet connection's state and public address (the IGD's `WANIPConnection:1`, no login).
+Online devices go on the map like a router's ARP table; DHCP leases are kept for all of them.
+
+Not read: port forwards, DHCP ranges, Wi-Fi settings. The box shows those only to users with the *FRITZ!Box
+settings* right, which can also change them.
+
+### Create read-only access
+1. *Home Network › Network › Network Settings*: tick **Allow access for applications** (TR-064). For the internet
+   connection's state also tick **Transmit status information over UPnP**. *Apply*.
+2. *System › FRITZ!Box Users › Add User*: `rackward`, a long random password. Under the rights, **untick
+   everything** (internet access, FRITZ!Box settings, voice messages and call list, Smart Home, NAS). *Apply*;
+   the box may ask you to confirm on a phone or with a button.
+
+### Verify
+```sh
+# The description: no login. It names every service and its control URL.
+curl -s http://10.0.0.1:49000/tr64desc.xml | grep -A3 'service:Hosts:1'
+
+# The number of devices, as the rackward user (its control URL from the line above):
+curl -s --anyauth -u "rackward:$RACKWARD_FRITZBOX_PASSWORD" http://10.0.0.1:49000/upnp/control/hosts \
+  -H 'Content-Type: text/xml; charset="utf-8"' \
+  -H 'SOAPACTION: "urn:dslforum-org:service:Hosts:1#GetHostNumberOfEntries"' \
+  -d '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetHostNumberOfEntries xmlns:u="urn:dslforum-org:service:Hosts:1"/></s:Body></s:Envelope>'
+```
+**Read-only proof:** ask for something that needs the settings right, like the box's own details:
+```sh
+curl -s --anyauth -u "rackward:$RACKWARD_FRITZBOX_PASSWORD" http://10.0.0.1:49000/upnp/control/deviceinfo \
+  -H 'Content-Type: text/xml; charset="utf-8"' \
+  -H 'SOAPACTION: "urn:dslforum-org:service:DeviceInfo:1#GetInfo"' \
+  -d '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetInfo xmlns:u="urn:dslforum-org:service:DeviceInfo:1"/></s:Body></s:Envelope>'
+```
+It answers with UPnP error **606** (action not authorized): the user can't even read settings, let alone change
+them. Rackward also sends only the six reads named above (`fritzCalls`); any other action is refused before it
+leaves Rackward.
+
+### Config
+```yaml
+collectors:
+  fritzbox:
+    - name: fritzbox
+      enabled: true
+      url: "http://10.0.0.1"          # TR-064's port 49000 is used by itself
+      username: rackward
+      password: ${RACKWARD_FRITZBOX_PASSWORD}
+```
+With `https://` Rackward uses port 49443 and the box's self-signed certificate: add `insecure: true`.
+
+**In the app:** Sources → **FRITZ!Box** → address, user and password, **Test**, **Save**. A recognised FRITZ!Box card
+on Home offers this form with its address filled in.
+
+### Notes
+- **"refused the login"**: wrong user or password. After a few wrong tries the box answers **503** for a while.
+- Connection refused on port 49000: *Allow access for applications* is off.
+- A **FRITZ!Repeater** or a second box in mesh is its own TR-064 device: add it as a source too for the devices on it.
+- One SOAP request per device the box remembers (up to 1,000), which takes a second or two on a box that has seen many.
+- Firmware updates show on the Updates page as the box reports them; Rackward never starts a check
+  (`X_AVM-DE_CheckUpdate` isn't sent).
 
 ---
 

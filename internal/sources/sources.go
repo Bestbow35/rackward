@@ -156,6 +156,15 @@ var specs = []KindSpec{
 			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true},
 			insecureField,
 		}},
+	{Kind: "fritzbox", Label: "FRITZ!Box",
+		Help: "A FRITZ!Box over TR-064, with a FRITZ!OS user that has no rights ticked (setup guide §5e): its devices and how they connect, DHCP leases, firmware updates and the internet connection. Rackward sends only the read actions that need no rights.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.1",
+				Help: "The box's address. Rackward talks to TR-064 on port 49000 (http) or 49443 (https) unless you give another port."},
+			{Name: "username", Label: "Username", Type: "text", Required: true, Default: "rackward"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
 	{Kind: "pihole", Label: "Pi-hole",
 		Help: "A Pi-hole v6 server over its API (setup guide §5d): local DNS records, upstreams, blocking on/off, DHCP pool, leases and reservations. Its names name your devices; its DNS port is checked.",
 		Fields: []Field{
@@ -489,6 +498,7 @@ func (c *Catalog) configEntries() []struct {
 	add("openwrt", cc.OpenWrt)
 	add("opnsense", cc.OPNsense)
 	add("pfsense", cc.PfSense)
+	add("fritzbox", cc.FritzBox)
 	add("portainer", cc.Portainer)
 	add("pihole", cc.Pihole)
 	add("adguard", cc.AdGuard)

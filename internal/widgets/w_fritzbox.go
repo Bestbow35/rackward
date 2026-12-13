@@ -106,7 +106,7 @@ func init() {
 		return Field{Key: key, Label: label, Format: format, Default: def, From: []string{doc}, Path: path}
 	}
 	register(&Def{
-		Slug: "fritzbox", Name: "FRITZ!Box", Upstream: up("fritzbox", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "fritzbox", Name: "FRITZ!Box", Apps: []string{"fritzbox"}, Upstream: up("fritzbox", "widget.js", "proxy.js", "component.jsx"),
 		URLHelp:   "The FRITZ!Box's address, like http://10.0.0.1: Rackward reads its UPnP port (49000, or 49443 for https).",
 		Adapter:   adapter,
 		AllowBody: allow,

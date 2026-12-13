@@ -7,7 +7,7 @@ package widgets
 func init() {
 	peers, users := []string{"peers"}, []string{"users"}
 	register(&Def{
-		Slug: "netbird", Name: "NetBird", Upstream: up("netbird"),
+		Slug: "netbird", Name: "NetBird", Apps: []string{"netbird"}, Upstream: up("netbird"),
 		Auth:      Auth{Kind: AuthHeader, Name: "Authorization", Prefix: "Token "},
 		Inputs:    []Input{keyInput("Personal access token", "Team → Service users → a user with the User role → Create token.")},
 		Endpoints: []Endpoint{{Name: "peers", Path: "/api/peers"}, {Name: "users", Path: "/api/users"}},

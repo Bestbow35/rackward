@@ -201,6 +201,22 @@ func Build(in Input) []Tile {
 		if u, err := url.Parse(c.URL); err == nil {
 			t.Address = u.Host
 		}
+		// Recognised by its page (read like a service's), else its name or host
+		// name: the app's icon and widgets, like a found card.
+		r, read := in.Reads[c.Key]
+		a := (*App)(nil)
+		if read && r.App != "" {
+			a = AppBySlug(r.App)
+		}
+		if a == nil {
+			a = ByLink(c.Name, c.URL)
+		}
+		if a != nil {
+			t.App, t.AppName = a.Slug, a.Name
+		}
+		if read && r.IconHash != "" {
+			t.IconKey, t.IconHash = c.Key, r.IconHash
+		}
 		tiles = append(tiles, t)
 	}
 	disambiguate(tiles)

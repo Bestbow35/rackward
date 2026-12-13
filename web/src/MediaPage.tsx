@@ -51,11 +51,21 @@ function dur(fromIso?: string, toIso?: string): string {
 
 type Filter = "active" | "stuck" | "all";
 
-export function MediaPage({ open, demo, onLoggedOut }: { open?: string; demo: boolean; onLoggedOut: () => void }) {
+export function MediaPage({ open, add, url, demo, onLoggedOut }: {
+  open?: string;
+  /** Open setup with this app's form, at url (from a Home card; decision 0079). */
+  add?: string;
+  url?: string;
+  demo: boolean;
+  onLoggedOut: () => void;
+}) {
   const [m, setM] = useState<MediaDTO | null>(null);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Filter>("active");
-  const [setup, setSetup] = useState(false);
+  const [setup, setSetup] = useState(!!add);
+  useEffect(() => {
+    if (add) setSetup(true);
+  }, [add]);
   const library = open === "library";
   const [tick, setTick] = useState(0); // the library view reads again
   const load = useCallback(() => {
@@ -118,7 +128,7 @@ export function MediaPage({ open, demo, onLoggedOut }: { open?: string; demo: bo
             {setup ? "Close setup" : "Set up apps"}
           </button>
         </PageHeader>
-        {(setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} onChanged={again} />}
+        {(setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} prefill={add ? { kind: add, url: url ?? "" } : undefined} onChanged={again} />}
         {err && <p className="error">{err}</p>}
         {apps.length > 0 && (
           <span className="seg ml-views" role="group" aria-label="Which view">

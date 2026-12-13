@@ -9,7 +9,7 @@ import "strings"
 func init() {
 	from := []string{"spools"}
 	register(&Def{
-		Slug: "spoolman", Name: "Spoolman", Upstream: up("spoolman"), ListLen: 4,
+		Slug: "spoolman", Name: "Spoolman", Apps: []string{"spoolman"}, Upstream: up("spoolman"), ListLen: 4,
 		Inputs:    []Input{{Name: "spoolIds", Label: "Spool IDs", Type: "text", Help: "Optional: only these spools, like 1, 4, 7."}},
 		Endpoints: []Endpoint{{Name: "spools", Path: "/api/v1/spool"}},
 		Fields: []Field{

@@ -348,6 +348,30 @@ var guides = map[string]kindInfo{
 			},
 			Doc: "§5b OPNsense",
 		}},
+	"fritzbox": {Category: "network",
+		Adds: "A FRITZ!Box: every device it knows (name, address, Wi-Fi or cable, online or not) for the map, DHCP leases, firmware updates on the Updates page, and the internet connection's state (alerts when it's down).",
+		Guide: Guide{
+			Needs: []string{
+				"A FRITZ!Box with FRITZ!OS 7.x or 8.x, and its admin login (to make the user below).",
+				"The Rackward host must reach the box on TCP 49000 (or 49443 for https).",
+			},
+			Steps: []GuideStep{
+				{Text: "Home Network → Network → Network Settings: tick Allow access for applications (that's TR-064), and for the internet connection's state also Transmit status information over UPnP. Apply."},
+				{Text: "System → FRITZ!Box Users → Add User: name rackward, a long random password. Under rights, untick everything: no internet access, no FRITZ!Box settings, no voice messages or call list, no Smart Home, no NAS. Apply (the box may ask you to confirm on a phone or with a button)."},
+				{Text: "In Rackward: the address is http://<box-ip> (Rackward talks to TR-064 on port 49000 by itself), user rackward and the password. For https://<box-ip> Rackward uses port 49443 and the box's self-signed certificate: tick \"Don't verify the TLS certificate\"."},
+				{Text: stepTest},
+			},
+			Check: "The user has no rights, so the box refuses it every setting. Rackward sends only the reads the box allows a user with no rights (the device list and the firmware state) and the UPnP status, never an action that changes something; anything else is refused before it leaves Rackward.",
+			Tips: []string{
+				"\"refused the login\": wrong username or password. After a few wrong tries the box answers 503 for a while: wait a minute.",
+				"\"TR-064 isn't answering\" or connection refused on port 49000: Allow access for applications is off.",
+				"\"wan: turn on … Transmit status information over UPnP\": the internet connection's state is read only with that ticked. The rest works without it.",
+				"Port forwards, DHCP ranges and Wi-Fi settings aren't read: the box shows them only to users with the FRITZ!Box settings right, which can also change them.",
+				"Devices the box hasn't seen for a while are listed by the box but not added to the map; DHCP leases are kept for all.",
+				"A FRITZ!Repeater or a second FRITZ!Box in mesh mode is a device of its own: add it as a source too to read the devices on it.",
+			},
+			Doc: "§5e FRITZ!Box",
+		}},
 	"pfsense": {Category: "network",
 		Adds: "A pfSense firewall: interfaces and VLANs, each gateway's state (alerts when the WAN is down), the ARP table, DHCP leases, port forwards, WireGuard and OpenVPN peers.",
 		Guide: Guide{

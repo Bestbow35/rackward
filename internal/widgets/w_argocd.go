@@ -19,7 +19,7 @@ func init() {
 		return Field{Key: key, Label: label, Format: FNumber, Default: def, From: from, Value: status(status_)}
 	}
 	register(&Def{
-		Slug: "argocd", Name: "Argo CD", Upstream: up("argocd"),
+		Slug: "argocd", Name: "Argo CD", Apps: []string{"argo-cd"}, Upstream: up("argocd"),
 		Auth:      Auth{Kind: AuthBearer},
 		Inputs:    []Input{keyInput("API token", "A token of a read-only account (User Info → Generate New, or argocd account generate-token).")},
 		Endpoints: []Endpoint{{Name: "apps", Path: "/api/v1/applications"}},

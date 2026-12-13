@@ -129,3 +129,27 @@ func TestLoopReadsWhatIsDue(t *testing.T) {
 		t.Errorf("refresh read %d, want 2", rd.count()-before)
 	}
 }
+
+// Links added by hand are read with the link reader, never the services' one.
+func TestLoopReadsLinks(t *testing.T) {
+	ctx := context.Background()
+	st := &fakeStore{idents: map[string]store.WebIdent{}}
+	svc, lnk := &fakeReader{}, &fakeReader{}
+	l := &Loop{Store: st, Reader: svc, LinkReader: lnk,
+		Links: func(context.Context) ([]LinkRef, error) {
+			return []LinkRef{{Key: "link:1", URL: "http://10.0.0.20:8123"}, {Key: "link:2", URL: "ftp://10.0.0.21/"}}, nil
+		}}
+	if _, err := l.Round(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	if svc.count() != 0 || lnk.count() != 1 || st.idents["link:1"].App != "grafana" {
+		t.Errorf("service reads %d, link reads %d, read %+v", svc.count(), lnk.count(), st.idents["link:1"])
+	}
+	l.LinkReader = nil // no link reader: links aren't read, and their reads go
+	if _, err := l.Round(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if svc.count() != 0 || lnk.count() != 1 {
+		t.Errorf("read without a link reader: %d %d", svc.count(), lnk.count())
+	}
+}

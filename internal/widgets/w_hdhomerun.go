@@ -27,7 +27,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "hdhomerun", Name: "HDHomeRun", Upstream: up("hdhomerun"),
+		Slug: "hdhomerun", Name: "HDHomeRun", Apps: []string{"hdhomerun"}, Upstream: up("hdhomerun"),
 		Inputs: []Input{{Name: "tuner", Label: "Tuner", Type: "number", Default: "0", Help: "Which tuner the tuner fields show (0 = the first)."}},
 		Endpoints: []Endpoint{
 			{Name: "lineup", Path: "/lineup.json"},

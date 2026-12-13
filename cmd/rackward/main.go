@@ -311,7 +311,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		homeLoop = newHomeLoop(cfg, st, log)
 		homeLoop.Sources = homeSet.Sources
 		if lab != nil {
-			homeLoop.Reader = lab
+			homeLoop.Reader, homeLoop.LinkReader = lab, lab
 		}
 		homeLoop.Changed = func() {
 			broker.PublishHome()
@@ -319,7 +319,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 				seedWidgets()
 			}
 		}
-		homeSet.Refresh = homeLoop.Refresh
+		homeSet.Refresh, homeSet.Trigger, homeSet.LinkReader = homeLoop.Refresh, homeLoop.Trigger, homeLoop.LinkReader
 	}
 	checkLoop.Publish = sched.Publish
 	checkLoop.Done = func(r *scheduler.Round) {

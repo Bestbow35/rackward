@@ -30,7 +30,7 @@ func init() {
 		return docs, nil
 	})
 	register(&Def{
-		Slug: "medusa", Name: "Medusa", Upstream: up("medusa"),
+		Slug: "medusa", Name: "Medusa", Apps: []string{"medusa"}, Upstream: up("medusa"),
 		Auth:    Auth{Kind: AuthSession},
 		Inputs:  []Input{keyInput("API key", "Settings → General → Interface → API key.")},
 		Adapter: adapter,

@@ -1,6 +1,8 @@
 package home
 
 import (
+	"net"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -276,11 +278,71 @@ var Apps = []App{
 	{Slug: "crafty", Name: "Crafty Controller", Category: CatGames, Titles: []string{"Crafty Controller", "Crafty"}},
 	{Slug: "pterodactyl", Name: "Pterodactyl", Category: CatGames, Titles: []string{"Pterodactyl"}},
 	{Slug: "pelican", Name: "Pelican Panel", Category: CatGames, Titles: []string{"Pelican"}},
+
+	// Apps a Home widget reads, recognised from decision 0078. Titles as each project's own page sets them
+	// (checked in its source); an app with only an API (Watchtower, Gluetun) is mostly known by its guest's name.
+	{Slug: "arcane", Name: "Arcane", Category: CatInfra, Titles: []string{"Arcane"}},
+	{Slug: "dockhand", Name: "Dockhand", Category: CatInfra, Titles: []string{"Dockhand"}},
+	{Slug: "whats-up-docker", Name: "What's up Docker", Category: CatInfra, Titles: []string{"What's up Docker", "WUD"}, Names: []string{"wud", "whatsupdocker"}},
+	{Slug: "watchtower", Name: "Watchtower", Category: CatInfra, Titles: []string{"Watchtower"}},
+	{Slug: "peanut", Name: "PeaNUT", Category: CatInfra, Titles: []string{"PeaNUT"}},
+	{Slug: "pulse", Name: "Pulse", Category: CatMonitoring, Titles: []string{"Pulse"}},
+	{Slug: "argo-cd", Name: "Argo CD", Category: CatDev, Titles: []string{"Argo CD"}, Names: []string{"argocd", "argo"}},
+	{Slug: "fritzbox", Name: "FRITZ!Box", Category: CatNetwork, Titles: []string{"FRITZ!Box"}, Names: []string{"fritz", "fritzbox"}},
+	{Slug: "gluetun", Name: "Gluetun", Category: CatNetwork, Titles: []string{"Gluetun"}},
+	{Slug: "netbird", Name: "NetBird", Category: CatNetwork, Titles: []string{"NetBird"}},
+	{Slug: "pangolin", Name: "Pangolin", Category: CatNetwork, Titles: []string{"Pangolin"}},
+	{Slug: "netalertx", Name: "NetAlertX", Category: CatNetwork, Titles: []string{"NetAlertX", "NetAlert X"}, Names: []string{"netalert"}},
+	{Slug: "swag-dashboard", Name: "SWAG dashboard", Category: CatNetwork, Titles: []string{"SWAG Dashboard"}, Names: []string{"swag"}},
+	{Slug: "develancacheui", Name: "DeveLanCacheUI", Category: CatNetwork, Titles: []string{"DeveLanCacheUI", "DeveLanCacheUI_Frontend"}},
+	{Slug: "channels-dvr", Name: "Channels DVR", Category: CatMedia, Titles: []string{"Channels DVR"}, Names: []string{"channels", "channelsdvr"}},
+	{Slug: "hdhomerun", Name: "HDHomeRun", Category: CatMedia, Titles: []string{"HDHomeRun"}},
+	{Slug: "dispatcharr", Name: "Dispatcharr", Category: CatMedia, Titles: []string{"Dispatcharr"}},
+	{Slug: "xteve", Name: "xTeVe", Category: CatMedia, Titles: []string{"xTeVe"}},
+	{Slug: "unmanic", Name: "Unmanic", Category: CatMedia, Titles: []string{"Unmanic"}},
+	{Slug: "your-spotify", Name: "Your Spotify", Category: CatMedia, Titles: []string{"Your Spotify"}, Names: []string{"yourspotify", "your_spotify"}},
+	{Slug: "booklore", Name: "BookLore", Category: CatMedia, Titles: []string{"BookLore"}},
+	{Slug: "bookorbit", Name: "BookOrbit", Category: CatMedia, Titles: []string{"BookOrbit"}},
+	{Slug: "atsumeru", Name: "Atsumeru", Category: CatMedia, Titles: []string{"Atsumeru"}},
+	{Slug: "suwayomi", Name: "Suwayomi", Category: CatMedia, Titles: []string{"Suwayomi"}, Names: []string{"tachidesk"}},
+	{Slug: "medusa", Name: "Medusa", Category: CatDownloads, Titles: []string{"Medusa"}},
+	{Slug: "pyload", Name: "pyLoad", Category: CatDownloads, Titles: []string{"pyLoad"}},
+	{Slug: "qui", Name: "qui", Category: CatDownloads, Titles: []string{"qui"}},
+	{Slug: "slskd", Name: "slskd", Category: CatDownloads, Titles: []string{"slskd"}},
+	{Slug: "sportarr", Name: "Sportarr", Category: CatDownloads, Titles: []string{"Sportarr"}},
+	{Slug: "ghostfolio", Name: "Ghostfolio", Category: CatProductivity, Titles: []string{"Ghostfolio"}},
+	{Slug: "lubelogger", Name: "LubeLogger", Category: CatProductivity, Titles: []string{"LubeLogger"}, Names: []string{"lubelog"}},
+	{Slug: "mailcow", Name: "mailcow", Category: CatProductivity, Titles: []string{"mailcow UI", "mailcow"}},
+	{Slug: "sparky-fitness", Name: "SparkyFitness", Category: CatProductivity, Titles: []string{"SparkyFitness"}, Names: []string{"sparkyfitness"}},
+	{Slug: "mastodon", Name: "Mastodon", Category: CatOther, Titles: []string{"Mastodon"}, Body: []string{"id='mastodon'", `id="mastodon"`}},
+	{Slug: "opendtu", Name: "OpenDTU", Category: CatHome, Titles: []string{"OpenDTU"}},
+	{Slug: "spoolman", Name: "Spoolman", Category: CatHome, Titles: []string{"Spoolman"}},
+	{Slug: "plant-it", Name: "Plant-it", Category: CatHome, Titles: []string{"Plant-it", "plant_it"}, Names: []string{"plantit"}},
+	{Slug: "romm", Name: "RomM", Category: CatGames, Titles: []string{"RomM"}},
 }
 
 // SourceApps maps a source kind to the app its web UI is.
 var SourceApps = map[string]string{
 	"proxmox": "proxmox", "truenas": "truenas", "unifi": "unifi", "mikrotik": "routeros", "swos": "swos",
+}
+
+// AppSources maps an app to the source kind that reads it at the address its
+// web UI answers on, for a card's "Read it as a source" (decision 0079). Apps
+// read at another address (ESXi over SNMP, Caddy's admin API) are left out.
+var AppSources = map[string]string{
+	"proxmox": "proxmox", "proxmox-backup": "pbs", "truenas": "truenas", "unraid": "unraid", "synology": "synology",
+	"portainer": "portainer", "idrac": "redfish", "ilo": "redfish",
+	"pihole": "pihole", "adguard": "adguard", "technitium": "technitium",
+	"nginx-proxy-manager": "npm", "traefik": "traefik",
+	"opnsense": "opnsense", "pfsense": "pfsense", "openwrt": "openwrt", "unifi": "unifi", "routeros": "mikrotik", "swos": "swos",
+	"fritzbox": "fritzbox", // decision 0080
+}
+
+// AppMedia maps an app to the media app kind that reads it (decision 0079).
+var AppMedia = map[string]string{
+	"seerr": "seerr", "overseerr": "seerr", "jellyseerr": "seerr",
+	"sonarr": "sonarr", "radarr": "radarr", "prowlarr": "prowlarr", "qbittorrent": "qbittorrent",
+	"flaresolverr": "flaresolverr", "byparr": "flaresolverr", "fileflows": "fileflows", "plex": "plex",
 }
 
 var (
@@ -380,6 +442,29 @@ func realmOf(h string) string {
 		v = v[:j]
 	}
 	return v
+}
+
+// ByLink names the app a link added by hand opens, nil if none: its name read
+// like a page title ("My Home Assistant"), or as a whole short name ("HA",
+// "hass"); else its address's host name ("homeassistant.lan", "ha.example.com").
+// An address alone (an IP) names nothing.
+func ByLink(name, rawURL string) *App {
+	if a := Identify(Page{Title: name}); a != nil {
+		return a
+	}
+	if a := byName[strings.ToLower(strings.TrimSpace(name))]; a != nil {
+		return a
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil
+	}
+	host := u.Hostname()
+	if host == "" || net.ParseIP(host) != nil {
+		return nil
+	}
+	label, _, _ := strings.Cut(host, ".")
+	return ByGuestName(label)
 }
 
 // ByGuestName returns the app a guest's name means ("sonarr", "sonarr-4k",

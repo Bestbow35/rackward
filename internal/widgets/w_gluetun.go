@@ -7,7 +7,7 @@ package widgets
 func init() {
 	ip := []string{"ip"}
 	register(&Def{
-		Slug: "gluetun", Name: "Gluetun", Upstream: up("gluetun"),
+		Slug: "gluetun", Name: "Gluetun", Apps: []string{"gluetun"}, Upstream: up("gluetun"),
 		Auth: Auth{Kind: AuthHeader, Name: "X-API-Key", Optional: true},
 		Inputs: []Input{{Name: "key", Label: "API key", Type: "password", Secret: true,
 			Help: "Only if Gluetun's control server asks for one (HTTP_CONTROL_SERVER_AUTH_CONFIG_FILEPATH)."},

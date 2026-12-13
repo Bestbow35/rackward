@@ -73,7 +73,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "dockhand", Name: "Dockhand", Upstream: up("dockhand", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "dockhand", Name: "Dockhand", Apps: []string{"dockhand"}, Upstream: up("dockhand", "widget.js", "proxy.js", "component.jsx"),
 		Auth: Auth{Kind: AuthSession},
 		Inputs: []Input{{Name: "key", Label: "API token", Type: "password", Secret: true, Help: "Or a username and password."},
 			userInput, passInput, {Name: "environment", Label: "Environment", Type: "text", Help: "Optional: one environment's name or ID."}},

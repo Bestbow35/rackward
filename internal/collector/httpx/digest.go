@@ -15,7 +15,8 @@ import (
 
 // digestTransport implements HTTP digest auth (RFC 7616, qop=auth, MD5 or
 // SHA-256). It answers a 401 challenge once, then pre-authorises later
-// requests with the cached challenge. Only bodiless requests are retried.
+// requests with the cached challenge. A request with a body is retried only
+// when its body can be read again (GetBody).
 type digestTransport struct {
 	next  http.RoundTripper
 	creds Credentials
@@ -50,8 +51,17 @@ func (t *digestTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func (t *digestTransport) retry(r *http.Request, resp *http.Response) (*http.Response, error) {
 	ch, ok := parseChallenge(resp.Header.Get("WWW-Authenticate"))
-	if !ok || (r.Body != nil && r.Body != http.NoBody) {
+	hasBody := r.Body != nil && r.Body != http.NoBody
+	if !ok || (hasBody && r.GetBody == nil) {
 		return resp, nil
+	}
+	if hasBody { // a body that can be read again (a SOAP POST, decision 0080)
+		b, err := r.GetBody()
+		if err != nil {
+			return resp, nil
+		}
+		r = r.Clone(r.Context())
+		r.Body = b
 	}
 	_, _ = io.Copy(io.Discard, resp.Body)
 	_ = resp.Body.Close()

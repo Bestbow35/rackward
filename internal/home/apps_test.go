@@ -112,15 +112,43 @@ func TestAppsAreWellFormed(t *testing.T) {
 			t.Errorf("source kind %s maps to unknown app %s", kind, s)
 		}
 	}
+	for _, m := range []map[string]string{AppSources, AppMedia} { // decision 0079
+		for app := range m {
+			if AppBySlug(app) == nil {
+				t.Errorf("unknown app %s read as a source or media app", app)
+			}
+		}
+	}
 }
 
 func TestByGuestName(t *testing.T) {
 	for name, want := range map[string]string{
 		"sonarr": "sonarr", "Sonarr-4K": "sonarr", "lxc-grafana": "grafana", "actualbudget": "actual",
 		"immich": "immich", "media-01": "", "shop-site": "", "pve": "proxmox",
+		"wud": "whats-up-docker", "watchtower": "watchtower", "gluetun": "gluetun", "argocd": "argo-cd", // decision 0078
 	} {
 		if got := slug(ByGuestName(name)); got != want {
 			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A link added by hand is recognised by its name, else its host name; never by an address alone.
+func TestByLink(t *testing.T) {
+	for _, c := range []struct{ name, url, want string }{
+		{"Home Assistant", "http://10.0.0.20:8123", "home-assistant"},
+		{"My Home Assistant", "http://10.0.0.20:8123", "home-assistant"},
+		{"HA", "http://10.0.0.20:8123", "home-assistant"},
+		{"House", "http://homeassistant.lan:8123", "home-assistant"},
+		{"House", "https://ha.example.com", "home-assistant"},
+		{"Shows", "http://sonarr-4k.lan", "sonarr"},
+		{"House", "http://10.0.0.20:8123", ""},
+		{"HA Proxy", "http://10.0.0.21", ""},
+		{"Router admin", "https://10.0.0.1", ""},
+		{"", "::bad", ""},
+	} {
+		if got := slug(ByLink(c.name, c.url)); got != c.want {
+			t.Errorf("%q %q: got %q, want %q", c.name, c.url, got, c.want)
 		}
 	}
 }

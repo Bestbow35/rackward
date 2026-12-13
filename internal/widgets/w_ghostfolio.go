@@ -19,7 +19,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "ghostfolio", Name: "Ghostfolio", Upstream: up("ghostfolio"),
+		Slug: "ghostfolio", Name: "Ghostfolio", Apps: []string{"ghostfolio"}, Upstream: up("ghostfolio"),
 		Auth:   Auth{Kind: AuthBearer},
 		Inputs: []Input{keyInput("Auth token", "The bearer token Ghostfolio's API takes (POST /api/v1/auth/anonymous with your security token).")},
 		Endpoints: []Endpoint{{Name: "today", Path: "/api/v2/portfolio/performance?range=1d"},

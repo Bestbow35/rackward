@@ -39,7 +39,7 @@ func init() {
 		return docs, nil
 	})
 	register(&Def{
-		Slug: "yourspotify", Name: "Your Spotify", Upstream: up("yourspotify"),
+		Slug: "yourspotify", Name: "Your Spotify", Apps: []string{"your-spotify"}, Upstream: up("yourspotify"),
 		Auth: Auth{Kind: AuthQuery, Name: "token"},
 		Inputs: []Input{keyInput("Public token", "Settings → Account → Public token."),
 			{Name: "period", Label: "Period", Type: "select", Options: []string{"day", "week", "month", "year", "all"}, Default: "week"}},

@@ -32,6 +32,19 @@
   "type": "svg"
  },
  {
+  "app": "arcane",
+  "name": "arcane",
+  "type": "svg"
+ },
+ {
+  "app": "argo-cd",
+  "name": "argo-cd",
+  "aliases": [
+   "GitOps Tool"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "audiobookshelf",
   "name": "audiobookshelf",
   "type": "svg"
@@ -82,6 +95,16 @@
   "type": "svg"
  },
  {
+  "app": "booklore",
+  "name": "booklore",
+  "type": "svg"
+ },
+ {
+  "app": "bookorbit",
+  "name": "bookorbit",
+  "type": "png"
+ },
+ {
   "app": "bookstack",
   "name": "bookstack",
   "type": "svg"
@@ -104,6 +127,15 @@
  {
   "app": "changedetection",
   "name": "changedetection",
+  "type": "svg"
+ },
+ {
+  "app": "channels-dvr",
+  "name": "channels-dvr",
+  "aliases": [
+   "digital-video-recorder",
+   "tv-recording"
+  ],
   "type": "svg"
  },
  {
@@ -164,9 +196,24 @@
   "type": "svg"
  },
  {
+  "app": "develancacheui",
+  "name": "develancacheui",
+  "type": "png"
+ },
+ {
+  "app": "dispatcharr",
+  "name": "dispatcharr",
+  "type": "svg"
+ },
+ {
   "app": "dockge",
   "name": "dockge",
   "type": "svg"
+ },
+ {
+  "app": "dockhand",
+  "name": "dockhand",
+  "type": "png"
  },
  {
   "app": "docmost",
@@ -284,6 +331,12 @@
   "on_dark": true
  },
  {
+  "app": "fritzbox",
+  "name": "fritzbox",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "gatus",
   "name": "gatus",
   "aliases": [
@@ -296,6 +349,11 @@
   "name": "ghost",
   "type": "png",
   "on_dark": true
+ },
+ {
+  "app": "ghostfolio",
+  "name": "ghostfolio",
+  "type": "svg"
  },
  {
   "app": "gitea",
@@ -321,6 +379,11 @@
   "name": "glances",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "gluetun",
+  "name": "gluetun",
+  "type": "svg"
  },
  {
   "app": "go2rtc",
@@ -364,6 +427,12 @@
   "app": "harbor",
   "name": "harbor",
   "type": "svg"
+ },
+ {
+  "app": "hdhomerun",
+  "name": "hdhomerun",
+  "type": "svg",
+  "on_dark": true
  },
  {
   "app": "headscale",
@@ -578,6 +647,16 @@
   "type": "png"
  },
  {
+  "app": "lubelogger",
+  "name": "lubelogger",
+  "type": "png"
+ },
+ {
+  "app": "mailcow",
+  "name": "mailcow",
+  "type": "svg"
+ },
+ {
   "app": "mainsail",
   "name": "mainsail",
   "type": "svg"
@@ -588,12 +667,23 @@
   "type": "svg"
  },
  {
+  "app": "mastodon",
+  "name": "mastodon",
+  "type": "svg"
+ },
+ {
   "app": "mealie",
   "name": "mealie",
   "aliases": [
    "Recipe Manager"
   ],
   "type": "svg"
+ },
+ {
+  "app": "medusa",
+  "name": "medusa",
+  "type": "svg",
+  "on_dark": true
  },
  {
   "app": "memos",
@@ -657,6 +747,21 @@
  {
   "app": "navidrome",
   "name": "navidrome",
+  "type": "svg"
+ },
+ {
+  "app": "netalertx",
+  "name": "netalertx",
+  "aliases": [
+   "alerting-system",
+   "network-monitor"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "netbird",
+  "name": "netbird",
   "type": "svg"
  },
  {
@@ -837,6 +942,15 @@
   "type": "png"
  },
  {
+  "app": "pangolin",
+  "name": "pangolin",
+  "aliases": [
+   "pangolin",
+   "pangolin-newt"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "paperless",
   "name": "paperless",
   "type": "svg",
@@ -846,6 +960,12 @@
   "app": "passbolt",
   "name": "passbolt",
   "type": "svg"
+ },
+ {
+  "app": "peanut",
+  "name": "peanut",
+  "type": "svg",
+  "on_dark": true
  },
  {
   "app": "pelican",
@@ -913,6 +1033,11 @@
   "on_dark": true
  },
  {
+  "app": "plant-it",
+  "name": "plant-it",
+  "type": "png"
+ },
+ {
   "app": "plex",
   "name": "plex",
   "type": "svg",
@@ -965,6 +1090,16 @@
   "type": "svg"
  },
  {
+  "app": "pulse",
+  "name": "pulse",
+  "type": "svg"
+ },
+ {
+  "app": "pyload",
+  "name": "pyload",
+  "type": "svg"
+ },
+ {
   "app": "qbittorrent",
   "name": "qbittorrent",
   "aliases": [
@@ -975,6 +1110,11 @@
  {
   "app": "qnap",
   "name": "qnap",
+  "type": "svg"
+ },
+ {
+  "app": "qui",
+  "name": "qui",
   "type": "svg"
  },
  {
@@ -990,6 +1130,11 @@
  {
   "app": "readarr",
   "name": "readarr",
+  "type": "svg"
+ },
+ {
+  "app": "romm",
+  "name": "romm",
   "type": "svg"
  },
  {
@@ -1058,6 +1203,11 @@
   "type": "png"
  },
  {
+  "app": "slskd",
+  "name": "slskd",
+  "type": "svg"
+ },
+ {
   "app": "smokeping",
   "name": "smokeping",
   "aliases": [
@@ -1073,9 +1223,31 @@
   "on_dark": true
  },
  {
+  "app": "sparky-fitness",
+  "name": "sparky-fitness",
+  "type": "png"
+ },
+ {
   "app": "speedtest-tracker",
   "name": "speedtest-tracker",
   "type": "png"
+ },
+ {
+  "app": "spoolman",
+  "name": "spoolman",
+  "aliases": [
+   "cups-alternative",
+   "printer-server"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "sportarr",
+  "name": "sportarr",
+  "aliases": [
+   "sportarr"
+  ],
+  "type": "svg"
  },
  {
   "app": "stash",
@@ -1089,6 +1261,12 @@
   "app": "stirling-pdf",
   "name": "stirling-pdf",
   "type": "svg"
+ },
+ {
+  "app": "suwayomi",
+  "name": "suwayomi",
+  "type": "svg",
+  "on_dark": true
  },
  {
   "app": "swos",
@@ -1191,6 +1369,11 @@
   "on_dark": true
  },
  {
+  "app": "unmanic",
+  "name": "unmanic",
+  "type": "png"
+ },
+ {
   "app": "unraid",
   "name": "unraid",
   "type": "svg"
@@ -1240,6 +1423,14 @@
   "type": "png"
  },
  {
+  "app": "watchtower",
+  "name": "watchtower",
+  "aliases": [
+   "Container Updater"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "wazuh",
   "name": "wazuh",
   "type": "svg"
@@ -1254,6 +1445,14 @@
   "name": "wireguard",
   "aliases": [
    "WireGuard"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "whats-up-docker",
+  "name": "whats-up-docker",
+  "aliases": [
+   "WUD"
   ],
   "type": "svg"
  },
@@ -1292,6 +1491,19 @@
  {
   "app": "xen-orchestra",
   "name": "xen-orchestra",
+  "type": "svg"
+ },
+ {
+  "app": "xteve",
+  "name": "xteve",
+  "aliases": [
+   "IPTV Proxy"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "your-spotify",
+  "name": "your-spotify",
   "type": "svg"
  },
  {

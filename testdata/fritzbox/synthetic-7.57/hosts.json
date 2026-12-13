@@ -1,0 +1,46 @@
+[
+  {
+    "mac": "02:00:00:fb:10:01",
+    "ip": "10.0.0.20",
+    "source": "DHCP",
+    "lease_left": 3600,
+    "interface": "Ethernet",
+    "active": true,
+    "hostname": "desktop-01"
+  },
+  {
+    "mac": "02:00:00:fb:10:02",
+    "ip": "10.0.0.21",
+    "source": "DHCP",
+    "lease_left": 1800,
+    "interface": "802.11",
+    "active": true,
+    "hostname": "phone-01"
+  },
+  {
+    "mac": "02:00:00:fb:10:03",
+    "ip": "10.0.0.5",
+    "source": "Static",
+    "interface": "Ethernet",
+    "active": true,
+    "hostname": "nas-01"
+  },
+  {
+    "mac": "02:00:00:fb:10:04",
+    "ip": "10.0.0.22",
+    "source": "DHCP",
+    "lease_left": 600,
+    "interface": "802.11",
+    "active": false,
+    "hostname": "tablet-01"
+  },
+  {
+    "mac": "02:00:00:fb:10:05",
+    "ip": "10.0.0.23",
+    "source": "DHCP",
+    "lease_left": 7200,
+    "interface": "HomePlug",
+    "active": true,
+    "hostname": "tv-01"
+  }
+]

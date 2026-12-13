@@ -34,6 +34,16 @@ Read-only:
   An endpoint may list fallback paths (other releases, other DHCP servers), tried on 404/400. A 403 names the
   privilege to add.
 
+**FRITZ!Box** (decision 0080): TR-064 SOAP over HTTP digest, port 49000 (49443 for https; another port in the URL is
+kept). `tr64desc.xml` (no login) gives the model, the MAC (the UDN's last 12 digits) and every service's control URL.
+`fritzCalls` lists the only actions sent, all of them reads a FRITZ!OS user with **no rights** may call (First Steps
+§6.1): `Hosts:1` `GetHostNumberOfEntries` + `GetGenericHostEntry` per index (one call per host, up to 1,000),
+`UserInterface:1` `GetInfo` + `X_AVM-DE_GetInfo` (never `X_AVM-DE_CheckUpdate`), and the IGD's
+`WANIPConnection:1` `GetStatusInfo` + `GetExternalIPAddress` (no login; a missing part when UPnP status is off).
+Online hosts are the ARP-like neighbours, DHCP hosts the leases; the box's update offer is `Snapshot.Updates`
+(`info.Updates`). The digest transport replays a SOAP body (GetBody). Raw files are JSON written by Fetch
+(`wire_fritzbox.go`). Fixture: `testdata/fritzbox/synthetic-7.57/` (synthetic, from FRITZ!'s TR-064 documents).
+
 Raw files: one JSON per endpoint, plus `_host.txt` (the router's address from its URL), `_at.txt` (read time:
 relative lease / handshake times are made absolute with it) and `_missing.txt`. Parse is pure over those.
 

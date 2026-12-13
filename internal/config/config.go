@@ -270,6 +270,8 @@ type Collectors struct {
 	OpenWrt  []OpenWrt  `yaml:"openwrt"`
 	OPNsense []OPNsense `yaml:"opnsense"`
 	PfSense  []PfSense  `yaml:"pfsense"`
+	// FritzBox is a FRITZ!Box over TR-064 (decision 0080).
+	FritzBox []FritzBox `yaml:"fritzbox"`
 	// Backups (M18, decision 0033).
 	PBS          []PBS          `yaml:"pbs"`
 	BackupStatus []BackupStatus `yaml:"backup_status"`
@@ -334,6 +336,15 @@ type OPNsense struct {
 	Common    `yaml:",inline"`
 	APIKey    string `yaml:"api_key"`
 	APISecret string `yaml:"api_secret"`
+}
+
+// FritzBox is a FRITZ!Box read over TR-064 with a FRITZ!OS user that has no
+// rights ticked (setup guide §5e): its devices, DHCP leases, firmware updates
+// and the WAN state (decision 0080).
+type FritzBox struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
 }
 
 // PfSense is a pfSense firewall read over the REST API package (v2) with the

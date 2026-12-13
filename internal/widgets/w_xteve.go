@@ -39,7 +39,7 @@ func init() {
 	}
 	from := []string{"status"}
 	register(&Def{
-		Slug: "xteve", Name: "xTeVe", Upstream: up("xteve", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "xteve", Name: "xTeVe", Apps: []string{"xteve"}, Upstream: up("xteve", "widget.js", "proxy.js", "component.jsx"),
 		Auth:     Auth{Kind: AuthSession},
 		Inputs:   []Input{userInput, passInput},
 		Adapter:  adapter,

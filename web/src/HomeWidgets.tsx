@@ -4,6 +4,7 @@
 // /api/home/widgets, never with a secret's value.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  type Credentials,
   api,
   HttpError,
   type CustomField,
@@ -1304,6 +1305,14 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   );
 }
 
+/** What a widget needs to read its app, in a sentence (decision 0078). */
+export function credentialsNote(app: string, c: { credentials: Credentials; what?: string[]; needs?: string }): string {
+  const what = (c.what ?? []).join(", ").replace(/, ([^,]*)$/, " and $1").toLowerCase();
+  if (c.credentials === "none") return `Its widget needs no key or password.`;
+  if (c.credentials === "optional") return `Its widget needs ${what || "a login"} only if ${app}'s own login is turned on.`;
+  return c.needs ? `Its widget needs credentials: ${c.needs}` : `Its widget needs ${what || "credentials"}.`;
+}
+
 /** A card's widgets in its editor: each opens to edit; Add widget. */
 export function CardWidgets({ t, defs, configs, onChanged, onPreview }: {
   t: HomeTile;
@@ -1334,7 +1343,11 @@ export function CardWidgets({ t, defs, configs, onChanged, onPreview }: {
       {mine.length === 0 && open !== "new" && (
         <p className="muted small">
           {first
-            ? `A widget puts live numbers from ${t.app_name || t.name} on the card.`
+            ? `A widget puts live numbers from ${t.app_name || t.name} on the card. ${credentialsNote(t.app_name || t.name, {
+                credentials: first.credentials,
+                what: first.credentials_what,
+                needs: first.guide.needs,
+              })}`
             : "A widget puts live numbers on the card: pick the kind of app it reads."}
         </p>
       )}

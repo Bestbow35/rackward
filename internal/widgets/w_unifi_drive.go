@@ -57,7 +57,7 @@ func init() {
 		}
 	}
 	register(&Def{
-		Slug: "unifi_drive", Name: "UniFi Drive", Upstream: up("unifi_drive", "widget.js", "proxy.js", "component.jsx") +
+		Slug: "unifi_drive", Name: "UniFi Drive", Apps: []string{"unifi"}, Upstream: up("unifi_drive", "widget.js", "proxy.js", "component.jsx") +
 			"; src/utils/proxy/handlers/unifi.js",
 		Auth:       Auth{Kind: AuthSession},
 		Inputs:     []Input{required(userInput), required(passInput)},

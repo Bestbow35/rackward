@@ -47,7 +47,13 @@ interface Draft {
   secrets: Record<string, string>;
 }
 
-export function SourcesPage({ add, demo, onLoggedOut }: { add?: string; demo: boolean; onLoggedOut: () => void }) {
+export function SourcesPage({ add, url, demo, onLoggedOut }: {
+  add?: string;
+  /** The address to fill in add's form: a Home card's (decision 0079). */
+  url?: string;
+  demo: boolean;
+  onLoggedOut: () => void;
+}) {
   const [list, setList] = useState<SourceInfo[] | null>(null);
   const [kinds, setKinds] = useState<SourceKind[]>([]);
   const [cats, setCats] = useState<SourceCategory[]>([]);
@@ -67,9 +73,10 @@ export function SourcesPage({ add, demo, onLoggedOut }: { add?: string; demo: bo
   const stream = useStream({ onEvents: () => undefined, onCycle: load, onError: () => undefined });
 
   const kindOf = (k: string) => kinds.find((x) => x.kind === k);
-  const blank = (k: SourceKind, taken: string[]): Draft => {
+  const blank = (k: SourceKind, taken: string[], at?: string): Draft => {
     const fields: Record<string, string | boolean> = {};
     for (const f of k.fields) if (!f.secret && f.default !== undefined) fields[f.name] = f.default;
+    if (at && k.fields.some((f) => f.name === "url")) fields.url = at;
     let name = k.kind;
     for (let n = 2; taken.includes(name.toLowerCase()); n++) name = `${k.kind}-${n}`;
     return { name, kind: k.kind, fields, secrets: {} };
@@ -82,7 +89,7 @@ export function SourcesPage({ add, demo, onLoggedOut }: { add?: string; demo: bo
   const addCat = add && !addKind ? add : undefined;
   useEffect(() => {
     if (addKind && list && (!draft || draft.kind !== addKind.kind) && draft?.editing === undefined)
-      setDraft(blank(addKind, names));
+      setDraft(blank(addKind, names, url));
   }, [addKind?.kind, list === null]);
   useEffect(() => {
     if (addCat) document.getElementById(`cat-${addCat}`)?.scrollIntoView({ block: "start", behavior: "smooth" });

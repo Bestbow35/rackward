@@ -80,7 +80,7 @@ func init() {
 	})
 	from := []string{"status"}
 	register(&Def{
-		Slug: "pyload", Name: "pyLoad", Upstream: up("pyload", "widget.js", "proxy.js", "component.jsx"),
+		Slug: "pyload", Name: "pyLoad", Apps: []string{"pyload"}, Upstream: up("pyload", "widget.js", "proxy.js", "component.jsx"),
 		Auth: Auth{Kind: AuthSession},
 		Inputs: []Input{{Name: "key", Label: "API key", Type: "password", Secret: true, Help: "pyLoad-ng only; or a username and password."},
 			userInput, passInput},

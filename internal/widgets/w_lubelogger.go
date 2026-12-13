@@ -58,7 +58,7 @@ func init() {
 	}
 	from := []string{"info"}
 	register(&Def{
-		Slug: "lubelogger", Name: "LubeLogger", Upstream: up("lubelogger"),
+		Slug: "lubelogger", Name: "LubeLogger", Apps: []string{"lubelogger"}, Upstream: up("lubelogger"),
 		Auth: Auth{Kind: AuthBasic},
 		Inputs: []Input{userInput, passInput,
 			{Name: "vehicle_id", Label: "Vehicle ID", Type: "text", Help: "Optional: show one vehicle (its number in the vehicle's address)."}},

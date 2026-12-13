@@ -85,6 +85,7 @@ var auditActions = map[string]auditAction{
 	"PUT /api/home/tiles/{key}":              {model.LogConfig, "Changed start page tile {key}"},
 	"DELETE /api/home/tiles/{key}":           {model.LogConfig, "Reset start page tile {key}"},
 	"POST /api/home/links":                   {model.LogConfig, "Added a link to the start page"},
+	"POST /api/home/links/identify":          {}, // only reads the page a pasted address opens
 	"PUT /api/home/order":                    {model.LogConfig, "Rearranged the start page"},
 	"POST /api/home/refresh":                 {model.LogTask, "Read the start page's apps again"},
 	"PUT /api/settings":                      {model.LogConfig, "Changed the start page or the sidebar"},

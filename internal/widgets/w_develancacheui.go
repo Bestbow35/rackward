@@ -7,7 +7,7 @@ package widgets
 func init() {
 	from := []string{"stats"}
 	register(&Def{
-		Slug: "develancacheui", Name: "DeveLanCacheUI", Upstream: up("develancacheui"),
+		Slug: "develancacheui", Name: "DeveLanCacheUI", Apps: []string{"develancacheui"}, Upstream: up("develancacheui"),
 		Endpoints: []Endpoint{{Name: "stats", Path: "/DownloadStats/GetTotalDownloadStats"}},
 		URLHelp:   "The address of DeveLanCacheUI's backend (its API), not the LanCache itself.",
 		Fields: []Field{
