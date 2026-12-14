@@ -2,6 +2,7 @@ package model
 
 import (
 	"net/netip"
+	"strconv"
 	"strings"
 )
 
@@ -51,4 +52,31 @@ func CountableIP(ip netip.Addr, iface string) bool {
 		return false
 	}
 	return !InternalInterface(iface)
+}
+
+// MaskBits is a netmask's prefix length: "255.255.254.0", "23" and "/23" are
+// all 23. Anything else (not a mask, a mask with a gap, a number past 32) is
+// 0, unknown.
+func MaskBits(mask string) int {
+	if n, err := strconv.Atoi(strings.TrimPrefix(mask, "/")); err == nil {
+		if n < 0 || n > 32 {
+			return 0
+		}
+		return n
+	}
+	a, err := netip.ParseAddr(mask)
+	if err != nil || !a.Is4() {
+		return 0
+	}
+	b := a.As4()
+	v := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
+	n := 0
+	for v&0x80000000 != 0 {
+		n++
+		v <<= 1
+	}
+	if v != 0 {
+		return 0
+	}
+	return n
 }

@@ -176,7 +176,7 @@ func (s *site) routerInfo(name, gwKey string, gw *wireDevice, clients []wireClie
 			nw.Interface, nw.Up, nw.Gateway = w.Ifname, w.Up, w.Gateway
 			if a, err := netip.ParseAddr(w.IP); err == nil {
 				nw.Address = a.String()
-				if bits := maskBits(w.Netmask); bits > 0 {
+				if bits := model.MaskBits(w.Netmask); bits > 0 {
 					nw.CIDR = netip.PrefixFrom(a, bits).Masked().String()
 				}
 			}
@@ -325,23 +325,4 @@ func proto(p string) string {
 		return "any"
 	}
 	return p
-}
-
-// maskBits turns "255.255.254.0" into 23 (0 for anything that isn't a mask).
-func maskBits(m string) int {
-	a, err := netip.ParseAddr(m)
-	if err != nil || !a.Is4() {
-		return 0
-	}
-	b := a.As4()
-	v := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
-	n := 0
-	for v&0x80000000 != 0 {
-		n++
-		v <<= 1
-	}
-	if v != 0 {
-		return 0
-	}
-	return n
 }

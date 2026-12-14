@@ -378,35 +378,13 @@ func recordType(answer string) string {
 func rangePool(name, start, end, mask, gateway string) model.DHCPPool {
 	p := model.DHCPPool{Name: name, Start: start, End: end, Gateway: gateway}
 	if a, err := netip.ParseAddr(start); err == nil && mask != "" {
-		if bits := maskBits(mask); bits > 0 {
+		if bits := model.MaskBits(mask); bits > 0 {
 			if pf, err := a.Prefix(bits); err == nil {
 				p.Subnet = pf.String()
 			}
 		}
 	}
 	return p
-}
-
-// maskBits is a dotted or numeric netmask's prefix length (0 = unknown).
-func maskBits(mask string) int {
-	if n, err := strconv.Atoi(mask); err == nil {
-		return n
-	}
-	a, err := netip.ParseAddr(mask)
-	if err != nil || !a.Is4() {
-		return 0
-	}
-	b := a.As4()
-	n := 0
-	for _, x := range b {
-		for i := 7; i >= 0; i-- {
-			if x&(1<<i) == 0 {
-				return n
-			}
-			n++
-		}
-	}
-	return n
 }
 
 func isAddr(s string) bool {

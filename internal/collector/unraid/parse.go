@@ -150,26 +150,10 @@ func parseNetwork(snap *collector.Snapshot, raw collector.Raw) (map[string]bool,
 		snap.Interfaces = append(snap.Interfaces, x)
 		if ip, err := netip.ParseAddr(w.IPAddress); err == nil && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() {
 			snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: devKey, Interface: w.Name, IP: ip.String(),
-				PrefixLen: maskBits(w.Netmask), Source: Kind})
+				PrefixLen: model.MaskBits(w.Netmask), Source: Kind})
 		}
 	}
 	return names, nil
-}
-
-func maskBits(m string) int {
-	a, err := netip.ParseAddr(m)
-	if err != nil || !a.Is4() {
-		n, _ := strconv.Atoi(strings.TrimPrefix(m, "/"))
-		return n
-	}
-	b := a.As4()
-	n := 0
-	for _, x := range b {
-		for ; x&0x80 != 0; x <<= 1 {
-			n++
-		}
-	}
-	return n
 }
 
 // --- guests ---
