@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.9.0 — 2026-12-14
 
 - **Arrange Home freely: group widths and sections.** In edit mode each group takes a width of its row (¼, ⅓, ½, ⅔,
   ¾ or all of it): drag its right edge or pick it in the group's settings. Groups flow left to right and wrap, so
