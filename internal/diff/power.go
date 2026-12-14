@@ -47,12 +47,6 @@ func (d *differ) power(next *State) {
 	slices.SortStableFunc(next.Power, func(a, b PowerState) int { return strings.Compare(a.Key(), b.Key()) })
 }
 
-// PowerSubject is the alert subject of a UPS's output or battery: its
-// health item's.
-func PowerSubject(deviceID string, kind model.HealthKind, name string) string {
-	return HealthSubject(deviceID, &model.Health{Kind: kind, Name: name})
-}
-
 // upsEvent turns a UPS health item's change into its own kind (M21):
 // ups_on_battery / ups_on_mains for the output, ups_low_battery /
 // ups_battery_ok for the battery. ok=false: not a power change, the usual

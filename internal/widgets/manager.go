@@ -202,17 +202,6 @@ func (m *Manager) Config(ctx context.Context, id int64) (Config, error) {
 	return m.config(w), nil
 }
 
-// Lendables lists what a Def could borrow (only lenders whose kind it takes).
-func Lendables(d *Def, all []Lendable) []Lendable {
-	var out []Lendable
-	for _, l := range all {
-		if d.borrow(l.From, l.Kind) != nil {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
 // check validates a widget's settings against its Def; plain are the secrets
 // it would have. It also fills defaults.
 func (m *Manager) check(ctx context.Context, c *Config, plain map[string]string) (*Def, error) {

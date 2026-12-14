@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -359,15 +358,4 @@ func (l *Loop) prune(ctx context.Context) {
 	if n > 0 {
 		l.Log.Info("logs: pruned", "entries", n)
 	}
-}
-
-// Kinds that can read logs, for the setup panel.
-func ReaderKinds(cs []collector.Collector) []string {
-	var out []string
-	for _, c := range cs {
-		if _, ok := c.(collector.LogReader); ok && !slices.Contains(out, c.Kind()) {
-			out = append(out, c.Kind())
-		}
-	}
-	return out
 }

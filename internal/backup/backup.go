@@ -26,11 +26,6 @@ const (
 	StatusMissing = "missing" // no copy, or in a job that never made one
 )
 
-// Unprotected reports whether a status means no usable recent copy.
-func Unprotected(s string) bool {
-	return s == StatusStale || s == StatusFailed || s == StatusMissing
-}
-
 // Rank orders statuses for sorting: worse is higher.
 func Rank(s string) int {
 	return map[string]int{StatusOK: 0, StatusPending: 1, StatusLocal: 2, StatusStale: 3, StatusFailed: 4, StatusMissing: 5}[s]

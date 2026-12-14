@@ -8,7 +8,6 @@
 package exposure
 
 import (
-	"net"
 	"net/netip"
 	"net/url"
 	"sort"
@@ -217,6 +216,3 @@ func BackendHostPort(backend string) (string, int) {
 	n, _ := strconv.Atoi(p)
 	return u.Hostname(), n
 }
-
-// HostPort joins a host and a port for display.
-func HostPort(h string, p int) string { return net.JoinHostPort(h, strconv.Itoa(p)) }

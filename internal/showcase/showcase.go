@@ -229,9 +229,6 @@ func (s *Scrubber) fakeAddresses(ds []Device) {
 	}
 }
 
-// On says whether identifiers are replaced.
-func (s *Scrubber) On() bool { return s.on }
-
 // Name is a device's name as drawn: "" when names are hidden.
 func (s *Scrubber) Name(d *Device) string {
 	if !s.on {

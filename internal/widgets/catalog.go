@@ -46,18 +46,6 @@ func ForApp(app string) []*Def {
 	return out
 }
 
-// ForSource returns the Defs that can borrow a source (from = "source" |
-// "media") of this kind.
-func ForSource(from, kind string) []*Def {
-	var out []*Def
-	for _, d := range All() {
-		if d.borrow(from, kind) != nil {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
 func (d *Def) borrow(from, kind string) *Borrow {
 	for i := range d.Borrow {
 		if d.Borrow[i].From == from && d.Borrow[i].Kind == kind {

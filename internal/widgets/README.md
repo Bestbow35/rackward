@@ -55,7 +55,7 @@ Home's widgets (M32–M35, decisions 0065–0069): a few live numbers from an ap
   a source that already calls the service. The API hides them; `check-config` reports the switch.
 - **M35** (decision 0069, `m35.go`, `manager_m35.go`):
   - *Calendar* (`w_calendar.go`, `ical.go`): the *arr apps Rackward reads (`Conf.Arrs`: media apps through
-    `Manager.Lendables`, and the *arr Home widgets), each with its own key, plus up to three sealed iCal addresses.
+    `Manager.arrs`, and the *arr Home widgets), each with its own key, plus up to three sealed iCal addresses.
     Fields `month` and `agenda` (formats of `[]Item` with `Date`). The iCal reader repeats the common RRULE forms
     and shows a rule it can't read at its first date only.
   - *Embedded page* (`iframe`, `Def.Local`): no request. `Manager.FrameOrigins` gives the page's CSP its `frame-src`,

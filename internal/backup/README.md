@@ -10,5 +10,5 @@ when each thing was first seen.
 - Statuses, by precedence: `failed` (newest attempt failed after the last good copy; newest copy failed verification),
   `ok` (good copy within max age), `stale`, `missing` (covered, but the job ran after it appeared without copying it),
   `pending` (covered, new, no run since), `missing` (covered, no copy, seen longer than max age), `local` (snapshots
-  on the same pool only), `missing` (in no job). `Unprotected` = stale, failed, missing.
+  on the same pool only), `missing` (in no job). Stale, failed and missing count as unprotected.
 - Used by diff (events) and the API (the Backups page).
