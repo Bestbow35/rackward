@@ -1796,7 +1796,8 @@ alerts:
 ```
 `match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
 health_degraded media_stage_down media_request_stuck`), which get a recovery message by themselves,
-and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone`; also `wifi_roamed`, a device moving to another access point, which is in no preset because phones roam all day).
+and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone`; also `wifi_roamed`, a device moving to another access point, which is in no preset because phones roam all day,
+and `login_failures`, 5 failed logins or SSH attempts from one address within 10 minutes, at most once an hour per address, see §14a).
 Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
 `match.service: ["HTTP*"]`.
 
@@ -2079,11 +2080,23 @@ failing every two minutes is one row with a count, and the devices it's on).
 *Logs → Where logs come from* shows the address and copy-paste setup for each kind of device, and
 which hosts are sending.
 
-Any Linux host (Debian, Ubuntu, Proxmox; install `rsyslog` first if it isn't there):
+Any Linux host (Debian, Ubuntu, Proxmox). **This needs root:** run it as root or with `sudo` as shown. As a
+regular user every step fails ("Permission denied", "are you root?") and nothing is sent. Already root, or no
+`sudo` installed (many Proxmox containers)? Leave out `sudo`.
 ```sh
-echo '*.info;auth,authpriv.*  @@10.0.0.5:5514' > /etc/rsyslog.d/90-rackward.conf   # @@ = TCP, @ = UDP
-systemctl restart rsyslog
+sudo apt install -y rsyslog
+echo '*.info;auth,authpriv.*  @@10.0.0.5:5514' | sudo tee /etc/rsyslog.d/90-rackward.conf   # @@ = TCP, @ = UDP
+sudo systemctl restart rsyslog
+logger -p user.notice "hello from $(hostname)"   # a test line: it shows on the Logs page within seconds
 ```
+After the test line a quiet host stays quiet: SSH logins, sudo, failed services and notices are kept, everyday
+info lines aren't.
+
+**Failed logins as an alert.** Failed SSH attempts (wrong password or key, a user that doesn't exist, too many
+tries), failed console logins and failed web sign-ins are kept as warnings with the user name tried and the address
+they came from. When one address fails **5 times within 10 minutes**, on one machine or across several, Rackward
+raises `login_failures`: one message per address per hour at most, naming the machines and the user names tried.
+Send it with an alert rule (*Alerts → Someone keeps failing to log in*, or `match.kind: [login_failures]`).
 
 Every Proxmox guest at once: *Logs → Where logs come from → Proxmox* has two copy-paste blocks for the
 Proxmox host's shell, **Every container at once** (`pct exec`) and **Every VM at once** (QEMU guest agent,

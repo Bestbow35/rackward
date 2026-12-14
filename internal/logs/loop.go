@@ -21,6 +21,8 @@ type Store interface {
 	EventsAfter(ctx context.Context, id int64, limit int) ([]model.Event, error)
 	LatestLog(ctx context.Context, origin, source string) (time.Time, error)
 	CountLogs(ctx context.Context, subject string, actions []string, from time.Time) (int, error)
+	FailedLogins(ctx context.Context, from time.Time, minN int) ([]store.LoginFailures, error)
+	SaveEventsOnce(ctx context.Context, evs []model.Event, quiet time.Duration) ([]model.Event, error)
 	PruneLogs(ctx context.Context, before time.Time, maxRows int) (int64, error)
 }
 
@@ -29,6 +31,7 @@ type Store interface {
 //   - sources that can read their own logs (collector.LogReader) are read every Interval;
 //   - a port going up and down again and again gets one "flapping" entry;
 //   - a source that stops answering, or answers again, gets an entry;
+//   - an address that keeps failing to log in raises a login_failures event;
 //   - entries past Retention, or beyond MaxEntries, are pruned hourly.
 type Loop struct {
 	Store  Store
@@ -43,6 +46,9 @@ type Loop struct {
 	MaxEntries int           // 0 = no cap
 	Log        *slog.Logger
 	Now        func() time.Time
+	// Publish gets the events the loop raises (login_failures): live stream,
+	// alerts, log.
+	Publish func([]model.Event)
 
 	kick    chan struct{}
 	ready   chan struct{} // closed after the first discovery cycle: devices exist to put entries on
@@ -136,6 +142,8 @@ func (l *Loop) Run(ctx context.Context) error {
 	defer mirror.Stop()
 	prune := time.NewTicker(time.Hour)
 	defer prune.Stop()
+	logins := time.NewTicker(loginFailEvery)
+	defer logins.Stop()
 	// The first read waits for the first cycle (or one interval), so its
 	// entries land on devices that exist.
 	first := time.NewTimer(l.Interval)
@@ -159,6 +167,8 @@ func (l *Loop) Run(ctx context.Context) error {
 			l.readSources(ctx)
 		case <-prune.C:
 			l.prune(ctx)
+		case <-logins.C:
+			l.loginFailures(ctx)
 		}
 	}
 }

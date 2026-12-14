@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -419,6 +420,95 @@ func (s *Store) CountLogs(ctx context.Context, subject string, actions []string,
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM log_entry WHERE `+strings.Join(where, " AND "), args...).Scan(&n) //nolint:gosec // built from constants
 	return n, err
+}
+
+// LoginFailures is one address that kept failing to sign in (decision 0081).
+type LoginFailures struct {
+	Remote  string
+	N       int
+	Devices []string // the devices tried, by ID
+	Names   []string // what was tried: device names, else the sender's host name or address
+	Actors  []string // user names tried
+	Last    time.Time
+}
+
+// FailedLogins lists the addresses with at least minN failed sign-ins or SSH
+// attempts that happened since from (the entries LogSummary counts as failed
+// logins), most first.
+func (s *Store) FailedLogins(ctx context.Context, from time.Time, minN int) ([]LoginFailures, error) {
+	byRemote := map[string]*LoginFailures{}
+	var order []string
+	err := s.each(ctx, "failed logins", `SELECT l.remote, COALESCE(l.device_id, ''),
+		COALESCE(NULLIF(d.name, ''), NULLIF(d.hostname, ''), NULLIF(l.host, ''), l.host_ip), l.actor, count(*), max(l.ts)
+		FROM log_entry l LEFT JOIN device d ON d.id = l.device_id
+		WHERE l.ts >= ? AND l.outcome = 'failure' AND l.category IN ('login', 'access') AND l.remote <> ''
+		GROUP BY 1, 2, 3, 4 ORDER BY 1, 3, 4`, func(rows *sql.Rows) error {
+		var remote, dev, name, actor, last string
+		var n int
+		if err := rows.Scan(&remote, &dev, &name, &actor, &n, &last); err != nil {
+			return err
+		}
+		f := byRemote[remote]
+		if f == nil {
+			f = &LoginFailures{Remote: remote}
+			byRemote[remote] = f
+			order = append(order, remote)
+		}
+		f.N += n
+		if t := parseTS(last); t.After(f.Last) {
+			f.Last = t
+		}
+		if dev != "" && !slices.Contains(f.Devices, dev) {
+			f.Devices = append(f.Devices, dev)
+		}
+		if name != "" && !slices.Contains(f.Names, name) {
+			f.Names = append(f.Names, name)
+		}
+		if actor != "" && !slices.Contains(f.Actors, actor) {
+			f.Actors = append(f.Actors, actor)
+		}
+		return nil
+	}, ts(from))
+	if err != nil {
+		return nil, err
+	}
+	var out []LoginFailures
+	for _, r := range order {
+		if f := byRemote[r]; f.N >= minN {
+			out = append(out, *f)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b LoginFailures) int { return b.N - a.N })
+	return out, nil
+}
+
+// SaveEventsOnce inserts each event unless one of the same kind and subject
+// was stored within quiet before it, and returns the stored ones.
+func (s *Store) SaveEventsOnce(ctx context.Context, evs []model.Event, quiet time.Duration) ([]model.Event, error) {
+	if len(evs) == 0 {
+		return nil, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("store: events once: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var add []model.Event
+	for _, e := range evs {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM event WHERE subject = ? AND kind = ? AND ts > ?`,
+			e.Subject, string(e.Kind), ts(e.TS.Add(-quiet))).Scan(&n); err != nil {
+			return nil, fmt.Errorf("store: events once: %w", err)
+		}
+		if n == 0 {
+			add = append(add, e)
+		}
+	}
+	out, err := insertEvents(ctx, tx, add)
+	if err != nil {
+		return nil, err
+	}
+	return out, tx.Commit()
 }
 
 // PruneLogs removes entries older than before, then the oldest beyond

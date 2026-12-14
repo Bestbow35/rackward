@@ -310,3 +310,70 @@ func TestListenerMinLevel(t *testing.T) {
 		t.Errorf("kept %d of 4, want 3: %+v", n, got.all())
 	}
 }
+
+// An address failing 5 times in 10 minutes raises one login_failures, once an
+// hour; older attempts (a first read's backfill) and other addresses don't.
+func TestLoginFailures(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t)
+	now := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
+	st := &diff.State{Devices: []diff.Device{{Device: model.Device{ID: "dev_web", Name: "web-01", Kind: model.KindServer}, Present: true,
+		FirstSeen: now, LastSeen: now}}}
+	if _, err := s.SaveCycle(ctx, st, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	fail := func(at time.Time, remote, actor string) model.LogEntry {
+		return model.LogEntry{TS: at, Origin: model.OriginSyslog, Source: "10.0.0.20", Category: model.LogAccess, Action: "ssh_failed",
+			Severity: model.SevWarning, Outcome: model.OutcomeFailure, DeviceID: "dev_web", Host: "web-01", App: "sshd",
+			Actor: actor, Remote: remote, Message: "Failed password"}
+	}
+	var entries []model.LogEntry
+	for i := range 4 { // 4 in the window from .9, plus 2 from an hour ago: not enough
+		entries = append(entries, fail(now.Add(-time.Duration(i)*time.Minute), "10.0.0.9", "root"))
+	}
+	entries = append(entries, fail(now.Add(-time.Hour), "10.0.0.9", "root"), fail(now.Add(-time.Hour-time.Minute), "10.0.0.9", "root"))
+	for i := range 3 { // 3 from .8: not enough
+		entries = append(entries, fail(now.Add(-time.Duration(i)*time.Minute), "10.0.0.8", "admin"))
+	}
+	if _, err := s.SaveLogs(ctx, entries); err != nil {
+		t.Fatal(err)
+	}
+	var published []model.Event
+	l := &Loop{Store: s, Writer: &Writer{Store: s}, Now: func() time.Time { return now },
+		Publish: func(evs []model.Event) { published = append(published, evs...) }}
+	l.init()
+	l.loginFailures(ctx)
+	if len(published) != 0 {
+		t.Fatalf("under the limit: %+v", published)
+	}
+	// A fifth try, as another user, on another host the resolver didn't place.
+	other := fail(now.Add(-30*time.Second), "10.0.0.9", "admin")
+	other.DeviceID, other.Host = "", "db-01"
+	if _, err := s.SaveLogs(ctx, []model.LogEntry{other}); err != nil {
+		t.Fatal(err)
+	}
+	l.loginFailures(ctx)
+	if len(published) != 1 {
+		t.Fatalf("want one event, got %+v", published)
+	}
+	e := published[0]
+	if e.Kind != model.EventLoginFailures || e.Subject != "login:10.0.0.9" || e.DeviceID != "" || e.ID == 0 ||
+		e.Summary != "5 failed logins from 10.0.0.9 on 2 devices (db-01, web-01) in 10 minutes, as admin, root" {
+		t.Errorf("event: %+v", e)
+	}
+	// Still over the limit a minute later: no second event within the hour.
+	now = now.Add(time.Minute)
+	l.loginFailures(ctx)
+	if len(published) != 1 {
+		t.Errorf("a second event within the hour: %+v", published[1:])
+	}
+	// The mirrored entry is a security warning, and isn't counted as a failed login itself.
+	if m := FromEvent(e); m.Category != model.LogSecurity || m.Severity != model.SevWarning || m.Remote != "" {
+		t.Errorf("mirror: %+v", m)
+	}
+	// One device only: the event is on it.
+	g := store.LoginFailures{Remote: "10.0.0.7", N: 7, Devices: []string{"dev_web"}, Names: []string{"web-01"}}
+	if e := LoginFailuresEvent(g, now, 10*time.Minute); e.DeviceID != "dev_web" || e.Summary != "7 failed logins from 10.0.0.7 on web-01 in 10 minutes" {
+		t.Errorf("one device: %+v", e)
+	}
+}

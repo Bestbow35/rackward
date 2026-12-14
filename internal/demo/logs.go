@@ -38,6 +38,11 @@ var logScript = []logLine{
 		App: "sshd", Actor: "oracle", Remote: "10.10.99.66", Message: "Failed password for invalid user oracle from 10.10.99.66 port 40031 ssh2"}), "demo-proxmox"},
 	{2*time.Minute + 9*time.Second, fail(model.LogEntry{Category: model.LogAccess, Action: "ssh_failed", Severity: model.SevWarning, Host: "pve-01",
 		App: "sshd", Actor: "root", Remote: "10.10.99.66", Message: "Failed password for root from 10.10.99.66 port 40044 ssh2"}), "demo-proxmox"},
+	// Two more tries make five in 10 minutes: a login_failures alert (decision 0081).
+	{2*time.Minute + 15*time.Second, fail(model.LogEntry{Category: model.LogAccess, Action: "ssh_failed", Severity: model.SevWarning, Host: "pve-01",
+		App: "sshd", Actor: "ubuntu", Remote: "10.10.99.66", Message: "Failed password for invalid user ubuntu from 10.10.99.66 port 40058 ssh2"}), "demo-proxmox"},
+	{2*time.Minute + 22*time.Second, fail(model.LogEntry{Category: model.LogAccess, Action: "ssh_failed", Severity: model.SevWarning, Host: "pve-01",
+		App: "sshd", Actor: "root", Remote: "10.10.99.66", Message: "Failed password for root from 10.10.99.66 port 40071 ssh2"}), "demo-proxmox"},
 	{4 * time.Minute, ok(model.LogEntry{Category: model.LogAccess, Action: "sudo", Severity: model.SevNotice, Host: "pve-01", App: "sudo",
 		Actor: "sam", Subject: "/usr/bin/apt full-upgrade", Message: "sam : TTY=pts/0 ; PWD=/home/sam ; USER=root ; COMMAND=/usr/bin/apt full-upgrade"}), "demo-proxmox"},
 	{5*time.Minute + 50*time.Second, ok(model.LogEntry{Category: model.LogTask, Action: "task", Severity: model.SevInfo, Host: "pve-01", App: "pve",

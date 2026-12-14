@@ -465,6 +465,8 @@ function SetupModal({ onClose }: { onClose: () => void }) {
   const seen = window.location.hostname || "rackward";
   const local = /^(localhost|127\.|\[?::1\]?$)/.test(seen);
   const host = local ? "RACKWARD_IP" : seen;
+  // A name (not an IP) may lead to a reverse proxy or tunnel, which syslog doesn't go through.
+  const named = !local && !/^(\d{1,3}(\.\d{1,3}){3}|\[?[0-9a-f]*:[0-9a-f:.]*\]?)$/i.test(seen);
   const port = s?.syslog.port || 5514;
   const addr = `${host}:${port}`;
   return (
@@ -529,6 +531,12 @@ function SetupModal({ onClose }: { onClose: () => void }) {
                   address on your network.
                 </p>
               )}
+              {named && (
+                <p className="warn-text small">
+                  You opened Rackward as {seen}, a name. Syslog goes straight to this server on port {port}, never through a
+                  reverse proxy or tunnel: if that name leads to a proxy, use this server&apos;s own IP address below instead.
+                </p>
+              )}
               <span className="seg" role="group" aria-label="Device type">
                 {(["linux", "proxmox", "truenas", "unifi", "routeros"] as const).map((t) => (
                   <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
@@ -539,13 +547,20 @@ function SetupModal({ onClose }: { onClose: () => void }) {
               {tab === "linux" && (
                 <Snippet
                   title="Any Linux server or VM (rsyslog)"
-                  code={`# as root; install rsyslog first if it's missing: apt install rsyslog
-cat > /etc/rsyslog.d/90-rackward.conf <<'EOF'
-*.info;auth,authpriv.*  @@${addr}
-EOF
-systemctl restart rsyslog`}
+                  code={`sudo apt install -y rsyslog
+echo '*.info;auth,authpriv.*  @@${addr}' | sudo tee /etc/rsyslog.d/90-rackward.conf
+sudo systemctl restart rsyslog
+logger -p user.notice "hello from $(hostname)"`}
                 >
+                  <p className="small">
+                    <strong>Needs root:</strong> run it as root or with <span className="mono">sudo</span> as shown. As a regular
+                    user every step fails with &ldquo;Permission denied&rdquo; or &ldquo;are you root?&rdquo; and nothing is
+                    sent. Already root, or no <span className="mono">sudo</span> on the machine (many Proxmox containers)? Leave
+                    out <span className="mono">sudo</span>.
+                  </p>
                   <p className="muted small">
+                    The last line sends a test message: it shows on this page within seconds. After that a quiet machine
+                    stays quiet here: SSH logins, sudo, failed services and notices are kept, everyday info lines aren&apos;t.{" "}
                     <span className="mono">@@</span> sends over TCP; use a single <span className="mono">@</span> for UDP.
                   </p>
                 </Snippet>
@@ -582,9 +597,14 @@ pveum acl modify / --tokens 'rackward@pve!rackward' --roles RackwardLogs`}
                       then shut it down and start it from Proxmox, and run this again).
                     </p>
                   </Snippet>
-                  <Snippet title="Or one host by hand, like any Linux machine" code={`apt install rsyslog
-echo '*.info;auth,authpriv.*  @@${addr}' > /etc/rsyslog.d/90-rackward.conf
-systemctl restart rsyslog`} />
+                  <Snippet title="Or one host by hand, like any Linux machine" code={`sudo apt install -y rsyslog
+echo '*.info;auth,authpriv.*  @@${addr}' | sudo tee /etc/rsyslog.d/90-rackward.conf
+sudo systemctl restart rsyslog`}>
+                    <p className="muted small">
+                      Needs root: run it as root or with <span className="mono">sudo</span>, as shown. Already root, or no{" "}
+                      <span className="mono">sudo</span> in the container? Leave out <span className="mono">sudo</span>.
+                    </p>
+                  </Snippet>
                 </>
               )}
               {tab === "truenas" && (

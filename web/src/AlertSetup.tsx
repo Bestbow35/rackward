@@ -362,8 +362,9 @@ export const KIND_TEXT: Record<string, string> = {
   config_changed: "a device's configuration changed (a setting changed by hand, a guest edited)",
   warranty_ending: "an asset's warranty ends soon (Assets page), once per date",
   wifi_roamed: "a device on Wi-Fi moves to another access point (phones do it all day: pick a rule with care)",
+  login_failures: "someone keeps failing to log in: 5 failed logins or SSH attempts from one address in 10 minutes",
 };
-export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed", "warranty_ending", "wifi_roamed"];
+export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures"];
 export const PROBLEM_KINDS = Object.keys(KIND_TEXT).filter((k) => !NOTICE_KINDS.includes(k));
 
 interface Preset {
@@ -455,6 +456,14 @@ export const PRESETS: Preset[] = [
     label: "Something new is reachable from the internet",
     help: "A new port forward, a new name on a tunnel or a proxy the internet reaches, a port a device opened with UPnP.",
     kinds: ["exposure_new"],
+    on: true,
+  },
+  {
+    id: "logins",
+    name: "Failed logins",
+    label: "Someone keeps failing to log in",
+    help: "5 failed logins or SSH attempts from one address within 10 minutes, on any machine whose logs Rackward gets (Logs page). One message per address per hour at most.",
+    kinds: ["login_failures"],
     on: true,
   },
   {

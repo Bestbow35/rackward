@@ -99,6 +99,13 @@ const (
 	// warning window (assets.warranty_days, 30 by default), or ended while
 	// nobody was told. Once per warranty date. Subject "asset:<id>".
 	EventWarrantyEnding EventKind = "warranty_ending"
+
+	// Logins (decision 0081): one address failed to sign in or log in over
+	// SSH again and again (5 times in 10 minutes, counted from the log
+	// catalog), on any device that sends or has its log read. At most once an
+	// hour per address. Subject "login:<address>"; DeviceID when every attempt
+	// was on one device.
+	EventLoginFailures EventKind = "login_failures"
 )
 
 // Event is one recorded change.

@@ -6,6 +6,19 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Logs → Where logs come from warns about host names.** When Rackward is opened by a name instead of an IP address,
+  the setup instructions now say that syslog goes straight to the server on its syslog port, never through a reverse
+  proxy or tunnel, so the server's own IP may be needed instead.
+- **Linux log setup says it needs root.** The copy-paste commands for sending a Linux machine's logs now use `sudo`
+  and say plainly that a regular user can't set it up. They also end with a test line that shows on the Logs page
+  within seconds.
+- **An alert for failed logins.** When one address fails to log in 5 times within 10 minutes (SSH, a console, a web
+  sign-in, on any machine whose logs Rackward gets), Rackward raises *failed logins*: one message per address per
+  hour at most, naming the machines and the user names tried. Turn it on under Alerts → *Someone keeps failing to
+  log in*.
+
 ## v1.7.0 — 2026-12-13
 
 - **Links on Home get their app's icon and widgets.** A card added with *Add a link* (say, Home Assistant) is now

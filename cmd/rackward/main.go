@@ -273,6 +273,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 	// Saved events go to the live stream, the alert engine (M6) and the log (0021).
 	sched.Publish = func(evs []model.Event) { broker.PublishEvents(evs); alerts.Events(evs); logLoop.EventsSaved() }
+	logLoop.Publish = sched.Publish // login_failures (decision 0081)
 	// Assets (M24, decision 0039): warranties announced (warranty_ending) at
 	// start, hourly and soon after an asset is saved.
 	assetWatch := &assets.Watch{Store: st, Every: time.Hour, Publish: sched.Publish, Log: log}
