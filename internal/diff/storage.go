@@ -19,11 +19,6 @@ func (d *differ) storage(next *State) {
 		a.DeviceID, a.ReadAt = d.stable(a.DeviceID), d.o.Now
 		next.Storage = append(next.Storage, a)
 	}
-	for _, a := range d.prev.Storage {
-		_, ran := d.res.Collectors[a.Source]
-		if !reported[a.Source] && (ran || d.o.Failed[a.Source]) {
-			next.Storage = append(next.Storage, a)
-		}
-	}
+	next.Storage = carry(next.Storage, d.prev.Storage, func(a *model.StorageArea) string { return a.Source }, d.unreportedKeeps(reported))
 	slices.SortStableFunc(next.Storage, func(a, b model.StorageArea) int { return strings.Compare(a.Key(), b.Key()) })
 }

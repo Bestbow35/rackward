@@ -30,6 +30,9 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   `exposure_new` only if its source is in `prev.ExposureSources` (a source's first read, the first cycle and the first
   cycle after an upgrade are inventory); gone `GoneAfter` cycles → `exposure_gone`; a removed source's are dropped
   silently. `State.Exposures` / `State.ExposureSources` are stored. `Owner` maps an address to its present device.
+- Per-source carrying (`carry.go`): routes, routers and DNS keep a failed source's last items (`failedKeeps`);
+  backups, storage and updates also keep them when the source ran without reporting any (`unreportedKeeps`). New
+  per-source data uses `carry` with one of these rules. Power and Wi-Fi have their own rules (`Fresh`, see below).
 - Backups (M18, `backups.go`, decision 0033): `State.Backups` carried per source (replaced when it reports, kept when it
   ran without reporting or failed, dropped when it's gone); `backup.Assess` judges every protected thing,
   `State.BackupStates` keeps each one's status, since and first seen. `backup_failed`: a job's last run failed and is

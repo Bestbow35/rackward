@@ -52,12 +52,7 @@ func (d *differ) backups(next *State, baseline bool) {
 		}
 		next.Backups = append(next.Backups, b)
 	}
-	for _, b := range d.prev.Backups {
-		_, ran := d.res.Collectors[b.Source]
-		if !reported[b.Source] && (ran || d.o.Failed[b.Source]) {
-			next.Backups = append(next.Backups, b)
-		}
-	}
+	next.Backups = carry(next.Backups, d.prev.Backups, func(b *model.BackupInfo) string { return b.Source }, d.unreportedKeeps(reported))
 	slices.SortStableFunc(next.Backups, func(a, b model.BackupInfo) int { return strings.Compare(a.Key(), b.Key()) })
 
 	known := map[string]bool{}

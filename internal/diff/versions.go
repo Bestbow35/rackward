@@ -45,12 +45,7 @@ func (d *differ) updates(next *State) {
 		u.DeviceID = d.stable(u.DeviceID)
 		next.Updates = append(next.Updates, u)
 	}
-	for _, u := range d.prev.Updates {
-		_, ran := d.res.Collectors[u.Source]
-		if !reported[u.Source] && (ran || d.o.Failed[u.Source]) {
-			next.Updates = append(next.Updates, u)
-		}
-	}
+	next.Updates = carry(next.Updates, d.prev.Updates, func(u *model.UpdateInfo) string { return u.Source }, d.unreportedKeeps(reported))
 	slices.SortStableFunc(next.Updates, func(a, b model.UpdateInfo) int { return strings.Compare(a.Key(), b.Key()) })
 }
 

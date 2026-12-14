@@ -559,20 +559,10 @@ func (d *differ) interfaces(next *State) {
 // answered, the last ones for a source that failed. No events (decision 0025).
 func (d *differ) routes(next *State) {
 	for _, r := range d.res.Routes {
-		if r.DeviceID != "" {
-			if id, ok := d.mapping[r.DeviceID]; ok {
-				r.DeviceID = id
-			} else {
-				r.DeviceID = ""
-			}
-		}
+		r.DeviceID = d.stable(r.DeviceID)
 		next.Routes = append(next.Routes, r)
 	}
-	for _, r := range d.prev.Routes {
-		if d.o.Failed[r.Source] {
-			next.Routes = append(next.Routes, r)
-		}
-	}
+	next.Routes = carry(next.Routes, d.prev.Routes, func(r *model.Route) string { return r.Source }, d.failedKeeps)
 }
 
 // routers carries routers' state (M13) the way routes are carried: this
@@ -580,18 +570,10 @@ func (d *differ) routes(next *State) {
 // failed. No events: a gateway's state is a health item (decision 0028).
 func (d *differ) routers(next *State) {
 	for _, r := range d.res.Routers {
-		if id, ok := d.mapping[r.DeviceID]; ok && r.DeviceID != "" {
-			r.DeviceID = id
-		} else {
-			r.DeviceID = ""
-		}
+		r.DeviceID = d.stable(r.DeviceID)
 		next.Routers = append(next.Routers, r)
 	}
-	for _, r := range d.prev.Routers {
-		if d.o.Failed[r.Source] {
-			next.Routers = append(next.Routers, r)
-		}
-	}
+	next.Routers = carry(next.Routers, d.prev.Routers, func(r *model.RouterInfo) string { return r.Source }, d.failedKeeps)
 }
 
 // dns carries DNS / DHCP servers' state (M15) like routers': this cycle's for
@@ -599,18 +581,10 @@ func (d *differ) routers(next *State) {
 // events: blocking and daemon state are health items (decision 0030).
 func (d *differ) dns(next *State) {
 	for _, x := range d.res.DNS {
-		if id, ok := d.mapping[x.DeviceID]; ok && x.DeviceID != "" {
-			x.DeviceID = id
-		} else {
-			x.DeviceID = ""
-		}
+		x.DeviceID = d.stable(x.DeviceID)
 		next.DNS = append(next.DNS, x)
 	}
-	for _, x := range d.prev.DNS {
-		if d.o.Failed[x.Source] {
-			next.DNS = append(next.DNS, x)
-		}
-	}
+	next.DNS = carry(next.DNS, d.prev.DNS, func(x *model.DNSServer) string { return x.Source }, d.failedKeeps)
 }
 
 // port emits port_up / port_down / port_speed when a physical port of an
