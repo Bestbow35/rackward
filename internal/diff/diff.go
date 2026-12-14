@@ -49,10 +49,10 @@ type Device struct {
 	LastSeen     time.Time `json:"last_seen"`
 }
 
-// Link statuses.
+// Link statuses: the words a device's model.Status uses.
 const (
-	LinkUp   = "up"
-	LinkDown = "down"
+	LinkUp   = string(model.StatusUp)
+	LinkDown = string(model.StatusDown)
 )
 
 // Link is a stored link with its tracking state.

@@ -4,16 +4,19 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/model"
 )
 
 // FailAfter is how many failures in a row turn a check down (plan §8).
 const FailAfter = 3
 
 // Statuses a check can be in (the check table's CHECK constraint lists the same).
+// Up, down and unknown are the words a device's model.Status uses.
 const (
-	StatusUnknown = "unknown" // not checked yet
-	StatusUp      = "up"
-	StatusDown    = "down"
+	StatusUnknown = string(model.StatusUnknown) // not checked yet
+	StatusUp      = string(model.StatusUp)
+	StatusDown    = string(model.StatusDown)
 	StatusPaused  = "paused" // disabled, or its device is gone: not checked
 )
 
