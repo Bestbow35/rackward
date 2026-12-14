@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.8.0 — 2026-12-14
 
 - **Logs → Where logs come from warns about host names.** When Rackward is opened by a name instead of an IP address,
   the setup instructions now say that syslog goes straight to the server on its syslog port, never through a reverse
@@ -18,6 +18,8 @@ source carries; set it to the new number with the release's section.
   sign-in, on any machine whose logs Rackward gets), Rackward raises *failed logins*: one message per address per
   hour at most, naming the machines and the user names tried. Turn it on under Alerts → *Someone keeps failing to
   log in*.
+- **Under the hood: less duplicated code.** Repeated helpers in the collectors and the change tracker now share one
+  copy, and code nothing used is gone. Nothing you see changes.
 
 ## v1.7.0 — 2026-12-13
 
