@@ -309,7 +309,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	var homeLoop *home.Loop
 	var seedWidgets func() // the demo: widgets on the cards it recognises (set below)
 	if homeSet.Identify {
-		homeLoop = newHomeLoop(cfg, st, log)
+		homeLoop = newHomeLoop(st, log)
 		homeLoop.Sources = homeSet.Sources
 		if lab != nil {
 			homeLoop.Reader, homeLoop.LinkReader = lab, lab

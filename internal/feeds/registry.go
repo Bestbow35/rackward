@@ -112,7 +112,7 @@ func (r *registry) login(ctx context.Context, challenge string) error {
 	}
 	q.Set("scope", "repository:"+r.repo+":pull")
 	realm.RawQuery = q.Encode()
-	b, _, err := r.f.get(ctx, realm.String(), nil)
+	b, err := r.f.get(ctx, realm.String(), nil)
 	if err != nil {
 		return fmt.Errorf("registry token: %w", err)
 	}

@@ -98,7 +98,7 @@ func Apply(ctx context.Context, p *Plan, ex Existing, o Options, t Target) Resul
 	named := map[string]bool{}
 	for _, g := range p.Groups {
 		for _, c := range g.Cards {
-			key := ""
+			var key string
 			switch c.Action {
 			case "update":
 				key = c.Match

@@ -61,16 +61,17 @@ func or(s, def string) string {
 }
 
 // get sends one GET and returns a 2xx body; hdr adds request headers.
-func (f *Fetcher) get(ctx context.Context, u string, hdr map[string]string) ([]byte, http.Header, error) {
+func (f *Fetcher) get(ctx context.Context, u string, hdr map[string]string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", UserAgent)
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	return f.do(req)
+	b, _, err := f.do(req)
+	return b, err
 }
 
 func (f *Fetcher) do(req *http.Request) ([]byte, http.Header, error) {
@@ -135,7 +136,7 @@ func (f *Fetcher) github(ctx context.Context, repo string) (updates.Release, err
 	if f.GitHubToken != "" {
 		hdr["Authorization"] = "Bearer " + f.GitHubToken
 	}
-	b, _, err := f.get(ctx, or(f.GitHub, "https://api.github.com")+"/repos/"+repo+"/releases/latest", hdr)
+	b, err := f.get(ctx, or(f.GitHub, "https://api.github.com")+"/repos/"+repo+"/releases/latest", hdr)
 	if err != nil {
 		return updates.Release{}, err
 	}
@@ -171,7 +172,7 @@ func (f *Fetcher) mikrotik(ctx context.Context, product string) (updates.Release
 	if product != "routeros" {
 		return updates.Release{}, fmt.Errorf("mikrotik: unknown product %q", product)
 	}
-	b, _, err := f.get(ctx, or(f.MikroTik, "https://upgrade.mikrotik.com")+"/routeros/NEWESTa7.stable", nil)
+	b, err := f.get(ctx, or(f.MikroTik, "https://upgrade.mikrotik.com")+"/routeros/NEWESTa7.stable", nil)
 	if err != nil {
 		return updates.Release{}, err
 	}
@@ -191,7 +192,7 @@ func (f *Fetcher) mikrotik(ctx context.Context, product string) (updates.Release
 
 // openwrt reads OpenWrt's current stable release.
 func (f *Fetcher) openwrt(ctx context.Context) (updates.Release, error) {
-	b, _, err := f.get(ctx, or(f.OpenWrt, "https://downloads.openwrt.org")+"/.versions.json", nil)
+	b, err := f.get(ctx, or(f.OpenWrt, "https://downloads.openwrt.org")+"/.versions.json", nil)
 	if err != nil {
 		return updates.Release{}, err
 	}

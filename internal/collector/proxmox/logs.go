@@ -177,7 +177,7 @@ func taskEntry(t wireTaskLog) model.LogEntry {
 	if _, err := strconv.Atoi(t.ID); err == nil {
 		e.GuestID = t.ID
 	}
-	what := ""
+	var what string
 	switch t.Type {
 	case "vncshell", "termproxy", "spiceshell":
 		if t.ID == "" || e.GuestID == "" {

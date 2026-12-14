@@ -38,7 +38,7 @@ func (f *Fetcher) CVEs(ctx context.Context, cpe string, wait func(context.Contex
 		if f.NVDKey != "" {
 			hdr["apiKey"] = f.NVDKey
 		}
-		b, _, err := f.get(ctx, or(f.NVD, "https://services.nvd.nist.gov")+"/rest/json/cves/2.0?"+q.Encode(), hdr)
+		b, err := f.get(ctx, or(f.NVD, "https://services.nvd.nist.gov")+"/rest/json/cves/2.0?"+q.Encode(), hdr)
 		if err != nil {
 			return nil, err
 		}

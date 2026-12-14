@@ -42,12 +42,11 @@ func (w *writer) newPage() {
 }
 
 // need starts a new page unless h points are left on this one.
-func (w *writer) need(h float64) bool {
+func (w *writer) need(h float64) {
 	if w.page != nil && w.y-h >= margin+14 {
-		return false
+		return
 	}
 	w.newPage()
-	return true
 }
 
 func (w *writer) text(f pdf.Font, size, x, gray float64, s string) {

@@ -571,7 +571,7 @@ func (b *builder) write(doc *Doc, entries []*entry) {
 	b.labNotes()
 	b.servicesToCheck()
 	b.orphans(entries)
-	b.missing(entries)
+	b.missing()
 }
 
 func minutes(s float64) string {
@@ -965,7 +965,7 @@ func (b *builder) orphans(entries []*entry) {
 	}
 }
 
-func (b *builder) missing(entries []*entry) {
+func (b *builder) missing() {
 	b.p("## What's missing\n\n")
 	if len(b.gaps) == 0 {
 		b.p("Nothing: every device has a credentials location and a runbook, and every guest a recent backup.\n")

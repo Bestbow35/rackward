@@ -668,7 +668,8 @@ func fileName(s string) string {
 // GET /api/portmap?format=pdf|csv|cables[&device=<id>]
 func (s *server) portMap(w http.ResponseWriter, r *http.Request) {
 	format := cmp.Or(r.URL.Query().Get("format"), "pdf")
-	ext, kind, mime := "", "", "text/csv; charset=utf-8"
+	var ext string
+	kind, mime := "", "text/csv; charset=utf-8"
 	var draw func(*portmap.Map) ([]byte, error)
 	switch format {
 	case "pdf":

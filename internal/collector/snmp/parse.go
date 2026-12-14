@@ -408,7 +408,7 @@ func macTable(w Walk, bridge map[int]int, rows map[int]*ifRow) ([]model.FDBEntry
 		if e.port <= 0 || !model.UsableMAC(e.mac) {
 			continue
 		}
-		port := ""
+		var port string
 		if r := rows[bridge[e.port]]; r != nil {
 			port = r.Name
 		} else {

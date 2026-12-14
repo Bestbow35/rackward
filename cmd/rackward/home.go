@@ -4,14 +4,13 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/home"
 	"github.com/Bestbow35/rackward/internal/sources"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
 // newHomeLoop reads web services' pages for the start page (M10, decision 0024).
-func newHomeLoop(cfg *config.Config, st *store.Store, log *slog.Logger) *home.Loop {
+func newHomeLoop(st *store.Store, log *slog.Logger) *home.Loop {
 	return &home.Loop{Store: st, Reader: home.NewHTTPReader(0), Links: homeLinks(st), LinkReader: home.NewLocalReader(0), Log: log}
 }
 

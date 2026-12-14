@@ -203,7 +203,8 @@ func (s *server) noteChanges(w http.ResponseWriter, r *http.Request) {
 	}
 	out := NoteChanges{Since: since, DeviceID: dev, DeviceName: sb.name(dev), Counts: map[string]int{}, Items: []NoteChange{}}
 	for _, e := range evs {
-		cat, ok := "", false
+		var cat string
+		var ok bool
 		if e.DeviceID == dev {
 			cat, ok = changeOwn[e.Kind]
 		} else {
