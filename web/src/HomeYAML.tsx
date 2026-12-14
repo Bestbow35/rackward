@@ -1,0 +1,210 @@
+// Home as YAML (decision 0082): the whole page in one document — page
+// settings, groups with their sections, widths, cards, widgets and bookmarks,
+// and the info strip — for anyone who'd rather type than drag. It is checked
+// a moment after each change (problems by line, and what Apply would do);
+// nothing changes until Apply. Keys never appear: a widget keeps its keys
+// unless the document gives new ones.
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { api, HttpError, type YAMLPlan, type YAMLResult } from "./api";
+import { Icon } from "./Icons";
+
+const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x.message : dflt);
+
+export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [text, setText] = useState("");
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [plan, setPlan] = useState<YAMLPlan | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<YAMLResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const area = useRef<HTMLTextAreaElement>(null);
+  const gutter = useRef<HTMLPreElement>(null);
+  const seq = useRef(0);
+
+  const load = async () => {
+    setErr("");
+    try {
+      const d = await api.homeYAML();
+      setText(d.yaml);
+      setLoaded(d.yaml);
+      setPlan({ changes: [], problems: [] });
+    } catch (x) {
+      setErr(errText(x, "Could not read Home."));
+    }
+  };
+  useEffect(() => {
+    void load();
+  }, []);
+
+  // A moment after each change: what it would do, or what's wrong with it.
+  useEffect(() => {
+    if (loaded === null || text === loaded) return;
+    const n = ++seq.current;
+    setChecking(true);
+    const t = window.setTimeout(() => {
+      api
+        .checkHomeYAML(text)
+        .then((p) => n === seq.current && setPlan(p))
+        .catch((x) => n === seq.current && setErr(errText(x, "Could not check it.")))
+        .finally(() => n === seq.current && setChecking(false));
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [text, loaded]);
+
+  const edit = (v: string) => {
+    setText(v);
+    setResult(null);
+    setErr("");
+  };
+
+  const apply = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await api.applyHomeYAML(text);
+      setResult(r);
+      onDone();
+      await load();
+    } catch (x) {
+      setErr(errText(x, "Could not apply it."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const goTo = (line: number) => {
+    const el = area.current;
+    if (!el || line < 1) return;
+    const lines = text.split("\n");
+    const start = lines.slice(0, line - 1).reduce((s, l) => s + l.length + 1, 0);
+    el.focus();
+    el.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0));
+    const lh = parseFloat(getComputedStyle(el).lineHeight) || 18;
+    el.scrollTop = Math.max(0, (line - 4) * lh);
+  };
+
+  // Tab indents by two spaces, as YAML wants; Shift+Tab takes two away.
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Tab") return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    const from = value.lastIndexOf("\n", a - 1) + 1;
+    if (e.shiftKey) {
+      if (value.startsWith("  ", from)) {
+        edit(value.slice(0, from) + value.slice(from + 2));
+        requestAnimationFrame(() => el.setSelectionRange(Math.max(from, a - 2), Math.max(from, b - 2)));
+      }
+      return;
+    }
+    edit(value.slice(0, a) + "  " + value.slice(b));
+    requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2));
+  };
+
+  const upload = async (list: FileList | null) => {
+    const f = list?.[0];
+    if (f) edit(await f.text());
+  };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/yaml" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "home.yaml";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const lineCount = text.split("\n").length;
+  const dirty = loaded !== null && text !== loaded;
+  const problems = plan?.problems ?? [];
+  const changes = dirty ? plan?.changes ?? [] : [];
+  const removing = changes.filter((c) => c.includes("removed") || c.includes("back to the usual look"));
+  const canApply = dirty && !checking && !busy && problems.length === 0 && changes.length > 0;
+
+  return (
+    <section className="card home-import home-yaml" aria-labelledby="hy-title">
+      <h3 id="hy-title">
+        Home as YAML
+        <span className="spacer" />
+        <button type="button" className="icon-btn ghost" onClick={onClose} aria-label="Close">
+          <Icon name="close" size={16} />
+        </button>
+      </h3>
+      <p className="muted small">
+        All of Home in one file: page settings, groups and the sections they sit in, widths, cards, widgets, bookmarks and the info strip.
+        It's checked as you type, and nothing changes until you press <b>Apply</b>. Keys and passwords never appear here.
+      </p>
+      <div className="hy-editor">
+        <pre ref={gutter} className="hy-gutter" aria-hidden="true">
+          {Array.from({ length: lineCount }, (_, i) => i + 1).join("\n")}
+        </pre>
+        <textarea ref={area} value={text} onChange={(e) => edit(e.target.value)} onKeyDown={onKey} spellCheck={false} wrap="off"
+          aria-label="Home as YAML" onScroll={(e) => gutter.current && (gutter.current.scrollTop = e.currentTarget.scrollTop)} />
+      </div>
+      <div className="tile-editor-actions">
+        <button type="button" className="primary" onClick={() => void apply()} disabled={!canApply}>
+          {busy ? "Applying…" : changes.length > 0 ? `Apply ${changes.length} ${changes.length === 1 ? "change" : "changes"}` : "Apply"}
+        </button>
+        <button type="button" onClick={() => void load()} disabled={!dirty || busy} title="Back to Home as it is now">
+          <Icon name="refresh" size={14} /> Undo my edits
+        </button>
+        <span className="spacer" />
+        <label className="hi-upload button-like">
+          <Icon name="upload" size={14} /> Open a file
+          <input type="file" accept=".yaml,.yml,text/yaml" onChange={(e) => void upload(e.target.files)} />
+        </label>
+        <button type="button" onClick={download}>
+          <Icon name="download" size={14} /> Download
+        </button>
+      </div>
+      {err && <p className="error">{err}</p>}
+      <div className="hi-plan" aria-live="polite">
+        {checking && <p className="muted small">Checking…</p>}
+        {!checking && problems.length > 0 && (
+          <>
+            <p className="error small">
+              {problems.length === 1 ? "One thing to fix" : `${problems.length} things to fix`} before it can be applied:
+            </p>
+            <ul className="hy-problems">
+              {problems.map((p, i) => (
+                <li key={i}>
+                  {p.line > 0 ? (
+                    <button type="button" className="link-btn" onClick={() => goTo(p.line)}>
+                      line {p.line}
+                    </button>
+                  ) : (
+                    <span className="muted">the document</span>
+                  )}{" "}
+                  {p.text}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {!checking && problems.length === 0 && dirty && changes.length === 0 && <p className="muted small">This changes nothing.</p>}
+        {!checking && changes.length > 0 && (
+          <>
+            <p className="small">
+              <b>Apply</b> makes {changes.length === 1 ? "this change" : `these ${changes.length} changes`}
+              {removing.length > 0 && <span className="warn-text"> ({removing.length} of them take something away)</span>}:
+            </p>
+            <ul className="hy-changes small">
+              {changes.map((c, i) => (
+                <li key={i} className={removing.includes(c) ? "warn-text" : ""}>
+                  {c}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {result && (
+          <p className={result.problems.length ? "warn-text small" : "good small"}>
+            Applied {result.done.length} {result.done.length === 1 ? "change" : "changes"}.
+            {result.problems.length > 0 && <> These didn't go through: {result.problems.map((p) => p.text).join("; ")}</>}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

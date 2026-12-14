@@ -388,7 +388,9 @@ func (s *server) load(w http.ResponseWriter, r *http.Request) (*index, context.C
 		writeError(w, http.StatusInternalServerError, "could not read the inventory")
 		return nil, nil, nil, false
 	}
-	return newIndex(st), ctx, cancel, true
+	ix := newIndex(st)
+	s.namePorts(ctx, ix)
+	return ix, ctx, cancel, true
 }
 
 func (s *server) topology(w http.ResponseWriter, r *http.Request) {

@@ -192,42 +192,68 @@ func (e *exporter) services(in ExportInput) *yaml.Node {
 			groups = append(groups, c.Group)
 		}
 	}
-	for _, g := range groups {
-		cards := byGroup[g]
-		if len(cards) == 0 {
-			continue
+	// A group inside another (decision 0082) is written nested in it, after its cards.
+	parent := map[string]string{}
+	for _, g := range in.Groups {
+		if g.Parent != "" && g.Parent != g.Name {
+			parent[g.Name] = g.Parent
 		}
-		list := seq()
-		for _, c := range cards {
-			m := mapping()
-			if c.URL != "" {
-				put(m, "href", scalar(c.URL))
+	}
+	// A section with no cards of its own is still written, where its first group was.
+	for i := 0; i < len(groups); i++ {
+		if p := parent[groups[i]]; p != "" && !slices.Contains(groups, p) {
+			groups = slices.Insert(groups, i, p)
+		}
+	}
+	for _, g := range groups {
+		if parent[g] != "" && slices.Contains(groups, parent[g]) {
+			continue // written inside its parent
+		}
+		list := e.cardList(in, byGroup[g])
+		for _, child := range groups {
+			if parent[child] == g && len(byGroup[child]) > 0 {
+				list.Content = append(list.Content, one(child, e.cardList(in, byGroup[child])))
 			}
-			if c.Description != "" {
-				put(m, "description", scalar(c.Description))
-			}
-			if c.Icon != "" {
-				put(m, "icon", scalar(c.Icon+".png"))
-			}
-			var ws []*yaml.Node
-			for _, w := range in.Widgets {
-				if w.Tile == c.Key || slices.Contains(c.Members, w.Tile) {
-					ws = append(ws, e.widget(w, w.Slug, c.Name))
-				}
-			}
-			switch {
-			case len(ws) == 1:
-				put(m, "widget", ws[0])
-			case len(ws) > 1:
-				l := seq()
-				l.Content = ws
-				put(m, "widgets", l)
-			}
-			list.Content = append(list.Content, one(c.Name, m))
+		}
+		if len(list.Content) == 0 {
+			continue
 		}
 		root.Content = append(root.Content, one(g, list))
 	}
 	return root
+}
+
+// cardList is one group's cards as Homepage's services.
+func (e *exporter) cardList(in ExportInput, cards []ExportCard) *yaml.Node {
+	list := seq()
+	for _, c := range cards {
+		m := mapping()
+		if c.URL != "" {
+			put(m, "href", scalar(c.URL))
+		}
+		if c.Description != "" {
+			put(m, "description", scalar(c.Description))
+		}
+		if c.Icon != "" {
+			put(m, "icon", scalar(c.Icon+".png"))
+		}
+		var ws []*yaml.Node
+		for _, w := range in.Widgets {
+			if w.Tile == c.Key || slices.Contains(c.Members, w.Tile) {
+				ws = append(ws, e.widget(w, w.Slug, c.Name))
+			}
+		}
+		switch {
+		case len(ws) == 1:
+			put(m, "widget", ws[0])
+		case len(ws) > 1:
+			l := seq()
+			l.Content = ws
+			put(m, "widgets", l)
+		}
+		list.Content = append(list.Content, one(c.Name, m))
+	}
+	return list
 }
 
 func (e *exporter) bookmarks(in ExportInput) *yaml.Node {
@@ -438,9 +464,12 @@ func (e *exporter) settings(in ExportInput) *yaml.Node {
 	for _, g := range in.Groups {
 		looks[g.Name] = g
 	}
+	gms := map[string]*yaml.Node{}
+	var nested []string
 	for _, name := range in.Order {
 		g := looks[name]
 		gm := mapping()
+		gms[name] = gm
 		if g.Style == "column" {
 			// Homepage's default
 		} else {
@@ -461,7 +490,14 @@ func (e *exporter) settings(in ExportInput) *yaml.Node {
 		if g.HideHeader {
 			put(gm, "header", boolNode(false))
 		}
+		if g.Parent != "" && g.Parent != name && slices.Contains(in.Order, g.Parent) {
+			nested = append(nested, name) // inside its section's layout (decision 0082)
+			continue
+		}
 		put(layout, name, gm)
+	}
+	for _, name := range nested {
+		put(gms[looks[name].Parent], name, gms[name])
 	}
 	if len(layout.Content) > 0 {
 		put(m, "layout", layout)

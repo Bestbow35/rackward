@@ -319,6 +319,11 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     return m;
   }, [racks]);
   const allItems = useMemo(() => new Map((racks ?? []).flatMap((r) => r.items.map((it) => [it.id, it] as const))), [racks]);
+  /** A port for people: its live name with the faceplate position's ("Port7 (1gb 1)", decision 0083). */
+  const portText = (item: number, key: string) => {
+    const dev = allItems.get(item)?.device_id;
+    return (dev && live.get(dev)?.ports.find((p) => p.name === key)?.display) || portName(key);
+  };
   const drawCables = cabling || showCables;
 
   // Plugs drawn in the front ports of every cable that is drawn.
@@ -358,7 +363,7 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       return setPending({ rack: r.id, item: it.id, key });
     }
     if (pending.item === it.id && pending.key === key) return setPending(null);
-    if (existing) return setErr(`${itemName(it, byId)} ${portName(key)} already has a cable. Press Esc, then click it to change or remove that cable.`);
+    if (existing) return setErr(`${itemName(it, byId)} ${portText(it.id, key)} already has a cable. Press Esc, then click it to change or remove that cable.`);
     const from = pending;
     setPending(null);
     void act(() => api.patch({ a_item: from.item, a_port: from.key, b_item: it.id, b_port: key, color }), "Cable added.");
@@ -547,7 +552,7 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       onWire={onWire}
     />
   );
-  const pendingName = pending ? `${itemName(allItems.get(pending.item), byId)}, ${portName(pending.key)}` : "";
+  const pendingName = pending ? `${itemName(allItems.get(pending.item), byId)}, ${portText(pending.item, pending.key)}` : "";
 
   return (
     <div className="page">
@@ -690,8 +695,8 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       suggest={routeSuggestion(wireEdit)}
                       colors={colors}
                       ends={[
-                        `${itemName(allItems.get(wireEdit.a.item), byId)}, ${portName(wireEdit.a.port)}`,
-                        wireEdit.b ? `${itemName(allItems.get(wireEdit.b.item), byId)}, ${portName(wireEdit.b.port)}` : `leaves the rack: ${wireEdit.exit}`,
+                        `${itemName(allItems.get(wireEdit.a.item), byId)}, ${portText(wireEdit.a.item, wireEdit.a.port)}`,
+                        wireEdit.b ? `${itemName(allItems.get(wireEdit.b.item), byId)}, ${portText(wireEdit.b.item, wireEdit.b.port)}` : `leaves the rack: ${wireEdit.exit}`,
                       ]}
                       portChoices={portChoices}
                       onClose={() => setWireEdit(null)}

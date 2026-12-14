@@ -74,7 +74,7 @@ func Apply(ctx context.Context, p *Plan, ex Existing, o Options, t Target) Resul
 
 	// Groups' layouts.
 	for _, g := range p.Groups {
-		if g.Layout == nil || !may("group:"+g.Name) {
+		if (g.Layout == nil && g.Parent == "") || !may("group:"+g.Name) {
 			continue
 		}
 		cur := store.HomeGroup{Name: g.Name}
@@ -83,8 +83,13 @@ func Apply(ctx context.Context, p *Plan, ex Existing, o Options, t Target) Resul
 				cur = s
 			}
 		}
-		cur.Style, cur.Columns, cur.Icon, cur.Tab = g.Layout.Style, g.Layout.Columns, g.Layout.Icon, g.Layout.Tab
-		cur.Collapsed, cur.HideHeader = g.Layout.Collapsed, g.Layout.HideHeader
+		if g.Layout != nil {
+			cur.Style, cur.Columns, cur.Icon, cur.Tab = g.Layout.Style, g.Layout.Columns, g.Layout.Icon, g.Layout.Tab
+			cur.Collapsed, cur.HideHeader = g.Layout.Collapsed, g.Layout.HideHeader
+		}
+		if g.Parent != "" { // an import never takes a group out of the section it's in
+			cur.Parent = g.Parent
+		}
 		cur.Own = cur.Own || !slices.Contains(home.Categories, g.Name)
 		if err := t.SetHomeGroup(ctx, cur); err != nil {
 			fail("group "+g.Name, err)

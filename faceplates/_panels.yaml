@@ -1,0 +1,1321 @@
+# Front panels read from product photos (decision 0083): each model here was
+# compared, one by one, with its front image in the NetBox elevation-images
+# library at the pinned CATALOG_REF (CC0), on 2026-12-13, and is listed because
+# the photo differs from what the port list alone would draw. The codes are read
+# from small images, so a layout can be off; a hint file or the editor wins over
+# this file. Blocks, left to right:
+#   [cspxq][count][@first][:rows[order][cluster]]  RJ45, SFP, SFP+, SFP28, QSFP
+#   m management ports here (else at the right end), K console, / new line
+panels:
+  - panel: "K c12:2 c4 p"
+    models:
+      - "arista-ccs-710p-16p"
+  - panel: "K c:1s4"
+    models:
+      - "barracuda-f380"
+      - "barracuda-f400b"
+  - panel: "K c:2o12 p:2 q:2"
+    models:
+      - "alcatel-lucent-os6860-24"
+      - "alcatel-lucent-os6860-48"
+  - panel: "K s:2 c:2o12 p"
+    models:
+      - "alcatel-lucent-os6400-24"
+  - panel: "c q:2o"
+    models:
+      - "cisco-8201-24h8fh"
+  - panel: "c s:1s4"
+    models:
+      - "juniper-srx345"
+  - panel: "c s:2 p"
+    models:
+      - "barracuda-f400c-f20"
+  - panel: "c1 m c2:2o c2:2o c:2o p:2o s:2o"
+    models:
+      - "fortinet-fg-100f"
+  - panel: "c1 m c2:2o c2:2o c:2o s:2o"
+    models:
+      - "fortinet-fg-101e"
+  - panel: "c1 m c2:2o c:2o p:2o s:2o"
+    models:
+      - "fortinet-fg-201f"
+  - panel: "c1 m c:2o p:2o s:2o"
+    models:
+      - "fortinet-fg-120g"
+      - "fortinet-fg-121g"
+      - "fortinet-fg-400f"
+  - panel: "c1 m c:2o p:2o8 x:2o q"
+    models:
+      - "fortinet-fg-1000f"
+      - "fortinet-fg-1001f"
+  - panel: "c1 m c:2o s:2o"
+    models:
+      - "fortinet-fg-400e"
+  - panel: "c1 m c:2o s:2o p:2o x:2o"
+    models:
+      - "fortinet-fg-600f"
+  - panel: "c12:2o c"
+    models:
+      - "cisco-ws-c3560-12pc-s"
+  - panel: "c12:2o c2 p"
+    models:
+      - "cisco-c9200cx-12p-2x2g"
+      - "cisco-c9200cx-12p-2xgh"
+  - panel: "c12:2o c2 p c"
+    models:
+      - "cisco-c9200cx-12t-2x2g"
+  - panel: "c12:2o c8:2o p"
+    models:
+      - "cisco-c1300-24xt"
+  - panel: "c12:2o c:2"
+    models:
+      - "cisco-ws-c2960c-12pc-l"
+  - panel: "c12:2o p c"
+    models:
+      - "juniper-ex4100-f-12p"
+  - panel: "c12:2o p8:2o p1 c2:2 m"
+    models:
+      - "palo-alto-networks-pa-3250"
+  - panel: "c12:2o p8:2o q:2o p1 c2:2 m"
+    models:
+      - "palo-alto-networks-pa-3260"
+  - panel: "c12:2o s:2o c2"
+    models:
+      - "palo-alto-networks-pa-3050"
+  - panel: "c12:2o s:2o p4:2o p1 c2:2 m"
+    models:
+      - "palo-alto-networks-pa-3220"
+  - panel: "c12:2o4 c2 p"
+    models:
+      - "cisco-ws-c3560cx-12pd-s"
+  - panel: "c12:2o4 c2 s"
+    models:
+      - "cisco-ws-c3560cx-12pc-s"
+      - "cisco-ws-c3560cx-12tc-s"
+  - panel: "c12:2o8 p10:2o x:2o p1 c2:2 m"
+    models:
+      - "palo-alto-networks-pa-3410"
+      - "palo-alto-networks-pa-3420"
+  - panel: "c12:2o8 p10:2o x:2o q:2o p1 c2:2 m"
+    models:
+      - "palo-alto-networks-pa-3430"
+      - "palo-alto-networks-pa-3440"
+  - panel: "c12@3:2o s:2o c2"
+    models:
+      - "palo-alto-networks-pa-3020"
+  - panel: "c12@3:2o s:2o p:2o c2"
+    models:
+      - "palo-alto-networks-pa-5050"
+      - "palo-alto-networks-pa-5060"
+  - panel: "c16:2o c1 s1 c1 s1"
+    models:
+      - "cisco-sg250-18-k9"
+  - panel: "c16:2o c2:2 s:2"
+    models:
+      - "cisco-sg300-20"
+  - panel: "c16:2o c8:2o c16:2o c8:2o / c16:2o c8:2o c16:2o c8:2o x:2 q:2"
+    models:
+      - "arista-ccs-720xp-96zc2-2f"
+      - "arista-ccs-720xp-96zc2-4f"
+      - "arista-ccs-720xp-96zc2-f"
+  - panel: "c16:2o c8:2o c16:2o c8:2o x:2"
+    models:
+      - "arista-ccs-720xp-48y6-2f"
+      - "arista-ccs-720xp-48y6-f"
+      - "arista-ccs-720xp-48y6-r"
+  - panel: "c16:2o c8:2o c16:2o c8:2o x:2 q:2"
+    models:
+      - "arista-ccs-720xp-48zc2-2f"
+      - "arista-ccs-720xp-48zc2-f"
+  - panel: "c16:2o c8:2o x:2"
+    models:
+      - "arista-ccs-720xp-24y6-2f"
+      - "arista-ccs-720xp-24y6-f"
+      - "arista-ccs-720xp-24zy4-2f"
+      - "arista-ccs-720xp-24zy4-f"
+  - panel: "c24:2o12 c1 c1 s1 s:2"
+    models:
+      - "cisco-sf250-24-k9"
+      - "cisco-sf250-24p-k9"
+  - panel: "c24:2o12 c1 s1 c1 s1"
+    models:
+      - "cisco-sg250-26hp-k9"
+      - "cisco-sg250-26p-k9"
+  - panel: "c24:2o12 c2 s"
+    models:
+      - "hpe-aruba-2530-24"
+  - panel: "c24:2o12 c2:2 p:2"
+    models:
+      - "cisco-sg250x-24-k9"
+      - "cisco-sg250x-24p-k9"
+      - "d-link-dgs-3130-30ts"
+      - "netgear-s3300-28x-poep"
+  - panel: "c24:2o12 c2:2 s:2"
+    models:
+      - "cisco-sf112-24"
+      - "cisco-sg220-26p"
+      - "cisco-sg300-28"
+      - "cisco-sg300-28p"
+  - panel: "c24:2o12 c2:2 s:2 K"
+    models:
+      - "avaya-ers-3526t-pwr-plus"
+  - panel: "c24:2o12 c4"
+    models:
+      - "cisco-c9200l-24p-4g"
+      - "cisco-c9200l-24t-4g"
+  - panel: "c24:2o12 c4 s"
+    models:
+      - "hpe-procurve-2520-24-poe"
+  - panel: "c24:2o12 c:2"
+    models:
+      - "cisco-ws-c2960-24lc-s"
+  - panel: "c24:2o12 p:2 c24:2o12"
+    models:
+      - "arista-dcs-7020tr-48-f"
+      - "arista-dcs-7020tr-48-r"
+      - "arista-dcs-7020tra-48-f"
+      - "arista-dcs-7020tra-48-r"
+  - panel: "c24:2o12 q:2 c24:2o12"
+    models:
+      - "arista-dcs-7050tx3-48c8-f"
+      - "arista-dcs-7050tx3-48c8-r"
+      - "arista-dcs-7280tr-48c6-f"
+      - "arista-dcs-7280tr-48c6-r"
+  - panel: "c24:2o12 s c"
+    models:
+      - "cisco-ws-c2960x-24psq-l"
+  - panel: "c2:2o c2:2o c2:2o c:2o s:2o"
+    models:
+      - "fortinet-fg-100e"
+      - "fortinet-fg-100ef"
+  - panel: "c2:2o c2:2o c:2o s:2o"
+    models:
+      - "fortinet-fg-140e-poe"
+  - panel: "c48:2o12 c1 c1 s1 s:2"
+    models:
+      - "cisco-sf250-48-k9"
+      - "cisco-sf250-48hp-k9"
+  - panel: "c48:2o12 c1 c2:2"
+    models:
+      - "ipcampower-48p4g-af2"
+  - panel: "c48:2o12 c1 s1 c1 s1"
+    models:
+      - "cisco-sg250-50p-k9"
+  - panel: "c48:2o12 c2 s"
+    models:
+      - "hpe-aruba-2530-48"
+      - "hpe-aruba-2530-48-poep"
+  - panel: "c48:2o12 c2:2 p:2"
+    models:
+      - "cisco-sg250x-48-k9"
+      - "cisco-sg250x-48p-k9"
+      - "d-link-dgs-3130-54ps"
+      - "d-link-dgs-3130-54ts"
+      - "netgear-s3300-52x"
+  - panel: "c48:2o12 c2:2 s:2"
+    models:
+      - "cisco-sf220-48p"
+      - "cisco-sg300-52"
+  - panel: "c48:2o12 c4"
+    models:
+      - "cisco-c9200l-48t-4g"
+  - panel: "c48:2o16 / c48:2o16"
+    models:
+      - "cisco-n9k-c93128tx"
+  - panel: "c48:2o16 c2:2 p:2"
+    models:
+      - "d-link-dgs-1520-52"
+  - panel: "c48:2o16 q6:2 / c48:2o16"
+    models:
+      - "cisco-n9k-c93120tx"
+  - panel: "c48:2o16 q6:2 / c48:2o16 q6:2"
+    models:
+      - "cisco-n9k-c93216tc-fx2"
+  - panel: "c48:2o16 q:2 c"
+    models:
+      - "arista-dcs-7050tx-64"
+  - panel: "c48@2:2o16 p:2o c"
+    models:
+      - "supermicro-sse-g3648b"
+  - panel: "c48@2:2o16 q:2 c"
+    models:
+      - "nvidia-sn2201"
+  - panel: "c4:2o p16:2o8 q4:2o q1 p2:2 c2:2 m"
+    models:
+      - "palo-alto-networks-pa-5220"
+      - "palo-alto-networks-pa-5250"
+      - "palo-alto-networks-pa-5260"
+      - "palo-alto-networks-pa-5280"
+  - panel: "c4@3:2o s:2o4 c2:2 m"
+    models:
+      - "palo-alto-networks-pa-820"
+      - "palo-alto-networks-pa-850"
+  - panel: "c6:2o2 c2 p"
+    models:
+      - "cisco-ws-c3560cx-8xpd-s"
+  - panel: "c8:1s4 c1 s1 c1 s1"
+    models:
+      - "cisco-c1200-8p-e-2g"
+      - "cisco-c1200-8t-e-2g"
+  - panel: "c8:2o c"
+    models:
+      - "cisco-ws-c2960c-8pc-l"
+      - "cisco-ws-c2960c-8tc-s"
+      - "cisco-ws-c2960cg-8tc-l"
+  - panel: "c8:2o c1 p:2"
+    models:
+      - "ubiquiti-unifi-dream-machine-pro"
+      - "ubiquiti-unifi-dream-machine-pro-max"
+  - panel: "c8:2o c16:2o x:2 p:2"
+    models:
+      - "juniper-ex4100-24p"
+  - panel: "c8:2o c2 p"
+    models:
+      - "cisco-c9200cx-8p-2x2g"
+      - "cisco-c9200cx-8p-2xgh"
+  - panel: "c8:2o c2 s p"
+    models:
+      - "juniper-nfx250"
+  - panel: "c8:2o c2:2 p"
+    models:
+      - "juniper-ex4000-8p"
+  - panel: "c8:2o c2:2 s"
+    models:
+      - "eltex-mes2308p"
+  - panel: "c8:2o p12:2o x:2o q4:2o q1 p:2"
+    models:
+      - "palo-alto-networks-pa-5410"
+      - "palo-alto-networks-pa-5420"
+      - "palo-alto-networks-pa-5430"
+      - "palo-alto-networks-pa-5440"
+  - panel: "c8:2o s:2"
+    models:
+      - "cisco-ws-c2960l-8ps-ll"
+  - panel: "c8:2o s:2o p:2o c2:2"
+    models:
+      - "palo-alto-networks-pa-3060"
+  - panel: "c8:2o4 c2"
+    models:
+      - "cisco-ws-c3560cx-8pt-s"
+  - panel: "c8:2o4 c2 s"
+    models:
+      - "cisco-ws-c2960cx-8pc-l"
+      - "cisco-ws-c2960cx-8tc-l"
+      - "cisco-ws-c3560cx-8pc-s"
+      - "cisco-ws-c3560cx-8tc-s"
+  - panel: "c8:2o4 c2:2"
+    models:
+      - "check-point-sg7000"
+  - panel: "c8@2:2o c s"
+    models:
+      - "cisco-isr-1111-8p"
+      - "cisco-isr-1121x-8p"
+  - panel: "c:1s4"
+    models:
+      - "cisco-cbs250-8pp-d"
+      - "cisco-cbs250-8t-d"
+      - "cisco-sg110-16"
+      - "hpe-officeconnect-1820-8g"
+      - "hpe-officeconnect-1820-8g-poe-65w"
+      - "hpe-officeconnect-1920s-8g"
+      - "linksys-lgs308p"
+      - "netgear-gs108pev3"
+      - "netgear-gs108pp"
+      - "netgear-gs116"
+      - "netgear-gs308ep"
+      - "netgear-gs308t"
+      - "ubiquiti-unifi-switch-lite-8-poe"
+      - "zyxel-es1100-8p"
+  - panel: "c:1s4 p"
+    models:
+      - "cisco-c1300-8mgp-2x"
+  - panel: "c:1s4 p:1"
+    models:
+      - "juniper-srx380"
+  - panel: "c:1s4 p:1s4"
+    models:
+      - "cisco-sx550x-16ft"
+  - panel: "c:1s4 s"
+    models:
+      - "cisco-c1000-8t-2g-l"
+      - "cisco-c1300-8fp-2g"
+      - "cisco-c1300-8p-e-2g"
+      - "cisco-c1300-8t-e-2g"
+      - "cisco-cbs250-8t-e-2g"
+      - "cisco-sg250-10p-k9"
+      - "smc-networks-smcgs8p-smart"
+  - panel: "c:1s5 p"
+    models:
+      - "mikrotik-rb4011igs-plus-rm"
+  - panel: "c:1s8 p"
+    models:
+      - "ubiquiti-unifi-switch-enterprise-24-poe"
+  - panel: "c:1s8 x"
+    models:
+      - "ubiquiti-enterprise-campus-switch-24-port-poe"
+  - panel: "c:2 p:2o"
+    models:
+      - "fortinet-fg-3000d"
+  - panel: "c:2o"
+    models:
+      - "fortinet-fg-300c"
+      - "fortinet-fg-310b"
+      - "palo-alto-networks-pa-220"
+      - "palo-alto-networks-pa-440"
+      - "palo-alto-networks-pa-450"
+      - "palo-alto-networks-pa-460"
+  - panel: "c:2o p"
+    models:
+      - "cisco-c1300-12xt-2x"
+      - "cisco-c9200cx-8uxg-2x"
+      - "huawei-s5735-l8t4x-a1"
+      - "juniper-ex4000-12mp"
+      - "juniper-ex4000-12p"
+      - "juniper-ex4000-12t"
+  - panel: "c:2o p:1s4"
+    models:
+      - "cisco-c1300-16xts"
+      - "cisco-c1300-24xts"
+  - panel: "c:2o s"
+    models:
+      - "cisco-firepower-2110"
+      - "cisco-ws-c3560c-12pc-s"
+      - "hpe-officeconnect-1920-8g"
+      - "hpe-procurve-2520-8-poe"
+      - "hpe-procurve-2520g-8-poe"
+      - "huawei-s5735-l8p4s-a-v2"
+      - "huawei-s5735-l8p4s-a1"
+  - panel: "c:2o s p"
+    models:
+      - "juniper-ex2300-c-12p"
+  - panel: "c:2o s:2"
+    models:
+      - "linksys-lgs528"
+      - "mikrotik-crs112-8p-4s-in"
+  - panel: "c:2o s:2o"
+    models:
+      - "ubiquiti-unifi-switch-16-poe-150w-gen1"
+  - panel: "c:2o s:2o p"
+    models:
+      - "huawei-s5735-l24lu8s4xe-qa-v2"
+  - panel: "c:2o s:2o p:2o"
+    models:
+      - "cisco-n540x-12z16g-sys-a"
+      - "cisco-n540x-12z16g-sys-d"
+  - panel: "c:2o s:2o8 p:2o"
+    models:
+      - "grandstream-gwn7831"
+  - panel: "c:2o x:2o"
+    models:
+      - "f5-big-ip-r2600"
+  - panel: "c:2o12 p"
+    models:
+      - "huawei-s5720-52x-pwr-si-ac"
+      - "zte-zxr10-5950-28pd-l"
+      - "zte-zxr10-5950-28td-l"
+  - panel: "c:2o12 p:2"
+    models:
+      - "cisco-c1300-48fp-4x"
+      - "cisco-c1300-48mgp-4x"
+      - "cisco-c1300-48p-4x"
+      - "cisco-c1300-48t-4x"
+      - "cisco-cbs250-48t-4x"
+      - "cisco-meraki-ms120-24p"
+      - "cisco-meraki-ms120-48"
+      - "cisco-meraki-ms120-48fp"
+      - "cisco-meraki-ms120-48lp"
+      - "cisco-meraki-ms125-24p"
+      - "cisco-meraki-ms125-48fp"
+      - "cisco-meraki-ms125-48lp"
+      - "cisco-sg350xg-24t"
+      - "cisco-sg500x-48-k9"
+      - "cisco-sg550x-24-k9"
+      - "cisco-sg550x-24mp-k9"
+      - "cisco-sg550x-48"
+      - "eltex-mes2348p"
+      - "fortinet-fs-148f"
+      - "fortinet-fs-148f-fpoe"
+      - "hpe-aruba-1930-48g"
+      - "hpe-aruba-6200f-24g-4sfpp"
+      - "hpe-aruba-6200f-24g-4sfpp-b"
+      - "hpe-aruba-6200f-24g-poe4-4sfpp"
+      - "hpe-aruba-6200f-48g-4sfpp"
+      - "hpe-aruba-6200f-48g-poe4-4sfpp-370w"
+      - "hpe-aruba-6200f-48g-poe4-4sfpp-740w"
+      - "huawei-s5731-h24t4xc"
+      - "huawei-s5735-l48p4xe-a-v2"
+      - "juniper-ex4000-24mp"
+      - "juniper-ex4000-24p"
+      - "juniper-ex4000-24t"
+      - "juniper-ex4000-48mp"
+      - "juniper-ex4000-48p"
+      - "juniper-ex4000-48t"
+      - "lenovo-rackswitch-g8052"
+  - panel: "c:2o12 p:2 q:2"
+    models:
+      - "dell-powerswitch-n3248p-on"
+      - "fortinet-fs-548d-fpoe"
+  - panel: "c:2o12 p:2o"
+    models:
+      - "ubiquiti-unifi-switch-24-pro"
+      - "ubiquiti-unifi-switch-24-pro-poe-gen2"
+      - "ubiquiti-unifi-switch-48-pro"
+      - "ubiquiti-unifi-switch-48-pro-poe-gen2"
+  - panel: "c:2o12 p:2o s:2o"
+    models:
+      - "ubiquiti-unifi-switch-48-gen1"
+  - panel: "c:2o12 s:2"
+    models:
+      - "cisco-c1300-48fp-4g"
+      - "cisco-c1300-48p-4g"
+      - "cisco-c1300-48t-4g"
+      - "cisco-cbs250-48t-4g"
+      - "cisco-sg110-24"
+      - "cisco-sg110-24hp"
+      - "cisco-sg112-24"
+      - "cisco-sg250-26-k9"
+      - "cisco-sg250-50hp-k9"
+      - "cisco-sg350-52"
+      - "cisco-sg500-28p-k9"
+      - "cisco-ws-c2960x-24ps-l"
+      - "cisco-ws-c2960x-24ts-l"
+      - "cisco-ws-c2960x-24ts-ll"
+      - "cisco-ws-c2960x-48fps-l"
+      - "cisco-ws-c2960x-48lps-l"
+      - "cisco-ws-c2960x-48ts-l"
+      - "cisco-ws-c2960xr-24ts-i"
+      - "cisco-ws-c2960xr-48fps-i"
+      - "cisco-ws-c2960xr-48lps-i"
+      - "cisco-ws-c2960xr-48ts-i"
+      - "cisco-ws-c3560-48ps"
+      - "cisco-ws-c3750v2-48ps-s"
+      - "hpe-1810-48g"
+      - "hpe-officeconnect-1820-48g"
+      - "hpe-officeconnect-1820-48g-poe-370w"
+      - "hpe-procurve-2520g-24-poe"
+      - "hpe-procurve-2810-24g"
+      - "hpe-procurve-2810-48g"
+  - panel: "c:2o12 x:2"
+    models:
+      - "arista-dcs-7010tx-48-dc-f"
+      - "arista-dcs-7010tx-48-dc-r"
+      - "arista-dcs-7010tx-48-f"
+      - "arista-dcs-7010tx-48-r"
+      - "hpe-aruba-6300f-24g-4sfp56"
+      - "hpe-aruba-6300f-24g-poe4-4sfp56"
+      - "hpe-aruba-6300f-48g-4sfp56"
+      - "hpe-aruba-6300f-48g-poe4-4sfp56"
+      - "hpe-aruba-6300m-24g-4sfp56"
+      - "hpe-aruba-6300m-24g-poe4-4sfp56"
+      - "hpe-aruba-6300m-48g-4sfp56"
+      - "hpe-aruba-6300m-48g-poe4-4sfp56"
+  - panel: "c:2o12 x:2 q:2"
+    models:
+      - "cisco-n9k-c9348gc-fx3"
+      - "cisco-n9k-c9348gc-fx3ph"
+      - "cisco-n9k-c9348gc-fxp"
+      - "extreme-networks-4120-24mw-4y"
+      - "extreme-networks-4120-48mw-4y"
+      - "huawei-cloudengine-s5732-h48um4y2cz-v2"
+      - "huawei-s5732-h48um2cc"
+  - panel: "c:2o16"
+    models:
+      - "cisco-n9k-c9396tx"
+  - panel: "c:2o16 p q"
+    models:
+      - "cisco-meraki-ms150-48mp-4x"
+  - panel: "c:2o16 p:2"
+    models:
+      - "arista-dcs-7010t-48"
+      - "arista-dcs-7010t-48-f"
+      - "arista-dcs-7010t-48-r"
+      - "dell-powerswitch-s3048-on-os9"
+      - "edgecore-as4625-54t-o-ac-b"
+      - "edgecore-as4625-54t-o-ac-f"
+  - panel: "c:2o16 p:2o"
+    models:
+      - "ubiquiti-unifi-switch-enterprise-48-poe"
+  - panel: "c:2o16 q:2"
+    models:
+      - "arista-dcs-7050tx-72q"
+      - "cisco-n3k-c31108tc-v"
+      - "cisco-n3k-c31108tcv-32t"
+      - "cisco-n3k-c3172tq-10gt"
+      - "cisco-n9k-c93108tc-ex"
+      - "cisco-n9k-c93108tc-fx"
+      - "cisco-n9k-c93108tc-fx3"
+      - "cisco-n9k-c93108tc-fx3p"
+      - "cisco-n9k-c9372tx"
+      - "cisco-n9k-c9372tx-e"
+      - "hpe-aruba-8360-48xt4c-back-to-front"
+      - "hpe-aruba-8360-48xt4c-front-to-back"
+      - "juniper-qfx5100-48t-6q"
+  - panel: "c:2o16 s"
+    models:
+      - "hpe-hp-5120-48g-ei"
+      - "hpe-hp-5120-48g-ei-2-slots"
+  - panel: "c:2o16 x:2"
+    models:
+      - "arista-ccs-722xpm-48zy8-2f"
+  - panel: "c:2o16 x:2 p:2"
+    models:
+      - "arista-ccs-722xpm-48y4-2f"
+      - "juniper-ex4100-48p"
+      - "juniper-ex4100-48t"
+  - panel: "c:2o16 x:2 q:2"
+    models:
+      - "arista-ccs-720xp-48txh-2c-s"
+  - panel: "c:2o4"
+    models:
+      - "juniper-srx240h2"
+      - "juniper-srx240h2-poe"
+      - "palo-alto-networks-pa-500"
+  - panel: "c:2o4 p:2o"
+    models:
+      - "cisco-c8500l-8s4x"
+  - panel: "c:2o4 s"
+    models:
+      - "hpe-aruba-2530-8-poep"
+      - "hpe-aruba-2530-8g"
+      - "hpe-aruba-2530-8g-poep"
+  - panel: "c:2o8"
+    models:
+      - "digitus-dn-95117"
+      - "longshine-lcs-fs9116-b"
+      - "zyxel-gs1100-16"
+  - panel: "c:2o8 p"
+    models:
+      - "cisco-c1300-16p-4x"
+      - "cisco-ie-9320-24p4x"
+      - "huawei-s5735-l24p4x-a1"
+      - "levelone-geu-1629"
+      - "mikrotik-crs418-8p-8g-2s-plus-rm"
+      - "mikrotik-css318-16g-2s-plus-in"
+      - "snr-s5210g-24tx"
+      - "tp-link-sg3218xp-m2-v1"
+  - panel: "c:2o8 p q"
+    models:
+      - "cisco-meraki-ms150-24mp-4x"
+  - panel: "c:2o8 p:2"
+    models:
+      - "mikrotik-crs328-24p-4s-plus-rm"
+  - panel: "c:2o8 q:2"
+    models:
+      - "arista-dcs-7280tr3-40c6-f"
+      - "arista-dcs-7280tr3-40c6-r"
+  - panel: "c:2o8 s"
+    models:
+      - "cisco-c1200-16p-2g"
+      - "cisco-c1200-16t-2g"
+      - "cisco-c1300-16fp-2g"
+      - "cisco-c1300-16p-2g"
+      - "cisco-c1300-16t-2g"
+      - "cisco-cbs250-16t-2g"
+      - "cisco-cbs350-16t-2g"
+      - "grandstream-gwn7803p"
+      - "hpe-officeconnect-1920-16g"
+      - "hpe-officeconnect-1920-24g-poe-180w"
+      - "hpe-procurve-1800-24g"
+      - "huawei-s5735-l24p4s-a1"
+  - panel: "c:2o8 s:2o"
+    models:
+      - "tp-link-t1600g-28ps"
+      - "ubiquiti-unifi-switch-16-poe-gen2"
+  - panel: "m c p"
+    models:
+      - "arista-awe-5310"
+  - panel: "m c12:2o8 p:2"
+    models:
+      - "extreme-networks-x620-16t"
+  - panel: "m c24:2o12 p:2"
+    models:
+      - "extreme-networks-4220-4mw-20p-4x"
+  - panel: "m c24:2o12 p:2 c16:2o c8:2o"
+    models:
+      - "extreme-networks-4220-48p-4x"
+      - "extreme-networks-4220-48t-4x"
+      - "extreme-networks-4220-8mw-40p-4x"
+  - panel: "m c2:2 c16:2o x:2o q:2o"
+    models:
+      - "fortinet-fg-2600f"
+  - panel: "m c2:2o c:2o s:2o"
+    models:
+      - "fortinet-fg-200d"
+  - panel: "m c8:2o c4:2o p"
+    models:
+      - "extreme-networks-4220-4mw-8p-4x"
+  - panel: "m c:2o p"
+    models:
+      - "extreme-networks-4220-12p-4x"
+      - "extreme-networks-4220-12t-4x"
+      - "f5-big-ip-2000"
+  - panel: "m c:2o p:2"
+    models:
+      - "extreme-networks-x620-8t-2x"
+  - panel: "m c:2o p:2o"
+    models:
+      - "extreme-networks-x440-g2-12p-10ge4"
+      - "extreme-networks-x440-g2-12t-10ge4"
+  - panel: "m c:2o s:2o"
+    models:
+      - "extreme-networks-x440-g2-12t8fx-ge4"
+  - panel: "m c:2o s:2o p"
+    models:
+      - "fortinet-fg-800d"
+  - panel: "m c:2o12 p"
+    models:
+      - "extreme-networks-4220-24p-4x"
+      - "extreme-networks-4220-24t-4x"
+      - "fortinet-fs-424e-fpoe"
+      - "fortinet-fs-424e-poe"
+  - panel: "m c:2o12 p:2"
+    models:
+      - "arista-ccs-720dp-24s-2f"
+      - "arista-ccs-720dp-24zs-2f"
+      - "arista-ccs-720dp-48s-2f"
+      - "arista-ccs-720dp-48zs-2f"
+      - "arista-ccs-720dt-24s-2f"
+      - "arista-ccs-720dt-48s-2f"
+  - panel: "m c:2o16 p:2o"
+    models:
+      - "extreme-networks-5320-48p-8xe"
+  - panel: "m c:2o16 q:2"
+    models:
+      - "extreme-networks-x590-24t-1q-2c"
+  - panel: "m c:2o16 q:2o"
+    models:
+      - "extreme-networks-x690-48t-2q-4c"
+  - panel: "m c:2o16 s:2o p:2o"
+    models:
+      - "extreme-networks-x440-g2-48p-10ge4"
+      - "extreme-networks-x440-g2-48t-10ge4"
+      - "extreme-networks-x440-g2-48t-10ge4-dc"
+  - panel: "m c:2o8"
+    models:
+      - "extreme-networks-x620-16p"
+  - panel: "m c:2o8 s"
+    models:
+      - "extreme-networks-x440-g2-24t-ge4"
+  - panel: "m c:2o8 s:2o p:2o"
+    models:
+      - "extreme-networks-x440-g2-24p-10ge4"
+      - "extreme-networks-x440-g2-24t-10ge4"
+      - "extreme-networks-x440-g2-24t-10ge4-dc"
+  - panel: "m p"
+    models:
+      - "extreme-networks-4220-8x"
+  - panel: "m p s c:2o4"
+    models:
+      - "sophos-xgs-4300"
+  - panel: "m p:2o"
+    models:
+      - "extreme-networks-x620-10x"
+  - panel: "m p:2o c4 c4"
+    models:
+      - "hpe-aruba-ec-m-h-ac"
+      - "hpe-aruba-ec-s-p-ac"
+      - "hpe-aruba-ec-s-p-dc"
+  - panel: "m p:2o q"
+    models:
+      - "f5-big-ip-i5600"
+      - "f5-big-ip-i5800"
+      - "f5-big-ip-i7800"
+  - panel: "m p:2o q:2"
+    models:
+      - "extreme-networks-x590-24x-1q-2c"
+  - panel: "m p:2o12 q:2o"
+    models:
+      - "juniper-qfx5110-48s-afi"
+      - "juniper-qfx5110-48s-afo"
+      - "juniper-qfx5110-48s-dc-afi"
+      - "juniper-qfx5110-48s-dc-afo"
+  - panel: "m p:2o16"
+    models:
+      - "fortinet-fg-3200d"
+  - panel: "m p:2o4"
+    models:
+      - "arista-awe-5510"
+  - panel: "m p:2o8"
+    models:
+      - "extreme-networks-x620-16x"
+  - panel: "m q p:2o"
+    models:
+      - "fortinet-fg-3700d"
+      - "juniper-mx204"
+  - panel: "m q x:2o4"
+    models:
+      - "juniper-acx7024-ac"
+      - "juniper-acx7024x"
+  - panel: "m q:2o"
+    models:
+      - "cisco-8202-32fh-m"
+      - "cisco-8212-48fh-m"
+      - "cisco-8711-32fh-m"
+  - panel: "m s c:2o4"
+    models:
+      - "sophos-xgs-2100"
+  - panel: "m s8:2o c8:2o p:2 s8:2o c8:2o"
+    models:
+      - "fortinet-fg-1000d"
+  - panel: "m s:2o c:2o"
+    models:
+      - "fortinet-fg-500d"
+  - panel: "m s:2o c:2o p"
+    models:
+      - "fortinet-fg-600d"
+  - panel: "m s:2o c:2o p:2"
+    models:
+      - "cisco-asr-920-12cz-a"
+      - "cisco-asr-920-12cz-d"
+  - panel: "m s:2o c:2o p:2o"
+    models:
+      - "fortinet-fg-1200d"
+      - "fortinet-fg-1500dt"
+  - panel: "m s:2o p:2o"
+    models:
+      - "cisco-asr-920-24sz-m"
+  - panel: "m s:2o12 x:2"
+    models:
+      - "arista-ccs-720df-48y-2f"
+  - panel: "m s:2o8 p"
+    models:
+      - "fortinet-fs-424e-fiber"
+  - panel: "m s:2o8 p:2o"
+    models:
+      - "extreme-networks-x440-g2-24x-10ge4"
+  - panel: "m x:2o q"
+    models:
+      - "fortinet-fg-3701f"
+  - panel: "p c1@13 c1@14 c12:2o6"
+    models:
+      - "hpe-aruba-2930f-12g-poep-2sfpp"
+      - "hpe-aruba-6100-12g-poe4-2sfpp"
+  - panel: "p c:2o"
+    models:
+      - "hpe-aruba-2930f-8g-poep-2sfpp"
+  - panel: "p c:2o8"
+    models:
+      - "mikrotik-ccr2004-16g-2s-plus"
+  - panel: "p s c"
+    models:
+      - "mikrotik-ccr1009-7g-1c-1s-plus"
+  - panel: "p s:1s4"
+    models:
+      - "mikrotik-ccr1016-12s-1s-plus"
+  - panel: "p10 p:2"
+    models:
+      - "cisco-c1300-12xs"
+  - panel: "p16:2o p16:2o q:2 c"
+    models:
+      - "arista-dcs-7050tx-48"
+  - panel: "p16:2o q p16:2o"
+    models:
+      - "arista-dcs-7020sr-32c2-f"
+      - "arista-dcs-7020sr-32c2-r"
+  - panel: "p16:2o q:2o p12:2o"
+    models:
+      - "cisco-n540-28z4c-sys-a"
+      - "cisco-n540-28z4c-sys-d"
+  - panel: "p16:2o8 / p16:2o8"
+    models:
+      - "cisco-c6832-x-le"
+  - panel: "p20 p:2"
+    models:
+      - "cisco-c1300-24xs"
+  - panel: "p20:2o q:1 p20:2o"
+    models:
+      - "ciena-5162"
+  - panel: "p20:2o q:2o p20:2o"
+    models:
+      - "ciena-5170"
+  - panel: "p24:2o q:2 p24:2o"
+    models:
+      - "arista-dcs-7280sr-48c6-f"
+      - "arista-dcs-7280sr-48c6-r"
+      - "arista-dcs-7280sra-48c6-f"
+      - "arista-dcs-7280sra-48c6-r"
+  - panel: "p24:2o12 q:2 p24:2o12"
+    models:
+      - "arista-dcs-7050sx3-48c8-f"
+      - "arista-dcs-7050sx3-48c8-r"
+  - panel: "p24:2o12 q:2 p4:2o"
+    models:
+      - "dell-powerswitch-s4128f-on"
+  - panel: "p24:2o4 q p24:2o4"
+    models:
+      - "arista-dcs-7130lbr-48s6qd-f"
+      - "arista-dcs-7130lbr-48s6qd-r"
+  - panel: "p24:2o8 q / p16:2o8"
+    models:
+      - "cisco-c6840-x-le-40g"
+  - panel: "p48:2o16 q4:2 / p48:2o16 q4:2"
+    models:
+      - "arista-dcs-7050sx-128-f"
+      - "arista-dcs-7050sx-128-r"
+      - "arista-dcs-7050sx2-128-f"
+      - "arista-dcs-7050sx2-128-r"
+  - panel: "p:1s4"
+    models:
+      - "cisco-sg550xg-24f-k9"
+  - panel: "p:1s6"
+    models:
+      - "cisco-ws-c3850-24xs"
+      - "cisco-ws-c3850-24xs-s"
+  - panel: "p:2 c:2o12"
+    models:
+      - "hpe-aruba-2540-24g-4sfpp"
+      - "hpe-aruba-2540-24g-poep-4sfpp"
+      - "hpe-aruba-2540-48g-4sfpp"
+      - "hpe-aruba-2540-48g-poep-4sfpp"
+  - panel: "p:2 q:2o4"
+    models:
+      - "arista-dcs-7050cx3-32c-f"
+      - "arista-dcs-7050cx3-32c-r"
+      - "arista-dcs-7050cx3-32s"
+      - "arista-dcs-7050cx3-32s-d-f"
+      - "arista-dcs-7050cx3-32s-d-r"
+      - "arista-dcs-7050cx3-32s-f"
+      - "arista-dcs-7050cx3-32s-r"
+      - "arista-dcs-7050cx3m-32s-f"
+      - "arista-dcs-7050cx3m-32s-r"
+      - "arista-dcs-7060cx-32s-f"
+      - "arista-dcs-7060cx-32s-r"
+      - "arista-dcs-7060cx2-32s-f"
+      - "arista-dcs-7060cx2-32s-r"
+  - panel: "p:2 q:2o8"
+    models:
+      - "cisco-n3k-c3132q-40ge"
+      - "fortinet-fs-3032g"
+      - "nokia-7220-ixr-d3-32-100ge"
+      - "nokia-7220-ixr-h3-32qsfpdd-2sfpp"
+  - panel: "p:2o"
+    models:
+      - "cisco-c8500-12x"
+      - "ubiquiti-unifi-switch-aggregation"
+  - panel: "p:2o c12:1s4 c"
+    models:
+      - "mikrotik-ccr2116-12g-4s-plus"
+  - panel: "p:2o c:1"
+    models:
+      - "ubiquiti-unifi-switch-16-xg"
+  - panel: "p:2o q:2"
+    models:
+      - "hpe-aruba-8360-24xf2c-back-to-front"
+      - "hpe-aruba-8360-24xf2c-front-to-back"
+  - panel: "p:2o q:2o"
+    models:
+      - "cisco-ucs-fi-6332-16up"
+  - panel: "p:2o q:2o4"
+    models:
+      - "arista-dcs-7050qx-32s"
+  - panel: "p:2o x:1 q:2"
+    models:
+      - "cisco-n540-acc-sys"
+  - panel: "p:2o x:2o"
+    models:
+      - "ubiquiti-unifi-switch-pro-aggregation"
+  - panel: "p:2o10 q:2o"
+    models:
+      - "cisco-c8500-20x6c"
+  - panel: "p:2o12"
+    models:
+      - "cisco-mds-9148s-16g-multilayer-fabric-switch"
+  - panel: "p:2o12 q:2"
+    models:
+      - "fortinet-fs-1024e"
+  - panel: "p:2o12 q:2o"
+    models:
+      - "fs-n5860-48sc"
+      - "juniper-qfx5100-48s-6q"
+  - panel: "p:2o12 x:2o"
+    models:
+      - "extreme-networks-5120-24x-4y"
+  - panel: "p:2o12 x:2o q:2o"
+    models:
+      - "huawei-s6730-h24x4y4c"
+  - panel: "p:2o16"
+    models:
+      - "cisco-catalyst-c4500x-32sfpp"
+      - "cisco-n9k-c9396px"
+  - panel: "p:2o16 q"
+    models:
+      - "cisco-meraki-ms425-32"
+      - "huawei-s6720-30c-ei-24s-ac"
+      - "huawei-s6730-h24x6c"
+  - panel: "p:2o16 q:2"
+    models:
+      - "arista-dcs-7050sx-64-f"
+      - "arista-dcs-7050sx-64-r"
+      - "arista-dcs-7280se-68-f"
+      - "cisco-n3k-c31108pc-v"
+      - "cisco-n3k-c3172pq-10ge"
+      - "cisco-n9k-c9372px"
+      - "cisco-n9k-c9372px-e"
+      - "hpe-flexfabric-5900af-48xg-4qsfpp"
+      - "hpe-flexfabric-5940-48sfpp-6qsfp28"
+      - "huawei-s6730-h48x6c"
+      - "huawei-s6730-s24x6q"
+  - panel: "p:2o16 x:2o q:2"
+    models:
+      - "extreme-networks-5120-44x-4y-2c"
+  - panel: "p:2o20 q:2"
+    models:
+      - "cisco-ncs-5501-se"
+  - panel: "p:2o24 q:2"
+    models:
+      - "arista-dcs-7050sx-72q-f"
+      - "arista-dcs-7050sx-72q-r"
+      - "arista-dcs-7050sx2-72q-f"
+      - "arista-dcs-7050sx2-72q-r"
+  - panel: "p:2o4"
+    models:
+      - "cisco-c6816-x-le"
+  - panel: "p:2o8"
+    models:
+      - "brocade-6505"
+      - "telco-systems-t-metro-8104"
+  - panel: "p:2o8 x:2"
+    models:
+      - "hpe-aruba-6300m-24sfpp-4sfp56"
+  - panel: "q p:2o"
+    models:
+      - "cisco-c8500-12x4qc"
+  - panel: "q x:2o"
+    models:
+      - "f5-big-ip-r5600"
+  - panel: "q x:2o c"
+    models:
+      - "mikrotik-ccr2216-1g-12xs-2xq"
+  - panel: "q12:2o q12:2o q12:2o"
+    models:
+      - "arista-dcs-7280cr3am-24d12-f"
+  - panel: "q16:2o8 q4:2o q16:2o8"
+    models:
+      - "arista-dcs-7280cr3-32d4-f"
+      - "arista-dcs-7280cr3-32d4-r"
+      - "arista-dcs-7280cr3-32p4-f"
+      - "arista-dcs-7280cr3-32p4-r"
+      - "arista-dcs-7280cr3k-32d4-f"
+      - "arista-dcs-7280cr3k-32d4-r"
+      - "arista-dcs-7280cr3k-32d4a-f"
+      - "arista-dcs-7280cr3k-32d4a-r"
+      - "arista-dcs-7280cr3k-32p4-f"
+      - "arista-dcs-7280cr3k-32p4-r"
+      - "arista-dcs-7280cr3k-32p4a-f"
+      - "arista-dcs-7280cr3k-32p4a-r"
+      - "arista-dcs-7280cr3mk-32p4s-f"
+  - panel: "q2 x8:2o q2 x8:2o"
+    models:
+      - "f5-big-ip-r10600"
+  - panel: "q24:2o4 q6:2o q24:2o4"
+    models:
+      - "arista-dcs-7280cr3a-48d6-f"
+  - panel: "q28:2o2 / q28:2o2"
+    models:
+      - "arista-dcs-7280cr-48-f"
+  - panel: "q28:2o8 q:2o"
+    models:
+      - "nokia-7220-ixr-d4-28-100ge"
+  - panel: "q30:2o2 / q30:2o2"
+    models:
+      - "arista-dcs-7280cr2-60-f"
+      - "arista-dcs-7280cr2a-60-f"
+      - "arista-dcs-7280cr2k-60-f"
+  - panel: "q32:2o / q32:2o"
+    models:
+      - "cisco-n9k-c9364c-gx"
+  - panel: "q32:2o / q32:2o p:2"
+    models:
+      - "cisco-n9k-c9364d-gx2a"
+  - panel: "q32:2o p1 / q32:2o p1"
+    models:
+      - "cisco-n9k-c9364c"
+  - panel: "q32:2o4 p:2 / q32:2o4"
+    models:
+      - "arista-dcs-7260cx3-64-f"
+      - "arista-dcs-7260cx3-64-r"
+      - "arista-dcs-7260cx3-64e-f"
+      - "arista-dcs-7260cx3-64e-r"
+  - panel: "q36:2o4 / q36:2o4"
+    models:
+      - "arista-dcs-7280cr3a-72-f"
+      - "arista-dcs-7280qr-c72-f"
+      - "arista-dcs-7280qr-c72-r"
+      - "arista-dcs-7280qr-c72m-f"
+      - "arista-dcs-7280qr-c72m-r"
+  - panel: "q:1s4"
+    models:
+      - "hpe-aruba-8360-12c-back-to-front"
+      - "hpe-aruba-8360-12c-front-to-back"
+      - "keysight-sert100ge"
+  - panel: "q:2o"
+    models:
+      - "keysight-aresone-800ge-8p-osfp-m"
+      - "keysight-aresone-800ge-8p-qdd-m"
+      - "keysight-aresone-800ger-8p-osfp-m"
+      - "keysight-aresone-800ger-8p-qdd-m"
+      - "keysight-aresone-s400gd-16phw-8p-qdd"
+      - "keysight-aresone-s400gdr-16phw-8p-qdd"
+  - panel: "q:2o p:2"
+    models:
+      - "arista-dcs-7060dx5-64-f"
+      - "arista-dcs-7060dx5-64e-f"
+      - "arista-dcs-7060dx5-64s-f"
+      - "arista-dcs-7060dx5-64s-r"
+      - "dell-powerswitch-s5232f-on"
+      - "juniper-qfx5120-32c-afi"
+      - "juniper-qfx5120-32c-afo"
+      - "juniper-qfx5120-32c-dc-afi"
+      - "juniper-qfx5120-32c-dc-afo"
+  - panel: "q:2o p:2o"
+    models:
+      - "cisco-n9k-c9332c"
+      - "cisco-n9k-c9332d-gx2b"
+  - panel: "q:2o s"
+    models:
+      - "cisco-n9k-c9336c-fx2"
+  - panel: "q:2o x:2o"
+    models:
+      - "ciena-5168-ac"
+      - "ciena-5168-dc"
+  - panel: "q:2o x:2o8"
+    models:
+      - "ciena-8114"
+  - panel: "q:2o2"
+    models:
+      - "arista-dcs-7280cr2a-30-f"
+      - "arista-dcs-7280cr2k-30-f"
+      - "arista-dcs-7280dr3-24-f"
+      - "arista-dcs-7280dr3k-24-f"
+      - "arista-dcs-7280pr3-24-f"
+      - "arista-dcs-7280pr3k-24-f"
+      - "cisco-n3k-c3132q-v"
+      - "cisco-n3k-c3232c"
+  - panel: "q:2o4"
+    models:
+      - "arista-dcs-7280cr3k-36a-r"
+      - "arista-dcs-7280cr3k-36s-f"
+      - "arista-dcs-7280cr3k-36s-r"
+      - "arista-dcs-7280qr-c36-f"
+      - "arista-dcs-7280qr-c36-r"
+      - "juniper-qfx5210-64c"
+  - panel: "q:2o4 p:2 c"
+    models:
+      - "arista-dcs-7060dx4-32"
+  - panel: "q:2o6"
+    models:
+      - "arista-dcs-7280qra-c36s-f"
+      - "arista-dcs-7280qra-c36s-r"
+      - "juniper-qfx5100-24q"
+  - panel: "q:2o8"
+    models:
+      - "fortinet-fs-3032e"
+  - panel: "q:2o8 c"
+    models:
+      - "mellanox-sn2100"
+  - panel: "q:2o8 p:2"
+    models:
+      - "arista-dcs-7050dx4-32s-f"
+      - "arista-dcs-7050dx4-32s-r"
+      - "arista-dcs-7050dx4m-32s-f"
+      - "arista-dcs-7050px4-32s-f"
+      - "arista-dcs-7050px4-32s-r"
+      - "arista-dcs-7060px5-64e-f"
+      - "nokia-7220-ixr-d3l-32-100ge"
+      - "nokia-7220-ixr-d5-32-400ge"
+  - panel: "q:2o8 p:2 c"
+    models:
+      - "arista-dcs-7060px4-32"
+  - panel: "q:3o"
+    models:
+      - "arista-dcs-7280dr3a-54-f"
+  - panel: "s c1@13 c1@14 c12:2o6"
+    models:
+      - "hpe-aruba-6000-12g-poe4-2sfp"
+  - panel: "s c:1s5"
+    models:
+      - "mikrotik-rb2011uias-2hnd"
+  - panel: "s20:2o p:2o"
+    models:
+      - "cisco-n540-12z20g-sys-a"
+      - "cisco-n540-12z20g-sys-d"
+  - panel: "s24:2o12 q:2 p:2o"
+    models:
+      - "juniper-ex4600-40f"
+  - panel: "s36:2o12 p:2o12 q"
+    models:
+      - "juniper-ex4400-48f"
+  - panel: "s:1s4"
+    models:
+      - "cisco-ws-c3750g-12s-e"
+      - "cisco-ws-c3750g-12s-s"
+      - "cisco-ws-c4900m"
+  - panel: "s:2 c:2o12"
+    models:
+      - "hpe-aruba-2930f-24g-4sfp"
+      - "hpe-aruba-2930f-24g-poep-4sfp"
+      - "hpe-aruba-2930f-48g-poep-4sfp"
+      - "hpe-aruba-6000-24g-4sfp"
+      - "hpe-aruba-6000-24g-poe4-4sfp"
+      - "hpe-aruba-6000-48g-4sfp"
+      - "hpe-aruba-6000-48g-poe4-4sfp"
+      - "hpe-aruba-6000-48g-poe4-4sfp-740w"
+  - panel: "s:2 p:2"
+    models:
+      - "ciena-3924"
+      - "ciena-3924-905"
+  - panel: "s:2 p:2o"
+    models:
+      - "ciena-3926"
+  - panel: "s:2o p:2o"
+    models:
+      - "ciena-3949"
+      - "cisco-asr1001-hx"
+      - "cisco-asr1002-hx"
+      - "cisco-n540x-6z18g-sys-a"
+  - panel: "s:2o p:2o x:2"
+    models:
+      - "cisco-n540x-4z14g2q-a"
+      - "cisco-n540x-4z14g2q-d"
+  - panel: "s:2o12"
+    models:
+      - "cisco-c9300-24s"
+      - "cisco-c9300-48s"
+  - panel: "s:2o12 p"
+    models:
+      - "cisco-me-3800x-24fs-m"
+  - panel: "s:2o12 q:2o"
+    models:
+      - "fortinet-fs-1048e"
+  - panel: "x12:2o q:1 x12:2o"
+    models:
+      - "arista-dcs-7050sx3-24yc4c-s-f"
+      - "arista-dcs-7050sx3-24yc4c-s-r"
+  - panel: "x20:2o q:2o x20:2o / p"
+    models:
+      - "ciena-8140"
+  - panel: "x20:2o4 q:2o4 x28:2o4"
+    models:
+      - "arista-dcs-7050sx3-48yc12-f"
+  - panel: "x24:2o q4:2 x24:2o / x24:2o q4:2 x24:2o p:2"
+    models:
+      - "arista-dcs-7050sx3-96yc8-f"
+      - "arista-dcs-7050sx3-96yc8-r"
+  - panel: "x24:2o q:2 x24:2o"
+    models:
+      - "arista-dcs-7280sr2-48yc6-f"
+      - "arista-dcs-7280sr2-48yc6-r"
+      - "arista-dcs-7280sr2a-48yc6-f"
+      - "arista-dcs-7280sr2a-48yc6-r"
+  - panel: "x24:2o12 q:2 x24:2o12"
+    models:
+      - "arista-dcs-7050sdx4-48d8-f"
+      - "arista-dcs-7050sdx4-48d8-r"
+      - "arista-dcs-7050spx4-48d8-f"
+      - "arista-dcs-7050spx4-48d8-r"
+      - "arista-dcs-7050sx3-48yc8-f"
+      - "arista-dcs-7050sx3-48yc8-r"
+      - "arista-dcs-7132lb-48y4c-f"
+      - "arista-dcs-7132lb-48y4c-r"
+      - "arista-dcs-7160-48yc6-f"
+      - "arista-dcs-7160-48yc6-r"
+      - "arista-dcs-7280sr3-48yc8-f"
+      - "arista-dcs-7280sr3-48yc8-r"
+      - "arista-dcs-7280sr3k-48yc8-f"
+      - "arista-dcs-7280sr3k-48yc8-r"
+      - "arista-dcs-7280sr3k-48yc8a-f"
+      - "arista-dcs-7280sr3k-48yc8a-r"
+  - panel: "x30:2o6 q:2o x30:2o6"
+    models:
+      - "cisco-c9500x-60l4d"
+  - panel: "x48:2o16 q6:2 / x48:2o16 q6:2 s"
+    models:
+      - "cisco-n9k-c93360yc-fx2"
+  - panel: "x:1s6"
+    models:
+      - "cisco-c9300x-12y"
+      - "cisco-c9300x-24y"
+  - panel: "x:2 p c"
+    models:
+      - "mikrotik-ccr2004-1g-12s-plus-2xs"
+  - panel: "x:2o q"
+    models:
+      - "ciena-5130-ac"
+      - "ciena-5130-dc"
+      - "ciena-5169-ac"
+      - "ciena-5169-dc"
+  - panel: "x:2o q:2"
+    models:
+      - "cisco-c9500-24y4c"
+      - "hpe-aruba-8360-16y2c-back-to-front"
+      - "hpe-aruba-8360-16y2c-front-to-back"
+  - panel: "x:2o q:2o"
+    models:
+      - "hpe-aruba-8360-32y4c-back-to-front"
+      - "hpe-aruba-8360-32y4c-front-to-back"
+  - panel: "x:2o12 q:2o"
+    models:
+      - "fs-n8560-48bc"
+  - panel: "x:2o16 q:2"
+    models:
+      - "cisco-n9k-c92160yc-x"
+      - "cisco-n9k-c93180yc-ex"
+      - "cisco-n9k-c93180yc-fx"
+      - "cisco-n9k-c93180yc-fx3"
+  - panel: "x:2o16 q:2 c"
+    models:
+      - "cisco-ucs-fi-6454"
+  - panel: "x:2o16 q:2o"
+    models:
+      - "dell-powerswitch-s5248f-on"
+      - "extreme-networks-x695-48y-8c"
+      - "hpe-aruba-8360-48y6c-back-to-front"
+      - "hpe-aruba-8360-48y6c-front-to-back"
+      - "juniper-ex4650-48y-afo"
+      - "juniper-qfx5120-48y-afi2"
+      - "juniper-qfx5120-48y-afo2"
+      - "juniper-qfx5120-48y-dc-afi2"
+      - "juniper-qfx5120-48y-dc-afo2"
+      - "nokia-7220-ixr-d2-25-100ge"
+      - "ubiquiti-enterprise-campus-aggregation"
+  - panel: "x:2o24 q:2"
+    models:
+      - "arista-dcs-7060sx2-48yc6-f"
+      - "arista-dcs-7060sx2-48yc6-r"
+      - "cisco-c9500-48y4c"
+      - "cisco-n9k-c93240yc-fx2"
+      - "huawei-s6730-h48y6c-v2"
+  - panel: "x:2o24 q:2o"
+    models:
+      - "huawei-s6750-h48y8c"
+  - panel: "x:2o4 q:2"
+    models:
+      - "arista-dcs-7280sr3-40yc6-f"
+      - "arista-dcs-7280sr3-40yc6-r"
+      - "arista-dcs-7280sr3e-40yc6-f"
+      - "arista-dcs-7280sr3e-40yc6-r"
+  - panel: "x:2o6 q:2o"
+    models:
+      - "hpe-aruba-8325-48y8c-back-to-front"
+      - "hpe-aruba-8325-48y8c-front-to-back"
+  - panel: "x:2o6 q:2o p:2"
+    models:
+      - "edgecore-as7326-56x-o-48v-b"
+      - "edgecore-as7326-56x-o-48v-f"
+      - "edgecore-as7326-56x-o-ac-b"
+      - "edgecore-as7326-56x-o-ac-f"
+      - "fortinet-fs-2048f"
+      - "fortinet-fs-2048f-b2f"
+      - "nokia-7220-ixr-d2l-25-100ge"
+  - panel: "x:2o8 q"
+    models:
+      - "ciena-5134-ac"
+      - "ciena-5134-dc"
+      - "ciena-5164-ac-qsfp56"
+      - "ciena-5164-dc-qsfp56"
+      - "ciena-5166-ac-qsfpdd"
+      - "ciena-5166-dc-qsfpdd"
+      - "ciena-5184-ac"
+      - "ciena-5184-dc"
+      - "ciena-8112-ac"
+      - "ciena-8112-dc"

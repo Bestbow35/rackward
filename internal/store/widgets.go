@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -280,7 +281,16 @@ type HomeGroup struct {
 	Icon       string
 	Tab        string
 	HideHeader bool
+	// Decision 0082: Parent is the group this one sits inside ("" = the page;
+	// one level only), Width how much of its row it takes in twelfths (0 =
+	// automatic, else one of GroupWidths).
+	Parent string
+	Width  int
 }
+
+// GroupWidths are a group's widths in twelfths of its row (¼ ⅓ ½ ⅔ ¾ and the
+// whole row); 0 is automatic.
+var GroupWidths = []int{3, 4, 6, 8, 9, 12}
 
 // Limits on a group.
 const (
@@ -291,12 +301,13 @@ const (
 // HomeGroups returns every stored group, in order.
 func (s *Store) HomeGroups(ctx context.Context) ([]HomeGroup, error) {
 	var out []HomeGroup
-	err := s.each(ctx, "home groups", `SELECT name, position, columns, collapsed, own, style, icon, tab, hide_header
-		FROM home_group ORDER BY position, name`,
+	err := s.each(ctx, "home groups", `SELECT name, position, columns, collapsed, own, style, icon, tab, hide_header,
+		parent, width FROM home_group ORDER BY position, name`,
 		func(rows *sql.Rows) error {
 			var g HomeGroup
 			var c, o, hh int
-			if err := rows.Scan(&g.Name, &g.Position, &g.Columns, &c, &o, &g.Style, &g.Icon, &g.Tab, &hh); err != nil {
+			if err := rows.Scan(&g.Name, &g.Position, &g.Columns, &c, &o, &g.Style, &g.Icon, &g.Tab, &hh, &g.Parent,
+				&g.Width); err != nil {
 				return err
 			}
 			g.Collapsed, g.Own, g.HideHeader = c == 1, o == 1, hh == 1
@@ -306,9 +317,12 @@ func (s *Store) HomeGroups(ctx context.Context) ([]HomeGroup, error) {
 	return out, err
 }
 
-// SetHomeGroup stores a group's look (a new group goes last).
+// SetHomeGroup stores a group's look (a new group goes last). A group goes
+// inside another only when that one sits on the page and this one holds no
+// groups (decision 0082: one level).
 func (s *Store) SetHomeGroup(ctx context.Context, g HomeGroup) error {
 	g.Name, g.Tab, g.Icon = strings.TrimSpace(g.Name), strings.TrimSpace(g.Tab), strings.TrimSpace(g.Icon)
+	g.Parent = strings.TrimSpace(g.Parent)
 	switch {
 	case g.Name == "" || len([]rune(g.Name)) > maxTileCategory:
 		return fmt.Errorf("%w: a group's name is 1 to %d characters", ErrInvalid, maxTileCategory)
@@ -320,17 +334,48 @@ func (s *Store) SetHomeGroup(ctx context.Context, g HomeGroup) error {
 		return fmt.Errorf("%w: a tab's name is at most %d characters", ErrInvalid, maxGroupTab)
 	case len(g.Icon) > maxGroupIcon:
 		return fmt.Errorf("%w: the icon name is too long", ErrInvalid)
+	case g.Width != 0 && !slices.Contains(GroupWidths, g.Width):
+		return fmt.Errorf("%w: a group's width is automatic or 3, 4, 6, 8, 9 or 12 twelfths of its row", ErrInvalid)
+	case len([]rune(g.Parent)) > maxTileCategory:
+		return fmt.Errorf("%w: a group's name is 1 to %d characters", ErrInvalid, maxTileCategory)
+	case g.Parent == g.Name:
+		return fmt.Errorf("%w: a group can't sit inside itself", ErrInvalid)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO home_group (name, position, columns, collapsed, own, style, icon, tab,
-		hide_header) VALUES (?, (SELECT COALESCE(max(position), 0) + 1 FROM home_group), ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (name) DO UPDATE SET columns = excluded.columns, collapsed = excluded.collapsed,
-		own = max(home_group.own, excluded.own), style = excluded.style, icon = excluded.icon, tab = excluded.tab,
-		hide_header = excluded.hide_header`, g.Name, g.Columns, b2i(g.Collapsed), b2i(g.Own), g.Style, g.Icon, g.Tab,
-		b2i(g.HideHeader))
-	if err != nil {
-		return fmt.Errorf("store: save group: %w", err)
-	}
-	return nil
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if g.Parent != "" {
+			var up string
+			err := tx.QueryRowContext(ctx, `SELECT parent FROM home_group WHERE name = ?`, g.Parent).Scan(&up)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("store: save group: %w", err)
+			}
+			if up != "" {
+				return fmt.Errorf("%w: %s sits inside %s, and groups go only one level deep", ErrInvalid, g.Parent, up)
+			}
+			var kids int
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM home_group WHERE parent = ?`, g.Name).Scan(&kids); err != nil {
+				return fmt.Errorf("store: save group: %w", err)
+			}
+			if kids > 0 {
+				return fmt.Errorf("%w: %s has groups inside it, and groups go only one level deep", ErrInvalid, g.Name)
+			}
+			// The group it goes in is kept, so it stays a place even with no cards of its own.
+			if _, err := tx.ExecContext(ctx, `INSERT INTO home_group (name, position, own) VALUES (?,
+				(SELECT COALESCE(max(position), 0) + 1 FROM home_group), 1) ON CONFLICT (name) DO NOTHING`, g.Parent); err != nil {
+				return fmt.Errorf("store: save group: %w", err)
+			}
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO home_group (name, position, columns, collapsed, own, style, icon, tab,
+			hide_header, parent, width) VALUES (?, (SELECT COALESCE(max(position), 0) + 1 FROM home_group), ?, ?, ?, ?, ?, ?,
+			?, ?, ?)
+			ON CONFLICT (name) DO UPDATE SET columns = excluded.columns, collapsed = excluded.collapsed,
+			own = max(home_group.own, excluded.own), style = excluded.style, icon = excluded.icon, tab = excluded.tab,
+			hide_header = excluded.hide_header, parent = excluded.parent, width = excluded.width`, g.Name, g.Columns,
+			b2i(g.Collapsed), b2i(g.Own), g.Style, g.Icon, g.Tab, b2i(g.HideHeader), g.Parent, g.Width)
+		if err != nil {
+			return fmt.Errorf("store: save group: %w", err)
+		}
+		return nil
+	})
 }
 
 // SetHomeGroupOrder gives the named groups positions 1..n.
@@ -354,16 +399,22 @@ func (s *Store) SetHomeGroupOrder(ctx context.Context, names []string) error {
 }
 
 // DeleteHomeGroup forgets a group's look (an own group is removed; its cards
-// keep their group name until moved).
+// keep their group name until moved). The groups inside it go back on the
+// page (decision 0082).
 func (s *Store) DeleteHomeGroup(ctx context.Context, name string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM home_group WHERE name = ?`, name)
-	if err != nil {
-		return fmt.Errorf("store: delete group: %w", err)
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM home_group WHERE name = ?`, name)
+		if err != nil {
+			return fmt.Errorf("store: delete group: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE home_group SET parent = '' WHERE parent = ?`, name); err != nil {
+			return fmt.Errorf("store: delete group: %w", err)
+		}
+		return nil
+	})
 }
 
 // HomeIcon is an icon uploaded for a card.

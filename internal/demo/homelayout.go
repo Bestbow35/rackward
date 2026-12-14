@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/Bestbow35/rackward/internal/home"
 	"github.com/Bestbow35/rackward/internal/store"
@@ -19,6 +21,7 @@ type LayoutStore interface {
 	AddHomeBookmark(ctx context.Context, b store.HomeBookmark) (int64, error)
 	HomeGroups(ctx context.Context) ([]store.HomeGroup, error)
 	SetHomeGroup(ctx context.Context, g store.HomeGroup) error
+	SetHomeGroupOrder(ctx context.Context, names []string) error
 	UISetting(ctx context.Context, key string) (string, error)
 	SetUISetting(ctx context.Context, key, value string) error
 }
@@ -34,8 +37,8 @@ var demoBookmarks = []store.HomeBookmark{
 var demoTabs = map[string]string{"Media": "Media", "Downloads": "Media", "Network": "Lab", "Infrastructure": "Lab", "Monitoring": "Lab"}
 
 // SeedHomeLayout gives a fresh demo Home an info strip (a greeting, the
-// clock, a web search and this host's resources), a bookmark group and two
-// tabs. It does nothing once Home has an info strip, bookmarks or page
+// clock, a web search and this host's resources), a bookmark group, two
+// tabs and a section (decision 0082). It does nothing once Home has an info strip, bookmarks or page
 // settings, so what the visitor changes stays.
 func SeedHomeLayout(ctx context.Context, st LayoutStore, m *widgets.Manager) error {
 	infos, err := st.HomeInfos(ctx)
@@ -88,15 +91,35 @@ func SeedHomeLayout(ctx context.Context, st LayoutStore, m *widgets.Manager) err
 	for _, g := range groups {
 		have[g.Name] = g
 	}
-	for name, tab := range demoTabs {
+	for _, name := range slices.Sorted(maps.Keys(demoTabs)) {
 		g, ok := have[name]
 		if !ok {
 			g = store.HomeGroup{Name: name}
 		}
-		g.Tab = tab
+		g.Tab = demoTabs[name]
+		have[name] = g
 		if err := st.SetHomeGroup(ctx, g); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	// A section (decision 0082): Media and Downloads side by side inside it, half the row each, their cards stacked.
+	for _, s := range []store.HomeGroup{{Name: "Arr stack", Tab: "Media", Own: true}, {Name: "Media", Parent: "Arr stack"},
+		{Name: "Downloads", Parent: "Arr stack"}} {
+		g := have[s.Name]
+		g.Name, g.Own, g.Parent = s.Name, s.Own, s.Parent
+		if s.Tab != "" {
+			g.Tab = s.Tab
+		}
+		if s.Parent != "" {
+			g.Width, g.Style = 6, "column"
+		}
+		if err := st.SetHomeGroup(ctx, g); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := st.SetHomeGroupOrder(ctx, []string{"Arr stack", "Media", "Downloads", "Network", "Infrastructure", "Monitoring",
+		"Docs"}); err != nil {
+		errs = append(errs, err)
 	}
 	docs := have["Docs"]
 	docs.Name, docs.Style = "Docs", "column"

@@ -29,17 +29,28 @@ type Layout struct {
 
 	vendor string // hint files: the directory name
 	file   string
+	// device is each network position's place in the device's own port order,
+	// set on catalog layouts that draw ports out of that order.
+	device []int
 }
 
 // Group is a block of ports of one type.
 type Group struct {
-	Type    string `yaml:"type" json:"type"` // rj45 | sfp | sfp+ | sfp28 | qsfp | qsfp+ | qsfp28
+	Type    string `yaml:"type" json:"type"` // rj45 | sfp | sfp+ | sfp28 | qsfp | qsfp+ | qsfp28 | console
 	Count   int    `yaml:"count" json:"count"`
 	Rows    int    `yaml:"rows,omitempty" json:"rows,omitempty"`   // default 1
-	Order   string `yaml:"order,omitempty" json:"order,omitempty"` // sequential | odd-top (default: 1 row sequential, else odd-top)
+	Order   string `yaml:"order,omitempty" json:"order,omitempty"` // sequential | odd-top | even-top (default: 1 row sequential, else odd-top)
 	Start   int    `yaml:"start,omitempty" json:"start,omitempty"` // number of the first port (labels, {n}); default = its position
 	Cluster int    `yaml:"cluster,omitempty" json:"cluster,omitempty"`
 	Label   string `yaml:"label,omitempty" json:"label,omitempty"`
+	// Break starts the group on a new line of the panel; Gap leaves that many
+	// port widths empty before it (decision 0083).
+	Break bool `yaml:"break,omitempty" json:"break,omitempty"`
+	Gap   int  `yaml:"gap,omitempty" json:"gap,omitempty"`
+	// Ports name positions and pin live ports to them, in position order
+	// (index 0 = the group's first port). Shorter than Count is fine; the
+	// rest are placed automatically (decision 0083).
+	Ports []PortSpec `yaml:"ports,omitempty" json:"ports,omitempty"`
 	// NamePattern is how the device names these ports, e.g. "ether{n}".
 	NamePattern string `yaml:"name_pattern,omitempty" json:"name_pattern,omitempty"`
 	// NamePatterns are per-OS overrides from name_pattern_<os> keys
@@ -69,10 +80,26 @@ func (g *Group) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
+// PortSpec is what the user set for one position (decision 0083).
+type PortSpec struct {
+	// Interface pins this live port here (its name, or an alias); the
+	// position is then never filled automatically.
+	Interface string `yaml:"interface,omitempty" json:"interface,omitempty"`
+	// Label names the position ("Uplink", "NAS"): shown with the port's name
+	// wherever the port is listed or picked.
+	Label string `yaml:"label,omitempty" json:"label,omitempty"`
+}
+
 var groupTypes = map[string]model.InterfaceKind{
 	"rj45": model.IfRJ45, "sfp": model.IfSFP, "sfp+": model.IfSFPPlus, "sfp28": model.IfSFP28,
 	"qsfp": model.IfQSFP, "qsfp+": model.IfQSFP, "qsfp28": model.IfQSFP,
+	"console": model.IfRJ45, // decision 0083: drawn, but not a network port
 }
+
+// Console is the group type for sockets that aren't network ports (a serial
+// console, a USB port). Its positions aren't counted as ports, aren't numbered
+// with them and are filled only by a pin or a name (decision 0083).
+const Console = "console"
 
 // Max ports a layout may describe (a 1U chassis tops out near 64; leave room).
 const maxPorts = 512
@@ -86,11 +113,12 @@ func (l *Layout) Validate() error {
 		return errors.New("height_u: must be 0–50")
 	}
 	total := 0
+	pinned := map[string]string{}
 	for i := range l.Groups {
 		g := &l.Groups[i]
 		at := fmt.Sprintf("groups[%d]", i)
 		if _, ok := groupTypes[g.Type]; !ok {
-			return fmt.Errorf("%s.type: %q is not one of rj45, sfp, sfp+, sfp28, qsfp, qsfp+, qsfp28", at, g.Type)
+			return fmt.Errorf("%s.type: %q is not one of rj45, sfp, sfp+, sfp28, qsfp, qsfp+, qsfp28, console", at, g.Type)
 		}
 		if g.Count < 1 {
 			return fmt.Errorf("%s.count: must be ≥ 1", at)
@@ -107,15 +135,46 @@ func (l *Layout) Validate() error {
 			if g.Rows > 1 {
 				g.Order = "odd-top"
 			}
-		case "sequential", "odd-top":
+		case "sequential", "odd-top", "even-top":
 		default:
-			return fmt.Errorf("%s.order: %q is not sequential or odd-top", at, g.Order)
+			return fmt.Errorf("%s.order: %q is not sequential, odd-top or even-top", at, g.Order)
 		}
 		if g.Start < 0 || g.Cluster < 0 {
 			return fmt.Errorf("%s: start and cluster must not be negative", at)
 		}
 		if len(g.Label) > 40 || len(g.NamePattern) > 80 {
 			return fmt.Errorf("%s: label or name_pattern too long", at)
+		}
+		if g.Count > 1 && g.NamePattern != "" && !strings.Contains(g.NamePattern, "{n}") {
+			return fmt.Errorf("%s.name_pattern: %q needs {n} where the port number goes (e.g. 1/1/{n})", at, g.NamePattern)
+		}
+		if g.Gap < 0 || g.Gap > 24 {
+			return fmt.Errorf("%s.gap: must be 0–24", at)
+		}
+		if len(g.Ports) > g.Count {
+			g.Ports = g.Ports[:g.Count] // the group got smaller
+		}
+		for j := range g.Ports {
+			p := &g.Ports[j]
+			p.Interface, p.Label = strings.TrimSpace(p.Interface), strings.TrimSpace(p.Label)
+			pat := fmt.Sprintf("%s.ports[%d]", at, j)
+			if len(p.Label) > 40 || len(p.Interface) > 100 {
+				return fmt.Errorf("%s: label (40) or interface (100) too long", pat)
+			}
+			if p.Interface == "" {
+				continue
+			}
+			k := strings.ToLower(p.Interface)
+			if prev, dup := pinned[k]; dup {
+				return fmt.Errorf("%s.interface: %q is already pinned at %s", pat, p.Interface, prev)
+			}
+			pinned[k] = pat
+		}
+		for len(g.Ports) > 0 && g.Ports[len(g.Ports)-1] == (PortSpec{}) {
+			g.Ports = g.Ports[:len(g.Ports)-1]
+		}
+		if len(g.Ports) == 0 {
+			g.Ports = nil
 		}
 		total += g.Count
 	}
@@ -125,11 +184,14 @@ func (l *Layout) Validate() error {
 	return nil
 }
 
-// PortCount is the number of ports a layout describes.
+// PortCount is the number of network ports a layout describes (console
+// groups aren't ports).
 func (l *Layout) PortCount() int {
 	n := 0
 	for _, g := range l.Groups {
-		n += g.Count
+		if g.Type != Console {
+			n += g.Count
+		}
 	}
 	return n
 }
@@ -164,6 +226,10 @@ func (g *Group) pattern(osName string) string {
 	}
 	return g.NamePattern
 }
+
+// columnwise is true for the orders that number down each column: odd-top
+// (1 above 2) and even-top (2 above 1, decision 0083).
+func columnwise(order string) bool { return order == "odd-top" || order == "even-top" }
 
 // --- hint sets ---
 
@@ -221,6 +287,19 @@ func (h *Hints) Find(vendor string, models ...string) *Layout {
 	return nil
 }
 
+// All returns every hint, by vendor then model.
+func (h *Hints) All() []*Layout {
+	var out []*Layout
+	for _, ls := range h.byModel {
+		out = append(out, ls...)
+	}
+	slices.SortFunc(out, func(a, b *Layout) int { return strings.Compare(a.file, b.file) })
+	return out
+}
+
+// Vendor is a hint's vendor: its directory's name.
+func (l *Layout) Vendor() string { return l.vendor }
+
 // Len is the number of hint files loaded.
 func (h *Hints) Len() int {
 	n := 0
@@ -245,7 +324,9 @@ type Rule struct {
 	ModelPattern string       `yaml:"model_pattern"`
 	Copper       *BlockLayout `yaml:"copper"`
 	Cages        *BlockLayout `yaml:"cages"`
-	VerifiedOn   []string     `yaml:"verified_on"`
+	// CagesFirst draws the cage blocks left of the copper ones (decision 0083).
+	CagesFirst bool     `yaml:"cages_first"`
+	VerifiedOn []string `yaml:"verified_on"`
 
 	re *regexp.Regexp
 }
@@ -276,8 +357,8 @@ func ParseRules(b []byte) (*Rules, error) {
 			return nil, fmt.Errorf("%s.verified_on: a rule must be verified on at least 2 models", at)
 		}
 		for _, b := range []*BlockLayout{x.Copper, x.Cages} {
-			if b != nil && (b.Rows < 0 || b.Rows > 8 || (b.Order != "" && b.Order != "sequential" && b.Order != "odd-top")) {
-				return nil, fmt.Errorf("%s: rows must be 0–8 and order sequential or odd-top", at)
+			if b != nil && (b.Rows < 0 || b.Rows > 8 || (b.Order != "" && b.Order != "sequential" && !columnwise(b.Order))) {
+				return nil, fmt.Errorf("%s: rows must be 0–8 and order sequential, odd-top or even-top", at)
 			}
 		}
 	}

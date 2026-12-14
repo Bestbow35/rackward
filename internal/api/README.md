@@ -14,7 +14,9 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   M4 (`ports.go`, decision 0010): `GET /api/devices/{id}/ports` (faceplate + every interface with its links;
   bond members also list the bond's links), `GET /api/devices/{id}/faceplate.yaml` (export),
   `PUT /api/devices/{id}` (`{"faceplate": {model, layout} | null}` only), `GET /api/faceplates`,
-  `GET /api/catalog/search?q=&vendor=`. Only the ports page and PUT may trigger the online catalog fetch.
+  `GET /api/faceplates/layouts` (layouts to start a panel from: built-in hints and devices' saved layouts,
+  decision 0083), `GET /api/catalog/search?q=&vendor=`. Saved layouts name their ports' positions: `namePorts`
+  sets those names as port labels in every request's index (decision 0083). Only the ports page and PUT may trigger the online catalog fetch.
   Response shapes are the DTOs in `inventory.go`. Change them together with `web/src/api.ts`.
   A link end's `label` is the port as people know it, and empty exactly when the port isn't known (a client
   seen in a MAC table, a cable added by hand without a port); it is never a placeholder like "?".

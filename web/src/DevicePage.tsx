@@ -1,14 +1,13 @@
 // Device page (plan §11 screens 2 + 3): facts, the faceplate, what is plugged
 // into each port, the port table (VLANs, PoE, DOM), guests and recent changes.
 // Switches and routers get the full faceplate; servers list their NICs.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   api,
   HttpError,
   type CatalogEntry,
   type DeviceDetail,
   type DeviceLink,
-  type FaceplateGroup,
   type Layout,
   type PortDTO,
   type Ports,
@@ -28,12 +27,11 @@ import { ImpactCard } from "./ImpactCard";
 import { DeviceNotesCard } from "./DeviceNotesCard";
 import { DeviceAssetCard } from "./DeviceAssetCard";
 import { formatSpeed } from "./edges";
-import { groupTypes, newGroup, previewBlocks } from "./layoutPreview";
+import { FaceplateEditor } from "./FaceplateEditor";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
-import { SaveStatus, useSavedValue } from "./autosave";
 import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
 import { PortMapMenu } from "./PortMapExport";
@@ -45,6 +43,7 @@ const sourceName: Record<string, string> = { lldp: "LLDP", lacp: "LACP", fdb: "M
 const layoutSource: Record<string, string> = {
   override: "your saved layout",
   "local-hint": "local hint file",
+  photo: "layout from a product photo",
   hint: "built-in hint file (verified)",
   rule: "vendor layout rule",
   catalog: "catalog ports, generic layout",
@@ -200,123 +199,6 @@ function ModelPicker({ vendor, current, onPick, onCancel }: {
       )}
       {q.trim().length >= 2 && res.length === 0 && !err && <p className="muted">No match.</p>}
     </div>
-  );
-}
-
-/** The faceplate layout; it saves by itself a moment after each change (decision 0075). */
-function LayoutEditor({ initial, ports, onSave, onClose }: {
-  initial: Layout;
-  ports: Map<string, PortDTO>;
-  onSave: (l: Layout) => Promise<void>;
-  onClose: () => void;
-}) {
-  const [l, setL] = useState<Layout>(() => JSON.parse(JSON.stringify(initial)) as Layout);
-  const saver = useSavedValue(l, onSave, { delay: 900, valid: (x) => x.groups.length > 0 && x.groups.every((g) => g.count > 0) });
-  const blocks = useMemo(() => previewBlocks(l), [l]);
-  const total = l.groups.reduce((n, g) => n + (g.count || 0), 0);
-  const live = [...ports.values()].filter((p) => p.physical).length;
-
-  const setG = (i: number, patch: Partial<FaceplateGroup>) =>
-    setL((x) => ({ ...x, groups: x.groups.map((g, j) => (j === i ? { ...g, ...patch } : g)) }));
-  const move = (i: number, d: number) =>
-    setL((x) => {
-      const gs = [...x.groups];
-      const j = i + d;
-      if (j < 0 || j >= gs.length) return x;
-      [gs[i], gs[j]] = [gs[j]!, gs[i]!];
-      return { ...x, groups: gs };
-    });
-  const num = (v: string) => (v === "" ? undefined : Math.max(0, Math.floor(Number(v))));
-
-  const done = async (e?: FormEvent) => {
-    e?.preventDefault();
-    await saver.flush();
-    if (!saver.invalid) onClose();
-  };
-
-  return (
-    <form className="card editor" onSubmit={(e) => void done(e)}>
-      <h4>Edit the faceplate layout</h4>
-      <p className="muted small">
-        Port positions are counted left to right across groups; the device's port number <em>n</em> goes in position <em>n</em>.
-        The device reports {live} physical ports; this layout has {total}.
-      </p>
-      <div className="row">
-        <label>
-          Model <input value={l.model} onChange={(e) => setL({ ...l, model: e.target.value })} />
-        </label>
-        <label>
-          Height (U){" "}
-          <input type="number" min={0} max={50} step={0.5} value={l.height_u} onChange={(e) => setL({ ...l, height_u: Number(e.target.value) || 0 })} className="num" />
-        </label>
-      </div>
-      <table className="tbl editor-tbl">
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th>Ports</th>
-            <th>Rows</th>
-            <th>Order</th>
-            <th title="Number of the first port (default: its position)">First #</th>
-            <th title="Ports per visual block">Block</th>
-            <th>Label</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {l.groups.map((g, i) => (
-            <tr key={i}>
-              <td>
-                <select value={g.type} onChange={(e) => setG(i, { type: e.target.value })} aria-label="Type">
-                  {groupTypes.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <input className="num" type="number" min={1} max={512} value={g.count} onChange={(e) => setG(i, { count: num(e.target.value) ?? 1 })} aria-label="Ports" />
-              </td>
-              <td>
-                <input className="num" type="number" min={1} max={8} value={g.rows ?? 1} onChange={(e) => setG(i, { rows: num(e.target.value) ?? 1 })} aria-label="Rows" />
-              </td>
-              <td>
-                <select value={g.order ?? ((g.rows ?? 1) > 1 ? "odd-top" : "sequential")} onChange={(e) => setG(i, { order: e.target.value as FaceplateGroup["order"] })} aria-label="Order">
-                  <option value="sequential">1 2 3 … per row</option>
-                  <option value="odd-top">odd on top</option>
-                </select>
-              </td>
-              <td>
-                <input className="num" type="number" min={0} value={g.start ?? ""} placeholder="auto" onChange={(e) => setG(i, { start: num(e.target.value) })} aria-label="First port number" />
-              </td>
-              <td>
-                <input className="num" type="number" min={0} value={g.cluster ?? ""} placeholder="—" onChange={(e) => setG(i, { cluster: num(e.target.value) })} aria-label="Ports per block" />
-              </td>
-              <td>
-                <input value={g.label ?? ""} onChange={(e) => setG(i, { label: e.target.value || undefined })} aria-label="Label" />
-              </td>
-              <td className="nowrap">
-                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
-                <button type="button" onClick={() => move(i, 1)} disabled={i === l.groups.length - 1} aria-label="Move down">↓</button>
-                <button type="button" onClick={() => setL({ ...l, groups: l.groups.filter((_, j) => j !== i) })} disabled={l.groups.length === 1} aria-label="Remove group">×</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="row">
-        <button type="button" onClick={() => setL({ ...l, groups: [...l.groups, newGroup(l.groups[l.groups.length - 1])] })}>Add group</button>
-      </div>
-      <h4>Preview</h4>
-      <FaceplateView blocks={blocks} compact />
-      <div className="row">
-        <button type="submit" className="primary">
-          Done
-        </button>
-        <SaveStatus state={saver.state} error={saver.error} />
-        {saver.invalid && <span className="warn-text small">Not saved until every group has at least one port.</span>}
-        <span className="muted small">Changes save by themselves.</span>
-      </div>
-    </form>
   );
 }
 
@@ -494,6 +376,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     ["Last seen", timeAgo(d.last_seen)],
   ];
   const linked = phys.filter((x) => x.links.length > 0).length;
+  // A device added by hand has Port1..PortN (decision 0083: the editor can add more).
+  const manualPorts = d.interfaces.filter((i) => i.source === "manual" && /^Port\d+$/.test(i.name)).length;
   const up = phys.filter((x) => x.oper_up).length;
 
   return (
@@ -563,9 +447,22 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               />
             )}
             {mode === "edit" && fp.layout && (
-              <LayoutEditor
+              <FaceplateEditor
+                deviceID={id}
                 initial={fp.layout}
                 ports={byName}
+                resolved={fp.groups}
+                manual={
+                  d.source === "manual"
+                    ? {
+                        ports: manualPorts,
+                        grow: async (n) => {
+                          await api.editDevice(id, { name: d.name, kind: d.kind, vendor: d.vendor ?? "", model: d.model ?? "", mgmt_ip: d.mgmt_ip ?? "", ports: n });
+                          load();
+                        },
+                      }
+                    : undefined
+                }
                 onClose={() => setMode("")}
                 onSave={async (l) => {
                   await api.saveFaceplate(id, { model: ov?.model ?? "", layout: l });

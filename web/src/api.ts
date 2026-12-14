@@ -248,12 +248,23 @@ export interface FaceplateGroup {
   type: string;
   count: number;
   rows?: number;
-  order?: "sequential" | "odd-top";
+  order?: "sequential" | "odd-top" | "even-top";
   start?: number;
   cluster?: number;
   label?: string;
+  /** Starts the group on a new line of the panel (decision 0083). */
+  break?: boolean;
+  /** Empty port widths before the group. */
+  gap?: number;
+  /** Per position, in order: a port pinned there and/or a name for it. */
+  ports?: PortSpec[];
   name_pattern?: string;
   name_patterns?: Record<string, string>;
+}
+
+export interface PortSpec {
+  interface?: string;
+  label?: string;
 }
 
 export interface Layout {
@@ -264,6 +275,8 @@ export interface Layout {
 
 export interface Slot {
   slot: number;
+  /** Network port position (what collectors report as port_index); absent on a console group. */
+  index?: number;
   number: number;
   row: number;
   col: number;
@@ -271,6 +284,10 @@ export interface Slot {
   kind: string;
   name?: string;
   poe?: boolean;
+  /** The position's name for people ("1gb 12", "Uplink"). */
+  title?: string;
+  /** The live port the user pinned here. */
+  pinned?: string;
   interface?: string;
   matched_by?: string;
 }
@@ -281,6 +298,8 @@ export interface Block {
   rows: number;
   cols: number;
   cluster_cols?: number;
+  break?: boolean;
+  gap?: number;
   ports: Slot[];
 }
 
@@ -295,7 +314,7 @@ export interface ModelMatch {
   part_number?: string;
 }
 
-export type FaceplateSource = "override" | "local-hint" | "hint" | "rule" | "catalog" | "generic";
+export type FaceplateSource = "override" | "local-hint" | "hint" | "photo" | "rule" | "catalog" | "generic";
 
 export interface Faceplate {
   source: FaceplateSource;
@@ -324,6 +343,22 @@ export interface Ports {
   faceplate: Faceplate | null;
   ports: PortDTO[];
   unattached: DeviceLink[];
+}
+
+/** A layout to start a panel from (GET /api/faceplates/layouts, decision 0083). */
+export interface LayoutTemplate {
+  source: "hint" | "local-hint";
+  vendor: string;
+  name: string;
+  ports: number;
+  layout: Layout;
+}
+
+export interface SavedLayout {
+  device_id: string;
+  name: string;
+  ports: number;
+  layout: Layout;
 }
 
 export interface FaceplateRow {
@@ -1501,6 +1536,23 @@ export interface HomeGroup {
   icon: string;
   tab: string;
   hide_header: boolean;
+  /** Decision 0082: the group it sits inside ("" = the page) and its width in twelfths of its row (0 = automatic). */
+  parent: string;
+  width: number;
+}
+
+// Home as one YAML document (decision 0082; internal/homeyaml): what applying it changes, or its problems by line.
+export interface YAMLProblem {
+  line: number;
+  text: string;
+}
+export interface YAMLPlan {
+  changes: string[];
+  problems: YAMLProblem[];
+}
+export interface YAMLResult {
+  done: string[];
+  problems: YAMLProblem[];
 }
 
 // --- Home's layout, info strip, bookmarks, import (M36, decision 0072; internal/api/homelayout.go) ---
@@ -2954,6 +3006,7 @@ export const api = {
   ports: (id: string) => call<Ports>("GET", `/api/devices/${encodeURIComponent(id)}/ports`),
   saveFaceplate: (id: string, faceplate: { model?: string; layout?: Layout | null } | null) =>
     call<{ faceplate: Faceplate }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { faceplate }),
+  faceplateLayouts: () => call<{ builtin: LayoutTemplate[]; saved: SavedLayout[] }>("GET", "/api/faceplates/layouts"),
   faceplates: () => call<{ devices: FaceplateRow[]; catalog: { commit: string; commit_date: string; types: number } }>("GET", "/api/faceplates"),
   catalogSearch: (q: string, vendor = "") =>
     call<{ types: CatalogEntry[] }>("GET", `/api/catalog/search?q=${encodeURIComponent(q)}&vendor=${encodeURIComponent(vendor)}`),
@@ -3002,7 +3055,7 @@ export const api = {
   testWidget: (w: Partial<WidgetConfig>) => call<WidgetTest>("POST", "/api/home/widgets/test", w),
   saveGroup: (
     name: string,
-    g: { columns: number; collapsed: boolean; own?: boolean; style?: string; icon?: string; tab?: string; hide_header?: boolean },
+    g: { columns: number; collapsed: boolean; own?: boolean; style?: string; icon?: string; tab?: string; hide_header?: boolean; parent?: string; width?: number },
   ) => call<void>("PUT", `/api/home/groups/${encodeURIComponent(name)}`, g),
   saveLook: (l: HomeLook) => call<void>("PUT", "/api/home/look", l),
   uploadBackground: (file: Blob) =>
@@ -3023,6 +3076,10 @@ export const api = {
   applyImport: (files: ImportFiles, vars: Record<string, string>, overwrite: string[], hide_others: boolean) =>
     call<ImportResult>("POST", "/api/home/import", { files, vars, overwrite, hide_others }),
   homeExportURL: () => "/api/home/export",
+  // Home as YAML (decision 0082).
+  homeYAML: () => call<{ yaml: string }>("GET", "/api/home/yaml"),
+  checkHomeYAML: (yaml: string) => call<YAMLPlan>("POST", "/api/home/yaml/check", { yaml }),
+  applyHomeYAML: (yaml: string) => call<YAMLResult>("PUT", "/api/home/yaml", { yaml }),
   removeGroup: (name: string) => call<void>("DELETE", `/api/home/groups/${encodeURIComponent(name)}`),
   orderGroups: (names: string[]) => call<void>("PUT", "/api/home/groups-order", { names }),
   searchIcons: (q: string) => call<IconHit[]>("GET", `/api/home/icons/search?q=${encodeURIComponent(q)}`),

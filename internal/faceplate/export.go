@@ -36,6 +36,12 @@ func ExportYAML(l *Layout, vendor, from string) []byte {
 		if g.Label != "" {
 			fmt.Fprintf(&b, "    label: %s\n", q(g.Label))
 		}
+		if g.Break {
+			b.WriteString("    break: true\n")
+		}
+		if g.Gap > 0 {
+			fmt.Fprintf(&b, "    gap: %d\n", g.Gap)
+		}
 		if g.NamePattern != "" {
 			fmt.Fprintf(&b, "    name_pattern: %s\n", q(g.NamePattern))
 		}
@@ -46,6 +52,19 @@ func ExportYAML(l *Layout, vendor, from string) []byte {
 		slices.Sort(oses)
 		for _, k := range oses {
 			fmt.Fprintf(&b, "    name_pattern_%s: %s\n", fileSafe(k, "os"), q(g.NamePatterns[k]))
+		}
+		if len(g.Ports) > 0 {
+			b.WriteString("    ports: # by position; interface pins a port there (decision 0083)\n")
+			for _, p := range g.Ports {
+				f := []string{}
+				if p.Interface != "" {
+					f = append(f, "interface: "+q(p.Interface))
+				}
+				if p.Label != "" {
+					f = append(f, "label: "+q(p.Label))
+				}
+				fmt.Fprintf(&b, "      - {%s}\n", strings.Join(f, ", "))
+			}
 		}
 	}
 	return []byte(b.String())

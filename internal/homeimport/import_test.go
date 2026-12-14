@@ -69,6 +69,12 @@ func TestPlan(t *testing.T) {
 	if want := []string{"Media", "Infrastructure", "Lab", "Docs"}; !slices.Equal(names, want) {
 		t.Errorf("groups: %v, want %v", names, want)
 	}
+	// It sits inside that group (decision 0082).
+	for _, g := range p.Groups {
+		if want := map[string]string{"Lab": "Infrastructure"}[g.Name]; g.Parent != want {
+			t.Errorf("%s is inside %q, want %q", g.Name, g.Parent, want)
+		}
+	}
 	if c := cardOf(p, "Sonarr"); c == nil || c.Action != "update" || c.Match != "service:1" || c.Icon != "sonarr" ||
 		len(c.Widgets) != 1 || c.Widgets[0].Slug != "sonarr" || !slices.Equal(c.Widgets[0].Keys, []string{"key"}) {
 		t.Errorf("Sonarr: %+v", c)

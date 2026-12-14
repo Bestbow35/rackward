@@ -9,11 +9,21 @@ Answers "what does this device's front panel look like?" Reads only: catalog, hi
 - Matching (`Resolver.Match`): override slug > `faceplates/aliases.yaml` > UniFi code table > catalog
   part number > model > slug (all `catalog.Norm`-alized) > online (opt-in, only when `fetch` is true).
 - Layout (`Resolver.Resolve`): override > local hint (`faceplates.dir` / `<data>/faceplates`) > embedded
-  hint (`faceplates/`) > catalog + `_rules.yaml` > catalog + generic > live ports + generic. All but
+  hint (`faceplates/`) > catalog + the model's panel (`faceplates/_panels.yaml`, `panels.go`, source `photo`) >
+  catalog + `_rules.yaml` > catalog + generic > live ports + generic. A catalog layout that draws ports out of the
+  device's order keeps each slot's `Index` at its place on the device. All but
   override/hint are `Approximate`.
 - Placement: slot = running position across groups; `start` = printed number and `{n}`. Live ports are
-  matched by name (pattern, catalog name, alias) first, then `port_index == slot`. Leftovers → `Extra`
-  (never hidden). The collector is truth for which ports exist and their state.
+  matched by the user's pins (`groups[].ports[].interface`, decision 0083) first, then by name (pattern,
+  catalog name, alias), then `port_index == slot`; a pinned slot is never filled automatically. Leftovers →
+  `Extra` (never hidden). The collector is truth for which ports exist and their state.
+- `console` groups (decision 0083) aren't network ports: `Slot.Index` (the network position, matched
+  against `port_index` and the catalog's port order) skips them, `PortCount` leaves them out, and only a
+  pin or a name puts a port there.
+- Names (decision 0083): each slot's `Title` is the user's name for it, else group label + number, else
+  type + number when the group numbers from its own `start`. `Faceplate.Titles()` maps placed ports to
+  them; the API (`namePorts`) sets them as port labels for devices with a saved layout. `Break`/`Gap`
+  lay out the panel's lines.
 - `online.go` — `Fetcher` (faceplates.online, default off): GitHub tree index + one raw file, UniFi
   catalog; 24 h cache in `devicetype_cache` (incl. "not found"), 1 h backoff, 15 s per request, logged.
 - `export.go` — layout → hint-file YAML ("Export faceplate"); round-trips through `ParseLayout`.

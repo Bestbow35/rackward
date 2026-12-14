@@ -14,6 +14,7 @@
 package homeimport
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -102,6 +103,9 @@ type Group struct {
 	Name   string  `json:"name"`
 	Layout *Layout `json:"layout,omitempty"`
 	Cards  []Card  `json:"cards"`
+	// Parent is the group it's nested in (decision 0082); a group nested
+	// deeper goes in its top group, as Rackward's sections are one level.
+	Parent string `json:"parent,omitempty"`
 }
 
 // Layout is a group's settings from settings.yaml's layout.
@@ -323,19 +327,20 @@ func (p *Plan) layouts(n *yaml.Node) (map[string]*Layout, []string) {
 	return out, order
 }
 
-// services reads services.yaml: groups (nested groups become groups of their
-// own) of services.
+// services reads services.yaml: groups (a nested group sits inside its top
+// group, decision 0082) of services.
 func (p *Plan) services(n *yaml.Node, layouts map[string]*Layout, ex Existing, providers map[string]string) {
 	used := map[string]bool{} // tiles already matched
-	var group func(name string, list *yaml.Node, depth int)
-	group = func(name string, list *yaml.Node, depth int) {
+	var group func(name, top string, list *yaml.Node, depth int)
+	group = func(name, top string, list *yaml.Node, depth int) {
 		if len([]rune(name)) > 40 {
 			p.Problems = append(p.Problems, fmt.Sprintf("services.yaml: group %q is longer than 40 characters: skipped", name))
 			return
 		}
 		// A group comes before the groups nested in it.
 		at := len(p.Groups)
-		p.Groups = append(p.Groups, Group{Name: name, Layout: layouts[name], Cards: []Card{}})
+		p.Groups = append(p.Groups, Group{Name: name, Layout: layouts[name], Cards: []Card{}, Parent: top})
+		inner := cmp.Or(top, name)
 		cards := []Card{}
 		for _, it := range items(list) {
 			sname, v, ok := single(it)
@@ -344,8 +349,10 @@ func (p *Plan) services(n *yaml.Node, layouts map[string]*Layout, ex Existing, p
 			}
 			if v != nil && v.Kind == yaml.SequenceNode { // a nested group
 				if depth < 4 {
-					p.unknown("services.yaml: %s / %s is a nested group: it becomes a group of its own", name, sname)
-					group(sname, v, depth+1)
+					if depth > 0 {
+						p.unknown("services.yaml: %s / %s is nested two deep: it goes inside %s", name, sname, inner)
+					}
+					group(sname, inner, v, depth+1)
 				}
 				continue
 			}
@@ -355,7 +362,7 @@ func (p *Plan) services(n *yaml.Node, layouts map[string]*Layout, ex Existing, p
 	}
 	for _, it := range items(n) {
 		if name, v, ok := single(it); ok {
-			group(name, v, 0)
+			group(name, "", v, 0)
 		}
 	}
 	if n != nil && n.Kind != yaml.SequenceNode {

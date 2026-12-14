@@ -401,6 +401,7 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 		return nil, err
 	}
 	ix := newIndex(st)
+	s.namePorts(ctx, ix)
 	places, err := s.rackPlaces(ctx)
 	if err != nil {
 		return nil, err

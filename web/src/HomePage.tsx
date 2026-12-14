@@ -11,6 +11,11 @@
 // place (or moved with the arrow keys on their grip); a card's corner drags to
 // make it wider; clicking anything opens it in a drawer where every change
 // shows at once and saves itself. Moves can be undone from the note they leave.
+//
+// Decision 0082: groups take a width of their row (homeFlow.ts) and flow left
+// to right; a group's right edge drags to a width. A group can sit inside
+// another, a section, one level deep, with its own rows. "Edit as YAML"
+// (HomeYAML.tsx) shows and changes all of it as one document.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   api,
@@ -32,10 +37,12 @@ import { InfoDrawer, infoDefaults, InfoStrip, kindName } from "./HomeInfo";
 import { BookmarkDrawer, BookmarkList, type BookmarkDraft } from "./HomeBookmarks";
 import { LookDrawer } from "./HomeLook";
 import { HomeImport } from "./HomeImport";
+import { HomeYAML } from "./HomeYAML";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, placeAmong, swallowClick, useDrag, type DragKind, type DragState } from "./homeDrag";
 import { applyTilePatch, sentPatch, tileEdit, type TilePatch } from "./homeModel";
+import { flowRows, rowTemplate, snapWidth, widthLabel, WIDTHS } from "./homeFlow";
 import { Menu } from "./Menu";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
@@ -187,7 +194,7 @@ function tilePaint(t: HomeTile): { cls: string; vars?: Record<string, string> } 
 }
 
 const blankGroup = (name: string): HomeGroup => ({
-  name, position: 0, columns: 0, collapsed: false, own: false, style: "", icon: "", tab: "", hide_header: false,
+  name, position: 0, columns: 0, collapsed: false, own: false, style: "", icon: "", tab: "", hide_header: false, parent: "", width: 0,
 });
 
 /** A grid of cards that knows how many columns it has (a card is never wider than its grid). */
@@ -329,10 +336,14 @@ function Tile({ t, look, edit, list, index, span, placeholder, editing, resizing
 }
 
 /** A group's settings, under its heading in edit mode; each choice shows at once. */
-function GroupSettings({ name, gl, tabs, canRename, canRemove, onChange, onRename, onRemove, onClose }: {
+function GroupSettings({ name, gl, tabs, sections, hasKids, canRename, canRemove, onChange, onRename, onRemove, onClose }: {
   name: string;
   gl: HomeGroup;
   tabs: string[];
+  /** The groups it can go inside (decision 0082): those on the page, not itself. */
+  sections: string[];
+  /** Groups sit inside it: it stays on the page. */
+  hasKids: boolean;
   canRename: boolean;
   canRemove: boolean;
   onChange: (c: Partial<HomeGroup>) => void;
@@ -355,6 +366,32 @@ function GroupSettings({ name, gl, tabs, canRename, canRemove, onChange, onRenam
         </label>
       )}
       <div className="hd-field">
+        <span className="hd-label">Width</span>
+        <Choice label="Width" value={gl.width} onChange={(v) => onChange({ width: v })}
+          options={[
+            { value: 0, label: "Auto", title: "Stacked groups share a row; others take all of it" },
+            ...WIDTHS.map((w) => ({ value: w as number, label: widthLabel(w), title: w === 12 ? "The whole row" : `${widthLabel(w)} of the row` })),
+          ]} />
+        <span className="muted small">Groups go left to right and wrap when the next doesn't fit. Drag the group's right edge to change it too.</span>
+      </div>
+      {canRename && (sections.length > 0 || gl.parent) && (
+        <label className="hd-field">
+          <span className="hd-label">Sits in</span>
+          {hasKids ? (
+            <span className="muted small">The page: groups sit inside this one, and sections go one level deep.</span>
+          ) : (
+            <select value={gl.parent} onChange={(e) => onChange({ parent: e.target.value })}>
+              <option value="">the page</option>
+              {[...new Set([...sections, ...(gl.parent ? [gl.parent] : [])])].map((t) => (
+                <option key={t} value={t}>
+                  the group {t}
+                </option>
+              ))}
+            </select>
+          )}
+        </label>
+      )}
+      <div className="hd-field">
         <span className="hd-label">Cards</span>
         <Choice label="Layout" value={stacked ? "column" : "row"} onChange={(v) => onChange({ style: v === "column" ? "column" : "" })}
           options={[
@@ -369,7 +406,7 @@ function GroupSettings({ name, gl, tabs, canRename, canRemove, onChange, onRenam
             options={[{ value: 0, label: "Auto", title: "As many as fit" }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))]} />
         </div>
       )}
-      {tabs.length > 0 && (
+      {tabs.length > 0 && !gl.parent && (
         <label className="hd-field">
           <span className="hd-label">Tab</span>
           <select value={gl.tab} onChange={(e) => onChange({ tab: e.target.value })}>
@@ -441,11 +478,13 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [edit, setEdit] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [yamlOpen, setYamlOpen] = useState(false);
   const [tab, setTab] = useState(() => load("rackward.home.tab") ?? "");
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const [newGroup, setNewGroup] = useState<string | null>(null);
   const [resize, setResize] = useState<{ key: string; span: number } | null>(null);
+  const [gResize, setGResize] = useState<{ name: string; width: number } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveErr, setSaveErr] = useState("");
@@ -741,12 +780,27 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       if (g.own && !allGroups.some((x) => x.name === g.name)) allGroups.push({ name: g.name, tiles: [], bookmarks: [] });
     }
   }
+  // Sections (decision 0082): a group sits inside the group its parent names, one level deep, when cards are
+  // grouped by category. A section shows whenever a group inside it does, even with nothing of its own.
+  const parentOf = (name: string): string => {
+    const p = by === "category" ? looks.get(name)?.parent ?? "" : "";
+    return p && p !== name && !looks.get(p)?.parent ? p : "";
+  };
+  for (const g of [...allGroups]) {
+    const p = parentOf(g.name);
+    if (p && !allGroups.some((x) => x.name === p)) allGroups.push({ name: p, tiles: [], bookmarks: [] });
+  }
   // A group's own place, when someone moved it, comes before the usual order.
   allGroups.sort((a, b) => (looks.get(a.name)?.position || 1e6) - (looks.get(b.name)?.position || 1e6));
-  // Tabs (M36): a group without a tab shows on every tab; searching shows them all.
+  // Tabs (M36): a group without a tab shows on every tab; searching shows them all. A group in a section goes with it.
   const tabs = look.tabs;
   const curTab = tabs.includes(tab) ? tab : tabs[0] ?? "";
-  const groups = allGroups.filter((g) => !curTab || q || !looks.get(g.name)?.tab || looks.get(g.name)?.tab === curTab);
+  const tabOf = (name: string) => looks.get(parentOf(name) || name)?.tab;
+  const groups = allGroups.filter((g) => !curTab || q || !tabOf(g.name) || tabOf(g.name) === curTab);
+  const byName = new Map(groups.map((g) => [g.name, g]));
+  const topGroups = groups.filter((g) => !byName.has(parentOf(g.name)));
+  const kidsOf = (name: string) => groups.filter((g) => parentOf(g.name) === name).map((g) => g.name);
+  const hasKids = (name: string) => groups.some((g) => parentOf(g.name) === name);
   const groupNames = [...new Set([...cats, ...tiles.map((t) => t.category), ...(data?.groups ?? []).filter((g) => g.own).map((g) => g.name)])].filter(Boolean);
   const bookmarkGroups = [...new Set([...allBookmarks.map((b) => b.group), ...allGroups.map((g) => g.name)])];
   const pickTab = (t: string) => {
@@ -760,12 +814,15 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   lists.set("__hidden", hidden.map((t) => t.key));
   for (const g of groups) lists.set(`g:${g.name}`, g.tiles.map((t) => t.key));
   for (const g of groups) lists.set(`b:${g.name}`, g.bookmarks.map((b) => String(b.id)));
-  lists.set("groups", groups.map((g) => g.name));
+  lists.set("groups", topGroups.map((g) => g.name));
+  for (const g of topGroups) if (hasKids(g.name)) lists.set(`sec:${g.name}`, kidsOf(g.name));
   lists.set("info", (data?.info ?? []).map((i) => String(i.id)));
   const listsRef = useRef(lists);
   listsRef.current = lists;
   const allGroupsRef = useRef(allGroups);
   allGroupsRef.current = allGroups;
+  const hasKidsRef = useRef(hasKids);
+  hasKidsRef.current = hasKids;
 
   // --- moving things (drag and drop, and the arrow keys) ---
 
@@ -780,7 +837,8 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       case "bookmark":
         return list.startsWith("b:");
       case "group":
-        return list === "groups";
+        // Into a section only when it has none of its own (one level), and never into itself.
+        return list === "groups" || (list.startsWith("sec:") && list.slice(4) !== id && !hasKidsRef.current(id));
       case "info":
         return list === "info";
     }
@@ -838,19 +896,30 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
   const dropGroup = (d: DragState) => {
     const before = allGroupsRef.current.map((g) => g.name);
-    const order = placeAmong(before, d.id, arrange("groups", listsRef.current.get("groups") ?? [], d));
-    const setOrder = (names: string[]) =>
+    const order = placeAmong(before, d.id, arrange(d.over.list, listsRef.current.get(d.over.list) ?? [], d));
+    const was = dataRef.current?.groups.find((g) => g.name === d.id)?.parent ?? "";
+    const parent = d.over.list.startsWith("sec:") ? d.over.list.slice(4) : "";
+    const setOrder = (names: string[], parentNow: string) =>
       setData((x) => {
         if (!x) return x;
         const m = new Map(x.groups.map((g) => [g.name, g]));
         for (const n of names) if (!m.has(n)) m.set(n, blankGroup(n));
+        m.set(d.id, { ...m.get(d.id)!, parent: parentNow });
         return { ...x, groups: [...m.values()].map((g) => ({ ...g, position: names.includes(g.name) ? names.indexOf(g.name) + 1 : g.position })) };
       });
-    setOrder(order);
-    void run(api.orderGroups(order), "Could not move the group.");
-    showToast(`Moved the group ${d.id}`, () => {
-      setOrder(before);
-      void run(api.orderGroups(before));
+    const save = (names: string[], parentNow: string) => async () => {
+      if (parentNow !== was || parent !== was) {
+        const g = { ...(dataRef.current?.groups.find((y) => y.name === d.id) ?? blankGroup(d.id)) };
+        await api.saveGroup(d.id, { columns: g.columns, collapsed: g.collapsed, parent: parentNow });
+      }
+      await api.orderGroups(names);
+    };
+    setOrder(order, parent);
+    void run(save(order, parent)(), "Could not move the group.");
+    const note = parent !== was ? (parent ? `Moved ${d.id} into ${parent}` : `Moved ${d.id} out of ${was}`) : `Moved the group ${d.id}`;
+    showToast(note, () => {
+      setOrder(before, was);
+      void run(save(before, was)());
     });
   };
 
@@ -919,7 +988,8 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const keyMove = (kind: DragKind, id: string, step: -1 | 1) => {
     let list = "";
     for (const [name, ids] of listsRef.current) {
-      if (ids.includes(id) && (kind === "tile" ? name.startsWith("g:") || name.startsWith("__") : kind === "bookmark" ? name.startsWith("b:") : name === (kind === "group" ? "groups" : "info"))) {
+      const groupList = name === "groups" || name.startsWith("sec:");
+      if (ids.includes(id) && (kind === "tile" ? name.startsWith("g:") || name.startsWith("__") : kind === "bookmark" ? name.startsWith("b:") : kind === "group" ? groupList : name === "info")) {
         list = name;
         break;
       }
@@ -979,15 +1049,50 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     window.addEventListener("pointercancel", end);
   };
 
+  // A group's right edge: drag to set its width in its row (decision 0082), rounded to ¼ ⅓ ½ ⅔ ¾ or all of it.
+  const startGroupResize = (e: React.PointerEvent, name: string) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = (e.currentTarget as HTMLElement).closest<HTMLElement>(".home-group");
+    const row = el?.closest<HTMLElement>(".home-row");
+    if (!el || !row) return;
+    const left = el.getBoundingClientRect().left;
+    const whole = row.clientWidth;
+    const was = looks.get(name)?.width ?? 0;
+    let width = was || snapWidth((el.getBoundingClientRect().width / whole) * 12);
+    setGResize({ name, width });
+    document.body.classList.add("dnd-resizing");
+    const mv = (ev: PointerEvent) => {
+      const w = snapWidth(((ev.clientX - left) / whole) * 12);
+      if (w !== width) (width = w), setGResize({ name, width: w });
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      document.body.classList.remove("dnd-resizing");
+      swallowClick();
+      setGResize(null);
+      if (width !== was) {
+        saveGroupLook(name, { width });
+        showToast(`${name} takes ${width === 12 ? "the whole row" : `${widthLabel(width)} of its row`}`, () => saveGroupLook(name, { width: was }));
+      }
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+
   // --- groups ---
 
+  const groupBody = (g: HomeGroup) => ({
+    columns: g.columns, collapsed: g.collapsed, style: g.style, icon: g.icon, tab: g.tab, hide_header: g.hide_header, parent: g.parent, width: g.width,
+  });
   const saveGroupLook = (name: string, change: Partial<HomeGroup>) => {
     const g = { ...(looks.get(name) ?? blankGroup(name)), ...change };
     setData((x) => x && { ...x, groups: x.groups.some((y) => y.name === name) ? x.groups.map((y) => (y.name === name ? g : y)) : [...x.groups, g] });
-    void run(
-      api.saveGroup(name, { columns: g.columns, collapsed: g.collapsed, style: g.style, icon: g.icon, tab: g.tab, hide_header: g.hide_header }),
-      "Could not save the group.",
-    );
+    void run(api.saveGroup(name, groupBody(g)), "Could not save the group.");
   };
   const addGroup = (raw: string) => {
     const name = raw.trim();
@@ -1008,22 +1113,25 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     const gl = looks.get(old);
     const moving = data.tiles.filter((t) => t.category === old);
     const bms = data.bookmarks.filter((b) => b.group === old);
+    const kids = data.groups.filter((g) => g.parent === old);
     const order = allGroups.map((g) => (g.name === old ? name : g.name)).filter((n, i, a) => a.indexOf(n) === i);
     setData((x) =>
       x && {
         ...x,
         tiles: x.tiles.map((t) => (t.category === old ? applyTilePatch(t, { category: name }) : t)),
         bookmarks: x.bookmarks.map((b) => (b.group === old ? { ...b, group: name } : b)),
-        groups: [...x.groups.filter((g) => g.name !== old && g.name !== name), { ...(gl ?? blankGroup(name)), name, position: order.indexOf(name) + 1 }],
+        groups: [
+          ...x.groups.filter((g) => g.name !== old && g.name !== name).map((g) => (g.parent === old ? { ...g, parent: name } : g)),
+          { ...(gl ?? blankGroup(name)), name, position: order.indexOf(name) + 1 },
+        ],
       },
     );
     void run(
       (async () => {
         for (const t of moving) await api.saveTile(t.key, tileEdit(t, { category: name }));
         for (const b of bms) await api.saveBookmark(b.id, { group: name, name: b.name, abbr: b.abbr, icon: b.icon, url: b.url, description: b.description });
-        if (gl) {
-          await api.saveGroup(name, { columns: gl.columns, collapsed: gl.collapsed, own: gl.own, style: gl.style, icon: gl.icon, tab: gl.tab, hide_header: gl.hide_header });
-        }
+        if (gl) await api.saveGroup(name, { ...groupBody(gl), own: gl.own });
+        for (const k of kids) await api.saveGroup(k.name, { ...groupBody(k), parent: name });
         await api.orderGroups(order);
         if (gl) await api.removeGroup(old).catch(() => undefined);
       })(),
@@ -1033,7 +1141,8 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   };
   const removeGroup = (name: string) => {
     setGroupOpen(null);
-    setData((x) => x && { ...x, groups: x.groups.filter((g) => g.name !== name) });
+    // The groups inside it go back on the page, as the server does.
+    setData((x) => x && { ...x, groups: x.groups.filter((g) => g.name !== name).map((g) => (g.parent === name ? { ...g, parent: "" } : g)) });
     void run(api.removeGroup(name), "Could not remove the group.");
   };
 
@@ -1123,6 +1232,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     setGroupOpen(null);
     setNewGroup(null);
     setImportOpen(false);
+    setYamlOpen(false);
     setEdit(false);
   };
 
@@ -1196,21 +1306,23 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
   const groupDrag = drag?.kind === "group" ? drag : null;
   const bmDrag = drag?.kind === "bookmark" ? drag : null;
-  const groupSection = (g: Group, gi: number, axis: "x" | "y") => {
+  const groupSection = (g: Group, list: string, gi: number, axis: "x" | "y") => {
     const gl = looks.get(g.name) ?? blankGroup(g.name);
     const folded = gl.collapsed && !q && !edit;
     const stacked = gl.style === "column";
     const count = g.tiles.length + g.bookmarks.length;
     const showHead = edit || !gl.hide_header;
     const own = !!looks.get(g.name)?.own;
-    const empty = count === 0;
+    // A section (decision 0082): the groups inside it are drawn in their own rows under its cards.
+    const kids = list === "groups" && hasKids(g.name) ? kidsOf(g.name) : undefined;
+    const width = groupWidth(g.name);
     // Nothing appears or goes when a drag starts (the page doesn't jump under the pointer): a group
     // without cards (or bookmarks) takes them anywhere on it, and opens a place for them once one is over it.
     const hasT = g.tiles.length > 0;
     const hasB = g.bookmarks.length > 0;
-    const showTiles = hasT || (edit && (empty || tileDrag?.over.list === `g:${g.name}`));
+    const showTiles = hasT || (edit && ((count === 0 && !kids) || tileDrag?.over.list === `g:${g.name}`));
     const showBms = hasB || (edit && bmDrag?.over.list === `b:${g.name}`);
-    const wrap = !edit ? {} : !hasT && !empty ? dndList("tile", `g:${g.name}`) : !hasB ? dndList("bookmark", `b:${g.name}`) : {};
+    const wrap = !edit ? {} : !hasT && (count > 0 || kids) ? dndList("tile", `g:${g.name}`) : !hasB ? dndList("bookmark", `b:${g.name}`) : {};
     const addTile =
       edit && by === "category" ? (
         <button type="button" className="tile tile-add" onClick={() => openDrawer({ kind: "link-new", group: g.name })} title={`Add a link to ${g.name}`}>
@@ -1219,8 +1331,8 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       ) : undefined;
     return (
       <section key={g.name} className={`home-group ${folded ? "home-folded" : ""} ${stacked ? "home-group-column" : ""} ${groupDrag?.id === g.name ? "dnd-placeholder" : ""}
-        ${edit ? "home-group-edit" : ""} ${gl.hide_header ? "home-group-nohead" : ""}`}
-        {...(edit ? dndItem("group", "groups", g.name, gi, axis) : {})}>
+        ${edit ? "home-group-edit" : ""} ${gl.hide_header ? "home-group-nohead" : ""} ${kids ? "home-section" : ""} ${gResize?.name === g.name ? "is-resizing" : ""}`}
+        {...(edit ? dndItem("group", list, g.name, gi, axis) : {})}>
         <div className="home-group-body" {...wrap}>
         {showHead && (
           <h2 className="home-group-head">
@@ -1251,11 +1363,12 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             ) : (
               <span>{g.name}</span>
             )}
-            <span className="count">{count}</span>
+            <span className="count">{kids ? count + kids.reduce((n, k) => n + (byName.get(k)?.tiles.length ?? 0) + (byName.get(k)?.bookmarks.length ?? 0), 0) : count}</span>
             {edit && (
               <span className="home-group-tools">
                 {gl.hide_header && <span className="muted small">heading hidden</span>}
                 {gl.tab && <span className="home-group-chip">{gl.tab}</span>}
+                {width > 0 && <span className="home-group-chip" title="Its width in its row">{widthLabel(width)}</span>}
                 {stacked && <span className="home-group-chip">stacked</span>}
                 {!stacked && gl.columns > 0 && <span className="home-group-chip">{gl.columns} columns</span>}
                 <button type="button" className="icon-btn ghost" aria-expanded={groupOpen === g.name} onClick={() => setGroupOpen(groupOpen === g.name ? null : g.name)}
@@ -1267,7 +1380,8 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
           </h2>
         )}
         {edit && groupOpen === g.name && (
-          <GroupSettings key={g.name} name={g.name} gl={gl} tabs={tabs} canRename={by === "category"} canRemove={empty && own}
+          <GroupSettings key={g.name} name={g.name} gl={gl} tabs={tabs} canRename={by === "category"} canRemove={count === 0 && own}
+            sections={topGroups.map((x) => x.name).filter((n) => n !== g.name)} hasKids={!!kids || hasKids(g.name)}
             onChange={(c) => saveGroupLook(g.name, c)} onRename={(n) => renameGroup(g.name, n)} onRemove={() => removeGroup(g.name)}
             onClose={() => setGroupOpen(null)} />
         )}
@@ -1279,20 +1393,35 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             onAdd={edit ? () => openDrawer({ kind: "bookmark-new", group: g.name }) : undefined} />
         )}
         </div>
+        {!folded && kids && (
+          <div className="home-sec" {...(edit ? dndList("group", `sec:${g.name}`) : {})}>
+            {flow(`sec:${g.name}`, kids)}
+          </div>
+        )}
+        {edit && (
+          <span className="home-group-resize" data-no-drag="" title="Drag to make the group wider or narrower" aria-hidden="true"
+            onPointerDown={(e) => startGroupResize(e, g.name)} />
+        )}
+        {gResize?.name === g.name && <span className="tile-span-badge">{gResize.width === 12 ? "The whole row" : `${widthLabel(gResize.width)} of the row`}</span>}
       </section>
     );
   };
 
-  // Column groups next to each other share a row (Homepage's "column" style), up to max_group_columns.
-  const drawnGroups = arrange("groups", groups.map((g) => g.name), groupDrag).map((n) => groups.find((g) => g.name === n)!).filter(Boolean);
-  const runs: Group[][] = [];
-  for (const g of drawnGroups) {
-    const col = looks.get(g.name)?.style === "column";
-    const last = runs[runs.length - 1];
-    if (col && last && looks.get(last[0]!.name)?.style === "column") last.push(g);
-    else runs.push([g]);
-  }
-  const maxCols = look.max_group_columns;
+  // Groups in rows by their widths (decision 0082): the page's, and each section's own.
+  const groupWidth = (name: string) => (gResize?.name === name ? gResize.width : looks.get(name)?.width ?? 0);
+  const flow = (list: string, names: string[]): ReactNode => {
+    const drawn = arrange(list, names, groupDrag).map((n) => byName.get(n)).filter((g): g is Group => !!g);
+    const rows = flowRows(drawn.map((g) => ({ id: g.name, width: groupWidth(g.name), stacked: looks.get(g.name)?.style === "column" })), look.max_group_columns);
+    return rows.map((row) => (
+      <div key={`row:${row[0]!.id}`} className="home-row" style={{ "--row": rowTemplate(row) } as React.CSSProperties}>
+        {row.map((c) => {
+          const g = byName.get(c.id)!;
+          return groupSection(g, list, drawn.indexOf(g), c.frac > 11.99 ? "y" : "x");
+        })}
+      </div>
+    ));
+  };
+
   const cardVars = cardLook(look);
 
   const drawerTile = drawer?.kind === "card" ? tileMap.get(drawer.key) : undefined;
@@ -1406,7 +1535,11 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   <small>Every app's page and icon</small>
                 </button>
               )}
-              <button type="button" role="menuitem" onClick={() => setImportOpen(true)}>
+              <button type="button" role="menuitem" onClick={() => (setYamlOpen(true), setImportOpen(false), setDrawer(null))}>
+                <Icon name="code" /> Edit as YAML
+                <small>All of Home in one file, for fine control</small>
+              </button>
+              <button type="button" role="menuitem" onClick={() => (setImportOpen(true), setYamlOpen(false))}>
                 <Icon name="upload" /> Import from Homepage
                 <small>Its services, bookmarks, widgets and settings files</small>
               </button>
@@ -1441,6 +1574,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         )}
 
         {edit && importOpen && <HomeImport onClose={() => setImportOpen(false)} onDone={changed} />}
+        {edit && yamlOpen && <HomeYAML onClose={() => setYamlOpen(false)} onDone={changed} />}
         {edit && newGroup !== null && (
           <form className="card home-newgroup" onSubmit={(e) => (e.preventDefault(), addGroup(newGroup))}
             onBlur={(e) => {
@@ -1490,15 +1624,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             {tileList("__pinned", pinned)}
           </section>
         )}
-        {runs.map((run) =>
-          run.length === 1 && looks.get(run[0]!.name)?.style !== "column" ? (
-            groupSection(run[0]!, drawnGroups.indexOf(run[0]!), "y")
-          ) : (
-            <div key={"cols:" + run[0]!.name} className="home-columns" style={{ "--gcols": Math.min(run.length, maxCols) } as React.CSSProperties}>
-              {run.map((g) => groupSection(g, drawnGroups.indexOf(g), "x"))}
-            </div>
-          ),
-        )}
+        <div className="home-flow">{flow("groups", topGroups.map((g) => g.name))}</div>
         {edit && by === "category" && newGroup === null && !drag && (
           <button type="button" className="home-addgroup" onClick={() => setNewGroup("")}>
             <Icon name="plus" size={15} /> A new group

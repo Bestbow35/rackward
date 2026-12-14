@@ -113,7 +113,8 @@ export function buildWires(opts: {
     const it = items.get(e.item);
     return it?.device_id ? live.get(it.device_id)?.ports.find((p) => p.name === e.port) : undefined;
   };
-  const name = (e: WireEnd) => `${itemName(items.get(e.item), byId)} ${portName(e.port)}`;
+  // The port's own name, with its faceplate position's ("Port7 (1gb 1)", decision 0083).
+  const name = (e: WireEnd) => `${itemName(items.get(e.item), byId)} ${livePort(e)?.display ?? portName(e.port)}`;
 
   const out: Wire[] = [];
   const used = new Set<string>();
@@ -183,7 +184,7 @@ export function buildWires(opts: {
       down: l.status === "down",
       idle: false,
       rear: false,
-      title: `${itemName(items.get(a.item), byId)} ${portName(a.port)} ↔ ${b ? `${itemName(items.get(b.item), byId)} ${portName(b.port)}` : other} · ${l.speed_mbps ? speedText(l.speed_mbps) : "speed unknown"} · ${sourceName[l.source] ?? l.source}${
+      title: `${name(a)} ↔ ${b ? name(b) : other} · ${l.speed_mbps ? speedText(l.speed_mbps) : "speed unknown"} · ${sourceName[l.source] ?? l.source}${
         l.status === "down" ? " · down" : ""
       } · click to route it`,
       link: l,

@@ -126,6 +126,10 @@ type HomeGroup struct {
 	Icon       string `json:"icon"`
 	Tab        string `json:"tab"`
 	HideHeader bool   `json:"hide_header"`
+	// Decision 0082: the group it sits inside ("" = the page) and its width in
+	// twelfths of its row (0 = automatic).
+	Parent string `json:"parent"`
+	Width  int    `json:"width"`
 }
 
 func (s *server) homeData(w http.ResponseWriter) (HomeData, bool) {

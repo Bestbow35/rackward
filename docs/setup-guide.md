@@ -1668,6 +1668,28 @@ links by hand. *Make this my start page* opens Rackward on Home instead of the m
 browser; the map, racks and the other pages that show the lab have the same button. Your changes are stored on the
 server and never overwritten by a scan. Press `/` to search and Enter to open the first match.
 
+**Arrange it your way.** In *Edit*, every group has a width in its row: *Auto*, ¼, ⅓, ½, ⅔, ¾ or *Full*. Groups go
+left to right and a new row starts when the next one doesn't fit. Drag a group's right edge to change its width, or
+pick it in the group's settings (click its name). *Auto* keeps the old behaviour: a group with stacked cards shares
+its row with its stacked neighbours, and any other group takes the whole row. A group can also sit inside another
+group, which then becomes a **section** with a heading over the groups inside it, like *Services* over *Media*,
+*Apps* and *Network*. Drag a group into a section, or pick the section under *Sits in*. Sections go one level deep,
+and the groups inside one follow its tab. On a phone every group takes the whole width.
+
+**Home as YAML.** For fine control, *Edit → More → Edit as YAML* shows all of Home as one YAML file: the page
+settings, the groups in order with their sections, widths and layouts, every card (name, group, description, icon,
+width, colour, hidden, pinned) with its widgets, the bookmarks and the info strip. It is checked as you type. A
+problem shows with its line, and the list underneath says exactly what *Apply* will change, including anything it
+would remove. Nothing changes until you press *Apply*.
+- A section you leave out (`page`, `groups` or `info`) stays as it is.
+- Inside an entry, a setting you leave out goes back to its default.
+- Cards are matched by their `key`. A card with no key is a new link, and a link you leave out is removed. A card
+  Rackward found can only be hidden, never removed.
+- Keys and passwords never appear in the file. To replace a widget's key, write `keys: {key: …}` under it.
+
+*Download* saves the file, and *Open a file* loads one back. Homepage's own files still go through *Import from
+Homepage*, which now keeps Homepage's nested groups as sections.
+
 **The sidebar** starts with Home, Map, Racks, Services, Backups, Power, Updates, Alerts, Logs, Media and Sources;
 **Account** is always at the very bottom. **Settings** lists every page: tick *In sidebar* to
 keep one on the main menu. Drag the tabs to change their order, or press *Rearrange tabs* (on a phone: then drag a

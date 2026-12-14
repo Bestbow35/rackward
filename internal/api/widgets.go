@@ -485,7 +485,7 @@ func (s *server) watchHome(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// PUT /api/home/groups/{name} {columns, collapsed, own}
+// PUT /api/home/groups/{name} {columns, collapsed, own, style, icon, tab, hide_header, parent, width}
 func (s *server) putHomeGroup(w http.ResponseWriter, r *http.Request) {
 	hd, ok := s.homeData(w)
 	if !ok {
@@ -500,6 +500,9 @@ func (s *server) putHomeGroup(w http.ResponseWriter, r *http.Request) {
 		Icon       *string `json:"icon"`
 		Tab        *string `json:"tab"`
 		HideHeader *bool   `json:"hide_header"`
+		// Decision 0082: nil = keep the stored one.
+		Parent *string `json:"parent"`
+		Width  *int    `json:"width"`
 	}
 	if !decodeStrict(w, r, &b) {
 		return
@@ -507,7 +510,7 @@ func (s *server) putHomeGroup(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := manualCtx(r)
 	defer cancel()
 	g := store.HomeGroup{Name: r.PathValue("name"), Columns: b.Columns, Collapsed: b.Collapsed, Own: b.Own}
-	if b.Style == nil || b.Icon == nil || b.Tab == nil || b.HideHeader == nil {
+	if b.Style == nil || b.Icon == nil || b.Tab == nil || b.HideHeader == nil || b.Parent == nil || b.Width == nil {
 		cur, err := hd.HomeGroups(ctx)
 		if err != nil {
 			s.manualError(w, "save the group", err)
@@ -515,7 +518,7 @@ func (s *server) putHomeGroup(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, c := range cur {
 			if c.Name == strings.TrimSpace(g.Name) {
-				g.Style, g.Icon, g.Tab, g.HideHeader = c.Style, c.Icon, c.Tab, c.HideHeader
+				g.Style, g.Icon, g.Tab, g.HideHeader, g.Parent, g.Width = c.Style, c.Icon, c.Tab, c.HideHeader, c.Parent, c.Width
 			}
 		}
 	}
@@ -536,6 +539,12 @@ func (s *server) putHomeGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.HideHeader != nil {
 		g.HideHeader = *b.HideHeader
+	}
+	if b.Parent != nil {
+		g.Parent = *b.Parent
+	}
+	if b.Width != nil {
+		g.Width = *b.Width
 	}
 	if err := hd.SetHomeGroup(ctx, g); err != nil {
 		s.manualError(w, "save the group", err)

@@ -155,3 +155,35 @@ func TestHomeGroupLayout(t *testing.T) {
 		t.Errorf("groups: %+v %v", gs, err)
 	}
 }
+
+// Decision 0082: a group sits inside another, one level deep, and takes a width of its row.
+func TestHomeGroupSections(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	// The section it goes in is kept, even with no cards of its own.
+	if err := s.SetHomeGroup(ctx, HomeGroup{Name: "Media", Parent: "Services", Width: 3, Style: "column"}); err != nil {
+		t.Fatal(err)
+	}
+	gs, err := s.HomeGroups(ctx)
+	if err != nil || len(gs) != 2 || gs[0].Name != "Services" || !gs[0].Own || gs[1].Parent != "Services" || gs[1].Width != 3 {
+		t.Fatalf("groups: %+v %v", gs, err)
+	}
+	for _, g := range []HomeGroup{
+		{Name: "Media", Width: 5},               // not a width
+		{Name: "Media", Parent: "Media"},        // inside itself
+		{Name: "Services", Parent: "Downloads"}, // it holds a group
+		{Name: "Shows", Parent: "Media"},        // two deep
+	} {
+		if err := s.SetHomeGroup(ctx, g); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: %v", g, err)
+		}
+	}
+	// Removing the section puts the groups inside it back on the page.
+	if err := s.DeleteHomeGroup(ctx, "Services"); err != nil {
+		t.Fatal(err)
+	}
+	gs, err = s.HomeGroups(ctx)
+	if err != nil || len(gs) != 1 || gs[0].Name != "Media" || gs[0].Parent != "" || gs[0].Width != 3 {
+		t.Errorf("after removing the section: %+v %v", gs, err)
+	}
+}

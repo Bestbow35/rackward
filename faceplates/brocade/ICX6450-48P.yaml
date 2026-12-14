@@ -1,0 +1,31 @@
+# Verified 2026-12-13 against a front photo of the Brocade ICX 6450-48P and the
+# front-panel figure of Brocade's ICX 6450 hardware installation guide.
+# Left: the out-of-band management port above the serial console (callouts 1
+# and 3), drawn as a console group: neither is one of the switch ports (the
+# catalog marks management as mgmt_only). Then the four SFP+ ports in a 2×2
+# block (1/2/1 and 1/2/2 on the left), then 48 PoE+ ports in four blocks of 12,
+# odd on top (1/1/1–48). FastIron names them 1/1/n and 1/2/n; names with a word
+# in front (GigabitEthernet1/1/1) match too.
+model: "ICX6450-48P"
+height_u: 1
+groups:
+  - type: console
+    count: 2
+    rows: 2
+    order: odd-top
+    ports:
+      - {label: "Mgmt"}
+      - {label: "Console"}
+  - type: sfp+
+    count: 4
+    rows: 2
+    order: odd-top
+    start: 1
+    name_pattern: "1/2/{n}"
+  - type: rj45
+    count: 48
+    rows: 2
+    order: odd-top
+    start: 1
+    cluster: 12
+    name_pattern: "1/1/{n}"

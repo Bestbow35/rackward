@@ -172,7 +172,8 @@ func TestHomeLayoutAPI(t *testing.T) {
 		t.Errorf("token reads Home: %d", resp.StatusCode)
 	}
 	for _, r := range [][2]string{{"PUT", "/api/home/look"}, {"POST", "/api/home/bookmarks"}, {"POST", "/api/home/info"},
-		{"POST", "/api/home/import"}, {"POST", "/api/home/import/preview"}, {"GET", "/api/home/export"}, {"PUT", "/api/home/background"}} {
+		{"POST", "/api/home/import"}, {"POST", "/api/home/import/preview"}, {"GET", "/api/home/export"}, {"PUT", "/api/home/background"},
+		{"GET", "/api/home/yaml"}, {"POST", "/api/home/yaml/check"}, {"PUT", "/api/home/yaml"}} { // decision 0082
 		if resp, _ := do(t, nil, r[0], l.url+r[1], `{}`, bearerOf(secret)...); resp.StatusCode != http.StatusForbidden {
 			t.Errorf("token %s %s: %d", r[0], r[1], resp.StatusCode)
 		}
@@ -194,7 +195,8 @@ func importFiles(t *testing.T) map[string]string {
 
 func TestHomeImportAPI(t *testing.T) {
 	var ws WidgetSetup
-	l := newTokenLab(t, func(d *Deps) { ws = widgetSetup(t, d.Data.(*store.Store)); d.Widgets = ws })
+	var st *store.Store
+	l := newTokenLab(t, func(d *Deps) { st = d.Data.(*store.Store); ws = widgetSetup(t, st); d.Widgets = ws })
 	ctx := context.Background()
 	const planted = "PLANTED-import-key-41"
 	files, _ := json.Marshal(importFiles(t))
@@ -265,5 +267,40 @@ func TestHomeImportAPI(t *testing.T) {
 	if len(got) != 4 || !strings.Contains(got["services.yaml"], "Printer") || !strings.Contains(got["settings.yaml"], "Lab home") ||
 		!strings.Contains(got["services.yaml"], "{{HOMEPAGE_VAR_") {
 		t.Errorf("export: %v", got)
+	}
+
+	// Home as YAML (decision 0082): no key in it, read back it changes nothing, and a section applies.
+	resp, body = do(t, l.c, "GET", l.url+"/api/home/yaml", "")
+	var y struct {
+		YAML string `json:"yaml"`
+	}
+	if resp.StatusCode != 200 || json.Unmarshal([]byte(body), &y) != nil || strings.Contains(body, planted) ||
+		!strings.Contains(y.YAML, "keys kept") {
+		t.Fatalf("yaml: %d %s", resp.StatusCode, body)
+	}
+	doc, _ := json.Marshal(map[string]string{"yaml": y.YAML})
+	resp, body = do(t, l.c, "POST", l.url+"/api/home/yaml/check", string(doc))
+	if resp.StatusCode != 200 || !strings.Contains(body, `"changes":[]`) || !strings.Contains(body, `"problems":[]`) {
+		t.Errorf("a round trip: %d %s", resp.StatusCode, body)
+	}
+	bad, _ := json.Marshal(map[string]string{"yaml": "groups:\n  - name: A\n    width: 2/5\n"})
+	if resp, body := do(t, l.c, "PUT", l.url+"/api/home/yaml", string(bad)); resp.StatusCode != 400 || !strings.Contains(body, `"line":2`) {
+		t.Errorf("a bad width: %d %s", resp.StatusCode, body)
+	}
+	sec, _ := json.Marshal(map[string]string{"yaml": "groups:\n  - name: Lab stack\n    groups:\n      - name: Lab\n        width: 1/2\n"})
+	if resp, body := do(t, l.c, "POST", l.url+"/api/home/yaml/check", string(sec)); resp.StatusCode != 200 || !strings.Contains(body, "inside Lab stack") {
+		t.Errorf("check a section: %d %s", resp.StatusCode, body)
+	}
+	gs, err := st.HomeGroups(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range gs {
+		if g.Parent == "Lab stack" {
+			t.Errorf("a check changed a group: %+v", g)
+		}
+		if g.Name == "Lab" && g.Parent != "Infrastructure" {
+			t.Errorf("Homepage's nested group isn't inside its group: %+v", g)
+		}
 	}
 }

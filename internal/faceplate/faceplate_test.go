@@ -206,11 +206,18 @@ func TestRuleCatalogAndGeneric(t *testing.T) {
 	if s := slotOf(fp, "Port 2"); s.Row != 1 || s.Col != 0 {
 		t.Errorf("odd-top: Port 2 %+v", s)
 	}
-	// Catalog, no rule: generic layout over catalog ports (2 rows above 12).
+	// A MikroTik CRS326: blocks of 8 by its rule (decision 0083).
 	live = append(ports("ether", 1, 24, model.IfRJ45), ports("sfp-sfpplus", 1, 2, model.IfSFPPlus)...)
 	fp = r.Resolve(context.Background(), Device{Vendor: "MikroTik", Model: "CRS326-24G-2S+", OS: "RouterOS"}, live, false)
-	if fp.Source != SourceCatalog || !fp.Approximate || fp.Groups[0].Rows != 2 || placed(fp) != 26 {
-		t.Fatalf("catalog: %s rows %d placed %d extra %v", fp.Source, fp.Groups[0].Rows, placed(fp), fp.Extra)
+	if fp.Source != SourceRule || !fp.Approximate || fp.Groups[0].Rows != 2 || fp.Groups[0].ClusterCols != 4 || placed(fp) != 26 {
+		t.Fatalf("CRS326 rule: %s %+v placed %d extra %v", fp.Source, fp.Groups[0], placed(fp), fp.Extra)
+	}
+	// Catalog, no panel or rule: 2 rows, odd on top, blocks of 12 for 48 copper ports.
+	r.Panels = nil
+	live = append(ports("GigabitEthernet1/0/", 1, 48, model.IfRJ45), ports("GigabitEthernet1/1/", 1, 4, model.IfSFP)...)
+	fp = r.Resolve(context.Background(), Device{Vendor: "Cisco", Model: "C9200L-48P-4G"}, live, false)
+	if fp.Source != SourceCatalog || fp.Groups[0].Rows != 2 || fp.Groups[0].ClusterCols != 6 || fp.Groups[2].Label != "Mgmt" {
+		t.Fatalf("catalog: %s %+v, last %+v", fp.Source, fp.Groups[0], fp.Groups[len(fp.Groups)-1])
 	}
 	// Unknown model: the collector's own ports, in natural order.
 	live = []model.Interface{{Name: "eno10", Kind: model.IfEthernet}, {Name: "eno2", Kind: model.IfEthernet},
@@ -218,6 +225,35 @@ func TestRuleCatalogAndGeneric(t *testing.T) {
 	fp = r.Resolve(context.Background(), Device{Vendor: "Acme", Model: "Box"}, live, false)
 	if fp.Source != SourceGeneric || fp.Match != nil || placed(fp) != 3 || fp.Groups[0].Ports[1].Interface != "eno2" {
 		t.Fatalf("generic: %+v", fp.Groups)
+	}
+}
+
+// Decision 0083: rules can put the cages first and the management port last
+// (Aruba 2930F), and even-top numbers 2 above 1.
+func TestRuleOrderAndEvenTop(t *testing.T) {
+	r := resolver(t)
+	ty, _ := r.Catalog.Lookup("HPE", "JL253A")
+	if ty == nil {
+		t.Fatal("JL253A not in the catalog")
+	}
+	l, cp := catalogLayout(ty, r.Rules.Find(ty))
+	var kinds []string
+	for _, g := range l.Groups {
+		kinds = append(kinds, g.Type+"/"+g.Label)
+	}
+	if got := strings.Join(kinds, " "); got != "sfp+/ rj45/ rj45/Mgmt" || len(cp) != 29 || !cp[28].MgmtOnly {
+		t.Errorf("2930F: %s, %d ports", got, len(cp))
+	}
+	if b := place(l, cp, ""); b[0].Ports[0].Number != 25 || b[1].Ports[0].Number != 1 || b[0].Ports[0].Name != "25" {
+		t.Errorf("2930F numbers: cages from %d (%q), copper from %d", b[0].Ports[0].Number, b[0].Ports[0].Name, b[1].Ports[0].Number)
+	}
+	ev := &Layout{Model: "x", Groups: []Group{{Type: "rj45", Count: 4, Rows: 2, Order: "even-top"}}}
+	if err := ev.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	b := place(ev, nil, "")[0]
+	if b.Ports[0].Row != 1 || b.Ports[1].Row != 0 || b.Ports[1].Col != 0 {
+		t.Errorf("even-top: %+v", b.Ports[:2])
 	}
 }
 
@@ -258,6 +294,178 @@ func TestOverrides(t *testing.T) {
 	}
 }
 
+// Decision 0083: a custom panel whose groups each number from 1 names every
+// position by group and number, pinned ports go where the user put them (and
+// nowhere else), and pins, names, breaks and gaps survive an export.
+func TestGroupsNumberedFromOneAndPins(t *testing.T) {
+	r := resolver(t)
+	l := &Layout{Model: "Mine", Groups: []Group{
+		{Type: "rj45", Count: 2, Rows: 2, Start: 1, Label: "Mgmt"},
+		{Type: "sfp+", Count: 4, Start: 1, NamePattern: "1/2/{n}"},
+		{Type: "rj45", Count: 48, Rows: 2, Start: 1, Label: "1gb", Break: true, Gap: 2,
+			Ports: []PortSpec{{Interface: "Port1"}, {}, {Label: "NAS"}, {}}},
+	}}
+	if err := l.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(l.Groups[2].Ports); n != 3 {
+		t.Errorf("trailing empty port specs are dropped: %d left", n)
+	}
+	r.Overrides = fakeOverrides{"d": {DeviceID: "d", Layout: l}}
+	fp := r.Resolve(context.Background(), Device{ID: "d"}, ports("Port", 1, 52, model.IfRJ45), false)
+	titles := fp.Titles()
+	for iface, want := range map[string]string{
+		"Port1": "1gb 1", // pinned to the first 1gb position
+		"Port3": "1/2/1", // by position: the first SFP+ cage, named as the switch names it
+		"Port9": "NAS",   // position 9 = 1gb 3, named
+		"Port2": "Mgmt 2",
+	} {
+		if titles[iface] != want {
+			t.Errorf("%s: title %q, want %q", iface, titles[iface], want)
+		}
+	}
+	if s := slotOf(fp, "Port1"); s == nil || s.Slot != 7 || s.MatchedBy != "pinned" {
+		t.Errorf("Port1 pinned at position 7: %+v", s)
+	}
+	if s := slotOf(fp, "Port7"); s != nil {
+		t.Errorf("a pinned position is never filled by port index: Port7 at %+v", s)
+	}
+	if b := fp.Groups[2]; !b.Break || b.Gap != 2 {
+		t.Errorf("1gb block break/gap: %+v", b)
+	}
+	back, err := ParseLayout(ExportYAML(l, "Brocade", "test"))
+	if err != nil || fmt.Sprint(back.Groups) != fmt.Sprint(l.Groups) {
+		t.Errorf("export round trip: %v\n%+v\n%+v", err, back, l.Groups)
+	}
+	// The Brocade ICX 6450-48P's front: console + management stacked, 2×2 SFP+,
+	// 48 copper. Console positions aren't ports: the 52 ports fill the rest.
+	icx := &Layout{Model: "ICX6450-48P", Groups: []Group{
+		{Type: Console, Count: 2, Rows: 2, Ports: []PortSpec{{Label: "Mgmt"}, {Label: "Console"}}},
+		{Type: "sfp+", Count: 4, Rows: 2, Start: 1, NamePattern: "1/2/{n}"},
+		{Type: "rj45", Count: 48, Rows: 2, Start: 1, Cluster: 12, NamePattern: "1/1/{n}"},
+	}}
+	if err := icx.Validate(); err != nil || icx.PortCount() != 52 {
+		t.Fatalf("console layout: %v, %d ports", err, icx.PortCount())
+	}
+	r.Overrides = fakeOverrides{"icx": {DeviceID: "icx", Layout: icx}}
+	fp = r.Resolve(context.Background(), Device{ID: "icx"}, ports("Port", 1, 52, model.IfRJ45), false)
+	if placed(fp) != 52 || len(fp.Extra) != 0 {
+		t.Errorf("console layout: placed %d, extra %v", placed(fp), fp.Extra)
+	}
+	if s := slotOf(fp, "Port1"); s == nil || s.Slot != 3 || s.Title != "1/2/1" {
+		t.Errorf("Port1 is the first SFP+ cage: %+v", s)
+	}
+	if s := slotOf(fp, "Port52"); s == nil || s.Title != "1/1/48" {
+		t.Errorf("Port52 is 1/1/48: %+v", s)
+	}
+	if c := fp.Groups[0].Ports[1]; c.Interface != "" || c.Index != 0 || c.Title != "Console" {
+		t.Errorf("console position: %+v", c)
+	}
+	noN := &Layout{Model: "x", Groups: []Group{{Type: "rj45", Count: 2, NamePattern: "1/1/"}}}
+	if err := noN.Validate(); err == nil {
+		t.Error("port names for several ports need {n}")
+	}
+	dup := &Layout{Model: "x", Groups: []Group{{Type: "rj45", Count: 2, Ports: []PortSpec{{Interface: "eth0"}, {Interface: "ETH0"}}}}}
+	if err := dup.Validate(); err == nil {
+		t.Error("a port pinned twice must be refused")
+	}
+}
+
+// Decision 0083: the built-in ICX 6450-48P panel. Ports named with a word in
+// front of 1/1/n still find their place, the console sockets stay empty, and
+// PoE comes from the catalog's copper ports though the panel lists SFP+ first.
+func TestBrocadeICXHint(t *testing.T) {
+	r := resolver(t)
+	var live []model.Interface
+	for n := 1; n <= 48; n++ {
+		live = append(live, model.Interface{Name: fmt.Sprintf("GigabitEthernet1/1/%d", n), PortIndex: n, Kind: model.IfRJ45})
+	}
+	for n := 1; n <= 4; n++ {
+		live = append(live, model.Interface{Name: fmt.Sprintf("1/2/%d", n), PortIndex: 48 + n, Kind: model.IfSFPPlus})
+	}
+	fp := r.Resolve(context.Background(), Device{Vendor: "Brocade", Model: "ICX6450-48P"}, live, false)
+	if fp.Source != SourceHint || placed(fp) != 52 || len(fp.Extra) != 0 {
+		t.Fatalf("source %s placed %d extra %v", fp.Source, placed(fp), fp.Extra)
+	}
+	if s := slotOf(fp, "GigabitEthernet1/1/1"); s == nil || s.Title != "1/1/1" || s.MatchedBy != "name" || !s.PoE {
+		t.Errorf("1/1/1: %+v", s)
+	}
+	if s := slotOf(fp, "1/2/1"); s == nil || s.Slot != 3 || s.PoE {
+		t.Errorf("1/2/1 is the first SFP+ cage, without PoE: %+v", s)
+	}
+	if c := fp.Groups[0].Ports; c[0].Label != "Mgmt" || c[1].Label != "Console" || c[0].Interface != "" {
+		t.Errorf("console sockets: %+v", c)
+	}
+}
+
+// Decision 0083: a panel lays out a model as its front photo shows it, numbers
+// follow the device wherever a block is drawn, and no port is left out.
+func TestPanelLayout(t *testing.T) {
+	ty := &catalog.DeviceType{Model: "x", Interfaces: []catalog.Port{
+		{Name: "mgmt0", Type: "1000base-t", MgmtOnly: true},
+		{Name: "1", Type: "1000base-t"}, {Name: "2", Type: "1000base-t"}, {Name: "3", Type: "1000base-t"},
+		{Name: "4", Type: "1000base-x-sfp"}, {Name: "5", Type: "10gbase-x-sfpp"},
+	}}
+	l, cp, err := panelLayout(ty, "p / K c:2o")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := place(l, cp, "")
+	var got []string
+	for _, g := range b {
+		for _, s := range g.Ports {
+			got = append(got, fmt.Sprintf("%s=%d/%d", s.Name, s.Number, s.Index))
+		}
+	}
+	// SFP+ first, the console on a new line, then copper; the SFP the panel
+	// doesn't mention and the management port follow.
+	if want := "5=5/5 =1/0 1=1/1 2=2/2 3=3/3 4=4/4 mgmt0=1/6"; strings.Join(got, " ") != want {
+		t.Errorf("placed %q, want %q", strings.Join(got, " "), want)
+	}
+	if !b[1].Break || b[len(b)-1].Label != "Mgmt" {
+		t.Errorf("groups: %+v", b)
+	}
+	// Numbers come from names that count up, as the switch prints them.
+	named := &catalog.DeviceType{Model: "y", Interfaces: []catalog.Port{
+		{Name: "ether1", Type: "1000base-t"}, {Name: "sfp-sfpplus1", Type: "10gbase-x-sfpp"}, {Name: "sfp-sfpplus2", Type: "10gbase-x-sfpp"},
+	}}
+	nl, ncp, err := panelLayout(named, "p c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nb := place(nl, ncp, ""); nb[0].Ports[0].Number != 1 || nb[0].Ports[1].Number != 2 || nb[1].Ports[0].Number != 1 || nb[0].Ports[0].Index != 2 {
+		t.Errorf("numbered from names: %+v", nb)
+	}
+	if _, _, err := panelLayout(ty, "q c"); err == nil {
+		t.Error("a block with no port must be reported")
+	}
+	if _, err := ParsePanels([]byte(`panels: [{panel: "z:2", models: [a]}]`)); err == nil {
+		t.Error("a bad block must be refused")
+	}
+}
+
+// Every model in _panels.yaml is in the catalog and every block finds its ports.
+func TestPanelsFitTheCatalog(t *testing.T) {
+	r := resolver(t)
+	if len(r.Panels) == 0 {
+		t.Fatal("no panels")
+	}
+	for slug, panel := range r.Panels {
+		ty := r.Catalog.BySlug(slug)
+		if ty == nil {
+			t.Errorf("%s: not in the catalog", slug)
+			continue
+		}
+		l, cp, err := panelLayout(ty, panel)
+		if err != nil {
+			t.Errorf("%s: %v", slug, err)
+		}
+		if l.PortCount() != len(ty.Interfaces) || len(cp) != len(ty.Interfaces) {
+			t.Errorf("%s: draws %d of %d ports", slug, l.PortCount(), len(ty.Interfaces))
+		}
+	}
+}
+
 func TestEmbeddedFilesValid(t *testing.T) {
 	h := LoadHints(faceplates.FS)
 	if len(h.Errors) > 0 || h.Len() < 5 {
@@ -280,7 +488,7 @@ func TestEmbeddedFilesValid(t *testing.T) {
 			t.Errorf("%s: model %q not in the catalog", f, l.Model)
 			continue
 		}
-		if len(ty.Interfaces) != l.PortCount() {
+		if borrow(l, ty.Interfaces) == nil { // the same count, or without management-only ports (decision 0083)
 			t.Errorf("%s: %d ports, catalog %s has %d", f, l.PortCount(), ty.Slug, len(ty.Interfaces))
 		}
 	}

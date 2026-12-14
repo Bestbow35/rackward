@@ -98,6 +98,10 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `home_background` (one raster image, checked by content like a floor plan, ≤ `MaxHomeBgImage`, with its hash).
   `device.home_labels`: a container's `homepage.*` labels (JSON), saved by `SaveCycle`, read back by `LoadState`.
   All written by the API only, except `home_labels`.
+- Home's sections and widths (migration `00048`, decision 0082): `home_group.parent` (the group it sits inside, `""` =
+  the page) and `width` (twelfths of its row: 0 automatic, or one of `GroupWidths` 3/4/6/8/9/12). `SetHomeGroup` keeps
+  one level (refuses a parent that sits inside another group, or a parent for a group that holds groups) and keeps the
+  parent's row (`own`, so a section with no cards stays); `DeleteHomeGroup` puts the groups inside it back on the page.
 - Routes (M11, migration `00019`, decision 0025): `route` (source, proxy, name, host, path, backend, tls, enabled,
   device_id of the proxy) rewritten whole by `SaveCycle` from `State.Routes`, read back by `LoadState`. Certificates are
   `health` rows of kind `cert` (not_before / not_after in `detail`).

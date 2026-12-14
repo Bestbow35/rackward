@@ -6,6 +6,45 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Arrange Home freely: group widths and sections.** In edit mode each group takes a width of its row (¼, ⅓, ½, ⅔,
+  ¾ or all of it): drag its right edge or pick it in the group's settings. Groups flow left to right and wrap, so
+  you can put four stacked groups side by side, or one wide group next to a narrow one. A group can also sit inside
+  another, which becomes a section with its own heading (say *Services* over *Media*, *Apps* and *Network*). Drag a
+  group in or out, or choose where it sits. Homepage imports keep their nested groups as sections, and exports write
+  them back nested.
+- **Edit Home as YAML.** *Edit → More → Edit as YAML* shows all of Home in one file: page settings, groups and
+  sections, widths, cards, widgets, bookmarks and the info strip. It's checked as you type, with problems shown by
+  line and a list of exactly what *Apply* will change. Nothing changes until you apply it. Keys and passwords never
+  appear in the file, and you can download it and load it back.
+
+- **Set up a switch's front panel by dragging.** *Edit layout* on a device page now shows the panel itself. Drag
+  groups to reorder them, start a group on a new line or leave space before it, and drag the device's ports to the
+  positions where they really are. On a phone, tap a port and then its position. Click a position to give it a name
+  (*Uplink*, *NAS*). Start from the device's own ports or an empty panel, and add common groups (management, 24 or 48
+  RJ45, SFP+) in one click. Give each group the switch's own port names, such as `1/1/{n}` on a Brocade ICX or
+  `Gi1/0/{n}` on a Cisco, picked from a list of common ones. Ports are then listed as the switch names them, and a
+  discovered switch's ports go to the right place by themselves. A device added by hand gets a button that adds the
+  ports the layout needs, and greyed-out positions are explained. A new *console* group type draws console and USB
+  sockets without taking a network port, so the ports beside them keep their numbers.
+- **Start a panel from a real switch's layout.** *Edit layout → Start from* now lists built-in layouts and the
+  layouts you've saved on other devices. Pick one to copy its groups, port names and console sockets, so a panel
+  you've set up once is a click away for the next switch. Built in now: the Brocade ICX 6450-48P (console and
+  management stacked, a 2×2 SFP+ block, 48 PoE+ ports in blocks of 12). An ICX 6450-48P that Rackward discovers
+  gets that panel by itself. Ports named `GigabitEthernet1/1/1` match the layout's `1/1/1`.
+- **Switches without a built-in layout look much closer to the real thing.** 734 models now have a panel drawn from
+  their own product photo: which ports are on the left, how they're grouped, where the SFP, SFP+ and QSFP cages and
+  the console and management sockets sit. Other 24- and 48-port switches are drawn in blocks of 12, as most have
+  them, instead of one long row. The management port gets a group of its own at the right end instead of being drawn
+  as port 1. In the editor, *Block* is now *Ports per block*, 12 is filled in for 24- and 48-port groups, and
+  there's a new *even on top* order for TP-Link-style numbering. These panels are marked *approximate*; if one is
+  off, *Edit layout* fixes it.
+- **Ports are listed by their place on the panel.** When a panel's groups each number from 1 (*Management 1–2*,
+  *SFP+ 1–4*, *1gb 1–48*), every port list, cable picker, rack cable and port map now shows the port with its
+  switch name, its group and number, or the name you gave it, as in `Port7 (1gb 1)`. Before, they showed only the
+  device's own name for the port, numbered across the whole panel.
+
 ## v1.8.0 — 2026-12-14
 
 - **Logs → Where logs come from warns about host names.** When Rackward is opened by a name instead of an IP address,

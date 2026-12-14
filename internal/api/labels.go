@@ -132,6 +132,7 @@ func (s *server) labelSource(ctx context.Context) (*labelSource, error) {
 		}
 	}
 	ix := newIndex(st)
+	s.namePorts(ctx, ix)
 	src := &labelSource{devices: map[string]LabelDevice{}, cables: map[string]LabelCable{}, ports: map[string][]LabelPort{}}
 	for i := range st.Devices {
 		d := &st.Devices[i]

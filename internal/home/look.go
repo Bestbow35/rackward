@@ -15,44 +15,44 @@ const SettingLook = "home_look"
 // UI). The zero value is Rackward's own look; Defaults fills it in.
 type Look struct {
 	// Title is the page's title ("" = Home).
-	Title string `json:"title"`
+	Title string `json:"title" yaml:"title"`
 	// Tabs, in order ([] = no tabs). A group shows on its tab, or on every tab
 	// when it has none (Homepage's rule).
-	Tabs []string `json:"tabs"`
+	Tabs []string `json:"tabs" yaml:"tabs"`
 	// Target: cards and bookmarks open in a new tab (_blank) or this one (_self).
-	Target string `json:"target"`
+	Target string `json:"target" yaml:"target"`
 	// Status: a card's status as a dot, as text, or off.
-	Status string `json:"status"`
+	Status string `json:"status" yaml:"status"`
 	// Stats: a card shows its latency and 24 h uptime.
-	Stats bool `json:"stats"`
+	Stats bool `json:"stats" yaml:"stats"`
 	// EqualHeights: the cards of a row are as tall as the tallest.
-	EqualHeights bool `json:"equal_heights"`
+	EqualHeights bool `json:"equal_heights" yaml:"equal_heights"`
 	// FullWidth: the page uses the whole window.
-	FullWidth bool `json:"full_width"`
+	FullWidth bool `json:"full_width" yaml:"full_width"`
 	// MaxGroupColumns: column groups side by side, at most (1–8).
-	MaxGroupColumns int `json:"max_group_columns"`
+	MaxGroupColumns int `json:"max_group_columns" yaml:"max_group_columns"`
 	// Background filters (the image itself is uploaded: store.home_background):
 	// blur in px (0–20), saturation and brightness in % (0–200), opacity of
 	// the image in % (0–100).
-	BgBlur       int `json:"bg_blur"`
-	BgSaturate   int `json:"bg_saturate"`
-	BgBrightness int `json:"bg_brightness"`
-	BgOpacity    int `json:"bg_opacity"`
+	BgBlur       int `json:"bg_blur" yaml:"bg_blur"`
+	BgSaturate   int `json:"bg_saturate" yaml:"bg_saturate"`
+	BgBrightness int `json:"bg_brightness" yaml:"bg_brightness"`
+	BgOpacity    int `json:"bg_opacity" yaml:"bg_opacity"`
 	// CardBlur: frosted cards over the background ("", sm, md, lg, xl).
-	CardBlur string `json:"card_blur"`
+	CardBlur string `json:"card_blur" yaml:"card_blur"`
 	// HeaderStyle: group headings boxed, underlined or clean.
-	HeaderStyle string `json:"header_style"`
+	HeaderStyle string `json:"header_style" yaml:"header_style"`
 	// QuickLaunch: typing anywhere on Home filters cards and bookmarks.
-	QuickLaunch bool `json:"quick_launch"`
+	QuickLaunch bool `json:"quick_launch" yaml:"quick_launch"`
 	// CardSize: cards small ("sm"), as usual (""), or large ("lg") (decision 0073).
-	CardSize string `json:"card_size"`
+	CardSize string `json:"card_size" yaml:"card_size"`
 	// Decision 0074: where the background shows ("" = behind the whole app,
 	// "home" = on Home only), how solid the sidebar is over it (0–100 %), and
 	// the cards' colour ("" = the theme's, else #rrggbb) and opacity (10–100 %).
-	BgScope     string `json:"bg_scope"`
-	SideOpacity int    `json:"side_opacity"`
-	CardColor   string `json:"card_color"`
-	CardOpacity int    `json:"card_opacity"`
+	BgScope     string `json:"bg_scope" yaml:"bg_scope"`
+	SideOpacity int    `json:"side_opacity" yaml:"side_opacity"`
+	CardColor   string `json:"card_color" yaml:"card_color"`
+	CardOpacity int    `json:"card_opacity" yaml:"card_opacity"`
 }
 
 // Choices.

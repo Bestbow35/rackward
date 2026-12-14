@@ -5,6 +5,13 @@
 # A rule applies to the catalog's ports for a model: consecutive ports of the same
 # connector type form one block; `copper` lays out RJ45 blocks, `cages` every
 # SFP/SFP+/SFP28/QSFP block. Fields as in hint-file groups: rows, order, cluster.
+# cages_first draws the cages left of the copper. Management-only ports always go
+# in a "Mgmt" group at the right end. A model in _panels.yaml (read from its own
+# photo) doesn't use a rule. Without either, a
+# copper block of 24/36/48 goes in 2 rows, odd on top, blocks of 12, which the
+# front photos of Cisco Catalyst 9200L/9300/2960-S/1000/1200, Cisco Business 350,
+# Dell N1548/N2048, Juniper EX2300/3400/4300 and Netgear S3300 all show
+# (checked 2026-12-13), decision 0083.
 # model_pattern is a regular expression on the catalog part number (or model name).
 rules:
   - vendor: ubiquiti
@@ -19,3 +26,24 @@ rules:
     cages: { rows: 2, order: odd-top }
     # NetBox front images, checked 2026-11-21
     verified_on: [USW-Pro-Max-48-PoE, USW-Pro-Max-48]
+  # Decision 0083: NetBox front images at the pinned CATALOG_REF, checked 2026-12-13.
+  - vendor: cisco
+    model_pattern: "^(C1000-48|C1200-48|W?CBS350-48)"
+    copper: { rows: 2, order: odd-top, cluster: 12 }
+    cages: { rows: 2, order: odd-top } # 2×2 at the right
+    verified_on: [C1000-48T-4G-L, C1200-48P-4G, WCBS350-48T-4G]
+  - vendor: hpe
+    model_pattern: "(2930F|6100)-(24|48)G(-PoE[+4]+)?-4SFP\\+"
+    copper: { rows: 2, order: odd-top, cluster: 12 }
+    cages: { rows: 2, order: odd-top } # 2×2 at the left
+    cages_first: true
+    verified_on: [JL253A, JL254A, JL255A, JL678A, JL676A, JL675A]
+  - vendor: hpe
+    model_pattern: "2530-(24|48)G(-PoE\\+)?$"
+    copper: { rows: 2, order: odd-top, cluster: 12 }
+    cages: { rows: 2, order: odd-top } # 2×2 at the right
+    verified_on: [J9776A, J9775A, J9772A]
+  - vendor: mikrotik
+    model_pattern: "^CRS32[68]-24[GP]-"
+    copper: { rows: 2, order: odd-top, cluster: 8 } # blocks of 8
+    verified_on: [CRS326-24G-2S+RM, CRS328-24P-4S+RM]

@@ -1,0 +1,267 @@
+package homeyaml
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Bestbow35/rackward/internal/home"
+	"github.com/Bestbow35/rackward/internal/homeimport"
+	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/internal/widgets"
+)
+
+// existing is a small Home: two cards Rackward found (one with a widget and
+// its key), a link, a stacked group, a bookmark and a greeting.
+func existing() homeimport.Existing {
+	link := store.HomeTile{Key: "link:1", Name: "Wiki", Category: "Docs", URL: "https://wiki.example.invalid", Manual: true}
+	return homeimport.Existing{
+		Tiles: []homeimport.Tile{
+			{Tile: home.Tile{Key: "service:1", Kind: "service", Name: "Sonarr", AppName: "Sonarr", Category: "Downloads",
+				URL: "http://10.0.0.20:8989/"}},
+			{Tile: home.Tile{Key: "service:2", Kind: "service", Name: "Plex", AppName: "Plex", Category: "Media",
+				URL: "http://10.0.0.21:32400/web"}},
+			{Tile: home.Tile{Key: "link:1", Kind: "link", Name: "Wiki", Category: "Docs", URL: "https://wiki.example.invalid"},
+				Stored: &link},
+		},
+		Widgets: []widgets.Config{{ID: 7, Tile: "service:1", Slug: "sonarr", URL: "http://10.0.0.20:8989",
+			Settings: map[string]string{}, SecretsSet: map[string]bool{"key": true}, Fields: []widgets.FieldChoice{},
+			Custom: []widgets.Custom{}, Interval: 60, Position: 1}},
+		Groups:    []store.HomeGroup{{Name: "Media", Position: 1, Style: "column"}},
+		Bookmarks: []store.HomeBookmark{{ID: 1, Group: "Docs", Name: "Manual", URL: "https://docs.example.invalid", Position: 1}},
+		Info:      []store.HomeInfo{{ID: 1, Kind: "greeting", Position: 1, Settings: map[string]string{"text": "Hi"}}},
+		Look:      home.DefaultLook(),
+	}
+}
+
+// fake records what Apply asks for.
+type fake struct {
+	calls []string
+	links int
+}
+
+func (f *fake) log(format string, a ...any) { f.calls = append(f.calls, fmt.Sprintf(format, a...)) }
+
+func (f *fake) SetUISetting(_ context.Context, key, _ string) error {
+	f.log("look %s", key)
+	return nil
+}
+func (f *fake) SetHomeGroup(_ context.Context, g store.HomeGroup) error {
+	f.log("group %s parent=%s width=%d style=%s", g.Name, g.Parent, g.Width, g.Style)
+	return nil
+}
+func (f *fake) DeleteHomeGroup(_ context.Context, name string) error {
+	f.log("ungroup %s", name)
+	return nil
+}
+func (f *fake) SetHomeGroupOrder(_ context.Context, names []string) error {
+	f.log("group order %s", strings.Join(names, ","))
+	return nil
+}
+func (f *fake) SetHomeTile(_ context.Context, t store.HomeTile) error {
+	f.log("tile %s name=%s category=%s", t.Key, t.Name, t.Category)
+	return nil
+}
+func (f *fake) AddHomeLink(_ context.Context, t store.HomeTile) (string, error) {
+	f.links++
+	key := fmt.Sprintf("link:%d", 100+f.links)
+	f.log("link %s %s", key, t.Name)
+	return key, nil
+}
+func (f *fake) RemoveLink(_ context.Context, key string) error { f.log("unlink %s", key); return nil }
+func (f *fake) SetHomeOrder(_ context.Context, keys []string) error {
+	f.log("order %s", strings.Join(keys, ","))
+	return nil
+}
+func (f *fake) AddHomeBookmark(_ context.Context, b store.HomeBookmark) (int64, error) {
+	f.log("bookmark %s", b.Name)
+	return 50, nil
+}
+func (f *fake) UpdateHomeBookmark(_ context.Context, b store.HomeBookmark) error {
+	f.log("rebookmark %d", b.ID)
+	return nil
+}
+func (f *fake) DeleteHomeBookmark(_ context.Context, id int64) error {
+	f.log("unbookmark %d", id)
+	return nil
+}
+func (f *fake) SetHomeBookmarkOrder(_ context.Context, ids []int64) error {
+	f.log("bookmark order %v", ids)
+	return nil
+}
+func (f *fake) AddHomeInfo(_ context.Context, h store.HomeInfo) (int64, error) {
+	f.log("info %s", h.Kind)
+	return 60, nil
+}
+func (f *fake) UpdateHomeInfo(_ context.Context, id int64, _ map[string]string) error {
+	f.log("reinfo %d", id)
+	return nil
+}
+func (f *fake) DeleteHomeInfo(_ context.Context, id int64) (int64, error) {
+	f.log("uninfo %d", id)
+	return 0, nil
+}
+func (f *fake) SetHomeInfoOrder(_ context.Context, ids []int64) error {
+	f.log("info order %v", ids)
+	return nil
+}
+func (f *fake) AddWidget(_ context.Context, c widgets.Config) (int64, error) {
+	f.log("widget %s on %s keys=%d", c.Slug, c.Tile, len(c.Secrets))
+	return 70, nil
+}
+func (f *fake) UpdateWidget(_ context.Context, id int64, c widgets.Config) error {
+	f.log("rewidget %d keys=%d", id, len(c.Secrets))
+	return nil
+}
+func (f *fake) MoveWidget(_ context.Context, id int64, pos int) error {
+	f.log("move %d %d", id, pos)
+	return nil
+}
+func (f *fake) RemoveWidget(_ context.Context, id int64) error { f.log("unwidget %d", id); return nil }
+func (f *fake) CheckInfo(string, map[string]string) error      { return nil }
+
+func plan(t *testing.T, text string) *Plan {
+	t.Helper()
+	d, err := Read([]byte(text))
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	return Check(d, existing(), &fake{})
+}
+
+// Home written out and read back changes nothing, and says which keys it keeps without showing them.
+func TestRoundTrip(t *testing.T) {
+	b, err := Write(existing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	for _, want := range []string{"keys kept: key", "key: service:1 # Sonarr http://10.0.0.20:8989/", "layout: column",
+		"url: https://wiki.example.invalid", "kind: greeting"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the document lacks %q:\n%s", want, text)
+		}
+	}
+	p := plan(t, text)
+	if len(p.Changes) > 0 || len(p.Problems) > 0 {
+		t.Errorf("a round trip changes %v, problems %v", p.Changes, p.Problems)
+	}
+	// An empty document changes nothing either.
+	if p := plan(t, ""); len(p.Changes) > 0 || len(p.Problems) > 0 {
+		t.Errorf("empty: %v %v", p.Changes, p.Problems)
+	}
+}
+
+func TestProblems(t *testing.T) {
+	for _, c := range []struct {
+		doc  string
+		line int
+		want string
+	}{
+		{"groups:\n  - name: Media\n    width: 2/5\n", 2, "width is auto"},
+		{"groups:\n  - name: Media\n    colour: red\n", 3, `"colour" isn't a setting here`},
+		{"pages: {}\n", 1, "isn't a section"},
+		{"groups:\n  - name: A\n    groups:\n      - name: B\n        groups:\n          - name: C\n", 6, "one level deep"},
+		{"groups:\n  - name: A\n  - name: A\n", 3, "here twice"},
+		{"groups:\n  - name: A\n    cards:\n      - key: service:99\n        name: X\n", 4, "no card has the key"},
+		{"groups:\n  - name: A\n    cards:\n      - name: New\n        url: ftp://x.invalid\n", 4, "http://"},
+		{"groups:\n  - name: A\n    cards:\n      - key: service:1\n        name: S\n        widgets:\n          - kind: nope\n", 7, "isn't a widget"},
+		{"page:\n  status: loud\n", 0, "status"},
+		{"info:\n  - kind: clock\n", 2, "kind is greeting"},
+		{"groups: [\n", 1, ""},
+	} {
+		d, err := Read([]byte(c.doc))
+		var probs []Problem
+		if err != nil {
+			var p Problem
+			if !errors.As(err, &p) {
+				t.Fatalf("%q: %v isn't a Problem", c.doc, err)
+			}
+			probs = []Problem{p}
+		} else {
+			probs = Check(d, existing(), &fake{}).Problems
+		}
+		if len(probs) == 0 || probs[0].Line != c.line || !strings.Contains(probs[0].Text, c.want) {
+			t.Errorf("%q: %+v, want line %d %q", c.doc, probs, c.line, c.want)
+		}
+	}
+}
+
+// A section with two groups side by side, a renamed card, a new link with a widget, a key given, and what's
+// left out removed.
+func TestApply(t *testing.T) {
+	doc := `
+groups:
+  - name: Services
+    groups:
+      - name: Media
+        width: 1/4
+        layout: column
+        cards:
+          - key: service:2
+            name: Plex Server
+          - name: Jellyseerr
+            url: http://10.0.0.30:5055
+            widgets:
+              - kind: sonarr
+                url: http://10.0.0.30:8989
+                keys: {key: PLANTED}
+      - name: Downloads
+        width: 3/4
+        cards:
+          - key: service:1
+            name: Sonarr
+            widgets:
+              - id: 7
+                kind: sonarr
+                url: http://10.0.0.20:8989
+                interval: 60
+                keys: {key: NEW}
+info: []
+`
+	d, err := Read([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Check(d, existing(), &fake{})
+	if len(p.Problems) > 0 {
+		t.Fatalf("problems: %v", p.Problems)
+	}
+	f := &fake{}
+	r := Apply(context.Background(), p, f)
+	if len(r.Problems) > 0 {
+		t.Errorf("apply: %v", r.Problems)
+	}
+	for _, want := range []string{
+		"group Media parent=Services width=3 style=column",
+		"group Downloads parent=Services width=9 style=",
+		"tile service:2 name=Plex Server category=", // its group is what it shows already: kept automatic
+		"link link:101 Jellyseerr",
+		"widget sonarr on link:101 keys=1",
+		"rewidget 7 keys=1",
+		"unlink link:1", // the Wiki link was left out
+		"unbookmark 1",  // so was the Docs bookmark
+		"uninfo 1",      // and the greeting
+		"order service:2,link:101,service:1",
+	} {
+		if !slices.Contains(f.calls, want) {
+			t.Errorf("missing %q in\n%s", want, strings.Join(f.calls, "\n"))
+		}
+	}
+	// The groups inside the section are saved after the groups on the page.
+	at := func(prefix string) int {
+		return slices.IndexFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, prefix) })
+	}
+	if at("group Services") > at("group Media") && at("group Services") >= 0 {
+		t.Errorf("a section's group saved before the section:\n%s", strings.Join(f.calls, "\n"))
+	}
+	// Keys never come back in the plan.
+	for _, c := range p.Changes {
+		if strings.Contains(c, "PLANTED") || strings.Contains(c, "NEW") {
+			t.Errorf("a key in the plan: %q", c)
+		}
+	}
+}

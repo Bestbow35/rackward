@@ -3,7 +3,7 @@
 import type { Block, PortDTO, Slot } from "./api";
 import { formatSpeed } from "./edges";
 
-export const cage = (kind: string) => kind !== "rj45" && kind !== "ethernet";
+export const cage = (kind: string) => kind !== "rj45" && kind !== "ethernet" && kind !== "console";
 
 export type PortState = "up" | "linked" | "down" | "absent";
 
@@ -21,14 +21,31 @@ const stateText: Record<PortState, string> = {
 };
 
 export function describe(s: Slot, p: PortDTO | undefined): string {
-  const parts = [`${p?.display ?? s.name ?? "Port " + s.label}`, stateText[portState(p)]];
+  const state = !p && s.kind === "console" ? "not a network port" : stateText[portState(p)];
+  const parts = [`${p?.display ?? s.title ?? s.name ?? "Port " + s.label}`, state];
   if (p?.oper_up && p.speed_mbps) parts.push(formatSpeed(p.speed_mbps));
   if (p?.poe_watts) parts.push(`PoE ${p.poe_watts.toFixed(1)} W`);
   for (const l of p?.links ?? []) parts.push(`→ ${l.remote_name}${l.remote.interface ? " " + l.remote.label : ""}`);
   return parts.join(" · ");
 }
 
-function columns(b: Block): string {
+/** The panel's lines: a block with break starts a new one (decision 0083). */
+export function panelLines<T extends { break?: boolean }>(blocks: T[]): { b: T; i: number }[][] {
+  const out: { b: T; i: number }[][] = [];
+  blocks.forEach((b, i) => {
+    if (i === 0 || b.break) out.push([]);
+    out[out.length - 1]!.push({ b, i });
+  });
+  return out;
+}
+
+/** Empty port widths before a block. */
+export function Spacer({ n }: { n?: number }) {
+  if (!n) return null;
+  return <span className="fp-spacer" style={{ width: `calc(${n} * (var(--fp-rj45) + 4px))` }} aria-hidden="true" />;
+}
+
+export function columns(b: Block): string {
   const cell = cage(b.type) ? "var(--fp-cage)" : "var(--fp-rj45)";
   const out: string[] = [];
   for (let c = 0; c < b.cols; c++) {
@@ -48,7 +65,7 @@ function PortButton({ s, p, selected, onSelect, gridRow, gridColumn }: {
 }) {
   const st = portState(p);
   const fast = (p?.speed_mbps ?? 0) >= 10000 && p?.oper_up;
-  const cls = `fp-port ${cage(s.kind) ? "cage" : "rj45"} st-${st} ${fast ? "fast" : ""} ${selected ? "sel" : ""} ${s.row === 0 ? "top" : "bottom"}`;
+  const cls = `fp-port ${cage(s.kind) ? "cage" : "rj45"} ${s.kind === "console" ? "console" : ""} st-${st} ${fast ? "fast" : ""} ${selected ? "sel" : ""} ${s.row === 0 ? "top" : "bottom"}`;
   const label = (
     <span className="fp-num">
       {s.label}
@@ -83,27 +100,34 @@ export function FaceplateView({ blocks, extra = [], ports, selected, onSelect, c
   return (
     <div className={`fp ${compact ? "compact" : ""}`}>
       <div className="fp-chassis" role="group" aria-label="Front panel">
-        {blocks.map((b, bi) => {
-          const colOf = (c: number) => c + 1 + (b.cluster_cols ? Math.floor(c / b.cluster_cols) : 0);
-          return (
-            <div key={bi} className="fp-block">
-              {b.label && b.ports.length > 1 && <div className="fp-block-label">{b.label}</div>}
-              <div className="fp-grid" style={{ gridTemplateColumns: columns(b), gridTemplateRows: `repeat(${b.rows}, auto)` }}>
-                {b.ports.map((s) => (
-                  <PortButton
-                    key={s.slot}
-                    s={s}
-                    p={s.interface ? ports?.get(s.interface) : undefined}
-                    selected={!!s.interface && s.interface === selected}
-                    onSelect={onSelect}
-                    gridRow={s.row + 1}
-                    gridColumn={colOf(s.col)}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })}
+        {panelLines(blocks).map((line, li) => (
+          <div key={li} className="fp-line">
+            {line.map(({ b, i: bi }) => {
+              const colOf = (c: number) => c + 1 + (b.cluster_cols ? Math.floor(c / b.cluster_cols) : 0);
+              return (
+                <div key={bi} className="fp-block-wrap">
+                  <Spacer n={b.gap} />
+                  <div className="fp-block">
+                    {b.label && b.ports.length > 1 && <div className="fp-block-label">{b.label}</div>}
+                    <div className="fp-grid" style={{ gridTemplateColumns: columns(b), gridTemplateRows: `repeat(${b.rows}, auto)` }}>
+                      {b.ports.map((s) => (
+                        <PortButton
+                          key={s.slot}
+                          s={s}
+                          p={s.interface ? ports?.get(s.interface) : undefined}
+                          selected={!!s.interface && s.interface === selected}
+                          onSelect={onSelect}
+                          gridRow={s.row + 1}
+                          gridColumn={colOf(s.col)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
       {extra.length > 0 && (
         <div className="fp-extra">

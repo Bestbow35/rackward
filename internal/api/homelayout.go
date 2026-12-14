@@ -753,6 +753,12 @@ func (s *server) exportHome(w http.ResponseWriter, r *http.Request) {
 			ex.Order = append(ex.Order, b.Group)
 		}
 	}
+	// A section (decision 0082) is written when a group inside it is, even with no cards of its own.
+	for _, g := range ex.Groups {
+		if g.Parent != "" && slices.Contains(ex.Order, g.Name) && !slices.Contains(ex.Order, g.Parent) {
+			ex.Order = append(ex.Order, g.Parent)
+		}
+	}
 	slices.SortStableFunc(ex.Order, func(a, b string) int { return orderOf(groupPos, a) - orderOf(groupPos, b) })
 	files, err := homeimport.Export(ex)
 	if err != nil {

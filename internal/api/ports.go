@@ -49,6 +49,38 @@ type PortsDTO struct {
 	Unattached []DeviceLink `json:"unattached"`
 }
 
+// faceplateLayouts is the store slice namePorts needs (decision 0083).
+type faceplateLayouts interface {
+	FaceplateLayoutDevices(ctx context.Context) ([]string, error)
+}
+
+// namePorts gives the ports of every device with a layout of the user's own
+// their positions' names ("1gb 12", "Uplink") as labels, so the port table,
+// cable pickers, link ends and port maps show "Port7 (1gb 1)" (decision 0083).
+// ix is this request's own copy of the state.
+func (s *server) namePorts(ctx context.Context, ix *index) {
+	fl, ok := s.data.(faceplateLayouts)
+	if s.fp == nil || !ok {
+		return
+	}
+	ids, err := fl.FaceplateLayoutDevices(ctx)
+	if err != nil {
+		s.log.Warn("api: faceplate layouts", "err", err)
+		return
+	}
+	for _, id := range ids {
+		d := ix.devices[id]
+		if d == nil {
+			continue
+		}
+		for name, t := range s.fp.Resolve(ctx, fpDevice(d), liveInterfaces(ix, id), false).Titles() {
+			if x := ix.ifaces[id+"/"+name]; x != nil && !strings.EqualFold(t, x.Name) {
+				x.Label = t
+			}
+		}
+	}
+}
+
 func fpDevice(d *diff.Device) faceplate.Device {
 	return faceplate.Device{ID: d.ID, Vendor: d.Vendor, Model: d.Model, ModelCode: d.ModelCode, OS: d.OS}
 }
@@ -298,6 +330,48 @@ func (s *server) exportFaceplate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
 	w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote(name))
 	_, _ = w.Write(body)
+}
+
+// LayoutChoice is a device's saved layout to start another from (decision 0083).
+type LayoutChoice struct {
+	DeviceID string            `json:"device_id"`
+	Name     string            `json:"name"`
+	Ports    int               `json:"ports"`
+	Layout   *faceplate.Layout `json:"layout"`
+}
+
+// faceplateLayouts is GET /api/faceplates/layouts: the layouts a panel can
+// start from, built in (hint files) and saved on devices (decision 0083).
+func (s *server) faceplateLayouts(w http.ResponseWriter, r *http.Request) {
+	if !s.faceplates(w) {
+		return
+	}
+	ix, ctx, cancel, ok := s.load(w, r)
+	if !ok {
+		return
+	}
+	defer cancel()
+	saved := []LayoutChoice{}
+	fd, okFD := s.data.(FaceplateData)
+	fl, okFL := s.data.(faceplateLayouts)
+	if okFD && okFL {
+		ids, err := fl.FaceplateLayoutDevices(ctx)
+		if err != nil {
+			s.log.Error("api: faceplate layouts", "err", err)
+			writeError(w, http.StatusInternalServerError, "could not read the saved layouts")
+			return
+		}
+		for _, id := range ids {
+			d := ix.devices[id]
+			o, err := fd.FaceplateOverride(ctx, id)
+			if d == nil || err != nil || o == nil || o.Layout == nil {
+				continue
+			}
+			saved = append(saved, LayoutChoice{DeviceID: id, Name: displayName(d), Ports: o.Layout.PortCount(), Layout: o.Layout})
+		}
+	}
+	slices.SortFunc(saved, func(a, b LayoutChoice) int { return strings.Compare(a.Name, b.Name) })
+	writeJSON(w, http.StatusOK, map[string]any{"builtin": s.fp.Templates(), "saved": saved})
 }
 
 // FaceplateRow is one device in GET /api/faceplates.

@@ -179,7 +179,7 @@ func TestHomeIcons(t *testing.T) {
 		t.Fatalf("group: %d %s", resp.StatusCode, body)
 	}
 	_, body = do(t, l.c, "GET", l.url+"/api/home", "")
-	if !strings.Contains(body, `"groups":[{"name":"Media","position":1,"columns":3,"collapsed":true,"own":false,"style":"","icon":"","tab":"","hide_header":false}]`) {
+	if !strings.Contains(body, `"groups":[{"name":"Media","position":1,"columns":3,"collapsed":true,"own":false,"style":"","icon":"","tab":"","hide_header":false,"parent":"","width":0}]`) {
 		t.Errorf("groups: %s", body)
 	}
 	// M36: a group's style, tab and icon; what isn't sent is kept.

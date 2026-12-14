@@ -38,6 +38,7 @@ const paths: Record<string, ReactElement> = {
   ),
   filter: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />,
   upload: <path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />,
+  code: <path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15" />,
   download: (
     <>
       <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />

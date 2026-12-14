@@ -43,6 +43,25 @@ func (s *Store) FaceplateOverride(ctx context.Context, deviceID string) (*facepl
 	return &o, nil
 }
 
+// FaceplateLayoutDevices lists the devices with a saved layout of their own:
+// the ones whose ports get their positions' names (decision 0083).
+func (s *Store) FaceplateLayoutDevices(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT device_id FROM faceplate_override WHERE layout IS NOT NULL ORDER BY device_id`)
+	if err != nil {
+		return nil, fmt.Errorf("store: faceplate layouts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 // SaveFaceplateOverride stores a device's faceplate choice. An override with
 // no model and no layout deletes the row. Returns ErrNoDevice for an unknown device.
 func (s *Store) SaveFaceplateOverride(ctx context.Context, o faceplate.Override) error {
