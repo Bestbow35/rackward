@@ -1,6 +1,7 @@
 package truenas
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path"
@@ -259,7 +260,7 @@ func jobStatus(j *tnJob) (status, errText string, at *time.Time) {
 	case "SUCCESS":
 		return model.BackupOK, "", at
 	case "FAILED", "ABORTED", "ERROR":
-		return model.BackupFailed, firstNonEmpty(firstLine(j.Error), strings.ToLower(j.State)), at
+		return model.BackupFailed, cmp.Or(firstLine(j.Error), strings.ToLower(j.State)), at
 	case "RUNNING":
 		return model.BackupRunning, "", at
 	}
@@ -272,15 +273,6 @@ func firstLine(s string) string {
 		s = strings.TrimSpace(s[:157]) + "…"
 	}
 	return s
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }
 
 // parseStorage lists the filesystems with their sizes (decision 0046). TrueNAS's
@@ -361,7 +353,7 @@ func parseBackups(snap *collector.Snapshot, raw collector.Raw, name, bootPool st
 		}
 	}
 	for _, r := range repl {
-		j := model.BackupJob{ID: "replication:" + strconv.Itoa(r.ID), Name: firstNonEmpty(r.Name, "replication "+strconv.Itoa(r.ID)),
+		j := model.BackupJob{ID: "replication:" + strconv.Itoa(r.ID), Name: cmp.Or(r.Name, "replication "+strconv.Itoa(r.ID)),
 			Type: model.JobReplication, Schedule: r.Schedule.text(), Enabled: r.Enabled, Recursive: r.Recursive,
 			Dest: r.TargetDataset}
 		if strings.EqualFold(r.Transport, "LOCAL") {
@@ -404,11 +396,11 @@ func parseBackups(snap *collector.Snapshot, raw collector.Raw, name, bootPool st
 		if c.Credentials != nil {
 			dest = c.Credentials.Name
 		}
-		syncJob("cloudsync:"+strconv.Itoa(c.ID), model.JobCloudSync, firstNonEmpty(c.Description, "cloud sync "+strconv.Itoa(c.ID)),
+		syncJob("cloudsync:"+strconv.Itoa(c.ID), model.JobCloudSync, cmp.Or(c.Description, "cloud sync "+strconv.Itoa(c.ID)),
 			c.Path, c.Direction, dest, c.Enabled, c.Schedule, c.Job)
 	}
 	for _, r := range rs {
-		syncJob("rsync:"+strconv.Itoa(r.ID), model.JobBackup, firstNonEmpty(r.Desc, "rsync "+strconv.Itoa(r.ID)),
+		syncJob("rsync:"+strconv.Itoa(r.ID), model.JobBackup, cmp.Or(r.Desc, "rsync "+strconv.Itoa(r.ID)),
 			r.Path, r.Direction, r.RemoteHost, r.Enabled, r.Schedule, r.Job)
 	}
 	type snapper struct {

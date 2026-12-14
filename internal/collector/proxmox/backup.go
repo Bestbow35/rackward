@@ -1,6 +1,7 @@
 package proxmox
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path"
@@ -190,7 +191,7 @@ func parseBackups(snap *collector.Snapshot, key, node string, raw collector.Raw,
 				continue
 			}
 			en := j.Enabled == nil || *j.Enabled != 0
-			bj := model.BackupJob{ID: j.ID, Name: firstNonEmpty(j.Comment, j.ID), Type: model.JobBackup, Schedule: j.Schedule,
+			bj := model.BackupJob{ID: j.ID, Name: cmp.Or(j.Comment, j.ID), Type: model.JobBackup, Schedule: j.Schedule,
 				Enabled: en, Dest: j.Storage, All: j.All != 0}
 			c := cover{enabled: en, all: j.All != 0, pool: j.Pool != "", ids: vmidSet(j.VMID), exclude: vmidSet(j.Exclude)}
 			for id := range c.exclude {
@@ -297,7 +298,7 @@ func parseBackups(snap *collector.Snapshot, key, node string, raw collector.Raw,
 			if c.LastRun == nil {
 				c.LastRun, c.LastStatus = end, model.BackupOK
 				if !g.OK {
-					c.LastStatus, c.LastError = model.BackupFailed, firstNonEmpty(g.Error, "backup failed")
+					c.LastStatus, c.LastError = model.BackupFailed, cmp.Or(g.Error, "backup failed")
 				}
 			}
 			if g.OK && c.LastSuccess == nil {
@@ -350,7 +351,7 @@ func parseBackups(snap *collector.Snapshot, key, node string, raw collector.Raw,
 			total := len(last.Guests)
 			for _, g := range last.Guests {
 				if !g.OK {
-					j.Failed = append(j.Failed, firstNonEmpty(g.Name, "guest")+" ("+target(g.Type, g.VMID)+")")
+					j.Failed = append(j.Failed, cmp.Or(g.Name, "guest")+" ("+target(g.Type, g.VMID)+")")
 				}
 			}
 			if j.LastStatus == model.BackupFailed {
@@ -412,13 +413,4 @@ func sizeBytes(s string) int64 {
 		return 0
 	}
 	return int64(f * mult)
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }

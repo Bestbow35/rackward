@@ -1,9 +1,11 @@
 package snmp
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -56,7 +58,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	}
 	if c := chassisID(w[lldpLocChassisIDSubtype], w[lldpLocChassisID]); c != "" {
 		dev.ChassisID = c
-		if m := model.MustMAC(c); model.UsableMAC(m) && !contains(dev.MACs, m) {
+		if m := model.MustMAC(c); model.UsableMAC(m) && !slices.Contains(dev.MACs, m) {
 			dev.MACs = append(dev.MACs, m)
 		}
 	}
@@ -102,7 +104,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	}
 	if q.esxi {
 		esxiGuests(snap, w, dev.Key)
-		if esxiStorage(snap, w, dev.Key) && !contains(snap.HealthRead, dev.Key) {
+		if esxiStorage(snap, w, dev.Key) && !slices.Contains(snap.HealthRead, dev.Key) {
 			snap.HealthRead = append(snap.HealthRead, dev.Key)
 		}
 	}
@@ -217,7 +219,7 @@ func interfaces(w Walk, q quirks) []*ifRow {
 		switch {
 		case q.labelNames:
 			r.Name = fmt.Sprintf("Port%d", n)
-			r.Label = firstNonEmpty(nm, ds)
+			r.Label = cmp.Or(nm, ds)
 		case nm != "" && count[ifName+"|"+nm] == 1:
 			r.Name = nm
 		case ds != "" && count[ifDescr+"|"+ds] == 1:
@@ -227,7 +229,7 @@ func interfaces(w Walk, q quirks) []*ifRow {
 		}
 		if !q.labelNames {
 			for _, a := range []string{nm, ds} {
-				if a != "" && a != r.Name && !contains(r.Aliases, a) {
+				if a != "" && a != r.Name && !slices.Contains(r.Aliases, a) {
 					r.Aliases = append(r.Aliases, a)
 				}
 			}
@@ -447,7 +449,7 @@ func neighbors(w Walk, rows map[int]*ifRow, at func(int) int) ([]model.Neighbor,
 			continue
 		}
 		r = rows[at(r.index)]
-		if id := strings.TrimSpace(v.Text()); st == 7 && id != "" && id != r.Name && !contains(r.Aliases, id) {
+		if id := strings.TrimSpace(v.Text()); st == 7 && id != "" && id != r.Name && !slices.Contains(r.Aliases, id) {
 			r.Aliases = append(r.Aliases, id)
 		}
 		local[atoi(k)] = r.Name
@@ -509,7 +511,7 @@ func matchLocal(subtype int64, id Value, desc string, rows map[int]*ifRow) strin
 	}
 	s := strings.TrimSpace(id.Text())
 	for _, r := range sortedRows(rows) {
-		if s != "" && (r.Name == s || contains(r.Aliases, s)) {
+		if s != "" && (r.Name == s || slices.Contains(r.Aliases, s)) {
 			return r.Name
 		}
 	}
@@ -519,7 +521,7 @@ func matchLocal(subtype int64, id Value, desc string, rows map[int]*ifRow) strin
 		}
 	}
 	for _, r := range sortedRows(rows) {
-		if desc != "" && (r.Name == desc || contains(r.Aliases, desc)) {
+		if desc != "" && (r.Name == desc || slices.Contains(r.Aliases, desc)) {
 			return r.Name
 		}
 	}
@@ -618,24 +620,6 @@ func atoi(s string) int {
 		return -1
 	}
 	return n
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func containsInt(xs []int, n int) bool {

@@ -9,6 +9,7 @@
 package pbs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -406,7 +407,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 			if x.typ == model.JobGC {
 				id = j.Store // one GC per store, named after it
 			}
-			bj := model.BackupJob{ID: x.typ + ":" + id, Name: firstNonEmpty(j.Comment, id), Type: x.typ, Schedule: j.Schedule,
+			bj := model.BackupJob{ID: x.typ + ":" + id, Name: cmp.Or(j.Comment, id), Type: x.typ, Schedule: j.Schedule,
 				Enabled: !j.Disable && (x.typ != model.JobGC || j.Schedule != ""), Dest: j.Store, LastRun: unix(j.LastEnd),
 				NextRun: unix(j.NextRun)}
 			if x.typ == model.JobSync {
@@ -436,13 +437,4 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	snap.Backups = append(snap.Backups, info)
 	snap.Sort()
 	return snap, nil
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }

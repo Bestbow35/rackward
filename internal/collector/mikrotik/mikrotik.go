@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -346,7 +347,7 @@ func Parse(name, host string, raw collector.Raw) (*collector.Snapshot, error) {
 				x.LACPPartnerPort, _ = strconv.Atoi(p.PartnerPortNumber)
 			}
 		}
-		if i.Type == "bridge" && x.MAC != "" && !contains(dev.MACs, x.MAC) {
+		if i.Type == "bridge" && x.MAC != "" && !slices.Contains(dev.MACs, x.MAC) {
 			dev.MACs = append(dev.MACs, x.MAC)
 		}
 		known[i.Name] = true
@@ -418,7 +419,7 @@ func Parse(name, host string, raw collector.Raw) (*collector.Snapshot, error) {
 			Source:    src,
 		}
 		for _, a := range []string{n.Address4, n.Address} {
-			if ip, err := netip.ParseAddr(a); err == nil && !contains(nb.MgmtIPs, ip.String()) {
+			if ip, err := netip.ParseAddr(a); err == nil && !slices.Contains(nb.MgmtIPs, ip.String()) {
 				nb.MgmtIPs = append(nb.MgmtIPs, ip.String())
 			}
 		}
@@ -531,13 +532,4 @@ func macOr(s string) string {
 		return m
 	}
 	return s
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

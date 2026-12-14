@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -275,7 +276,7 @@ func build(name, kind string, raw collector.Raw, in *info) *collector.Snapshot {
 	perIP := map[string][]string{}
 	for _, r := range in.Records {
 		if r.Enabled && (r.Type == "A" || r.Type == "AAAA") && !strings.HasPrefix(r.Name, "*") {
-			if !contains(perIP[r.Value], r.Name) {
+			if !slices.Contains(perIP[r.Value], r.Name) {
 				perIP[r.Value] = append(perIP[r.Value], r.Name)
 			}
 		}
@@ -393,15 +394,6 @@ func isAddr(s string) bool {
 }
 
 func asStatus(err error, se **httpx.StatusError) bool { return errors.As(err, se) }
-
-func contains(xs []string, x string) bool {
-	for _, y := range xs {
-		if y == x {
-			return true
-		}
-	}
-	return false
-}
 
 func sortedKeys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))

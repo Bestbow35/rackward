@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -459,7 +460,7 @@ func parseDevice(snap *collector.Snapshot, d wireDevice, st *site) {
 			if i.MAC == "" {
 				i.MAC = emac
 			}
-			if e.Name != "" && !contains(i.Aliases, e.Name) {
+			if e.Name != "" && !slices.Contains(i.Aliases, e.Name) {
 				i.Aliases = append(i.Aliases, e.Name)
 			}
 			continue
@@ -478,7 +479,7 @@ func parseDevice(snap *collector.Snapshot, d wireDevice, st *site) {
 			add(i)
 			continue
 		}
-		if emac != "" && !contains(dev.MACs, emac) {
+		if emac != "" && !slices.Contains(dev.MACs, emac) {
 			dev.MACs = append(dev.MACs, emac)
 		}
 	}
@@ -502,7 +503,7 @@ func parseDevice(snap *collector.Snapshot, d wireDevice, st *site) {
 			local = portName(l.LocalPortIdx)
 		} else {
 			for _, i := range ifaces {
-				if contains(i.Aliases, l.LocalPortName) {
+				if slices.Contains(i.Aliases, l.LocalPortName) {
 					local = i.Name
 				}
 			}
@@ -640,13 +641,4 @@ func portID(s string) string {
 	s = strings.TrimSpace(s)
 	s = strings.TrimPrefix(s, "local ")
 	return macOr(s)
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

@@ -15,6 +15,7 @@
 package backupfile
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -360,18 +361,18 @@ func parseBorg(info *model.BackupInfo, b []byte) error {
 	for _, a := range bg.Archives {
 		t := parseTime(a.End)
 		if t == nil {
-			t = parseTime(firstNonEmpty(a.Time, a.Start))
+			t = parseTime(cmp.Or(a.Time, a.Start))
 		}
 		if t == nil {
 			continue
 		}
-		tg, nm := "path/"+repo, firstNonEmpty(repo, info.Source)
+		tg, nm := "path/"+repo, cmp.Or(repo, info.Source)
 		if a.Hostname != "" {
 			tg, nm = hostTarget(a.Hostname), a.Hostname
 		}
 		c := groups[tg]
 		if c == nil {
-			c = &model.BackupCopy{Target: tg, Name: nm, Dest: firstNonEmpty(repo, info.Source)}
+			c = &model.BackupCopy{Target: tg, Name: nm, Dest: cmp.Or(repo, info.Source)}
 			groups[tg] = c
 			order = append(order, tg)
 		}
@@ -408,12 +409,12 @@ func parseStatus(info *model.BackupInfo, b []byte) error {
 		return fmt.Errorf("rackward_backup_status %d: only version 1 is understood", st.Version)
 	}
 	for i, j := range st.Jobs {
-		id := firstNonEmpty(j.Name, fmt.Sprintf("job %d", i+1))
+		id := cmp.Or(j.Name, fmt.Sprintf("job %d", i+1))
 		bj := model.BackupJob{ID: id, Name: id, Type: model.JobBackup, Schedule: j.Schedule, Enabled: true,
 			Dest: j.Dest, LastRun: parseTime(j.LastRun), LastStatus: status(j.Status), LastSuccess: parseTime(j.LastSuccess),
 			NextRun: parseTime(j.NextRun)}
 		if bj.LastStatus == model.BackupFailed || bj.LastStatus == model.BackupWarning {
-			bj.LastError = firstNonEmpty(strings.TrimSpace(j.Error), "last run "+strings.ToLower(j.Status))
+			bj.LastError = cmp.Or(strings.TrimSpace(j.Error), "last run "+strings.ToLower(j.Status))
 		}
 		if bj.LastSuccess == nil && bj.LastStatus == model.BackupOK {
 			bj.LastSuccess = bj.LastRun
@@ -433,13 +434,4 @@ func parseStatus(info *model.BackupInfo, b []byte) error {
 		info.Copies = append(info.Copies, c)
 	}
 	return nil
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }

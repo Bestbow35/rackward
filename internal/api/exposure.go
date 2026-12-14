@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"sort"
@@ -116,7 +117,7 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 	for _, ri := range st.Routers {
 		for _, f := range ri.Forwards {
 			if !f.Enabled {
-				rep.Off = append(rep.Off, strings.ToUpper(f.Protocol)+" "+f.ExtPort+" → "+f.IntIP+" ("+firstNonEmpty(f.Name, "no name")+", "+ri.Source+")")
+				rep.Off = append(rep.Off, strings.ToUpper(f.Protocol)+" "+f.ExtPort+" → "+f.IntIP+" ("+cmp.Or(f.Name, "no name")+", "+ri.Source+")")
 			}
 		}
 		if ri.UPnP != nil {
@@ -219,13 +220,4 @@ func atoiPort(p string) int {
 	lo, _, _ = strings.Cut(lo, ",")
 	n, _ := strconv.Atoi(strings.TrimSpace(lo))
 	return n
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }

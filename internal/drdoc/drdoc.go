@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -789,7 +790,7 @@ func (b *builder) portTo(id, parent string) string {
 		if far.Bond != "" {
 			p = far.Bond
 		}
-		if p != "" && !contains(ports, p) {
+		if p != "" && !slices.Contains(ports, p) {
 			ports = append(ports, p)
 		}
 	}
@@ -798,15 +799,6 @@ func (b *builder) portTo(id, parent string) string {
 	}
 	sort.Strings(ports)
 	return " port " + esc(strings.Join(ports, ", "))
-}
-
-func contains(xs []string, x string) bool {
-	for _, y := range xs {
-		if y == x {
-			return true
-		}
-	}
-	return false
 }
 
 // feedName names a power reading key ("ups:<device>/<name>").

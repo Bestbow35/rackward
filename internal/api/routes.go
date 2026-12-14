@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -120,13 +121,13 @@ func newChainer(st *diff.State, svcs []store.Service) *chainer {
 	ix := newIndex(st)
 	c := chainer{ix: ix, svcs: svcs, byIP: map[string][]string{}, certs: map[string]*diff.HealthItem{}}
 	for _, a := range st.Addresses {
-		if !contains(c.byIP[a.IP], a.DeviceID) {
+		if !slices.Contains(c.byIP[a.IP], a.DeviceID) {
 			c.byIP[a.IP] = append(c.byIP[a.IP], a.DeviceID)
 		}
 	}
 	for i := range st.Devices {
 		d := &st.Devices[i]
-		if d.MgmtIP != "" && !contains(c.byIP[d.MgmtIP], d.ID) {
+		if d.MgmtIP != "" && !slices.Contains(c.byIP[d.MgmtIP], d.ID) {
 			c.byIP[d.MgmtIP] = append(c.byIP[d.MgmtIP], d.ID)
 		}
 	}
@@ -144,15 +145,6 @@ type chainer struct {
 	svcs  []store.Service
 	byIP  map[string][]string
 	certs map[string]*diff.HealthItem
-}
-
-func contains(xs []string, x string) bool {
-	for _, y := range xs {
-		if y == x {
-			return true
-		}
-	}
-	return false
 }
 
 func (c *chainer) name(id string) string {
@@ -403,7 +395,7 @@ func (c *chainer) ports(dev string) []Step {
 			order = append(order, other.DeviceID)
 		}
 		label := c.ix.end(other).Label
-		if label != "" && !contains(f.names, label) {
+		if label != "" && !slices.Contains(f.names, label) {
 			f.names = append(f.names, label)
 			f.ports = append(f.ports, other.Interface)
 		}

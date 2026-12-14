@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -161,7 +162,7 @@ func (d *differ) backupFailures(p, n *model.BackupInfo) {
 		if was != nil {
 			before = map[string]any{"last_status": was.LastStatus}
 		}
-		what := firstNonEmpty(j.Name, j.ID)
+		what := cmp.Or(j.Name, j.ID)
 		s := "Backup failed: " + jobWord(j.Type) + " " + what + " on " + sys
 		if len(j.Failed) > 0 {
 			s += " · " + strings.Join(j.Failed, ", ")
@@ -236,13 +237,4 @@ func jobWord(t string) string {
 		return "snapshot task"
 	}
 	return "backup job"
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }

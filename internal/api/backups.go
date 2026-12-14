@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -85,7 +86,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 	ix := newIndex(st)
 	name := func(id string) string {
 		if d := ix.devices[id]; d != nil {
-			return firstNonEmpty(d.Name, d.Hostname, d.MgmtIP)
+			return cmp.Or(d.Name, d.Hostname, d.MgmtIP)
 		}
 		return ""
 	}
@@ -96,7 +97,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 	sysName := map[string]string{}
 	for _, b := range st.Backups {
 		rep.Have[b.Kind]++
-		n := firstNonEmpty(name(b.DeviceID), b.Name, b.Source)
+		n := cmp.Or(name(b.DeviceID), b.Name, b.Source)
 		sysName[b.Source+"|"+b.Kind] = n
 		for _, j := range b.Jobs {
 			rep.Jobs = append(rep.Jobs, BackupJobDTO{BackupJob: j, Source: b.Source, System: b.Kind, SystemName: n, DeviceID: b.DeviceID})
@@ -157,7 +158,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		if ra, rb := backup.Rank(a.Status), backup.Rank(b.Status); ra != rb {
 			return rb - ra
 		}
-		return strings.Compare(strings.ToLower(firstNonEmpty(a.DeviceName, a.Name)), strings.ToLower(firstNonEmpty(b.DeviceName, b.Name)))
+		return strings.Compare(strings.ToLower(cmp.Or(a.DeviceName, a.Name)), strings.ToLower(cmp.Or(b.DeviceName, b.Name)))
 	})
 
 	// A host's copies (restic, Borg, PBS host backups) find their device by name.
@@ -174,7 +175,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		}
 	}
 	for _, o := range others {
-		d := BackupOtherDTO{Other: o, SystemName: firstNonEmpty(sysName[o.Source+"|"+o.Kind], o.Source)}
+		d := BackupOtherDTO{Other: o, SystemName: cmp.Or(sysName[o.Source+"|"+o.Kind], o.Source)}
 		if h, ok := strings.CutPrefix(o.Target, "host/"); ok {
 			if ids := byName[strings.ToLower(h)]; len(ids) == 1 {
 				d.DeviceID, d.DeviceName = ids[0], name(ids[0])

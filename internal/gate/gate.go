@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -204,7 +205,7 @@ func (g *grader) devices() {
 			for _, n := range names {
 				hit = hit || eqFold(n, d.Name) || eqFold(n, d.Hostname)
 			}
-			if ip != "" && (d.MgmtIP == ip || contains(g.addrs[d.ID], ip)) {
+			if ip != "" && (d.MgmtIP == ip || slices.Contains(g.addrs[d.ID], ip)) {
 				hit = true
 			}
 			if hit {
@@ -232,15 +233,15 @@ func (g *grader) devices() {
 		}
 		missingSrc := false
 		for _, s := range want {
-			if !contains(seenBy, s) {
+			if !slices.Contains(seenBy, s) {
 				missingSrc = true
 				r.fail("device %q: expected from %s, but only seen by %s", kd.Name, s, strings.Join(seenBy, ","))
 			}
 		}
-		if kd.OS == "swos" && g.ran["mikrotik"] && contains(seenBy, "mikrotik") {
+		if kd.OS == "swos" && g.ran["mikrotik"] && slices.Contains(seenBy, "mikrotik") {
 			r.fail("device %q: answer key says os: swos, but it was collected via RouterOS — update the key", kd.Name)
 		}
-		if kd.OS == "routeros" && contains(seenBy, "swos") {
+		if kd.OS == "routeros" && slices.Contains(seenBy, "swos") {
 			r.fail("device %q: answer key says os: routeros, but it was collected via SwitchOS — update the key", kd.Name)
 		}
 		if !missingSrc {
@@ -528,15 +529,6 @@ func (r *Report) Summary(k *Key) string {
 	}
 	return fmt.Sprintf("M1 gate %s: %d failures, duplicates %d, missing %d, wrong %d, not graded %d",
 		state, len(r.Failures), r.Duplicates, r.Missing, r.Wrong, r.Unverified)
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func dedupe(xs []string) []string {

@@ -2,6 +2,7 @@ package correlate
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -277,7 +278,7 @@ func (s *state) name(id string) string {
 // isSelf: the neighbour's chassis is one of the reporter's own MACs.
 func (s *state) isSelf(id string, n model.Neighbor) bool {
 	m := model.MustMAC(n.ChassisID)
-	return m != "" && contains(s.devs[id].MACs, m)
+	return m != "" && slices.Contains(s.devs[id].MACs, m)
 }
 
 // resolveNeighbor: chassis ID → MAC owner; else management IP; else a
@@ -341,7 +342,7 @@ func (s *state) resolvePort(id string, n model.Neighbor) string {
 				phys = append(phys, i)
 			}
 		}
-		if len(phys) == 1 && contains(s.devs[id].MACs, m) {
+		if len(phys) == 1 && slices.Contains(s.devs[id].MACs, m) {
 			return phys[0].Name
 		}
 	}
@@ -480,14 +481,14 @@ func (s *state) buildFDBViews() {
 			switch {
 			case o == "":
 				v.unknown++
-				if !contains(v.unknownMACs, e.MAC) {
+				if !slices.Contains(v.unknownMACs, e.MAC) {
 					v.unknownMACs = append(v.unknownMACs, e.MAC)
 				}
 			case s.physical(o) == id:
 				// The switch's own MAC (or one of its guests): not downstream.
 			default:
 				p := s.physical(o)
-				if !contains(v.known[p], e.MAC) {
+				if !slices.Contains(v.known[p], e.MAC) {
 					v.known[p] = append(v.known[p], e.MAC)
 				}
 			}
@@ -700,7 +701,7 @@ func (s *state) agrees(x, y end) bool {
 func union(a, b []string) []string {
 	out := append([]string(nil), a...)
 	for _, x := range b {
-		if !contains(out, x) {
+		if !slices.Contains(out, x) {
 			out = append(out, x)
 		}
 	}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"math"
@@ -156,7 +157,7 @@ func (s *server) buildPower(ctx context.Context, pd PowerData, now time.Time) (*
 	ix := newIndex(st)
 	name := func(id string) string {
 		if d := ix.devices[id]; d != nil {
-			return firstNonEmpty(d.Name, d.Hostname, d.MgmtIP)
+			return cmp.Or(d.Name, d.Hostname, d.MgmtIP)
 		}
 		return id
 	}
@@ -164,11 +165,11 @@ func (s *server) buildPower(ctx context.Context, pd PowerData, now time.Time) (*
 	for _, rk := range racks {
 		for _, it := range rk.Items {
 			in.Items = append(in.Items, power.Item{ID: it.ID, RackID: rk.ID, Rack: rk.Name, Kind: it.Kind,
-				DeviceID: it.DeviceID, Label: firstNonEmpty(it.Label, it.Model, name(it.DeviceID))})
+				DeviceID: it.DeviceID, Label: cmp.Or(it.Label, it.Model, name(it.DeviceID))})
 			if it.DeviceID != "" {
 				linked[it.DeviceID] = rk.Name
 			} else if it.Kind != "blank" && it.Kind != "cable" && it.Kind != "shelf" && it.Kind != "patch" {
-				rep.Choices = append(rep.Choices, PowerChoice{RackItemID: it.ID, Name: firstNonEmpty(it.Label, it.Model, it.Kind),
+				rep.Choices = append(rep.Choices, PowerChoice{RackItemID: it.ID, Name: cmp.Or(it.Label, it.Model, it.Kind),
 					Kind: it.Kind, Rack: rk.Name})
 			}
 		}

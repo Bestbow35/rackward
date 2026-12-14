@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -83,7 +84,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 					continue
 				}
 				for _, s := range []string{nic.PermanentMACAddress, nic.MACAddress} {
-					if mac, ok := model.NormalizeMAC(s); ok && model.UsableMAC(mac) && !contains(dev.MACs, mac) {
+					if mac, ok := model.NormalizeMAC(s); ok && model.UsableMAC(mac) && !slices.Contains(dev.MACs, mac) {
 						dev.MACs = append(dev.MACs, mac)
 					}
 				}
@@ -248,13 +249,4 @@ func firstNonEmpty(s ...string) string {
 		}
 	}
 	return ""
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

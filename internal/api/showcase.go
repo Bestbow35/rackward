@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -120,7 +121,7 @@ func (s *server) loadShowLab(ctx context.Context, sd ShowcaseData) (*showLab, er
 	lab := &showLab{racks: racks}
 	onMap := map[string]bool{}
 	for _, n := range topo.Nodes {
-		d := showcase.Device{ID: n.ID, Name: n.Name, Kind: string(n.Kind), Vendor: n.Vendor, Model: firstNonEmpty(n.ModelName, n.Model),
+		d := showcase.Device{ID: n.ID, Name: n.Name, Kind: string(n.Kind), Vendor: n.Vendor, Model: cmp.Or(n.ModelName, n.Model),
 			IP: n.MgmtIP, Status: string(n.Status)}
 		if n.Guests != nil {
 			d.Guests, d.Running = n.Guests.Total, n.Guests.Running
@@ -138,7 +139,7 @@ func (s *server) loadShowLab(ctx context.Context, sd ShowcaseData) (*showLab, er
 				onMap[d.ID] = true
 				dto := deviceDTO(d)
 				lab.all = append(lab.all, showcase.Device{ID: d.ID, Name: dto.Name, Kind: string(d.Kind), Vendor: d.Vendor,
-					Model: firstNonEmpty(s.modelName(ctx, d), d.Model), IP: d.MgmtIP, Status: string(dto.Status)})
+					Model: cmp.Or(s.modelName(ctx, d), d.Model), IP: d.MgmtIP, Status: string(dto.Status)})
 			}
 		}
 	}
@@ -565,7 +566,7 @@ func (s *server) addShare(w http.ResponseWriter, r *http.Request) {
 	}
 	spec, _ := json.Marshal(b.ShowSpec)
 	now := time.Now()
-	sh := store.Share{Token: newShareToken(), Title: firstNonEmpty(b.Title, showcase.DefaultTitle), Spec: string(spec),
+	sh := store.Share{Token: newShareToken(), Title: cmp.Or(b.Title, showcase.DefaultTitle), Spec: string(spec),
 		Parts: parts, Created: now, CreatedBy: requestUser(r)}
 	if b.ExpiresDays > 0 {
 		e := now.AddDate(0, 0, b.ExpiresDays)

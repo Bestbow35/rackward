@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -117,9 +118,9 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 	for _, it := range items {
 		d := UpdateItemDTO{Item: it}
 		if dev := ix.devices[it.DeviceID]; dev != nil {
-			d.DeviceName = firstNonEmpty(dev.Name, dev.Hostname, dev.MgmtIP)
+			d.DeviceName = cmp.Or(dev.Name, dev.Hostname, dev.MgmtIP)
 			if h := ix.devices[dev.ParentID]; h != nil {
-				d.HostName = firstNonEmpty(h.Name, h.Hostname, h.MgmtIP)
+				d.HostName = cmp.Or(h.Name, h.Hostname, h.MgmtIP)
 			}
 		}
 		rep.Items = append(rep.Items, d)

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"strconv"
@@ -256,7 +257,7 @@ func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set,
 		if it.Status == backup.StatusPending {
 			continue
 		}
-		labels := []string{"key", it.Key, "target", firstNonEmpty(it.DeviceName, it.Name, it.Target), "system", it.System}
+		labels := []string{"key", it.Key, "target", cmp.Or(it.DeviceName, it.Name, it.Target), "system", it.System}
 		bkOK.Add(metrics.Bool(it.Status == backup.StatusOK), labels...)
 		if it.LastSuccess != nil {
 			bkAge.Add(max(0, now.Sub(*it.LastSuccess).Seconds()), labels...)

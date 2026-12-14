@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -237,7 +238,7 @@ func build(name, kind string, raw collector.Raw, in *info) *collector.Snapshot {
 		}
 		if mac != "" {
 			own[mac] = true
-			if !contains(dev.MACs, mac) {
+			if !slices.Contains(dev.MACs, mac) {
 				dev.MACs = append(dev.MACs, mac)
 			}
 		}
@@ -406,15 +407,6 @@ func clean(s string) string {
 		return ""
 	}
 	return s
-}
-
-func contains(xs []string, x string) bool {
-	for _, y := range xs {
-		if y == x {
-			return true
-		}
-	}
-	return false
 }
 
 // cidrOf is the network of an "address/bits" ("10.0.20.1/24" → "10.0.20.0/24").

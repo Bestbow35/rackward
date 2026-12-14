@@ -9,6 +9,7 @@
 package plug
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -164,7 +165,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 	}
 	q := url.Values{"cmnd": {"Status 0"}}
 	if c.pass != "" {
-		q.Set("user", firstNonEmpty(c.user, "admin"))
+		q.Set("user", cmp.Or(c.user, "admin"))
 		q.Set("password", c.pass)
 	}
 	b, err := c.get(ctx, c.basic, "/cm?"+strings.ReplaceAll(q.Encode(), "+", "%20"))
@@ -183,15 +184,6 @@ func errOr(err error, s string) error {
 		return err
 	}
 	return errors.New(s)
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, x := range s {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }
 
 // Parse turns the raw answers into the plug's device and reading. Pure.
@@ -252,8 +244,8 @@ func shelly1(raw collector.Raw, d *model.Device, p *model.PowerInfo) error {
 		return fmt.Errorf("shelly: %s: %w", FileStatus1, err)
 	}
 	d.Vendor, d.Model, d.OS, d.OSVersion = "Shelly", id.Type, "Shelly", id.FW
-	d.Name = firstNonEmpty(id.Name, st.Name)
-	addMAC(d, firstNonEmpty(id.MAC, st.MAC))
+	d.Name = cmp.Or(id.Name, st.Name)
+	addMAC(d, cmp.Or(id.MAC, st.MAC))
 	p.Vendor, p.Model, p.Via = "Shelly", id.Type, "Shelly Gen1"
 	var watts, wmin, wh float64
 	metered := false
@@ -301,8 +293,8 @@ func shelly2(raw collector.Raw, d *model.Device, p *model.PowerInfo) error {
 	if err := json.Unmarshal(raw[FileStatus2], &st); err != nil {
 		return fmt.Errorf("shelly: %s: %w", FileStatus2, err)
 	}
-	d.Vendor, d.Model, d.OS, d.OSVersion = "Shelly", firstNonEmpty(info.Model, info.App), "Shelly", info.Ver
-	d.Name = firstNonEmpty(info.Name, info.ID)
+	d.Vendor, d.Model, d.OS, d.OSVersion = "Shelly", cmp.Or(info.Model, info.App), "Shelly", info.Ver
+	d.Name = cmp.Or(info.Name, info.ID)
 	addMAC(d, info.MAC)
 	p.Vendor, p.Model, p.Via = "Shelly", d.Model, fmt.Sprintf("Shelly Gen%d", max(info.Gen, 2))
 	keys := make([]string, 0, len(st))
@@ -374,7 +366,7 @@ func tasmota(b []byte, d *model.Device, p *model.PowerInfo) error {
 			p.EnergyKWh = e.Total
 		}
 	}
-	if s := strings.ToUpper(firstNonEmpty(t.StatusSTS.Power, t.StatusSTS.Power1)); s == "ON" || s == "OFF" {
+	if s := strings.ToUpper(cmp.Or(t.StatusSTS.Power, t.StatusSTS.Power1)); s == "ON" || s == "OFF" {
 		on := s == "ON"
 		p.On = &on
 	}

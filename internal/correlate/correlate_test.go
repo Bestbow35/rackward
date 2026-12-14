@@ -2,6 +2,7 @@ package correlate
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -261,7 +262,7 @@ func TestIPMergeNeedsAgreeingMACs(t *testing.T) {
 		t.Errorf("10.0.0.50 held by %d devices, want 2 (so the IP conflict shows)", len(holders))
 	}
 	for _, d := range r.Devices {
-		if d.Name == "web-vm" && contains(d.MACs, mac(9)) {
+		if d.Name == "web-vm" && slices.Contains(d.MACs, mac(9)) {
 			t.Errorf("the guest took the other device's MAC: %+v", d)
 		}
 	}

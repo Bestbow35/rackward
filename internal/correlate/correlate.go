@@ -392,7 +392,7 @@ const chassisVeto = "different LLDP chassis IDs"
 func ownChassis(g []*record) []string {
 	var out []string
 	for _, r := range g {
-		if m := model.MustMAC(r.dev.ChassisID); !r.dev.Observed && model.UsableMAC(m) && !contains(out, m) {
+		if m := model.MustMAC(r.dev.ChassisID); !r.dev.Observed && model.UsableMAC(m) && !slices.Contains(out, m) {
 			out = append(out, m)
 		}
 	}
@@ -524,7 +524,7 @@ func (r *record) macsOn(ip string) []string {
 
 func overlap(a, b []string) bool {
 	for _, x := range a {
-		if contains(b, x) {
+		if slices.Contains(b, x) {
 			return true
 		}
 	}
@@ -580,11 +580,11 @@ func (s *state) build() {
 			fill(&d, &r.dev)
 			d.Observed = d.Observed && r.dev.Observed
 			src := s.snaps[r.snap].Collector
-			if !contains(d.Sources, src) {
+			if !slices.Contains(d.Sources, src) {
 				d.Sources = append(d.Sources, src)
 			}
 			for _, m := range r.macs() {
-				if !contains(d.MACs, m) && !s.shared[m] {
+				if !slices.Contains(d.MACs, m) && !s.shared[m] {
 					d.MACs = append(d.MACs, m)
 				}
 			}
@@ -638,7 +638,7 @@ func (s *state) build() {
 	}
 	for _, r := range s.recs {
 		for _, ip := range r.ips {
-			if !contains(s.byIP[ip], r.id) {
+			if !slices.Contains(s.byIP[ip], r.id) {
 				s.byIP[ip] = append(s.byIP[ip], r.id)
 			}
 		}
@@ -744,7 +744,7 @@ func (s *state) addIface(id string, i model.Interface) {
 				}
 			}
 			for _, a := range i.Aliases {
-				if !contains(x.Aliases, a) {
+				if !slices.Contains(x.Aliases, a) {
 					x.Aliases = append(x.Aliases, a)
 				}
 			}
@@ -774,7 +774,7 @@ func (s *state) port(id, name string) *model.Interface {
 		}
 	}
 	for _, x := range s.ifaces[id] {
-		if contains(x.Aliases, name) || strings.EqualFold(x.Name, name) {
+		if slices.Contains(x.Aliases, name) || strings.EqualFold(x.Name, name) {
 			return x
 		}
 	}
@@ -994,13 +994,4 @@ func (s *state) output(res *Result) {
 	if res.Links == nil {
 		res.Links = []model.Link{}
 	}
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
