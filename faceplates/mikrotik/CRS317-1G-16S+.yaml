@@ -3,6 +3,7 @@
 # Port names/types match device-types/MikroTik/CRS317-1G-16S-Plus-RM.yaml.
 model: "CRS317-1G-16S+"
 height_u: 1
+look: white left
 groups:
   - type: sfp+
     count: 16

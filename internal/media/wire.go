@@ -90,6 +90,22 @@ type arrConfigured []struct {
 type arrQueue struct {
 	TotalRecords int `json:"totalRecords"`
 	Records      []struct {
+		ID    int    `json:"id"`
+		Title string `json:"title,omitempty" scrub:"label"` // the release's name
+		Movie *struct {
+			Title     string `json:"title" scrub:"label"`
+			Year      int    `json:"year"`
+			TitleSlug string `json:"titleSlug,omitempty" scrub:"label"`
+		} `json:"movie,omitempty"`
+		Series *struct {
+			Title     string `json:"title" scrub:"label"`
+			Year      int    `json:"year"`
+			TitleSlug string `json:"titleSlug,omitempty" scrub:"label"`
+		} `json:"series,omitempty"`
+		Episode *struct {
+			SeasonNumber  int `json:"seasonNumber"`
+			EpisodeNumber int `json:"episodeNumber"`
+		} `json:"episode,omitempty"`
 		MovieID               int       `json:"movieId,omitempty"`
 		SeriesID              int       `json:"seriesId,omitempty"`
 		DownloadID            string    `json:"downloadId" scrub:"serial"`
@@ -100,6 +116,10 @@ type arrQueue struct {
 		Sizeleft              float64   `json:"sizeleft"`
 		Added                 time.Time `json:"added"`
 		ErrorMessage          string    `json:"errorMessage,omitempty" scrub:"label"`
+		// Why it isn't imported, in the app's own words (decision 0087).
+		StatusMessages []struct {
+			Messages []string `json:"messages" scrub:"label"`
+		} `json:"statusMessages,omitempty"`
 	} `json:"records"`
 }
 
@@ -123,6 +143,7 @@ type radarrMovie struct {
 	Path           string    `json:"path" scrub:"path"`
 	RootFolderPath string    `json:"rootFolderPath" scrub:"root"`
 	Added          time.Time `json:"added"`
+	TitleSlug      string    `json:"titleSlug,omitempty" scrub:"label"` // its page in Radarr: /movie/<slug>
 	MovieFile      *struct {
 		RelativePath string `json:"relativePath" scrub:"path"`
 	} `json:"movieFile,omitempty"`
@@ -135,6 +156,7 @@ type sonarrSeries struct {
 	Path           string    `json:"path" scrub:"path"`
 	RootFolderPath string    `json:"rootFolderPath" scrub:"root"`
 	Added          time.Time `json:"added"`
+	TitleSlug      string    `json:"titleSlug,omitempty" scrub:"label"` // its page in Sonarr: /series/<slug>
 	Statistics     struct {
 		EpisodeFileCount int `json:"episodeFileCount"`
 		EpisodeCount     int `json:"episodeCount"`
@@ -189,6 +211,7 @@ type seerrRequests struct {
 		CreatedAt time.Time `json:"createdAt"`
 		UpdatedAt time.Time `json:"updatedAt"`
 		Media     struct {
+			TmdbID              int     `json:"tmdbId,omitempty" scrub:"id"`
 			Status              int     `json:"status"`
 			Status4k            int     `json:"status4k"`
 			ServiceID           *int    `json:"serviceId,omitempty"`
@@ -199,6 +222,14 @@ type seerrRequests struct {
 			RatingKey4k         *string `json:"ratingKey4k,omitempty"`
 		} `json:"media"`
 	} `json:"results"`
+}
+
+// seerrTitle is GET /api/v1/movie/{tmdbId} or /tv/{tmdbId}: the request list names nothing.
+type seerrTitle struct {
+	Title        string `json:"title,omitempty" scrub:"label"` // a movie
+	Name         string `json:"name,omitempty" scrub:"label"`  // a series
+	ReleaseDate  string `json:"releaseDate,omitempty"`
+	FirstAirDate string `json:"firstAirDate,omitempty"`
 }
 
 // --- qBittorrent ---
@@ -219,6 +250,8 @@ type qbitTorrents []struct {
 	Size      int64  `json:"size,omitempty"`
 	Completed int64  `json:"completed,omitempty"`
 	SavePath  string `json:"save_path,omitempty" scrub:"root"`
+	// Where the torrent's files are, as the client names it (decision 0086).
+	ContentPath string `json:"content_path,omitempty" scrub:"path"`
 }
 
 // --- libraries (decision 0046) ---
@@ -307,6 +340,29 @@ type flareStatus struct {
 type ffWeb struct {
 	Version string `json:"version,omitempty"`
 	API     bool   `json:"api"` // false: only the web page answered
+	// Fenrus: how reading its dashboard endpoint went: "" (no token set),
+	// ffOK, ffOff, ffRefused, or the error.
+	Fenrus string `json:"fenrus,omitempty"`
+}
+
+const (
+	ffOK      = "ok"
+	ffOff     = "off"
+	ffRefused = "refused"
+)
+
+// ffFenrus is GET /webhook/fenrus (decision 0088): counts, no file names.
+// Processed is a pointer to tell this answer from any other JSON.
+type ffFenrus struct {
+	Processing    int  `json:"Processing"`
+	Failed        int  `json:"Failed"`
+	OutOfSchedule int  `json:"OutOfSchedule"`
+	Processed     *int `json:"Processed"`
+	Unprocessed   int  `json:"Unprocessed"`
+	Libraries     []struct {
+		OriginalSize int64 `json:"OriginalSize"`
+		FinalSize    int64 `json:"FinalSize"`
+	} `json:"Libraries"`
 }
 
 type ffStatus struct {
@@ -393,6 +449,9 @@ func WireType(kind, file string) any {
 		case "request.json":
 			return &seerrRequests{}
 		}
+		if strings.HasPrefix(file, "movie/") || strings.HasPrefix(file, "tv/") {
+			return &seerrTitle{}
+		}
 	case "sonarr", "radarr", "prowlarr":
 		switch {
 		case file == "system/status.json":
@@ -436,6 +495,8 @@ func WireType(kind, file string) any {
 		switch {
 		case file == "web.json":
 			return &ffWeb{}
+		case file == "fenrus.json":
+			return &ffFenrus{}
 		case file == "status.json":
 			return &ffStatus{}
 		case file == "library.json":

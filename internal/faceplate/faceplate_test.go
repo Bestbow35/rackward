@@ -436,6 +436,13 @@ func TestPanelLayout(t *testing.T) {
 	if nb := place(nl, ncp, ""); nb[0].Ports[0].Number != 1 || nb[0].Ports[1].Number != 2 || nb[1].Ports[0].Number != 1 || nb[0].Ports[0].Index != 2 {
 		t.Errorf("numbered from names: %+v", nb)
 	}
+	// g8 leaves eight port widths before the next block.
+	if gl, _, err := panelLayout(ty, "c:2o g8 p"); err != nil || gl.Groups[1].Gap != 8 || gl.Groups[0].Gap != 0 {
+		t.Errorf("gap token: %v %+v", err, gl)
+	}
+	if _, err := ParsePanels([]byte(`panels: [{panel: "c g25 p", models: [a]}]`)); err == nil {
+		t.Error("a gap over 24 must be refused")
+	}
 	if _, _, err := panelLayout(ty, "q c"); err == nil {
 		t.Error("a block with no port must be reported")
 	}
@@ -640,4 +647,30 @@ type testWriter struct{ t *testing.T }
 func (w testWriter) Write(p []byte) (int, error) {
 	w.t.Log(strings.TrimSpace(string(p)))
 	return len(p), nil
+}
+
+// Every listed look parses and names a catalog model (decision 0083).
+func TestLooksFitTheCatalog(t *testing.T) {
+	r, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for slug := range r.Looks.models {
+		if r.Catalog.BySlug(slug) == nil {
+			t.Errorf("%s: a look for a model that isn't in the catalog", slug)
+		}
+	}
+	if got := r.Looks.find("", "ubiquiti", false); got != "silver" {
+		t.Errorf("maker's finish = %q", got)
+	}
+	if got := r.Looks.find("", "ubiquiti", true); got != "silver desk" {
+		t.Errorf("maker's finish, small model = %q", got)
+	}
+	two := []catalog.Port{{Name: "Gig1"}, {Name: "Gig2"}}
+	if desktopSize(&catalog.DeviceType{UHeight: 2, Interfaces: two}) || !desktopSize(&catalog.DeviceType{UHeight: 1, Interfaces: two}) {
+		t.Error("a 2U server is a rack unit, a 1U box with two ports a desktop one")
+	}
+	if _, err := ParseLooks([]byte("looks:\n  - look: plaid\n    models: [x]\n")); err == nil {
+		t.Error("an unknown finish was accepted")
+	}
 }

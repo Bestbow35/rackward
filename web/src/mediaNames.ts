@@ -1,0 +1,60 @@
+// What the Media page calls things (decision 0087): one name per app and per stage, on every view.
+import type { MediaAppDTO } from "./api";
+
+/** Each kind of app: its name, its colour and a short mark for when Home has no icon for it. */
+export const KINDS: Record<string, { name: string; color: string; mark: string }> = {
+  seerr: { name: "Seerr", color: "#a78bfa", mark: "Se" },
+  radarr: { name: "Radarr", color: "#f5b544", mark: "Ra" },
+  sonarr: { name: "Sonarr", color: "#38bdf8", mark: "So" },
+  prowlarr: { name: "Prowlarr", color: "#f06a2c", mark: "Pr" },
+  flaresolverr: { name: "FlareSolverr", color: "#a78bfa", mark: "FS" },
+  qbittorrent: { name: "qBittorrent", color: "#3b82f6", mark: "qB" },
+  fileflows: { name: "FileFlows", color: "#22c55e", mark: "FF" },
+  plex: { name: "Plex", color: "#e5a00d", mark: "Px" },
+};
+
+/** An app's name as shown: "radarr" and "radarr-2", the names setup proposes, as Radarr writes itself; any other as given. */
+export function appName(name: string, kind: string): string {
+  const k = KINDS[kind];
+  const m = k && new RegExp(`^${kind}(?:-(\\d+))?$`, "i").exec(name);
+  return m ? k.name + (m[1] ? ` ${m[1]}` : "") : name;
+}
+
+/** appName for the name alone, looked up in the apps. */
+export function nameIn(apps: Pick<MediaAppDTO, "name" | "kind">[], name: string): string {
+  const a = apps.find((x) => x.name === name);
+  return a ? appName(a.name, a.kind) : name;
+}
+
+/** The first letter as a capital: what an app says, as a sentence. */
+export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const plural = (n: number, one: string, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** Bytes in the binary units the apps and the NAS use. */
+export function bytes(n: number): string {
+  if (!(n > 0)) return "0 B";
+  const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) (n /= 1024), i++;
+  return `${n >= 100 || i === 0 ? n.toFixed(0) : n.toFixed(1)} ${u[i]}`;
+}
+
+/** A day as a date reads in a line of text: "Oct 16", with the year when it isn't this one. */
+export function day(iso: string, now: number): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const year = d.getFullYear() === new Date(now).getFullYear() ? undefined : ("numeric" as const);
+  return d.toLocaleDateString([], { month: "short", day: "numeric", year });
+}
+
+/** "11 days", "3 h", "<1 min": how long ago something began. */
+export function ago(fromIso: string | undefined, now: number): string {
+  if (!fromIso) return "";
+  const s = (now - new Date(fromIso).getTime()) / 1000;
+  if (!(s >= 0)) return "";
+  if (s < 60) return "<1 min";
+  if (s < 5400) return `${Math.round(s / 60)} min`;
+  if (s < 172800) return `${Math.round(s / 3600)} h`;
+  return plural(Math.floor(s / 86400), "day");
+}

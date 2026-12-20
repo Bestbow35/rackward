@@ -17,25 +17,15 @@ import {
 } from "./api";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
+import { appName, bytes as size, nameIn, plural } from "./mediaNames";
 import { href } from "./route";
 import { timeAgo } from "./time";
 
 const CATEGORIES: { id: MediaCategory; label: string }[] = [
   { id: "movies", label: "Movies" },
-  { id: "tv", label: "Series" },
+  { id: "tv", label: "TV shows" },
   { id: "downloads", label: "Downloads" },
 ];
-
-/** Bytes in the binary units the apps and the NAS use. */
-export function size(n: number): string {
-  if (!(n > 0)) return "0 B";
-  const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-  let i = 0;
-  while (n >= 1024 && i < u.length - 1) (n /= 1024), i++;
-  return `${n >= 100 || i === 0 ? n.toFixed(0) : n.toFixed(1)} ${u[i]}`;
-}
-
-const count = (n: number, one: string, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 const everyText = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${m / 60} h` : "day");
 
@@ -133,7 +123,7 @@ export function MediaLibrary({
         .filter((a) => a.error)
         .map((a) => (
           <p className="error" key={a.name}>
-            Couldn't read what {a.name} holds ({a.tried_at ? timeAgo(a.tried_at) : "last try"}): {a.error}
+            Couldn't read what {appName(a.name, a.kind)} holds ({a.tried_at ? timeAgo(a.tried_at) : "last try"}): {a.error}
             {a.read_at ? ` The figures below are from ${timeAgo(a.read_at)}.` : ""}
           </p>
         ))}
@@ -163,7 +153,7 @@ function CategoryCard({
   const kind = cat === "movies" ? "radarr" : "sonarr";
   // Sonarr / Radarr first, then Plex: what was fetched, then what can be watched.
   const apps = d.apps.filter((a) => a.kind === kind || a.kind === "plex").sort((a, b) => Number(a.kind === "plex") - Number(b.kind === "plex"));
-  const noun = cat === "movies" ? "movie" : "series";
+  const noun = cat === "movies" ? "movie" : "show";
   return (
     <section className="card ml-card">
       <h3>{label}</h3>
@@ -173,7 +163,7 @@ function CategoryCard({
             <p className="muted small">No torrent counts yet. Add qBittorrent under Set up apps.</p>
           )}
           {d.downloads.map((x) => (
-            <Torrents key={x.app} app={x.app} t={x.torrents} />
+            <Torrents key={x.app} app={appName(x.app, "qbittorrent")} t={x.torrents} />
           ))}
         </>
       ) : d.settings.library_off ? (
@@ -192,10 +182,8 @@ function CategoryCard({
               return (
                 <li key={a.name}>
                   <span className="ml-who">
-                    <strong>{a.name}</strong>
-                    {a.kind === "plex" && compared.length > 0 && (
-                      <small>{compared.map((s) => s.title).join(", ")}</small>
-                    )}
+                    <strong>{appName(a.name, a.kind)}</strong>
+                    <small>{a.kind !== "plex" ? "downloaded" : `can play${compared.length > 1 ? `, in ${compared.map((s) => s.title).join(" and ")}` : ""}`}</small>
                   </span>
                   {!t ? (
                     <span className="muted small ml-wait">{a.error ? "not read" : "waiting for the first read"}</span>
@@ -203,20 +191,14 @@ function CategoryCard({
                     <>
                       <span className="ml-n">
                         <b>{(a.kind === "plex" ? t.titles : t.with_file).toLocaleString()}</b>
-                        <small>
-                          {a.kind === "plex"
-                            ? cat === "movies"
-                              ? t.titles === 1 ? "movie" : "movies"
-                              : t.titles === 1 ? "show" : "shows"
-                            : `${noun === "movie" ? (t.with_file === 1 ? "movie" : "movies") : "series"} downloaded`}
-                        </small>
+                        <small>{(a.kind === "plex" ? t.titles : t.with_file) === 1 ? noun : `${noun}s`}</small>
                       </span>
                       <span className="ml-size">{size(t.size)}</span>
                       <span className="ml-sub">
                         {[
-                          cat === "tv" && count(t.episodes, "episode"),
-                          a.kind !== "plex" && `${count(t.titles, noun, noun === "series" ? "series" : "movies")} in the library`,
-                          a.kind !== "plex" && t.missing > 0 && `${t.missing.toLocaleString()} ${cat === "tv" ? "with episodes missing" : "missing"}`,
+                          cat === "tv" && plural(t.episodes, "episode"),
+                          a.kind !== "plex" && t.titles > t.with_file && `${plural(t.titles, noun)} wanted in all`,
+                          a.kind !== "plex" && t.missing > 0 && `${t.missing.toLocaleString()} ${cat === "tv" ? "with episodes missing" : "not found yet"}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -242,10 +224,24 @@ const KIND: Record<MediaAreaDTO["kind"], string> = {
   pool: "pool",
 };
 
-/** What an area takes, in words. */
-function areaSize(a: MediaAreaDTO): string {
-  if (a.unsized) return "no size reported";
-  return `${size(a.used)} used${a.available ? ` · ${size(a.available)} free` : ""}`;
+/** What an area takes, next to the room left beside it. */
+function AreaBar({ a }: { a: MediaAreaDTO }) {
+  const snapshots = Math.min(a.snapshots ?? 0, a.used);
+  const all = a.used + (a.available ?? 0);
+  return (
+    <span className="ml-split">
+      {!!a.available && all > 0 && (
+        <span className="ml-meter" aria-hidden="true">
+          <i className="files" style={{ width: `${((a.used - snapshots) / all) * 100}%` }} />
+          <i className="snaps" style={{ width: `${(snapshots / all) * 100}%` }} />
+        </span>
+      )}
+      <span className="muted">
+        {snapshots > 0 ? `${size(a.used - snapshots)} of files · ${size(snapshots)} of snapshots` : `${size(a.used)} used`}
+        {!!a.available && ` · ${size(a.available)} free`}
+      </span>
+    </span>
+  );
 }
 
 // The category's size as the NAS counts it: found automatically, or chosen.
@@ -285,24 +281,16 @@ function OnNAS({
             const on = a.in ? holder(a) : undefined;
             return (
               <li key={a.key} className={inside ? "ml-aside" : ""}>
-                <span className="mono">
-                  {inside ? "also in a folder inside " : ""}
-                  {areaName(a)}
-                </span>
-                <span className="muted">
-                  {nested
-                    ? "counted in its parent"
-                    : inside
-                      ? a.unsized
-                        ? "not counted"
-                        : `not counted: everything in it takes ${size(a.used)}`
-                      : areaSize(a)}
-                </span>
-                {!inside && !nested && !a.unsized && !!a.snapshots && (
-                  <span className="muted ml-split">
-                    {size(Math.max(a.used - a.snapshots, 0))} of files · {size(a.snapshots)} of snapshots
+                {inside ? (
+                  // A folder has no size of its own: say so once, quietly.
+                  <span className="muted" title={a.unsized ? undefined : `Everything in ${a.name} takes ${size(a.used)}`}>
+                    Not counted: a folder inside <span className="mono">{areaName(a)}</span>, which has no size of its own.
                   </span>
+                ) : (
+                  <span className="mono">{areaName(a)}</span>
                 )}
+                {nested && !inside && <span className="muted">counted in its parent</span>}
+                {!inside && !nested && !a.unsized && <AreaBar a={a} />}
                 {!inside && a.unsized && (
                   <span className="muted ml-split">
                     The NAS gives this {KIND[a.kind]} no size of its own.
@@ -393,7 +381,7 @@ function Torrents({ app, t }: { app: string; t: MediaTorrentsDTO }) {
     <div className="ml-torrents">
       <div className="ml-who">
         <strong>{app}</strong>
-        <small>{count(t.total, "torrent")}</small>
+        <small>{plural(t.total, "torrent")}</small>
       </div>
       <div className="ml-states">
         {STATES.filter((s) => s.always || (t[s.key] as number) > 0).map((s) => (
@@ -404,7 +392,8 @@ function Torrents({ app, t }: { app: string; t: MediaTorrentsDTO }) {
         ))}
       </div>
       <p className="muted small">
-        {size(t.done)} downloaded of {size(t.size)} · completed torrents take {size(t.completed_size)}
+        {size(t.completed_size)} in completed torrents
+        {t.size - t.done > t.size / 1000 && ` · ${size(t.size - t.done)} still to download`}
       </p>
     </div>
   );
@@ -421,7 +410,7 @@ const LISTS: { key: MediaDiffList; title: (arr: string) => string; help: (arr: s
   {
     key: "episodes",
     title: () => "Different episode counts",
-    help: (arr) => `${arr} and Plex have the show with a different number of episodes. Fewer in Plex: scan the library. More: ${arr} may need a rescan of the series.`,
+    help: (arr) => `${arr} and Plex have the show with a different number of episodes. Fewer in Plex: scan the library. More: ${arr} may need a rescan of the show.`,
     bad: true,
   },
   {
@@ -447,7 +436,8 @@ function Differences({ d }: { d: MediaLibraryDTO }) {
   const has = (k: string) => d.apps.some((a) => a.kind === k);
   return (
     <section className="card">
-      <h3>Sonarr and Radarr against Plex</h3>
+      <h3>What Plex shows of it</h3>
+      <p className="muted small">Titles Sonarr and Radarr downloaded, checked against the libraries in Plex.</p>
       {d.comparisons.length === 0 && (
         <p className="muted small">
           {!has("plex")
@@ -458,30 +448,30 @@ function Differences({ d }: { d: MediaLibraryDTO }) {
         </p>
       )}
       {d.comparisons.map((c) => (
-        <Compared key={c.type + c.plex} c={c} />
+        <Compared key={c.type + c.plex} c={c} apps={d.apps} />
       ))}
     </section>
   );
 }
 
-function Compared({ c }: { c: MediaComparisonDTO }) {
-  const arr = c.arrs.join(" + ");
-  const noun = c.type === "movie" ? "movies" : "series";
+function Compared({ c, apps }: { c: MediaComparisonDTO; apps: MediaLibraryDTO["apps"] }) {
+  const arr = c.arrs.map((x) => nameIn(apps, x)).join(" + ");
+  const noun = c.type === "movie" ? "movies" : "shows";
   const total = (k: MediaDiffList) => c[k].length + (c.more[k] ?? 0);
   const differ = LISTS.filter((l) => total(l.key) > 0);
   return (
     <div className="ml-cmp">
       <h4>
-        {c.type === "movie" ? "Movies" : "Series"} · {arr} ↔ {c.plex}
+        {c.type === "movie" ? "Movies" : "TV shows"} <span className="muted">· {arr} and {nameIn(apps, c.plex)}</span>
       </h4>
       <p className="small">
         <strong>
           {c.matched.toLocaleString()} of {c.arr_has.toLocaleString()}
         </strong>{" "}
         downloaded {noun} are in Plex
-        <span className="muted">
+        <span className="muted" title={`Read ${timeAgo(c.read_at)}`}>
           {" "}
-          · libraries compared: {c.sections.join(", ")} · {c.plex_has.toLocaleString()} {noun} there · as of {timeAgo(c.read_at)}
+          ({c.sections.length === 1 ? "library" : "libraries"} {c.sections.join(", ")}: {c.plex_has.toLocaleString()} {noun})
         </span>
       </p>
       {differ.length === 0 && <p className="ml-same small">✓ Everything matches.</p>}
@@ -491,7 +481,7 @@ function Compared({ c }: { c: MediaComparisonDTO }) {
             <span className="ml-count">{total(l.key).toLocaleString()}</span> {l.title(arr)}
           </summary>
           <p className="muted small">{l.help(arr)}</p>
-          <DiffTable list={c[l.key]} episodes={l.key === "episodes"} showWhere={l.key !== "episodes"} />
+          <DiffTable list={c[l.key]} apps={apps} episodes={l.key === "episodes"} showWhere={l.key !== "episodes"} />
           {(c.more[l.key] ?? 0) > 0 && <p className="muted small">…and {c.more[l.key]!.toLocaleString()} more.</p>}
         </details>
       ))}
@@ -499,7 +489,12 @@ function Compared({ c }: { c: MediaComparisonDTO }) {
   );
 }
 
-function DiffTable({ list, episodes, showWhere }: { list: MediaDiffEntry[]; episodes: boolean; showWhere: boolean }) {
+function DiffTable({ list, apps, episodes, showWhere }: {
+  list: MediaDiffEntry[];
+  apps: MediaLibraryDTO["apps"];
+  episodes: boolean;
+  showWhere: boolean;
+}) {
   return (
     <div className="ml-scroll">
       <table className="tbl no-stack">
@@ -521,7 +516,7 @@ function DiffTable({ list, episodes, showWhere }: { list: MediaDiffEntry[]; epis
               {showWhere && (
                 <td className="small muted">
                   <span className="ml-where">
-                    {e.app}
+                    {nameIn(apps, e.app)}
                     {e.where ? ` · ${e.where}` : ""}
                   </span>
                 </td>
@@ -595,7 +590,7 @@ function LibrarySettings({
             />
             {x.title}
             <span className="muted small">
-              {x.app} · {x.type === "movie" ? count(x.totals.titles, "movie") : count(x.totals.titles, "show")} · {size(x.totals.size)}
+              {nameIn(d.apps, x.app)} · {plural(x.totals.titles, x.type === "movie" ? "movie" : "show")} · {size(x.totals.size)}
             </span>
           </label>
         ))

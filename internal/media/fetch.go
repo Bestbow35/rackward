@@ -27,6 +27,10 @@ type Source struct {
 	client   *http.Client
 	// slow reads whole libraries, which take longer than a status page.
 	slow *http.Client
+	// transport replaces the network (Catalog.Transport).
+	transport http.RoundTripper
+	// refusedUntil: FileFlows refused the token; it isn't sent again before then.
+	refusedUntil time.Time
 }
 
 // meta is the recording's "apps.json": the apps and when they were read.
@@ -67,13 +71,15 @@ func NewFetcher(srcs []*Source, timeout time.Duration, requests int, log *slog.L
 func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 	s.KeyID = KeyID(s.Key)
 	key, kind := s.Key, s.Kind
-	o := httpx.Options{Collector: s.Name, Insecure: s.Insecure, Timeout: timeout, Log: log,
+	o := httpx.Options{Collector: s.Name, Insecure: s.Insecure, Timeout: timeout, Log: log, Transport: s.transport,
 		Auth: func(r *http.Request) {
 			r.Header.Set("Accept", "application/json")
 			switch {
 			case key == "":
 			case kind == "plex":
 				r.Header.Set("X-Plex-Token", key)
+			case kind == "fileflows": // only its Fenrus endpoint takes one (decision 0088)
+				r.Header.Set("X-Webhook-Token", key)
 			default:
 				r.Header.Set("X-Api-Key", key)
 			}
@@ -164,7 +170,7 @@ func (f *Fetcher) base(kind string) []endpoint {
 			{"request.json", "/api/v1/request?take=" + strconv.Itoa(f.Requests) + "&skip=0&sort=added&filter=all"}}
 	case "sonarr", "radarr":
 		return []endpoint{{"system/status.json", "/api/v3/system/status"}, {"health.json", "/api/v3/health"},
-			{"queue.json", "/api/v3/queue?page=1&pageSize=200"}, {"diskspace.json", "/api/v3/diskspace"},
+			{"queue.json", "/api/v3/queue?page=1&pageSize=200&includeMovie=true&includeSeries=true&includeEpisode=true"}, {"diskspace.json", "/api/v3/diskspace"},
 			{"downloadclient.json", "/api/v3/downloadclient"}, {"indexer.json", "/api/v3/indexer"},
 			{"rootfolder.json", "/api/v3/rootfolder"}}
 	case "prowlarr":
@@ -194,7 +200,7 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 		f.flare(ctx, s, w)
 		return
 	}
-	if s.Kind == "fileflows" && f.fileflowsWebOnly(ctx, s, w) {
+	if s.Kind == "fileflows" && f.fileflowsNoAPI(ctx, s, w) {
 		return
 	}
 	var warns []string
@@ -215,25 +221,54 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 // reFFVersion: FileFlows' web page names its version in a meta tag.
 var reFFVersion = regexp.MustCompile(`<meta name="(?:app-)?version" content="([^"]+)"`)
 
-// fileflowsWebOnly: when FileFlows' API doesn't answer (newer versions keep it
-// behind a subscription), its public web page still tells that it is up and
-// its version. Reports true when it handled the app that way.
-func (f *Fetcher) fileflowsWebOnly(ctx context.Context, s *Source, w *raw) bool {
+// ffRefusedWait: FileFlows blocks an address that keeps sending a wrong token,
+// so a refused one isn't sent again for this long (a changed token is a new
+// Source and is tried at once).
+const ffRefusedWait = 30 * time.Minute
+
+// fileflowsNoAPI reads a FileFlows whose API doesn't answer (newer versions
+// keep it behind a subscription): its counts from the Fenrus dashboard
+// endpoint when a token is set (decision 0088), and its version from its
+// public web page. Reports true when it handled the app that way.
+func (f *Fetcher) fileflowsNoAPI(ctx context.Context, s *Source, w *raw) bool {
 	base := strings.TrimSuffix(s.URL, "/")
 	if _, err := httpx.Get(ctx, s.client, base+"/api/status"); err == nil {
 		return false // the API answers: read it the usual way
 	}
-	body, err := httpx.Get(ctx, s.client, base+"/")
-	if err != nil || !strings.Contains(string(body), "<title>FileFlows</title>") {
-		return false // not even the page: phase 1 reports the API's error
-	}
 	web := ffWeb{}
-	if m := reFFVersion.FindSubmatch(body); m != nil {
+	if s.Key != "" {
+		web.Fenrus = f.fenrus(ctx, s, w)
+	}
+	body, err := httpx.Get(ctx, s.client, base+"/")
+	page := err == nil && strings.Contains(string(body), "<title>FileFlows</title>")
+	if !page && web.Fenrus != ffOK {
+		return false // nothing answers: phase 1 reports the API's error
+	}
+	if m := reFFVersion.FindSubmatch(body); page && m != nil {
 		web.Version = string(m[1])
 	}
 	b, _ := json.MarshalIndent(web, "", "  ")
 	w.put(s.Name+"/web.json", b)
 	return true
+}
+
+// fenrus reads FileFlows' Fenrus dashboard endpoint and says how that went.
+func (f *Fetcher) fenrus(ctx context.Context, s *Source, w *raw) string {
+	if time.Now().Before(s.refusedUntil) {
+		return ffRefused
+	}
+	err := f.get(ctx, s, w, "fenrus.json", "/webhook/fenrus")
+	var se *httpx.StatusError
+	switch {
+	case err == nil:
+		return ffOK
+	case errors.As(err, &se) && se.Code == http.StatusNotFound:
+		return ffOff
+	case errors.As(err, &se) && (se.Code == http.StatusUnauthorized || se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests):
+		s.refusedUntil = time.Now().Add(ffRefusedWait)
+		return ffRefused
+	}
+	return err.Error()
 }
 
 // flare: FlareSolverr answers GET / with a status; Byparr redirects / to its
@@ -339,6 +374,10 @@ func phase2Needs(s *Snapshot) map[string][]endpoint {
 		needs[app] = append(needs[app], e)
 	}
 	for _, r := range s.Requests {
+		// Not in Sonarr / Radarr yet (waiting for approval, or not sent): only Seerr can say its title.
+		if r.ItemID == 0 && r.TmdbID > 0 && (r.Status == 1 || r.Status == 2) && (r.Type == "movie" || r.Type == "tv") {
+			add(r.App, endpoint{r.titleFile(), "/api/v1/" + r.Type + "/" + strconv.Itoa(r.TmdbID)})
+		}
 		arr := s.arrFor(r)
 		if arr != nil && arr.Up && r.ItemID > 0 {
 			id := strconv.Itoa(r.ItemID)

@@ -1,32 +1,187 @@
-# Front panels read from product photos (decision 0083): each model here was
-# compared, one by one, with its front image in the NetBox elevation-images
-# library at the pinned CATALOG_REF (CC0), on 2026-12-13, and is listed because
-# the photo differs from what the port list alone would draw. The codes are read
-# from small images, so a layout can be off; a hint file or the editor wins over
-# this file. Blocks, left to right:
+# Front panels read from product photos (decision 0083), by catalog slug. A model
+# is listed when its front differs from what the port list alone would draw. The
+# photos: the NetBox elevation-images library at the pinned CATALOG_REF (CC0), and
+# for models it has none of, the maker's own product pictures and data sheets
+# (read on 2026-12-14 and 2026-12-19). A model with the same chassis and port list as a
+# photographed one takes its panel. The codes are read from small images, so a
+# layout can be off; a hint file or the editor wins over this file.
+# Blocks, left to right:
 #   [cspxq][count][@first][:rows[order][cluster]]  RJ45, SFP, SFP+, SFP28, QSFP
-#   m management ports here (else at the right end), K console, / new line
+#   m management ports here (else at the right end), K console, / new line, g8 an empty gap
 panels:
+  - panel: "K c"
+    models:
+      - "ubiquiti-er-10x"
+      - "ubiquiti-er-8"
+  - panel: "K c p"
+    models:
+      - "tp-link-sg3210x-m2"
+  - panel: "K c s"
+    models:
+      - "tp-link-t2500g-10mps"
+      - "tp-link-t2500g-10ts"
+      - "tp-link-tl-sg3210"
+      - "ubiquiti-er-12"
+      - "ubiquiti-er-12p"
+  - panel: "K c s p"
+    models:
+      - "mikrotik-crs310-1g-5s-4s-plus-in"
+  - panel: "K c s:1s"
+    models:
+      - "ubiquiti-edgerouter-pro"
+  - panel: "K c1 m c16:2o8 s16:2o8"
+    models:
+      - "fortinet-fg-300e"
+      - "fortinet-fg-301e"
+      - "fortinet-fg-401e"
+  - panel: "K c1 m c16:2o8 s8:2o p4:2o x4:2o"
+    models:
+      - "fortinet-fg-900g"
+  - panel: "K c1 m c8:2o4 s8:2o4 p2:2o"
+    models:
+      - "fortinet-fg-500e"
+      - "fortinet-fg-501e"
+      - "fortinet-fg-600e"
+      - "fortinet-fg-601e"
+  - panel: "K c1 m c:2o s:2o"
+    models:
+      - "fortinet-fg-200e"
+      - "fortinet-fg-201e"
+  - panel: "K c1 m c:2o s:2o p:2o x:2o"
+    models:
+      - "fortinet-fg-700g"
+      - "fortinet-fg-701g"
+  - panel: "K c1 m c:2o8 p:2o s:2o"
+    models:
+      - "fortinet-fg-200f"
   - panel: "K c12:2 c4 p"
     models:
       - "arista-ccs-710p-16p"
+  - panel: "K c2@9:2o c:2o"
+    models:
+      - "fortinet-fg-81f"
   - panel: "K c:1s4"
     models:
       - "barracuda-f380"
       - "barracuda-f400b"
+  - panel: "K c:2o s"
+    models:
+      - "mikrotik-crs109-8g-1s-2hnd-in"
+  - panel: "K c:2o s:2o"
+    models:
+      - "mikrotik-crs112-8g-4s-in"
   - panel: "K c:2o12 p:2 q:2"
     models:
       - "alcatel-lucent-os6860-24"
       - "alcatel-lucent-os6860-48"
+  - panel: "K c:2o12 p:2o"
+    models:
+      - "fortinet-fs-124f"
+      - "fortinet-fs-124f-fpoe"
+      - "fortinet-fs-124f-poe"
+  - panel: "K c:2o12 s:2o"
+    models:
+      - "fortinet-fs-124e-fpoe"
+      - "fortinet-fs-124e-poe"
+  - panel: "K c:2o16 p:2o"
+    models:
+      - "tp-link-tl-sg3452x"
+  - panel: "K c:2o8 p"
+    models:
+      - "mikrotik-crs226-24g-2s-plus-rm"
+      - "mikrotik-crs326-24g-2s-plus-in"
+      - "tp-link-tl-sg3428mp"
+      - "tp-link-tl-sg3428x"
+      - "tp-link-tl-sg3428xmp"
+  - panel: "K c:2o8 p:2o"
+    models:
+      - "fortinet-fs-124g-fpoe"
+  - panel: "K c:2o8 s"
+    models:
+      - "mikrotik-crs125-24g-1s-2hnd-in"
+      - "mikrotik-crs125-24g-1s-in"
+      - "mikrotik-crs125-24g-1s-rm"
+      - "tp-link-tl-sg3428"
+  - panel: "K m c1 c4:2o c:2o12 p:2o s4:2o s:2o"
+    models:
+      - "fortinet-fg-101f"
+  - panel: "K m c1 c:2o p4:2o p:2o s:2o"
+    models:
+      - "fortinet-fg-401f"
+  - panel: "K m c1 c:2o s:2o p:2o x:2o q:2o"
+    models:
+      - "fortinet-fg-1100e"
+      - "fortinet-fg-1101e"
+  - panel: "K m c:2o x@3:2o x2:2o q:2o"
+    models:
+      - "fortinet-fg-2200e"
+  - panel: "K m p24:2o q2:1"
+    models:
+      - "juniper-ex4400-24x"
+      - "juniper-ex4400-24x-afi"
+      - "juniper-ex4400-24x-dc"
+      - "juniper-ex4400-24x-dc-afi"
+  - panel: "K m p2:2o c:2o s:2o x:2o q:2o"
+    models:
+      - "fortinet-fg-1800f"
+      - "fortinet-fg-1801f"
+  - panel: "K m x24:2o q4:2o"
+    models:
+      - "fortinet-fg-3400e"
+  - panel: "K m x32:2o q6:2o"
+    models:
+      - "fortinet-fg-3600e"
+  - panel: "K p"
+    models:
+      - "tp-link-tl-sx3008f"
+  - panel: "K p:1s8"
+    models:
+      - "tp-link-tl-sx3016f"
+  - panel: "K p:2o c"
+    models:
+      - "ubiquiti-edgerouter-infinity"
+  - panel: "K p:2o c:2o"
+    models:
+      - "fortinet-fg-90g"
+      - "fortinet-fg-91g"
   - panel: "K s:2 c:2o12 p"
     models:
       - "alcatel-lucent-os6400-24"
+  - panel: "K s:2o p c"
+    models:
+      - "mikrotik-crs212-1g-10s-1s-plus-in"
+  - panel: "c"
+    models:
+      - "tp-link-tl-sg1008mp"
+      - "tp-link-tl-sg108"
+      - "tp-link-tl-sg108e"
+      - "tp-link-tl-sg116"
+      - "tp-link-tl-sg2008p"
+      - "ubiquiti-unifi-switch-ultra"
+  - panel: "c K"
+    models:
+      - "mikrotik-rb1200"
+  - panel: "c p"
+    models:
+      - "tp-link-sg2210xmp-m2"
+      - "ubiquiti-unifi-switch-pro-xg-8-poe"
+      - "ubiquiti-usw-enterprise-8-poe"
+      - "ubiquiti-usw-pro-8-poe"
   - panel: "c q:2o"
     models:
       - "cisco-8201-24h8fh"
+  - panel: "c s"
+    models:
+      - "tp-link-sg2210mp"
+      - "tp-link-sg2210p"
+      - "tp-link-t1500g-10ps-tl-sg2210p"
+      - "ubiquiti-es-10x"
+      - "ubiquiti-es-10xp"
   - panel: "c s:1s4"
     models:
       - "juniper-srx345"
+      - "juniper-srx345-dc"
+      - "juniper-srx345-dual-ac"
   - panel: "c s:2 p"
     models:
       - "barracuda-f400c-f20"
@@ -54,6 +209,12 @@ panels:
   - panel: "c1 m c:2o s:2o p:2o x:2o"
     models:
       - "fortinet-fg-600f"
+  - panel: "c10:2o p2:2o"
+    models:
+      - "cisco-meraki-ms130-12x"
+  - panel: "c10:2o s2:2o"
+    models:
+      - "cisco-meraki-mx84"
   - panel: "c12:2o c"
     models:
       - "cisco-ws-c3560-12pc-s"
@@ -70,9 +231,16 @@ panels:
   - panel: "c12:2o c:2"
     models:
       - "cisco-ws-c2960c-12pc-l"
+  - panel: "c12:2o c:2o s:2o"
+    models:
+      - "fortinet-fg-80e"
+      - "fortinet-fg-80e-poe"
+      - "fortinet-fg-81e"
+      - "fortinet-fg-81e-poe"
   - panel: "c12:2o p c"
     models:
       - "juniper-ex4100-f-12p"
+      - "juniper-ex4100-f-12t"
   - panel: "c12:2o p8:2o p1 c2:2 m"
     models:
       - "palo-alto-networks-pa-3250"
@@ -118,6 +286,7 @@ panels:
       - "arista-ccs-720xp-96zc2-2f"
       - "arista-ccs-720xp-96zc2-4f"
       - "arista-ccs-720xp-96zc2-f"
+      - "arista-ccs-720xp-96zc2-m-s-f"
   - panel: "c16:2o c8:2o c16:2o c8:2o x:2"
     models:
       - "arista-ccs-720xp-48y6-2f"
@@ -133,6 +302,15 @@ panels:
       - "arista-ccs-720xp-24y6-f"
       - "arista-ccs-720xp-24zy4-2f"
       - "arista-ccs-720xp-24zy4-f"
+  - panel: "c16:2o8"
+    models:
+      - "zyxel-gs1900-16"
+  - panel: "c16:2o8 c:2o s"
+    models:
+      - "tp-link-tl-sg1218mpe"
+  - panel: "c24:2o12"
+    models:
+      - "cisco-meraki-ms390-24ux"
   - panel: "c24:2o12 c1 c1 s1 s:2"
     models:
       - "cisco-sf250-24-k9"
@@ -144,6 +322,7 @@ panels:
   - panel: "c24:2o12 c2 s"
     models:
       - "hpe-aruba-2530-24"
+      - "hpe-aruba-2530-24-poep"
   - panel: "c24:2o12 c2:2 p:2"
     models:
       - "cisco-sg250x-24-k9"
@@ -156,6 +335,7 @@ panels:
       - "cisco-sg220-26p"
       - "cisco-sg300-28"
       - "cisco-sg300-28p"
+      - "cisco-sg300-28pp"
   - panel: "c24:2o12 c2:2 s:2 K"
     models:
       - "avaya-ers-3526t-pwr-plus"
@@ -166,9 +346,36 @@ panels:
   - panel: "c24:2o12 c4 s"
     models:
       - "hpe-procurve-2520-24-poe"
+  - panel: "c24:2o12 c4:2o"
+    models:
+      - "zyxel-gs1920-24"
+      - "zyxel-gs1920-24hpv2"
+      - "zyxel-gs1920-24v2"
   - panel: "c24:2o12 c:2"
     models:
       - "cisco-ws-c2960-24lc-s"
+      - "cisco-ws-c2960-24lt-l"
+      - "cisco-ws-c2960-24pc-l"
+      - "cisco-ws-c2960-24tt-l"
+  - panel: "c24:2o12 g16 q2"
+    models:
+      - "juniper-ex4400-24mp"
+      - "juniper-ex4400-24p"
+      - "juniper-ex4400-24t"
+      - "juniper-ex4400-24t-afi"
+      - "juniper-ex4400-24t-dc"
+      - "juniper-ex4400-24t-dc-afi"
+  - panel: "c24:2o12 p4"
+    models:
+      - "cisco-meraki-ms225-24p"
+      - "cisco-meraki-ms250-24"
+      - "cisco-meraki-ms250-24p"
+      - "cisco-meraki-ms350-24p"
+      - "zyxel-xgs1930-28"
+      - "zyxel-xgs1930-28hp"
+  - panel: "c24:2o12 p4:2o"
+    models:
+      - "cisco-meraki-ms130-24x"
   - panel: "c24:2o12 p:2 c24:2o12"
     models:
       - "arista-dcs-7020tr-48-f"
@@ -184,6 +391,18 @@ panels:
   - panel: "c24:2o12 s c"
     models:
       - "cisco-ws-c2960x-24psq-l"
+  - panel: "c24:2o12 s2"
+    models:
+      - "zyxel-gs1900-24"
+  - panel: "c24:2o12 s4:2o"
+    models:
+      - "cisco-meraki-ms130-24p"
+  - panel: "c24:2o8"
+    models:
+      - "zyxel-gs1900-24e"
+  - panel: "c24:2o8 c:2o s"
+    models:
+      - "tp-link-t1500-28pct-tl-sl2428p"
   - panel: "c2:2o c2:2o c2:2o c:2o s:2o"
     models:
       - "fortinet-fg-100e"
@@ -191,6 +410,10 @@ panels:
   - panel: "c2:2o c2:2o c:2o s:2o"
     models:
       - "fortinet-fg-140e-poe"
+  - panel: "c48:2o12"
+    models:
+      - "cisco-meraki-ms390-48p"
+      - "cisco-meraki-ms390-48ux2"
   - panel: "c48:2o12 c1 c1 s1 s:2"
     models:
       - "cisco-sf250-48-k9"
@@ -200,6 +423,7 @@ panels:
       - "ipcampower-48p4g-af2"
   - panel: "c48:2o12 c1 s1 c1 s1"
     models:
+      - "cisco-sg250-50-k9"
       - "cisco-sg250-50p-k9"
   - panel: "c48:2o12 c2 s"
     models:
@@ -218,7 +442,38 @@ panels:
       - "cisco-sg300-52"
   - panel: "c48:2o12 c4"
     models:
+      - "cisco-c9200l-48pl-4g"
       - "cisco-c9200l-48t-4g"
+  - panel: "c48:2o12 g1 q2"
+    models:
+      - "juniper-ex4400-48mp"
+      - "juniper-ex4400-48p"
+      - "juniper-ex4400-48t"
+      - "juniper-ex4400-48t-afi"
+      - "juniper-ex4400-48t-dc"
+      - "juniper-ex4400-48t-dc-afi"
+  - panel: "c48:2o12 p4"
+    models:
+      - "cisco-meraki-ms225-48fp"
+      - "cisco-meraki-ms225-48lp"
+      - "cisco-meraki-ms250-48"
+      - "cisco-meraki-ms250-48fp"
+      - "cisco-meraki-ms250-48lp"
+      - "cisco-meraki-ms350-48fp"
+      - "cisco-meraki-ms350-48lp"
+  - panel: "c48:2o12 p4:2o"
+    models:
+      - "cisco-meraki-ms130-48x"
+      - "zyxel-xgs1930-52"
+      - "zyxel-xgs1930-52hp"
+  - panel: "c48:2o12 s2"
+    models:
+      - "zyxel-gs1900-48"
+      - "zyxel-gs1920-48hpv2"
+      - "zyxel-gs1920-48v2"
+  - panel: "c48:2o12 s4:2o"
+    models:
+      - "cisco-meraki-ms130-48p"
   - panel: "c48:2o16 / c48:2o16"
     models:
       - "cisco-n9k-c93128tx"
@@ -250,9 +505,27 @@ panels:
     models:
       - "palo-alto-networks-pa-820"
       - "palo-alto-networks-pa-850"
+  - panel: "c5 c5"
+    models:
+      - "mikrotik-rb2011il-in"
+      - "mikrotik-rb2011il-rm"
+  - panel: "c5 c5 c K"
+    models:
+      - "mikrotik-rb1100ahx2"
+      - "mikrotik-rb1100ahx4"
+      - "mikrotik-rb1100ahx4-dude-edition"
   - panel: "c6:2o2 c2 p"
     models:
       - "cisco-ws-c3560cx-8xpd-s"
+  - panel: "c8 c1 p"
+    models:
+      - "ubiquiti-usw-flex-2-5g-8"
+      - "ubiquiti-usw-flex-2-5g-8-poe"
+  - panel: "c8 s2"
+    models:
+      - "cisco-meraki-ms130-8p"
+      - "cisco-meraki-ms220-8p"
+      - "zyxel-gs1900-10hp"
   - panel: "c8:1s4 c1 s1 c1 s1"
     models:
       - "cisco-c1200-8p-e-2g"
@@ -268,11 +541,15 @@ panels:
       - "ubiquiti-unifi-dream-machine-pro-max"
   - panel: "c8:2o c16:2o x:2 p:2"
     models:
+      - "juniper-ex4100-24mp"
       - "juniper-ex4100-24p"
+      - "juniper-ex4100-24t"
+      - "juniper-ex4100-24t-dc"
   - panel: "c8:2o c2 p"
     models:
       - "cisco-c9200cx-8p-2x2g"
       - "cisco-c9200cx-8p-2xgh"
+      - "cisco-c9200cx-8p-2xh"
   - panel: "c8:2o c2 s p"
     models:
       - "juniper-nfx250"
@@ -308,7 +585,38 @@ panels:
       - "check-point-sg7000"
   - panel: "c8@2:2o c s"
     models:
+      - "cisco-c1121x-8pltep"
       - "cisco-isr-1111-8p"
+      - "cisco-isr-1111-8plteea"
+      - "cisco-isr-1111-8plteeawa"
+      - "cisco-isr-1111-8plteeawb"
+      - "cisco-isr-1111-8plteeawe"
+      - "cisco-isr-1111-8plteeawf"
+      - "cisco-isr-1111-8plteeawh"
+      - "cisco-isr-1111-8plteeawn"
+      - "cisco-isr-1111-8plteeawq"
+      - "cisco-isr-1111-8plteeawr"
+      - "cisco-isr-1111-8plteeawz"
+      - "cisco-isr-1111-8pltela"
+      - "cisco-isr-1111-8pltelawa"
+      - "cisco-isr-1111-8pltelawb"
+      - "cisco-isr-1111-8pltelawe"
+      - "cisco-isr-1111-8pltelawf"
+      - "cisco-isr-1111-8pltelawh"
+      - "cisco-isr-1111-8pltelawn"
+      - "cisco-isr-1111-8pltelawq"
+      - "cisco-isr-1111-8pltelawr"
+      - "cisco-isr-1111-8pltelawz"
+      - "cisco-isr-1111-8pwa"
+      - "cisco-isr-1111-8pwb"
+      - "cisco-isr-1111-8pwe"
+      - "cisco-isr-1111-8pwf"
+      - "cisco-isr-1111-8pwh"
+      - "cisco-isr-1111-8pwn"
+      - "cisco-isr-1111-8pwq"
+      - "cisco-isr-1111-8pwr"
+      - "cisco-isr-1111-8pwz"
+      - "cisco-isr-1121-8p"
       - "cisco-isr-1121x-8p"
   - panel: "c:1s4"
     models:
@@ -319,43 +627,84 @@ panels:
       - "hpe-officeconnect-1820-8g-poe-65w"
       - "hpe-officeconnect-1920s-8g"
       - "linksys-lgs308p"
+      - "netgear-gs108"
+      - "netgear-gs108e"
+      - "netgear-gs108lp"
       - "netgear-gs108pev3"
       - "netgear-gs108pp"
       - "netgear-gs116"
+      - "netgear-gs116ev2"
+      - "netgear-gs308e"
       - "netgear-gs308ep"
+      - "netgear-gs308epp"
       - "netgear-gs308t"
+      - "netgear-gs308v3"
+      - "tp-link-sg2016p"
+      - "tp-link-tl-sg108pe"
+      - "tp-link-tl-sg116e"
+      - "ubiquiti-unifi-switch-8-gen1"
+      - "ubiquiti-unifi-switch-8-poe-60w-gen1"
       - "ubiquiti-unifi-switch-lite-8-poe"
       - "zyxel-es1100-8p"
+  - panel: "c:1s4 K"
+    models:
+      - "mikrotik-ccr1016-12g"
   - panel: "c:1s4 p"
     models:
       - "cisco-c1300-8mgp-2x"
+      - "ubiquiti-unifi-switch-pro-xg-10-poe"
   - panel: "c:1s4 p:1"
     models:
       - "juniper-srx380"
   - panel: "c:1s4 p:1s4"
     models:
       - "cisco-sx550x-16ft"
+  - panel: "c:1s4 p:2o m"
+    models:
+      - "mikrotik-crs312-4c-plus-8xg-rm"
   - panel: "c:1s4 s"
     models:
+      - "cisco-c1000-8fp-2g-l"
+      - "cisco-c1000-8fp-e-2g-l"
+      - "cisco-c1000-8p-2g-l"
+      - "cisco-c1000-8p-e-2g-l"
       - "cisco-c1000-8t-2g-l"
+      - "cisco-c1000-8t-e-2g-l"
       - "cisco-c1300-8fp-2g"
       - "cisco-c1300-8p-e-2g"
       - "cisco-c1300-8t-e-2g"
       - "cisco-cbs250-8t-e-2g"
       - "cisco-sg250-10p-k9"
       - "smc-networks-smcgs8p-smart"
+      - "ubiquiti-uisp-router"
+  - panel: "c:1s4 s:2o"
+    models:
+      - "ubiquiti-es-8-150w"
+      - "ubiquiti-us-8-150w"
   - panel: "c:1s5 p"
     models:
       - "mikrotik-rb4011igs-plus-rm"
   - panel: "c:1s8 p"
     models:
+      - "ubiquiti-unifi-pro-max-16"
       - "ubiquiti-unifi-switch-enterprise-24-poe"
+  - panel: "c:1s8 p:2o"
+    models:
+      - "ubiquiti-unifi-switch-pro-hd-24"
+      - "ubiquiti-unifi-switch-pro-hd-24-poe"
   - panel: "c:1s8 x"
     models:
       - "ubiquiti-enterprise-campus-switch-24-port-poe"
+      - "ubiquiti-unifi-switch-pro-xg-24"
+      - "ubiquiti-unifi-switch-pro-xg-24-poe"
   - panel: "c:2 p:2o"
     models:
       - "fortinet-fg-3000d"
+  - panel: "c:2e p"
+    models:
+      - "mikrotik-crs310-8g-plus-2s-plus-in"
+      - "mikrotik-css610-8g-2s-plus-in"
+      - "mikrotik-css610-8p-2s-plus-in"
   - panel: "c:2o"
     models:
       - "fortinet-fg-300c"
@@ -363,6 +712,8 @@ panels:
       - "palo-alto-networks-pa-220"
       - "palo-alto-networks-pa-440"
       - "palo-alto-networks-pa-450"
+      - "palo-alto-networks-pa-450r"
+      - "palo-alto-networks-pa-450r-5g"
       - "palo-alto-networks-pa-460"
   - panel: "c:2o p"
     models:
@@ -381,6 +732,8 @@ panels:
       - "cisco-firepower-2110"
       - "cisco-ws-c3560c-12pc-s"
       - "hpe-officeconnect-1920-8g"
+      - "hpe-officeconnect-1920-8g-poe-180w"
+      - "hpe-officeconnect-1920-8g-poe-65w"
       - "hpe-procurve-2520-8-poe"
       - "hpe-procurve-2520g-8-poe"
       - "huawei-s5735-l8p4s-a-v2"
@@ -388,6 +741,7 @@ panels:
   - panel: "c:2o s p"
     models:
       - "juniper-ex2300-c-12p"
+      - "juniper-ex2300-c-12t"
   - panel: "c:2o s:2"
     models:
       - "linksys-lgs528"
@@ -419,7 +773,11 @@ panels:
       - "cisco-c1300-48mgp-4x"
       - "cisco-c1300-48p-4x"
       - "cisco-c1300-48t-4x"
+      - "cisco-c1300x-48ngu-4x"
+      - "cisco-c1300x-48p-4x"
+      - "cisco-c1300x-48t-4x"
       - "cisco-cbs250-48t-4x"
+      - "cisco-meraki-ms120-24"
       - "cisco-meraki-ms120-24p"
       - "cisco-meraki-ms120-48"
       - "cisco-meraki-ms120-48fp"
@@ -431,11 +789,15 @@ panels:
       - "cisco-sg500x-48-k9"
       - "cisco-sg550x-24-k9"
       - "cisco-sg550x-24mp-k9"
+      - "cisco-sg550x-24p-k9"
       - "cisco-sg550x-48"
+      - "cisco-sg550x-48p"
       - "eltex-mes2348p"
       - "fortinet-fs-148f"
       - "fortinet-fs-148f-fpoe"
+      - "fortinet-fs-148f-poe"
       - "hpe-aruba-1930-48g"
+      - "hpe-aruba-1930-48g-poe"
       - "hpe-aruba-6200f-24g-4sfpp"
       - "hpe-aruba-6200f-24g-4sfpp-b"
       - "hpe-aruba-6200f-24g-poe4-4sfpp"
@@ -461,9 +823,18 @@ panels:
       - "ubiquiti-unifi-switch-24-pro-poe-gen2"
       - "ubiquiti-unifi-switch-48-pro"
       - "ubiquiti-unifi-switch-48-pro-poe-gen2"
+  - panel: "c:2o12 p:2o q:2o m"
+    models:
+      - "mikrotik-crs354-48g-4s-plus-2q-plus-rm"
+      - "mikrotik-crs354-48p-4s-plus-2q-plus-rm"
   - panel: "c:2o12 p:2o s:2o"
     models:
+      - "ubiquiti-es-48-500w"
+      - "ubiquiti-es-48-750w"
+      - "ubiquiti-es-48-lite"
       - "ubiquiti-unifi-switch-48-gen1"
+      - "ubiquiti-unifi-switch-48-poe-500w-gen1"
+      - "ubiquiti-unifi-switch-48-poe-750w-gen1"
   - panel: "c:2o12 s:2"
     models:
       - "cisco-c1300-48fp-4g"
@@ -476,7 +847,11 @@ panels:
       - "cisco-sg250-26-k9"
       - "cisco-sg250-50hp-k9"
       - "cisco-sg350-52"
+      - "cisco-sg350-52mp-k9"
+      - "cisco-sg350-52p-k9"
+      - "cisco-sg500-28-k9"
       - "cisco-sg500-28p-k9"
+      - "cisco-ws-c2960rx-48fps-l"
       - "cisco-ws-c2960x-24ps-l"
       - "cisco-ws-c2960x-24ts-l"
       - "cisco-ws-c2960x-24ts-ll"
@@ -488,6 +863,11 @@ panels:
       - "cisco-ws-c2960xr-48lps-i"
       - "cisco-ws-c2960xr-48ts-i"
       - "cisco-ws-c3560-48ps"
+      - "cisco-ws-c3560v2-48ps"
+      - "cisco-ws-c3750-48ps-s"
+      - "cisco-ws-c3750-48ts-s"
+      - "cisco-ws-c3750g-48ps-s"
+      - "cisco-ws-c3750g-48ts-s"
       - "cisco-ws-c3750v2-48ps-s"
       - "hpe-1810-48g"
       - "hpe-officeconnect-1820-48g"
@@ -495,20 +875,37 @@ panels:
       - "hpe-procurve-2520g-24-poe"
       - "hpe-procurve-2810-24g"
       - "hpe-procurve-2810-48g"
+  - panel: "c:2o12 s:2o"
+    models:
+      - "ubiquiti-es-24-250w"
+      - "ubiquiti-es-24-500w"
+      - "ubiquiti-es-24-lite"
+      - "ubiquiti-unifi-switch-24-gen1"
+      - "ubiquiti-unifi-switch-24-gen2"
+      - "ubiquiti-unifi-switch-24-poe-250w-gen1"
+      - "ubiquiti-unifi-switch-24-poe-500w-gen1"
+      - "ubiquiti-unifi-switch-24-poe-gen2"
+      - "ubiquiti-unifi-switch-48-gen2"
+      - "ubiquiti-unifi-switch-48-poe-gen2"
   - panel: "c:2o12 x:2"
     models:
       - "arista-dcs-7010tx-48-dc-f"
       - "arista-dcs-7010tx-48-dc-r"
       - "arista-dcs-7010tx-48-f"
       - "arista-dcs-7010tx-48-r"
+      - "arista-dcs-7010tx-48c-f"
+      - "arista-dcs-7010tx-48c-r"
       - "hpe-aruba-6300f-24g-4sfp56"
       - "hpe-aruba-6300f-24g-poe4-4sfp56"
       - "hpe-aruba-6300f-48g-4sfp56"
       - "hpe-aruba-6300f-48g-poe4-4sfp56"
       - "hpe-aruba-6300m-24g-4sfp56"
       - "hpe-aruba-6300m-24g-poe4-4sfp56"
+      - "hpe-aruba-6300m-24sr5-poe6-4sfp56"
       - "hpe-aruba-6300m-48g-4sfp56"
       - "hpe-aruba-6300m-48g-poe4-4sfp56"
+      - "hpe-aruba-6300m-48sr5-poe6-4sfp56"
+      - "hpe-aruba-6300m-48sr5-poe8-2sfp56-2sfp28"
   - panel: "c:2o12 x:2 q:2"
     models:
       - "cisco-n9k-c9348gc-fx3"
@@ -523,12 +920,16 @@ panels:
       - "cisco-n9k-c9396tx"
   - panel: "c:2o16 p q"
     models:
+      - "cisco-meraki-ms150-48fp-4x"
       - "cisco-meraki-ms150-48mp-4x"
   - panel: "c:2o16 p:2"
     models:
       - "arista-dcs-7010t-48"
+      - "arista-dcs-7010t-48-dc-f"
+      - "arista-dcs-7010t-48-dc-r"
       - "arista-dcs-7010t-48-f"
       - "arista-dcs-7010t-48-r"
+      - "dell-powerswitch-s3048-on"
       - "dell-powerswitch-s3048-on-os9"
       - "edgecore-as4625-54t-o-ac-b"
       - "edgecore-as4625-54t-o-ac-f"
@@ -560,11 +961,18 @@ panels:
   - panel: "c:2o16 x:2 p:2"
     models:
       - "arista-ccs-722xpm-48y4-2f"
+      - "juniper-ex4100-48mp"
       - "juniper-ex4100-48p"
       - "juniper-ex4100-48t"
+      - "juniper-ex4100-48t-afi"
+      - "juniper-ex4100-48t-dc"
   - panel: "c:2o16 x:2 q:2"
     models:
       - "arista-ccs-720xp-48txh-2c-s"
+  - panel: "c:2o16 x:2o"
+    models:
+      - "ubiquiti-unifi-switch-pro-xg-48"
+      - "ubiquiti-unifi-switch-pro-xg-48-poe"
   - panel: "c:2o4"
     models:
       - "juniper-srx240h2"
@@ -575,6 +983,7 @@ panels:
       - "cisco-c8500l-8s4x"
   - panel: "c:2o4 s"
     models:
+      - "hpe-aruba-2530-8"
       - "hpe-aruba-2530-8-poep"
       - "hpe-aruba-2530-8g"
       - "hpe-aruba-2530-8g-poep"
@@ -582,23 +991,37 @@ panels:
     models:
       - "digitus-dn-95117"
       - "longshine-lcs-fs9116-b"
+      - "ubiquiti-unifi-switch-lite-16-poe"
       - "zyxel-gs1100-16"
+  - panel: "c:2o8 m p:2o"
+    models:
+      - "mikrotik-crs320-8p-8b-4s-plus-rm"
   - panel: "c:2o8 p"
     models:
       - "cisco-c1300-16p-4x"
+      - "cisco-ie-9320-16p8u4x"
       - "cisco-ie-9320-24p4x"
+      - "cisco-ie-9320-24t4x"
       - "huawei-s5735-l24p4x-a1"
       - "levelone-geu-1629"
+      - "mikrotik-crs318-16p-2s-plus-out"
       - "mikrotik-crs418-8p-8g-2s-plus-rm"
       - "mikrotik-css318-16g-2s-plus-in"
+      - "mikrotik-css326-24g-2s-plus-rm"
       - "snr-s5210g-24tx"
       - "tp-link-sg3218xp-m2-v1"
+  - panel: "c:2o8 p m"
+    models:
+      - "mikrotik-crs418-8p-8g-2s-plus-5axq2axq-rm"
   - panel: "c:2o8 p q"
     models:
       - "cisco-meraki-ms150-24mp-4x"
   - panel: "c:2o8 p:2"
     models:
       - "mikrotik-crs328-24p-4s-plus-rm"
+  - panel: "c:2o8 p:2o q:2o m"
+    models:
+      - "mikrotik-crs326-4c-plus-20g-plus-2q-plus-rm"
   - panel: "c:2o8 q:2"
     models:
       - "arista-dcs-7280tr3-40c6-f"
@@ -614,13 +1037,21 @@ panels:
       - "cisco-cbs350-16t-2g"
       - "grandstream-gwn7803p"
       - "hpe-officeconnect-1920-16g"
+      - "hpe-officeconnect-1920-24g"
       - "hpe-officeconnect-1920-24g-poe-180w"
+      - "hpe-officeconnect-1920-24g-poe-370w"
       - "hpe-procurve-1800-24g"
       - "huawei-s5735-l24p4s-a1"
+      - "tp-link-sg2218p"
+      - "tp-link-tl-sg2428p"
   - panel: "c:2o8 s:2o"
     models:
       - "tp-link-t1600g-28ps"
+      - "ubiquiti-es-16-150w"
       - "ubiquiti-unifi-switch-16-poe-gen2"
+  - panel: "c@9 c:1s4"
+    models:
+      - "mikrotik-l009uigs-rm"
   - panel: "m c p"
     models:
       - "arista-awe-5310"
@@ -666,6 +1097,7 @@ panels:
     models:
       - "extreme-networks-4220-24p-4x"
       - "extreme-networks-4220-24t-4x"
+      - "fortinet-fs-424e"
       - "fortinet-fs-424e-fpoe"
       - "fortinet-fs-424e-poe"
   - panel: "m c:2o12 p:2"
@@ -676,6 +1108,20 @@ panels:
       - "arista-ccs-720dp-48zs-2f"
       - "arista-ccs-720dt-24s-2f"
       - "arista-ccs-720dt-48s-2f"
+  - panel: "m c:2o12 p:2o"
+    models:
+      - "fortinet-fs-448d-fpoe"
+      - "fortinet-fs-448d-poe"
+      - "fortinet-fs-448e"
+      - "fortinet-fs-448e-fpoe"
+      - "fortinet-fs-448e-poe"
+  - panel: "m c:2o12 s:2o"
+    models:
+      - "fortinet-fs-224d-fpoe"
+      - "fortinet-fs-224e"
+      - "fortinet-fs-224e-poe"
+      - "fortinet-fs-248e-fpoe"
+      - "fortinet-fs-248e-poe"
   - panel: "m c:2o16 p:2o"
     models:
       - "extreme-networks-5320-48p-8xe"
@@ -790,6 +1236,14 @@ panels:
     models:
       - "hpe-aruba-2930f-12g-poep-2sfpp"
       - "hpe-aruba-6100-12g-poe4-2sfpp"
+  - panel: "p c:1s4"
+    models:
+      - "mikrotik-rb5009ug-plus-s-plus-in"
+      - "mikrotik-rb5009upr-plus-s-plus-in"
+  - panel: "p c:1s4 K"
+    models:
+      - "mikrotik-ccr1036-8g-2s-plus"
+      - "mikrotik-ccr1036-8g-2s-plus-em"
   - panel: "p c:2o"
     models:
       - "hpe-aruba-2930f-8g-poep-2sfpp"
@@ -799,9 +1253,16 @@ panels:
   - panel: "p s c"
     models:
       - "mikrotik-ccr1009-7g-1c-1s-plus"
+  - panel: "p s c K"
+    models:
+      - "mikrotik-ccr1009-7g-1c-1s-plus-pc"
+      - "mikrotik-ccr1009-8g-1s-1s-plus"
   - panel: "p s:1s4"
     models:
       - "mikrotik-ccr1016-12s-1s-plus"
+  - panel: "p s:1s4 K"
+    models:
+      - "mikrotik-ccr1016-12s-1s-plus-r2"
   - panel: "p10 p:2"
     models:
       - "cisco-c1300-12xs"
@@ -819,6 +1280,9 @@ panels:
   - panel: "p16:2o8 / p16:2o8"
     models:
       - "cisco-c6832-x-le"
+  - panel: "p16:2o8 q2"
+    models:
+      - "cisco-meraki-ms425-16"
   - panel: "p20 p:2"
     models:
       - "cisco-c1300-24xs"
@@ -831,13 +1295,19 @@ panels:
   - panel: "p24:2o q:2 p24:2o"
     models:
       - "arista-dcs-7280sr-48c6-f"
+      - "arista-dcs-7280sr-48c6-m-f"
+      - "arista-dcs-7280sr-48c6-m-r"
       - "arista-dcs-7280sr-48c6-r"
       - "arista-dcs-7280sra-48c6-f"
       - "arista-dcs-7280sra-48c6-r"
+      - "arista-dcs-7280sra-48c6m-f"
+      - "arista-dcs-7280sra-48c6m-r"
   - panel: "p24:2o12 q:2 p24:2o12"
     models:
       - "arista-dcs-7050sx3-48c8-f"
       - "arista-dcs-7050sx3-48c8-r"
+      - "arista-dcs-7050sx3-48c8c-f"
+      - "arista-dcs-7050sx3-48c8c-r"
   - panel: "p24:2o12 q:2 p4:2o"
     models:
       - "dell-powerswitch-s4128f-on"
@@ -848,18 +1318,30 @@ panels:
   - panel: "p24:2o8 q / p16:2o8"
     models:
       - "cisco-c6840-x-le-40g"
+  - panel: "p2:2o c8:2o s8:2o p8:2o"
+    models:
+      - "cisco-meraki-mx250"
+      - "cisco-meraki-mx450"
+  - panel: "p32:2o16 q2"
+    models:
+      - "cisco-meraki-ms425-32"
   - panel: "p48:2o16 q4:2 / p48:2o16 q4:2"
     models:
       - "arista-dcs-7050sx-128-f"
       - "arista-dcs-7050sx-128-r"
       - "arista-dcs-7050sx2-128-f"
       - "arista-dcs-7050sx2-128-r"
+  - panel: "p:1s2 c K"
+    models:
+      - "mikrotik-ccr1072-1g-8s-plus"
   - panel: "p:1s4"
     models:
       - "cisco-sg550xg-24f-k9"
   - panel: "p:1s6"
     models:
       - "cisco-ws-c3850-24xs"
+      - "cisco-ws-c3850-24xs-e"
+      - "cisco-ws-c3850-24xs-l"
       - "cisco-ws-c3850-24xs-s"
   - panel: "p:2 c:2o12"
     models:
@@ -885,13 +1367,20 @@ panels:
   - panel: "p:2 q:2o8"
     models:
       - "cisco-n3k-c3132q-40ge"
+      - "cisco-nexus-3132q-40gx"
       - "fortinet-fs-3032g"
       - "nokia-7220-ixr-d3-32-100ge"
       - "nokia-7220-ixr-h3-32qsfpdd-2sfpp"
+  - panel: "p:2e8 q:2o K m"
+    models:
+      - "mikrotik-crs326-24s-plus-2q-plus-rm"
   - panel: "p:2o"
     models:
       - "cisco-c8500-12x"
       - "ubiquiti-unifi-switch-aggregation"
+  - panel: "p:2o c"
+    models:
+      - "ubiquiti-es-16-xg"
   - panel: "p:2o c12:1s4 c"
     models:
       - "mikrotik-ccr2116-12g-4s-plus"
@@ -920,6 +1409,9 @@ panels:
   - panel: "p:2o12"
     models:
       - "cisco-mds-9148s-16g-multilayer-fabric-switch"
+  - panel: "p:2o12 m"
+    models:
+      - "fortinet-fs-1024d"
   - panel: "p:2o12 q:2"
     models:
       - "fortinet-fs-1024e"
@@ -939,11 +1431,14 @@ panels:
       - "cisco-n9k-c9396px"
   - panel: "p:2o16 q"
     models:
-      - "cisco-meraki-ms425-32"
       - "huawei-s6720-30c-ei-24s-ac"
+      - "huawei-s6720-30c-ei-24s-dc"
       - "huawei-s6730-h24x6c"
   - panel: "p:2o16 q:2"
     models:
+      - "arista-dcs-7050s-52-r"
+      - "arista-dcs-7050s-64-f"
+      - "arista-dcs-7050s-64-r"
       - "arista-dcs-7050sx-64-f"
       - "arista-dcs-7050sx-64-r"
       - "arista-dcs-7280se-68-f"
@@ -986,8 +1481,13 @@ panels:
   - panel: "q x:2o c"
     models:
       - "mikrotik-ccr2216-1g-12xs-2xq"
+  - panel: "q x:2o m"
+    models:
+      - "mikrotik-crs812-8ds-2dq-2ddq-rm"
   - panel: "q12:2o q12:2o q12:2o"
     models:
+      - "arista-dcs-7280cr3-36s-f"
+      - "arista-dcs-7280cr3-36s-r"
       - "arista-dcs-7280cr3am-24d12-f"
   - panel: "q16:2o8 q4:2o q16:2o8"
     models:
@@ -1003,6 +1503,8 @@ panels:
       - "arista-dcs-7280cr3k-32p4-r"
       - "arista-dcs-7280cr3k-32p4a-f"
       - "arista-dcs-7280cr3k-32p4a-r"
+      - "arista-dcs-7280cr3mk-32d4a-s-f"
+      - "arista-dcs-7280cr3mk-32d4a-s-r"
       - "arista-dcs-7280cr3mk-32p4s-f"
   - panel: "q2 x8:2o q2 x8:2o"
     models:
@@ -1010,16 +1512,21 @@ panels:
   - panel: "q24:2o4 q6:2o q24:2o4"
     models:
       - "arista-dcs-7280cr3a-48d6-f"
+      - "arista-dcs-7280cr3a-48d6-r"
   - panel: "q28:2o2 / q28:2o2"
     models:
+      - "arista-dcs-7280cr-48-dc-f"
       - "arista-dcs-7280cr-48-f"
   - panel: "q28:2o8 q:2o"
     models:
       - "nokia-7220-ixr-d4-28-100ge"
   - panel: "q30:2o2 / q30:2o2"
     models:
+      - "arista-dcs-7280cr2-60-dc-f"
       - "arista-dcs-7280cr2-60-f"
+      - "arista-dcs-7280cr2a-60-dc-f"
       - "arista-dcs-7280cr2a-60-f"
+      - "arista-dcs-7280cr2k-60-dc-f"
       - "arista-dcs-7280cr2k-60-f"
   - panel: "q32:2o / q32:2o"
     models:
@@ -1043,6 +1550,9 @@ panels:
       - "arista-dcs-7280qr-c72-r"
       - "arista-dcs-7280qr-c72m-f"
       - "arista-dcs-7280qr-c72m-r"
+  - panel: "q:1s x:2o m"
+    models:
+      - "mikrotik-crs518-16xs-2xq"
   - panel: "q:1s4"
     models:
       - "hpe-aruba-8360-12c-back-to-front"
@@ -1073,11 +1583,15 @@ panels:
       - "cisco-n9k-c9332d-gx2b"
   - panel: "q:2o s"
     models:
+      - "cisco-n9336c-se1"
       - "cisco-n9k-c9336c-fx2"
   - panel: "q:2o x:2o"
     models:
       - "ciena-5168-ac"
       - "ciena-5168-dc"
+  - panel: "q:2o x:2o m"
+    models:
+      - "mikrotik-crs520-4xs-16xq"
   - panel: "q:2o x:2o8"
     models:
       - "ciena-8114"
@@ -1097,6 +1611,8 @@ panels:
       - "arista-dcs-7280cr3k-36s-f"
       - "arista-dcs-7280cr3k-36s-r"
       - "arista-dcs-7280qr-c36-f"
+      - "arista-dcs-7280qr-c36-m-f"
+      - "arista-dcs-7280qr-c36-m-r"
       - "arista-dcs-7280qr-c36-r"
       - "juniper-qfx5210-64c"
   - panel: "q:2o4 p:2 c"
@@ -1106,6 +1622,8 @@ panels:
     models:
       - "arista-dcs-7280qra-c36s-f"
       - "arista-dcs-7280qra-c36s-r"
+      - "arista-dcs-7280qra-c36sm-f"
+      - "arista-dcs-7280qra-c36sm-r"
       - "juniper-qfx5100-24q"
   - panel: "q:2o8"
     models:
@@ -1129,12 +1647,27 @@ panels:
   - panel: "q:3o"
     models:
       - "arista-dcs-7280dr3a-54-f"
+  - panel: "s c K"
+    models:
+      - "mikrotik-ccr1009-7g-1c-pc"
   - panel: "s c1@13 c1@14 c12:2o6"
     models:
       - "hpe-aruba-6000-12g-poe4-2sfp"
+  - panel: "s c5 c5"
+    models:
+      - "mikrotik-rb2011ils-in"
+      - "mikrotik-rb2011uias-in"
+      - "mikrotik-rb2011uias-rm"
+      - "mikrotik-rb3011uias-rm"
   - panel: "s c:1s5"
     models:
       - "mikrotik-rb2011uias-2hnd"
+  - panel: "s16:2o8 p2"
+    models:
+      - "cisco-meraki-ms410-16"
+  - panel: "s20:2e8 s4:2e p:2e"
+    models:
+      - "mikrotik-crs328-4c-20s-4s-plus-rm"
   - panel: "s20:2o p:2o"
     models:
       - "cisco-n540-12z20g-sys-a"
@@ -1142,11 +1675,18 @@ panels:
   - panel: "s24:2o12 q:2 p:2o"
     models:
       - "juniper-ex4600-40f"
+  - panel: "s32:2o16 p4"
+    models:
+      - "cisco-meraki-ms410-32"
   - panel: "s36:2o12 p:2o12 q"
     models:
       - "juniper-ex4400-48f"
+      - "juniper-ex4400-48f-afi"
+      - "juniper-ex4400-48f-dc"
+      - "juniper-ex4400-48f-dc-afi"
   - panel: "s:1s4"
     models:
+      - "cisco-ws-c3750g-12s"
       - "cisco-ws-c3750g-12s-e"
       - "cisco-ws-c3750g-12s-s"
       - "cisco-ws-c4900m"
@@ -1167,6 +1707,13 @@ panels:
   - panel: "s:2 p:2o"
     models:
       - "ciena-3926"
+  - panel: "s:2o c"
+    models:
+      - "ubiquiti-es-12f"
+  - panel: "s:2o c:1s4 K"
+    models:
+      - "mikrotik-ccr1036-12g-4s"
+      - "mikrotik-ccr1036-12g-4s-em"
   - panel: "s:2o p:2o"
     models:
       - "ciena-3949"
@@ -1204,9 +1751,13 @@ panels:
   - panel: "x24:2o q:2 x24:2o"
     models:
       - "arista-dcs-7280sr2-48yc6-f"
+      - "arista-dcs-7280sr2-48yc6-m-f"
+      - "arista-dcs-7280sr2-48yc6-m-r"
       - "arista-dcs-7280sr2-48yc6-r"
       - "arista-dcs-7280sr2a-48yc6-f"
       - "arista-dcs-7280sr2a-48yc6-r"
+      - "arista-dcs-7280sr2a-48yc6m-f"
+      - "arista-dcs-7280sr2a-48yc6m-r"
   - panel: "x24:2o12 q:2 x24:2o12"
     models:
       - "arista-dcs-7050sdx4-48d8-f"
@@ -1215,6 +1766,9 @@ panels:
       - "arista-dcs-7050spx4-48d8-r"
       - "arista-dcs-7050sx3-48yc8-f"
       - "arista-dcs-7050sx3-48yc8-r"
+      - "arista-dcs-7050sx3-48yc8c"
+      - "arista-dcs-7050sx3-48yc8c-f"
+      - "arista-dcs-7050sx3-48yc8c-r"
       - "arista-dcs-7132lb-48y4c-f"
       - "arista-dcs-7132lb-48y4c-r"
       - "arista-dcs-7160-48yc6-f"
@@ -1238,6 +1792,9 @@ panels:
   - panel: "x:2 p c"
     models:
       - "mikrotik-ccr2004-1g-12s-plus-2xs"
+  - panel: "x:2e q:2e m"
+    models:
+      - "mikrotik-crs510-8xs-2xq-in"
   - panel: "x:2o q"
     models:
       - "ciena-5130-ac"
@@ -1256,12 +1813,17 @@ panels:
   - panel: "x:2o12 q:2o"
     models:
       - "fs-n8560-48bc"
+  - panel: "x:2o16"
+    models:
+      - "ubiquiti-unifi-switch-pro-xg-aggregation"
   - panel: "x:2o16 q:2"
     models:
       - "cisco-n9k-c92160yc-x"
       - "cisco-n9k-c93180yc-ex"
       - "cisco-n9k-c93180yc-fx"
       - "cisco-n9k-c93180yc-fx3"
+      - "cisco-n9k-c93180yc-fx3h"
+      - "cisco-n9k-c93180yc-fx3s"
   - panel: "x:2o16 q:2 c"
     models:
       - "cisco-ucs-fi-6454"
@@ -1271,11 +1833,16 @@ panels:
       - "extreme-networks-x695-48y-8c"
       - "hpe-aruba-8360-48y6c-back-to-front"
       - "hpe-aruba-8360-48y6c-front-to-back"
+      - "juniper-ex4650-48y-afi"
       - "juniper-ex4650-48y-afo"
       - "juniper-qfx5120-48y-afi2"
       - "juniper-qfx5120-48y-afo2"
       - "juniper-qfx5120-48y-dc-afi2"
       - "juniper-qfx5120-48y-dc-afo2"
+      - "juniper-qfx5120-48ym-afi"
+      - "juniper-qfx5120-48ym-afo"
+      - "juniper-qfx5120-48ym-dc-ai"
+      - "juniper-qfx5120-48ym-dc-ao"
       - "nokia-7220-ixr-d2-25-100ge"
       - "ubiquiti-enterprise-campus-aggregation"
   - panel: "x:2o24 q:2"

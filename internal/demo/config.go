@@ -28,6 +28,18 @@ schedule:
 services:
   retry: 10s
   timeout: 5s
+# The media stack (decision 0087): the guests of that name. MediaTransport answers for them.
+media:
+  interval: 30s
+  apps:
+    - { name: seerr, kind: seerr, url: "http://10.10.1.36:5055", api_key: demo-seerr }
+    - { name: sonarr, kind: sonarr, url: "http://10.10.1.41:8989", api_key: demo-sonarr }
+    - { name: radarr, kind: radarr, url: "http://10.10.1.40:7878", api_key: demo-radarr }
+    - { name: prowlarr, kind: prowlarr, url: "http://10.10.1.37:9696", api_key: demo-prowlarr }
+    - { name: flaresolverr, kind: flaresolverr, url: "http://10.10.1.38:8191" }
+    - { name: qbittorrent, kind: qbittorrent, url: "http://10.10.1.39:8080" }
+    - { name: fileflows, kind: fileflows, url: "http://10.10.1.55:19200" }
+    - { name: plex, kind: plex, url: "http://10.10.1.13:32400", api_key: demo-plex }
 alerts:
   targets:
     demo-log: "logger://"

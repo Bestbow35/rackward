@@ -142,6 +142,9 @@ func TestPipelineFromFixture(t *testing.T) {
 	}
 	count := map[string]int{}
 	for _, r := range st.Requests {
+		if k[r.App] != "seerr" {
+			continue // a download an *arr found itself (TestMonitoredDownloads)
+		}
 		count[r.Stage]++
 		if r.Stage == StageAvailable && (r.Stuck || r.AvailableAt.IsZero()) {
 			t.Errorf("available request %s: stuck %v, available_at %v", r.Key(), r.Stuck, r.AvailableAt)
@@ -160,6 +163,111 @@ func TestPipelineFromFixture(t *testing.T) {
 		if a.Status != "up" {
 			t.Errorf("%s: %s", a.Name, a.Status)
 		}
+	}
+}
+
+// A download in an *arr's queue that no request covers is followed too: named from the queue, at its download
+// stage, with the path the download client reports (decision 0086).
+func TestMonitoredDownloads(t *testing.T) {
+	s := parse(t, load(t))
+	k := kindOf(s)
+	sonarr := appOfKind(t, s, "sonarr")
+	const itemID, recordID = 987654, 4242
+	s.Queue[sonarr] = append(s.Queue[sonarr], QueueItem{ItemID: itemID, ID: recordID, DownloadID: "feedface", Status: "downloading",
+		State: "downloading", TrackState: "ok", Size: 100, Left: 40, Added: s.At.Add(-time.Hour), Title: "Example Show", Year: 2024,
+		Season: 2, Episode: 4})
+	s.Torrents["feedface"] = Torrent{App: appOfKind(t, s, "qbittorrent"), Hash: "feedface", State: "downloading", Progress: 0.6,
+		Path: "/downloads/Example.Show.S02E04"}
+	st, evs := Build(s, nil, Inventory{}, Options{Stuck: stuck})
+	if len(evs) != 0 {
+		t.Fatalf("first round: %v", kinds(evs))
+	}
+	keys := map[string]bool{}
+	monitored := 0
+	for _, r := range st.Requests {
+		if keys[r.Key()] {
+			t.Errorf("two requests with the key %s", r.Key())
+		}
+		keys[r.Key()] = true
+		if k[r.App] == "seerr" {
+			continue
+		}
+		monitored++
+		if r.Title == "" || (r.Stage != StageDownloading && r.Stage != StageImporting) {
+			t.Errorf("monitored %s: title %q stage %s", r.Key(), r.Title, r.Stage)
+		}
+		if r.App == sonarr && r.ID == recordID {
+			if r.Title != "Example Show · S02E04" || r.Year != 2024 || r.Type != "tv" || r.DownloadPath != "/downloads/Example.Show.S02E04" ||
+				r.Stage != StageDownloading || r.Progress < 0.59 || r.Progress > 0.61 {
+				t.Errorf("the added download = %+v", r)
+			}
+		}
+	}
+	if !keys[fmt.Sprintf("%s/%d", sonarr, recordID)] || monitored > maxMonitored {
+		t.Errorf("monitored %d, has the added one: %v", monitored, keys[fmt.Sprintf("%s/%d", sonarr, recordID)])
+	}
+}
+
+// A download waiting to be imported says why, in its app's words, and links to its page there (decision 0087). A
+// warning holds it up at once but makes it stuck only after the threshold; a blocked import is stuck right away.
+func TestWhyAnImportWaits(t *testing.T) {
+	raw := load(t)
+	sonarr := appOfKind(t, parse(t, raw), "sonarr")
+	const rec = `{"id":%d,"seriesId":%d,"downloadId":"%s","status":"completed","trackedDownloadState":"%s",` +
+		`"trackedDownloadStatus":"warning","size":100,"sizeleft":0,"statusMessages":[{"title":"x.mkv","messages":["%s"]}],` +
+		`"series":{"title":"Example Show","year":2024,"titleSlug":"example-show"},"episode":{"seasonNumber":1,"episodeNumber":%d}}`
+	raw[sonarr+"/queue.json"] = []byte(`{"totalRecords":2,"records":[` +
+		fmt.Sprintf(rec, 9001, 990001, "aa01", "importPending", "Not an upgrade for existing episode file(s)", 1) + "," +
+		fmt.Sprintf(rec, 9002, 990002, "aa02", "importBlocked", "Automatic import is not possible", 2) + `]}`)
+	s := parse(t, raw)
+	o := Options{Stuck: stuck}
+	st, _ := Build(s, nil, Inventory{}, o)
+	find := func(id int) store.MediaRequest {
+		for _, r := range st.Requests {
+			if r.App == sonarr && r.ID == id {
+				return r
+			}
+		}
+		t.Fatalf("download %d isn't followed", id)
+		return store.MediaRequest{}
+	}
+	if r := find(9001); r.Stage != StageImporting || !r.Held || r.Stuck || r.Detail != "Not an upgrade for existing episode file(s)" ||
+		r.Manager != sonarr || r.ManagerPath != "/series/example-show" {
+		t.Errorf("warned import = %+v", r)
+	}
+	if r := find(9002); !r.Stuck || r.Reason != "import blocked: Automatic import is not possible" {
+		t.Errorf("blocked import = %+v", r)
+	}
+	st, _ = Build(parse(t, at(t, raw, s.At.Add(2*time.Hour))), st, Inventory{}, o)
+	if r := find(9001); !r.Stuck || !strings.HasSuffix(r.Reason, ": Not an upgrade for existing episode file(s)") {
+		t.Errorf("warned import after the threshold = %+v", r)
+	}
+}
+
+// A request neither Sonarr nor Radarr has yet takes its title from Seerr (decision 0087).
+func TestRequestTitleFromSeerr(t *testing.T) {
+	raw := load(t)
+	seerr := appOfKind(t, parse(t, raw), "seerr")
+	raw[seerr+"/request.json"] = []byte(`{"pageInfo":{"results":2},"results":[` +
+		`{"id":7001,"type":"movie","status":1,"createdAt":"2026-11-20T10:00:00.000Z","media":{"tmdbId":990101,"status":2}},` +
+		`{"id":7002,"type":"tv","status":1,"createdAt":"2026-11-20T10:00:00.000Z","media":{"tmdbId":990102,"status":2}}]}`)
+	var asked []string
+	for _, e := range phase2Needs(parse(t, raw))[seerr] {
+		asked = append(asked, e.file)
+	}
+	if !slices.Contains(asked, "movie/990101.json") || !slices.Contains(asked, "tv/990102.json") {
+		t.Errorf("asks Seerr for %v", asked)
+	}
+	raw[seerr+"/movie/990101.json"] = []byte(`{"title":"Example Movie","releaseDate":"2024-03-01"}`)
+	st, _ := Build(parse(t, raw), nil, Inventory{}, Options{Stuck: stuck})
+	got := map[int]string{}
+	for _, r := range st.Requests {
+		if r.App == seerr {
+			got[r.ID] = title(r)
+		}
+	}
+	if got[7001] != "Example Movie (2024)" || got[7002] != "tv request 7002" {
+		t.Errorf("titles = %v", got)
 	}
 }
 

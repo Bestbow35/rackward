@@ -5,9 +5,10 @@
 // route cables to them. A switch or router linked to a device with a
 // faceplate draws that faceplate with live port states; a linked server
 // shows its NICs live.
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import type { PortDTO, Ports, RackItem, TopoNode } from "./api";
-import { cage, describe, portState, type PortState } from "./Faceplate";
+import { cage, describe, drawsPoE, ledOffset, panelLines, portState, type PortState } from "./Faceplate";
+import { frontLook } from "./looks";
 import { formatSpeed } from "./edges";
 import type { Look, Preset } from "./hardware";
 import { kindNames } from "./hardware";
@@ -70,7 +71,7 @@ function Jack({ ctx, k, kind, flip, p, title, keystone, at, lit, num }: {
   const sfp = cage(kind);
   const cable = ctx.plugs?.get(k) ?? (p?.oper_up ? DEFAULT_PLUG : undefined);
   const fast = !!p?.oper_up && (p.speed_mbps ?? 0) >= 10000;
-  const cls = `pt ${sfp ? "sfp" : "rj"} ${flip ? "flip" : ""} ${st ? `st-${st}` : ""} ${fast ? "fast" : ""} ${cable ? "plugged" : ""} ${
+  const cls = `pt ${sfp ? "sfp" : "rj"} ${flip ? "flip" : ""} ${st ? `st-${st}` : ""} ${fast ? "fast" : ""} ${drawsPoE(p) ? "poe" : ""} ${cable ? "plugged" : ""} ${
     ctx.selected === k ? "sel" : ""
   } ${ctx.onPort ? "click" : ""} ${keystone ? "key" : ""}`;
   const place = at ? { gridRow: at.row, gridColumn: at.col } : {};
@@ -79,7 +80,7 @@ function Jack({ ctx, k, kind, flip, p, title, keystone, at, lit, num }: {
       className={cls}
       data-pk={`${ctx.itemId}:${k}`}
       title={title}
-      style={{ ...(cable ? ({ "--cc": cable } as CSSProperties) : {}), ...(num === undefined ? place : {}) }}
+      style={{ ...(cable ? ({ "--cc": cable } as CSSProperties) : {}), ...(num === undefined ? place : {}), ...ledOffset(k) }}
       onClick={
         ctx.onPort
           ? (e) => {
@@ -91,6 +92,7 @@ function Jack({ ctx, k, kind, flip, p, title, keystone, at, lit, num }: {
     >
       {!keystone && <b className="lk" />}
       {!keystone && !sfp && <b className="ac" />}
+      {!keystone && !sfp && drawsPoE(p) && <b className="pw" />}
       {cable && <u />}
     </i>
   );
@@ -127,38 +129,51 @@ function sizeVars(mainW: number, mainH: number, cols: number, rows: number, extr
 function LivePorts({ live, ctx, mainW, mainH }: { live: Ports; ctx: PortCtx; mainW: number; mainH: number }) {
   const byName = new Map(live.ports.map((p) => [p.name, p]));
   const blocks = live.faceplate!.groups;
-  const cols = blocks.reduce((n, b) => n + b.cols * (cage(b.type) ? 1.3 : 1), 0);
-  const rows = Math.max(...blocks.map((b) => b.rows));
-  const gaps = blocks.reduce((n, b) => n + (b.cluster_cols ? Math.floor((b.cols - 1) / b.cluster_cols) * 4 : 0), 0) + (blocks.length - 1) * 8;
-  const { vars, tiny } = sizeVars(mainW, mainH, Math.ceil(cols), rows, gaps);
+  // A panel with more than one line of blocks keeps them (decision 0083).
+  const lines = panelLines(blocks).map((line) => line.map((x) => x.b));
+  const width = (line: typeof blocks) => line.reduce((n, b) => n + (b.gap ?? 0) + b.cols * (cage(b.type) ? 1.3 : 1), 0);
+  const gapsOf = (line: typeof blocks) =>
+    line.reduce((n, b) => n + (b.cluster_cols ? Math.floor((b.cols - 1) / b.cluster_cols) * 4 : 0), 0) + (line.length - 1) * 8;
+  const cols = Math.max(...lines.map(width));
+  const rows = lines.reduce((n, line) => n + Math.max(...line.map((b) => b.rows)), 0);
+  const { vars, tiny } = sizeVars(mainW, mainH, Math.ceil(cols), rows, Math.max(...lines.map(gapsOf)));
+  const grid = (b: (typeof blocks)[number], bi: number) => (
+    <Fragment key={bi}>
+      {b.gap ? <span className="hw-gap" style={{ width: `calc(${b.gap} * var(--ptw))` }} aria-hidden="true" /> : null}
+    <span
+      className="hw-grid"
+      style={{
+        gridTemplateRows: `repeat(${b.rows}, auto)`,
+        gridTemplateColumns: range(b.cols)
+          .map((c) => {
+            const w = cage(b.type) ? "calc(var(--ptw) * 1.3)" : "var(--ptw)";
+            return b.cluster_cols && c > 0 && c % b.cluster_cols === 0 ? `3px ${w}` : w;
+          })
+          .join(" "),
+      }}
+    >
+      {b.ports.map((s) => {
+        const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
+        const p = s.interface ? byName.get(s.interface) : undefined;
+        const k = s.interface || `slot${s.slot}`;
+        const title = p
+          ? describe({ slot: 0, number: 0, row: 0, col: 0, label: s.label, kind: s.kind || b.type, name: p.name, interface: p.name }, p)
+          : `${s.label} · not reported`;
+        const num = b.label && b.ports.length === 1 ? b.label.split("/")[0]!.slice(0, 5) : s.label;
+        return <Jack key={s.slot} ctx={ctx} k={k} kind={s.kind || b.type} flip={b.rows > 1 && s.row % 2 === 1} p={p} title={title} at={{ row: s.row + 1, col }} num={num} />;
+      })}
+    </span>
+    </Fragment>
+  );
   return (
-    <span className={`hw-ports ${tiny ? "tiny" : ""}`} style={vars}>
-      {blocks.map((b, bi) => (
-        <span
-          key={bi}
-          className="hw-grid"
-          style={{
-            gridTemplateRows: `repeat(${b.rows}, auto)`,
-            gridTemplateColumns: range(b.cols)
-              .map((c) => {
-                const w = cage(b.type) ? "calc(var(--ptw) * 1.3)" : "var(--ptw)";
-                return b.cluster_cols && c > 0 && c % b.cluster_cols === 0 ? `3px ${w}` : w;
-              })
-              .join(" "),
-          }}
-        >
-          {b.ports.map((s) => {
-            const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
-            const p = s.interface ? byName.get(s.interface) : undefined;
-            const k = s.interface || `slot${s.slot}`;
-            const title = p
-              ? describe({ slot: 0, number: 0, row: 0, col: 0, label: s.label, kind: s.kind || b.type, name: p.name, interface: p.name }, p)
-              : `${s.label} · not reported`;
-            const num = b.label && b.ports.length === 1 ? b.label.split("/")[0]!.slice(0, 5) : s.label;
-            return <Jack key={s.slot} ctx={ctx} k={k} kind={s.kind || b.type} flip={b.rows > 1 && s.row % 2 === 1} p={p} title={title} at={{ row: s.row + 1, col }} num={num} />;
-          })}
-        </span>
-      ))}
+    <span className={`hw-ports ${tiny ? "tiny" : ""} ${lines.length > 1 ? "lines" : ""}`} style={vars}>
+      {lines.length > 1
+        ? lines.map((line, li) => (
+            <span key={li} className="hw-line">
+              {line.map(grid)}
+            </span>
+          ))
+        : blocks.map(grid)}
     </span>
   );
 }
@@ -337,10 +352,12 @@ function Main({ look, item, preset, node, live, on, ctx, narrow, mainW, mainH }:
     case "switch": {
       const hasLive = !!live?.faceplate && live.faceplate.groups.length > 0;
       const sys = mainW > 150 && mainH >= 18;
-      const portW = mainW - (sys ? 14 : 0) - (look.screen ? 30 : 0);
+      const front = frontLook(live?.faceplate?.look);
+      const screen = front ? front.screen : look.screen;
+      const portW = mainW - (sys ? 14 : 0) - (screen ? 30 : 0);
       return (
         <span className="hw-switch">
-          {look.screen && <span className="hw-screen">{on ? "●" : ""}</span>}
+          {screen && <span className="hw-screen">{on ? "●" : ""}</span>}
           {sys && (
             <span className="hw-sys" aria-hidden="true">
               <span className="sysled">
@@ -486,8 +503,10 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
   const mainH = Math.max(8, heightPx - 4);
   const speed = live?.ports.filter((p) => p.physical && p.oper_up).reduce((m, p) => Math.max(m, p.speed_mbps ?? 0), 0) ?? 0;
   const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
+  const front = frontLook(live?.faceplate?.look);
+  const finish = front ? `f-${front.finish} ${front.light ? "f-light" : "f-dark"} ${front.desk && !narrow && !isServer ? "desk" : ""}` : "";
   return (
-    <span className={`hw t-${look.t} s-${style} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""} ${thumb ? "thumb" : ""}`}>
+    <span className={`hw t-${look.t} s-${style} ${finish} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""} ${thumb ? "thumb" : ""}`}>
       <span className="hw-ear l" />
       {showPlate && (
         <span className="hw-plate" style={{ flexBasis: `${plateFrac * 100}%` }}>

@@ -470,7 +470,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 }}
               />
             )}
-            <FaceplateView blocks={fp.groups} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
+            <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
             <div className="fp-legend small muted">
               <span><i className="sw st-linked" /> device known</span>
               <span><i className="sw st-up" /> up, nothing identified</span>

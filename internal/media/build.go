@@ -1,9 +1,11 @@
 package media
 
 import (
+	"cmp"
 	"fmt"
 	"net"
 	"net/netip"
+	"net/url"
 	"path"
 	"slices"
 	"sort"
@@ -348,7 +350,10 @@ type placed struct {
 	progress   float64
 	detail     string
 	reason     string // why it is stuck (set = stuck now, whatever the time)
+	why        string // what the app says holds it up (stuck only once it has taken too long)
 	needs      []string
+	// downloadPath: where the download client has the files, while they download or wait to be moved.
+	downloadPath string
 }
 
 // read: the app answered this round (true for "" or an app not configured).
@@ -370,62 +375,187 @@ func (b *builder) requests() []store.MediaRequest {
 		pl := b.place(r)
 		x := store.MediaRequest{App: r.App, ID: r.ID, Type: r.Type, RequestedAt: r.Created, UpdatedAt: b.now,
 			Stage: pl.stage, StageApp: pl.app, Progress: pl.progress, Detail: pl.detail, Title: p.Title, Year: p.Year,
-			Steps: p.Steps, AvailableAt: p.AvailableAt}
+			Steps: p.Steps, AvailableAt: p.AvailableAt, DownloadPath: pl.downloadPath, Held: pl.why != ""}
 		if arr := b.s.arrFor(r); arr != nil {
-			if it, ok := b.s.Items[arr.Name][r.ItemID]; ok && it.Title != "" {
-				x.Title, x.Year = it.Title, it.Year
+			x.Manager, x.ManagerPath = arr.Name, p.ManagerPath // still its page while the app is down
+			if it, ok := b.s.Items[arr.Name][r.ItemID]; ok {
+				x.ManagerPath = pageIn(arr.Kind, it.Slug)
+				if it.Title != "" {
+					x.Title, x.Year = it.Title, it.Year
+				}
+				if it.HasFile || it.Files > 0 {
+					x.Path = libraryPath(it)
+				}
 			}
 		}
-		if x.Title == "" {
-			x.Title = fmt.Sprintf("%s request %d", r.Type, r.ID)
+		if x.Title == "" || x.Title == unnamed(r) {
+			x.Title, x.Year = cmp.Or(r.Title, unnamed(r)), r.Year
 		}
-		// An app it depends on being down holds it where it was: what that app
-		// would say about it is unknown, so the stage isn't re-guessed.
-		for _, n := range append([]string{pl.app}, pl.needs...) {
-			if n != "" && b.down(n) {
-				x.Blocked = n
-				break
+		out = append(out, b.settle(x, pl, p, had, r.App))
+	}
+	out = append(out, b.monitored()...)
+	return out
+}
+
+// unnamed is what a request is called while no app says its title.
+func unnamed(r Request) string { return fmt.Sprintf("%s request %d", r.Type, r.ID) }
+
+// settle puts a request in its stage: blocked by a down app, held where it was while its app isn't read, since
+// when, its steps, whether it is stuck, and the events that follow. home is the app it is at before anything is known.
+func (b *builder) settle(x store.MediaRequest, pl placed, p store.MediaRequest, had bool, home string) store.MediaRequest {
+	// An app it depends on being down holds it where it was: what that app
+	// would say about it is unknown, so the stage isn't re-guessed.
+	for _, n := range append([]string{pl.app}, pl.needs...) {
+		if n != "" && b.down(n) {
+			x.Blocked = n
+			break
+		}
+	}
+	// Not read this round (its app is down, or just failed once): keep
+	// what was known rather than re-guess from a partial picture.
+	unread := pl.stage == "" || !b.read(pl.app) || (had && !b.read(p.StageApp))
+	switch {
+	case had && (unread || x.Blocked != ""):
+		x.Stage, x.StageApp, x.DownloadPath = p.Stage, p.StageApp, p.DownloadPath
+	case x.Stage == "": // its app is down and nothing is known yet
+		x.Stage, x.StageApp = StageSending, home
+	}
+	if x.Stage == StageAvailable || x.Stage == StageDeclined {
+		x.Blocked = ""
+	}
+	switch {
+	case had && p.Stage == x.Stage && !p.Since.IsZero():
+		x.Since = p.Since
+	case !had && !pl.since.IsZero() && !pl.since.After(b.now):
+		x.Since = pl.since // first seen: the apps' own timestamp is better than "now"
+	default:
+		x.Since = b.now
+	}
+	if !had || p.Stage != x.Stage {
+		x.Steps = append(slices.Clone(x.Steps), store.MediaStep{Stage: x.Stage, App: x.StageApp, At: x.Since})
+	}
+	if x.Stage == StageAvailable && x.AvailableAt.IsZero() {
+		x.AvailableAt = b.now
+	}
+	x.Stuck, x.Reason = b.stuck(x, pl)
+	if had && x.Stuck != p.Stuck && x.Stage != StageAvailable {
+		b.requestEvent(x, p)
+	}
+	if had && x.Stage == StageAvailable && p.Stage != StageAvailable {
+		b.emit(model.Event{Kind: model.EventMediaRequestAvailable, Subject: "request:" + x.Key(),
+			DeviceID: b.next[x.StageApp].DeviceID,
+			Summary:  fmt.Sprintf("%s is playable in %s (requested %s ago)", title(x), x.StageApp, Human(b.now.Sub(x.RequestedAt))),
+			Before:   map[string]any{"stage": p.Stage}, After: map[string]any{"stage": x.Stage}})
+	}
+	return x
+}
+
+// monitored lists the downloads the *arr apps found themselves: queue entries no request covers, one per download
+// (a season pack is one), newest first and at most maxMonitored. They are followed like a request, from their queue
+// stage on, with App the *arr app and ID the queue record's (decision 0086).
+func (b *builder) monitored() []store.MediaRequest {
+	covered := map[string]bool{}
+	for _, r := range b.s.Requests {
+		if arr := b.s.arrFor(r); arr != nil && r.HasServer {
+			covered[fmt.Sprintf("%s/%d", arr.Name, r.ItemID)] = true
+		}
+	}
+	type group struct {
+		arr *AppState
+		q   []QueueItem
+	}
+	var groups []*group
+	for _, arr := range b.s.Apps {
+		if arr.Kind != "radarr" && arr.Kind != "sonarr" || !arr.Up {
+			continue
+		}
+		byDL := map[string]*group{}
+		for _, x := range b.s.Queue[arr.Name] {
+			if covered[fmt.Sprintf("%s/%d", arr.Name, x.ItemID)] || x.ID == 0 {
+				continue
+			}
+			k := x.DownloadID
+			if k == "" {
+				k = fmt.Sprintf("record-%d", x.ID)
+			}
+			g := byDL[k]
+			if g == nil {
+				g = &group{arr: arr}
+				byDL[k] = g
+				groups = append(groups, g)
+			}
+			g.q = append(g.q, x)
+		}
+	}
+	added := func(g *group) time.Time {
+		t := g.q[0].Added
+		for _, x := range g.q {
+			if !x.Added.IsZero() && (t.IsZero() || x.Added.Before(t)) {
+				t = x.Added
 			}
 		}
-		// Not read this round (its app is down, or just failed once): keep
-		// what was known rather than re-guess from a partial picture.
-		unread := pl.stage == "" || !b.read(pl.app) || (had && !b.read(p.StageApp))
-		switch {
-		case had && (unread || x.Blocked != ""):
-			x.Stage, x.StageApp = p.Stage, p.StageApp
-		case x.Stage == "": // its app is down and nothing is known yet
-			x.Stage, x.StageApp = StageSending, r.App
+		return t
+	}
+	sort.SliceStable(groups, func(i, j int) bool { return added(groups[i]).After(added(groups[j])) })
+	if len(groups) > maxMonitored {
+		groups = groups[:maxMonitored]
+	}
+	var out []store.MediaRequest
+	for _, g := range groups {
+		first := g.q[0]
+		key := fmt.Sprintf("%s/%d", g.arr.Name, first.ID)
+		p, had := b.prevReq[key]
+		pl := b.inQueue(g.arr, g.q)
+		typ := "movie"
+		if g.arr.Kind == "sonarr" {
+			typ = "tv"
 		}
-		if x.Stage == StageAvailable || x.Stage == StageDeclined {
-			x.Blocked = ""
-		}
-		switch {
-		case had && p.Stage == x.Stage && !p.Since.IsZero():
-			x.Since = p.Since
-		case !had && !pl.since.IsZero() && !pl.since.After(b.now):
-			x.Since = pl.since // first seen: the apps' own timestamp is better than "now"
-		default:
-			x.Since = b.now
-		}
-		if !had || p.Stage != x.Stage {
-			x.Steps = append(slices.Clone(x.Steps), store.MediaStep{Stage: x.Stage, App: x.StageApp, At: x.Since})
-		}
-		if x.Stage == StageAvailable && x.AvailableAt.IsZero() {
-			x.AvailableAt = b.now
-		}
-		x.Stuck, x.Reason = b.stuck(x, pl)
-		if had && x.Stuck != p.Stuck && x.Stage != StageAvailable {
-			b.requestEvent(x, p)
-		}
-		if had && x.Stage == StageAvailable && p.Stage != StageAvailable {
-			b.emit(model.Event{Kind: model.EventMediaRequestAvailable, Subject: "request:" + key,
-				DeviceID: b.next[x.StageApp].DeviceID,
-				Summary:  fmt.Sprintf("%s is playable in %s (requested %s ago)", title(x), x.StageApp, Human(b.now.Sub(x.RequestedAt))),
-				Before:   map[string]any{"stage": p.Stage}, After: map[string]any{"stage": x.Stage}})
-		}
-		out = append(out, x)
+		x := store.MediaRequest{App: g.arr.Name, ID: first.ID, Type: typ, RequestedAt: added(g), UpdatedAt: b.now,
+			Stage: pl.stage, StageApp: pl.app, Progress: pl.progress, Detail: pl.detail, Steps: p.Steps,
+			AvailableAt: p.AvailableAt, DownloadPath: pl.downloadPath, Held: pl.why != "", Title: queueTitle(g.q), Year: first.Year,
+			Manager: g.arr.Name, ManagerPath: pageIn(g.arr.Kind, first.Slug)}
+		out = append(out, b.settle(x, pl, p, had, g.arr.Name))
 	}
 	return out
+}
+
+// maxMonitored caps the downloads no request covers, so a big queue doesn't bury the requests.
+const maxMonitored = 60
+
+// queueTitle names a download from its queue records: the movie, or the series with its episode or how many.
+func queueTitle(q []QueueItem) string {
+	first := q[0]
+	name := cmp.Or(first.Title, first.Release, fmt.Sprintf("download %d", first.ID))
+	if first.Season == 0 && first.Episode == 0 {
+		return name
+	}
+	same := true
+	for _, x := range q {
+		if x.Season != first.Season || x.Episode != first.Episode {
+			same = false
+		}
+	}
+	if same {
+		return fmt.Sprintf("%s · S%02dE%02d", name, first.Season, first.Episode)
+	}
+	return fmt.Sprintf("%s · %d episodes", name, len(q))
+}
+
+// pageIn is the path of a movie's or series' own page in Radarr / Sonarr ("" when the app didn't say).
+func pageIn(kind, slug string) string {
+	if slug == "" {
+		return ""
+	}
+	return "/" + map[string]string{"radarr": "movie", "sonarr": "series"}[kind] + "/" + url.PathEscape(slug)
+}
+
+// libraryPath is where an item's file (a movie) or folder (a series) is, as its app names it.
+func libraryPath(it ArrItem) string {
+	rel := cmp.Or(it.File, it.Folder)
+	if rel == "" || it.Root == "" {
+		return ""
+	}
+	return path.Join(it.Root, rel)
 }
 
 func title(r store.MediaRequest) string {
@@ -471,6 +601,8 @@ func (b *builder) stuck(x store.MediaRequest, pl placed) (bool, string) {
 		why := fmt.Sprintf("%s for %s", x.Stage, Human(d))
 		if x.Blocked != "" {
 			why += " (" + x.Blocked + " is down)"
+		} else if pl.why != "" {
+			why += ": " + pl.why
 		}
 		return true, why
 	}
@@ -570,8 +702,20 @@ func (b *builder) inQueue(arr *AppState, q []QueueItem) placed {
 		}
 	}
 	if importing {
-		pl := placed{stage: StageImporting, app: arr.Name, progress: -1, detail: fmt.Sprintf("%d in the queue", len(q))}
+		pl := placed{stage: StageImporting, app: arr.Name, progress: -1, detail: "waiting to be imported"}
+		if len(q) > 1 {
+			pl.detail = fmt.Sprintf("%d files waiting to be imported", len(q))
+		}
 		for _, x := range q {
+			if x.TrackState == "warning" && x.Message != "" {
+				pl.why = cmp.Or(pl.why, x.Message)
+				pl.detail = pl.why
+			}
+		}
+		for _, x := range q {
+			if t, ok := b.s.Torrents[x.DownloadID]; ok && pl.downloadPath == "" {
+				pl.downloadPath = t.Path
+			}
 			if x.TrackState == "error" || x.State == "importBlocked" {
 				pl.reason = "import blocked"
 				if x.Message != "" {
@@ -592,11 +736,15 @@ func (b *builder) inQueue(arr *AppState, q []QueueItem) placed {
 		}
 		pl.app = t.App
 		pl.progress = t.Progress
+		if pl.downloadPath == "" {
+			pl.downloadPath = t.Path
+		}
 		switch t.State {
 		case "error", "missingFiles":
 			pl.reason = "the download client reports " + t.State
 		case "stalledDL", "metaDL":
-			pl.detail = "stalled (no peers sending)"
+			pl.detail = "stalled: nobody is sending it"
+			pl.why = pl.detail
 		case "pausedDL", "stoppedDL":
 			pl.detail = "paused"
 		default:

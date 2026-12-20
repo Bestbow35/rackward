@@ -26,9 +26,10 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
   Port forwards are folded in (`mergeForwards`): a host that answers as two or more different apps forwards
   ports, so its answer for an app goes into that app's own suggestion (`also_at`) when exactly one other host
   answers the same way (kind, port, version), or is dropped when exactly one configured app is that app.
-  FileFlows: when its API doesn't answer (newer versions keep it behind a subscription) but its public web page
-  does, the fetcher records `web.json` (its version) and the app is up with an info issue saying only that
-  much is known; detection recognises it by the same page.
+  FileFlows: when its API doesn't answer (newer versions keep it behind a subscription), the fetcher reads its counts
+  from `/webhook/fenrus` if a token is set (`fenrus.json`, decision 0088) and its version from its web page
+  (`web.json`, which also says how the endpoint answered). Without counts the app is up with an issue saying why. A
+  refused token isn't sent again for 30 minutes. Detection recognises FileFlows by the same page.
   The `Loop` asks the catalog every round, and `Trigger()`s a round after a change.
 - Version history (M19, decision 0034): an app that reports another version than the round before raises
   `version_changed` (subject `version:media:<name>`).
@@ -42,3 +43,13 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
   apps' folders (`store.MediaFolders`, kept per app every round): disk size, then folder names, then a
   conventional name. Doubts and misses are reported, never guessed. The user's choice overrides it (API).
 - Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries).
+- Paths (decision 0086, `media_request.path` / `download_path`): where Radarr / Sonarr says the item's file (movie)
+  or folder (series) is, and where the download client has the torrent (`content_path`); the Media page's trace
+  shows them.
+- Why a request waits (decision 0087): the queue's first `statusMessages` text is the `Detail` of a warned import and
+  ends its stuck reason; `Held` = the app reports such a problem, or the download is stalled, stuck or not (no event).
+  `Manager` / `ManagerPath`: the Sonarr / Radarr app and the title's page in it (`titleSlug`). A request neither has
+  yet takes its title from Seerr (phase 2, `movie|tv/<tmdb id>.json`).
+- `Catalog.Transport` replaces the network for every read, test and suggestion (the demo's apps, `internal/demo`).
+- Downloads no request covers (`builder.monitored`, decision 0086): queue entries whose item no request points at,
+  one per download, newest 60, followed from their queue stage; `App` is the arr, `ID` the queue record's.

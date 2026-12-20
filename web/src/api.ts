@@ -271,6 +271,7 @@ export interface Layout {
   model: string;
   height_u: number;
   groups: FaceplateGroup[];
+  look?: string;
 }
 
 export interface Slot {
@@ -323,6 +324,8 @@ export interface Faceplate {
   rule?: string;
   match: ModelMatch | null;
   height_u: number;
+  /** The front's finish and shape ("silver screen right"). */
+  look?: string;
   groups: Block[];
   extra: string[];
   layout: Layout | null;
@@ -619,6 +622,17 @@ export interface MediaRequestDTO {
   reason?: string;
   progress?: number;
   detail?: string;
+  /** Where its file is in the library, once Radarr / Sonarr has it. */
+  path?: string;
+  /** Where the download client has it while it downloads or waits to be moved. */
+  download_path?: string;
+  /** The Sonarr / Radarr app that handles it, and its page there ("/movie/603"). */
+  manager?: string;
+  manager_path?: string;
+  /** The app says something holds it up (detail), though not for long enough to be stuck. */
+  held?: boolean;
+  /** No request behind it: Radarr / Sonarr found it itself, and `app` is that app. */
+  monitored?: boolean;
   requested_at?: string;
   available_at?: string;
   steps: MediaStep[];

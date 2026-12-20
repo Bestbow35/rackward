@@ -94,6 +94,7 @@ type Request struct {
 	HasServer  bool
 	ItemID     int // the movie/series ID in Sonarr/Radarr
 	RatingKey  string
+	TmdbID     int
 	Is4K       bool
 }
 
@@ -110,6 +111,7 @@ type ArrItem struct {
 	Files     int // episodes with files (Sonarr)
 	Wanted    int // aired, monitored episodes (Sonarr)
 	Added     time.Time
+	Slug      string // its page in the app (decision 0087)
 }
 
 // QueueItem is one download in Sonarr/Radarr's queue.
@@ -123,6 +125,14 @@ type QueueItem struct {
 	Left       float64
 	Added      time.Time
 	Message    string
+	// What the queue says it is (decision 0086), for a download no request covers.
+	ID      int // the queue record
+	Release string
+	Title   string // the movie or series, when the app says
+	Year    int
+	Season  int // 0 for a movie
+	Episode int
+	Slug    string // the movie's or series' page in the app
 }
 
 // Torrent is one download in qBittorrent.
@@ -133,6 +143,7 @@ type Torrent struct {
 	Progress float64
 	Speed    int64
 	ETA      int64
+	Path     string // where its files are, as the client names it
 }
 
 // FFFile is one file FileFlows hasn't finished with (waiting, processing, failed).

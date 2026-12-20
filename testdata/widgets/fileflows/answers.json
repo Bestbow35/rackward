@@ -4,5 +4,18 @@
     "processing": 1,
     "processed": 120,
     "time": "0:42"
+  },
+  "GET /webhook/fenrus": {
+    "Processing": 1,
+    "Failed": 2,
+    "Disabled": 0,
+    "OutOfSchedule": 0,
+    "Processed": 120,
+    "Unprocessed": 3,
+    "UpdateAvailable": false,
+    "Libraries": [
+      { "Library": "Movies", "TotalFiles": 100, "OriginalSize": 500000000000, "FinalSize": 300000000000 },
+      { "Library": "TV", "TotalFiles": 40, "OriginalSize": 80000000000, "FinalSize": 50000000000 }
+    ]
   }
 }

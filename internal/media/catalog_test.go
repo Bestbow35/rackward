@@ -340,3 +340,65 @@ func TestFileFlowsWebOnly(t *testing.T) {
 		t.Fatalf("a 404 server passed as FileFlows: %+v", r)
 	}
 }
+
+// Newer FileFlows gives its counts at its Fenrus dashboard endpoint, to who has
+// its token (decision 0088). A refused token isn't sent again for a while.
+func TestFileFlowsFenrus(t *testing.T) {
+	on, calls := true, 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/":
+			_, _ = io.WriteString(w, `<html><head><meta name="app-version" content="26.11.1.8831" /><title>FileFlows</title></head></html>`)
+		case r.URL.Path == "/webhook/fenrus" && on:
+			calls++
+			if r.Header.Get("X-Webhook-Token") != "good" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = io.WriteString(w, `{"Processing":1,"Failed":2,"Disabled":0,"OutOfSchedule":0,"Processed":1234,"Unprocessed":56,
+				"UpdateAvailable":false,"Libraries":[{"Library":"Movies","TotalFiles":100,"OriginalSize":500000000000,"FinalSize":300000000000}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+	c, _, _ := newCatalog(t)
+	test := func(key string) TestResult {
+		return c.Test(ctx, AppInput{Kind: "fileflows", URL: srv.URL, APIKey: &key})
+	}
+	r := test("good")
+	got := map[string]string{}
+	for _, s := range r.Stats {
+		got[s.Label] = s.Value
+	}
+	if !r.OK || r.Version != "26.11.1.8831" || got["queue"] != "56" || got["processing"] != "1" || got["processed"] != "1234" ||
+		got["failed"] != "2" || got["saved"] != Size(200000000000) {
+		t.Fatalf("good token = %+v", r)
+	}
+	if r := test("wrong"); r.OK || !strings.Contains(r.Error, "refused the token") {
+		t.Fatalf("wrong token = %+v", r)
+	}
+	if r := test(""); !r.OK || len(r.Issues) != 1 || r.Issues[0].Level != "info" {
+		t.Fatalf("no token = %+v", r)
+	}
+
+	// The loop keeps its Source: the second round doesn't send the token again.
+	src := &Source{App: App{Name: "ff", Kind: "fileflows", URL: srv.URL}, Key: "wrong"}
+	f, err := NewFetcher([]*Source{src}, 5*time.Second, 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.close()
+	calls = 0
+	for range 2 {
+		f.phase1(ctx, src, &raw{r: map[string][]byte{}})
+	}
+	if calls != 1 {
+		t.Fatalf("a refused token was sent %d times", calls)
+	}
+	on = false
+	if r := test("good"); r.OK || !strings.Contains(r.Error, "is off") {
+		t.Fatalf("endpoint off = %+v", r)
+	}
+}

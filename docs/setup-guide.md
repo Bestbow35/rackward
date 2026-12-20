@@ -63,7 +63,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Caddy, Traefik (§11b) | — | ⚠️ written from their docs (synthetic fixtures) |
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
-| Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22) |
+| Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
@@ -1903,10 +1903,14 @@ Where the keys are:
 - **qBittorrent:** no key, if *Settings → Web UI → Bypass authentication for clients in whitelisted IP
   subnets* lists the Rackward host (keep that list narrow: one /32, or your management network; never
   `0.0.0.0/0`). Rackward doesn't log in.
-- **FlareSolverr / Byparr, FileFlows:** nothing. FileFlows: versions whose API answers without a login are read
-  in full (queue, processing, failed files). Newer FileFlows (26.11) keeps its API behind a FileFlows
-  subscription; then Rackward reads only its public web page and shows that it's up and its version, with a
-  note on the app. Its default port, 19200, is scanned, so it's suggested under *Found on your network*.
+- **FlareSolverr / Byparr:** nothing.
+- **FileFlows:** older versions, whose API answers without a login, need nothing and are read in full (queue,
+  processing, failed files). Newer ones (26.11) keep that API behind a subscription, but give their counts to
+  dashboards for free: turn on the **Fenrus Dashboard Endpoint** in FileFlows (off by default), copy its **Token**,
+  and enter it as the app's token (`api_key` in `config.yaml`). The address stays FileFlows' own, without
+  `/webhook/fenrus`. Without a token Rackward shows only that FileFlows is up and its version. FileFlows blocks an
+  address that keeps sending a wrong token, so Rackward waits 30 minutes before it tries a refused one again. Its
+  default port, 19200, is scanned, so it's suggested under *Found on your network*.
 
 Use each app's **own** address (not a port forward), and its IP rather than a name, so Rackward can place it
 on its guest. Tick *Don't verify the TLS certificate* for Plex on an IP address (its certificate is issued for
@@ -1927,11 +1931,23 @@ media:
     - { name: prowlarr, kind: prowlarr,     url: "http://10.0.3.16:9696", api_key: "${RACKWARD_PROWLARR_API_KEY}" }
     - { name: flaresolverr, kind: flaresolverr, url: "http://10.0.3.20:8191" }  # also Byparr
     - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }
-    - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200" }
+    - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200", api_key: "${RACKWARD_FILEFLOWS_TOKEN}" }  # token: newer versions
     - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
 ```
 
-**3. Check it:** the **Media** page shows each stage, the links between them and every followed request;
+**What is read** (GET only), besides each app's status and version:
+
+| App | What |
+|---|---|
+| Seerr | the latest requests and their state, which Sonarr / Radarr / Plex it uses; the title of a request neither Sonarr nor Radarr has yet (`/api/v1/movie/<id>`, `/api/v1/tv/<id>`) |
+| Sonarr, Radarr | the queue with the reason an entry waits, health warnings, download clients, indexers, root folders, disk space, and the titles the requests are about |
+| Prowlarr | indexers and which of them fail, the apps and proxies it's connected to |
+| qBittorrent | transfer speed, the torrents' state, progress, size and folder |
+| FileFlows | its queue and failed files, where its API answers without a login; else, with a token, how many files wait, are processed, are done and failed, and the space saved (`/webhook/fenrus`) |
+| Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
+
+**3. Check it:** the **Media** page draws the route with each app on it, and lists every followed request under what
+it's waiting for, with a link to the page where you deal with it (the links use the app's Home card address);
 `rackward media -config config.yaml -pipeline` prints the same.
 
 **How things are linked.** Never by names: Seerr → Sonarr/Radarr by the API key Seerr stores (so
@@ -1940,10 +1956,11 @@ and Prowlarr by address, Prowlarr → its apps and FlareSolverr/Byparr by addres
 FileFlows/Plex when the same file (path relative to each app's library) shows up in both.
 
 **Stages of a request:** waiting for approval → sending to Sonarr/Radarr → (not released yet) →
-searching → downloading → importing → processing (FileFlows) → adding to Plex → playable. A request
+searching → downloading → importing → processing (FileFlows) → adding to Plex → ready to watch. A request
 is **stuck** after `media.stuck_after` at a stage (searching 24 h, downloading 6 h, importing 1 h,
 processing 2 h, adding 1 h, sending 30 min), or at once on an explicit failure (FileFlows failed, an
-import blocked). If an app it waits on is **down**, it's *blocked*: held at its stage, and stuck
+import blocked). When Sonarr or Radarr says why a finished download isn't imported, or nobody is sending a download,
+the page shows it as *held up* right away; it counts as stuck after the same time. If an app it waits on is **down**, it's *blocked*: held at its stage, and stuck
 after `stuck_after.blocked` (15 min). Alert on `media_stage_down` and `media_request_stuck` (§12):
 a stopped stage gives one message, with every request stuck behind it folded in.
 

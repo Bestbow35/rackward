@@ -55,7 +55,7 @@ the page itself and need no widget.
 | [evcc](#evcc) | evcc |  | – | PV (kW) ✓, Grid (kW) ✓, Home (kW) ✓, Charging (kW) ✓ |
 | [RSS / Atom feed](#feed) |  |  | – | Latest ✓ |
 | [File Browser](#filebrowser) | filebrowser | session | – | Available ✓, Used ✓, Total ✓ |
-| [FileFlows](#fileflows) | fileflows | own sign-in | media fileflows | Queue ✓, Processing ✓, Processed ✓, Time ✓, Failed |
+| [FileFlows](#fileflows) | fileflows | header | media fileflows | Queue ✓, Processing ✓, Processed ✓, Failed, Saved |
 | [Firefly III](#firefly) | firefly | bearer | – | Net worth ✓, Budget ✓ |
 | [Flood](#flood) | flood | session | – | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
 | [FreshRSS](#freshrss) | freshrss | session | – | Unread ✓, Feeds ✓ |
@@ -794,16 +794,18 @@ the page itself and need no widget.
 
 <a id="fileflows"></a>Ported from Homepage's `src/widgets/fileflows/widget.js, component.jsx`.
 
-**You need:** FileFlows' address. No key: its status is open to anyone who can reach it.
+**You need:** FileFlows' address and, on newer versions, the token of its Fenrus Dashboard Endpoint (no license needed).
 
 1. Use FileFlows' web address (port 19200 by default).
-2. On a newer FileFlows pick API 2.
+2. On a newer FileFlows turn on the Fenrus Dashboard Endpoint (off by default) and enter its token here.
 
 **Read-only:** Rackward only reads the status with GET; it never starts, stops or changes a flow.
 
 **When it fails:**
 
-- HTTP 404 or a page that isn't JSON on API 1: newer versions keep /api behind a subscription; pick API 2.
+- HTTP 404 or a page that isn't JSON on API 1: newer versions keep /api behind a subscription; use the token instead.
+- The endpoint is off: turn on the Fenrus Dashboard Endpoint in FileFlows.
+- The token is refused: copy it again. FileFlows blocks an address that keeps sending a wrong one, so Rackward waits 30 minutes before it tries the same one again.
 
 ## Firefly III
 

@@ -92,7 +92,10 @@ type Faceplate struct {
 	Rule        string  `json:"rule,omitempty"`
 	Match       *Match  `json:"match"` // nil = the model isn't in the catalog
 	HeightU     float64 `json:"height_u"`
-	Groups      []Block `json:"groups"`
+	// Look is the front's finish and shape ("silver screen right"), "" when
+	// not known.
+	Look   string  `json:"look,omitempty"`
+	Groups []Block `json:"groups"`
 	// Extra are live physical ports with no place on the layout, drawn in an
 	// extra row so nothing is hidden.
 	Extra []string `json:"extra"`
@@ -191,6 +194,7 @@ type Resolver struct {
 	Local     *Hints
 	Rules     *Rules
 	Panels    Panels
+	Looks     Looks
 	Aliases   Aliases
 	Overrides OverrideStore
 	Online    Online // nil = online fetch off
@@ -241,7 +245,15 @@ func New(o Options) (*Resolver, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &Resolver{Catalog: cat, Embedded: LoadHints(faceplates.FS), Rules: rules, Panels: panels, Aliases: aliases,
+	lb, err := fs.ReadFile(faceplates.FS, "_looks.yaml")
+	if err != nil {
+		return nil, err
+	}
+	looks, err := ParseLooks(lb)
+	if err != nil {
+		return nil, err
+	}
+	r := &Resolver{Catalog: cat, Embedded: LoadHints(faceplates.FS), Rules: rules, Panels: panels, Looks: looks, Aliases: aliases,
 		Overrides: o.Overrides, Online: o.Online, Log: o.Log}
 	for _, e := range r.Embedded.Errors {
 		o.Log.Error("faceplates: built-in hint file skipped", "err", e)
@@ -418,6 +430,11 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 		return fp
 	}
 	fp.Layout = layout
+	slugOfType, maker := "", d.Vendor
+	if t != nil {
+		slugOfType, maker = t.Slug, t.Manufacturer
+	}
+	fp.Look = cmp.Or(layout.Look, r.Looks.find(slugOfType, maker, desktopSize(t)))
 	fp.HeightU = layout.HeightU
 	if fp.HeightU == 0 && t != nil {
 		fp.HeightU = t.UHeight

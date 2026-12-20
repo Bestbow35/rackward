@@ -3,6 +3,7 @@
 # 16 × 1 GbE in two rows, odd on top, two blocks of 8; ports 1-8 are PoE+.
 model: "USW-Lite-16-PoE"
 height_u: 1
+look: white desk center
 groups:
   - type: rj45
     count: 16

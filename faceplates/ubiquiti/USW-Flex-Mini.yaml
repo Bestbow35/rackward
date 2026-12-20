@@ -3,6 +3,7 @@
 # 5 × 1 GbE in one row, left → right; port 1 is the PoE input (printed "PoE IN").
 model: "USW-Flex-Mini"
 height_u: 0
+look: white desk center
 groups:
   - type: rj45
     count: 1

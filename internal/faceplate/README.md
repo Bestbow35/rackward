@@ -13,6 +13,8 @@ Answers "what does this device's front panel look like?" Reads only: catalog, hi
   catalog + `_rules.yaml` > catalog + generic > live ports + generic. A catalog layout that draws ports out of the
   device's order keeps each slot's `Index` at its place on the device. All but
   override/hint are `Approximate`.
+- Look (`looks.go`, decision 0084): the layout's `look` > the model's in `faceplates/_looks.yaml` > its maker's finish
+  there (`desk` when it has no rack height, or is under 2U with ten ports or fewer). It's only drawing: ports and names don't depend on it.
 - Placement: slot = running position across groups; `start` = printed number and `{n}`. Live ports are
   matched by the user's pins (`groups[].ports[].interface`, decision 0083) first, then by name (pattern,
   catalog name, alias), then `port_index == slot`; a pinned slot is never filled automatically. Leftovers →

@@ -8,6 +8,7 @@
 # in front (GigabitEthernet1/1/1) match too.
 model: "ICX6450-48P"
 height_u: 1
+look: graphite left
 groups:
   - type: console
     count: 2

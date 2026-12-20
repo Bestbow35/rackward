@@ -3,6 +3,7 @@
 # Ports 1-16: 1 GbE (1-8 PoE+, 9-16 PoE++); 17-24: 2.5 GbE PoE++; 25-26: SFP+.
 model: "USW-Pro-Max-24-PoE"
 height_u: 1
+look: silver screen right
 groups:
   - type: rj45
     count: 24

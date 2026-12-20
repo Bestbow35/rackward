@@ -4,7 +4,7 @@
 // port shows what it is and what is plugged into it.
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Block, PortDTO, Ports, Slot } from "./api";
-import { cage, describe, portState } from "./Faceplate";
+import { cage, describe, drawsPoE, ledOffset, portState } from "./Faceplate";
 import { formatSpeed } from "./edges";
 import { speedColor } from "./cables";
 import { href } from "./route";
@@ -110,8 +110,9 @@ export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: stri
                   >
                     <small>{label}</small>
                     <i
-                      className={`pt ${sfp ? "sfp" : "rj"} ${bottom ? "flip" : ""} st-${st} ${speed >= 10000 ? "fast" : ""} ${p?.oper_up ? "plugged" : ""}`}
+                      className={`pt ${sfp ? "sfp" : "rj"} ${bottom ? "flip" : ""} st-${st} ${speed >= 10000 ? "fast" : ""} ${p?.oper_up ? "plugged" : ""} ${drawsPoE(p) ? "poe" : ""}`}
                       style={{
+                        ...ledOffset(s.interface ?? s.slot),
                         ["--ptw" as string]: `${Math.round(cell * (sfp ? 1.3 : 1))}px`,
                         ["--pt" as string]: `${Math.round(cell * 0.78)}px`,
                         ...(p?.oper_up ? { ["--cc" as string]: speedColor(speed) } : {}),
@@ -119,6 +120,7 @@ export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: stri
                     >
                       <b className="lk" />
                       {!sfp && <b className="ac" />}
+                      {!sfp && drawsPoE(p) && <b className="pw" />}
                       {p?.oper_up && <u />}
                     </i>
                   </button>

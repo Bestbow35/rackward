@@ -19,6 +19,9 @@ func ExportYAML(l *Layout, vendor, from string) []byte {
 	b.WriteString("# front photo of the device and say which one in a comment here.\n")
 	fmt.Fprintf(&b, "model: %s\n", q(l.Model))
 	fmt.Fprintf(&b, "height_u: %s\n", strconv.FormatFloat(l.HeightU, 'f', -1, 64))
+	if l.Look != "" {
+		fmt.Fprintf(&b, "look: %s\n", q(l.Look))
+	}
 	b.WriteString("groups:\n")
 	for _, g := range l.Groups {
 		fmt.Fprintf(&b, "  - type: %s\n", g.Type)

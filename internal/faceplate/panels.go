@@ -22,6 +22,7 @@ import (
 //	m   the management ports here (else they go at the right end)
 //	K   a console socket
 //	/   the next block starts a new line
+//	g8  leave 8 port widths empty before the next block (1 to 24)
 //
 // A block takes the model's next ports of its kind, in the catalog's order: all
 // that are left without a count, one or count from the first-th with @first.
@@ -29,6 +30,9 @@ import (
 type Panels map[string]string
 
 var panelBlock = regexp.MustCompile(`^([cspxq])(\d*)(?:@(\d+))?(?::([1-8])([ose]?)(\d*))?$`)
+
+// panelGap is a token that leaves empty port widths before the next block.
+var panelGap = regexp.MustCompile(`^g([1-9]|1\d|2[0-4])$`)
 
 var panelKinds = map[string]string{"c": "rj45", "s": "sfp", "p": "sfp+", "x": "sfp28", "q": "qsfp"}
 
@@ -51,7 +55,7 @@ func ParsePanels(b []byte) (Panels, error) {
 			return nil, fmt.Errorf("%s: panel and models are required", at)
 		}
 		for _, w := range strings.Fields(p.Panel) {
-			if w != "m" && w != "K" && w != "/" && !panelBlock.MatchString(w) {
+			if w != "m" && w != "K" && w != "/" && !panelBlock.MatchString(w) && !panelGap.MatchString(w) {
 				return nil, fmt.Errorf("%s: %q is not a block", at, w)
 			}
 		}
@@ -165,6 +169,16 @@ func printed(ports []catalog.Port, at []int) int {
 	return first
 }
 
+// named is the label of a one-port block whose port is called by a word rather
+// than a number ("ha", "dmz", "wan"): the front prints that word.
+func named(ports []catalog.Port, at []int) string {
+	name := ports[at[0]].Name
+	if _, _, ok := numbered(name); ok || len(at) != 1 || len(name) > 5 {
+		return ""
+	}
+	return strings.ToUpper(name)
+}
+
 // panelLayout lays out a device type's ports as its panel says. Ports the panel
 // doesn't mention follow it in the generic layout, so nothing is hidden. The
 // error names blocks that found no ports; the layout is usable all the same.
@@ -178,9 +192,10 @@ func panelLayout(t *catalog.DeviceType, panel string) (*Layout, []catalog.Port, 
 	}
 	var blocks []drawn
 	var errs []error
-	mgmtDrawn, newLine := false, false
+	mgmtDrawn, newLine, gap := false, false, 0
 	add := func(b drawn) {
 		b.g.Break, newLine = newLine, false
+		b.g.Gap, gap = gap, 0
 		blocks = append(blocks, b)
 	}
 	for _, w := range strings.Fields(panel) {
@@ -189,13 +204,17 @@ func panelLayout(t *catalog.DeviceType, panel string) (*Layout, []catalog.Port, 
 			newLine = true
 			continue
 		case "K":
-			add(drawn{g: Group{Type: Console, Count: 1}})
+			add(drawn{g: Group{Type: Console, Count: 1, Label: "Con"}})
 			continue
 		case "m":
 			if len(mgmt) > 0 && !mgmtDrawn {
 				add(mgmtBlock(len(rest), len(mgmt)))
 				mgmtDrawn = true
 			}
+			continue
+		}
+		if g := panelGap.FindStringSubmatch(w); g != nil {
+			gap, _ = strconv.Atoi(g[1])
 			continue
 		}
 		x := panelBlock.FindStringSubmatch(w)
@@ -223,6 +242,7 @@ func panelLayout(t *catalog.DeviceType, panel string) (*Layout, []catalog.Port, 
 		g.Rows, _ = strconv.Atoi(x[4])
 		g.Cluster, _ = strconv.Atoi(x[6])
 		g.Start = printed(rest, at)
+		g.Label = named(rest, at)
 		add(drawn{g, at})
 	}
 	var left []int

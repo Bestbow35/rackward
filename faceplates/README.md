@@ -58,10 +58,25 @@ panels:
 A block is `[cspxq][count][@first][:rows[order][cluster]]`: the kind (`c` RJ45, `s` SFP, `p` SFP+, `x` SFP28,
 `q` QSFP); how many of the model's next ports of that kind (none = all that are left); `@first` to start at the
 first-th of that kind (one port unless a count says more); rows; order (`o` odd on top, `e` even on top, `s`
-sequential); ports per block. `m` puts the management ports there, `K` draws a console socket and `/` starts a new
-line. A block is numbered as its ports are named when the names count up (`sfp-sfpplus1…12`, `ethernet1/13…20`),
+sequential); ports per block. `m` puts the management ports there, `K` draws a console socket, `/` starts a new
+line and `g8` leaves eight port widths empty before the next block (1 to 24). A block is numbered as its ports are named when the names count up (`sfp-sfpplus1…12`, `ethernet1/13…20`),
 else by their place in the catalog's list; names counting from 0 use the place. Ports the panel doesn't mention are
 added after it, so none is hidden. A test checks that every listed model exists and every block finds its ports.
+
+### `_looks.yaml`: how the front looks
+
+A finish colour (`black`, `graphite`, `steel`, `blue`, `teal`, `green`, `red`, `purple`, `beige`, `grey`, `silver`,
+`white`), then any of `desk` (a desktop box, not a rack unit), `screen` (a display at the left), `center` or `right`
+(where the ports sit). `vendors:` is the maker's usual finish for models that aren't listed (decision 0084). A hint
+file can say it itself with `look: silver screen right`.
+
+```yaml
+vendors:
+  "Ubiquiti": silver
+looks:
+  - look: "white desk center"
+    models: [some-catalog-slug]
+```
 
 ## Sources
 - NetBox `devicetype-library` (CC0, public): exact port **names, types, PoE, U height** per model.

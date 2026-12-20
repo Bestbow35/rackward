@@ -45,6 +45,10 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   and host. `WidgetTransport` answers their requests in process, through the real read-only guard and adapters; a
   stopped guest refuses, so its card goes stale. The answers are the synthetic fixtures of `testdata/widgets`
   (`TestDemoWidgetAnswers` keeps them equal). No network.
+- Media stack (decision 0087, `media.go`): Seerr, Sonarr, Radarr, Prowlarr, FlareSolverr, qBittorrent, FileFlows and
+  Plex answer in process through `MediaTransport`, read by the real fetcher. Requests stand still at every stage the
+  Media page explains (to approve, nothing found, stalled, import blocked, not released yet, ready), and others move on
+  every 15 minutes; the libraries differ in a few titles. All titles are made up. `TestDemoMedia`. No network.
 - Home's layout (M36, `homelayout.go`): `SeedHomeLayout` gives a fresh demo Home an info strip (a greeting, the clock,
   this host's resources, a web search), a *Docs* bookmark group of public documentation links, and two tabs (*Lab*,
   *Media*). It does nothing once Home has an info strip, bookmarks or page settings. The `uptime-kuma` container

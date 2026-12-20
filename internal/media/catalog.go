@@ -38,13 +38,15 @@ type CatalogStore interface {
 // 0014). The media loop asks it for Sources every round, so changes apply
 // without a restart.
 type Catalog struct {
-	Config   []config.MediaApp
-	Store    CatalogStore
-	Box      *secret.Box // nil: UI-added apps can't be stored
-	Timeout  time.Duration
-	Log      *slog.Logger
-	Changed  func() // an app was added, edited or removed (the loop reads again)
-	ProbeGap time.Duration
+	Config  []config.MediaApp
+	Store   CatalogStore
+	Box     *secret.Box // nil: UI-added apps can't be stored
+	Timeout time.Duration
+	Log     *slog.Logger
+	Changed func() // an app was added, edited or removed (the loop reads again)
+	// Transport, when set, replaces the network for every request: reads, tests and suggestions (the demo).
+	Transport http.RoundTripper
+	ProbeGap  time.Duration
 
 	mu      sync.Mutex
 	clients map[string]*Source // fingerprint → source with its client
@@ -216,7 +218,10 @@ func (c *Catalog) Refresh() {
 }
 
 // prepare builds an app's client.
-func (c *Catalog) prepare(s *Source) error { return s.build(c.Timeout, c.log()) }
+func (c *Catalog) prepare(s *Source) error {
+	s.transport = c.Transport
+	return s.build(c.Timeout, c.log())
+}
 
 func (s *Source) close() {
 	for _, c := range []*http.Client{s.client, s.slow} {
@@ -383,7 +388,7 @@ func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
 	if err := c.check(AppInput{Name: "test", Kind: in.Kind, URL: in.URL, Insecure: in.Insecure}, key); err != nil {
 		return TestResult{Error: err.Error()}
 	}
-	src := &Source{App: App{Name: "test", Kind: in.Kind, URL: in.URL}, Key: key, Insecure: in.Insecure}
+	src := &Source{App: App{Name: "test", Kind: in.Kind, URL: in.URL}, Key: key, Insecure: in.Insecure, transport: c.Transport}
 	f, err := NewFetcher([]*Source{src}, min(c.Timeout, 15*time.Second), 1, c.log())
 	if err != nil {
 		return TestResult{Error: err.Error()}
@@ -400,6 +405,12 @@ func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
 	}
 	a := snap.Apps[0]
 	res := TestResult{OK: a.Up, Version: a.Version, Error: a.Error, Issues: a.Issues, Stats: a.Stats}
+	if a.Up && in.Kind == "fileflows" && key != "" && len(a.Stats) == 0 { // up, but the token reads nothing
+		res.OK = false
+		if len(a.Issues) > 0 {
+			res.Error = a.Issues[0].Message
+		}
+	}
 	if a.Up && (in.Kind == "sonarr" || in.Kind == "radarr" || in.Kind == "prowlarr") {
 		if m := arrAppName.FindSubmatch(w.r["test/system/status.json"]); m != nil && !strings.EqualFold(string(m[1]), in.Kind) {
 			res.OK, res.Error = false, fmt.Sprintf("this is %s, not %s: choose that kind", m[1], in.Kind)
@@ -545,6 +556,9 @@ func (c *Catalog) Suggest(ctx context.Context) ([]Suggestion, error) {
 		Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // reading public status pages only, no key sent
 			Proxy: nil, DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if c.Transport != nil {
+		client.Transport = c.Transport
+	}
 	var mu sync.Mutex
 	var out []Suggestion
 	sem := make(chan struct{}, 8)

@@ -5,6 +5,7 @@
 # NetBox files this model as UniFi-Dream-Machine-Pro-Special-Edition (part_number UDM-SE).
 model: "UDM-SE"
 height_u: 1
+look: silver screen right
 groups:
   - type: rj45
     count: 8

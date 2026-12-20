@@ -26,6 +26,9 @@ type Layout struct {
 	Model   string  `yaml:"model" json:"model"`
 	HeightU float64 `yaml:"height_u" json:"height_u"`
 	Groups  []Group `yaml:"groups" json:"groups"`
+	// Look is how the front looks ("white desk center"); "" = the built-in one
+	// for the model (decision 0083).
+	Look string `yaml:"look,omitempty" json:"look,omitempty"`
 
 	vendor string // hint files: the directory name
 	file   string
@@ -111,6 +114,9 @@ func (l *Layout) Validate() error {
 	}
 	if l.HeightU < 0 || l.HeightU > 50 {
 		return errors.New("height_u: must be 0–50")
+	}
+	if err := checkLook(l.Look); err != nil {
+		return err
 	}
 	total := 0
 	pinned := map[string]string{}

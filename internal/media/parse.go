@@ -1,6 +1,7 @@
 package media
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -155,6 +156,9 @@ func healthIssues(st *AppState, h arrHealth) {
 	}
 }
 
+// titleFile is the recording of a request's title, as Seerr names it.
+func (r Request) titleFile() string { return fmt.Sprintf("%s/%d.json", r.Type, r.TmdbID) }
+
 func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
 	if err := decode(f, "status.json", &seerrStatus{}, func(v *seerrStatus) { st.Version = v.Version }); err != nil {
 		return err
@@ -188,7 +192,7 @@ func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
 		pending := 0
 		for _, x := range v.Results {
 			r := Request{App: st.Name, ID: x.ID, Type: x.Type, Status: x.Status, Created: x.CreatedAt, Updated: x.UpdatedAt,
-				Is4K: x.Is4k, MediaState: x.Media.Status}
+				Is4K: x.Is4k, MediaState: x.Media.Status, TmdbID: x.Media.TmdbID}
 			srv, ext, rk := x.Media.ServiceID, x.Media.ExternalServiceID, x.Media.RatingKey
 			if x.Is4k {
 				srv, ext, rk, r.MediaState = x.Media.ServiceID4k, x.Media.ExternalServiceID4k, x.Media.RatingKey4k, x.Media.Status4k
@@ -208,6 +212,12 @@ func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
 			if x.Status == 1 {
 				pending++
 			}
+			_ = decode(f, r.titleFile(), &seerrTitle{}, func(v *seerrTitle) {
+				r.Title = cmp.Or(v.Title, v.Name)
+				if y, _, ok := strings.Cut(cmp.Or(v.ReleaseDate, v.FirstAirDate), "-"); ok {
+					r.Year, _ = strconv.Atoi(y)
+				}
+			})
 			s.Requests = append(s.Requests, r)
 		}
 		st.Stats = append(st.Stats, Stat{Label: "requests", Value: strconv.Itoa(v.PageInfo.Results)})
@@ -269,9 +279,24 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 			if id == 0 {
 				id = x.SeriesID
 			}
-			s.Queue[st.Name] = append(s.Queue[st.Name], QueueItem{ItemID: id, DownloadID: strings.ToLower(x.DownloadID),
+			q := QueueItem{ItemID: id, DownloadID: strings.ToLower(x.DownloadID),
 				Status: x.Status, State: x.TrackedDownloadState, TrackState: x.TrackedDownloadStatus, Size: x.Size,
-				Left: x.Sizeleft, Added: x.Added, Message: x.ErrorMessage})
+				Left: x.Sizeleft, Added: x.Added, Message: x.ErrorMessage, ID: x.ID, Release: x.Title}
+			for _, m := range x.StatusMessages { // the first reason says it; the rest are per file
+				for _, text := range m.Messages {
+					q.Message = cmp.Or(q.Message, strings.TrimSpace(text))
+				}
+			}
+			switch {
+			case x.Movie != nil:
+				q.Title, q.Year, q.Slug = x.Movie.Title, x.Movie.Year, x.Movie.TitleSlug
+			case x.Series != nil:
+				q.Title, q.Year, q.Slug = x.Series.Title, x.Series.Year, x.Series.TitleSlug
+			}
+			if x.Episode != nil {
+				q.Season, q.Episode = x.Episode.SeasonNumber, x.Episode.EpisodeNumber
+			}
+			s.Queue[st.Name] = append(s.Queue[st.Name], q)
 			if x.TrackedDownloadStatus == "warning" || x.TrackedDownloadStatus == "error" {
 				warn++
 			}
@@ -323,7 +348,7 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 				return fmt.Errorf("%s: %w", name, err)
 			}
 			it := ArrItem{ID: v.ID, Title: v.Title, Year: v.Year, HasFile: v.HasFile, Available: v.IsAvailable,
-				Root: strings.TrimSuffix(v.RootFolderPath, "/"), Added: v.Added}
+				Root: strings.TrimSuffix(v.RootFolderPath, "/"), Added: v.Added, Slug: v.TitleSlug}
 			it.Folder = relTo(v.Path, it.Root)
 			if v.MovieFile != nil && v.MovieFile.RelativePath != "" {
 				it.File = path.Join(it.Folder, v.MovieFile.RelativePath)
@@ -335,7 +360,7 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 				return fmt.Errorf("%s: %w", name, err)
 			}
 			it := ArrItem{ID: v.ID, Title: v.Title, Year: v.Year, Root: strings.TrimSuffix(v.RootFolderPath, "/"),
-				Files: v.Statistics.EpisodeFileCount, Wanted: v.Statistics.EpisodeCount, Added: v.Added}
+				Files: v.Statistics.EpisodeFileCount, Wanted: v.Statistics.EpisodeCount, Added: v.Added, Slug: v.TitleSlug}
 			it.Folder = relTo(v.Path, it.Root)
 			it.HasFile = it.Wanted > 0 && it.Files >= it.Wanted
 			it.Available = it.Wanted > 0
@@ -455,7 +480,7 @@ func (s *Snapshot) parseQbit(st *AppState, f map[string][]byte) error {
 		}
 		for _, x := range v {
 			s.Torrents[strings.ToLower(x.Hash)] = Torrent{App: st.Name, Hash: strings.ToLower(x.Hash), State: x.State,
-				Progress: x.Progress, Speed: x.Dlspeed, ETA: x.Eta}
+				Progress: x.Progress, Speed: x.Dlspeed, ETA: x.Eta, Path: x.ContentPath}
 		}
 	}
 	return nil
@@ -466,11 +491,7 @@ const fileflowsStuck = 6 * time.Hour
 
 func (s *Snapshot) parseFileFlows(st *AppState, f map[string][]byte) error {
 	if _, ok := f["web.json"]; ok {
-		return decode(f, "web.json", &ffWeb{}, func(v *ffWeb) {
-			st.Version = v.Version
-			st.Issues = append(st.Issues, Issue{Level: "info", Source: "FileFlows",
-				Message: "only its web page answers: FileFlows keeps its API behind a subscription, so Rackward shows that it's up and its version, not its queue or failed files"})
-		})
+		return parseFileFlowsNoAPI(st, f)
 	}
 	if err := decode(f, "status.json", &ffStatus{}, func(v *ffStatus) {
 		st.Stats = append(st.Stats, Stat{Label: "queue", Value: strconv.Itoa(v.Queue)},
@@ -517,6 +538,56 @@ func (s *Snapshot) parseFileFlows(st *AppState, f map[string][]byte) error {
 		}
 	}
 	return nil
+}
+
+// parseFileFlowsNoAPI: a FileFlows without its API: its counts from the Fenrus
+// dashboard endpoint (decision 0088), or why there are none.
+func parseFileFlowsNoAPI(st *AppState, f map[string][]byte) error {
+	if err := decode(f, "web.json", &ffWeb{}, func(v *ffWeb) {
+		st.Version = v.Version
+		level, msg := "warning", ""
+		switch v.Fenrus {
+		case ffOK:
+			return
+		case "":
+			level = "info"
+			msg = "only its web page answers: its API needs a subscription. To see its queue and failed files, turn on the Fenrus Dashboard Endpoint in FileFlows (free) and enter its token in Rackward's media setup"
+		case ffOff:
+			msg = "its Fenrus Dashboard Endpoint is off: turn it on in FileFlows, or its queue and failed files can't be read"
+		case ffRefused:
+			msg = "it refused the token of its Fenrus Dashboard Endpoint: copy the token again from FileFlows. Rackward waits 30 minutes between tries with the same token, because FileFlows blocks an address that keeps sending a wrong one"
+		default:
+			msg = "its Fenrus Dashboard Endpoint couldn't be read: " + v.Fenrus
+		}
+		st.Issues = append(st.Issues, Issue{Level: level, Source: "FileFlows", Message: msg})
+	}); err != nil {
+		return err
+	}
+	return decode(f, "fenrus.json", &ffFenrus{}, func(v *ffFenrus) {
+		if v.Processed == nil {
+			st.Issues = append(st.Issues, Issue{Level: "warning", Source: "FileFlows",
+				Message: "its Fenrus Dashboard Endpoint gave an answer Rackward doesn't know"})
+			return
+		}
+		st.Stats = append(st.Stats, Stat{Label: "queue", Value: strconv.Itoa(v.Unprocessed)},
+			Stat{Label: "processing", Value: strconv.Itoa(v.Processing)},
+			Stat{Label: "processed", Value: strconv.Itoa(*v.Processed)})
+		if v.OutOfSchedule > 0 {
+			st.Stats = append(st.Stats, Stat{Label: "out of schedule", Value: strconv.Itoa(v.OutOfSchedule)})
+		}
+		if v.Failed > 0 {
+			st.Stats = append(st.Stats, Stat{Label: "failed", Value: strconv.Itoa(v.Failed), Bad: true})
+			st.Issues = append(st.Issues, Issue{Level: "warning", Source: "FileFlows",
+				Message: fmt.Sprintf("%d files failed processing", v.Failed)})
+		}
+		var saved int64
+		for _, l := range v.Libraries {
+			saved += l.OriginalSize - l.FinalSize
+		}
+		if saved > 0 {
+			st.Stats = append(st.Stats, Stat{Label: "saved", Value: Size(saved)})
+		}
+	})
 }
 
 func (s *Snapshot) parsePlex(st *AppState, f map[string][]byte) error {

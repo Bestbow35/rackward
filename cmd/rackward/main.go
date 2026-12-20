@@ -362,6 +362,9 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	if err != nil {
 		return err
 	}
+	if lab != nil {
+		catalog.Transport = lab.MediaTransport()
+	}
 	mediaLoop := newMediaLoop(cfg, catalog, st, log)
 	mediaLoop.Publish = sched.Publish
 	mediaLoop.Done = func(m *store.MediaState) { broker.PublishMedia(m); alerts.ChecksDone() }

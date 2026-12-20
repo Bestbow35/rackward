@@ -21,13 +21,19 @@
     "key": "time",
     "label": "Time",
     "format": "text",
-    "value": "0:42"
+    "value": null,
+    "absent": true
   },
   {
     "key": "failed",
     "label": "Failed",
     "format": "number",
-    "value": null,
-    "error": "not given by this API version"
+    "value": 2
+  },
+  {
+    "key": "saved",
+    "label": "Saved",
+    "format": "bytes",
+    "value": 230000000000
   }
 ]

@@ -153,19 +153,26 @@ type MediaStep struct {
 
 // MediaRequest is a request followed through the pipeline.
 type MediaRequest struct {
-	App         string // the Seerr app
-	ID          int
-	Type        string // movie | tv
-	Title       string
-	Year        int
-	Stage       string
-	StageApp    string
-	Since       time.Time // in this stage since
-	Stuck       bool
-	Blocked     string // the down app holding it up
-	Reason      string
-	Progress    float64 // 0..1 while downloading, -1 otherwise
-	Detail      string
+	App          string // the Seerr app
+	ID           int
+	Type         string // movie | tv
+	Title        string
+	Year         int
+	Stage        string
+	StageApp     string
+	Since        time.Time // in this stage since
+	Stuck        bool
+	Blocked      string // the down app holding it up
+	Reason       string
+	Progress     float64 // 0..1 while downloading, -1 otherwise
+	Detail       string
+	Path         string // where its file is in the library, once the app has it (decision 0086)
+	DownloadPath string // where the download client has it while it downloads or waits to be moved
+	// Manager is the Sonarr / Radarr app that handles it and ManagerPath its page there (decision 0087).
+	Manager     string
+	ManagerPath string
+	// Held: the app says something holds it up, whether or not it has lasted long enough to be stuck.
+	Held        bool
 	RequestedAt time.Time
 	AvailableAt time.Time
 	Steps       []MediaStep
@@ -234,17 +241,17 @@ func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 		return nil, err
 	}
 	err = s.each(ctx, "media requests", `SELECT app, id, type, title, year, stage, stage_app, since, stuck, blocked, reason,
-		progress, detail, requested_at, available_at, steps, updated_at FROM media_request ORDER BY requested_at DESC, id DESC`,
+		progress, detail, path, download_path, manager, manager_path, held, requested_at, available_at, steps, updated_at FROM media_request ORDER BY requested_at DESC, id DESC`,
 		func(rows *sql.Rows) error {
 			var r MediaRequest
 			var since, req, avail, steps, upd string
-			var stuck int
+			var stuck, held int
 			if err := rows.Scan(&r.App, &r.ID, &r.Type, &r.Title, &r.Year, &r.Stage, &r.StageApp, &since, &stuck, &r.Blocked,
-				&r.Reason, &r.Progress, &r.Detail, &req, &avail, &steps, &upd); err != nil {
+				&r.Reason, &r.Progress, &r.Detail, &r.Path, &r.DownloadPath, &r.Manager, &r.ManagerPath, &held, &req, &avail, &steps, &upd); err != nil {
 				return err
 			}
 			r.Since, r.RequestedAt, r.AvailableAt, r.UpdatedAt = parseOptTS(since), parseOptTS(req), parseOptTS(avail), parseOptTS(upd)
-			r.Stuck = stuck == 1
+			r.Stuck, r.Held = stuck == 1, held == 1
 			_ = json.Unmarshal([]byte(steps), &r.Steps)
 			st.Requests = append(st.Requests, r)
 			return nil
@@ -306,10 +313,10 @@ func (s *Store) SaveMedia(ctx context.Context, st *MediaState, events []model.Ev
 	}
 	for _, r := range st.Requests {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO media_request (app, id, type, title, year, stage, stage_app, since, stuck,
-			blocked, reason, progress, detail, requested_at, available_at, steps, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			blocked, reason, progress, detail, path, download_path, manager, manager_path, held, requested_at, available_at, steps, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.App, r.ID, r.Type, r.Title, r.Year, r.Stage, r.StageApp, optTS(r.Since), b2i(r.Stuck), r.Blocked, r.Reason,
-			r.Progress, r.Detail, optTS(r.RequestedAt), optTS(r.AvailableAt), js(nonNilSlice(r.Steps)), optTS(r.UpdatedAt)); err != nil {
+			r.Progress, r.Detail, r.Path, r.DownloadPath, r.Manager, r.ManagerPath, b2i(r.Held), optTS(r.RequestedAt), optTS(r.AvailableAt), js(nonNilSlice(r.Steps)), optTS(r.UpdatedAt)); err != nil {
 			return nil, fmt.Errorf("store: media request %s: %w", r.Key(), err)
 		}
 	}

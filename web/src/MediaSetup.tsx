@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, HttpError, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
 import { Icon } from "./Icons";
+import { appName } from "./mediaNames";
 import { href } from "./route";
 
 // Each app's setup steps (decision 0027): where its key is and what Rackward reads.
@@ -14,21 +15,21 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     label: "Seerr / Overseerr / Jellyseerr",
     key: "Settings → General → API Key",
     port: "5055",
-    steps: ["Open Seerr → Settings → General.", "Copy the API Key at the top.", "Rackward reads requests and their state, and who asked."],
+    steps: ["Open Seerr → Settings → General.", "Copy the API Key at the top.", "Rackward reads the requests, their state and their titles."],
   },
   {
     kind: "sonarr",
     label: "Sonarr",
     key: "Settings → General → Security → API Key",
     port: "8989",
-    steps: ["Open Sonarr → Settings → General (Show Advanced isn't needed).", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and the list of series (how many, their episodes and size)."],
+    steps: ["Open Sonarr → Settings → General (Show Advanced isn't needed).", "Under Security, copy the API Key.", "Rackward reads the queue and why something in it waits, health warnings, and the list of series (how many, their episodes and size)."],
   },
   {
     kind: "radarr",
     label: "Radarr",
     key: "Settings → General → Security → API Key",
     port: "7878",
-    steps: ["Open Radarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue, health warnings and the list of movies (how many, downloaded or missing, and size)."],
+    steps: ["Open Radarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue and why something in it waits, health warnings, and the list of movies (how many, downloaded or missing, and size)."],
   },
   {
     kind: "prowlarr",
@@ -58,9 +59,13 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
   {
     kind: "fileflows",
     label: "FileFlows",
-    key: "No key needed.",
+    key: "The token of FileFlows' Fenrus Dashboard Endpoint. Leave it empty on an older version whose API answers without one.",
     port: "19200",
-    steps: ["Nothing to set up: Rackward reads its processing queue from the web page's API."],
+    steps: [
+      "In FileFlows' settings, turn on the Fenrus Dashboard Endpoint. It's off by default and needs no license.",
+      "Copy its Token. The address above stays FileFlows' own, without /webhook/fenrus.",
+      "Rackward reads how many files wait, are being processed, are done and failed, and the space saved. FileFlows doesn't say which files.",
+    ],
   },
   {
     kind: "plex",
@@ -74,6 +79,9 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     ],
   },
 ];
+
+// Kinds whose key can be left out.
+const optionalKey = (kind: string) => kind === "fileflows";
 
 const kindLabel = (k: string) => KINDS.find((x) => x.kind === k)?.label ?? k;
 
@@ -319,7 +327,7 @@ function AppRow({
     }
   };
   const remove = async () => {
-    if (!window.confirm(`Remove ${a.name}? Its key is deleted; Rackward stops reading it.`)) return;
+    if (!window.confirm(`Remove ${appName(a.name, a.kind)}? Its key is deleted; Rackward stops reading it.`)) return;
     try {
       await api.removeMediaApp(a.name);
       onChanged();
@@ -330,7 +338,8 @@ function AppRow({
   return (
     <tr>
       <td>
-        <strong>{a.name}</strong> <span className="badge">{kindLabel(a.kind)}</span>
+        <strong>{appName(a.name, a.kind)}</strong>
+        {appName(a.name, a.kind) === a.name && a.name.toLowerCase() !== a.kind && <span className="badge">{kindLabel(a.kind)}</span>}
         {a.from === "config" && <span className="badge">config.yaml</span>}
         {!a.enabled && <span className="badge badge-warn">off</span>}
       </td>
@@ -338,10 +347,10 @@ function AppRow({
       <td className="small">
         {a.key_error ? (
           <span className="bad">{a.key_error}</span>
-        ) : !a.needs_key ? (
-          <span className="muted">not needed</span>
         ) : a.key_set ? (
           "set ✓"
+        ) : !a.needs_key ? (
+          <span className="muted">{optionalKey(a.kind) ? "no token" : "not needed"}</span>
         ) : (
           <span className="bad">missing</span>
         )}
@@ -376,7 +385,7 @@ function AppForm({
   const [err, setErr] = useState("");
   useEffect(() => (setD(draft), setTest(null), setErr("")), [draft]);
   const k = KINDS.find((x) => x.kind === d.kind);
-  const needsKey = d.kind !== "qbittorrent" && d.kind !== "flaresolverr" && d.kind !== "fileflows";
+  const needsKey = d.kind !== "qbittorrent" && d.kind !== "flaresolverr" && !optionalKey(d.kind);
   const editing = d.editing !== undefined;
 
   const input = (): MediaAppInput => {
@@ -412,7 +421,7 @@ function AppForm({
 
   return (
     <form className="card ms-form" onSubmit={save}>
-      <h4>{editing ? `Edit ${d.editing}` : "Add a media app"}</h4>
+      <h4>{editing ? `Edit ${appName(d.editing!, d.kind)}` : "Add a media app"}</h4>
       <div className="ms-grid">
         <label>
           Kind
@@ -446,16 +455,16 @@ function AppForm({
             The app's own address (its IP, not a port forward), so Rackward can place it on its guest.
           </span>
         </label>
-        {needsKey && (
+        {(needsKey || optionalKey(d.kind)) && (
           <label className="ms-wide">
-            {d.kind === "plex" ? "Plex token" : "API key"}
+            {d.kind === "plex" ? "Plex token" : d.kind === "fileflows" ? "Token (newer versions)" : "API key"}
             <input
               type="password"
               autoComplete="off"
               value={d.key}
               placeholder={editing ? "leave empty to keep the current one" : ""}
               onChange={(e) => setD({ ...d, key: e.target.value })}
-              required={!editing}
+              required={!editing && needsKey}
             />
             <span className="muted small">{k?.key}</span>
           </label>
@@ -481,7 +490,7 @@ function AppForm({
         <p className={test.ok ? "ok" : "bad"} role="status">
           {test.ok ? `Connected${test.version ? `: version ${test.version}` : ""}.` : `Didn't work: ${test.error}`}
           {test.ok && test.issues && test.issues.filter((i) => i.level === "error").length > 0 && (
-            <span className="muted"> It reports problems of its own; they'll show on its stage.</span>
+            <span className="muted"> It reports problems of its own; they'll show in its details.</span>
           )}
         </p>
       )}

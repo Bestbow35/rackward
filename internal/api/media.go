@@ -60,20 +60,29 @@ type MediaEdgeDTO struct {
 
 // MediaRequestDTO is one request and where it is.
 type MediaRequestDTO struct {
-	Key         string            `json:"key"`
-	App         string            `json:"app"`
-	ID          int               `json:"id"`
-	Type        string            `json:"type"`
-	Title       string            `json:"title"`
-	Year        int               `json:"year,omitempty"`
-	Stage       string            `json:"stage"`
-	StageApp    string            `json:"stage_app,omitempty"`
-	Since       *time.Time        `json:"since,omitempty"`
-	Stuck       bool              `json:"stuck,omitempty"`
-	Blocked     string            `json:"blocked,omitempty"`
-	Reason      string            `json:"reason,omitempty"`
-	Progress    *float64          `json:"progress,omitempty"`
-	Detail      string            `json:"detail,omitempty"`
+	Key          string     `json:"key"`
+	App          string     `json:"app"`
+	ID           int        `json:"id"`
+	Type         string     `json:"type"`
+	Title        string     `json:"title"`
+	Year         int        `json:"year,omitempty"`
+	Stage        string     `json:"stage"`
+	StageApp     string     `json:"stage_app,omitempty"`
+	Since        *time.Time `json:"since,omitempty"`
+	Stuck        bool       `json:"stuck,omitempty"`
+	Blocked      string     `json:"blocked,omitempty"`
+	Reason       string     `json:"reason,omitempty"`
+	Progress     *float64   `json:"progress,omitempty"`
+	Detail       string     `json:"detail,omitempty"`
+	Path         string     `json:"path,omitempty"`          // where its file is in the library (decision 0086)
+	DownloadPath string     `json:"download_path,omitempty"` // where the download client has it
+	// Manager: the Sonarr / Radarr app that handles it, and its page there (decision 0087).
+	Manager     string `json:"manager,omitempty"`
+	ManagerPath string `json:"manager_path,omitempty"`
+	// Held: the app says something holds it up (Detail), though not for long enough to be stuck.
+	Held bool `json:"held,omitempty"`
+	// Monitored: no request behind it, the Sonarr / Radarr app found it itself and App is that app.
+	Monitored   bool              `json:"monitored,omitempty"`
 	RequestedAt *time.Time        `json:"requested_at,omitempty"`
 	AvailableAt *time.Time        `json:"available_at,omitempty"`
 	Steps       []store.MediaStep `json:"steps"`
@@ -131,10 +140,15 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 	for _, x := range st.Requests {
 		d := MediaRequestDTO{Key: x.Key(), App: x.App, ID: x.ID, Type: x.Type, Title: x.Title, Year: x.Year, Stage: x.Stage,
 			StageApp: x.StageApp, Since: optTime(x.Since), Stuck: x.Stuck, Blocked: x.Blocked, Reason: x.Reason,
-			Detail: x.Detail, RequestedAt: optTime(x.RequestedAt), AvailableAt: optTime(x.AvailableAt), Steps: nonNil(x.Steps)}
+			Detail: x.Detail, Path: x.Path, DownloadPath: x.DownloadPath, Manager: x.Manager,
+			ManagerPath: x.ManagerPath, Held: x.Held, RequestedAt: optTime(x.RequestedAt), AvailableAt: optTime(x.AvailableAt),
+			Steps: nonNil(x.Steps)}
 		if x.Progress >= 0 {
 			p := x.Progress
 			d.Progress = &p
+		}
+		if a := at[x.App]; a != nil && a.Kind != "seerr" {
+			d.Monitored = true
 		}
 		out.Requests = append(out.Requests, d)
 		if a := at[x.StageApp]; a != nil && x.Stage != "available" && x.Stage != "declined" {
