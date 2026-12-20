@@ -53,7 +53,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 |---|---|
 | **Topology** | Merges what every source sees (LLDP, LACP, MAC tables) into one device per real thing and one link per cable, each with its evidence and a confidence. Bonds, LAGs, guests on hosts, clients behind unmanaged switches. |
 | **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once; an access point can keep its Wi-Fi devices as a Wi-Fi group, so devices that join or roam there fall into place); point at a cable to see both ports. Server cards list what runs on them, NAS cards their pools and drives. |
-| **Front panels** | Each switch and router drawn port by port (embedded NetBox device-type library plus verified layout hints). Click a port to see what's plugged into it. |
+| **Front panels** | Each switch and router drawn port by port, in its real colour and shape, with link, activity and PoE lights that blink (embedded NetBox device-type library plus verified layout hints). Click a port to see what's plugged into it. |
 | **Racks and floor plans** | Draw your 19″ or 10″ racks, mount hardware and patch cables through patch panels. Place access points and wall jacks on a floor plan, trace a jack to its switch port and estimate Wi-Fi coverage. |
 | **Web apps and network** | Domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach. The port map exports to PDF or CSV, the device list to CSV or Markdown. |
 | **Hand edits** | Add a dumb switch or a cable discovery can't see. Discovered data never overwrites what you entered. |
@@ -67,7 +67,9 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | **Health, backups, power** | Disks, pools and storage; what has no backup and what failed; UPS state and power draw. |
 | **Updates and configs** | What's outdated and known CVEs; every version of switch, router and guest configs, secrets masked, with side-by-side diffs. |
 | **Alerts and logs** | One message per root cause through ntfy, Telegram, Discord, Slack, email, webhooks and others (shoutrrr). When a host goes down you get "pve-01 unreachable", not one message for each of its 30 services. Logs from your sources and syslog in one place. |
-| **Media stack** | Optional: the Seerr → Sonarr/Radarr → download client → Plex pipeline, with each request followed through it. |
+| **Media stack** | Optional: the route from Seerr through Sonarr/Radarr, the download client and FileFlows to Plex, drawn live. Every request is followed through it and grouped by what it waits for, with the reason and a link to where you fix it. |
+
+![The Media page: the route a request takes, app by app, and the requests that need a hand](docs/screenshots/media.png)
 
 **Write it down**
 

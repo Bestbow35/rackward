@@ -6,6 +6,32 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.10.0 — 2026-12-20
+
+- **The Media page shows the route and tells you what to do.** Requests are now drawn as a diagram: Seerr, Radarr and
+  Sonarr, Prowlarr, qBittorrent, your folders, FileFlows and Plex, each with its icon from Home. A line pulses while
+  the apps at both its ends answer, and a dot runs on it for each request moving there; *Pause motion* stops both.
+  Below it, requests are grouped by what they're waiting for, the ones that need you first. Each group says what to do
+  and links to the right page in the app. Open a request to see what happened to it, what comes next and where its
+  files are, and to see its route on the diagram. On a phone the diagram becomes a short list of steps.
+- **See why a download isn't imported.** The Media page shows the reason Sonarr or Radarr gives, such as "Not an
+  upgrade for existing episode file". Downloads they found by themselves are followed too, not only Seerr requests.
+- **FileFlows' queue without a subscription.** Newer FileFlows versions showed only that they were up. Turn on the
+  Fenrus Dashboard Endpoint in FileFlows and enter its token in Rackward: the Media page and the Home widget then show
+  how many files wait, are being processed and failed, and the space saved.
+- **Clearer library figures.** Library & storage shows files, snapshots and free space as a bar, and the folder cards
+  no longer count a title twice when both Plex and Radarr or Sonarr list it.
+- **Front panels look like the hardware.** A device's panel is now drawn in its real colour (silver UniFi, black
+  EdgeSwitch, white MikroTik, graphite TP-Link…), as a rack unit with ears or as a small desktop box, with a screen
+  where the front has one. The rack view does the same. Layout files can set it with `look:`.
+- **More real fronts.** Over 440 models that had no photo now follow a product picture, a data sheet or an identical
+  chassis, including Ubiquiti, MikroTik, TP-Link, Fortinet, Juniper, Meraki and Zyxel gear, and Extreme's purple 4220,
+  5320, 5420, 5520 and 5720. A front panel can now leave a gap between port groups (`g8`).
+- **Port lights blink.** A port with a live link lights its link light and flickers its activity light, and a port
+  that draws PoE blinks an orange PoE light. This works on the device page, the rack view and the map's port panel.
+  With reduced motion set, the lights stay on and don't blink.
+- **The demo has a media stack,** and no longer contacts any address when it looks for media apps.
+
 ## v1.9.0 — 2026-12-14
 
 - **Arrange Home freely: group widths and sections.** In edit mode each group takes a width of its row (¼, ⅓, ½, ⅔,
