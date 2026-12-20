@@ -1,0 +1,49 @@
+{
+  "Items": [
+    {
+      "Id": "0000000000000000000000000000001f",
+      "Name": "Episode 1",
+      "Type": "Episode",
+      "LocationType": "FileSystem",
+      "SeriesId": "00000000000000000000000000000015",
+      "ProviderIds": {},
+      "MediaSources": [
+        {
+          "Path": "/media/tv/Northern Line/S01/E1.mkv",
+          "Size": 1073741824
+        }
+      ]
+    },
+    {
+      "Id": "00000000000000000000000000000020",
+      "Name": "Episode 2",
+      "Type": "Episode",
+      "LocationType": "FileSystem",
+      "SeriesId": "00000000000000000000000000000015",
+      "ProviderIds": {},
+      "MediaSources": [
+        {
+          "Path": "/media/tv/Northern Line/S01/E2.mkv",
+          "Size": 1073741824
+        }
+      ]
+    },
+    {
+      "Id": "00000000000000000000000000000021",
+      "Name": "Episode 3",
+      "Type": "Episode",
+      "LocationType": "Virtual",
+      "SeriesId": "00000000000000000000000000000015",
+      "ProviderIds": {}
+    },
+    {
+      "Id": "00000000000000000000000000000022",
+      "Name": "Episode 4",
+      "Type": "Episode",
+      "LocationType": "Virtual",
+      "SeriesId": "00000000000000000000000000000015",
+      "ProviderIds": {}
+    }
+  ],
+  "TotalRecordCount": 4
+}

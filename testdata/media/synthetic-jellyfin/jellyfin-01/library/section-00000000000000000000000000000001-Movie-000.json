@@ -1,0 +1,36 @@
+{
+  "Items": [
+    {
+      "Id": "0000000000000000000000000000000b",
+      "Name": "Paper Lanterns",
+      "Type": "Movie",
+      "ProductionYear": 2019,
+      "LocationType": "FileSystem",
+      "ProviderIds": {
+        "Tmdb": "9001",
+        "Imdb": "tt9000001"
+      },
+      "MediaSources": [
+        {
+          "Path": "/media/movies/Paper Lanterns (2019)/Paper Lanterns.mkv",
+          "Size": 4294967296
+        }
+      ]
+    },
+    {
+      "Id": "0000000000000000000000000000000d",
+      "Name": "Quiet Harbour",
+      "Type": "Movie",
+      "ProductionYear": 2017,
+      "LocationType": "FileSystem",
+      "ProviderIds": {},
+      "MediaSources": [
+        {
+          "Path": "/media/movies/Quiet Harbour (2017)/Quiet Harbour.mkv",
+          "Size": 2147483648
+        }
+      ]
+    }
+  ],
+  "TotalRecordCount": 2
+}

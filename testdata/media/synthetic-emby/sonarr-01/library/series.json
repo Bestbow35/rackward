@@ -1,0 +1,15 @@
+[
+  {
+    "title": "Northern Line",
+    "year": 2020,
+    "tvdbId": 8001,
+    "monitored": true,
+    "path": "/data/tv/Northern Line",
+    "rootFolderPath": "/data/tv",
+    "statistics": {
+      "episodeFileCount": 3,
+      "episodeCount": 3,
+      "sizeOnDisk": 3221225472
+    }
+  }
+]

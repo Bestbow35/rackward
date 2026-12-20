@@ -3,7 +3,8 @@ package media
 // Comparing what Sonarr and Radarr hold with what Plex has (decision 0046).
 // Pure. Titles are matched by the catalogue IDs both sides carry (TMDB, TVDB,
 // IMDb), else by the same file (movies) or folder (series) under their root
-// folders. Never by title.
+// folders. Never by title. "Plex" in the names here and in the API stands for
+// whichever media server is compared: Emby and Jellyfin too (decision 0089).
 
 import (
 	"cmp"
@@ -63,7 +64,7 @@ func Compare(libs []store.MediaLibrary, skip []string) []Comparison {
 			continue
 		}
 		for _, p := range libs {
-			if p.Kind != "plex" || p.ReadAt.IsZero() {
+			if !IsPlayer(p.Kind) || p.ReadAt.IsZero() {
 				continue
 			}
 			if c, ok := compare(typ.item, p, arrs, skip); ok {

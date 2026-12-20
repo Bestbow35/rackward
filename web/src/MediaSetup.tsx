@@ -78,6 +78,28 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
       "Use the server's own address (http://<ip>:32400). Rackward reads the libraries and what's in them (titles, files, sizes), and how many are playing.",
     ],
   },
+  {
+    kind: "jellyfin",
+    label: "Jellyfin",
+    key: "Dashboard → API Keys",
+    port: "8096",
+    steps: [
+      "In Jellyfin, open Dashboard → API Keys (under Advanced).",
+      "Add a key named Rackward and copy it.",
+      "Use the server's own address, with its base URL if you set one. Rackward reads the libraries and what's in them (titles, files, sizes), and how many are playing. It never reads who watches what.",
+    ],
+  },
+  {
+    kind: "emby",
+    label: "Emby",
+    key: "Settings → Advanced → API Keys",
+    port: "8096",
+    steps: [
+      "In Emby, open Settings → Advanced → API Keys.",
+      "Add a key named Rackward and copy it.",
+      "Use the server's own address (http://<ip>:8096). Rackward reads the libraries and what's in them (titles, files, sizes), and how many are playing. It never reads who watches what.",
+    ],
+  },
 ];
 
 // Kinds whose key can be left out.
@@ -188,8 +210,8 @@ export function MediaSetup({ demo, prefill, onChanged }: {
           <Icon name="sources" />
           <div>
             <p>
-              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, Plex
-              and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
+              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, Plex,
+              Emby, Jellyfin and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
               your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid or Synology).
             </p>
             <p>

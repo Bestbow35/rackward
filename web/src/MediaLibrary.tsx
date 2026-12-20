@@ -1,4 +1,4 @@
-// Media → Library & storage (decision 0046): how much Sonarr, Radarr and Plex
+// Media → Library & storage (decision 0046): how much Sonarr, Radarr and the media server
 // hold and how much room it takes, side by side with the NAS datasets that
 // store it; what differs between them; and the torrents by state. Everything
 // shown here is chosen in its settings.
@@ -17,7 +17,7 @@ import {
 } from "./api";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
-import { appName, bytes as size, nameIn, plural } from "./mediaNames";
+import { appName, bytes as size, isPlayer, nameIn, plural, scanning, serverName } from "./mediaNames";
 import { href } from "./route";
 import { timeAgo } from "./time";
 
@@ -95,7 +95,7 @@ export function MediaLibrary({
           {off
             ? "Reading the libraries is switched off."
             : d.apps.length === 0
-              ? "No Sonarr, Radarr or Plex set up yet."
+              ? "No Sonarr, Radarr or media server set up yet."
               : `${readAt ? `Libraries read ${timeAgo(readAt)}` : "Libraries not read yet"} · read every ${everyText(d.settings.library_minutes)}`}
         </span>
         {!off && d.apps.length > 0 && (
@@ -151,8 +151,8 @@ function CategoryCard({
   onSettings: () => void;
 }) {
   const kind = cat === "movies" ? "radarr" : "sonarr";
-  // Sonarr / Radarr first, then Plex: what was fetched, then what can be watched.
-  const apps = d.apps.filter((a) => a.kind === kind || a.kind === "plex").sort((a, b) => Number(a.kind === "plex") - Number(b.kind === "plex"));
+  // Sonarr / Radarr first, then the media server: what was fetched, then what can be watched.
+  const apps = d.apps.filter((a) => a.kind === kind || isPlayer(a.kind)).sort((a, b) => Number(isPlayer(a.kind)) - Number(isPlayer(b.kind)));
   const noun = cat === "movies" ? "movie" : "show";
   return (
     <section className="card ml-card">
@@ -172,7 +172,7 @@ function CategoryCard({
         <>
           {apps.length === 0 && (
             <p className="muted small">
-              Add {cat === "movies" ? "Radarr" : "Sonarr"} and Plex under Set up apps.
+              Add {cat === "movies" ? "Radarr" : "Sonarr"} and Plex, Emby or Jellyfin under Set up apps.
             </p>
           )}
           <ul className="plain ml-rows">
@@ -183,22 +183,22 @@ function CategoryCard({
                 <li key={a.name}>
                   <span className="ml-who">
                     <strong>{appName(a.name, a.kind)}</strong>
-                    <small>{a.kind !== "plex" ? "downloaded" : `can play${compared.length > 1 ? `, in ${compared.map((s) => s.title).join(" and ")}` : ""}`}</small>
+                    <small>{!isPlayer(a.kind) ? "downloaded" : `can play${compared.length > 1 ? `, in ${compared.map((s) => s.title).join(" and ")}` : ""}`}</small>
                   </span>
                   {!t ? (
                     <span className="muted small ml-wait">{a.error ? "not read" : "waiting for the first read"}</span>
                   ) : (
                     <>
                       <span className="ml-n">
-                        <b>{(a.kind === "plex" ? t.titles : t.with_file).toLocaleString()}</b>
-                        <small>{(a.kind === "plex" ? t.titles : t.with_file) === 1 ? noun : `${noun}s`}</small>
+                        <b>{(isPlayer(a.kind) ? t.titles : t.with_file).toLocaleString()}</b>
+                        <small>{(isPlayer(a.kind) ? t.titles : t.with_file) === 1 ? noun : `${noun}s`}</small>
                       </span>
                       <span className="ml-size">{size(t.size)}</span>
                       <span className="ml-sub">
                         {[
                           cat === "tv" && plural(t.episodes, "episode"),
-                          a.kind !== "plex" && t.titles > t.with_file && `${plural(t.titles, noun)} wanted in all`,
-                          a.kind !== "plex" && t.missing > 0 && `${t.missing.toLocaleString()} ${cat === "tv" ? "with episodes missing" : "not found yet"}`,
+                          !isPlayer(a.kind) && t.titles > t.with_file && `${plural(t.titles, noun)} wanted in all`,
+                          !isPlayer(a.kind) && t.missing > 0 && `${t.missing.toLocaleString()} ${cat === "tv" ? "with episodes missing" : "not found yet"}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -399,35 +399,35 @@ function Torrents({ app, t }: { app: string; t: MediaTorrentsDTO }) {
   );
 }
 
-const LISTS: { key: MediaDiffList; title: (arr: string) => string; help: (arr: string) => string; bad?: boolean }[] = [
+const LISTS: { key: MediaDiffList; title: (arr: string, server: string) => string; help: (arr: string, server: string) => string; bad?: boolean }[] = [
   {
     key: "missing_in_plex",
-    title: () => "Downloaded, but not in Plex",
-    help: (arr) =>
-      `${arr} has a file that Plex doesn't list. Check that a Plex library includes the folder shown, then scan it. Something imported just now may not be scanned yet.`,
+    title: (_, server) => `Downloaded, but not in ${server}`,
+    help: (arr, server) =>
+      `${arr} has a file that ${server} doesn't list. Check that one of its libraries includes the folder shown, then scan it. Something imported just now may not be scanned yet.`,
     bad: true,
   },
   {
     key: "episodes",
     title: () => "Different episode counts",
-    help: (arr) => `${arr} and Plex have the show with a different number of episodes. Fewer in Plex: scan the library. More: ${arr} may need a rescan of the show.`,
+    help: (arr, server) => `${arr} and ${server} have the show with a different number of episodes. Fewer in ${server}: scan the library. More: ${arr} may need a rescan of the show.`,
     bad: true,
   },
   {
     key: "no_file_in_arr",
-    title: (arr) => `In Plex, but ${arr} says it isn't downloaded`,
+    title: (arr, server) => `In ${server}, but ${arr} says it isn't downloaded`,
     help: (arr) => `Rescan it in ${arr}, or check that its path there is where the file really is.`,
     bad: true,
   },
   {
     key: "only_in_plex",
-    title: (arr) => `In Plex only: ${arr} doesn't list it`,
-    help: () => "Added by hand, removed from the app, or matched to a different title in Plex. Leave a library out in Settings if the apps aren't meant to manage it.",
+    title: (arr, server) => `In ${server} only: ${arr} doesn't list it`,
+    help: (_, server) => `Added by hand, removed from the app, or matched to a different title in ${server}. Leave a library out in Settings if the apps aren't meant to manage it.`,
   },
   {
     key: "duplicates",
-    title: () => "Listed twice in one Plex library",
-    help: () => "Plex shows the same title as two entries. Merge them in Plex, or remove the extra copy.",
+    title: (_, server) => `Listed twice in one ${server} library`,
+    help: (_, server) => `${server} shows the same title as two entries. Merge them there, or remove the extra copy.`,
   },
 ];
 
@@ -436,15 +436,15 @@ function Differences({ d }: { d: MediaLibraryDTO }) {
   const has = (k: string) => d.apps.some((a) => a.kind === k);
   return (
     <section className="card">
-      <h3>What Plex shows of it</h3>
-      <p className="muted small">Titles Sonarr and Radarr downloaded, checked against the libraries in Plex.</p>
+      <h3>What {serverName(d.apps)} shows of it</h3>
+      <p className="muted small">Titles Sonarr and Radarr downloaded, checked against the libraries in {serverName(d.apps)}.</p>
       {d.comparisons.length === 0 && (
         <p className="muted small">
-          {!has("plex")
-            ? "Add Plex under Set up apps to compare."
+          {!d.apps.some((a) => isPlayer(a.kind))
+            ? "Add Plex, Emby or Jellyfin under Set up apps to compare."
             : !has("radarr") && !has("sonarr")
               ? "Add Radarr or Sonarr under Set up apps to compare."
-              : "Nothing to compare yet: both sides have to be read first, and at least one Plex library has to be included (Settings)."}
+              : "Nothing to compare yet: both sides have to be read first, and at least one library of the media server has to be included (Settings)."}
         </p>
       )}
       {d.comparisons.map((c) => (
@@ -456,32 +456,42 @@ function Differences({ d }: { d: MediaLibraryDTO }) {
 
 function Compared({ c, apps }: { c: MediaComparisonDTO; apps: MediaLibraryDTO["apps"] }) {
   const arr = c.arrs.map((x) => nameIn(apps, x)).join(" + ");
+  const server = nameIn(apps, c.plex);
   const noun = c.type === "movie" ? "movies" : "shows";
   const total = (k: MediaDiffList) => c[k].length + (c.more[k] ?? 0);
+  const scan = scanning(apps.find((a) => a.name === c.plex)?.scan);
   const differ = LISTS.filter((l) => total(l.key) > 0);
   return (
     <div className="ml-cmp">
       <h4>
-        {c.type === "movie" ? "Movies" : "TV shows"} <span className="muted">· {arr} and {nameIn(apps, c.plex)}</span>
+        {c.type === "movie" ? "Movies" : "TV shows"} <span className="muted">· {arr} and {server}</span>
       </h4>
       <p className="small">
         <strong>
           {c.matched.toLocaleString()} of {c.arr_has.toLocaleString()}
         </strong>{" "}
-        downloaded {noun} are in Plex
+        downloaded {noun} are in {server}
         <span className="muted" title={`Read ${timeAgo(c.read_at)}`}>
           {" "}
           ({c.sections.length === 1 ? "library" : "libraries"} {c.sections.join(", ")}: {c.plex_has.toLocaleString()} {noun})
         </span>
       </p>
+      {scan && (
+        <p className="small">
+          <strong>
+            {server} is {scan}.
+          </strong>{" "}
+          What it hasn't reached yet is listed as missing.
+        </p>
+      )}
       {differ.length === 0 && <p className="ml-same small">✓ Everything matches.</p>}
       {differ.map((l) => (
         <details key={l.key} className={`ml-diff ${l.bad ? "ml-warn" : ""}`}>
           <summary>
-            <span className="ml-count">{total(l.key).toLocaleString()}</span> {l.title(arr)}
+            <span className="ml-count">{total(l.key).toLocaleString()}</span> {l.title(arr, server)}
           </summary>
-          <p className="muted small">{l.help(arr)}</p>
-          <DiffTable list={c[l.key]} apps={apps} episodes={l.key === "episodes"} showWhere={l.key !== "episodes"} />
+          <p className="muted small">{l.help(arr, server)}</p>
+          <DiffTable list={c[l.key]} apps={apps} server={server} episodes={l.key === "episodes"} showWhere={l.key !== "episodes"} />
           {(c.more[l.key] ?? 0) > 0 && <p className="muted small">…and {c.more[l.key]!.toLocaleString()} more.</p>}
         </details>
       ))}
@@ -489,8 +499,9 @@ function Compared({ c, apps }: { c: MediaComparisonDTO; apps: MediaLibraryDTO["a
   );
 }
 
-function DiffTable({ list, apps, episodes, showWhere }: {
+function DiffTable({ list, apps, server, episodes, showWhere }: {
   list: MediaDiffEntry[];
+  server: string;
   apps: MediaLibraryDTO["apps"];
   episodes: boolean;
   showWhere: boolean;
@@ -503,7 +514,7 @@ function DiffTable({ list, apps, episodes, showWhere }: {
             <th>Title</th>
             {showWhere && <th>Where</th>}
             {episodes && <th className="num">Sonarr</th>}
-            {episodes && <th className="num">Plex</th>}
+            {episodes && <th className="num">{server}</th>}
           </tr>
         </thead>
         <tbody>
@@ -559,7 +570,7 @@ function LibrarySettings({
       <h4>Reading the libraries</h4>
       <label className="ml-check">
         <input type="checkbox" checked={!s.library_off} onChange={(e) => setS({ ...s, library_off: !e.target.checked })} />
-        Count and compare what Sonarr, Radarr and Plex hold
+        Count and compare what Sonarr, Radarr and the media server hold
       </label>
       <label className="ml-check">
         Read it every
@@ -577,12 +588,12 @@ function LibrarySettings({
       </label>
       <p className="muted small">The whole library is read each time. With a very large one, read it less often.</p>
 
-      <h4>Plex libraries to compare</h4>
+      <h4>Media server libraries to compare</h4>
       {d.sections.length === 0 ? (
-        <p className="muted small">They show up here after Plex's libraries are first read.</p>
+        <p className="muted small">They show up here after the media server's libraries are first read.</p>
       ) : (
         d.sections.map((x) => (
-          <label className="ml-check" key={x.id}>
+          <label className="ml-check" key={x.id + x.type}>
             <input
               type="checkbox"
               checked={!s.skip_sections.includes(x.id)}
@@ -605,7 +616,7 @@ function LibrarySettings({
       ) : (
         <>
           <p className="muted small">
-            Found automatically from the folders Radarr, Sonarr, Plex and qBittorrent use. Untick <em>automatic</em> to pick
+            Found automatically from the folders Radarr, Sonarr, the media server and qBittorrent use. Untick <em>automatic</em> to pick
             yourself. A plain folder inside a dataset or share has no size of its own.
           </p>
           <div className="ml-pickers">

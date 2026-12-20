@@ -1,0 +1,15 @@
+{
+  "Items": [
+    {
+      "Id": "1021",
+      "Name": "Northern Line",
+      "Type": "Series",
+      "ProductionYear": 2020,
+      "LocationType": "FileSystem",
+      "ProviderIds": {
+        "Tvdb": "8001"
+      }
+    }
+  ],
+  "TotalRecordCount": 1
+}

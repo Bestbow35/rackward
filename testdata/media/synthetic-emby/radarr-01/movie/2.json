@@ -1,0 +1,14 @@
+{
+  "id": 2,
+  "title": "The Long Tide",
+  "year": 2021,
+  "hasFile": true,
+  "isAvailable": true,
+  "path": "/data/movies/The Long Tide (2021)",
+  "rootFolderPath": "/data/movies",
+  "added": "0001-01-01T00:00:00Z",
+  "titleSlug": "9002",
+  "movieFile": {
+    "relativePath": "The Long Tide.mkv"
+  }
+}

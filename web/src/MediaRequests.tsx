@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { MediaAppDTO, MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
-import { BRAND, at, isStuck, laneOf, traceSteps, why, type NodeId } from "./mediaFlow";
+import { at, cardName, isStuck, laneOf, traceSteps, why, type NodeId } from "./mediaFlow";
 import { cut, groupRequests, pick, shown, type Group, type Show } from "./mediaList";
 import { ago, day, nameIn } from "./mediaNames";
 
@@ -61,7 +61,7 @@ export function MediaRequests({ reqs, apps, links, show, node, open, onShow, onN
         </span>
         {node && (
           <button type="button" className="small mr-at" onClick={() => onNode(undefined)} title="Show the rest again">
-            At {BRAND[node].name} <Icon name="close" size={12} />
+            At {cardName(node, apps)} <Icon name="close" size={12} />
           </button>
         )}
         <label className="search-box mr-search">
@@ -70,7 +70,7 @@ export function MediaRequests({ reqs, apps, links, show, node, open, onShow, onN
         </label>
       </div>
       {groups.length === 0 && (
-        <p className="muted mr-none">{query ? `Nothing here matches “${query}”.` : node ? `Nothing is at ${BRAND[node].name} now.` : EMPTY[show]}</p>
+        <p className="muted mr-none">{query ? `Nothing here matches “${query}”.` : node ? `Nothing is at ${cardName(node, apps)} now.` : EMPTY[show]}</p>
       )}
       {groups.map((g) => (
         <GroupList key={g.id} g={g} apps={apps} links={links} open={open} all={!!query} onOpen={onOpen} onDiagram={onDiagram} />

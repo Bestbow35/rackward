@@ -4,13 +4,13 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 
 - `Fetcher.Fetch` (I/O, **GET only** via `collector/httpx`, empty write allow-list): phase 1 = each app's
   status, health, queue, settings (in parallel); phase 2 = what the tracked requests need (their
-  Sonarr/Radarr item, their torrents by hash, their Plex item). Every response is decoded into its wire
+  Sonarr/Radarr item, their torrents by hash, their item in the media server). Every response is decoded into its wire
   type (`wire.go`) and re-encoded **before it's kept**: unread fields and secrets are gone, and Seerr's
   copies of the arr API keys become `KeyID`s. An app whose first endpoint fails is recorded as
   `<app>/error.txt`. Recordings: `apps.json` + `<app>/<endpoint>` (`rackward media -record`).
 - `Parse(raw)` (pure) → `Snapshot`: per-app `AppState` (up, version, issues, stats, refs to other apps,
   roots), requests, *arr items, queues, torrents, FileFlows files, Plex items.
-- `resolve(ref)`: a reference names another app by **API key, Plex machine ID, or host:port**, never by name.
+- `resolve(ref)`: a reference names another app by **API key, the media server's own ID, or host:port**, never by name.
 - `Build(snap, prev, inventory, opts)` (pure) → next `store.MediaState` + events: app up/down (down after
   2 failed rounds), edges (settings + shared files, file edges kept 7 days), each request's stage
   (`place`), stuck (thresholds / explicit failures) and blocked (an app it waits on is down: stage held;
@@ -31,6 +31,10 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
   (`web.json`, which also says how the endpoint answered). Without counts the app is up with an issue saying why. A
   refused token isn't sent again for 30 minutes. Detection recognises FileFlows by the same page.
   The `Loop` asks the catalog every round, and `Trigger()`s a round after a change.
+- Media servers: Plex, and Emby / Jellyfin (decision 0089, `mediabrowser.go`: one API, small differences). `IsPlayer(kind)`
+  is all three; `playersFor(request)` the one(s) that can play it. None: Seerr's own "available" counts. "Plex" in
+  `PlexItem`, `Comparison` and the API's JSON names stands for any of them.
+- `Scan` (decision 0090): a media server's library scan, running or how the last one ended. Display only, no events.
 - Version history (M19, decision 0034): an app that reports another version than the round before raises
   `version_changed` (subject `version:media:<name>`).
 - Libraries (decision 0046, `library.go`): when `Fetcher.Library` names an app, phase 3 reads all it holds
@@ -42,7 +46,7 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 - `FindStorage` / `Nested` (`storage.go`, pure): which NAS areas hold movies / series / downloads, from the
   apps' folders (`store.MediaFolders`, kept per app every round): disk size, then folder names, then a
   conventional name. Doubts and misses are reported, never guessed. The user's choice overrides it (API).
-- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries).
+- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries), `synthetic-emby` and `synthetic-jellyfin` (whole small stacks).
 - Paths (decision 0086, `media_request.path` / `download_path`): where Radarr / Sonarr says the item's file (movie)
   or folder (series) is, and where the download client has the torrent (`content_path`); the Media page's trace
   shows them.

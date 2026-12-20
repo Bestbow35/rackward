@@ -575,6 +575,13 @@ export interface MediaStat {
   value: string;
   bad?: boolean;
 }
+/** A media server's library scan: running (percent when it says how far), or how the last one ended. */
+export interface MediaScanDTO {
+  running: boolean;
+  percent?: number;
+  ended_at?: string;
+  result?: "ok" | "failed" | "cancelled";
+}
 export interface MediaAppDTO {
   name: string;
   kind: string;
@@ -595,6 +602,7 @@ export interface MediaAppDTO {
   // A download client: the downloads on the NAS. areas make up used; within
   // hold them without a size of their own; both empty: not found.
   nas?: { areas: string[]; within: string[]; used: number; snapshots: number };
+  scan?: MediaScanDTO;
 }
 export interface MediaEdgeDTO {
   from: string;
@@ -650,7 +658,7 @@ export type MediaCategory = "movies" | "tv" | "downloads";
 export interface MediaSettingsDTO {
   library_off: boolean;
   library_minutes: number;
-  skip_sections: string[]; // Plex libraries left out of the comparison
+  skip_sections: string[]; // media server libraries left out of the comparison
   // NAS area keys the user chose; a category left out is found automatically.
   storage: Partial<Record<MediaCategory, string[]>>;
 }
@@ -741,6 +749,7 @@ export interface MediaLibraryDTO {
     tried_at?: string;
     movies?: MediaTotals;
     shows?: MediaTotals;
+    scan?: MediaScanDTO;
   }[];
   sections: { app: string; id: string; title: string; type: "movie" | "show"; compared: boolean; totals: MediaTotals }[];
   downloads: { app: string; torrents: MediaTorrentsDTO }[];

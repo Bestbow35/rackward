@@ -28,8 +28,8 @@ const (
 	StageDownloading = "downloading" // in the download client
 	StageImporting   = "importing"   // downloaded, Sonarr/Radarr importing it
 	StageProcessing  = "processing"  // FileFlows working on it
-	StageAdding      = "adding"      // file in place, not playable in Plex yet
-	StageAvailable   = "available"   // playable in Plex (final)
+	StageAdding      = "adding"      // file in place, not playable in the media server yet
+	StageAvailable   = "available"   // playable in the media server (final)
 )
 
 // Stages lists the stages in order.
@@ -114,7 +114,7 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 	for _, a := range b.s.Apps {
 		p, had := b.prevApp[a.Name]
 		x := store.MediaApp{Name: a.Name, Kind: a.Kind, URL: a.URL, Version: a.Version, CheckedAt: b.now,
-			Issues: issues(a.Issues), Stats: stats(a.Stats), Torrents: a.Torrents}
+			Issues: issues(a.Issues), Stats: stats(a.Stats), Torrents: a.Torrents, Scan: a.Scan}
 		x.DeviceID, x.ServiceID = matchDevice(a.URL, inv)
 		if a.Version == "" && had && !a.Up { // down: show the version it last reported
 			x.Version = p.Version
@@ -126,7 +126,7 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 			// Failed once: still up, but say so.
 			x.Status, x.Fails, x.Error = "up", p.Fails+1, a.Error
 			x.Issues = append(x.Issues, store.MediaIssue{Level: "warning", Source: "rackward", Message: "didn't answer: " + a.Error})
-			x.Stats, x.Torrents = p.Stats, p.Torrents
+			x.Stats, x.Torrents, x.Scan = p.Stats, p.Torrents, p.Scan
 		default:
 			x.Status, x.Fails, x.Error = "down", p.Fails+1, a.Error
 		}
@@ -297,7 +297,7 @@ func (b *builder) edges() []store.MediaEdge {
 		}
 	}
 	// Files seen by two apps: an imported file FileFlows is working on, or
-	// that a Plex item plays.
+	// that an item of the media server plays.
 	for arrName, items := range b.s.Items {
 		for _, it := range items {
 			for _, f := range b.s.FFFiles {
@@ -309,14 +309,14 @@ func (b *builder) edges() []store.MediaEdge {
 	}
 	for _, r := range b.s.Requests {
 		arr := b.s.arrFor(r)
-		pi, ok := b.s.PlexItems[r.RatingKey]
+		pi, ok := b.s.PlexItems[r.itemKey()]
 		if arr == nil || !ok {
 			continue
 		}
 		if it, ok := b.s.Items[arr.Name][r.ItemID]; ok && it.File != "" {
 			for _, f := range pi.Files {
 				if strings.HasSuffix(f, "/"+it.File) {
-					add(arr.Name, pi.App, "files", "Plex plays the files it imports")
+					add(arr.Name, pi.App, "files", b.player(pi.App)+" plays the files it imports")
 				}
 			}
 		}
@@ -441,10 +441,17 @@ func (b *builder) settle(x store.MediaRequest, pl placed, p store.MediaRequest, 
 	if had && x.Stuck != p.Stuck && x.Stage != StageAvailable {
 		b.requestEvent(x, p)
 	}
-	if had && x.Stage == StageAvailable && p.Stage != StageAvailable {
+	// Without a media server to ask, requests used to wait at "adding", at no app, for good (before decision 0089):
+	// leaving that isn't news.
+	waited := p.Stage == StageAdding && p.StageApp == ""
+	if had && x.Stage == StageAvailable && p.Stage != StageAvailable && !waited {
+		where := "playable in " + x.StageApp
+		if a := b.s.app(x.StageApp); a != nil && a.Kind == "seerr" {
+			where = "ready to watch"
+		}
 		b.emit(model.Event{Kind: model.EventMediaRequestAvailable, Subject: "request:" + x.Key(),
 			DeviceID: b.next[x.StageApp].DeviceID,
-			Summary:  fmt.Sprintf("%s is playable in %s (requested %s ago)", title(x), x.StageApp, Human(b.now.Sub(x.RequestedAt))),
+			Summary:  fmt.Sprintf("%s is %s (requested %s ago)", title(x), where, Human(b.now.Sub(x.RequestedAt))),
 			Before:   map[string]any{"stage": p.Stage}, After: map[string]any{"stage": x.Stage}})
 	}
 	return x
@@ -618,9 +625,13 @@ func (b *builder) place(r Request) placed {
 	case 1:
 		return placed{stage: StagePending, app: r.App, since: r.Created, progress: -1}
 	}
-	if pi, ok := s.PlexItems[r.RatingKey]; ok && r.RatingKey != "" && pi.Playable &&
+	if pi, ok := s.PlexItems[r.itemKey()]; ok && r.itemKey() != "" && pi.Playable &&
 		(r.Type == "movie" || r.MediaState == 5) {
 		return placed{stage: StageAvailable, app: pi.App, progress: -1, detail: pi.Type}
+	}
+	players := s.playersFor(r)
+	if r.MediaState == 5 && len(players) == 0 { // no media server to ask: Seerr's word is all there is
+		return placed{stage: StageAvailable, app: r.App, progress: -1}
 	}
 	if !r.HasServer {
 		return placed{stage: StageSending, app: r.App, since: r.Updated, progress: -1, detail: "not sent to Sonarr/Radarr yet"}
@@ -677,12 +688,19 @@ func (b *builder) place(r Request) placed {
 		}
 		return pl
 	}
-	plex := s.plexFor(r.App)
-	app := ""
-	if len(plex) > 0 {
-		app = plex[0].Name
+	if len(players) == 0 {
+		return placed{stage: StageAdding, app: r.App, progress: -1, detail: "waiting for Seerr to see it in the media server"}
 	}
-	return placed{stage: StageAdding, app: app, progress: -1, detail: "waiting for Plex to show it"}
+	return placed{stage: StageAdding, app: players[0].Name, progress: -1,
+		detail: "waiting for " + playerName(players[0].Kind) + " to show it"}
+}
+
+// player is what the media server of that app is called.
+func (b *builder) player(app string) string {
+	if a := b.s.app(app); a != nil {
+		return playerName(a.Kind)
+	}
+	return app
 }
 
 // inQueue places a request that has downloads in the *arr queue.

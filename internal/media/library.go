@@ -1,6 +1,6 @@
 package media
 
-// Libraries (decision 0046): what Radarr, Sonarr and Plex hold, item by item,
+// Libraries (decision 0046): what Radarr, Sonarr and the media server hold, item by item,
 // so the three can be counted, sized and compared; and qBittorrent's torrents
 // by state.
 
@@ -28,7 +28,7 @@ const (
 )
 
 // hasLibrary: apps of this kind hold a library Rackward reads.
-func hasLibrary(kind string) bool { return kind == "sonarr" || kind == "radarr" || kind == "plex" }
+func hasLibrary(kind string) bool { return kind == "sonarr" || kind == "radarr" || IsPlayer(kind) }
 
 // libraries reads the whole library of each app in f.Library that answered.
 // An app's library is read completely or not at all: a part missing would show
@@ -52,6 +52,8 @@ func (f *Fetcher) libraries(ctx context.Context, snap *Snapshot, w *raw) {
 				err = f.getWith(ctx, s.slow, s, w, "library/series.json", "/api/v3/series")
 			case "plex":
 				err = f.plexLibrary(ctx, s, w, sections)
+			case "emby", "jellyfin":
+				err = f.mbLibrary(ctx, s, w, sections)
 			}
 			if err != nil {
 				w.put(s.Name+"/"+libraryError, []byte(err.Error()))
@@ -129,6 +131,9 @@ func (s *Snapshot) parseLibrary(st *AppState, f map[string][]byte) {
 	case "plex":
 		lib.Sections = s.p.sections[st.Name]
 		lib.Items, read, err = plexItems(f, lib.Sections)
+	case "emby", "jellyfin":
+		lib.Sections = s.p.sections[st.Name]
+		lib.Items, read, err = mediaBrowserItems(f, lib.Sections)
 	}
 	switch {
 	case err != nil:

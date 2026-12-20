@@ -4,7 +4,7 @@ import type { MediaAppDTO, MediaEdgeDTO } from "./api";
 import { ActionsCard } from "./ActionsCard";
 import { Icon } from "./Icons";
 import { iconVars, type AppIcon } from "./mediaIcons";
-import { ago, appName, bytes, KINDS, nameIn, plural } from "./mediaNames";
+import { ago, appName, bytes, KINDS, nameIn, plural, scanText } from "./mediaNames";
 import { href } from "./route";
 
 // Stat labels that read badly beside their number.
@@ -25,6 +25,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
   const name = appName(a.name, a.kind);
   const problems = a.issues.filter((x) => x.level !== "info");
   const notes = a.issues.filter((x) => x.level === "info");
+  const scan = a.status === "up" ? scanText(a.scan, Date.now()) : "";
   const out = edges.filter((e) => e.from === a.name);
   return (
     <section className={`card ma ma-${a.health}`} aria-label={`${name} details`} style={{ ["--brand" as string]: k?.color ?? "var(--accent)" }}>
@@ -80,6 +81,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
               ))}
             </div>
           )}
+          {scan && <p className={`small ${!a.scan?.running && a.scan?.result === "failed" ? "bad" : "muted"}`}>{scan}</p>}
           {a.nas && <DownloadsOnNAS nas={a.nas} />}
           {here > 0 && (
             <button type="button" className="linklike" onClick={onShow}>

@@ -34,9 +34,11 @@ type MediaLibraryApp struct {
 	// compared).
 	Movies *media.Totals `json:"movies,omitempty"`
 	Shows  *media.Totals `json:"shows,omitempty"`
+	// Scan: a media server's library scan. While it runs, titles it hasn't reached look missing.
+	Scan *store.MediaScan `json:"scan,omitempty"`
 }
 
-// MediaSectionDTO is one Plex library.
+// MediaSectionDTO is one library of a media server (Plex, Emby, Jellyfin).
 type MediaSectionDTO struct {
 	App      string       `json:"app"`
 	ID       string       `json:"id"` // "<app>/<key>", as settings name it
@@ -130,7 +132,7 @@ func libraryStats(l store.MediaLibrary) []store.MediaStat {
 		out = append(out, stat("movies", m.WithFile))
 	case "sonarr":
 		out = append(out, stat("series", s.WithFile))
-	case "plex":
+	case "plex", "emby", "jellyfin":
 		out = append(out, stat("movies", m.Titles), stat("shows", s.Titles))
 	default:
 		return nil
@@ -275,15 +277,15 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 		if a.Torrents != nil {
 			out.Downloads = append(out.Downloads, MediaDownloadsDTO{App: a.Name, Torrents: *a.Torrents})
 		}
-		if set.LibraryOff || (a.Kind != "sonarr" && a.Kind != "radarr" && a.Kind != "plex") {
+		if set.LibraryOff || (a.Kind != "sonarr" && a.Kind != "radarr" && !media.IsPlayer(a.Kind)) {
 			continue
 		}
 		l := byApp[a.Name]
-		x := MediaLibraryApp{Name: a.Name, Kind: a.Kind, ReadAt: optTime(l.ReadAt), Error: l.Error, TriedAt: optTime(l.TriedAt)}
+		x := MediaLibraryApp{Name: a.Name, Kind: a.Kind, ReadAt: optTime(l.ReadAt), Error: l.Error, TriedAt: optTime(l.TriedAt), Scan: a.Scan}
 		if !l.ReadAt.IsZero() {
 			var movies, shows media.Totals
 			for _, it := range l.Items {
-				if a.Kind == "plex" && slices.Contains(set.SkipSections, a.Name+"/"+it.Section) {
+				if media.IsPlayer(a.Kind) && slices.Contains(set.SkipSections, a.Name+"/"+it.Section) {
 					continue
 				}
 				if it.Type == "show" {
@@ -292,10 +294,10 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 					movies.Add(it)
 				}
 			}
-			if a.Kind == "radarr" || a.Kind == "plex" {
+			if a.Kind == "radarr" || media.IsPlayer(a.Kind) {
 				x.Movies = &movies
 			}
-			if a.Kind == "sonarr" || a.Kind == "plex" {
+			if a.Kind == "sonarr" || media.IsPlayer(a.Kind) {
 				x.Shows = &shows
 			}
 			for _, sec := range l.Sections {

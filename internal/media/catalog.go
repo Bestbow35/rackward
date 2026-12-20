@@ -416,6 +416,14 @@ func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
 			res.OK, res.Error = false, fmt.Sprintf("this is %s, not %s: choose that kind", m[1], in.Kind)
 		}
 	}
+	if a.Up && isMediaBrowser(in.Kind) { // the two answer alike
+		var v mbInfo
+		_ = json.Unmarshal(w.r["test/info.json"], &v)
+		if is := strings.Contains(v.ProductName, "Jellyfin"); is != (in.Kind == config.MediaJellyfin) {
+			other := map[bool]string{true: config.MediaJellyfin, false: config.MediaEmby}[is]
+			res.OK, res.Error = false, fmt.Sprintf("this is %s, not %s: choose that kind", playerName(other), playerName(in.Kind))
+		}
+	}
 	return res
 }
 
@@ -644,6 +652,18 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 			version = string(m[1]) + string(m[2])
 		}
 		return config.MediaPlex, version
+	}
+	// Emby / Jellyfin: both say who they are without a key; only Jellyfin names its product.
+	for _, p := range []string{"/System/Info/Public", "/emby/System/Info/Public"} {
+		code, _, b := get(ctx, c, base+p)
+		var v struct{ ID, ServerName, Version, ProductName string }
+		if code != 200 || json.Unmarshal(b, &v) != nil || v.ID == "" || v.ServerName == "" || v.Version == "" {
+			continue
+		}
+		if strings.Contains(v.ProductName, "Jellyfin") {
+			return config.MediaJellyfin, v.Version
+		}
+		return config.MediaEmby, v.Version
 	}
 	// FileFlows: its status counts files.
 	if code, _, b := get(ctx, c, base+"/api/status"); code == 200 && strings.Contains(string(b), `"processed"`) &&

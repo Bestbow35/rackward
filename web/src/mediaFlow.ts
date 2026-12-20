@@ -1,7 +1,7 @@
 // The Media page's flow diagram as data (decisions 0086, 0087): where each stage sits, how the lines run, what each
 // card says, and how one request lights up its route. Pure: MediaFlow.tsx draws it, mediaFlow.test.ts checks it.
 import type { MediaAppDTO, MediaDTO, MediaLibraryDTO, MediaRequestDTO } from "./api";
-import { ago, appName, bytes, KINDS, nameIn, plural, sentence } from "./mediaNames";
+import { ago, appName, bytes, isPlayer, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName } from "./mediaNames";
 
 export type Lane = "movies" | "tv";
 export type NodeId = "seerr" | "radarr" | "sonarr" | "prowlarr" | "qbit" | "dl" | "movies" | "tv" | "ff" | "plex";
@@ -48,6 +48,12 @@ export const KIND: Partial<Record<NodeId, string>> = {
   plex: "plex",
 };
 
+/** Every kind a card stands for: the last one is whichever media server there is. "plex" is its ID for any of them. */
+export const kindsAt = (id: NodeId): string[] => (id === "plex" ? PLAYERS : KIND[id] ? [KIND[id]!] : []);
+
+/** What a card is called when no app behind it says: the last one by the media servers set up. */
+export const cardName = (id: NodeId, apps: Pick<MediaAppDTO, "name" | "kind">[]) => (id === "plex" && apps.some((a) => isPlayer(a.kind)) ? serverName(apps) : BRAND[id].name);
+
 const app = (id: NodeId) => KINDS[KIND[id]!]!;
 export const BRAND: Record<NodeId, { color: string; mark: string; name: string }> = {
   seerr: app("seerr"),
@@ -59,10 +65,10 @@ export const BRAND: Record<NodeId, { color: string; mark: string; name: string }
   movies: { color: "#f5b544", mark: "MV", name: "Movies" },
   tv: { color: "#38bdf8", mark: "TV", name: "TV shows" },
   ff: app("ff"),
-  plex: app("plex"),
+  plex: { color: "#e5a00d", mark: "▶", name: "Media server" },
 };
 
-/** A line's colour: its lane's, FileFlows' green, Plex's yellow or grey. */
+/** A line's colour: its lane's, FileFlows' green, the media server's yellow or grey. */
 export type Ink = Lane | "ff" | "plex" | "grey";
 
 export interface Edge {
@@ -130,6 +136,8 @@ export function at(r: MediaRequestDTO): NodeId {
 export interface NodeView {
   id: NodeId;
   name: string;
+  color: string;
+  mark: string; // shown while Home has no icon for it
   role: string; // the line under the name
   stat: string; // what it is doing: one live figure
   tone: Tone;
@@ -211,7 +219,8 @@ export function liveDots(reqs: MediaRequestDTO[]): Dots[] {
 }
 
 export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): FlowView {
-  const of = (kind?: string) => (kind ? m.apps.filter((a) => a.kind === kind) : []);
+  const of = (...kinds: string[]) => m.apps.filter((a) => kinds.includes(a.kind));
+  const players = of(...PLAYERS);
   const live = m.requests.filter(inFlight);
   const stuck = live.filter(isStuck);
   const here = (id: NodeId) => live.filter((r) => at(r) === id);
@@ -220,14 +229,15 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
 
   type Says = Pick<NodeView, "stat" | "tone"> & { role?: string; bad?: string; warn?: string };
   const mk = (id: NodeId, role: string, f: (apps: MediaAppDTO[]) => Says, folder = false): void => {
-    const apps = of(KIND[id]);
+    const apps = of(...kindsAt(id));
     const down = apps.some((a) => a.status === "down");
     const missing = !folder && apps.length === 0;
-    const name = apps.length === 1 ? appName(apps[0]!.name, apps[0]!.kind) : BRAND[id].name;
+    const name = apps.length === 1 ? appName(apps[0]!.name, apps[0]!.kind) : cardName(id, missing ? [] : apps);
+    const b = (id === "plex" && KINDS[apps[0]?.kind ?? ""]) || BRAND[id];
     const x: Says = missing ? { stat: "not set up", tone: "quiet" } : down ? { stat: "down", tone: "bad" } : f(apps);
     const badge = x.bad ? { text: x.bad, tone: "bad" as Tone } : x.warn ? { text: x.warn, tone: "warn" as Tone } : undefined;
     const says = [x.role ?? role, x.stat, badge?.text].filter(Boolean).join(" · ");
-    nodes[id] = { id, name, role: x.role ?? role, stat: x.stat, tone: x.tone, badge, title: `${name}: ${says}`, apps, missing, down };
+    nodes[id] = { id, name, color: b.color, mark: b.mark, role: x.role ?? role, stat: x.stat, tone: x.tone, badge, title: `${name}: ${says}`, apps, missing, down };
   };
 
   mk("seerr", "Requests", (a) => {
@@ -287,9 +297,9 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
       `${noun}s folder`,
       () => {
         const used = lib?.storage[id]?.used ?? 0;
-        // Plex and the *arr count the same titles: one of them, never the sum.
-        const has = (plex: boolean) => (lib?.apps ?? []).filter((a) => (a.kind === "plex") === plex).reduce((n, a) => n + ((plex ? a[kind]?.titles : a[kind]?.with_file) ?? 0), 0);
-        const titles = has(true) || has(false);
+        // The media servers and the *arr count the same titles: the fullest server, or the *arr, never the sum.
+        const counts = (server: boolean) => (lib?.apps ?? []).filter((a) => isPlayer(a.kind) === server).map((a) => (server ? a[kind]?.titles : a[kind]?.with_file) ?? 0);
+        const titles = Math.max(0, ...counts(true)) || counts(false).reduce((n, x) => n + x, 0);
         return {
           role: titles > 0 ? plural(titles, noun) : undefined,
           stat: used > 0 ? bytes(used) : "library",
@@ -318,10 +328,12 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
       bad: failed > 0 ? `${failed} failed` : "",
     };
   });
-  const playing = stat(of("plex"), "playing") ?? 0;
+  const playing = stat(players, "playing") ?? 0;
   mk("plex", "Plays them", () => {
     const st = stuckAt("plex");
-    return { stat: playing > 0 ? `${playing} streaming` : "idle", tone: playing > 0 ? "ok" : "quiet", bad: st > 0 ? `${st} not showing` : "" };
+    const scans = players.map((a) => scanning(a.scan)).filter(Boolean);
+    const scan = scans.length > 1 ? `${scans.length} scanning` : scans[0];
+    return { stat: playing > 0 ? `${playing} streaming` : scan || "idle", tone: playing > 0 ? "ok" : scan ? "info" : "quiet", bad: st > 0 ? `${st} not showing` : "" };
   });
 
   const movies = live.filter((r) => r.type === "movie").length;
@@ -348,7 +360,7 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     { label: "Ready to watch", value: done.length, sub: week > 0 ? `${week} arrived this week` : "of the latest requests", tone: done.length ? "ok" : "quiet", show: "done" },
   ];
   if (processing !== undefined) tiles.push({ label: "FileFlows", value: processing, sub: "processing now", tone: processing > 0 ? "info" : "quiet", node: "ff" });
-  if (of("plex").length > 0) tiles.push({ label: "Plex", value: playing, sub: "streaming now", tone: playing > 0 ? "ok" : "quiet", node: "plex" });
+  if (players.length > 0) tiles.push({ label: new Set(players.map((a) => a.kind)).size > 1 ? "Streaming" : serverName(players), value: playing, sub: players.length > 1 ? "playing now" : "streaming now", tone: playing > 0 ? "ok" : "quiet", node: "plex" });
   return { tiles, nodes, dots: liveDots(m.requests), inFlight: live.length };
 }
 
@@ -407,7 +419,7 @@ interface Says {
   now: string;
   next: string;
 }
-const SAYS: Record<string, (arr: string) => Says> = {
+const SAYS: Record<string, (arr: string, server: string) => Says> = {
   pending: () => ({ app: "Seerr", done: "Approved", now: "Waiting for your approval", next: "" }),
   declined: () => ({ app: "Seerr", done: "Declined", now: "Declined", next: "" }),
   sending: (a) => ({ app: `Seerr → ${a}`, done: `Sent to ${a}`, now: `Sending it to ${a}`, next: `Send it to ${a}` }),
@@ -416,8 +428,8 @@ const SAYS: Record<string, (arr: string) => Says> = {
   downloading: () => ({ app: "qBittorrent", done: "Downloaded", now: "Downloading", next: "Download it" }),
   importing: (a) => ({ app: a, done: "Moved it to the library folder", now: "Moving it to the library folder", next: "Move it to the library folder" }),
   processing: () => ({ app: "FileFlows", done: "Processed and replaced the file", now: "Processing the file", next: "Process the file and replace it" }),
-  adding: () => ({ app: "Plex", done: "Found it in the folder", now: "Scanning the folder for it", next: "Find it in the folder" }),
-  available: () => ({ app: "Plex", done: "Ready to watch", now: "Ready to watch", next: "Ready to watch" }),
+  adding: (_, server) => ({ app: server, done: "Found it in the folder", now: "Scanning the folder for it", next: "Find it in the folder" }),
+  available: (_, server) => ({ app: server, done: "Ready to watch", now: "Ready to watch", next: "Ready to watch" }),
 };
 
 // A step's time; with its day unless it is the day of the step before.
@@ -433,7 +445,8 @@ const clock = (iso: string, before?: string) => {
 export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | "kind">[] = []): TraceStep[] {
   const kind = r.type === "movie" ? "radarr" : "sonarr";
   const arr = r.manager ? nameIn(apps, r.manager) : KINDS[kind]!.name;
-  const say = (stage: string): Says => (SAYS[stage] ?? (() => ({ app: stage, done: stage, now: stage, next: stage })))(arr);
+  const say = (stage: string): Says => (SAYS[stage] ?? (() => ({ app: stage, done: stage, now: stage, next: stage })))(arr, server);
+  const server = sentence(serverName(apps, r.stage_app));
   const out: TraceStep[] = [];
   let before: string | undefined;
   // How it began: asked for in Seerr, or found by the app. Not when the first stage seen says the same.
@@ -479,7 +492,7 @@ const SHORT: Record<string, string> = {
   downloading: "Downloading",
   importing: "Being moved to the library",
   processing: "In FileFlows",
-  adding: "Being added to Plex",
+  adding: "Being added to the media server",
 };
 
 /** Where a request is, in a few words. */

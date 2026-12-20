@@ -2,7 +2,7 @@
 // first, each group with what to do about it and where. Pure; MediaRequests.tsx draws it, mediaList.test.ts checks it.
 import type { MediaAppDTO, MediaRequestDTO } from "./api";
 import { at, inFlight, isStuck, type NodeId, type Tone } from "./mediaFlow";
-import { nameIn } from "./mediaNames";
+import { isPlayer, nameIn, serverName } from "./mediaNames";
 
 export type Show = "open" | "stuck" | "done" | "all";
 
@@ -29,12 +29,13 @@ export interface Group {
   links: GroupLink[];
 }
 
+// {server} in a title or hint is the media server's name.
 interface Kind {
   title: string;
   hint?: string;
   tone: Tone;
   /** Whose page deals with it: the Sonarr / Radarr apps of the items, the app they're at, or an app of this kind. */
-  links?: ("manager" | "stage" | "seerr" | "plex")[];
+  links?: ("manager" | "stage" | "seerr" | "player")[];
   path?: string;
   what?: string; // the page's name in the link: "Open Radarr's queue"
 }
@@ -44,10 +45,10 @@ const QUEUE = { path: "/activity/queue", what: "queue" };
 // In the order listed: what needs a hand first, and of that the items furthest along (least left to do).
 const STUCK: Record<string, Kind> = {
   adding: {
-    title: "In the library folder, but not in Plex",
-    hint: "Scan the library in Plex, and check that it includes the folder the file is in.",
+    title: "In the library folder, but not in {server}",
+    hint: "Scan the library in {server}, and check that it includes the folder the file is in.",
     tone: "bad",
-    links: ["plex"],
+    links: ["player"],
   },
   processing: { title: "Held up in FileFlows", hint: "See the file in FileFlows: it failed, or it's taking unusually long.", tone: "bad", links: ["stage"] },
   importing: {
@@ -95,7 +96,7 @@ const HELD: Record<string, Kind> = {
 };
 
 const MOVING: Record<string, Kind> = {
-  adding: { title: "Being added to Plex", tone: "info" },
+  adding: { title: "Being added to {server}", tone: "info" },
   processing: { title: "In FileFlows", tone: "info" },
   importing: { title: "Being moved to the library", tone: "info", links: ["manager"], ...QUEUE },
   downloading: { title: "Downloading", tone: "info" },
@@ -121,18 +122,19 @@ const byTitle = (a: MediaRequestDTO, b: MediaRequestDTO) => a.title.localeCompar
 /** Groups the requests. Empty groups are left out. */
 export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "name" | "kind" | "url">[]): Group[] {
   const out: Group[] = [];
+  const named = (s: string) => s.replaceAll("{server}", serverName(apps));
   const add = (id: string, k: Kind, items: MediaRequestDTO[], sort: (a: MediaRequestDTO, b: MediaRequestDTO) => number) => {
     if (items.length === 0) return;
     const names = new Set<string>();
     for (const l of k.links ?? []) {
       if (l === "manager") for (const r of items) r.manager && names.add(r.manager);
       else if (l === "stage") for (const r of items) r.stage_app && names.add(r.stage_app);
-      else for (const a of apps) if (a.kind === l) names.add(a.name);
+      else for (const a of apps) if (l === "player" ? isPlayer(a.kind) : a.kind === l) names.add(a.name);
     }
     const links = apps
       .filter((a) => names.has(a.name))
       .map((a) => ({ app: a.name, path: k.path ?? "", label: `${nameIn(apps, a.name)}${k.what ? ` ${k.what}` : ""}` }));
-    out.push({ id, title: k.title, hint: k.hint ?? "", tone: k.tone, items: [...items].sort(sort), links });
+    out.push({ id, title: named(k.title), hint: named(k.hint ?? ""), tone: k.tone, items: [...items].sort(sort), links });
   };
   const longest = (a: MediaRequestDTO, b: MediaRequestDTO) => time(a.since) - time(b.since) || byTitle(a, b);
   const newest = (a: MediaRequestDTO, b: MediaRequestDTO) => time(b.requested_at) - time(a.requested_at) || byTitle(a, b);

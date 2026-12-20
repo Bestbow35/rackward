@@ -50,7 +50,7 @@ the page itself and need no widget.
 | [Dockhand](#dockhand) | dockhand | session | – | Running ✓, Stopped, Paused, Updates, Total ✓, CPU ✓, Memory ✓, Images, Volumes, Stacks, Events today |
 | [Synology Download Station](#downloadstation) | synology | session | source synology | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
 | [Duplicati](#duplicati) | duplicati | session | – | Jobs ✓, Stored, Last backup ✓, Next run ✓, Running, Warnings, Errors ✓ |
-| [Emby](#emby) | emby | header | – | Movies, Series, Episodes, Songs, Playing ✓, Transcoding, Now playing ✓ |
+| [Emby](#emby) | emby | header | media emby | Movies, Series, Episodes, Songs, Playing ✓, Transcoding, Now playing ✓ |
 | [ESPHome](#esphome) | esphome | basic | – | Online ✓, Offline ✓, Not online ✓, Unknown, Total ✓ |
 | [evcc](#evcc) | evcc |  | – | PV (kW) ✓, Grid (kW) ✓, Home (kW) ✓, Charging (kW) ✓ |
 | [RSS / Atom feed](#feed) |  |  | – | Latest ✓ |
@@ -80,7 +80,7 @@ the page itself and need no widget.
 | [Immich](#immich) | immich | header | – | Users ✓, Photos ✓, Videos ✓, Storage ✓ |
 | [Jackett](#jackett) | jackett | query | – | Configured ✓, Errored ✓ |
 | [JDownloader](#jdownloader) | jdownloader | session, internet | – | Queue ✓, Size ✓, Remaining ✓, Speed ✓, Packages |
-| [Jellyfin](#jellyfin) | jellyfin | header | – | Movies, Series, Episodes, Songs, Albums, Playing ✓, Transcoding, Now playing ✓ |
+| [Jellyfin](#jellyfin) | jellyfin | header | media jellyfin | Movies, Series, Episodes, Songs, Albums, Playing ✓, Transcoding, Now playing ✓ |
 | [Jellystat](#jellystat) | jellystat | header | – | Songs ✓, Movies ✓, Episodes ✓, Other ✓ |
 | [Karakeep](#karakeep) | karakeep | bearer | – | Bookmarks ✓, Favourites ✓, Archived ✓, Highlights ✓, Lists, Tags |
 | [Kavita](#kavita) | kavita | session | – | Series ✓, Files ✓ |

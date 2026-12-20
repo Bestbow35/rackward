@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "title": "Paper Lanterns",
+  "year": 2019,
+  "hasFile": true,
+  "isAvailable": true,
+  "path": "/data/movies/Paper Lanterns (2019)",
+  "rootFolderPath": "/data/movies",
+  "added": "0001-01-01T00:00:00Z",
+  "titleSlug": "9001",
+  "movieFile": {
+    "relativePath": "Paper Lanterns.mkv"
+  }
+}

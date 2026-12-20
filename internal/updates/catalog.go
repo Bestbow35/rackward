@@ -40,6 +40,8 @@ var Products = []Product{
 	{ID: "flaresolverr", Name: "FlareSolverr", Media: []string{"flaresolverr"}, Feed: "github:FlareSolverr/FlareSolverr"},
 	{ID: "qbittorrent", Name: "qBittorrent", Media: []string{"qbittorrent"}, CPE: "a:qbittorrent:qbittorrent"},
 	{ID: "plex", Name: "Plex Media Server", Media: []string{"plex"}, CPE: "a:plex:media_server"},
+	{ID: "jellyfin", Name: "Jellyfin", Media: []string{"jellyfin"}, Feed: "github:jellyfin/jellyfin", CPE: "a:jellyfin:jellyfin"},
+	{ID: "emby", Name: "Emby", Media: []string{"emby"}, Feed: "github:MediaBrowser/Emby.Releases", CPE: "a:emby:emby"},
 	{ID: "pihole", Name: "Pi-hole", DNS: []string{"pihole"}, CPE: "a:pi-hole:pi-hole"},
 	{ID: "adguard", Name: "AdGuard Home", DNS: []string{"adguard"}, Feed: "github:AdguardTeam/AdGuardHome", CPE: "a:adguard:adguardhome"},
 	{ID: "technitium", Name: "Technitium DNS", DNS: []string{"technitium"}, Feed: "github:TechnitiumSoftware/DnsServer", CPE: "a:technitium:dnsserver"},

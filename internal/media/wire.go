@@ -198,6 +198,14 @@ type seerrPlex struct {
 	MachineID string `json:"machineId" scrub:"serial"`
 }
 
+// seerrMediaBrowser is GET /api/v1/settings/jellyfin: the Emby or Jellyfin
+// Seerr uses. The answer also holds that server's API key, which isn't read.
+type seerrMediaBrowser struct {
+	IP       string `json:"ip" scrub:"host"`
+	Port     int    `json:"port"`
+	ServerID string `json:"serverId" scrub:"serial"`
+}
+
 type seerrRequests struct {
 	PageInfo struct {
 		Results int `json:"results"`
@@ -220,6 +228,8 @@ type seerrRequests struct {
 			ExternalServiceID4k *int    `json:"externalServiceId4k,omitempty"`
 			RatingKey           *string `json:"ratingKey,omitempty"`
 			RatingKey4k         *string `json:"ratingKey4k,omitempty"`
+			JellyfinMediaID     *string `json:"jellyfinMediaId,omitempty"` // Emby's too
+			JellyfinMediaID4k   *string `json:"jellyfinMediaId4k,omitempty"`
 		} `json:"media"`
 	} `json:"results"`
 }
@@ -402,10 +412,13 @@ type plexIdentity struct {
 type plexSections struct {
 	MediaContainer struct {
 		Directory []struct {
-			Key      string `json:"key"`
-			Type     string `json:"type"`
-			Title    string `json:"title" scrub:"label"`
-			Location []struct {
+			Key   string `json:"key"`
+			Type  string `json:"type"`
+			Title string `json:"title" scrub:"label"`
+			// Refreshing: being scanned now. ScannedAt: when it last was (Unix seconds).
+			Refreshing bool  `json:"refreshing,omitempty"`
+			ScannedAt  int64 `json:"scannedAt,omitempty"`
+			Location   []struct {
 				Path string `json:"path" scrub:"root"`
 			} `json:"Location"`
 		} `json:"Directory"`
@@ -446,6 +459,8 @@ func WireType(kind, file string) any {
 			return &seerrServers{}
 		case "settings/plex.json":
 			return &seerrPlex{}
+		case "settings/jellyfin.json":
+			return &seerrMediaBrowser{}
 		case "request.json":
 			return &seerrRequests{}
 		}
@@ -506,6 +521,8 @@ func WireType(kind, file string) any {
 		case strings.HasPrefix(file, "library-file/list-"):
 			return &ffFiles{}
 		}
+	case "emby", "jellyfin":
+		return mbWireType(file)
 	case "plex":
 		switch {
 		case file == "identity.json":

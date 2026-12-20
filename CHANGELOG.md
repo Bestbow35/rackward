@@ -6,6 +6,18 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.11.0 — 2026-12-20
+
+- **Emby and Jellyfin on the Media page.** Add either one (or both, next to Plex) under *Set up apps* with an API key.
+  Requests are followed until your server can play them, the diagram shows how many are streaming, and *Library &
+  storage* compares what Radarr and Sonarr downloaded with what your server lists. Rackward finds both on your network
+  by itself, and their Home widgets can use the same key.
+- **See when your media server is scanning.** The Media page shows that Plex, Emby or Jellyfin is scanning its libraries
+  (with the percentage for Emby and Jellyfin) and when the last scan ended. The comparison says so too, so a half-scanned
+  library no longer looks like missing files.
+- **No more false "stuck" without Plex.** On a stack without Plex, every finished request stayed at "Being added to Plex"
+  and counted as stuck after an hour. With no media server set up, Rackward now goes by what Seerr says.
+
 ## v1.10.0 — 2026-12-20
 
 - **The Media page shows the route and tells you what to do.** Requests are now drawn as a diagram: Seerr, Radarr and

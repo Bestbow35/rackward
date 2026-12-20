@@ -203,7 +203,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             <li>
               <span className={`dot dot-${state.mediaApps > 0 ? "up" : "gone"}`} />{" "}
               <a href={href({ page: "media" })}>Media</a>: follow a request from Seerr through Sonarr/Radarr and your
-              download client to Plex. <span className="muted">Needs step 2 first: the apps are found on your servers.</span>
+              download client to Plex, Emby or Jellyfin. <span className="muted">Needs step 2 first: the apps are found on your servers.</span>
             </li>
             <li>
               <span className={`dot dot-${hasProxy ? "up" : "gone"}`} />{" "}

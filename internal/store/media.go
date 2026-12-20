@@ -53,6 +53,19 @@ type MediaApp struct {
 	Torrents *MediaTorrents
 	// Folders: where it keeps things, as last read.
 	Folders *MediaFolders
+	// Scan: a media server's library scan (nil for other apps, and when it doesn't say).
+	Scan *MediaScan
+}
+
+// MediaScan is a media server's library scan (decision 0090): running, or how
+// the last one ended.
+type MediaScan struct {
+	Running bool `json:"running"`
+	// Percent: how far it is, as the server says; nil when it doesn't.
+	Percent *int `json:"percent,omitempty"`
+	// EndedAt and Result are of the last scan that ended: ok | failed | cancelled.
+	EndedAt *time.Time `json:"ended_at,omitempty"`
+	Result  string     `json:"result,omitempty"`
 }
 
 // MediaFolders is where an app keeps things (decision 0046): how the NAS
@@ -197,13 +210,13 @@ type MediaState struct {
 func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 	st := &MediaState{}
 	err := s.each(ctx, "media apps", `SELECT name, kind, url, version, status, health, error, fails, since, checked_at,
-		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats, torrents, folders
+		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats, torrents, folders, scan
 		FROM media_app ORDER BY name`,
 		func(rows *sql.Rows) error {
 			var a MediaApp
-			var since, checked, aliases, aliasSvcs, issues, stats, torrents, folders string
+			var since, checked, aliases, aliasSvcs, issues, stats, torrents, folders, scan string
 			if err := rows.Scan(&a.Name, &a.Kind, &a.URL, &a.Version, &a.Status, &a.Health, &a.Error, &a.Fails, &since, &checked,
-				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats, &torrents, &folders); err != nil {
+				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats, &torrents, &folders, &scan); err != nil {
 				return err
 			}
 			_ = json.Unmarshal([]byte(aliases), &a.Aliases)
@@ -216,6 +229,9 @@ func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 			}
 			if folders != "" {
 				_ = json.Unmarshal([]byte(folders), &a.Folders)
+			}
+			if scan != "" {
+				_ = json.Unmarshal([]byte(scan), &a.Scan)
 			}
 			if a.CheckedAt.After(st.At) {
 				st.At = a.CheckedAt
@@ -289,19 +305,22 @@ func (s *Store) SaveMedia(ctx context.Context, st *MediaState, events []model.Ev
 				svc = a.ServiceID
 			}
 		}
-		torrents, folders := "", ""
+		torrents, folders, scan := "", "", ""
 		if a.Torrents != nil {
 			torrents = js(a.Torrents)
 		}
 		if a.Folders != nil {
 			folders = js(a.Folders)
 		}
+		if a.Scan != nil {
+			scan = js(a.Scan)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO media_app (name, kind, url, version, status, health, error, fails, since,
-			checked_at, device_id, service_id, aliases, alias_services, issues, stats, torrents, folders)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			checked_at, device_id, service_id, aliases, alias_services, issues, stats, torrents, folders, scan)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			a.Name, a.Kind, a.URL, a.Version, a.Status, a.Health, a.Error, a.Fails, optTS(a.Since), optTS(a.CheckedAt),
 			dev, svc, js(nonNilSlice(a.Aliases)), js(nonNilSlice(a.AliasServices)), js(nonNilSlice(a.Issues)),
-			js(nonNilSlice(a.Stats)), torrents, folders); err != nil {
+			js(nonNilSlice(a.Stats)), torrents, folders, scan); err != nil {
 			return nil, fmt.Errorf("store: media app %s: %w", a.Name, err)
 		}
 	}

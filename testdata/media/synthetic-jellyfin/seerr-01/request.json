@@ -1,0 +1,54 @@
+{
+  "pageInfo": {
+    "results": 3
+  },
+  "results": [
+    {
+      "id": 1,
+      "status": 2,
+      "type": "movie",
+      "is4k": false,
+      "createdAt": "2026-12-18T10:00:00Z",
+      "updatedAt": "2026-12-18T10:05:00Z",
+      "media": {
+        "tmdbId": 9001,
+        "status": 5,
+        "status4k": 0,
+        "serviceId": 0,
+        "externalServiceId": 1,
+        "jellyfinMediaId": "00000000-0000-0000-0000-00000000000b"
+      }
+    },
+    {
+      "id": 2,
+      "status": 2,
+      "type": "movie",
+      "is4k": false,
+      "createdAt": "2026-12-18T10:00:00Z",
+      "updatedAt": "2026-12-18T10:05:00Z",
+      "media": {
+        "tmdbId": 9002,
+        "status": 3,
+        "status4k": 0,
+        "serviceId": 0,
+        "externalServiceId": 2
+      }
+    },
+    {
+      "id": 3,
+      "status": 2,
+      "type": "tv",
+      "is4k": false,
+      "createdAt": "2026-12-18T10:00:00Z",
+      "updatedAt": "2026-12-18T10:05:00Z",
+      "media": {
+        "tmdbId": 9003,
+        "status": 5,
+        "status4k": 0,
+        "serviceId": 0,
+        "externalServiceId": 1,
+        "jellyfinMediaId": "00000000000000000000000000000015"
+      }
+    }
+  ]
+}

@@ -16,6 +16,7 @@ func init() {
 			{Name: "counts", Path: "/emby/Items/Counts"},
 		},
 		Fields: embyFields(false),
+		Borrow: []Borrow{{From: "media", Kind: "emby", Inputs: map[string]string{"key": "api_key"}}},
 		Guide: Guide{
 			Needs: "Emby's address and an API key.",
 			Steps: []string{"In Emby open Settings → Advanced → API Keys and add a key named Rackward.",

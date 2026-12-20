@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,10 +28,17 @@ type seerrServer struct {
 // parsed holds what references are resolved against.
 type parsed struct {
 	keyID    map[string]string // app → KeyID of its configured key
-	machine  map[string]string // plex app → machine identifier
+	machine  map[string]string // media server → its own ID
 	servers  map[string][]seerrServer
-	plexRef  map[string]Ref                  // seerr app → its Plex
-	sections map[string][]store.MediaSection // Plex app → its libraries
+	players  map[string][]playerRef          // seerr app → its media server
+	sections map[string][]store.MediaSection // media server → its libraries
+}
+
+// playerRef is the media server a Seerr names in its settings: a Plex, or an
+// Emby / Jellyfin (Seerr keeps those two in one place).
+type playerRef struct {
+	Ref   Ref
+	Kinds []string
 }
 
 // Parse turns a recording into a Snapshot. Pure: no I/O, no clock (the
@@ -43,7 +51,7 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 	s := &Snapshot{At: m.At, Items: map[string]map[int]ArrItem{}, Queue: map[string][]QueueItem{},
 		Torrents: map[string]Torrent{}, PlexItems: map[string]PlexItem{},
 		p: &parsed{keyID: map[string]string{}, machine: map[string]string{}, servers: map[string][]seerrServer{},
-			plexRef: map[string]Ref{}, sections: map[string][]store.MediaSection{}}}
+			players: map[string][]playerRef{}, sections: map[string][]store.MediaSection{}}}
 	for _, a := range m.Apps {
 		st := &AppState{Name: a.Name, Kind: a.Kind, URL: a.URL}
 		s.Apps = append(s.Apps, st)
@@ -91,6 +99,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parseFileFlows(st, files)
 		case "plex":
 			err = s.parsePlex(st, files)
+		case "emby", "jellyfin":
+			err = s.parseMediaBrowser(st, files)
 		default:
 			err = fmt.Errorf("unknown kind %q", a.Kind)
 		}
@@ -181,10 +191,15 @@ func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
 		if v.MachineID == "" && v.IP == "" {
 			return
 		}
-		ref := Ref{Role: "library", Host: strings.ToLower(v.IP), Port: v.Port, MachineID: v.MachineID,
-			Detail: "Seerr checks availability in it"}
-		s.p.plexRef[st.Name] = ref
-		st.Refs = append(st.Refs, ref)
+		s.addPlayer(st, v.IP, v.Port, v.MachineID, "plex")
+	}); err != nil {
+		return err
+	}
+	if err := decode(f, seerrServerFile, &seerrMediaBrowser{}, func(v *seerrMediaBrowser) {
+		if v.ServerID == "" && v.IP == "" {
+			return
+		}
+		s.addPlayer(st, v.IP, v.Port, v.ServerID, mediaBrowserKinds...)
 	}); err != nil {
 		return err
 	}
@@ -193,9 +208,10 @@ func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
 		for _, x := range v.Results {
 			r := Request{App: st.Name, ID: x.ID, Type: x.Type, Status: x.Status, Created: x.CreatedAt, Updated: x.UpdatedAt,
 				Is4K: x.Is4k, MediaState: x.Media.Status, TmdbID: x.Media.TmdbID}
-			srv, ext, rk := x.Media.ServiceID, x.Media.ExternalServiceID, x.Media.RatingKey
+			srv, ext, rk, mb := x.Media.ServiceID, x.Media.ExternalServiceID, x.Media.RatingKey, x.Media.JellyfinMediaID
 			if x.Is4k {
-				srv, ext, rk, r.MediaState = x.Media.ServiceID4k, x.Media.ExternalServiceID4k, x.Media.RatingKey4k, x.Media.Status4k
+				srv, ext, rk, mb = x.Media.ServiceID4k, x.Media.ExternalServiceID4k, x.Media.RatingKey4k, x.Media.JellyfinMediaID4k
+				r.MediaState = x.Media.Status4k
 			}
 			if srv == nil {
 				srv = x.ServerID
@@ -208,6 +224,9 @@ func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
 			}
 			if rk != nil {
 				r.RatingKey = *rk
+			}
+			if mb != nil {
+				r.ServerItem = mbItemID(*mb)
 			}
 			if x.Status == 1 {
 				pending++
@@ -225,6 +244,13 @@ func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
 			st.Stats = append(st.Stats, Stat{Label: "waiting for approval", Value: strconv.Itoa(pending)})
 		}
 	})
+}
+
+// addPlayer notes the media server a Seerr checks availability in.
+func (s *Snapshot) addPlayer(seerr *AppState, host string, port int, id string, kinds ...string) {
+	ref := Ref{Role: "library", Host: strings.ToLower(host), Port: port, MachineID: id, Detail: "Seerr checks availability in it"}
+	s.p.players[seerr.Name] = append(s.p.players[seerr.Name], playerRef{ref, kinds})
+	seerr.Refs = append(seerr.Refs, ref)
 }
 
 func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
@@ -590,6 +616,21 @@ func parseFileFlowsNoAPI(st *AppState, f map[string][]byte) error {
 	})
 }
 
+// plexScan adds one library to what Plex says about scanning: each library is
+// scanned on its own, and how far it is isn't in the list.
+func plexScan(st *AppState, refreshing bool, scannedAt int64) {
+	if !refreshing && scannedAt <= 0 {
+		return
+	}
+	if st.Scan == nil {
+		st.Scan = &store.MediaScan{}
+	}
+	st.Scan.Running = st.Scan.Running || refreshing
+	if at := time.Unix(scannedAt, 0).UTC(); scannedAt > 0 && (st.Scan.EndedAt == nil || at.After(*st.Scan.EndedAt)) {
+		st.Scan.EndedAt, st.Scan.Result = &at, "ok"
+	}
+}
+
 func (s *Snapshot) parsePlex(st *AppState, f map[string][]byte) error {
 	if err := decode(f, "identity.json", &plexIdentity{}, func(v *plexIdentity) {
 		st.Version = v.MediaContainer.Version
@@ -608,6 +649,7 @@ func (s *Snapshot) parsePlex(st *AppState, f map[string][]byte) error {
 			if d.Type == "movie" || d.Type == "show" {
 				s.p.sections[st.Name] = append(s.p.sections[st.Name], sec)
 				st.Folders.Sections = append(st.Folders.Sections, sec)
+				plexScan(st, d.Refreshing, d.ScannedAt)
 			}
 		}
 	}); err != nil {
@@ -645,7 +687,7 @@ func (s *Snapshot) parsePlex(st *AppState, f map[string][]byte) error {
 func appHostPort(a *AppState) (string, int) { return hostPort(a.URL, 0) }
 
 // resolve finds the configured app a reference points at: by API key, by
-// Plex machine ID, or by host and port. Never by name.
+// a media server's own ID, or by host and port. Never by name.
 func (s *Snapshot) resolve(r Ref, kinds ...string) *AppState {
 	ok := func(a *AppState) bool {
 		if len(kinds) == 0 {
@@ -705,14 +747,41 @@ func (s *Snapshot) arrFor(r Request) *AppState {
 	return nil
 }
 
-// plexFor is the Plex a Seerr app checks (every Plex if it can't be resolved).
-func (s *Snapshot) plexFor(seerr string) []*AppState {
-	if ref, ok := s.p.plexRef[seerr]; ok {
-		if a := s.resolve(ref, "plex"); a != nil {
-			return []*AppState{a}
+// playersFor lists the media servers that can play a request: the one its
+// Seerr checks, of the kind Seerr has an item ID for; every one of that kind
+// if it can't be resolved. None: no server Rackward reads can say.
+func (s *Snapshot) playersFor(r Request) []*AppState {
+	var item []string // the kinds its item ID is for
+	switch {
+	case r.ServerItem != "":
+		item = mediaBrowserKinds
+	case r.RatingKey != "":
+		item = []string{"plex"}
+	}
+	var kinds []string
+	var out []*AppState
+	for _, p := range s.p.players[r.App] {
+		if item != nil && !slices.Contains(item, p.Kinds[0]) {
+			continue
+		}
+		kinds = append(kinds, p.Kinds...)
+		if a := s.resolve(p.Ref, p.Kinds...); a != nil {
+			out = append(out, a)
 		}
 	}
-	return s.ofKind("plex")
+	if len(out) > 0 {
+		return out
+	}
+	if kinds == nil {
+		kinds = item
+	}
+	if kinds == nil {
+		kinds = playerKinds
+	}
+	for _, k := range kinds {
+		out = append(out, s.ofKind(k)...)
+	}
+	return out
 }
 
 // downloadersOf lists the download clients an *arr uses (every qBittorrent if

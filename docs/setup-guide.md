@@ -64,6 +64,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
+| Emby and Jellyfin on the Media page (§13) | Emby 4.10, Jellyfin 12.4 | ✅ real servers: found, libraries, movies, shows, episodes, scans, streaming; 🟨 a request through a Seerr that uses them: stand-ins only (2026-12-19) |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
@@ -1866,7 +1867,7 @@ into it, and each message with its delivery state.
 ## 13. Media stack (Seerr, Sonarr, Radarr, …)
 
 Rackward can show your media stack as one pipeline: each app's health, how they're connected,
-and recent requests followed from Seerr all the way to Plex. It reads every app with **GET
+and recent requests followed from Seerr all the way to Plex, Emby or Jellyfin. It reads every app with **GET
 requests only**.
 
 **First: add your network and servers.** Rackward finds the apps on the VMs and containers its other
@@ -1900,6 +1901,8 @@ Where the keys are:
 - **Plex token:** on the Plex server, `sudo grep -o 'PlexOnlineToken="[^"]*"' "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml"`,
   or in Plex Web: an item → ⋯ → Get Info → View XML, the URL ends in `X-Plex-Token=…`. It is your
   account's token.
+- **Jellyfin:** Dashboard → API Keys → add one named Rackward. If the server has a base URL, include it in the address.
+- **Emby:** Settings → Advanced → API Keys → add one named Rackward. `/emby` in the address is optional.
 - **qBittorrent:** no key, if *Settings → Web UI → Bypass authentication for clients in whitelisted IP
   subnets* lists the Rackward host (keep that list narrow: one /32, or your management network; never
   `0.0.0.0/0`). Rackward doesn't log in.
@@ -1933,30 +1936,34 @@ media:
     - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }
     - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200", api_key: "${RACKWARD_FILEFLOWS_TOKEN}" }  # token: newer versions
     - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
+    - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
+    - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
 ```
 
 **What is read** (GET only), besides each app's status and version:
 
 | App | What |
 |---|---|
-| Seerr | the latest requests and their state, which Sonarr / Radarr / Plex it uses; the title of a request neither Sonarr nor Radarr has yet (`/api/v1/movie/<id>`, `/api/v1/tv/<id>`) |
+| Seerr | the latest requests and their state, which Sonarr / Radarr and Plex / Emby / Jellyfin it uses; the title of a request neither Sonarr nor Radarr has yet (`/api/v1/movie/<id>`, `/api/v1/tv/<id>`) |
 | Sonarr, Radarr | the queue with the reason an entry waits, health warnings, download clients, indexers, root folders, disk space, and the titles the requests are about |
 | Prowlarr | indexers and which of them fail, the apps and proxies it's connected to |
 | qBittorrent | transfer speed, the torrents' state, progress, size and folder |
 | FileFlows | its queue and failed files, where its API answers without a login; else, with a token, how many files wait, are processed, are done and failed, and the space saved (`/webhook/fenrus`) |
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
+| Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
 
 **3. Check it:** the **Media** page draws the route with each app on it, and lists every followed request under what
 it's waiting for, with a link to the page where you deal with it (the links use the app's Home card address);
 `rackward media -config config.yaml -pipeline` prints the same.
 
 **How things are linked.** Never by names: Seerr → Sonarr/Radarr by the API key Seerr stores (so
-port forwards don't matter), Seerr → Plex by its machine ID, Sonarr/Radarr → their download client
+port forwards don't matter), Seerr → Plex, Emby or Jellyfin by the server's own ID, Sonarr/Radarr → their download client
 and Prowlarr by address, Prowlarr → its apps and FlareSolverr/Byparr by address, and Sonarr/Radarr →
-FileFlows/Plex when the same file (path relative to each app's library) shows up in both.
+FileFlows and the media server when the same file (path relative to each app's library) shows up in both.
 
 **Stages of a request:** waiting for approval → sending to Sonarr/Radarr → (not released yet) →
-searching → downloading → importing → processing (FileFlows) → adding to Plex → ready to watch. A request
+searching → downloading → importing → processing (FileFlows) → adding to the media server → ready to watch. With no
+media server set up, a request is ready when Seerr says it is available. A request
 is **stuck** after `media.stuck_after` at a stage (searching 24 h, downloading 6 h, importing 1 h,
 processing 2 h, adding 1 h, sending 30 min), or at once on an explicit failure (FileFlows failed, an
 import blocked). When Sonarr or Radarr says why a finished download isn't imported, or nobody is sending a download,
@@ -1966,7 +1973,7 @@ a stopped stage gives one message, with every request stuck behind it folded in.
 
 ### Library & storage
 
-Media → **Library & storage** counts and sizes what Radarr, Sonarr and Plex hold, shows qBittorrent's
+Media → **Library & storage** counts and sizes what Radarr, Sonarr and your media server (Plex, Emby or Jellyfin) hold, shows qBittorrent's
 torrents by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
 in the apps.
 
@@ -1977,12 +1984,13 @@ in the apps.
 | Radarr | `/api/v3/movie` (every movie) | every 15 min |
 | Sonarr | `/api/v3/series` (every series) | every 15 min |
 | Plex | `/library/sections/{library}/all` (movies; shows and episodes), 500 at a time | every 15 min |
+| Emby, Jellyfin | `/Items` per library (movies; shows and episodes), 250 at a time | every 15 min |
 | qBittorrent | `/api/v2/torrents/info` (state, progress, size, save path; not names) | every round |
 
 **Settings** (the *Settings* button on that view):
 - **Reading the libraries:** on or off, and every 5 min, 15 min, 1 h, 6 h or day. *Read now* reads at once.
   With tens of thousands of items, read less often.
-- **Plex libraries to compare:** untick the ones Sonarr and Radarr don't manage (home videos…).
+- **Media server libraries to compare:** untick the ones Sonarr and Radarr don't manage (home videos…).
 - **Where it's stored on the NAS:** found automatically (below); untick *automatic* for a kind to pick the
   datasets, shares or volumes yourself.
 
@@ -2007,7 +2015,8 @@ found. *Found automatically* · *change* shows why when you hover it.
 Sizes are read with health (every 15 minutes). Radarr's and Sonarr's figures leave out snapshots and anything
 they don't manage, so a dataset is often larger than the library in it.
 
-**Reading the comparison.** Titles are matched by their TMDB / TVDB / IMDb IDs, else by the same file or
+**Reading the comparison.** While the server scans its libraries, what it hasn't reached yet is listed as missing; the
+page says when a scan is running. With Emby or Jellyfin, read their name for Plex. Titles are matched by their TMDB / TVDB / IMDb IDs, else by the same file or
 series folder, never by title.
 
 | List | Usually means |

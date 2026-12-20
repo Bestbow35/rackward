@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MediaAppDTO, MediaDTO, MediaRequestDTO } from "./api";
 import type { FlowLibrary } from "./mediaFlow";
 import { buildFlow, routeEdges, traceStates, traceSteps, traceStatus, why, CANVAS, EDGES, NODE, POS, LANE_NODES, STEPS } from "./mediaFlow";
+import { scanText } from "./mediaNames";
 
 const NOW = Date.parse("2026-12-19T12:00:00Z");
 const day = (d: number) => new Date(NOW - d * 86400000).toISOString();
@@ -13,6 +14,25 @@ const req = (key: string, type: "movie" | "tv", stage: string, extra: Partial<Me
   key, app: "seerr", id: 1, type, title: key, stage, steps: [{ stage, at: day(1) }], since: day(1), ...extra,
 });
 const media = (apps: MediaAppDTO[], requests: MediaRequestDTO[]): MediaDTO => ({ apps, edges: [], requests, stages: [] });
+
+describe("library scan", () => {
+  const server = (scan: MediaAppDTO["scan"], playing = "0") => buildFlow(media([app("jellyfin", [["playing", playing]], { scan })], []), null, NOW).nodes.plex.stat;
+  it("shows on the card while nothing plays", () => {
+    expect(server({ running: true, percent: 34 })).toBe("scanning 34%");
+    expect(server({ running: true })).toBe("scanning"); // Plex doesn't say how far
+    expect(server({ running: true, percent: 34 }, "2")).toBe("2 streaming");
+    expect(server({ running: false, ended_at: day(1), result: "ok" })).toBe("idle");
+  });
+  it("counts them when several scan", () => {
+    const two = [app("emby", [], { scan: { running: true, percent: 87 } }), app("jellyfin", [], { scan: { running: true, percent: 66 } })];
+    expect(buildFlow(media(two, []), null, NOW).nodes.plex.stat).toBe("2 scanning");
+  });
+  it("says how the last one ended", () => {
+    expect(scanText({ running: false, ended_at: day(1), result: "failed" }, NOW)).toContain("failed");
+    expect(scanText({ running: false, ended_at: day(1), result: "ok" }, NOW)).toContain("last scanned");
+    expect(scanText({ running: false }, NOW)).toBe("");
+  });
+});
 
 describe("buildFlow", () => {
   const apps = [
@@ -68,6 +88,20 @@ describe("buildFlow", () => {
     expect(ff.map((d) => [d.id, d.ink])).toEqual([["tv-ff/tv", "ff"], ["ff-tv/tv", "ff"]]);
     const many = Array.from({ length: 9 }, (_, i) => req(`m${i}`, "movie", "searching"));
     expect(buildFlow(media(apps, many), null, NOW).dots[0]).toMatchObject({ id: "radarr-prowlarr/movies", n: 3 });
+  });
+  it("puts whichever media server there is on the last card", () => {
+    const rest = apps.filter((a) => a.kind !== "plex");
+    const jf = buildFlow(media([...rest, app("jellyfin", [["playing", "1"]])], []), null, NOW);
+    expect(jf.nodes.plex).toMatchObject({ name: "Jellyfin", mark: "Jf", stat: "1 streaming", missing: false });
+    expect(jf.tiles.at(-1)).toMatchObject({ label: "Jellyfin", value: 1 });
+    const both = buildFlow(media([...apps, app("emby", [["playing", "3"]])], []), null, NOW);
+    expect(both.nodes.plex.name).toBe("Plex and Emby");
+    expect(both.tiles.at(-1)).toMatchObject({ label: "Streaming", value: 5 });
+    expect(buildFlow(media(rest, []), null, NOW).nodes.plex).toMatchObject({ name: "Media server", missing: true });
+  });
+  it("names the media server in a request's steps", () => {
+    const steps = traceSteps(req("a", "movie", "adding", { stage_app: "emby" }), [app("plex"), app("emby")]);
+    expect(steps.at(-1)!.app).toBe("Emby");
   });
   it("counts a folder's titles once, though Plex and the app both list them", () => {
     const t = { titles: 10, with_file: 8, missing: 2, episodes: 0, size: 1 };

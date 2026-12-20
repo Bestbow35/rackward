@@ -28,7 +28,7 @@ type MediaStuck struct {
 	Downloading time.Duration `yaml:"downloading"` // in the download client
 	Importing   time.Duration `yaml:"importing"`   // downloaded, not imported
 	Processing  time.Duration `yaml:"processing"`  // in FileFlows
-	Adding      time.Duration `yaml:"adding"`      // file in place, not playable in Plex yet
+	Adding      time.Duration `yaml:"adding"`      // file in place, not playable in the media server yet
 	// Blocked: a request held up because an app it waits on is down counts
 	// as stuck once that app has been down this long (any stage).
 	Blocked time.Duration `yaml:"blocked"`
@@ -39,7 +39,7 @@ type MediaApp struct {
 	Name     string `yaml:"name"`
 	Kind     string `yaml:"kind"`
 	URL      string `yaml:"url"`
-	APIKey   string `yaml:"api_key"` // X-Api-Key (Seerr, Sonarr, Radarr, Prowlarr) or X-Plex-Token (Plex)
+	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, Emby, Jellyfin) or Plex token
 	Insecure bool   `yaml:"insecure"`
 	Enabled  *bool  `yaml:"enabled"` // default true
 }
@@ -57,14 +57,16 @@ const (
 	MediaFlareSolverr = "flaresolverr" // FlareSolverr or Byparr
 	MediaFileFlows    = "fileflows"
 	MediaPlex         = "plex"
+	MediaEmby         = "emby"
+	MediaJellyfin     = "jellyfin"
 )
 
 // MediaKinds lists every media app kind.
 var MediaKinds = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaQBittorrent,
-	MediaFlareSolverr, MediaFileFlows, MediaPlex}
+	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin}
 
 // mediaNeedsKey: kinds whose API needs a key.
-var mediaNeedsKey = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaPlex}
+var mediaNeedsKey = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaPlex, MediaEmby, MediaJellyfin}
 
 func (c *Config) mediaDefaults() {
 	m := &c.Media

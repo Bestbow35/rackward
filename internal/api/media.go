@@ -39,6 +39,8 @@ type MediaAppDTO struct {
 	// NAS: for a download client, the downloads as the NAS counts them
 	// (decision 0046). Absent when no NAS sizes are read.
 	NAS *MediaAppNAS `json:"nas,omitempty"`
+	// Scan: a media server's library scan (decision 0090).
+	Scan *store.MediaScan `json:"scan,omitempty"`
 }
 
 // MediaAppNAS is the downloads storage: Areas make up Used; Within hold the
@@ -98,7 +100,8 @@ type MediaDTO struct {
 }
 
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
-	"flaresolverr": "proxy", "qbittorrent": "download", "fileflows": "process", "plex": "library"}
+	"flaresolverr": "proxy", "qbittorrent": "download", "fileflows": "process",
+	"plex": "library", "emby": "library", "jellyfin": "library"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).
 var mediaStages = []string{"pending", "declined", "sending", "unreleased", "searching", "downloading", "importing",
@@ -126,7 +129,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		out.Apps = append(out.Apps, MediaAppDTO{Name: a.Name, Kind: a.Kind, Role: mediaRoles[a.Kind], URL: a.URL,
 			Version: a.Version, Status: a.Status, Health: a.Health, Error: a.Error, Since: optTime(a.Since),
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
-			Stats: nonNil(append(figures[a.Name], a.Stats...))})
+			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan})
 		if a.Kind == "qbittorrent" {
 			out.Apps[len(out.Apps)-1].NAS = downloads
 		}

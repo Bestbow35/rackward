@@ -57,7 +57,7 @@ type Ref struct {
 	Host      string // lower-case host
 	Port      int
 	KeyID     string // Seerr → Sonarr/Radarr: the key it uses
-	MachineID string // Seerr → Plex
+	MachineID string // Seerr → Plex / Emby / Jellyfin: the server's own ID
 	Detail    string // evidence text
 }
 
@@ -77,6 +77,8 @@ type AppState struct {
 	Torrents *store.MediaTorrents
 	// Folders: where it keeps things.
 	Folders store.MediaFolders
+	// Scan: a media server's library scan; nil when it doesn't say.
+	Scan *store.MediaScan
 }
 
 // Request is a media request from Seerr.
@@ -92,8 +94,9 @@ type Request struct {
 	Updated    time.Time
 	ServerID   int // Seerr's Sonarr/Radarr server ID (Seerr numbers them from 0)
 	HasServer  bool
-	ItemID     int // the movie/series ID in Sonarr/Radarr
-	RatingKey  string
+	ItemID     int    // the movie/series ID in Sonarr/Radarr
+	RatingKey  string // its Plex item
+	ServerItem string // its Emby / Jellyfin item (mbItemID)
 	TmdbID     int
 	Is4K       bool
 }
@@ -155,7 +158,8 @@ type FFFile struct {
 	Since   time.Time
 }
 
-// PlexItem is a library item looked up by rating key.
+// PlexItem is a library item of a media server (Plex, Emby or Jellyfin),
+// looked up by the ID Seerr has for it.
 type PlexItem struct {
 	App      string
 	Key      string
@@ -174,12 +178,20 @@ type Snapshot struct {
 	Queue     map[string][]QueueItem     // arr app → queue
 	Torrents  map[string]Torrent         // lower-case hash → torrent
 	FFFiles   []FFFile
-	PlexItems map[string]PlexItem // rating key → item
+	PlexItems map[string]PlexItem // Request.itemKey → item
 	// Libraries are what apps hold, for the apps whose library was read this
 	// round (decision 0046).
 	Libraries []store.MediaLibrary
 
 	p *parsed // reference-resolution tables
+}
+
+// itemKey is the request's item in Snapshot.PlexItems, "" when Seerr has none yet.
+func (r Request) itemKey() string {
+	if r.ServerItem != "" {
+		return mbKey(r.ServerItem)
+	}
+	return r.RatingKey
 }
 
 // app returns the named app state.

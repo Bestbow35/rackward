@@ -1,5 +1,5 @@
 // What the Media page calls things (decision 0087): one name per app and per stage, on every view.
-import type { MediaAppDTO } from "./api";
+import type { MediaAppDTO, MediaScanDTO } from "./api";
 
 /** Each kind of app: its name, its colour and a short mark for when Home has no icon for it. */
 export const KINDS: Record<string, { name: string; color: string; mark: string }> = {
@@ -11,7 +11,22 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   qbittorrent: { name: "qBittorrent", color: "#3b82f6", mark: "qB" },
   fileflows: { name: "FileFlows", color: "#22c55e", mark: "FF" },
   plex: { name: "Plex", color: "#e5a00d", mark: "Px" },
+  emby: { name: "Emby", color: "#52b54b", mark: "Em" },
+  jellyfin: { name: "Jellyfin", color: "#aa5cc3", mark: "Jf" },
 };
+
+/** The apps that play the library, the last step of the route (decision 0089). */
+export const PLAYERS = ["plex", "emby", "jellyfin"];
+export const isPlayer = (kind: string) => PLAYERS.includes(kind);
+
+/** What the media server is called: "Jellyfin", "Plex and Jellyfin", or "the media server" when none is set up. With
+ * app, the server a request is at, only that one. */
+export function serverName(apps: Pick<MediaAppDTO, "name" | "kind">[], app?: string): string {
+  const all = apps.filter((a) => isPlayer(a.kind));
+  const one = all.filter((a) => a.name === app);
+  const names = [...new Set((one.length ? one : all).map((a) => KINDS[a.kind]!.name))];
+  return names.join(" and ") || "the media server";
+}
 
 /** An app's name as shown: "radarr" and "radarr-2", the names setup proposes, as Radarr writes itself; any other as given. */
 export function appName(name: string, kind: string): string {
@@ -57,4 +72,17 @@ export function ago(fromIso: string | undefined, now: number): string {
   if (s < 5400) return `${Math.round(s / 60)} min`;
   if (s < 172800) return `${Math.round(s / 3600)} h`;
   return plural(Math.floor(s / 86400), "day");
+}
+
+/** "scanning 34%" while a media server scans its libraries, "" otherwise. */
+export const scanning = (s: MediaScanDTO | undefined): string => (!s?.running ? "" : s.percent === undefined ? "scanning" : `scanning ${s.percent}%`);
+
+/** The library scan in a sentence, for the app's details; "" when the server doesn't say. */
+export function scanText(s: MediaScanDTO | undefined, now: number): string {
+  if (!s) return "";
+  if (s.running) return s.percent === undefined ? "Scanning its libraries now." : `Scanning its libraries now: ${s.percent}%.`;
+  if (!s.ended_at) return "";
+  const when = `${ago(s.ended_at, now)} ago`;
+  if (s.result === "failed") return `The last library scan failed, ${when}.`;
+  return s.result === "cancelled" ? `The last library scan was cancelled, ${when}.` : `Libraries last scanned ${when}.`;
 }

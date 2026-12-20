@@ -1,0 +1,11 @@
+[
+  {
+    "id": 0,
+    "hostname": "10.0.1.6",
+    "port": 7878,
+    "useSsl": false,
+    "apiKey": "keyid:44d8ef495fea2dbf",
+    "activeDirectory": "",
+    "is4k": false
+  }
+]

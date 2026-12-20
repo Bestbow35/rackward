@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, type HomeTile, type MediaDTO, type MediaLibraryDTO } from "./api";
 import { AppPanel } from "./MediaApp";
 import { FlowBoard, MediaTiles } from "./MediaFlow";
-import { at, buildFlow, inFlight, KIND, type NodeId, type Tile } from "./mediaFlow";
+import { at, buildFlow, inFlight, KIND, kindsAt, type NodeId, type Tile } from "./mediaFlow";
 import { appIcons, appLinks } from "./mediaIcons";
 import { shown, type Show } from "./mediaList";
 import { nameIn, plural } from "./mediaNames";
@@ -187,7 +187,7 @@ function Flow({ m, lib, tiles, open, onSetup }: { m: MediaDTO; lib: MediaLibrary
             edges={m.edges}
             icon={icons[a.name]}
             link={links[a.name]?.() ?? a.url}
-            here={a.kind === KIND[card!] ? here : 0}
+            here={kindsAt(card!).includes(a.kind) ? here : 0}
             onShow={() => toList("open", card!)}
             onClose={i === 0 ? () => setCard(null) : undefined}
           />

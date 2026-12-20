@@ -1,0 +1,26 @@
+[
+  {
+    "Name": "Movies",
+    "Locations": [
+      "/media/movies"
+    ],
+    "CollectionType": "movies",
+    "ItemId": "1001"
+  },
+  {
+    "Name": "Shows",
+    "Locations": [
+      "/media/tv"
+    ],
+    "CollectionType": "tvshows",
+    "ItemId": "1002"
+  },
+  {
+    "Name": "Music",
+    "Locations": [
+      "/media/music"
+    ],
+    "CollectionType": "music",
+    "ItemId": "1003"
+  }
+]

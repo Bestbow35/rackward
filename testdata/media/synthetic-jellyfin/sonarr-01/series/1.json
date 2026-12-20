@@ -1,0 +1,13 @@
+{
+  "id": 1,
+  "title": "Northern Line",
+  "year": 2020,
+  "path": "/data/tv/Northern Line",
+  "rootFolderPath": "/data/tv",
+  "added": "0001-01-01T00:00:00Z",
+  "titleSlug": "northern-line",
+  "statistics": {
+    "episodeFileCount": 3,
+    "episodeCount": 3
+  }
+}

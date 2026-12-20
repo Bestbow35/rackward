@@ -1,5 +1,5 @@
 // The Media page's flow diagram (decisions 0086, 0087): Seerr → Radarr / Sonarr → Prowlarr and qBittorrent → the
-// Downloads folder → the Movies / TV folders, FileFlows beside them, and Plex. Data and geometry are in
+// Downloads folder → the Movies / TV folders, FileFlows beside them, and the media server (Plex, Emby or Jellyfin). Data and geometry are in
 // mediaFlow.ts. A dot runs on the line its item is on right now; Pause stops them and prefers-reduced-motion turns
 // the movement off. Tracing a request lights its route. Too narrow for the diagram: the same cards as steps.
 import { useLayoutEffect, useRef, useState } from "react";
@@ -7,7 +7,6 @@ import type { MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
 import { iconVars, type AppIcon } from "./mediaIcons";
 import {
-  BRAND,
   CANVAS,
   EDGES,
   LANE_BOX,
@@ -134,20 +133,19 @@ function Node({ n, trace, icon, open, placed, onPick }: {
   placed: boolean;
   onPick: (id: NodeId) => void;
 }) {
-  const b = BRAND[n.id];
   const p = POS[n.id];
   return (
     <button
       type="button"
       className={`mf-node ${n.missing ? "missing" : ""} ${n.down ? "down" : ""} ${open ? "open" : ""} ${trace ? "t-" + trace : ""}`}
-      style={{ ...(placed ? { left: p.x, top: p.y, width: NODE.w, height: NODE.h } : {}), ["--brand" as string]: b.color }}
+      style={{ ...(placed ? { left: p.x, top: p.y, width: NODE.w, height: NODE.h } : {}), ["--brand" as string]: n.color }}
       onClick={() => onPick(n.id)}
       title={n.missing ? `${n.name} isn't set up. Click to add it.` : n.title}
       aria-label={n.title}
       aria-expanded={n.apps.length > 0 ? open : undefined}
     >
       <span className={`mf-mark ${icon ? "has-icon" : ""}`} aria-hidden="true">
-        {icon ? <span className="tile-icon tile-icon-themed" style={iconVars(icon)} /> : b.mark}
+        {icon ? <span className="tile-icon tile-icon-themed" style={iconVars(icon)} /> : n.mark}
       </span>
       <span className="mf-node-text">
         <b>{n.name}</b>

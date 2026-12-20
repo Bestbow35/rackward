@@ -78,6 +78,10 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 			case key == "":
 			case kind == "plex":
 				r.Header.Set("X-Plex-Token", key)
+			case kind == "emby":
+				r.Header.Set("X-Emby-Token", key)
+			case kind == "jellyfin":
+				r.Header.Set("Authorization", jellyfinAuth(key))
 			case kind == "fileflows": // only its Fenrus endpoint takes one (decision 0088)
 				r.Header.Set("X-Webhook-Token", key)
 			default:
@@ -95,6 +99,15 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 	}
 	s.client, s.slow = c, slow
 	return nil
+}
+
+// base is what every path is added to. Emby's API is under /emby, whether or not the address says so.
+func (s *Source) base() string {
+	u := strings.TrimSuffix(s.URL, "/")
+	if s.Kind == "emby" {
+		u = strings.TrimSuffix(u, "/emby") + "/emby"
+	}
+	return u
 }
 
 // raw collects one round's files, safely from several goroutines.
@@ -116,7 +129,7 @@ func (f *Fetcher) get(ctx context.Context, s *Source, w *raw, file, path string)
 }
 
 func (f *Fetcher) getWith(ctx context.Context, c *http.Client, s *Source, w *raw, file, path string) error {
-	u := strings.TrimSuffix(s.URL, "/") + path
+	u := s.base() + path
 	body, err := httpx.Get(ctx, c, u)
 	if err != nil {
 		return err
@@ -161,12 +174,16 @@ func prune(kind, file string, body []byte) ([]byte, error) {
 
 type endpoint struct{ file, path string }
 
+// seerrServerFile: which Emby or Jellyfin Seerr uses. Overseerr, which only knows Plex, has no such page.
+const seerrServerFile = "settings/jellyfin.json"
+
 // base lists each kind's phase-1 endpoints. The first one answers "is it up?".
 func (f *Fetcher) base(kind string) []endpoint {
 	switch kind {
 	case "seerr":
 		return []endpoint{{"status.json", "/api/v1/status"}, {"settings/sonarr.json", "/api/v1/settings/sonarr"},
 			{"settings/radarr.json", "/api/v1/settings/radarr"}, {"settings/plex.json", "/api/v1/settings/plex"},
+			{seerrServerFile, "/api/v1/settings/jellyfin"},
 			{"request.json", "/api/v1/request?take=" + strconv.Itoa(f.Requests) + "&skip=0&sort=added&filter=all"}}
 	case "sonarr", "radarr":
 		return []endpoint{{"system/status.json", "/api/v3/system/status"}, {"health.json", "/api/v3/health"},
@@ -189,6 +206,8 @@ func (f *Fetcher) base(kind string) []endpoint {
 	case "plex":
 		return []endpoint{{"identity.json", "/identity"}, {"sections.json", "/library/sections"},
 			{"sessions.json", "/status/sessions"}}
+	case "emby", "jellyfin":
+		return mbBase(kind)
 	}
 	return nil
 }
@@ -209,6 +228,10 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 			if i == 0 {
 				w.put(s.Name+"/error.txt", []byte(err.Error()))
 				return
+			}
+			var se *httpx.StatusError
+			if (e.file == seerrServerFile || e.file == mbTasksFile) && errors.As(err, &se) && se.Code == http.StatusNotFound {
+				continue
 			}
 			warns = append(warns, err.Error())
 		}
@@ -304,7 +327,7 @@ func (f *Fetcher) flare(ctx context.Context, s *Source, w *raw) {
 
 // Fetch reads every app: phase 1 (each app's own state, in parallel), then
 // phase 2 (what the tracked requests need: their Sonarr/Radarr items, their
-// torrents, their Plex items).
+// torrents, their items in the media server).
 func (f *Fetcher) Fetch(ctx context.Context) (collector.Raw, error) {
 	w := &raw{r: collector.Raw{}}
 	m := meta{At: f.Now().UTC()}
@@ -387,8 +410,11 @@ func phase2Needs(s *Snapshot) map[string][]endpoint {
 				add(arr.Name, endpoint{"series/" + id + ".json", "/api/v3/series/" + id})
 			}
 		}
-		if r.RatingKey != "" {
-			for _, p := range s.plexFor(r.App) {
+		for _, p := range s.playersFor(r) {
+			switch {
+			case isMediaBrowser(p.Kind) && r.ServerItem != "":
+				add(p.Name, mbLookup(r))
+			case p.Kind == "plex" && r.RatingKey != "":
 				add(p.Name, endpoint{"metadata/" + r.RatingKey + ".json", "/library/metadata/" + url.PathEscape(r.RatingKey)})
 			}
 		}

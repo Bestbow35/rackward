@@ -18,6 +18,7 @@ func init() {
 			{Name: "counts", Path: "/Items/Counts"},
 		},
 		Fields: embyFields(true),
+		Borrow: []Borrow{{From: "media", Kind: "jellyfin", Inputs: map[string]string{"key": "api_key"}}},
 		Guide: Guide{
 			Needs: "Jellyfin's address and an API key.",
 			Steps: []string{"In Jellyfin open Dashboard → API Keys (Advanced) and add a key named Rackward.",
