@@ -94,8 +94,9 @@ func init() {
 				return st, nil
 			}},
 		},
+		Borrow: []Borrow{{From: "source", Kind: "unifi_drive", Inputs: map[string]string{"username": "username", "password": "password"}}},
 		Guide: Guide{
-			Needs:    "The UniFi console's address (the UNAS or Cloud Key that runs Drive) and a local user's name and password.",
+			Needs:    "The UniFi console's address (the UNAS or Cloud Key that runs Drive) and a local user's name and password. If the NAS is a source already, pick *Use the UniFi NAS (UNAS) source*.",
 			Steps:    []string{"In UniFi OS open Admins & Users → Add admin: a local-only account with View Only access to Drive."},
 			ReadOnly: sessionReadOnly("the UniFi console", "the login") + " A View Only admin can't change shares or pools.",
 			Failures: []string{"The login was refused: wrong password, or the account needs MFA (use a local account without it).",

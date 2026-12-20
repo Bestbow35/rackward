@@ -36,6 +36,8 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
   `PlexItem`, `Comparison` and the API's JSON names stands for any of them.
 - Download clients: qBittorrent, and SABnzbd (decision 0092, `sabnzbd.go`). `IsDownloader(kind)` is both; a SABnzbd job is
   a `Torrent` too, by its `nzo_id`. Its API changes things with GET, so `sabReads` lets only its three reads leave.
+- Bazarr (decision 0095, `bazarr.go`): counts, providers and health. Asked for its badges first: its status waits for
+  Sonarr and Radarr, so a slow one mustn't make Bazarr look down.
 - `Scan` (decision 0090): a media server's library scan, running or how the last one ended. Display only, no events.
 - Version history (M19, decision 0034): an app that reports another version than the round before raises
   `version_changed` (subject `version:media:<name>`).
@@ -48,7 +50,7 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 - `FindStorage` / `Nested` (`storage.go`, pure): which NAS areas hold movies / series / downloads, from the
   apps' folders (`store.MediaFolders`, kept per app every round): disk size, then folder names, then a
   conventional name. Doubts and misses are reported, never guessed. The user's choice overrides it (API).
-- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries), `synthetic-emby`, `synthetic-jellyfin` and `synthetic-sabnzbd` (whole small stacks).
+- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries), `synthetic-emby`, `synthetic-jellyfin`, `synthetic-sabnzbd` and `synthetic-bazarr` (whole small stacks).
 - Paths (decision 0086, `media_request.path` / `download_path`): where Radarr / Sonarr says the item's file (movie)
   or folder (series) is, and where the download client has the torrent (`content_path`); the Media page's trace
   shows them.

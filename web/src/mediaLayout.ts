@@ -3,9 +3,9 @@
 // the cards show, MediaFlow.tsx draws them.
 
 export type Lane = "movies" | "tv";
-export type NodeId = "seerr" | "radarr" | "sonarr" | "prowlarr" | "qbit" | "dl" | "movies" | "tv" | "ff" | "plex";
-/** A line's colour: its lane's, FileFlows' green, the media server's yellow or grey. */
-export type Ink = Lane | "ff" | "plex" | "grey";
+export type NodeId = "seerr" | "radarr" | "sonarr" | "prowlarr" | "qbit" | "dl" | "movies" | "tv" | "ff" | "subs" | "plex";
+/** A line's colour: its lane's, FileFlows' green, Bazarr's violet, the media server's yellow or grey. */
+export type Ink = Lane | "ff" | "subs" | "plex" | "grey";
 
 export interface Edge {
   id: string;
@@ -35,13 +35,14 @@ export interface Layout {
 export const NODE = { w: 172, h: 88 };
 const LANE_H = 124;
 const WIDTH = 1396; // what the cards spread over
+const GAP_MIN = 28; // many cards: no closer than this, the canvas gets wider instead
 const GAP_MAX = 170; // few cards: no further apart than this
 const SAVES = 24; // more room between the download client and its folder, for the line's label
 const PAD = 20; // a lane's box around its first and last card
 
 export const ARR: Record<Lane, "radarr" | "sonarr"> = { movies: "radarr", tv: "sonarr" };
 /** Left to right. Cards in one column are above each other: the lanes' at the top and bottom, the others between. */
-export const COLUMNS: NodeId[][] = [["seerr"], ["radarr", "sonarr"], ["prowlarr"], ["qbit"], ["dl"], ["movies", "tv", "ff"], ["plex"]];
+export const COLUMNS: NodeId[][] = [["seerr"], ["radarr", "sonarr"], ["prowlarr"], ["qbit"], ["dl"], ["movies", "tv", "ff"], ["subs"], ["plex"]];
 export const ALL: ReadonlySet<NodeId> = new Set(COLUMNS.flat());
 
 export interface Wording {
@@ -61,7 +62,7 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, puts = "copie
   const saves = has("qbit") && has("dl") ? SAVES : 0;
   const padL = inLane(cols[0]) ? PAD : 0;
   const padR = inLane(cols.at(-1)) ? PAD : 0;
-  const gap = cols.length > 1 ? Math.min(GAP_MAX, Math.floor((WIDTH - padL - padR - saves - cols.length * NODE.w) / (cols.length - 1))) : 0;
+  const gap = cols.length > 1 ? Math.min(GAP_MAX, Math.max(GAP_MIN, Math.floor((WIDTH - padL - padR - saves - cols.length * NODE.w) / (cols.length - 1)))) : 0;
   const xs = new Map<NodeId, number>();
   let x = padL;
   for (const c of cols) {
@@ -72,7 +73,7 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, puts = "copie
   const w = Math.max(NODE.w, x - gap + padR);
 
   // Down: the Movies lane, the row between, the TV lane.
-  const row = has("seerr") || has("prowlarr") || has("qbit") || has("dl") || has("ff") || has("plex");
+  const row = has("seerr") || has("prowlarr") || has("qbit") || has("dl") || has("ff") || has("subs") || has("plex");
   const top = lanes.includes("movies") ? 170 : 0; // of the row between
   const tvTop = row ? top + 134 : top;
   const h = lanes.includes("tv") ? tvTop + LANE_H : row ? top + NODE.h : LANE_H;
@@ -143,9 +144,19 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, puts = "copie
       line(l + "-ff", l, "ff", "ff", [[left(l) + 60, inner], [left(l) + 60, arrive]], "new file", { x: left(l) - 20, y: beside, w: 72, align: "right" });
       line("ff-" + l, "ff", l, "ff", [[left(l) + 112, edge], [left(l) + 112, inner + 2 * up]], "replace", { x: left(l) + 120, y: beside, w: 64 });
     }
+    // Bazarr's line into the folder runs inside the one to the media server.
+    const aside = has("subs") && has("plex") ? 11 * up : 0;
+    if (has("subs") && has(l)) {
+      const sy = y + aside;
+      line("subs-" + l, "subs", l, "subs", [[mid("subs"), edge], [mid("subs"), sy], [right(l) + 2, sy]], "subtitles", {
+        x: right(l) + 4, y: up > 0 ? sy + 4 : sy - 20, w: mid("subs") - right(l) - 10, align: "center",
+      });
+    }
     if (has("plex") && has(l)) {
-      line(l + "-plex", l, "plex", "plex", [[right(l), y], [mid("plex"), y], [mid("plex"), arrive]], "scans", { x: right(l) + 4, y: y - 20, w: mid("plex") - right(l) - 10, align: "center" });
-      titles[l] ??= { x: (right(l) + mid("plex")) / 2, y: y + 28 };
+      const py = y - aside;
+      const a = has("subs") ? mid("subs") : right(l);
+      line(l + "-plex", l, "plex", "plex", [[right(l), py], [mid("plex"), py], [mid("plex"), arrive]], "scans", { x: a + 4, y: py - 20, w: mid("plex") - a - 10, align: "center" });
+      titles[l] ??= { x: (a + mid("plex")) / 2, y: py + 28 };
     }
     titles[l] ??= { x: (laneX(l) + w) / 2, y };
   }

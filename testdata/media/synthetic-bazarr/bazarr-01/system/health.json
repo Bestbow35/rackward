@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "object": "/data/media/tv",
+      "issue": "This Sonarr root directory does not seem to be accessible by Bazarr."
+    },
+    {
+      "object": "Host name checking disabled",
+      "issue": "general.allowed_hosts is empty."
+    }
+  ]
+}

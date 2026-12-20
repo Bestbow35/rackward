@@ -715,6 +715,10 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 		}
 		return config.MediaQBittorrent, version
 	}
+	// Bazarr: its web page's title. Its version needs the key.
+	if m := reTitle.FindSubmatch(b); code == 200 && m != nil && strings.TrimSpace(string(m[1])) == "Bazarr" {
+		return config.MediaBazarr, ""
+	}
 	// SABnzbd: says which key it wants, and its version, without one.
 	if ac, _, ab := get(ctx, c, base+"/api?output=json&mode=auth"); ac == 200 && reSabAuth.Match(ab) {
 		if _, _, vb := get(ctx, c, base+"/api?output=json&mode=version"); vb != nil {

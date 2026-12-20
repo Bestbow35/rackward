@@ -1,5 +1,5 @@
 // The Media page's flow diagram (decisions 0086, 0087): Seerr → Radarr / Sonarr → Prowlarr and the download client (qBittorrent, SABnzbd) → the
-// Downloads folder → the Movies / TV folders, FileFlows beside them, and the media server (Plex, Emby or Jellyfin). Data and geometry are in
+// Downloads folder → the Movies / TV folders, FileFlows beside them and Bazarr after them, and the media server (Plex, Emby or Jellyfin). Data and geometry are in
 // mediaFlow.ts. A dot runs on the line its item is on right now; Pause stops them and prefers-reduced-motion turns
 // the movement off. Tracing a request lights its route. Too narrow for the diagram: the same cards as steps.
 import { useLayoutEffect, useRef, useState } from "react";
@@ -20,7 +20,7 @@ import {
 import { COLUMNS, NODE, type Edge, type Ink, type Layout } from "./mediaLayout";
 import { uiScale } from "./uiSize";
 
-const INKS: Ink[] = ["movies", "tv", "ff", "plex", "grey"];
+const INKS: Ink[] = ["movies", "tv", "ff", "subs", "plex", "grey"];
 // Smaller than this the cards' text can't be read: the steps are shown instead.
 const SCALE_MIN = 0.68;
 const SCALE_MAX = 1.25;

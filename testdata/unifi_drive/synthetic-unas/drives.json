@@ -1,0 +1,4 @@
+{"drives":[
+ {"type":"shared","name":"Movies","storagePoolId":"pool-a","quota":-1,"usage":5000000000000},
+ {"type":"shared","name":"TV Shows","storagePoolId":"pool-a","quota":3000,"usage":2500000000000},
+ {"type":"shared","name":"Downloads","storagePoolId":"pool-b","quota":-1,"usage":800000000000}]}

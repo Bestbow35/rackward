@@ -15,7 +15,7 @@ export const STEPS: { title: string; nodes: NodeId[] }[] = [
   { title: "Ask", nodes: ["seerr"] },
   { title: "Find", nodes: ["radarr", "sonarr", "prowlarr"] },
   { title: "Download", nodes: ["qbit", "dl"] },
-  { title: "Store", nodes: ["movies", "tv", "ff"] },
+  { title: "Store", nodes: ["movies", "tv", "ff", "subs"] },
   { title: "Watch", nodes: ["plex"] },
 ];
 
@@ -27,6 +27,7 @@ export const KIND: Partial<Record<NodeId, string>> = {
   prowlarr: "prowlarr",
   qbit: "qbittorrent",
   ff: "fileflows",
+  subs: "bazarr",
   plex: "plex",
 };
 
@@ -53,6 +54,7 @@ export const BRAND: Record<NodeId, { color: string; mark: string; name: string }
   movies: { color: "#f5b544", mark: "MV", name: "Movies" },
   tv: { color: "#38bdf8", mark: "TV", name: "TV shows" },
   ff: app("ff"),
+  subs: app("subs"),
   plex: { color: "#e5a00d", mark: "▶", name: "Media server" },
 };
 
@@ -321,6 +323,14 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
       tone: processing > 0 || queue > 0 ? "info" : "quiet",
       bad: failed > 0 ? `${failed} failed` : "",
     };
+  });
+  mk("subs", "Finds subtitles", (a) => {
+    const missing = (stat(a, "movies missing subtitles") ?? 0) + (stat(a, "episodes missing subtitles") ?? 0);
+    const trouble = a.flatMap((x) => x.issues).filter((x) => x.level === "warning" || x.level === "error").length;
+    // Nothing is missing, says one that can't look yet.
+    const idle = stat(a, "movies missing subtitles") === undefined && stat(a, "episodes missing subtitles") === undefined ? "no counts yet" : stat(a, "providers") === 0 ? "no providers" : "";
+    if (idle) return { stat: idle, tone: "warn", warn: trouble > 0 ? plural(trouble, "problem") : "" };
+    return { stat: missing > 0 ? `${missing.toLocaleString()} missing` : "none missing", tone: missing > 0 ? "info" : "ok", warn: trouble > 0 ? plural(trouble, "problem") : "" };
   });
   const playing = stat(players, "playing") ?? 0;
   mk("plex", "Plays them", () => {

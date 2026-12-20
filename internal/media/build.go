@@ -116,7 +116,7 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 		x := store.MediaApp{Name: a.Name, Kind: a.Kind, URL: a.URL, Version: a.Version, CheckedAt: b.now,
 			Issues: issues(a.Issues), Stats: stats(a.Stats), Torrents: a.Torrents, Scan: a.Scan}
 		x.DeviceID, x.ServiceID = matchDevice(a.URL, inv)
-		if a.Version == "" && had && !a.Up { // down: show the version it last reported
+		if a.Version == "" && had && (!a.Up || a.Kind == "bazarr") { // down, or it couldn't say: the version it last reported
 			x.Version = p.Version
 		}
 		switch {

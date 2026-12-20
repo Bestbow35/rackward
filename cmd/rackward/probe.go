@@ -178,6 +178,7 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs.TrueNAS = filter(cs.TrueNAS, func(x config.TrueNAS) bool { return keep("truenas", x.Name) })
 	cs.Unraid = filter(cs.Unraid, func(x config.Unraid) bool { return keep("unraid", x.Name) })
 	cs.Synology = filter(cs.Synology, func(x config.Synology) bool { return keep("synology", x.Name) })
+	cs.UniFiDrive = filter(cs.UniFiDrive, func(x config.UniFiDrive) bool { return keep("unifi_drive", x.Name) })
 	cs.Docker = filter(cs.Docker, func(x config.Docker) bool { return keep("docker", x.Name) })
 	cs.SNMP = filter(cs.SNMP, func(x config.SNMP) bool { return keep("snmp", x.Name) })
 	cs.Caddy = filter(cs.Caddy, func(x config.Caddy) bool { return keep("caddy", x.Name) })

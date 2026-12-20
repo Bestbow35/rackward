@@ -184,6 +184,15 @@ collectors:
       password: ${RACKWARD_SYNOLOGY_PASSWORD}
       insecure: true
 
+  # UniFi NAS (UNAS): a local account on the NAS itself, not on the gateway (setup guide §6c).
+  unifi_drive:
+    - name: nas-03
+      enabled: false
+      url: "https://10.0.0.23"
+      username: rackward
+      password: ${RACKWARD_UNIFI_DRIVE_PASSWORD}
+      insecure: true
+
   # Docker (or Podman) hosts (M14, setup guide §8): containers as guests of their host, images + digests, published
   # ports (checked on the host's address), macvlan/ipvlan addresses, health checks. Rackward itself never runs in
   # Docker. Through a read-only socket proxy; GET only.
@@ -353,6 +362,7 @@ media:
   #  - { name: flaresolverr, kind: flaresolverr, url: "http://10.0.3.20:8191" }   # FlareSolverr or Byparr
   #  - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }   # whitelist bypass, no key
   #  - { name: sabnzbd,      kind: sabnzbd,      url: "http://10.0.3.12:8080", api_key: "${RACKWARD_SABNZBD_API_KEY}" }
+  #  - { name: bazarr,       kind: bazarr,       url: "http://10.0.3.22:6767", api_key: "${RACKWARD_BAZARR_API_KEY}" }
   #  - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200" }
   #  - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
   #  - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }

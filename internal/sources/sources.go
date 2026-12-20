@@ -305,6 +305,15 @@ var specs = []KindSpec{
 			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
 			insecureField,
 		}},
+	{Kind: "unifi_drive", Label: "UniFi NAS (UNAS)",
+		Help: "A UniFi NAS running UniFi Drive, with a local account on the NAS itself (setup guide §6c). Not your gateway: that is the UniFi Network source.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.23",
+				Help: "The NAS's own address, not your gateway's."},
+			{Name: "username", Label: "Username", Type: "text", Required: true},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
 }
 
 func spec(kind string) (KindSpec, bool) {
@@ -489,6 +498,7 @@ func (c *Catalog) configEntries() []struct {
 	add("truenas", cc.TrueNAS)
 	add("unraid", cc.Unraid)
 	add("synology", cc.Synology)
+	add("unifi_drive", cc.UniFiDrive)
 	add("docker", cc.Docker)
 	add("snmp", cc.SNMP)
 	add("caddy", cc.Caddy)

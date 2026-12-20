@@ -10,6 +10,7 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   flaresolverr: { name: "FlareSolverr", color: "#a78bfa", mark: "FS" },
   qbittorrent: { name: "qBittorrent", color: "#3b82f6", mark: "qB" },
   sabnzbd: { name: "SABnzbd", color: "#facc15", mark: "SB" },
+  bazarr: { name: "Bazarr", color: "#c026d3", mark: "Bz" },
   fileflows: { name: "FileFlows", color: "#22c55e", mark: "FF" },
   plex: { name: "Plex", color: "#e5a00d", mark: "Px" },
   emby: { name: "Emby", color: "#52b54b", mark: "Em" },

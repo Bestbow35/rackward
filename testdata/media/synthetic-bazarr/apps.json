@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-20T12:00:00Z",
+  "apps": [
+    {
+      "name": "bazarr-01",
+      "kind": "bazarr",
+      "url": "http://10.0.1.12:6767",
+      "key_id": "keyid:146e9fe77334fa2d"
+    }
+  ]
+}

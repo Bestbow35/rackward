@@ -3634,6 +3634,7 @@ tr.fpe-over {
   --ink-movies: #a65a00;
   --ink-tv: #0872b0;
   --ink-ff: #15803d;
+  --ink-subs: #a21caf;
   --ink-plex: #92700a;
   --ink-grey: #64748b;
 }
@@ -3641,6 +3642,7 @@ tr.fpe-over {
   --ink-movies: #f5b544;
   --ink-tv: #38bdf8;
   --ink-ff: #4ade80;
+  --ink-subs: #e879f9;
   --ink-plex: #facc15;
   --ink-grey: #8d9dc2;
 }
@@ -3649,6 +3651,7 @@ tr.fpe-over {
     --ink-movies: #f5b544;
     --ink-tv: #38bdf8;
     --ink-ff: #4ade80;
+    --ink-subs: #e879f9;
     --ink-plex: #facc15;
     --ink-grey: #8d9dc2;
   }
@@ -3661,6 +3664,9 @@ tr.fpe-over {
 }
 .ink-ff {
   --c: var(--ink-ff);
+}
+.ink-subs {
+  --c: var(--ink-subs);
 }
 .ink-plex {
   --c: var(--ink-plex);

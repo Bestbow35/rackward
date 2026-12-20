@@ -8,7 +8,8 @@ func init() {
 	register(&Def{
 		Slug: "bazarr", Name: "Bazarr", Apps: []string{"bazarr"}, Upstream: up("bazarr"),
 		Auth:   Auth{Kind: AuthHeader, Name: "X-API-KEY"},
-		Inputs: []Input{keyInput("API key", "Settings → General → Security.")},
+		Borrow: []Borrow{{From: "media", Kind: "bazarr", Inputs: map[string]string{"key": "api_key"}}},
+		Inputs: []Input{keyInput("API key", "Settings → Application → General → Security (before 1.6: Settings → General).")},
 		Endpoints: []Endpoint{
 			{Name: "episodes", Path: "/api/episodes/wanted?length=1"},
 			{Name: "movies", Path: "/api/movies/wanted?length=1"},
@@ -19,7 +20,7 @@ func init() {
 		},
 		Guide: Guide{
 			Needs: "Bazarr's address and its API key.",
-			Steps: []string{"In Bazarr open Settings → General → Security and copy the API key.",
+			Steps: []string{"In Bazarr open Settings → Application → General → Security (before 1.6: Settings → General) and copy the API key.",
 				"Bazarr has one key and no read-only keys: Rackward only ever sends GET with it."},
 			ReadOnly: "Rackward sends only GET requests to Bazarr (httpx refuses anything else before it leaves).",
 			Failures: []string{"HTTP 401: the key is wrong or was regenerated.",

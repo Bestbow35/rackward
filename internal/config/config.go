@@ -252,7 +252,9 @@ type Collectors struct {
 	// NAS systems (M12, decision 0026).
 	Unraid   []Unraid   `yaml:"unraid"`
 	Synology []Synology `yaml:"synology"`
-	Docker   []Docker   `yaml:"docker"`
+	// A UniFi NAS (decision 0096).
+	UniFiDrive []UniFiDrive `yaml:"unifi_drive"`
+	Docker     []Docker     `yaml:"docker"`
 	// Portainer reads every Docker environment one Portainer manages (M14, decision 0029).
 	Portainer []Portainer `yaml:"portainer"`
 	// DNS and DHCP servers (M15, decision 0030).
@@ -440,6 +442,14 @@ type TrueNAS struct {
 type Unraid struct {
 	Common `yaml:",inline"`
 	APIKey string `yaml:"api_key"`
+}
+
+// UniFiDrive is a UniFi NAS (UNAS) read through UniFi Drive with a local
+// account of its own (setup guide §6c).
+type UniFiDrive struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
 }
 
 // Synology is a Synology NAS (DSM 7) read over its Web API with its own user.

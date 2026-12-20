@@ -29,7 +29,7 @@ the page itself and need no widget.
 | [autobrr](#autobrr) | autobrr | header | – | Approved ✓, Rejected ✓, Filters ✓, Indexers ✓ |
 | [Azure DevOps](#azuredevops) |  | , internet | – | Pipeline ✓, Pull requests ✓, Mine ✓, Approved ✓ |
 | [Backrest](#backrest) | backrest | basic | – | Plans, Last OK ✓, Last failed ✓, OK (30 d), Failed (30 d) ✓, Added (30 d) ✓ |
-| [Bazarr](#bazarr) | bazarr | header | – | Missing episodes ✓, Missing movies ✓ |
+| [Bazarr](#bazarr) | bazarr | header | media bazarr | Missing episodes ✓, Missing movies ✓ |
 | [Beszel](#beszel) | beszel | session | – | Systems ✓, Up ✓, Name, Status, Updated, CPU, Memory, Disk, Network, Temp, Load, GPU, Uptime, Agent |
 | [Booklore](#booklore) | booklore | session | – | Libraries ✓, Books ✓, Reading ✓, Finished ✓ |
 | [BookOrbit](#bookorbit) | bookorbit | session | – | Books ✓, Authors ✓, Series, Storage, Reading ✓, Finished ✓ |
@@ -173,7 +173,7 @@ the page itself and need no widget.
 | [TrueNAS](#truenas) | truenas | session | source truenas (some values from Rackward, no call) | Load ✓, Uptime ✓, Alerts ✓, Pools |
 | [Tube Archivist](#tubearchivist) | tubearchivist | header | – | Queue ✓, Videos ✓, Channels ✓, Playlists ✓ |
 | [UniFi Network](#unifi) | unifi | session, info strip | source unifi | Uptime ✓, WAN ✓, LAN users ✓, WLAN users ✓, LAN devices, WLAN devices, LAN, WLAN |
-| [UniFi Drive](#unifi_drive) | unifi | session | – | Total ✓, Used ✓, Free ✓, Status ✓ |
+| [UniFi Drive](#unifi_drive) | unifi | session | source unifi_drive | Total ✓, Used ✓, Free ✓, Status ✓ |
 | [Unmanic](#unmanic) | unmanic |  | – | Active workers ✓, Total workers ✓, Queue length ✓ |
 | [Unraid](#unraid) | unraid | session | source unraid (some values from Rackward, no call) | Status ✓, CPU ✓, Memory ✓, Notifications ✓, Memory free, Memory used, Array used, Array free, Array used %, Pools |
 | [Uptime Kuma](#uptimekuma) | uptime-kuma |  | – | Up ✓, Down ✓, Uptime ✓, Incident ✓ |
@@ -360,7 +360,7 @@ the page itself and need no widget.
 
 **You need:** Bazarr's address and its API key.
 
-1. In Bazarr open Settings → General → Security and copy the API key.
+1. In Bazarr open Settings → Application → General → Security (before 1.6: Settings → General) and copy the API key.
 2. Bazarr has one key and no read-only keys: Rackward only ever sends GET with it.
 
 **Read-only:** Rackward sends only GET requests to Bazarr (httpx refuses anything else before it leaves).
@@ -2745,7 +2745,7 @@ the page itself and need no widget.
 
 <a id="unifi_drive"></a>Ported from Homepage's `src/widgets/unifi_drive/widget.js, proxy.js, component.jsx; src/utils/proxy/handlers/unifi.js`.
 
-**You need:** The UniFi console's address (the UNAS or Cloud Key that runs Drive) and a local user's name and password.
+**You need:** The UniFi console's address (the UNAS or Cloud Key that runs Drive) and a local user's name and password. If the NAS is a source already, pick *Use the UniFi NAS (UNAS) source*.
 
 1. In UniFi OS open Admins & Users → Add admin: a local-only account with View Only access to Drive.
 

@@ -8,7 +8,7 @@ import { ago, appName, bytes, KINDS, nameIn, plural, scanText } from "./mediaNam
 import { href } from "./route";
 
 // Stat labels that read badly beside their number.
-const LABEL: Record<string, string> = { down: "download speed", up: "upload speed", queue: "in the queue", playing: "streaming now", "failed today": "failed in 24 h" };
+const LABEL: Record<string, string> = { down: "download speed", up: "upload speed", queue: "in the queue", playing: "streaming now", "failed today": "failed in 24 h", providers: "subtitle providers", "providers waiting": "of them waiting" };
 
 export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: {
   a: MediaAppDTO;

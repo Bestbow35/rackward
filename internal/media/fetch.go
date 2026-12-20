@@ -207,6 +207,8 @@ func (f *Fetcher) base(kind string) []endpoint {
 			{"torrents/info.json", "/api/v2/torrents/info"}}
 	case "sabnzbd":
 		return sabBase()
+	case "bazarr":
+		return bazBase()
 	case "fileflows":
 		return []endpoint{{"status.json", "/api/status"}, {"library.json", "/api/library"},
 			{"library-file/status.json", "/api/library-file/status"},
@@ -251,6 +253,9 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 			var se *httpx.StatusError
 			if (e.file == seerrServerFile || e.file == mbTasksFile) && errors.As(err, &se) && se.Code == http.StatusNotFound {
 				continue
+			}
+			if s.Kind == "bazarr" && e.file == bazStatusFile {
+				continue // only its version: it waits for Sonarr and Radarr, which say themselves that they are down
 			}
 			warns = append(warns, err.Error())
 		}

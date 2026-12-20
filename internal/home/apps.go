@@ -324,6 +324,7 @@ var Apps = []App{
 // SourceApps maps a source kind to the app its web UI is.
 var SourceApps = map[string]string{
 	"proxmox": "proxmox", "truenas": "truenas", "unifi": "unifi", "mikrotik": "routeros", "swos": "swos",
+	"unifi_drive": "unifi",
 }
 
 // AppSources maps an app to the source kind that reads it at the address its
@@ -342,7 +343,7 @@ var AppSources = map[string]string{
 var AppMedia = map[string]string{
 	"seerr": "seerr", "overseerr": "seerr", "jellyseerr": "seerr",
 	"sonarr": "sonarr", "radarr": "radarr", "prowlarr": "prowlarr", "qbittorrent": "qbittorrent",
-	"sabnzbd":      "sabnzbd",
+	"sabnzbd": "sabnzbd", "bazarr": "bazarr",
 	"flaresolverr": "flaresolverr", "byparr": "flaresolverr", "fileflows": "fileflows", "plex": "plex",
 	"emby": "emby", "jellyfin": "jellyfin",
 }

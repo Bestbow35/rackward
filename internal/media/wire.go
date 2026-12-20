@@ -505,6 +505,8 @@ func WireType(kind, file string) any {
 		}
 	case "sabnzbd":
 		return sabWireType(file)
+	case "bazarr":
+		return bazWireType(file)
 	case "flaresolverr":
 		if file == "status.json" {
 			return &flareStatus{}

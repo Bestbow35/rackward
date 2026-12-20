@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "name": "opensubtitlescom",
+      "status": "DownloadLimitExceeded",
+      "retry": "in 3 hours"
+    },
+    {
+      "name": "podnapisi",
+      "status": "Good",
+      "retry": "-"
+    },
+    {
+      "name": "titlovi",
+      "status": "AuthenticationError",
+      "retry": "in 12 hours"
+    }
+  ]
+}

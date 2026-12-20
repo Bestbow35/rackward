@@ -62,6 +62,17 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     ],
   },
   {
+    kind: "bazarr",
+    label: "Bazarr",
+    key: "Settings → Application → General → Security → API Key",
+    port: "6767",
+    steps: [
+      "Open Bazarr → Settings → Application → General (before 1.6: Settings → General).",
+      "Under Security, copy the API Key.",
+      "Rackward reads how many movies and episodes miss subtitles, whether your subtitle providers work, and Bazarr's health warnings. It never downloads or removes one.",
+    ],
+  },
+  {
     kind: "flaresolverr",
     label: "FlareSolverr / Byparr",
     key: "No key needed.",
@@ -222,9 +233,9 @@ export function MediaSetup({ demo, prefill, onChanged }: {
           <Icon name="sources" />
           <div>
             <p>
-              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, SABnzbd, Plex,
+              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, SABnzbd, Bazarr, Plex,
               Emby, Jellyfin and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
-              your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid or Synology).
+              your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid, Synology or UniFi NAS).
             </p>
             <p>
               After the first scan (about a minute) the apps show up below under <em>Found on your network</em>, with

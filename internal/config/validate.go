@@ -281,6 +281,14 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".password", x.Password)
 		}
 	}
+	for i, x := range c.Collectors.UniFiDrive {
+		p := fmt.Sprintf("collectors.unifi_drive[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".username", x.Username)
+			v.required(p+".password", x.Password)
+		}
+	}
 	for i, x := range c.Collectors.OpenWrt {
 		p := fmt.Sprintf("collectors.openwrt[%d]", i)
 		checkHTTP(p, x.Common)

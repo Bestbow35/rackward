@@ -25,6 +25,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 6. [TrueNAS](#6-truenas)
    - 6a. [Unraid](#6a-unraid)
    - 6b. [Synology](#6b-synology)
+   - 6c. [UniFi NAS (UNAS)](#6c-unifi-nas-unas)
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
    - 8a. [Portainer](#8a-portainer)
@@ -66,6 +67,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
 | Emby and Jellyfin on the Media page (§13) | Emby 4.10, Jellyfin 12.4 | ✅ real servers: found, libraries, movies, shows, episodes, scans, streaming; 🟨 a request through a Seerr that uses them: stand-ins only (2026-12-19) |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
+| Media: Bazarr (§13) | Bazarr 1.6 (real) for finding it, the key, its warnings and working providers; a stand-in for missing subtitles and failing providers | ⚠️ connection, providers and warnings ✅ (2026-12-20); counts above 0 not compared yet |
 | Media: SABnzbd (§13) | SABnzbd 5.2 (real) for finding it, the key and an empty queue; a stand-in for downloads | ⚠️ connection ✅ (2026-12-19); no real download followed yet |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
@@ -90,6 +92,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
+| UniFi NAS (§6c, §13) | — | ⚠️ written from answers other projects recorded on real units (UNAS Pro 4, Drive 4.4); synthetic fixtures and a stand-in over HTTP; no UniFi NAS in the lab. Unknown: the lowest role that can read shared drives |
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
@@ -1219,6 +1222,61 @@ collectors:
 
 ---
 
+## 6c. UniFi NAS (UNAS)
+
+> ⚠️ Not yet verified on a live NAS. Ubiquiti publishes no API for UniFi Drive: this reads what its own web app reads,
+> and an update can change it.
+
+**Rackward reads:** the NAS's name, model, versions and ports and its UniFi OS and UniFi Drive updates every cycle;
+storage pools, RAID state, disks, SSD cache and shared drives with their sizes (for Media → *Library & storage*, §13)
+every `schedule.health`. One session per cycle: `POST /api/auth/login`, then
+`GET /proxy/drive/api/v2/systems/device-info`, `/api/system`, `/proxy/drive/api/v2/storage` and
+`/proxy/drive/api/v2/drives`, then `POST /api/auth/logout`. Anything else is refused inside Rackward before it's sent.
+Personal drives, the owner's account and the public address are dropped as they arrive.
+
+### Create read-only access
+The NAS is a UniFi console of its own: an account made on your gateway doesn't exist there.
+1. Open `https://<nas-ip>` (not the gateway) › *Admins & Users › Create New › Admin*.
+2. Tick *Restrict to local access only*; username `rackward`, a long random password, MFA off.
+3. Give it **View Only** for Drive. If Rackward then says the shared drives can't be read, that version needs a higher
+   role for them. Rackward still only reads.
+
+An API key isn't offered: UniFi Drive doesn't list shared drives to one.
+
+Put the password in `RACKWARD_UNIFI_DRIVE_PASSWORD`.
+
+### Verify
+```sh
+NAS=https://10.0.0.23
+curl -sk -c /tmp/unas.cookie -o /dev/null -w '%{http_code}\n' "$NAS/api/auth/login" -H 'Content-Type: application/json' \
+  -d "{\"username\":\"rackward\",\"password\":\"$RACKWARD_UNIFI_DRIVE_PASSWORD\"}"      # → 200
+curl -sk -b /tmp/unas.cookie "$NAS/proxy/drive/api/v2/storage" | head -c 300; echo
+curl -sk -b /tmp/unas.cookie "$NAS/proxy/drive/api/v2/drives" | head -c 300; echo       # your shared drives
+rm /tmp/unas.cookie
+```
+
+### Config
+```yaml
+collectors:
+  unifi_drive:
+    - name: nas-03
+      enabled: true
+      url: "https://10.0.0.23"
+      username: rackward
+      password: ${RACKWARD_UNIFI_DRIVE_PASSWORD}
+      insecure: true            # the NAS's self-signed certificate
+```
+**In the app:** Sources → **UniFi NAS (UNAS)** → address, user and password, **Test**, **Save**.
+
+### Notes
+- **Health:** each pool is graded on UniFi Drive's status, how many failed disks its RAID survives, and how full it is;
+  each disk on Drive's state and risk reasons, uncorrectable sectors, temperature and SSD endurance. A pool set up to grow
+  into a higher RAID level later isn't a problem. The last scrub's age counts only when scrubbing is scheduled.
+- **Quotas:** a shared drive's free space is what its quota or its pool leaves, whichever is less.
+- **Not read:** backup tasks, snapshots, users and logs.
+
+---
+
 ## 7. Linux servers — `lldpd`
 
 Hosts need **no agent and no SSH access** from Rackward. Running `lldpd` makes each server
@@ -1913,6 +1971,8 @@ Where the keys are:
   may log it: use SABnzbd's own address. Its port is 8080, or 7777 when the
   Proxmox community script installed it. If it answers only on its own machine, set *SABnzbd Host* to `0.0.0.0`
   on the same page and restart it, or Rackward can't reach or find it. If it refuses the key, Rackward waits 30 minutes before trying that key again.
+- **Bazarr:** Settings → Application → General → Security → API Key (before 1.6: Settings → General). Bazarr has one key and no read-only one; Rackward only sends
+  GET requests with it. Its port is 6767.
 - **FlareSolverr / Byparr:** nothing.
 - **FileFlows:** older versions, whose API answers without a login, need nothing and are read in full (queue,
   processing, failed files). Newer ones (26.11) keep that API behind a subscription, but give their counts to
@@ -1942,6 +2002,7 @@ media:
     - { name: flaresolverr, kind: flaresolverr, url: "http://10.0.3.20:8191" }  # also Byparr
     - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }
     - { name: sabnzbd,      kind: sabnzbd,      url: "http://10.0.3.12:8080", api_key: "${RACKWARD_SABNZBD_API_KEY}" }
+    - { name: bazarr,       kind: bazarr,       url: "http://10.0.3.22:6767", api_key: "${RACKWARD_BAZARR_API_KEY}" }
     - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200", api_key: "${RACKWARD_FILEFLOWS_TOKEN}" }  # token: newer versions
     - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
@@ -1957,6 +2018,7 @@ media:
 | Prowlarr | indexers and which of them fail, the apps and proxies it's connected to |
 | qBittorrent | transfer speed, the torrents' state, progress, size and folder |
 | SABnzbd | `/api?mode=queue`, `mode=history` (the last 100) and `mode=fullstatus`: speed, what waits, downloads, is unpacked or failed and why, the finished folder, and whether the news servers work. Release names and archive passwords are dropped |
+| Bazarr | how many movies and episodes miss subtitles (not which), the subtitle providers and why one waits, its health messages, and whether it reaches Sonarr and Radarr (`/api/badges`, `/api/movies/wanted`, `/api/episodes/wanted`, `/api/providers`, `/api/system/health`, `/api/system/status`) |
 | FileFlows | its queue and failed files, where its API answers without a login; else, with a token, how many files wait, are processed, are done and failed, and the space saved (`/webhook/fenrus`) |
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
 | Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
@@ -2004,7 +2066,7 @@ in the apps.
 - **Where it's stored on the NAS:** found automatically (below); untick *automatic* for a kind to pick the
   datasets, shares or volumes yourself.
 
-**NAS storage fills in by itself.** Add the NAS on the Sources page (§6 TrueNAS, §6a Unraid, §6b Synology) and
+**NAS storage fills in by itself.** Add the NAS on the Sources page (§6 TrueNAS, §6a Unraid, §6b Synology, §6c UniFi NAS) and
 the media apps: within a scan, each kind shows where it is kept. Nothing more to set. Rackward goes by what the
 apps say: Radarr's and Sonarr's root folders and the disks they see, qBittorrent's save paths and SABnzbd's finished folder, and Plex's
 library folders when there is no Radarr / Sonarr.
@@ -2021,6 +2083,7 @@ found. *Found automatically* · *change* shows why when you hover it.
 | TrueNAS | every dataset: total, and how much of it is snapshots | a plain folder inside a dataset is shown as "inside" it and not counted |
 | Unraid | the array and each cache pool | **shares have no size**: Unraid reports the whole array's or pool's usage for them. The share is found and the array's size shown beside it |
 | Synology | each volume, and each shared folder on **btrfs** | shared folders on ext4 have no size: the volume's is shown beside them |
+| UniFi NAS | each storage pool, and each shared drive | a folder inside a shared drive has no size: keep movies, TV and downloads on separate shared drives to see each |
 
 Sizes are read with health (every 15 minutes). Radarr's and Sonarr's figures leave out snapshots and anything
 they don't manage, so a dataset is often larger than the library in it.

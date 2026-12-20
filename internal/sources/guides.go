@@ -725,6 +725,31 @@ var guides = map[string]kindInfo{
 			},
 			Doc: "§6b Synology",
 		}},
+	"unifi_drive": {Category: "storage",
+		Adds: "Your UniFi NAS: its ports, storage pools and RAID state, every disk and SSD cache (health, temperature), its shared drives with their sizes for the Media page's storage, and UniFi OS and UniFi Drive updates.",
+		Guide: Guide{
+			Needs: []string{
+				"A UniFi NAS (UNAS) set up with UniFi Drive, and an admin login to it.",
+				"The Rackward host must reach the NAS on TCP 443.",
+			},
+			Steps: []GuideStep{
+				{Text: "Open the NAS's own page, https://<nas-ip>, not your gateway's. The NAS has its own accounts: one made on the gateway doesn't work here."},
+				{Text: "Admins & Users → Create New → Admin. Tick \"Restrict to local access only\", set the username (e.g. rackward) and a long random password."},
+				{Text: "Untick the predefined role and give it View Only for Drive, nothing else. If Test then says the shared drives can't be read, this version needs a higher role for them."},
+				{Text: "Leave MFA off for this account: Rackward can't answer a one-time code."},
+				{Text: "In Rackward: the address is https://<nas-ip>, the username and password. Rackward ticks \"Don't verify the TLS certificate\" for the NAS's self-signed one."},
+				{Text: stepTest},
+			},
+			Check: "Rackward sends GET requests only, plus the sign-in and sign-out. Anything else is refused inside Rackward before it's sent, whatever the account's role.",
+			Tips: []string{
+				"\"login refused\": the account is on the gateway instead of the NAS, it's a ui.com account, or MFA is on.",
+				"\"the console answered with its web page\": this is the gateway's address, or the NAS is still starting after an update.",
+				"\"HTTP 429\": the NAS limits sign-ins after failed ones. Wait a few minutes, then Test again.",
+				"Movies, TV and downloads each get a size when they are separate shared drives. Folders inside one shared drive have none.",
+				"UniFi publishes no API for its NAS, so an update can change what it answers. If something goes missing after one, please report it.",
+			},
+			Doc: "§6c UniFi NAS",
+		}},
 	"caddy": {Category: "proxies",
 		Adds: "Every site Caddy serves, where it sends it, and each name's certificate (expiry alerts).",
 		Guide: Guide{

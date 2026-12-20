@@ -1,0 +1,15 @@
+{"pools":[
+ {"number":1,"id":"pool-a","preferLevel":"raid6","type":"lvm","status":"fullyOperational","capacity":16000000000000,"usage":9000000000000,
+  "activeRaidGroupId":"rg-a","raidGroups":[{"number":1,"id":"rg-a","currentLevel":"raid5","configLevel":"raid6","currentProtection":1,"expectedProtection":1,"progress":0}],
+  "cache":{"status":"fullyOperational"},
+  "dataScrubbing":{"status":"idle","schedule":{"enabled":true},"lastTaskRun":{"status":"optimal","finishedAt":1796083200000},"nextRun":null}},
+ {"number":2,"id":"pool-b","status":"repairing","capacity":4000000000000,"usage":1000000000000,
+  "activeRaidGroupId":"rg-b","raidGroups":[{"number":1,"id":"rg-b","currentLevel":"raid1","configLevel":"raid1","currentProtection":0,"expectedProtection":1,"progress":42}],
+  "dataScrubbing":{"status":"idle","schedule":{"enabled":false},"lastTaskRun":null,"nextRun":null}}],
+"disks":[
+ {"slotId":"1","poolId":"pool-a","type":"HDD","state":"optimal","model":"FAKE HDD 8TB","size":8000000000000,"serial":"FAKE-UNAS-0001","temperature":37,"powerOnHours":6306,"badSectorCount":0,"uncorrectableSectorCount":0,"riskReasons":[],"healthScore":5},
+ {"slotId":"2","poolId":"pool-a","type":"HDD","state":"optimal","model":"FAKE HDD 8TB","size":8000000000000,"serial":"FAKE-UNAS-0002","temperature":38,"powerOnHours":6133,"badSectorCount":8,"uncorrectableSectorCount":2,"riskReasons":["badSectorsGrowing"],"healthScore":3},
+ {"slotId":"3","poolId":"","type":"","state":"empty","model":"","size":0,"serial":"","temperature":0,"powerOnHours":0,"riskReasons":[],"healthScore":0}],
+"cacheSlots":[
+ {"slotId":"1","poolId":"pool-a","type":"SSD","state":"optimal","model":"FAKE SSD 1TB","size":1000000000000,"serial":"FAKE-UNAS-0003","temperature":41,"powerOnHours":2058,"badSectorCount":0,"uncorrectableSectorCount":0,"lifeSpan":97,"riskReasons":[],"healthScore":5}],
+"expansions":null}

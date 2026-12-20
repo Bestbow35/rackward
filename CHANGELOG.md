@@ -6,6 +6,15 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.13.0 — 2026-12-20
+
+- **Bazarr on the Media page.** Add it under *Set up apps* with its API key; Rackward finds it on your network. The page
+  shows how many movies and episodes miss subtitles, and says when a subtitle provider refuses your login, has reached
+  its limit, or none of them works. Its Home widget can use the same key.
+- **UniFi NAS (UNAS).** Add it on the Sources page with a local account on the NAS. Rackward shows its storage pools and
+  RAID state, every disk and SSD cache, its ports and its updates, with the usual alerts. The Media page finds your movies, TV and
+  downloads on its shared drives and shows their sizes. We have no UniFi NAS to test on: please tell us what it shows on yours.
+
 ## v1.12.0 — 2026-12-20
 
 - **SABnzbd on the Media page.** Usenet users no longer see "not set up" where qBittorrent would be. Add SABnzbd under

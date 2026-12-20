@@ -100,7 +100,7 @@ type MediaDTO struct {
 }
 
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
-	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "fileflows": "process",
+	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "bazarr": "subtitles", "fileflows": "process",
 	"plex": "library", "emby": "library", "jellyfin": "library"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).

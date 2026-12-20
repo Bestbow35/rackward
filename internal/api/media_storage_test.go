@@ -52,6 +52,9 @@ func TestStorageFillsForEveryNAS(t *testing.T) {
 		{kind: "synology", raw: []string{"synology/7.2"},
 			folders: store.MediaFolders{Roots: []string{"/volume1/media"}}, saves: []string{"/volume1/downloads"},
 			movies: []string{"media"}, loading: []string{"downloads"}, used: 819200 << 20},
+		{kind: "unifi_drive", raw: []string{"unifi_drive/synthetic-unas"},
+			folders: store.MediaFolders{Roots: []string{"/mnt/movies"}}, saves: []string{"/var/nfs/shared/Downloads"},
+			movies: []string{"Movies"}, loading: []string{"Downloads"}, used: 8e11},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			ctx, now := context.Background(), time.Now().UTC()

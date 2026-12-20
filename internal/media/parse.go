@@ -91,6 +91,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parseQbit(st, files)
 		case "sabnzbd":
 			err = s.parseSab(st, files)
+		case "bazarr":
+			err = s.parseBazarr(st, files)
 		case "flaresolverr":
 			err = decode(files, "status.json", &flareStatus{}, func(v *flareStatus) {
 				if v.Version != "unknown" {

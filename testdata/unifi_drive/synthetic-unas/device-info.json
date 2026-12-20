@@ -1,0 +1,6 @@
+{"networkInterfaces":[
+ {"interface":"ethernet","interfaceName":"enp0s0","connected":true,"maxSpeed":"2.5 GbE","linkSpeed":"GbE","address":"10.0.0.23","mac":"02:00:00:00:23:01"},
+ {"interface":"sfp+","interfaceName":"enp0s1","connected":false,"maxSpeed":"10 GbE","linkSpeed":""},
+ {"interface":"aggregate-sfp+","interfaceName":"lag0","connected":false,"maxSpeed":"10 GbE","linkSpeed":""}],
+"usbs":null,"version":"4.4.31","name":"nas-03","model":"UNASPRO4","memory":{"free":771712,"total":8265408,"available":5823232},
+"cpu":{"currentload":0.11,"temperature":52},"firmwareVersion":"6.0.18","status":"STATE_RUNNING","sfpAggregation":false}

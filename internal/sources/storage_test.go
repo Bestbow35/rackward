@@ -12,9 +12,10 @@ import (
 // fixture that gives areas.
 func TestEveryNASReportsStorage(t *testing.T) {
 	fixtures := map[string][]string{
-		"truenas":  {"truenas/25.10", "truenas/synthetic-storage"},
-		"unraid":   {"unraid/7.2"},
-		"synology": {"synology/7.2"},
+		"truenas":     {"truenas/25.10", "truenas/synthetic-storage"},
+		"unraid":      {"unraid/7.2"},
+		"synology":    {"synology/7.2"},
+		"unifi_drive": {"unifi_drive/synthetic-unas"},
 	}
 	for _, k := range Kinds() {
 		if k.Category != "storage" {

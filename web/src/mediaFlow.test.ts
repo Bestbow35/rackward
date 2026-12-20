@@ -203,8 +203,8 @@ describe("trace", () => {
 
 describe("layout", () => {
   // Every mix of apps that can be set up, with the folders that go with it.
-  const APPS: NodeId[] = ["seerr", "radarr", "sonarr", "prowlarr", "qbit", "ff", "plex"];
-  const KINDS_OF: Record<string, string> = { seerr: "seerr", radarr: "radarr", sonarr: "sonarr", prowlarr: "prowlarr", qbit: "sabnzbd", ff: "fileflows", plex: "emby" };
+  const APPS: NodeId[] = ["seerr", "radarr", "sonarr", "prowlarr", "qbit", "ff", "subs", "plex"];
+  const KINDS_OF: Record<string, string> = { seerr: "seerr", radarr: "radarr", sonarr: "sonarr", prowlarr: "prowlarr", qbit: "sabnzbd", ff: "fileflows", subs: "bazarr", plex: "emby" };
   const t = { titles: 5 };
   const library = { apps: [{ name: "emby", kind: "emby", movies: t, shows: t }], storage: {}, areas: [] } as unknown as FlowLibrary;
   const mixes = Array.from({ length: 2 ** APPS.length - 1 }, (_, i) => APPS.filter((_, k) => ((i + 1) >> k) & 1));
@@ -224,6 +224,15 @@ describe("layout", () => {
     const plan = layout(cards({ apps: ["seerr", "radarr", "sonarr", "emby", "plex"].map((k) => app(k)), requests: [] }, null));
     expect(Object.keys(plan.pos).sort()).toEqual(["movies", "plex", "radarr", "seerr", "sonarr", "tv"]);
     expect(plan.edges.map((e) => e.id).sort()).toEqual(["movies-plex", "radarr-movies", "seerr-radarr", "seerr-sonarr", "sonarr-tv", "tv-plex"]);
+  });
+  it("has Bazarr put subtitles in the folders, and says what is missing", () => {
+    const bz = app("bazarr", [["movies missing subtitles", "3"], ["episodes missing subtitles", "17"]], { issues: [{ level: "warning", message: "x" }, { level: "info", message: "y" }] });
+    const w = buildFlow(media([app("radarr"), app("sonarr"), bz, app("plex")], []), null, NOW);
+    expect(w.nodes.subs).toMatchObject({ name: "Bazarr", stat: "20 missing", badge: { text: "1 problem" } });
+    const says = (...stats: [string, string][]) => buildFlow(media([app("bazarr", stats)], []), null, NOW).nodes.subs.stat;
+    expect([says(["movies missing subtitles", "0"], ["providers", "2"]), says(["movies missing subtitles", "0"], ["providers", "0"]), says(["providers", "0"])]).toEqual(["none missing", "no providers", "no counts yet"]);
+    expect(w.layout.edges.filter((e) => e.from === "subs").map((e) => e.to)).toEqual(["movies", "tv"]);
+    expect(traceStates(req("x", "movie", "available"), w.layout.on).subs).toBe("off"); // not on a request's way
   });
   it("has the app fetch from Downloads and put its own copy in its folder", () => {
     const edges = (...kinds: string[]) => buildFlow(media(kinds.map((k) => app(k)), []), null, NOW).layout.edges;

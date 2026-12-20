@@ -23,6 +23,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/synology"
 	"github.com/Bestbow35/rackward/internal/collector/truenas"
 	"github.com/Bestbow35/rackward/internal/collector/unifi"
+	"github.com/Bestbow35/rackward/internal/collector/unifidrive"
 	"github.com/Bestbow35/rackward/internal/collector/unraid"
 	"github.com/Bestbow35/rackward/internal/configs"
 	"github.com/Bestbow35/rackward/internal/media"
@@ -58,12 +59,13 @@ func mediaWireTypes(raw collector.Raw) (func(string) any, error) {
 
 // wireTypes maps a collector kind to its fixture wire types.
 var wireTypes = map[string]func(file string) any{
-	unifi.Kind:    unifi.WireType,
-	proxmox.Kind:  proxmox.WireType,
-	mikrotik.Kind: mikrotik.WireType,
-	truenas.Kind:  truenas.WireType,
-	unraid.Kind:   unraid.WireType,
-	synology.Kind: synology.WireType,
+	unifi.Kind:      unifi.WireType,
+	proxmox.Kind:    proxmox.WireType,
+	mikrotik.Kind:   mikrotik.WireType,
+	truenas.Kind:    truenas.WireType,
+	unraid.Kind:     unraid.WireType,
+	synology.Kind:   synology.WireType,
+	unifidrive.Kind: unifidrive.WireType,
 	// Routers (M13): their _host.txt, _at.txt and _missing.txt are handled after the JSON files.
 	router.KindOpenWrt:  router.OpenWrtWireType,
 	router.KindOPNsense: router.OPNsenseWireType,
