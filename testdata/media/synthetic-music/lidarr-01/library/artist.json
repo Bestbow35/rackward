@@ -1,0 +1,38 @@
+[
+  {
+    "artistName": "The Placeholders",
+    "foreignArtistId": "00000000-0000-4000-8000-000000000001",
+    "monitored": true,
+    "path": "/data/media/music/The Placeholders",
+    "rootFolderPath": "/data/media/music",
+    "statistics": {
+      "trackFileCount": 22,
+      "trackCount": 40,
+      "sizeOnDisk": 800000000
+    }
+  },
+  {
+    "artistName": "Example Quartet",
+    "foreignArtistId": "00000000-0000-4000-8000-000000000002",
+    "monitored": true,
+    "path": "/data/media/music/Example Quartet",
+    "rootFolderPath": "/data/media/music",
+    "statistics": {
+      "trackFileCount": 12,
+      "trackCount": 12,
+      "sizeOnDisk": 400000000
+    }
+  },
+  {
+    "artistName": "Nobody Yet",
+    "foreignArtistId": "00000000-0000-4000-8000-000000000003",
+    "monitored": false,
+    "path": "/data/media/music/Nobody Yet",
+    "rootFolderPath": "/data/media/music",
+    "statistics": {
+      "trackFileCount": 0,
+      "trackCount": 0,
+      "sizeOnDisk": 0
+    }
+  }
+]

@@ -17,7 +17,8 @@ describe("diskFix", () => {
     expect(diskFix(h({ ...ct, store_avail: GiB })).at(-1)!.warn).toContain("only 1.0 GiB free");
   });
   it("has nothing to say about a disk that is fine, or another kind", () => {
-    expect(diskFix(h(ct, { status: "ok" }))).toEqual([]);
+    expect(diskFix(h({ ...ct, used: GiB }, { status: "ok" }))).toEqual([]);
+    expect(code(h({ ...ct, used: 3 * GiB }, { status: "ok" }))).toContain("pct resize"); // 75%: in time
     expect(diskFix(h(ct, { kind: "storage" }))).toEqual([]);
   });
   const vm = { guest: "qemu", used: 45 * GiB, total: 50 * GiB, fs: "ext4", fs_name: "sda1", dev: "/dev/sda1" };

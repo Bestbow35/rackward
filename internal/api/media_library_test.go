@@ -146,7 +146,7 @@ func TestMediaLibraryAPI(t *testing.T) {
 	for _, bad := range []string{
 		`{"library_minutes":1,"skip_sections":[],"storage":{}}`,
 		`{"library_minutes":15,"skip_sections":["plex"],"storage":{}}`,
-		`{"library_minutes":15,"skip_sections":[],"storage":{"music":[]}}`,
+		`{"library_minutes":15,"skip_sections":[],"storage":{"books":[]}}`,
 		`{"library_minutes":15,"skip_sections":[],"storage":{"tv":["nokey"]}}`,
 		`{"library_minutes":15,"unknown":1}`,
 	} {

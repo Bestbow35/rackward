@@ -67,7 +67,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | **Health, backups, power** | Disks, pools and storage; what has no backup and what failed; UPS state and power draw. |
 | **Updates and configs** | What's outdated and known CVEs; every version of switch, router and guest configs, secrets masked, with side-by-side diffs. |
 | **Alerts and logs** | One message per root cause through ntfy, Telegram, Discord, Slack, email, webhooks and others (shoutrrr). When a host goes down you get "pve-01 unreachable", not one message for each of its 30 services. Logs from your sources and syslog in one place. |
-| **Media stack** | Optional: the route from Seerr through Sonarr/Radarr, the download client and FileFlows to Plex, Emby or Jellyfin, drawn live. Every request is followed through it and grouped by what it waits for, with the reason and a link to where you fix it. |
+| **Media stack** | Optional: the route from Seerr through Sonarr/Radarr, the download client and FileFlows to Plex, Emby or Jellyfin, and music through Lidarr to Navidrome, drawn live. Every request is followed through it and grouped by what it waits for, with the reason and a link to where you fix it. |
 
 ![The Media page: the route a request takes, app by app, and the requests that need a hand](docs/screenshots/media.png)
 

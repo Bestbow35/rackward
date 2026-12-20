@@ -1,4 +1,4 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health, #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -18,7 +18,7 @@ export type Route =
   | { page: "start" } // Get started: the setup checklist (decision 0027)
   | { page: "account" }
   | { page: "settings" } // every page, what's pinned, the start page, appearance, exports
-  | { page: "health" }
+  | { page: "health"; tab?: "space" } // tab: how full everything is (decision 0097)
   | { page: "ipam"; tab?: "vlans" } // M16
   | { page: "exposure" } // M17
   | { page: "backups" } // M18
@@ -90,7 +90,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "start") return { page: "start" };
   if (parts[0] === "account") return { page: "account" };
   if (parts[0] === "settings") return { page: "settings" };
-  if (parts[0] === "health") return { page: "health" };
+  if (parts[0] === "health") return { page: "health", tab: parts[1] === "space" ? "space" : undefined };
   if (parts[0] === "exposure") return { page: "exposure" };
   if (parts[0] === "backups") return { page: "backups" };
   if (parts[0] === "power") return { page: "power" };
@@ -140,7 +140,7 @@ export function href(r: Route): string {
     case "settings":
       return "#/settings";
     case "health":
-      return "#/health";
+      return r.tab ? `#/health/${r.tab}` : "#/health";
     case "exposure":
       return "#/exposure";
     case "backups":

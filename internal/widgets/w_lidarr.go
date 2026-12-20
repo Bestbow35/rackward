@@ -8,6 +8,7 @@ func init() {
 	register(&Def{
 		Slug: "lidarr", Name: "Lidarr", Apps: []string{"lidarr"}, Upstream: up("lidarr"),
 		Auth:   Auth{Kind: AuthHeader, Name: "X-Api-Key"},
+		Borrow: []Borrow{{From: "media", Kind: "lidarr", Inputs: map[string]string{"key": "api_key"}}},
 		Inputs: []Input{keyInput("API key", "Settings → General → Security.")},
 		Endpoints: []Endpoint{
 			{Name: "wanted/missing", Path: "/api/v1/wanted/missing?pageSize=1"},

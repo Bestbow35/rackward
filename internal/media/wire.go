@@ -102,6 +102,16 @@ type arrQueue struct {
 			Year      int    `json:"year"`
 			TitleSlug string `json:"titleSlug,omitempty" scrub:"label"`
 		} `json:"series,omitempty"`
+		// Lidarr: one record per album (decision 0098).
+		Artist *struct {
+			Name string `json:"artistName" scrub:"label"`
+		} `json:"artist,omitempty"`
+		Album *struct {
+			Title       string `json:"title" scrub:"label"`
+			ReleaseDate string `json:"releaseDate,omitempty"`
+			ForeignID   string `json:"foreignAlbumId,omitempty" scrub:"guid"` // its page in Lidarr: /album/<id>
+		} `json:"album,omitempty"`
+		AlbumID int `json:"albumId,omitempty"`
 		Episode *struct {
 			SeasonNumber  int `json:"seasonNumber"`
 			EpisodeNumber int `json:"episodeNumber"`
@@ -304,6 +314,20 @@ type sonarrLibrary []struct {
 	} `json:"statistics"`
 }
 
+// lidarrLibrary is GET /api/v1/artist: every artist.
+type lidarrLibrary []struct {
+	ArtistName      string `json:"artistName" scrub:"label"`
+	ForeignArtistID string `json:"foreignArtistId,omitempty" scrub:"guid"`
+	Monitored       bool   `json:"monitored"`
+	Path            string `json:"path" scrub:"path"`
+	RootFolderPath  string `json:"rootFolderPath,omitempty" scrub:"root"`
+	Statistics      struct {
+		TrackFileCount int   `json:"trackFileCount"`
+		TrackCount     int   `json:"trackCount"` // monitored and released, or with a file
+		SizeOnDisk     int64 `json:"sizeOnDisk"`
+	} `json:"statistics"`
+}
+
 // ignored drops a value. Plex sends "guid" (a string) beside "Guid" (the
 // list): JSON field names match case-insensitively, so the first needs a
 // field of its own to stay out of the second.
@@ -468,7 +492,7 @@ func WireType(kind, file string) any {
 		if strings.HasPrefix(file, "movie/") || strings.HasPrefix(file, "tv/") {
 			return &seerrTitle{}
 		}
-	case "sonarr", "radarr", "prowlarr":
+	case "sonarr", "radarr", "lidarr", "prowlarr":
 		switch {
 		case file == "system/status.json":
 			return &arrStatus{}
@@ -495,6 +519,8 @@ func WireType(kind, file string) any {
 			return &radarrLibrary{}
 		case file == "library/series.json":
 			return &sonarrLibrary{}
+		case file == "library/artist.json":
+			return &lidarrLibrary{}
 		}
 	case "qbittorrent":
 		switch {
@@ -507,6 +533,8 @@ func WireType(kind, file string) any {
 		return sabWireType(file)
 	case "bazarr":
 		return bazWireType(file)
+	case "navidrome":
+		return naviWireType(file)
 	case "flaresolverr":
 		if file == "status.json" {
 			return &flareStatus{}

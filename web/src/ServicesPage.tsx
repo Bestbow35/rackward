@@ -6,6 +6,7 @@ import {
   api,
   HttpError,
   type CheckDTO,
+  type HealthDTO,
   type ServiceDetail,
   type ServiceDTO,
   type ServiceEdit,
@@ -13,6 +14,8 @@ import {
   type UptimeBar,
   type UptimeWindow,
 } from "./api";
+import { diskSpace, fullest } from "./fix";
+import { UsedBar } from "./HealthPage";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
@@ -99,6 +102,7 @@ function checkText(c: CheckDTO): string {
 export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut: () => void }) {
   const [win, setWin] = useState<UptimeWindow>("24h");
   const [list, setList] = useState<ServiceList | null>(null);
+  const [health, setHealth] = useState<HealthDTO[]>([]);
   const [filter, setFilter] = useState("");
   const [onlyDown, setOnlyDown] = useState(false);
   const [err, setErr] = useState("");
@@ -118,8 +122,11 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
       .catch(fail);
   }, [win, fail]);
   useEffect(load, [load]);
+  // How full the disks are. The page works without it.
+  const loadHealth = useCallback(() => void api.health().then((r) => setHealth(r.items)).catch(() => undefined), []);
+  useEffect(loadHealth, [loadHealth]);
   const reload = useCallback(() => (load(), setTick((t) => t + 1)), [load]);
-  const stream = useStream({ onEvents: reload, onCycle: reload, onChecks: reload, onError: () => undefined });
+  const stream = useStream({ onEvents: reload, onCycle: () => (reload(), loadHealth()), onChecks: reload, onError: () => undefined });
 
   const q = filter.trim().toLowerCase();
   const rows = (list?.services ?? []).filter(
@@ -127,6 +134,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
       (!onlyDown || s.check.status === "down") &&
       (q === "" || [s.device_name, s.name, s.check.target].some((x) => x?.toLowerCase().includes(q))),
   );
+  const filling = diskSpace(health).filter((h) => h.reasons.some((r) => r.endsWith("% full"))).length;
   const toggle = (id: number) => (open === id ? closeTo({ page: "services" }) : navigate({ page: "services", id }));
 
   return (
@@ -147,6 +155,12 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
                 )}
                 {list.summary.unknown > 0 && ` · ${list.summary.unknown} not checked yet`}
                 {list.summary.paused > 0 && ` · ${list.summary.paused} paused`}
+                {filling > 0 && (
+                  <>
+                    {" · "}
+                    <a href={href({ page: "health", tab: "space" })}>{filling === 1 ? "1 disk is filling up" : `${filling} disks are filling up`}</a>
+                  </>
+                )}
               </>
             )
           }
@@ -189,13 +203,14 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
                   <th>Service</th>
                   <th>Check</th>
                   <th>Last result</th>
+                  <th>Disk</th>
                   <th className="num">Uptime {win}</th>
                   <th>{win === "24h" ? "Last 24 hours" : `Last ${win.replace("d", " days")}`}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((s) => (
-                  <ServiceRow key={s.id} s={s} win={win} open={open === s.id} onToggle={() => toggle(s.id)} />
+                  <ServiceRow key={s.id} s={s} disk={fullest(s.device_id, health)} win={win} open={open === s.id} onToggle={() => toggle(s.id)} />
                 ))}
               </tbody>
             </table>
@@ -209,7 +224,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
   );
 }
 
-function ServiceRow({ s, win, open, onToggle }: { s: ServiceDTO; win: UptimeWindow; open: boolean; onToggle: () => void }) {
+function ServiceRow({ s, disk, win, open, onToggle }: { s: ServiceDTO; disk?: HealthDTO; win: UptimeWindow; open: boolean; onToggle: () => void }) {
   const c = s.check;
   return (
     <>
@@ -244,9 +259,23 @@ function ServiceRow({ s, win, open, onToggle }: { s: ServiceDTO; win: UptimeWind
           {c.last_ts ? (
             <>
               <span className={c.last_ok ? "" : "bad"}>{c.last_detail}</span>
-              {c.last_latency_ms !== null && c.last_ok && <span className="muted"> · {c.last_latency_ms.toFixed(1)} ms</span>}
+              {c.last_latency_ms !== null && c.last_ok && <span className="muted nowrap"> · {c.last_latency_ms.toFixed(1)} ms</span>}
               <div className="muted">{timeAgo(c.last_ts)}</div>
             </>
+          ) : (
+            <span className="muted">—</span>
+          )}
+        </td>
+        <td className="small">
+          {disk ? (
+            <a
+              className="svc-disk"
+              href={href({ page: "health", tab: "space" })}
+              onClick={(e) => e.stopPropagation()}
+              title={`${disk.kind === "filesystem" ? "Disk space on" : disk.kind === "pool" ? "Pool" : "Storage"} ${disk.name} of ${disk.device_name}`}
+            >
+              <UsedBar pct={disk.used_pct} status={disk.status} reasons={disk.reasons} /> {Math.round(disk.used_pct!)}%
+            </a>
           ) : (
             <span className="muted">—</span>
           )}
@@ -258,7 +287,7 @@ function ServiceRow({ s, win, open, onToggle }: { s: ServiceDTO; win: UptimeWind
       </tr>
       {open && (
         <tr className="row-detail">
-          <td colSpan={7}>
+          <td colSpan={8}>
             <ServicePanel id={s.id} win={win} tick={0} />
           </td>
         </tr>

@@ -3633,6 +3633,7 @@ tr.fpe-over {
 :root {
   --ink-movies: #a65a00;
   --ink-tv: #0872b0;
+  --ink-music: #0f766e;
   --ink-ff: #15803d;
   --ink-subs: #a21caf;
   --ink-plex: #92700a;
@@ -3641,6 +3642,7 @@ tr.fpe-over {
 :root[data-theme="dark"] {
   --ink-movies: #f5b544;
   --ink-tv: #38bdf8;
+  --ink-music: #2dd4bf;
   --ink-ff: #4ade80;
   --ink-subs: #e879f9;
   --ink-plex: #facc15;
@@ -3650,6 +3652,7 @@ tr.fpe-over {
   :root:not([data-theme="light"]) {
     --ink-movies: #f5b544;
     --ink-tv: #38bdf8;
+    --ink-music: #2dd4bf;
     --ink-ff: #4ade80;
     --ink-subs: #e879f9;
     --ink-plex: #facc15;
@@ -3661,6 +3664,9 @@ tr.fpe-over {
 }
 .ink-tv {
   --c: var(--ink-tv);
+}
+.ink-music {
+  --c: var(--ink-music);
 }
 .ink-ff {
   --c: var(--ink-ff);
@@ -3819,6 +3825,10 @@ tr.fpe-over {
 }
 .mf-edges marker path {
   fill: var(--c);
+}
+/* Not usable yet; its label says why. */
+.mf-edge.off {
+  opacity: 0.4;
 }
 .mf-edge.dim {
   opacity: 0.16;
@@ -3981,6 +3991,10 @@ tr.fpe-over {
   stroke-dasharray: 12 60;
   opacity: 0.6;
   animation: mf-run 2.4s linear infinite;
+}
+/* There and back: a search and its results. */
+.mf-run.both {
+  animation-direction: alternate;
 }
 @keyframes mf-run {
   from {
@@ -10962,6 +10976,9 @@ button.map-start {
   gap: 18px;
   margin-bottom: 18px;
 }
+.ml-grid.pairs {
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+}
 .ml-grid > .ml-card {
   margin: 0;
   display: flex;
@@ -13430,22 +13447,65 @@ p.link-source { margin: 0 0 0.6rem; }
   height: 1px;
 }
 
-/* Health: "How to fix this" under a guest's full disk (decision 0091) */
-.disk-fix {
+/* "How to fix this" under a health item, and in an open alert (decisions 0091, 0097) */
+.how-fix {
   margin-top: 6px;
   max-width: 640px;
 }
-.disk-fix > summary {
+.how-fix > summary {
   cursor: pointer;
   color: var(--accent);
 }
-.disk-fix ol {
+.fix-steps {
   margin: 8px 0;
   padding-left: 20px;
 }
-.disk-fix li + li {
+.fix-steps li + li {
   margin-top: 10px;
 }
-.disk-fix p {
+.how-fix p,
+.fix-steps p {
   margin: 2px 0 6px;
+}
+
+/* Media: the folders an app needs (decision 0099). */
+.mfo {
+  margin-top: 12px;
+  max-width: 760px;
+}
+.mfo > ul {
+  margin: 6px 0;
+}
+.mfo > ul > li {
+  padding: 2px 0;
+}
+
+/* An open alert: what to do comes before what was sent. */
+.al-fix {
+  max-width: 720px;
+  margin-bottom: 14px;
+}
+.al-fix h4 {
+  margin-top: 0;
+}
+.al-fix-one + .al-fix-one {
+  margin-top: 14px;
+}
+.al-fix-btn {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Services: how full the disk behind a service is. */
+.svc-disk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: inherit;
+}
+.svc-disk .hbar {
+  width: 48px;
 }

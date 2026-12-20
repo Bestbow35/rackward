@@ -1,9 +1,11 @@
 // Alerts page (plan §11 screen 6): open incidents, history (one row per root
 // cause, with what joined it and what was sent), notification targets with a
 // test button, and the rules from the config. Refetches on every live message.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, HttpError, type AlertDTO, type AlertList, type AlertRuleDTO, type IncidentDTO, type NotificationDTO } from "./api";
 import { KIND_TEXT, RuleForm, RulePresets, TargetPicker } from "./AlertSetup";
+import { fixes, type Known } from "./fix";
+import { FixSteps, ONLY_SHOWN } from "./HowToFix";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
@@ -80,6 +82,7 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
   const stream = useStream({ onEvents: load, onCycle: () => undefined, onAlerts: load, onError: () => undefined });
 
   const incidents = list?.incidents ?? [];
+  const known = useKnown(incidents, open);
   const live = incidents.filter((i) => i.state !== "resolved");
   const toggle = (id: number) => (open === id ? closeTo({ page: "alerts" }) : navigate({ page: "alerts", id }));
 
@@ -117,6 +120,11 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
                     {i.state === "recovering" ? "root cause cleared, waiting for the rest" : `for ${between(i.opened_at)}`}
                     {i.suppressed > 0 && ` · ${i.suppressed} more alerts folded into it`}
                   </span>
+                  {fixable(i, known) && (
+                    <button className="al-fix-btn" onClick={() => navigate({ page: "alerts", id: i.id })}>
+                      How to fix
+                    </button>
+                  )}
                   {i.cause && <div className="small">{i.cause}</div>}
                 </li>
               ))}
@@ -141,12 +149,12 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
               </thead>
               <tbody>
                 {incidents.map((i) => (
-                  <IncidentRow key={i.id} i={i} open={open === i.id} onToggle={() => toggle(i.id)} />
+                  <IncidentRow key={i.id} i={i} known={known} open={open === i.id} onToggle={() => toggle(i.id)} />
                 ))}
               </tbody>
             </table>
           )}
-          {open !== undefined && list && !incidents.some((i) => i.id === open) && <IncidentPanel id={open} onError={fail} />}
+          {open !== undefined && list && !incidents.some((i) => i.id === open) && <IncidentPanel id={open} known={known} onError={fail} />}
         </section>
 
         {list && configured(list) && (
@@ -405,10 +413,89 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
   );
 }
 
-function IncidentRow({ i, open, onToggle }: { i: IncidentDTO; open: boolean; onToggle: () => void }) {
+/** What the steps are worked out from. Each part is optional: one that can't be read only makes them less exact. */
+function useKnown(incidents: IncidentDTO[], open?: number): Known {
+  const [known, setKnown] = useState<Known>({});
+  const any = incidents.length > 0 || open !== undefined;
+  const media = open !== undefined || incidents.some((i) => i.alerts.some((a) => /^(app|request):/.test(a.subject)));
+  const newest = incidents[0]?.id;
+  useEffect(() => {
+    if (!any) return;
+    let on = true;
+    const put = (k: Known) => on && setKnown((was) => ({ ...was, ...k }));
+    const skip = () => undefined;
+    api.health().then((r) => put({ health: r.items })).catch(skip);
+    api.deviceList().then((devices) => put({ devices })).catch(skip);
+    api.services("24h").then((r) => put({ services: r.services })).catch(skip);
+    if (media) api.media().then((m) => put({ media: m })).catch(skip);
+    return () => {
+      on = false;
+    };
+  }, [any, media, newest, open]);
+  return known;
+}
+
+const WEEK = 7 * 86400000;
+
+/** Whether a row offers "How to fix": something is still to be done. News older than a week isn't news. */
+function fixable(i: IncidentDTO, known: Known): boolean {
+  if (i.state === "resolved" && !i.notice) return false;
+  if (i.notice && !i.key.startsWith("health:") && Date.now() - new Date(i.opened_at).getTime() > WEEK) return false;
+  return fixes(i.alerts, known, i.device_id).some((f) => f.steps.length > 0);
+}
+
+const FIXES = 5;
+
+function HowToFixAlert({ i, known }: { i: IncidentDTO; known: Known }) {
+  const [all, setAll] = useState(false);
+  if (i.state === "resolved" && !i.notice) return null;
+  const list = fixes(i.alerts, known, i.device_id);
+  if (list.length === 0) return null;
+  const steps = list.some((f) => f.steps.length > 0);
+  return (
+    <section className="al-fix">
+      <h4>How to fix it</h4>
+      {(all ? list : list.slice(0, FIXES)).map((f) => (
+        <div className="al-fix-one" key={f.key}>
+          {(list.length > 1 || f.more.length > 0) && (
+            <p className="small">
+              {f.about}
+              {f.more.length > 0 && (
+                <span className="muted" title={f.more.join("\n")}>
+                  {" "}
+                  and {f.more.length} more like it
+                </span>
+              )}
+            </p>
+          )}
+          {f.fine && (
+            <p className="small">
+              <span className="dot dot-up" /> {f.fine}
+            </p>
+          )}
+          {f.steps.length > 0 && <FixSteps steps={f.steps} />}
+        </div>
+      ))}
+      {list.length > FIXES && (
+        <button className="linklike small" onClick={() => setAll(!all)}>
+          {all ? "show fewer" : `show all ${list.length}`}
+        </button>
+      )}
+      {steps && <p className="muted small">{ONLY_SHOWN}</p>}
+    </section>
+  );
+}
+
+function IncidentRow({ i, known, open, onToggle }: { i: IncidentDTO; known: Known; open: boolean; onToggle: () => void }) {
+  // Opened from the list above or from a message: bring it into view.
+  const row = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    const r = open ? row.current?.getBoundingClientRect() : undefined;
+    if (r && (r.top < 0 || r.bottom > window.innerHeight * 0.7)) row.current?.scrollIntoView({ block: "start" });
+  }, [open]);
   return (
     <>
-      <tr className={`clickable ${open ? "row-sel" : ""} ${i.state === "open" ? "row-down" : ""}`} onClick={onToggle}>
+      <tr ref={row} className={`clickable ${open ? "row-sel" : ""} ${i.state === "open" ? "row-down" : ""}`} onClick={onToggle}>
         <td>
           <span className={`dot dot-${stateDot(i)}`} /> {i.notice ? "notice" : STATE_TEXT[i.state]}
         </td>
@@ -418,6 +505,10 @@ function IncidentRow({ i, open, onToggle }: { i: IncidentDTO; open: boolean; onT
         </td>
         <td>
           {i.title}
+          {!open && fixable(i, known) && (
+            // The row opens it; the button says what is in there.
+            <button className="al-fix-btn">How to fix</button>
+          )}
           {i.cause && <div className="muted small">{i.cause}</div>}
         </td>
         <td className="num">{i.notice ? "—" : between(i.opened_at, i.cleared_at ?? i.resolved_at)}</td>
@@ -430,7 +521,7 @@ function IncidentRow({ i, open, onToggle }: { i: IncidentDTO; open: boolean; onT
       {open && (
         <tr className="row-detail">
           <td colSpan={6}>
-            <IncidentDetail i={i} />
+            <IncidentDetail i={i} known={known} />
           </td>
         </tr>
       )}
@@ -438,12 +529,12 @@ function IncidentRow({ i, open, onToggle }: { i: IncidentDTO; open: boolean; onT
   );
 }
 
-function IncidentPanel({ id, onError }: { id: number; onError: (e: unknown) => void }) {
+function IncidentPanel({ id, known, onError }: { id: number; known: Known; onError: (e: unknown) => void }) {
   const [i, setI] = useState<IncidentDTO | null>(null);
   useEffect(() => {
     api.incident(id).then(setI).catch(onError);
   }, [id, onError]);
-  return i ? <IncidentDetail i={i} /> : <p className="muted">Loading…</p>;
+  return i ? <IncidentDetail i={i} known={known} /> : <p className="muted">Loading…</p>;
 }
 
 function subjectLink(a: AlertDTO): string | undefined {
@@ -454,11 +545,12 @@ function subjectLink(a: AlertDTO): string | undefined {
 
 const SHOWN = 10;
 
-function IncidentDetail({ i }: { i: IncidentDTO }) {
+function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
   const [all, setAll] = useState(false);
   const alerts = all ? i.alerts : i.alerts.slice(0, SHOWN);
   return (
     <div className="svc-panel">
+      <HowToFixAlert i={i} known={known} />
       <div className="svc-panel-cols">
         <div>
           <dl className="facts">

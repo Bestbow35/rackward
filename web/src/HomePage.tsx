@@ -115,14 +115,14 @@ function statusLabel(t: HomeTile): string {
   }
 }
 
-function tileTitle(t: HomeTile): string {
+function tileTitle(t: HomeTile, hideAddr: boolean): string {
   const parts = [t.name];
   if (t.app_name && t.app_name !== t.name) parts.push(t.app_name);
   const s = statusLabel(t);
   if (s) parts.push(s + (t.uptime_24h !== null ? `, ${fmtPct(t.uptime_24h)} in 24 h` : ""));
   if (t.latency_ms !== null && t.status === "up") parts.push(`${Math.round(t.latency_ms)} ms`);
   if (t.insecure) parts.push("certificate not verified");
-  for (const a of t.also ?? []) parts.push(`also ${a.label}: ${a.url}`);
+  if (!hideAddr) for (const a of t.also ?? []) parts.push(`also ${a.label}: ${a.url}`);
   return parts.join("\n");
 }
 
@@ -231,6 +231,7 @@ function TileGrid({ list, columns, stacked, equal, edit, children }: {
 interface TileProps {
   t: HomeTile;
   look: HomeLook;
+  hideAddr: boolean;
   edit: boolean;
   list: string;
   index: number;
@@ -246,7 +247,7 @@ interface TileProps {
   onResizeStart: (e: React.PointerEvent, t: HomeTile) => void;
 }
 
-function Tile({ t, look, edit, list, index, span, placeholder, editing, resizing, canResize, start, onOpen, onPatch, onKeyMove, onResizeStart }: TileProps) {
+function Tile({ t, look, hideAddr, edit, list, index, span, placeholder, editing, resizing, canResize, start, onOpen, onPatch, onKeyMove, onResizeStart }: TileProps) {
   const dot = look.status === "off" ? "" : t.status === "up" ? "up" : t.status === "down" ? "down" : t.status ? "gone" : "";
   // The device's name (when it isn't the card's) and, on a line of its own, the full address.
   const device = t.device_name && t.device_name.toLowerCase() !== t.name.toLowerCase() ? t.device_name : "";
@@ -272,7 +273,7 @@ function Tile({ t, look, edit, list, index, span, placeholder, editing, resizing
             )}
           </span>
           {sub && <span className="tile-sub">{sub}</span>}
-          {addr && <span className="tile-addr">{addr}</span>}
+          {addr && !hideAddr && <span className="tile-addr">{addr}</span>}
           {guest && <span className={`tile-guest tile-guest-${t.guest!.status}`}>{guest}</span>}
         </span>
       </span>
@@ -284,7 +285,7 @@ function Tile({ t, look, edit, list, index, span, placeholder, editing, resizing
 
   if (!edit) {
     return (
-      <a className={cls} style={style} href={t.url} target={look.target} rel="noopener noreferrer" title={tileTitle(t)}>
+      <a className={cls} style={style} href={t.url} target={look.target} rel="noopener noreferrer" title={tileTitle(t, hideAddr)}>
         {content}
       </a>
     );
@@ -475,6 +476,8 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [by, setBy] = useState<GroupBy>(() => (load("rackward.home.group") === "device" ? "device" : "category"));
+  // The addresses under the cards, hidden for a screenshot or a screen others see: this browser's choice.
+  const [hideAddr, setHideAddr] = useState(() => load("rackward.home.addresses") === "hidden");
   const [edit, setEdit] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -727,6 +730,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     };
   }, [look.title]);
 
+  const toggleAddr = () => {
+    setHideAddr(!hideAddr);
+    save("rackward.home.addresses", hideAddr ? "shown" : "hidden");
+  };
   const pickGroup = (g: GroupBy) => {
     setBy(g);
     save("rackward.home.group", g);
@@ -1291,7 +1298,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               const t = withPreview(raw);
               const want = resize?.key === key ? resize.span : Math.max(1, t.span ?? 0);
               return (
-                <Tile key={key} t={t} look={look} edit={edit} list={list} index={i} span={stacked ? 1 : Math.min(want, cols)}
+                <Tile key={key} t={t} look={look} hideAddr={hideAddr} edit={edit} list={list} index={i} span={stacked ? 1 : Math.min(want, cols)}
                   placeholder={tileDrag?.id === key} editing={editingKey === key} resizing={resize?.key === key} canResize={!stacked && cols > 1}
                   start={start} onOpen={(x) => openDrawer({ kind: "card", key: x.key })} onPatch={quickPatch}
                   onKeyMove={(k, s) => keyMove("tile", k, s)} onResizeStart={startResize} />
@@ -1477,6 +1484,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               Device
             </button>
           </span>
+          <button type="button" onClick={toggleAddr}
+            title={hideAddr ? "Show the addresses under the cards again" : "Hide the addresses under the cards (in this browser only)"}>
+            <Icon name={hideAddr ? "eye" : "eyeOff"} size={15} /> {hideAddr ? "Show IPs" : "Hide IPs"}
+          </button>
           {!edit && (
             <button onClick={() => setEdit(true)} title="Arrange and change Home: drag cards, groups and bookmarks, add widgets, set the look">
               <Icon name="edit" size={15} /> Edit

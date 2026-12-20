@@ -570,6 +570,31 @@ export interface MediaIssue {
   source?: string;
   message: string;
 }
+/** Which folders the Proxmox containers have, and where the media apps keep things (decision 0099). */
+export interface MediaGuestDTO {
+  device_id: string;
+  name: string;
+  kind: "lxc" | "vm";
+  id: string;
+  host_id?: string;
+  host?: string;
+  ips: string[];
+  known: boolean; // its config was read: mounts are all it has
+  mounts: { key: string; source: string; path: string; read_only?: boolean }[];
+}
+export interface MediaAppFoldersDTO {
+  app: string;
+  kind: string;
+  device_id?: string;
+  downloads: string[];
+  movies: string[];
+  tv: string[];
+  music: string[];
+}
+export interface MediaFoldersDTO {
+  guests: MediaGuestDTO[];
+  apps: MediaAppFoldersDTO[];
+}
 export interface MediaStat {
   label: string;
   value: string;
@@ -603,6 +628,10 @@ export interface MediaAppDTO {
   // hold them without a size of their own; both empty: not found.
   nas?: { areas: string[]; within: string[]; used: number; snapshots: number };
   scan?: MediaScanDTO;
+  /** A media server with a music library. */
+  music?: boolean;
+  /** Radarr, Sonarr or Lidarr without a library folder yet. */
+  no_root?: boolean;
 }
 export interface MediaEdgeDTO {
   from: string;
@@ -619,7 +648,7 @@ export interface MediaRequestDTO {
   key: string;
   app: string;
   id: number;
-  type: "movie" | "tv";
+  type: "movie" | "tv" | "music";
   title: string;
   year?: number;
   stage: string;
@@ -654,7 +683,7 @@ export interface MediaDTO {
 }
 
 // Media libraries and NAS storage (decision 0046, internal/api/media_library.go).
-export type MediaCategory = "movies" | "tv" | "downloads";
+export type MediaCategory = "movies" | "tv" | "music" | "downloads";
 export interface MediaSettingsDTO {
   library_off: boolean;
   library_minutes: number;
@@ -740,6 +769,8 @@ export interface MediaStorageDTO {
 }
 export interface MediaLibraryDTO {
   settings: MediaSettingsDTO;
+  /** An app here manages or plays music. */
+  music?: boolean;
   intervals: number[];
   apps: {
     name: string;
@@ -749,6 +780,7 @@ export interface MediaLibraryDTO {
     tried_at?: string;
     movies?: MediaTotals;
     shows?: MediaTotals;
+    music?: MediaTotals; // artists; their tracks are its episodes
     scan?: MediaScanDTO;
   }[];
   sections: { app: string; id: string; title: string; type: "movie" | "show"; compared: boolean; totals: MediaTotals }[];
@@ -3133,6 +3165,7 @@ export const api = {
     })),
   incident: (id: number) => call<IncidentDTO>("GET", `/api/alerts/${id}`),
   media: () => call<MediaDTO>("GET", "/api/media"),
+  mediaFolders: () => call<MediaFoldersDTO>("GET", "/api/media/folders"),
   mediaLibrary: () => call<MediaLibraryDTO>("GET", "/api/media/library"),
   saveMediaSettings: (s: MediaSettingsDTO) => call<void>("PUT", "/api/media/library/settings", s),
   readMediaLibrary: () => call<void>("POST", "/api/media/library/read"),

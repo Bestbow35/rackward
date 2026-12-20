@@ -360,6 +360,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("POST /api/alerts/test", s.alertTest)
 	api("GET /api/media", s.media)
 	api("GET /api/media/library", s.mediaLibrary)
+	api("GET /api/media/folders", s.mediaFolders)
 	api("PUT /api/media/library/settings", s.putMediaSettings)
 	api("POST /api/media/library/read", s.readMediaLibrary)
 	api("GET /api/media/apps", s.mediaApps)

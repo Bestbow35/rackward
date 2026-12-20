@@ -703,7 +703,26 @@ func buildProxmox(s *collector.Snapshot, st state, health bool) {
 		model.Health{DeviceKey: "pve", Kind: model.HealthBackup, Name: "backup-nightly", Status: model.HealthOK,
 			LastSuccess: &backup, Detail: map[string]any{"schedule": "02:00", "storage": "nas-backups", "guests": backedUp()}},
 	)
+	for _, g := range guests {
+		if g.kind == model.GuestLXC {
+			guestDisk(s, g)
+		}
+	}
 	s.Backups = append(s.Backups, pveBackups(s.Collector, st, backup))
+}
+
+// guestDisk is how full a container's own disk is (decision 0091). The media server's is a standing warning.
+func guestDisk(s *collector.Snapshot, g guest) {
+	const gib = int64(1) << 30
+	key, total, used := "guest:"+strconv.Itoa(g.vmid), 8*gib, float64(18+g.vmid*7%45)
+	if g.name == "media-01" {
+		total, used = 32*gib, 88
+	}
+	bytes := int64(float64(total) * used / 100)
+	s.HealthRead = append(s.HealthRead, key)
+	s.Health = append(s.Health, model.Health{DeviceKey: key, Kind: model.HealthFilesystem, Name: "/", Status: model.HealthOK,
+		UsedPct: pct(used), Detail: map[string]any{"guest": "lxc", "vmid": g.vmid, "node": "pve-01", "total": total, "used": bytes,
+			"avail": total - bytes, "volume": "rootfs", "store": "local-zfs", "store_avail": 900 * gib}})
 }
 
 // backedUp is how many guests the nightly job covers (all but win-test).

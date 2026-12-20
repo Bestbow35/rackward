@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-19T12:00:00Z",
+  "apps": [
+    {
+      "name": "lidarr-01",
+      "kind": "lidarr",
+      "url": "http://10.0.1.11:8686",
+      "key_id": "keyid:5a1d0c77e2b94f10"
+    },
+    {
+      "name": "sabnzbd-01",
+      "kind": "sabnzbd",
+      "url": "http://10.0.1.10:8080",
+      "key_id": "keyid:146e9fe77334fa2d"
+    },
+    {
+      "name": "navidrome-01",
+      "kind": "navidrome",
+      "url": "http://10.0.1.12:4533"
+    },
+    {
+      "name": "plex-01",
+      "kind": "plex",
+      "url": "http://10.0.1.13:32400",
+      "key_id": "keyid:0f3e5b6a7c8d9e01"
+    }
+  ]
+}

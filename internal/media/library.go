@@ -28,7 +28,13 @@ const (
 )
 
 // hasLibrary: apps of this kind hold a library Rackward reads.
-func hasLibrary(kind string) bool { return kind == "sonarr" || kind == "radarr" || IsPlayer(kind) }
+func hasLibrary(kind string) bool { return IsManager(kind) || IsPlayer(kind) }
+
+// managerKinds find titles, have them downloaded and put them in their folder.
+var managerKinds = []string{"sonarr", "radarr", "lidarr"}
+
+// IsManager: the kind is Sonarr, Radarr or Lidarr.
+func IsManager(kind string) bool { return slices.Contains(managerKinds, kind) }
 
 // libraries reads the whole library of each app in f.Library that answered.
 // An app's library is read completely or not at all: a part missing would show
@@ -50,6 +56,8 @@ func (f *Fetcher) libraries(ctx context.Context, snap *Snapshot, w *raw) {
 				err = f.getWith(ctx, s.slow, s, w, "library/movie.json", "/api/v3/movie")
 			case "sonarr":
 				err = f.getWith(ctx, s.slow, s, w, "library/series.json", "/api/v3/series")
+			case "lidarr":
+				err = f.getWith(ctx, s.slow, s, w, "library/artist.json", "/api/v1/artist")
 			case "plex":
 				err = f.plexLibrary(ctx, s, w, sections)
 			case "emby", "jellyfin":
@@ -128,6 +136,8 @@ func (s *Snapshot) parseLibrary(st *AppState, f map[string][]byte) {
 		err = decode(f, "library/movie.json", &radarrLibrary{}, func(v *radarrLibrary) { lib.Items, read = movies(*v), true })
 	case "sonarr":
 		err = decode(f, "library/series.json", &sonarrLibrary{}, func(v *sonarrLibrary) { lib.Items, read = series(*v), true })
+	case "lidarr":
+		err = decode(f, "library/artist.json", &lidarrLibrary{}, func(v *lidarrLibrary) { lib.Items, read = artists(*v), true })
 	case "plex":
 		lib.Sections = s.p.sections[st.Name]
 		lib.Items, read, err = plexItems(f, lib.Sections)
@@ -188,6 +198,23 @@ func series(v sonarrLibrary) []store.MediaItem {
 			Root: strings.TrimSuffix(x.RootFolderPath, "/"), Size: x.Statistics.SizeOnDisk, Monitor: x.Monitored,
 			Files: x.Statistics.EpisodeFileCount, Episodes: x.Statistics.EpisodeCount,
 			Released: x.Statistics.EpisodeCount > 0}
+		if folder := relTo(x.Path, it.Root); folder != "" {
+			it.Paths = []string{folder}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// artists: an artist's tracks count as a series' episodes do.
+func artists(v lidarrLibrary) []store.MediaItem {
+	out := make([]store.MediaItem, 0, len(v))
+	for _, x := range v {
+		it := store.MediaItem{Type: "artist", Title: x.ArtistName, Root: strings.TrimSuffix(x.RootFolderPath, "/"), Size: x.Statistics.SizeOnDisk,
+			Monitor: x.Monitored, Files: x.Statistics.TrackFileCount, Episodes: x.Statistics.TrackCount, Released: x.Statistics.TrackCount > 0}
+		if x.ForeignArtistID != "" {
+			it.IDs = []string{"mbid:" + x.ForeignArtistID}
+		}
 		if folder := relTo(x.Path, it.Root); folder != "" {
 			it.Paths = []string{folder}
 		}

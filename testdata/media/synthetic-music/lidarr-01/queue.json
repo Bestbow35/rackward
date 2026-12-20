@@ -1,0 +1,96 @@
+{
+  "totalRecords": 4,
+  "records": [
+    {
+      "id": 1,
+      "title": "Release.1",
+      "artist": {
+        "artistName": "The Placeholders"
+      },
+      "album": {
+        "title": "First Album",
+        "releaseDate": "2019-03-01T00:00:00Z",
+        "foreignAlbumId": "00000000-0000-4000-8000-000000000011"
+      },
+      "albumId": 11,
+      "downloadId": "sabnzbd_nzo_a1",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 400000000,
+      "sizeleft": 200000000,
+      "added": "2026-12-19T11:30:00Z"
+    },
+    {
+      "id": 2,
+      "title": "Release.2",
+      "artist": {
+        "artistName": "The Placeholders"
+      },
+      "album": {
+        "title": "Second Album",
+        "releaseDate": "2021-03-01T00:00:00Z",
+        "foreignAlbumId": "00000000-0000-4000-8000-000000000012"
+      },
+      "albumId": 12,
+      "downloadId": "sabnzbd_nzo_a2",
+      "protocol": "usenet",
+      "status": "completed",
+      "trackedDownloadState": "importPending",
+      "trackedDownloadStatus": "warning",
+      "size": 400000000,
+      "sizeleft": 0,
+      "added": "2026-12-19T11:30:00Z",
+      "statusMessages": [
+        {
+          "messages": [
+            "Album match is not close enough: 71.2% vs 80%"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Release.3",
+      "artist": {
+        "artistName": "The Placeholders"
+      },
+      "album": {
+        "title": "Third Album",
+        "releaseDate": "2022-03-01T00:00:00Z",
+        "foreignAlbumId": "00000000-0000-4000-8000-000000000013"
+      },
+      "albumId": 13,
+      "downloadId": "sabnzbd_nzo_a3",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 400000000,
+      "sizeleft": 200000000,
+      "added": "2026-12-19T11:30:00Z"
+    },
+    {
+      "id": 4,
+      "title": "Release.4",
+      "artist": {
+        "artistName": "The Placeholders"
+      },
+      "album": {
+        "title": "Fourth Album",
+        "releaseDate": "2023-03-01T00:00:00Z",
+        "foreignAlbumId": "00000000-0000-4000-8000-000000000014"
+      },
+      "albumId": 14,
+      "downloadId": "sabnzbd_nzo_a3",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 400000000,
+      "sizeleft": 200000000,
+      "added": "2026-12-19T11:30:00Z"
+    }
+  ]
+}

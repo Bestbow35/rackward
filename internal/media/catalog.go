@@ -413,7 +413,7 @@ func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
 			res.Error = a.Issues[0].Message
 		}
 	}
-	if a.Up && (in.Kind == "sonarr" || in.Kind == "radarr" || in.Kind == "prowlarr") {
+	if a.Up && (IsManager(in.Kind) || in.Kind == "prowlarr") {
 		if m := arrAppName.FindSubmatch(w.r["test/system/status.json"]); m != nil && !strings.EqualFold(string(m[1]), in.Kind) {
 			res.OK, res.Error = false, fmt.Sprintf("this is %s, not %s: choose that kind", m[1], in.Kind)
 		}
@@ -728,14 +728,20 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 		}
 		return config.MediaSABnzbd, version
 	}
-	// Sonarr / Radarr / Prowlarr: /ping, then the login page names the app.
+	// Navidrome: says who it is, also when it refuses.
+	if nc, _, nb := get(ctx, c, base+"/rest/ping?f=json"); nc == 200 {
+		if v, ok := identifyNavidrome(nb); ok {
+			return config.MediaNavidrome, v
+		}
+	}
+	// Sonarr / Radarr / Lidarr / Prowlarr: /ping, then the login page names the app.
 	if pc, _, pb := get(ctx, c, base+"/ping"); pc == 200 && strings.Contains(string(pb), `"OK"`) {
 		_, _, lb := get(ctx, c, base+"/login")
 		page := strings.ToLower(string(lb))
 		if m := reTitle.FindSubmatch(b); m != nil {
 			page += " " + strings.ToLower(string(m[1]))
 		}
-		for _, k := range []string{config.MediaSonarr, config.MediaRadarr, config.MediaProwlarr} {
+		for _, k := range []string{config.MediaSonarr, config.MediaRadarr, config.MediaLidarr, config.MediaProwlarr} {
 			if strings.Contains(page, k) {
 				return k, ""
 			}

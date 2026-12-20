@@ -83,7 +83,7 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 		switch a.Kind {
 		case "seerr":
 			err = s.parseSeerr(st, files)
-		case "sonarr", "radarr":
+		case "sonarr", "radarr", "lidarr":
 			err = s.parseArr(st, files)
 		case "prowlarr":
 			err = s.parseProwlarr(st, files)
@@ -93,6 +93,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parseSab(st, files)
 		case "bazarr":
 			err = s.parseBazarr(st, files)
+		case "navidrome":
+			err = s.parseNavidrome(st, files)
 		case "flaresolverr":
 			err = decode(files, "status.json", &flareStatus{}, func(v *flareStatus) {
 				if v.Version != "unknown" {
@@ -307,7 +309,7 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 		for _, x := range v.Records {
 			id := x.MovieID
 			if id == 0 {
-				id = x.SeriesID
+				id = cmp.Or(x.SeriesID, x.AlbumID)
 			}
 			q := QueueItem{ItemID: id, DownloadID: strings.ToLower(x.DownloadID),
 				Status: x.Status, State: x.TrackedDownloadState, TrackState: x.TrackedDownloadStatus, Size: x.Size,
@@ -322,6 +324,14 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 				q.Title, q.Year, q.Slug = x.Movie.Title, x.Movie.Year, x.Movie.TitleSlug
 			case x.Series != nil:
 				q.Title, q.Year, q.Slug = x.Series.Title, x.Series.Year, x.Series.TitleSlug
+			case x.Album != nil:
+				q.Title, q.Slug = x.Album.Title, x.Album.ForeignID
+				if y, _, ok := strings.Cut(x.Album.ReleaseDate, "-"); ok {
+					q.Year, _ = strconv.Atoi(y)
+				}
+			}
+			if x.Artist != nil {
+				q.Artist = x.Artist.Name
 			}
 			if x.Episode != nil {
 				q.Season, q.Episode = x.Episode.SeasonNumber, x.Episode.EpisodeNumber
@@ -654,6 +664,9 @@ func (s *Snapshot) parsePlex(st *AppState, f map[string][]byte) error {
 				s.p.sections[st.Name] = append(s.p.sections[st.Name], sec)
 				st.Folders.Sections = append(st.Folders.Sections, sec)
 				plexScan(st, d.Refreshing, d.ScannedAt)
+			}
+			if d.Type == "artist" {
+				st.Folders.Music = append(st.Folders.Music, sec.Roots...)
 			}
 		}
 	}); err != nil {

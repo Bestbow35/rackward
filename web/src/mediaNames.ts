@@ -6,6 +6,8 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   seerr: { name: "Seerr", color: "#a78bfa", mark: "Se" },
   radarr: { name: "Radarr", color: "#f5b544", mark: "Ra" },
   sonarr: { name: "Sonarr", color: "#38bdf8", mark: "So" },
+  lidarr: { name: "Lidarr", color: "#00a65b", mark: "Li" },
+  navidrome: { name: "Navidrome", color: "#0084ff", mark: "Nv" },
   prowlarr: { name: "Prowlarr", color: "#f06a2c", mark: "Pr" },
   flaresolverr: { name: "FlareSolverr", color: "#a78bfa", mark: "FS" },
   qbittorrent: { name: "qBittorrent", color: "#3b82f6", mark: "qB" },

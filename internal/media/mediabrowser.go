@@ -345,6 +345,9 @@ func (s *Snapshot) parseMediaBrowser(st *AppState, f map[string][]byte) error {
 				roots = append(roots, strings.TrimSuffix(slashes(l), "/"))
 			}
 			st.Roots = append(st.Roots, roots...)
+			if d.CollectionType == "music" {
+				st.Folders.Music = append(st.Folders.Music, roots...)
+			}
 			if d.ItemID == "" {
 				continue
 			}

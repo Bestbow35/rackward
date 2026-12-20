@@ -68,6 +68,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Emby and Jellyfin on the Media page (§13) | Emby 4.10, Jellyfin 12.4 | ✅ real servers: found, libraries, movies, shows, episodes, scans, streaming; 🟨 a request through a Seerr that uses them: stand-ins only (2026-12-19) |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
 | Media: Bazarr (§13) | Bazarr 1.6 (real) for finding it, the key, its warnings and working providers; a stand-in for missing subtitles and failing providers | ⚠️ connection, providers and warnings ✅ (2026-12-20); counts above 0 not compared yet |
+| Media: Lidarr and Navidrome (§13) | Lidarr 3.1 and Navidrome 0.65 (real, newly installed and empty) for finding them, the key, the login and their warnings; stand-ins for artists, songs, downloads and playing | ⚠️ connection and warnings ✅ (2026-12-20); no counts above 0 compared, no real download followed yet |
 | Media: SABnzbd (§13) | SABnzbd 5.2 (real) for finding it, the key and an empty queue; a stand-in for downloads | ⚠️ connection ✅ (2026-12-19); no real download followed yet |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
@@ -1956,7 +1957,7 @@ guests (it recognises them from their public pages, without any key). Click **Se
 
 Where the keys are:
 - **Seerr / Overseerr / Jellyseerr:** Settings → General → API Key
-- **Sonarr, Radarr, Prowlarr:** Settings → General → Security → API Key
+- **Sonarr, Radarr, Lidarr, Prowlarr:** Settings → General → Security → API Key
 - **Plex token:** on the Plex server, `sudo grep -o 'PlexOnlineToken="[^"]*"' "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml"`,
   or in Plex Web: an item → ⋯ → Get Info → View XML, the URL ends in `X-Plex-Token=…`. It is your
   account's token.
@@ -1973,6 +1974,10 @@ Where the keys are:
   on the same page and restart it, or Rackward can't reach or find it. If it refuses the key, Rackward waits 30 minutes before trying that key again.
 - **Bazarr:** Settings → Application → General → Security → API Key (before 1.6: Settings → General). Bazarr has one key and no read-only one; Rackward only sends
   GET requests with it. Its port is 6767.
+- **Navidrome:** Settings → Users → add a user named rackward with its own password (no administrator), and enter both. Navidrome 0.65 and newer can give
+  an API key instead: leave the user empty and enter the key as the password. Rackward never sends the password itself, and
+  sends nothing but three reads. If the login is refused, Rackward waits 30 minutes before trying it again, because Navidrome blocks an address that keeps failing. Its port is 4533.
+  Only an administrator is told why a folder scan failed.
 - **FlareSolverr / Byparr:** nothing.
 - **FileFlows:** older versions, whose API answers without a login, need nothing and are read in full (queue,
   processing, failed files). Newer ones (26.11) keep that API behind a subscription, but give their counts to
@@ -1985,6 +1990,24 @@ Where the keys are:
 Use each app's **own** address (not a port forward), and its IP rather than a name, so Rackward can place it
 on its guest. Tick *Don't verify the TLS certificate* for Plex on an IP address (its certificate is issued for
 its `plex.direct` name).
+
+**The folders they need.** A key lets Rackward read an app; the app itself also has to reach the files:
+
+| App | Folders |
+|---|---|
+| Radarr, Sonarr, Lidarr | the downloads and their library, to read and write |
+| qBittorrent, SABnzbd | the downloads, to read and write |
+| Bazarr, FileFlows | movies and TV, to read and write |
+| Plex, Emby, Jellyfin, Navidrome | their libraries; read-only is enough |
+
+Use the same path in every app, so a download client and Radarr mean the same folder. *Folders it needs*, in the setup form
+and in an app's details on the Media page, shows what an app has and the commands for what it lacks. By hand:
+- **Proxmox container:** add the NAS folder under Datacenter → Storage (NFS or SMB), then in the host's shell
+  `pct set <id> -mp0 /mnt/pve/<storage>,mp=/mnt/downloads` (next folder: `-mp1`; read-only: add `,ro=1`) and `pct reboot <id>`.
+  Don't use a number the container has already (`pct config <id>`): it would replace that mount.
+- **VM or other Linux machine:** mount the NAS folder inside it, in `/etc/fstab`:
+  `<NAS address>:<folder> /mnt/downloads nfs rw,_netdev,nofail 0 0`, then `sudo mount -a`.
+- **Docker:** also add the folder to the container as a volume, with the same path on both sides.
 
 **How keys are kept.** Encrypted in Rackward's database (AES-256-GCM) with a key in `secret.key` next to the
 database (mode 0600, made on first start), or `RACKWARD_SECRET_KEY` (base64 of 32 random bytes:
@@ -2003,6 +2026,8 @@ media:
     - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }
     - { name: sabnzbd,      kind: sabnzbd,      url: "http://10.0.3.12:8080", api_key: "${RACKWARD_SABNZBD_API_KEY}" }
     - { name: bazarr,       kind: bazarr,       url: "http://10.0.3.22:6767", api_key: "${RACKWARD_BAZARR_API_KEY}" }
+    - { name: lidarr,       kind: lidarr,       url: "http://10.0.3.23:8686", api_key: "${RACKWARD_LIDARR_API_KEY}" }
+    - { name: navidrome,    kind: navidrome,    url: "http://10.0.3.24:4533", api_key: "${RACKWARD_NAVIDROME_LOGIN}" }  # user:password, or an API key
     - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200", api_key: "${RACKWARD_FILEFLOWS_TOKEN}" }  # token: newer versions
     - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
@@ -2015,6 +2040,8 @@ media:
 |---|---|
 | Seerr | the latest requests and their state, which Sonarr / Radarr and Plex / Emby / Jellyfin it uses; the title of a request neither Sonarr nor Radarr has yet (`/api/v1/movie/<id>`, `/api/v1/tv/<id>`) |
 | Sonarr, Radarr | the queue with the reason an entry waits, health warnings, download clients, indexers, root folders, disk space, and the titles the requests are about |
+| Lidarr | the same as Sonarr and Radarr (`/api/v1/…`), and the list of artists: how many, their tracks and size |
+| Navidrome | `/rest/ping`, `/rest/getScanStatus` (songs, the folder scan) and `/rest/getNowPlaying` (only how many play; who listens to what is dropped) |
 | Prowlarr | indexers and which of them fail, the apps and proxies it's connected to |
 | qBittorrent | transfer speed, the torrents' state, progress, size and folder |
 | SABnzbd | `/api?mode=queue`, `mode=history` (the last 100) and `mode=fullstatus`: speed, what waits, downloads, is unpacked or failed and why, the finished folder, and whether the news servers work. Release names and archive passwords are dropped |
@@ -2044,7 +2071,7 @@ a stopped stage gives one message, with every request stuck behind it folded in.
 
 ### Library & storage
 
-Media → **Library & storage** counts and sizes what Radarr, Sonarr and your media server (Plex, Emby or Jellyfin) hold, shows qBittorrent's
+Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr and your media server (Plex, Emby or Jellyfin) hold, shows qBittorrent's
 torrents and SABnzbd's queue by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
 in the apps.
 
@@ -2117,7 +2144,8 @@ the map (`2 degraded`, `1 warning`, `health ok`).
 **Disk space inside guests (decision 0091).** Every running Proxmox container's root disk, and every filesystem of a VM
 whose QEMU guest agent answers (`/nodes/<node>/qemu/<vmid>/agent/get-fsinfo`; the permission is the one for guest IPs,
 §2), graded like a storage. A VM without the agent shows as *unknown* with the steps to install it. On a warning, *How to
-fix this* shows the commands for that guest; Rackward doesn't run them. Extra container volumes (`mp0`…) aren't watched.
+fix this* shows the commands for that guest, here and in the alert; Rackward doesn't run them. **Disk space** at the top of
+Health lists everything with a fill level, the fullest first, with these steps from 70% on (decision 0097). Extra container volumes (`mp0`…) aren't watched.
 
 **Statuses.** `ok`; `warning` = works, needs a look; `degraded` = broken or at risk now. The
 source's own verdict always counts: a pool that isn't ONLINE, a disk that's OFFLINE/FAULTED/REMOVED,

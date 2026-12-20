@@ -1,0 +1,17 @@
+[
+  {
+    "name": "SABnzbd",
+    "implementation": "Sabnzbd",
+    "enable": true,
+    "fields": [
+      {
+        "name": "host",
+        "value": "10.0.1.10"
+      },
+      {
+        "name": "port",
+        "value": 8080
+      }
+    ]
+  }
+]

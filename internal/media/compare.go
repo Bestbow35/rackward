@@ -188,12 +188,12 @@ func compare(typ string, plex store.MediaLibrary, arrs []store.MediaLibrary, ski
 	return c, true
 }
 
-// Totals is how much of one type (movie | show) an app holds.
+// Totals is how much of one type (movie | show | artist) an app holds.
 type Totals struct {
 	Titles   int   `json:"titles"`    // everything listed
 	WithFile int   `json:"with_file"` // with at least one file
 	Missing  int   `json:"missing"`   // monitored and out, but not (completely) downloaded
-	Episodes int   `json:"episodes"`  // episodes with a file
+	Episodes int   `json:"episodes"`  // episodes (an artist: tracks) with a file
 	Wanted   int   `json:"wanted"`    // episodes aired and monitored (Sonarr)
 	Size     int64 `json:"size"`
 }
@@ -205,7 +205,7 @@ func (t *Totals) Add(it store.MediaItem) {
 	if it.Files > 0 {
 		t.WithFile++
 	}
-	if it.Type == "show" {
+	if it.Type == "show" || it.Type == "artist" {
 		t.Episodes += it.Files
 		t.Wanted += it.Episodes
 		if it.Monitor && it.Files < it.Episodes {

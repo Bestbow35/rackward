@@ -1,0 +1,26 @@
+{
+  "MediaContainer": {
+    "Directory": [
+      {
+        "key": "1",
+        "type": "movie",
+        "title": "Films",
+        "Location": [
+          {
+            "path": "/data/media/films"
+          }
+        ]
+      },
+      {
+        "key": "2",
+        "type": "artist",
+        "title": "Music",
+        "Location": [
+          {
+            "path": "/data/media/music"
+          }
+        ]
+      }
+    ]
+  }
+}

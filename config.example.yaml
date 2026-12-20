@@ -363,6 +363,8 @@ media:
   #  - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }   # whitelist bypass, no key
   #  - { name: sabnzbd,      kind: sabnzbd,      url: "http://10.0.3.12:8080", api_key: "${RACKWARD_SABNZBD_API_KEY}" }
   #  - { name: bazarr,       kind: bazarr,       url: "http://10.0.3.22:6767", api_key: "${RACKWARD_BAZARR_API_KEY}" }
+  #  - { name: lidarr,       kind: lidarr,       url: "http://10.0.3.23:8686", api_key: "${RACKWARD_LIDARR_API_KEY}" }
+  #  - { name: navidrome,    kind: navidrome,    url: "http://10.0.3.24:4533", api_key: "${RACKWARD_NAVIDROME_LOGIN}" }   # user:password, or an API key
   #  - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200" }
   #  - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
   #  - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }

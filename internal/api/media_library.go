@@ -34,6 +34,7 @@ type MediaLibraryApp struct {
 	// compared).
 	Movies *media.Totals `json:"movies,omitempty"`
 	Shows  *media.Totals `json:"shows,omitempty"`
+	Music  *media.Totals `json:"music,omitempty"` // artists (Lidarr)
 	// Scan: a media server's library scan. While it runs, titles it hasn't reached look missing.
 	Scan *store.MediaScan `json:"scan,omitempty"`
 }
@@ -100,6 +101,7 @@ type MediaStorageDTO struct {
 // MediaLibraryDTO is GET /api/media/library.
 type MediaLibraryDTO struct {
 	Settings    store.MediaSettings        `json:"settings"`
+	Music       bool                       `json:"music"` // an app here manages or plays music
 	Intervals   []int                      `json:"intervals"`
 	Apps        []MediaLibraryApp          `json:"apps"`
 	Sections    []MediaSectionDTO          `json:"sections"`
@@ -133,6 +135,9 @@ func libraryStats(l store.MediaLibrary) []store.MediaStat {
 		out = append(out, stat("movies", m.WithFile))
 	case "sonarr":
 		out = append(out, stat("series", s.WithFile))
+	case "lidarr":
+		x := media.Sum(l, "artist", "")
+		return []store.MediaStat{stat("artists", x.WithFile), stat("tracks", x.Episodes), {Label: "on disk", Value: media.Size(x.Size)}}
 	case "plex", "emby", "jellyfin":
 		out = append(out, stat("movies", m.Titles), stat("shows", s.Titles))
 	default:
@@ -278,20 +283,26 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 		if a.Torrents != nil {
 			out.Downloads = append(out.Downloads, MediaDownloadsDTO{App: a.Name, Kind: a.Kind, Torrents: *a.Torrents})
 		}
-		if set.LibraryOff || (a.Kind != "sonarr" && a.Kind != "radarr" && !media.IsPlayer(a.Kind)) {
+		if a.Kind == "lidarr" || a.Kind == "navidrome" || a.Folders != nil && len(a.Folders.Music) > 0 {
+			out.Music = true
+		}
+		if set.LibraryOff || (!media.IsManager(a.Kind) && !media.IsPlayer(a.Kind)) {
 			continue
 		}
 		l := byApp[a.Name]
 		x := MediaLibraryApp{Name: a.Name, Kind: a.Kind, ReadAt: optTime(l.ReadAt), Error: l.Error, TriedAt: optTime(l.TriedAt), Scan: a.Scan}
 		if !l.ReadAt.IsZero() {
-			var movies, shows media.Totals
+			var movies, shows, music media.Totals
 			for _, it := range l.Items {
 				if media.IsPlayer(a.Kind) && slices.Contains(set.SkipSections, a.Name+"/"+it.Section) {
 					continue
 				}
-				if it.Type == "show" {
+				switch it.Type {
+				case "show":
 					shows.Add(it)
-				} else {
+				case "artist":
+					music.Add(it)
+				default:
 					movies.Add(it)
 				}
 			}
@@ -300,6 +311,9 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 			}
 			if a.Kind == "sonarr" || media.IsPlayer(a.Kind) {
 				x.Shows = &shows
+			}
+			if a.Kind == "lidarr" {
+				x.Music = &music
 			}
 			for _, sec := range l.Sections {
 				id := a.Name + "/" + sec.Key
@@ -363,7 +377,7 @@ func (s *server) putMediaSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	for cat, keys := range in.Storage {
 		if !slices.Contains(media.StorageCategories, cat) {
-			bad("storage: the categories are movies, tv and downloads")
+			bad("storage: the categories are movies, tv, music and downloads")
 			return
 		}
 		if len(keys) > 50 {

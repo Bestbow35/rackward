@@ -41,6 +41,10 @@ type MediaAppDTO struct {
 	NAS *MediaAppNAS `json:"nas,omitempty"`
 	// Scan: a media server's library scan (decision 0090).
 	Scan *store.MediaScan `json:"scan,omitempty"`
+	// Music: a media server with a music library (decision 0098).
+	Music bool `json:"music,omitempty"`
+	// NoRoot: Radarr, Sonarr or Lidarr answers and has no library folder yet.
+	NoRoot bool `json:"no_root,omitempty"`
 }
 
 // MediaAppNAS is the downloads storage: Areas make up Used; Within hold the
@@ -101,6 +105,7 @@ type MediaDTO struct {
 
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
 	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "bazarr": "subtitles", "fileflows": "process",
+	"lidarr": "manage", "navidrome": "library",
 	"plex": "library", "emby": "library", "jellyfin": "library"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).
@@ -129,7 +134,9 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		out.Apps = append(out.Apps, MediaAppDTO{Name: a.Name, Kind: a.Kind, Role: mediaRoles[a.Kind], URL: a.URL,
 			Version: a.Version, Status: a.Status, Health: a.Health, Error: a.Error, Since: optTime(a.Since),
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
-			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan})
+			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan,
+			Music:  a.Folders != nil && len(a.Folders.Music) > 0,
+			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0)})
 		// SABnzbd says where it saves; when that is its own machine, the NAS isn't it.
 		if media.IsDownloader(a.Kind) && (a.Kind != "sabnzbd" || a.Folders != nil && len(a.Folders.SavePaths) > 0) {
 			out.Apps[len(out.Apps)-1].NAS = downloads

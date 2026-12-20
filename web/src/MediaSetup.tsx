@@ -4,6 +4,7 @@
 // them encrypted and only says "key set".
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, HttpError, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
+import { MediaFolders } from "./MediaFolders";
 import { Icon } from "./Icons";
 import { appName } from "./mediaNames";
 import { href } from "./route";
@@ -30,6 +31,25 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     key: "Settings → General → Security → API Key",
     port: "7878",
     steps: ["Open Radarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue and why something in it waits, health warnings, and the list of movies (how many, downloaded or missing, and size)."],
+  },
+  {
+    kind: "lidarr",
+    label: "Lidarr",
+    key: "Settings → General → Security → API Key",
+    port: "8686",
+    steps: ["Open Lidarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue and why something in it waits, health warnings, and the list of artists (how many, their tracks and size)."],
+  },
+  {
+    kind: "navidrome",
+    label: "Navidrome",
+    key: "",
+    port: "4533",
+    steps: [
+      "In Navidrome, open Settings → Users and add a user named rackward with its own password. It doesn't need to be an administrator.",
+      "Enter that user and password here. Rackward never sends the password itself, only a code made from it that is new each time.",
+      "Navidrome 0.65 and newer can give an API key instead: leave the user empty and enter the key as the password.",
+      "Rackward reads how many songs there are, whether it scans its folder, and how many are playing. It never reads who listens to what.",
+    ],
   },
   {
     kind: "prowlarr",
@@ -136,6 +156,8 @@ interface Draft {
   kind: string;
   url: string;
   key: string;
+  /** Navidrome: the user; its password is key. Stored together. */
+  user: string;
   insecure: boolean;
   needsKey: boolean;
 }
@@ -156,6 +178,7 @@ function newDraft(taken: string[], s?: Pick<MediaSuggestion, "kind" | "url"> & {
     kind,
     url,
     key: "",
+    user: "",
     // Plex certificates are issued for its plex.direct name, not the IP.
     insecure: kind === "plex" && /^https:\/\/\d+\.\d+\.\d+\.\d+/.test(url),
     needsKey: kind !== "qbittorrent" && kind !== "flaresolverr" && kind !== "fileflows",
@@ -233,8 +256,8 @@ export function MediaSetup({ demo, prefill, onChanged }: {
           <Icon name="sources" />
           <div>
             <p>
-              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, SABnzbd, Bazarr, Plex,
-              Emby, Jellyfin and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
+              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, Lidarr, qBittorrent, SABnzbd, Bazarr, Plex,
+              Emby, Jellyfin, Navidrome and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
               your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid, Synology or UniFi NAS).
             </p>
             <p>
@@ -282,6 +305,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
                     kind: a.kind,
                     url: a.url,
                     key: "",
+                    user: "",
                     insecure: a.insecure,
                     needsKey: a.needs_key,
                   })
@@ -436,7 +460,8 @@ function AppForm({
 
   const input = (): MediaAppInput => {
     const out: MediaAppInput = { name: d.name.trim(), kind: d.kind, url: d.url.trim(), insecure: d.insecure };
-    if (d.key.trim() !== "" || (!editing && needsKey)) out.api_key = d.key.trim();
+    const key = d.kind === "navidrome" && d.user.trim() && d.key ? `${d.user.trim()}:${d.key}` : d.key.trim();
+    if (key !== "" || (!editing && needsKey)) out.api_key = key;
     return out;
   };
   const runTest = async () => {
@@ -501,9 +526,16 @@ function AppForm({
             The app's own address (its IP, not a port forward), so Rackward can place it on its guest.
           </span>
         </label>
+        {d.kind === "navidrome" && (
+          <label className="ms-wide">
+            User
+            <input autoComplete="off" value={d.user} onChange={(e) => setD({ ...d, user: e.target.value })} />
+            <span className="muted small">{editing ? "To change the login, enter the user and the password again." : "Leave it empty to use an API key."}</span>
+          </label>
+        )}
         {(needsKey || optionalKey(d.kind)) && (
           <label className="ms-wide">
-            {d.kind === "plex" ? "Plex token" : d.kind === "fileflows" ? "Token (newer versions)" : "API key"}
+            {d.kind === "plex" ? "Plex token" : d.kind === "fileflows" ? "Token (newer versions)" : d.kind === "navidrome" ? "Password, or API key" : "API key"}
             <input
               type="password"
               autoComplete="off"
@@ -512,7 +544,7 @@ function AppForm({
               onChange={(e) => setD({ ...d, key: e.target.value })}
               required={!editing && needsKey}
             />
-            <span className="muted small">{k?.key}</span>
+            {k?.key && <span className="muted small">{k.key}</span>}
           </label>
         )}
         {k && (
@@ -525,6 +557,7 @@ function AppForm({
                 <li key={st}>{st}</li>
               ))}
             </ol>
+            <MediaFolders kind={d.kind} url={d.url} />
           </div>
         )}
         <label className="small ms-wide">

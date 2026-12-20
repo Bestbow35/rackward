@@ -20,11 +20,12 @@ import (
 const (
 	StoreMovies    = "movies"
 	StoreTV        = "tv"
+	StoreMusic     = "music"
 	StoreDownloads = "downloads"
 )
 
 // StorageCategories in display order.
-var StorageCategories = []string{StoreMovies, StoreTV, StoreDownloads}
+var StorageCategories = []string{StoreMovies, StoreTV, StoreMusic, StoreDownloads}
 
 // StoragePick is an area found for a category.
 type StoragePick struct {
@@ -52,6 +53,7 @@ type StorageFound struct {
 var conventional = map[string][]string{
 	StoreMovies:    {"movies", "films"},
 	StoreTV:        {"tv", "tvshows", "shows", "series"},
+	StoreMusic:     {"music"},
 	StoreDownloads: {"downloads", "torrents"},
 }
 
@@ -344,7 +346,7 @@ func storageFolders(apps []store.MediaApp, skip []string, disks []store.MediaDis
 		if a.Folders == nil {
 			continue
 		}
-		if cat := map[string]string{"radarr": StoreMovies, "sonarr": StoreTV}[a.Kind]; cat != "" {
+		if cat := map[string]string{"radarr": StoreMovies, "sonarr": StoreTV, "lidarr": StoreMusic}[a.Kind]; cat != "" {
 			for _, r := range a.Folders.Roots {
 				add(cat, r)
 			}
@@ -363,6 +365,15 @@ func storageFolders(apps []store.MediaApp, skip []string, disks []store.MediaDis
 					for _, r := range sec.Roots {
 						add(cat, r)
 					}
+				}
+			}
+		}
+	}
+	if len(out[StoreMusic]) == 0 {
+		for _, a := range apps {
+			if a.Folders != nil {
+				for _, r := range a.Folders.Music {
+					add(StoreMusic, r)
 				}
 			}
 		}

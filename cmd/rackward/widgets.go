@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/Bestbow35/rackward/internal/api"
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/demo"
 	"github.com/Bestbow35/rackward/internal/media"
 	"github.com/Bestbow35/rackward/internal/secret"
@@ -36,7 +37,12 @@ func (l widgetLender) Lend(ctx context.Context, from, name string) (widgets.Lent
 		if err != nil {
 			return widgets.Lent{}, err
 		}
-		return widgets.Lent{Name: name, Kind: kind, URL: u, Insecure: insecure, Fields: map[string]string{"api_key": key}}, nil
+		f := map[string]string{"api_key": key}
+		if kind == config.MediaNavidrome {
+			user, secret := media.NavidromeLogin(key)
+			f = map[string]string{"username": user, "password": secret}
+		}
+		return widgets.Lent{Name: name, Kind: kind, URL: u, Insecure: insecure, Fields: f}, nil
 	}
 	return widgets.Lent{}, errors.New("nothing to borrow from " + from)
 }

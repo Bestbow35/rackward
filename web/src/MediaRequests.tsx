@@ -5,6 +5,7 @@ import type { MediaAppDTO, MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
 import { at, cardName, isStuck, laneOf, traceSteps, why, type NodeId } from "./mediaFlow";
 import { cut, groupRequests, pick, shown, type Group, type Show } from "./mediaList";
+import type { Lane } from "./mediaLayout";
 import { ago, day, nameIn, sentence } from "./mediaNames";
 
 export type AppLinks = Record<string, (path?: string) => string>;
@@ -50,7 +51,7 @@ export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow,
   const [query, setQuery] = useState("");
   const found = pick(reqs, show, node, query, on);
   const groups = groupRequests(found, apps);
-  const arrs = [on.has("sonarr") && "Sonarr", on.has("radarr") && "Radarr"].filter(Boolean).join(" and ");
+  const arrs = [on.has("sonarr") && "Sonarr", on.has("radarr") && "Radarr", on.has("lidarr") && "Lidarr"].filter(Boolean).join(", ").replace(/, ([^,]+)$/, " and $1");
   return (
     <section className="card mr" id="media-requests" aria-label="Requests">
       <div className="mr-bar">
@@ -139,6 +140,8 @@ function GroupList({ g, apps, links, open, all, onOpen, onDiagram }: {
   );
 }
 
+const LANE: Record<Lane, string> = { movies: "Movie", tv: "TV", music: "Music" };
+
 // Stages whose group already says all there is to say about a request.
 const QUIET = ["pending", "declined", "sending", "unreleased", "available"];
 
@@ -159,7 +162,7 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
     <li className={open ? "open" : ""} id={`mr-${r.key}`}>
       <button type="button" className="mr-row" aria-expanded={open} onClick={() => onOpen(open ? undefined : r.key)}>
         <span className={`mr-kind ink-${lane}`} aria-hidden="true">
-          {lane === "movies" ? "Movie" : "TV"}
+          {LANE[lane]}
         </span>
         <span className="mr-title">
           <b>
@@ -167,7 +170,7 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
             {r.year ? <span className="muted"> ({r.year})</span> : null}
           </b>
           <small>
-            <span className={`mr-kind-s ink-${lane}`}>{lane === "movies" ? "Movie" : "TV"}</span>
+            <span className={`mr-kind-s ink-${lane}`}>{LANE[lane]}</span>
             {from}
           </small>
         </span>

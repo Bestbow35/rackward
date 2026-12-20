@@ -24,8 +24,12 @@ import { timeAgo } from "./time";
 const CATEGORIES: { id: MediaCategory; label: string }[] = [
   { id: "movies", label: "Movies" },
   { id: "tv", label: "TV shows" },
+  { id: "music", label: "Music" },
   { id: "downloads", label: "Downloads" },
 ];
+
+/** The categories shown: Music once an app here has to do with it, or a place was chosen for it. */
+const categories = (d: MediaLibraryDTO) => CATEGORIES.filter((c) => c.id !== "music" || d.music || d.settings.storage.music);
 
 const everyText = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${m / 60} h` : "day");
 
@@ -95,7 +99,7 @@ export function MediaLibrary({
           {off
             ? "Reading the libraries is switched off."
             : d.apps.length === 0
-              ? "No Sonarr, Radarr or media server set up yet."
+              ? "No Sonarr, Radarr, Lidarr or media server set up yet."
               : `${readAt ? `Libraries read ${timeAgo(readAt)}` : "Libraries not read yet"} · read every ${everyText(d.settings.library_minutes)}`}
         </span>
         {!off && d.apps.length > 0 && (
@@ -127,8 +131,8 @@ export function MediaLibrary({
             {a.read_at ? ` The figures below are from ${timeAgo(a.read_at)}.` : ""}
           </p>
         ))}
-      <div className="ml-grid">
-        {CATEGORIES.map((c) => (
+      <div className={`ml-grid ${categories(d).length === 4 ? "pairs" : ""}`}>
+        {categories(d).map((c) => (
           <CategoryCard key={c.id} d={d} cat={c.id} label={c.label} onChoose={choose} onSettings={() => setSettings(true)} />
         ))}
       </div>
@@ -150,10 +154,10 @@ function CategoryCard({
   onChoose: (cat: MediaCategory, keys: string[] | null) => void;
   onSettings: () => void;
 }) {
-  const kind = cat === "movies" ? "radarr" : "sonarr";
+  const kind = cat === "movies" ? "radarr" : cat === "music" ? "lidarr" : "sonarr";
   // Sonarr / Radarr first, then the media server: what was fetched, then what can be watched.
-  const apps = d.apps.filter((a) => a.kind === kind || isPlayer(a.kind)).sort((a, b) => Number(isPlayer(a.kind)) - Number(isPlayer(b.kind)));
-  const noun = cat === "movies" ? "movie" : "show";
+  const apps = d.apps.filter((a) => a.kind === kind || (cat !== "music" && isPlayer(a.kind))).sort((a, b) => Number(isPlayer(a.kind)) - Number(isPlayer(b.kind)));
+  const noun = cat === "movies" ? "movie" : cat === "music" ? "artist" : "show";
   return (
     <section className="card ml-card">
       <h3>{label}</h3>
@@ -172,12 +176,12 @@ function CategoryCard({
         <>
           {apps.length === 0 && (
             <p className="muted small">
-              Add {cat === "movies" ? "Radarr" : "Sonarr"} and Plex, Emby or Jellyfin under Set up apps.
+              {cat === "music" ? "Add Lidarr under Set up apps to count your artists and tracks." : `Add ${cat === "movies" ? "Radarr" : "Sonarr"} and Plex, Emby or Jellyfin under Set up apps.`}
             </p>
           )}
           <ul className="plain ml-rows">
             {apps.map((a) => {
-              const t = cat === "movies" ? a.movies : a.shows;
+              const t = cat === "movies" ? a.movies : cat === "music" ? a.music : a.shows;
               const compared = d.sections.filter((s) => s.app === a.name && s.compared && s.type === (cat === "movies" ? "movie" : "show"));
               return (
                 <li key={a.name}>
@@ -197,8 +201,9 @@ function CategoryCard({
                       <span className="ml-sub">
                         {[
                           cat === "tv" && plural(t.episodes, "episode"),
+                          cat === "music" && plural(t.episodes, "track"),
                           !isPlayer(a.kind) && t.titles > t.with_file && `${plural(t.titles, noun)} wanted in all`,
-                          !isPlayer(a.kind) && t.missing > 0 && `${t.missing.toLocaleString()} ${cat === "tv" ? "with episodes missing" : "not found yet"}`,
+                          !isPlayer(a.kind) && t.missing > 0 && `${t.missing.toLocaleString()} ${cat === "tv" ? "with episodes missing" : cat === "music" ? "with tracks missing" : "not found yet"}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -443,7 +448,7 @@ const LISTS: { key: MediaDiffList; title: (arr: string, server: string) => strin
 ];
 
 function Differences({ d }: { d: MediaLibraryDTO }) {
-  if (d.apps.length === 0) return null;
+  if (d.apps.every((a) => a.kind === "lidarr")) return null; // music isn't compared
   const has = (k: string) => d.apps.some((a) => a.kind === k);
   return (
     <section className="card">
@@ -581,7 +586,7 @@ function LibrarySettings({
       <h4>Reading the libraries</h4>
       <label className="ml-check">
         <input type="checkbox" checked={!s.library_off} onChange={(e) => setS({ ...s, library_off: !e.target.checked })} />
-        Count and compare what Sonarr, Radarr and the media server hold
+        Count and compare what Sonarr, Radarr, Lidarr and the media server hold
       </label>
       <label className="ml-check">
         Read it every
@@ -627,11 +632,11 @@ function LibrarySettings({
       ) : (
         <>
           <p className="muted small">
-            Found automatically from the folders Radarr, Sonarr, the media server and the download client use. Untick <em>automatic</em> to pick
+            Found automatically from the folders Radarr, Sonarr, Lidarr, the media server and the download client use. Untick <em>automatic</em> to pick
             yourself. A plain folder inside a dataset or share has no size of its own.
           </p>
           <div className="ml-pickers">
-            {CATEGORIES.map((c) => {
+            {categories(d).map((c) => {
               const chosen = s.storage[c.id];
               const auto = chosen === undefined;
               const found = d.storage[c.id]?.auto ? d.storage[c.id]!.picks.filter((p) => !p.inside).map((p) => p.key) : [];

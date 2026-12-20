@@ -5,9 +5,10 @@
 // every cycle (health is re-read every schedule.health).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
-import { DiskFix } from "./DiskFix";
+import { diskSpace } from "./fix";
+import { HowToFix } from "./HowToFix";
 import { PageBar, PageHeader } from "./Shell";
-import { href } from "./route";
+import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
@@ -97,7 +98,7 @@ function facts(h: HealthDTO): string[] {
 
 // UsedBar is coloured by how full it is: the item's status only when being
 // full is (one of) the reasons for it, so a degraded pool at 17% isn't red.
-function UsedBar({ pct, status, reasons }: { pct?: number; status: HealthStatus; reasons: string[] }) {
+export function UsedBar({ pct, status, reasons }: { pct?: number; status: HealthStatus; reasons: string[] }) {
   if (pct === undefined) return null;
   if (!reasons.some((r) => r.endsWith("% full"))) status = "ok";
   return (
@@ -137,7 +138,7 @@ export function HealthTable({ items, showDevice = false }: { items: HealthDTO[];
             <td className="small">
               {h.reasons.length > 0 && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{h.summary}</div>}
               <div className="muted">{facts(h).join(" · ")}</div>
-              <DiskFix h={h} />
+              <HowToFix h={h} />
             </td>
             <td className="num">
               <UsedBar pct={h.used_pct} status={h.status} reasons={h.reasons} />
@@ -152,7 +153,7 @@ export function HealthTable({ items, showDevice = false }: { items: HealthDTO[];
   );
 }
 
-export function HealthPage({ onLoggedOut }: { onLoggedOut: () => void }) {
+export function HealthPage({ tab, onLoggedOut }: { tab?: "space"; onLoggedOut: () => void }) {
   const [items, setItems] = useState<HealthDTO[] | null>(null);
   const [counts, setCounts] = useState<HealthBadge | null>(null);
   const [problems, setProblems] = useState(false);
@@ -180,17 +181,24 @@ export function HealthPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     return [...out.entries()];
   }, [items, problems]);
 
+  const space = tab === "space";
+  const disks = useMemo(() => diskSpace(items ?? []), [items]);
+  const show = (only: boolean) => (setProblems(only), space && navigate({ page: "health" }));
+
   return (
     <div className="page">
       <PageBar stream={stream} current="health" />
       <main className="page-body">
         <PageHeader title="Health" sub={counts ? <HealthSummary b={counts} /> : "Disks, pools, storage, backups and certificates."}>
           <span className="seg" role="group" aria-label="Show">
-            <button aria-pressed={!problems} onClick={() => setProblems(false)}>
+            <button aria-pressed={!space && !problems} onClick={() => show(false)}>
               All
             </button>
-            <button aria-pressed={problems} onClick={() => setProblems(true)}>
+            <button aria-pressed={!space && problems} onClick={() => show(true)}>
               Problems only
+            </button>
+            <button aria-pressed={space} onClick={() => navigate({ page: "health", tab: "space" })}>
+              Disk space
             </button>
           </span>
         </PageHeader>
@@ -203,12 +211,20 @@ export function HealthPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </p>
           </section>
         )}
-        {items && items.length > 0 && groups.length === 0 && (
+        {space && items && items.length > 0 && (
+          <section className="card">
+            <p className="muted small">
+              Every disk, pool and storage with a fill level, the fullest first. From 70% on, it says how to make room.
+            </p>
+            {disks.length > 0 ? <HealthTable items={disks} showDevice /> : <p className="muted">No source reports how full anything is yet.</p>}
+          </section>
+        )}
+        {!space && items && items.length > 0 && groups.length === 0 && (
           <section className="card">
             <p className="muted">No problems: every disk, pool, storage and backup is ok.</p>
           </section>
         )}
-        {groups.map(([id, g]) => (
+        {!space && groups.map(([id, g]) => (
           <section className="card" key={id}>
             <h3>
               <a href={href({ page: "device", id })}>{g.name}</a>

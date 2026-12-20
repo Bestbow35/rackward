@@ -24,6 +24,9 @@ func init() {
 		sum := md5.Sum([]byte(conf.In("password") + s)) //nolint:gosec // the Subsonic API's token
 		q := url.Values{"u": {conf.In("username")}, "t": {hex.EncodeToString(sum[:])}, "s": {s},
 			"v": {"1.16.1"}, "c": {"rackward"}, "f": {"json"}}
+		if conf.In("username") == "" { // a media app with an API key (Navidrome 0.65 and newer)
+			q = url.Values{"apiKey": {conf.In("password")}, "v": {"1.16.1"}, "c": {"rackward"}, "f": {"json"}}
+		}
 		v, err := c.GetJSON(ctx, "/rest/getNowPlaying?"+q.Encode(), nil)
 		if err != nil {
 			return nil, err
@@ -42,6 +45,7 @@ func init() {
 	register(&Def{
 		Slug: "navidrome", Name: "Navidrome", Apps: []string{"navidrome"}, Upstream: up("navidrome"),
 		Auth:    Auth{Kind: AuthSession},
+		Borrow:  []Borrow{{From: "media", Kind: "navidrome", Inputs: map[string]string{"username": "username", "password": "password"}}},
 		Inputs:  []Input{required(userInput), required(passInput)},
 		Adapter: adapter,
 		Fields: []Field{
@@ -63,7 +67,8 @@ func init() {
 		Guide: Guide{
 			Needs: "Navidrome's address, and a user's name and password.",
 			Steps: []string{"Make a Navidrome user that isn't an admin and type its name and password here.",
-				"Rackward sends a salted token (Subsonic's md5(password + salt)), never the password itself."},
+				"Rackward sends a salted token (Subsonic's md5(password + salt)), never the password itself.",
+				"If Navidrome is on the Media page already, pick Use the media app and type nothing."},
 			ReadOnly: "Rackward sends only GET requests to Navidrome's Subsonic API, and only getNowPlaying (httpx refuses anything else before it leaves).",
 			Failures: []string{"Navidrome: Wrong username or password: check them.",
 				"Now playing stays empty: nothing is playing right now."},

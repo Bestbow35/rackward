@@ -6,6 +6,29 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.14.0 — 2026-12-20
+
+- **Music on the Media page.** Add Lidarr and Navidrome under *Set up apps*; Rackward finds them on your network. Albums
+  are followed from download to folder, along lines of their own in the diagram, with Lidarr's reason when one waits. Navidrome shows its songs, its scans
+  and how many are playing, and *Library & storage* counts your artists and tracks and finds the music on your NAS. Plex, Emby
+  and Jellyfin music libraries are shown too. The Home widgets can use the same logins.
+  We have only tried it on new, empty installs: please tell us if a number is wrong on yours.
+- **Searches go both ways in the media diagram.** The line to Prowlarr has an arrow at each end: the app asks, the results come back,
+  and the app picks what to download. Lines also show only what is really connected: an app without a library folder, a download client
+  or indexers says so or has no line.
+- **The folders a media app needs.** Each app on the Media page, and its form under *Set up apps*, now says which folders it
+  has to reach and whether its Proxmox container has them. If one is missing, Rackward shows the commands, filled in from a container
+  that has it. For VMs and other machines it shows the general steps.
+- **How to fix it, on every alert.** Open an alert, or press its new *How to fix* button, and Rackward shows what to do: for a full
+  container, the exact commands to clear it or make its disk bigger; for a stopped VM, the command to start it; for a stuck
+  download, what Sonarr or Radarr's message means. It looks at the latest reading, so it also says when something is
+  fine again. Rackward shows commands and never runs them. The Health page has these steps for pools, disks, backups,
+  certificates and everything else it watches too.
+- **Disk space at a glance.** Health has a *Disk space* view with every container, VM, pool and storage, the fullest first, and
+  says how to make room from 70% on, before the warning at 85%. Services shows how full the disk behind each service is.
+- **Hide the IP addresses on Home.** *Hide IPs*, at the top right of Home, takes the address off every card, for a screenshot
+  or a screen others can see. The browser remembers it; press *Show IPs* to bring them back.
+
 ## v1.13.0 — 2026-12-20
 
 - **Bazarr on the Media page.** Add it under *Set up apps* with its API key; Rackward finds it on your network. The page

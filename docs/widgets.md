@@ -87,7 +87,7 @@ the page itself and need no widget.
 | [Komga](#komga) | komga | session | – | Libraries ✓, Series ✓, Books ✓ |
 | [Komodo](#komodo) | komodo | session | – | Servers healthy, Stacks running, Containers running, Containers ✓, Running ✓, Stopped ✓, Unhealthy ✓, Unknown, Stacks, Stacks down, Stacks unhealthy |
 | [Kopia](#kopia) | kopia | basic | – | Status ✓, Size ✓, Last run ✓, Next run ✓ |
-| [Lidarr](#lidarr) | lidarr | header | – | Wanted ✓, Queued ✓, Artists ✓ |
+| [Lidarr](#lidarr) | lidarr | header | media lidarr | Wanted ✓, Queued ✓, Artists ✓ |
 | [Linkwarden](#linkwarden) | linkwarden | bearer | – | Links ✓, Collections ✓, Tags ✓ |
 | [LubeLogger](#lubelogger) | lubelogger | basic | – | Vehicles ✓, Service records ✓, Reminders ✓ |
 | [mailcow](#mailcow) | mailcow | header | – | Domains ✓, Mailboxes ✓, Mails ✓, Storage ✓ |
@@ -102,7 +102,7 @@ the page itself and need no widget.
 | [Moonraker (Klipper)](#moonraker) | mainsail, fluidd | header | – | Printer, Layers ✓, Progress ✓, Status ✓ |
 | [Mylar3](#mylar) | mylar | query | – | Series ✓, Issues ✓, Wanted ✓ |
 | [MySpeed](#myspeed) | myspeed | header | – | Download ✓, Upload ✓, Ping (ms) ✓ |
-| [Navidrome](#navidrome) | navidrome | session | – | Playing, Now playing ✓ |
+| [Navidrome](#navidrome) | navidrome | session | media navidrome | Playing, Now playing ✓ |
 | [NetAlertX](#netalertx) | netalertx | bearer | – | Total ✓, Connected ✓, New ✓, Down alerts ✓ |
 | [NetBird](#netbird) | netbird | header | – | Online ✓, Users ✓, Login expired |
 | [Netdata](#netdata) | netdata |  | – | Warnings ✓, Critical ✓ |
@@ -1575,6 +1575,7 @@ the page itself and need no widget.
 
 1. Make a Navidrome user that isn't an admin and type its name and password here.
 2. Rackward sends a salted token (Subsonic's md5(password + salt)), never the password itself.
+3. If Navidrome is on the Media page already, pick Use the media app and type nothing.
 
 **Read-only:** Rackward sends only GET requests to Navidrome's Subsonic API, and only getNowPlaying (httpx refuses anything else before it leaves).
 

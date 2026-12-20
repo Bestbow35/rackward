@@ -20,7 +20,7 @@ import {
 import { COLUMNS, NODE, type Edge, type Ink, type Layout } from "./mediaLayout";
 import { uiScale } from "./uiSize";
 
-const INKS: Ink[] = ["movies", "tv", "ff", "subs", "plex", "grey"];
+const INKS: Ink[] = ["movies", "tv", "music", "ff", "subs", "plex", "grey"];
 // Smaller than this the cards' text can't be read: the steps are shown instead.
 const SCALE_MIN = 0.68;
 const SCALE_MAX = 1.25;
@@ -74,7 +74,7 @@ function Edges({ plan, lit, live }: { plan: Layout; lit: Set<string> | null; liv
     <svg className="mf-edges" width={plan.w} height={plan.h} viewBox={`0 0 ${plan.w} ${plan.h}`} aria-hidden="true">
       <defs>
         {INKS.map((c) => (
-          <marker key={c} id={`mf-arrow-${c}`} className={`ink-${c}`} orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible">
+          <marker key={c} id={`mf-arrow-${c}`} className={`ink-${c}`} orient="auto-start-reverse" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible">
             <path d="M0 0 L4 2 L0 4 Z" />
           </marker>
         ))}
@@ -82,14 +82,15 @@ function Edges({ plan, lit, live }: { plan: Layout; lit: Set<string> | null; liv
       {plan.edges.map((e) => (
         <path
           key={e.id}
-          className={`mf-edge ink-${e.ink} ${lit ? (lit.has(e.id) ? "lit" : "dim") : ""}`}
+          className={`mf-edge ink-${e.ink} ${lit ? (lit.has(e.id) ? "lit" : "dim") : ""} ${e.off ? "off" : ""}`}
           d={"M " + e.pts.map((p) => p.join(" ")).join(" L ")}
-          strokeDasharray={e.dashed ? "6 6" : undefined}
+          strokeDasharray={e.off ? "2 7" : e.dashed ? "6 6" : undefined}
           markerEnd={`url(#mf-arrow-${e.ink})`}
+          markerStart={e.both ? `url(#mf-arrow-${e.ink})` : undefined}
         />
       ))}
-      {plan.edges.filter((e) => live(e) && (!lit || lit.has(e.id))).map((e) => (
-        <path key={e.id} className={`mf-run ink-${e.ink}`} d={"M " + e.pts.map((p) => p.join(" ")).join(" L ")} />
+      {plan.edges.filter((e) => live(e) && !e.off && (!lit || lit.has(e.id))).map((e) => (
+        <path key={e.id} className={`mf-run ink-${e.ink} ${e.both ? "both" : ""}`} d={"M " + e.pts.map((p) => p.join(" ")).join(" L ")} />
       ))}
     </svg>
   );
@@ -227,7 +228,7 @@ export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, 
             <div className={`mf-canvas ${paused ? "paused" : ""}`} style={{ width: plan.w, height: plan.h, transform: `scale(${scale})` }}>
               {plan.lanes.map((l) => (
                 <div key={l.id} className={`mf-lane ink-${l.id}`} style={{ left: l.x, top: l.y, width: l.w, height: l.h }}>
-                  <span style={{ left: l.title.x - l.x, top: l.title.y - l.y }}>{l.id === "movies" ? "Movies" : "TV shows"}</span>
+                  <span style={{ left: l.title.x - l.x, top: l.title.y - l.y }}>{l.id === "movies" ? "Movies" : l.id === "tv" ? "TV shows" : "Music"}</span>
                 </div>
               ))}
               <Edges plan={plan} lit={lit} live={live} />

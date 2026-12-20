@@ -343,7 +343,7 @@ var AppSources = map[string]string{
 var AppMedia = map[string]string{
 	"seerr": "seerr", "overseerr": "seerr", "jellyseerr": "seerr",
 	"sonarr": "sonarr", "radarr": "radarr", "prowlarr": "prowlarr", "qbittorrent": "qbittorrent",
-	"sabnzbd": "sabnzbd", "bazarr": "bazarr",
+	"sabnzbd": "sabnzbd", "bazarr": "bazarr", "lidarr": "lidarr", "navidrome": "navidrome",
 	"flaresolverr": "flaresolverr", "byparr": "flaresolverr", "fileflows": "fileflows", "plex": "plex",
 	"emby": "emby", "jellyfin": "jellyfin",
 }

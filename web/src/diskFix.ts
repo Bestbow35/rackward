@@ -1,14 +1,10 @@
 // What to do about a guest's disk that is filling up (decision 0091): the commands for that very guest, worked out
 // from what Proxmox said about it. Rackward only shows them; it never runs them.
 import type { HealthDTO } from "./api";
+import type { FixStep } from "./fix";
 
-export interface FixStep {
-  title: string;
-  text: string;
-  code?: string;
-  /** Something that could go wrong if it is overlooked. */
-  warn?: string;
-}
+/** From here on the steps are shown although it is still fine, to make room in time. */
+const EARLY = 70;
 
 const GiB = 1024 ** 3;
 const gib = (n: number) => `${n >= 10 * GiB ? Math.round(n / GiB) : (n / GiB).toFixed(1)} GiB`;
@@ -54,7 +50,7 @@ export function diskFix(h: HealthDTO): FixStep[] {
       { title: "Install the agent inside the VM", text: "On Debian or Ubuntu (other systems name the package the same; Windows has it on the virtio-win CD):", code: "sudo apt install qemu-guest-agent" },
       { title: "Switch it on in Proxmox", text: `In the shell of ${node}. Then shut the VM down and start it again: a restart from inside isn't enough.`, code: `qm set ${id} --agent enabled=1` },
     ];
-  if (h.status !== "warning" && h.status !== "degraded") return [];
+  if (h.status !== "warning" && h.status !== "degraded" && !(num(d.total) > 0 && (num(d.used) / num(d.total)) * 100 >= EARLY)) return [];
   const add = growBy(num(d.used), num(d.total));
   const volume = str(d.volume);
   const { text, warn } = room(d, add);

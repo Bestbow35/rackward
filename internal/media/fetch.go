@@ -29,7 +29,7 @@ type Source struct {
 	slow *http.Client
 	// transport replaces the network (Catalog.Transport).
 	transport http.RoundTripper
-	// refusedUntil: FileFlows or SABnzbd refused the key; it isn't sent again before then.
+	// refusedUntil: FileFlows, SABnzbd or Navidrome refused the key; it isn't sent again before then.
 	refusedUntil time.Time
 }
 
@@ -69,7 +69,9 @@ func NewFetcher(srcs []*Source, timeout time.Duration, requests int, log *slog.L
 // build makes the app's client: GET only, its key as a header, TLS verified
 // unless Insecure.
 func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
-	s.KeyID = KeyID(s.Key)
+	if s.Kind != "navidrome" { // a password, which no other app refers to: not even its hash is recorded
+		s.KeyID = KeyID(s.Key)
+	}
 	key, kind := s.Key, s.Kind
 	o := httpx.Options{Collector: s.Name, Insecure: s.Insecure, Timeout: timeout, Log: log, Transport: s.transport,
 		Auth: func(r *http.Request) {
@@ -84,6 +86,8 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 				r.Header.Set("Authorization", jellyfinAuth(key))
 			case kind == "sabnzbd":
 				sabAuth(r, key)
+			case kind == "navidrome":
+				naviAuth(r, key)
 			case kind == "fileflows": // only its Fenrus endpoint takes one (decision 0088)
 				r.Header.Set("X-Webhook-Token", key)
 			default:
@@ -99,8 +103,11 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("media app %s: %w", s.Name, err)
 	}
-	if kind == "sabnzbd" {
+	switch kind {
+	case "sabnzbd":
 		c.Transport, slow.Transport = sabReads{c.Transport}, sabReads{slow.Transport}
+	case "navidrome":
+		c.Transport, slow.Transport = naviReads{c.Transport}, naviReads{slow.Transport}
 	}
 	s.client, s.slow = c, slow
 	return nil
@@ -167,6 +174,11 @@ func prune(kind, file string, body []byte) ([]byte, error) {
 	if err := json.Unmarshal(body, v); err != nil {
 		return nil, fmt.Errorf("unexpected response: %w", err)
 	}
+	if a, ok := v.(*naviAnswer); ok {
+		if err := a.failure(); err != nil {
+			return nil, err
+		}
+	}
 	if srv, ok := v.(*seerrServers); ok {
 		for i := range *srv {
 			(*srv)[i].APIKey = KeyID((*srv)[i].APIKey)
@@ -198,6 +210,13 @@ func (f *Fetcher) base(kind string) []endpoint {
 			{"queue.json", "/api/v3/queue?page=1&pageSize=200&includeMovie=true&includeSeries=true&includeEpisode=true"}, {"diskspace.json", "/api/v3/diskspace"},
 			{"downloadclient.json", "/api/v3/downloadclient"}, {"indexer.json", "/api/v3/indexer"},
 			{"rootfolder.json", "/api/v3/rootfolder"}}
+	case "lidarr":
+		return []endpoint{{"system/status.json", "/api/v1/system/status"}, {"health.json", "/api/v1/health"},
+			{"queue.json", "/api/v1/queue?page=1&pageSize=200&includeArtist=true&includeAlbum=true"}, {"diskspace.json", "/api/v1/diskspace"},
+			{"downloadclient.json", "/api/v1/downloadclient"}, {"indexer.json", "/api/v1/indexer"},
+			{"rootfolder.json", "/api/v1/rootfolder"}}
+	case "navidrome":
+		return naviBase()
 	case "prowlarr":
 		return []endpoint{{"system/status.json", "/api/v1/system/status"}, {"health.json", "/api/v1/health"},
 			{"applications.json", "/api/v1/applications"}, {"indexerproxy.json", "/api/v1/indexerproxy"},
@@ -234,17 +253,21 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 	if s.Kind == "fileflows" && f.fileflowsNoAPI(ctx, s, w) {
 		return
 	}
-	if s.Kind == "sabnzbd" && time.Now().Before(s.refusedUntil) {
-		w.put(s.Name+"/error.txt", []byte(errSabKey.Error()))
+	refused := map[string]error{"sabnzbd": errSabKey, "navidrome": errNaviLogin}[s.Kind]
+	if refused != nil && time.Now().Before(s.refusedUntil) {
+		w.put(s.Name+"/error.txt", []byte(refused.Error()))
 		return
 	}
 	var warns []string
 	for i, e := range f.base(s.Kind) {
 		if err := f.get(ctx, s, w, e.file, e.path); err != nil {
 			if s.Kind == "sabnzbd" {
-				if err = sabError(err); errors.Is(err, errSabKey) {
-					s.refusedUntil = time.Now().Add(refusedWait)
-				}
+				err = sabError(err)
+			}
+			if refused != nil && errors.Is(err, refused) {
+				err, s.refusedUntil = refused, time.Now().Add(refusedWait)
+				w.put(s.Name+"/error.txt", []byte(err.Error()))
+				return
 			}
 			if i == 0 {
 				w.put(s.Name+"/error.txt", []byte(err.Error()))
@@ -268,7 +291,7 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 // reFFVersion: FileFlows' web page names its version in a meta tag.
 var reFFVersion = regexp.MustCompile(`<meta name="(?:app-)?version" content="([^"]+)"`)
 
-// refusedWait: FileFlows blocks an address that keeps sending a wrong token and
+// refusedWait: FileFlows and Navidrome block an address that keeps sending a wrong one and
 // SABnzbd logs a warning for each wrong key, so a refused one isn't sent again for this long (a changed token is a new
 // Source and is tried at once).
 const refusedWait = 30 * time.Minute

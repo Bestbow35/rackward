@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import type { AlertDTO, DeviceDTO, HealthDTO, MediaDTO, ServiceDTO } from "./api";
+import { KIND_TEXT } from "./AlertSetup";
+import { alertFix, diskSpace, fixes, fullest, healthFix, NOTHING_TO_FIX, quote, type Known } from "./fix";
+
+const GiB = 1024 ** 3;
+const health = (x: Partial<HealthDTO>): HealthDTO =>
+  ({ device_id: "ct", device_name: "media-01", kind: "filesystem", name: "/", status: "warning", summary: "90% full", reasons: ["90% full"], source: "proxmox", since: "", read_at: "", used_pct: 90, detail: { guest: "lxc", vmid: 103, node: "pve-01", used: 7.2 * GiB, total: 8 * GiB, volume: "rootfs", store: "local-zfs", store_avail: 900 * GiB }, ...x }) as HealthDTO;
+const alert = (kind: string, subject: string, x: Partial<AlertDTO> = {}): AlertDTO => ({ id: 1, rule: "r", kind, subject, summary: `${kind} ${subject}`, state: "root", created_at: "", ...x });
+const device = (x: Partial<DeviceDTO>): DeviceDTO => ({ id: "ct", name: "media-01", kind: "server", status: "up", present: true, sources: ["proxmox"], guest_kind: "lxc", guest_id: "103", parent_id: "pve", ...x }) as DeviceDTO;
+const service = (status: string): ServiceDTO => ({ id: 7, name: "HTTP :7878", device_id: "ct", check: { status, target: "http://10.0.0.5:7878" } }) as ServiceDTO;
+const known: Known = { health: [health({})], devices: [device({}), device({ id: "pve", name: "pve-01", guest_kind: undefined, guest_id: undefined })], services: [service("down")], media: { apps: [], edges: [], requests: [], stages: [] } };
+const code = (s: { code?: string }[]) => s.map((x) => x.code ?? "").join("\n");
+
+describe("alertFix", () => {
+  it("leads from a disk alert to the command for that container", () => {
+    expect(code(alertFix(alert("health_warning", "health:ct/filesystem//"), known).steps)).toContain("pct resize 103 rootfs +3G");
+  });
+  it("says when it is fine again, and offers nothing to do", () => {
+    const f = alertFix(alert("health_warning", "health:ct/filesystem//"), { ...known, health: [health({ status: "ok", used_pct: 75 })] });
+    expect(f.fine).toContain("75%");
+    expect(f.steps).toEqual([]);
+  });
+  it("knows what to do for every kind of alert", () => {
+    for (const kind of Object.keys(KIND_TEXT)) {
+      const media = kind.startsWith("media_request");
+      const subject = kind.startsWith("health") || kind.startsWith("ups") ? "health:ct/filesystem//" : kind === "service_down" ? "service:7" : media ? "request:seerr/1" : kind === "media_stage_down" ? "app:radarr" : "device:nas";
+      const m = { ...known.media, requests: [{ key: "seerr/1", stage: "importing", stage_app: "sonarr", stuck: true }] } as unknown as MediaDTO;
+      const n = alertFix(alert(kind, subject), { ...known, media: m }).steps.length;
+      if (NOTHING_TO_FIX.includes(kind)) expect(n, kind).toBe(0);
+      else expect(n, kind).toBeGreaterThan(0);
+    }
+  });
+  it("works before anything is loaded", () => {
+    for (const s of ["health:x/disk/sda", "service:1", "device:x", "app:x", "request:x/1", "link:x", ""]) expect(() => alertFix(alert("service_down", s), {})).not.toThrow();
+  });
+  it("puts a full disk before the log when a service is down", () => {
+    const s = alertFix(alert("service_down", "service:7"), known).steps;
+    expect(s[0]!.title).toContain("disk is nearly full");
+    expect(code(s)).toContain("pct exec 103 -- systemctl --failed");
+    expect(alertFix(alert("service_down", "service:7"), { ...known, services: [service("up")] }).fine).toBeTruthy();
+  });
+  it("starts a stopped VM with qm", () => {
+    expect(code(alertFix(alert("guest_stopped", "device:vm"), { devices: [device({ id: "vm", guest_kind: "vm", guest_id: "201", status: "down" })] }).steps)).toContain("qm start 201");
+  });
+});
+
+describe("fixes", () => {
+  it("says the same advice once for many stuck requests", () => {
+    const requests = [1, 2, 3].map((id) => ({ key: `seerr/${id}`, stage: "importing", stage_app: "sonarr", stuck: true, reason: id === 3 ? "Permission denied" : "import blocked: not an upgrade" }));
+    const f = fixes([1, 2, 3].map((id) => alert("media_request_stuck", `request:seerr/${id}`, { id })), { media: { ...known.media, requests } as unknown as MediaDTO });
+    expect(f.map((x) => x.more.length)).toEqual([1, 0]);
+  });
+  it("recognises what Sonarr really says", () => {
+    const title = (reason: string, stage = "importing") => alertFix(alert("media_request_stuck", "request:s/1"), { media: { ...known.media, requests: [{ key: "s/1", stage, stage_app: "sonarr", stuck: true, reason }] } as unknown as MediaDTO }).steps[0]!.title;
+    expect(title("importing for 6 h: Caution: Found executable file with extension: '.exe'")).toBe("Remove it and block it");
+    expect(title("importing for 6 h: Caution: Found potentially dangerous file with extension: .zipx")).toBe("Remove it and block it");
+    expect(title("import blocked: Found matching series via grab history, but release was matched to series by ID. Automatic import is not possible.")).toBe("Import it by hand");
+    expect(title("importing for 6 h: Not a Custom Format upgrade for existing episode file(s).")).toBe("Remove it from the queue");
+    expect(title("importing for 6 h: Invalid video file, unsupported extension: ''")).toBe("Look at what was downloaded");
+    expect(title("downloading for 37 days: stalled: nobody is sending it", "downloading")).toBe("Try another release");
+    expect(title("searching for 53 days", "searching")).toBe("See what there is");
+  });
+  it("looks at the cause, not at what it took down", () => {
+    expect(fixes([alert("service_down", "service:7"), alert("service_down", "service:8", { state: "suppressed" })], known)).toHaveLength(1);
+  });
+});
+
+describe("healthFix", () => {
+  it("names the pool and only offers ZFS commands for ZFS", () => {
+    const p = { kind: "pool" as const, name: "tank", status: "degraded" as const, reasons: ["pool DEGRADED"], used_pct: 40 };
+    expect(code(healthFix(health({ ...p, source: "truenas" })))).toContain("sudo zpool status -v tank");
+    expect(code(healthFix(health({ ...p, source: "synology" })))).toBe("");
+  });
+  it("has something for every kind that can warn", () => {
+    for (const kind of ["pool", "disk", "storage", "filesystem", "backup", "cert", "gateway", "vpn", "container", "dns", "ups", "battery", "sensor", "psu"] as const) {
+      expect(healthFix(health({ kind })).length, kind).toBeGreaterThan(0);
+      expect(healthFix(health({ kind, status: "ok", detail: {} })), kind).toEqual([]);
+    }
+  });
+  it("quotes names for the shell", () => {
+    expect(quote("tank")).toBe("tank");
+    expect(quote("a b; rm -rf /")).toBe("'a b; rm -rf /'");
+    expect(quote("-x")).toBe("'-x'");
+  });
+});
+
+describe("disk space", () => {
+  const pool = health({ device_id: "ct", kind: "pool", name: "tank", used_pct: 95 });
+  it("shows a guest's own disk before a pool", () => {
+    expect(fullest("ct", [pool, health({ used_pct: 20 })])!.used_pct).toBe(20);
+    expect(fullest("ct", [pool])!.name).toBe("tank");
+    expect(fullest("other", [pool])).toBeUndefined();
+  });
+  it("lists the fullest first and what can't be seen last", () => {
+    const unseen = health({ status: "unknown", used_pct: undefined, name: "disks" });
+    expect(diskSpace([unseen, health({ used_pct: 20 }), pool, health({ kind: "cert" })]).map((x) => x.used_pct)).toEqual([95, 20, undefined]);
+  });
+});
