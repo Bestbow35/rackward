@@ -137,7 +137,7 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 		// Where it keeps things; what it last said when this round didn't.
 		if f := a.Folders; a.Up && (len(f.Roots)+len(f.SavePaths)+len(f.Sections) > 0) {
 			x.Folders = &f
-		} else if had {
+		} else if had && (!a.Up || a.Kind != "sabnzbd") { // SABnzbd always says; none is an answer
 			x.Folders = p.Folders
 		}
 		x.Health = health(x)
@@ -770,13 +770,23 @@ func (b *builder) inQueue(arr *AppState, q []QueueItem) placed {
 				pl.detail = speed(t.Speed)
 			}
 		}
+		if t.Detail != "" {
+			pl.detail = t.Detail
+			if t.Held {
+				pl.why = t.Detail
+			}
+		}
 		if x.TrackState == "error" && pl.reason == "" {
 			pl.reason = x.Message
 		}
 	}
 	if pl.app == "" {
-		if d := b.s.downloadersOf(arr.Name); len(d) > 0 {
-			pl.app = d[0].Name
+		// Not in any client's answer: the one that takes such a release, if it's set up.
+		for _, d := range b.s.downloadersOf(arr.Name) {
+			if p := q[0].Protocol; p == "" || (p == "usenet") == (d.Kind == "sabnzbd") {
+				pl.app = d.Name
+				break
+			}
 		}
 	}
 	return pl

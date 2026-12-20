@@ -9,11 +9,33 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   prowlarr: { name: "Prowlarr", color: "#f06a2c", mark: "Pr" },
   flaresolverr: { name: "FlareSolverr", color: "#a78bfa", mark: "FS" },
   qbittorrent: { name: "qBittorrent", color: "#3b82f6", mark: "qB" },
+  sabnzbd: { name: "SABnzbd", color: "#facc15", mark: "SB" },
   fileflows: { name: "FileFlows", color: "#22c55e", mark: "FF" },
   plex: { name: "Plex", color: "#e5a00d", mark: "Px" },
   emby: { name: "Emby", color: "#52b54b", mark: "Em" },
   jellyfin: { name: "Jellyfin", color: "#aa5cc3", mark: "Jf" },
 };
+
+/** The apps that download: torrents, Usenet (decision 0092). */
+export const DOWNLOADERS = ["qbittorrent", "sabnzbd"];
+export const isDownloader = (kind: string) => DOWNLOADERS.includes(kind);
+
+/** What downloads a request: the client it is at, else the one set up, else "the download client". */
+export function downloaderName(apps: Pick<MediaAppDTO, "name" | "kind">[], app?: string): string {
+  const all = apps.filter((a) => isDownloader(a.kind));
+  const one = all.find((a) => a.name === app) ?? (all.length === 1 ? all[0] : undefined);
+  return one ? appName(one.name, one.kind) : "the download client";
+}
+
+/** Download speeds as the apps write them ("1.5 MiB/s"), added up. */
+export function sumSpeeds(all: string[]): string {
+  const units = ["B/s", "KiB/s", "MiB/s"];
+  const total = all.reduce((n, s) => {
+    const [v, u] = s.split(" ");
+    return n + (Number(v) || 0) * 1024 ** Math.max(0, units.indexOf(u ?? ""));
+  }, 0);
+  return total >= 1024 ** 2 ? `${(total / 1024 ** 2).toFixed(1)} MiB/s` : total >= 1024 ? `${(total / 1024).toFixed(0)} KiB/s` : `${total.toFixed(0)} B/s`;
+}
 
 /** The apps that play the library, the last step of the route (decision 0089). */
 export const PLAYERS = ["plex", "emby", "jellyfin"];

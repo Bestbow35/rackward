@@ -60,7 +60,7 @@ const STUCK: Record<string, Kind> = {
   },
   downloading: {
     title: "Download not finishing",
-    hint: "Nobody is sharing it, or too slowly. Remove it in the app's queue and choose to search again for another release.",
+    hint: "Each says why, if its app knows; often nobody is sharing it. Remove it in the app's queue and choose to search again for another release.",
     tone: "bad",
     links: ["manager"],
     ...QUEUE,
@@ -92,7 +92,7 @@ const HELD: Record<string, Kind> = {
     links: ["manager"],
     ...QUEUE,
   },
-  downloading: { title: "Download stalled", hint: "It may pick up again. If not, remove it in the app's queue and search for another release.", tone: "warn", links: ["manager"], ...QUEUE },
+  downloading: { title: "Download held up", hint: "Each says why. It may pick up again; if not, remove it in the app's queue and search for another release.", tone: "warn", links: ["manager"], ...QUEUE },
 };
 
 const MOVING: Record<string, Kind> = {
@@ -160,10 +160,10 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
 }
 
 /** The requests a view shows: the filter, the card they're at, and a search in the title. */
-export function pick(reqs: MediaRequestDTO[], show: Show, node: NodeId | undefined, query: string): MediaRequestDTO[] {
+export function pick(reqs: MediaRequestDTO[], show: Show, node: NodeId | undefined, query: string, on?: ReadonlySet<NodeId>): MediaRequestDTO[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return reqs.filter((r) => {
-    if (node ? !inFlight(r) || at(r) !== node : !shown[show](r)) return false;
+    if (node ? !inFlight(r) || at(r, on) !== node : !shown[show](r)) return false;
     const t = `${r.title} ${r.year ?? ""}`.toLowerCase();
     return words.every((w) => t.includes(w));
   });

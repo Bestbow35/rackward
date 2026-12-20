@@ -29,7 +29,7 @@ type Source struct {
 	slow *http.Client
 	// transport replaces the network (Catalog.Transport).
 	transport http.RoundTripper
-	// refusedUntil: FileFlows refused the token; it isn't sent again before then.
+	// refusedUntil: FileFlows or SABnzbd refused the key; it isn't sent again before then.
 	refusedUntil time.Time
 }
 
@@ -82,6 +82,8 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 				r.Header.Set("X-Emby-Token", key)
 			case kind == "jellyfin":
 				r.Header.Set("Authorization", jellyfinAuth(key))
+			case kind == "sabnzbd":
+				sabAuth(r, key)
 			case kind == "fileflows": // only its Fenrus endpoint takes one (decision 0088)
 				r.Header.Set("X-Webhook-Token", key)
 			default:
@@ -96,6 +98,9 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 	slow, err := httpx.New(o)
 	if err != nil {
 		return fmt.Errorf("media app %s: %w", s.Name, err)
+	}
+	if kind == "sabnzbd" {
+		c.Transport, slow.Transport = sabReads{c.Transport}, sabReads{slow.Transport}
 	}
 	s.client, s.slow = c, slow
 	return nil
@@ -152,6 +157,9 @@ func prune(kind, file string, body []byte) ([]byte, error) {
 		}
 		return []byte(s), nil
 	}
+	if kind == "sabnzbd" && sabRefused(body) {
+		return nil, errSabKey
+	}
 	v := WireType(kind, file)
 	if v == nil {
 		return nil, fmt.Errorf("no wire type for %s %s", kind, file)
@@ -197,6 +205,8 @@ func (f *Fetcher) base(kind string) []endpoint {
 	case "qbittorrent":
 		return []endpoint{{"app/version.txt", "/api/v2/app/version"}, {"transfer/info.json", "/api/v2/transfer/info"},
 			{"torrents/info.json", "/api/v2/torrents/info"}}
+	case "sabnzbd":
+		return sabBase()
 	case "fileflows":
 		return []endpoint{{"status.json", "/api/status"}, {"library.json", "/api/library"},
 			{"library-file/status.json", "/api/library-file/status"},
@@ -222,9 +232,18 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 	if s.Kind == "fileflows" && f.fileflowsNoAPI(ctx, s, w) {
 		return
 	}
+	if s.Kind == "sabnzbd" && time.Now().Before(s.refusedUntil) {
+		w.put(s.Name+"/error.txt", []byte(errSabKey.Error()))
+		return
+	}
 	var warns []string
 	for i, e := range f.base(s.Kind) {
 		if err := f.get(ctx, s, w, e.file, e.path); err != nil {
+			if s.Kind == "sabnzbd" {
+				if err = sabError(err); errors.Is(err, errSabKey) {
+					s.refusedUntil = time.Now().Add(refusedWait)
+				}
+			}
 			if i == 0 {
 				w.put(s.Name+"/error.txt", []byte(err.Error()))
 				return
@@ -244,10 +263,10 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 // reFFVersion: FileFlows' web page names its version in a meta tag.
 var reFFVersion = regexp.MustCompile(`<meta name="(?:app-)?version" content="([^"]+)"`)
 
-// ffRefusedWait: FileFlows blocks an address that keeps sending a wrong token,
-// so a refused one isn't sent again for this long (a changed token is a new
+// refusedWait: FileFlows blocks an address that keeps sending a wrong token and
+// SABnzbd logs a warning for each wrong key, so a refused one isn't sent again for this long (a changed token is a new
 // Source and is tried at once).
-const ffRefusedWait = 30 * time.Minute
+const refusedWait = 30 * time.Minute
 
 // fileflowsNoAPI reads a FileFlows whose API doesn't answer (newer versions
 // keep it behind a subscription): its counts from the Fenrus dashboard
@@ -288,7 +307,7 @@ func (f *Fetcher) fenrus(ctx context.Context, s *Source, w *raw) string {
 	case errors.As(err, &se) && se.Code == http.StatusNotFound:
 		return ffOff
 	case errors.As(err, &se) && (se.Code == http.StatusUnauthorized || se.Code == http.StatusForbidden || se.Code == http.StatusTooManyRequests):
-		s.refusedUntil = time.Now().Add(ffRefusedWait)
+		s.refusedUntil = time.Now().Add(refusedWait)
 		return ffRefused
 	}
 	return err.Error()
@@ -419,11 +438,11 @@ func phase2Needs(s *Snapshot) map[string][]endpoint {
 			}
 		}
 	}
-	// Torrents of everything in the *arr queues, from each download client they use.
+	// Torrents of everything in the *arr queues, from each qBittorrent they use (SABnzbd's whole queue is read above).
 	for arrName, q := range s.Queue {
 		var hashes []string
 		for _, x := range q {
-			if x.DownloadID != "" {
+			if x.DownloadID != "" && x.Protocol != "usenet" {
 				hashes = append(hashes, strings.ToLower(x.DownloadID))
 			}
 		}
@@ -432,6 +451,9 @@ func phase2Needs(s *Snapshot) map[string][]endpoint {
 		}
 		sort.Strings(hashes)
 		for _, qb := range s.downloadersOf(arrName) {
+			if qb.Kind != "qbittorrent" {
+				continue
+			}
 			add(qb.Name, endpoint{"torrents/queue-" + arrName + ".json", "/api/v2/torrents/info?hashes=" + strings.Join(hashes, "|")})
 		}
 	}

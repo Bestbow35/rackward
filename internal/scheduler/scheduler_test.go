@@ -263,8 +263,20 @@ func TestHealthReadWhenDue(t *testing.T) {
 		t.Errorf("health due per cycle = %v, want %v", due, want)
 	}
 	state, err := st.LoadState(context.Background())
-	if err != nil || len(state.Health) != 21 {
-		t.Errorf("stored health = %d (%v), want the recording's 21 kept between reads", len(state.Health), err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two running VMs whose guest agent is off say so (decision 0091); the rest is the node's own.
+	var unseen, rest int
+	for _, h := range state.Health {
+		if h.Kind == model.HealthFilesystem && h.Status == model.HealthUnknown {
+			unseen++
+		} else {
+			rest++
+		}
+	}
+	if rest != 21 || unseen != 2 {
+		t.Errorf("stored health = %d and %d unseen VMs, want the recording's 21 and 2 kept between reads", rest, unseen)
 	}
 }
 

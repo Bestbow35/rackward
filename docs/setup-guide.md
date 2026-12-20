@@ -66,6 +66,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
 | Emby and Jellyfin on the Media page (§13) | Emby 4.10, Jellyfin 12.4 | ✅ real servers: found, libraries, movies, shows, episodes, scans, streaming; 🟨 a request through a Seerr that uses them: stand-ins only (2026-12-19) |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
+| Media: SABnzbd (§13) | SABnzbd 5.2 (real) for finding it, the key and an empty queue; a stand-in for downloads | ⚠️ connection ✅ (2026-12-19); no real download followed yet |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
 | Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
@@ -1906,6 +1907,12 @@ Where the keys are:
 - **qBittorrent:** no key, if *Settings → Web UI → Bypass authentication for clients in whitelisted IP
   subnets* lists the Rackward host (keep that list narrow: one /32, or your management network; never
   `0.0.0.0/0`). Rackward doesn't log in.
+- **SABnzbd:** Config → General → **API Key**, not the *NZB Key* (that one can only add downloads). With SABnzbd's
+  base URL or without it, the address works. Rackward sends three reads and refuses to send anything else: in
+  SABnzbd's API even deleting is a plain GET request. SABnzbd takes its key in the address, so a proxy in front of it
+  may log it: use SABnzbd's own address. Its port is 8080, or 7777 when the
+  Proxmox community script installed it. If it answers only on its own machine, set *SABnzbd Host* to `0.0.0.0`
+  on the same page and restart it, or Rackward can't reach or find it. If it refuses the key, Rackward waits 30 minutes before trying that key again.
 - **FlareSolverr / Byparr:** nothing.
 - **FileFlows:** older versions, whose API answers without a login, need nothing and are read in full (queue,
   processing, failed files). Newer ones (26.11) keep that API behind a subscription, but give their counts to
@@ -1934,6 +1941,7 @@ media:
     - { name: prowlarr, kind: prowlarr,     url: "http://10.0.3.16:9696", api_key: "${RACKWARD_PROWLARR_API_KEY}" }
     - { name: flaresolverr, kind: flaresolverr, url: "http://10.0.3.20:8191" }  # also Byparr
     - { name: qbittorrent,  kind: qbittorrent,  url: "http://10.0.3.11:8090" }
+    - { name: sabnzbd,      kind: sabnzbd,      url: "http://10.0.3.12:8080", api_key: "${RACKWARD_SABNZBD_API_KEY}" }
     - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200", api_key: "${RACKWARD_FILEFLOWS_TOKEN}" }  # token: newer versions
     - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
@@ -1948,6 +1956,7 @@ media:
 | Sonarr, Radarr | the queue with the reason an entry waits, health warnings, download clients, indexers, root folders, disk space, and the titles the requests are about |
 | Prowlarr | indexers and which of them fail, the apps and proxies it's connected to |
 | qBittorrent | transfer speed, the torrents' state, progress, size and folder |
+| SABnzbd | `/api?mode=queue`, `mode=history` (the last 100) and `mode=fullstatus`: speed, what waits, downloads, is unpacked or failed and why, the finished folder, and whether the news servers work. Release names and archive passwords are dropped |
 | FileFlows | its queue and failed files, where its API answers without a login; else, with a token, how many files wait, are processed, are done and failed, and the space saved (`/webhook/fenrus`) |
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
 | Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
@@ -1974,7 +1983,7 @@ a stopped stage gives one message, with every request stuck behind it folded in.
 ### Library & storage
 
 Media → **Library & storage** counts and sizes what Radarr, Sonarr and your media server (Plex, Emby or Jellyfin) hold, shows qBittorrent's
-torrents by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
+torrents and SABnzbd's queue by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
 in the apps.
 
 **What is read** (GET only):
@@ -1986,6 +1995,7 @@ in the apps.
 | Plex | `/library/sections/{library}/all` (movies; shows and episodes), 500 at a time | every 15 min |
 | Emby, Jellyfin | `/Items` per library (movies; shows and episodes), 250 at a time | every 15 min |
 | qBittorrent | `/api/v2/torrents/info` (state, progress, size, save path; not names) | every round |
+| SABnzbd | `/api?mode=queue` and `mode=history` (state, progress, size; not names) | every round |
 
 **Settings** (the *Settings* button on that view):
 - **Reading the libraries:** on or off, and every 5 min, 15 min, 1 h, 6 h or day. *Read now* reads at once.
@@ -1996,7 +2006,7 @@ in the apps.
 
 **NAS storage fills in by itself.** Add the NAS on the Sources page (§6 TrueNAS, §6a Unraid, §6b Synology) and
 the media apps: within a scan, each kind shows where it is kept. Nothing more to set. Rackward goes by what the
-apps say: Radarr's and Sonarr's root folders and the disks they see, qBittorrent's save paths, and Plex's
+apps say: Radarr's and Sonarr's root folders and the disks they see, qBittorrent's save paths and SABnzbd's finished folder, and Plex's
 library folders when there is no Radarr / Sonarr.
 
 1. A disk an app sees with the same used and free space as a dataset, volume or array is that one.
@@ -2040,6 +2050,11 @@ results per node. **TrueNAS** (§6): every pool (incl. the boot pool), every dis
 pool, error counters and temperature. Health is read every `schedule.health` (15 min), with the first
 collection cycle that's due, and shown on the **Health** page, on each device page, and as a badge on
 the map (`2 degraded`, `1 warning`, `health ok`).
+
+**Disk space inside guests (decision 0091).** Every running Proxmox container's root disk, and every filesystem of a VM
+whose QEMU guest agent answers (`/nodes/<node>/qemu/<vmid>/agent/get-fsinfo`; the permission is the one for guest IPs,
+§2), graded like a storage. A VM without the agent shows as *unknown* with the steps to install it. On a warning, *How to
+fix this* shows the commands for that guest; Rackward doesn't run them. Extra container volumes (`mp0`…) aren't watched.
 
 **Statuses.** `ok`; `warning` = works, needs a look; `degraded` = broken or at risk now. The
 source's own verdict always counts: a pool that isn't ONLINE, a disk that's OFFLINE/FAULTED/REMOVED,

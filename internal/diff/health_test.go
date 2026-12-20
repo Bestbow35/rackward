@@ -29,8 +29,8 @@ func setHealth(s *collector.Snapshot, key string, st model.HealthStatus, why ...
 func TestHealthEvents(t *testing.T) {
 	w := newWorld(t)
 	want(t, w.cycle(lab(t)), model.EventBaseline)
-	if n := len(w.state.Health); n != 21 {
-		t.Fatalf("stored health items = %d, want the recording's 21", n)
+	if n := len(w.state.Health); n != 23 {
+		t.Fatalf("stored health items = %d, want the recording's 21 and the 2 VMs without a guest agent", n)
 	}
 	want(t, w.cycle(lab(t))) // same health → nothing
 	since := healthItem(t, w.state, "pool/rpool").Since
@@ -40,7 +40,7 @@ func TestHealthEvents(t *testing.T) {
 	evs := w.cycle(snaps)
 	want(t, evs, model.EventHealthDegraded)
 	e := evs[0]
-	host := w.state.Health[0].DeviceID
+	host := healthItem(t, w.state, "pool/rpool").DeviceID
 	if e.DeviceID != host || e.Subject != "health:"+host+"/pool/rpool" ||
 		!strings.Contains(e.Summary, "pool rpool degraded: pool DEGRADED; ata-X REMOVED") {
 		t.Errorf("event = %+v", e)
@@ -90,7 +90,7 @@ func TestHealthEvents(t *testing.T) {
 	}
 	snaps["proxmox"].Health = kept
 	want(t, w.cycle(snaps), model.EventHealthOK) // storage/local back to ok
-	if healthItem(t, w.state, "disk/sdk") != nil || len(w.state.Health) != 20 {
+	if healthItem(t, w.state, "disk/sdk") != nil || len(w.state.Health) != 22 {
 		t.Errorf("sdk should be gone: %d items", len(w.state.Health))
 	}
 }

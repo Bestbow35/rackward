@@ -37,7 +37,8 @@ type ManualService struct {
 // CheckLoop runs service checks (plan §8, decision 0011): every Tick it runs
 // the checks that are due, in parallel, and saves results + state + rollups
 // + events in one transaction. Every DiscoverEvery it probes guests that are
-// new, changed their IPs, or weren't probed for Rescan.
+// new, changed their IPs, or weren't probed for Rescan (youngRescan in a
+// guest's first day: it is usually made before its app is installed).
 type CheckLoop struct {
 	Store    CheckStore
 	Interval time.Duration // new discovered checks' interval (schedule.checks)
@@ -77,6 +78,12 @@ type CheckLoop struct {
 type Prober interface {
 	Probe(ctx context.Context, t checks.Target) []checks.Found
 }
+
+// A guest first seen less than youngFor ago is probed every youngRescan.
+const (
+	youngFor    = 24 * time.Hour
+	youngRescan = 5 * time.Minute
+)
 
 type probeMark struct {
 	key string
@@ -339,6 +346,23 @@ func (l *CheckLoop) Discover(ctx context.Context) (int, error) {
 		return 0, nil // a pass is still running
 	}
 	defer l.dmu.Unlock()
+	return l.discover(ctx)
+}
+
+// Rediscover probes every guest again now, whenever it was last probed, after
+// a pass that is still running (the Media page's "look again").
+func (l *CheckLoop) Rediscover(ctx context.Context) error {
+	l.init()
+	l.dmu.Lock()
+	defer l.dmu.Unlock()
+	l.pmu.Lock()
+	clear(l.probed)
+	l.pmu.Unlock()
+	_, err := l.discover(ctx)
+	return err
+}
+
+func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 	st, err := l.Store.LoadState(ctx)
 	if err != nil {
 		return 0, err
@@ -349,13 +373,21 @@ func (l *CheckLoop) Discover(ctx context.Context) (int, error) {
 	if l.Discoverer == nil {
 		return 0, nil
 	}
+	firstSeen := map[string]time.Time{}
+	for _, d := range st.Devices {
+		firstSeen[d.ID] = d.FirstSeen
+	}
 	added := 0
 	for _, t := range checks.Targets(st) {
 		now := l.Now()
 		l.pmu.Lock()
 		mark, seen := l.probed[t.DeviceID]
 		l.pmu.Unlock()
-		if seen && mark.key == t.Key() && now.Sub(mark.at) < l.Rescan {
+		every := l.Rescan
+		if now.Sub(firstSeen[t.DeviceID]) < youngFor {
+			every = min(every, youngRescan)
+		}
+		if seen && mark.key == t.Key() && now.Sub(mark.at) < every {
 			continue
 		}
 		start := time.Now()

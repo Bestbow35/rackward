@@ -57,7 +57,7 @@ import { Icon } from "./Icons";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar } from "./Shell";
 import { StartPageButton } from "./StartPageButton";
-import { href } from "./route";
+import { href, useViewState } from "./route";
 import { HANDHELD, PHONE, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
 
@@ -252,7 +252,8 @@ function round(p: Point): Point {
 export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [topo, setTopo] = useState<Topo | null>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNode>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, openDevice, closeDevice] = useViewState<string | null>("device", null);
+  const setSelected = useCallback((id: string | null) => (id === null ? closeDevice() : openDevice(id)), [openDevice, closeDevice]);
   // Everything React Flow has picked: a click, a Shift-drag box, a Ctrl/Cmd-click, or Select mode.
   // It comes from React Flow's own "select" changes (see onChanges), not from the nodes' flags.
   // `selected` is the one whose panel is open.

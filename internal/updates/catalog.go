@@ -39,6 +39,7 @@ var Products = []Product{
 	{ID: "prowlarr", Name: "Prowlarr", Media: []string{"prowlarr"}, Feed: "github:Prowlarr/Prowlarr"},
 	{ID: "flaresolverr", Name: "FlareSolverr", Media: []string{"flaresolverr"}, Feed: "github:FlareSolverr/FlareSolverr"},
 	{ID: "qbittorrent", Name: "qBittorrent", Media: []string{"qbittorrent"}, CPE: "a:qbittorrent:qbittorrent"},
+	{ID: "sabnzbd", Name: "SABnzbd", Media: []string{"sabnzbd"}, Feed: "github:sabnzbd/sabnzbd", CPE: "a:sabnzbd:sabnzbd"},
 	{ID: "plex", Name: "Plex Media Server", Media: []string{"plex"}, CPE: "a:plex:media_server"},
 	{ID: "jellyfin", Name: "Jellyfin", Media: []string{"jellyfin"}, Feed: "github:jellyfin/jellyfin", CPE: "a:jellyfin:jellyfin"},
 	{ID: "emby", Name: "Emby", Media: []string{"emby"}, Feed: "github:MediaBrowser/Emby.Releases", CPE: "a:emby:emby"},

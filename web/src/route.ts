@@ -1,6 +1,6 @@
 // Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health, #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Route =
   | { page: "root" } // #/: the page the user chose to open on (M10, decision 0044)
@@ -13,7 +13,7 @@ export type Route =
   | { page: "floors"; id?: number; item?: number } // M23: a floor, an item on it
   | { page: "services"; id?: number }
   | { page: "alerts"; id?: number }
-  | { page: "media"; id?: string; add?: string; url?: string } // add + url: open setup with that app's form filled (decision 0079)
+  | { page: "media"; id?: string; add?: string; url?: string; setup?: boolean } // setup: "Set up apps" is open; add + url: open setup with that app's form filled (decision 0079)
   | { page: "sources"; add?: string; url?: string } // add: a source kind to open the form for; url: its address (decision 0079)
   | { page: "start" } // Get started: the setup checklist (decision 0027)
   | { page: "account" }
@@ -106,7 +106,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "media") {
     const q = new URLSearchParams(query ?? "");
     const add = q.get("add") || undefined;
-    return { page: "media", id: parts.slice(1).join("/") || undefined, add, url: add ? q.get("url") || undefined : undefined };
+    return { page: "media", id: parts.slice(1).join("/") || undefined, add, url: add ? q.get("url") || undefined : undefined, setup: q.get("setup") === "1" || undefined };
   }
   if (parts[0] === "services" || parts[0] === "alerts") {
     const id = Number(parts[1]);
@@ -189,23 +189,108 @@ export function href(r: Route): string {
       return r.id ? `#/alerts/${r.id}` : "#/alerts";
     case "media":
       if (r.add) return `#/media?${new URLSearchParams({ add: r.add, ...(r.url ? { url: r.url } : {}) })}`;
-      return r.id ? `#/media/${r.id.split("/").map(encodeURIComponent).join("/")}` : "#/media";
+      return (r.id ? `#/media/${r.id.split("/").map(encodeURIComponent).join("/")}` : "#/media") + (r.setup ? "?setup=1" : "");
     default:
       return "#/";
   }
 }
 
+// --- the browser's back button (decision 0093) ---
+// Opening something (a page, a tab, a row, a panel) adds a step to the history, so "back" returns to what was open
+// before. Filters and typing only replace the step. Closing goes back when the step before is what closing shows,
+// instead of adding a third one.
+
+/** What a history entry remembers. */
+interface Step {
+  from?: string | null; // the address it was opened from
+  view?: Record<string, unknown>; // views without an address of their own (useViewState)
+  opened?: string; // the view this step opened, from nothing
+}
+const step = (): Step => (window.history.state as Step | null) ?? {};
+const pageOf = (hash: string) => hash.replace(/^#\/?/, "").split(/[/?]/, 1)[0];
+const changed = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
+
+// history.back() takes effect later: what is asked for meanwhile waits for it.
+let waiting: (() => void)[] | null = null;
+const settled = (f: () => void) => (waiting ? void waiting.push(f) : f());
+function goBack() {
+  waiting = [];
+  const done = () => {
+    window.removeEventListener("popstate", done);
+    const todo = waiting ?? [];
+    waiting = null;
+    todo.forEach((f) => f());
+  };
+  window.addEventListener("popstate", done);
+  window.history.back();
+}
+
+/** Goes to r as a new step; with replace, in place of this one (a filter, or an address that corrects itself). */
 export function navigate(r: Route, replace = false) {
-  const h = href(r);
-  if (replace) window.history.replaceState(null, "", h);
-  else window.location.hash = h;
-  if (replace) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  settled(() => {
+    const h = href(r);
+    const now = window.location.hash;
+    if (replace) window.history.replaceState(step(), "", h);
+    else if (h === now) return;
+    else window.history.pushState({ from: now, view: pageOf(h) === pageOf(now) ? step().view : undefined } satisfies Step, "", h);
+    changed();
+  });
+}
+
+/** Closes what this step opened and shows r: back if r is where it was opened from, else in its place. */
+export function closeTo(r: Route) {
+  settled(() => (step().from === href(r) ? goBack() : navigate(r, true)));
+}
+
+/** State for a view that has no address (a tab, a side panel) but that "back" should return to. set adds a step;
+ * close goes back to the first value. name is unique on its page. */
+export function useViewState<T>(name: string, first: T | (() => T)): [T, (v: T) => void, () => void] {
+  const [start] = useState(first);
+  const read = useCallback((): T => {
+    const v = step().view;
+    return v && name in v ? (v[name] as T) : start;
+  }, [name, start]);
+  const [value, setValue] = useState(read);
+  const now = useRef(value);
+  const put = useCallback((v: T) => ((now.current = v), setValue(v)), []);
+  useEffect(() => {
+    const on = () => put(read());
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, [read, put]);
+  const set = useCallback(
+    (v: T) => {
+      const was = now.current;
+      if (v === was) return;
+      put(v);
+      settled(() => {
+        const s = step();
+        window.history.replaceState({ ...s, view: { ...s.view, [name]: was } } satisfies Step, "");
+        window.history.pushState({ view: { ...s.view, [name]: v }, opened: was === start ? name : undefined } satisfies Step, "");
+      });
+    },
+    [name, start, put],
+  );
+  const close = useCallback(() => {
+    if (now.current === start) return;
+    put(start);
+    settled(() => {
+      const s = step();
+      if (s.opened === name) goBack();
+      else window.history.replaceState({ ...s, view: { ...s.view, [name]: start } } satisfies Step, "");
+    });
+  }, [name, start, put]);
+  return [value, set, close];
 }
 
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const on = () => setRoute(parseRoute(window.location.hash));
+    const on = (e: HashChangeEvent) => {
+      // A link's step doesn't say where it came from yet.
+      if (!window.history.state && e.oldURL) window.history.replaceState({ from: new URL(e.oldURL).hash } satisfies Step, "");
+      setRoute(parseRoute(window.location.hash));
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);

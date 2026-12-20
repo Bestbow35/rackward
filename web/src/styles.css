@@ -3774,25 +3774,23 @@ tr.fpe-over {
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 13%, transparent);
 }
+.mf-fit {
+  margin: 0 auto;
+}
 .mf-canvas {
   position: relative;
   transform-origin: 0 0;
 }
 .mf-lane {
   position: absolute;
-  left: 184px;
-  right: 0;
   border-radius: 16px;
   background: color-mix(in srgb, var(--c) 6%, transparent);
   border: 1px solid color-mix(in srgb, var(--c) 18%, transparent);
 }
 .mf-lane span {
   position: absolute;
-  left: 516px;
-  top: 50%;
-  translate: 0 -50%;
-  width: 196px;
-  text-align: center;
+  translate: -50% -50%;
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -3864,14 +3862,6 @@ tr.fpe-over {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
-.mf-node.missing {
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
-}
-.mf-node.missing .mf-mark {
-  opacity: 0.5;
-}
 .mf-node.down {
   border-color: var(--down);
   background: color-mix(in srgb, var(--down) 7%, var(--panel));
@@ -3910,6 +3900,11 @@ tr.fpe-over {
 .mf-node-text b {
   font-size: 15.5px;
   font-weight: 650;
+}
+/* "Emby and Jellyfin" doesn't fit on one line */
+.mf-canvas .mf-node-text b {
+  white-space: normal;
+  line-height: 1.15;
 }
 .mf-role {
   font-size: 12.5px;
@@ -13427,4 +13422,24 @@ p.link-source { margin: 0 0 0.6rem; }
   display: block;
   flex: none;
   height: 1px;
+}
+
+/* Health: "How to fix this" under a guest's full disk (decision 0091) */
+.disk-fix {
+  margin-top: 6px;
+  max-width: 640px;
+}
+.disk-fix > summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.disk-fix ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.disk-fix li + li {
+  margin-top: 10px;
+}
+.disk-fix p {
+  margin: 2px 0 6px;
 }

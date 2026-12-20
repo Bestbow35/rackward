@@ -73,7 +73,7 @@ type AppState struct {
 	Stats   []Stat
 	Refs    []Ref
 	Roots   []string // root folders (arr) or library paths (FileFlows, Plex)
-	// Torrents by state (qBittorrent).
+	// Torrents by state (qBittorrent), or downloads (SABnzbd).
 	Torrents *store.MediaTorrents
 	// Folders: where it keeps things.
 	Folders store.MediaFolders
@@ -128,6 +128,7 @@ type QueueItem struct {
 	Left       float64
 	Added      time.Time
 	Message    string
+	Protocol   string // torrent | usenet
 	// What the queue says it is (decision 0086), for a download no request covers.
 	ID      int // the queue record
 	Release string
@@ -138,15 +139,19 @@ type QueueItem struct {
 	Slug    string // the movie's or series' page in the app
 }
 
-// Torrent is one download in qBittorrent.
+// Torrent is one download in a download client: a torrent in qBittorrent, a
+// Usenet job in SABnzbd.
 type Torrent struct {
 	App      string
-	Hash     string
+	Hash     string // as Sonarr / Radarr's queue names it, in lower case
 	State    string
 	Progress float64
 	Speed    int64
 	ETA      int64
 	Path     string // where its files are, as the client names it
+	// SABnzbd: what it is doing with it, and whether that keeps it from going on.
+	Detail string
+	Held   bool
 }
 
 // FFFile is one file FileFlows hasn't finished with (waiting, processing, failed).

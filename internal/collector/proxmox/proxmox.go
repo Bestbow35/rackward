@@ -181,8 +181,9 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 	// Health runs alongside the guest reads, under a deadline that ends before
 	// the collector's: if it runs late, only health is missing this time.
 	healthRaw := collector.Raw{}
+	healthDue := collector.HealthDue(ctx, c.name)
 	var healthWG sync.WaitGroup
-	if collector.HealthDue(ctx, c.name) {
+	if healthDue {
 		hctx, cancel := ctx, context.CancelFunc(func() {})
 		if dl, ok := ctx.Deadline(); ok {
 			hctx, cancel = context.WithDeadline(ctx, dl.Add(-healthMargin))
@@ -243,8 +244,19 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 				// HTTP 500 = the agent isn't running inside the VM: common, not a problem.
 				if b, err := c.get(ctx, base+"/agent/network-get-interfaces"); err == nil {
 					files[AgentInterfacesFile(j.node, j.vmid)] = b
+					if healthDue {
+						if b, err := c.get(ctx, base+"/agent/get-fsinfo"); err == nil {
+							files[AgentFSFile(j.node, j.vmid)] = b
+						} else {
+							c.log.Debug("proxmox: filesystems not read", "collector", c.name, "vmid", j.vmid, "err", err)
+						}
+					}
 				} else {
 					c.log.Debug("proxmox: guest agent not answering", "collector", c.name, "vmid", j.vmid, "err", err)
+					var se *httpx.StatusError
+					if healthDue && errors.As(err, &se) && se.Code == http.StatusInternalServerError {
+						files[AgentFSFile(j.node, j.vmid)] = []byte(agentSilent)
+					}
 				}
 			}
 			mu.Lock()
@@ -351,6 +363,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		return nil, err
 	}
 	var healthNodes []string
+	stores := map[string]map[string]wireStorage{} // node → its storages, when its health was read
 	for _, n := range nodes.Data {
 		key := nodeKey(n.Node)
 		dev := model.Device{
@@ -384,6 +397,14 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		if read {
 			snap.HealthRead = append(snap.HealthRead, key)
 			healthNodes = append(healthNodes, n.Node)
+			var st Storage
+			if err := decode(raw, StorageFile(n.Node), &st); err != nil {
+				return nil, err
+			}
+			stores[n.Node] = map[string]wireStorage{}
+			for _, s := range st.Data {
+				stores[n.Node][s.Storage] = s
+			}
 		}
 	}
 
@@ -423,6 +444,11 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 				scheme, port, _ := strings.Cut(h, ":")
 				n, _ := strconv.Atoi(port)
 				snap.Services = append(snap.Services, model.Service{DeviceKey: g.Key, Port: n, Protocol: scheme, Source: Kind})
+			}
+			if st, ok := stores[r.Node]; ok {
+				if err := parseGuestDisks(snap, g.Key, r, cfg.Data, raw, st); err != nil {
+					return nil, err
+				}
 			}
 		}
 		if err := parseGuestIPs(snap, g.Key, raw, r.Node, r.Type, r.VMID); err != nil {
@@ -578,7 +604,11 @@ func agentEnabled(cfgJSON []byte) bool {
 	if json.Unmarshal(cfgJSON, &cfg) != nil {
 		return false
 	}
-	for _, part := range strings.Split(cfg.Data.Agent, ",") {
+	return agentOn(cfg.Data.Agent)
+}
+
+func agentOn(option string) bool {
+	for _, part := range strings.Split(option, ",") {
 		k, v, ok := strings.Cut(part, "=")
 		if (!ok && k == "1") || (k == "enabled" && v == "1") {
 			return true

@@ -260,9 +260,11 @@ const (
 	HealthDisk    HealthKind = "disk"
 	HealthPool    HealthKind = "pool"    // ZFS pool (TrueNAS, Proxmox)
 	HealthStorage HealthKind = "storage" // a Proxmox storage (dir, NFS, LVM-thin, zfspool…)
-	HealthBackup  HealthKind = "backup"  // a backup job's results
-	HealthCert    HealthKind = "cert"    // a TLS certificate a proxy serves for a domain (M11)
-	HealthGateway HealthKind = "gateway" // a router's WAN gateway: up, down, losing packets (M13)
+	// HealthFilesystem is a guest's own disk, seen from inside (decision 0091): Name is where it is mounted.
+	HealthFilesystem HealthKind = "filesystem"
+	HealthBackup     HealthKind = "backup"  // a backup job's results
+	HealthCert       HealthKind = "cert"    // a TLS certificate a proxy serves for a domain (M11)
+	HealthGateway    HealthKind = "gateway" // a router's WAN gateway: up, down, losing packets (M13)
 	// HealthVPN is a router's VPN tunnel (decision 0040): degraded when it's down, or (from its traffic
 	// counters, in diff) up with nothing coming back.
 	HealthVPN HealthKind = "vpn"

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "QBittorrent",
+    "implementation": "QBittorrent",
+    "enable": true,
+    "fields": [
+      {
+        "name": "host",
+        "value": "10.0.1.9"
+      },
+      {
+        "name": "port",
+        "value": 8080
+      }
+    ]
+  },
+  {
+    "name": "Sabnzbd",
+    "implementation": "Sabnzbd",
+    "enable": true,
+    "fields": [
+      {
+        "name": "host",
+        "value": "10.0.1.10"
+      },
+      {
+        "name": "port",
+        "value": 8080
+      }
+    ]
+  }
+]

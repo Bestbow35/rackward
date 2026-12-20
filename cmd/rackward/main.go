@@ -369,6 +369,9 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	mediaLoop.Publish = sched.Publish
 	mediaLoop.Done = func(m *store.MediaState) { broker.PublishMedia(m); alerts.ChecksDone() }
 	catalog.Changed = mediaLoop.Trigger
+	if cfg.Services.ChecksOn() {
+		catalog.Rediscover = checkLoop.Rediscover
+	}
 	mediaDone := make(chan struct{})
 	// Home's widgets (M32, decision 0065): read at their own pace, values
 	// kept in memory and sent to open pages.

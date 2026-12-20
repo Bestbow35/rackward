@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, showcaseSVG, type ShareLink, type ShowcaseReport, type ShowSpec } from "./api";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
+import { navigate } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
 
@@ -75,7 +76,8 @@ function itemName(it: string, rep: ShowcaseReport | null): string {
 export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut: () => void }) {
   const [rep, setRep] = useState<ShowcaseReport | null>(null);
   const [err, setErr] = useState("");
-  const [item, setItem] = useState(what || "map");
+  const item = what || "map";
+  const setItem = (x: string) => navigate({ page: "showcase", what: x });
   const [opts, setOpts] = useState<Opts>(loadOpts);
   const [scrub, setScrub] = useState(true);
   const [svg, setSvg] = useState("");
@@ -97,9 +99,6 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
       .catch((x: unknown) => fail(x, "Could not load the showcase.", setErr));
   }, [fail]);
   useEffect(reload, [reload]);
-  useEffect(() => {
-    if (what) setItem(what);
-  }, [what]);
 
   const set = (o: Partial<Opts>) =>
     setOpts((prev) => {

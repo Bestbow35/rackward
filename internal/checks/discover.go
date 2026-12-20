@@ -38,7 +38,7 @@ var DefaultPorts = []Port{
 	{2342, "", false}, {3000, "", false}, {3001, "", false}, {3100, "", false}, {3306, "MySQL", true},
 	{3389, "RDP", true}, {4533, "", false}, {5000, "", false}, {5001, "", false}, {5006, "", false},
 	{5055, "", false}, {5201, "iperf3", true}, {5432, "PostgreSQL", true}, {5601, "", false},
-	{5678, "", false}, {5900, "VNC", true}, {6379, "Redis", true}, {6767, "", false}, {7575, "", false},
+	{5678, "", false}, {5900, "VNC", true}, {6379, "Redis", true}, {6767, "", false}, {7575, "", false}, {7777, "", false},
 	{7878, "", false}, {8000, "", false}, {8006, "", false}, {8007, "", false}, {8080, "", false},
 	{8081, "", false}, {8083, "", false}, {8086, "", false}, {8088, "", false}, {8090, "", false},
 	{8096, "", false}, {8112, "", false}, {8123, "", false}, {8181, "", false}, {8191, "", false},

@@ -47,6 +47,9 @@ type wireResource struct {
 	VMID     int    `json:"vmid"`
 	Status   string `json:"status,omitempty"`
 	Template int    `json:"template,omitempty"`
+	// Disk and MaxDisk: a container's root disk, used and size. A VM's used is 0: Proxmox can't see inside it.
+	Disk    int64 `json:"disk,omitempty"`
+	MaxDisk int64 `json:"maxdisk,omitempty"`
 }
 
 // Network is /nodes/<node>/network.
@@ -76,8 +79,9 @@ type guestConfig struct {
 	Name     string `scrub:"name"`
 	Hostname string `scrub:"host"`
 	Template int
-	Agent    string            // qemu: "1" / "enabled=1,fstrim_cloned_disks=1"
-	Nets     map[string]string // net0 → "virtio=…,bridge=vmbr0"
+	Agent    string                 // qemu: "1" / "enabled=1,fstrim_cloned_disks=1"
+	Nets     map[string]string      // net0 → "virtio=…,bridge=vmbr0"
+	Volumes  map[string]guestVolume // rootfs, scsi0… → its storage and size
 	// Hints are "<scheme>:<port>" pairs from URLs in the notes (description).
 	// Only these are kept: the notes are free text (HTML, links, names). On
 	// re-encoding (fixtures) they're written back as "<scheme>://guest:<port>".
@@ -121,7 +125,7 @@ func (g *guestConfig) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return err
 	}
-	g.Nets = map[string]string{}
+	g.Nets, g.Volumes = map[string]string{}, map[string]guestVolume{}
 	for k, v := range m {
 		switch {
 		case k == "name":
@@ -147,6 +151,13 @@ func (g *guestConfig) UnmarshalJSON(b []byte) error {
 			var s string
 			if json.Unmarshal(v, &s) == nil {
 				g.Nets[k] = s
+			}
+		case volumeKey.MatchString(k):
+			var s string
+			if json.Unmarshal(v, &s) == nil {
+				if vol, ok := parseVolume(s); ok {
+					g.Volumes[k] = vol
+				}
 			}
 		}
 	}
@@ -182,6 +193,13 @@ func (g guestConfig) MarshalJSON() ([]byte, error) {
 	sort.Strings(keys)
 	for _, k := range keys {
 		m[k] = g.Nets[k]
+	}
+	for k, v := range g.Volumes {
+		s := v.Store + ":volume"
+		if v.Size != "" {
+			s += ",size=" + v.Size
+		}
+		m[k] = s
 	}
 	return json.Marshal(m)
 }
@@ -273,6 +291,8 @@ func WireType(file string) any {
 		return &LXCInterfaces{}
 	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/agent-interfaces.json"):
 		return &AgentInterfaces{}
+	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/fsinfo.json"):
+		return &AgentFS{}
 	}
 	return nil
 }
@@ -428,7 +448,9 @@ func (v wireVdev) MarshalJSON() ([]byte, error) {
 }
 
 // Storage is /nodes/<node>/storage.
-type Storage = envelope[[]struct {
+type Storage = envelope[[]wireStorage]
+
+type wireStorage struct {
 	Storage string `json:"storage"`
 	Type    string `json:"type"`
 	Content string `json:"content,omitempty"`
@@ -438,7 +460,7 @@ type Storage = envelope[[]struct {
 	Total   int64  `json:"total"`
 	Used    int64  `json:"used"`
 	Avail   int64  `json:"avail"`
-}]
+}
 
 // NodeTime is /nodes/<node>/time.
 type NodeTime = envelope[struct {

@@ -62,7 +62,7 @@ export interface BMC {
 // --- health (M7; internal/api/health.go) ---
 
 export type HealthStatus = "unknown" | "ok" | "warning" | "degraded";
-export type HealthKind = "disk" | "pool" | "storage" | "backup" | "cert" | "gateway" | "vpn" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
+export type HealthKind = "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
 
 export interface HealthBadge {
   status: HealthStatus;
@@ -752,7 +752,7 @@ export interface MediaLibraryDTO {
     scan?: MediaScanDTO;
   }[];
   sections: { app: string; id: string; title: string; type: "movie" | "show"; compared: boolean; totals: MediaTotals }[];
-  downloads: { app: string; torrents: MediaTorrentsDTO }[];
+  downloads: { app: string; kind: string; torrents: MediaTorrentsDTO }[];
   comparisons: MediaComparisonDTO[];
   areas: MediaAreaDTO[];
   storage: Partial<Record<MediaCategory, MediaStorageDTO>>;
@@ -3137,7 +3137,7 @@ export const api = {
   saveMediaSettings: (s: MediaSettingsDTO) => call<void>("PUT", "/api/media/library/settings", s),
   readMediaLibrary: () => call<void>("POST", "/api/media/library/read"),
   mediaApps: () => call<{ apps: MediaAppInfo[]; kinds: string[] }>("GET", "/api/media/apps"),
-  mediaSuggestions: () => call<{ suggestions: MediaSuggestion[] }>("GET", "/api/media/suggestions"),
+  mediaSuggestions: (again = false) => call<{ suggestions: MediaSuggestion[] }>("GET", `/api/media/suggestions${again ? "?again=1" : ""}`),
   addMediaApp: (a: MediaAppInput) => call<{ added: string }>("POST", "/api/media/apps", a),
   editMediaApp: (name: string, a: MediaAppInput) =>
     call<{ saved: string }>("PUT", `/api/media/apps/${encodeURIComponent(name)}`, a),

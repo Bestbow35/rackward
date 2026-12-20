@@ -134,6 +134,8 @@ func Label(h *model.Health) string {
 		return n
 	case model.HealthSensor, model.HealthPSU:
 		return h.Name
+	case model.HealthFilesystem:
+		return "disk space on " + h.Name
 	case model.HealthVPN:
 		return "VPN tunnel " + h.Name
 	}

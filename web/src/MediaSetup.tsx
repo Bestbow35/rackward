@@ -50,6 +50,18 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     ],
   },
   {
+    kind: "sabnzbd",
+    label: "SABnzbd",
+    key: "Config → General → API Key (not the NZB Key)",
+    port: "8080",
+    steps: [
+      "Open SABnzbd → Config (wrench) → General.",
+      "Copy the API Key. The NZB Key below it can only add downloads, so it doesn't work here.",
+      "Use the port you open it with: 8080, or 7777 from the Proxmox community script. If only its own machine can open it, set SABnzbd Host to 0.0.0.0 on the same page and restart it.",
+      "Rackward reads the queue, what is being unpacked, the last downloads and whether your news servers work. It never pauses, adds or removes one.",
+    ],
+  },
+  {
     kind: "flaresolverr",
     label: "FlareSolverr / Byparr",
     key: "No key needed.",
@@ -173,10 +185,10 @@ export function MediaSetup({ demo, prefill, onChanged }: {
       .then((r) => (setApps(r.apps), setErr("")))
       .catch((e) => setErr(errText(e)));
   }, []);
-  const look = useCallback(() => {
+  const look = useCallback((again = false) => {
     setLooking(true);
     api
-      .mediaSuggestions()
+      .mediaSuggestions(again)
       .then((r) => setSug(r.suggestions))
       .catch((e) => setErr(errText(e)))
       .finally(() => setLooking(false));
@@ -210,7 +222,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
           <Icon name="sources" />
           <div>
             <p>
-              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, Plex,
+              <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, qBittorrent, SABnzbd, Plex,
               Emby, Jellyfin and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
               your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid or Synology).
             </p>
@@ -274,15 +286,16 @@ export function MediaSetup({ demo, prefill, onChanged }: {
 
       <h4>
         Found on your network{" "}
-        <button className="linklike small" onClick={look} disabled={looking}>
+        <button className="linklike small" onClick={() => look(true)} disabled={looking}>
           {looking ? "looking…" : "look again"}
         </button>
       </h4>
       {sug === null && looking && <p className="muted small">Checking the services Rackward discovered…</p>}
       {sug && sug.length === 0 && (
         <p className="muted small">
-          Nothing new. Rackward looks at the web services it discovered on your guests; an app it can't reach or doesn't
-          recognise can still be added by hand.
+          Nothing new. Rackward looks at the web services it discovered on your guests. Just installed it? <em>Look again</em>{" "}
+          scans them now. An app that only answers on its own machine can't be found: let it listen on the network
+          (SABnzbd: Config → General → SABnzbd Host <code>0.0.0.0</code>).
         </p>
       )}
       {sug && new Set(sug.map((s) => s.kind)).size < sug.length && (

@@ -28,7 +28,7 @@ import { DeviceNotesCard } from "./DeviceNotesCard";
 import { DeviceAssetCard } from "./DeviceAssetCard";
 import { formatSpeed } from "./edges";
 import { FaceplateEditor } from "./FaceplateEditor";
-import { href, navigate } from "./route";
+import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
@@ -321,7 +321,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const stream = useStream({ onEvents: reload, onCycle: reload, onChecks, onError: () => undefined });
 
   const byName = useMemo(() => new Map((p?.ports ?? []).map((x) => [x.name, x])), [p]);
-  const select = (name: string | null) => navigate({ page: "device", id, port: name ?? undefined }, true);
+  const select = (name: string | null) => (name ? navigate({ page: "device", id, port: name }) : closeTo({ page: "device", id }));
 
   if (err) {
     return (

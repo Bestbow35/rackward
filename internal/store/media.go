@@ -49,7 +49,7 @@ type MediaApp struct {
 	AliasServices []int64
 	Issues        []MediaIssue
 	Stats         []MediaStat
-	// Torrents: qBittorrent's torrents by state (nil for other apps).
+	// Torrents: a download client's torrents (SABnzbd: its queue) by state, nil for other apps.
 	Torrents *MediaTorrents
 	// Folders: where it keeps things, as last read.
 	Folders *MediaFolders

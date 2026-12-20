@@ -16,6 +16,9 @@ type HealthItem struct {
 	ReadAt       time.Time `json:"read_at"` // last fresh read
 }
 
+// unseenKeep: how long a VM's disks stay as last read when its guest agent stops answering (decision 0091).
+const unseenKeep = 24 * time.Hour
+
 // HealthSubject is the event subject of a health item.
 func HealthSubject(deviceID string, h *model.Health) string {
 	return "health:" + deviceID + "/" + h.Key()
@@ -28,6 +31,8 @@ func HealthSubject(deviceID string, h *model.Health) string {
 //     schedule.health, and a failed collector reads nothing);
 //   - status changes are events: → degraded = health_degraded, ok/unknown →
 //     warning = health_warning, degraded/warning → better = health_ok.
+//     a guest that can't be seen into for a while (it restarts) keeps what was
+//     last read inside it for unseenKeep, so the same warning isn't sent twice;
 //     A new item that's already warning/degraded raises its event too;
 //     unknown never does. Backup items raise none: backup_failed and
 //     backup_missing cover them (M18).
@@ -44,10 +49,20 @@ func (d *differ) health(next *State) {
 		p := &d.prev.Health[i]
 		prev[p.DeviceID+"|"+p.Key()] = p
 	}
+	seenInside := map[string]bool{} // device + source whose filesystems were read not long ago
+	for _, p := range d.prev.Health {
+		if p.Kind == model.HealthFilesystem && p.Status != model.HealthUnknown && d.o.Now.Sub(p.ReadAt) < unseenKeep {
+			seenInside[p.DeviceID+"|"+p.Source] = true
+		}
+	}
 	seen := map[string]bool{}
 	for _, h := range d.res.Health {
 		id, ok := d.mapping[h.DeviceID]
 		if !ok || !fresh[id+"|"+h.Source] || d.next[id] == nil {
+			continue
+		}
+		if at := id + "|" + h.Source; h.Kind == model.HealthFilesystem && h.Status == model.HealthUnknown && seenInside[at] {
+			delete(fresh, at)
 			continue
 		}
 		h.DeviceID = id

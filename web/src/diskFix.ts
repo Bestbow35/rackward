@@ -1,0 +1,117 @@
+// What to do about a guest's disk that is filling up (decision 0091): the commands for that very guest, worked out
+// from what Proxmox said about it. Rackward only shows them; it never runs them.
+import type { HealthDTO } from "./api";
+
+export interface FixStep {
+  title: string;
+  text: string;
+  code?: string;
+  /** Something that could go wrong if it is overlooked. */
+  warn?: string;
+}
+
+const GiB = 1024 ** 3;
+const gib = (n: number) => `${n >= 10 * GiB ? Math.round(n / GiB) : (n / GiB).toFixed(1)} GiB`;
+
+/** How much to add, in whole GiB, so that it is about 70% full afterwards. */
+export function growBy(used: number, total: number): number {
+  return Math.max(2, Math.ceil((used / 0.7 - total) / GiB));
+}
+
+/** "/dev/sda1" → disk and partition number; undefined for LVM and whole disks. */
+export function partition(dev: string): { disk: string; part: string } | undefined {
+  const m = /^(\/dev\/(?:nvme\d+n\d+|mmcblk\d+))p(\d+)$/.exec(dev) ?? /^(\/dev\/(?:sd|vd|xvd|hd)[a-z]+)(\d+)$/.exec(dev);
+  return m ? { disk: m[1]!, part: m[2]! } : undefined;
+}
+
+const str = (x: unknown) => (typeof x === "string" ? x : "");
+const num = (x: unknown) => (typeof x === "number" ? x : 0);
+
+function room(d: Record<string, unknown>, add: number): Pick<FixStep, "text" | "warn"> {
+  const store = str(d.store);
+  if (!store) return { text: "First make sure the Proxmox storage it is on has room." };
+  if (d.store_avail === undefined) return { text: `It is on the storage ${store}. Make sure that has room first.` };
+  const free = num(d.store_avail);
+  return free > add * GiB * 1.2
+    ? { text: `It is on the storage ${store}, which has ${gib(free)} free: enough.` }
+    : { text: `It is on the storage ${store}.`, warn: `${store} has only ${gib(free)} free. Make room there first, or move this disk to another storage.` };
+}
+
+/** The steps, [] when there is nothing to fix. */
+export function diskFix(h: HealthDTO): FixStep[] {
+  if (h.kind !== "filesystem") return [];
+  const d = h.detail ?? {};
+  const id = num(d.vmid);
+  const node = str(d.node) || "the Proxmox host";
+  if (!id) return [];
+  if (d.agent === "silent")
+    return [
+      { title: "Install and start the agent inside the VM", text: "It is switched on in Proxmox, but nothing answers inside. On Debian or Ubuntu:", code: "sudo apt install qemu-guest-agent\nsudo systemctl start qemu-guest-agent" },
+      { title: "If it is installed already", text: "Shut the VM down and start it again from Proxmox: the agent's connection is only added at a full start." },
+    ];
+  if (d.agent === "off")
+    return [
+      { title: "Install the agent inside the VM", text: "On Debian or Ubuntu (other systems name the package the same; Windows has it on the virtio-win CD):", code: "sudo apt install qemu-guest-agent" },
+      { title: "Switch it on in Proxmox", text: `In the shell of ${node}. Then shut the VM down and start it again: a restart from inside isn't enough.`, code: `qm set ${id} --agent enabled=1` },
+    ];
+  if (h.status !== "warning" && h.status !== "degraded") return [];
+  const add = growBy(num(d.used), num(d.total));
+  const volume = str(d.volume);
+  const { text, warn } = room(d, add);
+  const noShrink = "Growing is safe while it runs. Making a disk smaller again is not, so add what you need and no more.";
+
+  if (d.guest === "lxc") {
+    const steps: FixStep[] = [
+      { title: "See what takes the room", text: `In the shell of ${node}. The biggest folders are listed last:`, code: `pct exec ${id} -- sh -c 'du -xk / 2>/dev/null | sort -n | tail -20'` },
+      {
+        title: "Clear what can go",
+        text: "On Debian and Ubuntu containers: downloaded packages, and system logs beyond 100 MB.",
+        code: `pct exec ${id} -- apt-get clean\npct exec ${id} -- journalctl --vacuum-size=100M`,
+        warn: "The second line deletes older system logs for good.",
+      },
+    ];
+    if (volume)
+      steps.push({ title: "Or make the disk bigger", text: `${text} This adds ${add} GiB, which the container can use right away. ${noShrink}`, code: `pct resize ${id} ${volume} +${add}G`, warn });
+    else steps.push({ title: "Or make the disk bigger", text: "Its disk isn't a volume Proxmox can resize: make room where it is stored." });
+    return steps;
+  }
+
+  const windows = /^[A-Z]:/i.test(h.name);
+  const steps: FixStep[] = [
+    windows
+      ? { title: "See what can go", text: "In Windows: Settings → System → Storage → Cleanup recommendations." }
+      : { title: "See what takes the room", text: "Inside the VM. The biggest folders are listed last:", code: `sudo du -xk ${quote(h.name)} 2>/dev/null | sort -n | tail -20` },
+    {
+      title: "Or make the virtual disk bigger",
+      text: `${text} In the shell of ${node}; this adds ${add} GiB. ${noShrink}${volume ? "" : " This VM has several disks: look up the right one under Hardware and put its name (such as scsi0) in the command."}`,
+      code: `qm resize ${id} ${volume || "<disk>"} +${add}G`,
+      warn,
+    },
+  ];
+  steps.push(windows ? { title: "Let Windows use it", text: "In Disk Management, right-click the volume → Extend Volume. If that is greyed out, a recovery partition is in the way." } : inside(h.name, str(d.fs), str(d.dev), str(d.fs_name)));
+  return steps;
+}
+
+const quote = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
+
+/** Inside a Linux VM: the partition, then the filesystem. Skipping this is why a bigger disk "does nothing". */
+function inside(mount: string, fs: string, dev: string, name: string): FixStep {
+  const title = "Let the VM use it";
+  const p = partition(dev);
+  const lvm = /^dm-/.test(name) || /^\/dev\/(dm-|mapper\/)/.test(dev);
+  if (p && !lvm && (/^ext[234]$/.test(fs) || fs === "xfs"))
+    return {
+      title,
+      text: "Inside the VM: the partition, then the filesystem. The disk is bigger at once, but the space isn't used until then. growpart is in the package cloud-guest-utils.",
+      code: `sudo growpart ${p.disk} ${p.part}\n${fs === "xfs" ? `sudo xfs_growfs ${quote(mount)}` : `sudo resize2fs ${dev}`}`,
+      warn: "It works only when this is the last partition on the disk. Check with lsblk first, and take a backup or snapshot.",
+    };
+  return {
+    title,
+    text: lvm
+      ? "Inside the VM. It uses LVM, so there are three steps: the partition (growpart), the physical volume (pvresize), then the logical volume with its filesystem (lvextend -r). See how it is laid out first:"
+      : "Inside the VM the partition and the filesystem have to grow too; how depends on the layout. See it first:",
+    code: "lsblk -f",
+    warn: "Take a backup or snapshot before changing partitions.",
+  };
+}

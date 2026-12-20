@@ -44,6 +44,7 @@ func init() {
 		Slug: "sabnzbd", Name: "SABnzbd", Apps: []string{"sabnzbd"}, Upstream: up("sabnzbd"),
 		Auth:      Auth{Kind: AuthQuery, Name: "apikey"},
 		Inputs:    []Input{keyInput("API key", "Config → General → Security → API Key.")},
+		Borrow:    []Borrow{{From: "media", Kind: "sabnzbd", Inputs: map[string]string{"key": "api_key"}}},
 		Endpoints: []Endpoint{{Name: "queue", Path: "/api?output=json&mode=queue"}},
 		Fields: []Field{
 			{Key: "rate", Label: "Rate", Format: FBitRate, Default: true, From: from,

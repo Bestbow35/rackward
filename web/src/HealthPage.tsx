@@ -5,13 +5,14 @@
 // every cycle (health is re-read every schedule.health).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
+import { DiskFix } from "./DiskFix";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
 const statusWord: Record<HealthStatus, string> = { ok: "ok", warning: "needs a look", degraded: "degraded", unknown: "unknown" };
-const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply" };
+const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply" };
 
 export function HealthDot({ s }: { s: HealthStatus }) {
   const cls = s === "ok" ? "up" : s === "degraded" ? "down" : s === "warning" ? "warn" : "gone";
@@ -60,6 +61,7 @@ function facts(h: HealthDTO): string[] {
     if (h.last_success) out.push(`last good ${timeAgo(h.last_success)}`);
   }
   if (h.kind === "storage" && typeof d.type === "string") out.push(d.type);
+  if (h.kind === "filesystem" && bytes(d.avail)) out.push(`${bytes(d.avail)} free`);
   if (h.kind === "gateway") {
     if (typeof d.address === "string") out.push(`via ${d.address}`);
     if (typeof d.interface === "string") out.push(`on ${d.interface}`);
@@ -133,8 +135,9 @@ export function HealthTable({ items, showDevice = false }: { items: HealthDTO[];
               <span className="muted small">{kindWord[h.kind] ?? h.kind}</span> <strong className="mono">{h.name}</strong>
             </td>
             <td className="small">
-              {h.reasons.length > 0 && <div className={h.status === "degraded" ? "bad" : "warn-text"}>{h.summary}</div>}
+              {h.reasons.length > 0 && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{h.summary}</div>}
               <div className="muted">{facts(h).join(" · ")}</div>
+              <DiskFix h={h} />
             </td>
             <td className="num">
               <UsedBar pct={h.used_pct} status={h.status} reasons={h.reasons} />

@@ -14,26 +14,24 @@ import { MediaLibrary } from "./MediaLibrary";
 import { MediaRequests } from "./MediaRequests";
 import { MediaSetup } from "./MediaSetup";
 import { PageBar, PageHeader } from "./Shell";
-import { navigate } from "./route";
+import { closeTo, navigate, useViewState } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
-export function MediaPage({ open, add, url, demo, onLoggedOut }: {
+export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
   open?: string;
   /** Open setup with this app's form, at url (from a Home card; decision 0079). */
   add?: string;
   url?: string;
+  /** "Set up apps" is open. */
+  setup: boolean;
   demo: boolean;
   onLoggedOut: () => void;
 }) {
   const [m, setM] = useState<MediaDTO | null>(null);
   const [err, setErr] = useState("");
-  const [setup, setSetup] = useState(!!add);
   const [lib, setLib] = useState<MediaLibraryDTO | null>(null);
   const [tiles, setTiles] = useState<HomeTile[]>([]);
-  useEffect(() => {
-    if (add) setSetup(true);
-  }, [add]);
   const library = open === "library";
   const [tick, setTick] = useState(0); // the library view reads again
   const load = useCallback(() => {
@@ -85,7 +83,7 @@ export function MediaPage({ open, add, url, demo, onLoggedOut }: {
             )
           }
         >
-          <button onClick={() => setSetup((x) => !x)} aria-expanded={setup}>
+          <button onClick={() => (setup ? closeTo({ page: "media", id: open }) : navigate({ page: "media", id: open, setup: true }))} aria-expanded={setup}>
             {setup ? "Close setup" : "Set up apps"}
           </button>
         </PageHeader>
@@ -94,16 +92,16 @@ export function MediaPage({ open, add, url, demo, onLoggedOut }: {
         {!m && !err && <p className="muted">Loading…</p>}
         {apps.length > 0 && (
           <span className="seg ml-views" role="group" aria-label="Which view">
-            <button aria-pressed={!library} onClick={() => navigate({ page: "media" }, true)}>
+            <button aria-pressed={!library} onClick={() => navigate({ page: "media", setup })}>
               Requests
             </button>
-            <button aria-pressed={library} onClick={() => navigate({ page: "media", id: "library" }, true)}>
+            <button aria-pressed={library} onClick={() => navigate({ page: "media", id: "library", setup })}>
               Library &amp; storage
             </button>
           </span>
         )}
         {library && apps.length > 0 && <MediaLibrary tick={tick} onChanged={load} onLoggedOut={onLoggedOut} />}
-        {!library && apps.length > 0 && m && <Flow m={m} lib={lib} tiles={tiles} open={open} onSetup={() => setSetup(true)} />}
+        {!library && apps.length > 0 && m && <Flow m={m} lib={lib} tiles={tiles} open={open} />}
       </main>
     </div>
   );
@@ -113,11 +111,11 @@ const motionOK = () => !window.matchMedia?.("(prefers-reduced-motion: reduce)").
 const scrollTo = (el: Element | null, block: ScrollLogicalPosition = "start") => el?.scrollIntoView({ block, behavior: motionOK() ? "smooth" : "auto" });
 
 /** The tiles, the diagram, a clicked app's details and the requests. The open request is in the URL. */
-function Flow({ m, lib, tiles, open, onSetup }: { m: MediaDTO; lib: MediaLibraryDTO | null; tiles: HomeTile[]; open?: string; onSetup: () => void }) {
+function Flow({ m, lib, tiles, open }: { m: MediaDTO; lib: MediaLibraryDTO | null; tiles: HomeTile[]; open?: string }) {
   const view = useMemo(() => buildFlow(m, lib, Date.now()), [m, lib]);
   const icons = useMemo(() => appIcons(m.apps, tiles), [m, tiles]);
   const links = useMemo(() => appLinks(m.apps, tiles), [m, tiles]);
-  const [card, setCard] = useState<NodeId | null>(null);
+  const [card, setCard, closeCard] = useViewState<NodeId | null>("card", null);
   const [paused, setPaused] = useState(false);
   const [show, setShow] = useState<Show>("open");
   const [node, setNode] = useState<NodeId | undefined>();
@@ -127,7 +125,7 @@ function Flow({ m, lib, tiles, open, onSetup }: { m: MediaDTO; lib: MediaLibrary
 
   const traced = open ? m.requests.find((r) => r.key === open) : undefined;
   const row = useCallback((key: string) => document.getElementById(`mr-${key}`), []);
-  const select = (key: string | undefined) => navigate(key ? { page: "media", id: key } : { page: "media" }, true);
+  const select = (key: string | undefined) => (key ? navigate({ page: "media", id: key }) : closeTo({ page: "media" }));
   // A link to a request shows it, whatever the filter; one opened from elsewhere is scrolled to.
   const arrived = useRef(false);
   useEffect(() => {
@@ -153,15 +151,12 @@ function Flow({ m, lib, tiles, open, onSetup }: { m: MediaDTO; lib: MediaLibrary
   const pickNode = (id: NodeId) => {
     const n = view.nodes[id];
     if (id === "dl" && n.badge) toList("open", "dl"); // what waits there
-    else if (!KIND[id]) navigate({ page: "media", id: "library" }, true); // a folder: the storage view
-    else if (n.missing) {
-      navigate({ page: "media", add: KIND[id], url: "" }, true);
-      onSetup();
-    } else if (card === id) setCard(null);
+    else if (!KIND[id]) navigate({ page: "media", id: "library" }); // a folder: the storage view
+    else if (card === id) closeCard();
     else toCard(id);
   };
   const shownApps = card ? view.nodes[card].apps : [];
-  const here = card ? m.requests.filter((r) => inFlight(r) && at(r) === card).length : 0;
+  const here = card ? m.requests.filter((r) => inFlight(r) && at(r, view.layout.on) === card).length : 0;
   return (
     <>
       <MediaTiles tiles={view.tiles} show={node ? "" : show} onPick={pickTile} />
@@ -189,7 +184,7 @@ function Flow({ m, lib, tiles, open, onSetup }: { m: MediaDTO; lib: MediaLibrary
             link={links[a.name]?.() ?? a.url}
             here={kindsAt(card!).includes(a.kind) ? here : 0}
             onShow={() => toList("open", card!)}
-            onClose={i === 0 ? () => setCard(null) : undefined}
+            onClose={i === 0 ? closeCard : undefined}
           />
         ))}
       </div>
@@ -197,6 +192,7 @@ function Flow({ m, lib, tiles, open, onSetup }: { m: MediaDTO; lib: MediaLibrary
         <MediaRequests
           reqs={m.requests}
           apps={m.apps}
+          on={view.layout.on}
           links={links}
           show={show}
           node={node}

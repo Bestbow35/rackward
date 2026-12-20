@@ -30,13 +30,16 @@ func TestParseHealth(t *testing.T) {
 		t.Fatal(err)
 	}
 	node := snap.Devices[0].Key
-	if len(snap.HealthRead) != 1 || snap.HealthRead[0] != node {
+	if len(snap.HealthRead) != 3 || snap.HealthRead[0] != node {
 		t.Fatalf("health read = %v", snap.HealthRead)
 	}
 	hs := healthByKey(snap)
 	count := map[model.HealthKind]int{}
 	for _, h := range snap.Health {
 		count[h.Kind]++
+		if h.Kind == model.HealthFilesystem { // two running VMs without the agent: TestGuestDisks
+			continue
+		}
 		if h.DeviceKey != node || h.Source != Kind {
 			t.Errorf("%s: device %q source %q", h.Key(), h.DeviceKey, h.Source)
 		}
@@ -191,7 +194,7 @@ func TestCollectHealthWhenDue(t *testing.T) {
 		t.Fatalf("not due: err %v, %d health items", err, len(snap.Health))
 	}
 	snap, err = c.Collect(collector.WithHealth(context.Background(), nil))
-	if err != nil || len(snap.Health) != 21 || len(snap.Warnings) != 0 || len(snap.Updates) != 1 {
+	if err != nil || len(snap.Health) != 23 || len(snap.Warnings) != 0 || len(snap.Updates) != 1 {
 		t.Fatalf("due: err %v, %d health items, warnings %v, updates %v", err, len(snap.Health), snap.Warnings, snap.Updates)
 	}
 

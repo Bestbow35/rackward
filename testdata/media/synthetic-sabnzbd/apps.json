@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-19T12:00:00Z",
+  "apps": [
+    {
+      "name": "radarr-01",
+      "kind": "radarr",
+      "url": "http://10.0.1.6:7878",
+      "key_id": "keyid:44d8ef495fea2dbf"
+    },
+    {
+      "name": "qbittorrent-01",
+      "kind": "qbittorrent",
+      "url": "http://10.0.1.9:8080"
+    },
+    {
+      "name": "sabnzbd-01",
+      "kind": "sabnzbd",
+      "url": "http://10.0.1.10:8080",
+      "key_id": "keyid:146e9fe77334fa2d"
+    }
+  ]
+}

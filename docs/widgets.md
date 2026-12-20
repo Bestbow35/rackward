@@ -146,7 +146,7 @@ the page itself and need no widget.
 | [This host's resources](#resources) |  | none (this host), info strip only | – | CPU ✓, Load, Memory ✓, Memory used, Memory free, Memory total, Disk 1 used ✓, …, Uptime, CPU temperature, Received, Sent |
 | [RomM](#romm) | romm | basic | – | Platforms ✓, Games ✓, Saves ✓, States ✓, Screenshots, Total size |
 | [ruTorrent](#rutorrent) | rutorrent | basic | – | Active ✓, Download ✓, Upload ✓, Leech, Seed, Downloading |
-| [SABnzbd](#sabnzbd) | sabnzbd | query | – | Rate ✓, Queue ✓, Time left ✓, Queue |
+| [SABnzbd](#sabnzbd) | sabnzbd | query | media sabnzbd | Rate ✓, Queue ✓, Time left ✓, Queue |
 | [Scrutiny](#scrutiny) | scrutiny |  | – | Passed ✓, Failed ✓, Unknown ✓ |
 | [Seerr / Jellyseerr](#seerr) | seerr, jellyseerr | header | media seerr | Pending ✓, Approved ✓, Completed ✓, Processing, Available, Issues |
 | [slskd](#slskd) | slskd | header | – | Network ✓, Update, Downloads ✓, Uploads ✓, Files ✓ |

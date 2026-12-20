@@ -16,7 +16,7 @@ import {
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
-import { href, navigate } from "./route";
+import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { RoutesCard } from "./DomainsPage";
@@ -127,7 +127,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
       (!onlyDown || s.check.status === "down") &&
       (q === "" || [s.device_name, s.name, s.check.target].some((x) => x?.toLowerCase().includes(q))),
   );
-  const toggle = (id: number) => navigate(open === id ? { page: "services" } : { page: "services", id }, true);
+  const toggle = (id: number) => (open === id ? closeTo({ page: "services" }) : navigate({ page: "services", id }));
 
   return (
     <div className="page">
@@ -371,7 +371,7 @@ function ServicePanel({
                   try {
                     await api.removeService(id);
                     onChanged?.();
-                    navigate({ page: "services" }, true);
+                    closeTo({ page: "services" });
                   } catch (e) {
                     setErr(e instanceof Error ? e.message : String(e));
                   }

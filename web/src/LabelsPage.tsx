@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, labelsPDF, type Label, type LabelOptions, type LabelRequest, type QRMode } from "./api";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
-import { href } from "./route";
+import { href, navigate } from "./route";
 
 type Kind = "devices" | "cables" | "ports";
 
@@ -87,7 +87,7 @@ function cablesOf(o: LabelOptions, ids: Set<string>): string[] {
 export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kind?: Kind; onLoggedOut: () => void }) {
   const [opt, setOpt] = useState<LabelOptions | null>(null);
   const [err, setErr] = useState("");
-  const [tab, setTab] = useState<Kind>(kind ?? "devices");
+  const tab = kind ?? "devices";
   const [devs, setDevs] = useState<Set<string>>(() => new Set(device && kind !== "ports" ? [device] : []));
   const [cables, setCables] = useState<Set<string>>(new Set());
   const [withCables, setWithCables] = useState(true); // ticking a device ticks its cables
@@ -262,7 +262,7 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
                     ["ports", "Ports", ports.size],
                   ] as const
                 ).map(([k, txt, n]) => (
-                  <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>
+                  <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => navigate({ page: "labels", device, kind: k })}>
                     {txt}
                     {n > 0 && <span className="lb-n">{n}</span>}
                   </button>

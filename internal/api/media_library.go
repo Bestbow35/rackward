@@ -48,9 +48,10 @@ type MediaSectionDTO struct {
 	Totals   media.Totals `json:"totals"`
 }
 
-// MediaDownloadsDTO is one download client's torrents.
+// MediaDownloadsDTO is one download client's torrents (SABnzbd: its queue).
 type MediaDownloadsDTO struct {
 	App      string              `json:"app"`
+	Kind     string              `json:"kind"`
 	Torrents store.MediaTorrents `json:"torrents"`
 }
 
@@ -275,7 +276,7 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, a := range st.Apps {
 		if a.Torrents != nil {
-			out.Downloads = append(out.Downloads, MediaDownloadsDTO{App: a.Name, Torrents: *a.Torrents})
+			out.Downloads = append(out.Downloads, MediaDownloadsDTO{App: a.Name, Kind: a.Kind, Torrents: *a.Torrents})
 		}
 		if set.LibraryOff || (a.Kind != "sonarr" && a.Kind != "radarr" && !media.IsPlayer(a.Kind)) {
 			continue

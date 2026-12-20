@@ -24,7 +24,7 @@ import { LinkTextarea, useLinkTargets } from "./NoteLinkPicker";
 import { makeResolver } from "./noteLinks";
 import { noteTemplates } from "./noteTemplates";
 import { PageBar, PageHeader } from "./Shell";
-import { href, navigate } from "./route";
+import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { revealOnPhone } from "./usePhone";
 
@@ -560,7 +560,7 @@ function NoteView({
     try {
       await api.removeNote(id);
       onChanged();
-      navigate({ page: "notes" }, true);
+      closeTo({ page: "notes" });
     } catch (e) {
       setErr(errText(e, "Could not delete it."));
     }

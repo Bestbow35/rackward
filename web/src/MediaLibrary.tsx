@@ -160,10 +160,10 @@ function CategoryCard({
       {cat === "downloads" ? (
         <>
           {d.downloads.length === 0 && (
-            <p className="muted small">No torrent counts yet. Add qBittorrent under Set up apps.</p>
+            <p className="muted small">No torrent counts yet. Add qBittorrent or SABnzbd under Set up apps.</p>
           )}
           {d.downloads.map((x) => (
-            <Torrents key={x.app} app={appName(x.app, "qbittorrent")} t={x.torrents} />
+            <Torrents key={x.app} app={appName(x.app, x.kind)} usenet={x.kind === "sabnzbd"} t={x.torrents} />
           ))}
         </>
       ) : d.settings.library_off ? (
@@ -376,15 +376,23 @@ const STATES: { key: keyof MediaTorrentsDTO; label: string; bad?: boolean; alway
   { key: "other", label: "other", help: "a state Rackward doesn't know" },
 ];
 
-function Torrents({ app, t }: { app: string; t: MediaTorrentsDTO }) {
+// SABnzbd has a queue, not torrents: nothing is shared, stalls or stays once it is done.
+const USENET: typeof STATES = [
+  { key: "downloading", label: "downloading", always: true, help: "data is coming in right now; SABnzbd takes one at a time" },
+  { key: "queued", label: "queued", always: true, help: "waiting its turn" },
+  { key: "checking", label: "unpacking", always: true, help: "checking, repairing or unpacking" },
+  { key: "stopped", label: "paused", help: "paused" },
+];
+
+function Torrents({ app, usenet, t }: { app: string; usenet: boolean; t: MediaTorrentsDTO }) {
   return (
     <div className="ml-torrents">
       <div className="ml-who">
         <strong>{app}</strong>
-        <small>{plural(t.total, "torrent")}</small>
+        <small>{plural(t.total, usenet ? "download" : "torrent")}</small>
       </div>
       <div className="ml-states">
-        {STATES.filter((s) => s.always || (t[s.key] as number) > 0).map((s) => (
+        {(usenet ? USENET : STATES).filter((s) => s.always || (t[s.key] as number) > 0).map((s) => (
           <div key={s.key} className={`mp-fig ${s.bad && (t[s.key] as number) > 0 ? "bad" : ""}`} title={s.help}>
             <span className="v">{(t[s.key] as number).toLocaleString()}</span>
             <span className="l">{s.label}</span>
@@ -392,8 +400,11 @@ function Torrents({ app, t }: { app: string; t: MediaTorrentsDTO }) {
         ))}
       </div>
       <p className="muted small">
-        {size(t.completed_size)} in completed torrents
-        {t.size - t.done > t.size / 1000 && ` · ${size(t.size - t.done)} still to download`}
+        {usenet
+          ? t.size > t.done
+            ? `${size(t.size - t.done)} still to download`
+            : "Nothing left to download"
+          : `${size(t.completed_size)} in completed torrents${t.size - t.done > t.size / 1000 ? ` · ${size(t.size - t.done)} still to download` : ""}`}
       </p>
     </div>
   );
@@ -616,7 +627,7 @@ function LibrarySettings({
       ) : (
         <>
           <p className="muted small">
-            Found automatically from the folders Radarr, Sonarr, the media server and qBittorrent use. Untick <em>automatic</em> to pick
+            Found automatically from the folders Radarr, Sonarr, the media server and the download client use. Untick <em>automatic</em> to pick
             yourself. A plain folder inside a dataset or share has no size of its own.
           </p>
           <div className="ml-pickers">

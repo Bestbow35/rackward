@@ -1,0 +1,29 @@
+{
+  "history": {
+    "slots": [
+      {
+        "nzo_id": "SABnzbd_nzo_cccc3333",
+        "status": "Extracting",
+        "completed": 1797681600
+      },
+      {
+        "nzo_id": "SABnzbd_nzo_dddd4444",
+        "status": "Completed",
+        "completed": 1797678000,
+        "storage": "/data/usenet/complete/movies/Night.Orchard.2020.1080p"
+      },
+      {
+        "nzo_id": "SABnzbd_nzo_eeee5555",
+        "status": "Failed",
+        "completed": 1797674400,
+        "fail_message": "Aborted, cannot be completed"
+      },
+      {
+        "nzo_id": "SABnzbd_nzo_gggg7777",
+        "status": "Failed",
+        "completed": 1797422400,
+        "fail_message": "Aborted, cannot be completed"
+      }
+    ]
+  }
+}

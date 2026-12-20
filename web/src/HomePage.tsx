@@ -48,7 +48,7 @@ import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
 import { inkOn, useReportBackdrop } from "./backdrop";
 import { fmtPct } from "./ServicesPage";
-import { href } from "./route";
+import { href, useViewState } from "./route";
 import { useStream } from "./useStream";
 
 type GroupBy = "category" | "device";
@@ -479,7 +479,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [showHidden, setShowHidden] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [yamlOpen, setYamlOpen] = useState(false);
-  const [tab, setTab] = useState(() => load("rackward.home.tab") ?? "");
+  const [tab, setTab] = useViewState("tab", () => load("rackward.home.tab") ?? "");
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const [newGroup, setNewGroup] = useState<string | null>(null);

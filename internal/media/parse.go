@@ -89,6 +89,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parseProwlarr(st, files)
 		case "qbittorrent":
 			err = s.parseQbit(st, files)
+		case "sabnzbd":
+			err = s.parseSab(st, files)
 		case "flaresolverr":
 			err = decode(files, "status.json", &flareStatus{}, func(v *flareStatus) {
 				if v.Version != "unknown" {
@@ -307,7 +309,7 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 			}
 			q := QueueItem{ItemID: id, DownloadID: strings.ToLower(x.DownloadID),
 				Status: x.Status, State: x.TrackedDownloadState, TrackState: x.TrackedDownloadStatus, Size: x.Size,
-				Left: x.Sizeleft, Added: x.Added, Message: x.ErrorMessage, ID: x.ID, Release: x.Title}
+				Left: x.Sizeleft, Added: x.Added, Message: x.ErrorMessage, Protocol: x.Protocol, ID: x.ID, Release: x.Title}
 			for _, m := range x.StatusMessages { // the first reason says it; the rest are per file
 				for _, text := range m.Messages {
 					q.Message = cmp.Or(q.Message, strings.TrimSpace(text))
@@ -784,22 +786,24 @@ func (s *Snapshot) playersFor(r Request) []*AppState {
 	return out
 }
 
-// downloadersOf lists the download clients an *arr uses (every qBittorrent if
-// none of its references resolve).
+// downloadersOf lists the download clients an *arr uses (every one if none of
+// its references resolve).
 func (s *Snapshot) downloadersOf(arr string) []*AppState {
 	a := s.app(arr)
 	var out []*AppState
 	if a != nil {
 		for _, r := range a.Refs {
 			if r.Role == "download" {
-				if d := s.resolve(r, "qbittorrent"); d != nil {
+				if d := s.resolve(r, downloaderKinds...); d != nil {
 					out = append(out, d)
 				}
 			}
 		}
 	}
 	if len(out) == 0 {
-		out = s.ofKind("qbittorrent")
+		for _, k := range downloaderKinds {
+			out = append(out, s.ofKind(k)...)
+		}
 	}
 	return out
 }

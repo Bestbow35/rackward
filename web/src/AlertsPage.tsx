@@ -6,7 +6,7 @@ import { api, HttpError, type AlertDTO, type AlertList, type AlertRuleDTO, type 
 import { KIND_TEXT, RuleForm, RulePresets, TargetPicker } from "./AlertSetup";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
-import { href, navigate } from "./route";
+import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
@@ -81,7 +81,7 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
 
   const incidents = list?.incidents ?? [];
   const live = incidents.filter((i) => i.state !== "resolved");
-  const toggle = (id: number) => navigate(open === id ? { page: "alerts" } : { page: "alerts", id }, true);
+  const toggle = (id: number) => (open === id ? closeTo({ page: "alerts" }) : navigate({ page: "alerts", id }));
 
   return (
     <div className="page">

@@ -21,7 +21,7 @@ import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { RackFace } from "./RackFace";
 import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Category, type Preset } from "./hardware";
-import { href, navigate } from "./route";
+import { href, navigate, useViewState } from "./route";
 import { useStream } from "./useStream";
 import { cableHex, speedText } from "./cables";
 import { buildWires, CableForm, CableLegend, CableOverlay, itemName, portName, RouteBuilder, RouteForm, wireColor, type ColorMode, type Wire, type WireEnd } from "./RackCables";
@@ -122,7 +122,7 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [colors, setColors] = useState<string[]>(Object.keys(cableHex));
   const [links, setLinks] = useState<TopoLink[]>([]);
   const [bmcs, setBmcs] = useState<BMC[]>([]);
-  const [mode, setModeState] = useState<Mode>(() => (stored("rackward.rackmode", "arrange") === "cabling" ? "cabling" : "arrange"));
+  const [mode, setModeState] = useViewState<Mode>("mode", () => (stored("rackward.rackmode", "arrange") === "cabling" ? "cabling" : "arrange"));
   const [showCables, setShowCables] = useState(() => stored("rackward.rackcables", "on") === "on");
   const [showFound, setShowFound] = useState(() => stored("rackward.rackfound", "on") === "on");
   const [color, setColor] = useState("blue");
@@ -273,12 +273,18 @@ export function RacksPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     fitView("width");
   }, [cabling, racks, stageH, fitView]);
 
-  const setMode = (m: Mode) => {
+  // Whatever was half done in the other mode is dropped, also when "back" changes it.
+  const modeWas = useRef(mode);
+  useEffect(() => {
+    if (modeWas.current === mode) return;
+    modeWas.current = mode;
     setPending(null);
     setWireEdit(null);
     setExitText(null);
     setBuilding(null);
     onPick(null);
+  }, [mode, onPick]);
+  const setMode = (m: Mode) => {
     setModeState(m);
     store("rackward.rackmode", m);
   };

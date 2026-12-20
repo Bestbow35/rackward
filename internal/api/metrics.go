@@ -236,7 +236,7 @@ func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set,
 		h := &st.Health[i]
 		labels := []string{"device", name(h.DeviceID), "id", h.DeviceID, "kind", string(h.Kind), "name", h.Name}
 		switch h.Kind {
-		case model.HealthDisk, model.HealthPool, model.HealthStorage:
+		case model.HealthDisk, model.HealthPool, model.HealthStorage, model.HealthFilesystem:
 			if v, ok := healthStatusValue(h.Status); ok {
 				hs.Add(v, labels...)
 			}

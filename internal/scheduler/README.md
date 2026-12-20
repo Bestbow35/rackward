@@ -13,7 +13,7 @@ apply without a restart. `rackward cycle` runs one by hand.
 events) → `Publish(events)` + `Done(round)` (SSE `checks`). Disabled checks and checks of gone
 devices are set `paused`. Every 30 s a discovery pass (`Discover`, in the background, one at a time)
 syncs `services.manual` and probes guests that are new, changed IPs/hints, or weren't probed for
-`rescan`. Hourly: retention (`PruneChecks`). `rackward checks` runs a discovery pass + one round by
+`rescan` (5 min in a guest's first day: its app is usually installed after it's made). `Rediscover` probes all of them now. Hourly: retention (`PruneChecks`). `rackward checks` runs a discovery pass + one round by
 hand. `Recheck(ids)` makes checks due on the next tick (the alert loop's fresh look, M6).
 With `services.checks: false` (M30) `serve` never
 runs the loop: `PauseAll` pauses every stored check once at start (alerts and Home skip paused checks), and turning

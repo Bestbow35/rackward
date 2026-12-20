@@ -6,6 +6,26 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.12.0 — 2026-12-20
+
+- **SABnzbd on the Media page.** Usenet users no longer see "not set up" where qBittorrent would be. Add SABnzbd under
+  *Set up apps* with its API key, alone or next to qBittorrent: requests are followed through downloading and
+  unpacking, and a paused queue, a failed download or a news server that refuses the login is shown with its reason.
+  Rackward also finds it on your network, and its Home widget can use the same key.
+- **New apps are found within minutes.** Rackward scanned a new container once, usually before its app was installed, and
+  not again for a day. It now scans new ones every 5 minutes on their first day, and *look again* on the Media page
+  scans everything right away. Port 7777 (SABnzbd from the Proxmox community script) is scanned too.
+- **Know when a container or VM runs out of disk space.** Rackward now watches how full each Proxmox container and VM is
+  from the inside, with the same limits and alerts as your storages (85% and 95%). VMs need the QEMU guest agent; one
+  without it says so. *How to fix this* on the Health page shows what to clear, whether the storage has room, and the
+  exact command to make the disk bigger, plus the steps inside a VM. Rackward never runs them itself.
+- **The Media diagram shows only the apps you have.** Apps that aren't set up no longer appear as faint cards with lines
+  through them. The diagram is laid out for your setup: without a download client, for example, Radarr and Sonarr lead
+  straight to their folders. With one, it now shows them grabbing the finished file from Downloads and putting it in
+  their own folder.
+- **Back goes back.** The browser's back button (or your mouse's) now returns to the tab, row or panel you had open
+  before, on every page. From *Library & storage* it used to skip the Media page altogether.
+
 ## v1.11.0 — 2026-12-20
 
 - **Emby and Jellyfin on the Media page.** Add either one (or both, next to Plex) under *Set up apps* with an API key.

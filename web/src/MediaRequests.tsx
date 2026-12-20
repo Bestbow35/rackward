@@ -5,7 +5,7 @@ import type { MediaAppDTO, MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
 import { at, cardName, isStuck, laneOf, traceSteps, why, type NodeId } from "./mediaFlow";
 import { cut, groupRequests, pick, shown, type Group, type Show } from "./mediaList";
-import { ago, day, nameIn } from "./mediaNames";
+import { ago, day, nameIn, sentence } from "./mediaNames";
 
 export type AppLinks = Record<string, (path?: string) => string>;
 
@@ -31,9 +31,11 @@ function Ext({ to, children }: { to: string; children: React.ReactNode }) {
   );
 }
 
-export function MediaRequests({ reqs, apps, links, show, node, open, onShow, onNode, onOpen, onDiagram }: {
+export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow, onNode, onOpen, onDiagram }: {
   reqs: MediaRequestDTO[];
   apps: MediaAppDTO[];
+  /** The cards of the diagram. */
+  on: ReadonlySet<NodeId>;
   links: AppLinks;
   show: Show;
   /** Only what is at this card of the diagram. */
@@ -46,8 +48,9 @@ export function MediaRequests({ reqs, apps, links, show, node, open, onShow, onN
   onDiagram: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const found = pick(reqs, show, node, query);
+  const found = pick(reqs, show, node, query, on);
   const groups = groupRequests(found, apps);
+  const arrs = [on.has("sonarr") && "Sonarr", on.has("radarr") && "Radarr"].filter(Boolean).join(" and ");
   return (
     <section className="card mr" id="media-requests" aria-label="Requests">
       <div className="mr-bar">
@@ -76,7 +79,9 @@ export function MediaRequests({ reqs, apps, links, show, node, open, onShow, onN
         <GroupList key={g.id} g={g} apps={apps} links={links} open={open} all={!!query} onOpen={onOpen} onDiagram={onDiagram} />
       ))}
       {reqs.length > 0 && (
-        <p className="muted small mr-foot">The latest requests in Seerr, and the downloads Sonarr and Radarr found by themselves.</p>
+        <p className="muted small mr-foot">
+          {[on.has("seerr") && "the latest requests in Seerr", arrs && `the downloads ${arrs} found`].filter(Boolean).map((s, i) => (i ? s : sentence(String(s)))).join(", and ")}.
+        </p>
       )}
     </section>
   );

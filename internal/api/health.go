@@ -82,7 +82,7 @@ func healthBadges(st *diff.State) map[string]*HealthBadge {
 	return out
 }
 
-var healthKindOrder = map[model.HealthKind]int{model.HealthPool: 0, model.HealthDisk: 1, model.HealthStorage: 2, model.HealthBackup: 3,
+var healthKindOrder = map[model.HealthKind]int{model.HealthPool: 0, model.HealthDisk: 1, model.HealthStorage: 2, model.HealthFilesystem: 2, model.HealthBackup: 3,
 	model.HealthGateway: -2, model.HealthVPN: -1} // a WAN gateway (M13), then VPNs: what's behind depends on them
 
 // sortHealth: worst first, then pools, disks, storage, backups, by name.

@@ -1,0 +1,131 @@
+{
+  "totalRecords": 7,
+  "records": [
+    {
+      "id": 1,
+      "title": "Paper.Lanterns.2020.1080p",
+      "movie": {
+        "title": "Paper Lanterns",
+        "year": 2020,
+        "titleSlug": "9001"
+      },
+      "movieId": 1,
+      "downloadId": "sabnzbd_nzo_aaaa1111",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 8000000000.0,
+      "sizeleft": 2000000000.0,
+      "added": "2026-12-19T11:01:00Z"
+    },
+    {
+      "id": 2,
+      "title": "The.Long.Tide.2020.1080p",
+      "movie": {
+        "title": "The Long Tide",
+        "year": 2020,
+        "titleSlug": "9002"
+      },
+      "movieId": 2,
+      "downloadId": "sabnzbd_nzo_bbbb2222",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 8000000000.0,
+      "sizeleft": 8000000000.0,
+      "added": "2026-12-19T11:02:00Z"
+    },
+    {
+      "id": 3,
+      "title": "Glass.Harbour.2020.1080p",
+      "movie": {
+        "title": "Glass Harbour",
+        "year": 2020,
+        "titleSlug": "9003"
+      },
+      "movieId": 3,
+      "downloadId": "sabnzbd_nzo_cccc3333",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 8000000000.0,
+      "sizeleft": 0,
+      "added": "2026-12-19T11:03:00Z"
+    },
+    {
+      "id": 4,
+      "title": "Night.Orchard.2020.1080p",
+      "movie": {
+        "title": "Night Orchard",
+        "year": 2020,
+        "titleSlug": "9004"
+      },
+      "movieId": 4,
+      "downloadId": "sabnzbd_nzo_dddd4444",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "importPending",
+      "trackedDownloadStatus": "ok",
+      "size": 8000000000.0,
+      "sizeleft": 0,
+      "added": "2026-12-19T11:04:00Z"
+    },
+    {
+      "id": 5,
+      "title": "Salt.and.Cinder.2020.1080p",
+      "movie": {
+        "title": "Salt and Cinder",
+        "year": 2020,
+        "titleSlug": "9005"
+      },
+      "movieId": 5,
+      "downloadId": "sabnzbd_nzo_eeee5555",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "failedPending",
+      "trackedDownloadStatus": "warning",
+      "size": 8000000000.0,
+      "sizeleft": 0,
+      "added": "2026-12-19T11:05:00Z"
+    },
+    {
+      "id": 6,
+      "title": "Quiet.Engines.2020.1080p",
+      "movie": {
+        "title": "Quiet Engines",
+        "year": 2020,
+        "titleSlug": "9006"
+      },
+      "movieId": 6,
+      "downloadId": "sabnzbd_nzo_ffff6666",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 8000000000.0,
+      "sizeleft": 8000000000.0,
+      "added": "2026-12-19T11:06:00Z"
+    },
+    {
+      "id": 7,
+      "title": "Winter.Signal.2020.1080p",
+      "movie": {
+        "title": "Winter Signal",
+        "year": 2020,
+        "titleSlug": "9007"
+      },
+      "movieId": 7,
+      "downloadId": "00000000000000000000000000000000000000a7",
+      "protocol": "torrent",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 8000000000.0,
+      "sizeleft": 8000000000.0,
+      "added": "2026-12-19T11:07:00Z"
+    }
+  ]
+}

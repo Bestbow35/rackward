@@ -1,4 +1,4 @@
-// The Media page's flow diagram (decisions 0086, 0087): Seerr → Radarr / Sonarr → Prowlarr and qBittorrent → the
+// The Media page's flow diagram (decisions 0086, 0087): Seerr → Radarr / Sonarr → Prowlarr and the download client (qBittorrent, SABnzbd) → the
 // Downloads folder → the Movies / TV folders, FileFlows beside them, and the media server (Plex, Emby or Jellyfin). Data and geometry are in
 // mediaFlow.ts. A dot runs on the line its item is on right now; Pause stops them and prefers-reduced-motion turns
 // the movement off. Tracing a request lights its route. Too narrow for the diagram: the same cards as steps.
@@ -7,23 +7,17 @@ import type { MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
 import { iconVars, type AppIcon } from "./mediaIcons";
 import {
-  CANVAS,
-  EDGES,
-  LANE_BOX,
-  NODE,
-  POS,
   STEPS,
   routeEdges,
   traceStates,
   traceStatus,
   type Dots,
-  type Edge,
   type FlowView,
-  type Ink,
   type NodeId,
   type NodeView,
   type Tile,
 } from "./mediaFlow";
+import { COLUMNS, NODE, type Edge, type Ink, type Layout } from "./mediaLayout";
 import { uiScale } from "./uiSize";
 
 const INKS: Ink[] = ["movies", "tv", "ff", "plex", "grey"];
@@ -31,15 +25,15 @@ const INKS: Ink[] = ["movies", "tv", "ff", "plex", "grey"];
 const SCALE_MIN = 0.68;
 const SCALE_MAX = 1.25;
 
-/** Fits the canvas to the width it has; 0 when that is too narrow for it. */
-function useFit() {
+/** Fits a canvas this wide to the width it has; 0 when that is too narrow for it. */
+function useFit(w: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
-      const k = el.clientWidth / CANVAS.w;
+      const k = el.clientWidth / w;
       setScale(k < SCALE_MIN ? 0 : Math.min(SCALE_MAX * uiScale(), k));
     };
     fit();
@@ -47,7 +41,7 @@ function useFit() {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [w]);
   return { ref, scale };
 }
 
@@ -75,9 +69,9 @@ export function MediaTiles({ tiles, show, onPick }: { tiles: Tile[]; show: strin
 }
 
 /** The lines, and a pulse along each one that is live: both its apps answer (and, with a route lit, it's on it). */
-function Edges({ lit, live }: { lit: Set<string> | null; live: (e: Edge) => boolean }) {
+function Edges({ plan, lit, live }: { plan: Layout; lit: Set<string> | null; live: (e: Edge) => boolean }) {
   return (
-    <svg className="mf-edges" width={CANVAS.w} height={CANVAS.h} viewBox={`0 0 ${CANVAS.w} ${CANVAS.h}`} aria-hidden="true">
+    <svg className="mf-edges" width={plan.w} height={plan.h} viewBox={`0 0 ${plan.w} ${plan.h}`} aria-hidden="true">
       <defs>
         {INKS.map((c) => (
           <marker key={c} id={`mf-arrow-${c}`} className={`ink-${c}`} orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible">
@@ -85,7 +79,7 @@ function Edges({ lit, live }: { lit: Set<string> | null; live: (e: Edge) => bool
           </marker>
         ))}
       </defs>
-      {EDGES.map((e) => (
+      {plan.edges.map((e) => (
         <path
           key={e.id}
           className={`mf-edge ink-${e.ink} ${lit ? (lit.has(e.id) ? "lit" : "dim") : ""}`}
@@ -94,7 +88,7 @@ function Edges({ lit, live }: { lit: Set<string> | null; live: (e: Edge) => bool
           markerEnd={`url(#mf-arrow-${e.ink})`}
         />
       ))}
-      {EDGES.filter((e) => live(e) && (!lit || lit.has(e.id))).map((e) => (
+      {plan.edges.filter((e) => live(e) && (!lit || lit.has(e.id))).map((e) => (
         <path key={e.id} className={`mf-run ink-${e.ink}`} d={"M " + e.pts.map((p) => p.join(" ")).join(" L ")} />
       ))}
     </svg>
@@ -129,18 +123,17 @@ function Node({ n, trace, icon, open, placed, onPick }: {
   icon?: AppIcon;
   /** Its details are shown. */
   open: boolean;
-  /** Placed on the canvas; otherwise it flows in the steps. */
-  placed: boolean;
+  /** Its place on the canvas; otherwise it flows in the steps. */
+  placed?: { x: number; y: number };
   onPick: (id: NodeId) => void;
 }) {
-  const p = POS[n.id];
   return (
     <button
       type="button"
-      className={`mf-node ${n.missing ? "missing" : ""} ${n.down ? "down" : ""} ${open ? "open" : ""} ${trace ? "t-" + trace : ""}`}
-      style={{ ...(placed ? { left: p.x, top: p.y, width: NODE.w, height: NODE.h } : {}), ["--brand" as string]: n.color }}
+      className={`mf-node ${n.down ? "down" : ""} ${open ? "open" : ""} ${trace ? "t-" + trace : ""}`}
+      style={{ ...(placed ? { left: placed.x, top: placed.y, width: NODE.w, height: NODE.h } : {}), ["--brand" as string]: n.color }}
       onClick={() => onPick(n.id)}
-      title={n.missing ? `${n.name} isn't set up. Click to add it.` : n.title}
+      title={n.title}
       aria-label={n.title}
       aria-expanded={n.apps.length > 0 ? open : undefined}
     >
@@ -171,16 +164,16 @@ export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, 
   onDetails: () => void;
   onClear: () => void;
 }) {
-  const { ref, scale } = useFit();
-  const states = traced ? traceStates(traced) : null;
-  const missing = (id: NodeId) => view.nodes[id].missing;
-  const lit = traced ? new Set([...routeEdges(traced)].filter((id) => !EDGES.some((e) => e.id === id && (missing(e.from) || missing(e.to))))) : null;
-  const live = (e: Edge) => [e.from, e.to].every((id) => !missing(id) && !view.nodes[id].down);
-  const node = (id: NodeId, placed: boolean) => (
+  const plan = view.layout;
+  const { ref, scale } = useFit(plan.w);
+  const states = traced ? traceStates(traced, plan.on) : null;
+  const lit = traced ? routeEdges(traced, plan) : null;
+  const live = (e: Edge) => [e.from, e.to].every((id) => !view.nodes[id].down);
+  const node = (id: NodeId, placed?: { x: number; y: number }) => (
     <Node
       key={id}
       n={view.nodes[id]}
-      trace={states ? (missing(id) ? "off" : states[id]) : undefined}
+      trace={states?.[id]}
       icon={view.nodes[id].apps.map((a) => icons[a.name]).find(Boolean)}
       open={open === id}
       placed={placed}
@@ -221,24 +214,24 @@ export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, 
       <div ref={ref}>
         {scale === 0 && (
           <ol className="mf-stages">
-            {STEPS.map((s) => (
+            {STEPS.map((s) => ({ ...s, nodes: s.nodes.filter((id) => plan.on.has(id)) })).filter((s) => s.nodes.length > 0).map((s) => (
               <li key={s.title}>
                 <span className="mf-lbl">{s.title}</span>
-                <div className="mf-stage-cards">{s.nodes.map((id) => node(id, false))}</div>
+                <div className="mf-stage-cards">{s.nodes.map((id) => node(id))}</div>
               </li>
             ))}
           </ol>
         )}
         {!!scale && (
-          <div style={{ width: CANVAS.w * scale, height: CANVAS.h * scale }}>
-            <div className={`mf-canvas ${paused ? "paused" : ""}`} style={{ width: CANVAS.w, height: CANVAS.h, transform: `scale(${scale})` }}>
-              {(["movies", "tv"] as const).map((l) => (
-                <div key={l} className={`mf-lane ink-${l}`} style={{ top: LANE_BOX[l].top, height: LANE_BOX[l].h }}>
-                  <span>{l === "movies" ? "Movies" : "TV shows"}</span>
+          <div className="mf-fit" style={{ width: plan.w * scale, height: plan.h * scale }}>
+            <div className={`mf-canvas ${paused ? "paused" : ""}`} style={{ width: plan.w, height: plan.h, transform: `scale(${scale})` }}>
+              {plan.lanes.map((l) => (
+                <div key={l.id} className={`mf-lane ink-${l.id}`} style={{ left: l.x, top: l.y, width: l.w, height: l.h }}>
+                  <span style={{ left: l.title.x - l.x, top: l.title.y - l.y }}>{l.id === "movies" ? "Movies" : "TV shows"}</span>
                 </div>
               ))}
-              <Edges lit={lit} live={live} />
-              {EDGES.map((e) => (
+              <Edges plan={plan} lit={lit} live={live} />
+              {plan.edges.map((e) => (
                 <span
                   key={e.id}
                   className={`mf-elabel ink-${e.ink} ${lit && !lit.has(e.id) ? "dim" : ""}`}
@@ -250,7 +243,7 @@ export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, 
               {view.dots.map((d) => (
                 <LineDots key={d.id} d={d} dim={!!traced} />
               ))}
-              {(Object.keys(POS) as NodeId[]).map((id) => node(id, true))}
+              {COLUMNS.flat().map((id) => plan.pos[id] && node(id, plan.pos[id]))}
             </div>
           </div>
         )}

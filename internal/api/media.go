@@ -100,7 +100,7 @@ type MediaDTO struct {
 }
 
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
-	"flaresolverr": "proxy", "qbittorrent": "download", "fileflows": "process",
+	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "fileflows": "process",
 	"plex": "library", "emby": "library", "jellyfin": "library"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).
@@ -130,7 +130,8 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 			Version: a.Version, Status: a.Status, Health: a.Health, Error: a.Error, Since: optTime(a.Since),
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
 			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan})
-		if a.Kind == "qbittorrent" {
+		// SABnzbd says where it saves; when that is its own machine, the NAS isn't it.
+		if media.IsDownloader(a.Kind) && (a.Kind != "sabnzbd" || a.Folders != nil && len(a.Folders.SavePaths) > 0) {
 			out.Apps[len(out.Apps)-1].NAS = downloads
 		}
 	}
@@ -173,6 +174,7 @@ type MediaSetup interface {
 	Remove(ctx context.Context, name string) error
 	Test(ctx context.Context, in media.AppInput) media.TestResult
 	Suggest(ctx context.Context) ([]media.Suggestion, error)
+	LookAgain(ctx context.Context) ([]media.Suggestion, error)
 	// Refresh has every app read again now, libraries included.
 	Refresh()
 }
@@ -310,7 +312,7 @@ func (s *server) testMediaApp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, m.Test(ctx, in))
 }
 
-// mediaSuggestions is GET /api/media/suggestions.
+// mediaSuggestions is GET /api/media/suggestions; ?again=1 scans the guests' ports first.
 func (s *server) mediaSuggestions(w http.ResponseWriter, r *http.Request) {
 	m, ok := s.mediaSetup(w)
 	if !ok {
@@ -318,7 +320,11 @@ func (s *server) mediaSuggestions(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	list, err := m.Suggest(ctx)
+	find := m.Suggest
+	if r.URL.Query().Get("again") == "1" {
+		find = m.LookAgain
+	}
+	list, err := find(ctx)
 	if err != nil {
 		s.log.Error("api: media suggestions", "err", err)
 		writeError(w, http.StatusInternalServerError, "could not look for media apps")

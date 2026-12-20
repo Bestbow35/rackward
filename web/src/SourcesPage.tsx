@@ -18,7 +18,7 @@ import { CodeBlock } from "./CopyButton";
 import { Icon } from "./Icons";
 import { DraftNote, useDraft } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
-import { navigate } from "./route";
+import { closeTo, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
@@ -82,14 +82,15 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
     return { name, kind: k.kind, fields, secrets: {} };
   };
   const names = (list ?? []).map((s) => s.name.toLowerCase());
-  const saved = () => (setDraft(null), load(), navigate({ page: "sources" }, true));
-  const cancel = () => (setDraft(null), navigate({ page: "sources" }, true));
+  const saved = () => (setDraft(null), load(), closeTo({ page: "sources" }));
+  const cancel = () => (setDraft(null), closeTo({ page: "sources" }));
   // #/sources/<kind> opens that kind's form; #/sources/<category> shows that group first.
   const addKind = add ? kinds.find((k) => k.kind === add) : undefined;
   const addCat = add && !addKind ? add : undefined;
   useEffect(() => {
     if (addKind && list && (!draft || draft.kind !== addKind.kind) && draft?.editing === undefined)
       setDraft(blank(addKind, names, url));
+    else if (!addKind) setDraft((d) => (d && d.editing === undefined ? null : d)); // back to the list
   }, [addKind?.kind, list === null]);
   useEffect(() => {
     if (addCat) document.getElementById(`cat-${addCat}`)?.scrollIntoView({ block: "start", behavior: "smooth" });

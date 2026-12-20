@@ -7,7 +7,7 @@ import { api, HttpError, money, type Asset, type AssetDevice, type AssetInput, t
 import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
-import { href, navigate } from "./route";
+import { closeTo, href, navigate } from "./route";
 
 export const statusText: Record<AssetStatus, string> = { in_use: "In use", spare: "Spare", retired: "Retired" };
 
@@ -420,7 +420,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
   const editing = id !== undefined ? byId.get(id) : undefined;
   const newFor = device !== undefined ? device : undefined;
   const closeForm = (changed: boolean) => {
-    navigate({ page: "assets" }, true);
+    closeTo({ page: "assets" });
     if (changed) load();
   };
 

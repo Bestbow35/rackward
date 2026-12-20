@@ -109,6 +109,7 @@ type arrQueue struct {
 		MovieID               int       `json:"movieId,omitempty"`
 		SeriesID              int       `json:"seriesId,omitempty"`
 		DownloadID            string    `json:"downloadId" scrub:"serial"`
+		Protocol              string    `json:"protocol,omitempty"` // torrent | usenet
 		Status                string    `json:"status"`
 		TrackedDownloadState  string    `json:"trackedDownloadState"`
 		TrackedDownloadStatus string    `json:"trackedDownloadStatus"`
@@ -502,6 +503,8 @@ func WireType(kind, file string) any {
 		case strings.HasPrefix(file, "torrents/"):
 			return &qbitTorrents{}
 		}
+	case "sabnzbd":
+		return sabWireType(file)
 	case "flaresolverr":
 		if file == "status.json" {
 			return &flareStatus{}

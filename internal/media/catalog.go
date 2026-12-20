@@ -47,6 +47,8 @@ type Catalog struct {
 	// Transport, when set, replaces the network for every request: reads, tests and suggestions (the demo).
 	Transport http.RoundTripper
 	ProbeGap  time.Duration
+	// Rediscover scans every guest's ports again (nil: discovery is off). LookAgain does it first.
+	Rediscover func(context.Context) error
 
 	mu      sync.Mutex
 	clients map[string]*Source // fingerprint → source with its client
@@ -514,6 +516,20 @@ func mergeForwards(found []Suggestion, configured []AppInfo) []Suggestion {
 // suggestTTL: detection runs at most this often.
 const suggestTTL = 10 * time.Minute
 
+// LookAgain scans the guests' ports again and suggests from that: an app
+// installed since the last scan is found at once.
+func (c *Catalog) LookAgain(ctx context.Context) ([]Suggestion, error) {
+	if c.Rediscover != nil {
+		if err := c.Rediscover(ctx); err != nil {
+			c.log().Warn("looking for media apps: the port scan didn't finish", "err", err)
+		}
+	}
+	c.smu.Lock()
+	c.sugAt = time.Time{}
+	c.smu.Unlock()
+	return c.Suggest(ctx)
+}
+
 // Suggest tells which discovered HTTP services are media apps that aren't
 // configured yet. Each candidate gets a few unauthenticated GETs (no key is
 // ever sent); nothing is added until the user saves it with a key.
@@ -633,6 +649,7 @@ func getWithin(ctx context.Context, c *http.Client, url string, d time.Duration)
 
 var (
 	reTitle   = regexp.MustCompile(`(?i)<title>([^<]*)</title>`)
+	reSabAuth = regexp.MustCompile(`^\s*\{\s*"auth"\s*:\s*"(apikey|nzbkey|badkey|login|None)"\s*\}\s*$`)
 	reVersion = regexp.MustCompile(`"version"\s*:\s*"([^"]+)"`)
 	reMachine = regexp.MustCompile(`machineIdentifier="[^"]+"[^>]*version="([^"]+)"|version="([^"]+)"[^>]*machineIdentifier=`)
 )
@@ -697,6 +714,15 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 			version = strings.TrimPrefix(strings.TrimSpace(string(vb)), "v")
 		}
 		return config.MediaQBittorrent, version
+	}
+	// SABnzbd: says which key it wants, and its version, without one.
+	if ac, _, ab := get(ctx, c, base+"/api?output=json&mode=auth"); ac == 200 && reSabAuth.Match(ab) {
+		if _, _, vb := get(ctx, c, base+"/api?output=json&mode=version"); vb != nil {
+			if m := reVersion.FindSubmatch(vb); m != nil {
+				version = string(m[1])
+			}
+		}
+		return config.MediaSABnzbd, version
 	}
 	// Sonarr / Radarr / Prowlarr: /ping, then the login page names the app.
 	if pc, _, pb := get(ctx, c, base+"/ping"); pc == 200 && strings.Contains(string(pb), `"OK"`) {
