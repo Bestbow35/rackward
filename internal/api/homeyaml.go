@@ -138,6 +138,9 @@ func (s *server) putHomeYAML(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "the document has problems: nothing changed", "problems": p.Problems})
 		return
 	}
+	if len(p.Changes) > 0 && !s.versionFirst(ctx, w, "yaml") {
+		return
+	}
 	res := homeyaml.Apply(ctx, p, t)
 	s.log.Info("api: home applied from YAML", "changes", len(res.Done), "problems", len(res.Problems))
 	if len(res.Done) > 0 {

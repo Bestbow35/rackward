@@ -37,7 +37,7 @@ Home's widgets (M32–M35, decisions 0065–0069): a few live numbers from an ap
   `valueOnly`).
 - **Manager** (`manager.go`): add / update / remove / move, `Test` (one read of every field, with Homepage's
   defaults). Clients are kept per widget, so a session (Pi-hole's seat, NPM's token, a cookie) is reused, and
-  rebuilt when the settings change.
+  rebuilt when the settings change. `Reset` forgets them all, after Home is restored from a version (decision 0105).
 - **Loop** (`loop.go`): reads due widgets at their interval (60 s default, 10 s minimum), every 5 minutes while no
   browser has Home open (`Watching`). Values are held in memory only. A failed read keeps the last values, marked
   stale with the error. Changed widgets are published (SSE `widgets`) as `Rendered` blocks: values only.

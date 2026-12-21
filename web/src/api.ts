@@ -1639,6 +1639,15 @@ export interface YAMLProblem {
   line: number;
   text: string;
 }
+/** Decision 0105: a saved version of Home, as listed (its rows never leave the server). */
+export interface HomeVersion {
+  id: number;
+  at: string;
+  cause: "yaml" | "import" | "preset" | "arrange" | "restore";
+  /** What restoring it would change, in words. */
+  changes: string[];
+}
+
 export interface YAMLPlan {
   changes: string[];
   problems: YAMLProblem[];
@@ -3220,6 +3229,9 @@ export const api = {
   homeExportURL: () => "/api/home/export",
   // Home as YAML (decision 0082).
   homeYAML: () => call<{ yaml: string }>("GET", "/api/home/yaml"),
+  homeVersions: () => call<HomeVersion[]>("GET", "/api/home/versions"),
+  saveHomeVersion: (cause: "preset") => call<{ id: number; saved: boolean }>("POST", "/api/home/versions", { cause }),
+  restoreHomeVersion: (id: number) => call<void>("POST", `/api/home/versions/${id}/restore`),
   checkHomeYAML: (yaml: string) => call<YAMLPlan>("POST", "/api/home/yaml/check", { yaml }),
   applyHomeYAML: (yaml: string) => call<YAMLResult>("PUT", "/api/home/yaml", { yaml }),
   removeGroup: (name: string) => call<void>("DELETE", `/api/home/groups/${encodeURIComponent(name)}`),

@@ -103,6 +103,14 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   the page) and `width` (twelfths of its row: 0 automatic, or one of `GroupWidths` 3/4/6/8/9/12). `SetHomeGroup` keeps
   one level (refuses a parent that sits inside another group, or a parent for a group that holds groups) and keeps the
   parent's row (`own`, so a section with no cards stays); `DeleteHomeGroup` puts the groups inside it back on the page.
+- Home's versions (`homeversion.go`, migration `00053`, decision 0105): `home_version` (time, cause yaml/import/preset/
+  arrange/restore, data: JSON of every row of `home_tile`, `home_widget`, `home_group`, `home_bookmark`, `home_info`,
+  `home_icon` and the `home_look` setting) and `home_version_blob` (bytes, an uploaded icon, once by SHA-256).
+  `SaveHomeVersion` saves nothing when Home is the same as in the last version and keeps `HomeVersionsKept` (20).
+  `RestoreHomeVersion` saves Home as it is first (cause restore), then replaces each table's rows in one transaction,
+  IDs included: a widget's key is sealed with its ID, so it opens again. Columns are copied by name: a version from
+  before a migration restores, a column it lacks takes its default. The background isn't part of a version.
+  `CurrentHomeSnapshot` / `HomeVersionSnapshot` are for comparing (`internal/homeversion`), never sent out.
 - Routes (M11, migration `00019`, decision 0025): `route` (source, proxy, name, host, path, backend, tls, enabled,
   device_id of the proxy) rewritten whole by `SaveCycle` from `State.Routes`, read back by `LoadState`. Certificates are
   `health` rows of kind `cert` (not_before / not_after in `detail`).

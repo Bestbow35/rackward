@@ -12970,6 +12970,48 @@ a.bm:focus-visible {
 .hy-problems li {
   margin: 2px 0;
 }
+/* Home's versions (decision 0105). */
+.hv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hv-list > li {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.hv-list > li.hv-open {
+  border-color: var(--line-strong);
+}
+.hv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.hv-when {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.hv-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.hv-detail .hy-changes {
+  align-self: stretch;
+}
 .hi-upload.button-like {
   display: inline-flex;
   align-items: center;

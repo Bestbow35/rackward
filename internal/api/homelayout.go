@@ -694,6 +694,9 @@ func (s *server) applyHomeImport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "nothing could be read", "problems": p.Problems})
 		return
 	}
+	if !s.versionFirst(ctx, w, "import") {
+		return
+	}
 	res := homeimport.Apply(ctx, p, ex, b.Options, importTarget{HomeData: hd, HomeLayoutData: ld, m: s.widgets.Manager})
 	s.log.Info("api: home imported from Homepage", "cards", res.Cards, "links", res.Links, "widgets", res.Widgets,
 		"bookmarks", res.Bookmarks, "info", res.Info, "kept", res.Kept, "problems", len(res.Problems))

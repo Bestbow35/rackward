@@ -26,6 +26,9 @@ source carries; set it to the new number with the release's section.
 - **Layout presets.** *Page settings* starts with *Compact* (small cards with just names and status), *Comfortable* (the
   usual look) and *Wall display* (large cards, readable from across a room). A preset only changes the card size, the
   lines and the figures, shows at once, and *Undo my changes* puts the look back. No card moves.
+- **Home keeps versions.** Before each YAML apply, Homepage import and layout preset, Rackward saves Home as it was. *Edit →
+  More → Versions* lists the last 20, says what restoring each would change, and puts one back, widgets and their keys
+  included. Home as it is now is saved first, so a restore can be undone too.
 
 ## v1.15.0 — 2026-12-21
 

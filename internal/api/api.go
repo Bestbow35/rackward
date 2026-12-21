@@ -292,6 +292,9 @@ func build(d Deps) (http.Handler, []string) {
 	api("GET /api/home/yaml", s.homeYAML)
 	api("POST /api/home/yaml/check", s.checkHomeYAML)
 	api("PUT /api/home/yaml", s.putHomeYAML)
+	api("GET /api/home/versions", s.homeVersions) // decision 0105
+	api("POST /api/home/versions", s.postHomeVersion)
+	api("POST /api/home/versions/{id}/restore", s.restoreHomeVersion)
 	api("GET /api/home/icons/search", s.searchIcons)
 	api("GET /api/home/icons/bundled/{app}", s.bundledIcon)
 	api("GET /api/home/icons/upload/{key}/{variant}", s.uploadedIcon)

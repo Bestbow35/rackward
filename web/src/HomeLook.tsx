@@ -55,6 +55,19 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
   const set = <K extends keyof HomeLook>(k: K, v: HomeLook[K], delay?: number) => put({ ...lRef.current, [k]: v }, delay);
   const changed = JSON.stringify(l) !== JSON.stringify(first.current);
   const preset = presetOf(l); // decision 0104
+  // Before the first preset while the drawer is open, Home is saved as a version (decision 0105).
+  const versioned = useRef<Promise<void> | null>(null);
+  const pickPreset = async (name: (typeof PRESETS)[number]["name"]) => {
+    versioned.current ??= saver
+      .flush()
+      .then(() => api.saveHomeVersion("preset"))
+      .then(
+        () => undefined,
+        () => setErr("Could not save a version of Home first. The preset is still applied, and Undo my changes puts it back."),
+      );
+    await versioned.current; // a second click waits for the same save, so presets apply in the order picked
+    put(applyPreset(lRef.current, name), 0);
+  };
 
   const upload = async (f?: File) => {
     if (!f) return;
@@ -144,7 +157,7 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
       <section className="hd-sec">
         <h3>Layout</h3>
         <Choice<string> label="Layout preset" value={preset ?? ""}
-          onChange={(v) => put(applyPreset(lRef.current, v as (typeof PRESETS)[number]["name"]), 0)}
+          onChange={(v) => void pickPreset(v as (typeof PRESETS)[number]["name"])}
           options={PRESETS.map((p) => ({ value: p.name, label: p.label, title: p.about }))} />
         <span className="muted small">
           {preset ? `${PRESETS.find((p) => p.name === preset)!.about}.` : "Your own mix of the settings below."} A preset sets the card

@@ -45,6 +45,8 @@ import { BookmarkDrawer, BookmarkList, type BookmarkDraft } from "./HomeBookmark
 import { LookDrawer } from "./HomeLook";
 import { HomeImport } from "./HomeImport";
 import { HomeYAML } from "./HomeYAML";
+import { VersionsDrawer } from "./HomeVersions";
+import { timeAgo } from "./time";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, placeAmong, swallowClick, useDrag, type DragKind, type DragState } from "./homeDrag";
@@ -472,6 +474,7 @@ type DrawerState =
   | { kind: "card-new"; group?: string }
   | { kind: "link-new"; group?: string }
   | { kind: "look" }
+  | { kind: "versions" } // decision 0105
   | { kind: "info"; id: number }
   | { kind: "info-widget" }
   | { kind: "bookmark"; id: number }
@@ -1628,6 +1631,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 <Icon name="code" /> Edit as YAML
                 <small>All of Home in one file, for fine control</small>
               </button>
+              <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "versions" })}>
+                <Icon name="backup" /> Versions
+                <small>Put Home back as it was before YAML, an import, a preset or Arrange Home</small>
+              </button>
               <button type="button" role="menuitem" onClick={() => (setImportOpen(true), setYamlOpen(false))}>
                 <Icon name="upload" /> Import from Homepage
                 <small>Its services, bookmarks, widgets and settings files</small>
@@ -1794,6 +1801,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             setDrawer({ kind: "card", key, setup, made: !!setup });
             window.setTimeout(() => document.querySelector(`[data-dnd-kind="tile"][data-dnd-id="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 700);
           }} />
+      )}
+      {edit && drawer?.kind === "versions" && (
+        <VersionsDrawer onClose={() => setDrawer(null)}
+          onRestored={(v) => (reload(), showToast(`Home is back as it was ${timeAgo(v.at)}`))} />
       )}
       {edit && drawer?.kind === "look" && data && (
         <LookDrawer look={data.look} background={data.background} onPreview={setLookDraft} onBackground={setBgDraft} onChanged={reload}

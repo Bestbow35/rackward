@@ -586,6 +586,18 @@ func (m *Manager) changed() {
 	}
 }
 
+// Reset forgets every widget's client: Home was put back as a saved version
+// (decision 0105), and a widget may hold other settings under the same ID.
+func (m *Manager) Reset() {
+	m.mu.Lock()
+	for id, cc := range m.clients {
+		cc.c.Close()
+		delete(m.clients, id)
+	}
+	m.mu.Unlock()
+	m.changed()
+}
+
 func (m *Manager) drop(id int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
