@@ -29,7 +29,9 @@ type Look struct {
 	// version, an app's queue…); Problems: and what needs looking at (decision 0101).
 	Live     bool `json:"live" yaml:"live"`
 	Problems bool `json:"problems" yaml:"problems"`
-	// EqualHeights: the cards of a row are as tall as the tallest.
+	// EqualHeights: every row of a group is as tall as the group's tallest
+	// card (grid-auto-rows: 1fr). Cards in one row line up without it; this
+	// can leave empty space in shorter cards (decision 0103).
 	EqualHeights bool `json:"equal_heights" yaml:"equal_heights"`
 	// FullWidth: the page uses the whole window.
 	FullWidth bool `json:"full_width" yaml:"full_width"`

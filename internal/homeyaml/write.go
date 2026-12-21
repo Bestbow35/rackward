@@ -27,7 +27,8 @@ const header = `Home as YAML. Apply reads the whole document first; nothing chan
 - widgets: keys are never shown here. Give keys: {name: value} only to replace them.`
 
 const pageHelp = `target: _blank or _self · status: dot, text or off · card_blur: "", sm, md, lg or xl
-header_style: underlined, boxed or clean · card_size: "", sm or lg · bg_scope: "" (everywhere) or home`
+header_style: underlined, boxed or clean · card_size: "", sm or lg · bg_scope: "" (everywhere) or home
+equal_heights: every row in a group as tall as its tallest card (cards in one row line up anyway)`
 
 // place is a group as Home draws it: its look, cards, bookmarks and the
 // groups inside it.

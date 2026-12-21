@@ -163,7 +163,12 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
         <Toggle checked={l.live} onChange={(v) => set("live", v, 0)} title="Queues, disk space, the last backup, updates, guests, Wi-Fi clients: what your sources already report">
           Show live figures Rackward already has
         </Toggle>
-        <Toggle checked={l.equal_heights} onChange={(v) => set("equal_heights", v, 0)}>Cards in a row are the same height</Toggle>
+        {/* Cards in one row already line up; this makes every row of a group as tall as its tallest card (decision 0103). */}
+        <Toggle checked={l.equal_heights} onChange={(v) => set("equal_heights", v, 0)}>All rows in a group match its tallest card</Toggle>
+        <span className="muted small hd-toggle-help">
+          Cards in one row already line up. This makes every row in a group as tall as its tallest card, which can leave
+          empty space in shorter cards.
+        </span>
         <div className="hd-field-col">
           Colour
           <ColorSwatches label="The cards' colour" noneLabel="The theme's colour" value={l.card_color} onChange={(v) => set("card_color", v, 150)} />

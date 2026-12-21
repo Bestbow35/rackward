@@ -13625,6 +13625,9 @@ p.link-source { margin: 0 0 0.6rem; }
   align-items: center;
   gap: 6px;
 }
+.hd-toggle-help {
+  margin: -6px 0 0 44px; /* under the toggle's words, past its switch (34px) and gap */
+}
 .hd-switch {
   position: relative;
   flex: none;

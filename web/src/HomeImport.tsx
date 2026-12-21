@@ -19,7 +19,7 @@ const fileNames: { key: keyof ImportFiles; name: string; about: string }[] = [
 
 const lookNames: Record<string, string> = {
   title: "title", tabs: "tabs", target: "how cards open", status: "status style", stats: "stats",
-  equal_heights: "equal heights", full_width: "full width", max_group_columns: "group columns",
+  equal_heights: "rows as tall as the tallest card", full_width: "full width", max_group_columns: "group columns",
   bg_blur: "background blur", bg_saturate: "background saturation", bg_brightness: "background brightness",
   bg_opacity: "background opacity", card_blur: "card blur", header_style: "header style", quick_launch: "quick launch",
 };

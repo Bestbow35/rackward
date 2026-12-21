@@ -13,6 +13,8 @@ source carries; set it to the new number with the release's section.
   document was refused.
 - **Picking the same file again works.** Opening the same YAML file twice, or choosing the same background, icon or
   floor plan image again, now reads it again instead of doing nothing.
+- **The "same height" setting says what it does.** It is now *All rows in a group match its tallest card*, with a note
+  that cards in one row already line up and that it can leave empty space. Pages look the same as before.
 
 ## v1.15.0 — 2026-12-21
 
