@@ -29,6 +29,11 @@ source carries; set it to the new number with the release's section.
 - **Home keeps versions.** Before each YAML apply, Homepage import and layout preset, Rackward saves Home as it was. *Edit →
   More → Versions* lists the last 20, says what restoring each would change, and puts one back, widgets and their keys
   included. Home as it is now is saved first, so a restore can be undone too.
+- **Arrange Home for me** (*Edit → More*, and offered once after a new install's first scan): Rackward proposes a layout,
+  with group widths that fill each row, cards with widgets first, wide cards for widgets with many figures, extra ports
+  on a device with a recognised app hidden (each with its reason), and widgets that can use a login Rackward already
+  has. You see every change before applying, and Undo puts Home back. It never renames, recolours or moves a card to
+  another group.
 
 ## v1.15.0 — 2026-12-21
 

@@ -196,12 +196,13 @@ func (pl *planner) groups(doc []Group) {
 		g := e.g
 		g.Name = strings.TrimSpace(g.Name)
 		w, okW := widthNames[g.Width]
+		prev, twice := seen[g.Name] // by presence: a document built in code has no lines (decision 0106)
 		switch {
 		case g.Name == "" || len([]rune(g.Name)) > 40:
 			pl.bad(g.line, "a group's name is 1 to 40 characters")
 			continue
-		case seen[g.Name] > 0:
-			pl.bad(g.line, "the group %s is here twice (see line %d)", g.Name, seen[g.Name])
+		case twice:
+			pl.bad(g.line, "the group %s is here twice (see line %d)", g.Name, prev)
 			continue
 		case !okW:
 			pl.bad(g.line, "%s: width is auto, 1/4, 1/3, 1/2, 2/3, 3/4 or full", g.Name)
@@ -311,7 +312,14 @@ func describeGroup(a, b store.HomeGroup) string {
 		out = append(out, map[bool]string{true: "cards stacked", false: "cards side by side"}[b.Style == "column"])
 	}
 	if a.Columns != b.Columns {
-		out = append(out, fmt.Sprintf("%d columns", b.Columns))
+		switch b.Columns {
+		case 0:
+			out = append(out, "as many columns as fit")
+		case 1:
+			out = append(out, "1 column")
+		default:
+			out = append(out, fmt.Sprintf("%d columns", b.Columns))
+		}
 	}
 	if a.Icon != b.Icon {
 		out = append(out, "icon")
@@ -360,6 +368,7 @@ func (pl *planner) cards(all []entry) {
 				continue
 			}
 			t := pl.tiles[c.Key]
+			prev, twice := seen[c.Key] // by presence: a document built in code has no lines (decision 0106)
 			switch {
 			case t == nil && found(c.Key):
 				// A scan can drop a service between Download and Apply: skip
@@ -370,8 +379,8 @@ func (pl *planner) cards(all []entry) {
 			case t == nil:
 				pl.bad(c.line, "no card has the key %q (a new link has no key)", c.Key)
 				continue
-			case seen[c.Key] > 0:
-				pl.bad(c.line, "the card %s is here twice (see line %d)", c.Key, seen[c.Key])
+			case twice:
+				pl.bad(c.line, "the card %s is here twice (see line %d)", c.Key, prev)
 				continue
 			case c.Icon != "" && c.Icon != "upload" && !bundled(c.Icon):
 				pl.bad(c.line, "%s: %q isn't a bundled icon", c.Name, c.Icon)
@@ -395,7 +404,7 @@ func (pl *planner) cards(all []entry) {
 	// removed, with their widgets; cards Rackward found stay (decision 0103).
 	for i := range pl.ex.Tiles {
 		t := &pl.ex.Tiles[i]
-		if userMade(t) && seen[t.Key] == 0 {
+		if userMade(t) && !has(seen, t.Key) {
 			key, what := t.Key, map[bool]string{true: "Link ", false: "Card "}[t.Kind == "link"]+t.Name
 			changed = true
 			pl.do(what+": removed (left out)", func(ctx context.Context, tg Target) error { return tg.RemoveLink(ctx, key) })
@@ -407,7 +416,7 @@ func (pl *planner) cards(all []entry) {
 		listed = append(listed, f())
 	}
 	for i := range pl.ex.Tiles {
-		if k := pl.ex.Tiles[i].Key; seen[k] > 0 {
+		if k := pl.ex.Tiles[i].Key; has(seen, k) {
 			now = append(now, k)
 		}
 	}
@@ -421,7 +430,7 @@ func (pl *planner) cards(all []entry) {
 	if changed || !slices.Equal(listed, now) {
 		var rest []string
 		for i := range pl.ex.Tiles {
-			if t := &pl.ex.Tiles[i]; seen[t.Key] == 0 && !userMade(t) {
+			if t := &pl.ex.Tiles[i]; !has(seen, t.Key) && !userMade(t) {
 				rest = append(rest, t.Key)
 			}
 		}
@@ -437,6 +446,12 @@ func (pl *planner) cards(all []entry) {
 			})
 		}
 	}
+}
+
+// has says a key is in a map, whatever its value (a line: 0 in a document built in code).
+func has[V any](m map[string]V, k string) bool {
+	_, ok := m[k]
+	return ok
 }
 
 // userMade says a card is the user's own: a link, or a card made for widgets
@@ -552,7 +567,7 @@ func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 	for _, f := range []struct {
 		name string
 		a, b any
-	}{{"description", st.Description, nt.Description}, {"icon", st.Icon, nt.Icon}, {"span", st.Span, nt.Span},
+	}{{"description", st.Description, nt.Description}, {"icon", st.Icon, nt.Icon}, {spanText(nt.Span), st.Span, nt.Span},
 		{"color", st.Color, nt.Color}, {"color style", st.ColorStyle, nt.ColorStyle}, {"lines shown", showText(st.Show), showText(nt.Show)}} {
 		if f.a != f.b {
 			what = append(what, f.name)
@@ -564,6 +579,14 @@ func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 	pl.do(cmpOr(c.Name, t.Name)+": "+strings.Join(what, ", "), func(ctx context.Context, tg Target) error {
 		return tg.SetHomeTile(ctx, nt)
 	})
+}
+
+// spanText is a card's new width, as the list of changes says it.
+func spanText(span int) string {
+	if span <= 1 {
+		return "1 column wide"
+	}
+	return fmt.Sprintf("%d columns wide", span)
 }
 
 // showText is a card's line choices as one comparable string.

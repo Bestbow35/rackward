@@ -46,6 +46,7 @@ import { LookDrawer } from "./HomeLook";
 import { HomeImport } from "./HomeImport";
 import { HomeYAML } from "./HomeYAML";
 import { VersionsDrawer } from "./HomeVersions";
+import { ArrangeDrawer, arrangeSuggestions } from "./HomeArrange";
 import { timeAgo } from "./time";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
@@ -475,6 +476,7 @@ type DrawerState =
   | { kind: "link-new"; group?: string }
   | { kind: "look" }
   | { kind: "versions" } // decision 0105
+  | { kind: "arrange" } // decision 0106
   | { kind: "info"; id: number }
   | { kind: "info-widget" }
   | { kind: "bookmark"; id: number }
@@ -1303,6 +1305,16 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   };
 
   const suggestions = defs && data ? allSuggested(tiles, defs, configs) : [];
+  // The offer after a new install's first scan, answered once either way (decision 0106).
+  const [offerDone, setOfferDone] = useState(false);
+  const answerOffer = (show: boolean) => {
+    setOfferDone(true);
+    api.arrangeOffered().catch(() => undefined);
+    if (show) {
+      setEdit(true);
+      setDrawer({ kind: "arrange" });
+    }
+  };
   const addSuggested = async () => {
     let failed = 0;
     for (const w of suggestions) {
@@ -1631,6 +1643,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 <Icon name="code" /> Edit as YAML
                 <small>All of Home in one file, for fine control</small>
               </button>
+              <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "arrange" })}>
+                <Icon name="layout" /> Arrange Home for me
+                <small>A layout for what Rackward found, shown before anything changes</small>
+              </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "versions" })}>
                 <Icon name="backup" /> Versions
                 <small>Put Home back as it was before YAML, an import, a preset or Arrange Home</small>
@@ -1661,6 +1677,26 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               Dismiss
             </button>
           </p>
+        )}
+
+        {data?.arrange_offer && !edit && !offerDone && (
+          <div className="callout home-offer" role="note">
+            <Icon name="layout" size={18} />
+            <div>
+              <p>
+                <b>Rackward has found your apps.</b> Want it to arrange Home for you? It proposes a layout and changes
+                nothing until you apply it.
+              </p>
+              <p className="home-offer-actions">
+                <button type="button" className="primary" onClick={() => answerOffer(true)}>
+                  Show me a layout
+                </button>
+                <button type="button" onClick={() => answerOffer(false)}>
+                  No thanks
+                </button>
+              </p>
+            </div>
+          </div>
         )}
 
         {attnOpen && attention.length > 0 && (
@@ -1800,6 +1836,18 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             changed();
             setDrawer({ kind: "card", key, setup, made: !!setup });
             window.setTimeout(() => document.querySelector(`[data-dnd-kind="tile"][data-dnd-id="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 700);
+          }} />
+      )}
+      {edit && drawer?.kind === "arrange" && (
+        <ArrangeDrawer suggested={defs || data?.widgets === false ? arrangeSuggestions(suggestions) : null} onClose={() => setDrawer(null)}
+          onApplied={(version, done) => {
+            setDrawer(null);
+            reload();
+            reloadWidgets();
+            if (!done) return;
+            showToast(`Home is arranged: ${done} ${done === 1 ? "change" : "changes"}`, version
+              ? () => void api.restoreHomeVersion(version).then(() => (reload(), reloadWidgets(), showToast("Home is back as it was")), (x) => setErr(errText(x, "Could not undo it.")))
+              : undefined);
           }} />
       )}
       {edit && drawer?.kind === "versions" && (

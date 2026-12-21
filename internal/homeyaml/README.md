@@ -19,7 +19,8 @@ manager, `RemoveLink`, and `CheckInfo` for the info strip's settings).
   kind changing, the info strip's size and settings), and each change in words. A plan with a problem has no
   changes. **Warnings** (by line) are what Apply skips and don't stop it (decision 0103): a `service:` or `source:` key
   no card has any more (a scan dropped it) skips that card and its widgets. An unknown `link:` key, a key listed twice
-  and YAML that doesn't read stay problems. Meaning:
+  and YAML that doesn't read stay problems. A document built in code (no lines, such as `Current` or Arrange Home's,
+  decision 0106) checks the same: cards and groups count as listed by their presence, not their line. Meaning:
   - A section left out stays as it is.
   - A discovered card stays when left out. A link, or a card made for widgets (no address, kind `card`), left out
     is removed with its widgets (decision 0103); both are saved as the user's own (Manual). Bookmarks, info items

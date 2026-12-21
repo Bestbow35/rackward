@@ -14518,3 +14518,44 @@ p.link-source { margin: 0 0 0.6rem; }
 .link-guess > span:last-child {
   min-width: 0;
 }
+
+/* "Arrange Home for me" (decision 0106): the offer after the first scan, and the proposal. */
+.home-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px !important;
+}
+.ha-how p {
+  margin: 0;
+}
+/* The drawer's body spaces its children; a heading sits close to its list. */
+.ha-h {
+  margin: 6px 0 -6px;
+  font-size: 13px;
+}
+.ha-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ha-reasons li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.ha-reasons svg {
+  flex: none;
+  color: var(--muted);
+  position: relative;
+  top: 2px;
+}
+/* The whole list: the drawer scrolls, and a list that scrolls itself would shrink in its flex column. */
+.hy-changes.ha-changes {
+  max-height: none;
+  overflow: visible;
+  flex: none;
+}

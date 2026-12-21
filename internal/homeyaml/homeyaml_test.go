@@ -460,3 +460,20 @@ func TestCardLines(t *testing.T) {
 		t.Errorf("an unknown line: %v", err)
 	}
 }
+
+// A document built in code (no lines) checks like one read from a file: Home as it is changes nothing
+// (decision 0106: Arrange Home builds its document in code).
+func TestCurrentChangesNothing(t *testing.T) {
+	ex := existing()
+	ex.Groups = append(ex.Groups, store.HomeGroup{Name: "Docs", Position: 2})
+	p := Check(Current(ex), ex, &fake{})
+	if len(p.Changes) > 0 || len(p.Problems) > 0 || len(p.Warnings) > 0 {
+		t.Errorf("changes %q, problems %+v, warnings %+v", p.Changes, p.Problems, p.Warnings)
+	}
+	d := Current(ex)
+	gs := append(*d.Groups, (*d.Groups)[0])
+	d.Groups = &gs
+	if p := Check(d, ex, &fake{}); len(p.Problems) == 0 {
+		t.Error("a group twice, in code: no problem")
+	}
+}

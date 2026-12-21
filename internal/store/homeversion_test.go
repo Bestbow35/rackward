@@ -4,7 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
+	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/pressly/goose/v3"
 )
 
 // Home's versions (decision 0105): saved only when Home changed, the last 20 kept, and a restore that puts back
@@ -141,5 +146,38 @@ func TestHomeVersions(t *testing.T) {
 	}
 	if err := s.RestoreHomeVersion(ctx, 9999); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a missing version: %v", err)
+	}
+}
+
+// Migration 00054 (decision 0106): an install that has scanned isn't offered "Arrange Home"; a new one is.
+func TestArrangeOfferMigration(t *testing.T) {
+	ctx := context.Background()
+	for _, scanned := range []bool{false, true} {
+		s, err := Open(ctx, filepath.Join(t.TempDir(), "o.db"), quiet())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scanned {
+			cycle(t, s, dumbLab(), time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
+		}
+		fsys, err := fs.Sub(migrationFS, "migrations")
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := goose.NewProvider(goose.DialectSQLite3, s.db, fsys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.DownTo(ctx, 53); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Up(ctx); err != nil {
+			t.Fatal(err)
+		}
+		v, err := s.UISetting(ctx, "home_arrange_offered")
+		if err != nil || (v == "1") != scanned {
+			t.Errorf("scanned %v: offered %q %v", scanned, v, err)
+		}
+		_ = s.Close()
 	}
 }

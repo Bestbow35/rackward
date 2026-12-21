@@ -78,6 +78,9 @@ type HomeDTO struct {
 	Widgets bool `json:"widgets"`
 	// OwnIconFirst: a card shows the app's own icon before the bundled one.
 	OwnIconFirst bool `json:"own_icon_first"`
+	// ArrangeOffer: offer "Arrange Home for me", once, after a new install's
+	// first scan found something (decision 0106).
+	ArrangeOffer bool `json:"arrange_offer,omitempty"`
 	// M36: the page's layout and appearance, its background image's address
 	// ("" = none), the info strip and the bookmarks.
 	Look       home.Look         `json:"look"`
@@ -181,6 +184,9 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Attention = s.homeLive(ctx, tiles, out.Tiles, st)
+	if off, _ := hd.UISetting(ctx, settingArrangeOffered); off != "1" {
+		out.ArrangeOffer = slices.ContainsFunc(out.Tiles, func(t HomeTileDTO) bool { return t.Kind == "service" || t.Kind == "source" })
+	}
 	if err := s.homeLayout(ctx, hd, &out, s.renderedWidgets(ctx)); err != nil {
 		s.log.Error("api: start page layout", "err", err)
 	}

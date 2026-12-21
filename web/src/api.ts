@@ -1639,6 +1639,22 @@ export interface YAMLProblem {
   line: number;
   text: string;
 }
+/** Decision 0106: a widget the page suggests for Arrange Home (allSuggested: a login a source or media app lends). */
+export interface ArrangeSuggestion {
+  tile: string;
+  slug: string;
+  borrow: { from: string; name: string };
+  settings?: Record<string, string>;
+  insecure?: boolean;
+}
+
+/** Decision 0106: what Arrange Home would change, and why it hides and adds what it does. */
+export interface ArrangeProposal {
+  changes: string[];
+  reasons: string[];
+  problems: YAMLProblem[];
+}
+
 /** Decision 0105: a saved version of Home, as listed (its rows never leave the server). */
 export interface HomeVersion {
   id: number;
@@ -1810,6 +1826,8 @@ export interface HomeData {
   identify: boolean;
   widgets: boolean;
   own_icon_first: boolean;
+  /** Offer "Arrange Home for me", once, after a new install's first scan (decision 0106). */
+  arrange_offer?: boolean;
   summary: { up: number; down: number; unknown: number; hidden: number };
   // M36
   look: HomeLook;
@@ -3232,6 +3250,10 @@ export const api = {
   homeVersions: () => call<HomeVersion[]>("GET", "/api/home/versions"),
   saveHomeVersion: (cause: "preset") => call<{ id: number; saved: boolean }>("POST", "/api/home/versions", { cause }),
   restoreHomeVersion: (id: number) => call<void>("POST", `/api/home/versions/${id}/restore`),
+  checkArrange: (suggested: ArrangeSuggestion[]) => call<ArrangeProposal>("POST", "/api/home/arrange/check", { suggested }),
+  applyArrange: (suggested: ArrangeSuggestion[], changes: string[]) =>
+    call<{ done: string[]; problems: YAMLProblem[]; version: number }>("POST", "/api/home/arrange", { suggested, changes }),
+  arrangeOffered: () => call<void>("POST", "/api/home/arrange/offered"),
   checkHomeYAML: (yaml: string) => call<YAMLPlan>("POST", "/api/home/yaml/check", { yaml }),
   applyHomeYAML: (yaml: string) => call<YAMLResult>("PUT", "/api/home/yaml", { yaml }),
   removeGroup: (name: string) => call<void>("DELETE", `/api/home/groups/${encodeURIComponent(name)}`),
