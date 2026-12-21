@@ -377,10 +377,10 @@ func (pl *planner) cards(all []entry) {
 				pl.bad(c.line, "%s: %q isn't a bundled icon", c.Name, c.Icon)
 			case c.Icon == "upload" && (t.Stored == nil || t.Stored.Icon != "upload"):
 				pl.bad(c.line, "%s: upload an icon in its editor; here icon is a bundled icon's name", c.Name)
-			case t.Kind == "link" && !httpURL(c.URL) && (t.URL != "" || c.URL != ""):
+			case userMade(t) && !httpURL(c.URL) && (t.URL != "" || c.URL != ""):
 				pl.bad(c.line, "%s: a link's url starts with http:// or https://", c.Name)
-			case t.Kind == "link" && c.Name == "":
-				pl.bad(c.line, "a link needs a name")
+			case userMade(t) && c.Name == "":
+				pl.bad(c.line, "a %s needs a name", map[bool]string{true: "link", false: "card"}[t.Kind == "link"])
 			}
 			seen[c.Key] = c.line
 			key := c.Key
@@ -391,13 +391,14 @@ func (pl *planner) cards(all []entry) {
 			}
 		}
 	}
-	// Links the document leaves out are removed; cards Rackward found stay.
+	// Links and cards made for widgets that the document leaves out are
+	// removed, with their widgets; cards Rackward found stay (decision 0103).
 	for i := range pl.ex.Tiles {
 		t := &pl.ex.Tiles[i]
-		if t.Kind == "link" && seen[t.Key] == 0 {
-			key, name := t.Key, t.Name
+		if userMade(t) && seen[t.Key] == 0 {
+			key, what := t.Key, map[bool]string{true: "Link ", false: "Card "}[t.Kind == "link"]+t.Name
 			changed = true
-			pl.do("Link "+name+": removed (left out)", func(ctx context.Context, tg Target) error { return tg.RemoveLink(ctx, key) })
+			pl.do(what+": removed (left out)", func(ctx context.Context, tg Target) error { return tg.RemoveLink(ctx, key) })
 		}
 	}
 	// The order: cards as the document lists them, then the ones it leaves out, as they are.
@@ -420,7 +421,7 @@ func (pl *planner) cards(all []entry) {
 	if changed || !slices.Equal(listed, now) {
 		var rest []string
 		for i := range pl.ex.Tiles {
-			if t := &pl.ex.Tiles[i]; seen[t.Key] == 0 && t.Kind != "link" {
+			if t := &pl.ex.Tiles[i]; seen[t.Key] == 0 && !userMade(t) {
 				rest = append(rest, t.Key)
 			}
 		}
@@ -437,6 +438,11 @@ func (pl *planner) cards(all []entry) {
 		}
 	}
 }
+
+// userMade says a card is the user's own: a link, or a card made for widgets
+// with no address (kind "card", decision 0101). Both are stored as Manual
+// and removed when a document leaves them out (decision 0103).
+func userMade(t *homeimport.Tile) bool { return t.Kind == "link" || t.Kind == "card" }
 
 // found says a key names a card Rackward found (a service or a source), which a
 // later scan may no longer find. A link's key is the user's own: one that's
@@ -499,7 +505,7 @@ func (pl *planner) newLink(c *Card, group string, order *[]func() string) {
 
 // card plans one card's choices.
 func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
-	link := t.Kind == "link"
+	link := userMade(t) // stored as Manual: the store refuses a link: key otherwise
 	st := store.HomeTile{Key: t.Key}
 	if t.Stored != nil {
 		st = *t.Stored

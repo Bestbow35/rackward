@@ -41,6 +41,7 @@ func existing() homeimport.Existing {
 type fake struct {
 	calls []string
 	links int
+	tiles []store.HomeTile // what SetHomeTile was given
 }
 
 func (f *fake) log(format string, a ...any) { f.calls = append(f.calls, fmt.Sprintf(format, a...)) }
@@ -62,6 +63,7 @@ func (f *fake) SetHomeGroupOrder(_ context.Context, names []string) error {
 	return nil
 }
 func (f *fake) SetHomeTile(_ context.Context, t store.HomeTile) error {
+	f.tiles = append(f.tiles, t)
 	f.log("tile %s name=%s category=%s", t.Key, t.Name, t.Category)
 	return nil
 }
@@ -321,5 +323,85 @@ groups:
 	d, _ = Read([]byte("groups:\n  - name: A\n    cards:\n      - key: service:68\n        name: X\n      - key: link:99\n        name: Y\n"))
 	if p := Check(d, existing(), &fake{}); len(p.Problems) != 1 || len(p.Warnings) != 1 || len(p.Changes) != 0 {
 		t.Errorf("problems %v, warnings %v, changes %v", p.Problems, p.Warnings, p.Changes)
+	}
+}
+
+// withCard is existing() with a card made only for a widget (no address, decision 0101).
+func withCard() homeimport.Existing {
+	ex := existing()
+	st := store.HomeTile{Key: "link:2", Name: "Notes", Category: "Desk", Manual: true}
+	ex.Tiles = append(ex.Tiles, homeimport.Tile{Tile: home.Tile{Key: "link:2", Kind: "card", Name: "Notes", Category: "Desk"}, Stored: &st})
+	ex.Widgets = append(ex.Widgets, widgets.Config{ID: 8, Tile: "link:2", Slug: "note", Settings: map[string]string{"text": "Hi"},
+		SecretsSet: map[string]bool{}, Fields: []widgets.FieldChoice{}, Custom: []widgets.Custom{}, Interval: 900, Position: 1})
+	return ex
+}
+
+// A card made for widgets is the user's own, like a link: kept by a round trip, edited as one, removed when left out;
+// a card Rackward found stays when left out (decision 0103).
+func TestWidgetCard(t *testing.T) {
+	check := func(doc string) *Plan {
+		t.Helper()
+		d, err := Read([]byte(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := Check(d, withCard(), &fake{})
+		if len(p.Problems) > 0 {
+			t.Fatalf("problems: %v", p.Problems)
+		}
+		return p
+	}
+	b, err := Write(withCard())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := check(string(b)); len(p.Changes) > 0 {
+		t.Errorf("a round trip changes %v", p.Changes)
+	}
+
+	// Renamed: stored as the user's own card, which the store requires for a link: key.
+	renamed := strings.Replace(string(b), "name: Notes", "name: Desk notes", 1)
+	if renamed == string(b) {
+		t.Fatalf("the card isn't in the document:\n%s", b)
+	}
+	f := &fake{}
+	if r := Apply(context.Background(), check(renamed), f); len(r.Problems) > 0 {
+		t.Fatalf("apply: %v", r.Problems)
+	}
+	i := slices.IndexFunc(f.tiles, func(x store.HomeTile) bool { return x.Key == "link:2" })
+	if i < 0 || !f.tiles[i].Manual || f.tiles[i].Name != "Desk notes" {
+		t.Errorf("the card was saved as %+v", f.tiles)
+	}
+
+	// Left out: the card goes (its widget with it, in the real target), listed as a removal. Plex, a card
+	// Rackward found, is left out too and stays.
+	doc := `
+groups:
+  - name: Downloads
+    cards:
+      - key: service:1
+        name: Sonarr
+  - name: Docs
+    cards:
+      - key: link:1
+        name: Wiki
+        url: https://wiki.example.invalid
+`
+	p := check(doc)
+	if !slices.Contains(p.Changes, "Card Notes: removed (left out)") {
+		t.Errorf("changes: %v", p.Changes)
+	}
+	f = &fake{}
+	Apply(context.Background(), p, f)
+	if !slices.Contains(f.calls, "unlink link:2") {
+		t.Errorf("the card wasn't removed:\n%s", strings.Join(f.calls, "\n"))
+	}
+	for _, c := range f.calls {
+		if strings.Contains(c, "unlink service:2") || strings.HasPrefix(c, "order ") && strings.Contains(c, "link:2") {
+			t.Errorf("%q", c)
+		}
+	}
+	if !slices.Contains(f.calls, "order service:1,link:1,service:2") {
+		t.Errorf("Plex isn't kept at the end of the order:\n%s", strings.Join(f.calls, "\n"))
 	}
 }

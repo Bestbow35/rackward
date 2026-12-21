@@ -20,8 +20,9 @@ manager, `RemoveLink`, and `CheckInfo` for the info strip's settings).
   no card has any more (a scan dropped it) skips that card and its widgets. An unknown `link:` key, a key listed twice
   and YAML that doesn't read stay problems. Meaning:
   - A section left out stays as it is.
-  - A discovered card stays when left out. A link left out is removed. Bookmarks, info items and widgets left out
-    are removed. An entry with no key or id is new.
+  - A discovered card stays when left out. A link, or a card made for widgets (no address, kind `card`), left out
+    is removed with its widgets (decision 0103); both are saved as the user's own (Manual). Bookmarks, info items
+    and widgets left out are removed. An entry with no key or id is new.
   - A card's name and group are kept as stored when they equal what's shown now.
   - `keys:` replace a widget's keys. Keys left out are kept.
 - `Apply(ctx, Plan, Target) Result`: the plan's steps in an order the store accepts: groups left out, groups taken out
@@ -31,4 +32,4 @@ manager, `RemoveLink`, and `CheckInfo` for the info strip's settings).
 
 Tests: `homeyaml_test.go` covers a round trip that changes nothing, problems by line, apply with a fake target (a
 section, widths, a renamed card, a new link with a widget and a key, removals, the order), and a card that's gone
-being skipped while the rest applies.
+being skipped while the rest applies, and a card made for widgets (round trip, renamed, removed when left out).

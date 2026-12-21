@@ -15,6 +15,8 @@ source carries; set it to the new number with the release's section.
   floor plan image again, now reads it again instead of doing nothing.
 - **The "same height" setting says what it does.** It is now *All rows in a group match its tallest card*, with a note
   that cards in one row already line up and that it can leave empty space. Pages look the same as before.
+- **Clock, note and other widget-only cards in Home as YAML.** Renaming or moving one no longer fails on Apply, and
+  leaving one out of the document removes it, like a link (listed as a removal before you apply).
 
 ## v1.15.0 — 2026-12-21
 
