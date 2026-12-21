@@ -118,6 +118,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   (shared fields to the main row, the rest to the layout's), `AddHomeLink`, `DeleteHomeTile` (a link leaves every
   layout), `SetHomeOrder`, the group functions and the `home_look` UI setting follow it. `HomeNewCardsHidden` tells
   `home.Build` to hide a card the layout has no row for. `AddHomeLayout` copies the layout in the context.
+  Migration `00056` adds the version cause `share` (importing a shared layout, decision 0110).
   `CurrentHomeSnapshot` / `HomeVersionSnapshot` are for comparing (`internal/homeversion`), never sent out.
 - Routes (M11, migration `00019`, decision 0025): `route` (source, proxy, name, host, path, backend, tls, enabled,
   device_id of the proxy) rewritten whole by `SaveCycle` from `State.Routes`, read back by `LoadState`. Certificates are

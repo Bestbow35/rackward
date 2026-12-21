@@ -306,6 +306,9 @@ func build(d Deps) (http.Handler, []string) {
 	api("PUT /api/home/layouts/{slug}", s.putHomeLayout)
 	api("DELETE /api/home/layouts/{slug}", s.deleteHomeLayout)
 	api("PUT /api/home/layouts-order", s.putHomeLayoutOrder)
+	api("GET /api/home/share", s.exportHomeShare) // decision 0110
+	api("POST /api/home/share/check", s.checkHomeShare)
+	api("POST /api/home/share", s.applyHomeShare)
 	api("GET /api/home/icons/search", s.searchIcons)
 	api("GET /api/home/icons/bundled/{app}", s.bundledIcon)
 	api("GET /api/home/icons/upload/{key}/{variant}", s.uploadedIcon)

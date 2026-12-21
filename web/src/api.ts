@@ -1710,11 +1710,20 @@ export interface ArrangeProposal {
   problems: YAMLProblem[];
 }
 
+/** Decision 0110: what importing a shared layout would do. */
+export interface LayoutShare {
+  matched: string[];
+  missing: string[];
+  staying: string[];
+  changes: string[];
+  problems: YAMLProblem[];
+}
+
 /** Decision 0105: a saved version of Home, as listed (its rows never leave the server). */
 export interface HomeVersion {
   id: number;
   at: string;
-  cause: "yaml" | "import" | "preset" | "arrange" | "restore" | "layout";
+  cause: "yaml" | "import" | "preset" | "arrange" | "restore" | "layout" | "share";
   /** What restoring it would change, in words. */
   changes: string[];
 }
@@ -3327,6 +3336,10 @@ export const api = {
     call<void>("PUT", `/api/home/layouts/${encodeURIComponent(slug)}`, l),
   removeHomeLayout: (slug: string) => call<void>("DELETE", `/api/home/layouts/${encodeURIComponent(slug)}`),
   orderHomeLayouts: (slugs: string[]) => call<void>("PUT", "/api/home/layouts-order", { slugs }),
+  shareLayout: () => call<{ yaml: string }>("GET", "/api/home/share").then((r) => r.yaml),
+  checkSharedLayout: (yaml: string) => call<LayoutShare>("POST", "/api/home/share/check", { yaml }),
+  importSharedLayout: (yaml: string, changes: string[]) =>
+    call<{ done: string[]; problems: YAMLProblem[]; version: number }>("POST", "/api/home/share", { yaml, changes }),
   seeGateway: () => call<GatewaySeen>("POST", "/api/setup/gateway"),
   checkArrange: (suggested: ArrangeSuggestion[]) => call<ArrangeProposal>("POST", "/api/home/arrange/check", { suggested }),
   applyArrange: (suggested: ArrangeSuggestion[], changes: string[]) =>

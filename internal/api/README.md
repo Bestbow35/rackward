@@ -122,6 +122,11 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   must be `service:` or `source:`; `description`, `icon` and `span` omitted = kept; `span` 0–4 columns, decision 0073; `color` `#rrggbb` or `""` and `color_style` `""`/`gradient`/`solid`, decision 0074), `DELETE /api/home/tiles/{key}` (removes a link, resets any other tile), `POST /api/home/links`,
   `PUT /api/home/order` (`{keys}`: every tile in its new order), `POST /api/home/refresh` (503 when
   `services.identify` is off). SSE `home` after every edit and whenever the home loop's reads change a tile.
+- Shared layouts (`homeshare.go`, decision 0110): `GET /api/home/share` (`{yaml}`: the layout being viewed, from
+  `internal/homeshare`'s allow-list; the page shows it and downloads that text), `POST /api/home/share/check`
+  (`{yaml}` → `{matched, missing, staying, changes, problems}`; a file that doesn't read is a problem, nothing else
+  happens), `POST /api/home/share` (`{yaml, changes}`: applied only when the changes are the ones shown, else 409;
+  saves a version first, cause `share`).
 - Home's layouts (`homelayouts.go`, decision 0109): every `/api/home` route takes `?layout=<slug>` (default `main`),
   put in the request's context for the store; an unknown one reads as the main layout and refuses a change (404).
   Homepage's import and export always use the main layout. `GET /api/home` adds `layouts` (`{slug, name, new_cards}`,

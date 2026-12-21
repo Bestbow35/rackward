@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inHomeLayout } from "./api";
 import { freeLayoutName, layoutURL } from "./HomeLayouts";
+import { shareFileName } from "./HomeShare";
 import { href, parseRoute } from "./route";
 
 // Decision 0109: Home's requests carry the layout; a layout opens by URL.
@@ -23,5 +24,14 @@ describe("layouts", () => {
   it("finds a free name", () => {
     expect(freeLayoutName([{ slug: "main", name: "Main" }])).toBe("New layout");
     expect(freeLayoutName([{ slug: "main", name: "Main" }, { slug: "new-layout", name: "new layout" }])).toBe("New layout 2");
+  });
+});
+
+
+describe("shared layouts", () => {
+  it("names the file after the layout", () => {
+    expect(shareFileName("main")).toBe("rackward-layout.yaml");
+    expect(shareFileName("wall-tablet")).toBe("rackward-layout-wall-tablet.yaml");
+    expect(shareFileName("../x")).toBe("rackward-layout-x.yaml");
   });
 });

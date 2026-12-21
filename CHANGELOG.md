@@ -44,6 +44,10 @@ source carries; set it to the new number with the release's section.
   settings, groups, card places, widths and hidden cards; names, icons, widgets and keys stay shared. Each browser
   remembers which one it shows, and `#/home?layout=wall-tablet` opens one by address. Make them in *Edit → More →
   Layouts*; each says whether cards found later show or stay hidden there. Home as YAML edits one layout at a time.
+- **Share a layout**: *Edit → More → Share this layout* shows a file you can post anywhere. It has the page settings,
+  groups and where each app goes, by app (`plex`, `radarr`), and no addresses, names, keys, links, bookmarks, widgets
+  or notes. You see the exact file before it downloads. *Import a shared layout* lists the apps that matched, those you
+  don't have and the cards that stay put, and changes nothing until you apply it. Home is saved as a version first.
 - Arrange Home gives a full-width group with a wide card 4 columns, so no row is left with a gap.
 
 ## v1.15.0 — 2026-12-21

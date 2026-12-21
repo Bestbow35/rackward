@@ -14763,3 +14763,34 @@ p.link-source { margin: 0 0 0.6rem; }
     max-width: 8rem;
   }
 }
+/* Shareable layouts (decision 0110). */
+.hs-file {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: calc(100vh - 260px);
+}
+.hs-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.hs-paste {
+  width: 100%;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.hs-list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}

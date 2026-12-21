@@ -33,7 +33,7 @@ import (
 const HomeVersionsKept = 20
 
 // HomeVersionCauses are what saves a version.
-var HomeVersionCauses = []string{"yaml", "import", "preset", "arrange", "restore", "layout"}
+var HomeVersionCauses = []string{"yaml", "import", "preset", "arrange", "restore", "layout", "share"}
 
 // homeTables are Home's own tables a version holds, each with the columns its
 // rows are ordered by (so the same Home gives the same version).

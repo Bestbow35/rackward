@@ -14,6 +14,7 @@ const causes: Record<HomeVersion["cause"], string> = {
   arrange: "Before Arrange Home",
   restore: "Before a restore",
   layout: "Before removing a layout",
+  share: "Before importing a shared layout",
 };
 
 export function VersionsDrawer({ onRestored, onClose }: { onRestored: (v: HomeVersion) => void; onClose: () => void }) {

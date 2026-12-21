@@ -50,6 +50,7 @@ import { HomeYAML } from "./HomeYAML";
 import { VersionsDrawer } from "./HomeVersions";
 import { ArrangeDrawer, arrangeSuggestions } from "./HomeArrange";
 import { LayoutPicker, LayoutsDrawer } from "./HomeLayouts";
+import { ImportShareDrawer, ShareDrawer } from "./HomeShare";
 import { timeAgo } from "./time";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
@@ -481,6 +482,8 @@ type DrawerState =
   | { kind: "versions" } // decision 0105
   | { kind: "arrange" } // decision 0106
   | { kind: "layouts" } // decision 0109
+  | { kind: "share" } // decision 0110
+  | { kind: "share-import" }
   | { kind: "info"; id: number }
   | { kind: "info-widget" }
   | { kind: "bookmark"; id: number }
@@ -1672,6 +1675,14 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
                 <Icon name="layout" /> Layouts
                 <small>A layout for each screen: a wall tablet, a phone</small>
               </button>
+              <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "share" })}>
+                <Icon name="share" /> Share this layout
+                <small>A file safe to post: no addresses, names or keys</small>
+              </button>
+              <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "share-import" })}>
+                <Icon name="upload" /> Import a shared layout
+                <small>Someone's layout, matched to your apps</small>
+              </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "versions" })}>
                 <Icon name="backup" /> Versions
                 <small>Put Home back as it was before YAML, an import, a preset or Arrange Home</small>
@@ -1873,6 +1884,18 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             if (!done) return;
             showToast(`Home is arranged: ${done} ${done === 1 ? "change" : "changes"}`, version
               ? () => void api.restoreHomeVersion(version).then(() => (reload(), reloadWidgets(), showToast("Home is back as it was")), (x) => setErr(errText(x, "Could not undo it.")))
+              : undefined);
+          }} />
+      )}
+      {edit && drawer?.kind === "share" && data && <ShareDrawer layout={data.layout} onClose={() => setDrawer(null)} />}
+      {edit && drawer?.kind === "share-import" && (
+        <ImportShareDrawer onClose={() => setDrawer(null)}
+          onApplied={(version, done) => {
+            setDrawer(null);
+            reload();
+            if (!done) return;
+            showToast(`The layout is imported: ${done} ${done === 1 ? "change" : "changes"}`, version
+              ? () => void api.restoreHomeVersion(version).then(() => (reload(), showToast("Home is back as it was")), (x) => setErr(errText(x, "Could not undo it.")))
               : undefined);
           }} />
       )}

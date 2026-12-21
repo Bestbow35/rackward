@@ -29,7 +29,7 @@ type HomeVersionData interface {
 type HomeVersionDTO struct {
 	ID    int64     `json:"id"`
 	At    time.Time `json:"at"`
-	Cause string    `json:"cause"` // yaml | import | preset | arrange | restore | layout
+	Cause string    `json:"cause"` // yaml | import | preset | arrange | restore | layout | share
 	// Changes is what restoring it would change, in words (names only).
 	Changes []string `json:"changes"`
 }
