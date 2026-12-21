@@ -171,7 +171,10 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
         <Toggle checked={l.show_device} onChange={(v) => set("show_device", v, 0)} title="Under the name when the card has no description shown">
           The device it runs on
         </Toggle>
-        <Toggle checked={l.show_address} onChange={(v) => set("show_address", v, 0)}>Its address</Toggle>
+        <Toggle checked={l.show_address} onChange={(v) => set("show_address", v, 0)}
+          title="For every browser. Hide IPs on Home changes it for one browser only, until it's clicked again">
+          Its address
+        </Toggle>
         <Toggle checked={l.show_guest} onChange={(v) => set("show_guest", v, 0)}>A guest's line, like "LXC running on pve-01"</Toggle>
         {/* Cards in one row already line up; this makes every row of a group as tall as its tallest card (decision 0103). */}
         <Toggle checked={l.equal_heights} onChange={(v) => set("equal_heights", v, 0)}>All rows in a group match its tallest card</Toggle>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HomeTile } from "./api";
-import { applyTilePatch, cardLines, cardSub, tileEdit, withLine } from "./homeModel";
+import { addressesShown, addressPref, applyTilePatch, cardLines, cardSub, settleAddresses, tileEdit, toggleAddresses, withLine } from "./homeModel";
 
 const svc: HomeTile = {
   key: "service:1", kind: "service", name: "Sonarr", app: "sonarr", app_name: "Sonarr", category: "Media", url: "http://10.0.0.5:8989",
@@ -70,5 +70,28 @@ describe("cardLines", () => {
     expect(t.show).toBeUndefined();
     expect(tileEdit(svc, { show: { guest: false } }).show).toEqual({ guest: false });
     expect(tileEdit(svc, { name: "x" }).show).toBeUndefined(); // left out: kept
+  });
+});
+
+// Decision 0104: Hide IPs is this browser's choice over the page's, kept only while it differs.
+describe("Hide IPs", () => {
+  it("follows the page until clicked", () => {
+    expect(addressesShown(null, true)).toBe(true);
+    expect(addressesShown(null, false)).toBe(false);
+  });
+  it("overrides the page, and a second click goes back to it", () => {
+    expect(toggleAddresses(null, true)).toBe("hidden");
+    expect(toggleAddresses("hidden", true)).toBeNull();
+    expect(toggleAddresses(null, false)).toBe("shown");
+    expect(toggleAddresses("shown", false)).toBeNull();
+  });
+  it("keeps a browser's saved choice unless the page already makes it", () => {
+    expect(addressPref("hidden")).toBe("hidden"); // saved before the page setting existed: still hidden
+    expect(settleAddresses("hidden", true)).toBe("hidden");
+    expect(settleAddresses("shown", true)).toBeNull(); // the old default: the page decides
+    expect(settleAddresses("hidden", false)).toBeNull();
+    expect(settleAddresses("shown", false)).toBe("shown");
+    expect(addressPref(null)).toBeNull();
+    expect(addressPref("junk")).toBeNull();
   });
 });

@@ -22,6 +22,15 @@ smaller cards.
 - The card editor offers, under *On the page*, each line the card has: *As the page*, *Show* or *Hide*.
 - Homepage's files have nothing like these lines, so the Homepage import and export don't carry them.
 
+### Hide IPs: one browser's choice over the page's
+- `show_address` is the default for every browser. *Hide IPs* / *Show IPs* stays, as this browser's choice over it, kept under
+  the same key (`rackward.home.addresses`, `hidden` or `shown`).
+- The choice lasts only while it differs from the page: a click that brings it back to the page's setting drops it, and so
+  does loading Home when the page already makes it. A browser that saved `hidden` before keeps hiding addresses; one that
+  saved `shown` had the old default and now follows the page, which also shows them, so nothing changes on screen.
+- *Hide IPs* hides every address, also on a card that shows its own: it's for screenshots. *Show IPs* reads the page as
+  showing addresses; a card that hides its own still does.
+
 ## Consequences
 - Existing pages and cards look the same after an upgrade.
 - A YAML document written before this has no `show:`; applying it puts cards that chose their lines back on the page's.

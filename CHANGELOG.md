@@ -20,6 +20,9 @@ source carries; set it to the new number with the release's section.
 - **Choose the lines on your cards.** *Page settings* can turn off a card's address, the device it runs on, a guest's
   line ("LXC running on …") and its description, for every card. A card can choose its own: click it and pick *Show*,
   *Hide* or *As the page*. Home as YAML has them too (`show_address`… on the page, `show:` on a card).
+- **Hide IPs is saved with the page.** Turning off addresses in *Page settings* hides them in every browser. The
+  *Hide IPs* button still works, for this browser only, until you click it again. A browser where you had already
+  hidden them keeps them hidden.
 
 ## v1.15.0 — 2026-12-21
 

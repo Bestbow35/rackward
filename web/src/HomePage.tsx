@@ -48,7 +48,7 @@ import { HomeYAML } from "./HomeYAML";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, placeAmong, swallowClick, useDrag, type DragKind, type DragState } from "./homeDrag";
-import { applyTilePatch, cardLines, cardSub, ownCard, sentPatch, tileEdit, type AddressPref, type TilePatch } from "./homeModel";
+import { addressesShown, addressPref, applyTilePatch, cardLines, cardSub, ownCard, sentPatch, settleAddresses, tileEdit, toggleAddresses, type AddressPref, type TilePatch } from "./homeModel";
 import { flowRows, rowTemplate, snapWidth, widthLabel, WIDTHS } from "./homeFlow";
 import { Menu } from "./Menu";
 import { Icon } from "./Icons";
@@ -67,13 +67,17 @@ function load(key: string): string | null {
     return null;
   }
 }
-function save(key: string, v: string) {
+function save(key: string, v: string | null) {
   try {
-    localStorage.setItem(key, v);
+    if (v === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, v);
   } catch {
     /* storage blocked: lasts for this page only */
   }
 }
+
+/** Where this browser keeps its Hide IPs choice (decision 0104: over the page's show_address). */
+const addressKey = "rackward.home.addresses";
 
 /** A stable hue per name, for tiles without an icon. */
 function hue(s: string): number {
@@ -493,8 +497,9 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [by, setBy] = useState<GroupBy>(() => (load("rackward.home.group") === "device" ? "device" : "category"));
-  // The addresses under the cards, hidden for a screenshot or a screen others see: this browser's choice.
-  const [hideAddr, setHideAddr] = useState(() => load("rackward.home.addresses") === "hidden");
+  // The addresses under the cards: the page's setting, unless this browser chose otherwise with Hide IPs, for a
+  // screenshot or a screen others see (decision 0104).
+  const [addrPref, setAddrPref] = useState<AddressPref>(() => addressPref(load(addressKey)));
   const [edit, setEdit] = useState(false);
   const [attnOpen, setAttnOpen] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
@@ -749,10 +754,22 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     };
   }, [look.title]);
 
+  const addrShown = addressesShown(addrPref, look.show_address);
   const toggleAddr = () => {
-    setHideAddr(!hideAddr);
-    save("rackward.home.addresses", hideAddr ? "shown" : "hidden");
+    const n = toggleAddresses(addrPref, look.show_address);
+    setAddrPref(n);
+    save(addressKey, n);
   };
+  // Once the page's setting is known, a saved choice it already makes is dropped.
+  const savedShowAddress = data?.look?.show_address;
+  useEffect(() => {
+    if (savedShowAddress === undefined) return;
+    setAddrPref((p) => {
+      const n = settleAddresses(p, savedShowAddress);
+      if (n !== p) save(addressKey, n);
+      return n;
+    });
+  }, [savedShowAddress]);
   const pickGroup = (g: GroupBy) => {
     setBy(g);
     save("rackward.home.group", g);
@@ -1337,7 +1354,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               const t = withPreview(raw);
               const want = resize?.key === key ? resize.span : Math.max(1, t.span ?? 0);
               return (
-                <Tile key={key} t={t} look={look} addresses={hideAddr ? "hidden" : null} edit={edit} list={list} index={i} span={stacked ? 1 : Math.min(want, cols)}
+                <Tile key={key} t={t} look={look} addresses={addrPref} edit={edit} list={list} index={i} span={stacked ? 1 : Math.min(want, cols)}
                   placeholder={tileDrag?.id === key} editing={editingKey === key} resizing={resize?.key === key} canResize={!stacked && cols > 1}
                   start={start} onOpen={(x) => openDrawer({ kind: "card", key: x.key })} onPatch={quickPatch}
                   onKeyMove={(k, s) => keyMove("tile", k, s)} onResizeStart={startResize} />
@@ -1536,8 +1553,12 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </button>
           </span>
           <button type="button" onClick={toggleAddr}
-            title={hideAddr ? "Show the addresses under the cards again" : "Hide the addresses under the cards (in this browser only)"}>
-            <Icon name={hideAddr ? "eye" : "eyeOff"} size={15} /> {hideAddr ? "Show IPs" : "Hide IPs"}
+            title={
+              addrPref === null
+                ? `${addrShown ? "Hide" : "Show"} the addresses under the cards in this browser. Page settings set it for everyone.`
+                : "Back to the page's setting for the addresses"
+            }>
+            <Icon name={addrShown ? "eyeOff" : "eye"} size={15} /> {addrShown ? "Hide IPs" : "Show IPs"}
           </button>
           {!edit && (
             <button onClick={() => setEdit(true)} title="Arrange and change Home: drag cards, groups and bookmarks, add widgets, set the look">

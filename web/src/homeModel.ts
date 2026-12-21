@@ -113,3 +113,21 @@ export function withLine(show: CardShow | undefined, k: CardLine, v: boolean | u
   else n[k] = v;
   return n;
 }
+
+/** Whether this browser shows the addresses: its own choice, else the page's (decision 0104). */
+export const addressesShown = (pref: AddressPref, page: boolean): boolean => (pref === null ? page : pref === "shown");
+
+/** This browser's choice after Hide IPs / Show IPs. A click that brings it back to the page's setting
+ * drops the choice, so the page decides again: the override lasts only while it differs. */
+export function toggleAddresses(pref: AddressPref, page: boolean): AddressPref {
+  const next = !addressesShown(pref, page);
+  return next === page ? null : next ? "shown" : "hidden";
+}
+
+/** A saved choice the page already makes is forgotten: a browser that saved "hidden" before the page
+ * setting existed keeps hiding them; one that saved "shown" had the default, and follows the page. */
+export const settleAddresses = (pref: AddressPref, page: boolean): AddressPref =>
+  pref !== null && (pref === "shown") === page ? null : pref;
+
+/** A stored Hide IPs choice, read from what a browser holds. */
+export const addressPref = (v: string | null): AddressPref => (v === "hidden" || v === "shown" ? v : null);
