@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { api, HttpError, type ImportFiles, type ImportPlan, type ImportResult, type ImportWidget } from "./api";
 import { Icon } from "./Icons";
+import { takeFiles } from "./files";
 
 const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x.message : dflt);
 
@@ -45,10 +46,10 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const load = async (list: FileList | null) => {
-    if (!list) return;
+  const load = async (list: File[]) => {
+    if (list.length === 0) return;
     const next = { ...files };
-    for (const f of Array.from(list)) {
+    for (const f of list) {
       const k = fileNames.find((n) => f.name.toLowerCase().startsWith(n.key))?.key;
       if (!k) {
         setErr(`${f.name}: name it services, bookmarks, widgets or settings (.yaml)`);
@@ -110,7 +111,7 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
       </p>
       <label className="hi-upload">
         <Icon name="download" size={15} /> Upload files
-        <input type="file" multiple accept=".yaml,.yml,text/yaml" onChange={(e) => void load(e.target.files)} />
+        <input type="file" multiple accept=".yaml,.yml,text/yaml" onChange={(e) => void load(takeFiles(e.target))} />
       </label>
       <div className="hi-files">
         {fileNames.map((f) => (

@@ -30,6 +30,7 @@ import { Icon } from "./Icons";
 import { errText, SaveStatus, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
 import { AttentionView, ClockView, NoteView, WeatherView } from "./HomeOwn";
+import { takeFiles } from "./files";
 
 // --- values ---
 
@@ -1601,14 +1602,14 @@ export function IconPicker({ t, choice, onChoice, onChanged, bundledOnly, automa
         <label>
           Upload {up.has("main") ? "(replace)" : ""}
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico"
-            onChange={(e) => upload("main", e.target.files?.[0])} />
+            onChange={(e) => upload("main", takeFiles(e.target)[0])} />
         </label>
         {up.has("main") && (
           <>
             <label>
               For dark backgrounds (optional)
               <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico"
-                onChange={(e) => upload("other", e.target.files?.[0])} />
+                onChange={(e) => upload("other", takeFiles(e.target)[0])} />
             </label>
             <button type="button" className="danger" onClick={() => drop("main")}>
               Remove uploads

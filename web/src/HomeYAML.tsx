@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, HttpError, type YAMLPlan, type YAMLProblem, type YAMLResult } from "./api";
 import { Icon } from "./Icons";
+import { takeFiles } from "./files";
 
 const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x.message : dflt);
 
@@ -122,8 +123,8 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
     requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2));
   };
 
-  const upload = async (list: FileList | null) => {
-    const f = list?.[0];
+  const upload = async (list: File[]) => {
+    const f = list[0];
     if (f) edit(await f.text());
   };
   const download = () => {
@@ -173,7 +174,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
         <span className="spacer" />
         <label className="hi-upload button-like">
           <Icon name="upload" size={14} /> Open a file
-          <input type="file" accept=".yaml,.yml,text/yaml" onChange={(e) => void upload(e.target.files)} />
+          <input type="file" accept=".yaml,.yml,text/yaml" onChange={(e) => void upload(takeFiles(e.target))} />
         </label>
         <button type="button" onClick={download}>
           <Icon name="download" size={14} /> Download

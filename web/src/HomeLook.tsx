@@ -5,6 +5,7 @@ import { useRef, useState, type DragEvent } from "react";
 import { api, type HomeLook } from "./api";
 import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { Icon } from "./Icons";
+import { takeFiles } from "./files";
 
 const filtersDefault = { bg_blur: 0, bg_saturate: 100, bg_brightness: 100, bg_opacity: 100 };
 const rangeDefault = { ...filtersDefault, side_opacity: 55, card_opacity: 100 };
@@ -240,7 +241,7 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
             {uploading ? "Uploading…" : shownBg ? "Drop an image here to replace it, or" : "Drop an image here, or"}{" "}
             <label className="link-btn hd-file">
               choose a file
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => void upload(e.target.files?.[0])} />
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => void upload(takeFiles(e.target)[0])} />
             </label>
             <span className="muted small"> PNG, JPEG, WebP or GIF, up to 10 MB.</span>
           </span>

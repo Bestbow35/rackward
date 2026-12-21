@@ -11,6 +11,8 @@ source carries; set it to the new number with the release's section.
 - **Home as YAML applies even when a card has gone.** If a scan no longer finds a service or source that your document
   lists, that card is skipped and shown as a warning with its line, and everything else is applied. Before, the whole
   document was refused.
+- **Picking the same file again works.** Opening the same YAML file twice, or choosing the same background, icon or
+  floor plan image again, now reads it again instead of doing nothing.
 
 ## v1.15.0 — 2026-12-21
 

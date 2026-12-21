@@ -33,6 +33,7 @@ import { href, navigate } from "./route";
 import { usePanZoom, useZoom } from "./usePanZoom";
 import { useStream } from "./useStream";
 import { TOUCH, useMedia } from "./usePhone";
+import { takeFiles } from "./files";
 
 const PX = 48; // pixels per metre at 100 %
 type Mode = "select" | "wall" | "room" | "measure" | "place";
@@ -968,7 +969,7 @@ function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; relo
         </button>{" "}
         on a wall you know the length of.
       </p>
-      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={(e) => upload(takeFiles(e.target)[0])} />
       {floor.image_sha && (
         <button className="linklike small" onClick={() => api.removeFloorImage(floor.id).then(reload, (x) => setErr(errText(x, "Could not remove it.")))}>
           Remove the image
