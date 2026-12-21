@@ -1724,7 +1724,12 @@ export interface HomeLook {
   side_opacity: number;
   card_color: string;
   card_opacity: number;
+  /** Decision 0108: a built-in wallpaper by name, drawn in place of an uploaded image ("" = the image, if any). */
+  wallpaper: string;
 }
+
+/** The built-in wallpapers (home.Wallpapers; drawn by styles.css as --wp-<name>). */
+export const WALLPAPERS = ["aurora", "dusk", "slate", "meadow", "ember", "tide"] as const;
 
 /** What the app frame draws behind every page (GET /api/home/backdrop). */
 export interface Backdrop {
@@ -1859,7 +1864,7 @@ export function lookOf(l: Partial<HomeLook> | undefined): HomeLook {
     title: "", target: "_blank", status: "dot", stats: true, live: true, problems: true,
     show_address: true, show_device: true, show_guest: true, show_description: true, equal_heights: false, full_width: false, max_group_columns: 4,
     bg_blur: 0, bg_saturate: 100, bg_brightness: 100, bg_opacity: 100, card_blur: "", header_style: "underlined",
-    quick_launch: true, card_size: "", bg_scope: "", side_opacity: 55, card_color: "", card_opacity: 100,
+    quick_launch: true, card_size: "", bg_scope: "", side_opacity: 55, card_color: "", card_opacity: 100, wallpaper: "",
     ...l,
     tabs: l?.tabs ?? [],
   };

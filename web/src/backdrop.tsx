@@ -3,7 +3,7 @@
 // page (or Home only). Home reports what it shows, drafts included, so a
 // change shows everywhere as it is made.
 import { createContext, useCallback, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { api, type Backdrop } from "./api";
+import { api, WALLPAPERS, type Backdrop } from "./api";
 
 const SetContext = createContext<(b: Backdrop) => void>(() => undefined);
 
@@ -36,12 +36,19 @@ export function BackdropProvider({ set, children }: { set: (b: Backdrop) => void
   return <SetContext.Provider value={set}>{children}</SetContext.Provider>;
 }
 
-/** The image layer's style, or undefined when nothing is drawn on this page. */
+/** The built-in wallpaper a look draws, if any (decision 0108): a known name only. */
+export function wallpaperOf(name: string | undefined): string | undefined {
+  return name && (WALLPAPERS as readonly string[]).includes(name) ? `var(--wp-${name})` : undefined;
+}
+
+/** The image layer's style, or undefined when nothing is drawn on this page. A wallpaper is drawn in place of the
+ * uploaded image (decision 0108). */
 export function backdropStyle(b: Backdrop | undefined, page: string): CSSProperties | undefined {
-  if (!b?.background || (b.look.bg_scope === "home" && page !== "home")) return undefined;
+  const wp = wallpaperOf(b?.look.wallpaper);
+  if (!b || (!b.background && !wp) || (b.look.bg_scope === "home" && page !== "home")) return undefined;
   const l = b.look;
   return {
-    backgroundImage: `url("${b.background}")`,
+    backgroundImage: wp ?? `url("${b.background}")`,
     filter: `blur(${l.bg_blur}px) saturate(${l.bg_saturate}%) brightness(${l.bg_brightness}%)`,
     opacity: l.bg_opacity / 100,
   };

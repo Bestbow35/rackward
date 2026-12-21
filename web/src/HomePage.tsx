@@ -56,7 +56,7 @@ import { flowRows, rowTemplate, snapWidth, widthLabel, WIDTHS } from "./homeFlow
 import { Menu } from "./Menu";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
-import { inkOn, useReportBackdrop } from "./backdrop";
+import { inkOn, useReportBackdrop, wallpaperOf } from "./backdrop";
 import { fmtPct } from "./ServicesPage";
 import { href, useViewState } from "./route";
 import { useStream } from "./useStream";
@@ -1514,7 +1514,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <AttentionContext.Provider value={data?.attention ?? []}>
     <div className="page">
       <PageBar stream={stream} current="home" />
-      <main className={`page-body home ${look.full_width ? "home-full" : ""} ${look.card_blur ? `home-blur-${look.card_blur}` : ""} ${bg ? "home-has-bg" : ""}
+      <main className={`page-body home ${look.full_width ? "home-full" : ""} ${look.card_blur ? `home-blur-${look.card_blur}` : ""} ${bg || wallpaperOf(look.wallpaper) ? "home-has-bg" : ""}
         home-head-${look.header_style} ${look.card_size ? `home-cards-${look.card_size}` : ""} ${cardVars.cls} ${edit ? "home-editing" : ""} ${drawer && edit ? "home-drawer-open" : ""}
         ${drag ? `dnd-dragging dnd-dragging-${drag.kind}` : ""}`} style={cardVars.style}>
         <PageHeader

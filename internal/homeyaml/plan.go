@@ -145,6 +145,9 @@ func (pl *planner) page(l home.Look) {
 	var keys []string
 	for k := range b {
 		if fmt.Sprint(a[k]) != fmt.Sprint(b[k]) {
+			if k == "wallpaper" {
+				k = "background" // its name here (decision 0108)
+			}
 			keys = append(keys, k)
 		}
 	}

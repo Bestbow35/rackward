@@ -37,6 +37,9 @@ source carries; set it to the new number with the release's section.
 - **Find my router** on Get started: one click reads the web page of the gateway this host uses (no login, a few
   seconds at most) and, when it can tell, offers the matching source's form with the address filled in: "This looks
   like a UniFi gateway. Connect it?" When it can't tell, it says so and points to the list.
+- **Six built-in wallpapers** for Home (aurora, dusk, slate, meadow, ember, tide), each with a light and a dark look
+  that suit frosted cards. Pick one in *Page settings → Background*, or write `background: dusk` in Home as YAML. An
+  uploaded image works as before, and stays when you try a wallpaper.
 
 ## v1.15.0 — 2026-12-21
 

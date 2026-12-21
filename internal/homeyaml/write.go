@@ -29,8 +29,9 @@ const header = `Home as YAML. Apply reads the whole document first; nothing chan
 - bookmarks and info items left out are removed; a new one has no id.
 - widgets: keys are never shown here. Give keys: {name: value} only to replace them.`
 
-const pageHelp = `target: _blank or _self · status: dot, text or off · card_blur: "", sm, md, lg or xl
+var pageHelp = `target: _blank or _self · status: dot, text or off · card_blur: "", sm, md, lg or xl
 header_style: underlined, boxed or clean · card_size: "", sm or lg · bg_scope: "" (everywhere) or home
+background: a built-in wallpaper (` + strings.Join(home.Wallpapers, ", ") + `) or "" for the uploaded image, if any
 equal_heights: every row in a group as tall as its tallest card (cards in one row line up anyway)`
 
 // place is a group as Home draws it: its look, cards, bookmarks and the

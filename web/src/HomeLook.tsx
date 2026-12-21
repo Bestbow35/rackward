@@ -2,7 +2,8 @@
 // UI. Decision 0073: every choice shows on the page at once and saves itself;
 // "Undo my changes" puts back the page as it was when the drawer opened.
 import { useRef, useState, type DragEvent } from "react";
-import { api, type HomeLook } from "./api";
+import { api, WALLPAPERS, type HomeLook } from "./api";
+import { wallpaperOf } from "./backdrop";
 import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { Icon } from "./Icons";
 import { takeFiles } from "./files";
@@ -274,6 +275,20 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
 
       <section className="hd-sec">
         <h3>Background</h3>
+        <div className="hd-wps" role="radiogroup" aria-label="Wallpaper">
+          {(["", ...WALLPAPERS] as string[]).map((w) => (
+            <button key={w || "none"} type="button" role="radio" aria-checked={(l.wallpaper ?? "") === w} className="hd-wp"
+              onClick={() => set("wallpaper", w, 0)}>
+              <span className="hd-wp-swatch" style={w ? { backgroundImage: wallpaperOf(w) } : shownBg ? { backgroundImage: `url("${shownBg}")` } : undefined}>
+                {!w && !shownBg && <Icon name="close" size={14} />}
+              </span>
+              {w ? w[0]!.toUpperCase() + w.slice(1) : shownBg ? "Your image" : "None"}
+            </button>
+          ))}
+        </div>
+        {l.wallpaper && shownBg && (
+          <p className="muted small">The wallpaper shows instead of your image, which stays: pick “Your image” to show it again.</p>
+        )}
         <div className={`hd-drop ${over ? "hd-drop-over" : ""}`} onDragOver={(e) => (e.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)}
           onDrop={onDrop}>
           {shownBg ? (
@@ -290,7 +305,7 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
             <span className="muted small"> PNG, JPEG, WebP or GIF, up to 10 MB.</span>
           </span>
         </div>
-        {shownBg && (
+        {(shownBg || l.wallpaper) && (
           <>
             {range("bg_opacity", "Opacity", 100, "%")}
             {range("bg_blur", "Blur", 20, "px")}
@@ -307,7 +322,7 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
                 Reset the filters
               </button>
               <span className="spacer" />
-              {confirmDrop ? (
+              {!shownBg ? null : confirmDrop ? (
                 <>
                   <span className="small">Remove the image?</span>
                   <button type="button" className="danger" onClick={() => void dropBg()}>

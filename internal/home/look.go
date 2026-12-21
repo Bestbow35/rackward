@@ -67,6 +67,10 @@ type Look struct {
 	SideOpacity int    `json:"side_opacity" yaml:"side_opacity"`
 	CardColor   string `json:"card_color" yaml:"card_color"`
 	CardOpacity int    `json:"card_opacity" yaml:"card_opacity"`
+	// Wallpaper is a built-in wallpaper by name (decision 0108), drawn in place
+	// of an uploaded image; "" = the uploaded image, if any, as before. In
+	// YAML: background. The filters above apply to it too.
+	Wallpaper string `json:"wallpaper" yaml:"background"`
 }
 
 // Choices.
@@ -77,6 +81,9 @@ var (
 	HeaderStyles = []string{"underlined", "boxed", "clean"}
 	CardSizes    = []string{"", "sm", "lg"}
 	BgScopes     = []string{"", "home"}
+	// Wallpapers are the built-in wallpapers (drawn by web/src/styles.css,
+	// --wp-<name>, a light and a dark one each; decision 0108).
+	Wallpapers = []string{"aurora", "dusk", "slate", "meadow", "ember", "tide"}
 )
 
 // Limits.
@@ -158,6 +165,9 @@ func (l *Look) Clean() error {
 		return fmt.Errorf("the cards' colour is #rrggbb")
 	case l.CardOpacity < 10 || l.CardOpacity > 100:
 		return fmt.Errorf("card opacity: 10 to 100 %%")
+	case l.Wallpaper != "" && !slices.Contains(Wallpapers, l.Wallpaper):
+		return fmt.Errorf("background is a built-in wallpaper (%s) or none: an image is uploaded in Page settings",
+			strings.Join(Wallpapers, ", "))
 	}
 	return nil
 }

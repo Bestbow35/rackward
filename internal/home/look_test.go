@@ -19,3 +19,20 @@ func TestLookLinesDefaultOn(t *testing.T) {
 		t.Errorf("the default: %+v", d)
 	}
 }
+
+// Decision 0108: a built-in wallpaper by name, or none; never anything else.
+func TestLookWallpaper(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ok   bool
+	}{{"", true}, {"aurora", true}, {"tide", true}, {"Aurora", false}, {"https://example.invalid/a.jpg", false}, {"data:image/png;base64,AA", false}} {
+		l := DefaultLook()
+		l.Wallpaper = tc.name
+		if err := l.Clean(); (err == nil) != tc.ok {
+			t.Errorf("%q: %v", tc.name, err)
+		}
+	}
+	if DefaultLook().Wallpaper != "" {
+		t.Error("a wallpaper by default: an upgraded Home would change")
+	}
+}

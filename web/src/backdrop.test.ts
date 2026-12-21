@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backdropStyle, inkOn } from "./backdrop";
+import { backdropStyle, inkOn, wallpaperOf } from "./backdrop";
 import { lookOf } from "./api";
 
 describe("inkOn", () => {
@@ -31,5 +31,20 @@ describe("backdropStyle", () => {
     expect(l.side_opacity).toBe(55);
     expect(l.card_opacity).toBe(100);
     expect(l.tabs).toEqual([]);
+  });
+});
+
+// Decision 0108: a built-in wallpaper is drawn in place of the uploaded image; with none, the image as before.
+describe("backdropStyle", () => {
+  it("draws the image, a wallpaper over it, or nothing", () => {
+    expect(backdropStyle({ background: "/bg.png", look: lookOf({}) }, "home")?.backgroundImage).toBe('url("/bg.png")');
+    expect(backdropStyle({ background: "/bg.png", look: lookOf({ wallpaper: "dusk" }) }, "home")?.backgroundImage).toBe("var(--wp-dusk)");
+    expect(backdropStyle({ look: lookOf({ wallpaper: "tide" }) }, "map")?.backgroundImage).toBe("var(--wp-tide)");
+    expect(backdropStyle({ look: lookOf({ wallpaper: "tide", bg_scope: "home" }) }, "map")).toBeUndefined();
+    expect(backdropStyle({ look: lookOf({}) }, "home")).toBeUndefined();
+  });
+  it("draws only a known name", () => {
+    expect(wallpaperOf('x"); background: url(https://example.invalid')).toBeUndefined();
+    expect(backdropStyle({ look: lookOf({ wallpaper: "sunset" }) }, "home")).toBeUndefined();
   });
 });

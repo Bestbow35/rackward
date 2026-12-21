@@ -477,3 +477,29 @@ func TestCurrentChangesNothing(t *testing.T) {
 		t.Error("a group twice, in code: no problem")
 	}
 }
+
+// Decision 0108: page.background names a built-in wallpaper; anything else is a problem, image data included.
+func TestPageBackground(t *testing.T) {
+	ex := existing()
+	for _, tc := range []struct {
+		value   string
+		problem bool
+	}{{"dusk", false}, {`""`, false}, {"sunset", true}, {"data:image/png;base64,iVBORw0KGgo=", true}, {"https://example.invalid/bg.jpg", true}} {
+		doc, err := Read([]byte("page:\n  background: " + tc.value + "\n"))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.value, err)
+		}
+		p := Check(doc, ex, &fake{})
+		if (len(p.Problems) > 0) != tc.problem {
+			t.Errorf("%s: problems %+v", tc.value, p.Problems)
+		}
+		if tc.value == "dusk" && !slices.Contains(p.Changes, "Page settings: background") {
+			t.Errorf("dusk: %q", p.Changes)
+		}
+	}
+	ex.Look.Wallpaper = "tide"
+	b, err := Write(ex)
+	if err != nil || !strings.Contains(string(b), "background: tide") {
+		t.Errorf("written: %v\n%s", err, b)
+	}
+}

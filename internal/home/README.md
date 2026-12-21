@@ -43,3 +43,5 @@ with its own icon and live status. **No store writes except `web_ident`**, throu
   `show_address`, `show_device`, `show_guest` and `show_description`, all on by default so an older page looks the same),
   stored as JSON in the
   UI setting `home_look`. `DefaultLook`, `ParseLook` (unreadable = default), `Clean` (checks and bounds every value).
+  `Wallpaper` (decision 0108): one of `Wallpapers` by name, drawn in place of the uploaded image (`""` = the image, if
+  any, as before); the browser draws it from `--wp-<name>` in `web/src/styles.css`. YAML calls it `background`.

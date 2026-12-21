@@ -14581,3 +14581,90 @@ p.link-source { margin: 0 0 0.6rem; }
   gap: 8px;
   margin-top: 8px;
 }
+
+/* Built-in wallpapers (decision 0108): gradients only, a light and a dark one each, calm enough under frosted cards.
+   The names are home.Wallpapers; backdropStyle draws var(--wp-<name>). */
+:root {
+  --wp-aurora: radial-gradient(60% 50% at 15% 20%, #b9f0dc 0%, transparent 70%),
+    radial-gradient(55% 45% at 85% 25%, #d7ccff 0%, transparent 70%),
+    radial-gradient(70% 60% at 50% 100%, #bfe6ff 0%, transparent 70%), linear-gradient(#eef3f8, #eef3f8);
+  --wp-dusk: radial-gradient(80% 50% at 50% 105%, #ffd2b0 0%, transparent 70%),
+    linear-gradient(170deg, #e7e4fb 0%, #f3dbe8 55%, #fbe3d2 100%);
+  --wp-slate: radial-gradient(70% 60% at 20% 10%, #ffffff 0%, transparent 70%),
+    radial-gradient(60% 60% at 90% 90%, #d5dde8 0%, transparent 70%), linear-gradient(160deg, #e9edf2, #dfe5ec);
+  --wp-meadow: radial-gradient(60% 50% at 80% 15%, #fbf3c4 0%, transparent 70%),
+    radial-gradient(70% 60% at 10% 90%, #c9ebc4 0%, transparent 70%), linear-gradient(170deg, #eef6ea, #e3f0e3);
+  --wp-ember: radial-gradient(55% 45% at 85% 85%, #ffc9a8 0%, transparent 70%),
+    radial-gradient(60% 50% at 10% 15%, #fde6c4 0%, transparent 70%), linear-gradient(160deg, #fbf1e8, #f6e6db);
+  --wp-tide: radial-gradient(70% 50% at 50% 0%, #e3f4ff 0%, transparent 70%),
+    radial-gradient(80% 60% at 30% 100%, #a9dcef 0%, transparent 70%), linear-gradient(180deg, #e8f3fa, #cfe7f3);
+}
+:root[data-theme="dark"] {
+  --wp-aurora: radial-gradient(60% 50% at 15% 20%, #0f5a4c 0%, transparent 70%),
+    radial-gradient(55% 45% at 85% 25%, #3b2a78 0%, transparent 70%),
+    radial-gradient(70% 60% at 50% 100%, #0d3b63 0%, transparent 70%), linear-gradient(#070c16, #070c16);
+  --wp-dusk: radial-gradient(80% 50% at 50% 105%, #6b2f3a 0%, transparent 70%),
+    linear-gradient(170deg, #12122e 0%, #2a1638 55%, #3a1c2c 100%);
+  --wp-slate: radial-gradient(70% 60% at 20% 10%, #26324a 0%, transparent 70%),
+    radial-gradient(60% 60% at 90% 90%, #141b28 0%, transparent 70%), linear-gradient(160deg, #111826, #0b1019);
+  --wp-meadow: radial-gradient(60% 50% at 80% 15%, #3a4a1c 0%, transparent 70%),
+    radial-gradient(70% 60% at 10% 90%, #123d2a 0%, transparent 70%), linear-gradient(170deg, #0c1a14, #0a140f);
+  --wp-ember: radial-gradient(55% 45% at 85% 85%, #6a2713 0%, transparent 70%),
+    radial-gradient(60% 50% at 10% 15%, #3d2412 0%, transparent 70%), linear-gradient(160deg, #1a110c, #120b08);
+  --wp-tide: radial-gradient(70% 50% at 50% 0%, #10375a 0%, transparent 70%),
+    radial-gradient(80% 60% at 30% 100%, #0b4d5e 0%, transparent 70%), linear-gradient(180deg, #08131f, #061019);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --wp-aurora: radial-gradient(60% 50% at 15% 20%, #0f5a4c 0%, transparent 70%),
+      radial-gradient(55% 45% at 85% 25%, #3b2a78 0%, transparent 70%),
+      radial-gradient(70% 60% at 50% 100%, #0d3b63 0%, transparent 70%), linear-gradient(#070c16, #070c16);
+    --wp-dusk: radial-gradient(80% 50% at 50% 105%, #6b2f3a 0%, transparent 70%),
+      linear-gradient(170deg, #12122e 0%, #2a1638 55%, #3a1c2c 100%);
+    --wp-slate: radial-gradient(70% 60% at 20% 10%, #26324a 0%, transparent 70%),
+      radial-gradient(60% 60% at 90% 90%, #141b28 0%, transparent 70%), linear-gradient(160deg, #111826, #0b1019);
+    --wp-meadow: radial-gradient(60% 50% at 80% 15%, #3a4a1c 0%, transparent 70%),
+      radial-gradient(70% 60% at 10% 90%, #123d2a 0%, transparent 70%), linear-gradient(170deg, #0c1a14, #0a140f);
+    --wp-ember: radial-gradient(55% 45% at 85% 85%, #6a2713 0%, transparent 70%),
+      radial-gradient(60% 50% at 10% 15%, #3d2412 0%, transparent 70%), linear-gradient(160deg, #1a110c, #120b08);
+    --wp-tide: radial-gradient(70% 50% at 50% 0%, #10375a 0%, transparent 70%),
+      radial-gradient(80% 60% at 30% 100%, #0b4d5e 0%, transparent 70%), linear-gradient(180deg, #08131f, #061019);
+  }
+}
+.hd-wps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+.hd-wps .hd-wp {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  font-size: 12px;
+  color: var(--ink-2);
+  text-align: center;
+}
+.hd-wp-swatch {
+  width: 100%;
+  height: 44px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--panel-2) center / cover no-repeat;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.hd-wp[aria-checked="true"] .hd-wp-swatch {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.hd-wp[aria-checked="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}

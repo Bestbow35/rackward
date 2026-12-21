@@ -1,5 +1,6 @@
 # internal/homeyaml — Home as one YAML document (decision 0082)
-All of Home in one file, for people who'd rather type than drag: `page` (the `home.Look`), `groups` in page order
+All of Home in one file, for people who'd rather type than drag: `page` (the `home.Look`; its `background` names a
+built-in wallpaper, never image data: decision 0108), `groups` in page order
 (each with `width`, `layout`, `columns`, `icon`, `tab`, `hide_header`, `folded`, its `cards` with their `widgets` and
 their own `show: {address, device, guest, description}` (decision 0104: a line left out follows the page's `show_*`), its
 `bookmarks`, and the `groups` inside it, one level), and `info` (the info strip). It's Home's own format, next to
