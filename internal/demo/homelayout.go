@@ -24,6 +24,7 @@ type LayoutStore interface {
 	SetHomeGroupOrder(ctx context.Context, names []string) error
 	UISetting(ctx context.Context, key string) (string, error)
 	SetUISetting(ctx context.Context, key, value string) error
+	AddHomeLink(ctx context.Context, t store.HomeTile) (string, error)
 }
 
 // demoBookmarks are public documentation links: nobody's own.
@@ -78,6 +79,9 @@ func SeedHomeLayout(ctx context.Context, st LayoutStore, m *widgets.Manager) err
 	if _, err := st.AddHomeInfo(ctx, store.HomeInfo{Kind: "search", Settings: map[string]string{"provider": "duckduckgo,google"}}); err != nil {
 		errs = append(errs, err)
 	}
+	if m != nil {
+		errs = append(errs, seedOwnCards(ctx, st, m))
+	}
 	for _, b := range demoBookmarks {
 		if _, err := st.AddHomeBookmark(ctx, b); err != nil {
 			errs = append(errs, err)
@@ -117,7 +121,7 @@ func SeedHomeLayout(ctx context.Context, st LayoutStore, m *widgets.Manager) err
 			errs = append(errs, err)
 		}
 	}
-	if err := st.SetHomeGroupOrder(ctx, []string{"Arr stack", "Media", "Downloads", "Network", "Infrastructure", "Monitoring",
+	if err := st.SetHomeGroupOrder(ctx, []string{glance, "Arr stack", "Media", "Downloads", "Network", "Infrastructure", "Monitoring",
 		"Docs"}); err != nil {
 		errs = append(errs, err)
 	}
@@ -131,6 +135,55 @@ func SeedHomeLayout(ctx context.Context, st LayoutStore, m *widgets.Manager) err
 	b, _ := json.Marshal(l)
 	if err := st.SetUISetting(ctx, home.SettingLook, string(b)); err != nil {
 		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// glance is the group of the demo's cards that need no app.
+const glance = "At a glance"
+
+// demoCards are cards without an app behind them (decision 0101).
+var demoCards = []struct {
+	name, slug string
+	settings   map[string]string
+	fields     []string
+}{
+	{"Needs attention", "attention", nil, nil},
+	{"Weather", "openmeteo", map[string]string{"latitude": "10", "longitude": "20", "label": "Testville"}, []string{"forecast"}},
+	{"Calendar", "calendar", nil, nil},
+	{"Clock", "clock", map[string]string{"zone2": "America/New_York"}, nil},
+	{"Network overview", "overview", nil, nil},
+	{"Note", "note", map[string]string{"text": "Change the NAS's spare disk on Saturday.\nHow: https://example.com/spare-disk"}, nil},
+}
+
+// seedOwnCards adds demoCards. The demo answers its widgets' requests itself,
+// so those that use the internet are switched on.
+func seedOwnCards(ctx context.Context, st LayoutStore, m *widgets.Manager) error {
+	errs := []error{st.SetUISetting(ctx, widgets.SettingInternet, "1")}
+	for _, c := range demoCards {
+		d, ok := widgets.Get(c.slug)
+		if !ok || (d.Internet && (m.Internet == nil || !m.Internet(ctx))) {
+			continue
+		}
+		key, err := st.AddHomeLink(ctx, store.HomeTile{Name: c.name, Category: glance})
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		set := map[string]string{}
+		for _, in := range d.Inputs {
+			if in.Default != "" {
+				set[in.Name] = in.Default
+			}
+		}
+		maps.Copy(set, c.settings)
+		w := widgets.Config{Tile: key, Slug: c.slug, Settings: set, Secrets: map[string]*string{}}
+		for _, f := range c.fields {
+			w.Fields = append(w.Fields, widgets.FieldChoice{Key: f})
+		}
+		if _, err := m.Add(ctx, w); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", c.slug, err))
+		}
 	}
 	return errors.Join(errs...)
 }

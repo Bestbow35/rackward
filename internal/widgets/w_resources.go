@@ -110,7 +110,7 @@ func init() {
 		Field{Key: "net_tx", Label: "Sent", Format: FByteRate, From: sys, Path: "net.tx"},
 	)
 	register(&Def{
-		Slug: "resources", Name: "This host's resources", Info: true, InfoOnly: true, Local: true, NoURL: true,
+		Slug: "resources", Name: "This host's resources", Info: true, Local: true, NoURL: true,
 		Upstream: "src/components/widgets/resources/*.jsx, src/pages/api/widgets/resources.js",
 		Inputs: []Input{
 			{Name: "disk", Label: "Mount points", Type: "text", Default: "/", Help: "Comma-separated, up to 4 (/, /mnt/data)."},

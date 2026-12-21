@@ -1,9 +1,11 @@
-// The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098): which cards there are, what each one says, and
+// The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100): which cards there are, what each one says, and
 // how one request lights up its route. Where they sit and how the lines run is in mediaLayout.ts. Pure: MediaFlow.tsx
 // draws it, mediaFlow.test.ts checks it.
 import type { MediaAppDTO, MediaDTO, MediaLibraryDTO, MediaRequestDTO } from "./api";
 import { ago, appName, bytes, DOWNLOADERS, downloaderName, isDownloader, isPlayer, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds } from "./mediaNames";
-import { ALL, ARR, FULL, layout, type Edge, type Ink, type Lane, type Layout, type NodeId, type Lacks } from "./mediaLayout";
+import { cableDots, cables, type CableDots, type Cables } from "./mediaCables";
+import { tracks, type Tracks } from "./mediaTracks";
+import { ALL, ARR, FULL, LANES, layout, OWN, type Edge, type Ink, type Lane, type Layout, type NodeId, type Lacks } from "./mediaLayout";
 
 export type { NodeId } from "./mediaLayout";
 export type Tone = "ok" | "bad" | "warn" | "info" | "quiet";
@@ -13,10 +15,10 @@ export type Trace = "done" | "now" | "stuck" | "todo" | "off";
 /** The same cards as steps, for a screen too narrow for the diagram. */
 export const STEPS: { title: string; nodes: NodeId[] }[] = [
   { title: "Ask", nodes: ["seerr"] },
-  { title: "Find", nodes: ["radarr", "sonarr", "lidarr", "prowlarr"] },
+  { title: "Find", nodes: ["radarr", "sonarr", "lidarr", "chaptarr", "prowlarr"] },
   { title: "Download", nodes: ["qbit", "dl"] },
-  { title: "Store", nodes: ["movies", "tv", "music", "ff", "subs"] },
-  { title: "Play", nodes: ["plex", "navi"] },
+  { title: "Store", nodes: ["movies", "tv", "music", "books", "ff", "subs"] },
+  { title: "Play", nodes: ["plex", "navi", "abs"] },
 ];
 
 /** The app kind behind a card (the folders have none: they're read from the apps that name them). */
@@ -25,12 +27,14 @@ export const KIND: Partial<Record<NodeId, string>> = {
   radarr: "radarr",
   sonarr: "sonarr",
   lidarr: "lidarr",
+  chaptarr: "chaptarr",
   prowlarr: "prowlarr",
   qbit: "qbittorrent",
   ff: "fileflows",
   subs: "bazarr",
   plex: "plex",
   navi: "navidrome",
+  abs: "audiobookshelf",
 };
 
 /** Every kind a card stands for: "plex" is the ID of the last one, whichever media server there is, and "qbit" that of
@@ -51,27 +55,31 @@ export const BRAND: Record<NodeId, { color: string; mark: string; name: string }
   radarr: app("radarr"),
   sonarr: app("sonarr"),
   lidarr: app("lidarr"),
+  chaptarr: app("chaptarr"),
   prowlarr: app("prowlarr"),
   qbit: { color: app("qbit").color, mark: "↓", name: "Download client" },
   dl: { color: "#7d8fb8", mark: "DL", name: "Downloads" },
   movies: { color: "#f5b544", mark: "MV", name: "Movies" },
   tv: { color: "#38bdf8", mark: "TV", name: "TV shows" },
   music: { color: "#2dd4bf", mark: "MU", name: "Music" },
+  books: { color: "#fb7185", mark: "BK", name: "Books" },
   ff: app("ff"),
   subs: app("subs"),
   plex: { color: "#e5a00d", mark: "▶", name: "Media server" },
   navi: app("navi"),
+  abs: app("abs"),
 };
 
 export const LANE_NODES: Record<Lane, NodeId[]> = {
   movies: ["seerr", "radarr", "prowlarr", "qbit", "dl", "movies", "ff", "plex"],
   tv: ["seerr", "sonarr", "prowlarr", "qbit", "dl", "tv", "ff", "plex"],
   music: ["lidarr", "prowlarr", "qbit", "dl", "music", "navi"],
+  books: ["chaptarr", "prowlarr", "qbit", "dl", "books", "abs"],
 };
 
 export const inFlight = (r: MediaRequestDTO) => r.stage !== "available" && r.stage !== "declined";
 export const isStuck = (r: MediaRequestDTO) => !!(r.stuck || r.blocked);
-export const laneOf = (r: MediaRequestDTO): Lane => (r.type === "movie" ? "movies" : r.type === "music" ? "music" : "tv");
+export const laneOf = (r: MediaRequestDTO): Lane => (r.type === "movie" ? "movies" : r.type === "book" ? "books" : r.type);
 
 // Which card holds a request, for each stage it can be in. What is searched for is held by its Radarr / Sonarr: that
 // is where it is wanted, and where you'd look.
@@ -90,7 +98,7 @@ const STAGE_NODE: Record<string, "seerr" | "arr" | "qbit" | "dl" | "ff" | "plex"
 
 // Where a request is shown when its stage has no card: a download at the app that asked for it, the last step in the
 // library.
-const ELSE: Partial<Record<NodeId, NodeId[]>> = { qbit: ["radarr", "sonarr", "lidarr"], dl: ["radarr", "sonarr", "lidarr"], ff: ["movies", "tv"], plex: ["movies", "tv"], radarr: ["seerr"], sonarr: ["seerr"] };
+const ELSE: Partial<Record<NodeId, NodeId[]>> = { qbit: Object.values(ARR), dl: Object.values(ARR), ff: ["movies", "tv"], plex: ["movies", "tv"], radarr: ["seerr"], sonarr: ["seerr"] };
 
 /** The card a request is at, among those there are. */
 export function at(r: MediaRequestDTO, on: ReadonlySet<NodeId> = ALL): NodeId {
@@ -112,6 +120,7 @@ export function cards(m: Pick<MediaDTO, "apps" | "requests">, lib: FlowLibrary):
     if (on.has(ARR[l]) || (on.has("plex") && titles)) on.add(l);
   }
   if (on.has("lidarr") || on.has("navi") || m.apps.some((a) => a.music)) on.add("music");
+  if (on.has("chaptarr") || on.has("abs")) on.add("books");
   return on;
 }
 
@@ -153,8 +162,14 @@ export interface Dots {
 export interface FlowView {
   tiles: Tile[];
   nodes: Record<NodeId, NodeView>;
+  /** What moves on each of layout()'s lines. */
   dots: Dots[];
+  /** What is connected, and the lines' words. */
   layout: Layout;
+  /** How it is drawn (decision 0102): as cables, with the dots on them, or as straight tracks. */
+  cables: Cables;
+  moving: CableDots[];
+  tracks: Tracks;
   inFlight: number;
 }
 
@@ -216,21 +231,21 @@ export function lacking(m: Pick<MediaDTO, "apps" | "edges">, lib: FlowLibrary): 
   const names = (...kinds: string[]) => of(...kinds).map((a) => a.name);
   const joined = (from: string[], to: string[]) => m.edges.some((e) => (from.includes(e.from) && to.includes(e.to)) || (from.includes(e.to) && to.includes(e.from)));
   const out: Partial<Record<Lane, Lacks>> = {};
-  for (const l of ["movies", "tv", "music"] as const) {
+  for (const l of LANES) {
     const arrs = of(ARR[l]);
     const me = arrs.map((a) => a.name);
     const all = (f: (a: MediaAppDTO) => boolean) => arrs.length > 0 && arrs.every(f);
     const says = (what: RegExp) => all((a) => a.issues.some((i) => what.test(i.message)));
     // Another one is known to be joined to it, and this one isn't.
-    const only = (to: string[]) => me.length > 0 && joined(names("radarr", "sonarr", "lidarr"), to) && !joined(me, to);
+    const only = (to: string[]) => me.length > 0 && joined(names(...Object.values(ARR)), to) && !joined(me, to);
     const type = l === "movies" ? "movie" : "show";
     const libraries = lib?.sections?.filter((s) => PLAYERS.includes(m.apps.find((a) => a.name === s.app)?.kind ?? "")) ?? [];
     out[l] = {
-      requests: l !== "music" && only(names("seerr")),
+      requests: !OWN[l] && only(names("seerr")),
       indexers: says(/^no indexers available with automatic search/i) || only(names("prowlarr")),
       client: says(/^no download client is available/i),
       folder: all((a) => !!a.no_root),
-      player: l !== "music" && libraries.length > 0 && !libraries.some((s) => s.type === type),
+      player: !OWN[l] && libraries.length > 0 && !libraries.some((s) => s.type === type),
     };
   }
   return out;
@@ -276,7 +291,7 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     const waiting = stat(a, "waiting for approval") ?? 0;
     return { stat: open > 0 ? `${open} open` : "nothing open", tone: open > 0 ? "info" : "quiet", warn: waiting > 0 ? `${waiting} to approve` : "" };
   });
-  const arr = (id: "radarr" | "sonarr" | "lidarr", role: string) =>
+  const arr = (id: (typeof ARR)[Lane], role: string) =>
     mk(id, role, (a) => {
       const errs = stat(a, "queue problems") ?? 0;
       const q = stat(a, "queue") ?? 0;
@@ -288,6 +303,7 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
   arr("radarr", "Finds movies");
   arr("sonarr", "Finds TV");
   arr("lidarr", "Finds music");
+  arr("chaptarr", "Finds books");
   const flare = of("flaresolverr");
   mk("prowlarr", flare.length > 0 ? "+ FlareSolverr" : "Searches", (a) => {
     const on = stat(a, "indexers") ?? 0;
@@ -335,7 +351,7 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     }),
     true,
   );
-  const folder = (id: Lane, kind: "movies" | "shows" | "music", noun: string, where = `${noun}s folder`) =>
+  const folder = (id: Exclude<Lane, "books">, kind: "movies" | "shows" | "music", noun: string, where = `${noun}s folder`) =>
     mk(
       id,
       where,
@@ -355,8 +371,20 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
   folder("movies", "movies", "movie");
   folder("tv", "shows", "show");
   folder("music", "music", "artist", "music folder");
+  mk(
+    "books",
+    "books folder",
+    () => {
+      const used = lib?.storage.books?.used ?? 0;
+      // Audiobookshelf counts what is there; without it, the books Chaptarr has a file of.
+      const all = (kind: string, what: "titles" | "episodes") => (lib?.apps ?? []).reduce((n, a) => n + (a.kind === kind ? (a.books?.[what] ?? 0) : 0), 0);
+      const books = all("audiobookshelf", "titles") || all("chaptarr", "episodes");
+      return { role: books > 0 ? plural(books, "book") : undefined, stat: used > 0 ? bytes(used) : "library", tone: used > 0 ? "info" : "quiet" };
+    },
+    true,
+  );
   // The tooltip names the storage area behind a folder.
-  for (const id of ["movies", "tv", "music"] as const) {
+  for (const id of LANES) {
     const p = lib?.storage[id]?.picks.find((x) => x.counted);
     const area = p ? lib?.areas.find((a) => a.key === p.key) : undefined;
     if (area) nodes[id].title = `${nodes[id].title} · ${area.name}${area.device_name ? ` on ${area.device_name}` : ""}`;
@@ -401,7 +429,23 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     };
   });
 
+  mk("abs", "Plays books", (a) => {
+    const books = stat(a, "books");
+    const podcasts = stat(a, "podcasts") ?? 0;
+    const n = stat(a, "playing") ?? 0;
+    const scan = a.map((x) => scanning(x.scan)).find(Boolean);
+    const trouble = a.flatMap((x) => x.issues).filter((x) => x.level === "warning" || x.level === "error").length;
+    const empty = !books && !podcasts;
+    return {
+      role: books ? plural(books, "book") : podcasts > 0 ? plural(podcasts, "podcast") : undefined,
+      stat: n > 0 ? `${n} listening` : scan || (empty ? "no books yet" : "idle"),
+      tone: n > 0 ? "ok" : scan ? "info" : empty ? "warn" : "quiet",
+      warn: trouble > 0 ? plural(trouble, "problem") : "",
+    };
+  });
+
   const albums = live.filter((r) => r.type === "music").length;
+  const books = live.filter((r) => r.type === "book").length;
   const movies = live.filter((r) => r.type === "movie").length;
   const oldest = stuck.reduce<MediaRequestDTO | undefined>((o, r) => (!o || (r.since ?? "~") < (o.since ?? "~") ? r : o), undefined);
   const blockers = [...new Set(stuck.flatMap((r) => (r.blocked ? [nameIn(m.apps, r.blocked)] : [])))];
@@ -412,7 +456,7 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     {
       label: "In flight",
       value: live.length,
-      sub: live.length ? [plural(movies, "movie"), `${live.length - movies - albums} TV`, albums > 0 && plural(albums, "album")].filter(Boolean).join(" · ") : "nothing on its way",
+      sub: live.length ? [plural(movies, "movie"), `${live.length - movies - albums - books} TV`, albums > 0 && plural(albums, "album"), books > 0 && plural(books, "book")].filter(Boolean).join(" · ") : "nothing on its way",
       tone: live.length ? "info" : "quiet",
       show: "open",
     },
@@ -427,7 +471,9 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
   ];
   if (processing !== undefined) tiles.push({ label: "FileFlows", value: processing, sub: "processing now", tone: processing > 0 ? "info" : "quiet", node: "ff" });
   if (players.length > 0) tiles.push({ label: new Set(players.map((a) => a.kind)).size > 1 ? "Streaming" : serverName(players), value: playing, sub: players.length > 1 ? "playing now" : "streaming now", tone: playing > 0 ? "ok" : "quiet", node: "plex" });
-  return { tiles, nodes, layout: plan, dots: liveDots(m.requests, plan.edges), inFlight: live.length };
+  const dots = liveDots(m.requests, plan.edges);
+  const drawn = cables(plan);
+  return { tiles, nodes, layout: plan, dots, cables: drawn, moving: cableDots(dots, drawn), tracks: tracks(plan), inFlight: live.length };
 }
 
 /** How each card looks while this request is traced. */
@@ -510,13 +556,13 @@ const clock = (iso: string, before?: string) => {
 /** The route as a timeline: what happened, what is happening, what comes next. apps names the app behind each step. */
 export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | "kind">[] = []): TraceStep[] {
   const kind = ARR[laneOf(r)];
-  const music = r.type === "music";
+  const own = OWN[laneOf(r)]; // music and books: no Seerr, no FileFlows, a player of their own
   const arr = r.manager ? nameIn(apps, r.manager) : KINDS[kind]!.name;
   const client = sentence(downloaderName(apps, r.steps.find((s) => s.stage === "downloading")?.app ?? (r.stage === "downloading" ? r.stage_app : undefined)));
   const indexer = apps.length === 0 || apps.some((a) => a.kind === "prowlarr") ? "Prowlarr" : "";
   const say = (stage: string): Says => (SAYS[stage] ?? (() => ({ app: stage, done: stage, now: stage, next: stage })))(arr, server, client, indexer);
-  const navi = music ? apps.find((a) => a.kind === "navidrome") : undefined;
-  const server = navi ? appName(navi.name, navi.kind) : sentence(serverName(apps, r.stage_app));
+  const player = own && apps.find((a) => a.kind === KIND[own.node]);
+  const server = player ? appName(player.name, player.kind) : sentence(serverName(apps, r.stage_app));
   const out: TraceStep[] = [];
   let before: string | undefined;
   // How it began: asked for in Seerr, or found by the app. Not when the first stage seen says the same.
@@ -543,12 +589,12 @@ export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | 
   });
   if (inFlight(r)) {
     const k = ORDER.indexOf(r.stage);
-    const skip: string[] = music || (apps.length > 0 && !apps.some((a) => a.kind === "fileflows")) ? ["processing"] : []; // not on its route
-    if (music && !navi) skip.push("adding", "available");
+    const skip: string[] = own || (apps.length > 0 && !apps.some((a) => a.kind === "fileflows")) ? ["processing"] : []; // not on its route
+    if (own && !player) skip.push("adding", "available");
     for (const stage of ORDER.slice(k < 0 ? ORDER.indexOf("searching") : k + 1)) {
       if (skip.includes(stage)) continue;
       const b = say(stage);
-      out.push({ t: "next", app: b.app, text: music && stage === "available" ? "Ready to play" : b.next, state: "todo" });
+      out.push({ t: "next", app: b.app, text: own && stage === "available" ? "Ready to play" : b.next, state: "todo" });
     }
   }
   return out;

@@ -21,11 +21,12 @@ const (
 	StoreMovies    = "movies"
 	StoreTV        = "tv"
 	StoreMusic     = "music"
+	StoreBooks     = "books"
 	StoreDownloads = "downloads"
 )
 
 // StorageCategories in display order.
-var StorageCategories = []string{StoreMovies, StoreTV, StoreMusic, StoreDownloads}
+var StorageCategories = []string{StoreMovies, StoreTV, StoreMusic, StoreBooks, StoreDownloads}
 
 // StoragePick is an area found for a category.
 type StoragePick struct {
@@ -54,6 +55,7 @@ var conventional = map[string][]string{
 	StoreMovies:    {"movies", "films"},
 	StoreTV:        {"tv", "tvshows", "shows", "series"},
 	StoreMusic:     {"music"},
+	StoreBooks:     {"books", "audiobooks", "ebooks"},
 	StoreDownloads: {"downloads", "torrents"},
 }
 
@@ -240,8 +242,12 @@ func (f *finder) find(x folder) {
 			continue
 		}
 		// An outer folder naming something unrelated ("downloads" over
-		// "movies" matching the film library) makes the match doubtful.
+		// "movies" matching the film library) makes the match doubtful; one
+		// with a usual name of the same kind ("books" over "audiobooks") doesn't.
 		for j := k - 1; j > 0 && len(found) == 1; j-- {
+			if slices.Contains(conventional[f.cat], plainName(x.path[j-1])) {
+				continue
+			}
 			for _, other := range best(x.path[:j], f.areas, false) {
 				if !related(other, found[0]) && other.Source == found[0].Source {
 					found = append(found, other)
@@ -346,13 +352,13 @@ func storageFolders(apps []store.MediaApp, skip []string, disks []store.MediaDis
 		if a.Folders == nil {
 			continue
 		}
-		if cat := map[string]string{"radarr": StoreMovies, "sonarr": StoreTV, "lidarr": StoreMusic}[a.Kind]; cat != "" {
+		if cat := map[string]string{"radarr": StoreMovies, "sonarr": StoreTV, "lidarr": StoreMusic, "chaptarr": StoreBooks}[a.Kind]; cat != "" {
 			for _, r := range a.Folders.Roots {
 				add(cat, r)
 			}
 		}
 	}
-	for typ, cat := range map[string]string{"movie": StoreMovies, "show": StoreTV} {
+	for typ, cat := range map[string]string{"movie": StoreMovies, "show": StoreTV, "book": StoreBooks} {
 		if len(out[cat]) > 0 {
 			continue
 		}

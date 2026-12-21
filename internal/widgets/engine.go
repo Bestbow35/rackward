@@ -392,6 +392,16 @@ func normalise(v any, f Format, c *Conf, d *Def) any {
 			return fr
 		}
 		return nil
+	case FClock:
+		if cl, ok := v.(Clock); ok {
+			return cl
+		}
+		return nil
+	case FWeather:
+		if w, ok := v.(Weather); ok {
+			return w
+		}
+		return nil
 	case FList, FAgenda:
 		items, ok := v.([]Item)
 		if !ok {

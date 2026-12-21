@@ -101,7 +101,8 @@ func (r *HTTPReader) client(insecure bool) *http.Client {
 	return r.secure
 }
 
-// Read fetches target, follows up to 3 redirects on the same host, and then
+// Read fetches target, follows up to 3 redirects (or pages that only send the
+// browser on) on the same host, and then
 // the best icon the page names (or /favicon.ico).
 func (r *HTTPReader) Read(ctx context.Context, target string, insecure bool) (Page, *Icon, error) {
 	start, err := url.Parse(target)
@@ -117,7 +118,10 @@ func (r *HTTPReader) Read(ctx context.Context, target string, insecure bool) (Pa
 		}
 		p = Page{Status: g.status, Header: g.header, URL: cur.String(), Body: string(g.body)}
 		loc := g.header.Get("Location")
-		if g.status < 300 || g.status >= 400 || loc == "" || hop == maxRedirects {
+		if g.status < 300 || g.status >= 400 {
+			loc = metaRefresh(g.body) // a page that only sends the browser on, like LuCI's
+		}
+		if loc == "" || hop == maxRedirects {
 			break
 		}
 		next, err := cur.Parse(loc)

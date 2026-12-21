@@ -71,10 +71,10 @@ type MediaScan struct {
 // MediaFolders is where an app keeps things (decision 0046): how the NAS
 // storage behind it is found.
 type MediaFolders struct {
-	Roots     []string       `json:"roots,omitempty"`      // Sonarr / Radarr / Lidarr root folders
+	Roots     []string       `json:"roots,omitempty"`      // Sonarr / Radarr / Lidarr / Chaptarr root folders
 	Disks     []MediaDisk    `json:"disks,omitempty"`      // the filesystems Sonarr / Radarr see
 	SavePaths []string       `json:"save_paths,omitempty"` // where the download client saves
-	Sections  []MediaSection `json:"sections,omitempty"`   // Plex libraries
+	Sections  []MediaSection `json:"sections,omitempty"`   // the libraries of a media server or Audiobookshelf
 	Music     []string       `json:"music,omitempty"`      // the folders of a media server's music libraries
 }
 
@@ -107,18 +107,21 @@ type MediaDisk struct {
 	Total int64  `json:"total"`
 }
 
-// MediaSection is a Plex library.
+// MediaSection is a library of a media server, or of Audiobookshelf.
 type MediaSection struct {
 	Key   string   `json:"key"`
 	Title string   `json:"title"`
-	Type  string   `json:"type"` // movie | show
+	Type  string   `json:"type"` // movie | show | book | podcast
 	Roots []string `json:"roots,omitempty"`
+	// Audiobookshelf says with each library how much is in it (decision 0100).
+	Items int   `json:"items,omitempty"`
+	Size  int64 `json:"size,omitempty"`
 }
 
 // MediaItem is a movie or a series as one app holds it.
 type MediaItem struct {
 	Section string   `json:"section,omitempty"` // Plex: the library's key
-	Type    string   `json:"type"`              // movie | show | artist
+	Type    string   `json:"type"`              // movie | show | artist | author
 	Title   string   `json:"title"`
 	Year    int      `json:"year,omitempty"`
 	IDs     []string `json:"ids,omitempty"` // "tmdb:603", "tvdb:81189", "imdb:tt0133093"
@@ -130,7 +133,7 @@ type MediaItem struct {
 	// Files: a movie's files (0 = not downloaded; Plex may hold several
 	// versions), a series' episodes or an artist's tracks with a file.
 	Files    int  `json:"files"`
-	Episodes int  `json:"episodes,omitempty"` // Sonarr: episodes aired and monitored; Lidarr: tracks
+	Episodes int  `json:"episodes,omitempty"` // Sonarr: episodes aired and monitored; Lidarr: tracks; Chaptarr: books
 	Monitor  bool `json:"monitored,omitempty"`
 	Released bool `json:"released,omitempty"`
 }

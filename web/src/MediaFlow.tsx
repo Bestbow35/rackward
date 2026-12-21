@@ -1,26 +1,63 @@
-// The Media page's flow diagram (decisions 0086, 0087): Seerr → Radarr / Sonarr → Prowlarr and the download client (qBittorrent, SABnzbd) → the
-// Downloads folder → the Movies / TV folders, FileFlows beside them and Bazarr after them, and the media server (Plex, Emby or Jellyfin). Data and geometry are in
-// mediaFlow.ts. A dot runs on the line its item is on right now; Pause stops them and prefers-reduced-motion turns
-// the movement off. Tracing a request lights its route. Too narrow for the diagram: the same cards as steps.
+// The Media page's flow diagram (decisions 0086, 0087, 0102), drawn one of three ways, picked above it: as cables (here),
+// as straight tracks (MediaTracks.tsx) or with every line (MediaLights.tsx). In this one each kind of title has one
+// cable, from Seerr and its app (Radarr, Sonarr, Lidarr, Chaptarr) through the apps they share (Prowlarr, the download
+// client, Downloads) to their folder and where they are played, with FileFlows and Bazarr hanging off the cables they
+// work on. Lights run along a cable while its apps answer; a dot runs on the stretch something is on right now, and the
+// titles the shared apps hold are listed beside them. Pointing at a card lights its cables and says what each app does;
+// a title shows its route. Pause stops the movement and prefers-reduced-motion turns it off. Too narrow for the diagram:
+// the same cards as steps. What is connected is in mediaLayout.ts, the cards' words in mediaFlow.ts, the geometry in
+// mediaCables.ts and mediaTracks.ts.
 import { useLayoutEffect, useRef, useState } from "react";
 import type { MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
-import { iconVars, type AppIcon } from "./mediaIcons";
-import {
-  STEPS,
-  routeEdges,
-  traceStates,
-  traceStatus,
-  type Dots,
-  type FlowView,
-  type NodeId,
-  type NodeView,
-  type Tile,
-} from "./mediaFlow";
-import { COLUMNS, NODE, type Edge, type Ink, type Layout } from "./mediaLayout";
+import type { AppIcon } from "./mediaIcons";
+import { STEPS, laneOf, routeEdges, traceStates, traceStatus, type FlowView, type NodeId, type Tile } from "./mediaFlow";
+import { CORE, runs, type Box, type Part } from "./mediaCables";
+import type { Lane } from "./mediaLayout";
+import { heldAt, LIGHT, LineDots, Node, PLAYERS, saysAt, TAG, type BoardProps } from "./MediaNode";
+import { LightBoard } from "./MediaLights";
+import { TrackBoard } from "./MediaTracks";
 import { uiScale } from "./uiSize";
 
-const INKS: Ink[] = ["movies", "tv", "music", "ff", "subs", "plex", "grey"];
+/** The three ways to draw it (decision 0102); each browser remembers the one picked. */
+type Look = "cables" | "tracks" | "lights";
+const LOOKS: { id: Look; name: string; title: string; says: string }[] = [
+  {
+    id: "cables",
+    name: "Cables",
+    title: "One cable for each kind of title, through the apps it uses",
+    says: "Each cable is the way one kind of title travels. Point at a card to see what its apps do, click it for its app, or click a title to see its route.",
+  },
+  {
+    id: "tracks",
+    name: "Tracks",
+    title: "One straight track for each kind of title; shared apps are tall cards",
+    says: "Each track is the way one kind of title travels; the tall cards are apps they share. Point at a card to see what its apps do, or click a title to see its route.",
+  },
+  {
+    id: "lights",
+    name: "Every line",
+    title: "Every connection as its own line, with a light running each route",
+    says: "Every connection is a line; a light runs each kind's route in turn. Dots are things on their way. Click a card for its app, or a request below to see its route.",
+  },
+];
+const LOOK_KEY = "rackward.mediaLook";
+function loadLook(): Look {
+  try {
+    const v = localStorage.getItem(LOOK_KEY);
+    return LOOKS.some((l) => l.id === v) ? (v as Look) : "cables";
+  } catch {
+    return "cables";
+  }
+}
+function saveLook(l: Look) {
+  try {
+    localStorage.setItem(LOOK_KEY, l);
+  } catch {
+    /* storage blocked: lasts for this page only */
+  }
+}
+
 // Smaller than this the cards' text can't be read: the steps are shown instead.
 const SCALE_MIN = 0.68;
 const SCALE_MAX = 1.25;
@@ -68,91 +105,133 @@ export function MediaTiles({ tiles, show, onPick }: { tiles: Tile[]; show: strin
   );
 }
 
-/** The lines, and a pulse along each one that is live: both its apps answer (and, with a route lit, it's on it). */
-function Edges({ plan, lit, live }: { plan: Layout; lit: Set<string> | null; live: (e: Edge) => boolean }) {
+/** The cables (decision 0102): one for each kind of title, lit by lights that run along it while its apps answer. */
+function CableBoard({ view, requests, traced, paused, icons, open, onPick, onTrace }: BoardProps) {
+  const c = view.cables;
+  const on = view.layout.on;
+  const [over, setOver] = useState<Lane[] | null>(null);
+  const states = traced ? traceStates(traced, on) : null;
+  const way = traced ? routeEdges(traced, view.layout) : null;
+  const lit = traced ? [laneOf(traced)] : over;
+  const fade = (l: Lane) => (lit && !lit.includes(l) ? "fade" : "");
+  const one = lit?.length === 1 ? lit[0] : undefined;
+  const down = (p: Part) => view.nodes[p.from].down || view.nodes[p.to].down;
+  const works = (p: Part) => !p.off && !down(p);
+  const look = (p: Part) => (p.off ? "broken" : down(p) ? "cut" : way && p.edges.some((e) => way.has(e)) ? "way" : "");
+  const d = (p: Part) => `M ${p.a.join(" ")} ${p.body}`;
+  const says = (id: NodeId, l: Lane) => saysAt(view, id, l);
+  const held = new Map<NodeId, MediaRequestDTO[]>();
+  for (const r of requests) {
+    const id = heldAt(r, on);
+    if (id && CORE.includes(id)) held.set(id, [...(held.get(id) ?? []), r]);
+  }
+  const node = (b: Box) => {
+    const id = b.id;
+    // Its badge would be under what is listed above it.
+    const up = (held.get(id) ?? []).some((r) => c.above(laneOf(r))) || (CORE.includes(id) && !!one && c.above(one) && b.lanes.includes(one));
+    return (
+      <Node
+        key={id}
+        n={view.nodes[id]}
+        trace={states?.[id]}
+        icon={view.nodes[id].apps.map((a) => icons[a.name]).find(Boolean)}
+        open={open === id}
+        placed={b}
+        cls={`cb-node ${b.mini ? "mini" : ""} ${!traced && b.lanes.length > 0 && b.lanes.every((l) => fade(l)) ? "fade" : ""}`}
+        badge={!up}
+        onPick={onPick}
+        onOver={() => setOver(b.lanes.length ? b.lanes : null)}
+      />
+    );
+  };
+  const main = c.parts.filter((p) => !p.tap);
   return (
-    <svg className="mf-edges" width={plan.w} height={plan.h} viewBox={`0 0 ${plan.w} ${plan.h}`} aria-hidden="true">
-      <defs>
-        {INKS.map((c) => (
-          <marker key={c} id={`mf-arrow-${c}`} className={`ink-${c}`} orient="auto-start-reverse" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible">
-            <path d="M0 0 L4 2 L0 4 Z" />
-          </marker>
+    <div className={`mf-canvas cb ${paused ? "paused" : ""}`} style={{ width: c.w, height: c.h }} onMouseLeave={() => setOver(null)}>
+      <svg className="mf-edges" width={c.w} height={c.h} viewBox={`0 0 ${c.w} ${c.h}`} aria-hidden="true">
+        {main.map((p) => <path key={p.id} d={d(p)} className={`cb-sheath ink-${p.lane} ${look(p)} ${fade(p.lane)}`} />)}
+        {main.map((p) => <path key={p.id} d={d(p)} className={`cb-wire ink-${p.lane} ${look(p)} ${fade(p.lane)}`} />)}
+        {c.parts.filter((p) => p.tap).map((p) => (
+          <g key={p.id} className={`ink-${p.to} ${fade(p.lane)} ${look(p)}`}>
+            <path className="cb-tap" d={d(p)} />
+            <circle className="cb-join" cx={p.a[0]} cy={p.a[1]} r={5} />
+          </g>
         ))}
-      </defs>
-      {plan.edges.map((e) => (
-        <path
-          key={e.id}
-          className={`mf-edge ink-${e.ink} ${lit ? (lit.has(e.id) ? "lit" : "dim") : ""} ${e.off ? "off" : ""}`}
-          d={"M " + e.pts.map((p) => p.join(" ")).join(" L ")}
-          strokeDasharray={e.off ? "2 7" : e.dashed ? "6 6" : undefined}
-          markerEnd={`url(#mf-arrow-${e.ink})`}
-          markerStart={e.both ? `url(#mf-arrow-${e.ink})` : undefined}
-        />
+        {c.rows.flatMap((l, i) =>
+          [...runs(c.parts, l, works), ...main.filter((p) => p.lane === l && p.branch && works(p)).map(d)].flatMap((q, j) =>
+            LIGHT.map(([t, n]) => (
+              <path
+                key={`${l}${j}${t}`}
+                d={q}
+                className={`cb-run ${t} ink-${l} ${fade(l)}`}
+                style={{ strokeDasharray: `${n} ${560 - n}`, ["--o" as string]: `${n}px`, animationDelay: `${-i * 1.37}s` }}
+              />
+            )),
+          ),
+        )}
+      </svg>
+      {c.parts.filter((p) => p.off).map((p) => (
+        <span key={p.id} className={`cb-note ${fade(p.lane)}`} style={{ left: p.mid[0], top: p.mid[1] }}>
+          {p.off}
+        </span>
       ))}
-      {plan.edges.filter((e) => live(e) && !e.off && (!lit || lit.has(e.id))).map((e) => (
-        <path key={e.id} className={`mf-run ink-${e.ink} ${e.both ? "both" : ""}`} d={"M " + e.pts.map((p) => p.join(" ")).join(" L ")} />
+      {one &&
+        main.filter((p) => p.lane === one && PLAYERS.includes(p.to) && !p.off).map((p) => {
+          const e = view.layout.edges.find((x) => p.edges.includes(x.id));
+          return e?.label ? (
+            <span key={p.id} className={`cb-cap ink-${one} ${c.above(one) ? "up" : ""}`} style={{ left: p.mid[0], top: p.a[1] }}>
+              {e.label}
+            </span>
+          ) : null;
+        })}
+      {c.boxes.map(node)}
+      {/* What each shared app has in hand: the upper kinds' titles above it, the others below. */}
+      {c.boxes.filter((b) => CORE.includes(b.id)).flatMap((b) =>
+        [true, false].map((up) => {
+          const list = (held.get(b.id) ?? []).filter((r) => c.above(laneOf(r)) === up);
+          const word = one && c.above(one) === up && b.lanes.includes(one) ? says(b.id, one) : "";
+          if (!list.length && !word) return null;
+          const room = Math.max(1, Math.floor((up ? b.y - 13 : c.h - b.y - b.h - 13) / TAG) - (word ? 1 : 0));
+          const shown = list.length > room ? list.slice(0, room - 1) : list;
+          const more = list.length - shown.length;
+          const cap = word && <span key="w" className={`cb-cap ink-${one}`}>{word}</span>;
+          return (
+            <span key={b.id + up} className={`cb-list ${up ? "up" : ""}`} style={{ left: b.x + 4, width: b.w - 8, top: up ? b.y - 9 : b.y + b.h + 9 }}>
+              {up && cap}
+              {shown.map((r) => {
+                const l = laneOf(r);
+                const p = r.progress;
+                return (
+                  <button
+                    key={r.key}
+                    type="button"
+                    className={`cb-tag ink-${l} ${traced ? "" : fade(l)} ${r.stuck ? "stuck" : r.blocked ? "held" : ""} ${traced?.key === r.key ? "on" : ""}`}
+                    style={{ ["--p" as string]: `${(p ?? 0) * 100}%` }}
+                    title={`${r.title}: show its route`}
+                    aria-pressed={traced?.key === r.key}
+                    onClick={() => onTrace(traced?.key === r.key ? undefined : r)}
+                  >
+                    <span>{r.title}</span>
+                    <b>{r.stuck ? "stuck" : p !== undefined ? `${Math.round(p * 100)}%` : ""}</b>
+                  </button>
+                );
+              })}
+              {more > 0 && <span className="cb-more">+{more} more</span>}
+              {!up && cap}
+            </span>
+          );
+        }),
+      )}
+      {view.moving.map((m) => (
+        <LineDots key={m.id} d={m} dim={!!lit && !lit.includes(m.lane)} />
       ))}
-    </svg>
+    </div>
   );
 }
 
-function LineDots({ d, dim }: { d: Dots; dim: boolean }) {
-  return (
-    <>
-      {Array.from({ length: d.n }, (_, i) => {
-        const at = (i + 0.5) / d.n;
-        return (
-          <span
-            key={i}
-            className={`mf-dot ink-${d.ink} ${dim ? "dim" : ""}`}
-            style={{
-              offsetPath: `path('${d.path}')`,
-              offsetDistance: `${Math.round(at * 100)}%`,
-              animationDuration: `${d.seconds.toFixed(2)}s`,
-              animationDelay: `${-(at * d.seconds).toFixed(2)}s`,
-            }}
-          />
-        );
-      })}
-    </>
-  );
-}
 
-function Node({ n, trace, icon, open, placed, onPick }: {
-  n: NodeView;
-  trace?: string;
-  icon?: AppIcon;
-  /** Its details are shown. */
-  open: boolean;
-  /** Its place on the canvas; otherwise it flows in the steps. */
-  placed?: { x: number; y: number };
-  onPick: (id: NodeId) => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`mf-node ${n.down ? "down" : ""} ${open ? "open" : ""} ${trace ? "t-" + trace : ""}`}
-      style={{ ...(placed ? { left: placed.x, top: placed.y, width: NODE.w, height: NODE.h } : {}), ["--brand" as string]: n.color }}
-      onClick={() => onPick(n.id)}
-      title={n.title}
-      aria-label={n.title}
-      aria-expanded={n.apps.length > 0 ? open : undefined}
-    >
-      <span className={`mf-mark ${icon ? "has-icon" : ""}`} aria-hidden="true">
-        {icon ? <span className="tile-icon tile-icon-themed" style={iconVars(icon)} /> : n.mark}
-      </span>
-      <span className="mf-node-text">
-        <b>{n.name}</b>
-        <span className="mf-role">{n.role}</span>
-        <span className={`mf-stat tone-${n.tone}`}>{n.stat}</span>
-      </span>
-      {n.badge && <span className={`mf-badge tone-${n.badge.tone}`}>{n.badge.text}</span>}
-    </button>
-  );
-}
-
-export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, onDetails, onClear }: {
+export function FlowBoard({ view, requests, traced, paused, icons, open, onPause, onPick, onTrace, onDetails, onClear }: {
   view: FlowView;
+  requests: MediaRequestDTO[];
   traced?: MediaRequestDTO;
   paused: boolean;
   /** Each app's icon from its Home card, by app name. */
@@ -161,25 +240,23 @@ export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, 
   open: NodeId | null;
   onPause: () => void;
   onPick: (id: NodeId) => void;
+  /** Show a title's route (one listed on the diagram), or none. */
+  onTrace: (r: MediaRequestDTO | undefined) => void;
   /** Go to the traced request in the list. */
   onDetails: () => void;
   onClear: () => void;
 }) {
   const plan = view.layout;
-  const { ref, scale } = useFit(plan.w);
-  const states = traced ? traceStates(traced, plan.on) : null;
-  const lit = traced ? routeEdges(traced, plan) : null;
-  const live = (e: Edge) => [e.from, e.to].every((id) => !view.nodes[id].down);
-  const node = (id: NodeId, placed?: { x: number; y: number }) => (
-    <Node
-      key={id}
-      n={view.nodes[id]}
-      trace={states?.[id]}
-      icon={view.nodes[id].apps.map((a) => icons[a.name]).find(Boolean)}
-      open={open === id}
-      placed={placed}
-      onPick={onPick}
-    />
+  const [look, setLook] = useState<Look>(loadLook);
+  const pick = (l: Look) => {
+    setLook(l);
+    saveLook(l);
+  };
+  const size = look === "tracks" ? view.tracks : look === "lights" ? plan : view.cables;
+  const { ref, scale } = useFit(size.w);
+  const Board = look === "tracks" ? TrackBoard : look === "lights" ? LightBoard : CableBoard;
+  const node = (id: NodeId) => (
+    <Node key={id} n={view.nodes[id]} icon={view.nodes[id].apps.map((a) => icons[a.name]).find(Boolean)} open={open === id} onPick={onPick} />
   );
   const status = traced && traceStatus(traced);
   return (
@@ -201,9 +278,16 @@ export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, 
           <span className="muted small">
             {scale === 0
               ? "Tap a card for its app, or a request below to see its route."
-              : view.dots.length > 0
-                ? "Each dot is something on its way, on the step it's at now. Click a card for its app, or a request below to see its route."
-                : "None of these requests is moving right now; the lines pulse while their apps answer. Click a card for its app, or a request below to see its route."}
+              : LOOKS.find((l) => l.id === look)!.says}
+          </span>
+        )}
+        {scale !== 0 && (
+          <span className="seg mf-looks" role="group" aria-label="Draw it as">
+            {LOOKS.map((l) => (
+              <button key={l.id} type="button" aria-pressed={look === l.id} title={l.title} onClick={() => pick(l.id)}>
+                {l.name}
+              </button>
+            ))}
           </span>
         )}
         {scale !== 0 && (
@@ -224,27 +308,9 @@ export function FlowBoard({ view, traced, paused, icons, open, onPause, onPick, 
           </ol>
         )}
         {!!scale && (
-          <div className="mf-fit" style={{ width: plan.w * scale, height: plan.h * scale }}>
-            <div className={`mf-canvas ${paused ? "paused" : ""}`} style={{ width: plan.w, height: plan.h, transform: `scale(${scale})` }}>
-              {plan.lanes.map((l) => (
-                <div key={l.id} className={`mf-lane ink-${l.id}`} style={{ left: l.x, top: l.y, width: l.w, height: l.h }}>
-                  <span style={{ left: l.title.x - l.x, top: l.title.y - l.y }}>{l.id === "movies" ? "Movies" : l.id === "tv" ? "TV shows" : "Music"}</span>
-                </div>
-              ))}
-              <Edges plan={plan} lit={lit} live={live} />
-              {plan.edges.map((e) => (
-                <span
-                  key={e.id}
-                  className={`mf-elabel ink-${e.ink} ${lit && !lit.has(e.id) ? "dim" : ""}`}
-                  style={{ left: e.at.x, top: e.at.y, width: e.at.w, textAlign: e.at.align ?? "left" }}
-                >
-                  {e.label}
-                </span>
-              ))}
-              {view.dots.map((d) => (
-                <LineDots key={d.id} d={d} dim={!!traced} />
-              ))}
-              {COLUMNS.flat().map((id) => plan.pos[id] && node(id, plan.pos[id]))}
+          <div className="mf-fit" style={{ width: size.w * scale, height: size.h * scale }}>
+            <div style={{ width: size.w, height: size.h, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
+              <Board key={look} view={view} requests={requests} traced={traced} paused={paused} icons={icons} open={open} onPick={onPick} onTrace={onTrace} />
             </div>
           </div>
         )}

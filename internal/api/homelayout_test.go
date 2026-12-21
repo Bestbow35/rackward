@@ -39,14 +39,14 @@ func TestHomeLayoutAPI(t *testing.T) {
 			t.Errorf("accepted %s: %d %s", bad, resp.StatusCode, body)
 		}
 	}
-	// An info widget is a widget on the "info" tile; a card refuses an info-only one.
+	// An info widget is a widget on the "info" tile; one can go on a card as well (decision 0101).
 	resp, body = do(t, l.c, "POST", l.url+"/api/home/widgets", `{"tile":"info","slug":"resources","settings":{"disk":"/"}}`)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("add resources: %d %s", resp.StatusCode, body)
 	}
 	wid := decode[map[string]int64](t, body)["id"]
-	if resp, body := do(t, l.c, "POST", l.url+"/api/home/widgets", `{"tile":"service:1","slug":"resources","settings":{}}`); resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("an info-only widget on a card: %d %s", resp.StatusCode, body)
+	if resp, body := do(t, l.c, "POST", l.url+"/api/home/widgets", `{"tile":"service:1","slug":"resources","settings":{}}`); resp.StatusCode != http.StatusCreated {
+		t.Errorf("resources on a card: %d %s", resp.StatusCode, body)
 	}
 	if resp, body := do(t, l.c, "POST", l.url+"/api/home/widgets", `{"tile":"info","slug":"sonarr","url":"http://10.0.0.9:8989","secrets":{"key":"k"}}`); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("a card widget in the strip: %d %s", resp.StatusCode, body)

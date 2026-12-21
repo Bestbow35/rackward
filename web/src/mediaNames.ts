@@ -8,6 +8,8 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   sonarr: { name: "Sonarr", color: "#38bdf8", mark: "So" },
   lidarr: { name: "Lidarr", color: "#00a65b", mark: "Li" },
   navidrome: { name: "Navidrome", color: "#0084ff", mark: "Nv" },
+  chaptarr: { name: "Chaptarr", color: "#e11d48", mark: "Ch" },
+  audiobookshelf: { name: "Audiobookshelf", color: "#b08440", mark: "AB" },
   prowlarr: { name: "Prowlarr", color: "#f06a2c", mark: "Pr" },
   flaresolverr: { name: "FlareSolverr", color: "#a78bfa", mark: "FS" },
   qbittorrent: { name: "qBittorrent", color: "#3b82f6", mark: "qB" },

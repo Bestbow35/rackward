@@ -119,7 +119,7 @@ type ArrItem struct {
 
 // QueueItem is one download in Sonarr/Radarr's queue.
 type QueueItem struct {
-	ItemID     int // movieId / seriesId / albumId
+	ItemID     int // movieId / seriesId / albumId / bookId
 	DownloadID string
 	Status     string // queued | downloading | completed | paused | failed | warning …
 	State      string // trackedDownloadState: downloading | importPending | importing | imported | failedPending | failed
@@ -136,8 +136,8 @@ type QueueItem struct {
 	Year    int
 	Season  int // 0 for a movie
 	Episode int
-	Slug    string // the movie's, series' or album's page in the app
-	Artist  string // Lidarr: whose album it is
+	Slug    string // the movie's, series', album's or book's page in the app
+	By      string // whose album (Lidarr) or book (Chaptarr) it is
 }
 
 // Torrent is one download in a download client: a torrent in qBittorrent, a

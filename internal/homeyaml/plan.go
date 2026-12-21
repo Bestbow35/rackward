@@ -360,7 +360,7 @@ func (pl *planner) cards(all []entry) {
 				pl.bad(c.line, "%s: %q isn't a bundled icon", c.Name, c.Icon)
 			case c.Icon == "upload" && (t.Stored == nil || t.Stored.Icon != "upload"):
 				pl.bad(c.line, "%s: upload an icon in its editor; here icon is a bundled icon's name", c.Name)
-			case t.Kind == "link" && !httpURL(c.URL):
+			case t.Kind == "link" && !httpURL(c.URL) && (t.URL != "" || c.URL != ""):
 				pl.bad(c.line, "%s: a link's url starts with http:// or https://", c.Name)
 			case t.Kind == "link" && c.Name == "":
 				pl.bad(c.line, "a link needs a name")
@@ -452,8 +452,9 @@ func (pl *planner) newLink(c *Card, group string, order *[]func() string) {
 	case c.Name == "":
 		pl.bad(c.line, "a new link needs a name")
 		return
+	case c.URL == "" && c.Widgets != nil && len(*c.Widgets) > 0: // a card for widgets (decision 0101)
 	case !httpURL(c.URL):
-		pl.bad(c.line, "%s: a new link needs a url starting with http:// or https://", c.Name)
+		pl.bad(c.line, "%s: a new link needs a url starting with http:// or https:// (or widgets, for a card without one)", c.Name)
 		return
 	case c.Icon != "" && !bundled(c.Icon):
 		pl.bad(c.line, "%s: %q isn't a bundled icon", c.Name, c.Icon)
@@ -604,13 +605,9 @@ func (pl *planner) widgets(doc []Widget, card string, key func() string, have []
 	moved := false
 	for i := range doc {
 		w := &doc[i]
-		d, known := widgets.Get(strings.TrimSpace(w.Kind))
-		switch {
-		case !known:
+		_, known := widgets.Get(strings.TrimSpace(w.Kind))
+		if !known {
 			pl.bad(w.line, "%s: %q isn't a widget Rackward has", card, w.Kind)
-			continue
-		case d.InfoOnly:
-			pl.bad(w.line, "%s: %s sits in the info strip, not on a card", card, d.Name)
 			continue
 		}
 		c, ok := pl.widgetConfig(w)

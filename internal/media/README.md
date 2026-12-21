@@ -41,6 +41,8 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 - Music (decision 0098): Lidarr is a manager like Radarr and Sonarr (`IsManager`), its requests have type `music`. Navidrome
   (`navidrome.go`) speaks the Subsonic API, which changes things with GET: `naviReads` lets only its three reads leave. Its
   key field holds `user:password` or an API key (`NavidromeLogin`).
+- Books (decision 0100): Chaptarr is a manager like Lidarr, its requests have type `book`. Audiobookshelf (`audiobookshelf.go`) also
+  changes things with some GETs: `absReads` lets only the known reads leave. `playing` counts sessions updated in the last 3 minutes.
 - The folders an app needs (decision 0099): `internal/api/media_folders.go` gives the containers' mounts and the apps' folders,
   `web/src/mediaFolders.ts` compares them and writes the steps.
 - `Scan` (decision 0090): a media server's library scan, running or how the last one ended. Display only, no events.

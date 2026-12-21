@@ -110,6 +110,58 @@ func parseHTML(body []byte, base *url.URL) (title string, icons []string) {
 	}
 }
 
+// maxRefreshDelay: a page that sends the browser on within these seconds is a
+// redirect; a longer wait is a page to look at.
+const maxRefreshDelay = 5
+
+// metaRefresh is the address a page sends the browser on to by itself
+// (<meta http-equiv="refresh" content="0; url=cgi-bin/luci/">, how OpenWrt's
+// LuCI answers on /), "" if it doesn't. One meant for browsers without
+// scripts doesn't count.
+func metaRefresh(body []byte) string {
+	z := html.NewTokenizer(bytes.NewReader(body))
+	noscript := false
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			return ""
+		}
+		if tt != html.StartTagToken && tt != html.SelfClosingTagToken && tt != html.EndTagToken {
+			continue
+		}
+		name, hasAttr := z.TagName()
+		switch string(name) {
+		case "noscript":
+			noscript = tt == html.StartTagToken
+		case "meta":
+			attrs := map[string]string{}
+			for hasAttr {
+				var k, v []byte
+				k, v, hasAttr = z.TagAttr()
+				attrs[strings.ToLower(string(k))] = string(v)
+			}
+			if noscript || !strings.EqualFold(strings.TrimSpace(attrs["http-equiv"]), "refresh") {
+				continue
+			}
+			content := attrs["content"]
+			i := strings.IndexAny(content, ";,")
+			if i < 0 {
+				continue
+			}
+			if sec, err := strconv.ParseFloat(strings.TrimSpace(content[:i]), 64); err != nil || sec > maxRefreshDelay {
+				continue
+			}
+			to := strings.TrimSpace(content[i+1:])
+			if len(to) > 4 && strings.EqualFold(to[:3], "url") {
+				to = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(to[3:]), "="))
+			}
+			if to = strings.Trim(to, `"' `); to != "" {
+				return to
+			}
+		}
+	}
+}
+
 // iconRank scores an icon link; 0 = not an icon. Large raster icons and SVG
 // draw well on a tile; a 16 px favicon is the last choice.
 func iconRank(rel, sizes, typ, href string) int {

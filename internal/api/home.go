@@ -84,6 +84,9 @@ type HomeDTO struct {
 	Background string            `json:"background,omitempty"`
 	Info       []HomeInfoDTO     `json:"info"`
 	Bookmarks  []HomeBookmarkDTO `json:"bookmarks"`
+	// Attention is everything that needs looking at, also what is about no
+	// card, worst first (decision 0101).
+	Attention []home.Problem `json:"attention"`
 }
 
 // HomeTileDTO is a card: the tile, its description and icons, its guest's
@@ -105,6 +108,10 @@ type HomeTileDTO struct {
 	// Suggest: what the container's homepage.* labels say (M36), applied
 	// only when asked.
 	Suggest *homeimport.Suggestion `json:"suggest,omitempty"`
+	// Facts are live figures Rackward already holds about it, Problems what
+	// needs looking at, alert rule or not (decision 0101).
+	Facts    []home.Fact    `json:"facts,omitempty"`
+	Problems []home.Problem `json:"problems,omitempty"`
 }
 
 // GuestLine is a card's guest or container status line.
@@ -165,11 +172,13 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		Look: home.DefaultLook(), Info: []HomeInfoDTO{}, Bookmarks: []HomeBookmarkDTO{}}
 	own, _ := hd.UISetting(ctx, settingOwnIconFirst)
 	out.OwnIconFirst = own == "1"
-	if out.Tiles, err = s.homeCards(ctx, hd, home.Build(in), st, out.OwnIconFirst); err != nil {
+	tiles := home.Build(in)
+	if out.Tiles, err = s.homeCards(ctx, hd, tiles, st, out.OwnIconFirst); err != nil {
 		s.log.Error("api: start page", "err", err)
 		writeError(w, http.StatusInternalServerError, "could not load the start page")
 		return
 	}
+	out.Attention = s.homeLive(ctx, tiles, out.Tiles, st)
 	if err := s.homeLayout(ctx, hd, &out, s.renderedWidgets(ctx)); err != nil {
 		s.log.Error("api: start page layout", "err", err)
 	}
@@ -278,9 +287,6 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 			last[ru.Collector], seen[ru.Collector] = ru.OK, true
 		}
 		for _, ref := range refs {
-			if _, ok := home.SourceApps[ref.Kind]; !ok {
-				continue
-			}
 			status := "unknown"
 			if seen[ref.Name] {
 				status = map[bool]string{true: "up", false: "down"}[last[ref.Name]]
@@ -353,6 +359,8 @@ type tileBody struct {
 	// Color and ColorStyle: the card's own colour (decision 0074); nil = keep.
 	Color      *string `json:"color"`
 	ColorStyle *string `json:"color_style"`
+	// Card: a new card without an address, for widgets (decision 0101).
+	Card bool `json:"card"`
 }
 
 // apply puts what the body sets on t.
@@ -390,7 +398,7 @@ func (s *server) putHomeTile(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	if b.Description == nil || b.Icon == nil || b.Span == nil || b.Color == nil || b.ColorStyle == nil {
+	if b.Description == nil || b.Icon == nil || b.Span == nil || b.Color == nil || b.ColorStyle == nil || (t.Manual && t.URL == "") {
 		cur, err := hd.HomeTiles(ctx)
 		if err != nil {
 			s.manualError(w, "save the tile", err)
@@ -398,6 +406,10 @@ func (s *server) putHomeTile(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, c := range cur {
 			if c.Key == key {
+				if t.Manual && t.URL == "" && c.URL != "" {
+					writeError(w, http.StatusBadRequest, "a link needs its address")
+					return
+				}
 				t.Description, t.Icon, t.Span, t.Color, t.ColorStyle = c.Description, c.Icon, c.Span, c.Color, c.ColorStyle
 			}
 		}
@@ -483,7 +495,8 @@ func (s *server) triggerHome() {
 	}
 }
 
-// POST /api/home/links {name, url, category, pinned}
+// POST /api/home/links {name, url, category, pinned}; {card: true} without a
+// url is a card that only holds widgets (decision 0101).
 func (s *server) addHomeLink(w http.ResponseWriter, r *http.Request) {
 	hd, ok := s.homeData(w)
 	if !ok {
@@ -491,6 +504,10 @@ func (s *server) addHomeLink(w http.ResponseWriter, r *http.Request) {
 	}
 	var b tileBody
 	if !decodeStrict(w, r, &b) {
+		return
+	}
+	if strings.TrimSpace(b.URL) == "" && !b.Card {
+		writeError(w, http.StatusBadRequest, "a link needs its address")
 		return
 	}
 	ctx, cancel := manualCtx(r)
@@ -691,13 +708,13 @@ type LinkWidget struct {
 }
 
 // appWidget is the first widget that reads app (as the card's editor suggests
-// it), nil if none: never an internet or info-strip-only one.
+// it), nil if none: never an internet one.
 func appWidget(app string) *LinkWidget {
 	if app == "" {
 		return nil
 	}
 	for _, d := range widgets.All() {
-		if d.Internet || d.InfoOnly || !slices.Contains(d.Apps, app) {
+		if d.Internet || !slices.Contains(d.Apps, app) {
 			continue
 		}
 		c, what := d.Credentials()

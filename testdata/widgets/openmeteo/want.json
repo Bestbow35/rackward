@@ -34,5 +34,35 @@
     "label": "Sunset",
     "format": "text",
     "value": "16:02"
+  },
+  {
+    "key": "forecast",
+    "label": "Weather and forecast",
+    "format": "weather",
+    "value": {
+      "place": "Testville",
+      "temp": 7.4,
+      "unit": "°C",
+      "text": "Overcast",
+      "kind": "cloudy",
+      "wind": "13 km/h",
+      "days": [
+        {
+          "date": "2026-12-09",
+          "text": "Light rain",
+          "kind": "rain",
+          "high": 8.2,
+          "low": 3.1,
+          "rain": 80
+        },
+        {
+          "date": "2026-12-10",
+          "text": "Light snow",
+          "kind": "snow",
+          "high": 1.4,
+          "low": -2.8
+        }
+      ]
+    }
   }
 ]

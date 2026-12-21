@@ -39,7 +39,7 @@ type MediaApp struct {
 	Name     string `yaml:"name"`
 	Kind     string `yaml:"kind"`
 	URL      string `yaml:"url"`
-	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, SABnzbd, Bazarr, Lidarr, Emby, Jellyfin), Plex token, or Navidrome's "user:password" or API key
+	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, SABnzbd, Bazarr, Lidarr, Chaptarr, Audiobookshelf, Emby, Jellyfin), Plex token, or Navidrome's "user:password" or API key
 	Insecure bool   `yaml:"insecure"`
 	Enabled  *bool  `yaml:"enabled"` // default true
 }
@@ -49,29 +49,31 @@ func (a MediaApp) On() bool { return a.Enabled == nil || *a.Enabled }
 
 // Media app kinds.
 const (
-	MediaSeerr        = "seerr" // Seerr, Overseerr or Jellyseerr (same API)
-	MediaSonarr       = "sonarr"
-	MediaRadarr       = "radarr"
-	MediaProwlarr     = "prowlarr"
-	MediaQBittorrent  = "qbittorrent"
-	MediaSABnzbd      = "sabnzbd"
-	MediaBazarr       = "bazarr"
-	MediaLidarr       = "lidarr"
-	MediaNavidrome    = "navidrome"
-	MediaFlareSolverr = "flaresolverr" // FlareSolverr or Byparr
-	MediaFileFlows    = "fileflows"
-	MediaPlex         = "plex"
-	MediaEmby         = "emby"
-	MediaJellyfin     = "jellyfin"
+	MediaSeerr          = "seerr" // Seerr, Overseerr or Jellyseerr (same API)
+	MediaSonarr         = "sonarr"
+	MediaRadarr         = "radarr"
+	MediaProwlarr       = "prowlarr"
+	MediaQBittorrent    = "qbittorrent"
+	MediaSABnzbd        = "sabnzbd"
+	MediaBazarr         = "bazarr"
+	MediaLidarr         = "lidarr"
+	MediaNavidrome      = "navidrome"
+	MediaChaptarr       = "chaptarr"
+	MediaAudiobookshelf = "audiobookshelf"
+	MediaFlareSolverr   = "flaresolverr" // FlareSolverr or Byparr
+	MediaFileFlows      = "fileflows"
+	MediaPlex           = "plex"
+	MediaEmby           = "emby"
+	MediaJellyfin       = "jellyfin"
 )
 
 // MediaKinds lists every media app kind.
 var MediaKinds = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaQBittorrent, MediaSABnzbd, MediaBazarr,
-	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaLidarr, MediaNavidrome}
+	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf}
 
 // mediaNeedsKey: kinds whose API needs a key.
 var mediaNeedsKey = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaSABnzbd, MediaBazarr, MediaPlex, MediaEmby, MediaJellyfin,
-	MediaLidarr, MediaNavidrome}
+	MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf}
 
 func (c *Config) mediaDefaults() {
 	m := &c.Media

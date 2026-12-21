@@ -513,10 +513,10 @@ func (b *builder) monitored() []store.MediaRequest {
 		key := fmt.Sprintf("%s/%d", g.arr.Name, first.ID)
 		p, had := b.prevReq[key]
 		pl := b.inQueue(g.arr, g.q)
-		typ := map[string]string{"radarr": "movie", "sonarr": "tv", "lidarr": "music"}[g.arr.Kind]
+		typ := map[string]string{"radarr": "movie", "sonarr": "tv", "lidarr": "music", "chaptarr": "book"}[g.arr.Kind]
 		x := store.MediaRequest{App: g.arr.Name, ID: first.ID, Type: typ, RequestedAt: added(g), UpdatedAt: b.now,
 			Stage: pl.stage, StageApp: pl.app, Progress: pl.progress, Detail: pl.detail, Steps: p.Steps,
-			AvailableAt: p.AvailableAt, DownloadPath: pl.downloadPath, Held: pl.why != "", Title: queueTitle(g.q), Year: first.Year,
+			AvailableAt: p.AvailableAt, DownloadPath: pl.downloadPath, Held: pl.why != "", Title: queueTitle(g.q, map[string]string{"lidarr": "albums", "chaptarr": "books"}[g.arr.Kind]), Year: first.Year,
 			Manager: g.arr.Name, ManagerPath: pageIn(g.arr.Kind, first.Slug)}
 		out = append(out, b.settle(x, pl, p, had, g.arr.Name))
 	}
@@ -527,17 +527,17 @@ func (b *builder) monitored() []store.MediaRequest {
 const maxMonitored = 60
 
 // queueTitle names a download from its queue records: the movie, the series with its episode or how many, or the
-// artist with the album or how many.
-func queueTitle(q []QueueItem) string {
+// artist or author with the album or book, or how many (many: what they are called).
+func queueTitle(q []QueueItem, many string) string {
 	first := q[0]
 	name := cmp.Or(first.Title, first.Release, fmt.Sprintf("download %d", first.ID))
-	if first.Artist != "" {
+	if first.By != "" {
 		for _, x := range q {
 			if x.ItemID != first.ItemID {
-				return fmt.Sprintf("%s · %d albums", first.Artist, len(q))
+				return fmt.Sprintf("%s · %d %s", first.By, len(q), many)
 			}
 		}
-		return first.Artist + " · " + name
+		return first.By + " · " + name
 	}
 	if first.Season == 0 && first.Episode == 0 {
 		return name
@@ -554,12 +554,12 @@ func queueTitle(q []QueueItem) string {
 	return fmt.Sprintf("%s · %d episodes", name, len(q))
 }
 
-// pageIn is the path of a title's own page in Radarr / Sonarr / Lidarr ("" when the app didn't say).
+// pageIn is the path of a title's own page in Radarr / Sonarr / Lidarr / Chaptarr ("" when the app didn't say).
 func pageIn(kind, slug string) string {
 	if slug == "" {
 		return ""
 	}
-	return "/" + map[string]string{"radarr": "movie", "sonarr": "series", "lidarr": "album"}[kind] + "/" + url.PathEscape(slug)
+	return "/" + map[string]string{"radarr": "movie", "sonarr": "series", "lidarr": "album", "chaptarr": "book"}[kind] + "/" + url.PathEscape(slug)
 }
 
 // libraryPath is where an item's file (a movie) or folder (a series) is, as its app names it.

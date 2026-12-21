@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-19T12:00:00Z",
+  "apps": [
+    {
+      "name": "chaptarr-01",
+      "kind": "chaptarr",
+      "url": "http://10.0.1.14:8789",
+      "key_id": "keyid:6b2e1d88f3c5a021"
+    },
+    {
+      "name": "sabnzbd-01",
+      "kind": "sabnzbd",
+      "url": "http://10.0.1.10:8080",
+      "key_id": "keyid:146e9fe77334fa2d"
+    },
+    {
+      "name": "audiobookshelf-01",
+      "kind": "audiobookshelf",
+      "url": "http://10.0.1.15:13378",
+      "key_id": "keyid:7c3f2e99a4d6b132"
+    }
+  ]
+}

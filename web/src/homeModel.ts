@@ -18,11 +18,14 @@ export interface TilePatch {
   iconDark?: string;
 }
 
+/** Added by hand: a link, or a card that only holds widgets (decision 0101). */
+export const ownCard = (t: Pick<HomeTile, "kind">) => t.kind === "link" || t.kind === "card";
+
 /** The API's body for a card: what the patch changes, the rest as it is. A
  * discovered card's name and group stay "" (the discovered ones) unless the
  * user set them; description, icon and span go only when changed. */
 export function tileEdit(t: HomeTile, p: TilePatch): TileEdit {
-  const link = t.kind === "link";
+  const link = ownCard(t);
   let name = p.name !== undefined ? p.name.trim() : t.renamed || link ? t.name : "";
   if (link && !name) name = t.name;
   const category = p.category !== undefined ? p.category.trim() : t.custom_category || link ? t.category : "";
@@ -46,7 +49,7 @@ export function applyTilePatch(t: HomeTile, p: TilePatch): HomeTile {
   const n: HomeTile = { ...t };
   if (p.name !== undefined) {
     if (p.name.trim()) (n.name = p.name.trim()), (n.renamed = true);
-    else if (t.kind !== "link") (n.name = t.app_name || t.name), (n.renamed = false);
+    else if (!ownCard(t)) (n.name = t.app_name || t.name), (n.renamed = false);
   }
   if (p.category !== undefined && p.category.trim()) (n.category = p.category.trim()), (n.custom_category = true);
   if (p.url !== undefined) n.url = p.url;

@@ -192,10 +192,6 @@ func (p *Plan) serviceWidget(where string, n *yaml.Node, ex Existing, providers 
 	if d == nil {
 		return w
 	}
-	if d.InfoOnly {
-		w.Problem = "it belongs in the info strip (widgets.yaml), not on a card"
-		return w
-	}
 	for _, e := range pairs(n) {
 		switch e.k {
 		case "type":

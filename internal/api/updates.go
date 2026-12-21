@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/about"
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/feeds"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
@@ -82,11 +83,7 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 	if err != nil {
 		return nil, err
 	}
-	running, err := feeds.RunningNow(ctx, u.Store)
-	if err != nil {
-		return nil, err
-	}
-	cache, err := u.Store.ReleaseCache(ctx)
+	items, cache, err := assessUpdates(ctx, u, st)
 	if err != nil {
 		return nil, err
 	}
@@ -94,10 +91,6 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 		CanCheck: u.Loop != nil, Items: []UpdateItemDTO{}, Errors: []string{}, Recent: []model.Event{}}
 	if u.Loop != nil {
 		rep.Checking = u.Loop.Running()
-	}
-	var known updates.Known
-	if rep.Online {
-		known = feeds.KnownFrom(cache)
 	}
 	for k, c := range cache {
 		if k == feeds.RackwardKey || !rep.Online {
@@ -113,7 +106,6 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 	}
 	slices.Sort(rep.Errors)
 	ix := newIndex(st)
-	items := updates.Assess(running, st.Updates, known)
 	rep.Summary = updates.Summarize(items)
 	for _, it := range items {
 		d := UpdateItemDTO{Item: it}
@@ -129,6 +121,24 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 		rep.Recent = append(rep.Recent, evs...)
 	}
 	return rep, nil
+}
+
+// assessUpdates pairs what runs with the newer versions known, and returns
+// the lookups it used. The lookups count only while online checks are on.
+func assessUpdates(ctx context.Context, u UpdatesSetup, st *diff.State) ([]updates.Item, map[string]store.Cached, error) {
+	running, err := feeds.RunningNow(ctx, u.Store)
+	if err != nil {
+		return nil, nil, err
+	}
+	cache, err := u.Store.ReleaseCache(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	var known updates.Known
+	if u.Settings.Online(ctx) {
+		known = feeds.KnownFrom(cache)
+	}
+	return updates.Assess(running, st.Updates, known), cache, nil
 }
 
 type updateSettingsBody struct {

@@ -118,6 +118,43 @@ const paths: Record<string, ReactElement> = {
   ),
   move: <path d="M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5" />,
   list: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
+  weather: (
+    <>
+      <path d="M8 4.5V3M4 8.5H2.5M4.9 5.4L3.9 4.4M11.1 5.4l1-1" />
+      <path d="M5.6 10.6a3.2 3.2 0 1 1 5-3.4" />
+      <path d="M9 20a3.6 3.6 0 0 1-.3-7.2 5 5 0 0 1 9.6-.9A4.1 4.1 0 0 1 18 20z" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5l3.3 2" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="4" y="5" width="16" height="15.5" rx="2" />
+      <path d="M4 10h16M8.5 3v4M15.5 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+    </>
+  ),
+  note: (
+    <>
+      <path d="M5 4h14v10l-6 6H5z" />
+      <path d="M13 20v-6h6M8.5 8.5h7M8.5 12h4" />
+    </>
+  ),
+  rss: (
+    <>
+      <path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" />
+      <circle cx="6.2" cy="17.8" r="1.2" />
+    </>
+  ),
+  camera: (
+    <>
+      <rect x="3" y="6.5" width="12.5" height="11" rx="2" />
+      <path d="M15.5 10.5L21 7.5v9l-5.5-3" />
+    </>
+  ),
   legend: (
     <>
       <path d="M4 6h3M4 12h3M4 18h3" />

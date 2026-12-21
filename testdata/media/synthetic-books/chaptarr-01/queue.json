@@ -1,0 +1,92 @@
+{
+  "totalRecords": 4,
+  "records": [
+    {
+      "id": 1,
+      "title": "Release.1",
+      "downloadId": "sabnzbd_nzo_a1",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 400000000,
+      "sizeleft": 200000000,
+      "added": "2026-12-19T11:30:00Z",
+      "author": {
+        "authorName": "A. Placeholder"
+      },
+      "book": {
+        "title": "First Book",
+        "releaseDate": "2019-03-01T00:00:00Z"
+      },
+      "bookId": 11
+    },
+    {
+      "id": 2,
+      "title": "Release.2",
+      "downloadId": "sabnzbd_nzo_a2",
+      "protocol": "usenet",
+      "status": "completed",
+      "trackedDownloadState": "importPending",
+      "trackedDownloadStatus": "warning",
+      "size": 400000000,
+      "sizeleft": 0,
+      "added": "2026-12-19T11:30:00Z",
+      "statusMessages": [
+        {
+          "messages": [
+            "Book match is not close enough: 71.2% vs 80%"
+          ]
+        }
+      ],
+      "author": {
+        "authorName": "A. Placeholder"
+      },
+      "book": {
+        "title": "Second Book",
+        "releaseDate": "2021-03-01T00:00:00Z"
+      },
+      "bookId": 12
+    },
+    {
+      "id": 3,
+      "title": "Release.3",
+      "downloadId": "sabnzbd_nzo_a3",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 400000000,
+      "sizeleft": 200000000,
+      "added": "2026-12-19T11:30:00Z",
+      "author": {
+        "authorName": "A. Placeholder"
+      },
+      "book": {
+        "title": "Third Book",
+        "releaseDate": "2022-03-01T00:00:00Z"
+      },
+      "bookId": 13
+    },
+    {
+      "id": 4,
+      "title": "Release.4",
+      "downloadId": "sabnzbd_nzo_a3",
+      "protocol": "usenet",
+      "status": "downloading",
+      "trackedDownloadState": "downloading",
+      "trackedDownloadStatus": "ok",
+      "size": 400000000,
+      "sizeleft": 200000000,
+      "added": "2026-12-19T11:30:00Z",
+      "author": {
+        "authorName": "A. Placeholder"
+      },
+      "book": {
+        "title": "Fourth Book",
+        "releaseDate": "2023-03-01T00:00:00Z"
+      },
+      "bookId": 14
+    }
+  ]
+}

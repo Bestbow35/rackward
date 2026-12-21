@@ -88,6 +88,8 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 				sabAuth(r, key)
 			case kind == "navidrome":
 				naviAuth(r, key)
+			case kind == "audiobookshelf":
+				r.Header.Set("Authorization", "Bearer "+key)
 			case kind == "fileflows": // only its Fenrus endpoint takes one (decision 0088)
 				r.Header.Set("X-Webhook-Token", key)
 			default:
@@ -108,6 +110,8 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 		c.Transport, slow.Transport = sabReads{c.Transport}, sabReads{slow.Transport}
 	case "navidrome":
 		c.Transport, slow.Transport = naviReads{c.Transport}, naviReads{slow.Transport}
+	case "audiobookshelf":
+		c.Transport, slow.Transport = absReads{c.Transport}, absReads{slow.Transport}
 	}
 	s.client, s.slow = c, slow
 	return nil
@@ -215,8 +219,15 @@ func (f *Fetcher) base(kind string) []endpoint {
 			{"queue.json", "/api/v1/queue?page=1&pageSize=200&includeArtist=true&includeAlbum=true"}, {"diskspace.json", "/api/v1/diskspace"},
 			{"downloadclient.json", "/api/v1/downloadclient"}, {"indexer.json", "/api/v1/indexer"},
 			{"rootfolder.json", "/api/v1/rootfolder"}}
+	case "chaptarr":
+		return []endpoint{{"system/status.json", "/api/v1/system/status"}, {"health.json", "/api/v1/health"},
+			{"queue.json", "/api/v1/queue?page=1&pageSize=200&includeAuthor=true&includeBook=true"}, {"diskspace.json", "/api/v1/diskspace"},
+			{"downloadclient.json", "/api/v1/downloadclient"}, {"indexer.json", "/api/v1/indexer"},
+			{"rootfolder.json", "/api/v1/rootfolder"}}
 	case "navidrome":
 		return naviBase()
+	case "audiobookshelf":
+		return absBase()
 	case "prowlarr":
 		return []endpoint{{"system/status.json", "/api/v1/system/status"}, {"health.json", "/api/v1/health"},
 			{"applications.json", "/api/v1/applications"}, {"indexerproxy.json", "/api/v1/indexerproxy"},
@@ -274,7 +285,7 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 				return
 			}
 			var se *httpx.StatusError
-			if (e.file == seerrServerFile || e.file == mbTasksFile) && errors.As(err, &se) && se.Code == http.StatusNotFound {
+			if (e.file == seerrServerFile || e.file == mbTasksFile || e.file == absSessionsFile) && errors.As(err, &se) && se.Code == http.StatusNotFound {
 				continue
 			}
 			if s.Kind == "bazarr" && e.file == bazStatusFile {
@@ -463,6 +474,13 @@ func phase2Needs(s *Snapshot) map[string][]endpoint {
 				add(p.Name, mbLookup(r))
 			case p.Kind == "plex" && r.RatingKey != "":
 				add(p.Name, endpoint{"metadata/" + r.RatingKey + ".json", "/library/metadata/" + url.PathEscape(r.RatingKey)})
+			}
+		}
+	}
+	for _, a := range s.Apps {
+		if a.Kind == "audiobookshelf" && a.Up {
+			for _, sec := range a.Folders.Sections {
+				add(a.Name, absIssues(sec.Key))
 			}
 		}
 	}

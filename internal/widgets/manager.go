@@ -256,7 +256,9 @@ func (m *Manager) check(ctx context.Context, c *Config, plain map[string]string)
 			probs = append(probs, k+" is a secret: send it in secrets")
 		case in.Type == "rows":
 			probs = append(probs, checkRows(in, v)...)
-		case len(v) > 500:
+		case in.Type == "textarea" && len(v) > maxNote:
+			probs = append(probs, fmt.Sprintf("%s: at most %d characters", in.Label, maxNote))
+		case len(v) > 500 && in.Type != "textarea":
 			probs = append(probs, k+" is too long")
 		case in.Type == "select" && v != "" && !slices.Contains(in.Options, v):
 			probs = append(probs, fmt.Sprintf("%s: one of %s", in.Label, strings.Join(in.Options, ", ")))

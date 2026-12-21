@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { MediaAppDTO, MediaDTO, MediaRequestDTO } from "./api";
 import type { FlowLibrary } from "./mediaFlow";
 import { buildFlow, routeEdges, traceStates, traceSteps, traceStatus, why, at, cards, laneOf, LANE_NODES, STEPS } from "./mediaFlow";
-import { ALL, ARR, FULL, layout, NODE, type Layout, type NodeId } from "./mediaLayout";
+import { ALL, ARR, FULL, LANES, layout, NODE, type Layout, type NodeId } from "./mediaLayout";
+import { cables } from "./mediaCables";
+import { tracks } from "./mediaTracks";
 import { scanText } from "./mediaNames";
 
 const NOW = Date.parse("2026-12-19T12:00:00Z");
@@ -11,7 +13,7 @@ const app = (kind: string, stats: [string, string, boolean?][] = [], extra: Part
   name: kind, kind, role: "manage", url: "", status: "up", health: "ok", issues: [], requests: 0, stuck: 0,
   stats: stats.map(([label, value, bad]) => ({ label, value, bad })), ...extra,
 });
-const req = (key: string, type: "movie" | "tv" | "music", stage: string, extra: Partial<MediaRequestDTO> = {}): MediaRequestDTO => ({
+const req = (key: string, type: MediaRequestDTO["type"], stage: string, extra: Partial<MediaRequestDTO> = {}): MediaRequestDTO => ({
   key, app: "seerr", id: 1, type, title: key, stage, steps: [{ stage, at: day(1) }], since: day(1), ...extra,
 });
 const media = (apps: MediaAppDTO[], requests: MediaRequestDTO[]): MediaDTO => ({ apps, edges: [], requests, stages: [] });
@@ -203,12 +205,12 @@ describe("trace", () => {
 
 describe("layout", () => {
   // Every mix of apps that can be set up, with the folders that go with it.
-  const APPS: NodeId[] = ["seerr", "radarr", "sonarr", "prowlarr", "qbit", "ff", "subs", "plex", "lidarr", "navi"];
-  const KINDS_OF: Record<string, string> = { seerr: "seerr", radarr: "radarr", sonarr: "sonarr", prowlarr: "prowlarr", qbit: "sabnzbd", ff: "fileflows", subs: "bazarr", plex: "emby", lidarr: "lidarr", navi: "navidrome" };
+  const APPS: NodeId[] = ["seerr", "radarr", "sonarr", "prowlarr", "qbit", "ff", "subs", "plex", "lidarr", "navi", "chaptarr", "abs"];
+  const KINDS_OF: Record<string, string> = { seerr: "seerr", radarr: "radarr", sonarr: "sonarr", prowlarr: "prowlarr", qbit: "sabnzbd", ff: "fileflows", subs: "bazarr", plex: "emby", lidarr: "lidarr", navi: "navidrome", chaptarr: "chaptarr", abs: "audiobookshelf" };
   const t = { titles: 5 };
   const library = { apps: [{ name: "emby", kind: "emby", movies: t, shows: t }], storage: {}, areas: [] } as unknown as FlowLibrary;
   const mixes = Array.from({ length: 2 ** APPS.length - 1 }, (_, i) => APPS.filter((_, k) => ((i + 1) >> k) & 1));
-  const plans = mixes.flatMap((ids) => [null, library].map((lib) => ({ name: ids.join("+") + (lib ? " (library)" : " (new Lidarr)"), ids, plan: layout(cards({ apps: ids.map((id) => app(KINDS_OF[id]!)), requests: [] }, lib), lib ? { scan: "Jellyfin scans", puts: ids.includes("qbit") ? "copies or moves" : "adds" } : { scan: "they scan", lacks: { music: { indexers: ids.length % 2 === 0, client: ids.length % 3 === 0, folder: true }, tv: { folder: ids.length % 2 === 0 } } }) })));
+  const plans = mixes.flatMap((ids) => [null, library].map((lib) => ({ name: ids.join("+") + (lib ? " (library)" : " (new Lidarr)"), ids, plan: layout(cards({ apps: ids.map((id) => app(KINDS_OF[id]!)), requests: [] }, lib), lib ? { scan: "Jellyfin scans", puts: ids.includes("qbit") ? "copies or moves" : "adds" } : { scan: "they scan", lacks: { music: { indexers: ids.length % 2 === 0, client: ids.length % 3 === 0, folder: true }, books: { client: ids.length % 5 === 0 }, tv: { folder: ids.length % 2 === 0 } } }) })));
   type Box = { x: number; y: number; w: number; h: number };
   const hit = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const boxes = (p: Layout) => Object.entries(p.pos).map(([id, c]) => ({ id, ...c, ...NODE }));
@@ -252,8 +254,10 @@ describe("layout", () => {
     const cuts = (v: Box, h: Box) => v.w === 0 && h.h === 0 && h.x < v.x && v.x < h.x + h.w && v.y < h.y && h.y < v.y + v.h;
     none((plan, say) => {
       const all = segments(plan);
-      // Music below TV is the one exception: its lines go straight up through that lane, over the lines along it.
-      const through = (v: string, h: string) => plan.lanes.length === 3 && /^(lidarr-prowlarr|lidarr-qbit|dl-lidarr)$/.test(v) && /^(sonarr-|dl-sonarr)/.test(h);
+      // The one exception is a third and a fourth lane: their lines go straight through the lane next to them, over the lines along it.
+      const order = [...plan.lanes].sort((a, b) => a.y - b.y).map((l) => ARR[l.id]);
+      const pairs = order.length === 4 ? [[0, 1], [3, 2]] : order.length === 3 ? [[2, 1]] : [];
+      const through = (v: string, h: string) => pairs.some(([o, i]) => [`${order[o!]}-prowlarr`, `${order[o!]}-qbit`, `dl-${order[o!]}`].includes(v) && (h.startsWith(order[i!] + "-") || h === "dl-" + order[i!]));
       for (const a of all) for (const b of all) if (cuts(a, b) && !through(a.id, b.id)) say(a.id, b.id);
     });
   });
@@ -302,7 +306,7 @@ describe("layout", () => {
   });
   it("puts a request on a card there is, and its dot on a line there is", () => {
     const stages = ["pending", "declined", "sending", "unreleased", "searching", "downloading", "importing", "processing", "adding", "available"];
-    for (const { name, plan } of plans) for (const s of stages) for (const type of ["movie", "tv", "music"] as const) {
+    for (const { name, plan } of plans) for (const s of stages) for (const type of ["movie", "tv", "music", "book"] as const) {
       const r = req("x", type, s);
       if (LANE_NODES[laneOf(r)].some((id) => plan.on.has(id))) expect([name, s, plan.on.has(at(r, plan.on))]).toEqual([name, s, true]);
     }
@@ -316,7 +320,38 @@ describe("layout", () => {
   it("has every card once in the steps for a narrow screen", () => {
     expect(STEPS.flatMap((s) => s.nodes).sort()).toEqual([...ALL].sort());
     expect(Object.keys(FULL.pos).length).toBe(ALL.size);
-    for (const l of ["movies", "tv", "music"] as const) expect(LANE_NODES[l]).toContain(ARR[l]);
+    for (const l of LANES) expect(LANE_NODES[l]).toContain(ARR[l]);
+  });
+  // The cables (decision 0102) are drawn from the same lines.
+  const drawn = plans.map((x) => ({ ...x, c: cables(x.plan) }));
+  it("draws a card for each one there is, on the canvas and apart", () => {
+    for (const { name, plan, c } of drawn) {
+      expect([name, c.boxes.map((b) => b.id).sort()]).toEqual([name, [...plan.on].sort()]);
+      for (const b of c.boxes) expect([name, b.id, b.x >= 0 && b.y >= 0 && b.x + b.w <= c.w && b.y + b.h <= c.h]).toEqual([name, b.id, true]);
+      for (const a of c.boxes) for (const b of c.boxes) if (a.id < b.id) expect([name, a.id, b.id, hit(a, b)]).toEqual([name, a.id, b.id, false]);
+    }
+  });
+  it("draws every line of a kind as a stretch of its cable, and claims none there isn't", () => {
+    for (const { name, plan, c } of drawn) {
+      const drawnIds = new Set(c.parts.flatMap((p) => p.edges));
+      for (const e of plan.edges) if (e.id !== "qbit-dl") expect([name, e.id, drawnIds.has(e.id)]).toEqual([name, e.id, true]);
+      for (const id of drawnIds) expect([name, id, plan.edges.some((e) => e.id === id)]).toEqual([name, id, true]);
+    }
+  });
+  it("lays the tracks out with a card for each one there is, on the canvas and apart", () => {
+    for (const { name, plan } of plans) {
+      const t = tracks(plan);
+      expect([name, t.stops.map((b) => b.id).sort()]).toEqual([name, [...plan.on].sort()]);
+      for (const b of t.stops) expect([name, b.id, b.x >= 0 && b.y >= 0 && b.x + b.w <= t.w && b.y + b.h <= t.h]).toEqual([name, b.id, true]);
+      for (const a of t.stops) for (const b of t.stops) if (a.id < b.id) expect([name, a.id, b.id, hit(a, b)]).toEqual([name, a.id, b.id, false]);
+      // Each kind's track runs through its own cards only: none of another kind's single cards is in its way.
+      for (const l of t.rows) for (const b of t.stops) if (!b.tall && !b.lanes.includes(l) && b.x < t.to[l] && b.x + b.w > t.from[l]) expect([name, l, b.id, b.y > t.y[l] || b.y + b.h < t.y[l]]).toEqual([name, l, b.id, true]);
+    }
+  });
+  it("runs a dot on the stretch its line is, but none between the shared cards", () => {
+    const apps = ["seerr", "radarr", "sonarr", "lidarr", "prowlarr", "qbittorrent", "fileflows", "plex", "navidrome"].map((k) => app(k));
+    const w = buildFlow(media(apps, [req("a", "movie", "sending"), req("b", "tv", "searching"), req("c", "music", "importing"), req("d", "tv", "processing"), req("e", "movie", "downloading")]), null, NOW);
+    expect(w.moving.map((m) => [m.id, m.both])).toEqual([["seerr-radarr/movies", false], ["sonarr-prowlarr/tv", true], ["dl-music/music", false], ["tv-ff/tv", false]]);
   });
   it("shows FlareSolverr without Prowlarr as itself", () => {
     const w = buildFlow(media([app("radarr"), app("flaresolverr")], []), null, NOW);
@@ -358,6 +393,7 @@ describe("music", () => {
     ] as MediaAppDTO["issues"];
     const w = buildFlow(media([app("radarr"), app("sonarr"), app("prowlarr"), app("sabnzbd"), app("lidarr", [], { issues })], []), null, NOW);
     expect(w.layout.edges.find((e) => e.id === "lidarr-music")!.label).toBe("not connected to the download client yet");
+    expect(w.cables.parts.filter((p) => p.off).map((p) => [p.id, p.off])).toEqual([["lidarr-music/music", "not connected to the download client yet"]]);
     expect(lines(w.layout)).toEqual(["lidarr-music"]);
     expect(w.nodes.lidarr).toMatchObject({ stat: "idle", badge: { text: "1 problem", tone: "warn" } });
   });
@@ -398,5 +434,44 @@ describe("music", () => {
     expect(traceStates(r, w.layout.on)).toMatchObject({ lidarr: "done", dl: "now", music: "todo", navi: "todo", radarr: "off" });
     expect(traceSteps(r, [app("lidarr"), app("navidrome")]).slice(-2).map((s) => [s.app, s.text])).toEqual([["Navidrome", "Find it in the folder"], ["Navidrome", "Ready to play"]]);
     expect(traceSteps(r, [app("lidarr")]).at(-1)!.state).toBe("now"); // nobody says when it can be played
+  });
+});
+
+describe("books", () => {
+  const plan = (...kinds: string[]) => buildFlow(media(kinds.map((k) => app(k)), []), null, NOW).layout;
+  const lines = (l: Layout) => l.edges.filter((e) => e.ink === "books").map((e) => e.id).sort();
+  const own = ["books-abs", "chaptarr-books", "chaptarr-prowlarr", "chaptarr-qbit", "dl-chaptarr"];
+  it("has lines of its own, as any lane", () => {
+    const rest = ["prowlarr", "sabnzbd", "chaptarr", "audiobookshelf", "plex", "fileflows", "bazarr"];
+    for (const more of [[], ["sonarr"], ["radarr", "sonarr"], ["radarr", "sonarr", "lidarr"]]) expect(lines(plan(...more, ...rest))).toEqual(own);
+  });
+  it("is above Movies as the fourth lane, and Music stays below TV", () => {
+    const l = plan("radarr", "sonarr", "lidarr", "chaptarr");
+    expect([...l.lanes].sort((a, b) => a.y - b.y).map((x) => x.id)).toEqual(["books", "movies", "tv", "music"]);
+  });
+  it("is a folder and its player when nothing looks for books", () => {
+    const l = plan("radarr", "sonarr", "audiobookshelf");
+    expect(lines(l)).toEqual(["books-abs"]);
+    expect(l.pos.chaptarr).toBeUndefined();
+  });
+  it("says what Audiobookshelf holds and does", () => {
+    const abs = (...stats: [string, string][]) => buildFlow(media([app("audiobookshelf", stats)], []), null, NOW).nodes.abs;
+    expect(abs(["books", "1200"], ["podcasts", "4"], ["playing", "2"])).toMatchObject({ name: "Audiobookshelf", role: "1,200 books", stat: "2 listening" });
+    expect(abs(["podcasts", "4"])).toMatchObject({ role: "4 podcasts", stat: "idle" });
+    expect(abs(["books", "0"]).stat).toBe("no books yet");
+  });
+  it("counts Audiobookshelf's books on the folder, else those Chaptarr has", () => {
+    const n = { titles: 3, with_file: 2, missing: 1, episodes: 9, wanted: 12, size: 1 };
+    const role = (...apps: object[]) => buildFlow(media([app("chaptarr")], []), { apps, storage: {}, areas: [] } as unknown as FlowLibrary, NOW).nodes.books.role;
+    const ch = { name: "chaptarr", kind: "chaptarr", books: n };
+    expect(role(ch)).toBe("9 books");
+    expect(role(ch, { name: "abs", kind: "audiobookshelf", books: { ...n, titles: 7 } })).toBe("7 books");
+  });
+  it("follows a book, and ends where it is played", () => {
+    const r = req("chaptarr/4", "book", "importing", { app: "chaptarr", manager: "chaptarr", monitored: true });
+    const w = buildFlow(media([app("chaptarr"), app("sabnzbd"), app("audiobookshelf")], [r]), null, NOW);
+    expect(w.tiles[0]).toMatchObject({ value: 1, sub: "0 movies · 0 TV · 1 book" });
+    expect(w.dots.map((d) => d.id)).toEqual(["dl-chaptarr/books", "chaptarr-books/books"]);
+    expect(traceSteps(r, [app("chaptarr"), app("audiobookshelf")]).slice(-2).map((s) => [s.app, s.text])).toEqual([["Audiobookshelf", "Find it in the folder"], ["Audiobookshelf", "Ready to play"]]);
   });
 });

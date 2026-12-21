@@ -13,6 +13,7 @@ import {
   type IconHit,
   type Lendable,
   type NumRule,
+  type Place,
   type WidgetBlock,
   type WidgetConfig,
   type WidgetDef,
@@ -28,6 +29,7 @@ import {
 import { Icon } from "./Icons";
 import { errText, SaveStatus, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
+import { AttentionView, ClockView, NoteView, WeatherView } from "./HomeOwn";
 
 // --- values ---
 
@@ -89,7 +91,7 @@ function RowsInput({ input, value, onChange }: { input: WidgetInput; value: stri
     onChange(rowsValue(next));
   };
   return (
-    <fieldset className="wg-rows">
+    <fieldset className="wg-rowset">
       <legend>
         {input.label}
         {input.required ? "" : " (optional)"}
@@ -144,7 +146,8 @@ function RowsInput({ input, value, onChange }: { input: WidgetInput; value: stri
 export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
   if (v === null || v === undefined) return "–";
   if (Array.isArray(v)) return `${v.length}`;
-  if (typeof v === "object") return v.src; // an embedded page
+  if (typeof v === "object") return "src" in v ? v.src : "temp" in v ? `${v.text}, ${v.temp} ${v.unit}` : v.label || "ready"; // a page, the weather, a clock
+  if (f === "attention") return "ready";
   if (f === "stream") return "camera answers";
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (typeof v === "string") {
@@ -174,14 +177,14 @@ export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
   }
 }
 
-function ago(at?: string): string {
+export function ago(at?: string): string {
   if (!at) return "";
   const s = Math.max(0, (Date.now() - new Date(at).getTime()) / 1000);
   return s < 90 ? "just now" : `${duration(s)} ago`;
 }
 
 /** Formats drawn as more than a value over a label. */
-const big: WidgetFormat[] = ["list", "month", "agenda", "frame", "stream"];
+const big: WidgetFormat[] = ["list", "month", "agenda", "frame", "stream", "clock", "note", "attention", "weather"];
 
 /** A card's widgets: values in blocks, lists as rows, and the calendar, page or camera below. */
 export function WidgetBlocks({ t }: { t: HomeTile }) {
@@ -202,7 +205,7 @@ export function WidgetList({ widgets, className = "" }: { widgets: WidgetValues[
           <div key={w.id} className={`wg ${w.stale ? "wg-stale" : ""}`} title={title}>
             {w.loading && !w.error && <span className="wg-note muted">reading…</span>}
             {w.stale && (
-              <span className="wg-note warn-text">
+              <span className="wg-note warn-text" title={title}>
                 <Icon name="alerts" size={13} /> {w.at ? "stale" : w.error || "can't read"}
               </span>
             )}
@@ -226,9 +229,17 @@ export function WidgetList({ widgets, className = "" }: { widgets: WidgetValues[
                   case "agenda":
                     return <Agenda key={b.key} label={b.label} items={Array.isArray(b.value) ? b.value : []} />;
                   case "frame":
-                    return b.value && typeof b.value === "object" && !Array.isArray(b.value) ? (
+                    return b.value && typeof b.value === "object" && "src" in b.value ? (
                       <PageFrame key={b.key} label={w.name} f={b.value} />
                     ) : null;
+                  case "clock":
+                    return b.value && typeof b.value === "object" && "zone" in b.value ? <ClockView key={b.key} c={b.value} /> : null;
+                  case "weather":
+                    return b.value && typeof b.value === "object" && "temp" in b.value ? <WeatherView key={b.key} w={b.value} /> : null;
+                  case "note":
+                    return <NoteView key={b.key} text={String(b.value ?? "")} />;
+                  case "attention":
+                    return <AttentionView key={b.key} max={Number(b.value) || 5} />;
                   case "stream":
                     return <CameraStream key={b.key} id={w.id} label={w.name} fit={b.value === "cover" ? "cover" : "contain"} />;
                   default:
@@ -487,10 +498,16 @@ export function lendersFor(d: WidgetDef, all: Lendable[]): Lendable[] {
 }
 
 
-function blank(t: HomeTile, d: WidgetDef, defs: WidgetDefs): Partial<WidgetConfig> {
-  const lend = lendersFor(d, defs.lendables);
+/** A new widget's settings: each input's default. */
+export function blankSettings(d: WidgetDef): Record<string, string> {
   const settings: Record<string, string> = {};
   for (const i of d.inputs) if (!i.secret && i.default) settings[i.name] = i.default;
+  return settings;
+}
+
+function blank(t: HomeTile, d: WidgetDef, defs: WidgetDefs): Partial<WidgetConfig> {
+  const lend = lendersFor(d, defs.lendables);
+  const settings = blankSettings(d);
   // A card from a source: that source, when the widget can use it.
   const own = t.kind === "source" ? lend.find((l) => `source:${l.name}` === t.key) : undefined;
   return {
@@ -500,7 +517,8 @@ function blank(t: HomeTile, d: WidgetDef, defs: WidgetDefs): Partial<WidgetConfi
     insecure: !!t.insecure,
     settings,
     secrets: {},
-    fields: [],
+    // On a card the weather is drawn whole; the info strip has room for figures only.
+    fields: t.key !== "info" && d.fields.some((f) => f.key === "forecast") ? [{ key: "forecast" }] : [],
     custom: [],
     interval: Math.max(defs.default_interval, d.min_interval ?? 0),
     list_len: 0,
@@ -676,7 +694,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   /** A new widget was added by itself (decision 0075): the editor goes on editing it. */
   onCreated?: (id: number) => void;
 }) {
-  const kinds = defs.defs.filter((d) => (info ? d.info : !d.info_only));
+  const kinds = defs.defs.filter((d) => !info || d.info);
   const sugg = suggested(kinds, t);
   const [slug, setSlug] = useState(cfg?.slug ?? preset?.slug ?? initialDef?.slug ?? sugg[0]?.slug ?? kinds[0]?.slug ?? "");
   const def = defs.defs.find((d) => d.slug === slug);
@@ -942,6 +960,8 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
     change({ custom: custom.filter((_, n) => n !== i), fields: chosen.filter((c) => c.key !== k) }, "display");
   };
 
+  // Drawn by the page itself (a clock, a note): nothing is read, and there is only one way to show it.
+  const drawn = def.fields.every((f) => f.format === "clock" || f.format === "note" || f.format === "attention");
   const allKeys = [...def.fields.map((f) => f.key), ...custom.map((c) => c.key)];
   // Rows that aren't set (absent in the test) aren't offered.
   const unchosen = allKeys.filter((k) => !chosen.some((c) => c.key === k) && !valueOf(k)?.absent);
@@ -1055,6 +1075,12 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
       )}
       {def.url_help && !borrowed && <p className="muted small">{def.url_help}</p>}
       {def.internet && <p className="warn-text small">This widget calls an internet service.</p>}
+      {shownInputs.some((i) => i.type === "zone") && <ZoneList />}
+      {def.inputs.some((i) => i.name === "latitude") && def.inputs.some((i) => i.name === "longitude") && (
+        <PlaceSearch onPick={(pl) =>
+          change({ settings: { ...wRef.current.settings, latitude: String(pl.latitude), longitude: String(pl.longitude),
+            ...(def.inputs.some((i) => i.name === "label") ? { label: pl.name } : {}) } }, "reading")} />
+      )}
       {shownInputs.length > 0 && (
         <div className="wg-editor-row wg-inputs" onBlur={commitTyping}>
           {shownInputs.map((i) =>
@@ -1070,6 +1096,18 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
             ) : i.type === "rows" ? (
               <RowsInput key={i.name} input={i} value={w.settings?.[i.name] ?? ""}
                 onChange={(v) => change({ settings: { ...wRef.current.settings, [i.name]: v } }, "typing")} />
+            ) : i.type === "textarea" ? (
+              <label key={i.name} className="grow">
+                {i.label}
+                <textarea rows={6} value={w.settings?.[i.name] ?? ""} maxLength={4000}
+                  onChange={(e) => change({ settings: { ...wRef.current.settings, [i.name]: e.target.value } }, "typing")} />
+                {i.help && <span className="muted small">{i.help}</span>}
+              </label>
+            ) : i.type === "bool" ? (
+              <label key={i.name} className="check">
+                <input type="checkbox" checked={(w.settings?.[i.name] ?? i.default) === "true"}
+                  onChange={(e) => change({ settings: { ...wRef.current.settings, [i.name]: String(e.target.checked) } }, "reading")} /> {i.label}
+              </label>
             ) : i.options?.length ? (
               <label key={i.name}>
                 {i.label}
@@ -1085,7 +1123,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
               <label key={i.name}>
                 {i.label}
                 {i.required ? "" : " (optional)"}
-                <input value={w.settings?.[i.name] ?? ""} placeholder={i.default ?? ""} maxLength={500} onKeyDown={enter}
+                <input value={w.settings?.[i.name] ?? ""} placeholder={i.default ?? ""} maxLength={500} onKeyDown={enter} list={i.type === "zone" ? "time-zones" : undefined}
                   onChange={(e) => change({ settings: { ...wRef.current.settings, [i.name]: e.target.value } }, "typing")} />
                 {i.help && <span className="muted small">{i.help}</span>}
               </label>
@@ -1096,10 +1134,10 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
       {cfg?.secret_error && <p className="error small">{cfg.secret_error}</p>}
 
       <div className="wg-editor-row">
-        <button type="button" onClick={() => void runTest()} disabled={testing} title="Read the app again with these settings">
+        {!drawn && <button type="button" onClick={() => void runTest()} disabled={testing} title="Read the app again with these settings">
           <Icon name="refresh" size={14} /> {testing ? "Reading…" : "Read again"}
-        </button>
-        <label>
+        </button>}
+        {!drawn && <label>
           Read every
           <select value={w.interval ?? defs.default_interval} onChange={(e) => change({ interval: Number(e.target.value) }, "display")}>
             {[10, 30, 60, 120, 300, 600, 900].filter((s) => s >= Math.max(defs.min_interval, def?.min_interval ?? 0)).map((s) => (
@@ -1108,8 +1146,8 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
               </option>
             ))}
           </select>
-        </label>
-        {def?.fields.some((f) => f.format === "list" || f.format === "agenda") && (
+        </label>}
+        {def?.fields.some((f) => f.format === "list" || f.format === "agenda" || f.format === "attention") && (
           <label>
             Rows in lists
             <select value={w.list_len || def.list_len} onChange={(e) => change({ list_len: Number(e.target.value) }, "reading")}>
@@ -1123,8 +1161,8 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
         )}
       </div>
       <div className="wg-test-line small" aria-live="polite">
-        {testing && <span className="muted">Reading the app…</span>}
-        {!testing && test?.ok && <span className="good">Read {test.values?.filter((v) => !v.error && !v.absent).length ?? 0} values: the card shows them now.</span>}
+        {!drawn && testing && <span className="muted">Reading the app…</span>}
+        {!drawn && !testing && test?.ok && <span className="good">Read {test.values?.filter((v) => !v.error && !v.absent).length ?? 0} values: the card shows them now.</span>}
         {!testing && test && !test.ok && <span className="error">{test.error}</span>}
         {!testing && !test && !ready(w) && <span className="muted">Fill in what it needs and the card shows its values here and on the page.</span>}
       </div>
@@ -1136,8 +1174,8 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
         </div>
       )}
 
-      <h4>Shown on the card</h4>
-      <ol className="wg-fields">
+      {!drawn && <h4>Shown on the card</h4>}
+      {!drawn && <ol className="wg-fields">
         {chosen.map((c, i) => {
           const th = thresholds(c.highlight);
           const v = valueOf(c.key);
@@ -1157,6 +1195,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
                   <Icon name="chevronDown" size={14} />
                 </button>
               </span>
+              {!big.includes(def.fields.find((f) => f.key === c.key)?.format ?? "text") && (
               <span className="wg-field-opts small">
                 <label className="check">
                   <input type="checkbox" checked={!!c.hide_zero} onChange={(e) => changeField(i, { ...c, hide_zero: e.target.checked })} />{" "}
@@ -1183,11 +1222,12 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
                     onChange={(e) => changeField(i, withTextRule(c, e.target.value))} />
                 </label>
               </span>
+              )}
             </li>
           );
         })}
-      </ol>
-      {unchosen.length > 0 && (
+      </ol>}
+      {!drawn && unchosen.length > 0 && (
         <>
           <h4>Not shown</h4>
           <ul className="wg-fields wg-unchosen">
@@ -1208,7 +1248,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
         </>
       )}
 
-      {def.docs.length > 0 && (
+      {!drawn && def.docs.length > 0 && (
         <>
           <h4>Your own fields</h4>
           <p className="muted small">
@@ -1305,24 +1345,92 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   );
 }
 
+/** The time zones a browser knows, offered while one is typed. */
+function ZoneList() {
+  const zones = useMemo(() => {
+    try {
+      return Intl.supportedValuesOf("timeZone");
+    } catch {
+      return [];
+    }
+  }, []);
+  return (
+    <datalist id="time-zones">
+      {zones.map((z) => (
+        <option key={z} value={z} />
+      ))}
+    </datalist>
+  );
+}
+
+/** A place by its name, for its coordinates (Open-Meteo's search, decision 0101). */
+function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Place[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const search = async () => {
+    if (q.trim().length < 2) return;
+    setBusy(true);
+    setErr("");
+    try {
+      setFound(await api.places(q.trim()));
+    } catch (x) {
+      setErr(errText(x, "Could not search."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="place-search">
+      <label>
+        Find a place
+        <span className="hd-inline">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="A town or city"
+            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void search())} />
+          <button type="button" onClick={() => void search()} disabled={busy || q.trim().length < 2}>
+            <Icon name="search" size={14} /> {busy ? "Searching…" : "Search"}
+          </button>
+        </span>
+      </label>
+      {found && found.length === 0 && <p className="muted small">No place by that name. Type its coordinates below instead.</p>}
+      {found && found.length > 0 && (
+        <ul>
+          {found.map((p) => (
+            <li key={`${p.latitude},${p.longitude}`}>
+              <button type="button" onClick={() => (onPick(p), setFound(null), setQ(p.name))}>
+                <b>{p.name}</b> <span className="muted">{[p.region, p.country].filter(Boolean).join(", ")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {err && <p className="error small">{err}</p>}
+    </div>
+  );
+}
+
 /** What a widget needs to read its app, in a sentence (decision 0078). */
 export function credentialsNote(app: string, c: { credentials: Credentials; what?: string[]; needs?: string }): string {
   const what = (c.what ?? []).join(", ").replace(/, ([^,]*)$/, " and $1").toLowerCase();
+  const needs = c.needs?.replace(/\*/g, ""); // a guide's emphasis marks
   if (c.credentials === "none") return `Its widget needs no key or password.`;
   if (c.credentials === "optional") return `Its widget needs ${what || "a login"} only if ${app}'s own login is turned on.`;
-  return c.needs ? `Its widget needs credentials: ${c.needs}` : `Its widget needs ${what || "credentials"}.`;
+  return needs ? `Its widget needs credentials: ${needs}` : `Its widget needs ${what || "credentials"}.`;
 }
 
 /** A card's widgets in its editor: each opens to edit; Add widget. */
-export function CardWidgets({ t, defs, configs, onChanged, onPreview }: {
+export function CardWidgets({ t, defs, configs, setup, onChanged, onPreview }: {
   t: HomeTile;
+  /** The widget kind to set up first, on a card just added for it (decision 0101). */
+  setup?: string;
   defs: WidgetDefs;
   configs: WidgetConfig[];
   onChanged: () => void;
   /** A widget's test values while it's edited (id -1: a new one). */
   onPreview?: (id: number, v: WidgetValues | null) => void;
 }) {
-  const [open, setOpen] = useState<number | "new" | null>(null);
+  const [open, setOpen] = useState<number | "new" | null>(setup ? "new" : null);
   // A new widget that added itself stays in the "new" editor until it closes (decision 0075).
   const [fresh, setFresh] = useState<number>();
   const mine = configs.filter((c) => (c.tile === t.key || (t.members ?? []).includes(c.tile)) && !(open === "new" && c.id === fresh));
@@ -1348,7 +1456,9 @@ export function CardWidgets({ t, defs, configs, onChanged, onPreview }: {
                 what: first.credentials_what,
                 needs: first.guide.needs,
               })}`
-            : "A widget puts live numbers on the card: pick the kind of app it reads."}
+            : t.kind === "card"
+              ? "This card shows only its widgets: add one."
+              : "A widget puts live numbers on the card: pick the kind of app it reads."}
         </p>
       )}
       {mine.map((c) =>
@@ -1372,7 +1482,8 @@ export function CardWidgets({ t, defs, configs, onChanged, onPreview }: {
       )}
       {open === "new" ? (
         <div className="wg-card-open">
-          <WidgetEditor t={t} defs={defs} onClose={() => (setOpen(null), setFresh(undefined))} onSaved={onChanged}
+          <WidgetEditor t={t} defs={defs} initialDef={setup && mine.length === 0 ? defs.defs.find((d) => d.slug === setup) : undefined}
+            onClose={() => (setOpen(null), setFresh(undefined))} onSaved={onChanged}
             onPreview={(v) => onPreview?.(fresh ?? -1, v)} onCreated={setFresh} />
         </div>
       ) : (

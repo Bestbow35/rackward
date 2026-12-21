@@ -68,6 +68,15 @@ func (rt widgetRT) RoundTrip(r *http.Request) (*http.Response, error) {
 			port = "80"
 		}
 	}
+	a, ok := rt.l.weather(r.URL)
+	if !ok && rt.slug == "calendar" {
+		a, ok = rt.l.calendar(r.URL)
+	}
+	if ok {
+		return &http.Response{StatusCode: http.StatusOK, Status: "OK", Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+			Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(bytes.NewReader(a)),
+			ContentLength: int64(len(a)), Request: r}, nil
+	}
 	n, _ := strconv.Atoi(port)
 	g, _, found := findPort(r.URL.Hostname(), n)
 	if !found || !g.running(rt.l.state()) {
@@ -83,7 +92,7 @@ func (rt widgetRT) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		}
 	}
-	a, ok := ans[key]
+	a, ok = ans[key]
 	status := http.StatusOK
 	if !ok {
 		status, a = http.StatusNotFound, json.RawMessage(`{"error":"not found"}`)

@@ -446,6 +446,9 @@ func (p *Plan) card(groupName, name string, v *yaml.Node, ex Existing, used map[
 		w := p.serviceWidget(where, wn, ex, providers)
 		w.cfg.Tile = tile
 		c.Widgets = append(c.Widgets, w)
+		if c.Action == "skip" && c.Href == "" && len(urls) == 0 && w.Problem == "" {
+			c.Action, c.Why = "link", "" // a card that only holds widgets, like a calendar (decision 0101)
+		}
 	}
 	return c
 }

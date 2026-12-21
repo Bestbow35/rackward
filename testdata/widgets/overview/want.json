@@ -1,0 +1,51 @@
+[
+  {
+    "key": "devices",
+    "label": "Devices",
+    "format": "text",
+    "value": "0 / 0"
+  },
+  {
+    "key": "offline",
+    "label": "Offline",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "guests",
+    "label": "Guests",
+    "format": "text",
+    "value": "0 / 0"
+  },
+  {
+    "key": "ports",
+    "label": "Ports",
+    "format": "text",
+    "value": "0 / 0"
+  },
+  {
+    "key": "wifi",
+    "label": "Wi-Fi",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "leases",
+    "label": "Leases",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "fullest",
+    "label": "Storage",
+    "format": "percent",
+    "value": null,
+    "absent": true
+  },
+  {
+    "key": "health",
+    "label": "Warnings",
+    "format": "number",
+    "value": 0
+  }
+]

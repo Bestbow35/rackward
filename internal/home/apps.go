@@ -127,6 +127,7 @@ var Apps = []App{
 	{Slug: "radarr", Name: "Radarr", Category: CatDownloads, Titles: []string{"Radarr"}, Realms: []string{"Radarr"}},
 	{Slug: "lidarr", Name: "Lidarr", Category: CatDownloads, Titles: []string{"Lidarr"}, Realms: []string{"Lidarr"}},
 	{Slug: "readarr", Name: "Readarr", Category: CatDownloads, Titles: []string{"Readarr"}, Realms: []string{"Readarr"}},
+	{Slug: "chaptarr", Name: "Chaptarr", Category: CatDownloads, Titles: []string{"Chaptarr"}, Realms: []string{"Chaptarr"}},
 	{Slug: "prowlarr", Name: "Prowlarr", Category: CatDownloads, Titles: []string{"Prowlarr"}, Realms: []string{"Prowlarr"}},
 	{Slug: "whisparr", Name: "Whisparr", Category: CatDownloads, Titles: []string{"Whisparr"}, Realms: []string{"Whisparr"}},
 	{Slug: "bazarr", Name: "Bazarr", Category: CatDownloads, Titles: []string{"Bazarr"}},
@@ -339,11 +340,32 @@ var AppSources = map[string]string{
 	"fritzbox": "fritzbox", // decision 0080
 }
 
+// sourceApp is the app a source's web UI is: what it says is at its address,
+// even when the page itself can't be read. card: it gets a card of its own
+// when nothing found there has one (SourceApps). An address two apps share a
+// source kind for (iDRAC and iLO) names neither.
+func sourceApp(kind string) (a *App, card bool) {
+	if s, ok := SourceApps[kind]; ok {
+		return AppBySlug(s), true
+	}
+	for slug, k := range AppSources {
+		if k != kind {
+			continue
+		}
+		if a != nil {
+			return nil, false
+		}
+		a = AppBySlug(slug)
+	}
+	return a, false
+}
+
 // AppMedia maps an app to the media app kind that reads it (decision 0079).
 var AppMedia = map[string]string{
 	"seerr": "seerr", "overseerr": "seerr", "jellyseerr": "seerr",
 	"sonarr": "sonarr", "radarr": "radarr", "prowlarr": "prowlarr", "qbittorrent": "qbittorrent",
 	"sabnzbd": "sabnzbd", "bazarr": "bazarr", "lidarr": "lidarr", "navidrome": "navidrome",
+	"chaptarr": "chaptarr", "audiobookshelf": "audiobookshelf",
 	"flaresolverr": "flaresolverr", "byparr": "flaresolverr", "fileflows": "fileflows", "plex": "plex",
 	"emby": "emby", "jellyfin": "jellyfin",
 }

@@ -257,6 +257,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("PUT /api/home/tiles/{key}", s.putHomeTile)
 	api("DELETE /api/home/tiles/{key}", s.deleteHomeTile)
 	api("POST /api/home/links", s.addHomeLink)
+	api("GET /api/home/places", s.findPlaces)
 	api("POST /api/home/links/identify", s.identifyHomeLink)
 	api("GET /api/home/tiles/{key}/source", s.homeTileSource)
 	api("PUT /api/home/order", s.putHomeOrder)

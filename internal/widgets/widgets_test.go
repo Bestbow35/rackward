@@ -584,12 +584,7 @@ func TestUpstreamIsPorted(t *testing.T) {
 		t.Errorf("%d info widgets listed, Homepage %s has 14", infos, HomepageRef)
 	}
 	for _, d := range All() {
-		if d.InfoOnly && !d.Info {
-			t.Errorf("%s: InfoOnly without Info", d.Slug)
-		}
-	}
-	for _, d := range All() {
-		if !listed[d.Slug] {
+		if !listed[d.Slug] && !d.Own {
 			t.Errorf("%s is in the catalog but not in upstream.txt", d.Slug)
 		}
 	}

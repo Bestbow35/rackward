@@ -52,6 +52,7 @@ func init() {
 		Slug: "audiobookshelf", Name: "Audiobookshelf", Apps: []string{"audiobookshelf"},
 		Upstream: up("audiobookshelf", "widget.js", "proxy.js", "component.jsx"),
 		Auth:     Auth{Kind: AuthBearer},
+		Borrow:   []Borrow{{From: "media", Kind: "audiobookshelf", Inputs: map[string]string{"key": "api_key"}}},
 		Inputs:   []Input{keyInput("API token", "Settings → Users → your user → API token, or an API key.")},
 		Adapter:  adapter,
 		Fields: []Field{

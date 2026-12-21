@@ -734,14 +734,20 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 			return config.MediaNavidrome, v
 		}
 	}
-	// Sonarr / Radarr / Lidarr / Prowlarr: /ping, then the login page names the app.
+	// Audiobookshelf: its status page names it.
+	if ac, _, ab := get(ctx, c, base+"/status"); ac == 200 {
+		if v, ok := identifyAudiobookshelf(ab); ok {
+			return config.MediaAudiobookshelf, v
+		}
+	}
+	// Sonarr / Radarr / Lidarr / Chaptarr / Prowlarr: /ping, then the login page names the app.
 	if pc, _, pb := get(ctx, c, base+"/ping"); pc == 200 && strings.Contains(string(pb), `"OK"`) {
 		_, _, lb := get(ctx, c, base+"/login")
 		page := strings.ToLower(string(lb))
 		if m := reTitle.FindSubmatch(b); m != nil {
 			page += " " + strings.ToLower(string(m[1]))
 		}
-		for _, k := range []string{config.MediaSonarr, config.MediaRadarr, config.MediaLidarr, config.MediaProwlarr} {
+		for _, k := range []string{config.MediaChaptarr, config.MediaSonarr, config.MediaRadarr, config.MediaLidarr, config.MediaProwlarr} {
 			if strings.Contains(page, k) {
 				return k, ""
 			}

@@ -42,6 +42,8 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 |---|---|
 | **Every app, found** | Each web app Rackward finds gets a card with its icon, status, response time and uptime, its full address and the VM or container it runs in. Groups, tabs, bookmarks and Favorites; typing anywhere searches. |
 | **Widgets** | Live numbers on the cards from [169 apps](docs/widgets.md), ported from Homepage: Pi-hole's blocked queries, Sonarr's queue, Proxmox's guests, qBittorrent's speeds… Set up in the browser, and they can reuse a source you already added. Every widget only reads. An info strip on top holds a greeting, the time, search, the host's resources and the weather. |
+| **Problems at a glance** | A full disk, a failing container or Radarr's own warning shows on that app's card, with no alerts to set up, next to its disk space, last backup and waiting update. |
+| **Cards of your own** | The weather, a calendar, a clock, a note, a feed, a camera or your network at a glance. |
 | **Arrange it live** | Drag cards, groups, bookmarks and info items where you want them, with a mouse or a finger, and widen a card by its corner. Every change shows as you make it and saves by itself, with Undo; something new is added as soon as it's complete, even if you just click away. Cards can have their own colour, and a background image of your own can sit behind the whole app. |
 | **Coming from Homepage** | Import your Homepage `settings.yaml`, `services.yaml`, `bookmarks.yaml` and `widgets.yaml`, see the plan first, and export back. Docker containers' `homepage.*` labels are offered as suggestions on their cards. |
 
@@ -67,7 +69,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | **Health, backups, power** | Disks, pools and storage; what has no backup and what failed; UPS state and power draw. |
 | **Updates and configs** | What's outdated and known CVEs; every version of switch, router and guest configs, secrets masked, with side-by-side diffs. |
 | **Alerts and logs** | One message per root cause through ntfy, Telegram, Discord, Slack, email, webhooks and others (shoutrrr). When a host goes down you get "pve-01 unreachable", not one message for each of its 30 services. Logs from your sources and syslog in one place. |
-| **Media stack** | Optional: the route from Seerr through Sonarr/Radarr, the download client and FileFlows to Plex, Emby or Jellyfin, and music through Lidarr to Navidrome, drawn live. Every request is followed through it and grouped by what it waits for, with the reason and a link to where you fix it. |
+| **Media stack** | Optional: the route from Seerr through Sonarr/Radarr, the download client and FileFlows to Plex, Emby or Jellyfin, music through Lidarr to Navidrome, and books through Chaptarr to Audiobookshelf, drawn live. Every request is followed through it and grouped by what it waits for, with the reason and a link to where you fix it. |
 
 ![The Media page: the route a request takes, app by app, and the requests that need a hand](docs/screenshots/media.png)
 

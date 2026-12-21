@@ -3634,6 +3634,7 @@ tr.fpe-over {
   --ink-movies: #a65a00;
   --ink-tv: #0872b0;
   --ink-music: #0f766e;
+  --ink-books: #be123c;
   --ink-ff: #15803d;
   --ink-subs: #a21caf;
   --ink-plex: #92700a;
@@ -3643,6 +3644,7 @@ tr.fpe-over {
   --ink-movies: #f5b544;
   --ink-tv: #38bdf8;
   --ink-music: #2dd4bf;
+  --ink-books: #fb7185;
   --ink-ff: #4ade80;
   --ink-subs: #e879f9;
   --ink-plex: #facc15;
@@ -3653,6 +3655,7 @@ tr.fpe-over {
     --ink-movies: #f5b544;
     --ink-tv: #38bdf8;
     --ink-music: #2dd4bf;
+    --ink-books: #fb7185;
     --ink-ff: #4ade80;
     --ink-subs: #e879f9;
     --ink-plex: #facc15;
@@ -3667,6 +3670,9 @@ tr.fpe-over {
 }
 .ink-music {
   --c: var(--ink-music);
+}
+.ink-books {
+  --c: var(--ink-books);
 }
 .ink-ff {
   --c: var(--ink-ff);
@@ -3751,6 +3757,8 @@ tr.fpe-over {
   color: var(--ink);
 }
 .mf-tile-sub {
+  white-space: normal;
+  text-align: left;
   font-size: 12.5px;
   font-weight: 450;
   color: var(--muted);
@@ -3778,6 +3786,17 @@ tr.fpe-over {
   margin-left: auto;
   color: var(--muted);
 }
+/* how the diagram is drawn (decision 0102) */
+.mf-looks {
+  margin-left: auto;
+}
+.mf-looks button {
+  padding: 2px 10px;
+  font-size: 12.5px;
+}
+.mf-looks + .mf-pause {
+  margin-left: 0;
+}
 .mf-pill {
   padding: 2px 10px;
   border-radius: 999px;
@@ -3793,11 +3812,12 @@ tr.fpe-over {
   position: relative;
   transform-origin: 0 0;
 }
+/* "Every line" (decision 0102): the kinds' boxes, the lines resting in grey, and one light for each kind running its route */
 .mf-lane {
   position: absolute;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--c) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--c) 18%, transparent);
+  background: color-mix(in srgb, var(--c) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 10%, transparent);
 }
 .mf-lane span {
   position: absolute;
@@ -3810,33 +3830,6 @@ tr.fpe-over {
   color: var(--c);
   opacity: 0.75;
 }
-.mf-edges {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-}
-.mf-edge {
-  fill: none;
-  stroke: var(--c);
-  stroke-width: 2;
-  opacity: 0.65;
-  stroke-linejoin: round;
-  transition: opacity 0.2s, stroke-width 0.2s;
-}
-.mf-edges marker path {
-  fill: var(--c);
-}
-/* Not usable yet; its label says why. */
-.mf-edge.off {
-  opacity: 0.4;
-}
-.mf-edge.dim {
-  opacity: 0.16;
-}
-.mf-edge.lit {
-  opacity: 1;
-  stroke-width: 3;
-}
 .mf-elabel {
   position: absolute;
   font-size: 12.5px;
@@ -3844,9 +3837,604 @@ tr.fpe-over {
   line-height: 16px;
   white-space: nowrap;
   color: var(--c);
+}
+.rl-line {
+  fill: none;
+  stroke: var(--ink-grey);
+  stroke-width: 1.5;
+  opacity: 0.3;
+  stroke-linejoin: round;
+  transition: opacity 1.1s, stroke 1.1s, stroke-width 1.1s;
+}
+.rl-line.hot,
+.rl-line.lit {
+  stroke: var(--c);
+  opacity: 0.85;
+  stroke-width: 2.5;
+  transition-duration: 0.15s;
+}
+/* something is moving on it */
+.rl-line.busy {
+  stroke: var(--c);
+  opacity: 0.75;
+  stroke-width: 2;
+}
+/* not connected yet: its words say why, and stay */
+.rl-line.off {
+  stroke-dasharray: 2 7;
+  opacity: 0.5;
+}
+.rl-line.cut {
+  stroke: var(--down);
+  opacity: 0.55;
+  stroke-dasharray: 3 5;
+}
+.rl-label {
+  opacity: 0;
+  transition: opacity 1.1s;
+}
+.rl-label.hot,
+.rl-label.lit,
+.rl-label.busy,
+.rl-label.off {
+  opacity: 1;
+  transition-duration: 0.15s;
+}
+.rl-label.off {
+  color: var(--muted);
+}
+.rl-run {
+  fill: none;
+  stroke: var(--c);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rl-run.t3 {
+  stroke-width: 4;
+  opacity: 0.35;
+}
+.rl-run.t2 {
+  stroke-width: 5;
+  opacity: 0.6;
+}
+.rl-run.t1 {
+  stroke-width: 7;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+
+/* Tracks (decision 0102): one straight track for each kind, the apps they share as tall cards the tracks run through */
+.mf-node.tk-tall {
+  display: block;
+  z-index: 1;
+  padding: 0;
+  border-radius: 16px;
+  text-align: center;
+  white-space: normal;
+}
+.mf-node.tk-tall:hover:not(:disabled) {
+  background: var(--panel);
+}
+.mf-node.tk-tall.down {
+  background: color-mix(in srgb, var(--down) 7%, var(--panel));
+}
+.tk-head {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  translate: 0 -50%;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.tk-head .mf-mark {
+  width: 32px;
+  height: 32px;
+}
+.tk-head .mf-node-text {
+  justify-items: center;
+  max-width: 100%;
+}
+.tk-head .mf-node-text b {
+  font-size: 15px;
+}
+.tk-node {
+  z-index: 4;
+}
+.tk-track {
+  position: absolute;
+  z-index: 2;
+  height: 18px;
+  overflow: hidden;
+  pointer-events: none;
   transition: opacity 0.2s;
 }
-.mf-elabel.dim {
+.tk-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 2px;
+  background: var(--c);
+  opacity: 0.42;
+}
+.tk-track.down::before {
+  background: repeating-linear-gradient(90deg, var(--down) 0 5px, transparent 5px 11px);
+  opacity: 0.6;
+}
+.tk-track.off::before {
+  background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 9px);
+  opacity: 0.5;
+}
+.tk-track.fade {
+  opacity: 0.25;
+}
+.tk-comet {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 84px;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, transparent, var(--c));
+  opacity: 0.9;
+  animation: tk-run linear infinite;
+}
+.tk-comet::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 7px 1px var(--c);
+}
+.tk-track.fade .tk-comet {
+  opacity: 0;
+}
+@keyframes tk-run {
+  from {
+    transform: translateX(-90px);
+  }
+  to {
+    transform: translateX(var(--w));
+  }
+}
+/* where a track meets a card: it glows as a light passes */
+.tk-port {
+  position: absolute;
+  z-index: 5;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: var(--panel);
+  border: 2px solid var(--c);
+  pointer-events: none;
+}
+.tk-port.down {
+  border-color: var(--down);
+}
+.tk-port.fade {
+  opacity: 0.25;
+}
+.tk-port i {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 9px 2px var(--c);
+  opacity: 0;
+  animation: tk-glow linear infinite;
+}
+.tk-port.fade i {
+  display: none;
+}
+@keyframes tk-glow {
+  0% {
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  14% {
+    opacity: 0;
+  }
+}
+/* the titles in a tall card, on their own track */
+.tk-list {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  gap: 1px;
+}
+.tk-list.up {
+  translate: 0 -100%;
+}
+.tk-list.fade {
+  opacity: 0.25;
+}
+.tk-title {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 550;
+  color: var(--ink-2);
+  text-align: left;
+}
+.tk-title:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+}
+.tk-title span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-title b {
+  color: var(--c);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.tk-title.stuck b {
+  color: var(--down);
+}
+.tk-title.held b {
+  color: var(--muted);
+}
+.tk-title.on {
+  color: var(--ink);
+  font-weight: 700;
+}
+.tk-more {
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--muted);
+}
+.tk-cap {
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--c);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a title on its way: how far it got, or running the stretch it is on */
+.tk-dot {
+  position: absolute;
+  z-index: 7;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 28%, transparent);
+  pointer-events: none;
+}
+.tk-dot.fade {
+  opacity: 0.15;
+}
+.tk-dot.go {
+  animation: tk-go linear infinite;
+}
+.tk-dot.go.both {
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
+}
+.tk-dot.at {
+  animation: tk-breathe 1.8s ease-in-out infinite;
+}
+.tk-dot.stuck {
+  background: var(--down);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--down) 28%, transparent);
+}
+@keyframes tk-go {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--d));
+  }
+}
+@keyframes tk-breathe {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 16%, transparent);
+  }
+}
+.tk-fill {
+  position: absolute;
+  z-index: 3;
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c) 60%, transparent);
+  pointer-events: none;
+}
+.tk-fill i {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 14px, var(--c) 14px 26px);
+  background-size: 26px 100%;
+  animation: tk-fill 0.7s linear infinite;
+}
+@keyframes tk-fill {
+  to {
+    background-position: 26px 0;
+  }
+}
+/* not connected yet: said on its track, in the shared card before it when the gap is narrow */
+.cb-note.tk-note {
+  z-index: 6;
+  white-space: normal;
+  text-align: center;
+  line-height: 15px;
+  padding: 1px 6px;
+}
+/* the way a traced title has come */
+.tk-way {
+  position: absolute;
+  z-index: 3;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--c);
+  pointer-events: none;
+}
+
+.mf-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+/* The cables (decision 0102): a faint sheath, the wire, and lights running along it while its apps answer. */
+.cb-sheath,
+.cb-wire,
+.cb-run,
+.cb-tap {
+  fill: none;
+  stroke: var(--c);
+  stroke-linecap: round;
+  transition: opacity 0.2s;
+}
+.cb-sheath {
+  stroke-width: 10;
+  opacity: 0.13;
+}
+.cb-wire {
+  stroke-width: 2;
+  opacity: 0.55;
+}
+.cb-sheath.fade {
+  opacity: 0.04;
+}
+.cb-wire.fade {
+  opacity: 0.16;
+}
+/* the way a traced title has come */
+.cb-wire.way {
+  stroke-width: 3.5;
+  opacity: 1;
+}
+.cb-sheath.way {
+  opacity: 0.3;
+}
+/* not connected yet: its words say why */
+.cb-wire.broken {
+  stroke-dasharray: 2 7;
+  opacity: 0.5;
+}
+.cb-sheath.broken,
+.cb-sheath.cut {
+  opacity: 0;
+}
+/* an app on it is down */
+.cb-wire.cut,
+.cut .cb-tap {
+  stroke: var(--down);
+  stroke-dasharray: 3 4;
+  opacity: 0.9;
+}
+.cb-run {
+  animation: cb-run 5.2s linear infinite;
+}
+.cb-run.t3 {
+  stroke-width: 3;
+  opacity: 0.3;
+}
+.cb-run.t2 {
+  stroke-width: 3.4;
+  opacity: 0.5;
+}
+.cb-run.t1 {
+  stroke-width: 5;
+}
+.cb-run.fade {
+  opacity: 0;
+}
+@keyframes cb-run {
+  from {
+    stroke-dashoffset: calc(560px + var(--o));
+  }
+  to {
+    stroke-dashoffset: var(--o);
+  }
+}
+/* FileFlows and Bazarr, hanging off the cables they work on */
+.cb-tap {
+  stroke-width: 2;
+  opacity: 0.6;
+  stroke-dasharray: 3 5;
+  animation: cb-tap 1s linear infinite;
+}
+@keyframes cb-tap {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+.cb-join {
+  fill: var(--panel);
+  stroke: var(--c);
+  stroke-width: 2;
+}
+.fade > .cb-tap,
+.fade > .cb-join {
+  opacity: 0.15;
+}
+.cb-node {
+  z-index: 4;
+}
+.cb-node:not(.mini) {
+  gap: 8px;
+}
+.cb-node:not(.mini) .mf-mark {
+  width: 32px;
+  height: 32px;
+}
+.cb-node .mf-role {
+  font-size: 12px;
+  letter-spacing: -0.015em;
+}
+.cb-node.mini {
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 12px;
+}
+.cb-node.mini .mf-mark {
+  width: 26px;
+  height: 26px;
+}
+.cb-node.mini .mf-node-text b {
+  font-size: 13.5px;
+}
+.cb-node.mini .mf-role {
+  display: none;
+}
+.cb-node.mini .mf-stat {
+  font-size: 12px;
+}
+/* not on the cables pointed at, or not on a traced title's way: the card keeps its ground, its content fades */
+.mf-node.cb-node.t-todo,
+.mf-node.cb-node.t-off {
+  opacity: 1;
+}
+.mf-node.cb-node.t-todo > * {
+  opacity: 0.62;
+}
+.mf-node.cb-node.t-off > * {
+  opacity: 0.25;
+}
+.mf-node.fade {
+  border-color: color-mix(in srgb, var(--line-strong) 35%, transparent);
+  box-shadow: none;
+}
+.mf-node.fade > * {
+  opacity: 0.2;
+}
+/* the titles a shared app holds, above and below it */
+.cb-list {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+}
+.cb-list.up {
+  translate: 0 -100%;
+}
+.cb-tag {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 1px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 19px;
+  font-weight: 550;
+  color: var(--ink);
+  text-align: left;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, var(--panel)) var(--p), color-mix(in srgb, var(--c) 8%, var(--panel)) var(--p));
+  box-shadow: none;
+  transition: opacity 0.2s;
+}
+.cb-tag:hover:not(:disabled),
+.cb-tag.on {
+  border-color: var(--c);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, var(--panel)) var(--p), color-mix(in srgb, var(--c) 8%, var(--panel)) var(--p));
+}
+.cb-tag.on {
+  box-shadow: 0 0 0 1px var(--c);
+}
+.cb-tag span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cb-tag b {
+  color: var(--c);
+  font-variant-numeric: tabular-nums;
+}
+.cb-tag.stuck {
+  --c: var(--down);
+}
+/* held up by an app that is down: its figure is from before */
+.cb-tag.held b {
+  color: var(--muted);
+}
+.cb-tag.fade {
+  opacity: 0.25;
+}
+.cb-more {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+/* what an app does, said while its cable is pointed at */
+.cb-cap {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--c);
+  text-align: center;
+  white-space: nowrap;
+}
+.mf-canvas > .cb-cap {
+  position: absolute;
+  z-index: 3;
+  translate: -50% 4px;
+}
+.mf-canvas > .cb-cap.up {
+  translate: -50% calc(-100% - 4px);
+}
+.cb-note {
+  position: absolute;
+  z-index: 3;
+  translate: -50% -50%;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px dashed var(--line-strong);
+}
+.cb-note.fade {
   opacity: 0.3;
 }
 
@@ -3917,6 +4505,10 @@ tr.fpe-over {
   font-size: 15.5px;
   font-weight: 650;
 }
+.mf-node-text b.long {
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
 /* "Emby and Jellyfin" doesn't fit on one line */
 .mf-canvas .mf-node-text b {
   white-space: normal;
@@ -3982,29 +4574,16 @@ tr.fpe-over {
 .mf-dot.dim {
   opacity: 0.15;
 }
-/* a pulse along a line whose apps both answer; the dash pattern is 72 long */
-.mf-run {
-  fill: none;
-  stroke: var(--c);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 12 60;
-  opacity: 0.6;
-  animation: mf-run 2.4s linear infinite;
-}
-/* There and back: a search and its results. */
-.mf-run.both {
+/* there and back: a search and what it finds */
+.mf-dot.both {
   animation-direction: alternate;
 }
-@keyframes mf-run {
-  from {
-    stroke-dashoffset: 72;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.mf-canvas.paused .mf-run,
+.mf-canvas.paused .cb-run,
+.mf-canvas.paused .cb-tap,
+.mf-canvas.paused .tk-comet,
+.mf-canvas.paused .tk-port i,
+.mf-canvas.paused .tk-dot,
+.mf-canvas.paused .tk-fill i,
 .mf-canvas.paused .mf-dot {
   animation-play-state: paused;
 }
@@ -4598,12 +5177,23 @@ li.open .mr-why {
   .mf-dot {
     animation: none;
   }
-  .mf-run {
+  .cb-run {
+    display: none;
+  }
+  .cb-tap,
+  .tk-dot,
+  .tk-fill i {
+    animation: none;
+  }
+  .tk-comet,
+  .tk-port i,
+  .rl-run {
     display: none;
   }
   .mf-node,
-  .mf-edge,
-  .mf-elabel,
+  .cb-sheath,
+  .cb-wire,
+  .cb-tag,
   .mr-row .chev {
     transition: none;
   }
@@ -7686,13 +8276,13 @@ label.radio {
   text-decoration: none;
   transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
 }
-a.tile:hover {
+.tile-open:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow);
   border-color: var(--line-strong);
   text-decoration: none;
 }
-a.tile:focus-visible {
+.tile:has(> .tile-cover:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -11467,8 +12057,7 @@ button.map-start {
 
 /* Home cards (M32, decision 0065): themed icons, the guest line, widgets,
    group columns and folding, the widget editor and the icon picker. */
-a.tile,
-.tile-editing {
+.tile:not(.tile-add) {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
@@ -11742,6 +12331,7 @@ a.wg-row-title:hover {
   font-size: 10px;
 }
 .wg-month-day {
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -11831,7 +12421,7 @@ a.wg-row-title:hover {
 .wg-editor-row .grow {
   flex: 1 1 180px;
 }
-.wg-rows {
+.wg-rowset {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 10px;
@@ -11841,10 +12431,10 @@ a.wg-row-title:hover {
   gap: 8px;
   align-items: flex-start;
 }
-.wg-rows legend {
+.wg-rowset legend {
   padding: 0 4px;
 }
-.wg-rows .wg-row {
+.wg-rowset .wg-row {
   align-self: stretch;
 }
 .wg-row-help {
@@ -12980,11 +13570,18 @@ a.bm:focus-visible {
 .link-howto code {
   font-size: 0.95em;
 }
-.link-guess-creds {
+.link-guess-note {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 3px;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 4px;
+}
+.link-guess-note > .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.link-guess-note > span {
+  min-width: 0;
 }
 .link-guess-icon {
   flex: none;
@@ -13508,4 +14105,367 @@ p.link-source { margin: 0 0 0.6rem; }
 }
 .svc-disk .hbar {
   width: 48px;
+}
+
+/* Home: what Rackward holds on the cards, and cards without an app (decision 0101).
+   The card's link covers it; what can be clicked inside lies above the link. */
+.tile-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  outline: none;
+}
+.tile:has(> .tile-cover:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tile :is(.wg a, .wg button, .wg-frame, .wg-note[title], .wg-block[title], .tile-problems a) {
+  position: relative;
+  z-index: 2;
+}
+.tile-glyph {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 0;
+}
+.tile-problems,
+.attn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tile-problems li {
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.tile-problems .attn-warning {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+.tile-problems .attn-problem {
+  background: color-mix(in srgb, var(--down) 13%, transparent);
+}
+.tile-problems a {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.tile-problems a:hover {
+  text-decoration: underline;
+}
+.tile-problems a > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tile-problems .icon,
+.attn .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.attn-warning .icon {
+  color: var(--warn);
+}
+.attn-problem .icon {
+  color: var(--down);
+}
+.tile-problems .tile-problems-more {
+  background: none;
+  color: var(--muted);
+}
+.tile-problems-more a {
+  padding-block: 0;
+}
+.tile-facts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.tile-fact {
+  white-space: nowrap;
+}
+.tile-fact b {
+  color: var(--ink-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tile-fact-warn b {
+  color: var(--warn);
+}
+.tile-fact-danger b {
+  color: var(--down);
+}
+.attn a {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+.attn a:hover {
+  background: var(--hover);
+}
+.attn a > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.attn-text {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tile .attn a {
+  padding: 4px 0;
+  font-size: 12.5px;
+}
+.home-attention {
+  margin-bottom: 14px;
+}
+.home-attention header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+.home-attention header h3 {
+  margin: 0;
+}
+.home-attention header .icon-btn {
+  margin-left: auto;
+}
+.home-attention .attn-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 2px 12px;
+  max-height: 50vh;
+  overflow: auto;
+}
+.home-attention > p {
+  margin: 8px 0 0;
+}
+.wg-allgood {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.wg-allgood .icon {
+  color: var(--ok);
+}
+.wg-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0;
+  text-align: center;
+}
+.wg-clock-time {
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wg-clock-date,
+.wg-clock-place {
+  font-size: 12.5px;
+}
+.wg-clock-place {
+  font-weight: 600;
+}
+.wg-note-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wg-weather {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wg-weather-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wg-weather-temp {
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wg-weather-temp small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.wg-weather-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.wg-weather-days {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  text-align: center;
+  font-size: 11.5px;
+}
+.wg-weather-days li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.wg-weather-rain {
+  min-height: 1.2em;
+  color: var(--accent);
+  font-size: 10.5px;
+}
+.wx {
+  flex: none;
+}
+.wx-sun {
+  fill: #f5b133;
+}
+.wx-moon {
+  fill: #8ea2c6;
+}
+.wx-ray {
+  stroke: #f5b133;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.wx-cloud {
+  fill: #a9b6c9;
+}
+.wx-drop {
+  stroke: var(--accent);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.wx-flake {
+  fill: #7fb2e8;
+}
+.wx-bolt {
+  fill: #f5b133;
+}
+.wx-fog {
+  fill: none;
+  stroke: #a9b6c9;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.card-kinds,
+.place-search ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card-kinds li > button {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+}
+.card-kinds li > button > .icon {
+  flex: none;
+  color: var(--accent);
+}
+.card-kinds li > button small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.card-kind-ask {
+  margin-top: 6px;
+}
+.place-search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.place-search input {
+  flex: 1 1 160px;
+}
+.place-search li button {
+  width: 100%;
+  text-align: left;
+  height: auto;
+  white-space: normal;
+}
+.wg-editor textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.linklike.bad {
+  color: var(--down);
+}
+.linklike.warn-text {
+  color: var(--warn);
+}
+.wg-month-head .icon-btn {
+  width: 28px;
+  height: 26px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+/* A long name takes a second line instead of being cut short; on a phone each card has the whole width. */
+.tile-head .tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.tile-problems a > span {
+  -webkit-line-clamp: 3;
+}
+@media (max-width: 480px) {
+  .home:not(.home-cards-sm) .tile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.link-guess {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.link-guess > span:last-child {
+  min-width: 0;
 }

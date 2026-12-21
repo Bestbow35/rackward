@@ -83,7 +83,7 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 		switch a.Kind {
 		case "seerr":
 			err = s.parseSeerr(st, files)
-		case "sonarr", "radarr", "lidarr":
+		case "sonarr", "radarr", "lidarr", "chaptarr":
 			err = s.parseArr(st, files)
 		case "prowlarr":
 			err = s.parseProwlarr(st, files)
@@ -95,6 +95,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parseBazarr(st, files)
 		case "navidrome":
 			err = s.parseNavidrome(st, files)
+		case "audiobookshelf":
+			err = s.parseAudiobookshelf(st, files)
 		case "flaresolverr":
 			err = decode(files, "status.json", &flareStatus{}, func(v *flareStatus) {
 				if v.Version != "unknown" {
@@ -309,7 +311,7 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 		for _, x := range v.Records {
 			id := x.MovieID
 			if id == 0 {
-				id = cmp.Or(x.SeriesID, x.AlbumID)
+				id = cmp.Or(x.SeriesID, x.AlbumID, x.BookID)
 			}
 			q := QueueItem{ItemID: id, DownloadID: strings.ToLower(x.DownloadID),
 				Status: x.Status, State: x.TrackedDownloadState, TrackState: x.TrackedDownloadStatus, Size: x.Size,
@@ -329,9 +331,20 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 				if y, _, ok := strings.Cut(x.Album.ReleaseDate, "-"); ok {
 					q.Year, _ = strconv.Atoi(y)
 				}
+			case x.Book != nil:
+				q.Title = x.Book.Title
+				if x.BookID > 0 {
+					q.Slug = strconv.Itoa(x.BookID)
+				}
+				if y, _, ok := strings.Cut(x.Book.ReleaseDate, "-"); ok {
+					q.Year, _ = strconv.Atoi(y)
+				}
 			}
 			if x.Artist != nil {
-				q.Artist = x.Artist.Name
+				q.By = x.Artist.Name
+			}
+			if x.Author != nil {
+				q.By = x.Author.Name
 			}
 			if x.Episode != nil {
 				q.Season, q.Episode = x.Episode.SeasonNumber, x.Episode.EpisodeNumber

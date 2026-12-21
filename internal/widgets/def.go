@@ -39,6 +39,12 @@ const (
 	FAgenda Format = "agenda"
 	FFrame  Format = "frame"
 	FStream Format = "stream"
+	// Decision 0101: a clock (Clock), a note's text, what needs attention (how
+	// many to list: Home's answer carries them) and the weather (Weather).
+	FClock     Format = "clock"
+	FNote      Format = "note"
+	FAttention Format = "attention"
+	FWeather   Format = "weather"
 )
 
 // Formats lists every format, in the order the UI offers them.
@@ -77,7 +83,7 @@ type Auth struct {
 type Input struct {
 	Name     string   `json:"name"`
 	Label    string   `json:"label"`
-	Type     string   `json:"type"` // text | password | select | bool | number | rows
+	Type     string   `json:"type"` // text | textarea | password | select | bool | number | rows | zone | place
 	Secret   bool     `json:"secret,omitempty"`
 	Required bool     `json:"required,omitempty"`
 	Options  []string `json:"options,omitempty"`
@@ -275,10 +281,10 @@ type Def struct {
 	// Local: the widget makes no request (iframe: the browser loads the page;
 	// resources: Rackward's own host).
 	Local bool
-	// Info: the widget can sit in Home's info strip (M36); InfoOnly: only
-	// there, never on a card (the host's resources, the weather).
-	Info     bool
-	InfoOnly bool
+	// Info: the widget can sit in Home's info strip (M36), as well as on a card.
+	Info bool
+	// Own: it is Rackward's own, not one of Homepage's (decision 0101).
+	Own bool
 	// MinInterval: read no more often than this, in seconds (a feed, M35).
 	MinInterval int
 	Borrow      []Borrow

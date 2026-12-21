@@ -43,10 +43,10 @@ var DefaultPorts = []Port{
 	{8081, "", false}, {8083, "", false}, {8086, "", false}, {8088, "", false}, {8090, "", false},
 	{8096, "", false}, {8112, "", false}, {8123, "", false}, {8181, "", false}, {8191, "", false},
 	{8200, "", false}, {8265, "", false}, {8384, "", false}, {8443, "", false}, {8581, "", false},
-	{8686, "", false}, {8787, "", false}, {8883, "MQTT TLS", true}, {8888, "", false}, {8920, "", false},
+	{8686, "", false}, {8787, "", false}, {8789, "", false}, {8883, "MQTT TLS", true}, {8888, "", false}, {8920, "", false},
 	{8989, "", false}, {9000, "", false}, {9001, "", false}, {9090, "", false}, {9091, "", false},
 	{9093, "", false}, {9100, "", false}, {9117, "", false}, {9443, "", false}, {9696, "", false},
-	{10000, "", false}, {11434, "", false}, {19200, "", false}, {19999, "", false}, {25565, "Minecraft", true},
+	{10000, "", false}, {11434, "", false}, {13378, "", false}, {19200, "", false}, {19999, "", false}, {25565, "Minecraft", true},
 	{32400, "", false},
 }
 

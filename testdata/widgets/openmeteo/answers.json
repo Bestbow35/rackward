@@ -3,6 +3,8 @@
     "latitude": 10.0,
     "longitude": 20.0,
     "current_weather": {"temperature": 7.4, "windspeed": 12.6, "winddirection": 240, "weathercode": 3, "is_day": 1},
-    "daily": {"time": ["2026-12-09"], "sunrise": ["2026-12-09T07:58"], "sunset": ["2026-12-09T16:02"]}
+    "daily": {"time": ["2026-12-09", "2026-12-10"], "sunrise": ["2026-12-09T07:58", "2026-12-10T07:59"],
+      "sunset": ["2026-12-09T16:02", "2026-12-10T16:02"], "weathercode": [61, 71], "temperature_2m_max": [8.2, 1.4],
+      "temperature_2m_min": [3.1, -2.8], "precipitation_probability_max": [80, null]}
   }
 }

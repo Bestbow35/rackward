@@ -51,7 +51,7 @@ export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow,
   const [query, setQuery] = useState("");
   const found = pick(reqs, show, node, query, on);
   const groups = groupRequests(found, apps);
-  const arrs = [on.has("sonarr") && "Sonarr", on.has("radarr") && "Radarr", on.has("lidarr") && "Lidarr"].filter(Boolean).join(", ").replace(/, ([^,]+)$/, " and $1");
+  const arrs = [on.has("sonarr") && "Sonarr", on.has("radarr") && "Radarr", on.has("lidarr") && "Lidarr", on.has("chaptarr") && "Chaptarr"].filter(Boolean).join(", ").replace(/, ([^,]+)$/, " and $1");
   return (
     <section className="card mr" id="media-requests" aria-label="Requests">
       <div className="mr-bar">
@@ -140,7 +140,7 @@ function GroupList({ g, apps, links, open, all, onOpen, onDiagram }: {
   );
 }
 
-const LANE: Record<Lane, string> = { movies: "Movie", tv: "TV", music: "Music" };
+const LANE: Record<Lane, string> = { movies: "Movie", tv: "TV", music: "Music", books: "Book" };
 
 // Stages whose group already says all there is to say about a request.
 const QUIET = ["pending", "declined", "sending", "unreleased", "available"];

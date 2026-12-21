@@ -156,6 +156,12 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
             options={[{ value: "_blank", label: "A new tab" }, { value: "_self", label: "This tab" }]} />
         </div>
         <Toggle checked={l.stats} onChange={(v) => set("stats", v, 0)}>Show latency and uptime</Toggle>
+        <Toggle checked={l.problems} onChange={(v) => set("problems", v, 0)} title="Full disks, failing apps, stuck requests: with or without alerts set up">
+          Show what needs attention
+        </Toggle>
+        <Toggle checked={l.live} onChange={(v) => set("live", v, 0)} title="Queues, disk space, the last backup, updates, guests, Wi-Fi clients: what your sources already report">
+          Show live figures Rackward already has
+        </Toggle>
         <Toggle checked={l.equal_heights} onChange={(v) => set("equal_heights", v, 0)}>Cards in a row are the same height</Toggle>
         <div className="hd-field-col">
           Colour

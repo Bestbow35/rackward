@@ -52,6 +52,25 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     ],
   },
   {
+    kind: "chaptarr",
+    label: "Chaptarr",
+    key: "Settings → General → Security → API Key",
+    port: "8789",
+    steps: ["Open Chaptarr → Settings → General.", "Under Security, copy the API Key.", "Rackward reads the queue and why something in it waits, health warnings, and the list of authors (how many, their books and size)."],
+  },
+  {
+    kind: "audiobookshelf",
+    label: "Audiobookshelf",
+    key: "Settings → API Keys",
+    port: "13378",
+    steps: [
+      "In Audiobookshelf, open Settings → Users and add a user named rackward that can see all libraries. Turn off download, update, delete and upload.",
+      "Open Settings → API Keys, add a key that acts for that user, and copy it: it is shown only once. Versions before 2.26 have no API keys: use the API token on the user's page.",
+      "To see how many people are listening, that user has to be an administrator: Audiobookshelf tells nobody else. Everything else works without.",
+      "Rackward reads how many books and podcasts there are, their size and hours, whether a library is being scanned, and items that lost their files. It never reads who listens to what.",
+    ],
+  },
+  {
     kind: "prowlarr",
     label: "Prowlarr",
     key: "Settings → General → Security → API Key",
@@ -257,7 +276,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
           <div>
             <p>
               <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, Lidarr, qBittorrent, SABnzbd, Bazarr, Plex,
-              Emby, Jellyfin, Navidrome and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
+              Emby, Jellyfin, Navidrome, Audiobookshelf and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
               your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid, Synology or UniFi NAS).
             </p>
             <p>

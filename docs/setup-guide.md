@@ -69,6 +69,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
 | Media: Bazarr (§13) | Bazarr 1.6 (real) for finding it, the key, its warnings and working providers; a stand-in for missing subtitles and failing providers | ⚠️ connection, providers and warnings ✅ (2026-12-20); counts above 0 not compared yet |
 | Media: Lidarr and Navidrome (§13) | Lidarr 3.1 and Navidrome 0.65 (real, newly installed and empty) for finding them, the key, the login and their warnings; stand-ins for artists, songs, downloads and playing | ⚠️ connection and warnings ✅ (2026-12-20); no counts above 0 compared, no real download followed yet |
+| Media: Audiobookshelf and Chaptarr (§13) | Audiobookshelf 3.0 (real, one book) for finding it, the key, books, hours, the scan and who listens; Chaptarr 0.9 (real, newly installed and empty) for finding it, the key and its warnings; stand-ins for the rest | ⚠️ connection and warnings ✅ (2026-12-20); podcasts, lost files, Chaptarr's counts and a real book download not tried yet |
 | Media: SABnzbd (§13) | SABnzbd 5.2 (real) for finding it, the key and an empty queue; a stand-in for downloads | ⚠️ connection ✅ (2026-12-19); no real download followed yet |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
@@ -1957,7 +1958,7 @@ guests (it recognises them from their public pages, without any key). Click **Se
 
 Where the keys are:
 - **Seerr / Overseerr / Jellyseerr:** Settings → General → API Key
-- **Sonarr, Radarr, Lidarr, Prowlarr:** Settings → General → Security → API Key
+- **Sonarr, Radarr, Lidarr, Chaptarr, Prowlarr:** Settings → General → Security → API Key
 - **Plex token:** on the Plex server, `sudo grep -o 'PlexOnlineToken="[^"]*"' "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml"`,
   or in Plex Web: an item → ⋯ → Get Info → View XML, the URL ends in `X-Plex-Token=…`. It is your
   account's token.
@@ -1978,6 +1979,9 @@ Where the keys are:
   an API key instead: leave the user empty and enter the key as the password. Rackward never sends the password itself, and
   sends nothing but three reads. If the login is refused, Rackward waits 30 minutes before trying it again, because Navidrome blocks an address that keeps failing. Its port is 4533.
   Only an administrator is told why a folder scan failed.
+- **Audiobookshelf** (2.26 and newer): Settings → API Keys → Add API Key, with no expiry date, and copy it: it is shown once. *Act on behalf of
+  user* decides what it may see: an administrator also gives how many people are listening; any other user who can
+  access all libraries gives the rest. Rackward sends only a fixed list of reads with it. Its port is 13378 in most installs.
 - **FlareSolverr / Byparr:** nothing.
 - **FileFlows:** older versions, whose API answers without a login, need nothing and are read in full (queue,
   processing, failed files). Newer ones (26.11) keep that API behind a subscription, but give their counts to
@@ -1995,10 +1999,10 @@ its `plex.direct` name).
 
 | App | Folders |
 |---|---|
-| Radarr, Sonarr, Lidarr | the downloads and their library, to read and write |
+| Radarr, Sonarr, Lidarr, Chaptarr | the downloads and their library, to read and write |
 | qBittorrent, SABnzbd | the downloads, to read and write |
 | Bazarr, FileFlows | movies and TV, to read and write |
-| Plex, Emby, Jellyfin, Navidrome | their libraries; read-only is enough |
+| Plex, Emby, Jellyfin, Navidrome, Audiobookshelf | their libraries; read-only is enough |
 
 Use the same path in every app, so a download client and Radarr mean the same folder. *Folders it needs*, in the setup form
 and in an app's details on the Media page, shows what an app has and the commands for what it lacks. By hand:
@@ -2028,6 +2032,8 @@ media:
     - { name: bazarr,       kind: bazarr,       url: "http://10.0.3.22:6767", api_key: "${RACKWARD_BAZARR_API_KEY}" }
     - { name: lidarr,       kind: lidarr,       url: "http://10.0.3.23:8686", api_key: "${RACKWARD_LIDARR_API_KEY}" }
     - { name: navidrome,    kind: navidrome,    url: "http://10.0.3.24:4533", api_key: "${RACKWARD_NAVIDROME_LOGIN}" }  # user:password, or an API key
+    - { name: chaptarr,     kind: chaptarr,     url: "http://10.0.3.25:8789", api_key: "${RACKWARD_CHAPTARR_API_KEY}" }
+    - { name: audiobookshelf, kind: audiobookshelf, url: "http://10.0.3.26:13378", api_key: "${RACKWARD_AUDIOBOOKSHELF_API_KEY}" }
     - { name: fileflows,    kind: fileflows,    url: "http://10.0.2.27:19200", api_key: "${RACKWARD_FILEFLOWS_TOKEN}" }  # token: newer versions
     - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
@@ -2042,6 +2048,8 @@ media:
 | Sonarr, Radarr | the queue with the reason an entry waits, health warnings, download clients, indexers, root folders, disk space, and the titles the requests are about |
 | Lidarr | the same as Sonarr and Radarr (`/api/v1/…`), and the list of artists: how many, their tracks and size |
 | Navidrome | `/rest/ping`, `/rest/getScanStatus` (songs, the folder scan) and `/rest/getNowPlaying` (only how many play; who listens to what is dropped) |
+| Chaptarr | the same as Lidarr (`/api/v1/…`), with authors and books |
+| Audiobookshelf | `/status`, `/api/libraries` (books, podcasts, hours, size, folders, the last scan), `/api/tasks` (only whether a scan runs), `/api/sessions/open` (only how many listen; who listens to what is dropped) and `/api/libraries/<id>/items?filter=issues` (only how many have lost their files) |
 | Prowlarr | indexers and which of them fail, the apps and proxies it's connected to |
 | qBittorrent | transfer speed, the torrents' state, progress, size and folder |
 | SABnzbd | `/api?mode=queue`, `mode=history` (the last 100) and `mode=fullstatus`: speed, what waits, downloads, is unpacked or failed and why, the finished folder, and whether the news servers work. Release names and archive passwords are dropped |
@@ -2071,7 +2079,7 @@ a stopped stage gives one message, with every request stuck behind it folded in.
 
 ### Library & storage
 
-Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr and your media server (Plex, Emby or Jellyfin) hold, shows qBittorrent's
+Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr, Chaptarr, Audiobookshelf and your media server (Plex, Emby or Jellyfin) hold, shows qBittorrent's
 torrents and SABnzbd's queue by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
 in the apps.
 

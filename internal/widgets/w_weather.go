@@ -9,6 +9,7 @@ package widgets
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -36,6 +37,143 @@ func coords(c *Conf) (lat, lon string, err error) {
 		return "", "", errorText("set the latitude (-90 to 90) and longitude (-180 to 180)")
 	}
 	return strconv.FormatFloat(la, 'f', 4, 64), strconv.FormatFloat(lo, 'f', 4, 64), nil
+}
+
+// Weather is the weather now and the days ahead, as a card draws it.
+type Weather struct {
+	Place string  `json:"place,omitempty"`
+	Temp  float64 `json:"temp"`
+	Unit  string  `json:"unit"` // °C | °F
+	Text  string  `json:"text"`
+	// Kind picks the drawing: clear, partly, cloudy, fog, rain, snow, storm.
+	Kind  string       `json:"kind"`
+	Night bool         `json:"night,omitempty"`
+	Wind  string       `json:"wind,omitempty"`
+	Days  []WeatherDay `json:"days"`
+}
+
+// WeatherDay is one day of the forecast.
+type WeatherDay struct {
+	Date string   `json:"date"` // 2006-01-02
+	Text string   `json:"text"`
+	Kind string   `json:"kind"`
+	High float64  `json:"high"`
+	Low  float64  `json:"low"`
+	Rain *float64 `json:"rain,omitempty"` // how likely, 0–100
+}
+
+// wmoKind is the drawing of a WMO weather code.
+func wmoKind(code int) string {
+	switch {
+	case code <= 1:
+		return "clear"
+	case code == 2:
+		return "partly"
+	case code == 3:
+		return "cloudy"
+	case code == 45 || code == 48:
+		return "fog"
+	case code >= 71 && code <= 77, code == 85, code == 86:
+		return "snow"
+	case code >= 95:
+		return "storm"
+	}
+	return "rain"
+}
+
+func wmoText(code int) string {
+	if s, ok := wmo[code]; ok {
+		return s
+	}
+	return fmt.Sprintf("Code %d", code)
+}
+
+// forecastDays is how many days Open-Meteo is asked for.
+const forecastDays = 5
+
+// openMeteoWeather reads Open-Meteo's answer as a Weather.
+func openMeteoWeather(d Docs, c *Conf) (any, error) {
+	t, err := getNum(d, "weather", "current_weather.temperature")
+	if err != nil {
+		return nil, err
+	}
+	code, err := getNum(d, "weather", "current_weather.weathercode")
+	if err != nil {
+		return nil, err
+	}
+	w := Weather{Place: strings.TrimSpace(c.In("label")), Unit: "°C", Text: wmoText(int(code)), Kind: wmoKind(int(code)), Days: []WeatherDay{}}
+	in := func(v float64) float64 { return math.Round(v*10) / 10 }
+	if c.In("units") == "imperial" {
+		w.Unit = "°F"
+		in = func(v float64) float64 { return math.Round(v*9/5 + 32) }
+	}
+	w.Temp = in(t)
+	if day, ok := num(get(d, "weather", "current_weather.is_day")); ok {
+		w.Night = day == 0
+	}
+	if v, err := getNum(d, "weather", "current_weather.windspeed"); err == nil {
+		w.Wind = speed(v, c, false)
+	}
+	for i := range forecastDays {
+		at := func(name string) any { return get(d, "weather", "daily."+name+"."+itoa(i)) }
+		date := toString(at("time"))
+		code, ok1 := num(at("weathercode"))
+		hi, ok2 := num(at("temperature_2m_max"))
+		lo, ok3 := num(at("temperature_2m_min"))
+		if date == "" || !ok1 || !ok2 || !ok3 {
+			break
+		}
+		day := WeatherDay{Date: date, Text: wmoText(int(code)), Kind: wmoKind(int(code)), High: in(hi), Low: in(lo)}
+		if r, ok := num(at("precipitation_probability_max")); ok {
+			day.Rain = &r
+		}
+		w.Days = append(w.Days, day)
+	}
+	return w, nil
+}
+
+// Place is a place found by name.
+type Place struct {
+	Name      string  `json:"name"`
+	Region    string  `json:"region,omitempty"`
+	Country   string  `json:"country,omitempty"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
+// geocoder is Open-Meteo's place search: no key.
+const geocoder = "geocoding-api.open-meteo.com"
+
+// Places finds places by name, for the weather's setup: one GET, only when
+// asked and only while widgets may call internet services.
+func (m *Manager) Places(ctx context.Context, name string) ([]Place, error) {
+	if !m.internetOn(ctx) {
+		return nil, ErrInternet
+	}
+	if name = strings.TrimSpace(name); len(name) < 2 || len(name) > 100 {
+		return []Place{}, nil
+	}
+	d, _ := Get("openmeteo")
+	c, err := NewClient(d, &Conf{Inputs: map[string]string{}}, m.log(), m.transport(d))
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
+	defer cancel()
+	v, err := c.GetJSON(ctx, "https://"+geocoder+"/v1/search?"+url.Values{"name": {name}, "count": {"6"}}.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	out := []Place{}
+	for _, r := range objs(anyList(get(Docs{"a": v}, "a", "results"))) {
+		la, ok1 := num(r["latitude"])
+		lo, ok2 := num(r["longitude"])
+		if n := str(r, "name"); n != "" && ok1 && ok2 {
+			out = append(out, Place{Name: n, Region: str(r, "admin1"), Country: str(r, "country"), Latitude: la, Longitude: lo})
+		}
+	}
+	return out, nil
 }
 
 var weatherInputs = []Input{
@@ -79,9 +217,9 @@ var placeField = Field{Key: "place", Label: "Place", Format: FText, Default: tru
 func weatherGuide(service, key string) Guide {
 	g := Guide{
 		Needs: "Widgets that call internet services switched on (Settings → Home), and the place's latitude and longitude.",
-		Steps: []string{"Find the place's coordinates (decimal degrees) on any map.",
+		Steps: []string{"Search for the place by name, or type its coordinates (decimal degrees) from any map.",
 			"The page's own location isn't used: the server reads the weather, so it needs coordinates."},
-		ReadOnly: service + " is only read: Rackward sends one GET for the current weather, at most every 5 minutes.",
+		ReadOnly: service + " is only read: Rackward sends one GET for the weather, at most every 5 minutes, and one to Open-Meteo when you search for a place.",
 		Failures: []string{"\"Widgets that call internet services are off\": turn them on in Settings → Home.",
 			"Set the latitude and longitude: both are decimal numbers."},
 	}
@@ -95,9 +233,9 @@ func weatherGuide(service, key string) Guide {
 func init() {
 	w := []string{"weather"}
 	register(&Def{
-		Slug: "openmeteo", Name: "Weather (Open-Meteo)", Info: true, InfoOnly: true, NoURL: true,
+		Slug: "openmeteo", Name: "Weather (Open-Meteo)", Info: true, NoURL: true,
 		Upstream: "src/components/widgets/openmeteo/openmeteo.jsx, src/pages/api/widgets/openmeteo.js",
-		Internet: true, Calls: []string{"api.open-meteo.com"}, MinInterval: weatherInterval,
+		Internet: true, Calls: []string{"api.open-meteo.com", geocoder}, MinInterval: weatherInterval,
 		Inputs: append(append([]Input{}, weatherInputs...),
 			Input{Name: "timezone", Label: "Time zone", Type: "text", Default: "auto", Help: "auto, or a name like Europe/Berlin (sunrise and sunset)."}),
 		Adapter: AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {
@@ -105,8 +243,8 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			q := url.Values{"latitude": {lat}, "longitude": {lon}, "daily": {"sunrise,sunset"}, "current_weather": {"true"},
-				"timezone": {defaultStr(strings.TrimSpace(conf.In("timezone")), "auto")}, "forecast_days": {"1"}}
+			q := url.Values{"latitude": {lat}, "longitude": {lon}, "daily": {"sunrise,sunset,weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max"}, "current_weather": {"true"},
+				"timezone": {defaultStr(strings.TrimSpace(conf.In("timezone")), "auto")}, "forecast_days": {itoa(forecastDays)}}
 			v, err := c.GetJSON(ctx, "https://api.open-meteo.com/v1/forecast?"+q.Encode(), nil)
 			if err != nil {
 				return nil, err
@@ -127,10 +265,7 @@ func init() {
 				if err != nil {
 					return nil, err
 				}
-				if s, ok := wmo[int(code)]; ok {
-					return s, nil
-				}
-				return fmt.Sprintf("Code %d", int(code)), nil
+				return wmoText(int(code)), nil
 			}},
 			{Key: "wind", Label: "Wind", Format: FText, From: w, Value: func(d Docs, c *Conf) (any, error) {
 				v, err := getNum(d, "weather", "current_weather.windspeed")
@@ -145,13 +280,14 @@ func init() {
 			{Key: "sunset", Label: "Sunset", Format: FText, From: w, Value: func(d Docs, _ *Conf) (any, error) {
 				return clockOf(get(d, "weather", "daily.sunset.0"))
 			}},
+			{Key: "forecast", Label: "Weather and forecast", Format: FWeather, From: w, Value: openMeteoWeather},
 		},
 		Guide: weatherGuide("Open-Meteo", ""),
 	})
 
 	keyed := func(slug, name, host, keyHelp, upstream string, read func(lat, lon string, c *Conf) string, fields []Field) {
 		register(&Def{
-			Slug: slug, Name: name, Info: true, InfoOnly: true, NoURL: true, Upstream: upstream,
+			Slug: slug, Name: name, Info: true, NoURL: true, Upstream: upstream,
 			Internet: true, Calls: []string{host}, MinInterval: weatherInterval,
 			Inputs: append([]Input{keyInput("API key", keyHelp)}, weatherInputs...),
 			Adapter: AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {

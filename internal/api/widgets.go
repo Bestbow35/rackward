@@ -217,9 +217,8 @@ type WidgetDefDTO struct {
 	Local bool `json:"local,omitempty"`
 	// Scheme: the address is scheme://host:port ("tcp", "udp|tcp"…), not http(s).
 	Scheme string `json:"scheme,omitempty"`
-	// Info: it can sit in the info strip; InfoOnly: only there (M36).
-	Info     bool `json:"info,omitempty"`
-	InfoOnly bool `json:"info_only,omitempty"`
+	// Info: it can sit in the info strip (M36).
+	Info bool `json:"info,omitempty"`
 }
 
 // WidgetFieldDTO is one field a widget offers.
@@ -262,7 +261,7 @@ func (s *server) widgetDefs(w http.ResponseWriter, r *http.Request) {
 		}
 		dto := WidgetDefDTO{Slug: d.Slug, Name: d.Name, Apps: d.Apps, Inputs: d.Inputs, URLHelp: d.URLHelp, NoURL: d.NoURL,
 			Docs: d.DocNames(), Internet: d.Internet, Custom: d.Custom, Borrow: []WidgetBorrow{}, ListLen: d.DefaultListLen(),
-			MinInterval: d.MinInterval, Local: d.Local, Scheme: d.Scheme, Info: d.Info, InfoOnly: d.InfoOnly,
+			MinInterval: d.MinInterval, Local: d.Local, Scheme: d.Scheme, Info: d.Info,
 			Guide: WidgetGuideDTO{Needs: d.Guide.Needs, Steps: d.Guide.Steps, ReadOnly: d.Guide.ReadOnly, Failures: d.Guide.Failures}}
 		if dto.Apps == nil {
 			dto.Apps = []string{}
@@ -313,6 +312,25 @@ func canBorrowSource(d *widgets.Def) bool {
 		}
 	}
 	return false
+}
+
+// GET /api/home/places?q=: places by name, for a weather card (decision
+// 0101). It asks Open-Meteo, so only while internet widgets are on.
+func (s *server) findPlaces(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.widgetManager(w)
+	if !ok {
+		return
+	}
+	ps, err := m.Places(r.Context(), r.URL.Query().Get("q"))
+	if errors.Is(err, widgets.ErrInternet) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "could not search: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, ps)
 }
 
 // GET /api/home/widgets: every widget's settings, no secret values.
@@ -376,10 +394,7 @@ func (s *server) addWidget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "tile: not a card")
 		return
 	}
-	if d, ok := widgets.Get(c.Slug); ok && d.InfoOnly && !info {
-		writeError(w, http.StatusBadRequest, d.Name+" sits in the info strip, not on a card")
-		return
-	} else if ok && info && !d.Info {
+	if d, ok := widgets.Get(c.Slug); ok && info && !d.Info {
 		writeError(w, http.StatusBadRequest, d.Name+" sits on a card, not in the info strip")
 		return
 	}

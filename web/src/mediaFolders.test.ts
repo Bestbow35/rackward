@@ -6,7 +6,7 @@ const ct = (id: string, mounts: [string, string, string, boolean?][] = [], x: Pa
   device_id: "d" + id, name: "ct-" + id, kind: "lxc", id, host_id: "pve", host: "pve-01", ips: ["10.0.1." + id], known: true,
   mounts: mounts.map(([key, source, path, read_only]) => ({ key, source, path, read_only })), ...x,
 });
-const app = (kind: string, guest: string, x: Partial<MediaAppFoldersDTO> = {}): MediaAppFoldersDTO => ({ app: kind, kind, device_id: "d" + guest, downloads: [], movies: [], tv: [], music: [], ...x });
+const app = (kind: string, guest: string, x: Partial<MediaAppFoldersDTO> = {}): MediaAppFoldersDTO => ({ app: kind, kind, device_id: "d" + guest, downloads: [], movies: [], tv: [], music: [], books: [], ...x });
 const DL = "/mnt/pve/downloads";
 const lab = (...guests: MediaGuestDTO[]): MediaFoldersDTO => ({
   guests: [ct("7", [["mp0", DL, "/mnt/Downloads"]]), ct("9", [["mp0", DL, "/mnt/Downloads"], ["mp1", "/mnt/pve/movies", "/mnt/Movies"]]), ...guests],

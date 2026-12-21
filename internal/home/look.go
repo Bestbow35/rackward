@@ -25,6 +25,10 @@ type Look struct {
 	Status string `json:"status" yaml:"status"`
 	// Stats: a card shows its latency and 24 h uptime.
 	Stats bool `json:"stats" yaml:"stats"`
+	// Live: cards show what Rackward already holds about them (disk, backup,
+	// version, an app's queue…); Problems: and what needs looking at (decision 0101).
+	Live     bool `json:"live" yaml:"live"`
+	Problems bool `json:"problems" yaml:"problems"`
 	// EqualHeights: the cards of a row are as tall as the tallest.
 	EqualHeights bool `json:"equal_heights" yaml:"equal_heights"`
 	// FullWidth: the page uses the whole window.
@@ -74,7 +78,7 @@ const (
 
 // DefaultLook is Home's look before anyone changes it.
 func DefaultLook() Look {
-	return Look{Tabs: []string{}, Target: "_blank", Status: "dot", Stats: true, MaxGroupColumns: 4, BgSaturate: 100,
+	return Look{Tabs: []string{}, Target: "_blank", Status: "dot", Stats: true, Live: true, Problems: true, MaxGroupColumns: 4, BgSaturate: 100,
 		BgBrightness: 100, BgOpacity: 100, HeaderStyle: "underlined", QuickLaunch: true, SideOpacity: 55, CardOpacity: 100}
 }
 

@@ -13,9 +13,11 @@ Widgets marked *internet* call a fixed public service. They're hidden, and never
 Widgets that call internet services* is on (off by default; M34). With it off, no widget request leaves the LAN,
 except a widget that borrows a source which already calls that service.
 
-Widgets marked *info strip* can also sit in the strip at the top of Home (M36); *info strip only* ones sit only
-there: this host's resources and the weather. The strip's greeting, date and time, logo and search are drawn by
-the page itself and need no widget.
+Widgets marked *info strip* can also sit in the strip at the top of Home (M36). The strip's greeting, date and
+time, logo and search are drawn by the page itself and need no widget.
+
+A card needs no app: *Add → A card* makes one for the weather, a calendar, a clock, a note, a feed, a camera or
+what needs attention (decision 0101).
 
 | Widget | Apps | Sign-in | Can use | Fields (✓ = shown by default) |
 |---|---|---|---|---|
@@ -24,7 +26,8 @@ the page itself and need no widget.
 | [Arcane](#arcane) | arcane | header | – | Running ✓, Stopped ✓, Total ✓, Images, Images used, Images unused, Updates ✓ |
 | [Argo CD](#argocd) | argo-cd | bearer | – | Apps ✓, Synced ✓, Out of sync ✓, Healthy ✓, Progressing, Degraded, Suspended, Missing, Unknown |
 | [Atsumeru](#atsumeru) | atsumeru | basic | – | Series ✓, Archives ✓, Chapters ✓, Categories ✓ |
-| [Audiobookshelf](#audiobookshelf) | audiobookshelf | bearer | – | Podcasts ✓, Podcast hours ✓, Books ✓, Book hours ✓ |
+| [Needs attention](#attention) |  | none (no request) | – | Needs attention ✓ |
+| [Audiobookshelf](#audiobookshelf) | audiobookshelf | bearer | media audiobookshelf | Podcasts ✓, Podcast hours ✓, Books ✓, Book hours ✓ |
 | [authentik](#authentik) | authentik | bearer | – | Users ✓, Logins (24 h) ✓, Failed (24 h) ✓, Authorizations (24 h) |
 | [autobrr](#autobrr) | autobrr | header | – | Approved ✓, Rejected ✓, Filters ✓, Indexers ✓ |
 | [Azure DevOps](#azuredevops) |  | , internet | – | Pipeline ✓, Pull requests ✓, Mine ✓, Approved ✓ |
@@ -39,6 +42,7 @@ the page itself and need no widget.
 | [changedetection.io](#changedetectionio) | changedetection | header | – | Changes ✓, Watched ✓ |
 | [Channels DVR Server](#channelsdvrserver) | channels-dvr |  | – | Shows ✓, Recordings ✓, Scheduled ✓, Passes ✓ |
 | [Checkmk](#checkmk) | checkmk | header | – | Service problems ✓, Host problems ✓ |
+| [Clock](#clock) |  | none (no request) | – | Clock ✓, … |
 | [Cloudflare Tunnel](#cloudflared) |  | bearer, internet | source cloudflare | Status ✓, Origin IP ✓ |
 | [CoinMarketCap](#coinmarketcap) |  | header, internet | – | Coins ✓ |
 | [CrowdSec](#crowdsec) | crowdsec | session | – | Alerts (24 h) ✓, Bans ✓ |
@@ -108,6 +112,7 @@ the page itself and need no widget.
 | [Netdata](#netdata) | netdata |  | – | Warnings ✓, Critical ✓ |
 | [Nextcloud](#nextcloud) | nextcloud |  | – | CPU load, Memory, Free ✓, Active users ✓, Files ✓, Shares ✓ |
 | [NextDNS](#nextdns) |  | header, internet | – | Resolved ✓, Blocked ✓, Allowed ✓, Relayed |
+| [Note](#note) |  | none (no request) | – | Note ✓ |
 | [Nginx Proxy Manager](#npm) | nginx-proxy-manager | session | source npm | Enabled ✓, Disabled ✓, Total ✓ |
 | [ntfy](#ntfy) | ntfy |  | – | Title ✓, Message ✓, Priority ✓, Received ✓, Tags |
 | [NZBGet](#nzbget) | nzbget | basic | – | Rate ✓, Remaining ✓, Downloaded ✓, Queue |
@@ -116,11 +121,12 @@ the page itself and need no widget.
 | [Ombi](#ombi) | ombi | header | – | Pending ✓, Approved ✓, Available ✓ |
 | [OpenDTU](#opendtu) | opendtu |  | – | Today (Wh) ✓, Of limit ✓, Power (W) ✓, Limit (W) ✓ |
 | [openmediavault](#openmediavault) | openmediavault | session | – | Running ✓, Stopped ✓, Services ✓, SMART passed ✓, SMART failed ✓, Downloading ✓, Downloads ✓ |
-| [Weather (Open-Meteo)](#openmeteo) |  | , internet, info strip only | – | Temperature ✓, Weather ✓, Wind, Sunrise, Sunset |
-| [Weather (OpenWeatherMap)](#openweathermap) |  | , internet, info strip only | – | Temperature ✓, Weather ✓, Humidity, Wind |
+| [Weather (Open-Meteo)](#openmeteo) |  | , internet, info strip | – | Temperature ✓, Weather ✓, Wind, Sunrise, Sunset, Weather and forecast |
+| [Weather (OpenWeatherMap)](#openweathermap) |  | , internet, info strip | – | Temperature ✓, Weather ✓, Humidity, Wind |
 | [OpenWrt](#openwrt) | openwrt | session | source openwrt | Uptime ✓, Load ✓, Status, Sent, Received |
 | [OPNsense](#opnsense) | opnsense | basic | source opnsense | CPU ✓, Memory ✓, WAN up ✓, WAN down ✓ |
 | [Overseerr](#overseerr) | overseerr | header | media seerr | Pending ✓, Processing ✓, Approved ✓, Available ✓ |
+| [Network overview](#overview) |  | none (no request), info strip | – | Devices ✓, Offline, Guests ✓, Ports, Wi-Fi ✓, Leases, Warnings |
 | [Pangolin](#pangolin) | pangolin | bearer | – | Sites online ✓, Resources healthy ✓, Targets healthy ✓, Traffic ✓, In, Out |
 | [Paperless-ngx](#paperlessngx) | paperless |  | – | Inbox ✓, Documents ✓ |
 | [PeaNUT](#peanut) | peanut | basic | – | Battery ✓, Load ✓, Status ✓ |
@@ -143,7 +149,7 @@ the page itself and need no widget.
 | [qui](#qui) | qui | header | – | Leech ✓, Download ✓, Seed ✓, Upload ✓, Total, Errored, Ratio, Free |
 | [Radarr](#radarr) | radarr | header | media radarr | Wanted ✓, Missing ✓, Queued ✓, Movies ✓, Queue |
 | [Readarr](#readarr) | readarr | header | – | Wanted ✓, Queued ✓, Books ✓ |
-| [This host's resources](#resources) |  | none (this host), info strip only | – | CPU ✓, Load, Memory ✓, Memory used, Memory free, Memory total, Disk 1 used ✓, …, Uptime, CPU temperature, Received, Sent |
+| [This host's resources](#resources) |  | none (no request), info strip | – | CPU ✓, Load, Memory ✓, Memory used, Memory free, Memory total, Disk 1 used ✓, …, Uptime, CPU temperature, Received, Sent |
 | [RomM](#romm) | romm | basic | – | Platforms ✓, Games ✓, Saves ✓, States ✓, Screenshots, Total size |
 | [ruTorrent](#rutorrent) | rutorrent | basic | – | Active ✓, Download ✓, Upload ✓, Leech, Seed, Downloading |
 | [SABnzbd](#sabnzbd) | sabnzbd | query | media sabnzbd | Rate ✓, Queue ✓, Time left ✓, Queue |
@@ -182,7 +188,7 @@ the page itself and need no widget.
 | [Vikunja](#vikunja) | vikunja | bearer | – | Projects ✓, Due in 7 days ✓, Overdue ✓, In progress ✓, Tasks |
 | [Wallos](#wallos) | wallos | query | – | Active ✓, Renews next ✓, Last month, This month ✓, Next month ✓ |
 | [Watchtower](#watchtower) | watchtower | bearer | – | Scanned ✓, Updated ✓, Failed ✓ |
-| [Weather (WeatherAPI.com)](#weatherapi) |  | , internet, info strip only | – | Temperature ✓, Weather ✓, Humidity, Wind |
+| [Weather (WeatherAPI.com)](#weatherapi) |  | , internet, info strip | – | Temperature ✓, Weather ✓, Humidity, Wind |
 | [wg-easy](#wgeasy) | wg-easy | basic | – | Connected ✓, Enabled ✓, Disabled, Total ✓ |
 | [What's up Docker](#whatsupdocker) | whats-up-docker | basic | – | Watched ✓, Updates ✓ |
 | [xTeVe](#xteve) | xteve | session | – | All streams ✓, Active streams ✓, XEPG channels ✓ |
@@ -269,6 +275,20 @@ the page itself and need no widget.
 
 - HTTP 401: the username or password is wrong.
 - Not a JSON answer: the address points at another app or a login page in front of it.
+
+## Needs attention
+
+<a id="attention"></a>Rackward's own.
+
+**You need:** Nothing: it lists what Rackward found wrong, with or without alert rules.
+
+1. Add it. It shows what is down, full, failing or stuck now, the worst first, and says so when all is well.
+
+**Read-only:** No request is sent: it shows what Rackward already holds.
+
+**When it fails:**
+
+- Something is missing: only what a source or media app you set up reports can show here.
 
 ## Audiobookshelf
 
@@ -520,6 +540,20 @@ the page itself and need no widget.
 
 - HTTP 401: the user or secret is wrong, or the user isn't an automation user.
 - HTTP 404: the site name is wrong.
+
+## Clock
+
+<a id="clock"></a>Rackward's own.
+
+**You need:** Nothing.
+
+1. Pick a time zone, or leave it empty for the time where you are. Add up to two more places.
+
+**Read-only:** No request is sent: your browser draws the time from its own clock.
+
+**When it fails:**
+
+- The time is off: the clock of the device you look at it on is off.
 
 ## Cloudflare Tunnel
 
@@ -1666,6 +1700,20 @@ the page itself and need no widget.
 
 **Calls:** `api.nextdns.io` (an internet service: needs the switch in Settings → Home)
 
+## Note
+
+<a id="note"></a>Rackward's own.
+
+**You need:** Nothing.
+
+1. Type what should be on the card. For longer notes with history, use Rackward's Notes page.
+
+**Read-only:** No request is sent. Everyone who can open Rackward can read it: don't keep passwords in it.
+
+**When it fails:**
+
+- It is cut short: a note here holds up to 4,000 characters.
+
 ## Nginx Proxy Manager
 
 <a id="npm"></a>Ported from Homepage's `src/widgets/npm/widget.js, proxy.js, component.jsx`.
@@ -1808,17 +1856,17 @@ the page itself and need no widget.
 
 **You need:** Widgets that call internet services switched on (Settings → Home), and the place's latitude and longitude.
 
-1. Find the place's coordinates (decimal degrees) on any map.
+1. Search for the place by name, or type its coordinates (decimal degrees) from any map.
 2. The page's own location isn't used: the server reads the weather, so it needs coordinates.
 
-**Read-only:** Open-Meteo is only read: Rackward sends one GET for the current weather, at most every 5 minutes.
+**Read-only:** Open-Meteo is only read: Rackward sends one GET for the weather, at most every 5 minutes, and one to Open-Meteo when you search for a place.
 
 **When it fails:**
 
 - "Widgets that call internet services are off": turn them on in Settings → Home.
 - Set the latitude and longitude: both are decimal numbers.
 
-**Calls:** `api.open-meteo.com` (an internet service: needs the switch in Settings → Home)
+**Calls:** `api.open-meteo.com`, `geocoding-api.open-meteo.com` (an internet service: needs the switch in Settings → Home)
 
 ## Weather (OpenWeatherMap)
 
@@ -1826,10 +1874,10 @@ the page itself and need no widget.
 
 **You need:** Widgets that call internet services switched on (Settings → Home), and the place's latitude and longitude. And an API key (openweathermap.org → My API keys).
 
-1. Find the place's coordinates (decimal degrees) on any map.
+1. Search for the place by name, or type its coordinates (decimal degrees) from any map.
 2. The page's own location isn't used: the server reads the weather, so it needs coordinates.
 
-**Read-only:** Weather (OpenWeatherMap) is only read: Rackward sends one GET for the current weather, at most every 5 minutes.
+**Read-only:** Weather (OpenWeatherMap) is only read: Rackward sends one GET for the weather, at most every 5 minutes, and one to Open-Meteo when you search for a place.
 
 **When it fails:**
 
@@ -1888,6 +1936,21 @@ the page itself and need no widget.
 
 - HTTP 401: the key is wrong or was regenerated.
 - Not a JSON answer: the address points at another app or a login page in front of it.
+
+## Network overview
+
+<a id="overview"></a>Rackward's own.
+
+**You need:** Nothing: it counts what Rackward holds.
+
+1. Add it and pick the figures to show.
+
+**Read-only:** No request is sent: it shows what Rackward already holds.
+
+**When it fails:**
+
+- Devices, guests and ports read as up / all; Storage is the fullest pool.
+- A figure is 0 or missing: no source you set up reports it.
 
 ## Pangolin
 
@@ -2898,10 +2961,10 @@ the page itself and need no widget.
 
 **You need:** Widgets that call internet services switched on (Settings → Home), and the place's latitude and longitude. And an API key (weatherapi.com → My account).
 
-1. Find the place's coordinates (decimal degrees) on any map.
+1. Search for the place by name, or type its coordinates (decimal degrees) from any map.
 2. The page's own location isn't used: the server reads the weather, so it needs coordinates.
 
-**Read-only:** Weather (WeatherAPI.com) is only read: Rackward sends one GET for the current weather, at most every 5 minutes.
+**Read-only:** Weather (WeatherAPI.com) is only read: Rackward sends one GET for the weather, at most every 5 minutes, and one to Open-Meteo when you search for a place.
 
 **When it fails:**
 

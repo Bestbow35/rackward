@@ -6,6 +6,30 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.15.0 — 2026-12-21
+
+- **A cleaner Media diagram.** Each kind of title (movies, TV, music, books) is now one cable that runs through the apps it uses, instead
+  of a line from every app to every other. Lights still run along the cables, and the titles being searched for, downloaded or waiting
+  are listed beside the app that has them; click one to see its route. Point at a card to see what each app does. Prefer another
+  look? The switch above the diagram also offers *Tracks* (one straight line per kind, shared apps as tall cards) and *Every line*
+  (the full map, with a light running each route); your browser remembers the pick.
+- **See what needs looking at, right on Home.** A full disk, a failing container, a certificate about to expire, or what Radarr
+  itself complains about now shows on that app's card, and the top of Home counts everything that needs attention. It works without
+  setting up any alerts.
+- **More live figures on the cards.** Cards show what Rackward already knows: disk space, the last backup, the version or a waiting
+  update, and for routers, NAS and Proxmox their guests, ports, Wi-Fi clients and storage. *Page settings* can switch these off.
+- **Cards that need no app.** *Edit → Add → A card* makes one for the weather (with a forecast, and search by place name), a calendar, a
+  clock, a note, a news feed, a camera, a web page, your network at a glance, or everything that needs attention.
+- **OpenWrt is recognised when you add its address.** If an address already has a card, you can open that card or move it to the group
+  you picked, and the message is readable again.
+- **Home fixes.** The calendar's buttons and a feed's links work without opening the app behind the card, lists on cards use the whole
+  width, long names take a second line, and on phones each card has the full width.
+- **Books on the Media page.** Add Audiobookshelf under *Set up apps*, and Rackward shows your audiobooks and podcasts, how many
+  hours they are, how many people are listening, its scans, and books that have lost their files. Add Chaptarr, which finds and
+  downloads books, and each one is followed from download to folder, along a cable of its own in the diagram, with the reason when
+  one waits. *Library & storage* counts them and finds them on your NAS. The Audiobookshelf widget on Home can use the same key.
+  We have only tried Chaptarr on a new, empty install: please tell us if a number is wrong on yours.
+
 ## v1.14.0 — 2026-12-20
 
 - **Music on the Media page.** Add Lidarr and Navidrome under *Set up apps*; Rackward finds them on your network. Albums

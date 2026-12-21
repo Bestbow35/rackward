@@ -72,7 +72,7 @@ type Alt struct {
 // Tile is one app on the start page.
 type Tile struct {
 	Key        string   `json:"key"`
-	Kind       string   `json:"kind"` // service | source | link
+	Kind       string   `json:"kind"` // service | source | link (added by hand) | card (the same without a URL: it only holds widgets)
 	Name       string   `json:"name"`
 	App        string   `json:"app,omitempty"` // fingerprint slug
 	AppName    string   `json:"app_name,omitempty"`
@@ -160,8 +160,9 @@ func Build(in Input) []Tile {
 			continue
 		}
 		key := "source:" + s.Name
+		app, card := sourceApp(s.Kind)
 		m := member{key: key, kind: "source", url: u.String(), host: u.Hostname(), port: portOf(u),
-			insecure: s.Insecure, status: s.Status, devName: s.Name, app: AppBySlug(SourceApps[s.Kind])}
+			insecure: s.Insecure, status: s.Status, devName: s.Name, app: app}
 		if r, ok := in.Reads[key]; ok && r.IconHash != "" {
 			m.iconKey, m.iconHash = key, r.IconHash
 		}
@@ -174,7 +175,9 @@ func Build(in Input) []Tile {
 			}
 			continue
 		}
-		ms = append(ms, m)
+		if card {
+			ms = append(ms, m)
+		}
 	}
 
 	tiles := fold(ms)
@@ -205,6 +208,11 @@ func Build(in Input) []Tile {
 		// name: the app's icon and widgets, like a found card.
 		r, read := in.Reads[c.Key]
 		a := (*App)(nil)
+		if c.URL == "" { // a card for widgets is no app, whatever its name (decision 0101)
+			t.Kind = "card"
+			tiles = append(tiles, t)
+			continue
+		}
 		if read && r.App != "" {
 			a = AppBySlug(r.App)
 		}

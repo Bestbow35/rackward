@@ -1,0 +1,35 @@
+[
+  {
+    "authorName": "A. Placeholder",
+    "foreignAuthorId": "00000000-0000-4000-8000-000000000021",
+    "monitored": true,
+    "rootFolderPath": "/data/media/books/audiobooks",
+    "statistics": {
+      "bookCount": 6,
+      "availableBookCount": 6,
+      "sizeOnDisk": 900000000
+    }
+  },
+  {
+    "authorName": "B. Placeholder",
+    "foreignAuthorId": "00000000-0000-4000-8000-000000000022",
+    "monitored": true,
+    "rootFolderPath": "/data/media/books/audiobooks",
+    "statistics": {
+      "bookCount": 4,
+      "availableBookCount": 1,
+      "sizeOnDisk": 100000000
+    }
+  },
+  {
+    "authorName": "C. Placeholder",
+    "foreignAuthorId": "00000000-0000-4000-8000-000000000023",
+    "monitored": false,
+    "rootFolderPath": "/data/media/books/audiobooks",
+    "statistics": {
+      "bookCount": 0,
+      "availableBookCount": 0,
+      "sizeOnDisk": 0
+    }
+  }
+]

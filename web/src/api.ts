@@ -590,6 +590,7 @@ export interface MediaAppFoldersDTO {
   movies: string[];
   tv: string[];
   music: string[];
+  books: string[];
 }
 export interface MediaFoldersDTO {
   guests: MediaGuestDTO[];
@@ -630,7 +631,7 @@ export interface MediaAppDTO {
   scan?: MediaScanDTO;
   /** A media server with a music library. */
   music?: boolean;
-  /** Radarr, Sonarr or Lidarr without a library folder yet. */
+  /** Radarr, Sonarr, Lidarr or Chaptarr without a library folder yet. */
   no_root?: boolean;
 }
 export interface MediaEdgeDTO {
@@ -648,7 +649,7 @@ export interface MediaRequestDTO {
   key: string;
   app: string;
   id: number;
-  type: "movie" | "tv" | "music";
+  type: "movie" | "tv" | "music" | "book";
   title: string;
   year?: number;
   stage: string;
@@ -683,7 +684,7 @@ export interface MediaDTO {
 }
 
 // Media libraries and NAS storage (decision 0046, internal/api/media_library.go).
-export type MediaCategory = "movies" | "tv" | "music" | "downloads";
+export type MediaCategory = "movies" | "tv" | "music" | "books" | "downloads";
 export interface MediaSettingsDTO {
   library_off: boolean;
   library_minutes: number;
@@ -771,6 +772,8 @@ export interface MediaLibraryDTO {
   settings: MediaSettingsDTO;
   /** An app here manages or plays music. */
   music?: boolean;
+  /** The same for books. */
+  books?: boolean;
   intervals: number[];
   apps: {
     name: string;
@@ -781,6 +784,7 @@ export interface MediaLibraryDTO {
     movies?: MediaTotals;
     shows?: MediaTotals;
     music?: MediaTotals; // artists; their tracks are its episodes
+    books?: MediaTotals; // Chaptarr: authors, their books are its episodes; Audiobookshelf: the books
     scan?: MediaScanDTO;
   }[];
   sections: { app: string; id: string; title: string; type: "movie" | "show"; compared: boolean; totals: MediaTotals }[];
@@ -1536,7 +1540,8 @@ export interface HomeAlt {
 
 export interface HomeTile {
   key: string;
-  kind: "service" | "source" | "link";
+  /** link: added by hand; card: the same without an address, for widgets (decision 0101). */
+  kind: "service" | "source" | "link" | "card";
   name: string;
   app?: string;
   app_name?: string;
@@ -1576,6 +1581,31 @@ export interface HomeTile {
   /** Decision 0074: the card's own colour (#rrggbb; absent: the page's) and how it is laid on. */
   color?: string;
   color_style?: CardColorStyle;
+  /** Decision 0101: live figures Rackward holds about it, and what needs looking at. */
+  facts?: HomeFact[];
+  problems?: HomeProblem[];
+}
+
+/** One live figure on a card (internal/home/live.go). */
+export interface HomeFact {
+  key: string;
+  label: string;
+  value: number | string | boolean | null;
+  format: WidgetFormat | "ago";
+  level?: "warn" | "danger";
+  main?: boolean;
+  href?: string;
+}
+
+/** Something that needs looking at, alert rule or not. */
+export interface HomeProblem {
+  key: string;
+  level: "warning" | "problem";
+  title: string;
+  text?: string;
+  where?: string;
+  since?: string;
+  href?: string;
 }
 
 export type CardColorStyle = "" | "gradient" | "solid";
@@ -1618,6 +1648,9 @@ export interface HomeLook {
   target: "_blank" | "_self";
   status: "dot" | "text" | "off";
   stats: boolean;
+  /** Decision 0101: live figures Rackward holds, and what needs looking at, on the cards. */
+  live: boolean;
+  problems: boolean;
   equal_heights: boolean;
   full_width: boolean;
   max_group_columns: number;
@@ -1759,12 +1792,14 @@ export interface HomeData {
   background?: string;
   info: HomeInfo[];
   bookmarks: HomeBookmark[];
+  /** Everything that needs looking at, worst first (decision 0101). */
+  attention: HomeProblem[];
 }
 
 /** A look from the server, with what an older one lacks filled in. */
 export function lookOf(l: Partial<HomeLook> | undefined): HomeLook {
   return {
-    title: "", target: "_blank", status: "dot", stats: true, equal_heights: false, full_width: false, max_group_columns: 4,
+    title: "", target: "_blank", status: "dot", stats: true, live: true, problems: true, equal_heights: false, full_width: false, max_group_columns: 4,
     bg_blur: 0, bg_saturate: 100, bg_brightness: 100, bg_opacity: 100, card_blur: "", header_style: "underlined",
     quick_launch: true, card_size: "", bg_scope: "", side_opacity: 55, card_color: "", card_opacity: 100,
     ...l,
@@ -1803,7 +1838,40 @@ export type WidgetFormat =
   | "month"
   | "agenda"
   | "frame"
-  | "stream";
+  | "stream"
+  | "clock"
+  | "note"
+  | "attention"
+  | "weather";
+
+/** A clock's settings: the page draws the time (decision 0101). */
+export interface WidgetClock {
+  zone: string;
+  hours: "auto" | "24" | "12";
+  seconds: boolean;
+  label?: string;
+}
+
+/** The weather now and the days ahead. */
+export interface WidgetWeather {
+  place?: string;
+  temp: number;
+  unit: string;
+  text: string;
+  kind: string;
+  night?: boolean;
+  wind?: string;
+  days: { date: string; text: string; kind: string; high: number; low: number; rain?: number }[];
+}
+
+/** A place found by name. */
+export interface Place {
+  name: string;
+  region?: string;
+  country?: string;
+  latitude: number;
+  longitude: number;
+}
 
 export interface WidgetItem {
   title: string;
@@ -1829,7 +1897,7 @@ export interface WidgetBlock {
   key: string;
   label: string;
   format: WidgetFormat;
-  value: number | string | boolean | WidgetItem[] | WidgetFrame | null;
+  value: number | string | boolean | WidgetItem[] | WidgetFrame | WidgetClock | WidgetWeather | null;
   level?: "good" | "warn" | "danger";
   value_only?: boolean;
   error?: string;
@@ -1892,9 +1960,8 @@ export interface WidgetDef {
   local?: boolean;
   /** A non-HTTP address: "tcp", "udp|tcp"… */
   scheme?: string;
-  /** Can sit in Home's info strip; info_only: only there (M36). */
+  /** Can sit in Home's info strip too (M36). */
   info?: boolean;
-  info_only?: boolean;
 }
 
 export interface Lendable {
@@ -3087,14 +3154,16 @@ export const api = {
       groups: h.groups ?? [],
       info: h.info ?? [],
       bookmarks: h.bookmarks ?? [],
+      attention: h.attention ?? [],
       look: lookOf(h.look),
     })),
   homeBackdrop: () => call<Backdrop>("GET", "/api/home/backdrop").then((b) => ({ ...b, look: lookOf(b.look) })),
   homeIconURL: (key: string, hash?: string) => `/api/home/icon/${encodeURIComponent(key)}${hash ? `?v=${hash}` : ""}`,
   saveTile: (key: string, t: TileEdit) => call<void>("PUT", `/api/home/tiles/${encodeURIComponent(key)}`, t),
   resetTile: (key: string) => call<void>("DELETE", `/api/home/tiles/${encodeURIComponent(key)}`),
-  addLink: (t: { name: string; url: string; category: string; pinned: boolean; description?: string; icon?: string }) =>
+  addLink: (t: { name: string; url: string; category: string; pinned: boolean; description?: string; icon?: string; card?: boolean }) =>
     call<{ key: string }>("POST", "/api/home/links", t),
+  places: (q: string) => call<Place[]>("GET", `/api/home/places?q=${encodeURIComponent(q)}`),
   /** What a pasted address is: its page read on a local address (decision 0077). */
   identifyLink: (address: string, except?: string) =>
     call<LinkGuess>("POST", "/api/home/links/identify", except ? { address, except } : { address }),

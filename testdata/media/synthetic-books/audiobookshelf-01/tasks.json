@@ -1,0 +1,8 @@
+{
+  "tasks": [
+    {
+      "action": "download-podcast-episode",
+      "isFinished": false
+    }
+  ]
+}

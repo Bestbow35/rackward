@@ -163,12 +163,14 @@ function Flow({ m, lib, tiles, open }: { m: MediaDTO; lib: MediaLibraryDTO | nul
       <div ref={top} className="mf-anchor">
         <FlowBoard
           view={view}
+          requests={m.requests}
           traced={traced}
           paused={paused}
           icons={icons}
           open={card}
           onPause={() => setPaused((x) => !x)}
           onPick={pickNode}
+          onTrace={(r) => select(r?.key)}
           onDetails={() => traced && scrollTo(row(traced.key), "center")}
           onClear={() => select(undefined)}
         />

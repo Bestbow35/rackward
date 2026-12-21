@@ -240,13 +240,13 @@ export function diskSpace(items: HealthDTO[]): HealthDTO[] {
 
 // --- media ---
 
-/** What Radarr, Sonarr and Lidarr say when they can't import, and what to do about it. */
+/** What Radarr, Sonarr, Lidarr and Chaptarr say when they can't import, and what to do about it. */
 const IMPORT: { says: RegExp; title: string; text: string; warn?: string }[] = [
   { says: /executable|dangerous/i, title: "Remove it and block it", text: "The download holds a program or an odd archive where the video should be: almost always a fake. In Activity → Queue, remove it, delete it from the download client too, and choose to blocklist it so it isn't fetched again.", warn: "Don't open the file on any computer." },
   { says: /not enough (free )?space|disk full|no space left/i, title: "Make room", text: "The disk it is moved to is full. See Disk space for which one, and how to make it bigger." },
   { says: /permission|access to the path|denied|not writable/i, title: "Give it the rights", text: "The app may not read the download or write to the library folder. Both folders must belong to, or be writable for, the user the app runs as." },
   { says: /path does not exist|remote path|not exist or is not accessible|does not appear to exist|directory not found/i, title: "Let it see the download folder", text: "The app can't find the folder the download client names. Mount the same folder in both at the same path: click the app in the diagram on the Media page, and Folders it needs shows the commands." },
-  { says: /matched to (series|movie|artist|album) by id|manual import|unknown (series|movie|artist|album)|match is not close enough|similar album|missing tracks|unmatched tracks|unable to parse|title mismatch|was not found in the grabbed/i, title: "Import it by hand", text: "It isn't sure which title the files belong to. In Activity → Queue, press the person icon (Manual Import) on the line, check the match and import." },
+  { says: /matched to (series|movie|artist|album|author|book) by id|manual import|unknown (series|movie|artist|album|author|book)|match is not close enough|similar album|missing tracks|unmatched tracks|unable to parse|title mismatch|was not found in the grabbed/i, title: "Import it by hand", text: "It isn't sure which title the files belong to. In Activity → Queue, press the person icon (Manual Import) on the line, check the match and import." },
   { says: /sample|no files found|no video files|eligible for import|invalid video|unsupported extension/i, title: "Look at what was downloaded", text: "There is no usable video in it: it may still be packed, or be a fake. Remove it from Activity → Queue and blocklist it, then search again." },
   { says: /upgrade|already (exists|imported)|existing file|quality (cutoff|profile)|custom format/i, title: "Remove it from the queue", text: "The library already has the same or a better file, so it won't be imported. Remove it from Activity → Queue." },
   { says: /stalled|no seed|metadata|missing.?files/i, title: "Try another release", text: "Nobody shares it at the moment. Remove it from the queue and blocklist it, then search again." },

@@ -126,7 +126,7 @@ type HomeTile struct {
 	Key      string
 	Name     string // "" = the discovered name
 	Category string // "" = the discovered category
-	URL      string // links only
+	URL      string // links only; "" = a card that only holds widgets (decision 0101)
 	Hidden   *bool  // nil = the tile's default
 	Pinned   bool
 	Position int // 0 = not placed by the user
@@ -206,7 +206,8 @@ func (t *HomeTile) clean() error {
 		if t.Name == "" {
 			return fmt.Errorf("%w: a link needs a name", ErrInvalid)
 		}
-		if !strings.HasPrefix(strings.ToLower(t.URL), "http://") && !strings.HasPrefix(strings.ToLower(t.URL), "https://") {
+		// No address at all: a card that only holds widgets (decision 0101).
+		if t.URL != "" && !strings.HasPrefix(strings.ToLower(t.URL), "http://") && !strings.HasPrefix(strings.ToLower(t.URL), "https://") {
 			return fmt.Errorf("%w: a link's address starts with http:// or https://", ErrInvalid)
 		}
 	} else {

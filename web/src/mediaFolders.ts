@@ -5,7 +5,7 @@ import type { MediaAppFoldersDTO, MediaFoldersDTO, MediaGuestDTO } from "./api";
 import { quote, type FixStep } from "./fix";
 import { appName, isDownloader, KINDS } from "./mediaNames";
 
-export type What = "downloads" | "movies" | "tv" | "music";
+export type What = "downloads" | "movies" | "tv" | "music" | "books";
 
 interface Need {
   what: What;
@@ -20,6 +20,7 @@ export const NEEDS: Record<string, Need[]> = {
   radarr: rw("downloads", "movies"),
   sonarr: rw("downloads", "tv"),
   lidarr: rw("downloads", "music"),
+  chaptarr: rw("downloads", "books"),
   qbittorrent: rw("downloads"),
   sabnzbd: rw("downloads"),
   bazarr: rw("movies", "tv"),
@@ -28,11 +29,12 @@ export const NEEDS: Record<string, Need[]> = {
   emby: ro("movies", "tv"),
   jellyfin: ro("movies", "tv"),
   navidrome: ro("music"),
+  audiobookshelf: ro("books"),
 };
 
-const LABEL: Record<What, string> = { downloads: "Downloads", movies: "Movies", tv: "TV shows", music: "Music" };
-const EXAMPLE: Record<What, string> = { downloads: "/mnt/downloads", movies: "/mnt/movies", tv: "/mnt/tv", music: "/mnt/music" };
-const MANAGERS = ["radarr", "sonarr", "lidarr"];
+const LABEL: Record<What, string> = { downloads: "Downloads", movies: "Movies", tv: "TV shows", music: "Music", books: "Books" };
+const EXAMPLE: Record<What, string> = { downloads: "/mnt/downloads", movies: "/mnt/movies", tv: "/mnt/tv", music: "/mnt/music", books: "/mnt/books" };
+const MANAGERS = ["radarr", "sonarr", "lidarr", "chaptarr"];
 
 export type FolderState = "there" | "missing" | "readonly" | "elsewhere" | "unknown";
 
@@ -254,6 +256,7 @@ function after(kind: string, name: string, guest: MediaGuestDTO | undefined, nee
   if (lib.length > 0) {
     if (MANAGERS.includes(kind)) out.push({ title: `Choose it in ${name}`, text: `Settings → Media Management → Add Root Folder: ${list(paths)}.` });
     else if (kind === "navidrome") out.push({ title: "Choose it in Navidrome", text: `Set MusicFolder to ${list(paths)} in its configuration file (often /etc/navidrome/navidrome.toml) and restart Navidrome.` });
+    else if (kind === "audiobookshelf") out.push({ title: "Choose it in Audiobookshelf", text: `Settings → Libraries: add a library, or a folder to a library, with ${list(paths)}.` });
     else if (["plex", "emby", "jellyfin"].includes(kind)) out.push({ title: `Choose it in ${name}`, text: `Add a library, or a folder to a library, with ${list(paths)}.` });
   }
   const write = needs.filter((n) => n.write).map((n) => n.path ?? EXAMPLE[n.what]);
@@ -277,4 +280,4 @@ export function guestAt(url: string, d: MediaFoldersDTO): MediaGuestDTO | undefi
 }
 
 /** An app's own message that it can't see a folder. */
-export const FOLDER_ISSUE = /does not appear to exist|remote path mapping|missing root folder|root folder.*(missing|not exist|not accessible)|path does not exist|not exist or is not accessible|found no songs/i;
+export const FOLDER_ISSUE = /does not appear to exist|remote path mapping|missing root folder|root folder.*(missing|not exist|not accessible)|path does not exist|not exist or is not accessible|found no (songs|books)|lost (its|their) files/i;

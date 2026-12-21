@@ -19,9 +19,10 @@ func Markdown() string {
 	w("Widgets marked *internet* call a fixed public service. They're hidden, and never read, until *Settings → Home →\n")
 	w("Widgets that call internet services* is on (off by default; M34). With it off, no widget request leaves the LAN,\n")
 	w("except a widget that borrows a source which already calls that service.\n\n")
-	w("Widgets marked *info strip* can also sit in the strip at the top of Home (M36); *info strip only* ones sit only\n")
-	w("there: this host's resources and the weather. The strip's greeting, date and time, logo and search are drawn by\n")
-	w("the page itself and need no widget.\n\n")
+	w("Widgets marked *info strip* can also sit in the strip at the top of Home (M36). The strip's greeting, date and\n")
+	w("time, logo and search are drawn by the page itself and need no widget.\n\n")
+	w("A card needs no app: *Add → A card* makes one for the weather, a calendar, a clock, a note, a feed, a camera or\n")
+	w("what needs attention (decision 0101).\n\n")
 	w("| Widget | Apps | Sign-in | Can use | Fields (✓ = shown by default) |\n|---|---|---|---|---|\n")
 	for _, d := range All() {
 		var borrow []string
@@ -54,20 +55,25 @@ func Markdown() string {
 			auth += ", internet"
 		}
 		switch {
-		case d.InfoOnly:
-			auth += ", info strip only"
 		case d.Info:
 			auth += ", info strip"
 		}
 		if d.Local && d.NoURL {
-			auth = "none (this host), info strip only"
+			auth = "none (no request)"
+			if d.Info {
+				auth += ", info strip"
+			}
 		}
 		w("| [%s](#%s) | %s | %s | %s | %s |\n", d.Name, d.Slug, strings.Join(d.Apps, ", "), auth,
 			orDash(strings.Join(borrow, ", ")), strings.Join(fields, ", "))
 	}
 	for _, d := range All() {
 		g := d.Guide
-		w("\n## %s\n\n<a id=\"%s\"></a>Ported from Homepage's `%s`.\n\n", d.Name, d.Slug, d.Upstream)
+		if d.Own {
+			w("\n## %s\n\n<a id=\"%s\"></a>Rackward's own.\n\n", d.Name, d.Slug)
+		} else {
+			w("\n## %s\n\n<a id=\"%s\"></a>Ported from Homepage's `%s`.\n\n", d.Name, d.Slug, d.Upstream)
+		}
 		w("**You need:** %s\n\n", g.Needs)
 		for i, s := range g.Steps {
 			w("%d. %s\n", i+1, s)

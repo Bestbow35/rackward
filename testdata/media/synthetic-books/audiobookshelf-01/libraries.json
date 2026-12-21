@@ -1,0 +1,36 @@
+{
+  "libraries": [
+    {
+      "id": "00000000-0000-4000-8000-000000000031",
+      "name": "Audiobooks",
+      "mediaType": "book",
+      "folders": [
+        {
+          "fullPath": "/audiobooks"
+        }
+      ],
+      "lastScan": 1797649200000,
+      "stats": {
+        "totalItems": 7,
+        "totalSize": 1000000000,
+        "totalDuration": 252000.5
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000032",
+      "name": "Podcasts",
+      "mediaType": "podcast",
+      "folders": [
+        {
+          "fullPath": "/podcasts"
+        }
+      ],
+      "lastScan": 1797652800000,
+      "stats": {
+        "totalItems": 2,
+        "totalSize": 50000000,
+        "totalDuration": 36000
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ const header = `Home as YAML. Apply reads the whole document first; nothing chan
   layout: row (cards side by side) or column (stacked). The groups: inside a group sit in it (one level).
 - cards: key says which card it is: leave it as it is. Move a card by moving its lines to another group.
   A card Rackward found stays even when left out (hide it with hidden: true); a link (url:) left out is removed;
-  a card with no key is a new link. span: 1-4 columns. icon: a bundled icon's name.
+  a card with no key is a new link; with widgets and no url it is a card of its own (weather, clock). span: 1-4 columns. icon: a bundled icon's name.
 - bookmarks and info items left out are removed; a new one has no id.
 - widgets: keys are never shown here. Give keys: {name: value} only to replace them.`
 

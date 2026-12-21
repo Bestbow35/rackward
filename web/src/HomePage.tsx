@@ -12,6 +12,10 @@
 // make it wider; clicking anything opens it in a drawer where every change
 // shows at once and saves itself. Moves can be undone from the note they leave.
 //
+// Decision 0101: a card also shows what Rackward already holds about its app
+// (HomeLive.tsx) and what needs looking at; a card may have no app at all
+// (HomeAddCard.tsx): the weather, a calendar, a clock, a note…
+//
 // Decision 0082: groups take a width of their row (homeFlow.ts) and flow left
 // to right; a group's right edge drags to a width. A group can sit inside
 // another, a section, one level deep, with its own rows. "Edit as YAML"
@@ -33,6 +37,9 @@ import {
   type WidgetValues,
 } from "./api";
 import { allSuggested, CardIcon, IconPicker, WidgetBlocks } from "./HomeWidgets";
+import { AddCardDrawer, cardGlyph } from "./HomeAddCard";
+import { TileFacts, TileProblems } from "./HomeLive";
+import { AttentionContext, AttentionList } from "./HomeOwn";
 import { InfoDrawer, infoDefaults, InfoStrip, kindName } from "./HomeInfo";
 import { BookmarkDrawer, BookmarkList, type BookmarkDraft } from "./HomeBookmarks";
 import { LookDrawer } from "./HomeLook";
@@ -41,7 +48,7 @@ import { HomeYAML } from "./HomeYAML";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, placeAmong, swallowClick, useDrag, type DragKind, type DragState } from "./homeDrag";
-import { applyTilePatch, sentPatch, tileEdit, type TilePatch } from "./homeModel";
+import { applyTilePatch, ownCard, sentPatch, tileEdit, type TilePatch } from "./homeModel";
 import { flowRows, rowTemplate, snapWidth, widthLabel, WIDTHS } from "./homeFlow";
 import { Menu } from "./Menu";
 import { Icon } from "./Icons";
@@ -86,8 +93,8 @@ function initials(name: string): string {
 function TileIcon({ t }: { t: HomeTile }) {
   const name = t.app_name || t.name;
   const letter = (
-    <span className="tile-icon tile-letter" style={{ background: `hsl(${hue(name)} 52% 44%)` }} aria-hidden="true">
-      {t.kind === "link" ? <Icon name="external" size={20} /> : initials(name)}
+    <span className={`tile-icon ${t.kind === "card" ? "tile-glyph" : "tile-letter"}`} style={t.kind === "card" ? undefined : { background: `hsl(${hue(name)} 52% 44%)` }} aria-hidden="true">
+      {t.kind === "card" ? <Icon name={cardGlyph(t.widgets[0]?.slug)} size={20} /> : t.kind === "link" ? <Icon name="external" size={20} /> : initials(name)}
     </span>
   );
   return <CardIcon t={t} letter={letter} />;
@@ -149,7 +156,7 @@ interface Group {
 }
 
 function groupOf(t: HomeTile, by: GroupBy): string {
-  return by === "category" ? t.category || "Other" : t.kind === "link" ? "Links" : t.device_name || "Other";
+  return by === "category" ? t.category || "Other" : t.kind === "card" ? "Cards" : t.kind === "link" ? "Links" : t.device_name || "Other";
 }
 
 function groupTiles(tiles: HomeTile[], by: GroupBy, cats: string[]): Group[] {
@@ -165,7 +172,10 @@ function groupTiles(tiles: HomeTile[], by: GroupBy, cats: string[]): Group[] {
     return i < 0 ? cats.length - 0.5 : i; // custom groups before "Other"'s neighbours at the end
   };
   if (by === "category") groups.sort((a, b) => idx(a.name) - idx(b.name) || a.name.localeCompare(b.name));
-  else groups.sort((a, b) => (a.name === "Links" ? 1 : b.name === "Links" ? -1 : a.name.localeCompare(b.name)));
+  else {
+    const last = (n: string) => (n === "Links" ? 1 : n === "Cards" ? 2 : 0);
+    groups.sort((a, b) => last(a.name) - last(b.name) || a.name.localeCompare(b.name));
+  }
   return groups;
 }
 
@@ -256,7 +266,7 @@ function Tile({ t, look, hideAddr, edit, list, index, span, placeholder, editing
   const guest = guestLine(t);
   const paint = tilePaint(t);
   const style = span > 1 || paint.vars ? ({ ...(span > 1 ? { gridColumn: `span ${span}` } : {}), ...paint.vars } as React.CSSProperties) : undefined;
-  const cls = `tile tile-${t.status || "link"} ${t.widgets.length ? "tile-wide" : ""} ${span > 1 ? "tile-spanned" : ""} ${paint.cls}`;
+  const cls = `tile tile-${t.status || "link"} ${t.url ? "tile-open" : ""} ${t.widgets.length ? "tile-wide" : ""} ${span > 1 ? "tile-spanned" : ""} ${paint.cls}`;
   const content = (
     <>
       <span className="tile-row">
@@ -279,15 +289,19 @@ function Tile({ t, look, hideAddr, edit, list, index, span, placeholder, editing
       </span>
       {t.uptime_24h !== null && t.status === "down" && look.status !== "off" && <span className="tile-badge">down</span>}
       {look.stats && t.uptime_24h !== null && t.status !== "down" && <span className="tile-uptime small muted">{fmtPct(t.uptime_24h)} up in 24 h</span>}
+      {look.problems && <TileProblems t={t} />}
       <WidgetBlocks t={t} />
+      {look.live && <TileFacts t={t} />}
     </>
   );
 
   if (!edit) {
     return (
-      <a className={cls} style={style} href={t.url} target={look.target} rel="noopener noreferrer" title={tileTitle(t, hideAddr)}>
+      // The link covers the card; what can be clicked in it (a problem, a calendar's days, a feed's items) lies above it.
+      <div className={cls} style={style}>
+        {t.url && <a className="tile-cover" href={t.url} target={look.target} rel="noopener noreferrer" title={tileTitle(t, hideAddr)} aria-label={t.name} />}
         {content}
-      </a>
+      </div>
     );
   }
   const keyMove = (e: KeyboardEvent) => {
@@ -448,7 +462,8 @@ function GroupSettings({ name, gl, tabs, sections, hasKids, canRename, canRemove
 }
 
 type DrawerState =
-  | { kind: "card"; key: string }
+  | { kind: "card"; key: string; setup?: string; made?: boolean } // made: just added for a widget, which setup names while it has none (decision 0101)
+  | { kind: "card-new"; group?: string }
   | { kind: "link-new"; group?: string }
   | { kind: "look" }
   | { kind: "info"; id: number }
@@ -479,6 +494,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   // The addresses under the cards, hidden for a screenshot or a screen others see: this browser's choice.
   const [hideAddr, setHideAddr] = useState(() => load("rackward.home.addresses") === "hidden");
   const [edit, setEdit] = useState(false);
+  const [attnOpen, setAttnOpen] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [yamlOpen, setYamlOpen] = useState(false);
@@ -599,6 +615,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     onCycle: () => (reload(), reloadUpdates()),
     onChecks: reload,
     onHome: reload,
+    onMedia: reload,
     onUpdates: reloadUpdates,
     onWidgets,
     onError: () => undefined,
@@ -1157,13 +1174,31 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
   const openDrawer = (d: DrawerState) => {
     void flushAll();
+    if (!(d?.kind === "card" && drawer?.kind === "card" && d.key === drawer.key)) dropEmpty(drawer);
+    else if (drawer.made) return; // a click on the card being set up
     setDrawer(d);
     if (d?.kind === "card") {
       window.setTimeout(() => document.querySelector(`[data-dnd-kind="tile"][data-dnd-id="${CSS.escape(d.key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 30);
     }
   };
+  /** A card added for a widget that was never set up goes again (decision 0101). */
+  const dropEmpty = (d: DrawerState) => {
+    if (d?.kind !== "card" || !d.made) return;
+    const key = d.key;
+    // A widget that could be read is being added as the editor closes: look a moment later.
+    window.setTimeout(() => {
+      void api.widgets().then(async (ws) => {
+        const t = dataRef.current?.tiles.find((x) => x.key === key);
+        if (!t || t.url || ws.some((w) => w.tile === key)) return;
+        await api.resetTile(key);
+        setData((x) => x && { ...x, tiles: x.tiles.filter((y) => y.key !== key) });
+        showToast(`Removed the empty card ${t.name}: nothing was set up on it`);
+      }, () => undefined);
+    }, 2500);
+  };
   const closeDrawer = () => {
     void flushAll();
+    dropEmpty(drawer);
     setDrawer(null);
   };
   const setPreview = useCallback((key: string, v: WidgetValues | null) => {
@@ -1224,9 +1259,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     pend.current.delete(t.key);
     await api.resetTile(t.key);
     setDrawer(null);
-    if (t.kind === "link") {
+    if (ownCard(t)) {
       setData((x) => x && { ...x, tiles: x.tiles.filter((y) => y.key !== t.key) });
-      showToast(`Removed ${t.name}`, () => {
+      if (t.kind === "card") showToast(`Removed ${t.name}`); // its widgets are gone too: nothing to put back
+      else showToast(`Removed ${t.name}`, () => {
         void run(api.addLink({ name: t.name, url: t.url, category: t.category, pinned: t.pinned, description: t.description, icon: t.icon_choice }).then(reload));
       });
     } else showToast(`${t.name} is back to what Rackward found`);
@@ -1235,6 +1271,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
   const finishEdit = async () => {
     await flushAll();
+    dropEmpty(drawer);
     setDrawer(null);
     setGroupOpen(null);
     setNewGroup(null);
@@ -1272,7 +1309,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       search.current?.blur();
     }
     if (e.key === "Enter" && q && !edit) {
-      const first = pinned[0]?.url ?? groups.find((g) => g.tiles.length)?.tiles[0]?.url ?? groups.find((g) => g.bookmarks.length)?.bookmarks[0]?.url;
+      const first = pinned.find((t) => t.url)?.url ?? groups.flatMap((g) => g.tiles).find((t) => t.url)?.url ?? groups.find((g) => g.bookmarks.length)?.bookmarks[0]?.url;
       if (first) {
         if (target === "_self") window.location.assign(first);
         else window.open(first, "_blank", "noopener,noreferrer");
@@ -1332,8 +1369,8 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
     const wrap = !edit ? {} : !hasT && (count > 0 || kids) ? dndList("tile", `g:${g.name}`) : !hasB ? dndList("bookmark", `b:${g.name}`) : {};
     const addTile =
       edit && by === "category" ? (
-        <button type="button" className="tile tile-add" onClick={() => openDrawer({ kind: "link-new", group: g.name })} title={`Add a link to ${g.name}`}>
-          <Icon name="plus" size={18} /> <span>Add a link</span>
+        <button type="button" className="tile tile-add" onClick={() => openDrawer({ kind: "card-new", group: g.name })} title={`Add a link or a card to ${g.name}`}>
+          <Icon name="plus" size={18} /> <span>Add a card</span>
         </button>
       ) : undefined;
     return (
@@ -1437,7 +1474,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const pageStatus = <SaveStatus state={saveState} error={saveErr} />;
 
   const s = data?.summary;
+  const apps = shown.filter((t) => t.kind !== "card").length;
+  const attention = (look.problems && data?.attention) || [];
   return (
+    <AttentionContext.Provider value={data?.attention ?? []}>
     <div className="page">
       <PageBar stream={stream} current="home" />
       <main className={`page-body home ${look.full_width ? "home-full" : ""} ${look.card_blur ? `home-blur-${look.card_blur}` : ""} ${bg ? "home-has-bg" : ""}
@@ -1448,9 +1488,18 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
           sub={
             s && (
               <>
-                {shown.length} {shown.length === 1 ? "app" : "apps"}
+                {apps} {apps === 1 ? "app" : "apps"}
                 {s.up > 0 && <> · <span className="good">{s.up} up</span></>}
                 {s.down > 0 && <> · <span className="bad">{s.down} down</span></>}
+                {attention.length > 0 && (
+                  <>
+                    {" · "}
+                    <button type="button" className={`linklike ${attention.some((p) => p.level === "problem") ? "bad" : "warn-text"}`}
+                      aria-expanded={attnOpen} onClick={() => setAttnOpen(!attnOpen)}>
+                      {attention.length} {attention.length === 1 ? "needs" : "need"} attention
+                    </button>
+                  </>
+                )}
                 {outdated > 0 && (
                   <>
                     {" · "}
@@ -1506,8 +1555,14 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <Menu title="Add to Home" align="right" label={<><Icon name="plus" size={15} /> Add</>}>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "link-new" })}>
                 <Icon name="external" /> A link
-                <small>A card for anything Rackward doesn't find</small>
+                <small>A card for an app or website Rackward doesn't find</small>
               </button>
+              {data?.widgets && (
+                <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "card-new" })}>
+                  <Icon name="weather" /> A card
+                  <small>Weather, calendar, clock, note, what needs attention…</small>
+                </button>
+              )}
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "bookmark-new" })}>
                 <Icon name="book" /> A bookmark
                 <small>A small link in a bookmark group</small>
@@ -1576,6 +1631,22 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               Dismiss
             </button>
           </p>
+        )}
+
+        {attnOpen && attention.length > 0 && (
+          <section className="card home-attention" aria-label="What needs attention">
+            <header>
+              <h3>Needs attention</h3>
+              <span className="muted small">From what your sources and media apps report, with or without alerts set up.</span>
+              <button type="button" className="icon-btn ghost" onClick={() => setAttnOpen(false)} aria-label="Close">
+                <Icon name="close" size={15} />
+              </button>
+            </header>
+            <AttentionList items={attention} />
+            <p className="muted small">
+              To get a message when something like this starts, set up <a href={href({ page: "alerts" })}>alerts</a>.
+            </p>
+          </section>
         )}
 
         {data && (
@@ -1667,6 +1738,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
       {edit && drawer?.kind === "card" && drawerTile && (
         <CardDrawer key={drawerTile.key} t={drawerTile} groups={groupNames} byDevice={by === "device"} defs={defs} configs={configs} status={pageStatus}
+          setup={drawer.setup}
           onPatch={(p, delay) => patchTile(drawerTile.key, p, delay)} onReset={() => resetTile(drawerTile)}
           onPreview={(id, v) => setPreview(`${drawerTile.key}:${id}`, v)} onChanged={changed} onClose={closeDrawer} />
       )}
@@ -1677,9 +1749,27 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       )}
       {edit && drawer?.kind === "link-new" && (
         <AddLinkDrawer groups={groupNames} group={drawer.group} onClose={closeDrawer} onCreated={() => reload()}
+          groupOf={(key) => tileMap.get(key)?.category}
+          onMove={(key, category) => {
+            const t = tileMap.get(key);
+            if (!t) return;
+            const back = { category: t.category, hidden: t.hidden };
+            openDrawer({ kind: "card", key });
+            patchTile(key, { category, hidden: false });
+            showToast(`Moved ${t.name} to ${category}`, () => patchTile(key, back));
+          }}
           onAdded={(key) => {
             reload();
             setDrawer({ kind: "card", key });
+          }} />
+      )}
+      {edit && drawer?.kind === "card-new" && (
+        <AddCardDrawer groups={groupNames} group={drawer.group} own={tiles.find((t) => t.kind === "card")?.category} defs={defs} onDefs={setDefs}
+          onLink={(group) => setDrawer({ kind: "link-new", group })} onClose={closeDrawer}
+          onMade={(key, setup) => {
+            changed();
+            setDrawer({ kind: "card", key, setup, made: !!setup });
+            window.setTimeout(() => document.querySelector(`[data-dnd-kind="tile"][data-dnd-id="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 700);
           }} />
       )}
       {edit && drawer?.kind === "look" && data && (
@@ -1738,5 +1828,6 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         </div>
       )}
     </div>
+    </AttentionContext.Provider>
   );
 }

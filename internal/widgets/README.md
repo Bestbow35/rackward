@@ -67,8 +67,7 @@ Home's widgets (M32–M35, decisions 0065–0069): a few live numbers from an ap
   - *Feed*: RSS and Atom with `encoding/xml`; links checked by `safeLink`; `Def.MinInterval` keeps it to every 10
     minutes (the calendar 5).
   - List items carry `Date`, `Link` (http(s) only), `Tone` and `Done`.
-- **Info strip** (M36, decision 0072): `Def.Info` marks a kind that can sit in Home's info strip, `Def.InfoOnly` one
-  that sits nowhere else. Their widgets are stored on the card key `info`. *resources* (`w_resources.go`,
+- **Info strip** (M36, decision 0072): `Def.Info` marks a kind that can sit in Home's info strip, as well as on a card. Their widgets are stored on the card key `info`. *resources* (`w_resources.go`,
   `sysstats.go`) reads the Rackward host's `/proc` and `statfs` (CPU over two samples, load, memory, up to four disks,
   uptime, temperature, network rx/tx); it is local and makes no request (`sysStats`, a var the tests answer).
   *openmeteo*, *openweathermap* and *weatherapi* (`w_weather.go`) are internet widgets read at most every 5 minutes.
@@ -91,3 +90,6 @@ Home's widgets (M32–M35, decisions 0065–0069): a few live numbers from an ap
 - Game servers: only A2S (Source and most dedicated game servers) and Minecraft Java; answers split across UDP packets aren't read.
 - Cameras: basic authentication only.
 - Feeds show no images (they would widen the page's `img-src`).
+- **Rackward's own** (decision 0101, `w_own.go`, `Def.Own`): clock, note, needs attention (Home's answer carries the list) and network
+  overview (`Conf.Store`). They send no request and aren't in Homepage's list. `Manager.Places` finds a place by name for the weather
+  (Open-Meteo, only while internet widgets are on).

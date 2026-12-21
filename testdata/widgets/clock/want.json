@@ -1,0 +1,30 @@
+[
+  {
+    "key": "clock",
+    "label": "Clock",
+    "format": "clock",
+    "value": {
+      "zone": "",
+      "hours": "auto",
+      "seconds": false
+    }
+  },
+  {
+    "key": "clock2",
+    "label": "Clock 2",
+    "format": "clock",
+    "value": {
+      "zone": "Europe/Berlin",
+      "hours": "auto",
+      "seconds": false,
+      "label": "Berlin"
+    }
+  },
+  {
+    "key": "clock3",
+    "label": "Clock 3",
+    "format": "clock",
+    "value": null,
+    "absent": true
+  }
+]

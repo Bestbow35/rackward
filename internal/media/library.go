@@ -31,9 +31,9 @@ const (
 func hasLibrary(kind string) bool { return IsManager(kind) || IsPlayer(kind) }
 
 // managerKinds find titles, have them downloaded and put them in their folder.
-var managerKinds = []string{"sonarr", "radarr", "lidarr"}
+var managerKinds = []string{"sonarr", "radarr", "lidarr", "chaptarr"}
 
-// IsManager: the kind is Sonarr, Radarr or Lidarr.
+// IsManager: the kind is Sonarr, Radarr, Lidarr or Chaptarr.
 func IsManager(kind string) bool { return slices.Contains(managerKinds, kind) }
 
 // libraries reads the whole library of each app in f.Library that answered.
@@ -58,6 +58,8 @@ func (f *Fetcher) libraries(ctx context.Context, snap *Snapshot, w *raw) {
 				err = f.getWith(ctx, s.slow, s, w, "library/series.json", "/api/v3/series")
 			case "lidarr":
 				err = f.getWith(ctx, s.slow, s, w, "library/artist.json", "/api/v1/artist")
+			case "chaptarr":
+				err = f.getWith(ctx, s.slow, s, w, "library/author.json", "/api/v1/author")
 			case "plex":
 				err = f.plexLibrary(ctx, s, w, sections)
 			case "emby", "jellyfin":
@@ -138,6 +140,8 @@ func (s *Snapshot) parseLibrary(st *AppState, f map[string][]byte) {
 		err = decode(f, "library/series.json", &sonarrLibrary{}, func(v *sonarrLibrary) { lib.Items, read = series(*v), true })
 	case "lidarr":
 		err = decode(f, "library/artist.json", &lidarrLibrary{}, func(v *lidarrLibrary) { lib.Items, read = artists(*v), true })
+	case "chaptarr":
+		err = decode(f, "library/author.json", &chaptarrLibrary{}, func(v *chaptarrLibrary) { lib.Items, read = authors(*v), true })
 	case "plex":
 		lib.Sections = s.p.sections[st.Name]
 		lib.Items, read, err = plexItems(f, lib.Sections)
@@ -217,6 +221,20 @@ func artists(v lidarrLibrary) []store.MediaItem {
 		}
 		if folder := relTo(x.Path, it.Root); folder != "" {
 			it.Paths = []string{folder}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// authors: an author's books count as a series' episodes do.
+func authors(v chaptarrLibrary) []store.MediaItem {
+	out := make([]store.MediaItem, 0, len(v))
+	for _, x := range v {
+		it := store.MediaItem{Type: "author", Title: x.AuthorName, Root: strings.TrimSuffix(x.RootFolderPath, "/"), Size: x.Statistics.SizeOnDisk,
+			Monitor: x.Monitored, Files: x.Statistics.AvailableBookCount, Episodes: x.Statistics.BookCount, Released: x.Statistics.BookCount > 0}
+		if x.ForeignAuthorID != "" {
+			it.IDs = []string{"author:" + x.ForeignAuthorID}
 		}
 		out = append(out, it)
 	}

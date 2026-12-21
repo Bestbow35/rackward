@@ -48,6 +48,7 @@ type MediaAppFolders struct {
 	Movies    []string `json:"movies"`
 	Shows     []string `json:"tv"`
 	Music     []string `json:"music"`
+	Books     []string `json:"books"`
 }
 
 // MediaFoldersDTO is GET /api/media/folders.
@@ -80,7 +81,7 @@ func (s *server) mediaFolders(w http.ResponseWriter, r *http.Request) {
 func mediaAppFolders(apps []store.MediaApp) []MediaAppFolders {
 	out := []MediaAppFolders{}
 	for _, a := range apps {
-		one := MediaAppFolders{App: a.Name, Kind: a.Kind, DeviceID: a.DeviceID, Downloads: []string{}, Movies: []string{}, Shows: []string{}, Music: []string{}}
+		one := MediaAppFolders{App: a.Name, Kind: a.Kind, DeviceID: a.DeviceID, Downloads: []string{}, Movies: []string{}, Shows: []string{}, Music: []string{}, Books: []string{}}
 		if f := a.Folders; f != nil {
 			one.Downloads, one.Music = nonNil(f.SavePaths), nonNil(f.Music)
 			switch a.Kind {
@@ -90,6 +91,8 @@ func mediaAppFolders(apps []store.MediaApp) []MediaAppFolders {
 				one.Shows = nonNil(f.Roots)
 			case "lidarr":
 				one.Music = nonNil(f.Roots)
+			case "chaptarr":
+				one.Books = nonNil(f.Roots)
 			}
 			for _, sec := range f.Sections {
 				switch sec.Type {
@@ -97,6 +100,8 @@ func mediaAppFolders(apps []store.MediaApp) []MediaAppFolders {
 					one.Movies = append(one.Movies, sec.Roots...)
 				case "show":
 					one.Shows = append(one.Shows, sec.Roots...)
+				case "book":
+					one.Books = append(one.Books, sec.Roots...)
 				}
 			}
 		}

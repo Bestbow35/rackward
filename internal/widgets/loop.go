@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -251,6 +252,8 @@ func sameAny(a, b any) bool {
 			}
 		}
 		return true
+	case Weather:
+		return reflect.DeepEqual(a, b) // it holds a list: == would panic
 	}
 	return a == b
 }

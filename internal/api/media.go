@@ -43,7 +43,7 @@ type MediaAppDTO struct {
 	Scan *store.MediaScan `json:"scan,omitempty"`
 	// Music: a media server with a music library (decision 0098).
 	Music bool `json:"music,omitempty"`
-	// NoRoot: Radarr, Sonarr or Lidarr answers and has no library folder yet.
+	// NoRoot: Radarr, Sonarr, Lidarr or Chaptarr answers and has no library folder yet.
 	NoRoot bool `json:"no_root,omitempty"`
 }
 
@@ -105,7 +105,7 @@ type MediaDTO struct {
 
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
 	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "bazarr": "subtitles", "fileflows": "process",
-	"lidarr": "manage", "navidrome": "library",
+	"lidarr": "manage", "navidrome": "library", "chaptarr": "manage", "audiobookshelf": "library",
 	"plex": "library", "emby": "library", "jellyfin": "library"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).
