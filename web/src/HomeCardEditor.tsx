@@ -99,8 +99,10 @@ function LabelSuggestions({ t, defs, onPatch, onChanged }: {
   );
 }
 
-export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, onPatch, onReset, onPreview, onChanged, onClose }: {
+export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, layout, onPatch, onReset, onPreview, onChanged, onClose }: {
   t: HomeTile;
+  /** The layout being edited, when Home has more than one (decision 0109). */
+  layout?: string;
   /** Every group a card can go in (by kind). */
   groups: string[];
   byDevice: boolean;
@@ -182,6 +184,12 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
           )}
         </>
       }>
+      {layout && (
+        <p className="muted small hl-note">
+          <Icon name="layout" size={13} /> Its group, width, place, favourite and hidden are the {layout} layout's. Its name, icon, colour,
+          description, lines and widgets are the same on every layout{link ? ", and removing it removes it from all of them" : ""}.
+        </p>
+      )}
       {bare && widgets}
       <section className="hd-sec">
         <label className="hd-field-col">

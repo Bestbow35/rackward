@@ -578,6 +578,10 @@ func readImport(w http.ResponseWriter, r *http.Request) (importBody, bool) {
 // homeExisting is what Home holds now, for the import.
 func (s *server) homeExisting(ctx context.Context, hd HomeData) (homeimport.Existing, error) {
 	ex := homeimport.Existing{}
+	var err error
+	if ex.Layout, err = s.layoutName(ctx); err != nil {
+		return ex, err
+	}
 	in, _, err := s.homeInput(ctx, hd)
 	if err != nil {
 		return ex, err

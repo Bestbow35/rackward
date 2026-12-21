@@ -110,6 +110,14 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `RestoreHomeVersion` saves Home as it is first (cause restore), then replaces each table's rows in one transaction,
   IDs included: a widget's key is sealed with its ID, so it opens again. Columns are copied by name: a version from
   before a migration restores, a column it lacks takes its default. The background isn't part of a version.
+- Home's layouts (`homelayouts.go`, migration `00055`, decision 0109): the main layout is `home_tile`, `home_group` and
+  `home_look`, unchanged; `home_layout` (slug fixed when made, name, position, `new_cards` show/hide, `look` JSON),
+  `home_layout_group` and `home_layout_tile` (category, position, span, hidden, pinned) hold the others, and a
+  version holds them too (cause `layout`: before one is removed). **The layout rides in the context**
+  (`WithHomeLayout`, `HomeLayoutOf`): `HomeTiles` (main rows with the layout's fields laid over them), `SetHomeTile`
+  (shared fields to the main row, the rest to the layout's), `AddHomeLink`, `DeleteHomeTile` (a link leaves every
+  layout), `SetHomeOrder`, the group functions and the `home_look` UI setting follow it. `HomeNewCardsHidden` tells
+  `home.Build` to hide a card the layout has no row for. `AddHomeLayout` copies the layout in the context.
   `CurrentHomeSnapshot` / `HomeVersionSnapshot` are for comparing (`internal/homeversion`), never sent out.
 - Routes (M11, migration `00019`, decision 0025): `route` (source, proxy, name, host, path, backend, tls, enabled,
   device_id of the proxy) rewritten whole by `SaveCycle` from `State.Routes`, read back by `LoadState`. Certificates are

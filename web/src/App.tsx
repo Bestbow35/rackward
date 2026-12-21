@@ -328,7 +328,7 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   if (route.page === "start") page = <GettingStarted demo={!!session.demo} onLoggedOut={check} />;
   else if (route.page === "account") page = <AccountPage session={session} onChanged={onSession} />;
   else if (route.page === "settings") page = <SettingsPage session={session} onLoggedOut={check} />;
-  else if (route.page === "home") page = <HomePage onLoggedOut={check} />;
+  else if (route.page === "home") page = <HomePage onLoggedOut={check} layout={route.layout} />;
   else if (route.page === "domains") page = <DomainsPage onLoggedOut={check} />;
   else if (route.page === "device") page = <DevicePage id={route.id} port={route.port} onLoggedOut={check} />;
   else if (route.page === "models") page = <ModelsPage onLoggedOut={check} />;

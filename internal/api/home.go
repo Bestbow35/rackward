@@ -29,6 +29,7 @@ type HomeData interface {
 	AddHomeLink(ctx context.Context, t store.HomeTile) (string, error)
 	DeleteHomeTile(ctx context.Context, key string) error
 	SetHomeOrder(ctx context.Context, keys []string) error
+	HomeNewCardsHidden(ctx context.Context) (bool, error) // decision 0109
 	UISetting(ctx context.Context, key string) (string, error)
 	SetUISetting(ctx context.Context, key, value string) error
 	// M32: groups and uploaded icons.
@@ -84,6 +85,10 @@ type HomeDTO struct {
 	// ArrangeOffer: offer "Arrange Home for me", once, after a new install's
 	// first scan found something (decision 0106).
 	ArrangeOffer bool `json:"arrange_offer,omitempty"`
+	// Layouts are Home's layouts, the main one first; Layout is the one
+	// shown (decision 0109).
+	Layouts []HomeLayoutDTO `json:"layouts"`
+	Layout  string          `json:"layout"`
 	// M36: the page's layout and appearance, its background image's address
 	// ("" = none), the info strip and the bookmarks.
 	Look       home.Look         `json:"look"`
@@ -189,6 +194,9 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	out.Attention = s.homeLive(ctx, tiles, out.Tiles, st)
 	if off, _ := hd.UISetting(ctx, settingArrangeOffered); off != "1" {
 		out.ArrangeOffer = slices.ContainsFunc(out.Tiles, func(t HomeTileDTO) bool { return t.Kind == "service" || t.Kind == "source" })
+	}
+	if err := s.homeLayouts(ctx, &out); err != nil {
+		s.log.Error("api: start page layouts", "err", err)
 	}
 	if err := s.homeLayout(ctx, hd, &out, s.renderedWidgets(ctx)); err != nil {
 		s.log.Error("api: start page layout", "err", err)
@@ -321,6 +329,9 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 	for _, t := range tiles {
 		in.Choices = append(in.Choices, home.Choice{Key: t.Key, Name: t.Name, Category: t.Category, URL: t.URL,
 			Hidden: t.Hidden, Pinned: t.Pinned, Position: t.Position, Manual: t.Manual})
+	}
+	if in.NewHidden, err = hd.HomeNewCardsHidden(ctx); err != nil {
+		return in, st, err
 	}
 	return in, st, nil
 }

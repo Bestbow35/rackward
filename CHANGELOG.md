@@ -40,6 +40,11 @@ source carries; set it to the new number with the release's section.
 - **Six built-in wallpapers** for Home (aurora, dusk, slate, meadow, ember, tide), each with a light and a dark look
   that suit frosted cards. Pick one in *Page settings → Background*, or write `background: dusk` in Home as YAML. An
   uploaded image works as before, and stays when you try a wallpaper.
+- **Layouts per screen**: save named layouts beside the main one (a wall tablet, a phone), each with its own page
+  settings, groups, card places, widths and hidden cards; names, icons, widgets and keys stay shared. Each browser
+  remembers which one it shows, and `#/home?layout=wall-tablet` opens one by address. Make them in *Edit → More →
+  Layouts*; each says whether cards found later show or stay hidden there. Home as YAML edits one layout at a time.
+- Arrange Home gives a full-width group with a wide card 4 columns, so no row is left with a gap.
 
 ## v1.15.0 — 2026-12-21
 

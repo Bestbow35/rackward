@@ -1,4 +1,7 @@
 # internal/homeyaml — Home as one YAML document (decision 0082)
+A document is one layout's (decision 0109): a layout other than the main one starts with `layout: <name>`, Check refuses
+it for another layout, its `page`, groups and each card's group, order, `span`, `hidden` and `pinned` are that
+layout's, and a link it leaves out is hidden there (a warning says so) instead of removed.
 All of Home in one file, for people who'd rather type than drag: `page` (the `home.Look`; its `background` names a
 built-in wallpaper, never image data: decision 0108), `groups` in page order
 (each with `width`, `layout`, `columns`, `icon`, `tab`, `hide_header`, `folded`, its `cards` with their `widgets` and

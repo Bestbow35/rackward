@@ -28,6 +28,9 @@ const MaxSize = 1 << 20
 
 // Doc is the whole document. A section left out (nil) is left as it is.
 type Doc struct {
+	// Layout names the layout the document is for ("" = the main one,
+	// decision 0109); Check refuses it for another.
+	Layout string   `yaml:"layout,omitempty"`
 	Page   *Page    `yaml:"page,omitempty"`
 	Groups *[]Group `yaml:"groups,omitempty"`
 	Info   *[]Info  `yaml:"info,omitempty"`
@@ -365,8 +368,8 @@ func Read(data []byte) (*Doc, error) {
 		return nil, Problem{top.Line, "expected the sections page:, groups: and info:"}
 	}
 	for i := 0; i+1 < len(top.Content); i += 2 {
-		if k := top.Content[i]; !slices.Contains([]string{"page", "groups", "info"}, k.Value) {
-			return nil, Problem{k.Line, fmt.Sprintf("%q isn't a section (the sections are page, groups and info)", k.Value)}
+		if k := top.Content[i]; !slices.Contains([]string{"layout", "page", "groups", "info"}, k.Value) {
+			return nil, Problem{k.Line, fmt.Sprintf("%q isn't a section (the sections are layout, page, groups and info)", k.Value)}
 		}
 	}
 	if err := top.Decode(&d); err != nil {

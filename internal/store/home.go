@@ -258,8 +258,17 @@ func (t *HomeTile) clean() error {
 	return nil
 }
 
-// HomeTiles returns every stored tile choice and link, links in the order added.
+// HomeTiles returns every stored tile choice and link, links in the order
+// added, as the layout ctx is on has them (decision 0109).
 func (s *Store) HomeTiles(ctx context.Context) ([]HomeTile, error) {
+	out, err := s.mainTiles(ctx)
+	if id := HomeLayoutOf(ctx); id > 0 && err == nil {
+		return s.layoutTiles(ctx, id, out)
+	}
+	return out, err
+}
+
+func (s *Store) mainTiles(ctx context.Context) ([]HomeTile, error) {
 	var out []HomeTile
 	err := s.each(ctx, "home tiles", `SELECT key, name, category, url, hidden, pinned, position, manual, description, icon,
 		span, color, color_style, `+showCols+` FROM home_tile ORDER BY created_at, key`, func(rows *sql.Rows) error {
@@ -284,10 +293,14 @@ func (s *Store) HomeTiles(ctx context.Context) ([]HomeTile, error) {
 }
 
 // SetHomeTile stores the user's choices for a discovered tile (Manual false)
-// or edits a link (Manual true, the link must exist). Position is kept.
+// or edits a link (Manual true, the link must exist). Position is kept. In a
+// layout, its group, width, hidden and pinned go to the layout (decision 0109).
 func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
 	if err := t.clean(); err != nil {
 		return err
+	}
+	if id := HomeLayoutOf(ctx); id > 0 {
+		return s.setLayoutTile(ctx, id, t)
 	}
 	var hidden any
 	if t.Hidden != nil {
@@ -325,7 +338,8 @@ func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
 	return nil
 }
 
-// AddHomeLink adds a link by hand and returns its key ("link:<n>").
+// AddHomeLink adds a link by hand and returns its key ("link:<n>"). It's new
+// in every layout; the one ctx is on places it last, where it was added.
 func (s *Store) AddHomeLink(ctx context.Context, t HomeTile) (string, error) {
 	t.Manual = true
 	t.Key = "link:new"
@@ -348,6 +362,14 @@ func (s *Store) AddHomeLink(ctx context.Context, t HomeTile) (string, error) {
 			description, icon, span, color, color_style, `+showCols+`) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			append([]any{key, t.Name, t.Category, t.URL, b2i(t.Pinned), pos, t.Description, t.Icon, t.Span, t.Color,
 				t.ColorStyle}, t.Show.args()...)...)
+		if id := HomeLayoutOf(ctx); id > 0 && err == nil {
+			if err := tx.QueryRowContext(ctx, `SELECT COALESCE(max(position), 0) + 1 FROM home_layout_tile
+				WHERE layout_id = ?`, id).Scan(&pos); err != nil {
+				return err
+			}
+			err = putLayoutTile(ctx, tx, id, HomeTile{Key: key, Category: t.Category, Position: pos, Span: t.Span,
+				Pinned: t.Pinned})
+		}
 		return err
 	})
 	if err != nil {
@@ -356,17 +378,39 @@ func (s *Store) AddHomeLink(ctx context.Context, t HomeTile) (string, error) {
 	return key, nil
 }
 
-// DeleteHomeTile removes a link, or resets a discovered tile to its defaults.
+// DeleteHomeTile removes a link (from every layout), or resets a discovered
+// tile to its defaults: in a layout, its shared fields and its place there.
 // ErrNotFound if there was nothing stored for the key.
 func (s *Store) DeleteHomeTile(ctx context.Context, key string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM home_tile WHERE key = ?`, key)
-	if err != nil {
-		return fmt.Errorf("store: delete tile: %w", err)
+	id := HomeLayoutOf(ctx)
+	if id > 0 && !strings.HasPrefix(key, "link:") {
+		return s.inTx(ctx, func(tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, `UPDATE home_tile SET name = '', description = '', icon = '', color = '',
+				color_style = '', show_address = NULL, show_device = NULL, show_guest = NULL, show_description = NULL
+				WHERE key = ?`, key); err != nil {
+				return fmt.Errorf("store: reset tile: %w", err)
+			}
+			if err := putLayoutTile(ctx, tx, id, HomeTile{Key: key}); err != nil {
+				return fmt.Errorf("store: reset tile: %w", err)
+			}
+			return nil
+		})
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM home_tile WHERE key = ?`, key)
+		if err != nil {
+			return fmt.Errorf("store: delete tile: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		if strings.HasPrefix(key, "link:") {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM home_layout_tile WHERE tile_key = ?`, key); err != nil {
+				return fmt.Errorf("store: delete tile: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // SetHomeOrder gives the keys positions 1..n (the UI sends every tile in its
@@ -375,10 +419,21 @@ func (s *Store) SetHomeOrder(ctx context.Context, keys []string) error {
 	if len(keys) > 2000 {
 		return fmt.Errorf("%w: too many tiles", ErrInvalid)
 	}
+	id := HomeLayoutOf(ctx)
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		for i, k := range keys {
 			if k == "" || len(k) > 200 {
 				return fmt.Errorf("%w: a tile needs a key", ErrInvalid)
+			}
+			if id > 0 {
+				if err := ensureLayoutTile(ctx, tx, id, k); err != nil {
+					return fmt.Errorf("store: order tiles: %w", err)
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE home_layout_tile SET position = ? WHERE layout_id = ?
+					AND tile_key = ?`, i+1, id, k); err != nil {
+					return fmt.Errorf("store: order tiles: %w", err)
+				}
+				continue
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO home_tile (key, position) VALUES (?, ?)
 				ON CONFLICT (key) DO UPDATE SET position = excluded.position`, k, i+1); err != nil {
@@ -389,10 +444,15 @@ func (s *Store) SetHomeOrder(ctx context.Context, keys []string) error {
 	})
 }
 
-// UISetting returns a UI setting, "" if unset.
+// UISetting returns a UI setting, "" if unset. Home's page settings
+// (home_look) are the layout ctx is on's (decision 0109).
 func (s *Store) UISetting(ctx context.Context, key string) (string, error) {
 	var v string
-	err := s.db.QueryRowContext(ctx, `SELECT value FROM ui_setting WHERE key = ?`, key).Scan(&v)
+	q, arg := `SELECT value FROM ui_setting WHERE key = ?`, any(key)
+	if id := HomeLayoutOf(ctx); id > 0 && key == homeLookKey {
+		q, arg = `SELECT look FROM home_layout WHERE id = ?`, id
+	}
+	err := s.db.QueryRowContext(ctx, q, arg).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -402,9 +462,20 @@ func (s *Store) UISetting(ctx context.Context, key string) (string, error) {
 	return v, nil
 }
 
-// SetUISetting stores a UI setting; "" removes it.
+// SetUISetting stores a UI setting; "" removes it. Home's page settings
+// (home_look) go to the layout ctx is on (decision 0109).
 func (s *Store) SetUISetting(ctx context.Context, key, value string) error {
 	var err error
+	if id := HomeLayoutOf(ctx); id > 0 && key == homeLookKey {
+		res, err := s.db.ExecContext(ctx, `UPDATE home_layout SET look = ? WHERE id = ?`, value, id)
+		if err != nil {
+			return fmt.Errorf("store: set ui setting: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	}
 	if value == "" {
 		_, err = s.db.ExecContext(ctx, `DELETE FROM ui_setting WHERE key = ?`, key)
 	} else {

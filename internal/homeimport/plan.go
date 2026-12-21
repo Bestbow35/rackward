@@ -68,6 +68,10 @@ type Existing struct {
 	LookSet bool
 	// Internet: widgets that call internet services are allowed.
 	Internet bool
+	// Layout is the layout this is, "" for the main one (decision 0109): Home
+	// as YAML's document for it names it, and a link it leaves out is hidden
+	// there, not removed.
+	Layout string
 }
 
 // Plan is what an import would do.

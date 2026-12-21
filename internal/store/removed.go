@@ -24,6 +24,7 @@ func dropDevices(ctx context.Context, tx *sql.Tx, keep map[string]bool) error {
 		for _, q := range []string{
 			`UPDATE service SET device_id = NULL WHERE device_id = ? AND source = 'manual'`,
 			`DELETE FROM home_tile WHERE key IN (SELECT 'service:' || id FROM service WHERE device_id = ?)`,
+			`DELETE FROM home_layout_tile WHERE tile_key IN (SELECT 'service:' || id FROM service WHERE device_id = ?)`,
 			`DELETE FROM web_ident WHERE key IN (SELECT 'service:' || id FROM service WHERE device_id = ?)`,
 			// The service keeps its row until the device's cascade takes it.
 			`DELETE FROM "check" WHERE id IN (SELECT check_id FROM service WHERE device_id = ?)`,

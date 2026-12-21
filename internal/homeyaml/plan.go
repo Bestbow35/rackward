@@ -92,6 +92,15 @@ func Check(d *Doc, ex homeimport.Existing, t Target) *Plan {
 	for i := range ex.Tiles {
 		pl.tiles[ex.Tiles[i].Key] = &ex.Tiles[i]
 	}
+	switch {
+	case d.Layout == ex.Layout:
+	case ex.Layout == "":
+		pl.bad(0, "this document is for the %s layout: open that layout on Home to apply it", d.Layout)
+	case d.Layout == "":
+		pl.bad(0, "this document has no layout: line, so it's the main layout's; this is the %s layout", ex.Layout)
+	default:
+		pl.bad(0, "this document is for the %s layout, not %s", d.Layout, ex.Layout)
+	}
 	if d.Page != nil {
 		pl.page(d.Page.Look)
 	}
@@ -409,6 +418,16 @@ func (pl *planner) cards(all []entry) {
 		t := &pl.ex.Tiles[i]
 		if userMade(t) && !has(seen, t.Key) {
 			key, what := t.Key, map[bool]string{true: "Link ", false: "Card "}[t.Kind == "link"]+t.Name
+			if pl.ex.Layout != "" { // another layout: hidden there, still on the others (decision 0109)
+				if t.Hidden || t.Stored == nil {
+					continue
+				}
+				nt, h := *t.Stored, true
+				nt.Manual, nt.Hidden = true, &h
+				pl.warn(0, "%s is left out, so it's hidden in this layout; it stays on the others (the main layout's document removes it)", what)
+				pl.do(what+": hidden in this layout (left out)", func(ctx context.Context, tg Target) error { return tg.SetHomeTile(ctx, nt) })
+				continue
+			}
 			changed = true
 			pl.do(what+": removed (left out)", func(ctx context.Context, tg Target) error { return tg.RemoveLink(ctx, key) })
 		}

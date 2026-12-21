@@ -13,6 +13,7 @@ const causes: Record<HomeVersion["cause"], string> = {
   preset: "Before a layout preset",
   arrange: "Before Arrange Home",
   restore: "Before a restore",
+  layout: "Before removing a layout",
 };
 
 export function VersionsDrawer({ onRestored, onClose }: { onRestored: (v: HomeVersion) => void; onClose: () => void }) {
@@ -48,7 +49,7 @@ export function VersionsDrawer({ onRestored, onClose }: { onRestored: (v: HomeVe
   };
 
   return (
-    <Drawer title="Versions" sub="Home is saved before YAML, imports, presets and Arrange Home. The last 20 are kept." onClose={onClose}
+    <Drawer title="Versions" sub="Home is saved before YAML, imports, presets, Arrange Home and removing a layout. The last 20 are kept." onClose={onClose}
       footer={
         <button type="button" className="primary" onClick={onClose}>
           Done

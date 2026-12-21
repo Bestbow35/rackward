@@ -178,6 +178,9 @@ func build(d Deps) (http.Handler, []string) {
 	handle("POST /api/account/reset", s.auth.handleReset)
 
 	api := func(pattern string, h http.HandlerFunc) {
+		if strings.Contains(pattern, " /api/home") { // decision 0109: ?layout=
+			h = s.inLayout(h)
+		}
 		handle(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if s.data == nil {
 				writeError(w, http.StatusServiceUnavailable, "no inventory store")
@@ -299,6 +302,10 @@ func build(d Deps) (http.Handler, []string) {
 	api("POST /api/home/arrange", s.applyHomeArrange)
 	api("POST /api/home/arrange/offered", s.homeArrangeOffered)
 	api("POST /api/home/versions/{id}/restore", s.restoreHomeVersion)
+	api("POST /api/home/layouts", s.addHomeLayout) // decision 0109
+	api("PUT /api/home/layouts/{slug}", s.putHomeLayout)
+	api("DELETE /api/home/layouts/{slug}", s.deleteHomeLayout)
+	api("PUT /api/home/layouts-order", s.putHomeLayoutOrder)
 	api("GET /api/home/icons/search", s.searchIcons)
 	api("GET /api/home/icons/bundled/{app}", s.bundledIcon)
 	api("GET /api/home/icons/upload/{key}/{variant}", s.uploadedIcon)

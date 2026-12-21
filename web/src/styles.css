@@ -14668,3 +14668,98 @@ p.link-source { margin: 0 0 0.6rem; }
   color: var(--ink);
   font-weight: 600;
 }
+/* Home's layouts (decision 0109). */
+.hl-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.hl-pick select {
+  max-width: 12rem;
+}
+.hl-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hl-list > li {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hl-list > li.hl-current {
+  border-color: var(--line-strong);
+}
+.hl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hl-row input {
+  flex: 1;
+  min-width: 0;
+}
+.hl-move {
+  display: inline-flex;
+}
+.hl-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.hl-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hl-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hl-url code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.hl-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.hl-add label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hl-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0 0 10px;
+}
+.hl-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+@media (max-width: 600px) {
+  .hl-pick select {
+    max-width: 8rem;
+  }
+}

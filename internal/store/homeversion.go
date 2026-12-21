@@ -33,7 +33,7 @@ import (
 const HomeVersionsKept = 20
 
 // HomeVersionCauses are what saves a version.
-var HomeVersionCauses = []string{"yaml", "import", "preset", "arrange", "restore"}
+var HomeVersionCauses = []string{"yaml", "import", "preset", "arrange", "restore", "layout"}
 
 // homeTables are Home's own tables a version holds, each with the columns its
 // rows are ordered by (so the same Home gives the same version).
@@ -44,6 +44,11 @@ var homeTables = []struct{ name, order string }{
 	{"home_bookmark", "id"},
 	{"home_info", "id"},
 	{"home_icon", "tile_key, variant"},
+	// Decision 0109: the other layouts, before their rows (a restore
+	// empties home_layout first, which takes its rows with it).
+	{"home_layout", "id"},
+	{"home_layout_group", "layout_id, name"},
+	{"home_layout_tile", "layout_id, tile_key"},
 }
 
 // homeLookKey is the UI setting a version holds: the page settings

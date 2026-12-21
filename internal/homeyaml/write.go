@@ -223,7 +223,7 @@ func groupDoc(ex homeimport.Existing, p *place) Group {
 
 // Current is what Home holds now as a document.
 func Current(ex homeimport.Existing) *Doc {
-	d := &Doc{Page: &Page{Look: ex.Look}}
+	d := &Doc{Layout: ex.Layout, Page: &Page{Look: ex.Look}}
 	groups := []Group{}
 	for _, p := range arrange(ex) {
 		groups = append(groups, groupDoc(ex, p))
@@ -271,6 +271,17 @@ func Write(ex homeimport.Existing) ([]byte, error) {
 	}
 	comment(header)
 	buf.WriteString("\n")
+	if ex.Layout != "" {
+		comment("The layout this document is for (decision 0109). Its page settings, groups and each card's group, order,\n" +
+			"span, hidden and pinned are this layout's own; a card's name, icon, colour, description, url, show and widgets,\n" +
+			"bookmarks and info are the same on every layout. A link left out is hidden in this layout only.")
+		if err := part(struct {
+			Layout string `yaml:"layout"`
+		}{ex.Layout}); err != nil {
+			return nil, err
+		}
+		buf.WriteString("\n")
+	}
 	comment(pageHelp)
 	if err := part(struct {
 		Page *Page `yaml:"page"`

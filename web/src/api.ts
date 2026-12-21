@@ -1149,7 +1149,47 @@ export class HttpError extends Error {
   }
 }
 
+/** Where this browser keeps its choice of Home's layout (decision 0109). */
+export const HOME_LAYOUT_KEY = "rackward.home.layout";
+
+// The layout Home's requests go to ("" = the main one): this browser's choice, or one opened by URL in this tab.
+let homeLayout = (() => {
+  try {
+    return localStorage.getItem(HOME_LAYOUT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+})();
+
+/** Sends Home's requests to a layout from now on ("" or "main" = the main one); remember: also this browser's choice. */
+export function setHomeLayout(slug: string, remember = false) {
+  homeLayout = slug === "main" ? "" : slug;
+  if (!remember) return;
+  try {
+    if (homeLayout) localStorage.setItem(HOME_LAYOUT_KEY, homeLayout);
+    else localStorage.removeItem(HOME_LAYOUT_KEY);
+  } catch {
+    /* private mode: this tab only */
+  }
+}
+
+/** This browser's choice of Home's layout ("" = the main one). */
+export function chosenHomeLayout(): string {
+  try {
+    return localStorage.getItem(HOME_LAYOUT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** path with the layout Home's requests go to, for every /api/home route but the layouts' own (decision 0109). */
+export function inHomeLayout(path: string, layout = homeLayout): string {
+  if (!layout || !path.startsWith("/api/home") || path.startsWith("/api/home/layouts")) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}layout=${encodeURIComponent(layout)}`;
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  path = inHomeLayout(path);
   const init: RequestInit = { method, credentials: "same-origin", headers: {} };
   if (body !== undefined) {
     init.body = JSON.stringify(body);
@@ -1674,7 +1714,7 @@ export interface ArrangeProposal {
 export interface HomeVersion {
   id: number;
   at: string;
-  cause: "yaml" | "import" | "preset" | "arrange" | "restore";
+  cause: "yaml" | "import" | "preset" | "arrange" | "restore" | "layout";
   /** What restoring it would change, in words. */
   changes: string[];
 }
@@ -1838,7 +1878,17 @@ export interface ImportResult {
   keys_needed: string[];
 }
 
+/** One of Home's layouts (decision 0109); the main one is first, with slug "main" and no new_cards. */
+export interface HomeLayoutInfo {
+  slug: string;
+  name: string;
+  new_cards?: "show" | "hide";
+}
+
 export interface HomeData {
+  /** Home's layouts and the one shown (decision 0109). */
+  layouts: HomeLayoutInfo[];
+  layout: string;
   tiles: HomeTile[];
   categories: string[];
   groups: HomeGroup[];
@@ -3220,6 +3270,8 @@ export const api = {
       info: h.info ?? [],
       bookmarks: h.bookmarks ?? [],
       attention: h.attention ?? [],
+      layouts: h.layouts?.length ? h.layouts : [{ slug: "main", name: "Main" }],
+      layout: h.layout || "main",
       look: lookOf(h.look),
     })),
   homeBackdrop: () => call<Backdrop>("GET", "/api/home/backdrop").then((b) => ({ ...b, look: lookOf(b.look) })),
@@ -3270,6 +3322,11 @@ export const api = {
   homeVersions: () => call<HomeVersion[]>("GET", "/api/home/versions"),
   saveHomeVersion: (cause: "preset") => call<{ id: number; saved: boolean }>("POST", "/api/home/versions", { cause }),
   restoreHomeVersion: (id: number) => call<void>("POST", `/api/home/versions/${id}/restore`),
+  addHomeLayout: (name: string, from: string) => call<HomeLayoutInfo>("POST", "/api/home/layouts", { name, from }),
+  saveHomeLayout: (slug: string, l: { name: string; new_cards?: "show" | "hide" }) =>
+    call<void>("PUT", `/api/home/layouts/${encodeURIComponent(slug)}`, l),
+  removeHomeLayout: (slug: string) => call<void>("DELETE", `/api/home/layouts/${encodeURIComponent(slug)}`),
+  orderHomeLayouts: (slugs: string[]) => call<void>("PUT", "/api/home/layouts-order", { slugs }),
   seeGateway: () => call<GatewaySeen>("POST", "/api/setup/gateway"),
   checkArrange: (suggested: ArrangeSuggestion[]) => call<ArrangeProposal>("POST", "/api/home/arrange/check", { suggested }),
   applyArrange: (suggested: ArrangeSuggestion[], changes: string[]) =>

@@ -503,3 +503,48 @@ func TestPageBackground(t *testing.T) {
 		t.Errorf("written: %v\n%s", err, b)
 	}
 }
+
+// Decision 0109: a layout's document names its layout, is refused on another, and hides a link it leaves out
+// (the main layout's removes it).
+func TestLayoutDocument(t *testing.T) {
+	ex := existing()
+	ex.Layout = "Wall tablet"
+	b, err := Write(ex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "\nlayout: Wall tablet\n") {
+		t.Fatalf("no layout line:\n%s", b)
+	}
+	d, err := Read(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := Check(d, ex, &fake{}); len(p.Changes) != 0 || len(p.Problems) != 0 {
+		t.Errorf("its own document: changes %v, problems %v", p.Changes, p.Problems)
+	}
+	for _, other := range []string{"", "Phone"} {
+		o := existing()
+		o.Layout = other
+		if p := Check(d, o, &fake{}); len(p.Problems) != 1 || !strings.Contains(p.Problems[0].Text, "Wall tablet") {
+			t.Errorf("checked against %q: %v", other, p.Problems)
+		}
+	}
+	if p := Check(&Doc{}, ex, &fake{}); len(p.Problems) != 1 {
+		t.Errorf("a document without layout: on a layout: %v", p.Problems)
+	}
+
+	// The link left out: hidden here, not removed.
+	d = Current(ex)
+	for i := range *d.Groups {
+		g := &(*d.Groups)[i]
+		g.Cards = slices.DeleteFunc(g.Cards, func(c Card) bool { return c.Key == "link:1" })
+	}
+	p := Check(d, ex, &fake{})
+	f := &fake{}
+	r := Apply(context.Background(), p, f)
+	hid := slices.ContainsFunc(f.tiles, func(t store.HomeTile) bool { return t.Key == "link:1" && t.Hidden != nil && *t.Hidden })
+	if !hid || slices.Contains(f.calls, "unlink link:1") || len(r.Warnings) == 0 {
+		t.Errorf("a link left out of a layout's document: calls %v, warnings %v", f.calls, r.Warnings)
+	}
+}

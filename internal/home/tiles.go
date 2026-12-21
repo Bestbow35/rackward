@@ -61,6 +61,9 @@ type Input struct {
 	Sources  []Source
 	Reads    map[string]Read // by key: "service:<id>" | "source:<name>"
 	Choices  []Choice
+	// NewHidden hides a found card without a choice: a layout that keeps
+	// cards found after it was made hidden (decision 0109).
+	NewHidden bool
 }
 
 // Alt is another address of the same tile.
@@ -187,7 +190,9 @@ func Build(in Input) []Tile {
 		choices[c.Key] = c
 	}
 	for i := range tiles {
-		apply(&tiles[i], choices)
+		if !apply(&tiles[i], choices) && in.NewHidden {
+			tiles[i].Hidden = true
+		}
 	}
 	for _, c := range in.Choices {
 		if !c.Manual {
@@ -435,7 +440,7 @@ func foldForwards(ts []Tile) []Tile {
 
 // apply puts the user's choices on a tile: those stored under any key folded
 // into it, the tile's own key first.
-func apply(t *Tile, choices map[string]Choice) {
+func apply(t *Tile, choices map[string]Choice) bool {
 	t.Hidden = t.AutoHidden
 	keys := append([]string{t.Key}, t.Members...)
 	for _, k := range keys {
@@ -456,8 +461,9 @@ func apply(t *Tile, choices map[string]Choice) {
 		if k != t.Key {
 			t.Key = k // edits keep going to the row that holds them
 		}
-		return
+		return true
 	}
+	return false
 }
 
 // disambiguate adds the device to tiles whose names are the same

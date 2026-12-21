@@ -31,6 +31,7 @@ func Changes(from, to store.HomeSnapshot, names map[string]string) []string {
 	c.groups()
 	c.bookmarks()
 	c.info()
+	c.layouts()
 	if c.out == nil {
 		return []string{}
 	}
@@ -340,6 +341,57 @@ func (c *differ) groups() {
 		c.add("The groups' order")
 	}
 }
+
+// layouts names the other layouts (decision 0109) that come back, go, or
+// change: their name, what new cards do, page settings, groups or cards.
+func (c *differ) layouts() {
+	from, to := c.from.Tables["home_layout"], c.to.Tables["home_layout"]
+	a, b := byKey(from, "id"), byKey(to, "id")
+	inside := func(s store.HomeSnapshot, table, id string) []store.HomeRow {
+		var out []store.HomeRow
+		for _, r := range s.Tables[table] {
+			if str(r, "layout_id") == id {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	rowsDiffer := func(x, y []store.HomeRow) bool {
+		if len(x) != len(y) {
+			return true
+		}
+		for i := range x {
+			for col, v := range x[i] {
+				if fmt.Sprint(v) != fmt.Sprint(y[i][col]) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, k := range keys(to, a, b, "id") {
+		now, then := a[k], b[k]
+		switch {
+		case now == nil:
+			c.add("Layout %s: comes back", str(then, "name"))
+		case then == nil:
+			c.add("Layout %s: removed", str(now, "name"))
+		default:
+			what := changed(now, then, layoutFields)
+			if rowsDiffer(inside(c.from, "home_layout_group", k), inside(c.to, "home_layout_group", k)) {
+				what = append(what, "groups")
+			}
+			if rowsDiffer(inside(c.from, "home_layout_tile", k), inside(c.to, "home_layout_tile", k)) {
+				what = append(what, "cards")
+			}
+			if len(what) > 0 {
+				c.add("Layout %s: %s", str(then, "name"), strings.Join(what, ", "))
+			}
+		}
+	}
+}
+
+var layoutFields = []field{{"name", "name"}, {"new_cards", "new cards"}, {"look", "page settings"}, {"position", "order"}}
 
 var bookmarkFields = []field{
 	{"name", "name"}, {"grp", "group"}, {"url", "address"}, {"abbr", "abbreviation"}, {"icon", "icon"},

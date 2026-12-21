@@ -298,8 +298,12 @@ const (
 	maxGroupIcon = 100
 )
 
-// HomeGroups returns every stored group, in order.
+// HomeGroups returns every stored group, in order: the layout ctx is on's
+// (decision 0109).
 func (s *Store) HomeGroups(ctx context.Context) ([]HomeGroup, error) {
+	if id := HomeLayoutOf(ctx); id > 0 {
+		return s.layoutGroups(ctx, id)
+	}
 	var out []HomeGroup
 	err := s.each(ctx, "home groups", `SELECT name, position, columns, collapsed, own, style, icon, tab, hide_header,
 		parent, width FROM home_group ORDER BY position, name`,
@@ -340,6 +344,9 @@ func (s *Store) SetHomeGroup(ctx context.Context, g HomeGroup) error {
 		return fmt.Errorf("%w: a group's name is 1 to %d characters", ErrInvalid, maxTileCategory)
 	case g.Parent == g.Name:
 		return fmt.Errorf("%w: a group can't sit inside itself", ErrInvalid)
+	}
+	if id := HomeLayoutOf(ctx); id > 0 {
+		return s.setLayoutGroup(ctx, id, g)
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if g.Parent != "" {
@@ -383,14 +390,20 @@ func (s *Store) SetHomeGroupOrder(ctx context.Context, names []string) error {
 	if len(names) > 500 {
 		return fmt.Errorf("%w: too many groups", ErrInvalid)
 	}
+	id := HomeLayoutOf(ctx)
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		for i, n := range names {
 			n = strings.TrimSpace(n)
 			if n == "" || len([]rune(n)) > maxTileCategory {
 				return fmt.Errorf("%w: a group's name is 1 to %d characters", ErrInvalid, maxTileCategory)
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO home_group (name, position) VALUES (?, ?)
-				ON CONFLICT (name) DO UPDATE SET position = excluded.position`, n, i+1); err != nil {
+			q, args := `INSERT INTO home_group (name, position) VALUES (?, ?)
+				ON CONFLICT (name) DO UPDATE SET position = excluded.position`, []any{n, i + 1}
+			if id > 0 {
+				q, args = `INSERT INTO home_layout_group (layout_id, name, position) VALUES (?, ?, ?)
+				ON CONFLICT (layout_id, name) DO UPDATE SET position = excluded.position`, []any{id, n, i + 1}
+			}
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 				return fmt.Errorf("store: order groups: %w", err)
 			}
 		}
@@ -402,15 +415,23 @@ func (s *Store) SetHomeGroupOrder(ctx context.Context, names []string) error {
 // keep their group name until moved). The groups inside it go back on the
 // page (decision 0082).
 func (s *Store) DeleteHomeGroup(ctx context.Context, name string) error {
+	id := HomeLayoutOf(ctx)
+	del, up, args := `DELETE FROM home_group WHERE name = ?`, `UPDATE home_group SET parent = '' WHERE parent = ?`,
+		[]any{name}
+	if id > 0 {
+		del = `DELETE FROM home_layout_group WHERE name = ? AND layout_id = ?`
+		up = `UPDATE home_layout_group SET parent = '' WHERE parent = ? AND layout_id = ?`
+		args = append(args, id)
+	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `DELETE FROM home_group WHERE name = ?`, name)
+		res, err := tx.ExecContext(ctx, del, args...)
 		if err != nil {
 			return fmt.Errorf("store: delete group: %w", err)
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			return ErrNotFound
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE home_group SET parent = '' WHERE parent = ?`, name); err != nil {
+		if _, err := tx.ExecContext(ctx, up, args...); err != nil {
 			return fmt.Errorf("store: delete group: %w", err)
 		}
 		return nil

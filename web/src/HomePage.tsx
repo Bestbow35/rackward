@@ -35,6 +35,8 @@ import {
   type WidgetConfig,
   type WidgetDefs,
   type WidgetValues,
+  chosenHomeLayout,
+  setHomeLayout,
 } from "./api";
 import { allSuggested, CardIcon, IconPicker, WidgetBlocks } from "./HomeWidgets";
 import { AddCardDrawer, cardGlyph } from "./HomeAddCard";
@@ -47,6 +49,7 @@ import { HomeImport } from "./HomeImport";
 import { HomeYAML } from "./HomeYAML";
 import { VersionsDrawer } from "./HomeVersions";
 import { ArrangeDrawer, arrangeSuggestions } from "./HomeArrange";
+import { LayoutPicker, LayoutsDrawer } from "./HomeLayouts";
 import { timeAgo } from "./time";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
@@ -58,7 +61,7 @@ import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
 import { inkOn, useReportBackdrop, wallpaperOf } from "./backdrop";
 import { fmtPct } from "./ServicesPage";
-import { href, useViewState } from "./route";
+import { href, navigate, useViewState } from "./route";
 import { useStream } from "./useStream";
 
 type GroupBy = "category" | "device";
@@ -477,6 +480,7 @@ type DrawerState =
   | { kind: "look" }
   | { kind: "versions" } // decision 0105
   | { kind: "arrange" } // decision 0106
+  | { kind: "layouts" } // decision 0109
   | { kind: "info"; id: number }
   | { kind: "info-widget" }
   | { kind: "bookmark"; id: number }
@@ -489,7 +493,10 @@ interface Toast {
   undo?: () => void;
 }
 
-export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
+export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; layout?: string }) {
+  // Decision 0109: a layout opened by URL is this tab's; otherwise this browser's choice.
+  const [picked, setPicked] = useState(() => layout ?? chosenHomeLayout());
+  useEffect(() => setPicked(layout ?? chosenHomeLayout()), [layout]);
   const [data, setDataState] = useState<HomeData | null>(null);
   const dataRef = useRef<HomeData | null>(null);
   const setData = useCallback((f: (d: HomeData | null) => HomeData | null) => {
@@ -553,15 +560,28 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   }, []);
 
   const reload = useCallback(() => {
+    setHomeLayout(picked);
     api
       .home()
-      .then((d) => (setData(() => withPending(d)), setErr("")))
+      .then((d) => {
+        // The layout asked for is gone: back to the main one, and this browser forgets it.
+        if ((picked || "main") !== d.layout && !layout) setHomeLayout("", true);
+        setData(() => withPending(d));
+        setErr("");
+      })
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
         else setErr(x instanceof HttpError ? x.message : "Could not load the start page.");
       });
-  }, [onLoggedOut, setData, withPending]);
+  }, [onLoggedOut, setData, withPending, picked, layout]);
   useEffect(reload, [reload]);
+  /** Shows a layout in this browser, from now on (a tab opened on one by URL comes back to plain Home). */
+  const pickLayout = (slug: string) => {
+    setHomeLayout(slug, true);
+    setPicked(slug === "main" ? "" : slug);
+    if (layout !== undefined) navigate({ page: "home" }, true);
+  };
+  const layoutName = data && data.layouts.length > 1 ? data.layouts.find((l) => l.slug === data.layout)?.name : undefined;
   const reloadWidgets = useCallback(() => {
     api
       .widgets()
@@ -1559,6 +1579,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey}
               placeholder={quick && !edit ? "Type to search  /" : "Search apps  /"} aria-label="Search apps and bookmarks" />
           </label>
+          {data && <LayoutPicker layouts={data.layouts} value={data.layout} onPick={pickLayout} />}
           <span className="seg" role="group" aria-label="Group by">
             <button aria-pressed={by === "category"} onClick={() => pickGroup("category")}>
               Kind
@@ -1585,7 +1606,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         {edit && (
           <div className="home-editbar" role="toolbar" aria-label="Edit Home">
             <span className="home-editbar-text">
-              <b>Editing Home</b>
+              <b>{layoutName ? <>Editing the {layoutName} layout</> : "Editing Home"}</b>
               <span className="muted small">Drag to arrange · click anything to change it · changes save by themselves</span>
             </span>
             {pageStatus}
@@ -1646,6 +1667,10 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "arrange" })}>
                 <Icon name="layout" /> Arrange Home for me
                 <small>A layout for what Rackward found, shown before anything changes</small>
+              </button>
+              <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "layouts" })}>
+                <Icon name="layout" /> Layouts
+                <small>A layout for each screen: a wall tablet, a phone</small>
               </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "versions" })}>
                 <Icon name="backup" /> Versions
@@ -1804,6 +1829,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
       {edit && drawer?.kind === "card" && drawerTile && (
         <CardDrawer key={drawerTile.key} t={drawerTile} groups={groupNames} byDevice={by === "device"} defs={defs} configs={configs} status={pageStatus}
+          layout={layoutName}
           setup={drawer.setup}
           onPatch={(p, delay) => patchTile(drawerTile.key, p, delay)} onReset={() => resetTile(drawerTile)}
           onPreview={(id, v) => setPreview(`${drawerTile.key}:${id}`, v)} onChanged={changed} onClose={closeDrawer} />
@@ -1849,6 +1875,9 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               ? () => void api.restoreHomeVersion(version).then(() => (reload(), reloadWidgets(), showToast("Home is back as it was")), (x) => setErr(errText(x, "Could not undo it.")))
               : undefined);
           }} />
+      )}
+      {edit && drawer?.kind === "layouts" && data && (
+        <LayoutsDrawer layouts={data.layouts} current={data.layout} onChanged={reload} onPick={pickLayout} onClose={() => setDrawer(null)} />
       )}
       {edit && drawer?.kind === "versions" && (
         <VersionsDrawer onClose={() => setDrawer(null)}

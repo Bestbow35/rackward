@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type Route =
   | { page: "root" } // #/: the page the user chose to open on (M10, decision 0044)
   | { page: "map" }
-  | { page: "home" }
+  | { page: "home"; layout?: string } // decision 0109: a layout opened by URL
   | { page: "domains" }
   | { page: "device"; id: string; port?: string }
   | { page: "models" }
@@ -75,7 +75,7 @@ export function parseRoute(hash: string): Route {
   });
   if (parts[0] === "device" && parts[1]) return { page: "device", id: parts[1], port: parts[2] || undefined };
   if (parts[0] === "map") return { page: "map" };
-  if (parts[0] === "home") return { page: "home" };
+  if (parts[0] === "home") return { page: "home", layout: new URLSearchParams(query ?? "").get("layout") || undefined };
   if (parts[0] === "domains") return { page: "domains" };
   if (parts[0] === "models") return { page: "models" };
   if (parts[0] === "racks") return { page: "racks" };
@@ -122,7 +122,7 @@ export function href(r: Route): string {
     case "map":
       return "#/map";
     case "home":
-      return "#/home";
+      return r.layout ? `#/home?layout=${encodeURIComponent(r.layout)}` : "#/home";
     case "domains":
       return "#/domains";
     case "models":

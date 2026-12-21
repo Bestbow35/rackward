@@ -122,6 +122,12 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   must be `service:` or `source:`; `description`, `icon` and `span` omitted = kept; `span` 0–4 columns, decision 0073; `color` `#rrggbb` or `""` and `color_style` `""`/`gradient`/`solid`, decision 0074), `DELETE /api/home/tiles/{key}` (removes a link, resets any other tile), `POST /api/home/links`,
   `PUT /api/home/order` (`{keys}`: every tile in its new order), `POST /api/home/refresh` (503 when
   `services.identify` is off). SSE `home` after every edit and whenever the home loop's reads change a tile.
+- Home's layouts (`homelayouts.go`, decision 0109): every `/api/home` route takes `?layout=<slug>` (default `main`),
+  put in the request's context for the store; an unknown one reads as the main layout and refuses a change (404).
+  Homepage's import and export always use the main layout. `GET /api/home` adds `layouts` (`{slug, name, new_cards}`,
+  the main one first) and `layout` (the one shown). `POST /api/home/layouts` (`{name, from}`: a copy of `from`, with a
+  row for every card it shows), `PUT /api/home/layouts/{slug}` (`{name, new_cards}`; `main`: its name only),
+  `DELETE /api/home/layouts/{slug}` (saves a version first; not `main`), `PUT /api/home/layouts-order` (`{slugs}`).
 - Home's layout (M36, `homelayout.go`, decision 0072): `GET /api/home` adds `look`, `background` (its address or none),
   `info` (each item's settings, or its widget's values) and `bookmarks` (with bundled icon addresses); a card adds
   `suggest`, what its container's `homepage.*` labels say minus what it already has. `PUT /api/home/look`;
