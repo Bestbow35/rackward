@@ -44,10 +44,12 @@ type Target interface {
 }
 
 // Plan is what a document changes. Problems stop Apply: nothing changes
-// until there are none.
+// until there are none. Warnings don't: each says what Apply skips, such as a
+// card a scan no longer finds (decision 0103).
 type Plan struct {
 	Changes  []string  `json:"changes"`
 	Problems []Problem `json:"problems"`
+	Warnings []Problem `json:"warnings"`
 	steps    []step
 }
 
@@ -56,10 +58,11 @@ type step struct {
 	do   func(ctx context.Context, t Target) error
 }
 
-// Result is what Apply did.
+// Result is what Apply did, and the plan's warnings: what it skipped.
 type Result struct {
 	Done     []string  `json:"done"`
 	Problems []Problem `json:"problems"`
+	Warnings []Problem `json:"warnings"`
 }
 
 type planner struct {
@@ -73,6 +76,11 @@ func (pl *planner) bad(line int, format string, a ...any) {
 	pl.p.Problems = append(pl.p.Problems, Problem{line, fmt.Sprintf(format, a...)})
 }
 
+// warn notes something Apply skips; it doesn't stop the rest (decision 0103).
+func (pl *planner) warn(line int, format string, a ...any) {
+	pl.p.Warnings = append(pl.p.Warnings, Problem{line, fmt.Sprintf(format, a...)})
+}
+
 func (pl *planner) do(what string, f func(ctx context.Context, t Target) error) {
 	pl.p.Changes = append(pl.p.Changes, what)
 	pl.p.steps = append(pl.p.steps, step{what, f})
@@ -80,7 +88,7 @@ func (pl *planner) do(what string, f func(ctx context.Context, t Target) error) 
 
 // Check plans a document against what Home holds now. It changes nothing.
 func Check(d *Doc, ex homeimport.Existing, t Target) *Plan {
-	pl := &planner{ex: ex, t: t, p: &Plan{Changes: []string{}, Problems: []Problem{}}, tiles: map[string]*homeimport.Tile{}}
+	pl := &planner{ex: ex, t: t, p: &Plan{Changes: []string{}, Problems: []Problem{}, Warnings: []Problem{}}, tiles: map[string]*homeimport.Tile{}}
 	for i := range ex.Tiles {
 		pl.tiles[ex.Tiles[i].Key] = &ex.Tiles[i]
 	}
@@ -101,7 +109,10 @@ func Check(d *Doc, ex homeimport.Existing, t Target) *Plan {
 
 // Apply carries a plan out, in order. One failure doesn't stop the rest.
 func Apply(ctx context.Context, p *Plan, t Target) Result {
-	r := Result{Done: []string{}, Problems: []Problem{}}
+	r := Result{Done: []string{}, Problems: []Problem{}, Warnings: p.Warnings}
+	if r.Warnings == nil {
+		r.Warnings = []Problem{}
+	}
 	if len(p.Problems) > 0 {
 		r.Problems = p.Problems
 		return r
@@ -350,6 +361,12 @@ func (pl *planner) cards(all []entry) {
 			}
 			t := pl.tiles[c.Key]
 			switch {
+			case t == nil && found(c.Key):
+				// A scan can drop a service between Download and Apply: skip
+				// that card and apply the rest (decision 0103).
+				pl.warn(c.line, "%s: no card has the key %q any more (Rackward no longer finds it); this card is skipped",
+					cmpOr(c.Name, c.Key), c.Key)
+				continue
 			case t == nil:
 				pl.bad(c.line, "no card has the key %q (a new link has no key)", c.Key)
 				continue
@@ -419,6 +436,13 @@ func (pl *planner) cards(all []entry) {
 			})
 		}
 	}
+}
+
+// found says a key names a card Rackward found (a service or a source), which a
+// later scan may no longer find. A link's key is the user's own: one that's
+// gone is a mistake in the document.
+func found(key string) bool {
+	return strings.HasPrefix(key, "service:") || strings.HasPrefix(key, "source:")
 }
 
 // groupOf is the group the document puts a card in.

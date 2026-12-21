@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Home as YAML applies even when a card has gone.** If a scan no longer finds a service or source that your document
+  lists, that card is skipped and shown as a warning with its line, and everything else is applied. Before, the whole
+  document was refused.
+
 ## v1.15.0 — 2026-12-21
 
 - **A cleaner Media diagram.** Each kind of title (movies, TV, music, books) is now one cable that runs through the apps it uses, instead

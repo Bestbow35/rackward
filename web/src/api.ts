@@ -1634,10 +1634,12 @@ export interface YAMLProblem {
 export interface YAMLPlan {
   changes: string[];
   problems: YAMLProblem[];
+  warnings: YAMLProblem[]; // what Apply skips; they don't stop it (decision 0103)
 }
 export interface YAMLResult {
   done: string[];
   problems: YAMLProblem[];
+  warnings: YAMLProblem[];
 }
 
 // --- Home's layout, info strip, bookmarks, import (M36, decision 0072; internal/api/homelayout.go) ---

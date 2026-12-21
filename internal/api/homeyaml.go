@@ -105,7 +105,7 @@ func (s *server) yamlPlan(ctx context.Context, w http.ResponseWriter, r *http.Re
 		if !errors.As(err, &p) {
 			p = homeyaml.Problem{Text: err.Error()}
 		}
-		return &homeyaml.Plan{Changes: []string{}, Problems: []homeyaml.Problem{p}}, t, true
+		return &homeyaml.Plan{Changes: []string{}, Problems: []homeyaml.Problem{p}, Warnings: []homeyaml.Problem{}}, t, true
 	}
 	ex, err := s.homeExisting(ctx, hd)
 	if err != nil {

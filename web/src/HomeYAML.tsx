@@ -5,10 +5,30 @@
 // nothing changes until Apply. Keys never appear: a widget keeps its keys
 // unless the document gives new ones.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { api, HttpError, type YAMLPlan, type YAMLResult } from "./api";
+import { api, HttpError, type YAMLPlan, type YAMLProblem, type YAMLResult } from "./api";
 import { Icon } from "./Icons";
 
 const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x.message : dflt);
+
+// LineList is problems or warnings, each with a link to its line.
+function LineList({ items, goTo }: { items: YAMLProblem[]; goTo: (line: number) => void }) {
+  return (
+    <ul className="hy-problems">
+      {items.map((p, i) => (
+        <li key={i}>
+          {p.line > 0 ? (
+            <button type="button" className="link-btn" onClick={() => goTo(p.line)}>
+              line {p.line}
+            </button>
+          ) : (
+            <span className="muted">the document</span>
+          )}{" "}
+          {p.text}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [text, setText] = useState("");
@@ -28,7 +48,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
       const d = await api.homeYAML();
       setText(d.yaml);
       setLoaded(d.yaml);
-      setPlan({ changes: [], problems: [] });
+      setPlan({ changes: [], problems: [], warnings: [] });
     } catch (x) {
       setErr(errText(x, "Could not read Home."));
     }
@@ -118,6 +138,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
   const lineCount = text.split("\n").length;
   const dirty = loaded !== null && text !== loaded;
   const problems = plan?.problems ?? [];
+  const warnings = dirty ? plan?.warnings ?? [] : [];
   const changes = dirty ? plan?.changes ?? [] : [];
   const removing = changes.filter((c) => c.includes("removed") || c.includes("back to the usual look"));
   const canApply = dirty && !checking && !busy && problems.length === 0 && changes.length > 0;
@@ -166,20 +187,15 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
             <p className="error small">
               {problems.length === 1 ? "One thing to fix" : `${problems.length} things to fix`} before it can be applied:
             </p>
-            <ul className="hy-problems">
-              {problems.map((p, i) => (
-                <li key={i}>
-                  {p.line > 0 ? (
-                    <button type="button" className="link-btn" onClick={() => goTo(p.line)}>
-                      line {p.line}
-                    </button>
-                  ) : (
-                    <span className="muted">the document</span>
-                  )}{" "}
-                  {p.text}
-                </li>
-              ))}
-            </ul>
+            <LineList items={problems} goTo={goTo} />
+          </>
+        )}
+        {!checking && warnings.length > 0 && (
+          <>
+            <p className="warn-text small">
+              {warnings.length === 1 ? "One card is skipped" : `${warnings.length} cards are skipped`}; the rest can still be applied:
+            </p>
+            <LineList items={warnings} goTo={goTo} />
           </>
         )}
         {!checking && problems.length === 0 && dirty && changes.length === 0 && <p className="muted small">This changes nothing.</p>}
@@ -199,9 +215,10 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
           </>
         )}
         {result && (
-          <p className={result.problems.length ? "warn-text small" : "good small"}>
+          <p className={result.problems.length || result.warnings.length ? "warn-text small" : "good small"}>
             Applied {result.done.length} {result.done.length === 1 ? "change" : "changes"}.
             {result.problems.length > 0 && <> These didn't go through: {result.problems.map((p) => p.text).join("; ")}</>}
+            {result.warnings.length > 0 && <> Skipped: {result.warnings.map((p) => p.text).join("; ")}</>}
           </p>
         )}
       </div>

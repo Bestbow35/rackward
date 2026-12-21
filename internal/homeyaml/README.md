@@ -16,7 +16,9 @@ manager, `RemoveLink`, and `CheckInfo` for the info strip's settings).
 - `Check(Doc, Existing, Target) *Plan` (changes nothing): every problem it can find, by line (widths, layouts,
   nesting, duplicate names/keys/ids, unknown card keys, icons, URLs, colours, widget kinds, a widget's or info item's
   kind changing, the info strip's size and settings), and each change in words. A plan with a problem has no
-  changes. Meaning:
+  changes. **Warnings** (by line) are what Apply skips and don't stop it (decision 0103): a `service:` or `source:` key
+  no card has any more (a scan dropped it) skips that card and its widgets. An unknown `link:` key, a key listed twice
+  and YAML that doesn't read stay problems. Meaning:
   - A section left out stays as it is.
   - A discovered card stays when left out. A link left out is removed. Bookmarks, info items and widgets left out
     are removed. An entry with no key or id is new.
@@ -24,7 +26,9 @@ manager, `RemoveLink`, and `CheckInfo` for the info strip's settings).
   - `keys:` replace a widget's keys. Keys left out are kept.
 - `Apply(ctx, Plan, Target) Result`: the plan's steps in an order the store accepts: groups left out, groups taken out
   of a section, groups on the page, groups inside one, then the groups' order, cards, links, widgets, the cards'
-  order, bookmarks and the info strip. One failure doesn't stop the rest; it is listed.
+  order, bookmarks and the info strip. One failure doesn't stop the rest; it is listed. `Result` repeats the plan's
+  warnings: what was skipped.
 
-Tests: `homeyaml_test.go` covers a round trip that changes nothing, problems by line, and apply with a fake target (a
-section, widths, a renamed card, a new link with a widget and a key, removals, the order).
+Tests: `homeyaml_test.go` covers a round trip that changes nothing, problems by line, apply with a fake target (a
+section, widths, a renamed card, a new link with a widget and a key, removals, the order), and a card that's gone
+being skipped while the rest applies.

@@ -166,7 +166,8 @@ func TestProblems(t *testing.T) {
 		{"pages: {}\n", 1, "isn't a section"},
 		{"groups:\n  - name: A\n    groups:\n      - name: B\n        groups:\n          - name: C\n", 6, "one level deep"},
 		{"groups:\n  - name: A\n  - name: A\n", 3, "here twice"},
-		{"groups:\n  - name: A\n    cards:\n      - key: service:99\n        name: X\n", 4, "no card has the key"},
+		{"groups:\n  - name: A\n    cards:\n      - key: link:99\n        name: X\n", 4, "no card has the key"},
+		{"groups:\n  - name: A\n    cards:\n      - key: service:1\n        name: S\n      - key: service:1\n        name: S\n", 6, "here twice"},
 		{"groups:\n  - name: A\n    cards:\n      - name: New\n        url: ftp://x.invalid\n", 4, "http://"},
 		{"groups:\n  - name: A\n    cards:\n      - key: service:1\n        name: S\n        widgets:\n          - kind: nope\n", 7, "isn't a widget"},
 		{"page:\n  status: loud\n", 0, "status"},
@@ -263,5 +264,62 @@ info: []
 		if strings.Contains(c, "PLANTED") || strings.Contains(c, "NEW") {
 			t.Errorf("a key in the plan: %q", c)
 		}
+	}
+}
+
+// A card a scan no longer finds is skipped with a warning; the rest applies (decision 0103).
+func TestGoneCardIsSkipped(t *testing.T) {
+	doc := `
+groups:
+  - name: Media
+    cards:
+      - key: service:2
+        name: Plex Server
+      - key: service:68
+        name: Radarr
+        widgets:
+          - kind: radarr
+            url: http://10.0.0.40:7878
+      - key: source:gone
+        name: Old NAS
+  - name: Downloads
+    cards:
+      - key: service:1
+        name: Sonarr
+  - name: Docs
+    cards:
+      - key: link:1
+        name: Wiki
+        url: https://wiki.example.invalid
+`
+	d, err := Read([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Check(d, existing(), &fake{})
+	if len(p.Problems) > 0 {
+		t.Fatalf("problems: %v", p.Problems)
+	}
+	if len(p.Warnings) != 2 || p.Warnings[0].Line != 7 || !strings.Contains(p.Warnings[0].Text, "Radarr") ||
+		!strings.Contains(p.Warnings[0].Text, "skipped") || p.Warnings[1].Line != 12 {
+		t.Fatalf("warnings: %+v", p.Warnings)
+	}
+	f := &fake{}
+	r := Apply(context.Background(), p, f)
+	if len(r.Problems) > 0 || len(r.Warnings) != 2 {
+		t.Errorf("apply: problems %v, warnings %v", r.Problems, r.Warnings)
+	}
+	if !slices.Contains(f.calls, "tile service:2 name=Plex Server category=") {
+		t.Errorf("the rest didn't apply:\n%s", strings.Join(f.calls, "\n"))
+	}
+	for _, c := range f.calls {
+		if strings.Contains(c, "service:68") || strings.Contains(c, "source:gone") || strings.HasPrefix(c, "widget ") {
+			t.Errorf("a skipped card was applied: %q", c)
+		}
+	}
+	// A document with problems keeps its warnings but has no changes.
+	d, _ = Read([]byte("groups:\n  - name: A\n    cards:\n      - key: service:68\n        name: X\n      - key: link:99\n        name: Y\n"))
+	if p := Check(d, existing(), &fake{}); len(p.Problems) != 1 || len(p.Warnings) != 1 || len(p.Changes) != 0 {
+		t.Errorf("problems %v, warnings %v, changes %v", p.Problems, p.Warnings, p.Changes)
 	}
 }
