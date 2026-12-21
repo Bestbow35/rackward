@@ -302,9 +302,11 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		logLoop.CycleDone(c.Runs)
 	}
 	// The start page (M10, decision 0024): pages and icons of web services.
-	homeSet := api.HomeSetup{Identify: cfg.Services.IdentifyOn()}
+	homeSet := api.HomeSetup{Identify: cfg.Services.IdentifyOn(), Gateway: hostGateway}
 	if lab == nil {
 		homeSet.Sources = homeSources(srcs)
+	} else {
+		homeSet.Gateway = lab.Gateway // decision 0107: the demo contacts nothing
 	}
 	var homeLoop *home.Loop
 	var seedWidgets func() // the demo: widgets on the cards it recognises (set below)

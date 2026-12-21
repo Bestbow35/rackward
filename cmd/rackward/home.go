@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"os"
 
 	"github.com/Bestbow35/rackward/internal/home"
 	"github.com/Bestbow35/rackward/internal/sources"
@@ -46,4 +48,18 @@ func homeSources(srcs *sources.Catalog) func(ctx context.Context) ([]home.Source
 		}
 		return out, err
 	}
+}
+
+// hostGateway is this host's default IPv4 gateway (decision 0107): Linux only,
+// which is what releases are built for.
+func hostGateway() (string, error) {
+	b, err := os.ReadFile("/proc/net/route")
+	if err != nil {
+		return "", errors.New("this system doesn't say which gateway it uses")
+	}
+	gw, ok := home.DefaultGateway(b)
+	if !ok {
+		return "", errors.New("this host has no default gateway")
+	}
+	return gw, nil
 }

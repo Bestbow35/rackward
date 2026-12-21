@@ -1639,6 +1639,21 @@ export interface YAMLProblem {
   line: number;
   text: string;
 }
+/** Decision 0107: what this host's default gateway's page says it is ("Find my router" on Get started). */
+export interface GatewaySeen {
+  address?: string;
+  url?: string;
+  title?: string;
+  app?: string;
+  app_name?: string;
+  /** The source kind that reads it. */
+  kind?: string;
+  /** The page itself says which app it is. */
+  sure: boolean;
+  self_signed?: boolean;
+  error?: string;
+}
+
 /** Decision 0106: a widget the page suggests for Arrange Home (allSuggested: a login a source or media app lends). */
 export interface ArrangeSuggestion {
   tile: string;
@@ -3250,6 +3265,7 @@ export const api = {
   homeVersions: () => call<HomeVersion[]>("GET", "/api/home/versions"),
   saveHomeVersion: (cause: "preset") => call<{ id: number; saved: boolean }>("POST", "/api/home/versions", { cause }),
   restoreHomeVersion: (id: number) => call<void>("POST", `/api/home/versions/${id}/restore`),
+  seeGateway: () => call<GatewaySeen>("POST", "/api/setup/gateway"),
   checkArrange: (suggested: ArrangeSuggestion[]) => call<ArrangeProposal>("POST", "/api/home/arrange/check", { suggested }),
   applyArrange: (suggested: ArrangeSuggestion[], changes: string[]) =>
     call<{ done: string[]; problems: YAMLProblem[]; version: number }>("POST", "/api/home/arrange", { suggested, changes }),

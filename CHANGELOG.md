@@ -34,6 +34,9 @@ source carries; set it to the new number with the release's section.
   on a device with a recognised app hidden (each with its reason), and widgets that can use a login Rackward already
   has. You see every change before applying, and Undo puts Home back. It never renames, recolours or moves a card to
   another group.
+- **Find my router** on Get started: one click reads the web page of the gateway this host uses (no login, a few
+  seconds at most) and, when it can tell, offers the matching source's form with the address filled in: "This looks
+  like a UniFi gateway. Connect it?" When it can't tell, it says so and points to the list.
 
 ## v1.15.0 — 2026-12-21
 

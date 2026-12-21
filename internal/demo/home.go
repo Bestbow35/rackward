@@ -47,6 +47,12 @@ var pages = map[string]demoPage{
 	"web-01:80":         {title: "Welcome to nginx!"},
 }
 
+// gatewayIP is the lab's UniFi gateway (lab.go), its default gateway.
+const gatewayIP = "10.10.0.1"
+
+// Gateway is the lab's default gateway, for "Find my router" (decision 0107).
+func (l *Lab) Gateway() (string, error) { return gatewayIP, nil }
+
 // Read is the start page's page reader against the lab.
 func (l *Lab) Read(ctx context.Context, target string, _ bool) (home.Page, *home.Icon, error) {
 	if err := ctx.Err(); err != nil {
@@ -55,6 +61,9 @@ func (l *Lab) Read(ctx context.Context, target string, _ bool) (home.Page, *home
 	u, err := url.Parse(target)
 	if err != nil {
 		return home.Page{}, nil, err
+	}
+	if u.Hostname() == gatewayIP { // UniFi OS sends http to https
+		return home.Page{Status: http.StatusOK, Header: http.Header{}, Title: "UniFi OS", URL: "https://" + gatewayIP + "/"}, nil, nil
 	}
 	port := u.Port()
 	if port == "" {

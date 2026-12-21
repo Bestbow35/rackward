@@ -1,7 +1,9 @@
 // Get started (decision 0027): the setup checklist a new install opens on.
 // Each step ticks itself off from what's really set up (sources, a finished
 // scan, alert targets and rules), so it doubles as "what's left to do".
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { api, type GatewaySeen } from "./api";
+import { errText } from "./HomeDrawer";
 import { Icon } from "./Icons";
 import { progressOf, useSetupState } from "./setup";
 import { PageHeader, PageBar } from "./Shell";
@@ -37,6 +39,80 @@ function Step({
         {action && <div className="svc-actions">{action}</div>}
       </div>
     </li>
+  );
+}
+
+/** "a UniFi", "an OPNsense": a U said "you" takes "a". */
+export function withArticle(name: string): string {
+  return (/^[aeio]/i.test(name) ? "an " : "a ") + name;
+}
+
+/** "Find my router" (decision 0107): only on a click, the server reads its default gateway's page and names the
+ * source that reads it; sure, it opens that source's form with the address filled in. */
+function FindRouter() {
+  const [busy, setBusy] = useState(false);
+  const [seen, setSeen] = useState<GatewaySeen | null>(null);
+  const [err, setErr] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      setSeen(await api.seeGateway());
+    } catch (x) {
+      setErr(errText(x, "Could not check the gateway."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const url = seen?.url?.replace(/\/+$/, "");
+  return (
+    <div className="gs-find" aria-live="polite">
+      {!seen && (
+        <button type="button" onClick={() => void run()} disabled={busy}>
+          <Icon name="search" size={14} /> {busy ? "Looking at your gateway…" : "Find my router"}
+        </button>
+      )}
+      {!seen && !busy && (
+        <p className="muted small">
+          Reads the web page of this machine's gateway, without logging in, and suggests the source for it.
+        </p>
+      )}
+      {err && <p className="error small">{err}</p>}
+      {seen?.sure && seen.kind && (
+        <div className="callout gs-found">
+          <Icon name="wifi" size={18} />
+          <div>
+            <p>
+              <strong>This looks like {withArticle(seen.app_name ?? seen.app ?? "")} gateway</strong> at {seen.address}.
+              Connect it?
+            </p>
+            {seen.self_signed && (
+              <p className="small muted">
+                Its HTTPS certificate is self-signed; the form allows that for you when you save.
+              </p>
+            )}
+            <p className="svc-actions">
+              <a className="button primary" href={href({ page: "sources", add: seen.kind, url })}>
+                Connect {seen.app_name}
+              </a>
+              <button type="button" onClick={() => setSeen(null)}>
+                Not this
+              </button>
+            </p>
+          </div>
+        </div>
+      )}
+      {seen && !(seen.sure && seen.kind) && (
+        <p className="small">
+          {seen.address ? <>Rackward isn't sure what your gateway at {seen.address} is</> : <>Rackward couldn't find your gateway</>}
+          {seen.title && <> (its page is called “{seen.title}”)</>}
+          {seen.app_name && !seen.kind && <>: it looks like {seen.app_name}, which Rackward has no source for</>}
+          {seen.app_name && seen.kind && <>: it may be {seen.app_name}</>}
+          {seen.error && <>: {seen.error}</>}. Pick it from{" "}
+          <a href={href({ page: "sources", add: "network" })}>the list of network sources</a>.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -113,6 +189,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
               router or switch, or any switch that speaks <strong>SNMP</strong>. This draws the map: every device, every
               port and which cable goes where.
             </p>
+            {(!p.network || state.demo) && <FindRouter />}
           </Step>
           <Step
             n={2}

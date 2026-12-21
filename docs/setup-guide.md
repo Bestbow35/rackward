@@ -120,6 +120,11 @@ Every source on the **Sources** page has these same steps beside its form (what 
 device, how to tell the access is read-only, common failures). The sections below are the long form, with
 commands to check each access by hand.
 
+Step 1 has **Find my router**: on a click, Rackward reads the web page of the gateway its host uses (its default
+route) with a plain GET, over http then https, without logging in, at most 10 seconds. When the page says which app it
+is (UniFi OS, OPNsense, OpenWrt's LuCI, …), it offers that source's form with the address filled in; otherwise it says
+it isn't sure and points to the list. Nothing else is contacted, and nothing is saved.
+
 ## 1. Before you start
 
 ### The Rackward host

@@ -14559,3 +14559,25 @@ p.link-source { margin: 0 0 0.6rem; }
   overflow: visible;
   flex: none;
 }
+
+/* "Find my router" on Get started (decision 0107). */
+.gs-find {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+}
+.gs-find p {
+  margin: 0;
+}
+.gs-found {
+  margin: 0;
+  align-self: stretch;
+}
+.gs-found .svc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}

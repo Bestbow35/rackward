@@ -259,6 +259,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("POST /api/home/links", s.addHomeLink)
 	api("GET /api/home/places", s.findPlaces)
 	api("POST /api/home/links/identify", s.identifyHomeLink)
+	api("POST /api/setup/gateway", s.seeGateway) // decision 0107
 	api("GET /api/home/tiles/{key}/source", s.homeTileSource)
 	api("PUT /api/home/order", s.putHomeOrder)
 	api("POST /api/home/refresh", s.refreshHome)

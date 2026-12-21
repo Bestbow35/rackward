@@ -24,6 +24,11 @@ with its own icon and live status. **No store writes except `web_ident`**, throu
 - `Candidates` / `GuessAddress` (decision 0077): what a pasted address is for *Add a link*: the addresses to try
   (http then https, https first on 443/8443/9443), the first that answers read with the link reader, then a name, app
   and category (the app, else `NameFromTitle`, else the host name's first label). Tests: `guess_test.go`.
+- `DefaultGateway` / `SeeGateway` (decision 0107): *Find my router* on Get started. The default IPv4 route's gateway
+  from `/proc/net/route` (lowest metric), then its page over http and https with the link reader (local addresses
+  only, `GatewayTimeout` in all). A certificate that can't be checked is read again without checking (a GET, nothing
+  sent) and reported as `SelfSigned`. `Sure` only when `Identify` names the app from the page and `AppSources` has a
+  source kind for it. Tests: `gateway_test.go`.
 - Metrics endpoints (`App.Hidden`: Node Exporter, cAdvisor, any "… Exporter") start hidden.
 - Tests: `apps_test.go` (fixtures in `testdata/home/`), `fetch_test.go` (httptest: redirects, off-host,
   icon limits, timeout), `tiles_test.go`, `loop_test.go`.

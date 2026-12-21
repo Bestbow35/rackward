@@ -56,6 +56,9 @@ type HomeSetup struct {
 	LinkReader home.Reader
 	// Identify: pages are read (services.identify).
 	Identify bool
+	// Gateway is this host's default gateway, for "Find my router" on Get
+	// started (decision 0107); nil = unknown.
+	Gateway func() (string, error)
 }
 
 // HomeSummary counts tiles shown by status.
