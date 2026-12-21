@@ -6,6 +6,7 @@ import { api, type HomeLook } from "./api";
 import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { Icon } from "./Icons";
 import { takeFiles } from "./files";
+import { applyPreset, PRESETS, presetOf } from "./homePresets";
 
 const filtersDefault = { bg_blur: 0, bg_saturate: 100, bg_brightness: 100, bg_opacity: 100 };
 const rangeDefault = { ...filtersDefault, side_opacity: 55, card_opacity: 100 };
@@ -53,6 +54,7 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
   };
   const set = <K extends keyof HomeLook>(k: K, v: HomeLook[K], delay?: number) => put({ ...lRef.current, [k]: v }, delay);
   const changed = JSON.stringify(l) !== JSON.stringify(first.current);
+  const preset = presetOf(l); // decision 0104
 
   const upload = async (f?: File) => {
     if (!f) return;
@@ -139,6 +141,17 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
           </button>
         </>
       }>
+      <section className="hd-sec">
+        <h3>Layout</h3>
+        <Choice<string> label="Layout preset" value={preset ?? ""}
+          onChange={(v) => put(applyPreset(lRef.current, v as (typeof PRESETS)[number]["name"]), 0)}
+          options={PRESETS.map((p) => ({ value: p.name, label: p.label, title: p.about }))} />
+        <span className="muted small">
+          {preset ? `${PRESETS.find((p) => p.name === preset)!.about}.` : "Your own mix of the settings below."} A preset sets the card
+          size, the lines and the figures below, and moves no card. <b>Undo my changes</b> puts the look back.
+        </span>
+      </section>
+
       <section className="hd-sec">
         <h3>Cards</h3>
         <div className="hd-field">

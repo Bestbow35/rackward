@@ -23,6 +23,9 @@ source carries; set it to the new number with the release's section.
 - **Hide IPs is saved with the page.** Turning off addresses in *Page settings* hides them in every browser. The
   *Hide IPs* button still works, for this browser only, until you click it again. A browser where you had already
   hidden them keeps them hidden.
+- **Layout presets.** *Page settings* starts with *Compact* (small cards with just names and status), *Comfortable* (the
+  usual look) and *Wall display* (large cards, readable from across a room). A preset only changes the card size, the
+  lines and the figures, shows at once, and *Undo my changes* puts the look back. No card moves.
 
 ## v1.15.0 — 2026-12-21
 

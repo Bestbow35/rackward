@@ -31,6 +31,22 @@ smaller cards.
 - *Hide IPs* hides every address, also on a card that shows its own: it's for screenshots. *Show IPs* reads the page as
   showing addresses; a card that hides its own still does.
 
+### Layout presets
+- *Page settings* opens with three presets (`web/src/homePresets.ts`). Each sets only existing settings, all at once:
+
+  | | card size | address, device, guest | description | live figures | latency and uptime |
+  |---|---|---|---|---|---|
+  | Compact | small | off | off | off | off |
+  | Comfortable (the defaults) | normal | on | on | on | on |
+  | Wall display | large | off | on | on | off |
+
+- A preset isn't a mode: nothing stores which one was picked. The drawer shows the one the settings match, or none
+  ("your own mix"). It previews through the drawer's live look, so *Undo my changes* puts back the look the drawer opened
+  with. It never moves, hides or removes cards or groups, and a card's own line choices stay. Home as YAML holds only the
+  settings it set.
+- On the demo at 1920×1080 the page is 2443 px tall with Comfortable and 1828 px with Compact. The rest of Compact's height
+  is the widgets, which a preset doesn't change.
+
 ## Consequences
 - Existing pages and cards look the same after an upgrade.
 - A YAML document written before this has no `show:`; applying it puts cards that chose their lines back on the page's.
