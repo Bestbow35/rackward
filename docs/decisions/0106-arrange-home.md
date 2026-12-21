@@ -20,7 +20,8 @@ Making it look good takes many clicks: group widths, which cards first, which on
   line numbers) checks like one read from a file.
 - **The rules** (details in `internal/homearrange/README.md`): groups get widths that fill rows of twelfths, with up to
   four small groups side by side; full-width groups keep *as many columns as fit*, since a fixed count suits one screen
-  only. Cards with widgets come first, wide ones before the rest, so a row doesn't end in a hole. A widget with four
+  only, except a group with a wide card, which gets 4: an odd count (5 at 1920 px, seen on a real Home) leaves a hole
+  after two wide cards, an even one never does. Cards with widgets come first, wide ones before the rest, so a row doesn't end in a hole. A widget with four
   figures or more gets a card two columns wide (a card one column wide holds three in a row). A port Rackward found
   without recognising its app, on a device with a recognised app, is hidden as a likely duplicate.
 - **Never**: a recognised app, a link or a card made for widgets hidden; a name, icon, colour, description, address or a

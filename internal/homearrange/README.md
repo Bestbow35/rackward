@@ -7,7 +7,8 @@ with `homeyaml.Apply` after saving a version (`internal/store`, decision 0105): 
 
 What it changes:
 - **Group widths, layouts and columns.** A group of four card columns or more, or a section, takes the whole row with
-  as many columns as fit (a fixed number suits one screen width only). Up to four smaller groups share a row of twelfths
+  as many columns as fit (a fixed number suits one screen width only), or 4 when it has a wide card: an odd number of
+  columns (5 at 1920 px on a real Home) leaves a hole after two wide cards, an even one never does. Up to four smaller groups share a row of twelfths
   by their size (the split from 1/4 1/3 1/2 2/3 3/4 closest to each one's share of the cards); a group whose cards each
   get a quarter of the row lays them side by side, else stacked. A tab starts a new row.
 - **Card order.** Cards with widgets first, wide ones before the others, so a row never ends in a hole; the rest keep

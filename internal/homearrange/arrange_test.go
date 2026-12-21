@@ -123,6 +123,14 @@ func TestArrange(t *testing.T) {
 			{Name: "G2", Parent: "Lab", Position: 3}}},
 		want: []string{"Lab full  0: ", "  G1 1/2 row 1: A", "  G2 1/2 row 1: B"},
 	}, {
+		name: "a section's own wide cards get even columns too",
+		ex: homeimport.Existing{Tiles: []homeimport.Tile{
+			tile("service:1", "Radarr", "Lab", "dev1", "radarr", "10.0.0.11:7878"),
+			tile("service:2", "A", "G1", "dev1", "a", "10.0.0.11:81"),
+		}, Widgets: []widgets.Config{widget(1, "service:1", "radarr")},
+			Groups: []store.HomeGroup{{Name: "Lab", Position: 1}, {Name: "G1", Parent: "Lab", Position: 2}}},
+		want: []string{"Lab full row 4: Radarr×2", "  G1 full row 0: A"},
+	}, {
 		name: "cards with widgets first, wide ones first; four figures or more make a wide card, unless the user set the width",
 		ex: homeimport.Existing{Tiles: []homeimport.Tile{
 			tile("service:1", "Plain", "Apps", "dev1", "plain", "10.0.0.11:81"),
@@ -133,7 +141,7 @@ func TestArrange(t *testing.T) {
 			tile("service:6", "Proxmox", "Apps", "dev1", "proxmox", "10.0.0.11:8006"), // 4, but hidden
 		}, Widgets: []widgets.Config{widget(1, "service:2", "sonarr"), widget(2, "service:3", "radarr"),
 			widget(3, "service:4", "radarr", "wanted", "queued"), widget(4, "service:5", "plex"), widget(5, "service:6", "proxmox")}},
-		want: []string{"Apps full row 0: Radarr×2,Plex×3,Sonarr,Chosen,Plain"},
+		want: []string{"Apps full row 4: Radarr×2,Plex×3,Sonarr,Chosen,Plain"},
 	}, {
 		name: "extra ports on a device with a recognised app are hidden, each with its reason",
 		ex: homeimport.Existing{Tiles: []homeimport.Tile{

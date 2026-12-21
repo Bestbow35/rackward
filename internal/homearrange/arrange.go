@@ -119,6 +119,16 @@ func (a *arranger) group(g *homeyaml.Group, suggested map[string]Suggestion) {
 
 func hasWidgets(c homeyaml.Card) bool { return c.Widgets != nil && len(*c.Widgets) > 0 }
 
+// wideColumns is the columns of a full-row group with a wide card: even, so
+// wide cards first fill whole rows (seen on a real Home: 5 columns at 1920 px
+// left a hole after two wide cards).
+const wideColumns = 4
+
+// hasWide says a group shows a card more than one column wide.
+func hasWide(g homeyaml.Group) bool {
+	return slices.ContainsFunc(g.Cards, func(c homeyaml.Card) bool { return !c.Hidden && c.Span > 1 })
+}
+
 // duplicate hides a card that is likely a second way into an app already on
 // Home: a port Rackward found without recognising its app, on a device that
 // has a recognised one.
@@ -221,8 +231,9 @@ func units(g homeyaml.Group) int {
 }
 
 // pack gives groups widths that fill their rows. A group of four or more
-// cards (or a section) takes the whole row, its cards as many as fit: a fixed
-// number of columns suits one screen width only. Up to four smaller groups
+// cards (or a section) takes the whole row, its cards as many as fit (a fixed
+// number of columns suits one screen width only), or wideColumns when it has a
+// wide card. Up to four smaller groups
 // share a row by their size, their cards side by side where they fit. A tab
 // change starts a new row (groups on other tabs aren't drawn together).
 func (a *arranger) pack(groups []homeyaml.Group, inner bool) {
@@ -241,11 +252,21 @@ func (a *arranger) pack(groups []homeyaml.Group, inner bool) {
 		case len(g.Groups) > 0 && !inner: // a section: the whole row, its groups inside packed the same way
 			flush()
 			g.Width = "full"
+			if hasWide(*g) { // its own cards, as a full-row group's
+				g.Layout, g.Columns = "row", wideColumns
+			}
 		case n == 0:
 			// nothing shown: left as it is
 		case n >= 4:
 			flush()
 			g.Width, g.Layout, g.Columns = "full", "row", 0
+			if hasWide(*g) {
+				// As many as fit can be odd (5 at 1920 px): a wide card after
+				// two others then leaves a hole. An even number never does
+				// with wide cards first; 4 suits 1280 px too, and a phone
+				// lays cards its own way.
+				g.Columns = wideColumns
+			}
 		default:
 			run = append(run, g)
 			if len(run) == 4 {
