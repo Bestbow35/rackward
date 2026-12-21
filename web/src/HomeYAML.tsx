@@ -164,7 +164,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
         <textarea ref={area} value={text} onChange={(e) => edit(e.target.value)} onKeyDown={onKey} spellCheck={false} wrap="off"
           aria-label="Home as YAML" onScroll={(e) => gutter.current && (gutter.current.scrollTop = e.currentTarget.scrollTop)} />
       </div>
-      <div className="tile-editor-actions">
+      <div className="tile-editor-actions hy-actions">
         <button type="button" className="primary" onClick={() => void apply()} disabled={!canApply}>
           {busy ? "Applying…" : changes.length > 0 ? `Apply ${changes.length} ${changes.length === 1 ? "change" : "changes"}` : "Apply"}
         </button>
@@ -204,7 +204,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
           <>
             <p className="small">
               <b>Apply</b> makes {changes.length === 1 ? "this change" : `these ${changes.length} changes`}
-              {removing.length > 0 && <span className="warn-text"> ({removing.length} of them take something away)</span>}:
+              {removing.length > 0 && <span className="warn-text"> ({removing.length} of them {removing.length === 1 ? "takes" : "take"} something away)</span>}:
             </p>
             <ul className="hy-changes small">
               {changes.map((c, i) => (

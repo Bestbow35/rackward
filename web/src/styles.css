@@ -12983,6 +12983,10 @@ a.bm:focus-visible {
 .hi-upload.button-like input {
   display: none;
 }
+/* Home as YAML's buttons wrap on a phone instead of running off the card. */
+.hy-actions {
+  flex-wrap: wrap;
+}
 .hi-plan {
   display: flex;
   flex-direction: column;
