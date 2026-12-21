@@ -136,7 +136,7 @@ func TestHomeAPI(t *testing.T) {
 	if resp, body := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false}`); resp.StatusCode != 204 {
 		t.Fatalf("edit without show: %d %s", resp.StatusCode, body)
 	}
-	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","url":"https://wiki.example.com","show":{"adress":false}}`); resp.StatusCode != 400 {
+	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","url":"https://wiki.example.com","show":{"ip":false}}`); resp.StatusCode != 400 {
 		t.Errorf("an unknown line: %d", resp.StatusCode)
 	}
 	h = get()

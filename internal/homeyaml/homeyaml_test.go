@@ -455,8 +455,8 @@ func TestCardLines(t *testing.T) {
 		t.Errorf("show left out: %v", p.Changes)
 	}
 	// A line show: doesn't have is a problem, at its line.
-	bad := strings.Replace(text, "show: {address: false}", "show: {adress: false}", 1)
-	if _, err := Read([]byte(bad)); err == nil || !strings.Contains(err.Error(), `"adress" isn't a setting`) {
+	bad := strings.Replace(text, "show: {address: false}", "show: {ip: false}", 1)
+	if _, err := Read([]byte(bad)); err == nil || !strings.Contains(err.Error(), `"ip" isn't a setting`) {
 		t.Errorf("an unknown line: %v", err)
 	}
 }
