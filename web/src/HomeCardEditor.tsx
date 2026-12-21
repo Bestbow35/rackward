@@ -3,11 +3,11 @@
 // card at once and is saved a moment later; a widget's values show on the card
 // as soon as a test reads them. Replaces the card's inline editor (M10, M32).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api, type HomeTile, type LinkGuess, type SourceOffer, type WidgetConfig, type WidgetDefs, type WidgetValues } from "./api";
+import { api, type CardLine, type HomeTile, type LinkGuess, type SourceOffer, type WidgetConfig, type WidgetDefs, type WidgetValues } from "./api";
 import { CardWidgets, credentialsNote, IconPicker, WidgetEditor } from "./HomeWidgets";
 import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
-import { ownCard, type TilePatch } from "./homeModel";
+import { ownCard, withLine, type TilePatch } from "./homeModel";
 import { Icon } from "./Icons";
 import { href } from "./route";
 
@@ -236,6 +236,7 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
               ]} />
           </div>
         )}
+        <CardLines t={t} onPatch={onPatch} />
         <p className="muted small hd-tip">Tip: drag a card's bottom-right corner to make it wider, or drag the card itself to move it.</p>
         <Toggle checked={t.pinned} onChange={(v) => onPatch({ pinned: v })}>
           <Icon name="pin" size={14} /> In Favorites, at the top
@@ -259,6 +260,36 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
 
 /** Whether the card's app can be read as a source or a media app, and
  * whether one reads its address already (decision 0079). */
+/** The lines under a card's name (decision 0104): each as the page says, or this card's own choice. Only the
+ * lines this card has are offered. */
+function CardLines({ t, onPatch }: { t: HomeTile; onPatch: (p: TilePatch, delay?: number) => void }) {
+  const lines: { k: CardLine; label: string; has: boolean }[] = [
+    { k: "address", label: "Address", has: !!(t.url || t.address) },
+    { k: "device", label: "Device", has: !!t.device_name && t.device_name.toLowerCase() !== t.name.toLowerCase() },
+    { k: "guest", label: "Guest line", has: !!t.guest },
+    { k: "description", label: "Description", has: true },
+  ];
+  const v = (k: CardLine) => (t.show?.[k] === undefined ? "page" : t.show[k] ? "on" : "off");
+  return (
+    <>
+      {lines
+        .filter((l) => l.has)
+        .map((l) => (
+          <div className="hd-field" key={l.k}>
+            <span className="hd-label">{l.label}</span>
+            <Choice label={`${l.label} on this card`} value={v(l.k)}
+              onChange={(c) => onPatch({ show: withLine(t.show, l.k, c === "page" ? undefined : c === "on") })}
+              options={[
+                { value: "page", label: "As the page", title: "Page settings decide" },
+                { value: "on", label: "Show" },
+                { value: "off", label: "Hide" },
+              ]} />
+          </div>
+        ))}
+    </>
+  );
+}
+
 function useTileSource(t: HomeTile): SourceOffer | null {
   const [offer, setOffer] = useState<SourceOffer | null>(null);
   useEffect(() => {

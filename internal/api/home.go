@@ -98,6 +98,8 @@ type HomeTileDTO struct {
 	Span        int    `json:"span,omitempty"`        // grid columns the card takes, 0 = one (decision 0073)
 	Color       string `json:"color,omitempty"`       // the card's own colour, #rrggbb ("" = the page's; decision 0074)
 	ColorStyle  string `json:"color_style,omitempty"` // "" a tint, gradient or solid
+	// Show is the card's own choice of its lines; left out = the page's (decision 0104).
+	Show *CardShowDTO `json:"show,omitempty"`
 	// Icon is the card's icon URL for light backgrounds, IconDark for dark
 	// ones (the same when there's one); "" = a letter.
 	Icon     string             `json:"icon,omitempty"`
@@ -345,6 +347,26 @@ func (s *server) homeIcon(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+// CardShowDTO is a card's own choice for each line under its name: true
+// shown, false hidden, left out (null) as the page says (decision 0104).
+type CardShowDTO struct {
+	Address     *bool `json:"address,omitempty"`
+	Device      *bool `json:"device,omitempty"`
+	Guest       *bool `json:"guest,omitempty"`
+	Description *bool `json:"description,omitempty"`
+}
+
+func showDTO(c store.CardShow) *CardShowDTO {
+	if c == (store.CardShow{}) {
+		return nil
+	}
+	return &CardShowDTO{Address: c.Address, Device: c.Device, Guest: c.Guest, Description: c.Description}
+}
+
+func (d CardShowDTO) store() store.CardShow {
+	return store.CardShow{Address: d.Address, Device: d.Device, Guest: d.Guest, Description: d.Description}
+}
+
 type tileBody struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
@@ -361,6 +383,8 @@ type tileBody struct {
 	ColorStyle *string `json:"color_style"`
 	// Card: a new card without an address, for widgets (decision 0101).
 	Card bool `json:"card"`
+	// Show replaces the card's four line choices (decision 0104); nil = keep.
+	Show *CardShowDTO `json:"show"`
 }
 
 // apply puts what the body sets on t.
@@ -376,6 +400,9 @@ func (b tileBody) apply(t *store.HomeTile) {
 	}
 	if b.ColorStyle != nil {
 		t.ColorStyle = *b.ColorStyle
+	}
+	if b.Show != nil {
+		t.Show = b.Show.store()
 	}
 }
 
@@ -398,7 +425,8 @@ func (s *server) putHomeTile(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	if b.Description == nil || b.Icon == nil || b.Span == nil || b.Color == nil || b.ColorStyle == nil || (t.Manual && t.URL == "") {
+	if b.Description == nil || b.Icon == nil || b.Span == nil || b.Color == nil || b.ColorStyle == nil || b.Show == nil ||
+		(t.Manual && t.URL == "") {
 		cur, err := hd.HomeTiles(ctx)
 		if err != nil {
 			s.manualError(w, "save the tile", err)
@@ -410,7 +438,7 @@ func (s *server) putHomeTile(w http.ResponseWriter, r *http.Request) {
 					writeError(w, http.StatusBadRequest, "a link needs its address")
 					return
 				}
-				t.Description, t.Icon, t.Span, t.Color, t.ColorStyle = c.Description, c.Icon, c.Span, c.Color, c.ColorStyle
+				t.Description, t.Icon, t.Span, t.Color, t.ColorStyle, t.Show = c.Description, c.Icon, c.Span, c.Color, c.ColorStyle, c.Show
 			}
 		}
 	}

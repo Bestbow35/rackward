@@ -1,6 +1,6 @@
 // Home's edits as data (decision 0073): a change to a card is a patch, drawn on
 // the page at once and sent a moment later as the whole TileEdit the API takes.
-import type { CardColorStyle, HomeTile, TileEdit } from "./api";
+import { CARD_LINES, type CardColorStyle, type CardLine, type CardShow, type HomeLook, type HomeTile, type TileEdit } from "./api";
 
 export interface TilePatch {
   name?: string;
@@ -13,6 +13,7 @@ export interface TilePatch {
   span?: number;
   color?: string;
   color_style?: CardColorStyle;
+  show?: CardShow;
   /** A picked bundled icon's addresses, drawn before the page reloads (not sent). */
   iconURL?: string;
   iconDark?: string;
@@ -41,6 +42,7 @@ export function tileEdit(t: HomeTile, p: TilePatch): TileEdit {
     span: p.span,
     color: p.color,
     color_style: p.color_style,
+    show: p.show,
   };
 }
 
@@ -59,6 +61,7 @@ export function applyTilePatch(t: HomeTile, p: TilePatch): HomeTile {
   if (p.span !== undefined) n.span = p.span;
   if (p.color !== undefined) n.color = p.color;
   if (p.color_style !== undefined) n.color_style = p.color_style;
+  if (p.show !== undefined) n.show = Object.keys(p.show).length ? p.show : undefined;
   if (p.icon !== undefined) {
     n.icon_choice = p.icon;
     if (p.iconURL) (n.icon = p.iconURL), (n.icon_dark = p.iconDark || p.iconURL);
@@ -72,4 +75,41 @@ export function sentPatch(p: TilePatch): TilePatch {
   void _u;
   void _d;
   return rest;
+}
+
+/** This browser's own choice for the addresses (the Hide IPs button), over the page's (decision 0104). */
+export type AddressPref = "hidden" | "shown" | null;
+
+/** Which lines a card shows (decision 0104): the card's own choice, else the page's. This browser's
+ * Hide IPs hides every address, for a screenshot; its Show IPs reads the page as showing them, and a
+ * card that hides its own address still does. */
+export function cardLines(
+  t: Pick<HomeTile, "show">,
+  look: Pick<HomeLook, "show_address" | "show_device" | "show_guest" | "show_description">,
+  addresses: AddressPref = null,
+): Record<CardLine, boolean> {
+  const page: Record<CardLine, boolean> = {
+    address: addresses === null ? look.show_address : addresses === "shown",
+    device: look.show_device,
+    guest: look.show_guest,
+    description: look.show_description,
+  };
+  const out = { ...page };
+  for (const k of CARD_LINES) out[k] = t.show?.[k] ?? page[k];
+  if (addresses === "hidden") out.address = false;
+  return out;
+}
+
+/** The line under a card's name: its description, or its device's name in its place, each only when shown. */
+export function cardSub(t: Pick<HomeTile, "description" | "device_name" | "name">, lines: Record<CardLine, boolean>): string {
+  const device = t.device_name && t.device_name.toLowerCase() !== t.name.toLowerCase() ? t.device_name : "";
+  return (lines.description && t.description) || (lines.device && device) || "";
+}
+
+/** A card's choice for one line set to v (undefined: back to the page's), as the whole choice the API takes. */
+export function withLine(show: CardShow | undefined, k: CardLine, v: boolean | undefined): CardShow {
+  const n: CardShow = { ...show };
+  if (v === undefined) delete n[k];
+  else n[k] = v;
+  return n;
 }

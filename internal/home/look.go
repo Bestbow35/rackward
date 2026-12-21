@@ -29,6 +29,14 @@ type Look struct {
 	// version, an app's queue…); Problems: and what needs looking at (decision 0101).
 	Live     bool `json:"live" yaml:"live"`
 	Problems bool `json:"problems" yaml:"problems"`
+	// The lines under a card's name (decision 0104): its address, its
+	// device's name, a guest's line ("LXC running on …") and its
+	// description. A card can choose for itself (store.CardShow). All on by
+	// default, so a page saved before them looks the same.
+	ShowAddress     bool `json:"show_address" yaml:"show_address"`
+	ShowDevice      bool `json:"show_device" yaml:"show_device"`
+	ShowGuest       bool `json:"show_guest" yaml:"show_guest"`
+	ShowDescription bool `json:"show_description" yaml:"show_description"`
 	// EqualHeights: every row of a group is as tall as the group's tallest
 	// card (grid-auto-rows: 1fr). Cards in one row line up without it; this
 	// can leave empty space in shorter cards (decision 0103).
@@ -80,7 +88,8 @@ const (
 
 // DefaultLook is Home's look before anyone changes it.
 func DefaultLook() Look {
-	return Look{Tabs: []string{}, Target: "_blank", Status: "dot", Stats: true, Live: true, Problems: true, MaxGroupColumns: 4, BgSaturate: 100,
+	return Look{Tabs: []string{}, Target: "_blank", Status: "dot", Stats: true, Live: true, Problems: true,
+		ShowAddress: true, ShowDevice: true, ShowGuest: true, ShowDescription: true, MaxGroupColumns: 4, BgSaturate: 100,
 		BgBrightness: 100, BgOpacity: 100, HeaderStyle: "underlined", QuickLaunch: true, SideOpacity: 55, CardOpacity: 100}
 }
 

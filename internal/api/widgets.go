@@ -77,6 +77,9 @@ func (s *server) homeCards(ctx context.Context, hd HomeData, tiles []home.Tile, 
 			if st, ok := byKey[k]; ok && c.Color == "" {
 				c.Color, c.ColorStyle = st.Color, st.ColorStyle
 			}
+			if st, ok := byKey[k]; ok && c.Show == nil {
+				c.Show = showDTO(st.Show)
+			}
 		}
 		for _, r := range rendered {
 			if slices.Contains(keys, r.Tile) {

@@ -48,7 +48,7 @@ import { HomeYAML } from "./HomeYAML";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, placeAmong, swallowClick, useDrag, type DragKind, type DragState } from "./homeDrag";
-import { applyTilePatch, ownCard, sentPatch, tileEdit, type TilePatch } from "./homeModel";
+import { applyTilePatch, cardLines, cardSub, ownCard, sentPatch, tileEdit, type AddressPref, type TilePatch } from "./homeModel";
 import { flowRows, rowTemplate, snapWidth, widthLabel, WIDTHS } from "./homeFlow";
 import { Menu } from "./Menu";
 import { Icon } from "./Icons";
@@ -122,14 +122,14 @@ function statusLabel(t: HomeTile): string {
   }
 }
 
-function tileTitle(t: HomeTile, hideAddr: boolean): string {
+function tileTitle(t: HomeTile, showAddr: boolean): string {
   const parts = [t.name];
   if (t.app_name && t.app_name !== t.name) parts.push(t.app_name);
   const s = statusLabel(t);
   if (s) parts.push(s + (t.uptime_24h !== null ? `, ${fmtPct(t.uptime_24h)} in 24 h` : ""));
   if (t.latency_ms !== null && t.status === "up") parts.push(`${Math.round(t.latency_ms)} ms`);
   if (t.insecure) parts.push("certificate not verified");
-  if (!hideAddr) for (const a of t.also ?? []) parts.push(`also ${a.label}: ${a.url}`);
+  if (showAddr) for (const a of t.also ?? []) parts.push(`also ${a.label}: ${a.url}`);
   return parts.join("\n");
 }
 
@@ -241,7 +241,8 @@ function TileGrid({ list, columns, stacked, equal, edit, children }: {
 interface TileProps {
   t: HomeTile;
   look: HomeLook;
-  hideAddr: boolean;
+  /** This browser's Hide IPs choice, over the page's (decision 0104). */
+  addresses: AddressPref;
   edit: boolean;
   list: string;
   index: number;
@@ -257,13 +258,14 @@ interface TileProps {
   onResizeStart: (e: React.PointerEvent, t: HomeTile) => void;
 }
 
-function Tile({ t, look, hideAddr, edit, list, index, span, placeholder, editing, resizing, canResize, start, onOpen, onPatch, onKeyMove, onResizeStart }: TileProps) {
+function Tile({ t, look, addresses, edit, list, index, span, placeholder, editing, resizing, canResize, start, onOpen, onPatch, onKeyMove, onResizeStart }: TileProps) {
   const dot = look.status === "off" ? "" : t.status === "up" ? "up" : t.status === "down" ? "down" : t.status ? "gone" : "";
-  // The device's name (when it isn't the card's) and, on a line of its own, the full address.
-  const device = t.device_name && t.device_name.toLowerCase() !== t.name.toLowerCase() ? t.device_name : "";
-  const sub = t.description || device;
-  const addr = t.address || t.url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-  const guest = guestLine(t);
+  // The lines under the name, each as the card or the page chooses (decision 0104): the description, or the
+  // device's name in its place (when it isn't the card's); the full address; a guest's line.
+  const lines = cardLines(t, look, addresses);
+  const sub = cardSub(t, lines);
+  const addr = lines.address ? t.address || t.url.replace(/^https?:\/\//i, "").replace(/\/$/, "") : "";
+  const guest = lines.guest ? guestLine(t) : "";
   const paint = tilePaint(t);
   const style = span > 1 || paint.vars ? ({ ...(span > 1 ? { gridColumn: `span ${span}` } : {}), ...paint.vars } as React.CSSProperties) : undefined;
   const cls = `tile tile-${t.status || "link"} ${t.url ? "tile-open" : ""} ${t.widgets.length ? "tile-wide" : ""} ${span > 1 ? "tile-spanned" : ""} ${paint.cls}`;
@@ -283,7 +285,7 @@ function Tile({ t, look, hideAddr, edit, list, index, span, placeholder, editing
             )}
           </span>
           {sub && <span className="tile-sub">{sub}</span>}
-          {addr && !hideAddr && <span className="tile-addr">{addr}</span>}
+          {addr && <span className="tile-addr">{addr}</span>}
           {guest && <span className={`tile-guest tile-guest-${t.guest!.status}`}>{guest}</span>}
         </span>
       </span>
@@ -299,7 +301,7 @@ function Tile({ t, look, hideAddr, edit, list, index, span, placeholder, editing
     return (
       // The link covers the card; what can be clicked in it (a problem, a calendar's days, a feed's items) lies above it.
       <div className={cls} style={style}>
-        {t.url && <a className="tile-cover" href={t.url} target={look.target} rel="noopener noreferrer" title={tileTitle(t, hideAddr)} aria-label={t.name} />}
+        {t.url && <a className="tile-cover" href={t.url} target={look.target} rel="noopener noreferrer" title={tileTitle(t, lines.address)} aria-label={t.name} />}
         {content}
       </div>
     );
@@ -1335,7 +1337,7 @@ export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               const t = withPreview(raw);
               const want = resize?.key === key ? resize.span : Math.max(1, t.span ?? 0);
               return (
-                <Tile key={key} t={t} look={look} hideAddr={hideAddr} edit={edit} list={list} index={i} span={stacked ? 1 : Math.min(want, cols)}
+                <Tile key={key} t={t} look={look} addresses={hideAddr ? "hidden" : null} edit={edit} list={list} index={i} span={stacked ? 1 : Math.min(want, cols)}
                   placeholder={tileDrag?.id === key} editing={editingKey === key} resizing={resize?.key === key} canResize={!stacked && cols > 1}
                   start={start} onOpen={(x) => openDrawer({ kind: "card", key: x.key })} onPatch={quickPatch}
                   onKeyMove={(k, s) => keyMove("tile", k, s)} onResizeStart={startResize} />

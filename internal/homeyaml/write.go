@@ -24,6 +24,8 @@ const header = `Home as YAML. Apply reads the whole document first; nothing chan
   A card Rackward found stays even when left out (hide it with hidden: true). A link (url:) or a card of its own
   (widgets and no url: weather, clock, notes) left out is removed, with its widgets.
   A card with no key is a new link; with widgets and no url it is a card of its own. span: 1-4 columns. icon: a bundled icon's name.
+  show: {address, device, guest, description: true or false} is the card's own choice; a line left out follows
+  the page's show_address, show_device, show_guest and show_description.
 - bookmarks and info items left out are removed; a new one has no id.
 - widgets: keys are never shown here. Give keys: {name: value} only to replace them.`
 
@@ -172,7 +174,7 @@ func widgetDoc(c widgets.Config) Widget {
 func cardDoc(ex homeimport.Existing, t *homeimport.Tile) Card {
 	c := Card{Key: t.Key, Name: t.Name, Hidden: t.Hidden, Pinned: t.Pinned}
 	if st := t.Stored; st != nil {
-		c.Description, c.Icon, c.Color, c.ColorStyle = st.Description, st.Icon, st.Color, st.ColorStyle
+		c.Description, c.Icon, c.Color, c.ColorStyle, c.Show = st.Description, st.Icon, st.Color, st.ColorStyle, showOf(st.Show)
 		if st.Span > 1 {
 			c.Span = st.Span
 		}

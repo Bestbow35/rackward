@@ -88,7 +88,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   app slug, title, final URL, icon bytes + type + hash, last error, read time), written **only** by the home loop
   (`SaveWebIdent`; `KeepIcon` leaves the icon of a failed read; `PruneWebIdents`), read by `WebIdents` (no bytes) and
   `WebIcon`. `home_tile` (the user's name, category, hidden NULL|0|1, pinned, position, `span` 0–4 columns from migration `00046`
-  and decision 0073; `color` `#rrggbb` and `color_style` tint/`gradient`/`solid` from migration `00047` and decision 0074; and links, `manual = 1`,
+  and decision 0073; `color` `#rrggbb` and `color_style` tint/`gradient`/`solid` from migration `00047` and decision 0074; `show_address`, `show_device`, `show_guest`,
+  `show_description` NULL (the page's) | 0 | 1 from migration `00052` and decision 0104, as `HomeTile.Show`; and links, `manual = 1`,
   `link:<n>`, http(s) URL only) written **only** by the API (`SetHomeTile`, `AddHomeLink`, `SetHomeOrder`,
   `DeleteHomeTile`); discovery never touches it. `ui_setting` (key/value: `default_page`, `nav`).
 - Home's layout (M36, `homelayout.go`, migration `00045`, decision 0072): `home_group` gains `style` (`""`/`row`/`column`),

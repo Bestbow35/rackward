@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -135,10 +136,26 @@ func TestHomeTiles(t *testing.T) {
 			t.Errorf("colour %+v: %v", bad, err)
 		}
 	}
+	// A card's own lines (decision 0104): NULL = the page's, else shown or hidden; on a found card and a link.
+	no, yes := false, true
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Name: "Dashboards", Span: 3, Color: "#AABBCC", ColorStyle: "solid",
+		Show: CardShow{Address: &no, Description: &yes}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "link:2", Name: "Two", URL: "http://10.0.0.9", Manual: true, Show: CardShow{Guest: &no}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.SetHomeOrder(ctx, []string{"service:1", "link:2"}); err != nil {
 		t.Fatal(err)
 	}
 	tiles, _ = s.HomeTiles(ctx)
+	for _, x := range tiles {
+		got := fmt.Sprint(x.Show.Address != nil && !*x.Show.Address, x.Show.Device == nil, x.Show.Guest != nil && !*x.Show.Guest,
+			x.Show.Description != nil && *x.Show.Description)
+		if want := map[string]string{"service:1": "true true false true", "link:2": "false true true false"}[x.Key]; want != "" && got != want {
+			t.Errorf("%s lines %s, want %s", x.Key, got, want)
+		}
+	}
 	for _, x := range tiles {
 		if want := map[string]int{"service:1": 3}[x.Key]; x.Span != want {
 			t.Errorf("%s span %d, want %d", x.Key, x.Span, want)

@@ -163,6 +163,16 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
         <Toggle checked={l.live} onChange={(v) => set("live", v, 0)} title="Queues, disk space, the last backup, updates, guests, Wi-Fi clients: what your sources already report">
           Show live figures Rackward already has
         </Toggle>
+        <div className="hd-field-col">
+          Lines under a card's name
+          <span className="muted small">A card can choose its own: click it.</span>
+        </div>
+        <Toggle checked={l.show_description} onChange={(v) => set("show_description", v, 0)}>Its description</Toggle>
+        <Toggle checked={l.show_device} onChange={(v) => set("show_device", v, 0)} title="Under the name when the card has no description shown">
+          The device it runs on
+        </Toggle>
+        <Toggle checked={l.show_address} onChange={(v) => set("show_address", v, 0)}>Its address</Toggle>
+        <Toggle checked={l.show_guest} onChange={(v) => set("show_guest", v, 0)}>A guest's line, like "LXC running on pve-01"</Toggle>
         {/* Cards in one row already line up; this makes every row of a group as tall as its tallest card (decision 0103). */}
         <Toggle checked={l.equal_heights} onChange={(v) => set("equal_heights", v, 0)}>All rows in a group match its tallest card</Toggle>
         <span className="muted small hd-toggle-help">

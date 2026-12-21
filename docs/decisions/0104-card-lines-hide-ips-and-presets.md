@@ -1,0 +1,27 @@
+# 0104 — The lines on a card, Hide IPs with the page, layout presets
+
+Status: accepted
+Date: 2026-12-20
+Amends: 0072 (Home's page settings), 0073 (live editing), 0082 (Home as YAML)
+
+## Context
+A Home card shows up to four lines under its name: its description (or, without one, the name of the device it runs on),
+its address, and for a container or VM a guest line ("LXC running on pve-01"). None of them could be turned off, except the
+addresses, and those only per browser with *Hide IPs*. A wall tablet or a screenshot wants fewer lines; a busy page wants
+smaller cards.
+
+## Decision
+### The lines, per page and per card
+- Four page settings in `home.Look`: `show_address`, `show_device`, `show_guest`, `show_description`. All on by default. The look is
+  stored as JSON and read over `DefaultLook`, so a page saved before them gets them on and looks the same; no migration.
+- A card can choose for itself: four nullable columns on `home_tile` (migration `00052`), `store.HomeTile.Show`. NULL follows
+  the page. The API's card carries `show` (only the lines the card chose) and a card edit takes `show` (the whole choice;
+  left out keeps it). In Home as YAML a card has `show: {address: false}`; a line left out follows the page. Unknown lines
+  are problems, as everywhere in the document.
+- When the description is hidden, the device's name takes its place only when the device line is on.
+- The card editor offers, under *On the page*, each line the card has: *As the page*, *Show* or *Hide*.
+- Homepage's files have nothing like these lines, so the Homepage import and export don't carry them.
+
+## Consequences
+- Existing pages and cards look the same after an upgrade.
+- A YAML document written before this has no `show:`; applying it puts cards that chose their lines back on the page's.

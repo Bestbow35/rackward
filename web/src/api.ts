@@ -1581,10 +1581,18 @@ export interface HomeTile {
   /** Decision 0074: the card's own colour (#rrggbb; absent: the page's) and how it is laid on. */
   color?: string;
   color_style?: CardColorStyle;
+  /** Decision 0104: the card's own choice of its lines (absent: the page's). */
+  show?: CardShow;
   /** Decision 0101: live figures Rackward holds about it, and what needs looking at. */
   facts?: HomeFact[];
   problems?: HomeProblem[];
 }
+
+/** Decision 0104: the lines under a card's name. */
+export const CARD_LINES = ["address", "device", "guest", "description"] as const;
+export type CardLine = (typeof CARD_LINES)[number];
+/** A card's own choice for each line: true shown, false hidden, absent as the page says. */
+export type CardShow = Partial<Record<CardLine, boolean>>;
 
 /** One live figure on a card (internal/home/live.go). */
 export interface HomeFact {
@@ -1653,6 +1661,11 @@ export interface HomeLook {
   /** Decision 0101: live figures Rackward holds, and what needs looking at, on the cards. */
   live: boolean;
   problems: boolean;
+  /** Decision 0104: the lines under a card's name, for every card that doesn't choose its own. */
+  show_address: boolean;
+  show_device: boolean;
+  show_guest: boolean;
+  show_description: boolean;
   equal_heights: boolean;
   full_width: boolean;
   max_group_columns: number;
@@ -1801,7 +1814,8 @@ export interface HomeData {
 /** A look from the server, with what an older one lacks filled in. */
 export function lookOf(l: Partial<HomeLook> | undefined): HomeLook {
   return {
-    title: "", target: "_blank", status: "dot", stats: true, live: true, problems: true, equal_heights: false, full_width: false, max_group_columns: 4,
+    title: "", target: "_blank", status: "dot", stats: true, live: true, problems: true,
+    show_address: true, show_device: true, show_guest: true, show_description: true, equal_heights: false, full_width: false, max_group_columns: 4,
     bg_blur: 0, bg_saturate: 100, bg_brightness: 100, bg_opacity: 100, card_blur: "", header_style: "underlined",
     quick_launch: true, card_size: "", bg_scope: "", side_opacity: 55, card_color: "", card_opacity: 100,
     ...l,
@@ -1822,6 +1836,8 @@ export interface TileEdit {
   /** Decision 0074: the card's colour ("" = the page's) and its style; absent keeps them. */
   color?: string;
   color_style?: CardColorStyle;
+  /** Decision 0104: the card's own lines (a line left out follows the page); absent keeps them. */
+  show?: CardShow;
 }
 
 // --- home widgets (M32, decision 0065; internal/widgets, internal/api/widgets.go) ---

@@ -17,6 +17,9 @@ source carries; set it to the new number with the release's section.
   that cards in one row already line up and that it can leave empty space. Pages look the same as before.
 - **Clock, note and other widget-only cards in Home as YAML.** Renaming or moving one no longer fails on Apply, and
   leaving one out of the document removes it, like a link (listed as a removal before you apply).
+- **Choose the lines on your cards.** *Page settings* can turn off a card's address, the device it runs on, a guest's
+  line ("LXC running on …") and its description, for every card. A card can choose its own: click it and pick *Show*,
+  *Hide* or *As the page*. Home as YAML has them too (`show_address`… on the page, `show:` on a card).
 
 ## v1.15.0 — 2026-12-21
 

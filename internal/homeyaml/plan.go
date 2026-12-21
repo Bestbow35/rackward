@@ -466,7 +466,7 @@ func (pl *planner) groupOf(key string, all []entry) string {
 // tileOf is a card's stored choices as the document has them.
 func tileOf(c *Card, group string) store.HomeTile {
 	t := store.HomeTile{Name: c.Name, Category: group, URL: c.URL, Pinned: c.Pinned, Description: c.Description,
-		Icon: c.Icon, Color: strings.ToLower(c.Color), ColorStyle: c.ColorStyle}
+		Icon: c.Icon, Color: strings.ToLower(c.Color), ColorStyle: c.ColorStyle, Show: c.Show.store()}
 	if c.Span > 1 {
 		t.Span = c.Span
 	}
@@ -526,7 +526,7 @@ func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 		}
 	}
 	d := tileOf(c, group)
-	nt.Pinned, nt.Description, nt.Icon, nt.Span, nt.Color, nt.ColorStyle = d.Pinned, d.Description, d.Icon, d.Span, d.Color, d.ColorStyle
+	nt.Pinned, nt.Description, nt.Icon, nt.Span, nt.Color, nt.ColorStyle, nt.Show = d.Pinned, d.Description, d.Icon, d.Span, d.Color, d.ColorStyle, d.Show
 	if st.Span <= 1 && nt.Span <= 1 {
 		nt.Span = st.Span
 	}
@@ -553,7 +553,7 @@ func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 		name string
 		a, b any
 	}{{"description", st.Description, nt.Description}, {"icon", st.Icon, nt.Icon}, {"span", st.Span, nt.Span},
-		{"color", st.Color, nt.Color}, {"color style", st.ColorStyle, nt.ColorStyle}} {
+		{"color", st.Color, nt.Color}, {"color style", st.ColorStyle, nt.ColorStyle}, {"lines shown", showText(st.Show), showText(nt.Show)}} {
 		if f.a != f.b {
 			what = append(what, f.name)
 		}
@@ -564,6 +564,17 @@ func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 	pl.do(cmpOr(c.Name, t.Name)+": "+strings.Join(what, ", "), func(ctx context.Context, tg Target) error {
 		return tg.SetHomeTile(ctx, nt)
 	})
+}
+
+// showText is a card's line choices as one comparable string.
+func showText(c store.CardShow) string {
+	f := func(b *bool) string {
+		if b == nil {
+			return "-"
+		}
+		return fmt.Sprint(*b)
+	}
+	return f(c.Address) + f(c.Device) + f(c.Guest) + f(c.Description)
 }
 
 // --- widgets ---

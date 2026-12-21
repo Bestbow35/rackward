@@ -142,6 +142,48 @@ type HomeTile struct {
 	// ColorStyle how it is laid on: "" a tint, "gradient" or "solid" (decision 0074).
 	Color      string
 	ColorStyle string
+	// Show is the card's own choice of the lines under its name; a nil
+	// field follows the page's (decision 0104).
+	Show CardShow
+}
+
+// CardShow is a card's choice for each line it can show: nil = as the page
+// says, else shown or hidden on this card (decision 0104).
+type CardShow struct {
+	Address     *bool
+	Device      *bool
+	Guest       *bool
+	Description *bool
+}
+
+// args are the four choices as SQL values (NULL = the page's).
+func (c CardShow) args() []any {
+	v := func(b *bool) any {
+		if b == nil {
+			return nil
+		}
+		return b2i(*b)
+	}
+	return []any{v(c.Address), v(c.Device), v(c.Guest), v(c.Description)}
+}
+
+// showCols are home_tile's columns for a CardShow, in args' order.
+const showCols = "show_address, show_device, show_guest, show_description"
+
+// scanShow reads the four columns into a CardShow.
+type scanShow [4]sql.NullInt64
+
+func (n *scanShow) dest() []any { return []any{&n[0], &n[1], &n[2], &n[3]} }
+
+func (n *scanShow) show() CardShow {
+	b := func(x sql.NullInt64) *bool {
+		if !x.Valid {
+			return nil
+		}
+		v := x.Int64 == 1
+		return &v
+	}
+	return CardShow{Address: b(n[0]), Device: b(n[1]), Guest: b(n[2]), Description: b(n[3])}
 }
 
 // MaxTileSpan is the most columns a card takes.
@@ -220,14 +262,16 @@ func (t *HomeTile) clean() error {
 func (s *Store) HomeTiles(ctx context.Context) ([]HomeTile, error) {
 	var out []HomeTile
 	err := s.each(ctx, "home tiles", `SELECT key, name, category, url, hidden, pinned, position, manual, description, icon,
-		span, color, color_style FROM home_tile ORDER BY created_at, key`, func(rows *sql.Rows) error {
+		span, color, color_style, `+showCols+` FROM home_tile ORDER BY created_at, key`, func(rows *sql.Rows) error {
 		var t HomeTile
 		var hidden sql.NullInt64
 		var pinned, manual int
-		if err := rows.Scan(&t.Key, &t.Name, &t.Category, &t.URL, &hidden, &pinned, &t.Position, &manual,
-			&t.Description, &t.Icon, &t.Span, &t.Color, &t.ColorStyle); err != nil {
+		var show scanShow
+		if err := rows.Scan(append([]any{&t.Key, &t.Name, &t.Category, &t.URL, &hidden, &pinned, &t.Position, &manual,
+			&t.Description, &t.Icon, &t.Span, &t.Color, &t.ColorStyle}, show.dest()...)...); err != nil {
 			return err
 		}
+		t.Show = show.show()
 		if hidden.Valid {
 			h := hidden.Int64 == 1
 			t.Hidden = &h
@@ -250,9 +294,11 @@ func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
 		hidden = b2i(*t.Hidden)
 	}
 	if t.Manual {
+		args := append([]any{t.Name, t.Category, t.URL, hidden, b2i(t.Pinned), t.Description, t.Icon, t.Span, t.Color,
+			t.ColorStyle}, t.Show.args()...)
 		res, err := s.db.ExecContext(ctx, `UPDATE home_tile SET name = ?, category = ?, url = ?, hidden = ?, pinned = ?,
-			description = ?, icon = ?, span = ?, color = ?, color_style = ? WHERE key = ? AND manual = 1`, t.Name,
-			t.Category, t.URL, hidden, b2i(t.Pinned), t.Description, t.Icon, t.Span, t.Color, t.ColorStyle, t.Key)
+			description = ?, icon = ?, span = ?, color = ?, color_style = ?, show_address = ?, show_device = ?,
+			show_guest = ?, show_description = ? WHERE key = ? AND manual = 1`, append(args, t.Key)...)
 		if err != nil {
 			return fmt.Errorf("store: edit link: %w", err)
 		}
@@ -265,12 +311,14 @@ func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
 		return fmt.Errorf("%w: %s is a link", ErrInvalid, t.Key)
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, hidden, pinned, description, icon, span,
-		color, color_style) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		color, color_style, `+showCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET name = excluded.name, category = excluded.category, hidden = excluded.hidden,
 		pinned = excluded.pinned, description = excluded.description, icon = excluded.icon, span = excluded.span,
-		color = excluded.color, color_style = excluded.color_style
+		color = excluded.color, color_style = excluded.color_style, show_address = excluded.show_address,
+		show_device = excluded.show_device, show_guest = excluded.show_guest, show_description = excluded.show_description
 		WHERE manual = 0`,
-		t.Key, t.Name, t.Category, hidden, b2i(t.Pinned), t.Description, t.Icon, t.Span, t.Color, t.ColorStyle)
+		append([]any{t.Key, t.Name, t.Category, hidden, b2i(t.Pinned), t.Description, t.Icon, t.Span, t.Color, t.ColorStyle},
+			t.Show.args()...)...)
 	if err != nil {
 		return fmt.Errorf("store: save tile: %w", err)
 	}
@@ -297,8 +345,9 @@ func (s *Store) AddHomeLink(ctx context.Context, t HomeTile) (string, error) {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, url, pinned, position, manual,
-			description, icon, span, color, color_style) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`, key, t.Name,
-			t.Category, t.URL, b2i(t.Pinned), pos, t.Description, t.Icon, t.Span, t.Color, t.ColorStyle)
+			description, icon, span, color, color_style, `+showCols+`) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			append([]any{key, t.Name, t.Category, t.URL, b2i(t.Pinned), pos, t.Description, t.Icon, t.Span, t.Color,
+				t.ColorStyle}, t.Show.args()...)...)
 		return err
 	})
 	if err != nil {

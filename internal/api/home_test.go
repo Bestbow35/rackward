@@ -129,7 +129,23 @@ func TestHomeAPI(t *testing.T) {
 			t.Errorf("color %s: %d", bad, resp.StatusCode)
 		}
 	}
+	// A card's own lines (decision 0104): set alone, kept by an edit that leaves them out; null = the page's.
+	if resp, body := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false,"show":{"address":false,"guest":true}}`); resp.StatusCode != 204 {
+		t.Fatalf("show: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","category":"Docs","url":"https://wiki.example.com","hidden":null,"pinned":false}`); resp.StatusCode != 204 {
+		t.Fatalf("edit without show: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/home/tiles/link:1", `{"name":"Wiki","url":"https://wiki.example.com","show":{"adress":false}}`); resp.StatusCode != 400 {
+		t.Errorf("an unknown line: %d", resp.StatusCode)
+	}
 	h = get()
+	if s := h.Tiles[1].Show; s == nil || s.Address == nil || *s.Address || s.Guest == nil || !*s.Guest || s.Device != nil || s.Description != nil {
+		t.Errorf("the link's lines: %+v", s)
+	}
+	if h.Tiles[0].Show != nil {
+		t.Errorf("a card without its own lines: %+v", h.Tiles[0].Show)
+	}
 	if h.Tiles[0].Name != "Dashboards" || !h.Tiles[0].Pinned || h.Tiles[1].Name != "Wiki" || h.Tiles[2].App != "proxmox" {
 		t.Errorf("after edits: %+v", h.Tiles)
 	}

@@ -20,6 +20,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/Bestbow35/rackward/internal/home"
+	"github.com/Bestbow35/rackward/internal/store"
 )
 
 // MaxSize is the largest document Read takes.
@@ -68,11 +69,46 @@ type Card struct {
 	Span        int       `yaml:"span,omitempty"`
 	Color       string    `yaml:"color,omitempty"`
 	ColorStyle  string    `yaml:"color_style,omitempty"`
+	Show        *Show     `yaml:"show,omitempty"`
 	Hidden      bool      `yaml:"hidden,omitempty"`
 	Pinned      bool      `yaml:"pinned,omitempty"`
 	Widgets     *[]Widget `yaml:"widgets,omitempty"`
 	line        int
 	note        string // written as a comment: what Rackward found
+}
+
+// Show is a card's own choice of the lines under its name (decision 0104):
+// true shown, false hidden; a line left out follows the page's show_ setting.
+type Show struct {
+	Address     *bool `yaml:"address,omitempty"`
+	Device      *bool `yaml:"device,omitempty"`
+	Guest       *bool `yaml:"guest,omitempty"`
+	Description *bool `yaml:"description,omitempty"`
+}
+
+func showOf(c store.CardShow) *Show {
+	if c == (store.CardShow{}) {
+		return nil
+	}
+	return &Show{Address: c.Address, Device: c.Device, Guest: c.Guest, Description: c.Description}
+}
+
+func (s *Show) store() store.CardShow {
+	if s == nil {
+		return store.CardShow{}
+	}
+	return store.CardShow{Address: s.Address, Device: s.Device, Guest: s.Guest, Description: s.Description}
+}
+
+// UnmarshalYAML reads a card's show: strictly (an unknown line is a problem).
+func (s *Show) UnmarshalYAML(n *yaml.Node) error {
+	type plain Show
+	var v plain
+	if _, err := strict(n, &v); err != nil {
+		return err
+	}
+	*s = Show(v)
+	return nil
 }
 
 // Widget is a widget on a card or in the info strip. Keys are never written;
@@ -266,6 +302,11 @@ func (c Card) MarshalYAML() (any, error) {
 	}
 	if c.note != "" && len(n.Content) >= 2 {
 		n.Content[1].LineComment = c.note
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == "show" {
+			n.Content[i+1].Style = yaml.FlowStyle // show: {address: false}
+		}
 	}
 	// A comment a widget's own MarshalYAML sets is lost when the card is
 	// encoded through a node, so the widgets' notes are set here.

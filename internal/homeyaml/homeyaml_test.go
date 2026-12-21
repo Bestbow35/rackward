@@ -405,3 +405,58 @@ groups:
 		t.Errorf("Plex isn't kept at the end of the order:\n%s", strings.Join(f.calls, "\n"))
 	}
 }
+
+// The lines a card shows (decision 0104): the page's show_ settings and a card's own show:, written, read back
+// unchanged, and changed by a document.
+func TestCardLines(t *testing.T) {
+	ex := existing()
+	no := false
+	st := *ex.Tiles[2].Stored
+	st.Show = store.CardShow{Address: &no}
+	ex.Tiles[2].Stored = &st
+	ex.Look.ShowGuest = false
+	b, err := Write(ex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	for _, want := range []string{"show: {address: false}", "show_guest: false", "show_address: true"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the document lacks %q:\n%s", want, text)
+		}
+	}
+	check := func(doc string) *Plan {
+		t.Helper()
+		d, err := Read([]byte(doc))
+		if err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		return Check(d, ex, &fake{})
+	}
+	if p := check(text); len(p.Changes) > 0 || len(p.Problems) > 0 {
+		t.Errorf("a round trip: %v %v", p.Changes, p.Problems)
+	}
+	// The card's choice changed, the page's guest line back on.
+	changed := strings.Replace(strings.Replace(text, "show: {address: false}", "show: {address: true, description: false}", 1),
+		"show_guest: false", "show_guest: true", 1)
+	p := check(changed)
+	if len(p.Problems) > 0 || !slices.Contains(p.Changes, "Wiki: lines shown") || !slices.Contains(p.Changes, "Page settings: show_guest") {
+		t.Fatalf("changes %v, problems %v", p.Changes, p.Problems)
+	}
+	f := &fake{}
+	Apply(context.Background(), p, f)
+	i := slices.IndexFunc(f.tiles, func(x store.HomeTile) bool { return x.Key == "link:1" })
+	if i < 0 || f.tiles[i].Show.Address == nil || !*f.tiles[i].Show.Address || f.tiles[i].Show.Description == nil ||
+		*f.tiles[i].Show.Description || f.tiles[i].Show.Device != nil {
+		t.Errorf("saved %+v", f.tiles)
+	}
+	// Left out: the card follows the page again.
+	if p := check(strings.Replace(text, "        show: {address: false}\n", "", 1)); !slices.Contains(p.Changes, "Wiki: lines shown") {
+		t.Errorf("show left out: %v", p.Changes)
+	}
+	// A line show: doesn't have is a problem, at its line.
+	bad := strings.Replace(text, "show: {address: false}", "show: {adress: false}", 1)
+	if _, err := Read([]byte(bad)); err == nil || !strings.Contains(err.Error(), `"adress" isn't a setting`) {
+		t.Errorf("an unknown line: %v", err)
+	}
+}

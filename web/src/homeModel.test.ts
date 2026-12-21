@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HomeTile } from "./api";
-import { applyTilePatch, tileEdit } from "./homeModel";
+import { applyTilePatch, cardLines, cardSub, tileEdit, withLine } from "./homeModel";
 
 const svc: HomeTile = {
   key: "service:1", kind: "service", name: "Sonarr", app: "sonarr", app_name: "Sonarr", category: "Media", url: "http://10.0.0.5:8989",
@@ -33,5 +33,42 @@ describe("applyTilePatch", () => {
       icon_dark: "/i/plex", pinned: true });
     // Clearing a discovered card's name goes back to the app's.
     expect(applyTilePatch({ ...svc, name: "TV", renamed: true }, { name: "" })).toMatchObject({ name: "Sonarr", renamed: false });
+  });
+});
+
+// Decision 0104: the lines under a card's name.
+describe("cardLines", () => {
+  const all = { show_address: true, show_device: true, show_guest: true, show_description: true };
+  const guest: HomeTile = { ...svc, device_name: "media-01", description: "Downloads TV" };
+
+  it("follows the page, and a card's own choice over it", () => {
+    expect(cardLines(svc, all)).toEqual({ address: true, device: true, guest: true, description: true });
+    const page = { ...all, show_address: false, show_guest: false };
+    expect(cardLines(svc, page)).toEqual({ address: false, device: true, guest: false, description: true });
+    expect(cardLines({ show: { address: true, description: false } }, page)).toEqual({ address: true, device: true, guest: false, description: false });
+  });
+
+  it("Hide IPs hides every address; Show IPs reads the page as showing them", () => {
+    expect(cardLines({ show: { address: true } }, all, "hidden").address).toBe(false);
+    expect(cardLines(svc, { ...all, show_address: false }, "shown").address).toBe(true);
+    expect(cardLines({ show: { address: false } }, all, "shown").address).toBe(false);
+  });
+
+  it("puts the device's name in the description's place only when it is shown", () => {
+    const l = cardLines(guest, all);
+    expect(cardSub(guest, l)).toBe("Downloads TV");
+    expect(cardSub(guest, { ...l, description: false })).toBe("media-01");
+    expect(cardSub(guest, { ...l, description: false, device: false })).toBe("");
+    expect(cardSub({ ...guest, description: "" }, { ...l, device: false })).toBe("");
+    expect(cardSub({ ...guest, device_name: "sonarr" }, { ...l, description: false })).toBe(""); // the card's own name
+  });
+
+  it("sets one line, or takes it back to the page's", () => {
+    expect(withLine(undefined, "address", false)).toEqual({ address: false });
+    expect(withLine({ address: false, guest: true }, "address", undefined)).toEqual({ guest: true });
+    const t = applyTilePatch(svc, { show: withLine({ address: false }, "address", undefined) });
+    expect(t.show).toBeUndefined();
+    expect(tileEdit(svc, { show: { guest: false } }).show).toEqual({ guest: false });
+    expect(tileEdit(svc, { name: "x" }).show).toBeUndefined(); // left out: kept
   });
 });
