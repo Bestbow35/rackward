@@ -1,5 +1,5 @@
 // What the Racks page says about hardware and cables (decision 0111). Pure: no React, no I/O.
-import type { Asset, Ports, PowerMeter, PowerReport, Rack, RackCable, RackItem, RackItemInput, RackItemKind, TopoNode } from "./api";
+import type { Asset, Ports, PowerMeter, PowerReport, Rack, RackCable, RackItem, RackItemInput, RackItemKind, TopoLink, TopoNode } from "./api";
 import type { Wire, WireEnd } from "./RackCables";
 import { kindNames, type Preset } from "./hardware";
 
@@ -120,6 +120,75 @@ export function wiresOf(wires: Wire[], item: number, panels: Set<number>): Set<s
     }
   }
   return out;
+}
+
+/** A place a run passes: an item, with the port the cable comes in at and the one it leaves by, or outside the rack. */
+export interface Stop {
+  item?: number;
+  in?: string;
+  out?: string;
+  exit?: string;
+}
+/** A whole run, end to end: legs[i] joins stops[i] and stops[i + 1]. */
+export interface Run {
+  stops: Stop[];
+  legs: Wire[];
+}
+
+/** The run a wire belongs to, followed both ways through patch panels (front n to back n). It starts at hardware when
+ * one end is hardware, and ends outside the rack when it leaves it. */
+export function runOf(wires: Wire[], wire: Wire, panels: Set<number>): Run {
+  const byPort = new Map<string, Wire>();
+  for (const w of wires) for (const e of [w.a, w.b]) if (e) byPort.set(portKey(e), w);
+  const seen = new Set([wire.key]);
+  const walk = (from: Wire, to: WireEnd | undefined): Run => {
+    const run: Run = { stops: [], legs: [] };
+    for (let w = from, e = to; ; ) {
+      if (!e) {
+        run.stops.push({ exit: w.exit ?? "" });
+        return run;
+      }
+      const through = e.port.startsWith("r") ? e.port.slice(1) : `r${e.port}`;
+      const next = panels.has(e.item) ? byPort.get(`${e.item}:${through}`) : undefined;
+      if (!next || seen.has(next.key)) {
+        run.stops.push({ item: e.item, in: e.port });
+        return run;
+      }
+      seen.add(next.key);
+      run.stops.push({ item: e.item, in: e.port, out: through });
+      run.legs.push(next);
+      e = portKey(next.a) === `${e.item}:${through}` ? next.b : next.a;
+      w = next;
+    }
+  };
+  const flip = (r: Run): Run => ({ stops: r.stops.map((s) => ({ ...s, in: s.out, out: s.in })).reverse(), legs: [...r.legs].reverse() });
+  const before = flip(walk(wire, wire.a));
+  const after = walk(wire, wire.b);
+  const run: Run = { stops: [...before.stops, ...after.stops], legs: [...before.legs, wire, ...after.legs] };
+  const rank = (s: Stop) => (s.item === undefined ? 2 : panels.has(s.item) ? 1 : 0);
+  return rank(run.stops[0]!) > rank(run.stops[run.stops.length - 1]!) ? flip(run) : run;
+}
+
+/** The discovered link a run carries: the one a cable is tied to, else the only one seen at the port it starts or ends at. */
+export function linkOfRun(run: Run, links: TopoLink[], deviceOf: (item: number) => string | undefined): TopoLink | undefined {
+  const tied = run.legs.find((w) => w.link)?.link;
+  if (tied) return tied;
+  for (const s of run.stops) {
+    const dev = s.item === undefined ? undefined : deviceOf(s.item);
+    const port = s.in ?? s.out;
+    if (!dev || !port) continue;
+    const at = links.filter((l) => [l.a, l.b].some((e) => e.device_id === dev && e.interface === port));
+    if (at.length === 1) return at[0];
+  }
+  return undefined;
+}
+
+/** The end of that link that isn't in the racks, when exactly one end isn't: what is at the far end of the cable. */
+export function farEnd(run: Run, link: TopoLink | undefined, deviceOf: (item: number) => string | undefined): TopoLink["a"] | undefined {
+  if (!link) return undefined;
+  const here = new Set(run.stops.map((s) => (s.item === undefined ? undefined : deviceOf(s.item))));
+  const away = [link.a, link.b].filter((e) => !here.has(e.device_id));
+  return away.length === 1 ? away[0] : undefined;
 }
 
 /** What plugging a cable in hand into a port with a discovered link does (decision 0111): a free patch panel front

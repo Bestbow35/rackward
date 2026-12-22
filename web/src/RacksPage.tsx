@@ -4,8 +4,8 @@
 // switches and servers, live ports.
 //
 // Three modes (decision 0111). View, the first: click hardware to light up its
-// cables and see its health, power and cables beside the racks. Arrange: drag hardware from the side lists or within the racks;
-// click an empty slot or an item for a form. Cabling: the hardware is locked
+// cables and see its health, power and cables beside the racks; new hardware is dragged in from the side lists, as in
+// Arrange (decision 0113). Arrange: also drag within the racks; click an item for its form. Cabling: the hardware is locked
 // and the racks become a canvas you zoom with the wheel and pan by dragging;
 // click a port, then the port it connects to; click a cable to edit it in the
 // panel on the right. Zoom is a transform on a fixed layout, so ports never
@@ -26,8 +26,9 @@ import { RackBack, RackFace, SHELF_PLATE, ShelfThing } from "./RackFace";
 import { RackInspector, RackOverview } from "./RackInspector";
 import {
   canShelve, canSwap, copyLabel, findItems, freeStarts, fullDepth, isShelf, MAX_ON_SHELF, modelText, nudge, onShelf, placeAt, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion,
-  sideOf, tintsFor, troubleOf, upsByDevice, usedUnits, wiresOf, type Face, type Tint, type Tinting,
+  runOf, sideOf, tintsFor, troubleOf, upsByDevice, usedUnits, wiresOf, type Face, type Tint, type Tinting,
 } from "./rackView";
+import { runText, type RunNames } from "./RackRoute";
 import { useTouchDrag } from "./useTouchDrag";
 import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Category, type Preset } from "./hardware";
 import { closeTo, href, navigate, useViewState, type Route } from "./route";
@@ -317,6 +318,20 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     setBuilding(null);
     onPick(null);
   }, [mode, onPick]);
+  // "Add hardware": to the list it is dragged from, in place of the details.
+  const palRef = useRef<HTMLElement>(null);
+  const [calling, setCalling] = useState(0);
+  const callPalette = () => {
+    if (picked) closePicked();
+    setTab("hardware");
+    setCalling((n) => n + 1);
+  };
+  useEffect(() => {
+    if (!calling || picked) return;
+    palRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const t = window.setTimeout(() => setCalling(0), 1600);
+    return () => window.clearTimeout(t);
+  }, [calling, picked]);
   const setMode = (m: Mode) => {
     setModeState(m);
     store(MODE_KEY, m);
@@ -369,7 +384,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const pickedItem = mode === "view" ? allItems.get(picked) : undefined;
   const panels = useMemo(() => new Set([...allItems.values()].filter((it) => it.kind === "patch").map((it) => it.id)), [allItems]);
   const pickedId = pickedItem?.id;
-  const lit = useMemo(() => (cabling ? undefined : pickedId ? wiresOf(wires, pickedId, panels) : new Set<string>()), [cabling, pickedId, wires, panels]);
+  const lit = useMemo(() => (cabling ? undefined : pickedId ? wiresOf(wires, pickedId, panels) : undefined), [cabling, pickedId, wires, panels]);
   // Keep what is selected in sight: clear of the details on a small screen, or in another rack when followed there.
   useEffect(() => {
     if (pickedId) document.querySelector(`.rk-racks [data-item="${pickedId}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
@@ -378,6 +393,19 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const portText = (item: number, key: string) => {
     const dev = allItems.get(item)?.device_id;
     return (dev && live.get(dev)?.ports.find((p) => p.name === key)?.display) || portName(key);
+  };
+  /** Names for a cable's run, step by step. */
+  const runNames: RunNames = {
+    name: (item) => itemName(allItems.get(item), byId),
+    port: portText,
+    where: (item) => {
+      const it = allItems.get(item);
+      const rack = racks?.find((r) => r.id === it?.rack_id);
+      return it && rack ? `${rack.name} · ${span(it.position, it.height)}` : "";
+    },
+    device: (item) => allItems.get(item)?.device_id,
+    byId,
+    links,
   };
   const drawCables = cabling || showCables;
   // From the rear only cables with an end there are drawn; the other end goes round to the front.
@@ -749,6 +777,11 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const overlay = (
     <CableOverlay
       wires={seen}
+      all={wires}
+      panels={panels}
+      names={runNames}
+      tips={!pending && !picking}
+      taps={mode === "view"}
       behind={face === "rear"}
       itemRack={itemRack}
       mode={colorMode}
@@ -758,6 +791,51 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       lit={lit}
       onWire={onWire}
     />
+  );
+  // What to mount, to drag onto a rack: beside the racks in View and Arrange (decision 0113).
+  const palette = (
+    <aside className={`card rk-pal ${calling ? "called" : ""}`} ref={palRef} aria-label="Hardware to add">
+      <div className="seg rk-tabs" role="tablist">
+        <button role="tab" aria-pressed={tab === "devices"} aria-selected={tab === "devices"} onClick={() => setTab("devices")}>
+          Your devices
+        </button>
+        <button role="tab" aria-pressed={tab === "hardware"} aria-selected={tab === "hardware"} onClick={() => setTab("hardware")}>
+          Hardware library
+        </button>
+      </div>
+      {tab === "devices" ? (
+        <DeviceList
+          nodes={nodes.filter((n) => !mounted.has(n.id))}
+          lookOf={newFromDevice}
+          onTouchDrag={(e, n) => {
+            const it = newFromDevice(n);
+            touchDrag(e, { what: "new", item: it, offset: it.height - 1 }, n.name || n.mgmt_ip || "device");
+          }}
+          onDrag={(e, n) => {
+            const it = newFromDevice(n);
+            startDrag(e, { what: "new", item: it, offset: it.height - 1 });
+          }}
+          onEnd={endDrag}
+          onMount={(n) => setDraft({ init: newFromDevice(n) })}
+        />
+      ) : (
+        <Library
+          onTouchDrag={(e, p) => touchDrag(e, { what: "new", item: newFromPreset(p), offset: p.height - 1 }, p.name)}
+          onDrag={(e, p) => startDrag(e, { what: "new", item: newFromPreset(p), offset: p.height - 1 })}
+          onEnd={endDrag}
+          onPick={(p) => setDraft({ init: newFromPreset(p) })}
+        />
+      )}
+      <p className="rk-hint">
+        {mode === "view"
+          ? touch
+            ? "Hold something for a moment, then drag it onto a rack or a shelf, or tap an empty slot."
+            : "Drag onto a rack or a shelf, or click an empty slot. To move what is already mounted, use Arrange hardware."
+          : touch
+          ? "Hold something for a moment, then drag it onto a rack, or tap an empty slot. Tap anything mounted to change it."
+          : "Drag onto a rack or a shelf, or click an empty slot. Drop something on another item to swap them. Click anything mounted to change it, or move it with the up and down arrow keys."}
+      </p>
+    </aside>
   );
   const pickedNode = pickedItem?.device_id ? byId.get(pickedItem.device_id) : undefined;
   const pendingName = pending ? `${itemName(allItems.get(pending.item), byId)}, ${portText(pending.item, pending.key)}` : "";
@@ -777,7 +855,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           <PortMapMenu />
           {!cabling && (
             <>
-              <button onClick={() => setDraft({ init: {} })} disabled={!racks?.length}>
+              <button onClick={callPalette} disabled={!racks?.length} title="Show the list to drag hardware from">
                 <Icon name="plus" size={16} /> Add hardware
               </button>
               <button className="primary" onClick={() => setRackForm("new")}>
@@ -1072,6 +1150,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     node={pickedNode}
                     preset={lookFor(pickedItem, pickedNode)}
                     wires={wires}
+                    routeText={(w) => runText(runOf(wires, w, panels), runNames)}
                     power={power}
                     ups={pickedNode && ups.get(pickedNode.id)}
                     mgmt={itemBmc.has(pickedItem.id) ? mgmtFor(pickedItem, lookFor(pickedItem, pickedNode), pickedNode) : undefined}
@@ -1084,47 +1163,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     onDuplicate={() => duplicate(pickedItem)}
                   />
                 ) : (
-                  <RackOverview racks={racks} byId={byId} ups={ups} power={power} nameOf={(it) => itemName(it, byId)} onPick={setPicked} />
+                  <div className="rk-side">
+                    {palette}
+                    <RackOverview racks={racks} byId={byId} ups={ups} power={power} nameOf={(it) => itemName(it, byId)} onPick={setPicked} />
+                  </div>
                 )
               ) : (
-              <aside className="card rk-pal">
-                <div className="seg rk-tabs" role="tablist">
-                  <button role="tab" aria-pressed={tab === "devices"} aria-selected={tab === "devices"} onClick={() => setTab("devices")}>
-                    Your devices
-                  </button>
-                  <button role="tab" aria-pressed={tab === "hardware"} aria-selected={tab === "hardware"} onClick={() => setTab("hardware")}>
-                    Hardware library
-                  </button>
-                </div>
-                {tab === "devices" ? (
-                  <DeviceList
-                    nodes={nodes.filter((n) => !mounted.has(n.id))}
-                    lookOf={newFromDevice}
-                    onTouchDrag={(e, n) => {
-                      const it = newFromDevice(n);
-                      touchDrag(e, { what: "new", item: it, offset: it.height - 1 }, n.name || n.mgmt_ip || "device");
-                    }}
-                    onDrag={(e, n) => {
-                      const it = newFromDevice(n);
-                      startDrag(e, { what: "new", item: it, offset: it.height - 1 });
-                    }}
-                    onEnd={endDrag}
-                    onMount={(n) => setDraft({ init: newFromDevice(n) })}
-                  />
-                ) : (
-                  <Library
-                    onTouchDrag={(e, p) => touchDrag(e, { what: "new", item: newFromPreset(p), offset: p.height - 1 }, p.name)}
-                    onDrag={(e, p) => startDrag(e, { what: "new", item: newFromPreset(p), offset: p.height - 1 })}
-                    onEnd={endDrag}
-                    onPick={(p) => setDraft({ init: newFromPreset(p) })}
-                  />
-                )}
-                <p className="rk-hint">
-                  {touch
-                    ? "Hold something for a moment, then drag it onto a rack, or tap an empty slot. Tap anything mounted to change it."
-                    : "Drag onto a rack or a shelf, or click an empty slot. Drop something on another item to swap them. Click anything mounted to change it, or move it with the up and down arrow keys."}
-                </p>
-              </aside>
+                palette
               )}
             </div>
           ))
@@ -1547,7 +1592,6 @@ function RackView({ r, byId, live, ups, U, W, plugs, locked, viewing, face, tint
             onDrop={onDrop}
           >
             {!locked &&
-              !viewing &&
               rows
                 .map((i) => r.units - i)
                 .filter((u) => !taken.has(u))

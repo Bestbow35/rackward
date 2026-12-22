@@ -774,13 +774,6 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [quick, edit]);
-  useEffect(() => {
-    const prev = document.title;
-    if (look.title) document.title = look.title;
-    return () => {
-      document.title = prev;
-    };
-  }, [look.title]);
 
   const addrShown = addressesShown(addrPref, look.show_address);
   const toggleAddr = () => {

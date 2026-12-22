@@ -16,12 +16,13 @@ const statusText = { up: "Up", down: "Down", unknown: "Status unknown", gone: "N
 const upsText: Record<string, string> = { online: "On mains", on_battery: "On battery", bypass: "Bypass", off: "Output off" };
 const FEW = 8;
 
-export function RackInspector({ item, rack, node, preset, wires, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate }: {
+export function RackInspector({ item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate }: {
   item: RackItem;
   rack: Rack;
   node?: TopoNode;
   preset: Preset;
   wires: Wire[]; // every wire drawn
+  routeText: (w: Wire) => string; // the whole run a wire belongs to, in one line
   power: PowerReport | null;
   ups?: PowerMeter;
   mgmt?: { kind: string; on: boolean; name?: string }; // its iLO / iDRAC, when one is set
@@ -120,7 +121,7 @@ export function RackInspector({ item, rack, node, preset, wires, power, ups, mgm
             {(all ? mine : mine.slice(0, FEW)).map(({ w, port, there }) => {
               const to = there && endText(there);
               return (
-                <li key={w.key} title={w.title.split(" · click")[0]}>
+                <li key={w.key} title={routeText(w)}>
                   <span>{port}</span>
                   <span className={w.down ? "bad" : "muted"}>
                     {there && to ? (
@@ -255,7 +256,7 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
           )}
         </section>
       )}
-      <p className="rk-hint">Click any hardware to see its health, power and cables. Click a lit port to open it.</p>
+      <p className="rk-hint">Point at a cable to see its whole route. Click any hardware to see its health, power and cables. Click a lit port to open it.</p>
     </aside>
   );
 }

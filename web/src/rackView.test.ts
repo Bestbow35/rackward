@@ -3,7 +3,7 @@ import type { PowerMeter, Rack, RackCable, RackItem, TopoLink, TopoNode } from "
 import type { Preset } from "./hardware";
 import type { Wire } from "./RackCables";
 import {
-  canSwap, copyLabel, findItems, freeStarts, lampOf, modelText, nudge, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion, tintsFor, troubleOf, upsScreen, usedUnits, wiresOf,
+  canSwap, copyLabel, findItems, freeStarts, lampOf, modelText, farEnd, linkOfRun, nudge, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion, runOf, tintsFor, troubleOf, upsScreen, usedUnits, wiresOf,
 } from "./rackView";
 
 const sw: Preset = { id: "sw", name: "Switch, 24 ports", category: "network", kind: "switch", height: 1, ports: 24, look: { t: "switch", style: "generic", sfp: 0 } };
@@ -62,6 +62,32 @@ describe("wiresOf", () => {
     const ws = [wire("a", [1, "p5"], [2, "5"]), wire("b", [2, "r5"], [3, "nic"]), wire("c", [1, "p6"], [2, "6"])];
     expect([...wiresOf(ws, 3, new Set([2]))].sort()).toEqual(["a", "b"]);
     expect([...wiresOf(ws, 1, new Set([2]))].sort()).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("runOf", () => {
+  const panels = new Set([2, 4]);
+  const ports = (r: ReturnType<typeof runOf>) => r.stops.map((s) => (s.item === undefined ? `out:${s.exit}` : `${s.item}:${s.in ?? ""}>${s.out ?? ""}`));
+  it("tells the whole run from any of its cables, starting at the hardware", () => {
+    const ws = [wire("a", [2, "5"], [1, "p5"]), wire("b", [2, "r5"], [4, "r9"]), { ...wire("c", [4, "9"]), exit: "desk" }, wire("x", [1, "p6"], [2, "6"])];
+    for (const w of ws.slice(0, 3)) {
+      const r = runOf(ws, w, panels);
+      expect(ports(r)).toEqual(["1:>p5", "2:5>r5", "4:r9>9", "out:desk"]);
+      expect(r.legs.map((l) => l.key)).toEqual(["a", "b", "c"]);
+    }
+  });
+  it("stops at a panel port with nothing on its other side, and doesn't go round a loop for ever", () => {
+    expect(ports(runOf([wire("a", [2, "5"], [1, "p5"])], wire("a", [2, "5"], [1, "p5"]), panels))).toEqual(["1:>p5", "2:5>"]);
+    const loop = [wire("a", [2, "1"], [4, "1"]), wire("b", [2, "r1"], [4, "r1"])];
+    expect(runOf(loop, loop[0]!, panels).legs).toHaveLength(2);
+  });
+  it("names what discovery sees at the far end, only when it is sure", () => {
+    const link = (id: string, a: [string, string], b: [string, string]) => ({ id, a: { device_id: a[0], interface: a[1] }, b: { device_id: b[0], interface: b[1] } }) as TopoLink;
+    const run = runOf([{ ...wire("a", [1, "p5"]), exit: "desk" }], { ...wire("a", [1, "p5"]), exit: "desk" }, panels);
+    const dev = (item: number) => (item === 1 ? "sw" : undefined);
+    const one = [link("L", ["pc", "eth0"], ["sw", "p5"]), link("M", ["tv", "eth0"], ["sw", "p6"])];
+    expect(farEnd(run, linkOfRun(run, one, dev), dev)?.device_id).toBe("pc");
+    expect(linkOfRun(run, [...one, link("N", ["nas", "eth0"], ["sw", "p5"])], dev)).toBeUndefined();
   });
 });
 

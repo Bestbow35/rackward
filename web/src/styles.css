@@ -5551,6 +5551,7 @@ h3 .health-sum {
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--u) - 1px), var(--rack-slot-line) calc(var(--u) - 1px), var(--rack-slot-line) var(--u));
 }
 .rk-slot {
+  pointer-events: none; /* only shows where it lands: the drop goes to the bay under it */
   position: absolute;
   left: 0;
   right: 0;
@@ -6844,6 +6845,32 @@ h3 .health-sum {
   position: sticky;
   top: 16px;
 }
+/* "Add hardware" points at the list to drag from. */
+.rk-pal.called {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+/* View with nothing selected: the list, then the racks at a glance. They stay beside a tall rack while it scrolls. */
+.rk-side {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 14px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.rk-side > .card {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+@media (max-width: 1180px) {
+  .rk-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
 /* View mode: what the selected hardware is doing (RackInspector.tsx). */
 .rk-insp {
   position: sticky;
@@ -7043,7 +7070,7 @@ h3 .health-sum {
 }
 .wire .hit {
   stroke: transparent;
-  stroke-width: 7;
+  stroke-width: var(--hit, 7);
   pointer-events: stroke;
 }
 /* Cables only take clicks in cabling mode with no cable in hand. */
@@ -7057,30 +7084,128 @@ h3 .health-sum {
 .rk-wires.has-active .wire:not(.active) {
   opacity: 0.22;
 }
-/* Outside cabling, cables stay out of the way until their hardware is selected (decision 0111); one that is down still shows. */
-.rk-wires.faint .wire:not(.lit) {
-  opacity: 0.18;
+/* Every cable is drawn in full. With hardware selected, or a cable pointed at, the others step back but can still be
+   followed (decision 0113); one that is down keeps showing. */
+.wire {
+  transition: opacity 0.12s;
 }
-.rk-wires.faint .wire.down:not(.lit) {
+.rk-wires.has-lit .wire:not(.lit),
+.rk-wires.has-hot .wire:not(.hot) {
+  opacity: 0.3;
+}
+.rk-wires.has-lit .wire.down:not(.lit) {
   opacity: 0.75;
+}
+.rk-wires.has-hot .wire.hot {
+  opacity: 1;
+}
+.wire.hot .core {
+  stroke-width: 3.8;
+  opacity: 1;
+  filter: drop-shadow(0 0 3px rgb(255 255 255 / 70%));
+}
+.wire.hot .shade {
+  stroke-width: 6;
+}
+/* The run of the cable pointed at, beside the pointer. */
+.rk-run {
+  position: fixed;
+  z-index: 1500;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  font-size: 12.5px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.rk-run p {
+  margin: 0;
+}
+.rr-head {
+  font-weight: 650;
+  font-size: 13.5px;
+}
+.rk-run .rr-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.rr-steps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.rr-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-left: 20px;
+}
+.rr-steps li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 1px;
+  top: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+}
+.rr-stop {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.rr-leg {
+  padding: 5px 0 9px;
+  color: var(--muted);
+}
+.rr-leg::before {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  top: 9px;
+  bottom: -6px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--cc);
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 35%);
+}
+.rr-leg.found::before {
+  background: repeating-linear-gradient(180deg, var(--cc) 0 4px, transparent 4px 7px);
+  box-shadow: none;
+}
+.rk-run .rr-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
 }
 .wire.active .core {
   stroke-width: 4;
   filter: drop-shadow(0 0 4px rgb(255 255 255 / 80%));
 }
 .wire .shade {
-  stroke: rgb(0 0 0 / 45%);
-  stroke-width: 4.6;
+  stroke: rgb(0 0 0 / 60%);
+  stroke-width: 4.8;
 }
 .wire.black .shade {
   stroke: rgb(255 255 255 / 45%); /* a black cable on the dark bay */
 }
 .wire .core {
-  stroke-width: 2.7;
+  stroke-width: 3;
 }
 .wire.found .core {
-  stroke-width: 2.1;
-  opacity: 0.85;
+  stroke-width: 2.5;
 }
 .wire.m-fiber .core {
   stroke-width: 2.4;
@@ -7110,16 +7235,19 @@ h3 .health-sum {
 }
 .wire.idle .core,
 .wire.idle .glass {
-  opacity: 0.45;
+  opacity: 0.6;
 }
 .wire.idle:hover .core {
   opacity: 1;
 }
 .wire.found.exit .core {
-  opacity: 0.55;
+  opacity: 0.8;
 }
 .wire.found.exit:hover .core {
   opacity: 1;
+}
+.exit-badge {
+  pointer-events: auto; /* its tooltip lists where they go */
 }
 .exit-badge rect {
   fill: var(--ink);

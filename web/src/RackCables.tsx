@@ -5,10 +5,13 @@
 // nearer cable channel; between racks, cables go up the channel, over the
 // tops and down the other rack; a cable that leaves the rack goes up and out
 // through the top, with a count per side.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { api, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
 import { cableHex, guessMedia, mediaNames, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
+import { createPortal } from "react-dom";
 import { presetFor } from "./hardware";
+import { RunCard, type RunNames } from "./RackRoute";
+import { runOf } from "./rackView";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
 
@@ -36,7 +39,7 @@ export interface Wire {
 export type ColorMode = "speed" | "color";
 
 const isRear = (port: string) => /^r\d+$/.test(port);
-const sourceName: Record<string, string> = { lldp: "found by LLDP", lacp: "found by LACP", fdb: "found by MAC table", manual: "added by hand" };
+export const sourceName: Record<string, string> = { lldp: "found by LLDP", lacp: "found by LACP", fdb: "found by MAC table", manual: "added by hand" };
 
 /** A port's name for people: "port 7", "SFP 2", "back of 12", or the interface name. */
 export function portName(port: string): string {
@@ -231,6 +234,9 @@ type End = { p: P; box: Box; rear: boolean };
 /** Where a cable leaves its item toward dir (-1 up, +1 down): the item's edge (a panel's back is already there). */
 const edgeY = (e: End, dir: number) => (e.rear ? e.p.y : dir > 0 ? e.box.b - 1 : e.box.t + 1);
 
+/** The cable channels start this far out on the rails, so the cables in them don't cover status lights and names. */
+const CHANNEL = 5;
+
 /** Short hops hang between the ports; longer runs go out along the item's
  * edge, down the nearer cable channel and back in. */
 function inRack(a: End, b: End, bay: Box, lane: number): string {
@@ -249,7 +255,7 @@ function inRack(a: End, b: End, bay: Box, lane: number): string {
   const ya = edgeY(a, dir);
   const yb = edgeY(b, -dir);
   const left = (a.p.x + b.p.x) / 2 < (bay.l + bay.r) / 2;
-  const cx = left ? bay.l + 4 + lane : bay.r - 4 - lane;
+  const cx = left ? bay.l - CHANNEL + lane : bay.r + CHANNEL - lane;
   return ortho([a.p, { x: a.p.x, y: ya }, { x: cx, y: ya }, { x: cx, y: yb }, { x: b.p.x, y: yb }, b.p]);
 }
 
@@ -270,16 +276,16 @@ function betweenRacks(a: End, b: End, A: Box, B: Box, lane: number): string {
   if (below || above) {
     const [u, l, U, L] = below ? [a, b, A, B] : [b, a, B, A];
     const toRight = (L.l + L.r) / 2 > (U.l + U.r) / 2;
-    const ux = toRight ? U.r - 4 - lane : U.l + 4 + lane;
-    const lx = toRight ? L.l + 4 + lane : L.r - 4 - lane;
+    const ux = toRight ? U.r + CHANNEL - lane : U.l - CHANNEL + lane;
+    const lx = toRight ? L.l - CHANNEL + lane : L.r + CHANNEL - lane;
     const gap = U.b + 14 + lane;
     const ya = edgeY(u, 1);
     const yb = edgeY(l, -1);
     return ortho([u.p, { x: u.p.x, y: ya }, { x: ux, y: ya }, { x: ux, y: gap }, { x: lx, y: gap }, { x: lx, y: yb }, { x: l.p.x, y: yb }, l.p]);
   }
   const toRight = (B.l + B.r) / 2 > (A.l + A.r) / 2;
-  const ax = toRight ? A.r - 4 - lane : A.l + 4 + lane;
-  const bx = toRight ? B.l + 4 + lane : B.r - 4 - lane;
+  const ax = toRight ? A.r + CHANNEL - lane : A.l - CHANNEL + lane;
+  const bx = toRight ? B.l - CHANNEL + lane : B.r + CHANNEL - lane;
   const top = Math.min(A.t, B.t) - 12 - lane;
   const ya = edgeY(a, -1);
   const yb = edgeY(b, -1);
@@ -290,15 +296,20 @@ function betweenRacks(a: End, b: End, A: Box, B: Box, lane: number): string {
  * coordinates, so a zoom transform on it needs no re-measuring. The container
  * is the SVG's parent: its own ref is attached before this effect runs, a
  * parent's ref isn't. */
-export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, active, lit, behind, onWire }: {
+export function CableOverlay({ wires, all, panels, names, itemRack, mode, layoutKey, interactive, active, lit, behind, tips, taps, onWire }: {
   wires: Wire[];
+  all: Wire[]; // every wire, also the ones only the other side of the rack shows: a run is told whole
+  panels: Set<number>;
+  names: RunNames;
   itemRack: Map<number, number>;
   mode: ColorMode;
   layoutKey: string;
   interactive: boolean; // cables take clicks (cabling mode, no cable in hand)
   active?: string; // the wire being edited: the others fade
-  lit?: Set<string>; // the selected hardware's wires; given (also empty), every other wire is faint (decision 0111)
+  lit?: Set<string>; // the selected hardware's wires: every other wire steps back (decisions 0111, 0113)
   behind: boolean; // the racks are seen from the rear: backs of patch panels are in plain sight
+  tips: boolean; // pointing at a cable tells its run (not with a cable in hand)
+  taps: boolean; // a finger's tap on a cable tells it too
   onWire: (w: Wire) => void;
 }) {
   const [geo, setGeo] = useState<{ pts: Record<string, P>; items: Record<number, Box>; bays: Record<number, Box>; w: number; h: number }>({
@@ -372,6 +383,11 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
     return () => ((alive = false), ro.disconnect(), window.cancelAnimationFrame(f), window.clearTimeout(t));
   }, [wiresKey, layoutKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const { tip, box } = useCableTip(svgRef, wires, tips, taps);
+  const tipWire = tip && wires.find((w) => w.key === tip.key);
+  const run = tipWire && runOf(all, tipWire, panels);
+  const hot = run && new Set(run.legs.map((w) => w.key));
+
   // Cables leaving each rack, per side, for the count at the top; a lane per cable in each channel.
   const exits = new Map<string, { x: number; y: number; n: number; names: string[] }>();
   const lanes = new Map<string, number>();
@@ -402,7 +418,7 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
       } else d = betweenRacks(a, b, A, B, lane(`x:${Math.min(ra!, rb!)}:${Math.max(ra!, rb!)}`));
     } else {
       const left = a.p.x < (A.l + A.r) / 2;
-      const x = left ? A.l + 4 : A.r - 4;
+      const x = left ? A.l - CHANNEL : A.r + CHANNEL;
       const ln = lane(`${ra}:${left ? "l" : "r"}`);
       d = exitPath(a, A, left ? x + ln : x - ln);
       const k = `${ra}:${left ? "l" : "r"}`;
@@ -420,7 +436,7 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
         data-b={w.b ? `${w.b.item}:${w.b.port}` : undefined}
         className={`wire m-${w.media || "copper"} ${w.cable ? "patch" : "found"} ${w.down ? "down" : ""} ${w.idle ? "idle" : ""} ${w.rear && !behind ? "rear" : ""} ${
           w.b ? "" : "exit"
-        } ${active === w.key ? "active" : ""} ${lit?.has(w.key) ? "lit" : ""} ${color === cableHex.black ? "black" : ""}`}
+        } ${active === w.key ? "active" : ""} ${lit?.has(w.key) ? "lit" : ""} ${hot?.has(w.key) ? "hot" : ""} ${color === cableHex.black ? "black" : ""}`}
         onClick={(e) => {
           // A cable drawn across a port mustn't hide it: a click on a port under the cable goes to the port.
           const port = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x instanceof HTMLElement && x.matches(".pt.click"));
@@ -428,7 +444,6 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
           else onWire(w);
         }}
       >
-        <title>{w.title}</title>
         <path className="hit" d={d} />
         <path className="shade" d={d} />
         <path className="core" d={d} style={{ stroke: color }} markerEnd={w.b ? undefined : "url(#rk-up)"} />
@@ -438,7 +453,8 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
   });
 
   return (
-    <svg ref={svgRef} className={`rk-wires ${interactive ? "interactive" : ""} ${active ? "has-active" : ""} ${lit ? "faint" : ""}`} width={geo.w} height={geo.h} aria-hidden="true">
+    <>
+    <svg ref={svgRef} className={`rk-wires ${interactive ? "interactive" : ""} ${active ? "has-active" : ""} ${lit ? "has-lit" : ""} ${hot ? "has-hot" : ""}`} width={geo.w} height={geo.h} aria-hidden="true">
       <defs>
         <marker id="rk-up" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
           <path d="M0,10 L5,0 L10,10 z" fill="context-stroke" />
@@ -455,7 +471,135 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
         </g>
       ))}
     </svg>
+    {run &&
+      createPortal(
+        <div ref={box} className="rk-run" role="tooltip">
+          <RunCard run={run} names={names} panels={panels} more={tip.more} note={tip.note?.includes("·") ? tip.note : undefined} hint={interactive ? (tipWire.cable ? "Click the cable to edit it." : "Click the cable to fill in its route.") : undefined} />
+        </div>,
+        document.body,
+      )}
+    </>
   );
+}
+
+/** Which cable the pointer is on, and a box that follows it. The cables are found by geometry, not by catching the
+ * pointer: hardware and ports under a cable keep their clicks and drags. On a port, it is the cable plugged in there. */
+function useCableTip(svgRef: RefObject<SVGSVGElement | null>, wires: Wire[], on: boolean, taps: boolean) {
+  const [tip, setTip] = useState<{ key: string; more: number; note?: string } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const at = useRef({ x: 0, y: 0 });
+  const place = () => {
+    const el = box.current;
+    if (!el) return;
+    const { x, y } = at.current;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = x + 16 + w > window.innerWidth - 8 ? x - 16 - w : x + 16;
+    const top = y + 18 + h > window.innerHeight - 8 ? y - 14 - h : y + 18;
+    el.style.left = `${Math.max(8, Math.min(left, window.innerWidth - w - 8))}px`;
+    el.style.top = `${Math.max(8, top)}px`;
+  };
+  useLayoutEffect(place, [tip]);
+  const latest = useRef(wires);
+  latest.current = wires;
+  useEffect(() => {
+    const root = svgRef.current?.parentElement;
+    if (!root || !on) return;
+    let frame = 0;
+    let wait = 0;
+    let shown = "";
+    let coming = "";
+    // The browser's own tooltip of a port would cover the box: its text moves into it while the pointer is there.
+    let quiet: { el: HTMLElement; title: string } | undefined;
+    const hush = (el?: HTMLElement) => {
+      if (quiet?.el === el) return quiet?.title;
+      if (quiet && !quiet.el.title) quiet.el.title = quiet.title;
+      quiet = el?.title ? { el, title: el.title } : undefined;
+      el?.removeAttribute("title");
+      return quiet?.title;
+    };
+    const hide = () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
+      frame = 0;
+      hush();
+      shown = coming = "";
+      setTip(null);
+    };
+    const find = (x: number, y: number, finger: boolean): { key: string; more: number; port?: HTMLElement } | undefined => {
+      const port = document.elementsFromPoint(x, y).find((e): e is HTMLElement => e instanceof HTMLElement && !!e.dataset.pk && root.contains(e));
+      if (port) {
+        const [item, name] = [port.dataset.pk!.slice(0, port.dataset.pk!.indexOf(":")), port.dataset.pk!.slice(port.dataset.pk!.indexOf(":") + 1)];
+        const plugged = (key: string) => latest.current.find((w) => [w.a, w.b].some((e) => e && String(e.item) === item && e.port === key));
+        const w = plugged(name) ?? plugged(`r${name}`);
+        // An empty port says nothing to a mouse; a finger may well have meant the cable beside it.
+        if (w || !finger) return w && { key: w.key, more: 0, port };
+      }
+      const m = svgRef.current?.getScreenCTM();
+      if (!m) return undefined;
+      const p = new DOMPoint(x, y).matrixTransform(m.inverse());
+      const all = [...svgRef.current!.querySelectorAll<SVGGElement>(".wire")].reverse(); // the last drawn is on top
+      // The line itself first, then the space around it: cables in a channel run side by side. Always the undashed
+      // path, so the gaps in a cable behind the rack count too.
+      const within = (width: string) => {
+        svgRef.current!.style.setProperty("--hit", width);
+        return all.filter((g) => g.querySelector<SVGPathElement>(".hit")?.isPointInStroke(p));
+      };
+      const hits = ["3", "8", ...(finger ? ["18"] : [])].map(within).find((h) => h.length);
+      svgRef.current!.style.removeProperty("--hit");
+      return hits && { key: hits[0]!.dataset.wire!, more: hits.length - 1 };
+    };
+    const show = (x: number, y: number, delay: number, finger = false) => {
+      at.current = { x, y };
+      const hit = find(x, y, finger);
+      if (!hit) return hide();
+      const note = hush(hit.port);
+      const id = `${hit.key}/${hit.more}/${note ?? ""}`;
+      if (id === shown) return place();
+      if (id === coming) return;
+      window.clearTimeout(wait);
+      const next = { key: hit.key, more: hit.more, note };
+      // A moment before the first one, so crossing the racks doesn't flash every cable on the way.
+      if (shown || !delay) ((shown = id), setTip(next));
+      else {
+        coming = id;
+        wait = window.setTimeout(() => ((shown = id), (coming = ""), setTip(next)), delay);
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      if (e.buttons) return hide();
+      const { clientX, clientY } = e;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => show(clientX, clientY, 90));
+    };
+    // Where the finger came down: the browser moves the click itself to something clickable nearby.
+    let finger: { x: number; y: number } | undefined;
+    const down = (e: PointerEvent) => ((finger = e.pointerType === "touch" ? { x: e.clientX, y: e.clientY } : undefined), hide());
+    const tap = (e: MouseEvent) => {
+      if (!finger || !taps) return;
+      const hit = find(finger.x, finger.y, true);
+      if (!hit || hit.port?.matches(".click")) return;
+      e.stopPropagation();
+      show(finger.x, finger.y, 0, true);
+    };
+    root.addEventListener("pointermove", move);
+    root.addEventListener("pointerleave", hide);
+    root.addEventListener("click", tap, true);
+    document.addEventListener("pointerdown", down, true);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("wheel", hide, { passive: true, capture: true });
+    return () => {
+      hide();
+      root.removeEventListener("pointermove", move);
+      root.removeEventListener("pointerleave", hide);
+      root.removeEventListener("click", tap, true);
+      document.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("wheel", hide, true);
+    };
+  }, [on, taps, svgRef]);
+  return { tip, box };
 }
 
 export function CableLegend({ mode }: { mode: ColorMode }) {

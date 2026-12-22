@@ -3,6 +3,7 @@
 Status: accepted
 Date: 2026-12-21
 Amends: 0019 (the rack view)
+Amended by: 0113 (cables are drawn in full; pointing at one tells its route; the hardware list is in View too)
 
 ## Context
 The Racks page was built for drawing racks. Clicking hardware opened its edit form, so there was no way to just look at

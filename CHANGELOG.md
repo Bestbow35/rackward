@@ -6,6 +6,17 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Cables in the racks are easy to see again.** They are drawn in full in every mode, and run on the rack's rails, so names
+  and status lights stay readable. Only when you select hardware or point at a cable do the others step back.
+- **Point at a cable to see its whole route.** A box shows where it starts, each cable with its color and label, each patch
+  panel port it goes through, front and back, and where it ends, with the device seen at the far end of a wall jack. The
+  whole run lights up. It works on a port with a cable in it too, from the front and the rear, and with a tap on a phone.
+- **Drag and drop hardware right away again.** Your devices and the hardware library are back beside the racks when you open
+  the page, and an empty slot can be clicked again. *Add hardware* brings you to that list instead of opening a form.
+- **The browser tab says Rackward on every page.** On Home it showed the page's own title instead.
+
 ## v1.16.0 — 2026-12-22
 
 - **Racks open in View.** Click any hardware to see its health, power, cables and guests beside the racks. Its cables light
