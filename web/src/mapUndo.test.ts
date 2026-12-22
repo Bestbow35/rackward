@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+
+import type { WiFiGroup } from "./api";
+import { back, remember, type Snapshot, type Step } from "./mapUndo";
+
+const group = (ap_id: string, x: Partial<WiFiGroup> = {}): WiFiGroup => ({ ap_id, by: "columns", count: 2, gap_x: 10, gap_y: 10, dx: 0, dy: 120, out: [], ...x });
+const snap = (at: Record<string, [number, number] | null>, groups: WiFiGroup[] = []): Snapshot => ({
+  at: new Map(Object.entries(at).map(([id, p]) => [id, p && { x: p[0], y: p[1] }])),
+  groups,
+});
+
+describe("back", () => {
+  it("saves only what moved, and leaves devices that joined since", () => {
+    const c = back(snap({ a: [0, 0], b: [10, 10] }), snap({ a: [0, 0.3], b: [50, 10], fresh: [5, 5] }));
+    expect([...c.save]).toEqual([["b", { x: 10, y: 10 }]]);
+    expect(c.clear).toEqual([]);
+  });
+  it("lets go of a place a Wi-Fi device didn't have, and gives back one it had", () => {
+    const c = back(snap({ phone: null, tv: [1, 2] }), snap({ phone: [9, 9], tv: null }));
+    expect(c.clear).toEqual(["phone"]);
+    expect(c.save.get("tv")).toEqual({ x: 1, y: 2 });
+  });
+  it("puts Wi-Fi groups back: moved, made, removed, and who was taken out", () => {
+    const c = back(snap({}, [group("ap1"), group("ap2", { out: ["p"] })]), snap({}, [group("ap1", { dx: 40, out: ["q"] }), group("ap3")]));
+    expect(c.setGroups.map((g) => [g.ap_id, g.dx])).toEqual([["ap1", 0], ["ap2", 0]]);
+    expect(c.dropGroups).toEqual(["ap3"]);
+    expect(c.out).toEqual([{ ap: "ap1", id: "q", out: false }, { ap: "ap2", id: "p", out: true }]);
+  });
+  it("is nothing when nothing changed", () => {
+    const s = snap({ a: [1, 1], p: null }, [group("ap1")]);
+    expect(back(s, s)).toEqual({ save: new Map(), clear: [], setGroups: [], dropGroups: [], out: [] });
+  });
+});
+
+describe("remember", () => {
+  it("keeps one step for changes made in one go, and not without end", () => {
+    const steps: Step[] = [];
+    remember(steps, { label: "grid", before: snap({ a: [1, 1] }), key: "grid:ap" });
+    remember(steps, { label: "grid", before: snap({ a: [2, 2] }), key: "grid:ap" });
+    expect(steps).toHaveLength(1);
+    expect(steps[0]!.before.at.get("a")).toEqual({ x: 1, y: 1 });
+    for (let i = 0; i < 50; i++) remember(steps, { label: `${i}`, before: snap({}) });
+    expect(steps).toHaveLength(30);
+  });
+});

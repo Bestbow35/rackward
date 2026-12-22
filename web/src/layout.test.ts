@@ -34,12 +34,14 @@ function lab(onAP1: number, onAP2 = 3) {
   return { nodes, links };
 }
 
+/** Pairs that cover each other: a client (c0, d1, e2) is a pill, the rest are cards. */
 const overlapping = (ps: Map<string, { x: number; y: number }>) => {
   const all = [...ps.entries()];
+  const h = (id: string) => (/^[cde]\d/.test(id) ? 38 : NODE_H);
   let n = 0;
   for (let i = 0; i < all.length; i++)
     for (let j = i + 1; j < all.length; j++)
-      if (Math.abs(all[i]![1].x - all[j]![1].x) < NODE_W && Math.abs(all[i]![1].y - all[j]![1].y) < NODE_H) n++;
+      if (Math.abs(all[i]![1].x - all[j]![1].x) < NODE_W && all[i]![1].y < all[j]![1].y + h(all[j]![0]) && all[j]![1].y < all[i]![1].y + h(all[i]![0])) n++;
   return n;
 };
 
@@ -50,7 +52,7 @@ describe("treeLayout", () => {
     const ap = p.get("ap2")!;
     const xs = new Set(["d0", "d1", "d2"].map((id) => p.get(id)!.x));
     expect(xs.size).toBe(1);
-    expect([...xs][0]).toBe(ap.x);
+    expect(Math.abs([...xs][0]! - ap.x)).toBeLessThan(NODE_W / 2);
     const ys = ["d0", "d1", "d2"].map((id) => p.get(id)!.y);
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
     expect(ys[0]).toBeGreaterThan(ap.y);
@@ -67,10 +69,36 @@ describe("treeLayout", () => {
     expect(overlapping(p)).toBe(0);
   });
 
-  it("keeps the grid of four for other devices", () => {
+  it("stacks a switch's clients in one column, and its short cards three to a column", () => {
     const { nodes, links } = lab(2);
+    for (let i = 0; i < 4; i++) (nodes.push(node(`x${i}`, "other")), links.push(join("sw2", `x${i}`)));
     const p = treeLayout(nodes, links);
-    expect(new Set(Array.from({ length: 5 }, (_, i) => p.get(`e${i}`)!.x)).size).toBe(4);
+    expect(new Set(Array.from({ length: 5 }, (_, i) => p.get(`e${i}`)!.x)).size).toBe(1);
+    expect(new Set(Array.from({ length: 4 }, (_, i) => p.get(`x${i}`)!.x)).size).toBe(2);
+    expect(overlapping(p)).toBe(0);
+  });
+
+  it("gives a card with a list its own column and puts nothing under it", () => {
+    const { nodes, links } = lab(2);
+    nodes.push(node("pve", "server"), node("cam", "other"));
+    links.push(join("sw", "pve"), join("sw", "cam"));
+    const p = treeLayout(nodes, links, (id) => (id === "pve" ? 300 : 0));
+    const at = p.get("pve")!;
+    const under = [...p].filter(([id, q]) => id !== "pve" && Math.abs(q.x - at.x) < NODE_W && q.y > at.y && q.y < at.y + NODE_H + 300);
+    expect(under).toEqual([]);
+  });
+
+  it("stands a few unlinked devices beside the router, and many in a grid after the rest", () => {
+    const few = lab(2);
+    few.nodes.push(node("ups", "other"), node("pdu", "other"));
+    const p = treeLayout(few.nodes, few.links);
+    const right = Math.max(...[...p].filter(([id]) => !["ups", "pdu"].includes(id)).map(([, q]) => q.x));
+    expect(p.get("ups")!.y).toBe(p.get("rt")!.y);
+    expect(p.get("ups")!.x).toBeLessThanOrEqual(right);
+    expect(overlapping(p)).toBe(0);
+    const many = lab(2);
+    for (let i = 0; i < 9; i++) many.nodes.push(node(`u${i}`, "other"));
+    expect(overlapping(treeLayout(many.nodes, many.links))).toBe(0);
   });
 
   it("sorts names naturally", () => {
@@ -89,8 +117,10 @@ describe("placeNew", () => {
     const p = placeNew(more, [...links, join("ap2", "new")], placed).get("new")!;
     const ap = placed.get("ap2")!;
     const lowest = Math.max(...["d0", "d1", "d2"].map((id) => placed.get(id)!.y));
-    expect(p.x).toBe(ap.x);
+    expect(p.x).toBe(placed.get("d0")!.x);
+    expect(Math.abs(p.x - ap.x)).toBeLessThan(NODE_W / 2);
     expect(p.y).toBeGreaterThan(lowest);
+    expect(p.y - lowest).toBeLessThan(NODE_H); // right under the last one
   });
 
   it("never moves what is placed", () => {

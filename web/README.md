@@ -7,16 +7,20 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - `src/Topology.tsx`: the map (`@xyflow/react` 12). Refetches `/api/topology` on every SSE message.
   Positions are saved with `PUT /api/layout`; new devices are auto-placed (`layout.ts`) and saved,
   so a refresh never moves anything.
-  Toolbar: up/down counts, "Find a device" (flies to it), show/hide clients, port labels, legend, re-arrange,
-  Add, Scan now. The change feed starts collapsed to one line.
+  Toolbar: counts (click what is down to step through it), search (flies to a device), View, Select, Tidy up, Undo,
+  exports, Add, Scan now. The change feed starts collapsed to one line.
+- The map's parts (decision 0112): `src/cableRoutes.ts` (where cables and their labels go), `src/mapLens.ts` (what the map
+  points out: the way to the router, problems, what goes down with a device, a VLAN), `src/mapUndo.ts` (undo), all pure
+  and tested; `src/MapTools.tsx` (the View menu, the bar, a clicked cable's card).
 - `src/DeviceNodeView.tsx`: infrastructure as a card (kind color, status, cables, top speed, guests, health),
   clients as a compact pill.
 - `src/wifi.ts` + `WirelessCard.tsx` (decision 0045): Wi-Fi connections: dotted arcs on the map (`WifiEdgeView`),
-  a chip on the card, the side panel's row and the device page's card. The map's Wi-Fi button asks for every Wi-Fi
+  a chip on the card, the side panel's row and the device page's card. The map's View menu asks for every Wi-Fi
   device; `placeOnAir` (`layout.ts`) arranges those by their access point without saving positions.
 - `src/edges.ts` + `LinkEdgeView.tsx`: bond members are drawn as one edge. Color and width by speed (the rack's
   speed bands), line by evidence (solid LLDP / dashed inferred / dotted manual), red dashed when down; a
-  selected device's links glow and carry a moving dash. A port label shows only when the port is known.
+  selected device's links and its way to the router glow and carry a moving dash. A port label shows only when the port is
+  known and there's room.
 - `src/SidePanel.tsx`: the device's header and status, actions, its live front panel (`src/PortPanel.tsx`: the
   faceplate with the rack view's jacks, plugs in speed colors, click a port for its details), facts,
   connections (port → device and port, speed, evidence), guests, recent changes.

@@ -2,7 +2,7 @@
 Status: accepted
 Date: 2026-11-22
 Amends: plan §11 (screens): adds a Racks screen and a shared sidebar; not part of any milestone
-Amended by: 0111 (racks open in View; shelves, the rear side and undo; patching into a port with a discovered link)
+Amended by: 0111 (racks open in View; shelves, the rear side and undo; patching into a port with a discovered link), 0112 (the map's look, layout and toolbar)
 
 ## Context
 After M9 the owner asked for the whole UI to look nicer and be easier to use, and for a rack view where

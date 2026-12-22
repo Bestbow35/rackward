@@ -3386,6 +3386,7 @@ export const api = {
       tests: l.tests ?? [],
       rules: l.rules ?? [],
     })),
+  openIncidents: () => call<AlertList>("GET", "/api/alerts?open=1&limit=200").then((l) => l.incidents ?? []),
   incident: (id: number) => call<IncidentDTO>("GET", `/api/alerts/${id}`),
   media: () => call<MediaDTO>("GET", "/api/media"),
   mediaFolders: () => call<MediaFoldersDTO>("GET", "/api/media/folders"),

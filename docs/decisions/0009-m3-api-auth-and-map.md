@@ -2,6 +2,7 @@
 Status: accepted
 Date: 2026-11-21
 Settles: 0001 D3 (auth), D6 (npm), D7 (layout storage)
+Amended by: 0112 (the map's look, cables and layout)
 
 ## Context
 M3 adds the first real UI: a REST API, a live stream and a topology map (plan §10–§12). Three

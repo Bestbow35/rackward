@@ -1475,6 +1475,11 @@ a.linklike:hover {
   overflow: hidden;
   border: 1px solid var(--line);
 }
+.react-flow__controls-button .icon {
+  max-width: none;
+  max-height: none;
+  fill: none;
+}
 .react-flow__minimap {
   border: 1px solid var(--line);
   border-radius: var(--r);
@@ -1572,12 +1577,50 @@ a.linklike:hover {
 .node.st-down::before {
   background: var(--down);
 }
+/* a device that is down is the loudest thing on the map (decision 0112) */
+.node.st-down {
+  border-width: 2px;
+  background: color-mix(in srgb, var(--down) 18%, var(--node-bg));
+}
+.node:not(.compact) {
+  min-height: 100px;
+}
 .node.st-gone {
   opacity: 0.55;
   border-style: dashed;
 }
 .node.dim {
-  opacity: 0.18;
+  opacity: 0.24;
+}
+/* part of what the map points out (mapLens.ts) */
+.node.mark-bad {
+  border-color: var(--down);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--down) 26%, transparent);
+}
+.node.mark-warn {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 26%, transparent);
+}
+.node.mark-on {
+  border-color: var(--accent);
+}
+.node .said {
+  font-weight: 600;
+}
+.node.mark-bad .said {
+  color: var(--down);
+}
+.node.mark-warn .said {
+  color: var(--warn);
+}
+.node.mark-on .said {
+  color: var(--accent);
+}
+.node.sel.mark-bad,
+.node.sel.mark-warn,
+.node.sel.mark-on {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 .node.flash {
   animation: flash 1.2s ease-in-out 6;
@@ -1691,9 +1734,15 @@ a.linklike:hover {
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 14%, var(--node-bg));
 }
-.nf.health-ok {
-  color: var(--up);
-  background: color-mix(in srgb, var(--up) 12%, var(--node-bg));
+.nf.alert {
+  color: var(--down);
+  background: color-mix(in srgb, var(--down) 13%, var(--node-bg));
+}
+.node-top > .node-dot {
+  align-self: flex-start;
+  width: 9px;
+  height: 9px;
+  margin: 4px 2px 0 0;
 }
 .nf.kind {
   margin-left: auto;
@@ -1743,10 +1792,86 @@ a.linklike:hover {
   background: var(--down);
 }
 
+/* Zoomed out (.far, below FAR in Topology.tsx): a large name, the state and one fact; the rest is for closer up. The
+   cards keep their size, so nothing moves (decision 0112). */
+.node-far {
+  display: none;
+}
+.far .node-far {
+  display: block;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.far .node-sub,
+.far .node-foot,
+.far .edge-port:not(.show) {
+  display: none;
+}
+.far .node:not(.compact) .node-top {
+  min-height: 98px;
+  padding: 8px 11px 6px;
+  gap: 9px;
+}
+.far .node:not(.compact) .node-icon {
+  width: 38px;
+  height: 38px;
+}
+.far .node:not(.compact) .node-name {
+  font-size: 21px;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.far .node-top > .node-dot {
+  width: 14px;
+  height: 14px;
+}
+.far .node-state {
+  font-size: 15px;
+}
+.far .node.compact:not(.air) {
+  max-width: 230px;
+}
+.far .node.compact .node-name {
+  font-size: 18px;
+  line-height: 26px;
+}
+.far .node.compact .node-dot {
+  width: 10px;
+  height: 10px;
+}
+.far .edge-port.show,
+.far .edge-mid {
+  font-size: 16px;
+  padding: 2px 8px;
+}
+.far .nd-title {
+  font-size: 13px;
+}
+.far .nd-services li,
+.far .nd-pool-head {
+  font-size: 14px;
+}
+
 /* edges: speed color (set inline), evidence dashes, a glow and moving dash when highlighted */
 .react-flow__edge-path.link {
   stroke: var(--edge);
   transition: stroke-width 0.15s;
+}
+.react-flow__edge-path.link:not(.link-hl, .link-down) {
+  opacity: 0.85;
+}
+.react-flow__edge-path.faint,
+.react-flow__edge-path.link.faint:not(.link-hl) {
+  opacity: 0.14;
 }
 .react-flow__edge:hover .react-flow__edge-path.link {
   filter: brightness(1.25) drop-shadow(0 0 2px rgb(255 255 255 / 40%));
@@ -1770,27 +1895,10 @@ a.linklike:hover {
     stroke-dashoffset: -18;
   }
 }
-.link-flow:not(.lit) {
-  opacity: 0.75;
-}
-/* inferred and hand-added cables move their own dashes (periods 13 and 6.5) */
-.react-flow__edge-path.link.link-march {
-  animation: linkmarch 1.7s linear infinite;
-}
-@keyframes linkmarch {
-  to {
-    stroke-dashoffset: -26;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .link-flow,
-  .react-flow__edge-path.link.link-march,
   .react-flow__edge-path.mgmt {
     animation: none !important;
-  }
-  /* standing still, the flow dash would look like another line style */
-  .link-flow:not(.lit) {
-    display: none;
   }
 }
 /* both ends of the cable under the pointer, above every device */
@@ -1807,6 +1915,73 @@ a.linklike:hover {
   box-shadow: 0 6px 24px rgb(0 0 0 / 28%);
   color: var(--ink);
   text-align: center;
+}
+/* a clicked cable's card can be used */
+.link-tip.open {
+  pointer-events: all;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 12px 16px;
+  text-align: left;
+}
+.cc {
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+}
+.link-tip.open .lt-ends {
+  grid-template-columns: minmax(0, auto) 34px minmax(0, auto);
+  justify-content: center;
+}
+.link-tip.open .lt-port {
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cc .close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.cc .lt-ends {
+  padding-right: 26px;
+  text-align: center;
+}
+.cc-facts {
+  margin: 10px 0 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.cc-facts dt {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.cc-facts dd {
+  margin: 0;
+}
+.cc-facts .bad {
+  color: var(--down);
+  font-weight: 600;
+}
+.cc-facts summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.cc-facts ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cc-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .lt-ends {
   display: grid;
@@ -1858,6 +2033,9 @@ a.linklike:hover {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 12px;
 }
 .nd-services li {
   display: flex;
@@ -1879,11 +2057,6 @@ a.linklike:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.nd-ports {
-  flex: none;
-  font: 500 10px/1 var(--mono);
-  color: var(--muted);
 }
 .nd-note {
   display: block;
@@ -1978,11 +2151,6 @@ a.linklike:hover {
   color: var(--muted);
 }
 /* several devices picked together on the map */
-.map-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 .map-group-head,
 .map-arrange-row {
   display: flex;
@@ -2151,17 +2319,12 @@ a.linklike:hover {
 }
 
 /* toolbar pieces */
-.mt-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  white-space: nowrap;
-}
 .map-title {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 9px 14px 10px;
+  gap: 14px;
+  padding: 0 14px;
+  min-height: 44px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .map-title .stats {
   gap: 4px 12px;
@@ -2176,11 +2339,6 @@ a.linklike:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-}
-.stat-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--line);
 }
 .map-search {
   position: relative;
@@ -2278,11 +2436,146 @@ a.linklike:hover {
   font-size: 12px;
 }
 
+.map-results button.on {
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+/* what has a problem, in the counts */
+button.stat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: none;
+  white-space: nowrap;
+}
+button.stat-btn.bad {
+  color: var(--down);
+  background: color-mix(in srgb, var(--down) 12%, transparent);
+  border-color: color-mix(in srgb, var(--down) 45%, transparent);
+}
+button.stat-btn.warn {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+/* what the map points out */
+.lens {
+  pointer-events: auto;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(760px, 100%);
+  padding: 6px 6px 6px 14px;
+  border-left: 4px solid var(--accent);
+}
+.lens-bad {
+  border-left-color: var(--down);
+}
+.lens-warn {
+  border-left-color: var(--warn);
+}
+.lens-text {
+  min-width: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.lens-about {
+  margin-left: 8px;
+  color: var(--muted);
+}
+.lens-step {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+}
+.lens .icon-btn {
+  flex: none;
+}
+.map-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 62px;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 5px 6px 5px 14px;
+  font-size: 13.5px;
+}
+/* the View menu */
+.map-view button[role^="menuitem"] {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 7px 10px;
+  text-align: left;
+  white-space: normal;
+}
+.map-view button[role^="menuitem"]:hover,
+.map-view button[role^="menuitem"]:focus-visible {
+  background: var(--hover);
+}
+.map-view button[role^="menuitem"] small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.map-view {
+  display: flex;
+  flex-direction: column;
+}
+.mv-vlans {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.mv-box {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong, var(--muted));
+  border-radius: 5px;
+}
+.mv-box.on {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.mv-box.round {
+  border-radius: 50%;
+}
+.mv-box.round.on {
+  background: radial-gradient(circle, #fff 0 28%, var(--accent) 32%);
+}
+.mv-start {
+  padding: 8px 10px 4px;
+}
+.impact-show {
+  margin-bottom: 10px;
+}
+
 /* legend + feed */
 .legend {
   position: absolute;
   right: 14px;
-  top: 86px;
+  top: 74px;
   width: 260px;
   padding: 12px 14px;
   font-size: 12px;
@@ -8095,12 +8388,46 @@ label.radio {
 .map-top > .map-toolbar {
   position: static;
   width: 100%;
+  flex-wrap: nowrap;
 }
 .map-top > .suggest {
   position: static;
-  width: min(460px, 100%);
+  width: auto;
+  max-width: min(460px, 100%);
   max-height: 40vh;
   pointer-events: auto;
+}
+button.map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+/* One row at any width: words give way to their icons, then the search takes a row of its own. By the map's own
+   width, which the side panel takes from. */
+@media (min-width: 861px) {
+  .map-top {
+    container-type: inline-size;
+  }
+  @container (max-width: 88em) {
+    .stat-more {
+      display: none !important;
+    }
+  }
+  @container (max-width: 77em) {
+    .map-actions .mb-label,
+    .map-actions .menu-label {
+      display: none;
+    }
+  }
+  @container (max-width: 61em) {
+    .map-top > .map-toolbar {
+      flex-wrap: wrap;
+    }
+    .map-search {
+      order: 3;
+    }
+  }
 }
 
 
@@ -11267,8 +11594,17 @@ button.copy-btn.ip-copy {
     padding: 6px 12px;
     max-width: 100%;
   }
-  .map-title .mt-row {
-    font-size: 12px;
+  .map-top > .lens {
+    order: 3;
+    align-self: stretch;
+  }
+  .map-actions .mb-label,
+  .stat-more {
+    display: none !important;
+  }
+  .map .map-notice {
+    bottom: 112px;
+    width: max-content;
   }
   .map-top > .suggest {
     order: 3;
@@ -11287,7 +11623,8 @@ button.copy-btn.ip-copy {
     justify-content: space-between;
     gap: 2px;
   }
-  .map-actions .icon-btn {
+  .map-actions .icon-btn,
+  .map-actions .map-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -11516,16 +11853,6 @@ button.start-btn.on {
   color: var(--accent);
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-}
-button.map-start {
-  padding: 2px 9px;
-  font-size: 12px;
-  margin-top: 4px;
-}
-@media (max-width: 700px) {
-  .map-top .map-title {
-    flex-wrap: wrap; /* the start-page button goes under the counts */
-  }
 }
 
 .dropdown {
@@ -11810,9 +12137,6 @@ button.map-start {
     width: 100%;
     max-width: none;
   }
-  button.map-start {
-    margin-top: 0;
-  }
   .st-row {
     flex-wrap: wrap;
   }
@@ -11931,6 +12255,7 @@ button.map-start {
     display: none !important;
   }
   .map-actions .icon-btn,
+  .map-actions .map-btn,
   .map-actions .dropdown {
     flex: 1 1 30px;
     min-width: 0;

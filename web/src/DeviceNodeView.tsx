@@ -3,7 +3,8 @@ import type { TopoNode, WirelessLink } from "./api";
 import { Icon } from "./Icons";
 import { bandText, signalColor, wifiText } from "./wifi";
 import { bmcKind, controllerKind, hostName } from "./bmc";
-import type { CardDetails, PoolBlock } from "./cardDetails";
+import { MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
+import type { Mark, Problem } from "./mapLens";
 
 export interface DeviceNodeData extends Record<string, unknown> {
   device: TopoNode;
@@ -11,7 +12,9 @@ export interface DeviceNodeData extends Record<string, unknown> {
   cables?: number; // links touching it
   wifi?: WirelessLink; // the access point it's on
   topSpeed?: number; // its fastest link that is up, Mb/s
-  dim?: boolean; // not matching the map's search
+  dim?: boolean; // not matching the map's search, or not what the map points out
+  mark?: Mark; // part of what the map points out
+  problem?: Problem; // what is wrong with it
   details?: CardDetails; // what's running on it, its pools and drives
 }
 
@@ -147,14 +150,18 @@ function Details({ details }: { details: CardDetails }) {
             Running <span>{services.length}</span>
           </div>
           <ul className="nd-services">
-            {services.map((s) => (
+            {services.slice(0, MAX_SERVICES).map((s) => (
               <li key={s.key} title={s.title}>
                 <i className={`node-dot dot-${s.status}`} aria-label={statusText[s.status]} />
                 <span className="nd-name">{s.name}</span>
-                <span className="nd-ports">{s.ports}</span>
               </li>
             ))}
           </ul>
+          {services.length > MAX_SERVICES && (
+            <small className="nd-note" title={services.slice(MAX_SERVICES).map((s) => s.name).join("\n")}>
+              +{services.length - MAX_SERVICES} more
+            </small>
+          )}
           {stopped.length > 0 && (
             <small className="nd-note" title={stopped.join("\n")}>
               {stopped.length} not running
@@ -166,11 +173,21 @@ function Details({ details }: { details: CardDetails }) {
   );
 }
 
+/** What a card says when the map is zoomed out: what is wrong, else what it runs, else its address. */
+function keyFact({ device: d, problem }: DeviceNodeData): string {
+  if (problem?.alerts) return `${problem.alerts} alert${problem.alerts === 1 ? "" : "s"}`;
+  if (d.health?.degraded) return `${d.health.degraded} degraded`;
+  if (d.health?.warning) return `${d.health.warning} warning${d.health.warning === 1 ? "" : "s"}`;
+  if (d.guests?.total) return `${d.guests.running} running`;
+  return d.mgmt_ip || (kindLabel[d.kind] ?? d.kind);
+}
+
 export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const d = data.device;
   const st = statusOf(d);
   const model = d.model_name || d.model || d.vendor;
-  const cls = `node node-${d.kind} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""}`;
+  const cls = `node node-${d.kind} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
+  const wrong = data.problem ? `\n${data.problem.lines.join("\n")}` : "";
   const handles = (
     <>
       {/* Edges float between node borders; these handles only satisfy React Flow. */}
@@ -201,8 +218,8 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   if (compactKinds.has(d.kind) || d.wifi_only) {
     return (
       <div
-        className={`${cls} compact`}
-        title={`${d.name} · ${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\nOn ${data.wifi.ap_name}: ${wifiText(data.wifi)}` : ""}`}
+        className={`${cls} compact ${d.wifi_only ? "air" : ""}`}
+        title={`${d.name} · ${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\nOn ${data.wifi.ap_name}: ${wifiText(data.wifi)}` : ""}${data.mark?.note ? `\n${data.mark.note}` : ""}${wrong}`}
       >
         {handles}
         <span className="node-icon">
@@ -219,7 +236,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
     );
   }
   return (
-    <div className={cls} title={`${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}`}>
+    <div className={cls} title={`${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${wrong}`}>
       {handles}
       <div className="node-top">
         <div className="node-icon">
@@ -227,9 +244,12 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         </div>
         <div className="node-body">
           <div className="node-name">{d.name || d.mgmt_ip}</div>
-          <div className="node-sub">{[model, d.mgmt_ip].filter(Boolean).join(" · ") || kindLabel[d.kind]}</div>
+          {/* Zoomed out, only the one fact that matters most. */}
+          <div className={`node-far ${data.mark?.note ? "said" : ""}`}>{data.mark?.note || keyFact(data)}</div>
+          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{data.mark?.note || [model, d.mgmt_ip].filter(Boolean).join(" · ") || kindLabel[d.kind]}</div>
         </div>
-        <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>
+        {/* Quiet when it's fine (decision 0112): a dot; anything else is said. */}
+        {st === "up" ? <span className="node-dot dot-up" role="img" aria-label="up" /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
       </div>
       <div className="node-foot">
         {/* A device that's only on Wi-Fi has no cable count to show. */}
@@ -265,9 +285,10 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
             {d.health.degraded > 0 ? `${d.health.degraded} degraded` : `${d.health.warning} warning`}
           </span>
         )}
-        {d.health && d.health.degraded === 0 && d.health.warning === 0 && d.health.ok > 0 && (
-          <span className="nf health-ok" title={`Health: all ${d.health.ok} disks, pools, storages and backups ok`}>
-            healthy
+        {!!data.problem?.alerts && (
+          <span className="nf alert" title={data.problem.lines.join("\n")}>
+            <Icon name="alerts" size={12} />
+            {data.problem.alerts} alert{data.problem.alerts === 1 ? "" : "s"}
           </span>
         )}
         {d.bmc && (

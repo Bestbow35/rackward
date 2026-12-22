@@ -7,6 +7,7 @@
 import type { Edge } from "@xyflow/react";
 import type { End, LinkSource, TopoLink, WirelessLink } from "./api";
 import type { Route } from "./cableRoutes";
+import type { Tone } from "./mapLens";
 
 export interface LinkEdgeData extends Record<string, unknown> {
   links: TopoLink[];
@@ -17,8 +18,12 @@ export interface LinkEdgeData extends Record<string, unknown> {
   aLabel: string;
   bLabel: string;
   offset: number; // px, perpendicular, for parallel edges
+  crowded?: boolean; // one of many lit at once: only the labels that fit
   highlight?: boolean; // an end device is selected
-  pointed?: boolean; // under the pointer, or tapped: show both ends in front
+  pointed?: boolean; // under the pointer, or clicked
+  tip?: boolean; // under the pointer: show both ends in front
+  faint?: boolean; // the map is pointing out something else
+  tone?: Tone; // it is part of what the map points out (mapLens.ts)
   route?: Route; // where it's drawn, set once its devices are placed
 }
 
@@ -26,6 +31,7 @@ export type LinkEdge = Edge<LinkEdgeData, "link">;
 
 /** A management controller tied to its server (not a cable). */
 export interface MgmtEdgeData extends Record<string, unknown> {
+  faint?: boolean;
   kind: string; // "iDRAC", "iLO"…
   down: boolean;
   highlight?: boolean;
@@ -38,6 +44,7 @@ export interface WifiEdgeData extends Record<string, unknown> {
   quiet?: boolean; // one of the many shown by "all Wi-Fi devices": no label until lit
   highlight?: boolean; // an end device is selected
   pointed?: boolean; // under the pointer, or tapped
+  faint?: boolean;
 }
 export type WifiEdge = Edge<WifiEdgeData, "wifi">;
 export type MapEdge = LinkEdge | MgmtEdge | WifiEdge;

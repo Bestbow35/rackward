@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, type Impact, type ImpactDevice } from "./api";
 import { href } from "./route";
+import { Icon } from "./Icons";
 
 const reasonText: Record<ImpactDevice["reason"], string> = {
   runs_on: "runs on",
@@ -30,7 +31,7 @@ export function useImpact(subject: string, refresh?: string): Impact | null {
   return im;
 }
 
-function summary(im: Impact): string {
+export function summary(im: Impact): string {
   const guests = im.devices.filter((d) => d.guest).length;
   const others = im.devices.length - guests;
   const parts: string[] = [];
@@ -138,7 +139,7 @@ export function ImpactCard({ deviceId, refresh }: { deviceId: string; refresh?: 
 }
 
 /** The map side panel's section: the counts and every affected service. */
-export function ImpactSection({ deviceId, refresh }: { deviceId: string; refresh?: string }) {
+export function ImpactSection({ deviceId, refresh, onShow }: { deviceId: string; refresh?: string; onShow?: () => void }) {
   const im = useImpact(`device:${deviceId}`, refresh);
   const [open, setOpen] = useState(true);
   if (!im || im.devices.length + im.services.length === 0) return null;
@@ -150,6 +151,11 @@ export function ImpactSection({ deviceId, refresh }: { deviceId: string; refresh
         </button>{" "}
         <span className="count bad">{summary(im)}</span>
       </h3>
+      {onShow && (
+        <button className="small impact-show" onClick={onShow}>
+          <Icon name="map" size={14} /> Show on the map
+        </button>
+      )}
       {open && im.services.length > 0 && <ServiceList im={im} />}
       {open && im.services.length === 0 && (
         <p className="small muted">

@@ -1,0 +1,253 @@
+// What the map can point out (decision 0112), worked out from what the other
+// pages already read: a device's way to the router, what has a problem, what
+// goes down with a device, and which cables carry a VLAN. Pure: Topology.tsx
+// fetches and draws.
+
+import type { DeviceDTO, HealthDTO, Impact, IncidentDTO, IPAMReport, ServiceDTO, TopoLink, TopoNode, Topology } from "./api";
+import type { Join } from "./layout";
+
+/** Something the map is showing: these devices and cables stand out, the rest is faded. */
+export interface View {
+  /** Per device on the map: what is said on its card ("" = nothing, it only stays lit). */
+  nodes: Map<string, Mark>;
+  /** Link IDs that stay lit, and how. */
+  links: Map<string, Tone>;
+}
+export type Tone = "bad" | "warn" | "on";
+export interface Mark {
+  tone: Tone;
+  note: string;
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A device's way to the nearest router over cables and Wi-Fi, itself and the router included, and what it is
+ * joined to directly. */
+export function pathToRouter(id: string, nodes: TopoNode[], joins: Join[]): { path: string[]; near: Set<string> } {
+  const next = new Map<string, string[]>();
+  for (const j of joins)
+    for (const [p, q] of [
+      [j.a.device_id, j.b.device_id],
+      [j.b.device_id, j.a.device_id],
+    ] as const)
+      next.set(p, [...(next.get(p) ?? []), q]);
+  const routers = new Set(nodes.filter((n) => n.kind === "router").map((n) => n.id));
+  const near = new Set([id, ...(next.get(id) ?? [])]);
+  const from = new Map<string, string>([[id, ""]]);
+  const queue = [id];
+  for (let i = 0; i < queue.length; i++) {
+    const at = queue[i]!;
+    if (routers.has(at)) {
+      const path: string[] = [];
+      for (let x = at; x; x = from.get(x)!) path.push(x);
+      return { path: path.reverse(), near };
+    }
+    for (const n of next.get(at) ?? []) if (!from.has(n)) (from.set(n, at), queue.push(n));
+  }
+  return { path: [id], near };
+}
+
+/** Where a device is on the map: itself, or the host its guest or container runs on. "" = nowhere. */
+export function onMap(nodes: TopoNode[], devices: DeviceDTO[]): (id: string | undefined) => string {
+  const here = new Set(nodes.map((n) => n.id));
+  const parent = new Map(devices.map((d) => [d.id, d.parent_id]));
+  return (id) => {
+    const seen = new Set<string>();
+    for (let x = id; x && !seen.has(x); x = parent.get(x)) {
+      if (here.has(x)) return x;
+      seen.add(x);
+    }
+    return "";
+  };
+}
+
+/** Something on the map that needs a look. */
+export interface Problem {
+  key: string;
+  nodes: string[]; // the device it's on; a cable's two ends
+  links: string[];
+  level: "down" | "warn";
+  title: string; // the device, or the cable
+  lines: string[]; // what is wrong with it
+  alerts: number; // open alerts among them
+}
+
+/** Everything on the map with a problem, the worst first: devices and cables that are down, health that isn't ok, and
+ * open alerts (one about a guest or a service is on its host). */
+export function problemsOf(t: Topology, incidents: IncidentDTO[], devices: DeviceDTO[], services: ServiceDTO[], health: HealthDTO[]): Problem[] {
+  const at = onMap(t.nodes, devices);
+  const byId = new Map(t.nodes.map((n) => [n.id, n]));
+  const host = new Map(services.map((s) => [s.id, s.device_id]));
+  const nameOf = (id: string) => byId.get(id)?.name || byId.get(id)?.mgmt_ip || "a device";
+  const out = new Map<string, Problem>();
+  const on = (n: string): Problem => {
+    let p = out.get(n);
+    if (!p) out.set(n, (p = { key: n, nodes: [n], links: [], level: "warn", title: nameOf(n), lines: [], alerts: 0 }));
+    return p;
+  };
+  const cable = (l: TopoLink): Problem => {
+    let p = out.get(l.id);
+    if (!p) {
+      const end = (e: TopoLink["a"]) => [nameOf(e.device_id), e.label || e.interface].filter(Boolean).join(" ");
+      p = { key: l.id, nodes: [l.a.device_id, l.b.device_id], links: [l.id], level: "down", title: `${end(l.a)} ↔ ${end(l.b)}`, lines: [], alerts: 0 };
+      out.set(l.id, p);
+    }
+    return p;
+  };
+  const down = (n: TopoNode) => n.present && n.status === "down" && !n.wifi_only;
+  // The cables of a device that is down are down with it: one problem, not one each.
+  const broken = (l: TopoLink): Problem => {
+    const dead = [l.a, l.b].find((e) => byId.has(e.device_id) && down(byId.get(e.device_id)!));
+    return dead ? on(dead.device_id) : cable(l);
+  };
+  for (const i of incidents) {
+    if (i.notice || i.state === "resolved") continue;
+    const link = i.link_id && t.links.find((l) => l.id === i.link_id);
+    // One about a cable that is back up is on its way out: it isn't a cable that is down.
+    const p = link ? (link.status === "down" ? broken(link) : on(link.a.device_id)) : at(i.device_id ?? (i.service_id === undefined ? undefined : host.get(i.service_id)));
+    if (!p) continue;
+    const q = typeof p === "string" ? on(p) : p;
+    q.lines.push(i.title);
+    q.alerts++;
+  }
+  for (const n of t.nodes) {
+    if (down(n)) {
+      const p = on(n.id);
+      p.level = "down";
+      if (p.alerts === 0) p.lines.unshift("not answering");
+    }
+    const h = n.health;
+    if (h && h.degraded + h.warning > 0) {
+      const bad = health.filter((x) => x.device_id === n.id && (x.status === "degraded" || x.status === "warning"));
+      on(n.id).lines.push(...(bad.length > 0 ? bad.map((x) => (x.summary ? `${x.name}: ${x.summary}` : `${x.name}: ${x.status}`)) : [`${h.degraded + h.warning} health warnings`]));
+    }
+  }
+  for (const l of t.links) {
+    if (l.status !== "down") continue;
+    const p = broken(l);
+    if (p.lines.length === 0) p.lines.push("cable down");
+  }
+  const rank = (p: Problem) => (p.level === "down" ? 0 : 1);
+  return [...out.values()].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+}
+
+export function problemView(ps: Problem[]): View {
+  const nodes = new Map<string, Mark>();
+  const links = new Map<string, Tone>();
+  for (const p of ps) {
+    const tone: Tone = p.level === "down" ? "bad" : "warn";
+    for (const l of p.links) links.set(l, tone);
+    if (p.links.length > 0) for (const n of p.nodes) nodes.has(n) || nodes.set(n, { tone: "on", note: "" });
+    else nodes.set(p.nodes[0]!, { tone, note: p.lines.length === 1 ? p.lines[0]! : plural(p.lines.length, "problem") });
+  }
+  return { nodes, links };
+}
+
+/** What goes down with a device, on the map. A guest or a service is counted on its host. */
+export function impactView(im: Impact, subject: string, t: Topology, devices: DeviceDTO[]): View {
+  const at = onMap(t.nodes, devices);
+  const here = new Set(t.nodes.map((n) => n.id));
+  const nodes = new Map<string, Mark>();
+  const guests = new Map<string, number>();
+  for (const d of im.devices) {
+    if (here.has(d.id)) nodes.set(d.id, { tone: "bad", note: d.reason === "power" ? "loses power" : d.reason === "runs_on" ? "stops" : "cut off" });
+    else if (at(d.id)) guests.set(at(d.id), (guests.get(at(d.id)) ?? 0) + 1);
+  }
+  for (const d of im.degraded) if (here.has(d.id) && !nodes.has(d.id)) nodes.set(d.id, { tone: "warn", note: "loses a spare" });
+  for (const [id, n] of guests) {
+    const m = nodes.get(id);
+    if (m) m.note += ` +${plural(n, "guest")}`;
+    else if (id !== subject) nodes.set(id, { tone: "warn", note: `${plural(n, "guest")} stop` });
+  }
+  if (here.has(subject)) nodes.set(subject, { tone: "bad", note: guests.has(subject) ? `goes down +${plural(guests.get(subject)!, "guest")}` : "goes down" });
+  const links = new Map<string, Tone>();
+  // A cable is lost when what it hangs from is: the subject, or a device cut off with it.
+  for (const l of t.links) {
+    const [a, b] = [nodes.get(l.a.device_id), nodes.get(l.b.device_id)];
+    if (a?.tone === "bad" && b?.tone === "bad") links.set(l.id, "bad");
+    else if ((l.a.device_id === subject && b) || (l.b.device_id === subject && a)) links.set(l.id, "warn");
+  }
+  return { nodes, links };
+}
+
+export type Tag = "tagged" | "untagged";
+
+/** What a port does with VLAN v: undefined = nothing is known about the port, "" = it doesn't carry it. */
+export type PortVLAN = (device: string, iface: string, bond: string | undefined, v: number) => Tag | "" | undefined;
+
+export function portVLANs(r: IPAMReport): PortVLAN {
+  const ports = new Map(r.switches.flatMap((s) => s.ports.map((p) => [`${s.id}/${p.name}`, p] as const)));
+  return (device, iface, bond, v) => {
+    const p = ports.get(`${device}/${iface}`) ?? (bond ? ports.get(`${device}/${bond}`) : undefined);
+    if (!p) return undefined;
+    return p.native === v ? "untagged" : p.all || p.tagged?.includes(v) ? "tagged" : "";
+  };
+}
+
+export interface VLANView extends View {
+  /** Per link, what each end that reports VLANs does with it. */
+  tags: Map<string, { a: Tag | "" | undefined; b: Tag | "" | undefined }>;
+  /** Cables where one end carries the VLAN and the other says it doesn't. */
+  oneSided: TopoLink[];
+}
+
+/** The cables that carry VLAN v and the devices on it: those at a cable's end, or with an address in it. */
+export function vlanView(r: IPAMReport, v: number, t: Topology, devices: DeviceDTO[]): VLANView {
+  const at = onMap(t.nodes, devices);
+  const port = portVLANs(r);
+  const nodes = new Map<string, Mark>();
+  const links = new Map<string, Tone>();
+  const tags: VLANView["tags"] = new Map();
+  const oneSided: TopoLink[] = [];
+  const light = (id: string) => nodes.has(id) || nodes.set(id, { tone: "on", note: "" });
+  for (const l of t.links) {
+    const a = port(l.a.device_id, l.a.interface, l.a.bond, v);
+    const b = port(l.b.device_id, l.b.interface, l.b.bond, v);
+    if (!a && !b) continue;
+    const half = a === "" || b === "";
+    tags.set(l.id, { a, b });
+    links.set(l.id, half ? "warn" : "on");
+    if (half) oneSided.push(l);
+    light(l.a.device_id);
+    light(l.b.device_id);
+  }
+  // Every port set to it, in use or not.
+  for (const s of r.switches) {
+    const n = { untagged: 0, tagged: 0 };
+    for (const p of s.ports) {
+      if (p.bond) continue; // counted once, on its bond
+      if (p.native === v) n.untagged++;
+      else if (p.all || p.tagged?.includes(v)) n.tagged++;
+    }
+    const all = n.untagged + n.tagged;
+    if (all === 0 || !t.nodes.some((x) => x.id === s.id)) continue;
+    nodes.set(s.id, { tone: "on", note: n.untagged && n.tagged ? `${all} ports, ${n.tagged} tagged` : plural(all, n.tagged ? "tagged port" : "untagged port") });
+  }
+  const guests = new Map<string, number>();
+  for (const d of r.vlans.find((x) => x.id === v)?.devices ?? []) {
+    const id = at(d.id);
+    if (!id) continue;
+    light(id);
+    if (id !== d.id) guests.set(id, (guests.get(id) ?? 0) + 1);
+  }
+  for (const [id, n] of guests) {
+    const m = nodes.get(id)!;
+    nodes.set(id, { ...m, note: [m.note, `${plural(n, "guest")} on it`].filter(Boolean).join(", ") });
+  }
+  return { nodes, links, tags, oneSided };
+}
+
+const hex = (s: string) => s.toLowerCase().replace(/[^0-9a-f]/g, "");
+
+/** Whether text q (lower case, trimmed) finds a device by a MAC or a serial. Part of a MAC counts from four digits,
+ * however it's written (02:00:00, 0200.00, 020000). */
+export function findsHardware(q: string, d: DeviceDTO | undefined): string | undefined {
+  if (!d || !q) return undefined;
+  if (q.length >= 3 && d.serial?.toLowerCase().includes(q)) return `serial ${d.serial}`;
+  const h = hex(q);
+  if (h.length >= 4 && /^[0-9a-f:.\-\s]+$/.test(q)) {
+    const mac = d.macs?.find((m) => hex(m).includes(h));
+    if (mac) return mac;
+  }
+  return undefined;
+}

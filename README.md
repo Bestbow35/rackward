@@ -19,7 +19,7 @@ Proxmox LXC; no container image is published yet.
 
 [Download the latest release](https://github.com/Bestbow35/rackward/releases/latest), or see [Install](#install).
 
-![The map: every device, the port at each end of every cable, what runs on the server and the NAS's pools, and a switch's live front panel](docs/screenshots/map.png)
+![The map with a switch open: its cables and its way to the router lit up, what runs on the server, the NAS's pools, and the switch's live front panel](docs/screenshots/map.png)
 
 ## Try it in one command
 
@@ -55,7 +55,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | | |
 |---|---|
 | **Topology** | Merges what every source sees (LLDP, LACP, MAC tables) into one device per real thing and one link per cable, each with its evidence and a confidence. Bonds, LAGs, guests on hosts, clients behind unmanaged switches. |
-| **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once; an access point can keep its Wi-Fi devices as a Wi-Fi group, so devices that join or roam there fall into place); point at a cable to see both ports. Server cards list what runs on them, NAS cards their pools and drives. |
+| **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once; an access point can keep its Wi-Fi devices as a Wi-Fi group, so devices that join or roam there fall into place); point at a cable to see both ports, or click it for its VLANs and how it was found. Step through what is down, see what would go down with a device, or follow a VLAN. Undo any move. Server cards list what runs on them, NAS cards their pools and drives. |
 | **Front panels** | Each switch and router drawn port by port, in its real colour and shape, with link, activity and PoE lights that blink (embedded NetBox device-type library plus verified layout hints). Click a port to see what's plugged into it. |
 | **Racks and floor plans** | Draw your 19″ or 10″ racks, mount hardware on both sides and on shelves, and patch cables through patch panels. Place access points and wall jacks on a floor plan, trace a jack to its switch port and estimate Wi-Fi coverage. |
 | **Web apps and network** | Domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach. The port map exports to PDF or CSV, the device list to CSV or Markdown. |

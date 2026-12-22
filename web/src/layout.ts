@@ -1,10 +1,11 @@
 // Automatic placement for map nodes that have no saved position.
 //
 // - Nothing placed yet: a tree from the router (or the best-connected
-//   device), one tier per hop. A device's leaf neighbours (end hosts) sit in
-//   a small grid under it so a 24-port switch doesn't make a 24-wide row. An
-//   access point's devices stand in one column under it instead (a second
-//   column only past 8), so what's on an AP reads at a glance.
+//   device), one tier per hop. A device's leaf neighbours (end hosts) stand in
+//   columns under it, so a 24-port switch doesn't make a 24-wide row: clients
+//   (small pills) 8 to a column, short cards 3 to a column, and a card with a
+//   long list of its own (decision 0112). A few devices joined to nothing stand
+//   beside the router, more of them in a grid after the rest.
 // - Some nodes placed: each new node goes under its first placed neighbour,
 //   in the first free slot, so nothing that was already placed ever moves.
 
@@ -16,14 +17,19 @@ export interface Join {
   b: { device_id: string };
 }
 
-export const NODE_W = 200;
-export const NODE_H = 78;
-const COL = NODE_W + 40;
-const TIER = 170;
-const ROW = NODE_H + 34;
-const GRID_COLS = 4;
-/** The devices on an access point stand in columns under it, this many to a column (as the Wi-Fi-only ones do). */
-const AP_COLUMN = 8;
+/** A device's card as styles.css draws it (.node), without the lists some have under it. */
+export const NODE_W = 230;
+export const NODE_H = 100;
+/** A client's pill at its widest. */
+export const PILL_W = 200;
+const COL = NODE_W + 44;
+const TIER = NODE_H + 80;
+const ROW = NODE_H + 28;
+const PILL_ROW = 46;
+/** Pills stand in from their column's edge, leaving room for the cable that comes down beside them. */
+const PILL_IN = 26;
+const PILLS = 8; // to a column
+const CARDS = 3;
 
 const kindRank: Record<string, number> = { router: 0, switch: 1, server: 2, nas: 3, ap: 4, unmanaged: 5, other: 6, client: 7 };
 
@@ -55,6 +61,7 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
   const out = new Map<string, Point>();
   const seen = new Set<string>();
   let cursor = 0; // next free column, across components
+  const roots: string[] = [];
 
   // Devices joined to nothing (no cable, no access point) don't each get a
   // tree: they go in one compact grid after the connected parts.
@@ -65,6 +72,7 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
     const rest = nodes.filter((n) => !seen.has(n.id));
     const root = pickRoot(rest, adj);
     if (!root) break;
+    roots.push(root.id);
 
     // BFS tree: each node's parent is the first node that reached it.
     const children = new Map<string, TopoNode[]>();
@@ -82,15 +90,26 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
     }
 
     const isLeaf = (id: string) => (children.get(id)?.length ?? 0) === 0;
-    // How many columns a node's leaf neighbours take.
-    const leafCols = (id: string, leaves: number) =>
-      byId.get(id)?.kind === "ap" ? Math.min(GRID_COLS, Math.max(1, Math.ceil(leaves / AP_COLUMN))) : Math.min(GRID_COLS, leaves);
+    // A node's leaf neighbours, column by column.
+    const columns = (id: string): TopoNode[][] => {
+      const leaves = (children.get(id) ?? []).filter((k) => isLeaf(k.id));
+      // As few columns as `most` to each allows, evenly filled.
+      const chunk = (l: TopoNode[], most: number) => {
+        const cols = Math.ceil(l.length / most);
+        const n = Math.ceil(l.length / cols);
+        return Array.from({ length: cols }, (_, i) => l.slice(i * n, (i + 1) * n));
+      };
+      return [
+        ...chunk(leaves.filter((k) => k.kind !== "client" && extra(k.id) > 0), 1),
+        ...chunk(leaves.filter((k) => k.kind !== "client" && extra(k.id) === 0), CARDS),
+        ...chunk(leaves.filter((k) => k.kind === "client"), PILLS),
+      ];
+    };
     const width = new Map<string, number>();
     const measure = (id: string): number => {
       const kids = children.get(id) ?? [];
       const inner = kids.filter((k) => !isLeaf(k.id));
-      const leaves = kids.length - inner.length;
-      const w = Math.max(1, inner.reduce((s, k) => s + measure(k.id), 0) + leafCols(id, leaves));
+      const w = Math.max(1, inner.reduce((s, k) => s + measure(k.id), 0) + columns(id).length);
       width.set(id, w);
       return w;
     };
@@ -103,55 +122,55 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
         place(k.id, c, y + TIER + extra(id));
         c += width.get(k.id) ?? 1;
       }
-      const leaves = kids.filter((k) => isLeaf(k.id));
-      const cols = leafCols(id, leaves.length);
-      const top = y + TIER + extra(id);
-      if (byId.get(id)?.kind === "ap") {
-        // Down each column in turn.
-        const per = Math.ceil(leaves.length / cols);
-        for (let j = 0; j < cols; j++) {
-          let at = top;
-          for (const k of leaves.slice(j * per, (j + 1) * per)) {
-            out.set(k.id, { x: (c + j) * COL, y: at });
-            at += ROW + extra(k.id);
-          }
+      columns(id).forEach((column, j) => {
+        let at = y + TIER + extra(id);
+        for (const k of column) {
+          const pill = k.kind === "client";
+          out.set(k.id, { x: (c + j) * COL + (pill ? PILL_IN : 0), y: at });
+          at += pill ? PILL_ROW : ROW + extra(k.id);
         }
-      } else {
-        let at = top;
-        for (let i = 0; i < leaves.length; i += cols) {
-          const row = leaves.slice(i, i + cols);
-          row.forEach((k, j) => out.set(k.id, { x: (c + j) * COL, y: at }));
-          at += ROW + Math.max(...row.map((k) => extra(k.id)));
-        }
-      }
+      });
     };
     measure(root.id);
     place(root.id, cursor, 0);
     cursor += (width.get(root.id) ?? 1) + 1;
+  }
+  // The router has its tier to itself, so a few fit beside it: the nearest places that don't make the map wider first.
+  const top = roots.length === 1 ? out.get(roots[0]!) : undefined;
+  if (top && loners.length <= 6 && loners.every((n) => extra(n.id) === 0)) {
+    const xs = [...out.values()].map((p) => p.x);
+    const [lo, hi] = [Math.min(...xs), Math.max(...xs)];
+    const spots = [1, 2, 3, -1, -2, -3].map((k) => top.x + k * COL);
+    const inside = spots.filter((x) => x >= lo && x <= hi);
+    const order = [...inside, ...spots.filter((x) => !inside.includes(x))];
+    loners.forEach((n, i) => out.set(n.id, { x: order[i]!, y: top.y }));
+    return out;
   }
   const cols = loners.length > 6 ? 3 : 2;
   loners.forEach((n, i) => out.set(n.id, { x: (cursor + (i % cols)) * COL, y: TIER + Math.floor(i / cols) * ROW }));
   return out;
 }
 
-function overlaps(p: Point, taken: Point[]): boolean {
-  return taken.some((t) => Math.abs(t.x - p.x) < NODE_W + 20 && Math.abs(t.y - p.y) < NODE_H + 20);
+type Tall = Point & { h: number };
+function overlaps(p: Tall, taken: Tall[]): boolean {
+  return taken.some((t) => Math.abs(t.x - p.x) < NODE_W + 20 && p.y < t.y + t.h + 8 && t.y < p.y + p.h + 8);
 }
 
 /**
  * Returns positions for the nodes that have none, leaving placed nodes where
  * they are. `placed` holds every position already on the map.
  */
-export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, Point>, extra?: (id: string) => number): Map<string, Point> {
+export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, Point>, extra: (id: string) => number = () => 0): Map<string, Point> {
   const todo = nodes.filter((n) => !placed.has(n.id));
   if (todo.length === 0) return new Map();
   if (placed.size === 0) return treeLayout(nodes, links, extra);
 
   const adj = adjacency(nodes, links);
   const kinds = new Map(nodes.map((n) => [n.id, n.kind]));
-  const taken = [...placed.values()];
+  const height = (id: string) => (kinds.get(id) === "client" ? PILL_ROW - 8 : NODE_H + extra(id));
+  const taken = [...placed].map(([id, p]) => ({ ...p, h: height(id) }));
   const out = new Map<string, Point>();
-  const all = () => [...taken, ...out.values()];
+  const all = () => [...taken, ...[...out].map(([id, p]) => ({ ...p, h: height(id) }))];
   let maxX = Math.max(...taken.map((p) => p.x));
   let minY = Math.min(...taken.map((p) => p.y));
 
@@ -162,22 +181,26 @@ export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, P
     const n = pending.splice(idx >= 0 ? idx : 0, 1)[0]!;
     const anchorId = [...(adj.get(n.id) ?? [])].find((m) => placed.has(m) || out.has(m));
     const anchor = anchorId ? (placed.get(anchorId) ?? out.get(anchorId)) : undefined;
-    let p: Point;
+    const h = height(n.id);
+    let p: Tall;
     if (anchor) {
-      p = { x: anchor.x, y: anchor.y + TIER };
+      const pill = n.kind === "client";
+      const x = anchor.x + (pill ? PILL_IN : 0);
+      const y = anchor.y + TIER + extra(anchorId!);
+      p = { x, y, h };
       // Under an access point: straight down its column, as far as it takes.
-      for (let i = 1; kinds.get(anchorId!) === "ap" && overlaps(p, all()) && i < 60; i++) p = { x: anchor.x, y: anchor.y + TIER + i * ROW };
+      for (let i = 1; kinds.get(anchorId!) === "ap" && overlaps(p, all()) && i < 60; i++) p = { x, y: y + i * (pill ? PILL_ROW : ROW), h };
       for (let i = 1; overlaps(p, all()) && i < 400; i++) {
         // spiral outwards: right, left, then a row further down
         const ring = Math.ceil(i / 2);
         const dir = i % 2 === 1 ? 1 : -1;
-        p = { x: anchor.x + dir * (ring % 8) * COL, y: anchor.y + TIER + Math.floor(ring / 8) * ROW };
+        p = { x: x + dir * (ring % 8) * COL, y: y + Math.floor(ring / 8) * ROW, h };
       }
     } else {
       maxX += COL;
-      p = { x: maxX, y: minY };
+      p = { x: maxX, y: minY, h };
     }
-    out.set(n.id, p);
+    out.set(n.id, { x: p.x, y: p.y });
     maxX = Math.max(maxX, p.x);
     minY = Math.min(minY, p.y);
   }
@@ -196,7 +219,7 @@ export interface Space {
  * The nearest free spot for a w × h block to just below `at` (an access
  * point), clear of everything `taken` with a margin: below is preferred to
  * beside, beside to above. A map with no room that close: below everything.
- * Used for an access point's Wi-Fi block and, on Re-arrange, its Wi-Fi group.
+ * Used for an access point's Wi-Fi block and, on Tidy up, its Wi-Fi group.
  */
 export function nearestFree(at: Space, w: number, h: number, taken: Space[]): Space {
   const hit = (s: Space, t: Space) => s.x < t.x + t.w + 20 && t.x < s.x + s.w + 20 && s.y < t.y + t.h + 16 && t.y < s.y + s.h + 16;
@@ -246,8 +269,8 @@ export function placeOnAir(
   const taken: Space[] = [...aps.values()];
   const hit = (s: Space, t: Space) => s.x < t.x + t.w + 20 && t.x < s.x + s.w + 20 && s.y < t.y + t.h + 16 && t.y < s.y + s.h + 16;
   const free = (s: Space) => !taken.some((t) => hit(s, t));
-  const dragged: Space[] = [...pinned.values()].map((p) => ({ ...p, w: NODE_W, h: AIR_H - 12 }));
-  const underDragged = (p: Point) => dragged.some((t) => p.x < t.x + t.w && t.x < p.x + NODE_W && p.y < t.y + t.h && t.y < p.y + AIR_H - 12);
+  const dragged: Space[] = [...pinned.values()].map((p) => ({ ...p, w: PILL_W, h: AIR_H - 12 }));
+  const underDragged = (p: Point) => dragged.some((t) => p.x < t.x + t.w && t.x < p.x + PILL_W && p.y < t.y + t.h && t.y < p.y + AIR_H - 12);
   const byAP = new Map<string, typeof devices>();
   for (const d of devices) byAP.set(d.ap, [...(byAP.get(d.ap) ?? []), d]);
   // The busiest access point first: it needs the most room.
@@ -256,7 +279,7 @@ export function placeOnAir(
     if (!at) continue;
     list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id));
     const cols = Math.max(1, Math.min(4, Math.ceil(list.length / 8)));
-    const w = cols * AIR_W - (AIR_W - NODE_W);
+    const w = cols * AIR_W - (AIR_W - PILL_W);
     const h = Math.ceil(list.length / cols) * AIR_H;
     const block = nearestFree(at, w, h, taken);
     taken.push(block);
@@ -266,12 +289,12 @@ export function placeOnAir(
       if (pinned.has(d.id)) return;
       let p = cell(i);
       // A dragged device sits there: take a cell further down instead.
-      for (let tries = 0; underDragged(p) || (p.y >= block.y + block.h && !free({ ...p, w: NODE_W, h: AIR_H - 12 })); tries++) {
+      for (let tries = 0; underDragged(p) || (p.y >= block.y + block.h && !free({ ...p, w: PILL_W, h: AIR_H - 12 })); tries++) {
         p = cell(spare++);
         if (tries > 400) break;
       }
       out.set(d.id, p);
-      if (p.y >= block.y + block.h) taken.push({ ...p, w: NODE_W, h: AIR_H - 12 });
+      if (p.y >= block.y + block.h) taken.push({ ...p, w: PILL_W, h: AIR_H - 12 });
     });
   }
   return out;

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
+  ControlButton,
   Controls,
   MiniMap,
   Panel,
   ReactFlow,
   SelectionMode,
   useNodesState,
+  useStore,
   useStoreApi,
   ViewportPortal,
   type NodeChange,
@@ -17,12 +19,12 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { api, HttpError, type WiFiGroup, type EventDTO, type Point, type Topology as Topo } from "./api";
+import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type Point, type ServiceDTO, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
 import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
 import { compactKinds, DeviceNodeView, KindIcon, kindLabel, statusOf, type DeviceNode } from "./DeviceNodeView";
-import { speedBands, UNKNOWN_SPEED } from "./cables";
+import { speedBands, speedColor, UNKNOWN_SPEED } from "./cables";
 import { LinkEdgeView, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
-import { buildEdges, midText, wifiEdges, type MapEdge } from "./edges";
+import { buildEdges, midText, wifiEdges, type LinkEdge, type MapEdge } from "./edges";
 import { routeCables } from "./cableRoutes";
 import { controllerKind } from "./bmc";
 import {
@@ -49,6 +51,10 @@ import {
   type Space,
 } from "./layout";
 import { GRID, snap, type Box, type Guide } from "./snap";
+import { findsHardware, impactView, onMap, pathToRouter, problemsOf, problemView, vlanView, type Problem, type View, type VLANView } from "./mapLens";
+import { back, history, remember, type Snapshot } from "./mapUndo";
+import { CableCard, LensBar, ViewMenu, vlanName } from "./MapTools";
+import { summary } from "./ImpactCard";
 import { SidePanel, type WiFiPlace } from "./SidePanel";
 import { CableForm, DeviceForm, SuggestionsCard } from "./ManualTools";
 import { useStream } from "./useStream";
@@ -57,7 +63,7 @@ import { Icon } from "./Icons";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar } from "./Shell";
 import { StartPageButton } from "./StartPageButton";
-import { href, useViewState } from "./route";
+import { href, navigate, useViewState } from "./route";
 import { HANDHELD, PHONE, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
 
@@ -123,8 +129,8 @@ function wifiOf(t: Topo, ap: string): string[] {
 /** A Wi-Fi group's grid in Line up's terms. */
 const gridOf = (c: WiFiGroup): Grid => ({ by: c.by, count: c.count, gapX: c.gap_x, gapY: c.gap_y });
 
-/** Re-arrange: every Wi-Fi group keeps its grid but goes under its own access point again, at the nearest free
- * spot below it (as the Wi-Fi block does), the busiest first. `at` is where Re-arrange put the other devices. */
+/** Tidy up: every Wi-Fi group keeps its grid but goes under its own access point again, at the nearest free
+ * spot below it (as the Wi-Fi block does), the busiest first. `at` is where Tidy up put the other devices. */
 function groupsUnder(t: Topo, at: Map<string, Point>, extra: (id: string) => number): WiFiGroup[] {
   const ap = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
   const size = (c: WiFiGroup) => t.nodes.filter((n) => n.wifi_only && ap.get(n.id) === c.ap_id && !c.out.includes(n.id)).length;
@@ -208,15 +214,41 @@ function savedGrid(): Grid {
   }
 }
 
-/** Room around the fitted map; on a phone, clear of the search box above it and the buttons below. */
-/** Room left around the map for its panels, which are drawn at the UI size. */
+/** Room left around the map for its panels, which are drawn at the UI size: on a phone, the search box above it and the
+ * buttons below; else what is over the top of it now (the toolbar, a suggestion, what the map points out). */
 function fitOptions(duration: number) {
   const k = uiScale();
   const px = (n: number) => `${Math.round(n * k)}px` as const;
-  return matches(HANDHELD)
-    ? { padding: { top: px(112), bottom: px(84), left: px(10), right: px(10) }, duration }
-    : { padding: { top: px(190), bottom: px(90), left: px(48), right: px(48) }, duration };
+  if (matches(HANDHELD)) return { padding: { top: px(112), bottom: px(84), left: px(10), right: px(10) }, duration };
+  const over = document.querySelector<HTMLElement>(".map-top")?.offsetHeight ?? 46 * k;
+  return { padding: { top: `${Math.round(over + 34 * k)}px` as const, bottom: px(64), left: px(40), right: px(40) }, duration };
 }
+
+/** Below this zoom the cards say only what can be read there: a large name, the state and one fact (decision 0112). */
+const FAR = 0.72;
+
+/** A search result, and where it leads. */
+interface Hit {
+  id: string;
+  name: string;
+  kind: string;
+  mgmt_ip?: string;
+  state: string;
+  about: (string | undefined)[];
+  where: "map" | "wifi" | "page";
+}
+
+/** What the map points out instead of everything (decision 0112). */
+type Lens = { kind: "problems"; key: string } | { kind: "impact"; id: string } | { kind: "vlan"; id: number };
+
+/** What the other pages read that the map uses: the cards' lists, the search, the problems. */
+interface Inventory {
+  devices: DeviceDTO[];
+  services: ServiceDTO[];
+  health: HealthDTO[];
+  incidents: IncidentDTO[];
+}
+const EMPTY: Inventory = { devices: [], services: [], health: [], incidents: [] };
 
 /** The whole map is too small to read on a phone: open close up on the device
  * with the most cables instead. The fit button still shows everything. */
@@ -234,12 +266,11 @@ function openView(inst: ReactFlowInstance<DeviceNode, MapEdge>, links: ReturnTyp
   });
 }
 
-/** What the cards list under their summaries; null if it can't be read just
- * now (the map still draws). */
-async function readDetails(t: Topo): Promise<Map<string, CardDetails> | null> {
+/** null if it can't be read just now (the map still draws). */
+async function readInventory(): Promise<Inventory | null> {
   try {
-    const [devices, services, health] = await Promise.all([api.deviceList(), api.services("24h"), api.health()]);
-    return cardDetails(t.nodes, devices, services.services, health.items);
+    const [devices, services, health, incidents] = await Promise.all([api.deviceList(), api.services("24h"), api.health(), api.openIncidents().catch(() => [])]);
+    return { devices, services: services.services, health: health.items, incidents };
   } catch {
     return null;
   }
@@ -273,6 +304,21 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [showDetails, setShowDetails] = useState(() => pref("rackward.details", "on") !== "off");
   const [details, setDetails] = useState<Map<string, CardDetails>>(new Map());
   const detailsRef = useRef(details);
+  const [inventory, setInventory] = useState<Inventory>(EMPTY);
+  const [square, setSquare] = useState(() => pref("rackward.cables", "square") !== "straight");
+  const [overview, setOverview] = useState(() => pref("rackward.overview", "off") === "on");
+  const [lens, setLens] = useState<Lens | null>(null);
+  const [impact, setImpact] = useState<Impact | null>(null);
+  const [ipam, setIPAM] = useState<IPAMReport | null>(null);
+  // Wi-Fi devices that aren't shown now, for the search; read when it is first used.
+  const [hiddenWiFi, setHiddenWiFi] = useState<TopoNode[]>([]);
+  const flyNext = useRef(""); // one to go to once it's on the map
+  const flying = useRef(""); // the search is on its way to this one: opening its panel moves nothing else
+  const [resultAt, setResultAt] = useState(0);
+  const [steps, setSteps] = useState(history.length); // what can be undone (mapUndo.ts)
+  const [notice, setNotice] = useState<{ text: string; undo: boolean } | null>(null);
+  const noticeTimer = useRef(0);
+  const mapBox = useRef<HTMLDivElement>(null);
   const showDetailsRef = useRef(showDetails);
   showDetailsRef.current = showDetails;
   const [query, setQuery] = useState("");
@@ -300,6 +346,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const pickingRef = useRef(false);
   pickingRef.current = picking;
   const flowStore = useStoreApi();
+  const far = useStore((s) => s.transform[2] < FAR);
   // How picked devices are set out (rows or columns, how many, the gaps), and, once Line up has been
   // pressed, where they stood before: changing the settings then sets them out again from there, live.
   const [grid, setGrid] = useState<Grid>(savedGrid);
@@ -406,6 +453,8 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       const t = topoRef.current;
       const ap = new Map(t?.wireless.map((w) => [w.device_id, w.ap_id]));
       const wifi = new Set(t?.nodes.filter((n) => n.wifi_only).map((n) => n.id));
+      // The map's own copy knows them too, before the next refresh does (undo reads it).
+      if (t) topoRef.current = { ...t, nodes: t.nodes.map((n) => (ps.has(n.id) ? { ...n, position: round(ps.get(n.id)!), anchor: wifi.has(n.id) ? ap.get(n.id) : n.anchor } : n)) };
       return api
         .saveLayout([...ps].map(([device_id, p]) => ({ device_id, ...round(p), ...(wifi.has(device_id) && ap.has(device_id) ? { anchor: ap.get(device_id) } : {}) })))
         .then(() => undefined)
@@ -443,10 +492,12 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         for (const s of strays) for (const id of s.ids) void api.setWiFiGroupOut(s.ap, id, true).catch(handleAuthError);
       }
     }
-    const read = await readDetails(t);
+    const read = await readInventory();
     if (read) {
-      detailsRef.current = read;
-      setDetails(read);
+      const lists = cardDetails(t.nodes, read.devices, read.services, read.health);
+      detailsRef.current = lists;
+      setDetails(lists);
+      setInventory(read);
     }
     const prev = topoRef.current;
     if (prev) {
@@ -502,7 +553,14 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     }
     if (!fitted.current) {
       fitted.current = true;
-      setTimeout(() => rf.current && openView(rf.current, joins(t)), 60);
+      // Once every card has its size: a map fitted before that is fitted to the wrong one.
+      const open = (tries: number) => {
+        const inst = rf.current;
+        const ready = inst && nodesRef.current.every((n) => n.measured?.width || inst.getInternalNode(n.id)?.measured.width || inst.getNode(n.id)?.hidden);
+        if (ready || tries > 40) return void (inst && openView(inst, joins(t)));
+        setTimeout(() => open(tries + 1), 50);
+      };
+      setTimeout(() => open(0), 60);
     }
   }, [handleAuthError, savePositions, setNodes]);
 
@@ -582,55 +640,191 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     return m;
   }, [topo]);
   const q = query.trim().toLowerCase();
-  // What runs on a device that the search matches ("plex" finds its NAS).
+  const deviceOf = useMemo(() => new Map(inventory.devices.map((d) => [d.id, d])), [inventory]);
+  // What runs on a device that the search matches, by name, address or MAC ("plex" finds its NAS).
+  const guestHits = useMemo(() => {
+    const m = new Map<string, string>();
+    if (!q || !topo) return m;
+    const at = onMap(topo.nodes, inventory.devices);
+    for (const d of inventory.devices) {
+      if (!d.present || !d.parent_id) continue;
+      if (![d.name, d.mgmt_ip].some((x) => x?.toLowerCase().includes(q)) && !findsHardware(q, d)) continue;
+      const host = at(d.id);
+      if (host && host !== d.id && !m.has(host)) m.set(host, d.name);
+    }
+    return m;
+  }, [q, topo, inventory]);
   const runs = useCallback(
-    (id: string) => {
-      const d = details.get(id);
-      return d && [...d.services.map((s) => s.name), ...d.stopped].find((x) => x.toLowerCase().includes(q));
-    },
-    [details, q],
+    (id: string) => details.get(id)?.services.find((s) => s.name.toLowerCase().includes(q))?.name ?? guestHits.get(id),
+    [details, q, guestHits],
   );
+  const hardware = useCallback((id: string) => findsHardware(q, deviceOf.get(id)), [q, deviceOf]);
   const matches = useMemo(
     () =>
       q
         ? (topo?.nodes ?? [])
-            .filter((n) => [n.name, n.mgmt_ip, n.model_name, n.model, n.vendor, runs(n.id)].some((x) => x?.toLowerCase().includes(q)))
+            .filter((n) => [n.name, n.mgmt_ip, n.model_name, n.model, n.vendor].some((x) => x?.toLowerCase().includes(q)) || runs(n.id) || hardware(n.id))
             .sort((a, b) => Number(compactKinds.has(a.kind)) - Number(compactKinds.has(b.kind)) || a.name.localeCompare(b.name))
         : [],
-    [q, topo, runs],
+    [q, topo, runs, hardware],
   );
   const matchIds = useMemo(() => new Set(matches.map((n) => n.id)), [matches]);
+  // What the search offers: devices on the map, then Wi-Fi devices that aren't shown, then the rest of the inventory.
+  const hits = useMemo((): Hit[] => {
+    if (!q || !topo) return [];
+    const at = onMap([...topo.nodes, ...hiddenWiFi], inventory.devices);
+    const finds = (n: { id: string; name: string; mgmt_ip?: string }) => [n.name, n.mgmt_ip].some((x) => x?.toLowerCase().includes(q)) || !!hardware(n.id);
+    const here = new Set(topo.nodes.map((n) => n.id));
+    return [
+      ...matches.map((n) => ({ ...n, state: statusOf(n), about: [n.mgmt_ip, runs(n.id) && `runs ${runs(n.id)}`, hardware(n.id)], where: "map" as const })),
+      ...hiddenWiFi.filter((n) => !here.has(n.id) && finds(n)).map((n) => ({ ...n, state: statusOf(n), about: [n.mgmt_ip, hardware(n.id), "on Wi-Fi, not shown now"], where: "wifi" as const })),
+      ...inventory.devices
+        .filter((d) => d.present && !at(d.id) && finds(d))
+        .map((d) => ({ id: d.id, name: d.name, kind: d.kind, mgmt_ip: d.mgmt_ip, state: d.status, about: [d.mgmt_ip, hardware(d.id), "not on the map"], where: "page" as const })),
+    ].slice(0, 40);
+  }, [q, topo, matches, hiddenWiFi, inventory, runs, hardware]);
+  useEffect(() => setResultAt(0), [q]);
   const onWiFi = useMemo(() => new Map((topo?.wireless ?? []).map((w) => [w.device_id, w])), [topo]);
 
+  const problems = useMemo(
+    () => (topo ? problemsOf(topo, inventory.incidents, inventory.devices, inventory.services, inventory.health) : []),
+    [topo, inventory],
+  );
+  const problemOn = useMemo(() => new Map(problems.filter((p) => p.links.length === 0).map((p) => [p.key, p])), [problems]);
+  const downs = problems.filter((p) => p.level === "down").length;
+  // What the map points out: the devices and cables that stand out, the rest is faded.
+  const view = useMemo((): View | VLANView | null => {
+    if (!lens || !topo) return null;
+    if (lens.kind === "problems") return problemView(problems);
+    if (lens.kind === "vlan") return ipam && vlanView(ipam, lens.id, topo, inventory.devices);
+    return impact && impactView(impact, lens.id, topo, inventory.devices);
+  }, [lens, topo, problems, impact, ipam, inventory]);
+  // Else the device that is open: its way to the router and what it is joined to (decision 0112).
+  const trace = useMemo(() => {
+    if (!selected || !topo || lens || !topo.nodes.some((n) => n.id === selected)) return null;
+    const { path, near } = pathToRouter(selected, topo.nodes, joins(topo));
+    return { path, stay: new Set([...path, ...near]) };
+  }, [selected, topo, lens]);
   const shownNodes = useMemo(
     () =>
       nodes.map((n) => {
         const f = flash.has(n.id);
         const sel = n.id === selected || group.has(n.id);
         const ls = linkStats.get(n.id);
-        const dim = q !== "" && !matchIds.has(n.id);
+        const mark = view?.nodes.get(n.id);
+        const problem = problemOn.get(n.id);
+        const dim = q !== "" ? !matchIds.has(n.id) : view ? !mark : !!trace && !trace.stay.has(n.id);
         // "Show clients" is about the cabled ones; the Wi-Fi button has its own.
-        const hidden = !sel && (n.data.device.wifi_only ? !showWiFi : !showClients && compactKinds.has(n.data.device.kind) && !n.data.device.bmc_of);
+        const hidden = !sel && !mark && (n.data.device.wifi_only ? !showWiFi : !showClients && compactKinds.has(n.data.device.kind) && !n.data.device.bmc_of);
         const more = showDetails ? details.get(n.id) : undefined;
         const wifi = onWiFi.get(n.id);
         // A Wi-Fi group's devices move only while it is arranged; otherwise with their access point (decision 0062).
         const ap = members.current.get(n.id);
         const locked = !!ap && ap !== arranging;
-        if (more === n.data.details && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed && locked === (n.draggable === false)) return n;
-        return { ...n, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, wifi } };
+        if (more === n.data.details && mark === n.data.mark && problem === n.data.problem && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed && locked === (n.draggable === false)) return n;
+        const d = n.data.device;
+        const ariaLabel = [d.name || d.mgmt_ip, kindLabel[d.kind] ?? d.kind, statusOf(d), ...(problem?.lines ?? [])].filter(Boolean).join(", ");
+        return { ...n, ariaLabel, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, mark, problem, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, wifi } };
       }),
-    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, onWiFi, arranging],
+    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, onWiFi, arranging, view, problemOn, trace],
   );
+  // Bring devices to the middle, close enough to read.
+  const showNodes = (ids: string[], zoom: number) => {
+    // Once a panel that opens or a bar that appears has taken its room.
+    window.setTimeout(() => {
+      const inst = rf.current;
+      const on = ids.filter((id) => inst?.getNode(id));
+      if (inst && on.length > 0) void inst.fitView({ ...fitOptions(450), nodes: on.map((id) => ({ id })), maxZoom: zoom, minZoom: 0.2 });
+    }, 60);
+  };
   const flyTo = (id: string) => {
-    const n = rf.current?.getNode(id);
+    flying.current = id;
+    setLens(null);
     setSelected(id);
+    showNodes([id], Math.max(rf.current?.getZoom() ?? 1, 1.1));
+  };
+  // A search result: on the map, on it once the Wi-Fi devices are shown, or on a page of its own.
+  const pick = (h: Hit) => {
     setQuery("");
     setQOpen(false);
-    if (!n) return;
-    const w = n.measured?.width ?? 220;
-    const h = n.measured?.height ?? 80;
-    rf.current?.setCenter(n.position.x + w / 2, n.position.y + h / 2, { zoom: Math.max(rf.current.getZoom(), 1.1), duration: 450 });
+    if (h.where === "map") return flyTo(h.id);
+    if (h.where === "page") return navigate({ page: "device", id: h.id });
+    flyNext.current = h.id;
+    toggleWiFi();
   };
+  useEffect(() => {
+    const id = flyNext.current;
+    if (!id || !withWiFi.current || !topo?.nodes.some((n) => n.id === id)) return;
+    flyNext.current = "";
+    flyTo(id);
+  }, [topo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const readHiddenWiFi = () => {
+    if (showWiFi || !topo?.wifi_more || hiddenWiFi.length > 0) return;
+    api
+      .topology(true)
+      .then((t) => setHiddenWiFi(t.nodes.filter((n) => n.wifi_only)))
+      .catch(() => undefined); // the search finds what is on the map
+  };
+  // The panel takes its room from the map: keep the device that was opened in sight (decision 0112).
+  useEffect(() => {
+    if (!selected || handheld) return;
+    if (flying.current === selected) return void (flying.current = "");
+    const timer = window.setTimeout(() => {
+      const inst = rf.current;
+      const n = inst?.getNode(selected);
+      const box = mapBox.current;
+      if (!inst || !n || !box) return;
+      const { x, y, zoom } = inst.getViewport();
+      const k = uiScale();
+      const top = (document.querySelector<HTMLElement>(".map-top")?.offsetHeight ?? 46) + 30 * k;
+      const by = (from: number, size: number, lo: number, hi: number) => (from < lo || size > hi - lo ? lo - from : Math.min(0, hi - from - size));
+      const dx = by(n.position.x * zoom + x, (n.measured?.width ?? NODE_W) * zoom, 24 * k, box.clientWidth - 24 * k);
+      // Of a card with a long list, its top is what has to be seen.
+      const dy = by(n.position.y * zoom + y, Math.min(n.measured?.height ?? NODE_H, 160) * zoom, top, box.clientHeight - 64 * k);
+      if (dx || dy) void inst.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 250 });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [selected, handheld]);
+
+  // What goes down with a device, while the map shows it.
+  const impactOf = lens?.kind === "impact" ? lens.id : "";
+  useEffect(() => {
+    if (!impactOf) return setImpact(null);
+    let live = true;
+    api
+      .impact(`device:${impactOf}`)
+      .then((x) => live && setImpact({ ...x, devices: x.devices ?? [], degraded: x.degraded ?? [], services: x.services ?? [], apps: x.apps ?? [], domains: x.domains ?? [] }))
+      .catch((e) => live && (setLens(null), handleAuthError(e)));
+    return () => {
+      live = false;
+    };
+  }, [impactOf, version, handleAuthError]);
+  // VLANs: once for the View menu, and kept fresh while they are on the map or on a cable's card.
+  const wantsVLANs = lens?.kind === "vlan" || picked !== null;
+  const drawn = version > 0;
+  const vlanVersion = wantsVLANs ? version : 0;
+  useEffect(() => {
+    if (!drawn) return;
+    let live = true;
+    api
+      .ipam()
+      .then((r) => live && setIPAM(r))
+      .catch(() => undefined); // no VLANs to follow
+    return () => {
+      live = false;
+    };
+  }, [drawn, vlanVersion]);
+
+  // Step through what has a problem (decision 0112).
+  const problemAt = lens?.kind === "problems" ? Math.max(0, problems.findIndex((p) => p.key === lens.key)) : 0;
+  const goProblem = (p: Problem | undefined) => {
+    if (!p) return;
+    setSelected(null);
+    setPicked(null);
+    setLens({ kind: "problems", key: p.key });
+    showNodes(p.nodes, 0.95);
+  };
+  const stepProblem = (by: number) => goProblem(problems[(problemAt + by + problems.length) % problems.length]);
   const clientCount = topo?.nodes.filter((n) => compactKinds.has(n.kind) && !n.wifi_only).length ?? 0;
 
   const edges = useMemo(() => {
@@ -647,30 +841,57 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         source: n.id,
         target: h,
         selectable: false,
+        focusable: false,
         data: { kind: controllerKind(n.bmc_of, n), down: !n.present || n.status === "down" },
       });
     }
-    if (selected) {
-      for (const e of es) if (e.source === selected || e.target === selected) e.data!.highlight = true;
+    // Following a VLAN, a port's label says what it does with it.
+    const tags = view && "tags" in view ? view.tags : undefined;
+    const names = new Map(topo?.nodes.map((n) => [n.id, n.name || n.mgmt_ip || "a device"]));
+    for (const e of es) {
+      if (e.type === "mgmt") continue;
+      e.ariaLabel = `${e.type === "wifi" ? "Wi-Fi" : "Cable"} between ${names.get(e.source)} and ${names.get(e.target)}`;
+      if (e.type !== "link" || !tags) continue;
+      const l = e.data!.links[0]!;
+      const t = tags.get(l.id);
+      const say = (label: string, tag: string | undefined) => (tag === undefined ? label : [label, tag || "not on this VLAN"].filter(Boolean).join(" · "));
+      if (t) (e.data!.aLabel = say(e.data!.aLabel, l.a.device_id === e.source ? t.a : t.b)), (e.data!.bLabel = say(e.data!.bLabel, l.a.device_id === e.source ? t.b : t.a));
     }
-    for (const e of es) if (e.type !== "mgmt" && e.id === pointed) e.data!.pointed = true;
     return es;
-  }, [topo, selected, pointed]);
+  }, [topo, view]);
   // Where each cable is drawn depends on its neighbours, so route them together.
-  const routed = useMemo(() => {
+  const routes = useMemo(() => {
     const boxes = new Map(
       shownNodes.filter((n) => !n.hidden).map((n) => [n.id, { ...n.position, w: n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H }]),
     );
-    const routes = routeCables(
+    return routeCables(
       boxes,
       edges.flatMap((e) => {
         if (e.type !== "link") return [];
         const { offset, aLabel, bLabel } = e.data!;
-        return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, midLabel: midText(e.data!, false) }];
+        return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, midLabel: midText(e.data!, true) }];
       }),
+      square,
     );
-    return edges.map((e) => (e.type === "link" ? { ...e, data: { ...e.data!, route: routes.get(e.id) } } : e));
-  }, [edges, shownNodes]);
+  }, [edges, shownNodes, square]);
+  // What stands out: the cable under the pointer or clicked, what the map points out, the way to the router.
+  const routed = useMemo((): MapEdge[] => {
+    const onPath = new Set(trace?.path.slice(1).flatMap((id, i) => [`${trace.path[i]}|${id}`, `${id}|${trace.path[i]}`]));
+    // Past two, the labels of all its cables would cover each other: those that fit show, or the one pointed at.
+    const crowded = edges.filter((e) => e.type === "link" && (e.source === selected || e.target === selected)).length > 2;
+    return edges.map((e): MapEdge => {
+      const touches = e.source === selected || e.target === selected;
+      const found = q === "" || (matchIds.has(e.source) && matchIds.has(e.target));
+      if (e.type === "mgmt") return { ...e, data: { ...e.data!, highlight: touches, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !touches) } };
+      const lit = !view && (onPath.has(`${e.source}|${e.target}`) || touches);
+      const at = { highlight: lit, pointed: e.id === pointed };
+      if (e.type === "wifi") return { ...e, data: { ...e.data!, ...at, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !lit) } };
+      const cable = e as LinkEdge;
+      const tones = view ? cable.data!.links.map((l) => view.links.get(l.id)) : [];
+      const tone = tones.find((x) => x === "bad") ?? tones.find((x) => x === "warn") ?? tones.find(Boolean);
+      return { ...cable, data: { ...cable.data!, ...at, crowded, tip: e.id === hovered && e.id !== picked, tone, faint: !found || (view ? !tone : !!trace && !lit), route: routes.get(e.id) } };
+    });
+  }, [edges, routes, selected, pointed, hovered, picked, view, trace, q, matchIds]);
   // A controller just given a host on the map: put it under the host and save that.
   const placeNear = useCallback(
     (set: { ctl: string; host?: string }) => {
@@ -682,6 +903,86 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       savePositions(new Map([[set.ctl, p]]));
     },
     [setNodes, savePositions],
+  );
+
+  // Undo (decision 0112): what the layout is before a change, and back to it.
+  const snapshot = useCallback((): Snapshot => {
+    const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
+    const t = topoRef.current;
+    return { at: new Map(t?.nodes.map((n) => [n.id, n.wifi_only ? n.position : (at.get(n.id) ?? n.position)])), groups: t?.wifi_groups ?? [] };
+  }, []);
+  const keep = useCallback((label: string, before: Snapshot, key?: string) => {
+    remember(history, { label, before, key });
+    setSteps(history.length);
+  }, []);
+  const say = (text: string, undo: boolean) => {
+    window.clearTimeout(noticeTimer.current);
+    setNotice({ text, undo });
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 10_000);
+  };
+  const undo = async () => {
+    const step = history.pop();
+    if (!step) return;
+    setSteps(history.length);
+    // Nothing that was about to be saved may land after this.
+    if (saveTimer.current) (window.clearTimeout(saveTimer.current), (saveTimer.current = 0), writes.current--);
+    if (groupTimer.current) (window.clearTimeout(groupTimer.current), (groupTimer.current = 0), writes.current--);
+    if (keyMove.current) (window.clearTimeout(keyMove.current.timer), (keyMove.current = null));
+    setLined(null);
+    if (arranging) finishArrange();
+    const c = back(step.before, snapshot());
+    setNodes((ns) => ns.map((n) => ({ ...n, position: c.save.get(n.id) ?? n.position })));
+    writes.current++;
+    try {
+      // The groups first: saving one forgets its devices' own places, which are put back after it.
+      for (const ap of c.dropGroups) await api.deleteWiFiGroup(ap);
+      for (const g of c.setGroups) await api.saveWiFiGroup(g.ap_id, { by: g.by, count: g.count, gap_x: g.gap_x, gap_y: g.gap_y, dx: g.dx, dy: g.dy });
+      for (const o of c.out) await api.setWiFiGroupOut(o.ap, o.id, o.out);
+      if (c.clear.length > 0) await api.saveLayout([], c.clear);
+      await savePositions(c.save);
+      say(`Undone: ${step.label}`, false);
+    } catch (e) {
+      handleAuthError(e);
+    } finally {
+      writes.current--;
+    }
+    await load();
+  };
+  const undoRef = useRef(undo);
+  undoRef.current = undo;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable], .modal")) return;
+      e.preventDefault();
+      void undoRef.current();
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+  // Devices moved with the arrow keys: saved once the keys rest.
+  const keyMove = useRef<{ timer: number; before: Snapshot; ids: Set<string> } | null>(null);
+  const movedByKey = useCallback(
+    (ids: string[]) => {
+      const m = keyMove.current ?? { timer: 0, before: snapshot(), ids: new Set<string>() };
+      keyMove.current = m;
+      ids.forEach((id) => m.ids.add(id));
+      if (!m.timer) writes.current++;
+      window.clearTimeout(m.timer);
+      m.timer = window.setTimeout(() => {
+        keyMove.current = null;
+        // A Wi-Fi group's devices stand where the group puts them.
+        const at = new Map(nodesRef.current.filter((n) => m.ids.has(n.id) && !members.current.has(n.id)).map((n) => [n.id, n.position]));
+        const t = topoRef.current;
+        const names = [...at.keys()].map((id) => t?.nodes.find((n) => n.id === id)?.name ?? id);
+        if (at.size > 0) keep(names.length === 1 ? `Moved ${names[0]}` : `Moved ${names.length} devices`, m.before);
+        const settle = at.size < m.ids.size || !!t?.wireless.some((w) => at.has(w.ap_id));
+        void savePositions(at)
+          .finally(() => void writes.current--)
+          .then(() => settle && void loadRef.current?.());
+      }, 400);
+    },
+    [snapshot, keep, savePositions],
   );
 
   // React Flow picks a focused device that isn't picked when Escape is pressed on it (its keyboard selection), and a
@@ -725,6 +1026,10 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       if (changes.length === 0) return;
       const inst = rf.current;
       const lead = changes.find((c) => c.type === "position" && c.position);
+      if (!drag.current) {
+        const keyed = changes.flatMap((c) => (c.type === "position" && c.position && !c.dragging ? [c.id] : []));
+        if (keyed.length > 0) (movedByKey(keyed), setLined(null));
+      }
       if (!drag.current || !inst || lead?.type !== "position" || !lead.position) return onNodesChange(changes);
       const box = (id: string, p: Point): Box => {
         const m = inst.getInternalNode(id)?.measured;
@@ -754,7 +1059,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         }),
       );
     },
-    [onNodesChange],
+    [onNodesChange, movedByKey],
   );
 
   // Dropping some of a Wi-Fi group's devices on their own takes them out of it (decision 0059): the reader is asked
@@ -783,8 +1088,10 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     [outHere, handleAuthError],
   );
 
+  const dragBefore = useRef<Snapshot | null>(null);
   const onDragStart: OnNodeDrag<DeviceNode> = useCallback((_e, _node, dragged) => {
     drag.current = new Map();
+    dragBefore.current = snapshot();
     follow.current = new Map();
     const t = topoRef.current;
     const grouped = new Set(t?.wifi_groups?.map((c) => c.ap_id));
@@ -800,7 +1107,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     }
     setHovered(null);
     setPicked(null);
-  }, []);
+  }, [snapshot]);
   const onDragStop: OnNodeDrag<DeviceNode> = useCallback(
     (_e, _node, dragged) => {
       // React Flow reports where the pointer is; save where the device landed.
@@ -842,6 +1149,11 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         if (askTakeOut(ap, ids)) takeOutOf(ap, ids);
         else ids.forEach((id) => saves.delete(id));
       }
+      if (dragBefore.current && (saves.size > 0 || moved.length > 0)) {
+        const one = dragged.length === 1 ? t?.nodes.find((n) => n.id === dragged[0]!.id)?.name : "";
+        keep(one ? `Moved ${one}` : `Moved ${dragged.length} devices`, dragBefore.current);
+      }
+      dragBefore.current = null;
       const reshape = moved.length > 0 || takeOut.length > 0;
       // An access point that moved: settle its unpinned Wi-Fi devices under it once its place is saved.
       const settle = reshape || (t?.wireless ?? []).some((w) => saves.has(w.ap_id) && !saves.has(w.device_id));
@@ -850,11 +1162,14 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
         .finally(() => void (writes.current--))
         .then(() => settle && void load());
     },
-    [savePositions, load, handleAuthError, groupHere, askTakeOut, takeOutOf],
+    [savePositions, load, handleAuthError, groupHere, askTakeOut, takeOutOf, keep],
   );
 
   const relayout = () => {
-    if (!topo || !window.confirm("Re-arrange every device automatically? Your manual placement will be replaced.")) return;
+    if (!topo) return;
+    keep("Tidy up", snapshot());
+    say("Every device was set out again.", true);
+    setLined(null);
     const extra = (id: string) => (showDetails ? detailsHeight(details.get(id)) : 0);
     const base = topo.nodes.filter((n) => !n.wifi_only);
     const here = new Set(base.map((n) => n.id));
@@ -901,15 +1216,17 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   // Escape: drop the picked devices; again, leave Select mode.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".dropdown-list")) return; // an open menu closes first
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el && (el.isContentEditable || (el.tagName === "INPUT" && (el as HTMLInputElement).type !== "range") || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
       if (group.size > 0) setGroup(NONE);
       else if (picking) setPicking(false);
+      else if (picked) setPicked(null);
+      else if (!selected) setLens(null); // the panel closes first
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [group, picking]);
+  }, [group, picking, picked, selected]);
 
   // Set the picked devices out in a grid. `from` is where they stood before Line up, so the settings can be
   // changed over and over without the devices drifting; the new places are kept a moment after the last change.
@@ -959,34 +1276,17 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
           const n = t?.nodes.find((x) => x.id === id);
           return !!n?.wifi_only && !n.position;
         });
+    if (!again) keep("Line up", snapshot());
     setLined({ ids, from, unplaced });
     setOut(grid, ids, from);
   };
   const changeGrid = (patch: Partial<Grid>) => {
     const next = { ...grid, ...patch };
+    if (arranging && saved) keep("Wi-Fi group settings", snapshot(), `grid:${arranging}`);
     setGrid(next);
     setPref("rackward.grid", JSON.stringify(next));
     if (lined) setOut(next, lined.ids, lined.from);
     else if (arranging && saved) saveGroupSoon(arranging, next, cornerFor(arranging, next, arrangeIds.current)); // stays on its side
-  };
-  const undoLineUp = () => {
-    if (!lined) return;
-    if (saveTimer.current) {
-      window.clearTimeout(saveTimer.current);
-      saveTimer.current = 0;
-      writes.current--;
-    }
-    setNodes((ns) => ns.map((n) => ({ ...n, position: lined.from.get(n.id) ?? n.position })));
-    // As they were: Wi-Fi devices that had no place of their own lose the one Line up gave them, so they follow
-    // their access point again (decision 0062).
-    const back = new Map(lined.from);
-    const unplaced = lined.unplaced ?? [];
-    unplaced.forEach((id) => back.delete(id));
-    writes.current++;
-    void Promise.all([savePositions(back), unplaced.length > 0 ? api.saveLayout([], unplaced).catch(handleAuthError) : undefined])
-      .finally(() => void (writes.current--))
-      .then(() => unplaced.length > 0 && void load());
-    setLined(null);
   };
   // How big the devices ids are as grid g sets them out, as drawn.
   const groupExtent = (g: Grid, ids: string[]) => {
@@ -1097,6 +1397,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     const dy = (e.clientY - d.y) / d.zoom;
     setShift(null);
     if (Math.abs(dx) + Math.abs(dy) < 1) return;
+    if (saved) keep("Moved a Wi-Fi group", snapshot());
     const corner = { x: d.corner.x + dx, y: d.corner.y + dy };
     if (saved) saveGroupSoon(d.ap, grid, corner);
     else setGroupSaved(true, corner);
@@ -1125,6 +1426,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
   const setGroupSaved = (on: boolean, at0?: Point) => {
     if (!arranging) return;
     const ap = arranging;
+    keep(on ? "Made a Wi-Fi group" : "Removed a Wi-Fi group", snapshot());
     if (saveTimer.current) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = 0;
@@ -1159,6 +1461,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     const ids = arrangeIds.current;
     const corner = sideCorner(side, apBox(arranging), groupExtent(grid, ids));
     if (!saved) return setGroupSaved(true, corner);
+    keep("Moved a Wi-Fi group", snapshot());
     const name = (id: string) => topoRef.current?.nodes.find((n) => n.id === id)?.name ?? id;
     const to = groupPositions(ids.map((id) => ({ id, name: name(id), ...CELL })), grid, corner);
     setNodes((ns) => ns.map((n) => ({ ...n, position: to.get(n.id) ?? n.position })));
@@ -1299,7 +1602,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     setShowWiFi(v);
     showWiFiRef.current = v;
     setPref("rackward.wifi", v ? "on" : "off");
-    refit.current = !handheld; // a phone stays where the reader is
+    refit.current = !handheld && !flyNext.current; // a phone stays where the reader is
     reload();
   };
   const toggleClients = () => {
@@ -1329,7 +1632,25 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
     }
     return c;
   }, [topo]);
-  const linksDown = topo?.links.filter((l) => l.status === "down").length ?? 0;
+  const nameOf = (id: string) => topo?.nodes.find((n) => n.id === id)?.name || "this device";
+  const vlan = lens?.kind === "vlan" ? ipam?.vlans.find((v) => v.id === lens.id) : undefined;
+  const vlanText = useMemo(() => {
+    if (!view || !("tags" in view)) return "";
+    const n = view.links.size;
+    const parts = [vlan?.subnets?.join(", "), `${n} cable${n === 1 ? " carries" : "s carry"} it`, `${view.nodes.size} device${view.nodes.size === 1 ? "" : "s"}`];
+    if (view.oneSided.length > 0) parts.push(`${view.oneSided.length} only at one end: the other end's port isn't on it`);
+    return parts.filter(Boolean).join(" · ");
+  }, [view, vlan]);
+  // The clicked cable's card.
+  const card = useMemo(() => {
+    const e = routed.find((x) => x.id === picked);
+    const from = topo?.nodes.find((n) => n.id === e?.source);
+    const to = topo?.nodes.find((n) => n.id === e?.target);
+    if (e?.type !== "link" || !e.data?.route || !from || !to) return null;
+    const d = e.data;
+    // The links as this cable is drawn: end a is its source.
+    return { data: d, at: d.route!.mid, color: d.down ? "var(--down)" : d.speedMbps ? speedColor(d.speedMbps) : UNKNOWN_SPEED, from, to };
+  }, [routed, picked, topo]);
 
   const toggleLegend = () => {
     const v = !legendOpen;
@@ -1356,128 +1677,141 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
       {error && <div className="banner">{error}</div>}
 
       <main className="main">
-        <div className={picking && !touch ? "map selecting" : "map"} onClickCapture={clickAdds}>
+        <div
+          ref={mapBox}
+          className={["map", picking && !touch ? "selecting" : "", far ? "far" : ""].filter(Boolean).join(" ")}
+          onClickCapture={clickAdds}
+          onKeyDown={(e) => {
+            // Enter on a focused device or cable opens it, as a click does.
+            if (e.key !== "Enter" || !(e.target instanceof Element)) return;
+            const id = e.target.getAttribute("data-id");
+            if (!id) return;
+            if (e.target.classList.contains("react-flow__node") && !picking) (setPicked(null), setSelected(id));
+            if (e.target.classList.contains("react-flow__edge")) setPicked(id);
+          }}
+        >
           <div className="map-top">
           <div className="map-toolbar">
-            <div className="map-title floating">
-              <div className="mt-row">
-                <h1>Network map</h1>
-                <span className="muted small" title={topo?.last_cycle ? new Date(topo.last_cycle).toLocaleString() : ""}>
-                  {topo?.last_cycle ? `scanned ${timeAgo(topo.last_cycle)}` : "no scan yet"}
-                </span>
-              </div>
+            <div className="map-title floating" title={topo?.last_cycle ? `Scanned ${new Date(topo.last_cycle).toLocaleString()}` : "No scan yet"}>
+              <h1>Map</h1>
               <div className="stats">
                 <span className="stat">
                   <span className="dot dot-up" /> <strong>{counts.up}</strong> up
                 </span>
-                <span className={`stat ${counts.down ? "stat-bad" : "muted"}`}>
-                  <span className="dot dot-down" /> <strong>{counts.down}</strong> down
-                </span>
+                {problems.length > 0 && (
+                  <button
+                    className={`stat-btn ${downs > 0 ? "bad" : "warn"}`}
+                    aria-pressed={lens?.kind === "problems"}
+                    onClick={() => (lens?.kind === "problems" ? setLens(null) : goProblem(problems[0]))}
+                    title="Go through what is down, has an open alert or needs a look"
+                  >
+                    <Icon name="alerts" size={14} />
+                    {[downs > 0 && `${downs} down`, problems.length > downs && `${problems.length - downs} to check`].filter(Boolean).join(" · ")}
+                  </button>
+                )}
                 {counts.gone > 0 && (
                   <span className="stat muted">
                     <span className="dot dot-gone" /> <strong>{counts.gone}</strong> gone
                   </span>
                 )}
-                <span className="stat-sep" />
-                <span className="stat">
-                  <strong>{topo?.links.length ?? 0}</strong> links
+                <span className="stat stat-more">
+                  <strong>{topo?.links.length ?? 0}</strong> cables
                 </span>
-                {linksDown > 0 && (
-                  <span className="stat stat-bad">
-                    <strong>{linksDown}</strong> down
-                  </span>
-                )}
-                {!!topo?.wireless.length && (
-                  <span className="stat" title="Devices on the map that are on Wi-Fi">
-                    <strong>{topo.wireless.length}</strong> Wi-Fi
-                  </span>
-                )}
+                <span className="stat stat-more muted">{topo?.last_cycle ? `scanned ${timeAgo(topo.last_cycle)}` : "no scan yet"}</span>
               </div>
-              <StartPageButton page="map" className="map-start" />
             </div>
             <div className="map-search floating" onClick={(e) => e.stopPropagation()}>
               <Icon name="search" size={16} />
               <input
                 type="search"
-                placeholder="Find a device…"
+                placeholder="Find by name, IP, MAC, app…"
                 value={query}
                 aria-label="Find a device on the map"
                 onChange={(e) => (setQuery(e.target.value), setQOpen(true))}
-                onFocus={() => setQOpen(true)}
+                role="combobox"
+                aria-expanded={qOpen && q !== ""}
+                aria-controls="map-results"
+                aria-activedescendant={qOpen && hits[resultAt] ? `map-hit-${resultAt}` : undefined}
+                onFocus={() => (setQOpen(true), readHiddenWiFi())}
                 onBlur={() => window.setTimeout(() => setQOpen(false), 150)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && matches[0]) flyTo(matches[0].id);
+                  if (e.key === "Enter" && hits[resultAt]) pick(hits[resultAt]);
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setQOpen(true);
+                    if (hits.length > 0) setResultAt((resultAt + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length);
+                  }
                   if (e.key === "Escape") (setQuery(""), setQOpen(false));
                 }}
               />
               {qOpen && q && (
-                <ul className="map-results" role="listbox">
-                  {matches.length === 0 && <li className="muted">No device matches “{query}”.</li>}
-                  {matches.slice(0, 8).map((n) => (
-                    <li key={n.id} role="option" aria-selected={false}>
-                      <button onMouseDown={(e) => e.preventDefault()} onClick={() => flyTo(n.id)}>
-                        <span className={`mr-icon node-${n.kind}`}>
-                          <KindIcon kind={n.kind} />
+                <ul className="map-results" role="listbox" id="map-results">
+                  {hits.length === 0 && <li className="muted">Nothing matches “{query}”.</li>}
+                  {hits.map((h, i) => (
+                    <li key={h.id} id={`map-hit-${i}`} role="option" aria-selected={i === resultAt} ref={i === resultAt ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}>
+                      <button className={i === resultAt ? "on" : ""} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => i !== resultAt && setResultAt(i)} onClick={() => pick(h)}>
+                        <span className={`mr-icon node-${h.kind}`}>
+                          <KindIcon kind={h.kind} />
                         </span>
                         <span className="mr-text">
-                          <strong>{n.name || n.mgmt_ip}</strong>
-                          <small>{[kindLabel[n.kind] ?? n.kind, n.mgmt_ip, runs(n.id) && `runs ${runs(n.id)}`].filter(Boolean).join(" · ")}</small>
+                          <strong>{h.name || h.mgmt_ip}</strong>
+                          <small>{[kindLabel[h.kind] ?? h.kind, ...h.about].filter(Boolean).join(" · ")}</small>
                         </span>
-                        <span className={`dot dot-${statusOf(n)}`} />
+                        <span className={`dot dot-${h.state}`} />
                       </button>
                     </li>
                   ))}
-                  {matches.length > 8 && <li className="muted small">… and {matches.length - 8} more</li>}
                 </ul>
               )}
             </div>
             <div className="map-actions floating">
-              <button className="icon-btn ghost" onClick={toggleClients} aria-pressed={showClients} title={showClients ? `Hide clients (${clientCount})` : `Show clients (${clientCount})`}>
-                <Icon name="client" />
-              </button>
-              {(showWiFi || !!topo?.wifi_more) && (
-                <button
-                  className="icon-btn ghost"
-                  onClick={toggleWiFi}
-                  aria-pressed={showWiFi}
-                  aria-label="Show all Wi-Fi devices"
-                  title={showWiFi ? `Hide Wi-Fi devices (${topo?.wifi_more ?? 0})` : `Show all Wi-Fi devices (${topo?.wifi_more ?? 0} more)`}
-                >
-                  <Icon name="wifi" />
-                </button>
-              )}
-              <button
-                className="icon-btn ghost"
-                onClick={toggleDetails}
-                aria-pressed={showDetails}
-                aria-label="Details on cards"
-                title="What's running, pools and drives on the cards"
+              <ViewMenu
+                vlans={ipam && ipam.have.port_vlans > 0 ? ipam.vlans : null}
+                vlan={lens?.kind === "vlan" ? lens.id : 0}
+                onVLAN={(id) => (setSelected(null), setLens(id ? { kind: "vlan", id } : null))}
+                switches={[
+                  { label: "Clients", about: `Cabled end devices (${clientCount})`, on: showClients, toggle: toggleClients },
+                  ...(showWiFi || topo?.wifi_more ? [{ label: "All Wi-Fi devices", about: `${topo?.wifi_more ?? 0} on the access points`, on: showWiFi, toggle: toggleWiFi }] : []),
+                  { label: "Lists on cards", about: "What's running, pools and drives", on: showDetails, toggle: toggleDetails },
+                  { label: "Port names", about: "At both ends of a cable, zoomed in", on: showPorts, toggle: togglePorts },
+                  { label: "Square cables", about: "Off: straight lines", on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
+                  { label: "Legend", on: legendOpen, toggle: toggleLegend },
+                  ...(handheld ? [] : [{ label: "Overview", about: "The whole map, small, in the corner", on: overview, toggle: () => (setOverview(!overview), setPref("rackward.overview", overview ? "off" : "on")) }]),
+                ]}
               >
-                <Icon name="list" />
-              </button>
-              <button className="icon-btn ghost" onClick={togglePorts} aria-pressed={showPorts} title="Port names on cables">
-                <Icon name="tag" />
-              </button>
-              <button className="icon-btn ghost" onClick={toggleLegend} aria-pressed={legendOpen} title="Legend">
-                <Icon name="legend" />
-              </button>
+                <div className="mv-start">
+                  <StartPageButton page="map" />
+                </div>
+              </ViewMenu>
               {touch && (
                 <button className="icon-btn ghost" onClick={() => setMoving(!moving)} aria-pressed={moving} aria-label="Move devices" title="Move devices (off: a swipe only pans)">
                   <Icon name="move" />
                 </button>
               )}
               <button
-                className="ghost map-select"
+                className="ghost map-btn"
                 onClick={() => (setPicking(!picking), picking && clearGroup())}
                 aria-pressed={picking}
+                aria-label="Select devices"
                 title="Pick several devices to move together or line up (Shift-drag a box, Shift-click or Ctrl-click does the same)"
               >
-                <Icon name="check" />
-                <span>Select</span>
+                <Icon name="check" size={16} />
+                <span className="mb-label">Select</span>
               </button>
-              <button className="icon-btn ghost" onClick={relayout} title="Re-arrange every device automatically">
-                <Icon name="layout" />
+              <button className="ghost map-btn" onClick={relayout} aria-label="Tidy up" title="Set out every device again, automatically. Undo puts them back.">
+                <Icon name="layout" size={16} />
+                <span className="mb-label">Tidy up</span>
               </button>
+              <button
+                className="icon-btn ghost"
+                onClick={() => void undo()}
+                disabled={steps === 0}
+                aria-label="Undo"
+                title={steps > 0 ? `Undo: ${history[history.length - 1]?.label} (Ctrl+Z)` : "Nothing to undo"}
+              >
+                <Icon name="undo" />
+              </button>
+              <span className="tb-sep" />
               <a className="icon-btn ghost map-share" href={href({ page: "showcase", what: "map" })} title="A picture of the map to share (Showcase)" aria-label="Picture of the map">
                 <Icon name="share" />
               </a>
@@ -1519,7 +1853,29 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
               </button>
             </div>
           </div>
-            <SuggestionsCard version={version} onChanged={reload} onSelect={setSelected} />
+            {lens?.kind === "problems" && (
+              <LensBar
+                tone={problems[problemAt]?.level === "down" ? "bad" : problems.length > 0 ? "warn" : "on"}
+                title={problems[problemAt]?.title ?? "Nothing needs a look now"}
+                at={problemAt}
+                of={problems.length}
+                onStep={stepProblem}
+                onClose={() => setLens(null)}
+              >
+                {problems[problemAt]?.lines.join(" · ")}
+              </LensBar>
+            )}
+            {lens?.kind === "impact" && (
+              <LensBar tone="bad" title={`If ${nameOf(lens.id)} goes down`} onClose={() => setLens(null)}>
+                {!impact ? "Working it out…" : impact.devices.length + impact.services.length === 0 ? "Nothing else depends on it, as far as Rackward can see." : `${summary(impact)} go down with it.`} Click another device to see its own.
+              </LensBar>
+            )}
+            {lens?.kind === "vlan" && (
+              <LensBar tone="on" title={vlan ? vlanName(vlan) : `VLAN ${lens.id}`} onClose={() => setLens(null)}>
+                {vlanText}
+              </LensBar>
+            )}
+            {!lens && !card && <SuggestionsCard version={version} onChanged={reload} onSelect={setSelected} />}
           </div>
           {topo && topo.nodes.length === 0 && (
             <div className="map-empty card" role="status">
@@ -1552,6 +1908,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
               setPicked(null);
               // Editing a Wi-Fi group (from its access point's panel): a click anywhere else finishes it, as Done does.
               if (editing) return (finishArrange(), setSelected(n.id));
+              if (lens?.kind === "impact" && !picking) setLens({ kind: "impact", id: n.id });
               // In Select mode, or with Ctrl/Cmd/Shift, a click picks or drops a device and the panel closes.
               setSelected(picking || e.ctrlKey || e.metaKey || e.shiftKey ? null : n.id);
             }}
@@ -1697,7 +2054,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
                       ) : lined ? (
                         <>
                           <span className="muted small">Lined up: change the settings above and it follows.</span>
-                          <button className="ghost" onClick={undoLineUp}>
+                          <button className="ghost" onClick={() => void undo()}>
                             Undo
                           </button>
                         </>
@@ -1748,13 +2105,30 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
                 );
               })}
             </ViewportPortal>
-            <Controls showInteractive={false} showZoom={!(handheld && touch)} />
-            <MiniMap
-              pannable
-              zoomable
-              nodeBorderRadius={6}
-              nodeClassName={(n) => `mm-${(n as DeviceNode).data.device.kind} mm-${statusOf((n as DeviceNode).data.device)}`}
-            />
+            {card && (
+              <ViewportPortal>
+                <CableCard
+                  {...card}
+                  ipam={ipam}
+                  onOpen={(id) => (setPicked(null), setSelected(id))}
+                  onRemoved={() => (setPicked(null), reload())}
+                  onClose={() => setPicked(null)}
+                />
+              </ViewportPortal>
+            )}
+            <Controls showInteractive={false} showZoom={!(handheld && touch)} showFitView={false}>
+              <ControlButton onClick={() => void rf.current?.fitView(fitOptions(300))} title="Show the whole map" aria-label="Show the whole map">
+                <Icon name="fit" size={15} />
+              </ControlButton>
+            </Controls>
+            {overview && !handheld && (
+              <MiniMap
+                pannable
+                zoomable
+                nodeBorderRadius={6}
+                nodeClassName={(n) => `mm-${(n as DeviceNode).data.device.kind} mm-${statusOf((n as DeviceNode).data.device)}`}
+              />
+            )}
           </ReactFlow>
 
           {legendOpen && (
@@ -1817,6 +2191,19 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
           )}
 
 
+          {notice && (
+            <div className="map-notice floating" role="status">
+              {notice.text}
+              {notice.undo && steps > 0 && (
+                <button className="ghost" onClick={() => void undo()}>
+                  Undo
+                </button>
+              )}
+              <button className="ghost icon-btn" onClick={() => setNotice(null)} aria-label="Close">
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          )}
           <section className={`feed floating ${feedOpen ? "" : "closed"}`}>
             <button className="feed-head" onClick={toggleFeed} aria-expanded={feedOpen}>
               <span className={`feed-pulse ${events[0] && Date.now() - new Date(events[0].ts).getTime() < 10 * 60_000 ? "on" : ""}`} />
@@ -1850,6 +2237,7 @@ export function Topology({ onLoggedOut }: { onLoggedOut: () => void }) {
             onSelect={setSelected}
             onChanged={reload}
             onBmcSet={placeNear}
+            onImpact={() => (handheld && setSelected(null), setLens({ kind: "impact", id: selected }))}
             {...panelGroup}
           />
         )}

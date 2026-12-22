@@ -35,6 +35,8 @@ export interface CardDetails {
 }
 
 const MAX_PORTS = 3;
+/** What a card lists, in two columns; the rest is a count (decision 0112). */
+export const MAX_SERVICES = 12;
 
 /** A size as the API gives it: bytes, or text such as "8000 GB". */
 export function sizeText(v: unknown): string {
@@ -175,7 +177,9 @@ export function cardDetails(nodes: TopoNode[], devices: DeviceDTO[], services: S
  * they've been drawn. */
 export function detailsHeight(d: CardDetails | undefined): number {
   if (!d) return 0;
-  const running = d.services.length || d.stopped.length ? 34 + 18 * d.services.length + (d.stopped.length ? 18 : 0) : 0;
+  const rows = Math.ceil(Math.min(d.services.length, MAX_SERVICES) / 2);
+  const notes = Number(d.services.length > MAX_SERVICES) + Number(d.stopped.length > 0);
+  const running = rows || notes ? 34 + 18 * rows + 18 * notes : 0;
   const pools = d.pools.reduce((h, p) => h + 30 + (p.used === undefined ? 0 : 9) + (p.drives.length ? 18 + 30 * Math.ceil(p.drives.length / 8) : 0), 0);
   return running + (pools ? pools + 14 : 0);
 }

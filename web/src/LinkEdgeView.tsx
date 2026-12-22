@@ -1,12 +1,9 @@
-// A straight "floating" edge: it runs between the two node boxes' borders
-// (whatever side faces the other node); cableRoutes.ts says exactly where.
-// Color by speed (the same bands as the rack view), width by speed, line by
-// evidence: solid = LLDP, dashed = inferred (LACP / MAC table), dotted =
-// manual. Red, dashed and still when down. Every other link moves: a "traffic"
-// dash runs along solid ones, and dashed and dotted ones march, so the style
-// still shows. Port labels show only when the port is known. Pointing at a
-// cable (or clicking or tapping it) puts a card with both ends in front of
-// everything.
+// A cable on the map; cableRoutes.ts says where it runs. Color by speed (the
+// same bands as the rack view), width by speed, line by evidence: solid = LLDP,
+// dashed = inferred (LACP / MAC table), dotted = manual. Red and dashed when
+// down. Only a lit cable moves (decision 0112). Port labels show when the port
+// is known and there's room. Pointing at a cable puts a card with both ends in
+// front of everything; clicking it opens the full card (MapTools.tsx).
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
@@ -30,8 +27,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
   const t = useInternalNode(target);
   if (!s || !t || !data?.route) return null;
 
-  const { a, b, la, lb } = data.route;
-  const path = `M ${a.x},${a.y} L ${b.x},${b.y}`;
+  const { path, mid, long, la, lb, tightA, tightB } = data.route;
 
   const fast = data.speedMbps >= 10000;
   const mbps = data.speedMbps;
@@ -39,14 +35,20 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
   const pointed = !!data.pointed;
   const lit = selected || !!data.highlight || pointed;
   const width = base + (lit ? 1.2 : 0);
-  const color = data.down ? "var(--down)" : data.partial ? "var(--warn)" : mbps ? speedColor(mbps) : UNKNOWN_SPEED;
-  const march = !data.down && !!dash[data.source];
-  const cls = ["link", `link-${data.source}`, march ? "link-march" : "", data.down ? "link-down" : "", data.partial ? "link-partial" : "", lit ? "link-hl" : ""]
+  const color = data.down || data.tone === "bad" ? "var(--down)" : data.tone === "warn" ? "var(--warn)" : data.partial ? "var(--warn)" : mbps ? speedColor(mbps) : UNKNOWN_SPEED;
+  const faint = !!data.faint && !lit;
+  const cls = ["link", `link-${data.source}`, faint ? "faint" : "", data.down ? "link-down" : "", data.partial ? "link-partial" : "", lit ? "link-hl" : ""]
     .filter(Boolean)
     .join(" ");
 
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  const onMiddle = midText(data, lit);
+  const told = selected || pointed || (lit && !data.crowded); // its labels show whatever is near them
+  const onMiddle = midText(data, told);
+  const label = (text: string, p: { x: number; y: number }, tight?: boolean) =>
+    !data.tip && !faint && text && (told || (!tight && long > 70)) ? (
+      <div className={`edge-port ${told ? "show" : ""}`} style={{ transform: `translate(-50%, -50%) translate(${p.x}px, ${p.y}px)` }}>
+        {text}
+      </div>
+    ) : null;
 
   return (
     <>
@@ -63,22 +65,14 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
           strokeLinecap: data.source === "manual" ? "round" : "butt",
         }}
       />
-      {!data.down && (lit || !march) && <path d={path} className={`link-flow ${lit ? "lit" : ""}`} style={{ strokeWidth: Math.max(1.2, width - 1.4) }} />}
+      {!data.down && lit && <path d={path} className="link-flow" style={{ strokeWidth: Math.max(1.2, width - 1.4) }} />}
       <EdgeLabelRenderer>
-        {pointed && (
+        {data.tip && (
           <LinkTip data={data} at={mid} color={color} from={(s.data as DeviceNodeData).device.name} to={(t.data as DeviceNodeData).device.name} />
         )}
-        {!pointed && data.aLabel && (lit || Math.hypot(b.x - a.x, b.y - a.y) > 70) && (
-          <div className={`edge-port ${lit ? "show" : ""}`} style={{ transform: `translate(-50%, -50%) translate(${la.x}px, ${la.y}px)` }}>
-            {data.aLabel}
-          </div>
-        )}
-        {!pointed && data.bLabel && (lit || Math.hypot(b.x - a.x, b.y - a.y) > 70) && (
-          <div className={`edge-port ${lit ? "show" : ""}`} style={{ transform: `translate(-50%, -50%) translate(${lb.x}px, ${lb.y}px)` }}>
-            {data.bLabel}
-          </div>
-        )}
-        {!pointed && onMiddle && (lit || data.down || Math.hypot(b.x - a.x, b.y - a.y) > 150) && (
+        {label(data.aLabel, la, tightA)}
+        {label(data.bLabel, lb, tightB)}
+        {!data.tip && !faint && onMiddle && (told || data.down || long > 150) && (
           <div
             className={`edge-mid ${data.down ? "down" : ""} ${fast ? "fast" : ""}`}
             style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)`, ["--sc" as string]: color }}
@@ -99,7 +93,7 @@ const foundBy: Record<string, string> = { lldp: "LLDP", lacp: "inferred", fdb: "
 function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: number; y: number }; color: string; from: string; to: string }) {
   const state = data.down ? "down" : [formatSpeed(data.speedMbps), data.partial ? "some members down" : ""].filter(Boolean).join(" · ");
   return (
-    <Tip at={at} color={color} changed={data}>
+    <Tip at={at} color={color}>
       <div className="lt-ends">
         <span className="lt-dev">{from}</span>
         <span />
@@ -117,7 +111,8 @@ function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: n
   );
 }
 
-function Tip({ at, color, changed, children }: { at: { x: number; y: number }; color: string; changed: unknown; children: ReactNode }) {
+/** open: it can be used (a clicked cable's card), not only read. */
+export function Tip({ at, color, open, children }: { at: { x: number; y: number }; color: string; open?: boolean; children: ReactNode }) {
   const [tx, ty, zoom] = useStore((s) => s.transform);
   const mapW = useStore((s) => s.width);
   const mapH = useStore((s) => s.height);
@@ -126,18 +121,25 @@ function Tip({ at, color, changed, children }: { at: { x: number; y: number }; c
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && (el.offsetWidth !== size.w || el.offsetHeight !== size.h)) setSize({ w: el.offsetWidth, h: el.offsetHeight });
-  }, [changed, size]);
+  }); // measured after every draw: what is in it can unfold
   // In screen pixels from the map's corner.
   const x = at.x * zoom + tx;
   const y = at.y * zoom + ty;
   const above = y - size.h - 14;
+  // Clear of what is over the top and the bottom of the map, for one that has to be used.
+  const map = open ? ref.current?.closest(".map") : undefined;
+  const mapTop = map?.getBoundingClientRect().top ?? 0;
+  const bar = map?.querySelector(".map-title")?.getBoundingClientRect();
+  const feed = map?.querySelector(".feed.closed")?.getBoundingClientRect();
+  const roof = bar ? bar.bottom - mapTop + 10 : 80;
+  const floor = feed ? feed.top - mapTop : mapH;
   const within = (v: number, max: number) => Math.max(8, Math.min(v, max - 8));
   const left = within(x - size.w / 2, mapW - size.w);
-  const top = within(above < 80 ? y + 14 : above, mapH - size.h);
+  const top = Math.max(open ? roof : 8, within(above < roof ? y + 14 : above, floor - size.h));
   return (
     <div
       ref={ref}
-      className="link-tip"
+      className={`link-tip ${open ? "open nopan nodrag nowheel" : ""}`}
       style={{ transform: `translate(${at.x}px, ${at.y}px) scale(${1 / zoom}) translate(${left - x}px, ${top - y}px)`, ["--sc" as string]: color }}
     >
       {children}
@@ -183,13 +185,13 @@ export function WifiEdgeView({ id, source, target, data }: EdgeProps<WifiEdge>) 
       <BaseEdge
         id={id}
         path={`M ${a.x},${a.y} Q ${c.x},${c.y} ${b.x},${b.y}`}
-        className={`wifi ${lit ? "hl" : ""} ${data.quiet ? "quiet" : ""}`}
+        className={`wifi ${lit ? "hl" : ""} ${data.quiet ? "quiet" : ""} ${data.faint && !lit ? "faint" : ""}`}
         interactionWidth={data.quiet ? 8 : 18}
         style={{ stroke: color, strokeWidth: lit ? 3.6 : data.quiet ? 1.8 : 2.6 }}
       />
       <EdgeLabelRenderer>
         {data.pointed ? (
-          <Tip at={mid} color={color} changed={w}>
+          <Tip at={mid} color={color}>
             <div className="lt-ends">
               <span className="lt-dev">{w.ap_name}</span>
               <span />
@@ -202,7 +204,7 @@ export function WifiEdgeView({ id, source, target, data }: EdgeProps<WifiEdge>) 
               {w.signal_dbm} dBm ({w.quality}){rateText(w) && ` · ${rateText(w)}`}
             </div>
           </Tip>
-        ) : data.quiet && !lit ? null : (
+        ) : (data.quiet || data.faint) && !lit ? null : (
           <div className={`edge-wifi ${lit ? "show" : ""}`} style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)`, ["--sc" as string]: color }}>
             <Icon name="wifi" size={11} />
             {bandText(w)}
@@ -223,7 +225,7 @@ export function MgmtEdgeView({ id, source, target, data }: EdgeProps<MgmtEdge>) 
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   return (
     <>
-      <BaseEdge id={id} path={`M ${a.x},${a.y} L ${b.x},${b.y}`} className={`mgmt ${data.down ? "down" : ""} ${data.highlight ? "hl" : ""}`} interactionWidth={10} />
+      <BaseEdge id={id} path={`M ${a.x},${a.y} L ${b.x},${b.y}`} className={`mgmt ${data.down ? "down" : ""} ${data.highlight ? "hl" : ""} ${data.faint ? "faint" : ""}`} interactionWidth={10} />
       <EdgeLabelRenderer>
         <div className="edge-mgmt" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>
           {data.kind}

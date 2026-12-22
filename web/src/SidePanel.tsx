@@ -115,7 +115,7 @@ const placeText: Record<WiFiPlace["place"], (ap: string) => string> = {
   auto: (ap) => `Placed under ${ap}: it follows when it moves to another access point.`,
 };
 
-export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, arrange, arranged, wifiPlace }: {
+export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, onImpact, arrange, arranged, wifiPlace }: {
   id: string;
   version: number;
   nodes: TopoNode[];
@@ -123,6 +123,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   onSelect: (id: string) => void;
   onChanged: () => void; // a manual change: reload the map
   onBmcSet?: (set: { ctl: string; host?: string }) => void; // a controller was given a host
+  onImpact?: () => void; // show what goes down with it on the map
   // An access point on the map: set out its Wi-Fi devices as its Wi-Fi group (decisions 0059, 0062).
   arrange?: () => void;
   arranged?: boolean; // it has a Wi-Fi group
@@ -352,7 +353,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
 
       {clients.length > 0 && <OnThisAP clients={clients} onMap={nodes} onSelect={onSelect} />}
 
-      <ImpactSection deviceId={d.id} refresh={`${version}-${d.last_seen}`} />
+      <ImpactSection deviceId={d.id} refresh={`${version}-${d.last_seen}`} onShow={onImpact} />
 
       {d.guests.length > 0 && (
         <section className="sp-sec">

@@ -28,7 +28,7 @@ export function Menu({ label, title, className = "", align = "right", children }
   }, [open, align]);
 
   useEffect(() => {
-    if (place) list.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    if (place) list.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus({ preventScroll: true });
   }, [place]);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function Menu({ label, title, className = "", align = "right", children }
         setOpen(false);
         button.current?.focus();
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        const items = [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+        const items = [...(list.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
         const at = items.indexOf(document.activeElement as HTMLElement);
         const step = e.key === "ArrowDown" ? 1 : -1;
         e.preventDefault();
