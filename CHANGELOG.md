@@ -6,72 +6,60 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.16.0 — 2026-12-22
 
-- **Home as YAML applies even when a card has gone.** If a scan no longer finds a service or source that your document
-  lists, that card is skipped and shown as a warning with its line, and everything else is applied. Before, the whole
-  document was refused.
-- **Picking the same file again works.** Opening the same YAML file twice, or choosing the same background, icon or
-  floor plan image again, now reads it again instead of doing nothing.
-- **The "same height" setting says what it does.** It is now *All rows in a group match its tallest card*, with a note
-  that cards in one row already line up and that it can leave empty space. Pages look the same as before.
-- **Clock, note and other widget-only cards in Home as YAML.** Renaming or moving one no longer fails on Apply, and
-  leaving one out of the document removes it, like a link (listed as a removal before you apply).
-- **Choose the lines on your cards.** *Page settings* can turn off a card's address, the device it runs on, a guest's
-  line ("LXC running on …") and its description, for every card. A card can choose its own: click it and pick *Show*,
-  *Hide* or *As the page*. Home as YAML has them too (`show_address`… on the page, `show:` on a card).
-- **Hide IPs is saved with the page.** Turning off addresses in *Page settings* hides them in every browser. The
-  *Hide IPs* button still works, for this browser only, until you click it again. A browser where you had already
-  hidden them keeps them hidden.
-- **Layout presets.** *Page settings* starts with *Compact* (small cards with just names and status), *Comfortable* (the
-  usual look) and *Wall display* (large cards, readable from across a room). A preset only changes the card size, the
-  lines and the figures, shows at once, and *Undo my changes* puts the look back. No card moves.
+- **Racks open in View.** Click any hardware to see its health, power, cables and guests beside the racks. Its cables light
+  up, followed through patch panels. With nothing selected, the panel lists each rack's free space and power, and what needs
+  a look. Moving and mounting are in *Arrange hardware*, patching in *Cabling*.
+- **Shelves and the rear of the rack.** Drop mini PCs, Raspberry Pis or small switches on a shelf, side by side, each with
+  its own status, ports and cables. Switch to *Rear* to see patch panel backs and servers' network ports, patch there, and
+  mount gear such as a PDU on the rear rails.
+- **Undo for the racks**, with the button or Ctrl+Z. It brings back removed hardware, or a whole rack, with its cables and its
+  place on the floor plan. The last 20 changes are kept.
+- **Layouts per screen.** Save named Home layouts beside the main one (a wall tablet, a phone), each with its own page
+  settings, groups, card places and hidden cards. Each browser remembers which one it shows, and `#/home?layout=wall-tablet`
+  opens one by address. Make them in *Edit → More → Layouts*. Home as YAML edits one layout at a time.
+- **Arrange Home for me** (*Edit → More*, and offered once after a new install's first scan) proposes a layout: rows that
+  fill the page, cards with widgets first, extra ports of a recognised app hidden, and widgets that can use a login Rackward
+  already has. You see every change before applying. It never renames, recolours or moves a card to another group.
 - **Home keeps versions.** Before each YAML apply, Homepage import and layout preset, Rackward saves Home as it was. *Edit →
   More → Versions* lists the last 20, says what restoring each would change, and puts one back, widgets and their keys
-  included. Home as it is now is saved first, so a restore can be undone too.
-- **Arrange Home for me** (*Edit → More*, and offered once after a new install's first scan): Rackward proposes a layout,
-  with group widths that fill each row, cards with widgets first, wide cards for widgets with many figures, extra ports
-  on a device with a recognised app hidden (each with its reason), and widgets that can use a login Rackward already
-  has. You see every change before applying, and Undo puts Home back. It never renames, recolours or moves a card to
-  another group.
-- **Find my router** on Get started: one click reads the web page of the gateway this host uses (no login, a few
-  seconds at most) and, when it can tell, offers the matching source's form with the address filled in: "This looks
-  like a UniFi gateway. Connect it?" When it can't tell, it says so and points to the list.
-- **Six built-in wallpapers** for Home (aurora, dusk, slate, meadow, ember, tide), each with a light and a dark look
-  that suit frosted cards. Pick one in *Page settings → Background*, or write `background: dusk` in Home as YAML. An
-  uploaded image works as before, and stays when you try a wallpaper.
-- **Layouts per screen**: save named layouts beside the main one (a wall tablet, a phone), each with its own page
-  settings, groups, card places, widths and hidden cards; names, icons, widgets and keys stay shared. Each browser
-  remembers which one it shows, and `#/home?layout=wall-tablet` opens one by address. Make them in *Edit → More →
-  Layouts*; each says whether cards found later show or stay hidden there. Home as YAML edits one layout at a time.
-- **Share a layout**: *Edit → More → Share this layout* shows a file you can post anywhere. It has the page settings,
-  groups and where each app goes, by app (`plex`, `radarr`), and no addresses, names, keys, links, bookmarks, widgets
-  or notes. You see the exact file before it downloads. *Import a shared layout* lists the apps that matched, those you
-  don't have and the cards that stay put, and changes nothing until you apply it. Home is saved as a version first.
-- Arrange Home gives a full-width group with a wide card 4 columns, so no row is left with a gap.
-- **Racks open in View.** Click any hardware to see its health, power, cables and guests beside the racks. Its cables light
-  up, followed through patch panels, and the others stay faint. With nothing selected, the panel lists each rack's free
-  space and power, and what needs a look. Moving and mounting are in *Arrange hardware*, patching in *Cabling*, as before.
-- **Several devices on one shelf.** Mini PCs, Raspberry Pis, small switches: drop them on a shelf, side by side, each with
-  its own status, ports and cables. They move with the shelf.
-- **The rear of the rack.** Switch to *Rear* to see patch panel backs and servers' network ports, patch there, and mount gear
-  such as a PDU on the rear rails, behind anything shallow.
-- **Undo for the racks**: the button, Ctrl+Z or the link in the message. It brings back removed hardware, or a whole rack,
-  with its cables and its place on the floor plan. The last 20 changes are kept.
-- **Color by** power, ports in use or warranty, with the figure on each device, and **find** a device in the racks by name,
-  model or address.
-- **Arranging is quicker**: drop something on another item to swap them, move it with the up and down arrow keys, duplicate
-  it, and drag with a finger on a phone or tablet (hold for a moment first).
+  included.
+- **Share a layout.** *Edit → More → Share this layout* makes a file you can post anywhere: the page settings, the groups and
+  where each app goes, and no addresses, names, keys, links, bookmarks, widgets or notes. *Import a shared layout* shows
+  which of its apps you have before anything changes.
+- **Six built-in wallpapers** (aurora, dusk, slate, meadow, ember, tide), each with a light and a dark look, and **layout
+  presets**: *Compact*, *Comfortable* and *Wall display*, readable from across a room. Both are in *Page settings*.
+- **Choose the lines on your cards.** *Page settings* can turn off a card's address, the device it runs on, a guest's line
+  ("LXC running on …") and its description, for every card, and each card can choose its own.
+- **Find my router** on Get started reads the web page of the gateway this host uses (no login) and, when it can tell what it
+  is, offers the matching source's form with the address filled in.
+- **Find and color hardware in the racks.** Search by name, model or address, and color by power, ports in use or warranty,
+  with the figure on each device.
+- **Arranging racks is quicker**: drop something on another item to swap them, move it with the up and down arrow keys,
+  duplicate it, and drag with a finger on a phone or tablet (hold for a moment first).
 - **Links that open the right thing.** A device's page opens the racks with that device selected, or its mount form when it
   isn't in a rack yet. Power and floor plans open the rack they name.
-- **Racks look clearer**: the inside of a rack is dark in both themes, so hardware stands out and names on shelves and mini
-  PCs can be read. Every port of a 48-port patch panel is drawn. On phones and tablets each rack gets the width it needs.
+- **Racks look clearer**: the inside of a rack is dark in both themes, so names on shelves and mini PCs can be read. Every
+  port of a 48-port patch panel is drawn. On phones and tablets each rack gets the width it needs.
 - **Removing hardware or a rack says what goes with it**: how many cables, and which items don't go back to the list.
 - **Patch into a port that is already in use.** Clicking a patch panel port and then a switch port with a discovered link
   opens the route with both filled in. Before, it was refused. Panel ports whose back is already wired can be used too.
 - **Rack fronts tell the truth about status.** A UPS says *ON LINE* only when it reports mains power, and *ON BATT* on
   battery. A device with a health warning has an amber light. Fronts show the model the device reports, not the drawing's,
   and a UPS or PDU from the device list is mounted as one.
+- **Home as YAML applies even when a card has gone.** If a scan no longer finds a service or source that your document
+  lists, that card is skipped and shown as a warning with its line, and everything else is applied. Before, the whole
+  document was refused.
+- **Clock, note and other widget-only cards in Home as YAML.** Renaming or moving one no longer fails on Apply, and
+  leaving one out of the document removes it, like a link (listed as a removal before you apply).
+- **Hide IPs is saved with the page.** Turning off addresses in *Page settings* hides them in every browser. The
+  *Hide IPs* button still works, for this browser only, until you click it again. A browser where you had already
+  hidden them keeps them hidden.
+- **The "same height" setting says what it does.** It is now *All rows in a group match its tallest card*, with a note
+  that cards in one row already line up and that it can leave empty space. Pages look the same as before.
+- **Picking the same file again works.** Opening the same YAML file twice, or choosing the same background, icon or
+  floor plan image again, now reads it again instead of doing nothing.
 
 ## v1.15.0 — 2026-12-21
 
