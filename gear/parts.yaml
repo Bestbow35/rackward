@@ -1,0 +1,10 @@
+# Add-on parts (decision 0117). Every one has a spec in specs.yaml.
+- {id: dell-ndc-4x1g, brand: Dell, name: "Network daughter card, 4× 1G (Broadcom 5720)", fits: ndc, source: "https://dl.dell.com/topicspdf/poweredge-r730_owners-manual_en-us.pdf", seen: manual,
+   front: {checked: true, groups: [{type: rj45, speed: 1G, count: 4}]}}
+- {id: psu-c14, name: Power supply, fits: psu, seen: definition, front: {checked: true, groups: [{type: c14}]}}
+- {id: intel-x520-da2, brand: Intel, name: "X520-DA2, 2× SFP+", fits: pcie, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/Intel/X520-DA2.yaml", seen: page,
+   front: {checked: false, groups: [{type: sfp+, speed: 10G, count: 2}]}}
+- {id: lsi-9207-8e, brand: LSI, name: "SAS 9207-8e", fits: pcie, source: "https://docs.broadcom.com/doc/12352048", seen: datasheet,
+   front: {checked: false, groups: [{type: sff-8088, count: 2}]}}
+- {id: dell-md12-emm, brand: Dell, name: Controller for MD1200 and MD1220 (EMM), fits: emm, source: "https://dl.dell.com/manuals/common/powervault-md12xx-om-en-us.pdf", seen: photo,
+   front: {checked: true, groups: [{type: sff-8088, count: 2, labels: [In, Out]}]}}

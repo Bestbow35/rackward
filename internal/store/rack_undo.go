@@ -300,8 +300,8 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 				continue
 			}
 			if err := exec(`UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?, ports = ?, position = ?, height = ?,
-				shelf_id = ?, slot = ?, side = ?, depth = ? WHERE id = ?`, num(r["rack_id"]), r["kind"], r["device_id"], r["label"], r["model"], r["preset"],
-				num(r["ports"]), num(r["position"]), num(r["height"]), num(r["shelf_id"]), num(r["slot"]), r["side"], r["depth"], num(r["id"])); err != nil {
+				shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ? WHERE id = ?`, num(r["rack_id"]), r["kind"], r["device_id"], r["label"], r["model"], r["preset"],
+				num(r["ports"]), num(r["position"]), num(r["height"]), num(r["shelf_id"]), num(r["slot"]), r["side"], r["depth"], r["gear"], r["parts"], num(r["id"])); err != nil {
 				return fmt.Errorf("store: put back an item: %w", err)
 			}
 		}

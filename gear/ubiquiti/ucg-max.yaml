@@ -1,0 +1,15 @@
+brand: Ubiquiti
+model: UCG-Max
+name: Cloud Gateway Max
+category: network
+kind: router
+netbox: ubiquiti-unifi-cloud-gateway-max
+rank: 58
+u: 0
+mm: [141.8, 127.6, 30]
+mount: desk
+rear:
+  checked: true
+  groups: [{type: usb-c, role: power}, {type: rj45, speed: 2.5G, count: 5, order: descending}]
+source: https://techspecs.ui.com/unifi/cloud-gateways/ucg-max
+seen: page

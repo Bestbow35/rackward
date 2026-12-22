@@ -445,3 +445,33 @@ describe("sides of an access point", () => {
     expect(keepSide("right", was, now)).toEqual({ x: -100, y: 30 }); // left edge stays at -100
   });
 });
+
+describe("treeLayout on a large network", () => {
+  // A router, a core switch and n access switches with an access point and a client each.
+  const wide = (n: number) => {
+    const ids = Array.from({ length: n }, (_, i) => i);
+    return {
+      nodes: [node("rt", "router"), node("core", "switch"), ...ids.flatMap((i) => [node(`s${i}`, "switch"), node(`a${i}`, "ap"), node(`c${i}`, "client")])],
+      links: [join("rt", "core"), ...ids.flatMap((i) => [join("core", `s${i}`), join(`s${i}`, `a${i}`), join(`s${i}`, `c${i}`)])],
+    };
+  };
+  const size = (ps: Map<string, { x: number; y: number }>) => {
+    const xs = [...ps.values()].map((p) => p.x);
+    const ys = [...ps.values()].map((p) => p.y);
+    return { w: Math.max(...xs) - Math.min(...xs) + NODE_W, h: Math.max(...ys) - Math.min(...ys) + NODE_H };
+  };
+  it("keeps one row while it is no wider than eight columns", () => {
+    const { nodes, links } = wide(4);
+    const ps = treeLayout(nodes, links);
+    expect(new Set([0, 1, 2, 3].map((i) => ps.get(`s${i}`)!.y)).size).toBe(1);
+  });
+  it("goes on in more rows past that, and nothing overlaps", () => {
+    const { nodes, links } = wide(14);
+    const ps = treeLayout(nodes, links);
+    expect(new Set(nodes.filter((n) => n.id.startsWith("s")).map((n) => ps.get(n.id)!.y)).size).toBeGreaterThan(1);
+    const { w, h } = size(ps);
+    expect(w / h).toBeLessThan(3); // one row would be 28 columns, about 17 to 1
+    const at = [...ps.values()];
+    for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(Math.abs(a.x - b.x) >= NODE_W - 30 || Math.abs(a.y - b.y) >= 46).toBe(true);
+  });
+});

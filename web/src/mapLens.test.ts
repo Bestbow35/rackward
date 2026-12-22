@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DeviceDTO, HealthDTO, Impact, IncidentDTO, IPAMReport, ServiceDTO, TopoLink, TopoNode, Topology } from "./api";
-import { findsHardware, impactView, pathToRouter, problemsOf, problemView, vlanView } from "./mapLens";
+import { findsHardware, impactView, pathToRouter, portTag, problemsOf, problemView, uplinks, vlanView } from "./mapLens";
 
 const node = (id: string, kind = "switch", x: Partial<TopoNode> = {}) => ({ id, kind, name: id, status: "up", present: true, ...x }) as TopoNode;
 const link = (id: string, a: string, b: string, x: Partial<TopoLink> = {}, pa = "p1", pb = "p1") =>
@@ -109,5 +109,40 @@ describe("findsHardware", () => {
   });
   it("doesn't take a short text or a name for one", () => {
     for (const q of ["02", "cafe-tv", "nas", ""]) expect(findsHardware(q, d)).toBeUndefined();
+  });
+});
+
+describe("uplinks", () => {
+  it("is the port on the way to the router, one per cable", () => {
+    const nodes = [node("rt", "router"), node("sw"), node("nas", "nas"), node("pc", "client")];
+    const links = [link("1", "sw", "rt", {}, "p24", "lan1"), link("2", "sw", "nas", {}, "p11"), link("3", "nas", "sw", {}, "e2", "p12"), link("4", "sw", "pc", {}, "p3", "")];
+    const u = uplinks(nodes, links);
+    expect(u.has("rt")).toBe(false);
+    expect(u.get("sw")).toEqual({ on: "rt", ports: ["lan1"] });
+    expect(u.get("nas")).toEqual({ on: "sw", ports: ["p11", "p12"] });
+    expect(u.get("pc")).toEqual({ on: "sw", ports: ["p3"] });
+  });
+  it("starts at the device with the most cables where there is no router", () => {
+    const u = uplinks([node("a"), node("sw"), node("b")], [link("1", "a", "sw"), link("2", "b", "sw", {}, "p1", "p7")]);
+    expect(u.has("sw")).toBe(false);
+    expect(u.get("b")).toEqual({ on: "sw", ports: ["p7"] });
+  });
+  it("prints a port as beside its socket", () => {
+    expect([["Port 12"], ["sfp-sfpplus3"], ["Port 25 (SFP+ 1)"], ["Port 11", "Port 12"], ["uplink-left"], [""], []].map(portTag)).toEqual(["12", "3", "25", "11+1", "uplin…", "", ""]);
+  });
+});
+
+describe("a source that stopped answering", () => {
+  const no_data = { since: "2026-12-01T14:05:00Z", source: "unifi" };
+  it("is one problem for all its devices, and marks each", () => {
+    const t = topo([node("rt", "router"), node("sw", "switch", { no_data }), node("ap", "ap", { no_data })], []);
+    const ps = problemsOf(t, [], [], [], []);
+    expect(ps).toHaveLength(1);
+    expect(ps[0]).toMatchObject({ key: "source:unifi", level: "warn", nodes: ["sw", "ap"], source: "unifi", title: "unifi doesn't answer" });
+    expect([...problemView(ps).nodes.keys()]).toEqual(["sw", "ap"]);
+  });
+  it("is the device's own problem when it reports only one, and never hides that it is down", () => {
+    expect(problemsOf(topo([node("sw", "switch", { no_data })], []), [], [], [], [])[0]).toMatchObject({ key: "sw", level: "warn" });
+    expect(problemsOf(topo([node("sw", "switch", { no_data, status: "down" })], []), [], [], [], [])[0]).toMatchObject({ key: "sw", level: "down", lines: ["not answering"] });
   });
 });

@@ -1,0 +1,20 @@
+brand: MikroTik
+model: CRS326-24G-2S+RM
+category: network
+kind: switch
+netbox: mikrotik-crs326-24g-2s-plus-rm
+rank: 41
+u: 1
+mm: [443, 144, 44]
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: console-rj45}
+    - {type: rj45, speed: 1G, count: 24, rows: 2, cluster: 4}
+    - {type: sfp+, speed: 10G, count: 2}
+rear:
+  checked: false
+  groups: [{type: dc}]
+source: https://mikrotik.com/product/CRS326-24G-2SplusRM
+seen: photo

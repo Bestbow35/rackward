@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,7 +24,7 @@ type ManualData interface {
 	DeleteManualLink(ctx context.Context, id string) error
 	Suggestions(ctx context.Context, all bool) ([]store.Suggestion, error)
 	DismissSuggestion(ctx context.Context, id string, restore bool) error
-	AcceptSuggestion(ctx context.Context, id, name string) (string, error)
+	AcceptSuggestion(ctx context.Context, id string, in store.ManualDevice) (string, error)
 }
 
 func (s *server) manual(w http.ResponseWriter) (ManualData, bool) {
@@ -76,7 +77,34 @@ func manualCtx(r *http.Request) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(r.Context(), dbTimeout)
 }
 
-// POST /api/devices {name, kind, vendor, model, mgmt_ip, ports}
+// manualGear fills in what the exact model says: its ports with their kinds,
+// and maker and model when the user typed none (decision 0119).
+func (s *server) manualGear(w http.ResponseWriter, in *store.ManualDevice) bool {
+	if in.Gear == "" {
+		return true
+	}
+	if !s.gearReady(w) {
+		return false
+	}
+	g := s.gear.Get(in.Gear)
+	if g == nil {
+		writeError(w, http.StatusBadRequest, "gear: no such model")
+		return false
+	}
+	if err := s.gear.FitParts(in.Gear, in.Parts); err != nil {
+		writeError(w, http.StatusBadRequest, "parts: "+err.Error())
+		return false
+	}
+	in.Vendor, in.Model = cmp.Or(in.Vendor, g.Brand), cmp.Or(in.Model, g.Model)
+	in.Ports, in.Kinds = 0, nil
+	if p := s.gear.ByID(in.Gear, in.Parts); p != nil {
+		in.Ports, in.Kinds = len(p.Kinds), p.Kinds
+	}
+	in.Gear = strings.TrimPrefix(in.Gear, "nb/") // a device's model is saved as the catalog's own slug, as before
+	return true
+}
+
+// POST /api/devices {name, kind, vendor, model, mgmt_ip, ports, gear?, parts?}
 func (s *server) addDevice(w http.ResponseWriter, r *http.Request) {
 	m, ok := s.manual(w)
 	if !ok {
@@ -84,6 +112,9 @@ func (s *server) addDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	var in store.ManualDevice
 	if !decodeStrict(w, r, &in) {
+		return
+	}
+	if !s.manualGear(w, &in) {
 		return
 	}
 	ctx, cancel := manualCtx(r)
@@ -109,6 +140,9 @@ func (s *server) putManual(w http.ResponseWriter, r *http.Request, raw json.RawM
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "manual: "+err.Error())
+		return
+	}
+	if !s.manualGear(w, &in) {
 		return
 	}
 	ctx, cancel := manualCtx(r)
@@ -244,7 +278,7 @@ func (s *server) suggestionList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"suggestions": out})
 }
 
-// POST /api/suggestions/{id}/accept {"name": "…"} → a manual unmanaged switch.
+// POST /api/suggestions/{id}/accept {"name": "…", "gear": "…"} → a manual unmanaged switch.
 func (s *server) acceptSuggestion(w http.ResponseWriter, r *http.Request) {
 	m, ok := s.manual(w)
 	if !ok {
@@ -252,13 +286,18 @@ func (s *server) acceptSuggestion(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Name string `json:"name"`
+		Gear string `json:"gear"`
 	}
 	if r.ContentLength != 0 && !decodeStrict(w, r, &in) {
 		return
 	}
+	d := store.ManualDevice{Name: in.Name, Gear: in.Gear}
+	if !s.manualGear(w, &d) {
+		return
+	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	id, err := m.AcceptSuggestion(ctx, r.PathValue("id"), in.Name)
+	id, err := m.AcceptSuggestion(ctx, r.PathValue("id"), d)
 	if err != nil {
 		s.manualError(w, "accept the suggestion", err)
 		return

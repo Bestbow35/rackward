@@ -1,0 +1,17 @@
+brand: TP-Link
+model: TL-SG108E
+category: network
+kind: switch
+netbox: tp-link-tl-sg108e
+rank: 16
+u: 0
+mm: [158, 101, 25]
+mount: desk
+front:
+  checked: true
+  groups: [{type: rj45, speed: 1G, count: 8}]
+rear:
+  checked: false
+  groups: [{type: dc}]
+source: https://www.tp-link.com/us/business-networking/easy-smart-switch/tl-sg108e/
+seen: photo

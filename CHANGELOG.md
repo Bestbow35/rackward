@@ -6,6 +6,33 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **The map opens with your devices in view** on tablets and in small windows, and its toolbar fits when something is down.
+- **The map's counts tell more**: devices of unknown status have their own count, a bond says "1 of 2 down", and what can't be read
+  is named. New alerts and failed checks show at once, without waiting for a scan.
+- **The map no longer shows a silent device as up.** When a source fails twice in a row, its devices turn amber and say since when there is no data.
+- **Cables you added by hand go down** when a port they are plugged into has no link.
+- **See what is plugged in where at a glance.** Every device on the map shows the port it is plugged into, also when it all fits on the screen.
+- **Port names on the map stay clear of the cables.** Each name sits on its own cable, never on another one, and cables that run side by side
+  have more room between them. A small client's port shows once, on its card.
+- **A device's panel on the map shows its real front**, with the rows, gaps and color of the device page, and says when a layout is a guess. A port with
+  an unmanaged switch behind it names the devices there.
+- **Show on the map**: a device's page and the steps of a cable alert open the map at that device.
+- **Large networks fit on the map.** More than 8 clients on one switch fold into one card that opens a list with each client's port; a device with a problem
+  always stays visible. *Tidy up* uses several rows when one would be too wide. *View → Fold clients* turns folding off.
+- **Dragging keeps up** on a map with hundreds of devices.
+- The map asks before removing a device or a cable in Rackward's own window, and its legend shows unmanaged switches.
+- **Exact fronts for common homelab gear.** A device whose model is in the new gear library shows its ports where they really are, those on
+  the back included. Where a layout wasn't checked against a photo or manual, the page says so.
+- Choosing a model that doesn't exist no longer breaks a device's page request.
+- **The model you choose is the one you see.** When you pick another model than the device reports, its own front is drawn.
+- **Your real hardware in the rack.** Pick the exact model and Rackward draws its front and back, with each port, power socket and console where it is.
+  Add the network cards and power supplies it has, and plug cables into them. What you already mounted keeps its look until you choose the exact model.
+- **Add a device by its model.** On the map, choose the exact model of a switch, server or NAS that nothing can read, and its ports are there, in their places.
+  A device's page now also shows its back and the cards in it.
+- Adding a device on the map works again without choosing a cable for it.
+
 ## v1.16.1 — 2026-12-22
 
 - **A map you can read when it all fits.** Zoomed out, each device shows a large name, its state and the one fact that

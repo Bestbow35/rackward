@@ -85,14 +85,14 @@ func TestSuggestionAcceptRoundTrip(t *testing.T) {
 	if err != nil || len(sg) != 1 || sg[0].Port != "Port17" || len(sg[0].Devices) != 2 {
 		t.Fatalf("suggestions: %+v %v", sg, err)
 	}
-	if _, err := s.AcceptSuggestion(ctx, "sug_nope", ""); !errors.Is(err, ErrNotFound) {
+	if _, err := s.AcceptSuggestion(ctx, "sug_nope", ManualDevice{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown suggestion: %v", err)
 	}
-	dumb, err := s.AcceptSuggestion(ctx, sg[0].ID, "")
+	dumb, err := s.AcceptSuggestion(ctx, sg[0].ID, ManualDevice{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AcceptSuggestion(ctx, sg[0].ID, ""); !errors.Is(err, ErrConflict) {
+	if _, err := s.AcceptSuggestion(ctx, sg[0].ID, ManualDevice{}); !errors.Is(err, ErrConflict) {
 		t.Errorf("accepting twice: %v", err)
 	}
 	evs := cycle(t, s, dumbLab(), t0.Add(2*time.Minute))

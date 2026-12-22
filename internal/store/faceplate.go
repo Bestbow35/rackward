@@ -20,9 +20,10 @@ func (s *Store) FaceplateOverride(ctx context.Context, deviceID string) (*facepl
 		o       faceplate.Override
 		layout  sql.NullString
 		updated string
+		parts   string
 	)
-	err := s.db.QueryRowContext(ctx, `SELECT device_id, model, layout, updated_at FROM faceplate_override
-		WHERE device_id = ?`, deviceID).Scan(&o.DeviceID, &o.Model, &layout, &updated)
+	err := s.db.QueryRowContext(ctx, `SELECT device_id, model, layout, parts, updated_at FROM faceplate_override
+		WHERE device_id = ?`, deviceID).Scan(&o.DeviceID, &o.Model, &layout, &parts, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -39,6 +40,7 @@ func (s *Store) FaceplateOverride(ctx context.Context, deviceID string) (*facepl
 		}
 		o.Layout = &l
 	}
+	o.Parts = readParts(parts)
 	o.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
 	return &o, nil
 }
@@ -80,10 +82,15 @@ func (s *Store) SaveFaceplateOverride(ctx context.Context, o faceplate.Override)
 		}
 		layout = string(b)
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO faceplate_override (device_id, model, layout)
-		SELECT id, ?, ? FROM device WHERE id = ?
-		ON CONFLICT (device_id) DO UPDATE SET model = excluded.model, layout = excluded.layout,
-		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`, o.Model, layout, o.DeviceID)
+	if len(o.Parts) > 0 {
+		if err := cleanGear(o.Model, o.Parts); err != nil {
+			return err
+		}
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO faceplate_override (device_id, model, layout, parts)
+		SELECT id, ?, ?, ? FROM device WHERE id = ?
+		ON CONFLICT (device_id) DO UPDATE SET model = excluded.model, layout = excluded.layout, parts = excluded.parts,
+		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`, o.Model, layout, partsText(o.Parts), o.DeviceID)
 	if err != nil {
 		return fmt.Errorf("store: save faceplate override: %w", err)
 	}

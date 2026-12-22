@@ -1,0 +1,21 @@
+brand: Ubiquiti
+model: UPS-2U
+category: power
+kind: ups
+netbox: ubiquiti-ups-2u-us
+rank: 93
+u: 2
+mm: [442.4, 300, 87.4]
+mount: rack19
+watts: 1000
+va: 1440
+rear:
+  checked: true
+  groups:
+    - {type: cord}
+    - {type: nema-5-15r, count: 8, rows: 2, order: sequential}
+    - {type: rj45, speed: 1G, role: pass, label: In}
+    - {type: rj45, speed: 100M, role: mgmt, label: MGMT, below: true}
+    - {type: rj45, speed: 1G, role: pass, label: Out}
+source: https://techspecs.ui.com/unifi/integrations/ups-2u
+seen: page

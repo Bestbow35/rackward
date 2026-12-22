@@ -176,13 +176,14 @@ func (s *server) ports(w http.ResponseWriter, r *http.Request) {
 
 // putDevice edits a device. In M4 only the faceplate can be edited:
 //
-//	{"faceplate": {"model": "<catalog slug>", "layout": {hint-file fields}}}
+//	{"faceplate": {"model": "<gear id or catalog slug>", "parts": {"<slot>": "<part>"}, "layout": {hint-file fields}}}
 //	{"faceplate": null}   — remove the override
 func (s *server) putDevice(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Faceplate *struct {
 			Model  string            `json:"model"`
 			Layout *faceplate.Layout `json:"layout"`
+			Parts  map[string]string `json:"parts"` // with a gear model: slot → part (decision 0119)
 		} `json:"faceplate"`
 	}
 	raw := map[string]json.RawMessage{}
@@ -241,8 +242,14 @@ func (s *server) putDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	o := faceplate.Override{DeviceID: d.ID}
 	if f := body.Faceplate; f != nil {
-		o.Model, o.Layout = strings.TrimSpace(f.Model), f.Layout
-		if o.Model != "" && s.fp.Match(ctx, fpDevice(d), o.Model, true).Slug != o.Model {
+		o.Model, o.Layout = strings.TrimPrefix(strings.TrimSpace(f.Model), "nb/"), f.Layout
+		if s.gear != nil && s.gear.Get(o.Model) != nil {
+			o.Parts = f.Parts
+			if err := s.gear.FitParts(o.Model, o.Parts); err != nil {
+				writeError(w, http.StatusBadRequest, "faceplate.parts: "+err.Error())
+				return
+			}
+		} else if m := s.fp.Match(ctx, fpDevice(d), o.Model, true); o.Model != "" && (m == nil || m.Slug != o.Model) {
 			writeError(w, http.StatusBadRequest, "faceplate.model: no device type with slug "+strconv.Quote(o.Model))
 			return
 		}
@@ -389,6 +396,7 @@ type FaceplateRow struct {
 	Placed      int              `json:"placed"`
 	Extra       int              `json:"extra"`
 	Overridden  bool             `json:"overridden"`
+	Gear        string           `json:"gear,omitempty"`     // its model in the gear library (decision 0118)
 	HeightU     float64          `json:"height_u,omitempty"` // rack units, from the layout or catalog (0 = unknown)
 }
 
@@ -413,7 +421,7 @@ func (s *server) faceplateList(w http.ResponseWriter, r *http.Request) {
 		fp := s.fp.Resolve(ctx, fpDevice(d), live, false)
 		row := FaceplateRow{ID: d.ID, Name: displayName(d), Kind: d.Kind, Vendor: d.Vendor, Model: d.Model,
 			ModelCode: d.ModelCode, Match: fp.Match, Source: fp.Source, Approximate: fp.Approximate,
-			Extra: len(fp.Extra), Overridden: fp.Override != nil, HeightU: fp.HeightU}
+			Extra: len(fp.Extra), Overridden: fp.Override != nil, Gear: fp.Gear, HeightU: fp.HeightU}
 		for _, x := range live {
 			if x.Name != "" && x.Kind.IsPhysical() {
 				row.Ports++

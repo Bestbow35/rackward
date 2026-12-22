@@ -17,6 +17,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { api, HttpError, type Asset, type BMC, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { KindIcon, kindLabel, statusOf } from "./DeviceNodeView";
+import { statusText } from "./status";
 import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { Modal } from "./ManualTools";
@@ -30,7 +31,10 @@ import {
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
 import { useTouchDrag } from "./useTouchDrag";
-import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Category, type Preset } from "./hardware";
+import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearPreset, gearUnits, isGear, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
+import { GearParts } from "./GearParts";
+import { GearPicker, gearLine, PickStep, type GearPickerProps } from "./GearPicker";
+import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Preset } from "./hardware";
 import { closeTo, href, navigate, useViewState, type Route } from "./route";
 import { useStream } from "./useStream";
 import { cableHex, speedText } from "./cables";
@@ -89,13 +93,33 @@ function forDevice(n: TopoNode, catalogU?: number, meter?: PowerMeter): { kind: 
   return { kind, preset: "", height, ...(kind === "pdu" && meter?.outlets?.length ? { ports: meter.outlets.length } : {}) };
 }
 
-/** How to draw an item: its chosen look, else one matching its device's model, else its type's default. */
-function lookFor(it: Pick<RackItem, "kind" | "preset" | "height">, node?: TopoNode): Preset {
+/** How to draw an item: its exact model (a linked device's own goes first), its chosen look, else one matching its device's model, else its type's default. */
+function lookFor(it: Pick<RackItem, "kind" | "preset" | "height" | "gear" | "parts">, node?: TopoNode, live?: Ports): Preset {
+  if (it.gear) {
+    const lib = gearLibrary();
+    const own = live?.faceplate?.gear ? lib.byId.get(live.faceplate.gear) : undefined;
+    const g = own ?? lib.byId.get(it.gear);
+    if (g) return gearPreset(g, own ? live!.faceplate!.override?.parts : it.parts, lib);
+  }
   if (!it.preset && node) {
     const m = matchDevice(node);
     if (m && m.height === it.height) return m;
   }
   return presetFor(it.kind, it.preset, it.height);
+}
+
+/** What mounting a model creates. Its look is drawn from the model; preset stays empty. The model's name is
+ * saved as text too: labels, the port map, power and the showcase name an item by it. */
+function newFromGear(g: Gear): NewItem {
+  return { kind: g.kind, gear: g.id, model: gearName(g), height: gearUnits(g), ports: g.kind === "patch" ? gearPreset(g, undefined, gearLibrary()).ports : undefined, depth: gearDepth(g) ?? "" };
+}
+
+/** One device, one model (decision 0119): what was picked in the rack is saved with the device too. */
+async function modelToDevice(it: RackItemInput, live: Map<string, Ports>) {
+  if (!it.device_id || !it.gear) return;
+  const fp = live.get(it.device_id)?.faceplate;
+  if ((fp?.gear === it.gear || fp?.override?.model === it.gear.replace(/^nb\//, "")) && JSON.stringify(fp.override?.parts ?? {}) === JSON.stringify(it.parts ?? {})) return;
+  await api.saveFaceplate(it.device_id, { model: it.gear, parts: it.parts, layout: fp?.override?.layout ?? null });
 }
 
 type NewItem = Omit<RackItemInput, "rack_id" | "position">;
@@ -115,6 +139,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const [maxUnits, setMaxUnits] = useState(60);
   const [nodes, setNodes] = useState<TopoNode[]>([]);
   const [heights, setHeights] = useState<Map<string, number>>(new Map());
+  const [gears, setGears] = useState<Map<string, string>>(new Map()); // device → its exact model
   const [live, setLive] = useState<Map<string, Ports>>(new Map());
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null);
@@ -185,10 +210,18 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     void loadNodes();
     api
       .faceplates()
-      .then((r) => setHeights(new Map(r.devices.filter((d) => d.height_u).map((d) => [d.id, d.height_u!]))))
+      .then((r) => {
+        setHeights(new Map(r.devices.filter((d) => d.height_u).map((d) => [d.id, d.height_u!])));
+        setGears(new Map(r.devices.filter((d) => d.gear).map((d) => [d.id, d.gear!])));
+      })
       .catch(() => undefined);
   }, [loadRacks, loadNodes]);
 
+  const { lib } = useGear(); // redraws when the exact models arrive
+  const fromNetBox = (racks ?? []).flatMap((r) => r.items.map((it) => it.gear ?? "")).filter((id) => id.startsWith("nb/")).join(" ");
+  useEffect(() => {
+    if (fromNetBox) wantGear(fromNetBox.split(" "), api.gearFromNetBox).catch(() => undefined);
+  }, [fromNetBox]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const ups = useMemo(() => upsByDevice(power), [power]);
 
@@ -413,10 +446,11 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     if (face === "front") return wires;
     const on = (e: WireEnd) => {
       const it = allItems.get(e.item);
-      return portOn("rear", e, it, it && lookFor(it, it.device_id ? byId.get(it.device_id) : undefined).look);
+      const lv = it?.device_id ? live.get(it.device_id) : undefined;
+      return portOn("rear", e, it, it && lookFor(it, it.device_id ? byId.get(it.device_id) : undefined, lv), lv);
     };
     return wires.filter((w) => on(w.a) || (!!w.b && on(w.b)));
-  }, [face, wires, allItems, byId]);
+  }, [face, wires, allItems, byId, live, lib]);
 
   // Plugs drawn in the front ports of every cable that is drawn.
   const plugs = useMemo(() => {
@@ -479,9 +513,10 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const it = allItems.get(itemId);
     if (!it) return [];
     const node = it.device_id ? byId.get(it.device_id) : undefined;
-    const pr = lookFor(it, node);
     const lv = it.device_id ? live.get(it.device_id) : undefined;
+    const pr = lookFor(it, node, lv);
     const out: { name: string; label: string }[] = [];
+    if (isGear(pr) && pr.look.t !== "patch") return gearChoices(pr, lv);
     if (hasMgmtPort(pr.look.t)) {
       const m = mgmtFor(it, pr, node);
       out.push({ name: "bmc", label: `${m.kind} — management port${m.name ? ` (${m.name})` : ""}` });
@@ -660,7 +695,10 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     onEnd: endDrag,
   });
 
-  const newFromDevice = (n: TopoNode): NewItem => ({ device_id: n.id, ...forDevice(n, heights.get(n.id), meterOf.get(n.id)) });
+  const newFromDevice = (n: TopoNode): NewItem => {
+    const g = lib.byId.get(gears.get(n.id) ?? "");
+    return { device_id: n.id, ...(g ? newFromGear(g) : forDevice(n, heights.get(n.id), meterOf.get(n.id))) };
+  };
   const newFromPreset = (p: Preset): NewItem => ({ kind: p.kind, preset: p.id, height: p.height, ports: p.ports });
   /** Another one like it, not linked to a device, beside it on a shelf or in the nearest free place. */
   const duplicate = (it: RackItem) => {
@@ -718,7 +756,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     else document.querySelector(`.rk-racks [data-item="${next}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
   const tints = cabling || tinting === "status" ? undefined : tintsFor(tinting, racks ?? [], { live, cables, power, assets: assets ?? [], portsOf: (it) => {
-    const p = lookFor(it, nodeFor(it));
+    const p = lookFor(it, nodeFor(it), it.device_id ? live.get(it.device_id) : undefined);
     return p.look.t === "switch" ? (it.ports || p.ports || 0) + p.look.sfp : p.look.t === "patch" ? it.ports || p.ports || 24 : 0;
   } });
 
@@ -733,7 +771,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           .map((it) => {
             const node = it.device_id ? byId.get(it.device_id) : undefined;
             const lv = it.device_id ? live.get(it.device_id) : undefined;
-            return `${it.id}@${it.position}+${it.height}/${it.shelf_id ?? ""}.${it.slot ?? ""}:${lookFor(it, node).id}:${it.ports}:${lv ? lv.ports.filter((p) => p.physical).map((p) => p.name).join(".") : ""}`;
+            return `${it.id}@${it.position}+${it.height}/${it.shelf_id ?? ""}.${it.slot ?? ""}:${lookFor(it, node, lv).id}:${JSON.stringify(it.parts ?? "")}:${it.ports}:${lv ? lv.ports.filter((p) => p.physical).map((p) => p.name).join(".") : ""}`;
           })
           .join(",")}`,
     )
@@ -824,6 +862,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           onDrag={(e, p) => startDrag(e, { what: "new", item: newFromPreset(p), offset: p.height - 1 })}
           onEnd={endDrag}
           onPick={(p) => setDraft({ init: newFromPreset(p) })}
+          gear={{
+            start: (e, g) => startDrag(e, { what: "new", item: newFromGear(g), offset: gearUnits(g) - 1 }),
+            touch: (e, g) => touchDrag(e, { what: "new", item: newFromGear(g), offset: gearUnits(g) - 1 }, gearName(g)),
+            end: endDrag,
+            enabled: !matches(TOUCH),
+          }}
+          onGear={(g) => setDraft({ init: newFromGear(g) })}
         />
       )}
       <p className="rk-hint">
@@ -1148,7 +1193,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     item={pickedItem}
                     rack={racks.find((r) => r.id === pickedItem.rack_id)!}
                     node={pickedNode}
-                    preset={lookFor(pickedItem, pickedNode)}
+                    preset={lookFor(pickedItem, pickedNode, pickedNode && live.get(pickedNode.id))}
                     wires={wires}
                     routeText={(w) => runText(runOf(wires, w, panels), runNames)}
                     power={power}
@@ -1220,6 +1265,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           onClose={() => setDraft(null)}
           onSave={async (it, ctl) => {
             const id = draft.id ? (await api.editItem(draft.id, it), draft.id) : (await api.mount(it)).id;
+            await modelToDevice(it, live);
             const was = draft.id ? itemBmc.get(draft.id) : undefined;
             if (ctl && ctl !== was) await api.setBmc(ctl, it.device_id ? { host_device_id: it.device_id } : { host_item_id: id });
             else if (ctl === "" && was) await api.clearBmc(was);
@@ -1231,6 +1277,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           onStore={async (it, ctl, was) => {
             if (!draft.id) return;
             await api.editItem(draft.id, it);
+            await modelToDevice(it, live);
             if (ctl && ctl !== was) await api.setBmc(ctl, it.device_id ? { host_device_id: it.device_id } : { host_item_id: draft.id });
             else if (ctl === "" && was) await api.clearBmc(was);
             await loadRacks();
@@ -1379,27 +1426,26 @@ function DeviceList({ nodes, lookOf, onDrag, onTouchDrag, onEnd, onMount }: {
   );
 }
 
-function Library({ onDrag, onTouchDrag, onEnd, onPick }: { onDrag: (e: DragEvent, p: Preset) => void; onTouchDrag: (e: TouchEvent, p: Preset) => void; onEnd: () => void; onPick: (p: Preset) => void }) {
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState<Category | "">("");
+function Library({ gear, onGear, ...looks }: LooksProps & { gear: GearPickerProps["drag"]; onGear: (g: Gear) => void }) {
+  return <GearPicker drag={gear} onPick={onGear} more={(q, category, exact) => <Looks {...looks} q={q} category={category} exact={exact} />} />;
+}
+
+interface LooksProps {
+  onDrag: (e: DragEvent, p: Preset) => void;
+  onTouchDrag: (e: TouchEvent, p: Preset) => void;
+  onEnd: () => void;
+  onPick: (p: Preset) => void;
+}
+
+/** Simple looks, for what has no exact model (hardware.ts). */
+function Looks({ onDrag, onTouchDrag, onEnd, onPick, q, category, exact }: LooksProps & { q: string; category: GearCategory | ""; exact: number }) {
+  const { lib } = useGear();
+  const cat = category === "wifi" ? "network" : category === "computers" || category === "boards" ? "other" : category;
   const s = q.trim().toLowerCase();
-  const list = presets.filter((p) => (!cat || p.category === cat) && (!s || `${p.vendor ?? ""} ${p.name} ${kindNames[p.kind]}`.toLowerCase().includes(s)));
+  const list = presets.filter((p) => !lib.byId.has(exactOf[p.id]?.gear ?? "") && (!cat || p.category === cat || p.category === "mini") && (!s || `${p.vendor ?? ""} ${p.name} ${kindNames[p.kind]}`.toLowerCase().includes(s)));
   return (
     <>
-      <div className="rk-search">
-        <Icon name="search" size={15} />
-        <input type="search" placeholder="Search: R740, UPS, patch, KVM…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search hardware" />
-      </div>
-      <div className="chips">
-        <button aria-pressed={cat === ""} onClick={() => setCat("")}>
-          All
-        </button>
-        {categories.map((c) => (
-          <button key={c.id} aria-pressed={cat === c.id} onClick={() => setCat(cat === c.id ? "" : c.id)}>
-            {c.label}
-          </button>
-        ))}
-      </div>
+      {list.length > 0 && <h4 className="gear-more">Simple looks, when the exact model isn't here</h4>}
       <ul className="rk-list lib">
         {list.map((p) => (
           <li
@@ -1437,7 +1483,7 @@ function Library({ onDrag, onTouchDrag, onEnd, onPick }: { onDrag: (e: DragEvent
             <span className="u">{p.height}U</span>
           </li>
         ))}
-        {list.length === 0 && <li className="muted small">Nothing matches. Pick “Other device” and type the model.</li>}
+        {list.length === 0 && exact === 0 && <li className="muted small">No simple look matches either. Pick “Other device” and type the model.</li>}
       </ul>
     </>
   );
@@ -1478,7 +1524,7 @@ function RackView({ r, byId, live, ups, U, W, plugs, locked, viewing, face, tint
   const narrow = r.width === 10;
   const bayW = W - RAILS;
   const own = (it: RackItem) => sideOf(it) === face;
-  const lookOf = (it: RackItem) => lookFor(it, it.device_id ? byId.get(it.device_id) : undefined);
+  const lookOf = (it: RackItem) => lookFor(it, it.device_id ? byId.get(it.device_id) : undefined, it.device_id ? live.get(it.device_id) : undefined);
   // Units with nothing in the way on this side.
   const taken = new Set<number>();
   for (const it of r.items) if (!it.shelf_id && (own(it) || fullDepth(it))) for (let u = it.position; u < it.position + it.height; u++) taken.add(u);
@@ -1791,6 +1837,10 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
   const [kind, setKind] = useState<RackItemKind>(i.kind ?? "server");
   const [preset, setPreset] = useState(i.preset ?? "");
   const [deviceId, setDeviceId] = useState(i.device_id ?? "");
+  const [gearId, setGearId] = useState(i.gear ?? "");
+  const [parts, setParts] = useState<Parts>(i.parts ?? {});
+  const [picking, setPicking] = useState(false);
+  const { lib } = useGear();
   const [label, setLabel] = useState(i.label ?? "");
   const [model, setModel] = useState(i.model ?? "");
   const [ports, setPorts] = useState(i.ports ?? 0);
@@ -1820,7 +1870,22 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
   }, [startsKey, height, !shelf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const node = deviceId ? nodes.find((n) => n.id === deviceId) : undefined;
-  const p = lookFor({ kind, preset, height }, node);
+  const exact = lib.byId.get(gearId);
+  const p = exact ? gearPreset(exact, parts, lib) : lookFor({ kind, preset, height }, node);
+  // The exact model an old look stands for, or the one the device is: offered, never set by itself.
+  const offer = gearId ? undefined : (lib.byId.get(live.get(deviceId)?.faceplate?.gear ?? "") ?? lib.byId.get(exactOf[preset]?.gear ?? ""));
+  const pickGear = (g: Gear, with_: Parts = {}) => {
+    const n = newFromGear(g);
+    const was = exact && gearName(exact);
+    if (!model.trim() || model === was) setModel(gearName(g)); // what the user typed stays
+    setGearId(g.id);
+    setParts(with_);
+    setKind(n.kind);
+    setHeight(n.height);
+    setPorts(n.ports ?? 0);
+    setDepth(n.depth ?? "");
+    setPicking(false);
+  };
   const choices = presets.filter((x) => fitsWidth(x, rack.width) || x.id === preset);
   const s = devQ.trim().toLowerCase();
   const linkable = nodes
@@ -1851,12 +1916,12 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
 
   const placed = !!shelf || (!!position && starts.includes(position));
   const input: RackItemInput = {
-    rack_id: rackId, kind, preset, device_id: deviceId || undefined, label: label.trim(), model: model.trim(), ports, height, depth,
+    rack_id: rackId, kind, preset, device_id: deviceId || undefined, label: label.trim(), model: model.trim(), ports, height, depth, gear: gearId || undefined, parts: gearId ? parts : undefined,
     ...(shelf ? { position: shelf.position, shelf_id: shelf.id, slot: shelf.id === i.shelf_id ? i.slot : onShelf(rack, shelf.id).length } : { position, side: mountSide }),
   };
   const ctlNow = useRef(ctl0 ?? "");
   const saver = useSavedValue(
-    { input, ctl: hasMgmtPort(lookFor({ kind, preset, height }, deviceId ? nodes.find((n) => n.id === deviceId) : undefined).look.t) ? ctl : ctlNow.current },
+    { input, ctl: hasMgmtPort(p.look.t) ? ctl : ctlNow.current },
     async (v) => {
       const was = ctlNow.current;
       await onStore(v.input, v.ctl !== was ? v.ctl : undefined, was || undefined);
@@ -1891,7 +1956,8 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
 
   return (
     <Modal title={title} onClose={close}>
-      <form onSubmit={submit} className="item-form">
+      {picking && <PickStep rack={rack.width === 10 ? 10 : 19} initial={model} onPick={(g) => pickGear(g)} onBack={() => setPicking(false)} />}
+      <form onSubmit={submit} className="item-form" style={picking ? { display: "none" } : undefined}>
         <div className={`item-preview ${rack.width === 10 ? "mini" : ""}`} aria-hidden="true">
           <span className="rk-item" style={{ height: Math.min(height, 6) * 30 - 2, width: rack.width === 10 ? 250 : 500 }}>
             <RackFace
@@ -1906,24 +1972,51 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           </span>
         </div>
         <div className="form-grid">
-          <label className="wide">
-            Looks like
-            <select value={preset} onChange={(e) => pickPreset(e.target.value)} autoFocus={!draft.id}>
-              <option value="">{!preset && p.match && node ? `Automatic: ${p.vendor ? `${p.vendor} ` : ""}${p.name}` : `Default ${kindNames[kind].toLowerCase()} look`}</option>
-              {categories.map((c) => {
-                const xs = choices.filter((x) => x.category === c.id);
-                return xs.length ? (
-                  <optgroup key={c.id} label={c.label}>
-                    {xs.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.vendor ? `${x.vendor} ${x.name}` : x.name} · {x.height}U
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null;
-              })}
-            </select>
-          </label>
+          <div className="wide gear-model">
+            {exact ? (
+              <p>
+                <strong>{gearName(exact)}</strong> <span className="muted">{gearLine(exact)}</span>
+              </p>
+            ) : (
+              <p className="muted">{offer ? "A simple look. The exact model shows every port in its place." : "No exact model chosen."}</p>
+            )}
+            <span className="row">
+              {offer && (
+                <button type="button" onClick={() => pickGear(offer, exactOf[preset]?.gear === offer.id ? exactOf[preset]!.parts : {})}>
+                  Use {gearName(offer)}
+                </button>
+              )}
+              <button type="button" onClick={() => setPicking(true)}>
+                {exact ? "Change model" : "Choose an exact model"}
+              </button>
+              {exact && (
+                <button type="button" onClick={() => (setGearId(""), setParts({}))}>
+                  Use a simple look
+                </button>
+              )}
+            </span>
+            {exact && <GearParts gear={exact} parts={parts} onChange={setParts} />}
+          </div>
+          {!exact && (
+            <label className="wide">
+              Looks like
+              <select value={preset} onChange={(e) => pickPreset(e.target.value)} autoFocus={!draft.id}>
+                <option value="">{!preset && p.match && node ? `Automatic: ${p.vendor ? `${p.vendor} ` : ""}${p.name}` : `Default ${kindNames[kind].toLowerCase()} look`}</option>
+                {categories.map((c) => {
+                  const xs = choices.filter((x) => x.category === c.id);
+                  return xs.length ? (
+                    <optgroup key={c.id} label={c.label}>
+                      {xs.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.vendor ? `${x.vendor} ${x.name}` : x.name} · {x.height}U
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
+              </select>
+            </label>
+          )}
           <label>
             <span>
               Name <span className="muted">(optional)</span>
@@ -1992,7 +2085,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
             </span>
             {node && (
               <span className="muted small">
-                <span className={`dot dot-${statusOf(node)}`} /> {statusOf(node)} · <a href={href({ page: "device", id: node.id })}>open device page</a>
+                <span className={`dot dot-${statusOf(node)}`} /> {statusText[statusOf(node)]} · <a href={href({ page: "device", id: node.id })}>open device page</a>
               </span>
             )}
           </div>

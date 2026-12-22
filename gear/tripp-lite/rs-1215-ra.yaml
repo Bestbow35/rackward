@@ -1,0 +1,16 @@
+brand: Tripp Lite
+model: RS-1215-RA
+category: power
+kind: pdu
+rank: 100
+u: 1
+mm: [482.6, 101.6, 44.5]
+mount: rack19
+front:
+  checked: true
+  groups: [{type: nema-5-15r, count: 6}]
+rear:
+  checked: false
+  groups: [{type: nema-5-15r, count: 6}, {type: cord}]
+source: https://www.farnell.com/datasheets/3111156.pdf
+seen: datasheet

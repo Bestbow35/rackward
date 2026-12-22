@@ -64,4 +64,39 @@ describe("routeCables", () => {
     for (const p of r) for (const q of r) if (p !== q) expect(Math.abs(p.la.x - q.la.x) > 40 || Math.abs(p.la.y - q.la.y) >= 17).toBe(true);
     expect(r.length).toBeGreaterThan(1);
   });
+
+  it("keeps eight lanes on one side apart in the gap of a row", () => {
+    const kids = Array.from({ length: 8 }, (_, i) => i);
+    const boxes = new Map([["sw", card(0, 0)], ...kids.map((i) => [`k${i}`, card(300 + i * 274, 180)] as const)]);
+    const r = routeCables(boxes, kids.map((i) => cable(`c${i}`, "sw", `k${i}`)));
+    const lanes = kids.map((i) => [...r.get(`c${i}`)!.path.matchAll(/Q (-?[\d.]+),(-?[\d.]+)/g)].map((m) => Number(m[2]))[0]!).sort((a, b) => a - b);
+    const gaps = lanes.slice(1).map((y, i) => y - lanes[i]!);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8); // 6 px and less looks like one cable
+    expect(lanes[0]).toBeGreaterThanOrEqual(110);
+    expect(lanes.at(-1)).toBeLessThanOrEqual(170);
+  });
+
+  it("keeps a port label off the other cables", () => {
+    const boxes = new Map([["sw", card(800, 0)], ...[0, 300, 600, 1000, 1300, 1600].map((x, i) => [`d${i}`, card(x, 300)] as [string, Box])]);
+    const r = [...routeCables(boxes, Array.from({ length: 6 }, (_, i) => cable(`c${i}`, "sw", `d${i}`, { aLabel: `Port ${i}`, bLabel: "Port 1" }))).values()];
+    expect(r.filter((x) => x.tightA || x.tightB)).toEqual([]);
+    const half = { x: ("Port 1".length * 6.1 + 14) / 2, y: 8.5 };
+    for (const mine of r)
+      for (const at of [mine.la, mine.lb])
+        for (const other of r) {
+          if (other === mine) continue;
+          const ps = points(other.path);
+          ps.slice(1).forEach(([x, y], i) => {
+            const [px, py] = ps[i]!;
+            for (let k = 0; k <= 1; k += 0.01) expect(Math.abs(px + (x - px) * k - at.x) < half.x && Math.abs(py + (y - py) * k - at.y) < half.y).toBe(false);
+          });
+        }
+  });
+
+  it("leaves out a label the device at the other end already shows", () => {
+    const boxes = new Map([["sw", card(0, 0)], ["p", pill(300, 300)]]);
+    const r = routeCables(boxes, [cable("1", "sw", "p", { aLabel: "Port 4", aSaid: true, bLabel: "eth0" })]).get("1")!;
+    expect(r.tightA).toBe(true);
+    expect(r.tightB).toBe(false);
+  });
 });

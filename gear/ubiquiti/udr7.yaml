@@ -1,0 +1,21 @@
+brand: Ubiquiti
+model: UDR7
+name: Dream Router 7
+category: network
+kind: router
+netbox: ubiquiti-unifi-dream-router-7
+rank: 66
+u: 0
+mm: [110, 110, 184.1]
+mount: desk
+watts: 26
+poe: 15.4
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 2.5G, count: 4, rows: 4, titles: ["", "", "", WAN]}
+    - {type: sfp+, speed: 10G, start: 5, below: true, titles: [WAN]}
+    - {type: card, below: true}
+    - {type: c8, below: true}
+source: https://techspecs.ui.com/unifi/cloud-gateways/udr7
+seen: page

@@ -1,0 +1,22 @@
+brand: Ubiquiti
+model: ER-X
+name: EdgeRouter X
+category: network
+kind: router
+netbox: ubiquiti-er-x
+match: [EdgeRouter X 5-Port]
+rank: 81
+u: 0
+mm: [110, 75, 22]
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, poe: poe-in, labels: ["0"]}
+    - {type: rj45, speed: 1G, count: 3, labels: ["1", "2", "3"]}
+    - {type: rj45, speed: 1G, poe: poe, labels: ["4"]}
+rear:
+  checked: false
+  groups: [{type: dc}]
+source: https://dl.ui.com/datasheets/edgemax/EdgeRouter_X_DS.pdf
+seen: datasheet

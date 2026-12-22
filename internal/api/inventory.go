@@ -70,7 +70,15 @@ type Node struct {
 	BMC    *BMCRef  `json:"bmc,omitempty"`    // its iLO / iDRAC (decision 0019)
 	BMCOf  *BMCHost `json:"bmc_of,omitempty"` // it is the iLO / iDRAC of this
 	// WiFiOnly: on the map only because every Wi-Fi device was asked for.
-	WiFiOnly bool `json:"wifi_only,omitempty"`
+	WiFiOnly bool    `json:"wifi_only,omitempty"`
+	NoData   *NoData `json:"no_data,omitempty"`
+}
+
+// NoData says that what is shown of a device or a cable is old: the source that reports it doesn't answer
+// (decision 0115). Its stored status is what that source said last.
+type NoData struct {
+	Since  time.Time `json:"since"`  // when it was last seen
+	Source string    `json:"source"` // the source that doesn't answer
 }
 
 // End is one end of a link.
@@ -94,6 +102,7 @@ type LinkDTO struct {
 	Evidence   []string         `json:"evidence,omitempty"`
 	FirstSeen  time.Time        `json:"first_seen"`
 	LastSeen   time.Time        `json:"last_seen"`
+	NoData     *NoData          `json:"no_data,omitempty"`
 }
 
 // Topology is GET /api/topology.
@@ -138,6 +147,7 @@ type DeviceDTO struct {
 	ManualFields []string         `json:"manual_fields"`
 	FirstSeen    time.Time        `json:"first_seen"`
 	LastSeen     time.Time        `json:"last_seen"`
+	NoData       *NoData          `json:"no_data,omitempty"`
 }
 
 // InterfaceDTO is a port on the device page.
@@ -277,6 +287,7 @@ type index struct {
 	ifaces  map[string]*model.Interface   // "<device>/<name>"
 	byDev   map[string][]*model.Interface // device → interfaces
 	guests  map[string][]*diff.Device     // host → guests
+	silent  map[string]time.Time          // source that doesn't answer → since when (store.Run.SilentFrom)
 }
 
 func newIndex(st *diff.State) *index {
@@ -300,6 +311,37 @@ func newIndex(st *diff.State) *index {
 		}
 	}
 	return ix
+}
+
+// noData is set for what only silent sources would tell more about: last seen before one of them stopped answering.
+func (ix *index) noData(sources []string, seen time.Time) *NoData {
+	var out *NoData
+	for _, src := range sources {
+		if from, ok := ix.silent[src]; ok && seen.Before(from) && (out == nil || src < out.Source) {
+			out = &NoData{Since: seen, Source: src}
+		}
+	}
+	return out
+}
+
+// deviceDTO is deviceDTO with what the index knows about the device's sources.
+func (ix *index) deviceDTO(d *diff.Device) DeviceDTO {
+	out := deviceDTO(d)
+	if d.Present && d.Source != "manual" {
+		out.NoData = ix.noData(d.Sources, d.LastSeen)
+	}
+	return out
+}
+
+// portsTell says whether a device's source reports its ports' link state: at least one of them is up.
+func (ix *index) portsTell(id string) bool {
+	return slices.ContainsFunc(ix.byDev[id], func(x *model.Interface) bool { return x.Kind.IsPhysical() && x.OperUp })
+}
+
+// dark says that a port has no link: known from discovery, down, on a device that does report link state.
+func (ix *index) dark(e model.Endpoint) bool {
+	d, x := ix.devices[e.DeviceID], ix.ifaces[e.DeviceID+"/"+e.Interface]
+	return d != nil && d.Present && d.Source != "manual" && x != nil && x.Kind.IsPhysical() && !x.OperUp && ix.portsTell(d.ID)
 }
 
 // speed of one end: the port's speed, or for a bond the sum of its members.
@@ -339,8 +381,16 @@ func (ix *index) link(l *diff.Link) LinkDTO {
 	if b.SpeedMbps > 0 && (speed == 0 || b.SpeedMbps < speed) {
 		speed = b.SpeedMbps // the slower end sets the link speed
 	}
-	return LinkDTO{ID: l.ID, A: a, B: b, Source: l.Source, Confidence: l.Confidence, Status: l.Status,
+	out := LinkDTO{ID: l.ID, A: a, B: b, Source: l.Source, Confidence: l.Confidence, Status: l.Status,
 		SpeedMbps: speed, Evidence: l.Evidence, FirstSeen: l.FirstSeen, LastSeen: l.LastSeen}
+	if l.Status == "up" {
+		if l.Source != model.LinkManual {
+			out.NoData = ix.noData(l.Sources, l.LastSeen)
+		} else if ix.dark(l.A) || ix.dark(l.B) {
+			out.Status = "down" // nothing discovers a cable added by hand: its ports say it (decision 0115)
+		}
+	}
+	return out
 }
 
 // deviceLinks are a device's links, each seen from that device.
@@ -389,8 +439,24 @@ func (s *server) load(w http.ResponseWriter, r *http.Request) (*index, context.C
 		return nil, nil, nil, false
 	}
 	ix := newIndex(st)
+	s.readSilent(ctx, ix)
 	s.namePorts(ctx, ix)
 	return ix, ctx, cancel, true
+}
+
+// readSilent notes the sources that don't answer (decision 0115). Without them the inventory is shown as stored.
+func (s *server) readSilent(ctx context.Context, ix *index) {
+	runs, err := s.data.LastRuns(ctx)
+	if err != nil {
+		s.log.Warn("api: last runs", "err", err)
+		return
+	}
+	ix.silent = map[string]time.Time{}
+	for _, r := range runs {
+		if !r.SilentFrom.IsZero() {
+			ix.silent[r.Collector] = r.SilentFrom
+		}
+	}
 }
 
 func (s *server) topology(w http.ResponseWriter, r *http.Request) {
@@ -456,9 +522,9 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 			continue
 		}
 		shown[d.ID] = true
-		dto := deviceDTO(d)
+		dto := ix.deviceDTO(d)
 		n := Node{ID: d.ID, Name: dto.Name, Kind: d.Kind, Vendor: d.Vendor, Model: d.Model, ModelName: s.modelName(ctx, d), MgmtIP: d.MgmtIP,
-			Status: dto.Status, Present: d.Present, Observed: d.Observed, Source: d.Source, Sources: dto.Sources}
+			Status: dto.Status, Present: d.Present, Observed: d.Observed, Source: d.Source, Sources: dto.Sources, NoData: dto.NoData}
 		for _, x := range ix.byDev[d.ID] {
 			if x.Kind.IsPhysical() {
 				n.Ports++
@@ -531,7 +597,7 @@ func (s *server) filterDevices(r *http.Request, ix *index) []DeviceDTO {
 		if (present == "true" && !d.Present) || (present == "false" && d.Present) || (!guests && d.IsGuest()) {
 			continue
 		}
-		dto := deviceDTO(d)
+		dto := ix.deviceDTO(d)
 		dto.ModelName = s.modelName(r.Context(), d)
 		if text != "" && !matches(text, dto) {
 			continue
@@ -572,7 +638,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no such device")
 		return
 	}
-	out := DeviceDetail{DeviceDTO: deviceDTO(d), Interfaces: []InterfaceDTO{}, Addresses: []AddressDTO{},
+	out := DeviceDetail{DeviceDTO: ix.deviceDTO(d), Interfaces: []InterfaceDTO{}, Addresses: []AddressDTO{},
 		Links: []DeviceLink{}, Guests: []DeviceDTO{}, Events: []EventDTO{}, Services: []ServiceDTO{}, Health: []HealthDTO{},
 		ChecksOff: s.checksOff}
 	if places, err := s.exportPlaces(ctx); err != nil {
@@ -618,7 +684,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 	out.Links = append(out.Links, ix.deviceLinks(d.ID)...)
 	out.Wireless = ix.wireless(func(ap, dev string) bool { return ap == d.ID || dev == d.ID })
 	for _, g := range ix.guests[d.ID] {
-		out.Guests = append(out.Guests, deviceDTO(g))
+		out.Guests = append(out.Guests, ix.deviceDTO(g))
 	}
 	slices.SortFunc(out.Guests, func(a, b DeviceDTO) int { return strings.Compare(a.GuestID, b.GuestID) })
 	evs, err := s.data.Events(ctx, store.EventQuery{DeviceID: d.ID, Limit: 25})

@@ -1,0 +1,22 @@
+brand: Ubiquiti
+model: USP-PDU-Pro
+category: power
+kind: pdu
+netbox: ubiquiti-usp-pdu-pro
+rank: 77
+u: 2
+mm: [442.4, 106, 87.4]
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: usb-c, role: power-out, count: 4, rows: 2}
+    - {type: nema-5-15r, count: 12, start: 5}
+    - {type: nema-5-15r, count: 4, break: true}
+    - {type: rj45, speed: 100M, start: 21}
+    - {type: rj45, speed: 1G, count: 2, rows: 2}
+rear:
+  checked: true
+  groups: [{type: cord}, {type: rj45, speed: 1G}]
+source: https://techspecs.ui.com/unifi/integrations/usp-pdu-pro
+seen: photo

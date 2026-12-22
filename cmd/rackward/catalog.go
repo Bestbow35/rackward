@@ -13,6 +13,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/faceplate"
 	"github.com/Bestbow35/rackward/internal/faceplate/catalog"
+	"github.com/Bestbow35/rackward/internal/gear"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -34,8 +35,8 @@ func hintDir(cfg *config.Config) string {
 	return ""
 }
 
-func newResolver(cfg *config.Config, st *store.Store, log *slog.Logger) (*faceplate.Resolver, error) {
-	o := faceplate.Options{LocalDir: hintDir(cfg), CatalogDir: catalogDir(cfg), Overrides: st, Log: log}
+func newResolver(cfg *config.Config, st *store.Store, lib *gear.Library, log *slog.Logger) (*faceplate.Resolver, error) {
+	o := faceplate.Options{LocalDir: hintDir(cfg), CatalogDir: catalogDir(cfg), Overrides: st, Gear: lib, Log: log}
 	if cfg.Faceplates.Online {
 		log.Info("faceplates: online lookups on — unknown models are fetched from GitHub / ui.com (names only)",
 			"ref", cfg.Faceplates.CatalogRef)

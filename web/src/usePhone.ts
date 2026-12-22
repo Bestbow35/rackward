@@ -6,6 +6,9 @@ export const TOUCH = "(pointer: coarse)";
 /** A phone either way up: short and touched counts too (the map uses this). */
 export const HANDHELD = "(max-width: 700px), (max-height: 500px) and (pointer: coarse)";
 
+/** The map's controls are around it: the search on top, the buttons along the bottom (styles.css, "phones"). */
+export const STACKED = "(max-width: 860px), (max-height: 500px) and (pointer: coarse)";
+
 export function matches(query: string): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.(query).matches;
 }

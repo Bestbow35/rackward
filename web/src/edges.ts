@@ -5,14 +5,17 @@
 // Other parallel cables between the same two devices get side-by-side offsets.
 
 import type { Edge } from "@xyflow/react";
-import type { End, LinkSource, TopoLink, WirelessLink } from "./api";
+import type { End, LinkSource, NoData, TopoLink, WirelessLink } from "./api";
 import type { Route } from "./cableRoutes";
 import type { Tone } from "./mapLens";
+import type { Fold } from "./fold";
 
 export interface LinkEdgeData extends Record<string, unknown> {
   links: TopoLink[];
   source: LinkSource; // the weakest evidence among members sets the style
   down: boolean; // every member is down
+  downs: number; // how many of its links are down
+  noData?: NoData; // nothing has reported it since
   partial: boolean; // some members are down
   speedMbps: number; // aggregate
   aLabel: string;
@@ -24,6 +27,7 @@ export interface LinkEdgeData extends Record<string, unknown> {
   tip?: boolean; // under the pointer: show both ends in front
   faint?: boolean; // the map is pointing out something else
   tone?: Tone; // it is part of what the map points out (mapLens.ts)
+  fold?: string; // every cable to the clients in this card (fold.ts)
   route?: Route; // where it's drawn, set once its devices are placed
 }
 
@@ -83,6 +87,17 @@ function sideLabel(ends: End[]): string {
   return first.label || first.interface || "";
 }
 
+/** The cables to a fold's clients, as one line to its card: end a is the device they are plugged into. */
+export function foldEdge(f: Fold, links: TopoLink[]): LinkEdge {
+  const mine = new Set(f.ids);
+  const ls = links.filter((l) => mine.has(l.a.device_id) || mine.has(l.b.device_id)).map((l) => (l.a.device_id === f.on ? l : { ...l, a: l.b, b: l.a }));
+  return {
+    id: `e:${f.id}`, type: "link", source: f.on, target: f.id,
+    data: { links: ls, source: ls.some((l) => l.source === "fdb") ? "fdb" : ls[0]!.source, down: false, downs: 0, partial: false, fold: f.id,
+      speedMbps: Math.max(...ls.map((l) => l.speed_mbps ?? 0)), aLabel: "", bLabel: "", offset: 0 },
+  };
+}
+
 export function buildEdges(links: TopoLink[]): LinkEdge[] {
   // Orient every link the same way per device pair (lower id = source).
   const oriented = links.map((l) => (l.a.device_id <= l.b.device_id ? l : { ...l, a: l.b, b: l.a }));
@@ -112,7 +127,9 @@ export function buildEdges(links: TopoLink[]): LinkEdge[] {
         links: ls,
         source: weakest,
         down: down === ls.length,
+        downs: down,
         partial: down > 0 && down < ls.length,
+        noData: ls.every((l) => l.status === "up" && l.no_data) ? first.no_data : undefined,
         speedMbps: ls.reduce((s, l) => s + (l.status === "up" ? (l.speed_mbps ?? 0) : 0), 0),
         aLabel: sideLabel(ls.map((l) => l.a)),
         bLabel: sideLabel(ls.map((l) => l.b)),
@@ -140,8 +157,10 @@ export function buildEdges(links: TopoLink[]): LinkEdge[] {
 /** What's written on a cable's middle ("×2 · 20G"), "" for nothing. A lit
  * cable shows its speed even when it's an ordinary one. */
 export function midText(d: LinkEdgeData, lit: boolean): string {
+  if (d.fold) return "";
   if (d.down) return "down";
   const count = d.links.length;
+  if (d.partial) return `${d.downs} of ${count} down`;
   if (!(count > 1 || d.speedMbps >= 10000 || lit)) return "";
   return [count > 1 ? `×${count}` : "", formatSpeed(d.speedMbps)].filter(Boolean).join(" · ");
 }

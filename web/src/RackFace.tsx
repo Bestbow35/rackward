@@ -12,6 +12,8 @@ import { frontLook } from "./looks";
 import { formatSpeed } from "./edges";
 import type { Look, Preset } from "./hardware";
 import { kindNames } from "./hardware";
+import { GearFace } from "./GearFace";
+import { gearLibrary, isGear, isNetwork, sockets } from "./gear";
 import { statusOf } from "./DeviceNodeView";
 import { bmcKind } from "./bmc";
 import { lampOf, modelText, upsScreen, type Lamp } from "./rackView";
@@ -317,6 +319,11 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
   mainH: number;
 }): ReactNode {
   const ports = item.ports || preset.ports || 0;
+  // An exact model draws its own front; bays, panels and shelves keep their look (decision 0117).
+  if (isGear(preset) && !["server", "patch", "shelf"].includes(look.t)) {
+    const side = preset.faces.front;
+    return side ? <GearFace gear={preset.gear} side={side} lib={gearLibrary()} parts={preset.parts} live={live} itemId={ctx.itemId} plugs={ctx.plugs} selected={ctx.selected} onPort={ctx.onPort} w={mainW} h={mainH} /> : <span className="gf-none">ports on the back</span>;
+  }
   switch (look.t) {
     case "server": {
       const { rows, cols } = bayGrid(look, item.height);
@@ -554,6 +561,8 @@ export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, 
       <span className="hw-main">
         {look.t === "patch" ? (
           <PatchPorts n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 14) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
+        ) : isGear(preset) && preset.faces.rear ? (
+          <GearFace gear={preset.gear} side={preset.faces.rear} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs} selected={selected} onPort={onPort} w={Math.max(20, (widthPx - 14) * (1 - plate) - 10)} h={Math.max(8, heightPx - 4)} />
         ) : (
           <span className="hw-rear">
             {server &&
@@ -591,6 +600,7 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
   const style = "style" in look ? look.style : "generic";
   const showPlate = !thumb && (!quiet.has(look.t) || !!item.label || !!node);
   const isServer = look.t === "server" || look.t === "blade" || look.t === "pc";
+  const hasBmc = !isGear(preset) || sockets(preset.faces).some((s) => s.key === "bmc"); // a disk shelf has none
   const mgmt = mgmtIn ?? { kind: bmcKind(preset.vendor, item.model, item.preset, node?.vendor), on: false };
   const portHeavy = look.t === "switch" || look.t === "patch";
   const plateFrac = !showPlate ? 0 : slim ? SHELF_PLATE : narrow ? 0.4 : portHeavy ? 0.25 : 0.32;
@@ -613,13 +623,15 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
           {isServer && live && item.height > 1 && <Nics live={live} ctx={ctx} mgmt={mgmt} />}
           {isServer && !(live && item.height > 1) && (
             <span className="hw-net" style={{ ["--ptw" as string]: "10px", ["--pt" as string]: "8px", ["--pnf" as string]: item.height > 1 ? "6px" : "4.5px" }}>
-              <span className="mgmt-port">
-                <BmcJack ctx={ctx} mgmt={mgmt} num={mgmt.kind} />
-              </span>
+              {hasBmc && (
+                <span className="mgmt-port">
+                  <BmcJack ctx={ctx} mgmt={mgmt} num={mgmt.kind} />
+                </span>
+              )}
               {plugs?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
             </span>
           )}
-          {node && !portHeavy && !isServer && (
+          {node && !portHeavy && !isServer && !(isGear(preset) && preset.faces.front && sockets({ front: preset.faces.front }).some(isNetwork)) && (
             <span className="hw-net" style={{ ["--ptw" as string]: "10px", ["--pt" as string]: "8px", ["--pnf" as string]: item.height > 1 ? "6px" : "4.5px" }}>
               <NetJack ctx={ctx} on={on} num="NET" />
             </span>

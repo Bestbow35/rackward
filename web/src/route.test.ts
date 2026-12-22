@@ -60,3 +60,10 @@ test("closing something opened from elsewhere doesn't leave the page", async () 
 test("setup is in the Media address", () => {
   for (const r of [{ page: "media", setup: true }, { page: "media", id: "library", setup: true }] as const) expect(parseRoute(href(r))).toMatchObject(r);
 });
+
+test("a device on the map has an address", () => {
+  expect(parseRoute("#/map")).toEqual({ page: "map", device: undefined });
+  expect(parseRoute("#/map?device=dev%2F1")).toEqual({ page: "map", device: "dev/1" });
+  expect(href({ page: "map", device: "dev/1" })).toBe("#/map?device=dev%2F1");
+  expect(href({ page: "map" })).toBe("#/map");
+});

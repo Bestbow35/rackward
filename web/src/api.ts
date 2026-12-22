@@ -1,3 +1,4 @@
+import type { Gear } from "./gear";
 // Types mirror internal/api (inventory.go, auth.go, stream.go).
 
 export type DeviceKind = "switch" | "router" | "ap" | "server" | "nas" | "unmanaged" | "client" | "other";
@@ -30,6 +31,13 @@ export interface TopoNode {
   position: Point | null;
   bmc?: BMCRef; // its iLO / iDRAC (decision 0019)
   bmc_of?: BMCHost; // it is the iLO / iDRAC of this
+  no_data?: NoData;
+}
+
+/** What is shown is old: the source that reports it doesn't answer (decision 0115). */
+export interface NoData {
+  since: string; // when it was last seen
+  source: string; // the source that doesn't answer
 }
 
 // --- management controllers (decision 0019; internal/api/bmc.go) ---
@@ -111,6 +119,7 @@ export interface TopoLink {
   evidence?: string[];
   first_seen: string;
   last_seen: string;
+  no_data?: NoData;
 }
 
 /** A device on Wi-Fi: the access point it's on, as the controller says (decision 0045). */
@@ -177,6 +186,7 @@ export interface DeviceDTO {
   manual_fields: string[];
   first_seen: string;
   last_seen: string;
+  no_data?: NoData;
 }
 
 export interface DOM {
@@ -291,6 +301,8 @@ export interface Slot {
   pinned?: string;
   interface?: string;
   matched_by?: string;
+  /** This position in the gear library: "p7", "ndc.p1". */
+  socket?: string;
 }
 
 export interface Block {
@@ -315,7 +327,7 @@ export interface ModelMatch {
   part_number?: string;
 }
 
-export type FaceplateSource = "override" | "local-hint" | "hint" | "photo" | "rule" | "catalog" | "generic";
+export type FaceplateSource = "gear" | "override" | "local-hint" | "hint" | "photo" | "rule" | "catalog" | "generic";
 
 export interface Faceplate {
   source: FaceplateSource;
@@ -329,7 +341,9 @@ export interface Faceplate {
   groups: Block[];
   extra: string[];
   layout: Layout | null;
-  override?: { device_id: string; model?: string; layout?: Layout; updated_at: string };
+  override?: { device_id: string; model?: string; parts?: Record<string, string>; layout?: Layout; updated_at: string };
+  /** Its model in the gear library. */
+  gear?: string;
 }
 
 export interface PortDTO extends InterfaceDTO {
@@ -378,6 +392,7 @@ export interface FaceplateRow {
   placed: number;
   extra: number;
   overridden: boolean;
+  gear?: string; // its model in the gear library (decision 0118)
   height_u?: number; // rack units from the layout or catalog
 }
 
@@ -402,6 +417,8 @@ export interface RackItem {
   slot?: number; // its place on the shelf, 0 = left
   side?: "front" | "rear"; // the rails it's on
   depth?: "" | "full" | "half"; // "" = by kind; full depth blocks the other side too
+  gear?: string; // exact model of the gear library (decision 0119); a linked device's own model goes first
+  parts?: Record<string, string>; // its add-ons, slot → part, only what isn't usual
 }
 
 /** The last rack change, while it can still be undone. */
@@ -1017,6 +1034,8 @@ export interface ManualDeviceInput {
   model?: string;
   mgmt_ip?: string;
   ports: number;
+  gear?: string; // its exact model: sets ports, and vendor and model when they are empty
+  parts?: Record<string, string>;
 }
 
 export interface CableEnd {
@@ -3270,7 +3289,8 @@ export const api = {
     call<{ saved: boolean }>("PUT", `/api/wifi-groups/${encodeURIComponent(ap)}/out`, { device_id, out }),
   scan: () => call<{ queued: boolean }>("POST", "/api/scan", {}),
   ports: (id: string) => call<Ports>("GET", `/api/devices/${encodeURIComponent(id)}/ports`),
-  saveFaceplate: (id: string, faceplate: { model?: string; layout?: Layout | null } | null) =>
+  gearFromNetBox: (slug: string) => call<Gear>("GET", `/api/gear/nb/${encodeURIComponent(slug)}`),
+  saveFaceplate: (id: string, faceplate: { model?: string; parts?: Record<string, string>; layout?: Layout | null } | null) =>
     call<{ faceplate: Faceplate }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { faceplate }),
   faceplateLayouts: () => call<{ builtin: LayoutTemplate[]; saved: SavedLayout[] }>("GET", "/api/faceplates/layouts"),
   faceplates: () => call<{ devices: FaceplateRow[]; catalog: { commit: string; commit_date: string; types: number } }>("GET", "/api/faceplates"),
@@ -3432,8 +3452,8 @@ export const api = {
   addCable: (a: CableEnd, b: CableEnd) => call<{ id: string }>("POST", "/api/links", { a, b }),
   removeCable: (id: string) => call<void>("DELETE", `/api/links/${encodeURIComponent(id)}`),
   suggestions: (all = false) => call<{ suggestions: SuggestionDTO[] }>("GET", `/api/suggestions${all ? "?all=1" : ""}`),
-  acceptSuggestion: (id: string, name: string) =>
-    call<{ id: string }>("POST", `/api/suggestions/${encodeURIComponent(id)}/accept`, { name }),
+  acceptSuggestion: (id: string, name: string, gear = "") =>
+    call<{ id: string }>("POST", `/api/suggestions/${encodeURIComponent(id)}/accept`, { name, gear }),
   dismissSuggestion: (id: string) => call<void>("POST", `/api/suggestions/${encodeURIComponent(id)}/dismiss`, {}),
   floors: () => call<FloorsReport>("GET", "/api/floors"),
   addFloor: (name: string, width_m: number, height_m: number) => call<{ id: number }>("POST", "/api/floors", { name, width_m, height_m }),

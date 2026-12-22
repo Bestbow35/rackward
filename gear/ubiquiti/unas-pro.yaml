@@ -1,0 +1,18 @@
+brand: Ubiquiti
+model: UNAS-Pro
+category: storage
+kind: storage
+netbox: ubiquiti-unas-pro
+rank: 26
+u: 2
+mm: [442.4, 325, 87.4]
+mount: rack19
+bays: [{id: std, name: "7× 3.5″", sets: [{side: front, size: "3.5", count: 7, rows: 2}]}]
+front:
+  checked: true
+  groups: [{type: rj45, speed: 1G}, {type: sfp+, speed: 10G, start: 2}]
+rear:
+  checked: true
+  groups: [{type: dc, label: RPS}, {type: c14, gap: 12}]
+source: https://techspecs.ui.com/unifi/integrations/unas-pro
+seen: page

@@ -1,10 +1,10 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Route =
   | { page: "root" } // #/: the page the user chose to open on (M10, decision 0044)
-  | { page: "map" }
+  | { page: "map"; device?: string } // a device to show on it
   | { page: "home"; layout?: string } // decision 0109: a layout opened by URL
   | { page: "domains" }
   | { page: "device"; id: string; port?: string }
@@ -74,7 +74,7 @@ export function parseRoute(hash: string): Route {
     }
   });
   if (parts[0] === "device" && parts[1]) return { page: "device", id: parts[1], port: parts[2] || undefined };
-  if (parts[0] === "map") return { page: "map" };
+  if (parts[0] === "map") return { page: "map", device: new URLSearchParams(query ?? "").get("device") || undefined };
   if (parts[0] === "home") return { page: "home", layout: new URLSearchParams(query ?? "").get("layout") || undefined };
   if (parts[0] === "domains") return { page: "domains" };
   if (parts[0] === "models") return { page: "models" };
@@ -123,7 +123,7 @@ export function href(r: Route): string {
     case "device":
       return `#/device/${encodeURIComponent(r.id)}${r.port ? "/" + encodeURIComponent(r.port) : ""}`;
     case "map":
-      return "#/map";
+      return r.device ? `#/map?device=${encodeURIComponent(r.device)}` : "#/map";
     case "home":
       return r.layout ? `#/home?layout=${encodeURIComponent(r.layout)}` : "#/home";
     case "domains":

@@ -5,6 +5,8 @@
 
 import type { DeviceDTO, HealthDTO, Impact, IncidentDTO, IPAMReport, ServiceDTO, TopoLink, TopoNode, Topology } from "./api";
 import type { Join } from "./layout";
+import { noDataText, statusOf } from "./status";
+import { sinceText } from "./time";
 
 /** Something the map is showing: these devices and cables stand out, the rest is faded. */
 export interface View {
@@ -47,6 +49,48 @@ export function pathToRouter(id: string, nodes: TopoNode[], joins: Join[]): { pa
   return { path: [id], near };
 }
 
+/** Where a device is plugged in on its way to the router. */
+export interface Uplink {
+  on: string; // the device at the other end
+  ports: string[]; // that device's ports, one per cable
+}
+
+/** Per device, the cables to the neighbour that leads to a router (or, without one, to the device with the most
+ * cables). A router has none. */
+export function uplinks(nodes: TopoNode[], links: TopoLink[]): Map<string, Uplink> {
+  const next = new Map<string, { to: string; port: string }[]>();
+  for (const l of links)
+    for (const [me, it] of [[l.a, l.b], [l.b, l.a]] as const) {
+      const list = next.get(me.device_id) ?? [];
+      list.push({ to: it.device_id, port: me.label || me.interface });
+      next.set(me.device_id, list);
+    }
+  const out = new Map<string, Uplink>();
+  const seen = new Set<string>();
+  const start = (ids: string[]) => {
+    ids.forEach((id) => seen.add(id));
+    for (let i = 0; i < ids.length; i++) {
+      const at = ids[i]!;
+      for (const { to, port } of next.get(at) ?? []) {
+        const u = out.get(to);
+        if (u?.on === at) u.ports.push(port);
+        else if (!seen.has(to)) (seen.add(to), ids.push(to), out.set(to, { on: at, ports: [port] }));
+      }
+    }
+  };
+  start(nodes.filter((n) => n.kind === "router").map((n) => n.id));
+  for (const n of [...nodes].sort((a, b) => (next.get(b.id)?.length ?? 0) - (next.get(a.id)?.length ?? 0))) if (!seen.has(n.id)) start([n.id]);
+  return out;
+}
+
+/** A port as it is printed beside a socket: "Port 12" → "12", "sfp-sfpplus3" → "3". */
+export function portTag(ports: string[]): string {
+  const first = ports.find(Boolean);
+  if (!first) return "";
+  const short = first.replace(/^(port|ether|eth|eno|ens|enp|em|nic|sfp-sfpplus|sfpplus|sfp|lan|ge-0\/0\/|xe-0\/0\/)\s*(?=\d)/i, "").replace(/\s*\(.*\)$/, "");
+  return `${short.length > 6 ? `${short.slice(0, 5)}…` : short}${ports.length > 1 ? `+${ports.length - 1}` : ""}`;
+}
+
 /** Where a device is on the map: itself, or the host its guest or container runs on. "" = nowhere. */
 export function onMap(nodes: TopoNode[], devices: DeviceDTO[]): (id: string | undefined) => string {
   const here = new Set(nodes.map((n) => n.id));
@@ -70,6 +114,7 @@ export interface Problem {
   title: string; // the device, or the cable
   lines: string[]; // what is wrong with it
   alerts: number; // open alerts among them
+  source?: string; // it is about every device this source reported (nodes), not about one
 }
 
 /** Everything on the map with a problem, the worst first: devices and cables that are down, health that isn't ok, and
@@ -122,6 +167,17 @@ export function problemsOf(t: Topology, incidents: IncidentDTO[], devices: Devic
       on(n.id).lines.push(...(bad.length > 0 ? bad.map((x) => (x.summary ? `${x.name}: ${x.summary}` : `${x.name}: ${x.status}`)) : [`${h.degraded + h.warning} health warnings`]));
     }
   }
+  // A source that stopped answering: one problem, however many devices it reported.
+  const silent = new Map<string, TopoNode[]>();
+  for (const n of t.nodes) if (n.no_data && !n.wifi_only && statusOf(n) === "nodata") silent.set(n.no_data.source, [...(silent.get(n.no_data.source) ?? []), n]);
+  for (const [source, ns] of silent) {
+    if (ns.length === 1) on(ns[0]!.id).lines.push(noDataText(ns[0]!));
+    else {
+      const since = ns.map((n) => n.no_data!.since).sort()[0]!;
+      const lines = [`${ns.length} devices show what it last said, at ${sinceText(since)}`];
+      out.set(`source:${source}`, { key: `source:${source}`, nodes: ns.map((n) => n.id), links: [], level: "warn", title: `${source} doesn't answer`, lines, alerts: 0, source });
+    }
+  }
   for (const l of t.links) {
     if (l.status !== "down") continue;
     const p = broken(l);
@@ -138,7 +194,10 @@ export function problemView(ps: Problem[]): View {
     const tone: Tone = p.level === "down" ? "bad" : "warn";
     for (const l of p.links) links.set(l, tone);
     if (p.links.length > 0) for (const n of p.nodes) nodes.has(n) || nodes.set(n, { tone: "on", note: "" });
-    else nodes.set(p.nodes[0]!, { tone, note: p.lines.length === 1 ? p.lines[0]! : plural(p.lines.length, "problem") });
+    else {
+      const note = p.source ? "no data" : p.lines.length === 1 ? p.lines[0]! : plural(p.lines.length, "problem");
+      for (const n of p.nodes) if ((nodes.get(n)?.tone ?? "on") === "on") nodes.set(n, { tone, note });
+    }
   }
   return { nodes, links };
 }

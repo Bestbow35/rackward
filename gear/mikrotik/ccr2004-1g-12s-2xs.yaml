@@ -1,0 +1,20 @@
+brand: MikroTik
+model: CCR2004-1G-12S+2XS
+category: network
+kind: router
+netbox: mikrotik-ccr2004-1g-12s-plus-2xs
+u: 1
+mm: [443, 224, 44]
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: sfp28, speed: 25G, count: 2, rows: 2, key: 13}
+    - {type: sfp+, speed: 10G, count: 12, start: 1, key: 1}
+    - {type: console-rj45}
+    - {type: rj45, speed: 1G, label: Boot, below: true}
+rear:
+  checked: false
+  groups: [{type: c14, count: 2}]
+source: https://mikrotik.com/product/ccr2004_1g_12s_2xs
+seen: photo

@@ -72,12 +72,15 @@ type rackItemBody struct {
 	Slot     int    `json:"slot"`
 	Side     string `json:"side"`  // front (default) or rear
 	Depth    string `json:"depth"` // full, half or "" = by kind
+	// Gear is the exact model, Parts its add-ons (decision 0119).
+	Gear  string            `json:"gear"`
+	Parts map[string]string `json:"parts"`
 }
 
 func (b rackItemBody) item() store.RackItem {
 	return store.RackItem{RackID: b.RackID, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, Model: b.Model,
 		Preset: b.Preset, Ports: b.Ports, Position: b.Position, Height: b.Height,
-		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth}
+		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth, Gear: b.Gear, Parts: b.Parts}
 }
 
 // GET /api/racks → {racks: [{id, name, units, width, items: [...]}], cables, undo: {id, what, at} | null, kinds, widths, colors, max_units}

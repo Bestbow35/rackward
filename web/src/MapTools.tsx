@@ -6,9 +6,12 @@ import { formatSpeed, type LinkEdgeData } from "./edges";
 import { Icon } from "./Icons";
 import { Tip } from "./LinkEdgeView";
 import { RemoveCableButton } from "./ManualTools";
+import { sourceHelp } from "./linkText";
 import { Menu } from "./Menu";
 import { href } from "./route";
 import { timeAgo } from "./time";
+import { KindIcon } from "./DeviceNodeView";
+import { noDataText, statusOf } from "./status";
 
 /** One thing the View menu switches; the menu stays open, so several can be. */
 export interface Switch {
@@ -106,13 +109,6 @@ export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
   );
 }
 
-const foundText: Record<string, string> = {
-  lldp: "Found by LLDP: the devices announce themselves to each other",
-  lacp: "Worked out from a LACP bond",
-  fdb: "Worked out from a switch's MAC address table",
-  manual: "Added by hand",
-};
-
 /** "untagged 30 · tagged 1, 20" for one end of a cable, "" when its device doesn't report VLANs. */
 function vlansAt(r: IPAMReport | null, device: string, iface: string, bond?: string): string {
   const ports = r?.switches.find((s) => s.id === device)?.ports;
@@ -144,7 +140,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
       live = false;
     };
   }, [from.id, to.id]);
-  const state = data.down ? "Down" : [formatSpeed(data.speedMbps) || "Speed not reported", data.partial ? "some of its cables are down" : ""].filter(Boolean).join(", ");
+  const state = data.down ? "Down" : [formatSpeed(data.speedMbps) || "Speed not reported", data.partial ? `${data.downs} of its ${data.links.length} cables are down` : "", noDataText({ no_data: data.noData })].filter(Boolean).join(", ");
   const evidence = [...new Set(data.links.flatMap((l) => l.evidence ?? []))];
   const first = data.links[0]!;
   const vlans = [
@@ -168,7 +164,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
             {name(to)}
           </button>
           {data.links.map((l) => (
-            <div key={l.id} className="lt-row">
+            <div key={l.id} className={`lt-row ${l.status === "down" ? "down" : ""}`}>
               <span className="lt-port">{l.a.label || l.a.interface || "—"}</span>
               <span className="lt-join" />
               <span className="lt-port">{l.b.label || l.b.interface || "—"}</span>
@@ -192,7 +188,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
           <div>
             <dt>Known</dt>
             <dd>
-              {foundText[data.source] ?? data.source}. First seen {timeAgo(since)}.
+              {sourceHelp[data.source] ?? data.source}. First seen {timeAgo(since)}.
               {evidence.length > 0 && data.source !== "manual" && (
                 <details>
                   <summary>What says so</summary>
@@ -218,5 +214,50 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
         )}
       </div>
     </Tip>
+  );
+}
+
+/** What is in a card of folded clients, in the side panel's place: each one's port, and its own panel on a click. */
+export function FoldPanel({ on, rows, onOpen, onAll, onClose }: {
+  on: string; // the device they are plugged into
+  rows: { n: TopoNode; port: string }[];
+  onOpen: (id: string) => void;
+  onAll: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, select, textarea, .modal") && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <aside className="panel" aria-label={`Clients on ${on}`}>
+      <button className="close" onClick={onClose} aria-label="Close" title="Close (Esc)">
+        <Icon name="close" size={18} />
+      </button>
+      <header className="sp-head">
+        <span className="sp-icon node-client">
+          <KindIcon kind="client" />
+        </span>
+        <div className="sp-title">
+          <h2>{rows.length} clients</h2>
+          <div className="sp-sub">plugged into {on}</div>
+        </div>
+      </header>
+      <ul className="fold-list">
+        {rows.map(({ n, port }) => (
+          <li key={n.id}>
+            <button onClick={() => onOpen(n.id)}>
+              <span className="mono">{port || "—"}</span>
+              <span className="name">{n.name || n.mgmt_ip}</span>
+              <span className={`dot dot-${statusOf(n)}`} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button onClick={onAll}>
+        Show every client on the map
+      </button>
+    </aside>
   );
 }

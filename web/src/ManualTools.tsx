@@ -1,7 +1,10 @@
 // Devices and cables added by hand, and suggested unmanaged switches (M8,
 // decision 0017). Discovery never changes or removes what is added here.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, manualKinds, type DeviceDetail, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
+import { gearName, isNetwork, sockets, type Gear } from "./gear";
+import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 
 const kindLabel: Record<string, string> = {
@@ -34,6 +37,36 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
+/** Asks before something that can't be taken back. action is the button's word. */
+export function Confirm({ title, text, action, onYes, onClose }: { title: string; text: string; action: string; onYes: () => Promise<unknown>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  // On the page itself: a cable's card would cut it off.
+  return createPortal(
+    <Modal title={title} onClose={onClose}>
+      <p>{text}</p>
+      {err && <p className="error">{err}</p>}
+      <div className="svc-actions">
+        <button
+          className="danger"
+          disabled={busy}
+          autoFocus
+          onClick={() => {
+            setBusy(true);
+            onYes()
+              .then(onClose)
+              .catch((e: Error) => (setErr(e.message), setBusy(false)));
+          }}
+        >
+          {busy ? "Working…" : action}
+        </button>
+        <button onClick={onClose}>Cancel</button>
+      </div>
+    </Modal>,
+    document.body,
+  );
+}
+
 /** Ports of a device to pick from ("" = port unknown). */
 function usePorts(deviceID: string) {
   const [ports, setPorts] = useState<{ name: string; label: string }[]>([]);
@@ -60,13 +93,13 @@ function usePorts(deviceID: string) {
   return ports;
 }
 
-function DevicePick({ id, nodes, value, onChange, exclude }: { id: string; nodes: TopoNode[]; value: string; onChange: (v: string) => void; exclude?: string }) {
+function DevicePick({ id, nodes, value, onChange, exclude, optional }: { id: string; nodes: TopoNode[]; value: string; onChange: (v: string) => void; exclude?: string; optional?: boolean }) {
   const list = useMemo(
     () => [...nodes].filter((n) => n.id !== exclude).sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id, undefined, { numeric: true })),
     [nodes, exclude],
   );
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} required>
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={!optional}>
       <option value="">Choose a device…</option>
       {list.map((n) => (
         <option key={n.id} value={n.id}>
@@ -111,6 +144,16 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
   const [to, setTo] = useState("");
   const [toPort, setToPort] = useState("");
   const [myPort, setMyPort] = useState("Port1");
+  const [picking, setPicking] = useState(false);
+  const [exact, setExact] = useState(""); // the name of the model that was picked
+  const pick = (g: Gear) => {
+    const ports = sockets(g.faces).filter((s) => isNetwork(s) && !(s.shared && s.type !== "rj45")).length;
+    setD({ ...d, gear: g.id, kind: deviceKindOf(g), vendor: g.brand === "Generic" ? "" : g.brand, model: g.model, ports, name: d.name || g.name || g.model });
+    setExact(gearName(g));
+    setMyPort("Port1");
+    setPicking(false);
+  };
+  const noModel = () => (setD({ ...d, gear: undefined }), setExact(""));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const saver = useSavedValue(
@@ -166,7 +209,35 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
           onDiscard={() => (draft.clear(), setD({ name: "", kind: "unmanaged", vendor: "", model: "", mgmt_ip: "", ports: 8 }), setTo(""), setToPort(""), setMyPort("Port1"))}
         />
       )}
-      <form className="ms-grid" onSubmit={save}>
+      {picking && <PickStep only={isDevice} initial={d.model} onPick={pick} onBack={() => setPicking(false)} />}
+      <form className="ms-grid" onSubmit={save} style={picking ? { display: "none" } : undefined}>
+        {!edit && (
+          <div className="ms-wide gear-model">
+            {d.gear ? (
+              <p>
+                <strong>{exact || d.gear}</strong> <span className="muted">{d.ports === 1 ? "1 port, in its place" : `${d.ports} ports, in their places`}</span>
+              </p>
+            ) : (
+              <p className="muted small">With its exact model, every port is drawn where it is. No model? Fill in the number of ports.</p>
+            )}
+            <span className="row">
+              <button type="button" onClick={() => setPicking(true)}>
+                {d.gear ? "Change model" : "Choose the exact model"}
+              </button>
+              {d.gear ? (
+                <button type="button" onClick={noModel}>
+                  Without a model
+                </button>
+              ) : (
+                [5, 8, 16, 24].map((n) => (
+                  <button type="button" key={n} aria-pressed={d.kind === "unmanaged" && d.ports === n} onClick={() => setD({ ...d, kind: "unmanaged", ports: n })}>
+                    {n}-port switch
+                  </button>
+                ))
+              )}
+            </span>
+          </div>
+        )}
         <label className="ms-wide" htmlFor="md-name">
           Name *
           <input id="md-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} required maxLength={100} autoFocus />
@@ -183,7 +254,7 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
         </label>
         <label htmlFor="md-ports">
           Ports
-          <input id="md-ports" type="number" min={0} max={96} value={d.ports} onChange={(e) => setD({ ...d, ports: Math.max(0, Math.min(96, Number(e.target.value) || 0)) })} />
+          <input id="md-ports" type="number" min={0} max={96} value={d.ports} disabled={!!d.gear} onChange={(e) => setD({ ...d, ports: Math.max(0, Math.min(96, Number(e.target.value) || 0)) })} />
           <span className="muted small">0 = not known. Named Port1…PortN.</span>
         </label>
         <label htmlFor="md-vendor">
@@ -203,7 +274,7 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
             <h4 className="ms-wide">Cable it to (optional)</h4>
             <label htmlFor="md-to">
               Device
-              <DevicePick id="md-to" nodes={nodes} value={to} onChange={(v) => (setTo(v), setToPort(""))} />
+              <DevicePick optional id="md-to" nodes={nodes} value={to} onChange={(v) => (setTo(v), setToPort(""))} />
             </label>
             <label htmlFor="md-to-port">
               Its port
@@ -327,6 +398,8 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
     }
   };
   const [names, setNames] = useState<Record<string, string>>({});
+  const [models, setModels] = useState<Record<string, Gear>>({});
+  const [picking, setPicking] = useState("");
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -346,7 +419,7 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
     setErr("");
     try {
       if (accept) {
-        const { id } = await api.acceptSuggestion(s.id, names[s.id] ?? "");
+        const { id } = await api.acceptSuggestion(s.id, names[s.id] ?? "", models[s.id]?.id);
         onSelect(id);
       } else {
         await api.dismissSuggestion(s.id);
@@ -386,6 +459,9 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
                     onChange={(e) => setNames({ ...names, [s.id]: e.target.value })}
                     maxLength={100}
                   />
+                  <button disabled={busy !== ""} onClick={() => setPicking(s.id)} title="Its exact model, if you know it">
+                    {models[s.id] ? gearName(models[s.id]!) : "Which model?"}
+                  </button>
                   <button className="primary" disabled={busy !== ""} onClick={() => void act(s, true)}>
                     Accept
                   </button>
@@ -397,6 +473,11 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
             );
           })}
           {err && <li className="error">{err}</li>}
+          {picking && (
+            <Modal title="Which switch is it?" onClose={() => setPicking("")}>
+              <PickStep only={(g) => g.kind === "switch"} onPick={(g) => (setModels({ ...models, [picking]: g }), setPicking(""))} onBack={() => setPicking("")} />
+            </Modal>
+          )}
         </ul>
       )}
     </section>
@@ -407,17 +488,8 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
 export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; nodes: TopoNode[]; onChanged: () => void; onRemoved: () => void }) {
   const [editing, setEditing] = useState(false);
   const [cable, setCable] = useState(false);
-  const [err, setErr] = useState("");
+  const [removing, setRemoving] = useState(false);
   const manual = d.source === "manual";
-  const remove = async () => {
-    if (!window.confirm(`Remove ${d.name}? Its cables added by hand go with it.`)) return;
-    try {
-      await api.removeDevice(d.id);
-      onRemoved();
-    } catch (x) {
-      setErr((x as Error).message);
-    }
-  };
   return (
     <>
       <div className="row">
@@ -425,12 +497,20 @@ export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: Dev
         {manual && <button onClick={() => setEditing(true)}>Edit</button>}
         <button onClick={() => setCable(true)}>Add cable…</button>
         {manual && (
-          <button className="danger" onClick={() => void remove()}>
+          <button className="danger" onClick={() => setRemoving(true)}>
             Remove
           </button>
         )}
       </div>
-      {err && <p className="error">{err}</p>}
+      {removing && (
+        <Confirm
+          title={`Remove ${d.name}?`}
+          text="Its cables added by hand go with it."
+          action="Remove"
+          onYes={() => api.removeDevice(d.id).then(onRemoved)}
+          onClose={() => setRemoving(false)}
+        />
+      )}
       {editing && <DeviceForm nodes={nodes} edit={d} onClose={() => setEditing(false)} onDone={() => (setEditing(false), onChanged())} onStored={onChanged} />}
       {cable && <CableForm nodes={nodes} from={d.id} onClose={() => setCable(false)} onDone={() => (setCable(false), onChanged())} />}
     </>
@@ -439,23 +519,15 @@ export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: Dev
 
 /** Remove a cable added by hand. */
 export function RemoveCableButton({ id, onDone }: { id: string; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   return (
-    <button
-      className="small"
-      disabled={busy}
-      title="Remove this cable (added by hand)"
-      onClick={() => {
-        if (!window.confirm("Remove this cable?")) return;
-        setBusy(true);
-        api
-          .removeCable(id)
-          .then(onDone)
-          .catch((e: Error) => window.alert(e.message))
-          .finally(() => setBusy(false));
-      }}
-    >
-      Remove
-    </button>
+    <>
+      <button className="small" title="Remove this cable (added by hand)" onClick={() => setAsking(true)}>
+        Remove
+      </button>
+      {asking && (
+        <Confirm title="Remove this cable?" text="It was added by hand: discovery won't bring it back." action="Remove" onYes={() => api.removeCable(id).then(onDone)} onClose={() => setAsking(false)} />
+      )}
+    </>
   );
 }

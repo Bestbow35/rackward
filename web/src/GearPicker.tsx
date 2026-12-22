@@ -1,0 +1,219 @@
+// Finding a device in the gear library (decision 0117): one search used by the
+// racks, the map, a device's page and the suggestions. Exact models first, the
+// most common on top; then what the page adds; then the NetBox library, whose
+// port places aren't known.
+import { useEffect, useState, type DragEvent, type ReactNode, type TouchEvent } from "react";
+import { api, type CatalogEntry, type DeviceKind, type RackItemKind } from "./api";
+import { allChecked, gearCategories, gearName, gearPreset, gearUnits, isNetwork, keepGear, searchGear, sockets, useGear, type Gear, type GearCategory, type GearPreset } from "./gear";
+import { kindNames } from "./hardware";
+import { Icon } from "./Icons";
+import { RackFace } from "./RackFace";
+
+export interface GearPickerProps {
+  onPick: (g: Gear) => void;
+  /** Only these kinds of gear: the map leaves out shelves and panels. */
+  only?: (g: Gear) => boolean;
+  /** The rack it is for, 10 or 19 inches. */
+  rack?: 10 | 19;
+  /** Makes rows draggable (racks). */
+  drag?: { start: (e: DragEvent, g: Gear) => void; touch: (e: TouchEvent, g: Gear) => void; end: () => void; enabled: boolean };
+  /** What the page offers under the exact models, for this query; exact = how many of those it found. */
+  more?: (q: string, category: GearCategory | "", exact: number) => ReactNode;
+  /** Text already known: the model a device reports. */
+  initial?: string;
+  autoFocus?: boolean;
+}
+
+const PAGE = 40;
+
+export function GearPicker({ onPick, only, rack, drag, more, initial = "", autoFocus }: GearPickerProps) {
+  const { lib, ready, error } = useGear();
+  const [q, setQ] = useState(initial);
+  const [category, setCategory] = useState<GearCategory | "">("");
+  const [brand, setBrand] = useState("");
+  const [minPorts, setMinPorts] = useState(0);
+  const [checked, setChecked] = useState(false);
+  const [filters, setFilters] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+  const all = only ? lib.gear.filter(only) : lib.gear;
+  const list = searchGear(all, q, { category, brand, minPorts, rack, checked });
+  const brands = [...new Set(all.map((g) => g.brand))].sort((a, b) => a.localeCompare(b));
+  const active = Number(!!brand) + Number(!!minPorts) + Number(checked);
+  useEffect(() => setShown(PAGE), [q, category, brand, minPorts, checked]);
+  return (
+    <div className="gear-picker">
+      <div className="rk-search">
+        <Icon name="search" size={15} />
+        <input type="search" placeholder="Search: UDM Pro, R730, RB5009…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search gear" autoFocus={autoFocus} />
+      </div>
+      <div className="chips">
+        <button type="button" aria-pressed={category === ""} onClick={() => setCategory("")}>
+          All
+        </button>
+        {gearCategories
+          .filter((c) => !only || all.some((g) => g.category === c.id))
+          .map((c) => (
+            <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(category === c.id ? "" : c.id)}>
+              {c.label}
+            </button>
+          ))}
+        <button type="button" aria-expanded={filters} onClick={() => setFilters(!filters)}>
+          Filters{active ? ` (${active})` : ""}
+        </button>
+      </div>
+      {filters && (
+        <div className="gear-filters">
+          <label>
+            Brand
+            <select value={brand} onChange={(e) => setBrand(e.target.value)}>
+              <option value="">Any</option>
+              {brands.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Network ports
+            <select value={minPorts} onChange={(e) => setMinPorts(Number(e.target.value))}>
+              <option value={0}>Any</option>
+              {[2, 5, 8, 16, 24, 48].map((n) => (
+                <option key={n} value={n}>
+                  {n} or more
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> Checked layouts only
+          </label>
+        </div>
+      )}
+      {error && !ready && <p className="error small">Couldn't load the exact models: {error}</p>}
+      <ul className="rk-list lib">
+        {list.slice(0, shown).map((g) => (
+          <li
+            key={g.id}
+            className="rk-dev"
+            draggable={drag?.enabled}
+            onDragStart={drag && ((e) => drag.start(e, g))}
+            onDragEnd={drag?.end}
+            onTouchStart={drag && ((e) => drag.touch(e, g))}
+            onClick={() => onPick(g)}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(g))}
+            tabIndex={0}
+            role="button"
+          >
+            <GearThumb g={g} />
+            <span className="rk-dev-text">
+              <span className="rk-dev-name">{gearName(g)}</span>
+              <span className="rk-dev-sub">
+                {gearLine(g)}
+                {!allChecked(g) && <em title="The number and type of its ports are right. Where they sit wasn't checked on every side."> · layout not checked</em>}
+              </span>
+            </span>
+            <span className="u">{g.mount.startsWith("rack") ? `${gearUnits(g)}U` : ""}</span>
+          </li>
+        ))}
+      </ul>
+      {list.length > shown && (
+        <button type="button" onClick={() => setShown(shown + PAGE)}>
+          Show more ({list.length - shown})
+        </button>
+      )}
+      {more?.(q, category, list.length)}
+      {!category && <FromNetBox q={q} known={new Set(all.flatMap((g) => (g.netbox ? [g.netbox] : [])))} onPick={onPick} />}
+      {ready && list.length === 0 && !more && <p className="muted small">No exact model matches.</p>}
+    </div>
+  );
+}
+
+/** The picker as a step of a form: the form hides while it's open, so there is never a window over a window. */
+export function PickStep({ onBack, ...p }: GearPickerProps & { onBack: () => void }) {
+  return (
+    <div className="pick-step">
+      <GearPicker {...p} autoFocus />
+      <button type="button" onClick={onBack}>
+        Back
+      </button>
+    </div>
+  );
+}
+
+/** What can be a device on the map: not a shelf, a panel or a cable tray. */
+export const isDevice = (g: Gear) => !["shelf", "patch", "cable", "blank", "fan"].includes(g.kind);
+
+/** The device kind to start with; the user can change it. A switch nothing reads is an unmanaged one. */
+export function deviceKindOf(g: Gear): DeviceKind {
+  if (g.category === "wifi") return "ap";
+  const kinds: Partial<Record<RackItemKind, DeviceKind>> = { switch: "unmanaged", router: "router", server: "server", storage: "nas", computer: "server" };
+  return kinds[g.kind] ?? "other";
+}
+
+/** "UDM-Pro · Router · 11 ports". */
+export function gearLine(g: Gear): string {
+  const n = sockets(g.faces).filter(isNetwork).length;
+  return [g.name ? g.model : "", g.category === "wifi" ? "Access point" : kindNames[g.kind], n ? `${n} port${n === 1 ? "" : "s"}` : "", g.mount === "rack10" ? "10″" : "", g.own ? "yours" : ""].filter(Boolean).join(" · ");
+}
+
+export function GearThumb({ g, w = 92 }: { g: Gear; w?: number }) {
+  const { lib } = useGear();
+  const units = Math.min(gearUnits(g), 2);
+  const preset = gearPreset(g, undefined, lib);
+  const back = !g.faces.front && g.faces.rear; // all its ports are on the back: show that
+  return (
+    <span className="lib-thumb gear" style={{ width: w }} aria-hidden="true">
+      <span className="rk-item" style={{ height: units * 16 }}>
+        <RackFace
+          item={{ id: 0, rack_id: 0, kind: g.kind, position: 1, height: units, ports: preset.ports, label: "" }}
+          preset={back ? { ...preset, faces: { front: back } } as GearPreset : preset}
+          narrow={false}
+          widthPx={w}
+          heightPx={units * 16}
+          thumb
+        />
+      </span>
+    </span>
+  );
+}
+
+/** The rest of the world: types of the NetBox library the app carries. */
+function FromNetBox({ q, known, onPick }: { q: string; known: Set<string>; onPick: (g: Gear) => void }) {
+  const [found, setFound] = useState<CatalogEntry[]>([]);
+  const [err, setErr] = useState("");
+  const text = q.trim();
+  useEffect(() => {
+    setErr("");
+    if (text.length < 3) return setFound([]);
+    let off = false;
+    const t = window.setTimeout(() => {
+      api.catalogSearch(text).then(
+        (r) => !off && setFound(r.types ?? []),
+        (e: unknown) => !off && setErr(e instanceof Error ? e.message : String(e)),
+      );
+    }, 300);
+    return () => {
+      off = true;
+      window.clearTimeout(t);
+    };
+  }, [text]);
+  const rest = found.filter((t) => !known.has(t.slug)).slice(0, 12);
+  if (!rest.length && !err) return null;
+  return (
+    <>
+      <h4 className="gear-more">More models, places of the ports not checked</h4>
+      {err && <p className="error small">{err}</p>}
+      <ul className="rk-list lib">
+        {rest.map((t) => (
+          <li key={t.slug} className="rk-dev">
+            <button type="button" className="link" onClick={() => api.gearFromNetBox(t.slug).then((g) => (keepGear(g), onPick(g)), (e: unknown) => setErr(e instanceof Error ? e.message : String(e)))}>
+              {t.manufacturer} {t.model}
+            </button>
+            <span className="rk-dev-sub">
+              {t.ports} ports{t.u_height ? ` · ${t.u_height}U` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

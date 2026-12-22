@@ -152,3 +152,30 @@ func TestSaveCycleIsAtomic(t *testing.T) {
 		t.Fatalf("save: %v", err)
 	}
 }
+
+// Two failed runs in a row: the source doesn't answer, since the first of them (decision 0115).
+func TestLastRunsSilentFrom(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	t0 := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: t0, GoneAfter: 2})
+	for i, c := range []struct{ ok, silent bool }{{true, false}, {false, false}, {false, true}, {false, true}, {true, false}, {false, false}} {
+		at := t0.Add(time.Duration(i) * time.Minute)
+		runs := []Run{{Collector: "nas", Started: at, Finished: at, OK: true}, {Collector: "sw", Started: at, Finished: at, OK: c.ok}}
+		if _, err := s.SaveCycle(ctx, next, evs, runs); err != nil {
+			t.Fatal(err)
+		}
+		evs = nil
+		got, err := s.LastRuns(ctx)
+		if err != nil || len(got) != 2 || got[0].Collector != "nas" || !got[0].SilentFrom.IsZero() || !got[1].Started.Equal(at) {
+			t.Fatalf("run %d: %+v %v", i, got, err)
+		}
+		want := time.Time{}
+		if c.silent {
+			want = at.Add(-time.Minute)
+		}
+		if !got[1].SilentFrom.Equal(want) {
+			t.Errorf("run %d: silent from %v, want %v", i, got[1].SilentFrom, want)
+		}
+	}
+}

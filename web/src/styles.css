@@ -1164,7 +1164,8 @@ li > .dot:first-child {
   background: var(--down);
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--down) 20%, transparent);
 }
-.dot-warn {
+.dot-warn,
+.dot-nodata {
   background: var(--warn);
 }
 .dot-gone {
@@ -1368,6 +1369,9 @@ a.linklike:hover {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+.stat-warn {
+  color: var(--warn);
+}
 .stat-bad,
 .stat-bad strong {
   color: var(--down);
@@ -1492,6 +1496,9 @@ a.linklike:hover {
 }
 .react-flow__minimap-node.mm-down {
   fill: var(--down);
+}
+.react-flow__minimap-node.mm-nodata {
+  fill: var(--warn);
 }
 .react-flow__minimap-node.mm-gone {
   fill: var(--line);
@@ -1791,6 +1798,58 @@ a.linklike:hover {
 .node-dot.dot-down {
   background: var(--down);
 }
+.node-dot.dot-nodata {
+  background: var(--warn);
+}
+
+/* the port of the device it is plugged into, as printed beside a socket (decision 0116) */
+.node-port {
+  flex: none;
+  min-width: 18px;
+  padding: 2px 5px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 5px;
+  font: 700 10.5px/1.2 var(--mono);
+  text-align: center;
+  color: var(--ink);
+  background: var(--chip);
+}
+.far .node-port {
+  font-size: 17px;
+  padding: 1px 4px;
+}
+.node-far .node-port {
+  display: inline-block;
+  margin-right: 4px;
+}
+.hide-ports .node-port {
+  display: none;
+}
+.node.compact.fold {
+  border-radius: 11px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 -1px var(--node-bg), 0 3px 0 0 var(--node-border), 0 6px 0 -2px var(--node-bg), 0 6px 0 -1px var(--node-border);
+}
+.fold-list {
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+}
+.fold-list button {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  text-align: left;
+}
+.fold-list button:hover {
+  background: var(--hover);
+}
 
 /* Zoomed out (.far, below FAR in Topology.tsx): a large name, the state and one fact; the rest is for closer up. The
    cards keep their size, so nothing moves (decision 0112). */
@@ -1989,6 +2048,12 @@ a.linklike:hover {
   align-items: center;
   gap: 4px 9px;
 }
+.link.link-nodata:not(.link-hl) {
+  opacity: 0.45;
+}
+.lt-row.down .lt-port {
+  color: var(--down);
+}
 .lt-row {
   display: contents;
 }
@@ -2164,6 +2229,14 @@ a.linklike:hover {
 .map-hint {
   margin-top: 2px;
 }
+.sp-nodata {
+  margin: 8px 0 0;
+  color: var(--warn);
+}
+.st-nodata .node-far,
+.st-nodata .node-sub {
+  color: var(--warn);
+}
 .sp-note {
   margin: -8px 0 12px;
 }
@@ -2262,7 +2335,7 @@ a.linklike:hover {
   font: 600 10px/1.2 var(--mono);
   padding: 2px 6px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  background: var(--panel); /* its own cable doesn't show through the text */
   border: 1px solid var(--line);
   color: var(--muted);
   white-space: nowrap;
@@ -2884,6 +2957,10 @@ button.stat-btn.warn {
   color: var(--down);
   background: color-mix(in srgb, var(--down) 13%, var(--panel));
 }
+.pill.s-nodata {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 13%, var(--panel));
+}
 .pill.s-gone,
 .pill.s-unknown {
   color: var(--muted);
@@ -3023,6 +3100,26 @@ button.stat-btn.warn {
   padding: 2px 8px;
   font-size: 12px;
 }
+/* On a phone the name comes first: what doesn't fit beside it goes on a second line. */
+@media (max-width: 700px) {
+  .sp-link {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sp-port {
+    min-width: 54px;
+  }
+  .sp-wire {
+    flex: none;
+    width: 18px;
+  }
+  .sp-remote {
+    flex: 1 1 110px;
+  }
+  .sp-meta {
+    margin-left: auto;
+  }
+}
 .sp-guests {
   list-style: none;
   margin: 0;
@@ -3096,6 +3193,7 @@ button.stat-btn.warn {
 /* the side panel's live front panel (PortPanel) */
 .pp-chassis {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
@@ -3117,6 +3215,21 @@ button.stat-btn.warn {
     border-color: #3a4352;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 2px 8px rgb(0 0 0 / 35%);
   }
+}
+/* A panel with more than one line of blocks keeps them (decision 0083). */
+.pp-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The real front's color, as on the device page (.fp-chassis.fin). */
+.pp .pp-chassis.fin {
+  color: var(--fp-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fp-chassis) 100%, white 12%), var(--fp-chassis));
+  border-color: var(--fp-chassis-edge);
+}
+.pp .pp-chassis.fin :is(.pp-port small, .pp-label) {
+  color: var(--fp-ink); /* the front's, whatever the theme */
 }
 .pp-block {
   display: flex;
@@ -3316,31 +3429,33 @@ button.stat-btn.warn {
 }
 /* The real front's finish and shape (decision 0083). Colours are the
    hardware's, so they don't change with the theme. */
-.fp-chassis.fin {
+:is(.fp-chassis, .pp-chassis).fin {
   --fp-ink: #1d232b;
   --fp-ink-sub: rgb(29 35 43 / 65%);
   --fp-socket: #283039;
+}
+.fp-chassis.fin {
   position: relative;
   justify-content: center;
   color: var(--fp-ink);
 }
-.fp-chassis.fin.dark {
+:is(.fp-chassis, .pp-chassis).fin.dark {
   --fp-ink: #e8edf3;
   --fp-ink-sub: rgb(232 237 243 / 65%);
   --fp-socket: #07090c;
 }
-.fp-chassis.fin-black { --fp-chassis: #1d1e21; --fp-chassis-edge: #4a4e56; }
-.fp-chassis.fin-graphite { --fp-chassis: #3f434a; --fp-chassis-edge: #646a73; }
-.fp-chassis.fin-steel { --fp-chassis: #47586a; --fp-chassis-edge: #6d8094; }
-.fp-chassis.fin-blue { --fp-chassis: #23466b; --fp-chassis-edge: #4a6f97; }
-.fp-chassis.fin-teal { --fp-chassis: #0f6f93; --fp-chassis-edge: #3b9bbf; }
-.fp-chassis.fin-green { --fp-chassis: #2c5648; --fp-chassis-edge: #4f7f6e; }
-.fp-chassis.fin-red { --fp-chassis: #8f342b; --fp-chassis-edge: #b85b51; }
-.fp-chassis.fin-purple { --fp-chassis: #564278; --fp-chassis-edge: #7d68a3; }
-.fp-chassis.fin-beige { --fp-chassis: #d9d2bf; --fp-chassis-edge: #b7ae96; }
-.fp-chassis.fin-grey { --fp-chassis: #a9afb7; --fp-chassis-edge: #868d97; }
-.fp-chassis.fin-silver { --fp-chassis: #cdd2d8; --fp-chassis-edge: #a7afb9; }
-.fp-chassis.fin-white { --fp-chassis: #eceef1; --fp-chassis-edge: #c3c9d1; }
+:is(.fp-chassis, .pp-chassis).fin-black { --fp-chassis: #1d1e21; --fp-chassis-edge: #4a4e56; }
+:is(.fp-chassis, .pp-chassis).fin-graphite { --fp-chassis: #3f434a; --fp-chassis-edge: #646a73; }
+:is(.fp-chassis, .pp-chassis).fin-steel { --fp-chassis: #47586a; --fp-chassis-edge: #6d8094; }
+:is(.fp-chassis, .pp-chassis).fin-blue { --fp-chassis: #23466b; --fp-chassis-edge: #4a6f97; }
+:is(.fp-chassis, .pp-chassis).fin-teal { --fp-chassis: #0f6f93; --fp-chassis-edge: #3b9bbf; }
+:is(.fp-chassis, .pp-chassis).fin-green { --fp-chassis: #2c5648; --fp-chassis-edge: #4f7f6e; }
+:is(.fp-chassis, .pp-chassis).fin-red { --fp-chassis: #8f342b; --fp-chassis-edge: #b85b51; }
+:is(.fp-chassis, .pp-chassis).fin-purple { --fp-chassis: #564278; --fp-chassis-edge: #7d68a3; }
+:is(.fp-chassis, .pp-chassis).fin-beige { --fp-chassis: #d9d2bf; --fp-chassis-edge: #b7ae96; }
+:is(.fp-chassis, .pp-chassis).fin-grey { --fp-chassis: #a9afb7; --fp-chassis-edge: #868d97; }
+:is(.fp-chassis, .pp-chassis).fin-silver { --fp-chassis: #cdd2d8; --fp-chassis-edge: #a7afb9; }
+:is(.fp-chassis, .pp-chassis).fin-white { --fp-chassis: #eceef1; --fp-chassis-edge: #c3c9d1; }
 .fp-chassis.fin .fp-num {
   color: var(--fp-ink);
 }
@@ -7148,6 +7263,7 @@ h3 .health-sum {
   position: sticky;
   top: 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long line in the library doesn't widen it */
   gap: 14px;
   max-height: calc(100vh - 32px);
   overflow-y: auto;
@@ -8409,10 +8525,31 @@ button.map-btn {
   .map-top {
     container-type: inline-size;
   }
-  @container (max-width: 88em) {
-    .stat-more {
-      display: none !important;
-    }
+  /* The counts give way first: those that don't fit on their line aren't shown, the last ones first. */
+  .map-top .map-title {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+  }
+  .map-top .stats {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    height: 30px;
+    overflow: hidden;
+  }
+  .map-top .stats > * {
+    height: 30px;
+  }
+  /* What is down or needs a look is the last to go. */
+  .map-top .stats > .stat-btn {
+    order: -1;
+  }
+  .map-top .map-search {
+    flex: 1 1 200px;
+    min-width: 170px;
+  }
+  .map-top .map-actions {
+    flex: none;
   }
   @container (max-width: 77em) {
     .map-actions .mb-label,
@@ -15516,4 +15653,158 @@ p.link-source { margin: 0 0 0.6rem; }
 .hs-list {
   margin: 0 0 8px;
   padding-left: 18px;
+}
+
+/* --- gear library (decision 0117): exact fronts and backs --- */
+.gf {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+.gf-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(var(--ptw) * 0.5);
+}
+.gf-block {
+  display: grid;
+  gap: 1px;
+  align-items: end;
+  justify-items: center;
+}
+.gf-block.slot {
+  padding: 1px 2px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 2px;
+}
+.gf-block.slot.empty {
+  align-self: stretch;
+  width: calc(var(--ptw) * 2.4);
+  min-height: calc(var(--pt) * 0.8);
+  background: radial-gradient(circle, rgb(0 0 0 / 60%) 0 1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+.gf-hole {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.gf-hole.below {
+  flex-direction: column-reverse;
+}
+.gf-hole small {
+  max-width: calc(var(--ptw) * 1.5);
+  overflow-x: clip;
+  font: 700 var(--pnf, 6px) / 1 var(--font);
+  color: var(--hw-ink);
+  opacity: 0.78;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+}
+.gf.bare .gf-hole small {
+  display: none;
+}
+.gf .pt > s {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pt.usb,
+.pt.wide,
+.pt.tiny-c,
+.pt.slit {
+  background: #0a0c0f;
+  box-shadow: inset 0 0 0 1px #9aa3ad;
+}
+.pt.usb {
+  height: calc(var(--pt) * 0.55);
+}
+.pt.usb::before {
+  content: "";
+  position: absolute;
+  inset: 30% 12% 22%;
+  background: #2f6fb5;
+}
+.pt.tiny-c {
+  height: calc(var(--pt) * 0.4);
+  border-radius: 99px;
+}
+.pt.slit {
+  height: 2px;
+}
+.pt.wide {
+  height: calc(var(--pt) * 0.6);
+  border-radius: 2px;
+}
+.pt.dc {
+  width: calc(var(--ptw) * 0.8) !important;
+  height: calc(var(--ptw) * 0.8);
+  border-radius: 50%;
+  background: radial-gradient(circle, #c2c9d1 0 18%, #0a0c0f 20%);
+  box-shadow: inset 0 0 0 1px #59616c;
+}
+.pt.inlet,
+.pt.outlet {
+  border-radius: 2px;
+  background:
+    linear-gradient(#59616c, #59616c) 30% 45% / 12% 34% no-repeat,
+    linear-gradient(#59616c, #59616c) 70% 45% / 12% 34% no-repeat,
+    #0b0d10;
+  box-shadow: inset 0 0 0 1px #3b424b;
+}
+.gf-none {
+  font-size: 10px;
+  color: var(--hw-ink);
+  opacity: 0.55;
+}
+.rk-list.lib .rk-dev-sub {
+  white-space: normal; /* "layout not checked" is never cut off */
+}
+.gear-more {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gear-filters {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.gear-model p {
+  margin: 0 0 8px;
+}
+.gear-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.gear-parts label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.gear-parts select {
+  width: 100%;
+  min-width: 0;
+}
+.gear-back {
+  max-width: 680px;
+  margin: 12px 0;
+}
+.gear-back .hw {
+  position: relative;
+  display: flex;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.pick-step > button {
+  margin-top: 12px;
 }

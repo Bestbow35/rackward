@@ -74,6 +74,9 @@ type Run struct {
 	OK        bool
 	Error     string
 	Counts    map[string]int
+	// SilentFrom is set when this run and the one before it both failed: when that earlier one started. What was last
+	// seen before then, nothing has read since (decision 0115). Only LastRuns fills it.
+	SilentFrom time.Time
 }
 
 // --- load ---
@@ -854,19 +857,31 @@ func (s *Store) Events(ctx context.Context, q EventQuery) ([]model.Event, error)
 	return out, err
 }
 
-// LastRuns returns the most recent collector_run per collector.
+// LastRuns returns the most recent collector_run per collector. The table keeps every run, so each collector's last one
+// is looked up in the index instead of grouping them all.
 func (s *Store) LastRuns(ctx context.Context) ([]Run, error) {
 	var out []Run
-	err := s.each(ctx, "collector runs", `SELECT collector, started_at, COALESCE(finished_at,''), ok, COALESCE(error,''),
-		COALESCE(counts,'') FROM collector_run WHERE id IN (SELECT max(id) FROM collector_run GROUP BY collector)
-		ORDER BY collector`, func(rows *sql.Rows) error {
+	err := s.each(ctx, "collector runs", `WITH RECURSIVE k(name) AS (
+			SELECT min(collector) FROM collector_run
+			UNION ALL
+			SELECT (SELECT min(collector) FROM collector_run WHERE collector > k.name) FROM k WHERE k.name IS NOT NULL)
+		SELECT r.collector, r.started_at, COALESCE(r.finished_at,''), r.ok, COALESCE(r.error,''), COALESCE(r.counts,''),
+			CASE WHEN r.ok = 0 THEN COALESCE((SELECT CASE WHEN p.ok = 0 THEN p.started_at END FROM collector_run p
+				WHERE p.collector = r.collector AND p.started_at < r.started_at
+				ORDER BY p.started_at DESC LIMIT 1), '') ELSE '' END
+		FROM k JOIN collector_run r ON r.id = (SELECT id FROM collector_run WHERE collector = k.name
+			ORDER BY started_at DESC, id DESC LIMIT 1)
+		ORDER BY r.collector`, func(rows *sql.Rows) error {
 		var r Run
-		var start, fin, counts string
+		var start, fin, counts, silent string
 		var ok int
-		if err := rows.Scan(&r.Collector, &start, &fin, &ok, &r.Error, &counts); err != nil {
+		if err := rows.Scan(&r.Collector, &start, &fin, &ok, &r.Error, &counts, &silent); err != nil {
 			return err
 		}
 		r.Started, r.Finished, r.OK = parseTS(start), parseTS(fin), ok == 1
+		if silent != "" {
+			r.SilentFrom = parseTS(silent)
+		}
 		if counts != "" {
 			_ = json.Unmarshal([]byte(counts), &r.Counts)
 		}

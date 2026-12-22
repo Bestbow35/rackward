@@ -1,0 +1,12 @@
+brand: Generic
+model: 24-port keystone panel
+category: cabling
+kind: patch
+match: [patch panel]
+rank: 46
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups: [{type: rj45, role: patch, count: 24, cluster: 6}]
+seen: definition

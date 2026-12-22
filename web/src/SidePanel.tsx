@@ -1,32 +1,21 @@
 // The map's side panel for one device: who it is, its live front panel (for
 // anything with ports), its facts, its connections, guests and recent changes.
 import { useEffect, useState } from "react";
-import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type TopoNode, type WirelessLink } from "./api";
+import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type SuggestionDTO, type TopoNode, type WirelessLink } from "./api";
 import { bandText, rateText, signalColor, wifiText } from "./wifi";
 import { ManualDeviceActions, RemoveCableButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
-import { timeAgo } from "./time";
+import { sinceText, timeAgo } from "./time";
 import { href } from "./route";
 import { KindIcon, kindLabel } from "./DeviceNodeView";
 import { PortPanel } from "./PortPanel";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { Icon } from "./Icons";
-import { BmcCard } from "./BmcCard";
+import { BmcCard, showsBmc } from "./BmcCard";
+import { sourceHelp, sourceName } from "./linkText";
+import { statusOf, statusText } from "./status";
 import { ImpactSection } from "./ImpactCard";
 import { controllerKind, hostName } from "./bmc";
-
-const sourceName: Record<string, string> = {
-  lldp: "LLDP",
-  lacp: "LACP",
-  fdb: "MAC table",
-  manual: "by hand",
-};
-const sourceHelp: Record<string, string> = {
-  lldp: "Both ends announced themselves (LLDP)",
-  lacp: "Inferred from a LACP bond",
-  fdb: "Inferred from a switch's MAC address table",
-  manual: "Added by hand",
-};
 
 function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged: () => void }) {
   const down = l.status === "down";
@@ -132,6 +121,8 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
 }) {
   const [d, setD] = useState<DeviceDetail | null>(null);
   const [ports, setPorts] = useState<Ports | null>(null);
+  const [portsErr, setPortsErr] = useState("");
+  const [behind, setBehind] = useState<Map<string, SuggestionDTO>>();
   const [err, setErr] = useState("");
   const [mine, setMine] = useState(0);
   const changed = () => {
@@ -154,12 +145,18 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     let live = true;
     if (!hasPorts) {
       setPorts(null);
+      setPortsErr("");
       return;
     }
     api
       .ports(id)
-      .then((p) => live && setPorts(p))
-      .catch(() => live && setPorts(null));
+      .then((p) => live && (setPorts(p), setPortsErr("")))
+      .catch((e: Error) => live && (setPorts(null), setPortsErr(e.message)));
+    // Ports that look like they lead to an unmanaged switch say what is behind them. Without it they say less.
+    api
+      .suggestions()
+      .then((r) => live && setBehind(new Map(r.suggestions.filter((s) => s.state === "open" && s.switch.device_id === id).map((s) => [s.switch.interface, s]))))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -196,7 +193,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     );
   }
 
-  const st = d.present ? d.status : "gone";
+  const st = statusOf(d);
   const model = d.model_name || [d.vendor, d.model || d.model_code].filter(Boolean).join(" ");
   const ctlKind = d.bmc_of ? controllerKind(d.bmc_of, d) : "";
   const facts: [string, string | undefined, boolean?][] = [
@@ -219,6 +216,95 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const wifi = d.wireless.find((w) => w.device_id === d.id);
   const clients = d.wireless.filter((w) => w.ap_id === d.id);
 
+  const management = (
+    <BmcCard
+      d={d}
+      nodes={nodes}
+      onDevice={onSelect}
+      onChanged={(set) => {
+        changed();
+        if (set) onBmcSet?.(set);
+      }}
+    />
+  );
+  const isSwitch = ["switch", "router", "unmanaged"].includes(d.kind);
+  const panel =
+    ports && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
+      <section className="sp-sec">
+        <h3>
+          {isSwitch ? "Front panel" : "Network ports"} <span className="live-tag">live</span>
+          {ports.faceplate?.approximate && (
+            <span className="badge badge-warn" title="The layout of this model isn't known for certain. Choose the model on the device page.">
+              approximate
+            </span>
+          )}
+        </h3>
+        <PortPanel data={ports} behind={behind} onDevice={onSelect} />
+      </section>
+    ) : portsErr ? (
+      <section className="sp-sec">
+        <h3>Ports</h3>
+        <p className="error small">Couldn't read its ports: {portsErr}</p>
+      </section>
+    ) : null;
+  const details = (
+    <section className="sp-sec">
+      <h3>Details</h3>
+      <dl className="sp-facts">
+        {facts
+          .filter(([, v]) => v)
+          .map(([k, v, mono]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd className={mono ? "mono" : ""}>{v}</dd>
+            </div>
+          ))}
+      </dl>
+    </section>
+  );
+  const connections = (
+    <section className="sp-sec">
+      <h3>
+        Connections <span className="count">{links.length + (wifi ? 1 : 0)}</span>
+        {down > 0 && <span className="count bad">{down} down</span>}
+      </h3>
+      {links.length === 0 && !wifi ? (
+        <p className="muted">No cables known. Use “Add cable…” for one discovery can't see.</p>
+      ) : (
+        <ul className="sp-links">
+          {wifi && (
+            <li className="sp-link on-wifi" style={{ ["--lc" as string]: signalColor(wifi.quality) }}>
+              <span className="sp-port">
+                <Icon name="wifi" size={13} /> Wi-Fi
+              </span>
+              <span className="sp-wire" aria-hidden="true" />
+              <span className="sp-remote">
+                <button className="linklike" onClick={() => onSelect(wifi.ap_id)}>
+                  {wifi.ap_name}
+                </button>
+                <span className="sp-remote-port">
+                  {bandText(wifi)}
+                  {wifi.channel ? ` · channel ${wifi.channel}` : ""}
+                </span>
+              </span>
+              <span className="sp-meta">
+                <span className="sp-speed" title={rateText(wifi) || undefined}>
+                  {wifi.signal_dbm} dBm
+                </span>
+                <span className="src" title={`Signal as ${wifi.ap_name} hears it, from ${wifi.source}`}>
+                  {wifi.quality}
+                </span>
+              </span>
+            </li>
+          )}
+          {links.map((l) => (
+            <Connection key={l.id} l={l} onSelect={onSelect} onChanged={changed} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
   return (
     <aside className="panel" aria-label={`${d.name} details`}>
       {close}
@@ -240,7 +326,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       </header>
       <div className="sp-status">
         <span className={`pill s-${st}`}>
-          <span className={`dot dot-${st}`} /> {st === "unknown" ? "status unknown" : st}
+          <span className={`dot dot-${st}`} /> {st === "nodata" ? `no data since ${sinceText(d.no_data!.since)}` : statusText[st]}
         </span>
         <span className="muted small">seen {timeAgo(d.last_seen)}</span>
         {d.health_badge && d.health_badge.status !== "unknown" && (
@@ -249,6 +335,11 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
           </span>
         )}
       </div>
+      {st === "nodata" && (
+        <p className="small sp-nodata">
+          {d.no_data!.source} doesn't answer: this is what it said last. <a href={href({ page: "sources" })}>Open Sources</a>
+        </p>
+      )}
       <div className="sp-actions">
         <a className="button primary" href={href({ page: "device", id: d.id })}>
           Open device page
@@ -277,79 +368,12 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       </div>
       {wifiPlace && <p className="muted small sp-note">{placeText[wifiPlace.place](wifiPlace.apName)}</p>}
 
-      <BmcCard
-        d={d}
-        nodes={nodes}
-        onDevice={onSelect}
-        onChanged={(set) => {
-          changed();
-          if (set) onBmcSet?.(set);
-        }}
-      />
-
-      {ports && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
-        <section className="sp-sec">
-          <h3>
-            Front panel <span className="live-tag">live</span>
-          </h3>
-          <PortPanel data={ports} onDevice={onSelect} />
-        </section>
-      ) : null}
-
-      <section className="sp-sec">
-        <h3>Details</h3>
-        <dl className="sp-facts">
-          {facts
-            .filter(([, v]) => v)
-            .map(([k, v, mono]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd className={mono ? "mono" : ""}>{v}</dd>
-              </div>
-            ))}
-        </dl>
-      </section>
-
-      <section className="sp-sec">
-        <h3>
-          Connections <span className="count">{links.length + (wifi ? 1 : 0)}</span>
-          {down > 0 && <span className="count bad">{down} down</span>}
-        </h3>
-        {links.length === 0 && !wifi ? (
-          <p className="muted">No cables known. Use “Add cable…” for one discovery can't see.</p>
-        ) : (
-          <ul className="sp-links">
-            {wifi && (
-              <li className="sp-link on-wifi" style={{ ["--lc" as string]: signalColor(wifi.quality) }}>
-                <span className="sp-port">
-                  <Icon name="wifi" size={13} /> Wi-Fi
-                </span>
-                <span className="sp-wire" aria-hidden="true" />
-                <span className="sp-remote">
-                  <button className="linklike" onClick={() => onSelect(wifi.ap_id)}>
-                    {wifi.ap_name}
-                  </button>
-                  <span className="sp-remote-port">
-                    {bandText(wifi)}
-                    {wifi.channel ? ` · channel ${wifi.channel}` : ""}
-                  </span>
-                </span>
-                <span className="sp-meta">
-                  <span className="sp-speed" title={rateText(wifi) || undefined}>
-                    {wifi.signal_dbm} dBm
-                  </span>
-                  <span className="src" title={`Signal as ${wifi.ap_name} hears it, from ${wifi.source}`}>
-                    {wifi.quality}
-                  </span>
-                </span>
-              </li>
-            )}
-            {links.map((l) => (
-              <Connection key={l.id} l={l} onSelect={onSelect} onChanged={changed} />
-            ))}
-          </ul>
-        )}
-      </section>
+      {/* Of a client, what it is plugged into matters most; of the rest, their ports. */}
+      {d.kind === "client" && connections}
+      {showsBmc(d) && management}
+      {panel}
+      {d.kind !== "client" && connections}
+      {details}
 
       {clients.length > 0 && <OnThisAP clients={clients} onMap={nodes} onSelect={onSelect} />}
 
@@ -387,6 +411,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
           </ul>
         </section>
       )}
+      {!showsBmc(d) && management}
     </aside>
   );
 }

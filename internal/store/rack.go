@@ -67,6 +67,9 @@ type RackItem struct {
 	Slot     int    `json:"slot,omitempty"`  // its place on the shelf, 0 = left
 	Side     string `json:"side,omitempty"`  // front (or "") or rear
 	Depth    string `json:"depth,omitempty"` // full, half or "" = by kind
+	// Gear is the exact model (decision 0119); a linked device's own model goes first. Parts are its add-ons, slot → part.
+	Gear  string            `json:"gear,omitempty"`
+	Parts map[string]string `json:"parts,omitempty"`
 }
 
 // FullDepth reports an item that also blocks the other side of the rack.
@@ -114,12 +117,14 @@ func (s *Store) Racks(ctx context.Context) ([]Rack, error) {
 		return nil, err
 	}
 	err = s.each(ctx, "rack_item", `SELECT id, rack_id, kind, coalesce(device_id, ''), label, model, preset, ports, position, height,
-		coalesce(shelf_id, 0), slot, side, depth FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
+		coalesce(shelf_id, 0), slot, side, depth, gear, parts FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
 		var it RackItem
+		var parts string
 		if err := rows.Scan(&it.ID, &it.RackID, &it.Kind, &it.DeviceID, &it.Label, &it.Model, &it.Preset, &it.Ports, &it.Position, &it.Height,
-			&it.ShelfID, &it.Slot, &it.Side, &it.Depth); err != nil {
+			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts); err != nil {
 			return err
 		}
+		it.Parts = readParts(parts)
 		if i, ok := idx[it.RackID]; ok {
 			out[i].Items = append(out[i].Items, it)
 		}
@@ -300,7 +305,7 @@ func cleanItem(it *RackItem) error {
 		return fmt.Errorf("%w: no such place on a shelf", ErrInvalid)
 	}
 	it.Side = cmp.Or(it.Side, "front")
-	return nil
+	return cleanGear(it.Gear, it.Parts)
 }
 
 // checkDevice refuses an unknown device or one already mounted elsewhere.
@@ -366,9 +371,9 @@ func (s *Store) AddRackItem(ctx context.Context, it RackItem) (int64, error) {
 		if err := place(ctx, tx, 0, &it); err != nil {
 			return "", "", err
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth)
+		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts))
 		if err != nil {
 			return "", "", fmt.Errorf("store: add rack item: %w", err)
 		}
@@ -412,9 +417,9 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 			return "", "", fmt.Errorf("%w: take what stands on it off first", ErrConflict)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?,
-			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ? WHERE id = ?`,
+			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ? WHERE id = ?`,
 			it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, id); err != nil {
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), id); err != nil {
 			return "", "", err
 		}
 		if err := carryShelf(ctx, tx, id, it); err != nil {

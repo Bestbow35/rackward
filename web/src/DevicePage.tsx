@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   api,
   HttpError,
-  type CatalogEntry,
   type DeviceDetail,
   type DeviceLink,
   type Layout,
@@ -15,6 +14,10 @@ import {
   guestWord,
 } from "./api";
 import { FaceplateView, portState } from "./Faceplate";
+import { gearUnits, useGear, withParts, type Gear, type Parts } from "./gear";
+import { GearFace } from "./GearFace";
+import { GearParts } from "./GearParts";
+import { isDevice, PickStep } from "./GearPicker";
 import { BmcCard } from "./BmcCard";
 import { RoutesCard } from "./DomainsPage";
 import { RouterCard } from "./RouterCard";
@@ -36,13 +39,13 @@ import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./Serv
 import { HealthSummary, HealthTable } from "./HealthPage";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
+import { sourceName } from "./linkText";
 import { WirelessCard } from "./WirelessCard";
-
-const sourceName: Record<string, string> = { lldp: "LLDP", lacp: "LACP", fdb: "MAC table", manual: "manual" };
 
 const layoutSource: Record<string, string> = {
   override: "your saved layout",
   "local-hint": "local hint file",
+  gear: "exact model",
   photo: "layout from a product photo",
   hint: "built-in hint file (verified)",
   rule: "vendor layout rule",
@@ -143,65 +146,6 @@ function PortCard({ p, onClose }: { p: PortDTO; onClose: () => void }) {
   );
 }
 
-function ModelPicker({ vendor, current, onPick, onCancel }: {
-  vendor: string;
-  current?: string;
-  onPick: (slug: string) => void;
-  onCancel: () => void;
-}) {
-  const [q, setQ] = useState("");
-  const [any, setAny] = useState(false);
-  const [res, setRes] = useState<CatalogEntry[]>([]);
-  const [err, setErr] = useState("");
-  useEffect(() => {
-    if (q.trim().length < 2) {
-      setRes([]);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      api
-        .catalogSearch(q.trim(), any ? "" : vendor)
-        .then((r) => (setRes(r.types), setErr("")))
-        .catch((e: Error) => setErr(e.message));
-    }, 250);
-    return () => window.clearTimeout(t);
-  }, [q, any, vendor]);
-  return (
-    <div className="card picker">
-      <h4>Choose this device's model</h4>
-      <p className="muted small">From the built-in NetBox device-type library. The choice is saved for this device only.</p>
-      <div className="row">
-        <input autoFocus placeholder="Model or part number, e.g. CRS326" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search models" />
-        {vendor && (
-          <label className="small">
-            <input type="checkbox" checked={any} onChange={(e) => setAny(e.target.checked)} /> all vendors
-          </label>
-        )}
-        <button onClick={onCancel}>Cancel</button>
-      </div>
-      {err && <p className="error">{err}</p>}
-      {res.length > 0 && (
-        <table className="tbl">
-          <tbody>
-            {res.map((t) => (
-              <tr key={t.slug} className={t.slug === current ? "row-sel" : ""}>
-                <td>{t.manufacturer}</td>
-                <td>{t.part_number || t.model}</td>
-                <td className="muted">{t.model}</td>
-                <td className="muted">{t.ports} ports</td>
-                <td>
-                  <button onClick={() => onPick(t.slug)}>Use</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {q.trim().length >= 2 && res.length === 0 && !err && <p className="muted">No match.</p>}
-    </div>
-  );
-}
-
 function PortTable({ ports, selected, onSelect, showSwitchCols }: {
   ports: PortDTO[];
   selected: string | null;
@@ -269,13 +213,17 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const [err, setErr] = useState("");
   const [mode, setMode] = useState<"" | "pick" | "edit">("");
   const [msg, setMsg] = useState("");
+  const { lib } = useGear();
   const [where, setWhere] = useState<{ rack: string; position: number; height: number } | null>(null);
   const selected = port ?? null;
   const fpRef = useRef<HTMLDivElement>(null);
 
+  const shown = useRef(id);
+  shown.current = id;
   const load = useCallback(() => {
     Promise.all([api.device(id), api.ports(id)])
       .then(([dd, pp]) => {
+        if (shown.current !== id) return; // a late answer for the device before
         setD(dd);
         setP(pp);
         setErr("");
@@ -351,7 +299,19 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const sel = selected ? byName.get(selected) : undefined;
   const ov = fp?.override;
 
-  const save = async (body: { model?: string; layout?: Layout | null } | null, what: string) => {
+  const exact = fp?.gear ? lib.byId.get(fp.gear) : undefined;
+  const back = exact && withParts(exact, ov?.parts, lib).rear;
+  // A device added by hand gets the model's ports; for the others the model only says where theirs are.
+  const pickModel = async (g: Gear) => {
+    if (d.source === "manual") {
+      await api.editDevice(id, { name: d.name, kind: d.kind, vendor: d.vendor ?? "", model: d.model ?? "", mgmt_ip: d.mgmt_ip ?? "", ports: 0, gear: g.id });
+      setMode("");
+      return load();
+    }
+    await save({ model: g.id, layout: ov?.layout ?? null }, ov?.layout ? "Model saved. Your own layout is still shown: Reset removes it." : "Model saved.");
+  };
+
+  const save = async (body: { model?: string; parts?: Parts; layout?: Layout | null } | null, what: string) => {
     await api.saveFaceplate(id, body);
     setMode("");
     setMsg(what);
@@ -400,6 +360,9 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             </>
           }
         >
+          <a className="button" href={href({ page: "map", device: id })}>
+            Show on the map
+          </a>
           {phys.length > 0 && <PortMapMenu device={id} />}
         </PageHeader>
 
@@ -439,12 +402,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             </p>
             {msg && <p className="ok small">{msg}</p>}
             {mode === "pick" && (
-              <ModelPicker
-                vendor={d.vendor ?? ""}
-                current={fp.match?.slug}
-                onCancel={() => setMode("")}
-                onPick={(slug) => void save({ model: slug, layout: ov?.layout ?? null }, "Model saved.").catch((e: Error) => setMsg(e.message))}
-              />
+              <PickStep only={isDevice} initial={d.model ?? ""} onBack={() => setMode("")} onPick={(g) => void pickModel(g).catch((e: Error) => setMsg(e.message))} />
             )}
             {mode === "edit" && fp.layout && (
               <FaceplateEditor
@@ -478,6 +436,21 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               <span><i className="sw fast" /> 10G+</span>
               <span>ϟ PoE port</span>
             </div>
+            {exact && mode === "" && (
+              <>
+                {back && (
+                  <div className="gear-back">
+                    <h4>
+                      Back{!back.checked && <span className="muted small"> · places not checked</span>}
+                    </h4>
+                    <span className="hw t-switch s-generic">
+                      <GearFace gear={exact} side={back} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(640, window.innerWidth - 80)} h={Math.max(1, gearUnits(exact)) * 34} />
+                    </span>
+                  </div>
+                )}
+                <GearParts gear={exact} parts={ov?.parts} onChange={(parts) => void save({ model: exact.id, parts, layout: ov?.layout ?? null }, "Saved.").catch((e: Error) => setMsg(e.message))} />
+              </>
+            )}
           </section>
         )}
 

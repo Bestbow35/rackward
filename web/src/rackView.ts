@@ -1,4 +1,5 @@
 // What the Racks page says about hardware and cables (decision 0111). Pure: no React, no I/O.
+import { isGear, socketFor } from "./gear";
 import type { Asset, Ports, PowerMeter, PowerReport, Rack, RackCable, RackItem, RackItemInput, RackItemKind, TopoLink, TopoNode } from "./api";
 import type { Wire, WireEnd } from "./RackCables";
 import { kindNames, type Preset } from "./hardware";
@@ -272,9 +273,12 @@ export function copyLabel(label: string, taken: Set<string>): string {
 }
 
 /** Is a port drawn on this side of the rack? Patch panels have a jack on both; servers and UPSes show theirs on both. */
-export function portOn(face: Face, e: WireEnd, it: RackItem | undefined, look: Preset["look"] | undefined): boolean {
+export function portOn(face: Face, e: WireEnd, it: RackItem | undefined, preset: Preset | undefined, live?: Ports): boolean {
   if (!it) return false;
   if (it.shelf_id) return true;
+  const look = preset?.look;
+  // An exact model says what is on its back; what is only there ends at the item's edge on the front.
+  if (sideOf(it) !== face && it.kind !== "patch" && preset && isGear(preset) && preset.faces.rear) return fullDepth(it) && !!socketFor(e.port, { rear: preset.faces.rear }, live);
   const back = /^r\d+$/.test(e.port);
   if (sideOf(it) === face) return !back;
   if (it.kind === "patch") return back;

@@ -1,0 +1,14 @@
+brand: Ubiquiti
+model: U7-Pro
+category: wifi
+kind: other
+netbox: ubiquiti-u7-pro
+rank: 7
+u: 0
+mm: [206, 206, 46]
+mount: wall
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 2.5G, poe: poe-in}]
+source: https://techspecs.ui.com/unifi/wifi/u7-pro
+seen: page

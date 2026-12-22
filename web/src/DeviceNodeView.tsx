@@ -5,6 +5,10 @@ import { bandText, signalColor, wifiText } from "./wifi";
 import { bmcKind, controllerKind, hostName } from "./bmc";
 import { MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
 import type { Mark, Problem } from "./mapLens";
+import type { Fold } from "./fold";
+import { formatSpeed } from "./edges";
+import { noDataText, statusOf, statusText } from "./status";
+import { sinceText } from "./time";
 
 export interface DeviceNodeData extends Record<string, unknown> {
   device: TopoNode;
@@ -15,6 +19,8 @@ export interface DeviceNodeData extends Record<string, unknown> {
   dim?: boolean; // not matching the map's search, or not what the map points out
   mark?: Mark; // part of what the map points out
   problem?: Problem; // what is wrong with it
+  port?: { tag: string; title: string }; // where it is plugged in
+  fold?: Fold; // not a device: the clients of one
   details?: CardDetails; // what's running on it, its pools and drives
 }
 
@@ -82,20 +88,10 @@ export function KindIcon({ kind }: { kind: string }) {
   }
 }
 
-export function statusOf(d: TopoNode): "up" | "down" | "unknown" | "gone" {
-  if (!d.present) return "gone";
-  return d.status;
-}
-
-const statusText = { up: "up", down: "down", unknown: "status unknown", gone: "gone" };
+export { statusOf };
 
 /** Leaf devices drawn as a compact pill; everything else as a card. */
 export const compactKinds = new Set(["client"]);
-
-function speedText(mbps: number): string {
-  if (!mbps) return "";
-  return mbps >= 1000 ? `${+(mbps / 1000).toFixed(1)}G` : `${mbps}M`;
-}
 
 function Pool({ pool }: { pool: PoolBlock }) {
   const bad = pool.status === "degraded" ? "degraded" : pool.status === "warning" || (pool.used ?? 0) >= 80 ? "warning" : "";
@@ -175,11 +171,12 @@ function Details({ details }: { details: CardDetails }) {
 
 /** What a card says when the map is zoomed out: what is wrong, else what it runs, else its address. */
 function keyFact({ device: d, problem }: DeviceNodeData): string {
+  if (statusOf(d) === "nodata") return "no data"; // since when doesn't fit beside its port: closer up, pointed at and in the panel
   if (problem?.alerts) return `${problem.alerts} alert${problem.alerts === 1 ? "" : "s"}`;
   if (d.health?.degraded) return `${d.health.degraded} degraded`;
   if (d.health?.warning) return `${d.health.warning} warning${d.health.warning === 1 ? "" : "s"}`;
   if (d.guests?.total) return `${d.guests.running} running`;
-  return d.mgmt_ip || (kindLabel[d.kind] ?? d.kind);
+  return d.mgmt_ip || d.model_name || d.model || (kindLabel[d.kind] ?? d.kind);
 }
 
 export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
@@ -187,7 +184,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const st = statusOf(d);
   const model = d.model_name || d.model || d.vendor;
   const cls = `node node-${d.kind} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
-  const wrong = data.problem ? `\n${data.problem.lines.join("\n")}` : "";
+  const wrong = [noDataText(d), ...(data.problem?.lines ?? [])].filter((x, i, all) => x && all.indexOf(x) === i).map((x) => `\n${x}`).join("");
   const handles = (
     <>
       {/* Edges float between node borders; these handles only satisfy React Flow. */}
@@ -195,6 +192,25 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
       <Handle type="source" position={Position.Bottom} className="hidden-handle" isConnectable={false} />
     </>
   );
+  const port = data.port && (
+    <span className="node-port" title={data.port.title}>
+      {data.port.tag}
+    </span>
+  );
+  if (data.fold) {
+    return (
+      <div className={`${cls} compact fold`} title={`${d.name}: click to list them`}>
+        {handles}
+        <span className="node-icon">
+          <KindIcon kind="client" />
+        </span>
+        <span className="node-name">{d.name}</span>
+        {data.mark?.note && <span className="said">{data.mark.note}</span>}
+        {st !== "up" && <span className={`node-dot dot-${st}`} aria-label={statusText[st]} />}
+        <Icon name="chevronRight" size={14} />
+      </div>
+    );
+  }
   if (d.bmc_of) {
     // A management controller: named after its server, with its kind.
     const k = controllerKind(d.bmc_of, d);
@@ -222,9 +238,12 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         title={`${d.name} · ${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\nOn ${data.wifi.ap_name}: ${wifiText(data.wifi)}` : ""}${data.mark?.note ? `\n${data.mark.note}` : ""}${wrong}`}
       >
         {handles}
-        <span className="node-icon">
-          <KindIcon kind={d.kind} />
-        </span>
+        {/* Its port on the switch says more than a client's icon. */}
+        {port || (
+          <span className="node-icon">
+            <KindIcon kind={d.kind} />
+          </span>
+        )}
         <span className="node-name">{d.name || d.mgmt_ip}</span>
         {data.wifi && (
           <span className="node-air" style={{ color: signalColor(data.wifi.quality) }} aria-label={`Wi-Fi, ${data.wifi.quality} signal`}>
@@ -245,11 +264,14 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         <div className="node-body">
           <div className="node-name">{d.name || d.mgmt_ip}</div>
           {/* Zoomed out, only the one fact that matters most. */}
-          <div className={`node-far ${data.mark?.note ? "said" : ""}`}>{data.mark?.note || keyFact(data)}</div>
-          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{data.mark?.note || [model, d.mgmt_ip].filter(Boolean).join(" · ") || kindLabel[d.kind]}</div>
+          <div className={`node-far ${data.mark?.note ? "said" : ""}`}>
+            {port}
+            {data.mark?.note || keyFact(data)}
+          </div>
+          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{data.mark?.note || (st === "nodata" && `no data since ${sinceText(d.no_data!.since)}`) || [model, d.mgmt_ip].filter(Boolean).join(" · ") || kindLabel[d.kind]}</div>
         </div>
         {/* Quiet when it's fine (decision 0112): a dot; anything else is said. */}
-        {st === "up" ? <span className="node-dot dot-up" role="img" aria-label="up" /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
+        {st === "up" || st === "nodata" ? <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
       </div>
       <div className="node-foot">
         {/* A device that's only on Wi-Fi has no cable count to show. */}
@@ -269,7 +291,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         )}
         {(data.topSpeed ?? 0) > 0 && (
           <span className={`nf speed ${(data.topSpeed ?? 0) >= 10000 ? "fast" : ""}`} title="Fastest link that is up">
-            {speedText(data.topSpeed!)}
+            {formatSpeed(data.topSpeed!)}
           </span>
         )}
         {d.guests && d.guests.total > 0 && (

@@ -1,0 +1,24 @@
+brand: Raspberry Pi
+model: Pi 4 Model B
+category: boards
+kind: computer
+match: [Raspberry Pi 4, Pi 4B]
+netbox: raspberry-pi-rpi4-modb
+rank: 1
+u: 0
+mm: [85, 56, 17]
+mount: board
+front:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 480M, count: 2, rows: 2, label: USB2}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2, label: USB3}
+    - {type: rj45, speed: 1G}
+side:
+  checked: true
+  groups:
+    - {type: usb-c, role: power}
+    - {type: micro-hdmi, count: 2, labels: [HDMI0, HDMI1]}
+    - {type: audio}
+source: https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-product-brief.pdf
+seen: datasheet

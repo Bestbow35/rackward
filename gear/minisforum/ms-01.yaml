@@ -1,0 +1,26 @@
+brand: Minisforum
+model: MS-01
+category: computers
+kind: computer
+netbox: minisforum-ms-01
+rank: 15
+u: 0
+mm: [196, 189, 48]
+mount: desk
+bays: [{id: std, name: "3× M.2", sets: [{side: inside, size: m.2, count: 3}]}]
+slots: [{id: pcie1, name: PCIe slot, type: pcie}]
+front:
+  checked: true
+  groups: [{type: audio}, {type: usb-a, speed: 5G}, {type: usb-a, speed: 480M, count: 2}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {type: sfp+, speed: 10G, count: 2, break: true}
+    - {type: rj45, speed: 2.5G, count: 2}
+    - {type: usb-c, speed: 40G, count: 2, label: USB4}
+    - {type: hdmi}
+    - {type: usb-a, speed: 5G, count: 2}
+    - {type: dc}
+source: https://www.servethehome.com/minisforum-ms-01-review-the-10gbe-with-pcie-slot-mini-pc-intel/
+seen: photo

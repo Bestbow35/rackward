@@ -79,6 +79,9 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
 - Health (M7, `health.go`): `GET /api/health?status=&kind=&device=` (items worst first, then pools, disks,
   storage, backups; `counts` over the device/kind filter). `GET /api/devices/{id}` adds `health` +
   `health_badge`; `/api/topology` nodes carry `health` (worst status + counts). Live: the `cycle` message.
+- No data (decision 0115, `index.noData`): devices, guests, `/api/topology` nodes and links carry `no_data: {since, source}` when a
+  source that reports them failed its last two runs and nothing has seen them since. `status` is then what that source said last.
+  A cable added by hand answers `down` when a port it is plugged into has no link; it is stored as up.
 - Sources (decision 0015, `sources.go`): `GET /api/sources` (every source + last run + addable kinds with their
   fields; secrets only as "set"), `POST /api/sources`, `PUT|DELETE /api/sources/{name}` (config sources: 409),
   `POST /api/sources/test` (one collection; one at a time), `POST /api/sources/certificate {url}` (a TLS handshake:

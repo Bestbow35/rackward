@@ -355,7 +355,7 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   else
     page = (
       <ReactFlowProvider>
-        <Topology onLoggedOut={check} />
+        <Topology device={route.page === "map" ? route.device : undefined} onLoggedOut={check} />
       </ReactFlowProvider>
     );
   const shown = route.page === "root" ? "map" : route.page;

@@ -1,3 +1,11 @@
+/** When something was: "14:05" today, else "Dec 19, 14:05". */
+export function sinceText(iso: string, now = new Date()): string {
+  const t = new Date(iso);
+  if (!Number.isFinite(t.getTime())) return "";
+  const time = t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return t.toDateString() === now.toDateString() ? time : `${t.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
+}
+
 export function timeAgo(iso: string, now = Date.now()): string {
   const t = new Date(iso).getTime();
   if (!Number.isFinite(t)) return "";

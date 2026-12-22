@@ -35,7 +35,20 @@ type Layout struct {
 	// device is each network position's place in the device's own port order,
 	// set on catalog layouts that draw ports out of that order.
 	device []int
+	// sockets is each position's key in the gear library, console sockets too.
+	sockets []string
 }
+
+// DeviceOrder says which place each network port has in the device's own port
+// order, for a layout that isn't drawn in that order; 0 = none.
+func (l *Layout) DeviceOrder(order []int) { l.device = order }
+
+// PortKind is the interface kind of a layout group's type.
+func PortKind(groupType string) model.InterfaceKind { return groupTypes[groupType] }
+
+// Sockets says which socket of the gear library each position is, console
+// sockets too (decision 0118).
+func (l *Layout) Sockets(keys []string) { l.sockets = keys }
 
 // Group is a block of ports of one type.
 type Group struct {

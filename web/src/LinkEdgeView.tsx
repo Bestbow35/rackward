@@ -7,6 +7,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
+import { noDataText } from "./status";
 import { formatSpeed, midText, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
 import { bandText, rateText, signalColor } from "./wifi";
 import { Icon } from "./Icons";
@@ -27,7 +28,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
   const t = useInternalNode(target);
   if (!s || !t || !data?.route) return null;
 
-  const { path, mid, long, la, lb, tightA, tightB } = data.route;
+  const { path, mid, long, la, lb, tightA, tightB, tightMid } = data.route;
 
   const fast = data.speedMbps >= 10000;
   const mbps = data.speedMbps;
@@ -37,7 +38,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
   const width = base + (lit ? 1.2 : 0);
   const color = data.down || data.tone === "bad" ? "var(--down)" : data.tone === "warn" ? "var(--warn)" : data.partial ? "var(--warn)" : mbps ? speedColor(mbps) : UNKNOWN_SPEED;
   const faint = !!data.faint && !lit;
-  const cls = ["link", `link-${data.source}`, faint ? "faint" : "", data.down ? "link-down" : "", data.partial ? "link-partial" : "", lit ? "link-hl" : ""]
+  const cls = ["link", `link-${data.source}`, faint ? "faint" : "", data.down ? "link-down" : "", data.partial ? "link-partial" : "", data.noData ? "link-nodata" : "", lit ? "link-hl" : ""]
     .filter(Boolean)
     .join(" ");
 
@@ -72,7 +73,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
         )}
         {label(data.aLabel, la, tightA)}
         {label(data.bLabel, lb, tightB)}
-        {!data.tip && !faint && onMiddle && (told || data.down || long > 150) && (
+        {!data.tip && !faint && onMiddle && (told || data.down || data.partial || (long > 150 && !tightMid)) && (
           <div
             className={`edge-mid ${data.down ? "down" : ""} ${fast ? "fast" : ""}`}
             style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)`, ["--sc" as string]: color }}
@@ -91,7 +92,8 @@ const foundBy: Record<string, string> = { lldp: "LLDP", lacp: "inferred", fdb: "
  * kept inside the map. It sits above the cable's middle, or below it when
  * there's no room (the search box and buttons float over the top). */
 function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: number; y: number }; color: string; from: string; to: string }) {
-  const state = data.down ? "down" : [formatSpeed(data.speedMbps), data.partial ? "some members down" : ""].filter(Boolean).join(" · ");
+  if (data.fold) return null;
+  const state = data.down ? "down" : [formatSpeed(data.speedMbps), data.partial ? `${data.downs} of ${data.links.length} cables down` : "", noDataText({ no_data: data.noData })].filter(Boolean).join(" · ");
   return (
     <Tip at={at} color={color}>
       <div className="lt-ends">
@@ -99,7 +101,7 @@ function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: n
         <span />
         <span className="lt-dev">{to}</span>
         {data.links.map((l) => (
-          <div key={l.id} className="lt-row">
+          <div key={l.id} className={`lt-row ${l.status === "down" ? "down" : ""}`}>
             <span className="lt-port">{l.a.label || l.a.interface || "—"}</span>
             <span className="lt-join" />
             <span className="lt-port">{l.b.label || l.b.interface || "—"}</span>

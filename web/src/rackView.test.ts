@@ -149,9 +149,9 @@ describe("copies, search, sides and colors", () => {
   });
   it("shows a panel's jacks on both sides, a switch's on one", () => {
     const patch = thing(1, { kind: "patch" });
-    const look = { t: "patch" } as Preset["look"];
+    const look = { look: { t: "patch" } } as Preset;
     expect([portOn("rear", { item: 1, port: "r5" }, patch, look), portOn("rear", { item: 1, port: "5" }, patch, look)]).toEqual([true, false]);
-    expect(portOn("rear", { item: 1, port: "p1" }, thing(1, { kind: "switch" }), sw.look)).toBe(false);
+    expect(portOn("rear", { item: 1, port: "p1" }, thing(1, { kind: "switch" }), sw)).toBe(false);
   });
   it("counts ports in use from cables when nothing is live", () => {
     const r = rackOf(4, thing(1, { kind: "patch", ports: 2 }));

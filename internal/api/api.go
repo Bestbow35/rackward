@@ -19,6 +19,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/faceplate"
+	"github.com/Bestbow35/rackward/internal/gear"
 	"github.com/Bestbow35/rackward/internal/mcp"
 	"github.com/Bestbow35/rackward/internal/model"
 )
@@ -54,6 +55,8 @@ type Deps struct {
 	Collectors []CollectorInfo
 	// Faceplates resolves front panels (M4); nil = the ports endpoints answer 503.
 	Faceplates *faceplate.Resolver
+	// Gear is the gear library (decision 0119); nil = /api/gear answers 503.
+	Gear *gear.Library
 	// Alerts is the alert loop (M6): test sends and the target list. nil =
 	// history only, POST /api/alerts/test answers 503.
 	Alerts        Alerter
@@ -111,6 +114,7 @@ type server struct {
 	trigger  func()
 	scanNow  func() // POST /api/scan; the trigger when nil
 	fp       *faceplate.Resolver
+	gear     *gear.Library
 	alerter  Alerter
 	mediaSet MediaSetup
 	sources  SourceSetup
@@ -150,7 +154,7 @@ func build(d Deps) (http.Handler, []string) {
 		d.Web = fstest.MapFS{} // serves the fallback page
 	}
 	s := &server{log: d.Log, data: d.Data, auth: newAuth(d.Auth), broker: d.Broker, trigger: d.Trigger, scanNow: d.Scan,
-		collectorList: d.Collectors, fp: d.Faceplates, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
+		collectorList: d.Collectors, fp: d.Faceplates, gear: d.Gear, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
 		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, widgets: d.Widgets, resolver: newResolver(), rules: d.Health,
 		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,
 		runner: d.Actions, loops: d.Loops, checksOff: d.ChecksOff}
@@ -371,6 +375,11 @@ func build(d Deps) (http.Handler, []string) {
 	api("GET /api/faceplates", s.faceplateList)
 	api("GET /api/faceplates/layouts", s.faceplateLayouts)
 	api("GET /api/catalog/search", s.catalogSearch)
+	api("GET /api/gear", s.gearList)
+	api("GET /api/gear/nb/{slug}", s.gearNetBox)
+	api("POST /api/gear/preview", s.gearPreview)
+	api("PUT /api/gear/my/{slug}", s.putGear)
+	api("DELETE /api/gear/my/{slug}", s.deleteGear)
 	api("GET /api/services", s.services)
 	api("GET /api/services/{id}", s.service)
 	api("PUT /api/services/{id}", s.putService)

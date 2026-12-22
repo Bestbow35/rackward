@@ -30,6 +30,12 @@ const PILL_ROW = 46;
 const PILL_IN = 26;
 const PILLS = 8; // to a column
 const CARDS = 3;
+/** Columns side by side under a device before what hangs there goes on in another row. */
+const WIDE = 8;
+/** The shape a wrapped map aims for: about a screen's. */
+const SHAPE = 1.8;
+const GAP_Y = TIER - NODE_H;
+const LANE_ROOM = 9; // between cables in lanes of their own (cableRoutes.ts)
 
 const kindRank: Record<string, number> = { router: 0, switch: 1, server: 2, nas: 3, ap: 4, unmanaged: 5, other: 6, client: 7 };
 
@@ -105,35 +111,63 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
         ...chunk(leaves.filter((k) => k.kind === "client"), PILLS),
       ];
     };
-    const width = new Map<string, number>();
-    const measure = (id: string): number => {
-      const kids = children.get(id) ?? [];
-      const inner = kids.filter((k) => !isLeaf(k.id));
-      const w = Math.max(1, inner.reduce((s, k) => s + measure(k.id), 0) + columns(id).length);
-      width.set(id, w);
-      return w;
-    };
-    const place = (id: string, col: number, y: number) => {
-      const w = width.get(id) ?? 1;
-      out.set(id, { x: (col + w / 2) * COL - COL / 2, y });
-      const kids = children.get(id) ?? [];
-      let c = col;
-      for (const k of kids.filter((k) => !isLeaf(k.id))) {
-        place(k.id, c, y + TIER + extra(id));
-        c += width.get(k.id) ?? 1;
+    // What hangs under a device, in rows of at most `most` columns: the devices with devices of their own, then its
+    // columns of leaves.
+    type Part = { kid?: TopoNode; column?: TopoNode[]; w: number; h: number };
+    interface Size { w: number; h: number; rows: Part[][]; under: number }
+    const size = new Map<string, Size>();
+    const measure = (id: string, most: number): Size => {
+      const parts: Part[] = [
+        ...(children.get(id) ?? []).filter((k) => !isLeaf(k.id)).map((kid) => ({ kid, ...measure(kid.id, most) })),
+        ...columns(id).map((column) => ({ column, w: 1, h: column.reduce((h, k) => h + (k.kind === "client" ? PILL_ROW : ROW + extra(k.id)), 0) })),
+      ];
+      const rows: Part[][] = [];
+      let used = 0;
+      for (const p of parts) {
+        if (rows.length === 0 || used + p.w > most) (rows.push([]), (used = 0));
+        rows[rows.length - 1]!.push(p);
+        used += p.w;
       }
-      columns(id).forEach((column, j) => {
-        let at = y + TIER + extra(id);
-        for (const k of column) {
-          const pill = k.kind === "client";
-          out.set(k.id, { x: (c + j) * COL + (pill ? PILL_IN : 0), y: at });
-          at += pill ? PILL_ROW : ROW + extra(k.id);
-        }
-      });
+      const under = Math.max(GAP_Y, 20 + LANE_ROOM * Math.ceil(parts.length / 2)); // room for its cables' lanes
+      const w = Math.max(1, ...rows.map((r) => r.reduce((n, p) => n + p.w, 0)));
+      const h = NODE_H + extra(id) + rows.reduce((n, r) => n + under + Math.max(...r.map((p) => p.h)), 0);
+      const out = { w, h, rows, under };
+      size.set(id, out);
+      return out;
     };
-    measure(root.id);
+    // One row under each device while that is no wider than a screen; else as wide as fits a screen best.
+    let best = Infinity;
+    const all = measure(root.id, Infinity).w;
+    if (all > WIDE) {
+      let cost = Infinity;
+      for (let most = WIDE; most <= all; most++) {
+        const m = measure(root.id, most);
+        const c = Math.max((m.w * COL) / SHAPE, m.h);
+        if (c < cost) (cost = c), (best = most);
+      }
+    }
+    measure(root.id, best);
+    const place = (id: string, col: number, y: number) => {
+      const { w, rows, under } = size.get(id)!;
+      out.set(id, { x: (col + w / 2) * COL - COL / 2, y });
+      let top = y + NODE_H + extra(id) + under;
+      for (const row of rows) {
+        let c = col + Math.floor((w - row.reduce((n, p) => n + p.w, 0)) / 2);
+        for (const p of row) {
+          if (p.kid) place(p.kid.id, c, top);
+          let at = top;
+          for (const k of p.column ?? []) {
+            const pill = k.kind === "client";
+            out.set(k.id, { x: c * COL + (pill ? PILL_IN : 0), y: at });
+            at += pill ? PILL_ROW : ROW + extra(k.id);
+          }
+          c += p.w;
+        }
+        top += Math.max(...row.map((p) => p.h)) + under;
+      }
+    };
     place(root.id, cursor, 0);
-    cursor += (width.get(root.id) ?? 1) + 1;
+    cursor += size.get(root.id)!.w + 1;
   }
   // The router has its tier to itself, so a few fit beside it: the nearest places that don't make the map wider first.
   const top = roots.length === 1 ? out.get(roots[0]!) : undefined;

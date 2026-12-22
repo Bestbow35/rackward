@@ -1,0 +1,18 @@
+brand: Ubiquiti
+model: USW-Flex-Mini
+category: network
+kind: switch
+match: [USMINI, UniFi Flex Mini]
+netbox: ubiquiti-unifi-switch-flex-mini
+rank: 42
+u: 0
+mm: [107, 70, 21]
+mount: desk
+front:
+  checked: true
+  groups: [{type: rj45, speed: 1G, poe: poe-in}, {type: rj45, speed: 1G, count: 4}]
+rear:
+  checked: true
+  groups: [{type: usb-c, role: power}]
+source: https://techspecs.ui.com/unifi/switching/usw-flex-mini
+seen: page

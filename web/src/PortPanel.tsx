@@ -3,13 +3,13 @@
 // rack view draws. A port that is up has a plug in its speed color. Clicking a
 // port shows what it is and what is plugged into it.
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Block, PortDTO, Ports, Slot } from "./api";
-import { cage, describe, drawsPoE, ledOffset, portState } from "./Faceplate";
+import type { Block, PortDTO, Ports, Slot, SuggestionDTO } from "./api";
+import { cage, describe, drawsPoE, ledOffset, panelLines, portState } from "./Faceplate";
+import { frontLook } from "./looks";
+import { sourceName } from "./linkText";
 import { formatSpeed } from "./edges";
 import { speedColor } from "./cables";
 import { href } from "./route";
-
-const sourceName: Record<string, string> = { lldp: "LLDP", lacp: "LACP", fdb: "MAC table", manual: "added by hand" };
 
 /** Ports with no place on a layout, in one row, labelled by name. */
 function portBlock(ports: PortDTO[], label?: string): Block {
@@ -45,7 +45,18 @@ function panelBlocks(data: Ports, byName: Map<string, PortDTO>): Block[] {
   return phys.length ? [portBlock(phys)] : [];
 }
 
-export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: string) => void }) {
+/** What is behind a port with no cable known, when it looks like an unmanaged switch. */
+function unseen(s: SuggestionDTO | undefined): string | undefined {
+  if (!s) return undefined;
+  const more = s.unknown > 0 ? [`${s.unknown} unknown device${s.unknown === 1 ? "" : "s"}`] : [];
+  return `Probably an unmanaged switch, with ${[...s.devices.map((d) => d.name), ...more].join(", ")} behind it.`;
+}
+
+export function PortPanel({ data, behind, onDevice }: {
+  data: Ports;
+  behind?: Map<string, SuggestionDTO>; // by port: what probably is behind an unmanaged switch there
+  onDevice: (id: string) => void;
+}) {
   const byName = new Map(data.ports.map((p) => [p.name, p]));
   const blocks = panelBlocks(data, byName);
   const [sel, setSel] = useState<string | null>(null);
@@ -61,11 +72,17 @@ export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: stri
   }, []);
   if (blocks.length === 0) return null;
 
-  // One cell size for every port, as large as fits (cages are a bit wider).
-  const units = blocks.reduce((n, b) => n + b.cols * (cage(b.type) ? 1.3 : 1), 0);
-  const gapPx = blocks.reduce((n, b) => n + (b.cluster_cols ? Math.floor((b.cols - 1) / b.cluster_cols) * 5 : 0), 0) + (blocks.length - 1) * 10;
-  const cols = blocks.reduce((n, b) => n + b.cols, 0);
-  const cell = Math.max(11, Math.min(26, Math.floor((width - 20 - gapPx - cols * 2) / units)));
+  // The lines of the real panel (decision 0083), and one cell size for every port: as large as the widest line allows
+  // (cages are a bit wider).
+  const lines = panelLines(blocks).map((line) => line.map((x) => x.b));
+  const sum = (line: Block[], f: (b: Block) => number) => line.reduce((n, b) => n + f(b), 0);
+  const fits = lines.map((line) => {
+    const units = sum(line, (b) => (b.gap ?? 0) + b.cols * (cage(b.type) ? 1.3 : 1));
+    const px = sum(line, (b) => b.cols * 2 + (b.cluster_cols ? Math.floor((b.cols - 1) / b.cluster_cols) * 5 : 0)) + (line.length - 1) * 10;
+    return (width - 20 - px) / units;
+  });
+  const cell = Math.max(11, Math.min(26, Math.floor(Math.min(...fits))));
+  const front = frontLook(data.faceplate?.look);
 
   const phys = data.ports.filter((p) => p.physical);
   const up = phys.filter((p) => p.oper_up).length;
@@ -75,59 +92,63 @@ export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: stri
 
   return (
     <div className="pp" ref={box}>
-      <div className="pp-chassis" role="group" aria-label="Front panel, live">
-        {blocks.map((b, bi) => (
-          <div key={bi} className="pp-block">
-            <div
-              className="pp-grid"
-              style={{
-                gridTemplateRows: `repeat(${b.rows}, auto)`,
-                gridTemplateColumns: Array.from({ length: b.cols }, (_, c) =>
-                  b.cluster_cols && c > 0 && c % b.cluster_cols === 0 ? `3px auto` : "auto",
-                ).join(" "),
-              }}
-            >
-              {b.ports.map((s) => {
-                const p = s.interface ? byName.get(s.interface) : undefined;
-                const kind = s.kind || b.type;
-                const sfp = cage(kind);
-                const st = portState(p);
-                const speed = p?.oper_up ? (p.speed_mbps ?? 0) : 0;
-                const bottom = b.rows > 1 && s.row % 2 === 1;
-                const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
-                const label = b.label && b.ports.length === 1 && s.slot < 1000 ? b.label : s.label;
-                return (
-                  <button
-                    key={s.slot}
-                    type="button"
-                    className={`pp-port ${bottom ? "bottom" : ""} ${sel && sel === s.interface ? "sel" : ""}`}
-                    style={{ gridRow: s.row + 1, gridColumn: col }}
-                    title={describe(s, p)}
-                    aria-label={describe(s, p)}
-                    aria-pressed={!!sel && sel === s.interface}
-                    disabled={!s.interface}
-                    onClick={() => s.interface && setSel(sel === s.interface ? null : s.interface)}
-                  >
-                    <small>{label}</small>
-                    <i
-                      className={`pt ${sfp ? "sfp" : "rj"} ${bottom ? "flip" : ""} st-${st} ${speed >= 10000 ? "fast" : ""} ${p?.oper_up ? "plugged" : ""} ${drawsPoE(p) ? "poe" : ""}`}
-                      style={{
-                        ...ledOffset(s.interface ?? s.slot),
-                        ["--ptw" as string]: `${Math.round(cell * (sfp ? 1.3 : 1))}px`,
-                        ["--pt" as string]: `${Math.round(cell * 0.78)}px`,
-                        ...(p?.oper_up ? { ["--cc" as string]: speedColor(speed) } : {}),
-                      }}
-                    >
-                      <b className="lk" />
-                      {!sfp && <b className="ac" />}
-                      {!sfp && drawsPoE(p) && <b className="pw" />}
-                      {p?.oper_up && <u />}
-                    </i>
-                  </button>
-                );
-              })}
-            </div>
-            {b.label && b.ports.length > 1 && <span className="pp-label">{b.label}</span>}
+      <div className={`pp-chassis ${front ? `fin fin-${front.finish} ${front.light ? "" : "dark"}` : ""}`} role="group" aria-label="Front panel, live">
+        {lines.map((line, li) => (
+          <div key={li} className="pp-line">
+            {line.map((b, bi) => (
+              <div key={bi} className="pp-block" style={b.gap ? { marginLeft: Math.round(b.gap * cell) } : undefined}>
+                <div
+                  className="pp-grid"
+                  style={{
+                    gridTemplateRows: `repeat(${b.rows}, auto)`,
+                    gridTemplateColumns: Array.from({ length: b.cols }, (_, c) =>
+                      b.cluster_cols && c > 0 && c % b.cluster_cols === 0 ? `3px auto` : "auto",
+                    ).join(" "),
+                  }}
+                >
+                  {b.ports.map((s) => {
+                    const p = s.interface ? byName.get(s.interface) : undefined;
+                    const kind = s.kind || b.type;
+                    const sfp = cage(kind);
+                    const st = portState(p);
+                    const speed = p?.oper_up ? (p.speed_mbps ?? 0) : 0;
+                    const bottom = b.rows > 1 && s.row % 2 === 1;
+                    const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
+                    const label = b.label && b.ports.length === 1 && s.slot < 1000 ? b.label : s.label;
+                    return (
+                      <button
+                        key={s.slot}
+                        type="button"
+                        className={`pp-port ${bottom ? "bottom" : ""} ${sel && sel === s.interface ? "sel" : ""}`}
+                        style={{ gridRow: s.row + 1, gridColumn: col }}
+                        title={describe(s, p)}
+                        aria-label={describe(s, p)}
+                        aria-pressed={!!sel && sel === s.interface}
+                        disabled={!s.interface}
+                        onClick={() => s.interface && setSel(sel === s.interface ? null : s.interface)}
+                      >
+                        <small>{label}</small>
+                        <i
+                          className={`pt ${sfp ? "sfp" : "rj"} ${bottom ? "flip" : ""} st-${st} ${speed >= 10000 ? "fast" : ""} ${p?.oper_up ? "plugged" : ""} ${drawsPoE(p) ? "poe" : ""}`}
+                          style={{
+                            ...ledOffset(s.interface ?? s.slot),
+                            ["--ptw" as string]: `${Math.round(cell * (sfp ? 1.3 : 1))}px`,
+                            ["--pt" as string]: `${Math.round(cell * 0.78)}px`,
+                            ...(p?.oper_up ? { ["--cc" as string]: speedColor(speed) } : {}),
+                          }}
+                        >
+                          <b className="lk" />
+                          {!sfp && <b className="ac" />}
+                          {!sfp && drawsPoE(p) && <b className="pw" />}
+                          {p?.oper_up && <u />}
+                        </i>
+                      </button>
+                    );
+                  })}
+                </div>
+                {b.label && b.ports.length > 1 && <span className="pp-label">{b.label}</span>}
+              </div>
+            ))}
           </div>
         ))}
       </div>
@@ -141,6 +162,11 @@ export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: stri
         {poe > 0 && (
           <span>
             PoE <strong>{poe.toFixed(0)} W</strong>
+          </span>
+        )}
+        {data.unattached.length > 0 && (
+          <span title="Cables whose port on this device isn't known: see Connections">
+            <strong>{data.unattached.length}</strong> on an unknown port
           </span>
         )}
         {!sel && <span className="muted">Click a port for details</span>}
@@ -197,7 +223,7 @@ export function PortPanel({ data, onDevice }: { data: Ports; onDevice: (id: stri
               ))}
             </ul>
           ) : (
-            <p className="muted small">{selected.oper_up ? "Up, but nothing identified on it." : "Nothing plugged in."}</p>
+            <p className="muted small">{selected.oper_up ? (unseen(behind?.get(selected.name)) ?? "Up, but nothing identified on it.") : "Nothing plugged in."}</p>
           )}
           {(selected.jacks ?? []).map((j) => (
             <p key={`${j.jack_id}/${j.port}`} className="small">

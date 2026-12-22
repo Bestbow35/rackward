@@ -12,7 +12,7 @@ import { duration, watts } from "./PowerPage";
 import type { Wire, WireEnd } from "./RackCables";
 import { href } from "./route";
 
-const statusText = { up: "Up", down: "Down", unknown: "Status unknown", gone: "Not seen any more" };
+const statusText = { up: "Up", down: "Down", unknown: "Status unknown", nodata: "No data", gone: "Not seen any more" };
 const upsText: Record<string, string> = { online: "On mains", on_battery: "On battery", bypass: "Bypass", off: "Output off" };
 const FEW = 8;
 

@@ -1,0 +1,19 @@
+brand: Cisco
+model: SG300-28
+category: network
+kind: switch
+netbox: cisco-sg300-28
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 24, rows: 2, order: sequential, cluster: 6}
+    - {type: rj45, speed: 1G, count: 2, rows: 2}
+    - {type: rj45, speed: 1G, count: 2, rows: 2, shared: true}
+    - {type: sfp, speed: 1G, count: 2, rows: 2, start: 27, shared: true}
+rear:
+  checked: false
+  groups: [{type: c14}]
+source: https://raw.githubusercontent.com/netbox-community/devicetype-library/master/elevation-images/Cisco/cisco-sg300-28.front.jpg
+seen: photo

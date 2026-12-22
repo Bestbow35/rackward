@@ -48,7 +48,12 @@ type ManualDevice struct {
 	Vendor string           `json:"vendor,omitempty"`
 	Model  string           `json:"model,omitempty"`
 	MgmtIP string           `json:"mgmt_ip,omitempty"`
-	Ports  int              `json:"ports"` // Port1..PortN (rj45); 0 = ports unknown
+	Ports  int              `json:"ports"` // Port1..PortN; 0 = ports unknown
+	// Gear is its exact model, Parts what is in it (decision 0119). The API turns
+	// them into Ports and Kinds (of Port1, Port2 …; none = rj45).
+	Gear  string                `json:"gear,omitempty"`
+	Parts map[string]string     `json:"parts,omitempty"`
+	Kinds []model.InterfaceKind `json:"-"`
 }
 
 func (m *ManualDevice) clean() error {
@@ -73,6 +78,26 @@ func (m *ManualDevice) clean() error {
 			return invalid("mgmt_ip: not an IP address")
 		}
 		m.MgmtIP = a.Unmap().String()
+	}
+	return cleanGear(m.Gear, m.Parts)
+}
+
+// saveManualGear sets the kinds of a device's ports and its model. Without a
+// model nothing changes: one chosen on its page stays.
+func saveManualGear(ctx context.Context, tx *sql.Tx, id string, in ManualDevice) error {
+	if in.Gear == "" {
+		return nil
+	}
+	for i, k := range in.Kinds {
+		if _, err := tx.ExecContext(ctx, `UPDATE interface SET kind = ? WHERE id = ?`, string(k), id+"/"+portName(i+1)); err != nil {
+			return fmt.Errorf("store: port kinds: %w", err)
+		}
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO faceplate_override (device_id, model, layout, parts) VALUES (?, ?, NULL, ?)
+		ON CONFLICT (device_id) DO UPDATE SET layout = CASE WHEN model = excluded.model THEN layout END, model = excluded.model,
+		parts = excluded.parts, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`, id, in.Gear, partsText(in.Parts))
+	if err != nil {
+		return fmt.Errorf("store: save the model: %w", err)
 	}
 	return nil
 }
@@ -136,6 +161,9 @@ func addManualDevice(ctx context.Context, tx *sql.Tx, id string, in ManualDevice
 		return fmt.Errorf("store: add device: %w", err)
 	}
 	if err := setManualPorts(ctx, tx, id, 0, in.Ports); err != nil {
+		return err
+	}
+	if err := saveManualGear(ctx, tx, id, in); err != nil {
 		return err
 	}
 	_, err := insertEvents(ctx, tx, []model.Event{{TS: now, Kind: model.EventDeviceAdded, DeviceID: id,
@@ -209,6 +237,9 @@ func (s *Store) UpdateManualDevice(ctx context.Context, id string, in ManualDevi
 			return err
 		}
 		if err := setManualPorts(ctx, tx, id, old.Ports, in.Ports); err != nil {
+			return err
+		}
+		if err := saveManualGear(ctx, tx, id, in); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE device SET kind = ?, name = ?, vendor = ?, model = ?, mgmt_ip = ?,
@@ -519,7 +550,8 @@ func (s *Store) DismissSuggestion(ctx context.Context, id string, restore bool) 
 // AcceptSuggestion turns a suggestion into a manual unmanaged switch cabled
 // to the suggested port (name "" = a default), in one transaction. It
 // returns the new device's ID.
-func (s *Store) AcceptSuggestion(ctx context.Context, id, name string) (string, error) {
+// in is what the user said it is: a name and a model, both optional.
+func (s *Store) AcceptSuggestion(ctx context.Context, id string, in ManualDevice) (string, error) {
 	dev := newDeviceID()
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		x, err := suggestion(ctx, tx, id)
@@ -534,8 +566,7 @@ func (s *Store) AcceptSuggestion(ctx context.Context, id, name string) (string, 
 			x.DeviceID).Scan(&sw); err != nil {
 			return err
 		}
-		in := ManualDevice{Name: strings.TrimSpace(name), Kind: model.KindUnmanaged}
-		if in.Name == "" {
+		if in.Name = strings.TrimSpace(in.Name); in.Name == "" {
 			in.Name = "Unmanaged switch (" + sw + " " + x.Port + ")"
 		}
 		if err := in.clean(); err != nil {

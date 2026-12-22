@@ -1,0 +1,19 @@
+# Gear library files
+
+One file per exact model, `gear/<brand>/<model>.yaml`, and one entry in `gear/specs.yaml`. The id is `<brand>-<model>`; it never changes
+once released.
+
+1. **Find the source**: the maker's spec page, data sheet or manual, or a review with photos. Never a shop's text or another model.
+2. **Write the spec first**, in `specs.yaml`, from the source alone:
+   - `front: 8 rj45/1G/poe+, 2 sfp+/10G`: count, socket, then speed, PoE and role. Socket types and roles: `Sockets` and `roles` in
+     `internal/gear/gear.go`.
+   - `front_panel: 1/2 3/4 .. 7/8 9 10`: the names printed on it, left to right as you look at that side. `/` = below, `|` = next line
+     down, `..` = and so on, `[psu1]` = a slot. Leave it out unless you see every socket in a figure or photo.
+   - `todo:` says what is still unknown. A model with a `todo` can't be added.
+3. **Write the gear file**. `checked: true` only for a side with a panel in the spec. Labels: a number is the printed number; `label` or
+   `labels` for a printed name; `titles` for what a port is for.
+4. `go test ./internal/gear` compares the two and says what differs. If they differ, open the source again: don't copy one to the other.
+
+Left out for now, because their spec still has a `todo`: see `todo:` in `specs.yaml`. `grep -B6 'todo:' gear/specs.yaml` lists them.
+
+No photos, logos or drawings from makers in the repository.

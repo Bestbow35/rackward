@@ -20,6 +20,9 @@ export interface BmcSubject {
 const serverish = (kind: string) => kind === "server" || kind === "nas";
 const looksLikeBmcVendor = (v?: string) => /dell|hewlett|\bhpe?\b|super ?micro|lenovo|cisco/i.test(v ?? "");
 
+/** Whether its management is worth a section near the top; for any other device it is a question at the end. */
+export const showsBmc = (d: BmcSubject) => serverish(d.kind) || !!d.bmc || !!d.bmc_of || looksLikeBmcVendor(d.vendor);
+
 export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
   d: BmcSubject;
   nodes?: TopoNode[];

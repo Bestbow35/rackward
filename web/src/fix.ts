@@ -302,7 +302,7 @@ const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep
   version_changed: () => [{ title: "Does it still work?", text: "An update was installed. If something broke since, read its release notes, or go back to the earlier version from a backup.", link: { to: href({ page: "updates" }), label: "Open Updates" } }],
   device_new: (_, d) => [{ title: "Do you know it?", text: "Give it a name if you do. If not, look at its maker and where it is connected, and change your Wi-Fi password if it shouldn't be there.", link: d ? { to: href({ page: "device", id: d.id }), label: `Open ${d.name}` } : undefined }],
   ip_changed: (_, d) => [{ title: "Should it keep one address?", text: "If other things reach it by its address, make a DHCP reservation for it on your router. Then correct the address wherever the old one was entered, Rackward's sources included.", link: d ? { to: href({ page: "device", id: d.id }), label: `Open ${d.name}` } : undefined }],
-  link_moved: () => [{ title: "Did you move the cable?", text: "Then nothing is wrong. If not, check that it is on the port you meant: another port can have another network or speed.", link: { to: href({ page: "map" }), label: "Open the map" } }],
+  link_moved: (_, d) => [{ title: "Did you move the cable?", text: "Then nothing is wrong. If not, check that it is on the port you meant: another port can have another network or speed.", link: { to: href({ page: "map", device: d?.id }), label: "Open the map" } }],
 };
 
 /** The steps for one alert. device is its incident's, for subjects that don't name one. */
@@ -340,7 +340,7 @@ export function alertFix(a: AlertDTO, k: Known, device?: string): Fix {
     case "link_down":
       out.steps = [
         { title: "Is the device at the other end on?", text: "A device that is switched off takes its link down with it. Then start that one." },
-        { title: "Check the cable", text: "Press both plugs in until they click, look at the port lights, then try another cable and another port.", link: { to: href({ page: "map" }), label: "Open the map" } },
+        { title: "Check the cable", text: "Press both plugs in until they click, look at the port lights, then try another cable and another port.", link: { to: href({ page: "map", device }), label: "Open the map" } },
         { title: "Check the port's settings", text: "On the switch: the port is enabled, and its PoE is on if it powers the device." },
         { title: "If you unplugged it on purpose", text: "Nothing is broken. The alert closes when the link is back." },
       ];

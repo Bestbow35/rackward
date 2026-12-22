@@ -10,6 +10,7 @@ import { href } from "./route";
 const layoutName: Record<string, string> = {
   override: "your layout",
   "local-hint": "local hint file",
+  gear: "exact model",
   photo: "layout from a product photo",
   hint: "hint file",
   rule: "vendor rule",

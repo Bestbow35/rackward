@@ -1,0 +1,17 @@
+brand: MikroTik
+model: CRS310-8G+2S+IN
+category: network
+kind: switch
+netbox: mikrotik-crs310-8g-plus-2s-plus-in
+rank: 63
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: usb-a}
+    - {type: rj45, speed: 2.5G, count: 8, rows: 2, order: even-top}
+    - {type: sfp+, speed: 10G, count: 2}
+source: https://mikrotik.com/product/crs310_8g_2s_in
+seen: photo

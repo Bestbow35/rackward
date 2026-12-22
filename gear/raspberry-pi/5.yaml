@@ -1,0 +1,23 @@
+brand: Raspberry Pi
+model: Pi 5
+category: boards
+kind: computer
+match: [Raspberry Pi 5]
+netbox: raspberry-pi-rpi5
+rank: 2
+u: 0
+mm: [85, 56, 17]
+mount: board
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2, label: USB3}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2, label: USB2}
+side:
+  checked: true
+  groups:
+    - {type: usb-c, role: power}
+    - {type: micro-hdmi, count: 2, labels: [HDMI0, HDMI1]}
+source: https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-product-brief.pdf
+seen: datasheet

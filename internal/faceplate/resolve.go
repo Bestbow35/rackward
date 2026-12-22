@@ -20,6 +20,7 @@ const (
 	SourceOverride  = "override"   // saved from the UI for this device
 	SourceLocalHint = "local-hint" // <faceplates.dir>/<vendor>/<model>.yaml
 	SourceHint      = "hint"       // embedded faceplates/<vendor>/<model>.yaml
+	SourceGear      = "gear"       // the gear library (decision 0118)
 	SourcePhoto     = "photo"      // catalog ports + faceplates/_panels.yaml (approximate)
 	SourceRule      = "rule"       // catalog ports + faceplates/_rules.yaml (approximate)
 	SourceCatalog   = "catalog"    // catalog ports + generic layout (approximate)
@@ -37,10 +38,29 @@ type Device struct {
 
 // Override is a per-device choice saved from the UI.
 type Override struct {
-	DeviceID  string    `json:"device_id"`
-	Model     string    `json:"model,omitempty"` // catalog slug chosen with "choose model"
-	Layout    *Layout   `json:"layout,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+	DeviceID string  `json:"device_id"`
+	Model    string  `json:"model,omitempty"` // catalog slug chosen with "choose model"
+	Layout   *Layout `json:"layout,omitempty"`
+	// Parts are the add-ons in a gear model's slots: slot id → part id (decision 0118).
+	Parts     map[string]string `json:"parts,omitempty"`
+	UpdatedAt time.Time         `json:"updated_at"`
+}
+
+// GearSource is the gear library (internal/gear, decision 0118).
+type GearSource interface {
+	// ByID is the model saved as id; nil = no such model.
+	ByID(id string, parts map[string]string) *GearPlate
+	// Find is the model for a port catalog type, or for the names a device reports.
+	Find(slug, vendor string, models ...string) *GearPlate
+}
+
+// GearPlate is a gear model's network ports as a layout.
+type GearPlate struct {
+	ID, Brand, Model, NetBox string
+	Layout                   *Layout
+	Checked                  bool                  // every place was read from a figure or photo
+	ByOrder                  bool                  // a computer: which port is which can't be told from its names
+	Kinds                    []model.InterfaceKind // of its network ports, in the device's own order (port_index 1, 2, …)
 }
 
 // OverrideStore reads saved overrides (internal/store).
@@ -104,6 +124,8 @@ type Faceplate struct {
 	Layout *Layout `json:"layout"`
 	// Override is set when the device has a saved override.
 	Override *Override `json:"override,omitempty"`
+	// Gear is the gear library model it is, whatever its layout comes from.
+	Gear string `json:"gear,omitempty"`
 }
 
 // Block is one drawn group of ports.
@@ -136,6 +158,9 @@ type Slot struct {
 	Title string `json:"title,omitempty"`
 	// Pinned is the live port the user pinned here (decision 0083).
 	Pinned string `json:"pinned,omitempty"`
+	// Socket is this position in the gear library ("p7", "ndc.p1"): what a rack
+	// cable on it is saved with when nothing reports the port (decision 0118).
+	Socket string `json:"socket,omitempty"`
 	// Interface is the live interface on this slot ("" = not reported).
 	Interface string `json:"interface,omitempty"`
 	MatchedBy string `json:"matched_by,omitempty"` // pinned | name | port_index | order
@@ -197,7 +222,8 @@ type Resolver struct {
 	Looks     Looks
 	Aliases   Aliases
 	Overrides OverrideStore
-	Online    Online // nil = online fetch off
+	Gear      GearSource // nil = none
+	Online    Online     // nil = online fetch off
 	Log       *slog.Logger
 }
 
@@ -206,6 +232,7 @@ type Options struct {
 	LocalDir   string // faceplates.dir: extra hint files ("" = none)
 	CatalogDir string // overlay from `rackward catalog update` ("" = embedded only)
 	Overrides  OverrideStore
+	Gear       GearSource // the gear library (decision 0118); nil = none
 	Online     Online
 	Log        *slog.Logger
 }
@@ -254,7 +281,7 @@ func New(o Options) (*Resolver, error) {
 		return nil, err
 	}
 	r := &Resolver{Catalog: cat, Embedded: LoadHints(faceplates.FS), Rules: rules, Panels: panels, Looks: looks, Aliases: aliases,
-		Overrides: o.Overrides, Online: o.Online, Log: o.Log}
+		Overrides: o.Overrides, Gear: o.Gear, Online: o.Online, Log: o.Log}
 	for _, e := range r.Embedded.Errors {
 		o.Log.Error("faceplates: built-in hint file skipped", "err", e)
 	}
@@ -374,10 +401,21 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 		ov = o
 	}
 	slug := ""
+	var gear *GearPlate
 	if ov != nil {
 		slug = ov.Model
+		if r.Gear != nil && ov.Model != "" {
+			if gear = r.Gear.ByID(ov.Model, ov.Parts); gear != nil {
+				slug = gear.NetBox
+			}
+		}
 	}
-	m := r.Match(ctx, d, slug, fetch)
+	var m *Match
+	if gear != nil && slug == "" {
+		m = &Match{By: "gear", Input: gear.ID, Manufacturer: gear.Brand, Model: gear.Model, SKU: gear.Model}
+	} else {
+		m = r.Match(ctx, d, slug, fetch)
+	}
 	fp := &Faceplate{Match: m, Override: ov, Extra: []string{}, Groups: []Block{}}
 	if m != nil && m.Type == nil && m.SKU == "" {
 		fp.Match = nil
@@ -387,13 +425,25 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 	if m != nil {
 		hintKeys = append(hintKeys, m.PartNumber, m.SKU, m.Model)
 	}
-	hintKeys = append(hintKeys, d.Model, d.ModelCode)
+	if !r.choseOther(ctx, d, m, gear) {
+		hintKeys = append(hintKeys, d.Model, d.ModelCode)
+	}
 	var t *catalog.DeviceType
 	if m != nil {
 		t = m.Type
 	}
 	phys := physical(live)
+	if gear == nil && r.Gear != nil {
+		if t != nil {
+			gear = r.Gear.Find(t.Slug, "")
+		} else {
+			gear = r.Gear.Find("", d.Vendor, d.Model, d.ModelCode)
+		}
+	}
 
+	if gear != nil {
+		fp.Gear = gear.ID
+	}
 	var layout *Layout
 	var catalogPorts []catalog.Port
 	switch {
@@ -405,6 +455,8 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 	case r.Embedded.Find(d.Vendor, hintKeys...) != nil:
 		layout, fp.Source = r.Embedded.Find(d.Vendor, hintKeys...), SourceHint
 		fp.HintFile = "faceplates/" + layout.file
+	case gear != nil && (gear.Checked || t == nil || r.Panels[t.Slug] == ""):
+		layout, fp.Source, fp.Approximate = gear.Layout, SourceGear, !gear.Checked || gear.ByOrder
 	case t != nil && r.Panels[t.Slug] != "":
 		var err error
 		if layout, catalogPorts, err = panelLayout(t, r.Panels[t.Slug]); err != nil {
@@ -443,12 +495,66 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 		catalogPorts = borrow(layout, t.Interfaces) // same ports: borrow catalog names and PoE
 	}
 	fp.Groups = place(layout, catalogPorts, d.OS)
+	if gear != nil && fp.Source != SourceGear {
+		borrowSockets(fp.Groups, gear.Layout)
+	}
 	if fp.Source == SourceGeneric {
 		assignInOrder(fp.Groups, phys)
 	} else {
 		fp.Extra = assign(fp.Groups, phys)
 	}
 	return fp
+}
+
+// choseOther reports that the user chose another model than the one the device
+// reports: the hint file of the reported one then doesn't count (decision 0118).
+func (r *Resolver) choseOther(ctx context.Context, d Device, m *Match, gear *GearPlate) bool {
+	switch {
+	case m == nil:
+		return false
+	case m.By == "override":
+		own := r.Match(ctx, d, "", false)
+		return own == nil || own.Slug != m.Slug
+	case m.By == "gear": // chosen, and not in the port catalog
+		own := r.Gear.Find("", d.Vendor, d.Model, d.ModelCode)
+		return own == nil || own.ID != gear.ID
+	}
+	return false
+}
+
+// borrowSockets gives a hint file's or the user's layout the socket names of
+// the gear library, when both have the same ports in the same order.
+func borrowSockets(blocks []Block, gear *Layout) {
+	split := func(blocks []Block) (net, console []*Slot) {
+		for i := range blocks {
+			for j := range blocks[i].Ports {
+				if s := &blocks[i].Ports[j]; s.Kind == Console {
+					console = append(console, s)
+				} else {
+					net = append(net, s)
+				}
+			}
+		}
+		return net, console
+	}
+	net, console := split(blocks)
+	from, fromConsole := split(place(gear, nil, ""))
+	if len(net) != len(from) {
+		return
+	}
+	for i, s := range net {
+		if s.Number != from[i].Number || (groupTypes[s.Kind] == model.IfRJ45) != (groupTypes[from[i].Kind] == model.IfRJ45) {
+			return
+		}
+	}
+	for i, s := range net {
+		s.Socket = from[i].Socket
+	}
+	for i, s := range console {
+		if len(console) == len(fromConsole) {
+			s.Socket = fromConsole[i].Socket
+		}
+	}
 }
 
 func modelName(d Device, m *Match) string {
@@ -627,33 +733,49 @@ func borrow(l *Layout, ports []catalog.Port) []catalog.Port {
 		}
 	}
 	copper := func(k model.InterfaceKind) bool { return k == model.IfRJ45 }
-	used := make([]bool, len(cand))
-	out := make([]catalog.Port, 0, n)
+	var kinds []model.InterfaceKind // of each network position
 	for _, g := range l.Groups {
-		if g.Type == Console {
-			continue
+		for k := 0; k < g.Count && g.Type != Console; k++ {
+			kinds = append(kinds, groupTypes[g.Type])
 		}
-		kind := groupTypes[g.Type]
-		for k := 0; k < g.Count; k++ {
-			// the next port of the same kind, else any copper or cage as the group is
-			free := func(ok func(model.InterfaceKind) bool) int {
-				for j, p := range cand {
-					if !used[j] && ok(p.Media()) {
-						return j
-					}
+	}
+	// Catalog ports are in the device's order, so positions take them in that
+	// order too: a front may count from right to left (decision 0118).
+	at := make([]int, len(kinds))
+	for i := range at {
+		at[i] = i
+	}
+	if len(l.device) == len(kinds) {
+		slices.SortStableFunc(at, func(a, b int) int {
+			x, y := l.device[a], l.device[b]
+			if (x == 0) != (y == 0) {
+				return y - x // no place of its own: last
+			}
+			return x - y
+		})
+	}
+	used := make([]bool, len(cand))
+	out := make([]catalog.Port, len(kinds))
+	for _, pos := range at {
+		kind := kinds[pos]
+		// the next port of the same kind, else any copper or cage as the group is
+		free := func(ok func(model.InterfaceKind) bool) int {
+			for j, p := range cand {
+				if !used[j] && ok(p.Media()) {
+					return j
 				}
-				return -1
 			}
-			j := free(func(m model.InterfaceKind) bool { return m == kind })
-			if j < 0 {
-				j = free(func(m model.InterfaceKind) bool { return copper(m) == copper(kind) })
-			}
-			if j < 0 {
-				return cand // the kinds don't add up: in order
-			}
-			used[j] = true
-			out = append(out, cand[j])
+			return -1
 		}
+		j := free(func(m model.InterfaceKind) bool { return m == kind })
+		if j < 0 {
+			j = free(func(m model.InterfaceKind) bool { return copper(m) == copper(kind) })
+		}
+		if j < 0 {
+			return cand // the kinds don't add up: in order
+		}
+		used[j] = true
+		out[pos] = cand[j]
 	}
 	return out
 }
@@ -688,6 +810,9 @@ func place(l *Layout, catalogPorts []catalog.Port, osName string) []Block {
 		for i := 0; i < g.Count; i++ {
 			slot++
 			s := Slot{Slot: slot, Number: start + i, Kind: g.Type}
+			if slot <= len(l.sockets) {
+				s.Socket = l.sockets[slot-1]
+			}
 			if !console {
 				index++
 				s.Index = index
