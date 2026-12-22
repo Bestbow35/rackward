@@ -53,6 +53,9 @@ type RackItem struct {
 	DeviceID string
 	Position int
 	Height   int
+	Slot     int  // on a shelf: its place, 0 = left, of Slots
+	Slots    int  // 0 = not on a shelf
+	Rear     bool // on the rear rails: seen only where nothing in front hides it
 }
 
 // Rack is a rack elevation. Index numbers racks for their fake names.

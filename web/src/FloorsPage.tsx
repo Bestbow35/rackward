@@ -1205,7 +1205,7 @@ function ItemPanel(p: ItemPanelProps) {
       )}
       {item.kind === "rack" && (
         <p>
-          <a href={href({ page: "racks" })}>Open the racks</a>
+          <a href={href({ page: "racks", rack: item.rack_id })}>Open the rack</a>
         </p>
       )}
       {item.kind === "jack" && <JackPanel {...p} />}
@@ -1428,7 +1428,7 @@ export function TraceView({ trace }: { trace: Trace }) {
             {h.kind === "port" && h.device_id ? (
               <a href={href({ page: "device", id: h.device_id, port: h.iface || undefined })}>{h.text}</a>
             ) : h.kind === "panel" || (h.kind === "port" && h.rack_id) ? (
-              <a href={href({ page: "racks" })}>{h.text}</a>
+              <a href={href({ page: "racks", rack: h.rack_id })}>{h.text}</a>
             ) : (
               h.text
             )}

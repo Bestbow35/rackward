@@ -51,6 +51,8 @@ var auditActions = map[string]auditAction{
 	"PUT /api/power/feeds":                   {model.LogConfig, "Changed what a UPS, PDU or plug powers"},
 	"PUT /api/rack-items/{id}":               {model.LogConfig, "Changed rack item {id}"},
 	"DELETE /api/rack-items/{id}":            {model.LogConfig, "Removed rack item {id}"},
+	"POST /api/rack-items/{id}/swap":         {model.LogConfig, "Swapped rack item {id} with another"},
+	"POST /api/racks/undo":                   {model.LogConfig, "Undid the last rack change"},
 	"POST /api/rack-cables":                  {model.LogConfig, "Added a patch cable"},
 	"PUT /api/rack-cables/{id}":              {model.LogConfig, "Changed patch cable {id}"},
 	"DELETE /api/rack-cables/{id}":           {model.LogConfig, "Removed patch cable {id}"},

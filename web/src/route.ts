@@ -1,4 +1,4 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks, #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map, #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -9,7 +9,7 @@ export type Route =
   | { page: "domains" }
   | { page: "device"; id: string; port?: string }
   | { page: "models" }
-  | { page: "racks" }
+  | { page: "racks"; item?: number; device?: string; rack?: number; mount?: string } // one thing selected, a rack to show, or a device to mount
   | { page: "floors"; id?: number; item?: number } // M23: a floor, an item on it
   | { page: "services"; id?: number }
   | { page: "alerts"; id?: number }
@@ -78,7 +78,10 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "home") return { page: "home", layout: new URLSearchParams(query ?? "").get("layout") || undefined };
   if (parts[0] === "domains") return { page: "domains" };
   if (parts[0] === "models") return { page: "models" };
-  if (parts[0] === "racks") return { page: "racks" };
+  if (parts[0] === "racks") {
+    const q = new URLSearchParams(query ?? "");
+    return { page: "racks", item: Number(q.get("item")) || undefined, device: q.get("device") || undefined, rack: Number(q.get("rack")) || undefined, mount: q.get("mount") || undefined };
+  }
   if (parts[0] === "floors") {
     const id = Number(parts[1]) || undefined;
     return { page: "floors", id, item: id ? Number(parts[2]) || undefined : undefined };
@@ -128,7 +131,10 @@ export function href(r: Route): string {
     case "models":
       return "#/models";
     case "racks":
-      return "#/racks";
+      if (r.item) return `#/racks?item=${r.item}`;
+      if (r.device) return `#/racks?device=${encodeURIComponent(r.device)}`;
+      if (r.rack) return `#/racks?rack=${r.rack}`;
+      return r.mount ? `#/racks?mount=${encodeURIComponent(r.mount)}` : "#/racks";
     case "floors":
       return r.id ? `#/floors/${r.id}${r.item ? "/" + r.item : ""}` : "#/floors";
     case "sources":

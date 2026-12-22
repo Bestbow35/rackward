@@ -346,6 +346,8 @@ func build(d Deps) (http.Handler, []string) {
 	api("POST /api/rack-items", s.addRackItem)
 	api("PUT /api/rack-items/{id}", s.putRackItem)
 	api("DELETE /api/rack-items/{id}", s.deleteRackItem)
+	api("POST /api/rack-items/{id}/swap", s.swapRackItems)
+	api("POST /api/racks/undo", s.undoRack)
 	api("POST /api/rack-cables", s.addRackCable)
 	api("PUT /api/rack-cables/{id}", s.putRackCable)
 	api("DELETE /api/rack-cables/{id}", s.deleteRackCable)

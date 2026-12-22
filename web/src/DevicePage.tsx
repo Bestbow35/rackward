@@ -602,7 +602,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <div>
                   <dt>Rack</dt>
                   <dd>
-                    <a href={href({ page: "racks" })}>
+                    <a href={href(where ? { page: "racks", device: id } : { page: "racks", mount: id })}>
                       {where
                         ? `${where.rack} · ${where.height === 1 ? `U${where.position}` : `U${where.position}–U${where.position + where.height - 1}`}`
                         : "Not in a rack — mount it"}

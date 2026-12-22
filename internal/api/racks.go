@@ -17,6 +17,9 @@ type RackData interface {
 	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
 	UpdateRackItem(ctx context.Context, id int64, it store.RackItem) error
 	DeleteRackItem(ctx context.Context, id int64) error
+	SwapRackItems(ctx context.Context, a, b int64) error
+	LastRackUndo(ctx context.Context) (*store.RackUndo, error)
+	UndoRack(ctx context.Context, id int64) (string, error)
 	RackCables(ctx context.Context) ([]store.RackCable, error)
 	AddRackCable(ctx context.Context, c store.RackCable) (int64, error)
 	UpdateRackCable(ctx context.Context, id int64, l store.CableLook) error
@@ -65,14 +68,19 @@ type rackItemBody struct {
 	Ports    int    `json:"ports"`
 	Position int    `json:"position"`
 	Height   int    `json:"height"`
+	ShelfID  int64  `json:"shelf_id"` // on this shelf: rack, position, height and side are the shelf's
+	Slot     int    `json:"slot"`
+	Side     string `json:"side"`  // front (default) or rear
+	Depth    string `json:"depth"` // full, half or "" = by kind
 }
 
 func (b rackItemBody) item() store.RackItem {
 	return store.RackItem{RackID: b.RackID, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, Model: b.Model,
-		Preset: b.Preset, Ports: b.Ports, Position: b.Position, Height: b.Height}
+		Preset: b.Preset, Ports: b.Ports, Position: b.Position, Height: b.Height,
+		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth}
 }
 
-// GET /api/racks → {racks: [{id, name, units, width, items: [...]}], cables, kinds, widths, colors, max_units}
+// GET /api/racks → {racks: [{id, name, units, width, items: [...]}], cables, undo: {id, what, at} | null, kinds, widths, colors, max_units}
 func (s *server) rackList(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -90,7 +98,12 @@ func (s *server) rackList(w http.ResponseWriter, r *http.Request) {
 		s.manualError(w, "load rack cables", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"racks": racks, "cables": cables, "kinds": store.RackItemKinds,
+	undo, err := rd.LastRackUndo(ctx)
+	if err != nil {
+		s.manualError(w, "load what can be undone", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"racks": racks, "cables": cables, "undo": undo, "kinds": store.RackItemKinds,
 		"widths": store.RackWidths, "colors": store.CableColors, "media": store.CableMedia, "max_units": store.MaxRackUnits})
 }
 
@@ -198,6 +211,53 @@ func (s *server) putRackItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"id": id})
+}
+
+// POST /api/rack-items/{id}/swap {with}: the two items change places.
+func (s *server) swapRackItems(w http.ResponseWriter, r *http.Request) {
+	rd, ok := s.racks(w)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var b struct {
+		With int64 `json:"with"`
+	}
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := rd.SwapRackItems(ctx, id, b.With); err != nil {
+		s.manualError(w, "swap them", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/racks/undo {id}: undoes the last change, which must be the one GET /api/racks offered.
+func (s *server) undoRack(w http.ResponseWriter, r *http.Request) {
+	rd, ok := s.racks(w)
+	if !ok {
+		return
+	}
+	var b struct {
+		ID int64 `json:"id"`
+	}
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	what, err := rd.UndoRack(ctx, b.ID)
+	if err != nil {
+		s.manualError(w, "undo it", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"what": what})
 }
 
 // DELETE /api/rack-items/{id}

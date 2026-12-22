@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import type { PowerMeter, Rack, RackCable, RackItem, TopoLink, TopoNode } from "./api";
+import type { Preset } from "./hardware";
+import type { Wire } from "./RackCables";
+import {
+  canSwap, copyLabel, findItems, freeStarts, lampOf, modelText, nudge, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion, tintsFor, troubleOf, upsScreen, usedUnits, wiresOf,
+} from "./rackView";
+
+const sw: Preset = { id: "sw", name: "Switch, 24 ports", category: "network", kind: "switch", height: 1, ports: 24, look: { t: "switch", style: "generic", sfp: 0 } };
+const node = (x: Partial<TopoNode> = {}): TopoNode => ({ id: "d", name: "d", kind: "switch", status: "up", present: true, source: "", sources: [], ports: 0, position: null, ...x });
+const ups = (x: Partial<PowerMeter>): PowerMeter => ({ device_id: "d", device_name: "d", source: "", kind: "ups", name: "u", read_at: "", ...x });
+const cable = (id: number, a: [number, string], b?: [number, string]): RackCable => ({ id, a_item: a[0], a_port: a[1], b_item: b?.[0], b_port: b?.[1], color: "blue" });
+const wire = (key: string, a: [number, string], b?: [number, string], link?: string): Wire => ({
+  key, a: { item: a[0], port: a[1] }, b: b && { item: b[0], port: b[1] }, physical: "", media: "copper", speed: 0, down: false, idle: false, rear: false, title: "",
+  link: link ? ({ id: link } as TopoLink) : undefined,
+});
+
+describe("modelText", () => {
+  it("prefers what was typed, then what the device reports, then the drawing", () => {
+    expect(modelText({ model: "Mine", height: 1 }, sw, node({ model_name: "Lite 16" }))).toBe("Mine");
+    expect(modelText({ height: 1 }, sw, node({ model: "L-16", model_name: "Lite 16" }))).toBe("Lite 16");
+    expect(modelText({ height: 1 }, sw, node())).toBe("Switch, 24 ports");
+    expect(modelText({ ports: 48, height: 1 }, sw)).toBe("Switch, 48 ports");
+    expect(modelText({ height: 2 }, { ...sw, name: "Shelf, 1U" })).toBe("Shelf, 2U");
+  });
+});
+
+describe("status", () => {
+  it("doesn't call a UPS on battery, or a device with a health warning, fine", () => {
+    expect(lampOf(node(), ups({ state: "on_battery" }))).toBe("warn");
+    expect(lampOf(node({ health: { status: "warning", ok: 3, warning: 1, degraded: 0, unknown: 0 } }))).toBe("warn");
+    expect(lampOf(node())).toBe("up");
+    expect(lampOf(node({ status: "down" }))).toBe("down");
+    expect(troubleOf(node(), ups({ state: "on_battery", low_battery: true }))).toBe("on battery, battery low");
+  });
+  it("says ON LINE only when the UPS reports mains", () => {
+    expect(upsScreen(true, true, ups({ state: "online" }))).toBe("ON LINE");
+    expect(upsScreen(true, true, ups({ state: "on_battery" }))).toBe("ON BATT");
+    expect(upsScreen(true, true)).toBe("REACHABLE");
+    expect(upsScreen(true, false, ups({ state: "online" }))).toBe("OFFLINE");
+  });
+});
+
+describe("removing", () => {
+  const cables = [cable(1, [1, "1"], [2, "p1"]), cable(2, [1, "2"]), cable(3, [3, "1"], [2, "p2"])];
+  it("asks only when cables go too", () => {
+    expect(removeItemQuestion("x", 9, cables)).toBe("");
+    expect(removeItemQuestion("Panel", 1, cables)).toBe("Remove Panel from the rack? That also removes the 2 cables plugged into it. You can undo it.");
+  });
+  it("says what a rack takes with it", () => {
+    const item = (id: number, device_id?: string) => ({ id, rack_id: 1, kind: "other" as const, device_id, position: id, height: 1 });
+    const rack: Rack = { id: 1, name: "R", units: 9, width: 19, items: [item(1), item(2, "d")] };
+    expect(removeRackQuestion(rack, cables)).toBe(
+      "Remove R? 1 linked device goes back to the list. 1 item that isn't linked to a device and 3 cables are deleted. You can undo it.",
+    );
+    expect(removeRackQuestion({ ...rack, items: [] }, cables)).toBe("Remove R?");
+  });
+});
+
+describe("wiresOf", () => {
+  it("follows a run through a patch panel, both ways, and nothing else", () => {
+    const ws = [wire("a", [1, "p5"], [2, "5"]), wire("b", [2, "r5"], [3, "nic"]), wire("c", [1, "p6"], [2, "6"])];
+    expect([...wiresOf(ws, 3, new Set([2]))].sort()).toEqual(["a", "b"]);
+    expect([...wiresOf(ws, 1, new Set([2]))].sort()).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("plugIntoLink", () => {
+  const panels = new Set([2]);
+  const w = wire("l", [7, "nic"], [1, "p5"], "L");
+  it("opens the route, starting at the port clicked, from a free panel front", () => {
+    const r = plugIntoLink({ item: 2, port: "5" }, { item: 1, port: "p5" }, w, panels, []);
+    expect("route" in r && [r.route.a.item, r.route.b?.item]).toEqual([1, 7]);
+  });
+  it("saves one cable when the panel's back is already wired", () => {
+    expect(plugIntoLink({ item: 2, port: "5" }, { item: 1, port: "p5" }, w, panels, [cable(1, [2, "r5"])])).toEqual({ cable: { link_id: "L" } });
+  });
+  it("ties the cable to the link only when the link runs through it", () => {
+    expect(plugIntoLink({ item: 7, port: "eth1" }, { item: 1, port: "p5" }, w, panels, [])).toEqual({ cable: { link_id: "L" } });
+    expect(plugIntoLink({ item: 8, port: "eth1" }, { item: 1, port: "p5" }, w, panels, [])).toEqual({ cable: {} });
+  });
+});
+
+const thing = (id: number, x: Partial<RackItem> = {}): RackItem => ({ id, rack_id: 1, kind: "server", position: 1, height: 1, ...x });
+const rackOf = (units: number, ...items: RackItem[]): Rack => ({ id: 1, name: "R", units, width: 19, items });
+
+describe("where things fit", () => {
+  it("lets shallow gear sit behind shallow gear, not behind a server", () => {
+    const r = rackOf(4, thing(1, { kind: "patch", position: 1 }), thing(2, { position: 2 }));
+    expect(freeStarts(r, { kind: "pdu", height: 1, side: "rear" })).toEqual([4, 3, 1]);
+    expect(freeStarts(r, { kind: "pdu", height: 1 })).toEqual([4, 3]);
+    expect(freeStarts(r, { kind: "pdu", height: 1, side: "rear", depth: "full" })).toEqual([4, 3]);
+  });
+  it("doesn't count what stands on a shelf, or two things in one unit twice", () => {
+    const r = rackOf(6, thing(1, { kind: "shelf", height: 2 }), thing(2, { shelf_id: 1, height: 2 }), thing(3, { kind: "patch", position: 5 }), thing(4, { kind: "pdu", position: 5, side: "rear" }));
+    expect(usedUnits(r)).toBe(3);
+    expect(freeStarts(r, { kind: "server", height: 1 })).toEqual([6, 4, 3]);
+  });
+  it("moves with the arrows to the next free place, over what is in the way", () => {
+    const r = rackOf(6, thing(1, { position: 2 }), thing(2, { position: 3, height: 2 }));
+    expect(nudge(r, r.items[0]!, true)).toBe(5);
+    expect(nudge(r, r.items[0]!, false)).toBe(1);
+    expect(nudge(r, r.items[1]!, false)).toBeUndefined();
+  });
+  it("swaps equals anywhere, and neighbours of any height", () => {
+    const a = thing(1, { position: 1, height: 2 });
+    const b = thing(2, { position: 3 });
+    const c = thing(3, { position: 6 });
+    const r = [rackOf(6, a, b, c)];
+    expect([canSwap(r, a, b), canSwap(r, b, c), canSwap(r, a, c), canSwap(r, a, a)]).toEqual([true, true, false, false]);
+  });
+});
+
+describe("copies, search, sides and colors", () => {
+  it("numbers a copy", () => {
+    expect(copyLabel("node-09", new Set(["node-10"]))).toBe("node-11");
+    expect(copyLabel("nas", new Set())).toBe("");
+  });
+  it("finds by every word", () => {
+    const r = rackOf(4, thing(1, { label: "pve-01" }), thing(2, { label: "nas-01", position: 3 }));
+    expect(findItems("01 nas", [r], (it) => it.label!)).toEqual([2]);
+    expect(findItems(" ", [r], (it) => it.label!)).toEqual([]);
+  });
+  it("shows a panel's jacks on both sides, a switch's on one", () => {
+    const patch = thing(1, { kind: "patch" });
+    const look = { t: "patch" } as Preset["look"];
+    expect([portOn("rear", { item: 1, port: "r5" }, patch, look), portOn("rear", { item: 1, port: "5" }, patch, look)]).toEqual([true, false]);
+    expect(portOn("rear", { item: 1, port: "p1" }, thing(1, { kind: "switch" }), sw.look)).toBe(false);
+  });
+  it("counts ports in use from cables when nothing is live", () => {
+    const r = rackOf(4, thing(1, { kind: "patch", ports: 2 }));
+    const t = tintsFor("ports", [r], { live: new Map(), cables: [cable(1, [1, "1"]), cable(2, [1, "r1"])], power: null, assets: [], portsOf: () => 2 });
+    expect(t.get(1)).toEqual({ level: "ok", text: "1 / 2 ports" });
+  });
+});

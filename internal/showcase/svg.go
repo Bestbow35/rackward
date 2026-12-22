@@ -319,7 +319,6 @@ func RackSVG(r Rack, sc *Scrubber, o Options) []byte {
 	x0 := pad + rail
 	fmt.Fprintf(&s.b, `<rect x="%s" y="%s" width="%s" height="%s" rx="6" fill="%s"/>`,
 		num(pad), num(top-6), num(inner+2*rail), num(float64(units)*uh+12), s.p.rail)
-	used := 0
 	for u := 1; u <= units; u++ {
 		y := top + float64(units-u)*uh
 		fmt.Fprintf(&s.b, `<rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s" stroke-width="0.5"/>`,
@@ -328,14 +327,34 @@ func RackSVG(r Rack, sc *Scrubber, o Options) []byte {
 		s.text(x0+inner+rail/2, y+uh/2+4, strconv.Itoa(u), 9, s.p.muted, "", "middle", 0)
 	}
 	items := slices.Clone(r.Items)
-	slices.SortFunc(items, func(a, b RackItem) int { return cmp.Compare(b.Position, a.Position) })
+	// What is in front is drawn over what is behind it, and what stands on a shelf over the shelf.
+	layer := func(it RackItem) int {
+		switch {
+		case it.Rear:
+			return 0
+		case it.Slots == 0:
+			return 1
+		}
+		return 2
+	}
+	slices.SortStableFunc(items, func(a, b RackItem) int {
+		return cmp.Or(cmp.Compare(layer(a), layer(b)), cmp.Compare(b.Position, a.Position), cmp.Compare(a.Slot, b.Slot))
+	})
+	full, filled := inner, map[int]bool{}
 	for i := range items {
 		it := &items[i]
 		hgt := max(it.Height, 1)
 		if it.Position < 1 || it.Position+hgt-1 > units {
 			continue
 		}
-		used += hgt
+		for u := it.Position; u < it.Position+hgt; u++ {
+			filled[u] = true
+		}
+		inner, x0 := full, x0
+		if it.Slots > 0 {
+			inner = full / float64(it.Slots)
+			x0 += float64(it.Slot) * inner
+		}
 		y := top + float64(units-(it.Position+hgt-1))*uh
 		ih := float64(hgt) * uh
 		label, d := sc.Item(it)
@@ -358,7 +377,7 @@ func RackSVG(r Rack, sc *Scrubber, o Options) []byte {
 			size = 11.5
 		}
 		right := ""
-		if o.Models {
+		if o.Models && it.Slots == 0 { // no room for it on a shelf
 			right = it.Model
 			if right == "" && d != nil {
 				right = d.Model
@@ -376,7 +395,7 @@ func RackSVG(r Rack, sc *Scrubber, o Options) []byte {
 		}
 		s.text(tx, ty, right, 11, s.p.muted, "", "end", int(inner*0.4/6.5))
 	}
-	s.footer(fmt.Sprintf("%d of %dU used", min(used, units), units))
+	s.footer(fmt.Sprintf("%d of %dU used", len(filled), units))
 	return s.close()
 }
 

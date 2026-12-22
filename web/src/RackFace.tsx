@@ -6,7 +6,7 @@
 // faceplate draws that faceplate with live port states; a linked server
 // shows its NICs live.
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import type { PortDTO, Ports, RackItem, TopoNode } from "./api";
+import type { PortDTO, Ports, PowerMeter, RackItem, TopoNode } from "./api";
 import { cage, describe, drawsPoE, ledOffset, panelLines, portState, type PortState } from "./Faceplate";
 import { frontLook } from "./looks";
 import { formatSpeed } from "./edges";
@@ -14,6 +14,7 @@ import type { Look, Preset } from "./hardware";
 import { kindNames } from "./hardware";
 import { statusOf } from "./DeviceNodeView";
 import { bmcKind } from "./bmc";
+import { lampOf, modelText, upsScreen, type Lamp } from "./rackView";
 
 export interface FaceProps {
   item: RackItem;
@@ -30,6 +31,8 @@ export interface FaceProps {
   thumb?: boolean; // a small library preview: no name plate
   /** A server's management controller (iLO / iDRAC): its name for the port, whether it's up. */
   mgmt?: { kind: string; on: boolean; name?: string };
+  ups?: PowerMeter; // what a linked UPS reports about itself
+  slim?: boolean; // a shelf with things on it: only a strip of its name shows
 }
 
 const quiet = new Set(["blank", "brush", "dring", "fan", "shelf", "drawer", "pi"]);
@@ -43,8 +46,8 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function Led({ st }: { st: string }) {
-  return <span className={`hw-led ${st === "up" ? "on" : st === "down" ? "bad" : ""}`} />;
+function Led({ lamp }: { lamp: Lamp }) {
+  return <span className={`hw-led ${{ up: "on", warn: "warn", down: "bad", off: "" }[lamp]}`} />;
 }
 
 interface PortCtx {
@@ -218,7 +221,8 @@ function SyntheticPorts({ rj, sfp, ctx, mainW, mainH }: { rj: number; sfp: numbe
 }
 
 /** Keystones with their numbers printed above. */
-function PatchPorts({ n, rows, fiber, ctx, mainW, mainH }: { n: number; rows: number; fiber?: boolean; ctx: PortCtx; mainW: number; mainH: number }) {
+function PatchPorts({ n, rows, fiber, rear, ctx, mainW, mainH }: { n: number; rows: number; fiber?: boolean; rear?: boolean; // seen from behind: mirrored, each jack the back of its port
+  ctx: PortCtx; mainW: number; mainH: number }) {
   const cols = Math.ceil(n / rows);
   const groups = Math.floor((cols - 1) / 6);
   const numbers = true;
@@ -227,13 +231,14 @@ function PatchPorts({ n, rows, fiber, ctx, mainW, mainH }: { n: number; rows: nu
     <span className={`hw-patch ${fiber ? "fiber" : ""} ${tiny ? "tiny" : ""}`} style={vars}>
       {range(rows).map((r) => (
         <span key={r} className="row">
-          {range(cols).map((c) => {
+          {range(cols).map((at) => {
+            const c = rear ? cols - 1 - at : at;
             const num = r * cols + c + 1;
-            if (num > n) return null;
+            if (num > n) return rear ? <span key={c} className="kp" /> : null;
             return (
-              <span key={c} className={`kp ${c > 0 && c % 6 === 0 ? "gap" : ""}`}>
+              <span key={c} className={`kp ${at > 0 && (rear ? (c + 1) % 6 === 0 : c % 6 === 0) ? "gap" : ""}`}>
                 {numbers && <small>{num}</small>}
-                <Jack ctx={ctx} k={String(num)} kind={fiber ? "lc" : "rj45"} title={`Port ${num}`} keystone />
+                <Jack ctx={ctx} k={rear ? `r${num}` : String(num)} kind={fiber ? "lc" : "rj45"} title={rear ? `Back of port ${num}` : `Port ${num}`} keystone />
               </span>
             );
           })}
@@ -298,13 +303,14 @@ function bayGrid(look: Extract<Look, { t: "server" }>, height: number): { rows: 
   return { rows, cols: Math.ceil(look.bays / rows) };
 }
 
-function Main({ look, item, preset, node, live, on, ctx, narrow, mainW, mainH }: {
+function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mainH }: {
   look: Look;
   item: RackItem;
   preset: Preset;
   node?: TopoNode;
   live?: Ports;
   on: boolean;
+  ups?: PowerMeter;
   ctx: PortCtx;
   narrow: boolean;
   mainW: number;
@@ -382,7 +388,7 @@ function Main({ look, item, preset, node, live, on, ctx, narrow, mainW, mainH }:
     case "ups":
       return (
         <span className="hw-ups">
-          <span className="lcd">{on ? "ON LINE" : item.device_id ? "OFFLINE" : "UPS"}</span>
+          <span className={`lcd ${ups?.state === "on_battery" ? "batt" : ""}`}>{upsScreen(!!item.device_id, on, ups)}</span>
           <span className="btns">
             <i />
             <i />
@@ -485,20 +491,109 @@ function Main({ look, item, preset, node, live, on, ctx, narrow, mainW, mainH }:
   }
 }
 
+/** How much of a shelf its own name keeps when things stand on it. */
+export const SHELF_PLATE = 0.15;
+
+/** One thing on a shelf: a box with its name, light and jacks. */
+export function ShelfThing({ item, preset, node, live, widthPx, heightPx, plugs, selected, onPort, mgmt, ups }: Omit<FaceProps, "narrow" | "thumb" | "slim">) {
+  const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
+  const name = item.label || node?.name || item.model || kindNames[item.kind];
+  const room = Math.max(1, Math.floor((widthPx - 14) / 12));
+  const phys = (live?.ports ?? []).filter((p) => p.physical);
+  const drawn = phys.length ? 0 : item.kind === "switch" || item.kind === "router" ? item.ports || preset.ports || 0 : 0;
+  // Every port with a cable is drawn, then as many others as there is room for.
+  const shown = phys.length > room ? [...phys].sort((a, b) => Number(!!plugs?.has(b.name)) - Number(!!plugs?.has(a.name))).slice(0, Math.max(room, phys.filter((p) => plugs?.has(p.name)).length)) : phys;
+  return (
+    <span className={`hw thing s-${"style" in preset.look ? preset.look.style : "generic"}`}>
+      <span className="hw-name">
+        {node && <Led lamp={lampOf(node, ups)} />}
+        <span>{name}</span>
+      </span>
+      {heightPx > 44 && <span className="hw-sub">{modelText(item, preset, node)}</span>}
+      <span className="hw-nics" style={{ ["--ptw" as string]: "9px", ["--pt" as string]: "7px", ["--pnf" as string]: "5px" }}>
+        {(mgmt?.name || plugs?.has("bmc")) && <BmcJack ctx={ctx} mgmt={mgmt ?? { kind: "BMC", on: false }} num={mgmt?.kind ?? "BMC"} />}
+        {shown.map((p) => (
+          <Jack
+            key={p.name}
+            ctx={ctx}
+            k={p.name}
+            kind={p.kind ?? "rj45"}
+            p={p}
+            num={shortName(p.display || p.name)}
+            title={describe({ slot: 0, number: 0, row: 0, col: 0, label: p.display || p.name, kind: p.kind ?? "rj45", name: p.name, interface: p.name }, p)}
+          />
+        ))}
+        {range(Math.min(drawn, room)).map((i) => (
+          <Jack key={i} ctx={ctx} k={`p${i + 1}`} kind="rj45" title={`Port ${i + 1}`} num={String(i + 1)} />
+        ))}
+        {((node && !phys.length) || plugs?.has("nic")) && <NetJack ctx={ctx} on={!!node && !phys.length && statusOf(node) === "up"} num="net" />}
+      </span>
+    </span>
+  );
+}
+
+/** Gear seen from its other side (decision 0111): a patch panel's back, a server's power supplies and network ports. */
+export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, mgmt, ups }: FaceProps) {
+  const look = preset.look;
+  const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
+  const name = item.label || node?.name || item.model || preset.name;
+  const plate = narrow ? 0.4 : 0.25;
+  const server = look.t === "server" || look.t === "blade" || look.t === "pc";
+  const small = { ["--ptw" as string]: "11px", ["--pt" as string]: "9px", ["--pnf" as string]: item.height > 1 ? "6px" : "5px" };
+  const n = item.ports || preset.ports || 24;
+  return (
+    <span className={`hw back t-${look.t} s-${"style" in look ? look.style : "generic"} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""}`}>
+      <span className="hw-ear l" />
+      <span className="hw-plate" style={{ flexBasis: `${plate * 100}%` }}>
+        <span className="hw-name">
+          {node && <Led lamp={lampOf(node, ups)} />}
+          <span>{name}</span>
+        </span>
+        <span className={`hw-sub ${item.height > 1 || narrow ? "" : "inline"}`}>back</span>
+      </span>
+      <span className="hw-main">
+        {look.t === "patch" ? (
+          <PatchPorts n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 14) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
+        ) : (
+          <span className="hw-rear">
+            {server &&
+              (live ? (
+                <Nics live={live} ctx={ctx} mgmt={mgmt ?? { kind: "BMC", on: false }} />
+              ) : (
+                <span className="hw-net" style={small}>
+                  <BmcJack ctx={ctx} mgmt={mgmt ?? { kind: "BMC", on: false }} num={mgmt?.kind ?? "BMC"} />
+                  {plugs?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
+                </span>
+              ))}
+            {look.t === "ups" && node && (
+              <span className="hw-net" style={small}>
+                <NetJack ctx={ctx} on={statusOf(node) === "up"} num="NET" />
+              </span>
+            )}
+            <span className="vents" />
+            {look.t === "ups" ? range(narrow ? 3 : 6).map((i) => <i key={i} className="outlet" />) : server && range(2).map((i) => <i key={i} className="psu" />)}
+          </span>
+        )}
+      </span>
+      <span className="hw-ear r" />
+    </span>
+  );
+}
+
 /** The whole front: ears, a name plate and the hardware. */
-export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn }: FaceProps) {
+export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn, ups, slim }: FaceProps) {
   const look = preset.look;
   const st = node ? statusOf(node) : "";
   const on = st === "up";
   const name = item.label || node?.name || item.model || preset.name;
-  const model = item.model || (preset.vendor ? `${preset.vendor} ${preset.name}` : preset.name);
+  const model = modelText(item, preset, node);
   const sub = [name !== model ? model : kindNames[item.kind], node?.mgmt_ip].filter(Boolean).join(" · ");
   const style = "style" in look ? look.style : "generic";
   const showPlate = !thumb && (!quiet.has(look.t) || !!item.label || !!node);
   const isServer = look.t === "server" || look.t === "blade" || look.t === "pc";
   const mgmt = mgmtIn ?? { kind: bmcKind(preset.vendor, item.model, item.preset, node?.vendor), on: false };
   const portHeavy = look.t === "switch" || look.t === "patch";
-  const plateFrac = !showPlate ? 0 : narrow ? 0.4 : portHeavy ? 0.25 : 0.32;
+  const plateFrac = !showPlate ? 0 : slim ? SHELF_PLATE : narrow ? 0.4 : portHeavy ? 0.25 : 0.32;
   const mainW = Math.max(20, (widthPx - 14) * (1 - plateFrac) - 10);
   const mainH = Math.max(8, heightPx - 4);
   const speed = live?.ports.filter((p) => p.physical && p.oper_up).reduce((m, p) => Math.max(m, p.speed_mbps ?? 0), 0) ?? 0;
@@ -511,7 +606,7 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
       {showPlate && (
         <span className="hw-plate" style={{ flexBasis: `${plateFrac * 100}%` }}>
           <span className="hw-name">
-            {node && <Led st={st} />}
+            {node && <Led lamp={lampOf(node, ups)} />}
             <span>{name}</span>
           </span>
           {item.height > 1 || narrow ? <span className="hw-sub">{sub}</span> : <span className="hw-sub inline">{sub}</span>}
@@ -529,11 +624,11 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
               <NetJack ctx={ctx} on={on} num="NET" />
             </span>
           )}
-          {isServer && live && item.height > 1 && speed > 0 && <span className="hw-sub">up to {formatSpeed(speed)}</span>}
+          {isServer && live && item.height > 2 && speed > 0 && <span className="hw-sub">up to {formatSpeed(speed)}</span>}
         </span>
       )}
       <span className="hw-main">
-        <Main look={look} item={item} preset={preset} node={node} live={live} on={on} ctx={ctx} narrow={narrow} mainW={mainW} mainH={mainH} />
+        <Main look={look} item={item} preset={preset} node={node} live={live} on={on} ups={ups} ctx={ctx} narrow={narrow} mainW={mainW} mainH={mainH} />
       </span>
       <span className="hw-ear r" />
     </span>

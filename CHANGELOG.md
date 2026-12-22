@@ -49,6 +49,29 @@ source carries; set it to the new number with the release's section.
   or notes. You see the exact file before it downloads. *Import a shared layout* lists the apps that matched, those you
   don't have and the cards that stay put, and changes nothing until you apply it. Home is saved as a version first.
 - Arrange Home gives a full-width group with a wide card 4 columns, so no row is left with a gap.
+- **Racks open in View.** Click any hardware to see its health, power, cables and guests beside the racks. Its cables light
+  up, followed through patch panels, and the others stay faint. With nothing selected, the panel lists each rack's free
+  space and power, and what needs a look. Moving and mounting are in *Arrange hardware*, patching in *Cabling*, as before.
+- **Several devices on one shelf.** Mini PCs, Raspberry Pis, small switches: drop them on a shelf, side by side, each with
+  its own status, ports and cables. They move with the shelf.
+- **The rear of the rack.** Switch to *Rear* to see patch panel backs and servers' network ports, patch there, and mount gear
+  such as a PDU on the rear rails, behind anything shallow.
+- **Undo for the racks**: the button, Ctrl+Z or the link in the message. It brings back removed hardware, or a whole rack,
+  with its cables and its place on the floor plan. The last 20 changes are kept.
+- **Color by** power, ports in use or warranty, with the figure on each device, and **find** a device in the racks by name,
+  model or address.
+- **Arranging is quicker**: drop something on another item to swap them, move it with the up and down arrow keys, duplicate
+  it, and drag with a finger on a phone or tablet (hold for a moment first).
+- **Links that open the right thing.** A device's page opens the racks with that device selected, or its mount form when it
+  isn't in a rack yet. Power and floor plans open the rack they name.
+- **Racks look clearer**: the inside of a rack is dark in both themes, so hardware stands out and names on shelves and mini
+  PCs can be read. Every port of a 48-port patch panel is drawn. On phones and tablets each rack gets the width it needs.
+- **Removing hardware or a rack says what goes with it**: how many cables, and which items don't go back to the list.
+- **Patch into a port that is already in use.** Clicking a patch panel port and then a switch port with a discovered link
+  opens the route with both filled in. Before, it was refused. Panel ports whose back is already wired can be used too.
+- **Rack fronts tell the truth about status.** A UPS says *ON LINE* only when it reports mains power, and *ON BATT* on
+  battery. A device with a health warning has an amber light. Fronts show the model the device reports, not the drawing's,
+  and a UPS or PDU from the device list is mounted as one.
 
 ## v1.15.0 — 2026-12-21
 

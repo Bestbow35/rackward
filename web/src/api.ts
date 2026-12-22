@@ -398,6 +398,17 @@ export interface RackItem {
   ports?: number;
   position: number; // lowest unit, U1 = bottom
   height: number;
+  shelf_id?: number; // stands on this item: its position, height and side are the shelf's (decision 0111)
+  slot?: number; // its place on the shelf, 0 = left
+  side?: "front" | "rear"; // the rails it's on
+  depth?: "" | "full" | "half"; // "" = by kind; full depth blocks the other side too
+}
+
+/** The last rack change, while it can still be undone. */
+export interface RackUndo {
+  id: number;
+  what: string;
+  at: string;
 }
 
 export interface Rack {
@@ -3428,7 +3439,7 @@ export const api = {
     call<void>("PUT", `/api/floor-items/${id}`, { floor_id, kind, device_id, rack_id, rack_item_id, label, icon, ports, x, y }),
   unplace: (id: number) => call<void>("DELETE", `/api/floor-items/${id}`),
   wireJack: (id: number, port: number, w: JackWire) => call<Trace>("PUT", `/api/floor-items/${id}/ports/${port}`, w),
-  racks: () => call<{ racks: Rack[]; cables: RackCable[]; kinds: RackItemKind[]; colors: string[]; max_units: number }>("GET", "/api/racks"),
+  racks: () => call<{ racks: Rack[]; cables: RackCable[]; undo: RackUndo | null; kinds: RackItemKind[]; colors: string[]; max_units: number }>("GET", "/api/racks"),
   patch: (c: Omit<RackCable, "id">) => call<{ id: number }>("POST", "/api/rack-cables", c),
   bmcs: () => call<{ bmcs: BMC[] }>("GET", "/api/bmcs").then((r) => r.bmcs ?? []),
   setBmc: (device: string, host: { host_device_id: string } | { host_item_id: number }) =>
@@ -3448,6 +3459,8 @@ export const api = {
   removeRack: (id: number) => call<void>("DELETE", `/api/racks/${id}`),
   mount: (it: RackItemInput) => call<{ id: number }>("POST", "/api/rack-items", it),
   editItem: (id: number, it: RackItemInput) => call<{ id: number }>("PUT", `/api/rack-items/${id}`, it),
+  swapItems: (id: number, other: number) => call<void>("POST", `/api/rack-items/${id}/swap`, { with: other }),
+  undoRack: (id: number) => call<{ what: string }>("POST", "/api/racks/undo", { id }),
   unmount: (id: number) => call<void>("DELETE", `/api/rack-items/${id}`),
   restoreSuggestion: (id: string) => call<void>("POST", `/api/suggestions/${encodeURIComponent(id)}/restore`, {}),
 };

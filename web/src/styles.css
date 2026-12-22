@@ -49,12 +49,12 @@
   --fp-chassis-edge: #bcc4cf;
   --fp-socket: #283039;
 
-  --rack-frame: #2b3442;
-  --rack-rail: #3a4556;
-  --rack-slot: #e9edf3;
-  --rack-slot-line: #d7dde6;
-  --rack-hole: #9aa5b5;
-  --rack-unit-ink: #8b97a8;
+  --rack-frame: #1b2330;
+  --rack-rail: #2a3444;
+  --rack-slot: #141b26;
+  --rack-slot-line: #1f2937;
+  --rack-hole: #0d131c;
+  --rack-unit-ink: #93a3ba;
   --rack-dev: #1d2733;
   --rack-dev-2: #273242;
   --rack-dev-ink: #e5ebf3;
@@ -122,12 +122,12 @@
     --fp-chassis-edge: #384253;
     --fp-socket: #0b0e13;
 
-    --rack-frame: #05080d;
-    --rack-rail: #1a2230;
-    --rack-slot: #0e141e;
-    --rack-slot-line: #1a2331;
-    --rack-hole: #2c3647;
-    --rack-unit-ink: #5d6b80;
+    --rack-frame: #1b2330;
+    --rack-rail: #2a3444;
+    --rack-slot: #141b26;
+    --rack-slot-line: #1f2937;
+    --rack-hole: #0d131c;
+    --rack-unit-ink: #93a3ba;
     --rack-dev: #1b2535;
     --rack-dev-2: #222e41;
     --rack-passive: #2a3343;
@@ -182,12 +182,12 @@
   --fp-chassis-edge: #384253;
   --fp-socket: #0b0e13;
 
-  --rack-frame: #05080d;
-  --rack-rail: #1a2230;
-  --rack-slot: #0e141e;
-  --rack-slot-line: #1a2331;
-  --rack-hole: #2c3647;
-  --rack-unit-ink: #5d6b80;
+  --rack-frame: #1b2330;
+  --rack-rail: #2a3444;
+  --rack-slot: #141b26;
+  --rack-slot-line: #1f2937;
+  --rack-hole: #0d131c;
+  --rack-unit-ink: #93a3ba;
   --rack-dev: #1b2535;
   --rack-dev-2: #222e41;
   --rack-passive: #2a3343;
@@ -5416,6 +5416,11 @@ h3 .health-sum {
   animation: rise 0.18s ease-out;
   max-width: calc(100vw - 32px);
 }
+.toast .linklike {
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 600;
+}
 
 /* ---------- racks ---------- */
 
@@ -5551,6 +5556,150 @@ h3 .health-sum {
   right: 0;
   height: var(--u);
 }
+.rk-slot b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: #fff;
+  background: rgb(20 60 130 / 72%);
+}
+/* On a shelf: a box standing on its lip. */
+.rk-item.on-shelf {
+  z-index: 3;
+  border-radius: 3px;
+}
+.hw.thing {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 6px;
+  border-radius: 3px;
+  --hw-body: #3a424e;
+}
+.hw.thing .hw-name {
+  font-size: 10.5px;
+}
+.hw.thing .hw-nics {
+  overflow: hidden;
+}
+/* Seen from behind (decision 0111). */
+.hw-rear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 2px 0;
+}
+.hw-rear .vents {
+  flex: 1;
+  align-self: stretch;
+  background: radial-gradient(circle, rgb(0 0 0 / 60%) 0 1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+.hw-rear .psu,
+.hw-rear .outlet {
+  flex: none;
+  align-self: stretch;
+  width: 34px;
+  border: 1px solid #0e1013;
+  border-radius: 2px;
+  background: radial-gradient(circle at 70% 50%, #0b0d10 0 6px, transparent 7px), linear-gradient(180deg, #59616c, #363c45);
+}
+.hw-rear .outlet {
+  width: 14px;
+  align-self: center;
+  height: 14px;
+  background: #0f1216;
+}
+.rk-ghost {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgb(147 163 186 / 35%);
+  border-radius: 2px;
+  color: #93a3ba;
+  font-size: 11px;
+  pointer-events: none;
+}
+/* Colored by power, ports or warranty: a wash over the front, and the figure. */
+.rk-tint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 14px;
+  background: color-mix(in srgb, var(--tc) var(--ta, 45%), transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+.rk-item .hw-name {
+  position: relative;
+  z-index: 2; /* names stay readable over the color */
+}
+.rk-tint b {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  color: #fff;
+  background: rgb(10 15 22 / 82%);
+  white-space: nowrap;
+}
+.on-shelf .rk-tint {
+  align-items: flex-end;
+  padding: 0 3px 2px;
+}
+.t-none { --tc: #4b5563; --ta: 30%; }
+.t-ok { --tc: #16a34a; }
+.t-warn { --tc: #f59e0b; --ta: 55%; }
+.t-bad { --tc: #dc2626; --ta: 58%; }
+.t-l1 { --tc: #7c3aed; --ta: 14%; }
+.t-l2 { --tc: #7c3aed; --ta: 32%; }
+.t-l3 { --tc: #7c3aed; --ta: 48%; }
+.t-l4 { --tc: #7c3aed; --ta: 64%; }
+.rk-item.missed {
+  opacity: 0.22;
+}
+.rk-item.found {
+  box-shadow: 0 0 0 2px #fbbf24;
+}
+.rk.called .rk-cab {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.rk-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.rk-findbox {
+  margin: 0;
+  width: 250px;
+  max-width: 100%;
+}
+.rk-chip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-lg);
+}
 .rk-slot.drop-ok {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   outline: 2px dashed var(--accent);
@@ -5580,8 +5729,8 @@ h3 .health-sum {
 .rk-free:hover:not(:disabled),
 .rk-free:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  color: var(--accent);
+  background: rgb(106 168 255 / 12%); /* the bay is dark in both themes */
+  color: #9cc4ff;
 }
 .rk-item {
   position: absolute;
@@ -5605,6 +5754,14 @@ h3 .health-sum {
   filter: brightness(1.12);
   box-shadow: 0 0 0 2px #6aa8ff, 0 2px 6px rgb(0 0 0 / 40%);
   z-index: 3;
+}
+.rk-item.viewing {
+  cursor: pointer;
+}
+.rk-item.picked,
+.rk-item.picked:hover {
+  box-shadow: 0 0 0 2px #6aa8ff, 0 0 16px rgb(106 168 255 / 45%);
+  z-index: 3; /* under the cables */
 }
 .rk-item.dragging {
   opacity: 0.35;
@@ -5714,6 +5871,10 @@ h3 .health-sum {
 .hw-led.on {
   background: #3ddc84;
   box-shadow: 0 0 5px #3ddc84;
+}
+.hw-led.warn {
+  background: #f5b041;
+  box-shadow: 0 0 5px #f5b041;
 }
 .hw-led.bad {
   background: #ff5a5a;
@@ -6338,6 +6499,7 @@ h3 .health-sum {
   width: 100%;
 }
 .hw-patch .row {
+  margin: 0; /* not the page's .row */
   display: flex;
   justify-content: center;
   align-items: flex-end;
@@ -6405,6 +6567,10 @@ h3 .health-sum {
 .hw.s-eaton .hw-ups .lcd {
   color: #9fd4ff;
   background: linear-gradient(180deg, #0f2238, #08131f);
+}
+.hw .hw-ups .lcd.batt {
+  color: #2b1a00;
+  background: linear-gradient(180deg, #ffd27a, #f0a72e);
 }
 .hw-ups .btns {
   display: flex;
@@ -6552,7 +6718,7 @@ h3 .health-sum {
   width: 100%;
 }
 .hw.t-shelf {
-  background: transparent;
+  background: linear-gradient(180deg, #262e3a, #1b212b);
 }
 .hw.t-shelf .hw-ear {
   background: #4b5462;
@@ -6678,6 +6844,103 @@ h3 .health-sum {
   position: sticky;
   top: 16px;
 }
+/* View mode: what the selected hardware is doing (RackInspector.tsx). */
+.rk-insp {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.rk-insp h3,
+.rk-insp header p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rk-insp header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rk-insp h4 {
+  margin: 14px 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rk-insp-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.rk-insp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.rk-insp-tiles div {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+}
+.rk-insp-tiles dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.rk-insp-tiles dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rk-insp-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.rk-insp-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rk-insp-rows li > :last-child {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.rk-insp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+/* One column: the details stay in sight at the bottom, over the racks. */
+@media (max-width: 1180px) {
+  .rk-layout.has-sel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rk-layout.has-sel .rk-racks {
+    min-width: 0;
+  }
+  .rk-item.viewing {
+    scroll-margin: 80px 0 calc(50vh + 24px); /* the page's bar above, the details below */
+  }
+  .rk-insp.sel {
+    top: auto;
+    bottom: 8px;
+    max-height: 50vh;
+    z-index: 6;
+    box-shadow: var(--shadow-lg);
+  }
+}
 .rk-toolbar {
   display: flex;
   align-items: center;
@@ -6794,6 +7057,13 @@ h3 .health-sum {
 .rk-wires.has-active .wire:not(.active) {
   opacity: 0.22;
 }
+/* Outside cabling, cables stay out of the way until their hardware is selected (decision 0111); one that is down still shows. */
+.rk-wires.faint .wire:not(.lit) {
+  opacity: 0.18;
+}
+.rk-wires.faint .wire.down:not(.lit) {
+  opacity: 0.75;
+}
 .wire.active .core {
   stroke-width: 4;
   filter: drop-shadow(0 0 4px rgb(255 255 255 / 80%));
@@ -6801,6 +7071,9 @@ h3 .health-sum {
 .wire .shade {
   stroke: rgb(0 0 0 / 45%);
   stroke-width: 4.6;
+}
+.wire.black .shade {
+  stroke: rgb(255 255 255 / 45%); /* a black cable on the dark bay */
 }
 .wire .core {
   stroke-width: 2.7;
@@ -7230,12 +7503,6 @@ label.radio {
   display: block;
   height: 2px;
   background: var(--rack-rail);
-}
-@media (max-width: 1180px) {
-  .rk-racks {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
 }
 @media (max-width: 520px) {
   .form-grid {

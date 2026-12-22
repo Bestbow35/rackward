@@ -200,7 +200,7 @@ export function wireColor(w: Wire, mode: ColorMode): string {
   return w.speed ? speedColor(w.speed) : UNKNOWN_SPEED;
 }
 
-type P = { x: number; y: number };
+type P = { x: number; y: number; over?: boolean }; // over: the back of a panel seen from the front, at its top edge
 type Box = { l: number; r: number; t: number; b: number; top?: number };
 
 /** A run through the points with rounded corners (cable-manager style). */
@@ -290,13 +290,15 @@ function betweenRacks(a: End, b: End, A: Box, B: Box, lane: number): string {
  * coordinates, so a zoom transform on it needs no re-measuring. The container
  * is the SVG's parent: its own ref is attached before this effect runs, a
  * parent's ref isn't. */
-export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, active, onWire }: {
+export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, active, lit, behind, onWire }: {
   wires: Wire[];
   itemRack: Map<number, number>;
   mode: ColorMode;
   layoutKey: string;
   interactive: boolean; // cables take clicks (cabling mode, no cable in hand)
   active?: string; // the wire being edited: the others fade
+  lit?: Set<string>; // the selected hardware's wires; given (also empty), every other wire is faint (decision 0111)
+  behind: boolean; // the racks are seen from the rear: backs of patch panels are in plain sight
   onWire: (w: Wire) => void;
 }) {
   const [geo, setGeo] = useState<{ pts: Record<string, P>; items: Record<number, Box>; bays: Record<number, Box>; w: number; h: number }>({
@@ -338,7 +340,8 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
         const key = `${e.item}:${e.port}`;
         if (pts[key]) return;
         const q = (k: string) => el.querySelector<HTMLElement>(`[data-pk="${CSS.escape(k)}"]`);
-        const port = q(key) ?? (isRear(e.port) ? q(`${e.item}:${e.port.slice(1)}`) : null);
+        const direct = q(key);
+        const port = direct ?? (isRear(e.port) ? q(`${e.item}:${e.port.slice(1)}`) : null);
         const nics = port ? null : el.querySelector<HTMLElement>(`[data-item="${e.item}"] .hw-nics`);
         const box = items[e.item];
         const target = port ?? nics;
@@ -348,7 +351,7 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
         }
         const b = rel(target.getBoundingClientRect());
         // The back of a patch panel: leave from its top edge, above the port.
-        pts[key] = port && isRear(e.port) && box ? { x: (b.l + b.r) / 2, y: box.t + 1 } : { x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 };
+        pts[key] = port && !direct && box ? { x: (b.l + b.r) / 2, y: box.t + 1, over: true } : { x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 };
       };
       for (const w of wires) {
         find(w.a);
@@ -380,7 +383,7 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
   const end = (e: WireEnd): End | undefined => {
     const p = geo.pts[`${e.item}:${e.port}`];
     const box = geo.items[e.item];
-    return p && box ? { p, box, rear: isRear(e.port) } : undefined;
+    return p && box ? { p, box, rear: !!p.over } : undefined;
   };
   const drawn = wires.map((w) => {
     const a = end(w.a);
@@ -415,9 +418,9 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
         data-wire={w.key}
         data-a={`${w.a.item}:${w.a.port}`}
         data-b={w.b ? `${w.b.item}:${w.b.port}` : undefined}
-        className={`wire m-${w.media || "copper"} ${w.cable ? "patch" : "found"} ${w.down ? "down" : ""} ${w.idle ? "idle" : ""} ${w.rear ? "rear" : ""} ${
+        className={`wire m-${w.media || "copper"} ${w.cable ? "patch" : "found"} ${w.down ? "down" : ""} ${w.idle ? "idle" : ""} ${w.rear && !behind ? "rear" : ""} ${
           w.b ? "" : "exit"
-        } ${active === w.key ? "active" : ""}`}
+        } ${active === w.key ? "active" : ""} ${lit?.has(w.key) ? "lit" : ""} ${color === cableHex.black ? "black" : ""}`}
         onClick={(e) => {
           // A cable drawn across a port mustn't hide it: a click on a port under the cable goes to the port.
           const port = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x instanceof HTMLElement && x.matches(".pt.click"));
@@ -435,7 +438,7 @@ export function CableOverlay({ wires, itemRack, mode, layoutKey, interactive, ac
   });
 
   return (
-    <svg ref={svgRef} className={`rk-wires ${interactive ? "interactive" : ""} ${active ? "has-active" : ""}`} width={geo.w} height={geo.h} aria-hidden="true">
+    <svg ref={svgRef} className={`rk-wires ${interactive ? "interactive" : ""} ${active ? "has-active" : ""} ${lit ? "faint" : ""}`} width={geo.w} height={geo.h} aria-hidden="true">
       <defs>
         <marker id="rk-up" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
           <path d="M0,10 L5,0 L10,10 z" fill="context-stroke" />
@@ -788,8 +791,9 @@ export function CableForm({ wire, ends, colors, portChoices, racks, byId, sugges
 /** Route a discovered link the way it really runs: through a patch panel, to
  * a device in a rack or out of the rack. Saved as cables tied to the link, all
  * at once. */
-export function RouteForm({ wire, racks, cables, byId, colors, portChoices, onClose, onDone }: {
+export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices, onClose, onDone }: {
   wire: Wire;
+  via?: { panel: number; port: number }; // the patch panel port it was plugged into
   racks: Rack[];
   cables: RackCable[];
   byId: Map<string, TopoNode>;
@@ -813,17 +817,24 @@ export function RouteForm({ wire, racks, cables, byId, colors, portChoices, onCl
     if (c.b_item) taken.add(`${c.b_item}:${c.b_port}`);
   }
   const portsOf = (it: RackItem) => it.ports || presetFor(it.kind, it.preset, it.height).ports || 24;
-  const freeOn = (it: RackItem) =>
-    Array.from({ length: portsOf(it) }, (_, i) => i + 1).filter((n) => !taken.has(`${it.id}:${n}`) && !taken.has(`${it.id}:r${n}`));
+  const freeOn = (it: RackItem) => Array.from({ length: portsOf(it) }, (_, i) => i + 1).filter((n) => !taken.has(`${it.id}:${n}`));
+  /** Where a panel port's back already runs to ("" = its back is free). */
+  const behindPort = (it: RackItem, n: number) => {
+    const c = cables.find((x) => (x.a_item === it.id && x.a_port === `r${n}`) || (x.b_item === it.id && x.b_port === `r${n}`));
+    if (!c) return "";
+    const [item, port] = c.a_item === it.id && c.a_port === `r${n}` ? [c.b_item, c.b_port] : [c.a_item, c.a_port];
+    return item ? `${itemName(items.get(item), byId)} ${portName(port ?? "")}` : (c.exit ?? "");
+  };
 
   const otherDevice = wire.b ? itemName(items.get(wire.b.item), byId) : (wire.exit ?? "");
   const nearest = panels.find((p) => rackOf.get(wire.a.item)?.id === p.r.id) ?? panels[0];
-  const [panel, setPanel] = useState<number>(nearest?.it.id ?? 0);
+  const [panel, setPanel] = useState<number>(via?.panel ?? nearest?.it.id ?? 0);
   const panelItem = panel ? items.get(panel) : undefined;
   const free = panelItem ? freeOn(panelItem) : [];
   // Same number as the switch port is the usual 1:1 patching.
   const guess = Number((wire.a.port.match(/(\d+)$/) ?? [])[1]);
-  const [port, setPort] = useState<number>(free.includes(guess) ? guess : (free[0] ?? 0));
+  const [port, setPort] = useState<number>(via && free.includes(via.port) ? via.port : free.includes(guess) ? guess : (free[0] ?? 0));
+  const wired = panelItem && port ? behindPort(panelItem, port) : "";
   const [dest, setDest] = useState<"device" | "leaves">(wire.b ? "device" : "leaves");
   const bChoices = wire.b ? portChoices(wire.b.item) : [];
   const [bPort, setBPort] = useState(wire.b?.port ?? "");
@@ -848,7 +859,7 @@ export function RouteForm({ wire, racks, cables, byId, colors, portChoices, onCl
         panelItem && port
           ? [
               { ...base, a_item: wire.a.item, a_port: wire.a.port, b_item: panelItem.id, b_port: String(port) },
-              { ...base, a_item: panelItem.id, a_port: `r${port}`, ...toB },
+              ...(wired ? [] : [{ ...base, a_item: panelItem.id, a_port: `r${port}`, ...toB }]),
             ]
           : [{ ...base, a_item: wire.a.item, a_port: wire.a.port, ...toB }];
       await api.route(route);
@@ -884,6 +895,7 @@ export function RouteForm({ wire, racks, cables, byId, colors, portChoices, onCl
                   {free.map((n) => (
                     <option key={n} value={n}>
                       port {n}
+                      {behindPort(panelItem, n) ? ` (runs to ${behindPort(panelItem, n)})` : ""}
                     </option>
                   ))}
                 </select>
@@ -891,6 +903,11 @@ export function RouteForm({ wire, racks, cables, byId, colors, portChoices, onCl
             </span>
             {panelItem && <span className="muted small">A patch cord to its front; the back of the same port carries on.</span>}
           </li>
+          {wired ? (
+            <li>
+              <span className="field-label">From the back of the panel, it already goes to {wired}</span>
+            </li>
+          ) : (
           <li>
             <span className="field-label">{panelItem ? "From the back of the panel, it goes" : "It goes"}</span>
             {wire.b && (
@@ -916,6 +933,7 @@ export function RouteForm({ wire, racks, cables, byId, colors, portChoices, onCl
             </label>
             {dest === "leaves" && <input value={exit} maxLength={80} onChange={(e) => setExit(e.target.value)} placeholder="e.g. office wall jack 12" />}
           </li>
+          )}
         </ol>
         <div className="form-grid">
           <Swatches colors={colors} color={color} setColor={setColor} />
@@ -943,7 +961,7 @@ export function RouteForm({ wire, racks, cables, byId, colors, portChoices, onCl
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="primary" disabled={busy || (!!panelItem && !port) || (dest === "leaves" && !exit.trim() && !otherDevice)}>
+          <button type="submit" className="primary" disabled={busy || (!!panelItem && !port) || (!wired && dest === "leaves" && !exit.trim() && !otherDevice)}>
             Save route
           </button>
         </div>

@@ -98,6 +98,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `DELETE /api/racks/{id}`, `POST /api/rack-items` and `PUT /api/rack-items/{id}` (`{rack_id, kind, device_id?, label,
   model, preset, ports, position, height}`; PUT replaces every field), `DELETE /api/rack-items/{id}`. Overlaps, a device
   linked twice and shrinking below what is mounted answer 409, out-of-range 400. No cycle is queued.
+  Decision 0111: items also take `shelf_id`, `slot`, `side`, `depth`; `POST /api/rack-items/{id}/swap` (`{with}`);
+  `GET /api/racks` adds `undo` (`{id, what, at}` or null) and `POST /api/racks/undo` (`{id}`, 409 when the racks changed since).
   Cables: `GET /api/racks` adds `cables`, `colors`, `media`; `POST /api/rack-cables` (`{a_item, a_port, b_item?, b_port?,
   exit?, color, label, media, speed_mbps, link_id}`; no b_item = leaves the rack, exit required; a port takes one cable
   → else 409), `PUT /api/rack-cables/{id}` (`{color, label, media, speed_mbps, exit, a_port?, b_port?, b_item? |

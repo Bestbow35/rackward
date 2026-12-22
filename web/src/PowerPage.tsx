@@ -533,7 +533,7 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 {(rep.racks ?? []).map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <a href={href({ page: "racks" })}>{r.name}</a>
+                      <a href={href({ page: "racks", rack: r.id })}>{r.name}</a>
                     </td>
                     <td>{r.total.meters > 0 ? watts(r.total.watts, r.total.estimated) : <span className="muted">—</span>}</td>
                     <td className="small muted">{r.unmeasured > 0 ? `${r.unmeasured} of ${r.items} items` : ""}</td>

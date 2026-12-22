@@ -297,9 +297,15 @@ func (lab *showLab) draw(sp ShowSpec) (parts []store.SharePart, leaks []string, 
 					continue
 				}
 				r := showcase.Rack{Index: i + 1, Name: rk.Name, Units: rk.Units, Width: rk.Width}
+				on := map[int64]int{} // shelf → how many things stand on it
+				for _, x := range rk.Items {
+					if x.ShelfID != 0 {
+						on[x.ShelfID]++
+					}
+				}
 				for _, x := range rk.Items {
 					r.Items = append(r.Items, showcase.RackItem{Kind: x.Kind, Label: x.Label, Model: x.Model, DeviceID: x.DeviceID,
-						Position: x.Position, Height: x.Height})
+						Position: x.Position, Height: x.Height, Slot: x.Slot, Slots: on[x.ShelfID], Rear: x.Side == "rear"})
 				}
 				p = store.SharePart{Name: "rack:" + strconv.Itoa(i+1), Title: sc.RackName(&r), SVG: string(showcase.RackSVG(r, sc, o))}
 				found = true
