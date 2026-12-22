@@ -6,8 +6,15 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.16.1 — 2026-12-22
 
+- **A map you can read when it all fits.** Zoomed out, each device shows a large name, its state and the one fact that
+  matters; the details come back as you zoom in. Cables run in square lanes instead of across other devices, small devices
+  stand in columns, what is fine stays quiet and what is down turns red. Your own layout stays as it is until you press
+  *Tidy up*. Straight cables are still there, in the new *View* menu with everything else the map can show.
+- **Needs attention lists what matters most first**: what is down, disks filling up and hardware, then network, backups and
+  sources, then app messages and stuck downloads. The card can leave out *Stalled downloads* or *App messages*, and each text
+  is one line, in full when you point at it.
 - **Cables in the racks are easy to see again.** They are drawn in full in every mode, and run on the rack's rails, so names
   and status lights stay readable. Only when you select hardware or point at a cable do the others step back.
 - **Point at a cable to see its whole route.** A box shows where it starts, each cable with its color and label, each patch
@@ -15,25 +22,18 @@ source carries; set it to the new number with the release's section.
   whole run lights up. It works on a port with a cable in it too, from the front and the rear, and with a tap on a phone.
 - **Drag and drop hardware right away again.** Your devices and the hardware library are back beside the racks when you open
   the page, and an empty slot can be clicked again. *Add hardware* brings you to that list instead of opening a form.
-- **The browser tab says Rackward on every page.** On Home it showed the page's own title instead.
-- **A map you can read when it all fits.** Zoomed out, each device shows a large name, its state and the one fact that
-  matters; the details come back as you zoom in. Cables run in square lanes instead of across other devices, small devices
-  stand in columns, what is fine stays quiet and what is down turns red. Your own layout stays as it is until you press
-  *Tidy up*. Straight cables are still there, in the new *View* menu with everything else the map can show.
-- **Undo on the map**, with the button or Ctrl+Z, for moves, *Line up*, *Tidy up* and Wi-Fi group changes.
 - **Go through what's wrong.** The counts on the map now say what is down or needs a look. Click them to step from one to the
   next, with open alerts shown on the cards.
 - **See what goes down with a device.** *Show on the map* in a device's panel marks everything that would be cut off or stop.
 - **Follow a VLAN.** Pick one under *View* to see which cables, ports and devices carry it, and cables where only one end does.
+- **Undo on the map**, with the button or Ctrl+Z, for moves, *Line up*, *Tidy up* and Wi-Fi group changes.
 - **Click a cable** for its ports, speed, VLANs, how Rackward knows about it, and its ends in Racks.
 - **Open a device and its way to the router lights up.** The map moves when the panel would cover the device you clicked.
 - **The map's search finds more**: MAC addresses, serials, guests' addresses, Wi-Fi devices that aren't shown and devices that
   aren't on the map, with the arrow keys to choose.
+- **The browser tab says Rackward on every page.** On Home it showed the page's own title instead.
 - Fixed on the map: devices moved with the arrow keys weren't saved, Enter didn't open a device, and the note about a possible
   unmanaged switch covered the router on small screens.
-- **Needs attention lists what matters most first**: what is down, disks filling up and hardware, then network, backups and
-  sources, then app messages and stuck downloads. The card can leave out *Stalled downloads* or *App messages*, and each text
-  is one line, in full when you point at it.
 
 ## v1.16.0 — 2026-12-22
 

@@ -3,6 +3,10 @@
     "key": "attention",
     "label": "Needs attention",
     "format": "attention",
-    "value": 5
+    "value": {
+      "max": 5,
+      "stalled": true,
+      "app_messages": true
+    }
   }
 ]

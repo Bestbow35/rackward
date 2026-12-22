@@ -42,7 +42,8 @@ func liveLab() ([]Tile, LiveInput) {
 func TestProblemsWithoutAlerts(t *testing.T) {
 	tiles, in := liveLab()
 	all, cards := NewLive(tiles, in).Problems()
-	if len(all) != 3 || all[0].Level != LevelProblem {
+	// Storage before network, though the gateway is the worse of the two (decision 0114).
+	if len(all) != 3 || all[0].Category != ProblemStorage || all[1].Level != LevelProblem || all[1].Category != ProblemNetwork {
 		t.Fatalf("problems: %+v", all)
 	}
 	// A full disk shows on every app of that guest; the app's own words only on its card.
