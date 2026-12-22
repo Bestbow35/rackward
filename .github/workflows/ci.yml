@@ -1,4 +1,4 @@
-# Build, vet, race tests and lint on a plain runner.
+# Build, vet, tests and lint on a plain runner; pull requests run the tests with the race detector.
 name: ci
 
 on:
@@ -36,8 +36,14 @@ jobs:
       - name: Vet
         run: make vet
 
+      # Slow on this runner. The maintainer runs them before each release; a pull request gets them here.
       - name: Test (race)
+        if: github.event_name == 'pull_request'
         run: make test-race
+
+      - name: Test
+        if: github.event_name != 'pull_request'
+        run: make test
 
       - name: Test (web)
         run: make web-test

@@ -45,7 +45,7 @@ You need Go (the version in `go.mod`), Node 22 with npm, and
 ```sh
 make build                              # web UI + static binary ./rackward
 make test                               # go test ./...
-CGO_ENABLED=1 go test -race ./...       # what CI runs (needs a C compiler)
+make test-race                          # what CI runs on a pull request (needs a C compiler)
 make lint
 make notices                            # after a dependency change (needs web/node_modules)
 make vuln                               # known-vulnerability scan; CI also runs it weekly

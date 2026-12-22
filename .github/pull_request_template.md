@@ -7,7 +7,7 @@
 ## Checklist
 
 - [ ] One change, with tests
-- [ ] `make lint` and `CGO_ENABLED=1 go test -race ./...` pass
+- [ ] `make lint` and `make test-race` pass
 - [ ] Collectors still only read: no start, stop or config writes, no store writes
 - [ ] No passwords, keys, real addresses, MACs, hostnames, serials or domains (fixtures use `10.0.0.0/8`,
       `02:00:00:xx:xx:xx` and names like `sw-core-01`); `make check-fixtures` is clean if `testdata/` changed

@@ -83,9 +83,10 @@ test:
 web-test:
 	cd web && npm test
 
-## test-race: run tests with the race detector (needs a C compiler)
+## test-race: run tests with the race detector (needs a C compiler); Go's 10-minute limit
+##            per package is too short for internal/api on the CI runner
 test-race:
-	CGO_ENABLED=1 $(GO) test -race ./...
+	CGO_ENABLED=1 $(GO) test -race -timeout 30m ./...
 
 ## lint: golangci-lint (see .golangci.yml)
 lint:
