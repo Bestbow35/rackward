@@ -31,6 +31,107 @@ const (
 	LevelProblem = "problem" // one that can't
 )
 
+// Category says what a problem is about, so what matters most is listed first
+// and a card can leave some out (decision 0114).
+type Category string
+
+// Categories, the most important first.
+const (
+	ProblemDown       Category = "down"        // an app, guest or device doesn't work
+	ProblemStorage    Category = "storage"     // a disk, pool or file system filling up or failing
+	ProblemHardware   Category = "hardware"    // a UPS, battery, sensor or power supply
+	ProblemNetwork    Category = "network"     // a gateway, VPN, DNS server, certificate or cable
+	ProblemBackup     Category = "backup"      // a backup job
+	ProblemSource     Category = "source"      // a source Rackward can't read
+	ProblemOther      Category = "other"       // anything else
+	ProblemAppMessage Category = "app_message" // what a media app says about itself
+	ProblemStalled    Category = "stalled"     // media requests that are stuck
+)
+
+// categories in order of importance. Those of one tier are sorted by level
+// first: a UPS on battery comes before a disk that is nearly full.
+var categories = []struct {
+	cat  Category
+	tier int
+}{
+	{ProblemDown, 0}, {ProblemStorage, 0}, {ProblemHardware, 0},
+	{ProblemNetwork, 1}, {ProblemBackup, 1}, {ProblemSource, 1},
+	{ProblemOther, 2},
+	{ProblemAppMessage, 3},
+	{ProblemStalled, 4},
+}
+
+// rank is a category's place in categories; an unknown one goes with "other".
+func (c Category) rank() int {
+	for i := range categories {
+		if categories[i].cat == c {
+			return i
+		}
+	}
+	return ProblemOther.rank()
+}
+
+// moreImportant orders problems: by tier, then level, then category.
+func moreImportant(a, b Problem) int {
+	ra, rb := a.Category.rank(), b.Category.rank()
+	level := func(p Problem) int {
+		if p.Level == LevelProblem {
+			return 0
+		}
+		return 1
+	}
+	return cmp.Or(categories[ra].tier-categories[rb].tier, level(a)-level(b), ra-rb)
+}
+
+func healthCategory(k model.HealthKind) Category {
+	switch k {
+	case model.HealthDisk, model.HealthPool, model.HealthStorage, model.HealthFilesystem:
+		return ProblemStorage
+	case model.HealthUPS, model.HealthBattery, model.HealthSensor, model.HealthPSU:
+		return ProblemHardware
+	case model.HealthGateway, model.HealthVPN, model.HealthDNS, model.HealthCert:
+		return ProblemNetwork
+	case model.HealthBackup:
+		return ProblemBackup
+	case model.HealthContainer: // its own health check fails: the app in it doesn't work
+		return ProblemDown
+	}
+	return ProblemOther
+}
+
+// subjectCategory is the category of what an alert is about, by its key.
+func subjectCategory(key string) Category {
+	kind, rest, _ := strings.Cut(key, ":")
+	switch kind {
+	case "service", "device", "app":
+		return ProblemDown
+	case "link":
+		return ProblemNetwork
+	case "request": // media_request_stuck
+		return ProblemStalled
+	case "health": // health:<device>/<kind>/<name>
+		if p := strings.SplitN(rest, "/", 3); len(p) > 1 {
+			return healthCategory(model.HealthKind(p[1]))
+		}
+	}
+	return ProblemOther
+}
+
+// incidentCategory goes by an alert's root causes, the most important of them:
+// a grouped one ("nas-01: 3 requests stuck") carries its device's key.
+func incidentCategory(in *store.Incident) Category {
+	if len(in.Roots) == 0 {
+		return subjectCategory(in.Key)
+	}
+	best := subjectCategory(in.Roots[0])
+	for _, r := range in.Roots[1:] {
+		if c := subjectCategory(r); c.rank() < best.rank() {
+			best = c
+		}
+	}
+	return best
+}
+
 // Fact is one live figure on a card.
 type Fact struct {
 	Key   string `json:"key"`
@@ -48,13 +149,15 @@ type Fact struct {
 
 // Problem is something about a card, or about no card at all, to look at.
 type Problem struct {
-	Key   string     `json:"key"` // the event subject it goes by: health:<device>/<kind>/<name>, app:<name>, service:<id>…
-	Level string     `json:"level"`
-	Title string     `json:"title"`
-	Text  string     `json:"text,omitempty"`
-	Where string     `json:"where,omitempty"` // the device or app it is about
-	Since *time.Time `json:"since,omitempty"`
-	Href  string     `json:"href,omitempty"` // the Rackward page that says more
+	Key   string `json:"key"` // the event subject it goes by: health:<device>/<kind>/<name>, app:<name>, service:<id>…
+	Level string `json:"level"`
+	// Category is what it is about (decision 0114).
+	Category Category   `json:"category"`
+	Title    string     `json:"title"`
+	Text     string     `json:"text,omitempty"`
+	Where    string     `json:"where,omitempty"` // the device or app it is about
+	Since    *time.Time `json:"since,omitempty"`
+	Href     string     `json:"href,omitempty"` // the Rackward page that says more
 }
 
 // SourceFail is a source whose last read failed.
@@ -201,8 +304,8 @@ func (l *Live) deviceName(id string) string {
 	return ""
 }
 
-// Problems is everything that needs looking at now, worst first, and which
-// cards (by key) each is about. Both lists leave out what is fine again.
+// Problems is everything that needs looking at now, the most important first
+// (moreImportant), and which cards (by key) each is about. Both lists leave out what is fine again.
 func (l *Live) Problems() (all []Problem, cards map[string][]Problem) {
 	cards = map[string][]Problem{}
 	seen := map[string]bool{}
@@ -222,7 +325,7 @@ func (l *Live) Problems() (all []Problem, cards map[string][]Problem) {
 		if h.Status != model.HealthWarning && h.Status != model.HealthDegraded {
 			continue
 		}
-		p := Problem{Key: diff.HealthSubject(h.DeviceID, &h.Health), Level: LevelWarning, Title: upperFirst(health.Label(&h.Health)),
+		p := Problem{Key: diff.HealthSubject(h.DeviceID, &h.Health), Level: LevelWarning, Category: healthCategory(h.Kind), Title: upperFirst(health.Label(&h.Health)),
 			Text: upperFirst(health.Summary(&h.Health)), Where: l.deviceName(h.DeviceID), Href: "#/health"}
 		if h.Status == model.HealthDegraded {
 			p.Level = LevelProblem
@@ -253,7 +356,7 @@ func (l *Live) Problems() (all []Problem, cards map[string][]Problem) {
 	}
 	l.mediaProblems(add)
 	for _, f := range l.in.Fails {
-		p := Problem{Key: "source:" + f.Name, Level: LevelWarning, Title: "Rackward can't read " + f.Name, Text: upperFirst(f.Error),
+		p := Problem{Key: "source:" + f.Name, Level: LevelWarning, Category: ProblemSource, Title: "Rackward can't read " + f.Name, Text: upperFirst(f.Error),
 			Where: f.Name, Href: "#/sources"}
 		if !f.Since.IsZero() {
 			t := f.Since
@@ -270,23 +373,16 @@ func (l *Live) Problems() (all []Problem, cards map[string][]Problem) {
 	for _, t := range l.tiles {
 		// A card that is down says so itself (its dot and badge): only the list names it.
 		if t.Status == "down" && !t.Hidden && t.ServiceID != 0 {
-			add(Problem{Key: "service:" + strconv.FormatInt(t.ServiceID, 10), Level: LevelProblem, Title: t.Name + " is down",
+			add(Problem{Key: "service:" + strconv.FormatInt(t.ServiceID, 10), Level: LevelProblem, Category: ProblemDown, Title: t.Name + " is down",
 				Text: "It doesn't answer at " + t.Address + ".", Where: t.DeviceName, Href: "#/services/" + strconv.FormatInt(t.ServiceID, 10)})
 		}
 	}
 	for i := range l.in.Incidents {
 		l.incident(&l.in.Incidents[i], seen, add)
 	}
-	rank := func(p Problem) int {
-		if p.Level == LevelProblem {
-			return 0
-		}
-		return 1
-	}
-	byRank := func(a, b Problem) int { return rank(a) - rank(b) }
-	slices.SortStableFunc(all, byRank)
+	slices.SortStableFunc(all, moreImportant)
 	for k := range cards {
-		slices.SortStableFunc(cards[k], byRank)
+		slices.SortStableFunc(cards[k], moreImportant)
 	}
 	return all, cards
 }
@@ -311,7 +407,7 @@ func (l *Live) mediaProblems(add func(Problem, ...int)) {
 			on, where = []int{j}, l.tiles[j].Name
 		}
 		if a.Status == "down" || a.Health == "down" {
-			p := Problem{Key: "app:" + a.Name, Level: LevelProblem, Title: where + " doesn't answer", Text: upperFirst(a.Error), Where: where, Href: "#/media"}
+			p := Problem{Key: "app:" + a.Name, Level: LevelProblem, Category: ProblemDown, Title: where + " doesn't answer", Text: upperFirst(a.Error), Where: where, Href: "#/media"}
 			if !a.Since.IsZero() {
 				t := a.Since
 				p.Since = &t
@@ -320,7 +416,7 @@ func (l *Live) mediaProblems(add func(Problem, ...int)) {
 			continue // what it said before it went down is old
 		}
 		for n, is := range a.Issues {
-			p := Problem{Key: fmt.Sprintf("app:%s/%d", a.Name, n), Level: LevelWarning, Title: where + " reports", Text: upperFirst(is.Message),
+			p := Problem{Key: fmt.Sprintf("app:%s/%d", a.Name, n), Level: LevelWarning, Category: ProblemAppMessage, Title: where + " reports", Text: upperFirst(is.Message),
 				Where: where, Href: "#/media"}
 			switch strings.ToLower(is.Level) {
 			case "error":
@@ -332,7 +428,7 @@ func (l *Live) mediaProblems(add func(Problem, ...int)) {
 			add(p, on...)
 		}
 		if ts := held[a.Name]; len(ts) > 0 {
-			p := Problem{Key: "app:" + a.Name + "/requests", Level: LevelWarning, Title: ts[0] + " is stuck", Where: where, Href: "#/media"}
+			p := Problem{Key: "app:" + a.Name + "/requests", Level: LevelWarning, Category: ProblemStalled, Title: ts[0] + " is stuck", Where: where, Href: "#/media"}
 			if len(ts) > 1 {
 				p.Title = strconv.Itoa(len(ts)) + " requests are stuck"
 				p.Text = strings.Join(ts[:min(3, len(ts))], ", ")
@@ -353,7 +449,7 @@ func (l *Live) incident(in *store.Incident, seen map[string]bool, add func(Probl
 	if strings.HasPrefix(in.Key, "app:") && l.in.Media != nil {
 		return // the media page's state is newer
 	}
-	p := Problem{Key: in.Key, Level: LevelProblem, Title: in.Title, Text: upperFirst(in.Cause), Where: l.deviceName(in.DeviceID),
+	p := Problem{Key: in.Key, Level: LevelProblem, Category: incidentCategory(in), Title: in.Title, Text: upperFirst(in.Cause), Where: l.deviceName(in.DeviceID),
 		Href: "#/alerts/" + strconv.FormatInt(in.ID, 10)}
 	if !in.OpenedAt.IsZero() {
 		t := in.OpenedAt

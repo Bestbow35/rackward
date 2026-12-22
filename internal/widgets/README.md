@@ -90,6 +90,7 @@ Home's widgets (M32–M35, decisions 0065–0069): a few live numbers from an ap
 - Game servers: only A2S (Source and most dedicated game servers) and Minecraft Java; answers split across UDP packets aren't read.
 - Cameras: basic authentication only.
 - Feeds show no images (they would widen the page's `img-src`).
-- **Rackward's own** (decision 0101, `w_own.go`, `Def.Own`): clock, note, needs attention (Home's answer carries the list) and network
+- **Rackward's own** (decision 0101, `w_own.go`, `Def.Own`): clock, note, needs attention (Home's answer carries the list;
+  the value is `Attention`: rows, and whether stalled requests and app messages are listed, decision 0114) and network
   overview (`Conf.Store`). They send no request and aren't in Homepage's list. `Manager.Places` finds a place by name for the weather
   (Open-Meteo, only while internet widgets are on).

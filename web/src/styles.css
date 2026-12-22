@@ -14994,6 +14994,9 @@ p.link-source { margin: 0 0 0.6rem; }
 }
 .attn-text {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 12px;
 }

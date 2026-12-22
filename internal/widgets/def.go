@@ -39,8 +39,8 @@ const (
 	FAgenda Format = "agenda"
 	FFrame  Format = "frame"
 	FStream Format = "stream"
-	// Decision 0101: a clock (Clock), a note's text, what needs attention (how
-	// many to list: Home's answer carries them) and the weather (Weather).
+	// Decision 0101: a clock (Clock), a note's text, what needs attention
+	// (Attention: Home's answer carries the list) and the weather (Weather).
 	FClock     Format = "clock"
 	FNote      Format = "note"
 	FAttention Format = "attention"

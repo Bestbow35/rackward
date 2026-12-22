@@ -147,7 +147,7 @@ function RowsInput({ input, value, onChange }: { input: WidgetInput; value: stri
 export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
   if (v === null || v === undefined) return "–";
   if (Array.isArray(v)) return `${v.length}`;
-  if (typeof v === "object") return "src" in v ? v.src : "temp" in v ? `${v.text}, ${v.temp} ${v.unit}` : v.label || "ready"; // a page, the weather, a clock
+  if (typeof v === "object") return "src" in v ? v.src : "temp" in v ? `${v.text}, ${v.temp} ${v.unit}` : "app_messages" in v ? "ready" : v.label || "ready"; // a page, the weather, what needs attention, a clock
   if (f === "attention") return "ready";
   if (f === "stream") return "camera answers";
   if (typeof v === "boolean") return v ? "yes" : "no";
@@ -240,7 +240,7 @@ export function WidgetList({ widgets, className = "" }: { widgets: WidgetValues[
                   case "note":
                     return <NoteView key={b.key} text={String(b.value ?? "")} />;
                   case "attention":
-                    return <AttentionView key={b.key} max={Number(b.value) || 5} />;
+                    return b.value && typeof b.value === "object" && "app_messages" in b.value ? <AttentionView key={b.key} a={b.value} /> : null;
                   case "stream":
                     return <CameraStream key={b.key} id={w.id} label={w.name} fit={b.value === "cover" ? "cover" : "contain"} />;
                   default:

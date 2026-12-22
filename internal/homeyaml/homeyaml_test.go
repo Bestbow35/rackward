@@ -548,3 +548,44 @@ func TestLayoutDocument(t *testing.T) {
 		t.Errorf("a link left out of a layout's document: calls %v, warnings %v", f.calls, r.Warnings)
 	}
 }
+
+// The "needs attention" card's settings (decision 0114) are written, read back unchanged, and changed by a document.
+func TestAttentionSettings(t *testing.T) {
+	ex := existing()
+	st := store.HomeTile{Key: "link:2", Name: "Look here", Category: "Desk", Manual: true}
+	ex.Tiles = append(ex.Tiles, homeimport.Tile{Tile: home.Tile{Key: "link:2", Kind: "card", Name: "Look here", Category: "Desk"}, Stored: &st})
+	ex.Widgets = append(ex.Widgets, widgets.Config{ID: 8, Tile: "link:2", Slug: "attention",
+		Settings:   map[string]string{"stalled": "false", "app_messages": "true"},
+		SecretsSet: map[string]bool{}, Fields: []widgets.FieldChoice{}, Custom: []widgets.Custom{}, Interval: 60, Position: 1})
+	b, err := Write(ex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(doc string) *Plan {
+		t.Helper()
+		d, err := Read([]byte(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := Check(d, ex, &fake{})
+		if len(p.Problems) > 0 {
+			t.Fatalf("problems: %v", p.Problems)
+		}
+		return p
+	}
+	if p := check(string(b)); len(p.Changes) > 0 {
+		t.Errorf("a round trip changes %v", p.Changes)
+	}
+	// Written by hand, without quotes.
+	doc := strings.Replace(string(b), `app_messages: "true"`, "app_messages: false", 1)
+	if doc == string(b) {
+		t.Fatalf("the setting isn't in the document:\n%s", b)
+	}
+	f := &fake{}
+	if r := Apply(context.Background(), check(doc), f); len(r.Problems) > 0 {
+		t.Fatalf("apply: %v", r.Problems)
+	}
+	if !slices.Contains(f.calls, "rewidget 8 keys=0") {
+		t.Errorf("the widget wasn't changed:\n%s", strings.Join(f.calls, "\n"))
+	}
+}

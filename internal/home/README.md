@@ -35,6 +35,7 @@ with its own icon and live status. **No store writes except `web_ident`**, throu
 - `live.go` (decision 0101, pure): `NewLive(tiles, LiveInput)` → `Problems()` (all of them, and by card key) and
   `Facts(key, hasWidget)`, from the stored state, media, backups, updates, failed sources and open incidents. It must work with
   no alert rule at all. A hand-made tile without a URL has kind `card`: it only holds widgets. Tests: `live_test.go`.
+  Each `Problem` has a `Category`, and `moreImportant` sorts by it (decision 0114); an incident's comes from its root causes.
 - `HTTPReader.Read` also follows a page that only sends the browser on (`metaRefresh`).
 - Page settings (M36, `look.go`, decision 0072): `Look` (title, tabs, card target, status style, stats, equal heights,
   full width, most group columns, background filters, card blur, header style, quick launch, and card size `""`/`sm`/`lg`

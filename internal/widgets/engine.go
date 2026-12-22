@@ -392,6 +392,11 @@ func normalise(v any, f Format, c *Conf, d *Def) any {
 			return fr
 		}
 		return nil
+	case FAttention:
+		if a, ok := v.(Attention); ok {
+			return a
+		}
+		return nil
 	case FClock:
 		if cl, ok := v.(Clock); ok {
 			return cl

@@ -282,13 +282,15 @@ what needs attention (decision 0101).
 
 **You need:** Nothing: it lists what Rackward found wrong, with or without alert rules.
 
-1. Add it. It shows what is down, full, failing or stuck now, the worst first, and says so when all is well.
+1. Add it. It shows what is down, full, failing or stuck now, the most important first, and says so when all is well.
+2. Turn off Stalled downloads or App messages to leave those out of this card. The Media page and your alerts don't change.
 
 **Read-only:** No request is sent: it shows what Rackward already holds.
 
 **When it fails:**
 
 - Something is missing: only what a source or media app you set up reports can show here.
+- It says some are hidden: Stalled downloads or App messages is off in the card's settings.
 
 ## Audiobookshelf
 

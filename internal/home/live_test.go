@@ -1,6 +1,8 @@
 package home
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -103,6 +105,95 @@ func TestMetaRefresh(t *testing.T) {
 	} {
 		if got := metaRefresh([]byte(body)); got != want {
 			t.Errorf("%s: %q, want %q", body, got, want)
+		}
+	}
+}
+
+// TestDiskAboveStalled: a disk past the warning level is listed above any
+// number of stalled requests, and above an app's error (decision 0114).
+func TestDiskAboveStalled(t *testing.T) {
+	tiles, in := liveLab()
+	in.State.Health = []diff.HealthItem{
+		{Health: model.Health{DeviceID: "g1", Kind: model.HealthFilesystem, Name: "/", Status: model.HealthWarning, UsedPct: pct(89)}}}
+	in.Media.Apps[0].Issues = []store.MediaIssue{{Level: "error", Message: "Root folder missing"}}
+	for i := range 10 {
+		in.Media.Requests = append(in.Media.Requests, store.MediaRequest{Title: fmt.Sprintf("Film %d", i), Stuck: true, StageApp: "radarr"})
+		key := fmt.Sprintf("request:seerr/%d", i)
+		in.Incidents = append(in.Incidents, store.Incident{ID: int64(i + 1), Key: key, Roots: []string{key}, Title: "Stuck", State: store.IncidentOpen})
+	}
+	all, cards := NewLive(tiles, in).Problems()
+	if len(all) != 13 { // the disk, the app's words, Media's one line and ten alerts
+		t.Fatalf("%d problems: %+v", len(all), all)
+	}
+	if all[0].Category != ProblemStorage || all[1].Category != ProblemAppMessage {
+		t.Errorf("first: %+v, %+v", all[0], all[1])
+	}
+	for _, p := range all[2:] {
+		if p.Category != ProblemStalled {
+			t.Errorf("not stalled: %+v", p)
+		}
+	}
+	if c := cards["service:1"]; len(c) == 0 || c[0].Category != ProblemStorage {
+		t.Errorf("Radarr's card: %+v", c)
+	}
+}
+
+// TestProblemOrder: by tier, then level, then category.
+func TestProblemOrder(t *testing.T) {
+	ps := []Problem{
+		{Key: "stalled", Level: LevelProblem, Category: ProblemStalled},
+		{Key: "app", Level: LevelProblem, Category: ProblemAppMessage},
+		{Key: "other", Level: LevelProblem, Category: ProblemOther},
+		{Key: "source", Level: LevelWarning, Category: ProblemSource},
+		{Key: "backup", Level: LevelProblem, Category: ProblemBackup},
+		{Key: "network", Level: LevelWarning, Category: ProblemNetwork},
+		{Key: "disk", Level: LevelWarning, Category: ProblemStorage},
+		{Key: "ups", Level: LevelProblem, Category: ProblemHardware},
+		{Key: "down", Level: LevelProblem, Category: ProblemDown},
+	}
+	slices.SortStableFunc(ps, moreImportant)
+	var got []string
+	for _, p := range ps {
+		got = append(got, p.Key)
+	}
+	if want := []string{"down", "ups", "disk", "backup", "network", "source", "other", "app", "stalled"}; !slices.Equal(got, want) {
+		t.Errorf("order %v, want %v", got, want)
+	}
+}
+
+func TestHealthCategories(t *testing.T) {
+	for k, want := range map[model.HealthKind]Category{
+		model.HealthDisk: ProblemStorage, model.HealthPool: ProblemStorage, model.HealthStorage: ProblemStorage, model.HealthFilesystem: ProblemStorage,
+		model.HealthUPS: ProblemHardware, model.HealthBattery: ProblemHardware, model.HealthSensor: ProblemHardware, model.HealthPSU: ProblemHardware,
+		model.HealthGateway: ProblemNetwork, model.HealthVPN: ProblemNetwork, model.HealthDNS: ProblemNetwork, model.HealthCert: ProblemNetwork,
+		model.HealthBackup: ProblemBackup, model.HealthContainer: ProblemDown, "new": ProblemOther,
+	} {
+		if got := healthCategory(k); got != want {
+			t.Errorf("%s: %s, want %s", k, got, want)
+		}
+	}
+}
+
+// TestIncidentCategories: a grouped alert carries its device's key, so its
+// root causes say what it is about.
+func TestIncidentCategories(t *testing.T) {
+	for _, c := range []struct {
+		key   string
+		roots []string
+		want  Category
+	}{
+		{"service:1", []string{"service:1"}, ProblemDown},
+		{"device:g1", []string{"device:g1"}, ProblemDown},
+		{"device:g1", nil, ProblemDown},
+		{"link:l1", []string{"link:l1"}, ProblemNetwork},
+		{"request:seerr/1", []string{"request:seerr/1"}, ProblemStalled},
+		{"device:g1", []string{"request:seerr/1", "request:seerr/2"}, ProblemStalled},
+		{"device:g1", []string{"request:seerr/1", "service:1"}, ProblemDown},
+		{"device:g1", []string{"health:g1/backup/nightly", "health:g1/pool/tank"}, ProblemStorage},
+		{"rogue:x", nil, ProblemOther},
+	} {
+		if got := incidentCategory(&store.Incident{Key: c.key, Roots: c.roots}); got != c.want {
+			t.Errorf("%s %v: %s, want %s", c.key, c.roots, got, c.want)
 		}
 	}
 }

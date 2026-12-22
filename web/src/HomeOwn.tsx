@@ -1,7 +1,7 @@
 // What Home draws itself for Rackward's own widgets (decision 0101): the
 // clock, a note, the weather and what needs attention. No request from here.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { HomeProblem, WidgetClock, WidgetWeather } from "./api";
+import type { HomeProblem, WidgetAttention, WidgetClock, WidgetWeather } from "./api";
 import { Icon } from "./Icons";
 
 /** Everything that needs looking at now (GET /api/home), for the cards that list it. */
@@ -138,6 +138,13 @@ export function WeatherView({ w }: { w: WidgetWeather }) {
   );
 }
 
+/** The problems a card is set to list; the server sorted them (decision 0114). */
+export const attentionFor = (items: HomeProblem[], a: WidgetAttention) =>
+  items.filter((p) => (a.stalled || p.category !== "stalled") && (a.app_messages || p.category !== "app_message"));
+
+/** A problem in full, for hovering over its shortened line. */
+const fullText = (p: HomeProblem) => (p.text ? `${p.title}\n${p.text}` : p.title);
+
 /** What needs looking at: each line opens the Rackward page that says more. */
 export function AttentionList({ items, max = 0 }: { items: HomeProblem[]; max?: number }) {
   const shown = max > 0 ? items.slice(0, max) : items;
@@ -145,7 +152,7 @@ export function AttentionList({ items, max = 0 }: { items: HomeProblem[]; max?: 
     <ul className="attn-list">
       {shown.map((p) => (
         <li key={p.key} className={`attn attn-${p.level}`}>
-          <a href={p.href || "#/health"}>
+          <a href={p.href || "#/health"} title={fullText(p)}>
             <Icon name="alerts" size={14} />
             <span>
               <b>{p.title}</b>
@@ -161,13 +168,15 @@ export function AttentionList({ items, max = 0 }: { items: HomeProblem[]; max?: 
 }
 
 /** The "Needs attention" card. */
-export function AttentionView({ max }: { max: number }) {
-  const items = useContext(AttentionContext);
+export function AttentionView({ a }: { a: WidgetAttention }) {
+  const all = useContext(AttentionContext);
+  const items = attentionFor(all, a);
+  const hidden = all.length - items.length;
   if (!items.length)
     return (
       <p className="wg-allgood small">
-        <Icon name="check" size={15} /> Nothing needs looking at
+        <Icon name="check" size={15} /> {hidden > 0 ? `Nothing else needs looking at (${hidden} hidden by this card's settings)` : "Nothing needs looking at"}
       </p>
     );
-  return <AttentionList items={items} max={max} />;
+  return <AttentionList items={items} max={a.max} />;
 }

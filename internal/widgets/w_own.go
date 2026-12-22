@@ -26,6 +26,25 @@ type Clock struct {
 // attentionRows is how many problems the card lists unless told otherwise.
 const attentionRows = 5
 
+// Attention is what the "needs attention" card lists: how many rows, and the
+// kinds of problem it can leave out (decision 0114). Home's answer carries the
+// problems themselves; the page picks from them.
+type Attention struct {
+	Max         int  `json:"max"`
+	Stalled     bool `json:"stalled"`
+	AppMessages bool `json:"app_messages"`
+}
+
+// switchedOn reads a bool input that is on unless told otherwise; YAML written
+// by hand may say off or no.
+func switchedOn(c *Conf, name string) bool {
+	switch strings.ToLower(strings.TrimSpace(c.In(name))) {
+	case "false", "off", "no":
+		return false
+	}
+	return true
+}
+
 // maxNote is how long a note's text may be (bytes).
 const maxNote = 4000
 
@@ -99,6 +118,10 @@ func init() {
 	})
 	register(&Def{
 		Slug: "attention", Name: "Needs attention", Own: true, Local: true, NoURL: true, Upstream: "Rackward",
+		Inputs: []Input{
+			{Name: "stalled", Label: "Stalled downloads", Type: "bool", Default: "true", Help: "Media requests that are stuck."},
+			{Name: "app_messages", Label: "App messages", Type: "bool", Default: "true", Help: "What media apps report about themselves."},
+		},
 		Adapter: page, ListLen: attentionRows,
 		Fields: []Field{{Key: "attention", Label: "Needs attention", Format: FAttention, Default: true, From: from,
 			Value: func(_ Docs, c *Conf) (any, error) {
@@ -106,13 +129,15 @@ func init() {
 				if n <= 0 {
 					n = attentionRows
 				}
-				return float64(n), nil // how many to list; Home's answer carries them
+				return Attention{Max: n, Stalled: switchedOn(c, "stalled"), AppMessages: switchedOn(c, "app_messages")}, nil
 			}}},
 		Guide: Guide{
-			Needs:    "Nothing: it lists what Rackward found wrong, with or without alert rules.",
-			Steps:    []string{"Add it. It shows what is down, full, failing or stuck now, the worst first, and says so when all is well."},
+			Needs: "Nothing: it lists what Rackward found wrong, with or without alert rules.",
+			Steps: []string{"Add it. It shows what is down, full, failing or stuck now, the most important first, and says so when all is well.",
+				"Turn off Stalled downloads or App messages to leave those out of this card. The Media page and your alerts don't change."},
 			ReadOnly: "No request is sent: it shows what Rackward already holds.",
-			Failures: []string{"Something is missing: only what a source or media app you set up reports can show here."},
+			Failures: []string{"Something is missing: only what a source or media app you set up reports can show here.",
+				"It says some are hidden: Stalled downloads or App messages is off in the card's settings."},
 		},
 	})
 

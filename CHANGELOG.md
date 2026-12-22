@@ -31,6 +31,9 @@ source carries; set it to the new number with the release's section.
   aren't on the map, with the arrow keys to choose.
 - Fixed on the map: devices moved with the arrow keys weren't saved, Enter didn't open a device, and the note about a possible
   unmanaged switch covered the router on small screens.
+- **Needs attention lists what matters most first**: what is down, disks filling up and hardware, then network, backups and
+  sources, then app messages and stuck downloads. The card can leave out *Stalled downloads* or *App messages*, and each text
+  is one line, in full when you point at it.
 
 ## v1.16.0 — 2026-12-22
 

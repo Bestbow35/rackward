@@ -1660,6 +1660,8 @@ export interface HomeFact {
 export interface HomeProblem {
   key: string;
   level: "warning" | "problem";
+  /** What it is about (decision 0114); the server sorts by it. */
+  category: "down" | "storage" | "hardware" | "network" | "backup" | "source" | "other" | "app_message" | "stalled";
   title: string;
   text?: string;
   where?: string;
@@ -1987,6 +1989,13 @@ export interface WidgetClock {
   label?: string;
 }
 
+/** What the "Needs attention" card lists (decision 0114). */
+export interface WidgetAttention {
+  max: number;
+  stalled: boolean;
+  app_messages: boolean;
+}
+
 /** The weather now and the days ahead. */
 export interface WidgetWeather {
   place?: string;
@@ -2032,7 +2041,7 @@ export interface WidgetBlock {
   key: string;
   label: string;
   format: WidgetFormat;
-  value: number | string | boolean | WidgetItem[] | WidgetFrame | WidgetClock | WidgetWeather | null;
+  value: number | string | boolean | WidgetItem[] | WidgetFrame | WidgetClock | WidgetWeather | WidgetAttention | null;
   level?: "good" | "warn" | "danger";
   value_only?: boolean;
   error?: string;
