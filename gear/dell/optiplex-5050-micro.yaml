@@ -1,0 +1,24 @@
+brand: Dell
+model: OptiPlex 5050 Micro
+category: computers
+kind: computer
+rank: 74
+u: 0
+mm: [182, 178, 36]
+mount: desk
+slots:
+  - {id: opt1, name: Optional port, type: opt}
+front:
+  checked: false
+  groups: [{type: audio, count: 2, labels: [Audio, Line]}, {type: usb-a, speed: 5G, count: 2}]
+rear:
+  checked: false
+  groups:
+    - {slot: opt1, gap: 9}
+    - {type: dc, break: true}
+    - {type: hdmi}
+    - {type: dp}
+    - {type: usb-a, speed: 5G, count: 4}
+    - {type: rj45, speed: 1G}
+source: https://dl.dell.com/topicspdf/optiplex-5050-desktop_owners-manual2_en-us.pdf
+seen: manual

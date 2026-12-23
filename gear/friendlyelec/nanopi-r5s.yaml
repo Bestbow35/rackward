@@ -1,0 +1,19 @@
+brand: FriendlyElec
+model: NanoPi R5S
+category: boards
+kind: router
+u: 0
+mm: [90, 62, 29]
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: usb-c, role: power}
+    - {type: rj45, speed: 2.5G, count: 2, labels: [LAN2, LAN1]}
+    - {type: rj45, speed: 1G, label: WAN}
+    - {type: hdmi}
+rear:
+  checked: true
+  groups: [{type: usb-a, speed: 5G, count: 2}]
+source: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R5S
+seen: photo

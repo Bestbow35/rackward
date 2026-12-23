@@ -1,0 +1,12 @@
+brand: JetKVM
+model: JetKVM
+category: console
+kind: kvm
+rank: 6
+u: 0
+mount: desk
+rear:
+  checked: false
+  groups: [{type: rj45, speed: 100M}, {type: mini-hdmi, role: in}, {type: usb-c}]
+source: https://jetkvm.com/docs/getting-started/quick-start
+seen: page

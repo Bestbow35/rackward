@@ -1,0 +1,19 @@
+brand: Cisco
+model: WS-C2960X-24PS-L
+name: Catalyst 2960-X 24 PoE+
+category: network
+kind: switch
+netbox: cisco-ws-c2960x-24ps-l
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: console-usb}
+    - {type: usb-a, speed: 480M, count: 2}
+    - {type: rj45, speed: 100M, role: mgmt, break: true}
+    - {type: console-rj45, below: true}
+    - {type: rj45, speed: 1G, poe: poe+, count: 24, rows: 2, cluster: 6}
+    - {type: sfp, speed: 1G, count: 4, rows: 2, start: 25}
+source: https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-2960-x-series-switches/datasheet_c78-728232.html
+seen: photo

@@ -1,0 +1,15 @@
+brand: Ubiquiti
+model: UAP-AC-LR
+category: wifi
+kind: other
+netbox: ubiquiti-uap-ac-lr
+rank: 92
+u: 0
+mm: [175.7, 175.7, 43.2]
+mount: wall
+watts: 6.5
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, poe: poe-in}]
+source: https://dl.ui.com/datasheets/unifi/UniFi_AC_APs_DS.pdf
+seen: datasheet

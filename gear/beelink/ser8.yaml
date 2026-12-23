@@ -1,0 +1,23 @@
+brand: Beelink
+model: SER8
+category: computers
+kind: computer
+rank: 34
+u: 0
+mount: desk
+front:
+  checked: true
+  groups: [{type: audio}, {type: usb-c, speed: 10G}, {type: usb-a, speed: 10G}]
+rear:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: rj45, speed: 2.5G}
+    - {type: dp}
+    - {type: usb-a, speed: 10G, below: true}
+    - {type: hdmi}
+    - {type: audio, below: true}
+    - {type: usb-c, speed: 40G, label: USB4}
+    - {type: dc}
+source: https://www.servethehome.com/beelink-ser8-review-amd-ryzen-7-8845hs-powered-mini-pc/
+seen: photo

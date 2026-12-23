@@ -1,0 +1,15 @@
+brand: Ubiquiti
+model: U6-Lite
+category: wifi
+kind: other
+netbox: ubiquiti-u6-lite
+rank: 43
+u: 0
+mm: [160, 160, 33]
+mount: wall
+watts: 12
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, poe: poe-in}]
+source: https://techspecs.ui.com/unifi/wifi/u6-lite
+seen: page

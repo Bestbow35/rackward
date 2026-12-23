@@ -1,0 +1,20 @@
+brand: IceWhale
+model: ZimaBoard 832
+category: boards
+kind: computer
+netbox: icewhale-zimaboard
+rank: 11
+u: 0
+mm: [138.7, 81.4, 34.9]
+mount: board
+slots:
+  - {id: pcie1, name: PCIe slot, type: pcie}
+front:
+  checked: false
+  groups:
+    - {type: dc}
+    - {type: mini-dp}
+    - {type: usb-a, speed: 5G, count: 2}
+    - {type: rj45, speed: 1G, count: 2}
+source: https://www.zimaspace.com/products/single-board-server
+seen: page

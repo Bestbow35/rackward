@@ -1,0 +1,21 @@
+brand: APC
+model: BR1500G
+name: Back-UPS Pro 1500
+category: power
+kind: ups
+rank: 94
+u: 0
+mm: [112, 382, 301]
+mount: desk
+watts: 865
+va: 1500
+rear:
+  checked: true
+  groups:
+    - {type: rj45, role: pass, count: 2, rows: 2, labels: [Net, Net]}
+    - {type: console-rj45, label: Data}
+    - {type: nema-5-15r, count: 5, rows: 5, break: true}
+    - {type: cord}
+    - {type: nema-5-15r, count: 5, rows: 5}
+source: https://archive.org/download/manualsonline-id-6bb282bf-cc4f-4234-a07e-e17c88282845/6bb282bf-cc4f-4234-a07e-e17c88282845.pdf
+seen: manual

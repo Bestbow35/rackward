@@ -1,0 +1,44 @@
+brand: HPE
+model: ProLiant DL380 Gen9
+category: servers
+kind: server
+netbox: hpe-proliant-dl380-gen9
+rank: 47
+u: 2
+mm: [445.4, 679.4, 87.3]
+mount: rack19
+bays:
+  - {id: sff8, name: "8× 2.5″", sets: [{side: front, size: "2.5", count: 8}]}
+  - {id: sff24, name: "24× 2.5″", sets: [{side: front, size: "2.5", count: 24}]}
+  - {id: lff12, name: "12× 3.5″", sets: [{side: front, size: "3.5", count: 12, rows: 3}]}
+slots:
+  - {id: flom, name: Network card (FlexibleLOM), type: flom}
+  - {id: pcie1, name: PCIe slot 1, type: pcie}
+  - {id: pcie2, name: PCIe slot 2, type: pcie}
+  - {id: pcie3, name: PCIe slot 3, type: pcie}
+  - {id: pcie4, name: PCIe slot 4, type: pcie}
+  - {id: pcie5, name: PCIe slot 5, type: pcie}
+  - {id: pcie6, name: PCIe slot 6, type: pcie}
+  - {id: psu1, name: Power supply 1, type: psu, part: psu-c14}
+  - {id: psu2, name: Power supply 2, type: psu, part: psu-c14}
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {slot: pcie2}
+    - {slot: pcie3}
+    - {slot: pcie4}
+    - {slot: pcie5}
+    - {slot: pcie6}
+    - {slot: flom, break: true}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2}
+    - {type: rj45, speed: 1G, role: mgmt, label: iLO}
+    - {type: rj45, speed: 1G, count: 4}
+    - {type: vga}
+    - {slot: psu2, gap: 4}
+    - {slot: psu1}
+source: https://pcserverandparts.com/content/Spec%20Sheets/Servers/HP/HP%20Proliant%20DL380%20G9/HPE%20Proliant%20DL380%20Gen9%20Server%20User%20Guide.pdf
+seen: manual

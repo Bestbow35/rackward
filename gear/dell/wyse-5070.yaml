@@ -1,0 +1,25 @@
+brand: Dell
+model: Wyse 5070
+category: computers
+kind: computer
+rank: 71
+u: 0
+mm: [35.6, 184, 184]
+mount: desk
+front:
+  checked: false
+  groups:
+    - {type: audio}
+    - {type: usb-c, speed: 5G}
+    - {type: usb-a, speed: 5G}
+    - {type: usb-a, speed: 480M, count: 2}
+rear:
+  checked: false
+  groups:
+    - {type: db9}
+    - {type: usb-a, speed: 5G, count: 4, rows: 2}
+    - {type: dp, count: 2}
+    - {type: rj45, speed: 1G}
+    - {type: dc}
+source: https://www.parkytowers.me.uk/thin/wyse/5070/
+seen: page

@@ -1,0 +1,20 @@
+brand: Generic
+model: Firewall box with 4× 2.5G
+category: network
+kind: router
+rank: 25
+u: 0
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-a, count: 2, rows: 2}, {type: card}]
+rear:
+  checked: true
+  groups:
+    - {type: usb-a, count: 2, rows: 2}
+    - {type: hdmi}
+    - {type: dp, below: true}
+    - {type: rj45, speed: 2.5G, count: 4, labels: ["0", "1", "2", "3"], titles: [ETH0, ETH1, ETH2, ETH3]}
+    - {type: dc}
+source: https://www.servethehome.com/fanless-intel-n100-firewall-and-virtualization-appliance-review/
+seen: photo

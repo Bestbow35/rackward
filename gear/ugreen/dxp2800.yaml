@@ -1,0 +1,24 @@
+brand: UGREEN
+model: DXP2800
+name: NASync DXP2800
+category: storage
+kind: storage
+netbox: ugreen-dxp2800
+rank: 29
+u: 0
+mm: [109, 231, 178]
+mount: desk
+bays: [{id: std, name: "2× 3.5″", sets: [{side: front, size: "3.5", count: 2}, {side: inside, size: m.2, count: 2}]}]
+front:
+  checked: true
+  groups: [{type: usb-c, speed: 10G}, {type: usb-a, speed: 10G}]
+rear:
+  checked: true
+  groups:
+    - {type: hdmi}
+    - {type: usb-a, speed: 5G}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: rj45, speed: 2.5G}
+    - {type: dc}
+source: https://ocinside.de/review/ugreen_dxp2800/3
+seen: photo

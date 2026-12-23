@@ -1,0 +1,21 @@
+brand: Beelink
+model: EQ14
+category: computers
+kind: computer
+rank: 45
+u: 0
+mm: [126, 126, 39]
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 10G}, {type: audio}, {type: usb-c, speed: 10G}]
+rear:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 10G, count: 2}
+    - {type: usb-a, speed: 480M}
+    - {type: hdmi, count: 2}
+    - {type: rj45, speed: 1G, count: 2}
+    - {type: c8}
+source: https://www.cnx-software.com/2024/11/25/beelink-eq14-mini-pc-intel-n150-quad-core-twin-lake-processor-built-in-power-supply/
+seen: photo

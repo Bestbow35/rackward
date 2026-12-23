@@ -1,0 +1,15 @@
+brand: Ubiquiti
+model: U6-LR
+category: wifi
+kind: other
+netbox: ubiquiti-u6-lr
+rank: 43
+u: 0
+mm: [220, 220, 48]
+mount: wall
+watts: 18.5
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, poe: poe-in}]
+source: https://techspecs.ui.com/unifi/wifi/u6-lr
+seen: page

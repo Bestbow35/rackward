@@ -250,6 +250,7 @@
   seen: page
   u: 1
   mm: [325.1, 160, 43.7]
+  watts: 25
   poe: 180
   front: 12 rj45/1G/poe+, 4 rj45/2.5G/poe++, 2 sfp+/10G
   front_panel: 1 2 .. 18
@@ -260,10 +261,11 @@
   seen: page
   u: 0
   mm: [212.9, 99.4, 33.5]
+  watts: 17
   poe: 196
   front: 8 rj45/2.5G/poe++, 1 rj45/10G/poe-in/shared, 1 sfp+/10G/shared, 1 dc
-  front_panel: 1 2 .. 8 9 10 DC
-  note: Port 9 and the SFP+ cage are one combination port; only one of them works at a time. Check the number printed at the cage.
+  front_panel: 1 2 .. 8 9 9 DC
+  note: Port 9 and the SFP+ cage are one combination port; only one of them works at a time. Both are printed "9". 196 W of PoE is with the 210 W adapter; powered over PoE it gives 16 to 76 W.
 - gear: [ubiquiti-usw-pro-24-poe]
   source: https://techspecs.ui.com/unifi/switching/usw-pro-24-poe
   seen: page
@@ -291,14 +293,17 @@
   seen: page
   u: 1
   mm: [442, 120, 43.7]
+  watts: 36
   front: 8 sfp+/10G
   front_panel: 1/2 3/4 5/6 7/8
   rear: 1 c14
+  rear_panel: AC
 - gear: [ubiquiti-usw-pro-max-24-poe]
   source: https://techspecs.ui.com/unifi/switching/usw-pro-max-24-poe
   seen: page
   u: 1
   mm: [442, 325, 44]
+  watts: 50
   poe: 400
   front: 8 rj45/1G/poe+, 8 rj45/1G/poe++, 8 rj45/2.5G/poe++, 2 sfp+/10G
   front_panel: 1 2 .. 26
@@ -314,11 +319,13 @@
   front: 8 rj45/1G/poe+, 8 rj45/1G
   front_panel: 1/2 3/4 .. 15/16
   rear: 1 c14
+  rear_panel: AC
 - gear: [ubiquiti-u7-lite]
   source: https://techspecs.ui.com/unifi/wifi/u7-lite
   seen: page
   u: 0
   mm: [171.5, 171.5, 33]
+  watts: 13
   rear: 1 rj45/2.5G/poe-in
   rear_panel: "1"
 - gear: [ubiquiti-u6-pro]
@@ -326,6 +333,7 @@
   seen: page
   u: 0
   mm: [197, 197, 35]
+  watts: 13
   rear: 1 rj45/1G/poe-in
   rear_panel: "1"
 - gear: [ubiquiti-u6-lite]
@@ -333,6 +341,7 @@
   seen: page
   u: 0
   mm: [160, 160, 33]
+  watts: 12
   rear: 1 rj45/1G/poe-in
   rear_panel: "1"
 - gear: [ubiquiti-u6-lr]
@@ -340,6 +349,7 @@
   seen: page
   u: 0
   mm: [220, 220, 48]
+  watts: 18.5
   rear: 1 rj45/1G/poe-in
   rear_panel: "1"
 - gear: [ubiquiti-u6-plus]
@@ -347,6 +357,7 @@
   seen: page
   u: 0
   mm: [160, 160, 33]
+  watts: 9
   rear: 1 rj45/1G/poe-in
   rear_panel: "1"
 - gear: [ubiquiti-uap-ac-pro]
@@ -357,13 +368,22 @@
   watts: 9
   rear: 1 rj45/1G, 1 usb-a/480M, 1 rj45/1G/poe-in
   rear_panel: Secondary USB Main
-- gear: [ubiquiti-uap-ac-lite, ubiquiti-uap-ac-lr]
+- gear: [ubiquiti-uap-ac-lite]
   source: https://dl.ui.com/datasheets/unifi/UniFi_AC_APs_DS.pdf
   seen: datasheet
   u: 0
+  mm: [160, 160, 31.45]
+  watts: 6.5
   rear: 1 rj45/1G/poe-in
   rear_panel: "1"
-  note: Read the size of each from the datasheet's table.
+- gear: [ubiquiti-uap-ac-lr]
+  source: https://dl.ui.com/datasheets/unifi/UniFi_AC_APs_DS.pdf
+  seen: datasheet
+  u: 0
+  mm: [175.7, 175.7, 43.2]
+  watts: 6.5
+  rear: 1 rj45/1G/poe-in
+  rear_panel: "1"
 
 # --- batch 4: MikroTik and other switches ---
 - gear: [mikrotik-crs305-1g-4s-in]
@@ -371,6 +391,7 @@
   seen: photo
   u: 0
   mm: [141, 115, 28]
+  watts: 18
   front: 1 rj45/1G/poe-in, 4 sfp+/10G
   front_panel: Boot 1 2 3 4
   rear: 2 dc
@@ -380,30 +401,36 @@
   seen: photo
   u: 1
   mm: [272, 191, 44]
+  watts: 23
   front: 8 sfp+/10G, 1 rj45/1G/poe-in, 1 console-db9
   front_panel: 1 2 .. 8 Boot Console
   rear: 1 dc
+  rear_panel: DC
 - gear: [mikrotik-crs310-8g-2s-in]
   source: https://mikrotik.com/product/crs310_8g_2s_in
   seen: photo
   u: 1
+  mm: [200, 206.1, 44]
+  watts: 34
   front: 1 dc, 1 usb-a, 8 rj45/2.5G, 2 sfp+/10G
   front_panel: DC USB 2/1 4/3 6/5 8/7 1 2
-  note: Even numbers are in the top row. Read the size from the page.
+  note: Even numbers are in the top row.
 - gear: [mikrotik-crs328-24p-4s-rm]
   source: https://mikrotik.com/product/crs328_24p_4s_rm
   seen: photo
   u: 1
   mm: [443, 300, 44]
-  watts: 500
+  watts: 44
   front: 24 rj45/1G/poe+, 4 sfp+/10G, 1 console-rj45
   front_panel: 1/2 3/4 .. 23/24 1/2 3/4 Console
   rear: 1 c14
+  note: 44 W is without PoE and modules; with them it draws up to 494 W.
 - gear: [mikrotik-rb5009ug-s-in]
   source: https://mikrotik.com/product/rb5009ug_s_in
   seen: photo
   u: 0
   mm: [220, 125, 22]
+  watts: 25
   front: 1 dc, 1 sfp+/10G, 1 usb-a/5G, 1 rj45/2.5G, 7 rj45/1G
   front_panel: DC SFP+ USB 1 2 .. 8
 - gear: [mikrotik-hex-s]
@@ -411,10 +438,12 @@
   seen: photo
   u: 0
   mm: [113, 89, 28]
+  watts: 6
   front: 1 dc, 1 sfp/1G, 1 rj45/1G/poe-in, 3 rj45/1G, 1 rj45/1G/poe
   front_panel: DC SFP 1 2 3 4 5
-  side: 1 usb-a
-  side_panel: USB
+  side: 1 usb-a, 1 card
+  side_panel: USB microSD
+  note: 6 W is without what it powers over PoE and USB; with that it draws up to 24 W.
 - gear: [mikrotik-ccr2004-1g-12s-2xs]
   source: https://mikrotik.com/product/ccr2004_1g_12s_2xs
   seen: photo
@@ -424,7 +453,7 @@
   front_panel: 1/2 1 2 .. 12 Console/Boot
   rear: 2 c14
   note: Keys s1 to s12 are the SFP+ cages, s13 and s14 the SFP28 cages, as racks saved them before.
-- gear: [netgear-gs308e, netgear-gs308]
+- gear: [netgear-gs308e]
   source: https://www.netgear.com/business/wired/switches/plus/gs308e/
   seen: photo
   u: 0
@@ -432,6 +461,16 @@
   front: 8 rj45/1G
   front_panel: 1 2 .. 8
   rear: 1 dc
+- gear: [netgear-gs308]
+  source: https://www.netgear.com/business/wired/switches/unmanaged/gs308/
+  seen: photo
+  u: 0
+  mm: [158, 101, 29]
+  watts: 3.04
+  front: 8 rj45/1G
+  front_panel: 1 2 .. 8
+  rear: 1 dc
+  rear_panel: DC
 - gear: [cisco-sg300-28]
   source: https://raw.githubusercontent.com/netbox-community/devicetype-library/master/elevation-images/Cisco/cisco-sg300-28.front.jpg
   seen: photo
@@ -491,59 +530,70 @@
   seen: page
   u: 0
   mm: [160, 160, 33.6]
-  watts: 9.9
+  watts: 11
   rear: 1 rj45/1G/poe-in, 1 dc
 - gear: [tp-link-eap650]
   source: https://www.tp-link.com/us/business-networking/omada-wifi-ceiling-mount/eap650/
   seen: page
   u: 0
   mm: [160, 160, 33.6]
+  watts: 15.5
   rear: 1 rj45/1G/poe-in, 1 dc
+  rear_panel: 1 DC
 - gear: [tp-link-eap670]
   source: https://www.tp-link.com/us/business-networking/omada-wifi-ceiling-mount/eap670/
   seen: page
   u: 0
   mm: [220, 220, 32.5]
+  watts: 22.3
   rear: 1 rj45/2.5G/poe-in, 1 dc
+  rear_panel: 1 DC
 
 # --- batch 5: rack servers ---
 - gear: [dell-r720]
   source: https://dl.dell.com/topicspdf/poweredge-r720_owners-manual_en-us.pdf
   seen: manual
   u: 2
+  mm: [444, 755.8, 87.3]
   bays: lff8 = front 8x3.5; sff8 = front 8x2.5; sff16 = front 16x2.5
   slots: ndc, pcie1, pcie2, pcie3, pcie4, pcie5, pcie6, pcie7, psu1, psu2
   front: 1 vga, 2 usb-a/480M
   rear: 1 rj45/1G/mgmt, 1 db9, 1 vga, 2 usb-a/480M
   rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] [pcie5] [pcie6] [pcie7] | iDRAC Serial VGA USB/USB [ndc] [psu1] [psu2]"
-  note: Front in figures 1 and 2 (page 8), back in figure 7 (page 16). Read the size from the manual's specifications.
+  note: Front in figures 1 and 2 (page 8), back in figure 7 (page 16). The USB sockets sit elsewhere on the 2.5-inch front, so the front stays unchecked. Size from the getting started guide, with bezel.
 - gear: [dell-r720xd]
   source: https://dl.dell.com/topicspdf/poweredge-r720_owners-manual_en-us.pdf
   seen: manual
   u: 2
+  mm: [444, 755.8, 87.3]
   bays: lff12 = front 12x3.5, rear 2x2.5; sff24 = front 24x2.5, rear 2x2.5
   slots: ndc, pcie1, pcie2, pcie3, pcie4, pcie5, pcie6, psu1, psu2
   front: 1 vga, 1 usb-a/480M
+  front_panel: VGA/USB
   rear: 1 rj45/1G/mgmt, 1 db9, 1 vga, 2 usb-a/480M
-  note: Figures 3, 4 and 8. Count the PCIe slots in figure 8, then add rear_panel.
+  rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] [pcie5] [pcie6] | iDRAC Serial VGA USB/USB [ndc] [psu1] [psu2]"
+  note: Figures 3, 4 and 8. Size from the getting started guide, with bezel.
 - gear: [dell-r630]
   source: https://dl.dell.com/topicspdf/poweredge-r630_owners-manual_en-us.pdf
   seen: manual
   u: 1
+  mm: [434, 682.7, 42.8]
   bays: sff8 = front 8x2.5; sff10 = front 10x2.5
   slots: ndc, pcie1, pcie2, pcie3, psu1, psu2
-  front: 1 vga, 1 usb-a
+  front: 2 usb-a/5G, 1 vga
   rear: 1 rj45/1G/mgmt, 1 db9, 1 vga, 2 usb-a/5G
-  note: Figures 2, 3 and 6 (pages 10, 11 and 18). The 8-bay front has two USB sockets, the 10-bay front one micro-USB for iDRAC Direct; write the front of each in its bays variant.
+  rear_panel: "[pcie1] [pcie2] [pcie3] | iDRAC Serial VGA USB/USB [ndc] [psu1] [psu2]"
+  note: Figures 2, 3 and 7 (pages 10, 11 and 18). This is the 8-bay front; the 10-bay one has only a micro-USB for iDRAC Direct and is 731 mm deep.
 - gear: [dell-r620]
   source: https://dl.dell.com/topicspdf/poweredge-r620_owners-manual_en-us.pdf
   seen: manual
   u: 1
   bays: sff8 = front 8x2.5; sff10 = front 10x2.5
   slots: ndc, pcie1, pcie2, pcie3, psu1, psu2
-  front: 1 vga, 2 usb-a/480M
+  front: 2 usb-a/480M, 1 vga
   rear: 1 rj45/1G/mgmt, 1 db9, 1 vga, 2 usb-a/480M
-  note: Figures 1 and 5 (pages 7 and 14). The 10-bay front has a mini-USB socket and no VGA.
+  rear_panel: "[pcie1] [pcie2] [pcie3] | iDRAC Serial VGA USB/USB [ndc] [psu1] [psu2]"
+  note: Figures 1, 2 and 6 (pages 7, 8 and 15). This is the 8-bay front; the 10-bay one has a mini-USB socket and no VGA.
 - gear: [dell-r740]
   source: https://dl.dell.com/topicspdf/poweredge-r740_owners-manual_en-us.pdf
   seen: manual
@@ -556,14 +606,16 @@
   rear: 1 rj45/1G/mgmt, 1 db9, 1 vga, 2 usb-a/5G
   rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] [pcie5] [pcie6] [pcie7] [pcie8] | iDRAC Serial VGA USB/USB [ndc] [psu1] [psu2]"
 - gear: [dell-r740xd]
-  source: https://dl.dell.com/topicspdf/poweredge-r740_owners-manual_en-us.pdf
-  seen: photo
+  source: https://dl.dell.com/topicspdf/poweredge-r740xd_owners-manual_en-us.pdf
+  seen: manual
   u: 2
   bays: lff12 = front 12x3.5; sff24 = front 24x2.5
   slots: ndc, pcie1, pcie2, pcie3, pcie4, pcie5, pcie6, pcie7, pcie8, psu1, psu2
   front: 2 usb-a/480M, 1 usb-micro/480M, 1 vga
+  front_panel: USB/USB/iDRAC VGA
   rear: 1 rj45/1G/mgmt, 1 db9, 1 vga, 2 usb-a/5G
-  note: Rear seen in the NetBox elevation image. Use the R740xd's own manual on Dell's support site for the size and the optional rear bays.
+  rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] [pcie5] [pcie6] [pcie7] [pcie8] | iDRAC Serial VGA USB/USB [ndc] [psu1] [psu2]"
+  note: Front in figures 2, 3 and 7, back in figures 8 and 9 with the optional rear bays, which take the place of slots 4, 5, 7 and 8. The manual has no size.
 - gear: [dell-r710]
   source: https://dl.dell.com/manuals/all-products/esuprt_ser_stor_net/esuprt_poweredge/poweredge-r710_owner%27s%20manual_en-us.pdf
   seen: manual
@@ -571,6 +623,7 @@
   bays: lff6 = front 6x3.5; lff4 = front 4x3.5; sff8 = front 8x2.5
   slots: pcie1, pcie2, pcie3, pcie4, psu1, psu2
   front: 2 usb-a/480M, 1 vga
+  front_panel: USB USB VGA
   rear: 1 rj45/mgmt, 1 db9, 1 vga, 2 usb-a/480M, 4 rj45/1G
   rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] | iDRAC Serial VGA USB/USB 1 2 3 4 [psu1] [psu2]"
   note: Front in figures 1-1 and 1-2 (page 12), back on page 19.
@@ -606,7 +659,8 @@
   slots: flom, pcie1, pcie2, pcie3, pcie4, pcie5, pcie6, psu1, psu2
   front: 1 vga, 2 usb-a/480M
   rear: 1 db9, 1 rj45/1G/mgmt, 1 vga, 4 usb-a/480M
-  note: The network ports are in the FlexibleLOM slot, port 1 at the right. Front on page 6, back on page 12, where the power supplies are stacked.
+  rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] [pcie5] [pcie6] | [flom] Serial iLO VGA USB USB USB USB [psu1]/[psu2]"
+  note: The network ports are in the FlexibleLOM slot, port 1 at the right. Front on page 6, back on page 12, where the power supplies are stacked. The 12-bay front has one USB socket, the others two. Depth is 749.3 mm with 3.5-inch bays.
 - gear: [hpe-dl380-g7]
   source: https://archive.org/download/manualsonline-id-e3fe10e4-8b51-49bc-a44c-2f947bb053eb/e3fe10e4-8b51-49bc-a44c-2f947bb053eb.pdf
   seen: manual
@@ -627,18 +681,19 @@
   front: 2 usb-a/480M
   front_panel: USB USB
   rear: 2 rj45/1G, 1 rj45/1G/mgmt, 2 usb-a/480M, 2 usb-a/5G, 1 vga, 1 c14
+  rear_panel: "AC | 2/USB/USB 1/USB/USB VGA iLO [pcie1]"
   note: Back on page 8. Port 1 is shared with iLO.
 - gear: [hpe-microserver-gen10-plus]
   source: https://cdn.shopify.com/s/files/1/0248/8539/5502/files/HPE_ProLiant_MicroServer_Gen10_Plus-a00073554enw.pdf
   seen: datasheet
   u: 0
+  mm: [245, 245, 118.9]
   bays: inside 4x3.5
   slots: ilo, pcie1
   front: 2 usb-a/10G
   front_panel: USB USB
   rear: 1 dc, 4 rj45/1G, 1 vga, 1 dp, 4 usb-a/5G
-  rear_panel: "[ilo] [pcie1] | DC 1 2 3 4 VGA DP USB/USB USB/USB"
-  note: Read the size from the QuickSpecs.
+  rear_panel: "[ilo] [pcie1] | DC 1 2 3 4 VGA DP USB/USB/USB/USB"
 
 # --- batch 6: Lenovo, HP and Dell mini PCs ---
 - gear: [lenovo-m720q, lenovo-m920q]
@@ -655,6 +710,7 @@
   source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q/ThinkCentre_M70q_Spec.PDF
   seen: datasheet
   u: 0
+  mm: [179, 183, 34.5]
   slots: opt1, opt2
   front: 1 audio, 1 usb-a/10G, 1 usb-c/5G
   front_panel: Audio USB USB-C
@@ -666,19 +722,31 @@
   u: 0
   slots: opt1, opt2
   front: 1 usb-c, 1 usb-a/10G, 1 audio
-  front_panel: USB-C USB Audio
+  front_panel: Audio USB USB-C
   rear: 1 dc, 1 dp, 1 hdmi, 2 usb-a/5G, 2 usb-a/480M, 1 rj45/1G
   rear_panel: "[opt1] [opt2] | DC DP USB HDMI USB USB USB 1"
+  note: The photo shows it upright; left here is the bottom in front and the top at the back, as when it lies flat.
 - gear: [lenovo-m90q]
   source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M90q/ThinkCentre_M90q_Spec.PDF
   seen: datasheet
   u: 0
+  mm: [179, 183, 34.5]
   slots: opt1, opt2, pcie1
   front: 1 audio, 1 usb-a/10G, 1 usb-c/5G
   front_panel: Audio USB USB-C
   rear: 1 dc, 1 dp, 1 hdmi, 2 usb-a/5G, 2 usb-a/10G, 1 rj45/1G
   rear_panel: "[pcie1] [opt1] [opt2] | DC DP USB HDMI USB USB USB 1"
-- gear: [lenovo-m710q, lenovo-m910q]
+- gear: [lenovo-m710q]
+  source: https://www.servethehome.com/lenovo-thinkcentre-m710q-tiny-guide-and-ce-review/
+  seen: photo
+  u: 0
+  mm: [179, 183, 34.5]
+  slots: opt1, opt2
+  front: 2 audio, 2 usb-a/5G
+  front_panel: Mic Audio USB USB
+  rear: 1 dc, 4 usb-a/5G, 1 rj45/1G, 2 dp
+  rear_panel: "[opt1] [opt2] | DC DP USB DP USB USB USB 1"
+- gear: [lenovo-m910q]
   source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M910_Tiny/ThinkCentre_M910_Tiny_Spec.PDF
   seen: datasheet
   u: 0
@@ -693,7 +761,7 @@
   mm: [179, 182.9, 34.5]
   slots: opt1
   front: 2 usb-a/5G, 2 audio
-  rear: 1 dc, 4 usb-a/5G, 1 rj45/1G, 2 dp
+  rear: 1 dc, 4 usb-a/5G, 1 rj45/1G, 2 dp, 1 audio
 - gear: [lenovo-p330-tiny]
   source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkStation/ThinkStation_P330_Tiny/ThinkStation_P330_Tiny_Spec.PDF
   seen: datasheet
@@ -718,95 +786,147 @@
   u: 0
   mm: [177, 175, 34]
   slots: opt1
-  front: 2 usb-a/5G, 1 usb-c/5G, 1 audio
+  front: 1 usb-c/5G, 2 usb-a/5G, 2 audio
+  front_panel: USB-C USB USB Audio Mic
   rear: 2 dp, 4 usb-a/5G, 1 rj45/1G, 1 dc
-  note: The page's photos show the order.
+  rear_panel: DP DP [opt1] USB/USB USB/USB 1 DC
 - gear: [hp-elitedesk-800-g5-mini]
-  source: https://raw.githubusercontent.com/netbox-community/devicetype-library/master/elevation-images/HP/hp-elitedesk-800-g5-mini.front.png
-  seen: photo
+  source: https://www.barcodesinc.com/media/pdf/HP/elitedesk-800-g5.pdf
+  seen: datasheet
   u: 0
+  mm: [177, 175, 34]
   slots: opt1
   front: 1 usb-c/10G, 1 usb-a/10G, 1 usb-a/5G, 2 audio
   front_panel: USB-C USB USB Audio Mic
-  todo: Only the front was seen. Take the rear and the speeds from HP's QuickSpecs before you add the file.
+  rear: 2 dp, 2 usb-a/10G, 2 usb-a/5G, 1 rj45/1G, 1 dc
+  note: Ports from HP's datasheet. The order of the front was seen in the NetBox elevation image; the back wasn't seen.
 - gear: [hp-elitedesk-800-g2-mini]
   source: https://www.servethehome.com/hp-elitedesk-800-g2-mini-project-tinyminimicro-ce-review/
   seen: photo
   u: 0
   mm: [175, 177, 34]
   slots: opt1
-  front: 1 usb-c, 2 usb-a/5G, 1 audio
+  front: 2 audio, 1 usb-c, 2 usb-a/5G
+  front_panel: Audio Mic USB-C USB USB
   rear: 1 dp, 1 vga, 4 usb-a/5G, 1 rj45/1G, 1 dc
+  rear_panel: DP VGA [opt1] USB/USB USB/USB 1 DC
 - gear: [hp-prodesk-400-g4-mini]
   source: https://www.servethehome.com/hp-elitedesk-800-g4-mini-tinyminimicro-guide-review/
   seen: photo
   u: 0
   slots: opt1
   front: 2 usb-a, 2 audio
+  front_panel: USB USB Audio Mic
   rear: 1 dp, 4 usb-a, 1 rj45/1G, 1 dc
+  rear_panel: DP USB/USB [opt1] USB/USB 1 DC
   note: Seen in the family photos of that page. G3, G5 and G6 of the 400 and 600 need HP's QuickSpecs first.
 - gear: [dell-optiplex-3060-micro]
   source: https://dl.dell.com/topicspdf/optiplex-3060-desktop_specifications3_en-us.pdf
   seen: manual
   u: 0
+  mm: [182, 178, 36]
   slots: opt1
   front: 2 audio, 2 usb-a/5G
   front_panel: Audio Line USB USB
   rear: 1 rj45/1G, 2 usb-a/480M, 2 usb-a/5G, 1 dp, 1 hdmi, 1 dc
-  rear_panel: "[opt1] 1 USB USB USB USB DP HDMI DC"
-  note: The figure (pages 9 and 10) shows the unit upright; left here is its top.
+  rear_panel: "[opt1] | DC HDMI DP USB/USB USB/USB 1"
+  note: The manual shows it upright; left here is its top in front and its bottom at the back, as when it lies flat (seen in photos).
 - gear: [dell-optiplex-7060-micro]
   source: https://dl.dell.com/topicspdf/optiplex-7060-desktop_specifications3_en-us.pdf
   seen: manual
   u: 0
+  mm: [182, 178, 36]
   slots: opt1
   front: 2 audio, 1 usb-c/10G, 1 usb-a/5G
   front_panel: Audio Line USB-C USB
   rear: 1 rj45/1G, 4 usb-a/5G, 2 dp, 1 dc
-  rear_panel: "[opt1] 1 USB/USB USB/USB DP DP DC"
-- gear: [dell-optiplex-3070-micro, dell-optiplex-7070-micro]
+  rear_panel: "[opt1] | DC DP DP USB/USB USB/USB 1"
+  note: The manual shows it upright; left here is its top in front and its bottom at the back, as when it lies flat (seen in photos).
+- gear: [dell-optiplex-3070-micro]
+  source: https://dl.dell.com/topicspdf/optiplex-3070-desktop_owners-manual5_en-us.pdf
+  seen: manual
+  u: 0
+  mm: [182, 178, 36]
+  slots: opt1
+  front: 2 audio, 2 usb-a/5G
+  front_panel: Audio Line USB USB
+  rear: 1 rj45/1G, 2 usb-a/480M, 2 usb-a/5G, 1 dp, 1 hdmi, 1 dc
+  rear_panel: "[opt1] | DC HDMI DP USB/USB USB/USB 1"
+  note: The manual shows it upright; left here is its top in front and its bottom at the back, as when it lies flat (seen in photos).
+- gear: [dell-optiplex-7070-micro]
+  source: https://dl.dell.com/topicspdf/optiplex-7070-desktop_owners-manual6_en-us.pdf
+  seen: manual
+  u: 0
+  mm: [182, 178, 36]
+  slots: opt1
+  front: 2 audio, 1 usb-c/10G, 1 usb-a/5G
+  front_panel: Audio Line USB-C USB
+  rear: 1 rj45/1G, 2 usb-a/10G, 2 usb-a/5G, 2 dp, 1 dc
+  rear_panel: "[opt1] | DC DP DP USB/USB USB/USB 1"
+  note: The manual shows it upright; left here is its top in front and its bottom at the back, as when it lies flat (seen in photos).
+- gear: [dell-optiplex-3050-micro]
+  source: https://www.servethehome.com/dell-optiplex-3050-micro-project-tinyminimicro-guide-review/
+  seen: photo
+  u: 0
+  slots: opt1
+  front: 2 audio, 2 usb-a/5G
+  front_panel: Audio Line USB USB
+  rear: 1 dc, 1 hdmi, 1 dp, 2 usb-a/5G, 2 usb-a/480M, 1 rj45/1G
+  rear_panel: "[opt1] | DC HDMI DP USB USB USB USB 1"
+  note: The text gives four USB 3 sockets at the back; the photo shows two of them black and marked USB 2.0.
+- gear: [dell-optiplex-5050-micro]
+  source: https://dl.dell.com/topicspdf/optiplex-5050-desktop_owners-manual2_en-us.pdf
+  seen: manual
+  u: 0
+  mm: [182, 178, 36]
+  slots: opt1
+  front: 2 audio, 2 usb-a/5G
+  rear: 4 usb-a/5G, 1 hdmi, 1 dp, 1 rj45/1G, 1 dc
+  note: Ports on pages 51 and 52; the manual has no figure of the panels.
+- gear: [dell-optiplex-7050-micro]
   source: https://www.dell.com/support/manuals
   seen: manual
   u: 0
   slots: opt1
-  todo: Search the model there and open its "Setup and specifications". Ports and order aren't gathered yet.
-- gear: [dell-optiplex-3050-micro, dell-optiplex-5050-micro, dell-optiplex-7050-micro]
-  source: https://www.dell.com/support/manuals
-  seen: manual
-  u: 0
-  slots: opt1
-  todo: Search the model there and open its "Setup and specifications" or owner's manual. Ports and order aren't gathered yet.
+  todo: Search the model there and open its owner's manual (Regulatory Model D10U). Dell refuses automated reading of it. Ports and order aren't gathered yet.
 - gear: [dell-wyse-5070]
-  source: https://dl.dell.com/topicspdf/wyse-5070-thin-client_users-guide_en-us.pdf
-  seen: manual
+  source: https://www.parkytowers.me.uk/thin/wyse/5070/
+  seen: page
   u: 0
-  front: 1 audio, 1 usb-c, 1 usb-a/5G, 2 usb-a/480M
-  rear: 1 db9, 2 usb-a/5G, 3 dp, 1 rj45/1G, 1 dc
-  todo: The figure on pages 7 and 8 shows the extended chassis (two serial ports, a parallel port and a PCIe slot). Read the table for the slim one and correct these counts first.
+  mm: [35.6, 184, 184]
+  front: 2 usb-a/480M, 1 usb-a/5G, 1 usb-c/5G, 1 audio
+  rear: 1 db9, 4 usb-a/5G, 2 dp, 1 rj45/1G, 1 dc
+  note: The slim one. The Pentium version has a third DisplayPort. Dell's guide shows the extended chassis, which has more ports.
 - gear: [hp-t630]
   source: https://www.parkytowers.me.uk/thin/hp/t630/
   seen: page
   u: 0
+  mm: [42, 220, 240]
   front: 2 usb-a/480M, 2 usb-a/5G
-  rear: 2 usb-a/480M, 1 rj45/1G, 2 dp, 1 dc
+  rear: 2 usb-a/480M, 1 rj45/1G, 2 dp, 1 dc, 1 db9, 2 ps2
+  note: Size without its stand. Some have a VGA socket too.
 - gear: [hp-t620]
   source: https://www.parkytowers.me.uk/thin/hp/t620/
   seen: page
   u: 0
-  mm: [65, 220, 240]
-  todo: Six USB 2.0, two USB 3.0, DisplayPort and one RJ45 in all, measured with its stand. Which side each is on has to be read from the page's photos.
+  mm: [40, 240, 220]
+  front: 2 usb-a/480M, 2 usb-a/5G
+  rear: 2 usb-a/480M, 1 rj45/1G, 2 dp, 1 dc, 1 db9, 2 ps2
+  note: Size without its stand.
 
 # --- batch 7: other mini PCs and small x86 boxes ---
 - gear: [apple-mac-mini-m1]
   source: https://support.apple.com/en-us/111894
   seen: page
   u: 0
+  watts: 150
   mm: [197, 197, 36]
   rear: 2 usb-c/40G, 2 usb-a/5G, 1 hdmi, 1 rj45/1G, 1 audio, 1 c8
 - gear: [apple-mac-mini-m2]
   source: https://support.apple.com/en-us/111837
   seen: page
   u: 0
+  watts: 150
   mm: [197, 197, 36]
   rear: 2 usb-c/40G, 2 usb-a/5G, 1 hdmi, 1 rj45/1G, 1 audio, 1 c8
   note: The M2 Pro has four USB-C sockets; give it its own file, apple-mac-mini-m2-pro.
@@ -814,6 +934,7 @@
   source: https://support.apple.com/en-us/121555
   seen: page
   u: 0
+  watts: 155
   mm: [127, 127, 50]
   front: 2 usb-c/10G, 1 audio
   rear: 1 rj45/1G, 1 hdmi, 3 usb-c/40G, 1 c8
@@ -866,21 +987,26 @@
   seen: page
   u: 0
   mm: [115, 102, 39]
-  todo: One USB 2.0, three USB 3, two HDMI, audio and one RJ45 in all. Sources disagree on 1G or 2.5G and don't say which side; read the page's photos.
+  todo: One USB 2.0, three USB 3, two HDMI, audio and one RJ45 in all. Sources disagree on 1G or 2.5G and on a USB-C socket, and the page's photos show the front only (USB USB Audio) of a box named EQ. Find a photo of the back.
 - gear: [beelink-eq12]
   source: https://www.cnx-software.com/2023/04/07/beelink-eq12-mini-pc-processor-n100-alder-lake-n-cpu-16gb-ram/
   seen: photo
   u: 0
   mm: [124, 112.5, 38.4]
   front: 2 usb-a, 1 audio
+  front_panel: USB USB Audio
   rear: 1 usb-c/10G, 1 usb-a, 2 rj45/2.5G, 2 hdmi, 1 dc
   rear_panel: USB-C/USB 1 2 HDMI HDMI DC
 - gear: [beelink-eq14]
-  source: https://www.neowin.net/reviews/beelink-eq14-review-office-class-mini-pc-powered-by-the-new-intel-twin-lake-n150/
-  seen: page
+  source: https://www.cnx-software.com/2024/11/25/beelink-eq14-mini-pc-intel-n150-quad-core-twin-lake-processor-built-in-power-supply/
+  seen: photo
   u: 0
   mm: [126, 126, 39]
-  todo: Two USB-A 10G, USB 2.0, two HDMI, two RJ45 (1G; 2.5G on later builds) and a mains inlet. Take the sides from the review's photos.
+  front: 1 usb-a/10G, 1 audio, 1 usb-c/10G
+  front_panel: USB Audio USB-C
+  rear: 2 usb-a/10G, 1 usb-a/480M, 2 hdmi, 2 rj45/1G, 1 c8
+  rear_panel: USB USB USB HDMI HDMI 1 2 AC
+  note: Later builds have 2.5G network ports.
 - gear: [beelink-me-mini]
   source: https://www.cnx-software.com/2025/05/10/beelink-me-mini-compact-6-slot-ssd-nas-and-mini-pc-powered-by-an-intel-n150-twin-lake-soc/
   seen: photo
@@ -892,7 +1018,7 @@
   rear: 1 c8, 1 usb-a/480M, 2 rj45/2.5G, 1 hdmi
   rear_panel: AC USB 1 2 HDMI
   note: Check the shape of the mains inlet on the page's photo.
-- gear: [generic-firewall-4x2.5g]
+- gear: [generic-firewall-4x2-5g]
   source: https://www.servethehome.com/fanless-intel-n100-firewall-and-virtualization-appliance-review/
   seen: photo
   u: 0
@@ -905,24 +1031,32 @@
   source: https://eu.protectli.com/wp-content/uploads/2025/02/FW4B-Datasheet-20250128.pdf
   seen: datasheet
   u: 0
+  watts: 20
   mm: [115, 107.5, 39]
   front: 2 usb-a/5G, 2 hdmi, 1 audio, 1 console-rj45
+  front_panel: Audio USB/USB COM HDMI HDMI
   rear: 4 rj45/1G, 1 dc
-  note: Split over the sides by the product photos; the maker's hardware overview page no longer answers (2026-12-22).
+  rear_panel: OPT2 OPT1 LAN WAN DC
+  note: Front on page 4, back on page 6 of the datasheet.
 - gear: [protectli-vp2420]
   source: https://eu.protectli.com/wp-content/uploads/2025/01/VP2420-Datasheet-20250115.pdf
   seen: datasheet
   u: 0
+  watts: 24
   mm: [146, 127, 50]
-  front: 2 usb-a/10G, 1 usb-c, 1 console-usb, 1 hdmi, 1 dp
+  front: 2 usb-a/10G, 1 usb-c/10G, 1 console-usb, 1 hdmi, 1 dp
+  front_panel: HDMI USB/USB DP USB-C Console
   rear: 4 rj45/2.5G, 1 dc
-  note: The network ports run 4, 3, 2, 1. Split over the sides by the product photos; the maker's hardware overview page no longer answers (2026-12-22).
+  rear_panel: 4 3 2 1 DC
+  note: Front on page 5, back on page 7 of the datasheet. The slot for a SIM card is left out.
 - gear: [pc-engines-apu2]
   source: https://www.pcengines.ch/apu2.htm
   seen: page
   u: 0
+  watts: 10
   mm: [152, 152, 30]
   front: 1 db9, 3 rj45/1G, 2 usb-a, 1 dc
+  front_panel: Serial 1 2 3 USB/USB DC
   note: The apu2 comes with two or three RJ45 (apu2d2 and apu2e4 have three). The height is that of the usual case; check it.
 - gear: [icewhale-zimaboard-832]
   source: https://www.zimaspace.com/products/single-board-server
@@ -935,15 +1069,17 @@
   source: https://www.zimaspace.com/products/blade-personal-nas
   seen: page
   u: 0
+  mm: [107, 80, 23]
   slots: pcie1
-  todo: Ports aren't gathered yet. Read them from the page's specification table and picture.
+  front: 1 rj45/1G, 1 usb-a/5G, 1 mini-dp, 1 usb-c/power
+  note: From the page's specification table. No picture there shows the sockets.
 - gear: [home-assistant-green]
   source: https://www.home-assistant.io/green/
   seen: photo
   u: 0
   mm: [112, 112, 32]
-  rear: 1 dc, 2 usb-a/480M, 1 hdmi, 1 rj45/1G
-  rear_panel: DC USB/USB HDMI 1
+  rear: 1 dc, 2 usb-a/480M, 1 hdmi, 1 card, 1 rj45/1G
+  rear_panel: DC USB/USB HDMI microSD 1
 
 # --- batch 8: boards and KVMs ---
 - gear: [raspberry-pi-3b-plus]
@@ -969,67 +1105,77 @@
   mm: [65, 30, 5]
   side: 1 mini-hdmi, 1 usb-micro/480M, 1 usb-micro/power
   side_panel: HDMI USB DC
-  note: No Ethernet. Check in the brief which of the two micro-USB sockets is power.
+  note: No Ethernet. Order from the drawing on page 4.
 - gear: [orange-pi-5]
   source: http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5.html
-  seen: page
+  seen: photo
   u: 0
   mm: [100, 62, 20]
-  front: 1 rj45/1G, 1 usb-a/5G, 2 usb-a/480M, 1 usb-c/5G, 1 usb-c/power, 1 hdmi
-  note: The page has a labelled picture; split the ports over front and side from it.
+  front: 1 usb-a/480M, 1 rj45/1G, 1 usb-a/5G, 1 usb-a/480M
+  front_panel: USB 1 USB/USB
+  side: 1 usb-c/power, 1 audio, 1 hdmi, 1 usb-c/5G
+  side_panel: DC Audio HDMI USB-C
+  note: Printed on the board; of the stacked pair the upper one is USB 3.
 - gear: [orange-pi-5-plus]
   source: http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5-plus.html
-  seen: page
+  seen: photo
   u: 0
   mm: [100, 75, 20]
-  front: 2 rj45/2.5G, 2 usb-a/5G, 2 usb-a/480M, 1 usb-c, 1 usb-c/power, 2 hdmi, 1 hdmi/in
-  note: The page has a labelled picture; split the ports over front and side from it.
+  front: 2 usb-a/480M, 3 hdmi, 2 rj45/2.5G, 1 usb-c
+  side: 1 usb-c, 2 usb-a/5G, 1 audio
+  note: Places from the photo. One of the three HDMI is an input and one of the two USB-C is for power; which ones can't be read on it.
 - gear: [friendlyelec-nanopi-r4s]
   source: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R4S
-  seen: page
+  seen: photo
   u: 0
-  mm: [66, 66, 20]
-  front: 2 rj45/1G, 1 usb-c/power
-  front_panel: WAN LAN DC
-  rear: 1 card, 2 usb-a/5G
-  rear_panel: microSD USB USB
-  note: Check on the page's picture if the two USB sockets are stacked, and the height of the case.
+  mm: [66, 66, 27]
+  front: 1 usb-c/power, 2 rj45/1G
+  front_panel: DC WAN LAN
+  rear: 2 usb-a/5G, 1 card
+  rear_panel: USB USB microSD
+  note: Width and depth are the board's; the height is read off the photo of the metal case.
 - gear: [friendlyelec-nanopi-r5s]
   source: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R5S
-  seen: page
+  seen: photo
   u: 0
-  mm: [90, 62, 20]
-  front: 1 hdmi, 1 rj45/1G, 2 rj45/2.5G, 1 usb-c/power
-  front_panel: HDMI WAN LAN1 LAN2 DC
+  mm: [90, 62, 29]
+  front: 1 usb-c/power, 2 rj45/2.5G, 1 rj45/1G, 1 hdmi
+  front_panel: DC LAN2 LAN1 WAN HDMI
   rear: 2 usb-a/5G
+  rear_panel: USB USB
+  note: Width and depth are the board's; the height is read off the photo of the metal case.
 - gear: [friendlyelec-nanopi-r6s]
   source: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R6S
-  seen: page
+  seen: photo
   u: 0
-  mm: [90, 62, 20]
-  front: 2 rj45/2.5G, 1 rj45/1G, 1 hdmi, 1 usb-c/power
-  front_panel: WAN LAN1 LAN2 HDMI DC
+  mm: [90, 62, 29]
+  front: 1 usb-c/power, 1 hdmi, 1 rj45/1G, 2 rj45/2.5G
+  front_panel: DC HDMI LAN2 LAN1 WAN
   rear: 1 usb-a/480M, 1 usb-a/5G
+  rear_panel: USB USB
+  note: Width and depth are the board's; the height is read off the photo of the metal case.
 - gear: [hardkernel-odroid-h4-plus]
   source: https://www.cnx-software.com/2024/04/16/odroid-h4-a-compact-alder-lake-n-series-sbc-with-up-to-dual-2-5gbe-and-four-sata-iii-ports/
   seen: page
   u: 0
   mm: [120, 120, 47]
   front: 2 rj45/2.5G, 2 usb-a/5G, 2 usb-a/480M, 1 hdmi, 2 dp, 2 audio, 1 dc
-  note: The plain H4 has one RJ45 and gets its own file, hardkernel-odroid-h4. Check the height and the audio sockets.
+  note: Places from the photo of the board; which USB pair is under which RJ45 can't be seen on it. An optical audio socket is left out. The plain H4 has one RJ45.
 - gear: [hardkernel-odroid-h3]
   source: https://www.hardkernel.com/shop/odroid-h3/
   seen: page
   u: 0
   mm: [110, 110, 47]
   front: 1 dc, 2 usb-a/5G, 2 usb-a/480M, 1 hdmi, 1 dp, 2 rj45/2.5G, 2 audio
-  note: The page's lettered picture (G to L) shows the order. Check the height and the audio sockets.
+  front_panel: DC 1/USB/USB 2/USB/USB DP/HDMI Audio/Audio
+  note: Order from the page's lettered picture (G to L, and S). The RJ45 numbers are ours; an optical audio socket is left out.
 - gear: [nvidia-jetson-orin-nano]
   source: https://developer.nvidia.com/embedded/learn/jetson-orin-nano-devkit-user-guide/hardware_spec.html
   seen: page
   u: 0
   front: 1 usb-c, 1 rj45/1G, 4 usb-a/10G, 1 dp, 1 dc
-  note: The page's numbered picture shows the order. Check that all sockets are on one side.
+  front_panel: DC DP USB/USB USB/USB 1 USB-C
+  note: Order from the page's numbered picture; every socket is on one side.
 - gear: [turing-pi-2]
   source: https://docs.turingpi.com/docs/turing-pi2-specs-and-io-ports
   seen: page
@@ -1040,43 +1186,59 @@
   note: A Mini-ITX board; it goes in a case. The two RJ45 are one bridge by default. Check the USB sockets on the page's picture.
 - gear: [pikvm-v4-plus]
   source: https://docs.pikvm.org/v4/
-  seen: page
+  seen: manual
   u: 0
-  rear: 1 rj45/1G, 1 console-rj45, 1 rj45/serial, 1 usb-c, 1 hdmi/in, 2 hdmi, 2 usb-a/5G, 1 usb-c/power
-  note: Every socket is named in the page's legend, which also gives the order and side; write the sides from it. The RJ45 marked ATX isn't a network port.
+  front: 1 dc, 1 usb-a/5G, 1 console-rj45, 1 usb-c/power, 1 card, 1 console-usb, 1 rj45/1G
+  front_panel: 12V USB Console | 5V microSD IOIOI 1
+  rear: 1 usb-a/5G, 2 hdmi, 1 rj45/serial, 1 usb-c/480M, 1 hdmi/in
+  rear_panel: USB OUT-1 OUT-2 | ATX OTG IN
+  note: Order from the drawings of both sides. The RJ45 marked ATX isn't a network port. The V4 Mini has fewer sockets.
 - gear: [pikvm-v3]
   source: https://docs.pikvm.org/v3/
-  seen: page
+  seen: manual
   u: 0
-  todo: Built on a Raspberry Pi 4B. Read the sockets from the page's pictures.
+  front: 1 usb-c/power, 1 console-usb, 1 console-rj45, 2 usb-a/480M, 2 usb-a/5G, 1 rj45/1G
+  front_panel: PWR CON Console | USB/USB USB/USB 1
+  rear: 1 rj45/serial, 1 usb-c/480M, 1 hdmi/in, 1 card
+  rear_panel: ATX USB VIDEO-IN | microSD
+  side: 1 mini-hdmi
+  side_panel: HDMI
+  note: Order from the drawings; the video output is on the left side.
 - gear: [jetkvm-jetkvm]
   source: https://jetkvm.com/docs/getting-started/quick-start
   seen: page
   u: 0
   rear: 1 rj45/100M, 1 mini-hdmi/in, 1 usb-c
-  note: Order from the page's picture. There is also an RJ11 extension socket on current units; check it.
+  note: The page names the sockets, not their order. Current units also have an RJ11 extension socket, left out here.
 - gear: [sipeed-nanokvm]
   source: https://wiki.sipeed.com/hardware/en/kvm/NanoKVM/introduction.html
-  seen: page
+  seen: photo
   u: 0
   mm: [40, 36, 36]
-  front: 1 hdmi/in, 1 rj45/100M, 3 usb-c
-  note: The page has a labelled picture; split the ports over the sides from it.
+  front: 1 usb-c, 1 hdmi/in, 1 usb-c/480M
+  front_panel: AUX/HDMI/HID
+  rear: 1 usb-c, 1 rj45/100M
+  note: The Full version. The other side's sockets are named on the case's label (KVM-B, ETH); the page has no picture of them.
 - gear: [gl-inet-gl-rm1]
-  source: https://docs.gl-inet.com/kvm/en/user_guide/gl-rm1/
-  seen: page
+  source: https://www.servethehome.com/gl-inet-comet-gl-rm1-remote-kvm-device-mini-review/
+  seen: photo
   u: 0
-  todo: Ports aren't gathered yet. The guide's hardware section has a labelled picture.
+  mm: [80, 60, 17.5]
+  front: 1 usb-a/480M, 1 hdmi/in, 1 usb-c/480M
+  front_panel: USB HD-IN USB-C
+  side: 1 usb-c/power, 1 rj45/1G
+  side_panel: DC 1
+  note: Size and the port speeds from https://www.cnx-software.com/2025/03/18/gl-inet-comet-gl-rm1-low-cost-kvm-over-ip-solution-supports-up-to-2k-resolution/.
 - gear: [tinypilot-voyager-2a]
   source: https://tinypilotkvm.com/product/tinypilot-voyager2a
   seen: page
   u: 0
-  todo: Ports aren't gathered yet, and the shop refuses automated reading. Without another source, leave it out.
+  todo: Ports aren't gathered yet, and the shop refuses automated reading. No other source was found (2026-12-22).
 - gear: [tesmart-hks801-e23, tesmart-hks1601-e23]
   source: https://cdn.shopify.com/s/files/1/0113/7986/7705/files/8Port-DataSheet-HKS0801A20.pdf
   seen: datasheet
   u: 1
-  todo: One HDMI and one USB-B socket per computer (8 or 16), one HDMI output, a USB hub, RS-232, and a LAN socket on the front. The datasheet's picture shows the front of the older 8-port model; the rear needs the manual at https://support.tesmart.com/hc/en-us/articles/7606748889625.
+  todo: One HDMI and one USB-B socket per computer (8 or 16), one HDMI output, a USB hub, RS-232, and a LAN socket on the front. The datasheet is for the older HKS0801A20; the shop's pages for these two refuse automated reading, so open one in a browser.
 
 # --- batch 9: NAS, disk shelves and desktop UPSes ---
 - gear: [ugreen-dxp4800-plus]
@@ -1087,25 +1249,28 @@
   bays: front 4x3.5, inside 2xm.2
   front: 1 card, 1 usb-c/10G, 1 usb-a/10G
   front_panel: SD USB-C USB
-  rear: 1 hdmi, 1 usb-a/5G, 2 usb-a/480M, 1 rj45/10G, 1 rj45/2.5G, 1 dc
-  note: The rear is HDMI, USB, two stacked USB, two RJ45 and DC from left to right. Read on the photo which RJ45 is the 10G one, then add rear_panel.
+  rear: 1 hdmi, 1 usb-a/5G, 2 usb-a/480M, 1 rj45/2.5G, 1 rj45/10G, 1 dc
+  rear_panel: HDMI USB USB/USB 2 1 DC
+  note: LAN 1 is the 10G one, LAN 2 the 2.5G one, as printed under them.
 - gear: [ugreen-dxp2800]
   source: https://ocinside.de/review/ugreen_dxp2800/3
   seen: photo
   u: 0
   mm: [109, 231, 178]
   bays: front 2x3.5, inside 2xm.2
-  front: 1 usb-a, 1 usb-c/10G
-  front_panel: USB USB-C
+  front: 1 usb-c/10G, 1 usb-a/10G
+  front_panel: USB-C USB
   rear: 1 hdmi, 1 usb-a/5G, 2 usb-a/480M, 1 rj45/2.5G, 1 dc
   rear_panel: HDMI USB USB/USB 1 DC
 - gear: [aoostar-wtr-pro]
   source: https://nascompares.com/review/aoostar-wtr-pro-nas-review/
-  seen: page
+  seen: photo
   u: 0
+  mm: [150, 228, 185]
   bays: front 4x3.5
-  side: 1 hdmi, 1 dp, 1 usb-c, 2 usb-a/10G, 2 usb-a/480M, 2 rj45/2.5G, 1 audio, 1 card, 1 dc
-  note: Every socket is on the side. Order and size from the review's photos (it gives 228, 150 and 185 mm without saying which is which).
+  side: 1 dc, 2 rj45/2.5G, 1 usb-c, 1 card, 1 dp, 1 hdmi, 2 usb-a/5G, 2 usb-a/480M, 1 audio
+  side_panel: DC 1 2 USB-C/microSD DP/HDMI USB/USB USB/USB Audio
+  note: Every socket is on the side. The review gives 228, 150 and 185 mm; the photos show which is which.
 - gear: [synology-ds923-plus]
   source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/23-year/DS923+/enu/Synology_DS923+_Data_Sheet_enu.pdf
   seen: datasheet
@@ -1116,7 +1281,8 @@
   front: 1 usb-a/5G
   front_panel: USB
   rear: 2 rj45/1G, 1 esata, 1 usb-a/5G, 1 dc
-  note: The figure on page 5 shows the RJ45 pair at the left, the expansion socket and power below it, USB at the right. Add rear_panel from it.
+  rear_panel: 1 2 | eSATA [net] | DC USB
+  note: Order from the figure on page 5.
 - gear: [synology-ds920-plus]
   source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/20-year/DS920+/enu/Synology_DS920_Plus_Data_Sheet_enu.pdf
   seen: datasheet
@@ -1126,6 +1292,7 @@
   front: 1 usb-a/5G
   front_panel: USB
   rear: 2 rj45/1G, 1 esata, 1 usb-a/5G, 1 dc
+  rear_panel: 1 2 | eSATA | DC USB
 - gear: [synology-ds220-plus]
   source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/20-year/DS220+/enu/Synology_DS220_Plus_Data_Sheet_enu.pdf
   seen: datasheet
@@ -1135,12 +1302,18 @@
   front: 1 usb-a/5G
   front_panel: USB
   rear: 2 rj45/1G, 1 usb-a/5G, 1 dc
+  rear_panel: 1 2 | USB | DC
 - gear: [synology-ds224-plus]
-  source: https://www.synology.com/en-us/products/DS224+
-  seen: page
+  source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/24-year/DS224+/enu/DS224+_Data_Sheet_enu.pdf
+  seen: datasheet
   u: 0
+  mm: [108, 232.2, 165]
   bays: front 2x3.5
-  todo: The page needs a browser with JavaScript. Ports aren't gathered yet; don't copy the DS220+.
+  front: 1 usb-a/5G
+  front_panel: USB
+  rear: 2 rj45/1G, 1 usb-a/5G, 1 dc
+  rear_panel: 1 2 | USB | DC
+  note: Order from the figure on page 4; the size is from Synology's product specification.
 - gear: [dell-md1200]
   source: https://dl.dell.com/manuals/common/powervault-md12xx-om-en-us.pdf
   seen: photo
@@ -1163,45 +1336,51 @@
   u: 4
   bays: front 24x3.5
   slots: iom-a, iom-b, psu1, psu2, psu3, psu4
-  note: IOM6 modules on the DS4246, IOM3 on the DS4243. Read the place of the power supplies from page 1, then add rear_panel.
+  rear_panel: "[psu1] [iom-a] [psu2] | [psu3] [iom-b] [psu4]"
+  note: IOM6 modules on the DS4246, IOM3 on the DS4243. Places from the slot map on page 1; with two power supplies they are 1 and 4.
 - gear: [emc-ktn-stl3]
   source: https://www.breznet.com/emc-ktn-stl3/
   seen: page
   u: 3
   bays: front 15x3.5
   slots: psu-a, psu-b, lcc-a, lcc-b
-  note: Two controllers with SFF-8088 sockets and two power supplies of 400 W. No maker's manual is public; look for a photo of the back.
+  note: Two controllers with SFF-8088 sockets and two power supplies of 400 W. No maker's manual is public; the places at the back aren't known. The page didn't answer on 2026-12-22.
 - gear: [cyberpower-cp1500pfclcd]
-  source: https://www.cyberpowersystems.com/product/ups/pfc-sinewave/cp1500pfclcd/
-  seen: page
+  source: https://inquirecontent2.ingrammicro.com/User-Manual/1017492668.pdf
+  seen: manual
   u: 0
-  mm: [99, 356, 279]
+  mm: [100, 355, 280]
   watts: 1000
   va: 1500
+  slots: card
   front: 1 usb-a/power-out, 1 usb-c/power-out
-  rear: 12 nema-5-15r, 1 cord, 1 usb-b, 1 console-db9
-  note: The maker's manual, linked on the page, shows the order. Check the front USB sockets and the serial socket there too.
+  front_panel: USB USB-C
+  rear: 2 rj45/pass, 1 usb-b, 1 console-db9, 12 nema-5-15r, 1 cord
+  rear_panel: "[card] | In Out USB-B/Serial | 1/2/3/4/5/6 7/8/9/10/11/12 | AC"
+  note: Figure on page 1. The outlets are numbered by us; 1 to 6 have battery, 7 to 12 only surge protection.
 - gear: [cyberpower-cp1500pfcrm2u]
-  source: https://www.cyberpowersystems.com/product/ups/pfc-sinewave/cp1500pfcrm2u/
-  seen: page
+  source: https://inquirecontent2.ingrammicro.com/User-Manual/1073858007.pdf
+  seen: manual
   u: 2
   mm: [432, 267, 86]
   watts: 1000
   va: 1500
-  rear: 8 nema-5-15r, 1 cord, 1 usb-b
-  note: All eight outlets have battery and surge protection. Order from the maker's manual, linked on the page.
+  slots: card
+  rear: 1 cord, 1 db9, 1 usb-b, 2 rj45/pass, 8 nema-5-15r
+  rear_panel: "AC [card] In/Relay Out/USB-B 1/2 3/4 5/6 7/8"
+  note: Figure on page 1. All eight outlets have battery and surge protection; they are numbered by us. The DB9 is a dry contact, not a serial port.
 
 # --- batch 10: rack power, panels and shelves ---
 - gear: [cyberpower-or1500lcdrm1u]
-  source: https://www.cyberpowersystems.com/product/ups/smart-app-lcd/or1500lcdrm1u/
-  seen: page
+  source: https://content.etilize.com/Manufacturer-Brochure/1012135961.pdf
+  seen: datasheet
   u: 1
-  mm: [433, 389, 44]
+  mm: [433, 396, 44]
   watts: 900
   va: 1500
   slots: card
-  rear: 6 nema-5-15r, 1 cord, 1 usb-b, 1 console-db9
-  note: Four outlets have battery, two only surge protection. Check the card slot, the serial socket and the watts on the page.
+  rear: 6 nema-5-15r, 1 cord, 1 usb-b, 1 db9, 2 rj45/pass
+  note: Four outlets have battery, two only surge protection. The datasheet calls the DB9 a dry contact and has no figure of the back.
 - gear: [cyberpower-or500lcdrm1u]
   source: https://www.cyberpowersystems.com/product/ups/smart-app-lcd/or500lcdrm1u/
   seen: page
@@ -1210,41 +1389,48 @@
   watts: 300
   va: 500
   rear: 6 nema-5-15r, 1 cord, 1 usb-b, 1 console-db9
-  note: As the OR1500LCDRM1U; check the watts and the serial socket on the page.
+  note: The page refused automated reading on 2026-12-22; shops give the same outlets, rating, USB and serial.
 - gear: [apc-smt1500rm2u]
-  source: https://www.se.com/us/en/product/SMT1500RM2U/
+  source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/APC/SMT1500RM2U.yaml
   seen: page
   u: 2
   watts: 1000
   va: 1440
   slots: card
   rear: 6 nema-5-15r, 1 cord, 1 usb-b, 1 console-rj45
-  note: The 120 V version; the 230 V one (SMT1500RMI2U) has other outlets and needs its own file. The page refuses automated reading, so open it in a browser.
+  note: The 120 V version; the 230 V one (SMT1500RMI2U) has other outlets and needs its own file. APC's page refuses automated reading; the USB socket isn't in this file.
 - gear: [apc-smt1500]
-  source: https://www.se.com/us/en/product/SMT1500/
+  source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/APC/SMT1500.yaml
   seen: page
   u: 0
   watts: 1000
   va: 1440
   slots: card
   rear: 8 nema-5-15r, 1 cord, 1 usb-b, 1 console-rj45
-  note: Four outlets in the main group, four in group 1.
+  note: Four outlets in the main group, four in group 1. The USB socket isn't in this file.
 - gear: [apc-bx1500m]
-  source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/APC/BX1500M.yaml
-  seen: page
+  source: https://inquirecontent2.ingrammicro.com/User-Manual/1038678160.pdf
+  seen: manual
   u: 0
+  mm: [100, 382, 250]
   watts: 900
   va: 1500
-  rear: 10 nema-5-15r, 1 cord, 1 usb-b
-  note: Five outlets with battery, five with surge protection. Order from APC's user guide.
+  rear: 2 rj45/pass, 1 console-rj45, 10 nema-5-15r, 1 cord
+  rear_panel: Net/Net Data | 1/2/3/4/5 AC 6/7/8/9/10
+  note: Figure on page 3. The data socket takes a USB or a serial cable. Outlets 1 to 5 have battery, 6 to 10 only surge protection; the numbers are ours. Two coaxial sockets are left out.
 - gear: [apc-br1500g]
-  source: https://www.se.com/us/en/product/BR1500G/
-  seen: page
+  source: https://archive.org/download/manualsonline-id-6bb282bf-cc4f-4234-a07e-e17c88282845/6bb282bf-cc4f-4234-a07e-e17c88282845.pdf
+  seen: manual
   u: 0
-  todo: Ports aren't gathered yet. The page refuses automated reading, so open it in a browser. The BR1500GI is the 230 V model with other outlets.
+  mm: [112, 382, 301]
+  watts: 865
+  va: 1500
+  rear: 2 rj45/pass, 1 console-rj45, 10 nema-5-15r, 1 cord
+  rear_panel: Net/Net Data | 1/2/3/4/5 AC 6/7/8/9/10
+  note: Figure on page 2. The data socket takes a USB or a serial cable. Outlets 1 to 5 have battery, 6 to 10 only surge protection; the numbers are ours. Two coaxial sockets and the one for a battery pack are left out. The BR1500GI is the 230 V model with other outlets.
 - gear: [cyberpower-cps1215rms]
-  source: https://www.cyberpowersystems.com/product/pdu/basic/cps1215rms/
-  seen: page
+  source: https://content.etilize.com/Manufacturer-Brochure/10580352.pdf
+  seen: datasheet
   u: 1
   mm: [438, 121, 44]
   front: 6 nema-5-15r
@@ -1255,15 +1441,16 @@
   source: https://www.farnell.com/datasheets/2704297.pdf
   seen: datasheet
   u: 1
-  front: 8 nema-5-15r, 1 rj45/100M/mgmt, 1 console-rj12
-  rear: 1 cord
-  note: NetBox gives it a locking 20 A plug; the datasheet says 5-15P. Trust the datasheet. Order and side from its picture.
+  mm: [444.5, 108, 44.5]
+  front: 1 cord, 8 nema-5-15r, 1 rj45/100M/mgmt, 1 console-rj12
+  note: Everything is on one side, in this order; which of the two small sockets is the network one can't be read in the figure. The cord has a 5-15P plug; NetBox gives it a locking 20 A one.
 - gear: [apc-ap7921b]
-  source: https://www.se.com/us/en/product/AP7921B/
-  seen: page
+  source: https://andovercg.com/datasheets/apc-switched-rack-PDUs-AP7921B.pdf
+  seen: datasheet
   u: 1
-  front: 8 c13, 1 rj45/100M/mgmt, 1 console-rj12
-  rear: 1 c20
+  mm: [445, 108, 44]
+  front: 1 cord, 8 c13, 1 rj45/100M/mgmt, 1 console-rj12
+  note: Everything is on one side. The cord has a C20 plug. The two small sockets are from NetBox's library.
 - gear: [generic-patch-24]
   seen: definition
   u: 1
@@ -1275,7 +1462,7 @@
   front: 24 lc/patch
   front_panel: 1 2 .. 24
 - gear: [deskpi-patch-12-10in]
-  source: https://thepihut.com/products/0-5u-10-cat6-12-port-patch-panel-for-deskpi-rackmate
+  source: https://www.ple.com.au/Products/674846/DeskPi-RackMate-10-05U-12Port-CAT6-Patch-Panel
   seen: page
   u: 0.5
   front: 12 rj45/patch
@@ -1309,8 +1496,8 @@
   front_panel: 4 3 2 1
   note: Port 1 is at the right in the DL380p Gen8's figure (page 12).
 - part: [hpe-560flr-sfp]
-  source: https://manualmachine.com/hp/560flrsfp/21241156-specification
-  seen: page
+  source: https://www.andovercg.com/datasheets/hp-ethernet-10gb-2-port-560flr-sfp-adapter-specs.pdf
+  seen: datasheet
   front: 2 sfp+/10G
 - part: [intel-i350-t4]
   source: https://github.com/netbox-community/devicetype-library/blob/master/module-types/Intel/I350-T4.yaml
@@ -1341,8 +1528,8 @@
   seen: datasheet
   front: 2 sff-8088
 - part: [lsi-9300-8e]
-  source: https://www.ibm.com/docs/POWER9/p9eip/fceked.htm
-  seen: page
+  source: https://docs.broadcom.com/doc/12354878
+  seen: manual
   front: 2 sff-8644
 - part: [dell-md12-emm]
   source: https://dl.dell.com/manuals/common/powervault-md12xx-om-en-us.pdf
@@ -1352,17 +1539,22 @@
 - part: [netapp-iom3, netapp-iom6]
   source: https://docs.netapp.com/p/ontap-systems/platforms/Ds4243-And-Ds4246-Disk-Shelf-Overview.pdf
   seen: manual
-  front: 2 sff-8436, 2 rj45/acp
-  note: Marked with a square (SAS) and a circle (ACP) in the document's figure. The ACP sockets aren't ordinary network ports.
+  front: 2 rj45/acp, 2 sff-8436
+  front_panel: ACP ACP SAS SAS
+  note: Marked with a circle (ACP) and a square (SAS) in the figure. The ACP sockets aren't ordinary network ports.
 - part: [emc-lcc-6g]
   source: https://www.breznet.com/emc-ktn-stl3/
   seen: page
   front: 2 sff-8088
-- part: [apc-ap9640, apc-ap9641]
+- part: [apc-ap9640]
   source: https://github.com/netbox-community/devicetype-library/blob/master/module-types/APC/AP9640.yaml
   seen: page
   front: 1 rj45/1G/mgmt, 1 usb-micro
-  note: The AP9641 also has two RJ45 sensor sockets; add them to its own entry.
+- part: [apc-ap9641]
+  source: https://github.com/netbox-community/devicetype-library/blob/master/module-types/APC/AP9641.yaml
+  seen: page
+  front: 1 rj45/1G/mgmt, 1 usb-micro, 2 rj45/serial
+  note: The last two are for sensors, not the network.
 - part: [synology-e10g22-t1-mini]
   source: https://github.com/netbox-community/devicetype-library/blob/master/module-types/Synology/E10G22-T1-Mini.yaml
   seen: page

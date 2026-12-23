@@ -1,0 +1,16 @@
+brand: Ubiquiti
+model: U6+
+category: wifi
+kind: other
+match: [U6 Plus]
+netbox: ubiquiti-u6-plus
+rank: 67
+u: 0
+mm: [160, 160, 33]
+mount: wall
+watts: 9
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, poe: poe-in}]
+source: https://techspecs.ui.com/unifi/wifi/u6-plus
+seen: page

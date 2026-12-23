@@ -1,0 +1,23 @@
+brand: Protectli
+model: Vault Pro VP2420
+category: network
+kind: router
+match: [VP2420]
+rank: 38
+u: 0
+mm: [146, 127, 50]
+mount: desk
+watts: 24
+front:
+  checked: true
+  groups:
+    - {type: hdmi}
+    - {type: usb-a, speed: 10G, count: 2, rows: 2}
+    - {type: dp}
+    - {type: usb-c, speed: 10G}
+    - {type: console-usb}
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 2.5G, count: 4, order: descending}, {type: dc}]
+source: https://eu.protectli.com/wp-content/uploads/2025/01/VP2420-Datasheet-20250115.pdf
+seen: datasheet

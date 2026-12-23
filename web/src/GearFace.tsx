@@ -22,10 +22,13 @@ export function shape(type: string): { w: number; cls: string } {
 
 const blockWidth = (b: SocketBlock) => (b.ports.length === 0 ? 2.4 : b.cols * Math.max(...b.ports.map((p) => shape(p.type).w)) + (b.cluster ? Math.floor((b.cols - 1) / b.cluster) * 0.3 : 0));
 
+/** Rows of sockets on a side, all its lines together. */
+export const sideRows = (side: GearSide) => Math.max(1, side.lines.reduce((n, l) => n + Math.max(1, ...l.map((b) => b.rows)), 0));
+
 /** Port size in px so the widest line and all rows fit. */
 export function fitSide(side: GearSide, w: number, h: number): { ptw: number; pt: number; label: number } {
   const wide = Math.max(1, ...side.lines.map((l) => l.reduce((n, b) => n + blockWidth(b) + (b.gap ?? 0) + 0.5, 0)));
-  const rows = Math.max(1, side.lines.reduce((n, l) => n + Math.max(1, ...l.map((b) => b.rows)), 0));
+  const rows = sideRows(side);
   const frames = side.lines.filter((l) => l.some((b) => b.slot)).length * 6; // the border around a slot
   // Numbers as on the other fronts (sizeVars in RackFace.tsx), left out where three rows share one unit.
   const label = rows > 2 && h / rows < 14 ? 0 : Math.min(8, Math.max(4, Math.round(h / rows / 4.2)));

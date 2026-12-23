@@ -1,0 +1,27 @@
+brand: HPE
+model: ProLiant MicroServer Gen10 Plus
+category: servers
+kind: server
+netbox: hpe-proliant-microserver-gen10-plus
+u: 0
+mm: [245, 245, 118.9]
+mount: desk
+bays: [{id: std, name: "4× 3.5″", sets: [{side: inside, size: "3.5", count: 4}]}]
+slots:
+  - {id: ilo, name: Remote management (iLO Enablement Kit), type: ilo}
+  - {id: pcie1, name: PCIe slot 1, type: pcie}
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 10G, count: 2}]
+rear:
+  checked: true
+  groups:
+    - {slot: ilo}
+    - {slot: pcie1}
+    - {type: dc, break: true}
+    - {type: rj45, speed: 1G, count: 4}
+    - {type: vga}
+    - {type: dp}
+    - {type: usb-a, speed: 5G, count: 4, rows: 4}
+source: https://cdn.shopify.com/s/files/1/0248/8539/5502/files/HPE_ProLiant_MicroServer_Gen10_Plus-a00073554enw.pdf
+seen: datasheet

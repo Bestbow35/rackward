@@ -1,0 +1,26 @@
+brand: NetApp
+model: DS4243
+category: storage
+kind: storage
+rank: 85
+u: 4
+mount: rack19
+bays: [{id: std, name: "24× 3.5″", sets: [{side: front, size: "3.5", count: 24, rows: 4}]}]
+slots:
+  - {id: iom-a, name: I/O module A, type: iom, part: netapp-iom3}
+  - {id: iom-b, name: I/O module B, type: iom, part: netapp-iom3}
+  - {id: psu1, name: Power supply 1, type: psu, part: psu-c14}
+  - {id: psu2, name: Power supply 2, type: psu}
+  - {id: psu3, name: Power supply 3, type: psu}
+  - {id: psu4, name: Power supply 4, type: psu, part: psu-c14}
+rear:
+  checked: true
+  groups:
+    - {slot: psu1}
+    - {slot: iom-a}
+    - {slot: psu2}
+    - {slot: psu3, break: true}
+    - {slot: iom-b}
+    - {slot: psu4}
+source: https://docs.netapp.com/p/ontap-systems/platforms/Ds4243-And-Ds4246-Disk-Shelf-Overview.pdf
+seen: manual

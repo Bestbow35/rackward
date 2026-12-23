@@ -1,0 +1,24 @@
+brand: Apple
+model: Mac mini (M4)
+category: computers
+kind: computer
+match: [Mac mini M4]
+rank: 8
+u: 0
+mm: [127, 127, 50]
+mount: desk
+watts: 155
+front:
+  checked: false
+  groups: [{type: usb-c, speed: 10G, count: 2}, {type: audio}]
+rear:
+  checked: false
+  groups:
+    - {type: c8}
+    - {type: rj45, speed: 1G}
+    - {type: hdmi}
+    - {type: usb-c, speed: 40G}
+    - {type: usb-c, speed: 40G}
+    - {type: usb-c, speed: 40G}
+source: https://support.apple.com/en-us/121555
+seen: page

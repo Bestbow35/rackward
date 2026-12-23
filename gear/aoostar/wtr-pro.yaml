@@ -1,0 +1,23 @@
+brand: Aoostar
+model: WTR Pro
+category: storage
+kind: storage
+rank: 59
+u: 0
+mm: [150, 228, 185]
+mount: desk
+bays: [{id: std, name: "4× 3.5″", sets: [{side: front, size: "3.5", count: 4, rows: 4}]}]
+side:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: rj45, speed: 2.5G, count: 2}
+    - {type: usb-c}
+    - {type: card, below: true}
+    - {type: dp}
+    - {type: hdmi, below: true}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: audio}
+source: https://nascompares.com/review/aoostar-wtr-pro-nas-review/
+seen: photo

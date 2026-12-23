@@ -1,0 +1,18 @@
+brand: Minisforum
+model: UM790 Pro
+category: computers
+kind: computer
+u: 0
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-c, speed: 40G, count: 2, label: USB4}, {type: audio}]
+rear:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: hdmi, count: 2}
+    - {type: rj45, speed: 2.5G}
+    - {type: usb-a, speed: 10G, count: 4, rows: 2}
+source: https://www.servethehome.com/minisforum-um790-pro-review-big-upgrade-to-a-small-amd-system/
+seen: photo

@@ -1,0 +1,16 @@
+brand: CyberPower
+model: CPS1215RMS
+category: power
+kind: pdu
+rank: 97
+u: 1
+mm: [438, 121, 44]
+mount: rack19
+front:
+  checked: true
+  groups: [{type: nema-5-15r, count: 6}]
+rear:
+  checked: false
+  groups: [{type: cord}, {type: nema-5-15r, count: 6}]
+source: https://content.etilize.com/Manufacturer-Brochure/10580352.pdf
+seen: datasheet

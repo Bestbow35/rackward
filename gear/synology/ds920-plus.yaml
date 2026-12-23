@@ -1,0 +1,21 @@
+brand: Synology
+model: DS920+
+category: storage
+kind: storage
+netbox: synology-ds920-plus
+u: 0
+mm: [199, 223, 166]
+mount: desk
+bays: [{id: std, name: "4× 3.5″", sets: [{side: front, size: "3.5", count: 4}, {side: inside, size: m.2, count: 2}]}]
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 2}
+    - {type: esata, break: true}
+    - {type: dc, break: true}
+    - {type: usb-a, speed: 5G}
+source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/20-year/DS920+/enu/Synology_DS920_Plus_Data_Sheet_enu.pdf
+seen: datasheet

@@ -86,7 +86,8 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 				b := Block{Ports: placed[:max(x.Count, 1)]}
 				placed = placed[len(b.Ports):]
 				start, _ := strconv.Atoi(b.Ports[0].Label)
-				y := faceplate.Group{Type: t, Count: max(x.Count, 1), Rows: x.Rows, Order: x.Order, Start: start, Cluster: x.Cluster, Gap: x.Gap, Break: x.Break || first && len(p.Layout.Groups) > 0}
+				// Here a cluster is columns, in a layout it is ports.
+				y := faceplate.Group{Type: t, Count: max(x.Count, 1), Rows: x.Rows, Order: x.Order, Start: start, Cluster: x.Cluster * max(x.Rows, 1), Gap: x.Gap, Break: x.Break || first && len(p.Layout.Groups) > 0}
 				if y.Count == 1 && (start == 0 || !isNumber(b.Ports[0].Label)) { // start 0: a port printed "0"
 					y.Label = b.Ports[0].Label
 				}
@@ -130,10 +131,10 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 }
 
 // split makes one group per port of a row that is numbered from right to left,
-// or whose ports have a printed name each: faceplate layouts only count up, and
-// name one port at a time.
+// or whose ports have a printed name each: faceplate layouts only count up from
+// 1, and name one port at a time (a "0" is a name there).
 func split(gr Group) []Group {
-	named := gr.Rows <= 1 && gr.Cluster == 0 && slices.ContainsFunc(gr.Labels, func(s string) bool { return !isNumber(s) })
+	named := gr.Rows <= 1 && gr.Cluster == 0 && slices.ContainsFunc(gr.Labels, func(s string) bool { return !isNumber(s) || s == "0" })
 	if gr.Order != "descending" && !named {
 		return []Group{gr}
 	}

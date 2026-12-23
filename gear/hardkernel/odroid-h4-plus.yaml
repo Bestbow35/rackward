@@ -1,0 +1,22 @@
+brand: Hardkernel
+model: ODROID-H4+
+category: boards
+kind: computer
+match: [ODROID-H4 Plus]
+u: 0
+mm: [120, 120, 47]
+mount: board
+front:
+  checked: false
+  groups:
+    - {type: dc}
+    - {type: rj45, speed: 2.5G}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2, below: true}
+    - {type: rj45, speed: 2.5G}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2, below: true}
+    - {type: dp}
+    - {type: hdmi, below: true}
+    - {type: dp}
+    - {type: audio, count: 2, rows: 2}
+source: https://www.cnx-software.com/2024/04/16/odroid-h4-a-compact-alder-lake-n-series-sbc-with-up-to-dual-2-5gbe-and-four-sata-iii-ports/
+seen: page

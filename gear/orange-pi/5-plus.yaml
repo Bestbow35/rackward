@@ -1,0 +1,21 @@
+brand: Orange Pi
+model: 5 Plus
+category: boards
+kind: computer
+match: [Orange Pi 5 Plus]
+rank: 53
+u: 0
+mm: [100, 75, 20]
+mount: board
+front:
+  checked: false
+  groups:
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: hdmi, count: 3}
+    - {type: rj45, speed: 2.5G, count: 2}
+    - {type: usb-c}
+side:
+  checked: false
+  groups: [{type: usb-c}, {type: usb-a, speed: 5G, count: 2, rows: 2}, {type: audio}]
+source: http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5-plus.html
+seen: photo

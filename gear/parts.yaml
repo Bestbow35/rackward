@@ -8,3 +8,44 @@
    front: {checked: false, groups: [{type: sff-8088, count: 2}]}}
 - {id: dell-md12-emm, brand: Dell, name: Controller for MD1200 and MD1220 (EMM), fits: emm, source: "https://dl.dell.com/manuals/common/powervault-md12xx-om-en-us.pdf", seen: photo,
    front: {checked: true, groups: [{type: sff-8088, count: 2, labels: [In, Out]}]}}
+- {id: dell-ndc-i350-4x1g, brand: Dell, name: "Network daughter card, 4× 1G (Intel I350)", fits: ndc, source: "https://dl.dell.com/topicspdf/poweredge-r730_owners-manual_en-us.pdf", seen: manual,
+   front: {checked: true, groups: [{type: rj45, speed: 1G, count: 4}]}}
+- {id: dell-ndc-2x10g-2x1g, brand: Dell, name: "Network daughter card, 2× SFP+ and 2× 1G (Intel X520/I350)", fits: ndc, source: "https://dl.dell.com/topicspdf/poweredge-r730_owners-manual_en-us.pdf", seen: manual,
+   front: {checked: false, groups: [{type: sfp+, speed: 10G, count: 2}, {type: rj45, speed: 1G, count: 2}]}}
+- {id: hpe-331flr, brand: HPE, name: "331FLR, 4× 1G", fits: flom, source: "https://support.hpe.com/hpesc/public/api/document/c03231416", seen: manual,
+   front: {checked: true, groups: [{type: rj45, speed: 1G, count: 4, order: descending}]}}
+- {id: hpe-560flr-sfp, brand: HPE, name: "560FLR-SFP+, 2× SFP+", fits: flom, source: "https://www.andovercg.com/datasheets/hp-ethernet-10gb-2-port-560flr-sfp-adapter-specs.pdf", seen: datasheet,
+   front: {checked: false, groups: [{type: sfp+, speed: 10G, count: 2}]}}
+- {id: hpe-ilo-kit-gen10-plus, brand: HPE, name: "iLO Enablement Kit for the MicroServer Gen10 Plus", fits: ilo, source: "https://cdn.shopify.com/s/files/1/0248/8539/5502/files/HPE_ProLiant_MicroServer_Gen10_Plus-a00073554enw.pdf", seen: datasheet,
+   front: {checked: true, groups: [{type: rj45, speed: 1G, role: mgmt, label: iLO}]}}
+- {id: intel-i350-t4, brand: Intel, name: "I350-T4, 4× 1G", fits: pcie, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/Intel/I350-T4.yaml", seen: page,
+   front: {checked: false, groups: [{type: rj45, speed: 1G, count: 4}]}}
+- {id: intel-x540-t2, brand: Intel, name: "X540-T2, 2× 10G copper", fits: pcie, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/Intel/X540-T2.yaml", seen: page,
+   front: {checked: false, groups: [{type: rj45, speed: 10G, count: 2}]}}
+- {id: intel-x550-t2, brand: Intel, name: "X550-T2, 2× 10G copper", fits: pcie, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/Intel/X550-T2.yaml", seen: page,
+   front: {checked: false, groups: [{type: rj45, speed: 10G, count: 2}]}}
+- {id: intel-x710-da2, brand: Intel, name: "X710-DA2, 2× SFP+", fits: pcie, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/Intel/X710-DA2.yaml", seen: page,
+   front: {checked: false, groups: [{type: sfp+, speed: 10G, count: 2}]}}
+- {id: mellanox-cx4121a, brand: Mellanox, name: "ConnectX-4 Lx (MCX4121A), 2× SFP28", fits: pcie, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/Supermicro/AOC-MCX4121A-ACAT.yaml", seen: page,
+   front: {checked: false, groups: [{type: sfp28, speed: 25G, count: 2}]}}
+- {id: lsi-9300-8e, brand: LSI, name: "SAS 9300-8e", fits: pcie, source: "https://docs.broadcom.com/doc/12354878", seen: manual,
+   front: {checked: false, groups: [{type: sff-8644, count: 2}]}}
+- {id: opt-vga, name: VGA, fits: opt, seen: definition, front: {checked: true, groups: [{type: vga}]}}
+- {id: opt-dp, name: DisplayPort, fits: opt, seen: definition, front: {checked: true, groups: [{type: dp}]}}
+- {id: opt-hdmi, name: HDMI, fits: opt, seen: definition, front: {checked: true, groups: [{type: hdmi}]}}
+- {id: opt-usb-c, name: USB-C, fits: opt, seen: definition, front: {checked: true, groups: [{type: usb-c}]}}
+- {id: opt-serial, name: Serial port, fits: opt, seen: definition, front: {checked: true, groups: [{type: db9}]}}
+- {id: raspberry-pi-cm4, brand: Raspberry Pi, name: "Compute Module 4", fits: node, seen: definition}
+- {id: raspberry-pi-cm5, brand: Raspberry Pi, name: "Compute Module 5", fits: node, seen: definition}
+- {id: netapp-iom3, brand: NetApp, name: "I/O module IOM3", fits: iom, source: "https://docs.netapp.com/p/ontap-systems/platforms/Ds4243-And-Ds4246-Disk-Shelf-Overview.pdf", seen: manual,
+   front: {checked: true, groups: [{type: rj45, role: acp, count: 2, labels: [ACP, ACP]}, {type: sff-8436, count: 2}]}}
+- {id: netapp-iom6, brand: NetApp, name: "I/O module IOM6", fits: iom, source: "https://docs.netapp.com/p/ontap-systems/platforms/Ds4243-And-Ds4246-Disk-Shelf-Overview.pdf", seen: manual,
+   front: {checked: true, groups: [{type: rj45, role: acp, count: 2, labels: [ACP, ACP]}, {type: sff-8436, count: 2}]}}
+- {id: emc-lcc-6g, brand: EMC, name: "Controller, 6G SAS (LCC)", fits: lcc, source: "https://www.breznet.com/emc-ktn-stl3/", seen: page,
+   front: {checked: false, groups: [{type: sff-8088, count: 2}]}}
+- {id: synology-e10g22-t1-mini, brand: Synology, name: "E10G22-T1-Mini, 10G", fits: synology-net, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/Synology/E10G22-T1-Mini.yaml", seen: page,
+   front: {checked: true, groups: [{type: rj45, speed: 10G}]}}
+- {id: apc-ap9640, brand: APC, name: "Network Management Card 3 (AP9640)", fits: smartslot, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/APC/AP9640.yaml", seen: page,
+   front: {checked: false, groups: [{type: rj45, speed: 1G, role: mgmt}, {type: usb-micro}]}}
+- {id: apc-ap9641, brand: APC, name: "Network Management Card 3 with sensors (AP9641)", fits: smartslot, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/APC/AP9641.yaml", seen: page,
+   front: {checked: false, groups: [{type: rj45, speed: 1G, role: mgmt}, {type: usb-micro}, {type: rj45, role: serial, count: 2}]}}

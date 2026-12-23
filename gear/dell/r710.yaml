@@ -1,0 +1,39 @@
+brand: Dell
+model: PowerEdge R710
+category: servers
+kind: server
+match: [R710]
+netbox: dell-poweredge-r710
+rank: 55
+u: 2
+mount: rack19
+bays:
+  - {id: lff6, name: "6× 3.5″", sets: [{side: front, size: "3.5", count: 6, rows: 2}]}
+  - {id: lff4, name: "4× 3.5″", sets: [{side: front, size: "3.5", count: 4}]}
+  - {id: sff8, name: "8× 2.5″", sets: [{side: front, size: "2.5", count: 8, rows: 4}]}
+slots:
+  - {id: pcie1, name: PCIe slot 1, type: pcie}
+  - {id: pcie2, name: PCIe slot 2, type: pcie}
+  - {id: pcie3, name: PCIe slot 3, type: pcie}
+  - {id: pcie4, name: PCIe slot 4, type: pcie}
+  - {id: psu1, name: Power supply 1, type: psu, part: psu-c14}
+  - {id: psu2, name: Power supply 2, type: psu, part: psu-c14}
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 480M, count: 2}, {type: vga}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {slot: pcie2}
+    - {slot: pcie3}
+    - {slot: pcie4}
+    - {type: rj45, role: mgmt, label: iDRAC, break: true}
+    - {type: db9}
+    - {type: vga}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: rj45, speed: 1G, count: 4}
+    - {slot: psu1, gap: 6}
+    - {slot: psu2}
+source: https://dl.dell.com/manuals/all-products/esuprt_ser_stor_net/esuprt_poweredge/poweredge-r710_owner%27s%20manual_en-us.pdf
+seen: manual

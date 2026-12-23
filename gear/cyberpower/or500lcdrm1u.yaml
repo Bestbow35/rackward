@@ -1,0 +1,19 @@
+brand: CyberPower
+model: OR500LCDRM1U
+category: power
+kind: ups
+rank: 88
+u: 1
+mm: [433, 235, 44]
+mount: rack19
+watts: 300
+va: 500
+rear:
+  checked: false
+  groups:
+    - {type: cord}
+    - {type: console-db9}
+    - {type: usb-b}
+    - {type: nema-5-15r, count: 6}
+source: https://www.cyberpowersystems.com/product/ups/smart-app-lcd/or500lcdrm1u/
+seen: page

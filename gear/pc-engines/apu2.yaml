@@ -1,0 +1,19 @@
+brand: PC Engines
+model: apu2
+category: network
+kind: router
+netbox: pc-engines-apu2
+rank: 72
+u: 0
+mm: [152, 152, 30]
+mount: desk
+watts: 10
+front:
+  checked: true
+  groups:
+    - {type: db9}
+    - {type: rj45, speed: 1G, count: 3}
+    - {type: usb-a, count: 2, rows: 2}
+    - {type: dc}
+source: https://www.pcengines.ch/apu2.htm
+seen: page

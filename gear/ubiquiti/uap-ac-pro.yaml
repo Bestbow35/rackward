@@ -1,0 +1,15 @@
+brand: Ubiquiti
+model: UAP-AC-Pro
+category: wifi
+kind: other
+netbox: ubiquiti-uap-ac-pro
+rank: 91
+u: 0
+mm: [196.7, 196.7, 35]
+mount: wall
+watts: 9
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, label: Secondary}, {type: usb-a, speed: 480M}, {type: rj45, speed: 1G, poe: poe-in, label: Main}]
+source: https://techspecs.ui.com/unifi/wifi/uap-ac-pro
+seen: page

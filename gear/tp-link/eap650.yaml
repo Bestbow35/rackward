@@ -1,0 +1,16 @@
+brand: TP-Link
+model: EAP650
+name: Omada EAP650
+category: wifi
+kind: other
+netbox: tp-link-eap650
+rank: 62
+u: 0
+mm: [160, 160, 33.6]
+mount: wall
+watts: 15.5
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, poe: poe-in}, {type: dc}]
+source: https://www.tp-link.com/us/business-networking/omada-wifi-ceiling-mount/eap650/
+seen: page

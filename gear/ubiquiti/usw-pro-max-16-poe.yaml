@@ -1,0 +1,23 @@
+brand: Ubiquiti
+model: USW-Pro-Max-16-PoE
+name: Switch Pro Max 16 PoE
+category: network
+kind: switch
+netbox: ubiquiti-unifi-pro-max-16-poe
+rank: 36
+u: 1
+mm: [325.1, 160, 43.7]
+mount: rack19
+watts: 25
+poe: 180
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, poe: poe+, count: 12, cluster: 8}
+    - {type: rj45, speed: 2.5G, poe: poe++, count: 4, start: 13}
+    - {type: sfp+, speed: 10G, count: 2, start: 17}
+rear:
+  checked: true
+  groups: [{type: dc}]
+source: https://techspecs.ui.com/unifi/switching/usw-pro-max-16-poe
+seen: page

@@ -539,6 +539,16 @@ func borrowSockets(blocks []Block, gear *Layout) {
 	}
 	net, console := split(blocks)
 	from, fromConsole := split(place(gear, nil, ""))
+	// A hint file can have the management port among the consoles: pair it by its name.
+	console = slices.DeleteFunc(console, func(s *Slot) bool {
+		i := slices.IndexFunc(from, func(x *Slot) bool { return s.Label != "" && x.Label == s.Label })
+		if i < 0 || len(from) == len(net) {
+			return false
+		}
+		s.Socket = from[i].Socket
+		from = slices.Delete(from, i, i+1)
+		return true
+	})
 	if len(net) != len(from) {
 		return
 	}

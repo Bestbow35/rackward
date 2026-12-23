@@ -1,0 +1,26 @@
+brand: UGREEN
+model: DXP4800 Plus
+name: NASync DXP4800 Plus
+category: storage
+kind: storage
+match: [DXP4800Plus]
+netbox: ugreen-dxp4800plus
+rank: 13
+u: 0
+mm: [178, 257.5, 178]
+mount: desk
+bays: [{id: std, name: "4× 3.5″", sets: [{side: front, size: "3.5", count: 4}, {side: inside, size: m.2, count: 2}]}]
+front:
+  checked: true
+  groups: [{type: card, label: SD}, {type: usb-c, speed: 10G}, {type: usb-a, speed: 10G}]
+rear:
+  checked: true
+  groups:
+    - {type: hdmi}
+    - {type: usb-a, speed: 5G}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: rj45, speed: 2.5G, start: 2, key: 2}
+    - {type: rj45, speed: 10G, start: 1, key: 1}
+    - {type: dc}
+source: https://www.kitguru.net/professional/networking/simon-crisp/ugreen-nasync-dxp4800plus-4-bay-nas-review/all/1
+seen: photo

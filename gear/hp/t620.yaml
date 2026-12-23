@@ -1,0 +1,22 @@
+brand: HP
+model: t620
+category: computers
+kind: computer
+match: [t620 Thin Client]
+u: 0
+mm: [40, 240, 220]
+mount: desk
+front:
+  checked: false
+  groups: [{type: usb-a, speed: 5G, count: 2}, {type: usb-a, speed: 480M, count: 2}]
+rear:
+  checked: false
+  groups:
+    - {type: ps2, count: 2}
+    - {type: db9}
+    - {type: dp, count: 2}
+    - {type: usb-a, speed: 480M, count: 2}
+    - {type: rj45, speed: 1G}
+    - {type: dc}
+source: https://www.parkytowers.me.uk/thin/hp/t620/
+seen: page

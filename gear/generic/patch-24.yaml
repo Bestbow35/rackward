@@ -1,0 +1,11 @@
+brand: Generic
+model: 24-port patch panel
+category: cabling
+kind: patch
+rank: 70
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups: [{type: rj45, role: patch, count: 24}]
+seen: definition

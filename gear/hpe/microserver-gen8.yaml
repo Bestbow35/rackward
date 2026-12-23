@@ -1,0 +1,26 @@
+brand: HPE
+model: ProLiant MicroServer Gen8
+category: servers
+kind: server
+u: 0
+mm: [230, 245, 232.5]
+mount: desk
+bays: [{id: std, name: "4× 3.5″", sets: [{side: inside, size: "3.5", count: 4}]}]
+slots:
+  - {id: pcie1, name: PCIe slot 1, type: pcie}
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 480M, count: 2}]
+rear:
+  checked: true
+  groups:
+    - {type: c14, gap: 8}
+    - {type: rj45, speed: 1G, start: 2, key: 2, break: true}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2, below: true}
+    - {type: rj45, speed: 1G, start: 1, key: 1}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2, below: true}
+    - {type: vga}
+    - {type: rj45, speed: 1G, role: mgmt, label: iLO}
+    - {slot: pcie1}
+source: https://support.hpe.com/hpesc/public/api/document/c03787037
+seen: manual

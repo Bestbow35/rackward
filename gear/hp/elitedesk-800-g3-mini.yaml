@@ -1,0 +1,23 @@
+brand: HP
+model: EliteDesk 800 G3 Mini
+category: computers
+kind: computer
+rank: 14
+u: 0
+mm: [177, 175, 34]
+mount: desk
+slots:
+  - {id: opt1, name: Optional port, type: opt}
+front:
+  checked: true
+  groups: [{type: usb-c, speed: 5G}, {type: usb-a, speed: 5G, count: 2}, {type: audio, count: 2, labels: [Audio, Mic]}]
+rear:
+  checked: true
+  groups:
+    - {type: dp, count: 2}
+    - {slot: opt1}
+    - {type: usb-a, speed: 5G, count: 4, rows: 2}
+    - {type: rj45, speed: 1G}
+    - {type: dc}
+source: https://www.servethehome.com/hp-elitedesk-800-g3-mini-ce-review-project-tinyminimicro/
+seen: photo

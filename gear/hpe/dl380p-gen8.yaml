@@ -1,0 +1,44 @@
+brand: HPE
+model: ProLiant DL380p Gen8
+category: servers
+kind: server
+netbox: hpe-proliant-dl380p-gen8
+rank: 56
+u: 2
+mm: [445.4, 698.5, 87.3]
+mount: rack19
+bays:
+  - {id: sff8, name: "8× 2.5″", sets: [{side: front, size: "2.5", count: 8, rows: 2}]}
+  - {id: sff16, name: "16× 2.5″", sets: [{side: front, size: "2.5", count: 16, rows: 2}]}
+  - {id: lff12, name: "12× 3.5″", sets: [{side: front, size: "3.5", count: 12, rows: 3}]}
+slots:
+  - {id: flom, name: Network card (FlexibleLOM), type: flom, part: hpe-331flr}
+  - {id: pcie1, name: PCIe slot 1, type: pcie}
+  - {id: pcie2, name: PCIe slot 2, type: pcie}
+  - {id: pcie3, name: PCIe slot 3, type: pcie}
+  - {id: pcie4, name: PCIe slot 4, type: pcie}
+  - {id: pcie5, name: PCIe slot 5, type: pcie}
+  - {id: pcie6, name: PCIe slot 6, type: pcie}
+  - {id: psu1, name: Power supply 1, type: psu, part: psu-c14}
+  - {id: psu2, name: Power supply 2, type: psu, part: psu-c14}
+front:
+  checked: false
+  groups: [{type: vga}, {type: usb-a, speed: 480M, count: 2}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {slot: pcie2}
+    - {slot: pcie3}
+    - {slot: pcie4}
+    - {slot: pcie5}
+    - {slot: pcie6}
+    - {slot: flom, break: true}
+    - {type: db9}
+    - {type: rj45, speed: 1G, role: mgmt, label: iLO}
+    - {type: vga}
+    - {type: usb-a, speed: 480M, count: 4}
+    - {slot: psu1, gap: 3}
+    - {slot: psu2, below: true}
+source: https://support.hpe.com/hpesc/public/api/document/c03231416
+seen: manual

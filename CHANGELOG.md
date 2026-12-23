@@ -42,6 +42,22 @@ source carries; set it to the new number with the release's section.
 - **Both cables of a bond stay up on the map** when a router also reports the server they go to. One of them could show as down.
 - **Describe your own gear.** Is your device not in the library? Say which ports it has on the front and back, watch the drawing as you go, and use it in racks and on the map.
 - New exact models: UniFi Dream Machine SE and Pro Max, Cloud Gateway Ultra and Fiber, UNVR, TP-Link ER605 and GL.iNet Flint 2 (GL-MT6000).
+- New exact models: UniFi switches (Lite 8 and 16 PoE, Pro 24 PoE, Pro Max 16 and 24 PoE, Flex 2.5G 8 PoE, Aggregation) and access points (U6 Lite, Plus,
+  LR and Pro, U7 Lite, AC Lite, LR and Pro).
+- New exact models: MikroTik CRS305, CRS309, CRS328-24P, hEX S and RB5009; Netgear GS308 and GS308E; Cisco Catalyst 2960X-24PS-L and 2960X-48TS-L; Brocade ICX 6450;
+  TP-Link EAP610, EAP650 and EAP670.
+- New exact models: Dell PowerEdge R620, R630, R640, R710, R720, R720xd, R740 and R740xd; HPE DL380p Gen8, DL380 Gen9, MicroServer Gen8 and Gen10 Plus.
+- New exact models: Lenovo Tiny (M700, M710q, M720q, M900, M910q, M920q, M70q, M75q Gen 2, M90q, P330), HP EliteDesk 800 G2 to G5 and ProDesk 400 and 600 G4
+  minis, Dell OptiPlex 3050 to 7070 Micro (not the 7050), Dell Wyse 5070, HP t620 and t630.
+- New exact models: Mac mini M1, M2 and M4; Minisforum MS-A2, UM690 and UM790 Pro; Beelink SER5, SER8, EQ12, EQ14 and ME mini; Protectli FW4B and VP2420;
+  PC Engines APU2; ZimaBoard 832 and ZimaBlade; Home Assistant Green; the common four-port 2.5G firewall box.
+- New exact models: Raspberry Pi 3B, 3B+ and Zero 2 W; Orange Pi 5 and 5 Plus; NanoPi R4S, R5S and R6S; ODROID-H3 and H4+; Jetson Orin Nano; Turing Pi 2;
+  PiKVM V3 and V4 Plus; JetKVM; NanoKVM; GL.iNet Comet (GL-RM1).
+- New exact models: UGREEN DXP2800 and DXP4800 Plus; Aoostar WTR Pro; Synology DS220+, DS224+, DS920+ and DS923+; Dell MD1220, NetApp DS4243 and DS4246
+  and EMC KTN-STL3 disk shelves; CyberPower CP1500PFCLCD and CP1500PFCRM2U.
+- New exact models: CyberPower OR500LCDRM1U, OR1500LCDRM1U and CPS1215RMS; APC SMT1500, SMT1500RM2U, BX1500M, BR1500G, AP7900B and AP7921B; 24-port patch
+  and fiber panels, the DeskPi 10-inch patch panel, a 10-inch shelf and the UCTRONICS Pi rack.
+- **The drawing of a device's back is large enough to read** when it has several rows of sockets, and a port printed "0" keeps that name.
 - Labels, the port map, power and floor plans name a port of your exact model the way it's printed: "PCIe slot 1: Port 1", "Outlet 3".
 - Adding a device on the map works again without choosing a cable for it.
 

@@ -1,0 +1,22 @@
+brand: EMC
+model: KTN-STL3
+category: storage
+kind: storage
+rank: 95
+u: 3
+mount: rack19
+bays: [{id: std, name: "15× 3.5″", sets: [{side: front, size: "3.5", count: 15}]}]
+slots:
+  - {id: psu-a, name: Power supply A, type: psu, part: psu-c14}
+  - {id: psu-b, name: Power supply B, type: psu, part: psu-c14}
+  - {id: lcc-a, name: Controller A (LCC), type: lcc, part: emc-lcc-6g}
+  - {id: lcc-b, name: Controller B (LCC), type: lcc, part: emc-lcc-6g}
+rear:
+  checked: false
+  groups:
+    - {slot: psu-a}
+    - {slot: lcc-a}
+    - {slot: lcc-b, below: true}
+    - {slot: psu-b}
+source: https://www.breznet.com/emc-ktn-stl3/
+seen: page

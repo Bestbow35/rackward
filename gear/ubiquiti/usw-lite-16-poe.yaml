@@ -1,0 +1,21 @@
+brand: Ubiquiti
+model: USW-Lite-16-PoE
+name: Switch Lite 16 PoE
+category: network
+kind: switch
+netbox: ubiquiti-unifi-switch-lite-16-poe
+u: 0
+mm: [192, 185, 44]
+mount: desk
+watts: 15
+poe: 45
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, poe: poe+, count: 8, rows: 2}
+    - {type: rj45, speed: 1G, count: 8, rows: 2, start: 9}
+rear:
+  checked: true
+  groups: [{type: c14}]
+source: https://techspecs.ui.com/unifi/switching/usw-lite-16-poe
+seen: page

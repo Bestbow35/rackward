@@ -1,0 +1,13 @@
+brand: Raspberry Pi
+model: Pi Zero 2 W
+category: boards
+kind: computer
+match: [Raspberry Pi Zero 2 W]
+u: 0
+mm: [65, 30, 5]
+mount: board
+side:
+  checked: true
+  groups: [{type: mini-hdmi}, {type: usb-micro, speed: 480M}, {type: usb-micro, role: power}]
+source: https://datasheets.raspberrypi.com/rpizero2/raspberry-pi-zero-2-w-product-brief.pdf
+seen: datasheet

@@ -1,0 +1,12 @@
+brand: DeskPi
+model: 12-port patch panel, 10-inch
+category: cabling
+kind: patch
+rank: 86
+u: 0.5
+mount: rack10
+front:
+  checked: true
+  groups: [{type: rj45, role: patch, count: 12}]
+source: https://www.ple.com.au/Products/674846/DeskPi-RackMate-10-05U-12Port-CAT6-Patch-Panel
+seen: page

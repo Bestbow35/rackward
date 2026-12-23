@@ -1,0 +1,18 @@
+brand: MikroTik
+model: CRS305-1G-4S+IN
+category: network
+kind: switch
+netbox: mikrotik-crs305-1g-4s-plus-in
+rank: 57
+u: 0
+mm: [141, 115, 28]
+mount: desk
+watts: 18
+front:
+  checked: true
+  groups: [{type: rj45, speed: 1G, poe: poe-in, label: Boot}, {type: sfp+, speed: 10G, count: 4}]
+rear:
+  checked: true
+  groups: [{type: dc, count: 2, labels: [DC1, DC2]}]
+source: https://mikrotik.com/product/crs305_1g_4s_in
+seen: photo

@@ -1,0 +1,23 @@
+brand: HP
+model: ProDesk 400 G4 Mini
+category: computers
+kind: computer
+rank: 64
+u: 0
+mount: desk
+slots:
+  - {id: opt1, name: Optional port, type: opt}
+front:
+  checked: true
+  groups: [{type: usb-a, count: 2}, {type: audio, count: 2, labels: [Audio, Mic]}]
+rear:
+  checked: true
+  groups:
+    - {type: dp}
+    - {type: usb-a, count: 2, rows: 2}
+    - {slot: opt1}
+    - {type: usb-a, count: 2, rows: 2}
+    - {type: rj45, speed: 1G}
+    - {type: dc}
+source: https://www.servethehome.com/hp-elitedesk-800-g4-mini-tinyminimicro-guide-review/
+seen: photo

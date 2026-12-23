@@ -1,0 +1,24 @@
+brand: CyberPower
+model: CP1500PFCRM2U
+category: power
+kind: ups
+rank: 83
+u: 2
+mm: [432, 267, 86]
+mount: rack19
+watts: 1000
+va: 1500
+slots:
+  - {id: card, name: Management card slot, type: rmcard}
+rear:
+  checked: true
+  groups:
+    - {type: cord}
+    - {slot: card}
+    - {type: rj45, role: pass, label: In}
+    - {type: db9, label: Relay, below: true}
+    - {type: rj45, role: pass, label: Out}
+    - {type: usb-b, below: true}
+    - {type: nema-5-15r, count: 8, rows: 2}
+source: https://inquirecontent2.ingrammicro.com/User-Manual/1073858007.pdf
+seen: manual

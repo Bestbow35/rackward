@@ -1,0 +1,21 @@
+brand: Beelink
+model: SER5
+category: computers
+kind: computer
+rank: 34
+u: 0
+mm: [126, 113, 42]
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-a, count: 2}, {type: usb-c}, {type: audio}]
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G}
+    - {type: usb-a, speed: 5G}
+    - {type: usb-a, speed: 480M, below: true}
+    - {type: hdmi, count: 2}
+    - {type: dc}
+source: https://www.cnx-software.com/2022/08/10/beelink-ser5-review-an-amd-ryzen-5-5600h-mini-pc-tested-with-windows-11-ubuntu-22-04/
+seen: photo

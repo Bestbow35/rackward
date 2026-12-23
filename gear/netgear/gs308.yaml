@@ -1,0 +1,18 @@
+brand: NETGEAR
+model: GS308
+category: network
+kind: switch
+netbox: netgear-gs308v3
+rank: 33
+u: 0
+mm: [158, 101, 29]
+mount: desk
+watts: 3.04
+front:
+  checked: true
+  groups: [{type: rj45, speed: 1G, count: 8}]
+rear:
+  checked: true
+  groups: [{type: dc}]
+source: https://www.netgear.com/business/wired/switches/unmanaged/gs308/
+seen: photo

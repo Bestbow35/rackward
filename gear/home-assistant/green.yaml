@@ -1,0 +1,19 @@
+brand: Home Assistant
+model: Green
+category: computers
+kind: computer
+netbox: nabu-casa-home-assistant-green
+rank: 50
+u: 0
+mm: [112, 112, 32]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: hdmi}
+    - {type: card}
+    - {type: rj45, speed: 1G}
+source: https://www.home-assistant.io/green/
+seen: photo

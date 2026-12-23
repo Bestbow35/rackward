@@ -1,0 +1,25 @@
+brand: HP
+model: EliteDesk 800 G2 Mini
+category: computers
+kind: computer
+netbox: hp-elitedesk-800-g2-mini
+rank: 78
+u: 0
+mm: [175, 177, 34]
+mount: desk
+slots:
+  - {id: opt1, name: Optional port, type: opt}
+front:
+  checked: true
+  groups: [{type: audio, count: 2, labels: [Audio, Mic]}, {type: usb-c}, {type: usb-a, speed: 5G, count: 2}]
+rear:
+  checked: true
+  groups:
+    - {type: dp}
+    - {type: vga}
+    - {slot: opt1}
+    - {type: usb-a, speed: 5G, count: 4, rows: 2}
+    - {type: rj45, speed: 1G}
+    - {type: dc}
+source: https://www.servethehome.com/hp-elitedesk-800-g2-mini-project-tinyminimicro-ce-review/
+seen: photo

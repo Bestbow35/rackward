@@ -1,0 +1,47 @@
+brand: Dell
+model: PowerEdge R720
+category: servers
+kind: server
+match: [R720]
+netbox: dell-poweredge-r720
+rank: 10
+u: 2
+mm: [444, 755.8, 87.3]
+mount: rack19
+bays:
+  - {id: lff8, name: "8× 3.5″", sets: [{side: front, size: "3.5", count: 8, rows: 2}]}
+  - {id: sff8, name: "8× 2.5″", sets: [{side: front, size: "2.5", count: 8}]}
+  - {id: sff16, name: "16× 2.5″", sets: [{side: front, size: "2.5", count: 16}]}
+slots:
+  - {id: ndc, name: Network daughter card, type: ndc, part: dell-ndc-4x1g}
+  - {id: pcie1, name: PCIe slot 1, type: pcie}
+  - {id: pcie2, name: PCIe slot 2, type: pcie}
+  - {id: pcie3, name: PCIe slot 3, type: pcie}
+  - {id: pcie4, name: PCIe slot 4, type: pcie}
+  - {id: pcie5, name: PCIe slot 5, type: pcie}
+  - {id: pcie6, name: PCIe slot 6, type: pcie}
+  - {id: pcie7, name: PCIe slot 7, type: pcie}
+  - {id: psu1, name: Power supply 1, type: psu, part: psu-c14}
+  - {id: psu2, name: Power supply 2, type: psu, part: psu-c14}
+front:
+  checked: false
+  groups: [{type: vga}, {type: usb-a, speed: 480M, count: 2}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {slot: pcie2}
+    - {slot: pcie3}
+    - {slot: pcie4}
+    - {slot: pcie5}
+    - {slot: pcie6}
+    - {slot: pcie7}
+    - {type: rj45, speed: 1G, role: mgmt, label: iDRAC, break: true}
+    - {type: db9}
+    - {type: vga}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {slot: ndc}
+    - {slot: psu1, gap: 6}
+    - {slot: psu2}
+source: https://dl.dell.com/topicspdf/poweredge-r720_owners-manual_en-us.pdf
+seen: manual

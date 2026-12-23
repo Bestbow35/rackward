@@ -1,0 +1,20 @@
+brand: Hardkernel
+model: ODROID-H3
+category: boards
+kind: computer
+u: 0
+mm: [110, 110, 47]
+mount: board
+front:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: rj45, speed: 2.5G}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2, below: true}
+    - {type: rj45, speed: 2.5G}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2, below: true}
+    - {type: dp}
+    - {type: hdmi, below: true}
+    - {type: audio, count: 2, rows: 2}
+source: https://www.hardkernel.com/shop/odroid-h3/
+seen: page

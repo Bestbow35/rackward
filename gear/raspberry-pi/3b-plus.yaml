@@ -1,0 +1,18 @@
+brand: Raspberry Pi
+model: Pi 3B+
+category: boards
+kind: computer
+match: [Raspberry Pi 3B+, Raspberry Pi 3 Model B+]
+netbox: raspberry-pi-rpi3-modbp
+rank: 3
+u: 0
+mm: [85, 56, 17]
+mount: board
+front:
+  checked: true
+  groups: [{type: rj45, speed: 1G}, {type: usb-a, speed: 480M, count: 4, rows: 2}]
+side:
+  checked: true
+  groups: [{type: usb-micro, role: power}, {type: hdmi}, {type: audio}]
+source: https://datasheets.raspberrypi.com/rpi3/raspberry-pi-3-b-plus-product-brief.pdf
+seen: datasheet

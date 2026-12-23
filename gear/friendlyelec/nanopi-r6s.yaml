@@ -1,0 +1,19 @@
+brand: FriendlyElec
+model: NanoPi R6S
+category: boards
+kind: router
+u: 0
+mm: [90, 62, 29]
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: usb-c, role: power}
+    - {type: hdmi}
+    - {type: rj45, speed: 1G, label: LAN2}
+    - {type: rj45, speed: 2.5G, count: 2, labels: [LAN1, WAN]}
+rear:
+  checked: true
+  groups: [{type: usb-a, speed: 480M}, {type: usb-a, speed: 5G}]
+source: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R6S
+seen: photo

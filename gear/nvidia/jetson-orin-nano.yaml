@@ -1,0 +1,18 @@
+brand: NVIDIA
+model: Jetson Orin Nano Developer Kit
+category: boards
+kind: computer
+match: [Jetson Orin Nano]
+rank: 21
+u: 0
+mount: board
+front:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: dp}
+    - {type: usb-a, speed: 10G, count: 4, rows: 2}
+    - {type: rj45, speed: 1G}
+    - {type: usb-c}
+source: https://developer.nvidia.com/embedded/learn/jetson-orin-nano-devkit-user-guide/hardware_spec.html
+seen: page

@@ -1,0 +1,23 @@
+brand: HP
+model: t630
+category: computers
+kind: computer
+match: [t630 Thin Client]
+netbox: hp-t630-thin-client
+u: 0
+mm: [42, 220, 240]
+mount: desk
+front:
+  checked: false
+  groups: [{type: usb-a, speed: 5G, count: 2}, {type: usb-a, speed: 480M, count: 2}]
+rear:
+  checked: false
+  groups:
+    - {type: ps2, count: 2}
+    - {type: db9}
+    - {type: dp, count: 2}
+    - {type: usb-a, speed: 480M, count: 2}
+    - {type: rj45, speed: 1G}
+    - {type: dc}
+source: https://www.parkytowers.me.uk/thin/hp/t630/
+seen: page

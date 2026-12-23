@@ -1,0 +1,37 @@
+brand: Dell
+model: PowerEdge R620
+category: servers
+kind: server
+match: [R620]
+netbox: dell-poweredge-r620
+rank: 28
+u: 1
+mount: rack19
+bays:
+  - {id: sff8, name: "8× 2.5″", sets: [{side: front, size: "2.5", count: 8, rows: 2}]}
+  - {id: sff10, name: "10× 2.5″", sets: [{side: front, size: "2.5", count: 10, rows: 2}]}
+slots:
+  - {id: ndc, name: Network daughter card, type: ndc, part: dell-ndc-4x1g}
+  - {id: pcie1, name: PCIe slot 1, type: pcie}
+  - {id: pcie2, name: PCIe slot 2, type: pcie}
+  - {id: pcie3, name: PCIe slot 3, type: pcie}
+  - {id: psu1, name: Power supply 1, type: psu, part: psu-c14}
+  - {id: psu2, name: Power supply 2, type: psu, part: psu-c14}
+front:
+  checked: false
+  groups: [{type: usb-a, speed: 480M, count: 2}, {type: vga}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {slot: pcie2}
+    - {slot: pcie3}
+    - {type: rj45, speed: 1G, role: mgmt, label: iDRAC, break: true}
+    - {type: db9}
+    - {type: vga}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {slot: ndc}
+    - {slot: psu1, gap: 6}
+    - {slot: psu2}
+source: https://dl.dell.com/topicspdf/poweredge-r620_owners-manual_en-us.pdf
+seen: manual

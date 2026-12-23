@@ -1,0 +1,22 @@
+brand: Apple
+model: Mac mini (M2)
+category: computers
+kind: computer
+match: [Mac mini M2]
+rank: 8
+u: 0
+mm: [197, 197, 36]
+mount: desk
+watts: 150
+rear:
+  checked: false
+  groups:
+    - {type: c8}
+    - {type: rj45, speed: 1G}
+    - {type: usb-c, speed: 40G}
+    - {type: usb-c, speed: 40G}
+    - {type: hdmi}
+    - {type: usb-a, speed: 5G, count: 2}
+    - {type: audio}
+source: https://support.apple.com/en-us/111837
+seen: page

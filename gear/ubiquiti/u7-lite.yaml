@@ -1,0 +1,15 @@
+brand: Ubiquiti
+model: U7-Lite
+category: wifi
+kind: other
+netbox: ubiquiti-u7-lite
+rank: 31
+u: 0
+mm: [171.5, 171.5, 33]
+mount: wall
+watts: 13
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 2.5G, poe: poe-in}]
+source: https://techspecs.ui.com/unifi/wifi/u7-lite
+seen: page

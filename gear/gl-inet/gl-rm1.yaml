@@ -1,0 +1,17 @@
+brand: GL.iNet
+model: GL-RM1
+name: Comet
+category: console
+kind: kvm
+rank: 84
+u: 0
+mm: [80, 60, 17.5]
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 480M}, {type: hdmi, role: in, label: HD IN}, {type: usb-c, speed: 480M}]
+side:
+  checked: true
+  groups: [{type: usb-c, role: power}, {type: rj45, speed: 1G}]
+source: https://www.servethehome.com/gl-inet-comet-gl-rm1-remote-kvm-device-mini-review/
+seen: photo

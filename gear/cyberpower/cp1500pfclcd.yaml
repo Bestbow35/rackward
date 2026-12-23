@@ -1,0 +1,26 @@
+brand: CyberPower
+model: CP1500PFCLCD
+category: power
+kind: ups
+rank: 68
+u: 0
+mm: [100, 355, 280]
+mount: desk
+watts: 1000
+va: 1500
+slots:
+  - {id: card, name: Management card slot, type: rmcard}
+front:
+  checked: true
+  groups: [{type: usb-a, role: power-out}, {type: usb-c, role: power-out}]
+rear:
+  checked: true
+  groups:
+    - {slot: card}
+    - {type: rj45, role: pass, count: 2, labels: [In, Out], break: true}
+    - {type: usb-b}
+    - {type: console-db9, label: Serial, below: true}
+    - {type: nema-5-15r, count: 12, rows: 6, break: true}
+    - {type: cord, break: true}
+source: https://inquirecontent2.ingrammicro.com/User-Manual/1017492668.pdf
+seen: manual

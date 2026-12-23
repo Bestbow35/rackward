@@ -1,0 +1,21 @@
+brand: MikroTik
+model: CRS328-24P-4S+RM
+category: network
+kind: switch
+netbox: mikrotik-crs328-24p-4s-plus-rm
+rank: 79
+u: 1
+mm: [443, 300, 44]
+mount: rack19
+watts: 44
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, poe: poe+, count: 24, rows: 2, cluster: 4}
+    - {type: sfp+, speed: 10G, count: 4, rows: 2, start: 1}
+    - {type: console-rj45}
+rear:
+  checked: false
+  groups: [{type: c14}]
+source: https://mikrotik.com/product/crs328_24p_4s_rm
+seen: photo

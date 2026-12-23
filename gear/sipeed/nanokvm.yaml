@@ -1,0 +1,16 @@
+brand: Sipeed
+model: NanoKVM
+category: console
+kind: kvm
+rank: 23
+u: 0
+mm: [40, 36, 36]
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-c, label: AUX}, {type: hdmi, role: in, below: true}, {type: usb-c, speed: 480M, label: HID, below: true}]
+rear:
+  checked: false
+  groups: [{type: usb-c}, {type: rj45, speed: 100M}]
+source: https://wiki.sipeed.com/hardware/en/kvm/NanoKVM/introduction.html
+seen: photo

@@ -1,0 +1,21 @@
+brand: MikroTik
+model: RB5009UG+S+IN
+category: network
+kind: router
+match: [RB5009]
+netbox: mikrotik-rb5009ug-plus-s-plus-in
+rank: 51
+u: 0
+mm: [220, 125, 22]
+mount: desk
+watts: 25
+front:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: sfp+, speed: 10G, label: SFP+}
+    - {type: usb-a, speed: 5G}
+    - {type: rj45, speed: 2.5G}
+    - {type: rj45, speed: 1G, count: 7, start: 2}
+source: https://mikrotik.com/product/rb5009ug_s_in
+seen: photo

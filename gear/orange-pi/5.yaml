@@ -1,0 +1,25 @@
+brand: Orange Pi
+model: 5
+category: boards
+kind: computer
+match: [Orange Pi 5]
+rank: 53
+u: 0
+mm: [100, 62, 20]
+mount: board
+front:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 480M}
+    - {type: rj45, speed: 1G}
+    - {type: usb-a, speed: 5G}
+    - {type: usb-a, speed: 480M, below: true}
+side:
+  checked: true
+  groups:
+    - {type: usb-c, role: power}
+    - {type: audio}
+    - {type: hdmi}
+    - {type: usb-c, speed: 5G}
+source: http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5.html
+seen: photo

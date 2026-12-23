@@ -1,0 +1,23 @@
+brand: Turing
+model: Pi 2
+category: boards
+kind: computer
+match: [Turing Pi 2]
+rank: 20
+u: 0
+mm: [170, 170, 40]
+mount: board
+slots:
+  - {id: node1, name: Node 1, type: node}
+  - {id: node2, name: Node 2, type: node}
+  - {id: node3, name: Node 3, type: node}
+  - {id: node4, name: Node 4, type: node}
+rear:
+  checked: false
+  groups:
+    - {type: usb-micro}
+    - {type: hdmi}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2}
+    - {type: rj45, speed: 1G, count: 2}
+source: https://docs.turingpi.com/docs/turing-pi2-specs-and-io-ports
+seen: page

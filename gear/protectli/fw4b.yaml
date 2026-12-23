@@ -1,0 +1,22 @@
+brand: Protectli
+model: Vault FW4B
+category: network
+kind: router
+match: [FW4B]
+rank: 38
+u: 0
+mm: [115, 107.5, 39]
+mount: desk
+watts: 20
+front:
+  checked: true
+  groups:
+    - {type: audio}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2}
+    - {type: console-rj45, label: COM}
+    - {type: hdmi, count: 2}
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, count: 4, order: descending, labels: [WAN, LAN, OPT1, OPT2]}, {type: dc}]
+source: https://eu.protectli.com/wp-content/uploads/2025/02/FW4B-Datasheet-20250128.pdf
+seen: datasheet

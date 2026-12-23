@@ -1,0 +1,23 @@
+brand: Synology
+model: DS923+
+category: storage
+kind: storage
+u: 0
+mm: [199, 223, 166]
+mount: desk
+bays: [{id: std, name: "4× 3.5″", sets: [{side: front, size: "3.5", count: 4}, {side: inside, size: m.2, count: 2}]}]
+slots:
+  - {id: net, name: Network upgrade slot, type: synology-net}
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 2}
+    - {type: esata, break: true}
+    - {slot: net}
+    - {type: dc, break: true}
+    - {type: usb-a, speed: 5G}
+source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/23-year/DS923+/enu/Synology_DS923+_Data_Sheet_enu.pdf
+seen: datasheet

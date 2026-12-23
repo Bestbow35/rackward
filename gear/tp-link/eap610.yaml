@@ -1,0 +1,16 @@
+brand: TP-Link
+model: EAP610
+name: Omada EAP610
+category: wifi
+kind: other
+netbox: tp-link-eap610
+rank: 62
+u: 0
+mm: [160, 160, 33.6]
+mount: wall
+watts: 11
+rear:
+  checked: false
+  groups: [{type: rj45, speed: 1G, poe: poe-in}, {type: dc}]
+source: https://www.tp-link.com/us/business-networking/omada-wifi-ceiling-mount/eap610/
+seen: page

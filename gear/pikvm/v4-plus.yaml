@@ -1,0 +1,28 @@
+brand: PiKVM
+model: V4 Plus
+category: console
+kind: kvm
+match: [PiKVM V4 Plus]
+rank: 5
+u: 0
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: dc, label: 12V}
+    - {type: usb-a, speed: 5G}
+    - {type: console-rj45}
+    - {type: usb-c, role: power, label: 5V, break: true}
+    - {type: card}
+    - {type: console-usb, label: IOIOI}
+    - {type: rj45, speed: 1G}
+rear:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 5G}
+    - {type: hdmi, count: 2, labels: [OUT 1, OUT 2]}
+    - {type: rj45, role: serial, label: ATX, break: true}
+    - {type: usb-c, speed: 480M, label: OTG}
+    - {type: hdmi, role: in, label: IN}
+source: https://docs.pikvm.org/v4/
+seen: manual

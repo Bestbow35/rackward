@@ -1,0 +1,29 @@
+brand: PiKVM
+model: V3
+category: console
+kind: kvm
+match: [PiKVM V3]
+rank: 5
+u: 0
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: usb-c, role: power, label: PWR}
+    - {type: console-usb, label: CON}
+    - {type: console-rj45}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2, break: true}
+    - {type: usb-a, speed: 5G, count: 2, rows: 2}
+    - {type: rj45, speed: 1G}
+rear:
+  checked: true
+  groups:
+    - {type: rj45, role: serial, label: ATX}
+    - {type: usb-c, speed: 480M, label: USB}
+    - {type: hdmi, role: in, label: VIDEO IN}
+    - {type: card, break: true}
+side:
+  checked: true
+  groups: [{type: mini-hdmi}]
+source: https://docs.pikvm.org/v3/
+seen: manual

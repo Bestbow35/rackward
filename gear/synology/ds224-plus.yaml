@@ -1,0 +1,17 @@
+brand: Synology
+model: DS224+
+category: storage
+kind: storage
+rank: 80
+u: 0
+mm: [108, 232.2, 165]
+mount: desk
+bays: [{id: std, name: "2× 3.5″", sets: [{side: front, size: "3.5", count: 2}]}]
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 1G, count: 2}, {type: usb-a, speed: 5G, break: true}, {type: dc, break: true}]
+source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/24-year/DS224+/enu/DS224+_Data_Sheet_enu.pdf
+seen: datasheet

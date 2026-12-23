@@ -1,0 +1,21 @@
+brand: Beelink
+model: EQ12
+category: computers
+kind: computer
+rank: 45
+u: 0
+mm: [124, 112.5, 38.4]
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-a, count: 2}, {type: audio}]
+rear:
+  checked: true
+  groups:
+    - {type: usb-c, speed: 10G}
+    - {type: usb-a, below: true}
+    - {type: rj45, speed: 2.5G, count: 2}
+    - {type: hdmi, count: 2}
+    - {type: dc}
+source: https://www.cnx-software.com/2023/04/07/beelink-eq12-mini-pc-processor-n100-alder-lake-n-cpu-16gb-ram/
+seen: photo

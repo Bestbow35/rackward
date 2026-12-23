@@ -1,0 +1,23 @@
+brand: CyberPower
+model: OR1500LCDRM1U
+category: power
+kind: ups
+rank: 88
+u: 1
+mm: [433, 396, 44]
+mount: rack19
+watts: 900
+va: 1500
+slots:
+  - {id: card, name: Management card slot, type: rmcard}
+rear:
+  checked: false
+  groups:
+    - {type: cord}
+    - {slot: card}
+    - {type: rj45, role: pass, count: 2, labels: [In, Out]}
+    - {type: db9, label: Relay}
+    - {type: usb-b}
+    - {type: nema-5-15r, count: 6}
+source: https://content.etilize.com/Manufacturer-Brochure/1012135961.pdf
+seen: datasheet

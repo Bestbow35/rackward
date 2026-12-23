@@ -1,0 +1,20 @@
+brand: Beelink
+model: ME mini
+category: storage
+kind: storage
+u: 0
+mm: [99, 99, 99]
+mount: desk
+bays: [{id: std, name: "6× M.2", sets: [{side: inside, size: m.2, count: 6}]}]
+front:
+  checked: true
+  groups: [{type: usb-c, speed: 10G}, {type: usb-a, speed: 10G}]
+rear:
+  checked: true
+  groups:
+    - {type: c8}
+    - {type: usb-a, speed: 480M}
+    - {type: rj45, speed: 2.5G, count: 2}
+    - {type: hdmi}
+source: https://www.cnx-software.com/2025/05/10/beelink-me-mini-compact-6-slot-ssd-nas-and-mini-pc-powered-by-an-intel-n150-twin-lake-soc/
+seen: photo

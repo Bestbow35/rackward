@@ -15,7 +15,7 @@ import {
 } from "./api";
 import { FaceplateView, portState } from "./Faceplate";
 import { gearUnits, useGear, withParts, type Gear, type Parts } from "./gear";
-import { GearFace } from "./GearFace";
+import { GearFace, sideRows } from "./GearFace";
 import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
 import { BmcCard } from "./BmcCard";
@@ -444,7 +444,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                       Back{!back.checked && <span className="muted small"> · places not checked</span>}
                     </h4>
                     <span className="hw t-switch s-generic">
-                      <GearFace gear={exact} side={back} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(640, window.innerWidth - 80)} h={Math.max(1, gearUnits(exact)) * 34} />
+                      <GearFace gear={exact} side={back} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(640, window.innerWidth - 80)} h={Math.max(1, gearUnits(exact), sideRows(back)) * 34} />
                     </span>
                   </div>
                 )}

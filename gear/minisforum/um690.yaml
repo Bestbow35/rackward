@@ -1,0 +1,20 @@
+brand: Minisforum
+model: UM690
+category: computers
+kind: computer
+u: 0
+mm: [128, 127, 51]
+mount: desk
+front:
+  checked: true
+  groups: [{type: audio}, {type: usb-c, speed: 40G, label: USB4}, {type: usb-c, speed: 10G}]
+rear:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: rj45, speed: 2.5G}
+    - {type: usb-a, count: 2, rows: 2}
+    - {type: hdmi, count: 2}
+    - {type: usb-a, count: 2, rows: 2}
+source: https://www.servethehome.com/minisforum-um690-review-an-amd-ryzen-9-6900hx-mini-pc/
+seen: photo

@@ -1,0 +1,27 @@
+brand: Minisforum
+model: MS-A2
+category: computers
+kind: computer
+rank: 40
+u: 0
+mm: [196, 189, 48]
+mount: desk
+slots:
+  - {id: pcie1, name: PCIe slot, type: pcie}
+front:
+  checked: true
+  groups: [{type: audio}, {type: usb-a, speed: 5G, count: 2}, {type: usb-a, speed: 480M}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {type: sfp+, speed: 10G, count: 2, break: true}
+    - {type: rj45, speed: 2.5G, count: 2}
+    - {type: usb-c, speed: 10G}
+    - {type: usb-c, speed: 10G}
+    - {type: hdmi}
+    - {type: usb-a, speed: 10G}
+    - {type: usb-a, speed: 5G}
+    - {type: dc}
+source: https://www.servethehome.com/minisforum-ms-a2-review-an-almost-perfect-amd-ryzen-intel-10gbe-homelab-system/
+seen: photo

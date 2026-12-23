@@ -5,7 +5,9 @@ kind: switch
 netbox: mikrotik-crs310-8g-plus-2s-plus-in
 rank: 63
 u: 1
+mm: [200, 206.1, 44]
 mount: rack19
+watts: 34
 front:
   checked: true
   groups:

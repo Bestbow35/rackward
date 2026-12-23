@@ -1,0 +1,23 @@
+brand: Ubiquiti
+model: USW-Pro-24-PoE
+name: Switch Pro 24 PoE
+category: network
+kind: switch
+netbox: ubiquiti-unifi-switch-24-pro-poe-gen2
+rank: 48
+u: 1
+mm: [442, 285, 44]
+mount: rack19
+watts: 50
+poe: 400
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, poe: poe+, count: 16, rows: 2, cluster: 6}
+    - {type: rj45, speed: 1G, poe: poe++, count: 8, rows: 2, start: 17}
+    - {type: sfp+, speed: 10G, count: 2, rows: 2, start: 25}
+rear:
+  checked: true
+  groups: [{type: dc, label: RPS}, {type: c14, gap: 12}]
+source: https://techspecs.ui.com/unifi/switching/usw-pro-24-poe
+seen: page

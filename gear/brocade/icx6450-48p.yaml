@@ -1,0 +1,19 @@
+brand: Brocade
+model: ICX6450-48P
+category: network
+kind: switch
+netbox: brocade-icx6450-48p
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, role: mgmt, label: Mgmt}
+    - {type: console-rj45, below: true}
+    - {type: sfp+, speed: 10G, count: 4, rows: 2, start: 1}
+    - {type: rj45, speed: 1G, poe: poe+, count: 48, rows: 2, cluster: 6, start: 1}
+rear:
+  checked: false
+  groups: [{type: c14}, {type: dc}]
+source: https://manualmachine.com/brocade/icx6450/1478023-installation-guide
+seen: photo

@@ -1,0 +1,16 @@
+brand: TP-Link
+model: EAP670
+name: Omada EAP670
+category: wifi
+kind: other
+netbox: tp-link-eap670
+rank: 62
+u: 0
+mm: [220, 220, 32.5]
+mount: wall
+watts: 22.3
+rear:
+  checked: true
+  groups: [{type: rj45, speed: 2.5G, poe: poe-in}, {type: dc}]
+source: https://www.tp-link.com/us/business-networking/omada-wifi-ceiling-mount/eap670/
+seen: page

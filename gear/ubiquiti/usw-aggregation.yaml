@@ -1,0 +1,20 @@
+brand: Ubiquiti
+model: USW-Aggregation
+name: Switch Aggregation
+category: network
+kind: switch
+netbox: ubiquiti-unifi-switch-aggregation
+rank: 65
+u: 1
+mm: [442, 120, 43.7]
+mount: rack19
+watts: 36
+front:
+  checked: true
+  groups:
+    - {type: sfp+, speed: 10G, count: 8, rows: 2}
+rear:
+  checked: true
+  groups: [{type: c14}]
+source: https://techspecs.ui.com/unifi/switching/usw-aggregation
+seen: page

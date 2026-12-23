@@ -1,0 +1,19 @@
+brand: IceWhale
+model: ZimaBlade
+category: boards
+kind: computer
+rank: 11
+u: 0
+mm: [107, 80, 23]
+mount: board
+slots:
+  - {id: pcie1, name: PCIe slot, type: pcie}
+front:
+  checked: false
+  groups:
+    - {type: usb-c, role: power}
+    - {type: mini-dp}
+    - {type: usb-a, speed: 5G}
+    - {type: rj45, speed: 1G}
+source: https://www.zimaspace.com/products/blade-personal-nas
+seen: page

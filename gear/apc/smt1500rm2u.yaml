@@ -1,0 +1,22 @@
+brand: APC
+model: SMT1500RM2U
+name: Smart-UPS 1500 2U
+category: power
+kind: ups
+rank: 89
+u: 2
+mount: rack19
+watts: 1000
+va: 1440
+slots:
+  - {id: card, name: SmartSlot, type: smartslot}
+rear:
+  checked: false
+  groups:
+    - {slot: card}
+    - {type: usb-b}
+    - {type: console-rj45}
+    - {type: cord}
+    - {type: nema-5-15r, count: 6, rows: 2}
+source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/APC/SMT1500RM2U.yaml
+seen: page

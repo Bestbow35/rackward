@@ -1,0 +1,32 @@
+brand: Lenovo
+model: ThinkCentre M720q
+category: computers
+kind: computer
+match: [ThinkCentre M720q Tiny]
+netbox: lenovo-thinkcentre-m720q-tiny
+rank: 9
+u: 0
+mm: [179, 183, 34.5]
+mount: desk
+slots:
+  - {id: opt1, name: Optional port 1, type: opt}
+  - {id: opt2, name: Optional port 2, type: opt}
+  - {id: pcie1, name: PCIe slot, type: pcie}
+front:
+  checked: true
+  groups: [{type: audio, count: 2, labels: [Mic, Audio]}, {type: usb-c, speed: 5G}, {type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {slot: opt1, gap: 3}
+    - {slot: opt2}
+    - {type: dc, break: true}
+    - {type: dp}
+    - {type: usb-a, speed: 5G}
+    - {type: hdmi}
+    - {type: usb-a, speed: 5G}
+    - {type: usb-a, speed: 10G, count: 2}
+    - {type: rj45, speed: 1G}
+source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M920_Tiny/ThinkCentre_M920_Tiny_Spec.PDF
+seen: datasheet

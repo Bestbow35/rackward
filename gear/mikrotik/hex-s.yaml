@@ -1,0 +1,24 @@
+brand: MikroTik
+model: hEX S
+category: network
+kind: router
+match: [RB760iGS]
+netbox: mikrotik-hex-s
+rank: 54
+u: 0
+mm: [113, 89, 28]
+mount: desk
+watts: 6
+front:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: sfp, speed: 1G, label: SFP}
+    - {type: rj45, speed: 1G, poe: poe-in, start: 1}
+    - {type: rj45, speed: 1G, count: 3, start: 2}
+    - {type: rj45, speed: 1G, poe: poe, start: 5}
+side:
+  checked: true
+  groups: [{type: usb-a}, {type: card}]
+source: https://mikrotik.com/product/hex_s
+seen: photo

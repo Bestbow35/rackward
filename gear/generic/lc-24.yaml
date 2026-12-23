@@ -1,0 +1,11 @@
+brand: Generic
+model: 24-port LC fiber panel
+category: cabling
+kind: patch
+rank: 87
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups: [{type: lc, role: patch, count: 24}]
+seen: definition

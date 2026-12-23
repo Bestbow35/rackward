@@ -1,0 +1,15 @@
+brand: FriendlyElec
+model: NanoPi R4S
+category: boards
+kind: router
+u: 0
+mm: [66, 66, 27]
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-c, role: power}, {type: rj45, speed: 1G, count: 2, labels: [WAN, LAN]}]
+rear:
+  checked: true
+  groups: [{type: usb-a, speed: 5G, count: 2}, {type: card}]
+source: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R4S
+seen: photo

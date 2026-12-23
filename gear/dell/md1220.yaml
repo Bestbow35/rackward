@@ -1,0 +1,24 @@
+brand: Dell
+model: PowerVault MD1220
+category: storage
+kind: storage
+match: [MD1220]
+rank: 99
+u: 2
+mm: [482, 539, 87]
+mount: rack19
+bays: [{id: std, name: "24× 2.5″", sets: [{side: front, size: "2.5", count: 24}]}]
+slots:
+  - {id: psu1, name: Power supply 1, type: psu, part: psu-c14}
+  - {id: emm1, name: Controller 1 (EMM), type: emm, part: dell-md12-emm}
+  - {id: emm2, name: Controller 2 (EMM), type: emm, part: dell-md12-emm}
+  - {id: psu2, name: Power supply 2, type: psu, part: psu-c14}
+rear:
+  checked: true
+  groups:
+    - {slot: psu1}
+    - {slot: emm1}
+    - {slot: emm2, below: true}
+    - {slot: psu2}
+source: https://dl.dell.com/manuals/common/powervault-md12xx-om-en-us.pdf
+seen: photo

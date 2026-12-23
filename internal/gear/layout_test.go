@@ -84,6 +84,29 @@ func TestLivePortsLandInTheirSockets(t *testing.T) {
 	}
 }
 
+// TestBlocksOfPorts: the small gaps are after as many columns on the faceplate
+// as in a rack.
+func TestBlocksOfPorts(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := faceplate.New(faceplate.Options{Gear: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int{"mikrotik-crs326-24g-2s-rm": 4, "ubiquiti-usw-pro-max-16-poe": 8} {
+		r.Overrides = override{&faceplate.Override{Model: id}}
+		got := 0
+		for _, b := range r.Resolve(context.Background(), faceplate.Device{ID: "d1"}, nil, false).Groups {
+			got = max(got, b.ClusterCols)
+		}
+		if got != want {
+			t.Errorf("%s: a gap after every %d columns, want %d", id, got, want)
+		}
+	}
+}
+
 // TestChosenModelGoesFirst: another model than the reported one, chosen by the
 // user, isn't drawn with the reported one's hint file; the same one still is.
 func TestChosenModelGoesFirst(t *testing.T) {

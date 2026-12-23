@@ -1,0 +1,21 @@
+brand: Ubiquiti
+model: USW-Flex-2.5G-8-PoE
+name: Switch Flex 2.5G 8 PoE
+category: network
+kind: switch
+netbox: ubiquiti-usw-flex-2-5g-8-poe
+rank: 37
+u: 0
+mm: [212.9, 99.4, 33.5]
+mount: desk
+watts: 17
+poe: 196
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 2.5G, poe: poe++, count: 8}
+    - {type: rj45, speed: 10G, poe: poe-in, start: 9, shared: true}
+    - {type: sfp+, speed: 10G, start: 9, shared: true}
+    - {type: dc}
+source: https://techspecs.ui.com/unifi/switching/usw-flex-2-5g-8-poe
+seen: page
