@@ -6,67 +6,74 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.17.0 — 2026-12-23
 
 - **Choose what Rackward tells you about.** *Alerts → Choose notifications* lists everything it can notice, by category, each with a switch that
   saves by itself. Start from *Serious only*, *Recommended*, *Everything* or *Nothing*, search, undo, and pick where each one goes. Every switch
   says how often that happened in the last 30 days. Ready-made rules you didn't edit become switches by themselves; your own rules stay.
 - **New notifications**: a port that keeps going up and down, a source Rackward can't read any more, an available update, and a new high or
-  critical security hole in something you run.
-- **You hear about an internet outage afterwards.** When a message couldn't be sent during a problem, the message that it's solved now still comes.
-- **The bottom of the sidebar has a new order**: Collapse, Rearrange tabs, Account, Settings, and Log out last.
-- **The map opens with your devices in view** on tablets and in small windows, and its toolbar fits when something is down.
-- **The map's counts tell more**: devices of unknown status have their own count, a bond says "1 of 2 down", and what can't be read
-  is named. New alerts and failed checks show at once, without waiting for a scan.
-- **The map no longer shows a silent device as up.** When a source fails twice in a row, its devices turn amber and say since when there is no data.
-- **Cables you added by hand go down** when a port they are plugged into has no link.
-- **See what is plugged in where at a glance.** Every device on the map shows the port it is plugged into, also when it all fits on the screen.
+  critical security hole in something you run. If a message couldn't be sent during an internet outage, you now hear about it afterwards.
 - **Routers and switches look like themselves on the map.** You see the real front with its ports, and every cable is plugged into
   the port it really uses. Your devices stay where you put them; *Tidy up* makes room for the wider fronts. *View → Real fronts* turns it off.
-- **Port names on the map stay clear of the cables.** Each name sits on its own cable, never on another one, and cables that run side by side
-  have more room between them. A small client's port shows once, on its card.
-- **A device's panel on the map shows its real front**, with the rows, gaps and color of the device page, and says when a layout is a guess. A port with
-  an unmanaged switch behind it names the devices there.
-- **Show on the map**: a device's page and the steps of a cable alert open the map at that device.
+- **Your real hardware in the rack.** Pick the exact model and Rackward draws its front and back, with each port, power socket and console where it is.
+  Add the network cards and power supplies it has, and plug cables into them. What you already mounted keeps its look until you choose the exact model.
+- **About 160 exact models** of common homelab gear: UniFi, MikroTik, TP-Link, Netgear and Cisco, Dell and HPE servers, mini PCs, NAS, Raspberry Pi and
+  other small boards, UPSes and PDUs. The release notes list them all. Where a layout wasn't checked against a photo or manual, the page says so.
+- **Describe your own gear.** Is your device not in the library? Say which ports it has on the front and back, watch the drawing as you go, and use it
+  in racks and on the map.
+- **The map says what it doesn't know.** When a source fails twice in a row, its devices turn amber and say since when there is no data, instead of
+  showing as up. Devices of unknown status have their own count, and a bond says "1 of 2 down".
+- **See what is plugged in where at a glance.** Every device on the map shows the port it is plugged into. Each port name sits on its own cable, never on
+  another one.
 - **Large networks fit on the map.** More than 8 clients on one switch fold into one card that opens a list with each client's port; a device with a problem
-  always stays visible. *Tidy up* uses several rows when one would be too wide. *View → Fold clients* turns folding off.
-- **Dragging keeps up** on a map with hundreds of devices.
-- The map asks before removing a device or a cable in Rackward's own window, and its legend shows unmanaged switches.
+  always stays visible. Dragging keeps up with hundreds of devices. *View → Fold clients* turns folding off.
 - **The Media page keeps up.** While you have it open, Rackward reads your media apps every 15 seconds instead of once a minute. If reading stops,
   the page says since when.
 - **FileFlows' numbers match FileFlows.** Rackward could show a file as processing long after it was done, on the Media page and on Home. It now
   takes the counts from FileFlows' own page, also without a token.
-- **Exact fronts for common homelab gear.** A device whose model is in the new gear library shows its ports where they really are, those on
-  the back included. Where a layout wasn't checked against a photo or manual, the page says so.
-- Choosing a model that doesn't exist no longer breaks a device's page request.
-- **The model you choose is the one you see.** When you pick another model than the device reports, its own front is drawn.
-- **Your real hardware in the rack.** Pick the exact model and Rackward draws its front and back, with each port, power socket and console where it is.
-  Add the network cards and power supplies it has, and plug cables into them. What you already mounted keeps its look until you choose the exact model.
-- **Add a device by its model.** On the map, choose the exact model of a switch, server or NAS that nothing can read, and its ports are there, in their places.
-  A device's page now also shows its back and the cards in it.
 - **No more cables to ports that don't exist.** UniFi can report a device on a port its switch doesn't have, such as port 8 of a 5-port Flex Mini.
   Rackward now ignores that, and cables it drew that way go without an alert.
-- **Both cables of a bond stay up on the map** when a router also reports the server they go to. One of them could show as down.
-- **Describe your own gear.** Is your device not in the library? Say which ports it has on the front and back, watch the drawing as you go, and use it in racks and on the map.
-- New exact models: UniFi Dream Machine SE and Pro Max, Cloud Gateway Ultra and Fiber, UNVR, TP-Link ER605 and GL.iNet Flint 2 (GL-MT6000).
-- New exact models: UniFi switches (Lite 8 and 16 PoE, Pro 24 PoE, Pro Max 16 and 24 PoE, Flex 2.5G 8 PoE, Aggregation) and access points (U6 Lite, Plus,
-  LR and Pro, U7 Lite, AC Lite, LR and Pro).
-- New exact models: MikroTik CRS305, CRS309, CRS328-24P, hEX S and RB5009; Netgear GS308 and GS308E; Cisco Catalyst 2960X-24PS-L and 2960X-48TS-L; Brocade ICX 6450;
-  TP-Link EAP610, EAP650 and EAP670.
-- New exact models: Dell PowerEdge R620, R630, R640, R710, R720, R720xd, R740 and R740xd; HPE DL380p Gen8, DL380 Gen9, MicroServer Gen8 and Gen10 Plus.
-- New exact models: Lenovo Tiny (M700, M710q, M720q, M900, M910q, M920q, M70q, M75q Gen 2, M90q, P330), HP EliteDesk 800 G2 to G5 and ProDesk 400 and 600 G4
-  minis, Dell OptiPlex 3050 to 7070 Micro (not the 7050), Dell Wyse 5070, HP t620 and t630.
-- New exact models: Mac mini M1, M2 and M4; Minisforum MS-A2, UM690 and UM790 Pro; Beelink SER5, SER8, EQ12, EQ14 and ME mini; Protectli FW4B and VP2420;
-  PC Engines APU2; ZimaBoard 832 and ZimaBlade; Home Assistant Green; the common four-port 2.5G firewall box.
-- New exact models: Raspberry Pi 3B, 3B+ and Zero 2 W; Orange Pi 5 and 5 Plus; NanoPi R4S, R5S and R6S; ODROID-H3 and H4+; Jetson Orin Nano; Turing Pi 2;
-  PiKVM V3 and V4 Plus; JetKVM; NanoKVM; GL.iNet Comet (GL-RM1).
-- New exact models: UGREEN DXP2800 and DXP4800 Plus; Aoostar WTR Pro; Synology DS220+, DS224+, DS920+ and DS923+; Dell MD1220, NetApp DS4243 and DS4246
-  and EMC KTN-STL3 disk shelves; CyberPower CP1500PFCLCD and CP1500PFCRM2U.
-- New exact models: CyberPower OR500LCDRM1U, OR1500LCDRM1U and CPS1215RMS; APC SMT1500, SMT1500RM2U, BX1500M, BR1500G, AP7900B and AP7921B; 24-port patch
-  and fiber panels, the DeskPi 10-inch patch panel, a 10-inch shelf and the UCTRONICS Pi rack.
-- **The drawing of a device's back is large enough to read** when it has several rows of sockets, and a port printed "0" keeps that name.
+
+### Also new
+
+- **Add a device by its model.** On the map, choose the exact model of a switch, server or NAS that nothing can read, and its ports are there, in their places.
+- **Show on the map**: a device's page and the steps of a cable alert open the map at that device.
+- A device's page and its panel on the map show its real front, the page also its back and the cards in it. A port with an unmanaged switch behind it names
+  the devices there.
 - Labels, the port map, power and floor plans name a port of your exact model the way it's printed: "PCIe slot 1: Port 1", "Outlet 3".
-- Adding a device on the map works again without choosing a cable for it.
+- Cables you added by hand go down when a port they are plugged into has no link.
+- New alerts and failed checks show on the map at once, without waiting for a scan.
+- The map opens with your devices in view on tablets and in small windows, and *Tidy up* uses several rows when one would be too wide.
+- The map asks before removing a device or a cable in Rackward's own window, and its legend shows unmanaged switches.
+- The bottom of the sidebar has a new order: Collapse, Rearrange tabs, Account, Settings, and Log out last.
+
+### Fixed
+
+- One cable of a bond could show as down when a router also reported the server the bond goes to.
+- When you picked another model than the device reports, the reported one's front was still drawn.
+- Choosing a model that doesn't exist broke a device's page request.
+- Adding a device on the map didn't work without choosing a cable for it.
+
+### Exact models in this release
+
+- **Gateways and routers**: UniFi Dream Machine Pro, SE and Pro Max, Dream Router 7, Cloud Gateway Ultra, Max and Fiber, EdgeRouter X; MikroTik CCR2004-1G-12S+2XS,
+  hEX S and RB5009; TP-Link ER605; GL.iNet Flint 2 (GL-MT6000); Protectli FW4B and VP2420; PC Engines APU2; the common four-port 2.5G firewall box.
+- **Switches**: UniFi Flex Mini, Flex 2.5G 8 PoE, Lite 8 and 16 PoE, Pro 24 PoE, Pro Max 16 and 24 PoE, Aggregation; MikroTik CRS305, CRS309, CRS310-8G+2S+,
+  CRS326-24G-2S+ and CRS328-24P; TP-Link TL-SG108 and TL-SG108E; Netgear GS308 and GS308E; Cisco Catalyst 2960X-24TS-L, 24PS-L and 48TS-L, SG300-28;
+  Brocade ICX 6450.
+- **Access points**: UniFi U7 Pro and Lite, U6 Lite, Plus, LR and Pro, AC Lite, LR and Pro; TP-Link EAP610, EAP650 and EAP670.
+- **Servers**: Dell PowerEdge R620, R630, R640, R710, R720, R720xd, R730, R730xd, R740 and R740xd; HPE DL380 G7, DL380p Gen8, DL380 Gen9, MicroServer Gen8
+  and Gen10 Plus.
+- **Mini PCs**: Lenovo Tiny (M700, M710q, M720q, M900, M910q, M920q, M70q, M75q Gen 2, M90q, P330); HP EliteDesk 800 G2 to G5 and ProDesk 400 and 600 G4 minis,
+  t620 and t630; Dell OptiPlex 3050 to 7070 Micro (not the 7050) and Wyse 5070; Mac mini M1, M2 and M4; Minisforum MS-01, MS-A2, UM690 and UM790 Pro;
+  Beelink SER5, SER8, EQ12, EQ14 and ME mini.
+- **Small boards**: Raspberry Pi 3B, 3B+, 4B, 5 and Zero 2 W; Orange Pi 5 and 5 Plus; NanoPi R4S, R5S and R6S; ODROID-H3 and H4+; Jetson Orin Nano; Turing Pi 2;
+  ZimaBoard 832 and ZimaBlade; Home Assistant Green; PiKVM V3 and V4 Plus; JetKVM; NanoKVM; GL.iNet Comet (GL-RM1).
+- **Storage**: UniFi UNAS Pro and UNVR; Synology DS220+, DS224+, DS920+ and DS923+; UGREEN DXP2800 and DXP4800 Plus; Aoostar WTR Pro; Dell MD1200 and MD1220,
+  NetApp DS4243 and DS4246 and EMC KTN-STL3 disk shelves.
+- **Power**: UniFi UPS 2U and PDU Pro; CyberPower CP1500PFCLCD, CP1500PFCRM2U, OR500LCDRM1U, OR1500LCDRM1U and CPS1215RMS; APC SMT1500, SMT1500RM2U, BX1500M,
+  BR1500G, AP7900B and AP7921B; Tripp Lite RS-1215-RA.
+- **Rack parts**: 24-port patch, fiber and keystone panels, the DeskPi 10-inch patch panel, 1U and 10-inch shelves and the UCTRONICS Pi rack.
 
 ## v1.16.1 — 2026-12-22
 
