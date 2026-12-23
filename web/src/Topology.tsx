@@ -19,13 +19,15 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type Point, type ServiceDTO, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
+import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type Point, type ServiceDTO, type End, type Ports, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
 import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
-import { compactKinds, DeviceNodeView, KindIcon, kindLabel, statusOf, type DeviceNode } from "./DeviceNodeView";
+import { canFront, compactKinds, DeviceNodeView, frontText, KindIcon, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
 import { speedBands, speedColor, UNKNOWN_SPEED } from "./cables";
 import { LinkEdgeView, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
 import { buildEdges, foldEdge, midText, wifiEdges, type LinkEdge, type MapEdge } from "./edges";
 import { routeCables, type Route } from "./cableRoutes";
+import { frontOf, frontRooms, plugInto, HEAD_H, type Front } from "./front";
+import { CoveredPorts, FrontDefs } from "./FrontView";
 import { folded, foldClients, type Fold } from "./fold";
 import { controllerKind } from "./bmc";
 import {
@@ -39,6 +41,7 @@ import {
   nearestFree,
   NODE_H,
   NODE_W,
+  PILL_W,
   placeNew,
   placeOnAir,
   sideCorner,
@@ -225,8 +228,48 @@ function fitOptions(duration: number) {
   return { padding: { top: `${Math.round(over + 34 * k)}px` as const, bottom: px(64), left: px(40), right: px(40) }, duration };
 }
 
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 2.5;
+/** Shows the whole map. Not React Flow's own fit, which doesn't know that a front is wider than its place. */
+function fitMap(inst: ReactFlowInstance<DeviceNode, MapEdge>, duration: number): Promise<unknown> {
+  const pane = document.querySelector<HTMLElement>(".react-flow");
+  const at = inst.getNodes().filter((n) => !n.hidden).map((n) => {
+    const m = inst.getInternalNode(n.id)?.measured;
+    const x = n.position.x + (n.data.frontX ?? 0);
+    return { l: x, t: n.position.y, r: x + (n.data.front?.w ?? m?.width ?? NODE_W), b: n.position.y + (m?.height ?? NODE_H) };
+  });
+  if (!pane || at.length === 0) return Promise.resolve();
+  const p = fitOptions(0).padding;
+  const [top, right, bottom, left] = [p.top, p.right, p.bottom, p.left].map((x) => parseFloat(x)) as [number, number, number, number];
+  const [l, t, r, b] = [Math.min(...at.map((n) => n.l)), Math.min(...at.map((n) => n.t)), Math.max(...at.map((n) => n.r)), Math.max(...at.map((n) => n.b))];
+  const [w, h] = [Math.max(80, pane.clientWidth - left - right), Math.max(80, pane.clientHeight - top - bottom)];
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(w / (r - l), h / (b - t))));
+  return inst.setViewport({ x: left + (w - (r - l) * zoom) / 2 - l * zoom, y: top + (h - (b - t) * zoom) / 2 - t * zoom, zoom }, { duration });
+}
+
 /** Below this zoom the cards say only what can be read there: a large name, the state and one fact (decision 0112). */
 const FAR = 0.72;
+const TINY = 0.55; // and below this one the numbers on a front aren't drawn
+const frontKinds = new Set(["router", "switch", "unmanaged"]);
+
+/** The ports of what can be drawn as its hardware. One that looks as before stays the same object, and one that can't be
+ * read stays as it was. */
+async function readFaces(t: Topo, was: Map<string, Ports>): Promise<Map<string, Ports>> {
+  const ids = t.nodes.filter((n) => frontKinds.has(n.kind) && canFront(n)).map((n) => n.id);
+  const read = await Promise.all(ids.map((id) => api.ports(id).catch(() => undefined)));
+  return new Map(
+    ids.flatMap((id, i) => {
+      const old = was.get(id);
+      const p = read[i];
+      const use = !p || (old && JSON.stringify(old) === JSON.stringify(p)) ? old : p;
+      return use ? [[id, use] as const] : [];
+    }),
+  );
+}
+const FACES_WAIT = 1500; // the map doesn't wait longer for them
+
+/** Where the text on a card with a front ends, near or zoomed out: cables from above come down past it. */
+const textEnd = (d: DeviceNodeData) => Math.min(d.front!.w - 24, Math.max(72 + (d.device.name || d.device.mgmt_ip || "").length * 8.4, 34 + (d.device.name || "").length * 12, 52 + frontText(d).length * 5.9));
 
 /** A search result, and where it leads. */
 interface Hit {
@@ -256,13 +299,13 @@ const EMPTY: Inventory = { devices: [], services: [], health: [], incidents: [],
  * with the most cables instead. The fit button still shows everything. */
 const PHONE_ZOOM = 0.6;
 function openView(inst: ReactFlowInstance<DeviceNode, MapEdge>, links: ReturnType<typeof joins>) {
-  return inst.fitView(fitOptions(0)).then(() => {
+  return fitMap(inst, 0).then(() => {
     if (!matches(STACKED) || inst.getZoom() >= PHONE_ZOOM) return;
     const cables = new Map<string, number>();
     for (const l of links) for (const id of [l.a.device_id, l.b.device_id]) cables.set(id, (cables.get(id) ?? 0) + 1);
     const hub = [...cables].sort((a, b) => b[1] - a[1]).map(([id]) => inst.getNode(id)).find(Boolean);
     if (!hub) return;
-    const w = hub.measured?.width ?? 220;
+    const w = 2 * (hub.data.frontX ?? 0) + (hub.data.front?.w ?? hub.measured?.width ?? 220);
     const h = hub.measured?.height ?? 80;
     void inst.setCenter(hub.position.x + w / 2, hub.position.y + h / 2, { zoom: PHONE_ZOOM });
   });
@@ -347,6 +390,16 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const [notice, setNotice] = useState<{ text: string; undo: boolean } | null>(null);
   const noticeTimer = useRef(0);
   const mapBox = useRef<HTMLDivElement>(null);
+  const [showFronts, setShowFronts] = useState(() => pref("rackward.fronts", "on") !== "off");
+  const showFrontsRef = useRef(showFronts);
+  showFrontsRef.current = showFronts;
+  const [faces, setFaces] = useState<Map<string, Ports>>(new Map());
+  const facesRef = useRef(faces);
+  // Wider than a card on the map, so set out over two columns.
+  const wideFace = (id: string) => {
+    const of = showFrontsRef.current ? facesRef.current.get(id) : undefined;
+    return !!of && (frontOf(of)?.w ?? 0) > NODE_W + 20;
+  };
   const showDetailsRef = useRef(showDetails);
   showDetailsRef.current = showDetails;
   const [query, setQuery] = useState("");
@@ -376,6 +429,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   pickingRef.current = picking;
   const flowStore = useStoreApi();
   const far = useStore((s) => s.transform[2] < FAR);
+  const tiny = useStore((s) => s.transform[2] < TINY);
   // How picked devices are set out (rows or columns, how many, the gaps), and, once Line up has been
   // pressed, where they stood before: changing the settings then sets them out again from there, live.
   const [grid, setGrid] = useState<Grid>(savedGrid);
@@ -531,7 +585,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         for (const s of strays) for (const id of s.ids) void api.setWiFiGroupOut(s.ap, id, true).catch(handleAuthError);
       }
     }
-    const read = await readInventory(inventoryRef.current);
+    const reading = showFrontsRef.current ? readFaces(t, facesRef.current).then((f) => ((facesRef.current = f), setFaces(f))) : undefined;
+    const [read] = await Promise.all([readInventory(inventoryRef.current), reading && Promise.race([reading, new Promise((r) => setTimeout(r, FACES_WAIT))])]);
     takeInventory(t, read);
     const prev = topoRef.current;
     if (prev) {
@@ -566,7 +621,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (p) placed.set(n.id, p);
     }
     const here = new Set(base.map((n) => n.id));
-    const fresh = placeNew(base, [...joins(t), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), placed, extra);
+    const fresh = placeNew(base, [...joins(t), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), placed, extra, wideFace);
     savePositions(fresh);
     // A pinned Wi-Fi device whose access point has changed since it was put there is let go: it is
     // placed under the new one. One pinned before the access point was recorded is recorded now.
@@ -590,7 +645,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     );
     if (refit.current) {
       refit.current = false;
-      setTimeout(() => void rf.current?.fitView(fitOptions(300)), 80);
+      setTimeout(() => void (rf.current && fitMap(rf.current, 300)), 80);
     }
     if (!fitted.current) {
       fitted.current = true;
@@ -771,6 +826,36 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       return tag ? [[id, { tag, on: u.on, whole: u.ports.length === 1 && !tag.endsWith("…"), title: `Plugged into ${names.get(u.on)}, ${u.ports.filter(Boolean).join(" and ")}` }] as const] : [];
     }));
   }, [topo]);
+  // Routers and switches as the hardware they are (decision 0120): each as wide as the room beside it allows. Worked out
+  // again when a drag ends, not during it.
+  const lastFronts = useRef(new Map<string, { of: Ports; w: number; front: Front; x: number }>());
+  const fronts = useMemo(() => {
+    if (dragging) return lastFronts.current;
+    const next: typeof lastFronts.current = new Map();
+    if (showFronts) {
+      const want = new Map<string, number>();
+      const cards = new Map<string, Box>();
+      for (const n of nodes) {
+        const d = n.data.device;
+        const pill = compactKinds.has(d.kind) || !!d.wifi_only || !!d.bmc_of || !!n.data.fold;
+        cards.set(n.id, { ...n.position, w: pill ? PILL_W : NODE_W, h: pill ? 38 : NODE_H + (showDetails ? detailsHeight(details.get(n.id)) : 0) });
+        const of = faces.get(n.id);
+        const w = of && canFront(d) && !onWiFi.has(n.id) ? frontOf(of)?.w : undefined;
+        if (w) want.set(n.id, w);
+      }
+      for (const [id, r] of frontRooms(cards, want)) {
+        const of = faces.get(id)!;
+        const x = Math.round(r.x - cards.get(id)!.x);
+        const w = Math.round(r.w);
+        const was = lastFronts.current.get(id);
+        const same = was && was.of === of && was.w === w;
+        const front = same ? was.front : frontOf(of, w);
+        if (front) next.set(id, same && was.x === x ? was : { of, w, front, x });
+      }
+    }
+    lastFronts.current = next;
+    return next;
+  }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi]);
   const shownNodes = useMemo(
     () =>
       nodes.map((n) => {
@@ -788,12 +873,14 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         // A Wi-Fi group's devices move only while it is arranged; otherwise with their access point (decision 0062).
         const ap = members.current.get(n.id);
         const locked = !!ap && ap !== arranging;
-        if (port === n.data.port && more === n.data.details && mark === n.data.mark && problem === n.data.problem && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed && locked === (n.draggable === false)) return n;
+        const hw = fronts.get(n.id);
+        const front = hw?.front;
+        if (front === n.data.front && hw?.x === n.data.frontX && port === n.data.port && more === n.data.details && mark === n.data.mark && problem === n.data.problem && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed && locked === (n.draggable === false)) return n;
         const d = n.data.device;
         const ariaLabel = [d.name || d.mgmt_ip, kindLabel[d.kind] ?? d.kind, statusOf(d), ...(problem?.lines ?? [])].filter(Boolean).join(", ");
-        return { ...n, ariaLabel, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, mark, problem, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, wifi, port } };
+        return { ...n, ariaLabel, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, mark, problem, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, wifi, port, front, frontX: hw?.x } };
       }),
-    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, onWiFi, arranging, view, problemOn, trace, open, plugs],
+    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, onWiFi, arranging, view, problemOn, trace, open, plugs, fronts],
   );
   const standRef = useRef(stand);
   standRef.current = stand;
@@ -949,15 +1036,24 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const lastRoutes = useRef<{ edges: MapEdge[]; square: boolean; boxes: Map<string, Box>; routes: Map<string, Route> } | null>(null);
   const routes = useMemo(() => {
     const boxes = new Map(
-      shownNodes.filter((n) => !n.hidden).map((n) => [n.id, { ...n.position, w: n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H }]),
+      shownNodes.filter((n) => !n.hidden).map((n) => [n.id, n.data.front
+        ? { x: n.position.x + (n.data.frontX ?? 0), y: n.position.y, w: n.data.front.w, h: HEAD_H + n.data.front.h }
+        : { ...n.position, w: n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H }]),
     );
+    const hw = new Map(shownNodes.flatMap((n) => (n.data.front ? [[n.id, { f: n.data.front, text: textEnd(n.data) }] as const] : [])));
+    const socket = (id: string, links: { a: End; b: End }[]) => {
+      const h = hw.get(id);
+      const names = links.flatMap((l) => [l.a, l.b].filter((x) => x.device_id === id && x.interface).map((x) => x.interface));
+      const [bottom, top] = h ? [plugInto(h.f, names, "bottom", h.text), plugInto(h.f, names, "top", h.text)] : [];
+      return bottom && top ? { bottom, top } : undefined;
+    };
     const compact = new Set(topo?.nodes.filter((n) => compactKinds.has(n.kind) || n.wifi_only).map((n) => n.id));
     const cables = edges.flatMap((e) => {
       if (e.type !== "link") return [];
       const { offset, aLabel, bLabel } = e.data!;
       // A client's card already says the port it is plugged into. Following a VLAN, the label says more than that.
       const says = (id: string, on: string) => !(view && "tags" in view) && compact.has(id) && plugs.get(id)?.on === on && plugs.get(id)!.whole;
-      return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, aSaid: says(e.target, e.source), bSaid: says(e.source, e.target), midLabel: midText(e.data!, true) }];
+      return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, aSaid: says(e.target, e.source), bSaid: says(e.source, e.target), aPlug: socket(e.source, e.data!.links), bPlug: socket(e.target, e.data!.links), midLabel: midText(e.data!, true), apart: !!(e.data!.down || e.data!.partial) }];
     });
     const last = lastRoutes.current;
     if (dragging && last && last.edges === edges && last.square === square) {
@@ -969,6 +1065,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     lastRoutes.current = { edges, square, boxes, routes: all };
     return all;
   }, [edges, shownNodes, square, dragging, topo, plugs, view]);
+  const covered = useMemo(
+    () => edges.flatMap((e) => [[e.source, routes.get(e.id)?.pa?.num], [e.target, routes.get(e.id)?.pb?.num]] as const).flatMap(([id, n]) => (n ? [`${id} ${n.name}`] : [])).sort().join("\n"),
+    [edges, routes],
+  );
   // What stands out: the cable under the pointer or clicked, what the map points out, the way to the router.
   const lastEdges = useRef(new Map<string, MapEdge>());
   const routed = useMemo((): MapEdge[] => {
@@ -1280,7 +1380,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const drawn = folded(topo, folds);
     const base = drawn.nodes.filter((n) => !n.wifi_only);
     const here = new Set(base.map((n) => n.id));
-    const ps = treeLayout(base, [...joins(topo), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), extra);
+    const ps = treeLayout(base, [...joins(topo), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), extra, wideFace);
     // The Wi-Fi groups keep their grids and go under their own access points (decision 0059).
     const groups = groupsUnder(topo, ps, extra);
     for (const c of groups) {
@@ -1312,7 +1412,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         .catch(handleAuthError)
         .finally(() => void (writes.current--));
     }
-    setTimeout(() => rf.current?.fitView(fitOptions(300)), 60);
+    setTimeout(() => rf.current && fitMap(rf.current, 300), 60);
   };
 
   // The picked devices that are on the map now.
@@ -1808,7 +1908,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       <main className="main">
         <div
           ref={mapBox}
-          className={["map", picking && !touch ? "selecting" : "", far ? "far" : ""].filter(Boolean).join(" ")}
+          className={["map", picking && !touch ? "selecting" : "", far ? "far" : "", tiny ? "tiny" : ""].filter(Boolean).join(" ")}
           onClickCapture={clickAdds}
           onKeyDown={(e) => {
             // Enter on a focused device or cable opens it, as a click does.
@@ -1919,6 +2019,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   { label: "Clients", about: `Cabled end devices (${clientCount})`, on: showClients, toggle: toggleClients },
                   ...(showWiFi || topo?.wifi_more ? [{ label: "All Wi-Fi devices", about: `${topo?.wifi_more ?? 0} on the access points`, on: showWiFi, toggle: toggleWiFi }] : []),
                   { label: "Fold clients", about: "More than 8 on one switch become one card", on: folding, toggle: toggleFold },
+                  { label: "Real fronts", about: "On routers and switches, with the ports in use", on: showFronts, toggle: () => (setShowFronts(!showFronts), setPref("rackward.fronts", showFronts ? "off" : "on"), reload()) },
                   { label: "Lists on cards", about: "What's running, pools and drives", on: showDetails, toggle: toggleDetails },
                   { label: "Port names", about: "At both ends of a cable, zoomed in", on: showPorts, toggle: togglePorts },
                   { label: "Square cables", about: "Off: straight lines", on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
@@ -2041,6 +2142,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               </div>
             </div>
           )}
+          <FrontDefs />
+          <CoveredPorts.Provider value={covered}>
           <ReactFlow<DeviceNode, MapEdge>
             nodes={shownNodes}
             edges={routed}
@@ -2077,8 +2180,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             panOnDrag={picking && !touch ? [1, 2] : true}
             selectionMode={SelectionMode.Partial}
             deleteKeyCode={null}
-            minZoom={0.1}
-            maxZoom={2.5}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
             proOptions={{ hideAttribution: true }}
           >
             <Background gap={2 * GRID} size={1.4} />
@@ -2265,7 +2368,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               </ViewportPortal>
             )}
             <Controls showInteractive={false} showZoom={!(handheld && touch)} showFitView={false}>
-              <ControlButton onClick={() => void rf.current?.fitView(fitOptions(300))} title="Show the whole map" aria-label="Show the whole map">
+              <ControlButton onClick={() => void (rf.current && fitMap(rf.current, 300))} title="Show the whole map" aria-label="Show the whole map">
                 <Icon name="fit" size={15} />
               </ControlButton>
             </Controls>
@@ -2278,6 +2381,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               />
             )}
           </ReactFlow>
+          </CoveredPorts.Provider>
 
           {legendOpen && (
             <div className="legend floating" aria-label="Legend">

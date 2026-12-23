@@ -1757,6 +1757,114 @@ a.linklike:hover {
   padding: 0;
   font-weight: 500;
 }
+/* a router or switch as the hardware it is (front.ts, decision 0120): as tall as any card, as wide as its front needs */
+.node-slot {
+  width: 230px;
+}
+.node.fronted {
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--k) 30%, var(--node-border));
+  box-shadow: 0 1px 2px rgb(15 23 42 / 14%), 0 10px 24px rgb(15 23 42 / 14%);
+}
+.node.fronted .node-top {
+  box-sizing: border-box;
+  height: 47px;
+  padding: 6px 30px 4px 10px;
+  gap: 9px;
+}
+.node.fronted .node-icon {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 8px;
+}
+.node.fronted .node-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.node.fronted .node-name > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.node.fronted .node-state {
+  align-self: center;
+}
+.node-sub.bad,
+.node-far.bad {
+  color: var(--down);
+  font-weight: 600;
+}
+.node-sub.warn,
+.node-far.warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.node-front {
+  --fp-chassis: #cdd2d8;
+  --fp-chassis-edge: #a7afb9;
+  border-top: 1px solid var(--fp-chassis-edge);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fp-chassis) 80%, white), var(--fp-chassis) 30%, color-mix(in srgb, var(--fp-chassis) 88%, black));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+.node-front svg {
+  display: block;
+  margin-left: -1px; /* the card's border */
+}
+.map.tiny .node-front .nums {
+  display: none;
+}
+.node-front text {
+  font-family: var(--font);
+  font-weight: 700;
+}
+/* a white front is glaring on a dark map; a shade costs less than a filter when many are drawn */
+.node-front {
+  position: relative;
+}
+:root[data-theme="dark"] .node-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(6 10 18 / 16%);
+  pointer-events: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .node-front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(6 10 18 / 16%);
+    pointer-events: none;
+  }
+}
+:root .node.st-down .node-front,
+:root .node.st-nodata .node-front {
+  filter: grayscale(1) brightness(0.8);
+}
+.edge-plug {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+.edge-plug path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.edge-plug text {
+  font-family: var(--font);
+  font-weight: 700;
+}
+.edge-plug.lit {
+  z-index: 1001;
+}
+.edge-plug.faint {
+  opacity: 0.2;
+}
 /* clients: a pill */
 .node.compact {
   width: auto;
@@ -1888,6 +1996,36 @@ a.linklike:hover {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+.far .node.fronted .node-top {
+  min-height: 0;
+  height: 47px;
+  padding: 4px 30px 2px 12px;
+}
+.far .node.fronted .node-icon {
+  display: none;
+}
+.far .node.fronted .node-name {
+  display: flex;
+  font-size: 19px;
+  line-height: 23px;
+  white-space: nowrap;
+}
+.far .node.fronted .node-name .node-dot {
+  width: 12px;
+  height: 12px;
+}
+.far .node.fronted .node-far {
+  font-size: 14px;
+  line-height: 16px;
+}
+.far .node.fronted .node-port {
+  font-size: 13px;
+  line-height: 1.1;
+}
+.far .node.fronted .node-state {
+  font-size: 13px;
+  line-height: 1.2;
 }
 .far .node-top > .node-dot {
   width: 14px;
@@ -2363,6 +2501,20 @@ a.linklike:hover {
 .edge-mid.down {
   color: var(--down);
   border-color: color-mix(in srgb, var(--down) 45%, var(--line));
+}
+/* no room for the word: a mark, the same at any zoom */
+.map .edge-mid.mini {
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 0;
+  background: var(--down);
+  color: #fff;
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  box-shadow: 0 0 0 1px var(--panel);
 }
 
 /* minimap: kinds in their colors */
@@ -3444,18 +3596,18 @@ button.stat-btn.warn {
   --fp-ink-sub: rgb(232 237 243 / 65%);
   --fp-socket: #07090c;
 }
-:is(.fp-chassis, .pp-chassis).fin-black { --fp-chassis: #1d1e21; --fp-chassis-edge: #4a4e56; }
-:is(.fp-chassis, .pp-chassis).fin-graphite { --fp-chassis: #3f434a; --fp-chassis-edge: #646a73; }
-:is(.fp-chassis, .pp-chassis).fin-steel { --fp-chassis: #47586a; --fp-chassis-edge: #6d8094; }
-:is(.fp-chassis, .pp-chassis).fin-blue { --fp-chassis: #23466b; --fp-chassis-edge: #4a6f97; }
-:is(.fp-chassis, .pp-chassis).fin-teal { --fp-chassis: #0f6f93; --fp-chassis-edge: #3b9bbf; }
-:is(.fp-chassis, .pp-chassis).fin-green { --fp-chassis: #2c5648; --fp-chassis-edge: #4f7f6e; }
-:is(.fp-chassis, .pp-chassis).fin-red { --fp-chassis: #8f342b; --fp-chassis-edge: #b85b51; }
-:is(.fp-chassis, .pp-chassis).fin-purple { --fp-chassis: #564278; --fp-chassis-edge: #7d68a3; }
-:is(.fp-chassis, .pp-chassis).fin-beige { --fp-chassis: #d9d2bf; --fp-chassis-edge: #b7ae96; }
-:is(.fp-chassis, .pp-chassis).fin-grey { --fp-chassis: #a9afb7; --fp-chassis-edge: #868d97; }
-:is(.fp-chassis, .pp-chassis).fin-silver { --fp-chassis: #cdd2d8; --fp-chassis-edge: #a7afb9; }
-:is(.fp-chassis, .pp-chassis).fin-white { --fp-chassis: #eceef1; --fp-chassis-edge: #c3c9d1; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-black { --fp-chassis: #1d1e21; --fp-chassis-edge: #4a4e56; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-graphite { --fp-chassis: #3f434a; --fp-chassis-edge: #646a73; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-steel { --fp-chassis: #47586a; --fp-chassis-edge: #6d8094; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-blue { --fp-chassis: #23466b; --fp-chassis-edge: #4a6f97; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-teal { --fp-chassis: #0f6f93; --fp-chassis-edge: #3b9bbf; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-green { --fp-chassis: #2c5648; --fp-chassis-edge: #4f7f6e; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-red { --fp-chassis: #8f342b; --fp-chassis-edge: #b85b51; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-purple { --fp-chassis: #564278; --fp-chassis-edge: #7d68a3; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-beige { --fp-chassis: #d9d2bf; --fp-chassis-edge: #b7ae96; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-grey { --fp-chassis: #a9afb7; --fp-chassis-edge: #868d97; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-silver { --fp-chassis: #cdd2d8; --fp-chassis-edge: #a7afb9; }
+:is(.fp-chassis, .pp-chassis, .node-front).fin-white { --fp-chassis: #eceef1; --fp-chassis-edge: #c3c9d1; }
 .fp-chassis.fin .fp-num {
   color: var(--fp-ink);
 }
@@ -15807,4 +15959,107 @@ p.link-source { margin: 0 0 0.6rem; }
 }
 .pick-step > button {
   margin-top: 12px;
+}
+/* Nothing shows through under it, in a window's bottom padding. */
+.gear-preview {
+  box-shadow: 0 24px 0 var(--panel);
+}
+.gear-preview ~ * {
+  position: relative;
+  z-index: 2;
+}
+.gear-own {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+}
+.gear-own-new {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+}
+.gear-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.gear-form h3,
+.gear-form h4,
+.gear-form p {
+  margin: 0;
+}
+.gear-form fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+/* Stays in view under the rows while they change. */
+.gear-preview {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  max-width: none;
+  max-height: 34vh;
+  margin: 0;
+  padding: 8px 0;
+  overflow: auto;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.gear-form input:not([type="checkbox"]),
+.gear-form select {
+  width: 100%;
+  min-width: 0;
+}
+.gear-mm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.gear-rows ol {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.gear-rows li {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.gear-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.gear-row > span {
+  grid-column: 1 / -1;
+}
+.gear-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+.gear-row label.wide {
+  grid-column: span 2;
+}
+.gear-row label.check {
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+}
+.gear-row-tools,
+.gear-form-end {
+  display: flex;
+  gap: 8px;
+}
+.gear-row-tools button {
+  padding: 2px 9px;
+  font-size: 12px;
 }

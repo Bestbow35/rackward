@@ -377,6 +377,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("GET /api/catalog/search", s.catalogSearch)
 	api("GET /api/gear", s.gearList)
 	api("GET /api/gear/nb/{slug}", s.gearNetBox)
+	api("GET /api/gear/copy", s.gearCopy)
 	api("POST /api/gear/preview", s.gearPreview)
 	api("PUT /api/gear/my/{slug}", s.putGear)
 	api("DELETE /api/gear/my/{slug}", s.deleteGear)

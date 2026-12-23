@@ -474,4 +474,24 @@ describe("treeLayout on a large network", () => {
     const at = [...ps.values()];
     for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(Math.abs(a.x - b.x) >= NODE_W - 30 || Math.abs(a.y - b.y) >= 46).toBe(true);
   });
+
+  it("puts a second row where its cables pass between the devices above, also under wide fronts", () => {
+    for (const wide of [() => false, (id: string) => id === "sw" || id === "big"]) {
+      const nodes = [node("rt", "router"), node("sw", "switch"), node("big", "switch"), node("lite", "switch")];
+      const links = [join("rt", "sw"), join("sw", "big"), join("sw", "lite")];
+      for (const s of ["big", "lite"]) for (let i = 0; i < 7; i++) (nodes.push(node(`${s}${i}`, "ap")), links.push(join(s, `${s}${i}`)));
+      for (let i = 0; i < 6; i++) (nodes.push(node(`cam${i}`, "other")), links.push(join("sw", `cam${i}`)));
+      for (let i = 0; i < 6; i++) (nodes.push(node(`c${i}`, "client")), links.push(join("sw", `c${i}`)));
+      const ps = treeLayout(nodes, links, () => 0, wide);
+      const c = ps.get("c0")!;
+      const way = c.x - 16;
+      const above = nodes.filter((n) => n.kind !== "client" && ps.get(n.id)!.y > ps.get("sw")!.y && ps.get(n.id)!.y < c.y);
+      expect(above.length).toBeGreaterThan(5); // it is a second row
+      for (const n of above) {
+        const side = wide(n.id) ? 145 : 0;
+        const x = ps.get(n.id)!.x;
+        expect(way > x - side && way < x + NODE_W + side, `${n.id} is over the cable`).toBe(false);
+      }
+    }
+  });
 });

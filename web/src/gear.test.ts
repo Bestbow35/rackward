@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ports } from "./api";
-import { gearName, gearPreset, gearUnits, keepParts, makeLibrary, searchGear, socketFor, socketName, sockets, withParts, type Gear } from "./gear";
+import { changeGroup, gearName, gearOf, gearOutlets, gearPortText, gearPreset, gearSlug, gearUnits, keepParts, makeLibrary, ownBody, ownFrom, searchGear, socketFor, socketName, sockets, withParts, type Gear, type OwnGear } from "./gear";
 import { fitSide } from "./GearFace";
 
 const rj = (n: number, from = 1) => ({ rows: 1, cols: n, ports: Array.from({ length: n }, (_, i) => ({ key: `p${from + i}`, label: String(from + i), type: "rj45", speed: "1G", row: 0, col: i })) });
@@ -66,5 +66,49 @@ describe("in a rack", () => {
     const { ptw } = fitSide(sw.faces.front!, 300, 40);
     expect(ptw * 8).toBeLessThan(300);
     expect(ptw).toBeGreaterThan(10);
+  });
+});
+
+describe("names on other pages", () => {
+  it("names a saved cable end as it is printed", () => {
+    const p = gearOf({ gear: "acme-r1", parts: { pcie1: "card" } }, undefined, lib);
+    expect(gearPortText(p, "pcie1.s2")).toBe("PCIe slot 1: Port 2");
+    expect(gearPortText(p, "bmc")).toBe("Mgmt");
+    expect(gearPortText(p, "nic")).toBeUndefined();
+    expect(gearPortText(gearOf({}, undefined, lib), "p1")).toBeUndefined();
+  });
+  it("lists outlets by their number, unless two share one", () => {
+    const strip = (labels: string[]): Gear => ({ ...base, id: "acme-pdu", brand: "Acme", model: "PDU", kind: "pdu", faces: { front: { checked: true, lines: [[{ rows: 1, cols: 2, ports: labels.map((l, i) => ({ key: `o${i + 1}`, label: l, type: "c13", row: 0, col: i })) }]] } } });
+    const of = (g: Gear) => gearOutlets(gearPreset(g, undefined, lib));
+    expect(of(strip(["1", "2"])).map((o) => o.id)).toEqual(["1", "2"]);
+    expect(of(strip(["1", "1"]))).toEqual([]);
+    expect(of(sw)).toEqual([]);
+  });
+});
+
+describe("your own gear", () => {
+  it("makes an id that is free", () => {
+    expect(gearSlug("Acme", "SW 8+ (v2)", () => false)).toBe("acme-sw-8-v2");
+    expect(gearSlug("Acme", "SW-8", (s) => ["acme-sw-8", "acme-sw-8-2"].includes(s))).toBe("acme-sw-8-3");
+    const long = gearSlug("a".repeat(58), "b c", (s) => !s.endsWith("-2"));
+    expect(long.length).toBeLessThanOrEqual(60);
+    expect(long).toMatch(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/);
+    expect(gearSlug("名", "前", () => false)).toBe("device");
+  });
+  it("starts from a copy without what says where it came from", () => {
+    const d = ownFrom({ ...sw, source: "https://example.com", seen: "page", netbox: "acme-sw-8", own: true, front: { checked: true, groups: [{ type: "vga" }, { slot: "pcie1" }] } });
+    expect(d).toEqual({ ...base, brand: "Acme", model: "SW-8", front: { checked: true, groups: [{ type: "vga", count: 1 }, { slot: "pcie1" }] } });
+  });
+  it("drops what a changed row no longer fits", () => {
+    expect(changeGroup({ type: "rj45", speed: "1G", count: 8, poe: "poe+" }, { type: "sfp+" })).toEqual({ type: "sfp+", speed: "10G", count: 8 });
+    expect(changeGroup({ type: "rj45", count: 3, labels: ["1", "2", "3"], titles: ["WAN", "", "LAN"] }, { count: 2 })).toMatchObject({ labels: ["1", "2"], titles: ["WAN", ""] });
+    expect(changeGroup({ type: "rj45", count: 4, order: "descending" }, { rows: 2 }).order).toBeUndefined();
+    expect(changeGroup({ type: "rj45", count: 4, order: "descending" }, { count: 5 }).order).toBe("descending");
+    expect(changeGroup({ type: "rj45", count: 1, role: "mgmt", label: "Mgmt" }, { count: 4 })).toEqual({ type: "rj45", count: 4 });
+  });
+  it("sends a panel's sockets as a panel's, and no empty side", () => {
+    const d: OwnGear = { brand: " Acme ", model: "P", category: "cabling", kind: "patch", u: 1, mount: "rack19", front: { checked: false, groups: [{ type: "rj45", count: 24 }] }, rear: { checked: false, groups: [] } };
+    expect(ownBody(d)).toMatchObject({ brand: "Acme", front: { checked: true, groups: [{ role: "patch" }] }, rear: undefined });
+    expect(ownBody({ ...d, kind: "switch", mount: "desk", front: { checked: true, groups: [{ type: "rj45", role: "patch" }] } })).toMatchObject({ u: 0, front: { groups: [{ role: undefined }] } });
   });
 });

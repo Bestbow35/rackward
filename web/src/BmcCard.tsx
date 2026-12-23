@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, type BMCHost, type BMCRef, type RackItem, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, controllerKind, hostCandidates, hostName, type HostChoice } from "./bmc";
+import { useGear } from "./gear";
 import { href } from "./route";
 
 export interface BmcSubject {
@@ -29,6 +30,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
   onChanged: (set?: { ctl: string; host?: string }) => void;
   onDevice?: (id: string) => void; // show a device (on the map); else link to its page
 }) {
+  useGear(); // which rack hardware has a management port
   const [pick, setPick] = useState<"" | "ctl" | "host">("");
   const [nodes, setNodes] = useState<TopoNode[]>(given ?? []);
   const [items, setItems] = useState<{ it: RackItem; rack: string }[]>([]);

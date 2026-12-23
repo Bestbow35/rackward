@@ -735,8 +735,12 @@ func (s *state) addIface(id string, i model.Interface) {
 		sameName := i.Name != "" && x.Name == i.Name
 		sameMAC := i.MAC != "" && x.MAC == i.MAC && (i.Name == "" || x.Name == "")
 		if sameName || sameMAC {
-			if x.Name == "" {
-				x.Name = i.Name
+			if x.Name == "" && i.Name != "" {
+				// Until now only a MAC someone saw (a router's lease, a client list): this one knows the port, so all
+				// it says counts (its bond above all), and the other only fills in what it leaves out.
+				seen := *x
+				*x = i
+				i = seen
 			}
 			if x.MAC == "" {
 				x.MAC = i.MAC

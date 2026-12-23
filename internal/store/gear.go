@@ -99,6 +99,9 @@ func (s *Store) DeleteCustomGear(ctx context.Context, id string) error {
 		return fmt.Errorf("store: own gear in use: %w", err)
 	}
 	if used > 0 {
+		if used == 1 {
+			return fmt.Errorf("%w: one of your devices is this model; give it another one first", ErrConflict)
+		}
 		return fmt.Errorf("%w: %d of your devices are this model; give them another one first", ErrConflict, used)
 	}
 	res, err := s.db.ExecContext(ctx, `DELETE FROM gear_custom WHERE id = ?`, id)

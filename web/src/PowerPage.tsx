@@ -5,6 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type PowerChoice, type PowerMeter, type PowerReport, type PowerTarget } from "./api";
 import { PageBar, PageHeader } from "./Shell";
+import { gearOf, gearOutlets, useGear } from "./gear";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -90,7 +91,14 @@ function FeedEditor({
       .filter((c) => !ql || c.name.toLowerCase().includes(ql) || (c.rack ?? "").toLowerCase().includes(ql) || sel[ckey(c)] !== undefined)
       .sort((a, b) => Number(sel[ckey(b)] !== undefined) - Number(sel[ckey(a)] !== undefined));
   }, [rep.choices, q, sel, meter.device_id]);
-  const outlets = meter.outlets ?? [];
+  // What it reports; else the outlets of its exact model, by their printed number (decision 0119).
+  const { lib } = useGear();
+  const [exact, setExact] = useState<string>();
+  const wanted = !meter.outlets?.length && !!meter.device_id && (meter.kind === "ups" || meter.kind === "pdu") ? meter.device_id : "";
+  useEffect(() => {
+    if (wanted) api.ports(wanted).then((p) => setExact(p.faceplate?.gear), () => undefined); // without it, the outlet is typed
+  }, [wanted]);
+  const outlets: { id: string; name?: string }[] = meter.outlets?.length ? meter.outlets : gearOutlets(gearOf({ gear: exact }, undefined, lib));
   // Ticks and outlets save by themselves (decision 0075).
   const saver = useSavedValue(
     sel,
@@ -139,6 +147,7 @@ function FeedEditor({
                   (outlets.length > 0 ? (
                     <select value={sel[k]} onChange={(e) => setSel({ ...sel, [k]: e.target.value })} aria-label="Outlet">
                       <option value="">outlet?</option>
+                      {sel[k] && !outlets.some((o) => o.id === sel[k]) && <option value={sel[k]}>{sel[k]}</option>}
                       {outlets.map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.name ? `${o.id}: ${o.name}` : o.id}

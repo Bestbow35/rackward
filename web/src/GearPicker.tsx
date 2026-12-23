@@ -4,7 +4,8 @@
 // port places aren't known.
 import { useEffect, useState, type DragEvent, type ReactNode, type TouchEvent } from "react";
 import { api, type CatalogEntry, type DeviceKind, type RackItemKind } from "./api";
-import { allChecked, gearCategories, gearName, gearPreset, gearUnits, isNetwork, keepGear, searchGear, sockets, useGear, type Gear, type GearCategory, type GearPreset } from "./gear";
+import { allChecked, gearCategories, gearName, gearPreset, gearUnits, isNetwork, keepGear, loadGear, searchGear, sockets, useGear, type Gear, type GearCategory, type GearPreset } from "./gear";
+import { GearForm } from "./GearForm";
 import { kindNames } from "./hardware";
 import { Icon } from "./Icons";
 import { RackFace } from "./RackFace";
@@ -22,11 +23,49 @@ export interface GearPickerProps {
   /** Text already known: the model a device reports. */
   initial?: string;
   autoFocus?: boolean;
+  /** Only choosing: no way in to the user's own gear (the form's "Start from" list). */
+  plain?: boolean;
 }
 
 const PAGE = 40;
 
-export function GearPicker({ onPick, only, rack, drag, more, initial = "", autoFocus }: GearPickerProps) {
+/** The list, and the user's own gear as steps in its place: describing a device, and choosing what to start from. */
+export function GearPicker(p: GearPickerProps) {
+  const [form, setForm] = useState<{ edit?: Gear } | null>(null);
+  const [from, setFrom] = useState<Gear>();
+  const [copying, setCopying] = useState(false);
+  const [saved, setSaved] = useState<Gear>();
+  if (p.plain) return <GearList {...p} />;
+  if (!form)
+    return (
+      <>
+        {saved && (
+          <p className="ok small" role="status">
+            Saved {gearName(saved)}.{(p.only && !p.only(saved)) || !searchGear([saved], "", { rack: p.rack }).length ? " It isn't in this list, which shows only what fits here." : ""}
+          </p>
+        )}
+        <GearList {...p} key={saved?.id} initial={saved ? gearName(saved) : p.initial} onOwn={(edit) => (setFrom(undefined), setForm({ edit }))} />
+      </>
+    );
+  return (
+    <>
+      {copying && (
+        <div className="pick-step">
+          <h3>Start from which model?</h3>
+          <GearList plain autoFocus onPick={(g) => (setFrom(g), setCopying(false))} />
+          <button type="button" onClick={() => setCopying(false)}>
+            Back
+          </button>
+        </div>
+      )}
+      <div style={copying ? { display: "none" } : undefined}>
+        <GearForm edit={form.edit} from={from} onFrom={() => setCopying(true)} onSaved={(g) => (setSaved(g), setForm(null))} onCancel={() => setForm(null)} />
+      </div>
+    </>
+  );
+}
+
+function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onOwn }: GearPickerProps & { onOwn?: (edit?: Gear) => void }) {
   const { lib, ready, error } = useGear();
   const [q, setQ] = useState(initial);
   const [category, setCategory] = useState<GearCategory | "">("");
@@ -35,6 +74,17 @@ export function GearPicker({ onPick, only, rack, drag, more, initial = "", autoF
   const [checked, setChecked] = useState(false);
   const [filters, setFilters] = useState(false);
   const [shown, setShown] = useState(PAGE);
+  const [failed, setFailed] = useState("");
+  const remove = async (g: Gear) => {
+    if (!window.confirm(`Remove ${gearName(g)} from your own gear?`)) return;
+    setFailed("");
+    try {
+      await api.removeGear(g.id.slice(3));
+      await loadGear(true);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    }
+  };
   const all = only ? lib.gear.filter(only) : lib.gear;
   const list = searchGear(all, q, { category, brand, minPorts, rack, checked });
   const brands = [...new Set(all.map((g) => g.brand))].sort((a, b) => a.localeCompare(b));
@@ -89,6 +139,11 @@ export function GearPicker({ onPick, only, rack, drag, more, initial = "", autoF
         </div>
       )}
       {error && !ready && <p className="error small">Couldn't load the exact models: {error}</p>}
+      {failed && (
+        <p className="error small" role="alert">
+          {failed}
+        </p>
+      )}
       <ul className="rk-list lib">
         {list.slice(0, shown).map((g) => (
           <li
@@ -102,6 +157,7 @@ export function GearPicker({ onPick, only, rack, drag, more, initial = "", autoF
             onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(g))}
             tabIndex={0}
             role="button"
+            aria-label={g.own ? `${gearName(g)}, ${gearLine(g)}` : undefined} // without its Edit and Remove
           >
             <GearThumb g={g} />
             <span className="rk-dev-text">
@@ -110,6 +166,16 @@ export function GearPicker({ onPick, only, rack, drag, more, initial = "", autoF
                 {gearLine(g)}
                 {!allChecked(g) && <em title="The number and type of its ports are right. Where they sit wasn't checked on every side."> · layout not checked</em>}
               </span>
+              {g.own && onOwn && (
+                <span className="gear-own" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  <button type="button" className="link-btn" onClick={() => onOwn(g)} aria-label={`Edit ${gearName(g)}`}>
+                    Edit
+                  </button>
+                  <button type="button" className="link-btn" onClick={() => void remove(g)} aria-label={`Remove ${gearName(g)}`}>
+                    Remove
+                  </button>
+                </span>
+              )}
             </span>
             <span className="u">{g.mount.startsWith("rack") ? `${gearUnits(g)}U` : ""}</span>
           </li>
@@ -123,6 +189,14 @@ export function GearPicker({ onPick, only, rack, drag, more, initial = "", autoF
       {more?.(q, category, list.length)}
       {!category && <FromNetBox q={q} known={new Set(all.flatMap((g) => (g.netbox ? [g.netbox] : [])))} onPick={onPick} />}
       {ready && list.length === 0 && !more && <p className="muted small">No exact model matches.</p>}
+      {onOwn && (
+        <p className="gear-own-new">
+          Not in the list?{" "}
+          <button type="button" onClick={() => onOwn()}>
+            Describe your own device
+          </button>
+        </p>
+      )}
     </div>
   );
 }

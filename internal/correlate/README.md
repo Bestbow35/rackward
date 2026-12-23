@@ -46,6 +46,7 @@ Neighbour port resolution: name → alias (ifname/altname) → port MAC → "por
 MAC and the device has one physical port". Never labels.
 
 ## Pitfalls (each has a test in correlate_test.go)
+- A port first seen by its MAC alone (a lease, a client list) takes everything from the source that knows the port, its bond above all.
 - LAG/bond members: one link per member, grouped by bond; LACP on SwOS is bond-level only.
 - Switch's own MACs (per-port and bridge MAC) are not downstream devices.
 - Uplink ports carry every MAC — no FDB inference on ports with LLDP/LACP evidence.

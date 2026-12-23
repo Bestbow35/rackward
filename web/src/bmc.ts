@@ -1,7 +1,8 @@
 // Management controllers (decision 0019): which device is whose iLO / iDRAC /
 // IPMI. The user says so; these helpers only name and rank the choices.
 import type { BMCHost, RackItem, TopoNode } from "./api";
-import { presetFor } from "./hardware";
+import { gearLibrary, gearOf, isGear, sockets } from "./gear";
+import { presetFor, type Preset } from "./hardware";
 
 /** What a vendor calls its controller: "iDRAC", "iLO", "IPMI"… ("BMC" if unknown). */
 export function bmcKind(...hints: (string | undefined)[]): string {
@@ -71,6 +72,8 @@ export function hostCandidates(ctl: TopoNode | { id: string; vendor?: string; na
   }
   for (const it of items) {
     if (it.device_id || !["server", "storage", "computer"].includes(it.kind)) continue;
+    const exact = gearOf(it, undefined, gearLibrary());
+    if (exact && !hasMgmtPort(exact)) continue;
     const p = presetFor(it.kind, it.preset ?? "", it.height);
     const name = it.label || it.model || (p.vendor ? `${p.vendor} ${p.name}` : p.name);
     out.push({
@@ -83,5 +86,5 @@ export function hostCandidates(ctl: TopoNode | { id: string; vendor?: string; na
   return out.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.label.localeCompare(b.label, undefined, { numeric: true }));
 }
 
-/** Server-like rack looks: they have a management port. */
-export const hasMgmtPort = (lookT: string) => lookT === "server" || lookT === "blade" || lookT === "pc";
+/** An exact model says whether it has a management port (a disk shelf has none); else server-like looks do. */
+export const hasMgmtPort = (p: Preset) => (isGear(p) ? sockets(p.faces).some((s) => s.key === "bmc") : ["server", "blade", "pc"].includes(p.look.t));

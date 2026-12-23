@@ -173,3 +173,31 @@ func TestFaceplateNamesTheRacksSockets(t *testing.T) {
 		}
 	}
 }
+
+// The words for a socket: one of each kind (decision 0119).
+func TestSocketText(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := map[string]string{"pcie1": "intel-x520-da2"}
+	for _, c := range []struct {
+		id    string
+		parts map[string]string
+		key   string
+		want  string
+	}{
+		{"mikrotik-crs326-24g-2s-rm", nil, "p7", "Port 7"},
+		{"ubiquiti-udm-pro", nil, "p9", "Port 9 (WAN)"},
+		{"dell-r730", nil, "bmc", "iDRAC"},
+		{"dell-r730", card, "pcie1.s1", "PCIe slot 1: Port 1"},
+		{"dell-r730", nil, "pcie1.s1", ""}, // no card in it
+		{"tripp-lite-rs-1215-ra", nil, "o3", "Outlet 3"},
+		{"mikrotik-crs326-24g-2s-rm", nil, "p99", ""},
+		{"no-such-model", nil, "p1", ""},
+	} {
+		if got := l.SocketText(c.id, c.parts, c.key); got != c.want {
+			t.Errorf("%s %s: %q, want %q", c.id, c.key, got, c.want)
+		}
+	}
+}

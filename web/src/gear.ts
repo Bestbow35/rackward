@@ -118,7 +118,9 @@ export function loadGear(again = false): Promise<GearLibrary> {
     .then(async (r) => {
       if (!r.ok) throw new Error(`the gear library answered ${r.status}`);
       const d = (await r.json()) as { gear: Gear[]; parts: GearPart[] };
+      const added = [...(kept?.byId.values() ?? [])].filter((g) => g.id.startsWith("nb/")); // NetBox types in use stay
       kept = makeLibrary(d.gear, d.parts);
+      for (const g of added) kept.byId.set(g.id, g);
       listeners.forEach((f) => f());
       return kept;
     })
@@ -334,32 +336,58 @@ export function socketFor(saved: string, faces: GearFaces, live?: Ports): string
 }
 
 const speeds: Record<string, string> = { "480M": "USB 2", "100M": "100 Mb/s", "1G": "1 Gb/s" };
-const typeNames: Record<string, string> = {
+export const typeNames: Record<string, string> = {
   rj45: "RJ45", sfp: "SFP", "sfp+": "SFP+", sfp28: "SFP28", "qsfp+": "QSFP+", qsfp28: "QSFP28", lc: "LC", "usb-a": "USB-A", "usb-b": "USB-B", "usb-c": "USB-C", "usb-micro": "micro USB",
   hdmi: "HDMI", "mini-hdmi": "mini HDMI", "micro-hdmi": "micro HDMI", dp: "DisplayPort", "mini-dp": "mini DisplayPort", vga: "VGA", card: "card slot", cord: "fixed power cord", dc: "DC power",
   "console-rj45": "console (RJ45)", "console-usb": "console (USB)", "console-db9": "console (serial)", "console-rj12": "console (RJ12)", db9: "serial port", ps2: "PS/2",
 };
 
-/** "Port 7 · RJ45 · 1 Gb/s · PoE+": a socket's tip and its name in a cable form. */
-export function socketName(s: Socket, slotName?: string): string {
+/** "Port 7", "WAN", "Outlet 3", "PCIe slot 1: Port 1": as it is printed. The same words as SocketText in internal/gear. */
+export function socketText(s: Socket, slotName?: string): string {
   const number = /^\d+$/.test(s.label);
   const outlet = /^o\d+$/.test(s.key);
   const what = s.title && !number ? s.title : number ? `${outlet ? "Outlet" : "Port"} ${s.label}${s.title ? ` (${s.title})` : ""}` : s.label;
+  return slotName ? `${slotName}: ${what}` : what;
+}
+
+/** "Port 7 · RJ45 · 1 Gb/s · PoE+": a socket's tip and its name in a cable form. */
+export function socketName(s: Socket, slotName?: string): string {
+  const text = socketText(s, slotName);
   const speed = s.speed && (speeds[s.speed] ?? `${s.speed.replace("G", "")} Gb/s`);
   const poe = s.poe && (s.poe === "poe-in" ? "powered by PoE" : s.poe.replace("poe", "PoE"));
   const type = typeNames[s.type] ?? s.type.toUpperCase();
-  return [slotName ? `${slotName}: ${what}` : what, type !== what ? type : "", speed, poe, s.shared ? "shared with another port" : ""].filter(Boolean).join(" · ");
+  return [text, type !== socketText(s) ? type : "", speed, poe, s.shared ? "shared with another port" : ""].filter(Boolean).join(" · ");
+}
+
+/** The exact model a rack item is drawn as; a linked device's own goes first. undefined = a simple look. */
+export function gearOf(it: { gear?: string; parts?: Parts }, live: Ports | undefined, lib: GearLibrary): GearPreset | undefined {
+  if (!it.gear) return undefined;
+  const own = live?.faceplate?.gear ? lib.byId.get(live.faceplate.gear) : undefined;
+  const g = own ?? lib.byId.get(it.gear);
+  return g && gearPreset(g, own ? live!.faceplate!.override?.parts : it.parts, lib);
+}
+
+/** A saved cable end on an exact model, as printed; undefined = no such socket. A panel's jacks have a front and a back: the caller names them. */
+export function gearPortText(p: GearPreset | undefined, key: string): string | undefined {
+  const s = p && p.kind !== "patch" ? sockets(p.faces).find((x) => x.key === key) : undefined;
+  return s && socketText(s, slotOf(p!.gear, s));
+}
+const slotOf = (g: Gear, s: Socket) => g.slots?.find((x) => s.key.startsWith(`${x.id}.`))?.name;
+
+/** The outlets of a UPS or PDU, by the number printed beside them. */
+export function gearOutlets(p: GearPreset | undefined): { id: string; name?: string }[] {
+  const all = p ? sockets(p.faces).filter((s) => /^o\d+$/.test(s.key)) : [];
+  return new Set(all.map((s) => s.label)).size === all.length ? all.map((s) => ({ id: s.label, name: s.title })) : [];
 }
 
 /** What a rack cable can be plugged into on a model: its network ports by the live port's name when there is one, then the rest. */
 export function gearChoices(p: GearPreset, live?: Ports): { name: string; label: string }[] {
   const at = socketMap(live).port;
-  const inSlot = (s: Socket) => p.gear.slots?.find((x) => s.key.startsWith(`${x.id}.`))?.name;
   const all = sockets(p.faces);
   const out = [...all.filter(isNetwork), ...all.filter((s) => !isNetwork(s))].map((s) => {
     const name = at.get(s.key);
     const lv = live?.ports.find((x) => x.name === name);
-    return { name: name ?? s.key, label: `${socketName(s, inSlot(s))}${lv ? ` · ${lv.display || lv.name}${lv.oper_up ? " · up" : ""}` : ""}` };
+    return { name: name ?? s.key, label: `${socketName(s, slotOf(p.gear, s))}${lv ? ` · ${lv.display || lv.name}${lv.oper_up ? " · up" : ""}` : ""}` };
   });
   // Ports the device reports that this model has no place for.
   const placed = new Set(at.values());
@@ -393,3 +421,106 @@ export const exactOf: Record<string, { gear: string; parts?: Parts }> = {
   "mini-crs305": { gear: "mikrotik-crs305-1g-4s-in" },
   "apc-smt1500rm2u": { gear: "apc-smt1500rm2u" },
 };
+
+// --- the user's own gear (GearForm.tsx) ---
+
+/** A block of equal sockets as it is written down: a Group of internal/gear. Fields the form doesn't show are kept. */
+export interface OwnGroup {
+  type?: string;
+  slot?: string; // instead of type: a part of the copied model goes here
+  speed?: string;
+  count?: number;
+  rows?: number;
+  order?: string;
+  start?: number;
+  key?: number;
+  label?: string;
+  labels?: string[];
+  titles?: string[];
+  role?: string;
+  poe?: string;
+  shared?: boolean;
+  below?: boolean;
+  break?: boolean;
+  gap?: number;
+  cluster?: number;
+}
+export interface OwnFace {
+  checked: boolean;
+  groups: OwnGroup[];
+}
+/** A device the user describes: the fields of a gear file. */
+export type OwnGear = Omit<Gear, "id" | "faces" | "own" | "source" | "seen" | "rank" | "netbox" | "match"> & { front?: OwnFace; rear?: OwnFace; side?: OwnFace };
+
+/** What the form offers as a socket, by what it is for. */
+export const socketGroups: { label: string; types: string[] }[] = [
+  { label: "Network", types: ["rj45", "sfp", "sfp+", "sfp28", "qsfp+", "qsfp28", "lc"] },
+  { label: "Power", types: ["c14", "c20", "c8", "dc", "cord", "c13", "c19", "nema-5-15r", "nema-5-20r", "schuko", "bs1363"] },
+  { label: "USB and console", types: ["usb-a", "usb-b", "usb-c", "usb-micro", "console-rj45", "console-usb", "console-db9", "console-rj12", "db9", "ps2"] },
+  { label: "Video and audio", types: ["hdmi", "mini-hdmi", "micro-hdmi", "dp", "mini-dp", "vga", "audio"] },
+  { label: "Storage", types: ["card", "esata", "sff-8088", "sff-8436", "sff-8644"] },
+];
+
+const moreTypeNames: Record<string, string> = {
+  c14: "C14 power in", c20: "C20 power in", c8: "C8 power in", c13: "C13 outlet", c19: "C19 outlet", "nema-5-15r": "NEMA 5-15 outlet", "nema-5-20r": "NEMA 5-20 outlet",
+  schuko: "Schuko outlet", bs1363: "UK outlet (BS 1363)", audio: "Audio", esata: "eSATA",
+};
+export const typeName = (t: string) => moreTypeNames[t] ?? typeNames[t] ?? t.toUpperCase();
+
+const usualSpeed: Record<string, string> = { rj45: "1G", sfp: "1G", "sfp+": "10G", sfp28: "25G", "qsfp+": "40G", qsfp28: "100G" };
+export const isNetworkType = (t?: string) => networkTypes.has(t ?? "");
+
+/** A row of the form after an edit: what no longer fits the new values goes. */
+export function changeGroup(g: OwnGroup, edit: Partial<OwnGroup>): OwnGroup {
+  const n: OwnGroup = { ...g, ...edit };
+  if ("type" in edit && edit.type !== g.type) {
+    n.speed = usualSpeed[n.type ?? ""];
+    for (const k of ["poe", "role", "label", "labels", "titles"] as const) delete n[k];
+  }
+  const count = Math.max(1, n.count ?? 1);
+  if ("count" in edit && count > 1) {
+    if (Math.max(1, g.count ?? 1) === 1) delete n.label; // one printed name isn't the name of several
+    if (n.role === "mgmt") delete n.role;
+  }
+  if (n.labels) n.labels = n.labels.slice(0, count);
+  if (n.titles) n.titles = n.titles.slice(0, count);
+  if ("start" in edit || "label" in edit) delete n.labels; // they would hide what was typed
+  if ((n.rows ?? 1) < 2 ? n.order !== "descending" : n.order === "descending") delete n.order;
+  return n;
+}
+
+const categoryOf: Partial<Record<RackItemKind, GearCategory>> = {
+  switch: "network", router: "network", server: "servers", storage: "storage", computer: "computers", ups: "power", pdu: "power", battery: "power", patch: "cabling", kvm: "console", console: "console",
+};
+export const categoryFor = (k: RackItemKind): GearCategory => categoryOf[k] ?? "other";
+
+/** What is sent: empty sides left out, a panel's sockets marked as such (their backs come by themselves). */
+export function ownBody(d: OwnGear): OwnGear {
+  const patch = d.kind === "patch";
+  const face = (f?: OwnFace): OwnFace | undefined =>
+    f?.groups.length
+      ? { checked: true, groups: f.groups.map((g) => (patch && !g.role && (g.type === "rj45" || g.type === "lc") ? { ...g, role: "patch" } : !patch && g.role === "patch" ? { ...g, role: undefined } : g)) }
+      : undefined;
+  const rack = d.mount.startsWith("rack");
+  return {
+    ...d, brand: d.brand.trim(), model: d.model.trim(), name: d.name?.trim() || undefined, u: rack ? d.u : 0, mm: d.mm?.some((n) => n > 0) ? d.mm : undefined,
+    front: face(d.front), rear: patch ? undefined : face(d.rear), side: face(d.side),
+  };
+}
+
+/** A copy of a model to start from: what says where the original came from goes. */
+export function ownFrom(g: Gear & OwnGear): OwnGear {
+  const { id: _id, faces: _faces, own: _own, source: _source, seen: _seen, rank: _rank, netbox: _netbox, match: _match, ...rest } = g;
+  // The files leave a count of one out; the form shows it.
+  const face = (f?: OwnFace) => f && { ...f, groups: f.groups.map((x) => (x.slot ? x : { ...x, count: x.count ?? 1 })) };
+  return { ...rest, front: face(rest.front), rear: face(rest.rear), side: face(rest.side) };
+}
+
+/** The id of the user's own model, "acme-sw-8"; with -2, -3 … when it's taken. */
+export function gearSlug(brand: string, model: string, taken: (slug: string) => boolean): string {
+  const tidy = (s: string, n: number) => s.slice(0, n).replace(/-+$/, "");
+  const base = tidy(`${brand} ${model}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, ""), 60) || "device";
+  let slug = base;
+  for (let i = 2; taken(slug); i++) slug = `${tidy(base, 60 - `-${i}`.length)}-${i}`;
+  return slug;
+}

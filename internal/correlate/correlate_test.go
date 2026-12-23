@@ -356,6 +356,28 @@ func TestLACPBondLevel(t *testing.T) {
 	}
 }
 
+// A router's lease names a bond member by its MAC alone. Merged with the host's own report, the port must stay in its
+// bond, or the second cable has nowhere to go.
+func TestLACPBondLevelWithARouterSeeingTheMember(t *testing.T) {
+	sw := snap("sw", "swos").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port13", "", bond("LAG2"), partner(mac(0x21))).
+		port("s", "Port14", "", bond("LAG2"), partner(mac(0x21))).
+		port("s", "LAG2", "", kind(model.IfBond))
+	hv := snap("hv", "proxmox").
+		dev(model.Device{Key: "n", Name: "pve-01", Kind: model.KindServer, MgmtIP: "10.0.0.10"}).
+		port("n", "eno5", mac(0x21), kind(model.IfEthernet), bond("bond0")).
+		port("n", "eno6", mac(0x22), kind(model.IfEthernet), bond("bond0")).
+		port("n", "bond0", "", kind(model.IfBond))
+	rt := snap("rt", "openwrt").
+		dev(model.Device{Key: "c", Kind: model.KindClient, MgmtIP: "10.0.0.10", Observed: true}).
+		port("c", "", mac(0x21), kind(model.IfEthernet))
+	for _, snaps := range [][]*collector.Snapshot{{rt.s, sw.s, hv.s}, {sw.s, hv.s, rt.s}} {
+		r := Correlate(snaps)
+		wantLinks(t, r, "sw-core:Port13-pve-01:bond0 lacp 60", "sw-core:Port14-pve-01:bond0 lacp 60")
+	}
+}
+
 func TestLLDPMembersGroupedUnderBond(t *testing.T) {
 	sw := snap("sw", "mikrotik").
 		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).

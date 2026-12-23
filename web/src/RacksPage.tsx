@@ -31,7 +31,7 @@ import {
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
 import { useTouchDrag } from "./useTouchDrag";
-import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearPreset, gearUnits, isGear, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
+import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearOf, gearPortText, gearPreset, gearUnits, isGear, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
 import { GearParts } from "./GearParts";
 import { GearPicker, gearLine, PickStep, type GearPickerProps } from "./GearPicker";
 import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Preset } from "./hardware";
@@ -95,12 +95,8 @@ function forDevice(n: TopoNode, catalogU?: number, meter?: PowerMeter): { kind: 
 
 /** How to draw an item: its exact model (a linked device's own goes first), its chosen look, else one matching its device's model, else its type's default. */
 function lookFor(it: Pick<RackItem, "kind" | "preset" | "height" | "gear" | "parts">, node?: TopoNode, live?: Ports): Preset {
-  if (it.gear) {
-    const lib = gearLibrary();
-    const own = live?.faceplate?.gear ? lib.byId.get(live.faceplate.gear) : undefined;
-    const g = own ?? lib.byId.get(it.gear);
-    if (g) return gearPreset(g, own ? live!.faceplate!.override?.parts : it.parts, lib);
-  }
+  const exact = gearOf(it, live, gearLibrary());
+  if (exact) return exact;
   if (!it.preset && node) {
     const m = matchDevice(node);
     if (m && m.height === it.height) return m;
@@ -406,7 +402,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   // Everything to draw, across racks: cables typed in, then discovered links nobody routed.
   const wires = useMemo(
     () => buildWires({ racks: racks ?? [], cables, links, byId, live, showFound, bmcItem }),
-    [racks, cables, links, byId, live, showFound, bmcItem],
+    [racks, cables, links, byId, live, showFound, bmcItem, lib],
   );
   const itemRack = useMemo(() => {
     const m = new Map<number, number>();
@@ -424,8 +420,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   }, [pickedId]);
   /** A port for people: its live name with the faceplate position's ("Port7 (1gb 1)", decision 0083). */
   const portText = (item: number, key: string) => {
-    const dev = allItems.get(item)?.device_id;
-    return (dev && live.get(dev)?.ports.find((p) => p.name === key)?.display) || portName(key);
+    const it = allItems.get(item);
+    const lv = it?.device_id ? live.get(it.device_id) : undefined;
+    return lv?.ports.find((p) => p.name === key)?.display || (it && gearPortText(gearOf(it, lv, lib), key)) || portName(key);
   };
   /** Names for a cable's run, step by step. */
   const runNames: RunNames = {
@@ -517,7 +514,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const pr = lookFor(it, node, lv);
     const out: { name: string; label: string }[] = [];
     if (isGear(pr) && pr.look.t !== "patch") return gearChoices(pr, lv);
-    if (hasMgmtPort(pr.look.t)) {
+    if (hasMgmtPort(pr)) {
       const m = mgmtFor(it, pr, node);
       out.push({ name: "bmc", label: `${m.kind} — management port${m.name ? ` (${m.name})` : ""}` });
     }
@@ -1040,6 +1037,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                       byId={byId}
                       colors={colors}
                       portChoices={portChoices}
+                      portText={portText}
                       onPick={onPick}
                       armed={picking}
                       onClose={() => (setBuilding(null), onPick(null))}
@@ -1063,6 +1061,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                         wireEdit.b ? `${itemName(allItems.get(wireEdit.b.item), byId)}, ${portText(wireEdit.b.item, wireEdit.b.port)}` : `leaves the rack: ${wireEdit.exit}`,
                       ]}
                       portChoices={portChoices}
+                      portText={portText}
                       onClose={() => setWireEdit(null)}
                       onDone={formDone}
                       onStored={loadRacks}
@@ -1077,6 +1076,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                       byId={byId}
                       colors={colors}
                       portChoices={portChoices}
+                      portText={portText}
                       onClose={() => setWireEdit(null)}
                       onDone={formDone}
                     />
@@ -1921,7 +1921,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
   };
   const ctlNow = useRef(ctl0 ?? "");
   const saver = useSavedValue(
-    { input, ctl: hasMgmtPort(p.look.t) ? ctl : ctlNow.current },
+    { input, ctl: hasMgmtPort(p) ? ctl : ctlNow.current },
     async (v) => {
       const was = ctlNow.current;
       await onStore(v.input, v.ctl !== was ? v.ctl : undefined, was || undefined);
@@ -1943,7 +1943,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
     setBusy(true);
     setErr("");
     try {
-      await onSave(input, hasMgmtPort(p.look.t) && ctl !== (ctl0 ?? "") ? ctl : undefined);
+      await onSave(input, hasMgmtPort(p) && ctl !== (ctl0 ?? "") ? ctl : undefined);
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
     } finally {
@@ -2089,7 +2089,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
               </span>
             )}
           </div>
-          {hasMgmtPort(p.look.t) && (
+          {hasMgmtPort(p) && (
             <MgmtField
               kind={bmcKind(p.vendor, model, preset, node?.vendor)}
               value={ctl}

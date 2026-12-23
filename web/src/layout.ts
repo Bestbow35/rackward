@@ -26,6 +26,9 @@ const COL = NODE_W + 44;
 const TIER = NODE_H + 80;
 const ROW = NODE_H + 28;
 const PILL_ROW = 46;
+/** A device drawn as its front (front.ts), over two columns. */
+const WIDE_W = 520;
+const BESIDE = 16; // a cable that goes in at the side comes down this far from it (cableRoutes.ts)
 /** Pills stand in from their column's edge, leaving room for the cable that comes down beside them. */
 const PILL_IN = 26;
 const PILLS = 8; // to a column
@@ -60,8 +63,9 @@ function pickRoot(nodes: TopoNode[], adj: Map<string, Set<string>>): TopoNode | 
 }
 
 /** Lays out every node from scratch. `extra` is how much taller than usual a
- * node's card is, so nothing is put under a long one. */
-export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string) => number = () => 0): Map<string, Point> {
+ * node's card is, so nothing is put under a long one; `wide` is one that takes
+ * two columns (a switch drawn as its front, decision 0120). */
+export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string) => number = () => 0, wide: (id: string) => boolean = () => false): Map<string, Point> {
   const adj = adjacency(nodes, links);
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const out = new Map<string, Point>();
@@ -106,8 +110,9 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
         return Array.from({ length: cols }, (_, i) => l.slice(i * n, (i + 1) * n));
       };
       return [
-        ...chunk(leaves.filter((k) => k.kind !== "client" && extra(k.id) > 0), 1),
-        ...chunk(leaves.filter((k) => k.kind !== "client" && extra(k.id) === 0), CARDS),
+        ...chunk(leaves.filter((k) => k.kind !== "client" && wide(k.id)), CARDS),
+        ...chunk(leaves.filter((k) => k.kind !== "client" && !wide(k.id) && extra(k.id) > 0), 1),
+        ...chunk(leaves.filter((k) => k.kind !== "client" && !wide(k.id) && extra(k.id) === 0), CARDS),
         ...chunk(leaves.filter((k) => k.kind === "client"), PILLS),
       ];
     };
@@ -119,7 +124,7 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
     const measure = (id: string, most: number): Size => {
       const parts: Part[] = [
         ...(children.get(id) ?? []).filter((k) => !isLeaf(k.id)).map((kid) => ({ kid, ...measure(kid.id, most) })),
-        ...columns(id).map((column) => ({ column, w: 1, h: column.reduce((h, k) => h + (k.kind === "client" ? PILL_ROW : ROW + extra(k.id)), 0) })),
+        ...columns(id).map((column) => ({ column, w: wide(column[0]!.id) ? 2 : 1, h: column.reduce((h, k) => h + (k.kind === "client" ? PILL_ROW : ROW + extra(k.id)), 0) })),
       ];
       const rows: Part[][] = [];
       let used = 0;
@@ -129,7 +134,7 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
         used += p.w;
       }
       const under = Math.max(GAP_Y, 20 + LANE_ROOM * Math.ceil(parts.length / 2)); // room for its cables' lanes
-      const w = Math.max(1, ...rows.map((r) => r.reduce((n, p) => n + p.w, 0)));
+      const w = Math.max(wide(id) ? 2 : 1, ...rows.map((r) => r.reduce((n, p) => n + p.w, 0)));
       const h = NODE_H + extra(id) + rows.reduce((n, r) => n + under + Math.max(...r.map((p) => p.h)), 0);
       const out = { w, h, rows, under };
       size.set(id, out);
@@ -151,17 +156,48 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
       const { w, rows, under } = size.get(id)!;
       out.set(id, { x: (col + w / 2) * COL - COL / 2, y });
       let top = y + NODE_H + extra(id) + under;
-      for (const row of rows) {
-        let c = col + Math.floor((w - row.reduce((n, p) => n + p.w, 0)) / 2);
+      const above: { l: number; r: number }[] = []; // what the rows so far cover
+      for (const [nth, row] of rows.entries()) {
+        const spare = (w - row.reduce((n, p) => n + p.w, 0)) / 2;
+        let c = col + (wide(id) ? spare : Math.floor(spare));
+        if (nth > 0) {
+          // Their cables come down past the rows above: as near the middle as they can without running behind anything there.
+          const hits = (from: number) => {
+            let at = from;
+            return row.reduce((n, p) => {
+              const over = (x: number) => above.filter((b) => x > b.l - 4 && x < b.r + 4).length;
+              const left = at * COL;
+              const mid = left + ((p.w - 1) * COL + NODE_W) / 2;
+              const half = p.w > 1 && wide(p.kid?.id ?? p.column![0]!.id) ? WIDE_W / 2 : NODE_W / 2;
+              at += p.w;
+              // Clients are entered from the side, a card from above or, where that is taken, from the side.
+              return n + (p.column?.[0]!.kind === "client" ? over(left + PILL_IN - BESIDE) : Math.min(over(mid), over(mid - half - BESIDE)));
+            }, 0);
+          };
+          let least = Infinity;
+          const middle = col + spare;
+          for (let i = -1; i <= Math.round(spare * 20); i++) {
+            const from = col + i / 10;
+            const cost = hits(from) * 1000 + Math.abs(from - middle);
+            if (cost < least) (least = cost), (c = from);
+          }
+        }
+        const placedBefore = new Set(out.keys());
         for (const p of row) {
           if (p.kid) place(p.kid.id, c, top);
           let at = top;
           for (const k of p.column ?? []) {
             const pill = k.kind === "client";
-            out.set(k.id, { x: c * COL + (pill ? PILL_IN : 0), y: at });
+            out.set(k.id, { x: c * COL + (pill ? PILL_IN : wide(k.id) ? COL / 2 : 0), y: at });
             at += pill ? PILL_ROW : ROW + extra(k.id);
           }
           c += p.w;
+        }
+        for (const [k, p] of out) {
+          if (placedBefore.has(k)) continue;
+          const pill = byId.get(k)?.kind === "client";
+          const side = wide(k) ? (WIDE_W - NODE_W) / 2 : 0;
+          above.push({ l: p.x - side, r: p.x + (pill ? PILL_W : NODE_W + side) });
         }
         top += Math.max(...row.map((p) => p.h)) + under;
       }
@@ -174,7 +210,8 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
   if (top && loners.length <= 6 && loners.every((n) => extra(n.id) === 0)) {
     const xs = [...out.values()].map((p) => p.x);
     const [lo, hi] = [Math.min(...xs), Math.max(...xs)];
-    const spots = [1, 2, 3, -1, -2, -3].map((k) => top.x + k * COL);
+    const aside = wide(roots[0]!) ? COL / 2 : 0;
+    const spots = [1, 2, 3, -1, -2, -3].map((k) => top.x + k * COL + Math.sign(k) * aside);
     const inside = spots.filter((x) => x >= lo && x <= hi);
     const order = [...inside, ...spots.filter((x) => !inside.includes(x))];
     loners.forEach((n, i) => out.set(n.id, { x: order[i]!, y: top.y }));
@@ -194,10 +231,10 @@ function overlaps(p: Tall, taken: Tall[]): boolean {
  * Returns positions for the nodes that have none, leaving placed nodes where
  * they are. `placed` holds every position already on the map.
  */
-export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, Point>, extra: (id: string) => number = () => 0): Map<string, Point> {
+export function placeNew(nodes: TopoNode[], links: Join[], placed: Map<string, Point>, extra: (id: string) => number = () => 0, wide: (id: string) => boolean = () => false): Map<string, Point> {
   const todo = nodes.filter((n) => !placed.has(n.id));
   if (todo.length === 0) return new Map();
-  if (placed.size === 0) return treeLayout(nodes, links, extra);
+  if (placed.size === 0) return treeLayout(nodes, links, extra, wide);
 
   const adj = adjacency(nodes, links);
   const kinds = new Map(nodes.map((n) => [n.id, n.kind]));

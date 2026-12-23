@@ -52,8 +52,8 @@ export function ModelsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <p className="muted small">
             Each device's reported model is matched to the built-in port catalog
             {cat ? ` (NetBox device-type library, ${cat.types.toLocaleString()} models, ${cat.commit.slice(0, 7)} of ${cat.commit_date.slice(0, 10)})` : ""}.
-            Layouts come from a verified hint file where one exists; otherwise they're approximate. Pick a model for
-            anything unmatched — the choice is saved per device.
+            Common homelab gear has an exact model. For others the port catalog knows the ports, not their places. Pick a model for
+            anything unmatched: the choice is saved per device.
           </p>
           {sorted && (
             <table className="tbl">

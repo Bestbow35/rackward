@@ -22,6 +22,8 @@ type Input struct {
 	Cables []store.RackCable
 	BMCs   []store.BMC
 	State  *diff.State
+	// Socket names a port of a rack item's exact model as it is printed (decision 0119); "" = not known, nil = no library.
+	Socket func(it store.RackItem, port string) string
 }
 
 // Hop is one step of a jack's trace.
@@ -312,11 +314,21 @@ func (t *tracer) rackEnd(it *store.RackItem, port string) *End {
 		}
 	}
 	if it.DeviceID == "" {
-		return &End{Name: t.itemName(it), ItemID: it.ID, Port: port, Peers: []Peer{}}
+		return &End{Name: t.itemName(it), ItemID: it.ID, Port: port, Label: t.socket(it, port), Peers: []Peer{}}
 	}
 	e := t.deviceEnd(it.DeviceID, t.resolve(it.DeviceID, port))
 	e.ItemID, e.Port = it.ID, port
+	if !e.Known {
+		e.Label = t.socket(it, port)
+	}
 	return e
+}
+
+func (t *tracer) socket(it *store.RackItem, port string) string {
+	if t.in.Socket == nil {
+		return ""
+	}
+	return t.in.Socket(*it, port)
 }
 
 // resolve maps a drawn port key to an interface: its own name, or "p7" as

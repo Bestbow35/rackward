@@ -2897,6 +2897,16 @@ what's missing (a privilege, a changed VMID, a wrong host name). Logs → *chang
 
 ---
 
+## 14i. Racks: the exact model of your hardware
+
+Nothing to set up. On *Racks*, **Add hardware** lists exact models first: they draw the real front and back, with every port, power socket and
+console where it is, and you say which network cards and power supplies are in it. "Layout not checked" means the number and type of the ports
+are right, but not where each one sits. Hardware without an exact model has a simple look instead. For a device that isn't in the list, choose
+**Describe your own device**, say which ports it has on the front and back, or start from a model like it. It then works like any other model, in
+racks, on the map and on a device's page.
+
+---
+
 ## 15. Troubleshooting
 
 | Symptom | Cause | Fix |

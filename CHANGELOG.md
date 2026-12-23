@@ -14,6 +14,8 @@ source carries; set it to the new number with the release's section.
 - **The map no longer shows a silent device as up.** When a source fails twice in a row, its devices turn amber and say since when there is no data.
 - **Cables you added by hand go down** when a port they are plugged into has no link.
 - **See what is plugged in where at a glance.** Every device on the map shows the port it is plugged into, also when it all fits on the screen.
+- **Routers and switches look like themselves on the map.** You see the real front with its ports, and every cable is plugged into
+  the port it really uses. Your devices stay where you put them; *Tidy up* makes room for the wider fronts. *View → Real fronts* turns it off.
 - **Port names on the map stay clear of the cables.** Each name sits on its own cable, never on another one, and cables that run side by side
   have more room between them. A small client's port shows once, on its card.
 - **A device's panel on the map shows its real front**, with the rows, gaps and color of the device page, and says when a layout is a guess. A port with
@@ -33,6 +35,9 @@ source carries; set it to the new number with the release's section.
   A device's page now also shows its back and the cards in it.
 - **No more cables to ports that don't exist.** UniFi can report a device on a port its switch doesn't have, such as port 8 of a 5-port Flex Mini.
   Rackward now ignores that, and cables it drew that way go without an alert.
+- **Both cables of a bond stay up on the map** when a router also reports the server they go to. One of them could show as down.
+- **Describe your own gear.** Is your device not in the library? Say which ports it has on the front and back, watch the drawing as you go, and use it in racks and on the map.
+- Labels, the port map, power and floor plans name a port of your exact model the way it's printed: "PCIe slot 1: Port 1", "Outlet 3".
 - Adding a device on the map works again without choosing a cable for it.
 
 ## v1.16.1 — 2026-12-22

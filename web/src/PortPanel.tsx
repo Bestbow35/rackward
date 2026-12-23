@@ -34,7 +34,7 @@ function portBlock(ports: PortDTO[], label?: string): Block {
 
 /** The faceplate when its slots match the device's ports (plus any port it
  * has no slot for); else the device's own physical ports. */
-function panelBlocks(data: Ports, byName: Map<string, PortDTO>): Block[] {
+export function panelBlocks(data: Ports, byName: Map<string, PortDTO>): Block[] {
   const fp = data.faceplate;
   const matched = !!fp && fp.groups.some((g) => g.ports.some((s) => s.interface && byName.has(s.interface)));
   if (fp && matched) {

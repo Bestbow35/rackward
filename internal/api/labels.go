@@ -275,6 +275,9 @@ func (s *server) rackLabelCables(ctx context.Context, src *labelSource, ix *inde
 				return LabelEnd{DeviceID: it.DeviceID, Device: name, Iface: x.Name, Port: shown}
 			}
 		}
+		if t := s.socketText(ctx, it, port); t != "" {
+			shown = t
+		}
 		return LabelEnd{DeviceID: it.DeviceID, Device: name, Port: shown}
 	}
 	for _, c := range cables {

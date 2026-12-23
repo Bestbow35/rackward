@@ -512,6 +512,8 @@ func (f *Face) check(slots map[string]bool) error {
 			return fmt.Errorf("%s: a number is out of range", at)
 		case !slices.Contains(speeds, g.Speed) || !slices.Contains(poes, g.PoE) || !slices.Contains(roles, g.Role) || !slices.Contains(orders, g.Order):
 			return fmt.Errorf("%s: unknown speed, poe, role or order", at)
+		case g.Order == "descending" && g.Rows > 1:
+			return fmt.Errorf("%s: descending is for one row", at)
 		case len(g.Labels) > max(g.Count, 1) || len(g.Titles) > max(g.Count, 1) || len(g.Label) > 40:
 			return fmt.Errorf("%s: too many labels, or one is too long", at)
 		}
@@ -521,6 +523,47 @@ func (f *Face) check(slots map[string]bool) error {
 		return errors.New("groups: more than 256 sockets")
 	}
 	return nil
+}
+
+// Network says whether a cable of the network goes in it; a panel's jacks and a
+// UPS's surge-protected pair only pass one on.
+func (p Port) Network() bool {
+	return slices.Contains([]string{"rj45", "sfp", "sfp+", "sfp28", "qsfp+", "qsfp28"}, p.Type) &&
+		!slices.Contains([]string{"patch", "pass", "serial", "acp"}, p.Role)
+}
+
+// SocketText names a socket the way it is printed: "Port 7", "WAN", "Outlet 3",
+// "PCIe slot 1: Port 1". "" = no such model or socket. The same words as
+// socketText in web/src/gear.ts.
+func (l *Library) SocketText(id string, parts map[string]string, key string) string {
+	g := l.Get(id)
+	if g == nil {
+		return ""
+	}
+	all := l.Place(g, parts).All()
+	i := slices.IndexFunc(all, func(p Port) bool { return p.Key == key })
+	if i < 0 {
+		return ""
+	}
+	p := all[i]
+	text := cmp.Or(p.Title, p.Label)
+	if _, err := strconv.ParseUint(p.Label, 10, 32); err == nil {
+		text = "Port " + p.Label
+		if strings.HasPrefix(p.Key, "o") {
+			text = "Outlet " + p.Label
+		}
+		if p.Title != "" {
+			text += " (" + p.Title + ")"
+		}
+	}
+	if slot, _, ok := strings.Cut(key, "."); ok {
+		for _, s := range g.Slots {
+			if s.ID == slot {
+				return s.Name + ": " + text
+			}
+		}
+	}
+	return text
 }
 
 // All are the sockets of every side.

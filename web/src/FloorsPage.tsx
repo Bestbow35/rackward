@@ -25,6 +25,7 @@ import {
   type WallMaterial,
 } from "./api";
 import { cableHex } from "./cables";
+import { gearChoices, gearLibrary, gearOf, useGear, wantGear } from "./gear";
 import { bandName, field, heatColors, levelOf, paint } from "./coverage";
 import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
@@ -62,6 +63,8 @@ function rackPorts(it: RackItem | undefined, live?: Ports): { key: string; text:
     for (let i = 1; i <= n; i++) out.push({ key: `${i}`, text: `front ${i}` });
     return out;
   }
+  const exact = gearOf(it, live, gearLibrary());
+  if (exact) return gearChoices(exact, live).map((c) => ({ key: c.name, text: c.label }));
   if (live) return live.ports.filter((p) => p.physical).map((p) => ({ key: p.name, text: p.label ? `${p.name} (${p.label})` : p.name }));
   const out = [];
   for (let i = 1; i <= (it.ports || 0); i++) out.push({ key: `p${i}`, text: `port ${i}` });
@@ -134,6 +137,7 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
       .then(([f, r, d]) => {
         setRep(f);
         if (r) setRacks(r.racks ?? []);
+        if (r) wantGear((r.racks ?? []).flatMap((x) => x.items.map((it) => it.gear)), api.gearFromNetBox).catch(() => undefined);
         setDevices(d);
         setErr("");
       })
@@ -1291,6 +1295,9 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
       alive = false;
     };
   }, [liveDev]);
+  const { lib } = useGear();
+  const it = to === "rack" ? rackItems.get(rackItem) : undefined;
+  const exact = !!it && it.kind !== "patch" && !!gearOf(it, live, lib); // its ports are picked by name, never typed
   const options = to === "rack" ? rackPorts(rackItems.get(rackItem), live) : (live?.ports ?? []).filter((x) => x.physical).map((x) => ({ key: x.name, text: x.label ? `${x.name} (${x.label})` : x.name }));
   // Where a cable goes is saved when the form is left (a click elsewhere, Done, another item), not while a port
   // name is half typed (decision 0075).
@@ -1357,7 +1364,18 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
               {rackItem > 0 && (
                 <label className="field">
                   <span className="field-label">Port</span>
+                  {exact ? (
+                    <select value={rackPort} onChange={(e) => setRackPort(e.target.value)} required>
+                      {!options.some((o) => o.key === rackPort) && <option value={rackPort}>{rackPort || "Choose…"}</option>}
+                      {options.map((o) => (
+                        <option key={o.key} value={o.key}>
+                          {o.text}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
                   <input list={`fl-ports-${item.id}-${jp.port}`} value={rackPort} onChange={(e) => setRackPort(e.target.value)} placeholder={rackItems.get(rackItem)?.kind === "patch" ? "r7 (back 7)" : "port"} required />
+                  )}
                   <datalist id={`fl-ports-${item.id}-${jp.port}`}>
                     {options.map((o) => (
                       <option key={o.key} value={o.key}>

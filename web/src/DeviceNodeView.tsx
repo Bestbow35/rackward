@@ -1,6 +1,8 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { TopoNode, WirelessLink } from "./api";
 import { Icon } from "./Icons";
+import type { Front } from "./front";
+import { FrontView } from "./FrontView";
 import { bandText, signalColor, wifiText } from "./wifi";
 import { bmcKind, controllerKind, hostName } from "./bmc";
 import { MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
@@ -21,6 +23,8 @@ export interface DeviceNodeData extends Record<string, unknown> {
   problem?: Problem; // what is wrong with it
   port?: { tag: string; title: string }; // where it is plugged in
   fold?: Fold; // not a device: the clients of one
+  front?: Front; // a router or switch drawn as the hardware it is
+  frontX?: number; // where that card starts, from the node's own left
   details?: CardDetails; // what's running on it, its pools and drives
 }
 
@@ -179,6 +183,26 @@ function keyFact({ device: d, problem }: DeviceNodeData): string {
   return d.mgmt_ip || d.model_name || d.model || (kindLabel[d.kind] ?? d.kind);
 }
 
+/** Whether a card can be its hardware: not one whose bottom row says something only it does. */
+export const canFront = (d: TopoNode) => !d.bmc && !d.bmc_of && !d.guests?.total && !d.wifi_only;
+
+/** Under the name of a card with a front. */
+export function frontText(data: DeviceNodeData): string {
+  const d = data.device;
+  return data.mark?.note || trouble(data) || (statusOf(d) === "nodata" && `no data since ${sinceText(d.no_data!.since)}`) || [d.model_name || d.model || d.vendor, d.mgmt_ip].filter(Boolean).join(" · ") || (kindLabel[d.kind] ?? d.kind);
+}
+
+/** What is wrong, short, for a card without the row that says it; "" when nothing is. */
+function trouble({ device: d, problem }: DeviceNodeData): string {
+  return [
+    problem?.alerts ? `${problem.alerts} alert${problem.alerts === 1 ? "" : "s"}` : "",
+    d.health?.degraded ? `${d.health.degraded} degraded` : "",
+    d.health?.warning ? `${d.health.warning} warning${d.health.warning === 1 ? "" : "s"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const d = data.device;
   const st = statusOf(d);
@@ -251,6 +275,36 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
           </span>
         )}
         <span className={`node-dot dot-${st}`} aria-label={statusText[st]} />
+      </div>
+    );
+  }
+  const front = data.front;
+  if (front) {
+    const bad = !data.mark?.note && trouble(data) ? (data.problem?.alerts || d.health?.degraded ? "bad" : "warn") : "";
+    // Wider than its place on the map, which stays an ordinary card's, so nothing that was placed moves.
+    return (
+      <div className="node-slot">
+        {handles}
+        <div className={`${cls} fronted`} style={{ width: front.w, marginLeft: data.frontX }} title={`${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${wrong}`}>
+          <div className="node-top">
+            <div className="node-icon">
+              <KindIcon kind={d.kind} />
+            </div>
+            <div className="node-body">
+              <div className="node-name">
+                <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} />
+                <span>{d.name || d.mgmt_ip}</span>
+                {st !== "up" && st !== "nodata" && <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
+              </div>
+              <div className={`node-far ${data.mark?.note ? "said" : bad}`}>
+                {port}
+                {data.mark?.note || keyFact(data)}
+              </div>
+              <div className={`node-sub ${data.mark?.note ? "said" : bad}`}>{frontText(data)}</div>
+            </div>
+          </div>
+          <FrontView id={d.id} front={front} />
+        </div>
       </div>
     );
   }

@@ -38,6 +38,35 @@ func LoadOwnGear(ctx context.Context, d GearData, lib *gear.Library) error {
 	return nil
 }
 
+// itemGear is a rack item's exact model and its parts: one device, one model, so
+// a linked device's chosen model goes first (decision 0119). nil = it has none.
+func (s *server) itemGear(ctx context.Context, it store.RackItem) (*gear.Gear, map[string]string) {
+	if s.gear == nil || it.Gear == "" {
+		return nil, nil
+	}
+	if fd, ok := s.data.(FaceplateData); ok && it.DeviceID != "" {
+		if o, err := fd.FaceplateOverride(ctx, it.DeviceID); err == nil && o != nil && o.Model != "" {
+			if g := s.gear.Get(o.Model); g != nil {
+				return g, o.Parts
+			}
+		}
+	}
+	return s.gear.Get(it.Gear), it.Parts
+}
+
+// socketText names a port of a rack item's exact model as it is printed; "" =
+// it has none, or it is a patch panel, whose ports have a front and a back.
+func (s *server) socketText(ctx context.Context, it store.RackItem, port string) string {
+	if it.Kind == "patch" {
+		return ""
+	}
+	g, parts := s.itemGear(ctx, it)
+	if g == nil {
+		return ""
+	}
+	return s.gear.SocketText(g.ID, parts, port)
+}
+
 // GearRow is a model with its sockets placed, usual parts fitted.
 type GearRow struct {
 	*gear.Gear
@@ -119,6 +148,20 @@ func (s *server) gearNetBox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.gearRow(g, false))
+}
+
+// GET /api/gear/copy?id=: a model with its groups, to start the user's own from.
+// The list leaves the groups of built-in models out.
+func (s *server) gearCopy(w http.ResponseWriter, r *http.Request) {
+	if !s.gearReady(w) {
+		return
+	}
+	g := s.gear.Get(r.URL.Query().Get("id"))
+	if g == nil {
+		writeError(w, http.StatusNotFound, "no such model")
+		return
+	}
+	writeJSON(w, http.StatusOK, s.gearRow(g, true))
 }
 
 // POST /api/gear/preview: the user's form, placed; 400 says what is wrong.

@@ -1,4 +1,4 @@
-import type { Gear } from "./gear";
+import type { Gear, OwnGear } from "./gear";
 // Types mirror internal/api (inventory.go, auth.go, stream.go).
 
 export type DeviceKind = "switch" | "router" | "ap" | "server" | "nas" | "unmanaged" | "client" | "other";
@@ -3290,6 +3290,10 @@ export const api = {
   scan: () => call<{ queued: boolean }>("POST", "/api/scan", {}),
   ports: (id: string) => call<Ports>("GET", `/api/devices/${encodeURIComponent(id)}/ports`),
   gearFromNetBox: (slug: string) => call<Gear>("GET", `/api/gear/nb/${encodeURIComponent(slug)}`),
+  gearCopy: (id: string) => call<Gear & OwnGear>("GET", `/api/gear/copy?id=${encodeURIComponent(id)}`),
+  previewGear: (g: OwnGear) => call<Gear>("POST", "/api/gear/preview", g),
+  saveGear: (slug: string, g: OwnGear) => call<Gear>("PUT", `/api/gear/my/${encodeURIComponent(slug)}`, g),
+  removeGear: (slug: string) => call<void>("DELETE", `/api/gear/my/${encodeURIComponent(slug)}`),
   saveFaceplate: (id: string, faceplate: { model?: string; parts?: Record<string, string>; layout?: Layout | null } | null) =>
     call<{ faceplate: Faceplate }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { faceplate }),
   faceplateLayouts: () => call<{ builtin: LayoutTemplate[]; saved: SavedLayout[] }>("GET", "/api/faceplates/layouts"),

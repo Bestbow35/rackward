@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { api, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
 import { cableHex, guessMedia, mediaNames, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
 import { createPortal } from "react-dom";
+import { gearLibrary, gearOf, gearPortText } from "./gear";
 import { presetFor } from "./hardware";
 import { RunCard, type RunNames } from "./RackRoute";
 import { runOf } from "./rackView";
@@ -116,8 +117,12 @@ export function buildWires(opts: {
     const it = items.get(e.item);
     return it?.device_id ? live.get(it.device_id)?.ports.find((p) => p.name === e.port) : undefined;
   };
+  const gearText = (e: WireEnd) => {
+    const it = items.get(e.item);
+    return it && gearPortText(gearOf(it, it.device_id ? live.get(it.device_id) : undefined, gearLibrary()), e.port);
+  };
   // The port's own name, with its faceplate position's ("Port7 (1gb 1)", decision 0083).
-  const name = (e: WireEnd) => `${itemName(items.get(e.item), byId)} ${livePort(e)?.display ?? portName(e.port)}`;
+  const name = (e: WireEnd) => `${itemName(items.get(e.item), byId)} ${livePort(e)?.display ?? gearText(e) ?? portName(e.port)}`;
 
   const out: Wire[] = [];
   const used = new Set<string>();
@@ -725,9 +730,12 @@ function Swatches({ colors, color, setColor }: { colors: string[]; color: string
 }
 
 export type PortChoices = (item: number) => { name: string; label: string }[];
+/** A saved cable end for people: its live name, its name on the exact model, or its key in words. */
+export type PortText = (item: number, port: string) => string;
 
 /** Pick which port of an item an end is in (only for items with known ports). */
-function EndPort({ label, choices, value, onChange, saved }: {
+function EndPort({ label, choices, value, onChange, saved, text }: {
+  text: (port: string) => string;
   label: string;
   choices: { name: string; label: string }[];
   value: string;
@@ -739,24 +747,25 @@ function EndPort({ label, choices, value, onChange, saved }: {
     <label className="wide">
       {label}
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {!known && <option value={value}>{portName(value)} (not a jack)</option>}
+        {!known && <option value={value}>{text(value)} (not a jack)</option>}
         {choices.map((c) => (
           <option key={c.name} value={c.name}>
             {c.label}
           </option>
         ))}
       </select>
-      {saved && saved !== value && <span className="muted small">Saved on {portName(saved)}, which is a bond, not a jack: save to put it on {portName(value)}.</span>}
+      {saved && saved !== value && <span className="muted small">Saved on {text(saved)}, which is a bond, not a jack: save to put it on {text(value)}.</span>}
     </label>
   );
 }
 
 /** Edit a cable that was typed in. */
-export function CableForm({ wire, ends, colors, portChoices, racks, byId, suggest, onClose, onDone, onStored }: {
+export function CableForm({ wire, ends, colors, portChoices, portText, racks, byId, suggest, onClose, onDone, onStored }: {
   wire: Wire;
   ends: [string, string];
   colors: string[];
   portChoices: PortChoices;
+  portText: PortText;
   racks: Rack[];
   byId: Map<string, TopoNode>;
   /** Where the far end should go now (e.g. the iDRAC it goes to is a server's in a rack). */
@@ -835,11 +844,11 @@ export function CableForm({ wire, ends, colors, portChoices, racks, byId, sugges
         </div>
         {wire.link && <p className="muted small">Carries the discovered link {wire.title.split(" · ")[0]}.</p>}
         <div className="form-grid">
-          {aChoices.length > 0 && <EndPort label="First end, port" choices={aChoices} value={aPort} onChange={setAPort} saved={c.a_port !== aPort && c.a_port === wire.a.port ? undefined : c.a_port} />}
+          {aChoices.length > 0 && <EndPort text={(x) => portText(c.a_item, x)} label="First end, port" choices={aChoices} value={aPort} onChange={setAPort} saved={c.a_port !== aPort && c.a_port === wire.a.port ? undefined : c.a_port} />}
           {suggest && bItem !== suggest.item && (
             <div className="wide replug-hint">
               <span>
-                {suggest.why} Plug this end into {itemName(racks.flatMap((r) => r.items).find((it) => it.id === suggest.item), byId)}, {portName(suggest.port)}?
+                {suggest.why} Plug this end into {itemName(racks.flatMap((r) => r.items).find((it) => it.id === suggest.item), byId)}, {portText(suggest.item, suggest.port)}?
               </span>
               <button type="button" className="primary small" onClick={() => (setBItem(suggest.item), setBPort(suggest.port))}>
                 Plug it in there
@@ -864,7 +873,7 @@ export function CableForm({ wire, ends, colors, portChoices, racks, byId, sugges
             </select>
           </label>
           {bItem > 0 && bChoices.length > 0 && (
-            <EndPort label="Other end, port" choices={bChoices} value={bPort} onChange={setBPort} saved={bItem === c.b_item ? c.b_port : undefined} />
+            <EndPort text={(x) => portText(bItem, x)} label="Other end, port" choices={bChoices} value={bPort} onChange={setBPort} saved={bItem === c.b_item ? c.b_port : undefined} />
           )}
           {bItem > 0 && bChoices.length === 0 && (
             <label className="wide">
@@ -935,7 +944,7 @@ export function CableForm({ wire, ends, colors, portChoices, racks, byId, sugges
 /** Route a discovered link the way it really runs: through a patch panel, to
  * a device in a rack or out of the rack. Saved as cables tied to the link, all
  * at once. */
-export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices, onClose, onDone }: {
+export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices, portText, onClose, onDone }: {
   wire: Wire;
   via?: { panel: number; port: number }; // the patch panel port it was plugged into
   racks: Rack[];
@@ -943,6 +952,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
   byId: Map<string, TopoNode>;
   colors: string[];
   portChoices: PortChoices;
+  portText: PortText;
   onClose: () => void;
   onDone: (msg: string) => void;
 }) {
@@ -967,7 +977,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
     const c = cables.find((x) => (x.a_item === it.id && x.a_port === `r${n}`) || (x.b_item === it.id && x.b_port === `r${n}`));
     if (!c) return "";
     const [item, port] = c.a_item === it.id && c.a_port === `r${n}` ? [c.b_item, c.b_port] : [c.a_item, c.a_port];
-    return item ? `${itemName(items.get(item), byId)} ${portName(port ?? "")}` : (c.exit ?? "");
+    return item ? `${itemName(items.get(item), byId)} ${portText(item, port ?? "")}` : (c.exit ?? "");
   };
 
   const otherDevice = wire.b ? itemName(items.get(wire.b.item), byId) : (wire.exit ?? "");
@@ -1011,7 +1021,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
     });
   };
 
-  const from = `${itemName(items.get(wire.a.item), byId)} ${portName(wire.a.port)}`;
+  const from = `${itemName(items.get(wire.a.item), byId)} ${portText(wire.a.item, wire.a.port)}`;
   return (
     <DockPanel title="Route this cable" onClose={onClose}>
       <form onSubmit={save}>
@@ -1060,7 +1070,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
                 {rackOf.get(wire.b.item)?.id !== rackOf.get(wire.a.item)?.id ? ` in ${rackOf.get(wire.b.item)?.name}` : ""}
                 {bChoices.length > 0 ? (
                   <select value={bPort} onChange={(e) => (setBPort(e.target.value), setDest("device"))} aria-label="Port on the other end" style={{ marginLeft: 6 }}>
-                    {!bChoices.some((c) => c.name === bPort) && <option value={bPort}>{portName(bPort)}</option>}
+                    {!bChoices.some((c) => c.name === bPort) && <option value={bPort}>{portText(wire.b.item, bPort)}</option>}
                     {bChoices.map((c) => (
                       <option key={c.name} value={c.name}>
                         {c.label}
@@ -1068,7 +1078,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
                     ))}
                   </select>
                 ) : (
-                  <span className="muted">, {portName(bPort || "nic")}</span>
+                  <span className="muted">, {portText(wire.b.item, bPort || "nic")}</span>
                 )}
               </label>
             )}
@@ -1121,13 +1131,14 @@ type Hop = { panel: number; port: number; enter: "front" | "back" };
 /** Build a cable route by hand (no discovered link needed, e.g. cables plugged
  * in with no link yet): a start port, any patch panels it passes through, and
  * where it ends (a port, or out of the rack). Saved as its cables, all at once. */
-export function RouteBuilder({ start: start0, racks, cables, byId, colors, portChoices, onPick, armed, onClose, onDone }: {
+export function RouteBuilder({ start: start0, racks, cables, byId, colors, portChoices, portText, onPick, armed, onClose, onDone }: {
   start?: WireEnd;
   racks: Rack[];
   cables: RackCable[];
   byId: Map<string, TopoNode>;
   colors: string[];
   portChoices: PortChoices;
+  portText: PortText;
   onPick: PortPick; // ask the rack to hand over the next clicked port (null: stop)
   armed: boolean; // the rack is waiting for a port click (Esc can disarm it)
   onClose: () => void;
@@ -1211,7 +1222,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
     const b = i + 1 < points.length ? points[i + 1] : toItem ? end : undefined;
     segs.push({ a, b });
   }
-  const name = (e: WireEnd) => `${itemName(byItem.get(e.item)?.it, byId)} ${portName(e.port)}`;
+  const name = (e: WireEnd) => `${itemName(byItem.get(e.item)?.it, byId)} ${portText(e.item, e.port)}`;
   const problems: string[] = [];
   const used = new Set<string>();
   for (const e of [...points, ...(toItem ? [end] : [])]) {
@@ -1257,7 +1268,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
       return <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="port name" aria-label={aria} maxLength={64} />;
     return (
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={aria} disabled={!item}>
-        {!ch.some((c) => c.name === value) && <option value={value}>{value ? portName(value) : "Choose…"}</option>}
+        {!ch.some((c) => c.name === value) && <option value={value}>{value ? portText(item, value) : "Choose…"}</option>}
         {ch.map((c) => (
           <option key={c.name} value={c.name} disabled={taken.has(`${item}:${c.name}`)}>
             {c.label}

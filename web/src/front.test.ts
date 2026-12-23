@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import type { Block, PortDTO, Ports } from "./api";
+import { speedColor } from "./cables";
+import { frontOf, frontRooms, HEAD_H, plugInto, RACK_W } from "./front";
+import { NODE_H, NODE_W } from "./layout";
+
+const port = (n: number, x: Partial<PortDTO> = {}) => ({ name: `Port ${n}`, kind: "rj45", oper_up: false, physical: true, links: [], ...x }) as unknown as PortDTO;
+const block = (rows: number, cols: number, from = 1, type = "rj45", x: Partial<Block> = {}): Block => ({
+  type,
+  rows,
+  cols,
+  ports: Array.from({ length: rows * cols }, (_, i) => ({ slot: from + i, number: from + i, row: i % rows, col: Math.floor(i / rows), label: `${from + i}`, kind: type, interface: `Port ${from + i}` })),
+  ...x,
+});
+const device = (groups: Block[], ports: PortDTO[]) => ({ device_id: "d", name: "sw-core-01", kind: "switch", unattached: [], ports, faceplate: { groups, extra: [], look: "silver" } }) as unknown as Ports;
+const many = (n: number) => Array.from({ length: n }, (_, i) => port(i + 1));
+
+describe("frontOf", () => {
+  it("fits any front, with no port on another", () => {
+    for (const d of [
+      device([block(1, 5)], many(5)),
+      device([block(1, 24, 1, "rj45", { cluster_cols: 8 }), block(1, 2, 25, "sfp+")], many(26)),
+      device([block(2, 24, 1, "rj45", { cluster_cols: 6 }), block(2, 2, 49, "sfp+", { gap: 1 })], many(52)),
+      device([block(2, 12), block(2, 12, 25, "rj45", { break: true })], many(48)),
+    ]) {
+      const f = frontOf(d)!;
+      expect(f.ports).toHaveLength(d.ports.length);
+      expect(f.w).toBeLessThanOrEqual(RACK_W);
+      expect(HEAD_H + f.h).toBeLessThanOrEqual(NODE_H + 10);
+      for (const [i, p] of f.ports.entries()) {
+        expect(p.w).toBeGreaterThan(3);
+        expect(p.h).toBeGreaterThan(3);
+        expect(p.x + p.w).toBeLessThanOrEqual(f.w + 0.1);
+        expect(p.y + p.h).toBeLessThanOrEqual(f.h + 0.1);
+        for (const q of f.ports.slice(i + 1)) expect(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y).toBe(true);
+      }
+    }
+  });
+
+  it("gives a port in use its cable's color", () => {
+    const f = frontOf(device([block(1, 3)], [port(1, { oper_up: true, speed_mbps: 1000 }), port(2, { speed_mbps: 1000 }), port(3, { oper_up: true })]))!;
+    expect(f.ports[0]!.color).toBe(speedColor(1000));
+    expect(f.ports[1]!.color).toBeUndefined();
+    expect(f.ports[2]!.color).toBeDefined();
+    expect(f.up).toBe(2);
+    expect(f.finish).toBe("silver");
+  });
+
+  it("draws the ports it knows without a front, and nothing without ports", () => {
+    expect(frontOf({ ...device([], many(8)), faceplate: null })!.ports).toHaveLength(8);
+    expect(frontOf(device([], []))).toBeNull();
+  });
+});
+
+describe("plugInto", () => {
+  const f = frontOf(device([block(2, 12)], many(24)))!;
+  const mid = (n: number) => f.ports[n - 1]!.x + f.ports[n - 1]!.w / 2;
+  it("goes from the edge into the right socket, from below and from above", () => {
+    for (const n of [1, 2, 23, 24])
+      for (const side of ["top", "bottom"] as const) {
+        const p = plugInto(f, [`Port ${n}`], side, 100)!;
+        const [first, last] = [p.path[0]!, p.path.at(-1)!];
+        expect(first).toEqual({ x: p.edge, y: side === "top" ? 0 : HEAD_H + f.h });
+        const s = f.ports[n - 1]!;
+        expect(last.x).toBeCloseTo(mid(n));
+        expect(last.y).toBeGreaterThan(HEAD_H + s.y);
+        expect(last.y).toBeLessThan(HEAD_H + s.y + s.h);
+      }
+  });
+  it("comes down past the name, not over it", () => {
+    expect(plugInto(f, ["Port 1"], "top", 150)!.edge).toBeGreaterThanOrEqual(150);
+  });
+  it("plugs in every cable of a bond, and none it doesn't know", () => {
+    expect(plugInto(frontOf(device([block(1, 8)], many(8)))!, ["Port 3", "Port 4"], "bottom", 100)!.more).toHaveLength(1);
+    expect(plugInto(f, ["Port 99"], "bottom", 100)).toBeNull();
+  });
+});
+
+describe("frontRooms", () => {
+  const card = (x: number, y = 0) => ({ x, y, w: NODE_W, h: NODE_H });
+  const over = (a: { x: number; w: number }, b: { x: number; w: number }) => a.x < b.x + b.w && b.x < a.x + a.w;
+  it("is whole and centered on its card's place where nothing is beside it", () => {
+    expect(frontRooms(new Map([["a", card(100)], ["b", card(100, 200)]]), new Map([["a", RACK_W]])).get("a")).toEqual({ x: 100 - (RACK_W - NODE_W) / 2, w: RACK_W });
+  });
+  it("moves aside for a card on one side", () => {
+    const r = frontRooms(new Map([["a", card(0)], ["b", card(274)]]), new Map([["a", RACK_W]])).get("a")!;
+    expect(r.w).toBe(RACK_W);
+    expect(r.x + r.w).toBeLessThan(274);
+  });
+  it("never lies over a card or another front", () => {
+    for (const gap of [240, 274, 300, 420, 560]) {
+      const cards = new Map(["a", "b", "c", "d"].map((id, i) => [id, card(i * gap)]));
+      const rooms = frontRooms(cards, new Map([["a", RACK_W], ["b", RACK_W], ["c", RACK_W]]));
+      const all = [...cards].map(([id, b]) => rooms.get(id) ?? b);
+      all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(over(a, b)).toBe(false)));
+    }
+  });
+});

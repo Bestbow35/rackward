@@ -54,12 +54,22 @@ func TestGearAPI(t *testing.T) {
 		t.Errorf("no such type: %d", resp.StatusCode)
 	}
 
+	if resp, body := do(t, nil, "GET", u+"/api/gear/copy?id=mikrotik-crs326-24g-2s-rm", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"groups"`) || !strings.Contains(body, `"own":true`) {
+		t.Errorf("copy: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := do(t, nil, "GET", u+"/api/gear/copy?id=no-such-model", ""); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("copy of an unknown model: %d", resp.StatusCode)
+	}
+
 	box := `{"brand": "Me", "model": "Box", "category": "network", "kind": "switch", "u": 1, "mount": "rack19", "front": {"checked": false, "groups": [{"type": "rj45", "count": 5}]}}`
 	if resp, body := do(t, nil, "POST", u+"/api/gear/preview", box); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"p5"`) {
 		t.Errorf("preview: %d %s", resp.StatusCode, body)
 	}
 	if resp, body := do(t, nil, "POST", u+"/api/gear/preview", strings.Replace(box, "rj45", "rj11", 1)); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "rj11") {
 		t.Errorf("preview of a wrong socket: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := do(t, nil, "POST", u+"/api/gear/preview", strings.Replace(box, `"count": 5`, `"count": 4, "rows": 2, "order": "descending"`, 1)); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("preview of two descending rows: %d %s", resp.StatusCode, body)
 	}
 	if resp, body := do(t, nil, "PUT", u+"/api/gear/my/box", box); resp.StatusCode != http.StatusOK {
 		t.Fatalf("save: %d %s", resp.StatusCode, body)

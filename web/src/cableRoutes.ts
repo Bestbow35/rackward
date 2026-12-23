@@ -12,9 +12,22 @@
 // A label that would cover another, a device or some other cable slides out
 // along its own cable. Lanes are far enough apart for a label on each.
 
+import type { Plug } from "./front";
 import type { Box } from "./snap";
 
 export type Point = { x: number; y: number };
+
+/** What is drawn of a cable over a device's front. */
+export interface InFront {
+  lines: Point[][];
+  num?: Plug["num"];
+}
+
+/** A cable's way into its socket, from below the device and from above it. */
+export interface Plugs {
+  bottom: Plug;
+  top: Plug;
+}
 
 export interface Cable {
   id: string;
@@ -26,6 +39,9 @@ export interface Cable {
   midLabel: string; // what's written on the middle, if anything
   aSaid?: boolean; // the device at the other end already shows this label
   bSaid?: boolean;
+  apart?: boolean; // on a way of its own, not one shared with others that go in beside it (it is down)
+  aPlug?: Plugs; // the socket this end goes into, on a device drawn as its front
+  bPlug?: Plugs;
 }
 
 /** A drawn cable, and where its labels go. */
@@ -38,6 +54,9 @@ export interface Route {
   tightA?: boolean; // no clear spot for it, or said elsewhere: shown only when the cable is lit
   tightB?: boolean;
   tightMid?: boolean;
+  miniMid?: boolean; // there is room for a small mark, not for the words
+  pa?: InFront; // each end's last stretch, over the device and into its socket
+  pb?: InFront;
 }
 
 type Side = "top" | "bottom" | "left" | "right";
@@ -164,22 +183,20 @@ function along(ps: Point[], d: number): Point {
 }
 
 /** The middle of the longest stretch: a square cable's lane, a straight one's
- * middle. Or the nearest spot to it, on that stretch, that is `clear`. */
+ * middle. Or the nearest spot to it that is `clear`, there or else on the next longest. */
 function middle(ps: Point[], clear: (at: Point) => boolean): { at: Point; tight: boolean } {
-  let best = { l: -1, p: ps[0]!, q: ps[0]! };
-  for (let i = 1; i < ps.length; i++) {
-    const [p, q] = [ps[i - 1]!, ps[i]!];
-    const l = Math.hypot(q.x - p.x, q.y - p.y);
-    if (l > best.l) best = { l, p, q };
+  const parts = ps.slice(1).map((q, i) => ({ p: ps[i]!, q, l: Math.hypot(q.x - ps[i]!.x, q.y - ps[i]!.y) }));
+  parts.sort((a, b) => b.l - a.l);
+  const on = ({ p, q }: { p: Point; q: Point }, k: number) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
+  for (const part of parts) {
+    for (let d = 0; d <= part.l * 0.4; d += 8)
+      for (const k of [0.5 + d / (part.l || 1), 0.5 - d / (part.l || 1)]) if (clear(on(part, k))) return { at: on(part, k), tight: false };
   }
-  const { l, p, q } = best;
-  const at = (k: number) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
-  for (let d = 0; d <= l * 0.4; d += 8) for (const k of [0.5 + d / (l || 1), 0.5 - d / (l || 1)]) if (clear(at(k))) return { at: at(k), tight: false };
-  return { at: at(0.5), tight: true };
+  return { at: parts[0] ? on(parts[0], 0.5) : ps[0]!, tight: true };
 }
 
 /** Cables with square corners, as points from source to target; those between devices beside each other are left out. */
-function squareCables(boxes: Map<string, Box>, cables: Cable[]): Map<string, Point[]> {
+function squareCables(boxes: Map<string, Box>, cables: Cable[], plugged: Map<string, { a?: InFront; b?: InFront }>): Map<string, Point[]> {
   const all = [...boxes.values()];
   const out = new Map<string, Point[]>();
   interface Run {
@@ -188,6 +205,8 @@ function squareCables(boxes: Map<string, Box>, cables: Cable[]): Map<string, Poi
     flip: boolean; // the source is the lower one
     side: -1 | 0 | 1; // it goes in at the left or right side; 0 = at the top
     x: number; // where it comes down
+    start?: number; // where it leaves, when its socket is known
+    fixed: boolean; // it comes down over its socket
   }
   const from = new Map<string, { up: Box; runs: Run[] }>();
   const into = new Map<string, Run[]>(); // the ones coming down on a device's top
@@ -205,7 +224,21 @@ function squareCables(boxes: Map<string, Box>, cables: Cable[]): Map<string, Poi
     const right = lo.x + lo.w + BESIDE;
     const beside = lo.h < PILL || crossed(top, lo.y) > 0;
     const side = !beside ? 0 : crossed(left, lo.y) <= crossed(right, lo.y) ? -1 : 1;
-    const run: Run = { c, lo, flip, side, x: (side === 0 ? top : side < 0 ? left : right) + c.offset * (side === 0 ? 1 : 0.4) };
+    const out = (flip ? c.bPlug : c.aPlug)?.bottom;
+    const into_ = side === 0 ? (flip ? c.aPlug : c.bPlug)?.top : undefined;
+    const run: Run = {
+      c, lo, flip, side,
+      x: into_ ? lo.x + into_.edge : (side === 0 ? top : side < 0 ? left : right) + c.offset * (side === 0 ? 1 : 0.4) + (c.apart ? side * APART : 0),
+      start: out && up.x + out.edge,
+      fixed: !!into_,
+    };
+    const over = (b: Box, p?: Plug): InFront | undefined =>
+      p && {
+        lines: [...(p.more ?? []), p.path].map((l) => l.map((q) => ({ x: b.x + q.x, y: b.y + q.y }))),
+        num: p.num && { ...p.num, x: b.x + p.num.x, y: b.y + p.num.y },
+      };
+    const [ends, starts] = [over(lo, into_), over(up, out)];
+    plugged.set(c.id, flip ? { a: ends, b: starts } : { a: starts, b: ends });
     const [upID, loID] = flip ? [c.target, c.source] : [c.source, c.target];
     const g = from.get(upID);
     if (g) g.runs.push(run);
@@ -214,10 +247,16 @@ function squareCables(boxes: Map<string, Box>, cables: Cable[]): Map<string, Poi
   }
   // Cables from several devices onto one don't end on the same spot.
   for (const [id, runs] of into) {
-    if (runs.length < 2) continue;
-    const startX = (r: Run) => (r.flip ? boxes.get(r.c.target)! : boxes.get(r.c.source)!).x;
-    runs.sort((p, q) => startX(p) - startX(q) || p.c.offset - q.c.offset);
+    if (runs.some((r) => r.fixed)) continue;
     const b = boxes.get(id)!;
+    // Straight down from its socket where that is over the device.
+    if (runs.length < 2) {
+      const s = runs[0]!.start;
+      if (s !== undefined && s > b.x + 20 && s < b.x + b.w - 20) runs[0]!.x = s;
+      continue;
+    }
+    const startX = (r: Run) => r.start ?? (r.flip ? boxes.get(r.c.target)! : boxes.get(r.c.source)!).x;
+    runs.sort((p, q) => startX(p) - startX(q) || p.c.offset - q.c.offset);
     const gap = Math.min(PORT_GAP, (b.w - 40) / (runs.length - 1));
     runs.forEach((r, i) => (r.x = b.x + b.w / 2 + (i - (runs.length - 1) / 2) * gap));
   }
@@ -229,27 +268,40 @@ function squareCables(boxes: Map<string, Box>, cables: Cable[]): Map<string, Poi
     const xs = [...new Set(runs.map((r) => Math.round(r.x)))].sort((p, q) => p - q);
     const gap = Math.min(PORT_GAP, (up.w - 40) / Math.max(1, xs.length - 1));
     const start = new Map(xs.map((x, i) => [x, middle + (i - (xs.length - 1) / 2) * gap]));
-    // One straight below its port needs no lane. The others: the furthest takes the lane nearest the device, each
-    // way, so they never cross.
-    const lane = new Map<number, number>();
-    const lefts = xs.filter((x) => x < start.get(x)!);
-    const rights = xs.filter((x) => x >= start.get(x)!).reverse();
-    for (const way of [lefts, rights]) {
-      if (way.length === 0) continue;
-      // Each lane stays above where its own cables go in, and above the devices of this way that it passes over.
-      const mine = runs.filter((r) => way.includes(Math.round(r.x)));
-      const room = way.map((x) => {
-        const [l, r] = [Math.min(x, start.get(x)!), Math.max(x, start.get(x)!)];
-        return Math.min(...mine.filter((m) => Math.round(m.x) === x).map(entry), ...mine.filter((m) => m.lo.x < r && m.lo.x + m.lo.w > l).map((m) => m.lo.y)) - foot - LANE_NEAR;
-      });
-      const first = Math.min(LANE_FROM, Math.max(LANE_NEAR, Math.min(...room.map((y, i) => y - i * LANE))), (Math.min(...room) + LANE_NEAR) / 2);
-      const step = Math.min(LANE, ...room.slice(1).map((y, i) => Math.max(0, y - first) / (i + 1)));
-      way.forEach((x, i) => lane.set(x, foot + first + i * step));
+    const startOf = (r: Run) => r.start ?? start.get(Math.round(r.x))!;
+    // A lane for each place they come down, unless that is straight below.
+    const ways = xs
+      .map((x) => {
+        const mine = runs.filter((r) => Math.round(r.x) === x);
+        const from = mine.map(startOf);
+        const [l, r] = [Math.min(x, ...from), Math.max(x, ...from)];
+        // Above where its own cables go in, and above the devices of these cables that it passes over.
+        const room = Math.min(...mine.map(entry), ...runs.filter((m) => m.lo.x < r && m.lo.x + m.lo.w > l).map((m) => m.lo.y)) - foot - LANE_NEAR;
+        return { x, from, l, r, room };
+      })
+      .filter((w) => w.r - w.l >= 3)
+      .sort((p, q) => q.r - q.l - (p.r - p.l) || p.x - q.x);
+    type Way = (typeof ways)[number];
+    // How often two cross with `p` in the lane nearer the device: its own way down against the other's lane, and back.
+    const crossings = (p: Way, q: Way) => (p.x > q.l && p.x < q.r ? 1 : 0) + q.from.filter((f) => f > p.l && f < p.r).length;
+    for (let pass = 0, moved = true; moved && pass < ways.length; pass++) {
+      moved = false;
+      for (let i = 1; i < ways.length; i++) {
+        const [p, q] = [ways[i - 1]!, ways[i]!];
+        if (crossings(q, p) < crossings(p, q)) ([ways[i - 1], ways[i]] = [q, p]), (moved = true);
+      }
     }
+    // Those that don't meet share a lane.
+    const nth: number[] = [];
+    ways.forEach((w, i) => nth.push(Math.max(-1, ...ways.slice(0, i).map((o, k) => (o.l < w.r + 8 && o.r > w.l - 8 ? nth[k]! : -1))) + 1));
+    const rooms = ways.map((w, i) => ({ y: w.room, i: nth[i]! }));
+    const first = Math.min(LANE_FROM, Math.max(LANE_NEAR, Math.min(...rooms.map((r) => r.y - r.i * LANE))), (Math.min(...rooms.map((r) => r.y)) + LANE_NEAR) / 2);
+    const step = Math.min(LANE, ...rooms.filter((r) => r.i > 0).map((r) => Math.max(0, r.y - first) / r.i));
+    const lane = new Map(ways.map((w, i) => [w.x, foot + first + nth[i]! * step]));
     for (const r of runs) {
       const k = Math.round(r.x);
-      const y = lane.get(k)!;
-      const a = { x: start.get(k)!, y: foot };
+      const y = lane.get(k) ?? foot + LANE_FROM;
+      const a = { x: startOf(r), y: foot };
       const end = r.side === 0 ? { x: r.x, y: r.lo.y } : { x: r.side < 0 ? r.lo.x : r.lo.x + r.lo.w, y: entry(r) };
       const ps =
         Math.abs(a.x - r.x) < 3
@@ -303,13 +355,16 @@ function straightCables(boxes: Map<string, Box>, cables: Cable[]): Map<string, P
   return out;
 }
 
+const APART = 7;
+const MARK = 11; // across, the mark on a cable that is down (.edge-mid.mini)
 const CABLE_AIR = 2; // between a label and the middle of a cable that isn't its own
 const LABEL_FAR = 240; // a label goes no further along its cable than this
 
 /** Routes every cable whose two devices are in `boxes`. */
 export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = true): Map<string, Route> {
+  const plugged = new Map<string, { a?: InFront; b?: InFront }>();
   const drawn = cables.filter((c) => boxes.has(c.source) && boxes.has(c.target)).sort((x, y) => x.id.localeCompare(y.id));
-  const lines = square ? squareCables(boxes, drawn) : new Map<string, Point[]>();
+  const lines = square ? squareCables(boxes, drawn, plugged) : new Map<string, Point[]>();
   for (const [id, ps] of straightCables(boxes, drawn.filter((c) => !lines.has(c.id)))) lines.set(id, ps);
 
   const devices = [...boxes.values()];
@@ -369,11 +424,14 @@ export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = t
   );
 
   // What is written on the middle goes last: it can sit anywhere along there.
-  const mids = new Map<string, { at: Point; tight: boolean }>();
+  const mids = new Map<string, { at: Point; tight: boolean; mini?: boolean }>();
   for (const c of drawn) {
     const ps = lines.get(c.id)!;
+    const clear = (r: Box) => !(onAnother(c.id, r) || taken.some((o) => covers(r, o)) || devices.some((o) => covers(r, o)));
     const box = (at: Point) => rect(at, labelW(c.midLabel), LABEL_H);
-    const m = middle(ps, (p) => !c.midLabel || !(onAnother(c.id, box(p)) || taken.some((o) => covers(box(p), o))));
+    let m: { at: Point; tight: boolean; mini?: boolean } = middle(ps, (p) => !c.midLabel || clear(box(p)));
+    // What is down is always said: with a mark where the words don't fit.
+    if (m.tight && c.apart) m = { ...middle(ps, (p) => clear(rect(p, MARK, MARK))), tight: false, mini: true };
     mids.set(c.id, m);
     if (c.midLabel && !m.tight && lengthOf(ps) > 150) taken.push(box(m.at));
   }
@@ -382,7 +440,7 @@ export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = t
     drawn.map((c) => {
       const ps = lines.get(c.id)!;
       const [a, b] = labels.get(c.id)! as [{ at: Point; tight: boolean }, { at: Point; tight: boolean }];
-      return [c.id, { path: rounded(ps), mid: mids.get(c.id)!.at, tightMid: mids.get(c.id)!.tight, long: lengthOf(ps), la: a.at, lb: b.at, tightA: a.tight, tightB: b.tight }];
+      return [c.id, { path: rounded(ps), mid: mids.get(c.id)!.at, tightMid: mids.get(c.id)!.tight, miniMid: mids.get(c.id)!.mini, pa: plugged.get(c.id)?.a, pb: plugged.get(c.id)?.b, long: lengthOf(ps), la: a.at, lb: b.at, tightA: a.tight, tightB: b.tight }];
     }),
   );
 }

@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/gear"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/portmap"
 	"github.com/Bestbow35/rackward/internal/store"
@@ -55,6 +56,9 @@ type pmBuild struct {
 	racks  map[int64]string // item → rack · unit
 	cables []*pmCable
 	runs   []*pmRun
+	// The gear library's words for a port, and an item's network sockets (decision 0119).
+	socket  func(it store.RackItem, port string) string
+	sockets func(it store.RackItem) []gear.Port
 }
 
 var pmTypes = map[model.InterfaceKind]string{model.IfRJ45: "RJ45", model.IfSFP: "SFP", model.IfSFPPlus: "SFP+",
@@ -101,11 +105,13 @@ func (b *pmBuild) itemSide(id int64, port string) pmSide {
 				end: portmap.End{Device: displayName(d), Port: port, Where: b.racks[id]}}
 			if x := b.ix.portByLabel(d.ID, port); x != nil {
 				s.key.port, s.end.Port = x.Name, x.Display()
+			} else {
+				s.end.Port = cmp.Or(b.socket(it, port), port)
 			}
 			return s
 		}
 	}
-	shown := port
+	shown := cmp.Or(b.socket(it, port), port)
 	if it.Kind == "patch" {
 		if n, ok := strings.CutPrefix(port, "r"); ok {
 			shown = n + " back"
@@ -406,7 +412,15 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 	if err != nil {
 		return nil, err
 	}
-	b := &pmBuild{ix: ix, places: places, items: map[int64]store.RackItem{}, racks: map[int64]string{}}
+	b := &pmBuild{ix: ix, places: places, items: map[int64]store.RackItem{}, racks: map[int64]string{},
+		socket: func(it store.RackItem, port string) string { return s.socketText(ctx, it, port) },
+		sockets: func(it store.RackItem) []gear.Port {
+			g, parts := s.itemGear(ctx, it)
+			if g == nil {
+				return nil
+			}
+			return slices.DeleteFunc(s.gear.Place(g, parts).All(), func(p gear.Port) bool { return !p.Network() })
+		}}
 	var racks []store.Rack
 	var rackCables []store.RackCable
 	if rd, ok := s.data.(RackData); ok {
@@ -526,6 +540,11 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 		slices.SortFunc(extra, func(x, y pmKey) int { return naturalCompare(x.port, y.port) })
 		for _, k := range extra {
 			p := portmap.Port{Name: k.port}
+			for _, it := range b.items {
+				if it.DeviceID == d.ID {
+					p.Name = cmp.Or(b.socket(it, k.port), k.port)
+				}
+			}
 			p.Cables, p.Connected = b.plugs(k)
 			pd.Ports = append(pd.Ports, p)
 		}
@@ -576,8 +595,8 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 	return out, nil
 }
 
-// hardware is rack hardware that is no device: a patch panel with every port,
-// anything else with the ports that have a cable.
+// hardware is rack hardware that is no device: a patch panel with every port, an
+// exact model with its network ports, anything else with the ports that have a cable.
 func (b *pmBuild) hardware(it store.RackItem) (portmap.Device, bool) {
 	panel := it.Kind == "patch"
 	pd := portmap.Device{Name: cmp.Or(it.Label, it.Model, it.Kind), Kind: it.Kind, Model: it.Model, Where: b.racks[it.ID],
@@ -591,6 +610,13 @@ func (b *pmBuild) hardware(it store.RackItem) (portmap.Device, bool) {
 			names = append(names, strconv.Itoa(n), "r"+strconv.Itoa(n))
 		}
 	}
+	types := map[string]string{}
+	if !panel {
+		for _, x := range b.sockets(it) {
+			names, types[x.Key] = append(names, x.Key), strings.ToUpper(x.Type)
+		}
+	}
+	known := len(names) // in the model's order
 	for _, c := range b.cables {
 		for _, k := range []pmKey{c.a.key, c.b.key} {
 			if k.item == it.ID && !slices.Contains(names, k.port) {
@@ -599,11 +625,11 @@ func (b *pmBuild) hardware(it store.RackItem) (portmap.Device, bool) {
 		}
 	}
 	if !panel {
-		slices.SortFunc(names, naturalCompare)
+		slices.SortFunc(names[known:], naturalCompare)
 	}
 	for _, n := range names {
 		k := pmKey{item: it.ID, port: n}
-		p := portmap.Port{Name: b.itemSide(it.ID, n).end.Port, Notes: b.carried(k)}
+		p := portmap.Port{Name: b.itemSide(it.ID, n).end.Port, Type: types[n], Notes: b.carried(k)}
 		p.Cables, p.Connected = b.plugs(k)
 		pd.Ports = append(pd.Ports, p)
 	}

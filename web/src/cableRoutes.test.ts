@@ -99,4 +99,46 @@ describe("routeCables", () => {
     expect(r.tightA).toBe(true);
     expect(r.tightB).toBe(false);
   });
+
+  it("doesn't cross two cables onto one device when each has its own socket", () => {
+    const boxes = new Map([["sw", { ...card(0, 0), w: 520 }], ["b", card(145, 300)]]);
+    const plug = (edge: number) => ({ bottom: { edge, path: [] }, top: { edge, path: [] } });
+    const r = routeCables(boxes, [cable("right", "sw", "b", { offset: -8, aPlug: plug(400) }), cable("left", "sw", "b", { offset: 8, aPlug: plug(100) })]);
+    const x = (id: string) => points(r.get(id)!.path).at(-1)![0];
+    expect(points(r.get("left")!.path)[0]![0]).toBe(100);
+    expect(points(r.get("right")!.path)[0]![0]).toBe(400);
+    expect(x("left")).toBeLessThan(x("right"));
+  });
+
+  it("keeps what is said on a cable that is down off the others and off the devices", () => {
+    // Two clients in a column share a way; the one that is down has its own.
+    const boxes = new Map<string, Box>([["sw", card(0, 0)], ["c1", pill(400, 300)], ["c2", pill(400, 346)]]);
+    const r = routeCables(boxes, [cable("1", "sw", "c1"), cable("2", "sw", "c2", { midLabel: "down", apart: true })]);
+    const xs = (id: string) => new Set(points(r.get(id)!.path).map((p) => p[0]));
+    expect(r.get("2")!.tightMid).toBe(false);
+    expect([...xs("2")].some((x) => x > 300 && x < 400 && !xs("1").has(x))).toBe(true);
+    // A straight cable that passes under a card.
+    const under = new Map<string, Box>([["a", card(0, 0)], ["mid", card(0, 280)], ["b", card(0, 600)]]);
+    const at = routeCables(under, [cable("1", "a", "b", { midLabel: "down" })], false).get("1")!;
+    expect(at.tightMid).toBe(false);
+    expect(at.mid.y < 280 || at.mid.y > 380).toBe(true);
+  });
+
+  it("marks a cable that is down where the word doesn't fit, still on that cable alone", () => {
+    // Seven close lanes in the gap of a row, one of them down.
+    const boxes = new Map<string, Box>([["sw", card(600, 0)], ...Array.from({ length: 7 }, (_, i) => [`b${i}`, card(900 + i * 274, 150)] as const)]);
+    const r = routeCables(boxes, Array.from({ length: 7 }, (_, i) => cable(`${i}`, "sw", `b${i}`, i === 2 ? { midLabel: "down here, a long text for it", apart: true } : {})));
+    const it = r.get("2")!;
+    expect(it.miniMid).toBe(true);
+    expect(it.tightMid).toBe(false);
+    for (const [id, o] of r) {
+      if (id === "2") continue;
+      const ps = points(o.path);
+      ps.slice(1).forEach((q, i) => {
+        const p = ps[i]!;
+        const near = it.mid.x > Math.min(p[0], q[0]) - 5 && it.mid.x < Math.max(p[0], q[0]) + 5 && it.mid.y > Math.min(p[1], q[1]) - 5 && it.mid.y < Math.max(p[1], q[1]) + 5;
+        expect(near && (p[0] === q[0] || p[1] === q[1])).toBe(false);
+      });
+    }
+  });
 });

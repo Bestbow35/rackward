@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	gearfiles "github.com/Bestbow35/rackward/gear"
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/gear"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/portmap"
 	"github.com/Bestbow35/rackward/internal/store"
@@ -208,5 +210,55 @@ func TestNaturalCompare(t *testing.T) {
 	slices.SortFunc(got, naturalCompare)
 	if !slices.Equal(got, []string{"Port 1", "eth1", "eth2", "eth10", "r2", "r12"}) {
 		t.Errorf("%v", got)
+	}
+}
+
+// An exact model's ports are named as printed, and all its network ports are
+// listed, with or without a cable; labels say the same (decision 0119).
+func TestPortMapGear(t *testing.T) {
+	lib, err := gear.Load(gearfiles.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := portMapLab()
+	d.racks[0].Items = append(d.racks[0].Items,
+		store.RackItem{ID: 4, RackID: 1, Kind: "server", Label: "srv", Gear: "dell-r730", Parts: map[string]string{"pcie1": "intel-x520-da2"}, Position: 1, Height: 2},
+		store.RackItem{ID: 5, RackID: 1, Kind: "pdu", Label: "strip", Gear: "tripp-lite-rs-1215-ra", Position: 8})
+	d.cables = append(d.cables,
+		store.RackCable{ID: 4, AItem: 4, APort: "pcie1.s1", BItem: 2, BPort: "2"},
+		store.RackCable{ID: 5, AItem: 5, APort: "o3", BItem: 4, BPort: "psu1.in1"})
+	s := &server{data: d, gear: lib}
+	m, err := s.buildPortMap(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cables []string
+	for _, c := range m.Cables {
+		cables = append(cables, c.A.Text()+" - "+c.B.Text())
+	}
+	all := strings.Join(cables, "\n")
+	for _, want := range []string{"srv · PCIe slot 1: Port 1", "strip · Outlet 3", "srv · Power supply 1: AC"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("no cable end %q in:\n%s", want, all)
+		}
+	}
+	for _, x := range m.Devices {
+		if x.Name != "srv" {
+			continue
+		}
+		var names []string
+		for _, p := range x.Ports {
+			names = append(names, p.Name)
+		}
+		if len(names) != 8 || !slices.Contains(names, "iDRAC") || !slices.Contains(names, "PCIe slot 1: Port 2") || x.Ports[len(x.Ports)-1].Name != "Power supply 1: AC" {
+			t.Errorf("the server's ports: %q", names) // iDRAC, 4 of the daughter card, 2 of the card, and the cabled power supply
+		}
+	}
+	src := &labelSource{cables: map[string]LabelCable{}, devices: map[string]LabelDevice{}}
+	if err := s.rackLabelCables(context.Background(), src, newIndex(d.st), map[string]string{}); err != nil {
+		t.Fatal(err)
+	}
+	if c := src.cables["rack:5"]; c.A.Port != "Outlet 3" || c.B.Port != "Power supply 1: AC" {
+		t.Errorf("label: %+v", c)
 	}
 }

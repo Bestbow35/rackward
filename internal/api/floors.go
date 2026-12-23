@@ -61,6 +61,7 @@ func (s *server) floorInput(ctx context.Context, fd FloorData) (floorplan.Input,
 	if in.State, err = s.data.LoadState(ctx); err != nil {
 		return in, fmt.Errorf("load state: %w", err)
 	}
+	in.Socket = func(it store.RackItem, port string) string { return s.socketText(ctx, it, port) }
 	return in, nil
 }
 

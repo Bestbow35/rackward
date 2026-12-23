@@ -28,7 +28,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
   const t = useInternalNode(target);
   if (!s || !t || !data?.route) return null;
 
-  const { path, mid, long, la, lb, tightA, tightB, tightMid } = data.route;
+  const { path, mid, long, la, lb, tightA, tightB, tightMid, miniMid, pa, pb } = data.route;
 
   const fast = data.speedMbps >= 10000;
   const mbps = data.speedMbps;
@@ -68,17 +68,38 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
       />
       {!data.down && lit && <path d={path} className="link-flow" style={{ strokeWidth: Math.max(1.2, width - 1.4) }} />}
       <EdgeLabelRenderer>
+        {(pa || pb) && (
+          // Over the device, into its sockets.
+          <svg className={`edge-plug ${lit ? "lit" : ""} ${faint ? "faint" : ""}`} width="1" height="1" aria-hidden="true">
+            {[pa, pb].flatMap((p) => p?.lines ?? []).map((ps, i) => {
+              const d = `M${ps.map((p) => `${p.x},${p.y}`).join(" L")}`;
+              const w = Math.min(width, 4.4);
+              return (
+                <g key={i}>
+                  <path d={d} stroke="#0b0f16" strokeOpacity={0.55} strokeWidth={w + 1.4} />
+                  <path d={d} style={{ stroke: color }} strokeWidth={w} />
+                  <path d={d} stroke="#fff" strokeOpacity={0.35} strokeWidth={w * 0.28} />
+                </g>
+              );
+            })}
+            {[pa?.num, pb?.num].map((n, i) => n && (
+              <text key={`n${i}`} x={n.x} y={n.y} textAnchor="middle" fontSize={7} fill={n.light ? "#1d232b" : "#e8edf3"}>
+                {n.text}
+              </text>
+            ))}
+          </svg>
+        )}
         {data.tip && (
           <LinkTip data={data} at={mid} color={color} from={(s.data as DeviceNodeData).device.name} to={(t.data as DeviceNodeData).device.name} />
         )}
         {label(data.aLabel, la, tightA)}
         {label(data.bLabel, lb, tightB)}
-        {!data.tip && !faint && onMiddle && (told || data.down || data.partial || (long > 150 && !tightMid)) && (
+        {!data.tip && !faint && onMiddle && (told || (!tightMid && (data.down || data.partial || long > 150))) && (
           <div
-            className={`edge-mid ${data.down ? "down" : ""} ${fast ? "fast" : ""}`}
+            className={`edge-mid ${data.down ? "down" : ""} ${fast ? "fast" : ""} ${miniMid && !told ? "mini" : ""}`}
             style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)`, ["--sc" as string]: color }}
           >
-            {onMiddle}
+            {miniMid && !told ? "✕" : onMiddle}
           </div>
         )}
       </EdgeLabelRenderer>
@@ -152,9 +173,9 @@ export function Tip({ at, color, open, children }: { at: { x: number; y: number 
 /** Where an edge between two nodes leaves each one's border. */
 function ends(s: InternalNode, t: InternalNode) {
   const box = (n: InternalNode): Box => ({
-    x: n.internals.positionAbsolute.x,
+    x: n.internals.positionAbsolute.x + ((n.data as DeviceNodeData).frontX ?? 0),
     y: n.internals.positionAbsolute.y,
-    w: n.measured.width ?? 160,
+    w: (n.data as DeviceNodeData).front?.w ?? n.measured.width ?? 160,
     h: n.measured.height ?? 36,
   });
   const sb = box(s);
