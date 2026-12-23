@@ -97,6 +97,7 @@ type MediaRequestDTO struct {
 // MediaDTO is GET /api/media.
 type MediaDTO struct {
 	At       *time.Time        `json:"at,omitempty"`
+	Every    int               `json:"every_s,omitempty"` // seconds between reads while nobody looks
 	Apps     []MediaAppDTO     `json:"apps"`
 	Edges    []MediaEdgeDTO    `json:"edges"`
 	Requests []MediaRequestDTO `json:"requests"`
@@ -118,6 +119,13 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "no media store")
 		return
 	}
+	every := 0
+	if s.mediaSet != nil {
+		every = int(s.mediaSet.Interval().Seconds())
+		if r.URL.Query().Get("watch") == "1" { // the page is on someone's screen (decision 0121)
+			s.mediaSet.Watched()
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
 	st, err := md.LoadMedia(ctx)
@@ -127,7 +135,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	figures, downloads := s.mediaFigures(ctx, st.Apps)
-	out := MediaDTO{At: optTime(st.At), Apps: []MediaAppDTO{}, Edges: []MediaEdgeDTO{}, Requests: []MediaRequestDTO{},
+	out := MediaDTO{At: optTime(st.At), Every: every, Apps: []MediaAppDTO{}, Edges: []MediaEdgeDTO{}, Requests: []MediaRequestDTO{},
 		Stages: mediaStages}
 	at := map[string]*MediaAppDTO{}
 	for _, a := range st.Apps {
@@ -184,6 +192,9 @@ type MediaSetup interface {
 	LookAgain(ctx context.Context) ([]media.Suggestion, error)
 	// Refresh has every app read again now, libraries included.
 	Refresh()
+	// Watched says that someone looks at the page; Interval is the time between reads while nobody does.
+	Watched()
+	Interval() time.Duration
 }
 
 func (s *server) mediaSetup(w http.ResponseWriter) (MediaSetup, bool) {

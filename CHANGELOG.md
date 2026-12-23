@@ -25,6 +25,10 @@ source carries; set it to the new number with the release's section.
   always stays visible. *Tidy up* uses several rows when one would be too wide. *View → Fold clients* turns folding off.
 - **Dragging keeps up** on a map with hundreds of devices.
 - The map asks before removing a device or a cable in Rackward's own window, and its legend shows unmanaged switches.
+- **The Media page keeps up.** While you have it open, Rackward reads your media apps every 15 seconds instead of once a minute. If reading stops,
+  the page says since when.
+- **FileFlows' numbers match FileFlows.** Rackward could show a file as processing long after it was done, on the Media page and on Home. It now
+  takes the counts from FileFlows' own page, also without a token.
 - **Exact fronts for common homelab gear.** A device whose model is in the new gear library shows its ports where they really are, those on
   the back included. Where a layout wasn't checked against a photo or manual, the page says so.
 - Choosing a model that doesn't exist no longer breaks a device's page request.

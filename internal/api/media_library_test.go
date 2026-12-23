@@ -17,7 +17,8 @@ type refreshCount struct {
 	n int
 }
 
-func (r *refreshCount) Refresh() { r.n++ }
+func (r *refreshCount) Refresh()                { r.n++ }
+func (r *refreshCount) Interval() time.Duration { return time.Minute }
 
 func TestMediaLibraryAPI(t *testing.T) {
 	st, state := labStore(t)

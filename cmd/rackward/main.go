@@ -372,7 +372,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	mediaLoop := newMediaLoop(cfg, catalog, st, log)
 	mediaLoop.Publish = sched.Publish
 	mediaLoop.Done = func(m *store.MediaState) { broker.PublishMedia(m); alerts.ChecksDone() }
-	catalog.Changed = mediaLoop.Trigger
+	catalog.Changed, catalog.Viewed, catalog.Every = mediaLoop.Trigger, mediaLoop.Viewed, mediaLoop.Interval
 	if cfg.Services.ChecksOn() {
 		catalog.Rediscover = checkLoop.Rediscover
 	}

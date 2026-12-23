@@ -17,6 +17,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
+	"github.com/Bestbow35/rackward/internal/fileflows"
 )
 
 // Source is a configured app with what Fetch needs to reach it.
@@ -308,9 +309,9 @@ var reFFVersion = regexp.MustCompile(`<meta name="(?:app-)?version" content="([^
 const refusedWait = 30 * time.Minute
 
 // fileflowsNoAPI reads a FileFlows whose API doesn't answer (newer versions
-// keep it behind a subscription): its counts from the Fenrus dashboard
-// endpoint when a token is set (decision 0088), and its version from its
-// public web page. Reports true when it handled the app that way.
+// keep it behind a subscription): its version and counts from its public web
+// page (decision 0121), and the counts and space saved from the Fenrus
+// dashboard endpoint when a token is set (decision 0088). Reports true when it handled the app that way.
 func (f *Fetcher) fileflowsNoAPI(ctx context.Context, s *Source, w *raw) bool {
 	base := strings.TrimSuffix(s.URL, "/")
 	if _, err := httpx.Get(ctx, s.client, base+"/api/status"); err == nil {
@@ -327,6 +328,9 @@ func (f *Fetcher) fileflowsNoAPI(ctx context.Context, s *Source, w *raw) bool {
 	}
 	if m := reFFVersion.FindSubmatch(body); page && m != nil {
 		web.Version = string(m[1])
+	}
+	if page {
+		web.Counts = fileflows.ParsePage(body)
 	}
 	b, _ := json.MarshalIndent(web, "", "  ")
 	w.put(s.Name+"/web.json", b)

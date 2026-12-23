@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/fileflows"
 )
 
 // Wire types: only the fields Rackward reads. Every response is decoded into
@@ -401,6 +403,8 @@ type ffWeb struct {
 	// Fenrus: how reading its dashboard endpoint went: "" (no token set),
 	// ffOK, ffOff, ffRefused, or the error.
 	Fenrus string `json:"fenrus,omitempty"`
+	// Counts are the figures on the page itself (decision 0121): what someone who opens FileFlows sees.
+	Counts *fileflows.Counts `json:"counts,omitempty"`
 }
 
 const (

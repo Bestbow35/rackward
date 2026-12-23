@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/fileflows"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -517,6 +518,9 @@ func (s *Snapshot) parseQbit(st *AppState, f map[string][]byte) error {
 		st.Stats = append(st.Stats, Stat{Label: "downloading", Value: strconv.Itoa(t.Downloading)},
 			Stat{Label: "stalled", Value: strconv.Itoa(t.Stalled), Bad: t.Stalled > 0},
 			Stat{Label: "completed", Value: strconv.Itoa(t.Completed)})
+		if t.Metadata > 0 {
+			st.Stats = append(st.Stats, Stat{Label: "getting details", Value: strconv.Itoa(t.Metadata)})
+		}
 		if t.Errored > 0 {
 			st.Stats = append(st.Stats, Stat{Label: "errored", Value: strconv.Itoa(t.Errored), Bad: true})
 		}
@@ -593,20 +597,28 @@ func (s *Snapshot) parseFileFlows(st *AppState, f map[string][]byte) error {
 	return nil
 }
 
-// parseFileFlowsNoAPI: a FileFlows without its API: its counts from the Fenrus
-// dashboard endpoint (decision 0088), or why there are none.
+// parseFileFlowsNoAPI: a FileFlows without its API: its counts from its page
+// (decision 0121), else from the Fenrus dashboard endpoint (decision 0088), or
+// why there are none.
 func parseFileFlowsNoAPI(st *AppState, f map[string][]byte) error {
+	var page *fileflows.Counts
 	if err := decode(f, "web.json", &ffWeb{}, func(v *ffWeb) {
-		st.Version = v.Version
+		st.Version, page = v.Version, v.Counts
+		if page != nil {
+			ffStats(st, page.Upcoming, page.Running, page.Finished, 0, page.Failed)
+		}
 		level, msg := "warning", ""
 		switch v.Fenrus {
 		case ffOK:
 			return
 		case "":
+			if page != nil {
+				return // the page has the counts; the token would add the space saved
+			}
 			level = "info"
 			msg = "only its web page answers: its API needs a subscription. To see its queue and failed files, turn on the Fenrus Dashboard Endpoint in FileFlows (free) and enter its token in Rackward's media setup"
 		case ffOff:
-			msg = "its Fenrus Dashboard Endpoint is off: turn it on in FileFlows, or its queue and failed files can't be read"
+			msg = "its Fenrus Dashboard Endpoint is off: turn it on in FileFlows, or " + lost(page)
 		case ffRefused:
 			msg = "it refused the token of its Fenrus Dashboard Endpoint: copy the token again from FileFlows. Rackward waits 30 minutes between tries with the same token, because FileFlows blocks an address that keeps sending a wrong one"
 		default:
@@ -622,16 +634,10 @@ func parseFileFlowsNoAPI(st *AppState, f map[string][]byte) error {
 				Message: "its Fenrus Dashboard Endpoint gave an answer Rackward doesn't know"})
 			return
 		}
-		st.Stats = append(st.Stats, Stat{Label: "queue", Value: strconv.Itoa(v.Unprocessed)},
-			Stat{Label: "processing", Value: strconv.Itoa(v.Processing)},
-			Stat{Label: "processed", Value: strconv.Itoa(*v.Processed)})
-		if v.OutOfSchedule > 0 {
+		if page == nil { // the page goes first: this endpoint can count a file as processing long after its run ended
+			ffStats(st, v.Unprocessed, v.Processing, *v.Processed, v.OutOfSchedule, v.Failed)
+		} else if v.OutOfSchedule > 0 {
 			st.Stats = append(st.Stats, Stat{Label: "out of schedule", Value: strconv.Itoa(v.OutOfSchedule)})
-		}
-		if v.Failed > 0 {
-			st.Stats = append(st.Stats, Stat{Label: "failed", Value: strconv.Itoa(v.Failed), Bad: true})
-			st.Issues = append(st.Issues, Issue{Level: "warning", Source: "FileFlows",
-				Message: fmt.Sprintf("%d files failed processing", v.Failed)})
 		}
 		var saved int64
 		for _, l := range v.Libraries {
@@ -641,6 +647,28 @@ func parseFileFlowsNoAPI(st *AppState, f map[string][]byte) error {
 			st.Stats = append(st.Stats, Stat{Label: "saved", Value: Size(saved)})
 		}
 	})
+}
+
+func ffStats(st *AppState, queue, processing, processed, outOfSchedule, failed int) {
+	st.Stats = append(st.Stats, Stat{Label: "queue", Value: strconv.Itoa(queue)},
+		Stat{Label: "processing", Value: strconv.Itoa(processing)},
+		Stat{Label: "processed", Value: strconv.Itoa(processed)})
+	if outOfSchedule > 0 {
+		st.Stats = append(st.Stats, Stat{Label: "out of schedule", Value: strconv.Itoa(outOfSchedule)})
+	}
+	if failed > 0 {
+		st.Stats = append(st.Stats, Stat{Label: "failed", Value: strconv.Itoa(failed), Bad: true})
+		st.Issues = append(st.Issues, Issue{Level: "warning", Source: "FileFlows",
+			Message: fmt.Sprintf("%d files failed processing", failed)})
+	}
+}
+
+// lost is what can't be shown without the Fenrus endpoint.
+func lost(page *fileflows.Counts) string {
+	if page != nil {
+		return "the space it saved can't be read"
+	}
+	return "its queue and failed files can't be read"
 }
 
 // plexScan adds one library to what Plex says about scanning: each library is

@@ -48,6 +48,45 @@ type Loop struct {
 	// library is read next (RunRound only).
 	refresh atomic.Bool
 	libDue  map[string]time.Time
+
+	// While someone looks at the Media page, rounds come every LiveEvery
+	// (decision 0121). viewed: when it was last asked for (Unix ns). wake: work
+	// out the next round again. started, took, counted, quick: the last round,
+	// the last regular one, and which kind this one is (Run and RunRound only).
+	viewed  atomic.Int64
+	wake    chan struct{}
+	started time.Time
+	took    time.Duration
+	counted time.Time
+	quick   bool
+}
+
+// LiveEvery is the time between rounds while someone looks at the Media page.
+const LiveEvery = 15 * time.Second
+
+// Viewed: someone looks at the Media page now. It says so again after every
+// round, so when they leave, rounds go back to the Interval by themselves.
+func (l *Loop) Viewed() {
+	l.init()
+	l.viewed.Store(time.Now().UnixNano())
+	select {
+	case l.wake <- struct{}{}:
+	default:
+	}
+}
+
+// next is when the next round starts: an Interval after the last regular one,
+// or sooner while someone looks. Apps that take long to answer get more rest.
+func (l *Loop) next(now time.Time) time.Time {
+	due := l.counted.Add(l.Interval)
+	live := max(LiveEvery, 5*l.took)
+	if v := l.viewed.Load(); v == 0 || now.Sub(time.Unix(0, v)) > 3*live {
+		return due
+	}
+	if at := l.started.Add(live); at.Before(due) {
+		return at
+	}
+	return due
 }
 
 // libraryRetry: how soon a failed library read is tried again.
@@ -55,7 +94,7 @@ const libraryRetry = 5 * time.Minute
 
 func (l *Loop) init() {
 	l.once.Do(func() {
-		l.trigger = make(chan struct{}, 1)
+		l.trigger, l.wake = make(chan struct{}, 1), make(chan struct{}, 1)
 		if l.Log == nil {
 			l.Log = slog.Default()
 		}
@@ -73,21 +112,37 @@ func (l *Loop) Trigger() {
 	}
 }
 
-// Run reads right away, then every Interval, until ctx is done.
+// Run reads right away, then every Interval (sooner while someone looks), until ctx is done.
 func (l *Loop) Run(ctx context.Context) error {
 	l.init()
-	t := time.NewTicker(l.Interval)
-	defer t.Stop()
 	for {
+		l.started = time.Now()
 		if _, _, err := l.RunRound(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			l.Log.Error("media round failed", "err", err)
 		}
+		l.took = time.Since(l.started)
+		if err := l.wait(ctx); err != nil {
+			return err
+		}
+	}
+}
+
+// wait returns when the next round is due, or has been asked for.
+func (l *Loop) wait(ctx context.Context) error {
+	for {
+		now := time.Now()
+		t := time.NewTimer(l.next(now).Sub(now))
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return ctx.Err()
 		case <-t.C:
+			return nil
 		case <-l.trigger:
-			t.Reset(l.Interval)
+			t.Stop()
+			return nil
+		case <-l.wake: // someone looks: sooner, perhaps
+			t.Stop()
 		}
 	}
 }
@@ -96,6 +151,9 @@ func (l *Loop) Run(ctx context.Context) error {
 func (l *Loop) RunRound(ctx context.Context) (*store.MediaState, []model.Event, error) {
 	l.init()
 	start := time.Now()
+	if l.quick = !l.refresh.Load() && start.Before(l.counted.Add(l.Interval)); !l.quick {
+		l.counted = start
+	}
 	srcs, err := l.Sources(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -191,7 +249,9 @@ func (l *Loop) Save(ctx context.Context, snap *Snapshot, start time.Time) (*stor
 	if err != nil {
 		return nil, nil, err
 	}
-	next, events := Build(snap, prev, Inventory{State: inv, Services: svcs}, l.Options)
+	o := l.Options
+	o.Quick = l.quick
+	next, events := Build(snap, prev, Inventory{State: inv, Services: svcs}, o)
 	saved, err := l.Store.SaveMedia(ctx, next, events)
 	if err != nil {
 		return nil, nil, fmt.Errorf("save media: %w", err)

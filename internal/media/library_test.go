@@ -141,7 +141,7 @@ func TestCountTorrents(t *testing.T) {
 			stats = append(stats, x.Label+"="+x.Value+map[bool]string{true: "!"}[x.Bad])
 		}
 	}
-	if strings.Join(stats, " ") != "downloading=2 stalled=1! completed=4 errored=1!" {
+	if strings.Join(stats, " ") != "downloading=2 stalled=1! completed=4 getting details=1 errored=1!" {
 		t.Errorf("stats %v", stats)
 	}
 }

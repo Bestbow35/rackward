@@ -15,7 +15,7 @@ import { MediaRequests } from "./MediaRequests";
 import { MediaSetup } from "./MediaSetup";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, navigate, useViewState } from "./route";
-import { timeAgo } from "./time";
+import { readLate, sinceText, timeAgo } from "./time";
 import { useStream } from "./useStream";
 
 export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
@@ -36,7 +36,7 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
   const [tick, setTick] = useState(0); // the library view reads again
   const load = useCallback(() => {
     api
-      .media()
+      .media(document.visibilityState === "visible")
       .then((x) => (setM(x), setErr("")))
       .catch((e: unknown) => {
         if (e instanceof HttpError && e.status === 401) onLoggedOut();
@@ -44,6 +44,12 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
+  // Back on this tab: what it shows may be a minute old, so ask at once.
+  useEffect(() => {
+    const seen = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [load]);
   // The folder cards take their sizes from the library read; without one they just say "library".
   useEffect(() => {
     api
@@ -76,7 +82,7 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
                 {plural(apps.length, "app")}
                 {" · "}
                 {down.length > 0 ? <span className="bad">{down.map((a) => nameIn(apps, a.name)).join(", ")} down</span> : "all answering"}
-                {m.at && ` · read ${timeAgo(m.at)}`}
+                {m.at && <ReadAgo at={m.at} every={m.every_s ?? 60} />}
               </>
             ) : (
               "Follow a request from your request app to the screen."
@@ -104,6 +110,23 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
         {!library && apps.length > 0 && m && <Flow m={m} lib={lib} tiles={tiles} open={open} />}
       </main>
     </div>
+  );
+}
+
+/** How old the figures are, counting on by itself: when reading stops, it says so instead of staying at "just now". */
+function ReadAgo({ at, every }: { at: string; every: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => window.clearInterval(t);
+  }, [at]);
+  const old = readLate(at, every, now);
+  return (
+    <>
+      {" · "}
+      <span className={old ? "bad" : undefined}>{old ? `not read since ${sinceText(at)}, so this may be out of date` : `read ${timeAgo(at, now)}`}</span>
+    </>
   );
 }
 

@@ -18,3 +18,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (h < 48) return `${h} h ago`;
   return new Date(iso).toLocaleDateString();
 }
+
+/** Something read every so many seconds is late: three reads have been missed (at least two minutes, for a slow one). */
+export const readLate = (at: string, everySeconds: number, now = Date.now()): boolean =>
+  now - new Date(at).getTime() > Math.max(3 * everySeconds, 120) * 1000;

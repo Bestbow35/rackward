@@ -43,7 +43,9 @@ type Catalog struct {
 	Box     *secret.Box // nil: UI-added apps can't be stored
 	Timeout time.Duration
 	Log     *slog.Logger
-	Changed func() // an app was added, edited or removed (the loop reads again)
+	Changed func()        // an app was added, edited or removed (the loop reads again)
+	Viewed  func()        // someone looks at the Media page (the loop reads more often)
+	Every   time.Duration // between the loop's rounds while nobody looks
 	// Transport, when set, replaces the network for every request: reads, tests and suggestions (the demo).
 	Transport http.RoundTripper
 	ProbeGap  time.Duration
@@ -218,6 +220,16 @@ func (c *Catalog) Refresh() {
 		c.Changed()
 	}
 }
+
+// Watched says that someone looks at the Media page now (decision 0121).
+func (c *Catalog) Watched() {
+	if c.Viewed != nil {
+		c.Viewed()
+	}
+}
+
+// Interval is how often the apps are read while nobody looks.
+func (c *Catalog) Interval() time.Duration { return c.Every }
 
 // prepare builds an app's client.
 func (c *Catalog) prepare(s *Source) error {
@@ -407,10 +419,14 @@ func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
 	}
 	a := snap.Apps[0]
 	res := TestResult{OK: a.Up, Version: a.Version, Error: a.Error, Issues: a.Issues, Stats: a.Stats}
-	if a.Up && in.Kind == "fileflows" && key != "" && len(a.Stats) == 0 { // up, but the token reads nothing
-		res.OK = false
-		if len(a.Issues) > 0 {
-			res.Error = a.Issues[0].Message
+	if a.Up && in.Kind == "fileflows" && key != "" { // up, but the token reads nothing
+		var v ffWeb
+		_ = json.Unmarshal(w.r["test/web.json"], &v)
+		if len(a.Stats) == 0 || v.Fenrus != "" && v.Fenrus != ffOK {
+			res.OK = false
+			if len(a.Issues) > 0 {
+				res.Error = a.Issues[len(a.Issues)-1].Message
+			}
 		}
 	}
 	if a.Up && (IsManager(in.Kind) || in.Kind == "prowlarr") {

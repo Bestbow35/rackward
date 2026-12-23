@@ -705,6 +705,7 @@ export interface MediaRequestDTO {
 }
 export interface MediaDTO {
   at?: string;
+  every_s?: number; // seconds between reads while nobody looks
   apps: MediaAppDTO[];
   edges: MediaEdgeDTO[];
   requests: MediaRequestDTO[];
@@ -3421,7 +3422,8 @@ export const api = {
     })),
   openIncidents: () => call<AlertList>("GET", "/api/alerts?open=1&limit=200").then((l) => l.incidents ?? []),
   incident: (id: number) => call<IncidentDTO>("GET", `/api/alerts/${id}`),
-  media: () => call<MediaDTO>("GET", "/api/media"),
+  /** watch: the page is on screen, so the apps are read more often (decision 0121). */
+  media: (watch = false) => call<MediaDTO>("GET", watch ? "/api/media?watch=1" : "/api/media"),
   mediaFolders: () => call<MediaFoldersDTO>("GET", "/api/media/folders"),
   mediaLibrary: () => call<MediaLibraryDTO>("GET", "/api/media/library"),
   saveMediaSettings: (s: MediaSettingsDTO) => call<void>("PUT", "/api/media/library/settings", s),

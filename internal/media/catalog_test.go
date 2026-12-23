@@ -402,3 +402,43 @@ func TestFileFlowsFenrus(t *testing.T) {
 		t.Fatalf("endpoint off = %+v", r)
 	}
 }
+
+// The page's own figures go before the Fenrus endpoint, which can count a file
+// as processing long after its run ended (decision 0121).
+func TestFileFlowsPageCounts(t *testing.T) {
+	pill := func(icon, label string) string {
+		return `<button><i class="frame-icon fas ` + icon + `"></i><span class="frame-label">` + label + `</span></button>`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/":
+			_, _ = io.WriteString(w, `<html><head><meta name="app-version" content="26.12.2.9002" /><title>FileFlows</title></head><body>`+
+				pill("fa-running", "0 Runners")+pill("fa-clock", "4 Upcoming")+pill("fa-check-circle", "10,406 Finished")+pill("fa-times-circle", "3 Failed")+`</body></html>`)
+		case r.URL.Path == "/webhook/fenrus" && r.Header.Get("X-Webhook-Token") == "good":
+			_, _ = io.WriteString(w, `{"Processing":1,"Failed":3,"Processed":10406,"Unprocessed":0,"Libraries":[{"OriginalSize":500000000000,"FinalSize":300000000000}]}`)
+		case r.URL.Path == "/webhook/fenrus":
+			w.WriteHeader(http.StatusUnauthorized)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c, _, _ := newCatalog(t)
+	for _, key := range []string{"good", "", "wrong"} {
+		r := c.Test(context.Background(), AppInput{Kind: "fileflows", URL: srv.URL, APIKey: &key})
+		var got []string
+		for _, s := range r.Stats {
+			got = append(got, s.Label+" "+s.Value)
+		}
+		want := "queue 4, processing 0, processed 10406, failed 3"
+		if key == "good" {
+			want += ", saved " + Size(200000000000)
+		}
+		if strings.Join(got, ", ") != want {
+			t.Errorf("token %q: %q", key, got)
+		}
+		if r.OK != (key != "wrong") || key == "wrong" && !strings.Contains(r.Error, "refused the token") {
+			t.Errorf("token %q: %+v", key, r)
+		}
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
+	"github.com/Bestbow35/rackward/internal/fileflows"
 )
 
 // ffRefused holds until when a refused FileFlows token isn't sent again, by a
@@ -55,6 +56,16 @@ func ffRead(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error
 		return nil, err
 	}
 	ffRefused.Delete(id)
+	// The page's own figures go first (decision 0121): the endpoint can count a
+	// file as processing long after its run ended.
+	if m, ok := v.(map[string]any); ok {
+		if b, _, err := c.Do(ctx, http.MethodGet, "/", nil, nil, true); err == nil {
+			if n := fileflows.ParsePage(b); n != nil {
+				m["Processing"], m["Unprocessed"] = float64(n.Running), float64(n.Upcoming)
+				m["Processed"], m["Failed"] = float64(n.Finished), float64(n.Failed)
+			}
+		}
+	}
 	return Docs{"status": v}, nil
 }
 

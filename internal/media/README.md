@@ -26,11 +26,13 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
   Port forwards are folded in (`mergeForwards`): a host that answers as two or more different apps forwards
   ports, so its answer for an app goes into that app's own suggestion (`also_at`) when exactly one other host
   answers the same way (kind, port, version), or is dropped when exactly one configured app is that app.
-  FileFlows: when its API doesn't answer (newer versions keep it behind a subscription), the fetcher reads its counts
-  from `/webhook/fenrus` if a token is set (`fenrus.json`, decision 0088) and its version from its web page
-  (`web.json`, which also says how the endpoint answered). Without counts the app is up with an issue saying why. A
+  FileFlows: when its API doesn't answer (newer versions keep it behind a subscription), the fetcher reads its version and
+  counts from its web page (`web.json`, decision 0121; it also says how the endpoint answered), and from `/webhook/fenrus`
+  if a token is set (`fenrus.json`, decision 0088) the space saved, and the counts when the page has none. Without counts the app is up with an issue saying why. A
   refused token isn't sent again for 30 minutes. Detection recognises FileFlows by the same page.
   The `Loop` asks the catalog every round, and `Trigger()`s a round after a change.
+- `Loop.Viewed()` (decision 0121): someone looks at the page, so rounds come every `LiveEvery` until it stops being said. Such
+  a round is `Options.Quick`: a failure in it doesn't count towards "down".
 - Media servers: Plex, and Emby / Jellyfin (decision 0089, `mediabrowser.go`: one API, small differences). `IsPlayer(kind)`
   is all three; `playersFor(request)` the one(s) that can play it. None: Seerr's own "available" counts. "Plex" in
   `PlexItem`, `Comparison` and the API's JSON names stands for any of them.

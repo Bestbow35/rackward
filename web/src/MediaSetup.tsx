@@ -121,12 +121,12 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
   {
     kind: "fileflows",
     label: "FileFlows",
-    key: "The token of FileFlows' Fenrus Dashboard Endpoint. Leave it empty on an older version whose API answers without one.",
+    key: "Optional: the token of FileFlows' Fenrus Dashboard Endpoint. It adds the space saved.",
     port: "19200",
     steps: [
-      "In FileFlows' settings, turn on the Fenrus Dashboard Endpoint. It's off by default and needs no license.",
+      "Nothing to set up: Rackward reads how many files wait, are being processed, are done and failed from FileFlows' own page. FileFlows doesn't say which files.",
+      "To see the space saved as well, or when FileFlows asks for a sign-in, turn on the Fenrus Dashboard Endpoint in its settings. It's off by default and needs no license.",
       "Copy its Token. The address above stays FileFlows' own, without /webhook/fenrus.",
-      "Rackward reads how many files wait, are being processed, are done and failed, and the space saved. FileFlows doesn't say which files.",
     ],
   },
   {

@@ -51,6 +51,9 @@ type Options struct {
 	// DownAfter: an app must fail this many rounds in a row before it is down
 	// (default 2): one timeout is not an outage.
 	DownAfter int
+	// Quick: this round came early, because someone is looking (decision 0121).
+	// A failure in it isn't counted, so an app isn't called down any sooner.
+	Quick bool
 }
 
 // Inventory is what Build matches apps against: devices by address, and the
@@ -122,9 +125,12 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 		switch {
 		case a.Up:
 			x.Status, x.Fails = "up", 0
-		case had && p.Status == "up" && p.Fails+1 < b.o.DownAfter:
+		case had && p.Status == "up" && (b.o.Quick || p.Fails+1 < b.o.DownAfter):
 			// Failed once: still up, but say so.
-			x.Status, x.Fails, x.Error = "up", p.Fails+1, a.Error
+			x.Status, x.Fails, x.Error = "up", p.Fails, a.Error
+			if !b.o.Quick {
+				x.Fails++
+			}
 			x.Issues = append(x.Issues, store.MediaIssue{Level: "warning", Source: "rackward", Message: "didn't answer: " + a.Error})
 			x.Stats, x.Torrents, x.Scan = p.Stats, p.Torrents, p.Scan
 		default:

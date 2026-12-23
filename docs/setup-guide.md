@@ -1989,10 +1989,11 @@ Where the keys are:
   access all libraries gives the rest. Rackward sends only a fixed list of reads with it. Its port is 13378 in most installs.
 - **FlareSolverr / Byparr:** nothing.
 - **FileFlows:** older versions, whose API answers without a login, need nothing and are read in full (queue,
-  processing, failed files). Newer ones (26.11) keep that API behind a subscription, but give their counts to
-  dashboards for free: turn on the **Fenrus Dashboard Endpoint** in FileFlows (off by default), copy its **Token**,
-  and enter it as the app's token (`api_key` in `config.yaml`). The address stays FileFlows' own, without
-  `/webhook/fenrus`. Without a token Rackward shows only that FileFlows is up and its version. FileFlows blocks an
+  processing, failed files). Newer ones (26.11) keep that API behind a subscription; Rackward then reads how many files
+  wait, are being processed, are done and failed from FileFlows' own page, with nothing to set up. To see the space saved
+  as well, or when FileFlows asks for a sign-in, turn on the **Fenrus Dashboard Endpoint** in FileFlows (free, off by
+  default), copy its **Token**, and enter it as the app's token (`api_key` in `config.yaml`). The address stays
+  FileFlows' own, without `/webhook/fenrus`. FileFlows blocks an
   address that keeps sending a wrong token, so Rackward waits 30 minutes before it tries a refused one again. Its
   default port, 19200, is scanned, so it's suggested under *Found on your network*.
 
@@ -2059,7 +2060,7 @@ media:
 | qBittorrent | transfer speed, the torrents' state, progress, size and folder |
 | SABnzbd | `/api?mode=queue`, `mode=history` (the last 100) and `mode=fullstatus`: speed, what waits, downloads, is unpacked or failed and why, the finished folder, and whether the news servers work. Release names and archive passwords are dropped |
 | Bazarr | how many movies and episodes miss subtitles (not which), the subtitle providers and why one waits, its health messages, and whether it reaches Sonarr and Radarr (`/api/badges`, `/api/movies/wanted`, `/api/episodes/wanted`, `/api/providers`, `/api/system/health`, `/api/system/status`) |
-| FileFlows | its queue and failed files, where its API answers without a login; else, with a token, how many files wait, are processed, are done and failed, and the space saved (`/webhook/fenrus`) |
+| FileFlows | its queue and failed files, where its API answers without a login; else how many files wait, are processed, are done and failed, from its own page; with a token also the space saved (`/webhook/fenrus`) |
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
 | Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
 
