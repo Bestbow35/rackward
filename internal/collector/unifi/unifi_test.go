@@ -3,6 +3,7 @@ package unifi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -305,5 +306,33 @@ func TestPortVLANModes(t *testing.T) {
 		if n != c.native || !slices.Equal(tg, c.tagged) || ok != c.ok {
 			t.Errorf("%s: native %d tagged %v ok %v", c.name, n, tg, ok)
 		}
+	}
+}
+
+// Issue 7: UniFi named port 8 of a Flex Mini, which has five.
+func TestClientOnAPortTheSwitchLacks(t *testing.T) {
+	const mini = "02:00:00:00:00:55"
+	parse := func(port int) (model.FDBEntry, *collector.Snapshot) {
+		t.Helper()
+		raw := load(t)
+		raw[FileClients] = fmt.Appendf(nil, `{"meta":{"rc":"ok"},"data":[{"mac":"02:00:00:00:0f:01","is_wired":true,"sw_mac":%q,"sw_port":%d}]}`, mini, port)
+		snap, err := Parse("u", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(snap.FDB) != 1 {
+			t.Fatalf("FDB = %+v", snap.FDB)
+		}
+		return snap.FDB[0], snap
+	}
+	if e, _ := parse(5); e.NoSuchPort {
+		t.Error("port 5 is there")
+	}
+	e, snap := parse(8)
+	if !e.NoSuchPort || !slices.ContainsFunc(snap.Warnings, func(w string) bool { return strings.Contains(w, "port 8") }) {
+		t.Errorf("entry %+v, warnings %v", e, snap.Warnings)
+	}
+	if !slices.ContainsFunc(snap.Devices, func(d model.Device) bool { return d.Key == "client:02:00:00:00:0f:01" }) {
+		t.Error("the client itself must stay")
 	}
 }

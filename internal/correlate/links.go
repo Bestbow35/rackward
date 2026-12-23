@@ -112,7 +112,7 @@ func (s *state) links(res *Result) {
 	}
 
 	// 4. MAC tables.
-	s.buildFDBViews()
+	s.buildFDBViews(res)
 	cands = append(cands, s.fdbLinks(covered)...)
 	cands = append(cands, s.behindUnmanaged(manual)...)
 
@@ -457,7 +457,7 @@ type fdbView struct {
 //
 // Ports that already have LLDP or LACP evidence are skipped: an uplink sees
 // every MAC in the network.
-func (s *state) buildFDBViews() {
+func (s *state) buildFDBViews(res *Result) {
 	views := map[end]*fdbView{}
 	for si, sn := range s.snaps {
 		for _, e := range sn.FDB {
@@ -467,6 +467,13 @@ func (s *state) buildFDBViews() {
 			}
 			id := s.recs[ri].id
 			s.fdbDevs[id] = true
+			if e.NoSuchPort && s.port(id, e.Port) == nil {
+				if at := (model.Endpoint{DeviceID: id, Interface: e.Port}); !slices.Contains(res.NoSuchPorts, at) {
+					res.NoSuchPorts = append(res.NoSuchPorts, at)
+					s.notes = append(s.notes, fmt.Sprintf("ignored MAC table of %s %s: it has no such port", s.name(id), e.Port))
+				}
+				continue
+			}
 			port := e.Port
 			if p := s.port(id, port); p != nil {
 				port = p.Name

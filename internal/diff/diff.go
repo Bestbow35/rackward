@@ -731,12 +731,19 @@ func (d *differ) links(next *State) {
 			manual = append(manual, p.Link)
 		}
 	}
+	noPort := map[string]bool{}
+	for _, e := range d.res.NoSuchPorts {
+		noPort[d.mapping[e.DeviceID]+"|"+e.Interface] = true
+	}
 	for _, p := range d.prev.Links {
 		if seen[p.ID] || consumed[p.ID] {
 			continue
 		}
 		if p.Source != model.LinkManual && slices.ContainsFunc(manual, func(m model.Link) bool { return sharesPort(m, p.Link) }) {
 			continue // a cable added by hand took its port: replaced, not down (M8)
+		}
+		if p.Source == model.LinkFDB && (noPort[p.A.DeviceID+"|"+p.A.Interface] || noPort[p.B.DeviceID+"|"+p.B.Interface]) {
+			continue // drawn to a port its device doesn't have: never was a cable, so not down (issue 7)
 		}
 		n := p
 		if p.Source != model.LinkManual && d.ok(p.Sources) {

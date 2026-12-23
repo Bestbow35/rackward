@@ -15,6 +15,7 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   plus `ip_changed`. `link_moved` when a new link takes a named port from a vanished one.
   `wifi_roamed` (`wifi.go`, decision 0053) when a device is on another access point than at the last fresh read (both
   reads known; not on first read or after a failed one); info only, in no alert preset.
+- A stored MAC-table link to a port its device doesn't have (`Result.NoSuchPorts`) is dropped quietly (no `link_down`).
 - The same cable reported more or less precisely (far port unknown) is not a change.
 - Transient clients (observed-only, no LLDP/LACP link): `device_new` once, otherwise silent.
 - `manual_fields` are never overwritten; `source = manual` devices/links never age out.

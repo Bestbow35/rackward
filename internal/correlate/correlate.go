@@ -65,6 +65,9 @@ type Result struct {
 	// the AP and each client it could place; an AP correlate didn't find is
 	// dropped.
 	WiFi []model.WiFiAP `json:"wifi,omitempty"`
+	// NoSuchPorts are ports a MAC table named that their device doesn't have
+	// (FDBEntry.NoSuchPort). No link ends there.
+	NoSuchPorts []model.Endpoint `json:"no_such_ports,omitempty"`
 	// Collectors maps each snapshot's collector name to its kind.
 	Collectors map[string]string `json:"collectors"`
 	// Unresolved lists evidence that points at nothing known (an LLDP

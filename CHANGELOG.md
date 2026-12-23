@@ -31,6 +31,8 @@ source carries; set it to the new number with the release's section.
   Add the network cards and power supplies it has, and plug cables into them. What you already mounted keeps its look until you choose the exact model.
 - **Add a device by its model.** On the map, choose the exact model of a switch, server or NAS that nothing can read, and its ports are there, in their places.
   A device's page now also shows its back and the cards in it.
+- **No more cables to ports that don't exist.** UniFi can report a device on a port its switch doesn't have, such as port 8 of a 5-port Flex Mini.
+  Rackward now ignores that, and cables it drew that way go without an alert.
 - Adding a device on the map works again without choosing a cable for it.
 
 ## v1.16.1 — 2026-12-22

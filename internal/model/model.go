@@ -226,6 +226,9 @@ type FDBEntry struct {
 	MAC       string `json:"mac"`
 	VLAN      int    `json:"vlan,omitempty"`
 	Source    string `json:"source"`
+	// NoSuchPort: the source also lists the device's ports, and Port isn't one
+	// of them (issue 7). It says nothing about a cable.
+	NoSuchPort bool `json:"no_such_port,omitempty"`
 }
 
 // Address is an IP address on a device (optionally on one interface).

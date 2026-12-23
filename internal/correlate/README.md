@@ -31,6 +31,7 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 | MAC table holds exactly one known device (guests count as host) and no unknown MACs | fdb | 50 |
 | Manual (M8): a cable added by hand (takes its ports first) | manual | 100 |
 | Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink) | fdb | 50 |
+A MAC table entry on a port its device doesn't have (`FDBEntry.NoSuchPort`) makes no link and no suggestion; `Result.NoSuchPorts` lists them.
 Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evidence → `notes`.
 
 ## Manual input and suggestions (M8, decision 0017)

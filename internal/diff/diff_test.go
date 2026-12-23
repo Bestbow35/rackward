@@ -475,3 +475,40 @@ func TestMergedSwitchesSplit(t *testing.T) {
 		t.Errorf("the second switch isn't announced:\n%s", kinds(evs))
 	}
 }
+
+// Issue 7: a cable an earlier version drew to a port the switch doesn't have
+// goes without a word, also when it already counts as down.
+func TestLinkToMissingPortGoesQuietly(t *testing.T) {
+	snaps := func(flagged, seen bool) map[string]*collector.Snapshot {
+		s := collector.NewSnapshot("u", "unifi")
+		s.Devices = []model.Device{
+			{Key: "sw", Kind: model.KindSwitch, Name: "sw-desk-01", MACs: []string{"02:00:00:00:00:01"}, Source: "unifi"},
+			{Key: "pve", Kind: model.KindServer, Name: "pve-01", MACs: []string{"02:00:00:00:00:02"}, Source: "unifi"},
+		}
+		for i := 1; i <= 5; i++ {
+			s.Interfaces = append(s.Interfaces, model.Interface{DeviceKey: "sw", Name: fmt.Sprintf("Port %d", i), Kind: model.IfRJ45, OperUp: true, Source: "unifi"})
+		}
+		s.Interfaces = append(s.Interfaces, model.Interface{DeviceKey: "pve", Name: "eno1", MAC: "02:00:00:00:00:02", Kind: model.IfRJ45, OperUp: true, Source: "unifi"})
+		if seen {
+			s.FDB = []model.FDBEntry{{DeviceKey: "sw", Port: "Port 8", MAC: "02:00:00:00:00:02", Source: "unifi", NoSuchPort: flagged}}
+		}
+		return map[string]*collector.Snapshot{"u": s}
+	}
+	for _, down := range []bool{false, true} {
+		w := newWorld(t)
+		w.cycle(snaps(false, true)) // as before the fix
+		if len(w.state.Links) != 1 {
+			t.Fatalf("links = %+v", w.state.Links)
+		}
+		if down {
+			w.cycle(snaps(false, false))
+			want(t, w.cycle(snaps(false, false)), model.EventLinkDown)
+		}
+		for range 3 {
+			want(t, w.cycle(snaps(true, true)))
+			if len(w.state.Links) != 0 {
+				t.Errorf("down %v: links = %+v", down, w.state.Links)
+			}
+		}
+	}
+}

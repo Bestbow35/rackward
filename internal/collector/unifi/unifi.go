@@ -344,8 +344,18 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 	}
 
+	ports := map[string]map[int]bool{} // the ports of each device that lists them
+	for _, d := range devs.Data {
+		for _, p := range d.PortTable {
+			mac := model.MustMAC(d.MAC)
+			if ports[mac] == nil {
+				ports[mac] = map[int]bool{}
+			}
+			ports[mac][p.PortIdx] = true
+		}
+	}
 	for _, cl := range clients.Data {
-		parseClient(snap, cl, known)
+		parseClient(snap, cl, known, ports)
 	}
 	parseWiFi(snap, devs.Data, clients.Data)
 	snap.Sort()
@@ -531,15 +541,20 @@ func parseDevice(snap *collector.Snapshot, d wireDevice, st *site) {
 	}
 }
 
-func parseClient(snap *collector.Snapshot, cl wireClient, known map[string]bool) {
+func parseClient(snap *collector.Snapshot, cl wireClient, known map[string]bool, ports map[string]map[int]bool) {
 	mac := model.MustMAC(cl.MAC)
 	if mac == "" {
 		return
 	}
 	swMAC := model.MustMAC(cl.SwMAC)
 	if cl.IsWired && swMAC != "" && cl.SwPort > 0 {
+		// UniFi can name a port the switch doesn't have (issue 7: port 8 of a 5-port Flex Mini).
+		missing := ports[swMAC] != nil && !ports[swMAC][cl.SwPort]
+		if missing {
+			snap.Warnf("stat/sta: client %s is on port %d of switch %s, which has no such port: no cable drawn", mac, cl.SwPort, swMAC)
+		}
 		snap.FDB = append(snap.FDB, model.FDBEntry{
-			DeviceKey: "mac:" + swMAC, Port: portName(cl.SwPort), MAC: mac, VLAN: cl.VLAN, Source: Kind,
+			DeviceKey: "mac:" + swMAC, Port: portName(cl.SwPort), MAC: mac, VLAN: cl.VLAN, Source: Kind, NoSuchPort: missing,
 		})
 	}
 	if known[mac] {

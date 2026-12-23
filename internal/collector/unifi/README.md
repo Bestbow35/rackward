@@ -30,7 +30,8 @@ allow-lists only the login/logout POSTs.
   and the prefix is stripped; MAC port IDs are normalised.
 - Clients are `observed` devices of kind `client` (a client that is also a UniFi/Protect device
   is reported once). A device from the v2 lists that is a wireless client (a Wi-Fi camera) gets a `wireless`
-  interface, not `ethernet`; its access point comes from the Wi-Fi report (decision 0045). Wired clients' `sw_mac`/`sw_port` become FDB entries. UniFi reports the
+  interface, not `ethernet`; its access point comes from the Wi-Fi report (decision 0045). Wired clients' `sw_mac`/`sw_port` become FDB entries; one naming a port
+  that isn't in the switch's `port_table` is marked `NoSuchPort` and makes no cable (issue 7). UniFi reports the
   nearest UniFi switch, so everything behind a non-UniFi switch shows on that switch's uplink port.
 - `model` is a code (`USPM24P`) → `ModelCode`; it is resolved via the UniFi public catalog in M4.
 
