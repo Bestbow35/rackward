@@ -1,0 +1,23 @@
+brand: Ubiquiti
+model: UDM-Pro-Max
+name: Dream Machine Pro Max
+category: network
+kind: router
+netbox: ubiquiti-unifi-dream-machine-pro-max
+rank: 82
+u: 1
+mm: [442.4, 285.6, 43.7]
+mount: rack19
+watts: 60
+bays: [{id: std, name: "2× 3.5″", sets: [{side: front, size: "3.5", count: 2}]}]
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 8, rows: 2}
+    - {type: rj45, speed: 2.5G, count: 1, titles: [WAN]}
+    - {type: sfp+, speed: 10G, count: 2, rows: 2, start: 10, titles: [WAN, LAN]}
+rear:
+  checked: true
+  groups: [{type: dc, label: RPS}, {type: c14, gap: 12}]
+source: https://techspecs.ui.com/unifi/cloud-gateways/udm-pro-max
+seen: page

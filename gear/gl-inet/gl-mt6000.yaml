@@ -1,0 +1,24 @@
+brand: GL.iNet
+model: GL-MT6000
+name: Flint 2
+category: network
+kind: router
+match: [Flint 2]
+rank: 24
+u: 0
+mm: [233, 137, 53]
+mount: desk
+watts: 20
+rear:
+  checked: true
+  groups:
+    - {type: dc}
+    - {type: rj45, speed: 2.5G, label: WAN}
+    - {type: rj45, speed: 2.5G, label: WAN/LAN 1, gap: 1} # room for the name
+    - {type: rj45, speed: 1G, count: 2, gap: 2, labels: [LAN 2, LAN 3]}
+    - {type: rj45, speed: 1G, count: 2, gap: 2, labels: [LAN 4, LAN 5]}
+side:
+  checked: true
+  groups: [{type: usb-a, speed: 5G}]
+source: https://static.gl-inet.com/www/images/products/datasheet/mt6000_datasheet_20251103.pdf
+seen: datasheet

@@ -37,6 +37,7 @@ source carries; set it to the new number with the release's section.
   Rackward now ignores that, and cables it drew that way go without an alert.
 - **Both cables of a bond stay up on the map** when a router also reports the server they go to. One of them could show as down.
 - **Describe your own gear.** Is your device not in the library? Say which ports it has on the front and back, watch the drawing as you go, and use it in racks and on the map.
+- New exact models: UniFi Dream Machine SE and Pro Max, Cloud Gateway Ultra and Fiber, UNVR, TP-Link ER605 and GL.iNet Flint 2 (GL-MT6000).
 - Labels, the port map, power and floor plans name a port of your exact model the way it's printed: "PCIe slot 1: Port 1", "Outlet 3".
 - Adding a device on the map works again without choosing a cable for it.
 

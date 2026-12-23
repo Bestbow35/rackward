@@ -9,7 +9,7 @@ rank: 4
 u: 1
 mm: [442.4, 285.6, 43.7]
 mount: rack19
-watts: 50
+watts: 33
 bays: [{id: std, name: "1× 3.5″", sets: [{side: front, size: "3.5", count: 1}]}]
 front:
   checked: true

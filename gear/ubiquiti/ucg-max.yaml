@@ -8,6 +8,8 @@ rank: 58
 u: 0
 mm: [141.8, 127.6, 30]
 mount: desk
+watts: 16.1
+bays: [{id: std, name: "1× M.2", sets: [{side: inside, size: m.2, count: 1}]}]
 rear:
   checked: true
   groups: [{type: usb-c, role: power}, {type: rj45, speed: 2.5G, count: 5, order: descending}]

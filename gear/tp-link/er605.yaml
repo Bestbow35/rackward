@@ -1,0 +1,22 @@
+brand: TP-Link
+model: ER605
+name: Omada ER605
+category: network
+kind: router
+match: [ER605 v2]
+netbox: tp-link-er605-v2
+rank: 75
+u: 0
+mm: [158, 101, 25]
+mount: desk
+watts: 7.94
+front:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 480M}
+    - {type: rj45, speed: 1G, count: 5, titles: [WAN, WAN/LAN, WAN/LAN, LAN, LAN]}
+rear:
+  checked: true
+  groups: [{type: dc}]
+source: https://www.tp-link.com/us/business-networking/vpn-router/er605/
+seen: photo

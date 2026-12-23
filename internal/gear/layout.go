@@ -129,10 +129,12 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 	return p
 }
 
-// split makes one group per port of a row that is numbered from right to left:
-// faceplate layouts only count up.
+// split makes one group per port of a row that is numbered from right to left,
+// or whose ports have a printed name each: faceplate layouts only count up, and
+// name one port at a time.
 func split(gr Group) []Group {
-	if gr.Order != "descending" {
+	named := gr.Rows <= 1 && gr.Cluster == 0 && slices.ContainsFunc(gr.Labels, func(s string) bool { return !isNumber(s) })
+	if gr.Order != "descending" && !named {
 		return []Group{gr}
 	}
 	out := []Group{}

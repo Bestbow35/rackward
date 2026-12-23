@@ -4,7 +4,7 @@
   seen: page
   u: 1
   mm: [442.4, 285.6, 43.7]
-  watts: 50
+  watts: 33
   bays: front 1x3.5
   front: 9 rj45/1G, 2 sfp+/10G
   front_panel: 1/2 3/4 5/6 7/8 9 10/11
@@ -130,17 +130,17 @@
   watts: 50
   poe: 180
   bays: front 1x3.5
-  front: 8 rj45/1G/poe, 1 rj45/2.5G, 2 sfp+/10G
+  front: 2 rj45/1G/poe+, 6 rj45/1G/poe, 1 rj45/2.5G, 2 sfp+/10G
   front_panel: 1/2 3/4 5/6 7/8 9 10/11
   rear: 1 dc, 1 c14
   rear_panel: RPS AC
-  note: Some of the eight ports give PoE+ (30 W). The page's text doesn't say which; read it in its port figure, then change both files.
+  note: Ports 1 and 2 give PoE+ (30 W), 3 to 8 PoE (15.4 W), as the port figure on the page says.
 - gear: [ubiquiti-udm-pro-max]
   source: https://techspecs.ui.com/unifi/cloud-gateways/udm-pro-max
   seen: page
   u: 1
   mm: [442.4, 285.6, 43.7]
-  watts: 100
+  watts: 60
   bays: front 2x3.5
   front: 8 rj45/1G, 1 rj45/2.5G, 2 sfp+/10G
   front_panel: 1/2 3/4 5/6 7/8 9 10/11
@@ -151,6 +151,7 @@
   seen: page
   u: 0
   mm: [141.8, 127.6, 30]
+  watts: 6.2
   rear: 4 rj45/1G, 1 rj45/2.5G, 1 usb-c/power
   rear_panel: 1 2 3 4 5 DC
 - gear: [ubiquiti-ucg-max]
@@ -158,6 +159,8 @@
   seen: page
   u: 0
   mm: [141.8, 127.6, 30]
+  watts: 16.1
+  bays: inside 1xm.2
   rear: 1 usb-c/power, 5 rj45/2.5G
   rear_panel: DC 5 4 3 2 1
   note: The numbers run from right to left.
@@ -168,6 +171,7 @@
   mm: [212.8, 127.6, 30]
   watts: 29.4
   poe: 30
+  bays: inside 1xm.2
   rear: 3 rj45/2.5G, 1 rj45/2.5G/poe+, 1 rj45/10G, 2 sfp+/10G, 1 dc
   rear_panel: 1 2 3 4 5 6 7 DC
 - gear: [ubiquiti-udr7]
@@ -185,6 +189,7 @@
   seen: page
   u: 1
   mm: [442, 325, 44]
+  watts: 100
   bays: front 4x3.5
   rear: 1 dc, 1 rj45/1G, 1 sfp+/10G, 1 c14
   rear_panel: RPS 1 2 AC
@@ -221,16 +226,23 @@
   seen: photo
   u: 0
   mm: [158, 101, 25]
+  watts: 7.94
   front: 1 usb-a/480M, 5 rj45/1G
   front_panel: USB 1 2 3 4 5
   rear: 1 dc
+  rear_panel: DC
   note: Titles 1 WAN, 2 and 3 WAN/LAN, 4 and 5 LAN.
 - gear: [gl-inet-gl-mt6000]
   source: https://static.gl-inet.com/www/images/products/datasheet/mt6000_datasheet_20251103.pdf
   seen: datasheet
   u: 0
   mm: [233, 137, 53]
-  rear: 2 rj45/2.5G, 4 rj45/1G, 1 usb-a/5G, 1 dc
+  watts: 20
+  rear: 1 dc, 2 rj45/2.5G, 4 rj45/1G
+  rear_panel: DC WAN WAN-LAN-1 LAN-2 LAN-3 LAN-4 LAN-5
+  side: 1 usb-a/5G
+  side_panel: USB
+  note: The port numbers are in the interface figure of the maker's guide, docs.gl-inet.com/router/en/4/user_guide/gl-mt6000; the data sheet's picture leaves out 2 to 5.
 
 # --- batch 3: UniFi switches and access points ---
 - gear: [ubiquiti-usw-pro-max-16-poe]

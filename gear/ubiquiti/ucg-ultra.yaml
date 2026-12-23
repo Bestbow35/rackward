@@ -1,0 +1,19 @@
+brand: Ubiquiti
+model: UCG-Ultra
+name: Cloud Gateway Ultra
+category: network
+kind: router
+netbox: ubiquiti-unifi-cloud-gateway-ultra
+rank: 22
+u: 0
+mm: [141.8, 127.6, 30]
+mount: desk
+watts: 6.2
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4}
+    - {type: rj45, speed: 2.5G, start: 5, titles: [WAN]}
+    - {type: usb-c, role: power}
+source: https://techspecs.ui.com/unifi/cloud-gateways/ucg-ultra
+seen: page

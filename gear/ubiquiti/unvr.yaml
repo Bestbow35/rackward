@@ -1,0 +1,22 @@
+brand: Ubiquiti
+model: UNVR
+name: Network Video Recorder
+category: storage
+kind: storage
+match: [UniFi Protect Network Video Recorder]
+netbox: ubiquiti-unifi-protect-network-video-recorder
+rank: 44
+u: 1
+mm: [442, 325, 44]
+mount: rack19
+watts: 100
+bays: [{id: std, name: "4× 3.5″", sets: [{side: front, size: "3.5", count: 4}]}]
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: RPS}
+    - {type: rj45, speed: 1G}
+    - {type: sfp+, speed: 10G, start: 2}
+    - {type: c14, gap: 10}
+source: https://techspecs.ui.com/unifi/cameras-nvrs/unvr
+seen: page

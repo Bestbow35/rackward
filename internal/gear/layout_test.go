@@ -57,6 +57,7 @@ func TestLivePortsLandInTheirSockets(t *testing.T) {
 		{name: "names from the catalog", vendor: "MikroTik", model: "CRS326-24G-2S+RM", live: append(ports(1, 24, "ether%d"), "sfp-sfpplus1", "sfp-sfpplus2"), want: append(ports(1, 24, "ether%d"), "sfp-sfpplus1", "sfp-sfpplus2")},
 		{name: "a computer is a guess", vendor: "Minisforum", model: "MS-01", live: []string{"enp2s0f0np0", "enp2s0f1np1", "enp87s0", "enp90s0"}, want: []string{"enp87s0", "enp90s0", "enp2s0f0np0", "enp2s0f1np1"}, approximate: true},
 		{name: "a server's card", vendor: "Dell", model: "PowerEdge R730", live: ports(1, 4, "eno%d"), want: append([]string{""}, ports(1, 4, "eno%d")...), approximate: true},
+		{name: "a router with named ports", vendor: "GL.iNet", model: "GL-MT6000", live: append([]string{"eth1"}, ports(1, 5, "lan%d")...), want: append([]string{"eth1"}, ports(1, 5, "lan%d")...)},
 		{name: "chosen by hand", vendor: "", model: "", choose: "tp-link-tl-sg108e", live: ports(1, 8, "Port%d"), want: ports(1, 8, "Port%d")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -162,7 +163,7 @@ func TestFaceplateNamesTheRacksSockets(t *testing.T) {
 				}
 			}
 			for k, label := range want {
-				if x, ok := got[k]; !ok || isNumber(label) && x.Label != label && strconv.Itoa(x.Number) != label {
+				if x, ok := got[k]; !ok || x.Label != label && strconv.Itoa(x.Number) != label {
 					t.Errorf("%s: %s is %q in a rack, %q on the faceplate", id, k, label, x.Label)
 				}
 				delete(got, k)

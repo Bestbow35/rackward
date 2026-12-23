@@ -1,0 +1,25 @@
+brand: Ubiquiti
+model: UDM-SE
+name: Dream Machine Special Edition
+category: network
+kind: router
+netbox: ubiquiti-unifi-dream-machine-pro-special-edition
+rank: 30
+u: 1
+mm: [442.4, 285.6, 43.7]
+mount: rack19
+watts: 50
+poe: 180
+bays: [{id: std, name: "1× 3.5″", sets: [{side: front, size: "3.5", count: 1}]}]
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, poe: poe+, count: 2, rows: 2}
+    - {type: rj45, speed: 1G, poe: poe, count: 6, rows: 2}
+    - {type: rj45, speed: 2.5G, count: 1, titles: [WAN]}
+    - {type: sfp+, speed: 10G, count: 2, rows: 2, start: 10, titles: [WAN, LAN]}
+rear:
+  checked: true
+  groups: [{type: dc, label: RPS}, {type: c14, gap: 12}]
+source: https://techspecs.ui.com/unifi/cloud-gateways/udm-se
+seen: page
