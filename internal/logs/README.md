@@ -9,7 +9,7 @@ kind, `login_failures` (decision 0081).
   names or addresses two devices share are ignored.
 - `Loop`: copies events into the log (`FromEvent`, cursor = `max(event_id)`), reads every `collector.LogReader`
   every `Interval` (first read after the first cycle, from `LatestLog` or `Backfill` ago, 2 min overlap), adds
-  `port_flapping` (6 port up/downs in 30 min) and source failing/recovered entries, prunes hourly. Every 30 s
+  source failing/recovered entries, raises `port_flapping` (6 port up/downs in 30 min), `source_failing` (3 failed scans in a row) and `source_answers` events (0122, `raise.go`), prunes hourly. Every 30 s
   (`logins.go`, decision 0081): an address with 5 failed logins in 10 min (`store.FailedLogins`, by when they
   happened) raises a `login_failures` event through `store.SaveEventsOnce` (once an hour per address), published
   with `Publish`.

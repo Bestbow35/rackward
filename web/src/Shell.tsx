@@ -141,23 +141,12 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
             />
 
             <div className="side-foot">
-              <a
-                className="side-link"
-                href={href({ page: "settings" })}
-                aria-current={current === "settings" ? "page" : undefined}
-                title={slim ? "Settings and all pages" : "Every page, the sidebar, the start page, appearance and exports"}
-              >
-                <Icon name="settings" />
-                <span className="side-label">Settings</span>
-                <span className="side-label side-more">all pages</span>
-              </a>
+              {/* Not tabs: fixed, in this order, with Log out last (decision 0049). */}
               <div className="side-actions">
-                {session.mode === "password" && (
-                  <button className="side-link" onClick={() => api.logout().finally(onLoggedOut)} title="Log out">
-                    <Icon name="logout" />
-                    <span className="side-label">Log out</span>
-                  </button>
-                )}
+                <button className="side-link collapse-btn" onClick={toggleSlim} title={slim ? "Expand the sidebar" : "Collapse the sidebar"} aria-label={slim ? "Expand the sidebar" : "Collapse the sidebar"}>
+                  <Icon name={slim ? "expand" : "collapse"} />
+                  <span className="side-label">Collapse</span>
+                </button>
                 <button
                   className="side-link arrange-btn"
                   aria-pressed={arranging}
@@ -167,11 +156,6 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
                   <Icon name={arranging ? "check" : "move"} />
                   <span className="side-label">{arranging ? "Done" : "Rearrange tabs"}</span>
                 </button>
-                <button className="side-link collapse-btn" onClick={toggleSlim} title={slim ? "Expand the sidebar" : "Collapse the sidebar"} aria-label={slim ? "Expand the sidebar" : "Collapse the sidebar"}>
-                  <Icon name={slim ? "expand" : "collapse"} />
-                  <span className="side-label">Collapse</span>
-                </button>
-                {/* Always last: not a tab, so it can't be moved or unpinned (decision 0049). */}
                 {session.mode === "password" && (
                   <a
                     className="side-link"
@@ -182,6 +166,22 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
                     <Icon name="user" />
                     <span className="side-label">Account</span>
                   </a>
+                )}
+                <a
+                  className="side-link"
+                  href={href({ page: "settings" })}
+                  aria-current={current === "settings" ? "page" : undefined}
+                  title={slim ? "Settings and all pages" : "Every page, the sidebar, the start page, appearance and exports"}
+                >
+                  <Icon name="settings" />
+                  <span className="side-label">Settings</span>
+                  <span className="side-label side-more">all pages</span>
+                </a>
+                {session.mode === "password" && (
+                  <button className="side-link" onClick={() => api.logout().finally(onLoggedOut)} title="Log out">
+                    <Icon name="logout" />
+                    <span className="side-label">Log out</span>
+                  </button>
                 )}
               </div>
               <div className="side-status">

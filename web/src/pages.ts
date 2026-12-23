@@ -65,5 +65,5 @@ export const defaultNav: NavPage[] = [
   "home", "map", "racks", "services", "backups", "power", "updates", "alerts", "logs", "media", "sources",
 ];
 
-/** Always at the very bottom of the sidebar (with a login), so never one of its tabs. */
+/** Always at the bottom of the sidebar (with a login), so never one of its tabs. */
 export const fixedPage: NavPage = "account";

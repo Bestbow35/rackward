@@ -277,7 +277,7 @@ function requestFix(r: MediaRequestDTO, k: Known): FixStep[] {
 // --- alerts ---
 
 /** Kinds that tell you something and need nothing done. */
-export const NOTHING_TO_FIX = ["media_request_available", "exposure_gone", "ip_conflict_cleared", "wifi_roamed"];
+export const NOTHING_TO_FIX = ["media_request_available", "exposure_gone", "ip_conflict_cleared", "wifi_roamed", "source_answers", "port_up"];
 
 const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep[]> = {
   backup_missing: () => [{ title: "Put it in a backup job", text: "In Proxmox: Datacenter → Backup → Add, or edit the job and tick it. On a NAS, add it to a snapshot or replication task.", link: { to: href({ page: "backups" }), label: "Open Backups" } }],
@@ -296,6 +296,21 @@ const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep
   login_failures: () => [
     { title: "Do you know the address?", text: "One in your own network is usually an app with an old password. Logs shows which names it tried and where.", link: { to: href({ page: "logs" }), label: "Open Logs" } },
     { title: "If it comes from outside", text: "Close that login to the internet, or put it behind a VPN. For SSH, allow keys only (PasswordAuthentication no)." },
+  ],
+  port_flapping: () => [
+    { title: "Swap the cable", text: "A port that keeps going up and down nearly always has a worn cable or a loose plug. Try another cable first, then another port.", link: { to: href({ page: "map" }), label: "Open the map" } },
+    { title: "If it goes on", text: "Look at the device at the other end: a computer that goes to sleep and wakes up, or a power supply that is failing, does the same." },
+  ],
+  port_down: (_, d) => [{ title: "Was something switched off?", text: "Then nothing is wrong. If not, press the plug in at both ends and look at the port's light, then try another cable.", link: d ? { to: href({ page: "device", id: d.id }), label: `Open ${d.name}` } : undefined }],
+  port_speed: (_, d) => [{ title: "Is it slower than it should be?", text: "A port that falls from 1 Gbit to 100 Mbit usually has a damaged cable: swap it. A computer that sleeps also lowers its speed, and goes back up by itself.", link: d ? { to: href({ page: "device", id: d.id }), label: `Open ${d.name}` } : undefined }],
+  source_failing: () => [
+    { title: "Is the device on?", text: "If the device itself is off or can't be reached, bring that back first." },
+    { title: "Check its access", text: "The alert says what it answered. After “401”, “403” or “unauthorized”, its password or key has changed or expired: enter the new one under Sources and press Test.", link: { to: href({ page: "sources" }), label: "Open Sources" } },
+  ],
+  update_available: () => [{ title: "Read what is new, then update", text: "Make a backup or a snapshot first. Updates shows every version and links to the release notes where it knows them.", link: { to: href({ page: "updates" }), label: "Open Updates" } }],
+  security_issue: () => [
+    { title: "Update it", text: "The alert names the version that fixes it, when there is one. Updates has the details of the hole.", link: { to: href({ page: "updates" }), label: "Open Updates" } },
+    { title: "No fix yet?", text: "Make sure it can't be reached from the internet until there is one.", link: { to: href({ page: "exposure" }), label: "Open Exposure" } },
   ],
   warranty_ending: () => [{ title: "Decide before it ends", text: "Claim anything that is wrong with it now, or extend the warranty. Change the date under Assets if it is wrong.", link: { to: href({ page: "assets" }), label: "Open Assets" } }],
   config_changed: () => [{ title: "Was it you?", text: "Configs shows the exact lines that changed. If it wasn't meant, put the old values back on the device.", link: { to: href({ page: "configs" }), label: "Open Configs" } }],

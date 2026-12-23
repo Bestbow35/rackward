@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -212,6 +213,7 @@ func TestLoop(t *testing.T) {
 		Sources: func(context.Context) ([]collector.Collector, error) { return []collector.Collector{rd}, nil }}
 	l.init()
 	l.mirror(ctx)
+	l.mirror(ctx) // the port_flapping event the first round raised
 	wctx, cancel := context.WithCancel(ctx)
 	wdone := make(chan struct{})
 	go func() { defer close(wdone); w.Run(wctx) }()
@@ -376,4 +378,54 @@ func TestLoginFailures(t *testing.T) {
 	if e := LoginFailuresEvent(g, now, 10*time.Minute); e.DeviceID != "dev_web" || e.Summary != "7 failed logins from 10.0.0.7 on web-01 in 10 minutes" {
 		t.Errorf("one device: %+v", e)
 	}
+}
+
+// A source that can't be read raises one event after three scans in a row, and
+// one when it answers again; a restart in between doesn't tell it twice.
+func TestSourceFailing(t *testing.T) {
+	s := openStore(t)
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	var got []string
+	start := func() *Loop {
+		return &Loop{Store: s, Writer: &Writer{Store: s}, Publish: func(evs []model.Event) {
+			for _, e := range evs {
+				got = append(got, string(e.Kind)+" "+e.Summary)
+			}
+		}}
+	}
+	l := start()
+	scan := func(ok bool) {
+		now = now.Add(5 * time.Minute)
+		r := store.Run{Collector: "nas", OK: ok, Finished: now}
+		if !ok {
+			r.Error = "401 unauthorized"
+		}
+		l.CycleDone([]store.Run{r, {Collector: "sw-core-01", OK: true, Finished: now}})
+	}
+	want := func(when string, w ...string) {
+		t.Helper()
+		if !slices.Equal(got, w) {
+			t.Fatalf("%s: %q, want %q", when, got, w)
+		}
+	}
+	scan(true)
+	scan(false)
+	scan(false)
+	scan(true)
+	scan(false)
+	scan(false)
+	want("two failures in a row, twice")
+	scan(false)
+	failing := "source_failing Rackward can't read nas: 401 unauthorized"
+	want("third failure", failing)
+	scan(false)
+	l = start()
+	for range 4 {
+		scan(false)
+	}
+	want("still failing after a restart", failing)
+	l = start()
+	scan(true)
+	scan(true)
+	want("answers again", failing, "source_answers Rackward can read nas again")
 }

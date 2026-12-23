@@ -1857,9 +1857,20 @@ Port14 are down", not one message per service on it.
 **In the app (easiest):** the Alerts page walks you through it in two steps. (1) *Where should alerts go?*: pick
 ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, a webhook or any shoutrrr URL, fill in its few fields
 (each service's own steps are shown beside them; Rackward builds the URL), **Send a test message**, **Save**.
-(2) *What do you want to hear about?*: tick it in plain words (services down, devices offline, links down, disk
-or certificate trouble, and more); each choice becomes a rule. Edit rules or add your own later (only some
-devices or services, cooldown, urgent). Settings are stored encrypted and never shown again. Or in the config:
+(2) *What do you want to hear about?*: the useful notifications are switched on already; change what you like and turn
+them on. A target's settings are stored encrypted and never shown again.
+
+**Choose notifications** (a tab of the Alerts page) lists everything Rackward can tell you about, by category, each with a
+switch. Change it whenever you like: a switch saves by itself and counts from then on.
+- *Serious only*, *Recommended*, *Everything* and *Nothing* set all switches at once. **Undo** takes it back.
+- The search finds a switch by what it's about ("disk", "wifi"); *On* and *Off* show only those.
+- Each switch says how often that happened in the last 30 days. *often* means many messages a day.
+- What needs a source you don't have is folded at the end of its category.
+- With more than one target, the small share button beside a switch, or the arrow under a category's name, picks where it goes.
+- An alert's page says which switch sent it, with a link to change it.
+
+Ready-made rules from before v1.17.0 that you didn't edit become switches by themselves. **Rules for special cases** (same tab,
+below) are for what a switch can't do: only some devices or services, a cooldown of its own, urgent. Or use the config:
 
 **1. Pick where messages go.** Any [shoutrrr](https://shoutrrr.nickfedor.com) URL works: ntfy,
 Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. The URL
@@ -1885,7 +1896,8 @@ alerts:
 ```
 `match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
 health_degraded media_stage_down media_request_stuck`), which get a recovery message by themselves,
-and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone`; also `wifi_roamed`, a device moving to another access point, which is in no preset because phones roam all day,
+and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
+source_failing source_answers update_available security_issue`; also `wifi_roamed`, a device moving to another access point: phones do that all day,
 and `login_failures`, 5 failed logins or SSH attempts from one address within 10 minutes, at most once an hour per address, see §14a).
 Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
 `match.service: ["HTTP*"]`.
@@ -1921,7 +1933,8 @@ the message about 2.5–3 minutes after the stop. It walks up from the problem (
 the host → the host's uplink → the switch → …) and blames the topmost thing that is down: a stopped
 VM, a device its controller reports offline, a device whose switch ports went down, or a host none
 of whose services answer. If a problem clears before its message is due, nothing is sent. The
-recovery message goes out when the root cause and what it took down are back. Anything still down
+recovery message goes out when the root cause and what it took down are back, also when the problem message couldn't be
+sent, as when the internet was out. Anything still down
 `alerts.recovery_wait` (10 min) later alerts on its own. `cooldown` (default 10 min) holds back a
 repeat about the same thing. It's dropped if it clears in the meantime.
 
@@ -2264,7 +2277,7 @@ info lines aren't.
 tries), failed console logins and failed web sign-ins are kept as warnings with the user name tried and the address
 they came from. When one address fails **5 times within 10 minutes**, on one machine or across several, Rackward
 raises `login_failures`: one message per address per hour at most, naming the machines and the user names tried.
-Send it with an alert rule (*Alerts → Someone keeps failing to log in*, or `match.kind: [login_failures]`).
+Its switch is *Alerts → Choose notifications → Security → Someone keeps failing to log in* (or `match.kind: [login_failures]`).
 
 Every Proxmox guest at once: *Logs → Where logs come from → Proxmox* has two copy-paste blocks for the
 Proxmox host's shell, **Every container at once** (`pct exec`) and **Every VM at once** (QEMU guest agent,
@@ -2377,8 +2390,8 @@ subnet*.
 
 **IP conflicts:** when two or more devices seen in the same cycle (and not reported down: a stopped VM's
 configured address isn't on the network) carry one address, Rackward raises **`ip_conflict`** at once, and
-**`ip_conflict_cleared`** once it's been gone for `gone_after_cycles` cycles. Both are notices (§12: the *IP
-conflicts* preset). A conflict on the very first scan is reported along with the baseline.
+**`ip_conflict_cleared`** once it's been gone for `gone_after_cycles` cycles. Both are notices, one
+switch under *Internet and network* (§12). A conflict on the very first scan is reported along with the baseline.
 
 **VLANs:** each VLAN with its name (from the router), subnet, the number of switch ports that carry it and the
 devices on it (an address in its subnet, a VLAN interface, or a guest NIC tagged with it). The **matrix** shows each
@@ -2413,8 +2426,8 @@ switch port. And **graded**:
 The app and the login come from the start page's read of each service's page (§11a). Whether it's outdated comes
 with update tracking (M19).
 
-**Events:** something new becoming reachable is **`exposure_new`** (a notice; the *Internet exposure* alert preset is
-on by default); something no longer reachable for `gone_after_cycles` cycles is **`exposure_gone`**. A source read for
+**Events:** something new becoming reachable is **`exposure_new`** (a notice; its
+switch under *Security* is a recommended one, §12); something no longer reachable for `gone_after_cycles` cycles is **`exposure_gone`**. A source read for
 the first time (or the first scan after upgrading) is inventory: its forwards and names don't each raise an event.
 A failed source keeps its last state; a removed source's exposures are dropped without events.
 
@@ -2455,8 +2468,8 @@ health:
 
 **Events:** a failed run is **`backup_failed`** (once per run: the job's on Proxmox, TrueNAS, Synology and
 status files; each guest's on PBS, which has no backup jobs of its own). A VM, container or dataset going
-**No backup** or **Too old** is **`backup_missing`** (once). Both are notices; the *Backups* alert preset
-(both) is on by default. A source read for the first time (or the first scan after upgrading) is inventory:
+**No backup** or **Too old** is **`backup_missing`** (once). Both are notices; their
+switches under *Backups* are recommended ones (§12). A source read for the first time (or the first scan after upgrading) is inventory:
 what's already missing is shown, not sent.
 
 ### Proxmox Backup Server
@@ -2601,7 +2614,7 @@ configs and their changes.
 
 - **When:** every collector cycle (`schedule.collectors`, 5 minutes by default). A setting changed by hand shows
   within one cycle as a **`config_changed`** event ("sw-core-01: SwitchOS backup changed (+1 −1 lines): link.b") in
-  Logs (*config*) and on the device page. It's a notice kind for alert rules (§12), in no preset.
+  Logs (*config*) and on the device page. Its switch under *Updates and upkeep* is off unless you turn it on (§12).
 - **Versions:** a new version is kept only when the text differs from the last one; the same text coming back is a
   new entry that shares the stored text. 500 versions per config are kept. A device that's gone keeps its last
   config: the one to set up a replacement from.
@@ -2705,8 +2718,8 @@ the last decade (iDRAC 7+ with firmware 2.40+, iLO 4 2.30+, Supermicro X10+).
 
 ### Alerts
 - **`ups_on_battery`** when a UPS loses mains (with the runtime left), **`ups_low_battery`** when its battery is low
-  (it'll shut down soon); each gets its recovery (`ups_on_mains`, `ups_battery_ok`). Both are in the *Power cuts*
-  preset, on by default (§12). A battery that needs replacing or failed its self-test is a health warning.
+  (it'll shut down soon); each gets its recovery (`ups_on_mains`, `ups_battery_ok`). Their switches under
+  *Power and hardware* are recommended ones (§12). A battery that needs replacing or failed its self-test is a health warning.
 - **How fast:** every UPS source is asked every `power.watch` (30 s) whether its state changed; a change starts a scan
   at once. A power cut is recorded in about 30–60 seconds.
 - Server temperatures over their warning threshold, a dead fan or a power supply without input are health items

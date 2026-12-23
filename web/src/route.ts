@@ -1,4 +1,4 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id>], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id> | /choose[/<topic>]], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -12,7 +12,7 @@ export type Route =
   | { page: "racks"; item?: number; device?: string; rack?: number; mount?: string } // one thing selected, a rack to show, or a device to mount
   | { page: "floors"; id?: number; item?: number } // M23: a floor, an item on it
   | { page: "services"; id?: number }
-  | { page: "alerts"; id?: number }
+  | { page: "alerts"; id?: number; tab?: "choose"; topic?: string } // choose: what to be told about, topic = one to point at (decision 0122)
   | { page: "media"; id?: string; add?: string; url?: string; setup?: boolean } // setup: "Set up apps" is open; add + url: open setup with that app's form filled (decision 0079)
   | { page: "sources"; add?: string; url?: string } // add: a source kind to open the form for; url: its address (decision 0079)
   | { page: "start" } // Get started: the setup checklist (decision 0027)
@@ -111,6 +111,7 @@ export function parseRoute(hash: string): Route {
     const add = q.get("add") || undefined;
     return { page: "media", id: parts.slice(1).join("/") || undefined, add, url: add ? q.get("url") || undefined : undefined, setup: q.get("setup") === "1" || undefined };
   }
+  if (parts[0] === "alerts" && parts[1] === "choose") return { page: "alerts", tab: "choose", topic: parts[2] };
   if (parts[0] === "services" || parts[0] === "alerts") {
     const id = Number(parts[1]);
     return { page: parts[0], id: Number.isInteger(id) && id > 0 ? id : undefined };
@@ -192,6 +193,7 @@ export function href(r: Route): string {
     case "services":
       return r.id ? `#/services/${r.id}` : "#/services";
     case "alerts":
+      if (r.tab) return r.topic ? `#/alerts/choose/${encodeURIComponent(r.topic)}` : "#/alerts/choose";
       return r.id ? `#/alerts/${r.id}` : "#/alerts";
     case "media":
       if (r.add) return `#/media?${new URLSearchParams({ add: r.add, ...(r.url ? { url: r.url } : {}) })}`;

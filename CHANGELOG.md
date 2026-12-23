@@ -8,6 +8,13 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **Choose what Rackward tells you about.** *Alerts → Choose notifications* lists everything it can notice, by category, each with a switch that
+  saves by itself. Start from *Serious only*, *Recommended*, *Everything* or *Nothing*, search, undo, and pick where each one goes. Every switch
+  says how often that happened in the last 30 days. Ready-made rules you didn't edit become switches by themselves; your own rules stay.
+- **New notifications**: a port that keeps going up and down, a source Rackward can't read any more, an available update, and a new high or
+  critical security hole in something you run.
+- **You hear about an internet outage afterwards.** When a message couldn't be sent during a problem, the message that it's solved now still comes.
+- **The bottom of the sidebar has a new order**: Collapse, Rearrange tabs, Account, Settings, and Log out last.
 - **The map opens with your devices in view** on tablets and in small windows, and its toolbar fits when something is down.
 - **The map's counts tell more**: devices of unknown status have their own count, a bond says "1 of 2 down", and what can't be read
   is named. New alerts and failed checks show at once, without waiting for a scan.

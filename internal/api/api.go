@@ -407,6 +407,8 @@ func build(d Deps) (http.Handler, []string) {
 	api("POST /api/sources/certificate", s.sourceCertificate)
 	api("PUT /api/alerts/targets/{name}", s.putTarget)
 	api("DELETE /api/alerts/targets/{name}", s.deleteTarget)
+	api("GET /api/alerts/choices", s.alertChoices)
+	api("PUT /api/alerts/choices", s.putAlertChoices)
 	api("PUT /api/alerts/rules/{name}", s.putRule)
 	api("DELETE /api/alerts/rules/{name}", s.deleteRule)
 	handle("POST /api/scan", s.scan)

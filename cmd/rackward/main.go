@@ -250,7 +250,14 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	if err := useMaskKey(cfg); err != nil {
 		return err
 	}
-	alerts.TargetStore, alerts.RuleStore = st, st
+	alerts.TargetStore, alerts.RuleStore, alerts.ChoiceStore = st, st, st
+	if lab != nil {
+		if _, chosen, err := alerts.Choices(ctx); err == nil && !chosen {
+			if err := alerts.Choose(ctx, alert.Recommended()); err != nil {
+				log.Warn("demo: alert choices", "err", err)
+			}
+		}
+	}
 	sched := newScheduler(cfg, st, nil, log)
 	sched.HealthEvery = cfg.Schedule.Health // disks, pools, storage, backups (M7)
 	sched.Sources = srcs.Collectors         // sources added in the UI apply on the next cycle (0015)
@@ -275,7 +282,13 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 	// Saved events go to the live stream, the alert engine (M6) and the log (0021).
 	sched.Publish = func(evs []model.Event) { broker.PublishEvents(evs); alerts.Events(evs); logLoop.EventsSaved() }
-	logLoop.Publish = sched.Publish // login_failures (decision 0081)
+	logLoop.Publish = sched.Publish // login_failures (decision 0081), port_flapping, source_failing (0122)
+	// Updates (M19, decision 0034): online lookups only when switched on; none in the demo.
+	upSettings := &feeds.Settings{Store: st, OnlineDefault: cfg.Updates.Online, RackwardDefault: cfg.Updates.RackwardReleases}
+	if lab != nil {
+		upSettings.OnlineDefault, upSettings.RackwardDefault = false, false
+	}
+	news := &feeds.News{Store: st, Settings: upSettings, Publish: sched.Publish, Log: log} // decision 0122
 	// Assets (M24, decision 0039): warranties announced (warranty_ending) at
 	// start, hourly and soon after an asset is saved.
 	assetWatch := &assets.Watch{Store: st, Every: time.Hour, Publish: sched.Publish, Log: log}
@@ -302,6 +315,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		alerts.CycleDone(c.Started)
 		logWriter.Refresh()
 		logLoop.CycleDone(c.Runs)
+		news.Look(ctx)
 	}
 	// The start page (M10, decision 0024): pages and icons of web services.
 	homeSet := api.HomeSetup{Identify: cfg.Services.IdentifyOn(), Gateway: hostGateway}
@@ -431,13 +445,11 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}()
 	defer func() { <-alertsDone }()
 
-	// Updates (M19, decision 0034): online lookups only when switched on; none in the demo.
-	upSettings := &feeds.Settings{Store: st, OnlineDefault: cfg.Updates.Online, RackwardDefault: cfg.Updates.RackwardReleases}
 	upSet := api.UpdatesSetup{Store: st, Settings: upSettings, CVEs: cfg.Updates.CVEsOn(), Changelog: rackward.Changelog,
 		Schema: st.SchemaVersion(), DBPath: cfg.Storage.Path}
 	if lab == nil {
 		feedLoop := &feeds.Loop{Store: st, Settings: upSettings, CVEs: cfg.Updates.CVEsOn(), Every: cfg.Updates.Interval, Log: log,
-			Fetch: &feeds.Fetcher{GitHubToken: cfg.Updates.GitHubToken, NVDKey: cfg.Updates.NVDAPIKey}, Changed: broker.PublishUpdates}
+			Fetch: &feeds.Fetcher{GitHubToken: cfg.Updates.GitHubToken, NVDKey: cfg.Updates.NVDAPIKey}, Changed: func() { broker.PublishUpdates(); news.Look(ctx) }}
 		upSet.Loop = feedLoop
 		// A newer Rackward also goes to the alert targets (decision 0047).
 		feedLoop.Version = version
@@ -455,8 +467,6 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 			_ = feedLoop.Run(ctx)
 		}()
 		defer func() { <-feedsDone }()
-	} else {
-		upSettings.OnlineDefault, upSettings.RackwardDefault = false, false
 	}
 
 	// Power (M21, decision 0036): UPSes asked every power.watch; a change scans now.

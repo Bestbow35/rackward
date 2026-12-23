@@ -26,7 +26,7 @@ export function progressOf(s: SetupState): Progress {
   const network = s.demo || s.sources.some((x) => cat(x) === "network");
   const servers = s.demo || s.sources.some((x) => cat(x) === "servers" || cat(x) === "storage");
   const scanned = s.demo || s.sources.some((x) => x.last_run?.ok);
-  const alerts = !!s.alerts && s.alerts.targets.length > 0 && s.alerts.rules.length > 0;
+  const alerts = !!s.alerts && s.alerts.targets.length > 0 && (s.alerts.rules.length > 0 || !!s.alerts.chosen);
   const steps = [network, servers, scanned, alerts];
   return { network, servers, scanned, alerts, done: steps.filter(Boolean).length, total: steps.length };
 }

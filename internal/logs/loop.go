@@ -22,14 +22,16 @@ type Store interface {
 	CountLogs(ctx context.Context, subject string, actions []string, from time.Time) (int, error)
 	FailedLogins(ctx context.Context, from time.Time, minN int) ([]store.LoginFailures, error)
 	SaveEventsOnce(ctx context.Context, evs []model.Event, quiet time.Duration) ([]model.Event, error)
+	Events(ctx context.Context, q store.EventQuery) ([]model.Event, error)
 	PruneLogs(ctx context.Context, before time.Time, maxRows int) (int64, error)
 }
 
 // Loop keeps the log catalog filled (decision 0021):
 //   - every event is copied in as it's saved (and on start, any not yet copied);
 //   - sources that can read their own logs (collector.LogReader) are read every Interval;
-//   - a port going up and down again and again gets one "flapping" entry;
-//   - a source that stops answering, or answers again, gets an entry;
+//   - a port going up and down again and again raises a port_flapping event;
+//   - a source that stops answering, or answers again, gets an entry, and after
+//     3 scans without an answer a source_failing event (decision 0122);
 //   - an address that keeps failing to log in raises a login_failures event;
 //   - entries past Retention, or beyond MaxEntries, are pruned hourly.
 type Loop struct {
@@ -45,7 +47,8 @@ type Loop struct {
 	MaxEntries int           // 0 = no cap
 	Log        *slog.Logger
 	Now        func() time.Time
-	// Publish gets the events the loop raises (login_failures): live stream,
+	// Publish gets the events the loop raises (login_failures, port_flapping,
+	// source_failing): live stream,
 	// alerts, log.
 	Publish func([]model.Event)
 
@@ -57,6 +60,8 @@ type Loop struct {
 	since   map[string]time.Time // source name → next read starts here
 	failing map[string]string    // source name → why its log read fails (logged once)
 	runOK   map[string]bool      // collector name → its last discovery run was ok
+	fails   map[string]int       // collector name → failed runs in a row
+	told    map[string]bool      // collector name → source_failing was raised (filled from the store)
 	lastEv  int64
 }
 
@@ -71,6 +76,7 @@ func (l *Loop) init() {
 		l.kick = make(chan struct{}, 1)
 		l.ready = make(chan struct{})
 		l.since, l.failing, l.runOK = map[string]time.Time{}, map[string]string{}, map[string]bool{}
+		l.fails, l.told = map[string]int{}, map[string]bool{}
 		if l.Log == nil {
 			l.Log = slog.Default()
 		}
@@ -108,7 +114,12 @@ func (l *Loop) CycleDone(runs []store.Run) {
 	l.readyOn.Do(func() { close(l.ready) })
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	raised := l.sourceEvents(runs)
 	for _, r := range runs {
+		if raised[r.Collector] {
+			l.runOK[r.Collector] = r.OK
+			continue // its event is copied into the log
+		}
 		was, seen := l.runOK[r.Collector]
 		l.runOK[r.Collector] = r.OK
 		if seen && was == r.OK || !seen && r.OK {
@@ -204,7 +215,7 @@ func (l *Loop) mirror(ctx context.Context) {
 	}
 }
 
-// flapping adds one warning when a port keeps going up and down.
+// flapping raises one event when a port keeps going up and down.
 func (l *Loop) flapping(ctx context.Context, saved []model.LogEntry) {
 	seen := map[string]bool{}
 	for _, e := range saved {
@@ -225,10 +236,9 @@ func (l *Loop) flapping(ctx context.Context, saved []model.LogEntry) {
 		if i := strings.Index(msg, " at "); i > 0 {
 			msg = msg[:i]
 		}
-		l.Writer.Record(model.LogEntry{TS: e.TS, Origin: model.OriginRackward, Category: model.LogPort, Action: "port_flapping",
-			Severity: model.SevWarning, DeviceID: e.DeviceID, App: "rackward", Subject: e.Subject,
-			Message: fmt.Sprintf("Port flapping: %s went up and down %d times in %s", msg, n, flapWindow),
-			Attrs:   map[string]any{"port": port, "changes": n}})
+		l.raise(ctx, []model.Event{{TS: e.TS, Kind: model.EventPortFlapping, DeviceID: e.DeviceID, Subject: e.Subject,
+			Summary: fmt.Sprintf("Port flapping: %s went up and down %d times in %d minutes", msg, n, int(flapWindow.Minutes())),
+			After:   map[string]any{"port": port, "changes": n}}}, flapWindow)
 	}
 }
 

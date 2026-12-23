@@ -40,14 +40,7 @@ func (l *Loop) loginFailures(ctx context.Context) {
 	for _, g := range groups {
 		evs = append(evs, LoginFailuresEvent(g, now, loginFailWindow))
 	}
-	saved, err := l.Store.SaveEventsOnce(c, evs, loginFailQuiet)
-	if err != nil {
-		l.Log.Warn("logs: failed-login event not saved", "err", err)
-		return
-	}
-	if len(saved) > 0 && l.Publish != nil {
-		l.Publish(saved)
-	}
+	l.raise(c, evs, loginFailQuiet)
 }
 
 // LoginFailuresEvent is the event for one address that kept failing:

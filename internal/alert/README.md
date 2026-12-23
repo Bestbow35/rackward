@@ -4,7 +4,7 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
 
 - `Rule` (from `alerts.rules`): event kinds + optional device/service globs → target names. Problem kinds
   (`service_down guest_stopped device_down device_gone link_down`) open incidents with a recovery message;
-  notice kinds (`device_new ip_changed link_moved ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing version_changed config_changed warranty_ending wifi_roamed login_failures`) are one-off messages.
+  notice kinds (`device_new ip_changed link_moved ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing version_changed config_changed warranty_ending wifi_roamed login_failures port_up port_down port_speed port_flapping source_failing source_answers update_available security_issue`) are one-off messages.
 - `Graph` (`graph.go`): the stored inventory as dependencies. `chain` = subject → device → (guest) host →
   uplink towards the router (BFS from routers, single parent only) → … `Check(key)` says whether a thing is
   down now: service check down; device gone / reported down / **cut off** (every link to its parent down,
@@ -42,3 +42,9 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   changes. Devices with only some parents / feeds dead are `Degraded` (lose redundancy). Then the services on dead
   devices and the media apps on them. Lists are `[]`, never nil. `Hops` and `Parents` expose the tree for the DR doc.
   Power feeds are used only here, not for root causes.
+- Topics and choices (decision 0122): `topics.go` lists everything one can be told about, by category; `(*Topic).Covers` says whether
+  an event is that topic's (kind, the health item's kind, the device's class). **A new event kind needs a topic**:
+  `TestEveryKindIsATopic` fails without one. `choices.go`: `Choices` / `Choose` keep the switches in the setting `alerts.choices`
+  (`ChoiceStore`); each one that is on is a `Rule` named `topic:<id>`, added in `loadRules`. Empty `Notify` = every target. Untouched
+  ready-made rules of older versions become choices once (`adoptPresets`). `RemoveTarget` also refuses a target a topic names.
+- A target whose problem message failed gets the recovery message too (0122), so an outage that kept it from leaving is still told.

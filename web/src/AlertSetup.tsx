@@ -1,6 +1,6 @@
 // Alert setup in the app (decision 0027): pick a notification service and fill
-// in its few fields (Rackward builds the shoutrrr URL), pick what to be told
-// about in plain words (each choice becomes a rule), send a test.
+// in its few fields (Rackward builds the shoutrrr URL), send a test. And the
+// form for one rule by hand; the switches are in AlertChoices.tsx.
 import { useState, type FormEvent } from "react";
 import { api, type AlertRuleDTO, type TargetInfo } from "./api";
 import { Icon } from "./Icons";
@@ -363,213 +363,17 @@ export const KIND_TEXT: Record<string, string> = {
   warranty_ending: "an asset's warranty ends soon (Assets page), once per date",
   wifi_roamed: "a device on Wi-Fi moves to another access point (phones do it all day: pick a rule with care)",
   login_failures: "someone keeps failing to log in: 5 failed logins or SSH attempts from one address in 10 minutes",
+  port_down: "any switch port goes down",
+  port_up: "any switch port comes up",
+  port_speed: "a port changes speed",
+  port_flapping: "a port keeps going up and down (6 times in 30 minutes)",
+  source_failing: "Rackward can't read a source, 3 scans in a row",
+  source_answers: "Rackward can read that source again",
+  update_available: "an update is available for a system, an app or a container image",
+  security_issue: "a serious security hole becomes known in something you run (needs online version checks)",
 };
-export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures"];
+export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures", "port_down", "port_up", "port_speed", "port_flapping", "source_failing", "source_answers", "update_available", "security_issue"];
 export const PROBLEM_KINDS = Object.keys(KIND_TEXT).filter((k) => !NOTICE_KINDS.includes(k));
-
-interface Preset {
-  id: string;
-  name: string; // the rule's name
-  label: string;
-  help: string;
-  kinds: string[];
-  on: boolean; // ticked by default
-}
-
-export const PRESETS: Preset[] = [
-  {
-    id: "services",
-    name: "Services down",
-    label: "A web app or service stops answering",
-    help: "Plex, Home Assistant, SSH… anything Rackward checks. Detected in under 2 minutes.",
-    kinds: ["service_down"],
-    on: true,
-  },
-  {
-    id: "devices",
-    name: "Devices offline",
-    label: "A server, VM, container or network device goes offline",
-    help: "One message for the root cause: a host going down doesn't send one per VM on it.",
-    kinds: ["device_down", "device_gone", "guest_stopped"],
-    on: true,
-  },
-  { id: "links", name: "Links down", label: "A cable or network link goes down", help: "A switch port, an uplink or a bond member.", kinds: ["link_down"], on: true },
-  {
-    id: "health",
-    name: "Health problems",
-    label: "Disk, pool, storage or certificate trouble",
-    help: "A failing disk, a degraded pool, a full storage, a certificate about to expire.",
-    kinds: ["health_degraded"],
-    on: true,
-  },
-  {
-    id: "backups",
-    name: "Backups",
-    label: "A backup fails, or something has no recent backup",
-    help: "One message per failed run (Proxmox, PBS, TrueNAS, Synology, your scripts), and one when a VM, container or dataset goes without a good copy for too long.",
-    kinds: ["backup_failed", "backup_missing"],
-    on: true,
-  },
-  {
-    id: "power",
-    name: "Power cuts",
-    label: "A power cut: a UPS goes on battery, or its battery runs low",
-    help: "One message when the mains goes (with the runtime left), one when the battery is low, and one when the power is back.",
-    kinds: ["ups_on_battery", "ups_low_battery"],
-    on: true,
-  },
-  {
-    id: "warranties",
-    name: "Warranties",
-    label: "A warranty is about to end",
-    help: "One message per asset when its warranty enters the warning window set on the Assets page (30 days by default).",
-    kinds: ["warranty_ending"],
-    on: false,
-  },
-  {
-    id: "media",
-    name: "Media problems",
-    label: "The media stack has a problem",
-    help: "A media app stops working, or a request gets stuck at one stage.",
-    kinds: ["media_stage_down", "media_request_stuck"],
-    on: false,
-  },
-  {
-    id: "warnings",
-    name: "Health warnings",
-    label: "Early warnings",
-    help: "A disk filling up, a certificate with 14 days left. One message each, no recovery message.",
-    kinds: ["health_warning"],
-    on: false,
-  },
-  {
-    id: "new",
-    name: "New devices",
-    label: "A new device joins the network",
-    help: "A one-off message per new device: handy to spot something you didn't plug in.",
-    kinds: ["device_new"],
-    on: false,
-  },
-  {
-    id: "exposure",
-    name: "Internet exposure",
-    label: "Something new is reachable from the internet",
-    help: "A new port forward, a new name on a tunnel or a proxy the internet reaches, a port a device opened with UPnP.",
-    kinds: ["exposure_new"],
-    on: true,
-  },
-  {
-    id: "logins",
-    name: "Failed logins",
-    label: "Someone keeps failing to log in",
-    help: "5 failed logins or SSH attempts from one address within 10 minutes, on any machine whose logs Rackward gets (Logs page). One message per address per hour at most.",
-    kinds: ["login_failures"],
-    on: true,
-  },
-  {
-    id: "conflicts",
-    name: "IP conflicts",
-    label: "Two devices use the same IP address",
-    help: "A message when it starts and one when it's cleared. Usually a static address inside the DHCP pool.",
-    kinds: ["ip_conflict", "ip_conflict_cleared"],
-    on: true,
-  },
-  {
-    id: "changes",
-    name: "Network changes",
-    label: "A device changes IP or moves to another port",
-    help: "A one-off message each time.",
-    kinds: ["ip_changed", "link_moved"],
-    on: false,
-  },
-  {
-    id: "ready",
-    name: "Media ready",
-    label: "A requested movie or show is ready",
-    help: "A one-off message when it's playable.",
-    kinds: ["media_request_available"],
-    on: false,
-  },
-];
-
-/** Tick what to be told about; each ticked choice becomes a rule sending to the chosen targets. */
-export function RulePresets({
-  targets,
-  existing,
-  onSaved,
-}: {
-  targets: TargetInfo[];
-  existing: AlertRuleDTO[];
-  onSaved: () => void;
-}) {
-  const have = (p: Preset) => existing.some((r) => r.name === p.name);
-  const [on, setOn] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(PRESETS.map((p) => [p.id, existing.length ? have(p) : p.on])),
-  );
-  const [to, setTo] = useState<string[]>(() => targets.map((t) => t.name));
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const save = async () => {
-    setBusy(true);
-    setMsg(null);
-    try {
-      for (const p of PRESETS) {
-        if (on[p.id]) await api.saveRule({ name: p.name, kinds: p.kinds, notify: to, cooldown_s: 600 });
-        else if (have(p) && existing.find((r) => r.name === p.name)?.from === "ui") await api.removeRule(p.name);
-      }
-      setMsg({ ok: true, text: "Saved. Alerts are on." });
-      onSaved();
-    } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="al-presets">
-      <ul className="plain">
-        {PRESETS.map((p) => (
-          <li key={p.id}>
-            <label className="al-preset">
-              <input type="checkbox" checked={!!on[p.id]} onChange={(e) => setOn({ ...on, [p.id]: e.target.checked })} />
-              <span>
-                <strong>{p.label}</strong>
-                <span className="muted small"> · {p.help}</span>
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      {targets.length > 1 && (
-        <p className="small">
-          Send to:{" "}
-          {targets.map((t) => (
-            <label key={t.name} className="al-to">
-              <input
-                type="checkbox"
-                checked={to.includes(t.name)}
-                onChange={(e) => setTo(e.target.checked ? [...to, t.name] : to.filter((x) => x !== t.name))}
-              />{" "}
-              {t.name}
-            </label>
-          ))}
-        </p>
-      )}
-      {msg && (
-        <p className={msg.ok ? "ok" : "bad"} role="status">
-          {msg.text}
-        </p>
-      )}
-      <div className="svc-actions">
-        <button className="primary" onClick={save} disabled={busy || to.length === 0 || !Object.values(on).some(Boolean)}>
-          {busy ? "Saving…" : "Save and turn on alerts"}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /** One rule, by hand: what, where to, and optional narrowing. A rule being edited saves by itself; a new one is
  *  added with Add, and what was set is kept as a draft until then (decision 0075). */

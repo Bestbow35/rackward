@@ -479,7 +479,8 @@ var (
 		"media_stage_down", "media_request_stuck", "health_degraded", "ups_on_battery", "ups_low_battery"}
 	AlertNoticeKinds = []string{"device_new", "ip_changed", "link_moved", "media_request_available", "health_warning",
 		"ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed",
-		"warranty_ending", "wifi_roamed", "login_failures"}
+		"warranty_ending", "wifi_roamed", "login_failures", "port_up", "port_down", "port_speed", "port_flapping",
+		"source_failing", "source_answers", "update_available", "security_issue"}
 	// Recovery kinds aren't matched: the recovery message is sent by itself
 	// when the problem's root cause clears.
 	AlertRecoveryKinds = []string{"service_up", "guest_started", "device_up", "device_back", "link_up",

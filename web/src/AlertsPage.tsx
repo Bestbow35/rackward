@@ -1,9 +1,11 @@
-// Alerts page (plan §11 screen 6): open incidents, history (one row per root
-// cause, with what joined it and what was sent), notification targets with a
-// test button, and the rules from the config. Refetches on every live message.
+// Alerts page (plan §11 screen 6): open incidents and history (one row per root
+// cause, with what joined it and what was sent); on its second tab what to be
+// told about (decision 0122), where it goes, and rules for special cases.
+// Refetches on every live message.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, HttpError, type AlertDTO, type AlertList, type AlertRuleDTO, type IncidentDTO, type NotificationDTO } from "./api";
-import { KIND_TEXT, RuleForm, RulePresets, TargetPicker } from "./AlertSetup";
+import { AlertChoices } from "./AlertChoices";
+import { KIND_TEXT, RuleForm, TargetPicker } from "./AlertSetup";
 import { fixes, type Known } from "./fix";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
 import { Icon } from "./Icons";
@@ -57,7 +59,7 @@ function sentText(in_: IncidentDTO): string {
   return parts.join(" · ") || "none";
 }
 
-export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: () => void }) {
+export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; tab?: "choose"; topic?: string; onLoggedOut: () => void }) {
   const [list, setList] = useState<AlertList | null>(null);
   const [err, setErr] = useState("");
   const fail = useCallback(
@@ -83,6 +85,7 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
 
   const incidents = list?.incidents ?? [];
   const known = useKnown(incidents, open);
+  const choose = tab === "choose";
   const live = incidents.filter((i) => i.state !== "resolved");
   const toggle = (id: number) => (open === id ? closeTo({ page: "alerts" }) : navigate({ page: "alerts", id }));
 
@@ -96,16 +99,34 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
             list && (
               <>
                 {list.open > 0 ? <span className="bad">{list.open} open</span> : "nothing open"}
-                {" · "}one message per root cause
+                {" · "}
+                {sending(list)}
               </>
             )
           }
-        />
+        >
+          <span className="seg" role="group" aria-label="Show">
+            <button aria-pressed={!choose} onClick={() => navigate({ page: "alerts" })}>
+              What happened
+            </button>
+            <button aria-pressed={choose} onClick={() => navigate({ page: "alerts", tab: "choose" })}>
+              Choose notifications
+            </button>
+          </span>
+        </PageHeader>
         {err && <p className="error">{err}</p>}
 
-        {list && <HowItWorks list={list} open={!configured(list)} />}
-        {list && !configured(list) && <SetupCard list={list} onChanged={load} />}
+        {choose && list && <Choose list={list} topic={topic} onChanged={load} onError={fail} />}
+        {!choose && list && !configured(list) && <HowItWorks list={list} open />}
+        {!choose && list && !configured(list) && <SetupCard list={list} onChanged={load} />}
+        {!choose && happened()}
+      </main>
+    </div>
+  );
 
+  function happened() {
+    return (
+      <>
         {live.length > 0 && (
           <section className="card">
             <h3>Open</h3>
@@ -157,20 +178,68 @@ export function AlertsPage({ open, onLoggedOut }: { open?: number; onLoggedOut: 
           {open !== undefined && list && !incidents.some((i) => i.id === open) && <IncidentPanel id={open} known={known} onError={fail} />}
         </section>
 
-        {list && configured(list) && (
-          <div className="dev-cols">
-            <Rules list={list} onChanged={load} />
-            <Targets list={list} onSent={load} />
-          </div>
-        )}
-      </main>
-    </div>
+      </>
+    );
+  }
+}
+
+/** Alerts work once there's somewhere to send them and something to send. Everything switched off is a choice too. */
+function configured(l: AlertList): boolean {
+  return l.targets.length > 0 && (l.rules.length > 0 || !!l.chosen);
+}
+
+/** One line on what is sent now, leading to where it is changed. */
+function sending(l: AlertList) {
+  const n = l.choices_on ?? 0;
+  const what = [n > 0 && `${n} notifications on`, l.rules.length > 0 && `${l.rules.length} own ${l.rules.length === 1 ? "rule" : "rules"}`].filter(Boolean).join(" and ");
+  return (
+    <a className="linklike" href={href({ page: "alerts", tab: "choose" })}>
+      {!l.chosen && l.rules.length === 0
+        ? "notifications not set up yet"
+        : what === ""
+          ? "every notification is off"
+          : l.targets.length === 0
+            ? `${what}, but no place to send them yet`
+            : `${what}, sent to ${l.targets.map((t) => t.name).join(", ")}`}
+    </a>
   );
 }
 
-/** Alerts work once there's somewhere to send them and something to send. */
-function configured(l: AlertList): boolean {
-  return l.targets.length > 0 && l.rules.length > 0;
+/** The second tab: the switches, where messages go, and rules for special cases. */
+function Choose({ list, topic, onChanged, onError }: { list: AlertList; topic?: string; onChanged: () => void; onError: (e: unknown) => void }) {
+  const version = JSON.stringify([list.targets, list.rules]);
+  const where = list.targets.length > 0;
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      {!where && (
+        <section className="card ac-nowhere">
+          <div>
+            <h3>{adding ? "Where should messages go?" : "Rackward has no place to send messages yet"}</h3>
+            {!adding && <p className="muted small">Your phone, a chat, email… You can already choose below what it will tell you.</p>}
+          </div>
+          {adding ? (
+            <TargetPicker taken={[]} onSaved={() => (setAdding(false), onChanged())} onCancel={() => setAdding(false)} />
+          ) : (
+            <button type="button" className="primary" onClick={() => setAdding(true)}>
+              Add a place
+            </button>
+          )}
+        </section>
+      )}
+      {!list.chosen && list.rules.length > 0 && (
+        <p className="card small">
+          Your own {list.rules.length === 1 ? "rule sends" : "rules send"} messages now ({list.rules.map((r) => r.name).join(", ")}). What you turn on here is sent too, never twice.
+        </p>
+      )}
+      <AlertChoices key={list.chosen ? "on" : "first"} first={!list.chosen} point={topic} version={version} onSaved={onChanged} onError={onError} />
+      <div className="ac-foot">
+        {where && <Targets list={list} onSent={onChanged} />}
+        {(where || list.rules.length > 0) && <Rules list={list} onChanged={onChanged} />}
+      </div>
+      <HowItWorks list={list} open={false} />
+    </>
+  );
 }
 
 function HowItWorks({ list, open }: { list: AlertList; open: boolean }) {
@@ -195,8 +264,8 @@ function HowItWorks({ list, open }: { list: AlertList; open: boolean }) {
           {fmtDur(list.recovery_wait_s)}), you get a recovery message.
         </li>
         <li>
-          <strong>Targets</strong> are where messages go (your phone, a chat, email). <strong>Rules</strong> say what to
-          send there.
+          <strong>You choose.</strong> Choose notifications has a switch for everything Rackward can notice. Change it
+          whenever you like.
         </li>
       </ul>
     </details>
@@ -206,6 +275,7 @@ function HowItWorks({ list, open }: { list: AlertList; open: boolean }) {
 /** First-time setup: 1. where messages go, 2. what to be told about. */
 function SetupCard({ list, onChanged }: { list: AlertList; onChanged: () => void }) {
   const hasTarget = list.targets.length > 0;
+  const chosen = !!list.chosen || list.rules.length > 0;
   return (
     <section className="card al-setup">
       <h3>Set up alerts in two steps</h3>
@@ -218,28 +288,29 @@ function SetupCard({ list, onChanged }: { list: AlertList; onChanged: () => void
             <h3>Where should alerts go?</h3>
             {hasTarget ? (
               <p className="small">
-                Sending to {list.targets.map((t) => `${t.name} (${t.service})`).join(", ")}. Add more under Targets later.
+                Sending to {list.targets.map((t) => `${t.name} (${t.service})`).join(", ")}. You can add more places later.
               </p>
             ) : (
               <TargetPicker taken={[]} onSaved={onChanged} />
             )}
           </div>
         </li>
-        <li className={`gs-step ${hasTarget ? "gs-current" : ""}`}>
+        <li className={`gs-step ${chosen ? "gs-done" : hasTarget ? "gs-current" : ""}`}>
           <span className="gs-num" aria-hidden="true">
-            2
+            {chosen ? <Icon name="check" size={16} /> : 2}
           </span>
           <div className="gs-body">
             <h3>What do you want to hear about?</h3>
-            {hasTarget ? (
-              list.rules_editable === false ? (
-                <p className="muted small">Rules are set in config.yaml on this server (alerts.rules).</p>
-              ) : (
-                <RulePresets targets={list.targets} existing={list.rules} onSaved={onChanged} />
-              )
-            ) : (
-              <p className="muted small">After step 1: tick what you want a message about (services down, devices offline, disk trouble…).</p>
-            )}
+            <p className="small">
+              {chosen
+                ? `${list.choices_on ?? 0} notifications are on. Change them whenever you like.`
+                : "Pick from everything Rackward can notice, by category. The useful ones are already ticked."}
+            </p>
+            <p>
+              <a className={`button${hasTarget && !chosen ? " primary" : ""}`} href={href({ page: "alerts", tab: "choose" })}>
+                Choose notifications
+              </a>
+            </p>
           </div>
         </li>
       </ol>
@@ -252,7 +323,7 @@ function ruleWhat(r: AlertRuleDTO): string {
 }
 
 function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) {
-  const [edit, setEdit] = useState<AlertRuleDTO | "new" | "presets" | null>(null);
+  const [edit, setEdit] = useState<AlertRuleDTO | "new" | null>(null);
   const [err, setErr] = useState("");
   const done = () => (setEdit(null), onChanged());
   const remove = async (r: AlertRuleDTO) => {
@@ -266,7 +337,8 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
   };
   return (
     <section className="card">
-      <h3>Rules · what gets sent</h3>
+      <h3>Rules for special cases</h3>
+      <p className="muted small">Only for some devices or services, or without the short wait. They add to the switches above.</p>
       {err && <p className="error">{err}</p>}
       <ul className="plain al-rules">
         {list.rules.map((r) => (
@@ -300,19 +372,10 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
       </ul>
       {list.rules_editable && !edit && (
         <p className="svc-actions">
-          <button onClick={() => setEdit("presets")}>Choose what to hear about</button>
-          <button onClick={() => setEdit("new")}>Add a custom rule</button>
+          <button onClick={() => setEdit("new")}>Add a rule</button>
         </p>
       )}
-      {edit === "presets" && (
-        <div className="card">
-          <RulePresets targets={list.targets} existing={list.rules} onSaved={done} />
-          <button className="linklike small" onClick={() => setEdit(null)}>
-            cancel
-          </button>
-        </div>
-      )}
-      {edit && edit !== "presets" && (
+      {edit && (
         <RuleForm
           rule={edit === "new" ? undefined : edit}
           targets={list.targets}
@@ -332,7 +395,7 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
   const [result, setResult] = useState<Record<string, string>>({});
   const [form, setForm] = useState<{ replace?: string } | null>(null);
   const remove = async (name: string) => {
-    if (!window.confirm(`Remove target ${name}? Nothing is sent there any more.`)) return;
+    if (!window.confirm(`Remove ${name}? Nothing is sent there any more.`)) return;
     try {
       await api.removeTarget(name);
       onSent();
@@ -354,7 +417,7 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
   };
   return (
     <section className="card">
-      <h3>Targets · where it goes</h3>
+      <h3>Where messages go</h3>
       {list.targets.length === 0 && <p className="muted small">None yet.</p>}
       <ul className="plain">
         {list.targets.map((t) => (
@@ -362,7 +425,9 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
             <span>
               <strong>{t.name}</strong> <span className="badge">{t.service}</span>
               {t.from === "config" && <span className="badge">config.yaml</span>}
-              <div className="muted small">{t.rules.length ? `rules: ${t.rules.join(", ")}` : "no rule sends here yet"}</div>
+              <div className="muted small">
+                {[t.choices ? `${t.choices} notifications` : "", t.rules.length ? `rules: ${t.rules.join(", ")}` : ""].filter(Boolean).join(" · ") || "nothing is sent here yet"}
+              </div>
               {result[t.name] && (
                 <div className={`small ${result[t.name] === "sent" ? "ok" : "bad"}`} role="status">
                   {result[t.name] === "sent" ? "Test message sent." : result[t.name]}
@@ -385,7 +450,7 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
       </ul>
       {!form && (
         <p>
-          <button onClick={() => setForm({})}>Add a target</button>
+          <button onClick={() => setForm({})}>Add a place</button>
         </p>
       )}
       {form && (
@@ -548,6 +613,8 @@ const SHOWN = 10;
 function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
   const [all, setAll] = useState(false);
   const alerts = all ? i.alerts : i.alerts.slice(0, SHOWN);
+  // Why it was sent is said once per kind of news.
+  const toldFor = new Set(alerts.filter((a, n) => alerts.findIndex((x) => x.topic === a.topic) < n).map((a) => a.id));
   return (
     <div className="svc-panel">
       <HowToFixAlert i={i} known={known} />
@@ -598,9 +665,19 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
                   )}
                   <span className="muted">
                     {" "}
-                    · {a.kind} · {ALERT_TEXT[a.state]} · rule {a.rule}
+                    · {ALERT_TEXT[a.state]}
+                    {!a.topic && ` · rule ${a.rule}`}
                     {a.recovered_at && ` · back ${timeAgo(a.recovered_at)}`}
                   </span>
+                  {a.topic && !toldFor.has(a.id) && (
+                    <span className="muted">
+                      {" "}
+                      · sent because “{a.topic_label}” is on ·{" "}
+                      <a className="linklike" href={href({ page: "alerts", tab: "choose", topic: a.topic })}>
+                        change
+                      </a>
+                    </span>
+                  )}
                 </li>
               );
             })}

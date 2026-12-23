@@ -801,6 +801,33 @@ type EventQuery struct {
 	Since     time.Time
 }
 
+// EventCount is how often one kind of event happened, by device, and by
+// subject for health items.
+type EventCount struct {
+	Kind     model.EventKind
+	DeviceID string
+	Subject  string // "" unless "health:…"
+	N        int
+}
+
+// EventCounts counts the events since a time (decision 0122).
+func (s *Store) EventCounts(ctx context.Context, since time.Time) ([]EventCount, error) {
+	var out []EventCount
+	err := s.each(ctx, "event counts", `SELECT kind, COALESCE(device_id,''),
+			CASE WHEN subject LIKE 'health:%' THEN subject ELSE '' END, count(*)
+		FROM event WHERE ts > ? GROUP BY 1, 2, 3`, func(rows *sql.Rows) error {
+		var c EventCount
+		var kind string
+		if err := rows.Scan(&kind, &c.DeviceID, &c.Subject, &c.N); err != nil {
+			return err
+		}
+		c.Kind = model.EventKind(kind)
+		out = append(out, c)
+		return nil
+	}, ts(since))
+	return out, err
+}
+
 // Events returns events, newest first.
 func (s *Store) Events(ctx context.Context, q EventQuery) ([]model.Event, error) {
 	if q.Limit <= 0 || q.Limit > 1000 {

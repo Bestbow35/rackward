@@ -9,7 +9,8 @@ import (
 
 // configYAML is the demo's whole configuration: short intervals so the
 // script shows up within minutes, no login (it listens on loopback unless
-// told otherwise), and one alert target that only writes to the log.
+// told otherwise), and one alert target that only writes to the log
+// (what goes there: the recommended choices, set at the start).
 const configYAML = `
 server:
   listen: "127.0.0.1:8080"
@@ -43,11 +44,6 @@ media:
 alerts:
   targets:
     demo-log: "logger://"
-  rules:
-    - name: everything
-      match: { kind: [service_down, guest_stopped, device_down, device_gone, link_down, health_degraded] }
-      notify: [demo-log]
-      cooldown: 0s
   group_wait: 15s
   recovery_wait: 1m
 `

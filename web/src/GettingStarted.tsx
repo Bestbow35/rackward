@@ -268,8 +268,8 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
               Pick where messages go (your phone through ntfy, Discord, Telegram, email…) and what you want to hear
               about. You get one message per real problem, not one per thing it took down, and one when it's fixed.
             </p>
-            {state.alerts && state.alerts.targets.length > 0 && state.alerts.rules.length === 0 && (
-              <p className="small bad">You have a place to send alerts, but nothing is sent there yet: add a rule.</p>
+            {state.alerts && state.alerts.targets.length > 0 && state.alerts.rules.length === 0 && !state.alerts.chosen && (
+              <p className="small bad">You have a place to send alerts. One step left: choose what you want to hear about.</p>
             )}
           </Step>
         </ol>

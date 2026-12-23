@@ -21,6 +21,9 @@ type Rule struct {
 	// Immediate: send as soon as the event is recorded, skipping the fresh
 	// look and the group wait (for critical services). Cooldown still applies.
 	Immediate bool
+	// topic: made from a choice on the Alerts page (decision 0122), which
+	// narrows Kinds by health item and device class.
+	topic *Topic
 }
 
 // RulesFromConfig converts alerts.rules. Recovery kinds are dropped (config
@@ -65,6 +68,9 @@ func globAny(pats, names []string) bool {
 // Matches reports whether the rule selects the event.
 func (r Rule) Matches(e model.Event, g *Graph) bool {
 	if !slices.Contains(r.Kinds, string(e.Kind)) {
+		return false
+	}
+	if r.topic != nil && !r.topic.Covers(e.Kind, SubjectOf(e), g.class(e.DeviceID)) {
 		return false
 	}
 	if len(r.Device) > 0 {

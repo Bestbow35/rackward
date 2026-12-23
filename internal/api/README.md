@@ -91,6 +91,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `categories`, and each kind its `category`, `adds` and step-by-step `guide` (decision 0027).
   Rules (0027): `PUT|DELETE /api/alerts/rules/{name}` (`{kinds, notify, device?, service?, cooldown_s, immediate}`;
   config rules 409); `GET /api/alerts` lists config + app rules with `from` and `rules_editable`.
+  Choices (0122, `alertchoices.go`): `GET /api/alerts/choices` (every topic by category: on, targets, how often in 30 days, the source
+  it still needs, rules that send it too), `PUT` `{"set": {id: {on, notify}}}` changes only the topics named; answers with the new list.
 - Manual (M8, `manual.go`, decision 0017): `POST /api/devices` (`{name, kind, vendor, model, mgmt_ip, ports}`),
   `PUT /api/devices/{id}` `{"manual": {…}}` (devices added by hand only; `faceplate` and `manual` are sent
   separately), `DELETE /api/devices/{id}`, `POST /api/links` (`{a: {device_id, interface}, b: …}`, interface

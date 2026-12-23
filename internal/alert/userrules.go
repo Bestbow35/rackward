@@ -72,6 +72,14 @@ func (l *Loop) configRule(name string) bool {
 // loadRules refreshes the rules in use: config.yaml's plus the app's.
 func (l *Loop) loadRules(ctx context.Context) []Rule {
 	out := slices.Clone(l.Rules)
+	chosen, err := l.choiceRules(ctx)
+	if err != nil {
+		l.Log.Warn("alert choices", "err", err)
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		return l.active // keep the last good set
+	}
+	out = append(out, chosen...)
 	if l.RuleStore != nil {
 		xs, err := l.RuleStore.AlertRules(ctx)
 		if err != nil {
@@ -102,12 +110,16 @@ func (l *Loop) activeRules() []Rule {
 	return l.active
 }
 
-// RuleList describes every rule: config.yaml's first, then the app's.
+// RuleList describes every rule: config.yaml's first, then the app's. What
+// was chosen by topic isn't a rule here: Choices has it.
 func (l *Loop) RuleList(ctx context.Context) []RuleInfo {
 	l.init()
 	rules := l.loadRules(ctx)
 	out := []RuleInfo{}
 	for _, r := range rules {
+		if r.topic != nil {
+			continue
+		}
 		from := FromUI
 		if l.configRule(r.Name) {
 			from = FromConfig

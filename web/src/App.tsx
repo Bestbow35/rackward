@@ -335,7 +335,7 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   else if (route.page === "racks") page = <RacksPage target={route} onLoggedOut={check} />;
   else if (route.page === "floors") page = <FloorsPage floorId={route.id} itemId={route.item} onLoggedOut={check} />;
   else if (route.page === "services") page = <ServicesPage open={route.id} onLoggedOut={check} />;
-  else if (route.page === "alerts") page = <AlertsPage open={route.id} onLoggedOut={check} />;
+  else if (route.page === "alerts") page = <AlertsPage open={route.id} tab={route.tab} topic={route.topic} onLoggedOut={check} />;
   else if (route.page === "media") page = <MediaPage open={route.id} add={route.add} url={route.url} setup={!!route.setup || !!route.add} demo={!!session.demo} onLoggedOut={check} />;
   else if (route.page === "sources") page = <SourcesPage add={route.add} url={route.url} demo={!!session.demo} onLoggedOut={check} />;
   else if (route.page === "health") page = <HealthPage tab={route.tab} onLoggedOut={check} />;

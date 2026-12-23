@@ -21,10 +21,13 @@ const (
 	EventLinkMoved    EventKind = "link_moved"
 
 	// Ports (decision 0021): a physical port's link state or negotiated speed
-	// changed between two fresh reads of its device. Never alerts.
-	EventPortUp    EventKind = "port_up"
-	EventPortDown  EventKind = "port_down"
-	EventPortSpeed EventKind = "port_speed"
+	// changed between two fresh reads of its device. Sent only when chosen
+	// (decision 0122). Flapping: 6 or more ups and downs in 30 minutes, once
+	// per 30 minutes; raised by the logs loop, same subject as the port's.
+	EventPortUp       EventKind = "port_up"
+	EventPortDown     EventKind = "port_down"
+	EventPortSpeed    EventKind = "port_speed"
+	EventPortFlapping EventKind = "port_flapping"
 
 	// Service checks (M5): a check failed check.FailAfter times in a row, or
 	// passed again after that.
@@ -106,6 +109,18 @@ const (
 	// hour per address. Subject "login:<address>"; DeviceID when every attempt
 	// was on one device.
 	EventLoginFailures EventKind = "login_failures"
+
+	// Sources (decision 0122): a source couldn't be read in 3 scans in a row,
+	// or answers again after that. Subject "source:<name>".
+	EventSourceFailing EventKind = "source_failing"
+	EventSourceAnswers EventKind = "source_answers"
+
+	// Newer versions (decision 0122): a newer version of something that runs
+	// became known, or a high or critical CVE in the version that runs. Once
+	// per version / CVE, never on first sight. Subject "update:<name>" /
+	// "cve:<name>" ("updates" / "cves" when several are told in one).
+	EventUpdateAvailable EventKind = "update_available"
+	EventSecurityIssue   EventKind = "security_issue"
 )
 
 // Event is one recorded change.

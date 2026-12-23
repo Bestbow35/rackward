@@ -17,3 +17,5 @@ Opt-in network fetches. Collectors never import this package.
   within 10 min), one request at a time, NVD spaced 6.5 s (0.7 s with a key), results in `release_cache` (a failed
   lookup keeps the last good answer with the error). `RunningNow` (stored versions + media apps) and `KnownFrom`
   (the cache decoded) are shared with the API.
+- `News` (decision 0122): after every cycle and lookup, compares what the Updates page knows with the setting `updates.seen` and raises
+  `update_available` and `security_issue` (high and critical CVEs). Looks nothing up; never on first sight; more than 3 at once are one event.

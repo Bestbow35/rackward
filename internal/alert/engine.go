@@ -78,7 +78,9 @@ type Loop struct {
 	Box         *secret.Box
 	// RuleStore: rules added in the app (decision 0027). Optional.
 	RuleStore RuleStore
-	Sender    Sender
+	// ChoiceStore keeps what was chosen on the Alerts page (decision 0122). Optional.
+	ChoiceStore ChoiceStore
+	Sender      Sender
 
 	GroupWait    time.Duration
 	RecoveryWait time.Duration
@@ -104,6 +106,7 @@ type Loop struct {
 	active    []Rule // config + app rules as of the last load
 	wake      chan struct{}
 	step      sync.Mutex // one step at a time
+	choose    sync.Mutex // one change of the choices at a time
 }
 
 func (l *Loop) init() {
@@ -666,11 +669,16 @@ func (l *Loop) resolve(w *working, g *Graph, in *store.Incident, allBack bool) e
 		}
 		switch n.State {
 		case store.NotifyQueued:
+			tried := n.Attempts > 0
 			n.State, n.Error = store.NotifyCancelled, "cleared before it was sent"
 			if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
 				return err
 			}
-		case store.NotifySent:
+			if !tried {
+				continue
+			}
+			fallthrough // it couldn't leave (no internet): say now that it was down (decision 0122)
+		case store.NotifySent, store.NotifyFailed:
 			if targets[n.Target] {
 				continue
 			}
@@ -895,6 +903,7 @@ type TargetInfo struct {
 	Service string   `json:"service"`
 	From    string   `json:"from"`
 	Rules   []string `json:"rules"`
+	Choices int      `json:"choices"` // how many chosen topics go there (decision 0122)
 }
 
 var reTarget = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -912,7 +921,11 @@ func (l *Loop) TargetList(ctx context.Context) []TargetInfo {
 	add := func(name, service, from string) {
 		t := TargetInfo{Name: name, Service: service, From: from, Rules: []string{}}
 		for _, r := range l.activeRules() {
-			if slices.Contains(r.Notify, name) {
+			switch {
+			case !slices.Contains(r.Notify, name):
+			case r.topic != nil:
+				t.Choices++
+			default:
 				t.Rules = append(t.Rules, r.Name)
 			}
 		}
@@ -957,6 +970,7 @@ func (l *Loop) SaveTarget(ctx context.Context, name, url string) error {
 	if err := l.TargetStore.SaveAlertTarget(ctx, store.AlertTarget{Name: name, URL: sealed, Service: Service(url)}); err != nil {
 		return err
 	}
+	l.loadRules(ctx) // choices that go everywhere go there too
 	l.Log.Info("alert target saved", "target", name, "service", Service(url))
 	return nil
 }
@@ -976,12 +990,18 @@ func (l *Loop) RemoveTarget(ctx context.Context, name string) error {
 			users = append(users, r.Name)
 		}
 	}
+	only, err := l.onlyTo(ctx, name)
+	if err != nil {
+		return err
+	}
+	users = append(users, only...)
 	if len(users) > 0 {
 		return fmt.Errorf("%w: %s", ErrTargetInUse, strings.Join(users, ", "))
 	}
 	if err := l.TargetStore.DeleteAlertTarget(ctx, name); err != nil {
 		return err
 	}
+	l.loadRules(ctx)
 	l.Log.Info("alert target removed", "target", name)
 	return nil
 }

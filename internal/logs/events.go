@@ -34,6 +34,10 @@ var eventClasses = map[model.EventKind]eventClass{
 	model.EventConfigChanged:     {model.LogConfig, model.SevNotice},    // a setting changed (M20)
 	model.EventWarrantyEnding:    {model.LogHealth, model.SevNotice},    // an asset's warranty (M24)
 	model.EventLoginFailures:     {model.LogSecurity, model.SevWarning}, // decision 0081
+	model.EventSourceFailing:     {model.LogSystem, model.SevError},     // decision 0122
+	model.EventSourceAnswers:     {model.LogSystem, model.SevInfo},
+	model.EventUpdateAvailable:   {model.LogConfig, model.SevInfo},
+	model.EventSecurityIssue:     {model.LogSecurity, model.SevWarning},
 
 	model.EventLinkUp:    {model.LogPort, model.SevInfo},
 	model.EventLinkDown:  {model.LogPort, model.SevWarning},
@@ -41,6 +45,8 @@ var eventClasses = map[model.EventKind]eventClass{
 	model.EventPortUp:    {model.LogPort, model.SevInfo},
 	model.EventPortDown:  {model.LogPort, model.SevNotice},
 	model.EventPortSpeed: {model.LogPort, model.SevInfo}, // a slower speed is raised to warning below
+
+	model.EventPortFlapping: {model.LogPort, model.SevWarning},
 
 	model.EventServiceDown:           {model.LogService, model.SevError},
 	model.EventServiceUp:             {model.LogService, model.SevInfo},

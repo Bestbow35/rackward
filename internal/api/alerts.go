@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -72,6 +73,8 @@ func AlertSettingsFrom(rules []alert.Rule, groupWait, recoveryWait time.Duration
 type AlertDTO struct {
 	ID           int64      `json:"id"`
 	Rule         string     `json:"rule"`
+	Topic        string     `json:"topic,omitempty"`       // sent because this was chosen (decision 0122)
+	TopicLabel   string     `json:"topic_label,omitempty"` // …in plain words
 	EventID      int64      `json:"event_id,omitempty"`
 	Kind         string     `json:"kind"`
 	Subject      string     `json:"subject"`
@@ -134,9 +137,16 @@ func incidentDTO(in store.Incident) IncidentDTO {
 		if a.State == store.AlertSuppressed {
 			d.Suppressed++
 		}
-		d.Alerts = append(d.Alerts, AlertDTO{ID: a.ID, Rule: a.Rule, EventID: a.EventID, Kind: a.Kind, Subject: a.Subject,
+		x := AlertDTO{ID: a.ID, Rule: a.Rule, EventID: a.EventID, Kind: a.Kind, Subject: a.Subject,
 			Summary: a.Summary, State: a.State, SuppressedBy: a.SuppressedBy, CreatedAt: a.CreatedAt,
-			RecoveredAt: optTime(a.RecoveredAt)})
+			RecoveredAt: optTime(a.RecoveredAt)}
+		if t := alert.ChosenTopic(a.Rule); t != nil {
+			x.Topic, x.TopicLabel = t.ID, t.Label
+			if of, ok := alert.TopicByID(t.EarlyOf); ok {
+				x.TopicLabel = of.Label + ": " + strings.ToLower(t.Label[:1]) + t.Label[1:]
+			}
+		}
+		d.Alerts = append(d.Alerts, x)
 	}
 	for _, n := range in.Notifications {
 		if n.State == store.NotifySent {
@@ -155,6 +165,11 @@ type AlertList struct {
 	Tests     []NotificationDTO  `json:"tests"` // recent test messages
 	// Editable: rules can be added in the app (decision 0027).
 	Editable bool `json:"rules_editable"`
+	// Chosen: what to be told about was chosen in the app (decision 0122);
+	// ChoicesOn is how many of ChoicesOf things are on.
+	Chosen    bool `json:"chosen"`
+	ChoicesOn int  `json:"choices_on"`
+	ChoicesOf int  `json:"choices_of"`
 	AlertSettings
 }
 
@@ -207,6 +222,21 @@ func (s *server) alerts(w http.ResponseWriter, r *http.Request) {
 			for _, r := range re.RuleList(ctx) {
 				out.Rules = append(out.Rules, AlertRuleDTO{Name: r.Name, Kinds: r.Kinds, Device: r.Device, Service: r.Service,
 					Notify: r.Notify, CooldownS: r.CooldownS, Immediate: r.Immediate, From: r.From})
+			}
+		}
+	}
+	if c, ok := s.alerter.(Chooser); ok {
+		if m, chosen, err := c.Choices(ctx); err == nil {
+			out.Chosen = chosen
+			for i := range alert.Topics {
+				t := &alert.Topics[i]
+				if t.Own {
+					continue
+				}
+				out.ChoicesOf++
+				if m[t.ID].On {
+					out.ChoicesOn++
+				}
 			}
 		}
 	}

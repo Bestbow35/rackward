@@ -791,6 +791,9 @@ button.side-pin:hover:not(:disabled) {
   font-size: 13px;
   color: var(--side-muted);
 }
+.side-actions .side-link[aria-current="page"] {
+  color: #fff;
+}
 
 .shell.slim .side-label,
 .shell.slim .brand-name {
@@ -16062,4 +16065,371 @@ p.link-source { margin: 0 0 0.6rem; }
 .gear-row-tools button {
   padding: 2px 9px;
   font-size: 12px;
+}
+
+/* ---------- what to tell you (decision 0122) ---------- */
+
+.ac {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ac > .card,
+.ac-groups > .card {
+  margin: 0;
+}
+.ac-top {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ac-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.ac-sum strong {
+  font-size: 16px;
+}
+.ac-sum .error {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+}
+.ac-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ac-quick button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  height: auto;
+  padding: 10px 12px;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+}
+.ac-quick button span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.ac-quick button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ac-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ac-find input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.ac-news {
+  margin: 0;
+}
+.badge-new {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Two columns that fill up evenly: the groups differ a lot in length. */
+.ac-groups {
+  columns: 2 420px;
+  column-gap: 16px;
+}
+.ac-group {
+  break-inside: avoid;
+  padding: 0;
+}
+.ac-groups > .ac-group {
+  margin-bottom: 16px;
+}
+.ac-group > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ac-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ac-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.ac-title h3 {
+  flex-basis: 100%;
+  margin: 0;
+}
+.ac-rows {
+  margin: 0;
+}
+.ac-rows > .ac-row {
+  padding: 11px 16px;
+}
+.ac-rows > .ac-row + .ac-row {
+  border-top: 1px solid var(--line);
+}
+.ac-row .ac-row.early {
+  margin: 8px 0 0 2px;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line-strong);
+}
+.ac-row .ac-row.early.on {
+  border-left-color: var(--accent);
+}
+.ac-row.point > .ac-line {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+.ac-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.ac-text {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.ac-label {
+  margin-right: 6px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.on > .ac-line .ac-label {
+  color: var(--ink);
+}
+.early .ac-label {
+  font-size: 13px;
+  font-weight: 400;
+}
+.ac-help,
+.ac-past {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ac-past {
+  font-size: 12px;
+  font-style: italic;
+}
+.ac-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+}
+.ac-later summary {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ac-rows + .ac-later {
+  border-top: 1px solid var(--line);
+}
+.ac-later[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+button.ac-switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted) 45%, var(--panel));
+  box-shadow: none;
+  transition: background 0.15s;
+}
+button.ac-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  transition: left 0.15s, width 0.15s;
+}
+button.ac-switch.on,
+button.ac-switch.mixed {
+  background: var(--accent);
+}
+button.ac-switch.on span {
+  left: 19px;
+}
+button.ac-switch.mixed span {
+  top: 11px;
+  left: 13px;
+  width: 14px;
+  height: 2px;
+}
+button.ac-switch.small {
+  width: 32px;
+  height: 20px;
+}
+button.ac-switch.small span {
+  width: 14px;
+  height: 14px;
+}
+button.ac-switch.small.on span {
+  left: 15px;
+}
+button.ac-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ac-to {
+  position: relative;
+}
+.ac-to > button svg {
+  vertical-align: -2px;
+}
+button.ac-to-quiet {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  opacity: 0.65;
+}
+button.ac-to-quiet:hover,
+button.ac-to-quiet:focus-visible,
+button.ac-to-quiet[aria-expanded="true"] {
+  opacity: 1;
+  color: var(--accent);
+}
+.ac-line > .ac-to {
+  max-width: 40%;
+  line-height: 24px;
+}
+.ac-line .ac-to-menu {
+  line-height: 1.4;
+}
+.ac-line .ac-to-menu {
+  left: auto;
+  right: 0;
+}
+.ac-nowhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  border-left: 3px solid var(--warn);
+}
+.ac-nowhere h3,
+.ac-nowhere p {
+  margin: 0;
+}
+.ac-nowhere > .al-pick,
+.ac-nowhere > form {
+  flex-basis: 100%;
+}
+.ac-to-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(300px, 80vw);
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+}
+.ac-to-menu label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.ac-to-menu label:hover {
+  background: var(--hover);
+}
+.ac-foot:empty {
+  display: none;
+}
+.ac-foot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.ac-go {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 12px 0;
+  background: linear-gradient(transparent, var(--bg) 40%);
+}
+.ac-go button {
+  padding: 10px 20px;
+}
+@media (max-width: 860px) {
+  .ac-foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ac-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (pointer: coarse) {
+  /* A finger needs more room than the switch shows. */
+  button.ac-switch::after {
+    content: "";
+    position: absolute;
+    inset: -10px -8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.ac-switch,
+  button.ac-switch span {
+    transition: none;
+  }
 }
