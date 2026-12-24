@@ -205,6 +205,11 @@ type DeviceDetail struct {
 	Services []ServiceDTO `json:"services"`
 	// ChecksOff: services.checks is false in the config (M30).
 	ChecksOff bool `json:"checks_off,omitempty"`
+	// Unchecked: this is a running container without a service, and why (0125).
+	Unchecked *UncheckedDTO `json:"unchecked,omitempty"`
+	// AddedPorts were added by hand and have no service (yet).
+	AddedPorts []AddedPortDTO `json:"added_ports,omitempty"`
+	CanAddPort bool           `json:"can_add_port,omitempty"`
 	// Place is where the device is: its rack and units, its floor (M31: the
 	// MCP device tool; the same lookup as the inventory export).
 	Place *DevicePlace `json:"place,omitempty"`
@@ -652,7 +657,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 	}
 	out := DeviceDetail{DeviceDTO: ix.deviceDTO(d), Interfaces: []InterfaceDTO{}, Addresses: []AddressDTO{},
 		Links: []DeviceLink{}, Guests: []DeviceDTO{}, Events: []EventDTO{}, Services: []ServiceDTO{}, Health: []HealthDTO{},
-		ChecksOff: s.checksOff}
+		ChecksOff: s.checksOff, CanAddPort: s.canAddPort() && d.Present}
 	if places, err := s.exportPlaces(ctx); err != nil {
 		s.log.Warn("api: device place", "err", err)
 	} else if rk, fl := places.rack[d.ID], places.floor[d.ID]; rk != "" || fl != "" {
@@ -714,6 +719,14 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 					out.Services = append(out.Services, v)
 				}
 			}
+		}
+		list, added, err := s.uncheckedNow(ctx, sd, ix.st, d.ID)
+		if err != nil {
+			s.log.Warn("api: containers without a service", "err", err)
+		}
+		out.AddedPorts = added
+		if i := slices.IndexFunc(list, func(u UncheckedDTO) bool { return u.DeviceID == d.ID }); i >= 0 {
+			out.Unchecked = &list[i]
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

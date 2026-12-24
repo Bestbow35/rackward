@@ -1,8 +1,8 @@
-// The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100): which cards there are, what each one says, and
+// The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100, 0127): which cards there are, what each one says, and
 // how one request lights up its route. Where they sit and how the lines run is in mediaLayout.ts. Pure: MediaFlow.tsx
 // draws it, mediaFlow.test.ts checks it.
 import type { MediaAppDTO, MediaDTO, MediaLibraryDTO, MediaRequestDTO } from "./api";
-import { ago, appName, bytes, DOWNLOADERS, downloaderName, isDownloader, isPlayer, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds } from "./mediaNames";
+import { ago, appName, bytes, DOWNLOADERS, downloaderName, isDownloader, isPlayer, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds, takesRequests } from "./mediaNames";
 import { cableDots, cables, type CableDots, type Cables } from "./mediaCables";
 import { tracks, type Tracks } from "./mediaTracks";
 import { ALL, ARR, FULL, LANES, layout, OWN, type Edge, type Ink, type Lane, type Layout, type NodeId, type Lacks } from "./mediaLayout";
@@ -41,8 +41,17 @@ export const KIND: Partial<Record<NodeId, string>> = {
  * the download clients. */
 export const kindsAt = (id: NodeId): string[] => (id === "plex" ? PLAYERS : id === "qbit" ? DOWNLOADERS : KIND[id] ? [KIND[id]!] : []);
 
+/** The apps behind a card. A media server that takes requests itself is behind two: where a title is asked for and
+ * where it is played (decision 0127). */
+export const appsAt = <A extends Pick<MediaAppDTO, "kind" | "takes_requests">>(id: NodeId, apps: A[]): A[] =>
+  apps.filter((a) => (id === "seerr" ? takesRequests(a) : kindsAt(id).includes(a.kind)));
+
 /** What a card is called when no single app behind it says: the last one by the media servers set up. Short: it has to fit. */
-export function cardName(id: NodeId, apps: Pick<MediaAppDTO, "name" | "kind">[]): string {
+export function cardName(id: NodeId, apps: Pick<MediaAppDTO, "name" | "kind" | "takes_requests">[]): string {
+  if (id === "seerr") {
+    const asked = [...new Set(appsAt(id, apps).map((a) => a.kind))];
+    if (asked.length > 0) return asked.length > 1 ? "Requests" : KINDS[asked[0]!]!.name;
+  }
   if (id === "qbit" && apps.filter((a) => isDownloader(a.kind)).length > 1) return "Downloaders";
   const servers = new Set(apps.filter((a) => isPlayer(a.kind)).map((a) => a.kind)).size;
   if (id === "plex" && servers > 0) return servers > 2 ? "Media servers" : serverName(apps);
@@ -102,17 +111,21 @@ const ELSE: Partial<Record<NodeId, NodeId[]>> = { qbit: Object.values(ARR), dl: 
 
 /** The card a request is at, among those there are. */
 export function at(r: MediaRequestDTO, on: ReadonlySet<NodeId> = ALL): NodeId {
-  const n = STAGE_NODE[r.stage] ?? "arr";
+  const n = r.waits ? "seerr" : (STAGE_NODE[r.stage] ?? "arr"); // no Radarr or Sonarr has it: it is still where it was asked for
   const route = LANE_NODES[laneOf(r)];
+  // Asked for, and no card for that: the media server took the request itself, and has the one card there is.
+  const itself: NodeId[] = !r.monitored && !on.has("seerr") ? ["plex"] : [];
   const id = n === "arr" ? ARR[laneOf(r)] : n;
-  return [id, ...(ELSE[id] ?? []).filter((x) => route.includes(x)), ...route].find((x) => on.has(x)) ?? id;
+  return [id, ...(ELSE[id] ?? []).filter((x) => route.includes(x)), ...itself, ...route].find((x) => on.has(x)) ?? id;
 }
 
 /** The cards to draw: the apps that are set up, the download folder with a download client, and a folder for each
  * kind of title that is looked after or in the library. */
 export function cards(m: Pick<MediaDTO, "apps" | "requests">, lib: FlowLibrary): Set<NodeId> {
   const on = new Set<NodeId>();
-  for (const id of Object.keys(KIND) as NodeId[]) if (m.apps.some((a) => kindsAt(id).includes(a.kind))) on.add(id);
+  for (const id of Object.keys(KIND) as NodeId[]) if (appsAt(id, m.apps).length > 0) on.add(id);
+  // A media server that takes requests itself, with no Radarr or Sonarr to pass them to, is one card: a second would be joined to nothing.
+  if (!on.has("radarr") && !on.has("sonarr") && appsAt("seerr", m.apps).every((a) => isPlayer(a.kind))) on.delete("seerr");
   if (m.apps.some((a) => a.kind === "flaresolverr")) on.add("prowlarr"); // they share a card
   if (on.has("qbit")) on.add("dl");
   for (const l of ["movies", "tv"] as const) {
@@ -204,7 +217,7 @@ export function liveDots(reqs: MediaRequestDTO[], edges: Edge[] = FULL.edges): D
   const byId = new Map(edges.map((e) => [e.id, e]));
   const count = new Map<string, { line: string; lane: Lane; n: number }>();
   for (const r of reqs) {
-    if (!inFlight(r) || isStuck(r) || r.held) continue;
+    if (!inFlight(r) || isStuck(r) || r.held || r.waits) continue;
     const stage = r.stage === "downloading" && !byId.has("qbit-dl") ? "importing" : r.stage;
     for (const line of MOVES[stage]?.(laneOf(r)) ?? []) {
       if (!byId.has(line)) continue;
@@ -231,6 +244,7 @@ export function lacking(m: Pick<MediaDTO, "apps" | "edges">, lib: FlowLibrary): 
   const names = (...kinds: string[]) => of(...kinds).map((a) => a.name);
   const joined = (from: string[], to: string[]) => m.edges.some((e) => (from.includes(e.from) && to.includes(e.to)) || (from.includes(e.to) && to.includes(e.from)));
   const out: Partial<Record<Lane, Lacks>> = {};
+  const unsaid = appsAt("seerr", m.apps).some((a) => a.kind !== "seerr"); // Tofa doesn't say where it sends its requests
   for (const l of LANES) {
     const arrs = of(ARR[l]);
     const me = arrs.map((a) => a.name);
@@ -241,7 +255,7 @@ export function lacking(m: Pick<MediaDTO, "apps" | "edges">, lib: FlowLibrary): 
     const type = l === "movies" ? "movie" : "show";
     const libraries = lib?.sections?.filter((s) => PLAYERS.includes(m.apps.find((a) => a.name === s.app)?.kind ?? "")) ?? [];
     out[l] = {
-      requests: !OWN[l] && only(names("seerr")),
+      requests: !OWN[l] && !unsaid && only(names("seerr")),
       indexers: says(/^no indexers available with automatic search/i) || only(names("prowlarr")),
       client: says(/^no download client is available/i),
       folder: all((a) => !!a.no_root),
@@ -275,18 +289,21 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
 
   type Says = Pick<NodeView, "stat" | "tone"> & { role?: string; bad?: string; warn?: string };
   const mk = (id: NodeId, role: string, f: (apps: MediaAppDTO[]) => Says, folder = false): void => {
-    const apps = of(...kindsAt(id));
+    const apps = appsAt(id, m.apps);
     const down = apps.some((a) => a.status === "down");
     const missing = !folder && apps.length === 0;
     const name = apps.length === 1 ? appName(apps[0]!.name, apps[0]!.kind) : cardName(id, missing ? [] : apps);
-    const b = ((id === "plex" || id === "qbit") && KINDS[apps[0]?.kind ?? ""]) || BRAND[id];
+    const asked = id === "seerr" && new Set(apps.map((a) => a.kind)).size === 1;
+    const b = ((id === "plex" || id === "qbit" || asked) && KINDS[apps[0]?.kind ?? ""]) || BRAND[id];
     const x: Says = missing ? { stat: "not set up", tone: "quiet" } : down ? { stat: "down", tone: "bad" } : f(apps);
     const badge = x.bad ? { text: x.bad, tone: "bad" as Tone } : x.warn ? { text: x.warn, tone: "warn" as Tone } : undefined;
     const says = [x.role ?? role, x.stat, badge?.text].filter(Boolean).join(" · ");
     nodes[id] = { id, name, color: b.color, mark: b.mark, role: x.role ?? role, stat: x.stat, tone: x.tone, badge, title: `${name}: ${says}`, apps, missing, down };
   };
 
-  mk("seerr", "Requests", (a) => {
+  const askers = appsAt("seerr", m.apps);
+  const askedIn = [...new Set(askers.map((a) => KINDS[a.kind]!.name))];
+  mk("seerr", askedIn.length > 1 ? askedIn.join(" and ") : "Requests", (a) => {
     const open = live.filter((r) => !r.monitored).length; // the rest were found by Radarr / Sonarr, not asked for
     const waiting = stat(a, "waiting for approval") ?? 0;
     return { stat: open > 0 ? `${open} open` : "nothing open", tone: open > 0 ? "info" : "quiet", warn: waiting > 0 ? `${waiting} to approve` : "" };
@@ -414,7 +431,15 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     const st = stuckAt("plex");
     const scans = players.map((a) => scanning(a.scan)).filter(Boolean);
     const scan = scans.length > 1 ? `${scans.length} scanning` : scans[0];
-    return { stat: playing > 0 ? `${playing} streaming` : scan || "idle", tone: playing > 0 ? "ok" : scan ? "info" : "quiet", bad: st > 0 ? `${st} not showing` : "" };
+    // It takes the requests itself, on this one card.
+    const itself = !on.has("seerr") && askers.length > 0;
+    const waiting = itself ? (stat(askers, "waiting for approval") ?? 0) : 0;
+    return {
+      stat: playing > 0 ? `${playing} streaming` : scan || "idle",
+      tone: playing > 0 ? "ok" : scan ? "info" : "quiet",
+      bad: st > 0 ? `${st} ${itself ? "stuck" : "not showing"}` : "",
+      warn: waiting > 0 ? `${waiting} to approve` : "",
+    };
   });
   mk("navi", "Plays music", (a) => {
     const songs = stat(a, "songs");
@@ -481,11 +506,13 @@ export function traceStates(r: MediaRequestDTO, on: ReadonlySet<NodeId> = ALL): 
   const route = LANE_NODES[laneOf(r)].filter((id) => on.has(id));
   const k = route.indexOf(at(r, on));
   const out = {} as Record<NodeId, Trace>;
+  // Still being asked for, at the media server's card: it hasn't been in the folder before it.
+  const early = route[k] === "plex" && r.stage !== "adding" && r.stage !== "available";
   for (const id of ALL) {
     const i = route.indexOf(id);
     if (i < 0) out[id] = "off";
     else if (id === "seerr" && r.monitored) out[id] = "off"; // nobody asked: the arr found it
-    else if (r.stage === "available" || i < k) out[id] = "done";
+    else if (r.stage === "available" || (i < k && !early)) out[id] = "done";
     else if (i === k) out[id] = isStuck(r) ? "stuck" : r.stage === "declined" ? "todo" : "now";
     else out[id] = "todo";
   }
@@ -531,10 +558,10 @@ interface Says {
   now: string;
   next: string;
 }
-const SAYS: Record<string, (arr: string, server: string, client: string, indexer: string) => Says> = {
-  pending: () => ({ app: "Seerr", done: "Approved", now: "Waiting for your approval", next: "" }),
-  declined: () => ({ app: "Seerr", done: "Declined", now: "Declined", next: "" }),
-  sending: (a) => ({ app: `Seerr → ${a}`, done: `Sent to ${a}`, now: `Sending it to ${a}`, next: `Send it to ${a}` }),
+const SAYS: Record<string, (arr: string, server: string, client: string, indexer: string, asked: string) => Says> = {
+  pending: (_, __, ___, ____, asked) => ({ app: asked, done: "Approved", now: "Waiting for your approval", next: "" }),
+  declined: (_, __, ___, ____, asked) => ({ app: asked, done: "Declined", now: "Declined", next: "" }),
+  sending: (a, _, __, ___, asked) => ({ app: `${asked} → ${a}`, done: `Sent to ${a}`, now: `Sending it to ${a}`, next: `Send it to ${a}` }),
   unreleased: (a) => ({ app: a, done: "Released", now: "Waiting for its release", next: "" }),
   searching: (a, _, __, indexer) => ({ app: indexer ? `${a} → ${indexer}` : a, done: "Found a release", now: "Searching the indexers", next: "Search the indexers for a release" }),
   downloading: (_, __, client) => ({ app: client, done: "Downloaded", now: "Downloading", next: "Download it" }),
@@ -560,16 +587,21 @@ export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | 
   const arr = r.manager ? nameIn(apps, r.manager) : KINDS[kind]!.name;
   const client = sentence(downloaderName(apps, r.steps.find((s) => s.stage === "downloading")?.app ?? (r.stage === "downloading" ? r.stage_app : undefined)));
   const indexer = apps.length === 0 || apps.some((a) => a.kind === "prowlarr") ? "Prowlarr" : "";
-  const say = (stage: string): Says => (SAYS[stage] ?? (() => ({ app: stage, done: stage, now: stage, next: stage })))(arr, server, client, indexer);
   const player = own && apps.find((a) => a.kind === KIND[own.node]);
-  const server = player ? appName(player.name, player.kind) : sentence(serverName(apps, r.stage_app));
+  const asker = r.monitored ? undefined : apps.find((a) => a.name === r.app);
+  const asked = asker ? appName(asker.name, asker.kind) : "Seerr";
+  const itself = !!asker && isPlayer(asker.kind); // the media server took the request itself
+  const byHand = !!r.waits || (itself && !apps.some((a) => a.kind === kind)); // no Radarr or Sonarr looks for it
+  const server = player ? appName(player.name, player.kind) : sentence(serverName(apps, itself ? r.app : r.stage_app));
+  const say = (stage: string): Says =>
+    stage === "sending" && byHand ? { app: asked, done: "Added", now: "Approved, waiting to be added", next: "Wait until someone adds it" } : (SAYS[stage] ?? (() => ({ app: stage, done: stage, now: stage, next: stage })))(arr, server, client, indexer, asked);
   const out: TraceStep[] = [];
   let before: string | undefined;
   // How it began: asked for in Seerr, or found by the app. Not when the first stage seen says the same.
   if (r.requested_at && r.steps[0]?.stage !== "pending") {
     out.push({
       t: clock(r.requested_at),
-      app: r.monitored ? arr : "Seerr",
+      app: r.monitored ? arr : asked,
       text: r.monitored ? "Found by itself: nobody asked for it" : "Requested",
       state: "done",
     });
@@ -591,6 +623,7 @@ export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | 
     const k = ORDER.indexOf(r.stage);
     const skip: string[] = own || (apps.length > 0 && !apps.some((a) => a.kind === "fileflows")) ? ["processing"] : []; // not on its route
     if (own && !player) skip.push("adding", "available");
+    if (byHand) skip.push("searching", "downloading", "importing", "processing");
     for (const stage of ORDER.slice(k < 0 ? ORDER.indexOf("searching") : k + 1)) {
       if (skip.includes(stage)) continue;
       const b = say(stage);
@@ -621,5 +654,6 @@ export function traceStatus(r: MediaRequestDTO, now = Date.now()): { text: strin
   if (r.blocked) return { text: `Held up${during}`, tone: "bad" };
   if (isStuck(r)) return { text: `Stuck${during}`, tone: "bad" };
   if (r.held) return { text: `Held up${during}`, tone: "warn" };
+  if (r.waits) return { text: `Waiting to be added${during}`, tone: "warn" };
   return { text: (SHORT[r.stage] ?? r.stage) + during, tone: r.stage === "pending" ? "warn" : "info" };
 }

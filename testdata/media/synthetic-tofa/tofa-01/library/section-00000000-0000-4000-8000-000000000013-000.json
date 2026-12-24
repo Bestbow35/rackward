@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000112",
+      "media_id": "00000000-0000-4000-8000-000000000041",
+      "media_type": "movie",
+      "title": "Small Hours",
+      "available": true,
+      "tmdb_id": 9004
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000113",
+      "media_id": "00000000-0000-4000-8000-000000000042",
+      "media_type": "tv",
+      "title": "Garden Tales",
+      "available": true,
+      "season_number": 1,
+      "episode_number": 1,
+      "tmdb_id": 7009
+    }
+  ]
+}

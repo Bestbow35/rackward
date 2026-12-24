@@ -42,6 +42,16 @@ describe("groupRequests", () => {
       { app: "tv", path: "/wanted/missing", label: "tv missing list" },
     ]);
   });
+  it("names and links the app the requests were made in", () => {
+    const both = [...apps, { name: "tofa", kind: "tofa", url: "http://10.0.0.4:33333" }];
+    const got = groupRequests([req("a", "pending", { app: "tofa" }), req("b", "sending", { app: "tofa", waits: true }), req("c", "sending", { app: "tofa", stuck: true }), req("d", "sending")], both);
+    expect(got.map((g) => g.id)).toEqual(["pending", "stuck:sending", "waits", "sending"]);
+    expect(got[0]).toMatchObject({ hint: "Nothing happens until you approve or decline it in Tofa.", links: [{ app: "tofa", path: "", label: "Tofa requests" }] });
+    expect(got[1]!.hint).toContain("settings in Tofa");
+    const [two] = groupRequests([req("a", "pending", { app: "tofa" }), req("b", "pending")], both);
+    expect(two!.hint).toContain("in Tofa and Seerr");
+    expect(two!.links.map((l) => [l.app, l.path])).toEqual([["seerr", "/requests"], ["tofa", ""]]);
+  });
   it("shows the longest stuck first, and the latest arrival first", () => {
     const stuck = groupRequests([req("new", "searching", { stuck: true, since: day(2) }), req("old", "searching", { stuck: true, since: day(40) })], apps);
     expect(stuck[0]!.items.map((r) => r.key)).toEqual(["old", "new"]);

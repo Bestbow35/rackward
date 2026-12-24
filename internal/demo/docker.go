@@ -18,12 +18,16 @@ func buildDocker(s *collector.Snapshot, _ state, _ bool) {
 		up                  bool
 		port                int
 		health              model.HealthStatus
+		note                string
 	}
 	for _, c := range []ct{
-		{"grafana", "grafana/grafana:12.0.2", "sha256:de30000000000000000000000000000000000000000000000000000000000001", true, 3000, model.HealthOK},
-		{"uptime-kuma", "louislam/uptime-kuma:1", "sha256:de30000000000000000000000000000000000000000000000000000000000002", true, 3001, model.HealthDegraded},
-		{"prometheus", "prom/prometheus:v3.4.1", "sha256:de30000000000000000000000000000000000000000000000000000000000003", true, 9090, ""},
-		{"backup-runner", "ghcr.io/demo/backup-runner:0.4", "", false, 0, ""},
+		{"grafana", "grafana/grafana:12.0.2", "sha256:de30000000000000000000000000000000000000000000000000000000000001", true, 3000, model.HealthOK, ""},
+		{"uptime-kuma", "louislam/uptime-kuma:1", "sha256:de30000000000000000000000000000000000000000000000000000000000002", true, 3001, model.HealthDegraded, ""},
+		{"prometheus", "prom/prometheus:v3.4.1", "sha256:de30000000000000000000000000000000000000000000000000000000000003", true, 9090, "", ""},
+		{"backup-runner", "ghcr.io/demo/backup-runner:0.4", "", false, 0, "", ""},
+		// Running, and nothing to check: Services says why (decision 0125).
+		{"log-shipper", "ghcr.io/demo/log-shipper:1.8", "", true, 0, "", model.PortNoteNone},
+		{"smart-home", "ghcr.io/demo/smart-home:2026.12", "", true, 0, "", model.PortNoteHostNetwork},
 	} {
 		key := "ct:" + c.name
 		status := model.StatusDown
@@ -32,7 +36,7 @@ func buildDocker(s *collector.Snapshot, _ state, _ bool) {
 		}
 		s.Guests = append(s.Guests, model.Device{Key: key, Kind: model.KindOther, Name: c.name, ParentKey: "dk",
 			GuestKind: model.GuestContainer, GuestID: c.name, Status: status, Image: c.image, ImageDigest: c.digest,
-			HomeLabels: demoHomeLabels[c.name]})
+			HomeLabels: demoHomeLabels[c.name], PortNote: c.note})
 		if c.port > 0 {
 			s.Services = append(s.Services, model.Service{DeviceKey: key, Port: c.port})
 		}

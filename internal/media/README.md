@@ -34,8 +34,14 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 - `Loop.Viewed()` (decision 0121): someone looks at the page, so rounds come every `LiveEvery` until it stops being said. Such
   a round is `Options.Quick`: a failure in it doesn't count towards "down".
 - Media servers: Plex, and Emby / Jellyfin (decision 0089, `mediabrowser.go`: one API, small differences). `IsPlayer(kind)`
-  is all three; `playersFor(request)` the one(s) that can play it. None: Seerr's own "available" counts. "Plex" in
+  is all of them, with Tofa; `playersFor(request)` the one(s) that can play it. None: Seerr's own "available" counts. "Plex" in
   `PlexItem`, `Comparison` and the API's JSON names stands for any of them.
+- Tofa (decision 0126, `tofa.go`): made for a read-only key. `tofaReads` lets only the known reads leave; what such a key may not see (now playing, updates, a
+  running scan) is left out without a warning (`optional`, `Source.noScanUntil`). Its library is a list of files, grouped by title; it has sizes per library
+  only (`LibrarySize`). A Seerr can't check it (`seerrPlayerKinds`).
+- Requests made in a media server itself (decision 0127, `tofa_requests.go`): `AppState.TakesRequests`, `Request.Own`. Tofa doesn't say which *arr has one, so phase 2 asks
+  each candidate (`find-movie/`, `find-series/`) and `linkRequests` sets `Request.Arr`; `Unread` is a candidate that didn't answer, which is never taken for a no. `ownStage`
+  places what only Tofa can say; the rest goes through `place` as Seerr's do. `MediaRequest.Waits`: up to someone to add it, never stuck.
 - Download clients: qBittorrent, and SABnzbd (decision 0092, `sabnzbd.go`). `IsDownloader(kind)` is both; a SABnzbd job is
   a `Torrent` too, by its `nzo_id`. Its API changes things with GET, so `sabReads` lets only its three reads leave.
 - Bazarr (decision 0095, `bazarr.go`): counts, providers and health. Asked for its badges first: its status waits for
@@ -59,7 +65,7 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 - `FindStorage` / `Nested` (`storage.go`, pure): which NAS areas hold movies / series / downloads, from the
   apps' folders (`store.MediaFolders`, kept per app every round): disk size, then folder names, then a
   conventional name. Doubts and misses are reported, never guessed. The user's choice overrides it (API).
-- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries), `synthetic-emby`, `synthetic-jellyfin`, `synthetic-sabnzbd`, `synthetic-bazarr` and `synthetic-music` (whole small stacks).
+- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries), `synthetic-emby`, `synthetic-jellyfin`, `synthetic-tofa` (its requests are written in the test), `synthetic-sabnzbd`, `synthetic-bazarr` and `synthetic-music` (whole small stacks).
 - Paths (decision 0086, `media_request.path` / `download_path`): where Radarr / Sonarr says the item's file (movie)
   or folder (series) is, and where the download client has the torrent (`content_path`); the Media page's trace
   shows them.

@@ -19,6 +19,7 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   plex: { name: "Plex", color: "#e5a00d", mark: "Px" },
   emby: { name: "Emby", color: "#52b54b", mark: "Em" },
   jellyfin: { name: "Jellyfin", color: "#aa5cc3", mark: "Jf" },
+  tofa: { name: "Tofa", color: "#14b8a6", mark: "Tf" },
 };
 
 /** The apps that download: torrents, Usenet (decision 0092). */
@@ -43,8 +44,11 @@ export function sumSpeeds(all: string[]): string {
 }
 
 /** The apps that play the library, the last step of the route (decision 0089). */
-export const PLAYERS = ["plex", "emby", "jellyfin"];
+export const PLAYERS = ["plex", "emby", "jellyfin", "tofa"];
 export const isPlayer = (kind: string) => PLAYERS.includes(kind);
+
+/** The apps people ask for titles in: Seerr, and a media server that takes requests itself (decision 0127). */
+export const takesRequests = (a: Pick<MediaAppDTO, "kind" | "takes_requests">) => a.kind === "seerr" || !!a.takes_requests;
 
 /** What the media server is called: "Jellyfin", "Plex and Jellyfin", or "the media server" when none is set up. With
  * app, the server a request is at, only that one. */

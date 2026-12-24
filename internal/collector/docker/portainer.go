@@ -20,10 +20,11 @@ import (
 // through Portainer's own Docker proxy (/api/endpoints/<id>/docker/…). GET
 // only; the access token goes in X-API-Key.
 type Portainer struct {
-	name string
-	base string
-	host string // the Portainer server's address: the host of its local-socket environment
-	hc   *http.Client
+	name  string
+	base  string
+	host  string // the Portainer server's address: the host of its local-socket environment
+	hc    *http.Client
+	ports imagePorts
 }
 
 // NewPortainer builds the collector from its config entry.
@@ -126,6 +127,13 @@ func (p *Portainer) Fetch(ctx context.Context) (collector.Raw, error) {
 			}
 			missing = append(missing, label+": "+err.Error())
 			continue
+		}
+		x, err := p.ports.fetch(ctx, p.hc, base+"/docker", dir, "", raw)
+		if err != nil {
+			return nil, err
+		}
+		if x != "" {
+			m = append(m, x)
 		}
 		for _, x := range m {
 			missing = append(missing, label+": "+x)

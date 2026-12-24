@@ -171,6 +171,10 @@ type radarrMovie struct {
 	} `json:"movieFile,omitempty"`
 }
 
+type radarrMovies []radarrMovie
+
+type sonarrSeriesList []sonarrSeries
+
 type sonarrSeries struct {
 	ID             int       `json:"id"`
 	Title          string    `json:"title" scrub:"label"`
@@ -542,6 +546,10 @@ func WireType(kind, file string) any {
 			return &radarrMovie{}
 		case strings.HasPrefix(file, "series/"):
 			return &sonarrSeries{}
+		case strings.HasPrefix(file, findMovieDir):
+			return &radarrMovies{}
+		case strings.HasPrefix(file, findSeriesDir):
+			return &sonarrSeriesList{}
 		case file == "library/movie.json":
 			return &radarrLibrary{}
 		case file == "library/series.json":
@@ -587,6 +595,8 @@ func WireType(kind, file string) any {
 		}
 	case "emby", "jellyfin":
 		return mbWireType(file)
+	case "tofa":
+		return tofaWireType(file)
 	case "plex":
 		switch {
 		case file == "identity.json":

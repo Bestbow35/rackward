@@ -66,6 +66,13 @@ type Image struct {
 	RepoDigests []string `json:"RepoDigests,omitempty"` // "nginx@sha256:…"
 }
 
+// ImagePorts is the TCP ports one image declares: all that is kept of
+// GET /images/<id>/json (its configuration also holds an environment).
+type ImagePorts struct {
+	ID  string `json:"Id"`
+	TCP []int  `json:"TCP,omitempty"`
+}
+
 // Network is one entry of GET /networks.
 type Network struct {
 	ID     string `json:"Id"`
@@ -105,6 +112,8 @@ func WireType(file string) any {
 		return &[]Container{}
 	case FileImages:
 		return &[]Image{}
+	case FileImagePorts:
+		return &[]ImagePorts{}
 	case FileNetworks:
 		return &[]Network{}
 	case FileStatus:

@@ -34,8 +34,8 @@ const categories = (d: MediaLibraryDTO) => CATEGORIES.filter((c) => (c.id !== "m
 
 /** What a category is counted in, the apps that count it, and what their totals' episodes are. */
 const COUNTS: Record<Exclude<MediaCategory, "downloads">, { noun: string; kinds: string[]; of: "movies" | "shows" | "music" | "books"; part?: string; missing: string; add: string }> = {
-  movies: { noun: "movie", kinds: ["radarr", ...PLAYERS], of: "movies", missing: "not found yet", add: "Add Radarr and Plex, Emby or Jellyfin under Set up apps." },
-  tv: { noun: "show", kinds: ["sonarr", ...PLAYERS], of: "shows", part: "episode", missing: "with episodes missing", add: "Add Sonarr and Plex, Emby or Jellyfin under Set up apps." },
+  movies: { noun: "movie", kinds: ["radarr", ...PLAYERS], of: "movies", missing: "not found yet", add: "Add Radarr and your media server under Set up apps." },
+  tv: { noun: "show", kinds: ["sonarr", ...PLAYERS], of: "shows", part: "episode", missing: "with episodes missing", add: "Add Sonarr and your media server under Set up apps." },
   music: { noun: "artist", kinds: ["lidarr"], of: "music", part: "track", missing: "with tracks missing", add: "Add Lidarr under Set up apps to count your artists and tracks." },
   books: { noun: "author", kinds: ["chaptarr", "audiobookshelf"], of: "books", part: "book", missing: "with books missing", add: "Add Audiobookshelf or Chaptarr under Set up apps to count your books." },
 };
@@ -211,7 +211,7 @@ function CategoryCard({
                         <b>{n.toLocaleString()}</b>
                         <small>{n === 1 ? noun : `${noun}s`}</small>
                       </span>
-                      <span className="ml-size">{size(t.size)}</span>
+                      {(t.size > 0 || t.with_file === 0) && <span className="ml-size">{size(t.size)}</span>}
                       <span className="ml-sub">
                         {[
                           c.part && !own && plural(t.episodes, c.part),
@@ -470,7 +470,7 @@ function Differences({ d }: { d: MediaLibraryDTO }) {
       {d.comparisons.length === 0 && (
         <p className="muted small">
           {!d.apps.some((a) => isPlayer(a.kind))
-            ? "Add Plex, Emby or Jellyfin under Set up apps to compare."
+            ? "Add your media server (Plex, Emby, Jellyfin or Tofa) under Set up apps to compare."
             : !has("radarr") && !has("sonarr")
               ? "Add Radarr or Sonarr under Set up apps to compare."
               : "Nothing to compare yet: both sides have to be read first, and at least one library of the media server has to be included (Settings)."}
@@ -630,7 +630,8 @@ function LibrarySettings({
             />
             {x.title}
             <span className="muted small">
-              {nameIn(d.apps, x.app)} · {plural(x.totals.titles, x.type === "movie" ? "movie" : "show")} · {size(x.totals.size)}
+              {nameIn(d.apps, x.app)} · {plural(x.totals.titles, x.type === "movie" ? "movie" : "show")}
+              {(x.totals.size > 0 || x.totals.with_file === 0) && ` · ${size(x.totals.size)}`}
             </span>
           </label>
         ))

@@ -23,6 +23,9 @@ type ServiceData interface {
 	CheckResults(ctx context.Context, checkID int64, limit int) ([]store.CheckResult, error)
 	EditCheck(ctx context.Context, serviceID int64, e store.CheckEdit) error
 	DeleteService(ctx context.Context, id int64) error
+	ServicePorts(ctx context.Context) ([]store.ServicePort, error)
+	AddServicePort(ctx context.Context, device string, port int, now time.Time) error
+	RemoveServicePort(ctx context.Context, device string, port int) error
 }
 
 // Uptime windows (plan §8: 24 h / 7 d / 30 d) and their bar sizes.
@@ -99,6 +102,11 @@ type ServiceList struct {
 	// ChecksOff: services.checks is false in the config (M30): nothing is
 	// checked or probed; services found before are listed, paused.
 	ChecksOff bool `json:"checks_off,omitempty"`
+	// Unchecked are the running containers without a service, and why. The
+	// query's filters don't apply to it.
+	Unchecked []UncheckedDTO `json:"unchecked,omitempty"`
+	// CanAddPort: discovery runs, so POST /api/services works.
+	CanAddPort bool `json:"can_add_port,omitempty"`
 }
 
 // ResultDTO is one raw check result.
@@ -220,7 +228,8 @@ func (s *server) services(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load services")
 		return
 	}
-	out := ServiceList{Window: win, Now: time.Now().UTC(), Services: []ServiceDTO{}, ChecksOff: s.checksOff}
+	out := ServiceList{Window: win, Now: time.Now().UTC(), Services: []ServiceDTO{}, ChecksOff: s.checksOff,
+		CanAddPort: s.canAddPort()}
 	status := r.URL.Query().Get("status")
 	for _, d := range list {
 		switch d.Check.Status {
@@ -236,6 +245,10 @@ func (s *server) services(w http.ResponseWriter, r *http.Request) {
 		if status == "" || status == d.Check.Status {
 			out.Services = append(out.Services, d)
 		}
+	}
+	// The list is what the page is for: it's sent without this when it fails.
+	if out.Unchecked, _, err = s.uncheckedNow(ctx, sd, nil, ""); err != nil {
+		s.log.Warn("api: containers without a service", "err", err)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

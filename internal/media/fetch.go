@@ -32,6 +32,8 @@ type Source struct {
 	transport http.RoundTripper
 	// refusedUntil: FileFlows, SABnzbd or Navidrome refused the key; it isn't sent again before then.
 	refusedUntil time.Time
+	// noScanUntil: Tofa doesn't show this key a running scan; it isn't asked again before then.
+	noScanUntil time.Time
 }
 
 // meta is the recording's "apps.json": the apps and when they were read.
@@ -44,7 +46,7 @@ type meta struct {
 type Fetcher struct {
 	Sources  []*Source
 	Timeout  time.Duration // per request
-	Requests int           // newest Seerr requests to follow
+	Requests int           // newest requests of each app to follow
 	// Library names the apps whose whole library is read this round (decision
 	// 0046): it is large, so it isn't read every round.
 	Library map[string]bool
@@ -89,7 +91,7 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 				sabAuth(r, key)
 			case kind == "navidrome":
 				naviAuth(r, key)
-			case kind == "audiobookshelf":
+			case kind == "audiobookshelf", kind == "tofa":
 				r.Header.Set("Authorization", "Bearer "+key)
 			case kind == "fileflows": // only its Fenrus endpoint takes one (decision 0088)
 				r.Header.Set("X-Webhook-Token", key)
@@ -113,6 +115,8 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 		c.Transport, slow.Transport = naviReads{c.Transport}, naviReads{slow.Transport}
 	case "audiobookshelf":
 		c.Transport, slow.Transport = absReads{c.Transport}, absReads{slow.Transport}
+	case "tofa":
+		c.Transport, slow.Transport = tofaReads{c.Transport}, tofaReads{slow.Transport}
 	}
 	s.client, s.slow = c, slow
 	return nil
@@ -189,6 +193,9 @@ func prune(kind, file string, body []byte) ([]byte, error) {
 			(*srv)[i].APIKey = KeyID((*srv)[i].APIKey)
 		}
 	}
+	if q, ok := v.(*tofaRequests); ok {
+		q.tidy()
+	}
 	if q, ok := v.(*arrQueue); ok { // the download client reports hashes in lower case
 		for i := range q.Records {
 			q.Records[i].DownloadID = strings.ToLower(q.Records[i].DownloadID)
@@ -251,8 +258,19 @@ func (f *Fetcher) base(kind string) []endpoint {
 			{"sessions.json", "/status/sessions"}}
 	case "emby", "jellyfin":
 		return mbBase(kind)
+	case "tofa":
+		return tofaBase()
 	}
 	return nil
+}
+
+// optional: the app may not have this read, or not give it to this key. It is done without, and not worth a warning.
+func optional(kind, file string, err error) bool {
+	if kind == "tofa" {
+		return (file == tofaPlayingFile || file == tofaUpdateFile) && mayRefuse(err)
+	}
+	var se *httpx.StatusError
+	return (file == seerrServerFile || file == mbTasksFile || file == absSessionsFile) && errors.As(err, &se) && se.Code == http.StatusNotFound
 }
 
 // phase1 reads an app's own state. If its first endpoint fails the app is
@@ -276,6 +294,9 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 			if s.Kind == "sabnzbd" {
 				err = sabError(err)
 			}
+			if s.Kind == "tofa" && i == 0 {
+				err = tofaError(err)
+			}
 			if refused != nil && errors.Is(err, refused) {
 				err, s.refusedUntil = refused, time.Now().Add(refusedWait)
 				w.put(s.Name+"/error.txt", []byte(err.Error()))
@@ -285,8 +306,7 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 				w.put(s.Name+"/error.txt", []byte(err.Error()))
 				return
 			}
-			var se *httpx.StatusError
-			if (e.file == seerrServerFile || e.file == mbTasksFile || e.file == absSessionsFile) && errors.As(err, &se) && se.Code == http.StatusNotFound {
+			if optional(s.Kind, e.file, err) {
 				continue
 			}
 			if s.Kind == "bazarr" && e.file == bazStatusFile {
@@ -294,6 +314,10 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 			}
 			warns = append(warns, err.Error())
 		}
+	}
+	if s.Kind == "tofa" {
+		warns = append(warns, f.tofaScans(ctx, s, w)...)
+		warns = append(warns, f.tofaRequests(ctx, s, w)...)
 	}
 	if len(warns) > 0 {
 		w.put(s.Name+"/warnings.txt", []byte(strings.Join(warns, "\n")))
@@ -460,8 +484,16 @@ func phase2Needs(s *Snapshot) map[string][]endpoint {
 	}
 	for _, r := range s.Requests {
 		// Not in Sonarr / Radarr yet (waiting for approval, or not sent): only Seerr can say its title.
-		if r.ItemID == 0 && r.TmdbID > 0 && (r.Status == 1 || r.Status == 2) && (r.Type == "movie" || r.Type == "tv") {
+		if !r.Own && r.ItemID == 0 && r.TmdbID > 0 && (r.Status == 1 || r.Status == 2) && (r.Type == "movie" || r.Type == "tv") {
 			add(r.App, endpoint{r.titleFile(), "/api/v1/" + r.Type + "/" + strconv.Itoa(r.TmdbID)})
+		}
+		if r.sought() {
+			for _, a := range s.candidates(r) {
+				if a.Up {
+					add(a.Name, r.find())
+				}
+			}
+			continue
 		}
 		arr := s.arrFor(r)
 		if arr != nil && arr.Up && r.ItemID > 0 {

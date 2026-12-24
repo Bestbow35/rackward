@@ -64,6 +64,8 @@ func (f *Fetcher) libraries(ctx context.Context, snap *Snapshot, w *raw) {
 				err = f.plexLibrary(ctx, s, w, sections)
 			case "emby", "jellyfin":
 				err = f.mbLibrary(ctx, s, w, sections)
+			case "tofa":
+				err = f.tofaLibrary(ctx, s, w, sections)
 			}
 			if err != nil {
 				w.put(s.Name+"/"+libraryError, []byte(err.Error()))
@@ -148,6 +150,9 @@ func (s *Snapshot) parseLibrary(st *AppState, f map[string][]byte) {
 	case "emby", "jellyfin":
 		lib.Sections = s.p.sections[st.Name]
 		lib.Items, read, err = mediaBrowserItems(f, lib.Sections)
+	case "tofa":
+		lib.Sections = s.p.sections[st.Name]
+		lib.Items, read, err = tofaItems(f, lib.Sections)
 	}
 	switch {
 	case err != nil:

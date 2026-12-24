@@ -162,6 +162,19 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
       "Use the server's own address (http://<ip>:8096). Rackward reads the libraries and what's in them (titles, files, sizes), and how many are playing. It never reads who watches what.",
     ],
   },
+  {
+    kind: "tofa",
+    label: "Tofa",
+    key: "Admin → Settings → API → API keys",
+    port: "33333",
+    steps: [
+      "In Tofa, open Admin → Settings → API.",
+      "Create an API key named Rackward and set its Access to Read only (Tofa 0.13.2 or newer). Copy it: it is shown only once.",
+      "Use the server's own address (http://<ip>:33333), not its relay address: the key doesn't work there.",
+      "Rackward reads the libraries and what's in them (titles and which episodes), and how many are playing. It never reads who watches what.",
+      "Requests made in Tofa are followed too, when it takes them: that needs its Supporter plan, with Show Discover and Allow requests on. Rackward reads their titles and how far they are, not who asked.",
+    ],
+  },
 ];
 
 // Kinds whose key can be left out.
@@ -276,7 +289,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
           <div>
             <p>
               <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, Lidarr, qBittorrent, SABnzbd, Bazarr, Plex,
-              Emby, Jellyfin, Navidrome, Audiobookshelf and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
+              Emby, Jellyfin, Tofa, Navidrome, Audiobookshelf and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
               your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid, Synology or UniFi NAS).
             </p>
             <p>

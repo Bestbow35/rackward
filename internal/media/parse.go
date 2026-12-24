@@ -33,6 +33,7 @@ type parsed struct {
 	servers  map[string][]seerrServer
 	players  map[string][]playerRef          // seerr app → its media server
 	sections map[string][]store.MediaSection // media server → its libraries
+	found    map[string]map[string]int       // *arr app → findFile → the item it has under that ID, 0 for none
 }
 
 // playerRef is the media server a Seerr names in its settings: a Plex, or an
@@ -52,7 +53,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 	s := &Snapshot{At: m.At, Items: map[string]map[int]ArrItem{}, Queue: map[string][]QueueItem{},
 		Torrents: map[string]Torrent{}, PlexItems: map[string]PlexItem{},
 		p: &parsed{keyID: map[string]string{}, machine: map[string]string{}, servers: map[string][]seerrServer{},
-			players: map[string][]playerRef{}, sections: map[string][]store.MediaSection{}}}
+			players: map[string][]playerRef{}, sections: map[string][]store.MediaSection{},
+			found: map[string]map[string]int{}}}
 	for _, a := range m.Apps {
 		st := &AppState{Name: a.Name, Kind: a.Kind, URL: a.URL}
 		s.Apps = append(s.Apps, st)
@@ -110,6 +112,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parsePlex(st, files)
 		case "emby", "jellyfin":
 			err = s.parseMediaBrowser(st, files)
+		case "tofa":
+			err = s.parseTofa(st, files)
 		default:
 			err = fmt.Errorf("unknown kind %q", a.Kind)
 		}
@@ -119,6 +123,7 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 		}
 		s.parseLibrary(st, files)
 	}
+	s.linkRequests()
 	return s, nil
 }
 
@@ -179,6 +184,7 @@ func healthIssues(st *AppState, h arrHealth) {
 func (r Request) titleFile() string { return fmt.Sprintf("%s/%d.json", r.Type, r.TmdbID) }
 
 func (s *Snapshot) parseSeerr(st *AppState, f map[string][]byte) error {
+	st.TakesRequests = true
 	if err := decode(f, "status.json", &seerrStatus{}, func(v *seerrStatus) { st.Version = v.Version }); err != nil {
 		return err
 	}
@@ -401,30 +407,69 @@ func (s *Snapshot) parseArr(st *AppState, f map[string][]byte) error {
 			if err := json.Unmarshal(b, &v); err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
-			it := ArrItem{ID: v.ID, Title: v.Title, Year: v.Year, HasFile: v.HasFile, Available: v.IsAvailable,
-				Root: strings.TrimSuffix(v.RootFolderPath, "/"), Added: v.Added, Slug: v.TitleSlug}
-			it.Folder = relTo(v.Path, it.Root)
-			if v.MovieFile != nil && v.MovieFile.RelativePath != "" {
-				it.File = path.Join(it.Folder, v.MovieFile.RelativePath)
-			}
-			items[v.ID] = it
+			items[v.ID] = movieItem(v, st.Roots)
 		case strings.HasPrefix(name, "series/"):
 			var v sonarrSeries
 			if err := json.Unmarshal(b, &v); err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
-			it := ArrItem{ID: v.ID, Title: v.Title, Year: v.Year, Root: strings.TrimSuffix(v.RootFolderPath, "/"),
-				Files: v.Statistics.EpisodeFileCount, Wanted: v.Statistics.EpisodeCount, Added: v.Added, Slug: v.TitleSlug}
-			it.Folder = relTo(v.Path, it.Root)
-			it.HasFile = it.Wanted > 0 && it.Files >= it.Wanted
-			it.Available = it.Wanted > 0
-			items[v.ID] = it
+			items[v.ID] = seriesItem(v, st.Roots)
+		case strings.HasPrefix(name, findMovieDir):
+			var v radarrMovies
+			if err := json.Unmarshal(b, &v); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			s.found(st.Name, name, 0)
+			for _, x := range v {
+				items[x.ID] = movieItem(x, st.Roots)
+				s.found(st.Name, name, x.ID)
+			}
+		case strings.HasPrefix(name, findSeriesDir):
+			var v sonarrSeriesList
+			if err := json.Unmarshal(b, &v); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			s.found(st.Name, name, 0)
+			for _, x := range v {
+				items[x.ID] = seriesItem(x, st.Roots)
+				s.found(st.Name, name, x.ID)
+			}
 		}
 	}
 	if len(items) > 0 {
 		s.Items[st.Name] = items
 	}
 	return nil
+}
+
+func movieItem(v radarrMovie, roots []string) ArrItem {
+	it := ArrItem{ID: v.ID, Title: v.Title, Year: v.Year, HasFile: v.HasFile, Available: v.IsAvailable,
+		Root: cmp.Or(strings.TrimSuffix(v.RootFolderPath, "/"), rootOf(v.Path, roots)), Added: v.Added, Slug: v.TitleSlug}
+	it.Folder = relTo(v.Path, it.Root)
+	if v.MovieFile != nil && v.MovieFile.RelativePath != "" {
+		it.File = path.Join(it.Folder, v.MovieFile.RelativePath)
+	}
+	return it
+}
+
+func seriesItem(v sonarrSeries, roots []string) ArrItem {
+	it := ArrItem{ID: v.ID, Title: v.Title, Year: v.Year, Root: cmp.Or(strings.TrimSuffix(v.RootFolderPath, "/"), rootOf(v.Path, roots)),
+		Files: v.Statistics.EpisodeFileCount, Wanted: v.Statistics.EpisodeCount, Added: v.Added, Slug: v.TitleSlug}
+	it.Folder = relTo(v.Path, it.Root)
+	it.HasFile = it.Wanted > 0 && it.Files >= it.Wanted
+	it.Available = it.Wanted > 0
+	return it
+}
+
+// rootOf is the deepest of the app's root folders that p is in, for an answer that doesn't name it.
+func rootOf(p string, roots []string) string {
+	best := ""
+	for _, r := range roots {
+		if r = strings.TrimSuffix(r, "/"); len(r) > len(best) && relTo(p, r) != "" {
+			best = r
+		}
+	}
+	return best
 }
 
 // relTo is p relative to root ("" if p isn't under it).
@@ -788,6 +833,9 @@ func (s *Snapshot) resolve(r Ref, kinds ...string) *AppState {
 
 // arrFor is the Sonarr/Radarr a request was sent to.
 func (s *Snapshot) arrFor(r Request) *AppState {
+	if r.Arr != "" {
+		return s.app(r.Arr)
+	}
 	if !r.HasServer {
 		return nil
 	}
@@ -809,6 +857,9 @@ func (s *Snapshot) arrFor(r Request) *AppState {
 // Seerr checks, of the kind Seerr has an item ID for; every one of that kind
 // if it can't be resolved. None: no server Rackward reads can say.
 func (s *Snapshot) playersFor(r Request) []*AppState {
+	if r.Own {
+		return []*AppState{s.app(r.App)}
+	}
 	var item []string // the kinds its item ID is for
 	switch {
 	case r.ServerItem != "":
@@ -834,7 +885,7 @@ func (s *Snapshot) playersFor(r Request) []*AppState {
 		kinds = item
 	}
 	if kinds == nil {
-		kinds = playerKinds
+		kinds = seerrPlayerKinds
 	}
 	for _, k := range kinds {
 		out = append(out, s.ofKind(k)...)

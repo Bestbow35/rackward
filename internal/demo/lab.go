@@ -565,6 +565,7 @@ type port struct {
 	n     int
 	https bool
 	tcp   bool // plain TCP (SSH, DNS)
+	quiet bool // found only when a source or the user names it (Services → Check a port)
 }
 
 var ssh = port{n: 22, tcp: true}
@@ -578,7 +579,7 @@ var guests = []guest{
 	{102, model.GuestLXC, "proxy-01", "10.10.1.12", []port{ssh, {n: 80}, {n: 443, https: true}}, 0, ""},
 	{103, model.GuestLXC, "media-01", "10.10.1.13", []port{ssh, {n: 32400}, {n: 8181}}, 32400, ""},
 	{104, model.GuestLXC, "wiki-01", "10.10.1.14", []port{ssh, {n: 8000}}, 8000, ""},
-	{105, model.GuestLXC, "monitor-01", "10.10.1.15", []port{ssh, {n: 3000}, {n: 3001}, {n: 9090}}, 0, ""}, // Docker: demo-docker
+	{105, model.GuestLXC, "monitor-01", "10.10.1.15", []port{ssh, {n: 3000}, {n: 3001}, {n: 9090}, {n: 8123, quiet: true}}, 0, ""}, // Docker: demo-docker
 	{106, model.GuestLXC, "seerr", "10.10.1.36", []port{{n: 5055}}, 5055, ""},
 	{107, model.GuestLXC, "prowlarr", "10.10.1.37", []port{{n: 9696}}, 9696, ""},
 	{108, model.GuestLXC, "flaresolverr", "10.10.1.38", []port{{n: 8191}}, 0, ""},
@@ -959,7 +960,7 @@ func (l *Lab) Probe(ctx context.Context, t checks.Target) []checks.Found {
 				hinted := pt.n == g.hint || slices.ContainsFunc(t.Hints, func(h checks.Hint) bool { return h.Port == pt.n })
 				// As the real discoverer: a host skips its containers' ports, a
 				// container on its host's address probes its own ports only (M14).
-				if slices.Contains(t.Skip, pt.n) || (t.HintsOnly && !hinted) {
+				if slices.Contains(t.Skip, pt.n) || ((t.HintsOnly || pt.quiet) && !hinted) {
 					continue
 				}
 				f := checks.Found{DeviceID: t.DeviceID, IP: ip, Port: pt.n, Hinted: hinted, Claim: t.Parent}

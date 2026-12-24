@@ -29,14 +29,14 @@ export interface Group {
   links: GroupLink[];
 }
 
-// {server} in a title or hint is the media server's name.
+// {server} in a title or hint is the media server's name, {asker} that of the app the requests were made in.
 interface Kind {
   title: string;
   hint?: string;
   tone: Tone;
-  /** Whose page deals with it: the Sonarr / Radarr apps of the items, the app they're at, or an app of this kind. */
-  links?: ("manager" | "stage" | "seerr" | "player")[];
-  path?: string;
+  /** Whose page deals with it: the Sonarr / Radarr apps of the items, the app they're at, the one they were made in, or the media servers. */
+  links?: ("manager" | "stage" | "asker" | "player")[];
+  path?: string; // for "asker", Seerr's: another one opens at its address
   what?: string; // the page's name in the link: "Open Radarr's queue"
 }
 
@@ -67,9 +67,9 @@ const STUCK: Record<string, Kind> = {
   },
   sending: {
     title: "Never reached Sonarr or Radarr",
-    hint: "Approved, but not added there. Check the Sonarr and Radarr settings in Seerr, then retry the request.",
+    hint: "Approved, but not added there. Check the Sonarr and Radarr settings in {asker}, then retry the request.",
     tone: "bad",
-    links: ["seerr"],
+    links: ["asker"],
     path: "/requests",
     what: "requests",
   },
@@ -107,11 +107,19 @@ const MOVING: Record<string, Kind> = {
   declined: { title: "Declined", tone: "quiet" },
 };
 
+// Nothing passes these on by itself (r.waits, decision 0127).
+const WAITS: Kind = {
+  title: "Approved, waiting to be added",
+  hint: "Each says why. They carry on by themselves once Radarr, Sonarr or the library has them.",
+  tone: "warn",
+  links: ["asker"],
+};
+
 const PENDING: Kind = {
   title: "Waiting for your approval",
-  hint: "Nothing happens until you approve or decline it in Seerr.",
+  hint: "Nothing happens until you approve or decline it in {asker}.",
   tone: "warn",
-  links: ["seerr"],
+  links: ["asker"],
   path: "/requests",
   what: "requests",
 };
@@ -125,16 +133,19 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
   const named = (s: string) => s.replaceAll("{server}", serverName(apps));
   const add = (id: string, k: Kind, items: MediaRequestDTO[], sort: (a: MediaRequestDTO, b: MediaRequestDTO) => number) => {
     if (items.length === 0) return;
+    const asked = [...new Set(items.filter((r) => !r.monitored).map((r) => r.app))];
+    const said = (s: string) => named(s).replaceAll("{asker}", asked.map((a) => nameIn(apps, a)).join(" and "));
     const names = new Set<string>();
     for (const l of k.links ?? []) {
       if (l === "manager") for (const r of items) r.manager && names.add(r.manager);
       else if (l === "stage") for (const r of items) r.stage_app && names.add(r.stage_app);
-      else for (const a of apps) if (l === "player" ? isPlayer(a.kind) : a.kind === l) names.add(a.name);
+      else if (l === "asker") for (const a of asked) names.add(a);
+      else for (const a of apps) if (isPlayer(a.kind)) names.add(a.name);
     }
     const links = apps
       .filter((a) => names.has(a.name))
-      .map((a) => ({ app: a.name, path: k.path ?? "", label: `${nameIn(apps, a.name)}${k.what ? ` ${k.what}` : ""}` }));
-    out.push({ id, title: named(k.title), hint: named(k.hint ?? ""), tone: k.tone, items: [...items].sort(sort), links });
+      .map((a) => ({ app: a.name, path: k.links?.includes("asker") && a.kind !== "seerr" ? "" : (k.path ?? ""), label: `${nameIn(apps, a.name)}${k.what ? ` ${k.what}` : ""}` }));
+    out.push({ id, title: said(k.title), hint: said(k.hint ?? ""), tone: k.tone, items: [...items].sort(sort), links });
   };
   const longest = (a: MediaRequestDTO, b: MediaRequestDTO) => time(a.since) - time(b.since) || byTitle(a, b);
   const newest = (a: MediaRequestDTO, b: MediaRequestDTO) => time(b.requested_at) - time(a.requested_at) || byTitle(a, b);
@@ -153,8 +164,10 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
   add("stuck:other", { title: "Stuck", tone: "bad" }, other, longest);
   const held = (r: MediaRequestDTO) => !!r.held && !isStuck(r) && r.stage in HELD;
   for (const [stage, k] of Object.entries(HELD)) add(`held:${stage}`, k, reqs.filter((r) => r.stage === stage && held(r)), longest);
+  const waits = (r: MediaRequestDTO) => !!r.waits && !isStuck(r) && inFlight(r);
+  add("waits", WAITS, reqs.filter(waits), newest);
   for (const [stage, k] of Object.entries(MOVING)) {
-    add(stage, k, reqs.filter((r) => r.stage === stage && !held(r) && (!isStuck(r) || !inFlight(r))), stage === "available" ? latest : newest);
+    add(stage, k, reqs.filter((r) => r.stage === stage && !held(r) && !waits(r) && (!isStuck(r) || !inFlight(r))), stage === "available" ? latest : newest);
   }
   return out;
 }

@@ -8,7 +8,7 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
 - `New(now)` starts a lab; `Collectors()` are collectors of kind `demo` (`demo-unifi`, `demo-mikrotik`,
   `demo-proxmox`, `demo-truenas`, `demo-proxy`, `demo-router` (M13: the gateway's networks, VLANs, forwards; M17: a WireGuard server, UPnP on with one
   mapping, an SSH forward to build-01 while it runs → `exposure_new` / `exposure_gone`),
-  `demo-docker` (M14: monitor-01 runs Docker; four containers, published ports, health checks)). M18: demo-proxmox's
+  `demo-docker` (M14: monitor-01 runs Docker; six containers, published ports, health checks, two without a port to check)). M18: demo-proxmox's
   nightly vzdump job (win-test excluded: a standing "no backup"; `BackupFail` makes a run fail for media-01 →
   `backup_failed`, a retry at its end works), demo-truenas's replication, cloud sync and local-only snapshots. M19: update reports (Proxmox 9.1 → 9.1.7, TrueNAS
   25.10.1 → 25.10.2, RouterOS 7.19.4 → 7.20.6, sw-core-01 firmware), phone-01 roams to ap-office-01 and back (`PhoneRoams`: two `wifi_roamed`), and ap-hall-01 takes its offered firmware once,

@@ -55,6 +55,8 @@ type MediaApp struct {
 	Folders *MediaFolders
 	// Scan: a media server's library scan (nil for other apps, and when it doesn't say).
 	Scan *MediaScan
+	// TakesRequests: people ask for titles in it (Seerr, or Tofa with requests on; decision 0127).
+	TakesRequests bool
 }
 
 // MediaScan is a media server's library scan (decision 0090): running, or how
@@ -113,7 +115,7 @@ type MediaSection struct {
 	Title string   `json:"title"`
 	Type  string   `json:"type"` // movie | show | book | podcast
 	Roots []string `json:"roots,omitempty"`
-	// Audiobookshelf says with each library how much is in it (decision 0100).
+	// Audiobookshelf says with each library how much is in it (decision 0100); Tofa its size (0126).
 	Items int   `json:"items,omitempty"`
 	Size  int64 `json:"size,omitempty"`
 }
@@ -170,7 +172,7 @@ type MediaStep struct {
 
 // MediaRequest is a request followed through the pipeline.
 type MediaRequest struct {
-	App          string // the Seerr app
+	App          string // the app it was made in, or the *arr that found it by itself
 	ID           int
 	Type         string // movie | tv
 	Title        string
@@ -189,7 +191,9 @@ type MediaRequest struct {
 	Manager     string
 	ManagerPath string
 	// Held: the app says something holds it up, whether or not it has lasted long enough to be stuck.
-	Held        bool
+	Held bool
+	// Waits: someone has to add it by hand (decision 0127). Never stuck on time.
+	Waits       bool
 	RequestedAt time.Time
 	AvailableAt time.Time
 	Steps       []MediaStep
@@ -214,15 +218,17 @@ type MediaState struct {
 func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 	st := &MediaState{}
 	err := s.each(ctx, "media apps", `SELECT name, kind, url, version, status, health, error, fails, since, checked_at,
-		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats, torrents, folders, scan
+		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats, torrents, folders, scan, takes_requests
 		FROM media_app ORDER BY name`,
 		func(rows *sql.Rows) error {
 			var a MediaApp
 			var since, checked, aliases, aliasSvcs, issues, stats, torrents, folders, scan string
+			var takes int
 			if err := rows.Scan(&a.Name, &a.Kind, &a.URL, &a.Version, &a.Status, &a.Health, &a.Error, &a.Fails, &since, &checked,
-				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats, &torrents, &folders, &scan); err != nil {
+				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats, &torrents, &folders, &scan, &takes); err != nil {
 				return err
 			}
+			a.TakesRequests = takes == 1
 			_ = json.Unmarshal([]byte(aliases), &a.Aliases)
 			_ = json.Unmarshal([]byte(aliasSvcs), &a.AliasServices)
 			a.Since, a.CheckedAt = parseOptTS(since), parseOptTS(checked)
@@ -261,17 +267,17 @@ func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 		return nil, err
 	}
 	err = s.each(ctx, "media requests", `SELECT app, id, type, title, year, stage, stage_app, since, stuck, blocked, reason,
-		progress, detail, path, download_path, manager, manager_path, held, requested_at, available_at, steps, updated_at FROM media_request ORDER BY requested_at DESC, id DESC`,
+		progress, detail, path, download_path, manager, manager_path, held, waits, requested_at, available_at, steps, updated_at FROM media_request ORDER BY requested_at DESC, id DESC`,
 		func(rows *sql.Rows) error {
 			var r MediaRequest
 			var since, req, avail, steps, upd string
-			var stuck, held int
+			var stuck, held, waits int
 			if err := rows.Scan(&r.App, &r.ID, &r.Type, &r.Title, &r.Year, &r.Stage, &r.StageApp, &since, &stuck, &r.Blocked,
-				&r.Reason, &r.Progress, &r.Detail, &r.Path, &r.DownloadPath, &r.Manager, &r.ManagerPath, &held, &req, &avail, &steps, &upd); err != nil {
+				&r.Reason, &r.Progress, &r.Detail, &r.Path, &r.DownloadPath, &r.Manager, &r.ManagerPath, &held, &waits, &req, &avail, &steps, &upd); err != nil {
 				return err
 			}
 			r.Since, r.RequestedAt, r.AvailableAt, r.UpdatedAt = parseOptTS(since), parseOptTS(req), parseOptTS(avail), parseOptTS(upd)
-			r.Stuck, r.Held = stuck == 1, held == 1
+			r.Stuck, r.Held, r.Waits = stuck == 1, held == 1, waits == 1
 			_ = json.Unmarshal([]byte(steps), &r.Steps)
 			st.Requests = append(st.Requests, r)
 			return nil
@@ -320,11 +326,11 @@ func (s *Store) SaveMedia(ctx context.Context, st *MediaState, events []model.Ev
 			scan = js(a.Scan)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO media_app (name, kind, url, version, status, health, error, fails, since,
-			checked_at, device_id, service_id, aliases, alias_services, issues, stats, torrents, folders, scan)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			checked_at, device_id, service_id, aliases, alias_services, issues, stats, torrents, folders, scan, takes_requests)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			a.Name, a.Kind, a.URL, a.Version, a.Status, a.Health, a.Error, a.Fails, optTS(a.Since), optTS(a.CheckedAt),
 			dev, svc, js(nonNilSlice(a.Aliases)), js(nonNilSlice(a.AliasServices)), js(nonNilSlice(a.Issues)),
-			js(nonNilSlice(a.Stats)), torrents, folders, scan); err != nil {
+			js(nonNilSlice(a.Stats)), torrents, folders, scan, b2i(a.TakesRequests)); err != nil {
 			return nil, fmt.Errorf("store: media app %s: %w", a.Name, err)
 		}
 	}
@@ -336,10 +342,10 @@ func (s *Store) SaveMedia(ctx context.Context, st *MediaState, events []model.Ev
 	}
 	for _, r := range st.Requests {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO media_request (app, id, type, title, year, stage, stage_app, since, stuck,
-			blocked, reason, progress, detail, path, download_path, manager, manager_path, held, requested_at, available_at, steps, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			blocked, reason, progress, detail, path, download_path, manager, manager_path, held, waits, requested_at, available_at, steps, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.App, r.ID, r.Type, r.Title, r.Year, r.Stage, r.StageApp, optTS(r.Since), b2i(r.Stuck), r.Blocked, r.Reason,
-			r.Progress, r.Detail, r.Path, r.DownloadPath, r.Manager, r.ManagerPath, b2i(r.Held), optTS(r.RequestedAt), optTS(r.AvailableAt), js(nonNilSlice(r.Steps)), optTS(r.UpdatedAt)); err != nil {
+			r.Progress, r.Detail, r.Path, r.DownloadPath, r.Manager, r.ManagerPath, b2i(r.Held), b2i(r.Waits), optTS(r.RequestedAt), optTS(r.AvailableAt), js(nonNilSlice(r.Steps)), optTS(r.UpdatedAt)); err != nil {
 			return nil, fmt.Errorf("store: media request %s: %w", r.Key(), err)
 		}
 	}

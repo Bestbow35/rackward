@@ -47,7 +47,7 @@ var DefaultPorts = []Port{
 	{8989, "", false}, {9000, "", false}, {9001, "", false}, {9090, "", false}, {9091, "", false},
 	{9093, "", false}, {9100, "", false}, {9117, "", false}, {9443, "", false}, {9696, "", false},
 	{10000, "", false}, {11434, "", false}, {13378, "", false}, {19200, "", false}, {19999, "", false}, {25565, "Minecraft", true},
-	{32400, "", false},
+	{32400, "", false}, {33333, "", false},
 }
 
 // Target is one guest to probe: its addresses and its collectors' port hints.

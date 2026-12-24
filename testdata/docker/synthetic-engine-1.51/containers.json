@@ -210,5 +210,73 @@
     }
    }
   }
+ },
+ {
+  "Id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "Names": [
+   "/media-server"
+  ],
+  "Image": "registry.local:5000/media/server:1.4",
+  "ImageID": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "State": "running",
+  "Status": "Up 3 hours",
+  "Ports": [],
+  "HostConfig": {
+   "NetworkMode": "host"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "host": {
+     "NetworkID": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   }
+  }
+ },
+ {
+  "Id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "Names": [
+   "/sidecar"
+  ],
+  "Image": "registry.local:5000/tools/sidecar:1.0",
+  "ImageID": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "State": "running",
+  "Status": "Up 3 hours",
+  "Ports": [],
+  "HostConfig": {
+   "NetworkMode": "container:2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "NetworkSettings": {
+   "Networks": {}
+  }
+ },
+ {
+  "Id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "Names": [
+   "/syslog"
+  ],
+  "Image": "registry.local:5000/tools/syslog:3.2",
+  "ImageID": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "State": "running",
+  "Status": "Up 3 hours",
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 514,
+    "PublicPort": 514,
+    "Type": "udp"
+   }
+  ],
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "NetworkID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "IPAddress": "172.17.0.6",
+     "MacAddress": "02:42:ac:11:00:06"
+    }
+   }
+  }
  }
 ]

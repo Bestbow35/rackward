@@ -30,16 +30,19 @@ const (
 var mediaBrowserKinds = []string{config.MediaEmby, config.MediaJellyfin}
 
 // playerKinds are the apps that play the library: the last step of the route.
-var playerKinds = []string{config.MediaPlex, config.MediaEmby, config.MediaJellyfin}
+var playerKinds = []string{config.MediaPlex, config.MediaEmby, config.MediaJellyfin, config.MediaTofa}
+
+// seerrPlayerKinds are those a Seerr can check. It doesn't know Tofa.
+var seerrPlayerKinds = []string{config.MediaPlex, config.MediaEmby, config.MediaJellyfin}
 
 func isMediaBrowser(kind string) bool { return slices.Contains(mediaBrowserKinds, kind) }
 
-// IsPlayer reports whether apps of this kind play the library (Plex, Emby, Jellyfin).
+// IsPlayer reports whether apps of this kind play the library (Plex, Emby, Jellyfin, Tofa).
 func IsPlayer(kind string) bool { return slices.Contains(playerKinds, kind) }
 
 // playerName is a player kind as it writes itself.
 func playerName(kind string) string {
-	return map[string]string{config.MediaPlex: "Plex", config.MediaEmby: "Emby", config.MediaJellyfin: "Jellyfin"}[kind]
+	return map[string]string{config.MediaPlex: "Plex", config.MediaEmby: "Emby", config.MediaJellyfin: "Jellyfin", config.MediaTofa: "Tofa"}[kind]
 }
 
 // jellyfinAuth is the Authorization header Jellyfin reads a key from. The

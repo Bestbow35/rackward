@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -66,7 +67,7 @@ func TestParseEngine(t *testing.T) {
 		h.OS != "Debian GNU/Linux 13 (trixie)" {
 		t.Errorf("host = %+v", h)
 	}
-	if len(snap.Guests) != 7 {
+	if len(snap.Guests) != 10 {
 		t.Fatalf("guests = %d", len(snap.Guests))
 	}
 	for _, g := range snap.Guests {
@@ -99,9 +100,21 @@ func TestParseEngine(t *testing.T) {
 	for key, want := range map[string][]int{
 		"ct:homepage": {3000}, "ct:uptime-kuma": {3001}, "ct:tools": {8085}, "ct:grafana": nil, "ct:pihole": {53, 80},
 		"ct:node-exporter": nil, "ct:postgres": nil,
+		// On the host's network: what its image declares, minus SSH and the port uptime-kuma publishes.
+		"ct:media-server": {33333}, "ct:sidecar": nil, "ct:syslog": nil,
 	} {
 		if got := ports(snap, key); !slices.Equal(got, want) {
 			t.Errorf("%s ports = %v, want %v", key, got, want)
+		}
+	}
+
+	// Why a running container has none; a stopped one and one with a port have no note.
+	for key, want := range map[string]string{
+		"ct:homepage": "", "ct:media-server": "", "ct:pihole": "", "ct:postgres": "", "ct:node-exporter": "",
+		"ct:grafana": model.PortNoteLoopback, "ct:sidecar": model.PortNoteShares + "uptime-kuma", "ct:syslog": model.PortNoteUDP,
+	} {
+		if got := guest(snap, key).PortNote; got != want {
+			t.Errorf("%s port note = %q, want %q", key, got, want)
 		}
 	}
 
@@ -130,7 +143,7 @@ func TestParseEngine(t *testing.T) {
 		t.Errorf("health = %v", got)
 	}
 	// Every container's health counts as read, so a removed health check drops its item.
-	if len(snap.HealthRead) != 7 {
+	if len(snap.HealthRead) != 10 {
 		t.Errorf("health read = %v", snap.HealthRead)
 	}
 }
@@ -188,6 +201,38 @@ func TestParsePortainer(t *testing.T) {
 	}
 }
 
+// Whose port it is must be certain: two host-network containers that declare the same one get neither.
+func TestHostNetworkPorts(t *testing.T) {
+	host := func(id, image, state string) Container {
+		c := Container{ID: id, Names: []string{"/" + id}, ImageID: image, State: state}
+		c.HostConfig = &struct {
+			NetworkMode string `json:"NetworkMode,omitempty"`
+		}{"host"}
+		return c
+	}
+	imgs := []ImagePorts{{ID: "x", TCP: []int{80, 9000}}, {ID: "y", TCP: []int{80}}, {ID: "z"}}
+	for _, tc := range []struct {
+		name string
+		cts  []Container
+		want []int
+	}{
+		{"alone", []Container{host("a", "x", "running")}, []int{80, 9000}},
+		{"both declare 80", []Container{host("a", "x", "running"), host("b", "y", "running")}, []int{9000}},
+		{"the other one is stopped", []Container{host("a", "x", "running"), host("b", "y", "exited")}, []int{80, 9000}},
+		{"another publishes 9000", []Container{host("a", "x", "running"),
+			{ID: "c", Names: []string{"/c"}, State: "running", Ports: []Port{{PrivatePort: 1, PublicPort: 9000, Type: "tcp"}}}}, []int{80}},
+		{"declares none", []Container{host("a", "z", "running")}, nil},
+	} {
+		if got := newPortRules(tc.cts, imgs).hostPorts(&tc.cts[0]); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	none := Container{State: "running", Ports: []Port{{PrivatePort: 5432, Type: "tcp"}, {PrivatePort: 53, Type: "udp"}}}
+	if got := newPortRules(nil, nil).note(&none, false); got != model.PortNoteNone {
+		t.Errorf("exposed but not published: %q", got)
+	}
+}
+
 func TestImageOf(t *testing.T) {
 	for ref, want := range map[string]string{
 		"nginx:1.27": "nginx", "nginx": "nginx", "ghcr.io/org/app:1.2": "ghcr.io/org/app",
@@ -226,6 +271,22 @@ func (f *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if f.deny[r.URL.Path] {
 		w.WriteHeader(http.StatusForbidden)
 		return
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/images/"); ok && file == "" {
+		var ims []ImagePorts
+		_ = json.Unmarshal(f.raw[FileImagePorts], &ims)
+		for _, im := range ims {
+			if im.ID+"/json" != id {
+				continue
+			}
+			ports := map[string]any{"514/udp": struct{}{}}
+			for _, p := range im.TCP {
+				ports[strconv.Itoa(p)+"/tcp"] = struct{}{}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"Id": im.ID, "Config": map[string]any{"ExposedPorts": ports,
+				"Env": []string{"TOKEN=PLANTEDENV"}, "Labels": map[string]string{"x": "PLANTEDLABEL"}}})
+			return
+		}
 	}
 	b, ok := f.raw[file]
 	if file == "" || !ok {
@@ -269,7 +330,8 @@ func TestEngineFetch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(fx.reqs, []string{"GET /info", "GET /containers/json?all=1", "GET /images/json", "GET /networks"}) {
+	image := "/images/sha256:" + strings.Repeat("1", 64) + "/json"
+	if !slices.Equal(fx.reqs, []string{"GET /info", "GET /containers/json?all=1", "GET /images/json", "GET /networks", "GET " + image}) {
 		t.Errorf("requests = %v", fx.reqs)
 	}
 	if m := string(raw[FileMissing]); m != "images (digests): not allowed (IMAGES=1)\n" {
@@ -306,6 +368,26 @@ func TestEngineFetch(t *testing.T) {
 		t.Error("no container kept its homepage labels")
 	}
 
+	if got := ports(snap, "ct:media-server"); !slices.Equal(got, []int{33333}) {
+		t.Errorf("media-server ports = %v", got)
+	}
+	// An image's ports never change: the next read doesn't ask again, and still has them.
+	fx.reqs = nil
+	if raw, err = e.Fetch(context.Background()); err != nil || slices.Contains(fx.reqs, "GET "+image) ||
+		!strings.Contains(string(raw[FileImagePorts]), "33333") {
+		t.Errorf("second read: requests = %v, ports = %s, %v", fx.reqs, raw[FileImagePorts], err)
+	}
+	// Not allowed: a line about it, the rest is read.
+	fx.deny[image] = true
+	e2, _ := NewEngine(config.Docker{Common: config.Common{Name: "d", URL: srv.URL}}, nil)
+	if raw, err = e2.Fetch(context.Background()); err != nil || raw[FileImagePorts] != nil ||
+		!strings.Contains(string(raw[FileMissing]), "image ports (containers on the host's network): not allowed (IMAGES=1)") {
+		t.Errorf("denied: missing = %q, %v", raw[FileMissing], err)
+	}
+	if snap, err = e2.Parse(raw); err != nil || guest(snap, "ct:media-server").PortNote != model.PortNoteHostNetwork {
+		t.Errorf("denied: %+v, %v", guest(snap, "ct:media-server"), err)
+	}
+
 	// Containers are required: a proxy without CONTAINERS=1 is an error that says so.
 	fx.deny["/containers/json"] = true
 	if _, err := e.Fetch(context.Background()); err == nil || !strings.Contains(err.Error(), "CONTAINERS=1") {
@@ -331,7 +413,7 @@ func TestEngineUnixSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(fx.reqs) != 4 || raw[FileContainers] == nil {
+	if len(fx.reqs) != 5 || raw[FileContainers] == nil {
 		t.Errorf("requests = %v", fx.reqs)
 	}
 }

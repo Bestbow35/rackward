@@ -117,9 +117,9 @@ func TestTopology(t *testing.T) {
 			}
 		}
 	}
-	// 23 Proxmox guests + 4 containers on monitor-01's Docker (M14), which merges into that LXC, + 3 apps on the NAS.
-	if guests != 30 {
-		t.Errorf("guests: %d, want 30", guests)
+	// 23 Proxmox guests + 6 containers on monitor-01's Docker (M14), which merges into that LXC, + 3 apps on the NAS.
+	if guests != 32 {
+		t.Errorf("guests: %d, want 32", guests)
 	}
 	byID := map[string]string{}
 	for _, d := range r.Devices {

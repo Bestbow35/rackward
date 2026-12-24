@@ -98,6 +98,9 @@ type Deps struct {
 	// ChecksOff: services.checks is false (M30). The Services list and the
 	// device page say so.
 	ChecksOff bool
+	// DiscoverOff: services.discover is false: nothing looks for services, so
+	// nothing is said about ports that don't answer.
+	DiscoverOff bool
 }
 
 // fallbackPage is served if the binary was built without `make web`.
@@ -136,6 +139,7 @@ type server struct {
 	loops         *LoopStats
 	actionBusy    sync.Map // subject → true while an action on it runs
 	checksOff     bool
+	discoverOff   bool
 }
 
 // New returns the root handler.
@@ -157,7 +161,7 @@ func build(d Deps) (http.Handler, []string) {
 		collectorList: d.Collectors, fp: d.Faceplates, gear: d.Gear, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
 		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, widgets: d.Widgets, resolver: newResolver(), rules: d.Health,
 		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,
-		runner: d.Actions, loops: d.Loops, checksOff: d.ChecksOff}
+		runner: d.Actions, loops: d.Loops, checksOff: d.ChecksOff, discoverOff: d.DiscoverOff}
 	s.auth.audit = d.Audit
 	s.auth.log = d.Log
 	_, s.auth.ui = indexPage(d.Web)
@@ -382,6 +386,8 @@ func build(d Deps) (http.Handler, []string) {
 	api("PUT /api/gear/my/{slug}", s.putGear)
 	api("DELETE /api/gear/my/{slug}", s.deleteGear)
 	api("GET /api/services", s.services)
+	api("POST /api/services", s.addServicePort)
+	api("DELETE /api/services/ports/{device}/{port}", s.removeServicePort)
 	api("GET /api/services/{id}", s.service)
 	api("PUT /api/services/{id}", s.putService)
 	api("DELETE /api/services/{id}", s.deleteService)

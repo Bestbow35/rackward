@@ -35,6 +35,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   port, each with its own `check`). It only adds: a known service gets `last_seen`, and its target unless
   the check is `manual` (user-edited). One exception (M14, decision 0029): a find with `Claim` (a container on
   its host's address) takes over the host's *scanned* service at that port, check and history included. `SyncManualServices` mirrors `services.manual` (keyed by name).
+  `service_port(device_id, port, created_at)` (`serviceports.go`, migration `00062`, decision 0125): ports added by hand, written only by the
+  API; `WithServicePorts` puts them among a state's hints for `checks.Targets`. `DeleteService` forgets the service's port too.
   `EditCheck` is the API's edit. `SaveCheckResults` writes a round in **one transaction**: `check_result`,
   check state, the touched hours' `check_rollup` (recomputed from raw results: exact counts + p95), events.
   `PruneChecks` applies retention. Events from cycles and check rounds share `insertEvents` (`service_id` set).
@@ -43,7 +45,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   suppressed | dropped, `suppressed_by_device_id`) and `notification` (target **name**, problem | recovery |
   test, queued | sent | failed | cancelled). Written only by the alert loop (and its test send).
   `LiveAlerts` is the loop's working set; `LastProblemSent` drives cooldowns. Target URLs are never stored.
-- Media (M6b, `media.go`, decision 0012): `media_app`, `media_edge`, `media_request` hold the pipeline as of the
+- Media (M6b, `media.go`, decision 0012): `media_app` (`takes_requests`), `media_edge`, `media_request` (`waits`, decision 0127) hold the pipeline as of the
   last round; `SaveMedia` replaces them and inserts the round's events in **one transaction**; `LoadMedia` reads
   them back. `event.subject` names what isn't a device/link/service (`app:<name>`, `request:<seerr>/<id>`).
 - `media_source` (migration `00008`, decision 0014): media apps added in the UI, with the **sealed** API key
@@ -102,8 +104,9 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   position; ≤ 500). `home_info` (the info strip: kind greeting/datetime/logo/search/widget, position, settings JSON,
   `widget_id` of a widget on the card key `info`; ≤ `MaxInfoItems`; a widget item keeps only a `label`).
   `home_background` (one raster image, checked by content like a floor plan, ≤ `MaxHomeBgImage`, with its hash).
-  `device.home_labels`: a container's `homepage.*` labels (JSON), saved by `SaveCycle`, read back by `LoadState`.
-  All written by the API only, except `home_labels`.
+  `device.home_labels`: a container's `homepage.*` labels (JSON), saved by `SaveCycle`, read back by `LoadState`;
+  `device.port_note` (migration `00061`, decision 0125) goes the same way.
+  All written by the API only, except those two.
 - Home's sections and widths (migration `00048`, decision 0082): `home_group.parent` (the group it sits inside, `""` =
   the page) and `width` (twelfths of its row: 0 automatic, or one of `GroupWidths` 3/4/6/8/9/12). `SetHomeGroup` keeps
   one level (refuses a parent that sits inside another group, or a parent for a group that holds groups) and keeps the

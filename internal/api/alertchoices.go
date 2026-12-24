@@ -170,13 +170,13 @@ func (s *server) canHappen(ctx context.Context, st *diff.State) func(*alert.Topi
 		guests = guests || st.Devices[i].IsGuest()
 		wifi = wifi || st.Devices[i].Kind == model.KindAP
 	}
-	apps, seerr := false, false
+	apps, requests := false, false
 	if md, ok := s.data.(interface {
 		LoadMedia(ctx context.Context) (*store.MediaState, error)
 	}); ok {
 		if ms, err := md.LoadMedia(ctx); err == nil && ms != nil {
 			apps = len(ms.Apps) > 0
-			seerr = slices.ContainsFunc(ms.Apps, func(a store.MediaApp) bool { return a.Kind == "seerr" })
+			requests = slices.ContainsFunc(ms.Apps, func(a store.MediaApp) bool { return a.TakesRequests })
 		}
 	}
 	u := s.updatesSet
@@ -199,7 +199,7 @@ func (s *server) canHappen(ctx context.Context, st *diff.State) func(*alert.Topi
 		case "media_app":
 			return apps
 		case "media_stuck", "media_ready":
-			return seerr
+			return requests
 		case "security_issue":
 			return online && u.CVEs
 		}

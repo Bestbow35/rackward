@@ -4,7 +4,7 @@ package media
 // Pure. Titles are matched by the catalogue IDs both sides carry (TMDB, TVDB,
 // IMDb), else by the same file (movies) or folder (series) under their root
 // folders. Never by title. "Plex" in the names here and in the API stands for
-// whichever media server is compared: Emby and Jellyfin too (decision 0089).
+// whichever media server is compared: Emby, Jellyfin and Tofa too (decisions 0089, 0126).
 
 import (
 	"cmp"
@@ -225,5 +225,35 @@ func Sum(l store.MediaLibrary, typ, section string) Totals {
 			t.Add(it)
 		}
 	}
+	if t.Size == 0 {
+		t.Size = sectionsSize(l, typ, func(key string) bool { return section == "" || key == section })
+	}
 	return t
+}
+
+// LibrarySize is how much the compared libraries of a type take, for a server
+// that gives a size per library and not per title (Tofa, decision 0126). 0 when
+// it isn't known for every one of them.
+func LibrarySize(l store.MediaLibrary, typ string, skip []string) int64 {
+	return sectionsSize(l, typ, func(key string) bool { return !slices.Contains(skip, l.App+"/"+key) })
+}
+
+func sectionsSize(l store.MediaLibrary, typ string, want func(key string) bool) int64 {
+	holds := map[string]bool{}
+	for _, it := range l.Items {
+		if it.Type == typ && it.Files > 0 {
+			holds[it.Section] = true
+		}
+	}
+	var n int64
+	for _, s := range l.Sections {
+		if s.Type != typ || !holds[s.Key] || !want(s.Key) {
+			continue
+		}
+		if s.Size == 0 {
+			return 0
+		}
+		n += s.Size
+	}
+	return n
 }

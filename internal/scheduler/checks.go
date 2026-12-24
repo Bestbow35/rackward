@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 type CheckStore interface {
 	LoadState(ctx context.Context) (*diff.State, error)
 	Services(ctx context.Context) ([]store.Service, error)
+	ServicePorts(ctx context.Context) ([]store.ServicePort, error)
 	SaveDiscovered(ctx context.Context, found []store.Discovered, now time.Time, intervalS, timeoutS int) ([]int64, error)
 	SyncManualServices(ctx context.Context, list []store.ManualService) error
 	SetCheckStatus(ctx context.Context, ids []int64, status string, now time.Time) error
@@ -373,6 +375,17 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 	if l.Discoverer == nil {
 		return 0, nil
 	}
+	// Ports added by hand (decision 0125) are hints like a source's. One where
+	// nothing answered yet is looked at every youngRescan, not once a day.
+	ports, err := l.Store.ServicePorts(ctx)
+	if err != nil {
+		return 0, err
+	}
+	st = store.WithServicePorts(st, ports)
+	waiting, err := l.waiting(ctx, ports)
+	if err != nil {
+		return 0, err
+	}
 	firstSeen := map[string]time.Time{}
 	for _, d := range st.Devices {
 		firstSeen[d.ID] = d.FirstSeen
@@ -384,7 +397,7 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 		mark, seen := l.probed[t.DeviceID]
 		l.pmu.Unlock()
 		every := l.Rescan
-		if now.Sub(firstSeen[t.DeviceID]) < youngFor {
+		if waiting[t.DeviceID] || now.Sub(firstSeen[t.DeviceID]) < youngFor {
 			every = min(every, youngRescan)
 		}
 		if seen && mark.key == t.Key() && now.Sub(mark.at) < every {
@@ -416,6 +429,24 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 			"new", len(ids), "took", time.Since(start).Round(time.Millisecond))
 	}
 	return added, nil
+}
+
+// waiting are the devices with a port added by hand and no service there.
+func (l *CheckLoop) waiting(ctx context.Context, ports []store.ServicePort) (map[string]bool, error) {
+	if len(ports) == 0 {
+		return nil, nil
+	}
+	svcs, err := l.Store.Services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, p := range ports {
+		if !slices.ContainsFunc(svcs, func(v store.Service) bool { return v.DeviceID == p.DeviceID && v.Port == p.Port }) {
+			out[p.DeviceID] = true
+		}
+	}
+	return out, nil
 }
 
 // syncManual resolves manual services' devices (by ID, then name) and writes them.

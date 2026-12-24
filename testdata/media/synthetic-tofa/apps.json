@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-23T12:00:00Z",
+  "apps": [
+    {
+      "name": "radarr-01",
+      "kind": "radarr",
+      "url": "http://10.0.1.6:7878",
+      "key_id": "keyid:44d8ef495fea2dbf"
+    },
+    {
+      "name": "sonarr-01",
+      "kind": "sonarr",
+      "url": "http://10.0.1.7:8989",
+      "key_id": "keyid:d87091e1ce3d2f37"
+    },
+    {
+      "name": "tofa-01",
+      "kind": "tofa",
+      "url": "http://10.0.1.9:33333",
+      "key_id": "keyid:55d8ef595fea2dbf"
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, type HomeTile, type MediaDTO, type MediaLibraryDTO } from "./api";
 import { AppPanel } from "./MediaApp";
 import { FlowBoard, MediaTiles } from "./MediaFlow";
-import { at, buildFlow, inFlight, KIND, kindsAt, type NodeId, type Tile } from "./mediaFlow";
+import { appsAt, at, buildFlow, inFlight, KIND, type NodeId, type Tile } from "./mediaFlow";
 import { appIcons, appLinks } from "./mediaIcons";
 import { shown, type Show } from "./mediaList";
 import { nameIn, plural } from "./mediaNames";
@@ -179,7 +179,9 @@ function Flow({ m, lib, tiles, open }: { m: MediaDTO; lib: MediaLibraryDTO | nul
     else toCard(id);
   };
   const shownApps = card ? view.nodes[card].apps : [];
-  const here = card ? m.requests.filter((r) => inFlight(r) && at(r, view.layout.on) === card).length : 0;
+  const here = card ? m.requests.filter((r) => inFlight(r) && at(r, view.layout.on) === card) : [];
+  // Where they are asked for, each app has its own.
+  const mine = (name: string) => (card !== "seerr" ? here : here.filter((r) => r.app === name)).length;
   return (
     <>
       <MediaTiles tiles={view.tiles} show={node ? "" : show} onPick={pickTile} />
@@ -207,7 +209,7 @@ function Flow({ m, lib, tiles, open }: { m: MediaDTO; lib: MediaLibraryDTO | nul
             edges={m.edges}
             icon={icons[a.name]}
             link={links[a.name]?.() ?? a.url}
-            here={kindsAt(card!).includes(a.kind) ? here : 0}
+            here={appsAt(card!, m.apps).includes(a) ? mine(a.name) : 0}
             onShow={() => toList("open", card!)}
             onClose={i === 0 ? closeCard : undefined}
           />

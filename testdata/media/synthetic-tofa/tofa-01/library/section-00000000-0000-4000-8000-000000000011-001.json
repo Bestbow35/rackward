@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000103",
+      "media_id": "00000000-0000-4000-8000-000000000022",
+      "media_type": "movie",
+      "title": "The Long Tide",
+      "available": false,
+      "tmdb_id": 9002
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000104",
+      "media_id": "00000000-0000-4000-8000-000000000023",
+      "media_type": "movie",
+      "title": "Quiet Harbour",
+      "available": true,
+      "imdb_id": "tt0009003"
+    }
+  ]
+}

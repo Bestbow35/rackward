@@ -714,6 +714,7 @@ func fill(dst, src *model.Device) {
 	str(&dst.ChassisID, src.ChassisID)
 	str(&dst.Image, src.Image)
 	str(&dst.ImageDigest, src.ImageDigest)
+	str(&dst.PortNote, src.PortNote)
 	if len(dst.HomeLabels) == 0 && len(src.HomeLabels) > 0 {
 		dst.HomeLabels = src.HomeLabels
 	}

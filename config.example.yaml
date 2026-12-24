@@ -371,6 +371,7 @@ media:
   #  - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
   #  - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
   #  - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
+  #  - { name: tofa, kind: tofa, url: "http://10.0.1.129:33333", api_key: "${RACKWARD_TOFA_API_KEY}" }   # a read-only key is enough
   interval: 60s            # how often the apps are read
   requests: 50             # newest Seerr requests followed through the pipeline
   # stuck_after: { searching: 24h, downloading: 6h, importing: 1h, processing: 2h, adding: 1h,

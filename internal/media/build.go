@@ -20,8 +20,8 @@ import (
 
 // Request stages, in pipeline order.
 const (
-	StagePending     = "pending"     // waiting for approval in Seerr
-	StageDeclined    = "declined"    // declined in Seerr (final)
+	StagePending     = "pending"     // waiting for approval in the app it was made in
+	StageDeclined    = "declined"    // declined there (final)
 	StageSending     = "sending"     // approved, not (yet) in Sonarr/Radarr
 	StageUnreleased  = "unreleased"  // in Sonarr/Radarr, not released / aired yet
 	StageSearching   = "searching"   // released, no download yet
@@ -117,7 +117,7 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 	for _, a := range b.s.Apps {
 		p, had := b.prevApp[a.Name]
 		x := store.MediaApp{Name: a.Name, Kind: a.Kind, URL: a.URL, Version: a.Version, CheckedAt: b.now,
-			Issues: issues(a.Issues), Stats: stats(a.Stats), Torrents: a.Torrents, Scan: a.Scan}
+			Issues: issues(a.Issues), Stats: stats(a.Stats), Torrents: a.Torrents, Scan: a.Scan, TakesRequests: a.TakesRequests || !a.Up && p.TakesRequests}
 		x.DeviceID, x.ServiceID = matchDevice(a.URL, inv)
 		if a.Version == "" && had && (!a.Up || a.Kind == "bazarr") { // down, or it couldn't say: the version it last reported
 			x.Version = p.Version
@@ -358,6 +358,7 @@ type placed struct {
 	reason     string // why it is stuck (set = stuck now, whatever the time)
 	why        string // what the app says holds it up (stuck only once it has taken too long)
 	needs      []string
+	waits      bool // it is up to someone to add it: never stuck, however long it takes
 	// downloadPath: where the download client has the files, while they download or wait to be moved.
 	downloadPath string
 }
@@ -381,7 +382,10 @@ func (b *builder) requests() []store.MediaRequest {
 		pl := b.place(r)
 		x := store.MediaRequest{App: r.App, ID: r.ID, Type: r.Type, RequestedAt: r.Created, UpdatedAt: b.now,
 			Stage: pl.stage, StageApp: pl.app, Progress: pl.progress, Detail: pl.detail, Title: p.Title, Year: p.Year,
-			Steps: p.Steps, AvailableAt: p.AvailableAt, DownloadPath: pl.downloadPath, Held: pl.why != ""}
+			Steps: p.Steps, AvailableAt: p.AvailableAt, DownloadPath: pl.downloadPath, Held: pl.why != "", Waits: pl.waits}
+		if r.Own && r.Ready { // it isn't looked for any more: what was known of it
+			x.Manager, x.ManagerPath, x.Path = p.Manager, p.ManagerPath, p.Path
+		}
 		if arr := b.s.arrFor(r); arr != nil {
 			x.Manager, x.ManagerPath = arr.Name, p.ManagerPath // still its page while the app is down
 			if it, ok := b.s.Items[arr.Name][r.ItemID]; ok {
@@ -422,7 +426,7 @@ func (b *builder) settle(x store.MediaRequest, pl placed, p store.MediaRequest, 
 	unread := pl.stage == "" || !b.read(pl.app) || (had && !b.read(p.StageApp))
 	switch {
 	case had && (unread || x.Blocked != ""):
-		x.Stage, x.StageApp, x.DownloadPath = p.Stage, p.StageApp, p.DownloadPath
+		x.Stage, x.StageApp, x.DownloadPath, x.Waits = p.Stage, p.StageApp, p.DownloadPath, p.Waits
 	case x.Stage == "": // its app is down and nothing is known yet
 		x.Stage, x.StageApp = StageSending, home
 	}
@@ -613,7 +617,7 @@ func (b *builder) stuck(x store.MediaRequest, pl placed) (bool, string) {
 		}
 	}
 	limit, ok := b.o.Stuck[x.Stage]
-	if !ok || limit <= 0 {
+	if !ok || limit <= 0 || x.Waits {
 		return false, ""
 	}
 	if d := b.now.Sub(x.Since); d >= limit {
@@ -637,16 +641,22 @@ func (b *builder) place(r Request) placed {
 	case 1:
 		return placed{stage: StagePending, app: r.App, since: r.Created, progress: -1}
 	}
-	if pi, ok := s.PlexItems[r.itemKey()]; ok && r.itemKey() != "" && pi.Playable &&
-		(r.Type == "movie" || r.MediaState == 5) {
-		return placed{stage: StageAvailable, app: pi.App, progress: -1, detail: pi.Type}
-	}
 	players := s.playersFor(r)
-	if r.MediaState == 5 && len(players) == 0 { // no media server to ask: Seerr's word is all there is
-		return placed{stage: StageAvailable, app: r.App, progress: -1}
-	}
-	if !r.HasServer {
-		return placed{stage: StageSending, app: r.App, since: r.Updated, progress: -1, detail: "not sent to Sonarr/Radarr yet"}
+	if r.Own {
+		if pl, all := b.ownStage(r); all {
+			return pl
+		}
+	} else {
+		if pi, ok := s.PlexItems[r.itemKey()]; ok && r.itemKey() != "" && pi.Playable &&
+			(r.Type == "movie" || r.MediaState == 5) {
+			return placed{stage: StageAvailable, app: pi.App, progress: -1, detail: pi.Type}
+		}
+		if r.MediaState == 5 && len(players) == 0 { // no media server to ask: Seerr's word is all there is
+			return placed{stage: StageAvailable, app: r.App, progress: -1}
+		}
+		if !r.HasServer {
+			return placed{stage: StageSending, app: r.App, since: r.Updated, progress: -1, detail: "not sent to Sonarr/Radarr yet"}
+		}
 	}
 	arr := s.arrFor(r)
 	if arr == nil {

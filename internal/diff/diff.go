@@ -430,6 +430,7 @@ func apply(dst *model.Device, src *model.Device, locked []string) {
 	set("status", func() { dst.Status = src.Status })
 	dst.Image, dst.ImageDigest = src.Image, src.ImageDigest // not lockable: what the container runs (M14)
 	dst.HomeLabels = src.HomeLabels                         // not lockable, no event: Home suggestions (M36)
+	dst.PortNote = src.PortNote                             // not lockable, no event: why nothing checks it (0125)
 	dst.Observed = src.Observed
 	dst.Source = src.Source
 	dst.Sources = src.Sources

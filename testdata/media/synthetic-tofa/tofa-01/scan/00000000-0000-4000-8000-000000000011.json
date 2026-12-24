@@ -1,0 +1,10 @@
+{
+  "phase": "scanning",
+  "processed": 30,
+  "total": 120,
+  "last_scan": {
+    "result": "completed",
+    "ended_at": "2026-12-23T03:00:00Z"
+  },
+  "readiness": {}
+}

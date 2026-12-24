@@ -172,6 +172,7 @@ what needs attention (decision 0101).
 | [Tautulli](#tautulli) | tautulli | query | – | Playing ✓, Transcoding, Bitrate, Now playing ✓ |
 | [Tdarr](#tdarr) | tdarr | header | – | Queue ✓, Processed ✓, Errored ✓, Saved ✓ |
 | [Technitium DNS](#technitium) | technitium | query | source technitium | Queries ✓, No error, Failures ✓, NX domain, Refused, Authoritative ✓, Recursive, Cached ✓, Blocked, Dropped, Clients |
+| [Tofa](#tofa) | tofa | bearer | media tofa | Playing ✓, Libraries ✓, Waiting for approval |
 | [Tracearr](#tracearr) | tracearr | bearer | – | Streams ✓, Transcodes, Direct play, Bitrate, Now playing ✓ |
 | [Traefik](#traefik) | traefik | basic | source traefik | Routers ✓, Services ✓, Middleware ✓ |
 | [Transmission](#transmission) | transmission | session | – | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
@@ -2689,6 +2690,24 @@ what needs attention (decision 0101).
 
 - "status":"invalid-token": the token was deleted or belongs to another server.
 - Zeros everywhere: the period has no queries yet; pick a longer one.
+
+## Tofa
+
+<a id="tofa"></a>Rackward's own.
+
+**You need:** Tofa's own address (not its relay address) and an API key.
+
+1. In Tofa open Admin → Settings → API and create an API key named Rackward.
+2. Set its Access to Read only (Tofa 0.13.2 or newer) and copy it: it is shown once.
+3. If Tofa is on the Media page already, pick Use the media app and type nothing.
+
+**Read-only:** The key itself is read-only, and Rackward sends only GET requests with it (httpx refuses anything else before it leaves).
+
+**When it fails:**
+
+- HTTP 401: the key is wrong or was removed, or the admin who made it is no longer one.
+- HTTP 403 for Playing: the key wasn't made by an admin.
+- HTTP 403 for Waiting for approval: requests are off in Tofa, or this key may not see them.
 
 ## Tracearr
 

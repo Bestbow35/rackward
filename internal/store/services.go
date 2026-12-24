@@ -623,17 +623,19 @@ func (s *Store) PruneChecks(ctx context.Context, resultsBefore, rollupsBefore ti
 var ErrManualService = errors.New("store: service is defined in the config")
 
 // DeleteService removes a discovered service with its check (results and
-// rollups go with it). Discovery adds it again only if the port answers on
-// the device's next probe. Config services can't be removed here.
+// rollups go with it) and the port, when it was added by hand. Discovery adds
+// it again only if the port answers on the device's next probe. Config services can't be removed here.
 func (s *Store) DeleteService(ctx context.Context, id int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	var source string
+	var source, device string
+	var port int
 	var checkID sql.NullInt64
-	err = tx.QueryRowContext(ctx, `SELECT source, check_id FROM service WHERE id = ?`, id).Scan(&source, &checkID)
+	err = tx.QueryRowContext(ctx, `SELECT source, check_id, COALESCE(device_id,''), port FROM service WHERE id = ?`, id).
+		Scan(&source, &checkID, &device, &port)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -645,6 +647,9 @@ func (s *Store) DeleteService(ctx context.Context, id int64) error {
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM service WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("store: delete service: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM service_port WHERE device_id = ? AND port = ?`, device, port); err != nil {
+		return fmt.Errorf("store: delete service port: %w", err)
 	}
 	if checkID.Valid {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM "check" WHERE id = ?`, checkID.Int64); err != nil {

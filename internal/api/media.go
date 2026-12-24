@@ -45,6 +45,8 @@ type MediaAppDTO struct {
 	Music bool `json:"music,omitempty"`
 	// NoRoot: Radarr, Sonarr, Lidarr or Chaptarr answers and has no library folder yet.
 	NoRoot bool `json:"no_root,omitempty"`
+	// TakesRequests: people ask for titles in it (decision 0127).
+	TakesRequests bool `json:"takes_requests,omitempty"`
 }
 
 // MediaAppNAS is the downloads storage: Areas make up Used; Within hold the
@@ -87,6 +89,8 @@ type MediaRequestDTO struct {
 	ManagerPath string `json:"manager_path,omitempty"`
 	// Held: the app says something holds it up (Detail), though not for long enough to be stuck.
 	Held bool `json:"held,omitempty"`
+	// Waits: someone has to add it by hand (Detail says why, decision 0127).
+	Waits bool `json:"waits,omitempty"`
 	// Monitored: no request behind it, the Sonarr / Radarr app found it itself and App is that app.
 	Monitored   bool              `json:"monitored,omitempty"`
 	RequestedAt *time.Time        `json:"requested_at,omitempty"`
@@ -107,7 +111,7 @@ type MediaDTO struct {
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
 	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "bazarr": "subtitles", "fileflows": "process",
 	"lidarr": "manage", "navidrome": "library", "chaptarr": "manage", "audiobookshelf": "library",
-	"plex": "library", "emby": "library", "jellyfin": "library"}
+	"plex": "library", "emby": "library", "jellyfin": "library", "tofa": "library"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).
 var mediaStages = []string{"pending", "declined", "sending", "unreleased", "searching", "downloading", "importing",
@@ -144,7 +148,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
 			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan,
 			Music:  a.Folders != nil && len(a.Folders.Music) > 0,
-			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0)})
+			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0), TakesRequests: a.TakesRequests})
 		// SABnzbd says where it saves; when that is its own machine, the NAS isn't it.
 		if media.IsDownloader(a.Kind) && (a.Kind != "sabnzbd" || a.Folders != nil && len(a.Folders.SavePaths) > 0) {
 			out.Apps[len(out.Apps)-1].NAS = downloads
@@ -160,13 +164,13 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		d := MediaRequestDTO{Key: x.Key(), App: x.App, ID: x.ID, Type: x.Type, Title: x.Title, Year: x.Year, Stage: x.Stage,
 			StageApp: x.StageApp, Since: optTime(x.Since), Stuck: x.Stuck, Blocked: x.Blocked, Reason: x.Reason,
 			Detail: x.Detail, Path: x.Path, DownloadPath: x.DownloadPath, Manager: x.Manager,
-			ManagerPath: x.ManagerPath, Held: x.Held, RequestedAt: optTime(x.RequestedAt), AvailableAt: optTime(x.AvailableAt),
+			ManagerPath: x.ManagerPath, Held: x.Held, Waits: x.Waits, RequestedAt: optTime(x.RequestedAt), AvailableAt: optTime(x.AvailableAt),
 			Steps: nonNil(x.Steps)}
 		if x.Progress >= 0 {
 			p := x.Progress
 			d.Progress = &p
 		}
-		if a := at[x.App]; a != nil && a.Kind != "seerr" {
+		if a := at[x.App]; a != nil && media.IsManager(a.Kind) {
 			d.Monitored = true
 		}
 		out.Requests = append(out.Requests, d)

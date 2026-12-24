@@ -79,11 +79,13 @@ type AppState struct {
 	Folders store.MediaFolders
 	// Scan: a media server's library scan; nil when it doesn't say.
 	Scan *store.MediaScan
+	// TakesRequests: people ask for titles in it: Seerr, or a media server that does that itself (decision 0127).
+	TakesRequests bool
 }
 
-// Request is a media request from Seerr.
+// Request is a media request from Seerr, or from a media server that takes them itself.
 type Request struct {
-	App        string // the Seerr app
+	App        string // the app it was made in
 	ID         int
 	Type       string // movie | tv
 	Title      string
@@ -99,6 +101,22 @@ type Request struct {
 	ServerItem string // its Emby / Jellyfin item (mbItemID)
 	TmdbID     int
 	Is4K       bool
+
+	// Own: the app it was made in plays it too (Tofa, decision 0127), and doesn't say which Sonarr / Radarr entry it
+	// became. Those are asked for it instead: Arr is the one that has it, Unread one that couldn't say.
+	Own    bool
+	Arr    string
+	Unread string
+	TvdbID int
+	// ArrHost and ArrPort: the Sonarr / Radarr it points at, if it does.
+	ArrHost string
+	ArrPort int
+	// What the app says of it: it is there; it was handed on; it couldn't be, and when that is tried again.
+	Ready  bool
+	Sent   bool
+	Failed string
+	Retry  bool
+	Next   time.Time
 }
 
 // ArrItem is a movie (Radarr) or series (Sonarr).

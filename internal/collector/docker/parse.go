@@ -125,6 +125,12 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 	}
 	snap.Devices = append(snap.Devices, host)
 
+	var declared []ImagePorts
+	if err := unmarshal(raw, dir+FileImagePorts, &declared, false); err != nil {
+		return err
+	}
+	rules := newPortRules(cts, declared)
+
 	byID := map[string]Image{}
 	for _, im := range imgs {
 		byID[im.ID] = im
@@ -136,10 +142,7 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 
 	seenName := map[string]bool{}
 	for _, c := range cts {
-		name := ""
-		if len(c.Names) > 0 {
-			name = strings.TrimPrefix(c.Names[0], "/")
-		}
+		name := containerName(&c)
 		if name == "" || seenName[name] {
 			continue
 		}
@@ -151,14 +154,13 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 		if len(c.Labels) > 0 {
 			g.HomeLabels = map[string]string(c.Labels)
 		}
-		snap.Guests = append(snap.Guests, g)
 		up := g.Status == model.StatusUp
 
 		// Its own LAN address: a macvlan / ipvlan network puts it on the LAN
 		// with an address (and, for macvlan, a MAC) of its own. Bridge and
 		// overlay addresses are private to the host and identify nothing.
 		own := false
-		if c.NetworkSettings != nil && (c.HostConfig == nil || c.HostConfig.NetworkMode != "host") {
+		if c.NetworkSettings != nil && !hostNetwork(&c) {
 			names := make([]string, 0, len(c.NetworkSettings.Networks))
 			for n := range c.NetworkSettings.Networks {
 				names = append(names, n)
@@ -185,7 +187,15 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 		// Ports: published on the host (probed there, at those ports only),
 		// or, with an address of its own, the ones it exposes. TCP only;
 		// a port bound to the host's loopback can't be reached from here.
+		// On the host's network Docker lists none: what the image declares.
 		seen := map[int]bool{}
+		hint := func(port int) {
+			if port <= 0 || port > 65535 || seen[port] {
+				return
+			}
+			seen[port] = true
+			snap.Services = append(snap.Services, model.Service{DeviceKey: key, Port: port, Source: snap.Kind})
+		}
 		for _, p := range c.Ports {
 			if !strings.EqualFold(p.Type, "tcp") {
 				continue
@@ -197,12 +207,17 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 			if a, err := netip.ParseAddr(p.IP); err == nil && a.IsLoopback() {
 				continue
 			}
-			if port <= 0 || port > 65535 || seen[port] {
-				continue
-			}
-			seen[port] = true
-			snap.Services = append(snap.Services, model.Service{DeviceKey: key, Port: port, Source: snap.Kind})
+			hint(port)
 		}
+		if up && hostNetwork(&c) {
+			for _, port := range rules.hostPorts(&c) {
+				hint(port)
+			}
+		}
+		if up && len(seen) == 0 {
+			g.PortNote = rules.note(&c, own)
+		}
+		snap.Guests = append(snap.Guests, g)
 
 		// Its health check (Docker HEALTHCHECK), when it has one and runs.
 		snap.HealthRead = append(snap.HealthRead, key)
@@ -215,6 +230,14 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 		}
 	}
 	return nil
+}
+
+// containerName is a container's name without Docker's leading slash.
+func containerName(c *Container) string {
+	if len(c.Names) == 0 {
+		return ""
+	}
+	return strings.TrimPrefix(c.Names[0], "/")
 }
 
 // containerStatus maps Docker's state. A container that keeps restarting is

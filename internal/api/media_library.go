@@ -41,7 +41,7 @@ type MediaLibraryApp struct {
 	Scan *store.MediaScan `json:"scan,omitempty"`
 }
 
-// MediaSectionDTO is one library of a media server (Plex, Emby, Jellyfin).
+// MediaSectionDTO is one library of a media server (Plex, Emby, Jellyfin, Tofa).
 type MediaSectionDTO struct {
 	App      string       `json:"app"`
 	ID       string       `json:"id"` // "<app>/<key>", as settings name it
@@ -144,8 +144,11 @@ func libraryStats(l store.MediaLibrary) []store.MediaStat {
 	case "chaptarr":
 		x := media.Sum(l, "author", "")
 		return []store.MediaStat{stat("authors", x.WithFile), stat("books", x.Episodes), {Label: "on disk", Value: media.Size(x.Size)}}
-	case "plex", "emby", "jellyfin":
+	case "plex", "emby", "jellyfin", "tofa":
 		out = append(out, stat("movies", m.Titles), stat("shows", s.Titles))
+		if m.WithFile > 0 && m.Size == 0 || s.WithFile > 0 && s.Size == 0 {
+			return out // it doesn't say how large they are
+		}
 	default:
 		return nil
 	}
@@ -325,6 +328,12 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 				default:
 					movies.Add(it)
 				}
+			}
+			if movies.Size == 0 {
+				movies.Size = media.LibrarySize(l, "movie", set.SkipSections)
+			}
+			if shows.Size == 0 {
+				shows.Size = media.LibrarySize(l, "show", set.SkipSections)
 			}
 			if a.Kind == "radarr" || media.IsPlayer(a.Kind) {
 				x.Movies = &movies

@@ -178,9 +178,9 @@ var Topics = []Topic{
 	{ID: "media_app", Category: "media", Level: LevelRecommended, Label: "A media app stops working",
 		Help: "Sonarr, Radarr, your download client, Plex… One message, also if it is on the Services page.", Kinds: kinds(model.EventMediaStageDown), Needs: "the Media page to be set up"},
 	{ID: "media_stuck", Category: "media", Level: LevelOptional, Label: "A request gets stuck",
-		Help: "Not found, not downloading, or not imported.", Kinds: kinds(model.EventMediaRequestStuck), Needs: "Seerr on the Media page"},
+		Help: "Not found, not downloading, or not imported.", Kinds: kinds(model.EventMediaRequestStuck), Needs: "Seerr, or Tofa with requests on, on the Media page"},
 	{ID: "media_ready", Category: "media", Level: LevelOptional, Label: "A requested movie or show is ready to watch",
-		Kinds: kinds(model.EventMediaRequestAvailable), Needs: "Seerr on the Media page"},
+		Kinds: kinds(model.EventMediaRequestAvailable), Needs: "Seerr, or Tofa with requests on, on the Media page"},
 
 	{ID: "source_failing", Category: "upkeep", Level: LevelEssential, Label: "Rackward can't read one of your sources",
 		Help:  "After 3 scans in a row: a changed password, an expired key. Until it is fixed, Rackward can't warn you about what is on it.",

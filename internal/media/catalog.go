@@ -679,6 +679,15 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 		}
 		return config.MediaSeerr, version
 	}
+	// Tofa: tells whether it has an owner yet, and its version beside its health.
+	if code, _, b := get(ctx, c, base+"/api/v1/auth/status"); code == 200 && identifyTofa(b) {
+		if _, _, hb := get(ctx, c, base+"/api/v1/health"); hb != nil {
+			if m := reVersion.FindSubmatch(hb); m != nil {
+				version = string(m[1])
+			}
+		}
+		return config.MediaTofa, version
+	}
 	// Plex: /identity names the server.
 	if code, _, b := get(ctx, c, base+"/identity"); code == 200 && strings.Contains(string(b), "machineIdentifier") {
 		if m := reMachine.FindSubmatch(b); m != nil {

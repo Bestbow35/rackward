@@ -28,6 +28,8 @@ import { PowerCard } from "./PowerCard";
 import { ActionsCard } from "./ActionsCard";
 import { ImpactCard } from "./ImpactCard";
 import { DeviceNotesCard } from "./DeviceNotesCard";
+import { AddedPorts, CheckPort, useLooking } from "./UncheckedList";
+import { canCheckPort, uncheckedDetail, whyUnchecked } from "./unchecked";
 import { DeviceAssetCard } from "./DeviceAssetCard";
 import { formatSpeed } from "./edges";
 import { FaceplateEditor } from "./FaceplateEditor";
@@ -268,6 +270,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const onChecks = useCallback(() => hasServices && reload(), [hasServices, reload]);
   const stream = useStream({ onEvents: reload, onCycle: reload, onChecks, onError: () => undefined });
 
+  useLooking(!!d?.added_ports?.some((x) => x.looking), load);
+
   const byName = useMemo(() => new Map((p?.ports ?? []).map((x) => [x.name, x])), [p]);
   const select = (name: string | null) => (name ? navigate({ page: "device", id, port: name }) : closeTo({ page: "device", id }));
 
@@ -292,6 +296,14 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
       </div>
     );
   }
+
+  const canAdd = d.can_add_port && (!d.unchecked || canCheckPort(d.unchecked));
+  const portLine = (canAdd || d.added_ports) && (
+    <p className="svc-ports">
+      <AddedPorts deviceId={d.id} ports={d.added_ports ?? []} onChanged={load} />
+      {canAdd && <CheckPort deviceId={d.id} name={d.name} label="Check a port…" onChanged={load} />}
+    </p>
+  );
 
   const fp = p.faceplate;
   const isSwitch = d.kind === "switch" || d.kind === "router" || d.kind === "unmanaged";
@@ -523,6 +535,20 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <ChecksOffNote />
               </section>
             )}
+            {!d.checks_off && d.services.length === 0 && (d.unchecked || portLine) && (
+              <section className="card">
+                <h3>Services</h3>
+                {d.unchecked ? (
+                  <p className="muted">
+                    Not checked. {whyUnchecked(d.unchecked)}
+                    {uncheckedDetail(d.unchecked) && ` (${uncheckedDetail(d.unchecked)})`}
+                  </p>
+                ) : (
+                  <p className="muted">None found.</p>
+                )}
+                {portLine}
+              </section>
+            )}
             {d.services.length > 0 && (
               <section className="card">
                 <h3>Services</h3>
@@ -555,6 +581,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                     ))}
                   </tbody>
                 </table>
+                {portLine}
               </section>
             )}
           </div>

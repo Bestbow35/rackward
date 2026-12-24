@@ -1,0 +1,59 @@
+[
+  {
+    "title": "Paper Lanterns",
+    "year": 2019,
+    "tmdbId": 9001,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 4294967296,
+    "path": "/data/movies/Paper Lanterns (2019)",
+    "rootFolderPath": "/data/movies",
+    "movieFile": {
+      "relativePath": "Paper Lanterns.mkv"
+    }
+  },
+  {
+    "title": "The Long Tide",
+    "year": 2021,
+    "tmdbId": 9002,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 4294967296,
+    "path": "/data/movies/The Long Tide (2021)",
+    "rootFolderPath": "/data/movies",
+    "movieFile": {
+      "relativePath": "The Long Tide.mkv"
+    }
+  },
+  {
+    "title": "Quiet Harbour",
+    "year": 2017,
+    "tmdbId": 9003,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 4294967296,
+    "path": "/data/movies/Quiet Harbour (2017)",
+    "rootFolderPath": "/data/movies",
+    "movieFile": {
+      "relativePath": "Quiet Harbour.mkv"
+    },
+    "imdbId": "tt0009003"
+  },
+  {
+    "title": "Small Hours",
+    "year": 2022,
+    "tmdbId": 9004,
+    "monitored": true,
+    "hasFile": true,
+    "isAvailable": true,
+    "sizeOnDisk": 4294967296,
+    "path": "/data/movies/Small Hours (2022)",
+    "rootFolderPath": "/data/movies",
+    "movieFile": {
+      "relativePath": "Small Hours.mkv"
+    }
+  }
+]

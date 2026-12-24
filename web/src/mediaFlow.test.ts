@@ -114,6 +114,9 @@ describe("buildFlow", () => {
     const jf = buildFlow(media([...rest, app("jellyfin", [["playing", "1"]])], []), null, NOW);
     expect(jf.nodes.plex).toMatchObject({ name: "Jellyfin", mark: "Jf", stat: "1 streaming", missing: false });
     expect(jf.tiles.at(-1)).toMatchObject({ label: "Jellyfin", value: 1 });
+    const tofa = buildFlow(media([...rest, app("tofa", [["playing", "2"]])], []), null, NOW);
+    expect(tofa.nodes.plex).toMatchObject({ name: "Tofa", mark: "Tf", stat: "2 streaming", missing: false });
+    expect(tofa.tiles.at(-1)).toMatchObject({ label: "Tofa", value: 2 });
     const both = buildFlow(media([...apps, app("emby", [["playing", "3"]])], []), null, NOW);
     expect(both.nodes.plex.name).toBe("Plex and Emby");
     expect(buildFlow(media([...apps, app("emby"), app("jellyfin")], []), null, NOW).nodes.plex.name).toBe("Media servers");
@@ -200,6 +203,68 @@ describe("trace", () => {
     expect(why(req("x", "tv", "searching", { stuck: true, reason: "searching for 1 day", detail: "9 of 13 aired episodes downloaded" }))).toBe("9 of 13 aired episodes downloaded");
     expect(why(req("x", "tv", "importing", { stuck: true, reason: "import blocked: No files found" }))).toBe("No files found");
     expect(why(req("x", "tv", "processing", { stuck: true, reason: "FileFlows failed to process a.mkv" }))).toBe("FileFlows failed to process a.mkv");
+  });
+});
+
+// A media server that takes requests itself (decision 0127).
+describe("requests made in Tofa", () => {
+  const tofa = (extra: Partial<MediaAppDTO> = {}) => app("tofa", [["playing", "1"], ["requests", "3"], ["waiting for approval", "2"]], { takes_requests: true, ...extra });
+  const t = { titles: 5 };
+  const lib = { apps: [{ name: "tofa", kind: "tofa", movies: t, shows: t }], storage: {}, areas: [] } as unknown as FlowLibrary;
+  const mine = (stage: string, extra: Partial<MediaRequestDTO> = {}) => req("x", "movie", stage, { app: "tofa", stage_app: "tofa", ...extra });
+  const on = (apps: MediaAppDTO[], l: FlowLibrary = lib) => [...cards({ apps, requests: [] }, l)].sort();
+
+  it("is on both ends of the route when a Radarr or Sonarr is between them", () => {
+    const v = buildFlow(media([tofa(), app("radarr")], [mine("pending")]), lib, NOW);
+    expect(v.nodes.seerr).toMatchObject({ name: "Tofa", mark: "Tf", role: "Requests", stat: "1 open", badge: { text: "2 to approve", tone: "warn" } });
+    expect(v.nodes.plex).toMatchObject({ name: "Tofa", stat: "1 streaming", badge: undefined });
+    expect(v.layout.edges.some((e) => e.id === "seerr-radarr")).toBe(true);
+    expect(on([tofa(), app("radarr")])).toEqual(["movies", "plex", "radarr", "seerr", "tv"]);
+  });
+  it("is one card when alone, or when it takes no requests", () => {
+    expect(on([tofa()])).toEqual(["movies", "plex", "tv"]);
+    expect(on([tofa()], null)).toEqual(["plex"]);
+    expect(on([tofa({ takes_requests: false }), app("radarr")])).toEqual(["movies", "plex", "radarr", "tv"]);
+  });
+  it("leaves no card without a line, but a lone one", () => {
+    const more = ["radarr", "sonarr", "prowlarr", "qbittorrent"];
+    for (let i = 0; i < 2 ** more.length; i++) for (const l of [lib, null]) {
+      const kinds = more.filter((_, k) => (i >> k) & 1);
+      const plan = buildFlow(media([tofa(), ...kinds.map((k) => app(k))], []), l, NOW).layout;
+      if (plan.on.size > 1 && plan.on.has("seerr")) expect([kinds, plan.edges.some((e) => e.from === "seerr")]).toEqual([kinds, true]);
+    }
+  });
+  it("holds its requests at its one card, and says so there", () => {
+    const v = buildFlow(media([tofa()], [mine("pending"), mine("sending", { waits: true })]), lib, NOW);
+    expect(at(mine("pending"), v.layout.on)).toBe("plex");
+    expect(at(mine("sending", { waits: true }), v.layout.on)).toBe("plex");
+    expect(v.nodes.plex.badge).toEqual({ text: "2 to approve", tone: "warn" });
+    const st = traceStates(mine("pending"), v.layout.on);
+    expect([st.movies, st.plex]).toEqual(["todo", "now"]);
+    expect(routeEdges(mine("pending"), v.layout).size).toBe(0);
+  });
+  it("shares the first card with a Seerr", () => {
+    const v = buildFlow({ ...media([app("seerr", [["waiting for approval", "1"]]), tofa(), app("radarr"), app("sonarr")], []), edges: [{ from: "seerr", to: "sonarr", role: "server", detail: "" }] }, lib, NOW);
+    expect(v.nodes.seerr).toMatchObject({ name: "Requests", mark: "Se", role: "Seerr and Tofa", badge: { text: "3 to approve" } });
+    expect(v.layout.edges.some((e) => e.id === "seerr-radarr")).toBe(true); // Tofa may use it, and doesn't say
+  });
+  it("doesn't show one that has to be added by hand as being on its way", () => {
+    const r = mine("sending", { waits: true, detail: "it is in Tofa's list: no Radarr has it" });
+    const v = buildFlow(media([tofa(), app("radarr")], [r]), lib, NOW);
+    expect(at(r, v.layout.on)).toBe("seerr");
+    expect(v.dots).toEqual([]);
+    expect(traceStatus(r, NOW).text).toBe("Waiting to be added · 24 h");
+    const steps = traceSteps(r, [tofa(), app("radarr")]);
+    expect(steps.map((s) => [s.app, s.text])).toEqual([
+      ["Tofa", "Approved, waiting to be added. It is in Tofa's list: no Radarr has it"],
+      ["Tofa", "Find it in the folder"],
+      ["Tofa", "Ready to watch"],
+    ]);
+  });
+  it("names Tofa where it would name Seerr, and only it as the server", () => {
+    const r = mine("searching", { requested_at: day(2), steps: [{ stage: "sending", at: day(2) }, { stage: "searching", at: day(1) }] });
+    const steps = traceSteps(r, [tofa(), app("plex"), app("radarr")]);
+    expect(steps.map((s) => s.app)).toEqual(["Tofa", "Tofa → Radarr", "Radarr", "The download client", "Radarr", "Tofa", "Tofa"]);
   });
 });
 

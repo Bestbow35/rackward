@@ -21,6 +21,7 @@ import { SaveStatus, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
+import { Unchecked, useLooking } from "./UncheckedList";
 import { useStream } from "./useStream";
 import { RoutesCard } from "./DomainsPage";
 
@@ -122,6 +123,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
       .catch(fail);
   }, [win, fail]);
   useEffect(load, [load]);
+  useLooking(!!list?.unchecked?.some((u) => u.reason === "looking"), load);
   // How full the disks are. The page works without it.
   const loadHealth = useCallback(() => void api.health().then((r) => setHealth(r.items)).catch(() => undefined), []);
   useEffect(loadHealth, [loadHealth]);
@@ -189,8 +191,9 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
           </div>
           {list && list.services.length === 0 && !list.checks_off && (
             <p className="muted">
-              No services yet. Rackward looks for them on running Proxmox guests with a known IP address (it tries common
-              service ports). The first scan runs a minute or so after start-up. Services you add under{" "}
+              No services yet. Rackward looks for them on running VMs and containers with a known IP address (it tries common
+              service ports), and at the ports Docker containers publish. The first scan runs a minute or so after start-up.
+              Services you add under{" "}
               <code>services.manual</code> in the config show up here too.
             </p>
           )}
@@ -217,6 +220,9 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
           )}
           {open !== undefined && !rows.some((s) => s.id === open) && list && (
             <ServicePanel id={open} win={win} tick={tick} onChanged={load} onError={fail} />
+          )}
+          {!onlyDown && list?.unchecked && (
+            <Unchecked list={list.unchecked} filter={filter} canAdd={!!list.can_add_port} onChanged={load} />
           )}
         </section>
       </main>

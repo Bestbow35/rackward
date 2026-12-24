@@ -3,7 +3,7 @@
 // that very folder. Otherwise the steps have blanks. Rackward shows them and never runs them.
 import type { MediaAppFoldersDTO, MediaFoldersDTO, MediaGuestDTO } from "./api";
 import { quote, type FixStep } from "./fix";
-import { appName, isDownloader, KINDS } from "./mediaNames";
+import { appName, isDownloader, isPlayer, KINDS } from "./mediaNames";
 
 export type What = "downloads" | "movies" | "tv" | "music" | "books";
 
@@ -28,6 +28,7 @@ export const NEEDS: Record<string, Need[]> = {
   plex: ro("movies", "tv"),
   emby: ro("movies", "tv"),
   jellyfin: ro("movies", "tv"),
+  tofa: ro("movies", "tv"),
   navidrome: ro("music"),
   audiobookshelf: ro("books"),
 };
@@ -257,7 +258,7 @@ function after(kind: string, name: string, guest: MediaGuestDTO | undefined, nee
     if (MANAGERS.includes(kind)) out.push({ title: `Choose it in ${name}`, text: `Settings → Media Management → Add Root Folder: ${list(paths)}.` });
     else if (kind === "navidrome") out.push({ title: "Choose it in Navidrome", text: `Set MusicFolder to ${list(paths)} in its configuration file (often /etc/navidrome/navidrome.toml) and restart Navidrome.` });
     else if (kind === "audiobookshelf") out.push({ title: "Choose it in Audiobookshelf", text: `Settings → Libraries: add a library, or a folder to a library, with ${list(paths)}.` });
-    else if (["plex", "emby", "jellyfin"].includes(kind)) out.push({ title: `Choose it in ${name}`, text: `Add a library, or a folder to a library, with ${list(paths)}.` });
+    else if (isPlayer(kind)) out.push({ title: `Choose it in ${name}`, text: `Add a library, or a folder to a library, with ${list(paths)}.` });
   }
   const write = needs.filter((n) => n.write).map((n) => n.path ?? EXAMPLE[n.what]);
   if (write.length > 0)

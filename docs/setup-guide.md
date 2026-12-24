@@ -66,6 +66,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
 | Emby and Jellyfin on the Media page (§13) | Emby 4.10, Jellyfin 12.4 | ✅ real servers: found, libraries, movies, shows, episodes, scans, streaming; 🟨 a request through a Seerr that uses them: stand-ins only (2026-12-19) |
+| Tofa on the Media page (§13) | Tofa 0.14 (its published API description) | 🟨 a stand-in only: found, the key, libraries, shows, episodes, the last scan, streaming, requests from approval to ready with and without Radarr and Sonarr (2026-12-23); no real server yet |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
 | Media: Bazarr (§13) | Bazarr 1.6 (real) for finding it, the key, its warnings and working providers; a stand-in for missing subtitles and failing providers | ⚠️ connection, providers and warnings ✅ (2026-12-20); counts above 0 not compared yet |
 | Media: Lidarr and Navidrome (§13) | Lidarr 3.1 and Navidrome 0.65 (real, newly installed and empty) for finding them, the key, the login and their warnings; stand-ins for artists, songs, downloads and playing | ⚠️ connection and warnings ✅ (2026-12-20); no counts above 0 compared, no real download followed yet |
@@ -1344,7 +1345,8 @@ reads each host's Engine API.
 
 **Rackward reads**, every cycle, **GET requests only**: the host (`/info`: hostname, OS), its containers
 (`/containers/json?all=1`: name, state, image, published ports, networks, health-check result), images
-(`/images/json`: registry digests) and networks (`/networks`: which are macvlan/ipvlan). Every answer is cut down to
+(`/images/json`: registry digests) and networks (`/networks`: which are macvlan/ipvlan). For containers on the host's
+network it also reads, once per image, which TCP ports the image declares (`/images/<id>/json`). Every answer is cut down to
 those fields as it arrives: commands, environment variables and mounts are never kept, and of the labels only
 Homepage's `homepage.*` ones are (M36), minus any whose name carries a credential word (`key`, `password`, `token`,
 `secret`, `username`, `auth` and the like). At most 64 per container.
@@ -1356,6 +1358,10 @@ What you get:
 - **Ports a container publishes** are checked on the host's address, at those ports only, and get their start
   page tile. A host that is itself a VM or LXC stops claiming those ports for itself; a port it already held moves to
   the container, with its history (decision 0029). Ports bound to `127.0.0.1` can't be reached and are skipped.
+- **Containers on the host's network** (`network_mode: host`) publish nothing, so they're checked at the TCP ports their image
+  declares, unless another container could own that port too (decision 0125).
+- **Containers that aren't checked** are listed at the bottom of Services with the reason: no published port, UDP only,
+  another container's network, nothing answered. That's normal for databases and background jobs.
 - **macvlan / ipvlan** containers have an address (and MAC) of their own on the LAN and are checked there like
   any guest.
 - **Health checks** (`HEALTHCHECK` in the image or `healthcheck:` in compose): healthy → ok, unhealthy →
@@ -1683,6 +1689,12 @@ port forward. Services → the service → **Remove** deletes it and its history
 back only if the port answers on that guest again. Services from `services.manual` are removed
 from the config instead.
 
+**A container is missing?** Open *running containers aren't checked* at the bottom of the Services page: it lists every running container
+without a service, and why. If its port can't be found (an app on the host's network whose image declares none), press
+**Check a port…** beside it and type the port. The same button is on every device's page. Rackward looks there within half a minute, finds
+out whether it speaks HTTPS, HTTP or plain TCP, and checks it from then on. If nothing answers it tries again every five minutes; *Remove*
+stops that. Nothing changes on the device.
+
 **Uptime.** The Services page shows 24 h / 7 d / 30 d uptime and bars per hour or day. Raw results
 are kept `retention.check_results` (7 d), hourly summaries `retention.check_rollups` (1 y).
 
@@ -1691,7 +1703,7 @@ are kept `retention.check_results` (7 d), hourly summaries `retention.check_roll
 rackward checks -config config.yaml        # probe guests, run every check once, print the table
 ```
 
-**Services discovery can't find** (another host, an ICMP ping, a health URL) go in the config:
+**Other checks** (a host Rackward doesn't know, an ICMP ping, a health URL) go in the config:
 ```yaml
 services:
   manual:
@@ -1950,7 +1962,7 @@ into it, and each message with its delivery state.
 ## 13. Media stack (Seerr, Sonarr, Radarr, …)
 
 Rackward can show your media stack as one pipeline: each app's health, how they're connected,
-and recent requests followed from Seerr all the way to Plex, Emby or Jellyfin. It reads every app with **GET
+and recent requests followed from Seerr all the way to Plex, Emby or Jellyfin. Tofa is a media server here too, and the requests made in it are followed as Seerr's are. It reads every app with **GET
 requests only**.
 
 **First: add your network and servers.** Rackward finds the apps on the VMs and containers its other
@@ -1958,7 +1970,7 @@ sources discovered (Proxmox, TrueNAS, Unraid, Synology) and suggests them on the
 your network*, address filled in. With no server source it finds nothing, and the Media page says so. Add the
 apps' servers on the Sources page first (§2–§6b), wait for the first scan, then come back.
 
-**The keys are admin keys.** None of these apps offers a read-only API key: a Sonarr key can
+**The keys are admin keys.** Except for Tofa, none of these apps offers a read-only API key: a Sonarr key can
 change Sonarr. Rackward only ever sends GET requests with them (its HTTP client refuses anything
 else), never stores them in its database, and never records them. If you don't want to hand
 it these keys, leave this section out: the apps' ports are still checked (§11).
@@ -1986,6 +1998,11 @@ Where the keys are:
   account's token.
 - **Jellyfin:** Dashboard → API Keys → add one named Rackward. If the server has a base URL, include it in the address.
 - **Emby:** Settings → Advanced → API Keys → add one named Rackward. `/emby` in the address is optional.
+- **Tofa** (0.13.2 or newer): Admin → Settings → API → create an API key named Rackward and set its *Access* to **Read only**. Copy it: it is shown once. Use the
+  server's own address (`http://<ip>:33333`): the key doesn't work through Tofa's relay. It stops working when the admin who made it is no longer
+  one. Rackward sends only a fixed list of reads with it.
+  Requests made in Tofa are followed when Tofa takes them: that needs its Supporter plan, with *Show Discover* and *Allow requests* on under Admin → Settings →
+  General. Add the Radarr and Sonarr that Tofa sends them to as well, so Rackward can see what becomes of them.
 - **qBittorrent:** no key, if *Settings → Web UI → Bypass authentication for clients in whitelisted IP
   subnets* lists the Rackward host (keep that list narrow: one /32, or your management network; never
   `0.0.0.0/0`). Rackward doesn't log in.
@@ -2025,7 +2042,7 @@ its `plex.direct` name).
 | Radarr, Sonarr, Lidarr, Chaptarr | the downloads and their library, to read and write |
 | qBittorrent, SABnzbd | the downloads, to read and write |
 | Bazarr, FileFlows | movies and TV, to read and write |
-| Plex, Emby, Jellyfin, Navidrome, Audiobookshelf | their libraries; read-only is enough |
+| Plex, Emby, Jellyfin, Tofa, Navidrome, Audiobookshelf | their libraries; read-only is enough |
 
 Use the same path in every app, so a download client and Radarr mean the same folder. *Folders it needs*, in the setup form
 and in an app's details on the Media page, shows what an app has and the commands for what it lacks. By hand:
@@ -2061,6 +2078,7 @@ media:
     - { name: plex, kind: plex, url: "https://10.0.1.126:32400", api_key: "${RACKWARD_PLEX_TOKEN}", insecure: true }
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
     - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
+    - { name: tofa, kind: tofa, url: "http://10.0.1.129:33333", api_key: "${RACKWARD_TOFA_API_KEY}" }
 ```
 
 **What is read** (GET only), besides each app's status and version:
@@ -2080,6 +2098,7 @@ media:
 | FileFlows | its queue and failed files, where its API answers without a login; else how many files wait, are processed, are done and failed, from its own page; with a token also the space saved (`/webhook/fenrus`) |
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
 | Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
+| Tofa | `/api/v1/system/info`, `/api/v1/libraries` (names, folders, sizes), `/api/v1/system/activity/now-playing` (only how many play; who watches what is dropped), `/api/v1/updates/status`, `/api/v1/libraries/<id>/scan/status` and `…/scan/runs` (the library scan), `/api/v1/media/files`, and, when it takes requests, `/api/v1/requests` (titles and how far they are; who asked and why one was declined are dropped). Radarr and Sonarr are then asked whether they have a requested title (`/api/v3/movie?tmdbId=…`, `/api/v3/series?tvdbId=…`) |
 
 **3. Check it:** the **Media** page draws the route with each app on it, and lists every followed request under what
 it's waiting for, with a link to the page where you deal with it (the links use the app's Home card address);
@@ -2088,7 +2107,8 @@ it's waiting for, with a link to the page where you deal with it (the links use 
 **How things are linked.** Never by names: Seerr → Sonarr/Radarr by the API key Seerr stores (so
 port forwards don't matter), Seerr → Plex, Emby or Jellyfin by the server's own ID, Sonarr/Radarr → their download client
 and Prowlarr by address, Prowlarr → its apps and FlareSolverr/Byparr by address, and Sonarr/Radarr →
-FileFlows and the media server when the same file (path relative to each app's library) shows up in both.
+FileFlows and the media server when the same file (path relative to each app's library) shows up in both. Tofa doesn't say which
+Radarr and Sonarr it uses: they are asked for each requested title by its TMDB or TVDB ID.
 
 **Stages of a request:** waiting for approval → sending to Sonarr/Radarr → (not released yet) →
 searching → downloading → importing → processing (FileFlows) → adding to the media server → ready to watch. With no
@@ -2097,12 +2117,13 @@ is **stuck** after `media.stuck_after` at a stage (searching 24 h, downloading 6
 processing 2 h, adding 1 h, sending 30 min), or at once on an explicit failure (FileFlows failed, an
 import blocked). When Sonarr or Radarr says why a finished download isn't imported, or nobody is sending a download,
 the page shows it as *held up* right away; it counts as stuck after the same time. If an app it waits on is **down**, it's *blocked*: held at its stage, and stuck
-after `stuck_after.blocked` (15 min). Alert on `media_stage_down` and `media_request_stuck` (§12):
+after `stuck_after.blocked` (15 min). A request made in Tofa that neither
+Radarr nor Sonarr has *waits to be added*: Tofa keeps it in its list for someone to add by hand, so it never counts as stuck. Alert on `media_stage_down` and `media_request_stuck` (§12):
 a stopped stage gives one message, with every request stuck behind it folded in.
 
 ### Library & storage
 
-Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr, Chaptarr, Audiobookshelf and your media server (Plex, Emby or Jellyfin) hold, shows qBittorrent's
+Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr, Chaptarr, Audiobookshelf and your media server (Plex, Emby, Jellyfin or Tofa) hold, shows qBittorrent's
 torrents and SABnzbd's queue by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
 in the apps.
 
@@ -2114,6 +2135,7 @@ in the apps.
 | Sonarr | `/api/v3/series` (every series) | every 15 min |
 | Plex | `/library/sections/{library}/all` (movies; shows and episodes), 500 at a time | every 15 min |
 | Emby, Jellyfin | `/Items` per library (movies; shows and episodes), 250 at a time | every 15 min |
+| Tofa | `/api/v1/media/files` per library, 1000 at a time | every 15 min |
 | qBittorrent | `/api/v2/torrents/info` (state, progress, size, save path; not names) | every round |
 | SABnzbd | `/api?mode=queue` and `mode=history` (state, progress, size; not names) | every round |
 
@@ -2147,7 +2169,8 @@ Sizes are read with health (every 15 minutes). Radarr's and Sonarr's figures lea
 they don't manage, so a dataset is often larger than the library in it.
 
 **Reading the comparison.** While the server scans its libraries, what it hasn't reached yet is listed as missing; the
-page says when a scan is running. With Emby or Jellyfin, read their name for Plex. Titles are matched by their TMDB / TVDB / IMDb IDs, else by the same file or
+page says when a scan is running. With Emby, Jellyfin or Tofa, read their name for Plex. Tofa may not tell a read-only key that a scan is running, and gives sizes per library only: with a library that
+mixes movies and shows, no size is shown. Titles are matched by their TMDB / TVDB / IMDb IDs, else by the same file or
 series folder, never by title.
 
 | List | Usually means |

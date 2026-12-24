@@ -103,6 +103,7 @@ var Apps = []App{
 	{Slug: "plex", Name: "Plex", Category: CatMedia, Path: "/web", Headers: []string{"X-Plex-Protocol"}, Titles: []string{"Plex"}},
 	{Slug: "jellyfin", Name: "Jellyfin", Category: CatMedia, Titles: []string{"Jellyfin"}},
 	{Slug: "emby", Name: "Emby", Category: CatMedia, Titles: []string{"Emby"}},
+	{Slug: "tofa", Name: "Tofa", Category: CatMedia, Titles: []string{"Tofa"}},
 	{Slug: "jellyseerr", Name: "Jellyseerr", Category: CatMedia, Titles: []string{"Jellyseerr"}},
 	{Slug: "overseerr", Name: "Overseerr", Category: CatMedia, Titles: []string{"Overseerr"}},
 	{Slug: "seerr", Name: "Seerr", Category: CatMedia, Titles: []string{"Seerr"}},
@@ -367,7 +368,7 @@ var AppMedia = map[string]string{
 	"sabnzbd": "sabnzbd", "bazarr": "bazarr", "lidarr": "lidarr", "navidrome": "navidrome",
 	"chaptarr": "chaptarr", "audiobookshelf": "audiobookshelf",
 	"flaresolverr": "flaresolverr", "byparr": "flaresolverr", "fileflows": "fileflows", "plex": "plex",
-	"emby": "emby", "jellyfin": "jellyfin",
+	"emby": "emby", "jellyfin": "jellyfin", "tofa": "tofa",
 }
 
 var (

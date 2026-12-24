@@ -59,6 +59,9 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `GET /api/services/{id}` (+ the newest 60 raw results), `DELETE /api/services/{id}` (discovered only; 409 for config
   services; decision 0011 amendment), `PUT /api/services/{id}` (`enabled`, or check edits
   → the check becomes manual; `reset` hands it back; manual-config services: only `enabled`, else 409).
+  Ports by hand (`serviceports.go`, decision 0125): `POST /api/services` `{device_id, port}` (201; 409 with the reason it's refused) and
+  `DELETE /api/services/ports/{device}/{port}`; discovery makes the service. `unchecked` in the list and on a container's page: running
+  containers without a service, and why (`unchecked.go`); `added_ports`: ports added by hand where nothing was found.
   `GET /api/devices/{id}` lists the services of the device and of its guests. SSE adds a `checks` message
   after every check round. `Deps.ChecksOff` (`services.checks: false`, M30) adds `checks_off: true` to both.
 - Alerts (M6, `alerts.go`, decision 0013): `GET /api/alerts?limit=&before=&open=1` (incidents with their alerts
@@ -66,7 +69,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `POST /api/alerts/test {"target"}` (one at a time; 502 with the redacted error if the send fails). SSE adds
   an `alerts` message whenever alert state changes.
 - Media (M6b, `media.go`): `GET /api/media` (stages with role, health, issues, stats, device/service, requests
-  waiting there; edges; requests with stage, stuck/blocked, progress, stage history). SSE `media` after every round.
+  waiting there, `takes_requests`; edges; requests with stage, stuck/blocked, `waits`, progress, stage history). SSE `media` after every round.
 - Media libraries (decision 0046, `media_library.go`): `GET /api/media/library` (each app's totals, Plex
   libraries, torrents by state, comparisons capped at 300 per list, NAS areas, each category's storage: found
   automatically or chosen, with totals, doubts and misses, settings), `PUT /api/media/library/settings` (the whole `store.MediaSettings`; a new interval or

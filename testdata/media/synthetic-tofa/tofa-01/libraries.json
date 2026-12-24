@@ -1,0 +1,66 @@
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000011",
+    "name": "Movies",
+    "media_type": "movie",
+    "library_kind": "movie",
+    "path": "/data/movies",
+    "paths": [
+      "/data/movies"
+    ],
+    "stats": {
+      "total_size_bytes": 12884901888
+    },
+    "watcher": {
+      "state": "active"
+    }
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "name": "Shows",
+    "media_type": "tv",
+    "library_kind": "tv",
+    "path": "/data/tv",
+    "paths": [
+      "/data/tv"
+    ],
+    "stats": {
+      "total_size_bytes": 6442450944
+    },
+    "watcher": {
+      "state": "unavailable"
+    }
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000013",
+    "name": "Family",
+    "media_type": "movie",
+    "library_kind": "mixed",
+    "path": "/data/family",
+    "paths": [
+      "/data/family"
+    ],
+    "stats": {
+      "total_size_bytes": 5368709120
+    },
+    "watcher": {
+      "state": "active"
+    }
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000014",
+    "name": "Clips",
+    "media_type": "other",
+    "library_kind": "other",
+    "path": "/data/clips",
+    "paths": [
+      "/data/clips"
+    ],
+    "stats": {
+      "total_size_bytes": 1073741824
+    },
+    "watcher": {
+      "state": "active"
+    }
+  }
+]

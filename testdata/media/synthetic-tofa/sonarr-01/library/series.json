@@ -1,0 +1,44 @@
+[
+  {
+    "title": "Northern Line",
+    "year": 2020,
+    "tvdbId": 8001,
+    "tmdbId": 7001,
+    "monitored": true,
+    "path": "/data/tv/Northern Line",
+    "rootFolderPath": "/data/tv",
+    "statistics": {
+      "episodeFileCount": 3,
+      "episodeCount": 3,
+      "sizeOnDisk": 3221225472
+    }
+  },
+  {
+    "title": "Glass Orchard",
+    "year": 2020,
+    "tvdbId": 8002,
+    "tmdbId": 7002,
+    "monitored": true,
+    "path": "/data/tv/Glass Orchard",
+    "rootFolderPath": "/data/tv",
+    "statistics": {
+      "episodeFileCount": 2,
+      "episodeCount": 2,
+      "sizeOnDisk": 2147483648
+    }
+  },
+  {
+    "title": "One Night Only",
+    "year": 2020,
+    "tvdbId": 8003,
+    "tmdbId": 7003,
+    "monitored": true,
+    "path": "/data/tv/One Night Only",
+    "rootFolderPath": "/data/tv",
+    "statistics": {
+      "episodeFileCount": 1,
+      "episodeCount": 1,
+      "sizeOnDisk": 1073741824
+    }
+  }
+]

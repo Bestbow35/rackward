@@ -6,7 +6,7 @@ import { Icon } from "./Icons";
 import { at, cardName, isStuck, laneOf, traceSteps, why, type NodeId } from "./mediaFlow";
 import { cut, groupRequests, pick, shown, type Group, type Show } from "./mediaList";
 import type { Lane } from "./mediaLayout";
-import { ago, day, nameIn, sentence } from "./mediaNames";
+import { ago, appName, day, nameIn, sentence, takesRequests } from "./mediaNames";
 
 export type AppLinks = Record<string, (path?: string) => string>;
 
@@ -51,6 +51,7 @@ export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow,
   const [query, setQuery] = useState("");
   const found = pick(reqs, show, node, query, on);
   const groups = groupRequests(found, apps);
+  const askers = apps.filter(takesRequests).map((a) => appName(a.name, a.kind)).join(" and ");
   const arrs = [on.has("sonarr") && "Sonarr", on.has("radarr") && "Radarr", on.has("lidarr") && "Lidarr", on.has("chaptarr") && "Chaptarr"].filter(Boolean).join(", ").replace(/, ([^,]+)$/, " and $1");
   return (
     <section className="card mr" id="media-requests" aria-label="Requests">
@@ -81,7 +82,7 @@ export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow,
       ))}
       {reqs.length > 0 && (
         <p className="muted small mr-foot">
-          {[on.has("seerr") && "the latest requests in Seerr", arrs && `the downloads ${arrs} found`].filter(Boolean).map((s, i) => (i ? s : sentence(String(s)))).join(", and ")}.
+          {[askers && `the latest requests in ${askers}`, arrs && `the downloads ${arrs} found`].filter(Boolean).map((s, i) => (i ? s : sentence(String(s)))).join(", and ")}.
         </p>
       )}
     </section>
@@ -155,7 +156,9 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
 }) {
   const lane = laneOf(r);
   const now = Date.now();
-  const note = QUIET.includes(r.stage) || r.blocked ? "" : why(r);
+  // Tofa says why it couldn't pass a request on, and why one has to be added by hand (decision 0127).
+  const said = r.stage === "sending" && (r.waits || r.held || r.stuck) && apps.some((a) => a.name === r.app && a.kind !== "seerr");
+  const note = (QUIET.includes(r.stage) && !said) || r.blocked ? "" : why(r);
   const pct = r.stage === "downloading" && r.progress !== undefined ? Math.round(r.progress * 100) : undefined;
   const from = r.requested_at ? `${r.monitored ? `found by ${nameIn(apps, r.app)}` : "requested"} ${day(r.requested_at, now)}` : "";
   return (
@@ -200,7 +203,7 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
 function Detail({ r, apps, links, onDiagram }: { r: MediaRequestDTO; apps: MediaAppDTO[]; links: AppLinks; onDiagram: () => void }) {
   const steps = traceSteps(r, apps);
   const here = apps.find((a) => a.name === r.stage_app && a.name !== r.manager && a.kind !== "seerr");
-  const seerr = r.monitored ? undefined : apps.find((a) => a.name === r.app);
+  const asker = r.monitored ? undefined : apps.find((a) => a.name === r.app && a !== here);
   return (
     <div className="mr-detail">
       <ol className="mf-steps">
@@ -218,7 +221,9 @@ function Detail({ r, apps, links, onDiagram }: { r: MediaRequestDTO; apps: Media
         <div className="mr-links">
           {r.manager && links[r.manager] && <Ext to={links[r.manager]!(r.manager_path)}>Open in {nameIn(apps, r.manager)}</Ext>}
           {here && links[here.name] && <Ext to={links[here.name]!()}>{nameIn(apps, here.name)}</Ext>}
-          {seerr && links[seerr.name] && (at(r) === "seerr" || !r.manager_path) && <Ext to={links[seerr.name]!("/requests")}>{nameIn(apps, seerr.name)} requests</Ext>}
+          {asker && links[asker.name] && (at(r) === "seerr" || !r.manager_path) && (
+            <Ext to={links[asker.name]!(asker.kind === "seerr" ? "/requests" : "")}>{nameIn(apps, asker.name)} requests</Ext>
+          )}
           <button type="button" className="small" onClick={onDiagram}>
             See its route
           </button>

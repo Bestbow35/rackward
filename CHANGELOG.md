@@ -12,6 +12,14 @@ source carries; set it to the new number with the release's section.
   card's corner to make it any size. What it grows over moves aside, *Undo* takes it back, and every browser shows the same.
 - **TrueNAS pools show the sizes TrueNAS shows**: what you can really use, with used and free space, instead of the raw size with parity.
   Space reserved for volumes now counts as used, so a pool that is nearly given away can start to warn.
+- **Services says which containers it doesn't check, and why.** A closed list under the table: no published port, UDP only, another container's
+  network, nothing answered. A container's own page says it too.
+- **Check a port yourself.** If Rackward can't find an app's port, press *Check a port…* on Services or on the device's page. No config file, no restart.
+- **Containers on the host's network are found** (`network_mode: host`), at the ports their image declares.
+- **Tofa on the Media page.** Rackward finds it on your network; a read-only API key is enough. It shows its libraries, how many are watching and the last scan,
+  compares it with Radarr and Sonarr, and there is a Home card. Built from Tofa's documentation: tell us if something looks wrong on your server.
+- **Requests made in Tofa are followed** like Seerr's: from approval through Radarr or Sonarr until you can watch them. One that Radarr or Sonarr doesn't have
+  says that someone has to add it. Rackward reads the titles, not who asked.
 - IP addresses on the map are no longer cut off.
 - **Deleting an app or guest no longer looks like an outage.** When you delete a TrueNAS app, or a VM or container on Proxmox, Rackward first makes sure
   that it's really gone and then sends nothing. A deleted TrueNAS app now leaves the inventory by itself. One that crashed or stopped still alerts.

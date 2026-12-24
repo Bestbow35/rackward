@@ -254,6 +254,9 @@ export interface DeviceDetail extends DeviceDTO {
   events: EventDTO[];
   services: ServiceDTO[];
   checks_off?: boolean; // services.checks: false in the config (M30)
+  unchecked?: UncheckedDTO; // a running container without a service: why
+  added_ports?: AddedPortDTO[]; // added by hand, no service there (yet)
+  can_add_port?: boolean; // discovery runs, so a port added by hand is looked at
   health: HealthDTO[];
   health_badge?: HealthBadge;
   bmc?: BMCRef;
@@ -561,12 +564,32 @@ export interface ServiceDTO {
   bars?: UptimeBar[];
 }
 
+/** A port added by hand where no service was found (yet). */
+export interface AddedPortDTO {
+  port: number;
+  looking: boolean; // added just now
+}
+
+/** A running container without a service, and why (decision 0125). */
+export interface UncheckedDTO {
+  device_id: string;
+  name: string;
+  host_id?: string;
+  host_name?: string;
+  reason: "looking" | "no_answer" | "host_network" | "no_address" | "shares" | "loopback" | "udp" | "unknown" | "no_ports";
+  with?: string; // shares: the container whose network it uses
+  ports?: number[]; // no_answer: the ports that were tried by name
+  added?: AddedPortDTO[]; // those of it that were added by hand
+}
+
 export interface ServiceList {
   window: UptimeWindow;
   now: string;
   summary: { up: number; down: number; unknown: number; paused: number };
   services: ServiceDTO[];
   checks_off?: boolean; // services.checks: false in the config (M30)
+  unchecked?: UncheckedDTO[]; // running containers without a service
+  can_add_port?: boolean; // discovery runs, so a port added by hand is looked at
 }
 
 export interface CheckResultDTO {
@@ -669,6 +692,8 @@ export interface MediaAppDTO {
   music?: boolean;
   /** Radarr, Sonarr, Lidarr or Chaptarr without a library folder yet. */
   no_root?: boolean;
+  /** People ask for titles in it: Seerr, or a media server that takes requests itself (decision 0127). */
+  takes_requests?: boolean;
 }
 export interface MediaEdgeDTO {
   from: string;
@@ -705,6 +730,8 @@ export interface MediaRequestDTO {
   manager_path?: string;
   /** The app says something holds it up (detail), though not for long enough to be stuck. */
   held?: boolean;
+  /** Someone has to add it by hand (detail says why): it is in no Radarr or Sonarr on this page (decision 0127). */
+  waits?: boolean;
   /** No request behind it: Radarr / Sonarr found it itself, and `app` is that app. */
   monitored?: boolean;
   requested_at?: string;
@@ -3449,6 +3476,9 @@ export const api = {
   services: (window: UptimeWindow) => call<ServiceList>("GET", `/api/services?window=${window}`),
   service: (id: number, window: UptimeWindow) => call<ServiceDetail>("GET", `/api/services/${id}?window=${window}`),
   editService: (id: number, edit: ServiceEdit) => call<ServiceDetail>("PUT", `/api/services/${id}`, edit),
+  addServicePort: (device_id: string, port: number) => call<{ port: number }>("POST", "/api/services", { device_id, port }),
+  removeServicePort: (device: string, port: number) =>
+    call<{ removed: number }>("DELETE", `/api/services/ports/${encodeURIComponent(device)}/${port}`),
   removeService: (id: number) => call<{ removed: number }>("DELETE", `/api/services/${id}`),
   alerts: (limit = 50, before = 0) =>
     call<AlertList>("GET", `/api/alerts?limit=${limit}${before ? `&before=${before}` : ""}`).then((l) => ({

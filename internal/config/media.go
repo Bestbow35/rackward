@@ -39,7 +39,7 @@ type MediaApp struct {
 	Name     string `yaml:"name"`
 	Kind     string `yaml:"kind"`
 	URL      string `yaml:"url"`
-	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, SABnzbd, Bazarr, Lidarr, Chaptarr, Audiobookshelf, Emby, Jellyfin), Plex token, or Navidrome's "user:password" or API key
+	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, SABnzbd, Bazarr, Lidarr, Chaptarr, Audiobookshelf, Emby, Jellyfin, Tofa), Plex token, or Navidrome's "user:password" or API key
 	Insecure bool   `yaml:"insecure"`
 	Enabled  *bool  `yaml:"enabled"` // default true
 }
@@ -65,14 +65,15 @@ const (
 	MediaPlex           = "plex"
 	MediaEmby           = "emby"
 	MediaJellyfin       = "jellyfin"
+	MediaTofa           = "tofa"
 )
 
 // MediaKinds lists every media app kind.
 var MediaKinds = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaQBittorrent, MediaSABnzbd, MediaBazarr,
-	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf}
+	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa, MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf}
 
 // mediaNeedsKey: kinds whose API needs a key.
-var mediaNeedsKey = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaSABnzbd, MediaBazarr, MediaPlex, MediaEmby, MediaJellyfin,
+var mediaNeedsKey = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaSABnzbd, MediaBazarr, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa,
 	MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf}
 
 func (c *Config) mediaDefaults() {

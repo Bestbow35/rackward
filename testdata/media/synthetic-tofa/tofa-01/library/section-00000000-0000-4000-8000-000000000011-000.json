@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000101",
+      "media_id": "00000000-0000-4000-8000-000000000021",
+      "media_type": "movie",
+      "title": "Paper Lanterns",
+      "available": true,
+      "tmdb_id": 9001
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000102",
+      "media_id": "00000000-0000-4000-8000-000000000021",
+      "media_type": "movie",
+      "title": "Paper Lanterns",
+      "available": true,
+      "tmdb_id": 9001
+    }
+  ],
+  "next_after": "00000000-0000-4000-8000-000000000102"
+}

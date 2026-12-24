@@ -1,0 +1,42 @@
+{
+  "GET /api/v1/system/activity/now-playing": {
+    "sessions": [
+      {
+        "session_id": "00000000-0000-4000-8000-000000000001",
+        "username": "viewer",
+        "media_title": "The Long Night",
+        "is_paused": false
+      },
+      {
+        "session_id": "00000000-0000-4000-8000-000000000002",
+        "username": "guest",
+        "media_title": "Blue Hour",
+        "is_paused": true
+      }
+    ]
+  },
+  "GET /api/v1/system/info": {
+    "version": "0.14.0",
+    "library_count": 4,
+    "user_count": 3,
+    "connection_type": "direct",
+    "relay_active": false,
+    "port": 33333
+  },
+  "GET /api/v1/requests": {
+    "requests": [
+      {
+        "id": "00000000-0000-4000-8000-000000000201",
+        "title": "Salt Road",
+        "media_type": "movie",
+        "status": "pending_approval"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000202",
+        "title": "Low Water",
+        "media_type": "tv",
+        "status": "downloading"
+      }
+    ]
+  }
+}

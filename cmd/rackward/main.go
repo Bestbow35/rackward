@@ -549,8 +549,9 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		Broker:  broker,
 		Trigger: sched.Trigger,
 		// services.checks: false (M30): the pages say why nothing is checked.
-		ChecksOff: !cfg.Services.ChecksOn(),
-		Scan:      sched.Scan,
+		ChecksOff:   !cfg.Services.ChecksOn(),
+		DiscoverOff: !cfg.Services.DiscoverOn(),
+		Scan:        sched.Scan,
 
 		Collectors: collectorList,
 

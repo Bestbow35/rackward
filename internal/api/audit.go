@@ -111,6 +111,9 @@ var auditActions = map[string]auditAction{
 	"POST /api/shares":                       {model.LogConfig, "Made a public share link"},
 	"POST /api/shares/{id}/refresh":          {model.LogConfig, "Refreshed public share link {id}"},
 	"DELETE /api/shares/{id}":                {model.LogConfig, "Revoked public share link {id}"},
+	"POST /api/services":                     {model.LogConfig, "Added a port to check"},
+
+	"DELETE /api/services/ports/{device}/{port}": {model.LogConfig, "Removed port {port}, which was added by hand"},
 }
 
 var pathParams = []string{"id", "name", "link", "device", "key", "subject", "port"}

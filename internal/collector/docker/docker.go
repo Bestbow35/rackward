@@ -33,14 +33,15 @@ const (
 
 // Raw files. A Portainer environment's files live under env/<id>/.
 const (
-	FileInfo         = "info.json"       // GET /info
-	FileContainers   = "containers.json" // GET /containers/json?all=1
-	FileImages       = "images.json"     // GET /images/json
-	FileNetworks     = "networks.json"   // GET /networks
-	FileStatus       = "status.json"     // Portainer: GET /api/system/status
-	FileEnvironments = "endpoints.json"  // Portainer: GET /api/endpoints
-	FileHost         = "_host.txt"       // the host's addresses (one per line), or its name
-	FileMissing      = "_missing.txt"    // parts that weren't read: "<part>: <why>"
+	FileInfo         = "info.json"        // GET /info
+	FileContainers   = "containers.json"  // GET /containers/json?all=1
+	FileImages       = "images.json"      // GET /images/json
+	FileNetworks     = "networks.json"    // GET /networks
+	FileImagePorts   = "image-ports.json" // from GET /images/<id>/json, for containers on the host's network
+	FileStatus       = "status.json"      // Portainer: GET /api/system/status
+	FileEnvironments = "endpoints.json"   // Portainer: GET /api/endpoints
+	FileHost         = "_host.txt"        // the host's addresses (one per line), or its name
+	FileMissing      = "_missing.txt"     // parts that weren't read: "<part>: <why>"
 )
 
 func init() {
@@ -96,6 +97,7 @@ type Engine struct {
 	local bool   // a unix socket: the host is the machine Rackward runs on
 	host  string // the URL's host (an address or a name)
 	hc    *http.Client
+	ports imagePorts
 }
 
 // NewEngine builds the collector from its config entry: tcp://host:port and
@@ -162,6 +164,13 @@ func (e *Engine) Fetch(ctx context.Context) (collector.Raw, error) {
 	missing, err := fetchParts(ctx, e.hc, e.base, "", engineParts, raw)
 	if err != nil {
 		return nil, fmt.Errorf("docker: %w", err)
+	}
+	x, err := e.ports.fetch(ctx, e.hc, e.base, "", "IMAGES=1", raw)
+	if err != nil {
+		return nil, fmt.Errorf("docker: %w", err)
+	}
+	if x != "" {
+		missing = append(missing, x)
 	}
 	hosts := []string{e.host}
 	if e.local {

@@ -4258,6 +4258,57 @@ tr.fpe-over {
   background: var(--down);
   opacity: 1;
 }
+/* Running containers that aren't checked (decision 0125). */
+.svc-unchecked {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.svc-unchecked summary {
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.svc-unchecked p {
+  margin: 14px 0 6px;
+}
+.svc-unchecked ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.svc-unchecked li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.svc-ports {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 10px 0 0;
+}
+.svc-added,
+.svc-port {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.svc-port input {
+  width: 96px;
+}
+.svc-unchecked button.linklike,
+.svc-ports button.linklike {
+  font-size: 12.5px;
+}
 .svc-panel-cols {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

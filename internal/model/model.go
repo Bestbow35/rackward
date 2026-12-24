@@ -45,6 +45,15 @@ const (
 	StatusUnknown Status = "unknown"
 )
 
+// Why a container has no port to check (Device.PortNote).
+const (
+	PortNoteHostNetwork = "host_network" // on its host's network; its image names no port that is surely its own
+	PortNoteShares      = "shares:"      // + the container whose network it uses ("" = not known)
+	PortNoteLoopback    = "loopback"     // published on 127.0.0.1 only
+	PortNoteUDP         = "udp"          // UDP only
+	PortNoteNone        = "no_ports"     // publishes nothing
+)
+
 // Device is a physical or virtual thing with an identity.
 type Device struct {
 	ID  string `json:"id,omitempty"` // set by correlate
@@ -85,6 +94,10 @@ type Device struct {
 	// credential (M36, decision 0072): suggestions for its Home card. Empty
 	// for everything else.
 	HomeLabels map[string]string `json:"home_labels,omitempty"`
+	// PortNote says why a running container's source names no port of it that
+	// could be checked (PortNote…, decision 0125). Empty when it names one,
+	// and for everything else.
+	PortNote string `json:"port_note,omitempty"`
 
 	// Observed is true when the record comes from another device's view of it
 	// (a controller's client list), not from the device's own API. Observed

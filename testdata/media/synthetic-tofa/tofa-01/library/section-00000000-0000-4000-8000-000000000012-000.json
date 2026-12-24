@@ -1,0 +1,78 @@
+{
+  "items": [
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000105",
+      "media_id": "00000000-0000-4000-8000-000000000031",
+      "media_type": "tv",
+      "title": "Northern Line",
+      "available": true,
+      "season_number": 1,
+      "episode_number": 1,
+      "tmdb_id": 7001,
+      "tvdb_id": "80011"
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000106",
+      "media_id": "00000000-0000-4000-8000-000000000031",
+      "media_type": "tv",
+      "title": "Northern Line",
+      "available": true,
+      "season_number": 1,
+      "episode_number": 2,
+      "tmdb_id": 7001,
+      "tvdb_id": "80012"
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000107",
+      "media_id": "00000000-0000-4000-8000-000000000031",
+      "media_type": "tv",
+      "title": "Northern Line",
+      "available": true,
+      "season_number": 1,
+      "episode_number": 2,
+      "tmdb_id": 7001,
+      "tvdb_id": "80012"
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000108",
+      "media_id": "00000000-0000-4000-8000-000000000031",
+      "media_type": "tv",
+      "title": "Northern Line",
+      "available": false,
+      "season_number": 1,
+      "episode_number": 3,
+      "tmdb_id": 7001,
+      "tvdb_id": "80013"
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000109",
+      "media_id": "00000000-0000-4000-8000-000000000032",
+      "media_type": "tv",
+      "title": "Glass Orchard",
+      "available": true,
+      "season_number": 1,
+      "episode_number": 1,
+      "tvdb_id": "8002"
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000110",
+      "media_id": "00000000-0000-4000-8000-000000000032",
+      "media_type": "tv",
+      "title": "Glass Orchard",
+      "available": true,
+      "season_number": 1,
+      "episode_number": 2,
+      "tvdb_id": "8002"
+    },
+    {
+      "media_file_id": "00000000-0000-4000-8000-000000000111",
+      "media_id": "00000000-0000-4000-8000-000000000033",
+      "media_type": "tv",
+      "title": "One Night Only",
+      "available": true,
+      "season_number": 1,
+      "episode_number": 1,
+      "tvdb_id": "8003"
+    }
+  ]
+}

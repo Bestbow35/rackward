@@ -1,0 +1,20 @@
+[
+  {
+    "key": "playing",
+    "label": "Playing",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "libraries",
+    "label": "Libraries",
+    "format": "number",
+    "value": 4
+  },
+  {
+    "key": "pending",
+    "label": "Waiting for approval",
+    "format": "number",
+    "value": 1
+  }
+]
