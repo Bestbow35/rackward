@@ -1,0 +1,24 @@
+brand: Dell
+model: OptiPlex 7050 Micro
+category: computers
+kind: computer
+rank: 74
+u: 0
+mm: [182, 178, 36]
+mount: desk
+slots:
+  - {id: opt1, name: Optional port, type: opt}
+front:
+  checked: true
+  groups: [{type: audio, count: 2, labels: [Audio, Line]}, {type: usb-c, speed: 5G}, {type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups:
+    - {slot: opt1, gap: 9}
+    - {type: dc, break: true}
+    - {type: hdmi}
+    - {type: dp}
+    - {type: usb-a, speed: 5G, count: 4}
+    - {type: rj45, speed: 1G}
+source: https://dl.dell.com/manuals/all-products/esuprt_desktop/esuprt_optiplex_desktop/optiplex-7050-desktop_Setup%20Guide2_de-de.pdf
+seen: manual

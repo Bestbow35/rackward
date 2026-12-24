@@ -9,11 +9,11 @@ mount: board
 slots:
   - {id: pcie1, name: PCIe slot, type: pcie}
 front:
-  checked: false
+  checked: true
   groups:
-    - {type: usb-c, role: power}
     - {type: mini-dp}
-    - {type: usb-a, speed: 5G}
     - {type: rj45, speed: 1G}
-source: https://www.zimaspace.com/products/blade-personal-nas
-seen: page
+    - {type: usb-a, speed: 5G}
+    - {type: usb-c, role: power, label: USB-C}
+source: https://www.mbreviews.com/?p=19633
+seen: photo

@@ -13,11 +13,11 @@ slots:
   - {id: node3, name: Node 3, type: node}
   - {id: node4, name: Node 4, type: node}
 rear:
-  checked: false
+  checked: true
   groups:
-    - {type: usb-micro}
-    - {type: hdmi}
     - {type: usb-a, speed: 5G, count: 2, rows: 2}
     - {type: rj45, speed: 1G, count: 2}
-source: https://docs.turingpi.com/docs/turing-pi2-specs-and-io-ports
-seen: page
+    - {type: hdmi}
+    - {type: usb-micro}
+source: https://www.cnx-software.com/2022/05/17/turing-pi-2-mini-itx-cluster-board-supports-rk3588-turing-rk1-raspberry-pi-cm4-and-nvidia-jetson/
+seen: photo

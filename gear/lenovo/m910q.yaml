@@ -10,16 +10,18 @@ slots:
   - {id: opt1, name: Optional port 1, type: opt}
   - {id: opt2, name: Optional port 2, type: opt}
 front:
-  checked: false
+  checked: true
   groups: [{type: audio, count: 2, labels: [Mic, Audio]}, {type: usb-a, speed: 5G, count: 2}]
 rear:
-  checked: false
+  checked: true
   groups:
-    - {slot: opt1}
+    - {slot: opt1, gap: 9}
     - {slot: opt2}
     - {type: dc, break: true}
-    - {type: dp, count: 2}
-    - {type: usb-a, speed: 5G, count: 4}
+    - {type: dp}
+    - {type: usb-a, speed: 5G}
+    - {type: dp}
+    - {type: usb-a, speed: 5G, count: 3}
     - {type: rj45, speed: 1G}
-source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M910_Tiny/ThinkCentre_M910_Tiny_Spec.PDF
-seen: datasheet
+source: https://download.lenovo.com/pccbbs/thinkcentre_pdf/m910q_ug_hmm_en.pdf
+seen: manual

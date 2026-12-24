@@ -9,10 +9,10 @@ mm: [127, 127, 50]
 mount: desk
 watts: 155
 front:
-  checked: false
-  groups: [{type: usb-c, speed: 10G, count: 2}, {type: audio}]
+  checked: true
+  groups: [{type: usb-c, speed: 10G}, {type: usb-c, speed: 10G}, {type: audio}]
 rear:
-  checked: false
+  checked: true
   groups:
     - {type: c8}
     - {type: rj45, speed: 1G}
@@ -20,5 +20,5 @@ rear:
     - {type: usb-c, speed: 40G}
     - {type: usb-c, speed: 40G}
     - {type: usb-c, speed: 40G}
-source: https://support.apple.com/en-us/121555
+source: https://support.apple.com/guide/mac-mini/apd4e7055d3cmm/mac
 seen: page

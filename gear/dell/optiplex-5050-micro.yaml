@@ -9,10 +9,10 @@ mount: desk
 slots:
   - {id: opt1, name: Optional port, type: opt}
 front:
-  checked: false
+  checked: true
   groups: [{type: audio, count: 2, labels: [Audio, Line]}, {type: usb-a, speed: 5G, count: 2}]
 rear:
-  checked: false
+  checked: true
   groups:
     - {slot: opt1, gap: 9}
     - {type: dc, break: true}
@@ -20,5 +20,5 @@ rear:
     - {type: dp}
     - {type: usb-a, speed: 5G, count: 4}
     - {type: rj45, speed: 1G}
-source: https://dl.dell.com/topicspdf/optiplex-5050-desktop_owners-manual2_en-us.pdf
+source: https://dl.dell.com/manuals/all-products/esuprt_desktop/esuprt_optiplex_desktop/optiplex-5050-desktop_Setup%20Guide7_nl-nl.pdf
 seen: manual

@@ -9,10 +9,10 @@ u: 0
 mm: [85, 56, 17]
 mount: board
 front:
-  checked: false
+  checked: true
   groups: [{type: rj45, speed: 100M}, {type: usb-a, speed: 480M, count: 4, rows: 2}]
 side:
-  checked: false
+  checked: true
   groups: [{type: usb-micro, role: power}, {type: hdmi}, {type: audio}]
-source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/Raspberry%20Pi/RPI3-MODB.yaml
-seen: page
+source: https://pip-assets.raspberrypi.com/categories/520-raspberry-pi-3-model-b/documents/RP-008335-DS-1-raspberry-pi-3-b-mechanical-drawing.pdf
+seen: datasheet

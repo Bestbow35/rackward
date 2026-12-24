@@ -11,12 +11,12 @@ va: 1440
 slots:
   - {id: card, name: SmartSlot, type: smartslot}
 rear:
-  checked: false
+  checked: true
   groups:
-    - {slot: card}
     - {type: usb-b}
     - {type: console-rj45}
-    - {type: cord}
+    - {slot: card, break: true}
     - {type: nema-5-15r, count: 8, rows: 4, break: true}
-source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/APC/SMT1500.yaml
-seen: page
+    - {type: cord}
+source: https://www.coloradosos.gov/pubs/elections/VotingSystems/DVS-DemocracySuite517/documentation/APCSMT1500OpsManual.pdf
+seen: manual

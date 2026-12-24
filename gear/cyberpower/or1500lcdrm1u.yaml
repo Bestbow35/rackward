@@ -11,13 +11,14 @@ va: 1500
 slots:
   - {id: card, name: Management card slot, type: rmcard}
 rear:
-  checked: false
+  checked: true
   groups:
-    - {type: cord}
+    - {type: nema-5-15r, count: 4}
+    - {type: nema-5-15r, count: 2}
     - {slot: card}
     - {type: rj45, role: pass, count: 2, labels: [In, Out]}
-    - {type: db9, label: Relay}
     - {type: usb-b}
-    - {type: nema-5-15r, count: 6}
-source: https://content.etilize.com/Manufacturer-Brochure/1012135961.pdf
-seen: datasheet
+    - {type: db9, label: Relay}
+    - {type: cord}
+source: https://inquirecontent2.ingrammicro.com/User-Manual/1110640605.pdf
+seen: manual

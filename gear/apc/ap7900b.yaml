@@ -8,11 +8,11 @@ u: 1
 mm: [444.5, 108, 44.5]
 mount: rack19
 front:
-  checked: false
+  checked: true
   groups:
     - {type: cord}
     - {type: nema-5-15r, count: 8}
-    - {type: console-rj12}
     - {type: rj45, speed: 100M, role: mgmt}
+    - {type: console-rj12, below: true}
 source: https://www.farnell.com/datasheets/2704297.pdf
 seen: datasheet

@@ -7,7 +7,7 @@ u: 0
 mm: [120, 120, 47]
 mount: board
 front:
-  checked: false
+  checked: true
   groups:
     - {type: dc}
     - {type: rj45, speed: 2.5G}
@@ -18,5 +18,5 @@ front:
     - {type: hdmi, below: true}
     - {type: dp}
     - {type: audio, count: 2, rows: 2}
-source: https://www.cnx-software.com/2024/04/16/odroid-h4-a-compact-alder-lake-n-series-sbc-with-up-to-dual-2-5gbe-and-four-sata-iii-ports/
-seen: page
+source: https://www.hardkernel.com/shop/odroid-h4-plus/
+seen: photo

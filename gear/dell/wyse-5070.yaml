@@ -7,19 +7,19 @@ u: 0
 mm: [35.6, 184, 184]
 mount: desk
 front:
-  checked: false
+  checked: true
   groups:
-    - {type: audio}
+    - {type: audio, count: 2, labels: [Line, Audio]}
     - {type: usb-c, speed: 5G}
     - {type: usb-a, speed: 5G}
     - {type: usb-a, speed: 480M, count: 2}
 rear:
-  checked: false
+  checked: true
   groups:
-    - {type: db9}
-    - {type: usb-a, speed: 5G, count: 4, rows: 2}
-    - {type: dp, count: 2}
-    - {type: rj45, speed: 1G}
     - {type: dc}
-source: https://www.parkytowers.me.uk/thin/wyse/5070/
-seen: page
+    - {type: rj45, speed: 1G}
+    - {type: dp, count: 2}
+    - {type: usb-a, speed: 5G, count: 4, rows: 2}
+    - {type: db9}
+source: https://inquirecontent2.ingrammicro.com/User-Manual/1062200358.pdf
+seen: manual

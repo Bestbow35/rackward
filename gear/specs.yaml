@@ -747,29 +747,38 @@
   rear: 1 dc, 4 usb-a/5G, 1 rj45/1G, 2 dp
   rear_panel: "[opt1] [opt2] | DC DP USB DP USB USB USB 1"
 - gear: [lenovo-m910q]
-  source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M910_Tiny/ThinkCentre_M910_Tiny_Spec.PDF
-  seen: datasheet
+  source: https://download.lenovo.com/pccbbs/thinkcentre_pdf/m910q_ug_hmm_en.pdf
+  seen: manual
   u: 0
   mm: [179, 183, 34.5]
   slots: opt1, opt2
   front: 2 usb-a/5G, 2 audio
+  front_panel: Mic Audio USB USB
   rear: 1 dc, 4 usb-a/5G, 1 rj45/1G, 2 dp
+  rear_panel: "[opt1] [opt2] | DC DP USB DP USB USB USB 1"
+  note: Figures on pages 3 and 4, upright; here it lies flat. The size is from Lenovo's specification.
 - gear: [lenovo-m700, lenovo-m900]
-  source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M900_Tiny/ThinkCentre_M900_Tiny_Spec.PDF
-  seen: datasheet
+  source: https://download.lenovo.com/pccbbs/thinkcentre_pdf/m700_m900_tiny_hmm.pdf
+  seen: manual
   u: 0
   mm: [179, 182.9, 34.5]
   slots: opt1
   front: 2 usb-a/5G, 2 audio
+  front_panel: USB Mic Audio USB
   rear: 1 dc, 4 usb-a/5G, 1 rj45/1G, 2 dp, 1 audio
+  rear_panel: "[opt1] 1 | DC DP USB DP USB Audio USB USB"
+  note: Figures 1 and 2 show it upright; here it lies flat. The size is from Lenovo's specification.
 - gear: [lenovo-p330-tiny]
-  source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkStation/ThinkStation_P330_Tiny/ThinkStation_P330_Tiny_Spec.PDF
-  seen: datasheet
+  source: https://download.lenovo.com/pccbbs/thinkcentre_pdf/p330_tiny_ug_en.pdf
+  seen: manual
   u: 0
   mm: [179, 182.9, 37]
   slots: opt1, opt2, pcie1
   front: 1 usb-a/5G, 1 usb-c/5G, 2 audio
+  front_panel: Mic Audio USB-C USB
   rear: 1 dc, 2 usb-a/5G, 2 usb-a/10G, 1 hdmi, 1 dp, 1 rj45/1G
+  rear_panel: "[pcie1] [opt1] [opt2] | DC DP USB HDMI USB USB USB 1"
+  note: Figures 1 and 2 show it upright; here it lies flat. In the figure a graphics card's bracket covers the optional ports. The size is from Lenovo's specification.
 - gear: [hp-elitedesk-800-g4-mini, hp-prodesk-600-g4-mini]
   source: https://www.servethehome.com/hp-elitedesk-800-g4-mini-tinyminimicro-guide-review/
   seen: photo
@@ -875,53 +884,68 @@
   rear_panel: "[opt1] | DC HDMI DP USB USB USB USB 1"
   note: The text gives four USB 3 sockets at the back; the photo shows two of them black and marked USB 2.0.
 - gear: [dell-optiplex-5050-micro]
-  source: https://dl.dell.com/topicspdf/optiplex-5050-desktop_owners-manual2_en-us.pdf
+  source: https://dl.dell.com/manuals/all-products/esuprt_desktop/esuprt_optiplex_desktop/optiplex-5050-desktop_Setup%20Guide7_nl-nl.pdf
   seen: manual
   u: 0
   mm: [182, 178, 36]
   slots: opt1
   front: 2 audio, 2 usb-a/5G
+  front_panel: Audio Line USB USB
   rear: 4 usb-a/5G, 1 hdmi, 1 dp, 1 rj45/1G, 1 dc
-  note: Ports on pages 51 and 52; the manual has no figure of the panels.
+  rear_panel: "[opt1] | DC HDMI DP USB USB USB USB 1"
+  note: The figure on page 2 shows it upright; here it lies flat, as the 7060 Micro. The size is the one Dell gives for this case.
 - gear: [dell-optiplex-7050-micro]
-  source: https://www.dell.com/support/manuals
+  source: https://dl.dell.com/manuals/all-products/esuprt_desktop/esuprt_optiplex_desktop/optiplex-7050-desktop_Setup%20Guide2_de-de.pdf
   seen: manual
   u: 0
+  mm: [182, 178, 36]
   slots: opt1
-  todo: Search the model there and open its owner's manual (Regulatory Model D10U). Dell refuses automated reading of it. Ports and order aren't gathered yet.
+  front: 2 audio, 1 usb-c/5G, 1 usb-a/5G
+  front_panel: Audio Line USB-C USB
+  rear: 4 usb-a/5G, 1 hdmi, 1 dp, 1 rj45/1G, 1 dc
+  rear_panel: "[opt1] | DC HDMI DP USB USB USB USB 1"
+  note: The figure on page 2 shows it upright; here it lies flat, as the 7060 Micro. The size is the one Dell gives for this case.
 - gear: [dell-wyse-5070]
-  source: https://www.parkytowers.me.uk/thin/wyse/5070/
-  seen: page
+  source: https://inquirecontent2.ingrammicro.com/User-Manual/1062200358.pdf
+  seen: manual
   u: 0
   mm: [35.6, 184, 184]
-  front: 2 usb-a/480M, 1 usb-a/5G, 1 usb-c/5G, 1 audio
+  front: 2 usb-a/480M, 1 usb-a/5G, 1 usb-c/5G, 2 audio
+  front_panel: Line Audio USB-C USB USB USB
   rear: 1 db9, 4 usb-a/5G, 2 dp, 1 rj45/1G, 1 dc
-  note: The slim one. The Pentium version has a third DisplayPort. Dell's guide shows the extended chassis, which has more ports.
+  rear_panel: DC 1 DP DP USB/USB USB/USB Serial
+  note: Figure on page 7, upright; here it lies flat. The slim one. The Pentium version also has a third DisplayPort and an audio socket at the back; an expansion slot is left out.
 - gear: [hp-t630]
-  source: https://www.parkytowers.me.uk/thin/hp/t630/
-  seen: page
+  source: https://inquirecontent2.ingrammicro.com/User-Manual/1061160618.pdf
+  seen: manual
   u: 0
   mm: [42, 220, 240]
-  front: 2 usb-a/480M, 2 usb-a/5G
-  rear: 2 usb-a/480M, 1 rj45/1G, 2 dp, 1 dc, 1 db9, 2 ps2
-  note: Size without its stand. Some have a VGA socket too.
+  slots: opt1
+  front: 1 audio, 2 usb-a/480M, 2 usb-a/5G
+  front_panel: Audio USB USB USB USB
+  rear: 2 usb-a/480M, 1 rj45/1G, 2 dp, 1 dc, 1 db9, 2 ps2, 1 audio
+  rear_panel: "1 PS2 PS2 Serial DP/USB DP/USB Audio [opt1] DC"
+  note: Figures on pages 8 and 9, lying flat. HP's guide doesn't name the model, but its sockets and pictures are those of the t630 datasheet (https://cdn.blueally.com/itsmartbuys/datasheets/t630_thin_client.pdf). Size without its stand.
 - gear: [hp-t620]
   source: https://www.parkytowers.me.uk/thin/hp/t620/
-  seen: page
+  seen: photo
   u: 0
   mm: [40, 240, 220]
-  front: 2 usb-a/480M, 2 usb-a/5G
-  rear: 2 usb-a/480M, 1 rj45/1G, 2 dp, 1 dc, 1 db9, 2 ps2
-  note: Size without its stand.
+  front: 2 audio, 2 usb-a/480M, 2 usb-a/5G
+  rear: 2 usb-a/480M, 1 rj45/1G, 2 dp, 1 dc, 1 db9, 2 ps2, 2 audio
+  rear_panel: 1 USB/USB DP DP PS2 PS2 Serial Audio Audio DC
+  note: Lying flat as the t630. In front the photo doesn't show which pair of USB is the 5G one. Size without its stand.
 
 # --- batch 7: other mini PCs and small x86 boxes ---
 - gear: [apple-mac-mini-m1]
-  source: https://support.apple.com/en-us/111894
+  source: https://support.apple.com/guide/mac-mini/apd4e7055d3cmm/2020/mac/11
   seen: page
   u: 0
   watts: 150
   mm: [197, 197, 36]
   rear: 2 usb-c/40G, 2 usb-a/5G, 1 hdmi, 1 rj45/1G, 1 audio, 1 c8
+  rear_panel: AC 1 USB-C USB-C HDMI USB/Audio USB
+  note: Order from Apple's picture; the audio socket is below the two USB. Watts and size from https://support.apple.com/en-us/111894.
 - gear: [apple-mac-mini-m2]
   source: https://support.apple.com/en-us/111837
   seen: page
@@ -929,15 +953,18 @@
   watts: 150
   mm: [197, 197, 36]
   rear: 2 usb-c/40G, 2 usb-a/5G, 1 hdmi, 1 rj45/1G, 1 audio, 1 c8
-  note: The M2 Pro has four USB-C sockets; give it its own file, apple-mac-mini-m2-pro.
+  note: Apple's picture of the back shows the M2 Pro only. The M2 Pro has four USB-C sockets; give it its own file, apple-mac-mini-m2-pro.
 - gear: [apple-mac-mini-m4]
-  source: https://support.apple.com/en-us/121555
+  source: https://support.apple.com/guide/mac-mini/apd4e7055d3cmm/mac
   seen: page
   u: 0
   watts: 155
   mm: [127, 127, 50]
   front: 2 usb-c/10G, 1 audio
+  front_panel: USB-C USB-C Audio
   rear: 1 rj45/1G, 1 hdmi, 3 usb-c/40G, 1 c8
+  rear_panel: AC 1 HDMI USB-C USB-C USB-C
+  note: Order from Apple's pictures. Watts and size from https://support.apple.com/en-us/121555.
 - gear: [minisforum-ms-a2]
   source: https://www.servethehome.com/minisforum-ms-a2-review-an-almost-perfect-amd-ryzen-intel-10gbe-homelab-system/
   seen: photo
@@ -983,11 +1010,15 @@
   rear: 1 rj45/1G, 1 usb-a/5G, 1 usb-a/480M, 2 hdmi, 1 dc
   rear_panel: 1 USB/USB HDMI HDMI DC
 - gear: [beelink-s12-pro]
-  source: https://www.notebookcheck.net/Intel-N100-performance-debut-Beelink-Mini-S12-Pro-mini-PC-review.758950.0.html
-  seen: page
+  source: https://www.pcvarge.com/beelink-s12-pro-review/
+  seen: photo
   u: 0
   mm: [115, 102, 39]
-  todo: One USB 2.0, three USB 3, two HDMI, audio and one RJ45 in all. Sources disagree on 1G or 2.5G and on a USB-C socket, and the page's photos show the front only (USB USB Audio) of a box named EQ. Find a photo of the back.
+  front: 2 usb-a, 1 audio
+  front_panel: USB USB Audio
+  rear: 2 usb-a, 1 rj45/1G, 2 hdmi, 1 dc
+  rear_panel: USB/USB 1 HDMI HDMI DC
+  note: The front and the size are from https://www.notebookcheck.net/Intel-N100-performance-debut-Beelink-Mini-S12-Pro-mini-PC-review.758950.0.html. One of the four USB is 2.0; sources disagree which. Some builds have a 2.5G port.
 - gear: [beelink-eq12]
   source: https://www.cnx-software.com/2023/04/07/beelink-eq12-mini-pc-processor-n100-alder-lake-n-cpu-16gb-ram/
   seen: photo
@@ -1059,20 +1090,23 @@
   front_panel: Serial 1 2 3 USB/USB DC
   note: The apu2 comes with two or three RJ45 (apu2d2 and apu2e4 have three). The height is that of the usual case; check it.
 - gear: [icewhale-zimaboard-832]
-  source: https://www.zimaspace.com/products/single-board-server
-  seen: page
+  source: https://homenetworkguy.com/review/zimaboard-832/
+  seen: photo
   u: 0
   mm: [138.7, 81.4, 34.9]
   slots: pcie1
   front: 2 rj45/1G, 2 usb-a/5G, 1 mini-dp, 1 dc
+  front_panel: DP 1/USB 2/USB DC
+  note: The RJ45 numbers are ours. Size from https://www.zimaspace.com/products/single-board-server. Two SATA sockets are at the other end.
 - gear: [icewhale-zimablade]
-  source: https://www.zimaspace.com/products/blade-personal-nas
-  seen: page
+  source: https://www.mbreviews.com/?p=19633
+  seen: photo
   u: 0
   mm: [107, 80, 23]
   slots: pcie1
   front: 1 rj45/1G, 1 usb-a/5G, 1 mini-dp, 1 usb-c/power
-  note: From the page's specification table. No picture there shows the sockets.
+  front_panel: DP 1 USB USB-C
+  note: The USB-C socket is for power and for data. Size from https://www.zimaspace.com/products/blade-personal-nas. Two SATA sockets are at the other end.
 - gear: [home-assistant-green]
   source: https://www.home-assistant.io/green/
   seen: photo
@@ -1092,12 +1126,15 @@
   side: 1 usb-micro/power, 1 hdmi, 1 audio
   side_panel: DC HDMI Audio
 - gear: [raspberry-pi-3b]
-  source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/Raspberry%20Pi/RPI3-MODB.yaml
-  seen: page
+  source: https://pip-assets.raspberrypi.com/categories/520-raspberry-pi-3-model-b/documents/RP-008335-DS-1-raspberry-pi-3-b-mechanical-drawing.pdf
+  seen: datasheet
   u: 0
   mm: [85, 56, 17]
   front: 1 rj45/100M, 4 usb-a/480M
+  front_panel: 1 USB/USB USB/USB
   side: 1 usb-micro/power, 1 hdmi, 1 audio
+  side_panel: DC HDMI Audio
+  note: Places from the mechanical drawing, which has the same outline as the 3B+; the port speeds are from NetBox's library.
 - gear: [raspberry-pi-zero-2-w]
   source: https://datasheets.raspberrypi.com/rpizero2/raspberry-pi-zero-2-w-product-brief.pdf
   seen: datasheet
@@ -1117,13 +1154,15 @@
   side_panel: DC Audio HDMI USB-C
   note: Printed on the board; of the stacked pair the upper one is USB 3.
 - gear: [orange-pi-5-plus]
-  source: http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5-plus.html
+  source: https://www.cnx-software.com/2023/05/10/orange-pi-5-plus-sbc-switches-to-rockchip-rk3588-soc-brings-dual-hdmi-2-1-dual-2-5gbe-m-2-pcie-sockets/
   seen: photo
   u: 0
   mm: [100, 75, 20]
-  front: 2 usb-a/480M, 3 hdmi, 2 rj45/2.5G, 1 usb-c
-  side: 1 usb-c, 2 usb-a/5G, 1 audio
-  note: Places from the photo. One of the three HDMI is an input and one of the two USB-C is for power; which ones can't be read on it.
+  front: 2 usb-a/480M, 1 hdmi/in, 2 hdmi, 2 rj45/2.5G, 1 usb-c/power
+  front_panel: USB/USB HDMI-IN HDMI HDMI 1 2 DC
+  side: 1 usb-c/5G, 2 usb-a/5G, 1 audio
+  side_panel: USB-C USB/USB Audio
+  note: Order from the labelled picture, which looks down on the board; here you look at each edge. The RJ45 numbers are ours.
 - gear: [friendlyelec-nanopi-r4s]
   source: https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R4S
   seen: photo
@@ -1155,12 +1194,13 @@
   rear_panel: USB USB
   note: Width and depth are the board's; the height is read off the photo of the metal case.
 - gear: [hardkernel-odroid-h4-plus]
-  source: https://www.cnx-software.com/2024/04/16/odroid-h4-a-compact-alder-lake-n-series-sbc-with-up-to-dual-2-5gbe-and-four-sata-iii-ports/
-  seen: page
+  source: https://www.hardkernel.com/shop/odroid-h4-plus/
+  seen: photo
   u: 0
   mm: [120, 120, 47]
   front: 2 rj45/2.5G, 2 usb-a/5G, 2 usb-a/480M, 1 hdmi, 2 dp, 2 audio, 1 dc
-  note: Places from the photo of the board; which USB pair is under which RJ45 can't be seen on it. An optical audio socket is left out. The plain H4 has one RJ45.
+  front_panel: DC 1/USB/USB 2/USB/USB DP/HDMI DP Audio/Audio
+  note: Order from the page's lettered picture (G to L, and S). The RJ45 numbers are ours; an optical audio socket is left out. The plain H4 has one RJ45.
 - gear: [hardkernel-odroid-h3]
   source: https://www.hardkernel.com/shop/odroid-h3/
   seen: page
@@ -1177,13 +1217,14 @@
   front_panel: DC DP USB/USB USB/USB 1 USB-C
   note: Order from the page's numbered picture; every socket is on one side.
 - gear: [turing-pi-2]
-  source: https://docs.turingpi.com/docs/turing-pi2-specs-and-io-ports
-  seen: page
+  source: https://www.cnx-software.com/2022/05/17/turing-pi-2-mini-itx-cluster-board-supports-rk3588-turing-rk1-raspberry-pi-cm4-and-nvidia-jetson/
+  seen: photo
   u: 0
   mm: [170, 170, 40]
   slots: node1, node2, node3, node4
   rear: 2 rj45/1G, 1 hdmi, 2 usb-a/5G, 1 usb-micro
-  note: A Mini-ITX board; it goes in a case. The two RJ45 are one bridge by default. Check the USB sockets on the page's picture.
+  rear_panel: USB/USB 1 2 HDMI USB
+  note: A Mini-ITX board; it goes in a case. The micro-USB socket's place is from the drawing on https://docs.turingpi.com/docs/turing-pi2-specs-and-io-ports. The two RJ45 are one bridge by default; their numbers are ours.
 - gear: [pikvm-v4-plus]
   source: https://docs.pikvm.org/v4/
   seen: manual
@@ -1230,10 +1271,14 @@
   side_panel: DC 1
   note: Size and the port speeds from https://www.cnx-software.com/2025/03/18/gl-inet-comet-gl-rm1-low-cost-kvm-over-ip-solution-supports-up-to-2k-resolution/.
 - gear: [tinypilot-voyager-2a]
-  source: https://tinypilotkvm.com/product/tinypilot-voyager2a
-  seen: page
+  source: https://homenetworkguy.com/review/remote-control-a-pc-or-server-with-tinypilot-voyager-2a/
+  seen: photo
   u: 0
-  todo: Ports aren't gathered yet, and the shop refuses automated reading. No other source was found (2026-12-22).
+  front: 1 hdmi/in, 1 usb-c/power, 1 usb-c, 1 card
+  front_panel: HDMI-IN | POWER DATA | microSD
+  rear: 4 usb-a, 1 rj45/1G
+  rear_panel: USB/USB USB/USB 1
+  note: Two of the four USB are 5G ones. One version takes its power over the network cable.
 - gear: [tesmart-hks801-e23, tesmart-hks1601-e23]
   source: https://cdn.shopify.com/s/files/1/0113/7986/7705/files/8Port-DataSheet-HKS0801A20.pdf
   seen: datasheet
@@ -1372,15 +1417,16 @@
 
 # --- batch 10: rack power, panels and shelves ---
 - gear: [cyberpower-or1500lcdrm1u]
-  source: https://content.etilize.com/Manufacturer-Brochure/1012135961.pdf
-  seen: datasheet
+  source: https://inquirecontent2.ingrammicro.com/User-Manual/1110640605.pdf
+  seen: manual
   u: 1
   mm: [433, 396, 44]
   watts: 900
   va: 1500
   slots: card
   rear: 6 nema-5-15r, 1 cord, 1 usb-b, 1 db9, 2 rj45/pass
-  note: Four outlets have battery, two only surge protection. The datasheet calls the DB9 a dry contact and has no figure of the back.
+  rear_panel: "1 2 3 4 5 6 [card] In Out USB-B Relay AC"
+  note: Figure on page 1. Outlets 1 to 4 have battery, 5 and 6 only surge protection; the numbers are ours. The DB9 is a dry contact, not a serial port.
 - gear: [cyberpower-or500lcdrm1u]
   source: https://www.cyberpowersystems.com/product/ups/smart-app-lcd/or500lcdrm1u/
   seen: page
@@ -1400,14 +1446,15 @@
   rear: 6 nema-5-15r, 1 cord, 1 usb-b, 1 console-rj45
   note: The 120 V version; the 230 V one (SMT1500RMI2U) has other outlets and needs its own file. APC's page refuses automated reading; the USB socket isn't in this file.
 - gear: [apc-smt1500]
-  source: https://github.com/netbox-community/devicetype-library/blob/master/device-types/APC/SMT1500.yaml
-  seen: page
+  source: https://www.coloradosos.gov/pubs/elections/VotingSystems/DVS-DemocracySuite517/documentation/APCSMT1500OpsManual.pdf
+  seen: manual
   u: 0
   watts: 1000
   va: 1440
   slots: card
   rear: 8 nema-5-15r, 1 cord, 1 usb-b, 1 console-rj45
-  note: Four outlets in the main group, four in group 1. The USB socket isn't in this file.
+  rear_panel: "USB-B Console | [card] | 1/2/3/4 5/6/7/8 AC"
+  note: Figure "1000/1500 VA 120 Vac" on page 6. Outlets 1 to 4 are the main group, 5 to 8 group 1; the numbers are ours. The battery's plug is left out. Watts and VA from NetBox's library.
 - gear: [apc-bx1500m]
   source: https://inquirecontent2.ingrammicro.com/User-Manual/1038678160.pdf
   seen: manual
@@ -1443,14 +1490,16 @@
   u: 1
   mm: [444.5, 108, 44.5]
   front: 1 cord, 8 nema-5-15r, 1 rj45/100M/mgmt, 1 console-rj12
-  note: Everything is on one side, in this order; which of the two small sockets is the network one can't be read in the figure. The cord has a 5-15P plug; NetBox gives it a locking 20 A one.
+  front_panel: AC 1 2 3 4 5 6 7 8 Mgmt/Console
+  note: Everything is on one side. The display panel, with the network socket above the serial one, is from https://inquirecontent2.ingrammicro.com/User-Manual/1037619204.pdf. The cord has a 5-15P plug; NetBox gives it a locking 20 A one.
 - gear: [apc-ap7921b]
   source: https://andovercg.com/datasheets/apc-switched-rack-PDUs-AP7921B.pdf
   seen: datasheet
   u: 1
   mm: [445, 108, 44]
   front: 1 cord, 8 c13, 1 rj45/100M/mgmt, 1 console-rj12
-  note: Everything is on one side. The cord has a C20 plug. The two small sockets are from NetBox's library.
+  front_panel: AC 1 2 3 4 5 6 7 8 Mgmt/Console
+  note: Everything is on one side. The display panel, with the network socket above the serial one, is from https://inquirecontent2.ingrammicro.com/User-Manual/1037619204.pdf. The cord has a C20 plug.
 - gear: [generic-patch-24]
   seen: definition
   u: 1

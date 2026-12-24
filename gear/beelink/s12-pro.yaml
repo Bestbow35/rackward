@@ -1,0 +1,21 @@
+brand: Beelink
+model: Mini S12 Pro
+category: computers
+kind: computer
+match: [S12 Pro]
+rank: 45
+u: 0
+mm: [115, 102, 39]
+mount: desk
+front:
+  checked: true
+  groups: [{type: usb-a, count: 2}, {type: audio}]
+rear:
+  checked: true
+  groups:
+    - {type: usb-a, count: 2, rows: 2}
+    - {type: rj45, speed: 1G}
+    - {type: hdmi, count: 2}
+    - {type: dc}
+source: https://www.pcvarge.com/beelink-s12-pro-review/
+seen: photo

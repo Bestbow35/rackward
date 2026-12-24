@@ -10,14 +10,15 @@ mm: [197, 197, 36]
 mount: desk
 watts: 150
 rear:
-  checked: false
+  checked: true
   groups:
     - {type: c8}
     - {type: rj45, speed: 1G}
     - {type: usb-c, speed: 40G}
     - {type: usb-c, speed: 40G}
     - {type: hdmi}
-    - {type: usb-a, speed: 5G, count: 2}
-    - {type: audio}
-source: https://support.apple.com/en-us/111894
+    - {type: usb-a, speed: 5G}
+    - {type: audio, below: true}
+    - {type: usb-a, speed: 5G}
+source: https://support.apple.com/guide/mac-mini/apd4e7055d3cmm/2020/mac/11
 seen: page

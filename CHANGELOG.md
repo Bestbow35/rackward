@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- New exact models: Beelink Mini S12 Pro, Dell OptiPlex 7050 Micro and TinyPilot Voyager 2a.
+- **More models with every port in its place.** The order of the ports is now confirmed on a manual or photo for the Lenovo M700, M900, M910q and P330 Tiny,
+  OptiPlex 5050 Micro, Wyse 5070, HP t630 and the back of the t620, Mac mini M1 and M4, Raspberry Pi 3B, Orange Pi 5 Plus, ODROID-H4+, Turing Pi 2,
+  ZimaBoard 832, ZimaBlade, CyberPower OR1500LCDRM1U, and APC SMT1500, AP7900B and AP7921B.
+
 ## v1.17.0 — 2026-12-23
 
 - **Choose what Rackward tells you about.** *Alerts → Choose notifications* lists everything it can notice, by category, each with a switch that

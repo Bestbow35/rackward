@@ -1,0 +1,18 @@
+brand: TinyPilot
+model: Voyager 2a
+category: console
+kind: kvm
+u: 0
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: hdmi, role: in, label: HDMI IN}
+    - {type: usb-c, role: power, label: POWER, break: true}
+    - {type: usb-c, label: DATA}
+    - {type: card, break: true}
+rear:
+  checked: true
+  groups: [{type: usb-a, count: 4, rows: 2}, {type: rj45, speed: 1G}]
+source: https://homenetworkguy.com/review/remote-control-a-pc-or-server-with-tinypilot-voyager-2a/
+seen: photo

@@ -8,16 +8,19 @@ mount: desk
 slots:
   - {id: opt1, name: Optional port, type: opt}
 front:
-  checked: false
-  groups: [{type: audio, count: 2, labels: [Mic, Audio]}, {type: usb-a, speed: 5G, count: 2}]
+  checked: true
+  groups: [{type: usb-a, speed: 5G}, {type: audio, count: 2, labels: [Mic, Audio]}, {type: usb-a, speed: 5G}]
 rear:
-  checked: false
+  checked: true
   groups:
-    - {slot: opt1}
-    - {type: dc, break: true}
-    - {type: dp, count: 2}
-    - {type: usb-a, speed: 5G, count: 4}
-    - {type: audio}
+    - {slot: opt1, gap: 9}
     - {type: rj45, speed: 1G}
-source: https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M900_Tiny/ThinkCentre_M900_Tiny_Spec.PDF
-seen: datasheet
+    - {type: dc, break: true}
+    - {type: dp}
+    - {type: usb-a, speed: 5G}
+    - {type: dp}
+    - {type: usb-a, speed: 5G}
+    - {type: audio}
+    - {type: usb-a, speed: 5G, count: 2}
+source: https://download.lenovo.com/pccbbs/thinkcentre_pdf/m700_m900_tiny_hmm.pdf
+seen: manual

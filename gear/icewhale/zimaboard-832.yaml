@@ -10,11 +10,13 @@ mount: board
 slots:
   - {id: pcie1, name: PCIe slot, type: pcie}
 front:
-  checked: false
+  checked: true
   groups:
-    - {type: dc}
     - {type: mini-dp}
-    - {type: usb-a, speed: 5G, count: 2}
-    - {type: rj45, speed: 1G, count: 2}
-source: https://www.zimaspace.com/products/single-board-server
-seen: page
+    - {type: rj45, speed: 1G}
+    - {type: usb-a, speed: 5G, below: true}
+    - {type: rj45, speed: 1G}
+    - {type: usb-a, speed: 5G, below: true}
+    - {type: dc}
+source: https://homenetworkguy.com/review/zimaboard-832/
+seen: photo

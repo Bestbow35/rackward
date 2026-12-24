@@ -8,14 +8,15 @@ u: 0
 mm: [100, 75, 20]
 mount: board
 front:
-  checked: false
+  checked: true
   groups:
     - {type: usb-a, speed: 480M, count: 2, rows: 2}
-    - {type: hdmi, count: 3}
+    - {type: hdmi, role: in, label: HDMI IN}
+    - {type: hdmi, count: 2}
     - {type: rj45, speed: 2.5G, count: 2}
-    - {type: usb-c}
+    - {type: usb-c, role: power}
 side:
-  checked: false
-  groups: [{type: usb-c}, {type: usb-a, speed: 5G, count: 2, rows: 2}, {type: audio}]
-source: http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5-plus.html
+  checked: true
+  groups: [{type: usb-c, speed: 5G}, {type: usb-a, speed: 5G, count: 2, rows: 2}, {type: audio}]
+source: https://www.cnx-software.com/2023/05/10/orange-pi-5-plus-sbc-switches-to-rockchip-rk3588-soc-brings-dual-hdmi-2-1-dual-2-5gbe-m-2-pcie-sockets/
 seen: photo
