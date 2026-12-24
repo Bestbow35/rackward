@@ -594,6 +594,13 @@ func (g *Graph) Root(key string) Finding {
 // Healthy: key is not down any more.
 func (g *Graph) Healthy(key string) bool { return !g.Check(key).Down }
 
+// Unlisted: the guest or app key is about is missing from the last list of the
+// system it runs on, so it was probably deleted (decision 0124).
+func (g *Graph) Unlisted(key string) bool {
+	d := g.dev[g.Check(key).DeviceID]
+	return d != nil && d.Present && d.Unlisted
+}
+
 // removed: key is a device or service that no longer exists (it counts as
 // healthy, but it isn't "back").
 func (g *Graph) removed(key string) bool {
@@ -604,6 +611,20 @@ func (g *Graph) removed(key string) bool {
 		return g.dev[deviceOf(key)] == nil
 	}
 	return false
+}
+
+// uncheckable: key is a service whose device is gone. Its check is paused, so
+// it no longer counts as down, but it isn't "back".
+func (g *Graph) uncheckable(key string) bool {
+	if !isService(key) {
+		return false
+	}
+	v := g.svc[serviceOf(key)]
+	if v == nil {
+		return false
+	}
+	d := g.dev[v.DeviceID]
+	return d != nil && !d.Present
 }
 
 // GroupOf is the device problems with key are grouped under when several

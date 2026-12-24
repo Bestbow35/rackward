@@ -15,6 +15,15 @@ import (
 // FileApps is app.query: the apps installed on the NAS.
 const FileApps = "app.query.json"
 
+// fileAppsNone says that an empty app list is the whole truth: the app
+// service runs and has no apps (decision 0124).
+const fileAppsNone = "_apps_none.txt"
+
+func emptyList(b []byte) bool {
+	var list []json.RawMessage
+	return json.Unmarshal(b, &list) == nil && len(list) == 0
+}
+
 // appsQuery: never ask for an app's configuration, which holds its passwords.
 var appsQuery = []any{[]any{}, map[string]any{"extra": map[string]any{"retrieve_config": false}}}
 
@@ -97,6 +106,9 @@ func parseApps(snap *collector.Snapshot, raw collector.Raw, host string, updates
 		return
 	} else if !ok {
 		return
+	}
+	if _, none := raw[fileAppsNone]; none && len(apps) == 0 {
+		snap.GuestsComplete = true
 	}
 	own := map[string]bool{host: true} // addresses that are the NAS
 	for _, a := range snap.Addresses {

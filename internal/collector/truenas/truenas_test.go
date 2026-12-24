@@ -162,7 +162,7 @@ func fakeNAS(t *testing.T, raw collector.Raw) (*httptest.Server, *[]string) {
 	var methods []string
 	byMethod := map[string]string{"system.info": FileSystemInfo, "interface.query": FileInterfaces, "pool.query": FilePools,
 		"boot.get_state": FileBootPool, "disk.query": FileDisks, "disk.temperatures": FileTemps, "alert.list": FileAlerts,
-		"app.query": FileApps}
+		"app.query": FileApps, "docker.network.query": "networks"}
 	up := websocket.Upgrader{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/versions" {

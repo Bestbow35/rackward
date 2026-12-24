@@ -2,6 +2,7 @@ package diff
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -221,5 +222,72 @@ func TestDeletedGuestTakesItsContainers(t *testing.T) {
 	want(t, w.cycle(snaps(pve(web)), "docker"), model.EventDeviceRemoved, model.EventDeviceRemoved)
 	if w.find("app") != nil {
 		t.Error("the container stayed")
+	}
+}
+
+// nas is a TrueNAS snapshot with these apps; complete = its app service was
+// seen running, so an empty list means there are none (decision 0124).
+func nas(complete bool, apps ...string) *collector.Snapshot {
+	s := collector.NewSnapshot("nas", "truenas")
+	s.GuestsComplete = complete
+	s.Devices = append(s.Devices, model.Device{Key: "nas", Kind: model.KindNAS, Name: "nas-01", Serial: "SN-NAS-01",
+		Status: model.StatusUp, Source: "truenas"})
+	for _, a := range apps {
+		s.Guests = append(s.Guests, model.Device{Key: "app:" + a, Kind: model.KindOther, Name: a, ParentKey: "nas",
+			GuestKind: model.GuestApp, GuestID: a, Status: model.StatusUp, Source: "truenas"})
+	}
+	return s
+}
+
+func TestDeletedAppIsRemoved(t *testing.T) {
+	for name, after := range map[string]*collector.Snapshot{
+		"others left":  nas(false, "photos"),
+		"the last one": nas(true),
+	} {
+		w := newWorld(t)
+		if name == "the last one" {
+			w.cycle(snaps(nas(false, "budget")))
+		} else {
+			w.cycle(snaps(nas(false, "budget", "photos")))
+		}
+		id := w.device("budget").ID
+		if evs := w.cycle(snaps(after)); len(evs) != 0 || !w.device("budget").Unlisted || !w.device("budget").Present {
+			t.Fatalf("%s: after one cycle: %+v\n%s", name, w.device("budget"), kinds(evs))
+		}
+		evs := w.cycle(snaps(after))
+		want(t, evs, model.EventDeviceRemoved)
+		if w.find("budget") != nil || !strings.HasSuffix(evs[0].Summary, "on nas-01) deleted from TrueNAS") {
+			t.Errorf("%s: %q", name, evs[0].Summary)
+		}
+		// Installed again: the same app, with its notes.
+		w.cycle(snaps(nas(false, "budget", "photos")))
+		if got := w.device("budget").ID; got != id {
+			t.Errorf("%s: ID %s, was %s", name, got, id)
+		}
+	}
+}
+
+// An app missing once (an upgrade) is the same app when it's back.
+func TestAppMissingOnce(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(nas(false, "budget", "photos")))
+	w.cycle(snaps(nas(false, "photos")))
+	if evs := w.cycle(snaps(nas(false, "budget", "photos"))); len(evs) != 0 || w.device("budget").Unlisted {
+		t.Errorf("%+v\n%s", w.device("budget"), kinds(evs))
+	}
+}
+
+// The app service is down: no app is listed, and none was deleted.
+func TestAppsKeptWhenTheAppServiceIsDown(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(nas(false, "budget", "photos")))
+	w.cycle(snaps(nas(false)))
+	if w.device("budget").Unlisted {
+		t.Error("an empty list that isn't sure counts as deleted")
+	}
+	want(t, w.cycle(snaps(nas(false))), model.EventDeviceGone, model.EventDeviceGone)
+	w.cycle(snaps(nas(false)))
+	if w.find("budget") == nil || w.find("photos") == nil {
+		t.Error("apps removed because the app service was down")
 	}
 }

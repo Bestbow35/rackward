@@ -28,7 +28,7 @@ var readMethods = []string{"audit.query",
 	// M19: the NAS's own update status (no check, no download).
 	"update.status",
 	// The installed apps (never their configuration).
-	"app.query",
+	"app.query", "docker.network.query",
 }
 
 // ErrNotRead is returned for a method that isn't on the read allow-list.

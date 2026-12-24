@@ -135,9 +135,13 @@ func recoveryMessage(in *store.Incident, g *Graph, base string, now time.Time) (
 		end = now
 	}
 	removed := len(in.Roots) > 0 && !slices.ContainsFunc(in.Roots, func(k string) bool { return !g.removed(k) })
-	if removed {
+	gone := len(in.Roots) > 0 && !slices.ContainsFunc(in.Roots, func(k string) bool { return !g.removed(k) && !g.uncheckable(k) })
+	switch {
+	case removed:
 		b.WriteString("Removed from the inventory: there is nothing left to watch.\n")
-	} else {
+	case gone:
+		b.WriteString("Not back: what it ran on is gone, so it is no longer checked.\n")
+	default:
 		fmt.Fprintf(&b, "Back after %s.\n", end.Sub(started(in)).Round(time.Second))
 	}
 	for _, n := range in.Notifications {
@@ -149,7 +153,7 @@ func recoveryMessage(in *store.Incident, g *Graph, base string, now time.Time) (
 	switch names := affected(in, g); {
 	case in.Note != "":
 		b.WriteString(in.Note + "\n")
-	case removed:
+	case removed, gone:
 	case len(names) == 1:
 		fmt.Fprintf(&b, "The %s it affected is back too.\n", counted(in)[2:])
 	case len(names) > 1:

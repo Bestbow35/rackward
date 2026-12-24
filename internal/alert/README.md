@@ -14,7 +14,8 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   1. match → pending `alert` rows; ask for a cycle (`Trigger`) and re-run the host's checks (`Recheck`);
   2. assign (after the fresh cycle + 15 s, at most `CycleWait`): root cause → join an incident that covers
      it, or one opened < 5 min ago under the same group (service's device / guest's host), or open one;
-     a subject that is healthy again is dropped;
+     a subject that is healthy again is dropped; one on a guest its system no longer lists (`Graph.Unlisted`, decision 0124)
+     waits up to 5 min, asking for cycles, and is dropped once the guest is removed;
   3. track: roots up → `recovering`; everything back (or `RecoveryWait`) → `resolved` + one recovery
      message per target that got the problem message; what's still down is re-alerted on its own;
   4. deliver: problem messages `GroupWait` after the incident opened, once per target; a rule's cooldown

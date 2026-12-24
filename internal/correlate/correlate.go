@@ -70,6 +70,9 @@ type Result struct {
 	NoSuchPorts []model.Endpoint `json:"no_such_ports,omitempty"`
 	// Collectors maps each snapshot's collector name to its kind.
 	Collectors map[string]string `json:"collectors"`
+	// GuestsComplete are the collectors whose empty guest list is the truth
+	// (Snapshot.GuestsComplete).
+	GuestsComplete map[string]bool `json:"guests_complete,omitempty"`
 	// Unresolved lists evidence that points at nothing known (an LLDP
 	// neighbour or LACP partner no source reports as a device).
 	Unresolved []Unresolved `json:"unresolved,omitempty"`
@@ -800,6 +803,12 @@ func (s *state) output(res *Result) {
 	res.Collectors = map[string]string{}
 	for _, sn := range s.snaps {
 		res.Collectors[sn.Collector] = sn.Kind
+		if sn.GuestsComplete {
+			if res.GuestsComplete == nil {
+				res.GuestsComplete = map[string]bool{}
+			}
+			res.GuestsComplete[sn.Collector] = true
+		}
 	}
 	seenAddr := map[string]bool{}
 	for _, r := range s.recs {

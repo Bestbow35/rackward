@@ -197,6 +197,9 @@ func (c *Collector) fetch(ctx context.Context, raw collector.Raw, ver string) (c
 	// Apps: a NAS or key that can't list them still gives everything else.
 	if b, err := conn.Call(ctx, "app.query", appsQuery...); err == nil {
 		raw[FileApps] = b
+		if emptyList(b) && c.appServiceRuns(ctx, conn) {
+			raw[fileAppsNone] = []byte("the app service runs, with no apps\n")
+		}
 	} else if ctx.Err() != nil {
 		return nil, ctx.Err()
 	} else {
@@ -281,6 +284,19 @@ func (c *Collector) fetchBackups(ctx context.Context, conn *rpcConn, raw collect
 		}
 		raw[x.file] = b
 	}
+}
+
+// appServiceRuns: TrueNAS answers app.query with an empty list both when no
+// app is installed and when its app service (Docker) isn't running. Docker
+// always has networks of its own, so a list of those means it answered.
+func (c *Collector) appServiceRuns(ctx context.Context, conn *rpcConn) bool {
+	b, err := conn.Call(ctx, "docker.network.query", []any{}, map[string]any{"select": []string{"name"}})
+	if err != nil {
+		c.log.Debug("truenas: app service not checked", "collector", c.name, "err", err)
+		return false
+	}
+	var networks []json.RawMessage
+	return json.Unmarshal(b, &networks) == nil && len(networks) > 0
 }
 
 // checkRoles warns (once) when the key's user can do more than read

@@ -40,13 +40,16 @@ import (
 
 // Device is a stored device with its tracking state.
 type Device struct {
-	model.Device           // ID is the stable ID
-	CorrelateID  string    `json:"correlate_id,omitempty"`
-	ManualFields []string  `json:"manual_fields,omitempty"`
-	Present      bool      `json:"present"`
-	Missing      int       `json:"missing_cycles"`
-	FirstSeen    time.Time `json:"first_seen"`
-	LastSeen     time.Time `json:"last_seen"`
+	model.Device          // ID is the stable ID
+	CorrelateID  string   `json:"correlate_id,omitempty"`
+	ManualFields []string `json:"manual_fields,omitempty"`
+	Present      bool     `json:"present"`
+	Missing      int      `json:"missing_cycles"`
+	// Unlisted: missing from the last list of the system it runs on, which
+	// could be trusted: probably deleted, removed after GoneAfter (deleted.go).
+	Unlisted  bool      `json:"unlisted,omitempty"`
+	FirstSeen time.Time `json:"first_seen"`
+	LastSeen  time.Time `json:"last_seen"`
 }
 
 // Link statuses: the words a device's model.Status uses.
@@ -267,7 +270,7 @@ func (d *differ) devices() {
 			if p == nil || d.claimed[id] {
 				return false
 			}
-			if !c.Observed && hypervisorGuest(p, listers) && otherGuest(p, c) {
+			if !c.Observed && d.listedGuest(p, listers) && otherGuest(p, c) {
 				replaced[id] = true
 				return false
 			}
@@ -308,9 +311,9 @@ func (d *differ) devices() {
 			listed[x.match] = true
 		}
 	}
-	gone := map[string]bool{} // guests their hypervisor no longer lists
+	gone := map[string]bool{} // guests their system no longer lists
 	for i := range d.prev.Devices {
-		if p := &d.prev.Devices[i]; !listed[p.ID] && hypervisorGuest(p, listers) {
+		if p := &d.prev.Devices[i]; !listed[p.ID] && d.listedGuest(p, listers) {
 			gone[p.ID] = true
 		}
 	}
@@ -333,7 +336,7 @@ func (d *differ) devices() {
 		}
 		n := p
 		if p.Source != "manual" && d.ok(p.Sources) {
-			n.Missing++
+			n.Missing, n.Unlisted = n.Missing+1, false
 			if n.Present && n.Missing >= d.o.GoneAfter {
 				n.Present = false
 				if !d.transientPrev(&p) {
@@ -360,7 +363,7 @@ func (d *differ) add(c *model.Device, parent string) {
 
 func (d *differ) update(p *Device, c *model.Device, parent string) {
 	n := *p
-	n.Present, n.Missing, n.LastSeen = true, 0, d.o.Now
+	n.Present, n.Missing, n.Unlisted, n.LastSeen = true, 0, false, d.o.Now
 	observedOnly := c.Observed && !p.Observed
 	if observedOnly {
 		// Another device's view of it: proves presence, changes nothing else.

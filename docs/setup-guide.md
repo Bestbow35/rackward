@@ -75,7 +75,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
 | Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
 | Backups: PBS, TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from the PBS 4 API reference, TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
-| TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture; the call and the read-only role work live, no app read live yet |
+| TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture for the details; live: the lab's only app was read, and removed after it was deleted (`docker.network.query` works with the read-only role, 2026-12-23) |
 | Updates: what systems report themselves (§14e) | PVE 9.2 (PVEAuditor token: `/nodes/<n>/apt/update`, 38 pending, pve-manager 9.2.32 → 9.3.1), TrueNAS 25.10.3 (Read-only Administrator key: `update.status` → 25.10.8), UniFi OS console (7 devices' firmware, all current) | ✅ read live; a Proxmox upgrade 9.2.32 → 9.3.1 and a TrueNAS one 25.10.3 → 25.10.8 → 1 `version_changed` each (2026-11-27) |
 | Configs: SwitchOS backup, UniFi device and site settings, Proxmox guest configs (§14f) | SwOS 2.18 (`/backup.swb`, admin password and SNMP community masked), UniFi OS console (View Only: 7 devices, 11 site settings endpoints), PVE 9.2 (26 guest configs) | ✅ read live, no false changes; a SwOS port renamed by hand → 1 `config_changed` with its diff in one scan, renamed back → 1 more (2026-11-26) |
 | Configs: RouterOS (GETs of the configuration menus), OpenWrt UCI, OPNsense config.xml (§14f) | MikroTik REST docs, OpenWrt ubus `uci get`, OPNsense `core/backup/download/this` | ⚠️ synthetic fixtures (OpenWrt UCI read live 2026-11-26); pfSense configs aren't read (no read path) |
@@ -1018,7 +1018,7 @@ on Home offers this form with its address filled in.
 **Rackward reads:** system info, NICs and bonds and the installed apps (every cycle); pools incl. the boot
 pool, disks, temperatures, scrub/resilver state, SMART/temperature alerts and each dataset's size (every `schedule.health`). Methods
 sent: `auth.login_with_api_key`, `auth.me` (once, to warn if the key's user can do more than read),
-`system.info`, `interface.query`, `app.query`, `pool.query`, `boot.get_state`, `disk.query`, `disk.temperatures`,
+`system.info`, `interface.query`, `app.query`, `docker.network.query` (only when no app is listed), `pool.query`, `boot.get_state`, `disk.query`, `disk.temperatures`,
 `alert.list`, plus the backup and update calls under *Notes*. Any other method is refused inside Rackward before
 it's sent.
 TrueNAS 25.10 has no SMART API any more: a disk's health comes from its state in its pool (ONLINE,
@@ -1117,6 +1117,9 @@ collectors:
   its passwords, are never requested or stored. Containers started some other way (not listed on the *Apps*
   screen) aren't in this answer; §8 reads those.
   - Check what Rackward will see: the TrueNAS *Apps* screen lists the same apps.
+  - An app you delete leaves the inventory after 2 scans, without a "down" message (decision 0124). When no app is listed at
+    all, Rackward also asks for the names of Docker's networks (`docker.network.query`, same role): an answer means that the
+    app service runs and there really are none, not that it's down.
 
 ---
 
@@ -1621,8 +1624,8 @@ ESXi uses, with v3, `SHA` and `AES` already set, and its guide is this section's
 - A VM that has never been powered on has no MAC yet (ESXi reports zeros), so it isn't placed on the map until
   it runs.
 - A VM's ID (`vm:<n>`) is the host's own, as `vim-cmd vmsvc/getallvms` lists it.
-- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's are removed
-  (decision 0048).
+- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's guests and
+  TrueNAS's apps are removed (decisions 0048, 0124).
 - 6.7 and 8.0 serve the same tables. The OS version reads `6.7.0 U3 (build …)` on 6.x and `8.0.3 (build …)`
   from 7.0, where the third number is the update.
 

@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -10,12 +11,22 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// Deleted Proxmox guests (decision 0048). Everything else that disappears is
-// kept as "gone", but a VM or container its hypervisor no longer lists doesn't
-// exist any more: after GoneAfter such cycles it leaves the inventory, with
+// Deleted Proxmox guests (decision 0048) and TrueNAS apps (decision 0124).
+// Everything else that disappears is kept as "gone", but a VM, container or app
+// that the system it runs on no longer lists doesn't exist any more: after GoneAfter such cycles it leaves the inventory, with
 // its services, checks and whatever ran inside it.
 
-const proxmoxKind = "proxmox" // the collector kind whose guest list is complete or an error
+// listedBy names the system whose guest list decides whether d exists: its
+// collector kind and its name. "" = no list decides.
+func listedBy(d *model.Device) (kind, name string) {
+	switch d.GuestKind {
+	case model.GuestVM, model.GuestLXC:
+		return "proxmox", "Proxmox"
+	case model.GuestApp:
+		return "truenas", "TrueNAS"
+	}
+	return "", ""
+}
 
 // forgetAfter: how long a deleted guest's MAC stays known after the last time
 // a router or controller mentioned it.
@@ -32,18 +43,23 @@ func isProxmoxGuest(d *model.Device) bool {
 	return d.GuestKind == model.GuestVM || d.GuestKind == model.GuestLXC
 }
 
-// listers are the Proxmox sources whose guest list can be trusted this cycle:
-// they answered, with at least one guest. A token that lost its permission
-// answers with none, and that must not empty the inventory.
+// listers are the sources whose guest list can be trusted this cycle: they
+// answered, with at least one guest. A token that lost its permission, or a
+// NAS whose app service is down, answers with none, and that must not empty
+// the inventory unless the source made sure of it (GuestsComplete).
 func (d *differ) listers() map[string]bool {
-	out := map[string]bool{}
+	out := maps.Clone(d.res.GuestsComplete)
+	if out == nil {
+		out = map[string]bool{}
+	}
 	for i := range d.res.Devices {
 		c := &d.res.Devices[i]
-		if c.Observed || !isProxmoxGuest(c) {
+		kind, _ := listedBy(c)
+		if c.Observed || kind == "" {
 			continue
 		}
 		for _, s := range c.Sources {
-			if d.res.Collectors[s] == proxmoxKind {
+			if d.res.Collectors[s] == kind {
 				out[s] = true
 			}
 		}
@@ -51,11 +67,12 @@ func (d *differ) listers() map[string]bool {
 	return out
 }
 
-// hypervisorGuest: p is a VM or container of a source in listers, so that
-// source's list decides whether p still exists.
-func hypervisorGuest(p *Device, listers map[string]bool) bool {
-	return p.Source != correlate.ManualSource && isProxmoxGuest(&p.Device) &&
-		slices.ContainsFunc(p.Sources, func(s string) bool { return listers[s] })
+// listedGuest: p is a guest of a source in listers, so that source's list
+// decides whether p still exists.
+func (d *differ) listedGuest(p *Device, listers map[string]bool) bool {
+	kind, _ := listedBy(&p.Device)
+	return p.Source != correlate.ManualSource && kind != "" &&
+		slices.ContainsFunc(p.Sources, func(s string) bool { return listers[s] && d.res.Collectors[s] == kind })
 }
 
 // otherGuest: c has p's guest ID but is a different guest (Proxmox hands a
@@ -85,7 +102,7 @@ func (d *differ) forgotten(c *model.Device) bool {
 	return true
 }
 
-// unlisted handles the guests their hypervisor no longer lists: counted for
+// unlisted handles the guests their system no longer lists: counted for
 // GoneAfter cycles (at once when another guest has taken the ID), then
 // removed. Another source still naming the guest's address changes nothing,
 // and neither does a failing one (the deleted guest may have been a source).
@@ -96,12 +113,13 @@ func (d *differ) unlisted(gone, replaced map[string]bool) {
 		if !gone[p.ID] {
 			continue
 		}
-		p.Missing++
+		p.Missing, p.Unlisted = p.Missing+1, true
 		if !replaced[p.ID] && p.Missing < d.o.GoneAfter {
 			d.next[p.ID] = &p
 			continue
 		}
-		removed[p.ID] = "deleted from Proxmox"
+		_, system := listedBy(&p.Device)
+		removed[p.ID] = "deleted from " + system
 	}
 	// What ran inside them (a Docker VM's containers) went with them, unless
 	// a source reported it this cycle.

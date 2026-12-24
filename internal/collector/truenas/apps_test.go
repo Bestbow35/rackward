@@ -156,3 +156,24 @@ func TestCollectApps(t *testing.T) {
 		t.Errorf("app.query params = %s", b)
 	}
 }
+
+// No apps: only sure when the app service answers with its networks (decision 0124).
+func TestCollectNoApps(t *testing.T) {
+	for networks, want := range map[string]bool{`[{"name":"bridge"},{"name":"host"},{"name":"none"}]`: true, `[]`: false, `null`: false} {
+		raw := load(t)
+		raw[FileApps], raw["networks"] = []byte(`[]`), []byte(networks)
+		srv, _ := fakeNAS(t, raw)
+		c, err := New(config.TrueNAS{Common: config.Common{Name: "nas", URL: srv.URL, Insecure: true}, APIKey: "key"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snap, err := c.Collect(context.Background())
+		srv.Close()
+		if err != nil || len(snap.Guests) != 0 || snap.GuestsComplete != want {
+			t.Errorf("networks %s: %v, complete %v, want %v", networks, err, snap != nil && snap.GuestsComplete, want)
+		}
+	}
+	if snap, err := Parse("nas", withApps(t)); err != nil || snap.GuestsComplete {
+		t.Errorf("with apps: %v", err)
+	}
+}

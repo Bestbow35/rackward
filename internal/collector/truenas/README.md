@@ -11,6 +11,7 @@ Fixtures: `testdata/truenas/25.10/` (TrueNAS 25.10.3, API v25.10.2).
 | `system.info` | `system.info.json` | hostname, vendor, model, serial, version | every run |
 | `interface.query` | `interface.query.json` | NICs (permanent MAC), bond members, VLANs, link/speed, addresses | every run |
 | `app.query` | `app.query.json` | apps as guests (`app`): state, published TCP ports, crashed containers; version and offered update | every run (updates: health due) |
+| `docker.network.query` (names) | `_apps_none.txt` | `GuestsComplete`: the app service runs, so "no apps" is true (decision 0124) | only when `app.query` is empty |
 | `pool.query`, `boot.get_state` | `pool.query.json`, `boot.get_state.json` | pool state, usage, scan (scrub/resilver), vdev tree with disk states + error counters | health due |
 | `disk.query`, `disk.temperatures` | `disk.query.json`, `disk.temperatures.json` | disks (model, serial, size), °C | health due |
 | `pool.dataset.query` | `pool.dataset.query.json` | datasets: names (backups), mount point and used / available / referenced / snapshot bytes (`StorageArea`, decision 0046) | health due |

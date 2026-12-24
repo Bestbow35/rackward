@@ -7,8 +7,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 - Debounce: a device/link must be missing `gone_after_cycles` (default 2) consecutive cycles
   before `device_gone` / `link_down`. A cycle with a failed collector (`Options.Failed`) doesn't
   count its devices/links as missing. Identical input twice → zero events.
-- Deleted Proxmox guests (`deleted.go`, decision 0048): a VM / LXC its Proxmox source no longer lists (the source
-  answered with at least one guest) is dropped from the state after `GoneAfter` cycles, whatever else still sees its
+- Deleted guests (`deleted.go`, decisions 0048, 0124): a Proxmox VM / LXC or a TrueNAS app its source no longer lists (the source
+  answered with at least one, or made sure there are none: `GuestsComplete`; until removed the device is `Unlisted`) is dropped from the state after `GoneAfter` cycles, whatever else still sees its
   address or fails, with the containers inside it (`device_removed`); at once when another guest (other name, no MAC in
   common) has its ID. `State.Removed` keeps its MACs so observed records don't recreate it as a client.
 - Source-reported status changes are immediate: `guest_started/stopped`, `device_up/down`,

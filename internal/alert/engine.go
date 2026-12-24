@@ -66,6 +66,9 @@ const (
 	maxAttempts = 3
 	retryAfter  = time.Minute
 	recheckGap  = 30 * time.Second
+	// unlistedWait: the longest a problem waits to learn whether its guest or
+	// app was deleted (decision 0124); after it, it is told like any other.
+	unlistedWait = 5 * time.Minute
 )
 
 // Loop runs the alert engine.
@@ -103,7 +106,8 @@ type Loop struct {
 	queue     []model.Event
 	lastCycle time.Time
 	rechecked map[string]time.Time
-	active    []Rule // config + app rules as of the last load
+	confirmed time.Time // when confirmDeleted last asked for a cycle (guarded by step)
+	active    []Rule    // config + app rules as of the last load
 	wake      chan struct{}
 	step      sync.Mutex // one step at a time
 	choose    sync.Mutex // one change of the choices at a time
@@ -362,6 +366,10 @@ func (l *Loop) assign(w *working, g *Graph, pending []store.Alert, lastCycle tim
 				l.Log.Info("alert dropped: cleared before it was sent", "rule", a.Rule, "subject", g.Name(a.Subject))
 				continue
 			}
+			if age < unlistedWait && g.Unlisted(a.Subject) {
+				l.confirmDeleted(w.now)
+				continue // probably deleted on purpose: dropped once that's certain
+			}
 			in, err = l.place(w, g, a)
 		}
 		if err != nil {
@@ -381,6 +389,15 @@ func (l *Loop) assign(w *working, g *Graph, pending []store.Alert, lastCycle tim
 		}
 	}
 	return nil
+}
+
+// confirmDeleted asks for another cycle, so a guest that its system no longer
+// lists is removed (or back) within seconds instead of a whole interval.
+func (l *Loop) confirmDeleted(now time.Time) {
+	if l.Trigger != nil && now.Sub(l.confirmed) >= recheckGap {
+		l.confirmed = now
+		l.Trigger()
+	}
 }
 
 // notice files a one-off event (device_new…) as a resolved incident, one per
