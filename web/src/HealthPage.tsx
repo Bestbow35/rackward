@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
 import { diskSpace } from "./fix";
+import { poolSpace } from "./poolSpace";
 import { HowToFix } from "./HowToFix";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
@@ -51,8 +52,10 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.pool === "string" && d.pool) out.push(`in ${d.pool}`);
   }
   if (h.used_pct !== undefined) out.push(`${h.used_pct.toFixed(h.used_pct < 10 ? 1 : 0)}% used`);
-  const total = h.kind === "pool" ? d.size : d.total;
-  if (bytes(total)) out.push(`of ${bytes(total)}`);
+  const space = h.kind === "pool" ? poolSpace(d) : undefined;
+  const total = space?.total || bytes(h.kind === "pool" ? d.size : d.total);
+  if (total) out.push(`of ${total}`);
+  if (space) out.push(space.free);
   if (h.life_left_pct !== undefined) out.push(`${h.life_left_pct}% endurance left`);
   if (h.temp_c !== undefined) out.push(`${h.temp_c} °C`);
   if (h.last_scrub) out.push(`scrubbed ${timeAgo(h.last_scrub)}`);

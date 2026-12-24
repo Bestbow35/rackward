@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import type { TopoNode, WirelessLink } from "./api";
+import type { MapCard, TopoNode, WirelessLink } from "./api";
+import { CardGrip, CardLists } from "./CardLists";
 import { Icon } from "./Icons";
 import type { Front } from "./front";
 import { FrontView } from "./FrontView";
 import { bandText, signalColor, wifiText } from "./wifi";
 import { bmcKind, controllerKind, hostName } from "./bmc";
-import { MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
+import type { CardDetails } from "./cardDetails";
 import type { Mark, Problem } from "./mapLens";
 import type { Fold } from "./fold";
 import { formatSpeed } from "./edges";
@@ -26,6 +28,7 @@ export interface DeviceNodeData extends Record<string, unknown> {
   front?: Front; // a router or switch drawn as the hardware it is
   frontX?: number; // where that card starts, from the node's own left
   details?: CardDetails; // what's running on it, its pools and drives
+  card?: MapCard; // its size and what is folded away, when not as usual
 }
 
 export type DeviceNode = Node<DeviceNodeData, "device">;
@@ -97,82 +100,6 @@ export { statusOf };
 /** Leaf devices drawn as a compact pill; everything else as a card. */
 export const compactKinds = new Set(["client"]);
 
-function Pool({ pool }: { pool: PoolBlock }) {
-  const bad = pool.status === "degraded" ? "degraded" : pool.status === "warning" || (pool.used ?? 0) >= 80 ? "warning" : "";
-  return (
-    <div className={`nd-pool ${bad}`}>
-      <div className="nd-pool-head">
-        <strong>{pool.name}</strong>
-        <small>{pool.about}</small>
-        {pool.status && pool.status !== "ok" && pool.status !== "unknown" && <span className="nd-state">{pool.status}</span>}
-        {pool.used !== undefined && <span className="nd-used">{Math.round(pool.used)}%</span>}
-      </div>
-      {pool.used !== undefined && (
-        <div className="nd-bar">
-          <i style={{ width: `${Math.min(100, Math.max(0, pool.used))}%` }} />
-        </div>
-      )}
-      {pool.drives.length > 0 && (
-        <>
-          <div className="nd-drives">
-            {pool.drives.map((d) => (
-              <span key={d.name} className={`nd-drive ${d.status}`} title={d.title} aria-label={d.name}>
-                <svg viewBox="0 0 16 20" aria-hidden="true">
-                  <rect x="1.5" y="1.5" width="13" height="17" rx="2" />
-                  <circle cx="8" cy="8" r="3.6" />
-                  <path d="M8 8h.01M5 15.5h6" />
-                </svg>
-              </span>
-            ))}
-          </div>
-          <small className="nd-note">{pool.drivesAbout}</small>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Details({ details }: { details: CardDetails }) {
-  const { services, stopped, pools } = details;
-  return (
-    <>
-      {pools.length > 0 && (
-        <div className="node-detail">
-          <div className="nd-title">Pools and drives</div>
-          {pools.map((p) => (
-            <Pool key={p.name} pool={p} />
-          ))}
-        </div>
-      )}
-      {(services.length > 0 || stopped.length > 0) && (
-        <div className="node-detail">
-          <div className="nd-title">
-            Running <span>{services.length}</span>
-          </div>
-          <ul className="nd-services">
-            {services.slice(0, MAX_SERVICES).map((s) => (
-              <li key={s.key} title={s.title}>
-                <i className={`node-dot dot-${s.status}`} aria-label={statusText[s.status]} />
-                <span className="nd-name">{s.name}</span>
-              </li>
-            ))}
-          </ul>
-          {services.length > MAX_SERVICES && (
-            <small className="nd-note" title={services.slice(MAX_SERVICES).map((s) => s.name).join("\n")}>
-              +{services.length - MAX_SERVICES} more
-            </small>
-          )}
-          {stopped.length > 0 && (
-            <small className="nd-note" title={stopped.join("\n")}>
-              {stopped.length} not running
-            </small>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
 /** What a card says when the map is zoomed out: what is wrong, else what it runs, else its address. */
 function keyFact({ device: d, problem }: DeviceNodeData): string {
   if (statusOf(d) === "nodata") return "no data"; // since when doesn't fit beside its port: closer up, pointed at and in the panel
@@ -186,10 +113,24 @@ function keyFact({ device: d, problem }: DeviceNodeData): string {
 /** Whether a card can be its hardware: not one whose bottom row says something only it does. */
 export const canFront = (d: TopoNode) => !d.bmc && !d.bmc_of && !d.guests?.total && !d.wifi_only;
 
+/** Its model and address. The address is always whole; the model gives way (decision 0123). */
+function ModelAndIP({ model, d }: { model?: string; d: TopoNode }) {
+  if (!model && !d.mgmt_ip) return <>{kindLabel[d.kind] ?? d.kind}</>;
+  return (
+    <span className="node-addr" title={[model, d.mgmt_ip].filter(Boolean).join(" · ")}>
+      {model && <span>{model}</span>}
+      {d.mgmt_ip && <span>{d.mgmt_ip}</span>}
+    </span>
+  );
+}
+
+/** Said under the name instead of the model and address. */
+const instead = (data: DeviceNodeData, wrong: string) => data.mark?.note || wrong || (statusOf(data.device) === "nodata" ? `no data since ${sinceText(data.device.no_data!.since)}` : "");
+
 /** Under the name of a card with a front. */
 export function frontText(data: DeviceNodeData): string {
   const d = data.device;
-  return data.mark?.note || trouble(data) || (statusOf(d) === "nodata" && `no data since ${sinceText(d.no_data!.since)}`) || [d.model_name || d.model || d.vendor, d.mgmt_ip].filter(Boolean).join(" · ") || (kindLabel[d.kind] ?? d.kind);
+  return instead(data, trouble(data)) || [d.model_name || d.model || d.vendor, d.mgmt_ip].filter(Boolean).join(" · ") || (kindLabel[d.kind] ?? d.kind);
 }
 
 /** What is wrong, short, for a card without the row that says it; "" when nothing is. */
@@ -205,6 +146,8 @@ function trouble({ device: d, problem }: DeviceNodeData): string {
 
 export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const d = data.device;
+  const [live, setLive] = useState<MapCard | null>(null); // while its corner is dragged
+  const card = live ?? data.card;
   const st = statusOf(d);
   const model = d.model_name || d.model || d.vendor;
   const cls = `node node-${d.kind} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
@@ -248,7 +191,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
           </svg>
         </span>
         <span className="node-name">
-          <span className="bmc-tag">{k}</span> {hostName(d.bmc_of)}
+          <span className="bmc-tag">{k}</span> <span className="bmc-host">{hostName(d.bmc_of)}</span>
           {d.mgmt_ip && <small>{d.mgmt_ip}</small>}
         </span>
         <span className={`node-dot dot-${st}`} aria-label={statusText[st]} />
@@ -300,7 +243,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
                 {port}
                 {data.mark?.note || keyFact(data)}
               </div>
-              <div className={`node-sub ${data.mark?.note ? "said" : bad}`}>{frontText(data)}</div>
+              <div className={`node-sub ${data.mark?.note ? "said" : bad}`}>{instead(data, trouble(data)) || <ModelAndIP model={model} d={d} />}</div>
             </div>
           </div>
           <FrontView id={d.id} front={front} />
@@ -309,7 +252,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
     );
   }
   return (
-    <div className={cls} title={`${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${wrong}`}>
+    <div className={cls} style={data.details && { width: card?.w, maxHeight: card?.h }} title={`${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${wrong}`}>
       {handles}
       <div className="node-top">
         <div className="node-icon">
@@ -322,7 +265,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
             {port}
             {data.mark?.note || keyFact(data)}
           </div>
-          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{data.mark?.note || (st === "nodata" && `no data since ${sinceText(d.no_data!.since)}`) || [model, d.mgmt_ip].filter(Boolean).join(" · ") || kindLabel[d.kind]}</div>
+          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{instead(data, "") || <ModelAndIP model={model} d={d} />}</div>
         </div>
         {/* Quiet when it's fine (decision 0112): a dot; anything else is said. */}
         {st === "up" || st === "nodata" ? <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
@@ -375,7 +318,8 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         )}
         <span className="nf kind">{kindLabel[d.kind] ?? d.kind}</span>
       </div>
-      {data.details && <Details details={data.details} />}
+      {data.details && <CardLists id={d.id} details={data.details} card={card} />}
+      {data.details && <CardGrip id={d.id} name={d.name || d.mgmt_ip || "the card"} card={data.card} onLive={setLive} />}
     </div>
   );
 }

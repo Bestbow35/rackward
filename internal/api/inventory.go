@@ -15,13 +15,15 @@ import (
 )
 
 // Data is the slice of the store the API reads (and the one thing it writes:
-// map positions). Discovery data is written only by the scheduler.
+// the map's layout). Discovery data is written only by the scheduler.
 type Data interface {
 	LoadState(ctx context.Context) (*diff.State, error)
 	Events(ctx context.Context, q store.EventQuery) ([]model.Event, error)
 	Layout(ctx context.Context) (map[string]store.Position, error)
 	SaveLayout(ctx context.Context, ps []store.Position) ([]string, error)
 	ClearLayout(ctx context.Context, ids []string) error
+	MapCards(ctx context.Context) (map[string]store.MapCard, error)
+	SaveMapCards(ctx context.Context, cs []store.MapCard) error
 	WiFiGroups(ctx context.Context) ([]store.WiFiGroup, error)
 	SaveWiFiGroup(ctx context.Context, g store.WiFiGroup, unpin []string) error
 	DeleteWiFiGroup(ctx context.Context, apID string) error
@@ -66,9 +68,11 @@ type Node struct {
 	Health    *HealthBadge `json:"health,omitempty"` // disks, pools, storage, backups (M7)
 	Position  *Point       `json:"position"`         // null = not placed yet
 	// Anchor: the access point a pinned Wi-Fi device was on when it was put there.
-	Anchor string   `json:"anchor,omitempty"`
-	BMC    *BMCRef  `json:"bmc,omitempty"`    // its iLO / iDRAC (decision 0019)
-	BMCOf  *BMCHost `json:"bmc_of,omitempty"` // it is the iLO / iDRAC of this
+	Anchor string `json:"anchor,omitempty"`
+	// Card is how its card looks, when not as usual: its size, what is folded away (decision 0123).
+	Card  *store.MapCard `json:"card,omitempty"`
+	BMC   *BMCRef        `json:"bmc,omitempty"`    // its iLO / iDRAC (decision 0019)
+	BMCOf *BMCHost       `json:"bmc_of,omitempty"` // it is the iLO / iDRAC of this
 	// WiFiOnly: on the map only because every Wi-Fi device was asked for.
 	WiFiOnly bool    `json:"wifi_only,omitempty"`
 	NoData   *NoData `json:"no_data,omitempty"`
@@ -506,6 +510,10 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 	if err != nil {
 		return Topology{}, err
 	}
+	cards, err := s.data.MapCards(ctx)
+	if err != nil {
+		return Topology{}, err
+	}
 	groups, err := s.data.WiFiGroups(ctx)
 	if err != nil {
 		return Topology{}, err
@@ -548,6 +556,10 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 		if p, ok := layout[d.ID]; ok {
 			n.Position = &Point{X: p.X, Y: p.Y}
 			n.Anchor = p.Anchor
+		}
+		if c, ok := cards[d.ID]; ok {
+			c.DeviceID = "" // it is the node's
+			n.Card = &c
 		}
 		out.Nodes = append(out.Nodes, n)
 	}
@@ -750,12 +762,14 @@ func (s *server) saveLayout(w http.ResponseWriter, r *http.Request) {
 		Positions []store.Position `json:"positions"`
 		// Clear lists devices whose saved place is forgotten.
 		Clear []string `json:"clear"`
+		// Cards are cards that look different from now on; one with only a device_id looks as usual again.
+		Cards []store.MapCard `json:"cards"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "body must be JSON: {\"positions\": [{\"device_id\", \"x\", \"y\"}], \"clear\": [\"device_id\"]}")
+		writeError(w, http.StatusBadRequest, "body must be JSON: {\"positions\": [{\"device_id\", \"x\", \"y\"}], \"clear\": [\"device_id\"], \"cards\": [{\"device_id\", \"w\", \"h\", \"look\"}]}")
 		return
 	}
-	if len(body.Positions) > maxLayoutPositions || len(body.Clear) > maxLayoutPositions {
+	if len(body.Positions) > maxLayoutPositions || len(body.Clear) > maxLayoutPositions || len(body.Cards) > maxLayoutPositions {
 		writeError(w, http.StatusBadRequest, "too many positions")
 		return
 	}
@@ -765,6 +779,13 @@ func (s *server) saveLayout(w http.ResponseWriter, r *http.Request) {
 		if err := s.data.ClearLayout(ctx, body.Clear); err != nil {
 			s.log.Error("api: clear layout", "err", err)
 			writeError(w, http.StatusBadRequest, "could not clear the layout")
+			return
+		}
+	}
+	if len(body.Cards) > 0 {
+		if err := s.data.SaveMapCards(ctx, body.Cards); err != nil {
+			s.log.Error("api: save map cards", "err", err)
+			writeError(w, http.StatusBadRequest, "could not save how the cards look")
 			return
 		}
 	}

@@ -103,6 +103,31 @@ func TestBackupsPartial(t *testing.T) {
 	}
 }
 
+// A pool's sizes are the ones on TrueNAS's Storage page (decision 0123): its root dataset's, volumes' reservations
+// included, not the raw ones with parity.
+func TestPoolUsableSizes(t *testing.T) {
+	raw := load(t)
+	raw[FileDatasets] = []byte(`[
+		{"name": "Home", "pool": "Home", "type": "FILESYSTEM", "used": {"parsed": 300}, "available": {"parsed": 700}},
+		{"name": "Home/a", "pool": "Home", "type": "FILESYSTEM", "used": {"parsed": 200}, "available": {"parsed": 700}},
+		{"name": "SSD_FAST", "pool": "SSD_FAST", "type": "FILESYSTEM"}]`)
+	snap, err := Parse("nas", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range snap.Health {
+		switch {
+		case h.Kind != model.HealthPool:
+		case h.Name == "Home":
+			if h.UsedPct == nil || *h.UsedPct != 30 || h.Detail["usable"] != int64(1000) || h.Detail["used"] != int64(300) || h.Detail["available"] != int64(700) {
+				t.Errorf("Home %+v", h)
+			}
+		case h.UsedPct == nil || h.Detail["usable"] != nil: // no sizes read: the pool's own
+			t.Errorf("%s %+v", h.Name, h)
+		}
+	}
+}
+
 // Dataset sizes (decision 0046). The lab's recording has names only, which
 // gives no storage; the synthetic answer has sizes.
 func TestStorage(t *testing.T) {

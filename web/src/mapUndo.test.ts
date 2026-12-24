@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { WiFiGroup } from "./api";
+import type { MapCard, WiFiGroup } from "./api";
 import { back, remember, type Snapshot, type Step } from "./mapUndo";
 
 const group = (ap_id: string, x: Partial<WiFiGroup> = {}): WiFiGroup => ({ ap_id, by: "columns", count: 2, gap_x: 10, gap_y: 10, dx: 0, dy: 120, out: [], ...x });
@@ -28,7 +28,14 @@ describe("back", () => {
   });
   it("is nothing when nothing changed", () => {
     const s = snap({ a: [1, 1], p: null }, [group("ap1")]);
-    expect(back(s, s)).toEqual({ save: new Map(), clear: [], setGroups: [], dropGroups: [], out: [] });
+    expect(back(s, s)).toEqual({ save: new Map(), clear: [], setGroups: [], dropGroups: [], out: [], cards: [] });
+  });
+  it("gives cards back their size and lists", () => {
+    const cards = (c: [string, MapCard][]): Snapshot => ({ ...snap({}), cards: new Map(c) });
+    expect(back(cards([["a", { w: 300 }], ["b", { look: ["all", "no-pools"] }]]), cards([["b", { look: ["no-pools", "all"] }], ["c", { h: 200 }]])).cards).toEqual([
+      { device_id: "a", w: 300 },
+      { device_id: "c" },
+    ]);
   });
 });
 

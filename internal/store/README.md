@@ -25,6 +25,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   gaps 0–200, a finite offset). `SaveWiFiGroup` forgets the `layout` rows of the devices it's given in the same
   transaction, and adding back a device that was out (`SetWiFiGroupOut`, out false) forgets its row too: the group
   sets them out from then on. Removing a Wi-Fi group forgets who was out; both cascade with their devices.
+- `map_card(device_id, w, h, look)` (migration `00059`, decision 0123): how a device's card looks on the map: its size (NULL = as usual) and
+  words for what is folded away (`CardWords`). No row = the usual card. Written only via `SaveMapCards` (from `PUT /api/layout` `cards`).
 - `faceplate_override(device_id, model, layout)` (M4): a device's chosen catalog model (slug) and/or
   layout (hint-file JSON). Written only via `SaveFaceplateOverride` (from `PUT /api/devices/{id}`); an empty
   override deletes the row. `devicetype_cache(key, data, fetched_at)`: online-fetch results (`CacheGet/CachePut`).

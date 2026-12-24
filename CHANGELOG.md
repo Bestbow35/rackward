@@ -8,6 +8,11 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **Cards on the map, the way you want them.** *Show all* lists everything that runs on a server. Fold any list away, hide a NAS's drives, or drag a
+  card's corner to make it any size. What it grows over moves aside, *Undo* takes it back, and every browser shows the same.
+- **TrueNAS pools show the sizes TrueNAS shows**: what you can really use, with used and free space, instead of the raw size with parity.
+  Space reserved for volumes now counts as used, so a pool that is nearly given away can start to warn.
+- IP addresses on the map are no longer cut off.
 - New exact models: Beelink Mini S12 Pro, Dell OptiPlex 7050 Micro and TinyPilot Voyager 2a.
 - **More models with every port in its place.** The order of the ports is now confirmed on a manual or photo for the Lenovo M700, M900, M910q and P330 Tiny,
   OptiPlex 5050 Micro, Wyse 5070, HP t630 and the back of the t620, Mac mini M1 and M4, Raspberry Pi 3B, Orange Pi 5 Plus, ODROID-H4+, Turing Pi 2,

@@ -3,7 +3,9 @@
 // a NAS, also its pools with the drives in each. Built from what the other
 // pages already read.
 
-import type { DeviceDTO, HealthDTO, HealthStatus, ServiceDTO, Status, TopoNode } from "./api";
+import type { DeviceDTO, HealthDTO, HealthStatus, MapCard, ServiceDTO, Status, TopoNode } from "./api";
+import { NODE_H, NODE_W } from "./layout";
+import { poolSpace } from "./poolSpace";
 
 export interface ServiceRow {
   key: string;
@@ -23,7 +25,8 @@ export interface PoolBlock {
   name: string;
   status?: HealthStatus; // none for drives that are in no pool
   used?: number; // percent
-  about: string; // "raidz1 · 24 TB"
+  about: string; // "raidz1", with its size when that is all there is: "raidz1 · 24 TB"
+  space?: { used: string; free: string }; // as the NAS shows it
   drives: Drive[];
   drivesAbout: string; // "4 × 8.0 TB HDD · 36–38 °C"
 }
@@ -35,7 +38,7 @@ export interface CardDetails {
 }
 
 const MAX_PORTS = 3;
-/** What a card lists, in two columns; the rest is a count (decision 0112). */
+/** What a card lists until all of it is asked for (decisions 0112, 0123). */
 export const MAX_SERVICES = 12;
 
 /** A size as the API gives it: bytes, or text such as "8000 GB". */
@@ -127,11 +130,13 @@ function storage(items: HealthDTO[]): PoolBlock[] {
     const mine = members(p);
     for (const h of mine) inPool.add(h.name);
     const d = p.detail ?? {};
+    const space = p.kind === "pool" ? poolSpace(d) : undefined;
     return {
       name: p.name,
       status: p.status,
       used: p.used_pct,
-      about: [text(d.layout), sizeText(p.kind === "pool" ? d.size : d.total)].filter(Boolean).join(" · "),
+      space,
+      about: [text(d.layout), space ? "" : sizeText(p.kind === "pool" ? d.size : d.total)].filter(Boolean).join(" · "),
       drives: mine.map(drive),
       drivesAbout: drivesAbout(mine),
     };
@@ -173,13 +178,36 @@ export function cardDetails(nodes: TopoNode[], devices: DeviceDTO[], services: S
   return out;
 }
 
-/** Roughly how tall the details make a card, for placing devices before
- * they've been drawn. */
-export function detailsHeight(d: CardDetails | undefined): number {
+/** The narrowest and widest a card can be made, and the least height that still shows some of a list. */
+export const CARD_MAX_W = 1000;
+export const CARD_MIN_H = 150;
+
+const INNER = 24; // the card's border and its lists' padding
+
+/** How a card of this width sets out its lists. */
+export function listColumns(w: number): { services: number; pools: number } {
+  return { services: Math.max(2, Math.floor((w - INNER) / 150)), pools: Math.max(1, Math.floor((w - INNER) / 200)) };
+}
+
+export const has = (card: MapCard | undefined, word: NonNullable<MapCard["look"]>[number]) => !!card?.look?.includes(word);
+
+/** How many of the running things a card lists: all when asked, or when it was given a height, which then decides. */
+export const listed = (d: CardDetails, card?: MapCard) => (has(card, "all") || card?.h ? d.services.length : Math.min(d.services.length, MAX_SERVICES));
+
+/** Roughly how much taller than a usual card its lists make it, for placing devices before they've been drawn. */
+export function detailsHeight(d: CardDetails | undefined, card?: MapCard): number {
   if (!d) return 0;
-  const rows = Math.ceil(Math.min(d.services.length, MAX_SERVICES) / 2);
-  const notes = Number(d.services.length > MAX_SERVICES) + Number(d.stopped.length > 0);
-  const running = rows || notes ? 34 + 18 * rows + 18 * notes : 0;
-  const pools = d.pools.reduce((h, p) => h + 30 + (p.used === undefined ? 0 : 9) + (p.drives.length ? 18 + 30 * Math.ceil(p.drives.length / 8) : 0), 0);
-  return running + (pools ? pools + 14 : 0);
+  const cols = listColumns(card?.w ?? NODE_W);
+  let h = 0;
+  if (d.pools.length > 0) {
+    h += has(card, "no-pools") ? 36 : 39;
+    const perRow = Math.floor(((card?.w ?? NODE_W) - INNER - 14 * (cols.pools - 1)) / cols.pools / 26);
+    const tall = (p: PoolBlock) => 18 + (p.used === undefined ? 0 : 8) + (p.space ? 15 : 0) + (p.drives.length && !has(card, "no-drives") ? 19 + 30 * Math.ceil(p.drives.length / perRow) : 0);
+    if (!has(card, "no-pools")) for (let i = 0; i < d.pools.length; i += cols.pools) h += Math.max(...d.pools.slice(i, i + cols.pools).map(tall)) + (i > 0 ? 9 : 0);
+  }
+  if (d.services.length > 0 || d.stopped.length > 0) {
+    h += has(card, "no-running") ? 36 : 39;
+    if (!has(card, "no-running")) h += 18 * (Math.ceil(listed(d, card) / cols.services) + Number(d.services.length > MAX_SERVICES) + Number(d.stopped.length > 0));
+  }
+  return card?.h ? Math.min(h, Math.max(0, card.h - NODE_H)) : h;
 }

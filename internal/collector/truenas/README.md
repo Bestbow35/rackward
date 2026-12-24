@@ -38,6 +38,9 @@ Every filesystem with a `used` property, except the boot pool and TrueNAS's own 
 `Snapshots` adds up the children's (their space is in `used`); `Own` = `referenced`, what a mount of it shows.
 Fixture: `testdata/truenas/synthetic-storage` (hand-written; the lab recording has names only).
 
+A pool's `UsedPct` and `usable` / `used` / `available` come from its root dataset (`usablePools`, decision 0123), as on TrueNAS's Storage
+page; the raw `size` / `allocated` / `free` of `pool.query` count parity and leave out reservations. The boot pool has only those.
+
 ## Apps (plan §3: "pools, disks, NICs, apps")
 `app.query` with `retrieve_config: false`: configurations hold passwords and are never asked for; the wire type
 decodes no environment, volumes, images or networks, and portal host names are replaced on decoding. A failed or

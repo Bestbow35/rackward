@@ -14,6 +14,7 @@ import {
   sideCorner,
   sideOf,
   strayMembers,
+  makeRoom, spanOf, type Space,
   treeLayout,
   wholeGroups,
   wholeWiFiOf,
@@ -475,20 +476,38 @@ describe("treeLayout on a large network", () => {
     for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(Math.abs(a.x - b.x) >= NODE_W - 30 || Math.abs(a.y - b.y) >= 46).toBe(true);
   });
 
+  it("moves what a card grew over out of its way, and what that covers", () => {
+    const box = (x: number, y: number, w = 230, h = 100): Space => ({ x, y, w, h });
+    const all: [string, Space][] = [["pve", box(0, 0, 400, 300)], ["nas", box(280, 0)], ["ws", box(530, 0)], ["ilo", box(0, 200)], ["far", box(0, 900)], ["under", box(20, 50)]];
+    const to = makeRoom(new Map(all), "pve", box(0, 0, 230, 150));
+    expect(Object.fromEntries(to)).toEqual({ nas: { x: 424, y: 0 }, ws: { x: 678, y: 0 }, ilo: { x: 0, y: 324 } });
+    expect(makeRoom(new Map(all), "pve", box(0, 0, 400, 300)).size).toBe(0); // it didn't grow
+  });
+
+  it("gives a card that was made wider the columns it needs", () => {
+    expect([230, 246, 250, 520, 521].map(spanOf)).toEqual([1, 1, 2, 2, 3]);
+    const nodes = [node("sw", "switch"), node("a", "server"), node("big", "server"), node("z", "server")];
+    const ps = treeLayout(nodes, [join("sw", "a"), join("sw", "big"), join("sw", "z")], () => 200, (id) => (id === "big" ? spanOf(700) : 1));
+    const x = (id: string) => ps.get(id)!.x;
+    const mid = x("big") + NODE_W / 2; // it reaches 350 to each side of that
+    expect(mid - 350).toBeGreaterThan(x("a") + NODE_W);
+    expect(mid + 350).toBeLessThan(x("z"));
+  });
+
   it("puts a second row where its cables pass between the devices above, also under wide fronts", () => {
-    for (const wide of [() => false, (id: string) => id === "sw" || id === "big"]) {
+    for (const span of [() => 1, (id: string) => (id === "sw" || id === "big" ? 2 : 1)]) {
       const nodes = [node("rt", "router"), node("sw", "switch"), node("big", "switch"), node("lite", "switch")];
       const links = [join("rt", "sw"), join("sw", "big"), join("sw", "lite")];
       for (const s of ["big", "lite"]) for (let i = 0; i < 7; i++) (nodes.push(node(`${s}${i}`, "ap")), links.push(join(s, `${s}${i}`)));
       for (let i = 0; i < 6; i++) (nodes.push(node(`cam${i}`, "other")), links.push(join("sw", `cam${i}`)));
       for (let i = 0; i < 6; i++) (nodes.push(node(`c${i}`, "client")), links.push(join("sw", `c${i}`)));
-      const ps = treeLayout(nodes, links, () => 0, wide);
+      const ps = treeLayout(nodes, links, () => 0, span);
       const c = ps.get("c0")!;
       const way = c.x - 16;
       const above = nodes.filter((n) => n.kind !== "client" && ps.get(n.id)!.y > ps.get("sw")!.y && ps.get(n.id)!.y < c.y);
       expect(above.length).toBeGreaterThan(5); // it is a second row
       for (const n of above) {
-        const side = wide(n.id) ? 145 : 0;
+        const side = span(n.id) > 1 ? 145 : 0;
         const x = ps.get(n.id)!.x;
         expect(way > x - side && way < x + NODE_W + side, `${n.id} is over the cable`).toBe(false);
       }

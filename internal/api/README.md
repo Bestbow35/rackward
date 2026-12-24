@@ -2,7 +2,8 @@
 Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serves the embedded
 `web/dist` for every non-API path (SPA fallback to index.html). Decision 0009 has the reasoning.
 
-- **Reads only**, through `Data` (the store). The writes are map positions (`PUT /api/layout` → `store.SaveLayout`),
+- **Reads only**, through `Data` (the store). The writes are map positions and how cards look (`PUT /api/layout` → `store.SaveLayout`,
+  `cards` → `store.SaveMapCards`, answered as a node's `card`, decision 0123),
   access points' Wi-Fi groups on the map (`PUT | DELETE /api/wifi-groups/{id}`, `PUT /api/wifi-groups/{id}/out`
   → `store.SaveWiFiGroup` / `DeleteWiFiGroup` / `SetWiFiGroupOut`, decision 0059; saving one unpins, in the same
   write, the access point's Wi-Fi-only devices not taken out of it (`wifiMembers`, the map's own rule via

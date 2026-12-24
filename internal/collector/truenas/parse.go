@@ -71,6 +71,9 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 	if err := parseStorage(snap, raw, boot.Name); err != nil {
 		return nil, err
 	}
+	if err := usablePools(snap, raw); err != nil {
+		return nil, err
+	}
 	if m, ok := raw["_storage_missing.txt"]; ok {
 		snap.Warnf("dataset sizes not read: %s", strings.TrimSpace(string(m)))
 	}
@@ -216,6 +219,36 @@ func parseHealth(snap *collector.Snapshot, raw collector.Raw) error {
 		snap.Health = append(snap.Health, h)
 	}
 	snap.HealthRead = append(snap.HealthRead, devKey)
+	return nil
+}
+
+// usablePools gives each pool the sizes TrueNAS's own Storage page shows (decision 0123): what its root dataset uses and
+// can still take. The pool's own numbers count parity as space and leave out what is reserved for volumes, so a pool
+// that is half given away can look empty. They stay the ones used for the boot pool, which has no datasets in the
+// list, and when the datasets couldn't be read.
+func usablePools(snap *collector.Snapshot, raw collector.Raw) error {
+	var ds Datasets
+	if ok, err := decode(raw, FileDatasets, &ds); err != nil || !ok {
+		return err
+	}
+	for _, d := range ds {
+		if d.Name != d.Pool || d.Used == nil || d.Available == nil {
+			continue
+		}
+		used, total := d.Used.Parsed, d.Used.Parsed+d.Available.Parsed
+		if total <= 0 {
+			continue
+		}
+		for i := range snap.Health {
+			h := &snap.Health[i]
+			if h.Kind != model.HealthPool || h.Name != d.Pool {
+				continue
+			}
+			pct := float64(used) / float64(total) * 100
+			h.UsedPct = &pct
+			h.Detail["usable"], h.Detail["used"], h.Detail["available"] = total, used, d.Available.Parsed
+		}
+	}
 	return nil
 }
 

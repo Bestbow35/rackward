@@ -1679,6 +1679,23 @@ a.linklike:hover {
   text-overflow: ellipsis;
   margin-top: 1px;
 }
+/* the model gives way, never the address (decision 0123) */
+.node-addr {
+  display: flex;
+}
+.node-addr span {
+  flex: none;
+}
+.node-addr span:not(:last-child) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.node-addr span + span::before {
+  content: "·";
+  margin: 0 4px;
+}
 .node-state {
   align-self: flex-start;
   flex: none;
@@ -1748,11 +1765,16 @@ a.linklike:hover {
   color: var(--down);
   background: color-mix(in srgb, var(--down) 13%, var(--node-bg));
 }
+/* in the corner, so what is under the name has the whole width */
 .node-top > .node-dot {
-  align-self: flex-start;
+  position: absolute;
+  top: 16px;
+  right: 13px;
   width: 9px;
   height: 9px;
-  margin: 4px 2px 0 0;
+}
+.node:not(.compact, .fronted) .node-name {
+  padding-right: 16px;
 }
 .nf.kind {
   margin-left: auto;
@@ -1986,9 +2008,28 @@ a.linklike:hover {
   padding: 8px 11px 6px;
   gap: 9px;
 }
+/* the fact under the icon and the name, as wide as the card: an address fits beside its port */
+.far .node:not(.compact, .fronted) .node-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  row-gap: 4px;
+}
+.far .node:not(.compact, .fronted) .node-body {
+  display: contents;
+}
+.far .node:not(.compact, .fronted) .node-far {
+  grid-area: 2 / 1 / auto / -1;
+}
+.far .node:not(.compact, .fronted) .node-name {
+  padding-right: 14px;
+}
+.far .node:not(.compact, .fronted) .node-top > .node-state {
+  grid-area: 1 / 3;
+}
 .far .node:not(.compact) .node-icon {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
 }
 .far .node:not(.compact) .node-name {
   font-size: 21px;
@@ -2053,8 +2094,19 @@ a.linklike:hover {
   font-size: 16px;
   padding: 2px 8px;
 }
-.far .nd-title {
+.far .nd-title .nd-fold {
   font-size: 13px;
+}
+.far .nd-title .nd-side,
+.far .nd-more {
+  font-size: 13px;
+}
+.far .nd-space {
+  font-size: 12px;
+}
+.far .nd-grip {
+  width: 40px;
+  height: 40px;
 }
 .far .nd-services li,
 .far .nd-pool-head {
@@ -2223,24 +2275,114 @@ a.linklike:hover {
   padding: 8px 11px 10px;
   text-align: left;
 }
+.node:has(.node-lists) {
+  display: flex;
+  flex-direction: column;
+}
+.node:has(.node-lists) > :not(.node-lists) {
+  flex: none;
+}
+/* a card made shorter than its lists (CardLists.tsx, decision 0123) scrolls them */
+.node-lists {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
 .nd-title {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 5px;
-  font: 700 9.5px/1.3 var(--font);
+  height: 17px;
+  margin-bottom: 3px;
+}
+.nd-title:last-child {
+  margin-bottom: 0;
+}
+.nd-title button,
+.nd-more {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: 600 10px/17px var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nd-title .nd-fold {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  margin-left: -3px;
+  font-weight: 700;
+  font-size: 9.5px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
+  text-align: left;
   color: var(--k);
 }
-.nd-title span {
+.nd-fold span {
   color: var(--muted);
+}
+.nd-title button:hover,
+.nd-more:hover {
+  color: var(--ink);
+}
+.nd-more {
+  display: block;
+  height: 18px;
+  color: var(--accent);
+}
+/* the card being resized is over the others until they make room */
+.react-flow__node:has(.nd-grip:active) {
+  z-index: 1001 !important;
+}
+/* the corner that resizes a card: there when it is pointed at or picked */
+.nd-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px 0 12px;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+}
+.nd-grip svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.node:hover > .nd-grip,
+.node.sel > .nd-grip,
+.nd-grip:focus-visible {
+  opacity: 1;
+}
+.nd-grip:hover {
+  color: var(--ink);
+  background: var(--chip);
 }
 .nd-services {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   column-gap: 12px;
 }
 .nd-services li {
@@ -2270,12 +2412,33 @@ a.linklike:hover {
   font-size: 10px;
   color: var(--muted);
 }
-.nd-pool + .nd-pool {
-  margin-top: 9px;
+.nd-pools {
+  display: grid;
+  gap: 9px 14px;
 }
+.nd-pool {
+  min-width: 0;
+}
+.nd-space {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  height: 13px;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.nd-space span:first-child {
+  color: var(--ink);
+}
+/* as tall zoomed out, where its text is larger */
 .nd-pool-head {
   display: flex;
   align-items: baseline;
+  height: 18px;
+  line-height: 18px;
   gap: 6px;
   font-size: 11.5px;
 }
@@ -8471,6 +8634,29 @@ label.radio {
   font-weight: 500;
   font-size: 10.5px;
   color: var(--muted);
+}
+.bmc-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.node.bmc .node-name small,
+.bmc-tag {
+  flex: none;
+}
+/* zoomed out its address fits when the icon, which says no more than its tag, makes room */
+.far .node.bmc .node-icon {
+  display: none;
+}
+.far .node.compact.bmc {
+  max-width: 262px;
+  padding-left: 11px;
+}
+.far .node.bmc .node-name {
+  font-size: 15px;
+}
+.far .node.bmc .node-name small {
+  font-size: 12px;
 }
 .bmc-tag {
   font-size: 10px;

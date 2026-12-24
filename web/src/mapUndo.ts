@@ -2,12 +2,13 @@
 // change, and what to save to get back to it. Kept while the page is open, also
 // when another page is looked at in between.
 
-import type { Point, WiFiGroup } from "./api";
+import type { MapCard, Point, WiFiGroup } from "./api";
 
 /** Where everything stood: null is a Wi-Fi device without a place of its own (it follows its access point). */
 export interface Snapshot {
   at: Map<string, Point | null>;
   groups: WiFiGroup[];
+  cards?: Map<string, MapCard>; // those that don't look as usual
 }
 
 export interface Step {
@@ -32,11 +33,15 @@ export interface Changes {
   setGroups: WiFiGroup[];
   dropGroups: string[]; // by access point
   out: { ap: string; id: string; out: boolean }[]; // taken out of, or back in, a Wi-Fi group
+  cards: ({ device_id: string } & MapCard)[];
 }
 
 const samePoint = (a: Point, b: Point) => Math.round(a.x) === Math.round(b.x) && Math.round(a.y) === Math.round(b.y);
 const sameGrid = (a: WiFiGroup, b: WiFiGroup) =>
   a.by === b.by && a.count === b.count && a.gap_x === b.gap_x && a.gap_y === b.gap_y && a.dx === b.dx && a.dy === b.dy;
+
+const sameCard = (a: MapCard = {}, b: MapCard = {}) =>
+  a.w === b.w && a.h === b.h && [...(a.look ?? [])].sort().join() === [...(b.look ?? [])].sort().join();
 
 /** What to save to go from `now` back to `before`. Devices that joined the map since stay where they are. */
 export function back(before: Snapshot, now: Snapshot): Changes {
@@ -59,5 +64,10 @@ export function back(before: Snapshot, now: Snapshot): Changes {
     for (const id of g.out) if (!is.includes(id)) out.push({ ap: g.ap_id, id, out: true });
     for (const id of is) if (!g.out.includes(id)) out.push({ ap: g.ap_id, id, out: false });
   }
-  return { save, clear, setGroups, dropGroups, out };
+  const cards: Changes["cards"] = [];
+  for (const id of new Set([...(before.cards?.keys() ?? []), ...(now.cards?.keys() ?? [])])) {
+    const [was, is] = [before.cards?.get(id), now.cards?.get(id)];
+    if (!sameCard(was, is)) cards.push({ device_id: id, ...was });
+  }
+  return { save, clear, setGroups, dropGroups, out, cards };
 }

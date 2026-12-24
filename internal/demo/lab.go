@@ -815,9 +815,11 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 	}
 	at := st.at.UTC()
 	scrub := at.Add(-11 * 24 * time.Hour).Truncate(time.Hour)
+	const tib = int64(1) << 40
 	// tank: two six-disk RAID-Z2 vdevs of 16 TB disks (sda–sdl); sdc drops out in the script.
-	tank := model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "tank", Status: model.HealthOK, UsedPct: pct(58),
-		LastScrub: &scrub, Detail: map[string]any{"layout": "2 × raidz2", "state": "ONLINE", "size": "128 TB", "disks": 12}}
+	tank := model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "tank", Status: model.HealthOK, UsedPct: pct(58.6),
+		LastScrub: &scrub, Detail: map[string]any{"layout": "2 × raidz2", "state": "ONLINE", "size": "128 TB", "disks": 12,
+			"usable": 116 * tib, "used": 68 * tib, "available": 48 * tib}}
 	switch {
 	case st.diskOffline:
 		tank.Status, tank.Reasons = model.HealthDegraded, []string{"DEGRADED: sdc is OFFLINE"}
@@ -840,8 +842,9 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 		s.Health = append(s.Health, d)
 	}
 	s.Health = append(s.Health,
-		model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "apps", Status: model.HealthOK, UsedPct: pct(27),
-			LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "2 TB"}},
+		model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "apps", Status: model.HealthOK, UsedPct: pct(27.8),
+			LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "2 TB",
+				"usable": tib * 18 / 10, "used": tib / 2, "available": tib * 13 / 10}},
 		model.Health{DeviceKey: "nas", Kind: model.HealthPool, Name: "boot-pool", Status: model.HealthOK, UsedPct: pct(4),
 			LastScrub: &scrub, Detail: map[string]any{"layout": "mirror", "state": "ONLINE", "size": "240 GB"}},
 		in("apps", disk("nas", "nvme0n1", "WD Red SN700 2TB", "ssd", 2000, 96, 41)),
@@ -850,7 +853,6 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 		in("boot-pool", disk("nas", "sdn", "Dell BOSS-S1 M.2 240GB", "ssd", 240, 99, 34)),
 	)
 	// Dataset sizes (decision 0046): what the Media page's storage picker lists.
-	const tib = int64(1) << 40
 	for _, d := range []struct {
 		name              string
 		used, avail, snap int64

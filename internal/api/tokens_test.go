@@ -555,7 +555,9 @@ func (summaryData) Layout(context.Context) (map[string]store.Position, error) { 
 func (summaryData) SaveLayout(context.Context, []store.Position) ([]string, error) {
 	return nil, nil
 }
-func (summaryData) ClearLayout(context.Context, []string) error { return nil }
+func (summaryData) ClearLayout(context.Context, []string) error                { return nil }
+func (summaryData) MapCards(context.Context) (map[string]store.MapCard, error) { return nil, nil }
+func (summaryData) SaveMapCards(context.Context, []store.MapCard) error        { return nil }
 func (summaryData) WiFiGroups(context.Context) ([]store.WiFiGroup, error) {
 	return nil, nil
 }

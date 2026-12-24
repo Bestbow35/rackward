@@ -1024,6 +1024,7 @@ it's sent.
 TrueNAS 25.10 has no SMART API any more: a disk's health comes from its state in its pool (ONLINE,
 OFFLINE, FAULTED, REMOVED…), its read/write/checksum error counters, and TrueNAS's own SMART and
 temperature alerts.
+A pool's size, used and free space are the ones on TrueNAS's own *Storage* page (usable space, without parity).
 
 ### Create read-only access
 *Credentials → Users → Add*: username `rackward`, role **Read-only Administrator**, no shell.

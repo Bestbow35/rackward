@@ -10,6 +10,39 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
+// How a card looks (decision 0123): kept beside its place, gone when it looks as usual again.
+func TestMapCards(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC), GoneAfter: 2})
+	if _, err := s.SaveCycle(ctx, next, evs, nil); err != nil {
+		t.Fatal(err)
+	}
+	id := next.Devices[0].ID
+	save := func(c MapCard) error {
+		c.DeviceID = id
+		return s.SaveMapCards(ctx, []MapCard{c, {DeviceID: "dev_nope", W: 300}})
+	}
+	if err := save(MapCard{W: 400, Look: []string{"all", "no-drives"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.MapCards(ctx)
+	if c := got[id]; err != nil || len(got) != 1 || c.W != 400 || c.H != 0 || len(c.Look) != 2 || c.Look[1] != "no-drives" {
+		t.Fatalf("cards %+v, %v", got, err)
+	}
+	for _, bad := range []MapCard{{W: 20}, {H: 1e6}, {Look: []string{"x"}}, {Look: []string{"all", "all"}}} {
+		if save(bad) == nil {
+			t.Errorf("saved %+v", bad)
+		}
+	}
+	if err := save(MapCard{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.MapCards(ctx); err != nil || len(got) != 0 {
+		t.Errorf("as usual again: %+v, %v", got, err)
+	}
+}
+
 func TestLayoutRoundTripAndSkipsUnknownDevices(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)

@@ -10,6 +10,13 @@ export interface Point {
   y: number;
 }
 
+/** How a device's card looks on the map, when not as usual (decision 0123). */
+export interface MapCard {
+  w?: number; // map pixels; none: as wide as usual
+  h?: number; // none: as tall as what it lists; a shorter one scrolls
+  look?: ("all" | "no-running" | "no-pools" | "no-drives")[]; // listed in full, folded away
+}
+
 export interface TopoNode {
   id: string;
   wifi_only?: boolean; // on the map only because every Wi-Fi device was asked for
@@ -29,6 +36,7 @@ export interface TopoNode {
   guests?: { total: number; running: number };
   health?: HealthBadge; // disks, pools, storage, backups (M7)
   position: Point | null;
+  card?: MapCard;
   bmc?: BMCRef; // its iLO / iDRAC (decision 0019)
   bmc_of?: BMCHost; // it is the iLO / iDRAC of this
   no_data?: NoData;
@@ -3312,8 +3320,8 @@ export const api = {
     p.set("format", format);
     return `/api/logs/export?${p}`;
   },
-  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = []) =>
-    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear }),
+  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = [], cards: ({ device_id: string } & MapCard)[] = []) =>
+    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear, cards }),
   saveWiFiGroup: (ap: string, c: Omit<WiFiGroup, "ap_id" | "out">) =>
     call<{ saved: boolean }>("PUT", `/api/wifi-groups/${encodeURIComponent(ap)}`, c),
   deleteWiFiGroup: (ap: string) => call<{ deleted: boolean }>("DELETE", `/api/wifi-groups/${encodeURIComponent(ap)}`),
