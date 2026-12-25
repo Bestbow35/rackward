@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.18.0 — 2026-12-25
 
 - **Cards on the map, the way you want them.** *Show all* lists everything that runs on a server. Fold any list away, hide a NAS's drives, or drag a
   card's corner to make it any size. What it grows over moves aside, *Undo* takes it back, and every browser shows the same.
