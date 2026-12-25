@@ -291,3 +291,137 @@ func TestAppsKeptWhenTheAppServiceIsDown(t *testing.T) {
 		t.Error("apps removed because the app service was down")
 	}
 }
+
+// controller is a UniFi controller listing these devices, each on its own
+// port of sw-01.
+func controller(name string, devs ...model.Device) *collector.Snapshot {
+	s := collector.NewSnapshot(name, "unifi")
+	for i, d := range devs {
+		d.Key, d.Source, d.Status = "mac:"+d.MACs[0], "unifi", model.StatusUp
+		s.Devices = append(s.Devices, d)
+		s.Interfaces = append(s.Interfaces, model.Interface{DeviceKey: d.Key, Name: "Port 1", MAC: d.MACs[0],
+			Kind: model.IfRJ45, OperUp: true, Source: "unifi"})
+		if i > 0 {
+			s.Neighbors = append(s.Neighbors, model.Neighbor{DeviceKey: "mac:" + devs[0].MACs[0], LocalPort: "Port 1",
+				ChassisID: d.MACs[0], PortID: "Port 1", Source: "unifi"})
+		}
+	}
+	return s
+}
+
+func gear(kind model.DeviceKind, name, mac string) model.Device {
+	return model.Device{Kind: kind, Name: name, MACs: []string{mac}, ChassisID: mac}
+}
+
+var (
+	ctlSwitch = gear(model.KindSwitch, "sw-01", "02:00:00:00:02:01")
+	ctlAP     = gear(model.KindAP, "ap-garage", "02:00:00:00:02:02")
+	ctlCam    = gear(model.KindOther, "cam-01", "02:00:00:00:02:03")
+)
+
+// Decision 0128: gone without a word after two scans, removed after 15 minutes.
+func TestDeviceDeletedFromUniFi(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(controller("gw", ctlSwitch, ctlAP)))
+	id := w.device("ap-garage").ID
+	if len(w.state.Links) != 1 {
+		t.Fatalf("no cable to the access point: %+v", w.state.Links)
+	}
+	left := snaps(controller("gw", ctlSwitch))
+	for i, present := range []bool{true, false} {
+		evs := w.cycle(left)
+		if d := w.device("ap-garage"); len(evs) != 0 || !d.Unlisted || d.Present != present {
+			t.Fatalf("scan %d: %+v\n%s", i+1, d, kinds(evs))
+		}
+	}
+	evs := w.cycle(left)
+	want(t, evs, model.EventDeviceRemoved)
+	if w.find("ap-garage") != nil || len(w.state.Links) != 0 || len(w.state.Removed) != 0 ||
+		!strings.HasSuffix(evs[0].Summary, "deleted from UniFi") {
+		t.Errorf("%+v %+v\n%s", w.state.Links, w.state.Removed, kinds(evs))
+	}
+	w.cycle(snaps(controller("gw", ctlSwitch, ctlAP)))
+	if got := w.device("ap-garage").ID; got != id {
+		t.Errorf("adopted again: ID %s, was %s", got, id)
+	}
+}
+
+// Removed and adopted again within 15 minutes: the same device, no "is back".
+func TestDeviceAdoptedAgain(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(controller("gw", ctlSwitch, ctlAP)))
+	w.cycle(snaps(controller("gw", ctlSwitch)))
+	w.cycle(snaps(controller("gw", ctlSwitch)))
+	evs := w.cycle(snaps(controller("gw", ctlSwitch, ctlAP)))
+	if d := w.device("ap-garage"); !d.Present || d.Unlisted || slices.ContainsFunc(evs, func(e model.Event) bool { return e.Kind == model.EventDeviceBack }) {
+		t.Errorf("%+v\n%s", d, kinds(evs))
+	}
+}
+
+// One that was already "gone" before this rule goes on the next scan.
+func TestLongGoneUniFiDeviceIsRemoved(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(controller("gw", ctlSwitch, ctlAP)))
+	for i := range w.state.Devices {
+		if d := &w.state.Devices[i]; d.Name == "ap-garage" {
+			d.Present, d.Missing = false, 500
+		}
+	}
+	w.now = w.now.Add(24 * time.Hour)
+	want(t, w.cycle(snaps(controller("gw", ctlSwitch))), model.EventDeviceRemoved)
+}
+
+// What isn't proof that a device was deleted.
+func TestUniFiDeviceKept(t *testing.T) {
+	seen := collector.NewSnapshot("rt", "openwrt")
+	seen.Devices = []model.Device{{Key: "client:x", Kind: model.KindClient, MACs: ctlAP.MACs, Status: model.StatusUp, Observed: true, Source: "openwrt"}}
+	seen.Interfaces = []model.Interface{{DeviceKey: "client:x", MAC: ctlAP.MACs[0], Kind: model.IfEthernet, Source: "openwrt"}}
+	for _, tt := range []struct {
+		name   string
+		dev    model.Device
+		first  *collector.Snapshot // also there in the first scan
+		after  []*collector.Snapshot
+		failed []string
+	}{
+		{"the controller failed", ctlAP, nil, nil, []string{"gw"}},
+		{"it lists nothing", ctlAP, nil, []*collector.Snapshot{controller("gw")}, nil},
+		{"another controller answers, its own lists nothing", ctlAP, nil, []*collector.Snapshot{controller("gw"), controller("gw-2", gear(model.KindSwitch, "sw-09", "02:00:00:00:02:09"))}, nil},
+		{"moved to another controller", ctlAP, nil, []*collector.Snapshot{controller("gw", ctlSwitch), controller("gw-2", ctlAP)}, nil},
+		{"a router still sees it", ctlAP, nil, []*collector.Snapshot{controller("gw", ctlSwitch), seen}, nil},
+		{"another source that knows it failed", ctlAP, seen, []*collector.Snapshot{controller("gw", ctlSwitch)}, []string{"rt"}},
+		{"a camera", ctlCam, nil, []*collector.Snapshot{controller("gw", ctlSwitch)}, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorld(t)
+			start := []*collector.Snapshot{controller("gw", ctlSwitch, tt.dev)}
+			if tt.first != nil {
+				start = append(start, tt.first)
+			}
+			w.cycle(snaps(start...))
+			for range 6 {
+				w.cycle(snaps(tt.after...), tt.failed...)
+			}
+			if w.find(tt.dev.Name) == nil {
+				t.Error("removed")
+			}
+		})
+	}
+}
+
+// Another vendor's switch that UniFi only sees as a client isn't UniFi's to delete.
+func TestForeignSwitchIsNotUniFis(t *testing.T) {
+	own := collector.NewSnapshot("sw", "routeros")
+	mac := "02:00:00:00:02:07"
+	own.Devices = []model.Device{{Key: "self", Kind: model.KindSwitch, Name: "sw-07", MACs: []string{mac}, Status: model.StatusUp, Source: "routeros"}}
+	ctl := controller("gw", ctlSwitch)
+	ctl.Devices = append(ctl.Devices, model.Device{Key: "client:" + mac, Kind: model.KindClient, MACs: []string{mac}, Status: model.StatusUp, Observed: true, Source: "unifi"})
+	ctl.Interfaces = append(ctl.Interfaces, model.Interface{DeviceKey: "client:" + mac, MAC: mac, Kind: model.IfEthernet, Source: "unifi"})
+	w := newWorld(t)
+	w.cycle(snaps(own, ctl))
+	for range 6 {
+		w.cycle(snaps(controller("gw", ctlSwitch)))
+	}
+	if d := w.find("sw-07"); d == nil || d.Present || d.Unlisted {
+		t.Errorf("%+v, want it kept as gone", d)
+	}
+}

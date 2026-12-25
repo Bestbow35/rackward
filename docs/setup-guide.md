@@ -416,6 +416,9 @@ collectors:
 One entry covers every UniFi device that console manages.
 
 ### Notes
+- **Removed devices:** a switch, access point or gateway that you remove in UniFi leaves Rackward too, about 15 minutes after it was
+  last seen, with its cables and its place in the rack. One that is only off or unplugged stays: UniFi still lists it as offline. A
+  failed read removes nothing, and neither does an answer without any device. Cameras and other Protect or Access devices stay as *gone*.
 - The API reports **model codes** (`USPM24P`, `UAPA693`), not names. Rackward resolves them
   automatically from Ubiquiti's public device catalog (decision 0003). Nothing to configure.
 - UniFi devices see each other via LLDP from both ends, so UniFi-to-UniFi cables are

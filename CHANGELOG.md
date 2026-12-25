@@ -23,6 +23,8 @@ source carries; set it to the new number with the release's section.
 - IP addresses on the map are no longer cut off.
 - **Deleting an app or guest no longer looks like an outage.** When you delete a TrueNAS app, or a VM or container on Proxmox, Rackward first makes sure
   that it's really gone and then sends nothing. A deleted TrueNAS app now leaves the inventory by itself. One that crashed or stopped still alerts.
+- **Remove a device in UniFi and it leaves Rackward too.** A switch, access point or gateway that you removed there used to stay on the map as "gone"
+  forever. Now it goes by itself after about 15 minutes. One that's only off or unplugged stays, and still alerts.
 - New exact models: Beelink Mini S12 Pro, Dell OptiPlex 7050 Micro and TinyPilot Voyager 2a.
 - **More models with every port in its place.** The order of the ports is now confirmed on a manual or photo for the Lenovo M700, M900, M910q and P330 Tiny,
   OptiPlex 5050 Micro, Wyse 5070, HP t630 and the back of the t620, Mac mini M1 and M4, Raspberry Pi 3B, Orange Pi 5 Plus, ODROID-H4+, Turing Pi 2,

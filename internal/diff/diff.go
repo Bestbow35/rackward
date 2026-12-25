@@ -13,7 +13,8 @@
 //     right away: the source said so explicitly.
 //   - A Proxmox VM or container its Proxmox source no longer lists is removed
 //     (device_removed) after GoneAfter cycles, or at once when another guest
-//     has taken its ID (deleted.go, decision 0048).
+//     has taken its ID (deleted.go, decision 0048). So is a UniFi switch, access
+//     point or gateway its controller no longer lists (decision 0128).
 //   - Fields listed in ManualFields are never overwritten; manual devices and
 //     links are never aged out by discovery.
 //   - An observed-only view (a controller's client entry) never overwrites a
@@ -317,6 +318,7 @@ func (d *differ) devices() {
 			gone[p.ID] = true
 		}
 	}
+	gear := d.unlistedGear()
 	for _, x := range plan {
 		if gone[x.match] {
 			continue // only another source's view of it: unlisted decides
@@ -331,7 +333,7 @@ func (d *differ) devices() {
 	// Not seen this cycle.
 	for i := range d.prev.Devices {
 		p := d.prev.Devices[i]
-		if d.claimed[p.ID] || gone[p.ID] {
+		if d.claimed[p.ID] || gone[p.ID] || gear[p.ID] {
 			continue
 		}
 		n := p
@@ -348,7 +350,7 @@ func (d *differ) devices() {
 		}
 		d.next[p.ID] = &n
 	}
-	d.unlisted(gone, replaced)
+	d.unlisted(gone, gear, replaced)
 }
 
 func (d *differ) add(c *model.Device, parent string) {
@@ -378,7 +380,7 @@ func (d *differ) update(p *Device, c *model.Device, parent string) {
 	}
 	d.next[p.ID] = &n
 
-	if !p.Present && !d.transientPrev(p) {
+	if !p.Present && !p.Unlisted && !d.transientPrev(p) { // unlisted: nothing said it was gone
 		d.emit(model.Event{Kind: model.EventDeviceBack, DeviceID: p.ID, Summary: label(&n.Device) + " is back",
 			Before: map[string]any{"present": false}, After: map[string]any{"present": true}})
 	}
@@ -757,6 +759,10 @@ func (d *differ) links(next *State) {
 					continue // a client's MAC-table link: drop it quietly
 				}
 				n.Status = LinkDown
+				if d.isUnlisted(p.A.DeviceID) || d.isUnlisted(p.B.DeviceID) {
+					out = append(out, n) // its device was deleted: not an outage
+					continue
+				}
 				d.emit(model.Event{Kind: model.EventLinkDown, DeviceID: p.A.DeviceID, LinkID: p.ID,
 					Summary: fmt.Sprintf("%s down (not seen for %d cycles)", d.linkLabel(&p.Link), n.Missing),
 					Before:  map[string]any{"status": LinkUp}, After: map[string]any{"status": LinkDown}})
@@ -767,6 +773,8 @@ func (d *differ) links(next *State) {
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	next.Links = out
 }
+
+func (d *differ) isUnlisted(id string) bool { return d.next[id] != nil && d.next[id].Unlisted }
 
 func (d *differ) inResult(id string) bool {
 	for _, l := range d.res.Links {

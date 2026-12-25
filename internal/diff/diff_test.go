@@ -194,12 +194,21 @@ func TestFailedCollectorDoesNotCount(t *testing.T) {
 }
 
 func TestDeviceGoneAndBack(t *testing.T) {
+	const ap = "mac:02:00:00:00:00:04" // single port, LLDP to the 26-port switch
+	lab := func(t *testing.T) map[string]*collector.Snapshot {
+		s := lab(t)
+		for i := range s["unifi"].Devices {
+			if d := &s["unifi"].Devices[i]; d.Key == ap {
+				d.Kind = model.KindOther // UniFi's own access points leave the inventory (decision 0128)
+			}
+		}
+		return s
+	}
 	w := newWorld(t)
 	w.cycle(lab(t))
 	drop := func() map[string]*collector.Snapshot {
 		s := lab(t)
 		u := s["unifi"]
-		ap := "mac:02:00:00:00:00:04" // an AP (single port, LLDP to the 26-port switch)
 		var ds []model.Device
 		for _, d := range u.Devices {
 			if d.Key != ap {

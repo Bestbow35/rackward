@@ -11,6 +11,9 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   answered with at least one, or made sure there are none: `GuestsComplete`; until removed the device is `Unlisted`) is dropped from the state after `GoneAfter` cycles, whatever else still sees its
   address or fails, with the containers inside it (`device_removed`); at once when another guest (other name, no MAC in
   common) has its ID. `State.Removed` keeps its MACs so observed records don't recreate it as a client.
+- Gear removed from UniFi (`deleted.go`, decision 0128): a switch, AP or gateway its own controller no longer lists (it answered with
+  at least one other; nothing else sees the device; no source of it failed) is `Unlisted`, quietly gone after `GoneAfter` cycles and
+  dropped (`device_removed`) once it hasn't been seen for 15 minutes. No `device_gone` / `link_down`, and its MAC isn't remembered.
 - Source-reported status changes are immediate: `guest_started/stopped`, `device_up/down`,
   plus `ip_changed`. `link_moved` when a new link takes a named port from a vanished one.
   `wifi_roamed` (`wifi.go`, decision 0053) when a device is on another access point than at the last fresh read (both

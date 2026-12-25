@@ -11,10 +11,14 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// Deleted Proxmox guests (decision 0048) and TrueNAS apps (decision 0124).
-// Everything else that disappears is kept as "gone", but a VM, container or app
+// Deleted Proxmox guests (decision 0048), TrueNAS apps (decision 0124) and
+// UniFi devices (decision 0128). Everything else that disappears is kept as "gone", but a VM, container or app
 // that the system it runs on no longer lists doesn't exist any more: after GoneAfter such cycles it leaves the inventory, with
 // its services, checks and whatever ran inside it.
+//
+// UniFi's switches, access points and gateways (decision 0128) leave the same
+// way: a controller keeps listing the ones that are off, so one that is
+// missing from its list was removed there.
 
 // listedBy names the system whose guest list decides whether d exists: its
 // collector kind and its name. "" = no list decides.
@@ -26,6 +30,49 @@ func listedBy(d *model.Device) (kind, name string) {
 		return "truenas", "TrueNAS"
 	}
 	return "", ""
+}
+
+// readoptWait: the least time a UniFi device stays after it was last seen.
+// Removing one and adopting it again is a usual repair, and leaving the
+// inventory costs it its place in the rack.
+const readoptWait = 15 * time.Minute
+
+// gearLister is the UniFi source whose device list decides whether a switch,
+// access point or gateway exists: the one that reported it itself (cid is its
+// correlate ID, "<source>/<key>"). "" = none decides. Cameras and the like
+// come from lists that are empty while their app is down: never decided here.
+func (d *differ) gearLister(x *model.Device, cid string) string {
+	if x.Observed || x.Source != "unifi" ||
+		(x.Kind != model.KindSwitch && x.Kind != model.KindAP && x.Kind != model.KindRouter) {
+		return ""
+	}
+	for _, s := range x.Sources {
+		if d.res.Collectors[s] == "unifi" && strings.HasPrefix(cid, s+"/") {
+			return s
+		}
+	}
+	return ""
+}
+
+// unlistedGear are the stored UniFi devices that their controller no longer
+// lists: it answered with at least one other, nothing else saw them, and no
+// source that knows them failed.
+func (d *differ) unlistedGear() map[string]bool {
+	listers := map[string]bool{}
+	for i := range d.res.Devices {
+		c := &d.res.Devices[i]
+		if s := d.gearLister(c, c.ID); s != "" {
+			listers[s] = true
+		}
+	}
+	out := map[string]bool{}
+	for i := range d.prev.Devices {
+		p := &d.prev.Devices[i]
+		if !d.claimed[p.ID] && listers[d.gearLister(&p.Device, p.CorrelateID)] && d.ok(p.Sources) {
+			out[p.ID] = true
+		}
+	}
+	return out
 }
 
 // forgetAfter: how long a deleted guest's MAC stays known after the last time
@@ -102,18 +149,27 @@ func (d *differ) forgotten(c *model.Device) bool {
 	return true
 }
 
-// unlisted handles the guests their system no longer lists: counted for
-// GoneAfter cycles (at once when another guest has taken the ID), then
-// removed. Another source still naming the guest's address changes nothing,
+// unlisted handles the guests and gear their system no longer lists: counted
+// for GoneAfter cycles (at once when another guest has taken the ID), then
+// removed. Gear shows as gone, without an event, until readoptWait is over. Another source still naming the guest's address changes nothing,
 // and neither does a failing one (the deleted guest may have been a source).
-func (d *differ) unlisted(gone, replaced map[string]bool) {
+func (d *differ) unlisted(gone, gear, replaced map[string]bool) {
 	removed := map[string]string{} // ID → why
 	for i := range d.prev.Devices {
 		p := d.prev.Devices[i]
-		if !gone[p.ID] {
+		if !gone[p.ID] && !gear[p.ID] {
 			continue
 		}
 		p.Missing, p.Unlisted = p.Missing+1, true
+		if gear[p.ID] {
+			p.Present = p.Present && p.Missing < d.o.GoneAfter
+			if p.Missing < d.o.GoneAfter || d.o.Now.Sub(p.LastSeen) < readoptWait {
+				d.next[p.ID] = &p
+			} else {
+				removed[p.ID] = "deleted from UniFi"
+			}
+			continue
+		}
 		if !replaced[p.ID] && p.Missing < d.o.GoneAfter {
 			d.next[p.ID] = &p
 			continue
@@ -148,6 +204,9 @@ func (d *differ) unlisted(gone, replaced map[string]bool) {
 		d.emit(model.Event{Kind: model.EventDeviceRemoved, DeviceID: p.ID,
 			Summary: d.describe(p) + " " + why,
 			Before:  map[string]any{"kind": p.Kind, "name": p.Name, "guest_id": p.GuestID, "macs": p.MACs}})
+		if gear[p.ID] {
+			continue // plugged in again, it is a device like any other
+		}
 		for _, m := range p.MACs {
 			d.removedMACs = append(d.removedMACs, RemovedMAC{MAC: m, SeenAt: d.o.Now})
 		}

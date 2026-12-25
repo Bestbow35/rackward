@@ -199,7 +199,9 @@ function deviceDown(d: DeviceDTO | undefined, gone: boolean, k: Known): FixStep[
     { title: "Check the cable", text: "Try another cable or another port. Where it was connected is on its page.", link: d ? { to: href({ page: "device", id: d.id }), label: `Open ${d.name}` } : undefined },
   ];
   if (!d?.mgmt_ip) steps.splice(1, 1);
-  if (gone) steps.push({ title: "If you removed it on purpose", text: "Nothing is broken. The alert stays open until it is seen again." });
+  if (d?.source === "unifi" && ["switch", "ap", "router"].includes(d.kind))
+    steps.push({ title: "If you removed it on purpose", text: "Remove it in UniFi too. It then leaves Rackward by itself after about 15 minutes, and this alert closes." });
+  else if (gone) steps.push({ title: "If you removed it on purpose", text: "Nothing is broken. The alert stays open until it is seen again." });
   return steps;
 }
 
