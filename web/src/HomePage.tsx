@@ -55,7 +55,7 @@ import { timeAgo } from "./time";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, placeAmong, swallowClick, useDrag, type DragKind, type DragState } from "./homeDrag";
-import { addressesShown, addressPref, applyTilePatch, cardLines, cardSub, ownCard, sentPatch, settleAddresses, tileEdit, toggleAddresses, type AddressPref, type TilePatch } from "./homeModel";
+import { addressesShown, addressPref, applyTilePatch, cardLines, cardSub, removal, sentPatch, serviceIDs, settleAddresses, tileEdit, toggleAddresses, type AddressPref, type TilePatch } from "./homeModel";
 import { flowRows, rowTemplate, snapWidth, widthLabel, WIDTHS } from "./homeFlow";
 import { Menu } from "./Menu";
 import { Icon } from "./Icons";
@@ -1299,13 +1299,34 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     pend.current.delete(t.key);
     await api.resetTile(t.key);
     setDrawer(null);
-    if (ownCard(t)) {
-      setData((x) => x && { ...x, tiles: x.tiles.filter((y) => y.key !== t.key) });
+    showToast(`${t.name} is back to what Rackward found`);
+    changed();
+  };
+  /** Remove card, by what it is (decision 0129). */
+  const removeTile = async (t: HomeTile) => {
+    const how = removal(t);
+    if (how === "hide") {
+      setDrawer(null);
+      quickPatch(t, { hidden: true }, `${t.name} is off Home. It's under Hidden`);
+      return;
+    }
+    pend.current.delete(t.key);
+    if (how === "check") {
+      for (const id of serviceIDs(t)) {
+        await api.removeService(id).catch((x: unknown) => {
+          if (!(x instanceof HttpError && x.status === 404)) throw x; // 404: gone in the meantime
+        });
+      }
+      showToast(`Removed ${t.name}`);
+    } else {
+      await api.resetTile(t.key);
       if (t.kind === "card") showToast(`Removed ${t.name}`); // its widgets are gone too: nothing to put back
       else showToast(`Removed ${t.name}`, () => {
         void run(api.addLink({ name: t.name, url: t.url, category: t.category, pinned: t.pinned, description: t.description, icon: t.icon_choice }).then(reload));
       });
-    } else showToast(`${t.name} is back to what Rackward found`);
+    }
+    setDrawer(null);
+    setData((x) => x && { ...x, tiles: x.tiles.filter((y) => y.key !== t.key) });
     changed();
   };
 
@@ -1835,7 +1856,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         <CardDrawer key={drawerTile.key} t={drawerTile} groups={groupNames} byDevice={by === "device"} defs={defs} configs={configs} status={pageStatus}
           layout={layoutName}
           setup={drawer.setup}
-          onPatch={(p, delay) => patchTile(drawerTile.key, p, delay)} onReset={() => resetTile(drawerTile)}
+          onPatch={(p, delay) => patchTile(drawerTile.key, p, delay)} onReset={() => resetTile(drawerTile)} onRemove={() => removeTile(drawerTile)}
           onPreview={(id, v) => setPreview(`${drawerTile.key}:${id}`, v)} onChanged={changed} onClose={closeDrawer} />
       )}
       {edit && drawer?.kind === "card" && !drawerTile && (

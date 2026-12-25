@@ -1754,6 +1754,10 @@ links by hand. *Make this my start page* opens Rackward on Home instead of the m
 browser; the map, racks and the other pages that show the lab have the same button. Your changes are stored on the
 server and never overwritten by a scan. Press `/` to search and Enter to open the first match.
 
+**Remove a card.** *Edit*, click the card, *Remove card*. A card you added goes. One that Rackward found and whose app doesn't
+answer any more goes too, with its check, history and widgets; if the app answers again, it comes back. While the app
+still answers, the card only leaves Home: it waits under *Hidden*, and the app stays checked.
+
 **Arrange it your way.** In *Edit*, every group has a width in its row: *Auto*, ¼, ⅓, ½, ⅔, ¾ or *Full*. Groups go
 left to right and a new row starts when the next one doesn't fit. Drag a group's right edge to change its width, or
 pick it in the group's settings (click its name). *Auto* keeps the old behaviour: a group with stacked cards shares
@@ -1770,7 +1774,7 @@ would remove. Nothing changes until you press *Apply*.
 - A section you leave out (`page`, `groups` or `info`) stays as it is.
 - Inside an entry, a setting you leave out goes back to its default.
 - Cards are matched by their `key`. A card with no key is a new link, and a link you leave out is removed. A card
-  Rackward found can only be hidden, never removed.
+  Rackward found can only be hidden here.
 - Keys and passwords never appear in the file. To replace a widget's key, write `keys: {key: …}` under it.
 
 *Download* saves the file, and *Open a file* loads one back. Homepage's own files still go through *Import from

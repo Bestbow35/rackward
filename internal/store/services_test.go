@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -297,8 +298,15 @@ func TestDeleteService(t *testing.T) {
 	if err := s.DeleteService(ctx, manual.ID); !errors.Is(err, ErrManualService) {
 		t.Fatalf("deleting a config service: %v", err)
 	}
+	card := fmt.Sprintf("service:%d", scan.ID)
+	if err := s.SetHomeTile(ctx, HomeTile{Key: card, Name: "Films", Pinned: true}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.DeleteService(ctx, scan.ID); err != nil {
 		t.Fatal(err)
+	}
+	if tiles, err := s.HomeTiles(ctx); err != nil || len(tiles) != 0 {
+		t.Fatalf("its card's settings stayed: %+v %v", tiles, err)
 	}
 	if err := s.DeleteService(ctx, scan.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second delete: %v", err)

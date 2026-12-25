@@ -415,6 +415,10 @@ func (s *server) deleteService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not remove the service")
 	default:
 		s.log.Info("service removed", "service", id)
+		if hd, ok := s.data.(HomeData); ok { // its card is gone too (decision 0129)
+			s.dropTileExtras(ctx, hd, "service:"+strconv.FormatInt(id, 10))
+			s.broker.PublishHome()
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"removed": id})
 	}
 }

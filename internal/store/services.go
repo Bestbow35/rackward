@@ -623,7 +623,8 @@ func (s *Store) PruneChecks(ctx context.Context, resultsBefore, rollupsBefore ti
 var ErrManualService = errors.New("store: service is defined in the config")
 
 // DeleteService removes a discovered service with its check (results and
-// rollups go with it) and the port, when it was added by hand. Discovery adds
+// rollups go with it), its card on Home (SQLite may hand its number out again)
+// and the port, when it was added by hand. Discovery adds
 // it again only if the port answers on the device's next probe. Config services can't be removed here.
 func (s *Store) DeleteService(ctx context.Context, id int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -650,6 +651,13 @@ func (s *Store) DeleteService(ctx context.Context, id int64) error {
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM service_port WHERE device_id = ? AND port = ?`, device, port); err != nil {
 		return fmt.Errorf("store: delete service port: %w", err)
+	}
+	key := "service:" + strconv.FormatInt(id, 10)
+	for _, q := range []string{`DELETE FROM home_tile WHERE key = ?`, `DELETE FROM home_layout_tile WHERE tile_key = ?`,
+		`DELETE FROM web_ident WHERE key = ?`} {
+		if _, err := tx.ExecContext(ctx, q, key); err != nil {
+			return fmt.Errorf("store: delete the service's card: %w", err)
+		}
 	}
 	if checkID.Valid {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM "check" WHERE id = ?`, checkID.Int64); err != nil {

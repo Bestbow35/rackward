@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HomeTile } from "./api";
-import { addressesShown, addressPref, applyTilePatch, cardLines, cardSub, settleAddresses, tileEdit, toggleAddresses, withLine } from "./homeModel";
+import { addressesShown, addressPref, applyTilePatch, cardLines, cardSub, removal, serviceIDs, settleAddresses, tileEdit, toggleAddresses, withLine } from "./homeModel";
 
 const svc: HomeTile = {
   key: "service:1", kind: "service", name: "Sonarr", app: "sonarr", app_name: "Sonarr", category: "Media", url: "http://10.0.0.5:8989",
@@ -23,6 +23,26 @@ describe("tileEdit", () => {
   it("keeps a link's name, group and address", () => {
     expect(tileEdit(link, { name: "  " })).toMatchObject({ name: "Wiki", category: "Docs", url: "https://wiki.example.com", hidden: false });
     expect(tileEdit(link, { url: "https://docs.example.com" }).url).toBe("https://docs.example.com");
+  });
+});
+
+describe("removal", () => {
+  const down = { ...svc, status: "down" as const, service_id: 1 };
+  it("removes what was added by hand, and what doesn't answer any more", () => {
+    expect(removal(link)).toBe("own");
+    expect(removal({ ...svc, kind: "card", status: "" })).toBe("own");
+    expect(removal(down)).toBe("check");
+    expect(removal({ ...down, hidden: true })).toBe("check");
+  });
+  it("hides what would be found again", () => {
+    expect(removal({ ...svc, service_id: 1 })).toBe("hide");
+    expect(removal({ ...down, status: "paused" })).toBe("hide");
+    expect(removal({ ...svc, kind: "source", status: "down" })).toBe("hide");
+    expect(removal({ ...svc, service_id: 1, hidden: true })).toBeUndefined();
+  });
+  it("takes every service folded into the card", () => {
+    expect(serviceIDs({ service_id: 4, members: ["service:4", "service:9", "source:nas"] })).toEqual([4, 9]);
+    expect(serviceIDs({})).toEqual([]);
   });
 });
 

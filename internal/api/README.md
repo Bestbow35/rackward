@@ -56,7 +56,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `cycle` after every cycle. Slow clients are dropped (they reconnect). Every DB call has a 10 s deadline.
 - Services (M5, `services.go`, decision 0011): `GET /api/services?window=24h|7d|30d&device=&status=` (status,
   last result, uptime % for all three windows, bars for the chosen one; a window without results is `null`),
-  `GET /api/services/{id}` (+ the newest 60 raw results), `DELETE /api/services/{id}` (discovered only; 409 for config
+  `GET /api/services/{id}` (+ the newest 60 raw results), `DELETE /api/services/{id}` (discovered only, its Home card too, decision 0129; 409 for config
   services; decision 0011 amendment), `PUT /api/services/{id}` (`enabled`, or check edits
   → the check becomes manual; `reset` hands it back; manual-config services: only `enabled`, else 409).
   Ports by hand (`serviceports.go`, decision 0125): `POST /api/services` `{device_id, port}` (201; 409 with the reason it's refused) and

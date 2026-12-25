@@ -7,7 +7,7 @@ import { api, type CardLine, type HomeTile, type LinkGuess, type SourceOffer, ty
 import { CardWidgets, credentialsNote, IconPicker, WidgetEditor } from "./HomeWidgets";
 import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
-import { ownCard, withLine, type TilePatch } from "./homeModel";
+import { ownCard, removal, withLine, type TilePatch } from "./homeModel";
 import { Icon } from "./Icons";
 import { href } from "./route";
 
@@ -99,7 +99,7 @@ function LabelSuggestions({ t, defs, onPatch, onChanged }: {
   );
 }
 
-export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, layout, onPatch, onReset, onPreview, onChanged, onClose }: {
+export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, layout, onPatch, onReset, onRemove, onPreview, onChanged, onClose }: {
   t: HomeTile;
   /** The layout being edited, when Home has more than one (decision 0109). */
   layout?: string;
@@ -112,15 +112,18 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
   setup?: string;
   status: ReactNode;
   onPatch: (p: TilePatch, delay?: number) => void;
-  /** Forget every change (a discovered card) or remove it (a link). */
+  /** Forget every change (a found card). */
   onReset: () => Promise<void>;
+  /** Take the card off Home: what that means depends on the card (removal). */
+  onRemove: () => Promise<void>;
   onPreview: (id: number, v: WidgetValues | null) => void;
   onChanged: () => void;
   onClose: () => void;
 }) {
   const link = ownCard(t);
   const bare = t.kind === "card"; // no address: it only holds widgets
-  const noun = bare ? "card" : "link";
+  const noun = link && !bare ? "link" : "card";
+  const how = removal(t);
   const [name, setName] = useState(t.renamed || link ? t.name : "");
   const [desc, setDesc] = useState(t.description ?? "");
   const [url, setUrl] = useState(t.url);
@@ -132,16 +135,25 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
     onPatch({ url: look.guess.url }, 0);
   }, [look.guess]); // eslint-disable-line react-hooks/exhaustive-deps
   const offer = useTileSource(t);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<"" | "reset" | "remove">("");
   const [err, setErr] = useState("");
   const sub = [t.app_name && t.app_name !== t.name ? t.app_name : "", t.device_name, t.address].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
-  const reset = async () => {
+  const act = async () => {
     try {
-      await onReset();
+      await (confirm === "remove" ? onRemove() : onReset());
     } catch (x) {
-      setErr(errText(x, link ? `Could not remove the ${noun}.` : "Could not reset the card."));
+      setConfirm("");
+      setErr(errText(x, confirm === "remove" ? `Could not remove the ${noun}.` : "Could not reset the card."));
     }
   };
+  const ask =
+    confirm === "reset"
+      ? "Forget every change to this card?"
+      : how === "check"
+        ? "Nothing answers there now. Remove it with its check, history and widgets? If it answers again, it comes back."
+        : how === "hide"
+          ? `Take it off ${layout ? `the ${layout} layout` : "Home"}? Rackward keeps checking the app, and the card waits under Hidden.`
+          : `Remove this ${noun}${t.widgets.length ? " and its widgets" : ""}?`;
   const widgets = (
     <section className="hd-sec">
       <h3>Widgets</h3>
@@ -162,25 +174,28 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
           <span className="spacer" />
           {confirm ? (
             <>
-              <span className="small">{link ? `Remove this ${noun}${t.widgets.length ? " and its widgets" : ""}?` : "Forget every change to this card?"}</span>
-              <button type="button" className="danger" onClick={() => void reset()}>
-                {link ? "Remove" : "Reset"}
+              <span className="small">{ask}</span>
+              <button type="button" className="danger" onClick={() => void act()}>
+                {confirm === "reset" ? "Reset" : "Remove"}
               </button>
-              <button type="button" onClick={() => setConfirm(false)}>
+              <button type="button" onClick={() => setConfirm("")}>
                 Keep
               </button>
             </>
           ) : (
-            <button type="button" className={link ? "danger" : ""} onClick={() => setConfirm(true)}
-              title={link ? `Remove this ${noun}` : "Its name, group, description, icon, width, favourite and hidden switches back to what Rackward found"}>
-              {link ? (
-                <>
-                  <Icon name="trash" size={14} /> Remove {noun}
-                </>
-              ) : (
-                "Reset card"
+            <>
+              {!link && (
+                <button type="button" onClick={() => setConfirm("reset")}
+                  title="Its name, group, description, icon, width, favourite and hidden switches back to what Rackward found">
+                  Reset card
+                </button>
               )}
-            </button>
+              {how && (
+                <button type="button" className="danger" onClick={() => setConfirm("remove")}>
+                  <Icon name="trash" size={14} /> Remove {noun}
+                </button>
+              )}
+            </>
           )}
         </>
       }>

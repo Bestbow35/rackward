@@ -22,6 +22,20 @@ export interface TilePatch {
 /** Added by hand: a link, or a card that only holds widgets (decision 0101). */
 export const ownCard = (t: Pick<HomeTile, "kind">) => t.kind === "link" || t.kind === "card";
 
+/** What *Remove card* does (decision 0129). A card added by hand goes. A found one whose app doesn't answer goes with
+ * its checks; one that does would only be found again, so it is hidden. undefined: hidden already, nothing to do. */
+export function removal(t: Pick<HomeTile, "kind" | "status" | "hidden" | "service_id">): "own" | "check" | "hide" | undefined {
+  if (ownCard(t)) return "own";
+  if (t.kind === "service" && t.status === "down" && t.service_id) return "check";
+  return t.hidden ? undefined : "hide";
+}
+
+/** The services folded into a card, its own first. */
+export function serviceIDs(t: Pick<HomeTile, "service_id" | "members">): number[] {
+  const more = (t.members ?? []).filter((k) => k.startsWith("service:")).map((k) => Number(k.slice(8)));
+  return [...new Set([t.service_id ?? 0, ...more])].filter((n) => n > 0);
+}
+
 /** The API's body for a card: what the patch changes, the rest as it is. A
  * discovered card's name and group stay "" (the discovered ones) unless the
  * user set them; description, icon and span go only when changed. */

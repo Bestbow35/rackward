@@ -501,27 +501,27 @@ func (s *server) deleteHomeTile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(key, "link:") {
-		s.dropLinkExtras(ctx, hd, key)
+		s.dropTileExtras(ctx, hd, key)
 	}
 	s.broker.PublishHome()
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// dropLinkExtras removes a removed link's widgets (so they stop reading the
+// dropTileExtras removes a removed card's widgets (so they stop reading the
 // app and their keys go) and its uploaded icons. Failures are logged: the
-// link itself is already gone.
-func (s *server) dropLinkExtras(ctx context.Context, hd HomeData, key string) {
+// card itself is already gone.
+func (s *server) dropTileExtras(ctx context.Context, hd HomeData, key string) {
 	if m := s.widgets.Manager; m != nil {
 		cfgs, err := m.List(ctx)
 		if err != nil {
-			s.log.Warn("api: a removed link's widgets", "err", err)
+			s.log.Warn("api: a removed card's widgets", "err", err)
 		}
 		for _, c := range cfgs {
 			if c.Tile != key {
 				continue
 			}
 			if err := m.Remove(ctx, c.ID); err != nil {
-				s.log.Warn("api: remove a removed link's widget", "widget", c.ID, "err", err)
+				s.log.Warn("api: remove a removed card's widget", "widget", c.ID, "err", err)
 				continue
 			}
 			if ld, ok := s.data.(HomeLayoutData); ok {
@@ -532,7 +532,7 @@ func (s *server) dropLinkExtras(ctx context.Context, hd HomeData, key string) {
 		}
 	}
 	if err := hd.DeleteHomeIcon(ctx, key, ""); err != nil {
-		s.log.Warn("api: a removed link's icons", "err", err)
+		s.log.Warn("api: a removed card's icons", "err", err)
 	}
 }
 

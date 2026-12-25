@@ -33,7 +33,7 @@ func (t yamlTarget) RemoveLink(ctx context.Context, key string) error {
 	if err := t.DeleteHomeTile(ctx, key); err != nil {
 		return err
 	}
-	t.s.dropLinkExtras(ctx, t.HomeData, key)
+	t.s.dropTileExtras(ctx, t.HomeData, key)
 	return nil
 }
 
