@@ -39,7 +39,7 @@ func movieAsked(status, more string) string {
 // The *arr's answer when it has Salt Road, without its file and with it.
 const (
 	saltWanted = `[{"id":7,"title":"Salt Road","year":2025,"isAvailable":true,"path":"/data/movies/Salt Road (2025)","titleSlug":"9100","added":"2026-12-23T11:00:00Z"}]`
-	saltHere   = `[{"id":7,"title":"Salt Road","year":2025,"isAvailable":true,"hasFile":true,"path":"/data/movies/Salt Road (2025)","movieFile":{"relativePath":"Salt Road.mkv"}}]`
+	saltHere   = `[{"id":7,"title":"Salt Road","year":2025,"isAvailable":true,"hasFile":true,"path":"/data/movies/Salt Road (2025)","titleSlug":"9100","movieFile":{"relativePath":"Salt Road.mkv"}}]`
 	saltQueue  = `{"totalRecords":1,"records":[{"id":70,"movieId":7,"downloadId":"abc","status":"downloading","trackedDownloadState":"downloading","trackedDownloadStatus":"ok","size":100,"sizeleft":25,"added":"2026-12-23T11:30:00Z"}]}`
 	findSalt   = "radarr-01/" + findMovieDir + "9100.json"
 )

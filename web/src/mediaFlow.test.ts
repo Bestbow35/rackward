@@ -284,6 +284,11 @@ describe("layout", () => {
     return { id: e.id, from: e.from, to: e.to, x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) };
   }));
 
+  // For what is checked for every pair of cards in every mix: expect() is slow, and called only for what is wrong.
+  const holds = (ok: boolean, ...what: unknown[]) => {
+    if (!ok) expect([...what, ok]).toEqual([...what, true]);
+  };
+
   it("has a card for each app set up, and none for the others", () => {
     for (const { name, ids, plan } of plans) expect([name, APPS.filter((id) => plan.pos[id])]).toEqual([name, ids]);
   });
@@ -373,7 +378,7 @@ describe("layout", () => {
     const stages = ["pending", "declined", "sending", "unreleased", "searching", "downloading", "importing", "processing", "adding", "available"];
     for (const { name, plan } of plans) for (const s of stages) for (const type of ["movie", "tv", "music", "book"] as const) {
       const r = req("x", type, s);
-      if (LANE_NODES[laneOf(r)].some((id) => plan.on.has(id))) expect([name, s, plan.on.has(at(r, plan.on))]).toEqual([name, s, true]);
+      if (LANE_NODES[laneOf(r)].some((id) => plan.on.has(id))) holds(plan.on.has(at(r, plan.on)), name, s, type);
     }
     const w = buildFlow(media([app("radarr"), app("plex")], [req("a", "movie", "downloading")]), null, NOW);
     expect(w.dots.map((d) => d.id)).toEqual(["radarr-movies/movies"]);
@@ -392,25 +397,25 @@ describe("layout", () => {
   it("draws a card for each one there is, on the canvas and apart", () => {
     for (const { name, plan, c } of drawn) {
       expect([name, c.boxes.map((b) => b.id).sort()]).toEqual([name, [...plan.on].sort()]);
-      for (const b of c.boxes) expect([name, b.id, b.x >= 0 && b.y >= 0 && b.x + b.w <= c.w && b.y + b.h <= c.h]).toEqual([name, b.id, true]);
-      for (const a of c.boxes) for (const b of c.boxes) if (a.id < b.id) expect([name, a.id, b.id, hit(a, b)]).toEqual([name, a.id, b.id, false]);
+      for (const b of c.boxes) holds(b.x >= 0 && b.y >= 0 && b.x + b.w <= c.w && b.y + b.h <= c.h, name, b.id);
+      for (const a of c.boxes) for (const b of c.boxes) if (a.id < b.id) holds(!hit(a, b), name, a.id, b.id);
     }
   });
   it("draws every line of a kind as a stretch of its cable, and claims none there isn't", () => {
     for (const { name, plan, c } of drawn) {
       const drawnIds = new Set(c.parts.flatMap((p) => p.edges));
-      for (const e of plan.edges) if (e.id !== "qbit-dl") expect([name, e.id, drawnIds.has(e.id)]).toEqual([name, e.id, true]);
-      for (const id of drawnIds) expect([name, id, plan.edges.some((e) => e.id === id)]).toEqual([name, id, true]);
+      for (const e of plan.edges) if (e.id !== "qbit-dl") holds(drawnIds.has(e.id), name, e.id);
+      for (const id of drawnIds) holds(plan.edges.some((e) => e.id === id), name, id);
     }
   });
   it("lays the tracks out with a card for each one there is, on the canvas and apart", () => {
     for (const { name, plan } of plans) {
       const t = tracks(plan);
       expect([name, t.stops.map((b) => b.id).sort()]).toEqual([name, [...plan.on].sort()]);
-      for (const b of t.stops) expect([name, b.id, b.x >= 0 && b.y >= 0 && b.x + b.w <= t.w && b.y + b.h <= t.h]).toEqual([name, b.id, true]);
-      for (const a of t.stops) for (const b of t.stops) if (a.id < b.id) expect([name, a.id, b.id, hit(a, b)]).toEqual([name, a.id, b.id, false]);
+      for (const b of t.stops) holds(b.x >= 0 && b.y >= 0 && b.x + b.w <= t.w && b.y + b.h <= t.h, name, b.id);
+      for (const a of t.stops) for (const b of t.stops) if (a.id < b.id) holds(!hit(a, b), name, a.id, b.id);
       // Each kind's track runs through its own cards only: none of another kind's single cards is in its way.
-      for (const l of t.rows) for (const b of t.stops) if (!b.tall && !b.lanes.includes(l) && b.x < t.to[l] && b.x + b.w > t.from[l]) expect([name, l, b.id, b.y > t.y[l] || b.y + b.h < t.y[l]]).toEqual([name, l, b.id, true]);
+      for (const l of t.rows) for (const b of t.stops) if (!b.tall && !b.lanes.includes(l) && b.x < t.to[l] && b.x + b.w > t.from[l]) holds(b.y > t.y[l] || b.y + b.h < t.y[l], name, l, b.id);
     }
   });
   it("runs a dot on the stretch its line is, but none between the shared cards", () => {
