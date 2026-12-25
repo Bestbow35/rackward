@@ -7,7 +7,9 @@ import { ManualDeviceActions, RemoveCableButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
 import { sinceText, timeAgo } from "./time";
 import { href } from "./route";
-import { KindIcon, kindLabel } from "./DeviceNodeView";
+import { kindLabel } from "./DeviceNodeView";
+import { DeviceIcon } from "./DevicePicture";
+import { KindIcon } from "./KindIcon";
 import { PortPanel } from "./PortPanel";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { Icon } from "./Icons";
@@ -309,9 +311,13 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     <aside className="panel" aria-label={`${d.name} details`}>
       {close}
       <header className="sp-head">
-        <span className={`sp-icon node-${d.kind} ${d.bmc_of ? "bmc" : ""}`}>
-          <KindIcon kind={d.bmc_of ? "other" : d.kind} />
-        </span>
+        {d.bmc_of || d.guest_kind ? (
+          <span className={`sp-icon node-${d.kind} ${d.bmc_of ? "bmc" : ""}`}>
+            <KindIcon kind={d.bmc_of ? "other" : d.kind} />
+          </span>
+        ) : (
+          <DeviceIcon d={d} className={`sp-icon node-${d.kind}`} />
+        )}
         <div className="sp-title">
           <h2>{d.name}</h2>
           <div className="sp-sub">

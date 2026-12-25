@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { routeCables, type Cable } from "./cableRoutes";
 import type { Box } from "./snap";
 
+/** Kept out of bundles, as a cable between two switches is. */
+const alone = { backbone: true };
 const cable = (id: string, source: string, target: string, x: Partial<Cable> = {}): Cable => ({ id, source, target, offset: 0, aLabel: "", bLabel: "", midLabel: "", ...x });
 const card = (x: number, y: number, h = 100): Box => ({ x, y, w: 230, h });
 const pill = (x: number, y: number): Box => ({ x, y, w: 160, h: 35 });
@@ -29,22 +31,24 @@ describe("routeCables", () => {
 
   it("enters a client, and a card under another one, from the side", () => {
     const boxes = new Map([["sw", card(0, 0)], ["p", pill(300, 300)], ["top", card(600, 300)], ["low", card(600, 428)]]);
-    const r = routeCables(boxes, [cable("1", "sw", "p"), cable("2", "sw", "top"), cable("3", "sw", "low")]);
+    const r = routeCables(boxes, [cable("1", "sw", "p", alone), cable("2", "sw", "top", alone), cable("3", "sw", "low", alone)]);
     const end = (id: string) => points(r.get(id)!.path).at(-1);
     expect(end("1")).toEqual([300, 317.5]);
     expect(end("2")).toEqual([715, 300]);
     expect(end("3")).toEqual([600, 458]);
   });
 
-  it("draws a straight cable between devices side by side, and everywhere when asked", () => {
+  it("draws a level line between devices side by side, and a straight cable everywhere when asked", () => {
     const boxes = new Map([["a", card(0, 0)], ["b", card(600, 20)], ["c", card(600, 400)]]);
-    expect(routeCables(boxes, [cable("1", "a", "b")]).get("1")!.path).not.toContain("Q");
+    const [from, to] = points(routeCables(boxes, [cable("1", "a", "b")]).get("1")!.path);
+    expect([from![0], to![0]]).toEqual([230, 600]);
+    expect(from![1]).toBe(to![1]);
     expect(routeCables(boxes, [cable("1", "a", "c")], false).get("1")!.path).not.toContain("Q");
   });
 
   it("gives each cable its own lane and never lets two from one device cross", () => {
     const boxes = new Map([["sw", card(800, 0)], ...[0, 300, 600, 1000, 1300, 1600].map((x, i) => [`d${i}`, card(x, 300)] as [string, Box])]);
-    const r = routeCables(boxes, Array.from({ length: 6 }, (_, i) => cable(`c${i}`, "sw", `d${i}`)));
+    const r = routeCables(boxes, Array.from({ length: 6 }, (_, i) => cable(`c${i}`, "sw", `d${i}`, alone)));
     const lanes = Array.from({ length: 6 }, (_, i) => Number(/Q -?[\d.]+,(-?[\d.]+)/.exec(r.get(`c${i}`)!.path)![1]));
     expect(lanes[0]).toBeLessThan(lanes[1]!); // the furthest is nearest the device
     expect(lanes[1]).toBeLessThan(lanes[2]!);
@@ -60,7 +64,7 @@ describe("routeCables", () => {
 
   it("never puts one port label on another: it slides, or says there's no room", () => {
     const boxes = new Map([["sw", card(0, 0)], ...Array.from({ length: 7 }, (_, i) => [`p${i}`, pill(300, 250 + i * 46)] as [string, Box])]);
-    const r = [...routeCables(boxes, Array.from({ length: 7 }, (_, i) => cable(`c${i}`, "sw", `p${i}`, { aLabel: `Port ${i}` }))).values()].filter((x) => !x.tightA);
+    const r = [...routeCables(boxes, Array.from({ length: 7 }, (_, i) => cable(`c${i}`, "sw", `p${i}`, { ...alone, aLabel: `Port ${i}` }))).values()].filter((x) => !x.tightA);
     for (const p of r) for (const q of r) if (p !== q) expect(Math.abs(p.la.x - q.la.x) > 40 || Math.abs(p.la.y - q.la.y) >= 17).toBe(true);
     expect(r.length).toBeGreaterThan(1);
   });
@@ -68,7 +72,7 @@ describe("routeCables", () => {
   it("keeps eight lanes on one side apart in the gap of a row", () => {
     const kids = Array.from({ length: 8 }, (_, i) => i);
     const boxes = new Map([["sw", card(0, 0)], ...kids.map((i) => [`k${i}`, card(300 + i * 274, 180)] as const)]);
-    const r = routeCables(boxes, kids.map((i) => cable(`c${i}`, "sw", `k${i}`)));
+    const r = routeCables(boxes, kids.map((i) => cable(`c${i}`, "sw", `k${i}`, alone)));
     const lanes = kids.map((i) => [...r.get(`c${i}`)!.path.matchAll(/Q (-?[\d.]+),(-?[\d.]+)/g)].map((m) => Number(m[2]))[0]!).sort((a, b) => a - b);
     const gaps = lanes.slice(1).map((y, i) => y - lanes[i]!);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8); // 6 px and less looks like one cable
@@ -78,7 +82,7 @@ describe("routeCables", () => {
 
   it("keeps a port label off the other cables", () => {
     const boxes = new Map([["sw", card(800, 0)], ...[0, 300, 600, 1000, 1300, 1600].map((x, i) => [`d${i}`, card(x, 300)] as [string, Box])]);
-    const r = [...routeCables(boxes, Array.from({ length: 6 }, (_, i) => cable(`c${i}`, "sw", `d${i}`, { aLabel: `Port ${i}`, bLabel: "Port 1" }))).values()];
+    const r = [...routeCables(boxes, Array.from({ length: 6 }, (_, i) => cable(`c${i}`, "sw", `d${i}`, { ...alone, aLabel: `Port ${i}`, bLabel: "Port 1" }))).values()];
     expect(r.filter((x) => x.tightA || x.tightB)).toEqual([]);
     const half = { x: ("Port 1".length * 6.1 + 14) / 2, y: 8.5 };
     for (const mine of r)
@@ -113,7 +117,7 @@ describe("routeCables", () => {
   it("keeps what is said on a cable that is down off the others and off the devices", () => {
     // Two clients in a column share a way; the one that is down has its own.
     const boxes = new Map<string, Box>([["sw", card(0, 0)], ["c1", pill(400, 300)], ["c2", pill(400, 346)]]);
-    const r = routeCables(boxes, [cable("1", "sw", "c1"), cable("2", "sw", "c2", { midLabel: "down", apart: true })]);
+    const r = routeCables(boxes, [cable("1", "sw", "c1", alone), cable("2", "sw", "c2", { ...alone, midLabel: "down", apart: true })]);
     const xs = (id: string) => new Set(points(r.get(id)!.path).map((p) => p[0]));
     expect(r.get("2")!.tightMid).toBe(false);
     expect([...xs("2")].some((x) => x > 300 && x < 400 && !xs("1").has(x))).toBe(true);
@@ -127,7 +131,7 @@ describe("routeCables", () => {
   it("marks a cable that is down where the word doesn't fit, still on that cable alone", () => {
     // Seven close lanes in the gap of a row, one of them down.
     const boxes = new Map<string, Box>([["sw", card(600, 0)], ...Array.from({ length: 7 }, (_, i) => [`b${i}`, card(900 + i * 274, 150)] as const)]);
-    const r = routeCables(boxes, Array.from({ length: 7 }, (_, i) => cable(`${i}`, "sw", `b${i}`, i === 2 ? { midLabel: "down here, a long text for it", apart: true } : {})));
+    const r = routeCables(boxes, Array.from({ length: 7 }, (_, i) => cable(`${i}`, "sw", `b${i}`, { ...alone, ...(i === 2 && { midLabel: "down here, a long text for it", apart: true }) })));
     const it = r.get("2")!;
     expect(it.miniMid).toBe(true);
     expect(it.tightMid).toBe(false);

@@ -10,7 +10,7 @@ import { sourceHelp } from "./linkText";
 import { Menu } from "./Menu";
 import { href } from "./route";
 import { timeAgo } from "./time";
-import { KindIcon } from "./DeviceNodeView";
+import { KindIcon } from "./KindIcon";
 import { noDataText, statusOf } from "./status";
 
 /** One thing the View menu switches; the menu stays open, so several can be. */

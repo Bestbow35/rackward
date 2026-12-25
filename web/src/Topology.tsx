@@ -22,11 +22,11 @@ import "@xyflow/react/dist/style.css";
 import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type Point, type ServiceDTO, type End, type Ports, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
 import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
 import { CardEdit, type CardEditor } from "./CardLists";
-import { canFront, compactKinds, DeviceNodeView, frontText, KindIcon, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
+import { canFront, compactKinds, DeviceNodeView, frontText, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
 import { speedBands, speedColor, UNKNOWN_SPEED } from "./cables";
-import { LinkEdgeView, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
-import { buildEdges, foldEdge, midText, wifiEdges, type LinkEdge, type MapEdge } from "./edges";
-import { routeCables, type Route } from "./cableRoutes";
+import { BundleEdgeView, LinkEdgeView, look, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
+import { buildEdges, foldEdge, midText, wifiEdges, type BundleEdge, type BundleEdgeData, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
+import { routeCables, type BundleRoute, type Route } from "./cableRoutes";
 import { frontOf, frontRooms, plugInto, HEAD_H, type Front } from "./front";
 import { CoveredPorts, FrontDefs } from "./FrontView";
 import { folded, foldClients, type Fold } from "./fold";
@@ -62,6 +62,8 @@ import { findsHardware, impactView, onMap, pathToRouter, problemsOf, portTag, pr
 import { back, history, remember, type Snapshot } from "./mapUndo";
 import { CableCard, FoldPanel, LensBar, ViewMenu, vlanName } from "./MapTools";
 import { summary } from "./ImpactCard";
+import { DeviceIcon } from "./DevicePicture";
+import { KindIcon } from "./KindIcon";
 import { SidePanel, type WiFiPlace } from "./SidePanel";
 import { CableForm, DeviceForm, SuggestionsCard } from "./ManualTools";
 import { useStream } from "./useStream";
@@ -75,7 +77,7 @@ import { HANDHELD, PHONE, STACKED, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
 
 const nodeTypes: NodeTypes = { device: DeviceNodeView };
-const edgeTypes: EdgeTypes = { link: LinkEdgeView, mgmt: MgmtEdgeView, wifi: WifiEdgeView };
+const edgeTypes: EdgeTypes = { link: LinkEdgeView, mgmt: MgmtEdgeView, wifi: WifiEdgeView, bundle: BundleEdgeView };
 
 /** What the layout puts near each other: cabled devices, and a Wi-Fi device and its access point. */
 const joins = (t: Topo) => [...t.links, ...t.wireless.map((w) => ({ a: { device_id: w.ap_id }, b: { device_id: w.device_id } }))];
@@ -269,17 +271,16 @@ async function readFaces(t: Topo, was: Map<string, Ports>): Promise<Map<string, 
     }),
   );
 }
+const NEAR_AFTER = 130; // ms on a device before it counts: not every one passed on the way
+const SLOW = 30; // ms: cables that take longer to lay out aren't laid out again at every step of a drag
+const TIP_ROOM = 260; // a cable this long has room for the card with its two ends, clear of the device pointed at
 const FACES_WAIT = 1500; // the map doesn't wait longer for them
 
 /** Where the text on a card with a front ends, near or zoomed out: cables from above come down past it. */
 const textEnd = (d: DeviceNodeData) => Math.min(d.front!.w - 24, Math.max(72 + (d.device.name || d.device.mgmt_ip || "").length * 8.4, 34 + (d.device.name || "").length * 12, 52 + frontText(d).length * 5.9));
 
 /** A search result, and where it leads. */
-interface Hit {
-  id: string;
-  name: string;
-  kind: string;
-  mgmt_ip?: string;
+interface Hit extends Pick<TopoNode, "id" | "name" | "kind" | "vendor" | "model" | "model_name" | "mgmt_ip"> {
   state: string;
   about: (string | undefined)[];
   where: "map" | "wifi" | "page";
@@ -491,6 +492,14 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const [hovered, setHovered] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const pointed = hovered ?? picked;
+  // The device the pointer rests on: its cables light up, the rest steps back (decision 0130).
+  const [near, setNear] = useState<string | null>(null);
+  const nearTimer = useRef(0);
+  const pointAt = (id: string | null) => {
+    window.clearTimeout(nearTimer.current);
+    if (id && !window.matchMedia("(hover: hover)").matches) return; // a tap opens it
+    nearTimer.current = window.setTimeout(() => setNear(id), id ? NEAR_AFTER : 40);
+  };
   const [guides, setGuides] = useState<{ lines: Guide[]; px: number }>({ lines: [], px: 1 });
   // Set while a device is being dragged: where each one was snapped to.
   const drag = useRef<Map<string, Point> | null>(null);
@@ -1011,7 +1020,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
 
   const edges = useMemo(() => {
     const inside = new Set(folds.flatMap((f) => f.ids));
-    const es: MapEdge[] = buildEdges((topo?.links ?? []).filter((l) => !inside.has(l.a.device_id) && !inside.has(l.b.device_id)));
+    const es: JoinEdge[] = buildEdges((topo?.links ?? []).filter((l) => !inside.has(l.a.device_id) && !inside.has(l.b.device_id)));
     es.push(...folds.map((f) => foldEdge(f, topo?.links ?? [])));
     es.push(...wifiEdges(topo?.wireless ?? [], new Set(topo?.nodes.filter((n) => n.wifi_only).map((n) => n.id))));
     // Each management controller tied to its server, when both are on the map.
@@ -1044,13 +1053,19 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     return es;
   }, [topo, view, folds]);
   // Where each cable is drawn depends on its neighbours, so route them together.
-  const lastRoutes = useRef<{ edges: MapEdge[]; square: boolean; boxes: Map<string, Box>; routes: Map<string, Route> } | null>(null);
+  const lastRoutes = useRef<{ key: unknown[]; boxes: Map<string, Box>; fronts: Map<string, Front | undefined>; routes: Map<string, Route>; took: number } | null>(null);
   const routes = useMemo(() => {
     const boxes = new Map(
       shownNodes.filter((n) => !n.hidden).map((n) => [n.id, n.data.front
         ? { x: n.position.x + (n.data.frontX ?? 0), y: n.position.y, w: n.data.front.w, h: HEAD_H + n.data.front.h }
         : { ...n.position, w: n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H }]),
     );
+    // Nothing has moved: a device was only pointed at or opened.
+    const fronts = new Map(shownNodes.map((n) => [n.id, n.data.front]));
+    const key = [edges, square, topo, plugs, view];
+    const last = lastRoutes.current;
+    const still = (id: string, b: Box) => ((was) => !!was && was.x === b.x && was.y === b.y && was.w === b.w && was.h === b.h && last?.fronts.get(id) === fronts.get(id))(last?.boxes.get(id));
+    if (last && last.boxes.size === boxes.size && key.every((k, i) => k === last.key[i]) && [...boxes].every(([id, b]) => still(id, b))) return last.routes;
     const hw = new Map(shownNodes.flatMap((n) => (n.data.front ? [[n.id, { f: n.data.front, text: textEnd(n.data) }] as const] : [])));
     const socket = (id: string, links: { a: End; b: End }[]) => {
       const h = hw.get(id);
@@ -1059,21 +1074,22 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       return bottom && top ? { bottom, top } : undefined;
     };
     const compact = new Set(topo?.nodes.filter((n) => compactKinds.has(n.kind) || n.wifi_only).map((n) => n.id));
+    const hubs = new Set(topo?.nodes.filter((n) => frontKinds.has(n.kind)).map((n) => n.id));
     const cables = edges.flatMap((e) => {
       if (e.type !== "link") return [];
       const { offset, aLabel, bLabel } = e.data!;
       // A client's card already says the port it is plugged into. Following a VLAN, the label says more than that.
       const says = (id: string, on: string) => !(view && "tags" in view) && compact.has(id) && plugs.get(id)?.on === on && plugs.get(id)!.whole;
-      return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, aSaid: says(e.target, e.source), bSaid: says(e.source, e.target), aPlug: socket(e.source, e.data!.links), bPlug: socket(e.target, e.data!.links), midLabel: midText(e.data!, true), apart: !!(e.data!.down || e.data!.partial) }];
+      return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, aSaid: says(e.target, e.source), bSaid: says(e.source, e.target), aPlug: socket(e.source, e.data!.links), bPlug: socket(e.target, e.data!.links), midLabel: midText(e.data!, true), apart: !!(e.data!.down || e.data!.partial), backbone: hubs.has(e.source) && hubs.has(e.target) }];
     });
-    const last = lastRoutes.current;
-    if (dragging && last && last.edges === edges && last.square === square) {
-      // While dragging, only the cables of what moves are routed again; the rest once it is dropped.
-      const moved = new Set([...boxes].filter(([id, b]) => ((was) => was?.x !== b.x || was.y !== b.y || was.w !== b.w || was.h !== b.h)(last.boxes.get(id))).map(([id]) => id));
+    if (dragging && last && last.took > SLOW && key.every((k, i) => k === last.key[i])) {
+      // A very large map: while dragging, only the cables of what moves, the rest once it is dropped.
+      const moved = new Set([...boxes].filter(([id, b]) => !still(id, b)).map(([id]) => id));
       return new Map([...last.routes, ...routeCables(boxes, cables.filter((c) => moved.has(c.source) || moved.has(c.target)), square)]);
     }
+    const began = performance.now();
     const all = routeCables(boxes, cables, square);
-    lastRoutes.current = { edges, square, boxes, routes: all };
+    lastRoutes.current = { key, boxes, fronts, routes: all, took: performance.now() - began };
     return all;
   }, [edges, shownNodes, square, dragging, topo, plugs, view]);
   const covered = useMemo(
@@ -1082,31 +1098,59 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   );
   // What stands out: the cable under the pointer or clicked, what the map points out, the way to the router.
   const lastEdges = useRef(new Map<string, MapEdge>());
+  // What is pointed at while nothing else is singled out: a device, a cable, or cables that run together.
+  const peek = useMemo(() => {
+    if (dragging || lens || open || picked || picking || group.size > 1 || q !== "") return null;
+    const bundle = hovered ? [...routes.values()].find((r) => r.bundle?.id === hovered)?.bundle : undefined;
+    const es = edges.filter((e) => (hovered ? e.id === hovered || !!bundle?.ids.includes(e.id) : e.source === near || e.target === near));
+    if (es.length === 0) return null;
+    const tip = !hovered && es.length === 1 && (routes.get(es[0]!.id)?.long ?? 0) > TIP_ROOM ? es[0]!.id : undefined;
+    return { edges: new Set(es.map((e) => e.id)), nodes: new Set(es.flatMap((e) => [e.source, e.target])), many: !!bundle || es.length > 2, tip };
+  }, [dragging, lens, open, picked, picking, group, q, hovered, near, edges, routes]);
   const routed = useMemo((): MapEdge[] => {
     const onPath = new Set(trace?.path.slice(1).flatMap((id, i) => [`${trace.path[i]}|${id}`, `${id}|${trace.path[i]}`]));
     // Past two, the labels of all its cables would cover each other: those that fit show, or the one pointed at.
-    const crowded = edges.filter((e) => e.type === "link" && (e.source === open || e.target === open)).length > 2;
-    const next = edges.map((e): MapEdge => {
+    const crowded = !!peek?.many || edges.filter((e) => e.type === "link" && (e.source === open || e.target === open)).length > 2;
+    const next = edges.map((e): JoinEdge => {
+      const className = peek?.edges.has(e.id) ? "peeked" : undefined;
       const touches = e.source === open || e.target === open;
       const found = q === "" || (matchIds.has(e.source) && matchIds.has(e.target));
-      if (e.type === "mgmt") return { ...e, data: { ...e.data!, highlight: touches, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !touches) } };
-      const lit = !view && (onPath.has(`${e.source}|${e.target}`) || touches);
+      if (e.type === "mgmt") return { ...e, className, data: { ...e.data!, highlight: touches, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !touches) } };
+      const lit = !view && (onPath.has(`${e.source}|${e.target}`) || touches || !!className);
       const at = { highlight: lit, pointed: e.id === pointed };
-      if (e.type === "wifi") return { ...e, data: { ...e.data!, ...at, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !lit) } };
+      if (e.type === "wifi") return { ...e, className, data: { ...e.data!, ...at, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !lit) } };
       const cable = e as LinkEdge;
       const tones = view ? cable.data!.links.map((l) => view.links.get(l.id)) : [];
       const tone = tones.find((x) => x === "bad") ?? tones.find((x) => x === "warn") ?? tones.find(Boolean);
-      return { ...cable, data: { ...cable.data!, ...at, crowded, tip: e.id === hovered && e.id !== picked, tone, faint: !found || (view ? !tone : !!trace && !lit), route: routes.get(e.id) } };
+      return { ...cable, className, data: { ...cable.data!, ...at, crowded, tip: e.id === (hovered ?? peek?.tip) && e.id !== picked, tone, faint: !found || (view ? !tone : !!trace && !lit), route: routes.get(e.id) } };
     });
     // One that is drawn as before stays the same object, so React Flow leaves it alone.
-    const same = next.map((e) => {
+    const alike = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]));
+    const same = <E extends MapEdge>(e: E): E => {
       const was = lastEdges.current.get(e.id);
       const [a, b] = [was?.data as Record<string, unknown> | undefined, e.data as Record<string, unknown>];
-      return was && a && Object.keys(b).every((k) => a[k] === b[k]) && was.source === e.source && was.target === e.target && was.ariaLabel === e.ariaLabel ? was : e;
+      return was && a && Object.keys(b).every((k) => alike(a[k], b[k])) && was.source === e.source && was.target === e.target && was.ariaLabel === e.ariaLabel && was.className === e.className ? (was as E) : e;
+    };
+    const joined = next.map(same);
+    // Cables that run together lie over all others, with the ones that stand out drawn on top.
+    const together = new Map<BundleRoute, LinkEdge[]>();
+    for (const e of joined) if (e.type === "link" && e.data?.route?.bundle) together.set(e.data.route.bundle, [...(together.get(e.data.route.bundle) ?? []), e]);
+    const nameOfNode = (id: string) => ((n) => n?.name || n?.mgmt_ip || "a device")(topo?.nodes.find((n) => n.id === id));
+    const bundles = [...together].map(([route, es]): BundleEdge => {
+      const far = (e: LinkEdge) => (e.source === route.on ? e.target : e.source);
+      const data: BundleEdgeData = { route, faint: es.every((e) => e.data!.faint), lit: es.filter((e) => e.data!.highlight || e.data!.pointed || e.data!.tone) };
+      if (hovered === route.id)
+        data.rows = es
+          .map((e) => ({ port: e.source === route.on ? e.data!.aLabel : e.data!.bLabel, name: nameOfNode(far(e)), down: e.data!.down, color: look(e.data!).color }))
+          .sort((p, q) => p.port.localeCompare(q.port, undefined, { numeric: true }));
+      return same({ id: route.id, type: "bundle", source: route.on, target: far(es[0]!), selectable: false, focusable: false, className: es.some((e) => peek?.edges.has(e.id)) ? "peeked" : undefined, data });
     });
-    lastEdges.current = new Map(same.map((e) => [e.id, e]));
-    return same;
-  }, [edges, routes, open, pointed, hovered, picked, view, trace, q, matchIds]);
+    const all = [...joined, ...bundles];
+    lastEdges.current = new Map(all.map((e) => [e.id, e]));
+    return all;
+  }, [edges, routes, open, pointed, hovered, picked, view, trace, q, matchIds, peek, topo]);
+  // Only what is pointed at is marked: the rest steps back in the style sheet, without being drawn again.
+  const drawnNodes = useMemo(() => (peek ? shownNodes.map((n) => (peek.nodes.has(n.id) ? { ...n, className: "peeked" } : n)) : shownNodes), [shownNodes, peek]);
   // A controller just given a host on the map: put it under the host and save that.
   const placeNear = useCallback(
     (set: { ctl: string; host?: string }) => {
@@ -1971,7 +2015,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       <main className="main">
         <div
           ref={mapBox}
-          className={["map", picking && !touch ? "selecting" : "", far ? "far" : "", tiny ? "tiny" : ""].filter(Boolean).join(" ")}
+          className={["map", picking && !touch ? "selecting" : "", far ? "far" : "", tiny ? "tiny" : "", peek ? "peek" : ""].filter(Boolean).join(" ")}
           onClickCapture={clickAdds}
           onKeyDown={(e) => {
             // Enter on a focused device or cable opens it, as a click does.
@@ -2059,9 +2103,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   {hits.map((h, i) => (
                     <li key={h.id} id={`map-hit-${i}`} role="option" aria-selected={i === resultAt} ref={i === resultAt ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}>
                       <button className={i === resultAt ? "on" : ""} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => i !== resultAt && setResultAt(i)} onClick={() => pick(h)}>
-                        <span className={`mr-icon node-${h.kind}`}>
-                          <KindIcon kind={h.kind} />
-                        </span>
+                        <DeviceIcon d={h} className={`mr-icon node-${h.kind}`} />
                         <span className="mr-text">
                           <strong>{h.name || h.mgmt_ip}</strong>
                           <small>{[kindLabel[h.kind] ?? h.kind, ...h.about].filter(Boolean).join(" · ")}</small>
@@ -2085,7 +2127,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   { label: "Real fronts", about: "On routers and switches, with the ports in use", on: showFronts, toggle: () => (setShowFronts(!showFronts), setPref("rackward.fronts", showFronts ? "off" : "on"), reload()) },
                   { label: "Lists on cards", about: "What's running, pools and drives", on: showDetails, toggle: toggleDetails },
                   { label: "Port names", about: "At both ends of a cable, zoomed in", on: showPorts, toggle: togglePorts },
-                  { label: "Square cables", about: "Off: straight lines", on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
+                  { label: "Square cables", about: "Lined-up devices share one. Off: straight lines", on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
                   { label: "Legend", on: legendOpen, toggle: toggleLegend },
                   ...(handheld ? [] : [{ label: "Overview", about: "The whole map, small, in the corner", on: overview, toggle: () => (setOverview(!overview), setPref("rackward.overview", overview ? "off" : "on")) }]),
                 ]}
@@ -2209,7 +2251,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           <CoveredPorts.Provider value={covered}>
           <CardEdit.Provider value={cardEditor}>
           <ReactFlow<DeviceNode, MapEdge>
-            nodes={shownNodes}
+            nodes={drawnNodes}
             edges={routed}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
@@ -2232,9 +2274,11 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             onSelectionEnd={() => void (boxing.current = false)}
             onSelectionDragStart={(e, ns) => onDragStart(e.nativeEvent, ns[0]!, ns)}
             onSelectionDragStop={(e, ns) => onDragStop(e.nativeEvent, ns[0]!, ns)}
+            onNodeMouseEnter={(_, n) => pointAt(n.id)}
+            onNodeMouseLeave={() => pointAt(null)}
             onEdgeMouseEnter={(_, e) => setHovered(e.id)}
             onEdgeMouseLeave={() => setHovered(null)}
-            onEdgeClick={(_, e) => (e.type === "link" && e.data?.fold ? (setSelected(null), setOpenFold(e.data.fold)) : setPicked(e.id))}
+            onEdgeClick={(_, e) => (e.type === "link" && e.data?.fold ? (setSelected(null), setOpenFold(e.data.fold)) : e.type === "bundle" ? (setPicked(null), setSelected(e.source)) : setPicked(e.id))}
             onInit={(inst) => {
               rf.current = inst;
             }}
@@ -2462,24 +2506,16 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   <i style={{ background: UNKNOWN_SPEED }} />?
                 </span>
               </div>
-              <div className="legend-title">How it was found</div>
+              <div className="legend-title">Lines</div>
               <div>
-                <svg width="34" height="8">
-                  <line x1="0" y1="4" x2="34" y2="4" className="lg" />
+                <svg width="34" height="12">
+                  <g className="bundle">
+                    <line x1="7" y1="6" x2="27" y2="6" className="bundle-rim" />
+                    <line x1="7" y1="6" x2="27" y2="6" className="bundle-fill" />
+                    <line x1="7" y1="6" x2="27" y2="6" className="bundle-core" />
+                  </g>
                 </svg>{" "}
-                LLDP (both ends confirm)
-              </div>
-              <div>
-                <svg width="34" height="8">
-                  <line x1="0" y1="4" x2="34" y2="4" className="lg lg-dash" />
-                </svg>{" "}
-                inferred (LACP / MAC table)
-              </div>
-              <div>
-                <svg width="34" height="8">
-                  <line x1="0" y1="4" x2="34" y2="4" className="lg lg-dot" />
-                </svg>{" "}
-                added by hand
+                cables to devices that stand lined up
               </div>
               <div>
                 <svg width="34" height="8">

@@ -6,7 +6,7 @@
 
 import type { Edge } from "@xyflow/react";
 import type { End, LinkSource, NoData, TopoLink, WirelessLink } from "./api";
-import type { Route } from "./cableRoutes";
+import type { BundleRoute, Route } from "./cableRoutes";
 import type { Tone } from "./mapLens";
 import type { Fold } from "./fold";
 
@@ -51,7 +51,18 @@ export interface WifiEdgeData extends Record<string, unknown> {
   faint?: boolean;
 }
 export type WifiEdge = Edge<WifiEdgeData, "wifi">;
-export type MapEdge = LinkEdge | MgmtEdge | WifiEdge;
+
+/** Cables that run together (decision 0130): drawn over them, so each shows only where it is on its own. */
+export interface BundleEdgeData extends Record<string, unknown> {
+  route: BundleRoute;
+  faint?: boolean; // all of its cables are
+  lit: LinkEdge[]; // the ones that stand out: drawn over the bundle, all the way
+  rows?: { port: string; name: string; down: boolean; color: string }[]; // under the pointer: what is in it
+}
+export type BundleEdge = Edge<BundleEdgeData, "bundle">;
+/** What joins two devices; a bundle is only how some of them are drawn. */
+export type JoinEdge = LinkEdge | MgmtEdge | WifiEdge;
+export type MapEdge = JoinEdge | BundleEdge;
 
 export function wifiEdges(wireless: WirelessLink[], quiet: ReadonlySet<string>): WifiEdge[] {
   return wireless.map((w) => ({

@@ -5,6 +5,9 @@ import { CardGrip, CardLists } from "./CardLists";
 import { Icon } from "./Icons";
 import type { Front } from "./front";
 import { FrontView } from "./FrontView";
+import { DeviceIcon } from "./DevicePicture";
+import { pictureName, pictureOf } from "./devicePicture";
+import { KindIcon } from "./KindIcon";
 import { bandText, signalColor, wifiText } from "./wifi";
 import { bmcKind, controllerKind, hostName } from "./bmc";
 import type { CardDetails } from "./cardDetails";
@@ -43,57 +46,6 @@ export const kindLabel: Record<string, string> = {
   client: "Client",
   other: "Device",
 };
-
-// Small line icons per kind (stroke = currentColor).
-export function KindIcon({ kind }: { kind: string }) {
-  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  switch (kind) {
-    case "router":
-      return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="8" {...p} />
-          <path d="M8 12h8M12 8v8M9.5 9.5 12 7l2.5 2.5M9.5 14.5 12 17l2.5-2.5" {...p} />
-        </svg>
-      );
-    case "switch":
-    case "unmanaged":
-      return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="8" width="18" height="8" rx="1.5" {...p} />
-          <path d="M6.5 12h1M9.5 12h1M12.5 12h1M15.5 12h1" {...p} />
-        </svg>
-      );
-    case "ap":
-      return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 10a10 10 0 0 1 14 0M8 13a6 6 0 0 1 8 0M11 16a2 2 0 0 1 2 0" {...p} />
-          <circle cx="12" cy="18.5" r="0.8" {...p} />
-        </svg>
-      );
-    case "server":
-    case "nas":
-      return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="5" y="4" width="14" height="7" rx="1.2" {...p} />
-          <rect x="5" y="13" width="14" height="7" rx="1.2" {...p} />
-          <path d="M8 7.5h.01M8 16.5h.01" {...p} />
-        </svg>
-      );
-    case "client":
-      return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="4" y="5" width="16" height="11" rx="1.2" {...p} />
-          <path d="M9 19h6M12 16v3" {...p} />
-        </svg>
-      );
-    default:
-      return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="5" y="5" width="14" height="14" rx="2" {...p} />
-        </svg>
-      );
-  }
-}
 
 export { statusOf };
 
@@ -149,6 +101,8 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const [live, setLive] = useState<MapCard | null>(null); // while its corner is dragged
   const card = live ?? data.card;
   const st = statusOf(d);
+  const picture = pictureOf(d);
+  const what = (picture && pictureName[picture]) || (kindLabel[d.kind] ?? d.kind);
   const model = d.model_name || d.model || d.vendor;
   const cls = `node node-${d.kind} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
   const wrong = [noDataText(d), ...(data.problem?.lines ?? [])].filter((x, i, all) => x && all.indexOf(x) === i).map((x) => `\n${x}`).join("");
@@ -202,15 +156,12 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
     return (
       <div
         className={`${cls} compact ${d.wifi_only ? "air" : ""}`}
-        title={`${d.name} · ${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\nOn ${data.wifi.ap_name}: ${wifiText(data.wifi)}` : ""}${data.mark?.note ? `\n${data.mark.note}` : ""}${wrong}`}
+        title={`${d.name} · ${what}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\nOn ${data.wifi.ap_name}: ${wifiText(data.wifi)}` : ""}${data.mark?.note ? `\n${data.mark.note}` : ""}${wrong}`}
       >
         {handles}
-        {/* Its port on the switch says more than a client's icon. */}
-        {port || (
-          <span className="node-icon">
-            <KindIcon kind={d.kind} />
-          </span>
-        )}
+        {port}
+        {/* Its port on the switch says more than the icon every client has. */}
+        {(!port || picture) && <DeviceIcon d={d} />}
         <span className="node-name">{d.name || d.mgmt_ip}</span>
         {data.wifi && (
           <span className="node-air" style={{ color: signalColor(data.wifi.quality) }} aria-label={`Wi-Fi, ${data.wifi.quality} signal`}>
@@ -230,9 +181,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         {handles}
         <div className={`${cls} fronted`} style={{ width: front.w, marginLeft: data.frontX }} title={`${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${wrong}`}>
           <div className="node-top">
-            <div className="node-icon">
-              <KindIcon kind={d.kind} />
-            </div>
+            <DeviceIcon d={d} />
             <div className="node-body">
               <div className="node-name">
                 <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} />
@@ -252,12 +201,10 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
     );
   }
   return (
-    <div className={cls} style={data.details && { width: card?.w, maxHeight: card?.h }} title={`${kindLabel[d.kind] ?? d.kind}, ${statusText[st]}${wrong}`}>
+    <div className={cls} style={data.details && { width: card?.w, maxHeight: card?.h }} title={`${what}, ${statusText[st]}${wrong}`}>
       {handles}
       <div className="node-top">
-        <div className="node-icon">
-          <KindIcon kind={d.kind} />
-        </div>
+        <DeviceIcon d={d} />
         <div className="node-body">
           <div className="node-name">{d.name || d.mgmt_ip}</div>
           {/* Zoomed out, only the one fact that matters most. */}
@@ -316,7 +263,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
             {bmcKind(d.vendor, d.model, d.bmc.vendor)}
           </span>
         )}
-        <span className="nf kind">{kindLabel[d.kind] ?? d.kind}</span>
+        <span className="nf kind">{what}</span>
       </div>
       {data.details && <CardLists id={d.id} details={data.details} card={card} />}
       {data.details && <CardGrip id={d.id} name={d.name || d.mgmt_ip || "the card"} card={data.card} onLive={setLive} />}

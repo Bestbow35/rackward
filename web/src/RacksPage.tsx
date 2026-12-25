@@ -16,7 +16,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { api, HttpError, type Asset, type BMC, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
-import { KindIcon, kindLabel, statusOf } from "./DeviceNodeView";
+import { kindLabel, statusOf } from "./DeviceNodeView";
+import { DeviceIcon } from "./DevicePicture";
 import { statusText } from "./status";
 import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
@@ -1398,9 +1399,7 @@ function DeviceList({ nodes, lookOf, onDrag, onTouchDrag, onEnd, onMount }: {
             return (
               <li key={n.id} className="rk-dev" onTouchStart={(e) => onTouchDrag(e, n)} draggable={!matches(TOUCH)} onDragStart={(e) => onDrag(e, n)} onDragEnd={onEnd} title="Drag onto a rack">
                 <Icon name="grip" size={14} className="grip" />
-                <span className={`node-icon node-${n.kind}`}>
-                  <KindIcon kind={n.kind} />
-                </span>
+                <DeviceIcon d={n} className={`node-icon node-${n.kind}`} />
                 <span className="rk-dev-text">
                   <span className="rk-dev-name">
                     <span className={`dot dot-${statusOf(n)}`} />

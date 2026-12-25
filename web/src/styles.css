@@ -20,6 +20,9 @@
   --ok: #16a34a;
   --edge: #64748b;
   --edge-fast: #1f63d6;
+  --bundle-rim: #7f97bf;
+  --bundle-fill: #dfe8f6;
+  --bundle-core: #5f7db0;
   --node-bg: #ffffff;
   --node-border: #d6dde7;
   --flash: #f5c542;
@@ -97,6 +100,9 @@
     --ok: #3fbf75;
     --edge: #7d8aa0;
     --edge-fast: #5b9cf5;
+    --bundle-rim: #51709f;
+    --bundle-fill: #24344f;
+    --bundle-core: #8fb0e6;
     --node-bg: #141d2b;
     --node-border: #2a3649;
     --flash: #d9a92c;
@@ -157,6 +163,9 @@
   --ok: #3fbf75;
   --edge: #7d8aa0;
   --edge-fast: #5b9cf5;
+  --bundle-rim: #51709f;
+  --bundle-fill: #24344f;
+  --bundle-core: #8fb0e6;
   --node-bg: #141d2b;
   --node-border: #2a3649;
   --flash: #d9a92c;
@@ -1660,6 +1669,35 @@ a.linklike:hover {
   width: 100%;
   height: 100%;
 }
+/* a picture of what it is (DevicePicture.tsx, decision 0130): larger than an icon, in the same place */
+.node-icon.pic,
+.sp-icon.pic,
+.mr-icon.pic {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.pic svg {
+  display: block;
+  filter: drop-shadow(0 1px 1.5px rgb(15 23 42 / 30%));
+}
+.node:not(.compact) .node-icon.pic {
+  width: 44px;
+  height: 44px;
+  margin: -4px;
+}
+.node.compact .node-icon.pic {
+  width: 26px;
+  height: 26px;
+  margin-right: -2px;
+  padding: 0;
+}
+.far .node:not(.compact) .node-icon.pic {
+  width: 44px;
+  height: 44px;
+  margin: -5px;
+}
 .node-body {
   min-width: 0;
   flex: 1;
@@ -2113,7 +2151,92 @@ a.linklike:hover {
   font-size: 14px;
 }
 
-/* edges: speed color (set inline), evidence dashes, a glow and moving dash when highlighted */
+/* cables that run together (decision 0130): one sleeve, over the cables in it */
+.bundle path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.bundle-rim {
+  stroke: var(--bundle-rim);
+  stroke-width: 12;
+}
+.bundle-fill {
+  stroke: var(--bundle-fill);
+  stroke-width: 8.5;
+}
+.bundle-core {
+  stroke: var(--bundle-core);
+  stroke-width: 1.6;
+  opacity: 0.8;
+}
+.bundle.faint {
+  opacity: 0.2;
+}
+/* one of its cables stands out, drawn over it */
+.bundle.part {
+  opacity: 0.45;
+}
+.react-flow__edge:hover .bundle {
+  filter: brightness(1.2);
+}
+.bundle-lit {
+  pointer-events: none;
+}
+.edge-chip {
+  position: absolute;
+  pointer-events: none;
+  font: 700 10.5px/1.2 var(--font);
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--bundle-core);
+  background: var(--panel);
+  border: 1px solid var(--bundle-rim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.lt-list {
+  display: grid;
+  grid-template-columns: auto 26px auto;
+  align-items: center;
+  gap: 3px 9px;
+  text-align: left;
+  font: 600 13px/1.35 var(--font);
+}
+.lt-list > div {
+  display: contents;
+}
+.lt-list .lt-port {
+  font-size: 13px;
+  text-align: right;
+}
+.lt-list .down > * {
+  color: var(--down);
+}
+
+/* while a device or a cable is pointed at (decision 0130): the rest steps back */
+.react-flow__edge,
+.edge-plug,
+.edge-port,
+.edge-mid,
+.edge-chip {
+  transition: opacity 0.18s;
+}
+.map.peek .react-flow__node:not(.peeked) .node {
+  opacity: 0.4;
+}
+.map.peek .react-flow__edge:not(.peeked),
+.map.peek .edge-plug:not(.lit),
+.map.peek .edge-wifi:not(.show) {
+  opacity: 0.25;
+}
+.map.peek .edge-port:not(.show),
+.map.peek .edge-mid:not(.show),
+.map.peek .edge-chip {
+  opacity: 0;
+}
+
+/* edges: speed color (set inline), a glow and moving dash when highlighted */
 .react-flow__edge-path.link {
   stroke: var(--edge);
   transition: stroke-width 0.15s;
@@ -3016,13 +3139,6 @@ button.stat-btn.warn {
 .lg {
   stroke: var(--edge);
   stroke-width: 2.4;
-}
-.lg-dash {
-  stroke-dasharray: 8 5;
-}
-.lg-dot {
-  stroke-dasharray: 1.5 5;
-  stroke-linecap: round;
 }
 .lg-down {
   stroke: var(--down);

@@ -10,6 +10,11 @@ source carries; set it to the new number with the release's section.
 
 - **Cards on the map, the way you want them.** *Show all* lists everything that runs on a server. Fold any list away, hide a NAS's drives, or drag a
   card's corner to make it any size. What it grows over moves aside, *Undo* takes it back, and every browser shows the same.
+- **Tidier cables on the map.** Devices on one switch that stand in a line now share one bundle, with a branch to each. Line them up with *Select* and it
+  bundles by itself. No cable is slanted or runs behind another device any more, and when you put something in its way, it moves aside.
+- **Point at a device and its cable lights up**, from the port to the device, while the rest steps back. Point at a bundle to see every port in it.
+- **Pictures of what devices are**: cameras, doorbells, door hubs, chimes and access points, and also UPSs, printers, phones, computers, TVs, speakers, light
+  switches, smart plugs, thermostats and cars, when their model, maker or name says so. On the map, in the search, on a device's panel and in the racks' list.
 - **TrueNAS pools show the sizes TrueNAS shows**: what you can really use, with used and free space, instead of the raw size with parity.
   Space reserved for volumes now counts as used, so a pool that is nearly given away can start to warn.
 - **Services says which containers it doesn't check, and why.** A closed list under the table: no published port, UDP only, another container's

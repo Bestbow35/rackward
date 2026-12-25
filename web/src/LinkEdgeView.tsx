@@ -1,14 +1,14 @@
 // A cable on the map; cableRoutes.ts says where it runs. Color by speed (the
-// same bands as the rack view), width by speed, line by evidence: solid = LLDP,
-// dashed = inferred (LACP / MAC table), dotted = manual. Red and dashed when
-// down. Only a lit cable moves (decision 0112). Port labels show when the port
-// is known and there's room. Pointing at a cable puts a card with both ends in
-// front of everything; clicking it opens the full card (MapTools.tsx).
+// same bands as the rack view), width by speed. Red and dashed when down; how
+// it was found is said when it is pointed at (decision 0130). Only a lit cable
+// moves (decision 0112). Port labels show when the port is known and there's
+// room. Pointing at a cable puts a card with both ends in front of everything;
+// clicking it opens the full card (MapTools.tsx).
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
 import { noDataText } from "./status";
-import { formatSpeed, midText, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
+import { formatSpeed, midText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
 import { bandText, rateText, signalColor } from "./wifi";
 import { Icon } from "./Icons";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
@@ -16,12 +16,20 @@ import { anchor, exit } from "./cableRoutes";
 import type { Box } from "./snap";
 import type { DeviceNodeData } from "./DeviceNodeView";
 
-const dash: Record<string, string | undefined> = {
-  lldp: undefined,
-  lacp: "8 5",
-  fdb: "8 5",
-  manual: "1.5 5",
-};
+/** A cable's color and width, by speed and state. */
+export function look(data: LinkEdgeData) {
+  const mbps = data.speedMbps;
+  return {
+    color: data.down || data.tone === "bad" ? "var(--down)" : data.tone === "warn" || data.partial ? "var(--warn)" : mbps ? speedColor(mbps) : UNKNOWN_SPEED,
+    base: mbps >= 25000 ? 5 : mbps >= 10000 ? 4 : mbps >= 2500 ? 3 : mbps >= 1000 ? 2.2 : 1.6,
+  };
+}
+
+/** What a cable that stands out has around it and running along it. */
+const Glow = ({ path, color, width }: { path: string; color: string; width: number }) => <path d={path} className="link-glow" style={{ stroke: color, strokeWidth: width + 7 }} />;
+const Flow = ({ path, width }: { path: string; width: number }) => <path d={path} className="link-flow" style={{ strokeWidth: Math.max(1.2, width - 1.4) }} />;
+const LIT = 1.2; // wider by this
+const DOWN = "6 5";
 
 export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<LinkEdge>) {
   const s = useInternalNode(source);
@@ -31,12 +39,11 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
   const { path, mid, long, la, lb, tightA, tightB, tightMid, miniMid, pa, pb } = data.route;
 
   const fast = data.speedMbps >= 10000;
-  const mbps = data.speedMbps;
-  const base = mbps >= 25000 ? 5 : mbps >= 10000 ? 4 : mbps >= 2500 ? 3 : mbps >= 1000 ? 2.2 : 1.6;
+  const { color, base } = look(data);
   const pointed = !!data.pointed;
   const lit = selected || !!data.highlight || pointed;
-  const width = base + (lit ? 1.2 : 0);
-  const color = data.down || data.tone === "bad" ? "var(--down)" : data.tone === "warn" ? "var(--warn)" : data.partial ? "var(--warn)" : mbps ? speedColor(mbps) : UNKNOWN_SPEED;
+  const width = base + (lit ? LIT : 0);
+  const alone = lit && !data.down && !data.route.bundle; // else its bundle draws it, over itself
   const faint = !!data.faint && !lit;
   const cls = ["link", `link-${data.source}`, faint ? "faint" : "", data.down ? "link-down" : "", data.partial ? "link-partial" : "", data.noData ? "link-nodata" : "", lit ? "link-hl" : ""]
     .filter(Boolean)
@@ -53,20 +60,15 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
 
   return (
     <>
-      {lit && !data.down && <path d={path} className="link-glow" style={{ stroke: color, strokeWidth: width + 7 }} />}
+      {alone && <Glow path={path} color={color} width={width} />}
       <BaseEdge
         id={id}
         path={path}
         className={cls}
         interactionWidth={18}
-        style={{
-          stroke: color,
-          strokeWidth: width,
-          strokeDasharray: data.down ? "6 5" : dash[data.source],
-          strokeLinecap: data.source === "manual" ? "round" : "butt",
-        }}
+        style={{ stroke: color, strokeWidth: width, strokeDasharray: data.down ? DOWN : undefined }}
       />
-      {!data.down && lit && <path d={path} className="link-flow" style={{ strokeWidth: Math.max(1.2, width - 1.4) }} />}
+      {alone && <Flow path={path} width={width} />}
       <EdgeLabelRenderer>
         {(pa || pb) && (
           // Over the device, into its sockets.
@@ -96,7 +98,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
         {label(data.bLabel, lb, tightB)}
         {!data.tip && !faint && onMiddle && (told || (!tightMid && (data.down || data.partial || long > 150))) && (
           <div
-            className={`edge-mid ${data.down ? "down" : ""} ${fast ? "fast" : ""} ${miniMid && !told ? "mini" : ""}`}
+            className={`edge-mid ${told ? "show" : ""} ${data.down ? "down" : ""} ${fast ? "fast" : ""} ${miniMid && !told ? "mini" : ""}`}
             style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)`, ["--sc" as string]: color }}
           >
             {miniMid && !told ? "✕" : onMiddle}
@@ -131,6 +133,56 @@ function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: n
       </div>
       <div className="lt-foot">{[state, foundBy[data.source]].filter(Boolean).join(" · ")}</div>
     </Tip>
+  );
+}
+
+/** Cables that run together, as one with a branch to each device. It lies over them; the ones that stand out are drawn
+ * over it again, all the way from the port to the device. */
+export function BundleEdgeView({ data }: EdgeProps<BundleEdge>) {
+  if (!data) return null;
+  const { route, lit, faint, rows } = data;
+  return (
+    <>
+      <g className={`bundle ${lit.length === 0 ? (faint ? "faint" : "") : lit.length < route.ids.length ? "part" : ""}`}>
+        <path d={route.path} className="bundle-rim" />
+        <path d={route.path} className="bundle-fill" />
+        <path d={route.path} className="bundle-core" />
+      </g>
+      <path d={route.path} className="react-flow__edge-interaction" fill="none" strokeOpacity={0} strokeWidth={18} />
+      {lit.map((e) => {
+        const { color, base } = look(e.data!);
+        const on = !!e.data!.highlight || !!e.data!.pointed; // else only part of what the map points out
+        const d = e.data!.route!.path;
+        const width = base + (on ? LIT : 0);
+        return (
+          <g key={e.id} className="bundle-lit">
+            {on && !e.data!.down && <Glow path={d} color={color} width={width} />}
+            <path d={d} fill="none" style={{ stroke: color, strokeWidth: width, strokeDasharray: e.data!.down ? DOWN : undefined }} />
+            {on && !e.data!.down && <Flow path={d} width={width} />}
+          </g>
+        );
+      })}
+      <EdgeLabelRenderer>
+        {route.chip && !rows && !faint && lit.length === 0 && (
+          <div className="edge-chip" style={{ transform: `translate(-50%, -50%) translate(${route.chip.x}px, ${route.chip.y}px)` }}>
+            {route.ids.length} cables
+          </div>
+        )}
+        {rows && route.at && (
+          <Tip at={route.at} color="var(--bundle-core)">
+            <div className="lt-list">
+              {rows.map((r, i) => (
+                <div key={i} className={r.down ? "down" : ""} style={{ ["--sc" as string]: r.color }}>
+                  <span className="lt-port">{r.port || "—"}</span>
+                  <span className="lt-join" />
+                  <span>{r.name}</span>
+                </div>
+              ))}
+            </div>
+          </Tip>
+        )}
+      </EdgeLabelRenderer>
+    </>
   );
 }
 
