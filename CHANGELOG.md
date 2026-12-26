@@ -6,6 +6,14 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.20.0 — 2026-12-26
+
+- **Showcase shows the real tabs.** Pick any tab, from Home and the map to Media, Services and Backups, and get a picture of it exactly as it looks, with names and
+  IP addresses replaced. The same device has the same made-up name on every tab. Desktop, large screen or phone, light or dark, with or without the
+  sidebar, or a single rack. You can click around in the preview first; nothing there changes your Rackward.
+- App names, makers and models stay, because they don't say whose lab it is. Addresses are left out unless you want made-up ones, and so are film titles.
+- Public links show these pictures too. Links you made before keep their old drawings until you press *Take again*.
+
 ## v1.19.0 — 2026-12-26
 
 A release about safety and reliability, after a full check of the code.

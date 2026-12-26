@@ -29,7 +29,7 @@ func TestUpgradeFromEveryRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) < 18 { // one per schema up to v1.18.0, then one with each release
+	if len(files) < 19 { // one per schema up to v1.18.0, then one with each release
 		t.Fatalf("%d release databases in %s, want one for every schema since v1.0.2", len(files), releaseFixtures)
 	}
 	for _, f := range files {
