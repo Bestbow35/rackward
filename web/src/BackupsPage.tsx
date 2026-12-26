@@ -323,6 +323,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                           </span>
                           <span className="small">
                             {bytes(s.used)} of {bytes(s.total)}
+                            {s.full_in && !s.reasons.includes(s.full_in) && <span className="muted"> · {s.full_in}</span>}
                           </span>
                         </span>
                       )}

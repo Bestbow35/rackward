@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
@@ -116,16 +117,25 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 	var out []store.MediaApp
 	for _, a := range b.s.Apps {
 		p, had := b.prevApp[a.Name]
+		var c customState
+		if a.Kind == config.MediaCustom {
+			c = b.custom(a, inv)
+			a = &c.app
+		}
 		x := store.MediaApp{Name: a.Name, Kind: a.Kind, URL: a.URL, Version: a.Version, CheckedAt: b.now,
 			Issues: issues(a.Issues), Stats: stats(a.Stats), Torrents: a.Torrents, Scan: a.Scan, TakesRequests: a.TakesRequests || !a.Up && p.TakesRequests}
 		x.DeviceID, x.ServiceID = matchDevice(a.URL, inv)
+		if c.deviceID != "" && c.deviceID != x.DeviceID { // where the user says it runs
+			x.DeviceID, x.ServiceID = c.deviceID, 0
+		}
+		x.Unchecked = c.unchecked
 		if a.Version == "" && had && (!a.Up || a.Kind == "bazarr") { // down, or it couldn't say: the version it last reported
 			x.Version = p.Version
 		}
 		switch {
 		case a.Up:
 			x.Status, x.Fails = "up", 0
-		case had && p.Status == "up" && (b.o.Quick || p.Fails+1 < b.o.DownAfter):
+		case had && p.Status == "up" && !c.sure && (b.o.Quick || p.Fails+1 < b.o.DownAfter):
 			// Failed once: still up, but say so.
 			x.Status, x.Fails, x.Error = "up", p.Fails, a.Error
 			if !b.o.Quick {
@@ -147,13 +157,19 @@ func (b *builder) apps(inv Inventory) []store.MediaApp {
 			x.Folders = p.Folders
 		}
 		x.Health = health(x)
-		if had && p.Status != x.Status {
+		if had && p.Status != x.Status && !x.Unchecked { // not known to be up again: no news
 			e := model.Event{DeviceID: x.DeviceID, Subject: "app:" + x.Name, Before: map[string]any{"status": p.Status},
 				After: map[string]any{"status": x.Status, "error": x.Error}}
 			if x.Status == "down" {
 				e.Kind, e.Summary = model.EventMediaStageDown, fmt.Sprintf("%s (%s) is down: %s", x.Name, x.Kind, x.Error)
 			} else {
 				e.Kind, e.Summary = model.EventMediaStageUp, fmt.Sprintf("%s (%s) is answering again", x.Name, x.Kind)
+			}
+			if x.Kind == config.MediaCustom {
+				e.Summary = x.Name + " is running again"
+				if x.Status == "down" {
+					e.Summary = x.Name + " is down: " + x.Error
+				}
 			}
 			if x.ServiceID != 0 {
 				e.ServiceID = fmt.Sprint(x.ServiceID)
@@ -302,6 +318,7 @@ func (b *builder) edges() []store.MediaEdge {
 			}
 		}
 	}
+	customEdges(b.s, b.next, add)
 	// Files seen by two apps: an imported file FileFlows is working on, or
 	// that an item of the media server plays.
 	for arrName, items := range b.s.Items {

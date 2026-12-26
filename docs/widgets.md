@@ -1021,15 +1021,18 @@ what needs attention (decision 0101).
 
 **You need:** Glances running in web server mode (glances -w, port 61208), and its username and password if it has them.
 
-1. Run glances -w (or the glances/glances container). With --password, enter glances (or the --username set) and the password.
-2. For the network, disk, file system, sensor and GPU blocks, set which one to show: the names are on Glances' own page.
+1. Run glances -w (or the glances/glances container). Glances 5 listens on its own machine only: start it with glances -w -B 0.0.0.0. The container listens on every address already.
+2. Set API version to the number your Glances version starts with: 5 for Glances 5.
+3. If it has a password, enter glances (or the user name you set) and the password.
+4. For the network, disk, file system, sensor and GPU blocks, set which one to show: the names are on Glances' own page.
 
 **Read-only:** Rackward sends only GET requests to Glances' REST API.
 
 **When it fails:**
 
-- HTTP 401: Glances runs with --password and it's missing or wrong.
-- HTTP 404: the API version doesn't match (Glances 4 uses /api/4).
+- HTTP 401: Glances has a password and it's missing or wrong.
+- "nothing at /api/4/…": the API version doesn't match. After an update from Glances 4 to 5, set it to 5.
+- Connection refused after an update to Glances 5: it listens on 127.0.0.1 unless started with -B 0.0.0.0.
 - "… not found": the name set isn't one Glances lists.
 
 ## Gluetun
@@ -1732,6 +1735,7 @@ what needs attention (decision 0101).
 
 - HTTP 401 at /api/tokens: wrong email or password.
 - Total 0: the user's Proxy Hosts permission is Hidden.
+- NPMplus: its admin page is https only. Its own certificate isn't a public one, so tick Don't verify the TLS certificate.
 
 **Besides GET it sends only:** `POST /api/tokens`
 

@@ -275,6 +275,8 @@ func WireType(file string) any {
 		return &ZFSPool{}
 	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/storage.json"):
 		return &Storage{}
+	case strings.HasPrefix(file, "nodes/") && strings.Contains(file, "/rrd/"):
+		return &History{}
 	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/time.json"):
 		return &NodeTime{}
 	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/apt-update.json"):
@@ -460,6 +462,15 @@ type wireStorage struct {
 	Total   int64  `json:"total"`
 	Used    int64  `json:"used"`
 	Avail   int64  `json:"avail"`
+}
+
+// History is /nodes/<node>/storage/<storage>/rrddata, cut at fetch to the last point of each day (decision 0133).
+type History = envelope[[]wireHistory]
+
+type wireHistory struct {
+	Time  int64    `json:"time"`
+	Used  *float64 `json:"used,omitempty"`
+	Total *float64 `json:"total,omitempty"`
 }
 
 // NodeTime is /nodes/<node>/time.

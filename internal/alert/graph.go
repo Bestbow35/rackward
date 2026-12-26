@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/checks"
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/health"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -306,7 +307,9 @@ func (g *Graph) Check(key string) Finding {
 	case isApp(key):
 		f := Finding{Key: key, Title: appOf(key) + " down"}
 		if a := g.apps[appOf(key)]; a != nil {
-			f.Title = fmt.Sprintf("%s (%s) down", a.Name, a.Kind)
+			if a.Kind != config.MediaCustom { // its name is all there is to say
+				f.Title = fmt.Sprintf("%s (%s) down", a.Name, a.Kind)
+			}
 			f.Down, f.Cause, f.DeviceID, f.ServiceID = a.Status == "down", a.Error, a.DeviceID, a.ServiceID
 		}
 		return f

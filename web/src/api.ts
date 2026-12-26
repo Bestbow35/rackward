@@ -103,6 +103,10 @@ export interface HealthDTO {
   last_scrub?: string;
   last_success?: string;
   not_after?: string; // cert (M11)
+  /** When it will be full at the rate it grows (decision 0133): the date, "full in about 3 weeks", what that rests on. */
+  full_at?: string;
+  full_in?: string;
+  full_why?: string;
   detail?: Record<string, unknown>;
   source: string;
   since: string;
@@ -671,7 +675,7 @@ export interface MediaScanDTO {
 export interface MediaAppDTO {
   name: string;
   kind: string;
-  role: "requests" | "manage" | "indexers" | "proxy" | "download" | "process" | "library";
+  role: "requests" | "manage" | "indexers" | "proxy" | "download" | "process" | "library" | "asks";
   url: string;
   version?: string;
   status: "up" | "down";
@@ -695,6 +699,8 @@ export interface MediaAppDTO {
   no_root?: boolean;
   /** People ask for titles in it: Seerr, or a media server that takes requests itself (decision 0127). */
   takes_requests?: boolean;
+  /** A custom app of which nothing says whether it is up; status then says "up" (decision 0134). */
+  unchecked?: boolean;
 }
 export interface MediaEdgeDTO {
   from: string;
@@ -959,6 +965,9 @@ export interface MediaAppInfo {
   key_set: boolean;
   key_error?: string;
   needs_key: boolean;
+  /** A custom app's: what it runs on (a device's ID, or its name from config.yaml) and the app it sends requests to. */
+  runs_on?: string;
+  sends_to?: string;
 }
 export interface MediaAppInput {
   name?: string;
@@ -967,6 +976,8 @@ export interface MediaAppInput {
   api_key?: string;
   insecure?: boolean;
   enabled?: boolean;
+  runs_on?: string;
+  sends_to?: string;
 }
 export interface MediaSuggestion {
   kind: string;
@@ -2561,6 +2572,7 @@ export interface BackupStoreDTO {
   verify_failed?: number;
   source: string;
   used_pct?: number;
+  full_in?: string; // by the server's own reckoning (decision 0133)
   level: "ok" | "warning" | "degraded";
   reasons: string[];
 }

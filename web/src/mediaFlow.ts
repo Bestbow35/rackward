@@ -1,8 +1,8 @@
-// The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100, 0127): which cards there are, what each one says, and
+// The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100, 0127, 0134): which cards there are, what each one says, and
 // how one request lights up its route. Where they sit and how the lines run is in mediaLayout.ts. Pure: MediaFlow.tsx
 // draws it, mediaFlow.test.ts checks it.
 import type { MediaAppDTO, MediaDTO, MediaLibraryDTO, MediaRequestDTO } from "./api";
-import { ago, appName, bytes, DOWNLOADERS, downloaderName, isDownloader, isPlayer, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds, takesRequests } from "./mediaNames";
+import { ago, appName, bytes, DOWNLOADERS, downloaderName, initials, isDownloader, isPlayer, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds, takesRequests } from "./mediaNames";
 import { cableDots, cables, type CableDots, type Cables } from "./mediaCables";
 import { tracks, type Tracks } from "./mediaTracks";
 import { ALL, ARR, FULL, LANES, layout, OWN, type Edge, type Ink, type Lane, type Layout, type NodeId, type Lacks } from "./mediaLayout";
@@ -14,7 +14,7 @@ export type Trace = "done" | "now" | "stuck" | "todo" | "off";
 
 /** The same cards as steps, for a screen too narrow for the diagram. */
 export const STEPS: { title: string; nodes: NodeId[] }[] = [
-  { title: "Ask", nodes: ["seerr"] },
+  { title: "Ask", nodes: ["ask", "seerr"] },
   { title: "Find", nodes: ["radarr", "sonarr", "lidarr", "chaptarr", "prowlarr"] },
   { title: "Download", nodes: ["qbit", "dl"] },
   { title: "Store", nodes: ["movies", "tv", "music", "books", "ff", "subs"] },
@@ -23,6 +23,7 @@ export const STEPS: { title: string; nodes: NodeId[] }[] = [
 
 /** The app kind behind a card (the folders have none: they're read from the apps that name them). */
 export const KIND: Partial<Record<NodeId, string>> = {
+  ask: "custom",
   seerr: "seerr",
   radarr: "radarr",
   sonarr: "sonarr",
@@ -52,6 +53,7 @@ export function cardName(id: NodeId, apps: Pick<MediaAppDTO, "name" | "kind" | "
     const asked = [...new Set(appsAt(id, apps).map((a) => a.kind))];
     if (asked.length > 0) return asked.length > 1 ? "Requests" : KINDS[asked[0]!]!.name;
   }
+  if (id === "ask" && apps.filter((a) => a.kind === "custom").length > 1) return "Custom apps";
   if (id === "qbit" && apps.filter((a) => isDownloader(a.kind)).length > 1) return "Downloaders";
   const servers = new Set(apps.filter((a) => isPlayer(a.kind)).map((a) => a.kind)).size;
   if (id === "plex" && servers > 0) return servers > 2 ? "Media servers" : serverName(apps);
@@ -60,6 +62,7 @@ export function cardName(id: NodeId, apps: Pick<MediaAppDTO, "name" | "kind" | "
 
 const app = (id: NodeId) => KINDS[KIND[id]!]!;
 export const BRAND: Record<NodeId, { color: string; mark: string; name: string }> = {
+  ask: app("ask"),
   seerr: app("seerr"),
   radarr: app("radarr"),
   sonarr: app("sonarr"),
@@ -79,6 +82,7 @@ export const BRAND: Record<NodeId, { color: string; mark: string; name: string }
   abs: app("abs"),
 };
 
+/** The cards a request goes through. A custom app isn't one: nothing says whether a request came through it. */
 export const LANE_NODES: Record<Lane, NodeId[]> = {
   movies: ["seerr", "radarr", "prowlarr", "qbit", "dl", "movies", "ff", "plex"],
   tv: ["seerr", "sonarr", "prowlarr", "qbit", "dl", "tv", "ff", "plex"],
@@ -124,8 +128,8 @@ export function at(r: MediaRequestDTO, on: ReadonlySet<NodeId> = ALL): NodeId {
 export function cards(m: Pick<MediaDTO, "apps" | "requests">, lib: FlowLibrary): Set<NodeId> {
   const on = new Set<NodeId>();
   for (const id of Object.keys(KIND) as NodeId[]) if (appsAt(id, m.apps).length > 0) on.add(id);
-  // A media server that takes requests itself, with no Radarr or Sonarr to pass them to, is one card: a second would be joined to nothing.
-  if (!on.has("radarr") && !on.has("sonarr") && appsAt("seerr", m.apps).every((a) => isPlayer(a.kind))) on.delete("seerr");
+  // A media server that takes requests itself, with no Radarr or Sonarr to pass them to, is one card: a second would be joined to nothing, but for a custom app that asks there.
+  if (!on.has("ask") && !on.has("radarr") && !on.has("sonarr") && appsAt("seerr", m.apps).every((a) => isPlayer(a.kind))) on.delete("seerr");
   if (m.apps.some((a) => a.kind === "flaresolverr")) on.add("prowlarr"); // they share a card
   if (on.has("qbit")) on.add("dl");
   for (const l of ["movies", "tv"] as const) {
@@ -272,8 +276,10 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
   const stuck = live.filter(isStuck);
   const on = cards(m, lib);
   const names = [...new Set(players.map((a) => KINDS[a.kind]!.name))];
+  const asks = m.edges.some((e) => of("custom").some((a) => a.name === e.from) && appsAt("seerr", m.apps).some((a) => a.name === e.to));
   const plan = layout(on, {
     searches: of("prowlarr").length > 0,
+    asks,
     puts: puts(of("qbittorrent", "sabnzbd")),
     putsIn: Object.fromEntries(Object.entries(ARR).flatMap(([l, kind]) => {
       const mine = of("qbittorrent", "sabnzbd").filter((c) => m.edges.some((e) => e.to === c.name && of(kind).some((a) => a.name === e.from)));
@@ -301,6 +307,17 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     nodes[id] = { id, name, color: b.color, mark: b.mark, role: x.role ?? role, stat: x.stat, tone: x.tone, badge, title: `${name}: ${says}`, apps, missing, down };
   };
 
+  mk("ask", "Sends requests", (a) => ({
+    stat: a.every((x) => x.unchecked) ? "not checked" : "up",
+    tone: a.every((x) => x.unchecked) ? "quiet" : "ok",
+    warn: !asks ? "not connected" : a.some((x) => x.issues.some((i) => i.level === "warning")) ? "needs a look" : "",
+  }));
+  if (nodes.ask.apps.length === 1) nodes.ask.mark = initials(nodes.ask.name);
+  else if (nodes.ask.apps.length > 1) {
+    const off = nodes.ask.apps.filter((a) => a.status === "down").length;
+    if (off > 0 && off < nodes.ask.apps.length) nodes.ask.stat = `${off} of ${nodes.ask.apps.length} down`;
+    nodes.ask.title += ` (${nodes.ask.apps.map((a) => a.name + (a.status === "down" ? ": down" : "")).join(", ")})`;
+  }
   const askers = appsAt("seerr", m.apps);
   const askedIn = [...new Set(askers.map((a) => KINDS[a.kind]!.name))];
   mk("seerr", askedIn.length > 1 ? askedIn.join(" and ") : "Requests", (a) => {

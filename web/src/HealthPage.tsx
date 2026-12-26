@@ -5,7 +5,7 @@
 // every cycle (health is re-read every schedule.health).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
-import { diskSpace } from "./fix";
+import { diskSpace, isFullIn, runsFull } from "./fix";
 import { poolSpace } from "./poolSpace";
 import { HowToFix } from "./HowToFix";
 import { PageBar, PageHeader } from "./Shell";
@@ -103,13 +103,27 @@ function facts(h: HealthDTO): string[] {
 // full is (one of) the reasons for it, so a degraded pool at 17% isn't red.
 export function UsedBar({ pct, status, reasons }: { pct?: number; status: HealthStatus; reasons: string[] }) {
   if (pct === undefined) return null;
-  if (!reasons.some((r) => r.endsWith("% full"))) status = "ok";
+  if (!runsFull(reasons)) status = "ok";
   return (
     <span className="hbar" role="img" aria-label={`${pct.toFixed(0)}% used`}>
       <span className={`hbar-fill hbar-${status}`} style={{ width: `${Math.min(100, Math.max(1, pct))}%` }} />
     </span>
   );
 }
+
+/** When it will be full (decision 0133), under its bar. */
+function FullIn({ h }: { h: HealthDTO }) {
+  if (!h.full_in) return null;
+  const soon = h.reasons.some(isFullIn);
+  return (
+    <div className={`small nowrap ${soon ? "warn-text" : "muted"}`} title={h.full_why && `${h.full_why}, in a straight line`}>
+      {h.full_in.charAt(0).toUpperCase() + h.full_in.slice(1)}
+    </div>
+  );
+}
+
+/** Why it isn't ok, without what its bar already says. */
+const why = (h: HealthDTO) => (h.full_in && h.reasons.some(isFullIn) ? h.reasons.filter((r) => !isFullIn(r)).join("; ") : h.summary);
 
 export function HealthTable({ items, showDevice = false }: { items: HealthDTO[]; showDevice?: boolean }) {
   return (
@@ -139,12 +153,13 @@ export function HealthTable({ items, showDevice = false }: { items: HealthDTO[];
               <span className="muted small">{kindWord[h.kind] ?? h.kind}</span> <strong className="mono">{h.name}</strong>
             </td>
             <td className="small">
-              {h.reasons.length > 0 && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{h.summary}</div>}
+              {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{why(h)}</div>}
               <div className="muted">{facts(h).join(" · ")}</div>
               <HowToFix h={h} />
             </td>
             <td className="num">
               <UsedBar pct={h.used_pct} status={h.status} reasons={h.reasons} />
+              <FullIn h={h} />
             </td>
             <td className="small muted nowrap" title={`read ${new Date(h.read_at).toLocaleString()} from ${h.source}`}>
               {timeAgo(h.since)}
@@ -217,7 +232,8 @@ export function HealthPage({ tab, onLoggedOut }: { tab?: "space"; onLoggedOut: (
         {space && items && items.length > 0 && (
           <section className="card">
             <p className="muted small">
-              Every disk, pool and storage with a fill level, the fullest first. From 70% on, it says how to make room.
+              Every disk, pool and storage with a fill level. What will be full soon comes first, then the fullest. From 70% on, it says how to make room.
+              {disks.length > 0 && !disks.some((h) => h.full_in) && " A forecast of when something will be full needs about a week of readings, and only shows for what is growing."}
             </p>
             {disks.length > 0 ? <HealthTable items={disks} showDevice /> : <p className="muted">No source reports how full anything is yet.</p>}
           </section>

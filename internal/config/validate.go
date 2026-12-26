@@ -92,6 +92,9 @@ func (c *Config) validate() (warnings, problems []string) {
 	if h.BackupMaxAge <= 0 {
 		v.bad("health.backup_max_age", "must be a positive duration")
 	}
+	if d := h.FullWarn(); d < 0 || d > 365*24*time.Hour {
+		v.bad("health.full_within", "must be between 0 (never warn) and 8760h (a year), got %s", d)
+	}
 	c.validateLogs(v)
 	if s.GoneAfterCycles < 1 {
 		v.bad("schedule.gone_after_cycles", "must be at least 1")

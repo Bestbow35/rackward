@@ -23,7 +23,7 @@ func init() {
 		}
 		cid := toString(get(Docs{"i": info}, "i", "result.omadacId"))
 		ver := toString(get(Docs{"i": info}, "i", "result.controllerVer"))
-		major, _ := strconv.Atoi(strings.SplitN(ver, ".", 2)[0])
+		major, minor := omadaVersion(ver)
 		if major < 4 || major > 6 {
 			return nil, fmt.Errorf("the Omada controller %s isn't supported (4 to 6 are)", ver)
 		}
@@ -45,12 +45,11 @@ func init() {
 		}
 		read := func(p string) (any, error) {
 			tok := c.Session["token"]
-			sep := "?"
-			if strings.Contains(p, "?") {
-				sep = "&"
+			q := "?token=" + url.QueryEscape(tok) + "&currentPage=1&currentPageSize=1000"
+			if p == omadaUserSites {
+				q = "?currentPage=1&currentPageSize=100"
 			}
-			v, err := c.GetJSON(ctx, prefix+p+sep+"token="+url.QueryEscape(tok)+"&currentPage=1&currentPageSize=1000",
-				map[string]string{"Csrf-Token": tok})
+			v, err := c.GetJSON(ctx, prefix+p+q, map[string]string{"Csrf-Token": tok})
 			if err != nil {
 				return nil, redact(err, tok)
 			}
@@ -66,7 +65,7 @@ func init() {
 					return nil, err
 				}
 			}
-			docs, err = omadaSite(conf, read, major)
+			docs, err = omadaSite(conf, read, major, minor)
 			if errors.Is(err, errStale) && attempt == 0 {
 				c.Session["token"] = ""
 				continue
@@ -105,9 +104,26 @@ func init() {
 // errStale: the controller dropped the session (read again after a login).
 var errStale = errors.New("omada: the session expired")
 
+// omadaUserSites lists the sites since controller 6.4; older ones have them at /api/v2/sites.
+const omadaUserSites = "/api/v2/user/sites"
+
+// omadaVersion reads "6.4.0" as 6 and 4.
+func omadaVersion(s string) (major, minor int) {
+	parts := strings.SplitN(s, ".", 3)
+	major, _ = strconv.Atoi(parts[0])
+	if len(parts) > 1 {
+		minor, _ = strconv.Atoi(parts[1])
+	}
+	return major, minor
+}
+
 // omadaSite finds the site and reads its overview and alert count.
-func omadaSite(conf *Conf, read func(string) (any, error), major int) (Docs, error) {
-	sites, err := read("/api/v2/sites")
+func omadaSite(conf *Conf, read func(string) (any, error), major, minor int) (Docs, error) {
+	at := "/api/v2/sites"
+	if major == 6 && minor >= 4 {
+		at = omadaUserSites
+	}
+	sites, err := read(at)
 	if err != nil {
 		return nil, err
 	}

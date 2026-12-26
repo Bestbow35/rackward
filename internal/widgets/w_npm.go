@@ -1,7 +1,8 @@
 // Widget "npm", ported from gethomepage/homepage v2.9.1 (HOMEPAGE_REF):
 // src/widgets/npm/widget.js, proxy.js and component.jsx. Homepage is licensed
 // under the GNU GPL v3.0; this is a changed version: rewritten in Go for
-// Rackward's server-side engine; the token is kept between reads.
+// Rackward's server-side engine; the token is kept between reads. NPMplus, a
+// fork with the same API, gives it as a cookie, which the client's jar keeps.
 
 package widgets
 
@@ -16,9 +17,13 @@ import (
 func init() {
 	adapter := AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {
 		read := func() (any, error) {
-			return c.GetJSON(ctx, "/api/nginx/proxy-hosts", map[string]string{"Authorization": "Bearer " + c.Session["token"]})
+			var hdr map[string]string
+			if tok := c.Session["token"]; tok != "" {
+				hdr = map[string]string{"Authorization": "Bearer " + tok}
+			}
+			return c.GetJSON(ctx, "/api/nginx/proxy-hosts", hdr)
 		}
-		if c.Session["token"] == "" {
+		if c.Session["in"] == "" {
 			if err := npmLogin(ctx, c, conf); err != nil {
 				return nil, err
 			}
@@ -52,7 +57,7 @@ func init() {
 		Auth:     Auth{Kind: AuthSession},
 		Inputs: []Input{{Name: "username", Label: "User's email", Type: "text", Required: true},
 			required(passInput)},
-		URLHelp:    "The admin port (http://<npm>:81).",
+		URLHelp:    "The admin port: http://<npm>:81, or https://<npmplus>:81 for NPMplus.",
 		Adapter:    adapter,
 		AllowWrite: []string{"POST /api/tokens"},
 		Fields: []Field{
@@ -69,21 +74,27 @@ func init() {
 				"Permissions: Item Visibility *All Items*, Proxy Hosts *View Only*, everything else *Hidden*."},
 			ReadOnly: "A View Only user can't change a host. Rackward sends GET requests, and one POST: the login (the token is kept).",
 			Failures: []string{"HTTP 401 at /api/tokens: wrong email or password.",
-				"Total 0: the user's Proxy Hosts permission is Hidden."},
+				"Total 0: the user's Proxy Hosts permission is Hidden.",
+				"NPMplus: its admin page is https only. Its own certificate isn't a public one, so tick Don't verify the TLS certificate."},
 		},
 	})
 }
 
 func npmLogin(ctx context.Context, c *Client, conf *Conf) error {
 	delete(c.Session, "token")
+	delete(c.Session, "in")
 	v, _, err := c.PostJSON(ctx, "/api/tokens", map[string]string{"identity": conf.In("username"), "secret": conf.In("password")}, nil)
 	if err != nil {
 		return err
 	}
-	tok, _ := get(Docs{"v": v}, "v", "token").(string)
-	if tok == "" {
+	m, _ := v.(map[string]any)
+	tok, _ := m["token"].(string)
+	if _, ok := m["requiresTotp"]; ok && tok == "" {
+		return errors.New("this user has two-step sign-in on, which Rackward can't answer: use a user without it")
+	}
+	if tok == "" && str(m, "expires") == "" { // NPMplus: only that, and the token in a cookie
 		return errors.New("NPM refused the login")
 	}
-	c.Session["token"] = tok
+	c.Session["token"], c.Session["in"] = tok, "1"
 	return nil
 }

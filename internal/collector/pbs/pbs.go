@@ -331,6 +331,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		bs := model.BackupStore{Name: d.Store}
 		if i, ok := use[d.Store]; ok {
 			bs.Total, bs.Used = usage.Data[i].Total, usage.Data[i].Used
+			bs.FullAt = unix(usage.Data[i].Full)
 		}
 		nss := []string{""}
 		var n Namespaces

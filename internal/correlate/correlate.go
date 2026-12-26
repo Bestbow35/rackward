@@ -36,6 +36,8 @@ type Result struct {
 	// each with the source kinds that read it: "<device id>|<source>".
 	Health     []model.Health `json:"health,omitempty"`
 	HealthRead []string       `json:"health_read,omitempty"`
+	// StorageDays are earlier days' fill levels (decision 0133), DeviceID set.
+	StorageDays []model.StorageDay `json:"storage_days,omitempty"`
 	// Routes are reverse proxies' and tunnels' names (M11), DeviceID set to
 	// the proxy's device when the proxy reported one.
 	Routes []model.Route `json:"routes,omitempty"`
@@ -905,6 +907,11 @@ func (s *state) output(res *Result) {
 				t.DeviceID, t.DeviceKey = id(t.DeviceKey), ""
 			}
 			res.Backups = append(res.Backups, b)
+		}
+		for _, x := range sn.StorageDays {
+			if x.DeviceID, x.DeviceKey = id(x.DeviceKey), ""; x.DeviceID != "" {
+				res.StorageDays = append(res.StorageDays, x)
+			}
 		}
 		for _, a := range sn.Storage {
 			a.DeviceID, a.DeviceKey, a.Source = id(a.DeviceKey), "", sn.Collector

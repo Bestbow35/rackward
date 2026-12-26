@@ -18,6 +18,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/correlate"
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/forecast"
 	"github.com/Bestbow35/rackward/internal/health"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
@@ -27,6 +28,7 @@ import (
 type Store interface {
 	LoadState(ctx context.Context) (*diff.State, error)
 	SaveCycle(ctx context.Context, next *diff.State, events []model.Event, runs []store.Run) ([]model.Event, error)
+	StorageDays(ctx context.Context, since time.Time) (map[string][]model.StorageDay, error)
 }
 
 // Scheduler runs collection cycles.
@@ -197,7 +199,7 @@ func (s *Scheduler) RunCycle(ctx context.Context) (*Cycle, error) {
 	// What the user added by hand (M8) joins the cycle from the stored state.
 	c.Result = correlate.CorrelateWith(snaps, diff.ManualInput(prev))
 	next, events := diff.Diff(prev, c.Result, diff.Options{Now: start, GoneAfter: s.GoneAfter, Failed: failed,
-		BackupMaxAge: s.HealthRules.BackupMaxAge})
+		BackupMaxAge: s.HealthRules.BackupMaxAge, Fill: s.fill(ctx, c.Result, start), FullWithin: s.HealthRules.FullWarn()})
 	saved, err := s.Store.SaveCycle(ctx, next, events, c.Runs)
 	if err != nil {
 		return nil, fmt.Errorf("save cycle: %w", err)
@@ -225,6 +227,20 @@ func (s *Scheduler) RunCycle(ctx context.Context) (*Cycle, error) {
 		s.Done(c)
 	}
 	return c, nil
+}
+
+// fill is how full everything was lately (decision 0133), read only when
+// something's health was. When it can't be, the forecasts stay as they were.
+func (s *Scheduler) fill(ctx context.Context, res *correlate.Result, now time.Time) map[string][]model.StorageDay {
+	if len(res.HealthRead) == 0 {
+		return nil
+	}
+	days, err := s.Store.StorageDays(ctx, now.Add(-forecast.Window))
+	if err != nil {
+		s.Log.Warn("how full storages were can't be read: forecasts stay as they were", "err", err)
+		return nil
+	}
+	return days
 }
 
 // healthDue says which collectors read health this cycle: those whose last

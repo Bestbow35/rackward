@@ -189,10 +189,10 @@ var specs = []KindSpec{
 			insecureField,
 		}},
 	{Kind: "kea", Label: "Kea DHCP",
-		Help: "An ISC Kea DHCPv4 server through its Control Agent (setup guide §5d): subnets, pools, reservations and leases. Rackward sends only config-get and lease4-get-all.",
+		Help: "An ISC Kea DHCPv4 server (setup guide §5d): subnets, pools, reservations and leases. Rackward sends only config-get and lease4-get-all.",
 		Fields: []Field{
-			{Name: "url", Label: "Control Agent address", Type: "text", Required: true, Placeholder: "http://10.0.0.8:8000"},
-			{Name: "username", Label: "Username", Type: "text", Help: "Only if the agent has basic auth on."},
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.8:8004", Help: "Kea 3: the DHCP server's own http socket. Kea 2.x: its Control Agent, port 8000."},
+			{Name: "username", Label: "Username", Type: "text", Help: "Only if you turned basic auth on."},
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 			insecureField,
 		}},

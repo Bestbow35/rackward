@@ -120,6 +120,9 @@ type State struct {
 	// WiFi are access points' radios and clients (M23), carried per source
 	// like Power.
 	WiFi []WiFiState
+	// StorageDays are earlier days' fill levels a source remembers itself
+	// (decision 0133): only what this cycle read, for the store to keep.
+	StorageDays []model.StorageDay `json:"-"`
 	// Suggestions are this cycle's possible unmanaged switches (M8), with
 	// stable device IDs. Not diffed: the store keeps the user's decisions.
 	Suggestions []correlate.Suggestion
@@ -133,6 +136,12 @@ type Options struct {
 	// BackupMaxAge: a protected thing whose last good copy is older is
 	// stale (health.backup_max_age, M18). 0 = 8 days.
 	BackupMaxAge time.Duration
+	// Fill is how full everything was on the last 30 days, by
+	// StorageDay.Key; FullWithin: what will be full within this is a warning
+	// (health.full_within, decision 0133). 0 = never. Fill nil: not known this
+	// time, so forecasts stay as they were.
+	Fill       map[string][]model.StorageDay
+	FullWithin time.Duration
 }
 
 // Diff returns the next state and the events between prev and the cycle's result.
@@ -154,6 +163,7 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 	d.remember(next, before)
 	d.interfaces(next)
 	d.links(next)
+	d.storageDays(next)
 	d.health(next)
 	d.routes(next)
 	d.routers(next)
@@ -197,6 +207,8 @@ type differ struct {
 	events  []model.Event
 	// removedMACs: of the guests deleted this cycle.
 	removedMACs []RemovedMAC
+	// history: earlier days' fill levels the sources remember, by StorageDay.Key.
+	history map[string][]model.StorageDay
 }
 
 func (d *differ) emit(e model.Event) {

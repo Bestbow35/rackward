@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/fileflows"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -56,7 +57,7 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			players: map[string][]playerRef{}, sections: map[string][]store.MediaSection{},
 			found: map[string]map[string]int{}}}
 	for _, a := range m.Apps {
-		st := &AppState{Name: a.Name, Kind: a.Kind, URL: a.URL}
+		st := &AppState{Name: a.Name, Kind: a.Kind, URL: a.URL, RunsOn: a.RunsOn, SendsTo: a.SendsTo}
 		s.Apps = append(s.Apps, st)
 		s.p.keyID[a.Name] = a.KeyID
 		files := map[string][]byte{}
@@ -114,6 +115,7 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parseMediaBrowser(st, files)
 		case "tofa":
 			err = s.parseTofa(st, files)
+		case config.MediaCustom: // it answered, or has no address: Build knows the rest
 		default:
 			err = fmt.Errorf("unknown kind %q", a.Kind)
 		}

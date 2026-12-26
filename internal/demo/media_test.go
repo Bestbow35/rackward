@@ -21,8 +21,8 @@ func TestDemoMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Media.Apps) != 8 {
-		t.Fatalf("%d media apps, want 8", len(cfg.Media.Apps))
+	if len(cfg.Media.Apps) != 9 {
+		t.Fatalf("%d media apps, want 9", len(cfg.Media.Apps))
 	}
 	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "p.db"), slog.New(slog.DiscardHandler))
 	if err != nil {

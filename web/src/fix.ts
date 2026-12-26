@@ -41,13 +41,18 @@ const tidy = (s: string) => s.trim().replace(/\.$/, "");
 
 // --- health ---
 
+/** A reason that says when it will be full (decision 0133), in the server's words (health.FullIn). */
+export const isFullIn = (reason: string) => reason.startsWith("full in about ") || reason === "full within a day";
+/** It is nearly full, or will be soon. */
+export const runsFull = (reasons: string[]) => reasons.some((r) => r.endsWith("% full") || isFullIn(r));
+
 /** The steps for a health item, [] when there is nothing to do. */
 export function healthFix(h: HealthDTO): FixStep[] {
   if (h.kind === "filesystem") return diskFix(h);
   if (h.status !== "warning" && h.status !== "degraded") return [];
   const d = h.detail ?? {};
   const pve = h.source === "proxmox";
-  const full = h.reasons.some((r) => r.endsWith("% full"));
+  const full = runsFull(h.reasons);
   const why = h.reasons.join(" ").toLowerCase();
   switch (h.kind) {
     case "pool":
@@ -233,11 +238,13 @@ export function fullest(device: string | undefined, health?: HealthDTO[]): Healt
   return most(mine.filter((h) => h.kind === "filesystem")) ?? most(mine.filter((h) => h.kind === "pool" || h.kind === "storage"));
 }
 
-/** Everything with a fill level, fullest first; then what can't be seen into. */
+const fullSoon = (h: HealthDTO) => (h.full_at && h.reasons.some(isFullIn) ? Date.parse(h.full_at) : Infinity);
+
+/** Everything with a fill level: what will be full soon by date, then the fullest first; then what can't be seen into. */
 export function diskSpace(items: HealthDTO[]): HealthDTO[] {
   return items
     .filter((h) => h.kind === "filesystem" || ((h.kind === "pool" || h.kind === "storage") && h.used_pct !== undefined))
-    .sort((a, b) => (b.used_pct ?? -1) - (a.used_pct ?? -1) || a.device_name.localeCompare(b.device_name));
+    .sort((a, b) => (fullSoon(a) === fullSoon(b) ? 0 : fullSoon(a) - fullSoon(b)) || (b.used_pct ?? -1) - (a.used_pct ?? -1) || a.device_name.localeCompare(b.device_name));
 }
 
 // --- media ---

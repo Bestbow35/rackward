@@ -45,7 +45,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   suppressed | dropped, `suppressed_by_device_id`) and `notification` (target **name**, problem | recovery |
   test, queued | sent | failed | cancelled). Written only by the alert loop (and its test send).
   `LiveAlerts` is the loop's working set; `LastProblemSent` drives cooldowns. Target URLs are never stored.
-- Media (M6b, `media.go`, decision 0012): `media_app` (`takes_requests`), `media_edge`, `media_request` (`waits`, decision 0127) hold the pipeline as of the
+- Media (M6b, `media.go`, decision 0012): `media_app` (`takes_requests`, `unchecked`: decision 0134), `media_edge`, `media_request` (`waits`, decision 0127) hold the pipeline as of the
   last round; `SaveMedia` replaces them and inserts the round's events in **one transaction**; `LoadMedia` reads
   them back. `event.subject` names what isn't a device/link/service (`app:<name>`, `request:<seerr>/<id>`).
 - `media_source` (migration `00008`, decision 0014): media apps added in the UI, with the **sealed** API key
@@ -55,6 +55,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   items as of their last read (`since` = status changed, `read_at` = last fresh read; reasons and facts
   in `detail`). Written by `SaveCycle` from `State.Health` (upsert by device+kind+name, rows no longer
   in the state removed); read back by `LoadState`.
+- `storage_day` (`storageday.go`, migration `00065`, decision 0133): how full each pool, storage and filesystem was per day. `SaveCycle`
+  writes the last reading of the day and fills days a source remembers itself; `StorageDays` reads them back, `PruneChecks` prunes them.
 - `source`, `alert_target` (migration `00009`, decision 0015): sources and alert targets added in the UI.
   `source.secrets` maps a field to its **sealed** value; `alert_target.url` is sealed. The store never sees
   a plain secret.

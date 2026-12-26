@@ -96,4 +96,15 @@ describe("disk space", () => {
     const unseen = health({ status: "unknown", used_pct: undefined, name: "disks" });
     expect(diskSpace([unseen, health({ used_pct: 20 }), pool, health({ kind: "cert" })]).map((x) => x.used_pct)).toEqual([95, 20, undefined]);
   });
+  it("puts what will be full soon first, by date (decision 0133)", () => {
+    const soon = (used_pct: number, full_at: string, in_: string) => health({ kind: "storage", used_pct, full_at, full_in: in_, reasons: [in_] });
+    const later = health({ kind: "pool", used_pct: 59, status: "ok", reasons: [], full_at: "2027-08-20T00:00:00Z", full_in: "full in about 8 months" });
+    const list = [health({ used_pct: 90 }), soon(64, "2027-01-18T00:00:00Z", "full in about 3 weeks"), later, soon(30, "2026-12-30T00:00:00Z", "full in about 4 days")];
+    expect(diskSpace(list).map((x) => x.used_pct)).toEqual([30, 64, 90, 59]);
+  });
+  it("says how to make room for what will be full soon", () => {
+    const soon = { used_pct: 64, summary: "full in about 3 weeks", reasons: ["full in about 3 weeks"] };
+    expect(code(healthFix(health({ ...soon, kind: "storage", name: "nas-backups" })))).toContain("pvesm list nas-backups");
+    expect(code(healthFix(health({ ...soon, detail: { guest: "lxc", vmid: 103, node: "pve-01", used: 12 * GiB, total: 32 * GiB, volume: "rootfs" } })))).toContain("pct resize 103 rootfs +8G");
+  });
 });

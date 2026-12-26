@@ -19,7 +19,8 @@ import (
 )
 
 // npm reads Nginx Proxy Manager's API with a View Only user: one login POST
-// (/api/tokens), then GETs with the token.
+// (/api/tokens), then GETs with the token. NPMplus, a fork with the same API,
+// gives the token as a cookie instead, which the client's jar sends back.
 type npm struct {
 	base, email, password string
 	hc                    *http.Client
@@ -31,7 +32,7 @@ type npm struct {
 func NewNPM(c config.NPM, log *slog.Logger) (collector.Collector, error) {
 	f := &npm{base: strings.TrimRight(c.URL, "/"), email: c.Email, password: c.Password}
 	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
-		Timeout: 10 * time.Second, AllowWrite: []string{"POST /api/tokens"},
+		Timeout: 10 * time.Second, Cookies: true, AllowWrite: []string{"POST /api/tokens"},
 		Auth: func(r *http.Request) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -73,9 +74,15 @@ func (n *npm) login(ctx context.Context) error {
 		return fmt.Errorf("npm login: %w", err)
 	}
 	var t struct {
-		Token string `json:"token"`
+		Token   string `json:"token"`
+		Expires string `json:"expires"` // NPMplus: this, and the token in a cookie
+		TOTP    *bool  `json:"requiresTotp"`
 	}
-	if err := json.Unmarshal(resp, &t); err != nil || t.Token == "" {
+	err = json.Unmarshal(resp, &t)
+	switch {
+	case err == nil && t.Token == "" && t.TOTP != nil:
+		return errors.New("npm login: this user has two-step sign-in on, which Rackward can't answer; use a user without it")
+	case err != nil || (t.Token == "" && t.Expires == ""):
 		return errors.New("npm login: no token in the answer")
 	}
 	n.mu.Lock()

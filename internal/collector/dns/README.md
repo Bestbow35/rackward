@@ -1,6 +1,6 @@
 # collector/dns — M15 (decision 0030)
 DNS and DHCP servers: `pihole` (v6 REST API), `adguard` (AdGuard Home), `technitium` (Technitium DNS Server), `kea`
-(Kea DHCPv4 through its Control Agent; DHCP only). Four kinds, one package. Each reader parses into one
+(Kea DHCPv4, by itself in Kea 3 or through 2.x's Control Agent; DHCP only). Four kinds, one package. Each reader parses into one
 vendor-neutral `info`; `build` (dns.go) makes the snapshot, so the four behave the same.
 
 What a snapshot holds:

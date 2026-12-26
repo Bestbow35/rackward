@@ -17,6 +17,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/fileflows"
 	"github.com/Bestbow35/rackward/internal/safe"
 )
@@ -279,6 +280,10 @@ func optional(kind, file string, err error) bool {
 func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 	if s.Kind == "flaresolverr" {
 		f.flare(ctx, s, w)
+		return
+	}
+	if s.Kind == config.MediaCustom {
+		f.custom(ctx, s, w)
 		return
 	}
 	if s.Kind == "fileflows" && f.fileflowsNoAPI(ctx, s, w) {

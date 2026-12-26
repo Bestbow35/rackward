@@ -83,6 +83,8 @@ type Collector struct {
 	base string // …/api2/json
 	hc   *http.Client
 	log  *slog.Logger
+	// historyAt: when the storages' history was last read (cycles never overlap).
+	historyAt time.Time
 }
 
 // New builds a collector from its config entry.
@@ -307,6 +309,7 @@ func (c *Collector) fetchAllHealth(ctx context.Context, raw collector.Raw, onlin
 			missing = append(missing, fmt.Sprintf("node %s: updates: %v", node, err))
 		}
 	}
+	c.fetchHistory(ctx, raw, slices.Sorted(maps.Keys(online)), time.Now()) // last: it may be left out
 	if len(missing) > 0 {
 		raw["_health_missing.txt"] = []byte(strings.Join(missing, "\n") + "\n")
 	}
@@ -405,6 +408,9 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 			stores[n.Node] = map[string]wireStorage{}
 			for _, s := range st.Data {
 				stores[n.Node][s.Storage] = s
+			}
+			if err := parseHistory(snap, key, n.Node, raw, stores[n.Node]); err != nil {
+				return nil, err
 			}
 		}
 	}

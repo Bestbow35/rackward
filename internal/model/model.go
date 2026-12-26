@@ -355,6 +355,10 @@ type Health struct {
 	NotBefore   *time.Time `json:"not_before,omitempty"`   // cert: valid from
 	NotAfter    *time.Time `json:"not_after,omitempty"`    // cert: expires
 
+	// Full is when it will be full (decision 0133), set by diff from the
+	// stored days; nil = not growing, or not known yet.
+	Full *Forecast `json:"full,omitempty"`
+
 	// Detail is display-only: model, size, error counters, SMART attributes…
 	Detail map[string]any `json:"detail,omitempty"`
 	Source string         `json:"source"`

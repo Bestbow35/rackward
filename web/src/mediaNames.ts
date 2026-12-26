@@ -20,7 +20,15 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   emby: { name: "Emby", color: "#52b54b", mark: "Em" },
   jellyfin: { name: "Jellyfin", color: "#aa5cc3", mark: "Jf" },
   tofa: { name: "Tofa", color: "#14b8a6", mark: "Tf" },
+  custom: { name: "Custom app", color: "#8b93f8", mark: "→" },
 };
+
+/** What a custom app's card shows for an icon: the first letters of its name ("Discord bot" is DB). */
+export function initials(name: string): string {
+  const words = name.split(/[\s_.-]+/).filter(Boolean);
+  const two = words.length > 1 ? words[0]!.charAt(0) + words[1]!.charAt(0) : (words[0] ?? "").slice(0, 2);
+  return two.toUpperCase();
+}
 
 /** The apps that download: torrents, Usenet (decision 0092). */
 export const DOWNLOADERS = ["qbittorrent", "sabnzbd"];

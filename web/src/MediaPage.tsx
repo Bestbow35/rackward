@@ -81,7 +81,7 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
               <>
                 {plural(apps.length, "app")}
                 {" · "}
-                {down.length > 0 ? <span className="bad">{down.map((a) => nameIn(apps, a.name)).join(", ")} down</span> : "all answering"}
+                {down.length > 0 ? <span className="bad">{down.map((a) => nameIn(apps, a.name)).join(", ")} down</span> : apps.some((a) => a.kind === "custom") ? "none down" : "all answering"}
                 {m.at && <ReadAgo at={m.at} every={m.every_s ?? 60} />}
               </>
             ) : (

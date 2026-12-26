@@ -77,6 +77,9 @@ type AppInfo struct {
 	KeySet   bool   `json:"key_set"`
 	KeyError string `json:"key_error,omitempty"`
 	NeedsKey bool   `json:"needs_key"`
+	// A custom app's (decision 0134).
+	RunsOn  string `json:"runs_on,omitempty"`
+	SendsTo string `json:"sends_to,omitempty"`
 }
 
 // AppInput is an add/edit from the UI. APIKey nil = keep the stored one.
@@ -87,6 +90,16 @@ type AppInput struct {
 	APIKey   *string `json:"api_key,omitempty"`
 	Insecure bool    `json:"insecure"`
 	Enabled  *bool   `json:"enabled,omitempty"`
+	// A custom app's (decision 0134); nil in an edit = as it was. Its URL may be empty, so an edit always gives it.
+	RunsOn  *string `json:"runs_on,omitempty"`
+	SendsTo *string `json:"sends_to,omitempty"`
+}
+
+func text(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return strings.TrimSpace(*p)
 }
 
 // ErrInvalid wraps field problems.
@@ -129,7 +142,7 @@ func (c *Catalog) List(ctx context.Context) ([]AppInfo, error) {
 	var out []AppInfo
 	for _, a := range c.Config {
 		out = append(out, AppInfo{Name: a.Name, Kind: a.Kind, URL: a.URL, Insecure: a.Insecure, Enabled: a.On(),
-			From: FromConfig, KeySet: a.APIKey != "", NeedsKey: config.MediaNeedsKey(a.Kind)})
+			From: FromConfig, KeySet: a.APIKey != "", NeedsKey: config.MediaNeedsKey(a.Kind), RunsOn: a.RunsOn, SendsTo: a.SendsTo})
 	}
 	ms, err := c.Store.MediaSources(ctx)
 	if err != nil {
@@ -140,7 +153,7 @@ func (c *Catalog) List(ctx context.Context) ([]AppInfo, error) {
 			continue
 		}
 		info := AppInfo{Name: m.Name, Kind: m.Kind, URL: m.URL, Insecure: m.Insecure, Enabled: m.Enabled, From: FromUI,
-			KeySet: m.SealedKey != "", NeedsKey: config.MediaNeedsKey(m.Kind)}
+			KeySet: m.SealedKey != "", NeedsKey: config.MediaNeedsKey(m.Kind), RunsOn: m.RunsOn, SendsTo: m.SendsTo}
 		if m.SealedKey != "" {
 			if c.Box == nil {
 				info.KeyError = ErrNoBox.Error()
@@ -159,7 +172,7 @@ func (c *Catalog) Sources(ctx context.Context) ([]*Source, error) {
 	var want []*Source
 	for _, a := range c.Config {
 		if a.On() {
-			want = append(want, &Source{App: App{Name: a.Name, Kind: a.Kind, URL: strings.TrimSuffix(a.URL, "/")},
+			want = append(want, &Source{App: App{Name: a.Name, Kind: a.Kind, URL: strings.TrimSuffix(a.URL, "/"), RunsOn: a.RunsOn, SendsTo: a.SendsTo},
 				Key: a.APIKey, Insecure: a.Insecure})
 		}
 	}
@@ -182,7 +195,7 @@ func (c *Catalog) Sources(ctx context.Context) ([]*Source, error) {
 				continue
 			}
 		}
-		want = append(want, &Source{App: App{Name: m.Name, Kind: m.Kind, URL: strings.TrimSuffix(m.URL, "/")}, Key: key,
+		want = append(want, &Source{App: App{Name: m.Name, Kind: m.Kind, URL: strings.TrimSuffix(m.URL, "/"), RunsOn: m.RunsOn, SendsTo: m.SendsTo}, Key: key,
 			Insecure: m.Insecure})
 	}
 	c.mu.Lock()
@@ -193,7 +206,7 @@ func (c *Catalog) Sources(ctx context.Context) ([]*Source, error) {
 	next := map[string]*Source{}
 	out := make([]*Source, 0, len(want))
 	for _, s := range want {
-		fp := strings.Join([]string{s.Name, s.Kind, s.URL, KeyID(s.Key), strconv.FormatBool(s.Insecure)}, "|")
+		fp := strings.Join([]string{s.Name, s.Kind, s.URL, KeyID(s.Key), strconv.FormatBool(s.Insecure), s.RunsOn, s.SendsTo}, "|")
 		if old, ok := c.clients[fp]; ok {
 			next[fp] = old
 			out = append(out, old)
@@ -247,7 +260,7 @@ func (s *Source) close() {
 }
 
 func (c *Catalog) check(in AppInput, key string) error {
-	a := config.MediaApp{Name: in.Name, Kind: in.Kind, URL: in.URL, APIKey: key, Insecure: in.Insecure}
+	a := config.MediaApp{Name: in.Name, Kind: in.Kind, URL: in.URL, APIKey: key, Insecure: in.Insecure, RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo)}
 	probs, _ := config.CheckMediaApp(a)
 	if len(probs) > 0 {
 		return &ErrInvalid{Problems: probs}
@@ -271,7 +284,8 @@ func (c *Catalog) Add(ctx context.Context, in AppInput) error {
 	if err := c.check(in, key); err != nil {
 		return err
 	}
-	m := store.MediaSource{Name: in.Name, Kind: in.Kind, URL: in.URL, Insecure: in.Insecure, Enabled: in.Enabled == nil || *in.Enabled}
+	m := store.MediaSource{Name: in.Name, Kind: in.Kind, URL: in.URL, Insecure: in.Insecure, Enabled: in.Enabled == nil || *in.Enabled,
+		RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo)}
 	if key != "" {
 		sealed, err := c.Box.Seal(key, context4(in.Name))
 		if err != nil {
@@ -304,8 +318,14 @@ func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
 	}
 	in.Name, in.Kind = cur.Name, cur.Kind // name and kind are fixed: remove and add to change them
 	in.URL = strings.TrimSuffix(strings.TrimSpace(in.URL), "/")
-	if in.URL == "" {
+	if in.URL == "" && cur.Kind != config.MediaCustom {
 		in.URL = cur.URL
+	}
+	if in.RunsOn == nil {
+		in.RunsOn = &cur.RunsOn
+	}
+	if in.SendsTo == nil {
+		in.SendsTo = &cur.SendsTo
 	}
 	keep := in.APIKey == nil
 	if keep && cur.SealedKey != "" && !config.SameServer(cur.URL, in.URL) {
@@ -324,7 +344,7 @@ func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
 	if err := c.check(in, key); err != nil {
 		return err
 	}
-	m := store.MediaSource{Name: name, URL: in.URL, Insecure: in.Insecure, Enabled: cur.Enabled}
+	m := store.MediaSource{Name: name, URL: in.URL, Insecure: in.Insecure, Enabled: cur.Enabled, RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo)}
 	if in.Enabled != nil {
 		m.Enabled = *in.Enabled
 	}
@@ -410,6 +430,9 @@ func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
 		if key != "" && !config.SameServer(at, in.URL) {
 			return TestResult{Error: "API key: " + keyAgain}
 		}
+	}
+	if in.Kind == config.MediaCustom && in.URL == "" {
+		return TestResult{Error: "it has no address to test"}
 	}
 	if err := c.check(AppInput{Name: "test", Kind: in.Kind, URL: in.URL, Insecure: in.Insecure}, key); err != nil {
 		return TestResult{Error: err.Error()}

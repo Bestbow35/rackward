@@ -189,6 +189,17 @@ type Health struct {
 	// short-lived certificate renews well inside 14 days).
 	CertWarn     time.Duration `yaml:"cert_warn"`     // 336h = 14 days
 	CertDegraded time.Duration `yaml:"cert_degraded"` // 72h = 3 days
+	// FullWithin (decision 0133): a pool, storage or disk that will be full
+	// within this, at the rate it has been growing → warning. 0 = never.
+	FullWithin *time.Duration `yaml:"full_within"` // 720h = 30 days
+}
+
+// FullWarn is FullWithin, or its default.
+func (h Health) FullWarn() time.Duration {
+	if h.FullWithin == nil {
+		return 30 * 24 * time.Hour
+	}
+	return *h.FullWithin
 }
 
 // Retention controls how long check data is kept (plan §4).
@@ -496,7 +507,7 @@ type Technitium struct {
 	Token  string `yaml:"token"`
 }
 
-// Kea is an ISC Kea DHCPv4 server, read through its Control Agent (setup
+// Kea is an ISC Kea DHCPv4 server, by itself (Kea 3) or through 2.x's Control Agent (setup
 // guide §5d). Username / password only when the agent has basic auth on.
 type Kea struct {
 	Common   `yaml:",inline"`

@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Bestbow35/rackward/internal/backup"
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/health"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -407,7 +408,11 @@ func (l *Live) mediaProblems(add func(Problem, ...int)) {
 			on, where = []int{j}, l.tiles[j].Name
 		}
 		if a.Status == "down" || a.Health == "down" {
-			p := Problem{Key: "app:" + a.Name, Level: LevelProblem, Category: ProblemDown, Title: where + " doesn't answer", Text: upperFirst(a.Error), Where: where, Href: "#/media"}
+			title := where + " doesn't answer"
+			if a.Kind == config.MediaCustom && a.URL == "" { // nobody asked it: what it runs on is down
+				title = where + " is down"
+			}
+			p := Problem{Key: "app:" + a.Name, Level: LevelProblem, Category: ProblemDown, Title: title, Text: upperFirst(a.Error), Where: where, Href: "#/media"}
 			if !a.Since.IsZero() {
 				t := a.Since
 				p.Since = &t

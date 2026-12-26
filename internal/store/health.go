@@ -13,15 +13,16 @@ import (
 // healthDetail is what the detail column holds: everything of a health item
 // that has no column of its own.
 type healthDetail struct {
-	Reasons     []string       `json:"reasons,omitempty"`
-	UsedPct     *float64       `json:"used_pct,omitempty"`
-	LifeLeftPct *float64       `json:"life_left_pct,omitempty"`
-	TempC       *float64       `json:"temp_c,omitempty"`
-	LastScrub   *string        `json:"last_scrub,omitempty"`
-	LastSuccess *string        `json:"last_success,omitempty"`
-	NotBefore   *string        `json:"not_before,omitempty"` // cert (M11)
-	NotAfter    *string        `json:"not_after,omitempty"`
-	Detail      map[string]any `json:"detail,omitempty"`
+	Reasons     []string        `json:"reasons,omitempty"`
+	UsedPct     *float64        `json:"used_pct,omitempty"`
+	LifeLeftPct *float64        `json:"life_left_pct,omitempty"`
+	TempC       *float64        `json:"temp_c,omitempty"`
+	LastScrub   *string         `json:"last_scrub,omitempty"`
+	LastSuccess *string         `json:"last_success,omitempty"`
+	NotBefore   *string         `json:"not_before,omitempty"` // cert (M11)
+	NotAfter    *string         `json:"not_after,omitempty"`
+	Full        *model.Forecast `json:"full,omitempty"` // decision 0133
+	Detail      map[string]any  `json:"detail,omitempty"`
 }
 
 func loadHealth(ctx context.Context, s *Store, st *diff.State) error {
@@ -36,7 +37,7 @@ func loadHealth(ctx context.Context, s *Store, st *diff.State) error {
 			h.Kind, h.Status = model.HealthKind(kind), model.HealthStatus(status)
 			var d healthDetail
 			_ = json.Unmarshal([]byte(detail), &d)
-			h.Reasons, h.UsedPct, h.LifeLeftPct, h.TempC, h.Detail = d.Reasons, d.UsedPct, d.LifeLeftPct, d.TempC, d.Detail
+			h.Reasons, h.UsedPct, h.LifeLeftPct, h.TempC, h.Detail, h.Full = d.Reasons, d.UsedPct, d.LifeLeftPct, d.TempC, d.Detail, d.Full
 			if d.LastScrub != nil {
 				t := parseTS(*d.LastScrub)
 				h.LastScrub = &t
@@ -66,7 +67,7 @@ func saveHealth(ctx context.Context, tx *sql.Tx, items []diff.HealthItem, known 
 		if !known[h.DeviceID] {
 			continue
 		}
-		d := healthDetail{Reasons: h.Reasons, UsedPct: h.UsedPct, LifeLeftPct: h.LifeLeftPct, TempC: h.TempC, Detail: h.Detail}
+		d := healthDetail{Reasons: h.Reasons, UsedPct: h.UsedPct, LifeLeftPct: h.LifeLeftPct, TempC: h.TempC, Detail: h.Detail, Full: h.Full}
 		if h.LastScrub != nil {
 			x := ts(*h.LastScrub)
 			d.LastScrub = &x

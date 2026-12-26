@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HomeTile, MediaAppDTO } from "./api";
 import { appIcons, appLinks } from "./mediaIcons";
+import { initials } from "./mediaNames";
 
 const app = (name: string, kind: string, url: string) => ({ name, kind, url }) as MediaAppDTO;
 const tile = (p: Partial<HomeTile>) => ({ key: "k", name: "n", icon: "/i/x.svg", ...p }) as HomeTile;
@@ -23,6 +24,14 @@ describe("appIcons", () => {
   });
   it("leaves out an app with no card or no icon", () => {
     expect(appIcons([app("a", "plex", "http://10.0.0.9:32400")], [tile({ app: "plex", icon: "" })])).toEqual({});
+  });
+});
+
+describe("a custom app", () => {
+  it("has no page to open without an address, and its initials for an icon", () => {
+    expect(appLinks([app("Discord bot", "custom", "")], [tile({ url: "http://10.0.0.5" })])["Discord bot"]!()).toBe("");
+    expect(appIcons([app("Discord bot", "custom", "")], [tile({ url: "http://10.0.0.5" })])).toEqual({});
+    expect(["Discord bot", "requestrr", "my-request-bot", " x "].map(initials)).toEqual(["DB", "RE", "MR", "X"]);
   });
 });
 

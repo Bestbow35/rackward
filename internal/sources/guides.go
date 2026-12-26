@@ -151,7 +151,7 @@ var guides = map[string]kindInfo{
 			Doc: "§14g Power and UPS",
 		}},
 	"pbs": {Category: "backups",
-		Adds: "Your Proxmox Backup Server: datastores and how full they are, the newest backup of every guest and host (it counts for the Proxmox guest it came from), verify, prune, sync and garbage-collection jobs, and failed backups.",
+		Adds: "Your Proxmox Backup Server: datastores, how full they are and when they will be, the newest backup of every guest and host (it counts for the Proxmox guest it came from), verify, prune, sync and garbage-collection jobs, and failed backups.",
 		Guide: Guide{
 			Needs: []string{
 				"A shell on the backup server as root (Administration → Shell in its web UI works).",
@@ -205,7 +205,7 @@ var guides = map[string]kindInfo{
 		Adds: "Every UniFi switch, access point and gateway, their ports, PoE and VLANs, the cables between them (LLDP), every client and the port it's on, and the site's networks: subnets, VLANs, DHCP ranges, reservations and port forwards. Each device's firmware, and newer firmware the controller offers. Each access point's radios and how well it hears each wireless client, for the floor plans' Wi-Fi coverage.",
 		Guide: Guide{
 			Needs: []string{
-				"The address of your UniFi OS console (UDM, UCG, Cloud Key) or self-hosted Network application.",
+				"The address of your UniFi OS console (UDM, UCG, Cloud Key), UniFi OS Server, or self-hosted Network application.",
 				"An admin login to the console, to create a read-only account.",
 				"The Rackward host must reach it: TCP 443 (a console) or 8443 (a self-hosted application).",
 			},
@@ -214,7 +214,7 @@ var guides = map[string]kindInfo{
 				{Text: "Tick \"Restrict to local access only\", set the username (e.g. rackward) and a strong password."},
 				{Text: "Set the Network role to View Only. No other app needs access."},
 				{Text: "Leave MFA off for this account: an API login can't answer a one-time code."},
-				{Text: "In Rackward: the address is https://<console-ip> (self-hosted: https://<host>:8443). Type is unifi-os for a console, controller for a self-hosted application. Fill in the username and password and leave API key empty."},
+				{Text: "In Rackward: the address is https://<console-ip> (UniFi OS Server: https://<host>:11443; self-hosted Network application: https://<host>:8443). Type is unifi-os for a console and UniFi OS Server, controller for a self-hosted Network application. Fill in the username and password and leave API key empty."},
 				{Text: "Site stays \"default\" for the first site. For another one, open it in the browser and copy the code after /network/ or /site/ in the address bar (not the name you gave the site)."},
 				{Text: stepTest},
 			},
@@ -469,21 +469,24 @@ var guides = map[string]kindInfo{
 		Adds: "Your Kea DHCPv4 server: subnets, pools, reservations and leases; reservation and lease names name your devices. If the DHCP server stops answering, that's one alert.",
 		Guide: Guide{
 			Needs: []string{
-				"Kea 2.x with the Control Agent (kea-ctrl-agent) running, and the lease_cmds hook loaded in kea-dhcp4 for leases.",
-				"The Rackward host must reach the Control Agent (TCP 8000 by default).",
+				"Kea 3 (or 2.x with its Control Agent), and the lease_cmds hook loaded in kea-dhcp4 for leases.",
+				"The Rackward host must reach the port you choose below (Kea 2.x: the Control Agent's, TCP 8000).",
 			},
 			Steps: []GuideStep{
-				{Text: "Make the Control Agent listen on an address Rackward can reach (http-host in kea-ctrl-agent.conf; it listens on 127.0.0.1 only by default), and allow only the Rackward host to its port (8000) in your firewall."},
-				{Text: "Turn on basic auth in kea-ctrl-agent.conf (\"authentication\": {\"type\": \"basic\", \"clients\": [{\"user\": \"rackward\", \"password\": \"…\"}]}) and restart it."},
+				{Text: "Kea 3: let the DHCP server answer by itself. In kea-dhcp4.conf, add an http entry to \"control-sockets\" inside \"Dhcp4\", with the server's own address. If the file still has \"control-socket\" (one, without the s), move that entry into the list. Then restart kea-dhcp4.",
+					Code: "\"control-sockets\": [\n  {\n    \"socket-type\": \"http\",\n    \"socket-address\": \"<kea-host>\",\n    \"socket-port\": 8004,\n    \"authentication\": {\n      \"type\": \"basic\",\n      \"clients\": [ { \"user\": \"rackward\", \"password\": \"…\" } ]\n    }\n  }\n]"},
+				{Text: "Kea 2.x instead: use the Control Agent, which Kea 3.2 removed. In kea-ctrl-agent.conf set http-host to an address Rackward can reach (127.0.0.1 by default), add the same \"authentication\" block, and restart it. Its port is 8000."},
+				{Text: "In your firewall, allow only the Rackward host to that port: whoever reaches it can change your DHCP server."},
 				{Text: "For leases: add the lease_cmds hook to kea-dhcp4.conf and restart kea-dhcp4. The library's folder differs by system (find / -name libdhcp_lease_cmds.so):",
 					Code: "\"hooks-libraries\": [ { \"library\": \"/usr/lib/x86_64-linux-gnu/kea/hooks/libdhcp_lease_cmds.so\" } ]"},
-				{Text: "Optional, from the Rackward host: check that it answers (curl asks for the password).", Code: "curl -s -u rackward -H 'Content-Type: application/json' -d '{\"command\":\"config-get\",\"service\":[\"dhcp4\"]}' http://<kea-host>:8000/"},
-				{Text: "In Rackward: the address is http://<kea-host>:8000, and the username and password if you turned basic auth on."},
+				{Text: "Optional, from the Rackward host: check that it answers (curl asks for the password).", Code: "curl -s -u rackward -H 'Content-Type: application/json' -d '{\"command\":\"config-get\",\"service\":[\"dhcp4\"]}' http://<kea-host>:8004/"},
+				{Text: "In Rackward: the address is http://<kea-host>:8004 (Kea 2.x: port 8000), and the username and password from above."},
 				{Text: stepTest},
 			},
-			Check: "Kea's free Control Agent has no read-only users. Rackward sends only two commands, config-get and lease4-get-all, and refuses any other before it's sent.",
+			Check: "Kea has no read-only users. Rackward sends only two commands, config-get and lease4-get-all, and refuses any other before it's sent.",
 			Tips: []string{
-				"401: wrong username or password. Connection refused from Rackward but not on the server: http-host is still 127.0.0.1.",
+				"401: wrong username or password. Connection refused from Rackward but not on the server: Kea still listens on 127.0.0.1.",
+				"It stopped after an update to Kea 3.2: the Control Agent is gone. Do the first step and change the port in Rackward.",
 				"\"lease_cmds hook\": leases need it; pools and reservations are read without it.",
 				"\"doesn't answer its control agent\": the agent runs, kea-dhcp4 doesn't (or its control socket isn't configured).",
 			},
@@ -558,7 +561,7 @@ var guides = map[string]kindInfo{
 			Doc: "§9b VMware ESXi (over SNMP)",
 		}},
 	"proxmox": {Category: "servers",
-		Adds: "Your Proxmox nodes, every VM and LXC with their addresses, bridges and bonds, plus disks, SMART, ZFS pools, storage, backup jobs, each guest's last backup, and the updates waiting (Proxmox VE's newer version, pending packages).",
+		Adds: "Your Proxmox nodes, every VM and LXC with their addresses, bridges and bonds, plus disks, SMART, ZFS pools, storage and when it will be full, backup jobs, each guest's last backup, and the updates waiting (Proxmox VE's newer version, pending packages).",
 		Guide: Guide{
 			Needs: []string{
 				"A shell on any Proxmox node as root (Shell in the web UI works).",
@@ -779,19 +782,21 @@ var guides = map[string]kindInfo{
 		Adds: "Every proxy host in Nginx Proxy Manager, where it sends it, and each name's certificate (expiry alerts).",
 		Guide: Guide{
 			Needs: []string{
-				"An admin login to Nginx Proxy Manager (its admin page, usually port 81).",
+				"An admin login to Nginx Proxy Manager or NPMplus (its admin page, usually port 81).",
 				"The Rackward host must reach its admin port (TCP 81).",
 			},
 			Steps: []GuideStep{
 				{Text: "Users → Add User: e.g. rackward@example.com, not an administrator. Set a password for it."},
 				{Text: "Its Permissions: Item Visibility All Items, Proxy Hosts View Only, Certificates View Only, everything else Hidden."},
-				{Text: "In Rackward: the address is http://<npm-ip>:81, the user's email and password. HTTPS port is the one your sites are served on."},
+				{Text: "In Rackward: the address is http://<npm-ip>:81 (NPMplus: https://<npm-ip>:81), the user's email and password. HTTPS port is the one your sites are served on."},
 				{Text: stepTest},
 			},
 			Check: "With View Only permissions the user can't change any host or certificate.",
 			Tips: []string{
 				"\"npm login\" with HTTP 400 or 401: wrong email or password. Sign in once in the browser as that user to check them.",
 				"HTTP 403, or no hosts: the user's permissions. Item Visibility must be All Items.",
+				"NPMplus with a certificate error: its admin page uses a certificate of its own. Tick \"Don't verify the TLS certificate\".",
+				"\"two-step sign-in\": turn it off for this user, or make one without it. Rackward can't enter a code.",
 			},
 			Doc: "§11b Reverse proxies (Nginx Proxy Manager)",
 		}},

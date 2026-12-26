@@ -13,7 +13,7 @@ func TestMediaLibraries(t *testing.T) {
 	s, ctx := open(t), context.Background()
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	apps := []MediaApp{{Name: "radarr", Kind: "radarr", Status: "up", Health: "ok", CheckedAt: now},
-		{Name: "qbit", Kind: "qbittorrent", Status: "up", Health: "ok", CheckedAt: now, Torrents: &MediaTorrents{Total: 3, Stalled: 1}}}
+		{Name: "qbit", Kind: "qbittorrent", Status: "up", Health: "ok", CheckedAt: now, Torrents: &MediaTorrents{Total: 3, Stalled: 1}, Unchecked: true}}
 	save := func(st *MediaState) []MediaLibrary {
 		t.Helper()
 		if _, err := s.SaveMedia(ctx, st, nil); err != nil {
@@ -33,7 +33,7 @@ func TestMediaLibraries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Libraries != nil || st.Apps[0].Torrents == nil || st.Apps[0].Torrents.Stalled != 1 || st.Apps[1].Torrents != nil {
+	if st.Libraries != nil || st.Apps[0].Torrents == nil || st.Apps[0].Torrents.Stalled != 1 || st.Apps[1].Torrents != nil || !st.Apps[0].Unchecked || st.Apps[1].Unchecked {
 		t.Fatalf("loaded %+v", st.Apps)
 	}
 	// A round that didn't read it leaves it.

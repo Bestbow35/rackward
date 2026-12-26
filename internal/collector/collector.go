@@ -141,6 +141,10 @@ type Snapshot struct {
 	// Storage are a NAS's datasets, shares or volumes with their sizes
 	// (decision 0046). Read with health.
 	Storage []model.StorageArea `json:"storage,omitempty"`
+	// StorageDays are how full pools and storages were on earlier days, from a
+	// source that remembers it (decision 0133): a forecast then doesn't have to
+	// wait for a week of our own readings, which win over these.
+	StorageDays []model.StorageDay `json:"storage_days,omitempty"`
 	// Names are name hints for devices other sources find (M15): never a
 	// device of their own. Applied by correlate after merging.
 	Names []model.NameHint `json:"names,omitempty"`

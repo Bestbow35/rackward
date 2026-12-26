@@ -3,6 +3,7 @@
 import type { MediaRequestDTO } from "./api";
 import { iconVars, type AppIcon } from "./mediaIcons";
 import { at, inFlight, type FlowView, type NodeId, type NodeView } from "./mediaFlow";
+import type { Link } from "./mediaCables";
 import { ARR, type Lane } from "./mediaLayout";
 
 /** What each drawing is given. */
@@ -34,6 +35,12 @@ export function saysAt(view: FlowView, id: NodeId, l: Lane): string {
   if (id === "subs") return "adds subtitles";
   if (PLAYERS.includes(id)) return line(`${l}-${id}`) ?? "";
   return "";
+}
+
+/** The line from a custom app down to the app it sends requests to (decision 0134). */
+export function AskLink({ at, view, dim }: { at: Link; view: FlowView; dim: boolean }) {
+  const down = view.nodes.ask.down || view.nodes.seerr.down;
+  return <span className={`mf-asks ${down ? "down" : ""} ${dim ? "dim" : ""}`} style={{ left: at.x, top: at.y, height: at.h }} aria-hidden="true" />;
 }
 
 /** Things on their way along one stretch: a dot each, spread out, at most three. */

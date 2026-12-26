@@ -71,6 +71,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Media: Bazarr (§13) | Bazarr 1.6 (real) for finding it, the key, its warnings and working providers; a stand-in for missing subtitles and failing providers | ⚠️ connection, providers and warnings ✅ (2026-12-20); counts above 0 not compared yet |
 | Media: Lidarr and Navidrome (§13) | Lidarr 3.1 and Navidrome 0.65 (real, newly installed and empty) for finding them, the key, the login and their warnings; stand-ins for artists, songs, downloads and playing | ⚠️ connection and warnings ✅ (2026-12-20); no counts above 0 compared, no real download followed yet |
 | Media: Audiobookshelf and Chaptarr (§13) | Audiobookshelf 3.0 (real, one book) for finding it, the key, books, hours, the scan and who listens; Chaptarr 0.9 (real, newly installed and empty) for finding it, the key and its warnings; stand-ins for the rest | ⚠️ connection and warnings ✅ (2026-12-20); podcasts, lost files, Chaptarr's counts and a real book download not tried yet |
+| Media: custom apps (§13) | the demo | 🟨 up, down and the diagram on the demo (2026-12-26); no real bot yet |
 | Media: SABnzbd (§13) | SABnzbd 5.2 (real) for finding it, the key and an empty queue; a stand-in for downloads | ⚠️ connection ✅ (2026-12-19); no real download followed yet |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
@@ -95,11 +96,11 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
-| UniFi NAS (§6c, §13) | — | ⚠️ written from answers other projects recorded on real units (UNAS Pro 4, Drive 4.4); synthetic fixtures and a stand-in over HTTP; no UniFi NAS in the lab. Unknown: the lowest role that can read shared drives |
+| UniFi NAS (§6c, §13) | a UniFi NAS | ✅ checked on a real one (2026-12-26). Still unknown: the lowest role that can read shared drives |
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
-| Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
+| Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
 | Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
 | Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
@@ -142,7 +143,7 @@ it isn't sure and points to the list. Nothing else is contacted, and nothing is 
 | OpenWrt (ubus) / OPNsense / pfSense API | 80 or 443/tcp | M13 |
 | Docker hosts (optional) | 2375/tcp via read-only proxy | M14 |
 | Portainer (optional) | 9443/tcp | M14 |
-| Pi-hole / AdGuard Home / Technitium / Kea Control Agent | 80 / 3000 / 5380 / 8000 tcp (and 53/tcp for the check) | M15 |
+| Pi-hole / AdGuard Home / Technitium / Kea (2.x: Control Agent) | 80 / 3000 / 5380 / 8004 (8000) tcp (and 53/tcp for the check) | M15 |
 | SNMP | 161/udp | M8 |
 | Services on Proxmox guests (checks, §11) | the guests' service ports (TCP), ICMP for ping checks | M5 |
 
@@ -401,6 +402,9 @@ rm /tmp/u.json /tmp/uc
 If `is_super` is `true`, the account is a super admin: set its Network role to **View Only**.
 Don't test with a write request. UniFi may answer a bad write with `400` (bad data) before
 checking permissions, which proves nothing.
+
+UniFi OS Server (UniFi OS on your own machine): the same as a console, at `https://<host>:11443`
+(`flavor: unifi-os`; not yet tried on a live one).
 
 Self-hosted controller (not UniFi OS): log in with `POST https://<host>:8443/api/login`, and
 drop the `/proxy/network` prefix from every path.
@@ -913,17 +917,26 @@ curl -s "http://10.0.0.7:5380/api/settings/get?token=$RACKWARD_TECHNITIUM_TOKEN"
 ```
 
 ### Kea (DHCPv4)
-Rackward reads Kea through its **Control Agent** (`kea-ctrl-agent`). Make it listen where Rackward can reach it
-(`http-host` in `kea-ctrl-agent.conf`; 127.0.0.1 by default), firewall its port (8000) to the Rackward host, and
-turn on basic auth (`"authentication": {"type": "basic", "clients": [{"user": "rackward", "password": "…"}]}`).
-For leases, load the `lease_cmds` hook in `kea-dhcp4.conf` (`libdhcp_lease_cmds.so`); without it Rackward reads
+**Kea 3:** the DHCP server answers by itself. Add an `http` entry to `control-sockets` in `kea-dhcp4.conf` (a file from
+Kea 2 has `control-socket`, one entry: move it into the list), and restart `kea-dhcp4`:
+```json
+"control-sockets": [
+  { "socket-type": "http", "socket-address": "10.0.0.8", "socket-port": 8004,
+    "authentication": { "type": "basic", "clients": [ { "user": "rackward", "password": "…" } ] } }
+]
+```
+**Kea 2.x:** through its **Control Agent** (`kea-ctrl-agent`), which Kea 3.0 deprecated and 3.2 removed. Make it listen
+where Rackward can reach it (`http-host` in `kea-ctrl-agent.conf`; 127.0.0.1 by default) and give it the same
+`authentication` block. Its port is 8000.
+
+Either way, firewall the port to the Rackward host: whoever reaches it can change the DHCP server. For leases, load the `lease_cmds` hook in `kea-dhcp4.conf` (`libdhcp_lease_cmds.so`); without it Rackward reads
 subnets, pools and reservations only and says so. Every command is a POST; Rackward sends only `config-get` and
 `lease4-get-all`, refuses any other before it's sent, and keeps only subnets, pools and reservations from the
 config (the lease database's password in it is dropped as it arrives). If the agent answers but `kea-dhcp4`
 doesn't, the server shows *degraded* (one alert).
 ```sh
 curl -s -u rackward:'<password>' -H 'Content-Type: application/json' \
-  -d '{"command":"config-get","service":["dhcp4"]}' http://10.0.0.8:8000/ | head -c 200
+  -d '{"command":"config-get","service":["dhcp4"]}' http://10.0.0.8:8004/ | head -c 200       # Kea 2.x: 8000
 ```
 
 ### Config
@@ -948,7 +961,7 @@ collectors:
   kea:
     - name: kea
       enabled: true
-      url: "http://10.0.0.8:8000"               # the Control Agent
+      url: "http://10.0.0.8:8004"               # Kea 2.x: the Control Agent, port 8000
       username: rackward                        # only with basic auth on
       password: ${RACKWARD_KEA_PASSWORD}
 ```
@@ -1247,8 +1260,7 @@ collectors:
 
 ## 6c. UniFi NAS (UNAS)
 
-> ⚠️ Not yet verified on a live NAS. Ubiquiti publishes no API for UniFi Drive: this reads what its own web app reads,
-> and an update can change it.
+> Ubiquiti publishes no API for UniFi Drive: this reads what its own web app reads, and an update can change it.
 
 **Rackward reads:** the NAS's name, model, versions and ports and its UniFi OS and UniFi Drive updates every cycle;
 storage pools, RAID state, disks, SSD cache and shared drives with their sizes (for Media → *Library & storage*, §13)
@@ -1849,6 +1861,13 @@ TOKEN=$(curl -s http://<npm>:81/api/tokens -H 'Content-Type: application/json' \
   -d '{"identity":"rackward@…","secret":"…"}' | jq -r .token)
 curl -s -H "Authorization: Bearer $TOKEN" http://<npm>:81/api/nginx/proxy-hosts | jq '.[].domain_names'
 ```
+**NPMplus** has the same API, but its admin page is `https://<npmplus>:81` and it answers the login with a cookie instead of
+a token. Rackward handles both (NPMplus not yet tried on a live one). Use a user without two-step sign-in:
+```sh
+curl -sk -c /tmp/npm.cookie https://<npmplus>:81/api/tokens -H 'Content-Type: application/json' \
+  -d '{"identity":"rackward@…","secret":"…"}'
+curl -sk -b /tmp/npm.cookie https://<npmplus>:81/api/nginx/proxy-hosts | jq '.[].domain_names'; rm /tmp/npm.cookie
+```
 Source: **Nginx Proxy Manager**, address `http://<npm>:81`, the user's email and password. Rackward logs in
 (one POST to `/api/tokens`) and only reads after that.
 
@@ -2048,6 +2067,12 @@ Where the keys are:
   address that keeps sending a wrong token, so Rackward waits 30 minutes before it tries a refused one again. Its
   default port, 19200, is scanned, so it's suggested under *Found on your network*.
 
+- **Custom app:** for an app Rackward doesn't know that sends requests to Seerr or Tofa, like a Discord bot. No key and no login: **Add a custom app**, a name,
+  and what it *runs on* (a container, VM, NAS app or machine Rackward already sees). It is up or down with that; whether the bot itself works isn't
+  checked. If it has a web page, give its address as well: Rackward then checks that something answers there (any answer but a server error), and
+  that decides. With neither, it says *not checked*. Its card stands before the app it *sends requests to*. Rackward can't tell which requests came through
+  it. When it goes down, the alert is the same as for the other media apps.
+
 Use each app's **own** address (not a port forward), and its IP rather than a name, so Rackward can place it
 on its guest. Tick *Don't verify the TLS certificate* for Plex on an IP address (its certificate is issued for
 its `plex.direct` name).
@@ -2096,6 +2121,7 @@ media:
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
     - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
     - { name: tofa, kind: tofa, url: "http://10.0.1.129:33333", api_key: "${RACKWARD_TOFA_API_KEY}" }
+    - { name: Discord bot, kind: custom, runs_on: bot-01, sends_to: seerr }  # runs_on: the name of a device; url: optional
 ```
 
 **What is read** (GET only), besides each app's status and version:
@@ -2116,6 +2142,7 @@ media:
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
 | Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
 | Tofa | `/api/v1/system/info`, `/api/v1/libraries` (names, folders, sizes), `/api/v1/system/activity/now-playing` (only how many play; who watches what is dropped), `/api/v1/updates/status`, `/api/v1/libraries/<id>/scan/status` and `…/scan/runs` (the library scan), `/api/v1/media/files`, and, when it takes requests, `/api/v1/requests` (titles and how far they are; who asked and why one was declined are dropped). Radarr and Sonarr are then asked whether they have a requested title (`/api/v3/movie?tmdbId=…`, `/api/v3/series?tvdbId=…`) |
+| Custom app | its address, if you gave one: only whether something answers |
 
 **3. Check it:** the **Media** page draws the route with each app on it, and lists every followed request under what
 it's waiting for, with a link to the page where you deal with it (the links use the app's Home card address);
@@ -2216,7 +2243,7 @@ the map (`2 degraded`, `1 warning`, `health ok`).
 whose QEMU guest agent answers (`/nodes/<node>/qemu/<vmid>/agent/get-fsinfo`; the permission is the one for guest IPs,
 §2), graded like a storage. A VM without the agent shows as *unknown* with the steps to install it. On a warning, *How to
 fix this* shows the commands for that guest, here and in the alert; Rackward doesn't run them. **Disk space** at the top of
-Health lists everything with a fill level, the fullest first, with these steps from 70% on (decision 0097). Extra container volumes (`mp0`…) aren't watched.
+Health lists everything with a fill level, what will be full soon first and then the fullest, with these steps from 70% on (decision 0097). Extra container volumes (`mp0`…) aren't watched.
 
 **Statuses.** `ok`; `warning` = works, needs a look; `degraded` = broken or at risk now. The
 source's own verdict always counts: a pool that isn't ONLINE, a disk that's OFFLINE/FAULTED/REMOVED,
@@ -2229,7 +2256,14 @@ health:
   life_left_warn: 10      # SSD endurance left ≤ 10 % → warning
   scrub_max_age: 840h     # no finished scrub for 35 days → warning
   backup_max_age: 192h    # no good backup for 8 days → warning (set it to your schedule)
+  full_within: 720h       # will be full within 30 days → warning; 0 = never
 ```
+
+**When it will be full** (decision 0133). Rackward keeps how full every pool, storage and guest disk is, one level a day, and draws a
+straight line through the last 30 days. *Full in about 3 weeks* then stands under the bar, with what it rests on when you point at it. Within
+`full_within` it is a warning and goes to the top of **Disk space**. It needs about a week of readings, and says nothing for what
+isn't growing or is more than two years away. Proxmox keeps a month of its storages itself, so those have a date on the first day
+(`GET /nodes/<node>/storage/<storage>/rrddata`, once a day). One big copy and a clean-up don't bend the line.
 
 **Events and alerts.** → degraded: `health_degraded` (a problem: one message per root cause, one
 recovery message when it's no longer degraded). ok → warning: `health_warning` (a one-off notice).
@@ -2485,7 +2519,7 @@ nothing else claims (M18, decision 0033). Read every `schedule.health`.
 | What | From | Setup |
 |---|---|---|
 | Proxmox guests and vzdump jobs | the Proxmox source: its backup jobs and the logs of each node's last 6 backup runs | nothing more (§2) |
-| Proxmox Backup Server | datastores and usage, the newest backup of every guest and host, verify / prune / sync / garbage-collection jobs, failed backups | a `pbs` source, below |
+| Proxmox Backup Server | datastores, usage and when it reckons they will be full, the newest backup of every guest and host, verify / prune / sync / garbage-collection jobs, failed backups | a `pbs` source, below |
 | NAS datasets | TrueNAS: replication, cloud sync and rsync tasks, snapshot tasks | nothing more (§6) |
 | Synology Hyper Backup | its tasks | nothing more (§6b) |
 | restic, Borg, your own scripts | a status file the script writes | a `backup_status` source, below |

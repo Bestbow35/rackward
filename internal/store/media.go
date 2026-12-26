@@ -57,6 +57,9 @@ type MediaApp struct {
 	Scan *MediaScan
 	// TakesRequests: people ask for titles in it (Seerr, or Tofa with requests on; decision 0127).
 	TakesRequests bool
+	// Unchecked: a custom app of which nothing says whether it is up (decision 0134). Its Status is then "up", so that it
+	// counts as no problem anywhere; nobody may call it running.
+	Unchecked bool
 }
 
 // MediaScan is a media server's library scan (decision 0090): running, or how
@@ -218,17 +221,17 @@ type MediaState struct {
 func (s *Store) LoadMedia(ctx context.Context) (*MediaState, error) {
 	st := &MediaState{}
 	err := s.each(ctx, "media apps", `SELECT name, kind, url, version, status, health, error, fails, since, checked_at,
-		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats, torrents, folders, scan, takes_requests
+		COALESCE(device_id,''), COALESCE(service_id,0), aliases, alias_services, issues, stats, torrents, folders, scan, takes_requests, unchecked
 		FROM media_app ORDER BY name`,
 		func(rows *sql.Rows) error {
 			var a MediaApp
 			var since, checked, aliases, aliasSvcs, issues, stats, torrents, folders, scan string
-			var takes int
+			var takes, unchecked int
 			if err := rows.Scan(&a.Name, &a.Kind, &a.URL, &a.Version, &a.Status, &a.Health, &a.Error, &a.Fails, &since, &checked,
-				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats, &torrents, &folders, &scan, &takes); err != nil {
+				&a.DeviceID, &a.ServiceID, &aliases, &aliasSvcs, &issues, &stats, &torrents, &folders, &scan, &takes, &unchecked); err != nil {
 				return err
 			}
-			a.TakesRequests = takes == 1
+			a.TakesRequests, a.Unchecked = takes == 1, unchecked == 1
 			_ = json.Unmarshal([]byte(aliases), &a.Aliases)
 			_ = json.Unmarshal([]byte(aliasSvcs), &a.AliasServices)
 			a.Since, a.CheckedAt = parseOptTS(since), parseOptTS(checked)
@@ -326,11 +329,11 @@ func (s *Store) SaveMedia(ctx context.Context, st *MediaState, events []model.Ev
 			scan = js(a.Scan)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO media_app (name, kind, url, version, status, health, error, fails, since,
-			checked_at, device_id, service_id, aliases, alias_services, issues, stats, torrents, folders, scan, takes_requests)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			checked_at, device_id, service_id, aliases, alias_services, issues, stats, torrents, folders, scan, takes_requests, unchecked)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			a.Name, a.Kind, a.URL, a.Version, a.Status, a.Health, a.Error, a.Fails, optTS(a.Since), optTS(a.CheckedAt),
 			dev, svc, js(nonNilSlice(a.Aliases)), js(nonNilSlice(a.AliasServices)), js(nonNilSlice(a.Issues)),
-			js(nonNilSlice(a.Stats)), torrents, folders, scan, b2i(a.TakesRequests)); err != nil {
+			js(nonNilSlice(a.Stats)), torrents, folders, scan, b2i(a.TakesRequests), b2i(a.Unchecked)); err != nil {
 			return nil, fmt.Errorf("store: media app %s: %w", a.Name, err)
 		}
 	}
@@ -478,17 +481,20 @@ type MediaSource struct {
 	Insecure  bool
 	Enabled   bool
 	UpdatedAt time.Time
+	// A custom app's (decision 0134): the device it runs on, and the app it sends requests to.
+	RunsOn  string
+	SendsTo string
 }
 
 // MediaSources lists the UI-added media apps.
 func (s *Store) MediaSources(ctx context.Context) ([]MediaSource, error) {
 	var out []MediaSource
-	err := s.each(ctx, "media sources", `SELECT name, kind, url, api_key, insecure, enabled, updated_at FROM media_source
+	err := s.each(ctx, "media sources", `SELECT name, kind, url, api_key, insecure, enabled, updated_at, runs_on, sends_to FROM media_source
 		ORDER BY name`, func(rows *sql.Rows) error {
 		var m MediaSource
 		var insecure, enabled int
 		var upd string
-		if err := rows.Scan(&m.Name, &m.Kind, &m.URL, &m.SealedKey, &insecure, &enabled, &upd); err != nil {
+		if err := rows.Scan(&m.Name, &m.Kind, &m.URL, &m.SealedKey, &insecure, &enabled, &upd, &m.RunsOn, &m.SendsTo); err != nil {
 			return err
 		}
 		m.Insecure, m.Enabled, m.UpdatedAt = insecure == 1, enabled == 1, parseOptTS(upd)
@@ -503,8 +509,8 @@ var ErrExists = errors.New("store: already exists")
 
 // AddMediaSource stores a new UI-added app.
 func (s *Store) AddMediaSource(ctx context.Context, m MediaSource) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO media_source (name, kind, url, api_key, insecure, enabled)
-		VALUES (?, ?, ?, ?, ?, ?)`, m.Name, m.Kind, m.URL, m.SealedKey, b2i(m.Insecure), b2i(m.Enabled))
+	_, err := s.db.ExecContext(ctx, `INSERT INTO media_source (name, kind, url, api_key, insecure, enabled, runs_on, sends_to)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, m.Name, m.Kind, m.URL, m.SealedKey, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return ErrExists
 	}
@@ -514,13 +520,13 @@ func (s *Store) AddMediaSource(ctx context.Context, m MediaSource) error {
 // UpdateMediaSource replaces a UI-added app's settings (and key, if SealedKey
 // is set; "" keeps the stored one).
 func (s *Store) UpdateMediaSource(ctx context.Context, m MediaSource, keepKey bool) error {
-	q := `UPDATE media_source SET url = ?, insecure = ?, enabled = ?, api_key = ?,
+	q := `UPDATE media_source SET url = ?, insecure = ?, enabled = ?, runs_on = ?, sends_to = ?, api_key = ?,
 		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE name = ?`
-	args := []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.SealedKey, m.Name}
+	args := []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo, m.SealedKey, m.Name}
 	if keepKey {
-		q = `UPDATE media_source SET url = ?, insecure = ?, enabled = ?,
+		q = `UPDATE media_source SET url = ?, insecure = ?, enabled = ?, runs_on = ?, sends_to = ?,
 			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE name = ?`
-		args = []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.Name}
+		args = []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo, m.Name}
 	}
 	res, err := s.db.ExecContext(ctx, q, args...)
 	if err != nil {

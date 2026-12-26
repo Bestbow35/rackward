@@ -43,6 +43,11 @@ function Pool({ pool, drives }: { pool: PoolBlock; drives: boolean }) {
           <span>{pool.space.free}</span>
         </div>
       )}
+      {pool.fullIn && (
+        <div className="nd-space">
+          <span>{pool.fullIn}</span>
+        </div>
+      )}
       {drives && pool.drives.length > 0 && (
         <>
           <div className="nd-drives">

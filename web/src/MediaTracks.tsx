@@ -7,7 +7,7 @@ import type { MediaRequestDTO } from "./api";
 import { laneOf, routeEdges, traceStates, type NodeId } from "./mediaFlow";
 import type { Lane } from "./mediaLayout";
 import type { Stop, Stretch } from "./mediaTracks";
-import { heldAt, Node, saysAt, type BoardProps } from "./MediaNode";
+import { AskLink, heldAt, Node, saysAt, type BoardProps } from "./MediaNode";
 
 /** The stages a title moves in, and so has a dot on its track. */
 const MOVING = new Set(["searching", "downloading", "importing", "processing", "adding"]);
@@ -50,7 +50,7 @@ export function TrackBoard({ view, requests, traced, paused, icons, open, onPick
       head={s.tall ? s.head! - s.y : undefined}
       // A tall card's badge would cover the titles named at its top.
       badge={!s.tall || (s.id !== "dl" && !here(s, s.lanes[0]!).length && one !== s.lanes[0])}
-      cls={`${s.tall ? "tk-tall" : "tk-node"} ${!traced && s.lanes.length > 0 && s.lanes.every((l) => fade(l)) ? "fade" : ""}`}
+      cls={`${s.tall ? "tk-tall" : s.id === "ask" ? "cb-node mini" : "tk-node"} ${!traced && s.lanes.length > 0 && s.lanes.every((l) => fade(l)) ? "fade" : ""}`}
       onPick={onPick}
       onOver={() => setOver(s.lanes.length ? s.lanes : null)}
     />
@@ -72,6 +72,7 @@ export function TrackBoard({ view, requests, traced, paused, icons, open, onPick
   return (
     <div className={`mf-canvas tk ${paused ? "paused" : ""}`} style={{ width: t.w, height: t.h }} onMouseLeave={() => setOver(null)}>
       {t.stops.filter((s) => s.tall).map(node)}
+      {t.link && <AskLink at={t.link} view={view} dim={!!traced} />}
       {stretches.map(track)}
       {stretches.filter((s) => s.note).map((s) => (
         <span key={`${s.lane}-note`} className={`cb-note tk-note ${fade(s.lane)}`} style={{ left: s.noteAt!.x, top: t.y[s.lane], maxWidth: s.noteAt!.w }}>

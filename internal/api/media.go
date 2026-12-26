@@ -22,7 +22,7 @@ type MediaData interface {
 type MediaAppDTO struct {
 	Name      string             `json:"name"`
 	Kind      string             `json:"kind"`
-	Role      string             `json:"role"` // requests | manage | indexers | proxy | download | process | library
+	Role      string             `json:"role"` // requests | manage | indexers | proxy | download | process | library | asks
 	URL       string             `json:"url"`
 	Version   string             `json:"version,omitempty"`
 	Status    string             `json:"status"`
@@ -47,6 +47,8 @@ type MediaAppDTO struct {
 	NoRoot bool `json:"no_root,omitempty"`
 	// TakesRequests: people ask for titles in it (decision 0127).
 	TakesRequests bool `json:"takes_requests,omitempty"`
+	// Unchecked: a custom app of which nothing says whether it is up; its status says "up" (decision 0134).
+	Unchecked bool `json:"unchecked,omitempty"`
 }
 
 // MediaAppNAS is the downloads storage: Areas make up Used; Within hold the
@@ -111,7 +113,7 @@ type MediaDTO struct {
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
 	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "bazarr": "subtitles", "fileflows": "process",
 	"lidarr": "manage", "navidrome": "library", "chaptarr": "manage", "audiobookshelf": "library",
-	"plex": "library", "emby": "library", "jellyfin": "library", "tofa": "library"}
+	"plex": "library", "emby": "library", "jellyfin": "library", "tofa": "library", "custom": "asks"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).
 var mediaStages = []string{"pending", "declined", "sending", "unreleased", "searching", "downloading", "importing",
@@ -148,7 +150,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
 			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan,
 			Music:  a.Folders != nil && len(a.Folders.Music) > 0,
-			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0), TakesRequests: a.TakesRequests})
+			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0), TakesRequests: a.TakesRequests, Unchecked: a.Unchecked})
 		// SABnzbd says where it saves; when that is its own machine, the NAS isn't it.
 		if media.IsDownloader(a.Kind) && (a.Kind != "sabnzbd" || a.Folders != nil && len(a.Folders.SavePaths) > 0) {
 			out.Apps[len(out.Apps)-1].NAS = downloads

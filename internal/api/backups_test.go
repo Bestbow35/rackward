@@ -30,6 +30,18 @@ func TestBuildBackups(t *testing.T) {
 				LastSuccess: ago(time.Hour)}},
 			Stores: []model.BackupStore{{Name: "main", Total: 100, Used: 96, VerifyFails: 1}}},
 	}}
+	day := func(n int) *time.Time { x := now.AddDate(0, 0, n); return &x }
+	for _, tc := range []struct { // the server's own date (decision 0133)
+		at        *time.Time
+		in, level string
+		reasons   int
+	}{{day(21), "full in about 3 weeks", "warning", 1}, {day(150), "full in about 5 months", "ok", 0}, {day(-400), "", "ok", 0}, {day(4000), "", "ok", 0}, {nil, "", "ok", 0}} {
+		x := &diff.State{Backups: []model.BackupInfo{{Kind: "pbs", Source: "pbs", Stores: []model.BackupStore{{Name: "main", Total: 100, Used: 50, FullAt: tc.at}}}}}
+		s := buildBackups(x, config.Health{StorageWarn: 85, StorageDegraded: 95}, now).Stores[0]
+		if s.FullIn != tc.in || s.Level != tc.level || len(s.Reasons) != tc.reasons {
+			t.Errorf("%v: %+v", tc.at, s)
+		}
+	}
 	rep := buildBackups(st, config.Health{StorageWarn: 85, StorageDegraded: 95}, now)
 	if len(rep.Items) != 2 || rep.Items[0].DeviceName != "db-01" || rep.Items[0].Status != "missing" || !rep.Items[0].Flagged ||
 		rep.Items[1].Status != "ok" || rep.Items[1].HostName != "pve-01" || rep.Counts["missing"] != 1 {

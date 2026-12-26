@@ -33,6 +33,9 @@ type Usage = envelope[[]struct {
 	Used  int64  `json:"used,omitempty"`
 	Avail int64  `json:"avail,omitempty"`
 	Error string `json:"error,omitempty" scrub:"label"`
+	// Full is when it reckons the store will be full, from its last month. In
+	// the past: use is flat or falling. Missing: too few days yet.
+	Full int64 `json:"estimated-full-date,omitempty"`
 }]
 
 // Namespaces is /admin/datastore/<store>/namespace.

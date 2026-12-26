@@ -51,6 +51,9 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
   key field holds `user:password` or an API key (`NavidromeLogin`).
 - Books (decision 0100): Chaptarr is a manager like Lidarr, its requests have type `book`. Audiobookshelf (`audiobookshelf.go`) also
   changes things with some GETs: `absReads` lets only the known reads leave. `playing` counts sessions updated in the last 3 minutes.
+- Custom apps (decision 0134, `custom.go`): no reader and no key. With an address, `custom` asks whether anything answers (below 500); without one,
+  `Build` takes the state of the device it runs on (`Inventory.runsOn`, by ID, or by name from `config.yaml`) or of that device's host. `Unchecked` = nothing
+  says it; its status is then "up" and no event is raised. `customEdges` draws its line to `SendsTo`, or to the only app that takes requests.
 - The folders an app needs (decision 0099): `internal/api/media_folders.go` gives the containers' mounts and the apps' folders,
   `web/src/mediaFolders.ts` compares them and writes the steps.
 - `Scan` (decision 0090): a media server's library scan, running or how the last one ended. Display only, no events.

@@ -49,7 +49,7 @@ func KeaWireType(file string) any {
 	return nil
 }
 
-// Kea reads one Kea DHCPv4 server through its Control Agent.
+// Kea reads one Kea DHCPv4 server, by itself (Kea 3) or through 2.x's Control Agent.
 type Kea struct {
 	common
 	base string

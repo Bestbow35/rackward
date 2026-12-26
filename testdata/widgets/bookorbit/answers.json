@@ -1,9 +1,9 @@
 {
-  "GET /api/v1/statistics/summary": {
-    "totalBooks": 640,
-    "totalAuthors": 212,
-    "totalSeries": 37,
-    "totalStorageBytes": 21474836480
+  "GET /api/v1/statistics/library-overview": {
+    "books": 640,
+    "authors": 212,
+    "series": 37,
+    "storageBytes": 21474836480
   },
   "GET /api/v1/user-statistics/summary": {
     "inProgressBooks": 3,

@@ -5,7 +5,7 @@ their own **observed** device (by the address in their URL; correlate merges it 
 when health is due, one `model.Health` of kind `cert` per TLS name.
 
 - Read-only. Caddy: GET `/config/` through the read-only window (setup guide §11b), never the admin API itself.
-  NPM: one allow-listed `POST /api/tokens`, then GET `/api/nginx/proxy-hosts?expand=certificate`. Traefik: GET
+  NPM (and NPMplus, whose token is a cookie): one allow-listed `POST /api/tokens`, then GET `/api/nginx/proxy-hosts?expand=certificate`. Traefik: GET
   `/api/http/routers` and `/services`. Cloudflare: GET `/accounts`, `/accounts/<id>/cfd_tunnel`,
   `/cfd_tunnel/<id>/configurations`, with a token that can only read tunnels.
 - Fetch records `_proxy.json` (where the proxy is) and `certs.json` (`ReadCerts`: one TLS handshake per name on

@@ -56,6 +56,15 @@ export interface Part {
   mid: [number, number];
 }
 
+/** The short line down from a custom app's card to the app it sends requests to, left of that card's badge. */
+export interface Link {
+  x: number;
+  y: number;
+  h: number;
+}
+export const ASK_GAP = 26;
+export const linkOf = (ask: { y: number; h: number }, to: { x: number; y: number }): Link => ({ x: to.x + 26, y: ask.y + ask.h, h: to.y - ask.y - ask.h });
+
 export interface Cables {
   w: number;
   h: number;
@@ -63,6 +72,8 @@ export interface Cables {
   boxes: Box[];
   /** Each kind's stretches in order, then the ones that hang off it or branch away. */
   parts: Part[];
+  /** From a custom app down to the app it sends requests to (decision 0134). */
+  link?: Link;
   /** Titles held by a shared app: the kinds in these rows are listed above it, the others below. */
   above: (l: Lane) => boolean;
 }
@@ -124,7 +135,12 @@ export function cables(plan: Layout): Cables {
   if (on.has("seerr")) {
     const ls = rows.filter(asks);
     put("seerr", x, middle(ls), ls, CARD.w - 20);
+    // Above it, where nothing else is: a column of its own would make the diagram too wide for a laptop.
+    if (on.has("ask")) put("ask", x + 2, middle(ls) - CARD.h / 2 - ASK_GAP - MINI.h / 2, [], MINI.w, MINI.h, true);
     x += CARD.w - 20 + (roomy ? 58 : 40);
+  } else if (on.has("ask")) {
+    put("ask", x, middle([]), [], MINI.w, MINI.h, true);
+    x += MINI.w + 40;
   }
   const arrs = rows.filter((l) => on.has(ARR[l]));
   for (const l of arrs) put(ARR[l], x, cy(l), [l]);
@@ -224,7 +240,7 @@ export function cables(plan: Layout): Cables {
     }
   }
   const split = rows.includes("movies") && rows.includes("tv") ? rows.indexOf("tv") : Math.ceil(rows.length / 2);
-  return { w: Math.max(x, ...boxes.map((b) => b.x + b.w)), h, rows, boxes, parts, above: (l) => rows.indexOf(l) < split };
+  return { w: Math.max(x, ...boxes.map((b) => b.x + b.w)), h, rows, boxes, parts, link: has("ask-seerr") ? linkOf(at("ask"), at("seerr")) : undefined, above: (l) => rows.indexOf(l) < split };
 }
 
 /** A stretch's length, near enough for how long a dot takes along it. */

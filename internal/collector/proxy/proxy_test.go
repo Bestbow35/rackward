@@ -252,3 +252,30 @@ func TestNPMCollect(t *testing.T) {
 		t.Fatalf("%+v %v %v", snap, err, posts)
 	}
 }
+
+// TestNPMplusCollect: NPMplus answers the login with a cookie, not a token.
+func TestNPMplusCollect(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /api/tokens":
+			http.SetCookie(w, &http.Cookie{Name: "__Host-Http-token", Value: "s%3Atok.sig", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			_, _ = w.Write([]byte(`{"expires":"2030-01-01T00:00:00Z"}`))
+		case "GET /api/nginx/proxy-hosts":
+			if c, err := r.Cookie("__Host-Http-token"); err != nil || c.Value != "s%3Atok.sig" || r.Header.Get("Authorization") != "" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte(`[{"id":1,"domain_names":["a.lab.example.com"],"forward_scheme":"http","forward_host":"10.0.2.20","forward_port":3000,"certificate_id":0,"enabled":true}]`))
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	defer srv.Close()
+	c, err := NewNPM(config.NPM{Common: config.Common{Name: "npm-01", URL: srv.URL, Insecure: true}, Email: "p@example.com", Password: "pw", TLSPort: 443}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap, err := c.Collect(context.Background()); err != nil || len(snap.Routes) != 1 {
+		t.Fatalf("%+v %v", snap, err)
+	}
+}

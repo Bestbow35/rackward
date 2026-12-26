@@ -27,6 +27,7 @@ export interface PoolBlock {
   used?: number; // percent
   about: string; // "raidz1", with its size when that is all there is: "raidz1 · 24 TB"
   space?: { used: string; free: string }; // as the NAS shows it
+  fullIn?: string; // "full in about 5 weeks", when that is less than FULL_TOLD away (decision 0133)
   drives: Drive[];
   drivesAbout: string; // "4 × 8.0 TB HDD · 36–38 °C"
 }
@@ -38,6 +39,7 @@ export interface CardDetails {
 }
 
 const MAX_PORTS = 3;
+const FULL_TOLD = 60 * 86400_000;
 /** What a card lists until all of it is asked for (decisions 0112, 0123). */
 export const MAX_SERVICES = 12;
 
@@ -136,6 +138,7 @@ function storage(items: HealthDTO[]): PoolBlock[] {
       status: p.status,
       used: p.used_pct,
       space,
+      fullIn: p.full_at && Date.parse(p.full_at) - Date.now() < FULL_TOLD ? p.full_in : undefined,
       about: [text(d.layout), space ? "" : sizeText(p.kind === "pool" ? d.size : d.total)].filter(Boolean).join(" · "),
       drives: mine.map(drive),
       drivesAbout: drivesAbout(mine),
@@ -202,7 +205,7 @@ export function detailsHeight(d: CardDetails | undefined, card?: MapCard): numbe
   if (d.pools.length > 0) {
     h += has(card, "no-pools") ? 36 : 39;
     const perRow = Math.floor(((card?.w ?? NODE_W) - INNER - 14 * (cols.pools - 1)) / cols.pools / 26);
-    const tall = (p: PoolBlock) => 18 + (p.used === undefined ? 0 : 8) + (p.space ? 15 : 0) + (p.drives.length && !has(card, "no-drives") ? 19 + 30 * Math.ceil(p.drives.length / perRow) : 0);
+    const tall = (p: PoolBlock) => 18 + (p.used === undefined ? 0 : 8) + (p.space ? 15 : 0) + (p.fullIn ? 15 : 0) + (p.drives.length && !has(card, "no-drives") ? 19 + 30 * Math.ceil(p.drives.length / perRow) : 0);
     if (!has(card, "no-pools")) for (let i = 0; i < d.pools.length; i += cols.pools) h += Math.max(...d.pools.slice(i, i + cols.pools).map(tall)) + (i > 0 ? 9 : 0);
   }
   if (d.services.length > 0 || d.stopped.length > 0) {

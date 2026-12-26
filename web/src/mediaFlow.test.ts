@@ -206,6 +206,64 @@ describe("trace", () => {
   });
 });
 
+// An app Rackward has no reader for, in front of the one it sends requests to (decision 0134).
+describe("a custom app", () => {
+  const bot = (extra: Partial<MediaAppDTO> = {}) => app("custom", [], { name: "Discord bot", ...extra });
+  const to = (seerr: string, from = "Discord bot") => [{ from, to: seerr, role: "requests", detail: "" }];
+  const rest = ["seerr", "radarr", "sonarr", "plex"].map((k) => app(k));
+  const see = (apps: MediaAppDTO[], edges = to("seerr"), reqs: MediaRequestDTO[] = []) => buildFlow({ ...media(apps, reqs), edges }, null, NOW);
+
+  it("has a card in front of Seerr, with a line into it, in all three drawings", () => {
+    const v = see([bot(), ...rest]);
+    expect(v.nodes.ask).toMatchObject({ name: "Discord bot", mark: "DB", role: "Sends requests", stat: "up", tone: "ok", badge: undefined, missing: false });
+    expect(v.layout.edges.some((e) => e.id === "ask-seerr")).toBe(true);
+    expect(v.layout.pos.ask!.x).toBeLessThan(v.layout.pos.seerr!.x);
+    // Above Seerr in the other two, and joined to it: they are no wider than without it.
+    const bare = see(rest);
+    expect([v.cables.w, v.tracks.w]).toEqual([bare.cables.w, bare.tracks.w]);
+    for (const [cards, link] of [[v.cables.boxes, v.cables.link], [v.tracks.stops, v.tracks.link]] as const) {
+      const [a, s] = ["ask", "seerr"].map((id) => cards.find((c) => c.id === id)!);
+      expect([a!.y + a!.h, s!.y]).toEqual([link!.y, link!.y + link!.h]);
+      expect(link!.h).toBeGreaterThan(20);
+    }
+  });
+  it("has no card without one", () => {
+    expect(see(rest).layout.on.has("ask")).toBe(false);
+  });
+  it("says so when it isn't connected, and claims no line then", () => {
+    const v = see([bot(), ...rest], []);
+    expect(v.nodes.ask.badge?.text).toBe("not connected");
+    expect(v.layout.edges.some((e) => e.from === "ask")).toBe(false);
+    expect([v.cables.link, v.tracks.link]).toEqual([undefined, undefined]);
+  });
+  it("doesn't claim to know that it is up", () => {
+    expect(see([bot({ unchecked: true }), ...rest]).nodes.ask).toMatchObject({ stat: "not checked", tone: "quiet" });
+    expect(see([bot({ status: "down", health: "down" }), ...rest]).nodes.ask).toMatchObject({ stat: "down", down: true });
+  });
+  it("isn't on a request's route: nothing says which came through it", () => {
+    const r = req("a", "movie", "pending");
+    const v = see([bot(), ...rest], undefined, [r]);
+    expect(at(r, v.layout.on)).toBe("seerr");
+    expect(traceStates(r, v.layout.on).ask).toBe("off");
+    expect(routeEdges(req("b", "movie", "available"), v.layout).has("ask-seerr")).toBe(false);
+  });
+  it("shares a card with a second one", () => {
+    const v = see([bot(), bot({ name: "Shortcut" }), ...rest]);
+    expect(v.nodes.ask.name).toBe("Custom apps");
+    expect(v.nodes.ask.title).toContain("Discord bot, Shortcut");
+  });
+  it("has a line to Seerr also before there is a Radarr or Sonarr", () => {
+    const v = see([bot(), app("seerr")]);
+    expect([!!v.cables.link, !!v.tracks.link, v.layout.edges.length]).toEqual([true, true, 1]);
+  });
+  it("gives a Tofa that is alone its request card", () => {
+    const v = see([bot(), app("tofa", [], { takes_requests: true })], to("tofa"));
+    expect(v.layout.on.has("seerr")).toBe(true);
+    expect(v.nodes.seerr.name).toBe("Tofa");
+    expect(v.layout.edges.map((e) => e.id)).toContain("ask-seerr");
+  });
+});
+
 // A media server that takes requests itself (decision 0127).
 describe("requests made in Tofa", () => {
   const tofa = (extra: Partial<MediaAppDTO> = {}) => app("tofa", [["playing", "1"], ["requests", "3"], ["waiting for approval", "2"]], { takes_requests: true, ...extra });
@@ -270,8 +328,8 @@ describe("requests made in Tofa", () => {
 
 describe("layout", () => {
   // Every mix of apps that can be set up, with the folders that go with it.
-  const APPS: NodeId[] = ["seerr", "radarr", "sonarr", "prowlarr", "qbit", "ff", "subs", "plex", "lidarr", "navi", "chaptarr", "abs"];
-  const KINDS_OF: Record<string, string> = { seerr: "seerr", radarr: "radarr", sonarr: "sonarr", prowlarr: "prowlarr", qbit: "sabnzbd", ff: "fileflows", subs: "bazarr", plex: "emby", lidarr: "lidarr", navi: "navidrome", chaptarr: "chaptarr", abs: "audiobookshelf" };
+  const APPS: NodeId[] = ["ask", "seerr", "radarr", "sonarr", "prowlarr", "qbit", "ff", "subs", "plex", "lidarr", "navi", "chaptarr", "abs"];
+  const KINDS_OF: Record<string, string> = { ask: "custom", seerr: "seerr", radarr: "radarr", sonarr: "sonarr", prowlarr: "prowlarr", qbit: "sabnzbd", ff: "fileflows", subs: "bazarr", plex: "emby", lidarr: "lidarr", navi: "navidrome", chaptarr: "chaptarr", abs: "audiobookshelf" };
   const t = { titles: 5 };
   const library = { apps: [{ name: "emby", kind: "emby", movies: t, shows: t }], storage: {}, areas: [] } as unknown as FlowLibrary;
   const mixes = Array.from({ length: 2 ** APPS.length - 1 }, (_, i) => APPS.filter((_, k) => ((i + 1) >> k) & 1));
@@ -404,7 +462,8 @@ describe("layout", () => {
   it("draws every line of a kind as a stretch of its cable, and claims none there isn't", () => {
     for (const { name, plan, c } of drawn) {
       const drawnIds = new Set(c.parts.flatMap((p) => p.edges));
-      for (const e of plan.edges) if (e.id !== "qbit-dl") holds(drawnIds.has(e.id), name, e.id);
+      for (const e of plan.edges) if (e.id !== "qbit-dl" && e.id !== "ask-seerr") holds(drawnIds.has(e.id), name, e.id);
+      holds(!!c.link === plan.edges.some((e) => e.id === "ask-seerr"), name, "ask-seerr");
       for (const id of drawnIds) holds(plan.edges.some((e) => e.id === id), name, id);
     }
   });

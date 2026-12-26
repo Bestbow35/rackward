@@ -626,6 +626,9 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 	if err := saveHealth(ctx, tx, next.Health, known); err != nil {
 		return nil, err
 	}
+	if err := saveStorageDays(ctx, tx, next, known); err != nil {
+		return nil, err
+	}
 	if err := saveSuggestions(ctx, tx, next.Suggestions, known); err != nil {
 		return nil, err
 	}

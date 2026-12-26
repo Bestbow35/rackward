@@ -10,3 +10,5 @@ Pure: no I/O; the caller passes the clock. Called by the scheduler on every snap
   fifth / a twelfth of its lifetime if less (`CertLimits`), or expired. Idempotent.
 - `FromZFS(state)`: ONLINE → ok, empty → unknown, anything else → degraded (shared by both collectors).
 - `Summary`, `Label`, `Age`: the wording events and the UI use.
+- `FullIn`, `FullWhy`, `IsFullIn` (`full.go`, decision 0133): the words for when something will be full. The warning itself is
+  raised in `diff/fill.go`, which has the stored days (`health.full_within`).

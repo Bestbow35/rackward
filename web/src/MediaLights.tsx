@@ -34,7 +34,7 @@ function cut(p: P[], a: number, b: number): P[] {
 function route(l: Lane): [string, boolean?][] {
   const a = ARR[l];
   const player = OWN[l]?.node ?? "plex";
-  return [["seerr-" + a], [`${a}-prowlarr`], [`${a}-prowlarr`, true], [`${a}-qbit`], ["qbit-dl"], [`dl-${a}`], [`${a}-${l}`], [`${l}-ff`], [`ff-${l}`], [`subs-${l}`], [`${l}-${player}`]];
+  return [["ask-seerr"], ["seerr-" + a], [`${a}-prowlarr`], [`${a}-prowlarr`, true], [`${a}-qbit`], ["qbit-dl"], [`dl-${a}`], [`${a}-${l}`], [`${l}-ff`], [`ff-${l}`], [`subs-${l}`], [`${l}-${player}`]];
 }
 
 export function LightBoard({ view, traced, paused, icons, open, onPick }: BoardProps) {

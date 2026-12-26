@@ -49,6 +49,7 @@ health:
   backup_max_age: 192h       # last good backup older (8 days) → warning; on the Backups page: stale (M18)
   cert_warn: 336h            # a certificate with this little left (14 days) → warning (M11) …
   cert_degraded: 72h         # … (3 days) or expired → degraded. Short-lived certificates: a fifth / a twelfth of their lifetime
+  full_within: 720h          # a pool, storage or disk that will be full within this (30 days) at the rate it grows → warning; 0 = never
 
 retention:
   check_results: 168h        # 7 days raw
@@ -375,6 +376,7 @@ media:
   #  - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
   #  - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
   #  - { name: tofa, kind: tofa, url: "http://10.0.1.129:33333", api_key: "${RACKWARD_TOFA_API_KEY}" }   # a read-only key is enough
+  #  - { name: Discord bot, kind: custom, runs_on: bot-01, sends_to: seerr }   # any app that sends requests: no key, url optional
   interval: 60s            # how often the apps are read
   requests: 50             # newest Seerr requests followed through the pipeline
   # stuck_after: { searching: 24h, downloading: 6h, importing: 1h, processing: 2h, adding: 1h,

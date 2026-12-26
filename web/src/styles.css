@@ -5210,7 +5210,8 @@ tr.fpe-over {
   height: 26px;
 }
 .cb-node.mini .mf-node-text b {
-  font-size: 13.5px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .cb-node.mini .mf-role {
   display: none;
@@ -5432,6 +5433,31 @@ tr.fpe-over {
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 14%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+}
+/* a custom app's line down to the app it sends requests to (decision 0134) */
+.mf-asks {
+  position: absolute;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink-grey);
+}
+.mf-asks::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  bottom: 0;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--ink-grey);
+  border-bottom: 0;
+}
+.mf-asks.down {
+  background: repeating-linear-gradient(var(--down) 0 4px, transparent 4px 8px);
+}
+.mf-asks.down::after {
+  border-top-color: var(--down);
+}
+.mf-asks.dim {
+  opacity: 0.25;
 }
 /* while one request is traced */
 .mf-node.t-done {

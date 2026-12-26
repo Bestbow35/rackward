@@ -148,6 +148,7 @@ small (the built-in demo lab is about 180 series). Where a state isn't known the
 | `rackward_lab_power_watts` | | the whole lab, every watt once |
 | `rackward_health_status` | `device`, `id`, `kind`, `name` | disks, pools, storage: 0 ok, 1 warning, 2 degraded |
 | `rackward_storage_used_ratio` | same | pools and storage, 0 to 1 |
+| `rackward_storage_full_timestamp_seconds` | same | when it will be full at the rate it has been growing (Unix time); only for what is growing |
 | `rackward_backup_ok` | `key`, `target`, `system` | 1 a good copy within `health.backup_max_age`, 0 otherwise |
 | `rackward_backup_age_seconds` | same | age of the newest good copy |
 | `rackward_certificate_expiry_timestamp_seconds` | `device`, `id`, `name` | when it expires (Unix time) |

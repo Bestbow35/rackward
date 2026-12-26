@@ -8,9 +8,24 @@ package widgets
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"sort"
+
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
 )
+
+// glancesDoc unwraps a list: Glances 5 answers {"data": [...], "_key": ...}
+// where 3 and 4 answer the list itself.
+func glancesDoc(v any) any {
+	if m, ok := v.(map[string]any); ok {
+		if a, ok := m["data"].([]any); ok {
+			return a
+		}
+	}
+	return v
+}
 
 func init() {
 	adapter := AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, need []string) (Docs, error) {
@@ -18,10 +33,14 @@ func init() {
 		docs := Docs{}
 		for _, n := range need {
 			x, err := c.GetJSON(ctx, "/api/"+v+"/"+n, nil)
+			var se *httpx.StatusError
+			if errors.As(err, &se) && se.Code == http.StatusNotFound {
+				return nil, fmt.Errorf("nothing at /api/%s/%s: set API version to the number your Glances version starts with", v, n)
+			}
 			if err != nil {
 				return nil, err
 			}
-			docs[n] = x
+			docs[n] = glancesDoc(x)
 		}
 		return docs, nil
 	})
@@ -60,7 +79,7 @@ func init() {
 			}
 			b, _ := num(m[k])
 			t, _ := num(m["time_since_update"])
-			if t <= 0 {
+			if t <= 0 || c.In("version") == "5" { // 5 gives rates per second already
 				t = 1
 			}
 			if bits {
@@ -77,7 +96,7 @@ func init() {
 		Slug: "glances", Info: true, Name: "Glances", Apps: []string{"glances"},
 		Upstream: up("glances", "widget.js", "component.jsx", "metrics/*.jsx"),
 		Auth:     Auth{Kind: AuthBasic, Optional: true},
-		Inputs: []Input{userInput, passInput, versionInput("4", "3", "4"),
+		Inputs: []Input{userInput, passInput, versionInput("4", "3", "4", "5"),
 			{Name: "network", Label: "Interface", Type: "text", Help: "For the network blocks, like eth0."},
 			{Name: "disk", Label: "Disk", Type: "text", Help: "For the disk blocks, like sda."},
 			{Name: "fs", Label: "Mount point", Type: "text", Help: "For the file system blocks, like /."},
@@ -165,7 +184,10 @@ func init() {
 				}
 				items := []Item{}
 				for _, m := range objs(a) {
-					cpu, _ := num(get(Docs{"m": m}, "m", "cpu.total"))
+					cpu, ok := num(m["cpu_percent"]) // Glances 5
+					if !ok {
+						cpu, _ = num(get(Docs{"m": m}, "m", "cpu.total"))
+					}
 					items = append(items, Item{Title: str(m, "name"), Sub: joinSub(str(m, status), fmt.Sprintf("%.1f %% CPU", cpu))})
 				}
 				return items, nil
@@ -173,11 +195,14 @@ func init() {
 		},
 		Guide: Guide{
 			Needs: "Glances running in web server mode (glances -w, port 61208), and its username and password if it has them.",
-			Steps: []string{"Run glances -w (or the glances/glances container). With --password, enter glances (or the --username set) and the password.",
+			Steps: []string{"Run glances -w (or the glances/glances container). Glances 5 listens on its own machine only: start it with glances -w -B 0.0.0.0. The container listens on every address already.",
+				"Set API version to the number your Glances version starts with: 5 for Glances 5.",
+				"If it has a password, enter glances (or the user name you set) and the password.",
 				"For the network, disk, file system, sensor and GPU blocks, set which one to show: the names are on Glances' own page."},
 			ReadOnly: "Rackward sends only GET requests to Glances' REST API.",
-			Failures: []string{"HTTP 401: Glances runs with --password and it's missing or wrong.",
-				"HTTP 404: the API version doesn't match (Glances 4 uses /api/4).", "\"… not found\": the name set isn't one Glances lists."},
+			Failures: []string{"HTTP 401: Glances has a password and it's missing or wrong.",
+				"\"nothing at /api/4/…\": the API version doesn't match. After an update from Glances 4 to 5, set it to 5.",
+				"Connection refused after an update to Glances 5: it listens on 127.0.0.1 unless started with -B 0.0.0.0.", "\"… not found\": the name set isn't one Glances lists."},
 		},
 	})
 }

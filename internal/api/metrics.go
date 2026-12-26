@@ -231,6 +231,7 @@ func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set,
 	// certificate's expiry.
 	hs := set.Gauge("rackward_health_status", "A disk, pool or storage's health: 0 ok, 1 warning, 2 degraded. Items whose state isn't known have no sample.")
 	used := set.Gauge("rackward_storage_used_ratio", "How full a pool or storage is, 0 to 1.")
+	full := set.Gauge("rackward_storage_full_timestamp_seconds", "When a pool or storage will be full at the rate it has been growing, as a Unix time. Only for what is growing. Subtract time() for what is left.")
 	cert := set.Gauge("rackward_certificate_expiry_timestamp_seconds", "When a certificate a proxy serves expires, as a Unix time. Subtract time() for what is left.")
 	for i := range st.Health {
 		h := &st.Health[i]
@@ -242,6 +243,9 @@ func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set,
 			}
 			if h.UsedPct != nil && h.Kind != model.HealthDisk {
 				used.Add(*h.UsedPct/100, labels...)
+			}
+			if h.Full != nil && forecastHolds(h, now) {
+				full.Add(unix(h.Full.FullAt), labels...)
 			}
 		case model.HealthCert:
 			if h.NotAfter != nil {

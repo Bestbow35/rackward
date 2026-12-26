@@ -41,6 +41,7 @@ media:
     - { name: qbittorrent, kind: qbittorrent, url: "http://10.10.1.39:8080" }
     - { name: fileflows, kind: fileflows, url: "http://10.10.1.55:19200" }
     - { name: plex, kind: plex, url: "http://10.10.1.13:32400", api_key: demo-plex }
+    - { name: Discord bot, kind: custom, runs_on: bot-01, sends_to: seerr }
 alerts:
   targets:
     demo-log: "logger://"

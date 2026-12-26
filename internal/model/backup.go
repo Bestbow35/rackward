@@ -128,4 +128,6 @@ type BackupStore struct {
 	GCStatus    string     `json:"gc_status,omitempty"`
 	Unverified  int        `json:"unverified,omitempty"`    // newest snapshots never verified
 	VerifyFails int        `json:"verify_failed,omitempty"` // newest snapshots that failed verification
+	// FullAt is when the server itself reckons it will be full (decision 0133); in the past when it isn't filling up.
+	FullAt *time.Time `json:"full_at,omitempty"`
 }

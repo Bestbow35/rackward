@@ -3,7 +3,7 @@
 // Keys are sent to the server once and never shown again: the server stores
 // them encrypted and only says "key set".
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, HttpError, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
+import { api, HttpError, type DeviceDTO, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
 import { MediaFolders } from "./MediaFolders";
 import { Icon } from "./Icons";
 import { appName } from "./mediaNames";
@@ -175,10 +175,25 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
       "Requests made in Tofa are followed too, when it takes them: that needs its Supporter plan, with Show Discover and Allow requests on. Rackward reads their titles and how far they are, not who asked.",
     ],
   },
+  {
+    kind: "custom",
+    label: "Custom app (no login)",
+    key: "",
+    port: "8080",
+    steps: [
+      "For an app Rackward doesn't know that sends requests to Seerr or Tofa, like a Discord bot.",
+      "Its card stands in front of that app on the diagram.",
+      "Rackward shows it as down when what it runs on stops, or when its address doesn't answer.",
+      "Rackward doesn't know which requests came through it.",
+    ],
+  },
 ];
 
 // Kinds whose key can be left out.
 const optionalKey = (kind: string) => kind === "fileflows";
+
+// Kinds that never have one.
+const KEYLESS = ["qbittorrent", "flaresolverr", "custom"];
 
 const kindLabel = (k: string) => KINDS.find((x) => x.kind === k)?.label ?? k;
 
@@ -192,6 +207,9 @@ interface Draft {
   user: string;
   insecure: boolean;
   needsKey: boolean;
+  /** A custom app's (decision 0134): the device it runs on, and the app it sends requests to. */
+  runsOn: string;
+  sendsTo: string;
 }
 
 // freeName is kind, or kind-2, kind-3… if taken.
@@ -202,18 +220,23 @@ function freeName(kind: string, taken: string[]): string {
   return name;
 }
 
+/** The name the form proposes: a custom app's is for the user to say. */
+const proposed = (kind: string, taken: string[]) => (kind === "custom" ? "" : freeName(kind, taken));
+
 function newDraft(taken: string[], s?: Pick<MediaSuggestion, "kind" | "url"> & { name?: string }): Draft {
   const kind = s?.kind ?? "sonarr";
   const url = s?.url ?? "";
   return {
-    name: s?.name ?? freeName(kind, taken),
+    name: s?.name ?? proposed(kind, taken),
     kind,
     url,
     key: "",
     user: "",
     // Plex certificates are issued for its plex.direct name, not the IP.
     insecure: kind === "plex" && /^https:\/\/\d+\.\d+\.\d+\.\d+/.test(url),
-    needsKey: kind !== "qbittorrent" && kind !== "flaresolverr" && kind !== "fileflows",
+    needsKey: !KEYLESS.includes(kind) && !optionalKey(kind),
+    runsOn: "",
+    sendsTo: "",
   };
 }
 
@@ -265,6 +288,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
   }, [load, look]);
 
   const names = (apps ?? []).map((a) => a.name);
+  const devices = useDevices((apps ?? []).some((a) => a.kind === "custom"));
   const filled = useRef("");
   useEffect(() => {
     const k = prefill && `${prefill.kind} ${prefill.url}`;
@@ -330,6 +354,8 @@ export function MediaSetup({ demo, prefill, onChanged }: {
               <AppRow
                 key={a.name}
                 a={a}
+                on={a.runs_on ? (devices.find((x) => x.id === a.runs_on)?.name ?? (a.from === "config" ? a.runs_on : "")) : ""}
+                to={a.sends_to ? appName(a.sends_to, (apps ?? []).find((x) => x.name === a.sends_to)?.kind ?? "") : ""}
                 onEdit={() =>
                   setDraft({
                     editing: a.name,
@@ -340,6 +366,8 @@ export function MediaSetup({ demo, prefill, onChanged }: {
                     user: "",
                     insecure: a.insecure,
                     needsKey: a.needs_key,
+                    runsOn: a.runs_on ?? "",
+                    sendsTo: a.sends_to ?? "",
                   })
                 }
                 onChanged={saved}
@@ -401,21 +429,50 @@ export function MediaSetup({ demo, prefill, onChanged }: {
       )}
       {!draft && (
         <p>
-          <button onClick={() => setDraft(newDraft(names))}>Add an app by hand</button>
+          <button onClick={() => setDraft(newDraft(names))}>Add an app by hand</button>{" "}
+          <button onClick={() => setDraft(newDraft(names, { kind: "custom", url: "" }))} title="An app Rackward doesn't know, like a Discord bot that sends requests to Seerr">
+            Add a custom app
+          </button>
         </p>
       )}
-      {draft && <AppForm draft={draft} taken={names} onCancel={() => setDraft(null)} onSaved={saved} />}
+      {draft && <AppForm draft={draft} apps={apps ?? []} taken={names} onCancel={() => setDraft(null)} onSaved={saved} />}
     </section>
   );
 }
 
+/** The devices Rackward sees, by name; read only when something needs them. */
+function useDevices(needed: boolean): DeviceDTO[] {
+  const [list, setList] = useState<DeviceDTO[]>([]);
+  useEffect(() => {
+    if (!needed) return;
+    api
+      .deviceList()
+      .then((all) => setList(all.filter((d) => d.present).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))))
+      .catch(() => setList([]));
+  }, [needed]);
+  return list;
+}
+
+// What an app can run on, in the order they're offered. Switches, access points and the like aren't.
+const RUNS_ON: { label: string; is: (d: DeviceDTO) => boolean }[] = [
+  { label: "Containers", is: (d) => d.guest_kind === "container" || d.guest_kind === "lxc" },
+  { label: "Virtual machines", is: (d) => d.guest_kind === "vm" },
+  { label: "Apps on a NAS", is: (d) => d.guest_kind === "app" },
+  { label: "Other machines", is: (d) => !d.guest_kind && ["server", "nas", "client", "other"].includes(d.kind) },
+];
+
 function AppRow({
   a,
+  on,
+  to,
   onEdit,
   onChanged,
   onError,
 }: {
   a: MediaAppInfo;
+  /** A custom app: the names of what it runs on and of the app it sends requests to, where known. */
+  on: string;
+  to: string;
   onEdit: () => void;
   onChanged: () => void;
   onError: (s: string) => void;
@@ -429,7 +486,7 @@ function AppRow({
     }
   };
   const remove = async () => {
-    if (!window.confirm(`Remove ${appName(a.name, a.kind)}? Its key is deleted; Rackward stops reading it.`)) return;
+    if (!window.confirm(`Remove ${appName(a.name, a.kind)}? ${a.kind === "custom" ? "It is taken off the Media page." : "Its key is deleted; Rackward stops reading it."}`)) return;
     try {
       await api.removeMediaApp(a.name);
       onChanged();
@@ -441,11 +498,14 @@ function AppRow({
     <tr>
       <td>
         <strong>{appName(a.name, a.kind)}</strong>
-        {appName(a.name, a.kind) === a.name && a.name.toLowerCase() !== a.kind && <span className="badge">{kindLabel(a.kind)}</span>}
+        {appName(a.name, a.kind) === a.name && a.name.toLowerCase() !== a.kind && <span className="badge">{a.kind === "custom" ? "Custom app" : kindLabel(a.kind)}</span>}
         {a.from === "config" && <span className="badge">config.yaml</span>}
         {!a.enabled && <span className="badge badge-warn">off</span>}
       </td>
-      <td className="mono small">{a.url}</td>
+      <td className="small">
+        {a.url && <span className="mono">{a.url}</span>}
+        {(on || to) && <span className="muted">{[on && `on ${on}`, to && `sends requests to ${to}`].filter(Boolean).map((x) => (a.url ? " · " : "") + x).join(a.url ? "" : " · ")}</span>}
+      </td>
       <td className="small">
         {a.key_error ? (
           <span className="bad">{a.key_error}</span>
@@ -472,11 +532,13 @@ function AppRow({
 
 function AppForm({
   draft,
+  apps,
   taken,
   onCancel,
   onSaved,
 }: {
   draft: Draft;
+  apps: MediaAppInfo[];
   taken: string[];
   onCancel: () => void;
   onSaved: () => void;
@@ -487,12 +549,18 @@ function AppForm({
   const [err, setErr] = useState("");
   useEffect(() => (setD(draft), setTest(null), setErr("")), [draft]);
   const k = KINDS.find((x) => x.kind === d.kind);
-  const needsKey = d.kind !== "qbittorrent" && d.kind !== "flaresolverr" && !optionalKey(d.kind);
+  const needsKey = !KEYLESS.includes(d.kind) && !optionalKey(d.kind);
+  const custom = d.kind === "custom";
+  const devices = useDevices(custom);
+  // The apps people's requests can go to; the only one is taken unless another is chosen.
+  const askable = apps.filter((a) => a.kind === "seerr" || a.kind === "tofa");
+  const sendsTo = d.sendsTo || (askable.length === 1 ? askable[0]!.name : "");
   const editing = d.editing !== undefined;
 
   const input = (): MediaAppInput => {
     const out: MediaAppInput = { name: d.name.trim(), kind: d.kind, url: d.url.trim(), insecure: d.insecure };
     const key = d.kind === "navidrome" && d.user.trim() && d.key ? `${d.user.trim()}:${d.key}` : d.key.trim();
+    if (custom) return { ...out, insecure: !!out.url && d.insecure, runs_on: d.runsOn, sends_to: sendsTo };
     if (key !== "" || (!editing && needsKey)) out.api_key = key;
     return out;
   };
@@ -532,7 +600,7 @@ function AppForm({
             value={d.kind}
             disabled={editing}
             onChange={(e) =>
-              setD({ ...d, kind: e.target.value, name: d.name === freeName(d.kind, taken) ? freeName(e.target.value, taken) : d.name })
+              setD({ ...d, kind: e.target.value, name: d.name === proposed(d.kind, taken) ? proposed(e.target.value, taken) : d.name })
             }
           >
             {KINDS.map((x) => (
@@ -544,18 +612,55 @@ function AppForm({
         </label>
         <label>
           Name
-          <input value={d.name} disabled={editing} onChange={(e) => setD({ ...d, name: e.target.value })} required />
+          <input value={d.name} disabled={editing} placeholder={custom ? "Discord bot" : undefined} onChange={(e) => setD({ ...d, name: e.target.value })} required />
         </label>
+        {custom && (
+          <>
+            <label>
+              Runs on
+              <select value={d.runsOn} onChange={(e) => setD({ ...d, runsOn: e.target.value })}>
+                <option value="">not chosen</option>
+                {d.runsOn && !devices.some((x) => x.id === d.runsOn) && <option value={d.runsOn}>{devices.length > 0 ? "no longer seen" : "…"}</option>}
+                {RUNS_ON.map((g) => ({ ...g, list: devices.filter(g.is) })).filter((g) => g.list.length > 0).map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.list.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                        {x.status === "down" ? " (stopped)" : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <span className="muted small">The app counts as down when this stops.</span>
+            </label>
+            <label>
+              Sends requests to
+              <select value={sendsTo} onChange={(e) => setD({ ...d, sendsTo: e.target.value })}>
+                {askable.length !== 1 && <option value="">{askable.length === 0 ? "no Seerr or Tofa set up yet" : "not chosen"}</option>}
+                {d.sendsTo && !askable.some((a) => a.name === d.sendsTo) && <option value={d.sendsTo}>{d.sendsTo} (removed)</option>}
+                {askable.map((a) => (
+                  <option key={a.name} value={a.name}>
+                    {appName(a.name, a.kind)}
+                  </option>
+                ))}
+              </select>
+              {askable.length === 0 && <span className="muted small">Save it now if you like: it is connected once you add one.</span>}
+            </label>
+          </>
+        )}
         <label className="ms-wide">
-          Address
+          {custom ? "Address (optional)" : "Address"}
           <input
             value={d.url}
             placeholder={`http://10.0.1.26:${k?.port ?? "8080"}`}
             onChange={(e) => setD({ ...d, url: e.target.value })}
-            required
+            required={!custom}
           />
           <span className="muted small">
-            The app's own address (its IP, not a port forward), so Rackward can place it on its guest.
+            {custom
+              ? "Only if it has a web page: Rackward then checks that something answers there. A bot usually has none."
+              : "The app's own address (its IP, not a port forward), so Rackward can place it on its guest."}
           </span>
         </label>
         {d.kind === "navidrome" && (
@@ -582,7 +687,7 @@ function AppForm({
         {k && (
           <div className="sp-guide ms-wide">
             <h4>
-              <Icon name="book" size={16} /> Setting up {k.label}
+              <Icon name="book" size={16} /> {custom ? "What a custom app shows" : `Setting up ${k.label}`}
             </h4>
             <ol className="sp-steps small">
               {k.steps.map((st) => (
@@ -592,14 +697,16 @@ function AppForm({
             <MediaFolders kind={d.kind} url={d.url} />
           </div>
         )}
-        <label className="small ms-wide">
-          <input type="checkbox" checked={d.insecure} onChange={(e) => setD({ ...d, insecure: e.target.checked })} /> Don't
-          verify the TLS certificate (self-signed, or Plex's plex.direct certificate on an IP address)
-        </label>
+        {(!custom || d.url.trim().startsWith("https:")) && (
+          <label className="small ms-wide">
+            <input type="checkbox" checked={d.insecure} onChange={(e) => setD({ ...d, insecure: e.target.checked })} /> Don't
+            verify the TLS certificate ({custom ? "self-signed" : "self-signed, or Plex's plex.direct certificate on an IP address"})
+          </label>
+        )}
       </div>
       {test && (
         <p className={test.ok ? "ok" : "bad"} role="status">
-          {test.ok ? `Connected${test.version ? `: version ${test.version}` : ""}.` : `Didn't work: ${test.error}`}
+          {test.ok ? custom ? "Something answers there." : `Connected${test.version ? `: version ${test.version}` : ""}.` : `Didn't work: ${test.error}`}
           {test.ok && test.issues && test.issues.filter((i) => i.level === "error").length > 0 && (
             <span className="muted"> It reports problems of its own; they'll show in its details.</span>
           )}
@@ -607,9 +714,11 @@ function AppForm({
       )}
       {err && <p className="error">{err}</p>}
       <div className="svc-actions">
-        <button type="button" onClick={runTest} disabled={busy !== "" || d.url.trim() === ""}>
-          {busy === "test" ? "Testing…" : "Test"}
-        </button>
+        {(!custom || d.url.trim() !== "") && (
+          <button type="button" onClick={runTest} disabled={busy !== "" || d.url.trim() === ""}>
+            {busy === "test" ? "Testing…" : "Test"}
+          </button>
+        )}
         <button type="submit" className="primary" disabled={busy !== ""}>
           {busy === "save" ? "Saving…" : "Save"}
         </button>

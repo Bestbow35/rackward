@@ -14,7 +14,7 @@ import type { AppIcon } from "./mediaIcons";
 import { STEPS, laneOf, routeEdges, traceStates, traceStatus, type FlowView, type NodeId, type Tile } from "./mediaFlow";
 import { CORE, runs, type Box, type Part } from "./mediaCables";
 import type { Lane } from "./mediaLayout";
-import { heldAt, LIGHT, LineDots, Node, PLAYERS, saysAt, TAG, type BoardProps } from "./MediaNode";
+import { AskLink, heldAt, LIGHT, LineDots, Node, PLAYERS, saysAt, TAG, type BoardProps } from "./MediaNode";
 import { LightBoard } from "./MediaLights";
 import { TrackBoard } from "./MediaTracks";
 import { uiScale } from "./uiSize";
@@ -62,24 +62,23 @@ function saveLook(l: Look) {
 const SCALE_MIN = 0.68;
 const SCALE_MAX = 1.25;
 
-/** Fits a canvas this wide to the width it has; 0 when that is too narrow for it. */
-function useFit(w: number) {
+/** The width there is, and the scale at which a canvas this wide fits in it: 0 when that is too narrow for it, null before
+ * it is known. */
+function useFit() {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState<number | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => {
-      const k = el.clientWidth / w;
-      setScale(k < SCALE_MIN ? 0 : Math.min(SCALE_MAX * uiScale(), k));
-    };
+    const fit = () => setWidth(el.clientWidth);
     fit();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [w]);
-  return { ref, scale };
+  }, []);
+  const scaleOf = (w: number) => (width === null ? null : width / w < SCALE_MIN ? 0 : Math.min(SCALE_MAX * uiScale(), width / w));
+  return { ref, scaleOf };
 }
 
 export function MediaTiles({ tiles, show, onPick }: { tiles: Tile[]; show: string; onPick: (t: Tile) => void }) {
@@ -183,6 +182,7 @@ function CableBoard({ view, requests, traced, paused, icons, open, onPick, onTra
             </span>
           ) : null;
         })}
+      {c.link && <AskLink at={c.link} view={view} dim={!!traced} />}
       {c.boxes.map(node)}
       {/* What each shared app has in hand: the upper kinds' titles above it, the others below. */}
       {c.boxes.filter((b) => CORE.includes(b.id)).flatMap((b) =>
@@ -247,13 +247,18 @@ export function FlowBoard({ view, requests, traced, paused, icons, open, onPause
   onClear: () => void;
 }) {
   const plan = view.layout;
-  const [look, setLook] = useState<Look>(loadLook);
+  const [picked, setLook] = useState<Look>(loadLook);
   const pick = (l: Look) => {
     setLook(l);
     saveLook(l);
   };
-  const size = look === "tracks" ? view.tracks : look === "lights" ? plan : view.cables;
-  const { ref, scale } = useFit(size.w);
+  const { ref, scaleOf } = useFit();
+  const sizes: Record<Look, { w: number; h: number }> = { cables: view.cables, tracks: view.tracks, lights: plan };
+  // One that is too wide for the window makes way for one that isn't; the steps are for when none fits.
+  const fits = (l: Look) => scaleOf(sizes[l].w) !== 0;
+  const look = fits(picked) ? picked : (LOOKS.find((l) => fits(l.id))?.id ?? picked);
+  const size = sizes[look];
+  const scale = scaleOf(size.w);
   const Board = look === "tracks" ? TrackBoard : look === "lights" ? LightBoard : CableBoard;
   const node = (id: NodeId) => (
     <Node key={id} n={view.nodes[id]} icon={view.nodes[id].apps.map((a) => icons[a.name]).find(Boolean)} open={open === id} onPick={onPick} />
@@ -284,7 +289,7 @@ export function FlowBoard({ view, requests, traced, paused, icons, open, onPause
         {scale !== 0 && (
           <span className="seg mf-looks" role="group" aria-label="Draw it as">
             {LOOKS.map((l) => (
-              <button key={l.id} type="button" aria-pressed={look === l.id} title={l.title} onClick={() => pick(l.id)}>
+              <button key={l.id} type="button" aria-pressed={look === l.id} disabled={!fits(l.id)} title={fits(l.id) ? l.title : "Too wide for this window"} onClick={() => pick(l.id)}>
                 {l.name}
               </button>
             ))}

@@ -12,6 +12,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/backup"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/health"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -47,7 +48,8 @@ type BackupStoreDTO struct {
 	model.BackupStore
 	Source  string   `json:"source"`
 	UsedPct *float64 `json:"used_pct,omitempty"`
-	Level   string   `json:"level"` // ok | warning | degraded
+	FullIn  string   `json:"full_in,omitempty"` // "full in about 3 weeks", by the server's own reckoning (decision 0133)
+	Level   string   `json:"level"`             // ok | warning | degraded
 	Reasons []string `json:"reasons"`
 }
 
@@ -63,6 +65,9 @@ type BackupsReport struct {
 	// Have counts the systems behind the page, by kind, so it can say what's missing.
 	Have map[string]int `json:"have"`
 }
+
+// fullTold: a store that is full later than this isn't worth a word, as in internal/forecast.
+const fullTold = 730 * 24 * time.Hour
 
 // GET /api/backups
 func (s *server) backups(w http.ResponseWriter, r *http.Request) {
@@ -115,6 +120,14 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 				}
 				if d.Level != "ok" {
 					d.Reasons = append(d.Reasons, strconv.FormatFloat(p, 'f', 0, 64)+"% full")
+				}
+			}
+			if x.FullAt != nil && x.FullAt.After(now) && x.FullAt.Sub(now) <= fullTold {
+				left := x.FullAt.Sub(now)
+				d.FullIn = health.FullIn(left)
+				if left <= rules.FullWarn() {
+					d.Level = worseLevel(d.Level, "warning")
+					d.Reasons = append(d.Reasons, d.FullIn)
 				}
 			}
 			if x.VerifyFails > 0 {

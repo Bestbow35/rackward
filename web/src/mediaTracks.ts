@@ -2,7 +2,7 @@
 // through the cards on its way. An app several kinds share is one tall card that all their tracks run through, and the
 // titles it has are named inside it, on their track. The stops come from ways() (mediaCables.ts), so the tracks claim
 // no more than layout()'s lines do. Pure; MediaFlow.tsx draws it.
-import { ways } from "./mediaCables";
+import { ASK_GAP, linkOf, MINI, ways, type Link } from "./mediaCables";
 import type { Layout, Lane, NodeId } from "./mediaLayout";
 
 export const TRACK_CARD = { w: 166, h: 84 };
@@ -50,6 +50,8 @@ export interface Tracks {
   /** A track's height on the canvas. */
   y: Record<Lane, number>;
   stops: Stop[];
+  /** From a custom app down to the app it sends requests to (decision 0134). */
+  link?: Link;
   /** The stops on a kind's track, in order. */
   of: Record<Lane, Stop[]>;
   /** Where a kind's track starts and ends. */
@@ -70,7 +72,7 @@ export function tracks(plan: Layout): Tracks {
   const way = Object.fromEntries(rows.map((l) => [l, w8.stops(l, true)])) as Record<Lane, NodeId[]>;
   const lanesAt = (id: NodeId) => rows.filter((l) => way[l].includes(id));
 
-  const cols = COLS.map((c) => c.filter((id) => on.has(id))).filter((c) => c.length > 0);
+  const cols = (on.has("seerr") ? COLS : [["ask" as NodeId], ...COLS]).map((c) => c.filter((id) => on.has(id))).filter((c) => c.length > 0);
   const width = (id: NodeId) => (lanesAt(id).length > 1 ? (TALL[id] ?? TRACK_CARD.w) : TRACK_CARD.w);
   const wide = (c: NodeId[]) => Math.max(...c.map(width));
   const sum = cols.reduce((n, c) => n + wide(c), 0);
@@ -99,6 +101,17 @@ export function tracks(plan: Layout): Tracks {
   const hit = (a: Stop, b: Stop) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   for (const s of stops) if (!s.lanes.length && (stops.some((o) => hit(s, o)) || rows.some((l) => y[l] > s.y && y[l] < s.y + s.h))) s.y = Math.max(...stops.map((o) => o.y + o.h)) + 16;
   const at = (id: NodeId) => stops.find((s) => s.id === id)!;
+  // A custom app sits above the app it sends requests to, and the rest moves down where there is no room for it.
+  if (on.has("ask") && on.has("seerr")) {
+    const s = at("seerr");
+    stops.push({ id: "ask", x: s.x, y: s.y - ASK_GAP - MINI.h, w: s.w, h: MINI.h, lanes: [], tall: false });
+    const down = Math.max(0, TOP - at("ask").y);
+    for (const q of stops) {
+      q.y += down;
+      if (q.head !== undefined) q.head += down;
+    }
+    for (const l of rows) y[l] += down;
+  }
   const of = Object.fromEntries(rows.map((l) => [l, way[l].map(at)])) as Record<Lane, Stop[]>;
   // A track starts at the right edge of a tall first stop (or under a card of its own), and ends the same way.
   const from = Object.fromEntries(rows.map((l) => [l, of[l].length ? (of[l][0]!.tall ? of[l][0]!.x + of[l][0]!.w : of[l][0]!.x + of[l][0]!.w / 2) : 0])) as Record<Lane, number>;
@@ -132,6 +145,7 @@ export function tracks(plan: Layout): Tracks {
     rows,
     y,
     stops,
+    link: w8.has("ask-seerr") ? linkOf(at("ask"), at("seerr")) : undefined,
     of,
     from,
     to,

@@ -55,6 +55,9 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 - Health (M7, `health.go`): a device+source with a fresh read (`Result.HealthRead`) gets exactly the
   items read now; others keep theirs. → degraded `health_degraded`; ok/unknown → warning
   `health_warning`; better again `health_ok`; → unknown nothing. `Since` changes with the status.
+- When it will be full (`fill.go`, decision 0133): each pool, storage and filesystem read now gets `Health.Full` from the stored days
+  (`Options.Fill`), the source's own (`Result.StorageDays`) and this reading. Within `Options.FullWithin` ok becomes warning, and
+  goes back only beyond 1.5 times that. `State.StorageDays` hands the source's days to the store.
 - VPN tunnels (`vpn.go`, decision 0040): a `vpn` health item the router reports up is `degraded` when bytes went in but
   nothing came out since the last time something arrived (4 min at least, 50 kB), and stays so until bytes arrive.
 - Wi-Fi (M23, `wifi.go`, decision 0038): access points' radios and clients carried per source like power; a client

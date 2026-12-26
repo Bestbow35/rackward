@@ -704,6 +704,8 @@ func buildProxmox(s *collector.Snapshot, st state, health bool) {
 		model.Health{DeviceKey: "pve", Kind: model.HealthBackup, Name: "backup-nightly", Status: model.HealthOK,
 			LastSuccess: &backup, Detail: map[string]any{"schedule": "02:00", "storage": "nas-backups", "guests": backedUp()}},
 	)
+	storageHistory(s, "pve", model.HealthStorage, "nas-backups", 64, 1.5, at) // full in about 3 weeks: a standing warning
+	storageHistory(s, "pve", model.HealthStorage, "local", 31, 0, at)
 	for _, g := range guests {
 		if g.kind == model.GuestLXC {
 			guestDisk(s, g)
@@ -833,6 +835,7 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 		return h
 	}
 	s.Health = append(s.Health, tank)
+	storageHistory(s, "nas", model.HealthPool, "tank", 58.6, 0.17, at) // full in about 8 months
 	for i := range 12 {
 		name := "sd" + string(rune('a'+i))
 		d := in("tank", disk("nas", name, "Seagate Exos X16 16TB", "hdd", 16000, 0, float64(34+i%5)))

@@ -17,6 +17,7 @@ A Proxmox Backup Server, read with an API token that has the **Audit** role (`PB
 Parts that don't answer are listed in `_missing.txt` and as `BackupInfo.Missing`. One `BackupInfo` (kind `pbs`, no
 device: the PBS is found on the network by other sources): a copy per group (target `vm/<id>`, `ct/<id>`,
 `host/<id>`, name = the group's comment, count, size and verify state of the newest snapshot; a backup task that
-failed after the last good copy makes it failed), stores (usage, groups, copies, unverified / failed verification,
+failed after the last good copy makes it failed), stores (usage, when the server reckons they are full (`estimated-full-date`, in the past
+when they aren't filling up), groups, copies, unverified / failed verification,
 last GC), and every verify / prune / sync / GC job. PBS knows nothing about what *should* be backed up: that comes
 from the Proxmox source.

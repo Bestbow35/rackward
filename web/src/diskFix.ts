@@ -9,9 +9,11 @@ const EARLY = 70;
 const GiB = 1024 ** 3;
 const gib = (n: number) => `${n >= 10 * GiB ? Math.round(n / GiB) : (n / GiB).toFixed(1)} GiB`;
 
-/** How much to add, in whole GiB, so that it is about 70% full afterwards. */
+/** How much to add, in whole GiB, so that it is about 70% full afterwards; a quarter more for one that isn't that full
+ * yet but soon will be (decision 0133). */
 export function growBy(used: number, total: number): number {
-  return Math.max(2, Math.ceil((used / 0.7 - total) / GiB));
+  const add = Math.ceil((used / 0.7 - total) / GiB);
+  return Math.max(2, add > 0 ? add : Math.ceil(total / 4 / GiB));
 }
 
 /** "/dev/sda1" → disk and partition number; undefined for LVM and whole disks. */

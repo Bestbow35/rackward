@@ -3,7 +3,7 @@
 // the cards show, MediaFlow.tsx draws them.
 
 export type Lane = "movies" | "tv" | "music" | "books";
-export type NodeId = "seerr" | "radarr" | "sonarr" | "lidarr" | "chaptarr" | "prowlarr" | "qbit" | "dl" | Lane | "ff" | "subs" | "plex" | "navi" | "abs";
+export type NodeId = "ask" | "seerr" | "radarr" | "sonarr" | "lidarr" | "chaptarr" | "prowlarr" | "qbit" | "dl" | Lane | "ff" | "subs" | "plex" | "navi" | "abs";
 /** A line's colour: its lane's, FileFlows' green, Bazarr's violet, the media server's yellow or grey. */
 export type Ink = Lane | "ff" | "subs" | "plex" | "grey";
 
@@ -42,6 +42,7 @@ const WIDTH = 1396; // what the cards spread over
 const GAP_MIN = 28; // many cards: no closer than this, the canvas gets wider instead
 const GAP_MAX = 170; // few cards: no further apart than this
 const SAVES = 24; // more room between the download client and its folder, for the line's label
+const ASKS = 32; // between a custom app and what it sends requests to: beside the width the others spread over
 const PAD = 20; // a lane's box around its first and last card
 const BETWEEN = 46; // between a lane and what is next to it
 const TITLE = 120; // room for a lane's title before its first card, when there is none after it
@@ -52,7 +53,7 @@ const APP: Record<Lane, string> = { movies: "Radarr", tv: "Sonarr", music: "Lida
 /** The lanes with a player of their own at their end (decisions 0098, 0100). Seerr, FileFlows and Bazarr have nothing to do with them. */
 export const OWN: Partial<Record<Lane, { node: NodeId; scans: string }>> = { music: { node: "navi", scans: "Navidrome scans" }, books: { node: "abs", scans: "Audiobookshelf scans" } };
 /** Left to right. Cards in one column are above each other: the lanes' at the top and bottom, the others between. */
-export const COLUMNS: NodeId[][] = [["seerr"], ["radarr", "sonarr", "lidarr", "chaptarr"], ["prowlarr"], ["qbit"], ["dl"], ["movies", "tv", "music", "books", "ff"], ["subs"], ["plex", "navi", "abs"]];
+export const COLUMNS: NodeId[][] = [["ask"], ["seerr"], ["radarr", "sonarr", "lidarr", "chaptarr"], ["prowlarr"], ["qbit"], ["dl"], ["movies", "tv", "music", "books", "ff"], ["subs"], ["plex", "navi", "abs"]];
 export const ALL: ReadonlySet<NodeId> = new Set(COLUMNS.flat());
 
 export interface Lacks {
@@ -70,6 +71,8 @@ export interface Lacks {
 export interface Wording {
   /** The indexer card is Prowlarr. FlareSolverr alone has the card, but nothing searches through it. */
   searches?: boolean;
+  /** A custom app sends its requests to the app on the next card (decision 0134). */
+  asks?: boolean;
   /** What Radarr and Sonarr do with a finished download: a torrent's files stay in Downloads, Usenet's don't. */
   puts?: string;
   /** The same for one lane, when it is known which download client its app uses. */
@@ -82,7 +85,7 @@ export interface Wording {
   lacks?: Partial<Record<Lane, Lacks>>;
 }
 
-export function layout(on: ReadonlySet<NodeId>, { searches = true, puts = "copies", putsIn = {}, playsMusic = true, scan = "Plex scans", lacks: known = {} }: Wording = {}): Layout {
+export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, puts = "copies", putsIn = {}, playsMusic = true, scan = "Plex scans", lacks: known = {} }: Wording = {}): Layout {
   const has = (id: NodeId) => on.has(id);
   const lanes = LANES.filter((l) => has(ARR[l]) || has(l));
   // Two lanes can reach the row between them; a third can't without crossing their lines. It is then below them, and its
@@ -97,13 +100,17 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, puts = "copie
   const inLane = (c: NodeId[] | undefined) => !!c && c.some((id) => has(id) && laneOf(id));
 
   // Across: the columns that have a card, spread over the width.
-  const cols = COLUMNS.filter((c) => c.some(has));
+  const cols = COLUMNS.filter((c) => c.some(has) && c[0] !== "ask");
   const saves = has("qbit") && has("dl") ? SAVES : 0;
   const padL = inLane(cols[0]) ? PAD : 0;
   const padR = inLane(cols.at(-1)) ? PAD : 0;
   const gap = cols.length > 1 ? Math.min(GAP_MAX, Math.max(GAP_MIN, Math.floor((WIDTH - padL - padR - saves - cols.length * NODE.w) / (cols.length - 1)))) : 0;
   const xs = new Map<NodeId, number>();
   let x = padL;
+  if (has("ask")) {
+    xs.set("ask", 0);
+    x = NODE.w + (cols.length ? ASKS + padL : gap);
+  }
   for (const c of cols) {
     if (c[0] === "dl") x += saves;
     for (const id of c) xs.set(id, x);
@@ -112,7 +119,7 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, puts = "copie
   const w = Math.max(NODE.w, x - gap + padR);
 
   // Down: the fourth lane, the upper lane, the row between, the lower lane, and the third.
-  const row = has("seerr") || has("prowlarr") || has("qbit") || has("dl") || has("ff") || has("subs") || has("plex");
+  const row = has("ask") || has("seerr") || has("prowlarr") || has("qbit") || has("dl") || has("ff") || has("subs") || has("plex");
   const upTop = above ? LANE_H + BETWEEN : 0;
   const top = upTop + (upper ? LANE_H + BETWEEN : 0); // of the row between
   const lowTop = row ? top + NODE.h + BETWEEN : top;
@@ -235,6 +242,8 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, puts = "copie
     }
     titles[l] ??= { x: (laneX(l) + w) / 2, y };
   }
+  // No words on it: its card says that it sends requests.
+  if (has("ask") && has("seerr") && asks) edges.push({ id: "ask-seerr", from: "ask", to: "seerr", ink: "grey", pts: [[right("ask"), top + 44], [left("seerr") - 2, top + 44]], label: "", at: { x: right("ask"), y: top + 22, w: ASKS } });
   if (has("qbit") && has("dl"))
     edges.push({ id: "qbit-dl", from: "qbit", to: "dl", ink: "grey", pts: [[right("qbit"), top + 44], [left("dl") - 2, top + 44]], label: "saves", at: { x: right("qbit") - 2, y: top + 22, w: left("dl") - right("qbit"), align: "center" } });
 

@@ -26,10 +26,15 @@ type HealthDTO struct {
 	LastScrub   *time.Time         `json:"last_scrub,omitempty"`
 	LastSuccess *time.Time         `json:"last_success,omitempty"`
 	NotAfter    *time.Time         `json:"not_after,omitempty"` // cert (M11)
-	Detail      map[string]any     `json:"detail,omitempty"`
-	Source      string             `json:"source"`
-	Since       time.Time          `json:"since"`
-	ReadAt      time.Time          `json:"read_at"`
+	// When it will be full at the rate it has been growing (decision 0133): the date, "full in about 3 weeks", and what
+	// that rests on. Absent when it isn't growing or not known yet.
+	FullAt  *time.Time     `json:"full_at,omitempty"`
+	FullIn  string         `json:"full_in,omitempty"`
+	FullWhy string         `json:"full_why,omitempty"`
+	Detail  map[string]any `json:"detail,omitempty"`
+	Source  string         `json:"source"`
+	Since   time.Time      `json:"since"`
+	ReadAt  time.Time      `json:"read_at"`
 }
 
 // HealthBadge sums a device's health items for the map: the worst status
@@ -54,7 +59,15 @@ func healthDTO(ix *index, h *diff.HealthItem) HealthDTO {
 		out.LastSuccess = h.LastSuccess
 	}
 	out.NotAfter = h.NotAfter
+	if now := time.Now(); h.Full != nil && forecastHolds(h, now) {
+		out.FullAt, out.FullIn, out.FullWhy = &h.Full.FullAt, health.FullIn(h.Full.FullAt.Sub(now)), health.FullWhy(h.Full)
+	}
 	return out
+}
+
+// forecastHolds: a date that has passed says nothing any more once its source stopped being read.
+func forecastHolds(h *diff.HealthItem, now time.Time) bool {
+	return h.Full.FullAt.After(now) || now.Sub(h.ReadAt) < 24*time.Hour
 }
 
 // healthBadges sums each device's items.

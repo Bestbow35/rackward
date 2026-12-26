@@ -616,6 +616,11 @@ func (s *Store) PruneChecks(ctx context.Context, resultsBefore, rollupsBefore ti
 	} else {
 		rollups += n
 	}
+	if n, err := s.pruneStorageDays(ctx, rollupsBefore); err != nil {
+		return results, rollups, err
+	} else {
+		rollups += n
+	}
 	return results, rollups, nil
 }
 

@@ -14,7 +14,7 @@ import {
   type UptimeBar,
   type UptimeWindow,
 } from "./api";
-import { diskSpace, fullest } from "./fix";
+import { diskSpace, fullest, runsFull } from "./fix";
 import { UsedBar } from "./HealthPage";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
@@ -136,7 +136,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
       (!onlyDown || s.check.status === "down") &&
       (q === "" || [s.device_name, s.name, s.check.target].some((x) => x?.toLowerCase().includes(q))),
   );
-  const filling = diskSpace(health).filter((h) => h.reasons.some((r) => r.endsWith("% full"))).length;
+  const filling = diskSpace(health).filter((h) => runsFull(h.reasons)).length;
   const toggle = (id: number) => (open === id ? closeTo({ page: "services" }) : navigate({ page: "services", id }));
 
   return (

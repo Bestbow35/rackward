@@ -4,7 +4,7 @@ import type { MediaAppDTO, MediaEdgeDTO } from "./api";
 import { ActionsCard } from "./ActionsCard";
 import { Icon } from "./Icons";
 import { iconVars, type AppIcon } from "./mediaIcons";
-import { ago, appName, bytes, KINDS, nameIn, plural, scanText } from "./mediaNames";
+import { ago, appName, bytes, initials, KINDS, nameIn, plural, scanText, sentence } from "./mediaNames";
 import { MediaFolders } from "./MediaFolders";
 import { FOLDER_ISSUE } from "./mediaFolders";
 import { href } from "./route";
@@ -25,6 +25,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
 }) {
   const k = KINDS[a.kind];
   const name = appName(a.name, a.kind);
+  const own = a.kind === "custom"; // it says nothing itself (decision 0134)
   const problems = a.issues.filter((x) => x.level !== "info");
   const notes = a.issues.filter((x) => x.level === "info");
   const scan = a.status === "up" ? scanText(a.scan, Date.now()) : "";
@@ -33,26 +34,28 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
     <section className={`card ma ma-${a.health}`} aria-label={`${name} details`} style={{ ["--brand" as string]: k?.color ?? "var(--accent)" }}>
       <header>
         <span className={`mf-mark ${icon ? "has-icon" : ""}`} aria-hidden="true">
-          {icon ? <span className="tile-icon tile-icon-themed" style={iconVars(icon)} /> : (k?.mark ?? a.kind.slice(0, 2))}
+          {icon ? <span className="tile-icon tile-icon-themed" style={iconVars(icon)} /> : (own ? initials(name) : (k?.mark ?? a.kind.slice(0, 2)))}
         </span>
         <span className="ma-name">
           <h3>{name}</h3>
           <span className="small muted">
-            <i className={`ma-light ${a.health}`} aria-hidden="true" />
+            <i className={`ma-light ${a.unchecked ? "" : a.health}`} aria-hidden="true" />
             {a.status === "down" ? (
               <span className="bad">down{a.since && ` for ${ago(a.since, Date.now())}`}</span>
             ) : (
               <>
-                {a.health === "degraded" ? "running, with problems" : "running"}
+                {a.unchecked ? "not checked" : own ? "up" : a.health === "degraded" ? "running, with problems" : "running"}
                 {a.version && ` · version ${a.version}`}
               </>
             )}
           </span>
         </span>
         <span className="ma-links">
-          <a className="button small" href={link} target="_blank" rel="noopener noreferrer">
-            Open {name} <Icon name="external" size={12} />
-          </a>
+          {link && (
+            <a className="button small" href={link} target="_blank" rel="noopener noreferrer">
+              Open {name} <Icon name="external" size={12} />
+            </a>
+          )}
           {a.device_id && (
             <a className="button small" href={href({ page: "device", id: a.device_id })}>
               The machine it runs on
@@ -67,12 +70,12 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
       </header>
       {a.status === "down" && (
         <p className="ma-down">
-          {a.error || "It doesn't answer."}
+          {sentence(a.error || "it doesn't answer.")}
           {a.requests > 0 && ` ${plural(a.requests, "request")} can't move until it's back.`}
         </p>
       )}
       <div className="ma-cols">
-        <div className="ma-col">
+        {!own && <div className="ma-col">
           {a.stats.length > 0 && (
             <div className="mp-figs">
               {a.stats.map((s) => (
@@ -91,12 +94,12 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
             </button>
           )}
           {a.kind === "qbittorrent" && <ActionsCard subject={`app:${a.name}`} bare />}
-        </div>
+        </div>}
         {(a.issues.length > 0 || a.health === "ok") && (
           <div className="ma-col">
             {problems.length > 0 && (
               <>
-                <span className="mf-lbl">What it reports</span>
+                <span className="mf-lbl">{own ? "Needs a look" : "What it reports"}</span>
                 <ul className="plain ma-issues">
                   {problems.map((x, i) => (
                     <li key={i} className={x.level}>
@@ -111,7 +114,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
                 {x.message}
               </p>
             ))}
-            {a.issues.length === 0 && a.status === "up" && <p className="small muted">It reports no problems.</p>}
+            {a.issues.length === 0 && a.status === "up" && <p className="small muted">{own ? "Its address answers." : "It reports no problems."}</p>}
           </div>
         )}
         {out.length > 0 && (

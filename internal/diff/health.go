@@ -76,7 +76,8 @@ func (d *differ) health(next *State) {
 		if n.Kind == model.HealthVPN {
 			d.vpnTraffic(p, &n)
 		}
-		if p != nil && p.Status == h.Status {
+		d.fill(p, &n)
+		if p != nil && p.Status == n.Status { // as judged here, not as the source said it
 			n.Since = p.Since
 		}
 		d.healthEvent(p, &n)

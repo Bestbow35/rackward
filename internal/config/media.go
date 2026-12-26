@@ -42,6 +42,10 @@ type MediaApp struct {
 	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, SABnzbd, Bazarr, Lidarr, Chaptarr, Audiobookshelf, Emby, Jellyfin, Tofa), Plex token, or Navidrome's "user:password" or API key
 	Insecure bool   `yaml:"insecure"`
 	Enabled  *bool  `yaml:"enabled"` // default true
+	// A custom app only (decision 0134). RunsOn: the container, VM or machine it runs on, by name or ID. SendsTo: the app
+	// it sends requests to; empty = the only one that takes any.
+	RunsOn  string `yaml:"runs_on"`
+	SendsTo string `yaml:"sends_to"`
 }
 
 // On reports whether the app is enabled.
@@ -66,11 +70,12 @@ const (
 	MediaEmby           = "emby"
 	MediaJellyfin       = "jellyfin"
 	MediaTofa           = "tofa"
+	MediaCustom         = "custom" // an app Rackward has no reader for (decision 0134)
 )
 
 // MediaKinds lists every media app kind.
 var MediaKinds = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaQBittorrent, MediaSABnzbd, MediaBazarr,
-	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa, MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf}
+	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa, MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf, MediaCustom}
 
 // mediaNeedsKey: kinds whose API needs a key.
 var mediaNeedsKey = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaSABnzbd, MediaBazarr, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa,
@@ -147,12 +152,28 @@ func CheckMediaApp(a MediaApp) (problems, warnings []FieldProblem) {
 	if !slices.Contains(MediaKinds, a.Kind) {
 		bad("kind", "must be one of %s, got %q", strings.Join(MediaKinds, " | "), a.Kind)
 	}
+	custom := a.Kind == MediaCustom
+	if !custom && a.RunsOn != "" {
+		bad("runs_on", "only for a custom app")
+	}
+	if !custom && a.SendsTo != "" {
+		bad("sends_to", "only for a custom app")
+	}
+	if custom && a.SendsTo != "" && strings.EqualFold(a.SendsTo, a.Name) {
+		bad("sends_to", "must be another app")
+	}
+	if custom && a.APIKey != "" {
+		bad("api_key", "a custom app has no key")
+	}
 	u, err := url.Parse(a.URL)
 	switch {
+	case a.URL == "" && custom: // most bots have no web page
 	case a.URL == "":
 		bad("url", "required")
 	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
 		bad("url", "must be an http(s) URL, got %q", a.URL)
+	case u.User != nil && custom:
+		bad("url", "must not contain a username or password")
 	case u.User != nil:
 		bad("url", "must not contain credentials (use api_key)")
 	}
