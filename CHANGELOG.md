@@ -6,6 +6,24 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.21.0 — 2026-12-26
+
+- **When will it be full?** Health → *Disk space* says "Full in about 3 weeks" under the bar of every pool, storage and guest disk that is growing. What will be
+  full within 30 days comes first, shows under *Needs attention* on Home and on the map, and sends one alert if you have *Also early* on. Point at it to
+  see what it rests on. It needs about a week of readings; Proxmox storages have a date right away, because Proxmox remembers a month. Change the 30 days with
+  `health.full_within`.
+- **Proxmox Backup Server**: the Backups page shows when a datastore will be full, as the server works it out itself.
+- New in `/metrics`: `rackward_storage_full_timestamp_seconds`.
+- **Custom apps on the Media page.** Add a Discord bot, or any other app that sends requests to Seerr or Tofa, and it shows on the diagram in front of it. It needs no
+  login: Media → *Set up apps* → *Add a custom app*, give it a name and choose the container or VM it runs on. It shows as down, and can alert you, when that stops.
+- The Media diagram picks a drawing that fits when the window is too narrow for the one you chose.
+- **Glances 5** works: set *API version* to 5 on the card. If the version is wrong, the card now says so.
+- **Omada 6.4 and BookOrbit 3.13** work again on Home, with nothing to set.
+- **NPMplus** works as a source and on Home. It has the same setup as Nginx Proxy Manager, with `https://` in the address. Tell us if something looks wrong on yours.
+- **Kea 3**: the guide shows how to connect without the Control Agent, which Kea 3.2 no longer has.
+- The UniFi guide has the address for UniFi OS Server.
+- A VPN tunnel that is up but passes nothing keeps its *Since* time.
+
 ## v1.20.0 — 2026-12-26
 
 - **Showcase shows the real tabs.** Pick any tab, from Home and the map to Media, Services and Backups, and get a picture of it exactly as it looks, with names and
