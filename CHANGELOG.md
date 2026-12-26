@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **VMs and containers with more than one network card** no longer show as deleted and new again every few scans when UniFi, or another source that lists clients,
+  sees each card. Their extra cards no longer show as separate clients or as an IP conflict.
+
 ## v1.22.0 — 2026-12-26
 
 - **Kubernetes and K3s** are a new source: the nodes, every app with its state and image updates, open ports, and Ingress names on Domains with the app behind each. An app stays the same

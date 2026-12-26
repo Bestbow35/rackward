@@ -425,3 +425,42 @@ func TestForeignSwitchIsNotUniFis(t *testing.T) {
 		t.Errorf("%+v, want it kept as gone", d)
 	}
 }
+
+// twoCards is web-01 with a second network card, as Proxmox lists it.
+func twoCards() *collector.Snapshot {
+	s := pve(web)
+	s.Interfaces = append(s.Interfaces, model.Interface{DeviceKey: "lxc:101", Name: "net1", Kind: model.IfVirtual,
+		MAC: macDB, Source: "proxmox"})
+	s.Addresses = append(s.Addresses, model.Address{DeviceKey: "lxc:101", Interface: "net1", IP: db.ip, Source: "proxmox"})
+	return s
+}
+
+// A source that lists each network card as a client, added after Proxmox: the
+// guest stays one device, without events.
+func TestGuestWithTwoCardsIsOneDevice(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(twoCards()))
+	id := w.device("web-01").ID
+	seen := arp(web, fakeGuest{mac: macDB, ip: db.ip})
+	for i := range 6 {
+		if evs := w.cycle(snaps(twoCards(), seen)); len(evs) != 0 || len(w.state.Devices) != 2 || w.device("web-01").ID != id {
+			t.Fatalf("cycle %d: %d devices, ID %s (was %s):\n%s", i, len(w.state.Devices), w.device("web-01").ID, id, kinds(evs))
+		}
+	}
+}
+
+// A client that can't be merged with the guest (it has a MAC of its own too)
+// must not take the guest's stored device either.
+func TestClientDoesNotTakeAGuestsDevice(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(twoCards()))
+	id := w.device("web-01").ID
+	seen := arp(web, fakeGuest{mac: macDB})
+	seen.Devices[1].MACs = []string{macDB, macNew}
+	want(t, w.cycle(snaps(twoCards(), seen)), model.EventDeviceNew) // the client
+	for i := range 6 {
+		if evs := w.cycle(snaps(twoCards(), seen)); len(evs) != 0 || len(w.state.Devices) != 3 || w.device("web-01").ID != id {
+			t.Fatalf("cycle %d: %d devices, ID %s (was %s):\n%s", i, len(w.state.Devices), w.device("web-01").ID, id, kinds(evs))
+		}
+	}
+}
