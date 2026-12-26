@@ -5,7 +5,7 @@
 import type { IconName } from "./Icons";
 
 export type NavPage =
-  | "home" | "map" | "racks" | "floors" | "domains" | "ipam" | "exposure" | "models"
+  | "home" | "map" | "racks" | "cluster" | "floors" | "domains" | "ipam" | "exposure" | "models"
   | "services" | "health" | "backups" | "power" | "updates" | "configs" | "alerts" | "logs" | "media"
   | "notes" | "recovery" | "assets" | "labels" | "showcase"
   | "start" | "sources" | "account";
@@ -30,6 +30,7 @@ export const pages: PageInfo[] = [
   page("home", "Home", "home", "Overview", "Every web app in the lab, one click away."),
   page("map", "Map", "map", "Network", "The live topology: devices, cables, what's up."),
   page("racks", "Racks", "rack", "Network", "Your racks, what's mounted where, and the patching."),
+  page("cluster", "Cluster Graph", "services", "Network", "Logical Kubernetes & Knative service dependencies."),
   page("floors", "Floor plans", "floor", "Network", "Wall jacks, access points and Wi-Fi coverage."),
   page("domains", "Domains", "globe", "Network", "Every name, where it goes, and its certificate."),
   page("ipam", "IP addresses", "ip", "Network", "Subnets, free addresses and VLANs."),

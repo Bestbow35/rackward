@@ -24,6 +24,7 @@ import { RecoveryPage } from "./RecoveryPage";
 import { ExposurePage } from "./ExposurePage";
 import { LogsPage } from "./LogsPage";
 import { RacksPage } from "./RacksPage";
+import { ClusterGraphPage } from "./ClusterGraphPage";
 import { FloorsPage } from "./FloorsPage";
 import { HomePage } from "./HomePage";
 import { DomainsPage } from "./DomainsPage";
@@ -336,6 +337,7 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   else if (route.page === "device") page = <DevicePage id={route.id} port={route.port} onLoggedOut={check} />;
   else if (route.page === "models") page = <ModelsPage onLoggedOut={check} />;
   else if (route.page === "racks") page = <RacksPage target={route} onLoggedOut={check} />;
+  else if (route.page === "cluster") page = <ClusterGraphPage onLoggedOut={check} />;
   else if (route.page === "floors") page = <FloorsPage floorId={route.id} itemId={route.item} onLoggedOut={check} />;
   else if (route.page === "services") page = <ServicesPage open={route.id} onLoggedOut={check} />;
   else if (route.page === "alerts") page = <AlertsPage open={route.id} tab={route.tab} topic={route.topic} onLoggedOut={check} />;

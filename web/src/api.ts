@@ -3556,6 +3556,7 @@ export const api = {
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
+  clusterGraph: (refresh = false) => call<ClusterGraphDTO>("GET", `/api/cluster-graph${refresh ? "?refresh=1" : ""}`),
   addCable: (a: CableEnd, b: CableEnd, speedMbps?: number) =>
     call<{ id: string }>("POST", "/api/links", { a, b, ...(speedMbps ? { speed_mbps: speedMbps } : {}) }),
   setWiFi: (id: string, ap: string) => call<void>("PUT", `/api/devices/${encodeURIComponent(id)}/wifi`, { ap_id: ap }),
@@ -3610,4 +3611,34 @@ export const guestWord: Record<string, string> = { vm: "VM", lxc: "LXC", contain
 export function guestIdShown(g: { guest_id?: string; name?: string }): string {
   const id = g.guest_id ?? "";
   return id && id !== g.name && id.length <= 8 ? id : "";
+}
+
+export interface ClusterNode {
+  id: string;
+  name: string;
+  namespace: string;
+  kind: string;
+  layer: number;
+  status: string;
+  replicas?: string;
+  hosts?: string[];
+  subtitle?: string;
+  system?: boolean;
+}
+export interface ClusterEdge {
+  id: string;
+  from: string;
+  to: string;
+  protocol: string;
+  source: string;
+  req_1h?: number;
+  err_1h?: number;
+  label?: string;
+}
+export interface ClusterGraphDTO {
+  nodes: ClusterNode[];
+  edges: ClusterEdge[];
+  namespaces: string[];
+  updated_at: string;
+  error?: string;
 }
