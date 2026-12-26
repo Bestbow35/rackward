@@ -106,3 +106,57 @@ func TestMediaSetupAPI(t *testing.T) {
 		t.Fatalf("delete again: %d", resp.StatusCode)
 	}
 }
+
+// TestCustomAppIcon: a custom app wears a bundled icon or an uploaded one, and an edit that doesn't speak of it keeps it
+// (decision 0138).
+func TestCustomAppIcon(t *testing.T) {
+	st, _ := labStore(t)
+	box, err := secret.Load(filepath.Join(t.TempDir(), "secret.key"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := &media.Catalog{Store: st, Box: box, Timeout: 5 * time.Second}
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}, Media: cat})
+	const app = "/api/media/apps/Discord%20bot"
+	send := func(method, path, body string, want int) string {
+		t.Helper()
+		resp, got := do(t, nil, method, srv.URL+path, body)
+		if resp.StatusCode != want {
+			t.Fatalf("%s %s: %d, want %d: %s", method, path, resp.StatusCode, want, got)
+		}
+		return got
+	}
+	now := time.Now().UTC()
+	if _, err := st.SaveMedia(context.Background(), &store.MediaState{At: now, Apps: []store.MediaApp{
+		{Name: "Discord bot", Kind: "custom", Status: "up", Health: "ok", CheckedAt: now}}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	send("POST", "/api/media/apps", `{"name":"Discord bot","kind":"custom","url":"","icon":"no-such-icon"}`, 400)
+	send("POST", "/api/media/apps", `{"name":"Discord bot","kind":"custom","url":"","icon":"upload"}`, 400) // no image yet
+	send("POST", "/api/media/apps", `{"name":"Discord bot","kind":"custom","url":"","icon":"discord"}`, 201)
+	if got := send("GET", "/api/media", "", 200); !strings.Contains(got, `"icon":"/api/home/icons/bundled/discord?v=`) {
+		t.Fatalf("bundled icon: %s", got)
+	}
+	send("GET", app+"/icon", "", 404)
+	send("PUT", app+"/icon", "not an image", 400)
+	send("PUT", app+"/icon", `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`, 400)
+	send("PUT", "/api/media/apps/nobody/icon", `<svg xmlns="http://www.w3.org/2000/svg"/>`, 404)
+	send("PUT", app+"/icon", `<svg xmlns="http://www.w3.org/2000/svg"/>`, 204)
+	for _, edit := range []string{`{"url":"","enabled":true}`, `{"url":"","icon":"upload"}`} {
+		send("PUT", app, edit, 200)
+		if got := send("GET", "/api/media", "", 200); !strings.Contains(got, `"icon":"/api/media/apps/Discord%20bot/icon?v=`) {
+			t.Fatalf("uploaded icon after %s: %s", edit, got)
+		}
+	}
+	if got := send("GET", app+"/icon", "", 200); !strings.HasPrefix(got, "<svg") {
+		t.Fatalf("the image: %s", got)
+	}
+	send("PUT", app, `{"url":"","icon":""}`, 200) // back to the letters: the image goes too
+	send("GET", app+"/icon", "", 404)
+	if got := send("GET", "/api/media", "", 200); strings.Contains(got, `"icon":`) {
+		t.Fatalf("no icon: %s", got)
+	}
+	send("PUT", app+"/icon", `<svg xmlns="http://www.w3.org/2000/svg"/>`, 204)
+	send("DELETE", app, "", 200)
+	send("GET", app+"/icon", "", 404)
+}

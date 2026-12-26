@@ -681,6 +681,29 @@ func (s *server) uploadedIcon(w http.ResponseWriter, r *http.Request) {
 	writeIcon(w, ic.Data, ic.Type, "private, max-age=86400")
 }
 
+// readIcon reads an uploaded icon from the request's body and checks it; ok = false means the answer is written.
+func readIcon(w http.ResponseWriter, r *http.Request) (data []byte, typ, hash string, ok bool) {
+	data, err := readBody(w, r, maxIconUpload)
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "an icon is 512 KiB at most")
+		return nil, "", "", false
+	}
+	typ = home.ImageType(data)
+	switch typ {
+	case "image/png", "image/jpeg", "image/webp", "image/gif", "image/x-icon":
+	case "image/svg+xml":
+		if err := icons.CheckSVG(data); err != nil {
+			writeError(w, http.StatusBadRequest, "this SVG can't be used: "+err.Error())
+			return nil, "", "", false
+		}
+	default:
+		writeError(w, http.StatusBadRequest, "not an image: PNG, JPEG, WebP, GIF, ICO or SVG")
+		return nil, "", "", false
+	}
+	sum := sha256.Sum256(data)
+	return data, typ, hex.EncodeToString(sum[:8]), true
+}
+
 // PUT /api/home/icons/upload/{key}/{variant}: the image itself as the body
 // (PNG, JPEG, WebP, GIF, ICO, or an SVG CheckSVG accepts).
 func (s *server) putUploadedIcon(w http.ResponseWriter, r *http.Request) {
@@ -692,24 +715,10 @@ func (s *server) putUploadedIcon(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	data, err := readBody(w, r, maxIconUpload)
-	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "an icon is 512 KiB at most")
+	data, typ, hash, ok := readIcon(w, r)
+	if !ok {
 		return
 	}
-	typ := home.ImageType(data)
-	switch typ {
-	case "image/png", "image/jpeg", "image/webp", "image/gif", "image/x-icon":
-	case "image/svg+xml":
-		if err := icons.CheckSVG(data); err != nil {
-			writeError(w, http.StatusBadRequest, "this SVG can't be used: "+err.Error())
-			return
-		}
-	default:
-		writeError(w, http.StatusBadRequest, "not an image: PNG, JPEG, WebP, GIF, ICO or SVG")
-		return
-	}
-	sum := sha256.Sum256(data)
 	ctx, cancel := manualCtx(r)
 	defer cancel()
 	if v == "other" {
@@ -718,7 +727,7 @@ func (s *server) putUploadedIcon(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := hd.SetHomeIcon(ctx, store.HomeIcon{TileKey: key, Variant: v, Data: data, Type: typ, Hash: hex.EncodeToString(sum[:8])}); err != nil {
+	if err := hd.SetHomeIcon(ctx, store.HomeIcon{TileKey: key, Variant: v, Data: data, Type: typ, Hash: hash}); err != nil {
 		s.manualError(w, "save the icon", err)
 		return
 	}

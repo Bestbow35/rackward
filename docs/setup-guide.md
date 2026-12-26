@@ -22,6 +22,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 5c. [pfSense](#5c-pfsense)
    - 5d. [DNS and DHCP servers](#5d-dns-and-dhcp-servers-pi-hole-adguard-home-technitium-kea)
    - 5e. [FRITZ!Box](#5e-fritzbox)
+   - 5f. [Linksys Velop](#5f-linksys-velop)
 6. [TrueNAS](#6-truenas)
    - 6a. [Unraid](#6a-unraid)
    - 6b. [Synology](#6b-synology)
@@ -100,6 +101,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
+| Linksys Velop (§5f) | — | ⚠️ written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP); no Velop in the lab |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
 | Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
@@ -1038,6 +1040,55 @@ on Home offers this form with its address filled in.
 
 ---
 
+## 5f. Linksys Velop
+
+> ⚠️ Not yet verified on a live mesh. Linksys doesn't document this API; it was written from what the pyvelop library reads.
+
+**Rackward reads**, every cycle, from the main (parent) node: the nodes (name, model, firmware, online or not), how the nodes reach each other, every device with the
+node it is on, Wi-Fi or cable, band and signal, the LAN and its DHCP pool, reservations and leases, the internet connection's state, and the newer firmware each node has
+found. In bridge mode the main node is an access point and the router parts are left out.
+
+### This one isn't read-only on the device
+Linksys has **no login that can only read**. Rackward needs the Velop's **admin password**, which can change everything. What keeps it to reading is Rackward itself:
+- It sends eight reads (`velopReads` in `internal/collector/router/velop.go`), all named `Get…`. Anything else is refused before it leaves.
+- The password is stored encrypted. Over `http://` it crosses your network readable, as it does when you sign in to the Velop's own page.
+- After a refused password it waits an hour, because a Velop locks its admin account after some wrong ones.
+
+If you'd rather not store the password, add the nodes by hand and put devices on them with *Add → Wi-Fi* (§9a).
+
+### Verify
+```sh
+# Which model and services: no login. "result": "OK" means the mesh answers.
+curl -s http://10.0.0.1/JNAP/ -H 'Content-Type: application/json' \
+  -H 'X-JNAP-Action: http://linksys.com/jnap/core/GetDeviceInfo' -d '{}'
+
+# The devices, with the admin password (user: admin):
+curl -s http://10.0.0.1/JNAP/ -H 'Content-Type: application/json' \
+  -H 'X-JNAP-Action: http://linksys.com/jnap/devicelist/GetDevices3' \
+  -H "X-JNAP-Authorization: Basic $(printf 'admin:%s' "$RACKWARD_VELOP_PASSWORD" | base64 -w0)" -d '{}'
+```
+`_ErrorUnauthorized` is a wrong password: don't try many times.
+
+### Config
+```yaml
+collectors:
+  velop:
+    - name: velop
+      enabled: true
+      url: "http://10.0.0.1"          # the main node
+      password: ${RACKWARD_VELOP_PASSWORD}
+```
+With `https://` the certificate is self-signed: add `insecure: true`.
+
+**In the app:** Sources → **Linksys Velop** → address and admin password, **Test**, **Save**.
+
+### Notes
+- **"this is one of the other nodes"**: use the main node's address.
+- **No signal beside a device**: the nodes measure only now and then, and Rackward doesn't make them. A reading older than an hour isn't shown.
+- Devices on a cable are listed without a cable on the map: the Velop names the node, not the port. Add the cable by hand (§9a).
+
+---
+
 ## 6. TrueNAS
 
 **Rackward reads:** system info, NICs and bonds and the installed apps (every cycle); pools incl. the boot
@@ -1570,6 +1621,10 @@ onto the map:
 - **By hand.** *Add device* on the map (kind, optional port count, optional cable to a switch
   port) and *Add cable* between any two devices. A cable added by hand wins its ports. Edit or
   remove them from the side panel; discovery never changes or removes them.
+- **On Wi-Fi.** *Add → Wi-Fi* on the map puts a device on an access point, for brands no source reads: phones, smart
+  plugs, or a mesh node that reaches the next one over Wi-Fi. When you add a device, choose *Wi-Fi* instead of *Cable*.
+  It stays on that access point until you change it, and shows no signal, because nothing measures it. If a source
+  sees the device on Wi-Fi, the map shows what the source says.
 
 ## 9b. VMware ESXi (over SNMP)
 
@@ -2070,7 +2125,7 @@ Where the keys are:
   and what it *runs on* (a container, VM, NAS app or machine Rackward already sees). It is up or down with that; whether the bot itself works isn't
   checked. If it has a web page, give its address as well: Rackward then checks that something answers there (any answer but a server error), and
   that decides. With neither, it says *not checked*. Its card stands before the app it *sends requests to*. Rackward can't tell which requests came through
-  it. When it goes down, the alert is the same as for the other media apps.
+  it. When it goes down, the alert is the same as for the other media apps. Choose its *Icon* in the same form, or upload one (`icon: discord` in `config.yaml`).
 
 Use each app's **own** address (not a port forward), and its IP rather than a name, so Rackward can place it
 on its guest. Tick *Don't verify the TLS certificate* for Plex on an IP address (its certificate is issued for
@@ -2120,7 +2175,7 @@ media:
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
     - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
     - { name: tofa, kind: tofa, url: "http://10.0.1.129:33333", api_key: "${RACKWARD_TOFA_API_KEY}" }
-    - { name: Discord bot, kind: custom, runs_on: bot-01, sends_to: seerr }  # runs_on: the name of a device; url: optional
+    - { name: Discord bot, kind: custom, runs_on: bot-01, sends_to: seerr, icon: discord }  # runs_on: the name of a device; url and icon: optional
 ```
 
 **What is read** (GET only), besides each app's status and version:

@@ -33,7 +33,7 @@ const (
 	KindOpenWrt  = "openwrt"
 	KindOPNsense = "opnsense"
 	KindPfSense  = "pfsense"
-	// KindFritzBox is in fritzbox.go.
+	// KindFritzBox is in fritzbox.go, KindVelop in velop.go.
 )
 
 // Shared raw file names.
@@ -104,6 +104,19 @@ func init() {
 		}
 		return out, nil
 	}, ParseFritzBox)
+	reg(KindVelop, func(cfg *config.Config, log *slog.Logger) ([]collector.Collector, error) {
+		var out []collector.Collector
+		for _, c := range cfg.Collectors.Velop {
+			if c.Enabled {
+				x, err := NewVelop(c, log)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", c.Name, err)
+				}
+				out = append(out, x)
+			}
+		}
+		return out, nil
+	}, ParseVelop)
 }
 
 // info is one router's state, vendor-neutral.

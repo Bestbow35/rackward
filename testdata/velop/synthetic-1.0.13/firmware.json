@@ -1,0 +1,15 @@
+{
+  "firmwareUpdateStatus": [
+    {
+      "deviceUUID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a1",
+      "lastSuccessfulCheckTime": "2026-12-12T10:00:00Z"
+    },
+    {
+      "deviceUUID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a2",
+      "lastSuccessfulCheckTime": "2026-12-12T10:00:00Z",
+      "availableUpdate": {
+        "firmwareVersion": "1.0.14.217000"
+      }
+    }
+  ]
+}

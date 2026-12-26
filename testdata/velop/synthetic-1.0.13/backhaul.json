@@ -1,0 +1,20 @@
+{
+  "backhaulDevices": [
+    {
+      "deviceUUID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a2",
+      "ipAddress": "10.0.0.2",
+      "parentIPAddress": "10.0.0.1",
+      "connectionType": "Wireless",
+      "wirelessConnectionInfo": {
+        "stationRSSI": -57
+      }
+    },
+    {
+      "deviceUUID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a3",
+      "ipAddress": "10.0.0.3",
+      "parentIPAddress": "10.0.0.1",
+      "connectionType": "Wired",
+      "wirelessConnectionInfo": {}
+    }
+  ]
+}

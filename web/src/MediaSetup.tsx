@@ -3,8 +3,10 @@
 // Keys are sent to the server once and never shown again: the server stores
 // them encrypted and only says "key set".
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, HttpError, type DeviceDTO, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
+import { api, HttpError, type DeviceDTO, type HomeTile, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
 import { MediaFolders } from "./MediaFolders";
+import { takeFiles } from "./files";
+import { IconPicker } from "./HomeWidgets";
 import { Icon } from "./Icons";
 import { appName } from "./mediaNames";
 import { href } from "./route";
@@ -210,6 +212,8 @@ interface Draft {
   /** A custom app's (decision 0134): the device it runs on, and the app it sends requests to. */
   runsOn: string;
   sendsTo: string;
+  /** Its icon (decision 0138): a bundled one's name, "upload" for the image it has, or "" for its letters. */
+  icon: string;
 }
 
 // freeName is kind, or kind-2, kind-3… if taken.
@@ -237,6 +241,7 @@ function newDraft(taken: string[], s?: Pick<MediaSuggestion, "kind" | "url"> & {
     needsKey: !KEYLESS.includes(kind) && !optionalKey(kind),
     runsOn: "",
     sendsTo: "",
+    icon: "",
   };
 }
 
@@ -368,6 +373,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
                     needsKey: a.needs_key,
                     runsOn: a.runs_on ?? "",
                     sendsTo: a.sends_to ?? "",
+                    icon: a.icon ?? "",
                   })
                 }
                 onChanged={saved}
@@ -547,7 +553,9 @@ function AppForm({
   const [test, setTest] = useState<MediaTestResult | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  useEffect(() => (setD(draft), setTest(null), setErr("")), [draft]);
+  // An image picked for a custom app: sent once the app is saved, so there is something to put it on.
+  const [image, setImage] = useState<File | null>(null);
+  useEffect(() => (setD(draft), setTest(null), setErr(""), setImage(null)), [draft]);
   const k = KINDS.find((x) => x.kind === d.kind);
   const needsKey = !KEYLESS.includes(d.kind) && !optionalKey(d.kind);
   const custom = d.kind === "custom";
@@ -560,7 +568,7 @@ function AppForm({
   const input = (): MediaAppInput => {
     const out: MediaAppInput = { name: d.name.trim(), kind: d.kind, url: d.url.trim(), insecure: d.insecure };
     const key = d.kind === "navidrome" && d.user.trim() && d.key ? `${d.user.trim()}:${d.key}` : d.key.trim();
-    if (custom) return { ...out, insecure: !!out.url && d.insecure, runs_on: d.runsOn, sends_to: sendsTo };
+    if (custom) return { ...out, insecure: !!out.url && d.insecure, runs_on: d.runsOn, sends_to: sendsTo, icon: d.icon };
     if (key !== "" || (!editing && needsKey)) out.api_key = key;
     return out;
   };
@@ -582,6 +590,17 @@ function AppForm({
     try {
       if (editing) await api.editMediaApp(d.editing!, input());
       else await api.addMediaApp(input());
+      if (custom && image) {
+        try {
+          await api.uploadMediaIcon(d.editing ?? d.name.trim(), image);
+        } catch (x) {
+          // The app itself is saved: the form goes on as an edit of it, so Save doesn't add it twice.
+          setD({ ...d, name: d.editing ?? d.name.trim(), editing: d.editing ?? d.name.trim() });
+          setImage(null);
+          setErr(`The app is saved, its icon isn't: ${errText(x)}`);
+          return;
+        }
+      }
       onSaved();
     } catch (x) {
       setErr(x instanceof HttpError ? x.message : errText(x));
@@ -663,6 +682,29 @@ function AppForm({
               : "The app's own address (its IP, not a port forward), so Rackward can place it on its guest."}
           </span>
         </label>
+        {custom && (
+          <div className="ms-wide ms-icon">
+            <IconPicker
+              t={{ key: "media" } as HomeTile}
+              choice={image ? "upload" : d.icon}
+              onChoice={(icon) => (setImage(null), setD({ ...d, icon }))}
+              onChanged={() => undefined}
+              bundledOnly
+              automatic="Its letters"
+            />
+            <label className="small">
+              {image ? `Your image: ${image.name}` : d.icon === "upload" ? "It has your image. Replace it:" : "Or your own image"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico"
+                onChange={(e) => {
+                  const f = takeFiles(e.target)[0];
+                  if (f) setImage(f);
+                }}
+              />
+            </label>
+          </div>
+        )}
         {d.kind === "navidrome" && (
           <label className="ms-wide">
             User

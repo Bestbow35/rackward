@@ -5,7 +5,7 @@ The app icons bundled into the binary (M32, decision 0065).
 - Source: [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons), Apache-2.0,
   pinned at `ICONS_REF` (Makefile, `docs/dependencies.md`). Its licence is in `THIRD_PARTY.md`.
 - `make icons` (tools/icons) writes `bundled/`: one icon per app that `internal/home` recognises, the
-  name mapped by `Names` where the two differ. Only those apps: never the whole set. The output is committed.
+  name mapped by `Names` where the two differ, and the few in `Extra` for custom media apps (decision 0138). Only those: never the whole set. The output is committed.
 - Each app has `<app>.svg|png` (for light backgrounds) and, when the set has one, `<app>.ondark.svg|png`
   (its `-light` variant, for dark backgrounds). `index.json` lists them with their aliases for the picker.
 - An SVG over `MaxSVG` (256 KiB) or one `CheckSVG` refuses is bundled as the PNG instead.

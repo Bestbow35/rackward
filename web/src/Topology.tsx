@@ -66,6 +66,7 @@ import { DeviceIcon } from "./DevicePicture";
 import { KindIcon } from "./KindIcon";
 import { SidePanel, type WiFiPlace } from "./SidePanel";
 import { CableForm, DeviceForm, SuggestionsCard } from "./ManualTools";
+import { WifiForm } from "./WifiForm";
 import { useStream } from "./useStream";
 import { timeAgo } from "./time";
 import { Icon } from "./Icons";
@@ -425,7 +426,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     window.clearTimeout(scanTimer.current);
     scanTimer.current = window.setTimeout(() => setScan(""), ms);
   };
-  const [adding, setAdding] = useState<"" | "device" | "cable">("");
+  const [adding, setAdding] = useState<"" | "device" | "cable" | "wifi">("");
   const phone = useMedia(PHONE);
   const handheld = useMedia(HANDHELD);
   const stacked = useMedia(STACKED);
@@ -2176,6 +2177,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                     e.stopPropagation();
                     setAddOpen(!addOpen);
                   }}
+                  aria-label="Add"
                   aria-expanded={addOpen}
                   aria-haspopup="menu"
                 >
@@ -2195,6 +2197,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                       <span>
                         Cable
                         <small>A connection discovery can't see</small>
+                      </span>
+                    </button>
+                    <button role="menuitem" onClick={() => setAdding("wifi")}>
+                      <Icon name="wifi" />
+                      <span>
+                        Wi-Fi
+                        <small>Which access point a device is on</small>
                       </span>
                     </button>
                   </div>
@@ -2602,6 +2611,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       {adding === "device" && (
         <DeviceForm nodes={topo?.nodes ?? []} onClose={() => setAdding("")} onDone={(id) => (setAdding(""), reload(), setSelected(id))} />
       )}
+      {adding === "wifi" && <WifiForm onClose={() => setAdding("")} onDone={() => (setAdding(""), reload())} />}
       {adding === "cable" && <CableForm nodes={topo?.nodes ?? []} onClose={() => setAdding("")} onDone={() => (setAdding(""), reload())} />}
     </div>
   );

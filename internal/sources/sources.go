@@ -165,6 +165,15 @@ var specs = []KindSpec{
 			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
 			insecureField,
 		}},
+	{Kind: "velop", Label: "Linksys Velop",
+		Help: "A Linksys Velop mesh (setup guide §5f): its nodes, which node each device is on and over Wi-Fi or cable, signal, DHCP leases, firmware updates and the internet connection. It needs the admin password, because a Velop has no login that can only read; Rackward sends only a fixed list of reads.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.1",
+				Help: "The main (parent) node's address: usually the router's."},
+			{Name: "password", Label: "Admin password", Type: "password", Secret: true, Required: true,
+				Help: "The one for the Velop's own web page, not your Linksys cloud account."},
+			insecureField,
+		}},
 	{Kind: "pihole", Label: "Pi-hole",
 		Help: "A Pi-hole v6 server over its API (setup guide §5d): local DNS records, upstreams, blocking on/off, DHCP pool, leases and reservations. Its names name your devices; its DNS port is checked.",
 		Fields: []Field{
@@ -509,6 +518,7 @@ func (c *Catalog) configEntries() []struct {
 	add("opnsense", cc.OPNsense)
 	add("pfsense", cc.PfSense)
 	add("fritzbox", cc.FritzBox)
+	add("velop", cc.Velop)
 	add("portainer", cc.Portainer)
 	add("pihole", cc.Pihole)
 	add("adguard", cc.AdGuard)

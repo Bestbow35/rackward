@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
 import { noDataText } from "./status";
 import { formatSpeed, midText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
-import { bandText, rateText, signalColor } from "./wifi";
+import { bandText, originText, rateText, signalColor, signalText } from "./wifi";
 import { Icon } from "./Icons";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { anchor, exit } from "./cableRoutes";
@@ -276,14 +276,14 @@ export function WifiEdgeView({ id, source, target, data }: EdgeProps<WifiEdge>) 
               {["Wi-Fi", bandText(w), w.channel ? `channel ${w.channel}` : ""].filter((x, i) => x && !(i === 1 && x === "Wi-Fi")).join(" · ")}
             </div>
             <div className="lt-foot">
-              {w.signal_dbm} dBm ({w.quality}){rateText(w) && ` · ${rateText(w)}`}
+              {[w.signal_dbm ? `${signalText(w)} (${w.quality})` : "", originText(w), rateText(w)].filter(Boolean).join(" · ") || "signal not reported"}
             </div>
           </Tip>
         ) : (data.quiet || data.faint) && !lit ? null : (
           <div className={`edge-wifi ${lit ? "show" : ""}`} style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)`, ["--sc" as string]: color }}>
             <Icon name="wifi" size={11} />
             {bandText(w)}
-            {lit && ` · ${w.signal_dbm} dBm`}
+            {lit && w.signal_dbm ? ` · ${signalText(w)}` : ""}
           </div>
         )}
       </EdgeLabelRenderer>

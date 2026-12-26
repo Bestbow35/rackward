@@ -19,6 +19,9 @@ type refreshCount struct {
 
 func (r *refreshCount) Refresh()                { r.n++ }
 func (r *refreshCount) Interval() time.Duration { return time.Minute }
+func (r *refreshCount) List(context.Context) ([]media.AppInfo, error) {
+	return []media.AppInfo{{Name: "radarr", Kind: "radarr"}}, nil
+}
 
 func TestMediaLibraryAPI(t *testing.T) {
 	st, state := labStore(t)

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { api, manualKinds, type DeviceDetail, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
 import { gearName, isNetwork, sockets, type Gear } from "./gear";
 import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
+import { APPick, WifiForm } from "./WifiForm";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 
 const kindLabel: Record<string, string> = {
@@ -143,6 +144,8 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
   );
   const [to, setTo] = useState("");
   const [toPort, setToPort] = useState("");
+  const [air, setAir] = useState(false); // on Wi-Fi, not a cable (decision 0136)
+  const [on, setOn] = useState("");
   const [myPort, setMyPort] = useState("Port1");
   const [picking, setPicking] = useState(false);
   const [exact, setExact] = useState(""); // the name of the model that was picked
@@ -165,7 +168,7 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
     },
     { delay: 800, enabled: !!edit, valid: (v) => v.name.trim() !== "" },
   );
-  const draft = useDraft(edit ? null : "manual-device-new", { d, to, toPort, myPort }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort)));
+  const draft = useDraft(edit ? null : "manual-device-new", { d, to, toPort, myPort, air, on }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort), setAir(!!x.air), setOn(x.on ?? "")));
   const close = () => {
     if (edit) void saver.flush();
     onClose();
@@ -183,7 +186,15 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
     try {
       const { id } = await api.addDevice(d);
       draft.clear();
-      if (to) {
+      if (air && on) {
+        try {
+          await api.setWiFi(id, on);
+        } catch (x) {
+          setErr(`The device was added, but not its Wi-Fi: ${(x as Error).message}`);
+          setBusy(false);
+          return;
+        }
+      } else if (!air && to) {
         try {
           await api.addCable({ device_id: to, interface: toPort || undefined }, { device_id: id, interface: d.ports > 0 ? myPort : undefined });
         } catch (x) {
@@ -206,7 +217,7 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
       </p>
       {draft.restored && (
         <DraftNote
-          onDiscard={() => (draft.clear(), setD({ name: "", kind: "unmanaged", vendor: "", model: "", mgmt_ip: "", ports: 8 }), setTo(""), setToPort(""), setMyPort("Port1"))}
+          onDiscard={() => (draft.clear(), setD({ name: "", kind: "unmanaged", vendor: "", model: "", mgmt_ip: "", ports: 8 }), setTo(""), setToPort(""), setMyPort("Port1"), setAir(false), setOn(""))}
         />
       )}
       {picking && <PickStep only={isDevice} initial={d.model} onPick={pick} onBack={() => setPicking(false)} />}
@@ -271,16 +282,35 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
         </label>
         {!edit && (
           <>
-            <h4 className="ms-wide">Cable it to (optional)</h4>
-            <label htmlFor="md-to">
-              Device
-              <DevicePick optional id="md-to" nodes={nodes} value={to} onChange={(v) => (setTo(v), setToPort(""))} />
-            </label>
-            <label htmlFor="md-to-port">
-              Its port
-              <PortPick id="md-to-port" deviceID={to} value={toPort} onChange={setToPort} />
-            </label>
-            {d.ports > 0 && to && (
+            <h4 className="ms-wide ms-join">
+              Connect it (optional)
+              <span className="seg" role="group" aria-label="Connected by">
+                <button type="button" aria-pressed={!air} onClick={() => setAir(false)}>
+                  Cable
+                </button>
+                <button type="button" aria-pressed={air} onClick={() => setAir(true)}>
+                  Wi-Fi
+                </button>
+              </span>
+            </h4>
+            {air ? (
+              <label htmlFor="md-ap" className="ms-wide">
+                Access point
+                <APPick optional id="md-ap" value={on} onChange={setOn} />
+              </label>
+            ) : (
+              <>
+                <label htmlFor="md-to">
+                  To device
+                  <DevicePick optional id="md-to" nodes={nodes} value={to} onChange={(v) => (setTo(v), setToPort(""))} />
+                </label>
+                <label htmlFor="md-to-port">
+                  Its port
+                  <PortPick id="md-to-port" deviceID={to} value={toPort} onChange={setToPort} />
+                </label>
+              </>
+            )}
+            {!air && d.ports > 0 && to && (
               <label htmlFor="md-my-port">
                 Port on this device
                 <select id="md-my-port" value={myPort} onChange={(e) => setMyPort(e.target.value)}>
@@ -488,6 +518,7 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
 export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; nodes: TopoNode[]; onChanged: () => void; onRemoved: () => void }) {
   const [editing, setEditing] = useState(false);
   const [cable, setCable] = useState(false);
+  const [wifi, setWifi] = useState(false);
   const [removing, setRemoving] = useState(false);
   const manual = d.source === "manual";
   return (
@@ -496,6 +527,7 @@ export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: Dev
         {manual && <span className="tag">added by hand</span>}
         {manual && <button onClick={() => setEditing(true)}>Edit</button>}
         <button onClick={() => setCable(true)}>Add cable…</button>
+        {!d.wireless.some((w) => w.device_id === d.id) && <button onClick={() => setWifi(true)}>Add Wi-Fi…</button>}
         {manual && (
           <button className="danger" onClick={() => setRemoving(true)}>
             Remove
@@ -505,13 +537,14 @@ export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: Dev
       {removing && (
         <Confirm
           title={`Remove ${d.name}?`}
-          text="Its cables added by hand go with it."
+          text="Its cables and Wi-Fi added by hand go with it."
           action="Remove"
           onYes={() => api.removeDevice(d.id).then(onRemoved)}
           onClose={() => setRemoving(false)}
         />
       )}
       {editing && <DeviceForm nodes={nodes} edit={d} onClose={() => setEditing(false)} onDone={() => (setEditing(false), onChanged())} onStored={onChanged} />}
+      {wifi && <WifiForm device={{ id: d.id, name: d.name }} onClose={() => setWifi(false)} onDone={() => (setWifi(false), onChanged())} />}
       {cable && <CableForm nodes={nodes} from={d.id} onClose={() => setCable(false)} onDone={() => (setCable(false), onChanged())} />}
     </>
   );

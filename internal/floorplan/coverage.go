@@ -219,7 +219,7 @@ func Coverages(in Input) []Coverage {
 			apOf[w.DeviceID] = w
 		}
 		for _, c := range w.Clients {
-			if c.DeviceID != "" {
+			if c.DeviceID != "" && c.SignalDBm != 0 {
 				clientAP[c.DeviceID] = struct {
 					ap *diff.WiFiState
 					c  model.WiFiClient
@@ -264,6 +264,9 @@ func Coverages(in Input) []Coverage {
 				a.Radios = append(a.Radios, rc)
 			}
 			for _, c := range w.Clients {
+				if c.SignalDBm == 0 { // not measured: nothing to compare with the plan
+					continue
+				}
 				a.Clients = append(a.Clients, ClientSignal{DeviceID: c.DeviceID, MAC: c.MAC, Name: name(c.DeviceID, c.MAC), Band: c.Band,
 					SignalDBm: c.SignalDBm, Placed: c.DeviceID != "" && placed[c.DeviceID]})
 			}

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/icons"
 )
 
 // Media is the media-stack section (M6b, decision 0012): one entry per app,
@@ -46,6 +48,8 @@ type MediaApp struct {
 	// it sends requests to; empty = the only one that takes any.
 	RunsOn  string `yaml:"runs_on"`
 	SendsTo string `yaml:"sends_to"`
+	// Icon: a bundled icon's name, for a custom app only (decision 0138); empty = the letters of its name.
+	Icon string `yaml:"icon"`
 }
 
 // On reports whether the app is enabled.
@@ -158,6 +162,12 @@ func CheckMediaApp(a MediaApp) (problems, warnings []FieldProblem) {
 	}
 	if !custom && a.SendsTo != "" {
 		bad("sends_to", "only for a custom app")
+	}
+	if !custom && a.Icon != "" {
+		bad("icon", "only for a custom app: the others wear the icon of their Home card")
+	}
+	if _, ok := icons.ForApp(a.Icon); custom && a.Icon != "" && !ok {
+		bad("icon", "no bundled icon is called %q", a.Icon)
 	}
 	if custom && a.SendsTo != "" && strings.EqualFold(a.SendsTo, a.Name) {
 		bad("sends_to", "must be another app")

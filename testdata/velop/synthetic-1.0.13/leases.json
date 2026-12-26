@@ -1,0 +1,22 @@
+{
+  "leases": [
+    {
+      "ipAddress": "10.0.0.21",
+      "macAddress": "02:00:00:7e:10:01",
+      "hostName": "phone-01",
+      "expiration": "2026-12-13T00:00:00Z"
+    },
+    {
+      "ipAddress": "10.0.0.22",
+      "macAddress": "02:00:00:7e:10:02",
+      "hostName": "ESP_7E1002",
+      "expiration": "2026-12-13T00:00:00Z"
+    },
+    {
+      "ipAddress": "10.0.0.23",
+      "macAddress": "02:00:00:7e:10:03",
+      "hostName": "desktop-01",
+      "expiration": "2026-12-13T00:00:00Z"
+    }
+  ]
+}

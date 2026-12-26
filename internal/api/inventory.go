@@ -493,6 +493,10 @@ func (ix *index) mapDevices() (cabled, onAir map[string]bool) {
 		l := &ix.st.Links[i]
 		linked[l.A.DeviceID], linked[l.B.DeviceID] = true, true
 	}
+	// What someone joined by hand is meant to be on the map (decision 0136).
+	for _, m := range ix.st.ManualWiFi {
+		linked[m.DeviceID], linked[m.APID] = true, true
+	}
 	cabled = map[string]bool{}
 	for i := range ix.st.Devices {
 		if d := &ix.st.Devices[i]; onMap(d, linked[d.ID]) {

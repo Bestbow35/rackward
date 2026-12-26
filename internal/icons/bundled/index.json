@@ -139,6 +139,11 @@
   "type": "svg"
  },
  {
+  "app": "chaptarr",
+  "name": "chaptarr",
+  "type": "svg"
+ },
+ {
   "app": "checkmk",
   "name": "checkmk",
   "type": "svg"
@@ -199,6 +204,11 @@
   "app": "develancacheui",
   "name": "develancacheui",
   "type": "png"
+ },
+ {
+  "app": "discord",
+  "name": "discord",
+  "type": "svg"
  },
  {
   "app": "dispatcharr",
@@ -672,6 +682,12 @@
   "type": "svg"
  },
  {
+  "app": "matrix",
+  "name": "matrix",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "mealie",
   "name": "mealie",
   "aliases": [
@@ -1100,6 +1116,11 @@
   "type": "svg"
  },
  {
+  "app": "python",
+  "name": "python",
+  "type": "svg"
+ },
+ {
   "app": "qbittorrent",
   "name": "qbittorrent",
   "aliases": [
@@ -1201,6 +1222,22 @@
    "CCTV Software"
   ],
   "type": "png"
+ },
+ {
+  "app": "signal",
+  "name": "signal",
+  "aliases": [
+   "Messaging App"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "slack",
+  "name": "slack",
+  "aliases": [
+   "Team Communication"
+  ],
+  "type": "svg"
  },
  {
   "app": "slskd",
@@ -1314,6 +1351,11 @@
  {
   "app": "technitium",
   "name": "technitium",
+  "type": "svg"
+ },
+ {
+  "app": "telegram",
+  "name": "telegram",
   "type": "svg"
  },
  {
@@ -1454,6 +1496,11 @@
   "aliases": [
    "WUD"
   ],
+  "type": "svg"
+ },
+ {
+  "app": "whatsapp",
+  "name": "whatsapp",
   "type": "svg"
  },
  {

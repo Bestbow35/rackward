@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -49,6 +50,9 @@ type MediaAppDTO struct {
 	TakesRequests bool `json:"takes_requests,omitempty"`
 	// Unchecked: a custom app of which nothing says whether it is up; its status says "up" (decision 0134).
 	Unchecked bool `json:"unchecked,omitempty"`
+	// Icon and IconDark: a custom app's own icon (decision 0138); the others wear their Home card's.
+	Icon     string `json:"icon,omitempty"`
+	IconDark string `json:"icon_dark,omitempty"`
 }
 
 // MediaAppNAS is the downloads storage: Areas make up Used; Within hold the
@@ -141,6 +145,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	figures, downloads := s.mediaFigures(ctx, st.Apps)
+	own := s.mediaIcons(ctx)
 	out := MediaDTO{At: optTime(st.At), Every: every, Apps: []MediaAppDTO{}, Edges: []MediaEdgeDTO{}, Requests: []MediaRequestDTO{},
 		Stages: mediaStages}
 	at := map[string]*MediaAppDTO{}
@@ -150,7 +155,8 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
 			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan,
 			Music:  a.Folders != nil && len(a.Folders.Music) > 0,
-			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0), TakesRequests: a.TakesRequests, Unchecked: a.Unchecked})
+			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0), TakesRequests: a.TakesRequests, Unchecked: a.Unchecked,
+			Icon: own[a.Name][0], IconDark: own[a.Name][1]})
 		// SABnzbd says where it saves; when that is its own machine, the NAS isn't it.
 		if media.IsDownloader(a.Kind) && (a.Kind != "sabnzbd" || a.Folders != nil && len(a.Folders.SavePaths) > 0) {
 			out.Apps[len(out.Apps)-1].NAS = downloads
@@ -193,6 +199,9 @@ type MediaSetup interface {
 	Add(ctx context.Context, in media.AppInput) error
 	Update(ctx context.Context, name string, in media.AppInput) error
 	Remove(ctx context.Context, name string) error
+	// SetIcon and Icon: the image uploaded for a custom app (decision 0138).
+	SetIcon(ctx context.Context, name string, data []byte, typ, hash string) error
+	Icon(ctx context.Context, name string) (data []byte, typ string, err error)
 	Test(ctx context.Context, in media.AppInput) media.TestResult
 	Suggest(ctx context.Context) ([]media.Suggestion, error)
 	LookAgain(ctx context.Context) ([]media.Suggestion, error)
@@ -296,6 +305,62 @@ func (s *server) putMediaApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"saved": r.PathValue("name")})
+}
+
+// mediaIcons are the addresses of the custom apps' own icons by app: the one for light backgrounds, and the one for dark.
+func (s *server) mediaIcons(ctx context.Context) map[string][2]string {
+	if s.mediaSet == nil {
+		return nil
+	}
+	list, err := s.mediaSet.List(ctx)
+	if err != nil {
+		s.log.Error("api: media icons", "err", err)
+		return nil
+	}
+	out := map[string][2]string{}
+	for _, a := range list {
+		if a.IconHash != "" {
+			out[a.Name] = [2]string{"/api/media/apps/" + url.PathEscape(a.Name) + "/icon?v=" + a.IconHash}
+		} else if light, dark := bundledURLs(a.Icon); light != "" {
+			out[a.Name] = [2]string{light, dark}
+		}
+	}
+	return out
+}
+
+// mediaAppIcon is GET /api/media/apps/{name}/icon: the uploaded image, sandboxed.
+func (s *server) mediaAppIcon(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	data, typ, err := m.Icon(ctx, r.PathValue("name"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "no icon")
+		return
+	}
+	writeIcon(w, data, typ, "private, max-age=86400")
+}
+
+// putMediaAppIcon is PUT /api/media/apps/{name}/icon: the image itself as the body.
+func (s *server) putMediaAppIcon(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	data, typ, hash, ok := readIcon(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := m.SetIcon(ctx, r.PathValue("name"), data, typ, hash); err != nil {
+		s.setupError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // deleteMediaApp is DELETE /api/media/apps/{name}.

@@ -1,0 +1,46 @@
+{
+  "nodeWirelessConnections": [
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a1",
+      "connections": [
+        {
+          "macAddress": "02:00:00:7e:10:05",
+          "timestamp": "2026-12-12T11:55:00Z",
+          "wireless": {
+            "band": "2.4GHz",
+            "signalDecibels": -66
+          }
+        },
+        {
+          "macAddress": "02:00:00:7e:10:06",
+          "timestamp": "2026-12-12T11:55:00Z",
+          "wireless": {
+            "band": "5GHz",
+            "signalDecibels": 48
+          }
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a2",
+      "connections": [
+        {
+          "macAddress": "02:00:00:7e:10:01",
+          "timestamp": "2026-12-12T11:55:00Z",
+          "wireless": {
+            "band": "5GHz",
+            "signalDecibels": -52
+          }
+        },
+        {
+          "macAddress": "02:00:00:7e:10:02",
+          "timestamp": "2026-12-11T12:00:00Z",
+          "wireless": {
+            "band": "2.4GHz",
+            "signalDecibels": -71
+          }
+        }
+      ]
+    }
+  ]
+}

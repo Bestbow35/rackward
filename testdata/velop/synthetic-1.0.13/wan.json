@@ -1,0 +1,9 @@
+{
+  "detectedWANType": "DHCP",
+  "wanStatus": "Connected",
+  "macAddress": "02:00:00:7E:00:03",
+  "wanConnection": {
+    "ipAddress": "203.0.113.7",
+    "gateway": "203.0.113.1"
+  }
+}

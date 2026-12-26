@@ -52,7 +52,7 @@ CLI (`flag`), SSE (plain `http.Flusher`), embedding (`embed`).
 |---|---|---|---|
 | Ubiquiti public device catalog (`static.ui.com/fingerprint/ui/public.json`) | `8f35c6d9…` (M4, 2026-11-21) → 538 codes | UniFi model code → SKU + product name (decision 0003) | 701 devices / ~830 KB at survey. Reuse terms unstated → ship only a derived code→SKU table. |
 | NetBox `devicetype-library` | `87aa4703…` (2026-11-21, `CATALOG_REF` in the Makefile) → 14,701 types, 383 KB | Embedded port catalog (decision 0003) | **CC0.** 15,641 device types / 474 vendors / 15.8 MB raw YAML at survey. Use `device-types/` only; never ship `elevation-images/` (1.08 GB, vendor renders). |
-| homarr-labs `dashboard-icons` | `a3b1928c…` (2026-12-08, `ICONS_REF` in the Makefile) → 207 app icons, 3.3 MB | Bundled app icons on Home (M32, decision 0065) | **Apache-2.0** (notice in `THIRD_PARTY.md`). Only the apps Rackward recognises (`make icons`), never the whole set; never fetched at run time. |
+| homarr-labs `dashboard-icons` | `a3b1928c…` (2026-12-08, `ICONS_REF` in the Makefile) → 250 app icons, 4.3 MB | Bundled app icons on Home (M32, decision 0065) | **Apache-2.0** (notice in `THIRD_PARTY.md`). Only the apps Rackward recognises and seven for custom media apps (`make icons`), never the whole set; never fetched at run time. |
 | gethomepage `homepage` | `v2.9.1` (`HOMEPAGE_REF`, `internal/widgets/common.go`) | The home widgets are ported from it (M32–M35, decision 0065) | **GPL-3.0.** Not a Go/npm dependency: its widget logic is rewritten in Go; each ported file says so in its header (`THIRD_PARTY.md`). |
 
 ## Protocols written by hand

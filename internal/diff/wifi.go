@@ -16,6 +16,12 @@ type WiFiState struct {
 	ReadAt       time.Time `json:"read_at"`
 }
 
+// ManualWiFi is a device put on an access point by hand (decision 0136).
+type ManualWiFi struct {
+	DeviceID, APID string
+	Added          time.Time
+}
+
 // wifi carries access points' Wi-Fi reports like power: a source that
 // answered replaces its own, one that failed keeps its last (marked by
 // ReadAt), one no longer configured loses them, and an AP that left the
@@ -57,19 +63,21 @@ func (d *differ) wifi(next *State) {
 		next.WiFi = append(next.WiFi, w)
 	}
 	slices.SortStableFunc(next.WiFi, func(a, b WiFiState) int { return strings.Compare(a.Key(), b.Key()) })
+	next.ManualWiFi = d.prev.ManualWiFi
 	d.roams(next)
 }
 
 // roams is wifi_roamed: a device that was on one access point at the last
 // read and is on another now. Only devices both reads know, so the first
 // read of a source, a new device and a device that left Wi-Fi say nothing.
-// A read that failed keeps the old one, so it can't make a roam.
+// A read that failed keeps the old one, so it can't make a roam; what was
+// said by hand isn't a read.
 func (d *differ) roams(next *State) {
 	was := map[string]Association{}
-	for _, a := range d.prev.Associations() {
+	for _, a := range d.prev.reported() {
 		was[a.Client.DeviceID] = a
 	}
-	for _, a := range next.Associations() {
+	for _, a := range next.reported() {
 		old, ok := was[a.Client.DeviceID]
 		if !ok || old.APID == a.APID || d.next[a.Client.DeviceID] == nil || d.next[a.APID] == nil || d.next[old.APID] == nil {
 			continue
@@ -87,24 +95,19 @@ type Association struct {
 	APID   string
 	Client model.WiFiClient // Client.DeviceID is the device
 	Source string
-	ReadAt time.Time
+	ReadAt time.Time // when it was read, or said by hand
+	ByHand bool
 }
 
 // Associations says which access point each wireless device is on, by device
-// ID. Two reports of one device (it roamed between reads of two controllers,
-// or one stopped answering): the newer read wins, then the stronger signal.
+// ID: what the sources report, and for the rest what was said by hand
+// (decision 0136). Hand-made ones have no band or signal: nothing measured it.
 func (s *State) Associations() []Association {
-	best := map[string]Association{}
-	for _, w := range s.WiFi {
-		for _, c := range w.Clients {
-			if c.DeviceID == "" || c.DeviceID == w.DeviceID {
-				continue
-			}
-			a := Association{APID: w.DeviceID, Client: c, Source: w.Source, ReadAt: w.ReadAt}
-			old, seen := best[c.DeviceID]
-			if !seen || a.ReadAt.After(old.ReadAt) || a.ReadAt.Equal(old.ReadAt) && c.SignalDBm > old.Client.SignalDBm {
-				best[c.DeviceID] = a
-			}
+	best := s.reported()
+	for _, m := range s.ManualWiFi {
+		if _, seen := best[m.DeviceID]; !seen {
+			best[m.DeviceID] = Association{APID: m.APID, Client: model.WiFiClient{DeviceID: m.DeviceID},
+				Source: model.SourceManual, ReadAt: m.Added, ByHand: true}
 		}
 	}
 	out := make([]Association, 0, len(best))
@@ -113,4 +116,25 @@ func (s *State) Associations() []Association {
 	}
 	slices.SortFunc(out, func(a, b Association) int { return strings.Compare(a.Client.DeviceID, b.Client.DeviceID) })
 	return out
+}
+
+// reported is what the sources say, by device ID. Two reports of one device
+// (it roamed between reads of two controllers, or one stopped answering): the
+// newer read wins, then the stronger signal; no signal is the weakest.
+func (s *State) reported() map[string]Association {
+	louder := func(a, b int) bool { return a != 0 && (b == 0 || a > b) }
+	best := map[string]Association{}
+	for _, w := range s.WiFi {
+		for _, c := range w.Clients {
+			if c.DeviceID == "" || c.DeviceID == w.DeviceID {
+				continue
+			}
+			a := Association{APID: w.DeviceID, Client: c, Source: w.Source, ReadAt: w.ReadAt}
+			old, seen := best[c.DeviceID]
+			if !seen || a.ReadAt.After(old.ReadAt) || a.ReadAt.Equal(old.ReadAt) && louder(c.SignalDBm, old.Client.SignalDBm) {
+				best[c.DeviceID] = a
+			}
+		}
+	}
+	return best
 }

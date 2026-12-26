@@ -140,6 +140,14 @@ type wireless struct {
 	Quality    string `json:"quality"`
 }
 
+// signal is nil when nothing measured it (decision 0136).
+func (w wireless) signal() any {
+	if w.SignalDBm == 0 {
+		return nil
+	}
+	return w.SignalDBm
+}
+
 type detail struct {
 	listDevice
 	OS         string `json:"os"`
@@ -244,9 +252,9 @@ func deviceTool(ctx context.Context, r Reader, a args) (O, error) {
 	var wifi []O
 	for _, w := range d.Wireless {
 		if w.DeviceID == d.ID {
-			wifi = append(wifi, O{{"access_point", w.APName}, {"band", w.Band}, {"signal_dbm", w.SignalDBm}, {"quality", w.Quality}})
+			wifi = append(wifi, O{{"access_point", w.APName}, {"band", w.Band}, {"signal_dbm", w.signal()}, {"quality", w.Quality}})
 		} else {
-			wifi = append(wifi, O{{"client", w.DeviceName}, {"band", w.Band}, {"signal_dbm", w.SignalDBm}})
+			wifi = append(wifi, O{{"client", w.DeviceName}, {"band", w.Band}, {"signal_dbm", w.signal()}})
 		}
 	}
 	wifi, moreWifi := capped(wifi)
@@ -652,7 +660,7 @@ func whyDevice(ctx context.Context, r Reader, id string, open []incident) (O, er
 	}
 	for _, w := range d.Wireless {
 		if w.DeviceID == d.ID {
-			upstream = append(upstream, O{{"access_point", w.APName}, {"signal_dbm", w.SignalDBm}})
+			upstream = append(upstream, O{{"access_point", w.APName}, {"signal_dbm", w.signal()}})
 		}
 	}
 	upstream, more := capped(upstream)
@@ -905,7 +913,7 @@ func placeOf(ctx context.Context, r Reader, id string) (O, error) {
 	var ap any
 	for _, w := range d.Wireless {
 		if w.DeviceID == d.ID {
-			ap = O{{"access_point", w.APName}, {"band", w.Band}, {"signal_dbm", w.SignalDBm}}
+			ap = O{{"access_point", w.APName}, {"band", w.Band}, {"signal_dbm", w.signal()}}
 		}
 	}
 	var place O

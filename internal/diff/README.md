@@ -60,6 +60,7 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   goes back only beyond 1.5 times that. `State.StorageDays` hands the source's days to the store.
 - VPN tunnels (`vpn.go`, decision 0040): a `vpn` health item the router reports up is `degraded` when bytes went in but
   nothing came out since the last time something arrived (4 min at least, 50 kB), and stays so until bytes arrive.
+- `State.Associations()`: who is on which access point. What sources report first, then `ManualWiFi` (decision 0136); `wifi_roamed` looks at reports only.
 - Wi-Fi (M23, `wifi.go`, decision 0038): access points' radios and clients carried per source like power; a client
   whose device left the inventory keeps only its MAC. No events.
 - Power (M21, `power.go`, decision 0036): readings carried per source (a failed source keeps its last; `Fresh` marks this

@@ -123,6 +123,9 @@ type State struct {
 	// WiFi are access points' radios and clients (M23), carried per source
 	// like Power.
 	WiFi []WiFiState
+	// ManualWiFi is which access point a device is on, said by hand (decision
+	// 0136). Read from the store, never written by a cycle.
+	ManualWiFi []ManualWiFi
 	// StorageDays are earlier days' fill levels a source remembers itself
 	// (decision 0133): only what this cycle read, for the store to keep.
 	StorageDays []model.StorageDay `json:"-"`

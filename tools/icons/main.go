@@ -1,6 +1,6 @@
 // Command icons writes internal/icons/bundled from a homarr-labs/dashboard-icons
 // checkout at ICONS_REF (`make icons`): one icon per app internal/home
-// recognises, its variant for dark backgrounds when the set has one. -paths
+// recognises and per icons.Extra, its variant for dark backgrounds when the set has one. -paths
 // prints the files it needs (so the checkout can fetch only those).
 package main
 
@@ -61,17 +61,21 @@ func run(src, out string, onlyPaths bool) error {
 	}
 	var picks []pick
 	seen := map[string]bool{}
+	slugs := slices.Clone(icons.Extra)
 	for _, a := range home.Apps {
-		if seen[a.Slug] {
+		slugs = append(slugs, a.Slug)
+	}
+	for _, slug := range slugs {
+		if seen[slug] {
 			continue
 		}
-		seen[a.Slug] = true
-		name := a.Slug
-		if n := icons.Names[a.Slug]; n != "" {
+		seen[slug] = true
+		name := slug
+		if n := icons.Names[slug]; n != "" {
 			name = n
 		}
 		if m, ok := all[name]; ok {
-			picks = append(picks, pick{a.Slug, name, m})
+			picks = append(picks, pick{slug, name, m})
 		}
 	}
 	sort.Slice(picks, func(i, j int) bool { return picks[i].app < picks[j].app })

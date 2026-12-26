@@ -3,22 +3,34 @@
 import type { WirelessLink } from "./api";
 import { href } from "./route";
 import { timeAgo } from "./time";
-import { rateText, signalColor, wifiText } from "./wifi";
+import { useState } from "react";
+import { originText, rateText, signalColor, signalText, wifiText } from "./wifi";
+import { WifiByHand, WifiForm } from "./WifiForm";
 
 function Signal({ w }: { w: WirelessLink }) {
   return (
     <>
       <span className="wifi-dot" style={{ background: signalColor(w.quality) }} aria-hidden="true" />
-      {w.signal_dbm} dBm <span className="muted">{w.quality}</span>
+      {signalText(w) || "—"} <span className="muted">{w.quality ?? originText(w)}</span>
     </>
   );
 }
 
-export function WirelessCard({ id, links }: { id: string; links: WirelessLink[] }) {
+/** offer: nothing says how the device is connected, so its Wi-Fi can be said here. */
+export function WirelessCard({ id, name, links, offer, onChanged }: { id: string; name: string; links: WirelessLink[]; offer: boolean; onChanged: () => void }) {
+  const [adding, setAdding] = useState(false);
   const mine = links.find((w) => w.device_id === id);
   const clients = links.filter((w) => w.ap_id === id);
   return (
     <>
+      {!mine && offer && (
+        <section className="card">
+          <h3>Connection</h3>
+          <p className="muted">No source says how it is connected.</p>
+          <button onClick={() => setAdding(true)}>It's on Wi-Fi…</button>
+          {adding && <WifiForm device={{ id, name }} onClose={() => setAdding(false)} onDone={() => (setAdding(false), onChanged())} />}
+        </section>
+      )}
       {mine && (
         <section className="card">
           <h3>Wi-Fi</h3>
@@ -26,9 +38,15 @@ export function WirelessCard({ id, links }: { id: string; links: WirelessLink[] 
             <span className="wifi-dot" style={{ background: signalColor(mine.quality) }} aria-hidden="true" />
             On <a href={href({ page: "device", id: mine.ap_id })}>{mine.ap_name}</a> · {wifiText(mine)}
           </p>
-          <p className="muted small">
-            {[rateText(mine), `as ${mine.source} said ${timeAgo(mine.read_at)}`].filter(Boolean).join(" · ")}
-          </p>
+          {mine.by_hand ? (
+            <div className="row">
+              <WifiByHand device={{ id, name }} ap={mine.ap_id} onDone={onChanged} />
+            </div>
+          ) : (
+            <p className="muted small">
+              {[rateText(mine), `as ${mine.source} said ${timeAgo(mine.read_at)}`].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </section>
       )}
       {clients.length > 0 && (

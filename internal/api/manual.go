@@ -22,6 +22,8 @@ type ManualData interface {
 	DeleteManualDevice(ctx context.Context, id string) error
 	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd) (string, error)
 	DeleteManualLink(ctx context.Context, id string) error
+	SetManualWiFi(ctx context.Context, device, ap string) error
+	DeleteManualWiFi(ctx context.Context, device string) error
 	Suggestions(ctx context.Context, all bool) ([]store.Suggestion, error)
 	DismissSuggestion(ctx context.Context, id string, restore bool) error
 	AcceptSuggestion(ctx context.Context, id string, in store.ManualDevice) (string, error)

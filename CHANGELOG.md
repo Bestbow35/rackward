@@ -16,6 +16,11 @@ source carries; set it to the new number with the release's section.
 - **Image updates follow `latest`.** Apps with a long-term version, like Portainer, no longer get the short-term one suggested.
 - **Plex** shows whether it is up to date, and no longer a security hole from 2020 that was fixed long ago.
 - A VM's config is listed once when two Proxmox nodes report it.
+- **Wi-Fi by hand.** Put any device on any access point, whatever the brand: *Add → Wi-Fi* on the map, or *Wi-Fi* instead of *Cable* when you add a device. Good for phones, smart plugs
+  and mesh nodes that Rackward can't see on Wi-Fi itself. If a source does see the device, the map shows what the source says.
+- **Linksys Velop** is a new source: its nodes, which node each device is on with its signal, DHCP leases, firmware updates and the internet connection. It needs the Velop's admin
+  password, because Linksys has no read-only login; Rackward only sends a fixed list of reads. It was written without a Velop at hand, so please tell us how it does on yours.
+- **An icon for custom media apps.** Choose Discord, Telegram, another built-in icon or your own image in the app's form. Before, it only showed the letters of its name.
 
 ## v1.21.0 — 2026-12-26
 

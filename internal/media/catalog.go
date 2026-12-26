@@ -30,6 +30,8 @@ type CatalogStore interface {
 	AddMediaSource(ctx context.Context, m store.MediaSource) error
 	UpdateMediaSource(ctx context.Context, m store.MediaSource, keepKey bool) error
 	DeleteMediaSource(ctx context.Context, name string) error
+	SetMediaIcon(ctx context.Context, app string, data []byte, typ, hash string) error
+	MediaIcon(ctx context.Context, app string) (data []byte, typ string, err error)
 	Services(ctx context.Context) ([]store.Service, error)
 	LoadMedia(ctx context.Context) (*store.MediaState, error)
 }
@@ -80,6 +82,9 @@ type AppInfo struct {
 	// A custom app's (decision 0134).
 	RunsOn  string `json:"runs_on,omitempty"`
 	SendsTo string `json:"sends_to,omitempty"`
+	// Icon: a bundled icon's name, or "upload" with the image's hash (decision 0138).
+	Icon     string `json:"icon,omitempty"`
+	IconHash string `json:"icon_hash,omitempty"`
 }
 
 // AppInput is an add/edit from the UI. APIKey nil = keep the stored one.
@@ -93,6 +98,7 @@ type AppInput struct {
 	// A custom app's (decision 0134); nil in an edit = as it was. Its URL may be empty, so an edit always gives it.
 	RunsOn  *string `json:"runs_on,omitempty"`
 	SendsTo *string `json:"sends_to,omitempty"`
+	Icon    *string `json:"icon,omitempty"`
 }
 
 func text(p *string) string {
@@ -142,7 +148,7 @@ func (c *Catalog) List(ctx context.Context) ([]AppInfo, error) {
 	var out []AppInfo
 	for _, a := range c.Config {
 		out = append(out, AppInfo{Name: a.Name, Kind: a.Kind, URL: a.URL, Insecure: a.Insecure, Enabled: a.On(),
-			From: FromConfig, KeySet: a.APIKey != "", NeedsKey: config.MediaNeedsKey(a.Kind), RunsOn: a.RunsOn, SendsTo: a.SendsTo})
+			From: FromConfig, KeySet: a.APIKey != "", NeedsKey: config.MediaNeedsKey(a.Kind), RunsOn: a.RunsOn, SendsTo: a.SendsTo, Icon: a.Icon})
 	}
 	ms, err := c.Store.MediaSources(ctx)
 	if err != nil {
@@ -153,7 +159,8 @@ func (c *Catalog) List(ctx context.Context) ([]AppInfo, error) {
 			continue
 		}
 		info := AppInfo{Name: m.Name, Kind: m.Kind, URL: m.URL, Insecure: m.Insecure, Enabled: m.Enabled, From: FromUI,
-			KeySet: m.SealedKey != "", NeedsKey: config.MediaNeedsKey(m.Kind), RunsOn: m.RunsOn, SendsTo: m.SendsTo}
+			KeySet: m.SealedKey != "", NeedsKey: config.MediaNeedsKey(m.Kind), RunsOn: m.RunsOn, SendsTo: m.SendsTo,
+			Icon: m.Icon, IconHash: m.IconHash}
 		if m.SealedKey != "" {
 			if c.Box == nil {
 				info.KeyError = ErrNoBox.Error()
@@ -260,7 +267,7 @@ func (s *Source) close() {
 }
 
 func (c *Catalog) check(in AppInput, key string) error {
-	a := config.MediaApp{Name: in.Name, Kind: in.Kind, URL: in.URL, APIKey: key, Insecure: in.Insecure, RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo)}
+	a := config.MediaApp{Name: in.Name, Kind: in.Kind, URL: in.URL, APIKey: key, Insecure: in.Insecure, RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo), Icon: text(in.Icon)}
 	probs, _ := config.CheckMediaApp(a)
 	if len(probs) > 0 {
 		return &ErrInvalid{Problems: probs}
@@ -285,7 +292,7 @@ func (c *Catalog) Add(ctx context.Context, in AppInput) error {
 		return err
 	}
 	m := store.MediaSource{Name: in.Name, Kind: in.Kind, URL: in.URL, Insecure: in.Insecure, Enabled: in.Enabled == nil || *in.Enabled,
-		RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo)}
+		RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo), Icon: text(in.Icon)}
 	if key != "" {
 		sealed, err := c.Box.Seal(key, context4(in.Name))
 		if err != nil {
@@ -327,6 +334,13 @@ func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
 	if in.SendsTo == nil {
 		in.SendsTo = &cur.SendsTo
 	}
+	if in.Icon == nil {
+		in.Icon = &cur.Icon
+	}
+	icon := text(in.Icon)
+	if icon == store.MediaIconUpload && cur.Icon == icon {
+		in.Icon = nil // its uploaded image stays; "upload" is no bundled icon's name
+	}
 	keep := in.APIKey == nil
 	if keep && cur.SealedKey != "" && !config.SameServer(cur.URL, in.URL) {
 		return &ErrInvalid{Problems: []config.FieldProblem{{Field: "api_key", Message: keyAgain}}}
@@ -344,7 +358,8 @@ func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
 	if err := c.check(in, key); err != nil {
 		return err
 	}
-	m := store.MediaSource{Name: name, URL: in.URL, Insecure: in.Insecure, Enabled: cur.Enabled, RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo)}
+	m := store.MediaSource{Name: name, URL: in.URL, Insecure: in.Insecure, Enabled: cur.Enabled, RunsOn: text(in.RunsOn), SendsTo: text(in.SendsTo),
+		Icon: icon}
 	if in.Enabled != nil {
 		m.Enabled = *in.Enabled
 	}
@@ -359,6 +374,19 @@ func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
 	c.log().Info("media app edited", "app", name, "key_replaced", !keep)
 	c.changed()
 	return nil
+}
+
+// SetIcon stores the image uploaded for a UI-added custom app (decision 0138). The caller has checked that it is one.
+func (c *Catalog) SetIcon(ctx context.Context, name string, data []byte, typ, hash string) error {
+	if c.inConfig(name) {
+		return ErrFromConfig
+	}
+	return c.Store.SetMediaIcon(ctx, name, data, typ, hash)
+}
+
+// Icon returns the image uploaded for a custom app, and its type.
+func (c *Catalog) Icon(ctx context.Context, name string) (data []byte, typ string, err error) {
+	return c.Store.MediaIcon(ctx, name)
 }
 
 // Remove deletes a UI-added app.

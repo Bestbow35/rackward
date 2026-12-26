@@ -22,6 +22,10 @@ describe("appIcons", () => {
     expect(appIcons([app("req", "seerr", "http://10.0.0.7:5055")], [tile({ app: "jellyseerr", icon: "/i/j.svg", url: "http://x" })])["req"]?.icon).toBe("/i/j.svg");
     expect(appIcons([app("ff", "fileflows", "http://10.0.0.8:19200")], [tile({ icon: "/i/f.svg", url: "http://10.0.0.8:19200/" })])["ff"]?.icon).toBe("/i/f.svg");
   });
+  it("puts a custom app's own icon before a card's", () => {
+    const bot = { ...app("Discord bot", "custom", "http://10.0.0.5:8080"), icon: "/i/own.svg" };
+    expect(appIcons([bot], [tile({ url: "http://10.0.0.5:8080/", icon: "/i/card.svg" })])["Discord bot"]?.icon).toBe("/i/own.svg");
+  });
   it("leaves out an app with no card or no icon", () => {
     expect(appIcons([app("a", "plex", "http://10.0.0.9:32400")], [tile({ app: "plex", icon: "" })])).toEqual({});
   });

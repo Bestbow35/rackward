@@ -28,7 +28,8 @@ var Products = []Product{
 	{ID: "openwrt", Name: "OpenWrt", OS: []string{"OpenWrt"}, Feed: "openwrt", CPE: "o:openwrt:openwrt"},
 	{ID: "opnsense", Name: "OPNsense", OS: []string{"OPNsense"}, Feed: "github:opnsense/core", CPE: "a:opnsense:opnsense"},
 	{ID: "pfsense", Name: "pfSense", OS: []string{"pfSense"}, CPE: "a:netgate:pfsense"},
-	{ID: "fritzos", Name: "FRITZ!OS", OS: []string{"FRITZ!OS"}}, // the box reports its own updates (decision 0080)
+	{ID: "fritzos", Name: "FRITZ!OS", OS: []string{"FRITZ!OS"}},                 // the box reports its own updates (decision 0080)
+	{ID: "linksys", Name: "Linksys firmware", OS: []string{"Linksys firmware"}}, // each node reports its own (decision 0137)
 	{ID: "proxmox-ve", Name: "Proxmox VE", OS: []string{"Proxmox VE"}, CPE: "a:proxmox:virtual_environment"},
 	{ID: "truenas", Name: "TrueNAS", OS: []string{"TrueNAS"}},
 	{ID: "dsm", Name: "Synology DSM", OS: []string{"DSM"}, CPE: "o:synology:diskstation_manager"},

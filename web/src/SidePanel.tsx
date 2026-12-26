@@ -2,7 +2,8 @@
 // anything with ports), its facts, its connections, guests and recent changes.
 import { useEffect, useState } from "react";
 import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type SuggestionDTO, type TopoNode, type WirelessLink } from "./api";
-import { bandText, rateText, signalColor, wifiText } from "./wifi";
+import { bandText, originText, rateText, signalColor, signalText, wifiText } from "./wifi";
+import { WifiByHand } from "./WifiForm";
 import { ManualDeviceActions, RemoveCableButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
 import { sinceText, timeAgo } from "./time";
@@ -72,7 +73,7 @@ function OnThisAP({ clients, onMap, onSelect }: { clients: WirelessLink[]; onMap
             </span>
             <span className="muted small">
               {w.band ? `${w.band} GHz · ` : ""}
-              {w.signal_dbm} dBm
+              {signalText(w) || originText(w)}
             </span>
           </li>
         ))}
@@ -271,7 +272,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
         {down > 0 && <span className="count bad">{down} down</span>}
       </h3>
       {links.length === 0 && !wifi ? (
-        <p className="muted">No cables known. Use “Add cable…” for one discovery can't see.</p>
+        <p className="muted">No connection known. Add a cable or Wi-Fi here if discovery can't see it.</p>
       ) : (
         <ul className="sp-links">
           {wifi && (
@@ -285,17 +286,28 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
                   {wifi.ap_name}
                 </button>
                 <span className="sp-remote-port">
-                  {bandText(wifi)}
+                  {wifi.band ? bandText(wifi) : ""}
                   {wifi.channel ? ` · channel ${wifi.channel}` : ""}
                 </span>
               </span>
               <span className="sp-meta">
-                <span className="sp-speed" title={rateText(wifi) || undefined}>
-                  {wifi.signal_dbm} dBm
-                </span>
-                <span className="src" title={`Signal as ${wifi.ap_name} hears it, from ${wifi.source}`}>
-                  {wifi.quality}
-                </span>
+                {wifi.signal_dbm ? (
+                  <span className="sp-speed" title={rateText(wifi) || undefined}>
+                    {signalText(wifi)}
+                  </span>
+                ) : null}
+                {wifi.by_hand ? (
+                  <>
+                    <span className="src src-manual" title={sourceHelp.manual}>
+                      {sourceName.manual}
+                    </span>
+                    <WifiByHand device={{ id: d.id, name: d.name }} ap={wifi.ap_id} onDone={changed} />
+                  </>
+                ) : (
+                  <span className="src" title={wifi.quality ? `Signal as ${wifi.ap_name} hears it, from ${wifi.source}` : `From ${wifi.source}`}>
+                    {wifi.quality ?? wifi.source}
+                  </span>
+                )}
               </span>
             </li>
           )}

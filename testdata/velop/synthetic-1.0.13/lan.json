@@ -1,0 +1,21 @@
+{
+  "ipAddress": "10.0.0.1",
+  "networkPrefixLength": 24,
+  "isDHCPEnabled": true,
+  "dhcpSettings": {
+    "firstClientIPAddress": "10.0.0.10",
+    "lastClientIPAddress": "10.0.0.200",
+    "reservations": [
+      {
+        "macAddress": "02:00:00:7e:10:03",
+        "ipAddress": "10.0.0.23",
+        "description": "desktop-01"
+      },
+      {
+        "macAddress": "02:00:00:7e:10:09",
+        "ipAddress": "10.0.0.99",
+        "description": "nas-01"
+      }
+    ]
+  }
+}

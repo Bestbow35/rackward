@@ -50,7 +50,8 @@ type WiFiClient struct {
 	MAC       string `json:"mac"`
 	Band      string `json:"band,omitempty"`
 	Channel   int    `json:"channel,omitempty"`
-	// SignalDBm is the client's signal as the AP hears it (dBm, negative).
+	// SignalDBm is the client's signal as the AP hears it (dBm, negative), 0
+	// when the source doesn't say (decision 0137).
 	SignalDBm int  `json:"signal_dbm"`
 	NoiseDBm  *int `json:"noise_dbm,omitempty"`
 	// TxMbps / RxMbps are the AP's current rates to / from the client.

@@ -102,3 +102,35 @@ func TestSignalQuality(t *testing.T) {
 		}
 	}
 }
+
+// Said by hand (decision 0136): on the map without asking for every Wi-Fi
+// device, without a signal; what a source reports comes first.
+func TestWirelessByHand(t *testing.T) {
+	dev := func(id, name string, kind model.DeviceKind) diff.Device {
+		return diff.Device{Device: model.Device{ID: id, Name: name, Kind: kind, Status: model.StatusUp}, Present: true}
+	}
+	at := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	st := &diff.State{
+		// The access point was only ever found by its address: a client.
+		Devices: []diff.Device{dev("ap1", "node", model.KindClient), dev("ap2", "ap-yard", model.KindAP),
+			dev("plug", "plug", model.KindClient), dev("cam", "cam", model.KindOther)},
+		WiFi: []diff.WiFiState{{ReadAt: at, WiFiAP: model.WiFiAP{DeviceID: "ap2", Source: "unifi",
+			Clients: []model.WiFiClient{{DeviceID: "cam", Band: model.Band5, SignalDBm: -58}}}}},
+		ManualWiFi: []diff.ManualWiFi{{DeviceID: "plug", APID: "ap1", Added: at}, {DeviceID: "cam", APID: "ap1", Added: at}},
+	}
+	srv := apiServer(t, Deps{Data: wifiData{st: st}, Auth: AuthConfig{Mode: AuthNone}})
+	resp, body := do(t, nil, "GET", srv.URL+"/api/topology", "")
+	if resp.StatusCode != 200 {
+		t.Fatalf("topology: %d %s", resp.StatusCode, body)
+	}
+	topo := decode[Topology](t, body)
+	if len(topo.Nodes) != 4 || topo.WiFiMore != 0 || len(topo.Wireless) != 2 {
+		t.Fatalf("%d nodes, %d more, %+v", len(topo.Nodes), topo.WiFiMore, topo.Wireless)
+	}
+	if w := topo.Wireless[0]; w.DeviceID != "cam" || w.APID != "ap2" || w.ByHand || w.SignalDBm != -58 {
+		t.Errorf("reported: %+v", w)
+	}
+	if w := topo.Wireless[1]; w.DeviceID != "plug" || w.APID != "ap1" || !w.ByHand || w.SignalDBm != 0 || w.Quality != "" {
+		t.Errorf("by hand: %+v", w)
+	}
+}

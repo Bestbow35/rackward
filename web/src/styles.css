@@ -6174,6 +6174,13 @@ li.open .mr-why {
 .ms-wide {
   grid-column: 1 / -1;
 }
+.ms-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
 @media (max-width: 640px) {
   .ms-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -13440,10 +13447,10 @@ button.start-btn.on {
 .tk-made .code-block pre {
   user-select: all;
 }
-.tk-more {
+details.tk-more {
   margin-top: 10px;
 }
-.tk-more > summary {
+details.tk-more > summary {
   cursor: pointer;
 }
 .tk-routes {
@@ -13998,6 +14005,13 @@ a.wg-row-title:hover {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+.ms-icon {
+  display: grid;
+  gap: 8px;
+}
+.ms-icon .icon-grid {
+  max-height: 150px;
 }
 .icon-picker legend {
   font-size: 12.5px;

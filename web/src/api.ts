@@ -143,12 +143,13 @@ export interface WirelessLink {
   device_name: string;
   band?: "2.4" | "5" | "6";
   channel?: number;
-  signal_dbm: number;
-  quality: "excellent" | "good" | "fair" | "weak" | "very weak";
+  signal_dbm?: number; // none: nothing measured it
+  quality?: "excellent" | "good" | "fair" | "weak" | "very weak";
   tx_mbps?: number;
   rx_mbps?: number;
   source: string;
   read_at: string;
+  by_hand?: boolean; // said by hand, not reported (decision 0136)
 }
 
 export interface Topology {
@@ -710,6 +711,9 @@ export interface MediaAppDTO {
   takes_requests?: boolean;
   /** A custom app of which nothing says whether it is up; status then says "up" (decision 0134). */
   unchecked?: boolean;
+  /** A custom app's own icon, for light and for dark backgrounds (decision 0138). */
+  icon?: string;
+  icon_dark?: string;
 }
 export interface MediaEdgeDTO {
   from: string;
@@ -977,6 +981,9 @@ export interface MediaAppInfo {
   /** A custom app's: what it runs on (a device's ID, or its name from config.yaml) and the app it sends requests to. */
   runs_on?: string;
   sends_to?: string;
+  /** A custom app's icon: a bundled one's name, or "upload" with the image's hash (decision 0138). */
+  icon?: string;
+  icon_hash?: string;
 }
 export interface MediaAppInput {
   name?: string;
@@ -987,6 +994,7 @@ export interface MediaAppInput {
   enabled?: boolean;
   runs_on?: string;
   sends_to?: string;
+  icon?: string;
 }
 export interface MediaSuggestion {
   kind: string;
@@ -3486,14 +3494,8 @@ export const api = {
   removeGroup: (name: string) => call<void>("DELETE", `/api/home/groups/${encodeURIComponent(name)}`),
   orderGroups: (names: string[]) => call<void>("PUT", "/api/home/groups-order", { names }),
   searchIcons: (q: string) => call<IconHit[]>("GET", `/api/home/icons/search?q=${encodeURIComponent(q)}`),
-  uploadIcon: (key: string, variant: "main" | "other", file: Blob) =>
-    fetch(`/api/home/icons/upload/${encodeURIComponent(key)}/${variant}`, {
-      method: "PUT",
-      body: file,
-      credentials: "same-origin",
-    }).then(async (r) => {
-      if (!r.ok) throw new HttpError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? r.statusText);
-    }),
+  uploadIcon: (key: string, variant: "main" | "other", file: Blob) => putImage(`/api/home/icons/upload/${encodeURIComponent(key)}/${variant}`, file),
+  uploadMediaIcon: (app: string, file: Blob) => putImage(`/api/media/apps/${encodeURIComponent(app)}/icon`, file),
   removeIcon: (key: string, variant: "main" | "other") =>
     call<void>("DELETE", `/api/home/icons/upload/${encodeURIComponent(key)}/${variant}`),
   settings: () => call<UISettings>("GET", "/api/settings"),
@@ -3555,6 +3557,8 @@ export const api = {
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
   addCable: (a: CableEnd, b: CableEnd) => call<{ id: string }>("POST", "/api/links", { a, b }),
+  setWiFi: (id: string, ap: string) => call<void>("PUT", `/api/devices/${encodeURIComponent(id)}/wifi`, { ap_id: ap }),
+  removeWiFi: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}/wifi`),
   removeCable: (id: string) => call<void>("DELETE", `/api/links/${encodeURIComponent(id)}`),
   suggestions: (all = false) => call<{ suggestions: SuggestionDTO[] }>("GET", `/api/suggestions${all ? "?all=1" : ""}`),
   acceptSuggestion: (id: string, name: string, gear = "") =>

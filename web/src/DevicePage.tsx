@@ -469,7 +469,13 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
         <div className="dev-cols">
           <div className="dev-main">
             {sel && <PortCard p={sel} onClose={() => select(null)} />}
-            <WirelessCard id={d.id} links={d.wireless} />
+            <WirelessCard
+              id={d.id}
+              name={d.name}
+              links={d.wireless}
+              offer={(d.kind === "client" || d.kind === "other") && !d.guest_kind && !d.bmc_of && d.links.length === 0}
+              onChanged={reload}
+            />
             <RouterCard deviceId={d.id} refresh={d.last_seen} />
             <DNSCard deviceId={d.id} refresh={d.last_seen} />
 

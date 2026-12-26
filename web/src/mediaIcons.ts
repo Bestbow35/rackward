@@ -22,11 +22,15 @@ const hostOf = (u: string | undefined): string => {
 /** Does this card open the app at that address (itself, or one of the other addresses it folds in)? */
 const opens = (t: HomeTile, host: string) => !!host && [t.url, ...(t.also ?? []).map((x) => x.url)].some((u) => hostOf(u) === host);
 
-/** Each app's icon by its name; an app with no Home card (or one with no icon) is left out. */
+/** Each app's icon by its name; a custom app's own one comes first (decision 0138); an app with no Home card (or one with no icon) is left out. */
 export function appIcons(apps: MediaAppDTO[], tiles: HomeTile[]): Record<string, AppIcon> {
   const withIcon = tiles.filter((t) => t.icon);
   const out: Record<string, AppIcon> = {};
   for (const a of apps) {
+    if (a.icon) {
+      out[a.name] = { icon: a.icon, dark: a.icon_dark };
+      continue;
+    }
     const slugs = SLUGS[a.kind] ?? [a.kind];
     const host = hostOf(a.url);
     const same = withIcon.filter((t) => t.app && slugs.includes(t.app));

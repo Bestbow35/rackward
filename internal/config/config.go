@@ -293,6 +293,8 @@ type Collectors struct {
 	PfSense  []PfSense  `yaml:"pfsense"`
 	// FritzBox is a FRITZ!Box over TR-064 (decision 0080).
 	FritzBox []FritzBox `yaml:"fritzbox"`
+	// Velop is a Linksys Velop mesh over JNAP (decision 0137).
+	Velop []Velop `yaml:"velop"`
 	// Backups (M18, decision 0033).
 	PBS          []PBS          `yaml:"pbs"`
 	BackupStatus []BackupStatus `yaml:"backup_status"`
@@ -365,6 +367,13 @@ type OPNsense struct {
 type FritzBox struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// Velop is a Linksys Velop mesh read through its main node with the admin
+// password: it has no login that can only read (setup guide §5f, decision 0137).
+type Velop struct {
+	Common   `yaml:",inline"`
 	Password string `yaml:"password"`
 }
 

@@ -44,6 +44,12 @@ Online hosts are the ARP-like neighbours, DHCP hosts the leases; the box's updat
 (`info.Updates`). The digest transport replays a SOAP body (GetBody). Raw files are JSON written by Fetch
 (`wire_fritzbox.go`). Fixture: `testdata/fritzbox/synthetic-7.57/` (synthetic, from FRITZ!'s TR-064 documents).
 
+**Linksys Velop** (decision 0137): JNAP, `POST /JNAP/` with the action in `X-JNAP-Action`, as `admin` with its password: there is no
+read-only login. `velopReads` lists the only eight actions sent; each version follows the services `core/GetDeviceInfo` lists. A refused
+password pauses the reader for an hour (`loginPause`), so it can't lock the admin account. The main node is the router (an access point in
+bridge mode), the other nodes are access points, and `Snapshot.WiFi` says who is on which, a wireless mesh link included; a signal older than
+`freshSignal` is left out (`SignalDBm` 0). Fixture: `testdata/velop/synthetic-1.0.13/` (synthetic).
+
 Raw files: one JSON per endpoint, plus `_host.txt` (the router's address from its URL), `_at.txt` (read time:
 relative lease / handshake times are made absolute with it) and `_missing.txt`. Parse is pure over those.
 

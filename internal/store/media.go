@@ -484,17 +484,23 @@ type MediaSource struct {
 	// A custom app's (decision 0134): the device it runs on, and the app it sends requests to.
 	RunsOn  string
 	SendsTo string
+	// Icon: a custom app's (decision 0138): a bundled icon's name, MediaIconUpload, or "". IconHash: the uploaded image's.
+	Icon     string
+	IconHash string
 }
+
+// MediaIconUpload is a custom app's Icon when its image was uploaded (media_icon).
+const MediaIconUpload = "upload"
 
 // MediaSources lists the UI-added media apps.
 func (s *Store) MediaSources(ctx context.Context) ([]MediaSource, error) {
 	var out []MediaSource
-	err := s.each(ctx, "media sources", `SELECT name, kind, url, api_key, insecure, enabled, updated_at, runs_on, sends_to FROM media_source
-		ORDER BY name`, func(rows *sql.Rows) error {
+	err := s.each(ctx, "media sources", `SELECT name, kind, url, api_key, insecure, enabled, updated_at, runs_on, sends_to, icon,
+		COALESCE((SELECT hash FROM media_icon WHERE app = media_source.name), '') FROM media_source ORDER BY name`, func(rows *sql.Rows) error {
 		var m MediaSource
 		var insecure, enabled int
 		var upd string
-		if err := rows.Scan(&m.Name, &m.Kind, &m.URL, &m.SealedKey, &insecure, &enabled, &upd, &m.RunsOn, &m.SendsTo); err != nil {
+		if err := rows.Scan(&m.Name, &m.Kind, &m.URL, &m.SealedKey, &insecure, &enabled, &upd, &m.RunsOn, &m.SendsTo, &m.Icon, &m.IconHash); err != nil {
 			return err
 		}
 		m.Insecure, m.Enabled, m.UpdatedAt = insecure == 1, enabled == 1, parseOptTS(upd)
@@ -509,8 +515,8 @@ var ErrExists = errors.New("store: already exists")
 
 // AddMediaSource stores a new UI-added app.
 func (s *Store) AddMediaSource(ctx context.Context, m MediaSource) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO media_source (name, kind, url, api_key, insecure, enabled, runs_on, sends_to)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, m.Name, m.Kind, m.URL, m.SealedKey, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO media_source (name, kind, url, api_key, insecure, enabled, runs_on, sends_to, icon)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.Name, m.Kind, m.URL, m.SealedKey, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo, m.Icon)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return ErrExists
 	}
@@ -520,22 +526,54 @@ func (s *Store) AddMediaSource(ctx context.Context, m MediaSource) error {
 // UpdateMediaSource replaces a UI-added app's settings (and key, if SealedKey
 // is set; "" keeps the stored one).
 func (s *Store) UpdateMediaSource(ctx context.Context, m MediaSource, keepKey bool) error {
-	q := `UPDATE media_source SET url = ?, insecure = ?, enabled = ?, runs_on = ?, sends_to = ?, api_key = ?,
+	q := `UPDATE media_source SET url = ?, insecure = ?, enabled = ?, runs_on = ?, sends_to = ?, icon = ?, api_key = ?,
 		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE name = ?`
-	args := []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo, m.SealedKey, m.Name}
+	args := []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo, m.Icon, m.SealedKey, m.Name}
 	if keepKey {
-		q = `UPDATE media_source SET url = ?, insecure = ?, enabled = ?, runs_on = ?, sends_to = ?,
+		q = `UPDATE media_source SET url = ?, insecure = ?, enabled = ?, runs_on = ?, sends_to = ?, icon = ?,
 			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE name = ?`
-		args = []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo, m.Name}
+		args = []any{m.URL, b2i(m.Insecure), b2i(m.Enabled), m.RunsOn, m.SendsTo, m.Icon, m.Name}
 	}
-	res, err := s.db.ExecContext(ctx, q, args...)
-	if err != nil {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, q, args...)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		if m.Icon == MediaIconUpload {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM media_icon WHERE app = ?`, m.Name)
 		return err
+	})
+}
+
+// SetMediaIcon stores the image uploaded for a UI-added custom app, which then wears it (decision 0138).
+func (s *Store) SetMediaIcon(ctx context.Context, app string, data []byte, typ, hash string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE media_source SET icon = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+			WHERE name = ? AND kind = 'custom'`, MediaIconUpload, app)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO media_icon (app, data, type, hash) VALUES (?, ?, ?, ?)
+			ON CONFLICT (app) DO UPDATE SET data = excluded.data, type = excluded.type, hash = excluded.hash`, app, data, typ, hash)
+		return err
+	})
+}
+
+// MediaIcon returns the image uploaded for a custom app and its type; ErrNotFound when there is none.
+func (s *Store) MediaIcon(ctx context.Context, app string) (data []byte, typ string, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT data, type FROM media_icon WHERE app = ?`, app).Scan(&data, &typ)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return data, typ, err
 }
 
 // DeleteMediaSource removes a UI-added app.

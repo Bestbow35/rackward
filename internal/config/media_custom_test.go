@@ -10,7 +10,9 @@ func TestCheckCustomMediaApp(t *testing.T) {
 		want string // the field with a problem, "" for none
 	}{
 		"name only":          {MediaApp{Name: "Discord bot", Kind: MediaCustom}, ""},
-		"all it can have":    {MediaApp{Name: "Discord bot", Kind: MediaCustom, URL: "http://10.0.0.9:8080", RunsOn: "bot-01", SendsTo: "seerr"}, ""},
+		"all it can have":    {MediaApp{Name: "Discord bot", Kind: MediaCustom, URL: "http://10.0.0.9:8080", RunsOn: "bot-01", SendsTo: "seerr", Icon: "discord"}, ""},
+		"an unknown icon":    {MediaApp{Name: "Discord bot", Kind: MediaCustom, Icon: "no-such-icon"}, "icon"},
+		"an icon for Seerr":  {MediaApp{Name: "seerr", Kind: MediaSeerr, URL: "http://10.0.0.8", APIKey: "x", Icon: "discord"}, "icon"},
 		"not a web address":  {MediaApp{Name: "Discord bot", Kind: MediaCustom, URL: "ftp://10.0.0.9"}, "url"},
 		"a login in the URL": {MediaApp{Name: "Discord bot", Kind: MediaCustom, URL: "http://a:b@10.0.0.9"}, "url"},
 		"a key":              {MediaApp{Name: "Discord bot", Kind: MediaCustom, APIKey: "x"}, "api_key"},

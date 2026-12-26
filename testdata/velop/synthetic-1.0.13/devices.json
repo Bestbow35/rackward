@@ -1,0 +1,249 @@
+{
+  "devices": [
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a1",
+      "nodeType": "Master",
+      "friendlyName": "velop-main",
+      "model": {
+        "manufacturer": "Linksys",
+        "modelNumber": "MX42"
+      },
+      "unit": {
+        "serialNumber": "00TEST0000",
+        "firmwareVersion": "1.0.13.216602"
+      },
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7E:00:01",
+          "interfaceType": "Wired"
+        },
+        {
+          "macAddress": "02:00:00:7E:00:02",
+          "interfaceType": "Wireless"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7E:00:01",
+          "ipAddress": "10.0.0.1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "userDeviceName",
+          "value": "node-01"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a2",
+      "nodeType": "Slave",
+      "friendlyName": "velop-2",
+      "model": {
+        "manufacturer": "Linksys",
+        "modelNumber": "MX42"
+      },
+      "unit": {
+        "serialNumber": "00TEST0001",
+        "firmwareVersion": "1.0.13.216602"
+      },
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7E:00:11",
+          "interfaceType": "Wireless"
+        },
+        {
+          "macAddress": "02:00:00:7E:00:12",
+          "interfaceType": "Wired"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7E:00:11",
+          "ipAddress": "10.0.0.2",
+          "parentDeviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "userDeviceName",
+          "value": "node-02"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a3",
+      "nodeType": "Slave",
+      "friendlyName": "velop-3",
+      "model": {
+        "manufacturer": "Linksys",
+        "modelNumber": "WHW03"
+      },
+      "unit": {
+        "serialNumber": "00TEST0002",
+        "firmwareVersion": "1.0.13.216602"
+      },
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7E:00:21",
+          "interfaceType": "Wired"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7E:00:21",
+          "ipAddress": "10.0.0.3",
+          "parentDeviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "userDeviceName",
+          "value": "node-03"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a4",
+      "nodeType": "Slave",
+      "friendlyName": "velop-4",
+      "model": {
+        "manufacturer": "Linksys",
+        "modelNumber": "WHW03"
+      },
+      "unit": {
+        "serialNumber": "00TEST0003",
+        "firmwareVersion": "1.0.13.216602"
+      },
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7E:00:31",
+          "interfaceType": "Wired"
+        }
+      ],
+      "properties": [
+        {
+          "name": "userDeviceName",
+          "value": "node-04"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-020000000101",
+      "friendlyName": "phone-01",
+      "model": {},
+      "unit": {},
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7e:10:01",
+          "interfaceType": "Wireless",
+          "band": "5GHz"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7e:10:01",
+          "ipAddress": "10.0.0.21",
+          "parentDeviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a2"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-020000000102",
+      "friendlyName": "ESP_7E1002",
+      "model": {},
+      "unit": {},
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7e:10:02",
+          "interfaceType": "Wireless",
+          "band": "2.4GHz"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7e:10:02",
+          "ipAddress": "10.0.0.22",
+          "parentDeviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "userDeviceName",
+          "value": "Garden sensor"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-020000000103",
+      "friendlyName": "desktop-01",
+      "model": {},
+      "unit": {},
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7e:10:03",
+          "interfaceType": "Wired"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7e:10:03",
+          "ipAddress": "10.0.0.23",
+          "parentDeviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a3"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-020000000104",
+      "friendlyName": "tablet-01",
+      "model": {},
+      "unit": {},
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7e:10:04",
+          "interfaceType": "Wireless",
+          "band": "5GHz"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-020000000105",
+      "friendlyName": "plug-01",
+      "model": {},
+      "unit": {},
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7e:10:05",
+          "interfaceType": "Unknown"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7e:10:05",
+          "ipAddress": "10.0.0.25"
+        }
+      ]
+    },
+    {
+      "deviceID": "6e3a1c52-0b1d-4c7e-9a10-020000000106",
+      "friendlyName": "guest-phone",
+      "model": {},
+      "unit": {},
+      "knownInterfaces": [
+        {
+          "macAddress": "02:00:00:7e:10:06",
+          "interfaceType": "Wireless",
+          "band": "5GHz"
+        }
+      ],
+      "connections": [
+        {
+          "macAddress": "02:00:00:7e:10:06",
+          "ipAddress": "10.0.1.10",
+          "parentDeviceID": "6e3a1c52-0b1d-4c7e-9a10-0200000000a1",
+          "isGuest": true
+        }
+      ]
+    }
+  ]
+}

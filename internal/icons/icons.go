@@ -44,9 +44,13 @@ var Names = map[string]string{
 	"pelican":        "pelican-panel",
 }
 
+// Extra are icons of what a custom media app usually is (decision 0138): a chat service's bot, or a script. No app
+// Rackward recognises, so only the picker offers them.
+var Extra = []string{"discord", "matrix", "python", "signal", "slack", "telegram", "whatsapp"}
+
 // Icon is one bundled icon.
 type Icon struct {
-	App     string   `json:"app"`               // the recognised app's slug
+	App     string   `json:"app"`               // the recognised app's slug, or one of Extra
 	Name    string   `json:"name"`              // dashboard-icons name
 	Aliases []string `json:"aliases,omitempty"` // for the picker's search
 	Type    string   `json:"type"`              // svg | png

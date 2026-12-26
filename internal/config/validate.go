@@ -329,6 +329,13 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".password", x.Password)
 		}
 	}
+	for i, x := range c.Collectors.Velop {
+		p := fmt.Sprintf("collectors.velop[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".password", x.Password)
+		}
+	}
 	for i, x := range c.Collectors.PBS {
 		p := fmt.Sprintf("collectors.pbs[%d]", i)
 		checkHTTP(p, x.Common)

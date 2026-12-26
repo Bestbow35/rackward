@@ -372,6 +372,30 @@ var guides = map[string]kindInfo{
 			},
 			Doc: "§5e FRITZ!Box",
 		}},
+	"velop": {Category: "network",
+		Adds: "A Linksys Velop mesh: every node, which node each device is on (Wi-Fi with its band and signal), how the nodes reach each other, DHCP leases, firmware updates, and the internet connection's state (alerts when it's down). Works in bridge mode too, without the router parts.",
+		Guide: Guide{
+			Needs: []string{
+				"A Velop mesh with its main (parent) node set up. Newest models that only work with the Linksys app may not answer; tell us if yours doesn't.",
+				"The admin password of the Velop itself (the one its web page asks for).",
+				"The Rackward host must reach the main node on TCP 80 (or 443 for https).",
+			},
+			Steps: []GuideStep{
+				{Text: "Find the main node's address. If the Velop is your router, it's your gateway (the address your devices use as router). In bridge mode, look it up in your router's device list."},
+				{Text: "Open that address in a browser and sign in with the admin password, to be sure it's the right one. A Velop locks its admin account after some wrong passwords."},
+				{Text: "In Rackward: that address and the admin password. For https://, the Velop's certificate is self-signed: tick \"Don't verify the TLS certificate\"."},
+				{Text: stepTest},
+			},
+			Check: "This access is not read-only on the Velop's side: Linksys has no login that can only read, and the admin password can change everything. Rackward sends a fixed list of eight reads and refuses anything else before it leaves. The password is stored encrypted. Over http:// it crosses your network readable, as it does when you sign in to the Velop's own page. If you'd rather not store it, add the nodes by hand (Map → Add → Device) and put devices on them with Map → Add → Wi-Fi.",
+			Tips: []string{
+				"\"refused the admin password\": Rackward then waits an hour before it tries again, so it doesn't lock the admin account. Save the source with the right password to try at once.",
+				"\"this is one of the other nodes\": use the main node's address.",
+				"\"isn't a Velop mesh\": it's another Linksys router, which isn't supported.",
+				"No signal beside some devices: the nodes measure only now and then, and Rackward doesn't make them. A reading older than an hour isn't shown.",
+				"Devices on a cable are listed, but not which port: the Velop doesn't say. Add the cable by hand if you want it on the map.",
+			},
+			Doc: "§5f Linksys Velop",
+		}},
 	"pfsense": {Category: "network",
 		Adds: "A pfSense firewall: interfaces and VLANs, each gateway's state (alerts when the WAN is down), the ARP table, DHCP leases, port forwards, WireGuard and OpenVPN peers.",
 		Guide: Guide{
