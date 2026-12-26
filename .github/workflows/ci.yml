@@ -1,4 +1,5 @@
-# Build, vet, tests and lint on a plain runner; the tests also run with the race detector.
+# Build, vet, tests and lint on a plain runner. The race detector runs on pull requests here,
+# and before every release in release.yml.
 name: ci
 
 on:
@@ -36,7 +37,8 @@ jobs:
       - name: Vet
         run: make vet
 
-      # A pull request is merged on this job alone, so it runs them here; a push has the race job below.
+      # A pull request is merged on this job alone, so it runs them here. A push to main doesn't:
+      # a release runs them itself (release.yml), and both start from the same push.
       - name: Test (race)
         if: github.event_name == 'pull_request'
         run: make test-race
@@ -64,21 +66,3 @@ jobs:
         run: |
           ./rackward version
           file rackward | grep -q 'statically linked'
-
-  # The race detector, split so that the slowest package doesn't hold up the rest (decision 0131).
-  race:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [api, store, rest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      - name: Test (race)
-        run: make test-race-${{ matrix.part }}

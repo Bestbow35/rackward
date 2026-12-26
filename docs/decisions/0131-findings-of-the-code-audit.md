@@ -25,7 +25,7 @@ trusted for where it said it came from.
 - **`X-Forwarded-For` is read from the right** and only from `trusted_proxies`, now in every auth mode (default: this host). Sign-in attempts
   count per client and before the password is checked.
 - **The admin account is created only from nearby** (private addresses and this host's networks).
-- **CI** runs the race detector on every push and before a release, the rollback once as root, and attests the release files.
+- **CI** runs the race detector on pull requests and before a release (until v1.20.0 also on every push to main, which ran it twice per release), the rollback once as root, and attests the release files.
 
 ## Consequences
 - With `auth: none` behind a public name, Rackward has to be told that name once. The refusal says how.
