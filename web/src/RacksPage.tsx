@@ -35,6 +35,7 @@ import { useTouchDrag } from "./useTouchDrag";
 import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearOf, gearPortText, gearPreset, gearUnits, isGear, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
 import { GearParts } from "./GearParts";
 import { GearPicker, gearLine, PickStep, type GearPickerProps } from "./GearPicker";
+import { showing } from "./showing";
 import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Preset } from "./hardware";
 import { closeTo, href, navigate, useViewState, type Route } from "./route";
 import { useStream } from "./useStream";
@@ -81,7 +82,7 @@ function deviceText(n: TopoNode): string {
 
 /** A library look for a device: from its model, else from its name (a server named after its model). */
 function matchDevice(n: TopoNode): Preset | undefined {
-  return matchPreset(deviceText(n)) ?? matchPreset(n.name);
+  return matchPreset(deviceText(n)) ?? matchPreset(n.hardware ?? n.name);
 }
 
 /** What mounting a device creates: its type, look and height. */
@@ -729,7 +730,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   // A link to one rack: bring it into view.
   const haveRacks = !!racks?.length;
   useEffect(() => {
-    if (!target.rack || !haveRacks) return;
+    if (!target.rack || !haveRacks || showing) return; // a picture shows that rack alone
     const el = document.querySelector(`.rk-racks [data-rack="${target.rack}"]`);
     el?.scrollIntoView({ block: "start", behavior: "smooth" });
     el?.classList.add("called");

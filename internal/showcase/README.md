@@ -1,17 +1,16 @@
-# internal/showcase — M25 (decision 0041)
-Pictures of the lab to show off, drawn as SVG on the server, and the public share page. Pure: no store, no network.
+# internal/showcase — M25 (decisions 0041, 0132)
+The lab with made-up names: what the showcase's frame reads instead of the real answers, the stats card, and the public share page.
+Pure: no store, no network.
 
-- Inputs are its own small types (`Device`, `Link`, `Map`, `Rack`, `RackItem`, `Stats`): only what they carry can reach
-  an image. Device IDs are for joining and are never drawn (they can hold MACs or serials); no port labels, no notes.
-- `Scrubber` (`NewScrubber(on, hideNames, devices)`): devices become `<kind>-NN` numbered by map position (never a name a
-  device really has), or no name; racks `Rack N`; unlinked rack items their kind; IPv4 addresses a fake `10.x.y` /24 per
-  real /24, host octet kept, in no real /24; IPv6 is never drawn scrubbed. Off = real values (downloads only).
-- `MapSVG`, `RackSVG`, `CardSVG`: presentation attributes only (no `style=`), system fonts, light or dark, a size so the
-  browser can rasterize them to PNG. Bond members / parallel cables between two devices are one line ("×2 20G").
-- `Guard` (`NewGuard(secrets, Allowed(devices), scrubber.FakeIPs())`): `Check` lists every known name, hostname, domain
-  (and its registrable part), serial, MAC (any spelling), real IP, any MAC-shaped string and any IPv4 the scrubber didn't
-  hand out, in the raw and entity-decoded text, case-insensitive, names also hex-encoded; short names as whole words.
-  Product words (vendors, models, kinds, rack item kinds), already-generic names (`server-01`) and the pictures'
-  own words (`rackward`, `uptime`, their markup) aren't secrets; a name that is only part of such a word is found
-  as a whole word.
-- `Page` + `PageCSP`: the share page (inline SVGs, a download link each, no script; its one style allowed by hash).
+- `Names` (`NewNames(vocab)`, one per process) gives every identifier a made-up one and keeps to it. `Learn(Lab)` takes in what the store
+  knows; names given before stay. Devices are numbered by kind and place on the map (`switch-02`, `camera-01`), never by a name
+  somebody has; racks `Rack 1`; IPv4 a made-up `10.x.y` per real /24 with the host part kept; MACs, serials, domains likewise.
+- `Names.Clean(route, body, Options)` rewrites one JSON answer. Each text goes through its field's rule (`rules.go`, looked up as
+  `route:parent.key`, `parent.key`, `route:key`, `key`), then through one more search; what still identifies the lab becomes `•••`.
+  **A field without a rule is left out** and listed in `Cleaned.Undecided`; the API logs those at debug and `TestShowcaseOnTheDemo` fails on them.
+- **Adding a field to an answer the pages read:** give it a rule. `rKeep` only for Rackward's own words, times and products; `rText` for a sentence
+  Rackward writes; `rSaid` for another program's words; `named("…")` for what people name; `rDrop` if a picture doesn't need it.
+- `Names.Find(text)` lists what in a text identifies the lab; empty = safe. Ordinary words, products and the UI's own words don't count
+  (`words.go`, `vocab`).
+- `PNG` checks an uploaded picture and keeps only what draws it. `CardSVG` draws the stats card, `Summary` says it in a line.
+- `Page` + `PageCSP`: the share page (pictures with a download link each, no script; its one style allowed by hash).

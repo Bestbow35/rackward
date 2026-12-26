@@ -193,6 +193,15 @@ func New(src Source, types []*DeviceType, unifi UniFiTable) *Catalog {
 // Len is the number of device types.
 func (c *Catalog) Len() int { return len(c.types) }
 
+// Models are the names of every model, as makers write them.
+func (c *Catalog) Models() []string {
+	out := make([]string, 0, len(c.types))
+	for _, t := range c.types {
+		out = append(out, t.Model)
+	}
+	return out
+}
+
 // BySlug returns a device type by its library slug.
 func (c *Catalog) BySlug(slug string) *DeviceType { return c.bySlug[slug] }
 

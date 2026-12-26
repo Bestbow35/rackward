@@ -8,9 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
-	"net/netip"
-	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,8 +22,10 @@ import (
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
-// Showcase (M25, decision 0041): scrubbed images of the map, a rack or a
-// stats card, and public share links that serve a frozen snapshot of them.
+// Showcase (M25, decisions 0041 and 0132): pictures of the real pages with
+// every name and address replaced, and public share links that serve a frozen
+// copy of them. The pages are drawn by the UI itself, in a frame that only gets
+// scrubbed data (showcase_data.go); the stats card is drawn here.
 
 // ShowcaseData is the store's side of the showcase.
 type ShowcaseData interface {
@@ -36,6 +38,7 @@ type ShowcaseData interface {
 	ShareByID(ctx context.Context, id int64) (store.Share, error)
 	ShareByToken(ctx context.Context, token string) (store.Share, error)
 	SetShareParts(ctx context.Context, id int64, parts []store.SharePart, now time.Time) error
+	ShareImage(ctx context.Context, id int64, n int) ([]byte, error)
 	DeleteShare(ctx context.Context, id int64) error
 	ShareViewed(ctx context.Context, id int64, at time.Time) error
 }
@@ -45,115 +48,69 @@ const sharingKey = "showcase.sharing"
 func (s *server) showcaseData(w http.ResponseWriter) (ShowcaseData, bool) {
 	m, ok := s.data.(ShowcaseData)
 	if !ok {
-		writeError(w, http.StatusServiceUnavailable, "this store can't make showcase images")
+		writeError(w, http.StatusServiceUnavailable, "this store can't make a showcase")
 	}
 	return m, ok
 }
 
-// ShowSpec is what to draw and how: one image for a download, any number for
-// a share link.
+// ShowSpec is what a share link shows and how, so that Refresh takes the same
+// pictures again.
 type ShowSpec struct {
-	Items     []string `json:"items"` // map | card | rack:<id>
-	Scrub     *bool    `json:"scrub,omitempty"`
-	HideNames bool     `json:"hide_names,omitempty"`
+	Items     []string `json:"items"`                // card | rack:<id> | a page: map, home, services…
+	HideNames bool     `json:"hide_names,omitempty"` // kinds instead of made-up names
 	Models    *bool    `json:"models,omitempty"`
 	Addresses bool     `json:"addresses,omitempty"`
+	Titles    bool     `json:"titles,omitempty"` // real names of films, series, albums and books
 	Dark      bool     `json:"dark,omitempty"`
+	Size      string   `json:"size,omitempty"`    // desktop | large | phone
+	Whole     []string `json:"whole,omitempty"`   // items shown from top to bottom, not one screen of them
+	Sidebar   bool     `json:"sidebar,omitempty"` // with the menu
 	Title     string   `json:"title,omitempty"`
 }
 
-func (sp ShowSpec) options() showcase.Options {
-	return showcase.Options{Scrub: sp.Scrub == nil || *sp.Scrub, HideNames: sp.HideNames, Models: sp.Models == nil || *sp.Models,
-		Addresses: sp.Addresses, Dark: sp.Dark, Title: sp.Title}
+// showPages are the pages the showcase offers, with the title of their picture.
+var showPages = map[string]string{
+	"home": "Home", "map": "Network map", "racks": "Racks", "media": "Media", "services": "Services", "health": "Health",
+	"power": "Power", "backups": "Backups", "updates": "Updates", "ipam": "IP addresses", "exposure": "Exposure",
+	"domains": "Domains", "alerts": "Alerts", "assets": "Assets", "models": "Models",
 }
+
+// maxPictures bounds a share link.
+const maxPictures = 24
 
 func (sp ShowSpec) check() error {
 	if len(sp.Items) == 0 {
-		return errors.New("choose at least one image")
+		return errors.New("choose at least one picture")
 	}
-	if len(sp.Items) > 12 {
-		return errors.New("at most 12 images")
+	if len(sp.Items) > maxPictures {
+		return fmt.Errorf("at most %d pictures", maxPictures)
 	}
 	if utf8.RuneCountInString(sp.Title) > 80 {
 		return errors.New("title: at most 80 characters")
 	}
-	for _, it := range sp.Items {
-		if it == "map" || it == "card" {
+	if sp.Size != "" && sp.Size != "desktop" && sp.Size != "large" && sp.Size != "phone" {
+		return errors.New("size: desktop, large or phone")
+	}
+	for _, it := range append(slices.Clone(sp.Items), sp.Whole...) {
+		if _, ok := showPages[it]; ok || it == "card" {
 			continue
 		}
-		if id, ok := strings.CutPrefix(it, "rack:"); ok {
-			if n, err := strconv.ParseInt(id, 10, 64); err == nil && n > 0 {
-				continue
-			}
+		if _, ok := rackItem(it); ok {
+			continue
 		}
-		return fmt.Errorf("unknown image %q (map, card or rack:<id>)", it)
+		return fmt.Errorf("unknown picture %q", it)
 	}
 	return nil
 }
 
-// showLab is everything an image may draw, read once per request.
-type showLab struct {
-	all     []showcase.Device // every device an image may name
-	m       showcase.Map
-	racks   []store.Rack
-	stats   showcase.Stats
-	secrets showcase.Secrets
-}
-
-func (s *server) loadShowLab(ctx context.Context, sd ShowcaseData) (*showLab, error) {
-	st, err := s.data.LoadState(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ix := newIndex(st)
-	topo, err := s.buildTopology(ctx, ix, false)
-	if err != nil {
-		return nil, err
-	}
-	racks, err := sd.Racks(ctx)
-	if err != nil {
-		return nil, err
-	}
-	assets, err := sd.Assets(ctx)
-	if err != nil {
-		return nil, err
-	}
-	lab := &showLab{racks: racks}
-	onMap := map[string]bool{}
-	for _, n := range topo.Nodes {
-		d := showcase.Device{ID: n.ID, Name: n.Name, Kind: string(n.Kind), Vendor: n.Vendor, Model: cmp.Or(n.ModelName, n.Model),
-			IP: n.MgmtIP, Status: string(n.Status)}
-		if n.Guests != nil {
-			d.Guests, d.Running = n.Guests.Total, n.Guests.Running
-		}
-		if n.Position != nil {
-			d.X, d.Y, d.Placed = n.Position.X, n.Position.Y, true
-		}
-		onMap[n.ID] = true
-		lab.m.Devices = append(lab.m.Devices, d)
-	}
-	lab.all = append(lab.all, lab.m.Devices...)
-	for _, rk := range racks {
-		for _, it := range rk.Items {
-			if d := ix.devices[it.DeviceID]; d != nil && !onMap[d.ID] {
-				onMap[d.ID] = true
-				dto := deviceDTO(d)
-				lab.all = append(lab.all, showcase.Device{ID: d.ID, Name: dto.Name, Kind: string(d.Kind), Vendor: d.Vendor,
-					Model: cmp.Or(s.modelName(ctx, d), d.Model), IP: d.MgmtIP, Status: string(dto.Status)})
-			}
-		}
-	}
-	for _, l := range topo.Links {
-		lab.m.Links = append(lab.m.Links, showcase.Link{A: l.A.DeviceID, B: l.B.DeviceID, SpeedMbps: l.SpeedMbps,
-			Source: string(l.Source), Down: l.Status == "down"})
-	}
-	lab.stats = s.showStats(ctx, st, lab.m)
-	lab.secrets = labSecrets(st, racks, assets)
-	return lab, nil
+func rackItem(it string) (int64, bool) {
+	id, ok := strings.CutPrefix(it, "rack:")
+	n, err := strconv.ParseInt(id, 10, 64)
+	return n, ok && err == nil && n > 0
 }
 
 // showStats are the stats card's numbers.
-func (s *server) showStats(ctx context.Context, st *diff.State, m showcase.Map) showcase.Stats {
+func (s *server) showStats(ctx context.Context, st *diff.State, links []showcase.Link) showcase.Stats {
 	var out showcase.Stats
 	for i := range st.Devices {
 		d := &st.Devices[i]
@@ -165,7 +122,7 @@ func (s *server) showStats(ctx context.Context, st *diff.State, m showcase.Map) 
 			out.Devices++
 		}
 	}
-	out.Links, out.FastLinks = showcase.Cables(m)
+	out.Links, out.FastLinks = showcase.Cables(links)
 	if sd, ok := s.data.(ServiceData); ok {
 		if svcs, err := sd.Services(ctx); err == nil {
 			now := time.Now()
@@ -197,160 +154,26 @@ func (s *server) showStats(ctx context.Context, st *diff.State, m showcase.Map) 
 	return out
 }
 
-// labSecrets are every identifier the store holds (decision 0041).
-func labSecrets(st *diff.State, racks []store.Rack, assets []store.Asset) showcase.Secrets {
-	var sec showcase.Secrets
-	word := func(xs ...string) {
-		for _, x := range xs {
-			if strings.TrimSpace(x) != "" {
-				sec.Words = append(sec.Words, x)
-			}
-		}
+// readStats reads the lab and counts it.
+func (s *server) readStats(ctx context.Context) (showcase.Stats, error) {
+	st, err := s.data.LoadState(ctx)
+	if err != nil {
+		return showcase.Stats{}, err
 	}
-	ip := func(x string) {
-		if _, err := netip.ParseAddr(x); err == nil {
-			sec.IPs = append(sec.IPs, x)
-		}
+	topo, err := s.buildTopology(ctx, newIndex(st), false)
+	if err != nil {
+		return showcase.Stats{}, err
 	}
-	mac := func(x string) {
-		if model.MustMAC(x) != "" {
-			sec.MACs = append(sec.MACs, x)
-		}
+	links := make([]showcase.Link, 0, len(topo.Links))
+	for _, l := range topo.Links {
+		links = append(links, showcase.Link{A: l.A.DeviceID, B: l.B.DeviceID, SpeedMbps: l.SpeedMbps, Down: l.Status == "down"})
 	}
-	for i := range st.Devices {
-		d := &st.Devices[i]
-		word(d.Name, d.Hostname, displayName(d))
-		ip(d.MgmtIP)
-		for _, m := range d.MACs {
-			mac(m)
-		}
-		if model.MustMAC(d.ChassisID) != "" {
-			mac(d.ChassisID)
-		} else if d.ChassisID != "" {
-			sec.Serials = append(sec.Serials, d.ChassisID)
-		}
-		if d.Serial != "" {
-			sec.Serials = append(sec.Serials, d.Serial)
-		}
-	}
-	for _, x := range st.Interfaces {
-		mac(x.MAC)
-	}
-	for _, a := range st.Addresses {
-		ip(a.IP)
-	}
-	for _, r := range st.Routes {
-		sec.Domains = append(sec.Domains, r.Host)
-		if u, err := url.Parse(r.Backend); err == nil {
-			ip(u.Hostname())
-			if strings.Contains(u.Hostname(), ".") {
-				sec.Domains = append(sec.Domains, u.Hostname())
-			}
-		}
-	}
-	for _, d := range st.DNS {
-		for _, r := range d.Records {
-			sec.Domains = append(sec.Domains, r.Name)
-			ip(r.Value)
-			if r.Type == "CNAME" {
-				sec.Domains = append(sec.Domains, r.Value)
-			}
-		}
-	}
-	for _, h := range st.Health {
-		if h.Kind == model.HealthCert {
-			sec.Domains = append(sec.Domains, h.Name)
-		}
-	}
-	for _, rk := range racks {
-		word(rk.Name)
-		for _, it := range rk.Items {
-			word(it.Label)
-		}
-	}
-	for _, a := range assets {
-		word(a.Name, a.Location)
-		if a.Serial != "" {
-			sec.Serials = append(sec.Serials, a.Serial)
-		}
-	}
-	return sec
-}
-
-// draw renders a spec. Scrubbed images are searched by the guard; leaks
-// lists what it found (nothing is returned then).
-func (lab *showLab) draw(sp ShowSpec) (parts []store.SharePart, leaks []string, err error) {
-	o := sp.options()
-	sc := showcase.NewScrubber(o.Scrub, o.HideNames, lab.all)
-	for _, it := range sp.Items {
-		var p store.SharePart
-		switch it {
-		case "map":
-			p = store.SharePart{Name: "map", Title: "Network map", SVG: string(showcase.MapSVG(lab.m, sc, o))}
-		case "card":
-			p = store.SharePart{Name: "card", Title: "Stats", SVG: string(showcase.CardSVG(lab.stats, o))}
-		default:
-			id, _ := strconv.ParseInt(strings.TrimPrefix(it, "rack:"), 10, 64)
-			found := false
-			for i, rk := range lab.racks {
-				if rk.ID != id {
-					continue
-				}
-				r := showcase.Rack{Index: i + 1, Name: rk.Name, Units: rk.Units, Width: rk.Width}
-				on := map[int64]int{} // shelf → how many things stand on it
-				for _, x := range rk.Items {
-					if x.ShelfID != 0 {
-						on[x.ShelfID]++
-					}
-				}
-				for _, x := range rk.Items {
-					r.Items = append(r.Items, showcase.RackItem{Kind: x.Kind, Label: x.Label, Model: x.Model, DeviceID: x.DeviceID,
-						Position: x.Position, Height: x.Height, Slot: x.Slot, Slots: on[x.ShelfID], Rear: x.Side == "rear"})
-				}
-				p = store.SharePart{Name: "rack:" + strconv.Itoa(i+1), Title: sc.RackName(&r), SVG: string(showcase.RackSVG(r, sc, o))}
-				found = true
-			}
-			if !found {
-				return nil, nil, errNoRack
-			}
-		}
-		parts = append(parts, p)
-	}
-	if o.Scrub {
-		g := lab.guard(sc)
-		for _, p := range parts {
-			leaks = append(leaks, g.Check([]byte(p.Title+"\n"+p.SVG))...)
-		}
-		leaks = append(leaks, g.Check([]byte(o.Title))...)
-		if len(leaks) > 0 {
-			return nil, dedupe(leaks), nil
-		}
-	}
-	return parts, nil, nil
-}
-
-func (lab *showLab) guard(sc *showcase.Scrubber) *showcase.Guard {
-	return showcase.NewGuard(lab.secrets, showcase.Allowed(lab.all), sc.FakeIPs())
-}
-
-var errNoRack = errors.New("no such rack")
-
-func dedupe(xs []string) []string {
-	seen := map[string]bool{}
-	out := []string{}
-	for _, x := range xs {
-		if !seen[x] {
-			seen[x] = true
-			out = append(out, x)
-		}
-	}
-	return out
+	return s.showStats(ctx, st, links), nil
 }
 
 func leakError(w http.ResponseWriter, leaks []string) {
 	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
-		"error": "The image would still show something that identifies your lab: " + strings.Join(leaks, ", ") +
-			". Change the title, hide names or addresses, or turn models off.",
+		"error": "This would still show something that identifies your lab: " + strings.Join(leaks, ", ") + ".",
 		"leaks": leaks,
 	})
 }
@@ -361,34 +184,26 @@ func leakError(w http.ResponseWriter, leaks []string) {
 type ShareDTO struct {
 	store.Share
 	Path    string   `json:"path"`
-	Items   []string `json:"items"`
+	Show    ShowSpec `json:"show"`
 	Expired bool     `json:"expired"`
 }
 
-// ShowcaseReport is GET /api/showcase.
+// ShowcaseReport is GET /api/showcase. The rack names are the real ones: only
+// the owner's page shows them, to choose from.
 type ShowcaseReport struct {
-	Sharing bool            `json:"sharing"`
-	Racks   []ShowRack      `json:"racks"`
-	Stats   showcase.Stats  `json:"stats"`
-	Summary string          `json:"summary"`
-	Shares  []ShareDTO      `json:"shares"`
-	BaseURL string          `json:"base_url,omitempty"`
-	Devices int             `json:"map_devices"`
-	Default ShowSpecDefault `json:"defaults"`
+	Sharing bool       `json:"sharing"`
+	Racks   []ShowRack `json:"racks"`
+	Summary string     `json:"summary"`
+	Shares  []ShareDTO `json:"shares"`
+	BaseURL string     `json:"base_url,omitempty"`
+	Title   string     `json:"title"` // the stats card's heading when none is given
 }
 
-// ShowRack is a rack that can be drawn.
+// ShowRack is a rack that can be shown on its own.
 type ShowRack struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Units int    `json:"units"`
-}
-
-// ShowSpecDefault are the options a fresh page starts with.
-type ShowSpecDefault struct {
-	Scrub  bool   `json:"scrub"`
-	Models bool   `json:"models"`
-	Title  string `json:"title"`
 }
 
 func (s *server) showcasePage(w http.ResponseWriter, r *http.Request) {
@@ -398,36 +213,35 @@ func (s *server) showcasePage(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
-	lab, err := s.loadShowLab(ctx, sd)
+	stats, err := s.readStats(ctx)
+	var racks []store.Rack
+	var sharing bool
+	var shares []store.Share
+	if err == nil {
+		racks, err = sd.Racks(ctx)
+	}
+	if err == nil {
+		sharing, err = s.sharingOn(ctx, sd)
+	}
+	if err == nil {
+		shares, err = sd.Shares(ctx)
+	}
 	if err != nil {
 		s.log.Error("api: showcase", "err", err)
 		writeError(w, http.StatusInternalServerError, "could not read the lab")
 		return
 	}
-	sharing, err := s.sharingOn(ctx, sd)
-	if err != nil {
-		s.log.Error("api: showcase", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not read the settings")
-		return
-	}
-	shares, err := sd.Shares(ctx)
-	if err != nil {
-		s.log.Error("api: showcase", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not read the share links")
-		return
-	}
-	out := ShowcaseReport{Sharing: sharing, Racks: []ShowRack{}, Stats: lab.stats, Summary: showcase.Summary(lab.stats),
-		Shares: []ShareDTO{}, BaseURL: s.baseURL, Devices: len(lab.m.Devices),
-		Default: ShowSpecDefault{Scrub: true, Models: true, Title: showcase.DefaultTitle}}
-	for _, rk := range lab.racks {
+	out := ShowcaseReport{Sharing: sharing, Racks: []ShowRack{}, Summary: showcase.Summary(stats), Shares: []ShareDTO{},
+		BaseURL: s.baseURL, Title: showcase.DefaultTitle}
+	for _, rk := range racks {
 		out.Racks = append(out.Racks, ShowRack{ID: rk.ID, Name: rk.Name, Units: rk.Units})
 	}
 	now := time.Now()
 	for _, sh := range shares {
-		var sp ShowSpec
-		_ = json.Unmarshal([]byte(sh.Spec), &sp)
-		out.Shares = append(out.Shares, ShareDTO{Share: sh, Path: "/share/" + sh.Token, Items: nonNil(sp.Items),
-			Expired: sh.Expires != nil && !now.Before(*sh.Expires)})
+		d := ShareDTO{Share: sh, Path: "/share/" + sh.Token, Expired: sh.Expires != nil && !now.Before(*sh.Expires)}
+		_ = json.Unmarshal([]byte(sh.Spec), &d.Show)
+		d.Show.Items = nonNil(d.Show.Items)
+		out.Shares = append(out.Shares, d)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -437,56 +251,77 @@ func (s *server) sharingOn(ctx context.Context, sd ShowcaseData) (bool, error) {
 	return v == "on", err
 }
 
-// --- GET /api/showcase/image ---
+// --- the stats card, and the check of a picture ---
 
-func specFromQuery(q url.Values) ShowSpec {
-	flag := func(k string, def bool) bool {
-		switch q.Get(k) {
-		case "1", "true", "on":
-			return true
-		case "0", "false", "off":
-			return false
-		}
-		return def
-	}
-	scrub, models := flag("scrub", true), flag("models", true)
-	return ShowSpec{Items: []string{q.Get("what")}, Scrub: &scrub, HideNames: q.Get("names") == "hidden", Models: &models,
-		Addresses: flag("addresses", false), Dark: q.Get("theme") == "dark", Title: q.Get("title")}
-}
-
-// GET /api/showcase/image?what=map|card|rack:<id>&scrub=&names=hidden&models=&addresses=&theme=dark&title=[&download=1]
-func (s *server) showcaseImage(w http.ResponseWriter, r *http.Request) {
-	sd, ok := s.showcaseData(w)
+// GET /api/showcase/card?theme=dark&title=[&download=1]
+func (s *server) showcaseCard(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	svg, ok := s.card(ctx, w, ShowSpec{Items: []string{"card"}, Title: q.Get("title"), Dark: q.Get("theme") == "dark"})
 	if !ok {
 		return
 	}
-	sp := specFromQuery(r.URL.Query())
+	if q.Get("download") == "1" {
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="rackward-card-%s.svg"`, time.Now().Format(time.DateOnly)))
+	}
+	serveSVG(w, svg)
+}
+
+// card draws the stats card; a title that names the lab is refused.
+func (s *server) card(ctx context.Context, w http.ResponseWriter, sp ShowSpec) (string, bool) {
 	if err := sp.check(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return "", false
+	}
+	if !s.harmless(ctx, w, sp.Title) {
+		return "", false
+	}
+	stats, err := s.readStats(ctx)
+	if err != nil {
+		s.log.Error("api: showcase card", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not read the lab")
+		return "", false
+	}
+	return string(showcase.CardSVG(stats, showcase.Options{Dark: sp.Dark, Title: sp.Title})), true
+}
+
+// harmless looks for everything the store knows in texts that will be public.
+// Something found: the answer is written, and says what.
+func (s *server) harmless(ctx context.Context, w http.ResponseWriter, texts ...string) bool {
+	names, err := s.showNames(ctx)
+	if err != nil {
+		s.log.Error("api: showcase", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not read the lab")
+		return false
+	}
+	var leaks []string
+	for _, t := range texts {
+		leaks = append(leaks, names.Find(t)...)
+	}
+	if slices.Sort(leaks); len(leaks) > 0 {
+		leakError(w, slices.Compact(leaks))
+		return false
+	}
+	return true
+}
+
+// maxShowText bounds the text of one picture.
+const maxShowText = 4 << 20
+
+// POST /api/showcase/check: a picture's visible text (plain text) → 204, or
+// 422 with what in it identifies the lab. The last look before a download.
+func (s *server) checkShowcase(w http.ResponseWriter, r *http.Request) {
+	b, err := readBody(w, r, maxShowText)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
-	lab, err := s.loadShowLab(ctx, sd)
-	if err != nil {
-		s.log.Error("api: showcase image", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not read the lab")
-		return
+	if s.harmless(ctx, w, string(b)) {
+		w.WriteHeader(http.StatusNoContent)
 	}
-	parts, leaks, err := lab.draw(sp)
-	if errors.Is(err, errNoRack) {
-		writeError(w, http.StatusNotFound, "no such rack")
-		return
-	}
-	if len(leaks) > 0 {
-		leakError(w, leaks)
-		return
-	}
-	if r.URL.Query().Get("download") == "1" {
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="rackward-%s-%s.svg"`,
-			strings.ReplaceAll(parts[0].Name, ":", "-"), time.Now().Format(time.DateOnly)))
-	}
-	serveSVG(w, parts[0].SVG)
 }
 
 func serveSVG(w http.ResponseWriter, svg string) {
@@ -529,26 +364,137 @@ func (s *server) putShowcaseSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-type shareBody struct {
-	ShowSpec
-	ExpiresDays int `json:"expires_days"` // 0 = never; 1, 7 or 30
+// maxShareBody bounds an upload: every picture of a link together.
+const maxShareBody = 96 << 20
+
+// sharePicture describes an uploaded picture; its PNG is the form file "png<n>",
+// n being its place in the list.
+type sharePicture struct {
+	Item  string `json:"item"`
+	Text  string `json:"text"`  // everything it shows as text
+	Width int    `json:"width"` // CSS pixels; its PNG may have more
 }
 
-// POST /api/shares {items, title, hide_names, models, addresses, dark, expires_days}
+type shareBody struct {
+	ShowSpec
+	ExpiresDays int            `json:"expires_days"` // 0 = never; 1, 7 or 30
+	Pictures    []sharePicture `json:"pictures"`
+}
+
+// readShare reads an upload: multipart/form-data, "share" (JSON, shareBody)
+// first, then the pictures.
+func (s *server) readShare(w http.ResponseWriter, r *http.Request) (shareBody, map[int][]byte, bool) {
+	var b shareBody
+	bad := func(msg string) (shareBody, map[int][]byte, bool) {
+		writeError(w, http.StatusBadRequest, msg)
+		return b, nil, false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxShareBody)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return bad("send the pictures as multipart/form-data")
+	}
+	pngs := map[int][]byte{}
+	for first := true; ; first = false {
+		p, err := mr.NextPart()
+		if errors.Is(err, io.EOF) && !first {
+			return b, pngs, true
+		}
+		if err != nil {
+			return bad("the upload is too big or incomplete")
+		}
+		if first {
+			dec := json.NewDecoder(io.LimitReader(p, maxPictures*maxShowText))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&b); p.FormName() != "share" || err != nil {
+				return bad(`"share" must come first: what the link shows, as JSON`)
+			}
+			continue
+		}
+		num, ok := strings.CutPrefix(p.FormName(), "png")
+		n, err := strconv.Atoi(num)
+		if !ok || err != nil || n < 0 || n >= len(b.Pictures) || pngs[n] != nil {
+			return bad("unexpected part in the upload")
+		}
+		if pngs[n], err = io.ReadAll(p); err != nil {
+			return bad("the upload is too big or incomplete")
+		}
+	}
+}
+
+// shareParts turns an upload into what the link serves. Each item has its
+// picture (the stats card is drawn here), and no text in any of them, or in the
+// title, may identify the lab.
+func (s *server) shareParts(ctx context.Context, w http.ResponseWriter, sd ShowcaseData, sp ShowSpec, pics []sharePicture, pngs map[int][]byte) ([]store.SharePart, bool) {
+	texts := []string{sp.Title}
+	for _, p := range pics {
+		texts = append(texts, p.Text)
+	}
+	if !s.harmless(ctx, w, texts...) {
+		return nil, false
+	}
+	racks, err := sd.Racks(ctx)
+	if err != nil {
+		s.log.Error("api: share", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not read the racks")
+		return nil, false
+	}
+	names, err := s.showNames(ctx)
+	if err != nil {
+		s.log.Error("api: share", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not read the lab")
+		return nil, false
+	}
+	var parts []store.SharePart
+	for _, it := range sp.Items {
+		part := store.SharePart{Name: it, Title: showPages[it]}
+		if it == "card" {
+			svg, ok := s.card(ctx, w, sp)
+			if !ok {
+				return nil, false
+			}
+			part.Title, part.SVG = "Stats", svg
+			parts = append(parts, part)
+			continue
+		}
+		if id, ok := rackItem(it); ok {
+			i := slices.IndexFunc(racks, func(rk store.Rack) bool { return rk.ID == id })
+			if i < 0 {
+				writeError(w, http.StatusNotFound, "no such rack")
+				return nil, false
+			}
+			part.Name, part.Title = "rack:"+strconv.Itoa(i+1), names.Rack(racks[i].Name) // as in its picture
+		}
+		i := slices.IndexFunc(pics, func(p sharePicture) bool { return p.Item == it })
+		if i < 0 || pngs[i] == nil {
+			writeError(w, http.StatusBadRequest, "the picture of "+strconv.Quote(it)+" is missing")
+			return nil, false
+		}
+		b, pw, ph, err := showcase.PNG(pngs[i])
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return nil, false
+		}
+		part.PNG, part.Width = b, pw
+		if cw := pics[i].Width; cw > 0 && cw < pw {
+			part.Width = cw
+		}
+		part.Height = max(1, ph*part.Width/pw)
+		parts = append(parts, part)
+	}
+	return parts, true
+}
+
+// POST /api/shares: multipart, see readShare.
 func (s *server) addShare(w http.ResponseWriter, r *http.Request) {
 	sd, ok := s.showcaseData(w)
 	if !ok {
 		return
 	}
-	var b shareBody
-	if !decodeStrict(w, r, &b) {
+	b, pngs, ok := s.readShare(w, r)
+	if !ok {
 		return
 	}
-	if b.Scrub != nil && !*b.Scrub {
-		writeError(w, http.StatusBadRequest, "a share link is always scrubbed")
-		return
-	}
-	b.Scrub = nil
 	b.Title = strings.TrimSpace(b.Title)
 	if err := b.check(); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -566,7 +512,7 @@ func (s *server) addShare(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "Public links are off. Turn them on first.")
 		return
 	}
-	parts, ok := s.drawShare(ctx, w, sd, b.ShowSpec)
+	parts, ok := s.shareParts(ctx, w, sd, b.ShowSpec, b.Pictures, pngs)
 	if !ok {
 		return
 	}
@@ -587,41 +533,24 @@ func (s *server) addShare(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "token": sh.Token, "path": "/share/" + sh.Token})
 }
 
-// drawShare draws a share's images, scrubbed, and refuses on a leak (the
-// title included: the page shows it).
-func (s *server) drawShare(ctx context.Context, w http.ResponseWriter, sd ShowcaseData, sp ShowSpec) ([]store.SharePart, bool) {
-	sp.Scrub = nil
-	lab, err := s.loadShowLab(ctx, sd)
-	if err != nil {
-		s.log.Error("api: share", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not read the lab")
-		return nil, false
-	}
-	parts, leaks, err := lab.draw(sp)
-	if errors.Is(err, errNoRack) {
-		writeError(w, http.StatusNotFound, "no such rack")
-		return nil, false
-	}
-	if len(leaks) > 0 {
-		leakError(w, leaks)
-		return nil, false
-	}
-	return parts, true
-}
-
 func newShareToken() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// POST /api/shares/{id}/refresh: redraw the same choice under the same link.
+// POST /api/shares/{id}/refresh: new pictures of the same choice under the same
+// link. Multipart, see readShare; what the link shows stays as it was made.
 func (s *server) refreshShare(w http.ResponseWriter, r *http.Request) {
 	sd, ok := s.showcaseData(w)
 	if !ok {
 		return
 	}
 	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	b, pngs, ok := s.readShare(w, r)
 	if !ok {
 		return
 	}
@@ -642,7 +571,7 @@ func (s *server) refreshShare(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this link's choice can't be read; make a new one")
 		return
 	}
-	parts, ok := s.drawShare(ctx, w, sd, sp)
+	parts, ok := s.shareParts(ctx, w, sd, sp, b.Pictures, pngs)
 	if !ok {
 		return
 	}
@@ -677,7 +606,7 @@ func (s *server) deleteShare(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// --- the public page: GET /share/{token}[/{n}.svg], no login ---
+// --- the public page: GET /share/{token}[/{n}.svg|png], no login ---
 
 // publicShare finds a live share; anything else is the same plain 404, so the
 // page tells a visitor nothing about links that were or weren't.
@@ -721,7 +650,7 @@ func (s *server) sharePage(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := make([]showcase.Part, 0, len(sh.Parts))
 	for _, p := range sh.Parts {
-		parts = append(parts, showcase.Part{Name: p.Name, Title: p.Title, SVG: p.SVG})
+		parts = append(parts, showcase.Part{Name: p.Name, Title: p.Title, SVG: p.SVG, Width: p.Width, Height: p.Height})
 	}
 	page := showcase.Page(sh.Title, parts, sh.Updated, "/share/"+sh.Token)
 	h := w.Header()
@@ -738,18 +667,43 @@ func (s *server) sharePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) shareFile(w http.ResponseWriter, r *http.Request) {
-	_, sh, ok := s.publicShare(w, r)
+	sd, sh, ok := s.publicShare(w, r)
 	if !ok {
 		return
 	}
-	n, err := strconv.Atoi(strings.TrimSuffix(r.PathValue("file"), ".svg"))
-	if err != nil || !strings.HasSuffix(r.PathValue("file"), ".svg") || n < 1 || n > len(sh.Parts) {
+	notFound := func() {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'")
 		http.NotFound(w, r)
+	}
+	num, ext, _ := strings.Cut(r.PathValue("file"), ".")
+	n, err := strconv.Atoi(num)
+	if err != nil || n < 1 || n > len(sh.Parts) {
+		notFound()
 		return
 	}
 	p := sh.Parts[n-1]
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="rackward-%s.svg"`, strings.ReplaceAll(p.Name, ":", "-")))
-	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-	serveSVG(w, p.SVG)
+	h := w.Header()
+	h.Set("X-Robots-Tag", "noindex, nofollow")
+	name := fmt.Sprintf(`attachment; filename="rackward-%s.%s"`, strings.ReplaceAll(p.Name, ":", "-"), ext)
+	switch {
+	case ext == "svg" && p.SVG != "":
+		h.Set("Content-Disposition", name)
+		serveSVG(w, p.SVG)
+	case ext == "png" && p.Width > 0:
+		ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+		defer cancel()
+		b, err := sd.ShareImage(ctx, sh.ID, n-1)
+		if err != nil {
+			s.log.Error("api: share picture", "err", err)
+			notFound()
+			return
+		}
+		h.Set("Content-Disposition", name)
+		h.Set("Content-Type", "image/png")
+		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		h.Set("Cache-Control", "no-store")
+		_, _ = w.Write(b) //nolint:gosec // G705: a checked PNG (showcase.PNG), sent as image/png with nosniff
+	default:
+		notFound()
+	}
 }

@@ -48,7 +48,7 @@ export const pages: PageInfo[] = [
   page("recovery", "Recovery plan", "lifebuoy", "Docs", "The document for when it all goes wrong."),
   page("assets", "Assets", "box", "Docs", "What you own, warranties and spares."),
   page("labels", "Labels", "tag", "Docs", "Printable labels for devices, cables and ports.", false),
-  page("showcase", "Showcase", "share", "Docs", "Pictures of your lab to share, names hidden.", false),
+  page("showcase", "Showcase", "share", "Docs", "Pictures of any tab to share, names and addresses replaced.", false),
   page("start", "Get started", "flag", "Setup", "The setup checklist.", false),
   page("sources", "Sources", "sources", "Setup", "Where Rackward reads your network from.", false),
   page("account", "Account", "user", "Setup", "Your username, password and recovery code.", false),

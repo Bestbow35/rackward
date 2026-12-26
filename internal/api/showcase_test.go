@@ -1,10 +1,16 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -14,9 +20,9 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/faceplate"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/scrub"
-	"github.com/Bestbow35/rackward/internal/showcase"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -88,142 +94,221 @@ func showcaseStore(t *testing.T) (*store.Store, *diff.State, int64) {
 }
 
 // realValues is the fixture leak checker's mapping, filled with every
-// identifier the store holds, real → anything.
+// identifier the store holds, real → anything. It is not the showcase's own
+// search: the two must agree without knowing each other.
 func realValues(t *testing.T, st *store.Store, state *diff.State) *scrub.Map {
 	t.Helper()
 	m := scrub.NewMap()
 	racks, _ := st.Racks(context.Background())
 	assets, _ := st.Assets(context.Background())
-	sec := labSecrets(state, racks, assets)
-	for _, w := range append(append(sec.Words, sec.Domains...), "smith-family.net") {
-		m.Names[w] = "x"
+	lab := labIdentifiers(state, racks, assets)
+	for _, d := range lab.Devices {
+		if d.App != "" {
+			continue // "radarr" says what it is, not whose
+		}
+		for _, n := range d.Names {
+			m.Names[n] = "x"
+		}
 	}
-	for _, s := range sec.Serials {
-		m.Serials[s] = "x"
+	for _, o := range lab.Own {
+		if o.Noun == "Rack" || o.Noun == "Item" {
+			for _, n := range o.Names {
+				m.Names[n] = "x"
+			}
+		}
 	}
-	for _, ip := range sec.IPs {
+	for _, d := range append(lab.Domains, "smith-family.net") {
+		m.Names[d] = "x"
+	}
+	for _, x := range lab.Serials {
+		m.Serials[x] = "x"
+	}
+	for _, ip := range lab.IPs {
 		if strings.Contains(ip, ":") {
 			m.IPv6[ip] = "x"
 		} else {
 			m.IPv4[ip] = "x"
 		}
 	}
-	for _, mac := range sec.MACs {
+	for _, mac := range lab.MACs {
 		m.MACs[model.MustMAC(mac)] = "x"
 	}
-	// Product words: a device named after its model shows its model, not the lab.
-	var ds []showcase.Device
+	// A device named after its model or kind shows that, not the lab.
 	for _, d := range state.Devices {
-		ds = append(ds, showcase.Device{Vendor: d.Vendor, Model: d.Model})
-		if s := modelOf(d); s != "" {
-			ds = append(ds, showcase.Device{Model: s})
-		}
+		m.Allow = append(m.Allow, d.Vendor, d.Model, d.ModelCode)
 	}
-	m.Allow = append(showcase.Allowed(ds), "switch", "router", "server", "nas", "client", "device")
+	m.Allow = append(m.Allow, "switch", "router", "server", "nas", "client", "device")
 	if len(m.Names) < 10 || len(m.MACs) < 10 || len(m.IPv4) < 5 {
 		t.Fatalf("too few real values to mean anything: %d names, %d MACs, %d IPs", len(m.Names), len(m.MACs), len(m.IPv4))
 	}
 	return m
 }
 
-func modelOf(d diff.Device) string { return d.ModelCode }
-
-// M25 Done-when: an export of the lab contains no real IP, MAC, name or
-// domain, checked with the fixture leak checker.
-func TestShowcaseExportLeaksNothing(t *testing.T) {
-	st, state, rack := showcaseStore(t)
-	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
-	m := realValues(t, st, state)
-	rk := "rack:" + strconv.FormatInt(rack, 10)
-
-	out := collector.Raw{}
-	for _, what := range []string{"map", "card", rk} {
-		for _, q := range []string{"", "&addresses=1", "&names=hidden&theme=dark", "&models=0&addresses=1"} {
-			resp, body := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/image?what="+what+q, "")
-			if resp.StatusCode != http.StatusOK {
-				t.Fatalf("%s%s: %d %s", what, q, resp.StatusCode, body)
-			}
-			if ct := resp.Header.Get("Content-Type"); ct != "image/svg+xml" || !strings.HasPrefix(body, "<svg") {
-				t.Fatalf("%s%s: %s %.80s", what, q, ct, body)
-			}
-			out[what+q+".svg"] = []byte(body)
-		}
+// showGet reads a route as the showcase's frame does.
+func showGet(t *testing.T, base, path, look string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, base+"/api/showcase/data/"+path, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(string(out["map&addresses=1.svg"]), "10.") {
-		t.Error("addresses asked for, none drawn")
+	req.Header.Set(showHeader, look)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(string(out[rk+".svg"]), "Patch panel") || !strings.Contains(string(out[rk+".svg"]), "Rack 1") {
-		t.Errorf("rack: unlinked items and the rack should be named by kind:\n%s", out[rk+".svg"])
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	// The share page too: what a visitor gets.
-	_, _ = do(t, nil, http.MethodPut, srv.URL+"/api/showcase/settings", `{"sharing":true}`)
-	resp, body := do(t, nil, http.MethodPost, srv.URL+"/api/shares", `{"items":["card","map","`+rk+`"],"addresses":true}`)
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("share: %d %s", resp.StatusCode, body)
-	}
-	path := decode[struct{ Path string }](t, body).Path
-	_, page := do(t, nil, http.MethodGet, srv.URL+path, "")
-	out["share.html"] = []byte(page)
-	_, f := do(t, nil, http.MethodGet, srv.URL+path+"/2.svg", "")
-	out["share-2.svg"] = []byte(f)
-
-	if leaks := m.Leaks(out); len(leaks) > 0 {
-		t.Errorf("the export leaks:\n%s", strings.Join(leaks, "\n"))
-	}
-
-	// The checker does see real values: an unscrubbed export is full of them.
-	_, raw := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/image?what=map&scrub=0&addresses=1", "")
-	_, rawRack := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/image?what="+rk+"&scrub=0", "")
-	leaks := m.Leaks(collector.Raw{"raw.svg": []byte(raw), "rack.svg": []byte(rawRack)})
-	var names, ips bool
-	for _, l := range leaks {
-		names = names || strings.Contains(l, ": name ")
-		ips = ips || strings.Contains(l, "IPv4")
-	}
-	if !names || !ips {
-		t.Errorf("unscrubbed export: the leak checker should find names and IPs, found %v", leaks)
-	}
+	return resp.StatusCode, string(b)
 }
 
-// The guard refuses what the scrubber can't replace: a title naming the lab.
-func TestShowcaseGuardRefuses(t *testing.T) {
+// M25 Done-when, for the pages as they are (decision 0132): nothing the
+// showcase's frame can read holds a real IP, MAC, name, serial or domain.
+func TestShowcaseDataLeaksNothing(t *testing.T) {
 	st, state, _ := showcaseStore(t)
 	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
-	var name string
-	for _, d := range state.Devices {
-		if n := displayName(&d); len(n) > 5 && !d.IsGuest() && d.Kind != model.KindClient {
-			name = n
-			break
+	m := realValues(t, st, state)
+
+	raw, out := collector.Raw{}, collector.Raw{}
+	for pattern := range showRoutes {
+		path := strings.TrimPrefix(pattern, "GET /api/")
+		if strings.Contains(path, "{") || path == "gear" {
+			continue
+		}
+		resp, body := do(t, nil, http.MethodGet, srv.URL+"/api/"+path, "")
+		if resp.StatusCode != http.StatusOK {
+			continue // not set up in this test
+		}
+		raw[path+".json"] = []byte(body)
+		for _, look := range []string{"", "addresses=1", "names=kinds&models=0", "addresses=1&titles=1"} {
+			code, body := showGet(t, srv.URL, path, look)
+			if code != http.StatusOK || !json.Valid([]byte(body)) {
+				t.Fatalf("%s (%s): %d %.200s", path, look, code, body)
+			}
+			out[path+"?"+look+".json"] = []byte(body)
 		}
 	}
-	for _, title := range []string{name, "Lab at smith-family.net", "Lab 10.0.0.77"} {
-		resp, body := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/image?what=card&title="+urlEscape(title), "")
-		if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "leaks") {
-			t.Errorf("title %q: %d %s", title, resp.StatusCode, body)
+	for _, must := range []string{"topology", "devices", "racks", "ipam", "routes", "dns", "assets", "events"} {
+		if out[must+"?.json"] == nil {
+			t.Errorf("%s isn't in the showcase", must)
 		}
 	}
-	_, _ = do(t, nil, http.MethodPut, srv.URL+"/api/showcase/settings", `{"sharing":true}`)
-	if resp, body := do(t, nil, http.MethodPost, srv.URL+"/api/shares", `{"items":["card"],"title":"`+name+`"}`); resp.StatusCode != http.StatusUnprocessableEntity {
-		t.Errorf("share titled %q: %d %s", name, resp.StatusCode, body)
+	if leaks := m.Leaks(out); len(leaks) > 0 {
+		t.Errorf("the showcase leaks:\n%s", strings.Join(leaks, "\n"))
 	}
-	if resp, _ := do(t, nil, http.MethodPost, srv.URL+"/api/shares", `{"items":["card"],"scrub":false}`); resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("unscrubbed share: %d", resp.StatusCode)
+	if !strings.Contains(string(out["topology?addresses=1.json"]), `"10.`) || strings.Contains(string(out["topology?.json"]), `"10.`) {
+		t.Error("made-up addresses only when asked for")
 	}
-	if resp, _ := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/image?what=card&title=Basement+lab", ""); resp.StatusCode != http.StatusOK {
-		t.Errorf("a harmless title: %d", resp.StatusCode)
-	}
-	if resp, _ := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/image?what=rack:999", ""); resp.StatusCode != http.StatusNotFound {
-		t.Errorf("unknown rack: %d", resp.StatusCode)
-	}
-	if resp, _ := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/image?what=floor", ""); resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("unknown image: %d", resp.StatusCode)
+	// The checker does see real values: the routes themselves are full of them.
+	if leaks := m.Leaks(raw); len(leaks) < 20 {
+		t.Errorf("the real answers should be full of names, found %v", leaks)
 	}
 }
 
-func urlEscape(s string) string {
-	r := strings.NewReplacer(" ", "+", "&", "%26", "#", "%23", "?", "%3F", "'", "%27")
-	return r.Replace(s)
+// The frame gets the showcase's routes and no other, and never a real ID.
+func TestShowcaseDataIsAnAllowList(t *testing.T) {
+	st, state, _ := showcaseStore(t)
+	fp, err := faceplate.New(faceplate.Options{Overrides: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}, Faceplates: fp})
+	for _, path := range []string{"logs", "notes/1", "configs", "dr", "tokens", "audit", "showcase", "shares", "showcase/data/devices", "../devices", "nothing"} {
+		if code, body := showGet(t, srv.URL, path, ""); code == http.StatusOK {
+			t.Errorf("%s: %d %.120s", path, code, body)
+		}
+	}
+	if code, body := showGet(t, srv.URL, "sources", ""); code != http.StatusOK || !strings.Contains(body, `"sources":[]`) {
+		t.Errorf("sources: %d %s", code, body)
+	}
+	if code, _ := showGet(t, srv.URL, "devices/"+state.Devices[0].ID+"/ports", ""); code != http.StatusNotFound {
+		t.Errorf("a real device ID: %d", code)
+	}
+	_, body := showGet(t, srv.URL, "devices", "")
+	devs := decode[struct{ Devices []struct{ ID string } }](t, body).Devices
+	if len(devs) == 0 {
+		t.Fatal("no devices")
+	}
+	if code, body := showGet(t, srv.URL, "devices/"+devs[0].ID+"/ports", ""); code != http.StatusOK {
+		t.Errorf("a made-up device ID: %d %s", code, body)
+	}
+	if resp, _ := do(t, nil, http.MethodPost, srv.URL+"/api/showcase/data/devices", "{}"); resp.StatusCode < http.StatusBadRequest {
+		t.Errorf("a write is answered: %d", resp.StatusCode)
+	}
+}
+
+// What people type, and what a picture shows, is searched before it leaves.
+func TestShowcaseRefusesRealNames(t *testing.T) {
+	st, _, _ := showcaseStore(t)
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
+	_, _ = do(t, nil, http.MethodPut, srv.URL+"/api/showcase/settings", `{"sharing":true}`)
+	for _, text := range []string{"Smith basement rack", "Lab at smith-family.net", "Lab 10.0.0.77"} {
+		resp, body := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/card?title="+url.QueryEscape(text), "")
+		if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "leaks") {
+			t.Errorf("card titled %q: %d %s", text, resp.StatusCode, body)
+		}
+		if resp, _ := do(t, nil, http.MethodPost, srv.URL+"/api/showcase/check", "Map\n"+text+"\nswitch-01"); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("a picture showing %q: %d", text, resp.StatusCode)
+		}
+		if resp, _ := postShare(t, nil, srv.URL+"/api/shares", ShowSpec{Items: []string{"card"}, Title: text}, nil); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("a link titled %q: %d", text, resp.StatusCode)
+		}
+		pics := []sharePicture{{Item: "map", Text: "router-01 " + text, Width: 10}}
+		if resp, _ := postShare(t, nil, srv.URL+"/api/shares", ShowSpec{Items: []string{"map"}}, pics); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("a link with a picture showing %q: %d", text, resp.StatusCode)
+		}
+	}
+	if resp, _ := do(t, nil, http.MethodPost, srv.URL+"/api/showcase/check", "Map · switch-01 · 14 up"); resp.StatusCode != http.StatusNoContent {
+		t.Errorf("a harmless picture: %d", resp.StatusCode)
+	}
+	if resp, svg := do(t, nil, http.MethodGet, srv.URL+"/api/showcase/card?title=Basement+lab", ""); resp.StatusCode != http.StatusOK ||
+		resp.Header.Get("Content-Type") != "image/svg+xml" || !strings.HasPrefix(svg, "<svg") {
+		t.Errorf("the card: %d %.80s", resp.StatusCode, svg)
+	}
+	for _, sp := range []ShowSpec{{}, {Items: []string{"floor"}}, {Items: []string{"map"}, Size: "huge"}, {Items: []string{"map"}}, {Items: []string{"rack:999"}}} {
+		if resp, _ := postShare(t, nil, srv.URL+"/api/shares", sp, nil); resp.StatusCode < 400 || resp.StatusCode >= 500 {
+			t.Errorf("%+v without pictures: %d", sp, resp.StatusCode)
+		}
+	}
+}
+
+// postShare uploads a link's pictures as the page does.
+func postShare(t *testing.T, c *http.Client, to string, sp ShowSpec, pics []sharePicture) (*http.Response, string) {
+	t.Helper()
+	var b bytes.Buffer
+	mw := multipart.NewWriter(&b)
+	head, err := json.Marshal(shareBody{ShowSpec: sp, Pictures: pics})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = mw.WriteField("share", string(head))
+	for i := range pics {
+		w, err := mw.CreateFormFile("png"+strconv.Itoa(i), "p.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(w, image.NewGray(image.Rect(0, 0, 20, 12))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = mw.Close()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, to, &b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if c == nil {
+		c = http.DefaultClient
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	return resp, string(out)
 }
 
 // M25 Done-when: a share link works logged-out and stops working when
@@ -237,13 +322,15 @@ func TestShareLinks(t *testing.T) {
 		t.Fatalf("login: %d", resp.StatusCode)
 	}
 	visitor := jarClient(t)
+	pics := []sharePicture{{Item: "map", Text: "switch-01", Width: 10}}
+	spec := ShowSpec{Items: []string{"card", "map"}, Title: "Basement lab"}
 
 	_, body := do(t, admin, http.MethodGet, srv.URL+"/api/showcase", "")
 	rep := decode[ShowcaseReport](t, body)
-	if rep.Sharing || len(rep.Shares) != 0 || len(rep.Racks) != 1 || rep.Stats.Devices == 0 || rep.Summary == "" {
+	if rep.Sharing || len(rep.Shares) != 0 || len(rep.Racks) != 1 || rep.Summary == "" {
 		t.Fatalf("fresh showcase: %+v", rep)
 	}
-	if resp, body := do(t, admin, http.MethodPost, srv.URL+"/api/shares", `{"items":["map"]}`); resp.StatusCode != http.StatusConflict {
+	if resp, body := postShare(t, admin, srv.URL+"/api/shares", ShowSpec{Items: []string{"map"}}, pics); resp.StatusCode != http.StatusConflict {
 		t.Fatalf("share while off: %d %s", resp.StatusCode, body)
 	}
 	if resp, _ := do(t, visitor, http.MethodPut, srv.URL+"/api/showcase/settings", `{"sharing":true}`); resp.StatusCode != http.StatusUnauthorized {
@@ -252,7 +339,7 @@ func TestShareLinks(t *testing.T) {
 	if resp, _ := do(t, admin, http.MethodPut, srv.URL+"/api/showcase/settings", `{"sharing":true}`); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("turn on: %d", resp.StatusCode)
 	}
-	resp, body := do(t, admin, http.MethodPost, srv.URL+"/api/shares", `{"items":["card","map"],"title":"Basement lab","expires_days":7}`)
+	resp, body := postShare(t, admin, srv.URL+"/api/shares", spec, pics)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("share: %d %s", resp.StatusCode, body)
 	}
@@ -266,7 +353,7 @@ func TestShareLinks(t *testing.T) {
 	}
 
 	resp, page := do(t, visitor, http.MethodGet, srv.URL+sh.Path, "")
-	if resp.StatusCode != http.StatusOK || !strings.Contains(page, "Basement lab") || strings.Count(page, "<svg") != 2 {
+	if resp.StatusCode != http.StatusOK || !strings.Contains(page, "Basement lab") || strings.Count(page, "<svg") != 1 || strings.Count(page, "<img") != 1 {
 		t.Fatalf("logged-out view: %d %.200s", resp.StatusCode, page)
 	}
 	csp := resp.Header.Get("Content-Security-Policy")
@@ -278,6 +365,10 @@ func TestShareLinks(t *testing.T) {
 	}
 	if resp, f := do(t, visitor, http.MethodGet, srv.URL+sh.Path+"/1.svg", ""); resp.StatusCode != http.StatusOK || !strings.HasPrefix(f, "<svg") {
 		t.Errorf("image: %d", resp.StatusCode)
+	}
+	if resp, f := do(t, visitor, http.MethodGet, srv.URL+sh.Path+"/2.png", ""); resp.StatusCode != http.StatusOK || !strings.HasPrefix(f, "\x89PNG") ||
+		resp.Header.Get("Content-Type") != "image/png" {
+		t.Errorf("picture: %d", resp.StatusCode)
 	}
 	for _, p := range []string{sh.Path + "/3.svg", sh.Path + "/0.svg", sh.Path + "/1.png", "/share/" + strings.Repeat("A", 43)} {
 		if resp, _ := do(t, visitor, http.MethodGet, srv.URL+p, ""); resp.StatusCode != http.StatusNotFound {
@@ -293,11 +384,11 @@ func TestShareLinks(t *testing.T) {
 
 	_, body = do(t, admin, http.MethodGet, srv.URL+"/api/showcase", "")
 	rep = decode[ShowcaseReport](t, body)
-	if len(rep.Shares) != 1 || rep.Shares[0].Views != 1 || rep.Shares[0].Expires == nil || rep.Shares[0].Expired ||
-		len(rep.Shares[0].Items) != 2 {
+	if len(rep.Shares) != 1 || rep.Shares[0].Views != 1 || rep.Shares[0].Expires != nil || rep.Shares[0].Expired ||
+		len(rep.Shares[0].Show.Items) != 2 {
 		t.Fatalf("share list %+v", rep.Shares)
 	}
-	if resp, _ := do(t, admin, http.MethodPost, srv.URL+"/api/shares/"+strconv.FormatInt(sh.ID, 10)+"/refresh", ""); resp.StatusCode != http.StatusNoContent {
+	if resp, _ := postShare(t, admin, srv.URL+"/api/shares/"+strconv.FormatInt(sh.ID, 10)+"/refresh", spec, pics); resp.StatusCode != http.StatusNoContent {
 		t.Errorf("refresh: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, visitor, http.MethodGet, srv.URL+sh.Path, ""); resp.StatusCode != http.StatusOK {
@@ -318,7 +409,7 @@ func TestShareLinks(t *testing.T) {
 	if resp, _ := do(t, admin, http.MethodDelete, srv.URL+"/api/shares/"+strconv.FormatInt(sh.ID, 10), ""); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("revoke: %d", resp.StatusCode)
 	}
-	for _, p := range []string{sh.Path, sh.Path + "/1.svg"} {
+	for _, p := range []string{sh.Path, sh.Path + "/1.svg", sh.Path + "/2.png"} {
 		if resp, _ := do(t, visitor, http.MethodGet, srv.URL+p, ""); resp.StatusCode != http.StatusNotFound {
 			t.Errorf("revoked %s: %d", p, resp.StatusCode)
 		}

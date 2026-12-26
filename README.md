@@ -80,7 +80,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 |---|---|
 | **Notes and recovery** | Notes and runbooks that link to each other, to devices and to services, with *linked from* lists, review dates that flag stale ones, and an export as plain Markdown files; what goes down with a device; a printable disaster-recovery document. |
 | **Assets and labels** | Purchases, warranties and where credentials are kept; QR labels for devices, cables and ports. |
-| **Showcase** | Pictures of your map or racks with names and addresses replaced, and public read-only links you can revoke. |
+| **Showcase** | Pictures of any tab as it really looks, with names and addresses replaced, and public read-only links you can revoke. |
 
 **Connect it**
 

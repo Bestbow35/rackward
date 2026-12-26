@@ -1,14 +1,13 @@
 package demo_test
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,17 +19,17 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/scheduler"
 	"github.com/Bestbow35/rackward/internal/scrub"
-	"github.com/Bestbow35/rackward/internal/showcase"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
 // M25's Done-when on the demo, the fullest lab there is (domains, services,
-// power, a rack, assets): every image and the share page hold none of its
-// names, addresses, MACs, serials or domains, by the fixture leak checker.
-// Nothing here is refused by the guard either: it doesn't cry wolf.
+// power, a rack, assets): nothing the showcase's pages read holds one of its
+// names, addresses, MACs, serials or domains, by the fixture leak checker, and
+// every field they get has a rule (decision 0132).
 func TestShowcaseOnTheDemo(t *testing.T) {
 	ctx := context.Background()
-	log := slog.New(slog.DiscardHandler)
+	var said bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&said, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "demo.db"), log)
 	if err != nil {
 		t.Fatal(err)
@@ -72,9 +71,14 @@ func TestShowcaseOnTheDemo(t *testing.T) {
 		Power: api.PowerSetup{Currency: "EUR"}}))
 	t.Cleanup(srv.Close)
 
-	get := func(path string) (int, string) {
+	get := func(path string, look ...string) (int, string) {
 		t.Helper()
-		resp, err := http.Get(srv.URL + path) //nolint:noctx // test server
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Rackward-Showcase", strings.Join(look, "&"))
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,65 +86,51 @@ func TestShowcaseOnTheDemo(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, string(b)
 	}
-	racks, err := st.Racks(ctx)
-	if err != nil || len(racks) == 0 {
-		t.Fatalf("the demo has a rack: %v", err)
-	}
-	items := []string{"map", "card"}
-	for _, r := range racks {
-		items = append(items, "rack:"+strconv.FormatInt(r.ID, 10))
-	}
-	out := collector.Raw{}
-	for _, it := range items {
-		for _, q := range []string{"", "&addresses=1&theme=dark", "&names=hidden"} {
-			code, body := get("/api/showcase/image?what=" + url.QueryEscape(it) + q)
+	// Every route the pages read, in every look.
+	routes := []string{"topology", "devices", "events", "racks", "bmcs", "faceplates", "home", "services", "health", "power", "backups", "updates",
+		"ipam", "exposure", "routes", "routers", "dns", "alerts", "assets", "settings"}
+	raw, out := collector.Raw{}, collector.Raw{}
+	for _, r := range routes {
+		code, body := get("/api/" + r)
+		if code != http.StatusOK {
+			continue // not set up in this test
+		}
+		raw[r+".json"] = []byte(body)
+		for _, look := range []string{"", "addresses=1", "names=kinds"} {
+			code, body := get("/api/showcase/data/"+r, look)
 			if code != http.StatusOK {
-				t.Fatalf("%s%s: %d %s", it, q, code, body)
+				t.Fatalf("%s (%s): %d %s", r, look, code, body)
 			}
-			out[it+q+".svg"] = []byte(body)
+			out[r+"?"+look+".json"] = []byte(body)
 		}
 	}
+	if len(raw) < 12 {
+		t.Fatalf("only %d routes answer", len(raw))
+	}
+	// A field nobody decided about is left out of the pictures: decide in internal/showcase/rules.go.
+	if s := said.String(); strings.Contains(s, "no rule says") {
+		t.Errorf("fields without a rule:\n%s", s)
+	}
+	m := demoValues(ctx, t, st)
+	if leaks := m.Leaks(out); len(leaks) > 0 {
+		t.Errorf("the demo's showcase leaks:\n%s", strings.Join(leaks, "\n"))
+	}
+	if leaks := m.Leaks(raw); len(leaks) < 10 {
+		t.Errorf("the real answers should be full of names, found %d", len(leaks))
+	}
 	// The demo's numbers reach the card.
-	card := string(out["card.svg"])
+	_, card := get("/api/showcase/card")
 	for _, want := range []string{"services", "uptime, 30 days", "power draw", "VMs and containers"} {
 		if !strings.Contains(card, want) {
 			t.Errorf("card lacks %q", want)
 		}
 	}
-
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPut, srv.URL+"/api/showcase/settings", strings.NewReader(`{"sharing":true}`))
-	req.Header.Set("Content-Type", "application/json")
-	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("sharing on: %v", err)
-	}
-	body := `{"items":["` + strings.Join(items, `","`) + `"],"addresses":true,"title":"Demo lab"}`
-	resp, err := http.Post(srv.URL+"/api/shares", "application/json", strings.NewReader(body)) //nolint:noctx // test server
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("share: %d %s", resp.StatusCode, b)
-	}
-	path := string(b)[strings.Index(string(b), `"/share/`)+1:]
-	path = path[:strings.Index(path, `"`)]
-	code, page := get(path)
-	if code != http.StatusOK || strings.Count(page, "<svg") != len(items) {
-		t.Fatalf("share page: %d", code)
-	}
-	out["share.html"] = []byte(page)
-
-	m := demoValues(ctx, t, st)
-	if leaks := m.Leaks(out); len(leaks) > 0 {
-		t.Errorf("the demo's export leaks:\n%s", strings.Join(leaks, "\n"))
-	}
-	// The checker sees the demo's values in an unscrubbed image.
-	_, raw := get("/api/showcase/image?what=map&scrub=0&addresses=1")
-	if leaks := m.Leaks(collector.Raw{"raw.svg": []byte(raw)}); len(leaks) < 10 {
-		t.Errorf("an unscrubbed map should be full of real values, found %d", len(leaks))
-	}
 }
+
+// plainNames are names in the demo that say what a thing is, not whose: the showcase keeps them.
+var plainNames = []string{"actualbudget", "bookstack", "fileflows", "flaresolverr", "grafana", "homeassistant", "homepage", "immich", "jellyfin", "nextcloud",
+	"nginx", "openwrt", "pihole", "plex", "prometheus", "prowlarr", "qbittorrent", "radarr", "seerr", "sonarr", "syncthing", "uptime-kuma", "smart-home",
+	"patch-01"}
 
 // demoValues are the demo's identifiers, read straight from the store (not
 // through the API's own list), as the fixture leak checker's mapping.
@@ -158,7 +148,6 @@ func demoValues(ctx context.Context, t *testing.T, st *store.Store) *scrub.Map {
 			}
 		}
 	}
-	var ds []showcase.Device
 	for _, d := range state.Devices {
 		name(d.Name, d.Hostname)
 		if d.MgmtIP != "" {
@@ -170,7 +159,7 @@ func demoValues(ctx context.Context, t *testing.T, st *store.Store) *scrub.Map {
 		if d.Serial != "" {
 			m.Serials[d.Serial] = "x"
 		}
-		ds = append(ds, showcase.Device{Vendor: d.Vendor, Model: d.Model}, showcase.Device{Model: d.ModelCode})
+		m.Allow = append(m.Allow, d.Vendor, d.Model, d.ModelCode)
 	}
 	for _, x := range state.Interfaces {
 		if n := model.MustMAC(x.MAC); n != "" {
@@ -185,6 +174,9 @@ func demoValues(ctx context.Context, t *testing.T, st *store.Store) *scrub.Map {
 		}
 	}
 	for _, r := range state.Routes {
+		if strings.HasSuffix(r.Host, ".example.com") {
+			continue // nobody's already: what a made-up domain looks like
+		}
 		name(strings.TrimPrefix(r.Host, "*."))
 		if labels := strings.Split(strings.TrimPrefix(r.Host, "*."), "."); len(labels) >= 2 {
 			name(strings.Join(labels[len(labels)-2:], ".")) // the registered domain
@@ -204,7 +196,7 @@ func demoValues(ctx context.Context, t *testing.T, st *store.Store) *scrub.Map {
 			m.Serials[a.Serial] = "x"
 		}
 	}
-	m.Allow = showcase.Allowed(ds)
+	m.Allow = append(m.Allow, plainNames...)
 	if len(state.Routes) == 0 || len(m.Names) < 20 || len(m.IPv4) < 10 || len(m.MACs) < 10 {
 		t.Fatalf("too few demo values: %d routes, %d names, %d IPs, %d MACs", len(state.Routes), len(m.Names), len(m.IPv4), len(m.MACs))
 	}

@@ -15,11 +15,15 @@ import (
 // ErrNoShare is a share that doesn't exist (or was revoked).
 var ErrNoShare = fmt.Errorf("%w: no such share", ErrNotFound)
 
-// SharePart is one drawn image of a share.
+// SharePart is one picture of a share: a capture of a page (Width set, its
+// PNG read with ShareImage), or a drawing (SVG).
 type SharePart struct {
-	Name  string `json:"name"`
-	Title string `json:"title"`
-	SVG   string `json:"svg"`
+	Name   string `json:"name"`
+	Title  string `json:"title"`
+	SVG    string `json:"svg,omitempty"`
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
+	PNG    []byte `json:"-"` // only to store it
 }
 
 // Share is a share link. Parts are loaded by ShareByToken only.
@@ -43,13 +47,53 @@ func (s *Store) AddShare(ctx context.Context, sh Share) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO share (token, title, spec, parts, created_at, updated_at, expires_at, created_by)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("store: add share: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `INSERT INTO share (token, title, spec, parts, created_at, updated_at, expires_at, created_by)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, sh.Token, sh.Title, sh.Spec, string(parts), ts(sh.Created), ts(sh.Created),
 		tsPtr(sh.Expires), sh.CreatedBy)
 	if err != nil {
 		return 0, fmt.Errorf("store: add share: %w", err)
 	}
-	return res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if err := putShareImages(ctx, tx, id, sh.Parts); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
+}
+
+func putShareImages(ctx context.Context, tx *sql.Tx, id int64, parts []SharePart) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM share_image WHERE share_id = ?`, id); err != nil {
+		return fmt.Errorf("store: share images: %w", err)
+	}
+	for i, p := range parts {
+		if len(p.PNG) == 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO share_image (share_id, n, png) VALUES (?, ?, ?)`, id, i, p.PNG); err != nil {
+			return fmt.Errorf("store: share images: %w", err)
+		}
+	}
+	return nil
+}
+
+// ShareImage is a share's n-th captured picture (from 0).
+func (s *Store) ShareImage(ctx context.Context, id int64, n int) ([]byte, error) {
+	var b []byte
+	err := s.db.QueryRowContext(ctx, `SELECT png FROM share_image WHERE share_id = ? AND n = ?`, id, n).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNoShare
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: share image: %w", err)
+	}
+	return b, nil
 }
 
 func tsPtr(t *time.Time) any {
@@ -109,7 +153,7 @@ func (s *Store) ShareByID(ctx context.Context, id int64) (Share, error) {
 	return sh, nil
 }
 
-// ShareByToken is a share with its images. An empty token is never a share.
+// ShareByToken is a share with its parts. An empty token is never a share.
 func (s *Store) ShareByToken(ctx context.Context, token string) (Share, error) {
 	if token == "" {
 		return Share{}, ErrNoShare
@@ -134,14 +178,22 @@ func (s *Store) SetShareParts(ctx context.Context, id int64, parts []SharePart, 
 	if err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE share SET parts = ?, updated_at = ? WHERE id = ?`, string(b), ts(now), id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: refresh share: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE share SET parts = ?, updated_at = ? WHERE id = ?`, string(b), ts(now), id)
 	if err != nil {
 		return fmt.Errorf("store: refresh share: %w", err)
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNoShare
 	}
-	return nil
+	if err := putShareImages(ctx, tx, id, parts); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // DeleteShare revokes a share: its link stops working at once.

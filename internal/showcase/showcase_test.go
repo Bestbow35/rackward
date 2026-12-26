@@ -1,205 +1,221 @@
 package showcase
 
 import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
-func lab() []Device {
-	return []Device{
-		{ID: "b", Name: "core-sw.smith.example", Kind: "switch", Vendor: "MikroTik", Model: "CRS317", IP: "172.16.1.2", Status: "up", X: 400, Y: 0, Placed: true},
-		{ID: "a", Name: "Jane's NAS", Kind: "nas", Model: "TS-464", IP: "172.16.1.20", Status: "down", X: 0, Y: 200, Placed: true},
-		{ID: "c", Name: "pve", Kind: "server", IP: "172.16.7.5", Guests: 12, Running: 9, Status: "up"},
-		{ID: "d", Name: "edge", Kind: "unmanaged", Status: "unknown", X: 100, Y: 0, Placed: true},
-		{ID: "e", Name: "USW-Lite-8", Kind: "switch", Model: "USW-Lite-8", Status: "up", X: 0, Y: 0, Placed: true},
+// testLab is a lab whose names, addresses and serials must never show.
+func testLab() Lab {
+	return Lab{
+		Devices: []LabDevice{
+			{ID: "dev_aaaaaaaaaaaa", Names: []string{"core-sw.smith-family.net"}, Kind: "switch", Vendor: "MikroTik", Model: "CRS317", X: 400, Placed: true},
+			{ID: "dev_bbbbbbbbbbbb", Names: []string{"Janes NAS", "janenas"}, Kind: "nas", Y: 200, Placed: true},
+			{ID: "dev_cccccccccccc", Names: []string{"hildegard"}, Kind: "server"},
+			{ID: "dev_dddddddddddd", Names: []string{"attic"}, Kind: "switch", Placed: true},
+			{ID: "dev_eeeeeeeeeeee", Names: []string{"radarr"}, Kind: "server", Guest: "lxc", App: "Radarr"},
+			{ID: "dev_ffffffffffff", Names: []string{"Janes iPhone"}, Kind: "client"},
+			{ID: "dev_abababababab", Names: []string{"hildegard-r730"}, Kind: "server"},
+		},
+		Own:      []OwnNames{{Noun: "Rack", Names: []string{"Smith basement"}}, {Noun: "pool", Names: []string{"SSD_FAST", "janepool"}}},
+		Domains:  []string{"media.smith-family.net"},
+		Serials:  []string{"S3Z9NB0K123456"},
+		IPs:      []string{"10.9.1.2", "10.9.1.20", "10.9.7.5"},
+		MACs:     []string{"02:00:00:aa:bb:01"},
+		Products: []string{"Radarr", "Proxmox VE"},
+		Words:    []string{"PowerEdge R730"},
+		Sources:  [][2]string{{"jane-unifi", "unifi"}, {"proxmox", "proxmox"}},
 	}
 }
 
-func TestScrubberNamesAndAddresses(t *testing.T) {
-	ds := lab()
-	sc := NewScrubber(true, false, ds)
-	// Switches by map position (top row, left to right), the unmanaged one too.
-	for id, want := range map[string]string{"e": "switch-01", "d": "switch-02", "b": "switch-03", "a": "nas-01", "c": "server-01"} {
-		d := find(ds, id)
-		if got := sc.Name(d); got != want {
-			t.Errorf("%s: %q, want %q", id, got, want)
+// realThings are the texts that give testLab away.
+var realThings = regexp.MustCompile(`(?i)smith|jane|hildegard|attic|core-sw|S3Z9NB0K|10\.9\.|aa:bb:01|dev_(aaaa|bbbb|cccc|dddd|eeee|ffff|abab)`)
+
+func testNames() *Names {
+	n := NewNames(nil)
+	n.Learn(testLab())
+	return n
+}
+
+func clean(t *testing.T, n *Names, route, body string, o Options) (map[string]any, string) {
+	t.Helper()
+	c, err := n.Clean(route, []byte(body), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := realThings.FindString(string(c.Body)); m != "" {
+		t.Errorf("%s still shows %q: %s", route, m, c.Body)
+	}
+	var v map[string]any
+	if err := json.Unmarshal(c.Body, &v); err != nil {
+		t.Fatal(err)
+	}
+	return v, string(c.Body)
+}
+
+const testTopology = `{"nodes":[
+ {"id":"dev_aaaaaaaaaaaa","name":"core-sw.smith-family.net","kind":"switch","vendor":"MikroTik","model":"CRS317","mgmt_ip":"10.9.1.2"},
+ {"id":"dev_dddddddddddd","name":"attic","kind":"switch"},
+ {"id":"dev_abababababab","name":"hildegard-r730","kind":"server","mgmt_ip":"10.9.7.5"},
+ {"id":"dev_bbbbbbbbbbbb","name":"Janes NAS","kind":"nas","serial":"S3Z9NB0K123456","mgmt_ip":"10.9.1.20","macs":["02:00:00:aa:bb:01"]}]}`
+
+func TestCleanReplacesNamesByKind(t *testing.T) {
+	n := testNames()
+	v, first := clean(t, n, "topology", testTopology, Options{Models: true, Addresses: true})
+	var names []string
+	ips := map[string]string{}
+	for _, x := range v["nodes"].([]any) {
+		node := x.(map[string]any)
+		name := node["name"].(string)
+		names = append(names, name)
+		if ip, ok := node["mgmt_ip"].(string); ok {
+			ips[name] = ip
 		}
 	}
-	// Same input, same names: the preview and the download agree.
-	again := NewScrubber(true, false, []Device{ds[4], ds[2], ds[0], ds[3], ds[1]})
-	for _, d := range ds {
-		if sc.Name(&d) != again.Name(&d) || sc.IP(d.IP) != again.IP(d.IP) {
-			t.Errorf("%s: names depend on order", d.ID)
-		}
+	// By place on the map: top row first, left to right.
+	if got := strings.Join(names, " "); got != "switch-02 switch-01 server-01 nas-01" {
+		t.Errorf("names %q", got)
 	}
-	// One fake /24 per real one, host octet kept, never a real /24.
-	sw, nas, pve := sc.IP("172.16.1.2"), sc.IP("172.16.1.20"), sc.IP("172.16.7.5")
-	if !strings.HasSuffix(sw, ".2") || !strings.HasSuffix(nas, ".20") || sw[:strings.LastIndex(sw, ".")] != nas[:strings.LastIndex(nas, ".")] ||
-		pve[:strings.LastIndex(pve, ".")] == sw[:strings.LastIndex(sw, ".")] || !strings.HasPrefix(sw, "10.") {
-		t.Errorf("fake addresses %s %s %s", sw, nas, pve)
+	net := func(ip string) string { return ip[:strings.LastIndex(ip, ".")] }
+	if sw, nas, srv := ips["switch-02"], ips["nas-01"], ips["server-01"]; !strings.HasPrefix(sw, "10.") || net(sw) != net(nas) || net(sw) == net(srv) {
+		t.Errorf("made-up addresses keep the networks apart: %v", ips)
 	}
-	if sc.IP("fe80::1") != "" || sc.IP("10.9.9.9") != "" {
-		t.Error("an address no device has, or IPv6, must not be drawn")
+	if !strings.Contains(first, "CRS317") {
+		t.Error("makers and models stay")
 	}
-	clash := NewScrubber(true, false, []Device{{ID: "x", Kind: "server", IP: "10.0.0.9"}, {ID: "y", Kind: "server", IP: "172.16.0.4"}})
-	if f := clash.IP("172.16.0.4"); strings.HasPrefix(f, "10.0.0.") {
-		t.Errorf("fake %s lands in a real subnet", f)
+	// The racks draw a server by the model in its name.
+	if !strings.Contains(first, `"hardware":"r730"`) {
+		t.Errorf("the hardware a name holds is lost: %s", first)
 	}
-	taken := NewScrubber(true, false, []Device{{ID: "x", Name: "nas-01", Kind: "server"}, {ID: "y", Name: "big box", Kind: "nas"}})
-	if got := taken.Name(&Device{ID: "y", Kind: "nas"}); got != "nas-02" {
-		t.Errorf("a fake name a device really has: %q", got)
-	}
-	hidden := NewScrubber(true, true, ds)
-	if hidden.Name(&ds[0]) != "" {
-		t.Error("hidden names")
-	}
-	off := NewScrubber(false, true, ds)
-	if off.Name(&ds[1]) != "Jane's NAS" || off.IP("172.16.1.20") != "172.16.1.20" {
-		t.Error("scrub off draws real values")
-	}
-	r := Rack{Index: 2, Name: "Smith rack"}
-	if sc.RackName(&r) != "Rack 2" || off.RackName(&r) != "Smith rack" {
-		t.Error("rack names")
-	}
-	if n, _ := sc.Item(&RackItem{Kind: "patch", Label: "Johns panel"}); n != "Patch panel" {
-		t.Errorf("unlinked item %q", n)
-	}
-	if n, d := sc.Item(&RackItem{Kind: "server", Label: "pve box", DeviceID: "c"}); n != "server-01" || d == nil {
-		t.Errorf("linked item %q", n)
+	// The same everywhere, also after learning the lab again.
+	n.Learn(testLab())
+	if _, second := clean(t, n, "topology", testTopology, Options{Models: true, Addresses: true}); second != first {
+		t.Errorf("the names changed:\n%s\n%s", first, second)
 	}
 }
 
-func find(ds []Device, id string) *Device {
-	for i := range ds {
-		if ds[i].ID == id {
-			return &ds[i]
+// Home names a card with no known app after its device and port, also when the
+// device's name is only ordinary words ("media-01").
+func TestACardWithoutAnAppIsNamedLikeItsDevice(t *testing.T) {
+	n := testNames()
+	lab := testLab()
+	lab.Devices = append(lab.Devices, LabDevice{ID: "dev_cdcdcdcdcdcd", Names: []string{"media-01"}, Kind: "server", Guest: "vm"})
+	n.Learn(lab)
+	v, body := clean(t, n, "home", `{"tiles":[{"name":"media-01 · :8181","device_name":"media-01"},{"name":"hildegard · :80","device_name":"hildegard"}]}`, Options{})
+	for _, x := range v["tiles"].([]any) {
+		if tile := x.(map[string]any); !strings.HasPrefix(tile["name"].(string), tile["device_name"].(string)+" · :8") {
+			t.Errorf("card %v on %v", tile["name"], tile["device_name"])
 		}
 	}
-	return nil
+	if strings.Contains(body, "media-01") {
+		t.Errorf("the device's name shows: %s", body)
+	}
 }
 
-func guardFor(ds []Device, sc *Scrubber) *Guard {
-	sec := Secrets{Domains: []string{"*.lab.smith-family.co.uk", "media.home.arpa"}, Serials: []string{"S3Z9NB0K123456"},
-		MACs: []string{"aa:bb:cc:dd:ee:01"}, IPs: []string{"172.16.1.2", "172.16.1.20", "172.16.7.5", "2001:db8::5"}}
-	for _, d := range ds {
-		sec.Words = append(sec.Words, d.Name)
+func TestCleanOptions(t *testing.T) {
+	n := testNames()
+	_, body := clean(t, n, "topology", testTopology, Options{HideNames: true})
+	for _, no := range []string{"switch-0", "CRS317", "MikroTik", "10."} {
+		if strings.Contains(body, no) {
+			t.Errorf("no names, models or addresses asked for, but %q shows: %s", no, body)
+		}
 	}
-	return NewGuard(sec, Allowed(ds), sc.FakeIPs())
+	if !strings.Contains(body, `"name":"Switch"`) || !strings.Contains(body, `"name":"NAS"`) {
+		t.Errorf("a device goes by its kind: %s", body)
+	}
+	// A page about addresses is nothing without them: made-up ones, always.
+	if _, body := clean(t, n, "ipam", `{"subnets":[{"cidr":"10.9.1.0/24","name":"Janes net"}]}`, Options{}); !strings.Contains(body, `.0/24"`) {
+		t.Errorf("ipam without networks: %s", body)
+	}
 }
 
-func TestGuard(t *testing.T) {
-	ds := lab()
-	sc := NewScrubber(true, false, ds)
-	g := guardFor(ds, sc)
-	o := Options{Scrub: true, Models: true, Addresses: true, Title: "Basement lab"}
-	clean := [][]byte{MapSVG(Map{Devices: ds}, sc, o), CardSVG(Stats{Devices: 5}, o),
-		RackSVG(Rack{Index: 1, Name: "x", Units: 4, Width: 19, Items: []RackItem{{Kind: "switch", DeviceID: "b", Position: 1, Height: 1}}}, sc, o)}
-	for i, b := range clean {
-		if leaks := g.Check(b); len(leaks) > 0 {
-			t.Errorf("image %d: %v", i, leaks)
-		}
-	}
-	for _, c := range []struct{ text, want string }{
-		{"Jane&#39;s NAS", "a name"},                 // escaped in the SVG
-		{"Jane's NAS", "a name"},                     // a name with a space
-		{"core-sw.smith.example", "a name"},          // a hostname
-		{"visit smith-family.co.uk", "a domain"},     // the registrable part of a wildcard
-		{"lab.smith-family.co.uk", "a domain"},       // the wildcard's own name
-		{"core-sw uplink", "a name"},                 // a device hostname's first label
-		{"media.home.arpa", "a domain"},              // a local domain, whole
-		{"<text>pve</text>", "a name"},               // a short name, as a word
-		{"S3Z9NB0K123456", "a serial"},               // a serial
-		{"AA-BB-CC-DD-EE-01", "a MAC"},               // a known MAC, any spelling
-		{"aabb.ccdd.ee01", "a MAC"},                  // Cisco spelling
-		{"02:00:00:00:00:99", "a MAC"},               // any MAC at all
-		{"172.16.1.2", "an IP address (172.16.1.2)"}, // a real address
-		{"10.77.1.1", "an IP address (10.77.1.1)"},   // an address the scrubber didn't hand out
-		{"2001:db8::5", "an IP address"},             // a real IPv6 address
-		{hexOf("jane's nas"), "a name (hex)"},
-	} {
-		leaks := g.Check([]byte(c.text))
-		if len(leaks) == 0 || !strings.Contains(strings.Join(leaks, "|"), c.want) {
-			t.Errorf("%q: %v, want %s", c.text, leaks, c.want)
-		}
-	}
-	for _, ok := range []string{
-		"USW-Lite-8",                  // a device named after its model: no secret
-		"switch-01 · nas-01 · Rack 1", // the fakes
-		"suppressed",                  // "pve" inside another word
-		sc.IP("172.16.7.5"),           // a fake address
-		"Made with Rackward · 14 devices · 99.9 % · 180 W",
-	} {
-		if leaks := g.Check([]byte(ok)); len(leaks) > 0 {
-			t.Errorf("%q: false alarm %v", ok, leaks)
+func TestCleanLooksInsideSentences(t *testing.T) {
+	n := testNames()
+	_, body := clean(t, n, "events", `{"events":[
+	 {"kind":"moved","summary":"Janes iPhone moved from attic to core-sw (10.9.1.2)"},
+	 {"kind":"x","summary":"hildegard: https://media.smith-family.net:8443/janes answers again"}]}`, Options{Addresses: true})
+	for _, want := range []string{"phone-01 moved from switch-01 to switch-02 (10.", "server-02: https://media.example.com:8443/ answers again"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q in %s", want, body)
 		}
 	}
 }
 
-func hexOf(s string) string {
-	const h = "0123456789abcdef"
-	var b strings.Builder
-	for i := range len(s) {
-		b.WriteByte(h[s[i]>>4])
-		b.WriteByte(h[s[i]&15])
+// What nobody decided about is left out, and said.
+func TestAFieldWithoutARuleIsLeftOut(t *testing.T) {
+	c, err := testNames().Clean("topology", []byte(`{"nodes":[{"name":"attic","brand_new_field":"anything at all"}]}`), Options{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	return b.String()
-}
-
-func TestMapSVG(t *testing.T) {
-	ds := lab()
-	sc := NewScrubber(true, false, ds)
-	links := []Link{
-		{A: "b", B: "a", SpeedMbps: 10000, Source: "lacp"}, {A: "a", B: "b", SpeedMbps: 10000, Source: "lacp"}, // a bond: one line
-		{A: "b", B: "c", SpeedMbps: 1000, Source: "lldp", Down: true},
-		{A: "b", B: "zz", SpeedMbps: 1000, Source: "lldp"}, // to a device not on the map: dropped
+	if strings.Contains(string(c.Body), "anything") {
+		t.Errorf("shown: %s", c.Body)
 	}
-	svg := string(MapSVG(Map{Devices: ds, Links: links}, sc, Options{Scrub: true, Models: true}))
-	if n := strings.Count(svg, "<line"); n != 2 {
-		t.Errorf("%d lines, want 2", n)
-	}
-	for _, want := range []string{"×2 20G", "switch-03", "CRS317", "12 guests, 9 running", "5 devices · 2 connections", light.down} {
-		if !strings.Contains(svg, want) {
-			t.Errorf("map lacks %q", want)
-		}
-	}
-	if strings.Contains(svg, "172.16.") || strings.Contains(svg, "10.0.") {
-		t.Error("addresses drawn without being asked for")
-	}
-	if !strings.HasPrefix(svg, `<svg xmlns="http://www.w3.org/2000/svg" width=`) || strings.Contains(svg, "style=") {
-		t.Error("an SVG with its size and no style attributes")
-	}
-	noModels := string(MapSVG(Map{Devices: ds}, sc, Options{Scrub: true}))
-	if strings.Contains(noModels, "CRS317") {
-		t.Error("models off")
-	}
-	if n, fast := Cables(Map{Devices: ds, Links: links}); n != 2 || fast != 1 {
-		t.Errorf("cables %d, fast %d", n, fast)
-	}
-	if empty := string(MapSVG(Map{}, sc, Options{})); !strings.Contains(empty, "0 devices") {
-		t.Error("an empty map still draws")
+	if len(c.Undecided) != 1 || !strings.Contains(c.Undecided[0], "topology: nodes.brand_new_field") {
+		t.Errorf("undecided %v", c.Undecided)
 	}
 }
 
-func TestRackSVG(t *testing.T) {
-	ds := lab()
-	sc := NewScrubber(true, false, ds)
-	r := Rack{Index: 1, Name: "Smith", Units: 6, Width: 10, Items: []RackItem{
-		{Kind: "switch", DeviceID: "b", Position: 6, Height: 1},
-		{Kind: "ups", Label: "Garage UPS", Model: "SMT1500", Position: 1, Height: 2},
-		{Kind: "blank", Position: 3, Height: 1},
-		{Kind: "server", Position: 6, Height: 3}, // out of the rack: not drawn
-	}}
-	svg := string(RackSVG(r, sc, Options{Scrub: true, Models: true}))
-	for _, want := range []string{"Rack 1", "switch-03", "CRS317", "UPS", "SMT1500", "4 of 6U used", `6U · 10&#34;`} {
-		if !strings.Contains(svg, want) {
-			t.Errorf("rack lacks %q", want)
+func TestWhatIdentifiesNobodyStays(t *testing.T) {
+	n := testNames()
+	_, body := clean(t, n, "home", `{"tiles":[{"name":"Radarr","app_name":"Radarr","device_name":"radarr"}]}`, Options{})
+	if !strings.Contains(body, "Radarr") {
+		t.Errorf("an app's own name is gone: %s", body)
+	}
+	if got := n.Find("Radarr · Proxmox VE · switch-01 · Rack 1 · 99.9 % · SSD_FAST"); len(got) > 0 {
+		t.Errorf("false alarm: %v", got)
+	}
+}
+
+func TestFind(t *testing.T) {
+	n := testNames()
+	for _, s := range []string{"Janes NAS", "at JANENAS today", "core-sw.smith-family.net", "see smith-family.net", "S3Z9NB0K123456",
+		"02:00:00:aa:bb:01", "10.9.1.2", "hildegard"} {
+		if len(n.Find("before "+s+" after")) == 0 {
+			t.Errorf("%q isn't found", s)
 		}
 	}
-	if strings.Contains(svg, "Garage") || strings.Contains(svg, "Smith") {
-		t.Error("labels drawn while scrubbed")
+}
+
+func TestRackNames(t *testing.T) {
+	n := testNames()
+	if got := n.Rack("Smith basement"); got != "Rack 1" {
+		t.Errorf("the first rack is %q", got)
+	}
+	if got := n.Rack("Smith garage"); got != "Rack 2" {
+		t.Errorf("the next rack is %q", got)
+	}
+}
+
+func testPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestPNG(t *testing.T) {
+	b := testPNG(t, 30, 20)
+	out, w, h, err := PNG(append(bytes.Clone(b), "something after the end"...))
+	if err != nil || w != 30 || h != 20 || !bytes.Equal(out, b) {
+		t.Fatalf("%d×%d, %d of %d bytes: %v", w, h, len(out), len(b), err)
+	}
+	for name, bad := range map[string][]byte{"nothing": nil, "text": []byte("<svg></svg>"), "cut off": b[:len(b)-6], "head only": b[:8]} {
+		if _, _, _, err := PNG(bad); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	broken := bytes.Clone(b)
+	broken[20] ^= 1
+	if _, _, _, err := PNG(broken); err == nil {
+		t.Error("a wrong checksum is accepted")
 	}
 }
 
@@ -226,69 +242,21 @@ func TestCardAndFormats(t *testing.T) {
 			t.Errorf("Percent(%v) = %q", p, got)
 		}
 	}
-	for m, want := range map[int]string{0: "", 100: "100M", 1000: "1G", 2500: "2.5G", 20000: "20G"} {
-		if got := Speed(m); got != want {
-			t.Errorf("Speed(%d) = %q", m, got)
-		}
+	links := []Link{{A: "a", B: "b", SpeedMbps: 10000}, {A: "b", B: "a", SpeedMbps: 10000}, {A: "a", B: "c", SpeedMbps: 1000}}
+	if n, fast := Cables(links); n != 2 || fast != 1 {
+		t.Errorf("cables %d, fast %d: a bond is one", n, fast)
 	}
 }
 
 func TestPage(t *testing.T) {
-	page := string(Page("Lab <b>", []Part{{Name: "card", Title: "Stats", SVG: "<svg></svg>"}}, testTime, "/share/tok"))
-	if !strings.Contains(page, "Lab &lt;b&gt;") || !strings.Contains(page, `href="/share/tok/1.svg"`) || strings.Contains(page, "<script") {
-		t.Errorf("page %s", page)
+	page := string(Page("Lab <b>", []Part{{Name: "card", Title: "Stats", SVG: "<svg></svg>"}, {Name: "map", Title: "Network map", Width: 800, Height: 500}},
+		time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC), "/share/tok"))
+	for _, want := range []string{"Lab &lt;b&gt;", `href="/share/tok/1.svg"`, `<img src="/share/tok/2.png" width="800" height="500"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q: %s", want, page)
+		}
 	}
-	csp := PageCSP()
-	if !strings.HasPrefix(csp, "default-src 'none'; style-src 'sha256-") || strings.Contains(csp, "unsafe") {
+	if csp := PageCSP(); strings.Contains(page, "<script") || !strings.HasPrefix(csp, "default-src 'none'; style-src 'sha256-") || strings.Contains(csp, "unsafe") {
 		t.Errorf("csp %s", csp)
-	}
-}
-
-var testTime = time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
-
-// A device may be named like something every picture writes itself: the
-// product ("rackward" is the Proxmox helper's default container name), a label
-// or a word of the markup. That isn't the name showing.
-func TestGuardIgnoresTheImagesOwnWords(t *testing.T) {
-	// A lab whose pictures hold no words of its own: no models, no title, fake names.
-	ds := []Device{
-		{ID: "a", Kind: "switch", IP: "172.16.1.2", Status: "up", X: 0, Y: 0, Placed: true},
-		{ID: "b", Kind: "server", IP: "172.16.1.20", Status: "down", Guests: 3, Running: 2, X: 300, Y: 200, Placed: true},
-	}
-	sc := NewScrubber(true, false, ds)
-	up, watts := 99.95, 180.0
-	var images []byte
-	for _, o := range []Options{{Scrub: true, Addresses: true}, {Scrub: true, Dark: true}} {
-		images = append(images, MapSVG(Map{Devices: ds, Links: []Link{{A: "a", B: "b", Source: "fdb", SpeedMbps: 10000},
-			{A: "a", B: "b", Source: "manual", Down: true}}}, sc, o)...)
-		images = append(images, CardSVG(Stats{Devices: 2, Guests: 3, Services: 4, Links: 2, FastLinks: 1, Uptime: &up, Watts: &watts}, o)...)
-		images = append(images, RackSVG(Rack{Index: 1, Units: 6, Width: 19, Items: []RackItem{
-			{Kind: "switch", DeviceID: "a", Position: 1, Height: 1}, {Kind: "patch", Position: 2, Height: 1}}}, sc, o)...)
-	}
-	said := regexp.MustCompile(`[a-z]+…`).ReplaceAllString(strings.ToLower(string(images)), "") // cut-off words aren't words
-	words := regexp.MustCompile(`[a-z]{3,}(?:-[a-z]{2,})*`).FindAllString(said, -1)
-	slices.Sort(words)
-	if words = slices.Compact(words); len(words) < 30 || !slices.Contains(words, "rackward") {
-		t.Fatalf("the images say too little to prove anything: %v", words)
-	}
-	for _, name := range append(words, "Rackward") {
-		g := NewGuard(Secrets{Words: []string{name}}, Allowed(ds), sc.FakeIPs())
-		if leaks := g.Check(images); len(leaks) > 0 {
-			t.Errorf("a device named %q blocks the pictures: %v", name, leaks)
-		}
-	}
-	// Names that only contain such a word, or are part of one, are still found.
-	for name, shown := range map[string]string{
-		"rackward-jane":  "<text>rackward-jane</text>",
-		"janes-network":  "<text>janes-network</text>",
-		"connect":        "<text>connect</text>", // part of "connections"
-		"jane.rackward":  "<title>jane.rackward</title>",
-		"Jane's uptime":  "<text>Jane&#39;s uptime</text>",
-		"my power draws": "<text>my power draws</text>",
-	} {
-		g := NewGuard(Secrets{Words: []string{name}}, nil, nil)
-		if leaks := g.Check([]byte(shown)); len(leaks) == 0 {
-			t.Errorf("%q shown but not found", name)
-		}
 	}
 }

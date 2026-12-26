@@ -38,6 +38,7 @@ import { RecoveryCode } from "./RecoveryCode";
 import { NoRecoveryCode, ResetPassword } from "./ResetPassword";
 import { UIProvider, useUI } from "./uiSettings";
 import { noticeBuild } from "./build";
+import { showing } from "./showing";
 
 function LoginBrand() {
   return (
@@ -278,7 +279,7 @@ export function App() {
       .settings()
       .then(setSettings)
       .catch(() => setSettings({ default_page: "map", nav: null }));
-    if (demo) return setFresh(false); // the demo's sources are built in
+    if (demo || showing) return setFresh(false); // the demo's sources are built in
     api
       .sources()
       .then((r) => setFresh(r.sources.length === 0))
@@ -364,8 +365,8 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   return (
     <Shell route={asked} page={shown} session={session} onLoggedOut={check}>
       <PageBoundary page={shown}>{page}</PageBoundary>
-      <ReleaseQuestion />
-      <WhatsNew />
+      {!showing && <ReleaseQuestion />}
+      {!showing && <WhatsNew />}
     </Shell>
   );
 }

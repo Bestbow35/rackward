@@ -199,6 +199,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   parts = the drawn SVGs as JSON, created / updated, optional expiry, creator, views, last viewed). Written **only** by the
   API (`AddShare`, `SetShareParts` (refresh), `DeleteShare` (revoke), `ShareViewed`); `ShareByToken` loads the images,
   `Shares` / `ShareByID` don't. The token is stored as is so the owner can copy the link again: what it opens is scrubbed.
+  Pictures are PNGs in `share_image` (migration `00064`, decision 0132), read one at a time (`ShareImage`); they go with their share.
 - Account (`account.go`, migrations `00020` + `00035`, decisions 0027 + 0044): `admin_account`, one row: username,
   bcrypt hash, `recovery_hash` (SHA-256 of the recovery code) and `replaces_config` (the config hash it stands in
   for). Written only by the API; `DeleteAccount` is `rackward reset-login`.

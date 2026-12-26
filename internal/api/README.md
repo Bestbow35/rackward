@@ -216,17 +216,18 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `<device>|<iface>` ports; not in the audit log: nothing changes). The QR base is `server.base_url`, else the browser's
   http(s) origin. `GET /d/{id}[?p=<iface>]` (no login: it reveals nothing) redirects to `/#/device/<id>[/<iface>]`: the
   short link a label's QR code holds; IDs with `/`, `\`, spaces or over 128 bytes are a 404, so it never leaves the app.
-- Showcase (M25, `showcase.go`, decision 0041): `GET /api/showcase` (sharing on?, racks, the card's stats + summary, share
-  links with `path`, `items`, views, expiry), `GET /api/showcase/image?what=map|card|rack:<id>&scrub=&names=hidden&models=
-  &addresses=&theme=dark&title=[&download=1]` (`internal/showcase` SVG; sandbox CSP; scrubbed by default and then checked by
-  `showcase.Guard` against `labSecrets` (every name, hostname, IP, MAC, serial, rack / asset label, domain in the store):
-  a hit is a 422 with `leaks`), `PUT /api/showcase/settings {sharing}` (setting `showcase.sharing`, off by default),
-  `POST /api/shares {items, title, hide_names, models, addresses, dark, expires_days: 0|1|7|30}` (409 while sharing is off;
-  `scrub: false` is a 400; draws and guards once, title included, and stores the frozen SVGs), `POST /api/shares/{id}/refresh`,
-  `DELETE /api/shares/{id}` (revoke: the row is gone). Public, no login: `GET /share/{token}` (the stored page, CSP
-  `default-src 'none'` + the style's hash, `noindex`, `no-store`, no cookie; counts a view) and `GET /share/{token}/{n}.svg`.
-  Off, unknown, revoked or expired: the same plain 404. Writes are in the audit log. The map image uses `buildTopology`,
-  the same nodes and links as `GET /api/topology`.
+- Showcase (M25, `showcase.go`, `showcase_data.go`, decisions 0041, 0132): the page shows Rackward itself in a frame, `/showcase-view` (the same
+  UI; the only page that may be framed, and only by this origin). The frame reads `GET /api/showcase/data/{path…}`: the answer of a
+  listed route (`showRoutes`; anything else is a 404), read in-process and rewritten by `showcase.Names.Clean`. The header
+  `Rackward-Showcase: names=kinds&models=0&addresses=1&titles=1` says how; device IDs are made up too. **A new route or field a page reads
+  needs an entry there or a rule in `internal/showcase/rules.go`**, else it stays blank in the showcase. `GET /api/showcase` (sharing on?, racks, a
+  summary, links with `path`, `show`, views, expiry), `GET /api/showcase/card?theme=dark&title=[&download=1]` (the stats card as SVG),
+  `POST /api/showcase/check` (a picture's visible text → 204, or 422 with `leaks`), `PUT /api/showcase/settings {sharing}`
+  (setting `showcase.sharing`, off by default), `POST /api/shares` and `POST /api/shares/{id}/refresh` (multipart: `share` = `ShowSpec` +
+  `pictures: [{item, text, width}]`, then `png0`, `png1`…; 409 while sharing is off, 422 when a text or the title names the lab),
+  `DELETE /api/shares/{id}` (revoke: the row is gone). Public, no login: `GET /share/{token}` (the stored page, CSP `default-src 'none'` +
+  the style's hash, `noindex`, `no-store`, no cookie; counts a view) and `GET /share/{token}/{n}.png` (`.svg` for the card and older links).
+  Off, unknown, revoked or expired: the same plain 404. Writes are in the audit log.
 - API tokens (M27, `tokens.go`, `summary.go`, decision 0055): a person's login makes and revokes them: `GET /api/tokens`
   (`{enabled, mode, max, scopes: [{name, label, about, reads}], tokens: [...]}`: never a secret or hash; `enabled` is
   false with `auth: none`), `POST /api/tokens {name, scopes, expires_days: 0|30|90|365}` → 201 `{token, item}` (the only

@@ -12000,7 +12000,26 @@ button.copy-btn.ip-copy {
   }
 }
 
-/* ---------- showcase (M25): sc-* ---------- */
+/* ---------- showcase (M25, decision 0132): sc-* ---------- */
+.sc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.sc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.sc-tab[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
 .sc-body {
   display: grid;
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
@@ -12048,22 +12067,72 @@ button.copy-btn.ip-copy {
   gap: 6px;
 }
 .sc-preview {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  min-height: 240px;
+  min-width: 0;
+  max-height: calc(100vh - 120px);
   overflow: auto;
+}
+.sc-holder {
+  min-width: 0;
+}
+/* The frame is drawn at a screen's own size, then made to fit. */
+.sc-view {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.sc-view iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+}
+.sc-view.loading iframe {
+  opacity: 0;
+}
+.sc-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+/* Pictures for a link are taken out of sight, but drawn: a hidden frame isn't. */
+.sc-aside {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .sc-img {
   display: block;
   max-width: 100%;
   height: auto;
+  margin: 0 auto;
   border-radius: 6px;
   box-shadow: 0 0 0 1px var(--line);
-  background: #fff;
 }
-.sc-img.sc-dark {
-  background: #14171c;
+/* Inside the frame, without the menu: the tab alone. */
+:root[data-showing="page"] .shell {
+  display: block;
+}
+:root[data-showing="page"] .shell > .content {
+  height: 100%;
+}
+:root[data-showing="page"] .topbar,
+:root[data-showing="page"] .sidebar {
+  display: none;
+}
+.wg-unshown {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 12.5px;
 }
 .sc-share {
   display: flex;

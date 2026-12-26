@@ -107,6 +107,7 @@ var auditActions = map[string]auditAction{
 	"POST /api/labels":                       {}, // a preview: nothing changes
 	"POST /api/labels.pdf":                   {},
 	"PUT /api/showcase/settings":             {model.LogConfig, "Changed the public share link setting"},
+	"POST /api/showcase/check":               {}, // only looks at a picture's text
 	"POST /api/shares":                       {model.LogConfig, "Made a public share link"},
 	"POST /api/shares/{id}/refresh":          {model.LogConfig, "Refreshed public share link {id}"},
 	"DELETE /api/shares/{id}":                {model.LogConfig, "Revoked public share link {id}"},

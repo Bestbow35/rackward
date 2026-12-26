@@ -22,6 +22,7 @@ export interface TopoNode {
   wifi_only?: boolean; // on the map only because every Wi-Fi device was asked for
   anchor?: string; // a pinned Wi-Fi device: the access point it was on when put there
   name: string;
+  hardware?: string; // in the showcase, where names are made up: the model number the real one holds
   kind: DeviceKind;
   vendor?: string;
   model?: string;
@@ -1292,7 +1293,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     init.body = JSON.stringify(body);
     (init.headers as Record<string, string>)["Content-Type"] = "application/json";
   }
-  const res = await fetch(path, init);
+  return answer<T>(await fetch(path, init));
+}
+
+async function answer<T>(res: Response): Promise<T> {
   const text = await res.text();
   let data: unknown = undefined;
   try {
@@ -3185,33 +3189,28 @@ export interface Summary {
   missing: string[];
 }
 
-// --- showcase (M25, decision 0041; internal/api/showcase.go) ---
+// --- showcase (M25, decisions 0041 and 0132; internal/api/showcase.go) ---
 
-/** What to draw and how. items: "map" | "card" | "rack:<id>". */
+export type ShowSize = "desktop" | "large" | "phone";
+/** What a link shows and how. items: a page ("map", "services" …), "rack:<id>" or "card". */
 export interface ShowSpec {
   items: string[];
-  scrub?: boolean; // default true; share links are always scrubbed
-  hide_names?: boolean;
+  hide_names?: boolean; // kinds instead of made-up names
   models?: boolean; // default true
-  addresses?: boolean;
+  addresses?: boolean; // made-up ones
+  titles?: boolean; // real names of films and series
   dark?: boolean;
+  size?: ShowSize;
+  whole?: string[]; // items shown from top to bottom
+  sidebar?: boolean;
   title?: string;
-}
-export interface ShowStats {
-  Devices: number;
-  Guests: number;
-  Services: number;
-  Links: number;
-  FastLinks: number;
-  Uptime?: number | null;
-  Watts?: number | null;
 }
 export interface ShareLink {
   id: number;
   token: string;
   title: string;
   path: string; // "/share/<token>"
-  items: string[];
+  show: ShowSpec;
   created_at: string;
   updated_at: string;
   expires_at: string | null;
@@ -3223,39 +3222,31 @@ export interface ShareLink {
 export interface ShowcaseReport {
   sharing: boolean;
   racks: { id: number; name: string; units: number }[];
-  stats: ShowStats;
   summary: string;
   shares: ShareLink[];
   base_url?: string;
-  map_devices: number;
-  defaults: { scrub: boolean; models: boolean; title: string };
+  title: string; // the stats card's heading when none is given
+}
+/** A picture for a link; text is everything it shows, which the server searches for real names. */
+export interface SharePicture {
+  item: string;
+  png: Blob;
+  text: string;
+  width: number;
 }
 
-function showQuery(what: string, sp: Omit<ShowSpec, "items">): string {
-  const q = new URLSearchParams({ what });
-  if (sp.scrub === false) q.set("scrub", "0");
-  if (sp.hide_names) q.set("names", "hidden");
-  if (sp.models === false) q.set("models", "0");
-  if (sp.addresses) q.set("addresses", "1");
-  if (sp.dark) q.set("theme", "dark");
-  if (sp.title) q.set("title", sp.title);
-  return q.toString();
+function sendShare<T>(path: string, body: object, pictures: SharePicture[]): Promise<T> {
+  const f = new FormData();
+  f.append("share", JSON.stringify({ ...body, pictures: pictures.map(({ item, text, width }) => ({ item, text, width })) }));
+  pictures.forEach((p, i) => f.append(`png${i}`, p.png, `${i}.png`));
+  return fetch(path, { method: "POST", credentials: "same-origin", body: f }).then((r) => answer<T>(r));
 }
 
-/** One image as SVG text. A refused one (it would show something that identifies the lab) is a 422 HttpError. */
-export async function showcaseSVG(what: string, sp: Omit<ShowSpec, "items">): Promise<string> {
-  const res = await fetch("/api/showcase/image?" + showQuery(what, sp), { credentials: "same-origin" });
-  const text = await res.text();
-  if (!res.ok) {
-    let msg = `${res.status} ${res.statusText}`;
-    try {
-      msg = (JSON.parse(text) as { error?: string }).error ?? msg;
-    } catch {
-      /* not JSON */
-    }
-    throw new HttpError(res.status, msg);
-  }
-  return text;
+/** The stats card, drawn by the server. A title that names the lab is a 422 HttpError. */
+export async function statsCard(dark: boolean, title: string): Promise<string> {
+  const q = new URLSearchParams({ theme: dark ? "dark" : "light", title });
+  const res = await fetch("/api/showcase/card?" + q.toString(), { credentials: "same-origin" });
+  return res.ok ? res.text() : answer<string>(res);
 }
 
 export const api = {
@@ -3266,8 +3257,12 @@ export const api = {
   summary: () => call<Summary>("GET", "/api/summary"),
   showcase: () => call<ShowcaseReport>("GET", "/api/showcase"),
   showcaseSettings: (sharing: boolean) => call<void>("PUT", "/api/showcase/settings", { sharing }),
-  addShare: (sp: ShowSpec & { expires_days: number }) => call<{ id: number; token: string; path: string }>("POST", "/api/shares", sp),
-  refreshShare: (id: number) => call<void>("POST", `/api/shares/${id}/refresh`),
+  /** The last look at a picture's text before it is saved: 422 = it names something real. */
+  checkShown: (text: string) =>
+    fetch("/api/showcase/check", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "text/plain" }, body: text }).then((r) => answer<void>(r)),
+  addShare: (sp: ShowSpec & { expires_days: number }, pictures: SharePicture[]) =>
+    sendShare<{ id: number; token: string; path: string }>("/api/shares", sp, pictures),
+  refreshShare: (id: number, pictures: SharePicture[]) => sendShare<void>(`/api/shares/${id}/refresh`, {}, pictures),
   revokeShare: (id: number) => call<void>("DELETE", `/api/shares/${id}`),
   assets: () => call<AssetsReport>("GET", "/api/assets"),
   addAsset: (a: AssetInput) => call<{ id: number }>("POST", "/api/assets", a),

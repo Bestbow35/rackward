@@ -140,6 +140,8 @@ type server struct {
 	actionBusy    sync.Map // subject → true while an action on it runs
 	checksOff     bool
 	discoverOff   bool
+	web           fs.FS // the UI, for the words it says itself (showcase)
+	show          show
 }
 
 // New returns the root handler.
@@ -161,7 +163,7 @@ func build(d Deps) (http.Handler, []string) {
 		collectorList: d.Collectors, fp: d.Faceplates, gear: d.Gear, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
 		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, widgets: d.Widgets, resolver: newResolver(), rules: d.Health,
 		updatesSet: d.Updates, powerSet: d.Power, assetsSet: d.Assets, baseURL: strings.TrimRight(d.BaseURL, "/"), build: d.Build,
-		runner: d.Actions, loops: d.Loops, checksOff: d.ChecksOff, discoverOff: d.DiscoverOff}
+		runner: d.Actions, loops: d.Loops, checksOff: d.ChecksOff, discoverOff: d.DiscoverOff, web: d.Web}
 	s.auth.audit = d.Audit
 	s.auth.log = d.Log
 	_, s.auth.ui = indexPage(d.Web)
@@ -249,7 +251,9 @@ func build(d Deps) (http.Handler, []string) {
 	handle("POST /api/tokens", s.addToken)
 	handle("DELETE /api/tokens/{id}", s.revokeToken)
 	api("GET /api/showcase", s.showcasePage)
-	api("GET /api/showcase/image", s.showcaseImage)
+	api("GET /api/showcase/card", s.showcaseCard)
+	api("GET /api/showcase/data/{path...}", s.showcaseDataRoute(mux)) // decision 0132
+	api("POST /api/showcase/check", s.checkShowcase)
 	api("PUT /api/showcase/settings", s.putShowcaseSettings)
 	api("POST /api/shares", s.addShare)
 	api("POST /api/shares/{id}/refresh", s.refreshShare)
@@ -540,7 +544,12 @@ func withSecurityHeaders(frames func(context.Context) []string, next http.Handle
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
+		// Only the showcase's own frame may be framed, and only by Rackward (decision 0132).
+		frame, ancestors := "DENY", "'none'"
+		if r.URL.Path == "/showcase-view" {
+			frame, ancestors = "SAMEORIGIN", "'self'"
+		}
+		h.Set("X-Frame-Options", frame)
 		h.Set("Referrer-Policy", "no-referrer")
 		frameSrc := "'self'"
 		if frames != nil && !strings.HasPrefix(r.URL.Path, "/api/") {
@@ -550,7 +559,7 @@ func withSecurityHeaders(frames func(context.Context) []string, next http.Handle
 		}
 		// React Flow positions nodes with inline styles, hence 'unsafe-inline' for styles only.
 		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
-			"img-src 'self' data:; connect-src 'self'; frame-src "+frameSrc+"; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+			"img-src 'self' data:; connect-src 'self'; frame-src "+frameSrc+"; frame-ancestors "+ancestors+"; base-uri 'none'; form-action 'self'")
 		next.ServeHTTP(w, r)
 	})
 }

@@ -13,6 +13,7 @@ import { SideTabs } from "./SideTabs";
 import { StartPageButton } from "./StartPageButton";
 import { TopBanner } from "./UpdateNotice";
 import { matches } from "./usePhone";
+import { showing } from "./showing";
 import { BackdropProvider, backdropStyle, useBackdrop } from "./backdrop";
 
 type Live = "" | "live" | "connecting" | "reconnecting";
@@ -69,7 +70,7 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
   const [arranging, setArranging] = useState(false); // the tabs show their grips and arrows
   const setup = useSetupState(undefined, !!session.demo);
   const progress = setup.state && !setup.state.demo ? progressOf(setup.state) : null;
-  const unfinished = progress !== null && progress.done < progress.total;
+  const unfinished = !showing && progress !== null && progress.done < progress.total;
   const reloadSetup = setup.reload;
 
   useEffect(() => (setOpen(false), setArranging(false)), [route]);
@@ -208,7 +209,7 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
           </nav>
 
           <div className="content">
-            <TopBanner />
+            {!showing && <TopBanner />}
             {/* The page itself, not the entry it lights up: a device page isn't the map. */}
             <PageContext.Provider value={page}>{children}</PageContext.Provider>
           </div>

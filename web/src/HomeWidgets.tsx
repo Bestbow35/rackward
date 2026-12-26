@@ -31,6 +31,7 @@ import { errText, SaveStatus, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
 import { AttentionView, ClockView, NoteView, WeatherView } from "./HomeOwn";
 import { takeFiles } from "./files";
+import { showing } from "./showing";
 
 // --- values ---
 
@@ -430,6 +431,7 @@ function MonthView({ label, items }: { label: string; items: WidgetItem[] }) {
 
 /** An embedded page, sandboxed; the CSP allows its origin only. */
 function PageFrame({ label, f }: { label: string; f: WidgetFrame }) {
+  if (showing) return <div className="wg-frame wg-unshown" style={{ height: f.height }}>An embedded page</div>;
   return (
     <iframe
       className="wg-frame"
@@ -469,6 +471,7 @@ function CameraStream({ id, label, fit }: { id: number; label: string; fit: "con
     }, 30_000);
     return () => clearTimeout(t);
   }, [failed]);
+  if (showing) return <div className="wg-camera wg-unshown">A camera</div>;
   return (
     <div className="wg-camera">
       {visible && !failed ? (
