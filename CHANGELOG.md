@@ -6,26 +6,27 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.22.0 — 2026-12-26
 
-- **No more duplicate apps from Docker hosts.** Rackward looked for services at Docker's internal address (172.17.0.1), which is the same on every Docker host, so the
-  apps of one machine showed up under the others, with checks that failed at random. Those go by themselves a minute or so after the upgrade.
-- **Ignore** on Updates and Backups: a VM that needs no backup, or an update you don't want, until something newer comes or always. It isn't counted and doesn't alert, and
-  *Ignored* lists it, with *Show again*.
-- **A service you remove stays removed.** The Services page lists what you removed, with *Bring back*.
-- **Image updates follow `latest`.** Apps with a long-term version, like Portainer, no longer get the short-term one suggested.
-- **Plex** shows whether it is up to date, and no longer a security hole from 2020 that was fixed long ago.
-- A VM's config is listed once when two Proxmox nodes report it.
-- **Wi-Fi by hand.** Put any device on any access point, whatever the brand: *Add → Wi-Fi* on the map, or *Wi-Fi* instead of *Cable* when you add a device. Good for phones, smart plugs
-  and mesh nodes that Rackward can't see on Wi-Fi itself. If a source does see the device, the map shows what the source says.
-- **Linksys Velop** is a new source: its nodes, which node each device is on with its signal, DHCP leases, firmware updates and the internet connection. It needs the Velop's admin
-  password, because Linksys has no read-only login; Rackward only sends a fixed list of reads. It was written without a Velop at hand, so please tell us how it does on yours.
 - **Kubernetes and K3s** are a new source: the nodes, every app with its state and image updates, open ports, and Ingress names on Domains with the app behind each. An app stays the same
   device through every update, so new pods don't fill your changes or alerts. It needs a token that can only read; the guide has the commands.
 - **Cluster**, a new page for it: which name leads to which app, and which databases and services that app uses. Add it to the sidebar with *Rearrange tabs*.
 - **A speed for cables you add by hand**, from 100 Mbps to 100 Gbps, for direct links and switches that don't report one.
   This and the two above were contributed by pretor on GitHub.
+- **Wi-Fi by hand.** Put any device on any access point, whatever the brand: *Add → Wi-Fi* on the map, or *Wi-Fi* instead of *Cable* when you add a device. Good for phones, smart plugs
+  and mesh nodes that Rackward can't see on Wi-Fi itself. If a source does see the device, the map shows what the source says.
+- **Linksys Velop** is a new source: its nodes, which node each device is on with its signal, DHCP leases, firmware updates and the internet connection. It needs the Velop's admin
+  password, because Linksys has no read-only login; Rackward only sends a fixed list of reads. It was written without a Velop at hand, so please tell us how it does on yours.
+- **Ignore** on Updates and Backups: a VM that needs no backup, or an update you don't want, until something newer comes or always. It isn't counted and doesn't alert, and
+  *Ignored* lists it, with *Show again*.
+- **No more duplicate apps from Docker hosts.** Rackward looked for services at Docker's internal address, which is the same on every Docker host, so the
+  apps of one machine showed up under the others, with checks that failed at random. Those go by themselves a minute or so after the upgrade.
 - **An icon for custom media apps.** Choose Discord, Telegram, another built-in icon or your own image in the app's form. Before, it only showed the letters of its name.
+- **A service you remove stays removed.** The Services page lists what you removed, with *Bring back*.
+- **Image updates follow `latest`.** Apps with a long-term version, like Portainer, no longer get the short-term one suggested.
+- **Plex** shows whether it is up to date, and no longer a security hole from 2020 that was fixed long ago.
+- A VM's config is listed once when two Proxmox nodes report it.
+- The "+… more" line on the Media diagram no longer runs over the edge of its card.
 
 ## v1.21.0 — 2026-12-26
 
