@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "metadata": { "name": "node-a" },
+      "status": {
+        "addresses": [
+          { "type": "InternalIP", "address": "10.0.0.11" },
+          { "type": "Hostname", "address": "node-a" }
+        ],
+        "conditions": [
+          { "type": "Ready", "status": "True", "reason": "KubeletReady" }
+        ],
+        "nodeInfo": {
+          "osImage": "Ubuntu 24.04.1 LTS",
+          "kernelVersion": "6.8.0-generic",
+          "kubeletVersion": "v1.31.4+k3s1",
+          "architecture": "amd64"
+        }
+      }
+    },
+    {
+      "metadata": { "name": "node-b" },
+      "status": {
+        "addresses": [
+          { "type": "InternalIP", "address": "10.0.0.12" },
+          { "type": "Hostname", "address": "node-b" }
+        ],
+        "conditions": [
+          { "type": "Ready", "status": "False", "reason": "KubeletNotReady" },
+          { "type": "DiskPressure", "status": "True", "reason": "KubeletHasDiskPressure" }
+        ],
+        "nodeInfo": {
+          "osImage": "Debian GNU/Linux 12",
+          "kubeletVersion": "v1.31.4+k3s1",
+          "architecture": "amd64"
+        }
+      }
+    }
+  ]
+}

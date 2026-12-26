@@ -274,6 +274,8 @@ type Collectors struct {
 	// A UniFi NAS (decision 0096).
 	UniFiDrive []UniFiDrive `yaml:"unifi_drive"`
 	Docker     []Docker     `yaml:"docker"`
+	// Kubernetes reads a Kubernetes or K3s cluster over its read-only REST API.
+	Kubernetes []Kubernetes `yaml:"kubernetes"`
 	// Portainer reads every Docker environment one Portainer manages (M14, decision 0029).
 	Portainer []Portainer `yaml:"portainer"`
 	// DNS and DHCP servers (M15, decision 0030).
@@ -483,6 +485,14 @@ type Synology struct {
 // local unix:///var/run/docker.sock. Podman's Docker-compatible API works too.
 type Docker struct {
 	Common `yaml:",inline"`
+}
+
+// Kubernetes is a Kubernetes or K3s cluster read over its REST API (GET only).
+// URL may be https://host:6443 or "in-cluster" when Rackward runs inside the cluster.
+type Kubernetes struct {
+	Common     `yaml:",inline"`
+	Token      string `yaml:"token"`
+	Namespaces string `yaml:"namespaces"`
 }
 
 // Pihole is a Pi-hole v6 server, read over its API with its web password or

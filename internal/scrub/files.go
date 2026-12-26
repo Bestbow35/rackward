@@ -15,6 +15,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/dns"
 	"github.com/Bestbow35/rackward/internal/collector/docker"
+	"github.com/Bestbow35/rackward/internal/collector/kubernetes"
 	"github.com/Bestbow35/rackward/internal/collector/mikrotik"
 	"github.com/Bestbow35/rackward/internal/collector/proxmox"
 	"github.com/Bestbow35/rackward/internal/collector/router"
@@ -74,6 +75,7 @@ var wireTypes = map[string]func(file string) any{
 	// Docker hosts and Portainer (M14): _host.txt (one per environment) and _missing.txt after the JSON files.
 	docker.Kind:          docker.WireType,
 	docker.KindPortainer: docker.WireType,
+	kubernetes.Kind:      kubernetes.WireType,
 	// DNS / DHCP servers (M15): _url.txt, _at.txt and _missing.txt after the JSON files.
 	dns.KindPihole:     dns.PiholeWireType,
 	dns.KindAdGuard:    dns.AdGuardWireType,

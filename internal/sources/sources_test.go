@@ -129,8 +129,11 @@ func TestSourceValidation(t *testing.T) {
 	if !errors.As(err, &inv) || inv.Problems[0].Field != "password" {
 		t.Fatalf("a secret in fields: %v", err)
 	}
-	if err := c.Add(ctx, Input{Name: "x", Kind: "kubernetes"}); !errors.Is(err, ErrKind) {
+	if err := c.Add(ctx, Input{Name: "x", Kind: "unknown_kind"}); !errors.Is(err, ErrKind) {
 		t.Fatalf("kind without a collector: %v", err)
+	}
+	if err := c.Add(ctx, Input{Name: "k3s", Kind: "kubernetes", Fields: map[string]any{"url": "in-cluster"}}); err != nil {
+		t.Fatalf("kubernetes in-cluster: %v", err)
 	}
 	if err := c.Add(ctx, Input{Name: "a/b", Kind: "swos"}); !errors.As(err, &inv) {
 		t.Fatalf("bad name: %v", err)

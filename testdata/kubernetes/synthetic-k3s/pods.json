@@ -1,0 +1,50 @@
+{
+  "items": [
+    {
+      "metadata": { "name": "grafana-0", "namespace": "monitoring" },
+      "spec": {
+        "nodeName": "node-a",
+        "containers": [{ "name": "grafana", "image": "grafana/grafana:11.4.0" }]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "grafana",
+            "image": "grafana/grafana:11.4.0",
+            "imageID": "docker-pullable://grafana/grafana@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "ready": true,
+            "restartCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "metadata": { "name": "broken-api-0", "namespace": "apps" },
+      "spec": {
+        "nodeName": "node-a",
+        "containers": [{ "name": "api", "image": "example/api:v1" }]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "api",
+            "image": "example/api:v1",
+            "ready": false,
+            "restartCount": 5,
+            "state": { "waiting": { "reason": "CrashLoopBackOff" } }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": { "name": "done-job-1", "namespace": "batch" },
+      "spec": {
+        "nodeName": "node-a",
+        "containers": [{ "name": "job", "image": "alpine:3.20" }]
+      },
+      "status": { "phase": "Succeeded" }
+    }
+  ]
+}
