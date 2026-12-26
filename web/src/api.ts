@@ -3556,7 +3556,8 @@ export const api = {
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
-  addCable: (a: CableEnd, b: CableEnd) => call<{ id: string }>("POST", "/api/links", { a, b }),
+  addCable: (a: CableEnd, b: CableEnd, speedMbps?: number) =>
+    call<{ id: string }>("POST", "/api/links", { a, b, ...(speedMbps ? { speed_mbps: speedMbps } : {}) }),
   setWiFi: (id: string, ap: string) => call<void>("PUT", `/api/devices/${encodeURIComponent(id)}/wifi`, { ap_id: ap }),
   removeWiFi: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}/wifi`),
   removeCable: (id: string) => call<void>("DELETE", `/api/links/${encodeURIComponent(id)}`),

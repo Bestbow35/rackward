@@ -635,4 +635,6 @@ type Link struct {
 	// Sources are the collectors whose data this link depends on (both ends'
 	// devices). If one of them fails, the link is not counted as missing.
 	Sources []string `json:"sources,omitempty"`
+	// SpeedMbps is an optional user-specified speed on a manual link (0 = infer from ports).
+	SpeedMbps int `json:"speed_mbps,omitempty"`
 }

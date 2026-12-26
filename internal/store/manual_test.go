@@ -194,9 +194,25 @@ func TestManualDeviceAndLink(t *testing.T) {
 	if _, err := s.AddManualLink(ctx, ManualLinkEnd{DeviceID: dumb}, ManualLinkEnd{DeviceID: dumb, Interface: "Port1"}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("same device: %v", err)
 	}
-	lid, err := s.AddManualLink(ctx, ManualLinkEnd{DeviceID: swID, Interface: "Port18"}, ManualLinkEnd{DeviceID: dumb, Interface: "Port5"})
+	if _, err := s.AddManualLink(ctx, ManualLinkEnd{DeviceID: swID, Interface: "Port18"}, ManualLinkEnd{DeviceID: dumb, Interface: "Port5"}, -1); !errors.Is(err, ErrInvalid) {
+		t.Errorf("negative speed_mbps: %v", err)
+	}
+	lid, err := s.AddManualLink(ctx, ManualLinkEnd{DeviceID: swID, Interface: "Port18"}, ManualLinkEnd{DeviceID: dumb, Interface: "Port5"}, 40000)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if stSpeed, err := s.LoadState(ctx); err != nil {
+		t.Fatal(err)
+	} else {
+		var gotSpeed int
+		for _, l := range stSpeed.Links {
+			if l.ID == lid {
+				gotSpeed = l.SpeedMbps
+			}
+		}
+		if gotSpeed != 40000 {
+			t.Errorf("manual link speed_mbps = %d, want 40000", gotSpeed)
+		}
 	}
 	if _, err := s.AddManualLink(ctx, ManualLinkEnd{DeviceID: swID, Interface: "Port18"}, ManualLinkEnd{DeviceID: dumb, Interface: "Port1"}); !errors.Is(err, ErrConflict) {
 		t.Errorf("second cable on a port: %v", err)

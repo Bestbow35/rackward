@@ -390,6 +390,9 @@ func (ix *index) link(l *diff.Link) LinkDTO {
 	if b.SpeedMbps > 0 && (speed == 0 || b.SpeedMbps < speed) {
 		speed = b.SpeedMbps // the slower end sets the link speed
 	}
+	if l.SpeedMbps > 0 && (speed == 0 || l.Source == model.LinkManual) {
+		speed = l.SpeedMbps
+	}
 	out := LinkDTO{ID: l.ID, A: a, B: b, Source: l.Source, Confidence: l.Confidence, Status: l.Status,
 		SpeedMbps: speed, Evidence: l.Evidence, FirstSeen: l.FirstSeen, LastSeen: l.LastSeen}
 	if l.Status == "up" {
