@@ -352,6 +352,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("POST /api/suggestions/{id}/dismiss", s.dismissSuggestion(false))
 	api("POST /api/suggestions/{id}/restore", s.dismissSuggestion(true))
 	api("GET /api/racks", s.rackList)
+	api("GET /api/cluster-graph", s.clusterGraph)
 	api("POST /api/racks", s.addRack)
 	api("PUT /api/racks/{id}", s.putRack)
 	api("DELETE /api/racks/{id}", s.deleteRack)

@@ -9,6 +9,7 @@ export type Route =
   | { page: "domains" }
   | { page: "device"; id: string; port?: string }
   | { page: "models" }
+  | { page: "cluster" }
   | { page: "racks"; item?: number; device?: string; rack?: number; mount?: string } // one thing selected, a rack to show, or a device to mount
   | { page: "floors"; id?: number; item?: number } // M23: a floor, an item on it
   | { page: "services"; id?: number }
@@ -77,6 +78,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "map") return { page: "map", device: new URLSearchParams(query ?? "").get("device") || undefined };
   if (parts[0] === "home") return { page: "home", layout: new URLSearchParams(query ?? "").get("layout") || undefined };
   if (parts[0] === "domains") return { page: "domains" };
+  if (parts[0] === "cluster") return { page: "cluster" };
   if (parts[0] === "models") return { page: "models" };
   if (parts[0] === "racks") {
     const q = new URLSearchParams(query ?? "");
@@ -129,6 +131,8 @@ export function href(r: Route): string {
       return r.layout ? `#/home?layout=${encodeURIComponent(r.layout)}` : "#/home";
     case "domains":
       return "#/domains";
+    case "cluster":
+      return "#/cluster";
     case "models":
       return "#/models";
     case "racks":
