@@ -279,17 +279,25 @@ type ManualLinkEnd struct {
 
 // AddManualLink adds a cable by hand and returns its ID. Each named port can
 // carry one manual cable; a discovered link on it gives way (diff).
-func (s *Store) AddManualLink(ctx context.Context, a, b ManualLinkEnd) (string, error) {
+// An optional speedMbps (0..1000000) records the cable speed when ports don't report one.
+func (s *Store) AddManualLink(ctx context.Context, a, b ManualLinkEnd, speedMbps ...int) (string, error) {
+	speed := 0
+	if len(speedMbps) > 0 {
+		speed = speedMbps[0]
+	}
 	var id string
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var err error
-		id, err = addManualLink(ctx, tx, a, b, time.Now())
+		id, err = addManualLink(ctx, tx, a, b, speed, time.Now())
 		return err
 	})
 	return id, err
 }
 
-func addManualLink(ctx context.Context, tx *sql.Tx, a, b ManualLinkEnd, now time.Time) (string, error) {
+func addManualLink(ctx context.Context, tx *sql.Tx, a, b ManualLinkEnd, speedMbps int, now time.Time) (string, error) {
+	if speedMbps < 0 || speedMbps > 1000000 {
+		return "", invalid("speed_mbps must be between 0 and 1000000")
+	}
 	a.Interface, b.Interface = strings.TrimSpace(a.Interface), strings.TrimSpace(b.Interface)
 	if a.DeviceID == "" || b.DeviceID == "" {
 		return "", invalid("both ends need a device")
@@ -337,11 +345,11 @@ func addManualLink(ctx context.Context, tx *sql.Tx, a, b ManualLinkEnd, now time
 	id := diff.LinkID(ea, eb)
 	// The same ends may already be a discovered link: it becomes the manual one.
 	if _, err := tx.ExecContext(ctx, `INSERT INTO link (id, a_device_id, a_interface, a_bond, b_device_id, b_interface,
-		b_bond, source, confidence, evidence, sources, status, missing_cycles, first_seen, last_seen)
-		VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?, '["added by hand"]', '["manual"]', 'up', 0, ?, ?)
+		b_bond, source, confidence, evidence, sources, status, missing_cycles, speed_mbps, first_seen, last_seen)
+		VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?, '["added by hand"]', '["manual"]', 'up', 0, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET source = 'manual', confidence = excluded.confidence, evidence = excluded.evidence,
-		sources = excluded.sources, status = 'up', missing_cycles = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-		id, ea.DeviceID, ea.Interface, ea.Bond, eb.DeviceID, eb.Interface, eb.Bond, model.ConfManual, ts(now), ts(now)); err != nil {
+		sources = excluded.sources, status = 'up', missing_cycles = 0, speed_mbps = excluded.speed_mbps, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+		id, ea.DeviceID, ea.Interface, ea.Bond, eb.DeviceID, eb.Interface, eb.Bond, model.ConfManual, speedMbps, ts(now), ts(now)); err != nil {
 		return "", fmt.Errorf("store: add link: %w", err)
 	}
 	label := func(e model.Endpoint) string {
@@ -576,7 +584,7 @@ func (s *Store) AcceptSuggestion(ctx context.Context, id string, in ManualDevice
 		if err := addManualDevice(ctx, tx, dev, in, now, "accepted suggestion"); err != nil {
 			return err
 		}
-		if _, err := addManualLink(ctx, tx, ManualLinkEnd{DeviceID: x.DeviceID, Interface: x.Port}, ManualLinkEnd{DeviceID: dev}, now); err != nil {
+		if _, err := addManualLink(ctx, tx, ManualLinkEnd{DeviceID: x.DeviceID, Interface: x.Port}, ManualLinkEnd{DeviceID: dev}, 0, now); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE suggestion SET state = 'accepted', decided_at = ?, unmanaged_device_id = ? WHERE id = ?`,

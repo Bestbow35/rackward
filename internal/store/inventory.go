@@ -201,12 +201,12 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 		return nil, err
 	}
 	err = s.each(ctx, "links", `SELECT id, a_device_id, a_interface, a_bond, b_device_id, b_interface, b_bond,
-		source, confidence, evidence, sources, status, missing_cycles, first_seen, last_seen FROM link ORDER BY id`,
+		source, confidence, evidence, sources, status, missing_cycles, speed_mbps, first_seen, last_seen FROM link ORDER BY id`,
 		func(rows *sql.Rows) error {
 			var l diff.Link
 			var src, evidence, sources, first, last string
 			if err := rows.Scan(&l.ID, &l.A.DeviceID, &l.A.Interface, &l.A.Bond, &l.B.DeviceID, &l.B.Interface,
-				&l.B.Bond, &src, &l.Confidence, &evidence, &sources, &l.Status, &l.Missing, &first, &last); err != nil {
+				&l.B.Bond, &src, &l.Confidence, &evidence, &sources, &l.Status, &l.Missing, &l.SpeedMbps, &first, &last); err != nil {
 				return err
 			}
 			l.Source = model.LinkSource(src)
