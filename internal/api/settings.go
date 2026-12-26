@@ -19,7 +19,7 @@ const (
 )
 
 // startPages can be the page Rackward opens on: the ones that show the lab.
-var startPages = []string{"home", "map", "racks", "floors", "domains", "ipam", "exposure", "models",
+var startPages = []string{"home", "map", "racks", "cluster", "floors", "domains", "ipam", "exposure", "models",
 	"services", "health", "backups", "power", "updates", "configs", "alerts", "logs", "media",
 	"notes", "recovery", "assets"}
 

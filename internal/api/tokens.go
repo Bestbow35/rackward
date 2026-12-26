@@ -91,6 +91,7 @@ var tokenRoutes = map[string]string{
 	"GET /api/updates":               ScopeRead,
 	"GET /api/dns":                   ScopeRead,
 	"GET /api/racks":                 ScopeRead,
+	"GET /api/cluster-graph":         ScopeRead,
 	"GET /api/bmcs":                  ScopeRead,
 	"GET /api/floors":                ScopeRead,
 	"GET /api/assets":                ScopeRead,
