@@ -283,6 +283,17 @@ var specs = []KindSpec{
 				Help: "The socket proxy: tcp://<host>:2375. unix:///var/run/docker.sock only for Docker on the Rackward host itself."},
 			insecureField,
 		}},
+	{Kind: "kubernetes", Label: "Kubernetes / K3s",
+		Help: "A Kubernetes or K3s cluster read over its REST API with a read-only ServiceAccount token (or in-cluster when Rackward runs inside the cluster): nodes, pods, NodePort/LoadBalancer services and Ingress routes. GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "API server", Type: "text", Required: true, Placeholder: "https://10.0.0.10:6443",
+				Help: "The Kubernetes API server address, or \"in-cluster\" when Rackward runs as a Pod with a mounted ServiceAccount."},
+			{Name: "token", Label: "Bearer token", Type: "password", Secret: true,
+				Help: "A read-only ServiceAccount token. Leave empty when using url: in-cluster."},
+			{Name: "namespaces", Label: "Namespaces (optional)", Type: "text", Placeholder: "default,monitoring,apps",
+				Help: "Comma-separated list of namespaces to include. Leave empty for all namespaces."},
+			insecureField,
+		}},
 	{Kind: "portainer", Label: "Portainer",
 		Help: "A Portainer server: every Docker environment it manages, with an access token (setup guide §8a). GET only.",
 		Fields: []Field{
@@ -500,6 +511,7 @@ func (c *Catalog) configEntries() []struct {
 	add("synology", cc.Synology)
 	add("unifi_drive", cc.UniFiDrive)
 	add("docker", cc.Docker)
+	add("kubernetes", cc.Kubernetes)
 	add("snmp", cc.SNMP)
 	add("caddy", cc.Caddy)
 	add("npm", cc.NPM)

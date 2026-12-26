@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "metadata": { "name": "grafana", "namespace": "monitoring" },
+      "spec": {
+        "type": "NodePort",
+        "clusterIP": "10.43.0.30",
+        "ports": [
+          { "name": "http", "protocol": "TCP", "port": 3000, "nodePort": 30030 }
+        ]
+      }
+    },
+    {
+      "metadata": { "name": "internal-db", "namespace": "apps" },
+      "spec": {
+        "type": "ClusterIP",
+        "clusterIP": "10.43.0.54",
+        "ports": [
+          { "name": "pg", "protocol": "TCP", "port": 5432 }
+        ]
+      }
+    }
+  ]
+}

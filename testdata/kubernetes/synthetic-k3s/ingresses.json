@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "metadata": { "name": "grafana-ing", "namespace": "monitoring" },
+      "spec": {
+        "tls": [{ "hosts": ["grafana.lab.local"] }],
+        "rules": [
+          {
+            "host": "grafana.lab.local",
+            "http": {
+              "paths": [
+                {
+                  "path": "/",
+                  "backend": {
+                    "service": {
+                      "name": "grafana",
+                      "port": { "number": 3000 }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

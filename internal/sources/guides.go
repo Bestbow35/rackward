@@ -842,4 +842,26 @@ var guides = map[string]kindInfo{
 			},
 			Doc: "§11b Reverse proxies (Cloudflare Tunnel)",
 		}},
+	"kubernetes": {Category: "servers",
+		Adds: "Every node in a Kubernetes or K3s cluster (as servers on the map), every running or failing pod on its node, NodePort/LoadBalancer web apps, and Ingress routes.",
+		Guide: Guide{
+			Needs: []string{
+				"A Kubernetes or K3s cluster reachable over HTTPS (usually port 6443), or Rackward running inside the cluster as a Pod.",
+				"A read-only ServiceAccount bound to a ClusterRole with get and list on nodes, pods, services and ingresses.",
+			},
+			Steps: []GuideStep{
+				{Text: "Create a read-only ServiceAccount and ClusterRoleBinding on the cluster:",
+					Code: "kubectl create serviceaccount rackward -n default\nkubectl create clusterrole rackward-ro --verb=get,list --resource=nodes,pods,services,ingresses.networking.k8s.io\nkubectl create clusterrolebinding rackward-ro --clusterrole=rackward-ro --serviceaccount=default:rackward"},
+				{Text: "If Rackward runs outside the cluster, create a token for the ServiceAccount (or set API server to \"in-cluster\" with an empty token when Rackward runs inside the cluster):",
+					Code: "kubectl create token rackward -n default --duration=8760h"},
+				{Text: "In Rackward: enter the API server URL (e.g. https://<control-plane>:6443 or in-cluster) and paste the Bearer token if outside the cluster."},
+				{Text: stepTest},
+			},
+			Check: "Rackward sends GET requests only (nodes, pods, services, ingresses) and re-encodes every answer through minimal wire structs, never storing secrets or container environment variables.",
+			Tips: []string{
+				"\"HTTP 403\": the ServiceAccount lacks get/list on that resource. Nodes and pods are required; services and ingresses are optional and degrade to a warning.",
+				"Self-signed cluster CA: pass the cluster CA in ca_file or enable \"Don't verify the TLS certificate\" on a trusted LAN.",
+			},
+			Doc: "§8b Kubernetes / K3s",
+		}},
 }

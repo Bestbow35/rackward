@@ -377,6 +377,22 @@ func (c *Config) validateCollectors(v *validator) {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}
 	}
+	for i, x := range c.Collectors.Kubernetes {
+		p := fmt.Sprintf("collectors.kubernetes[%d]", i)
+		checkName(p, x.Name)
+		if !x.Enabled {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(x.URL), "in-cluster") {
+			u, err := url.Parse(x.URL)
+			if x.URL == "" || err != nil || !slices.Contains([]string{"http", "https"}, u.Scheme) || u.Host == "" {
+				v.bad(p+".url", "must be http(s)://host:port or in-cluster, got %q", x.URL)
+			}
+		}
+		if x.Insecure {
+			v.warn(p+".insecure", "TLS certificate verification is disabled")
+		}
+	}
 	for i, x := range c.Collectors.Pihole {
 		checkHTTP(fmt.Sprintf("collectors.pihole[%d]", i), x.Common)
 	}
