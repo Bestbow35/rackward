@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,6 +19,16 @@ type guestStore struct {
 	st    *diff.State
 	ports []store.ServicePort
 	svcs  []store.Service
+	gone  []store.RemovedService
+	drop  *[]int64
+}
+
+func (g guestStore) RemovedServices(context.Context) ([]store.RemovedService, error) {
+	return g.gone, nil
+}
+func (g guestStore) DropServices(_ context.Context, ids []int64) error {
+	*g.drop = append(*g.drop, ids...)
+	return nil
 }
 
 func (g guestStore) ServicePorts(context.Context) ([]store.ServicePort, error) { return g.ports, nil }
@@ -114,5 +125,35 @@ func TestPortAddedByHand(t *testing.T) {
 	pass("found", 10*time.Minute, 2)
 	if len(st.Services) != 0 {
 		t.Errorf("the state was changed: %+v", st.Services)
+	}
+}
+
+type skipProber map[string][]int
+
+func (p skipProber) Probe(_ context.Context, t checks.Target) []checks.Found {
+	p[t.DeviceID] = t.Skip
+	return nil
+}
+
+// A service removed by hand isn't looked for, and one found at an address
+// inside its machine goes, unless its check was edited (decision 0135).
+func TestRemovedAndMisplacedServices(t *testing.T) {
+	st := &diff.State{Devices: []diff.Device{
+		{Device: model.Device{ID: "vm", GuestKind: model.GuestVM, Status: model.StatusUp}, Present: true},
+		{Device: model.Device{ID: "ct", GuestKind: model.GuestContainer, Status: model.StatusUp, ParentID: "vm"}, Present: true},
+	}, Addresses: []model.Address{{DeviceID: "vm", IP: "172.17.0.1", Interface: "docker0"}, {DeviceID: "vm", IP: "10.0.0.20", Interface: "eth0"}}}
+	svc := func(id int64, dev, target string, edited bool) store.Service {
+		return store.Service{ID: id, DeviceID: dev, Source: store.ServiceScan, Check: store.Check{Target: target, Manual: edited}}
+	}
+	p, drop := skipProber{}, []int64{}
+	l := &CheckLoop{Discoverer: p, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: guestStore{st: st, drop: &drop,
+		gone: []store.RemovedService{{DeviceID: "vm", Port: 22}},
+		svcs: []store.Service{svc(1, "vm", "172.17.0.1:22", false), svc(2, "vm", "https://10.0.0.20:443/", false),
+			svc(3, "ct", "http://172.17.0.1:8096/", false), svc(4, "vm", "http://172.17.0.1:81/", true)}}}
+	if _, err := l.Discover(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(p["vm"], []int{22}) || !slices.Equal(drop, []int64{1, 3}) {
+		t.Errorf("skipped %v, dropped %v", p["vm"], drop)
 	}
 }

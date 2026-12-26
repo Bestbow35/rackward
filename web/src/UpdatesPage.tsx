@@ -3,9 +3,10 @@
 // lookups on: release feeds, image registries), known CVEs for that version,
 // and the latest version changes.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { api, HttpError, type UpdateItem, type UpdateStatus, type UpdatesReport, type Vuln } from "./api";
+import { api, HttpError, type UpdateIgnore, type UpdateItem, type UpdateStatus, type UpdatesReport, type Vuln } from "./api";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
+import { ShowSeg, type Shown } from "./ShowSeg";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
@@ -46,11 +47,49 @@ function where(x: UpdateItem) {
   );
 }
 
+/** Ignore asks for how long; an ignored one says so and can be shown again (decision 0135). */
+function IgnoreUpdate({ x, onIgnore }: { x: UpdateItem; onIgnore: (how: UpdateIgnore | "") => void }) {
+  const [asking, setAsking] = useState(false);
+  const name = [x.name, x.device_name].filter(Boolean).join(" on ");
+  const pick = (how: UpdateIgnore | "") => (setAsking(false), onIgnore(how));
+  if (x.ignored) {
+    return (
+      <>
+        <button type="button" className="linklike small" aria-label={`Show updates of ${name} again`} onClick={() => pick("")}>
+          Show again
+        </button>
+        <div className="muted small">{x.ignored === "always" ? "always ignored" : "until something newer"}</div>
+      </>
+    );
+  }
+  if (x.status !== "outdated" && !x.cves?.length) return null;
+  if (!asking) {
+    return (
+      <button type="button" className="linklike small" aria-label={`Ignore updates of ${name}`} onClick={() => setAsking(true)}>
+        Ignore
+      </button>
+    );
+  }
+  return (
+    <span className="up-ask" role="group" aria-label={`Ignore updates of ${name}`} onKeyDown={(e) => e.key === "Escape" && setAsking(false)}>
+      <button type="button" className="linklike small" autoFocus title="It shows again when a newer version or another CVE is known" onClick={() => pick("version")}>
+        Until something newer
+      </button>
+      <button type="button" className="linklike small" title="No updates, CVEs or alerts for this one, whatever comes" onClick={() => pick("always")}>
+        Always
+      </button>
+      <button type="button" className="linklike small muted" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </span>
+  );
+}
+
 export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [rep, setRep] = useState<UpdatesReport | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [show, setShow] = useState<"problems" | "all">("problems");
+  const [show, setShow] = useState<Shown>("problems");
   const [busy, setBusy] = useState(false);
   const fail = useCallback(
     (x: unknown, what: string) => {
@@ -75,9 +114,18 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   }, [rep, load]);
 
   const items = useMemo(
-    () => (rep?.items ?? []).filter((x) => show === "all" || x.status === "outdated" || (x.cves?.length ?? 0) > 0),
+    () =>
+      (rep?.items ?? []).filter((x) =>
+        show === "all" ? true : show === "ignored" ? !!x.ignored : !x.ignored && (x.status === "outdated" || (x.cves?.length ?? 0) > 0),
+      ),
     [rep, show],
   );
+  const ignore = (x: UpdateItem, how: UpdateIgnore | "") => {
+    api
+      .ignoreUpdate(x.key, how)
+      .then(load)
+      .catch((e) => fail(e, "Could not save that."));
+  };
   const setOnline = (on: boolean) => {
     setBusy(true);
     api
@@ -118,6 +166,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   </>
                 )}
                 {rep.summary.unknown > 0 && <> · {rep.summary.unknown} not known</>}
+                {rep.summary.ignored > 0 && <> · {rep.summary.ignored} ignored</>}
                 {rep.online && rep.last_checked && <> · looked up {timeAgo(rep.last_checked)}</>}
               </>
             )
@@ -128,14 +177,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
               {rep.checking ? "Looking up…" : "Check now"}
             </button>
           )}
-          <span className="seg" role="group" aria-label="Show">
-            <button aria-pressed={show === "problems"} onClick={() => setShow("problems")}>
-              Needs a look
-            </button>
-            <button aria-pressed={show === "all"} onClick={() => setShow("all")}>
-              All
-            </button>
-          </span>
+          <ShowSeg show={show} setShow={setShow} ignored={rep?.summary.ignored ?? 0} />
         </PageHeader>
         {err && <p className="error">{err}</p>}
 
@@ -147,7 +189,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 <strong>Look up newer versions online</strong>
                 <span className="muted small">
                   {" "}
-                  — once a day, Rackward asks GitHub, MikroTik, OpenWrt, the registries your container images come from
+                  — once a day, Rackward asks GitHub, MikroTik, OpenWrt, Plex, the registries your container images come from
                   {rep.cves ? " and NVD (known CVEs)" : ""}. It sends the product and image names (and the image tags) it looks up,
                   never the versions you run or anything else about your lab. Proxmox, TrueNAS, UniFi and RouterOS report their own
                   updates without this.
@@ -186,8 +228,8 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <h3>Devices, containers and apps</h3>
             {items.length === 0 ? (
               <p className="muted bk-empty">
-                Nothing known to need updating.{" "}
-                {rep.summary.unknown > 0 && !rep.online && "Turn on online lookups to compare the rest with their newest releases."}
+                {show === "ignored" ? "Nothing is ignored." : "Nothing known to need updating."}{" "}
+                {show !== "ignored" && rep.summary.unknown > 0 && !rep.online && "Turn on online lookups to compare the rest with their newest releases."}
               </p>
             ) : (
               <table className="tbl ex-tbl">
@@ -198,6 +240,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     <th>Runs</th>
                     <th>Newest</th>
                     <th>CVEs</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -208,12 +251,16 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     return (
                       <Fragment key={x.key}>
                         <tr
-                          className={`${more ? "clickable" : ""} ${open === x.key ? "row-sel" : ""} ${x.status === "outdated" ? "row-warn" : ""}`}
+                          className={`${more ? "clickable" : ""} ${open === x.key ? "row-sel" : ""} ${x.status === "outdated" && !x.ignored ? "row-warn" : ""}`}
                           onClick={() => more && setOpen(open === x.key ? null : x.key)}
                           aria-expanded={more ? open === x.key : undefined}
                         >
                           <td>
-                            <span className={`ex-level ex-${statusLevel[x.status]}`}>{statusText[x.status]}</span>
+                            {x.ignored ? (
+                              <span className="ex-level muted">Ignored</span>
+                            ) : (
+                              <span className={`ex-level ex-${statusLevel[x.status]}`}>{statusText[x.status]}</span>
+                            )}
                           </td>
                           <td>
                             <div>
@@ -249,10 +296,13 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               <span className="muted">—</span>
                             )}
                           </td>
+                          <td className="up-ignore" onClick={(e) => e.stopPropagation()}>
+                            <IgnoreUpdate x={x} onIgnore={(how) => ignore(x, how)} />
+                          </td>
                         </tr>
                         {open === x.key && (
                           <tr className="row-detail">
-                            <td colSpan={5}>
+                            <td colSpan={6}>
                               {x.notes && <p className="small">{x.notes}</p>}
                               {x.url && (
                                 <p className="small">

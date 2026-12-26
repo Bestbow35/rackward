@@ -80,7 +80,7 @@ var rules = func() map[string]rule {
 		"target_kind", "address_kind", "device_kind", "guest_kind", "kind_label", "proxy_label", "topic", "topic_label", "eol_state",
 		"warranty", "smart", "fs", "blocking", "flags", "test_result", "function", "severities", "arch", "tag", "slug", "socket",
 		"icons", "help", "missing", "nav", "default_page", "rule_kind", "name_pattern", "swos", "early_of", "guest_status", "icon_choice",
-		"width", "fit", "align", "size", "columns", "content", "volume", "volume_size", "used", "errors", "progress", "anchor",
+		"width", "fit", "align", "size", "columns", "content", "volume", "volume_size", "used", "errors", "progress", "anchor", "ignored",
 		// versions and what is said about them in public
 		"version", "latest", "fixed", "os", "os_version", "product", "notes",
 		// times
@@ -88,7 +88,7 @@ var rules = func() map[string]rule {
 		"last_scrub", "last_checked", "last_cycle", "last_seen", "first_seen", "read_at", "tried_at", "ended_at", "started_at", "checked",
 		"checked_at", "created_at", "updated_at", "opened_at", "cleared_at", "resolved_at", "recovered_at", "sent_at", "reviewed_at",
 		"requested_at", "available_at", "base_at", "commit_date", "not_after", "not_before", "expires", "until", "warranty_until", "eol",
-		"purchased", "replaced", "schedule", "last_status", "last_detail", "uptime", "max_age", "full_at", "full_in", "full_why",
+		"purchased", "replaced", "removed_at", "schedule", "last_status", "last_detail", "uptime", "max_age", "full_at", "full_in", "full_why",
 	)
 	same(m, rModel, "vendor", "manufacturer", "model", "model_name", "model_code", "part", "part_number", "sku", "input", "hint_file")
 	same(m, rName, "device_name", "host_name", "router_name", "switch_name", "remote_name", "peer_name", "ap_name", "hostname",
@@ -190,7 +190,7 @@ var rules = func() map[string]rule {
 
 	// services, health, backups, updates
 	m["services.name"], m["unchecked.reason"] = named("Service"), rText
-	m["service_name"] = named("Service")
+	m["service_name"], m["removed.name"] = named("Service"), named("Service")
 	m["bars.start"] = rKeep
 	m["health:items.name"], m["health:items.summary"] = rAny, rText
 	m["health:detail.serial"] = rule{is: isSerial}

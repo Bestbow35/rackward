@@ -22,7 +22,7 @@ type BackupItemDTO struct {
 	DeviceName string     `json:"device_name,omitempty"`
 	HostName   string     `json:"host_name,omitempty"`
 	Since      *time.Time `json:"since,omitempty"` // when its status last changed
-	Flagged    bool       `json:"flagged"`         // no usable recent copy, or none yet
+	Flagged    bool       `json:"flagged"`         // no usable recent copy, or none yet; never an ignored one
 }
 
 // BackupOtherDTO is a copy no listed guest or dataset claims.
@@ -60,7 +60,8 @@ type BackupsReport struct {
 	Jobs    []BackupJobDTO   `json:"jobs"`
 	Stores  []BackupStoreDTO `json:"stores"`
 	Missing []string         `json:"missing"` // parts a system didn't answer for
-	Counts  map[string]int   `json:"counts"`  // per status
+	Counts  map[string]int   `json:"counts"`  // per status, without the ignored ones
+	Ignored int              `json:"ignored"` // what needs no backup, by the user's word (decision 0135)
 	MaxAge  string           `json:"max_age"` // health.backup_max_age, in words
 	// Have counts the systems behind the page, by kind, so it can say what's missing.
 	Have map[string]int `json:"have"`
@@ -80,6 +81,41 @@ func (s *server) backups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, buildBackups(st, s.rules, time.Now()))
+}
+
+// PUT /api/backups/ignored {key, ignored}: this guest or dataset needs no
+// backup, or does after all (decision 0135).
+func (s *server) ignoreBackup(w http.ResponseWriter, r *http.Request) {
+	bd, ok := s.data.(interface {
+		IgnoreBackup(ctx context.Context, key string, on bool) error
+	})
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "nothing to save this in")
+		return
+	}
+	var b struct {
+		Key     string `json:"key"`
+		Ignored bool   `json:"ignored"`
+	}
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	st, err := s.data.LoadState(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the inventory")
+		return
+	}
+	if !slices.ContainsFunc(buildBackups(st, s.rules, time.Now()).Items, func(x BackupItemDTO) bool { return x.Key == b.Key }) {
+		writeError(w, http.StatusNotFound, "no such VM, container or dataset")
+		return
+	}
+	if err := bd.IgnoreBackup(ctx, b.Key, b.Ignored); err != nil {
+		s.manualError(w, "save the choice", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsReport {
@@ -151,7 +187,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		}
 		return t
 	}
-	items, others := backup.Assess(st.Backups, now, rules.BackupMaxAge, firstSeen)
+	items, others := backup.Assess(st.Backups, now, rules.BackupMaxAge, firstSeen, st.IgnoredBackups)
 	for _, it := range items {
 		if it.DeviceID != "" {
 			if d := ix.devices[it.DeviceID]; d == nil || !d.Present {
@@ -159,12 +195,16 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 			}
 		}
 		d := BackupItemDTO{Item: it, DeviceName: name(it.DeviceID), HostName: name(it.HostID),
-			Flagged: it.Status != backup.StatusOK}
+			Flagged: it.Status != backup.StatusOK && !it.Ignored}
 		if x, ok := state[it.Key]; ok && x.Status == it.Status {
 			t := x.Since
 			d.Since = &t
 		}
-		rep.Counts[it.Status]++
+		if it.Ignored {
+			rep.Ignored++
+		} else {
+			rep.Counts[it.Status]++
+		}
 		rep.Items = append(rep.Items, d)
 	}
 	slices.SortStableFunc(rep.Items, func(a, b BackupItemDTO) int {

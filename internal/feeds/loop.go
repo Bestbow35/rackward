@@ -25,6 +25,7 @@ type Store interface {
 	PutReleaseCache(ctx context.Context, cs []store.Cached, before time.Time) error
 	Setting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
+	IgnoredUpdates(ctx context.Context) (map[string]updates.Ignore, error)
 }
 
 // Setting keys (the switches in the app; the config gives the defaults).

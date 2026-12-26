@@ -7,11 +7,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/checks"
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -23,6 +25,9 @@ type ServiceData interface {
 	CheckResults(ctx context.Context, checkID int64, limit int) ([]store.CheckResult, error)
 	EditCheck(ctx context.Context, serviceID int64, e store.CheckEdit) error
 	DeleteService(ctx context.Context, id int64) error
+	RemoveService(ctx context.Context, id int64, now time.Time) error
+	RemovedServices(ctx context.Context) ([]store.RemovedService, error)
+	RestoreService(ctx context.Context, device string, port int) error
 	ServicePorts(ctx context.Context) ([]store.ServicePort, error)
 	AddServicePort(ctx context.Context, device string, port int, now time.Time) error
 	RemoveServicePort(ctx context.Context, device string, port int) error
@@ -105,8 +110,20 @@ type ServiceList struct {
 	// Unchecked are the running containers without a service, and why. The
 	// query's filters don't apply to it.
 	Unchecked []UncheckedDTO `json:"unchecked,omitempty"`
+	// Removed are the services removed by hand, which discovery leaves alone
+	// (decision 0135). The query's filters don't apply to it.
+	Removed []RemovedServiceDTO `json:"removed,omitempty"`
 	// CanAddPort: discovery runs, so POST /api/services works.
 	CanAddPort bool `json:"can_add_port,omitempty"`
+}
+
+// RemovedServiceDTO is a service removed by hand.
+type RemovedServiceDTO struct {
+	DeviceID   string    `json:"device_id"`
+	DeviceName string    `json:"device_name"`
+	Port       int       `json:"port"`
+	Name       string    `json:"name"`
+	Removed    time.Time `json:"removed_at"`
 }
 
 // ResultDTO is one raw check result.
@@ -247,10 +264,40 @@ func (s *server) services(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// The list is what the page is for: it's sent without this when it fails.
-	if out.Unchecked, _, err = s.uncheckedNow(ctx, sd, nil, ""); err != nil {
+	st, err := s.data.LoadState(ctx)
+	if err == nil {
+		out.Unchecked, _, err = s.uncheckedNow(ctx, sd, st, "")
+	}
+	if err != nil {
 		s.log.Warn("api: containers without a service", "err", err)
+	} else if out.Removed, err = removedServices(ctx, sd, st); err != nil {
+		s.log.Warn("api: removed services", "err", err)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// removedServices are the removed services of the devices that are there.
+func removedServices(ctx context.Context, sd ServiceData, st *diff.State) ([]RemovedServiceDTO, error) {
+	list, err := sd.RemovedServices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]string{}
+	for i := range st.Devices {
+		if d := &st.Devices[i]; d.Present {
+			names[d.ID] = displayName(d)
+		}
+	}
+	var out []RemovedServiceDTO
+	for _, r := range list {
+		if n, ok := names[r.DeviceID]; ok {
+			out = append(out, RemovedServiceDTO{DeviceID: r.DeviceID, DeviceName: n, Port: r.Port, Name: r.Name, Removed: r.Removed})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b RemovedServiceDTO) int {
+		return strings.Compare(strings.ToLower(a.DeviceName), strings.ToLower(b.DeviceName))
+	})
+	return out, nil
 }
 
 // serviceDTOs lists services (of one device if device != "") with uptime and,
@@ -391,9 +438,10 @@ func (s *server) putService(w http.ResponseWriter, r *http.Request) {
 	s.service(w, r)
 }
 
-// deleteService is DELETE /api/services/{id}: remove a discovered service
-// (e.g. a port that answered only through a router's port forward). Discovery
-// adds it back only if the port answers on the device's next probe.
+// deleteService is DELETE /api/services/{id}: remove a discovered service.
+// Discovery leaves its port alone from then on (decision 0135). With ?again=1
+// it is found again when it answers: what Home does with the card of an app
+// that is gone (decision 0129).
 func (s *server) deleteService(w http.ResponseWriter, r *http.Request) {
 	sd, ok := s.serviceData(w)
 	if !ok {
@@ -405,7 +453,11 @@ func (s *server) deleteService(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
-	switch err := sd.DeleteService(ctx, id); {
+	remove := func() error { return sd.RemoveService(ctx, id, time.Now().UTC()) }
+	if r.URL.Query().Get("again") == "1" {
+		remove = func() error { return sd.DeleteService(ctx, id) }
+	}
+	switch err := remove(); {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "no such service")
 	case errors.Is(err, store.ErrManualService):
@@ -420,6 +472,31 @@ func (s *server) deleteService(w http.ResponseWriter, r *http.Request) {
 			s.broker.PublishHome()
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"removed": id})
+	}
+}
+
+// restoreService is DELETE /api/services/removed/{device}/{port}: discovery
+// may find it again, and looks within half a minute.
+func (s *server) restoreService(w http.ResponseWriter, r *http.Request) {
+	sd, ok := s.serviceData(w)
+	if !ok {
+		return
+	}
+	port, err := strconv.Atoi(r.PathValue("port"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "no such removed service")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	switch err := sd.RestoreService(ctx, r.PathValue("device"), port); {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "no such removed service")
+	case err != nil:
+		s.log.Error("api: restore service", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not bring the service back")
+	default:
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

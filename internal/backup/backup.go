@@ -62,6 +62,9 @@ type Item struct {
 	Reasons     []string   `json:"reasons"`
 	LastSuccess *time.Time `json:"last_success,omitempty"`
 	Copies      []Ref      `json:"copies"`
+	// Ignored: the user said it needs no backup (decision 0135). The status
+	// still says what is; nothing counts it or warns about it.
+	Ignored bool `json:"ignored,omitempty"`
 }
 
 // Other is a copy no listed item claims: a host restic backs up, a PBS group
@@ -74,8 +77,9 @@ type Other struct {
 
 // Assess judges every listed item. firstSeen gives when an item was first
 // seen (zero = now), so a new guest in a job isn't "missing" before its
-// first run.
-func Assess(infos []model.BackupInfo, now time.Time, maxAge time.Duration, firstSeen func(key, deviceID string) time.Time) ([]Item, []Other) {
+// first run. ignored are the keys of what needs no backup.
+func Assess(infos []model.BackupInfo, now time.Time, maxAge time.Duration, firstSeen func(key, deviceID string) time.Time,
+	ignored map[string]bool) ([]Item, []Other) {
 	type at struct{ info, copy int }
 	byDev := map[string][]at{}
 	byTarget := map[string][]at{}
@@ -107,6 +111,7 @@ func Assess(infos []model.BackupInfo, now time.Time, maxAge time.Duration, first
 				continue
 			}
 			seen[it.Key] = true
+			it.Ignored = ignored[it.Key]
 			var mine []at
 			add := func(a at) {
 				if !slices.Contains(mine, a) {

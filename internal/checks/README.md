@@ -17,6 +17,8 @@ Service checks and service discovery (plan §8, decision 0011). **No store acces
   to the container (decision 0029). `Target.Key()` changes when IPs, hints or skipped ports change → probe again.
   A container with neither hints nor an address is no target; Services lists it with the reason
   (`internal/api/unchecked.go`, decision 0125).
+- `InternalIPs(*diff.State)`: addresses on a device's own container / VM plumbing (docker0). Never a target; the check loop deletes services
+  found there before (decision 0135). Ports of services removed by hand come in as `Skip`.
 - `Discoverer.Probe(ctx, Target)`: TCP connect to `DefaultPorts` (+ hints) on every IP, then for
   each open port HTTPS → HTTP → plain TCP. HTTPS whose cert doesn't verify is `Insecure`. Names are
   `HTTP :<port>` / `SSH` / `TCP :<port>`. Nothing is guessed from a port number.

@@ -260,7 +260,7 @@ func (b *builder) index() {
 		}
 		return time.Time{}
 	}
-	items, _ := backup.Assess(st.Backups, b.in.Now, b.in.BackupMaxAge, firstSeen)
+	items, _ := backup.Assess(st.Backups, b.in.Now, b.in.BackupMaxAge, firstSeen, st.IgnoredBackups)
 	for _, it := range items {
 		if it.DeviceID != "" {
 			if old, ok := b.backups[it.DeviceID]; !ok || backup.Rank(it.Status) > backup.Rank(old.Status) {
@@ -814,7 +814,7 @@ func (b *builder) feedName(key string) string {
 
 // needsBackup: no recent good copy, so "What's missing" lists it.
 func needsBackup(it backup.Item) bool {
-	return it.Status == backup.StatusMissing || it.Status == backup.StatusFailed || it.Status == backup.StatusStale
+	return !it.Ignored && (it.Status == backup.StatusMissing || it.Status == backup.StatusFailed || it.Status == backup.StatusStale)
 }
 
 func backupLine(it backup.Item, now time.Time) string {
@@ -823,6 +823,9 @@ func backupLine(it backup.Item, now time.Time) string {
 		backup.StatusMissing: "**none**"}[it.Status]
 	if s == "" {
 		s = it.Status
+	}
+	if it.Ignored {
+		s = "not needed"
 	}
 	if it.LastSuccess != nil {
 		s += ", last good copy " + it.LastSuccess.In(now.Location()).Format("2006-01-02")

@@ -1,6 +1,7 @@
 package updates
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -39,6 +40,15 @@ func (r Range) Affects(version string) bool {
 	if r.StartIncluding == "" && r.StartExcluding == "" && r.EndIncluding == "" && r.EndExcluding == "" {
 		return false // "every version": too vague to say this one
 	}
+	// NVD sometimes gives the day a service was fixed as the version: "before
+	// 2020-06-15" says nothing about 1.43 (decision 0135).
+	if !reDate.MatchString(version) {
+		for _, b := range []string{r.StartIncluding, r.StartExcluding, r.EndIncluding, r.EndExcluding} {
+			if reDate.MatchString(b) {
+				return false
+			}
+		}
+	}
 	switch {
 	case r.StartIncluding != "" && Compare(version, r.StartIncluding) < 0,
 		r.StartExcluding != "" && Compare(version, r.StartExcluding) <= 0,
@@ -48,6 +58,9 @@ func (r Range) Affects(version string) bool {
 	}
 	return true
 }
+
+// reDate matches a whole date: "2020-06-15", "20200615".
+var reDate = regexp.MustCompile(`^(19|20)\d\d-?[01]\d-?[0-3]\d$`)
 
 // Fixed is the first version a range says is safe ("" if it doesn't).
 func (r Range) Fixed() string { return r.EndExcluding }

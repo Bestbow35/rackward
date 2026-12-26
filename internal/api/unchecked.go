@@ -38,11 +38,15 @@ const uncheckedAfter = 5 * time.Minute
 // own, by host and name. discover: discovery is on, so what has a port and
 // no service was tried. A host's own app (a Synology package) is listed only
 // when it names a port: most of them have none and nothing is missing.
-func unchecked(st *diff.State, svcs []store.Service, byHand []store.ServicePort, discover bool, now time.Time) []UncheckedDTO {
+// One whose service was removed by hand is under Removed instead.
+func unchecked(st *diff.State, svcs []store.Service, byHand []store.ServicePort, removed []store.RemovedService, discover bool, now time.Time) []UncheckedDTO {
 	st = store.WithServicePorts(st, byHand)
 	has := map[string]bool{}
 	for _, v := range svcs {
 		has[v.DeviceID] = true
+	}
+	for _, r := range removed {
+		has[r.DeviceID] = true
 	}
 	hints := map[string][]int{}
 	for _, v := range st.Services {
@@ -115,11 +119,15 @@ func (s *server) uncheckedNow(ctx context.Context, sd ServiceData, st *diff.Stat
 	if err != nil {
 		return nil, nil, err
 	}
+	removed, err := sd.RemovedServices(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	if st == nil {
 		if st, err = s.data.LoadState(ctx); err != nil {
 			return nil, nil, err
 		}
 	}
 	now := time.Now()
-	return unchecked(st, svcs, ports, !s.discoverOff, now), addedPorts(device, ports, svcs, now), nil
+	return unchecked(st, svcs, ports, removed, !s.discoverOff, now), addedPorts(device, ports, svcs, now), nil
 }

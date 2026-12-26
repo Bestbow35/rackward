@@ -45,7 +45,7 @@ func TestUnchecked(t *testing.T) {
 	want := []string{"behind-vpn shares", "db no_ports", "hostnet host_network", "lan no_answer", "silent no_answer",
 		"remote no_address", "app no_answer", "plain unknown"}
 	var got []string
-	for _, u := range unchecked(st, svcs, nil, true, now) {
+	for _, u := range unchecked(st, svcs, nil, nil, true, now) {
 		got = append(got, u.Name+" "+u.Reason)
 		if u.Name == "behind-vpn" && (u.With != "vpn" || u.HostName != "docker") {
 			t.Errorf("behind-vpn = %+v", u)
@@ -58,7 +58,7 @@ func TestUnchecked(t *testing.T) {
 		t.Errorf("unchecked:\n got %q\nwant %q", got, want)
 	}
 	// Discovery off: nothing was tried, so nothing is said about answers.
-	for _, u := range unchecked(st, svcs, nil, false, now) {
+	for _, u := range unchecked(st, svcs, nil, nil, false, now) {
 		if u.Reason == "no_answer" {
 			t.Errorf("discovery off: %+v", u)
 		}

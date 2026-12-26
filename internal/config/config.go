@@ -63,7 +63,7 @@ func (p Power) WatchEvery() time.Duration {
 // about their own updates (Proxmox, TrueNAS, UniFi, RouterOS) is always
 // read; looking anything up on the internet is opt-in, here or in the app.
 type Updates struct {
-	// Online looks up the newest releases (GitHub, MikroTik, OpenWrt) and
+	// Online looks up the newest releases (GitHub, MikroTik, OpenWrt, Plex) and
 	// images' newer tags (their registries) for what runs. Off by default;
 	// the switch in the app overrides it once used.
 	Online bool `yaml:"online"`

@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type BackupItem, type BackupJob, type BackupStatus, type BackupsReport, type RunStatus } from "./api";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
+import { ShowSeg, type Shown } from "./ShowSeg";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
@@ -69,7 +70,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [rep, setRep] = useState<BackupsReport | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [show, setShow] = useState<"all" | "problems">("problems");
+  const [show, setShow] = useState<Shown>("problems");
   const load = useCallback(() => {
     api
       .backups()
@@ -80,8 +81,18 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
+  const ignore = (x: BackupItem) => {
+    api
+      .ignoreBackup(x.key, !x.ignored)
+      .then(load)
+      .catch((e) => {
+        if (e instanceof HttpError && e.status === 401) onLoggedOut();
+        else setErr(e instanceof HttpError ? e.message : "Could not save that.");
+      });
+  };
   const stream = useStream({ onEvents: load, onCycle: load, onError: () => undefined });
-  const items = useMemo(() => (rep?.items ?? []).filter((x) => show === "all" || x.flagged), [rep, show]);
+  const items = useMemo(() => (rep?.items ?? []).filter((x) => (show === "all" ? true : show === "ignored" ? x.ignored : x.flagged)), [rep, show]);
+  const wanted = rep?.items.filter((x) => !x.ignored).length ?? 0;
   const flagged = rep?.items.filter((x) => x.flagged).length ?? 0;
   const none = rep && Object.keys(rep.have).length === 0;
   const badJobs = rep?.jobs.filter((j) => j.last_status === "failed").length ?? 0;
@@ -95,13 +106,14 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           sub={
             rep && !none && (
               <>
-                {rep.items.length - flagged} of {rep.items.length} backed up in the last {rep.max_age}
+                {wanted - flagged} of {wanted} backed up in the last {rep.max_age}
                 {(rep.counts.missing ?? 0) + (rep.counts.stale ?? 0) + (rep.counts.failed ?? 0) > 0 && (
                   <>
                     {" · "}
                     <span className="bad">{(rep.counts.missing ?? 0) + (rep.counts.stale ?? 0) + (rep.counts.failed ?? 0)} not protected</span>
                   </>
                 )}
+                {rep.ignored > 0 && <> · {rep.ignored} ignored</>}
                 {badJobs > 0 && (
                   <>
                     {" · "}
@@ -114,14 +126,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             )
           }
         >
-          <span className="seg" role="group" aria-label="Show">
-            <button aria-pressed={show === "problems"} onClick={() => setShow("problems")}>
-              Needs a look
-            </button>
-            <button aria-pressed={show === "all"} onClick={() => setShow("all")}>
-              All
-            </button>
-          </span>
+          <ShowSeg show={show} setShow={setShow} ignored={rep?.ignored ?? 0} />
         </PageHeader>
         {err && <p className="error">{err}</p>}
 
@@ -140,7 +145,9 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <section className="card ip-card">
             <h3>VMs, containers and datasets</h3>
             {items.length === 0 ? (
-              <p className="muted bk-empty">Every one has a good copy from the last {rep.max_age}.</p>
+              <p className="muted bk-empty">
+                {show === "ignored" ? "Nothing is ignored." : `Every one has a good copy from the last ${rep.max_age}.`}
+              </p>
             ) : (
               <table className="tbl ex-tbl">
                 <thead>
@@ -149,6 +156,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     <th>What</th>
                     <th>Last good copy</th>
                     <th>Why</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -157,12 +165,16 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     return (
                       <Fragment key={x.key}>
                         <tr
-                          className={`clickable ${open === x.key ? "row-sel" : ""} ${statusLevel[x.status] === "danger" ? "row-down" : statusLevel[x.status] === "warning" ? "row-warn" : ""}`}
+                          className={`clickable ${open === x.key ? "row-sel" : ""} ${x.ignored ? "" : statusLevel[x.status] === "danger" ? "row-down" : statusLevel[x.status] === "warning" ? "row-warn" : ""}`}
                           onClick={() => setOpen(open === x.key ? null : x.key)}
                           aria-expanded={open === x.key}
                         >
                           <td>
-                            <span className={`ex-level ex-${statusLevel[x.status]}`}>{statusText[x.status]}</span>
+                            {x.ignored ? (
+                              <span className="ex-level muted">Ignored</span>
+                            ) : (
+                              <span className={`ex-level ex-${statusLevel[x.status]}`}>{statusText[x.status]}</span>
+                            )}
                           </td>
                           <td>
                             {x.device_id ? (
@@ -197,10 +209,23 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               <span className="muted">{x.covered ? "in a backup job" : ""}</span>
                             )}
                           </td>
+                          <td className="up-ignore" onClick={(e) => e.stopPropagation()}>
+                            {(x.ignored || x.flagged) && (
+                              <button
+                                type="button"
+                                className="linklike small"
+                                aria-label={x.ignored ? `Watch the backups of ${what(x)} again` : `Ignore: ${what(x)} needs no backup`}
+                                title={x.ignored ? undefined : "It needs no backup: it isn't counted, and there are no alerts about it"}
+                                onClick={() => ignore(x)}
+                              >
+                                {x.ignored ? "Show again" : "Ignore"}
+                              </button>
+                            )}
+                          </td>
                         </tr>
                         {open === x.key && (
                           <tr className="row-detail">
-                            <td colSpan={4}>
+                            <td colSpan={5}>
                               {x.copies.length === 0 ? (
                                 <p className="muted small">No copy of it anywhere Rackward reads.</p>
                               ) : (

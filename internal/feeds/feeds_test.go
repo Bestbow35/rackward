@@ -46,6 +46,8 @@ func (w *fakeWeb) serve(rw http.ResponseWriter, r *http.Request) {
 		rw.WriteHeader(http.StatusNotFound)
 	case p == "/routeros/NEWESTa7.stable":
 		fmt.Fprint(rw, "7.20.6 1764000000")
+	case p == "/api/downloads/5.json":
+		fmt.Fprint(rw, `{"computer":{"Linux":{"version":"1.43.6.11212-fa660d0cd","release_date":1795453056},"Windows":{"version":"1.43.6.11212-fa660d0cd"}}}`)
 	case p == "/.versions.json":
 		fmt.Fprint(rw, `{"stable_version":"24.10.4","oldstable_version":"23.05.6"}`)
 	case p == "/token":
@@ -84,7 +86,7 @@ func (w *fakeWeb) serve(rw http.ResponseWriter, r *http.Request) {
 
 func (w *fakeWeb) fetcher() *Fetcher {
 	u := w.srv.URL
-	return &Fetcher{GitHub: u, MikroTik: u, OpenWrt: u, NVD: u, Registry: func(string) string { return u }}
+	return &Fetcher{GitHub: u, MikroTik: u, OpenWrt: u, Plex: u, NVD: u, Registry: func(string) string { return u }}
 }
 
 func (w *fakeWeb) requests() []string {
@@ -128,6 +130,10 @@ func TestFetchers(t *testing.T) {
 		t.Errorf("openwrt = %+v, %v", rel, err)
 	}
 
+	if rel, err = f.Release(ctx, "plex:server"); err != nil || rel.Version != "1.43.6.11212-fa660d0cd" || rel.Published.Year() != 2026 {
+		t.Errorf("plex = %+v, %v", rel, err)
+	}
+
 	im, _ := updates.ParseImage("nginx:1.27")
 	info, err := f.Image(ctx, im)
 	if err != nil || info.Newer != "1.29" || info.Digest != "sha256:new" {
@@ -167,6 +173,7 @@ type memStore struct {
 	media    *store.MediaState
 	cache    map[string]store.Cached
 	settings map[string]string
+	ignored  map[string]updates.Ignore
 }
 
 func (m *memStore) Versions(context.Context) ([]diff.VersionState, error) { return m.versions, nil }
@@ -191,6 +198,9 @@ func (m *memStore) PutReleaseCache(_ context.Context, cs []store.Cached, _ time.
 func (m *memStore) Setting(_ context.Context, k string) (string, bool, error) {
 	v, ok := m.settings[k]
 	return v, ok, nil
+}
+func (m *memStore) IgnoredUpdates(context.Context) (map[string]updates.Ignore, error) {
+	return m.ignored, nil
 }
 func (m *memStore) SetSetting(_ context.Context, k, v string) error { m.settings[k] = v; return nil }
 
@@ -327,4 +337,42 @@ func must[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
+}
+
+// An image with a long-term and a short-term line: "latest" says which one its
+// maker puts people on (decision 0135).
+func TestImageFollowsLatest(t *testing.T) {
+	digests := map[string]string{"2.45.5": "a", "2.45.6": "lts", "3.2.0": "b", "3.2.1": "sts", "latest": "lts",
+		"2.45.5-alpine": "c", "2.45.6-alpine": "ltsa", "3.2.1-alpine": "stsa", "alpine": "ltsa", "2.45.6-odd": "d", "3.2.1-odd": "e"}
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/tags/list") {
+			var tags []string
+			for k := range digests {
+				tags = append(tags, k)
+			}
+			_ = json.NewEncoder(rw).Encode(map[string]any{"tags": tags})
+			return
+		}
+		d := digests[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]]
+		if d == "" {
+			rw.WriteHeader(http.StatusNotFound)
+			return
+		}
+		rw.Header().Set("Docker-Content-Digest", "sha256:"+d)
+	}))
+	defer srv.Close()
+	f := &Fetcher{Registry: func(string) string { return srv.URL }}
+	for tag, want := range map[string]string{
+		"2.45.6":        "", // it is latest
+		"2.45.5":        "2.45.6",
+		"3.2.0":         "3.2.1", // on the short-term line already: latest is older
+		"2.45.5-alpine": "2.45.6-alpine",
+		"2.45.6-alpine": "",
+		"2.45.6-odd":    "3.2.1-odd", // nothing moves with these: the highest number
+	} {
+		info, err := f.Image(context.Background(), updates.Image{Registry: "docker.io", Repo: "x/y", Tag: tag})
+		if err != nil || info.Newer != want {
+			t.Errorf("%s: newer %q, %v, want %q", tag, info.Newer, err, want)
+		}
+	}
 }

@@ -138,7 +138,68 @@ func assessUpdates(ctx context.Context, u UpdatesSetup, st *diff.State) ([]updat
 	if u.Settings.Online(ctx) {
 		known = feeds.KnownFrom(cache)
 	}
-	return updates.Assess(running, st.Updates, known), cache, nil
+	ignored, err := u.Store.IgnoredUpdates(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return updates.MarkIgnored(updates.Assess(running, st.Updates, known), ignored), cache, nil
+}
+
+// PUT /api/updates/ignored {key, ignore}: "version" = not until something newer
+// is known, "always" = never, "" = show it again (decision 0135).
+func (s *server) ignoreUpdate(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.updatesStore(w)
+	if !ok {
+		return
+	}
+	ud, ok := u.Store.(interface {
+		IgnoreUpdate(ctx context.Context, key string, ig *updates.Ignore) error
+	})
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "nothing to save this in")
+		return
+	}
+	var b struct {
+		Key    string `json:"key"`
+		Ignore string `json:"ignore"`
+	}
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	st, err := s.data.LoadState(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the inventory")
+		return
+	}
+	items, _, err := assessUpdates(ctx, u, st)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the versions")
+		return
+	}
+	i := slices.IndexFunc(items, func(x updates.Item) bool { return x.Key == b.Key })
+	if i < 0 {
+		writeError(w, http.StatusNotFound, "nothing with that key runs")
+		return
+	}
+	var ig *updates.Ignore
+	switch b.Ignore {
+	case "":
+	case updates.IgnoredAlways:
+		ig = &updates.Ignore{Always: true}
+	case updates.IgnoredVersion:
+		now := items[i].IgnoreNow()
+		ig = &now
+	default:
+		writeError(w, http.StatusBadRequest, "ignore must be version, always or empty")
+		return
+	}
+	if err := ud.IgnoreUpdate(ctx, b.Key, ig); err != nil {
+		s.manualError(w, "save the choice", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type updateSettingsBody struct {
@@ -229,7 +290,12 @@ func (s *server) deviceVersions(w http.ResponseWriter, r *http.Request) {
 			known = feeds.KnownFrom(cache)
 		}
 	}
-	rep := VersionsReport{Items: updates.Assess(mine, reports, known), History: []model.Event{}}
+	ignored, err := u.Store.IgnoredUpdates(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the versions")
+		return
+	}
+	rep := VersionsReport{Items: updates.MarkIgnored(updates.Assess(mine, reports, known), ignored), History: []model.Event{}}
 	if rep.Items == nil {
 		rep.Items = []updates.Item{}
 	}

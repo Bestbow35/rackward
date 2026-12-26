@@ -1,7 +1,7 @@
 // Running containers that aren't checked, and ports added by hand (decision
 // 0125): the list under the Services table, and the device page's part of it.
 import { useEffect, useState, type FormEvent } from "react";
-import { api, type AddedPortDTO, type UncheckedDTO } from "./api";
+import { api, type AddedPortDTO, type RemovedService, type UncheckedDTO } from "./api";
 import { href } from "./route";
 import { addedText, canCheckPort, uncheckedDetail, uncheckedGroups } from "./unchecked";
 
@@ -121,5 +121,52 @@ export function Unchecked({ list, filter, canAdd, onChanged }: { list: Unchecked
         </div>
       ))}
     </details>
+  );
+}
+
+/** Services removed by hand (decision 0135): discovery leaves them alone until they're brought back. */
+export function RemovedServices({ list, filter, onChanged }: { list: RemovedService[]; filter: string; onChanged: () => void }) {
+  const [err, setErr] = useState("");
+  const [back, setBack] = useState("");
+  const q = filter.trim().toLowerCase();
+  const shown = list.filter((r) => q === "" || [r.device_name, r.name, String(r.port)].some((x) => x.toLowerCase().includes(q)));
+  const restore = async (r: RemovedService) => {
+    try {
+      await api.restoreService(r.device_id, r.port);
+      setErr("");
+      setBack(`${r.name} on ${r.device_name} is back in the list once it answers, usually within a minute.`);
+      onChanged();
+    } catch (e) {
+      setErr(message(e));
+    }
+  };
+  return (
+    <>
+      {shown.length > 0 && (
+        <details className="svc-unchecked">
+          <summary>{shown.length === 1 ? "1 removed service" : `${shown.length} removed services`}</summary>
+          <p className="small">You removed these, so Rackward doesn't look for them any more.</p>
+          <ul>
+            {shown.map((r) => (
+              <li key={`${r.device_id}:${r.port}`}>
+                <a className="linklike" href={href({ page: "device", id: r.device_id })}>
+                  {r.device_name}
+                </a>
+                <span className="muted small">{r.name.includes(String(r.port)) ? r.name : `${r.name} · port ${r.port}`}</span>
+                <button type="button" className="linklike small" onClick={() => void restore(r)}>
+                  Bring back
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {back && (
+        <p className="muted small" role="status">
+          {back}
+        </p>
+      )}
+      {err && <p className="error small">{err}</p>}
+    </>
   );
 }

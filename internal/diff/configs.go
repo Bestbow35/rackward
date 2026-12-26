@@ -38,6 +38,9 @@ func ConfigSubject(key string) string { return "config:" + key }
 // A config not read this cycle is kept while its device is in the inventory
 // (a gone device keeps its last config: the one to restore a replacement
 // from); one without a device, while its source still runs.
+// Two sources that read the same config of a device (two nodes of one Proxmox
+// cluster) are one config: the first keeps it for as long as it sees the
+// device (decision 0135).
 func (d *differ) configs(next *State, baseline bool) {
 	prev := map[string]*ConfigState{}
 	for i := range d.prev.Configs {
@@ -47,11 +50,24 @@ func (d *differ) configs(next *State, baseline bool) {
 	for i := range next.Devices {
 		known[next.Devices[i].ID] = true
 	}
+	reader := map[[2]string]string{} // device, config name → the source it's read from
+	for _, p := range d.prev.Configs {
+		k := [2]string{p.DeviceID, p.Name}
+		if x := d.next[p.DeviceID]; x != nil && reader[k] == "" && slices.Contains(x.Sources, p.Source) {
+			reader[k] = p.Source
+		}
+	}
 	seen := map[string]bool{}
 	for _, c := range d.res.Configs {
 		c.DeviceID = d.stable(c.DeviceID)
 		if c.DeviceID != "" && !known[c.DeviceID] {
 			continue
+		}
+		if k := [2]string{c.DeviceID, c.Name}; c.DeviceID != "" {
+			if r := reader[k]; r != "" && r != c.Source {
+				continue
+			}
+			reader[k] = c.Source
 		}
 		n := ConfigState{Key: c.Key(), DeviceID: c.DeviceID, Source: c.Source, Name: c.Name, Format: c.Format,
 			Ext: c.Ext, Hash: configs.Hash(c.Content), Content: c.Content, Masked: c.Masked, Checked: d.o.Now}
@@ -73,6 +89,9 @@ func (d *differ) configs(next *State, baseline bool) {
 	}
 	for _, p := range d.prev.Configs {
 		if seen[p.Key] {
+			continue
+		}
+		if r := reader[[2]string{p.DeviceID, p.Name}]; p.DeviceID != "" && r != "" && r != p.Source {
 			continue
 		}
 		_, ran := d.res.Collectors[p.Source]

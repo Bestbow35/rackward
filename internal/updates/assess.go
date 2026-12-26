@@ -18,7 +18,7 @@ const (
 // Where the newest version came from.
 const (
 	FromDevice   = "device"   // the system's own update check
-	FromRelease  = "release"  // a release feed (GitHub, MikroTik, OpenWrt): online checks
+	FromRelease  = "release"  // a release feed (GitHub, MikroTik, OpenWrt, Plex): online checks
 	FromRegistry = "registry" // the image's registry: online checks
 )
 
@@ -74,6 +74,11 @@ type Item struct {
 	URL      string    `json:"url,omitempty"`
 	Checked  time.Time `json:"checked,omitzero"`
 	CVEs     []Vuln    `json:"cves,omitempty"`
+	// Ignored: the user doesn't want to hear about it (IgnoredAlways,
+	// IgnoredVersion; MarkIgnored). "" = it counts.
+	Ignored string `json:"ignored,omitempty"`
+
+	digest string // of the image offered, when its tag stays the same
 }
 
 // Assess pairs what runs with the newer versions known (the systems' own
@@ -198,6 +203,7 @@ func applyImage(it *Item, r Running, k Known) {
 		it.Status, it.Latest = Outdated, info.Newer
 	case info.Digest != "" && r.Digest != "" && info.Digest != r.Digest:
 		it.Status, it.Latest = Outdated, im.Tag+" (newer image)"
+		it.digest = info.Digest
 	}
 }
 
@@ -228,12 +234,18 @@ type Summary struct {
 	Unknown  int `json:"unknown"`
 	// Vulnerable counts items with a known CVE (any status).
 	Vulnerable int `json:"vulnerable"`
+	// Ignored items count nowhere else.
+	Ignored int `json:"ignored"`
 }
 
 // Summarize counts items.
 func Summarize(items []Item) Summary {
 	var s Summary
 	for _, it := range items {
+		if it.Ignored != "" {
+			s.Ignored++
+			continue
+		}
 		switch it.Status {
 		case Outdated:
 			s.Outdated++

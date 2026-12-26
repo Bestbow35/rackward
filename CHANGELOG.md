@@ -6,6 +6,17 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No more duplicate apps from Docker hosts.** Rackward looked for services at Docker's internal address (172.17.0.1), which is the same on every Docker host, so the
+  apps of one machine showed up under the others, with checks that failed at random. Those go by themselves a minute or so after the upgrade.
+- **Ignore** on Updates and Backups: a VM that needs no backup, or an update you don't want, until something newer comes or always. It isn't counted and doesn't alert, and
+  *Ignored* lists it, with *Show again*.
+- **A service you remove stays removed.** The Services page lists what you removed, with *Bring back*.
+- **Image updates follow `latest`.** Apps with a long-term version, like Portainer, no longer get the short-term one suggested.
+- **Plex** shows whether it is up to date, and no longer a security hole from 2020 that was fixed long ago.
+- A VM's config is listed once when two Proxmox nodes report it.
+
 ## v1.21.0 — 2026-12-26
 
 - **When will it be full?** Health → *Disk space* says "Full in about 3 weeks" under the bar of every pool, storage and guest disk that is growing. What will be

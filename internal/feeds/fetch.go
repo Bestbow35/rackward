@@ -1,5 +1,5 @@
 // Package feeds looks versions up online (M19, decision 0034): a product's
-// newest release (GitHub releases, MikroTik's and OpenWrt's version files),
+// newest release (GitHub releases, MikroTik's, OpenWrt's and Plex's version files),
 // a container image's newer tags and current digest (its registry), known
 // CVEs per product (NVD), and Rackward's own newest release. Every lookup is
 // opt-in (updates.online / updates.rackward_releases, or the switches in the
@@ -40,6 +40,7 @@ type Fetcher struct {
 	GitHub   string // https://api.github.com
 	MikroTik string // https://upgrade.mikrotik.com
 	OpenWrt  string // https://downloads.openwrt.org
+	Plex     string // https://plex.tv
 	NVD      string // https://services.nvd.nist.gov
 	// Registry maps a registry name ("docker.io") to its API base; nil = the
 	// real one (registry-1.docker.io for Docker Hub, https://<name> else).
@@ -115,7 +116,7 @@ func (e *StatusError) Error() string {
 }
 
 // Release looks up a feed's newest release ("github:<owner>/<repo>",
-// "mikrotik:routeros", "openwrt").
+// "mikrotik:routeros", "openwrt", "plex:server").
 func (f *Fetcher) Release(ctx context.Context, feed string) (updates.Release, error) {
 	kind, arg, _ := strings.Cut(feed, ":")
 	switch kind {
@@ -125,6 +126,8 @@ func (f *Fetcher) Release(ctx context.Context, feed string) (updates.Release, er
 		return f.mikrotik(ctx, arg)
 	case "openwrt":
 		return f.openwrt(ctx)
+	case "plex":
+		return f.plex(ctx)
 	}
 	return updates.Release{}, fmt.Errorf("unknown feed %q", feed)
 }
@@ -206,6 +209,33 @@ func (f *Fetcher) openwrt(ctx context.Context) (updates.Release, error) {
 		return updates.Release{}, errors.New("openwrt: version file names no stable release")
 	}
 	return updates.Release{Version: v.Stable, URL: "https://openwrt.org/releases/" + releaseLine(v.Stable) + "/start"}, nil
+}
+
+// plex reads Plex Media Server's current public release, from the list behind
+// Plex's download page. Every platform has the same version there.
+func (f *Fetcher) plex(ctx context.Context) (updates.Release, error) {
+	b, err := f.get(ctx, or(f.Plex, "https://plex.tv")+"/api/downloads/5.json", nil)
+	if err != nil {
+		return updates.Release{}, err
+	}
+	var v struct {
+		Computer map[string]struct {
+			Version  string `json:"version"`
+			Released int64  `json:"release_date"`
+		} `json:"computer"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return updates.Release{}, fmt.Errorf("plex: download list not understood: %w", err)
+	}
+	p := v.Computer["Linux"]
+	if !updates.IsVersion(p.Version) {
+		return updates.Release{}, errors.New("plex: download list names no version")
+	}
+	rel := updates.Release{Version: p.Version, URL: "https://www.plex.tv/media-server-downloads/"}
+	if p.Released > 0 {
+		rel.Published = time.Unix(p.Released, 0).UTC()
+	}
+	return rel, nil
 }
 
 // releaseLine is "24.10" for "24.10.4".

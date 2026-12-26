@@ -587,6 +587,14 @@ export interface UncheckedDTO {
   added?: AddedPortDTO[]; // those of it that were added by hand
 }
 
+export interface RemovedService {
+  device_id: string;
+  device_name: string;
+  port: number;
+  name: string;
+  removed_at: string;
+}
+
 export interface ServiceList {
   window: UptimeWindow;
   now: string;
@@ -594,6 +602,7 @@ export interface ServiceList {
   services: ServiceDTO[];
   checks_off?: boolean; // services.checks: false in the config (M30)
   unchecked?: UncheckedDTO[]; // running containers without a service
+  removed?: RemovedService[]; // removed by hand: discovery leaves them alone
   can_add_port?: boolean; // discovery runs, so a port added by hand is looked at
 }
 
@@ -2517,6 +2526,7 @@ export interface BackupItem {
   copies: BackupRef[];
   since?: string;
   flagged: boolean;
+  ignored?: boolean; // needs no backup, by the user's word (decision 0135)
 }
 
 export interface BackupOther {
@@ -2670,6 +2680,7 @@ export interface BackupsReport {
   jobs: BackupJob[];
   stores: BackupStoreDTO[];
   missing: string[];
+  ignored: number; // not in counts
   counts: Partial<Record<BackupStatus, number>>;
   max_age: string;
   have: Record<string, number>;
@@ -2703,9 +2714,13 @@ export interface UpdateItem {
   url?: string;
   checked?: string;
   cves?: Vuln[];
+  ignored?: UpdateIgnore; // decision 0135
   device_name?: string;
   host_name?: string;
 }
+
+/** How an update is ignored: until something newer is known, or for good. */
+export type UpdateIgnore = "version" | "always";
 
 export interface UpdatesReport {
   online: boolean;
@@ -2714,7 +2729,7 @@ export interface UpdatesReport {
   checking: boolean;
   can_check: boolean;
   items: UpdateItem[];
-  summary: { outdated: number; current: number; unknown: number; vulnerable: number };
+  summary: { outdated: number; current: number; unknown: number; vulnerable: number; ignored: number };
   last_checked?: string;
   errors: string[];
   recent: EventDTO[];
@@ -3312,6 +3327,9 @@ export const api = {
   updateSettings: (b: { online?: boolean; rackward_releases?: boolean; release_alerts?: boolean }) =>
     call<void>("PUT", "/api/updates/settings", b),
   checkUpdates: () => call<void>("POST", "/api/updates/check", {}),
+  /** "" shows it again. */
+  ignoreUpdate: (key: string, ignore: UpdateIgnore | "") => call<void>("PUT", "/api/updates/ignored", { key, ignore }),
+  ignoreBackup: (key: string, ignored: boolean) => call<void>("PUT", "/api/backups/ignored", { key, ignored }),
   deviceVersions: (id: string) =>
     call<{ items: UpdateItem[]; history: EventDTO[] }>("GET", `/api/devices/${encodeURIComponent(id)}/versions`),
   actions: (subject: string) =>
@@ -3486,7 +3504,10 @@ export const api = {
   addServicePort: (device_id: string, port: number) => call<{ port: number }>("POST", "/api/services", { device_id, port }),
   removeServicePort: (device: string, port: number) =>
     call<{ removed: number }>("DELETE", `/api/services/ports/${encodeURIComponent(device)}/${port}`),
-  removeService: (id: number) => call<{ removed: number }>("DELETE", `/api/services/${id}`),
+  /** Removed for good; again: found again once it answers. */
+  removeService: (id: number, again = false) => call<{ removed: number }>("DELETE", `/api/services/${id}${again ? "?again=1" : ""}`),
+  restoreService: (device: string, port: number) =>
+    call<void>("DELETE", `/api/services/removed/${encodeURIComponent(device)}/${port}`),
   alerts: (limit = 50, before = 0) =>
     call<AlertList>("GET", `/api/alerts?limit=${limit}${before ? `&before=${before}` : ""}`).then((l) => ({
       ...l,

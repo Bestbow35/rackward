@@ -42,7 +42,38 @@ func (f *Fetcher) Image(ctx context.Context, im updates.Image) (updates.ImageInf
 	} else if info.Newer == "" {
 		return info, err
 	}
+	if info.Newer != "" {
+		info.Newer = reg.follow(ctx, im.Tag, info, tags)
+	}
 	return info, nil
+}
+
+// follow says how far to go: the version the image's own "latest" is, not the
+// highest number, which can be a line its maker doesn't put everyone on
+// (Portainer's STS next to its LTS; decision 0135). What "latest" is can stay
+// unknown, or be older than what runs: then the highest number it is.
+func (r *registry) follow(ctx context.Context, current string, info updates.ImageInfo, tags []string) string {
+	moving := updates.MovingTag(current, tags)
+	if moving == "" {
+		return info.Newer
+	}
+	d, err := r.digest(ctx, moving)
+	if err != nil {
+		return info.Newer
+	}
+	if d == info.Digest {
+		return ""
+	}
+	for _, t := range updates.Follow(current, tags) {
+		x, err := r.digest(ctx, t)
+		if err != nil && ctx.Err() != nil {
+			return info.Newer
+		}
+		if err == nil && x == d {
+			return t
+		}
+	}
+	return info.Newer
 }
 
 func (f *Fetcher) registryBase(name string) string {

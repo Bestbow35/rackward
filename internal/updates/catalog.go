@@ -11,7 +11,7 @@ type Product struct {
 	OS, Media, DNS []string
 	// Feed is where the newest release is read when online checks are on:
 	// "github:<owner>/<repo>" (latest release), "mikrotik:routeros",
-	// "openwrt". "" when only the system itself knows (Proxmox, TrueNAS,
+	// "openwrt", "plex:server". "" when only the system itself knows (Proxmox, TrueNAS,
 	// UniFi report their own updates) or nobody publishes one.
 	Feed string
 	// CPE is "<part>:<vendor>:<product>" in NVD's dictionary ("" = not there).
@@ -45,7 +45,7 @@ var Products = []Product{
 	{ID: "qbittorrent", Name: "qBittorrent", Media: []string{"qbittorrent"}, CPE: "a:qbittorrent:qbittorrent"},
 	{ID: "sabnzbd", Name: "SABnzbd", Media: []string{"sabnzbd"}, Feed: "github:sabnzbd/sabnzbd", CPE: "a:sabnzbd:sabnzbd"},
 	{ID: "bazarr", Name: "Bazarr", Media: []string{"bazarr"}, Feed: "github:morpheus65535/bazarr", CPE: "a:bazarr:bazarr"},
-	{ID: "plex", Name: "Plex Media Server", Media: []string{"plex"}, CPE: "a:plex:media_server"},
+	{ID: "plex", Name: "Plex Media Server", Media: []string{"plex"}, Feed: "plex:server", CPE: "a:plex:media_server"},
 	{ID: "jellyfin", Name: "Jellyfin", Media: []string{"jellyfin"}, Feed: "github:jellyfin/jellyfin", CPE: "a:jellyfin:jellyfin"},
 	{ID: "emby", Name: "Emby", Media: []string{"emby"}, Feed: "github:MediaBrowser/Emby.Releases", CPE: "a:emby:emby"},
 	{ID: "tofa", Name: "Tofa", Media: []string{"tofa"}}, // no public list of releases: Tofa says itself when there is one

@@ -102,12 +102,17 @@ func (n *News) look(ctx context.Context) error {
 			was = map[string]seenItem{} // start over: first sight again
 		}
 	}
+	ignored, err := n.Store.IgnoredUpdates(ctx)
+	if err != nil {
+		return err
+	}
+	items := updates.MarkIgnored(updates.Assess(running, st.Updates, known), ignored)
 	names := map[string]string{}
 	for i := range st.Devices {
 		d := &st.Devices[i]
 		names[d.ID] = first(d.Name, d.Hostname, d.MgmtIP)
 	}
-	is, news, holes := compare(updates.Assess(running, st.Updates, known), known, was, names, now.Unix()/day)
+	is, news, holes := compare(items, known, was, names, now.Unix()/day)
 	b, err := json.Marshal(is)
 	if err != nil {
 		return err
@@ -167,7 +172,8 @@ func (hs *headlines) add(h headline, device, id string) {
 	}
 }
 
-// compare returns what is known now, and what of it is news.
+// compare returns what is known now, and what of it is news. What the user
+// ignores is known, never news.
 func compare(items []updates.Item, known updates.Known, was map[string]seenItem, names map[string]string, today int64) (map[string]seenItem, headlines, headlines) {
 	is := map[string]seenItem{}
 	for k, s := range was { // a source that fails for a while isn't forgotten
@@ -186,7 +192,7 @@ func compare(items []updates.Item, known updates.Known, was map[string]seenItem,
 		}
 		if checked {
 			next.Latest, next.Ver = latest, true
-			if p.Ver && latest != "" && latest != p.Latest {
+			if p.Ver && latest != "" && latest != p.Latest && it.Ignored == "" {
 				h := headline{name: it.Name, what: latest, text: fmt.Sprintf("%s %s is available", it.Name, latest),
 					detail: map[string]any{"name": it.Name, "version": it.Version, "latest": latest}}
 				if latest == "packages" {
@@ -204,7 +210,7 @@ func compare(items []updates.Item, known updates.Known, was map[string]seenItem,
 						continue
 					}
 					next.CVEs = append(next.CVEs, c.ID)
-					if !p.CVE || slices.Contains(p.CVEs, c.ID) {
+					if !p.CVE || it.Ignored != "" || slices.Contains(p.CVEs, c.ID) {
 						continue
 					}
 					text := fmt.Sprintf("Security hole in %s %s: %s (%s)", it.Name, it.Version, c.ID, strings.ToLower(c.Severity))

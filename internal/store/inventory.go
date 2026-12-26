@@ -268,6 +268,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if err != nil {
 		return nil, err
 	}
+	if st.IgnoredBackups, err = s.ignoredBackups(ctx); err != nil {
+		return nil, err
+	}
 	err = s.each(ctx, "updates", `SELECT data FROM update_info ORDER BY key`, func(rows *sql.Rows) error {
 		var data string
 		if err := rows.Scan(&data); err != nil {

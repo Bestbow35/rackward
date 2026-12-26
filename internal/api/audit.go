@@ -113,7 +113,10 @@ var auditActions = map[string]auditAction{
 	"DELETE /api/shares/{id}":                {model.LogConfig, "Revoked public share link {id}"},
 	"POST /api/services":                     {model.LogConfig, "Added a port to check"},
 
-	"DELETE /api/services/ports/{device}/{port}": {model.LogConfig, "Removed port {port}, which was added by hand"},
+	"DELETE /api/services/ports/{device}/{port}":   {model.LogConfig, "Removed port {port}, which was added by hand"},
+	"DELETE /api/services/removed/{device}/{port}": {model.LogConfig, "Brought back the removed service at port {port}"},
+	"PUT /api/backups/ignored":                     {model.LogConfig, "Changed what needs no backup"},
+	"PUT /api/updates/ignored":                     {model.LogConfig, "Changed which updates are ignored"},
 }
 
 var pathParams = []string{"id", "name", "link", "device", "key", "subject", "port"}

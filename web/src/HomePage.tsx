@@ -1313,7 +1313,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     pend.current.delete(t.key);
     if (how === "check") {
       for (const id of serviceIDs(t)) {
-        await api.removeService(id).catch((x: unknown) => {
+        await api.removeService(id, true).catch((x: unknown) => {
           if (!(x instanceof HttpError && x.status === 404)) throw x; // 404: gone in the meantime
         });
       }

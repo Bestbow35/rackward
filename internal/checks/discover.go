@@ -128,9 +128,10 @@ func Targets(st *diff.State) []Target {
 		}
 	}
 	v4 := map[string][]string{} // device → its usable IPv4 addresses
+	inside := InternalIPs(st)
 	for _, a := range st.Addresses {
 		ip, err := netip.ParseAddr(a.IP)
-		if err != nil || !ip.Is4() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+		if err != nil || !ip.Is4() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || inside[a.DeviceID][ip.String()] {
 			continue
 		}
 		if !slices.Contains(v4[a.DeviceID], ip.String()) {
@@ -186,6 +187,33 @@ func Targets(st *diff.State) []Target {
 			return t.Hints[i].Scheme < t.Hints[j].Scheme
 		})
 		out = append(out, *t)
+	}
+	return out
+}
+
+// InternalIPs are each device's IPv4 addresses on its own container and VM
+// plumbing (model.InternalInterface). Every Docker host has 172.17.0.1, so from
+// Rackward it leads to the machine Rackward runs on, never to that device:
+// nothing is looked for there (decision 0135). A container's networks are named
+// by its owner ("docker-lan" can be a macvlan on the LAN), so its own addresses
+// aren't judged by their name.
+func InternalIPs(st *diff.State) map[string]map[string]bool {
+	container := map[string]bool{}
+	for i := range st.Devices {
+		if st.Devices[i].GuestKind == model.GuestContainer {
+			container[st.Devices[i].ID] = true
+		}
+	}
+	out := map[string]map[string]bool{}
+	for _, a := range st.Addresses {
+		ip, err := netip.ParseAddr(a.IP)
+		if err != nil || !ip.Is4() || container[a.DeviceID] || !model.InternalInterface(a.Interface) {
+			continue
+		}
+		if out[a.DeviceID] == nil {
+			out[a.DeviceID] = map[string]bool{}
+		}
+		out[a.DeviceID][ip.String()] = true
 	}
 	return out
 }

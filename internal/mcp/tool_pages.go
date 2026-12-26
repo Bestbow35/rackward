@@ -134,6 +134,7 @@ func backupsTool(ctx context.Context, r Reader, a args) (O, error) {
 			Reasons     []string `json:"reasons"`
 			LastSuccess *string  `json:"last_success"`
 			Flagged     bool     `json:"flagged"`
+			Ignored     bool     `json:"ignored"`
 		} `json:"items"`
 		Jobs []struct {
 			Name       string `json:"name"`
@@ -158,7 +159,7 @@ func backupsTool(ctx context.Context, r Reader, a args) (O, error) {
 	all := a.boolean("all", false)
 	var items []O
 	for _, it := range rep.Items {
-		if !all && !it.Flagged && it.Status == "ok" {
+		if !all && (it.Ignored || (!it.Flagged && it.Status == "ok")) {
 			continue
 		}
 		name := it.DeviceName
@@ -169,7 +170,7 @@ func backupsTool(ctx context.Context, r Reader, a args) (O, error) {
 			name = it.Target
 		}
 		items = append(items, O{{"name", name}, {"status", it.Status}, {"why", it.Reasons}, {"last_good_copy", it.LastSuccess},
-			{"on", it.HostName}, {"system", it.System}})
+			{"on", it.HostName}, {"system", it.System}, {"ignored_by_user", it.Ignored}})
 	}
 	pg, pf, err := page(a, items)
 	if err != nil {
@@ -195,6 +196,7 @@ func updatesTool(ctx context.Context, r Reader, a args) (O, error) {
 			DeviceName string `json:"device_name"`
 			HostName   string `json:"host_name"`
 			Packages   int    `json:"packages"`
+			Ignored    string `json:"ignored"`
 			CVEs       []struct {
 				ID       string  `json:"id"`
 				Score    float64 `json:"score"`
@@ -211,7 +213,7 @@ func updatesTool(ctx context.Context, r Reader, a args) (O, error) {
 	all := a.boolean("all", false)
 	var items []O
 	for _, it := range rep.Items {
-		if !all && it.Status != "outdated" && len(it.CVEs) == 0 {
+		if !all && (it.Ignored != "" || (it.Status != "outdated" && len(it.CVEs) == 0)) {
 			continue
 		}
 		var cves []string
@@ -228,7 +230,7 @@ func updatesTool(ctx context.Context, r Reader, a args) (O, error) {
 		}
 		items = append(items, O{{"name", it.Name}, {"on", on}, {"kind", it.Kind}, {"version", it.Version},
 			{"status", it.Status}, {"latest", it.Latest}, {"packages", nonZero(it.Packages)}, {"cves", cves},
-			{"cves_total", nonZero(len(it.CVEs))}})
+			{"cves_total", nonZero(len(it.CVEs))}, {"ignored_by_user", it.Ignored != ""}})
 	}
 	pg, pf, err := page(a, items)
 	if err != nil {

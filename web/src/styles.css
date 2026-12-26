@@ -4421,6 +4421,16 @@ tr.fpe-over {
 .svc-port input {
   width: 96px;
 }
+.up-ignore {
+  text-align: right;
+}
+.up-ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+.up-ignore button.linklike,
 .svc-unchecked button.linklike,
 .svc-ports button.linklike {
   font-size: 12.5px;

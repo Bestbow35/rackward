@@ -159,6 +159,12 @@ func (s *Store) SaveDiscovered(ctx context.Context, found []Discovered, now time
 		} else if !there {
 			continue
 		}
+		// Removed by the user, maybe while it was being probed.
+		if gone, err := exists(ctx, tx, `SELECT count(*) FROM service_removed WHERE device_id = ? AND port = ?`, f.DeviceID, f.Port); err != nil {
+			return nil, fmt.Errorf("store: removed services: %w", err)
+		} else if gone {
+			continue
+		}
 		err := tx.QueryRowContext(ctx, `SELECT id, check_id FROM service WHERE device_id = ? AND port = ?
 			AND source <> 'manual'`, f.DeviceID, f.Port).Scan(&id, &checkID)
 		if errors.Is(err, sql.ErrNoRows) && f.Claim != "" {
@@ -457,9 +463,9 @@ func (s *Store) SaveCheckResults(ctx context.Context, outs []Outcome, events []m
 }
 
 // exists runs a count query and says whether it found a row.
-func exists(ctx context.Context, tx *sql.Tx, query string, arg any) (bool, error) {
+func exists(ctx context.Context, tx *sql.Tx, query string, args ...any) (bool, error) {
 	var n int
-	err := tx.QueryRowContext(ctx, query, arg).Scan(&n)
+	err := tx.QueryRowContext(ctx, query, args...).Scan(&n)
 	return n > 0, err
 }
 
@@ -624,38 +630,34 @@ func (s *Store) PruneChecks(ctx context.Context, resultsBefore, rollupsBefore ti
 	return results, rollups, nil
 }
 
-// ErrManualService: the service comes from the config (services.manual).
-var ErrManualService = errors.New("store: service is defined in the config")
-
-// DeleteService removes a discovered service with its check (results and
-// rollups go with it), its card on Home (SQLite may hand its number out again)
-// and the port, when it was added by hand. Discovery adds
-// it again only if the port answers on the device's next probe. Config services can't be removed here.
-func (s *Store) DeleteService(ctx context.Context, id int64) error {
+// DropServices deletes services that were never there (decision 0135), with
+// their checks and cards. A port added by hand is still looked for.
+func (s *Store) DropServices(ctx context.Context, ids []int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	var source, device string
-	var port int
-	var checkID sql.NullInt64
-	err = tx.QueryRowContext(ctx, `SELECT source, check_id, COALESCE(device_id,''), port FROM service WHERE id = ?`, id).
-		Scan(&source, &checkID, &device, &port)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
+	for _, id := range ids {
+		var checkID sql.NullInt64
+		err := tx.QueryRowContext(ctx, `SELECT check_id FROM service WHERE id = ? AND source = ?`, id, ServiceScan).Scan(&checkID)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("store: drop service: %w", err)
+		}
+		if err := dropService(ctx, tx, id, checkID); err != nil {
+			return err
+		}
 	}
-	if err != nil {
-		return err
-	}
-	if source == ServiceManual {
-		return ErrManualService
-	}
+	return tx.Commit()
+}
+
+// dropService deletes a service's row, its card on Home and its check.
+func dropService(ctx context.Context, tx *sql.Tx, id int64, checkID sql.NullInt64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM service WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("store: delete service: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM service_port WHERE device_id = ? AND port = ?`, device, port); err != nil {
-		return fmt.Errorf("store: delete service port: %w", err)
 	}
 	key := "service:" + strconv.FormatInt(id, 10)
 	for _, q := range []string{`DELETE FROM home_tile WHERE key = ?`, `DELETE FROM home_layout_tile WHERE tile_key = ?`,
@@ -667,6 +669,59 @@ func (s *Store) DeleteService(ctx context.Context, id int64) error {
 	if checkID.Valid {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM "check" WHERE id = ?`, checkID.Int64); err != nil {
 			return fmt.Errorf("store: delete check: %w", err)
+		}
+	}
+	return nil
+}
+
+// ErrManualService: the service comes from the config (services.manual).
+var ErrManualService = errors.New("store: service is defined in the config")
+
+// DeleteService removes a discovered service with its check (results and
+// rollups go with it), its card on Home (SQLite may hand its number out again)
+// and the port, when it was added by hand. Discovery adds
+// it again if the port answers on the device's next probe (RemoveService: it doesn't). Config services can't be removed here.
+func (s *Store) DeleteService(ctx context.Context, id int64) error {
+	return s.deleteService(ctx, id, time.Time{})
+}
+
+// RemoveService deletes a discovered service for good: its port is remembered,
+// and discovery leaves it alone until RestoreService (decision 0135).
+func (s *Store) RemoveService(ctx context.Context, id int64, now time.Time) error {
+	return s.deleteService(ctx, id, now)
+}
+
+func (s *Store) deleteService(ctx context.Context, id int64, remember time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var source, device, name string
+	var port int
+	var checkID sql.NullInt64
+	err = tx.QueryRowContext(ctx, `SELECT source, check_id, COALESCE(device_id,''), port, name FROM service WHERE id = ?`, id).
+		Scan(&source, &checkID, &device, &port, &name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if source == ServiceManual {
+		return ErrManualService
+	}
+	if err := dropService(ctx, tx, id, checkID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM service_port WHERE device_id = ? AND port = ?`, device, port); err != nil {
+		return fmt.Errorf("store: delete service port: %w", err)
+	}
+	if !remember.IsZero() && device != "" && port > 0 {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO service_removed (device_id, port, name, removed_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT (device_id, port) DO UPDATE SET name = excluded.name, removed_at = excluded.removed_at`,
+			device, port, name, ts(remember)); err != nil {
+			return fmt.Errorf("store: remember the removed service: %w", err)
 		}
 	}
 	return tx.Commit()

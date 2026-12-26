@@ -174,3 +174,44 @@ func TestAssessPackages(t *testing.T) {
 		t.Errorf("each report belongs to its app: %+v", by)
 	}
 }
+
+// NVD gives the day Plex fixed a service of its own as a version.
+func TestDateIsNoVersion(t *testing.T) {
+	day := Range{EndExcluding: "2020-06-15"}
+	if day.Affects("1.43.6.11212-fa660d0cd") || !day.Affects("2020-06-01") {
+		t.Error("a date was taken for a version")
+	}
+	if !(Range{EndExcluding: "2024.12.1"}).Affects("2024.6.0") || !(Range{EndExcluding: "1.43.3.10861"}).Affects("1.43.2") {
+		t.Error("a version was taken for a date")
+	}
+}
+
+func TestIgnored(t *testing.T) {
+	it := Item{Key: "k", Status: Outdated, Latest: "2.0", CVEs: []Vuln{{ID: "CVE-1"}}}
+	once := map[string]Ignore{"k": it.IgnoreNow()}
+	for what, tc := range map[string]struct {
+		change func(*Item)
+		want   string
+	}{
+		"the same":           {func(*Item) {}, IgnoredVersion},
+		"a newer version":    {func(x *Item) { x.Latest = "2.1" }, ""},
+		"another hole":       {func(x *Item) { x.CVEs = append(x.CVEs, Vuln{ID: "CVE-2"}) }, ""},
+		"a rebuilt image":    {func(x *Item) { x.digest = "sha256:new" }, ""},
+		"updated, hole left": {func(x *Item) { x.Status, x.Latest = Current, "" }, IgnoredVersion},
+		"nothing left":       {func(x *Item) { x.Status, x.Latest, x.CVEs = Current, "", nil }, ""},
+	} {
+		x := it
+		x.CVEs = append([]Vuln(nil), it.CVEs...)
+		tc.change(&x)
+		if got := MarkIgnored([]Item{x}, once)[0].Ignored; got != tc.want {
+			t.Errorf("%s: %q, want %q", what, got, tc.want)
+		}
+		if got := MarkIgnored([]Item{x}, map[string]Ignore{"k": {Always: true}})[0].Ignored; got != IgnoredAlways {
+			t.Errorf("%s, always: %q", what, got)
+		}
+	}
+	it.Ignored = IgnoredAlways
+	if s := Summarize([]Item{it}); s != (Summary{Ignored: 1}) {
+		t.Errorf("summary %+v", s)
+	}
+}

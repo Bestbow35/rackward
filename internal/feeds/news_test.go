@@ -88,3 +88,24 @@ func TestNews(t *testing.T) {
 	cves("CVE-2026-1", "CVE-2026-2", "CVE-2026-3", "CVE-2026-4", "CVE-2026-5", "CVE-2026-6")
 	look("many at once", "security_issue: 4 serious security holes became known: RouterOS")
 }
+
+func TestNewsLeavesOutTheIgnored(t *testing.T) {
+	mem := &memStore{settings: map[string]string{}, versions: []diff.VersionState{{Key: "os:d1", DeviceID: "d1", Kind: "os", Name: "TrueNAS", Version: "25.10.0"}}}
+	st := &newsStore{memStore: mem, state: &diff.State{Devices: []diff.Device{{Device: model.Device{ID: "d1", Name: "nas-01"}}}}}
+	n := 0
+	news := &News{Store: st, Settings: &Settings{Store: mem}, Publish: func(evs []model.Event) { n += len(evs) }}
+	look := func(latest string, want int) {
+		t.Helper()
+		st.state.Updates = []model.UpdateInfo{{DeviceID: "d1", Source: "truenas", Product: "TrueNAS", Current: "25.10.0", Latest: latest}}
+		news.Look(context.Background())
+		if n != want {
+			t.Errorf("%s: %d events, want %d", latest, n, want)
+		}
+	}
+	look("25.10.1", 0)
+	mem.ignored = map[string]updates.Ignore{"os:d1": {Always: true}}
+	look("25.10.2", 0)
+	mem.ignored = nil // wanted again: what is known already isn't news
+	look("25.10.2", 0)
+	look("25.10.3", 1)
+}

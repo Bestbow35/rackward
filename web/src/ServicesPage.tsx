@@ -21,7 +21,7 @@ import { SaveStatus, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
-import { Unchecked, useLooking } from "./UncheckedList";
+import { RemovedServices, Unchecked, useLooking } from "./UncheckedList";
 import { useStream } from "./useStream";
 import { RoutesCard } from "./DomainsPage";
 
@@ -224,6 +224,7 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
           {!onlyDown && list?.unchecked && (
             <Unchecked list={list.unchecked} filter={filter} canAdd={!!list.can_add_port} onChanged={load} />
           )}
+          {!onlyDown && list?.removed && <RemovedServices list={list.removed} filter={filter} onChanged={load} />}
         </section>
       </main>
     </div>
@@ -401,7 +402,7 @@ function ServicePanel({
               <button
                 onClick={async () => {
                   const where = d.device_name ? ` on ${d.device_name}` : "";
-                  if (!window.confirm(`Remove "${d.name}"${where} and its history? Discovery adds it back only if the port answers on the guest again.`))
+                  if (!window.confirm(`Remove "${d.name}"${where} and its history? Rackward won't look for it again. You can bring it back under the list.`))
                     return;
                   try {
                     await api.removeService(id);
@@ -411,7 +412,7 @@ function ServicePanel({
                     setErr(e instanceof Error ? e.message : String(e));
                   }
                 }}
-                title="For a service that isn't really there, e.g. a port that only answered through a router's port forward"
+                title="For a service you don't want checked. It stays removed until you bring it back."
               >
                 Remove
               </button>

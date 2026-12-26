@@ -81,7 +81,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Updates: what systems report themselves (§14e) | PVE 9.2 (PVEAuditor token: `/nodes/<n>/apt/update`, 38 pending, pve-manager 9.2.32 → 9.3.1), TrueNAS 25.10.3 (Read-only Administrator key: `update.status` → 25.10.8), UniFi OS console (7 devices' firmware, all current) | ✅ read live; a Proxmox upgrade 9.2.32 → 9.3.1 and a TrueNAS one 25.10.3 → 25.10.8 → 1 `version_changed` each (2026-11-27) |
 | Configs: SwitchOS backup, UniFi device and site settings, Proxmox guest configs (§14f) | SwOS 2.18 (`/backup.swb`, admin password and SNMP community masked), UniFi OS console (View Only: 7 devices, 11 site settings endpoints), PVE 9.2 (26 guest configs) | ✅ read live, no false changes; a SwOS port renamed by hand → 1 `config_changed` with its diff in one scan, renamed back → 1 more (2026-11-26) |
 | Configs: RouterOS (GETs of the configuration menus), OpenWrt UCI, OPNsense config.xml (§14f) | MikroTik REST docs, OpenWrt ubus `uci get`, OPNsense `core/backup/download/this` | ⚠️ synthetic fixtures (OpenWrt UCI read live 2026-11-26); pfSense configs aren't read (no read path) |
-| Updates: RouterOS `/system/package/update`, online lookups (GitHub, MikroTik, OpenWrt, registries, NVD), Rackward releases (§14e) | NVD's CPE dictionary (product names checked 2026-11-26) | ⚠️ RouterOS from MikroTik docs (synthetic fixture); the lookups against fakes of each service |
+| Updates: RouterOS `/system/package/update`, online lookups (GitHub, MikroTik, OpenWrt, Plex, registries, NVD), Rackward releases (§14e) | NVD's CPE dictionary (product names checked 2026-11-26) | ⚠️ RouterOS from MikroTik docs (synthetic fixture); the lookups against fakes of each service |
 | Exposure (§14c) | UniFi (UDM-SE: 1 forward, WireGuard + IPsec servers, UPnP off), Cloudflare Tunnel (12 names) | ✅ every forward, tunnel and VPN listed and traced; a forward added by hand → 1 `exposure_new`, deleted → 1 `exposure_gone` after 2 scans (2026-11-26) |
 | IP addresses + VLAN matrix (§14b) | UniFi (UDM-SE, 3 switches), SwOS 2.18, PVE 9.2, TrueNAS 25.10.3 | ✅ every lab subnet listed with its use; two guests on one address → 1 `ip_conflict`, one stopped → 1 `ip_conflict_cleared` after 2 scans (2026-11-26) |
 | Wi-Fi for floor plans: UniFi AP radios + client signal (§3, M23) | UniFi OS console (UDM-SE), 3 APs (U6 family, one with 6 GHz), View Only account | ⏳ parsed from the scrubbed lab capture (radios with running channel and power, every wireless client on its AP); coverage on a drawn plan checked on the demo, live check pending |
@@ -1707,9 +1707,8 @@ row** the service is **down** and a `service_down` event is recorded. A failing 
 every `services.retry` (20 s), so a stopped service is reported down in under 2 minutes. One
 success brings it back up (`service_up`).
 
-**A service that isn't really there?** For example a port that only answered through a router's
-port forward. Services → the service → **Remove** deletes it and its history; discovery adds it
-back only if the port answers on that guest again. Services from `services.manual` are removed
+**A service you don't want?** Open it on the Services page and use *Remove*: it goes with its history, and
+Rackward doesn't look at that port any more. *Removed services* under the list brings it back. Services from `services.manual` are removed
 from the config instead.
 
 **A container is missing?** Open *running containers aren't checked* at the bottom of the Services page: it lists every running container
@@ -2539,6 +2538,9 @@ pool's direct children (or the pool itself, if it has none), never TrueNAS's own
 | **Failed** | the newest attempt failed after the last good copy, or the newest copy failed verification (PBS) |
 | **No backup** | in no backup job, or in one whose last run left it out |
 
+**No backup on purpose?** *Ignore* it on the Backups page: it isn't counted and raises no alert. *Ignored* lists it, with
+*Show again*.
+
 Set `backup_max_age` to your schedule (a weekly job wants more than 7 days, a monthly one 32):
 ```yaml
 health:
@@ -2631,13 +2633,17 @@ Once a day Rackward then asks:
 - **GitHub** for the latest release of the apps it knows a repository for (Sonarr, Radarr, Prowlarr, FlareSolverr,
   AdGuard Home, Technitium, OPNsense);
 - **MikroTik** (`upgrade.mikrotik.com`) for RouterOS's newest stable version, **OpenWrt** (`downloads.openwrt.org`)
-  for its current release;
+  for its current release, **Plex** (`plex.tv`) for the newest Plex Media Server;
 - the **registry** of each container image (Docker Hub, GHCR, lscr.io, any OCI registry; anonymous pull tokens,
   public images only) for newer tags of the same form (`1.27` → `1.29`, `1.27.3-alpine` → `1.28.0-alpine`) and the
-  digest its tag points at now (a `latest` image rebuilt since you pulled it shows as *newer image*);
+  digest its tag points at now (a `latest` image rebuilt since you pulled it shows as *newer image*). The newest is the
+  version the image's own `latest` is, so an app with a long-term line (Portainer) doesn't get the short-term one suggested;
 - **NVD** (`updates.cves`, on by default) for every CVE listed against each product it knows by name (RouterOS,
   OpenWrt, OPNsense, pfSense, Proxmox VE, Synology DSM, Unraid, Pi-hole, AdGuard Home, Technitium, Sonarr, Plex,
   qBittorrent). The versions are matched in Rackward.
+
+**Don't want one?** *Ignore* on the Updates page, until something newer comes (another version or another CVE) or always.
+It isn't counted and raises no alert; *Ignored* lists it, with *Show again*.
 
 What leaves the host: the product names, image names and image tags being looked up, with the User-Agent
 `rackward`. Never the versions you run (except an image's tag), addresses, names or anything else about the lab.
@@ -2649,7 +2655,7 @@ updates:
   # github_token: ${RACKWARD_UPDATES_GITHUB_TOKEN}   # a token with no scopes is enough
   # nvd_api_key: ${RACKWARD_UPDATES_NVD_API_KEY}     # free: nvd.nist.gov/developers/request-an-api-key
 ```
-Not covered: SwitchOS, Synology DSM, Unraid, pfSense and Plex publish no feed Rackward can read (their version is
+Not covered: SwitchOS, Synology DSM, Unraid and pfSense publish no feed Rackward can read (their version is
 shown, the newest as *not known*); TrueNAS SCALE and UniFi firmware aren't in NVD's dictionary by a name Rackward
 can match.
 

@@ -115,11 +115,17 @@ func TestPortRefused(t *testing.T) {
 	now := time.Now()
 	for age, want := range map[time.Duration]string{0: "looking", time.Hour: "no_answer"} {
 		ok := false
-		for _, u := range unchecked(st, nil, []store.ServicePort{{DeviceID: "smart-home", Port: 8123, Added: now.Add(-age)}}, true, now) {
+		for _, u := range unchecked(st, nil, []store.ServicePort{{DeviceID: "smart-home", Port: 8123, Added: now.Add(-age)}}, nil, true, now) {
 			ok = ok || (u.Name == "smart-home" && u.Reason == want && len(u.Added) == 1)
 		}
 		if !ok {
 			t.Errorf("added %s ago: not %s", age, want)
+		}
+	}
+	// One whose service was removed by hand is said there, not here.
+	for _, u := range unchecked(st, nil, nil, []store.RemovedService{{DeviceID: "smart-home", Port: 8123}}, true, now) {
+		if u.DeviceID == "smart-home" {
+			t.Errorf("removed by hand and still listed: %+v", u)
 		}
 	}
 }

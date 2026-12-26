@@ -146,3 +146,21 @@ func TestBackupFailedNewJobEntry(t *testing.T) {
 	d.backupFailures(prev, next(run))
 	want(t, d.events, model.EventBackupFailed)
 }
+
+// What the user said needs no backup is tracked, and raises nothing (decision 0135).
+func TestBackupIgnored(t *testing.T) {
+	w := newWorld(t)
+	run := w.now.Add(-time.Hour)
+	last := w.now.Add(-(8*24*time.Hour - 12*time.Minute))
+	p := &pveWorld{guests: []string{"lxc:101"}, covered: map[string]bool{"lxc:101": true},
+		job:    model.BackupJob{ID: "job-1", Type: model.JobBackup, Enabled: true, All: true, LastRun: &run, LastStatus: model.BackupOK},
+		copies: map[string]model.BackupCopy{"lxc:101": {LastRun: &last, LastStatus: model.BackupOK, LastSuccess: &last}}}
+	want(t, w.cycle(p.snaps()), model.EventBaseline)
+	w.state.IgnoredBackups = map[string]bool{w.state.BackupStates[0].Key: true}
+	for range 3 {
+		want(t, w.cycle(p.snaps()))
+	}
+	if s := w.state.BackupStates[0].Status; s != "stale" || len(w.state.IgnoredBackups) != 1 {
+		t.Errorf("status %q, ignored %v", s, w.state.IgnoredBackups)
+	}
+}

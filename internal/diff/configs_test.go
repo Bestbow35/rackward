@@ -62,3 +62,28 @@ func TestConfigChanged(t *testing.T) {
 		t.Errorf("config of a gone device: %+v", w.state.Configs)
 	}
 }
+
+// Two nodes of one Proxmox cluster both read a guest's config: it is kept once,
+// from the same one every time (decision 0135).
+func TestConfigReadTwice(t *testing.T) {
+	w := newWorld(t)
+	both := func(content string, names ...string) map[string]*collector.Snapshot {
+		out := map[string]*collector.Snapshot{}
+		for _, n := range names {
+			s := configSnaps(content, true)["sw"]
+			s.Collector, s.Configs[0].Source = n, n
+			out[n] = s
+		}
+		return out
+	}
+	source := func(want string) {
+		t.Helper()
+		if len(w.state.Configs) != 1 || w.state.Configs[0].Source != want {
+			t.Fatalf("configs %+v, want one from %s", w.state.Configs, want)
+		}
+	}
+	w.cycle(both("a = 1\n", "pve-a", "pve-b"))
+	source("pve-a")
+	want(t, w.cycle(both("a = 2\n", "pve-a", "pve-b")), model.EventConfigChanged)
+	source("pve-a")
+}

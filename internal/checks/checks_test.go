@@ -2,6 +2,7 @@ package checks
 
 import (
 	"context"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -459,5 +460,29 @@ func TestDiscoverUnreachableIsBounded(t *testing.T) {
 	}
 	if took := time.Since(start); took > 3*time.Second {
 		t.Fatalf("took %s", took)
+	}
+}
+
+// Every Docker host has 172.17.0.1: from Rackward it is the machine Rackward
+// runs on, so nothing is looked for there (decision 0135).
+func TestTargetsLeaveOutInternalAddresses(t *testing.T) {
+	st := &diff.State{Devices: []diff.Device{
+		{Device: model.Device{ID: "vm", GuestKind: model.GuestVM, Status: model.StatusUp}, Present: true},
+		{Device: model.Device{ID: "only", GuestKind: model.GuestVM, Status: model.StatusUp}, Present: true},
+		{Device: model.Device{ID: "ct", GuestKind: model.GuestContainer, Status: model.StatusUp, ParentID: "vm"}, Present: true},
+		{Device: model.Device{ID: "lan", GuestKind: model.GuestContainer, Status: model.StatusUp, ParentID: "vm"}, Present: true},
+	}, Addresses: []model.Address{
+		{DeviceID: "vm", IP: "172.17.0.1", Interface: "docker0"}, {DeviceID: "vm", IP: "172.18.0.1", Interface: "br-0123456789ab"},
+		{DeviceID: "vm", IP: "10.0.0.20", Interface: "eth0"}, {DeviceID: "vm", IP: "10.0.0.20"},
+		{DeviceID: "only", IP: "172.17.0.1", Interface: "docker0"},
+		{DeviceID: "lan", IP: "10.0.0.30", Interface: "docker-lan"}, // a macvlan network its owner named so
+	}, Services: []model.Service{{DeviceID: "ct", Port: 8096}}}
+	got := map[string]string{}
+	for _, x := range Targets(st) {
+		got[x.DeviceID] = strings.Join(x.IPs, ",")
+	}
+	want := map[string]string{"vm": "10.0.0.20", "ct": "10.0.0.20", "lan": "10.0.0.30"}
+	if !maps.Equal(got, want) {
+		t.Errorf("targets %v, want %v", got, want)
 	}
 }

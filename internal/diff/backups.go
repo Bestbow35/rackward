@@ -39,7 +39,8 @@ func BackupJobSubject(source, id string) string { return "backup-job:" + source 
 //     (PBS), the same per copy;
 //   - backup_missing: a protected thing turned missing or stale (from any
 //     other status, or new while its source was tracked). A failed one isn't
-//     missing too: backup_failed said it.
+//     missing too: backup_failed said it. Nor is one that needs no backup
+//     (State.IgnoredBackups).
 func (d *differ) backups(next *State, baseline bool) {
 	reported := map[string]bool{}
 	for _, b := range d.res.Backups {
@@ -84,7 +85,8 @@ func (d *differ) backups(next *State, baseline bool) {
 		}
 		return t
 	}
-	items, _ := backup.Assess(next.Backups, d.o.Now, d.o.BackupMaxAge, firstSeen)
+	items, _ := backup.Assess(next.Backups, d.o.Now, d.o.BackupMaxAge, firstSeen, d.prev.IgnoredBackups)
+	next.IgnoredBackups = d.prev.IgnoredBackups
 	for _, it := range items {
 		if it.DeviceID != "" && d.next[it.DeviceID] == nil {
 			continue // the guest is gone: device_gone says so
@@ -102,7 +104,7 @@ func (d *differ) backups(next *State, baseline bool) {
 		}
 		bad := it.Status == backup.StatusMissing || it.Status == backup.StatusStale
 		wasBad := p != nil && (p.Status == backup.StatusMissing || p.Status == backup.StatusStale || p.Status == backup.StatusFailed)
-		if bad && !baseline && !wasBad && (p != nil || known[it.Origin]) {
+		if bad && !it.Ignored && !baseline && !wasBad && (p != nil || known[it.Origin]) {
 			name := it.Name
 			if x := d.next[it.DeviceID]; x != nil {
 				name = label(&x.Device)

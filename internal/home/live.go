@@ -514,7 +514,7 @@ func (l *Live) Facts(key string, hasWidget bool) []Fact {
 			continue
 		}
 		f := Fact{Key: "backup", Label: "backup", Value: b.LastSuccess.UTC().Format(time.RFC3339), Format: "ago", Href: "#/backups"}
-		if b.Status == backup.StatusFailed || b.Status == backup.StatusStale {
+		if !b.Ignored && (b.Status == backup.StatusFailed || b.Status == backup.StatusStale) {
 			f.Level = LevelWarn
 		}
 		out = append(out, f)
@@ -669,7 +669,7 @@ func (l *Live) versionFact(i int, t Tile, id string) []Fact {
 		if !mine || u.Version == "" {
 			continue
 		}
-		if u.Status == updates.Outdated {
+		if u.Status == updates.Outdated && u.Ignored == "" {
 			v := "available"
 			if u.Latest != "" {
 				v = shortVersion(u.Latest)

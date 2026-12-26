@@ -52,7 +52,7 @@ func TestAssess(t *testing.T) {
 		}
 		return now.Add(-100 * day)
 	}
-	items, others := Assess([]model.BackupInfo{pve, pbs, nas, other}, now, 8*day, first)
+	items, others := Assess([]model.BackupInfo{pve, pbs, nas, other}, now, 8*day, first, nil)
 	by := map[string]Item{}
 	for _, it := range items {
 		by[it.Target] = it
@@ -95,7 +95,7 @@ func TestAmbiguousVMID(t *testing.T) {
 		{Target: "ct/101", Name: "db", LastStatus: model.BackupOK, LastRun: at(day), LastSuccess: at(day)},
 		{Target: "ct/101", LastStatus: model.BackupOK, LastRun: at(day), LastSuccess: at(day)}, // no name: nobody's
 	}}
-	items, others := Assess([]model.BackupInfo{a, b, p}, now, 8*day, nil)
+	items, others := Assess([]model.BackupInfo{a, b, p}, now, 8*day, nil, nil)
 	if items[0].DeviceID != "d1" || items[0].Status != StatusPending || items[1].Status != StatusOK || len(others) != 1 {
 		t.Errorf("items %+v others %+v", items, others)
 	}
@@ -105,7 +105,7 @@ func TestVerifyFailed(t *testing.T) {
 	p := model.BackupInfo{Kind: "proxmox", Source: "pve", Protect: []model.BackupTarget{{Target: "vm/1", Name: "x", DeviceID: "d", Covered: true}}}
 	s := model.BackupInfo{Kind: "pbs", Source: "pbs", Copies: []model.BackupCopy{
 		{Target: "vm/1", Name: "x", LastStatus: model.BackupOK, LastRun: at(day), LastSuccess: at(day), Verified: "failed"}}}
-	items, _ := Assess([]model.BackupInfo{p, s}, now, 8*day, nil)
+	items, _ := Assess([]model.BackupInfo{p, s}, now, 8*day, nil, nil)
 	if items[0].Status != StatusFailed || items[0].Reasons[0] != "newest copy failed verification" {
 		t.Errorf("%+v", items[0])
 	}

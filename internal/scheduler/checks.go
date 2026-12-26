@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +25,8 @@ type CheckStore interface {
 	LoadState(ctx context.Context) (*diff.State, error)
 	Services(ctx context.Context) ([]store.Service, error)
 	ServicePorts(ctx context.Context) ([]store.ServicePort, error)
+	RemovedServices(ctx context.Context) ([]store.RemovedService, error)
+	DropServices(ctx context.Context, ids []int64) error
 	SaveDiscovered(ctx context.Context, found []store.Discovered, now time.Time, intervalS, timeoutS int) ([]int64, error)
 	SyncManualServices(ctx context.Context, list []store.ManualService) error
 	SetCheckStatus(ctx context.Context, ids []int64, status string, now time.Time) error
@@ -397,12 +401,22 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	// Services removed by hand stay removed (decision 0135).
+	gone, err := l.Store.RemovedServices(ctx)
+	if err != nil {
+		return 0, err
+	}
+	removed := map[string][]int{}
+	for _, r := range gone {
+		removed[r.DeviceID] = append(removed[r.DeviceID], r.Port)
+	}
 	firstSeen := map[string]time.Time{}
 	for _, d := range st.Devices {
 		firstSeen[d.ID] = d.FirstSeen
 	}
 	added := 0
 	for _, t := range checks.Targets(st) {
+		t.Skip = append(t.Skip, removed[t.DeviceID]...)
 		now := l.Now()
 		l.pmu.Lock()
 		mark, seen := l.probed[t.DeviceID]
@@ -439,7 +453,58 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 		l.Log.Info("probed guest", "guest", t.Name, "ips", strings.Join(t.IPs, ","), "open", strings.Join(ports, " "),
 			"new", len(ids), "took", time.Since(start).Round(time.Millisecond))
 	}
-	return added, nil
+	return added, l.dropMisplaced(ctx, st)
+}
+
+// dropMisplaced deletes the services earlier versions found at an address that
+// is inside its device (checks.InternalIPs): what answered there was the
+// machine Rackward runs on (decision 0135). It runs after every guest was
+// probed, so one that also answers on the network has its new address by then.
+// A check edited by hand stays.
+func (l *CheckLoop) dropMisplaced(ctx context.Context, st *diff.State) error {
+	inside := checks.InternalIPs(st)
+	if len(inside) == 0 {
+		return nil
+	}
+	parent := map[string]string{}
+	for i := range st.Devices {
+		if d := &st.Devices[i]; d.IsGuest() {
+			parent[d.ID] = d.ParentID
+		}
+	}
+	svcs, err := l.Store.Services(ctx)
+	if err != nil {
+		return err
+	}
+	var drop []int64
+	for _, v := range svcs {
+		if v.Source != store.ServiceScan || v.Check.Manual {
+			continue
+		}
+		ip := targetHost(v.Check.Target)
+		if inside[v.DeviceID][ip] || inside[parent[v.DeviceID]][ip] {
+			drop = append(drop, v.ID)
+		}
+	}
+	if len(drop) == 0 {
+		return nil
+	}
+	if err := l.Store.DropServices(ctx, drop); err != nil {
+		return err
+	}
+	l.Log.Info("services removed: they were checked at an address inside their machine", "services", len(drop))
+	return nil
+}
+
+// targetHost is the host of a check's target: a URL, or host:port.
+func targetHost(target string) string {
+	if u, err := url.Parse(target); err == nil && u.Host != "" {
+		return u.Hostname()
+	}
+	if h, _, err := net.SplitHostPort(target); err == nil {
+		return h
+	}
+	return target
 }
 
 // waiting are the devices with a port added by hand and no service there.

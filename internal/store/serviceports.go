@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -38,6 +39,10 @@ func (s *Store) ServicePorts(ctx context.Context) ([]ServicePort, error) {
 // AddServicePort remembers a port to look at. One that is there already
 // counts as added now, so it's looked at again.
 func (s *Store) AddServicePort(ctx context.Context, device string, port int, now time.Time) error {
+	// Asking for a port takes back having removed the service there.
+	if err := s.RestoreService(ctx, device, port); err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO service_port (device_id, port, created_at) VALUES (?, ?, ?)
 		ON CONFLICT (device_id, port) DO UPDATE SET created_at = excluded.created_at`, device, port, ts(now)); err != nil {
 		return fmt.Errorf("store: add service port: %w", err)

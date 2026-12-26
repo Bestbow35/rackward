@@ -1,6 +1,10 @@
 package updates
 
-import "strings"
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
 
 // Image is a container image reference, split up: "nginx:1.27" →
 // docker.io / library/nginx / 1.27.
@@ -72,4 +76,61 @@ func NewerTag(current string, tags []string) string {
 		}
 	}
 	return best
+}
+
+// maxFollow caps how many tags are asked for to find what "latest" is.
+const maxFollow = 12
+
+// Follow lists the tags newer than current, of its shape, in the order to look
+// for the one a moving tag (MovingTag) points at: the newest of each major
+// version, then of each minor one. An image with a long-term and a
+// short-term line keeps "latest" on one of them (decision 0135).
+func Follow(current string, tags []string) []string {
+	if !IsVersion(current) {
+		return nil
+	}
+	sh := shape(current)
+	var newer []string
+	for _, t := range tags {
+		if shape(t) == sh && Compare(t, current) > 0 && !slices.Contains(newer, t) {
+			newer = append(newer, t)
+		}
+	}
+	slices.SortFunc(newer, func(a, b string) int { return Compare(b, a) })
+	var out []string
+	for depth := 1; depth <= 2; depth++ {
+		line := map[string]bool{}
+		for _, t := range newer {
+			p := parts(t)
+			k := strings.Join(p[:min(depth, len(p))], ".")
+			if !line[k] {
+				line[k] = true
+				if !slices.Contains(out, t) {
+					out = append(out, t)
+				}
+			}
+		}
+	}
+	return out[:min(len(out), maxFollow)]
+}
+
+var reVersionTag = regexp.MustCompile(`^[vV]?\d+(?:\.\d+)*(?:-(.+))?$`)
+
+// MovingTag is the tag that follows the releases current is one of: "latest"
+// for "2.45.6", "latest-alpine" or "alpine" for "2.45.6-alpine". "" = none.
+func MovingTag(current string, tags []string) string {
+	m := reVersionTag.FindStringSubmatch(current)
+	if m == nil {
+		return ""
+	}
+	want := []string{"latest"}
+	if m[1] != "" {
+		want = []string{"latest-" + m[1], m[1]}
+	}
+	for _, t := range want {
+		if slices.Contains(tags, t) {
+			return t
+		}
+	}
+	return ""
 }

@@ -104,6 +104,9 @@ type State struct {
 	// (M18), carried per source; BackupStates each protected thing's status.
 	Backups      []model.BackupInfo
 	BackupStates []BackupState
+	// IgnoredBackups are what the user said needs no backup, by backup.Item's
+	// Key (decision 0135). Read from the store, never written by a cycle.
+	IgnoredBackups map[string]bool
 	// Storage are NAS datasets, shares and volumes with their sizes
 	// (decision 0046), carried per source like Backups.
 	Storage []model.StorageArea
