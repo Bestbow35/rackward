@@ -10,6 +10,9 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   down now: service check down; device gone / reported down / **cut off** (every link to its parent down,
   debounced or a port reported down now) / **not answering** (all its and its running guests' checks
   failing, ≥ 2 checks, a host ≥ 2 devices); link down. `Root(key)` = topmost down thing in the chain.
+- Events come from the store, not from the `Publish` call (that only wakes the loop): `Begin` sets the cursor (setting
+  `alerts.last_event`) before discovery starts, `AddAlertsThrough` saves the alerts and the cursor in one transaction. An
+  event survives a failed write or a restart; events older than a day are skipped (decision 0131).
 - `Loop` (`engine.go`), one `Step` per event/cycle/check round and every 5 s:
   1. match → pending `alert` rows; ask for a cycle (`Trigger`) and re-run the host's checks (`Recheck`);
   2. assign (after the fresh cycle + 15 s, at most `CycleWait`): root cause → join an incident that covers
@@ -19,7 +22,8 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   3. track: roots up → `recovering`; everything back (or `RecoveryWait`) → `resolved` + one recovery
      message per target that got the problem message; what's still down is re-alerted on its own;
   4. deliver: problem messages `GroupWait` after the incident opened, once per target; a rule's cooldown
-     postpones (never drops) a repeat; 3 attempts, 15 s each. Notices are dropped during a cooldown.
+     postpones (never drops) a repeat; 15 s per attempt, tried again after 1, 1, 2, 4 … 30 min (`retryIn`) while the incident is
+     open, recoveries and notices for 24 h (`giveUpAfter`). Notices are dropped during a cooldown.
   `Rule.Immediate` (critical services) skips the wait in 2 and the group wait in 4.
 - Media (M6b): `app:<name>` and `request:<seerr>/<id>` are graph nodes too: request → the app at its stage
   (or blocking it) → that app's checked service → its guest → …; requests stuck at one stage group under it.

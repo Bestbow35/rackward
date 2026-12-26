@@ -48,7 +48,8 @@ Usage: install.sh [options]
   --env FILE        add these RACKWARD_* secrets to /etc/rackward/rackward.env
   --listen ADDR     listen address for a new config (default :8080)
   --password PW     preset the admin password (user "admin"); default: none, and the first
-                    visit to the web page creates the admin account
+                    visit to the web page creates the admin account. Other users of this
+                    host can see it while this runs: RACKWARD_PASSWORD they can't
   --no-start        install, but don't start the service
   --allow-upgrades  let the app upgrade Rackward when someone asks for it there (also needs
                     actions.upgrade in config.yaml): a root helper that installs newer

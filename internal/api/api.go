@@ -29,7 +29,7 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// BuildInfo is reported by /healthz.
+// BuildInfo is what the About page shows.
 type BuildInfo struct {
 	Version string `json:"version"`
 	Commit  string `json:"commit"`
@@ -447,7 +447,7 @@ func build(d Deps) (http.Handler, []string) {
 	if s.widgets.Manager != nil {
 		frames = s.widgets.Manager.FrameOrigins
 	}
-	return withLogging(d.Log, withSecurityHeaders(frames, csrf.Handler(s.auth.middleware(s.auth.auditWrites(mux))))), patterns
+	return withLogging(d.Log, withSecurityHeaders(frames, s.auth.hostGuard(csrf.Handler(s.auth.middleware(s.auth.auditWrites(mux)))))), patterns
 }
 
 func (d Deps) healthz(w http.ResponseWriter, r *http.Request) {
@@ -459,11 +459,8 @@ func (d Deps) healthz(w http.ResponseWriter, r *http.Request) {
 		d.Log.Warn("healthz: database ping failed", "err", err)
 		status, code, dbState = "degraded", http.StatusServiceUnavailable, "error"
 	}
-	writeJSON(w, code, map[string]any{
-		"status":   status,
-		"database": dbState,
-		"build":    d.Build,
-	})
+	// No version here: anyone can ask, and the About page has it (decision 0131).
+	writeJSON(w, code, map[string]any{"status": status, "database": dbState})
 }
 
 // uiBuildMeta names the <meta> that carries the page's build ID.

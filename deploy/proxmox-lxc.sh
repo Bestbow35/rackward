@@ -119,6 +119,9 @@ else
 	say "Downloading install.sh ($VERSION)"
 	curl -fsSL --retry 3 --connect-timeout 10 --max-time 60 -o "$WORK/install.sh" "$URL" ||
 		die "download failed: $URL (is the repo public? otherwise run this script from a checkout's deploy/ directory)"
+	curl -fsSL --retry 3 --connect-timeout 10 --max-time 60 -o "$WORK/SHA256SUMS" "${URL%/*}/SHA256SUMS" ||
+		die "download failed: ${URL%/*}/SHA256SUMS"
+	(cd "$WORK" && grep ' install.sh$' SHA256SUMS | sha256sum -c --quiet -) || die "checksum mismatch for install.sh"
 fi
 
 # --- 2. storages and template ---------------------------------------------------------

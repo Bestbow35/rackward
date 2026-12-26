@@ -6,6 +6,25 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+A release about safety and reliability, after a full check of the code.
+
+- **Alerts get through.** A message that can't be delivered is tried again for as long as the problem lasts, also after a restart. Before,
+  Rackward gave up after three tries, and an outage of your internet could swallow the alert about it. The Alerts page shows what isn't
+  delivered yet and why.
+- **One bad answer no longer stops everything.** If a device or an app sends something Rackward can't read, only that source or widget shows an error.
+- **Rolling back keeps your data.** `rackward rollback` only puts the old database back when the older version really needs it, and keeps the current one next to it.
+- **Pages come back by themselves** after an update, a reverse proxy error or a long sleep, with fresh data. If you were signed out, you see the sign-in.
+- **Your passwords and keys stay with their server.** When you change a source's, app's or widget's address to another server, enter its password or key
+  again. An address with a username and password inside is refused.
+- **Without a login (`auth: none`)** Rackward answers only to IP addresses, local names and the name in `base_url`, so a website can't read your network through your
+  browser. Do you open it under another name? Add it to `server.allowed_hosts`.
+- **Signing in is harder to guess**, also behind a reverse proxy, where each person now has their own limit. The admin account can only be created from your own network.
+- **A flood of syslog messages** can't push out the record of sign-ins and changes, and one sender can't take all connections.
+- If the port is taken, Rackward says so and stops at once, before it touches the database.
+- Releases are signed: `gh attestation verify` shows that GitHub built them from this code.
+
 ## v1.18.0 — 2026-12-25
 
 - **Cards on the map, the way you want them.** *Show all* lists everything that runs on a server. Fold any list away, hide a NAS's drives, or drag a

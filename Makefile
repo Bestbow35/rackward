@@ -12,7 +12,7 @@ DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
 
 .DEFAULT_GOAL := build
-.PHONY: build web web-dev test test-race lint vet fmt dev demo dist clean help gate gate-snmp map-check ports-check fixtures check-fixtures catalog icons widgets-doc \
+.PHONY: build web web-dev test test-race test-race-api test-race-store test-race-rest lint vet fmt dev demo dist clean help gate gate-snmp map-check ports-check fixtures check-fixtures catalog icons widgets-doc \
 	notices check-notices vuln vuln-go vuln-web upgrade-fixture
 
 # NetBox devicetype-library commit the embedded port catalog is built from (decision 0003).
@@ -85,8 +85,13 @@ web-test:
 
 ## test-race: run tests with the race detector (needs a C compiler); Go's 10-minute limit
 ##            per package is too short for internal/api on the CI runner
-test-race:
-	CGO_ENABLED=1 $(GO) test -race -timeout 30m ./...
+test-race: test-race-api test-race-store test-race-rest
+
+## test-race-api, -store, -rest: the same in three parts, for CI to run side by side
+test-race-api test-race-store:
+	CGO_ENABLED=1 $(GO) test -race -timeout 30m ./internal/$(@:test-race-%=%)
+test-race-rest:
+	CGO_ENABLED=1 $(GO) test -race -timeout 30m $$($(GO) list ./... | grep -vE '/internal/(api|store)$$')
 
 ## lint: golangci-lint (see .golangci.yml)
 lint:

@@ -35,6 +35,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/secret"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -44,6 +45,10 @@ type Store interface {
 	LoadState(ctx context.Context) (*diff.State, error)
 	Services(ctx context.Context) ([]store.Service, error)
 	LoadMedia(ctx context.Context) (*store.MediaState, error)
+	EventsAfter(ctx context.Context, id int64, limit int) ([]model.Event, error)
+	LastEvent(ctx context.Context) (int64, error)
+	AlertCursor(ctx context.Context) (id int64, ok bool, err error)
+	AddAlertsThrough(ctx context.Context, as []store.Alert, through int64) error
 	AddAlerts(ctx context.Context, as []store.Alert) ([]store.Alert, error)
 	UpdateAlert(ctx context.Context, a store.Alert) error
 	CreateIncident(ctx context.Context, in store.Incident) (int64, error)
@@ -63,13 +68,24 @@ const (
 	// device for this long after it opened (one message for a host shutting
 	// down guest by guest).
 	groupWindow = 5 * time.Minute
-	maxAttempts = 3
-	retryAfter  = time.Minute
 	recheckGap  = 30 * time.Second
+	// A message that couldn't be sent is tried again as long as its incident is
+	// open; a recovery or a notice for giveUpAfter (decision 0131).
+	giveUpAfter = 24 * time.Hour
+	// catchUp: events missed while Rackward was off alert only this long after
+	// they happened.
+	catchUp    = 24 * time.Hour
+	eventBatch = 500
 	// unlistedWait: the longest a problem waits to learn whether its guest or
 	// app was deleted (decision 0124); after it, it is told like any other.
 	unlistedWait = 5 * time.Minute
 )
+
+// retryIn is the pause after a message's nth failed attempt: a minute twice,
+// then twice as long each time, up to half an hour.
+func retryIn(attempts int) time.Duration {
+	return min(time.Minute<<min(max(attempts-2, 0), 5), 30*time.Minute)
+}
 
 // Loop runs the alert engine.
 type Loop struct {
@@ -102,8 +118,10 @@ type Loop struct {
 	Now     func() time.Time
 
 	once      sync.Once
-	mu        sync.Mutex // guards queue, lastCycle, rechecked
-	queue     []model.Event
+	mu        sync.Mutex // guards oldest, lastCycle, rechecked
+	oldest    int64      // the first event published before the cursor was known
+	cursor    int64      // the last event matched against the rules (guarded by step)
+	begun     bool       // cursor is known (guarded by step)
 	lastCycle time.Time
 	rechecked map[string]time.Time
 	confirmed time.Time // when confirmDeleted last asked for a cycle (guarded by step)
@@ -148,16 +166,59 @@ func (l *Loop) poke() {
 	}
 }
 
-// Events queues saved events (the scheduler's and check loop's Publish).
+// Events says that events were saved (the scheduler's and check loop's
+// Publish). They are read from the store, so none is lost to an error or a
+// restart (decision 0131).
 func (l *Loop) Events(evs []model.Event) {
 	l.init()
 	if len(evs) == 0 {
 		return
 	}
 	l.mu.Lock()
-	l.queue = append(l.queue, evs...)
+	for _, e := range evs {
+		if e.ID > 0 && (l.oldest == 0 || e.ID < l.oldest) {
+			l.oldest = e.ID
+		}
+	}
 	l.mu.Unlock()
 	l.poke()
+}
+
+// Begin reads how far the events were matched before the last stop. The first
+// time ever, it starts with the events from now on. main calls it before
+// anything saves an event; a Step does it too.
+func (l *Loop) Begin(ctx context.Context) error {
+	l.init()
+	l.step.Lock()
+	defer l.step.Unlock()
+	return l.begin(ctx)
+}
+
+func (l *Loop) begin(ctx context.Context) error {
+	if l.begun {
+		return nil
+	}
+	last, err := l.Store.LastEvent(ctx)
+	if err != nil {
+		return err
+	}
+	at, ok, err := l.Store.AlertCursor(ctx)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		at = last
+		l.mu.Lock()
+		if l.oldest > 0 {
+			at = min(at, l.oldest-1)
+		}
+		l.mu.Unlock()
+		if err := l.Store.AddAlertsThrough(ctx, nil, at); err != nil {
+			return err
+		}
+	}
+	l.cursor, l.begun = min(at, last), true
+	return nil
 }
 
 // CycleDone records a finished collection cycle that started at started.
@@ -236,8 +297,7 @@ func (l *Loop) Step(ctx context.Context) error {
 	defer l.step.Unlock()
 	w := &working{l: l, ctx: ctx, now: l.Now().UTC()}
 	l.mu.Lock()
-	evs, lastCycle := l.queue, l.lastCycle
-	l.queue = nil
+	lastCycle := l.lastCycle
 	l.mu.Unlock()
 	defer func() {
 		if w.changed && l.Changed != nil {
@@ -245,11 +305,49 @@ func (l *Loop) Step(ctx context.Context) error {
 		}
 	}()
 
-	if len(evs) > 0 && len(l.loadRules(ctx)) > 0 {
-		if err := l.match(w, evs); err != nil {
+	// An error here doesn't hold back what is known already: the events stay
+	// unread and the next step takes them.
+	matchErr := l.matchNew(w)
+	return errors.Join(matchErr, l.follow(w, lastCycle))
+}
+
+// matchNew matches the events saved since the last one matched.
+func (l *Loop) matchNew(w *working) error {
+	if err := l.begin(w.ctx); err != nil {
+		return err
+	}
+	for {
+		evs, err := l.Store.EventsAfter(w.ctx, l.cursor, eventBatch)
+		if err != nil {
 			return err
 		}
+		if len(evs) == 0 {
+			return nil
+		}
+		through := evs[len(evs)-1].ID
+		var add []store.Alert
+		if len(l.loadRules(w.ctx)) > 0 {
+			if add, err = l.match(w, evs); err != nil {
+				return err
+			}
+		}
+		if err := l.Store.AddAlertsThrough(w.ctx, add, through); err != nil {
+			return err
+		}
+		l.cursor = through
+		if len(add) > 0 {
+			w.changed = true
+			l.freshLook(w.g, add, w.now)
+		}
+		if len(evs) < eventBatch {
+			return nil
+		}
 	}
+}
+
+// follow takes the open alerts, incidents and messages one step on.
+func (l *Loop) follow(w *working, lastCycle time.Time) error {
+	ctx := w.ctx
 	live, err := l.Store.LiveAlerts(ctx)
 	if err != nil {
 		return err
@@ -276,16 +374,16 @@ func (l *Loop) Step(ctx context.Context) error {
 	return l.deliver(w, g)
 }
 
-// match records a pending alert for every rule that matches an event.
-func (l *Loop) match(w *working, evs []model.Event) error {
+// match makes a pending alert for every rule that matches an event.
+func (l *Loop) match(w *working, evs []model.Event) ([]store.Alert, error) {
 	g, err := w.graph()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var add []store.Alert
 	for _, e := range evs {
 		subj := SubjectOf(e)
-		if e.ID == 0 || subj == "" {
+		if subj == "" || w.now.Sub(e.TS) > catchUp {
 			continue
 		}
 		for _, r := range l.activeRules() {
@@ -295,15 +393,7 @@ func (l *Loop) match(w *working, evs []model.Event) error {
 			}
 		}
 	}
-	if len(add) == 0 {
-		return nil
-	}
-	if _, err := l.Store.AddAlerts(w.ctx, add); err != nil {
-		return err
-	}
-	w.changed = true
-	l.freshLook(g, add, w.now)
-	return nil
+	return add, nil
 }
 
 // freshLook asks for a collection cycle and re-runs the checks on the hosts
@@ -748,7 +838,7 @@ func (l *Loop) deliver(w *working, g *Graph) error {
 			if wait, err := l.cooldown(w, n); err != nil {
 				return err
 			} else if !wait.IsZero() {
-				if n.Title != "" { // a notice: late is pointless, drop it
+				if in == nil || in.Notice { // a notice: late is pointless, drop it
 					n.State, n.Error = store.NotifyCancelled, "cooldown"
 				} else {
 					n.Due = wait
@@ -759,7 +849,7 @@ func (l *Loop) deliver(w *working, g *Graph) error {
 				w.changed = true
 				continue
 			}
-			if n.Title == "" {
+			if n.Title == "" || (in != nil && !in.Notice) { // tried again: say what is known now
 				n.Title, n.Body = problemMessage(in, g, l.BaseURL)
 			}
 		}
@@ -769,13 +859,16 @@ func (l *Loop) deliver(w *working, g *Graph) error {
 		return nil
 	}
 	targets := l.allTargets(w.ctx)
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for _, j := range jobs {
 		wg.Go(func() {
-			j.err = sendTo(w.ctx, l.Sender, targets, j.n.Target, j.n.Title, j.n.Body)
+			j.err = safe.Do(l.Log, "sending to "+j.n.Target, func() error {
+				return sendTo(w.ctx, l.Sender, targets, j.n.Target, j.n.Title, j.n.Body)
+			})
 		})
 	}
 	wg.Wait()
+	var failed error // every result is saved, whatever happens to another one
 	for _, j := range jobs {
 		n := j.n
 		n.Attempts++
@@ -784,15 +877,17 @@ func (l *Loop) deliver(w *working, g *Graph) error {
 			l.Log.Info("notification sent", "target", n.Target, "kind", n.Kind, "title", n.Title)
 		} else {
 			n.Error = j.err.Error()
-			if n.Attempts >= maxAttempts {
+			in := byID[n.IncidentID]
+			open := n.Kind == store.NotifyProblem && in != nil && !in.Notice && in.State != store.IncidentResolved
+			if !open && w.now.Sub(n.CreatedAt) >= giveUpAfter {
 				n.State = store.NotifyFailed
 			} else {
-				n.Due = w.now.Add(retryAfter)
+				n.Due = w.now.Add(retryIn(n.Attempts))
 			}
 			l.Log.Warn("notification failed", "target", n.Target, "kind", n.Kind, "attempt", n.Attempts, "err", n.Error)
 		}
 		if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
-			return err
+			failed = errors.Join(failed, err)
 		}
 		if in := byID[n.IncidentID]; in != nil {
 			for i := range in.Notifications {
@@ -803,7 +898,7 @@ func (l *Loop) deliver(w *working, g *Graph) error {
 		}
 	}
 	w.changed = true
-	return nil
+	return failed
 }
 
 // cooldown returns when a problem message may go out, or zero for now.

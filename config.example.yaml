@@ -20,7 +20,10 @@ server:
   admin_password_hash: ${RACKWARD_ADMIN_PASSWORD_HASH}
   session_ttl: 168h        # a login lasts this long, across restarts and updates
   # proxy_header: Remote-User            # auth: proxy only
-  # trusted_proxies: ["127.0.0.1", "::1"] # IPs/CIDRs the header is accepted from
+  # trusted_proxies: ["127.0.0.1", "::1"] # your reverse proxy (IPs/CIDRs): proxy_header and the client's address
+  #                                        # (X-Forwarded-For, for the log and the sign-in limit) count only from it
+  # allowed_hosts: [rackward.example.com]  # more names Rackward is opened under. Only needed with auth: none, or to create
+  #                                        # the account under such a name; IPs, local names and base_url's always work
 
 storage:
   path: "./data/rackward.db"
@@ -61,7 +64,7 @@ logs:
   interval: 1m               # between source log reads
   backfill: 24h              # how far back a source's first read goes
   retention: 2160h           # 90 days
-  max_entries: 500000        # the oldest go first; 0 = no cap
+  max_entries: 500000        # the oldest go first; 0 = no cap. Rackward's own records and received ones count apart
   keep_debug: false          # keep cron / PAM session chatter
 
 # --- Sources. Every one is optional and read-only. ----------------------------

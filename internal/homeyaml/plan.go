@@ -680,6 +680,17 @@ func sameWidget(a, b widgets.Config) bool {
 		bor(a.Borrow) == bor(b.Borrow)
 }
 
+// secretsStay refuses a new address without its keys: a stored one isn't sent
+// to another server (decision 0131).
+func (pl *planner) secretsStay(w *Widget, card string, cur, next widgets.Config) bool {
+	_, again := widgets.SecretsAgain(cur, next)
+	if len(again) > 0 {
+		pl.bad(w.line, "%s: the %s widget has a new address: add its %s again under keys (a stored one isn't sent to another address)",
+			card, w.Kind, strings.Join(again, " and "))
+	}
+	return len(again) == 0
+}
+
 // widgets plans a card's widgets: changed, added, removed and their order.
 func (pl *planner) widgets(doc []Widget, card string, key func() string, have []widgets.Config) {
 	byID := map[int64]widgets.Config{}
@@ -717,6 +728,9 @@ func (pl *planner) widgets(doc []Widget, card string, key func() string, have []
 			id := w.ID
 			ids = append(ids, func() int64 { return id })
 			c.Tile = cur.Tile
+			if !pl.secretsStay(w, card, cur, c) {
+				continue
+			}
 			if !sameWidget(cur, c) {
 				pl.do(card+": the "+w.Kind+" widget", func(ctx context.Context, t Target) error { return t.UpdateWidget(ctx, id, c) })
 			}
@@ -933,6 +947,9 @@ func (pl *planner) info(doc []Info) {
 				}
 				wid := cur.WidgetID
 				wc.Tile = store.InfoWidgetTile
+				if !pl.secretsStay(it.Widget, "the info strip", w, wc) {
+					continue
+				}
 				if !sameWidget(w, wc) {
 					pl.do("Info strip: the "+wc.Slug+" widget", func(ctx context.Context, t Target) error { return t.UpdateWidget(ctx, wid, wc) })
 				}

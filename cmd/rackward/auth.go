@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
@@ -26,8 +27,10 @@ func apiAuth(s config.Server) (api.AuthConfig, error) {
 	if s.AdminPasswordHash != "" {
 		a.PasswordHash = []byte(s.AdminPasswordHash)
 	}
-	if u, err := url.Parse(s.BaseURL); err == nil && u.Scheme == "https" {
-		a.SecureCookie = true
+	a.Hosts = slices.Clone(s.AllowedHosts)
+	if u, err := url.Parse(s.BaseURL); err == nil && u.Host != "" {
+		a.SecureCookie = u.Scheme == "https"
+		a.Hosts = append(a.Hosts, u.Hostname())
 	}
 	for _, p := range s.TrustedProxies {
 		pfx, err := config.ParsePrefix(p)

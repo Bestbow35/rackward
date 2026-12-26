@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -459,19 +460,141 @@ func TestEachTargetOnce(t *testing.T) {
 	l.wantSent(2)
 }
 
-// Failed sends are retried, then given up on.
-func TestSendRetries(t *testing.T) {
+// A message that can't be sent is tried again for as long as the problem lasts
+// (decision 0131), not only a few times.
+func TestSendRetriesWhileTheProblemLasts(t *testing.T) {
 	l := newLab(t)
 	l.sent.fail = true
 	l.down("app/SSH")
-	l.wait(5 * time.Minute)
+	l.wait(20 * time.Minute)
 	ns, err := l.st.Notifications(l.ctx, 10)
 	if err != nil || len(ns) != 1 {
 		t.Fatalf("notifications %d (%v)", len(ns), err)
 	}
-	if ns[0].State != store.NotifyFailed || ns[0].Attempts != maxAttempts {
-		t.Errorf("notification = %s after %d attempts, want failed after %d", ns[0].State, ns[0].Attempts, maxAttempts)
+	if n := ns[0]; n.State != store.NotifyQueued || n.Attempts < 4 || n.Attempts > 8 || n.Error == "" {
+		t.Errorf("notification = %s after %d attempts (%q), want still queued after 4–8", n.State, n.Attempts, n.Error)
 	}
+	l.sent.fail = false
+	l.wait(20 * time.Minute)
+	l.wantSent(1, "DOWN: app · SSH down")
+}
+
+// A recovery message isn't tried forever.
+func TestRecoveryGivesUpAfterADay(t *testing.T) {
+	l := newLab(t)
+	l.down("app/SSH")
+	l.wait(2 * time.Minute)
+	l.wantSent(1)
+	l.sent.fail = true
+	l.check(true, "app/SSH")
+	l.wait(time.Minute)
+	last := func() store.Notification {
+		ns, err := l.st.Notifications(l.ctx, 10)
+		if err != nil || len(ns) != 2 {
+			t.Fatalf("notifications %d (%v)", len(ns), err)
+		}
+		return ns[0]
+	}
+	if n := last(); n.Kind != store.NotifyRecovery || n.State != store.NotifyQueued {
+		t.Fatalf("after a minute: %s %s", n.Kind, n.State)
+	}
+	for range 50 {
+		l.now = l.now.Add(31 * time.Minute)
+		if err := l.loop.Step(l.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := last(); n.State != store.NotifyFailed {
+		t.Errorf("after a day: %s, %d attempts", n.State, n.Attempts)
+	}
+}
+
+func TestRetryIn(t *testing.T) {
+	var got []int
+	for n := 1; n <= 9; n++ {
+		got = append(got, int(retryIn(n).Minutes()))
+	}
+	if want := []int{1, 1, 2, 4, 8, 16, 30, 30, 30}; !slices.Equal(got, want) {
+		t.Errorf("pauses = %v, want %v", got, want)
+	}
+}
+
+// failingStore fails its next reads of the inventory.
+type failingStore struct {
+	Store
+	fails int
+}
+
+func (s *failingStore) LoadState(ctx context.Context) (*diff.State, error) {
+	if s.fails > 0 {
+		s.fails--
+		return nil, errors.New("disk I/O error")
+	}
+	return s.Store.LoadState(ctx)
+}
+
+// An error while matching keeps the event for the next step (decision 0131).
+func TestEventSurvivesAnError(t *testing.T) {
+	l := newLab(t)
+	if err := l.loop.Step(l.ctx); err != nil {
+		t.Fatal(err)
+	}
+	l.loop.Store = &failingStore{Store: l.st, fails: 1}
+	l.check(false, "app/SSH")
+	l.check(false, "app/SSH")
+	l.check(false, "app/SSH") // service_down
+	if err := l.loop.Step(l.ctx); err == nil {
+		t.Fatal("the failing read wasn't met")
+	}
+	l.wait(2 * time.Minute)
+	l.wantSent(1, "DOWN: app · SSH down")
+}
+
+// An event saved just before a restart still alerts, once; one from long ago
+// doesn't, and neither does history on the first start with this cursor.
+func TestEventSurvivesARestart(t *testing.T) {
+	l := newLab(t)
+	if err := l.loop.Begin(l.ctx); err != nil {
+		t.Fatal(err)
+	}
+	restart := func() {
+		old := l.loop
+		l.loop = &Loop{Store: l.st, Rules: old.Rules, Targets: old.Targets, Sender: l.sent, GroupWait: old.GroupWait,
+			RecoveryWait: old.RecoveryWait, Log: old.Log, Now: old.Now, Trigger: l.cycle}
+		if err := l.loop.Begin(l.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.check(false, "app/SSH")
+	l.check(false, "app/SSH")
+	l.check(false, "app/SSH") // service_down saved, and no step before the stop
+	restart()
+	l.wait(2 * time.Minute)
+	l.wantSent(1, "DOWN: app · SSH down")
+	restart()
+	l.wait(2 * time.Minute)
+	l.wantSent(1)
+
+	l.check(false, "media/SSH")
+	l.check(false, "media/SSH")
+	l.check(false, "media/SSH")
+	l.now = l.now.Add(48 * time.Hour)
+	restart()
+	l.wait(2 * time.Minute)
+	l.wantSent(1)
+}
+
+func TestFirstStartIgnoresHistory(t *testing.T) {
+	l := newLab(t)
+	l.check(false, "app/SSH")
+	l.check(false, "app/SSH")
+	l.check(false, "app/SSH")
+	l.loop.oldest = 0 // published to nobody: it happened before this version ran
+	if err := l.loop.Begin(l.ctx); err != nil {
+		t.Fatal(err)
+	}
+	l.wait(2 * time.Minute)
+	l.wantSent(0)
 }
 
 func TestNoticeOncePerEvent(t *testing.T) {

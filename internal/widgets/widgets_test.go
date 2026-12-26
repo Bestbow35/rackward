@@ -145,10 +145,25 @@ func (rw rewrite) RoundTrip(r *http.Request) (*http.Response, error) {
 // readFixture reads every field of a Def against its recording.
 func readFixture(t *testing.T, d *Def) ([]Value, *recorder) {
 	t.Helper()
-	f := loadFixture(t, d.Slug)
+	vals, rec, err := readAnswers(t, d, loadFixture(t, d.Slug))
+	if err != nil {
+		t.Fatalf("%s: read: %v", d.Slug, err)
+	}
+	return vals, rec
+}
+
+// readAnswers reads a widget from a server that gives these answers.
+func readAnswers(t *testing.T, d *Def, f fixture) ([]Value, *recorder, error) {
+	t.Helper()
+	var undo []func()
+	defer func() {
+		for _, u := range undo {
+			u()
+		}
+	}()
 	rec := &recorder{f: f}
 	srv := httptest.NewServer(rec)
-	t.Cleanup(srv.Close)
+	undo = append(undo, srv.Close)
 	to, _ := url.Parse(srv.URL)
 	conf := &Conf{URL: srv.URL + "/", Inputs: map[string]string{}, Custom: f.Conf.Custom}
 	if f.Conf.URL != "" {
@@ -190,7 +205,7 @@ func readFixture(t *testing.T, d *Def) ([]Value, *recorder) {
 		}
 		return out, nil
 	}
-	t.Cleanup(func() { truenasRPC = old })
+	undo = append(undo, func() { truenasRPC = old })
 	oldAPC := apcStatus
 	apcStatus = func(_ context.Context, addr string) (map[string]any, error) {
 		rec.mu.Lock()
@@ -202,7 +217,7 @@ func readFixture(t *testing.T, d *Def) ([]Value, *recorder) {
 		}
 		return m, nil
 	}
-	t.Cleanup(func() { apcStatus = oldAPC })
+	undo = append(undo, func() { apcStatus = oldAPC })
 	oldGame := gameQuery
 	gameQuery = func(_ context.Context, proto, addr string) (map[string]any, error) {
 		rec.mu.Lock()
@@ -214,7 +229,7 @@ func readFixture(t *testing.T, d *Def) ([]Value, *recorder) {
 		}
 		return m, nil
 	}
-	t.Cleanup(func() { gameQuery = oldGame })
+	undo = append(undo, func() { gameQuery = oldGame })
 	oldSys := sysStats
 	sysStats = func(_ context.Context, disks []string, iface string) (map[string]any, error) {
 		var m map[string]any
@@ -223,19 +238,18 @@ func readFixture(t *testing.T, d *Def) ([]Value, *recorder) {
 		}
 		return m, nil // this host is read without a request
 	}
-	t.Cleanup(func() { sysStats = oldSys })
+	undo = append(undo, func() { sysStats = oldSys })
 	oldNow := nowFunc
 	nowFunc = func() time.Time { return fixedNow }
-	t.Cleanup(func() { nowFunc = oldNow })
+	undo = append(undo, func() { nowFunc = oldNow })
 	c, err := NewClient(d, conf, nil, tr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	vals, err := c.Read(context.Background(), nil, f.Conf.Custom)
-	if err != nil {
-		t.Fatalf("%s: read: %v", d.Slug, err)
-	}
-	return vals, rec
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	vals, err := c.Read(ctx, nil, f.Conf.Custom)
+	return vals, rec, err
 }
 
 // TestWidgetFields reads every widget against its synthetic recording: each

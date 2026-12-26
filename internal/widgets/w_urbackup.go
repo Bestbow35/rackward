@@ -18,6 +18,9 @@ import (
 	"time"
 )
 
+// maxUrBackupRounds: UrBackup itself uses 10,000.
+const maxUrBackupRounds = 1_000_000
+
 // urbackupHash is UrBackup's web login answer: md5(rnd + pbkdf2?(md5(salt + password))).
 func urbackupHash(salt, rnd, password string, rounds int) (string, error) {
 	sum := md5.Sum([]byte(salt + password)) //nolint:gosec // see above
@@ -75,6 +78,9 @@ func init() {
 				return errorText("UrBackup doesn't know that user")
 			}
 			rounds, _ := num(s["pbkdf2_rounds"])
+			if rounds > maxUrBackupRounds { // it is the server's number, and it's our CPU (decision 0131)
+				return errorText("UrBackup asked for an impossible login calculation: is that address really UrBackup?")
+			}
 			h, err := urbackupHash(toString(s["salt"]), toString(s["rnd"]), conf.In("password"), int(rounds))
 			if err != nil {
 				return err

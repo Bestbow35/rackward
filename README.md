@@ -134,7 +134,8 @@ bash -c "$(curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/down
 ```
 
 Releases come with static binaries for linux/amd64 and linux/arm64 and a `SHA256SUMS` file, which
-the installer checks, plus the license files.
+the installer checks, plus the license files. From v1.19.0 GitHub also signs who built them:
+`gh attestation verify rackward-linux-amd64 --repo Bestbow35/rackward`.
 
 The installer puts in `/usr/local/bin/rackward`, a `rackward` system user, `/etc/rackward/config.yaml`
 (sources and settings), `/etc/rackward/rackward.env` (secrets) and the

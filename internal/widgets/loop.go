@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -178,19 +179,22 @@ func (l *Loop) Round(ctx context.Context) {
 	var changed []Rendered
 	for _, w := range todo {
 		sem <- struct{}{}
-		wg.Add(1)
-		go func(w store.HomeWidget) {
-			defer func() { <-sem; wg.Done() }()
+		wg.Go(func() {
+			defer func() { <-sem }()
 			rctx, cancel := context.WithTimeout(ctx, ReadTimeout)
-			vals, err := l.Reader.Read(rctx, w)
-			cancel()
+			defer cancel()
+			var vals []Value
+			err := safe.Do(l.Log, "reading the widget "+w.Slug, func() (err error) {
+				vals, err = l.Reader.Read(rctx, w)
+				return err
+			})
 			r, ok := l.record(w, vals, err)
 			if ok {
 				mu.Lock()
 				changed = append(changed, r)
 				mu.Unlock()
 			}
-		}(w)
+		})
 	}
 	wg.Wait()
 	if len(changed) > 0 && l.Publish != nil {

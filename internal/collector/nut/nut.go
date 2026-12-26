@@ -260,7 +260,9 @@ func parseList(b []byte, what string) [][]string {
 		if !strings.HasPrefix(line, what+" ") {
 			continue
 		}
-		out = append(out, words(strings.TrimPrefix(line, what+" ")))
+		if w := words(strings.TrimPrefix(line, what+" ")); len(w) > 0 { // a line without a name is no entry
+			out = append(out, w)
+		}
 	}
 	return out
 }

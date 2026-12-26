@@ -107,7 +107,8 @@ type Logs struct {
 	Backfill time.Duration `yaml:"backfill"`
 	// Retention: entries older than this are removed (default 2160h = 90 days).
 	Retention time.Duration `yaml:"retention"`
-	// MaxEntries caps the catalog; the oldest go first (default 500000, 0 = no cap).
+	// MaxEntries caps what is kept from syslog and sources, and apart from that
+	// Rackward's own records; the oldest go first (default 500000, 0 = no cap).
 	MaxEntries *int `yaml:"max_entries"`
 	// KeepDebug keeps chatty lines (cron runs, PAM sessions) that are dropped by default.
 	KeepDebug bool `yaml:"keep_debug"`
@@ -137,7 +138,14 @@ type Server struct {
 	AdminPasswordHash string        `yaml:"admin_password_hash"` // bcrypt; `rackward hash-password`
 	SessionTTL        time.Duration `yaml:"session_ttl"`
 	ProxyHeader       string        `yaml:"proxy_header"`
-	TrustedProxies    []string      `yaml:"trusted_proxies"` // IPs or CIDRs
+	// TrustedProxies are the reverse proxies whose word is taken for who a
+	// request is from: ProxyHeader (proxy) and X-Forwarded-For (every mode).
+	// IPs or CIDRs; default: this host.
+	TrustedProxies []string `yaml:"trusted_proxies"`
+	// AllowedHosts are more names Rackward is opened under, besides IP
+	// addresses, local names and base_url's. Needed only without a login, or
+	// for the first visit (decision 0131).
+	AllowedHosts []string `yaml:"allowed_hosts"`
 }
 
 // Auth modes.
@@ -571,13 +579,11 @@ type AlertMatch struct {
 // applyLateDefaults runs after the env overlay: defaults that depend on a
 // value the environment may set (server.auth).
 func (c *Config) applyLateDefaults() {
-	if c.Server.Auth == AuthProxy {
-		if c.Server.ProxyHeader == "" {
-			c.Server.ProxyHeader = "Remote-User"
-		}
-		if len(c.Server.TrustedProxies) == 0 {
-			c.Server.TrustedProxies = []string{"127.0.0.1", "::1"}
-		}
+	if c.Server.Auth == AuthProxy && c.Server.ProxyHeader == "" {
+		c.Server.ProxyHeader = "Remote-User"
+	}
+	if len(c.Server.TrustedProxies) == 0 {
+		c.Server.TrustedProxies = []string{"127.0.0.1", "::1"}
 	}
 }
 

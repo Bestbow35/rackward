@@ -29,6 +29,7 @@ import { HomePage } from "./HomePage";
 import { DomainsPage } from "./DomainsPage";
 import { Shell } from "./Shell";
 import { GettingStarted } from "./GettingStarted";
+import { onSignedOut } from "./live";
 import { AccountPage } from "./AccountPage";
 import { Logo } from "./Icons";
 import { navigate, useRoute, type Route } from "./route";
@@ -267,6 +268,7 @@ export function App() {
       .catch(() => setErr("Could not reach the Rackward server."));
   }, [setSession]);
   useEffect(check, [check]);
+  useEffect(() => onSignedOut(check), [check]);
   const authed = !!session?.authenticated;
   const demo = !!session?.demo;
   useEffect(() => {

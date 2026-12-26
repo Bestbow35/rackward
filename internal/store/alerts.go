@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -111,13 +112,53 @@ func nullStr(s string) any {
 	return s
 }
 
-// AddAlerts records newly matched events as pending alerts and returns them with IDs.
+// alertCursor is the setting that holds the last event the alert rules saw.
+const alertCursor = "alerts.last_event"
+
+// AlertCursor is the last event the alert rules saw; ok is false before the first one.
+func (s *Store) AlertCursor(ctx context.Context) (id int64, ok bool, err error) {
+	v, ok, err := s.Setting(ctx, alertCursor)
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	id, err = strconv.ParseInt(v, 10, 64)
+	return id, err == nil, nil
+}
+
+// AddAlertsThrough records the alerts for the events up to through, and that
+// those events are done, in one step: after a crash or an error none of them
+// is lost or alerted twice (decision 0131).
+func (s *Store) AddAlertsThrough(ctx context.Context, as []Alert, through int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := addAlerts(ctx, tx, as); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, alertCursor, strconv.FormatInt(through, 10)); err != nil {
+		return fmt.Errorf("store: alert cursor: %w", err)
+	}
+	return tx.Commit()
+}
+
+// AddAlerts records alerts as pending and returns them with IDs.
 func (s *Store) AddAlerts(ctx context.Context, as []Alert) ([]Alert, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("store: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	out, err := addAlerts(ctx, tx, as)
+	if err != nil {
+		return nil, err
+	}
+	return out, tx.Commit()
+}
+
+func addAlerts(ctx context.Context, tx *sql.Tx, as []Alert) ([]Alert, error) {
 	out := make([]Alert, 0, len(as))
 	for _, a := range as {
 		if a.State == "" {
@@ -131,7 +172,7 @@ func (s *Store) AddAlerts(ctx context.Context, as []Alert) ([]Alert, error) {
 		}
 		out = append(out, a)
 	}
-	return out, tx.Commit()
+	return out, nil
 }
 
 // UpdateAlert saves an alert's incident, state, suppressor and recovery time.

@@ -8,13 +8,13 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/logs/logparse"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 const maxMessage = 16 << 10
@@ -70,15 +70,13 @@ func (l *Listener) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
 	if uerr == nil {
 		l.Log.Info("syslog: listening", "proto", "udp", "addr", pc.LocalAddr().String())
-		wg.Add(1)
-		go func() { defer wg.Done(); l.udp(pc) }()
+		wg.Go(func() { l.udp(pc) })
 	} else {
 		l.Log.Warn("syslog: UDP not listening", "addr", l.Addr, "err", uerr)
 	}
 	if terr == nil {
 		l.Log.Info("syslog: listening", "proto", "tcp", "addr", ln.Addr().String())
-		wg.Add(1)
-		go func() { defer wg.Done(); l.tcp(ctx, ln) }()
+		wg.Go(func() { l.tcp(ctx, ln) })
 	} else {
 		l.Log.Warn("syslog: TCP not listening", "addr", l.Addr, "err", terr)
 	}
@@ -155,7 +153,10 @@ func (l *Listener) handle(sender netip.Addr, line string) {
 		return
 	}
 	now := l.Now().UTC()
-	e := logparse.ParseSyslog(line, now, l.Loc).Entry(s, now)
+	var e model.LogEntry
+	if safe.Do(l.Log, "reading a syslog message", func() error { e = logparse.ParseSyslog(line, now, l.Loc).Entry(s, now); return nil }) != nil {
+		return
+	}
 	if e.Severity == model.SevDebug && !l.KeepDebug {
 		return
 	}
@@ -187,12 +188,18 @@ func (l *Listener) udp(pc net.PacketConn) {
 	}
 }
 
-const maxConns = 128
+const (
+	maxConns      = 128
+	maxSenderConn = 32 // of them from one address, so one sender can't shut the others out
+	idleConn      = 10 * time.Minute
+)
 
 func (l *Listener) tcp(ctx context.Context, ln net.Listener) {
 	sem := make(chan struct{}, maxConns)
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	var mu sync.Mutex
+	open := map[netip.Addr]int{}
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -206,21 +213,56 @@ func (l *Listener) tcp(ctx context.Context, ln net.Listener) {
 			_ = c.Close()
 			continue
 		}
-		select {
-		case sem <- struct{}{}:
-		default:
-			_ = c.Close() // too many senders at once
+		sender := ap.Addr().Unmap()
+		mu.Lock()
+		full := open[sender] >= maxSenderConn
+		if !full {
+			select {
+			case sem <- struct{}{}:
+				open[sender]++
+			default:
+				full = true // too many senders at once
+			}
+		}
+		mu.Unlock()
+		if full {
+			_ = c.Close()
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() { <-sem }()
+		wg.Go(func() {
+			defer func() {
+				mu.Lock()
+				if open[sender]--; open[sender] <= 0 {
+					delete(open, sender)
+				}
+				mu.Unlock()
+				<-sem
+			}()
 			stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 			defer stop()
 			defer func() { _ = c.Close() }()
-			l.stream(ap.Addr().Unmap(), c)
-		}()
+			l.stream(sender, c)
+		})
+	}
+}
+
+// frameLen reads a frame's "LEN SP". A length is a few digits: a sender that
+// goes on without a space is cut off, not kept in memory (decision 0131).
+func frameLen(r *bufio.Reader) (int, bool) {
+	n := 0
+	for {
+		b, err := r.ReadByte()
+		switch {
+		case err != nil:
+			return 0, false
+		case b == ' ':
+			return n, n > 0
+		case b < '0' || b > '9':
+			return 0, false
+		}
+		if n = n*10 + int(b-'0'); n > maxMessage {
+			return 0, false
+		}
 	}
 }
 
@@ -229,18 +271,14 @@ func (l *Listener) tcp(ctx context.Context, ln net.Listener) {
 func (l *Listener) stream(sender netip.Addr, c net.Conn) {
 	r := bufio.NewReaderSize(c, maxMessage)
 	for {
-		_ = c.SetReadDeadline(time.Now().Add(10 * time.Minute))
+		_ = c.SetReadDeadline(time.Now().Add(idleConn))
 		b, err := r.Peek(1)
 		if err != nil {
 			return
 		}
 		if b[0] >= '1' && b[0] <= '9' { // octet counting
-			lenStr, err := r.ReadString(' ')
-			if err != nil {
-				return
-			}
-			n, err := strconv.Atoi(strings.TrimSpace(lenStr))
-			if err != nil || n <= 0 || n > maxMessage {
+			n, ok := frameLen(r)
+			if !ok {
 				return
 			}
 			buf := make([]byte, n)

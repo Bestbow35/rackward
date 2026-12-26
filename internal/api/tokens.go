@@ -152,17 +152,15 @@ func tokenInURL(r *http.Request) bool {
 // tokenRequest handles a request that carries a Bearer token. It always
 // ends the request: a bad token is never quietly turned into a cookie login.
 func (a *auth) tokenRequest(w http.ResponseWriter, r *http.Request, secret string, next http.Handler) {
-	client := "?"
-	if ip, ok := remoteIP(r); ok {
-		client = ip.String()
-	}
 	// Bad tokens are counted apart from bad passwords: a dashboard with a
 	// stale token must not lock its owner out of the login page.
-	limitKey := "token|" + client
+	limitKey := "token|" + a.clientKey(r)
 	if a.limited(limitKey) {
-		a.record(model.LogEntry{Category: model.LogLogin, Action: "token_blocked", Remote: a.clientAddr(r),
-			Severity: model.SevWarning, Outcome: model.OutcomeFailure, Message: "API token refused: too many bad tokens in a minute",
-			Attrs: userAgent(r)})
+		if a.firstBlock(limitKey) {
+			a.record(model.LogEntry{Category: model.LogLogin, Action: "token_blocked", Remote: a.clientAddr(r),
+				Severity: model.SevWarning, Outcome: model.OutcomeFailure, Message: "API token refused: too many bad tokens in a minute",
+				Attrs: userAgent(r)})
+		}
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "too many bad tokens; wait a minute")
 		return

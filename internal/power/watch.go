@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // WatchTimeout bounds one source's watch read.
@@ -82,12 +83,14 @@ func (w *Watch) Round(ctx context.Context) bool {
 		if skip {
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			cctx, cancel := context.WithTimeout(ctx, WatchTimeout)
 			defer cancel()
-			fp, err := pw.WatchPower(cctx)
+			var fp string
+			err := safe.Do(w.Log, "asking "+c.Name(), func() (err error) {
+				fp, err = pw.WatchPower(cctx)
+				return err
+			})
 			if err != nil {
 				w.Log.Debug("ups watch", "source", c.Name(), "err", err)
 				return // unreachable now: the cycle reports it
@@ -103,7 +106,7 @@ func (w *Watch) Round(ctx context.Context) bool {
 				w.Log.Info("ups state changed: scanning now", "source", c.Name())
 				changed = true
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	return changed

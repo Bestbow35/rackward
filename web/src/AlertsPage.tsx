@@ -48,13 +48,17 @@ const ALERT_TEXT: Record<AlertDTO["state"], string> = {
   dropped: "cleared before it was sent",
 };
 
+const dueSoon = (at: string) => (timeAgo(at) === "just now" ? "now" : when(at));
+
 function sentText(in_: IncidentDTO): string {
   const sent = in_.notifications.filter((n) => n.state === "sent");
-  const queued = in_.notifications.filter((n) => n.state === "queued");
+  const queued = in_.notifications.filter((n) => n.state === "queued" && !n.attempts);
+  const trying = in_.notifications.filter((n) => n.state === "queued" && n.attempts);
   const failed = in_.notifications.filter((n) => n.state === "failed");
   const parts: string[] = [];
   if (sent.length) parts.push(`${sent.length} sent`);
   if (queued.length) parts.push(`${queued.length} queued`);
+  if (trying.length) parts.push(`${trying.length} not delivered yet`);
   if (failed.length) parts.push(`${failed.length} failed`);
   return parts.join(" · ") || "none";
 }
@@ -706,15 +710,17 @@ function Message({ n }: { n: NotificationDTO }) {
   const what =
     n.state === "sent"
       ? `sent ${n.sent_at ? when(n.sent_at) : ""}`
+      : n.state === "queued" && n.attempts
+        ? `not delivered yet after ${n.attempts} ${n.attempts === 1 ? "try" : "tries"}, next try ${dueSoon(n.due_at)}`
       : n.state === "queued"
-        ? `queued, due ${timeAgo(n.due_at).replace(" ago", "") === "just now" ? "now" : when(n.due_at)}`
+        ? `queued, due ${dueSoon(n.due_at)}`
         : n.state === "failed"
           ? `failed after ${n.attempts} attempts`
           : "not sent";
   return (
     <li className="al-msg">
       <div>
-        <strong>{n.kind}</strong> → {n.target} <span className={n.state === "failed" ? "bad" : "muted"}>· {what}</span>
+        <strong>{n.kind}</strong> → {n.target} <span className={n.state === "failed" || (n.state === "queued" && n.attempts) ? "bad" : "muted"}>· {what}</span>
         {n.error && <span className="muted"> ({n.error})</span>}
       </div>
       {n.title && (

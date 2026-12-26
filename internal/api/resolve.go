@@ -5,6 +5,8 @@ import (
 	"net"
 	"sync"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // nameResolver says whether domain names resolve from the Rackward host, so
@@ -41,7 +43,7 @@ func (r *nameResolver) check(ctx context.Context, names []string) map[string]boo
 		}
 	}
 	r.mu.Unlock()
-	var wg sync.WaitGroup
+	var wg safe.Group
 	var mu sync.Mutex
 	for _, n := range todo {
 		wg.Go(func() {

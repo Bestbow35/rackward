@@ -18,6 +18,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
 	"github.com/Bestbow35/rackward/internal/fileflows"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Source is a configured app with what Fetch needs to reach it.
@@ -423,9 +424,14 @@ func (f *Fetcher) Fetch(ctx context.Context) (collector.Raw, error) {
 	mb, _ := json.MarshalIndent(m, "", "  ")
 	w.put("apps.json", mb)
 
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for _, s := range f.Sources {
-		wg.Go(func() { f.phase1(ctx, s, w) })
+		wg.Go(func() {
+			// A bug met by one app's answer shows on that app; the others are read.
+			if err := safe.Do(f.Log, "reading "+s.Name, func() error { f.phase1(ctx, s, w); return nil }); err != nil {
+				w.put(s.Name+"/error.txt", []byte(err.Error()))
+			}
+		})
 	}
 	wg.Wait()
 	if err := ctx.Err(); err != nil {

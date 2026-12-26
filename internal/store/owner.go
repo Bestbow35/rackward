@@ -5,9 +5,9 @@ import (
 	"syscall"
 )
 
-// keepOwner gives path the owner of fi (best effort: only root can).
-func keepOwner(path string, fi os.FileInfo) {
+// keepOwner gives f the owner of fi (best effort: only root can).
+func keepOwner(f *os.File, fi os.FileInfo) {
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok && os.Geteuid() == 0 {
-		_ = os.Chown(path, int(st.Uid), int(st.Gid))
+		_ = f.Chown(int(st.Uid), int(st.Gid))
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/checks"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -176,7 +177,7 @@ func (l *CheckLoop) Run(ctx context.Context) error {
 	if l.Discoverer == nil {
 		l.Log.Info("service discovery is off (services.discover: false)")
 	}
-	var wg sync.WaitGroup
+	var wg safe.Group
 	defer wg.Wait() // let a discovery pass finish before the DB closes
 	tick := time.NewTicker(l.Tick)
 	defer tick.Stop()
@@ -186,7 +187,8 @@ func (l *CheckLoop) Run(ctx context.Context) error {
 		if now.Sub(lastDiscover) >= l.DiscoverEvery {
 			lastDiscover = now
 			wg.Go(func() {
-				if _, err := l.Discover(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				err := safe.Do(l.Log, "service discovery", func() error { _, err := l.Discover(ctx); return err })
+				if err != nil && !errors.Is(err, context.Canceled) {
 					l.Log.Error("service discovery failed", "err", err)
 				}
 			})
@@ -253,14 +255,20 @@ func (l *CheckLoop) RunRound(ctx context.Context) (*Round, error) {
 	results := make([]checks.Result, len(due))
 	at := make([]time.Time, len(due))
 	sem := make(chan struct{}, l.Parallel)
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for i, v := range due {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			at[i] = l.Now().UTC()
-			results[i] = l.RunCheck(ctx, checks.Check{Kind: checks.Kind(v.Check.Kind), Target: v.Check.Target,
-				Timeout: time.Duration(v.Check.TimeoutS) * time.Second, Expect: v.Check.Expect, Insecure: v.Check.Insecure})
+			start := l.Now().UTC()
+			err := safe.Do(l.Log, "checking "+v.Check.Target, func() error {
+				results[i] = l.RunCheck(ctx, checks.Check{Kind: checks.Kind(v.Check.Kind), Target: v.Check.Target,
+					Timeout: time.Duration(v.Check.TimeoutS) * time.Second, Expect: v.Check.Expect, Insecure: v.Check.Insecure})
+				return nil
+			})
+			if err == nil {
+				at[i] = start // else: a bug says nothing about the service, so nothing is recorded
+			}
 		})
 	}
 	wg.Wait()
@@ -275,6 +283,9 @@ func (l *CheckLoop) RunRound(ctx context.Context) (*Round, error) {
 		status[v.Check.ID] = v.Check.Status
 	}
 	for i, v := range due {
+		if at[i].IsZero() {
+			continue
+		}
 		r := results[i]
 		prev := checks.State{Status: v.Check.Status, Fails: v.Check.Fails, Since: v.Check.Since}
 		next, tr := checks.Next(prev, r, at[i])

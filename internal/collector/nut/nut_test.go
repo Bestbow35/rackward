@@ -147,3 +147,44 @@ func TestFetchSendsOnlyReads(t *testing.T) {
 		t.Error("allow-list lets a write through")
 	}
 }
+
+// A server that lists a UPS without a name (decision 0131): no UPS, no panic,
+// also while watching for a power cut.
+func TestLineWithoutAName(t *testing.T) {
+	if got := parseList([]byte("BEGIN LIST UPS\nUPS \nUPS rack \"Rack\"\nEND LIST UPS\n"), "UPS"); len(got) != 1 || got[0][0] != "rack" {
+		t.Errorf("parseList = %q", got)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				s := bufio.NewScanner(c)
+				for s.Scan() {
+					answer := "OK\n"
+					if s.Text() == "LIST UPS" {
+						answer = "BEGIN LIST UPS\nUPS \nEND LIST UPS\n"
+					}
+					_, _ = c.Write([]byte(answer))
+				}
+			}()
+		}
+	}()
+	c, err := New(config.NUT{Name: "n", Target: ln.Addr().String()}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := c.WatchPower(ctx); err != nil {
+		t.Logf("watch: %v", err) // an error is fine
+	}
+}

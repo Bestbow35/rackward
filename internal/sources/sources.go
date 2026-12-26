@@ -554,6 +554,7 @@ func (c *Catalog) List(ctx context.Context) ([]Info, error) {
 				}
 			}
 		}
+		info.Fields = hideLogins(info.Fields)
 		out = append(out, info)
 	}
 	xs, err := c.Store.Sources(ctx)
@@ -565,10 +566,7 @@ func (c *Catalog) List(ctx context.Context) ([]Info, error) {
 		if cfgNames[strings.ToLower(x.Name)] {
 			continue
 		}
-		info := Info{Name: x.Name, Kind: x.Kind, From: FromUI, Enabled: x.Enabled, Fields: x.Fields, SecretsSet: map[string]bool{}}
-		if info.Fields == nil {
-			info.Fields = map[string]any{}
-		}
+		info := Info{Name: x.Name, Kind: x.Kind, From: FromUI, Enabled: x.Enabled, Fields: hideLogins(x.Fields), SecretsSet: map[string]bool{}}
 		ctxOf := sealContext(x.Name)
 		for k, sealed := range x.Secrets {
 			info.SecretsSet[k] = sealed != ""
@@ -711,6 +709,8 @@ func (c *Catalog) prepare(in Input, cur store.Source) (store.Source, error) {
 		Enabled: in.Enabled == nil || *in.Enabled}
 	ctxOf := sealContext(in.Name)
 	plain := map[string]any{"name": in.Name, "enabled": true}
+	moved := movedTo(cur, in.Fields)
+	var probs []config.FieldProblem
 	for _, f := range s.Fields {
 		if f.Secret {
 			v, given := in.Secrets[f.Name]
@@ -722,6 +722,8 @@ func (c *Catalog) prepare(in Input, cur store.Source) (store.Source, error) {
 				}
 				x.Secrets[f.Name], plain[f.Name] = sealed, *v
 			case given && v != nil: // "" clears it
+			case cur.Secrets[f.Name] != "" && moved:
+				probs = append(probs, config.FieldProblem{Field: f.Name, Message: "enter it again: the address changed, and a stored secret isn't sent to another one"})
 			case cur.Secrets[f.Name] != "":
 				x.Secrets[f.Name] = cur.Secrets[f.Name]
 				p, err := c.Box.Open(cur.Secrets[f.Name], ctxOf(f.Name))
@@ -757,6 +759,10 @@ func (c *Catalog) prepare(in Input, cur store.Source) (store.Source, error) {
 			if f.Name == "url" {
 				v = strings.TrimSuffix(v.(string), "/")
 			}
+			// Kept as they are when only turned on or off (Fields = the stored ones).
+			if config.HasLogin(v.(string)) && v != cur.Fields[f.Name] {
+				probs = append(probs, config.FieldProblem{Field: f.Name, Message: "leave the username and password out of the address: they'd be stored unencrypted. They have their own fields"})
+			}
 		}
 		x.Fields[f.Name], plain[f.Name] = v, v
 	}
@@ -769,12 +775,40 @@ func (c *Catalog) prepare(in Input, cur store.Source) (store.Source, error) {
 			return x, &ErrInvalid{[]config.FieldProblem{{Field: k, Message: "not a setting of " + s.Label}}}
 		}
 	}
+	if len(probs) > 0 {
+		return x, &ErrInvalid{probs}
+	}
 	if _, probs, _, err := config.OneCollector(collectorKind(in.Kind), plain); err != nil {
 		return x, &ErrInvalid{[]config.FieldProblem{{Message: err.Error()}}}
 	} else if len(probs) > 0 {
 		return x, &ErrInvalid{probs}
 	}
 	return x, nil
+}
+
+// movedTo reports whether the new settings reach another server than the
+// stored source does (decision 0131).
+func movedTo(cur store.Source, fields map[string]any) bool {
+	for _, k := range []string{"url", "target"} {
+		was, _ := cur.Fields[k].(string)
+		is, _ := fields[k].(string)
+		if was != "" && !config.SameServer(was, is) {
+			return true
+		}
+	}
+	return false
+}
+
+// hideLogins returns a source's fields as they may be shown: no password in an address.
+func hideLogins(m map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		if s, ok := v.(string); ok {
+			v = config.HideLogin(s)
+		}
+		out[k] = v
+	}
+	return out
 }
 
 // Add stores a new UI source (secrets sealed).

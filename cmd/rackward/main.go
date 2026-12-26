@@ -31,6 +31,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/logs"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/power"
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/scheduler"
 	"github.com/Bestbow35/rackward/internal/store"
 	"github.com/Bestbow35/rackward/internal/updates"
@@ -114,6 +115,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return resetLogin(ctx, args[1:], stdout, stderr)
 	case "rollback":
 		return rollback(ctx, args[1:], os.Stdin, stdout, stderr)
+	case rollbackDBCommand:
+		return rollbackDatabase(ctx, args[1:], stdout, stderr)
 	case "version", "--version", "-v":
 		fmt.Fprintf(stdout, "rackward %s (built %s, database schema %d)\n", version, date, store.LatestSchema())
 		return 0
@@ -208,6 +211,15 @@ func serveDemo(ctx context.Context, listen, dataDir string, stderr io.Writer) in
 func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog.Logger) error {
 	log.Info("starting rackward", "version", version, "commit", commit, "demo", lab != nil)
 
+	// The port first: when another program has it, nothing has been started or
+	// migrated yet (decision 0131). Requests wait until the server is ready.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", cfg.Server.Listen)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
+	}
+	defer func() { _ = ln.Close() }()
+
 	st, err := store.Open(ctx, cfg.Storage.Path, log)
 	if err != nil {
 		return err
@@ -223,6 +235,8 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		return err
 	}
 	broker := api.NewBroker()
+	ctx, stopLoops := context.WithCancel(ctx)
+	defer stopLoops()
 
 	// The log catalog (decision 0021). Its writer outlives every loop that
 	// records into it and stops just before the database closes.
@@ -232,7 +246,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)
-		logWriter.Run(wctx)
+		_ = safe.Loop(wctx, log, "log writer", func(ctx context.Context) error { logWriter.Run(ctx); return nil })
 	}()
 	defer func() {
 		logWriter.Record(systemEntry("rackward_stopped", "Rackward stopped"))
@@ -240,6 +254,13 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		<-writerDone
 	}()
 	logWriter.Record(systemEntry("rackward_started", "Rackward "+version+" started"))
+	// Every loop below runs in bg. However runServer returns, they are stopped
+	// and waited for, before the log's writer ends and the database closes.
+	bg := &background{ctx: ctx, log: log}
+	defer func() {
+		stopLoops()
+		bg.wg.Wait()
+	}()
 	alerts, err := newAlertLoop(cfg, st, log)
 	if err != nil {
 		return err
@@ -351,20 +372,13 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 	alerts.Trigger, alerts.Recheck, alerts.Changed = sched.Trigger, checkLoop.Recheck, broker.PublishAlerts
 
-	schedDone := make(chan struct{})
-	go func() {
-		defer close(schedDone)
-		_ = sched.Run(ctx)
-	}()
-	defer func() { <-schedDone }() // let an in-flight cycle finish before the DB closes
+	if err := alerts.Begin(ctx); err != nil { // before anything saves an event
+		log.Warn("alerts: where they stopped isn't known yet; trying again", "err", err)
+	}
+	bg.run("discovery", sched.Run)
 
 	if cfg.Services.ChecksOn() {
-		checksDone := make(chan struct{})
-		go func() {
-			defer close(checksDone)
-			_ = checkLoop.Run(ctx)
-		}()
-		defer func() { <-checksDone }()
+		bg.run("service checks", checkLoop.Run)
 	} else {
 		// services.checks: false (M30): nothing is probed or checked; what was
 		// found before stays listed, paused.
@@ -390,16 +404,10 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	if cfg.Services.ChecksOn() {
 		catalog.Rediscover = checkLoop.Rediscover
 	}
-	mediaDone := make(chan struct{})
 	// Home's widgets (M32, decision 0065): read at their own pace, values
 	// kept in memory and sent to open pages.
 	widgetSet := newWidgets(st, alerts.Box, srcs, catalog, lab, broker.PublishWidgets, log)
-	widgetsDone := make(chan struct{})
-	go func() {
-		defer close(widgetsDone)
-		_ = widgetSet.Loop.Run(ctx)
-	}()
-	defer func() { <-widgetsDone }()
+	bg.run("widgets", widgetSet.Loop.Run)
 	if lab != nil {
 		if err := demo.SeedHomeLayout(ctx, st, widgetSet.Manager); err != nil {
 			log.Warn("demo: home layout", "err", err)
@@ -415,35 +423,16 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 			}
 		}
 	}
-	go func() {
-		defer close(mediaDone)
-		_ = mediaLoop.Run(ctx)
-	}()
-	defer func() { <-mediaDone }()
+	bg.run("media", mediaLoop.Run)
 
 	if homeLoop != nil {
-		homeDone := make(chan struct{})
-		go func() {
-			defer close(homeDone)
-			_ = homeLoop.Run(ctx)
-		}()
-		defer func() { <-homeDone }()
+		bg.run("home", homeLoop.Run)
 	}
 
-	logsDone := make(chan struct{})
-	go func() {
-		defer close(logsDone)
-		_ = logLoop.Run(ctx)
-	}()
-	defer func() { <-logsDone }()
+	bg.run("logs", logLoop.Run)
 	syslogErr := startSyslog(ctx, cfg, lab != nil, logWriter, log)
 
-	alertsDone := make(chan struct{})
-	go func() {
-		defer close(alertsDone)
-		_ = alerts.Run(ctx)
-	}()
-	defer func() { <-alertsDone }()
+	bg.run("alerts", alerts.Run)
 
 	upSet := api.UpdatesSetup{Store: st, Settings: upSettings, CVEs: cfg.Updates.CVEsOn(), Changelog: rackward.Changelog,
 		Schema: st.SchemaVersion(), DBPath: cfg.Storage.Path}
@@ -461,12 +450,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 			}
 			return targets, sent
 		}
-		feedsDone := make(chan struct{})
-		go func() {
-			defer close(feedsDone)
-			_ = feedLoop.Run(ctx)
-		}()
-		defer func() { <-feedsDone }()
+		bg.run("online lookups", feedLoop.Run)
 	}
 
 	// Power (M21, decision 0036): UPSes asked every power.watch; a change scans now.
@@ -479,20 +463,10 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		Sources: func(ctx context.Context) int { return countPowerSources(ctx, powerSources) }}
 	if every := cfg.Power.WatchEvery(); every > 0 {
 		watch := &power.Watch{Sources: powerSources, Every: every, Trigger: sched.Trigger, Log: log}
-		watchDone := make(chan struct{})
-		go func() {
-			defer close(watchDone)
-			_ = watch.Run(ctx)
-		}()
-		defer func() { <-watchDone }()
+		bg.run("ups watch", watch.Run)
 	}
 
-	assetsDone := make(chan struct{})
-	go func() {
-		defer close(assetsDone)
-		_ = assetWatch.Run(ctx)
-	}()
-	defer func() { <-assetsDone }()
+	bg.run("warranties", assetWatch.Run)
 
 	authCfg, err := apiAuth(cfg.Server)
 	if err != nil {
@@ -531,12 +505,10 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	if lab == nil && cfg.Actions.Enabled {
 		runner = actions.New(cfg.Actions, actions.Options{Version: version, Log: log})
 		if cfg.Actions.Upgrade {
-			upgradeDone := make(chan struct{})
-			go func() {
-				defer close(upgradeDone)
+			bg.run("upgrade result", func(ctx context.Context) error {
 				watchUpgrade(ctx, actions.DefaultUpgradeFiles.Result, 15*time.Second, logWriter.Record)
-			}()
-			defer func() { <-upgradeDone }()
+				return nil
+			})
 		}
 	}
 	handler := api.New(api.Deps{
@@ -581,16 +553,13 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       120 * time.Second,
-		// No WriteTimeout: /api/stream (SSE) holds responses open.
-		BaseContext: func(net.Listener) context.Context { return ctx },
-		ErrorLog:    slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+		// Long enough for a big download over a slow line; the live and camera
+		// streams set their own deadline before each write (decision 0131).
+		WriteTimeout: 30 * time.Minute,
+		BaseContext:  func(net.Listener) context.Context { return ctx },
+		ErrorLog:     slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 
-	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "tcp", cfg.Server.Listen)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
-	}
 	log.Info("listening", "addr", ln.Addr().String(), "database", cfg.Storage.Path, "auth", cfg.Server.Auth)
 
 	errc := make(chan error, 1)
@@ -613,6 +582,18 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 	log.Info("stopped")
 	return nil
+}
+
+// background is the server's loops: each one is started again if a bug stops
+// it (internal/safe), and runServer waits for all of them.
+type background struct {
+	ctx context.Context
+	log *slog.Logger
+	wg  sync.WaitGroup
+}
+
+func (b *background) run(name string, loop func(context.Context) error) {
+	b.wg.Go(func() { _ = safe.Loop(b.ctx, b.log, name, loop) })
 }
 
 // watchUpgrade logs what the upgrade helper said (install.sh

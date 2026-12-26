@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/pressly/goose/v3"
@@ -51,6 +52,12 @@ func BackupFile(path string) string { return path + ".pre-upgrade" }
 
 // BackupMeta is the JSON record next to the copy.
 func BackupMeta(path string) string { return path + ".pre-upgrade.json" }
+
+// AsideFile is where Restore keeps the database it replaces (decision 0131).
+func AsideFile(path string) string { return path + ".before-rollback" }
+
+// ErrNewerSchema: a newer Rackward has migrated the database (decision 0131).
+var ErrNewerSchema = errors.New("this database was last used by a newer version of Rackward")
 
 // Version is the running Rackward version, recorded with a pre-upgrade
 // copy. Set by main.
@@ -104,25 +111,57 @@ func Open(ctx context.Context, path string, log *slog.Logger) (*Store, error) {
 
 // restore copies backup over path, dropping the WAL files of the failed run.
 func restore(backup, path string) error {
+	fi, err := os.Stat(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	for _, f := range []string{path + "-wal", path + "-shm"} {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
-	return copyFile(backup, path)
+	return copyFile(backup, path, fi)
 }
 
-// Restore puts the pre-upgrade copy back over the database at path (the
-// service must be stopped). It returns what was restored.
+// Restore puts the pre-upgrade copy back at path (the service must be
+// stopped) and returns what was restored. The database that was there is kept
+// as AsideFile, so nothing recorded since the upgrade is destroyed.
 func Restore(path string) (*Backup, error) {
 	b, err := ReadBackup(path)
 	if err != nil {
 		return nil, err
 	}
-	return b, restore(b.File, path)
+	fi, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	aside := AsideFile(path)
+	for _, f := range []string{aside, aside + "-wal", aside + "-shm", path + "-shm"} {
+		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+	}
+	// The WAL can hold commits the database file doesn't have yet: they stay together.
+	move := func(from, to string) error {
+		if err := os.Rename(from+"-wal", to+"-wal"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return os.Rename(from, to)
+	}
+	if err := move(path, aside); err != nil {
+		return nil, fmt.Errorf("store: setting the database aside: %w", err)
+	}
+	if err := copyFile(b.File, path, fi); err != nil {
+		if merr := move(aside, path); merr != nil {
+			return nil, fmt.Errorf("store: %w; the database is in %s: %w", err, aside, merr)
+		}
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	return b, nil
 }
 
-// ReadBackup returns the record of the last pre-upgrade copy of path.
+// ReadBackup returns the record of the last pre-upgrade copy of path. The copy
+// is always BackupFile(path): a file name in the record isn't followed.
 func ReadBackup(path string) (*Backup, error) {
 	data, err := os.ReadFile(BackupMeta(path))
 	if err != nil {
@@ -132,26 +171,34 @@ func ReadBackup(path string) (*Backup, error) {
 	if err := json.Unmarshal(data, &b); err != nil {
 		return nil, fmt.Errorf("store: %s: %w", BackupMeta(path), err)
 	}
-	if _, err := os.Stat(b.File); err != nil {
+	b.File = BackupFile(path)
+	fi, err := os.Lstat(b.File)
+	if err != nil {
 		return nil, fmt.Errorf("store: the pre-upgrade copy is gone: %w", err)
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("store: %s is not a regular file", b.File)
 	}
 	return &b, nil
 }
 
-func copyFile(from, to string) error {
-	in, err := os.Open(from) //nolint:gosec // G304: the database's own copy, next to it
+// copyFile puts a copy of from at to, in one step. owner is the file it
+// replaces: run as root, the copy keeps that file's owner.
+func copyFile(from, to string, owner os.FileInfo) error {
+	in, err := os.OpenFile(from, os.O_RDONLY|syscall.O_NOFOLLOW, 0) //nolint:gosec // G304: the database's own copy, next to it
 	if err != nil {
 		return err
 	}
 	defer func() { _ = in.Close() }()
-	tmp := to + ".restoring"
-	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) //nolint:gosec // G304: see above
+	// A new file with a name nobody can prepare (O_EXCL): never one that is there already.
+	out, err := os.CreateTemp(filepath.Dir(to), filepath.Base(to)+".restoring-*")
 	if err != nil {
 		return err
 	}
-	// Run as root (rackward rollback), keep the owner the service runs as.
-	if fi, err := os.Stat(to); err == nil {
-		keepOwner(tmp, fi)
+	tmp := out.Name()
+	defer func() { _ = os.Remove(tmp) }() // gone already once renamed
+	if owner != nil {
+		keepOwner(out, owner)
 	}
 	if _, err := io.Copy(out, in); err != nil {
 		_ = out.Close()
@@ -255,6 +302,9 @@ func (s *Store) migrate(ctx context.Context, path string, log *slog.Logger) (str
 	from, err := p.GetDBVersion(ctx)
 	if err != nil {
 		return "", fmt.Errorf("store: migration version: %w", err)
+	}
+	if newest := LatestSchema(); from > newest {
+		return "", fmt.Errorf("store: %w (database schema %d, this version knows up to %d): start the newer version again; to go back to an older one, run `rackward rollback` with the newer version installed", ErrNewerSchema, from, newest)
 	}
 	pending, err := p.HasPending(ctx)
 	if err != nil {

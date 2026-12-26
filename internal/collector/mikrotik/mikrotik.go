@@ -271,7 +271,7 @@ func Parse(name, host string, raw collector.Raw) (*collector.Snapshot, error) {
 		Model:     mdl,
 		Serial:    rb.Serial,
 		OS:        "RouterOS",
-		OSVersion: strings.Fields(res.Version + " ")[0],
+		OSVersion: firstWord(res.Version), // "7.16.1 (stable)"
 		Status:    model.StatusUp,
 		Source:    src,
 	}
@@ -532,4 +532,9 @@ func macOr(s string) string {
 		return m
 	}
 	return s
+}
+
+func firstWord(s string) string {
+	w, _, _ := strings.Cut(strings.TrimSpace(s), " ")
+	return w
 }

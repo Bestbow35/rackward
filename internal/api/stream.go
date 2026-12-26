@@ -184,6 +184,10 @@ func (b *Broker) unsubscribe(ch chan message) {
 	}
 }
 
+// writeWait bounds one write to a live connection: a browser that stopped
+// reading (a sleeping laptop, a stalled proxy) lets go of it (decision 0131).
+var writeWait = 30 * time.Second
+
 func writeSSE(w http.ResponseWriter, m message) error {
 	if m.id > 0 {
 		if _, err := fmt.Fprintf(w, "id: %d\n", m.id); err != nil {
@@ -203,6 +207,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.broker.unsubscribe(ch)
+
+	extend := func() { _ = rc.SetWriteDeadline(time.Now().Add(writeWait)) }
+	extend()
 
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
@@ -243,6 +250,7 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return // dropped as too slow
 			}
+			extend()
 			if err := writeSSE(w, m); err != nil {
 				return
 			}
@@ -250,6 +258,7 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 			if !s.auth.stillValid(r) {
 				return
 			}
+			extend()
 			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
 				return
 			}

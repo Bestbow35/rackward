@@ -129,13 +129,11 @@ func (a *auth) recordAccount(r *http.Request, action, actor, msg string, ok bool
 	a.record(e)
 }
 
-// throttled answers 429 once a client has used up its wrong guesses.
+// throttled counts a guess (attempt), or answers 429 once the client has used
+// up its wrong ones. A right guess is taken back with passed.
 func (a *auth) throttled(w http.ResponseWriter, r *http.Request) (client string, blocked bool) {
-	client = "?"
-	if ip, ok := remoteIP(r); ok {
-		client = ip.String()
-	}
-	if a.limited(client) {
+	client = a.clientKey(r)
+	if !a.attempt(client) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "too many failed attempts; wait a minute")
 		return client, true
@@ -168,11 +166,11 @@ func (a *auth) current(w http.ResponseWriter, r *http.Request, password, refused
 		return acct, false, false
 	}
 	if bcrypt.CompareHashAndPassword([]byte(acct.PasswordHash), []byte(password)) != nil {
-		a.failed(client)
 		a.recordAccount(r, "account_refused", acct.Username, refused, false)
 		writeError(w, http.StatusForbidden, "the current password is wrong")
 		return acct, false, false
 	}
+	a.passed(client)
 	return acct, fromConfig, true
 }
 
@@ -182,6 +180,10 @@ func (a *auth) current(w http.ResponseWriter, r *http.Request, password, refused
 func (a *auth) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if a.cfg.Mode != AuthPassword || a.cfg.Accounts == nil {
 		writeError(w, http.StatusBadRequest, "account setup is not available (server.auth is "+a.cfg.Mode+")")
+		return
+	}
+	if !fromNearby(r) { // decision 0131: the first visitor, but not one from the internet
+		writeError(w, http.StatusForbidden, "create the admin account from your own network; to set it from outside, put server.admin_password_hash in config.yaml on the Rackward host (make one with `rackward hash-password`) and restart Rackward")
 		return
 	}
 	var body struct {
@@ -359,24 +361,24 @@ func (a *auth) handleReset(w http.ResponseWriter, r *http.Request) {
 	}
 	a.changeMu.Lock()
 	defer a.changeMu.Unlock()
-	client, blocked := a.throttled(w, r)
-	if blocked {
-		return
-	}
 	// Checked first, so a typo in the new password doesn't cost an attempt.
 	if msg := checkNewPassword(body.Password, body.Confirm); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	client, blocked := a.throttled(w, r)
+	if blocked {
 		return
 	}
 	acct, fromConfig, ok := a.account(r.Context())
 	match := ok && acct.RecoveryHash != "" &&
 		subtle.ConstantTimeCompare([]byte(recoveryHash(body.Code)), []byte(acct.RecoveryHash)) == 1
 	if !match || !strings.EqualFold(strings.TrimSpace(body.Username), acct.Username) {
-		a.failed(client)
 		a.recordAccount(r, "password_reset_failed", "admin", "Password reset refused: wrong username or recovery code", false)
 		writeError(w, http.StatusForbidden, "wrong username or recovery code")
 		return
 	}
+	a.passed(client)
 	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not hash the password")

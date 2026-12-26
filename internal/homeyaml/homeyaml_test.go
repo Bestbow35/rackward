@@ -193,6 +193,23 @@ func TestProblems(t *testing.T) {
 	}
 }
 
+// A widget's new address without its key is a problem of the document, not a
+// surprise half-way through applying it (decision 0131).
+func TestNewAddressNeedsItsKey(t *testing.T) {
+	doc := func(url, keys string) string {
+		return "groups:\n  - name: Media\n    cards:\n      - key: service:1\n        name: Sonarr\n        widgets:\n          - id: 7\n            kind: sonarr\n            url: " +
+			url + "\n" + keys
+	}
+	if p := plan(t, doc("http://10.9.9.9:8989", "")); len(p.Problems) != 1 || p.Problems[0].Line != 7 || !strings.Contains(p.Problems[0].Text, "add its") {
+		t.Errorf("problems: %+v", p.Problems)
+	}
+	for _, d := range []string{doc("http://10.0.0.20:8989/sonarr", ""), doc("http://10.9.9.9:8989", "            keys: {key: NEW}\n")} {
+		if p := plan(t, d); len(p.Problems) > 0 {
+			t.Errorf("%s: %+v", d, p.Problems)
+		}
+	}
+}
+
 // A section with two groups side by side, a renamed card, a new link with a widget, a key given, and what's
 // left out removed.
 func TestApply(t *testing.T) {

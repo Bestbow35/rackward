@@ -27,6 +27,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Kind is the collector type name.
@@ -185,7 +186,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 	}
 	var mu sync.Mutex
-	var wg sync.WaitGroup
+	var wg safe.Group
 	var firstErr error
 	sem := make(chan struct{}, 4)
 	for _, x := range calls {

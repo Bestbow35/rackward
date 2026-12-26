@@ -109,6 +109,36 @@ func TestServeStartsAndStops(t *testing.T) {
 	}
 }
 
+// A taken port ends serve at once with a message naming it, before the
+// database is made or upgraded (decision 0131).
+func TestServeOnATakenPort(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	dir := t.TempDir()
+	cfg, db := filepath.Join(dir, "c.yaml"), filepath.Join(dir, "p.db")
+	body := fmt.Sprintf("server: { listen: %q, auth: none }\nstorage: { path: %q }\n", ln.Addr().String(), db)
+	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	done := make(chan int, 1)
+	go func() { done <- run(context.Background(), []string{"serve", "-config", cfg}, io.Discard, &logs) }()
+	select {
+	case code := <-done:
+		if code != 1 || !strings.Contains(logs.String(), "in use") {
+			t.Errorf("exit %d: %s", code, logs.String())
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("serve goes on without its port")
+	}
+	if _, err := os.Stat(db); !os.IsNotExist(err) {
+		t.Errorf("the database was touched: %v", err)
+	}
+}
+
 // M30: serve with services.checks: false runs no check loop. A service listed
 // in the config is never connected to, the Services list says checks are off,
 // and the log says why.

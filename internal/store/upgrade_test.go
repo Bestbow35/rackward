@@ -108,3 +108,52 @@ func TestFailedMigrationRestoresTheDatabase(t *testing.T) {
 		t.Error("data written before the upgrade was lost")
 	}
 }
+
+// A database a newer version has migrated isn't opened (decision 0131).
+func TestNewerDatabaseIsRefused(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "p.db")
+	withExtra(t, goose.NewGoMigration(LatestSchema()+1, addTable("zz_newer"), nil))
+	if got := tables(t, path); got != "zz_newer" {
+		t.Fatalf("tables = %q", got)
+	}
+	withExtra(t)
+	if _, err := Open(ctx, path, quiet()); !errors.Is(err, ErrNewerSchema) {
+		t.Fatalf("open = %v, want ErrNewerSchema", err)
+	}
+	if v, err := SchemaOf(ctx, path); err != nil || v != LatestSchema()+1 {
+		t.Errorf("the database was changed: schema %d %v", v, err)
+	}
+}
+
+// The data folder belongs to the service's user: a prepared link or record
+// can't lead the restore to another file (decision 0131).
+func TestRestoreFollowsNothingInTheDataFolder(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	path := filepath.Join(dir, "p.db")
+	victim, secret := filepath.Join(outside, "victim"), filepath.Join(outside, "secret")
+	for f, text := range map[string]string{path: "now", BackupFile(path): "copy", victim: "untouched", secret: "secret",
+		BackupMeta(path): `{"file":"` + secret + `","from_schema":1,"to_schema":2}`} {
+		if err := os.WriteFile(f, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(t, os.Symlink(victim, path+".restoring"))
+	if _, err := Restore(path); err != nil {
+		t.Fatal(err)
+	}
+	for f, want := range map[string]string{path: "copy", AsideFile(path): "now", victim: "untouched"} {
+		if got, err := os.ReadFile(f); err != nil || string(got) != want {
+			t.Errorf("%s = %q %v, want %q", filepath.Base(f), got, err, want)
+		}
+	}
+	// The copy itself a link: refused, and the database stays.
+	must(t, os.Remove(BackupFile(path)))
+	must(t, os.Symlink(secret, BackupFile(path)))
+	if _, err := Restore(path); err == nil {
+		t.Error("a link was restored as the copy")
+	}
+	if got, _ := os.ReadFile(path); string(got) != "copy" {
+		t.Errorf("the database changed: %q", got)
+	}
+}

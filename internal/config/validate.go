@@ -150,6 +150,9 @@ func (c *Config) validateCollectors(v *validator) {
 		case u.Scheme != "https":
 			v.bad(path+".url", "scheme must be https (or http), got %q", u.Scheme)
 		}
+		if err == nil && u.User != nil {
+			v.warn(path+".url", "the address carries a login: put the username and password in their own settings")
+		}
 		if cm.Insecure {
 			v.warn(path+".insecure", "TLS certificate verification is disabled")
 		}
@@ -565,6 +568,16 @@ func (c *Config) validateAuth(v *validator) {
 	if s.SessionTTL < time.Minute {
 		v.bad("server.session_ttl", "must be at least 1m, got %s", s.SessionTTL)
 	}
+	for i, p := range s.TrustedProxies {
+		if _, err := ParsePrefix(p); err != nil {
+			v.bad(fmt.Sprintf("server.trusted_proxies[%d]", i), "must be an IP or CIDR, got %q", p)
+		}
+	}
+	for i, h := range s.AllowedHosts {
+		if h == "" || strings.ContainsAny(h, "/:*@ ") {
+			v.bad(fmt.Sprintf("server.allowed_hosts[%d]", i), "must be a host name alone, like rackward.example.com, got %q", h)
+		}
+	}
 	switch s.Auth {
 	case AuthPassword:
 		// An empty hash is fine: the first visit to the UI creates the
@@ -574,11 +587,6 @@ func (c *Config) validateAuth(v *validator) {
 		}
 	case AuthProxy:
 		v.required("server.proxy_header", s.ProxyHeader)
-		for i, p := range s.TrustedProxies {
-			if _, err := ParsePrefix(p); err != nil {
-				v.bad(fmt.Sprintf("server.trusted_proxies[%d]", i), "must be an IP or CIDR, got %q", p)
-			}
-		}
 	case AuthNone:
 		v.warn("server.auth", "none: the UI and API are open to anyone who can reach %s", s.Listen)
 	}

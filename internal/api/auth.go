@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -37,8 +38,9 @@ type AuthConfig struct {
 	SessionTTL     time.Duration
 	SecureCookie   bool // set the cookie's Secure flag (base_url is https)
 	ProxyHeader    string
-	TrustedProxies []netip.Prefix
-	Demo           bool // reported by /api/session so the UI can say it's the demo lab
+	TrustedProxies []netip.Prefix // who may say whom a request is from (ProxyHeader, X-Forwarded-For)
+	Hosts          []string       // names Rackward is opened under, from the config (origin.go)
+	Demo           bool           // reported by /api/session so the UI can say it's the demo lab
 	// Accounts keeps the admin account made in the app on first run (decision
 	// 0027), used in password mode when PasswordHash is empty. nil = no setup.
 	Accounts AccountStore
@@ -106,6 +108,7 @@ type auth struct {
 	mu       sync.Mutex
 	sessions map[string]session // tokenHash(token) → session
 	fails    map[string][]time.Time
+	told     map[string]time.Time // blocked clients in the log, once per loginFailSpan
 
 	audit func(model.LogEntry) // the log's audit trail (decision 0021); nil = not recorded
 	proxy proxySeen
@@ -196,7 +199,8 @@ func newAuth(cfg AuthConfig) *auth {
 	if cfg.SessionTTL <= 0 {
 		cfg.SessionTTL = 7 * 24 * time.Hour
 	}
-	return &auth{cfg: cfg, now: time.Now, sessions: map[string]session{}, fails: map[string][]time.Time{}}
+	return &auth{cfg: cfg, now: time.Now, sessions: map[string]session{}, fails: map[string][]time.Time{},
+		told: map[string]time.Time{}}
 }
 
 // tokenHash is how a session is kept: never the token itself.
@@ -279,12 +283,7 @@ func (a *auth) fromTrustedProxy(r *http.Request) bool {
 	if !ok {
 		return false
 	}
-	for _, p := range a.cfg.TrustedProxies {
-		if p.Contains(ip) {
-			return true
-		}
-	}
-	return false
+	return a.trusted(ip)
 }
 
 func remoteIP(r *http.Request) (netip.Addr, bool) {
@@ -363,6 +362,11 @@ func (a *auth) newSession(cred string) (string, time.Time, error) {
 func (a *auth) limited(client string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	return a.used(client) >= loginFailLimit
+}
+
+// used counts the client's failures within loginFailSpan (with mu held).
+func (a *auth) used(client string) int {
 	cut := a.now().Add(-loginFailSpan)
 	var keep []time.Time
 	for _, t := range a.fails[client] {
@@ -375,17 +379,63 @@ func (a *auth) limited(client string) bool {
 	} else {
 		a.fails[client] = keep
 	}
-	return len(keep) >= loginFailLimit
+	return len(keep)
 }
 
 func (a *auth) failed(client string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.count(client)
+}
+
+func (a *auth) count(client string) {
 	if len(a.fails) > 4096 { // bound memory under a spray of addresses
 		a.fails = map[string][]time.Time{}
 	}
 	a.fails[client] = append(a.fails[client], a.now())
 }
+
+// attempt counts a guess as a failure before it is checked, so that many sent
+// at once can't get past the limit; passed takes a right one back. False: the
+// client has none left.
+func (a *auth) attempt(client string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.used(client) >= loginFailLimit {
+		return false
+	}
+	a.count(client)
+	return true
+}
+
+func (a *auth) passed(client string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if f := a.fails[client]; len(f) > 1 {
+		a.fails[client] = f[:len(f)-1]
+	} else {
+		delete(a.fails, client)
+	}
+}
+
+// firstBlock is true for the first refusal of a client in loginFailSpan: the
+// log says it once, however often the client goes on.
+func (a *auth) firstBlock(client string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := a.now()
+	if t, ok := a.told[client]; ok && now.Sub(t) < loginFailSpan {
+		return false
+	}
+	if len(a.told) > 4096 {
+		a.told = map[string]time.Time{}
+	}
+	a.told[client] = now
+	return true
+}
+
+// clientKey is whom a guess is counted against.
+func (a *auth) clientKey(r *http.Request) string { return cmp.Or(a.clientAddr(r), "?") }
 
 // openAPIPath: the endpoints the login page needs, answered without a user.
 func openAPIPath(p string) bool {
@@ -544,16 +594,6 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "password login is not enabled (server.auth is "+a.cfg.Mode+")")
 		return
 	}
-	client := "?"
-	if ip, ok := remoteIP(r); ok {
-		client = ip.String()
-	}
-	if a.limited(client) {
-		a.signIn(r, "login_blocked", "Sign-in refused: too many failed attempts in a minute", false)
-		w.Header().Set("Retry-After", "60")
-		writeError(w, http.StatusTooManyRequests, "too many failed logins; wait a minute")
-		return
-	}
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
@@ -567,16 +607,25 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "no admin account yet: create one first")
 		return
 	}
+	client := a.clientKey(r)
+	if !a.attempt(client) {
+		if a.firstBlock(client) {
+			a.signIn(r, "login_blocked", "Sign-in refused: too many failed attempts in a minute", false)
+		}
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "too many failed logins; wait a minute")
+		return
+	}
 	// The config's account is "admin"; an empty username is accepted for it
 	// (older clients send only the password).
 	user := strings.TrimSpace(body.Username)
 	userOK := strings.EqualFold(user, acct.Username) || (fromConfig && user == "")
 	if !ok || bcrypt.CompareHashAndPassword([]byte(acct.PasswordHash), []byte(body.Password)) != nil || !userOK {
-		a.failed(client)
 		a.signIn(r, "login_failed", "Sign-in failed: wrong username or password", false)
 		writeError(w, http.StatusUnauthorized, "wrong username or password")
 		return
 	}
+	a.passed(client)
 	if err := a.setCookie(w, r, acct); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create a session")
 		return

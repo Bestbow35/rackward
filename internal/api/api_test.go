@@ -60,12 +60,11 @@ func TestHealthz(t *testing.T) {
 	}
 	var got struct {
 		Status, Database string
-		Build            BuildInfo
 	}
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != "ok" || got.Database != "ok" || got.Build.Version != "test" {
+	if got.Status != "ok" || got.Database != "ok" || strings.Contains(body, "version") {
 		t.Errorf("body: %s", body)
 	}
 }

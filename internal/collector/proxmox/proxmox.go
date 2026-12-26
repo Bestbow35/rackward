@@ -27,6 +27,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Kind is the collector type name.
@@ -182,7 +183,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 	// the collector's: if it runs late, only health is missing this time.
 	healthRaw := collector.Raw{}
 	healthDue := collector.HealthDue(ctx, c.name)
-	var healthWG sync.WaitGroup
+	var healthWG safe.Group
 	if healthDue {
 		hctx, cancel := ctx, context.CancelFunc(func() {})
 		if dl, ok := ctx.Deadline(); ok {
@@ -211,7 +212,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 	}
 	// Guest configs: a few at a time, so a large cluster doesn't hammer the API.
 	var mu sync.Mutex
-	var wg sync.WaitGroup
+	var wg safe.Group
 	sem := make(chan struct{}, 4)
 	var failed []string
 	for _, j := range jobs {

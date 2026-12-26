@@ -164,6 +164,27 @@ func TestLogSummaryAndPrune(t *testing.T) {
 	}
 }
 
+// Rackward's own records and received messages are capped apart: however much
+// a sender floods, the sign-ins stay (decision 0131).
+func TestPruneLogsKeepsOwnRecords(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	t0 := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
+	es := []model.LogEntry{{TS: t0, Origin: model.OriginRackward, Category: model.LogLogin, Severity: model.SevWarning, Message: "Sign-in failed"}}
+	for i := range 20 {
+		es = append(es, model.LogEntry{TS: t0.Add(time.Duration(i+1) * time.Second), Origin: model.OriginSyslog, Category: model.LogSystem,
+			Severity: model.SevInfo, Message: "junk"})
+	}
+	if _, err := s.SaveLogs(ctx, es); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.PruneLogs(ctx, t0.Add(-time.Hour), 5)
+	left, _ := s.Logs(ctx, LogQuery{})
+	if err != nil || n != 15 || len(left) != 6 || left[5].Message != "Sign-in failed" {
+		t.Errorf("pruned %d (%v), %d left", n, err, len(left))
+	}
+}
+
 func TestLogSummaryRecurring(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)

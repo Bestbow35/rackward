@@ -148,7 +148,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   loads each latest text (`State.Configs`); `Configs`, `Config`, `ConfigVersions`, `ConfigText` serve the API.
 - Upgrades (M19): `Open` copies an existing database (`VACUUM INTO <path>.pre-upgrade`, record
   `<path>.pre-upgrade.json`) before applying pending migrations and puts it back (owner kept) if one fails.
-  `Restore`, `ReadBackup`, `SchemaOf` (read-only), `LatestSchema` serve `rackward rollback` / `version`. The
+  A database with a newer schema than the binary's is refused (`ErrNewerSchema`, decision 0131). `Restore` sets the current
+  one aside (`AsideFile`), `ReadBackup`, `SchemaOf` (read-only), `LatestSchema` serve `rackward rollback` / `version`. The
   `upgradetest` build tag adds a migration that always fails (live check only).
   `TestUpgradeFromEveryRelease` upgrades each release's demo database (`testdata/store/synthetic-releases/`, one per release
   from `make upgrade-fixture`) and fails if any table loses rows or the store reads back less than was there.

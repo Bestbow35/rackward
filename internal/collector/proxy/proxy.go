@@ -18,12 +18,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Kinds.
@@ -210,7 +210,7 @@ type Cert struct {
 func ReadCerts(ctx context.Context, host string, port int, names []string) []Cert {
 	out := make([]Cert, len(names))
 	sem := make(chan struct{}, 4)
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for i, n := range names {
 		wg.Go(func() {
 			select {

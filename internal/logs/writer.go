@@ -27,6 +27,7 @@ type Writer struct {
 	Publish func([]model.LogEntry) // saved entries, for the live stream; optional
 
 	ch      chan model.LogEntry
+	own     chan model.LogEntry // Rackward's own records: a flood from outside can't crowd them out (decision 0131)
 	once    sync.Once
 	dropped atomic.Int64
 
@@ -37,6 +38,7 @@ type Writer struct {
 
 const (
 	writerBuffer = 20000
+	ownBuffer    = 2000
 	batchMax     = 500
 	flushEvery   = time.Second
 	resolverTTL  = 30 * time.Second
@@ -45,6 +47,7 @@ const (
 func (w *Writer) init() {
 	w.once.Do(func() {
 		w.ch = make(chan model.LogEntry, writerBuffer)
+		w.own = make(chan model.LogEntry, ownBuffer)
 		if w.Log == nil {
 			w.Log = slog.Default()
 		}
@@ -58,8 +61,12 @@ func (w *Writer) Record(e model.LogEntry) {
 	if e.ReceivedAt.IsZero() {
 		e.ReceivedAt = time.Now().UTC()
 	}
+	ch := w.ch
+	if e.Origin == model.OriginRackward {
+		ch = w.own
+	}
 	select {
-	case w.ch <- e:
+	case ch <- e:
 	default:
 		w.dropped.Add(1)
 	}
@@ -131,6 +138,8 @@ func (w *Writer) Run(ctx context.Context) {
 		case <-ctx.Done():
 			for {
 				select {
+				case e := <-w.own:
+					batch = append(batch, e)
 				case e := <-w.ch:
 					batch = append(batch, e)
 				default:
@@ -138,6 +147,8 @@ func (w *Writer) Run(ctx context.Context) {
 					return
 				}
 			}
+		case e := <-w.own:
+			batch = append(batch, e)
 		case e := <-w.ch:
 			batch = append(batch, e)
 			if len(batch) >= batchMax {

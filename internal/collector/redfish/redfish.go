@@ -26,6 +26,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Kind is the collector type name.
@@ -237,14 +238,13 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 	}
 	sem := make(chan struct{}, parallel)
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for _, j := range jobs {
-		wg.Add(1)
 		sem <- struct{}{}
-		go func() {
-			defer func() { <-sem; wg.Done() }()
+		wg.Go(func() {
+			defer func() { <-sem }()
 			j()
-		}()
+		})
 	}
 	wg.Wait()
 	if ctx.Err() != nil {

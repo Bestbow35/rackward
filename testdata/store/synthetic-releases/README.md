@@ -14,3 +14,6 @@ being released; commit it with the release. Never regenerate an old one: it stan
 
 The files up to v1.3.0 were made on 2026-12-02 by building each tag (`git archive vX.Y.Z`) and running its demo.
 v1.3.1 and later come from `make upgrade-fixture` at release time.
+
+Between v1.3.2 and v1.18.0 that was left out at most releases. On 2026-12-25 one was made, the same way as the first
+ones, for every schema that had none: the last release with each schema.

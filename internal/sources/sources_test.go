@@ -74,8 +74,20 @@ func TestSourcesStoredSealed(t *testing.T) {
 	if again[0] != cs[0] || again[1] != cs[1] {
 		t.Fatal("collectors not reused while unchanged")
 	}
-	// Edit without secrets keeps them; a new value replaces; "" clears.
-	if err := c.Update(ctx, "pve-01", Input{Fields: map[string]any{"url": "https://10.0.0.11:8006", "token_id": "rackward@pve!rackward"}}); err != nil {
+	// Edit without secrets keeps them, but not for another server (decision
+	// 0131); a new value replaces; "" clears.
+	moved := map[string]any{"url": "https://10.0.0.11:8006", "token_id": "rackward@pve!rackward"}
+	var inv *ErrInvalid
+	if err := c.Update(ctx, "pve-01", Input{Fields: moved}); !errors.As(err, &inv) || inv.Problems[0].Field != "token_secret" {
+		t.Fatalf("stored secret kept for a new address: %v", err)
+	}
+	if r := c.Test(ctx, Input{Name: "pve-01", Kind: "proxmox", Fields: moved}); r.OK || len(r.Problems) != 1 {
+		t.Fatalf("stored secret tested against a new address: %+v", r)
+	}
+	if err := c.Update(ctx, "pve-01", Input{Fields: map[string]any{"url": "https://bob:hunter2@10.0.0.10:8006", "token_id": "a@pve!x"}}); err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Fatalf("a login in the address: %v", err)
+	}
+	if err := c.Update(ctx, "pve-01", Input{Fields: map[string]any{"url": "https://10.0.0.10:8006/", "token_id": "rackward@pve!rackward"}}); err != nil {
 		t.Fatal(err)
 	}
 	x, _ := c.stored(ctx, "pve-01")

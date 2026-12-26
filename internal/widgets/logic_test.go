@@ -303,6 +303,58 @@ func (l lender) Lend(_ context.Context, from, name string) (Lent, error) {
 	return x, nil
 }
 
+// A stored key is only ever sent to the server it was entered for (decision
+// 0131): a new address needs the key again, for saving and for testing.
+func TestStoredSecretStaysWithItsServer(t *testing.T) {
+	box, err := secret.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen []string
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Header.Get("X-Api-Key"))
+	}))
+	defer other.Close()
+	m := &Manager{Store: &memStore{}, Box: box,
+		Lender: lender{"media/prowlarr": {Kind: "prowlarr", URL: other.URL, Fields: map[string]string{"api_key": "LENT-KEY"}}}}
+	ctx := context.Background()
+	key, typed := "TYPED-KEY-123", "NEW-KEY"
+	c := Config{Tile: "service:4", Slug: "prowlarr", URL: "http://10.0.0.20:9696", Secrets: map[string]*string{"key": &key}}
+	id, err := m.Add(ctx, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.ID, c.Secrets = id, nil
+	c.URL = "http://10.0.0.20:9696/prowlarr" // the same server
+	if err := m.Update(ctx, id, c); err != nil {
+		t.Errorf("another path: %v", err)
+	}
+	c.URL = other.URL
+	var inv *ErrInvalid
+	if err := m.Update(ctx, id, c); !errors.As(err, &inv) || !strings.Contains(err.Error(), "enter it again") {
+		t.Errorf("saved with a new address: %v", err)
+	}
+	if r := m.Test(ctx, id, c); r.OK || len(r.Problems) != 1 || len(seen) > 0 {
+		t.Errorf("tested with a new address: %+v, the other server saw %q", r, seen)
+	}
+	c.URL = "http://bob:hunter2@10.0.0.20:9696"
+	if err := m.Update(ctx, id, c); err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("a login in the address: %v", err)
+	}
+	c.URL, c.Secrets = other.URL, map[string]*string{"key": &typed}
+	if err := m.Update(ctx, id, c); err != nil {
+		t.Errorf("a new address with its key: %v", err)
+	}
+	// Borrowing drops the stored key; it doesn't come back with an address.
+	c.URL, c.Secrets, c.Borrow = "", nil, &BorrowRef{From: "media", Name: "prowlarr"}
+	if err := m.Update(ctx, id, c); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := m.Config(ctx, id); got.SecretsSet["key"] {
+		t.Error("the stored key stayed with a borrowed one")
+	}
+}
+
 func TestManagerSecretsAndBorrowing(t *testing.T) {
 	box, err := secret.New(make([]byte, 32))
 	if err != nil {

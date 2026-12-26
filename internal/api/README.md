@@ -22,6 +22,9 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   A link end's `label` is the port as people know it, and empty exactly when the port isn't known (a client
   seen in a MAC table, a cable added by hand without a port); it is never a placeholder like "?".
   Lists are sent as `[]`, never `null` (e.g. `GET /api/alerts` `targets` with no target set up).
+- Where a request comes from (`origin.go`, decision 0131): `clientAddr` (X-Forwarded-For only from a trusted proxy, read from
+  the right) is what the log and the limits use; `hostGuard` refuses names a website could point here, where no login stands in
+  between; the account is created only from nearby. A guess is counted before it is checked (`attempt`, `passed`).
 - First run (decision 0027): in `password` mode without a config hash, `GET /api/session` says `"setup": true`
   until `POST /api/setup {username, password, confirm}` (open, works once; logs that browser in) creates the
   account (`AccountStore`: `admin_account`). `POST /api/login {username, password}` (the config's hash is user

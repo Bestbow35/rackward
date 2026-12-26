@@ -10,6 +10,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -258,11 +259,9 @@ func (l *Loop) readSources(ctx context.Context) {
 		if !ok {
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			l.readSource(ctx, lr)
-		}()
+		wg.Go(func() {
+			_ = safe.Do(l.Log, "reading the log of "+lr.Name(), func() error { l.readSource(ctx, lr); return nil })
+		})
 	}
 	wg.Wait()
 }

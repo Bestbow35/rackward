@@ -390,6 +390,15 @@ func (s *Store) LastMirroredEvent(ctx context.Context) (int64, error) {
 	return id.Int64, err
 }
 
+// LastEvent is the newest event's ID (0 = none yet).
+func (s *Store) LastEvent(ctx context.Context) (int64, error) {
+	var id int64
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(max(id), 0) FROM event`).Scan(&id); err != nil {
+		return 0, fmt.Errorf("store: last event: %w", err)
+	}
+	return id, nil
+}
+
 // EventsAfter returns events with an ID above id, oldest first.
 func (s *Store) EventsAfter(ctx context.Context, id int64, limit int) ([]model.Event, error) {
 	var out []model.Event
@@ -511,17 +520,22 @@ func (s *Store) SaveEventsOnce(ctx context.Context, evs []model.Event, quiet tim
 	return out, tx.Commit()
 }
 
-// PruneLogs removes entries older than before, then the oldest beyond
-// maxRows (0 = no cap).
+// PruneLogs removes entries older than before, then the oldest beyond maxRows
+// (0 = no cap). Rackward's own records (sign-ins, changes, events) and what
+// others sent are counted apart, so a flood of messages can't push the audit
+// trail out (decision 0131).
 func (s *Store) PruneLogs(ctx context.Context, before time.Time, maxRows int) (int64, error) {
 	r, err := s.db.ExecContext(ctx, `DELETE FROM log_entry WHERE ts < ?`, ts(before))
 	if err != nil {
 		return 0, fmt.Errorf("store: prune logs: %w", err)
 	}
 	n, _ := r.RowsAffected()
-	if maxRows > 0 {
+	if maxRows <= 0 {
+		return n, nil
+	}
+	for _, own := range []bool{true, false} {
 		r, err = s.db.ExecContext(ctx, `DELETE FROM log_entry WHERE id IN
-			(SELECT id FROM log_entry ORDER BY ts DESC, id DESC LIMIT -1 OFFSET ?)`, maxRows)
+			(SELECT id FROM log_entry WHERE (origin = 'rackward') = ? ORDER BY ts DESC, id DESC LIMIT -1 OFFSET ?)`, own, maxRows)
 		if err != nil {
 			return n, fmt.Errorf("store: prune logs: %w", err)
 		}

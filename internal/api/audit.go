@@ -2,7 +2,6 @@ package api
 
 import (
 	"net/http"
-	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -117,23 +116,6 @@ var auditActions = map[string]auditAction{
 }
 
 var pathParams = []string{"id", "name", "link", "device", "key", "subject", "port"}
-
-// clientAddr is where a request came from: the forwarded client when a
-// trusted proxy sent it, else the peer.
-func (a *auth) clientAddr(r *http.Request) string {
-	if a.fromTrustedProxy(r) {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			c, _, _ := strings.Cut(xff, ",")
-			if ip, err := netip.ParseAddr(strings.TrimSpace(c)); err == nil {
-				return ip.Unmap().String()
-			}
-		}
-	}
-	if ip, ok := remoteIP(r); ok {
-		return ip.String()
-	}
-	return ""
-}
 
 func (a *auth) record(e model.LogEntry) {
 	if a.audit == nil {

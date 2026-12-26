@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/home"
@@ -796,6 +797,7 @@ func (s *server) widgetStream(w http.ResponseWriter, r *http.Request) {
 	for {
 		n, rerr := st.Body.Read(buf)
 		if n > 0 {
+			_ = rc.SetWriteDeadline(time.Now().Add(writeWait))
 			if _, err := w.Write(buf[:n]); err != nil {
 				return // the page went away
 			}

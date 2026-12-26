@@ -19,6 +19,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/secret"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -286,6 +287,9 @@ func (c *Catalog) Add(ctx context.Context, in AppInput) error {
 	return nil
 }
 
+// keyAgain: a stored key isn't sent to another server (decision 0131).
+const keyAgain = "enter it again: the address changed, and a stored key isn't sent to another one"
+
 // Update edits a UI-added app; a nil APIKey keeps the stored key.
 func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
 	if c.inConfig(name) {
@@ -304,6 +308,9 @@ func (c *Catalog) Update(ctx context.Context, name string, in AppInput) error {
 		in.URL = cur.URL
 	}
 	keep := in.APIKey == nil
+	if keep && cur.SealedKey != "" && !config.SameServer(cur.URL, in.URL) {
+		return &ErrInvalid{Problems: []config.FieldProblem{{Field: "api_key", Message: keyAgain}}}
+	}
 	key := ""
 	if keep {
 		if cur.SealedKey != "" {
@@ -390,13 +397,18 @@ func (c *Catalog) Test(ctx context.Context, in AppInput) TestResult {
 	case in.APIKey != nil:
 		key = strings.TrimSpace(*in.APIKey)
 	case in.Name != "":
+		at := ""
 		if cur, err := c.stored(ctx, in.Name); err == nil && cur.SealedKey != "" && c.Box != nil {
 			key, _ = c.Box.Open(cur.SealedKey, context4(cur.Name))
+			at = cur.URL
 		}
 		for _, a := range c.Config {
 			if strings.EqualFold(a.Name, in.Name) {
-				key = a.APIKey
+				key, at = a.APIKey, a.URL
 			}
+		}
+		if key != "" && !config.SameServer(at, in.URL) {
+			return TestResult{Error: "API key: " + keyAgain}
 		}
 	}
 	if err := c.check(AppInput{Name: "test", Kind: in.Kind, URL: in.URL, Insecure: in.Insecure}, key); err != nil {
@@ -602,7 +614,7 @@ func (c *Catalog) Suggest(ctx context.Context) ([]Suggestion, error) {
 	var mu sync.Mutex
 	var out []Suggestion
 	sem := make(chan struct{}, 8)
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for _, cd := range cands {
 		wg.Go(func() {
 			sem <- struct{}{}

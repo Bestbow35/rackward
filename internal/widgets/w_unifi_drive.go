@@ -37,10 +37,11 @@ func init() {
 	from := []string{"storage"}
 	pools := func(d Docs) ([]map[string]any, error) {
 		a, _ := get(d, "storage", "pools").([]any)
-		if len(a) == 0 {
+		ps := objs(a)
+		if len(ps) == 0 {
 			return nil, errorText("UniFi Drive has no storage pools")
 		}
-		return objs(a), nil
+		return ps, nil
 	}
 	sum := func(key string) func(Docs, *Conf) (any, error) {
 		return func(d Docs, _ *Conf) (any, error) {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Port is a well-known port discovery tries on every guest.
@@ -271,7 +272,7 @@ func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 	var mu sync.Mutex
 	open := map[int]string{} // port → first IP
 	sem := make(chan struct{}, par)
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for _, ip := range t.IPs {
 		for _, port := range list {
 			h := hit{ip, port}

@@ -181,6 +181,8 @@ treats `!` as history expansion.
 - Every source gets a **dedicated, read-only** identity named `rackward`, never your admin login.
 - "The login works" proves nothing about permissions. Every section below includes a step
   that proves the account **cannot** do admin things.
+- **A stored password or key goes only to the server you entered it for.** Change a source's, media app's or widget's
+  address to another server and Rackward asks for it again. Put no username or password into an address: it's refused.
 - Rackward only issues reads (plan §1). The one exception is SwitchOS, which has no
   read-only accounts (§5); there Rackward only sends GET requests.
 - **Rackward is read-only unless you turn actions on** (§14h): then only what `config.yaml`
@@ -205,13 +207,19 @@ decision 0009). Pick one:
   ```
   A login lasts `server.session_ttl` (7 days), across restarts and updates. Logging out ends it, and changing the
   password ends every other browser's.
-  After 5 wrong passwords from one address, logins from it are refused for a minute.
+  After 5 wrong passwords from one address, logins from it are refused for a minute. Behind a reverse proxy on
+  another host, list the proxy in `server.trusted_proxies`: otherwise everybody behind it counts as one address.
+  The account can only be created from your own network. To set it up from outside, put a password hash in the
+  config (below) or go through an SSH tunnel.
 - **`proxy`**: your reverse proxy (Authelia, authentik, oauth2-proxy…) logs users in and sends
   their name in `server.proxy_header` (default `Remote-User`). Rackward trusts that header
   **only** from `server.trusted_proxies` (default: loopback). Make the proxy overwrite the
   header so clients can't set it themselves.
 - **`none`**: no login, logged as a warning at start-up. Use it only when something else
   already protects the port, e.g. `listen: 127.0.0.1:8080` behind an SSH tunnel.
+  Without a login Rackward answers only to an IP address, a local name (`nas`, `rackward.lan`, `….local`,
+  `….home.arpa`, `….internal`) and the name in `base_url`. That keeps a website you visit from reading your
+  network through your browser. Opened under another name it says so: add that name to `server.allowed_hosts`.
 
 If `base_url` is `https://…`, the session cookie is marked `Secure`.
 
@@ -1962,7 +1970,9 @@ sent, as when the internet was out. Anything still down
 repeat about the same thing. It's dropped if it clears in the meantime.
 
 **History:** the Alerts page (or `rackward alerts list`) shows every incident, the alerts folded
-into it, and each message with its delivery state.
+into it, and each message with its delivery state. A message that can't be delivered is tried again, first after a minute and
+then less often, up to every half hour: as long as the problem lasts, and for a day for an "it's back" message. That also holds
+across a restart. Until it arrives, the Alerts page shows it as *not delivered yet*, with the reason.
 
 ---
 
@@ -2377,7 +2387,8 @@ logs:
   interval: 1m
   backfill: 24h
   retention: 2160h         # 90 days
-  max_entries: 500000      # the oldest go first; 0 = no cap
+  max_entries: 500000      # the oldest go first; 0 = no cap. Received messages and Rackward's own records
+                           # (sign-ins, changes, events) count apart, so a flood can't push those out
   keep_debug: false
 ```
 
@@ -2624,9 +2635,10 @@ can match.
   fails it puts the copy back and stops. If the new version doesn't come up within 30 seconds, the installer rolls
   back to the previous binary and database by itself.
 - **Rolling back later:** `sudo rackward rollback -config /etc/rackward/config.yaml` stops the service, puts the
-  previous binary back (the other one is kept as `rackward.failed`) and, if the upgrade migrated the database, the
-  copy from before it. It asks first: everything recorded since the upgrade is lost. (From v1.2.1
-  `sudo rackward rollback` is enough.)
+  previous binary back (the other one is kept as `rackward.failed`) and, if the previous version doesn't know the
+  database's schema, the copy from before the upgrade. It says first which of the two it will do and asks. The database
+  as it was stays next to it as `rackward.db.before-rollback`. (From v1.2.1 `sudo rackward rollback` is enough.)
+  A version older than the database refuses to start instead of writing to it.
 
 ---
 

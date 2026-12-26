@@ -89,7 +89,10 @@ func TestMediaSetupAPI(t *testing.T) {
 	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/media/apps/plex", `{"url":"http://x"}`); resp.StatusCode != 409 {
 		t.Fatalf("edit a config app: %d", resp.StatusCode)
 	}
-	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/media/apps/sonarr", `{"url":"http://10.0.3.149:8989","enabled":false}`); resp.StatusCode != 200 {
+	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/media/apps/sonarr", `{"url":"http://10.0.3.149:8989","enabled":false}`); resp.StatusCode != 400 {
+		t.Fatalf("a new address without the key: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, nil, "PUT", srv.URL+"/api/media/apps/sonarr", `{"url":"http://10.0.3.149:8989","api_key":"`+key+`","enabled":false}`); resp.StatusCode != 200 {
 		t.Fatalf("edit: %d", resp.StatusCode)
 	}
 	if resp, body := do(t, nil, "POST", srv.URL+"/api/media/test", `{"kind":"sonarr","url":"http://127.0.0.1:1","api_key":"k"}`); resp.StatusCode != 200 ||

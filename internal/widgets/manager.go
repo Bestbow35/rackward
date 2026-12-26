@@ -14,6 +14,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/secret"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -157,7 +158,7 @@ func (m *Manager) List(ctx context.Context) ([]Config, error) {
 	}
 	out := make([]Config, 0, len(ws))
 	for _, w := range ws {
-		out = append(out, m.config(w))
+		out = append(out, m.shown(w))
 	}
 	return out, nil
 }
@@ -199,7 +200,15 @@ func (m *Manager) Config(ctx context.Context, id int64) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	return m.config(w), nil
+	return m.shown(w), nil
+}
+
+// shown is a widget's settings for outside this package: an address stored
+// with a password in it (before decision 0131) doesn't show it.
+func (m *Manager) shown(w store.HomeWidget) Config {
+	c := m.config(w)
+	c.URL = config.HideLogin(c.URL)
+	return c
 }
 
 // check validates a widget's settings against its Def; plain are the secrets
@@ -291,6 +300,8 @@ func (m *Manager) check(ctx context.Context, c *Config, plain map[string]string)
 	if lent == nil && !d.NoURL {
 		if err := d.CheckURL(c.URL); err != nil {
 			probs = append(probs, err.Error())
+		} else if config.HasLogin(c.URL) {
+			probs = append(probs, "leave the username and password out of the address: they'd be stored unencrypted")
 		}
 	}
 	if lent != nil || d.NoURL {
@@ -445,6 +456,51 @@ func (d *Def) docNames() []string {
 // DocNames lists the answers custom fields can point into.
 func (d *Def) DocNames() []string { return d.docNames() }
 
+// SecretsAgain says whether changed settings reach another server than the
+// stored ones do, and which stored secrets then have to be entered again (by
+// their labels): none is sent to an address it wasn't given for (decision
+// 0131). A borrowed source or media app brings its own.
+func SecretsAgain(cur, next Config) (moved bool, again []string) {
+	d, ok := Get(next.Slug)
+	if !ok || d.NoURL {
+		return false, nil
+	}
+	if next.Borrow != nil {
+		return cur.Borrow == nil || *cur.Borrow != *next.Borrow, nil
+	}
+	if cur.Borrow == nil && config.SameServer(cur.URL, next.URL) {
+		return false, nil
+	}
+	for _, in := range d.Inputs {
+		if v, given := next.Secrets[in.Name]; cur.SecretsSet[in.Name] && (!given || v == nil) {
+			again = append(again, in.Label)
+		}
+	}
+	return true, again
+}
+
+// newSecrets is plainSecrets for changed settings of a stored widget (cur;
+// nil = a new one).
+func (m *Manager) newSecrets(cur *store.HomeWidget, c Config) (map[string]string, error) {
+	if cur == nil {
+		return m.plainSecrets(nil, c.Secrets)
+	}
+	moved, again := SecretsAgain(m.config(*cur), c)
+	if !moved {
+		return m.plainSecrets(cur, c.Secrets)
+	}
+	if len(again) > 0 {
+		var probs []string
+		for _, label := range again {
+			probs = append(probs, label+": enter it again: the address changed, and a stored secret isn't sent to another one")
+		}
+		return nil, &ErrInvalid{Problems: probs}
+	}
+	bare := *cur
+	bare.Secrets = nil
+	return m.plainSecrets(&bare, c.Secrets)
+}
+
 // plainSecrets merges a change into the stored secrets (opened).
 func (m *Manager) plainSecrets(w *store.HomeWidget, in map[string]*string) (map[string]string, error) {
 	out := map[string]string{}
@@ -538,7 +594,7 @@ func (m *Manager) Update(ctx context.Context, id int64, c Config) error {
 	if err != nil {
 		return err
 	}
-	plain, err := m.plainSecrets(&cur, c.Secrets)
+	plain, err := m.newSecrets(&cur, c)
 	if err != nil {
 		return err
 	}
@@ -765,7 +821,10 @@ func (m *Manager) Test(ctx context.Context, id int64, c Config) TestResult {
 		cur = &w
 		c.ID = id
 	}
-	plain, err := m.plainSecrets(cur, c.Secrets)
+	plain, err := m.newSecrets(cur, c)
+	if bad := new(ErrInvalid); errors.As(err, &bad) {
+		return TestResult{Problems: bad.Problems, Error: "fix the settings first"}
+	}
 	if err != nil {
 		return TestResult{Error: err.Error()}
 	}

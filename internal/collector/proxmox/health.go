@@ -16,6 +16,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/health"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Health raw files (M7). Per node, under nodes/<node>/.
@@ -61,7 +62,7 @@ func (c *Collector) fetchHealth(ctx context.Context, node string) (collector.Raw
 	n := "/nodes/" + url.PathEscape(node)
 	raw := collector.Raw{}
 	var mu sync.Mutex
-	var wg sync.WaitGroup
+	var wg safe.Group
 	var firstErr error
 	for _, e := range []struct{ file, path string }{
 		{DisksFile(node), n + "/disks/list"},

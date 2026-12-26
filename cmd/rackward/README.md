@@ -21,8 +21,9 @@ Keep this thin: parse flags, load config, wire packages, run.
   (`demo.SeedNotes`) once, after the first cycle, on a fresh demo database.
 - `reset-login` deletes the account kept in the database (forgotten password and no recovery code); restart, then
   the UI asks again, or the config password applies again if there is one (decision 0044).
-- `rollback` (M19, decision 0034) puts back `<binary>.prev` (kept by install.sh) and, when the upgrade migrated the
-  database, the pre-upgrade copy; stops / starts the unit unless `-no-service`; asks unless `-yes`. `version` also
+- `rollback` (M19, decisions 0034, 0131) puts back `<binary>.prev` (kept by install.sh) and, when that version doesn't know
+  the database's schema (it is asked: `version`), the pre-upgrade copy; the database is kept as `.before-rollback`. As root, the
+  database's part runs as the data folder's owner (the internal command `rollback-database`); stops / starts the unit unless `-no-service`; asks unless `-yes`. `version` also
   prints the newest database schema the binary knows.
 - `hash-password [-cost 10]` reads a password (prompted twice without echo on a terminal, else one line
   from stdin) and prints its bcrypt hash for `server.admin_password_hash`.

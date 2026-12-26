@@ -71,12 +71,21 @@ func TestCatalogStoresKeysEncrypted(t *testing.T) {
 	if again[1] != srcs[1] {
 		t.Fatal("client not reused")
 	}
-	// Edit without a key keeps it; with one replaces it.
-	if err := c.Update(ctx, "sonarr", AppInput{URL: "http://10.0.3.149:8989"}); err != nil {
+	// Edit without a key keeps it, but not for another server (decision
+	// 0131); with one replaces it.
+	if err := c.Update(ctx, "sonarr", AppInput{URL: "http://10.0.3.149:8989"}); err == nil {
+		t.Fatal("stored key kept for a new address")
+	}
+	for _, name := range []string{"sonarr", "plex"} { // plex: the config's key
+		if r := c.Test(ctx, AppInput{Name: name, Kind: name, URL: "http://10.0.3.149:8989"}); r.OK || !strings.Contains(r.Error, "enter it again") {
+			t.Fatalf("%s: stored key tested against a new address: %+v", name, r)
+		}
+	}
+	if err := c.Update(ctx, "sonarr", AppInput{URL: "http://10.0.3.14:8989/sonarr"}); err != nil {
 		t.Fatal(err)
 	}
 	srcs, _ = c.Sources(ctx)
-	if srcs[1].Key != key || srcs[1].URL != "http://10.0.3.149:8989" {
+	if srcs[1].Key != key || srcs[1].URL != "http://10.0.3.14:8989/sonarr" {
 		t.Fatalf("after edit: %+v", srcs[1])
 	}
 	if err := c.Update(ctx, "sonarr", AppInput{URL: "http://10.0.3.149:8989", APIKey: ptr("newkey")}); err != nil {

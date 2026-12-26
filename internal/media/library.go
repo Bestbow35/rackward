@@ -13,9 +13,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -42,7 +42,7 @@ func IsManager(kind string) bool { return slices.Contains(managerKinds, kind) }
 func (f *Fetcher) libraries(ctx context.Context, snap *Snapshot, w *raw) {
 	ctx, cancel := context.WithTimeout(ctx, libraryTimeout)
 	defer cancel()
-	var wg sync.WaitGroup
+	var wg safe.Group
 	for _, s := range f.Sources {
 		a := snap.app(s.Name)
 		if !f.Library[s.Name] || !hasLibrary(s.Kind) || a == nil || !a.Up {

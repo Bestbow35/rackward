@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -197,8 +198,9 @@ func (l *Loop) Round(ctx context.Context, all bool) (int, error) {
 				return
 			}
 			defer func() { <-sem }()
-			w := l.read(ctx, j)
-			if ctx.Err() != nil {
+			var w store.WebIdent
+			err := safe.Do(l.Log, "reading a page for Home", func() error { w = l.read(ctx, j); return nil })
+			if err != nil || ctx.Err() != nil {
 				return
 			}
 			if err := l.Store.SaveWebIdent(ctx, w); err != nil {

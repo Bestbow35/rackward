@@ -79,12 +79,12 @@ func TestESXiIsAnSNMPSourceListedWithServers(t *testing.T) {
 		t.Fatalf("collectors %v %v", cs, err)
 	}
 	// Edited with its own form, it stays an ESXi source and keeps its passwords.
-	if err := c.Update(ctx, "esxi-01", Input{Fields: map[string]any{"target": "10.0.0.21", "version": "v3", "username": "rackward",
+	if err := c.Update(ctx, "esxi-01", Input{Fields: map[string]any{"target": "10.0.0.20", "version": "v3", "username": "rackward2",
 		"auth_protocol": "SHA", "priv_protocol": "AES"}}); err != nil {
 		t.Fatal(err)
 	}
 	x, _ := c.stored(ctx, "esxi-01")
-	if x.Kind != "esxi" || x.Fields["target"] != "10.0.0.21" || x.Secrets["auth_password"] == "" {
+	if x.Kind != "esxi" || x.Fields["username"] != "rackward2" || x.Secrets["auth_password"] == "" {
 		t.Fatalf("after edit: %+v", x)
 	}
 	// A setting the ESXi form doesn't have is refused, though snmp has it.
