@@ -1,0 +1,15 @@
+{
+ "items": [
+  {
+   "metadata": {
+    "name": "hello.example.internal",
+    "namespace": "web"
+   },
+   "spec": {
+    "ref": {
+     "name": "hello"
+    }
+   }
+  }
+ ]
+}

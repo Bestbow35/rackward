@@ -298,6 +298,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if st.WiFi, err = s.loadWiFi(ctx); err != nil {
 		return nil, err
 	}
+	if st.Clusters, err = s.loadClusters(ctx); err != nil {
+		return nil, err
+	}
 	if st.ManualWiFi, err = s.loadManualWiFi(ctx); err != nil {
 		return nil, err
 	}
@@ -718,6 +721,9 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 	}
 	// Wi-Fi (M23): access points' radios and clients, rewritten whole.
 	if err := saveWiFi(ctx, tx, next); err != nil {
+		return nil, err
+	}
+	if err := saveClusters(ctx, tx, next); err != nil {
 		return nil, err
 	}
 

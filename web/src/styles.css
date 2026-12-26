@@ -16905,3 +16905,121 @@ button.ac-to-quiet[aria-expanded="true"] {
     transition: none;
   }
 }
+
+/* Cluster (decision 0139) */
+.kc-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.kc-tools input[type="search"] {
+  flex: 0 1 220px;
+}
+.kc-scroll {
+  overflow-x: auto;
+}
+.kc-canvas {
+  position: relative;
+}
+.kc-canvas > svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.kc-col {
+  position: absolute;
+  top: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.kc-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 3px;
+  padding: 6px 12px;
+  text-align: left;
+  background: var(--node-bg);
+  border-color: var(--node-border);
+}
+.kc-node[aria-pressed="false"] {
+  color: var(--ink);
+}
+.kc-node[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.kc-node.off {
+  opacity: 0.35;
+}
+.kc-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.kc-name b,
+.kc-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kc-name b {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+}
+.kc-name small,
+.kc-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.kc-edge {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+.kc-edge.kc-traffic {
+  stroke: var(--accent);
+}
+.kc-edge.bad {
+  stroke: var(--down);
+}
+.kc-edge.on {
+  stroke-width: 2.4;
+  opacity: 1;
+}
+.kc-edge.off {
+  opacity: 0.12;
+}
+.kc-note {
+  margin: 14px 0 0;
+}
+.kc-details header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.kc-details h3,
+.kc-details h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.kc-details h4 {
+  margin-top: 14px;
+}
+.kc-image {
+  overflow-wrap: anywhere;
+}
+.kc-list {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}

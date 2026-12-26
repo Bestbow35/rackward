@@ -502,6 +502,8 @@ type Kubernetes struct {
 	Common     `yaml:",inline"`
 	Token      string `yaml:"token"`
 	Namespaces string `yaml:"namespaces"`
+	// Prometheus with Istio's numbers: the requests between apps are read from it. Optional.
+	Prometheus string `yaml:"prometheus"`
 }
 
 // Pihole is a Pi-hole v6 server, read over its API with its web password or

@@ -1,50 +1,556 @@
 {
-  "items": [
-    {
-      "metadata": { "name": "grafana-0", "namespace": "monitoring" },
-      "spec": {
-        "nodeName": "node-a",
-        "containers": [{ "name": "grafana", "image": "grafana/grafana:11.4.0" }]
-      },
-      "status": {
-        "phase": "Running",
-        "containerStatuses": [
-          {
-            "name": "grafana",
-            "image": "grafana/grafana:11.4.0",
-            "imageID": "docker-pullable://grafana/grafana@sha256:1111111111111111111111111111111111111111111111111111111111111111",
-            "ready": true,
-            "restartCount": 0
-          }
-        ]
-      }
+ "items": [
+  {
+   "metadata": {
+    "name": "grafana-7d9f8c6b5-x2k4p",
+    "namespace": "monitoring",
+    "labels": {
+     "app": "grafana",
+     "pod-template-hash": "7d9f8c6b5"
     },
-    {
-      "metadata": { "name": "broken-api-0", "namespace": "apps" },
-      "spec": {
-        "nodeName": "node-a",
-        "containers": [{ "name": "api", "image": "example/api:v1" }]
-      },
-      "status": {
-        "phase": "Running",
-        "containerStatuses": [
-          {
-            "name": "api",
-            "image": "example/api:v1",
-            "ready": false,
-            "restartCount": 5,
-            "state": { "waiting": { "reason": "CrashLoopBackOff" } }
-          }
-        ]
-      }
+    "ownerReferences": [
+     {
+      "kind": "ReplicaSet",
+      "name": "grafana-7d9f8c6b5",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/grafana/grafana:11.4.0"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/grafana/grafana:11.4.0",
+      "imageID": "docker.io/grafana/grafana@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "shop-7d9f8c6b5-a1b2c",
+    "namespace": "apps",
+    "labels": {
+     "app": "shop",
+     "pod-template-hash": "7d9f8c6b5"
     },
-    {
-      "metadata": { "name": "done-job-1", "namespace": "batch" },
-      "spec": {
-        "nodeName": "node-a",
-        "containers": [{ "name": "job", "image": "alpine:3.20" }]
-      },
-      "status": { "phase": "Succeeded" }
-    }
-  ]
+    "ownerReferences": [
+     {
+      "kind": "ReplicaSet",
+      "name": "shop-7d9f8c6b5",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/example/shop:2.1"
+     },
+     {
+      "name": "istio-proxy",
+      "image": "docker.io/istio/proxyv2:1.24.1"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "istio-proxy",
+      "image": "docker.io/istio/proxyv2:1.24.1",
+      "imageID": "docker.io/istio/proxyv2@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "ready": true
+     },
+     {
+      "name": "main",
+      "image": "docker.io/example/shop:2.1",
+      "imageID": "docker.io/example/shop@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "shop-7d9f8c6b5-d3e4f",
+    "namespace": "apps",
+    "labels": {
+     "app": "shop",
+     "pod-template-hash": "7d9f8c6b5"
+    },
+    "ownerReferences": [
+     {
+      "kind": "ReplicaSet",
+      "name": "shop-7d9f8c6b5",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-b",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/example/shop:2.1"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "False"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/example/shop:2.1",
+      "imageID": "docker.io/example/shop@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": false
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "broken-api-7d9f8c6b5-q9w8e",
+    "namespace": "apps",
+    "labels": {
+     "app": "broken-api",
+     "pod-template-hash": "7d9f8c6b5"
+    },
+    "ownerReferences": [
+     {
+      "kind": "ReplicaSet",
+      "name": "broken-api-7d9f8c6b5",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/example/api:v1"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "False"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/example/api:v1",
+      "imageID": "docker.io/example/api@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": false,
+      "state": {
+       "waiting": {
+        "reason": "CrashLoopBackOff"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "shop-db-1",
+    "namespace": "apps",
+    "labels": {
+     "cnpg.io/cluster": "shop-db",
+     "role": "primary"
+    },
+    "ownerReferences": [
+     {
+      "kind": "Cluster",
+      "name": "shop-db",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "ghcr.io/cloudnative-pg/postgresql:17.2"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "ghcr.io/cloudnative-pg/postgresql:17.2",
+      "imageID": "ghcr.io/cloudnative-pg/postgresql@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "cache-0",
+    "namespace": "apps",
+    "labels": {
+     "app": "cache"
+    },
+    "ownerReferences": [
+     {
+      "kind": "StatefulSet",
+      "name": "cache",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/valkey/valkey:8.0"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/valkey/valkey:8.0",
+      "imageID": "docker.io/valkey/valkey@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "big-0",
+    "namespace": "apps",
+    "labels": {
+     "app": "big"
+    },
+    "ownerReferences": [
+     {
+      "kind": "StatefulSet",
+      "name": "big",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/example/big:1"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Pending",
+    "conditions": [
+     {
+      "type": "PodScheduled",
+      "status": "False",
+      "reason": "Unschedulable"
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "hello-00001-deployment-5c8d-zz9xx",
+    "namespace": "web",
+    "labels": {
+     "serving.knative.dev/service": "hello",
+     "pod-template-hash": "5c8d"
+    },
+    "ownerReferences": [
+     {
+      "kind": "ReplicaSet",
+      "name": "hello-00001-deployment-5c8d",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/example/hello:1"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/example/hello:1",
+      "imageID": "docker.io/example/hello@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "svclb-traefik-abcde",
+    "namespace": "kube-system",
+    "labels": {},
+    "ownerReferences": [
+     {
+      "kind": "DaemonSet",
+      "name": "svclb-traefik",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/rancher/klipper-lb:v0.4.9"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/rancher/klipper-lb:v0.4.9",
+      "imageID": "docker.io/rancher/klipper-lb@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "kube-apiserver-node-a",
+    "namespace": "kube-system",
+    "labels": {},
+    "ownerReferences": [
+     {
+      "kind": "Node",
+      "name": "node-a",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "registry.k8s.io/kube-apiserver:v1.31.4"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "registry.k8s.io/kube-apiserver:v1.31.4",
+      "imageID": "registry.k8s.io/kube-apiserver@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "backup-29384756-7hq2m",
+    "namespace": "batch",
+    "labels": {},
+    "ownerReferences": [
+     {
+      "kind": "Job",
+      "name": "backup-29384756",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/library/alpine:3.20"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/library/alpine:3.20",
+      "imageID": "docker.io/library/alpine@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "done-job-1",
+    "namespace": "batch",
+    "labels": {},
+    "ownerReferences": [
+     {
+      "kind": "Job",
+      "name": "done-job",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/library/alpine:3.20"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Succeeded",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "True"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/library/alpine:3.20",
+      "imageID": "docker.io/library/alpine@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": true
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "shop-evicted",
+    "namespace": "apps",
+    "labels": {
+     "app": "shop",
+     "pod-template-hash": "7d9f8c6b5"
+    },
+    "ownerReferences": [
+     {
+      "kind": "ReplicaSet",
+      "name": "shop-7d9f8c6b5",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-a",
+    "containers": [
+     {
+      "name": "main",
+      "image": "docker.io/example/shop:2.1"
+     }
+    ]
+   },
+   "status": {
+    "phase": "Failed",
+    "conditions": [
+     {
+      "type": "Ready",
+      "status": "False"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "name": "main",
+      "image": "docker.io/example/shop:2.1",
+      "imageID": "docker.io/example/shop@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ready": false
+     }
+    ]
+   }
+  }
+ ]
 }

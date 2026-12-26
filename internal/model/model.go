@@ -52,6 +52,7 @@ const (
 	PortNoteLoopback    = "loopback"     // published on 127.0.0.1 only
 	PortNoteUDP         = "udp"          // UDP only
 	PortNoteNone        = "no_ports"     // publishes nothing
+	PortNoteCluster     = "cluster"      // an app in a Kubernetes cluster: reached through the cluster's nodes, where its ports are checked
 )
 
 // Device is a physical or virtual thing with an identity.

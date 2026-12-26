@@ -35,6 +35,7 @@ Contract for every subpackage:
 | pbs | M18 (decision 0033) | Proxmox Backup Server REST, Audit token, GET only: datastores + usage, newest backup per guest / host, verify / prune / sync / GC jobs, failed backup tasks |
 | backupfile (`backup_status`) | M18 (decision 0033) | a JSON status file over HTTP(S) or `file://`: `restic snapshots --json`, `borg list|info --json`, Rackward's own format |
 | docker | M14 (decision 0029) | Docker Engine API through a read-only socket proxy (or a unix socket), GET only: host, containers (guests), images + digests, published ports, macvlan/ipvlan addresses, health checks. Data source only |
+| kubernetes | decision 0139 | Kubernetes API with a ServiceAccount token, GET only: nodes, workloads (never single pods) as guests of the cluster, services, Ingresses, what uses what; optional: Istio's request counts from a Prometheus |
 | portainer | M14 (decision 0029) | Portainer API with an access token, GET only: every Docker environment it manages, through its Docker proxy |
 | truenas | M7, M18 | JSON-RPC over WebSocket (decisions 0005, 0016): system, NICs, apps; pools, disks, temperatures, disk alerts; replication / cloud sync / rsync / snapshot tasks, dataset names (M18); `update.status` (M19) |
 | unraid | M12 | GraphQL API (`POST /graphql`, queries only), Viewer API key (decision 0026): system, NICs, containers, VMs; array, disks, cache pools, shares, parity |

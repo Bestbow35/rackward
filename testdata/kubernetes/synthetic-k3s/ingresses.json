@@ -1,28 +1,67 @@
 {
-  "items": [
-    {
-      "metadata": { "name": "grafana-ing", "namespace": "monitoring" },
-      "spec": {
-        "tls": [{ "hosts": ["grafana.lab.local"] }],
-        "rules": [
-          {
-            "host": "grafana.lab.local",
-            "http": {
-              "paths": [
-                {
-                  "path": "/",
-                  "backend": {
-                    "service": {
-                      "name": "grafana",
-                      "port": { "number": 3000 }
-                    }
-                  }
-                }
-              ]
-            }
+ "items": [
+  {
+   "metadata": {
+    "name": "grafana",
+    "namespace": "monitoring"
+   },
+   "spec": {
+    "tls": [
+     {
+      "hosts": [
+       "grafana.example.internal"
+      ]
+     }
+    ],
+    "rules": [
+     {
+      "host": "grafana.example.internal",
+      "http": {
+       "paths": [
+        {
+         "path": "/",
+         "backend": {
+          "service": {
+           "name": "grafana",
+           "port": {
+            "number": 3000
+           }
           }
-        ]
+         }
+        }
+       ]
       }
-    }
-  ]
+     }
+    ]
+   }
+  },
+  {
+   "metadata": {
+    "name": "shop",
+    "namespace": "apps"
+   },
+   "spec": {
+    "rules": [
+     {
+      "host": "shop.example.internal",
+      "http": {
+       "paths": [
+        {
+         "path": "/store/",
+         "backend": {
+          "service": {
+           "name": "shop",
+           "port": {
+            "name": "http"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
 }

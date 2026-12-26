@@ -1,0 +1,26 @@
+{
+ "items": [
+  {
+   "metadata": {
+    "name": "svclb-traefik",
+    "namespace": "kube-system"
+   },
+   "spec": {
+    "template": {
+     "metadata": {},
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/rancher/klipper-lb:v0.4.9"
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "desiredNumberScheduled": 2,
+    "numberReady": 1
+   }
+  }
+ ]
+}

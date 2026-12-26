@@ -1,0 +1,58 @@
+{
+ "data": {
+  "result": [
+   {
+    "metric": {
+     "source_workload_namespace": "apps",
+     "source_workload": "shop",
+     "destination_workload_namespace": "apps",
+     "destination_workload": "cache",
+     "response_code": "200"
+    },
+    "value": [
+     1790000000,
+     "120.4"
+    ]
+   },
+   {
+    "metric": {
+     "source_workload_namespace": "apps",
+     "source_workload": "shop",
+     "destination_workload_namespace": "apps",
+     "destination_workload": "cache",
+     "response_code": "503"
+    },
+    "value": [
+     1790000000,
+     "3"
+    ]
+   },
+   {
+    "metric": {
+     "source_workload_namespace": "apps",
+     "source_workload": "shop",
+     "destination_workload_namespace": "web",
+     "destination_workload": "hello-00001-deployment",
+     "response_code": "200"
+    },
+    "value": [
+     1790000000,
+     "7"
+    ]
+   },
+   {
+    "metric": {
+     "source_workload_namespace": "unknown",
+     "source_workload": "unknown",
+     "destination_workload_namespace": "apps",
+     "destination_workload": "shop",
+     "response_code": "200"
+    },
+    "value": [
+     1790000000,
+     "9"
+    ]
+   }
+  ]
+ }
+}

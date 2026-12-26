@@ -1,0 +1,58 @@
+{
+ "items": [
+  {
+   "metadata": {
+    "name": "cache",
+    "namespace": "apps"
+   },
+   "spec": {
+    "replicas": 1,
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "cache"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/valkey/valkey:8.0",
+        "env": []
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "readyReplicas": 1
+   }
+  },
+  {
+   "metadata": {
+    "name": "big",
+    "namespace": "apps"
+   },
+   "spec": {
+    "replicas": 1,
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "big"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/example/big:1",
+        "env": []
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "readyReplicas": 1
+   }
+  }
+ ]
+}

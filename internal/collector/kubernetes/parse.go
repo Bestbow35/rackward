@@ -1,15 +1,20 @@
 package kubernetes
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/netip"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/model"
 )
+
+// clusterKey is the cluster itself in the snapshot: its apps are its guests, whichever node they are on now.
+const clusterKey = "cluster"
 
 // Parse is the kubernetes kind's registered parser. Pure: no I/O.
 func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
@@ -40,25 +45,41 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	if err := unmarshal(raw, FileIngresses, &ingresses, false); err != nil {
 		return nil, err
 	}
+	var domains DomainMappingList
+	if err := unmarshal(raw, FileDomains, &domains, false); err != nil {
+		return nil, err
+	}
+	var traffic Traffic
+	if err := unmarshal(raw, FileTraffic, &traffic, false); err != nil {
+		return nil, err
+	}
+	own := map[string][]Workload{}
+	for kind, file := range map[string]string{"Deployment": FileDeployments, "StatefulSet": FileStatefulSets, "DaemonSet": FileDaemonSets} {
+		var l WorkloadList
+		if err := unmarshal(raw, file, &l, false); err != nil {
+			return nil, err
+		}
+		own[kind] = l.Items
+	}
+	in := func(ns string) bool { return len(namespaces) == 0 || namespaces[ns] }
 
 	sort.Slice(nodes.Items, func(i, j int) bool { return nodes.Items[i].Metadata.Name < nodes.Items[j].Metadata.Name })
 
-	nodeKeyByName := map[string]string{}
-	var primaryNodeKey string
+	// Names lead to a cluster through any of its nodes. One stands for them, always the same one: the first by name.
+	entry := ""
+	nodeIP := map[string]string{} // address → node
 	for _, n := range nodes.Items {
 		nName := strings.TrimSpace(n.Metadata.Name)
 		if nName == "" {
 			continue
 		}
 		key := "node:" + nName
-		nodeKeyByName[nName] = key
+		entry = cmp.Or(entry, key)
 
 		ready, nodeReasons := nodeHealth(n.Status.Conditions)
 		st := model.StatusUp
 		if !ready {
 			st = model.StatusDown
-		} else if primaryNodeKey == "" {
-			primaryNodeKey = key
 		}
 
 		osLabel := strings.TrimSpace(n.Status.NodeInfo.OSImage)
@@ -95,8 +116,8 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 			if seenIP[ip] {
 				continue
 			}
-			seenIP[ip] = true
-			if dev.MgmtIP == "" || addr.Type == "InternalIP" {
+			seenIP[ip], nodeIP[ip] = true, key
+			if dev.MgmtIP == "" {
 				dev.MgmtIP = ip
 			}
 			snap.Addresses = append(snap.Addresses, model.Address{
@@ -123,150 +144,192 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 			})
 		}
 	}
-	if primaryNodeKey == "" && len(snap.Devices) > 0 {
-		primaryNodeKey = snap.Devices[0].Key
+	// The cluster and its apps.
+	version := ""
+	for _, n := range nodes.Items {
+		version = cmp.Or(version, strings.TrimSpace(n.Status.NodeInfo.KubeletVersion))
 	}
-
-	// Pods as container guests attached to their scheduled node.
-	for _, p := range pods.Items {
-		ns := p.Metadata.Namespace
-		if len(namespaces) > 0 && !namespaces[ns] {
-			continue
-		}
-		if strings.EqualFold(p.Status.Phase, "Succeeded") {
-			continue // completed Job pods don't clutter the live topology
-		}
-		pName := p.Metadata.Name
-		if pName == "" {
-			continue
-		}
-		parentKey := nodeKeyByName[p.Spec.NodeName]
-		if parentKey == "" {
-			parentKey = primaryNodeKey
-		}
-
-		fullName := pName
-		if ns != "" {
-			fullName = ns + "/" + pName
-		}
-		key := "pod:" + fullName
-
-		up, hst, reasons := podHealth(&p)
-		st := model.StatusDown
-		if up {
-			st = model.StatusUp
-		}
-
-		img, digest := primaryImage(&p)
-		snap.Guests = append(snap.Guests, model.Device{
-			Key:         key,
-			Kind:        model.KindOther,
-			Name:        fullName,
-			ParentKey:   parentKey,
-			GuestKind:   model.GuestContainer,
-			GuestID:     fullName,
-			Image:       img,
-			ImageDigest: digest,
-			Status:      st,
-			Source:      Kind,
-		})
-		snap.HealthRead = append(snap.HealthRead, key)
-		if hst != model.HealthOK {
-			snap.Health = append(snap.Health, model.Health{
-				DeviceKey: key,
-				Kind:      model.HealthContainer,
-				Name:      fullName,
-				Status:    hst,
-				Reasons:   reasons,
-				Source:    Kind,
-			})
+	snap.Devices = append(snap.Devices, model.Device{Key: clusterKey, Kind: model.KindOther, Name: name, Model: "Kubernetes cluster",
+		OS: "Kubernetes", OSVersion: version, Status: model.StatusUp, Source: Kind})
+	ws := readWorkloads(pods.Items, own, in)
+	for _, w := range ws.sorted() {
+		snap.Guests = append(snap.Guests, model.Device{Key: w.DeviceKey, Kind: model.KindOther, Name: w.ID, ParentKey: clusterKey,
+			GuestKind: model.GuestContainer, GuestID: w.ID, Image: w.Image, ImageDigest: w.digest, Status: w.Status,
+			PortNote: model.PortNoteCluster, Source: Kind})
+		snap.HealthRead = append(snap.HealthRead, w.DeviceKey)
+		if w.Want > 0 {
+			snap.Health = append(snap.Health, model.Health{DeviceKey: w.DeviceKey, Kind: model.HealthContainer, Name: w.ID,
+				Status: w.health(), Reasons: w.Reasons, Source: Kind})
 		}
 	}
 	snap.GuestsComplete = true
 
-	// NodePort and LoadBalancer Services as service hints on the primary node.
-	if primaryNodeKey != "" {
-		seenPort := map[int]bool{}
-		for _, svc := range svcs.Items {
-			ns := svc.Metadata.Namespace
-			if len(namespaces) > 0 && !namespaces[ns] {
-				continue
-			}
-			svcType := strings.ToLower(svc.Spec.Type)
-			if svcType != "nodeport" && svcType != "loadbalancer" {
-				continue
-			}
-			svcName := svc.Metadata.Name
-			if ns != "" {
-				svcName = ns + "/" + svcName
-			}
-			for _, sp := range svc.Spec.Ports {
-				if sp.Protocol != "" && !strings.EqualFold(sp.Protocol, "tcp") {
-					continue
-				}
-				port := sp.NodePort
-				if port == 0 && svcType == "loadbalancer" {
-					port = sp.Port
-				}
-				if port <= 0 || port > 65535 || seenPort[port] {
-					continue
-				}
-				seenPort[port] = true
-				snap.Services = append(snap.Services, model.Service{
-					DeviceKey: primaryNodeKey,
-					Name:      svcName,
-					Port:      port,
-					Source:    Kind,
-				})
-			}
+	byName := map[string]*Service{}
+	for i := range svcs.Items {
+		s := &svcs.Items[i]
+		byName[s.Metadata.Namespace+"/"+s.Metadata.Name] = s
+		if in(s.Metadata.Namespace) {
+			hints(snap, s, entry, nodeIP)
 		}
 	}
 
-	// networking.k8s.io/v1 Ingresses as routes.
+	links := &linker{ws: ws, svcs: byName, seen: map[string]int{}}
 	for _, ing := range ingresses.Items {
-		ns := ing.Metadata.Namespace
-		if len(namespaces) > 0 && !namespaces[ns] {
-			continue
-		}
-		tlsHosts := map[string]bool{}
-		for _, t := range ing.Spec.TLS {
-			for _, h := range t.Hosts {
-				tlsHosts[strings.ToLower(strings.TrimSpace(h))] = true
-			}
-		}
-		for _, rule := range ing.Spec.Rules {
-			host := strings.ToLower(strings.TrimSpace(rule.Host))
-			if host == "" || rule.HTTP == nil {
-				continue
-			}
-			for _, p := range rule.HTTP.Paths {
-				backend := ""
-				if p.Backend.Service != nil && p.Backend.Service.Name != "" {
-					backend = p.Backend.Service.Name
-					if ns != "" {
-						backend = ns + "/" + backend
-					}
-					if p.Backend.Service.Port.Number > 0 {
-						backend = fmt.Sprintf("http://%s:%d", backend, p.Backend.Service.Port.Number)
-					}
-				}
-				snap.Routes = append(snap.Routes, model.Route{
-					DeviceKey: primaryNodeKey,
-					Proxy:     Kind,
-					Name:      ns + "/" + ing.Metadata.Name,
-					Host:      host,
-					Path:      p.Path,
-					Backend:   backend,
-					TLS:       tlsHosts[host],
-					Enabled:   true,
-					Source:    name,
-				})
-			}
+		if in(ing.Metadata.Namespace) {
+			snap.Routes = append(snap.Routes, links.ingress(name, entry, &ing)...)
 		}
 	}
+	for _, d := range domains.Items {
+		if to := d.Metadata.Namespace + "/" + d.Spec.Ref.Name; ws.byID[to] != nil {
+			host := strings.ToLower(d.Metadata.Name)
+			links.add(model.ClusterLink{Host: host, To: to, Via: model.ViaIngress, TLS: true})
+			snap.Routes = append(snap.Routes, model.Route{DeviceKey: entry, Proxy: Kind, Name: d.Metadata.Name, Host: host,
+				Backend: to + " (Knative)", TLS: true, Enabled: true, Source: name})
+		}
+	}
+	links.env()
+	links.traffic(&traffic)
+	c := model.Cluster{DeviceKey: clusterKey, Source: name, Workloads: []model.ClusterWorkload{}, Links: links.out}
+	for _, w := range ws.sorted() {
+		c.Workloads = append(c.Workloads, w.ClusterWorkload)
+	}
+	snap.Clusters = append(snap.Clusters, c)
 
 	snap.Sort()
 	return snap, nil
+}
+
+// hints names the ports a service can be reached at from outside the cluster: its own on the nodes a load balancer like K3s's puts
+// it on, else its node port. An address a load balancer hands out besides (MetalLB) is on no node, so the node port stands for it.
+func hints(snap *collector.Snapshot, s *Service, entry string, nodeIP map[string]string) {
+	kind := strings.ToLower(s.Spec.Type)
+	if entry == "" || kind != "nodeport" && kind != "loadbalancer" {
+		return
+	}
+	on, balanced := entry, false
+	for _, x := range s.Status.LoadBalancer.Ingress {
+		if key := nodeIP[strings.TrimSpace(x.IP)]; key != "" && (!balanced || key < on) {
+			on, balanced = key, true
+		}
+	}
+	for _, p := range s.Spec.Ports {
+		if p.Protocol != "" && !strings.EqualFold(p.Protocol, "tcp") {
+			continue
+		}
+		port := p.NodePort
+		if balanced {
+			port = p.Port
+		}
+		if port > 0 && port < 65536 {
+			snap.Services = append(snap.Services, model.Service{DeviceKey: on, Name: s.Metadata.Namespace + "/" + s.Metadata.Name,
+				Port: port, Source: Kind})
+		}
+	}
+}
+
+// linker collects what leads to what: one link per pair, with everything known about it.
+type linker struct {
+	ws   *workloads
+	svcs map[string]*Service
+	seen map[string]int
+	out  []model.ClusterLink
+}
+
+func (l *linker) add(x model.ClusterLink) {
+	if x.From == x.To {
+		return
+	}
+	key := x.From + "|" + x.Host + "|" + x.To
+	i, ok := l.seen[key]
+	if !ok {
+		l.seen[key] = len(l.out)
+		l.out = append(l.out, x)
+		return
+	}
+	o := &l.out[i]
+	o.TLS = o.TLS || x.TLS
+	o.Requests += x.Requests
+	o.Errors += x.Errors
+	if x.Via == model.ViaTraffic {
+		o.Via = x.Via // counted is better than configured
+	}
+}
+
+// ingress are the routes of an Ingress; its links are added.
+func (l *linker) ingress(source, entry string, ing *Ingress) []model.Route {
+	ns := ing.Metadata.Namespace
+	tls := map[string]bool{}
+	for _, t := range ing.Spec.TLS {
+		for _, h := range t.Hosts {
+			tls[strings.ToLower(strings.TrimSpace(h))] = true
+		}
+	}
+	var out []model.Route
+	for _, rule := range ing.Spec.Rules {
+		host := strings.ToLower(strings.TrimSpace(rule.Host))
+		if host == "" || rule.HTTP == nil {
+			continue
+		}
+		for _, p := range rule.HTTP.Paths {
+			b := p.Backend.Service
+			if b == nil || b.Name == "" {
+				continue
+			}
+			port := b.Port.Name
+			if b.Port.Number > 0 {
+				port = strconv.Itoa(b.Port.Number)
+			}
+			out = append(out, model.Route{DeviceKey: entry, Proxy: Kind, Name: ns + "/" + ing.Metadata.Name, Host: host,
+				Path: strings.TrimSuffix(p.Path, "/"), Backend: strings.TrimSuffix(b.Name+"."+ns+".svc:"+port, ":"), TLS: tls[host], Enabled: true, Source: source})
+			for _, to := range l.ws.behind(l.svcs, ns, b.Name) {
+				l.add(model.ClusterLink{Host: host, To: to, Via: model.ViaIngress, TLS: tls[host], Service: b.Name})
+			}
+		}
+	}
+	return out
+}
+
+// env links each workload to the services its environment names.
+func (l *linker) env() {
+	for _, w := range l.ws.sorted() {
+		for _, e := range w.uses {
+			for _, h := range e.Services {
+				if part := strings.Split(h, "."); len(part) == 3 {
+					for _, to := range l.ws.behind(l.svcs, part[1], part[0]) {
+						l.add(model.ClusterLink{From: w.ID, To: to, Via: model.ViaEnv, Service: part[0], Env: e.Name})
+					}
+				}
+			}
+		}
+	}
+}
+
+// traffic adds the requests Istio counted.
+func (l *linker) traffic(t *Traffic) {
+	id := func(ns, name string) string {
+		x := cmp.Or(l.ws.alias[ns+"/"+name], ns+"/"+name)
+		if l.ws.byID[x] == nil {
+			return ""
+		}
+		return x
+	}
+	for _, r := range t.Data.Result {
+		m := r.Metric
+		from, to := id(m.FromNamespace, m.From), id(m.ToNamespace, m.To)
+		if from == "" || to == "" || len(r.Value) != 2 {
+			continue
+		}
+		text, _ := r.Value[1].(string)
+		n, err := strconv.ParseFloat(text, 64)
+		if err != nil || n < 0.5 || n > 1e12 {
+			continue
+		}
+		x := model.ClusterLink{From: from, To: to, Via: model.ViaTraffic, Requests: int(n + 0.5)}
+		if strings.HasPrefix(m.Code, "5") {
+			x.Errors = x.Requests
+		}
+		l.add(x)
+	}
 }
 
 func nodeHealth(conds []NodeCondition) (ready bool, reasons []string) {
@@ -285,48 +348,6 @@ func nodeHealth(conds []NodeCondition) (ready bool, reasons []string) {
 		}
 	}
 	return ready, reasons
-}
-
-func podHealth(p *Pod) (up bool, hst model.HealthStatus, reasons []string) {
-	phase := strings.ToLower(p.Status.Phase)
-	up = phase == "running"
-	hst = model.HealthOK
-
-	if !up && phase != "" {
-		hst = model.HealthDegraded
-		reasons = append(reasons, "phase="+p.Status.Phase)
-	}
-	for _, cs := range p.Status.ContainerStatuses {
-		if cs.State != nil && cs.State.Waiting != nil && cs.State.Waiting.Reason != "" {
-			r := cs.State.Waiting.Reason
-			if r == "CrashLoopBackOff" || r == "ImagePullBackOff" || r == "ErrImagePull" || r == "CreateContainerConfigError" {
-				up = false
-				hst = model.HealthDegraded
-				reasons = append(reasons, fmt.Sprintf("%s: %s", cs.Name, r))
-			}
-		}
-		if up && !cs.Ready {
-			if hst == model.HealthOK {
-				hst = model.HealthWarning
-			}
-			reasons = append(reasons, fmt.Sprintf("%s: not ready", cs.Name))
-		}
-	}
-	return up, hst, reasons
-}
-
-func primaryImage(p *Pod) (image, digest string) {
-	if len(p.Status.ContainerStatuses) > 0 {
-		cs := p.Status.ContainerStatuses[0]
-		image = cs.Image
-		if _, after, ok := strings.Cut(cs.ImageID, "sha256:"); ok {
-			digest = "sha256:" + after
-		}
-	}
-	if image == "" && len(p.Spec.Containers) > 0 {
-		image = p.Spec.Containers[0].Image
-	}
-	return image, digest
 }
 
 func unmarshal(raw collector.Raw, file string, dst any, required bool) error {

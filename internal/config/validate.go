@@ -396,6 +396,11 @@ func (c *Config) validateCollectors(v *validator) {
 				v.bad(p+".url", "must be http(s)://host:port or in-cluster, got %q", x.URL)
 			}
 		}
+		if x.Prometheus != "" {
+			if u, err := url.Parse(x.Prometheus); err != nil || !slices.Contains([]string{"http", "https"}, u.Scheme) || u.Host == "" || u.User != nil {
+				v.bad(p+".prometheus", "must be http(s)://host:port, got %q", x.Prometheus)
+			}
+		}
 		if x.Insecure {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}

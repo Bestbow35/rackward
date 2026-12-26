@@ -138,6 +138,8 @@ type Snapshot struct {
 	// the clients on them (M23). A source that read them replaces its own;
 	// one that failed keeps the last.
 	WiFi []model.WiFiAP `json:"wifi,omitempty"`
+	// Clusters is what a Kubernetes cluster runs and what in it uses what (decision 0139). Never used for correlation.
+	Clusters []model.Cluster `json:"clusters,omitempty"`
 	// Storage are a NAS's datasets, shares or volumes with their sizes
 	// (decision 0046). Read with health.
 	Storage []model.StorageArea `json:"storage,omitempty"`

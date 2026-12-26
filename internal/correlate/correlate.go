@@ -67,6 +67,8 @@ type Result struct {
 	// the AP and each client it could place; an AP correlate didn't find is
 	// dropped.
 	WiFi []model.WiFiAP `json:"wifi,omitempty"`
+	// Clusters are Kubernetes clusters' apps (decision 0139), with device IDs.
+	Clusters []model.Cluster `json:"clusters,omitempty"`
 	// NoSuchPorts are ports a MAC table named that their device doesn't have
 	// (FDBEntry.NoSuchPort). No link ends there.
 	NoSuchPorts []model.Endpoint `json:"no_such_ports,omitempty"`
@@ -942,6 +944,15 @@ func (s *state) output(res *Result) {
 				c.DeviceID, c.DeviceKey = id(c.DeviceKey), ""
 			}
 			res.WiFi = append(res.WiFi, w)
+		}
+		for _, c := range sn.Clusters {
+			c.DeviceID, c.DeviceKey, c.Source = id(c.DeviceKey), "", sn.Collector
+			c.Workloads = slices.Clone(c.Workloads)
+			for i := range c.Workloads {
+				w := &c.Workloads[i]
+				w.DeviceID, w.DeviceKey = id(w.DeviceKey), ""
+			}
+			res.Clusters = append(res.Clusters, c)
 		}
 		for _, c := range sn.Configs {
 			had := c.DeviceKey != ""

@@ -81,9 +81,9 @@ func items(hs ...model.HealthKind) []model.HealthKind { return hs }
 var Topics = []Topic{
 	{ID: "service", Category: "services", Level: LevelEssential, Label: "An app or website stops answering",
 		Help: "Anything on the Services page: Plex, Home Assistant, SSH… Noticed in under 2 minutes.", Kinds: kinds(model.EventServiceDown)},
-	{ID: "app_unhealthy", Category: "services", Level: LevelEssential, Label: "A Docker container or NAS app is not healthy",
+	{ID: "app_unhealthy", Category: "services", Level: LevelEssential, Label: "A container or NAS app is not healthy",
 		Help: "It runs, but its own health check fails or one of its parts crashed.", Kinds: kinds(model.EventHealthDegraded, model.EventHealthWarning),
-		Health: items(model.HealthContainer), Needs: "a Docker or TrueNAS source"},
+		Health: items(model.HealthContainer), Needs: "a Docker, Kubernetes or TrueNAS source"},
 	{ID: "cert", Category: "services", Level: LevelEssential, Label: "A certificate has expired or is about to",
 		Help: "Browsers will refuse the site.", Kinds: kindsDegraded, Health: items(model.HealthCert), Needs: "a reverse proxy source"},
 	{ID: "cert.early", Category: "services", Level: LevelRecommended, EarlyOf: "cert", Label: "Also early: two weeks before, or when the name is wrong",

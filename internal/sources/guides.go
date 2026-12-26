@@ -867,24 +867,31 @@ var guides = map[string]kindInfo{
 			Doc: "§11b Reverse proxies (Cloudflare Tunnel)",
 		}},
 	"kubernetes": {Category: "servers",
-		Adds: "Every node in a Kubernetes or K3s cluster (as servers on the map), every running or failing pod on its node, NodePort/LoadBalancer web apps, and Ingress routes.",
+		Adds: "The nodes of a Kubernetes or K3s cluster, its apps with their state and image updates, open ports, Ingress names on Domains, and the Cluster page: what uses what.",
 		Guide: Guide{
 			Needs: []string{
-				"A Kubernetes or K3s cluster reachable over HTTPS (usually port 6443), or Rackward running inside the cluster as a Pod.",
-				"A read-only ServiceAccount bound to a ClusterRole with get and list on nodes, pods, services and ingresses.",
+				"kubectl with admin rights on the cluster, once.",
+				"The Rackward host reaches the Kubernetes API (usually port 6443 of a control plane node).",
 			},
 			Steps: []GuideStep{
-				{Text: "Create a read-only ServiceAccount and ClusterRoleBinding on the cluster:",
-					Code: "kubectl create serviceaccount rackward -n default\nkubectl create clusterrole rackward-ro --verb=get,list --resource=nodes,pods,services,ingresses.networking.k8s.io\nkubectl create clusterrolebinding rackward-ro --clusterrole=rackward-ro --serviceaccount=default:rackward"},
-				{Text: "If Rackward runs outside the cluster, create a token for the ServiceAccount (or set API server to \"in-cluster\" with an empty token when Rackward runs inside the cluster):",
-					Code: "kubectl create token rackward -n default --duration=8760h"},
-				{Text: "In Rackward: enter the API server URL (e.g. https://<control-plane>:6443 or in-cluster) and paste the Bearer token if outside the cluster."},
+				{Text: "Create an account that can only read, and only these lists. It can't read Secrets:",
+					Code: "kubectl create namespace rackward\n" +
+						"kubectl create serviceaccount rackward -n rackward\n" +
+						"kubectl create clusterrole rackward-read --verb=get,list --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io\n" +
+						"kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward"},
+				{Text: "Create its token, one that doesn't run out:",
+					Code: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Secret\nmetadata:\n  name: rackward-token\n  namespace: rackward\n  annotations:\n    kubernetes.io/service-account.name: rackward\ntype: kubernetes.io/service-account-token\nEOF"},
+				{Text: "Show the token and copy it:",
+					Code: "kubectl get secret rackward-token -n rackward -o jsonpath='{.data.token}' | base64 -d; echo"},
+				{Text: "In Rackward: enter https://<control plane node>:6443 and the token. A cluster signs its own certificate, so turn on \"Don't verify the TLS certificate\", or give its CA as ca_file in config.yaml."},
 				{Text: stepTest},
 			},
-			Check: "Rackward sends GET requests only (nodes, pods, services, ingresses) and re-encodes every answer through minimal wire structs, never storing secrets or container environment variables.",
+			Check: "kubectl auth can-i --list --as=system:serviceaccount:rackward:rackward shows only get and list on what is above. Rackward sends GET requests only. Of environment variables it keeps just the names of services in the cluster, so a password in one never gets further than the reader.",
 			Tips: []string{
-				"\"HTTP 403\": the ServiceAccount lacks get/list on that resource. Nodes and pods are required; services and ingresses are optional and degrade to a warning.",
-				"Self-signed cluster CA: pass the cluster CA in ca_file or enable \"Don't verify the TLS certificate\" on a trusted LAN.",
+				"\"HTTP 401\": the token is wrong, or it was made with kubectl create token and has run out.",
+				"\"HTTP 403\": the account can't list that. Nodes and pods are needed; without the others something is missing on the page, and the source says what.",
+				"Knative: add domainmappings.serving.knative.dev to the role to see its domains.",
+				"To take it away: kubectl delete clusterrolebinding,clusterrole rackward-read; kubectl delete namespace rackward",
 			},
 			Doc: "§8b Kubernetes / K3s",
 		}},

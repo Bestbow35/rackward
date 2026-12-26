@@ -30,6 +30,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
    - 8a. [Portainer](#8a-portainer)
+   - 8b. [Kubernetes / K3s](#8b-kubernetes--k3s)
 9. [Generic SNMP devices](#9-generic-snmp-devices)
    - 9a. [Devices no source can see (dumb switches)](#9a-devices-no-source-can-see-dumb-switches)
    - 9b. [VMware ESXi (over SNMP)](#9b-vmware-esxi-over-snmp)
@@ -104,6 +105,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Linksys Velop (§5f) | — | ⚠️ written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP); no Velop in the lab |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
 | Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
+| Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
 | Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
 | Logs: TrueNAS audit (§14a) | TrueNAS 25.10.3, Read-only Administrator key | ✅ `audit.query` per database (MIDDLEWARE, SUDO, SMB): sign-ins, sign-outs, admin changes; Rackward's own logins left out (2026-11-22). No sudo entries on the lab yet |
@@ -144,6 +146,7 @@ it isn't sure and points to the list. Nothing else is contacted, and nothing is 
 | TrueNAS API | 443/tcp | M7 |
 | OpenWrt (ubus) / OPNsense / pfSense API | 80 or 443/tcp | M13 |
 | Docker hosts (optional) | 2375/tcp via read-only proxy | M14 |
+| Kubernetes API (optional) | 6443/tcp, a token that can only read | 0139 |
 | Portainer (optional) | 9443/tcp | M14 |
 | Pi-hole / AdGuard Home / Technitium / Kea (2.x: Control Agent) | 80 / 3000 / 5380 / 8004 (8000) tcp (and 53/tcp for the check) | M15 |
 | SNMP | 161/udp | M8 |
@@ -1545,6 +1548,60 @@ collectors:
 
 ### Notes
 - Don't add a host both as a Docker host (§8) and through Portainer: it would be read twice (it still shows once).
+
+---
+
+## 8b. Kubernetes / K3s
+
+Rackward reads the cluster's nodes, its apps (Deployments, StatefulSets, DaemonSets and the like, not every pod), services and Ingresses. The **Cluster** page shows which
+name leads to which app and what each app uses (decision 0139). Nodes merge with the VMs or machines they are.
+
+1. **An account that can only read**, on a machine with `kubectl`:
+
+   ```bash
+   kubectl create namespace rackward
+   kubectl create serviceaccount rackward -n rackward
+   kubectl create clusterrole rackward-read --verb=get,list \
+     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io
+   kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward
+   ```
+
+   It can't read Secrets. With Knative, add `domainmappings.serving.knative.dev` to the list to see its domains.
+2. **Its token**, one that doesn't run out:
+
+   ```bash
+   kubectl apply -f - <<'EOF'
+   apiVersion: v1
+   kind: Secret
+   metadata:
+     name: rackward-token
+     namespace: rackward
+     annotations:
+       kubernetes.io/service-account.name: rackward
+   type: kubernetes.io/service-account-token
+   EOF
+   kubectl get secret rackward-token -n rackward -o jsonpath='{.data.token}' | base64 -d; echo
+   ```
+3. **In Rackward**: Sources → *Kubernetes / K3s*, or `config.yaml`:
+
+   ```yaml
+   collectors:
+     kubernetes:
+       - name: k3s
+         enabled: true
+         url: "https://10.0.0.10:6443"      # a control plane node
+         token: "${RACKWARD_K3S_TOKEN}"
+         insecure: true                     # the cluster signs its own certificate; or ca_file with its CA
+         # namespaces: "apps,monitoring"    # only these
+         # prometheus: "http://10.0.0.10:9090"  # only with Istio: requests between apps
+   ```
+
+**Read-only:** GET requests only. Of the apps' environment variables, only names of services in the cluster (`db.apps.svc`) are kept; anything else in them, passwords too, is dropped as the
+answer is decoded.
+
+**Not read yet:** Traefik's `IngressRoute`, the Gateway API, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
+
+To take it away: `kubectl delete clusterrolebinding,clusterrole rackward-read; kubectl delete namespace rackward`.
 
 ---
 

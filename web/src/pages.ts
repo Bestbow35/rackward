@@ -30,7 +30,7 @@ export const pages: PageInfo[] = [
   page("home", "Home", "home", "Overview", "Every web app in the lab, one click away."),
   page("map", "Map", "map", "Network", "The live topology: devices, cables, what's up."),
   page("racks", "Racks", "rack", "Network", "Your racks, what's mounted where, and the patching."),
-  page("cluster", "Cluster Graph", "services", "Network", "Logical Kubernetes & Knative service dependencies."),
+  page("cluster", "Cluster", "services", "Network", "A Kubernetes cluster's apps, and what each of them uses."),
   page("floors", "Floor plans", "floor", "Network", "Wall jacks, access points and Wi-Fi coverage."),
   page("domains", "Domains", "globe", "Network", "Every name, where it goes, and its certificate."),
   page("ipam", "IP addresses", "ip", "Network", "Subnets, free addresses and VLANs."),

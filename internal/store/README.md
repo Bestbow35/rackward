@@ -181,6 +181,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `NoteInput.ReviewEvery` nil keeps it; `NoteQuery.Due` lists the notes due by a time. `EventQuery` gained `DeviceIDs` and `Since`.
 - `wifi_manual(device_id, ap_id)` (`wifi_manual.go`, migration `00068`, decision 0136): which access point a device is on, said by hand. Never written by
   a cycle; loaded as `State.ManualWiFi`. One per device, no circles, gone with either device.
+- Kubernetes (`cluster.go`, migration `00071`, decision 0139): `cluster_info`, each cluster's apps and links as of its last read, rewritten whole by SaveCycle. `link.speed_mbps`
+  (migration `00070`) is the speed given to a cable added by hand; a scan never writes it.
 - Floor plans + Wi-Fi (M23, `floor.go`, `wifi.go`, migration `00031`, decision 0038): `wifi_info` (each AP's radios and
   clients as of its last read, rewritten whole by `SaveCycle`, read back by `LoadState`). `floor` (name, size in metres,
   drawing JSON: walls with a material + named rooms, optional raster image ≤ 10 MB by content, never SVG), `floor_item`

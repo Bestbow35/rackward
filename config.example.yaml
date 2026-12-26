@@ -205,6 +205,14 @@ collectors:
       enabled: false
       url: "tcp://10.0.0.30:2375"   # the socket proxy; unix:///var/run/docker.sock only for Docker on this host
 
+  # Kubernetes / K3s (setup guide §8b): nodes, apps, services, Ingresses. A ServiceAccount token that can only read.
+  kubernetes:
+    - name: k3s
+      enabled: false
+      url: "https://10.0.0.10:6443"
+      token: "${RACKWARD_K3S_TOKEN}"
+      insecure: true                # the cluster signs its own certificate; or ca_file
+
   # Portainer (M14, setup guide §8a): every Docker environment it manages. An access token; GET only.
   portainer:
     - name: portainer

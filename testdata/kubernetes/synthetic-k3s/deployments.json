@@ -1,0 +1,165 @@
+{
+ "items": [
+  {
+   "metadata": {
+    "name": "grafana",
+    "namespace": "monitoring"
+   },
+   "spec": {
+    "replicas": 1,
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "grafana"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/grafana/grafana:11.4.0",
+        "env": []
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "readyReplicas": 1
+   }
+  },
+  {
+   "metadata": {
+    "name": "shop",
+    "namespace": "apps"
+   },
+   "spec": {
+    "replicas": 2,
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "shop"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/example/shop:2.1",
+        "env": [
+         {
+          "name": "DATABASE_URL",
+          "services": [
+           "shop-db-rw.apps.svc"
+          ]
+         },
+         {
+          "name": "CACHE_HOST",
+          "services": [
+           "cache.apps.svc"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "readyReplicas": 2
+   }
+  },
+  {
+   "metadata": {
+    "name": "broken-api",
+    "namespace": "apps"
+   },
+   "spec": {
+    "replicas": 1,
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "broken-api"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/example/api:v1",
+        "env": [
+         {
+          "name": "SHOP_URL",
+          "services": [
+           "shop.apps.svc"
+          ]
+         },
+         {
+          "name": "OLD_URL",
+          "services": [
+           "gone.apps.svc"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "readyReplicas": 1
+   }
+  },
+  {
+   "metadata": {
+    "name": "off",
+    "namespace": "apps"
+   },
+   "spec": {
+    "replicas": 0,
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "off"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/example/off:1",
+        "env": []
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "readyReplicas": 0
+   }
+  },
+  {
+   "metadata": {
+    "name": "hello-00001-deployment",
+    "namespace": "web"
+   },
+   "spec": {
+    "replicas": 0,
+    "template": {
+     "metadata": {
+      "labels": {
+       "serving.knative.dev/service": "hello"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "image": "docker.io/example/hello:1",
+        "env": []
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "readyReplicas": 0
+   }
+  }
+ ]
+}

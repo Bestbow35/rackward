@@ -123,6 +123,9 @@ type State struct {
 	// WiFi are access points' radios and clients (M23), carried per source
 	// like Power.
 	WiFi []WiFiState
+	// Clusters are Kubernetes clusters' apps and what uses what (decision
+	// 0139), carried like routes.
+	Clusters []ClusterState
 	// ManualWiFi is which access point a device is on, said by hand (decision
 	// 0136). Read from the store, never written by a cycle.
 	ManualWiFi []ManualWiFi
@@ -182,6 +185,7 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 	d.updates(next)
 	d.power(next)
 	d.wifi(next)
+	d.clusters(next)
 	if len(prev.Devices) == 0 && len(next.Devices) > 0 {
 		// The baseline stands for everything found, but an address two
 		// devices already share is a problem, not inventory: say so.

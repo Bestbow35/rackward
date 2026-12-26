@@ -1,15 +1,36 @@
 package kubernetes
 
-import "path"
+import (
+	"encoding/json"
+	"path"
+	"regexp"
+	"strings"
+)
 
 // Wire types: the minimal fields Rackward reads from the Kubernetes API.
-// Fetch re-encodes every response through these structs so secrets, env vars,
-// arbitrary annotations and pod specs are never retained or recorded.
+// Fetch re-encodes every response through these structs so secrets, annotations
+// and pod specs are never retained or recorded. Of environment variables only
+// the names of services in the cluster are kept (EnvVar).
 
 // ObjectMeta holds the identifying fields common to Kubernetes objects.
 type ObjectMeta struct {
 	Name      string `json:"name" scrub:"name"`
 	Namespace string `json:"namespace,omitempty"`
+}
+
+// PodMeta is a pod's (or a pod template's) metadata: its labels say which services lead to it, its owner which workload it
+// belongs to.
+type PodMeta struct {
+	ObjectMeta
+	Labels map[string]string `json:"labels,omitempty"`
+	Owners []Owner           `json:"ownerReferences,omitempty"`
+}
+
+// Owner is what manages an object.
+type Owner struct {
+	Kind       string `json:"kind"`
+	Name       string `json:"name" scrub:"name"`
+	Controller bool   `json:"controller,omitempty"`
 }
 
 // NodeList is GET /api/v1/nodes.
@@ -60,9 +81,9 @@ type PodList struct {
 
 // Pod is one pod in the cluster.
 type Pod struct {
-	Metadata ObjectMeta `json:"metadata"`
-	Spec     PodSpec    `json:"spec"`
-	Status   PodStatus  `json:"status"`
+	Metadata PodMeta   `json:"metadata"`
+	Spec     PodSpec   `json:"spec"`
+	Status   PodStatus `json:"status"`
 }
 
 // PodSpec holds only the scheduled node and container image names (never env/args).
@@ -77,11 +98,10 @@ type Container struct {
 	Image string `json:"image"`
 }
 
-// PodStatus holds phase, pod IP and container statuses.
+// PodStatus holds phase, conditions and container statuses.
 type PodStatus struct {
 	Phase             string            `json:"phase,omitempty"`
-	HostIP            string            `json:"hostIP,omitempty"`
-	PodIP             string            `json:"podIP,omitempty"`
+	Conditions        []NodeCondition   `json:"conditions,omitempty"`
 	ContainerStatuses []ContainerStatus `json:"containerStatuses,omitempty"`
 }
 
@@ -95,15 +115,11 @@ type ContainerStatus struct {
 	State        *ContainerState `json:"state,omitempty"`
 }
 
-// ContainerState holds only the waiting/terminated reason.
+// ContainerState holds only the waiting reason.
 type ContainerState struct {
 	Waiting *struct {
 		Reason string `json:"reason,omitempty"`
 	} `json:"waiting,omitempty"`
-	Terminated *struct {
-		Reason   string `json:"reason,omitempty"`
-		ExitCode int    `json:"exitCode,omitempty"`
-	} `json:"terminated,omitempty"`
 }
 
 // ServiceList is GET /api/v1/services.
@@ -118,11 +134,11 @@ type Service struct {
 	Status   ServiceStatus `json:"status"`
 }
 
-// ServiceSpec holds service type and exposed ports.
+// ServiceSpec holds the service type, which pods it leads to and its ports.
 type ServiceSpec struct {
-	Type      string        `json:"type,omitempty"`
-	ClusterIP string        `json:"clusterIP,omitempty"`
-	Ports     []ServicePort `json:"ports,omitempty"`
+	Type     string            `json:"type,omitempty"`
+	Selector map[string]string `json:"selector,omitempty"`
+	Ports    []ServicePort     `json:"ports,omitempty"`
 }
 
 // ServicePort is one port on a Service.
@@ -184,6 +200,90 @@ type IngressPath struct {
 	} `json:"backend"`
 }
 
+// WorkloadList is GET /apis/apps/v1/deployments, statefulsets or daemonsets.
+type WorkloadList struct {
+	Items []Workload `json:"items"`
+}
+
+// Workload is a Deployment, StatefulSet or DaemonSet.
+type Workload struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		Replicas *int `json:"replicas,omitempty"`
+		Template struct {
+			Metadata PodMeta `json:"metadata"`
+			Spec     struct {
+				Containers []EnvContainer `json:"containers,omitempty"`
+			} `json:"spec"`
+		} `json:"template"`
+	} `json:"spec"`
+	Status struct {
+		ReadyReplicas int `json:"readyReplicas,omitempty"`
+		Desired       int `json:"desiredNumberScheduled,omitempty"` // DaemonSet
+		NumberReady   int `json:"numberReady,omitempty"`            // DaemonSet
+	} `json:"status"`
+}
+
+// EnvContainer is a container's image and the services its environment names.
+type EnvContainer struct {
+	Image string   `json:"image,omitempty"`
+	Env   []EnvVar `json:"env,omitempty"`
+}
+
+// EnvVar is an environment variable reduced, as it is read, to the services of the cluster its value names
+// ("db.apps.svc"): a password in it never gets past the decoder. Name is kept only with one.
+type EnvVar struct {
+	Name     string   `json:"name,omitempty"`
+	Services []string `json:"services,omitempty"`
+}
+
+var serviceHost = regexp.MustCompile(`\b([a-z0-9][a-z0-9-]*)\.([a-z0-9][a-z0-9-]*)\.svc\b`)
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (e *EnvVar) UnmarshalJSON(b []byte) error {
+	var in struct {
+		Name     string   `json:"name"`
+		Value    string   `json:"value"`
+		Services []string `json:"services"` // our own reduced form, read back
+	}
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	*e = EnvVar{Services: serviceHost.FindAllString(strings.ToLower(in.Value+" "+strings.Join(in.Services, " ")), -1)}
+	if len(e.Services) > 0 {
+		e.Name = in.Name
+	}
+	return nil
+}
+
+// DomainMappingList is GET /apis/serving.knative.dev/v1beta1/domainmappings.
+type DomainMappingList struct {
+	Items []struct {
+		Metadata ObjectMeta `json:"metadata"` // the name is the domain
+		Spec     struct {
+			Ref struct {
+				Name string `json:"name" scrub:"name"`
+			} `json:"ref"`
+		} `json:"spec"`
+	} `json:"items"`
+}
+
+// Traffic is the answer of Prometheus to the one question Rackward asks it.
+type Traffic struct {
+	Data struct {
+		Result []struct {
+			Metric struct {
+				FromNamespace string `json:"source_workload_namespace"`
+				From          string `json:"source_workload" scrub:"name"`
+				ToNamespace   string `json:"destination_workload_namespace"`
+				To            string `json:"destination_workload" scrub:"name"`
+				Code          string `json:"response_code"`
+			} `json:"metric"`
+			Value []any `json:"value"` // [time, "count"]
+		} `json:"result"`
+	} `json:"data"`
+}
+
 // WireType returns the wire type for a raw file of this collector.
 func WireType(file string) any {
 	switch path.Base(file) {
@@ -195,6 +295,12 @@ func WireType(file string) any {
 		return &ServiceList{}
 	case FileIngresses:
 		return &IngressList{}
+	case FileDeployments, FileStatefulSets, FileDaemonSets:
+		return &WorkloadList{}
+	case FileDomains:
+		return &DomainMappingList{}
+	case FileTraffic:
+		return &Traffic{}
 	}
 	return nil
 }

@@ -1,7 +1,8 @@
 // Package kubernetes reads a Kubernetes or K3s cluster over its read-only REST
-// API (GET only): nodes as observed servers, pods as container guests on their
-// scheduled node, NodePort/LoadBalancer services as service hints, and
-// networking.k8s.io/v1 Ingresses as routes.
+// API (GET only): nodes as observed servers, the cluster with its apps
+// (Deployments and the like, never single pods) as its guests, what in it uses
+// what, NodePort/LoadBalancer services as service hints, and
+// networking.k8s.io/v1 Ingresses as routes (decision 0139).
 //
 // Authentication supports either an explicit API server URL + Bearer token or
 // url: "in-cluster" when Rackward runs inside the cluster with a read-only
@@ -18,6 +19,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,11 +37,18 @@ const (
 	FilePods      = "pods.json"
 	FileServices  = "services.json"
 	FileIngresses = "ingresses.json"
-	FileMissing   = "_missing.txt"
+
+	FileDeployments  = "deployments.json"
+	FileStatefulSets = "statefulsets.json"
+	FileDaemonSets   = "daemonsets.json"
+	FileDomains      = "domainmappings.json" // Knative, when the cluster has it
+	FileTraffic      = "traffic.json"        // Istio's numbers, from the Prometheus given
+
+	FileMissing = "_missing.txt"
 )
 
 const (
-	inClusterTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+	inClusterTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token" //nolint:gosec // where Kubernetes mounts it, not a token
 	inClusterCAPath    = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
 )
 
@@ -63,6 +72,7 @@ func init() {
 type part struct {
 	file, path string
 	required   bool
+	extra      bool // not part of every cluster: a 404 is no problem
 	name       string
 }
 
@@ -71,7 +81,19 @@ var apiParts = []part{
 	{file: FilePods, path: "/api/v1/pods", required: true, name: "pods"},
 	{file: FileServices, path: "/api/v1/services", name: "services"},
 	{file: FileIngresses, path: "/apis/networking.k8s.io/v1/ingresses", name: "ingresses"},
+	{file: FileDeployments, path: "/apis/apps/v1/deployments", name: "deployments"},
+	{file: FileStatefulSets, path: "/apis/apps/v1/statefulsets", name: "statefulsets"},
+	{file: FileDaemonSets, path: "/apis/apps/v1/daemonsets", name: "daemonsets"},
+	{file: FileDomains, path: "/apis/serving.knative.dev/v1beta1/domainmappings", extra: true, name: "Knative domain mappings"},
 }
+
+// trafficQuery is the one question asked of Prometheus: the requests between workloads in the last hour, as Istio counts them.
+const trafficQuery = `sum by (source_workload_namespace, source_workload, destination_workload_namespace, destination_workload, response_code) (increase(istio_requests_total[1h])) > 0`
+
+const (
+	pageSize = 500 // objects per answer
+	maxPages = 100
+)
 
 // Client reads one Kubernetes / K3s cluster over its REST API.
 type Client struct {
@@ -79,6 +101,8 @@ type Client struct {
 	base       string
 	namespaces map[string]bool
 	hc         *http.Client
+	prometheus string       // "" = not asked
+	pc         *http.Client // without the cluster's token
 }
 
 // New builds a Kubernetes collector from its config entry.
@@ -140,12 +164,14 @@ func New(c config.Kubernetes, log *slog.Logger) (*Client, error) {
 		}
 	}
 
-	return &Client{
-		name:       c.Name,
-		base:       base,
-		namespaces: nsFilter,
-		hc:         hc,
-	}, nil
+	out := &Client{name: c.Name, base: base, namespaces: nsFilter, hc: hc}
+	if out.prometheus = strings.TrimRight(strings.TrimSpace(c.Prometheus), "/"); out.prometheus != "" {
+		// Its own client: the cluster's token isn't sent to Prometheus.
+		if out.pc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 10 * time.Second}); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // Name implements collector.Collector.
@@ -173,7 +199,7 @@ func (c *Client) Fetch(ctx context.Context) (collector.Raw, error) {
 	raw := collector.Raw{}
 	var missing []string
 	for _, p := range apiParts {
-		body, err := httpx.Get(ctx, c.hc, c.base+p.path)
+		body, err := c.list(ctx, p.path)
 		if err == nil {
 			body, err = reencode(body, p.file)
 		}
@@ -187,12 +213,67 @@ func (c *Client) Fetch(ctx context.Context) (collector.Raw, error) {
 		if p.required {
 			return nil, fmt.Errorf("kubernetes %s: %w", p.name, err)
 		}
+		if p.extra && notThere(err) {
+			continue
+		}
 		missing = append(missing, fmt.Sprintf("%s: %v", p.name, err))
+	}
+	if c.prometheus != "" {
+		body, err := httpx.Get(ctx, c.pc, c.prometheus+"/api/v1/query?query="+url.QueryEscape(trafficQuery))
+		if err == nil {
+			body, err = reencode(body, FileTraffic)
+		}
+		switch {
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case err != nil:
+			missing = append(missing, fmt.Sprintf("Prometheus: %v", err))
+		default:
+			raw[FileTraffic] = body
+		}
 	}
 	if len(missing) > 0 {
 		raw[FileMissing] = []byte(strings.Join(missing, "\n") + "\n")
 	}
 	return raw, nil
+}
+
+// list reads a list whole: the server hands a long one out in pages.
+func (c *Client) list(ctx context.Context, path string) ([]byte, error) {
+	var all struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	next := ""
+	for range maxPages {
+		q := url.Values{"limit": {strconv.Itoa(pageSize)}}
+		if next != "" {
+			q.Set("continue", next)
+		}
+		body, err := httpx.Get(ctx, c.hc, c.base+path+"?"+q.Encode())
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			Metadata struct {
+				Continue string `json:"continue"`
+			} `json:"metadata"`
+			Items []json.RawMessage `json:"items"`
+		}
+		if err := json.Unmarshal(body, &page); err != nil {
+			return nil, fmt.Errorf("answer not understood: %w", err)
+		}
+		all.Items = append(all.Items, page.Items...)
+		if next = page.Metadata.Continue; next == "" {
+			return json.Marshal(all)
+		}
+	}
+	return nil, fmt.Errorf("more than %d objects", maxPages*pageSize)
+}
+
+// notThere: the server has no such list, or doesn't say so to a login that may not read it.
+func notThere(err error) bool {
+	var se *httpx.StatusError
+	return errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusForbidden)
 }
 
 func reencode(b []byte, file string) ([]byte, error) {

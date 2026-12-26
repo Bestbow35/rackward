@@ -3556,7 +3556,7 @@ export const api = {
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
-  clusterGraph: (refresh = false) => call<ClusterGraphDTO>("GET", `/api/cluster-graph${refresh ? "?refresh=1" : ""}`),
+  clusterGraph: () => call<{ clusters: ClusterDTO[] }>("GET", "/api/cluster-graph"),
   addCable: (a: CableEnd, b: CableEnd, speedMbps?: number) =>
     call<{ id: string }>("POST", "/api/links", { a, b, ...(speedMbps ? { speed_mbps: speedMbps } : {}) }),
   setWiFi: (id: string, ap: string) => call<void>("PUT", `/api/devices/${encodeURIComponent(id)}/wifi`, { ap_id: ap }),
@@ -3613,32 +3613,40 @@ export function guestIdShown(g: { guest_id?: string; name?: string }): string {
   return id && id !== g.name && id.length <= 8 ? id : "";
 }
 
+/** An app of a Kubernetes cluster, or a domain name that leads to one (decision 0139). */
 export interface ClusterNode {
   id: string;
   name: string;
-  namespace: string;
+  namespace?: string;
   kind: string;
+  role: string;
+  /** Its column: 0 names, 1 apps, 2 what apps use. */
   layer: number;
-  status: string;
-  replicas?: string;
-  hosts?: string[];
-  subtitle?: string;
+  /** off: scaled to 0 on purpose. */
+  status?: "up" | "warning" | "down" | "off";
+  ready: number;
+  want: number;
+  reasons: string[];
+  image?: string;
+  device_id?: string;
+  hosts: { name: string; device_id?: string }[];
   system?: boolean;
 }
 export interface ClusterEdge {
-  id: string;
   from: string;
   to: string;
   protocol: string;
-  source: string;
-  req_1h?: number;
-  err_1h?: number;
-  label?: string;
+  via: "ingress" | "env" | "traffic";
+  service?: string;
+  env?: string;
+  requests?: number;
+  errors?: number;
 }
-export interface ClusterGraphDTO {
+export interface ClusterDTO {
+  source: string;
+  device_id?: string;
+  read_at: string;
   nodes: ClusterNode[];
   edges: ClusterEdge[];
   namespaces: string[];
-  updated_at: string;
-  error?: string;
 }

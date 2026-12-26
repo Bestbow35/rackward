@@ -21,6 +21,7 @@ import (
 // Proxy kinds as people name them.
 var proxyLabels = map[string]string{
 	"caddy": "Caddy", "npm": "Nginx Proxy Manager", "traefik": "Traefik", "cloudflare": "Cloudflare Tunnel",
+	"kubernetes": "Kubernetes ingress",
 }
 
 // Step is one hop of a route's chain: domain → proxy → service → guest →
@@ -197,6 +198,13 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 		d.Cert = certDTO(h, now)
 	}
 
+	// An app of a cluster has no address of its own: the source knows which one it is.
+	if id := c.inCluster(rt); id != "" {
+		d.DeviceID, d.Resolved = id, true
+		d.Chain = append(d.Chain, Step{Kind: "backend", Label: rt.Backend}, Step{Kind: "guest", Label: c.name(id), DeviceID: id, Status: c.status(id), Detail: "Kubernetes"})
+		return d
+	}
+
 	// The backend: a service, the device it runs on, and how that is cabled.
 	u, err := url.Parse(rt.Backend)
 	if err != nil || u.Host == "" {
@@ -214,6 +222,28 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 	}
 	d.DeviceID, d.Resolved = dev, dev != ""
 	return d
+}
+
+// inCluster is the app a Kubernetes route leads to (decision 0139), when it leads to one.
+func (c *chainer) inCluster(rt model.Route) string {
+	for i := range c.ix.st.Clusters {
+		cl := &c.ix.st.Clusters[i]
+		if cl.Source != rt.Source {
+			continue
+		}
+		svc, _, _ := strings.Cut(rt.Backend, ".")
+		for _, l := range cl.Links {
+			if l.Host != rt.Host || l.Service != "" && l.Service != svc {
+				continue
+			}
+			for _, w := range cl.Workloads {
+				if w.ID == l.To {
+					return w.DeviceID
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // reach is the chain from an address and port to the switch port: the
