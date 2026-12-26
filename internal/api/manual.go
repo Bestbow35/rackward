@@ -20,7 +20,7 @@ type ManualData interface {
 	AddManualDevice(ctx context.Context, in store.ManualDevice) (string, error)
 	UpdateManualDevice(ctx context.Context, id string, in store.ManualDevice) error
 	DeleteManualDevice(ctx context.Context, id string) error
-	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd) (string, error)
+	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd, speedMbps ...int) (string, error)
 	DeleteManualLink(ctx context.Context, id string) error
 	Suggestions(ctx context.Context, all bool) ([]store.Suggestion, error)
 	DismissSuggestion(ctx context.Context, id string, restore bool) error
@@ -172,22 +172,23 @@ func (s *server) deleteDevice(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// POST /api/links {"a": {device_id, interface}, "b": {...}}
+// POST /api/links {"a": {device_id, interface}, "b": {...}, "speed_mbps": 0}
 func (s *server) addLink(w http.ResponseWriter, r *http.Request) {
 	m, ok := s.manual(w)
 	if !ok {
 		return
 	}
 	var in struct {
-		A store.ManualLinkEnd `json:"a"`
-		B store.ManualLinkEnd `json:"b"`
+		A         store.ManualLinkEnd `json:"a"`
+		B         store.ManualLinkEnd `json:"b"`
+		SpeedMbps int                 `json:"speed_mbps"`
 	}
 	if !decodeStrict(w, r, &in) {
 		return
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	id, err := m.AddManualLink(ctx, in.A, in.B)
+	id, err := m.AddManualLink(ctx, in.A, in.B, in.SpeedMbps)
 	if err != nil {
 		s.manualError(w, "add the cable", err)
 		return

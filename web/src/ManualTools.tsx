@@ -318,22 +318,35 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
   );
 }
 
+const CABLE_SPEEDS: { label: string; mbps: number }[] = [
+  { label: "Unknown / from ports", mbps: 0 },
+  { label: "100 Mbps", mbps: 100 },
+  { label: "1 Gbps", mbps: 1000 },
+  { label: "2.5 Gbps", mbps: 2500 },
+  { label: "5 Gbps", mbps: 5000 },
+  { label: "10 Gbps", mbps: 10000 },
+  { label: "25 Gbps", mbps: 25000 },
+  { label: "40 Gbps", mbps: 40000 },
+  { label: "100 Gbps", mbps: 100000 },
+];
+
 /** Add a cable by hand between two known devices. */
 export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[]; from?: string; onClose: () => void; onDone: () => void }) {
   const [a, setA] = useState(from ?? "");
   const [ap, setAp] = useState("");
   const [b, setB] = useState("");
   const [bp, setBp] = useState("");
+  const [speedMbps, setSpeedMbps] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // Closed before Add: what was picked is put back next time (decision 0075).
-  const draft = useDraft(`cable-new:${from ?? ""}`, { a, ap, b, bp }, (x) => (setA(x.a), setAp(x.ap), setB(x.b), setBp(x.bp)));
+  const draft = useDraft(`cable-new:${from ?? ""}`, { a, ap, b, bp, speedMbps }, (x) => (setA(x.a), setAp(x.ap), setB(x.b), setBp(x.bp), setSpeedMbps(x.speedMbps ?? 0)));
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
     try {
-      await api.addCable({ device_id: a, interface: ap || undefined }, { device_id: b, interface: bp || undefined });
+      await api.addCable({ device_id: a, interface: ap || undefined }, { device_id: b, interface: bp || undefined }, speedMbps || undefined);
       draft.clear();
       onDone();
     } catch (x) {
@@ -346,7 +359,7 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
       <p className="muted small">
         A cable added by hand wins its ports: discovery won't put another link there, and never removes it. Leave a port unknown if you don't know it.
       </p>
-      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setA(from ?? ""), setAp(""), setB(""), setBp(""))} />}
+      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setA(from ?? ""), setAp(""), setB(""), setBp(""), setSpeedMbps(0))} />}
       <form className="ms-grid" onSubmit={save}>
         <label htmlFor="mc-a">
           From
@@ -363,6 +376,16 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
         <label htmlFor="mc-bp">
           Port
           <PortPick id="mc-bp" deviceID={b} value={bp} onChange={setBp} />
+        </label>
+        <label htmlFor="mc-speed" className="ms-wide">
+          Link speed (optional)
+          <select id="mc-speed" value={speedMbps} onChange={(e) => setSpeedMbps(Number(e.target.value))}>
+            {CABLE_SPEEDS.map((s) => (
+              <option key={s.mbps} value={s.mbps}>
+                {s.label}
+              </option>
+            ))}
+          </select>
         </label>
         {err && <p className="error ms-wide">{err}</p>}
         <div className="svc-actions ms-wide">
