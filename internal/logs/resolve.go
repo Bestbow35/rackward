@@ -43,7 +43,7 @@ func NewResolver(st *diff.State) *Resolver {
 		r.present[d.ID] = true
 		r.names[d.ID] = first(d.Name, d.Hostname, d.ID)
 		put(r.byIP, d.MgmtIP, d.ID)
-		for _, n := range []string{d.Name, d.Hostname} {
+		for _, n := range d.Names() {
 			put(r.byName, n, d.ID)
 			if short, _, ok := strings.Cut(n, "."); ok {
 				put(r.byName, short, d.ID)

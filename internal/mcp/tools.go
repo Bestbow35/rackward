@@ -266,6 +266,7 @@ func q(path string, kv ...string) string {
 type listDevice struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
+	Reported  string   `json:"reported_name"`
 	Kind      string   `json:"kind"`
 	Hostname  string   `json:"hostname"`
 	Vendor    string   `json:"vendor"`
@@ -342,7 +343,7 @@ func resolveDevice(ctx context.Context, r Reader, ref string) (listDevice, error
 	var exact, part []listDevice
 	for _, d := range list {
 		switch {
-		case d.ID == ref || strings.EqualFold(d.Name, ref) || strings.EqualFold(d.Hostname, ref) || (d.MgmtIP != "" && d.MgmtIP == ref):
+		case d.ID == ref || strings.EqualFold(d.Name, ref) || (d.Reported != "" && strings.EqualFold(d.Reported, ref)) || strings.EqualFold(d.Hostname, ref) || (d.MgmtIP != "" && d.MgmtIP == ref):
 			exact = append(exact, d)
 		case mac != "" && slices.ContainsFunc(d.MACs, func(m string) bool { return normMAC(m) == mac }):
 			exact = append(exact, d)

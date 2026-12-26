@@ -85,10 +85,8 @@ func clusterDTO(st *diff.State, c *diff.ClusterState) ClusterDTO {
 	hosts := map[string]string{}
 	for i := range st.Devices {
 		if d := &st.Devices[i]; !d.IsGuest() && slices.Contains(d.Sources, c.Source) {
-			for _, n := range []string{d.Hostname, d.Name} {
-				if n != "" {
-					hosts[strings.ToLower(n)] = d.ID
-				}
+			for _, n := range d.Names() {
+				hosts[strings.ToLower(n)] = d.ID
 			}
 		}
 	}

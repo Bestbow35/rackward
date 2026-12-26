@@ -350,7 +350,7 @@ func (c *chainer) deviceFor(host, proxy string) string {
 	short, _, _ := strings.Cut(h, ".")
 	var found []string
 	for id, d := range c.ix.devices {
-		for _, n := range []string{d.Name, d.Hostname} {
+		for _, n := range d.Names() {
 			n = strings.ToLower(n)
 			if n != "" && (n == h || n == short) {
 				found = append(found, id)

@@ -2,9 +2,12 @@ package store
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -178,5 +181,89 @@ func TestLastRunsSilentFrom(t *testing.T) {
 		if !got[1].SilentFrom.Equal(want) {
 			t.Errorf("run %d: silent from %v, want %v", i, got[1].SilentFrom, want)
 		}
+	}
+}
+
+// A name the user gave survives scans; a reset takes back what the source says now, also when a scan that
+// began before the change ends after it (decision 0140).
+func TestRenameDevice(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: time.Now(), GoneAfter: 2})
+	if _, err := s.SaveCycle(ctx, next, evs, nil); err != nil {
+		t.Fatal(err)
+	}
+	id, was := next.Devices[0].ID, next.Devices[0].Name
+	load := func() (*diff.State, *diff.Device) {
+		t.Helper()
+		st, err := s.LoadState(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(st.Devices, func(d diff.Device) bool { return d.ID == id })
+		return st, &st.Devices[i]
+	}
+	check := func(when, name, reported string, renamed bool) {
+		t.Helper()
+		if _, d := load(); d.Name != name || d.ReportedName != reported || d.Renamed() != renamed {
+			t.Errorf("%s: name %q, reported %q, renamed %v", when, d.Name, d.ReportedName, d.Renamed())
+		}
+	}
+	rename := func(name string) {
+		t.Helper()
+		if err := s.RenameDevice(ctx, id, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save := func(st *diff.State) {
+		t.Helper()
+		if _, err := s.SaveCycle(ctx, st, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("first seen", was, was, false)
+
+	before, _ := load()
+	rename("  My name ")
+	check("renamed", "My name", was, true)
+	save(before) // a scan that knew nothing of it
+	check("after an older scan", "My name", was, true)
+
+	st, d := load()
+	d.ReportedName = "new-at-source"
+	save(st)
+	check("renamed at its source too", "My name", "new-at-source", true)
+
+	st, _ = load()
+	rename("")
+	check("reset", "new-at-source", "new-at-source", false)
+	save(st) // a scan that still had the user's name
+	check("reset, after an older scan", "new-at-source", "new-at-source", false)
+
+	rename("Other")
+	rename("new-at-source")
+	check("given its own name", "new-at-source", "new-at-source", false)
+
+	for _, bad := range []string{strings.Repeat("x", MaxDeviceName+1), "two\nlines"} {
+		if err := s.RenameDevice(ctx, id, bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if err := s.RenameDevice(ctx, id, strings.Repeat("é", MaxDeviceName)); err != nil {
+		t.Errorf("the limit is in characters: %v", err)
+	}
+	if err := s.RenameDevice(ctx, "dev_nope", "x"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no such device: %v", err)
+	}
+
+	hand, err := s.AddManualDevice(ctx, ManualDevice{Name: "desk switch", Kind: model.KindUnmanaged})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RenameDevice(ctx, hand, "Desk"); err != nil {
+		t.Errorf("one added by hand: %v", err)
+	}
+	if err := s.RenameDevice(ctx, hand, ""); !errors.Is(err, ErrInvalid) {
+		t.Errorf("one added by hand has no other name: %v", err)
 	}
 }

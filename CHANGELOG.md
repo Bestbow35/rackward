@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Rename any device.** *Rename* on a device's page, or in the panel on the map, gives it your own name everywhere in Rackward. Scans keep it, nothing changes on the
+  device itself, and the old name still finds it. *Use the source's name* goes back.
+
 ## v1.22.0 — 2026-12-26
 
 - **Kubernetes and K3s** are a new source: the nodes, every app with its state and image updates, open ports, and Ingress names on Domains with the app behind each. An app stays the same

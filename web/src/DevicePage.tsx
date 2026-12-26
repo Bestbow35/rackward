@@ -39,6 +39,7 @@ import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
 import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
+import { isRenamed, RenameButton } from "./ManualTools";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
@@ -332,6 +333,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   };
 
   const facts: [string, string | undefined][] = [
+    ["Name at its source", isRenamed(d) ? d.reported_name || "none" : undefined],
     ["Kind", d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : d.kind],
     ["Model", d.model_name || [d.vendor, d.model || d.model_code].filter(Boolean).join(" ") || undefined],
     ["Reported as", [d.vendor, d.model, d.model_code].filter(Boolean).join(" ") || undefined],
@@ -375,6 +377,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
           <a className="button" href={href({ page: "map", device: id })}>
             Show on the map
           </a>
+          <RenameButton d={d} onDone={load} />
           {phys.length > 0 && <PortMapMenu device={id} />}
         </PageHeader>
 

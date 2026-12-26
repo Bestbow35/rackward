@@ -702,11 +702,7 @@ func (g *Graph) deviceNames(id string) []string {
 			return append(out, id)
 		}
 		out = append(out, d.ID)
-		for _, s := range []string{d.Name, d.Hostname} {
-			if s != "" {
-				out = append(out, s)
-			}
-		}
+		out = append(out, d.Names()...)
 		if !d.IsGuest() {
 			break
 		}

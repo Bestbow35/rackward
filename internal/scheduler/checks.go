@@ -531,11 +531,9 @@ func (l *CheckLoop) syncManual(ctx context.Context, st *diff.State) error {
 	ids := map[string]bool{}
 	for _, d := range st.Devices {
 		ids[d.ID] = true
-		for _, n := range []string{d.Name, d.Hostname} {
-			if n != "" {
-				if _, dup := byName[strings.ToLower(n)]; !dup {
-					byName[strings.ToLower(n)] = d.ID
-				}
+		for _, n := range d.Names() {
+			if _, dup := byName[strings.ToLower(n)]; !dup {
+				byName[strings.ToLower(n)] = d.ID
 			}
 		}
 	}

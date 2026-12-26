@@ -425,3 +425,33 @@ func TestForeignSwitchIsNotUniFis(t *testing.T) {
 		t.Errorf("%+v, want it kept as gone", d)
 	}
 }
+
+// The user's name for a guest hides neither a new guest with its ID nor its own rename (decision 0140).
+func TestRenamedGuest(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(pve(web, db)))
+	d := w.device("db-01")
+	id := d.ID
+	d.Name, d.ManualFields = "Database", []string{"name"}
+
+	want(t, w.cycle(snaps(pve(web, fakeGuest{"102", "db-02", macDB, "10.0.0.12"}))))
+	d = w.device("Database")
+	if d.ID != id || d.ReportedName != "db-02" || d.SourceName() != "db-02" || !d.Renamed() {
+		t.Fatalf("after its source renamed it: %+v", d)
+	}
+	want(t, w.cycle(snaps(pve(web, fakeGuest{"102", "cache-01", macNew, "10.0.0.13"}))), model.EventDeviceRemoved, model.EventDeviceNew)
+	if w.find("Database") != nil || w.device("cache-01").Renamed() {
+		t.Error("the new guest took over the old one's name")
+	}
+}
+
+func TestDeviceNames(t *testing.T) {
+	d := Device{Device: model.Device{Name: "Rack UPS", Hostname: "ups.lan", Source: "nut"}, ReportedName: "ups"}
+	if got := strings.Join(d.Names(), " "); got != "Rack UPS ups.lan" {
+		t.Errorf("not renamed: %s", got)
+	}
+	d.ManualFields = []string{"name"}
+	if got := strings.Join(d.Names(), " "); got != "Rack UPS ups ups.lan" {
+		t.Errorf("renamed: %s", got)
+	}
+}

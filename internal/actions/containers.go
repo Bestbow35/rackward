@@ -100,7 +100,7 @@ func isHost(ctx context.Context, c *client, prefix string, host *diff.Device) (b
 	if err := c.getJSON(ctx, prefix+"/info", nil, &info); err != nil {
 		return false, "", err
 	}
-	return sameHost(info.Name, host.Hostname) || sameHost(info.Name, host.Name), info.Name, nil
+	return sameHost(info.Name, host.Hostname) || sameHost(info.Name, host.SourceName()), info.Name, nil
 }
 
 // restart checks the engine at prefix is the host, restarts the container and

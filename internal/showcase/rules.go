@@ -80,7 +80,7 @@ var rules = func() map[string]rule {
 		"target_kind", "address_kind", "device_kind", "guest_kind", "kind_label", "proxy_label", "topic", "topic_label", "eol_state",
 		"warranty", "smart", "fs", "blocking", "flags", "test_result", "function", "severities", "arch", "tag", "slug", "socket",
 		"icons", "help", "missing", "nav", "default_page", "rule_kind", "name_pattern", "swos", "early_of", "guest_status", "icon_choice",
-		"width", "fit", "align", "size", "columns", "content", "volume", "volume_size", "used", "errors", "progress", "anchor", "ignored",
+		"width", "fit", "align", "size", "columns", "content", "manual_fields", "volume", "volume_size", "used", "errors", "progress", "anchor", "ignored",
 		// versions and what is said about them in public
 		"version", "latest", "fixed", "os", "os_version", "product", "notes",
 		// times
@@ -91,7 +91,7 @@ var rules = func() map[string]rule {
 		"purchased", "replaced", "removed_at", "schedule", "last_status", "last_detail", "uptime", "max_age", "full_at", "full_in", "full_why",
 	)
 	same(m, rModel, "vendor", "manufacturer", "model", "model_name", "model_code", "part", "part_number", "sku", "input", "hint_file")
-	same(m, rName, "device_name", "host_name", "router_name", "switch_name", "remote_name", "peer_name", "ap_name", "hostname",
+	same(m, rName, "device_name", "host_name", "router_name", "switch_name", "remote_name", "peer_name", "ap_name", "hostname", "reported_name",
 		"system_name", "host", "node", "suppressed_by_name")
 	same(m, rID, "id", "device_id", "host_id", "host_device_id", "router_id", "proxy_id", "peer_id", "ap_id", "parent_id", "link_id", "ap",
 		"unit_id", "area_id")

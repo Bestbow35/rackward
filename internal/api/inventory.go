@@ -127,6 +127,7 @@ type Topology struct {
 type DeviceDTO struct {
 	ID           string           `json:"id"`
 	Name         string           `json:"name"`
+	ReportedName string           `json:"reported_name,omitempty"` // its source's name, when the user gave it another
 	Kind         model.DeviceKind `json:"kind"`
 	Hostname     string           `json:"hostname,omitempty"`
 	Vendor       string           `json:"vendor,omitempty"`
@@ -262,7 +263,11 @@ func deviceDTO(d *diff.Device) DeviceDTO {
 	if status == "" {
 		status = model.StatusUnknown
 	}
-	return DeviceDTO{ID: d.ID, Name: displayName(d), Kind: d.Kind, Hostname: d.Hostname, Vendor: d.Vendor,
+	reported := ""
+	if d.Renamed() {
+		reported = d.ReportedName
+	}
+	return DeviceDTO{ID: d.ID, Name: displayName(d), ReportedName: reported, Kind: d.Kind, Hostname: d.Hostname, Vendor: d.Vendor,
 		Model: d.Model, ModelCode: d.ModelCode, Serial: d.Serial, OS: d.OS, OSVersion: d.OSVersion, MgmtIP: d.MgmtIP,
 		MACs: d.MACs, ParentID: d.ParentID, GuestKind: d.GuestKind, GuestID: d.GuestID, Image: d.Image,
 		ImageDigest: d.ImageDigest, Status: status,
@@ -633,7 +638,7 @@ func (s *server) filterDevices(r *http.Request, ix *index) []DeviceDTO {
 }
 
 func matches(text string, d DeviceDTO) bool {
-	for _, s := range append([]string{d.Name, d.Hostname, d.MgmtIP, d.Model, d.Vendor, d.Serial}, d.MACs...) {
+	for _, s := range append([]string{d.Name, d.ReportedName, d.Hostname, d.MgmtIP, d.Model, d.Vendor, d.Serial}, d.MACs...) {
 		if strings.Contains(strings.ToLower(s), text) {
 			return true
 		}

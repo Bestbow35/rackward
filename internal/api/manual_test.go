@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -111,5 +112,47 @@ func TestManualAPI(t *testing.T) {
 	}
 	if n != 6 { // accept, add device, add cable, edit, remove cable, remove device
 		t.Errorf("each change should queue a cycle: %d", n)
+	}
+}
+
+// Any device can be renamed; its own name still finds it (decision 0140).
+func TestRenameDeviceAPI(t *testing.T) {
+	st, state := labStore(t)
+	n := 0
+	u := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}, Trigger: func() { n++ }}).URL
+	d := state.Devices[0]
+	path := u + "/api/devices/" + d.ID
+	get := func() DeviceDetail {
+		t.Helper()
+		_, body := do(t, nil, "GET", path, "")
+		return decode[DeviceDetail](t, body)
+	}
+	if x := get(); x.ReportedName != "" {
+		t.Errorf("reported_name without a rename: %q", x.ReportedName)
+	}
+	if resp, body := do(t, nil, "PUT", path, `{"name": "Rack one"}`); resp.StatusCode != http.StatusOK || n != 1 {
+		t.Fatalf("rename: %d %s (triggered %d)", resp.StatusCode, body, n)
+	}
+	if x := get(); x.Name != "Rack one" || x.ReportedName != d.Name || len(x.ManualFields) != 1 {
+		t.Errorf("renamed: %q, reported %q, %v", x.Name, x.ReportedName, x.ManualFields)
+	}
+	for _, q := range []string{"Rack+one", url.QueryEscape(d.Name)} {
+		if _, body := do(t, nil, "GET", u+"/api/devices?q="+q, ""); !strings.Contains(body, d.ID) {
+			t.Errorf("search %s doesn't find it", q)
+		}
+	}
+	for _, bad := range []string{`{"name": 5}`, `{"name": "a\nb"}`, `{"name": "x", "faceplate": null}`, `{"title": "x"}`, `{}`} {
+		if resp, _ := do(t, nil, "PUT", path, bad); resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("PUT %s: %d", bad, resp.StatusCode)
+		}
+	}
+	if resp, _ := do(t, nil, "PUT", u+"/api/devices/dev_nope", `{"name": "x"}`); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("no such device: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, nil, "PUT", path, `{"name": ""}`); resp.StatusCode != http.StatusOK {
+		t.Errorf("reset: %d", resp.StatusCode)
+	}
+	if x := get(); x.Name != d.Name || x.ReportedName != "" || len(x.ManualFields) != 0 {
+		t.Errorf("reset: %q, reported %q, %v", x.Name, x.ReportedName, x.ManualFields)
 	}
 }

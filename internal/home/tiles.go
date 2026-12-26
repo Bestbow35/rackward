@@ -1,6 +1,7 @@
 package home
 
 import (
+	"cmp"
 	"net"
 	"net/url"
 	"sort"
@@ -13,6 +14,7 @@ type Service struct {
 	ID         int64
 	DeviceID   string
 	DeviceName string
+	SourceName string // the name its source gives the device: what says which app a guest runs ("" = DeviceName)
 	IsGuest    bool   // a VM or container: its name may say which app it runs
 	Name       string // the user's name for a service from the config ("" for discovered ones)
 	Port       int
@@ -118,6 +120,7 @@ type member struct {
 	latency  *float64
 	devID    string
 	devName  string
+	srcName  string // its source's name for the device
 	guest    bool
 	svcID    int64
 	iconKey  string
@@ -137,7 +140,7 @@ func Build(in Input) []Tile {
 		}
 		m := member{key: "service:" + strconv.FormatInt(s.ID, 10), kind: "service", url: s.Target,
 			host: u.Hostname(), port: portOf(u), insecure: s.Insecure, status: s.Status, uptime: s.Uptime24h,
-			latency: s.LatencyMS, devID: s.DeviceID, devName: s.DeviceName, guest: s.IsGuest, svcID: s.ID,
+			latency: s.LatencyMS, devID: s.DeviceID, devName: s.DeviceName, srcName: cmp.Or(s.SourceName, s.DeviceName), guest: s.IsGuest, svcID: s.ID,
 			name: s.Name, named: s.Name != "", domain: s.Domain}
 		if r, ok := in.Reads[m.key]; ok {
 			m.app = AppBySlug(r.App)
@@ -269,7 +272,7 @@ func guestNames(ms []member) {
 			continue
 		}
 		m := &ms[idx[0]]
-		if a := ByGuestName(m.devName); a != nil && !a.Hidden {
+		if a := ByGuestName(m.srcName); a != nil && !a.Hidden {
 			m.app = a
 		}
 	}

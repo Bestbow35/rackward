@@ -1683,6 +1683,11 @@ onto the map:
   It stays on that access point until you change it, and shows no signal, because nothing measures it. If a source
   sees the device on Wi-Fi, the map shows what the source says.
 
+**Your own names.** *Rename* on a device's page or in the map's side panel works for every device, also the
+ones a source found. Rackward shows your name everywhere; the device and its source aren't touched. What refers
+to the old name (a service, an alert rule or an action in `config.yaml`, a log's sender) keeps working, and
+search finds both. *Use the source's name* in the same window goes back to it.
+
 ## 9b. VMware ESXi (over SNMP)
 
 > ✅ Verified on ESXi 6.7 U3 (a mini PC, 4 VMs) and ESXi 8.0 U3 (nested under VMware Workstation), 2026-12-02.

@@ -174,8 +174,10 @@ func (s *server) ports(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// putDevice edits a device. In M4 only the faceplate can be edited:
+// putDevice edits one thing of a device: its name (putName), its faceplate, or
+// all of one added by hand (putManual).
 //
+//	{"name": "<your name>"}   — "" takes the source's name back
 //	{"faceplate": {"model": "<gear id or catalog slug>", "parts": {"<slot>": "<part>"}, "layout": {hint-file fields}}}
 //	{"faceplate": null}   — remove the override
 func (s *server) putDevice(w http.ResponseWriter, r *http.Request) {
@@ -193,20 +195,25 @@ func (s *server) putDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		for k := range raw {
-			if k != "faceplate" && k != "manual" {
-				err = fmt.Errorf("%q can't be edited; only \"faceplate\" or \"manual\" (a device added by hand)", k)
+			if k != "faceplate" && k != "manual" && k != "name" {
+				err = fmt.Errorf("%q can't be edited; only \"name\", \"faceplate\" or \"manual\" (a device added by hand)", k)
 			}
 		}
 		_, fp := raw["faceplate"]
 		m, man := raw["manual"]
+		n, named := raw["name"]
 		switch {
-		case fp && man:
-			err = errors.New(`send "faceplate" and "manual" separately`)
-		case man && err == nil:
+		case err != nil:
+		case len(raw) > 1:
+			err = errors.New(`send "name", "faceplate" and "manual" separately`)
+		case named:
+			s.putName(w, r, n)
+			return
+		case man:
 			s.putManual(w, r, m) // M8: edit a device added by hand
 			return
-		case !fp && err == nil:
-			err = errors.New(`body must be {"faceplate": {...}} or {"faceplate": null}, or {"manual": {...}}`)
+		case !fp:
+			err = errors.New(`body must be {"name": "..."}, {"faceplate": {...}}, {"faceplate": null} or {"manual": {...}}`)
 		}
 	}
 	if err != nil {
