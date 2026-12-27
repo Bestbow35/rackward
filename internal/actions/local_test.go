@@ -278,54 +278,129 @@ func TestWakeOnLAN(t *testing.T) {
 	}
 }
 
+// Updating Rackward itself (decisions 0042, 0164): the helper is the switch,
+// whatever the config says.
 func TestUpgrade(t *testing.T) {
-	r := testRunner(t, config.Actions{Enabled: true, Upgrade: true})
-	inv := Inventory{Latest: "v1.1.0"}
+	ctx, now := context.Background(), time.Now()
+	r := testRunner(t, config.Actions{})
+	inv := Inventory{Latest: "1.1.0"} // as the release check keeps it
+	if st := r.Upgrades(); st != (UpgradeStatus{State: UpgradeReady}) {
+		t.Fatalf("with the helper: %+v", st)
+	}
 	a := find(t, r, SubjectRackward, config.ActionKindUpgrade, VerbUpgrade, inv)
-	for _, bad := range []string{"", "v1.0.0", "v0.9.0", "v1.1.0-rc1", "v1.1.0; reboot", "../x"} {
+	if a.Arg != "v1.1.0" {
+		t.Errorf("asks for %q", a.Arg)
+	}
+	find(t, r, SubjectRackward, config.ActionKindUpgrade, VerbUpgrade, Inventory{Latest: "v1.1.0"})
+	for _, bad := range []string{"", "v", "1.0.0", "v0.9.0", "v1.1.0-rc1", "v1.1.0; reboot", "vv1.1.0", "../x"} {
 		if got := r.Offer(SubjectRackward, Inventory{Latest: bad}); len(got) != 0 {
 			t.Errorf("latest %q offered: %+v", bad, got)
 		}
 	}
-	res, err := r.Run(context.Background(), a)
+	res, err := r.Run(ctx, a)
 	if err != nil || !res.Pending {
 		t.Fatalf("request: %+v %v", res, err)
 	}
 	if b, _ := os.ReadFile(r.upgrade.Request); string(b) != "v1.1.0\n" {
 		t.Errorf("request file %q", b)
 	}
-	if got := r.Offer(SubjectRackward, inv); len(got) != 0 {
-		t.Error("offered again while one is waiting")
+	running := UpgradeStatus{State: UpgradeRunning, To: "v1.1.0"}
+	if st := r.Upgrades(); st != running || len(r.Offer(SubjectRackward, inv)) != 0 {
+		t.Errorf("one is waiting: %+v", st)
 	}
-	// No helper installed: no button.
+	// The helper takes the request away first; the update is still running.
 	_ = os.Remove(r.upgrade.Request)
-	_ = os.Remove(r.upgrade.Unit)
-	if got := r.Offer(SubjectRackward, inv); len(got) != 0 {
-		t.Error("offered without the helper")
-	}
-	// A development build never offers one.
-	dev := New(config.Actions{Enabled: true, Upgrade: true}, Options{Version: "dev", Upgrade: r.upgrade})
-	if got := dev.Offer(SubjectRackward, inv); len(got) != 0 {
-		t.Error("offered on a dev build")
+	if _, _, found := r.CheckUpgrade(now); found || r.Upgrades() != running || len(r.Offer(SubjectRackward, inv)) != 0 {
+		t.Errorf("while the helper works: %+v", r.Upgrades())
 	}
 
 	for _, c := range []struct {
 		line, want string
 		ok, found  bool
+		after      UpgradeStatus
 	}{
-		{"ok v1.1.0\n", "Upgrade to v1.1.0 installed", true, true},
-		{"failed v1.1.0 download failed\n", "Upgrade to v1.1.0 failed: download failed", false, true},
-		{"junk\n", "", false, false},
+		{"junk\n", "", false, false, running},
+		{"failed v1.1.0 download failed\n", "Upgrade to v1.1.0 failed: download failed", false, true,
+			UpgradeStatus{State: UpgradeFailed, To: "v1.1.0", Reason: "download failed"}},
+		{"ok v1.1.0\n", "Upgrade to v1.1.0 installed", true, true, UpgradeStatus{State: UpgradeReady}},
 	} {
 		if err := os.WriteFile(r.upgrade.Result, []byte(c.line), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		msg, ok, found := UpgradeResult(r.upgrade.Result)
-		if msg != c.want || ok != c.ok || found != c.found {
-			t.Errorf("%q → %q %v %v", c.line, msg, ok, found)
+		msg, ok, found := r.CheckUpgrade(now)
+		if msg != c.want || ok != c.ok || found != c.found || r.Upgrades() != c.after {
+			t.Errorf("%q → %q %v %v, %+v", c.line, msg, ok, found, r.Upgrades())
 		}
-		if _, _, again := UpgradeResult(r.upgrade.Result); again {
+		if _, _, again := r.CheckUpgrade(now); again {
 			t.Error("reported twice")
 		}
+		// After a failure it can be tried again; while it runs it can't.
+		if got := len(r.Offer(SubjectRackward, inv)) == 1; got != (c.after != running) {
+			t.Errorf("%q: offered %v", c.line, got)
+		}
+	}
+
+	// A helper that never answers: given up on, and it can be asked again.
+	if _, err := r.Run(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, found := r.CheckUpgrade(now.Add(10 * time.Minute)); found {
+		t.Error("given up on too soon")
+	}
+	if msg, ok, found := r.CheckUpgrade(now.Add(20 * time.Minute)); !found || ok || !strings.Contains(msg, "didn't answer") {
+		t.Errorf("no answer: %q %v %v", msg, ok, found)
+	}
+	if len(r.Offer(SubjectRackward, inv)) != 1 {
+		t.Error("can't be tried again")
+	}
+
+	// Rackward restarts before the helper took the request: still running, and
+	// given up on in the same way.
+	if _, err := r.Run(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	again := New(config.Actions{}, Options{Version: "v1.0.0", Upgrade: r.upgrade})
+	if st := again.Upgrades(); st != running || len(again.Offer(SubjectRackward, inv)) != 0 {
+		t.Errorf("after a restart: %+v", st)
+	}
+	if _, _, found := again.CheckUpgrade(now.Add(10 * time.Minute)); found {
+		t.Error("after a restart: given up on too soon")
+	}
+	if msg, ok, found := again.CheckUpgrade(now.Add(20 * time.Minute)); !found || ok || !strings.Contains(msg, "Upgrade to v1.1.0 failed") {
+		t.Errorf("after a restart, no answer: %q %v %v", msg, ok, found)
+	}
+	if len(again.Offer(SubjectRackward, inv)) != 1 {
+		t.Error("after a restart: can't be tried again")
+	}
+	// A request left for the version that runs now (updated by hand), or junk, isn't in the way.
+	for _, left := range []string{"v1.0.0\n", "v0.9.0\n", "junk\n", ""} {
+		if err := os.WriteFile(r.upgrade.Request, []byte(left), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		n := New(config.Actions{}, Options{Version: "v1.0.0", Upgrade: r.upgrade})
+		if st := n.Upgrades(); st.State != UpgradeReady || len(n.Offer(SubjectRackward, inv)) != 1 {
+			t.Errorf("left %q: %+v", left, st)
+		}
+	}
+
+	// A development build never offers one.
+	dev := New(config.Actions{}, Options{Version: "dev", Upgrade: r.upgrade})
+	if dev.Upgrades().State != "" || len(dev.Offer(SubjectRackward, inv)) != 0 {
+		t.Error("offered on a dev build")
+	}
+	// No helper installed: no button, even for a config from before 0164.
+	_ = os.Remove(r.upgrade.Unit)
+	old := New(config.Actions{Enabled: true, Upgrade: true}, Options{Version: "v1.0.0", Upgrade: r.upgrade})
+	if old.Upgrades().State != UpgradeOff || len(old.Offer(SubjectRackward, inv)) != 0 {
+		t.Error("offered without the helper")
+	}
+	// Not installed by install.sh (a container, a build from source): not even possible.
+	_ = os.Remove(r.upgrade.Service)
+	if st := old.Upgrades(); st.State != "" {
+		t.Errorf("no unit: %+v", st)
+	}
+	var none *Runner
+	if none.Upgrades().State != "" || none.Offer(SubjectRackward, inv) != nil {
+		t.Error("no runner, no update")
 	}
 }

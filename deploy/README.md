@@ -9,7 +9,7 @@ Rackward runs as a native binary under systemd (decision 0002).
   running binary is kept as `rackward.prev`, and a new version that isn't healthy in 30 s is rolled back
   (`rackward rollback`: previous binary + pre-upgrade database, M19). `--uninstall [--purge]` to remove.
   The unit is embedded in it as a heredoc: `deploy_test.go` keeps it identical to `rackward.service`.
-  `--allow-upgrades` (M26, decision 0042) adds the root helper for one-click upgrades:
+  `--allow-upgrades` (M26, decisions 0042 and 0164) adds the root helper for one-click upgrades, and is what turns them on:
   `rackward-upgrade.path` / `.service` run the installer's `--run-upgrade-request`, which installs only a
   newer official release (`upgrade_test.go` runs it against stand-ins).
 - `proxmox-lxc.sh` — root on a Proxmox VE host: a Debian LXC (unprivileged, nesting on) with Rackward

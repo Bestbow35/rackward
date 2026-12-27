@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/about"
+	"github.com/Bestbow35/rackward/internal/actions"
 	"github.com/Bestbow35/rackward/internal/appver"
 	"github.com/Bestbow35/rackward/internal/container"
 	"github.com/Bestbow35/rackward/internal/diff"
@@ -382,6 +383,9 @@ type AboutReport struct {
 	LastUpgrade   *store.Backup   `json:"last_upgrade,omitempty"`
 	// Container is set in the container image (decision 0150): the update that didn't start, if one didn't.
 	Container *container.Status `json:"container,omitempty"`
+	// OneClick is set where Rackward can be updated from the app, or could be
+	// after one command (decision 0164).
+	OneClick *actions.UpgradeStatus `json:"one_click,omitempty"`
 }
 
 // settingSeen is the last version the What's new panel was shown for;
@@ -400,6 +404,9 @@ func (s *server) about(w http.ResponseWriter, r *http.Request) {
 		Release: about.IsRelease(s.build.Version), Changelog: about.Parse(u.Changelog)}
 	if rep.Changelog == nil {
 		rep.Changelog = []about.Section{}
+	}
+	if !identityOf(r).viewer() { // who only looks can't update
+		rep.OneClick = s.upgrades()
 	}
 	if u.Store == nil {
 		writeJSON(w, http.StatusOK, rep)

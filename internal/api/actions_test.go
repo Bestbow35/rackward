@@ -2,20 +2,26 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/Bestbow35/rackward/internal/actions"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/feeds"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
+	"github.com/Bestbow35/rackward/internal/updates"
 )
 
 // asleep is the recorded lab with one physical machine switched off.
@@ -180,7 +186,8 @@ type stubRunner struct {
 	cancels bool // Run's context could be cancelled by the caller
 }
 
-func (s *stubRunner) Enabled() bool { return true }
+func (s *stubRunner) Enabled() bool                   { return true }
+func (s *stubRunner) Upgrades() actions.UpgradeStatus { return actions.UpgradeStatus{} }
 
 func (s *stubRunner) Offer(subject string, _ actions.Inventory) []actions.Action {
 	if subject != "app:thing" {
@@ -267,5 +274,78 @@ func TestDangerousActions(t *testing.T) {
 	// Three refused confirms, one unavailable, one ran, one busy, one ran, one failed.
 	if len(es) != 8 {
 		t.Errorf("%d entries: %+v", len(es), es)
+	}
+}
+
+// Updating Rackward from the app (decision 0164): only the root helper turns it
+// on, with every other action still off, and never without a login.
+func TestUpdateFromTheApp(t *testing.T) {
+	ctx := context.Background()
+	st, _ := labStore(t)
+	set := &feeds.Settings{Store: st}
+	rel, _ := json.Marshal(updates.Release{Version: "1.2.0", Published: time.Now()})
+	if err := st.PutReleaseCache(ctx, []store.Cached{{Key: feeds.RackwardKey, Data: string(rel), FetchedAt: time.Now()}}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	_ = set.Set(ctx, feeds.SettingRackward, true)
+	dir := t.TempDir()
+	files := actions.UpgradeFiles{Service: filepath.Join(dir, "s"), Unit: filepath.Join(dir, "u"), Request: filepath.Join(dir, "req"), Result: filepath.Join(dir, "res")}
+	if err := os.WriteFile(files.Service, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	log := &logbook{}
+	runner := actions.New(config.Actions{}, actions.Options{Version: "v1.1.0", Upgrade: files})
+	d := Deps{Data: st, Actions: runner, Audit: log.add, Updates: UpdatesSetup{Store: st, Settings: set}, Build: BuildInfo{Version: "v1.1.0"}}
+	url, c := loggedIn(t, d)
+	state := func() string {
+		_, b := do(t, c, http.MethodGet, url+"/api/about", "")
+		if o := decode[AboutReport](t, b).OneClick; o != nil {
+			return o.State
+		}
+		return ""
+	}
+	const body = `{"subject":"rackward","kind":"rackward_upgrade","verb":"upgrade","arg":"v1.2.0"}`
+	if got := state(); got != actions.UpgradeOff {
+		t.Errorf("without the helper: %q", got)
+	}
+	if resp, _ := do(t, c, http.MethodPost, url+"/api/actions", body); resp.StatusCode != http.StatusConflict {
+		t.Errorf("without the helper: %d", resp.StatusCode)
+	}
+	if err := os.WriteFile(files.Unit, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(); got != actions.UpgradeReady {
+		t.Errorf("with the helper: %q", got)
+	}
+	// Nobody signed in, or no login at all: refused, and not told about.
+	if resp, _ := do(t, nil, http.MethodPost, url+"/api/actions", body); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", resp.StatusCode)
+	}
+	d.Auth = AuthConfig{Mode: AuthNone}
+	open := apiServer(t, d)
+	if resp, _ := do(t, nil, http.MethodPost, open.URL+"/api/actions", body, "Origin", open.URL); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("no login: %d", resp.StatusCode)
+	}
+	if _, b := do(t, nil, http.MethodGet, open.URL+"/api/about", ""); decode[AboutReport](t, b).OneClick != nil {
+		t.Error("offered without a login")
+	}
+	if _, err := os.Stat(files.Request); err == nil {
+		t.Fatal("asked for already")
+	}
+	// Another version than the newest release can't be asked for.
+	if resp, _ := do(t, c, http.MethodPost, url+"/api/actions", strings.Replace(body, "v1.2.0", "v1.1.5", 1)); resp.StatusCode != http.StatusConflict {
+		t.Errorf("another version: %d", resp.StatusCode)
+	}
+	if resp, b := do(t, c, http.MethodPost, url+"/api/actions", body); resp.StatusCode != http.StatusOK {
+		t.Fatalf("update: %d %s", resp.StatusCode, b)
+	}
+	if b, _ := os.ReadFile(files.Request); string(b) != "v1.2.0\n" || state() != actions.UpgradeRunning {
+		t.Errorf("request %q, %q", b, state())
+	}
+	if resp, _ := do(t, c, http.MethodPost, url+"/api/actions", body); resp.StatusCode != http.StatusConflict {
+		t.Errorf("twice: %d", resp.StatusCode)
+	}
+	if es := log.actions(); len(es) == 0 || !strings.Contains(es[len(es)-2].Message, "Update to v1.2.0") {
+		t.Errorf("log: %+v", es)
 	}
 }

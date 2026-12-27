@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)
+  and the banner for a new release has an *Update* button, for admins. It asks first, says how it is going, and when it doesn't work says why and the version you had runs on. It installs
+  official releases only, and never by itself. This replaces the *Upgrade* action, which needed settings in `config.yaml` and whose button never showed. (Contributed by ryanm7780.)
+
 ## v1.26.0 — 2026-12-28
 
 - **View-only users.** A login for family, a wall tablet or a colleague: they see every page about the lab and can't change anything. Notes, logs, config backups, the recovery plan and

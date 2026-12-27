@@ -129,7 +129,7 @@ func lab() Inventory {
 }
 
 var subjects = []string{"device:pc", "device:vm", "device:web", "device:pve", "device:dhost", "device:ct", "device:ap",
-	"device:sw", "app:qbit", SubjectRackward}
+	"device:sw", "app:qbit"}
 
 // fullConfig enables nothing yet has an entry, address and credential for
 // every kind, all pointing at url.
@@ -152,8 +152,6 @@ func turnOn(c *config.Actions, kind string) {
 	switch kind {
 	case config.ActionKindWoL:
 		c.WoL.Enabled = true
-	case config.ActionKindUpgrade:
-		c.Upgrade = true
 	case config.ActionKindGuestPower:
 		e := c.Proxmox["pve"]
 		e.Allow = []string{kind}
@@ -177,16 +175,21 @@ func turnOn(c *config.Actions, kind string) {
 	}
 }
 
+// allKinds are the kinds config.yaml turns on. Upgrading Rackward isn't one: its
+// helper is the switch (TestUpgrade).
 var allKinds = []string{config.ActionKindWoL, config.ActionKindGuestPower, config.ActionKindContainerRestart,
 	config.ActionKindServiceRestart, config.ActionKindAPReboot, config.ActionKindPortCycle,
-	config.ActionKindDownloadPause, config.ActionKindUpgrade}
+	config.ActionKindDownloadPause}
 
 func testRunner(t *testing.T, c config.Actions) *Runner {
 	t.Helper()
 	dir := t.TempDir()
-	files := UpgradeFiles{Unit: filepath.Join(dir, "u.path"), Request: filepath.Join(dir, "request"), Result: filepath.Join(dir, "result")}
-	if err := os.WriteFile(files.Unit, nil, 0o600); err != nil {
-		t.Fatal(err)
+	files := UpgradeFiles{Service: filepath.Join(dir, "u.service"), Unit: filepath.Join(dir, "u.path"),
+		Request: filepath.Join(dir, "request"), Result: filepath.Join(dir, "result")}
+	for _, f := range []string{files.Service, files.Unit} {
+		if err := os.WriteFile(f, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	r := New(c, Options{Version: "v1.0.0", Upgrade: files})
 	r.poll = time.Millisecond

@@ -4,13 +4,12 @@
 // panel shown once after an upgrade, and the shared about data the sidebar
 // reads its version line from.
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
-import { ActionsCard } from "./ActionsCard";
 import { api, HttpError, type AboutReport, type ChangelogSection } from "./api";
 import { Modal } from "./ManualTools";
 import { href } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
-import { UpdateSteps } from "./UpdateNotice";
+import { UpdateButton, UpdateSteps } from "./UpdateNotice";
 import { useCanEdit } from "./role";
 
 // The project's chat: questions, problems and ideas. Only a link; Rackward sends nothing there.
@@ -221,7 +220,14 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
             {edits && <section className="card ab-card">
               <h3>How to update</h3>
-              <p className="small">Rackward doesn't update itself. How was it installed?</p>
+              {a.one_click && a.one_click.state !== "off" ? (
+                <p className="small">
+                  When a new release is out, there is an <em>Update</em> button at the top of every page.
+                  {!a.rackward_releases && <> For that, turn on the check under <em>New releases</em>.</>} It never updates without you. By hand works too:
+                </p>
+              ) : (
+                <p className="small">Rackward doesn't update itself. How was it installed?</p>
+              )}
               <div className="small">
                 <UpdateSteps />
               </div>
@@ -282,6 +288,9 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   <span className="muted small"> · checked {timeAgo(a.latest.checked)}</span>
                 </p>
               )}
+              {a.rackward_releases && a.latest?.newer && (a.one_click?.state === "ready" || a.one_click?.state === "failed") && (
+                <UpdateButton label={`Update to ${versionLabel(a.latest.version ?? "")}`} />
+              )}
               {a.rackward_releases && !a.latest && <p className="muted small">Checking…</p>}
             </section>}
 
@@ -297,8 +306,6 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 Open the Telegram chat
               </a>
             </section>
-
-            <ActionsCard subject="rackward" refresh={a.latest?.version} />
 
             <section className="card ab-card">
               <h3>Built with</h3>

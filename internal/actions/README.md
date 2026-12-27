@@ -5,8 +5,8 @@ The only package that writes to anything outside Rackward. **Collectors never im
 - `New(config.Actions, Options)` builds nothing when `actions.enabled` is false: no key file is read, no client
   made. An entry that can't be used (unreadable key or CA file) is logged and left out.
 - `Offer(subject, Inventory)` decides what can be done **now** to `device:<id>`, `app:<name>` or `rackward`, from
-  the stored state the caller read. Nothing is offered unless the kind is in an entry's `allow` (or `wol.enabled`,
-  `upgrade`) and the target is reported by the source the entry is named after.
+  the stored state the caller read. Nothing is offered unless the kind is in an entry's `allow` (or `wol.enabled`)
+  and the target is reported by the source the entry is named after.
 - `Run(ctx, Action)` runs one offered action within `actions.timeout`. A `Result` with `Pending` means accepted but
   not seen to finish.
 - Each HTTP system has its own client: an **allow list** of method + path (anything else never leaves the process),
@@ -15,8 +15,9 @@ The only package that writes to anything outside Rackward. **Collectors never im
   container's host), UniFi (the controller lists the device; the port supplies PoE).
 - SSH: pinned host key, two fixed commands (`systemctl restart -- <unit>`, `is-active`), listed units only.
 - Wake-on-LAN: magic packets to the configured, the machine's and this host's broadcast addresses.
-- Upgrade: writes the wanted tag for the root helper (`install.sh --allow-upgrades`); `UpgradeResult` reads its
-  answer once.
+- Upgrade (decision 0164): writes the wanted tag for the root helper (`install.sh --allow-upgrades`), which is its switch: it doesn't
+  need `actions.enabled`. `Upgrades` says whether it can and how the one asked for is doing; `CheckUpgrade`, called every few
+  seconds, reads the helper's answer once.
 
 Who asked, the typed confirmation, one-at-a-time and the log entry are the API's (`internal/api/actions.go`).
 Nothing calls `Run` but a signed-in person's request: no alert or rule runs an action.

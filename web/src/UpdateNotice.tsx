@@ -1,13 +1,17 @@
 // How people hear that Rackward has an update (decision 0047): the question,
 // asked once and answered before anything else; and a banner on every page
-// while a newer release is out.
-import { useEffect, useState } from "react";
+// while a newer release is out, with a button that installs it where root
+// allowed that (decision 0164).
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { refreshAbout, useAbout, versionLabel } from "./AboutPage";
-import { api, HttpError } from "./api";
+import { Confirm } from "./ActionsCard";
+import { api, HttpError, type Action } from "./api";
 import { loadNewBuild, useNewBuild } from "./build";
 import { CopyButton } from "./CopyButton";
 import { HeldBanner } from "./HeldVersion";
 import { Icon } from "./Icons";
+import { href } from "./route";
+import { failedUpdate, updatingTo, type Asked } from "./updateState";
 
 /**
  * The top of every page: Rackward was updated while this page was open and
@@ -16,8 +20,95 @@ import { Icon } from "./Icons";
  */
 /** edits: false for a view-only user, who can't update and would hide the notice for everyone. */
 export function TopBanner({ edits }: { edits: boolean }) {
-  const held = !!useAbout()?.container?.failed;
-  return useNewBuild() ? <NewBuildBar /> : !edits ? null : held ? <HeldBanner /> : <UpdateBanner />;
+  const a = useAbout();
+  const to = useUpdating();
+  if (useNewBuild()) return <NewBuildBar />;
+  if (!edits) return null;
+  if (a?.container?.failed) return <HeldBanner />;
+  return to ? <UpdatingBar to={to} /> : <UpdateBanner />;
+}
+
+// --- updating from the app (decision 0164) ---
+let asked: Asked | null = null;
+const listeners = new Set<() => void>();
+function setAsked(x: Asked | null) {
+  asked = x;
+  listeners.forEach((f) => f());
+}
+
+/** The release being installed now, "" for none. */
+function useUpdating(): string {
+  const mine = useSyncExternalStore(
+    (f) => (listeners.add(f), () => listeners.delete(f)),
+    () => asked,
+  );
+  const a = useAbout();
+  return a ? updatingTo(a, mine, Date.now()) : "";
+}
+
+function UpdatingBar({ to }: { to: string }) {
+  // Rackward goes away for a moment and comes back as the new version (the page
+  // then loads itself again, build.ts) or as the one that ran.
+  const [, again] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      refreshAbout().catch(() => undefined);
+      again((n) => n + 1);
+    }, 3000);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <aside className="up-banner" aria-label="Updating Rackward">
+      <div className="up-line">
+        <Icon name="update" />
+        <p role="status">
+          <strong>Installing Rackward {versionLabel(to)}…</strong> It's downloaded and checked, then Rackward restarts. This usually takes a minute
+          or two, and you can leave this page open.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+/** The button that installs the newest release, after asking. */
+export function UpdateButton({ label }: { label: string }) {
+  const [action, setAction] = useState<Action | null>(null);
+  const [err, setErr] = useState("");
+  const ask = () => {
+    setErr("");
+    api.actions("rackward").then(
+      (l) => {
+        const x = l.find((v) => v.kind === "rackward_upgrade");
+        if (x) setAction(x);
+        else setErr("The update isn't available any more. Reload the page.");
+      },
+      (e: Error) => setErr(e.message),
+    );
+  };
+  return (
+    <>
+      <button className="primary" onClick={ask}>
+        {label}
+      </button>
+      {err && (
+        <span className="error" role="alert">
+          {err}
+        </span>
+      )}
+      {action && (
+        <Confirm
+          subject="rackward"
+          a={action}
+          onClose={() => setAction(null)}
+          onDone={() => {
+            setAction(null);
+            setAsked({ to: action.arg ?? "", at: Date.now() });
+            refreshAbout().catch(() => undefined);
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 function NewBuildBar() {
@@ -38,6 +129,9 @@ function NewBuildBar() {
 
 /** The installer, run again, is the upgrade. */
 export const UPGRADE_COMMAND = "curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash";
+
+/** The same, once, to get the Update button. */
+export const ONE_CLICK_COMMAND = `${UPGRADE_COMMAND} -s -- --allow-upgrades`;
 
 function Command({ text }: { text: string }) {
   return (
@@ -62,7 +156,8 @@ const WAYS: { id: Way; label: string }[] = [
 
 /** How to update, for each way of installing. */
 export function UpdateSteps() {
-  const inContainer = !!useAbout()?.container;
+  const about = useAbout();
+  const inContainer = !!about?.container;
   const [chosen, setWay] = useState<Way>();
   const way = chosen ?? (inContainer ? "docker" : "installer");
   return (
@@ -127,6 +222,18 @@ export function UpdateSteps() {
             <Command text="git pull && make build && sudo bash deploy/install.sh --binary ./rackward" />
           </li>
         </ol>
+      )}
+      {(way === "installer" || way === "proxmox") && about?.one_click?.state === "off" && (
+        <div className="up-once">
+          <p>
+            <strong>Rather press a button?</strong> Run it like this once{way === "proxmox" && ", inside the container"}. It updates Rackward too, and from
+            then on there is an <em>Update</em> button here when a new release is out:
+          </p>
+          <Command text={way === "proxmox" ? `apt-get update && apt-get install -y curl && ${ONE_CLICK_COMMAND}` : ONE_CLICK_COMMAND} />
+          <p className="muted">
+            Any admin can then install a newer official release, and nothing else. <code>--no-allow-upgrades</code> turns it off again.
+          </p>
+        </div>
       )}
       <p>
         <strong>Your settings, passwords and data are kept.</strong>{" "}
@@ -227,6 +334,30 @@ export function UpdateBanner() {
     };
   }, []);
   const l = a?.latest;
+  const failed = a && failedUpdate(a);
+  const button = a?.one_click?.state === "ready" || a?.one_click?.state === "failed";
+  if (a && failed) {
+    return (
+      <aside className={`up-banner ${how ? "open" : ""}`} aria-label="The update didn't work">
+        <div className="up-line">
+          <Icon name="update" />
+          <p role="alert">
+            <strong>The update to Rackward {versionLabel(failed.to)} didn't work.</strong> You're still on {versionLabel(a.version)}.
+            {failed.reason && <> What went wrong: {failed.reason}.</>} <a href={href({ page: "logs" })}>Logs</a>
+          </p>
+          <UpdateButton label="Try again" />
+          <button onClick={() => setHow((x) => !x)} aria-expanded={how}>
+            Update by hand
+          </button>
+        </div>
+        {how && (
+          <div className="up-how small">
+            <UpdateSteps />
+          </div>
+        )}
+      </aside>
+    );
+  }
   if (!a?.rackward_releases || !l?.newer || !l.version || l.dismissed || closed === l.version) return null;
   const version = l.version;
   return (
@@ -236,9 +367,13 @@ export function UpdateBanner() {
         <p role="status">
           <strong>Rackward {versionLabel(version)} is available.</strong> You're on {versionLabel(a.version)}.
         </p>
-        <button className="primary" onClick={() => setHow((x) => !x)} aria-expanded={how}>
-          How to update
-        </button>
+        {button ? (
+          <UpdateButton label="Update" />
+        ) : (
+          <button className="primary" onClick={() => setHow((x) => !x)} aria-expanded={how}>
+            How to update
+          </button>
+        )}
         {l.url && (
           <a href={l.url} target="_blank" rel="noreferrer">
             What's new

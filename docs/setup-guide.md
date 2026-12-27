@@ -125,7 +125,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Logs: UniFi system log (§14a) | UniFi OS console (UDM-SE), View Only account | ✅ `system-log/all`: admin access with IP, changes, clients, Teleport VPN, firewall blocks, STP flap (2026-11-22) |
 | Logs: RouterOS `/rest/log` (§14a) | — | ⚠️ written from MikroTik docs (synthetic fixture) |
 | Logs: syslog listener (§14a) | `logger` (util-linux) on the Rackward host, UDP and TCP | ✅ SSH failure, sudo and link-down lines received and sorted (2026-11-22) |
-| Actions (§14h): Wake-on-LAN, Proxmox guest power, Docker / Portainer restart, SSH service restart, UniFi AP reboot and PoE cycle, qBittorrent pause, upgrade | Proxmox VE, Docker Engine, Portainer, UniFi and qBittorrent API docs; stand-ins in tests (an in-process SSH server for the restart) | ⚠️ not yet run against live systems |
+| Actions (§14h): Wake-on-LAN, Proxmox guest power, Docker / Portainer restart, SSH service restart, UniFi AP reboot and PoE cycle, qBittorrent pause, upgrade | Proxmox VE, Docker Engine, Portainer, UniFi and qBittorrent API docs; stand-ins in tests (an in-process SSH server for the restart) | ⚠️ not yet run against live systems, except the upgrade: Debian 13 LXC on Proxmox VE, an update from the app, one that couldn't be downloaded and one that didn't start (2026-12-27) |
 
 When you verify an unverified section, update this table.
 
@@ -3265,7 +3265,7 @@ point and power-cycling a port also need the target's name typed. Nothing ever r
 | `service_restart` | `systemctl restart` of units you list, over SSH | an SSH key and a sudoers line |
 | `ap_reboot`, `port_cycle` | Reboot a UniFi access point; power-cycle a PoE port | a second UniFi account |
 | `download_pause` | Pause or resume every torrent in qBittorrent | qBittorrent's web login |
-| `rackward_upgrade` | Install a newer Rackward release | a root helper from the installer |
+| `rackward_upgrade` | Install a newer Rackward release | only a root helper from the installer, nothing in `config.yaml` |
 
 > ⚠️ Not yet verified on live systems: written from each API's documentation and tested against stand-ins.
 
@@ -3395,14 +3395,17 @@ Take `host_key` from the server's own console, as above (or compare `ssh-keyscan
 Rackward refuses any other key. Write the unit in `units` exactly as in the sudoers line.
 
 ### Upgrading Rackward from the app
-Run the installer once with the helper (then set `actions.upgrade: true` and turn on the release check on **About**):
+For an installation by the installer or the Proxmox script. Run the installer once with the helper, as root where Rackward runs:
 ```sh
-bash install.sh --allow-upgrades        # --no-allow-upgrades removes it again
+curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash -s -- --allow-upgrades
 ```
-When a newer release is known, **About** offers it. Rackward only writes the version it wants; a root service
+Nothing in `config.yaml` is needed: the helper is the switch, and all other actions stay off. `--no-allow-upgrades` removes it again.
+Also turn on the release check on **About**. When a newer release is known, the banner on every page and **About** have an
+**Update** button, for any admin (not for view-only users, and never with `server.auth: none`). It asks first, says how it is going, and says what went
+wrong if it didn't work. Rackward only writes the version it wants; a root service
 (`rackward-upgrade.path` → `.service`) checks that it is a newer `vX.Y.Z`, downloads that release's installer,
 checks it against `SHA256SUMS` and runs it, which keeps the old version and rolls back if the new one doesn't
-start. The result appears in **Logs**. (Releases can't be downloaded while the repository is private.)
+start. The result is in **Logs** too; the helper's own log is `journalctl -u rackward-upgrade`.
 
 ### Check
 ```sh
