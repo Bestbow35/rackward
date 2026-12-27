@@ -84,6 +84,7 @@ type ServiceDTO struct {
 	Source        string              `json:"source"`
 	FirstSeen     *time.Time          `json:"first_seen"`
 	LastSeen      *time.Time          `json:"last_seen"` // last time discovery found it open
+	OpenURL       string              `json:"open_url,omitempty"`
 	Check         CheckDTO            `json:"check"`
 	Uptime        map[string]*float64 `json:"uptime"` // "24h" | "7d" | "30d" → % or null
 	P95MS         *float64            `json:"p95_ms"` // slowest hourly p95 in the last 24 h
@@ -314,12 +315,16 @@ func (s *server) serviceDTOs(ctx context.Context, sd ServiceData, win, device st
 		return nil, err
 	}
 	out := []ServiceDTO{}
+	tsRes := s.loadTailscaleResolver(ctx)
 	for _, v := range svcs {
 		if device != "" && v.DeviceID != device {
 			continue
 		}
 		d := serviceDTO(v)
 		uptime(&d, rolls[v.Check.ID], now, win)
+		if v.Check.Kind == "http" && v.Check.Target != "" {
+			d.OpenURL = tsRes.rewriteURL(v.Check.Target)
+		}
 		out = append(out, d)
 	}
 	return out, nil

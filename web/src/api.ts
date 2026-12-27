@@ -567,6 +567,7 @@ export interface ServiceDTO {
   source: "scan" | "manual" | string;
   first_seen: string | null;
   last_seen: string | null;
+  open_url?: string;
   check: CheckDTO;
   uptime: Record<UptimeWindow, number | null>;
   p95_ms: number | null;

@@ -193,6 +193,11 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load the start page")
 		return
 	}
+	if ts := s.loadTailscaleResolver(ctx); ts != nil {
+		for i := range out.Tiles {
+			out.Tiles[i].URL = ts.rewriteURL(out.Tiles[i].URL)
+		}
+	}
 	out.Attention = s.homeLive(ctx, tiles, out.Tiles, st)
 	if off, _ := hd.UISetting(ctx, settingArrangeOffered); off != "1" {
 		out.ArrangeOffer = slices.ContainsFunc(out.Tiles, func(t HomeTileDTO) bool { return t.Kind == "service" || t.Kind == "source" })
