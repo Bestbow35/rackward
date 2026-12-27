@@ -50,13 +50,18 @@ type Comparison struct {
 }
 
 // Compare compares every Plex library that was read, except the skipped ones
-// ("<app>/<section key>"), with the Sonarrs and Radarrs that were read.
+// ("<app>/<section key>"), with the Sonarrs and Radarrs that were read. HolyArrs is both.
 func Compare(libs []store.MediaLibrary, skip []string) []Comparison {
 	var out []Comparison
 	for _, typ := range []struct{ item, arr string }{{"movie", "radarr"}, {"show", "sonarr"}} {
 		var arrs []store.MediaLibrary
 		for _, l := range libs {
-			if l.Kind == typ.arr && !l.ReadAt.IsZero() {
+			fetches := l.Kind == typ.arr
+			if l.Kind == "holyarrs" { // one list for all it holds
+				l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(it store.MediaItem) bool { return it.Type != typ.item })
+				fetches = len(l.Items) > 0
+			}
+			if fetches && !l.ReadAt.IsZero() {
 				arrs = append(arrs, l)
 			}
 		}

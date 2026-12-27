@@ -2,7 +2,7 @@
 // first, each group with what to do about it and where. Pure; MediaRequests.tsx draws it, mediaList.test.ts checks it.
 import type { MediaAppDTO, MediaRequestDTO } from "./api";
 import { at, inFlight, isStuck, type NodeId, type Tone } from "./mediaFlow";
-import { isPlayer, nameIn, serverName } from "./mediaNames";
+import { isPlayer, isWhole, nameIn, serverName } from "./mediaNames";
 
 export type Show = "open" | "stuck" | "done" | "all";
 
@@ -38,6 +38,8 @@ interface Kind {
   links?: ("manager" | "stage" | "asker" | "player")[];
   path?: string; // for "asker", Seerr's: another one opens at its address
   what?: string; // the page's name in the link: "Open Radarr's queue"
+  /** What it says instead when all of them are at an app that is asked and does the rest too (HolyArrs, decision 0153). */
+  whole?: { title: string; hint?: string };
 }
 
 const QUEUE = { path: "/activity/queue", what: "queue" };
@@ -57,6 +59,7 @@ const STUCK: Record<string, Kind> = {
     tone: "bad",
     links: ["manager"],
     ...QUEUE,
+    whole: { title: "Downloaded, but not moved to the library", hint: "Each says why. Decide in {whole} what to do with it." },
   },
   downloading: {
     title: "Download not finishing",
@@ -72,10 +75,12 @@ const STUCK: Record<string, Kind> = {
     links: ["asker"],
     path: "/requests",
     what: "requests",
+    whole: { title: "Approved, but not coming", hint: "Each says why. Open it in {whole} to sort it out." },
   },
   searching: {
     title: "Nothing found to download",
     hint: "No indexer has offered a release that fits the quality profile: of the movie, or of a show's missing episodes. Search by hand in the app, or choose a looser profile.",
+    whole: { title: "Nothing found to download", hint: "Each says why. Search by hand in {whole}, or allow it to take other copies." },
     tone: "bad",
     links: ["manager"],
     path: "/wanted/missing",
@@ -101,8 +106,8 @@ const MOVING: Record<string, Kind> = {
   importing: { title: "Being moved to the library", tone: "info", links: ["manager"], ...QUEUE },
   downloading: { title: "Downloading", tone: "info" },
   searching: { title: "Being searched for", tone: "info" },
-  sending: { title: "On its way to Sonarr or Radarr", tone: "info" },
-  unreleased: { title: "Not released yet", hint: "Sonarr and Radarr search for these by themselves once they're out.", tone: "quiet" },
+  sending: { title: "On its way to Sonarr or Radarr", tone: "info", whole: { title: "Being added to the library" } },
+  unreleased: { title: "Not released yet", hint: "Sonarr and Radarr search for these by themselves once they're out.", tone: "quiet", whole: { title: "Not released yet", hint: "{whole} searches for these by itself once they're out." } },
   available: { title: "Ready to watch", tone: "ok" },
   declined: { title: "Declined", tone: "quiet" },
 };
@@ -113,6 +118,7 @@ const WAITS: Kind = {
   hint: "Each says why. They carry on by themselves once Radarr, Sonarr or the library has them.",
   tone: "warn",
   links: ["asker"],
+  whole: { title: "Approved, but not looked for", hint: "Turn on Keep up to date for them in {whole}, and it searches by itself." },
 };
 
 const PENDING: Kind = {
@@ -134,7 +140,10 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
   const add = (id: string, k: Kind, items: MediaRequestDTO[], sort: (a: MediaRequestDTO, b: MediaRequestDTO) => number) => {
     if (items.length === 0) return;
     const asked = [...new Set(items.filter((r) => !r.monitored).map((r) => r.app))];
-    const said = (s: string) => named(s).replaceAll("{asker}", asked.map((a) => nameIn(apps, a)).join(" and "));
+    const at = [...new Set(items.map((r) => r.app))];
+    const whole = k.whole && at.every((n) => apps.some((a) => a.name === n && isWhole(a.kind))) ? k.whole : undefined;
+    const say = whole ?? k;
+    const said = (s: string) => named(s).replaceAll("{asker}", asked.map((a) => nameIn(apps, a)).join(" and ")).replaceAll("{whole}", at.map((a) => nameIn(apps, a)).join(" and "));
     const names = new Set<string>();
     for (const l of k.links ?? []) {
       if (l === "manager") for (const r of items) r.manager && names.add(r.manager);
@@ -144,8 +153,9 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
     }
     const links = apps
       .filter((a) => names.has(a.name))
-      .map((a) => ({ app: a.name, path: k.links?.includes("asker") && a.kind !== "seerr" ? "" : (k.path ?? ""), label: `${nameIn(apps, a.name)}${k.what ? ` ${k.what}` : ""}` }));
-    out.push({ id, title: said(k.title), hint: said(k.hint ?? ""), tone: k.tone, items: [...items].sort(sort), links });
+      // The pages are those of Seerr, Radarr and Sonarr: another app opens at its front.
+      .map((a) => ({ app: a.name, path: isWhole(a.kind) || (k.links?.includes("asker") && a.kind !== "seerr") ? "" : (k.path ?? ""), label: `${nameIn(apps, a.name)}${k.what && !(isWhole(a.kind) && !k.links?.includes("asker")) ? ` ${k.what}` : ""}` }));
+    out.push({ id, title: said(say.title), hint: said(say.hint ?? ""), tone: k.tone, items: [...items].sort(sort), links });
   };
   const longest = (a: MediaRequestDTO, b: MediaRequestDTO) => time(a.since) - time(b.since) || byTitle(a, b);
   const newest = (a: MediaRequestDTO, b: MediaRequestDTO) => time(b.requested_at) - time(a.requested_at) || byTitle(a, b);

@@ -91,3 +91,21 @@ describe("names", () => {
     expect([bytes(0), bytes(1536), bytes(34 * 1024 ** 4)]).toEqual(["0 B", "1.5 KiB", "34.0 TiB"]);
   });
 });
+
+// HolyArrs does all of it: no text sends you to Sonarr or Radarr, and no link to one of their pages (decision 0153).
+it("speaks of HolyArrs when all of a group is there", () => {
+  const both = [...apps, { name: "holyarrs", kind: "holyarrs", url: "http://10.0.0.5:6262" }];
+  const mine = (key: string, stage: string, extra: Partial<MediaRequestDTO> = {}) => req(key, stage, { app: "holyarrs", manager: "holyarrs", stage_app: "holyarrs", ...extra });
+  const got = groupRequests([
+    mine("a", "pending"), mine("b", "sending", { waits: true }), mine("c", "sending", { stuck: true }), mine("d", "sending"),
+    mine("e", "searching", { stuck: true }), mine("f", "importing", { stuck: true }), mine("g", "unreleased"),
+  ], both);
+  for (const g of got) {
+    expect(`${g.title} ${g.hint}`).not.toMatch(/Sonarr|Radarr|\{/);
+    for (const l of g.links) expect(l).toMatchObject({ app: "holyarrs", path: "" });
+  }
+  expect(got.find((g) => g.id === "waits")!.title).toBe("Approved, but not looked for");
+  expect(got.find((g) => g.id === "stuck:importing")!.hint).toContain("in HolyArrs");
+  const mixed = groupRequests([mine("a", "sending"), req("b", "sending")], both);
+  expect(mixed[0]!.title).toBe("On its way to Sonarr or Radarr");
+});

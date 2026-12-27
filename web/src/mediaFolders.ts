@@ -21,6 +21,7 @@ export const NEEDS: Record<string, Need[]> = {
   sonarr: rw("downloads", "tv"),
   lidarr: rw("downloads", "music"),
   chaptarr: rw("downloads", "books"),
+  holyarrs: rw("downloads", "movies", "tv"),
   qbittorrent: rw("downloads"),
   sabnzbd: rw("downloads"),
   bazarr: rw("movies", "tv"),
@@ -35,7 +36,7 @@ export const NEEDS: Record<string, Need[]> = {
 
 const LABEL: Record<What, string> = { downloads: "Downloads", movies: "Movies", tv: "TV shows", music: "Music", books: "Books" };
 const EXAMPLE: Record<What, string> = { downloads: "/mnt/downloads", movies: "/mnt/movies", tv: "/mnt/tv", music: "/mnt/music", books: "/mnt/books" };
-const MANAGERS = ["radarr", "sonarr", "lidarr", "chaptarr"];
+const MANAGERS = ["radarr", "sonarr", "lidarr", "chaptarr", "holyarrs"];
 
 export type FolderState = "there" | "missing" | "readonly" | "elsewhere" | "unknown";
 

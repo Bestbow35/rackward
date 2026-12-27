@@ -52,7 +52,8 @@ export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow,
   const found = pick(reqs, show, node, query, on);
   const groups = groupRequests(found, apps);
   const askers = apps.filter(takesRequests).map((a) => appName(a.name, a.kind)).join(" and ");
-  const arrs = [on.has("sonarr") && "Sonarr", on.has("radarr") && "Radarr", on.has("lidarr") && "Lidarr", on.has("chaptarr") && "Chaptarr"].filter(Boolean).join(", ").replace(/, ([^,]+)$/, " and $1");
+  const finders = (["sonarr", "radarr", "lidarr", "chaptarr"] as const).filter((id) => on.has(id));
+  const arrs = [...new Set(finders.map((id) => cardName(id, apps)))].join(", ").replace(/, ([^,]+)$/, " and $1");
   return (
     <section className="card mr" id="media-requests" aria-label="Requests">
       <div className="mr-bar">
@@ -203,7 +204,7 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
 function Detail({ r, apps, links, onDiagram }: { r: MediaRequestDTO; apps: MediaAppDTO[]; links: AppLinks; onDiagram: () => void }) {
   const steps = traceSteps(r, apps);
   const here = apps.find((a) => a.name === r.stage_app && a.name !== r.manager && a.kind !== "seerr");
-  const asker = r.monitored ? undefined : apps.find((a) => a.name === r.app && a !== here);
+  const asker = r.monitored || r.manager === r.app ? undefined : apps.find((a) => a.name === r.app && a !== here);
   return (
     <div className="mr-detail">
       <ol className="mf-steps">

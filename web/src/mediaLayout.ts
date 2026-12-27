@@ -77,6 +77,8 @@ export interface Wording {
   puts?: string;
   /** The same for one lane, when it is known which download client its app uses. */
   putsIn?: Partial<Record<Lane, string>>;
+  /** What the app that finds a lane's titles is called, when it isn't the one the card is named after. */
+  names?: Partial<Record<Lane, string>>;
   /** The media server has a music library. */
   playsMusic?: boolean;
   /** What the media server does with the folders: "Plex scans", "they scan" when there are several. */
@@ -85,7 +87,7 @@ export interface Wording {
   lacks?: Partial<Record<Lane, Lacks>>;
 }
 
-export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, puts = "copies", putsIn = {}, playsMusic = true, scan = "Plex scans", lacks: known = {} }: Wording = {}): Layout {
+export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, puts = "copies", putsIn = {}, names = {}, playsMusic = true, scan = "Plex scans", lacks: known = {} }: Wording = {}): Layout {
   const has = (id: NodeId) => on.has(id);
   const lanes = LANES.filter((l) => has(ARR[l]) || has(l));
   // Two lanes can reach the row between them; a third can't without crossing their lines. It is then below them, and its
@@ -154,7 +156,7 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, 
       edges.push({ id, from, to, ink, pts, label, at, dashed });
     const beside = l === below ? laneY(l) - 31 : l === above ? LANE_H + 15 : up > 0 ? edge - 36 : edge + 20; // a label next to a line between a lane and the row
     const shift = outer(l) ? 44 : 0; // next to the inner lane's line to the same card, on the side that has no label
-    const name = APP[l];
+    const name = names[l] ?? APP[l];
     const lacks = known[l] ?? {};
     const scans = (what: string, room: number) => (what.length * 7 + 6 <= room ? what : "scans"); // who does it, where it fits
     if (early(l)) titles[l] = { x: left(l) - 60, y };

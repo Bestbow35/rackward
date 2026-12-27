@@ -37,6 +37,7 @@ var Products = []Product{
 	{ID: "unifi-os", Name: "UniFi OS", OS: []string{"UniFi OS"}},
 	{ID: "sonarr", Name: "Sonarr", Media: []string{"sonarr"}, Feed: "github:Sonarr/Sonarr", CPE: "a:sonarr:sonarr"},
 	{ID: "radarr", Name: "Radarr", Media: []string{"radarr"}, Feed: "github:Radarr/Radarr"},
+	{ID: "holyarrs", Name: "HolyArrs", Media: []string{"holyarrs"}, Feed: "github:HolyArrs/HolyArrs"},
 	{ID: "lidarr", Name: "Lidarr", Media: []string{"lidarr"}, Feed: "github:Lidarr/Lidarr"},
 	{ID: "navidrome", Name: "Navidrome", Media: []string{"navidrome"}, Feed: "github:navidrome/navidrome", CPE: "a:navidrome:navidrome"},
 	{ID: "chaptarr", Name: "Chaptarr", Media: []string{"chaptarr"}, Feed: "github:Chaptarr/chaptarr"},

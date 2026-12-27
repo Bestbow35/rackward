@@ -82,14 +82,14 @@ type AppState struct {
 	Folders store.MediaFolders
 	// Scan: a media server's library scan; nil when it doesn't say.
 	Scan *store.MediaScan
-	// TakesRequests: people ask for titles in it: Seerr, or a media server that does that itself (decision 0127).
+	// TakesRequests: people ask for titles in it: Seerr, HolyArrs, or a media server that does that itself (decision 0127).
 	TakesRequests bool
 	// RunsOn and SendsTo: a custom app's, as App has them.
 	RunsOn  string
 	SendsTo string
 }
 
-// Request is a media request from Seerr, or from a media server that takes them itself.
+// Request is a media request from Seerr, from HolyArrs, or from a media server that takes them itself.
 type Request struct {
 	App        string // the app it was made in
 	ID         int
@@ -123,6 +123,11 @@ type Request struct {
 	Failed string
 	Retry  bool
 	Next   time.Time
+
+	// Said: the app follows its requests to the end and says where this one is (HolyArrs, decision 0153). Nothing is
+	// worked out then. Client is the download client that has it. An ID below 0: a download nobody asked for.
+	Said   *placed
+	Client Ref
 }
 
 // there: Seerr has all that was asked for. A series with seasons nobody asked for stays "partially available";

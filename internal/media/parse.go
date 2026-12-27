@@ -115,6 +115,8 @@ func Parse(raw collector.Raw) (*Snapshot, error) {
 			err = s.parseMediaBrowser(st, files)
 		case "tofa":
 			err = s.parseTofa(st, files)
+		case "holyarrs":
+			err = s.parseHolyArrs(st, files)
 		case config.MediaCustom: // it answered, or has no address: Build knows the rest
 		default:
 			err = fmt.Errorf("unknown kind %q", a.Kind)
