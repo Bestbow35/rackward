@@ -5,8 +5,10 @@ import { api, configTextURL, type ConfigsReport } from "./api";
 import { changeHref, when } from "./ConfigsPage";
 import { href } from "./route";
 import { timeAgo } from "./time";
+import { forAdmins } from "./role";
 
-export function ConfigsCard({ deviceId, refresh }: { deviceId: string; refresh?: string }) {
+export const ConfigsCard = forAdmins(Configs);
+function Configs({ deviceId, refresh }: { deviceId: string; refresh?: string }) {
   const [rep, setRep] = useState<ConfigsReport | null>(null);
   useEffect(() => {
     let live = true;

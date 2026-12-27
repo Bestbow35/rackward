@@ -806,8 +806,15 @@ func (s *server) widgetStream(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	rc := http.NewResponseController(w)
 	buf := make([]byte, 32<<10)
+	checked := time.Now()
 	for {
 		n, rerr := st.Body.Read(buf)
+		if time.Since(checked) > pingEvery { // logged out or switched off meanwhile, like the live stream
+			if !s.auth.stillValid(r) {
+				return
+			}
+			checked = time.Now()
+		}
 		if n > 0 {
 			_ = rc.SetWriteDeadline(time.Now().Add(writeWait))
 			if _, err := w.Write(buf[:n]); err != nil {

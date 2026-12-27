@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { api, HttpError, type AlertDTO, type DeviceDTO } from "./api";
 import { Toggle } from "./HomeDrawer";
+import { forAdmins } from "./role";
 
 const why = "No alert when it stops, and its checks rest until it runs again.";
 
-export function FineOffSwitch({ d, onChanged }: { d: DeviceDTO; onChanged: () => void }) {
+export const FineOffSwitch = forAdmins(Switch);
+function Switch({ d, onChanged }: { d: DeviceDTO; onChanged: () => void }) {
   const [err, setErr] = useState("");
   if (!d.guest_kind) return null;
   return (
@@ -35,7 +37,8 @@ export function stoppedGuests(alerts: AlertDTO[]): string[] {
   return [...new Set(ids.map((a) => a.subject.slice(7)))];
 }
 
-export function FineOffButton({ alerts }: { alerts: AlertDTO[] }) {
+export const FineOffButton = forAdmins(ForAll);
+function ForAll({ alerts }: { alerts: AlertDTO[] }) {
   const [state, setState] = useState<"" | "busy" | "done">("");
   const [err, setErr] = useState("");
   const ids = stoppedGuests(alerts);

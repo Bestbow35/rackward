@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, type DeviceDTO } from "./api";
 import { DraftNote, useDraft } from "./autosave";
 import { Confirm, Modal } from "./ManualTools";
+import { forAdmins } from "./role";
 
 /** Every device that can be on Wi-Fi or give it: also those not on the map, like a phone without a cable. */
 function useDevices() {
@@ -127,7 +128,8 @@ export function WifiForm({ device, ap, onClose, onDone }: { device?: { id: strin
 }
 
 /** Change or remove a connection said by hand. */
-export function WifiByHand({ device, ap, onDone }: { device: { id: string; name: string }; ap: string; onDone: () => void }) {
+export const WifiByHand = forAdmins(ByHand);
+function ByHand({ device, ap, onDone }: { device: { id: string; name: string }; ap: string; onDone: () => void }) {
   const [mode, setMode] = useState<"" | "change" | "remove">("");
   return (
     <>

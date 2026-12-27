@@ -13598,7 +13598,7 @@ button.start-btn.on {
   margin: 14px 0 0;
 }
 
-/* Settings → API tokens (M27, decision 0144). Not .tk-: those are the Media page's tracks. */
+/* Users and access → API tokens (M27, decision 0144). Not .tk-: those are the Media page's tracks. */
 .tok h4 {
   margin: 22px 0 8px;
   font-size: 11.5px;
@@ -13766,6 +13766,107 @@ button.start-btn.on {
     content: attr(data-label);
     flex: 0 0 84px;
     color: var(--muted);
+  }
+}
+
+/* Users and access (decision 0145): connecting a program, and the forms for a user. */
+.uac-intro {
+  max-width: 110ch;
+}
+.uac-programs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+.uac-programs button {
+  display: grid;
+  align-content: start;
+  justify-content: stretch;
+  gap: 2px;
+  height: auto;
+  padding: 12px 14px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.45;
+}
+.uac-programs button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.uac-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px 14px;
+  align-items: start;
+  margin: 14px 0;
+}
+.uac-form label:not(.hd-toggle) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+.uac-form input:not([type="checkbox"]),
+.uac-form select {
+  width: 100%;
+}
+.uac-form > button {
+  align-self: end;
+  justify-self: start;
+}
+.uac-wide {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.uac-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+.uac-config {
+  margin-top: 14px;
+}
+.uac-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.uac-steps > li {
+  margin-bottom: 12px;
+}
+.uac-steps .code-block,
+.uac-steps .uac-fields {
+  margin: 6px 0 0;
+}
+.uac-fields {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+.uac-fields > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: center;
+}
+.uac-fields dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.uac-fields dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.uac-fields code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .uac-fields > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
 }
 

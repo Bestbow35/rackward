@@ -24,6 +24,7 @@ import { timeAgo } from "./time";
 import { RemovedServices, Unchecked, useLooking } from "./UncheckedList";
 import { useStream } from "./useStream";
 import { RoutesCard } from "./DomainsPage";
+import { useCanEdit } from "./role";
 
 const WINDOWS: UptimeWindow[] = ["24h", "7d", "30d"];
 
@@ -320,6 +321,7 @@ function ServicePanel({
   const [d, setD] = useState<ServiceDetail | null>(null);
   const [err, setErr] = useState("");
   const [editing, setEditing] = useState(false);
+  const edits = useCanEdit();
   const load = useCallback(() => {
     api
       .service(id, win)
@@ -388,9 +390,9 @@ function ServicePanel({
             )}
           </dl>
           <div className="svc-actions">
-            <button onClick={() => save({ enabled: !c.enabled })}>{c.enabled ? "Disable check" : "Enable check"}</button>
-            {d.source !== "manual" && <button onClick={() => setEditing((x) => !x)}>{editing ? "Close the editor" : "Edit check"}</button>}
-            {c.manual && d.source !== "manual" && (
+            {edits && <button onClick={() => save({ enabled: !c.enabled })}>{c.enabled ? "Disable check" : "Enable check"}</button>}
+            {edits && d.source !== "manual" && <button onClick={() => setEditing((x) => !x)}>{editing ? "Close the editor" : "Edit check"}</button>}
+            {edits && c.manual && d.source !== "manual" && (
               <button onClick={() => save({ reset: true })} title="Discovery updates the target again (e.g. a new IP)">
                 Hand back to discovery
               </button>
@@ -398,7 +400,7 @@ function ServicePanel({
             <a className="button" href={href({ page: "services", id })} onClick={(e) => e.stopPropagation()}>
               Link
             </a>
-            {d.source !== "manual" && (
+            {edits && d.source !== "manual" && (
               <button
                 onClick={async () => {
                   const where = d.device_name ? ` on ${d.device_name}` : "";

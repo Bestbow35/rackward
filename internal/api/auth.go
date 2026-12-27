@@ -33,20 +33,26 @@ const (
 
 // AuthConfig says how /api is protected.
 type AuthConfig struct {
-	Mode           string // password | proxy | none; anything else locks /api
-	PasswordHash   []byte // bcrypt, for password mode
-	SessionTTL     time.Duration
-	SecureCookie   bool // set the cookie's Secure flag (base_url is https)
-	ProxyHeader    string
-	TrustedProxies []netip.Prefix // who may say whom a request is from (ProxyHeader, X-Forwarded-For)
-	Hosts          []string       // names Rackward is opened under, from the config (origin.go)
-	Demo           bool           // reported by /api/session so the UI can say it's the demo lab
+	Mode         string // password | proxy | none; anything else locks /api
+	PasswordHash []byte // bcrypt, for password mode
+	SessionTTL   time.Duration
+	SecureCookie bool // set the cookie's Secure flag (base_url is https)
+	ProxyHeader  string
+	// Who is an admin in proxy mode (decision 0145): people in one of
+	// ProxyAdminGroups, as ProxyGroupsHeader says. Both empty: everyone.
+	ProxyGroupsHeader string
+	ProxyAdminGroups  []string
+	TrustedProxies    []netip.Prefix // who may say whom a request is from (ProxyHeader, X-Forwarded-For)
+	Hosts             []string       // names Rackward is opened under, from the config (origin.go)
+	Demo              bool           // reported by /api/session so the UI can say it's the demo lab
 	// Accounts keeps the admin account made in the app on first run (decision
 	// 0027), used in password mode when PasswordHash is empty. nil = no setup.
 	Accounts AccountStore
 	// Tokens keeps the API tokens (M27, decision 0055); nil = none can exist.
 	// Used in password and proxy modes only.
 	Tokens TokenStore
+	// Users keeps the view-only users (decision 0145); nil = none can exist.
+	Users UserStore
 	// Sessions keeps the login sessions so a restart doesn't sign anyone out
 	// (decision 0061); nil = in memory only, a restart ends them.
 	Sessions SessionStore
@@ -68,7 +74,18 @@ type SessionStore interface {
 	LoginSessions(ctx context.Context, now time.Time) ([]store.LoginSession, error)
 	SaveLoginSession(ctx context.Context, x store.LoginSession) error
 	DeleteLoginSessions(ctx context.Context, hashes ...string) error
-	DeleteLoginSessionsExcept(ctx context.Context, keep string) error
+	DeleteLoginSessionsExcept(ctx context.Context, user int64, keep string) error
+}
+
+// UserStore keeps the view-only users (the store).
+type UserStore interface {
+	Users(ctx context.Context) ([]store.User, error)
+	User(ctx context.Context, id int64) (store.User, error)
+	UserByName(ctx context.Context, name string) (store.User, error)
+	AddUser(ctx context.Context, u store.User) (int64, error)
+	UpdateUser(ctx context.Context, u store.User) error
+	DeleteUser(ctx context.Context, id int64) error
+	TouchUserLogin(ctx context.Context, id int64, at time.Time) error
 }
 
 // configUser is the account name when the password hash comes from the config.
@@ -84,9 +101,10 @@ var reUsername = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
 
 const (
 	sessionCookie  = "rackward_session"
-	maxSessions    = 256
-	loginFailLimit = 5           // failed logins per client address …
-	loginFailSpan  = time.Minute // … within this window, then 429 until it ends
+	maxSessions    = 256                  // for each account
+	stayTTL        = 365 * 24 * time.Hour // a user with "stay signed in for a year"
+	loginFailLimit = 5                    // failed logins per client address …
+	loginFailSpan  = time.Minute          // … within this window, then 429 until it ends
 )
 
 type ctxKey int
@@ -96,7 +114,8 @@ const sessionKey ctxKey = iota
 // session is one signed-in browser, kept by the SHA-256 of its token.
 type session struct {
 	exp  time.Time
-	cred string // credential(account) when it was opened: another password ends it
+	cred string // credential(password hash) when it was opened: another password ends it
+	user int64  // who signed in: 0 = the admin account
 }
 
 // auth holds the sessions: in memory, and in cfg.Sessions when set, so a
@@ -212,10 +231,11 @@ func tokenHash(token string) string {
 // credential identifies the password an account has now. A session opened
 // with another one (changed in the config, or the account removed and made
 // again) is over.
-func credential(acct store.Account) string { return fingerprint([]byte(acct.PasswordHash)) }
+func credential(passwordHash string) string { return fingerprint([]byte(passwordHash)) }
 
 // loadSessions reads the kept sessions back after a restart (decision 0061).
-// None are lost to a shorter session_ttl: each ends by the new TTL at the latest.
+// None are lost to a shorter session_ttl: each ends by the new TTL at the
+// latest, except for users who stay signed in for a year.
 func (a *auth) loadSessions(ctx context.Context) error {
 	if a.cfg.Sessions == nil || a.cfg.Mode != AuthPassword {
 		return nil
@@ -228,14 +248,24 @@ func (a *auth) loadSessions(ctx context.Context) error {
 		return err
 	}
 	last := now.Add(a.cfg.SessionTTL)
+	stay := map[int64]bool{}
+	if a.cfg.Users != nil {
+		users, err := a.cfg.Users.Users(ctx)
+		if err != nil {
+			return err
+		}
+		for _, u := range users {
+			stay[u.ID] = u.Stay
+		}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, x := range kept {
 		exp := x.Expires
-		if exp.After(last) {
+		if exp.After(last) && !stay[x.UserID] {
 			exp = last
 		}
-		a.sessions[x.Hash] = session{exp: exp, cred: x.Cred}
+		a.sessions[x.Hash] = session{exp: exp, cred: x.Cred, user: x.UserID}
 	}
 	return nil
 }
@@ -253,29 +283,61 @@ func (a *auth) persist(what string, f func(ctx context.Context, s SessionStore) 
 	}
 }
 
-// user returns who the request is, or "" if it isn't authenticated.
-func (a *auth) user(r *http.Request) string {
+// who returns who the request is from; no name = nobody.
+func (a *auth) who(r *http.Request) identity {
 	switch a.cfg.Mode {
 	case AuthNone:
-		return "anonymous"
+		return identity{Name: "anonymous", Role: store.RoleAdmin}
 	case AuthProxy:
 		if !a.fromTrustedProxy(r) {
-			return ""
+			return identity{}
 		}
-		return strings.TrimSpace(r.Header.Get(a.cfg.ProxyHeader))
+		if name := strings.TrimSpace(r.Header.Get(a.cfg.ProxyHeader)); name != "" {
+			return identity{Name: name, Role: a.proxyRole(r)}
+		}
 	case AuthPassword:
-		c, err := r.Cookie(sessionCookie)
-		if err != nil {
-			return ""
-		}
-		// No account (removed with reset-login), or one the database can't
-		// read: no session stands for it.
-		acct, _, ok := a.account(r.Context())
-		if ok && a.valid(c.Value, credential(acct)) {
-			return acct.Username
+		if c, err := r.Cookie(sessionCookie); err == nil {
+			return a.signedInAs(r.Context(), c.Value)
 		}
 	}
-	return ""
+	return identity{}
+}
+
+// signedInAs returns whose session a cookie's token is. One that has expired,
+// was opened with another password, or belongs to a user who is gone or
+// switched off is ended.
+func (a *auth) signedInAs(ctx context.Context, token string) identity {
+	h, x, ok := a.findSession(token)
+	if !ok {
+		return identity{}
+	}
+	// No account (removed with reset-login), or one the database can't read:
+	// no session stands, a user's neither.
+	acct, _, ok := a.account(ctx)
+	if !ok {
+		return identity{}
+	}
+	if x.user == 0 {
+		if x.cred != credential(acct.PasswordHash) {
+			a.endSession(h)
+			return identity{}
+		}
+		return identity{Name: acct.Username, Role: store.RoleAdmin}
+	}
+	if a.cfg.Users == nil {
+		return identity{}
+	}
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	u, err := a.cfg.Users.User(ctx, x.user)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return identity{} // not known now; the session stays
+	}
+	if err != nil || !u.Enabled || u.PasswordHash == "" || x.cred != credential(u.PasswordHash) {
+		a.endSession(h)
+		return identity{}
+	}
+	return identity{Name: u.Username, UserID: u.ID, Role: u.Role}
 }
 
 func (a *auth) fromTrustedProxy(r *http.Request) bool {
@@ -298,29 +360,37 @@ func remoteIP(r *http.Request) (netip.Addr, bool) {
 	return ip.Unmap().WithZone(""), true
 }
 
-// valid reports whether token is a live session opened with the password cred
-// identifies. One that has expired or belongs to another password is ended.
-func (a *auth) valid(token, cred string) bool {
+// findSession returns the live session of a token, with its hash.
+func (a *auth) findSession(token string) (string, session, bool) {
 	h := tokenHash(token)
 	a.mu.Lock()
 	x, ok := a.sessions[h]
-	over := ok && (!a.now().Before(x.exp) || x.cred != cred)
-	if over {
-		delete(a.sessions, h)
-	}
 	a.mu.Unlock()
-	if over {
-		a.persist("end a session", func(ctx context.Context, s SessionStore) error { return s.DeleteLoginSessions(ctx, h) })
+	if ok && !a.now().Before(x.exp) {
+		a.endSession(h)
+		ok = false
 	}
-	return ok && !over
+	return h, x, ok
 }
 
-// stillValid is checked by long-lived requests (SSE) so a logout or an
-// expired session ends them.
-func (a *auth) stillValid(r *http.Request) bool { return a.user(r) != "" }
+// endSession signs one browser out.
+func (a *auth) endSession(h string) {
+	a.mu.Lock()
+	delete(a.sessions, h)
+	a.mu.Unlock()
+	a.persist("end a session", func(ctx context.Context, s SessionStore) error { return s.DeleteLoginSessions(ctx, h) })
+}
 
-// newSession opens a session for the account's password (cred) and keeps it.
-func (a *auth) newSession(cred string) (string, time.Time, error) {
+// stillValid is checked by long-lived requests (SSE, cameras) so a logout, an
+// expired session or a user who was switched off ends them.
+func (a *auth) stillValid(r *http.Request) bool {
+	id := a.who(r)
+	return id.Name != "" && id.Role == identityOf(r).Role
+}
+
+// newSession opens a session for an account (0 = the admin's) with the
+// password cred identifies, and keeps it.
+func (a *auth) newSession(user int64, cred string, ttl time.Duration) (string, time.Time, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", time.Time{}, err
@@ -328,32 +398,35 @@ func (a *auth) newSession(cred string) (string, time.Time, error) {
 	token := base64.RawURLEncoding.EncodeToString(b)
 	h := tokenHash(token)
 	now := a.now()
-	exp := now.Add(a.cfg.SessionTTL)
+	exp := now.Add(ttl)
 	var gone []string
 	a.mu.Lock()
+	mine := 0
 	for t, x := range a.sessions {
 		if !now.Before(x.exp) {
 			delete(a.sessions, t)
 			gone = append(gone, t)
+		} else if x.user == user {
+			mine++
 		}
 	}
-	for len(a.sessions) >= maxSessions { // drop the one closest to expiry
-		var oldest string
+	for ; mine >= maxSessions; mine-- { // drop the account's one closest to expiry: nobody can push someone else out
+		oldest := ""
 		for t, x := range a.sessions {
-			if oldest == "" || x.exp.Before(a.sessions[oldest].exp) {
+			if x.user == user && (oldest == "" || x.exp.Before(a.sessions[oldest].exp)) {
 				oldest = t
 			}
 		}
 		delete(a.sessions, oldest)
 		gone = append(gone, oldest)
 	}
-	a.sessions[h] = session{exp: exp, cred: cred}
+	a.sessions[h] = session{exp: exp, cred: cred, user: user}
 	a.mu.Unlock()
 	a.persist("keep a session", func(ctx context.Context, s SessionStore) error {
 		if err := s.DeleteLoginSessions(ctx, gone...); err != nil {
 			return err
 		}
-		return s.SaveLoginSession(ctx, store.LoginSession{Hash: h, Cred: cred, Expires: exp})
+		return s.SaveLoginSession(ctx, store.LoginSession{Hash: h, Cred: cred, Expires: exp, UserID: user})
 	})
 	return token, exp, nil
 }
@@ -470,8 +543,8 @@ func (a *auth) middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		u := a.user(r)
-		if u == "" {
+		id := a.who(r)
+		if id.Name == "" {
 			if metricsPath {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="rackward"`)
 				writeError(w, http.StatusUnauthorized, "send an API token with the metrics scope: Authorization: Bearer rwt_…")
@@ -481,9 +554,13 @@ func (a *auth) middleware(next http.Handler) http.Handler {
 			return
 		}
 		if a.cfg.Mode == AuthProxy {
-			a.noteProxyUser(r, u)
+			a.noteProxyUser(r, id.Name)
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, u)))
+		if id.viewer() && !viewerMay(a.route(r)) {
+			writeError(w, http.StatusForbidden, onlyLooks)
+			return
+		}
+		next.ServeHTTP(w, withIdentity(r, id))
 	})
 }
 
@@ -494,7 +571,7 @@ func (a *auth) middleware(next http.Handler) http.Handler {
 func (a *auth) mcpRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	switch {
 	case a.cfg.Mode == AuthNone:
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, "mcp")))
+		next.ServeHTTP(w, withIdentity(r, identity{Name: "mcp", Role: store.RoleAdmin}))
 		return
 	case a.cfg.Mode != AuthPassword && a.cfg.Mode != AuthProxy:
 		writeError(w, http.StatusUnauthorized, "not logged in")
@@ -521,6 +598,7 @@ type sessionInfo struct {
 	Mode          string `json:"mode"`
 	Authenticated bool   `json:"authenticated"`
 	User          string `json:"user,omitempty"`
+	Role          string `json:"role,omitempty"` // admin | viewer (decision 0145), once signed in
 	Demo          bool   `json:"demo,omitempty"` // serve --demo: the built-in fake lab (M9)
 	// Setup: no admin account yet; the UI shows "create your account" (0027).
 	Setup bool `json:"setup,omitempty"`
@@ -536,14 +614,16 @@ type sessionInfo struct {
 }
 
 func (a *auth) info(r *http.Request) sessionInfo {
-	u := a.user(r)
-	out := sessionInfo{Mode: a.cfg.Mode, Authenticated: u != "", User: u, Demo: a.cfg.Demo, UI: a.ui}
+	id := a.who(r)
+	out := sessionInfo{Mode: a.cfg.Mode, Authenticated: id.Name != "", User: id.Name, Role: id.Role, Demo: a.cfg.Demo, UI: a.ui}
 	if a.cfg.Mode == AuthPassword {
 		acct, fromConfig, ok := a.account(r.Context())
 		out.Recovery = ok && acct.RecoveryHash != ""
 		switch {
-		case u == "":
+		case id.Name == "":
 			out.Setup = a.setupNeeded(r.Context())
+		case id.UserID != 0:
+			out.Account, out.Recovery = accountPlace(false), false // the code is the admin's
 		case ok:
 			out.Account = accountPlace(fromConfig)
 		}
@@ -562,9 +642,10 @@ func (a *auth) handleSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a.info(r))
 }
 
-// setCookie starts a session for this browser, signed in to acct.
-func (a *auth) setCookie(w http.ResponseWriter, r *http.Request, acct store.Account) error {
-	token, exp, err := a.newSession(credential(acct))
+// setCookie starts a session for this browser, signed in to an account (0 =
+// the admin's) with that password.
+func (a *auth) setCookie(w http.ResponseWriter, r *http.Request, user int64, passwordHash string, ttl time.Duration) error {
+	token, exp, err := a.newSession(user, credential(passwordHash), ttl)
 	if err != nil {
 		return err
 	}
@@ -608,43 +689,103 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	client := a.clientKey(r)
+	who := a.loginAccount(r.Context(), strings.TrimSpace(body.Username), acct, fromConfig, ok)
 	if !a.attempt(client) {
 		if a.firstBlock(client) {
-			a.signIn(r, "login_blocked", "Sign-in refused: too many failed attempts in a minute", false)
+			a.signIn(r, who.actor(), "login_blocked", "Sign-in refused: too many failed attempts in a minute", false)
 		}
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "too many failed logins; wait a minute")
 		return
 	}
-	// The config's account is "admin"; an empty username is accepted for it
-	// (older clients send only the password).
-	user := strings.TrimSpace(body.Username)
-	userOK := strings.EqualFold(user, acct.Username) || (fromConfig && user == "")
-	if !ok || bcrypt.CompareHashAndPassword([]byte(acct.PasswordHash), []byte(body.Password)) != nil || !userOK {
-		a.signIn(r, "login_failed", "Sign-in failed: wrong username or password", false)
+	// An unknown name, a user without a password or switched off, and a wrong
+	// password give one answer after the same work, so names can't be guessed.
+	hash := noHash()
+	if who.hash != "" {
+		hash = []byte(who.hash)
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(body.Password)) != nil || who.hash == "" {
+		a.signIn(r, who.actor(), "login_failed", "Sign-in failed: wrong username or password", false)
 		writeError(w, http.StatusUnauthorized, "wrong username or password")
 		return
 	}
 	a.passed(client)
-	if err := a.setCookie(w, r, acct); err != nil {
+	if err := a.setCookie(w, r, who.ID, who.hash, who.ttl); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create a session")
 		return
 	}
-	a.signIn(r, "login", "Signed in", true)
-	writeJSON(w, http.StatusOK, sessionInfo{Mode: a.cfg.Mode, Authenticated: true, User: acct.Username,
-		Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != "", UI: a.ui})
+	a.signIn(r, who.Name, "login", "Signed in", true)
+	out := sessionInfo{Mode: a.cfg.Mode, Authenticated: true, User: who.Name, Role: who.Role, Demo: a.cfg.Demo, Account: accountPlace(false), UI: a.ui}
+	if who.ID == 0 {
+		out.Account, out.Recovery = accountPlace(fromConfig), acct.RecoveryHash != ""
+	} else {
+		a.touchLogin(r.Context(), who.ID)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// loginAs is the account someone signs in to. No hash = it can't be signed in to.
+type loginAs struct {
+	ID         int64
+	Name, Role string
+	hash       string
+	ttl        time.Duration
+}
+
+// actor is the name for the log. Never what was typed when nobody is called
+// that: people type their password there.
+func (l loginAs) actor() string { return cmp.Or(l.Name, "unknown") }
+
+// loginAccount finds whom a typed name belongs to. The admin's comes first.
+// Without an admin account nobody signs in.
+func (a *auth) loginAccount(ctx context.Context, typed string, acct store.Account, fromConfig, ok bool) loginAs {
+	// The config's account is "admin"; an empty username is accepted for it
+	// (older clients send only the password).
+	if ok && (strings.EqualFold(typed, acct.Username) || (fromConfig && typed == "")) {
+		return loginAs{Name: acct.Username, Role: store.RoleAdmin, hash: acct.PasswordHash, ttl: a.cfg.SessionTTL}
+	}
+	if !ok || a.cfg.Users == nil || typed == "" {
+		return loginAs{}
+	}
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	u, err := a.cfg.Users.UserByName(ctx, typed)
+	if err != nil {
+		return loginAs{}
+	}
+	l := loginAs{ID: u.ID, Name: u.Username, Role: u.Role, ttl: a.cfg.SessionTTL}
+	if u.Stay {
+		l.ttl = stayTTL
+	}
+	if u.Enabled {
+		l.hash = u.PasswordHash
+	}
+	return l
+}
+
+// noHash is what a password is compared with when there is none to compare.
+var noHash = sync.OnceValue(func() []byte {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	h, _ := bcrypt.GenerateFromPassword(b, bcrypt.DefaultCost)
+	return h
+})
+
+// touchLogin records a user's sign-in; not worth refusing one for.
+func (a *auth) touchLogin(ctx context.Context, id int64) {
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	if err := a.cfg.Users.TouchUserLogin(ctx, id, a.now()); err != nil && a.log != nil {
+		a.log.Warn("users: could not record a sign-in", "err", err)
+	}
 }
 
 func (a *auth) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
-		h := tokenHash(c.Value)
-		a.mu.Lock()
-		_, had := a.sessions[h]
-		delete(a.sessions, h)
-		a.mu.Unlock()
-		if had {
-			a.persist("end a session", func(ctx context.Context, s SessionStore) error { return s.DeleteLoginSessions(ctx, h) })
-			a.signIn(r, "logout", "Signed out", true)
+		if h, _, ok := a.findSession(c.Value); ok {
+			id := a.signedInAs(r.Context(), c.Value)
+			a.endSession(h)
+			a.signIn(r, cmp.Or(id.Name, "unknown"), "logout", "Signed out", true)
 		}
 	}
 	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- clears the cookie; flags as on login

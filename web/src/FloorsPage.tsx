@@ -35,6 +35,7 @@ import { usePanZoom, useZoom } from "./usePanZoom";
 import { useStream } from "./useStream";
 import { TOUCH, useMedia } from "./usePhone";
 import { takeFiles } from "./files";
+import { useCanEdit } from "./role";
 
 const PX = 48; // pixels per metre at 100 %
 type Mode = "select" | "wall" | "room" | "measure" | "place";
@@ -152,6 +153,7 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
   const floors = rep?.floors ?? [];
   const floor = floors.find((f) => f.id === floorId) ?? floors[0];
   const [adding, setAdding] = useState(false);
+  const edits = useCanEdit();
 
   return (
     <div className="page">
@@ -175,14 +177,17 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
                   </button>
                 ))}
               </div>
-              <button onClick={() => setAdding(true)}>
-                <Icon name="plus" size={16} /> Floor
-              </button>
+              {edits && (
+                <button onClick={() => setAdding(true)}>
+                  <Icon name="plus" size={16} /> Floor
+                </button>
+              )}
             </>
           )}
         </PageHeader>
         {err && <p className="error">{err}</p>}
-        {rep && (floors.length === 0 || adding) && (
+        {rep && !edits && floors.length === 0 && <p className="muted">No floor plan has been drawn yet.</p>}
+        {rep && edits && (floors.length === 0 || adding) && (
           <NewFloor
             first={floors.length === 0}
             onCancel={floors.length ? () => setAdding(false) : undefined}
@@ -283,6 +288,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
     return mp;
   }, [rep.traces]);
 
+  const edits = useCanEdit(); // without it the mode stays "select", and only placed things can be picked
   const [mode, setMode] = useState<Mode>("select");
   const [sel, setSel] = useState<Sel>(focus ? { t: "item", id: focus } : null);
   const [material, setMaterial] = useState<WallMaterial>("drywall");
@@ -381,7 +387,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
         else if (mode !== "select") setMode("select");
         else setSel(null);
       } else if (e.key === "Enter") finishDraft();
-      else if ((e.key === "Delete" || e.key === "Backspace") && sel) removeSel();
+      else if (edits && (e.key === "Delete" || e.key === "Backspace") && sel) removeSel();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -454,7 +460,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
 
   // Dragging an item (select mode). A finger drags only the selected item, so
   // a swipe across the plan pans it instead of moving whatever it started on.
-  const draggable = (it: FloorItem) => mode === "select" && (!touch || (sel?.t === "item" && sel.id === it.id));
+  const draggable = (it: FloorItem) => edits && mode === "select" && (!touch || (sel?.t === "item" && sel.id === it.id));
   const startDrag = (e: React.PointerEvent, it: FloorItem) => {
     if (!draggable(it) || e.button !== 0) return;
     e.stopPropagation();
@@ -530,7 +536,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
   return (
     <div className="fl-editor">
       <div className="fl-toolbar">
-        <div className="seg">
+        {edits && <div className="seg">
           {(
             [
               ["select", "Select"],
@@ -543,7 +549,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
               {label}
             </button>
           ))}
-        </div>
+        </div>}
         {mode === "wall" && (
           <label className="small">
             Material{" "}
@@ -556,9 +562,11 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
             </select>
           </label>
         )}
-        <button onClick={() => (changeMode("place"), setSel(null))} aria-pressed={mode === "place"}>
-          <Icon name="plus" size={16} /> Place…
-        </button>
+        {edits && (
+          <button onClick={() => (changeMode("place"), setSel(null))} aria-pressed={mode === "place"}>
+            <Icon name="plus" size={16} /> Place…
+          </button>
+        )}
         <span className="spacer" />
         {bands.length > 0 && (
           <div className="fl-heat-ctl">
@@ -587,9 +595,11 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
             +
           </button>
         </div>
-        <button className="icon-btn ghost" title="Floor settings" onClick={() => setSettings((s) => !s)}>
-          <Icon name="edit" size={18} />
-        </button>
+        {edits && (
+          <button className="icon-btn ghost" title="Floor settings" onClick={() => setSettings((s) => !s)}>
+            <Icon name="edit" size={18} />
+          </button>
+        )}
       </div>
       {err && (
         <p className="error">
@@ -600,7 +610,8 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
         </p>
       )}
       <p className="muted small fl-hint">
-        {mode === "select" &&
+        {!edits && `${touch ? "Tap" : "Click"} something to see what it is. ${touch ? "Pinch" : "Scroll"} to zoom, drag the plan to pan.`}
+        {edits && mode === "select" &&
           (touch
             ? "Tap something to select it, then drag it to move it. Drag the plan to pan, pinch to zoom."
             : "Drag things to move them; click one to see and edit it. Scroll to zoom, drag the plan to pan.")}
@@ -639,7 +650,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
                   <g key={`r${i}`} className={`fl-room ${sel?.t === "room" && sel.i === i ? "sel" : ""}`}>
                     <polygon
                       points={r.points.map((p) => p.join(",")).join(" ")}
-                      onClick={(e) => mode === "select" && (e.stopPropagation(), setSel({ t: "room", i }))}
+                      onClick={(e) => edits && mode === "select" && (e.stopPropagation(), setSel({ t: "room", i }))}
                     />
                     {r.name && (
                       <text x={cx} y={cy} fontSize={0.45 * Math.min(1.6, sizeU)} className="fl-room-name">
@@ -658,7 +669,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
                   x2={w.x2}
                   y2={w.y2}
                   className={`fl-wall m-${w.material} ${sel?.t === "wall" && sel.i === i ? "sel" : ""}`}
-                  onClick={(e) => mode === "select" && (e.stopPropagation(), setSel({ t: "wall", i }))}
+                  onClick={(e) => edits && mode === "select" && (e.stopPropagation(), setSel({ t: "wall", i }))}
                 />
               ))}
               {traceLines.map((l, i) => (
@@ -812,6 +823,7 @@ function Overview({
   onSelect: (id: number) => void;
 }) {
   const jacks = floor.items.filter((i) => i.kind === "jack");
+  const edits = useCanEdit();
   return (
     <div className="fl-panel">
       <h3>{floor.name}</h3>
@@ -820,7 +832,7 @@ function Overview({
       </p>
       <h4>Wall jacks</h4>
       {jacks.length === 0 ? (
-        <p className="muted small">None yet. Use Place… → Wall jack.</p>
+        <p className="muted small">None yet.{edits && " Use Place… → Wall jack."}</p>
       ) : (
         <ul className="fl-list">
           {jacks.map((j) =>
@@ -847,7 +859,7 @@ function Overview({
       <h4>Access points</h4>
       {(cov?.aps.length ?? 0) === 0 ? (
         <p className="muted small">
-          Place an access point (Place… → a device) to see its estimated coverage. Its radios are read from the Wi-Fi controller (UniFi).
+          {edits ? "Place an access point (Place… → a device) to see its estimated coverage. Its radios are read from the Wi-Fi controller (UniFi)." : "None yet."}
         </p>
       ) : (
         <ul className="fl-list">
@@ -1191,6 +1203,7 @@ interface ItemPanelProps {
 
 function ItemPanel(p: ItemPanelProps) {
   const { item, devs } = p;
+  const edits = useCanEdit();
   const d = item.device_id ? devs.get(item.device_id) : undefined;
   const title = itemTitle(item, devs, new Map(p.racks.map((r) => [r.id, r])), p.rackItems);
   return (
@@ -1215,10 +1228,12 @@ function ItemPanel(p: ItemPanelProps) {
       {item.kind === "jack" && <JackPanel {...p} />}
       {p.ap && <APPanel ap={p.ap} rep={p.rep} />}
       <ClientSignalNote {...p} />
-      {(item.kind === "other" || item.kind === "jack") && <RelabelForm key={item.id} item={item} maxPorts={p.rep.max_ports} reload={p.reload} />}
-      <button className="danger" onClick={p.onRemove}>
-        Remove from the plan
-      </button>
+      {edits && (item.kind === "other" || item.kind === "jack") && <RelabelForm key={item.id} item={item} maxPorts={p.rep.max_ports} reload={p.reload} />}
+      {edits && (
+        <button className="danger" onClick={p.onRemove}>
+          Remove from the plan
+        </button>
+      )}
     </div>
   );
 }
@@ -1276,6 +1291,7 @@ function JackPanel(p: ItemPanelProps) {
 
 function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
   const { item, jp, trace, racks, rackItems, devs } = p;
+  const edits = useCanEdit();
   const [editing, setEditing] = useState(!jp.cable_id && !jp.device_id);
   const [to, setTo] = useState<"rack" | "device">(jp.device_id ? "device" : "rack");
   const [rackItem, setRackItem] = useState<number>(jp.rack_item ?? 0);
@@ -1334,7 +1350,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
         {jp.label && <span className="muted small"> · {jp.label}</span>}
       </h4>
       {trace && <TraceView trace={trace} />}
-      {!editing ? (
+      {!edits ? null : !editing ? (
         <button className="linklike small" onClick={() => setEditing(true)}>
           {jp.cable_id || jp.device_id ? "Change where it goes" : "Say where it goes"}
         </button>

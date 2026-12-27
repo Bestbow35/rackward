@@ -5,6 +5,7 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type Pointe
 import { Icon } from "./Icons";
 import { fixedPage, pageInfo, type NavPage, type PageInfo } from "./pages";
 import { href, type Route } from "./route";
+import { useCanEdit } from "./role";
 import { layoutTabs, usualOrder } from "./sidebar";
 import { useUI } from "./uiSettings";
 
@@ -23,6 +24,7 @@ export function SideTabs({ current, slim, arranging, setup }: {
   setup: { done: number; total: number } | null;
 }) {
   const ui = useUI();
+  const edits = useCanEdit(); // the tabs are the same for everyone, so only the admin arranges them
   const [drop, setDrop] = useState<Drop | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
@@ -31,7 +33,7 @@ export function SideTabs({ current, slim, arranging, setup }: {
   const tabs = ui.pinned.map((p) => pageInfo(p)!).filter(listed);
   // The page being looked at shows too when it isn't pinned, so the sidebar always says where you are.
   const open = pageInfo(current);
-  const extra = open && listed(open) && !ui.pinned.includes(open.page) ? open : undefined;
+  const extra = open && listed(open) && (edits || open.viewer) && !ui.pinned.includes(open.page) ? open : undefined;
 
   const step = (p: NavPage, by: -1 | 1) => {
     const next = tabs[tabs.findIndex((t) => t.page === p) + by];
@@ -97,7 +99,7 @@ export function SideTabs({ current, slim, arranging, setup }: {
   };
 
   const row = (p: PageInfo, kind: "tab" | "extra" | "setup") => {
-    const movable = kind === "tab";
+    const movable = edits && kind === "tab";
     const at = movable ? tabs.findIndex((t) => t.page === p.page) : -1;
     const mark = drop && drop.target === p.page && drop.page !== p.page ? (drop.after ? "drop-after" : "drop-before") : "";
     return (
@@ -145,7 +147,7 @@ export function SideTabs({ current, slim, arranging, setup }: {
             </button>
           </span>
         )}
-        {kind === "extra" && (
+        {edits && kind === "extra" && (
           <button
             className="side-pin side-label"
             onClick={() => ui.setPinned(p.page, true)}

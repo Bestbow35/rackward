@@ -1,7 +1,11 @@
 # Integrations — reading Rackward from other tools
 
 Rackward can be read by a dashboard, a monitoring system or an automation without a browser session. It does this with
-**API tokens**: read-only keys you make in **Settings → API tokens**.
+**API tokens**: read-only keys you make on the **Users and access** page (under Settings).
+
+The shortest way is **Connect a program** at the top of that page: pick Homepage, Prometheus, Home Assistant, Uptime Kuma,
+Telegraf, Zabbix or another program. It makes a token that only opens what that program needs, for a view-only user called
+`monitoring`, and shows the finished configuration to copy. The rest of this page is the same by hand.
 
 ## What a token is
 
@@ -11,6 +15,8 @@ Rackward can be read by a dashboard, a monitoring system or an automation withou
   token's list. Nothing a token can read holds a stored secret: not source credentials, alert target URLs or password
   hashes, and not notes, config backups, logs or accounts.
 - It is sent as a header, never in the address: `Authorization: Bearer rwt_…`. An address with a token in it is refused.
+- It belongs to a **user**: a view-only user, or the admin (so do all tokens from before there were users). Switch the user off, or delete
+  them, and their tokens stop working at once; switch them on again and the tokens work as before.
 - You can revoke it at any time (it stops on its next request), give it an expiry, and see when and from where it was last
   used. Making and revoking tokens is in the Logs under *Changes*.
 - Nothing exists until you make it. With `server.auth: none` nothing is asked for, so tokens aren't needed (and can't be
@@ -99,14 +105,14 @@ In Homepage's `services.yaml`, with a token made for it:
           format: number
 ```
 
-Settings → API tokens shows this snippet with your address, and with the token filled in right after you make it. Any
+Connect a program shows this snippet with your address and the new token filled in. Any
 number in the summary can be mapped the same way (`field:` takes the path: `certificates` then `expiring`, and so on).
 Revoke the token and the widget stops on its next refresh.
 
 ## Prometheus
 
 `GET /metrics` is the lab as Prometheus gauges, in the text format (0.0.4), written by Rackward itself: no library, nothing
-to install. It needs a token that can read **Metrics** (Settings → API tokens), sent as `Authorization: Bearer`. A token
+to install. It needs a token that can read **Metrics** (Users and access), sent as `Authorization: Bearer`. A token
 that can only read **Read** gets 403 here, and a **Metrics** token can't read anything else.
 
 ```yaml
@@ -121,7 +127,7 @@ scrape_configs:
       - targets: ["rackward:8080"]
 ```
 
-Put only the token in `rackward.token` (no newline needed, no `Bearer`). Settings → API tokens shows this job with your address.
+Put only the token in `rackward.token` (no newline needed, no `Bearer`). Connect a program shows this job with your address.
 
 **Open scrape, for a LAN only.** If your Prometheus can't send a header, `metrics: { public: true }` in `config.yaml` (or
 `RACKWARD_METRICS_PUBLIC=true`) lets any client that can reach Rackward read `/metrics` with no token. It is off by default,
@@ -229,10 +235,49 @@ rest:
         value_template: "{{ value_json.power.on_battery > 0 }}"
 ```
 
-Settings → API tokens shows it with your address. *Lab healthy* is on when nothing is down, no incident is open and every
+Connect a program shows it with your address. *Lab healthy* is on when nothing is down, no incident is open and every
 source answered; *UPS on battery* turns on during a power cut, so an automation can send a message or turn lights on. Any other
 number in the summary works the same way (`value_json.certificates.expiring`, and so on). Restart Home Assistant (or reload
 *REST*) after adding it. A native integration (HACS) is not planned; this needs nothing to install.
+
+## Uptime Kuma
+
+A monitor that goes down when a number in the summary isn't 0. Make a token that can read **Read**, then *Add New Monitor*:
+
+| Field | Value |
+|---|---|
+| Monitor Type | HTTP(s) - Json Query |
+| URL | `http://rackward:8080/api/summary` |
+| Json Query Expression | `devices.down` |
+| Expected Value | `0` |
+| Headers | `{"Authorization":"Bearer rwt_…"}` |
+
+A second one with `alerts.open` goes down while an alert is open. Any other number in the summary works the same way.
+
+## Telegraf and InfluxDB
+
+Telegraf reads `/metrics` with its `prometheus` input and passes the series on to whatever output you have. Make a token that
+can read **Metrics**:
+
+```toml
+[[inputs.prometheus]]
+  urls = ["http://rackward:8080/metrics"]
+  bearer_token_string = "rwt_…"
+  interval = "60s"
+```
+
+## Zabbix
+
+One item fetches `/metrics`, the others take their value from it. Make a token that can read **Metrics**, then on a host add an
+item: type *HTTP agent*, key `rackward.metrics`, type of information *Text*, URL `http://rackward:8080/metrics`, a header
+`Authorization` with the value `Bearer rwt_…`, update interval `1m`.
+
+For each value you want, add a *Dependent item* with that one as its master item and the preprocessing step *Prometheus
+pattern*, for example:
+
+- is a device up (1) or down (0): `rackward_device_up{device="nas-01"}`
+- open alerts: `rackward_alerts_open{state="open"}`
+- how full a storage is, 0 to 1: `rackward_storage_used_ratio{name="tank"}`
 
 ## AI assistants (MCP)
 
@@ -244,8 +289,9 @@ in" from the lab as Rackward sees it.
 recovery plan. Make an MCP token only if you're fine with that, and revoke it when you stop using it. Notes that Rackward
 flags as possibly holding a password or key are withheld (the assistant is told to read them in Rackward).
 
-- Make a token with the **MCP (AI assistants)** scope in **Settings → API tokens**. It opens `/mcp` and nothing else; a
-  `read` or `metrics` token doesn't open `/mcp`.
+- Make a token with the **MCP (AI assistants)** scope on **Users and access**, belonging to the admin. It opens `/mcp` and nothing else; a
+  `read` or `metrics` token doesn't open `/mcp`. A view-only user's token can't have it: assistants also read notes and
+  the recovery plan.
 - Transport: Streamable HTTP, JSON answers, protocol revision 2026-07-28 (stateless, `server/discover`), with clients on
   2025-11-25 and earlier (`initialize`) answered too. `GET` and `DELETE` answer 405: there is no stream and no session.
 - With `server.auth: none`, `/mcp` is open like the rest of the API.

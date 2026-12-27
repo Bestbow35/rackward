@@ -7,12 +7,14 @@ import { SaveStatus, useSavedValue } from "./autosave";
 import { kindLabel } from "./NotesPage";
 import { href } from "./route";
 import { timeAgo } from "./time";
+import { forAdmins } from "./role";
 
 // Places offered before any has been used; "Somewhere else…" takes any other.
 const places = ["Password manager", "Encrypted file", "Printed sheet in a safe"];
 const other = "\u0000other"; // not a location anyone can type
 
-export function DeviceNotesCard({ deviceId }: { deviceId: string }) {
+export const DeviceNotesCard = forAdmins(NotesCard);
+function NotesCard({ deviceId }: { deviceId: string }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [mentioned, setMentioned] = useState<Note[]>([]); // notes about something else that link here (M29)
   const [cred, setCred] = useState<CredentialRef | null>(null);

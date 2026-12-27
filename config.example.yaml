@@ -22,6 +22,8 @@ server:
   # proxy_header: Remote-User            # auth: proxy only
   # trusted_proxies: ["127.0.0.1", "::1"] # your reverse proxy (IPs/CIDRs): proxy_header and the client's address
   #                                        # (X-Forwarded-For, for the log and the sign-in limit) count only from it
+  # proxy_groups_header: Remote-Groups   # auth: proxy only, together with the next line: who is in none of these groups
+  # proxy_admin_groups: [admins]         # only looks. Neither set: everyone the proxy lets in is an admin
   # allowed_hosts: [rackward.example.com]  # more names Rackward is opened under. Only needed with auth: none, or to create
   #                                        # the account under such a name; IPs, local names and base_url's always work
 
@@ -331,7 +333,7 @@ power:
 
 # --- Metrics (M28) — see docs/integrations.md and decision 0056 ---------------------
 # GET /metrics is the lab as Prometheus gauges. It needs an API token with the `metrics` scope
-# (Settings → API tokens), sent as `Authorization: Bearer`. Only if your Prometheus can't send a
+# (Users and access), sent as `Authorization: Bearer`. Only if your Prometheus can't send a
 # header and the network is yours alone, `public` lets any client that can reach this server scrape it
 # (names of devices, services and links, never a stored secret). check-config warns when it is on.
 metrics:

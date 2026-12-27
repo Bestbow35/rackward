@@ -23,7 +23,8 @@ import (
 
 // apiAuth turns the validated server config into the API's auth settings.
 func apiAuth(s config.Server) (api.AuthConfig, error) {
-	a := api.AuthConfig{Mode: s.Auth, SessionTTL: s.SessionTTL, ProxyHeader: s.ProxyHeader}
+	a := api.AuthConfig{Mode: s.Auth, SessionTTL: s.SessionTTL, ProxyHeader: s.ProxyHeader,
+		ProxyGroupsHeader: s.ProxyGroupsHeader, ProxyAdminGroups: slices.Clone(s.ProxyAdminGroups)}
 	if s.AdminPasswordHash != "" {
 		a.PasswordHash = []byte(s.AdminPasswordHash)
 	}

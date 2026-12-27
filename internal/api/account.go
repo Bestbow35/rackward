@@ -1,5 +1,6 @@
 // Changing the admin account: first-run setup (decision 0027), and changing
-// or resetting the password in the app (decision 0044).
+// or resetting the password in the app (decision 0044). And a view-only user's
+// own password (decision 0145).
 package api
 
 import (
@@ -92,17 +93,19 @@ func (a *auth) save(ctx context.Context, next store.Account, fromConfig bool) er
 	return nil
 }
 
-// endOtherSessions logs out every browser but the one holding the token keep
-// ("" = all of them). The one kept moves to the password cred identifies.
-func (a *auth) endOtherSessions(keep, cred string) {
+// endOtherSessions logs an account (0 = the admin's) out of every browser but
+// the one holding the token keep ("" = all of them). The one kept moves to the
+// password cred identifies. Nobody else is logged out.
+func (a *auth) endOtherSessions(user int64, keep, cred string) {
 	h := ""
 	if keep != "" {
 		h = tokenHash(keep)
 	}
 	a.mu.Lock()
 	x, kept := a.sessions[h]
-	for t := range a.sessions {
-		if t != h {
+	kept = kept && x.user == user
+	for t, o := range a.sessions {
+		if t != h && o.user == user {
 			delete(a.sessions, t)
 		}
 	}
@@ -112,10 +115,10 @@ func (a *auth) endOtherSessions(keep, cred string) {
 	}
 	a.mu.Unlock()
 	a.persist("end the other sessions", func(ctx context.Context, s SessionStore) error {
-		if err := s.DeleteLoginSessionsExcept(ctx, h); err != nil || !kept {
+		if err := s.DeleteLoginSessionsExcept(ctx, user, h); err != nil || !kept {
 			return err
 		}
-		return s.SaveLoginSession(ctx, store.LoginSession{Hash: h, Cred: cred, Expires: x.exp})
+		return s.SaveLoginSession(ctx, store.LoginSession{Hash: h, Cred: cred, Expires: x.exp, UserID: user})
 	})
 }
 
@@ -210,6 +213,9 @@ func (a *auth) handleSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, taken)
 		return
 	}
+	if !a.nameFree(w, r, body.Username) {
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not hash the password")
@@ -238,19 +244,39 @@ func (a *auth) handleSetup(w http.ResponseWriter, r *http.Request) {
 	a.signedIn(w, r, acct, false, code)
 }
 
+// nameFree refuses a name for the admin that a view-only user has: signing in
+// has to know which of them is meant.
+func (a *auth) nameFree(w http.ResponseWriter, r *http.Request, name string) bool {
+	if a.cfg.Users == nil {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	switch _, err := a.cfg.Users.UserByName(ctx, name); {
+	case errors.Is(err, store.ErrNotFound):
+		return true
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "could not check the name")
+	default:
+		writeError(w, http.StatusConflict, "a view-only user has that name")
+	}
+	return false
+}
+
 // signedIn starts this browser's session and answers with it.
 func (a *auth) signedIn(w http.ResponseWriter, r *http.Request, acct store.Account, fromConfig bool, code string) {
-	if err := a.setCookie(w, r, acct); err != nil {
+	if err := a.setCookie(w, r, 0, acct.PasswordHash, a.cfg.SessionTTL); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create a session")
 		return
 	}
 	writeJSON(w, http.StatusOK, accountResult{sessionInfo: sessionInfo{Mode: a.cfg.Mode, Authenticated: true,
-		User: acct.Username, Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != "", UI: a.ui}, RecoveryCode: code})
+		User: acct.Username, Role: store.RoleAdmin, Account: accountPlace(fromConfig), Recovery: acct.RecoveryHash != "", UI: a.ui}, RecoveryCode: code})
 }
 
 // handlePassword is POST /api/account/password {current, password?, confirm?,
 // username?}: change the account. A new password logs out every other browser.
-// A password set in the config is replaced by the one kept in the app.
+// A password set in the config is replaced by the one kept in the app. A
+// view-only user changes their own password here, and nothing else.
 func (a *auth) handlePassword(w http.ResponseWriter, r *http.Request) {
 	if a.cfg.Mode != AuthPassword {
 		writeError(w, http.StatusBadRequest, "password login is not enabled")
@@ -267,6 +293,14 @@ func (a *auth) handlePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	a.changeMu.Lock()
 	defer a.changeMu.Unlock()
+	if id := identityOf(r); id.UserID != 0 {
+		if body.Username != "" {
+			writeError(w, http.StatusForbidden, "only the admin can change your name")
+			return
+		}
+		a.changeOwnPassword(w, r, id, body.Current, body.Password, body.Confirm)
+		return
+	}
 	acct, fromConfig, ok := a.current(w, r, body.Current, "Account change refused: wrong current password")
 	if !ok {
 		return
@@ -275,6 +309,9 @@ func (a *auth) handlePassword(w http.ResponseWriter, r *http.Request) {
 	if u := strings.TrimSpace(body.Username); u != "" {
 		if !reUsername.MatchString(u) {
 			writeError(w, http.StatusBadRequest, reUsernameRule)
+			return
+		}
+		if !strings.EqualFold(u, acct.Username) && !a.nameFree(w, r, u) {
 			return
 		}
 		next.Username = u
@@ -298,13 +335,56 @@ func (a *auth) handlePassword(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if body.Password != "" { // log out every other browser
-		keep := ""
-		if c, err := r.Cookie(sessionCookie); err == nil {
-			keep = c.Value
-		}
-		a.endOtherSessions(keep, credential(next))
+		a.endOtherSessions(0, ownToken(r), credential(next.PasswordHash))
 	}
 	a.recordAccount(r, "account_changed", next.Username, "Admin account changed", true)
+	writeJSON(w, http.StatusOK, a.info(r))
+}
+
+// ownToken is this browser's session token.
+func ownToken(r *http.Request) string {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+// changeOwnPassword gives a view-only user a new password (with changeMu
+// held). Their other browsers are logged out, nobody else's.
+func (a *auth) changeOwnPassword(w http.ResponseWriter, r *http.Request, id identity, current, password, confirm string) {
+	if msg := checkNewPassword(password, confirm); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	client, blocked := a.throttled(w, r)
+	if blocked {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	u, err := a.cfg.Users.User(ctx, id.UserID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the account")
+		return
+	}
+	if u.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(current)) != nil {
+		a.recordAccount(r, "account_refused", u.Username, "Password change refused: wrong current password", false)
+		writeError(w, http.StatusForbidden, "the current password is wrong")
+		return
+	}
+	a.passed(client)
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not hash the password")
+		return
+	}
+	u.PasswordHash = string(hash)
+	if err := a.cfg.Users.UpdateUser(ctx, u); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the password")
+		return
+	}
+	a.endOtherSessions(u.ID, ownToken(r), credential(u.PasswordHash))
+	a.recordAccount(r, "account_changed", u.Username, "Changed their own password", true)
 	writeJSON(w, http.StatusOK, a.info(r))
 }
 
@@ -394,7 +474,7 @@ func (a *auth) handleReset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the account")
 		return
 	}
-	a.endOtherSessions("", "")
+	a.endOtherSessions(0, "", "")
 	a.recordAccount(r, "password_reset", acct.Username, "Password reset with the recovery code", true)
 	a.signedIn(w, r, acct, false, code)
 }

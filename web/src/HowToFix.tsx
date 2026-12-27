@@ -2,8 +2,11 @@
 import type { HealthDTO } from "./api";
 import { CodeBlock } from "./CopyButton";
 import { healthFix, type FixStep } from "./fix";
+import { useCanEdit, viewerMayOpen } from "./role";
+import { parseRoute } from "./route";
 
 export function FixSteps({ steps }: { steps: FixStep[] }) {
+  const edits = useCanEdit();
   return (
     <ol className="fix-steps">
       {steps.map((s) => (
@@ -12,7 +15,7 @@ export function FixSteps({ steps }: { steps: FixStep[] }) {
           <p>{s.text}</p>
           {s.code && <CodeBlock code={s.code} />}
           {s.warn && <p className="warn-text">{s.warn}</p>}
-          {s.link && (
+          {s.link && (edits || !s.link.to.startsWith("#") || viewerMayOpen(parseRoute(s.link.to).page)) && (
             <p>
               <a href={s.link.to} {...(s.link.to.startsWith("#") ? {} : { target: "_blank", rel: "noreferrer" })}>
                 {s.link.label}

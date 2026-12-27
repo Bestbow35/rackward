@@ -25,6 +25,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { forAdmins } from "./role";
 
 export const categoryLabel: Record<LogCategory, string> = {
   login: "Sign-ins",
@@ -1136,7 +1137,8 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
 }
 
 /** A device's latest entries, for its page. */
-export function DeviceActivity({ id }: { id: string }) {
+export const DeviceActivity = forAdmins(Activity);
+function Activity({ id }: { id: string }) {
   const [es, setEs] = useState<LogEntryDTO[] | null>(null);
   useEffect(() => {
     api

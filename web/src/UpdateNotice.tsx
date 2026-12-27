@@ -13,8 +13,9 @@ import { Icon } from "./Icons";
  * something typed here isn't saved, so it asks before loading the new version
  * (decision 0061); otherwise the release banner.
  */
-export function TopBanner() {
-  return useNewBuild() ? <NewBuildBar /> : <UpdateBanner />;
+/** edits: false for a view-only user, who can't update and would hide the notice for everyone. */
+export function TopBanner({ edits }: { edits: boolean }) {
+  return useNewBuild() ? <NewBuildBar /> : edits ? <UpdateBanner /> : null;
 }
 
 function NewBuildBar() {

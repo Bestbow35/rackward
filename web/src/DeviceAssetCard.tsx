@@ -5,10 +5,12 @@ import { api, money, type Asset } from "./api";
 import { ageText, statusText, WarrantyPill } from "./AssetsPage";
 import { Icon } from "./Icons";
 import { href } from "./route";
+import { useCanEdit } from "./role";
 
 export function DeviceAssetCard({ deviceId }: { deviceId: string }) {
   const [asset, setAsset] = useState<Asset | null | undefined>(undefined);
   const [cur, setCur] = useState("");
+  const edits = useCanEdit();
   useEffect(() => {
     api
       .assets()
@@ -72,7 +74,7 @@ export function DeviceAssetCard({ deviceId }: { deviceId: string }) {
       ) : (
         <p className="small muted">No purchase or warranty recorded.</p>
       )}
-      <div className="row-actions">
+      {edits && <div className="row-actions">
         <a className="button" href={href(asset ? { page: "assets", id: asset.id } : { page: "assets", device: deviceId })}>
           <Icon name={asset ? "edit" : "plus"} size={15} /> {asset ? "Edit" : "Add purchase & warranty"}
         </a>
@@ -82,7 +84,7 @@ export function DeviceAssetCard({ deviceId }: { deviceId: string }) {
         <a className="button" href={href({ page: "labels", device: deviceId, kind: "ports" })}>
           Port labels
         </a>
-      </div>
+      </div>}
     </section>
   );
 }

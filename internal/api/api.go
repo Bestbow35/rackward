@@ -253,6 +253,10 @@ func build(d Deps) (http.Handler, []string) {
 	handle("GET /api/tokens", s.tokenList)
 	handle("POST /api/tokens", s.addToken)
 	handle("DELETE /api/tokens/{id}", s.revokeToken)
+	handle("GET /api/users", s.userList) // decision 0145
+	handle("POST /api/users", s.addUser)
+	handle("PUT /api/users/{id}", s.putUser)
+	handle("DELETE /api/users/{id}", s.deleteUser)
 	api("GET /api/showcase", s.showcasePage)
 	api("GET /api/showcase/card", s.showcaseCard)
 	api("GET /api/showcase/data/{path...}", s.showcaseDataRoute(mux)) // decision 0132

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, HttpError, type InternetService, type UISettings } from "./api";
 import { defaultNav, pageInfo, type NavPage } from "./pages";
+import { useCanEdit, viewerMayOpen } from "./role";
 import { insertTab, knownTabs, placeTab, usualOrder } from "./sidebar";
 
 export interface UI {
@@ -46,6 +47,7 @@ export function UIProvider({ initial, onLoggedOut, children }: {
   children: ReactNode;
 }) {
   const [settings, setSettings] = useState(initial);
+  const edits = useCanEdit();
   const [error, setError] = useState("");
   const latest = useRef(settings);
   // One save at a time, so two quick ticks can't arrive out of order.
@@ -91,8 +93,8 @@ export function UIProvider({ initial, onLoggedOut, children }: {
     // The newest list, also when two changes come before the next draw.
     const now = () => knownTabs(latest.current.nav ?? defaultNav);
     return {
-      startPage: startPageOf(settings),
-      pinned: knownTabs(settings.nav ?? defaultNav),
+      startPage: edits || viewerMayOpen(startPageOf(settings)) ? startPageOf(settings) : "home",
+      pinned: knownTabs(settings.nav ?? defaultNav).filter((p) => edits || viewerMayOpen(p)),
       customNav: settings.nav !== null,
       error,
       setStartPage: (p) => change({ default_page: p }),
@@ -110,6 +112,6 @@ export function UIProvider({ initial, onLoggedOut, children }: {
       internetServices: settings.internet_services ?? [],
       setInternetWidgets: (on) => change({ internet_widgets: on }),
     };
-  }, [settings, error, change]);
+  }, [settings, error, change, edits]);
   return <Context.Provider value={ui}>{children}</Context.Provider>;
 }

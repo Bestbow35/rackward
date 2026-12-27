@@ -138,8 +138,13 @@ type Server struct {
 	AdminPasswordHash string        `yaml:"admin_password_hash"` // bcrypt; `rackward hash-password`
 	SessionTTL        time.Duration `yaml:"session_ttl"`
 	ProxyHeader       string        `yaml:"proxy_header"`
+	// ProxyGroupsHeader and ProxyAdminGroups (auth: proxy, decision 0145): only
+	// people in one of these groups are admins, the rest is view-only. Both
+	// empty: everyone the proxy lets in is an admin.
+	ProxyGroupsHeader string   `yaml:"proxy_groups_header"`
+	ProxyAdminGroups  []string `yaml:"proxy_admin_groups"`
 	// TrustedProxies are the reverse proxies whose word is taken for who a
-	// request is from: ProxyHeader (proxy) and X-Forwarded-For (every mode).
+	// request is from: ProxyHeader and ProxyGroupsHeader (proxy) and X-Forwarded-For (every mode).
 	// IPs or CIDRs; default: this host.
 	TrustedProxies []string `yaml:"trusted_proxies"`
 	// AllowedHosts are more names Rackward is opened under, besides IP

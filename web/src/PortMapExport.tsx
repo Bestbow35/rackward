@@ -3,6 +3,7 @@
 import { api, type PortMapFormat } from "./api";
 import { Icon, type IconName } from "./Icons";
 import { Menu } from "./Menu";
+import { useCanEdit } from "./role";
 
 export const portMapFormats: { format: PortMapFormat; icon: IconName; title: string; about: string }[] = [
   { format: "pdf", icon: "printer", title: "Document (PDF)", about: "Totals, every cable, then port by port" },
@@ -24,9 +25,11 @@ export function PortMapMenu({ device, iconOnly = false, inventory = false, label
   inventory?: boolean;
   label?: string;
 }) {
+  const edits = useCanEdit(); // the inventory is open to a view-only user, the port map isn't
+  if (!edits && !inventory) return null;
   return (
     <Menu
-      title={device ? "Export this device's port map" : inventory ? "Export the port map or the device inventory" : "Export the port map: what is plugged in where"}
+      title={!edits ? "Export the device inventory" : device ? "Export this device's port map" : inventory ? "Export the port map or the device inventory" : "Export the port map: what is plugged in where"}
       className={iconOnly ? "icon-btn ghost" : ""}
       label={
         iconOnly ? (
@@ -38,8 +41,8 @@ export function PortMapMenu({ device, iconOnly = false, inventory = false, label
         )
       }
     >
-      <div className="dropdown-title">{device ? "This device's port map" : "Port map: the whole lab"}</div>
-      {portMapFormats.map((f) => (
+      {edits && <div className="dropdown-title">{device ? "This device's port map" : "Port map: the whole lab"}</div>}
+      {edits && portMapFormats.map((f) => (
         <a key={f.format} role="menuitem" href={api.portMapURL(f.format, device)} download>
           <Icon name={f.icon} size={16} />
           <span>

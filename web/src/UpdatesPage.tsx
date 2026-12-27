@@ -9,6 +9,7 @@ import { href } from "./route";
 import { ShowSeg, type Shown } from "./ShowSeg";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { AdminLink, forAdmins, useCanEdit } from "./role";
 
 const statusText: Record<UpdateStatus, string> = { outdated: "Update available", current: "Up to date", unknown: "Not known" };
 const statusLevel: Record<UpdateStatus, "ok" | "warning" | "danger"> = { outdated: "warning", current: "ok", unknown: "warning" };
@@ -48,7 +49,8 @@ function where(x: UpdateItem) {
 }
 
 /** Ignore asks for how long; an ignored one says so and can be shown again (decision 0135). */
-function IgnoreUpdate({ x, onIgnore }: { x: UpdateItem; onIgnore: (how: UpdateIgnore | "") => void }) {
+const IgnoreUpdate = forAdmins(Ignore);
+function Ignore({ x, onIgnore }: { x: UpdateItem; onIgnore: (how: UpdateIgnore | "") => void }) {
   const [asking, setAsking] = useState(false);
   const name = [x.name, x.device_name].filter(Boolean).join(" on ");
   const pick = (how: UpdateIgnore | "") => (setAsking(false), onIgnore(how));
@@ -91,6 +93,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [show, setShow] = useState<Shown>("problems");
   const [busy, setBusy] = useState(false);
+  const edits = useCanEdit();
   const fail = useCallback(
     (x: unknown, what: string) => {
       if (x instanceof HttpError && x.status === 401) onLoggedOut();
@@ -172,7 +175,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             )
           }
         >
-          {rep?.online && rep.can_check && (
+          {edits && rep?.online && rep.can_check && (
             <button onClick={checkNow} disabled={busy || rep.checking}>
               {rep.checking ? "Looking up…" : "Check now"}
             </button>
@@ -181,7 +184,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
         </PageHeader>
         {err && <p className="error">{err}</p>}
 
-        {rep && (
+        {rep && edits && (
           <section className={`card up-online ${rep.online ? "up-online-on" : ""}`}>
             <label className="ab-switch">
               <input type="checkbox" checked={rep.online} disabled={busy} onChange={(e) => setOnline(e.target.checked)} />
@@ -218,7 +221,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <h3>No versions read yet</h3>
             <p className="muted">
               Versions come from your sources: each device's OS or firmware, containers' images, media apps and DNS servers. Add sources on
-              the <a href={href({ page: "sources" })}>Sources</a> page.
+              the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
             </p>
           </section>
         )}
@@ -229,7 +232,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             {items.length === 0 ? (
               <p className="muted bk-empty">
                 {show === "ignored" ? "Nothing is ignored." : "Nothing known to need updating."}{" "}
-                {show !== "ignored" && rep.summary.unknown > 0 && !rep.online && "Turn on online lookups to compare the rest with their newest releases."}
+                {show !== "ignored" && rep.summary.unknown > 0 && !rep.online && edits && "Turn on online lookups to compare the rest with their newest releases."}
               </p>
             ) : (
               <table className="tbl ex-tbl">

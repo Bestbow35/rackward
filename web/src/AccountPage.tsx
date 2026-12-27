@@ -1,10 +1,11 @@
 // Account (decisions 0027, 0044): change the username or password, keep a
-// recovery code, and reset a forgotten password with it.
+// recovery code, and reset a forgotten password with it. A view-only user changes their password here (0145).
 import { useState, type FormEvent } from "react";
 import { api, HttpError, type AccountResult, type Session } from "./api";
 import { RecoveryCode } from "./RecoveryCode";
 import { NoRecoveryCode, ResetPassword } from "./ResetPassword";
 import { PageBar, PageHeader } from "./Shell";
+import { useCanEdit } from "./role";
 
 const errText = (x: unknown) => (x instanceof HttpError ? x.message : "Could not reach the server.");
 
@@ -12,6 +13,7 @@ export function AccountPage({ session, onChanged }: { session: Session; onChange
   // The code just made; it's gone once dismissed.
   const [made, setMade] = useState<AccountResult | null>(null);
   const [forgot, setForgot] = useState(false);
+  const edits = useCanEdit();
   const take = (r: AccountResult) => {
     const { recovery_code, ...s } = r;
     onChanged(s);
@@ -45,6 +47,11 @@ export function AccountPage({ session, onChanged }: { session: Session; onChange
               )}
             </p>
           </section>
+        ) : !edits ? (
+          <>
+            <ChangeLogin session={session} onChanged={onChanged} />
+            <p className="muted small">You have view-only access: you look, only the admin changes things. If you forget your password, the admin gives you a new one.</p>
+          </>
         ) : (
           <>
             {made?.recovery_code && (
@@ -98,7 +105,8 @@ function ChangeLogin({ session, onChanged }: { session: Session; onChanged: (s: 
   const [pw2, setPw2] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const renamed = user.trim() !== session.user;
+  const edits = useCanEdit(); // a view-only user keeps their name
+  const renamed = edits && user.trim() !== session.user;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -126,7 +134,7 @@ function ChangeLogin({ session, onChanged }: { session: Session; onChanged: (s: 
   const ready = cur !== "" && (renamed || pw !== "") && (pw === "" || (pw.length >= 8 && pw === pw2)) && user.trim() !== "";
   return (
     <form className="card ms-form" onSubmit={submit}>
-      <h3>Change your username or password</h3>
+      <h3>{edits ? "Change your username or password" : "Change your password"}</h3>
       {session.account === "config" && (
         <p className="muted small">
           This password comes from the config (<code>server.admin_password_hash</code>). A change you make here replaces it, until
@@ -136,7 +144,7 @@ function ChangeLogin({ session, onChanged }: { session: Session; onChanged: (s: 
       <div className="ms-grid">
         <label className="ms-wide">
           Username
-          <input autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} required />
+          <input autoComplete="username" value={user} readOnly={!edits} onChange={(e) => setUser(e.target.value)} required />
         </label>
         <label className="ms-wide">
           Current password
@@ -145,7 +153,7 @@ function ChangeLogin({ session, onChanged }: { session: Session; onChanged: (s: 
         <label>
           New password
           <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-          <span className={`small ${pw !== "" && pw.length < 8 ? "bad" : "muted"}`}>Leave empty to keep it. At least 8 characters.</span>
+          <span className={`small ${pw !== "" && pw.length < 8 ? "bad" : "muted"}`}>{edits && "Leave empty to keep it. "}At least 8 characters.</span>
         </label>
         <label>
           New password again

@@ -44,6 +44,7 @@ import { buildWires, CableForm, CableLegend, CableOverlay, itemName, portName, R
 import { usePanZoom, useZoom, type PanZoom } from "./usePanZoom";
 import { uiScale } from "./uiSize";
 import { PHONE, TOUCH, matches, useMedia } from "./usePhone";
+import { useCanEdit } from "./role";
 
 // The racks are always laid out at one size: px per rack unit and a 19" rack's width.
 const U_PX = 30;
@@ -141,7 +142,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const [live, setLive] = useState<Map<string, Ports>>(new Map());
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null);
-  const [undo, setUndo] = useState<RackUndo | null>(null);
+  const edits = useCanEdit();
+  const [lastStep, setUndo] = useState<RackUndo | null>(null);
+  const undo = edits ? lastStep : null;
   const [assets, setAssets] = useState<Asset[] | null>(null);
   const [tinting, setTinting] = useState<Tinting>("status");
   const [q, setQ] = useState("");
@@ -152,12 +155,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const [colors, setColors] = useState<string[]>(Object.keys(cableHex));
   const [links, setLinks] = useState<TopoLink[]>([]);
   const [bmcs, setBmcs] = useState<BMC[]>([]);
-  const [mode, setModeState] = useViewState<Mode>("mode", () => {
+  const [chosen, setModeState] = useViewState<Mode>("mode", () => {
     if (target.item || target.device || target.rack) return "view";
     if (target.mount) return "arrange";
     const m = stored(MODE_KEY, "view");
     return isMode(m) ? m : "view";
   });
+  const mode = edits ? chosen : "view";
   const [face, setFace] = useViewState<Face>("face", "front");
   // The hardware selected in View has an address, so it can be linked to.
   const setPicked = useCallback((item: number) => navigate({ page: "racks", item }), []);
@@ -893,11 +897,11 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           sub={
             racks && racks.length > 0
               ? `${racks.length} rack${racks.length === 1 ? "" : "s"} · ${usedU} of ${totalUnits} U used · ${mounted.size} linked to a device · ${typed} cable${typed === 1 ? "" : "s"}`
-              : "Draw your racks and mount your hardware in them."
+              : edits ? "Draw your racks and mount your hardware in them." : ""
           }
         >
           <PortMapMenu />
-          {!cabling && (
+          {edits && !cabling && (
             <>
               <button onClick={callPalette} disabled={!racks?.length} title="Show the list to drag hardware from">
                 <Icon name="plus" size={16} /> Add hardware
@@ -929,7 +933,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
 
         {racks && racks.length > 0 && (
           <div className="rk-toolbar">
-            <span className="seg rk-mode" role="group" aria-label="Mode">
+            {edits && <span className="seg rk-mode" role="group" aria-label="Mode">
               <button aria-pressed={mode === "view"} onClick={() => setMode("view")} title="Look: click hardware for its health, power and cables">
                 <Icon name="eye" size={15} /> View
               </button>
@@ -939,7 +943,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
               <button aria-pressed={cabling} onClick={() => setMode("cabling")} title="Hardware locked: zoom, pan and patch cables">
                 <Icon name="cable" size={15} /> Cabling
               </button>
-            </span>
+            </span>}
             <span className="seg" role="group" aria-label="Side of the racks">
               <button aria-pressed={face === "front"} onClick={() => setFace("front")}>
                 Front
@@ -948,9 +952,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                 Rear
               </button>
             </span>
-            <button className="small-btn" disabled={!undo} onClick={() => void undoLast()} title={undo ? `Undo: ${undo.what} (Ctrl+Z)` : "Nothing to undo"}>
+            {edits && <button className="small-btn" disabled={!undo} onClick={() => void undoLast()} title={undo ? `Undo: ${undo.what} (Ctrl+Z)` : "Nothing to undo"}>
               <Icon name="undo" size={15} /> Undo
-            </button>
+            </button>}
             {cabling ? (
               <>
                 <ZoomControl pz={pz} fitView={fitView} />
@@ -1004,10 +1008,10 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           <section className="card empty">
             <Icon name="rack" size={44} />
             <h3>No racks yet</h3>
-            <p>Create a rack (a full 19″ rack or a 10″ mini rack), choose how many units it has, then drag your hardware into it.</p>
+            {edits && <><p>Create a rack (a full 19″ rack or a 10″ mini rack), choose how many units it has, then drag your hardware into it.</p>
             <button className="primary" onClick={() => setRackForm("new")}>
               <Icon name="plus" size={16} /> Create your first rack
-            </button>
+            </button></>}
           </section>
         ) : (
           racks &&
@@ -1211,7 +1215,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                   />
                 ) : (
                   <div className="rk-side">
-                    {palette}
+                    {edits && palette}
                     <RackOverview racks={racks} byId={byId} ups={ups} power={power} nameOf={(it) => itemName(it, byId)} onPick={setPicked} />
                   </div>
                 )
@@ -1600,6 +1604,7 @@ function RackView({ r, byId, live, ups, U, W, plugs, locked, viewing, face, tint
     );
   };
 
+  const edits = useCanEdit();
   return (
     <section className={`rk ${narrow ? "mini" : ""} ${locked ? "locked" : ""}`} data-rack={r.id} style={{ width: W }} aria-label={`Rack ${r.name}`}>
       <div className="rk-head">
@@ -1609,10 +1614,10 @@ function RackView({ r, byId, live, ups, U, W, plugs, locked, viewing, face, tint
           {r.units}U · {r.units - used} free
         </span>
         <span className="rk-tools">
-          <a className="icon-btn ghost" href={href({ page: "showcase", what: `rack:${r.id}` })} title="A picture of this rack to share (Showcase)" aria-label={`Picture of rack ${r.name}`}>
+          {edits && <a className="icon-btn ghost" href={href({ page: "showcase", what: `rack:${r.id}` })} title="A picture of this rack to share (Showcase)" aria-label={`Picture of rack ${r.name}`}>
             <Icon name="share" size={16} />
-          </a>
-          {!locked && (
+          </a>}
+          {edits && !locked && (
             <button className="icon-btn ghost" onClick={onEdit} title="Rename, resize or remove this rack" aria-label={`Edit rack ${r.name}`}>
               <Icon name="edit" size={16} />
             </button>
@@ -1637,7 +1642,8 @@ function RackView({ r, byId, live, ups, U, W, plugs, locked, viewing, face, tint
             onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && onLeave()}
             onDrop={onDrop}
           >
-            {!locked &&
+            {edits &&
+              !locked &&
               rows
                 .map((i) => r.units - i)
                 .filter((u) => !taken.has(u))

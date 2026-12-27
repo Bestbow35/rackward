@@ -12,6 +12,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
 import { uiScale } from "./uiSize";
 import { useStream } from "./useStream";
+import { useCanEdit } from "./role";
 
 // What stands on a card whose app has no icon.
 const MARKS: Record<string, string> = {
@@ -141,6 +142,7 @@ interface Fig {
 }
 
 export function ClusterGraphPage({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const edits = useCanEdit();
   const [list, setList] = useState<ClusterDTO[] | null>(null);
   const [err, setErr] = useState("");
   const [source, setSource] = useViewState("cluster", "");
@@ -226,10 +228,14 @@ export function ClusterGraphPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <section className="card empty">
             <Icon name="services" size={36} className="icon" />
             <h3>No Kubernetes cluster yet</h3>
-            <p>Add your Kubernetes or K3s cluster as a source, and this page shows its apps and what each of them uses.</p>
-            <a className="button primary" href={href({ page: "sources" })}>
-              Open Sources
-            </a>
+            {edits && (
+              <>
+                <p>Add your Kubernetes or K3s cluster as a source, and this page shows its apps and what each of them uses.</p>
+                <a className="button primary" href={href({ page: "sources" })}>
+                  Open Sources
+                </a>
+              </>
+            )}
           </section>
         )}
         {c && view && (

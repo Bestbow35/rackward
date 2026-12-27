@@ -16,6 +16,7 @@ import type { Fold } from "./fold";
 import { formatSpeed } from "./edges";
 import { noDataText, statusOf, statusText } from "./status";
 import { sinceText } from "./time";
+import { useCanEdit } from "./role";
 
 export interface DeviceNodeData extends Record<string, unknown> {
   device: TopoNode;
@@ -98,6 +99,7 @@ function trouble({ device: d, problem }: DeviceNodeData): string {
 
 export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const d = data.device;
+  const edits = useCanEdit();
   const [live, setLive] = useState<MapCard | null>(null); // while its corner is dragged
   const card = live ?? data.card;
   const st = statusOf(d);
@@ -266,7 +268,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         <span className="nf kind">{what}</span>
       </div>
       {data.details && <CardLists id={d.id} details={data.details} card={card} />}
-      {data.details && <CardGrip id={d.id} name={d.name || d.mgmt_ip || "the card"} card={data.card} onLive={setLive} />}
+      {edits && data.details && <CardGrip id={d.id} name={d.name || d.mgmt_ip || "the card"} card={data.card} onLive={setLive} />}
     </div>
   );
 }

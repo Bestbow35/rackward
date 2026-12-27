@@ -8,6 +8,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { AdminLink, useCanEdit } from "./role";
 
 const levelText: Record<ExposureLevel, string> = { danger: "Fix", warning: "Check", ok: "OK" };
 const kindText: Record<ExposureDTO["kind"], string> = {
@@ -73,6 +74,7 @@ function AcceptForm({ x, onDone, onClose }: { x: ExposureDTO; onDone: () => void
 }
 
 export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const edits = useCanEdit();
   const [rep, setRep] = useState<ExposureReport | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -135,7 +137,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <h3>Rackward doesn't read your router yet</h3>
             <p className="muted">
               Port forwards, UPnP and VPN servers come from your router (UniFi, OpenWrt, OPNsense, pfSense); tunnel names from
-              Cloudflare Tunnel; proxied names from your reverse proxy. Add them on the <a href={href({ page: "sources" })}>Sources</a> page.
+              Cloudflare Tunnel; proxied names from your reverse proxy. Add them on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
             </p>
           </section>
         )}
@@ -218,7 +220,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         </ul>
                       </td>
                       <td className="up-ignore" onClick={(e) => e.stopPropagation()}>
-                        {x.level !== "ok" && accepting !== x.key && (
+                        {edits && x.level !== "ok" && accepting !== x.key && (
                           <button
                             className="linklike"
                             aria-label={`${accepted(x) ? "Change what you accepted" : "Accept"}: ${x.label}`}

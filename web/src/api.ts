@@ -488,6 +488,7 @@ export interface Session {
   mode: "password" | "proxy" | "none";
   authenticated: boolean;
   user?: string;
+  role?: "admin" | "viewer"; // once signed in: a viewer only looks (decision 0145)
   demo?: boolean; // serve --demo: the built-in fake lab
   setup?: boolean; // no admin account yet: the first visitor creates it (decision 0027)
   account?: "app" | "config"; // where the password in use lives
@@ -1322,7 +1323,18 @@ export function inHomeLayout(path: string, layout = homeLayout): string {
   return `${path}${path.includes("?") ? "&" : "?"}layout=${encodeURIComponent(layout)}`;
 }
 
+let viewOnly = false;
+/** Tells call() whether the signed-in user only looks (decision 0145). */
+export function setViewOnly(on: boolean) {
+  viewOnly = on;
+}
+/** All a view-only user may send; the server has the same list (viewerWrites) and is what holds. */
+const viewerWrites = ["/api/login", "/api/logout", "/api/account/password", "/api/account/reset", "/api/home/watch"];
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (viewOnly && method !== "GET" && !viewerWrites.includes(path)) {
+    throw new HttpError(403, "You have view-only access: only the admin can change this.");
+  }
   path = inHomeLayout(path);
   const init: RequestInit = { method, credentials: "same-origin", headers: {} };
   if (body !== undefined) {
@@ -3205,7 +3217,9 @@ export interface ApiToken {
   name: string;
   hint: string; // the last characters of the secret
   scopes: string[];
-  status: "active" | "expired" | "revoked";
+  status: "active" | "off" | "expired" | "revoked"; // off: its user is switched off
+  user_id: number; // whose it is; 0 = the admin
+  user?: string;
   created_at: string;
   created_by?: string;
   expires_at: string | null;
@@ -3221,6 +3235,39 @@ export interface TokenList {
   scopes: TokenScope[];
   tokens: ApiToken[];
 }
+
+// --- view-only users (decision 0145; internal/api/users.go) ---
+
+export interface User {
+  id: number;
+  name: string;
+  role: "viewer" | "admin";
+  enabled: boolean;
+  password: boolean; // has one: can sign in
+  stay: boolean; // stays signed in for a year
+  comment?: string;
+  created_at: string;
+  created_by?: string;
+  last_login_at: string | null;
+  tokens: number; // that still work
+}
+export interface UserList {
+  /** False with server.auth: none, where nobody is asked who they are. */
+  enabled: boolean;
+  mode: Session["mode"];
+  admin?: string; // the admin account's name
+  max: number;
+  users: User[];
+}
+/** What's left out stays as it is; password "" = none. */
+export interface UserEdit {
+  name?: string;
+  password?: string;
+  enabled?: boolean;
+  stay?: boolean;
+  comment?: string;
+}
+
 export interface Summary {
   v: number;
   generated_at: string;
@@ -3299,7 +3346,11 @@ export async function statsCard(dark: boolean, title: string): Promise<string> {
 
 export const api = {
   tokens: () => call<TokenList>("GET", "/api/tokens"),
-  makeToken: (t: { name: string; scopes: string[]; expires_days: number }) =>
+  users: () => call<UserList>("GET", "/api/users"),
+  addUser: (u: UserEdit) => call<User>("POST", "/api/users", u),
+  saveUser: (id: number, u: UserEdit) => call<void>("PUT", `/api/users/${id}`, u),
+  removeUser: (id: number) => call<void>("DELETE", `/api/users/${id}`),
+  makeToken: (t: { name: string; scopes: string[]; expires_days: number; user_id: number }) =>
     call<{ token: string; item: ApiToken }>("POST", "/api/tokens", t),
   revokeToken: (id: number) => call<void>("DELETE", `/api/tokens/${id}`),
   summary: () => call<Summary>("GET", "/api/summary"),

@@ -1,9 +1,10 @@
 // Settings (decisions 0044, 0144): the look in the corner, every page of the app with a switch that keeps it in the
-// sidebar, the page Rackward opens on, the account, Home, exports and API tokens.
+// sidebar, the page Rackward opens on, the account, Home and exports. A view-only user gets the look and the pages (0145).
+import type { ReactNode } from "react";
 import { api, type Session } from "./api";
 import { Toggle } from "./HomeDrawer";
 import { Icon } from "./Icons";
-import { fixedPage, groups, pages, type NavPage } from "./pages";
+import { fixedPage, groups, pages, type NavPage, type PageInfo } from "./pages";
 import { deviceExportFormats, portMapFormats } from "./PortMapExport";
 import { href, type Route } from "./route";
 import { PageBar, PageHeader } from "./Shell";
@@ -11,7 +12,7 @@ import { useTheme, type Theme } from "./theme";
 import { uiSizes, useUISize, type UISize } from "./uiSize";
 import { useUI } from "./uiSettings";
 import { useAbout, versionLabel } from "./AboutPage";
-import { ApiTokens } from "./ApiTokens";
+import { useCanEdit } from "./role";
 
 const themes: { theme: Theme; label: string; icon: "auto" | "sun" | "moon" }[] = [
   { theme: "auto", label: "System", icon: "auto" },
@@ -46,7 +47,71 @@ function Appearance() {
   );
 }
 
-export function SettingsPage({ session, onLoggedOut }: { session: Session; onLoggedOut: () => void }) {
+/** One row of the list of pages; children = what is at its end. */
+function PageRow({ p, start, children }: { p: PageInfo; start?: boolean; children?: ReactNode }) {
+  return (
+    <li className="st-row">
+      <a className="st-open" href={href({ page: p.page } as Route)}>
+        <span className="st-icon">
+          <Icon name={p.icon} />
+        </span>
+        <span className="st-text">
+          <strong>
+            {p.label}
+            {start && <span className="badge st-badge">start page</span>}
+          </strong>
+          <span className="muted small">{p.about}</span>
+        </span>
+      </a>
+      {children}
+    </li>
+  );
+}
+
+/** For a view-only user: the look, and every page they can open. */
+function ViewerSettings({ session, onLoggedOut }: { session: Session; onLoggedOut: () => void }) {
+  return (
+    <div className="page">
+      <PageBar />
+      <main className="page-body st">
+        <PageHeader title="Settings" sub="How Rackward looks in this browser, and every page you can open.">
+          <Appearance />
+        </PageHeader>
+        <section className="card" aria-labelledby="st-pages">
+          <h3 id="st-pages">Pages</h3>
+          {groups.map((g) => {
+            const list = pages.filter((p) => p.group === g && p.viewer && p.page !== fixedPage);
+            return (
+              list.length > 0 && (
+                <div className="st-group" key={g}>
+                  <h4>{g}</h4>
+                  <ul className="st-list">
+                    {list.map((p) => (
+                      <PageRow key={p.page} p={p} />
+                    ))}
+                  </ul>
+                </div>
+              )
+            );
+          })}
+        </section>
+        {session.mode === "password" && (
+          <div>
+            <button onClick={() => api.logout().finally(onLoggedOut)}>
+              <Icon name="logout" size={15} /> Log out
+            </button>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export function SettingsPage(props: { session: Session; onLoggedOut: () => void }) {
+  return useCanEdit() ? <AdminSettings {...props} /> : <ViewerSettings {...props} />;
+}
+
+function AdminSettings({ session, onLoggedOut }: { session: Session; onLoggedOut: () => void }) {
   const ui = useUI();
   const about = useAbout();
   const listed = pages.filter((p) => p.page !== "account" || session.mode === "password");
@@ -59,7 +124,7 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
     <div className="page">
       <PageBar />
       <main className="page-body st">
-        <PageHeader title="Settings" sub="Pages and sidebar, account, exports and API access.">
+        <PageHeader title="Settings" sub="Pages and sidebar, account and exports.">
           <Appearance />
         </PageHeader>
         {ui.error && (
@@ -99,19 +164,7 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
                   {listed
                     .filter((p) => p.group === g)
                     .map((p) => (
-                      <li key={p.page} className="st-row">
-                        <a className="st-open" href={href({ page: p.page } as Route)}>
-                          <span className="st-icon">
-                            <Icon name={p.icon} />
-                          </span>
-                          <span className="st-text">
-                            <strong>
-                              {p.label}
-                              {ui.startPage === p.page && <span className="badge st-badge">start page</span>}
-                            </strong>
-                            <span className="muted small">{p.about}</span>
-                          </span>
-                        </a>
+                      <PageRow key={p.page} p={p} start={ui.startPage === p.page}>
                         {p.page === fixedPage ? (
                           <span className="muted small st-fixed">always there</span>
                         ) : (
@@ -119,7 +172,7 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
                             <span className="sr-only">{p.label} in the sidebar</span>
                           </Toggle>
                         )}
-                      </li>
+                      </PageRow>
                     ))}
                 </ul>
               </div>
@@ -144,6 +197,11 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
                         : "This server has no login (server.auth is none)."}
                     </span>
                   )}
+                </li>
+                <li>
+                  <Icon name="lock" />
+                  <a href={href({ page: "access" })}>Users and access</a>
+                  <span className="muted small">view-only users, API tokens</span>
                 </li>
                 <li>
                   <Icon name="sources" />
@@ -223,8 +281,6 @@ export function SettingsPage({ session, onLoggedOut }: { session: Session; onLog
             </section>
           </div>
         </div>
-
-        <ApiTokens />
       </main>
     </div>
   );

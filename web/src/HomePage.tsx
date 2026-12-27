@@ -65,6 +65,7 @@ import { inkOn, useReportBackdrop, wallpaperOf } from "./backdrop";
 import { fmtPct } from "./ServicesPage";
 import { href, navigate, useViewState, type Route } from "./route";
 import { useStream } from "./useStream";
+import { AdminLink, useCanEdit } from "./role";
 
 type GroupBy = "category" | "device";
 
@@ -533,6 +534,9 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     });
   }, []);
   const [err, setErr] = useState("");
+  // A view-only user (decision 0145) looks at Home; what they fold is theirs until the page is left.
+  const edits = useCanEdit();
+  const [ownFolds, setOwnFolds] = useState<Map<string, boolean>>(new Map());
   const [q, setQ] = useState("");
   const [by, setBy] = useState<GroupBy>(() => (load("rackward.home.group") === "device" ? "device" : "category"));
   // The addresses under the cards: the page's setting, unless this browser chose otherwise with Hide IPs, for a
@@ -674,11 +678,12 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
   // "N notes due for review" (M29): only the notes that are due come back.
   const [dueNotes, setDueNotes] = useState(0);
   useEffect(() => {
+    if (!edits) return;
     api
       .notes({ due: true })
       .then((r) => setDueNotes(r.due_count))
       .catch(() => undefined);
-  }, []);
+  }, [edits]);
   const stream = useStream({
     onEvents: reload,
     onCycle: () => (reload(), reloadUpdates(), reloadFound()),
@@ -1457,7 +1462,8 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
   const bmDrag = drag?.kind === "bookmark" ? drag : null;
   const groupSection = (g: Group, list: string, gi: number, axis: "x" | "y") => {
     const gl = looks.get(g.name) ?? blankGroup(g.name);
-    const folded = gl.collapsed && !q && !edit;
+    const collapsed = ownFolds.get(g.name) ?? gl.collapsed;
+    const folded = collapsed && !q && !edit;
     const stacked = gl.style === "column";
     const count = g.tiles.length + g.bookmarks.length;
     const showHead = edit || !gl.hide_header;
@@ -1496,9 +1502,9 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
               </button>
             )}
             {!edit && (
-              <button className="link-btn home-fold" onClick={() => saveGroupLook(g.name, { collapsed: !gl.collapsed })} aria-expanded={!folded}
-                title={gl.collapsed ? "Unfold" : "Fold"}>
-                <Icon name={gl.collapsed ? "chevronRight" : "chevronDown"} size={15} />
+              <button className="link-btn home-fold" onClick={() => (edits ? saveGroupLook(g.name, { collapsed: !collapsed }) : setOwnFolds(new Map(ownFolds).set(g.name, !collapsed)))}
+                aria-expanded={!folded} title={collapsed ? "Unfold" : "Fold"}>
+                <Icon name={collapsed ? "chevronRight" : "chevronDown"} size={15} />
               </button>
             )}
             {gl.icon && (
@@ -1643,12 +1649,12 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           <button type="button" onClick={toggleAddr}
             title={
               addrPref === null
-                ? `${addrShown ? "Hide" : "Show"} the addresses under the cards in this browser. Page settings set it for everyone.`
+                ? `${addrShown ? "Hide" : "Show"} the addresses under the cards in this browser.${edits ? " Page settings set it for everyone." : ""}`
                 : "Back to the page's setting for the addresses"
             }>
             <Icon name={addrShown ? "eyeOff" : "eye"} size={15} /> {addrShown ? "Hide IPs" : "Show IPs"}
           </button>
-          {!edit && (
+          {edits && !edit && (
             <button onClick={() => setEdit(true)} title="Arrange and change Home: drag cards, groups and bookmarks, add widgets, set the look">
               <Icon name="edit" size={15} /> Edit
             </button>
@@ -1764,7 +1770,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           </p>
         )}
 
-        {data?.arrange_offer && !edit && !offerDone && (
+        {edits && data?.arrange_offer && !edit && !offerDone && (
           <div className="callout home-offer" role="note">
             <Icon name="layout" size={18} />
             <div>
@@ -1794,9 +1800,11 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
               </button>
             </header>
             <AttentionList items={attention} />
-            <p className="muted small">
-              To get a message when something like this starts, set up <a href={href({ page: "alerts" })}>alerts</a>.
-            </p>
+            {edits && (
+              <p className="muted small">
+                To get a message when something like this starts, set up <a href={href({ page: "alerts" })}>alerts</a>.
+              </p>
+            )}
           </section>
         )}
 
@@ -1841,9 +1849,9 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           <section className="card home-empty">
             <h3>No web apps found yet</h3>
             <p className="muted">
-              Rackward finds web apps on your running VMs and containers, and adds your sources' own pages. Add a
-              source on the <a href={href({ page: "sources" })}>Sources</a> page, or wait for the first scan to
-              finish. You can also add a link by hand under <b>Edit</b>.
+              Rackward finds web apps on your running VMs and containers, and adds your sources' own pages. {edits && <>Add a
+              source on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page, or wait for the first scan to
+              finish. You can also add a link by hand under <b>Edit</b>.</>}
             </p>
           </section>
         )}
@@ -1878,7 +1886,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             {(showHidden || edit) && (
               <>
                 <p className="muted small">
-                  {edit ? "Only you see these, here in edit mode. Drag a card here to hide it, or out to show it." : "Metrics endpoints (like Node Exporter) start hidden. Use Edit to show one."}
+                  {edit ? "Only you see these, here in edit mode. Drag a card here to hide it, or out to show it." : "Metrics endpoints (like Node Exporter) start hidden." + (edits ? " Use Edit to show one." : "")}
                 </p>
                 {tileList("__hidden", hidden)}
               </>

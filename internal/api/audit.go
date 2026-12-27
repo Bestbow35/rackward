@@ -107,6 +107,9 @@ var auditActions = map[string]auditAction{
 	"POST /api/actions":                      {}, // each action writes its own entry (M26)
 	"POST /api/tokens":                       {}, // the token's own entries name it (M27)
 	"DELETE /api/tokens/{id}":                {},
+	"POST /api/users":                        {}, // each change of a user names them (decision 0145)
+	"PUT /api/users/{id}":                    {},
+	"DELETE /api/users/{id}":                 {},
 	"POST /api/labels":                       {}, // a preview: nothing changes
 	"POST /api/labels.pdf":                   {},
 	"PUT /api/showcase/settings":             {model.LogConfig, "Changed the public share link setting"},
@@ -148,9 +151,10 @@ func userAgent(r *http.Request) map[string]any {
 	return map[string]any{"user_agent": ua}
 }
 
-// signIn records a password sign-in attempt.
-func (a *auth) signIn(r *http.Request, action, msg string, ok bool) {
-	e := model.LogEntry{Category: model.LogLogin, Action: action, Actor: "admin", Remote: a.clientAddr(r),
+// signIn records a password sign-in attempt by actor: an account's name, or
+// "unknown".
+func (a *auth) signIn(r *http.Request, actor, action, msg string, ok bool) {
+	e := model.LogEntry{Category: model.LogLogin, Action: action, Actor: actor, Remote: a.clientAddr(r),
 		Message: msg, Attrs: userAgent(r), Severity: model.SevInfo, Outcome: model.OutcomeSuccess}
 	if !ok {
 		e.Severity, e.Outcome = model.SevWarning, model.OutcomeFailure

@@ -6,6 +6,7 @@ import { api, type BMCHost, type BMCRef, type RackItem, type TopoNode } from "./
 import { bmcKind, controllerCandidates, controllerKind, hostCandidates, hostName, type HostChoice } from "./bmc";
 import { useGear } from "./gear";
 import { href } from "./route";
+import { useCanEdit } from "./role";
 
 export interface BmcSubject {
   id: string;
@@ -37,6 +38,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
   const [choice, setChoice] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const edits = useCanEdit();
 
   // Load what the pickers need the first time one opens.
   useEffect(() => {
@@ -89,6 +91,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
       return run(() => api.setBmc(d.id, h.host), { ctl: d.id, host: "host_device_id" in h.host ? h.host.host_device_id : undefined });
   };
 
+  if (!edits && !d.bmc && !d.bmc_of) return null; // only the question whose it is
   return (
     <section className="sp-sec bmc-sec">
       <h3>Management</h3>
@@ -108,12 +111,16 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
                 Open {kindHere} ↗
               </a>
             )}
-            <button className="small" onClick={() => (setPick("ctl"), setChoice(d.bmc!.device_id))}>
-              Change
-            </button>
-            <button className="small" disabled={busy} onClick={() => void run(() => api.clearBmc(d.bmc!.device_id))}>
-              Remove
-            </button>
+            {edits && (
+              <>
+                <button className="small" onClick={() => (setPick("ctl"), setChoice(d.bmc!.device_id))}>
+                  Change
+                </button>
+                <button className="small" disabled={busy} onClick={() => void run(() => api.clearBmc(d.bmc!.device_id))}>
+                  Remove
+                </button>
+              </>
+            )}
           </span>
         </div>
       ) : d.bmc_of ? (
@@ -125,14 +132,14 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
             </span>
             {!d.bmc_of.device_id && <small className="muted">a server in a rack that isn't on the network</small>}
           </span>
-          <span className="bmc-actions">
+          {edits && <span className="bmc-actions">
             <button className="small" onClick={() => setPick("host")}>
               Change
             </button>
             <button className="small" disabled={busy} onClick={() => void run(() => api.clearBmc(d.id))} title="This device isn't a management controller">
               Not a controller
             </button>
-          </span>
+          </span>}
         </div>
       ) : serverish(d.kind) ? (
         <div className="bmc-row empty">

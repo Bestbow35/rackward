@@ -183,6 +183,10 @@ func (a *auth) tokenRequest(w http.ResponseWriter, r *http.Request, secret strin
 			writeError(w, http.StatusForbidden, "this token has no mcp scope")
 			return
 		}
+		if tok.UserID != 0 && tok.UserRole != store.RoleAdmin {
+			writeError(w, http.StatusForbidden, noViewerMCP)
+			return
+		}
 		a.touchToken(r, tok)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, "token:"+tok.Name)))
 		return
@@ -204,8 +208,12 @@ func (a *auth) tokenRequest(w http.ResponseWriter, r *http.Request, secret strin
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 
-// findToken looks a secret up. A token that was revoked or has expired is
-// the same as one that never existed.
+// noViewerMCP: AI assistants also read notes and the recovery plan, which a
+// view-only user can't open (decision 0145).
+const noViewerMCP = "a view-only user's token can't be used for AI assistants: they also read notes and the recovery plan"
+
+// findToken looks a secret up. A token that was revoked or has expired, or
+// whose user is switched off, is the same as one that never existed.
 func (a *auth) findToken(ctx context.Context, secret string) (store.APIToken, bool) {
 	if a.cfg.Tokens == nil || !strings.HasPrefix(secret, tokenPrefix) || len(secret) > maxTokenLen {
 		return store.APIToken{}, false
@@ -213,7 +221,7 @@ func (a *auth) findToken(ctx context.Context, secret string) (store.APIToken, bo
 	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
 	defer cancel()
 	tok, err := a.cfg.Tokens.TokenByHash(ctx, hashToken(secret))
-	if err != nil || !tok.Live(a.now()) {
+	if err != nil || !tok.Live(a.now()) || tok.UserOff {
 		return store.APIToken{}, false
 	}
 	return tok, true
@@ -248,7 +256,9 @@ type TokenDTO struct {
 	Name     string     `json:"name"`
 	Hint     string     `json:"hint"` // the last characters of the secret
 	Scopes   []string   `json:"scopes"`
-	Status   string     `json:"status"` // active | expired | revoked
+	Status   string     `json:"status"`  // active | off (its user is) | expired | revoked
+	UserID   int64      `json:"user_id"` // whose it is; 0 = the admin (decision 0145)
+	User     string     `json:"user,omitempty"`
 	Created  time.Time  `json:"created_at"`
 	By       string     `json:"created_by,omitempty"`
 	Expires  *time.Time `json:"expires_at"`
@@ -259,12 +269,14 @@ type TokenDTO struct {
 
 func tokenDTO(t store.APIToken, now time.Time) TokenDTO {
 	d := TokenDTO{ID: t.ID, Name: t.Name, Hint: t.Hint, Scopes: t.Scopes, Status: "active", Created: t.Created, By: t.By,
-		Expires: t.Expires, LastUsed: t.LastUsed, LastFrom: t.LastFrom, Revoked: t.Revoked}
+		Expires: t.Expires, LastUsed: t.LastUsed, LastFrom: t.LastFrom, Revoked: t.Revoked, UserID: t.UserID, User: t.User}
 	switch {
 	case t.Revoked != nil:
 		d.Status = "revoked"
 	case !t.Live(now):
 		d.Status = "expired"
+	case t.UserOff:
+		d.Status = "off"
 	}
 	return d
 }
@@ -329,6 +341,7 @@ type tokenBody struct {
 	Name        string   `json:"name"`
 	Scopes      []string `json:"scopes"`
 	ExpiresDays int      `json:"expires_days"` // 0 = never
+	UserID      int64    `json:"user_id"`      // whose it is; 0 = the admin
 }
 
 // TokenMade is the answer to POST /api/tokens: the only time the secret is shown.
@@ -374,6 +387,18 @@ func (s *server) addToken(w http.ResponseWriter, r *http.Request) {
 	scopes := slices.Compact(slices.Sorted(slices.Values(b.Scopes)))
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
+	owner := ""
+	if b.UserID != 0 {
+		u, ok := s.tokenUser(ctx, w, b.UserID)
+		if !ok {
+			return
+		}
+		if u.Role != store.RoleAdmin && slices.Contains(scopes, ScopeMCP) {
+			writeError(w, http.StatusBadRequest, noViewerMCP)
+			return
+		}
+		owner = u.Username
+	}
 	list, err := s.auth.cfg.Tokens.Tokens(ctx)
 	if err != nil {
 		s.log.Error("api: tokens", "err", err)
@@ -400,7 +425,7 @@ func (s *server) addToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not make a token")
 		return
 	}
-	t := store.APIToken{Name: b.Name, Hint: secret[len(secret)-4:], Scopes: scopes, Created: now, By: requestUser(r)}
+	t := store.APIToken{Name: b.Name, Hint: secret[len(secret)-4:], Scopes: scopes, Created: now, By: requestUser(r), UserID: b.UserID, User: owner}
 	if b.ExpiresDays > 0 {
 		e := now.AddDate(0, 0, b.ExpiresDays)
 		t.Expires = &e
@@ -412,9 +437,13 @@ func (s *server) addToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t.ID = id
+	made := "Made API token " + strconv.Quote(t.Name) + " (" + strings.Join(scopes, ", ") + ")"
+	if owner != "" {
+		made += " for " + owner
+	}
 	s.auth.record(model.LogEntry{Category: model.LogConfig, Action: "token_created", Actor: t.By, Remote: s.auth.clientAddr(r),
 		Subject: "token:" + strconv.FormatInt(id, 10), Severity: model.SevNotice, Outcome: model.OutcomeSuccess,
-		Message: "Made API token " + strconv.Quote(t.Name) + " (" + strings.Join(scopes, ", ") + ")"})
+		Message: made})
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusCreated, TokenMade{Token: secret, Item: tokenDTO(t, now)})
 }

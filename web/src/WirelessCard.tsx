@@ -6,6 +6,7 @@ import { timeAgo } from "./time";
 import { useState } from "react";
 import { originText, rateText, signalColor, signalText, wifiText } from "./wifi";
 import { WifiByHand, WifiForm } from "./WifiForm";
+import { useCanEdit } from "./role";
 
 function Signal({ w }: { w: WirelessLink }) {
   return (
@@ -19,11 +20,12 @@ function Signal({ w }: { w: WirelessLink }) {
 /** offer: nothing says how the device is connected, so its Wi-Fi can be said here. */
 export function WirelessCard({ id, name, links, offer, onChanged }: { id: string; name: string; links: WirelessLink[]; offer: boolean; onChanged: () => void }) {
   const [adding, setAdding] = useState(false);
+  const edits = useCanEdit();
   const mine = links.find((w) => w.device_id === id);
   const clients = links.filter((w) => w.ap_id === id);
   return (
     <>
-      {!mine && offer && (
+      {!mine && offer && edits && (
         <section className="card">
           <h3>Connection</h3>
           <p className="muted">No source says how it is connected.</p>

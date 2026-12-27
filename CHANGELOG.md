@@ -6,6 +6,18 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **View-only users.** Give family, a wall tablet or a colleague a login of their own: they open every page about the lab and can't change anything. Notes, logs, config backups, the
+  recovery plan and your sources stay closed to them. Switch a user off and they are out at once.
+- **Connect a program.** On the new page *Users and access*, pick Homepage, Prometheus, Home Assistant, Uptime Kuma, Telegraf, Zabbix or another program. Rackward makes a token that can
+  only read and shows the finished configuration to copy.
+- **API tokens belong to a user.** Switch the user off and their tokens stop. The tokens you have keep working; they are the admin's. They moved from Settings to *Users and access*.
+- **Stay signed in for a year,** a switch per user, for a tablet on the wall.
+- **Behind Authelia or authentik,** the groups can decide who is an admin and who only looks (`proxy_groups_header` and `proxy_admin_groups`). Without them everyone the proxy lets in is
+  an admin, as before.
+- **The demo can show it:** `rackward serve --demo --login` starts with a login and a view-only user.
+
 ## v1.24.0 — 2026-12-27
 
 - **Kubernetes apps are checked by their name.** Every name that leads to an app in your cluster and answers now has an uptime check on Services, a card on Home and, with HTTPS, its

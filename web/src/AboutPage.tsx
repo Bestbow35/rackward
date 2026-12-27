@@ -11,6 +11,7 @@ import { href } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
 import { UpdateSteps } from "./UpdateNotice";
+import { useCanEdit } from "./role";
 
 // The project's chat: questions, problems and ideas. Only a link; Rackward sends nothing there.
 const CHAT_URL = "https://t.me/+BjS_6yiBFb45Yjhh";
@@ -151,6 +152,7 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [a, setA] = useState<AboutReport | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const edits = useCanEdit();
   useEffect(() => setA(shared), [shared]);
   const save = (b: { rackward_releases?: boolean; release_alerts?: boolean }) => {
     setBusy(true);
@@ -208,15 +210,15 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
               )}
             </section>
 
-            <section className="card ab-card">
+            {edits && <section className="card ab-card">
               <h3>How to update</h3>
               <p className="small">Rackward doesn't update itself. How was it installed?</p>
               <div className="small">
                 <UpdateSteps />
               </div>
-            </section>
+            </section>}
 
-            <section className="card ab-card">
+            {edits && <section className="card ab-card">
               <h3>New releases</h3>
               <label className="ab-switch">
                 <input type="checkbox" checked={a.rackward_releases} disabled={busy} onChange={(e) => save({ rackward_releases: e.target.checked })} />
@@ -272,7 +274,7 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 </p>
               )}
               {a.rackward_releases && !a.latest && <p className="muted small">Checking…</p>}
-            </section>
+            </section>}
 
             <section className="card ab-card ab-chat">
               <div className="ab-chat-text">

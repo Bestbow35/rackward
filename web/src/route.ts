@@ -1,4 +1,4 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id> | /choose[/<topic>]], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/access, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id> | /choose[/<topic>]], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -18,6 +18,7 @@ export type Route =
   | { page: "sources"; add?: string; url?: string } // add: a source kind to open the form for; url: its address (decision 0079)
   | { page: "start" } // Get started: the setup checklist (decision 0027)
   | { page: "account" }
+  | { page: "access" } // view-only users, API tokens, connect a program (decision 0145)
   | { page: "settings" } // every page, what's pinned, the start page, appearance, exports
   | { page: "health"; tab?: "space" } // tab: how full everything is (decision 0097)
   | { page: "ipam"; tab?: "vlans" } // M16
@@ -94,6 +95,7 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "start") return { page: "start" };
   if (parts[0] === "account") return { page: "account" };
+  if (parts[0] === "access") return { page: "access" };
   if (parts[0] === "settings") return { page: "settings" };
   if (parts[0] === "health") return { page: "health", tab: parts[1] === "space" ? "space" : undefined };
   if (parts[0] === "exposure") return { page: "exposure" };
@@ -148,6 +150,8 @@ export function href(r: Route): string {
       return "#/start";
     case "account":
       return "#/account";
+    case "access":
+      return "#/access";
     case "settings":
       return "#/settings";
     case "health":

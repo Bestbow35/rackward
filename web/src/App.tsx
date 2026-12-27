@@ -1,6 +1,6 @@
 import { Component, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
-import { api, HttpError, type AccountResult, type Session, type UISettings } from "./api";
+import { api, HttpError, setViewOnly, type AccountResult, type Session, type UISettings } from "./api";
 import { Topology } from "./Topology";
 import { DevicePage } from "./DevicePage";
 import { ModelsPage } from "./ModelsPage";
@@ -28,11 +28,13 @@ import { ClusterGraphPage } from "./ClusterGraphPage";
 import { FloorsPage } from "./FloorsPage";
 import { HomePage } from "./HomePage";
 import { DomainsPage } from "./DomainsPage";
-import { Shell } from "./Shell";
+import { PageBar, Shell } from "./Shell";
 import { GettingStarted } from "./GettingStarted";
 import { onSignedOut } from "./live";
 import { AccountPage } from "./AccountPage";
-import { Logo } from "./Icons";
+import { UsersPage } from "./UsersPage";
+import { canEdit, RoleProvider, viewerMayOpen } from "./role";
+import { Icon, Logo } from "./Icons";
 import { navigate, useRoute, type Route } from "./route";
 import { SettingsPage } from "./SettingsPage";
 import { RecoveryCode } from "./RecoveryCode";
@@ -255,7 +257,9 @@ export function App() {
   // A session answer from a server with a newer build loads it (build.ts):
   // signed out, there's nothing typed to lose.
   const setSession = useCallback((s: Session) => {
-    if (!noticeBuild(s.ui, s.authenticated)) setSessionNow(s);
+    if (noticeBuild(s.ui, s.authenticated)) return;
+    setViewOnly(!canEdit(s));
+    setSessionNow(s);
   }, []);
   const [err, setErr] = useState("");
   // The start page and the sidebar's pinned pages (decision 0044).
@@ -273,6 +277,7 @@ export function App() {
   useEffect(() => onSignedOut(check), [check]);
   const authed = !!session?.authenticated;
   const demo = !!session?.demo;
+  const edits = !!session && canEdit(session);
   useEffect(() => {
     // Signed out: read them again next time, they may have changed elsewhere.
     if (!authed) return setSettings(null);
@@ -280,12 +285,12 @@ export function App() {
       .settings()
       .then(setSettings)
       .catch(() => setSettings({ default_page: "map", nav: null }));
-    if (demo || showing) return setFresh(false); // the demo's sources are built in
+    if (demo || showing || !edits) return setFresh(false); // the demo's sources are built in; setting up is the admin's
     api
       .sources()
       .then((r) => setFresh(r.sources.length === 0))
       .catch(() => setFresh(false));
-  }, [authed, demo]);
+  }, [authed, demo, edits]);
 
   // Land a new install on Get started, with its address (so the sidebar marks it).
   useEffect(() => {
@@ -305,9 +310,11 @@ export function App() {
   if (!session.authenticated) return <Login session={session} onDone={setSession} />;
   if (!settings || fresh === null) return null;
   return (
-    <UIProvider initial={settings} onLoggedOut={check}>
-      <Pages route={route} session={session} fresh={fresh} onSession={setSession} onLoggedOut={check} />
-    </UIProvider>
+    <RoleProvider session={session}>
+      <UIProvider initial={settings} onLoggedOut={check}>
+        <Pages route={route} session={session} fresh={fresh} onSession={setSession} onLoggedOut={check} />
+      </UIProvider>
+    </RoleProvider>
   );
 }
 
@@ -328,9 +335,12 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
     if (asked.page === "root") setHome(startPage);
   }
   const route: Route = asked.page === "root" ? ({ page: fresh ? "start" : home } as Route) : asked;
+  const edits = canEdit(session);
   let page;
-  if (route.page === "start") page = <GettingStarted demo={!!session.demo} onLoggedOut={check} />;
+  if (!edits && !viewerMayOpen(route.page)) page = <NotForViewers />;
+  else if (route.page === "start") page = <GettingStarted demo={!!session.demo} onLoggedOut={check} />;
   else if (route.page === "account") page = <AccountPage session={session} onChanged={onSession} />;
+  else if (route.page === "access") page = <UsersPage onLoggedOut={check} />;
   else if (route.page === "settings") page = <SettingsPage session={session} onLoggedOut={check} />;
   else if (route.page === "home") page = <HomePage onLoggedOut={check} layout={route.layout} />;
   else if (route.page === "domains") page = <DomainsPage onLoggedOut={check} />;
@@ -367,8 +377,25 @@ function Pages({ route: asked, session, fresh, onSession, onLoggedOut: check }: 
   return (
     <Shell route={asked} page={shown} session={session} onLoggedOut={check}>
       <PageBoundary page={shown}>{page}</PageBoundary>
-      {!showing && <ReleaseQuestion />}
-      {!showing && <WhatsNew />}
+      {/* What is answered or closed here counts for everyone, so only the admin is asked. */}
+      {!showing && edits && <ReleaseQuestion />}
+      {!showing && edits && <WhatsNew />}
     </Shell>
+  );
+}
+
+function NotForViewers() {
+  return (
+    <div className="page">
+      <PageBar />
+      <main className="page-body">
+        <section className="card">
+          <h3>
+            <Icon name="lock" size={18} /> This page isn't part of view-only access
+          </h3>
+          <p className="muted">You can look at the lab, not at notes, logs, config backups or the setup. Pick another page in the sidebar or under Settings.</p>
+        </section>
+      </main>
+    </div>
   );
 }

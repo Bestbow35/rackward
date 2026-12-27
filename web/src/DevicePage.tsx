@@ -45,6 +45,7 @@ import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
 import { WirelessCard } from "./WirelessCard";
+import { useCanEdit } from "./role";
 
 const layoutSource: Record<string, string> = {
   override: "your saved layout",
@@ -217,6 +218,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const [err, setErr] = useState("");
   const [mode, setMode] = useState<"" | "pick" | "edit">("");
   const [msg, setMsg] = useState("");
+  const edits = useCanEdit();
   const { lib } = useGear();
   const [where, setWhere] = useState<{ rack: string; position: number; height: number } | null>(null);
   const selected = port ?? null;
@@ -299,7 +301,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     );
   }
 
-  const canAdd = d.can_add_port && (!d.unchecked || canCheckPort(d.unchecked));
+  const canAdd = edits && d.can_add_port && (!d.unchecked || canCheckPort(d.unchecked));
   const portLine = (canAdd || d.added_ports) && (
     <p className="svc-ports">
       <AddedPorts deviceId={d.id} ports={d.added_ports ?? []} onChanged={load} />
@@ -391,6 +393,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 {layoutSource[fp.source] ?? fp.source}
               </span>
               <span className="spacer" />
+              {edits && <>
               <button onClick={() => setMode(mode === "pick" ? "" : "pick")}>{fp.match ? "Change model" : "Choose model"}</button>
               <button onClick={() => setMode(mode === "edit" ? "" : "edit")} disabled={!fp.layout || fp.layout.groups.length === 0}>
                 Edit layout
@@ -403,6 +406,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                   Reset
                 </button>
               )}
+              </>}
             </div>
             <p className="muted small">
               {fp.match ? (
@@ -412,7 +416,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                   {fp.match.input && fp.match.by !== "override" ? ` from “${fp.match.input}”` : ""}.
                 </>
               ) : (
-                <>Model “{d.model || d.model_code || "unknown"}” isn't in the catalog: the ports come from the device itself. Choose the model to get its real layout.</>
+                <>Model “{d.model || d.model_code || "unknown"}” isn't in the catalog: the ports come from the device itself.{edits && " Choose the model to get its real layout."}</>
               )}
               {" "}Click a port to see what is plugged into it.
             </p>
@@ -464,7 +468,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                     </span>
                   </div>
                 )}
-                <GearParts gear={exact} parts={ov?.parts} onChange={(parts) => void save({ model: exact.id, parts, layout: ov?.layout ?? null }, "Saved.").catch((e: Error) => setMsg(e.message))} />
+                {edits && <GearParts gear={exact} parts={ov?.parts} onChange={(parts) => void save({ model: exact.id, parts, layout: ov?.layout ?? null }, "Saved.").catch((e: Error) => setMsg(e.message))} />}
               </>
             )}
           </section>
@@ -599,7 +603,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
           <aside className="dev-side">
             <ActionsCard subject={`device:${d.id}`} refresh={`${d.status} ${d.present} ${d.last_seen}`} />
             {!d.guest_kind && (
-              <div className="card bmc-card">
+              (edits || d.bmc || d.bmc_of) && <div className="card bmc-card">
                 <BmcCard d={d} onChanged={load} />
               </div>
             )}
@@ -612,11 +616,15 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <div>
                   <dt>Rack</dt>
                   <dd>
-                    <a href={href(where ? { page: "racks", device: id } : { page: "racks", mount: id })}>
-                      {where
-                        ? `${where.rack} · ${where.height === 1 ? `U${where.position}` : `U${where.position}–U${where.position + where.height - 1}`}`
-                        : "Not in a rack — mount it"}
-                    </a>
+                    {where || edits ? (
+                      <a href={href(where ? { page: "racks", device: id } : { page: "racks", mount: id })}>
+                        {where
+                          ? `${where.rack} · ${where.height === 1 ? `U${where.position}` : `U${where.position}–U${where.position + where.height - 1}`}`
+                          : "Not in a rack — mount it"}
+                      </a>
+                    ) : (
+                      "Not in a rack"
+                    )}
                   </dd>
                 </div>
                 {facts

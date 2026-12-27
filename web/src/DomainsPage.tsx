@@ -9,6 +9,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { AdminLink } from "./role";
 
 function stepHref(s: RouteStep): string | undefined {
   if (s.kind === "service" && s.service_id) return href({ page: "services", id: s.service_id });
@@ -192,7 +193,7 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <h3>No proxies or tunnels yet</h3>
             <p className="muted">
               Add your reverse proxy (Caddy, Nginx Proxy Manager, Traefik) or Cloudflare Tunnel on the{" "}
-              <a href={href({ page: "sources" })}>Sources</a> page. Rackward then shows every name it serves, the
+              <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page. Rackward then shows every name it serves, the
               certificate behind it, and the path from the name to the switch port.
             </p>
           </section>

@@ -68,13 +68,13 @@ func TestLoginSessions(t *testing.T) {
 	if got := hashes(); !slices.Equal(got, []string{"a", "c"}) {
 		t.Fatalf("after deleting b: %v", got)
 	}
-	if err := s.DeleteLoginSessionsExcept(ctx, "c"); err != nil {
+	if err := s.DeleteLoginSessionsExcept(ctx, 0, "c"); err != nil {
 		t.Fatal(err)
 	}
 	if got := hashes(); !slices.Equal(got, []string{"c"}) {
 		t.Fatalf("after keeping only c: %v", got)
 	}
-	if err := s.DeleteLoginSessionsExcept(ctx, ""); err != nil {
+	if err := s.DeleteLoginSessionsExcept(ctx, 0, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := hashes(); len(got) != 0 {

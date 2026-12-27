@@ -27,6 +27,12 @@ type APIToken struct {
 	LastUsed *time.Time
 	LastFrom string
 	Revoked  *time.Time
+	// Whose it is (decision 0145): 0 = the admin account. The rest is that
+	// user's, read with the token and never written.
+	UserID   int64
+	User     string
+	UserRole string
+	UserOff  bool // switched off: none of their tokens works
 }
 
 // Live reports whether the token can be used at this time.
@@ -37,15 +43,20 @@ func (t APIToken) Live(now time.Time) bool {
 // ErrNoToken is a token that doesn't exist.
 var ErrNoToken = fmt.Errorf("%w: no such token", ErrNotFound)
 
-const tokenCols = `id, name, hint, scopes, created_at, created_by, expires_at, last_used_at, last_used_from, revoked_at` // #nosec G101 -- a column list, not a credential
+const tokenFrom = `SELECT t.id, t.name, t.hint, t.scopes, t.created_at, t.created_by, t.expires_at, t.last_used_at, t.last_used_from, t.revoked_at,
+	COALESCE(t.user_id, 0), COALESCE(u.username, ''), COALESCE(u.role, ''), COALESCE(u.enabled, 0)
+	FROM api_token t LEFT JOIN user_account u ON u.id = t.user_id` // #nosec G101 -- a column list, not a credential
 
 func scanToken(sc interface{ Scan(...any) error }) (APIToken, error) {
 	var t APIToken
 	var scopes, created string
 	var expires, used, revoked sql.NullString
-	if err := sc.Scan(&t.ID, &t.Name, &t.Hint, &scopes, &created, &t.By, &expires, &used, &t.LastFrom, &revoked); err != nil {
+	var on bool
+	if err := sc.Scan(&t.ID, &t.Name, &t.Hint, &scopes, &created, &t.By, &expires, &used, &t.LastFrom, &revoked,
+		&t.UserID, &t.User, &t.UserRole, &on); err != nil {
 		return APIToken{}, err
 	}
+	t.UserOff = t.UserID != 0 && !on
 	_ = json.Unmarshal([]byte(scopes), &t.Scopes)
 	if t.Scopes == nil {
 		t.Scopes = []string{}
@@ -61,8 +72,8 @@ func (s *Store) CreateToken(ctx context.Context, t APIToken, hash string) (int64
 	if err != nil {
 		return 0, err
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO api_token (name, hash, hint, scopes, created_at, created_by, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, t.Name, hash, t.Hint, string(scopes), ts(t.Created), t.By, tsPtr(t.Expires))
+	res, err := s.db.ExecContext(ctx, `INSERT INTO api_token (name, hash, hint, scopes, created_at, created_by, expires_at, user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, t.Name, hash, t.Hint, string(scopes), ts(t.Created), t.By, tsPtr(t.Expires), userRef(t.UserID))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return 0, ErrExists
@@ -74,7 +85,7 @@ func (s *Store) CreateToken(ctx context.Context, t APIToken, hash string) (int64
 
 // Tokens lists every token, newest first, revoked ones included.
 func (s *Store) Tokens(ctx context.Context) ([]APIToken, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+tokenCols+` FROM api_token ORDER BY created_at DESC, id DESC`)
+	rows, err := s.db.QueryContext(ctx, tokenFrom+` ORDER BY t.created_at DESC, t.id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("store: tokens: %w", err)
 	}
@@ -95,7 +106,7 @@ func (s *Store) TokenByHash(ctx context.Context, hash string) (APIToken, error) 
 	if hash == "" {
 		return APIToken{}, ErrNoToken
 	}
-	t, err := scanToken(s.db.QueryRowContext(ctx, `SELECT `+tokenCols+` FROM api_token WHERE hash = ?`, hash))
+	t, err := scanToken(s.db.QueryRowContext(ctx, tokenFrom+` WHERE t.hash = ?`, hash))
 	if errors.Is(err, sql.ErrNoRows) {
 		return APIToken{}, ErrNoToken
 	}

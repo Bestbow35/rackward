@@ -17,6 +17,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { closeTo, navigate, useViewState } from "./route";
 import { readLate, sinceText, timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { useCanEdit } from "./role";
 
 export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
   open?: string;
@@ -30,6 +31,7 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
 }) {
   const [m, setM] = useState<MediaDTO | null>(null);
   const [err, setErr] = useState("");
+  const edits = useCanEdit();
   const [lib, setLib] = useState<MediaLibraryDTO | null>(null);
   const [tiles, setTiles] = useState<HomeTile[]>([]);
   const library = open === "library";
@@ -89,11 +91,12 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
             )
           }
         >
-          <button onClick={() => (setup ? closeTo({ page: "media", id: open }) : navigate({ page: "media", id: open, setup: true }))} aria-expanded={setup}>
+          {edits && <button onClick={() => (setup ? closeTo({ page: "media", id: open }) : navigate({ page: "media", id: open, setup: true }))} aria-expanded={setup}>
             {setup ? "Close setup" : "Set up apps"}
-          </button>
+          </button>}
         </PageHeader>
-        {(setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} prefill={add ? { kind: add, url: url ?? "" } : undefined} onChanged={again} />}
+        {!edits && m !== null && apps.length === 0 && <p className="muted">No media apps are set up yet.</p>}
+        {edits && (setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} prefill={add ? { kind: add, url: url ?? "" } : undefined} onChanged={again} />}
         {err && <p className="error">{err}</p>}
         {!m && !err && <p className="muted">Loading…</p>}
         {apps.length > 0 && (

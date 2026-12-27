@@ -20,6 +20,7 @@ import { SaveStatus, useSavedValue } from "./autosave";
 import { appName, bytes as size, isPlayer, nameIn, PLAYERS, plural, scanning, serverName } from "./mediaNames";
 import { href } from "./route";
 import { timeAgo } from "./time";
+import { AdminLink, useCanEdit } from "./role";
 
 const CATEGORIES: { id: MediaCategory; label: string }[] = [
   { id: "movies", label: "Movies" },
@@ -64,6 +65,7 @@ export function MediaLibrary({
   const [err, setErr] = useState("");
   const [settings, setSettings] = useState(false);
   const [asked, setAsked] = useState(false);
+  const edits = useCanEdit();
   const fail = useCallback(
     (e: unknown) => {
       if (e instanceof HttpError && e.status === 401) onLoggedOut();
@@ -113,14 +115,16 @@ export function MediaLibrary({
               ? "No app that looks after a library set up yet."
               : `${readAt ? `Libraries read ${timeAgo(readAt)}` : "Libraries not read yet"} · read every ${everyText(d.settings.library_minutes)}`}
         </span>
-        {!off && d.apps.length > 0 && (
+        {edits && !off && d.apps.length > 0 && (
           <button onClick={readNow} disabled={asked}>
             {asked ? "Reading…" : "Read now"}
           </button>
         )}
-        <button onClick={() => setSettings((x) => !x)} aria-expanded={settings}>
-          {settings ? "Close settings" : "Settings"}
-        </button>
+        {edits && (
+          <button onClick={() => setSettings((x) => !x)} aria-expanded={settings}>
+            {settings ? "Close settings" : "Settings"}
+          </button>
+        )}
       </div>
       {err && <p className="error">{err}</p>}
       {settings && (
@@ -165,6 +169,7 @@ function CategoryCard({
   onChoose: (cat: MediaCategory, keys: string[] | null) => void;
   onSettings: () => void;
 }) {
+  const edits = useCanEdit();
   const c = cat === "downloads" ? COUNTS.movies : COUNTS[cat];
   // Sonarr / Radarr first, then the media server: what was fetched, then what can be watched.
   const apps = d.apps.filter((a) => c.kinds.includes(a.kind)).sort((a, b) => Number(plays(a.kind)) - Number(plays(b.kind)));
@@ -181,12 +186,12 @@ function CategoryCard({
           ))}
         </>
       ) : d.settings.library_off ? (
-        <p className="muted small">Switch library reading on in Settings to count and size what the apps hold.</p>
+        <p className="muted small">{edits ? "Switch library reading on in Settings to count and size what the apps hold." : "What the apps hold isn't read."}</p>
       ) : (
         <>
           {apps.length === 0 && (
             <p className="muted small">
-              {c.add}
+              {edits ? c.add : "No app for these is set up."}
             </p>
           )}
           <ul className="plain ml-rows">
@@ -274,6 +279,7 @@ function OnNAS({
   onChoose: (cat: MediaCategory, keys: string[] | null) => void;
   onSettings: () => void;
 }) {
+  const edits = useCanEdit();
   const s = d.storage[cat];
   if (!s) return null;
   const areas = new Map(d.areas.map((a) => [a.key, a]));
@@ -323,14 +329,14 @@ function OnNAS({
       {s.ambiguous.map((m) => (
         <div className="small ml-suggest" key={m.folder}>
           <p>
-            Several places could hold <span className="mono">{m.folder}</span>. Which is it?
+            Several places could hold <span className="mono">{m.folder}</span>.{edits && " Which is it?"}
           </p>
           <div className="ml-actions">
             {m.keys.map((k) => {
               const a = areas.get(k);
               return (
                 a && (
-                  <button key={k} onClick={() => onChoose(cat, [...new Set([...picks.filter((p) => !p.inside).map((p) => p.key), k])])}>
+                  <button key={k} disabled={!edits} onClick={() => onChoose(cat, [...new Set([...picks.filter((p) => !p.inside).map((p) => p.key), k])])}>
                     {areaName(a)} {a.unsized ? "" : `(${size(a.used)})`}
                   </button>
                 )
@@ -343,7 +349,7 @@ function OnNAS({
         (d.areas.length === 0 ? (
           <p className="small muted">
             No NAS sizes yet. Add a TrueNAS, Unraid, Synology or UniFi NAS on the{" "}
-            <a href={href({ page: "sources", add: "storage" })}>Sources page</a>: this fills in by itself after its first scan.
+            <AdminLink to={{ page: "sources", add: "storage" }}>Sources page</AdminLink>: this fills in by itself after its first scan.
           </p>
         ) : !s.auto ? (
           <p className="small muted">Nothing chosen.</p>
@@ -362,11 +368,15 @@ function OnNAS({
             {s.auto ? "Found automatically" : "Chosen by you"}
           </span>
           {readAt && ` · read ${timeAgo(readAt)}`}
-          {" · "}
-          <button className="linklike" onClick={onSettings}>
-            change
-          </button>
-          {!s.auto && (
+          {edits && (
+            <>
+              {" · "}
+              <button className="linklike" onClick={onSettings}>
+                change
+              </button>
+            </>
+          )}
+          {edits && !s.auto && (
             <>
               {" · "}
               <button className="linklike" onClick={() => onChoose(cat, null)}>

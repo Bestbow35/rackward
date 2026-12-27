@@ -6,13 +6,15 @@ import { api, type Action } from "./api";
 import { useImpact } from "./ImpactCard";
 import { Modal } from "./ManualTools";
 import { href } from "./route";
+import { forAdmins } from "./role";
 
 const keyOf = (a: Action) => `${a.kind}/${a.verb}/${a.arg ?? ""}`;
 
 /** Kinds with one action per port or unit are picked from a list. */
 const picked: Record<string, string> = { port_cycle: "Power-cycle a port", service_restart: "Restart a service" };
 
-export function ActionsCard({ subject, refresh, bare }: { subject: string; refresh?: string; bare?: boolean }) {
+export const ActionsCard = forAdmins(Actions);
+function Actions({ subject, refresh, bare }: { subject: string; refresh?: string; bare?: boolean }) {
   const [list, setList] = useState<Action[]>([]);
   const [open, setOpen] = useState<Action | null>(null);
   const [done, setDone] = useState("");

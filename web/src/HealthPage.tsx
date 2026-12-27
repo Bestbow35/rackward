@@ -12,6 +12,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { AdminLink } from "./role";
 
 const statusWord: Record<HealthStatus, string> = { ok: "ok", warning: "needs a look", degraded: "degraded", unknown: "unknown" };
 const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply" };
@@ -225,7 +226,7 @@ export function HealthPage({ tab, onLoggedOut }: { tab?: "space"; onLoggedOut: (
           <section className="card">
             <p className="muted">
               Nothing yet. Health comes from Proxmox (disks, SMART, ZFS pools, storage, backups) and TrueNAS (pools, disks): add
-              one on the <a href={href({ page: "sources" })}>Sources</a> page. It's read every few minutes (schedule.health).
+              one on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page. It's read every few minutes (schedule.health).
             </p>
           </section>
         )}

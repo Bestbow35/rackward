@@ -10,6 +10,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { AdminLink } from "./role";
 
 const useText: Record<IPUse, string> = {
   gateway: "gateway",
@@ -463,7 +464,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
           <section className="card">
             <p className="muted">
               These subnets come from devices' own addresses only. Add your router (UniFi, OpenWrt, OPNsense, pfSense) or DHCP
-              server (Pi-hole, AdGuard Home, Technitium, Kea) on the <a href={href({ page: "sources" })}>Sources</a> page for
+              server (Pi-hole, AdGuard Home, Technitium, Kea) on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page for
               named subnets, VLANs, DHCP pools, leases and reservations.
             </p>
           </section>
@@ -473,7 +474,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
             <h3>No switch reports its port VLANs yet</h3>
             <p className="muted">
               UniFi, MikroTik (SwitchOS and RouterOS) and SNMP switches (Q-BRIDGE-MIB) do. Add one on the{" "}
-              <a href={href({ page: "sources" })}>Sources</a> page to see which port carries which VLAN.
+              <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page to see which port carries which VLAN.
             </p>
           </section>
         )}

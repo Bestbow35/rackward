@@ -223,11 +223,32 @@ decision 0009). Pick one:
   header so clients can't set it themselves.
 - **`none`**: no login, logged as a warning at start-up. Use it only when something else
   already protects the port, e.g. `listen: 127.0.0.1:8080` behind an SSH tunnel.
+  There are no users and no tokens without a login.
   Without a login Rackward answers only to an IP address, a local name (`nas`, `rackward.lan`, `….local`,
   `….home.arpa`, `….internal`) and the name in `base_url`. That keeps a website you visit from reading your
   network through your browser. Opened under another name it says so: add that name to `server.allowed_hosts`.
 
 If `base_url` is `https://…`, the session cookie is marked `Secure`.
+
+**View-only users.** For someone else at home, a tablet on the wall or a monitoring program: **Users and access** (under
+Settings) → *Add a view-only user*. They sign in with their own name and password, open every page about the lab and change
+nothing; the server refuses it, not only the page. Notes, logs, config backups, the recovery plan, sources, alert targets and the
+users themselves stay closed to them. A camera card on Home is visible to them.
+- *Stay signed in for a year* is for a wall tablet: its login isn't cut to `session_ttl`.
+- Without a password they can't sign in and only hold API tokens. That is what *Connect a program* makes.
+- Switching a user off, deleting them or giving them a new password ends their logins at once. Switched off or deleted, their
+  tokens stop too.
+- `rackward reset-login` is about the admin account only.
+
+**View-only behind a proxy** (`auth: proxy`). Everyone the proxy lets in is an admin, unless you say which groups are:
+```yaml
+server:
+  auth: proxy
+  proxy_groups_header: Remote-Groups      # Authelia; authentik sends X-authentik-groups
+  proxy_admin_groups: ["admins"]          # in one of these: admin; everyone else only looks
+```
+Set both or neither. Like the name, the groups count only from `server.trusted_proxies`, and the proxy has to overwrite that
+header too. Someone who comes without it only looks.
 
 ---
 

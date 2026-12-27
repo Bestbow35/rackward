@@ -216,3 +216,6 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Login sessions (`session.go`, migration `00043`, decision 0061): `login_session` (hash = SHA-256 of the cookie's token,
   never the token; cred = SHA-256 of the password hash it was opened with; expires_at in Unix seconds). Written only by
   the API; `LoginSessions` drops the expired ones as it reads.
+- View-only users (`user.go`, migration `00075`, decision 0145): `user_account` (name unique whatever its case, role, bcrypt hash or "" = can't sign in,
+  enabled, stay, comment). `login_session.user_id` and `api_token.user_id` point at it, NULL = the admin account; deleting a user deletes both.
+  `ErrNoUser`: a token or session for a user who is gone.

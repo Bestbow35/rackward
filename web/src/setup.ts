@@ -31,10 +31,11 @@ export function progressOf(s: SetupState): Progress {
   return { network, servers, scanned, alerts, done: steps.filter(Boolean).length, total: steps.length };
 }
 
-/** Loads what the checklist needs. reload() refetches. */
-export function useSetupState(onLoggedOut?: () => void, demo = false) {
+/** Loads what the checklist needs. reload() refetches. on: false loads nothing (a view-only user sets nothing up). */
+export function useSetupState(onLoggedOut?: () => void, demo = false, on = true) {
   const [state, setState] = useState<SetupState | null>(null);
   const reload = useCallback(() => {
+    if (!on) return;
     Promise.all([
       demo
         ? null // the demo's sources are built in; asking answers 503
@@ -57,7 +58,7 @@ export function useSetupState(onLoggedOut?: () => void, demo = false) {
       .catch((e: unknown) => {
         if (e instanceof HttpError && e.status === 401) onLoggedOut?.();
       });
-  }, [onLoggedOut, demo]);
+  }, [onLoggedOut, demo, on]);
   useEffect(reload, [reload]);
   return { state, reload };
 }

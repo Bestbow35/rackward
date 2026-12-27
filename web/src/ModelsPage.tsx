@@ -6,6 +6,7 @@ import { api, HttpError, type FaceplateRow } from "./api";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
+import { useCanEdit } from "./role";
 
 const layoutName: Record<string, string> = {
   override: "your layout",
@@ -19,6 +20,7 @@ const layoutName: Record<string, string> = {
 };
 
 export function ModelsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const edits = useCanEdit();
   const [rows, setRows] = useState<FaceplateRow[] | null>(null);
   const [cat, setCat] = useState<{ commit: string; commit_date: string; types: number } | null>(null);
   const [err, setErr] = useState("");
@@ -52,8 +54,7 @@ export function ModelsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <p className="muted small">
             Each device's reported model is matched to the built-in port catalog
             {cat ? ` (NetBox device-type library, ${cat.types.toLocaleString()} models, ${cat.commit.slice(0, 7)} of ${cat.commit_date.slice(0, 10)})` : ""}.
-            Common homelab gear has an exact model. For others the port catalog knows the ports, not their places. Pick a model for
-            anything unmatched: the choice is saved per device.
+            Common homelab gear has an exact model. For others the port catalog knows the ports, not their places. {edits && "Pick a model for anything unmatched: the choice is saved per device."}
           </p>
           {sorted && (
             <table className="tbl">
@@ -104,7 +105,7 @@ export function ModelsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       {r.extra > 0 && <span className="bad"> +{r.extra} extra</span>}
                     </td>
                     <td>
-                      {needsModel(r) && (
+                      {edits && needsModel(r) && (
                         <a className="button" href={href({ page: "device", id: r.id })}>
                           Choose model
                         </a>

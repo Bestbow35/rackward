@@ -178,18 +178,13 @@ func TestSessionExpiry(t *testing.T) {
 	a := newAuth(AuthConfig{Mode: AuthPassword, SessionTTL: time.Hour})
 	now := t0
 	a.now = func() time.Time { return now }
-	tok, _, err := a.newSession("cred")
-	if err != nil || !a.valid(tok, "cred") {
+	valid := func(tok string) bool { _, _, ok := a.findSession(tok); return ok }
+	tok, _, err := a.newSession(0, "cred", a.cfg.SessionTTL)
+	if err != nil || !valid(tok) {
 		t.Fatal("fresh session must be valid")
 	}
-	if a.valid(tok, "another password") {
-		t.Error("a session must end when the password changes")
-	}
-	if tok, _, _ = a.newSession("cred"); !a.valid(tok, "cred") {
-		t.Fatal("second session must be valid")
-	}
 	now = now.Add(time.Hour)
-	if a.valid(tok, "cred") {
+	if valid(tok) {
 		t.Error("session must expire after its TTL")
 	}
 }

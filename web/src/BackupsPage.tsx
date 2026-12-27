@@ -9,6 +9,7 @@ import { href } from "./route";
 import { ShowSeg, type Shown } from "./ShowSeg";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { AdminLink, useCanEdit } from "./role";
 
 const statusText: Record<BackupStatus, string> = {
   ok: "Backed up",
@@ -67,6 +68,7 @@ function what(x: BackupItem): string {
 }
 
 export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const edits = useCanEdit();
   const [rep, setRep] = useState<BackupsReport | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -136,7 +138,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <p className="muted">
               Proxmox VE backups (vzdump) and TrueNAS replication and cloud sync are read with those sources; Synology Hyper Backup with
               the Synology source. Add a Proxmox Backup Server, or point Rackward at your restic or Borg script's status file, on the{" "}
-              <a href={href({ page: "sources" })}>Sources</a> page.
+              <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
             </p>
           </section>
         )}
@@ -210,7 +212,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                             )}
                           </td>
                           <td className="up-ignore" onClick={(e) => e.stopPropagation()}>
-                            {(x.ignored || x.flagged) && (
+                            {edits && (x.ignored || x.flagged) && (
                               <button
                                 type="button"
                                 className="linklike small"

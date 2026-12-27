@@ -241,6 +241,12 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `GET /api/summary` (`"v": 1`, `Summary`): devices / guests / services / alerts / updates / exposures / backups /
   certificates / power (`ups`, `on_battery`, M28) / scan counts and `missing` (what couldn't be counted); see
   `docs/integrations.md`.
+- View-only users (`viewer.go`, `users.go`, decision 0145): `auth.middleware` puts an `identity` (name, user ID, role) into the request. A viewer gets
+  403 on every route that is neither in `tokenRoutes` nor in `viewerPageReads` / `viewerWrites`. **A new route is closed to them until it is added there**;
+  `TestViewersNeverWrite`, `TestNewRoutesAreClosedToViewers` and `TestNoSecretsForViewers` walk them all. Admin only: `GET /api/users`, `POST /api/users
+  {name, password, enabled, stay, comment}` → 201, `PUT` / `DELETE /api/users/{id}` → 204; no answer holds a hash. `GET /api/session` has `role`
+  (`admin` | `viewer`). `POST /api/tokens` takes `user_id` (0 = the admin); a viewer's token can't have the `mcp` scope, and one whose user is off is a 401.
+  The stream leaves out `logs` for viewers. Behind a proxy the role comes from `proxyRole` (groups header).
 - Metrics (M28, `metrics.go`, decision 0056): `GET /metrics`, the Prometheus text format from `internal/metrics`, built per
   scrape from the same functions as the pages (nothing cached). Outside `/api`, but guarded the same way by `auth.middleware`:
   a `metrics`-scope token (`tokenRoutes`), a signed-in person, or anyone with `AuthConfig.MetricsPublic`

@@ -14,6 +14,7 @@ import { StartPageButton } from "./StartPageButton";
 import { TopBanner } from "./UpdateNotice";
 import { matches } from "./usePhone";
 import { showing } from "./showing";
+import { useCanEdit } from "./role";
 import { BackdropProvider, backdropStyle, useBackdrop } from "./backdrop";
 
 type Live = "" | "live" | "connecting" | "reconnecting";
@@ -68,7 +69,8 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
   const [slim, setSlim] = useState(() => load("rackward.nav") === "slim");
   const [open, setOpen] = useState(false); // the drawer, on narrow screens
   const [arranging, setArranging] = useState(false); // the tabs show their grips and arrows
-  const setup = useSetupState(undefined, !!session.demo);
+  const edits = useCanEdit();
+  const setup = useSetupState(undefined, !!session.demo, edits);
   const progress = setup.state && !setup.state.demo ? progressOf(setup.state) : null;
   const unfinished = !showing && progress !== null && progress.done < progress.total;
   const reloadSetup = setup.reload;
@@ -148,7 +150,7 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
                   <Icon name={slim ? "expand" : "collapse"} />
                   <span className="side-label">Collapse</span>
                 </button>
-                <button
+                {edits && <button
                   className="side-link arrange-btn"
                   aria-pressed={arranging}
                   onClick={() => setArranging(!arranging)}
@@ -156,13 +158,13 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
                 >
                   <Icon name={arranging ? "check" : "move"} />
                   <span className="side-label">{arranging ? "Done" : "Rearrange tabs"}</span>
-                </button>
+                </button>}
                 {session.mode === "password" && (
                   <a
                     className="side-link"
                     href={href({ page: "account" })}
                     aria-current={current === "account" ? "page" : undefined}
-                    title={slim ? "Account" : "Your username, password and recovery code"}
+                    title={slim ? "Account" : edits ? "Your username, password and recovery code" : "Your password"}
                   >
                     <Icon name="user" />
                     <span className="side-label">Account</span>
@@ -172,7 +174,7 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
                   className="side-link"
                   href={href({ page: "settings" })}
                   aria-current={current === "settings" ? "page" : undefined}
-                  title={slim ? "Settings and all pages" : "Every page, the sidebar, the start page, appearance and exports"}
+                  title={slim ? "Settings and all pages" : edits ? "Every page, the sidebar, the start page, appearance and exports" : "Every page, and how Rackward looks"}
                 >
                   <Icon name="settings" />
                   <span className="side-label">Settings</span>
@@ -209,7 +211,7 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
           </nav>
 
           <div className="content">
-            {!showing && <TopBanner />}
+            {!showing && <TopBanner edits={edits} />}
             {/* The page itself, not the entry it lights up: a device page isn't the map. */}
             <PageContext.Provider value={page}>{children}</PageContext.Provider>
           </div>

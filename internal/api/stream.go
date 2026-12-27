@@ -44,11 +44,11 @@ type message struct {
 // events via Last-Event-ID).
 type Broker struct {
 	mu   sync.Mutex
-	subs map[chan message]struct{}
+	subs map[chan message]bool // true: a view-only user, who gets no logs
 }
 
 // NewBroker returns an empty broker.
-func NewBroker() *Broker { return &Broker{subs: map[chan message]struct{}{}} }
+func NewBroker() *Broker { return &Broker{subs: map[chan message]bool{}} }
 
 // CycleInfo is the payload of a "cycle" message.
 type CycleInfo struct {
@@ -154,7 +154,10 @@ func (b *Broker) PublishAlerts() {
 func (b *Broker) send(m message) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for ch := range b.subs {
+	for ch, viewer := range b.subs {
+		if viewer && m.kind == msgLogs { // whole log entries (decision 0145)
+			continue
+		}
 		select {
 		case ch <- m:
 		default: // too slow: drop it; the client reconnects and replays
@@ -164,14 +167,14 @@ func (b *Broker) send(m message) {
 	}
 }
 
-func (b *Broker) subscribe() (chan message, bool) {
+func (b *Broker) subscribe(viewer bool) (chan message, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if len(b.subs) >= maxSubscribers {
 		return nil, false
 	}
 	ch := make(chan message, subscriberBuf)
-	b.subs[ch] = struct{}{}
+	b.subs[ch] = viewer
 	return ch, true
 }
 
@@ -201,7 +204,7 @@ func writeSSE(w http.ResponseWriter, m message) error {
 // stream serves /api/stream (Server-Sent Events).
 func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
-	ch, ok := s.broker.subscribe()
+	ch, ok := s.broker.subscribe(identityOf(r).viewer())
 	if !ok {
 		writeError(w, http.StatusServiceUnavailable, "too many live connections")
 		return

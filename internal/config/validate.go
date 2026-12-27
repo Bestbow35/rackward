@@ -609,6 +609,21 @@ func (c *Config) validateAuth(v *validator) {
 			v.bad(fmt.Sprintf("server.allowed_hosts[%d]", i), "must be a host name alone, like rackward.example.com, got %q", h)
 		}
 	}
+	// One without the other would make everyone view-only, or everyone an admin.
+	if s.ProxyGroupsHeader == "" && len(s.ProxyAdminGroups) > 0 {
+		v.bad("server.proxy_groups_header", "is needed with proxy_admin_groups: the header your proxy sends groups in, like Remote-Groups")
+	}
+	if s.ProxyGroupsHeader != "" && len(s.ProxyAdminGroups) == 0 {
+		v.bad("server.proxy_admin_groups", "is needed with proxy_groups_header: the groups whose members may change things")
+	}
+	for i, g := range s.ProxyAdminGroups {
+		if g == "" || g != strings.TrimSpace(g) || strings.ContainsAny(g, ",|") {
+			v.bad(fmt.Sprintf("server.proxy_admin_groups[%d]", i), "must be one group's name, without commas or |, got %q", g)
+		}
+	}
+	if s.ProxyGroupsHeader != "" && s.Auth != AuthProxy {
+		v.warn("server.proxy_groups_header", "is only used with server.auth: proxy")
+	}
 	switch s.Auth {
 	case AuthPassword:
 		// An empty hash is fine: the first visit to the UI creates the

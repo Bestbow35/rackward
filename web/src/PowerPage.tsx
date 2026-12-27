@@ -10,6 +10,7 @@ import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { SaveStatus, useSavedValue } from "./autosave";
+import { AdminLink, forAdmins, useCanEdit } from "./role";
 
 export function duration(s?: number): string {
   if (s === undefined || s === null) return "";
@@ -173,7 +174,8 @@ function FeedEditor({
   );
 }
 
-function RatedInput({ meter, onSaved }: { meter: PowerMeter; onSaved: () => void }) {
+const RatedInput = forAdmins(Rated);
+function Rated({ meter, onSaved }: { meter: PowerMeter; onSaved: () => void }) {
   const key = `${meter.kind}:${meter.device_id}/${meter.name}`;
   const [v, setV] = useState(meter.rated_set ? String(meter.rated_set) : "");
   const n = Number(v);
@@ -193,6 +195,7 @@ function RatedInput({ meter, onSaved }: { meter: PowerMeter; onSaved: () => void
 
 function UPSCard({ m, onEdit, onSaved }: { m: PowerMeter; onEdit: () => void; onSaved: () => void }) {
   const level = upsLevel(m);
+  const edits = useCanEdit();
   return (
     <section className={`card pw-ups pw-${level}`}>
       <header className="pw-ups-head">
@@ -256,14 +259,16 @@ function UPSCard({ m, onEdit, onSaved }: { m: PowerMeter; onEdit: () => void; on
         <div>
           <h4>
             What's on it{" "}
-            <button className="linklike small" onClick={onEdit}>
-              {m.powers && m.powers.length > 0 ? "Edit" : "Say what's plugged in"}
-            </button>
+            {edits && (
+              <button className="linklike small" onClick={onEdit}>
+                {m.powers && m.powers.length > 0 ? "Edit" : "Say what's plugged in"}
+              </button>
+            )}
           </h4>
           {m.powers && m.powers.length > 0 ? (
             <TargetList ts={m.powers} />
           ) : (
-            <p className="muted small">Nobody has said yet. Nothing can discover a power cable: tick what's plugged into it.</p>
+            <p className="muted small">Nobody has said yet.{edits && " Nothing can discover a power cable: tick what's plugged into it."}</p>
           )}
           {m.clients && m.clients.length > 0 && (
             <p className="small muted">Watching it to shut down on low battery: {m.clients.join(", ")}.</p>
@@ -282,7 +287,7 @@ function UPSCard({ m, onEdit, onSaved }: { m: PowerMeter; onEdit: () => void; on
               ))}
             </ol>
           ) : (
-            <p className="muted small">Say what's plugged into it to see the order things go down.</p>
+            <p className="muted small">{edits ? "Say what's plugged into it to see the order things go down." : "Not known: nobody has said what's plugged into it."}</p>
           )}
           {(!m.clients || m.clients.length === 0) && m.powers && m.powers.length > 0 && (
             <p className="small muted">
@@ -331,7 +336,8 @@ function History({ rep }: { rep: PowerReport }) {
   );
 }
 
-function PriceForm({ rep, onSaved }: { rep: PowerReport; onSaved: () => void }) {
+const PriceForm = forAdmins(Price);
+function Price({ rep, onSaved }: { rep: PowerReport; onSaved: () => void }) {
   const [price, setPrice] = useState(rep.price_per_kwh ? String(rep.price_per_kwh) : "");
   const [cur, setCur] = useState(rep.currency);
   // Saves by itself (decision 0075).
@@ -365,6 +371,7 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [rep, setRep] = useState<PowerReport | null>(null);
   const [err, setErr] = useState("");
   const [edit, setEdit] = useState<PowerMeter | null>(null);
+  const edits = useCanEdit();
   const load = useCallback(() => {
     api
       .power()
@@ -415,7 +422,7 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <p className="muted">
               This page needs a power source: a UPS or PDU with a network card (as an SNMP device), a UPS on a NUT server (TrueNAS, Synology,
               Unraid and OPNsense have one built in), a Shelly or Tasmota smart plug, or a server's management controller (iDRAC, iLO) over
-              Redfish. Add one on the <a href={href({ page: "sources", add: "power" })}>Sources</a> page.
+              Redfish. Add one on the <AdminLink to={{ page: "sources", add: "power" }}>Sources</AdminLink> page.
             </p>
             {rep && rep.sources > 0 && (
               <p className="muted small">
@@ -478,9 +485,11 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       ) : (
                         <>
                           {m.powers && m.powers.length > 0 ? m.powers.map((t) => t.name).join(", ") : <span className="muted">not said</span>}{" "}
-                          <button className="linklike small" onClick={() => setEdit(m)}>
-                            Edit
-                          </button>
+                          {edits && (
+                            <button className="linklike small" onClick={() => setEdit(m)}>
+                              Edit
+                            </button>
+                          )}
                           {m.outlets && m.outlets.length > 0 && (
                             <div className="muted">
                               {m.outlets

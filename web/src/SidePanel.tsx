@@ -19,6 +19,7 @@ import { sourceHelp, sourceName } from "./linkText";
 import { statusOf, statusText } from "./status";
 import { ImpactSection } from "./ImpactCard";
 import { controllerKind, hostName } from "./bmc";
+import { useCanEdit } from "./role";
 
 function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged: () => void }) {
   const down = l.status === "down";
@@ -128,6 +129,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const [behind, setBehind] = useState<Map<string, SuggestionDTO>>();
   const [err, setErr] = useState("");
   const [mine, setMine] = useState(0);
+  const edits = useCanEdit();
   const changed = () => {
     setMine((x) => x + 1);
     onChanged();
@@ -156,14 +158,14 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       .then((p) => live && (setPorts(p), setPortsErr("")))
       .catch((e: Error) => live && (setPorts(null), setPortsErr(e.message)));
     // Ports that look like they lead to an unmanaged switch say what is behind them. Without it they say less.
-    api
+    if (edits) api
       .suggestions()
       .then((r) => live && setBehind(new Map(r.suggestions.filter((s) => s.state === "open" && s.switch.device_id === id).map((s) => [s.switch.interface, s]))))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [id, version, hasPorts]);
+  }, [id, version, hasPorts, edits]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, select, textarea, .modal") && onClose();
     window.addEventListener("keydown", k);
@@ -272,7 +274,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
         {down > 0 && <span className="count bad">{down} down</span>}
       </h3>
       {links.length === 0 && !wifi ? (
-        <p className="muted">No connection known. Add a cable or Wi-Fi here if discovery can't see it.</p>
+        <p className="muted">No connection known.{edits && " Add a cable or Wi-Fi here if discovery can't see it."}</p>
       ) : (
         <ul className="sp-links">
           {wifi && (
@@ -355,7 +357,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       </div>
       {st === "nodata" && (
         <p className="small sp-nodata">
-          {d.no_data!.source} doesn't answer: this is what it said last. <a href={href({ page: "sources" })}>Open Sources</a>
+          {d.no_data!.source} doesn't answer: this is what it said last. {edits && <a href={href({ page: "sources" })}>Open Sources</a>}
         </p>
       )}
       <div className="sp-actions">
@@ -364,22 +366,22 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
         </a>
         {d.source !== "manual" && <RenameButton d={d} onDone={changed} />}
         {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
-        {arrange && (
+        {edits && arrange && (
           <button onClick={arrange} title={arranged ? "Change how its Wi-Fi group is set out" : "Set out its Wi-Fi devices in a grid by name, kept as its Wi-Fi group"}>
             {arranged ? "Edit Wi-Fi group" : "Arrange Wi-Fi devices"}
           </button>
         )}
-        {wifiPlace?.onBack && wifiPlace.place === "out" && (
+        {edits && wifiPlace?.onBack && wifiPlace.place === "out" && (
           <button onClick={wifiPlace.onBack} title={`Set it out in ${wifiPlace.apName}'s Wi-Fi group again`}>
             Add back to {wifiPlace.apName}'s Wi-Fi group
           </button>
         )}
-        {wifiPlace?.onTakeOut && (
+        {edits && wifiPlace?.onTakeOut && (
           <button onClick={wifiPlace.onTakeOut} title={`It is placed apart from the group and can then be moved on its own; Add back puts it in again`}>
             Take out of {wifiPlace.apName}'s Wi-Fi group
           </button>
         )}
-        {wifiPlace?.onBack && wifiPlace.place === "hand" && (
+        {edits && wifiPlace?.onBack && wifiPlace.place === "hand" && (
           <button onClick={wifiPlace.onBack} title={`Forget where it was put: it is placed under ${wifiPlace.apName} again and follows it`}>
             Put back under {wifiPlace.apName}
           </button>

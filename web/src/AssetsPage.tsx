@@ -8,6 +8,7 @@ import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
+import { forAdmins, useCanEdit } from "./role";
 
 export const statusText: Record<AssetStatus, string> = { in_use: "In use", spare: "Spare", retired: "Retired" };
 
@@ -401,6 +402,7 @@ function AssetForm({
 type Filter = "owned" | AssetStatus | "all";
 
 export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: string; onLoggedOut: () => void }) {
+  const edits = useCanEdit();
   const [rep, setRep] = useState<AssetsReport | null>(null);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Filter>("owned");
@@ -453,12 +455,16 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
               : "Purchases, warranties, end of life, where things are and what's in the spare-parts bins."
           }
         >
-          <a className="button" href={href({ page: "labels" })}>
-            <Icon name="tag" size={16} /> Labels
-          </a>
-          <button className="primary" onClick={() => navigate({ page: "assets", device: "" })}>
-            <Icon name="plus" size={16} /> Add asset
-          </button>
+          {edits && (
+            <>
+              <a className="button" href={href({ page: "labels" })}>
+                <Icon name="tag" size={16} /> Labels
+              </a>
+              <button className="primary" onClick={() => navigate({ page: "assets", device: "" })}>
+                <Icon name="plus" size={16} /> Add asset
+              </button>
+            </>
+          )}
         </PageHeader>
         {err && <p className="error">{err}</p>}
         {!rep && !err && <p className="muted">Loading…</p>}
@@ -502,10 +508,10 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                 <Icon name="box" />
                 <div>
                   <p>
-                    <strong>Nothing recorded yet.</strong> Add what you paid, when, and until when it's under warranty: Rackward adds up the lab's
-                    cost and tells you (<code>warranty_ending</code>) {rep.warranty_window_days} days before a warranty ends.
+                    <strong>Nothing recorded yet.</strong>{edits && <> Add what you paid, when, and until when it's under warranty: Rackward adds up the lab's
+                    cost and tells you (<code>warranty_ending</code>) {rep.warranty_window_days} days before a warranty ends.</>}
                   </p>
-                  <p className="small muted">Devices found by discovery are listed below, ready to fill in.</p>
+                  {edits && <p className="small muted">Devices found by discovery are listed below, ready to fill in.</p>}
                 </div>
               </div>
             )}
@@ -584,7 +590,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                     </thead>
                     <tbody>
                       {shown.map((a) => (
-                        <tr key={a.id} className="clickable" onClick={() => navigate({ page: "assets", id: a.id })}>
+                        <tr key={a.id} className={edits ? "clickable" : ""} onClick={edits ? () => navigate({ page: "assets", id: a.id }) : undefined}>
                           <td>
                             <AssetName a={a} />
                             {(a.model || a.discovered?.model) && <div className="small muted">{[a.vendor || a.discovered?.vendor, a.model || a.discovered?.model].filter(Boolean).join(" ")}</div>}
@@ -631,7 +637,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                             return (
                               <li key={i}>
                                 {a.quantity > 1 && <span className="mono">{a.quantity} × </span>}
-                                <a href={href({ page: "assets", id: i })}>{a.name}</a>
+                                {edits ? <a href={href({ page: "assets", id: i })}>{a.name}</a> : a.name}
                               </li>
                             );
                           })}
@@ -668,9 +674,11 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                     <li key={d.id}>
                       <a href={href({ page: "device", id: d.id })}>{d.name}</a>
                       <span className="small muted">{[d.kind, d.model].filter(Boolean).join(" · ")}</span>
-                      <button className="linklike small" onClick={() => navigate({ page: "assets", device: d.id })}>
-                        Add
-                      </button>
+                      {edits && (
+                        <button className="linklike small" onClick={() => navigate({ page: "assets", device: d.id })}>
+                          Add
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -680,7 +688,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
             <Settings rep={rep} onSaved={load} />
           </>
         )}
-        {rep && (editing || newFor !== undefined) && (
+        {rep && edits && (editing || newFor !== undefined) && (
           <AssetForm
             key={editing ? `e${editing.id}` : `n${newFor}`}
             asset={editing ?? null}
@@ -706,7 +714,8 @@ function AssetName({ a }: { a: Asset }) {
   );
 }
 
-function Settings({ rep, onSaved }: { rep: AssetsReport; onSaved: () => void }) {
+const Settings = forAdmins(MoneyAndReminders);
+function MoneyAndReminders({ rep, onSaved }: { rep: AssetsReport; onSaved: () => void }) {
   const [cur, setCur] = useState(rep.currency);
   const [days, setDays] = useState(String(rep.warranty_window_days));
   // Saves by itself (decision 0075).

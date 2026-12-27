@@ -271,6 +271,23 @@ func TestAuthProxyDefaultsAndEnv(t *testing.T) {
 	}
 }
 
+// Groups for auth: proxy (decision 0145): both settings or neither.
+func TestProxyGroupSettings(t *testing.T) {
+	c := mustParse(t, "server: { auth: proxy, proxy_groups_header: Remote-Groups, proxy_admin_groups: [admins, home lab] }\n", nil).Config
+	if c.Server.ProxyGroupsHeader != "Remote-Groups" || len(c.Server.ProxyAdminGroups) != 2 {
+		t.Errorf("groups: %+v", c.Server)
+	}
+	for in, want := range map[string]string{
+		"proxy_groups_header: Remote-Groups":                                "server.proxy_admin_groups",
+		"proxy_admin_groups: [admins]":                                      "server.proxy_groups_header",
+		"proxy_groups_header: Remote-Groups, proxy_admin_groups: [\"a,b\"]": "server.proxy_admin_groups[0]",
+	} {
+		if _, err := Parse([]byte("server: { auth: proxy, "+in+" }\n"), env(nil)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %s", in, err, want)
+		}
+	}
+}
+
 func TestAuthNoneWarns(t *testing.T) {
 	w := strings.Join(mustParse(t, "server: { auth: none }\n", nil).Warnings, "\n")
 	if !strings.Contains(w, "server.auth: none") {

@@ -11,6 +11,7 @@ import { Icon } from "./Icons";
 import { duration, watts } from "./PowerPage";
 import type { Wire, WireEnd } from "./RackCables";
 import { href } from "./route";
+import { useCanEdit } from "./role";
 
 const statusText = { up: "Up", down: "Down", unknown: "Status unknown", nodata: "No data", gone: "Not seen any more" };
 const upsText: Record<string, string> = { online: "On mains", on_battery: "On battery", bypass: "Bypass", off: "Output off" };
@@ -35,6 +36,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
   onDuplicate: () => void;
 }) {
   const [all, setAll] = useState(false);
+  const edits = useCanEdit();
   const name = item.label || node?.name || item.model || preset.name;
   const st = node ? statusOf(node) : undefined;
   const trouble = node ? troubleOf(node, ups) : "";
@@ -75,7 +77,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
           {trouble && st === "up" && <span className="badge badge-warn">{trouble}</span>}
         </p>
       ) : (
-        <p className="muted small">Not linked to a device, so there is no live status. Edit it to link one.</p>
+        <p className="muted small">Not linked to a device, so there is no live status.{edits && " Edit it to link one."}</p>
       )}
       <dl className="rk-insp-tiles">
         <div>
@@ -191,13 +193,17 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
             Open device
           </a>
         )}
-        <button onClick={onEdit}>Edit</button>
-        <button onClick={onMove} title="Switch to Arrange, where hardware can be dragged">
-          Move
-        </button>
-        <button onClick={onDuplicate} title="Another one like it, not linked to a device">
-          Duplicate
-        </button>
+        {edits && (
+          <>
+            <button onClick={onEdit}>Edit</button>
+            <button onClick={onMove} title="Switch to Arrange, where hardware can be dragged">
+              Move
+            </button>
+            <button onClick={onDuplicate} title="Another one like it, not linked to a device">
+              Duplicate
+            </button>
+          </>
+        )}
       </div>
     </aside>
   );

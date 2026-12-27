@@ -14,6 +14,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { useCanEdit } from "./role";
 
 function fmtDur(s: number): string {
   if (s < 60) return `${Math.round(s)} s`;
@@ -67,6 +68,7 @@ function sentText(in_: IncidentDTO): string {
 export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; tab?: "choose"; topic?: string; onLoggedOut: () => void }) {
   const [list, setList] = useState<AlertList | null>(null);
   const [err, setErr] = useState("");
+  const edits = useCanEdit();
   const fail = useCallback(
     (e: unknown) => {
       if (e instanceof HttpError && e.status === 401) onLoggedOut();
@@ -90,7 +92,7 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
 
   const incidents = list?.incidents ?? [];
   const known = useKnown(incidents, open);
-  const choose = tab === "choose";
+  const choose = edits && tab === "choose";
   const live = incidents.filter((i) => i.state !== "resolved");
   const toggle = (id: number) => (open === id ? closeTo({ page: "alerts" }) : navigate({ page: "alerts", id }));
 
@@ -104,26 +106,25 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
             list && (
               <>
                 {list.open > 0 ? <span className="bad">{list.open} open</span> : "nothing open"}
-                {" · "}
-                {sending(list)}
+                {edits && <> · {sending(list)}</>}
               </>
             )
           }
         >
-          <span className="seg" role="group" aria-label="Show">
+          {edits && <span className="seg" role="group" aria-label="Show">
             <button aria-pressed={!choose} onClick={() => navigate({ page: "alerts" })}>
               What happened
             </button>
             <button aria-pressed={choose} onClick={() => navigate({ page: "alerts", tab: "choose" })}>
               Choose notifications
             </button>
-          </span>
+          </span>}
         </PageHeader>
         {err && <p className="error">{err}</p>}
 
         {choose && list && <Choose list={list} topic={topic} onChanged={load} onError={fail} />}
-        {!choose && list && !configured(list) && <HowItWorks list={list} open />}
-        {!choose && list && !configured(list) && <SetupCard list={list} onChanged={load} />}
+        {edits && !choose && list && !configured(list) && <HowItWorks list={list} open />}
+        {edits && !choose && list && !configured(list) && <SetupCard list={list} onChanged={load} />}
         {!choose && happened()}
       </main>
     </div>
@@ -616,6 +617,7 @@ function subjectLink(a: AlertDTO): string | undefined {
 const SHOWN = 10;
 
 function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
+  const edits = useCanEdit();
   const [all, setAll] = useState(false);
   const alerts = all ? i.alerts : i.alerts.slice(0, SHOWN);
   // Why it was sent is said once per kind of news.
@@ -678,10 +680,15 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
                   {a.topic && !toldFor.has(a.id) && (
                     <span className="muted">
                       {" "}
-                      · sent because “{a.topic_label}” is on ·{" "}
-                      <a className="linklike" href={href({ page: "alerts", tab: "choose", topic: a.topic })}>
-                        change
-                      </a>
+                      · sent because “{a.topic_label}” is on
+                      {edits && (
+                        <>
+                          {" · "}
+                          <a className="linklike" href={href({ page: "alerts", tab: "choose", topic: a.topic })}>
+                            change
+                          </a>
+                        </>
+                      )}
                     </span>
                   )}
                 </li>

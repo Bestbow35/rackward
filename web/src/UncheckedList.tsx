@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, type AddedPortDTO, type RemovedService, type UncheckedDTO } from "./api";
 import { href } from "./route";
 import { addedText, canCheckPort, uncheckedDetail, uncheckedGroups } from "./unchecked";
+import { forAdmins, useCanEdit } from "./role";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -17,7 +18,8 @@ export function useLooking(looking: boolean, reload: () => void) {
 }
 
 /** A button that asks for a port; Rackward looks there within half a minute. */
-export function CheckPort({ deviceId, name, label, onChanged }: { deviceId: string; name: string; label: string; onChanged: () => void }) {
+export const CheckPort = forAdmins(AskPort);
+function AskPort({ deviceId, name, label, onChanged }: { deviceId: string; name: string; label: string; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [port, setPort] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,6 +72,7 @@ export function CheckPort({ deviceId, name, label, onChanged }: { deviceId: stri
 
 /** Ports added by hand where no service was found (yet), each with a way out. */
 export function AddedPorts({ deviceId, ports, onChanged }: { deviceId: string; ports: AddedPortDTO[]; onChanged: () => void }) {
+  const edits = useCanEdit();
   const [err, setErr] = useState("");
   const remove = async (port: number) => {
     try {
@@ -85,9 +88,11 @@ export function AddedPorts({ deviceId, ports, onChanged }: { deviceId: string; p
       {ports.map((p) => (
         <span key={p.port} className="svc-added small">
           <span className="muted">{addedText(p)}</span>
-          <button type="button" className="linklike small" aria-label={`Remove port ${p.port}`} onClick={() => void remove(p.port)}>
-            Remove
-          </button>
+          {edits && (
+            <button type="button" className="linklike small" aria-label={`Remove port ${p.port}`} onClick={() => void remove(p.port)}>
+              Remove
+            </button>
+          )}
         </span>
       ))}
       {err && <span className="error small">{err}</span>}
@@ -125,7 +130,8 @@ export function Unchecked({ list, filter, canAdd, onChanged }: { list: Unchecked
 }
 
 /** Services removed by hand (decision 0135): discovery leaves them alone until they're brought back. */
-export function RemovedServices({ list, filter, onChanged }: { list: RemovedService[]; filter: string; onChanged: () => void }) {
+export const RemovedServices = forAdmins(Removed);
+function Removed({ list, filter, onChanged }: { list: RemovedService[]; filter: string; onChanged: () => void }) {
   const [err, setErr] = useState("");
   const [back, setBack] = useState("");
   const q = filter.trim().toLowerCase();

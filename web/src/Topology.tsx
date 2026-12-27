@@ -76,6 +76,7 @@ import { StartPageButton } from "./StartPageButton";
 import { href, navigate, useViewState } from "./route";
 import { HANDHELD, PHONE, STACKED, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
+import { useCanEdit } from "./role";
 
 const nodeTypes: NodeTypes = { device: DeviceNodeView };
 const edgeTypes: EdgeTypes = { link: LinkEdgeView, mgmt: MgmtEdgeView, wifi: WifiEdgeView, bundle: BundleEdgeView };
@@ -350,6 +351,9 @@ function round(p: Point): Point {
 
 export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut: () => void }) {
   const [topo, setTopo] = useState<Topo | null>(null);
+  // A view-only user (decision 0145) looks around and folds cards; nothing is moved, and what the map saves by itself isn't.
+  const edits = useCanEdit();
+  const ownCards = useRef(new Map<string, TopoNode["card"]>()); // the cards they folded or listed in full, until the page is left
   const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNode>([]);
   const [selected, openDevice, closeDevice] = useViewState<string | null>("device", null);
   const setSelected = useCallback((id: string | null) => (id === null ? closeDevice() : openDevice(id)), [openDevice, closeDevice]);
@@ -560,12 +564,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       const wifi = new Set(t?.nodes.filter((n) => n.wifi_only).map((n) => n.id));
       // The map's own copy knows them too, before the next refresh does (undo reads it).
       if (t) topoRef.current = { ...t, nodes: t.nodes.map((n) => (ps.has(n.id) ? { ...n, position: round(ps.get(n.id)!), anchor: wifi.has(n.id) ? ap.get(n.id) : n.anchor } : n)) };
+      if (!edits) return Promise.resolve();
       return api
         .saveLayout([...ps].map(([device_id, p]) => ({ device_id, ...round(p), ...(wifi.has(device_id) && ap.has(device_id) ? { anchor: ap.get(device_id) } : {}) })))
         .then(() => undefined)
         .catch(handleAuthError);
     },
-    [handleAuthError],
+    [handleAuthError, edits],
   );
 
   const takeInventory = useCallback((t: Topo, read: Inventory) => {
@@ -593,6 +598,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       handleAuthError(e);
       return;
     }
+    if (ownCards.current.size > 0) t = { ...t, nodes: t.nodes.map((n) => (ownCards.current.has(n.id) ? { ...n, card: ownCards.current.get(n.id) } : n)) };
     setError("");
     // A Wi-Fi device with a place of its own is out of its access point's Wi-Fi group (decision 0062): one
     // not listed as taken out (a Line up before 0062) is recorded so, for its panel to say so and offer Add back.
@@ -602,7 +608,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       const strays = strayMembers(pinned.map((n) => ({ id: n.id, ap: apOf.get(n.id)! })), t.wifi_groups ?? []);
       if (strays.length > 0) {
         t = { ...t, wifi_groups: (t.wifi_groups ?? []).map((c) => ({ ...c, out: [...c.out, ...(strays.find((s) => s.ap === c.ap_id)?.ids ?? [])] })) };
-        for (const s of strays) for (const id of s.ids) void api.setWiFiGroupOut(s.ap, id, true).catch(handleAuthError);
+        if (edits) for (const s of strays) for (const id of s.ids) void api.setWiFiGroupOut(s.ap, id, true).catch(handleAuthError);
       }
     }
     const reading = showFrontsRef.current ? readFaces(t, facesRef.current).then((f) => ((facesRef.current = f), setFaces(f))) : undefined;
@@ -647,7 +653,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const apOf = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
     const pinned = t.nodes.filter((n) => n.wifi_only && n.position && apOf.has(n.id));
     const let_go = new Set(pinned.filter((n) => n.anchor && n.anchor !== apOf.get(n.id)).map((n) => n.id));
-    if (let_go.size > 0) void api.saveLayout([], [...let_go]).catch(handleAuthError);
+    if (edits && let_go.size > 0) void api.saveLayout([], [...let_go]).catch(handleAuthError);
     savePositions(new Map(pinned.filter((n) => !n.anchor).map((n) => [n.id, n.position!])));
     const dragged = new Map(t.nodes.filter((n) => n.wifi_only && n.position && !let_go.has(n.id)).map((n) => [n.id, n.position!]));
     const { pos: air, members: inside } = onAirPositions({ ...t, nodes: drawn.nodes }, (id) => placed.get(id) ?? fresh.get(id), sizeOf, dragged);
@@ -677,7 +683,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       };
       setTimeout(() => open(0), 60);
     }
-  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf]);
+  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf, edits]);
 
   loadRef.current = load;
 
@@ -1172,9 +1178,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     return { at: new Map(t?.nodes.map((n) => [n.id, n.wifi_only ? n.position : (at.get(n.id) ?? n.position)])), groups: t?.wifi_groups ?? [], cards: new Map(t?.nodes.flatMap((n) => (n.card ? [[n.id, n.card] as const] : []))) };
   }, []);
   const keep = useCallback((label: string, before: Snapshot, key?: string) => {
+    if (!edits) return; // nothing is saved, so there is nothing to undo
     remember(history, { label, before, key });
     setSteps(history.length);
-  }, []);
+  }, [edits]);
   const say = (text: string, undo: boolean) => {
     window.clearTimeout(noticeTimer.current);
     setNotice({ text, undo });
@@ -1211,6 +1218,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const undoRef = useRef(undo);
   undoRef.current = undo;
   useEffect(() => {
+    if (!edits) return;
     const k = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable], .modal")) return;
@@ -1219,7 +1227,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [edits]);
   // How a card looks: its size, what it lists (CardLists.tsx, decision 0123). Saved for every browser, like its place.
   const heldBox = useRef<Space | undefined>(undefined); // the card being resized, as it was
   // Every card as it is drawn now, but the Wi-Fi devices': those go with their access point.
@@ -1250,9 +1258,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const next = { ...t, nodes: t.nodes.map((x) => (x.id === id ? { ...x, card: usual ? undefined : card } : x)) };
         topoRef.current = next;
         setTopo(next);
+        if (!edits) ownCards.current.set(id, usual ? undefined : card);
         writes.current++;
-        void api
-          .saveLayout([], [], [{ device_id: id, ...card }])
+        void (edits ? api.saveLayout([], [], [{ device_id: id, ...card }]) : Promise.resolve())
           .catch(handleAuthError)
           .finally(() => void writes.current--);
         // Once it is drawn in its new size: what it now covers moves aside. The same step undoes that.
@@ -1269,7 +1277,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         }, 80);
       },
     }),
-    [keep, snapshot, handleAuthError, boxesNow, savePositions, setNodes],
+    [keep, snapshot, handleAuthError, boxesNow, savePositions, setNodes, edits],
   );
   // Devices moved with the arrow keys: saved once the keys rest.
   const keyMove = useRef<{ timer: number; before: Snapshot; ids: Set<string> } | null>(null);
@@ -2017,7 +2025,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         <div
           ref={mapBox}
           className={["map", picking && !touch ? "selecting" : "", far ? "far" : "", tiny ? "tiny" : "", peek ? "peek" : ""].filter(Boolean).join(" ")}
-          onClickCapture={clickAdds}
+          onClickCapture={edits ? clickAdds : undefined}
           onKeyDown={(e) => {
             // Enter on a focused device or cable opens it, as a click does.
             if (e.key !== "Enter" || !(e.target instanceof Element)) return;
@@ -2133,10 +2141,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   ...(handheld ? [] : [{ label: "Overview", about: "The whole map, small, in the corner", on: overview, toggle: () => (setOverview(!overview), setPref("rackward.overview", overview ? "off" : "on")) }]),
                 ]}
               >
-                <div className="mv-start">
-                  <StartPageButton page="map" />
-                </div>
+                {edits && (
+                  <div className="mv-start">
+                    <StartPageButton page="map" />
+                  </div>
+                )}
               </ViewMenu>
+              {edits && <>
               {touch && (
                 <button className="icon-btn ghost" onClick={() => setMoving(!moving)} aria-pressed={moving} aria-label="Move devices" title="Move devices (off: a swipe only pans)">
                   <Icon name="move" />
@@ -2169,7 +2180,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               <a className="icon-btn ghost map-share" href={href({ page: "showcase", what: "map" })} title="A picture of the map to share (Showcase)" aria-label="Picture of the map">
                 <Icon name="share" />
               </a>
+              </>}
               <PortMapMenu iconOnly inventory />
+              {edits && <>
               <span className="tb-sep" />
               <div className="menu-wrap">
                 <button
@@ -2213,6 +2226,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 <Icon name="scan" size={16} className={scan === "queued" ? "spin" : ""} />{" "}
                 <span className="scan-label">{scan === "queued" ? "Scanning…" : phone ? "Scan" : "Scan now"}</span>
               </button>
+              </>}
             </div>
           </div>
             {lens?.kind === "problems" && (
@@ -2246,14 +2260,14 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 Rackward hasn't read anything from your network yet. Connect your router, switches or Wi-Fi controller and
                 it draws the map on the next scan, cables and all.
               </p>
-              <div className="svc-actions">
+              {edits && <div className="svc-actions">
                 <a className="button primary" href={href({ page: "start" })}>
                   Get started
                 </a>
                 <a className="button" href={href({ page: "sources" })}>
                   Add a source
                 </a>
-              </div>
+              </div>}
             </div>
           )}
           <FrontDefs />
@@ -2276,7 +2290,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               if (editing) return (finishArrange(), setSelected(n.id));
               if (lens?.kind === "impact" && !picking) setLens({ kind: "impact", id: n.id });
               // In Select mode, or with Ctrl/Cmd/Shift, a click picks or drops a device and the panel closes.
-              setSelected(picking || e.ctrlKey || e.metaKey || e.shiftKey ? null : n.id);
+              setSelected(edits && (picking || e.ctrlKey || e.metaKey || e.shiftKey) ? null : n.id);
             }}
             onPaneClick={() => (setSelected(null), setPicked(null), setOpenFold(null), editing && finishArrange())}
             onSelectionStart={() => (setSelected(null), (boxing.current = true))}
@@ -2292,7 +2306,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               rf.current = inst;
             }}
             nodesConnectable={false}
-            nodesDraggable={!touch || moving || picking}
+            nodesDraggable={edits && (!touch || moving || picking)}
+            {...(edits ? {} : { selectionKeyCode: null, multiSelectionKeyCode: null })}
             selectionOnDrag={picking && !touch}
             panOnDrag={picking && !touch ? [1, 2] : true}
             selectionMode={SelectionMode.Partial}
@@ -2302,7 +2317,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             proOptions={{ hideAttribution: true }}
           >
             <Background gap={2 * GRID} size={1.4} />
-            {(picking || chosen.length > 1) && (
+            {edits && (picking || chosen.length > 1) && (
               <Panel position="bottom-center" className="map-group floating">
                 <div className="map-group-head">
                   <strong>

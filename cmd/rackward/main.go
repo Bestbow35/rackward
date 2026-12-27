@@ -48,7 +48,8 @@ var (
 const usage = `Usage: rackward <command> [flags]
 
 Commands:
-  serve     Run the server (web UI + API); 'serve --demo' runs a built-in fake lab
+  serve     Run the server (web UI + API); 'serve --demo' runs a built-in fake lab,
+            'serve --demo --login' the same with a login and a view-only user
   probe     Run one collector and print its normalized snapshot as JSON
   links     Run every collector, correlate, and print the port-to-device table
   cycle     Run one collection cycle into the database and print its events
@@ -139,11 +140,16 @@ func serve(ctx context.Context, args []string, stderr io.Writer) int {
 	demoMode := fs.Bool("demo", false, "run a built-in fake lab: no config, no login, nothing on your network is contacted")
 	listen := fs.String("listen", "", "listen address (overrides server.listen; demo default 127.0.0.1:8080)")
 	dataDir := fs.String("data", "", "demo only: keep the demo database in this directory (default: a temporary one, removed on exit)")
+	login := fs.Bool("login", false, "demo only: start with a login and a view-only user; both passwords are in the log")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if *demoMode {
-		return serveDemo(ctx, *listen, *dataDir, stderr)
+		return serveDemo(ctx, *listen, *dataDir, *login, stderr)
+	}
+	if *login {
+		fmt.Fprintln(stderr, "rackward serve: -login is for -demo; set server.auth in the config")
+		return 2
 	}
 	if *dataDir != "" {
 		fmt.Fprintln(stderr, "rackward serve: -data is for -demo; set storage.path in the config")
@@ -172,8 +178,9 @@ func serve(ctx context.Context, args []string, stderr io.Writer) int {
 }
 
 // serveDemo runs the server on the built-in fake lab (M9): its own config and
-// a throwaway database, no login, and no network access beyond the listener.
-func serveDemo(ctx context.Context, listen, dataDir string, stderr io.Writer) int {
+// a throwaway database, no login (unless asked for), and no network access
+// beyond the listener.
+func serveDemo(ctx context.Context, listen, dataDir string, login bool, stderr io.Writer) int {
 	dir := dataDir
 	if dir == "" {
 		tmp, err := os.MkdirTemp("", "rackward-demo-")
@@ -198,6 +205,15 @@ func serveDemo(ctx context.Context, listen, dataDir string, stderr io.Writer) in
 	log := newLogger(cfg.Log, stderr)
 	log.Info("demo mode: a built-in fake lab; nothing on your network is contacted",
 		"data", dir, "script", demo.Period.String()+" loop")
+	if login {
+		password, hash, err := demo.NewPassword()
+		if err != nil {
+			fmt.Fprintf(stderr, "rackward demo: %v\n", err)
+			return 1
+		}
+		cfg.Server.Auth, cfg.Server.AdminPasswordHash = config.AuthPassword, hash
+		log.Info("demo login: the admin", "username", "admin", "password", password)
+	}
 	if err := runServer(ctx, cfg, demo.New(nil), log); err != nil {
 		log.Error("server stopped", "err", err)
 		return 1
@@ -409,6 +425,16 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	widgetSet := newWidgets(st, alerts.Box, srcs, catalog, lab, broker.PublishWidgets, log)
 	bg.run("widgets", widgetSet.Loop.Run)
 	if lab != nil {
+		if cfg.Server.Auth == config.AuthPassword { // -login (decision 0145)
+			password, hash, err := demo.NewPassword()
+			if err == nil {
+				err = demo.SeedViewer(ctx, st, hash, time.Now())
+			}
+			if err != nil {
+				return fmt.Errorf("demo login: %w", err)
+			}
+			log.Info("demo login: a view-only user", "username", demo.Viewer, "password", password)
+		}
 		if err := demo.SeedHomeLayout(ctx, st, widgetSet.Manager); err != nil {
 			log.Warn("demo: home layout", "err", err)
 		}
@@ -475,6 +501,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	authCfg.Demo = lab != nil
 	authCfg.Accounts = st
 	authCfg.Tokens = st
+	authCfg.Users = st
 	authCfg.Sessions = st
 	authCfg.MetricsPublic = cfg.Metrics.Public
 	if api.SetupNeeded(ctx, authCfg) {

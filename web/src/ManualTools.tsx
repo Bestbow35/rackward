@@ -7,6 +7,7 @@ import { gearName, isNetwork, sockets, type Gear } from "./gear";
 import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
 import { APPick, WifiForm } from "./WifiForm";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
+import { forAdmins } from "./role";
 
 const kindLabel: Record<string, string> = {
   unmanaged: "unmanaged switch",
@@ -432,7 +433,8 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
 }
 
 /** Ports that look like they lead to an unmanaged switch: accept or dismiss. */
-export function SuggestionsCard({ version, onChanged, onSelect }: { version: number; onChanged: () => void; onSelect: (id: string) => void }) {
+export const SuggestionsCard = forAdmins(Suggestions);
+function Suggestions({ version, onChanged, onSelect }: { version: number; onChanged: () => void; onSelect: (id: string) => void }) {
   const [list, setList] = useState<SuggestionDTO[]>([]);
   // Folded until opened, so it never hides devices on the map; the choice is kept.
   const [open, setOpen] = useState(() => {
@@ -589,7 +591,8 @@ export function RenameForm({ d, onClose, onDone }: { d: DeviceDetail; onClose: (
 }
 
 /** Gives any device the user's own name (side panel, device page). */
-export function RenameButton({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
+export const RenameButton = forAdmins(Rename);
+function Rename({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -600,7 +603,8 @@ export function RenameButton({ d, onDone }: { d: DeviceDetail; onDone: () => voi
 }
 
 /** Edit / remove buttons for a device added by hand (side panel, device page). */
-export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; nodes: TopoNode[]; onChanged: () => void; onRemoved: () => void }) {
+export const ManualDeviceActions = forAdmins(ManualActions);
+function ManualActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; nodes: TopoNode[]; onChanged: () => void; onRemoved: () => void }) {
   const [editing, setEditing] = useState(false);
   const [cable, setCable] = useState(false);
   const [wifi, setWifi] = useState(false);
@@ -636,7 +640,8 @@ export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: Dev
 }
 
 /** Remove a cable added by hand. */
-export function RemoveCableButton({ id, onDone }: { id: string; onDone: () => void }) {
+export const RemoveCableButton = forAdmins(RemoveCable);
+function RemoveCable({ id, onDone }: { id: string; onDone: () => void }) {
   const [asking, setAsking] = useState(false);
   return (
     <>

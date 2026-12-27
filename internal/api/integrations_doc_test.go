@@ -102,11 +102,11 @@ func TestHomeAssistantSnippet(t *testing.T) {
 		}
 	}
 
-	// The Settings page offers the same configuration (its address filled in).
-	tsx := readFile(t, "../../web/src/ApiTokens.tsx")
+	// The Users and access page offers the same configuration (its address filled in).
+	tsx := readFile(t, "../../web/src/connect.ts")
 	m := regexp.MustCompile("(?s)function homeAssistantSnippet\\(origin: string\\): string \\{\\s*return `(.*?)`;").FindStringSubmatch(tsx)
 	if m == nil {
-		t.Fatal("homeAssistantSnippet not found in web/src/ApiTokens.tsx")
+		t.Fatal("homeAssistantSnippet not found in web/src/connect.ts")
 	}
 	page := strings.ReplaceAll(m[1], "${origin}", "http://rackward:8080")
 	if strings.TrimSpace(page) != strings.TrimSpace(block) {
@@ -210,7 +210,7 @@ func TestDocsNameTheSeriesThatExist(t *testing.T) {
 // arguments are flags `rackward mcp` has.
 func TestMCPSnippets(t *testing.T) {
 	docs := readFile(t, "../../docs/integrations.md")
-	tsx := readFile(t, "../../web/src/ApiTokens.tsx")
+	tsx := readFile(t, "../../web/src/connect.ts")
 	m := regexp.MustCompile("function mcpClaudeCodeSnippet\\(origin: string, token: string\\): string \\{\\s*return `(.*?)`;").FindStringSubmatch(tsx)
 	if m == nil {
 		t.Fatal("mcpClaudeCodeSnippet not found")
