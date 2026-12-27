@@ -1,0 +1,26 @@
+[
+  {
+    "key": "state",
+    "label": "Flows",
+    "format": "text",
+    "value": "Running"
+  },
+  {
+    "key": "version",
+    "label": "Version",
+    "format": "text",
+    "value": "5.0.12"
+  },
+  {
+    "key": "modules",
+    "label": "Modules",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "memory",
+    "label": "Memory",
+    "format": "bytes",
+    "value": 148504576
+  }
+]

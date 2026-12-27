@@ -30,6 +30,7 @@ var answers = map[string]struct{ path, body, want string }{
 	"immich":         {"/api/server/version", `{"major":4,"minor":0,"patch":1,"prerelease":null}`, "4.0.1"},
 	"influxdb":       {"/health", `{"name":"influxdb","status":"pass","version":"v2.10.0","commit":"abc"}`, "2.10.0"},
 	"jellyfin":       {"/System/Info/Public", `{"ServerName":"demo","Version":"12.4.0","ProductName":"Jellyfin Server"}`, "12.4.0"},
+	"linkding":       {"/health", `{"version":"1.45.0","status":"healthy"}`, "1.45.0"},
 	"mealie":         {"/api/app/about", `{"production":true,"version":"v3.33.0","demoStatus":false}`, "3.33.0"},
 	"nextcloud":      {"/status.php", `{"installed":true,"maintenance":false,"versionstring":"35.0.4","productname":"Nextcloud"}`, "35.0.4"},
 	"ollama":         {"/api/version", `{"version":"0.40.26"}`, "0.40.26"},

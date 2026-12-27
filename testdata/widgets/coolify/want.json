@@ -1,0 +1,26 @@
+[
+  {
+    "key": "apps",
+    "label": "Apps running",
+    "format": "text",
+    "value": "2 / 3"
+  },
+  {
+    "key": "services",
+    "label": "Services",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "servers",
+    "label": "Servers reachable",
+    "format": "text",
+    "value": "1 / 2"
+  },
+  {
+    "key": "deploying",
+    "label": "Deploying",
+    "format": "number",
+    "value": 0
+  }
+]

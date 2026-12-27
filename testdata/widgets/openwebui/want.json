@@ -1,0 +1,14 @@
+[
+  {
+    "key": "models",
+    "label": "Models",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "version",
+    "label": "Version",
+    "format": "text",
+    "value": "0.14.3"
+  }
+]

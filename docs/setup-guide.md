@@ -2803,7 +2803,7 @@ systems say about themselves; everything that asks the internet is **off until y
 
 **Web apps** need no setup: Rackward asks the apps it recognises on Home, on their own address, with one plain GET and no
 login. That works for Actual Budget, Alertmanager, Audiobookshelf, Emby, evcc, FlareSolverr, Forgejo, Frigate, Gitea,
-Gotify, Grafana, Immich, InfluxDB, Jellyfin, Mealie, Nextcloud, Ollama, Open WebUI, Plex, Portainer, Prometheus, RomM,
+Gotify, Grafana, Immich, InfluxDB, Jellyfin, Linkding, Mealie, Nextcloud, Ollama, Open WebUI, Plex, Portainer, Prometheus, RomM,
 SABnzbd, Seerr, Stirling-PDF, Vaultwarden and Vikunja.
 - **Home Assistant, Paperless-ngx and Syncthing** say it only after a login. Add their widget to their card on Home: Rackward
   reads the version with that login, still with GETs only.

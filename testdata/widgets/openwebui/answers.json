@@ -1,0 +1,18 @@
+{
+  "GET /api/models": {
+    "data": [
+      {
+        "id": "gemma3:latest",
+        "name": "gemma3"
+      },
+      {
+        "id": "qwen3:8b",
+        "name": "qwen3"
+      }
+    ]
+  },
+  "GET /api/version": {
+    "version": "0.14.3",
+    "deployment_id": ""
+  }
+}

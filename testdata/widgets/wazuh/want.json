@@ -1,0 +1,32 @@
+[
+  {
+    "key": "active",
+    "label": "Active",
+    "format": "number",
+    "value": 9
+  },
+  {
+    "key": "disconnected",
+    "label": "Disconnected",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "total",
+    "label": "Agents",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "never_connected",
+    "label": "Never connected",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "pending",
+    "label": "Pending",
+    "format": "number",
+    "value": 0
+  }
+]

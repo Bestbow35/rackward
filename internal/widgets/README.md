@@ -71,6 +71,8 @@ Home's widgets (M32–M35, decisions 0065–0069): a few live numbers from an ap
   `sysstats.go`) reads the Rackward host's `/proc` and `statfs` (CPU over two samples, load, memory, up to four disks,
   uptime, temperature, network rx/tx); it is local and makes no request (`sysStats`, a var the tests answer).
   *openmeteo*, *openweathermap* and *weatherapi* (`w_weather.go`) are internet widgets read at most every 5 minutes.
+- **Apps Homepage has none for** (decision 0155): `Def.Own` with `Upstream: "Rackward"`, helpers in `own_apps.go` (`listOrNone`: some apps send an empty list as null). An answer that isn't
+  the app's own must give an error, never a made-up 0.
 - **Render** (`render.go`): the chosen fields in order, renamed, coloured by their rules, hidden at zero if asked.
 - **Fixtures.** `testdata/widgets/<slug>/answers.json` (synthetic: invented names, `10.0.0.0/8`) and `want.json`
   (`go test ./internal/widgets -run TestWidgetFields -update`). `upstream.txt` lists all 165 Homepage widgets

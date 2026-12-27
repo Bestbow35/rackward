@@ -1,0 +1,26 @@
+[
+  {
+    "key": "users",
+    "label": "Users",
+    "format": "number",
+    "value": 9
+  },
+  {
+    "key": "sessions",
+    "label": "Sessions",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "offline",
+    "label": "Offline sessions",
+    "format": "number",
+    "value": 4
+  },
+  {
+    "key": "clients",
+    "label": "Apps in use",
+    "format": "number",
+    "value": 2
+  }
+]

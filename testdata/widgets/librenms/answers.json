@@ -1,0 +1,43 @@
+{
+  "GET /api/v0/devices": {
+    "status": "ok",
+    "count": 4,
+    "devices": [
+      {
+        "hostname": "sw-core-01",
+        "status": 1,
+        "disabled": 0,
+        "ignore": 0
+      },
+      {
+        "hostname": "sw-access-01",
+        "status": 1,
+        "disabled": 0,
+        "ignore": 0
+      },
+      {
+        "hostname": "ap-hall-01",
+        "status": 0,
+        "disabled": 0,
+        "ignore": 0
+      },
+      {
+        "hostname": "old-01",
+        "status": 0,
+        "disabled": 1,
+        "ignore": 0
+      }
+    ]
+  },
+  "GET /api/v0/alerts?state=1": {
+    "status": "ok",
+    "count": 1,
+    "alerts": [
+      {
+        "id": 1,
+        "hostname": "ap-hall-01",
+        "state": 1
+      }
+    ]
+  }
+}

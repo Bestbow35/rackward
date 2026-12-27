@@ -1,0 +1,43 @@
+[
+  {
+    "key": "models",
+    "label": "Models",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "loaded",
+    "label": "Loaded",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "vram",
+    "label": "GPU memory",
+    "format": "bytes",
+    "value": 5333539264
+  },
+  {
+    "key": "memory",
+    "label": "Memory",
+    "format": "bytes",
+    "value": 6591830464
+  },
+  {
+    "key": "disk",
+    "label": "On disk",
+    "format": "bytes",
+    "value": 8838492418
+  },
+  {
+    "key": "running",
+    "label": "Loaded models",
+    "format": "list",
+    "value": [
+      {
+        "title": "gemma3",
+        "sub": "4.3B"
+      }
+    ]
+  }
+]

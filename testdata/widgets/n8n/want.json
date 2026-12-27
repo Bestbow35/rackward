@@ -1,0 +1,20 @@
+[
+  {
+    "key": "active",
+    "label": "Active",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "workflows",
+    "label": "Workflows",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "failed",
+    "label": "Failed today",
+    "format": "number",
+    "value": 1
+  }
+]

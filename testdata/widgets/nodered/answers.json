@@ -1,0 +1,27 @@
+{
+  "POST /auth/token": {
+    "access_token": "made-up",
+    "expires_in": 604800,
+    "token_type": "Bearer"
+  },
+  "GET /diagnostics": {
+    "report": "diagnostics",
+    "nodejs": {
+      "memoryUsage": {
+        "rss": 148504576
+      }
+    },
+    "runtime": {
+      "version": "5.0.12",
+      "isStarted": true,
+      "flows": {
+        "state": "start",
+        "started": true
+      },
+      "modules": {
+        "node-red": "5.0.12",
+        "node-red-contrib-example": "1.2.0"
+      }
+    }
+  }
+}

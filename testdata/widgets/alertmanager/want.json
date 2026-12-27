@@ -1,0 +1,43 @@
+[
+  {
+    "key": "firing",
+    "label": "Firing",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "critical",
+    "label": "Critical",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "suppressed",
+    "label": "Silenced",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "silences",
+    "label": "Silences",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "list",
+    "label": "Alerts",
+    "format": "list",
+    "value": [
+      {
+        "title": "DiskAlmostFull",
+        "sub": "warning · nas-01:9100",
+        "date": "2026-12-09T09:30:00.000Z"
+      },
+      {
+        "title": "HostDown",
+        "sub": "critical · pve-02:9100",
+        "date": "2026-12-09T09:30:00.000Z"
+      }
+    ]
+  }
+]

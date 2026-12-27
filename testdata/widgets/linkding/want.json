@@ -1,0 +1,26 @@
+[
+  {
+    "key": "bookmarks",
+    "label": "Bookmarks",
+    "format": "number",
+    "value": 812
+  },
+  {
+    "key": "unread",
+    "label": "Unread",
+    "format": "number",
+    "value": 23
+  },
+  {
+    "key": "tags",
+    "label": "Tags",
+    "format": "number",
+    "value": 96
+  },
+  {
+    "key": "archived",
+    "label": "Archived",
+    "format": "number",
+    "value": 140
+  }
+]

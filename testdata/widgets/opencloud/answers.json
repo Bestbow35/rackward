@@ -1,0 +1,36 @@
+{
+  "GET /graph/v1.0/me/drives": {
+    "value": [
+      {
+        "name": "Ann",
+        "driveType": "personal",
+        "quota": {
+          "total": 107374182400,
+          "used": 21474836480,
+          "remaining": 85899345920,
+          "state": "normal"
+        }
+      },
+      {
+        "name": "Family",
+        "driveType": "project",
+        "quota": {
+          "total": 53687091200,
+          "used": 5368709120,
+          "remaining": 48318382080,
+          "state": "normal"
+        }
+      },
+      {
+        "name": "Shares",
+        "driveType": "virtual",
+        "quota": {
+          "total": 0,
+          "used": 0,
+          "remaining": 0,
+          "state": "normal"
+        }
+      }
+    ]
+  }
+}

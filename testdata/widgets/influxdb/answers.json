@@ -1,0 +1,29 @@
+{
+  "GET /health": {
+    "name": "influxdb",
+    "message": "ready for queries and writes",
+    "status": "pass",
+    "version": "v2.10.0",
+    "commit": "0000000"
+  },
+  "GET /api/v2/buckets": {
+    "buckets": [
+      {
+        "name": "_monitoring",
+        "type": "system"
+      },
+      {
+        "name": "_tasks",
+        "type": "system"
+      },
+      {
+        "name": "home",
+        "type": "user"
+      },
+      {
+        "name": "lab",
+        "type": "user"
+      }
+    ]
+  }
+}

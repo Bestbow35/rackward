@@ -1,0 +1,38 @@
+{
+  "GET /api/dcim/devices/": {
+    "count": 42,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/dcim/racks/": {
+    "count": 2,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/ipam/ip-addresses/": {
+    "count": 310,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/ipam/prefixes/": {
+    "count": 12,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/virtualization/virtual-machines/": {
+    "count": 27,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/dcim/sites/": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": []
+  }
+}

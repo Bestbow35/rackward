@@ -1,0 +1,39 @@
+{
+  "GET /api/v1/applications": [
+    {
+      "name": "blog",
+      "status": "running:healthy"
+    },
+    {
+      "name": "shop",
+      "status": "running:unhealthy"
+    },
+    {
+      "name": "old",
+      "status": "exited:unhealthy"
+    }
+  ],
+  "GET /api/v1/services": [
+    {
+      "name": "umami"
+    },
+    {
+      "name": "plausible"
+    }
+  ],
+  "GET /api/v1/servers": [
+    {
+      "name": "localhost",
+      "settings": {
+        "is_reachable": true
+      }
+    },
+    {
+      "name": "vps-01",
+      "settings": {
+        "is_reachable": false
+      }
+    }
+  ],
+  "GET /api/v1/deployments": []
+}

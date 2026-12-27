@@ -1,0 +1,26 @@
+[
+  {
+    "key": "series",
+    "label": "Series today",
+    "format": "number",
+    "value": 309385
+  },
+  {
+    "key": "labels",
+    "label": "Label pairs",
+    "format": "number",
+    "value": 4047189
+  },
+  {
+    "key": "biggest",
+    "label": "Biggest metric",
+    "format": "text",
+    "value": "node_cpu_seconds_total"
+  },
+  {
+    "key": "biggestSeries",
+    "label": "Its series",
+    "format": "number",
+    "value": 4571
+  }
+]

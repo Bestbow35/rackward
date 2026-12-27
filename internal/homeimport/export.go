@@ -137,6 +137,9 @@ func (e *exporter) widget(c widgets.Config, typ, owner string) *yaml.Node {
 			}
 		}
 	}
+	if ok && d.Own {
+		m.HeadComment = "Rackward's own widget: Homepage has none of this type."
+	}
 	if c.Borrow != nil {
 		m.HeadComment = "In Rackward this widget uses the " + c.Borrow.From + " " + c.Borrow.Name + "'s address and key."
 	}

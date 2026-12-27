@@ -1,0 +1,20 @@
+[
+  {
+    "key": "used",
+    "label": "Used",
+    "format": "bytes",
+    "value": 26843545600
+  },
+  {
+    "key": "total",
+    "label": "Quota",
+    "format": "bytes",
+    "value": 161061273600
+  },
+  {
+    "key": "spaces",
+    "label": "Spaces",
+    "format": "number",
+    "value": 1
+  }
+]

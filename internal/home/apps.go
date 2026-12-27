@@ -174,6 +174,7 @@ var Apps = []App{
 
 	// Files & photos
 	{Slug: "nextcloud", Name: "Nextcloud", Category: CatFiles, Titles: []string{"Nextcloud"}, Names: []string{"nc"}},
+	{Slug: "opencloud", Name: "OpenCloud", Category: CatFiles, Titles: []string{"OpenCloud"}},
 	{Slug: "owncloud", Name: "ownCloud", Category: CatFiles, Titles: []string{"ownCloud"}},
 	{Slug: "immich", Name: "Immich", Category: CatFiles, Titles: []string{"Immich"}, Body: []string{"immich-ui-theme", "To use Immich"}},
 	{Slug: "photoprism", Name: "PhotoPrism", Category: CatFiles, Titles: []string{"PhotoPrism"}},
@@ -222,11 +223,14 @@ var Apps = []App{
 	{Slug: "open-webui", Name: "Open WebUI", Category: CatProductivity, Titles: []string{"Open WebUI"}, Names: []string{"openwebui"}},
 	{Slug: "ollama", Name: "Ollama", Category: CatProductivity, Body: []string{"Ollama is running"}},
 	{Slug: "ghost", Name: "Ghost", Category: CatProductivity, Titles: []string{"Ghost Admin"}},
+	{Slug: "linkding", Name: "Linkding", Category: CatProductivity, Titles: []string{"Linkding"}},
+	{Slug: "dawarich", Name: "Dawarich", Category: CatProductivity, Titles: []string{"Dawarich"}},
 	{Slug: "wordpress", Name: "WordPress", Category: CatProductivity, Body: []string{"/wp-content/", "/wp-includes/"}, Names: []string{"wp"}},
 
 	// Monitoring
 	{Slug: "grafana", Name: "Grafana", Category: CatMonitoring, Titles: []string{"Grafana"}},
 	{Slug: "prometheus", Name: "Prometheus", Category: CatMonitoring, Titles: []string{"Prometheus Time Series Collection and Processing Server", "Prometheus"}, Names: []string{"prom"}},
+	{Slug: "victoriametrics", Name: "VictoriaMetrics", Category: CatMonitoring, Titles: []string{"vmui"}, Body: []string{"<h2>Single-node VictoriaMetrics</h2>"}},
 	{Slug: "alertmanager", Name: "Alertmanager", Category: CatMonitoring, Titles: []string{"Alertmanager"}},
 	{Slug: "uptime-kuma", Name: "Uptime Kuma", Category: CatMonitoring, Titles: []string{"Uptime Kuma"}, Names: []string{"uptimekuma", "kuma"}},
 	{Slug: "gatus", Name: "Gatus", Category: CatMonitoring, Titles: []string{"Gatus"}},
@@ -257,6 +261,7 @@ var Apps = []App{
 	{Slug: "authelia", Name: "Authelia", Category: CatSecurity, Titles: []string{"Authelia"}},
 	{Slug: "keycloak", Name: "Keycloak", Category: CatSecurity, Titles: []string{"Keycloak"}},
 	{Slug: "pocket-id", Name: "Pocket ID", Category: CatSecurity, Titles: []string{"Pocket ID"}, Names: []string{"pocketid"}},
+	{Slug: "lldap", Name: "LLDAP", Category: CatSecurity, Titles: []string{"LLDAP Administration", "LLDAP"}},
 	{Slug: "crowdsec", Name: "CrowdSec", Category: CatSecurity, Titles: []string{"CrowdSec"}},
 	{Slug: "wazuh", Name: "Wazuh", Category: CatSecurity, Titles: []string{"Wazuh"}},
 	{Slug: "vault", Name: "HashiCorp Vault", Category: CatSecurity, Titles: []string{"Vault"}},
@@ -274,6 +279,8 @@ var Apps = []App{
 	{Slug: "jupyter", Name: "Jupyter", Category: CatDev, Titles: []string{"JupyterLab", "Jupyter Notebook", "Jupyter Server", "Jupyter"}},
 	{Slug: "harbor", Name: "Harbor", Category: CatDev, Titles: []string{"Harbor"}},
 	{Slug: "semaphore", Name: "Semaphore", Category: CatDev, Titles: []string{"Semaphore UI", "Ansible Semaphore"}},
+	{Slug: "coolify", Name: "Coolify", Category: CatDev, Titles: []string{"Coolify"}},
+	{Slug: "dokploy", Name: "Dokploy", Category: CatDev, Titles: []string{"Dokploy"}},
 	{Slug: "coder", Name: "Coder", Category: CatDev, Titles: []string{"Coder"}},
 
 	// Games

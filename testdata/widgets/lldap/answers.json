@@ -1,0 +1,29 @@
+{
+  "POST /auth/simple/login": {
+    "token": "made-up",
+    "refreshToken": "made-up"
+  },
+  "POST /api/graphql query": {
+    "data": {
+      "users": [
+        {
+          "id": "ann"
+        },
+        {
+          "id": "ben"
+        },
+        {
+          "id": "rackward"
+        }
+      ],
+      "groups": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ]
+    }
+  }
+}

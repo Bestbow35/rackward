@@ -122,6 +122,7 @@ func WidgetSlugs() []string {
 
 // widgetSettings are the demo widgets' own settings (beyond the key).
 var widgetSettings = map[string]map[string]string{
+	"bookstack":   {"token_id": "demo"},
 	"openwrt":     {"interface": "eth1", "username": "demo"},
 	"pihole":      {"version": "6"},
 	"npm":         {"username": "demo@example.invalid"},

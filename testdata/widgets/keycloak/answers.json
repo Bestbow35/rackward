@@ -1,0 +1,21 @@
+{
+  "POST /realms/home/protocol/openid-connect/token": {
+    "access_token": "made-up",
+    "expires_in": 60
+  },
+  "GET /admin/realms/home/users/count": 9,
+  "GET /admin/realms/home/client-session-stats": [
+    {
+      "id": "a",
+      "clientId": "grafana",
+      "active": "3",
+      "offline": "0"
+    },
+    {
+      "id": "b",
+      "clientId": "photos",
+      "active": "2",
+      "offline": "4"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "POST /security/user/authenticate": {
+    "data": {
+      "token": "made-up"
+    },
+    "error": 0
+  },
+  "GET /agents/summary/status": {
+    "data": {
+      "connection": {
+        "active": 9,
+        "disconnected": 2,
+        "never_connected": 1,
+        "pending": 0,
+        "total": 12
+      },
+      "configuration": {
+        "synced": 9,
+        "total": 12,
+        "not_synced": 3
+      }
+    },
+    "error": 0
+  }
+}

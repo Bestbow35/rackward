@@ -1,0 +1,32 @@
+[
+  {
+    "key": "distance",
+    "label": "Distance",
+    "format": "text",
+    "value": "18452 km"
+  },
+  {
+    "key": "year",
+    "label": "This year",
+    "format": "text",
+    "value": "9120 km"
+  },
+  {
+    "key": "countries",
+    "label": "Countries",
+    "format": "number",
+    "value": 7
+  },
+  {
+    "key": "cities",
+    "label": "Cities",
+    "format": "number",
+    "value": 64
+  },
+  {
+    "key": "points",
+    "label": "Points",
+    "format": "number",
+    "value": 402113
+  }
+]

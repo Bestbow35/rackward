@@ -1,0 +1,18 @@
+{
+  "GET /api/books": {
+    "data": [],
+    "total": 14
+  },
+  "GET /api/pages": {
+    "data": [],
+    "total": 231
+  },
+  "GET /api/shelves": {
+    "data": [],
+    "total": 3
+  },
+  "GET /api/chapters": {
+    "data": [],
+    "total": 37
+  }
+}

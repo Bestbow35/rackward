@@ -203,6 +203,14 @@
   "on_dark": true
  },
  {
+  "app": "coolify",
+  "name": "coolify",
+  "aliases": [
+   "App Deployment"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "copyparty",
   "name": "copyparty",
   "type": "svg"
@@ -240,6 +248,11 @@
   "app": "dashy",
   "name": "dashy",
   "type": "png"
+ },
+ {
+  "app": "dawarich",
+  "name": "dawarich",
+  "type": "svg"
  },
  {
   "app": "deluge",
@@ -284,6 +297,12 @@
   "app": "docmost",
   "name": "docmost",
   "type": "png"
+ },
+ {
+  "app": "dokploy",
+  "name": "dokploy",
+  "type": "svg",
+  "on_dark": true
  },
  {
   "app": "domoticz",
@@ -780,6 +799,11 @@
   "type": "svg"
  },
  {
+  "app": "linkding",
+  "name": "linkding",
+  "type": "svg"
+ },
+ {
   "app": "linksys",
   "name": "linksys",
   "aliases": [
@@ -792,6 +816,12 @@
   "app": "linkwarden",
   "name": "linkwarden",
   "type": "png"
+ },
+ {
+  "app": "lldap",
+  "name": "lldap",
+  "type": "svg",
+  "on_dark": true
  },
  {
   "app": "loki",

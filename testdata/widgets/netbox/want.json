@@ -1,0 +1,38 @@
+[
+  {
+    "key": "devices",
+    "label": "Devices",
+    "format": "number",
+    "value": 42
+  },
+  {
+    "key": "racks",
+    "label": "Racks",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "addresses",
+    "label": "IP addresses",
+    "format": "number",
+    "value": 310
+  },
+  {
+    "key": "prefixes",
+    "label": "Prefixes",
+    "format": "number",
+    "value": 12
+  },
+  {
+    "key": "vms",
+    "label": "Virtual machines",
+    "format": "number",
+    "value": 27
+  },
+  {
+    "key": "sites",
+    "label": "Sites",
+    "format": "number",
+    "value": 1
+  }
+]

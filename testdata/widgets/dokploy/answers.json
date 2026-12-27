@@ -1,0 +1,39 @@
+{
+  "GET /api/project.all": [
+    {
+      "name": "web",
+      "environments": [
+        {
+          "name": "production",
+          "applications": [
+            {
+              "applicationStatus": "done"
+            },
+            {
+              "applicationStatus": "error"
+            }
+          ],
+          "compose": [
+            {
+              "composeStatus": "done"
+            }
+          ],
+          "postgres": [
+            {
+              "applicationStatus": "done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "old",
+      "applications": [
+        {
+          "applicationStatus": "idle"
+        }
+      ],
+      "redis": []
+    }
+  ]
+}

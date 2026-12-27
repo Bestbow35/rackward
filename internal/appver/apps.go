@@ -90,6 +90,7 @@ var sources = map[string]source{
 	"immich":         {[]string{"/api/server/version", "/api/server-info/version"}, immich},
 	"influxdb":       {[]string{"/health"}, at("version")},
 	"jellyfin":       {[]string{"/System/Info/Public"}, at("Version")},
+	"linkding":       {[]string{"/health"}, at("version")},
 	"mealie":         {[]string{"/api/app/about"}, at("version")},
 	"nextcloud":      {[]string{"/status.php"}, at("versionstring")},
 	"ollama":         {[]string{"/api/version"}, at("version")},

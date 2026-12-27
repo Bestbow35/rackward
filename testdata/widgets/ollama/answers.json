@@ -1,0 +1,31 @@
+{
+  "GET /api/tags": {
+    "models": [
+      {
+        "name": "gemma3:latest",
+        "size": 3338801804
+      },
+      {
+        "name": "qwen3:8b",
+        "size": 5225388164
+      },
+      {
+        "name": "nomic-embed-text:latest",
+        "size": 274302450
+      }
+    ]
+  },
+  "GET /api/ps": {
+    "models": [
+      {
+        "name": "gemma3:latest",
+        "size": 6591830464,
+        "size_vram": 5333539264,
+        "details": {
+          "parameter_size": "4.3B"
+        },
+        "expires_at": "2026-12-09T12:04:00Z"
+      }
+    ]
+  }
+}

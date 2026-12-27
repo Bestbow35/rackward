@@ -1,0 +1,46 @@
+{
+  "GET /api/stock/volatile": {
+    "due_products": [
+      {
+        "product_id": 1
+      },
+      {
+        "product_id": 2
+      }
+    ],
+    "overdue_products": [
+      {
+        "product_id": 3
+      }
+    ],
+    "expired_products": [],
+    "missing_products": [
+      {
+        "id": 4
+      },
+      {
+        "id": 5
+      },
+      {
+        "id": 6
+      }
+    ]
+  },
+  "GET /api/chores": [
+    {
+      "id": 1,
+      "chore_name": "Water the plants",
+      "next_estimated_execution_time": "2026-12-08 23:59:59"
+    },
+    {
+      "id": 2,
+      "chore_name": "Change towels",
+      "next_estimated_execution_time": "2026-12-12 23:59:59"
+    },
+    {
+      "id": 3,
+      "chore_name": "By hand",
+      "next_estimated_execution_time": "2999-12-31 23:59:59"
+    }
+  ]
+}

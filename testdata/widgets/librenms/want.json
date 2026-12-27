@@ -1,0 +1,26 @@
+[
+  {
+    "key": "devices",
+    "label": "Devices",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "up",
+    "label": "Up",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "down",
+    "label": "Down",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "alerts",
+    "label": "Alerts",
+    "format": "number",
+    "value": 1
+  }
+]

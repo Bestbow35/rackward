@@ -1,0 +1,33 @@
+[
+  {
+    "key": "servers",
+    "label": "Running",
+    "format": "text",
+    "value": "2 / 3"
+  },
+  {
+    "key": "players",
+    "label": "Players",
+    "format": "number",
+    "value": 4
+  },
+  {
+    "key": "list",
+    "label": "Servers",
+    "format": "list",
+    "value": [
+      {
+        "title": "Survival",
+        "sub": "3 / 20 players"
+      },
+      {
+        "title": "Creative",
+        "sub": "1 / 10 players"
+      },
+      {
+        "title": "Test",
+        "sub": "Stopped"
+      }
+    ]
+  }
+]

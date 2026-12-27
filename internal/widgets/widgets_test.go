@@ -385,9 +385,13 @@ func TestAllowListsAreReads(t *testing.T) {
 		"POST /api/login",                                      // Frigate
 		"POST /cgi-bin/authLogin.cgi",                          // QNAP
 		"POST /api/v2/login", "POST /*/api/v2/login",           // Omada 4, and 5–6 (controller ID)
-		"POST /api/greader.php/accounts/ClientLogin", // FreshRSS (Google Reader API)
-		"POST /api/v1/users/login",                   // Homebox
-		"POST /api/v1/session",                       // PhotoPrism (without an app password)
+		"POST /api/greader.php/accounts/ClientLogin",   // FreshRSS (Google Reader API)
+		"POST /api/v1/users/login",                     // Homebox
+		"POST /api/v1/session",                         // PhotoPrism (without an app password)
+		"POST /security/user/authenticate",             // Wazuh's API
+		"POST /auth/token",                             // Node-RED, asking for the scope "read"
+		"POST /auth/simple/login",                      // LLDAP
+		"POST /realms/*/protocol/openid-connect/token", // Keycloak (client credentials)
 	}
 	reads := []string{
 		"POST /api/statusServer",              // pyLoad 0.4: its API names the call in the path

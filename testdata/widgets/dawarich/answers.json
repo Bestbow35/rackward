@@ -1,0 +1,19 @@
+{
+  "GET /api/v1/stats": {
+    "totalDistanceKm": 18452.7,
+    "totalPointsTracked": 402113,
+    "totalReverseGeocodedPoints": 398000,
+    "totalCountriesVisited": 7,
+    "totalCitiesVisited": 64,
+    "yearlyStats": [
+      {
+        "year": 2026,
+        "totalDistanceKm": 9120.4
+      },
+      {
+        "year": 2025,
+        "totalDistanceKm": 9332.3
+      }
+    ]
+  }
+}

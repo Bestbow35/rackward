@@ -1,0 +1,32 @@
+[
+  {
+    "key": "due",
+    "label": "Due soon",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "expired",
+    "label": "Expired",
+    "format": "number",
+    "value": 0
+  },
+  {
+    "key": "missing",
+    "label": "Missing",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "overdue",
+    "label": "Overdue",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "chores",
+    "label": "Chores due",
+    "format": "number",
+    "value": 1
+  }
+]

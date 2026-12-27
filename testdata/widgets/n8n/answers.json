@@ -1,0 +1,50 @@
+{
+  "GET /api/v1/workflows?limit=250": {
+    "data": [
+      {
+        "id": "1",
+        "name": "Backup report",
+        "active": true
+      },
+      {
+        "id": "2",
+        "name": "Old import",
+        "active": false
+      },
+      {
+        "id": "3",
+        "name": "Gone",
+        "active": false,
+        "isArchived": true
+      }
+    ],
+    "nextCursor": "abc="
+  },
+  "GET /api/v1/workflows?limit=250&cursor=abc%3D": {
+    "data": [
+      {
+        "id": "4",
+        "name": "Weekly summary",
+        "active": true
+      }
+    ],
+    "nextCursor": null
+  },
+  "GET /api/v1/executions?status=error&limit=100": {
+    "data": [
+      {
+        "id": "90",
+        "status": "error",
+        "startedAt": "2026-12-09T08:15:00.000Z",
+        "workflowId": "1"
+      },
+      {
+        "id": "71",
+        "status": "error",
+        "startedAt": "2026-12-02T08:15:00.000Z",
+        "workflowId": "1"
+      }
+    ],
+    "nextCursor": null
+  }
+}

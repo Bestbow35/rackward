@@ -1,0 +1,26 @@
+{
+  "GET /api/bookmarks/?limit=1": {
+    "count": 812,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/bookmarks/?limit=1&q=%21unread": {
+    "count": 23,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/bookmarks/archived/": {
+    "count": 140,
+    "next": null,
+    "previous": null,
+    "results": []
+  },
+  "GET /api/tags/": {
+    "count": 96,
+    "next": null,
+    "previous": null,
+    "results": []
+  }
+}

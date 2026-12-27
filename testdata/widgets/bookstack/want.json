@@ -1,0 +1,26 @@
+[
+  {
+    "key": "shelves",
+    "label": "Shelves",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "books",
+    "label": "Books",
+    "format": "number",
+    "value": 14
+  },
+  {
+    "key": "pages",
+    "label": "Pages",
+    "format": "number",
+    "value": 231
+  },
+  {
+    "key": "chapters",
+    "label": "Chapters",
+    "format": "number",
+    "value": 37
+  }
+]

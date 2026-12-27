@@ -20,6 +20,10 @@ source carries; set it to the new number with the release's section.
 - **Behind Authelia or authentik,** the groups can decide who is an admin and who only looks (`proxy_groups_header` and `proxy_admin_groups`). Without them everyone the proxy lets in is
   an admin, as before.
 - **The demo can show it:** `rackward serve --demo --login` starts with a login and a view-only user.
+- **Widgets for 23 more apps** on Home: Ollama, Open WebUI, n8n, Node-RED, Wazuh, NetBox, LibreNMS, Alertmanager, VictoriaMetrics, InfluxDB, Keycloak, LLDAP, Pocket ID, BookStack,
+  Linkding, Grocy, Dawarich, OpenCloud, Semaphore, Coolify, Dokploy, Crafty Controller and Pelican. Each has a guide to a key or user that can only look, where the app has one. Written
+  from the apps' own source and tried with made-up answers: tell us when yours shows something else.
+- **Seven more apps are recognised** on Home, with their icon where there is one: Coolify, Dokploy, Linkding, LLDAP, VictoriaMetrics, OpenCloud and Dawarich.
 - **Updates knows the apps in your containers and VMs.** Immich, Vaultwarden, Nextcloud, Grafana, Gitea, Forgejo and more than 20 others say which version they run, without any
   setup. With online lookups on, you see what's behind, and known CVEs for most of them. Home Assistant, Paperless-ngx and Syncthing are read too once their card on Home has its widget.
 

@@ -1,0 +1,38 @@
+{
+  "GET /api/application/nodes": {
+    "object": "list",
+    "data": [
+      {
+        "object": "node",
+        "attributes": {
+          "id": 1,
+          "name": "node-01"
+        }
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "total": 1
+      }
+    }
+  },
+  "GET /api/application/servers": {
+    "object": "list",
+    "data": [
+      {
+        "object": "server",
+        "attributes": {
+          "id": 1,
+          "suspended": false
+        }
+      },
+      {
+        "object": "server",
+        "attributes": {
+          "id": 2,
+          "suspended": true
+        }
+      }
+    ]
+  }
+}

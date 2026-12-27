@@ -1,0 +1,44 @@
+[
+  {
+    "key": "projects",
+    "label": "Projects",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "services",
+    "label": "Services",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "running",
+    "label": "Running",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "error",
+    "label": "Failed",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "applications",
+    "label": "Apps",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "compose",
+    "label": "Compose",
+    "format": "number",
+    "value": 1
+  },
+  {
+    "key": "databases",
+    "label": "Databases",
+    "format": "number",
+    "value": 1
+  }
+]

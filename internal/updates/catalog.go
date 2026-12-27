@@ -72,6 +72,7 @@ var Products = []Product{
 	{ID: "home-assistant", Name: "Home Assistant", Web: []string{"home-assistant"}, Feed: "github:home-assistant/core", CPE: "a:home-assistant:home-assistant"},
 	{ID: "immich", Name: "Immich", Web: []string{"immich"}, Feed: "github:immich-app/immich", CPE: "a:futo:immich"},
 	{ID: "influxdb", Name: "InfluxDB", Web: []string{"influxdb"}, Feed: "github:influxdata/influxdb", Lines: true, CPE: "a:influxdata:influxdb"},
+	{ID: "linkding", Name: "Linkding", Web: []string{"linkding"}, Feed: "github:sissbruecker/linkding"},
 	{ID: "mealie", Name: "Mealie", Web: []string{"mealie"}, Feed: "github:mealie-recipes/mealie", CPE: "a:mealie:mealie"},
 	{ID: "nextcloud", Name: "Nextcloud", Web: []string{"nextcloud"}, Feed: "github:nextcloud/server", CPE: "a:nextcloud:nextcloud_server"},
 	{ID: "ollama", Name: "Ollama", Web: []string{"ollama"}, Feed: "github:ollama/ollama", CPE: "a:ollama:ollama"},

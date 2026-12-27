@@ -1,0 +1,70 @@
+{
+  "GET /api/v2/alerts": [
+    {
+      "labels": {
+        "alertname": "DiskAlmostFull",
+        "severity": "warning",
+        "instance": "nas-01:9100"
+      },
+      "startsAt": "2026-12-09T09:30:00.000Z",
+      "status": {
+        "state": "active",
+        "silencedBy": [],
+        "inhibitedBy": []
+      }
+    },
+    {
+      "labels": {
+        "alertname": "HostDown",
+        "severity": "critical",
+        "instance": "pve-02:9100"
+      },
+      "startsAt": "2026-12-09T09:30:00.000Z",
+      "status": {
+        "state": "active",
+        "silencedBy": [],
+        "inhibitedBy": []
+      }
+    },
+    {
+      "labels": {
+        "alertname": "Watchdog",
+        "severity": "none",
+        "instance": ""
+      },
+      "startsAt": "2026-12-09T09:30:00.000Z",
+      "status": {
+        "state": "active",
+        "silencedBy": [],
+        "inhibitedBy": []
+      }
+    },
+    {
+      "labels": {
+        "alertname": "HighLoad",
+        "severity": "warning",
+        "instance": "pve-01:9100"
+      },
+      "startsAt": "2026-12-09T09:30:00.000Z",
+      "status": {
+        "state": "suppressed",
+        "silencedBy": [],
+        "inhibitedBy": []
+      }
+    }
+  ],
+  "GET /api/v2/silences": [
+    {
+      "id": "1",
+      "status": {
+        "state": "active"
+      }
+    },
+    {
+      "id": "2",
+      "status": {
+        "state": "expired"
+      }
+    }
+  ]
+}

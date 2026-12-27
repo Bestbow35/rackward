@@ -1,0 +1,14 @@
+[
+  {
+    "key": "users",
+    "label": "Users",
+    "format": "number",
+    "value": 3
+  },
+  {
+    "key": "groups",
+    "label": "Groups",
+    "format": "number",
+    "value": 2
+  }
+]

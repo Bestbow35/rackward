@@ -1,0 +1,15 @@
+{
+  "GET /api/v1/status/tsdb": {
+    "status": "success",
+    "data": {
+      "totalSeries": 309385,
+      "totalLabelValuePairs": 4047189,
+      "seriesCountByMetricName": [
+        {
+          "name": "node_cpu_seconds_total",
+          "value": 4571
+        }
+      ]
+    }
+  }
+}

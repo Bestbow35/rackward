@@ -1,0 +1,43 @@
+{
+  "GET /api/v2/servers": {
+    "status": "ok",
+    "data": [
+      {
+        "server_id": "a1",
+        "server_name": "Survival"
+      },
+      {
+        "server_id": "b2",
+        "server_name": "Creative"
+      },
+      {
+        "server_id": "c3",
+        "server_name": "Test"
+      }
+    ]
+  },
+  "GET /api/v2/servers/a1/stats": {
+    "status": "ok",
+    "data": {
+      "running": true,
+      "online": 3,
+      "max": 20
+    }
+  },
+  "GET /api/v2/servers/b2/stats": {
+    "status": "ok",
+    "data": {
+      "running": true,
+      "online": 1,
+      "max": 10
+    }
+  },
+  "GET /api/v2/servers/c3/stats": {
+    "status": "ok",
+    "data": {
+      "running": false,
+      "online": 0,
+      "max": 0
+    }
+  }
+}
