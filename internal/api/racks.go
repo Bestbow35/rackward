@@ -12,6 +12,7 @@ import (
 type RackData interface {
 	Racks(ctx context.Context) ([]store.Rack, error)
 	AddRack(ctx context.Context, name string, units, width int) (int64, error)
+	AddBox(ctx context.Context, name string, holes int) (int64, error)
 	UpdateRack(ctx context.Context, id int64, name string, units, width int) error
 	DeleteRack(ctx context.Context, id int64) error
 	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
@@ -36,6 +37,14 @@ func (s *server) racks(w http.ResponseWriter) (RackData, bool) {
 	return m, ok
 }
 
+// rackSpot is where an item is in short: its lowest unit, or a box's holes.
+func rackSpot(rk store.Rack, it store.RackItem) string {
+	if rk.Box() {
+		return rk.Where(it)
+	}
+	return "U" + strconv.Itoa(it.Position)
+}
+
 func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || id < 1 {
@@ -49,6 +58,7 @@ type rackBody struct {
 	Name  string `json:"name"`
 	Units int    `json:"units"`
 	Width int    `json:"width"` // 19 (default) or 10
+	Form  string `json:"form"`  // "" (a rack) or "box": a media box of Units holes; only when it is made
 }
 
 func (b *rackBody) width() int {
@@ -70,8 +80,12 @@ type rackItemBody struct {
 	Height   int    `json:"height"`
 	ShelfID  int64  `json:"shelf_id"` // on this shelf: rack, position, height and side are the shelf's
 	Slot     int    `json:"slot"`
-	Side     string `json:"side"`  // front (default) or rear
-	Depth    string `json:"depth"` // full, half or "" = by kind
+	Side     string `json:"side"`   // front (default) or rear
+	Depth    string `json:"depth"`  // full, half or "" = by kind
+	Mount    string `json:"mount"`  // in a media box: "" flat or "upright" (decision 0145)
+	Across   string `json:"across"` // in a media box: "left", "right" or "" the middle
+	Cols     int    `json:"cols"`   // in a media box: thirds of the width, 1–3 (0 = two flat, one upright)
+	Edge     string `json:"edge"`   // in a media box: where its ports face
 	// Gear is the exact model, Parts its add-ons (decision 0119).
 	Gear  string            `json:"gear"`
 	Parts map[string]string `json:"parts"`
@@ -80,7 +94,7 @@ type rackItemBody struct {
 func (b rackItemBody) item() store.RackItem {
 	return store.RackItem{RackID: b.RackID, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, Model: b.Model,
 		Preset: b.Preset, Ports: b.Ports, Position: b.Position, Height: b.Height,
-		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth, Gear: b.Gear, Parts: b.Parts}
+		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth, Mount: b.Mount, Across: b.Across, Cols: b.Cols, Edge: b.Edge, Gear: b.Gear, Parts: b.Parts}
 }
 
 // GET /api/racks → {racks: [{id, name, units, width, items: [...]}], cables, undo: {id, what, at} | null, kinds, widths, colors, max_units}
@@ -110,7 +124,7 @@ func (s *server) rackList(w http.ResponseWriter, r *http.Request) {
 		"widths": store.RackWidths, "colors": store.CableColors, "media": store.CableMedia, "max_units": store.MaxRackUnits})
 }
 
-// POST /api/racks {name, units, width}
+// POST /api/racks {name, units, width} or {name, units, form: "box"}
 func (s *server) addRack(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -122,7 +136,17 @@ func (s *server) addRack(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	id, err := rd.AddRack(ctx, b.Name, b.Units, b.width())
+	var id int64
+	var err error
+	switch b.Form {
+	case "":
+		id, err = rd.AddRack(ctx, b.Name, b.Units, b.width())
+	case store.BoxForm:
+		id, err = rd.AddBox(ctx, b.Name, b.Units)
+	default:
+		writeError(w, http.StatusBadRequest, "form must be empty or box")
+		return
+	}
 	if err != nil {
 		s.manualError(w, "add the rack", err)
 		return

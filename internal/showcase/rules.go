@@ -80,6 +80,7 @@ var rules = func() map[string]rule {
 		"target_kind", "address_kind", "device_kind", "guest_kind", "kind_label", "proxy_label", "topic", "topic_label", "eol_state",
 		"warranty", "smart", "fs", "blocking", "flags", "test_result", "function", "severities", "arch", "tag", "slug", "socket",
 		"icons", "help", "missing", "nav", "default_page", "rule_kind", "name_pattern", "swos", "early_of", "guest_status", "icon_choice",
+		"racks.form", "items.mount", "items.across", "items.cols", "items.edge", // a media box, and how its gear sits
 		"width", "fit", "align", "size", "columns", "content", "manual_fields", "volume", "volume_size", "used", "errors", "progress", "anchor", "ignored",
 		// versions and what is said about them in public
 		"version", "latest", "fixed", "os", "os_version", "product", "notes",

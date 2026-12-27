@@ -14,6 +14,11 @@ import (
 
 // Racks (decision 0019): drawn by the user, never by discovery. Units are
 // numbered from the bottom: U1 is the lowest slot.
+//
+// A media box (decision 0145) is a rack of the form "box": its units are the
+// numbered holes of the backboard, hole 1 lowest. An item there lies flat or
+// stands upright, at the left, middle or right, and takes one to three thirds of
+// the box's width: what takes different thirds can share holes.
 
 // MaxRackUnits is the tallest rack that can be drawn.
 const MaxRackUnits = 60
@@ -26,13 +31,66 @@ var RackWidths = []int{19, 10}
 var RackItemKinds = []string{"server", "storage", "switch", "router", "patch", "ups", "battery", "pdu",
 	"kvm", "console", "shelf", "cable", "blank", "fan", "computer", "other"}
 
+// BoxForm is the Form of a media box. Its Units are holes, at most MaxRackUnits.
+const BoxForm = "box"
+
+// BoxMounts are the ways an item sits in a media box: lying flat, or upright.
+var BoxMounts = []string{"", "upright"}
+
+// BoxAcross are the places across a media box; "" is the middle.
+var BoxAcross = []string{"", "left", "right"}
+
+// columns are the thirds of a box's width an item takes, as bits from the left.
+// Two thirds in the middle reach into all three.
+func (it RackItem) columns() int {
+	switch {
+	case it.Cols >= 3 || (it.Cols == 2 && it.Across == ""):
+		return 0b111
+	case it.Cols == 2 && it.Across == "left":
+		return 0b011
+	case it.Cols == 2:
+		return 0b110
+	case it.Across == "left":
+		return 0b001
+	case it.Across == "right":
+		return 0b100
+	}
+	return 0b010
+}
+
 // Rack is a rack and everything mounted in it, bottom first.
 type Rack struct {
 	ID    int64      `json:"id"`
 	Name  string     `json:"name"`
 	Units int        `json:"units"`
-	Width int        `json:"width"`
+	Width int        `json:"width"`          // of a rack; a box ignores it
+	Form  string     `json:"form,omitempty"` // "" = a rack, "box" = a media box
 	Items []RackItem `json:"items"`
+}
+
+// Box reports a media box.
+func (r Rack) Box() bool { return r.Form == BoxForm }
+
+// Where says where an item is: "U4", "U4–U5", or in a box "holes 1–9, left side".
+func (r Rack) Where(it RackItem) string {
+	top := it.Position + it.Height - 1
+	if !r.Box() {
+		if it.Height > 1 {
+			return fmt.Sprintf("U%d–U%d", it.Position, top)
+		}
+		return fmt.Sprintf("U%d", it.Position)
+	}
+	out := fmt.Sprintf("hole %d", it.Position)
+	if it.Height > 1 {
+		out = fmt.Sprintf("holes %d–%d", it.Position, top)
+	}
+	switch {
+	case it.Across != "":
+		out += ", " + it.Across + " side"
+	case it.Cols == 1:
+		out += ", middle"
+	}
+	return out
 }
 
 // RackSides are the rails an item can be screwed to.
@@ -67,6 +125,13 @@ type RackItem struct {
 	Slot     int    `json:"slot,omitempty"`  // its place on the shelf, 0 = left
 	Side     string `json:"side,omitempty"`  // front (or "") or rear
 	Depth    string `json:"depth,omitempty"` // full, half or "" = by kind
+	// A media box's (decision 0145). Mount: "" = lying flat, or "upright". Across: "left", "right" or "" = the
+	// middle. Cols: the thirds of the width it takes, 1–3 (0 = the usual: two flat, one upright). Edge: where its
+	// ports face, "" = the usual (up, or toward the middle when upright).
+	Mount  string `json:"mount,omitempty"`
+	Across string `json:"across,omitempty"`
+	Cols   int    `json:"cols,omitempty"`
+	Edge   string `json:"edge,omitempty"`
 	// Gear is the exact model (decision 0119); a linked device's own model goes first. Parts are its add-ons, slot → part.
 	Gear  string            `json:"gear,omitempty"`
 	Parts map[string]string `json:"parts,omitempty"`
@@ -103,9 +168,9 @@ func cleanRack(name string, units, width int) (string, error) {
 func (s *Store) Racks(ctx context.Context) ([]Rack, error) {
 	out := []Rack{}
 	idx := map[int64]int{}
-	err := s.each(ctx, "rack", `SELECT id, name, units, width FROM rack ORDER BY id`, func(rows *sql.Rows) error {
+	err := s.each(ctx, "rack", `SELECT id, name, units, width, form FROM rack ORDER BY id`, func(rows *sql.Rows) error {
 		var r Rack
-		if err := rows.Scan(&r.ID, &r.Name, &r.Units, &r.Width); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Units, &r.Width, &r.Form); err != nil {
 			return err
 		}
 		r.Items = []RackItem{}
@@ -117,11 +182,11 @@ func (s *Store) Racks(ctx context.Context) ([]Rack, error) {
 		return nil, err
 	}
 	err = s.each(ctx, "rack_item", `SELECT id, rack_id, kind, coalesce(device_id, ''), label, model, preset, ports, position, height,
-		coalesce(shelf_id, 0), slot, side, depth, gear, parts FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
+		coalesce(shelf_id, 0), slot, side, depth, gear, parts, mount, across, cols, edge FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
 		var it RackItem
 		var parts string
 		if err := rows.Scan(&it.ID, &it.RackID, &it.Kind, &it.DeviceID, &it.Label, &it.Model, &it.Preset, &it.Ports, &it.Position, &it.Height,
-			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts); err != nil {
+			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts, &it.Mount, &it.Across, &it.Cols, &it.Edge); err != nil {
 			return err
 		}
 		it.Parts = readParts(parts)
@@ -146,9 +211,23 @@ func (s *Store) AddRack(ctx context.Context, name string, units, width int) (int
 	if err != nil {
 		return 0, err
 	}
+	return s.addRack(ctx, name, units, width, "")
+}
+
+// AddBox draws a new, empty media box with that many holes and returns its ID.
+func (s *Store) AddBox(ctx context.Context, name string, holes int) (int64, error) {
+	// A box has no 19" or 10" rails; its width column holds the default.
+	name, err := cleanRack(name, holes, RackWidths[0])
+	if err != nil {
+		return 0, err
+	}
+	return s.addRack(ctx, name, holes, RackWidths[0], BoxForm)
+}
+
+func (s *Store) addRack(ctx context.Context, name string, units, width int, form string) (int64, error) {
 	var id int64
-	err = s.rackChange(ctx, func(tx *sql.Tx) (string, string, error) {
-		res, err := tx.ExecContext(ctx, `INSERT INTO rack (name, units, width) VALUES (?, ?, ?)`, name, units, width)
+	err := s.rackChange(ctx, func(tx *sql.Tx) (string, string, error) {
+		res, err := tx.ExecContext(ctx, `INSERT INTO rack (name, units, width, form) VALUES (?, ?, ?, ?)`, name, units, width, form)
 		if err != nil {
 			return "", "", rackConflict(fmt.Errorf("store: add rack: %w", err), name)
 		}
@@ -165,11 +244,21 @@ func (s *Store) UpdateRack(ctx context.Context, id int64, name string, units, wi
 		return err
 	}
 	return s.rackChange(ctx, func(tx *sql.Tx) (string, string, error) {
+		var form string
+		if err := tx.QueryRowContext(ctx, `SELECT form FROM rack WHERE id = ?`, id).Scan(&form); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", "", ErrNotFound
+			}
+			return "", "", err
+		}
 		var top sql.NullInt64
 		if err := tx.QueryRowContext(ctx, `SELECT max(position + height - 1) FROM rack_item WHERE rack_id = ?`, id).Scan(&top); err != nil {
 			return "", "", err
 		}
 		if top.Valid && int(top.Int64) > units {
+			if form == BoxForm {
+				return "", "", fmt.Errorf("%w: something is mounted at hole %d; move it before making the box %d holes", ErrConflict, top.Int64, units)
+			}
 			return "", "", fmt.Errorf("%w: something is mounted at U%d; move it before making the rack %dU", ErrConflict, top.Int64, units)
 		}
 		res, err := tx.ExecContext(ctx, `UPDATE rack SET name = ?, units = ?, width = ? WHERE id = ?`, name, units, width, id)
@@ -198,23 +287,35 @@ func (s *Store) DeleteRack(ctx context.Context, id int64) error {
 }
 
 // checkSpace returns an error unless the item fits in its rack: inside it, and
-// clear of everything on the same side, and of full-depth gear on either.
-func checkSpace(ctx context.Context, tx *sql.Tx, id int64, it RackItem) error {
-	var units int
-	var name string
-	if err := tx.QueryRowContext(ctx, `SELECT units, name FROM rack WHERE id = ?`, it.RackID).Scan(&units, &name); err != nil {
+// clear of everything on the same side, and of full-depth gear on either. In a
+// media box it must be clear of what takes the same third of the width.
+func checkSpace(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
+	r := Rack{ID: it.RackID}
+	if err := tx.QueryRowContext(ctx, `SELECT units, name, form FROM rack WHERE id = ?`, it.RackID).Scan(&r.Units, &r.Name, &r.Form); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("%w: no such rack", ErrInvalid)
 		}
 		return err
 	}
+	if err := settleForm(r, it); err != nil {
+		return err
+	}
 	if it.Height < 1 || it.Height > MaxRackUnits {
+		if r.Box() {
+			return fmt.Errorf("%w: it must cover 1 to %d holes", ErrInvalid, MaxRackUnits)
+		}
 		return fmt.Errorf("%w: height must be 1 to %d U", ErrInvalid, MaxRackUnits)
 	}
-	if it.Position < 1 || it.Position+it.Height-1 > units {
-		return fmt.Errorf("%w: U%d–U%d doesn't fit in %s (%dU)", ErrInvalid, it.Position, it.Position+it.Height-1, name, units)
+	if it.Position < 1 || it.Position+it.Height-1 > r.Units {
+		size := fmt.Sprintf("%dU", r.Units)
+		if r.Box() {
+			size = fmt.Sprintf("%d holes", r.Units)
+		}
+		holes := *it
+		holes.Across, holes.Cols = "", 0
+		return fmt.Errorf("%w: %s doesn't fit in %s (%s)", ErrInvalid, r.Where(holes), r.Name, size)
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT i.position, i.height, i.label, i.model, i.kind, i.side, i.depth, coalesce(d.name, '')
+	rows, err := tx.QueryContext(ctx, `SELECT i.position, i.height, i.label, i.model, i.kind, i.side, i.depth, i.mount, i.across, i.cols, coalesce(d.name, '')
 		FROM rack_item i LEFT JOIN device d ON d.id = i.device_id
 		WHERE i.rack_id = ? AND i.id != ? AND i.shelf_id IS NULL AND i.position <= ? AND i.position + i.height - 1 >= ?
 		ORDER BY i.position`, it.RackID, id, it.Position+it.Height-1, it.Position)
@@ -225,37 +326,65 @@ func checkSpace(ctx context.Context, tx *sql.Tx, id int64, it RackItem) error {
 	for rows.Next() {
 		var o RackItem
 		var dev string
-		if err := rows.Scan(&o.Position, &o.Height, &o.Label, &o.Model, &o.Kind, &o.Side, &o.Depth, &dev); err != nil {
+		if err := rows.Scan(&o.Position, &o.Height, &o.Label, &o.Model, &o.Kind, &o.Side, &o.Depth, &o.Mount, &o.Across, &o.Cols, &dev); err != nil {
 			return err
 		}
-		if o.Side != it.Side && !o.FullDepth() && !it.FullDepth() {
+		if r.Box() {
+			if o.columns()&it.columns() == 0 {
+				continue
+			}
+		} else if o.Side != it.Side && !o.FullDepth() && !it.FullDepth() {
 			continue
 		}
 		where := ""
 		if o.Side != it.Side {
 			where = " from the other side"
 		}
-		units := fmt.Sprintf("U%d", o.Position)
-		if o.Height > 1 {
-			units += fmt.Sprintf("–U%d", o.Position+o.Height-1)
-		}
-		return fmt.Errorf("%w: %s already fills %s%s", ErrConflict, cmp.Or(o.Label, dev, o.Model, o.Kind), units, where)
+		return fmt.Errorf("%w: %s already fills %s%s", ErrConflict, cmp.Or(o.Label, dev, o.Model, o.Kind), r.Where(o), where)
 	}
 	return rows.Err()
+}
+
+// settleForm drops what doesn't apply to the kind of rack the item is in: a box
+// has no rear or depth, a rack no places across. In a box the ports of something
+// lying flat face up or down, those of something upright left or right, and a
+// shelf spans it.
+func settleForm(r Rack, it *RackItem) error {
+	if !r.Box() {
+		it.Mount, it.Across, it.Cols, it.Edge = "", "", 0, ""
+		return nil
+	}
+	it.Side, it.Depth = "front", ""
+	switch {
+	case it.Kind == "shelf":
+		it.Mount, it.Across, it.Cols = "", "", 3
+	case it.Cols == 0 && it.Mount == "":
+		it.Cols = 2
+	case it.Cols == 0:
+		it.Cols = 1
+	}
+	ends := []string{"", "top", "bottom"}
+	if it.Mount != "" {
+		ends = []string{"", "left", "right"}
+	}
+	if !slices.Contains(ends, it.Edge) {
+		return fmt.Errorf("%w: ports of something %s face %s or %s", ErrInvalid, map[bool]string{true: "upright", false: "lying flat"}[it.Mount != ""], ends[1], ends[2])
+	}
+	return nil
 }
 
 // onShelf gives an item its shelf's place, or refuses the shelf.
 func onShelf(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 	var sh RackItem
 	var above sql.NullInt64
-	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, label, model, position, height, side, shelf_id FROM rack_item WHERE id = ?`, it.ShelfID).
-		Scan(&sh.RackID, &sh.Kind, &sh.Label, &sh.Model, &sh.Position, &sh.Height, &sh.Side, &above)
+	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, label, model, position, height, side, shelf_id, mount FROM rack_item WHERE id = ?`, it.ShelfID).
+		Scan(&sh.RackID, &sh.Kind, &sh.Label, &sh.Model, &sh.Position, &sh.Height, &sh.Side, &above, &sh.Mount)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return fmt.Errorf("%w: no such shelf", ErrInvalid)
 	case err != nil:
 		return err
-	case it.ShelfID == id || above.Valid || !slices.Contains(shelfKinds, sh.Kind):
+	case it.ShelfID == id || above.Valid || sh.Mount != "" || !slices.Contains(shelfKinds, sh.Kind):
 		return fmt.Errorf("%w: nothing can stand on %s", ErrInvalid, sh.name())
 	}
 	var on, own int
@@ -270,6 +399,7 @@ func onShelf(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 		return fmt.Errorf("%w: a shelf holds at most %d things", ErrConflict, MaxOnShelf)
 	}
 	it.RackID, it.Position, it.Height, it.Side = sh.RackID, sh.Position, sh.Height, sh.Side
+	it.Mount, it.Across, it.Cols, it.Edge = "", "", 0, "" // it stands on the shelf, not against the backboard
 	return nil
 }
 
@@ -301,6 +431,14 @@ func cleanItem(it *RackItem) error {
 		return fmt.Errorf("%w: side must be front or rear", ErrInvalid)
 	case it.Depth != "" && it.Depth != "full" && it.Depth != "half":
 		return fmt.Errorf("%w: depth must be full or half", ErrInvalid)
+	case !slices.Contains(BoxMounts, it.Mount):
+		return fmt.Errorf("%w: mount must be upright or empty", ErrInvalid)
+	case !slices.Contains(BoxAcross, it.Across):
+		return fmt.Errorf("%w: across must be left, right or empty (the middle)", ErrInvalid)
+	case it.Cols < 0 || it.Cols > 3:
+		return fmt.Errorf("%w: cols: 1 to 3 thirds of the box", ErrInvalid)
+	case !slices.Contains([]string{"", "top", "bottom", "left", "right"}, it.Edge):
+		return fmt.Errorf("%w: edge must be top, bottom, left, right or empty", ErrInvalid)
 	case it.ShelfID < 0 || it.Slot < 0 || it.Slot > MaxOnShelf:
 		return fmt.Errorf("%w: no such place on a shelf", ErrInvalid)
 	}
@@ -344,7 +482,7 @@ func place(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 		return onShelf(ctx, tx, id, it)
 	}
 	it.Slot = 0
-	return checkSpace(ctx, tx, id, *it)
+	return checkSpace(ctx, tx, id, it)
 }
 
 // itemName is what an item is called in "Removed …".
@@ -371,9 +509,9 @@ func (s *Store) AddRackItem(ctx context.Context, it RackItem) (int64, error) {
 		if err := place(ctx, tx, 0, &it); err != nil {
 			return "", "", err
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts))
+		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge)
 		if err != nil {
 			return "", "", fmt.Errorf("store: add rack item: %w", err)
 		}
@@ -417,9 +555,9 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 			return "", "", fmt.Errorf("%w: take what stands on it off first", ErrConflict)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?,
-			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ? WHERE id = ?`,
+			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ?, mount = ?, across = ?, cols = ?, edge = ? WHERE id = ?`,
 			it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), id); err != nil {
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, id); err != nil {
 			return "", "", err
 		}
 		if err := carryShelf(ctx, tx, id, it); err != nil {
@@ -433,7 +571,7 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 			}
 		}
 		name, err := itemName(ctx, tx, id)
-		if was.RackID != it.RackID || was.Position != it.Position || was.ShelfID != it.ShelfID || was.Slot != it.Slot || was.Side != it.Side {
+		if was.RackID != it.RackID || was.Position != it.Position || was.ShelfID != it.ShelfID || was.Slot != it.Slot || was.Side != it.Side || was.Mount != it.Mount || was.Across != it.Across {
 			return "Moved " + name, "", err
 		}
 		return "Changed " + name, fmt.Sprintf("item %d", id), err // a form that saves as you type is one step
@@ -442,8 +580,8 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 
 func rackItem(ctx context.Context, tx *sql.Tx, id int64) (RackItem, error) {
 	it := RackItem{ID: id}
-	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, position, height, coalesce(shelf_id, 0), slot, side, depth FROM rack_item WHERE id = ?`, id).
-		Scan(&it.RackID, &it.Kind, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth)
+	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, position, height, coalesce(shelf_id, 0), slot, side, depth, mount, across, cols, edge FROM rack_item WHERE id = ?`, id).
+		Scan(&it.RackID, &it.Kind, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Mount, &it.Across, &it.Cols, &it.Edge)
 	if errors.Is(err, sql.ErrNoRows) {
 		return it, ErrNotFound
 	}
@@ -477,15 +615,23 @@ func (s *Store) SwapRackItems(ctx context.Context, a, b int64) error {
 		if lo.Position > hi.Position {
 			lo, hi = hi, lo
 		}
-		if x.RackID == y.RackID && x.Side == y.Side && lo.Position+lo.Height == hi.Position {
+		var boxes int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rack WHERE id IN (?, ?) AND form = ?`, x.RackID, y.RackID, BoxForm).Scan(&boxes); err != nil {
+			return "", "", err
+		}
+		if x.RackID != y.RackID && boxes == 1 {
+			return "", "", fmt.Errorf("%w: a media box is counted in holes, a rack in U: move them one at a time", ErrInvalid)
+		}
+		if x.RackID == y.RackID && x.Side == y.Side && x.Across == y.Across && lo.Position+lo.Height == hi.Position {
 			lo.Position, hi.Position = lo.Position+hi.Height, lo.Position
 		} else {
 			x.RackID, y.RackID = y.RackID, x.RackID
 			x.Position, y.Position = y.Position, x.Position
 			x.Side, y.Side = y.Side, x.Side
+			x.Across, y.Across = y.Across, x.Across // the place trades; each stays the way up it was
 		}
 		for _, it := range []RackItem{x, y} {
-			if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, position = ?, side = ? WHERE id = ?`, it.RackID, it.Position, it.Side, it.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, position = ?, side = ?, across = ? WHERE id = ?`, it.RackID, it.Position, it.Side, it.Across, it.ID); err != nil {
 				return "", "", err
 			}
 			if err := carryShelf(ctx, tx, it.ID, it); err != nil {
@@ -493,7 +639,7 @@ func (s *Store) SwapRackItems(ctx context.Context, a, b int64) error {
 			}
 		}
 		for _, it := range []RackItem{x, y} {
-			if err := checkSpace(ctx, tx, it.ID, it); err != nil {
+			if err := checkSpace(ctx, tx, it.ID, &it); err != nil {
 				return "", "", err
 			}
 		}

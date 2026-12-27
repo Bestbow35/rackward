@@ -230,7 +230,7 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
             <li key={r.id}>
               <span>{r.name}</span>
               <span className="muted">
-                {r.units - usedUnits(r)} of {r.units} U free
+                {r.units - usedUnits(r)} of {r.units} {r.form === "box" ? "holes" : "U"} free
                 {w && w.meters > 0 ? ` · ${watts(w.watts, w.estimated)}` : ""}
               </span>
             </li>

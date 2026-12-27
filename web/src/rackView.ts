@@ -3,6 +3,7 @@ import { isGear, socketFor } from "./gear";
 import type { Asset, Ports, PowerMeter, PowerReport, Rack, RackCable, RackItem, RackItemInput, RackItemKind, TopoLink, TopoNode } from "./api";
 import type { Wire, WireEnd } from "./RackCables";
 import { kindNames, type Preset } from "./hardware";
+import { isBox, sameColumn } from "./boxView";
 
 /** The model printed on a front: what the user typed, else what the device reports, else the drawing's name with
  * the item's own port count and height ("Switch, 24 ports" drawn with 48 is "Switch, 48 ports"). */
@@ -207,7 +208,7 @@ export function plugIntoLink(from: WireEnd, at: WireEnd, w: Wire, panels: Set<nu
 // --- where things fit (internal/store/rack.go has the same rules, and the last word) ---
 
 export type Face = "front" | "rear";
-type Placed = Pick<RackItem, "kind" | "height"> & Partial<Pick<RackItem, "side" | "depth">>;
+type Placed = Pick<RackItem, "kind" | "height"> & Partial<Pick<RackItem, "side" | "depth" | "mount" | "across" | "cols">>;
 
 const halfDepth = new Set<RackItemKind>(["switch", "router", "patch", "pdu", "kvm", "cable", "blank", "fan", "other"]);
 const holds = new Set<RackItemKind>(["shelf", "computer", "other"]);
@@ -218,7 +219,7 @@ export const sideOf = (it: Pick<RackItem, "side">): Face => it.side ?? "front";
 export const fullDepth = (it: Pick<RackItem, "kind" | "depth">) => (it.depth ? it.depth === "full" : !halfDepth.has(it.kind));
 
 /** Can other things stand on it? Only what is drawn as a shelf or a Raspberry Pi mount. */
-export const isShelf = (it: RackItem, look: Preset["look"]) => !it.shelf_id && holds.has(it.kind) && (look.t === "shelf" || look.t === "pi");
+export const isShelf = (it: RackItem, look: Preset["look"]) => !it.shelf_id && !it.mount && holds.has(it.kind) && (look.t === "shelf" || look.t === "pi");
 export const canShelve = (kind: RackItemKind) => !neverOnShelf.has(kind);
 export const onShelf = (r: Rack, shelf: number) => r.items.filter((it) => it.shelf_id === shelf).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
 
@@ -237,7 +238,9 @@ export function freeStarts(r: Rack, it: Placed, except = 0): number[] {
   const out: number[] = [];
   for (let position = r.units - it.height + 1; position >= 1; position--) {
     const here = { position, height: it.height };
-    if (!r.items.some((o) => o.id !== except && !o.shelf_id && overlap(o, here) && (sideOf(o) === sideOf(it) || fullDepth(o) || fullDepth(it)))) out.push(position);
+    // In a box, things that take different thirds of the width share holes; a rack has its two faces.
+    const clash = (o: RackItem) => (isBox(r) ? sameColumn(o, it) : sideOf(o) === sideOf(it) || fullDepth(o) || fullDepth(it));
+    if (!r.items.some((o) => o.id !== except && !o.shelf_id && overlap(o, here) && clash(o))) out.push(position);
   }
   return out;
 }
@@ -251,13 +254,17 @@ export function nudge(r: Rack, it: RackItem, up: boolean): number | undefined {
 /** Can two mounted items change places? Neighbours always can; others when each fits where the other was. */
 export function canSwap(racks: Rack[], a: RackItem, b: RackItem): boolean {
   if (a.id === b.id || a.shelf_id || b.shelf_id) return false;
-  const same = a.rack_id === b.rack_id && sideOf(a) === sideOf(b);
+  const rackOf = (it: RackItem) => racks.find((q) => q.id === it.rack_id);
+  const [ra, rb] = [rackOf(a), rackOf(b)];
+  if (ra && rb && isBox(ra) !== isBox(rb)) return false; // holes and units differ
+  const same = a.rack_id === b.rack_id && sideOf(a) === sideOf(b) && (a.across ?? "") === (b.across ?? "");
   if (same && a.height !== b.height && (a.position + a.height === b.position || b.position + b.height === a.position)) return true;
   const fits = (x: RackItem, at: RackItem) => {
     const r = racks.find((q) => q.id === at.rack_id);
     if (!r) return false;
     const without = { ...r, items: r.items.filter((it) => it.id !== a.id && it.id !== b.id) };
-    return freeStarts(without, { ...x, side: at.side }).includes(at.position);
+    // The place trades; each stays the way up it was.
+    return freeStarts(without, { ...x, side: at.side, across: at.across }).includes(at.position);
   };
   return fits(a, b) && fits(b, a) && !(same && overlap({ position: b.position, height: a.height }, { position: a.position, height: b.height }));
 }

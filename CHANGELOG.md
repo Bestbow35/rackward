@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Media boxes in Racks.** Add the enclosure in your wall as a box with numbered holes. Shelves and gear go in by hole number, gear lies flat on the backboard or stands upright, at
+  the left, middle or right, so several fit side by side, and the cables are drawn to it like in a rack.
+
 ## v1.24.0 — 2026-12-27
 
 - **Kubernetes apps are checked by their name.** Every name that leads to an app in your cluster and answers now has an uptime check on Services, a card on Home and, with HTTPS, its

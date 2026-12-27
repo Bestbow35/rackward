@@ -17,6 +17,7 @@ import { gearLibrary, isGear, isNetwork, sockets } from "./gear";
 import { statusOf } from "./DeviceNodeView";
 import { bmcKind } from "./bmc";
 import { lampOf, modelText, upsScreen, type Lamp } from "./rackView";
+import { edgeOf } from "./boxView";
 
 export interface FaceProps {
   item: RackItem;
@@ -534,6 +535,53 @@ export function ShelfThing({ item, preset, node, live, widthPx, heightPx, plugs,
           <Jack key={i} ctx={ctx} k={`p${i + 1}`} kind="rj45" title={`Port ${i + 1}`} num={String(i + 1)} />
         ))}
         {((node && !phys.length) || plugs?.has("nic")) && <NetJack ctx={ctx} on={!!node && !phys.length && statusOf(node) === "up"} num="net" />}
+      </span>
+    </span>
+  );
+}
+
+/** How deep the row of ports of a thing in a media box is drawn. */
+const STRIP = 40;
+
+/** Something mounted on a media box's backboard (decision 0145): its footprint, to scale, with its ports along the
+ * side they face. Upright gear has the same row of ports, turned. */
+export function BoxFace({ item, preset, node, live, widthPx, heightPx, plugs, selected, onPort, mgmt, ups }: Omit<FaceProps, "narrow" | "thumb" | "slim">) {
+  const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
+  const look = preset.look;
+  const edge = edgeOf(item);
+  const turned = edge === "left" || edge === "right";
+  const length = turned ? heightPx : widthPx;
+  const strip = Math.min(STRIP, Math.floor((turned ? widthPx : heightPx) * 0.6));
+  const name = item.label || node?.name || item.model || kindNames[item.kind];
+  const on = !!node && statusOf(node) === "up";
+  // A switch, a panel and an exact model draw the ports they have; anything else its network jacks.
+  const own = look.t === "switch" || look.t === "patch" || (isGear(preset) && !["server", "shelf"].includes(look.t) && !!preset.faces.front);
+  const small = { ["--ptw" as string]: "11px", ["--pt" as string]: "9px", ["--pnf" as string]: "6px" };
+  const ports = own ? (
+    <Main look={look} item={item} preset={preset} node={node} live={live} on={on} ups={ups} ctx={ctx} narrow mainW={Math.max(20, length - 10)} mainH={Math.max(8, strip - 4)} />
+  ) : live?.ports.some((p) => p.physical) ? (
+    <Nics live={live} ctx={ctx} mgmt={mgmt ?? { kind: "BMC", on: false }} />
+  ) : (
+    <span className="hw-net" style={small}>
+      {(mgmt?.name || plugs?.has("bmc")) && <BmcJack ctx={ctx} mgmt={mgmt ?? { kind: "BMC", on: false }} num={mgmt?.kind ?? "BMC"} />}
+      {(node || plugs?.has("nic")) && <NetJack ctx={ctx} on={on} num="net" />}
+    </span>
+  );
+  // Turned a quarter, the row is as long as the item is high.
+  const across = turned ? { width: length, height: strip, top: (heightPx - strip) / 2, left: (edge === "left" ? strip / 2 : widthPx - strip / 2) - length / 2 } : { height: strip };
+  const room = turned ? { [edge === "left" ? "paddingLeft" : "paddingRight"]: strip + 4 } : { [edge === "top" ? "paddingTop" : "paddingBottom"]: strip };
+  const style = "style" in look ? look.style : "generic";
+  return (
+    <span className={`hw box-face s-${style} e-${edge} ${turned ? "turned" : ""}`} style={room}>
+      <span className="box-strip" style={across}>
+        {ports}
+      </span>
+      <span className="box-text">
+        <span className="hw-name">
+          {node && <Led lamp={lampOf(node, ups)} />}
+          <span>{name}</span>
+        </span>
+        {(turned ? widthPx : heightPx) - strip > 34 && <span className="hw-sub">{modelText({ ...item, height: preset.height }, preset, node).replace(/,? \b\d+U\b/, "")}</span>}
       </span>
     </span>
   );

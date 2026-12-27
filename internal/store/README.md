@@ -71,6 +71,9 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   links it put behind a manual unmanaged switch. `suggestion` (one row per switch port): `SaveCycle` upserts the
   cycle's ones, deletes open ones that no longer qualify, keeps dismissed/accepted ones (`present = 0`).
   `AcceptSuggestion` makes the unmanaged switch + its cable in one transaction; `DismissSuggestion` (restore).
+- Media boxes (migration `00075`, decision 0145): a `rack` with `form = 'box'`, whose units are the numbered holes of its
+  backboard. Its items also have `mount` ('' flat, `upright`), `across` (`left` / '' middle / `right`), `cols` (thirds of the
+  width, 1–3) and `edge` (where the ports face). Items share holes when their thirds differ.
 - Racks (`rack.go`, migrations `00012` + `00013`, decision 0019): `rack(id, name, units, width 19|10)` and
   `rack_item(rack_id, kind, device_id NULL, label, model, preset, ports, position, height)`, written **only** by the API
   (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`); discovery never touches them.
