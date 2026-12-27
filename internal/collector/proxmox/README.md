@@ -10,6 +10,7 @@ storage and backups.
 | `/cluster/status` | `cluster/status.json` | node IPs (the node's mgmt IP) |
 | `/nodes` | `nodes.json` | nodes + online status (offline nodes: no further calls). No node online, or a guest on an online node with no name and an unknown state (Proxmox restarting its services), fails the read: nothing changes |
 | `/cluster/resources?type=vm` | `cluster/resources.json` | every VM/LXC: node, vmid, name, status, template |
+| `/nodes/<n>/qemu`; `/nodes/<n>/qemu/<vmid>/status/current` of a VM locked by `backup` (decision 0140, optional) | `nodes/<n>/qemu.json`; `nodes/<n>/qemu/<vmid>/status.json` | a VM that is off but started paused by its backup (`prelaunch`), or stopped since the cluster last heard, is stopped |
 | `/nodes/<n>/network` | `nodes/<n>/network.json` | NICs, bonds (`slaves`), bridges (`bridge_ports`), VLANs, addresses, `altnames` |
 | `/nodes/<n>/{qemu,lxc}/<vmid>/config` | `nodes/<n>/<type>/<vmid>/config.json` | `netN` lines → guest NIC MAC, bridge, VLAN tag |
 | `/nodes/<n>/lxc/<vmid>/interfaces` (running LXC, M5) | `nodes/<n>/lxc/<vmid>/interfaces.json` | the container's IPs (on the NIC with the same MAC) |

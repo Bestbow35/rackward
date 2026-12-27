@@ -265,10 +265,13 @@ func (s *server) widgetDefs(w http.ResponseWriter, r *http.Request) {
 		}
 		dto := WidgetDefDTO{Slug: d.Slug, Name: d.Name, Apps: d.Apps, Inputs: d.Inputs, URLHelp: d.URLHelp, NoURL: d.NoURL,
 			Docs: d.DocNames(), Internet: d.Internet, Custom: d.Custom, Borrow: []WidgetBorrow{}, ListLen: d.DefaultListLen(),
-			MinInterval: d.MinInterval, Local: d.Local, Scheme: d.Scheme, Info: d.Info,
+			MinInterval: d.MinInterval, Local: d.Local, Scheme: d.Scheme, Info: d.Info, Fields: []WidgetFieldDTO{},
 			Guide: WidgetGuideDTO{Needs: d.Guide.Needs, Steps: d.Guide.Steps, ReadOnly: d.Guide.ReadOnly, Failures: d.Guide.Failures}}
-		if dto.Apps == nil {
-			dto.Apps = []string{}
+		// The page reads every list as one: null would stop it ("Any JSON API" has no fields of its own).
+		for _, l := range []*[]string{&dto.Apps, &dto.Docs, &dto.Guide.Steps, &dto.Guide.Failures} {
+			if *l == nil {
+				*l = []string{}
+			}
 		}
 		dto.Credentials, dto.CredentialsWhat = d.Credentials()
 		if dto.CredentialsWhat == nil {

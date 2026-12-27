@@ -236,7 +236,8 @@ If `base_url` is `https://…`, the session cookie is marked `Secure`.
 **Rackward reads:** nodes, VMs, LXCs, bridges, bonds and NICs, guest NIC MACs, guest IPs, disks +
 SMART, storage, backup jobs.
 M1 reads `/version`, `/cluster/status`, `/nodes`, `/cluster/resources?type=vm`,
-`/nodes/<node>/network` and each guest's `/config`. M5 adds each running container's
+`/nodes/<node>/network` and each guest's `/config`. `/nodes/<node>/qemu`, and `/qemu/<vmid>/status/current` of a VM that is being
+backed up, tell a VM that runs from one that only its backup started (decision 0140). M5 adds each running container's
 `/lxc/<vmid>/interfaces` and, for running VMs with the agent option on, the guest agent's
 `/qemu/<vmid>/agent/network-get-interfaces` (the guests' IPs, for service checks, §11), plus the
 port numbers in URLs in a guest's **Notes**. M7 adds health, read every `schedule.health` (15 min) per

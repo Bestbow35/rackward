@@ -2,11 +2,14 @@ package checks
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
 	"maps"
 	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -484,5 +487,38 @@ func TestTargetsLeaveOutInternalAddresses(t *testing.T) {
 	want := map[string]string{"vm": "10.0.0.20", "ct": "10.0.0.20", "lan": "10.0.0.30"}
 	if !maps.Equal(got, want) {
 		t.Errorf("targets %v, want %v", got, want)
+	}
+}
+
+// A TLS port that wants a site name (Nginx Proxy Manager's 443) refuses the handshake and answers a plain request with
+// a 400. It is HTTPS all the same, whatever a source hinted, and its check passes.
+func TestDiscoverTLSThatRefuses(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	srv.TLS = &tls.Config{GetConfigForClient: func(*tls.ClientHelloInfo) (*tls.Config, error) { return nil, errors.New("no such name") }}
+	srv.StartTLS()
+	defer srv.Close()
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadRequest) }))
+	defer plain.Close()
+	for _, c := range []struct {
+		url, hint, proto string
+	}{{srv.URL, "", "https"}, {srv.URL, "http", "https"}, {srv.URL, "https", "https"}, {plain.URL, "", "http"}, {plain.URL, "http", "http"}} {
+		u, err := url.Parse(c.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		port, _ := strconv.Atoi(u.Port())
+		tg := Target{DeviceID: "npm", IPs: []string{"127.0.0.1"}}
+		d := &Discoverer{Ports: []Port{{port, "", false}}, DialTimeout: time.Second, HTTPTimeout: 2 * time.Second}
+		if c.hint != "" {
+			tg.Hints = []Hint{{Port: port, Scheme: c.hint}}
+		}
+		got := d.Probe(context.Background(), tg)
+		if len(got) != 1 || got[0].Protocol != c.proto || got[0].Name != strings.ToUpper(c.proto)+" :"+u.Port() || got[0].Kind != KindHTTP {
+			t.Errorf("%s, hint %q: %+v", c.proto, c.hint, got)
+			continue
+		}
+		if r := Run(context.Background(), Check{Kind: got[0].Kind, Target: got[0].Target, Timeout: 2 * time.Second}); !r.OK {
+			t.Errorf("%s, hint %q: its check fails: %+v", c.proto, c.hint, r)
+		}
 	}
 }

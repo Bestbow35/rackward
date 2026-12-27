@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,6 +35,13 @@ func main() {
 	}
 }
 
+// Files of the set that are wrong in a way byBrightness can't see. swapped: its SVGs are the wrong way round, its PNGs are
+// both white. blank: the variant for dark backgrounds is white on white; the main one has its own white tile.
+var (
+	swapped = map[string]bool{"backrest": true}
+	blank   = map[string]bool{"outline": true, "synology": true}
+)
+
 // variants: the icon for light backgrounds, and the one for dark ("" = none).
 func variants(name string, m meta) (string, string) {
 	light, dark := name, ""
@@ -43,7 +51,46 @@ func variants(name string, m meta) (string, string) {
 	if v := m.Colors["light"]; v != "" && v != light {
 		dark = v
 	}
+	switch {
+	case blank[name]:
+		dark = ""
+	case swapped[name] && dark != "":
+		light, dark = dark, light
+	}
 	return light, dark
+}
+
+// byBrightness swaps the two when the set has them the wrong way round (it does for Portainer, Ollama and others): the
+// icon for dark backgrounds is the brighter one.
+func byBrightness(src, light, dark string) (string, string) {
+	l, okL := brightness(filepath.Join(src, "png", light+".png"))
+	d, okD := brightness(filepath.Join(src, "png", dark+".png"))
+	if okL && okD && d < l {
+		return dark, light
+	}
+	return light, dark
+}
+
+// brightness is how bright the visible part of a PNG is on average, 0 to 1.
+func brightness(file string) (float64, bool) {
+	f, err := os.Open(file) //nolint:gosec // names from the set's own metadata
+	if err != nil {
+		return 0, false
+	}
+	defer func() { _ = f.Close() }()
+	img, err := png.Decode(f)
+	if err != nil {
+		return 0, false
+	}
+	var sum, seen float64
+	for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
+		for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
+			r, g, b, a := img.At(x, y).RGBA() // already multiplied by the alpha
+			sum += 0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(b)
+			seen += float64(a)
+		}
+	}
+	return sum / max(seen, 1), seen > 0
 }
 
 func run(src, out string, onlyPaths bool) error {
@@ -104,12 +151,15 @@ func run(src, out string, onlyPaths bool) error {
 		if err == nil && len(svg) <= icons.MaxSVG && icons.CheckSVG(svg) == nil {
 			return svg, "svg", nil
 		}
-		png, err := os.ReadFile(filepath.Join(src, "png", n+".png")) //nolint:gosec // names from the set's own metadata
-		return png, "png", err
+		raster, err := os.ReadFile(filepath.Join(src, "png", n+".png")) //nolint:gosec // names from the set's own metadata
+		return raster, "png", err
 	}
 	var index []icons.Icon
 	for _, p := range picks {
 		l, d := variants(p.name, p.m)
+		if d != "" {
+			l, d = byBrightness(src, l, d)
+		}
 		data, typ, err := one(l)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "icons: %s: no usable file: %v\n", p.app, err)
@@ -120,9 +170,9 @@ func run(src, out string, onlyPaths bool) error {
 			// Both variants share one type, so the page swaps them at once.
 			dd, dt, err := one(d)
 			if err == nil && dt != typ && typ == "svg" {
-				png, err2 := os.ReadFile(filepath.Join(src, "png", l+".png")) //nolint:gosec // names from the set's own metadata
+				raster, err2 := os.ReadFile(filepath.Join(src, "png", l+".png")) //nolint:gosec // names from the set's own metadata
 				if err2 == nil {
-					data, typ, ic.Type = png, "png", "png"
+					data, typ, ic.Type = raster, "png", "png"
 				}
 			}
 			if err == nil && dt == typ {

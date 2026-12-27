@@ -224,7 +224,7 @@ type Found struct {
 	Name     string // "HTTP :3000", "SSH"
 	IP       string
 	Port     int
-	Protocol string // http | https | tcp
+	Protocol string // http | https | tcp: what it speaks (https also when it answered only without, see classify)
 	Kind     Kind   // http | tcp
 	Target   string // the check target: URL or host:port
 	Insecure bool   // https whose certificate doesn't verify
@@ -341,15 +341,18 @@ func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 		_, hinted := hint[port]
 		f := Found{DeviceID: t.DeviceID, IP: ip, Port: port, Hinted: hinted, Claim: t.Parent}
 		hostPort := net.JoinHostPort(ip, strconv.Itoa(port))
-		scheme, insecure := "", false
+		scheme, insecure, tlsPort := "", false, false
 		if !p.TCP && hint[port] != "tcp" {
-			scheme, insecure = classify(ctx, hostPort, hint[port], httpT)
+			scheme, insecure, tlsPort = classify(ctx, hostPort, hint[port], httpT)
 		}
 		switch scheme {
 		case "http", "https":
 			f.Protocol, f.Kind, f.Insecure = scheme, KindHTTP, insecure
 			f.Target = scheme + "://" + hostPort + "/"
-			f.Name = strings.ToUpper(scheme) + " :" + strconv.Itoa(port)
+			if tlsPort {
+				f.Protocol = "https"
+			}
+			f.Name = strings.ToUpper(f.Protocol) + " :" + strconv.Itoa(port)
 		default:
 			f.Protocol, f.Kind, f.Target = "tcp", KindTCP, hostPort
 			f.Name = p.Name
@@ -376,41 +379,61 @@ func ipLess(a, b string) bool {
 // HTTP), then HTTP. A hint for http tries HTTP first. insecure = HTTPS whose
 // certificate doesn't verify (a self-signed lab cert, or a cert for a name
 // rather than the IP).
-func classify(ctx context.Context, hostPort, hint string, timeout time.Duration) (scheme string, insecure bool) {
+//
+// tlsPort: it speaks TLS but refuses a caller without a site name or a client
+// certificate, as Nginx Proxy Manager does on 443. Then scheme is how it can
+// still be checked: the "400: this is an HTTPS port" a plain request gets.
+func classify(ctx context.Context, hostPort, hint string, timeout time.Duration) (scheme string, insecure, tlsPort bool) {
 	order := []string{"https", "http"}
 	if hint == "http" {
 		order = []string{"http", "https"}
 	}
 	for _, s := range order {
-		ok, bad := answersHTTP(ctx, s+"://"+hostPort+"/", false, timeout)
-		if ok {
-			return s, false
-		}
-		if s == "https" && bad {
-			if ok, _ := answersHTTP(ctx, s+"://"+hostPort+"/", true, timeout); ok {
-				return s, true
+		status, err := getStatus(ctx, s+"://"+hostPort+"/", false, timeout)
+		if s == "http" && status == http.StatusBadRequest && hint == "http" {
+			// Maybe a TLS port all the same: ask it before believing the hint.
+			if s, insecure, tlsPort := classify(ctx, hostPort, "", timeout); s != "" {
+				return s, insecure, tlsPort
 			}
 		}
+		if err == nil {
+			return s, false, tlsPort
+		}
+		if s != "https" {
+			continue
+		}
+		var cve *tls.CertificateVerificationError
+		if errors.As(err, &cve) {
+			if _, err = getStatus(ctx, s+"://"+hostPort+"/", true, timeout); err == nil {
+				return s, true, false
+			}
+		}
+		tlsPort = tlsPort || refusedTLS(err)
 	}
-	return "", false
+	return "", false, false
 }
 
-// answersHTTP reports whether u gives any HTTP response, and whether it failed
-// only because the TLS certificate didn't verify.
-func answersHTTP(ctx context.Context, u string, insecure bool, timeout time.Duration) (ok, badCert bool) {
+// refusedTLS: the other side answered in TLS, with an alert that ends the
+// connection. What doesn't speak TLS can't send one.
+func refusedTLS(err error) bool {
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "remote error"
+}
+
+// getStatus asks u once and returns the HTTP status it answered with.
+func getStatus(ctx context.Context, u string, insecure bool, timeout time.Duration) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return false, false
+		return 0, err
 	}
 	req.Header.Set("User-Agent", "rackward-discovery")
 	resp, err := httpClient(insecure).Do(req)
 	if err != nil {
-		var cve *tls.CertificateVerificationError
-		return false, errors.As(err, &cve)
+		return 0, err
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<10))
 	_ = resp.Body.Close()
-	return true, false
+	return resp.StatusCode, nil
 }

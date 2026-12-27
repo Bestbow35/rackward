@@ -6,6 +6,15 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.22.1 — 2026-12-27
+
+Fixes only:
+
+- **Adding a widget to the strip at the top of Home works again** (*Edit*, then *Add* in the strip). It stopped the whole page, for everyone. So did choosing *Any JSON API* for a card.
+- **No more "guests down" for VMs that were off all along.** Proxmox briefly starts a switched-off VM to back it up, and Rackward took that for the VM starting and stopping.
+- **Port 443 of Nginx Proxy Manager is HTTPS**, not "plain HTTP: logins cross the internet unencrypted". It corrects itself a minute or so after the upgrade.
+- **Icons you can see.** Portainer, Proxmox Backup Server, Ollama, Backrest and a few more had their light and dark versions swapped.
+
 ## v1.22.0 — 2026-12-26
 
 - **Kubernetes and K3s** are a new source: the nodes, every app with its state and image updates, open ports, and Ingress names on Domains with the app behind each. An app stays the same

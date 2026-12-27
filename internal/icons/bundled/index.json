@@ -928,8 +928,7 @@
  {
   "app": "outline",
   "name": "outline",
-  "type": "svg",
-  "on_dark": true
+  "type": "svg"
  },
  {
   "app": "overseerr",
@@ -1324,8 +1323,7 @@
  {
   "app": "synology",
   "name": "synology",
-  "type": "svg",
-  "on_dark": true
+  "type": "svg"
  },
  {
   "app": "tandoor",

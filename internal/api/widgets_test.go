@@ -247,6 +247,11 @@ func TestInternetWidgetsSwitch(t *testing.T) {
 	if b := defs(); !strings.Contains(b, `"slug":"nextdns"`) || !strings.Contains(b, `"internet":true`) {
 		t.Error("switch on: NextDNS not offered")
 	}
+	// The page reads every list as one: a null stopped it when "Any JSON API", which has no fields, was picked.
+	if b := defs(); strings.Contains(b, ":null") {
+		i := strings.Index(b, ":null")
+		t.Errorf("a list is null: …%s", b[max(0, i-200):i+5])
+	}
 	if resp, body := do(t, l.c, "POST", l.url+"/api/home/widgets", `{"tile":"service:1","slug":"nextdns","settings":{"profile":"x"},"secrets":{"key":"k"}}`); resp.StatusCode != 201 {
 		t.Errorf("switch on: add %d %s", resp.StatusCode, body)
 	}

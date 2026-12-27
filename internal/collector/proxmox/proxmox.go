@@ -201,6 +201,10 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 	if err := json.Unmarshal(raw[FileResources], &res); err != nil {
 		return nil, fmt.Errorf("proxmox %s: %w", FileResources, err)
 	}
+	c.fetchBackingUp(ctx, raw, res, online)
+	if err := settleBackups(raw, &res); err != nil {
+		return nil, err
+	}
 	type job struct {
 		node, typ string
 		vmid      int
@@ -364,6 +368,9 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		return nil, err
 	}
 	if err := reporting(nodes, res); err != nil {
+		return nil, err
+	}
+	if err := settleBackups(raw, &res); err != nil {
 		return nil, err
 	}
 	var healthNodes []string

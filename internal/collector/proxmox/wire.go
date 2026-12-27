@@ -287,6 +287,10 @@ func WireType(file string) any {
 		return &VzdumpRun{}
 	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/network.json"):
 		return &Network{}
+	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/qemu.json"):
+		return &VMList{}
+	case strings.HasPrefix(file, "nodes/") && strings.Contains(file, "/qemu/") && strings.HasSuffix(file, "/status.json"):
+		return &VMStatus{}
 	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/config.json"):
 		return &GuestConfig{}
 	case strings.HasPrefix(file, "nodes/") && strings.HasSuffix(file, "/interfaces.json"):

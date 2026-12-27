@@ -965,7 +965,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   };
 
   // Drawn by the page itself (a clock, a note): nothing is read, and there is only one way to show it.
-  const drawn = def.fields.every((f) => f.format === "clock" || f.format === "note" || f.format === "attention");
+  const drawn = def.fields.length > 0 && def.fields.every((f) => f.format === "clock" || f.format === "note" || f.format === "attention");
   const allKeys = [...def.fields.map((f) => f.key), ...custom.map((c) => c.key)];
   // Rows that aren't set (absent in the test) aren't offered.
   const unchosen = allKeys.filter((k) => !chosen.some((c) => c.key === k) && !valueOf(k)?.absent);
