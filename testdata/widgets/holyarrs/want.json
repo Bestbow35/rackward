@@ -9,7 +9,7 @@
     "key": "decisions",
     "label": "Needs a decision",
     "format": "number",
-    "value": 3
+    "value": 5
   },
   {
     "key": "requests",

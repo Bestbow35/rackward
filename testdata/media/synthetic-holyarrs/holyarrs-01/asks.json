@@ -133,10 +133,56 @@
       "asked_at": "2026-12-20T12:00:00Z",
       "decided_at": "2026-12-23T11:50:00Z",
       "adding": true
+    },
+    {
+      "id": 11,
+      "kind": "artist",
+      "tmdb_id": "",
+      "name": "Paper Lanterns",
+      "albums": [
+        {
+          "name": "Second Light"
+        }
+      ],
+      "album_words": "Second Light",
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 202,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "downloading"
+      },
+      "download": {
+        "phase": "downloading",
+        "progress": 0.6
+      }
+    },
+    {
+      "id": 12,
+      "kind": "artist",
+      "tmdb_id": "",
+      "name": "Paper Lanterns",
+      "albums": [
+        {
+          "name": "Last Light"
+        }
+      ],
+      "album_words": "Last Light",
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 202,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "waiting_on_admin"
+      },
+      "download": {
+        "phase": "needs_a_decision",
+        "progress": 1
+      }
     }
   ],
   "counts": {
     "pending": 1
   },
-  "total": 12
+  "total": 14
 }

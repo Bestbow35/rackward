@@ -15,6 +15,7 @@ moves to it loses the whole Media page but the media server and the download cli
 - **What it needs a person for is stuck at once** (a decision, an approved title that was deleted since or never added), as a blocked import in Radarr is. A title that isn't kept
   up to date *waits*: nothing looks for it, and that may be meant.
 - **Downloads nobody asked for** are listed as those of Radarr and Sonarr are. They have HolyArrs' download number, below zero, so they can't be taken for a request.
+- **Music goes by album.** An artist can have a request for each album and downloads nobody asked for, so a request has the downloads and decisions of its own albums only, and names them.
 - **It stands on several cards**: where people ask, and where movies, shows, and (when it keeps music) artists are found. Decision 0127 did the same for Tofa. The diagram keeps one shape
   whichever apps are used, and someone who moves over bit by bit has both on a card.
 - **Its library is compared** with the media server as Radarr's and Sonarr's are. A show's TMDB ID that is the same number as its TVDB or TVmaze ID isn't used:

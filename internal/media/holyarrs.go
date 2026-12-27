@@ -203,11 +203,14 @@ func holyNameless(s string) string {
 
 // holyDecisions has an item for each movie, episode, and track that waits for a person.
 type holyDecisions struct {
-	Items []struct {
-		Kind    string `json:"kind"`
-		TitleID int64  `json:"title_id"`
-		Reason  string `json:"reason,omitempty" scrub:"label"`
-	} `json:"items"`
+	Items []holyDecision `json:"items"`
+}
+
+type holyDecision struct {
+	Kind    string `json:"kind"`
+	TitleID int64  `json:"title_id"`
+	Album   string `json:"album,omitempty" scrub:"label"`
+	Reason  string `json:"reason,omitempty" scrub:"label"`
 }
 
 func (x *holyDecisions) tidy() {
@@ -216,20 +219,26 @@ func (x *holyDecisions) tidy() {
 	}
 }
 
+type holyAlbum struct {
+	Name string `json:"name" scrub:"label"`
+}
+
 type holyAsk struct {
-	ID          int64      `json:"id"`
-	Kind        string     `json:"kind"` // movie | show | artist
-	TmdbID      string     `json:"tmdb_id,omitempty" scrub:"guid"`
-	Name        string     `json:"name" scrub:"label"`
-	Year        *int       `json:"year,omitempty"`
-	State       string     `json:"state"` // asked | approved | turned_down | available
-	TitleID     *int64     `json:"title_id,omitempty"`
-	AskedAt     time.Time  `json:"asked_at"`
-	DecidedAt   *time.Time `json:"decided_at,omitempty"`
-	AvailableAt *time.Time `json:"available_at,omitempty"`
-	FourK       bool       `json:"four_k,omitempty"`
-	Problem     string     `json:"problem,omitempty" scrub:"label"` // why an approved one won't come: its title was deleted since
-	Adding      bool       `json:"adding,omitempty"`
+	ID          int64       `json:"id"`
+	Kind        string      `json:"kind"` // movie | show | artist
+	TmdbID      string      `json:"tmdb_id,omitempty" scrub:"guid"`
+	Name        string      `json:"name" scrub:"label"`
+	Albums      []holyAlbum `json:"albums,omitempty"`                    // of an artist, the ones asked for; none: all of them
+	AlbumWords  string      `json:"album_words,omitempty" scrub:"label"` // those, in words
+	Year        *int        `json:"year,omitempty"`
+	State       string      `json:"state"` // asked | approved | turned_down | available
+	TitleID     *int64      `json:"title_id,omitempty"`
+	AskedAt     time.Time   `json:"asked_at"`
+	DecidedAt   *time.Time  `json:"decided_at,omitempty"`
+	AvailableAt *time.Time  `json:"available_at,omitempty"`
+	FourK       bool        `json:"four_k,omitempty"`
+	Problem     string      `json:"problem,omitempty" scrub:"label"` // why an approved one won't come: its title was deleted since
+	Adding      bool        `json:"adding,omitempty"`
 	Step        *struct {
 		// searching | downloading | importing | waiting_on_admin | waiting (nothing found yet) | not_out | not_kept
 		Kind   string     `json:"kind"`
@@ -241,6 +250,15 @@ type holyAsk struct {
 		Phase    string  `json:"phase"`
 		Progress float64 `json:"progress"`
 	} `json:"download,omitempty"`
+}
+
+// covers tells if something of a title is part of what was asked for: an artist can have an ask for each album, and
+// downloads nobody asked for. One that doesn't say its album could be any.
+func (x holyAsk) covers(title int64, album string) bool {
+	if x.TitleID == nil || *x.TitleID != title {
+		return false
+	}
+	return album == "" || len(x.Albums) == 0 || slices.Contains(x.Albums, holyAlbum{album})
 }
 
 func (x *holyAsks) tidy() {
@@ -386,18 +404,18 @@ func (s *Snapshot) parseHolyArrs(st *AppState, f map[string][]byte) error {
 	if err != nil {
 		return err
 	}
-	decide, reasons := map[string]int{}, map[int64]string{} // by title: a pack has an item for each episode
+	decide, decisions := map[string]int{}, []holyDecision{} // one for each title and album: a pack has an item for each episode
 	if err := decode(f, holyDecisionsFile, &holyDecisions{}, func(v *holyDecisions) {
 		for _, x := range v.Items {
-			if _, ok := reasons[x.TitleID]; !ok {
-				reasons[x.TitleID] = x.Reason
+			if !slices.ContainsFunc(decisions, func(d holyDecision) bool { return d.TitleID == x.TitleID && d.Album == x.Album }) {
+				decisions = append(decisions, x)
 				decide[x.Kind]++
 			}
 		}
 	}); err != nil {
 		return err
 	}
-	if err := s.parseHolyRequests(st, f, clients, reasons); err != nil {
+	if err := s.parseHolyRequests(st, f, clients, decisions); err != nil {
 		return err
 	}
 	holyCounts(st, decide, "needing a decision")
@@ -457,21 +475,17 @@ func holyRefs(st *AppState, f map[string][]byte) (map[string]Ref, error) {
 }
 
 // parseHolyRequests: what people asked for, then the downloads nobody asked for. Those have their number as a negative
-// one, which no ask has. reasons says why a title needs a decision.
-func (s *Snapshot) parseHolyRequests(st *AppState, f map[string][]byte, clients map[string]Ref, reasons map[int64]string) error {
+// one, which no ask has. decisions says why a title, or an album of it, needs one.
+func (s *Snapshot) parseHolyRequests(st *AppState, f map[string][]byte, clients map[string]Ref, decisions []holyDecision) error {
 	var downloads []holyDownload
 	if err := decode(f, holyDownloadsFile, &holyDownloads{}, func(v *holyDownloads) { downloads = v.Downloads }); err != nil {
 		return err
 	}
 	queue := map[string]int{}
-	byTitle := map[int64]holyDownload{}
 	for _, d := range downloads {
 		queue[d.Kind]++
-		if _, ok := byTitle[d.TitleID]; !ok {
-			byTitle[d.TitleID] = d
-		}
 	}
-	asked := map[int64]bool{}
+	var asked []holyAsk // the approved ones
 	if err := decode(f, holyAsksFile, &holyAsks{}, func(v *holyAsks) {
 		for _, x := range v.Asks {
 			k, ok := holyKinds[x.Kind]
@@ -480,12 +494,15 @@ func (s *Snapshot) parseHolyRequests(st *AppState, f map[string][]byte, clients 
 			}
 			tmdb, _ := strconv.Atoi(x.TmdbID)
 			var reason string
-			if x.TitleID != nil {
-				reason = reasons[*x.TitleID]
+			if i := slices.IndexFunc(decisions, func(d holyDecision) bool { return x.covers(d.TitleID, d.Album) }); i >= 0 {
+				reason = decisions[i].Reason
 			}
 			at := x.place(reason)
 			r := Request{App: st.Name, ID: int(x.ID), Type: k.request, Title: x.Name, Year: deref(x.Year), Status: 2, Created: x.AskedAt,
 				Updated: x.AskedAt, TmdbID: tmdb, Is4K: x.FourK, Said: &at}
+			if len(x.Albums) > 0 {
+				r.Title += " · " + cmp.Or(x.AlbumWords, x.Albums[0].Name)
+			}
 			if x.DecidedAt != nil {
 				r.Updated = *x.DecidedAt
 			}
@@ -495,12 +512,11 @@ func (s *Snapshot) parseHolyRequests(st *AppState, f map[string][]byte, clients 
 			case "turned_down":
 				r.Status = 3
 			case "approved":
-				if x.TitleID != nil {
-					asked[*x.TitleID] = true
-					if d, ok := byTitle[*x.TitleID]; ok {
-						r.Client = clients[d.Downloader]
-						at.downloadPath = holyDownloadPath(at.stage, d)
-					}
+				asked = append(asked, x)
+				// the newest that is on its way
+				if i := slices.IndexFunc(downloads, func(d holyDownload) bool { return x.covers(d.TitleID, d.Album) }); i >= 0 {
+					r.Client = clients[downloads[i].Downloader]
+					at.downloadPath = holyDownloadPath(at.stage, downloads[i])
 				}
 			}
 			s.Requests = append(s.Requests, r)
@@ -516,11 +532,15 @@ func (s *Snapshot) parseHolyRequests(st *AppState, f map[string][]byte, clients 
 	n := 0
 	for _, d := range downloads { // newest first
 		k, ok := holyKinds[d.Kind]
-		if !ok || asked[d.TitleID] || n == maxMonitored {
+		if !ok || n == maxMonitored || slices.ContainsFunc(asked, func(x holyAsk) bool { return x.covers(d.TitleID, d.Album) }) {
 			continue
 		}
 		n++
-		at := holyPhase(placed{progress: -1}, d.Phase, d.Progress, cmp.Or(reasons[d.TitleID], d.Text))
+		why := d.Text
+		if i := slices.IndexFunc(decisions, func(x holyDecision) bool { return x.TitleID == d.TitleID && x.Album == d.Album }); i >= 0 {
+			why = cmp.Or(decisions[i].Reason, why)
+		}
+		at := holyPhase(placed{progress: -1}, d.Phase, d.Progress, why)
 		at.downloadPath = holyDownloadPath(at.stage, d)
 		r := Request{App: st.Name, ID: -int(d.ID), Type: k.request, Title: d.Title, Year: deref(d.Year), Status: 2, Client: clients[d.Downloader], Said: &at}
 		if part := cmp.Or(d.Album, d.Covers); part != "" {

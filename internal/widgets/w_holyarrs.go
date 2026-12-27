@@ -2,6 +2,8 @@
 
 package widgets
 
+import "fmt"
+
 func init() {
 	register(&Def{
 		Slug: "holyarrs", Name: "HolyArrs", Own: true, Apps: []string{"holyarrs"}, Upstream: "Rackward",
@@ -16,10 +18,11 @@ func init() {
 			{Key: "decisions", Label: "Needs a decision", Format: FNumber, Default: true, From: []string{"decisions"},
 				Value: func(d Docs, _ *Conf) (any, error) {
 					a, err := list(d, "decisions", "items")
-					titles := map[any]bool{} // a pack has an item for each episode
+					titles := map[string]bool{} // each title and album once: a pack has an item for each episode
 					for _, x := range objs(a) {
 						id, _ := num(x["title_id"])
-						titles[id] = true
+						album, _ := x["album"].(string)
+						titles[fmt.Sprint(id, " ", album)] = true
 					}
 					return float64(len(titles)), err
 				}},

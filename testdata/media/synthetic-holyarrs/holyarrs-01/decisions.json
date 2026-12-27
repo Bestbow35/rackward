@@ -13,7 +13,14 @@
     {
       "kind": "artist",
       "title_id": 202,
-      "reason": "no file in the download matched the album's tracks"
+      "reason": "no file in the download matched the album's tracks",
+      "album": "First Light"
+    },
+    {
+      "kind": "artist",
+      "title_id": 202,
+      "album": "Last Light",
+      "reason": "more than one track has this name"
     }
   ]
 }

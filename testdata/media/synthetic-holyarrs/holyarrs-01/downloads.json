@@ -47,6 +47,30 @@
       "started_at": "2026-12-23T09:00:00Z",
       "album": "First Light",
       "text": "The import could not finish on its own; see Needs a decision."
+    },
+    {
+      "id": 35,
+      "phase": "downloading",
+      "progress": 0.6,
+      "title_id": 202,
+      "title": "Paper Lanterns",
+      "kind": "artist",
+      "downloader": "SABnzbd",
+      "path": "/data/downloads/Second.Light",
+      "started_at": "2026-12-23T09:00:00Z",
+      "album": "Second Light"
+    },
+    {
+      "id": 36,
+      "phase": "needs_a_decision",
+      "progress": 1,
+      "title_id": 202,
+      "title": "Paper Lanterns",
+      "kind": "artist",
+      "downloader": "SABnzbd",
+      "path": "/data/downloads/Last.Light",
+      "started_at": "2026-12-23T08:00:00Z",
+      "album": "Last Light"
     }
   ]
 }

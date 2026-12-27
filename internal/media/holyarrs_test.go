@@ -25,8 +25,8 @@ func TestHolyArrs(t *testing.T) {
 	for _, x := range a.Stats {
 		stats = append(stats, x.Label+" "+x.Value)
 	}
-	if !slices.Equal(stats, []string{"requests 12", "waiting for approval 1", "movies in queue 1", "shows in queue 2", "music in queue 1",
-		"shows needing a decision 1", "music needing a decision 1"}) {
+	if !slices.Equal(stats, []string{"requests 14", "waiting for approval 1", "movies in queue 1", "shows in queue 2", "music in queue 3",
+		"shows needing a decision 1", "music needing a decision 2"}) {
 		t.Errorf("stats %q", stats)
 	}
 	// An error that hasn't lasted isn't one, and an update is only good to know.
@@ -79,10 +79,12 @@ func TestHolyArrsStages(t *testing.T) {
 		{8, "sending@holyarrs-01", "isn't kept up to date", "/title/movie/9008", false, true},
 		{9, "sending@holyarrs-01", "deleted from the Library", "/title/movie/9009", true, false},
 		{10, "sending@holyarrs-01", "being added", "/title/movie/9010", false, false},
+		{11, "downloading@sabnzbd-01", "", "", false, false}, // two albums of one artist, and a third nobody asked for
+		{12, "importing@holyarrs-01", "more than one track has this name", "", true, false},
 		{-33, "downloading@sabnzbd-01", "", "", false, false},
 		{-34, "importing@holyarrs-01", "no file in the download matched", "", true, false},
 	}
-	if len(byID) != len(want) { // the downloads of asks 5 and 6 aren't listed twice
+	if len(byID) != len(want) { // the downloads of asks 5, 6, 11, and 12 aren't listed twice
 		t.Errorf("%d requests, want %d", len(byID), len(want))
 	}
 	for _, x := range want {
@@ -94,6 +96,9 @@ func TestHolyArrsStages(t *testing.T) {
 	}
 	if r := byID[5]; r.Progress != 0.4 || r.DownloadPath != "/data/downloads/Salt.Road.2025" || r.Year != 2025 {
 		t.Errorf("a download: %+v", r)
+	}
+	if r := byID[11]; r.Title != "Paper Lanterns · Second Light" || r.Type != "music" || r.Progress != 0.6 || r.DownloadPath != "/data/downloads/Second.Light" {
+		t.Errorf("an album somebody asked for: %+v", r)
 	}
 	if r := byID[-33]; r.Title != "Northern Line · S02E04" || r.Type != "tv" || r.Progress != 0.25 {
 		t.Errorf("one nobody asked for: %+v", r)
@@ -273,7 +278,7 @@ func TestHolyArrsFetch(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := parse(t, raw)
-	if a := s.app("holyarrs"); !a.Up || a.Version != "1.4.15" || len(s.Requests) != 12 || len(s.Libraries) != 1 || len(s.Libraries[0].Items) != 7 {
+	if a := s.app("holyarrs"); !a.Up || a.Version != "1.4.15" || len(s.Requests) != 14 || len(s.Libraries) != 1 || len(s.Libraries[0].Items) != 7 {
 		t.Errorf("app %+v, %d requests, libraries %+v", a, len(s.Requests), s.Libraries)
 	}
 	if !slices.Contains(seen, "/api/v1/asks?limit=40") {
