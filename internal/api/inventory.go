@@ -58,6 +58,7 @@ type Node struct {
 	// UniFi code "USPM24P" → "Switch Pro Max 24 PoE".
 	ModelName string       `json:"model_name,omitempty"`
 	MgmtIP    string       `json:"mgmt_ip,omitempty"`
+	TailscaleIP string     `json:"tailscale_ip,omitempty"`
 	Status    model.Status `json:"status"`
 	Present   bool         `json:"present"`
 	Observed  bool         `json:"observed,omitempty"`
@@ -551,7 +552,14 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 		}
 		shown[d.ID] = true
 		dto := ix.deviceDTO(d)
-		n := Node{ID: d.ID, Name: dto.Name, Kind: d.Kind, Vendor: d.Vendor, Model: d.Model, ModelName: s.modelName(ctx, d), MgmtIP: d.MgmtIP,
+		tsIP := ""
+		for _, a := range ix.st.Addresses {
+			if a.DeviceID == d.ID && a.Interface == "tailscale0" && !strings.Contains(a.IP, ":") && a.IP != d.MgmtIP {
+				tsIP = a.IP
+				break
+			}
+		}
+		n := Node{ID: d.ID, Name: dto.Name, Kind: d.Kind, Vendor: d.Vendor, Model: d.Model, ModelName: s.modelName(ctx, d), MgmtIP: d.MgmtIP, TailscaleIP: tsIP,
 			Status: dto.Status, Present: d.Present, Observed: d.Observed, Source: d.Source, Sources: dto.Sources, NoData: dto.NoData}
 		for _, x := range ix.byDev[d.ID] {
 			if x.Kind.IsPhysical() {

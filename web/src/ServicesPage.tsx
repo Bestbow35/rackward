@@ -255,7 +255,13 @@ function ServiceRow({ s, disk, win, open, onToggle }: { s: ServiceDTO; disk?: He
           {c.manual && s.source !== "manual" && <span className="badge">edited</span>}
         </td>
         <td className="mono small">
-          {checkText(c)}
+          {s.open_url ? (
+            <a className="linklike" href={s.open_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title={s.open_url}>
+              {s.open_url}
+            </a>
+          ) : (
+            checkText(c)
+          )}
           {c.insecure && (
             <span className="badge badge-warn" title="The TLS certificate isn't verified (self-signed, or not issued for this address)">
               cert not verified

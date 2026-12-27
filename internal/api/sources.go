@@ -70,6 +70,7 @@ func (s *server) sourceList(w http.ResponseWriter, r *http.Request) {
 // sourceLogos: the bundled icon of each source kind that is one product; the others get a drawn one in the UI.
 var sourceLogos = map[string]string{
 	"adguard": "adguard", "caddy": "caddy", "cloudflare": "cloudflared", "docker": "docker", "esxi": "esxi", "fritzbox": "fritzbox",
+	"tailscale": "tailscale",
 	"kubernetes": "kubernetes", "mikrotik": "routeros", "npm": "nginx-proxy-manager", "nut": "nut", "openwrt": "openwrt",
 	"opnsense": "opnsense", "pbs": "proxmox-backup", "pfsense": "pfsense", "pihole": "pihole", "portainer": "portainer",
 	"proxmox": "proxmox", "swos": "swos", "synology": "synology", "technitium": "technitium", "traefik": "traefik",

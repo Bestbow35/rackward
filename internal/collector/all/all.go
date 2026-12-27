@@ -7,6 +7,7 @@ import (
 	_ "github.com/Bestbow35/rackward/internal/collector/dns"        // Pi-hole, AdGuard Home, Technitium, Kea (M15)
 	_ "github.com/Bestbow35/rackward/internal/collector/docker"     // Docker Engine API, Portainer (M14)
 	_ "github.com/Bestbow35/rackward/internal/collector/kubernetes" // Kubernetes / K3s REST API
+	_ "github.com/Bestbow35/rackward/internal/collector/tailscale"  // Tailscale LocalAPI & Cloud API
 	_ "github.com/Bestbow35/rackward/internal/collector/mikrotik"   // RouterOS v7 REST
 	_ "github.com/Bestbow35/rackward/internal/collector/nut"        // Network UPS Tools (M21)
 	_ "github.com/Bestbow35/rackward/internal/collector/pbs"        // Proxmox Backup Server (M18)

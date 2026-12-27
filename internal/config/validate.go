@@ -384,6 +384,17 @@ func (c *Config) validateCollectors(v *validator) {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}
 	}
+	for i, x := range c.Collectors.Tailscale {
+		p := fmt.Sprintf("collectors.tailscale[%d]", i)
+		checkName(p, x.Name)
+		if !x.Enabled {
+			continue
+		}
+		u := strings.TrimSpace(x.URL)
+		if u != "" && !strings.EqualFold(u, "local") && !strings.HasPrefix(u, "unix://") && !strings.HasPrefix(u, "/") {
+			checkHTTP(p, x.Common)
+		}
+	}
 	for i, x := range c.Collectors.Kubernetes {
 		p := fmt.Sprintf("collectors.kubernetes[%d]", i)
 		checkName(p, x.Name)

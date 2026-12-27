@@ -293,6 +293,16 @@ var specs = []KindSpec{
 				Help: "The socket proxy: tcp://<host>:2375. unix:///var/run/docker.sock only for Docker on the Rackward host itself."},
 			insecureField,
 		}},
+	{Kind: "tailscale", Label: "Tailscale",
+		Help: "Tailnet peers (servers, laptops, phones), 100.x IPs, MagicDNS names and online state. GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Socket or API URL", Type: "text", Placeholder: "local",
+				Help: "Use local (or unix:///var/run/tailscale/tailscaled.sock) for zero-key LocalAPI, or https://api.tailscale.com for Cloud API."},
+			{Name: "token", Label: "API token", Type: "password", Secret: true,
+				Help: "Required only for https://api.tailscale.com (read-only devices:core:read). Leave blank for local socket."},
+			{Name: "tailnet", Label: "Tailnet", Type: "text", Placeholder: "-",
+				Help: "Tailnet name or - for default (Cloud API only)."},
+		}},
 	{Kind: "kubernetes", Label: "Kubernetes / K3s",
 		Help: "A Kubernetes or K3s cluster: its nodes, its apps and what they use, open ports and Ingress names, with a read-only ServiceAccount token (setup guide §8b). GET only.",
 		Fields: []Field{
@@ -524,6 +534,7 @@ func (c *Catalog) configEntries() []struct {
 	add("unifi_drive", cc.UniFiDrive)
 	add("docker", cc.Docker)
 	add("kubernetes", cc.Kubernetes)
+	add("tailscale", cc.Tailscale)
 	add("snmp", cc.SNMP)
 	add("caddy", cc.Caddy)
 	add("npm", cc.NPM)

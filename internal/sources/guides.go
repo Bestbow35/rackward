@@ -897,6 +897,19 @@ var guides = map[string]kindInfo{
 			},
 			Doc: "§11b Reverse proxies (Cloudflare Tunnel)",
 		}},
+	"tailscale": {Category: "network",
+		Short: "Tailnet peers, 100.x IPs, MagicDNS names",
+		Adds:  "Every device on your Tailscale tailnet (servers, laptops, phones), its 100.x address, MagicDNS hostname, online state, and automatic Tailscale links on Home and Services.",
+		Guide: Guide{
+			Doc: "§8c",
+			Needs: []string{
+				"Either tailscaled running locally (/var/run/tailscale/tailscaled.sock), or a read-only Tailscale API token.",
+			},
+			Steps: []GuideStep{
+				{Text: "Local socket (recommended on a Tailscale node): enter local (or unix:///var/run/tailscale/tailscaled.sock) with no token. Rackward sends only GET /localapi/v0/status."},
+				{Text: "Or Cloud API: enter https://api.tailscale.com, Tailnet -, and a read-only API/OAuth token (devices:core:read)."},
+			},
+		}},
 	"kubernetes": {Category: "servers",
 		Short: "Nodes, apps, the names they answer at, updates",
 		Adds:  "The nodes of a Kubernetes or K3s cluster, its apps with their state and image updates, an uptime check and a Home card for each name and port they answer at, their certificates, and the Cluster page: what uses what.",

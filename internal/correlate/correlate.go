@@ -519,6 +519,30 @@ func (s *state) merge() {
 			s.union(i, j, "management IP "+ip, false)
 		}
 	}
+
+	// Tailscale overlay peers only report their 100.x VPN IP, not the peer LAN IP.
+	// Merge a Tailscale peer into a unique non-guest host with the exact same hostname.
+	byHost := map[string][]int{}
+	for i, r := range s.recs {
+		if r.dev.Source == "tailscale" || r.dev.GuestKind != "" {
+			continue
+		}
+		if h := strings.ToLower(strings.TrimSpace(r.dev.Hostname)); h != "" && h != "localhost" {
+			byHost[h] = append(byHost[h], i)
+		}
+	}
+	for i, r := range s.recs {
+		if r.dev.Source != "tailscale" || r.dev.Kind == model.KindRouter {
+			continue
+		}
+		h := strings.ToLower(strings.TrimSpace(r.dev.Hostname))
+		if h == "" || h == "localhost" {
+			continue
+		}
+		if targets := byHost[h]; len(targets) == 1 && s.find(i) != s.find(targets[0]) {
+			s.union(i, targets[0], "tailscale hostname "+h, false)
+		}
+	}
 }
 
 // macsOn returns the MACs the record holds ip on: the MACs of the interfaces

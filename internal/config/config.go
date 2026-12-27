@@ -276,6 +276,7 @@ type Collectors struct {
 	Docker     []Docker     `yaml:"docker"`
 	// Kubernetes reads a Kubernetes or K3s cluster over its read-only REST API.
 	Kubernetes []Kubernetes `yaml:"kubernetes"`
+	Tailscale  []Tailscale  `yaml:"tailscale"`
 	// Portainer reads every Docker environment one Portainer manages (M14, decision 0029).
 	Portainer []Portainer `yaml:"portainer"`
 	// DNS and DHCP servers (M15, decision 0030).
@@ -504,6 +505,15 @@ type Kubernetes struct {
 	Namespaces string `yaml:"namespaces"`
 	// Prometheus with Istio's numbers: the requests between apps are read from it. Optional.
 	Prometheus string `yaml:"prometheus"`
+}
+
+// Tailscale reads a Tailscale tailnet over either the local tailscaled Unix
+// socket (url: "local" or "unix:///var/run/tailscale/tailscaled.sock") or the
+// read-only Tailscale Cloud API (https://api.tailscale.com + API token).
+type Tailscale struct {
+	Common  `yaml:",inline"`
+	Token   string `yaml:"token"`
+	Tailnet string `yaml:"tailnet"`
 }
 
 // Pihole is a Pi-hole v6 server, read over its API with its web password or
