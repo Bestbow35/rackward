@@ -67,8 +67,8 @@ func TestParseEngine(t *testing.T) {
 		h.OS != "Debian GNU/Linux 13 (trixie)" {
 		t.Errorf("host = %+v", h)
 	}
-	if len(snap.Guests) != 10 {
-		t.Fatalf("guests = %d", len(snap.Guests))
+	if len(snap.Guests) != 10 || !snap.GuestsComplete {
+		t.Fatalf("guests = %d, complete %v", len(snap.Guests), snap.GuestsComplete)
 	}
 	for _, g := range snap.Guests {
 		if g.ParentKey != "host" || g.GuestKind != model.GuestContainer || g.GuestID != g.Name || g.Kind != model.KindOther {

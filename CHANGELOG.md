@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **A Docker container you delete is gone from Rackward too.** After two scans it leaves the inventory, with its services and checks, and it doesn't alert as gone. Ones that
+  were already listed as gone go by themselves. A stopped container stays and alerts as before.
+
 ## v1.24.0 — 2026-12-27
 
 - **Kubernetes apps are checked by their name.** Every name that leads to an app in your cluster and answers now has an uptime check on Services, a card on Home and, with HTTPS, its
