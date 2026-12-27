@@ -96,6 +96,8 @@ func TestAssess(t *testing.T) {
 		{Key: "container:web", DeviceID: "web", Kind: "container", Name: "nginx", Version: "nginx:1.27", Digest: "sha256:aa"},
 		{Key: "container:db", DeviceID: "db", Kind: "container", Name: "postgres", Version: "postgres:latest", Digest: "sha256:bb"},
 		{Key: "media:radarr", Kind: "media", Name: "radarr", Version: "5.26.2.10099"},
+		{Key: "web:a/influxdb", DeviceID: "a", Kind: KindWeb, Name: "influxdb", Version: "2.9.0"},
+		{Key: "web:b/gitea", DeviceID: "b", Kind: KindWeb, Name: "gitea", Version: "28.5.0"},
 	}
 	reports := []model.UpdateInfo{
 		{DeviceID: "pve", Source: "pve", Product: "Proxmox VE", Current: "9.2.32", Latest: "9.3.1", Packages: 38},
@@ -105,7 +107,9 @@ func TestAssess(t *testing.T) {
 	}
 	k := Known{
 		Releases: map[string]Release{FeedKey("mikrotik:routeros"): {Version: "7.20.6"}, FeedKey("openwrt"): {Version: "24.10.4"},
-			FeedKey("github:Radarr/Radarr"): {Version: "6.0.4.10291", URL: "https://example.invalid/r"}},
+			FeedKey("github:influxdata/influxdb"): {Version: "3.12.1"}, FeedKey("github:influxdata/influxdb@2"): {Version: "2.10.0"},
+			FeedKey("github:go-gitea/gitea"): {Version: "28.5.0"},
+			FeedKey("github:Radarr/Radarr"):  {Version: "6.0.4.10291", URL: "https://example.invalid/r"}},
 		Images: map[string]ImageInfo{"image:docker.io/library/nginx:1.27": {Newer: "1.29"},
 			"image:docker.io/library/postgres:latest": {Digest: "sha256:cc"}},
 		CVEs:    map[string][]CVE{CVEKey("a:proxmox:virtual_environment"): {{ID: "CVE-2025-9", Score: 6.1, Ranges: []Range{{Version: "9.2"}}}}},
@@ -132,6 +136,11 @@ func TestAssess(t *testing.T) {
 	check("container:web", Outdated, "1.29", FromRegistry)
 	check("container:db", Outdated, "latest (newer image)", FromRegistry)
 	check("media:radarr", Outdated, "6.0.4.10291", FromRelease)
+	check("web:a/influxdb", Outdated, "2.10.0", FromRelease) // its own line, not version 3
+	check("web:b/gitea", Current, "", FromRelease)
+	if x := by["web:b/gitea"]; x.Name != "Gitea" || x.Kind != "app" {
+		t.Errorf("a web app: %+v", x)
+	}
 	check("update:crs|crs|RouterBOOT", Outdated, "7.20.4", FromDevice)
 	if by["os:pve"].Packages != 38 || len(by["os:pve"].CVEs) != 1 || by["os:nas"].Notes != "kernel fixes" ||
 		by["os:sw"].Name != "UniFi firmware" || by["os:sw"].Kind != "firmware" || by["container:web"].Name != "nginx" ||
@@ -141,7 +150,7 @@ func TestAssess(t *testing.T) {
 	if items[0].Status != Outdated || items[len(items)-1].Status != Unknown {
 		t.Errorf("order: %+v", items)
 	}
-	if s := Summarize(items); s.Outdated != 7 || s.Current != 2 || s.Unknown != 1 || s.Vulnerable != 1 {
+	if s := Summarize(items); s.Outdated != 8 || s.Current != 3 || s.Unknown != 1 || s.Vulnerable != 1 {
 		t.Errorf("summary = %+v", s)
 	}
 	if ProductFor("app", "pihole").ID != "pihole" || ProductFor("media", "plex").ID != "plex" || ProductFor("os", "Windows") != nil {

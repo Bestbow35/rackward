@@ -87,6 +87,39 @@ function Ignore({ x, onIgnore }: { x: UpdateItem; onIgnore: (how: UpdateIgnore |
   );
 }
 
+/** Apps Rackward knows but whose version it couldn't read, and what to do about it (decision 0147). */
+function Unread({ apps }: { apps: UpdatesReport["unread"] }) {
+  const edits = useCanEdit();
+  const login = apps.filter((a) => a.login);
+  return (
+    <details className="card up-errors">
+      <summary>
+        {apps.length === 1 ? "1 app doesn't" : `${apps.length} apps don't`} say {apps.length === 1 ? "its" : "their"} version
+      </summary>
+      {login.length > 0 && (
+        <p className="muted small">
+          An app that wants a login can still be read: give its card on <a href={href({ page: "home" })}>Home</a> its widget
+          {edits ? "" : " (an admin can)"}, and Rackward uses that login.
+        </p>
+      )}
+      <ul className="small">
+        {apps.map((a) => (
+          <li key={`${a.device_id}/${a.name}`}>
+            {a.name}
+            {a.device_name && (
+              <>
+                {" on "}
+                {a.device_id ? <a href={href({ page: "device", id: a.device_id })}>{a.device_name}</a> : a.device_name}
+              </>
+            )}
+            <span className="muted">: {a.login ? "wants a login, add its widget on Home" : a.error}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [rep, setRep] = useState<UpdatesReport | null>(null);
   const [err, setErr] = useState("");
@@ -175,7 +208,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             )
           }
         >
-          {edits && rep?.online && rep.can_check && (
+          {edits && rep?.can_check && (
             <button onClick={checkNow} disabled={busy || rep.checking}>
               {rep.checking ? "Looking up…" : "Check now"}
             </button>
@@ -192,7 +225,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 <strong>Look up newer versions online</strong>
                 <span className="muted small">
                   {" "}
-                  — once a day, Rackward asks GitHub, MikroTik, OpenWrt, Plex, the registries your container images come from
+                  — once a day, Rackward asks GitHub, Codeberg, MikroTik, OpenWrt, Plex, the registries your container images come from
                   {rep.cves ? " and NVD (known CVEs)" : ""}. It sends the product and image names (and the image tags) it looks up,
                   never the versions you run or anything else about your lab. Proxmox, TrueNAS, UniFi and RouterOS report their own
                   updates without this.
@@ -220,8 +253,8 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <section className="card">
             <h3>No versions read yet</h3>
             <p className="muted">
-              Versions come from your sources: each device's OS or firmware, containers' images, media apps and DNS servers. Add sources on
-              the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
+              Versions come from your sources: each device's OS or firmware, containers' images, media apps, DNS servers and the web apps Rackward
+              finds. Add sources on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
             </p>
           </section>
         )}
@@ -360,6 +393,8 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             )}
           </section>
         )}
+
+        {rep && rep.unread.length > 0 && show !== "ignored" && <Unread apps={rep.unread} />}
 
         {rep && rep.recent.length > 0 && (
           <section className="card ip-card">

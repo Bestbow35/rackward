@@ -84,6 +84,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Configs: SwitchOS backup, UniFi device and site settings, Proxmox guest configs (§14f) | SwOS 2.18 (`/backup.swb`, admin password and SNMP community masked), UniFi OS console (View Only: 7 devices, 11 site settings endpoints), PVE 9.2 (26 guest configs) | ✅ read live, no false changes; a SwOS port renamed by hand → 1 `config_changed` with its diff in one scan, renamed back → 1 more (2026-11-26) |
 | Configs: RouterOS (GETs of the configuration menus), OpenWrt UCI, OPNsense config.xml (§14f) | MikroTik REST docs, OpenWrt ubus `uci get`, OPNsense `core/backup/download/this` | ⚠️ synthetic fixtures (OpenWrt UCI read live 2026-11-26); pfSense configs aren't read (no read path) |
 | Updates: RouterOS `/system/package/update`, online lookups (GitHub, MikroTik, OpenWrt, Plex, registries, NVD), Rackward releases (§14e) | NVD's CPE dictionary (product names checked 2026-11-26) | ⚠️ RouterOS from MikroTik docs (synthetic fixture); the lookups against fakes of each service |
+| Updates: versions web apps say (§14e) | public instances of Alertmanager, Audiobookshelf, evcc, Forgejo, Frigate, Gitea, Grafana, Immich, Jellyfin, Prometheus, RomM and Vikunja (2026-12-27) | ⚠️ those 12 read live with their newest release; the others from each app's source code; Home Assistant, Paperless-ngx and Syncthing against a stand-in |
 | Exposure (§14c) | UniFi (UDM-SE: 1 forward, WireGuard + IPsec servers, UPnP off), Cloudflare Tunnel (12 names) | ✅ every forward, tunnel and VPN listed and traced; a forward added by hand → 1 `exposure_new`, deleted → 1 `exposure_gone` after 2 scans (2026-11-26) |
 | IP addresses + VLAN matrix (§14b) | UniFi (UDM-SE, 3 switches), SwOS 2.18, PVE 9.2, TrueNAS 25.10.3 | ✅ every lab subnet listed with its use; two guests on one address → 1 `ip_conflict`, one stopped → 1 `ip_conflict_cleared` after 2 scans (2026-11-26) |
 | Wi-Fi for floor plans: UniFi AP radios + client signal (§3, M23) | UniFi OS console (UDM-SE), 3 APs (U6 family, one with 6 GHz), View Only account | ⏳ parsed from the scrubbed lab capture (radios with running channel and power, every wireless client on its AP); coverage on a drawn plan checked on the demo, live check pending |
@@ -1930,7 +1931,8 @@ self-signed certificate is read as discovery found it) or the source's `insecure
 - Unknown apps are named by their page title, or `<guest> · :<port>`.
 - Metrics endpoints (Node Exporter, cAdvisor) start under **Hidden**.
 - Ports a router VM forwards to another guest fold into that guest's tile ("also via openwrt").
-- Don't want the pages read? `services.identify: false`: tiles then use service and guest names.
+- Don't want the pages read? `services.identify: false`: tiles then use service and guest names, and web apps aren't
+  asked for their version (§14e).
 
 **Make it yours.** *Edit* renames, regroups, pins (Favorites), hides and moves tiles and adds
 links by hand. *Make this my start page* opens Rackward on Home instead of the map, on every
@@ -2797,11 +2799,24 @@ systems say about themselves; everything that asks the internet is **off until y
 | UniFi | each device's firmware the controller offers (`upgradable`) — §3 | every cycle |
 | RouterOS | `/system/package/update` (the result of the last *Check for updates*; Rackward never starts one) and RouterBOOT's `upgrade-firmware` — §4 | every cycle |
 | Media apps, DNS servers, containers | the version they report (their image and digest for containers) | every round |
+| Web apps in containers, VMs and other machines | the version the app itself says, see below | every hour |
+
+**Web apps** need no setup: Rackward asks the apps it recognises on Home, on their own address, with one plain GET and no
+login. That works for Actual Budget, Alertmanager, Audiobookshelf, Emby, evcc, FlareSolverr, Forgejo, Frigate, Gitea,
+Gotify, Grafana, Immich, InfluxDB, Jellyfin, Mealie, Nextcloud, Ollama, Open WebUI, Plex, Portainer, Prometheus, RomM,
+SABnzbd, Seerr, Stirling-PDF, Vaultwarden and Vikunja.
+- **Home Assistant, Paperless-ngx and Syncthing** say it only after a login. Add their widget to their card on Home: Rackward
+  reads the version with that login, still with GETs only.
+- Under the list, *apps don't say their version* names the recognised ones that couldn't be read, and why.
+- An app in a Docker container or installed by TrueNAS is listed by its image or its catalog, not twice.
+- An app that doesn't answer keeps the version it last said. *Check now* asks all of them again.
+- To switch it off: `services.identify: false` (Home then doesn't recognise apps either).
 
 **Online lookups (opt-in).** Turn on *Look up newer versions online* on the Updates page (or `updates.online: true`).
 Once a day Rackward then asks:
 - **GitHub** for the latest release of the apps it knows a repository for (Sonarr, Radarr, Prowlarr, FlareSolverr,
-  AdGuard Home, Technitium, OPNsense);
+  AdGuard Home, Technitium, OPNsense and the web apps above), **Codeberg** for Forgejo's. InfluxDB 1, 2 and 3 are
+  each compared with their own newest release;
 - **MikroTik** (`upgrade.mikrotik.com`) for RouterOS's newest stable version, **OpenWrt** (`downloads.openwrt.org`)
   for its current release, **Plex** (`plex.tv`) for the newest Plex Media Server;
 - the **registry** of each container image (Docker Hub, GHCR, lscr.io, any OCI registry; anonymous pull tokens,
@@ -2810,7 +2825,7 @@ Once a day Rackward then asks:
   version the image's own `latest` is, so an app with a long-term line (Portainer) doesn't get the short-term one suggested;
 - **NVD** (`updates.cves`, on by default) for every CVE listed against each product it knows by name (RouterOS,
   OpenWrt, OPNsense, pfSense, Proxmox VE, Synology DSM, Unraid, Pi-hole, AdGuard Home, Technitium, Sonarr, Plex,
-  qBittorrent). The versions are matched in Rackward.
+  qBittorrent, and most of the web apps above). The versions are matched in Rackward.
 
 **Don't want one?** *Ignore* on the Updates page, until something newer comes (another version or another CVE) or always.
 It isn't counted and raises no alert; *Ignored* lists it, with *Show again*.

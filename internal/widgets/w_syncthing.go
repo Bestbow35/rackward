@@ -7,8 +7,9 @@ package widgets
 func init() {
 	register(&Def{
 		Slug: "syncthing", Name: "Syncthing", Apps: []string{"syncthing"}, Upstream: up("syncthing"),
-		Auth:   Auth{Kind: AuthHeader, Name: "X-API-Key"},
-		Inputs: []Input{keyInput("API key", "Actions → Settings → General → API Key.")},
+		Auth:    Auth{Kind: AuthHeader, Name: "X-API-Key"},
+		Version: versionAt("/rest/system/version"),
+		Inputs:  []Input{keyInput("API key", "Actions → Settings → General → API Key.")},
 		Endpoints: []Endpoint{{Name: "connections", Path: "/rest/system/connections"}, {Name: "completion", Path: "/rest/db/completion"},
 			{Name: "errors", Path: "/rest/system/error"}},
 		Fields: []Field{

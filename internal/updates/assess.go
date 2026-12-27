@@ -18,7 +18,7 @@ const (
 // Where the newest version came from.
 const (
 	FromDevice   = "device"   // the system's own update check
-	FromRelease  = "release"  // a release feed (GitHub, MikroTik, OpenWrt, Plex): online checks
+	FromRelease  = "release"  // a release feed (GitHub, Codeberg, MikroTik, OpenWrt, Plex): online checks
 	FromRegistry = "registry" // the image's registry: online checks
 )
 
@@ -26,7 +26,7 @@ const (
 type Running struct {
 	Key      string
 	DeviceID string
-	Kind     string // os | container | app | media
+	Kind     string // os | container | app | media | web (KindWeb)
 	Name     string // "Proxmox VE", "nginx", "pihole", "radarr", "firmware"
 	Version  string
 	Digest   string
@@ -92,7 +92,7 @@ func Assess(running []Running, reports []model.UpdateInfo, k Known) []Item {
 		it := Item{Key: r.Key, DeviceID: r.DeviceID, Kind: r.Kind, Name: r.Name, Version: r.Version, Since: r.Since, Status: Unknown}
 		var p *Product
 		switch r.Kind {
-		case "os", "app", "media":
+		case "os", "app", "media", KindWeb:
 			p = ProductFor(r.Kind, r.Name)
 		}
 		if p != nil {
@@ -107,16 +107,17 @@ func Assess(running []Running, reports []model.UpdateInfo, k Known) []Item {
 				}
 			}
 		}
-		if r.Kind == "package" {
-			it.Kind = "app" // listed as any app; only its host knows its versions
+		if r.Kind == "package" || r.Kind == KindWeb {
+			it.Kind = "app" // listed as any app; only its host knows a package's versions
 		}
 		switch {
 		case it.From != "":
 		case r.Kind == "container":
 			applyImage(&it, r, k)
-		case p != nil && p.Feed != "":
-			if rel, ok := k.Releases[FeedKey(p.Feed)]; ok && rel.Version != "" {
-				it.From, it.URL, it.Checked = FromRelease, rel.URL, k.Checked[FeedKey(p.Feed)]
+		case p != nil && p.FeedFor(r.Version) != "":
+			feed := FeedKey(p.FeedFor(r.Version))
+			if rel, ok := k.Releases[feed]; ok && rel.Version != "" {
+				it.From, it.URL, it.Checked = FromRelease, rel.URL, k.Checked[feed]
 				if Compare(r.Version, rel.Version) < 0 {
 					it.Status, it.Latest = Outdated, rel.Version
 				} else {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/about"
+	"github.com/Bestbow35/rackward/internal/appver"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/feeds"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -24,6 +25,9 @@ type UpdatesSetup struct {
 	// Loop runs the lookups; nil = "Check now" answers 503 (demo).
 	Loop *feeds.Loop
 	CVEs bool // updates.cves
+	// Apps asks the web apps for their version now; nil = they aren't read
+	// (services.identify: false). Decision 0147.
+	Apps func()
 	// About: the changelog the binary carries, the database's schema and path
 	// (for the last upgrade's copy).
 	Changelog string
@@ -38,6 +42,15 @@ type UpdateItemDTO struct {
 	HostName   string `json:"host_name,omitempty"`
 }
 
+// UnreadAppDTO is an app Rackward recognises that didn't say its version.
+type UnreadAppDTO struct {
+	Name       string `json:"name"`
+	DeviceID   string `json:"device_id,omitempty"`
+	DeviceName string `json:"device_name,omitempty"`
+	Login      bool   `json:"login,omitempty"` // it wants a login: its Home widget has one
+	Error      string `json:"error,omitempty"`
+}
+
 // UpdatesReport is the Updates page.
 type UpdatesReport struct {
 	Online           bool            `json:"online"`
@@ -46,6 +59,7 @@ type UpdatesReport struct {
 	Checking         bool            `json:"checking"`
 	CanCheck         bool            `json:"can_check"`
 	Items            []UpdateItemDTO `json:"items"`
+	Unread           []UnreadAppDTO  `json:"unread"` // apps that didn't say their version
 	Summary          updates.Summary `json:"summary"`
 	LastChecked      *time.Time      `json:"last_checked,omitempty"`
 	Errors           []string        `json:"errors"` // online lookups that failed last time
@@ -88,7 +102,8 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 		return nil, err
 	}
 	rep := &UpdatesReport{Online: u.Settings.Online(ctx), CVEs: u.CVEs, RackwardReleases: u.Settings.Rackward(ctx),
-		CanCheck: u.Loop != nil, Items: []UpdateItemDTO{}, Errors: []string{}, Recent: []model.Event{}}
+		Items: []UpdateItemDTO{}, Unread: []UnreadAppDTO{}, Errors: []string{}, Recent: []model.Event{}}
+	rep.CanCheck = u.Apps != nil || (u.Loop != nil && rep.Online)
 	if u.Loop != nil {
 		rep.Checking = u.Loop.Running()
 	}
@@ -116,6 +131,20 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 			}
 		}
 		rep.Items = append(rep.Items, d)
+	}
+	unread, err := feeds.UnreadNow(ctx, u.Store)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range unread {
+		d := UnreadAppDTO{Name: appver.Name(x.App), DeviceID: x.DeviceID}
+		if dev := ix.devices[x.DeviceID]; dev != nil {
+			d.DeviceName = cmp.Or(dev.Name, dev.Hostname, dev.MgmtIP)
+		}
+		if d.Login = x.Why == store.NeedsLogin; !d.Login {
+			d.Error = x.Why
+		}
+		rep.Unread = append(rep.Unread, d)
 	}
 	if evs, err := s.data.Events(ctx, store.EventQuery{Kinds: []string{string(model.EventVersionChanged)}, Limit: 20}); err == nil {
 		rep.Recent = append(rep.Recent, evs...)
@@ -237,13 +266,18 @@ func (s *server) putUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// POST /api/updates/check: look up now (what wasn't looked up in the last minutes).
+// POST /api/updates/check: ask the web apps, and look up online, now (what wasn't read in the last minutes).
 func (s *server) checkUpdates(w http.ResponseWriter, _ *http.Request) {
-	if s.updatesSet.Loop == nil {
+	if s.updatesSet.Loop == nil && s.updatesSet.Apps == nil {
 		writeError(w, http.StatusServiceUnavailable, "online checks aren't available here")
 		return
 	}
-	s.updatesSet.Loop.Trigger()
+	if s.updatesSet.Apps != nil {
+		s.updatesSet.Apps()
+	}
+	if s.updatesSet.Loop != nil {
+		s.updatesSet.Loop.Trigger()
+	}
 	w.WriteHeader(http.StatusAccepted)
 }
 

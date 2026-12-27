@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/about"
+	"github.com/Bestbow35/rackward/internal/appver"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/store"
 	"github.com/Bestbow35/rackward/internal/updates"
@@ -26,6 +27,7 @@ type Store interface {
 	Setting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
 	IgnoredUpdates(ctx context.Context) (map[string]updates.Ignore, error)
+	AppVersions(ctx context.Context) ([]store.AppVersion, error)
 }
 
 // Setting keys (the switches in the app; the config gives the defaults).
@@ -114,6 +116,7 @@ type Loop struct {
 
 	once    sync.Once
 	trigger chan struct{}
+	wake    chan struct{}
 	mu      sync.Mutex
 	running bool
 	logged  string // the newer release already logged since the start
@@ -121,7 +124,7 @@ type Loop struct {
 
 func (l *Loop) init() {
 	l.once.Do(func() {
-		l.trigger = make(chan struct{}, 1)
+		l.trigger, l.wake = make(chan struct{}, 1), make(chan struct{}, 1)
 		if l.Every <= 0 {
 			l.Every = 24 * time.Hour
 		}
@@ -142,6 +145,16 @@ func (l *Loop) Trigger() {
 	l.init()
 	select {
 	case l.trigger <- struct{}{}:
+	default:
+	}
+}
+
+// Wake asks for a round of what was never looked up or is due: something new
+// runs. Unlike Trigger it asks nothing again.
+func (l *Loop) Wake() {
+	l.init()
+	select {
+	case l.wake <- struct{}{}:
 	default:
 	}
 }
@@ -168,6 +181,7 @@ func (l *Loop) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-t.C:
+		case <-l.wake:
 		case <-l.trigger:
 			force = true
 		}
@@ -354,8 +368,7 @@ func (l *Loop) wanted(ctx context.Context) ([]job, error) {
 		if p == nil {
 			continue
 		}
-		if p.Feed != "" {
-			feed := p.Feed
+		if feed := p.FeedFor(r.Version); feed != "" {
 			add(job{key: updates.FeedKey(feed), run: func(ctx context.Context, _ waitFunc) (any, error) { return l.Fetch.Release(ctx, feed) }})
 		}
 		if p.CPE != "" && l.CVEs {
@@ -367,7 +380,8 @@ func (l *Loop) wanted(ctx context.Context) ([]job, error) {
 	return out, err
 }
 
-// RunningNow is what runs now: every stored version, and the media apps.
+// RunningNow is what runs now: every stored version, the media apps, and the
+// web apps that say theirs and that nothing else reads (decision 0147).
 func RunningNow(ctx context.Context, st Store) ([]updates.Running, error) {
 	vs, err := st.Versions(ctx)
 	if err != nil {
@@ -379,16 +393,39 @@ func RunningNow(ctx context.Context, st Store) ([]updates.Running, error) {
 			Digest: v.Digest, Since: v.Since})
 	}
 	m, err := st.LoadMedia(ctx)
-	if err != nil || m == nil {
+	if err != nil {
 		return out, err
 	}
-	for _, a := range m.Apps {
-		if a.Version != "" {
-			out = append(out, updates.Running{Key: "media:" + a.Name, DeviceID: a.DeviceID, Kind: "media", Name: a.Kind,
-				Version: a.Version})
+	if m != nil {
+		for _, a := range m.Apps {
+			if a.Version != "" {
+				out = append(out, updates.Running{Key: "media:" + a.Name, DeviceID: a.DeviceID, Kind: "media", Name: a.Kind,
+					Version: a.Version})
+			}
 		}
 	}
-	return out, nil
+	apps, err := st.AppVersions(ctx)
+	if err != nil {
+		return out, err
+	}
+	return append(out, appver.Running(apps, appver.Covered(vs, m))...), nil
+}
+
+// UnreadNow lists the web apps that are recognised but didn't say their version.
+func UnreadNow(ctx context.Context, st Store) ([]appver.Unread, error) {
+	apps, err := st.AppVersions(ctx)
+	if err != nil || len(apps) == 0 {
+		return nil, err
+	}
+	vs, err := st.Versions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m, err := st.LoadMedia(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return appver.UnreadApps(apps, appver.Covered(vs, m)), nil
 }
 
 // KnownFrom decodes the cache into what Assess reads.

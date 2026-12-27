@@ -112,7 +112,7 @@ func (r *HTTPReader) Read(ctx context.Context, target string, insecure bool) (Pa
 	cur := start
 	var p Page
 	for hop := 0; ; hop++ {
-		g, err := r.get(ctx, cur, insecure, maxPage)
+		g, err := r.get(ctx, cur, insecure, maxPage, acceptPage)
 		if err != nil {
 			return Page{}, nil, err
 		}
@@ -152,6 +152,27 @@ func (r *HTTPReader) Read(ctx context.Context, target string, insecure bool) (Pa
 	return p, icon, nil
 }
 
+const (
+	acceptPage = "text/html,application/xhtml+xml,*/*;q=0.8"
+	acceptData = "application/json,*/*;q=0.8"
+	maxData    = 1 << 20
+)
+
+// Fetch sends one GET for what an app says about itself (its version, decision
+// 0147). It follows no redirect: an app that sends it to a login has nothing
+// to say without one.
+func (r *HTTPReader) Fetch(ctx context.Context, target string, insecure bool) (int, []byte, error) {
+	u, err := url.Parse(target)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return 0, nil, fmt.Errorf("not a web address: %q", target)
+	}
+	g, err := r.get(ctx, u, insecure, maxData, acceptData)
+	if err == nil && g.truncated {
+		err = errors.New("the answer is too long")
+	}
+	return g.status, g.body, err
+}
+
 // got is one answer, read and closed.
 type got struct {
 	status    int
@@ -160,7 +181,7 @@ type got struct {
 	truncated bool // longer than the limit
 }
 
-func (r *HTTPReader) get(ctx context.Context, u *url.URL, insecure bool, limit int64) (got, error) {
+func (r *HTTPReader) get(ctx context.Context, u *url.URL, insecure bool, limit int64, accept string) (got, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
@@ -168,7 +189,7 @@ func (r *HTTPReader) get(ctx context.Context, u *url.URL, insecure bool, limit i
 		return got{}, err
 	}
 	req.Header.Set("User-Agent", "rackward-home")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+	req.Header.Set("Accept", accept)
 	resp, err := r.client(insecure).Do(req)
 	if err != nil {
 		return got{}, err
@@ -187,7 +208,7 @@ func (r *HTTPReader) get(ctx context.Context, u *url.URL, insecure bool, limit i
 
 // icon fetches an image; nil if it isn't one, is too big or doesn't answer 200.
 func (r *HTTPReader) icon(ctx context.Context, u *url.URL, insecure bool) *Icon {
-	g, err := r.get(ctx, u, insecure, maxIcon)
+	g, err := r.get(ctx, u, insecure, maxIcon, acceptPage)
 	if err != nil || g.status != http.StatusOK || g.truncated || len(g.body) == 0 {
 		return nil
 	}

@@ -42,6 +42,10 @@ func (w *fakeWeb) serve(rw http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(rw, `{"tag_name":"v1.1.0","html_url":"https://example.invalid/r/v1.1.0","published_at":"2026-12-01T10:00:00Z","draft":false}`)
 	case p == "/repos/Radarr/Radarr/releases/latest":
 		fmt.Fprint(rw, `{"tag_name":"v6.0.4.10291","html_url":"https://example.invalid/radarr"}`)
+	case p == "/repos/influxdata/influxdb/releases":
+		fmt.Fprint(rw, `[{"tag_name":"v3.12.1"},{"tag_name":"v2.11.0-rc1","prerelease":true},{"tag_name":"v2.9.0"},{"tag_name":"v2.10.0","html_url":"https://example.invalid/i"},{"tag_name":"v1.12.3"}]`)
+	case p == "/api/v1/repos/forgejo/forgejo/releases/latest":
+		fmt.Fprint(rw, `{"tag_name":"v17.0.5","html_url":"https://example.invalid/f"}`)
 	case p == "/repos/none/none/releases/latest":
 		rw.WriteHeader(http.StatusNotFound)
 	case p == "/routeros/NEWESTa7.stable":
@@ -86,7 +90,7 @@ func (w *fakeWeb) serve(rw http.ResponseWriter, r *http.Request) {
 
 func (w *fakeWeb) fetcher() *Fetcher {
 	u := w.srv.URL
-	return &Fetcher{GitHub: u, MikroTik: u, OpenWrt: u, Plex: u, NVD: u, Registry: func(string) string { return u }}
+	return &Fetcher{GitHub: u, Codeberg: u, MikroTik: u, OpenWrt: u, Plex: u, NVD: u, Registry: func(string) string { return u }}
 }
 
 func (w *fakeWeb) requests() []string {
@@ -174,7 +178,10 @@ type memStore struct {
 	cache    map[string]store.Cached
 	settings map[string]string
 	ignored  map[string]updates.Ignore
+	apps     []store.AppVersion
 }
+
+func (m *memStore) AppVersions(context.Context) ([]store.AppVersion, error) { return m.apps, nil }
 
 func (m *memStore) Versions(context.Context) ([]diff.VersionState, error) { return m.versions, nil }
 func (m *memStore) LoadMedia(context.Context) (*store.MediaState, error)  { return m.media, nil }
@@ -203,6 +210,23 @@ func (m *memStore) IgnoredUpdates(context.Context) (map[string]updates.Ignore, e
 	return m.ignored, nil
 }
 func (m *memStore) SetSetting(_ context.Context, k, v string) error { m.settings[k] = v; return nil }
+
+// A product with several lines gets the newest of its own, and Forgejo's
+// releases are on Codeberg (decision 0147).
+func TestAppFeeds(t *testing.T) {
+	f := newFakeWeb(t).fetcher()
+	for _, c := range []struct{ app, runs, want string }{
+		{"influxdb", "2.9.0", "2.10.0"}, {"influxdb", "1.8.10", "1.12.3"}, {"influxdb", "3.12.1", "3.12.1"}, {"influxdb", "4.0.0", ""}, {"forgejo", "16.0.0", "17.0.5"},
+	} {
+		r, err := f.Release(context.Background(), updates.ProductFor(updates.KindWeb, c.app).FeedFor(c.runs))
+		if r.Version != c.want || (err != nil) != (c.want == "") {
+			t.Errorf("%s %s: %+v, %v", c.app, c.runs, r, err)
+		}
+	}
+	if s := updates.ProductFor(updates.KindWeb, "seerr").FeedFor("2.7.3"); s != "" {
+		t.Errorf("an old Overseerr is looked up as %s", s)
+	}
+}
 
 func TestLoopRound(t *testing.T) {
 	w := newFakeWeb(t)

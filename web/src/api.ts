@@ -2763,6 +2763,8 @@ export interface UpdatesReport {
   checking: boolean;
   can_check: boolean;
   items: UpdateItem[];
+  /** Apps Rackward recognises that didn't say their version: they want a login, or the read failed (decision 0147). */
+  unread: { name: string; device_id?: string; device_name?: string; login?: boolean; error?: string }[];
   summary: { outdated: number; current: number; unknown: number; vulnerable: number; ignored: number };
   last_checked?: string;
   errors: string[];

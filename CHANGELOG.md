@@ -20,6 +20,8 @@ source carries; set it to the new number with the release's section.
 - **Behind Authelia or authentik,** the groups can decide who is an admin and who only looks (`proxy_groups_header` and `proxy_admin_groups`). Without them everyone the proxy lets in is
   an admin, as before.
 - **The demo can show it:** `rackward serve --demo --login` starts with a login and a view-only user.
+- **Updates knows the apps in your containers and VMs.** Immich, Vaultwarden, Nextcloud, Grafana, Gitea, Forgejo and more than 20 others say which version they run, without any
+  setup. With online lookups on, you see what's behind, and known CVEs for most of them. Home Assistant, Paperless-ngx and Syncthing are read too once their card on Home has its widget.
 
 ## v1.24.0 — 2026-12-27
 

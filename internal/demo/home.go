@@ -1,6 +1,7 @@
 package demo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,6 +46,33 @@ var pages = map[string]demoPage{
 	"openwrt-01:80":     {title: "OpenWrt - LuCI", color: "#00a3e0"},
 	"fileflows:19200":   {title: "FileFlows", color: "#ff4500"},
 	"web-01:80":         {title: "Welcome to nginx!"},
+}
+
+// appAnswers are what the demo's apps say about their version, by guest, port
+// and path (decision 0147). Home Assistant says it only after a login.
+var appAnswers = map[string]string{
+	"immich:2283/api/server/version": `{"major":3,"minor":2,"patch":0,"prerelease":null}`,
+	"actualbudget:5006/info":         `{"build":{"name":"@actual-app/sync-server","version":"26.10.0"}}`,
+}
+
+// Fetch answers the app version loop.
+func (l *Lab) Fetch(ctx context.Context, target string, _ bool) (int, []byte, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, nil, err
+	}
+	u, err := url.Parse(target)
+	if err != nil {
+		return 0, nil, err
+	}
+	n, _ := strconv.Atoi(cmp.Or(u.Port(), map[string]string{"https": "443"}[u.Scheme], "80"))
+	g, _, found := findPort(u.Hostname(), n)
+	if !found || !g.running(l.state()) {
+		return 0, nil, errors.New("connection refused")
+	}
+	if a, ok := appAnswers[fmt.Sprintf("%s:%d%s", g.name, n, u.Path)]; ok {
+		return http.StatusOK, []byte(a), nil
+	}
+	return http.StatusNotFound, nil, nil
 }
 
 // gatewayIP is the lab's UniFi gateway (lab.go), its default gateway.

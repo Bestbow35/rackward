@@ -351,7 +351,8 @@ services:
   # skip_ports: [22]       # never probe these (e.g. don't monitor SSH)
   retry: 20s               # a failing check is retried after this until it's down
   timeout: 5s              # per check
-  identify: true           # read each web service's page (title, icon) to name it on the start page
+  identify: true           # read each web service's page (title, icon) to name it on the start page,
+                           # and ask the apps it recognises for their version (Updates)
   # manual:                # checks discovery can't find (other hosts, ICMP, a health URL)
   #   - name: gateway ping
   #     kind: icmp         # tcp (host:port) | http (URL) | icmp (host)

@@ -97,6 +97,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `FailedLogins` (addresses with ≥ N failed logins since a time, by when they happened) and `SaveEventsOnce`
   (skips an event whose kind and subject were stored within a quiet time) raise `login_failures` (decision 0081).
   `device_id` has no FK: an entry outlives a removed device.
+- App versions (`appversion.go`, migration `00077`, decision 0147): `app_version`, one row per service that `internal/appver` reads; it goes with its service.
 - Start page (`home.go`, migration `00018`, decision 0024): `web_ident` (one row per `service:<id>` / `source:<name>`:
   app slug, title, final URL, icon bytes + type + hash, last error, read time), written **only** by the home loop
   (`SaveWebIdent`; `KeepIcon` leaves the icon of a failed read; `PruneWebIdents`), read by `WebIdents` (no bytes) and

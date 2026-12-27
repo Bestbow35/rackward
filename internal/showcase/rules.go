@@ -200,6 +200,7 @@ var rules = func() map[string]rule {
 	m["backups:items.name"], m["backups:items.target"], m["backups:others.name"], m["backups:others.target"] = rAny, rPath, rAny, rPath
 	m["exclude"] = rDrop
 	m["updates:items.name"], m["updates:recent.subject"] = named("App"), rKey
+	m["unread.name"], m["unread.error"] = named("App"), rText
 	m["updates:items.url"], m["cves.id"], m["cves.summary"] = rKeep, rKeep, rKeep
 	m["after.name"], m["before.version"], m["after.version"] = named("App"), rKeep, rKeep
 

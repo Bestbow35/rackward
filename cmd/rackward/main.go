@@ -21,6 +21,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/actions"
 	"github.com/Bestbow35/rackward/internal/alert"
 	"github.com/Bestbow35/rackward/internal/api"
+	"github.com/Bestbow35/rackward/internal/appver"
 	"github.com/Bestbow35/rackward/internal/assets"
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
@@ -451,7 +452,16 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 	bg.run("media", mediaLoop.Run)
 
+	// What the web apps the start page recognises run (decision 0147).
+	var appLoop *appver.Loop
 	if homeLoop != nil {
+		appLoop = &appver.Loop{Store: st, Get: home.NewHTTPReader(0), Logins: widgetSet.Manager, Log: log, Publish: sched.Publish,
+			Changed: broker.PublishUpdates}
+		if lab != nil {
+			appLoop.Get = lab
+		}
+		homeChanged := homeLoop.Changed
+		homeLoop.Changed = func() { homeChanged(); appLoop.Trigger() }
 		bg.run("home", homeLoop.Run)
 	}
 
@@ -477,6 +487,13 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 			return targets, sent
 		}
 		bg.run("online lookups", feedLoop.Run)
+		if appLoop != nil {
+			appLoop.Changed = func() { broker.PublishUpdates(); news.Look(ctx); feedLoop.Wake() }
+		}
+	}
+	if appLoop != nil {
+		upSet.Apps = appLoop.Refresh
+		bg.run("app versions", appLoop.Run)
 	}
 
 	// Power (M21, decision 0036): UPSes asked every power.watch; a change scans now.

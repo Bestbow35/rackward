@@ -291,6 +291,9 @@ type Def struct {
 	// CustomFields: the user may add fields (customapi: all of them).
 	Custom bool
 	Guide  Guide
+	// Version reads which version the app runs, for one that says it only after
+	// a login (decision 0147): a GET with the widget's own sign-in.
+	Version func(ctx context.Context, c *Client, conf *Conf) (string, error)
 	// Accept sets the Accept header of every request (default application/json).
 	Accept string
 }
