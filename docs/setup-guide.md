@@ -28,6 +28,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 6b. [Synology](#6b-synology)
    - 6c. [UniFi NAS (UNAS)](#6c-unifi-nas-unas)
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
+   - 7a. [Linux hosts (node_exporter)](#7a-linux-hosts-node_exporter)
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
    - 8a. [Portainer](#8a-portainer)
    - 8b. [Kubernetes / K3s](#8b-kubernetes--k3s)
@@ -105,6 +106,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | — | ⚠️ written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP); no Velop in the lab |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
+| Linux hosts: node_exporter (§7a) | node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ⚠️ the system, disks, memory and processor read live there; disk health, arrays, temperatures, updates and restarts from node_exporter's own test output and the scripts' source code. No own host yet |
 | Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
 | Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
@@ -1453,6 +1455,60 @@ ethtool --set-priv-flags <nic> fw-lldp-agent off     # ice
 Other drivers (e.g. Broadcom/QLogic `bnx2x`) need nothing. If LLDP still never appears on
 such a card while the switch *does* speak LLDP, check whether DCB/DCBX is enabled in the
 card's firmware.
+
+---
+
+## 7a. Linux hosts (node_exporter)
+
+A Linux machine that isn't a Proxmox host, a NAS or a Docker host is otherwise seen from the network only. With
+[node_exporter](https://github.com/prometheus/node_exporter) on it, Rackward also knows its system and version, network cards,
+how full its disks are, RAID arrays (mdadm) and ZFS pools, processor and NVMe temperatures, processor and memory in use, and
+since when it runs. Debian's scripts add each disk's SMART verdict, the updates that wait and whether a restart is needed.
+Add one source for each machine. A VM or container works too: it joins the guest Rackward already shows.
+
+### Install
+Debian, Ubuntu, Proxmox, Raspberry Pi OS, openmediavault:
+```sh
+sudo apt update
+sudo apt install prometheus-node-exporter prometheus-node-exporter-collectors smartmontools nvme-cli
+```
+The scripts run every 15 minutes, so updates and disks appear a little later. Other systems have node_exporter without them:
+Fedora `node-exporter`, Arch and Alpine `prometheus-node-exporter`. In Docker it needs the machine's own network and folders:
+```sh
+docker run -d --name node-exporter --restart unless-stopped --net host --pid host \
+  -v /:/host:ro,rslave prom/node-exporter:latest --path.rootfs=/host
+```
+
+### Keep it to your network
+The page needs no login. It holds no passwords, but says what the machine runs. With a firewall on the machine, let only the
+Rackward host in, for example `sudo ufw allow from <rackward-ip> to any port 9100 proto tcp`. Or give node_exporter a login
+(its [web configuration](https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md)) and fill it in.
+
+### Verify
+```sh
+curl -s http://<host-ip>:9100/metrics | grep -E 'node_uname_info|node_reboot_required|apt_upgrades_pending'
+```
+
+### Config
+```yaml
+collectors:
+  node_exporter:
+    - name: web-01
+      enabled: true
+      url: "10.0.0.30"      # port 9100 and /metrics unless you write others
+```
+
+### Notes
+- **Where it shows:** the device's page (*In use now*, *Health*, *Versions*), Health, Updates, and the alerts for disks and storage. *A
+  system needs a restart to finish its updates* is a choice of its own on Alerts, off until you switch it on.
+- **What counts when two sources see a machine:** the Proxmox, NAS or router source's own disks, pools, updates and names.
+  node_exporter adds what they don't say, such as how full a VM's disks are when it has no guest agent.
+- **Memory** in use leaves out what Linux only keeps as a cache. Proxmox counts that for a VM, so its figure is higher.
+- **LXC containers** show their host's hardware as their own: temperatures, disks and arrays are left out there.
+- **Shares** mounted from another machine aren't counted, and a ZFS pool's datasets count once.
+- **Processor** use is measured over two seconds at each scan. Rackward keeps the last figure only, no graphs.
+- Proxmox (nodes and guests), MikroTik and UniFi devices show processor, memory and running time from their own sources;
+  TrueNAS shows its cores, memory size and running time.
 
 ---
 

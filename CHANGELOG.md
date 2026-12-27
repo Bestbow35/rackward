@@ -20,6 +20,10 @@ source carries; set it to the new number with the release's section.
 - **Behind Authelia or authentik,** the groups can decide who is an admin and who only looks (`proxy_groups_header` and `proxy_admin_groups`). Without them everyone the proxy lets in is
   an admin, as before.
 - **The demo can show it:** `rackward serve --demo --login` starts with a login and a view-only user.
+- **Any Linux machine.** Install the small program node_exporter on it (one command on Debian and Ubuntu) and add it under Sources: its system, how full its disks are, disk health, RAID
+  arrays, temperatures, the updates that wait and whether it needs a restart. A VM works too, also one without a guest agent. *A system needs a restart* is a new choice on Alerts.
+- **Processor, memory and running time** of every Proxmox host, VM and container on its page, on the map and in the list of guests, and of MikroTik and UniFi devices. TrueNAS shows what
+  it has. No setup. Prometheus and your AI assistant can read them too.
 - **Widgets for 23 more apps** on Home: Ollama, Open WebUI, n8n, Node-RED, Wazuh, NetBox, LibreNMS, Alertmanager, VictoriaMetrics, InfluxDB, Keycloak, LLDAP, Pocket ID, BookStack,
   Linkding, Grocy, Dawarich, OpenCloud, Semaphore, Coolify, Dokploy, Crafty Controller and Pelican. Each has a guide to a key or user that can only look, where the app has one. Written
   from the apps' own source and tried with made-up answers: tell us when yours shows something else.

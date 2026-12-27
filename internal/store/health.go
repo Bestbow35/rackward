@@ -23,6 +23,7 @@ type healthDetail struct {
 	NotAfter    *string         `json:"not_after,omitempty"`
 	Full        *model.Forecast `json:"full,omitempty"` // decision 0133
 	Detail      map[string]any  `json:"detail,omitempty"`
+	Yields      bool            `json:"yields,omitempty"` // decision 0156
 }
 
 func loadHealth(ctx context.Context, s *Store, st *diff.State) error {
@@ -38,6 +39,7 @@ func loadHealth(ctx context.Context, s *Store, st *diff.State) error {
 			var d healthDetail
 			_ = json.Unmarshal([]byte(detail), &d)
 			h.Reasons, h.UsedPct, h.LifeLeftPct, h.TempC, h.Detail, h.Full = d.Reasons, d.UsedPct, d.LifeLeftPct, d.TempC, d.Detail, d.Full
+			h.Yields = d.Yields
 			if d.LastScrub != nil {
 				t := parseTS(*d.LastScrub)
 				h.LastScrub = &t
@@ -67,7 +69,7 @@ func saveHealth(ctx context.Context, tx *sql.Tx, items []diff.HealthItem, known 
 		if !known[h.DeviceID] {
 			continue
 		}
-		d := healthDetail{Reasons: h.Reasons, UsedPct: h.UsedPct, LifeLeftPct: h.LifeLeftPct, TempC: h.TempC, Detail: h.Detail, Full: h.Full}
+		d := healthDetail{Reasons: h.Reasons, UsedPct: h.UsedPct, LifeLeftPct: h.LifeLeftPct, TempC: h.TempC, Detail: h.Detail, Full: h.Full, Yields: h.Yields}
 		if h.LastScrub != nil {
 			x := ts(*h.LastScrub)
 			d.LastScrub = &x

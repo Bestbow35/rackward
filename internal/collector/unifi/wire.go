@@ -54,6 +54,12 @@ type wireDevice struct {
 	// An AP's radios (M23): settings, and what each runs now.
 	RadioTable      []wireRadio     `json:"radio_table,omitempty"`
 	RadioTableStats []wireRadioStat `json:"radio_table_stats,omitempty"`
+	// What it uses now (decision 0156): percentages, and seconds since it started; strings or numbers.
+	Stats *struct {
+		CPU    json.RawMessage `json:"cpu,omitempty"`
+		Mem    json.RawMessage `json:"mem,omitempty"`
+		Uptime json.RawMessage `json:"uptime,omitempty"`
+	} `json:"system-stats,omitempty"`
 }
 
 // wireRadio is a radio's settings: channel and tx_power may be "auto" or

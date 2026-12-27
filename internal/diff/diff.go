@@ -157,6 +157,9 @@ type State struct {
 	// Power are UPSes', PDUs', plugs' and servers' readings (M21), carried
 	// per source.
 	Power []PowerState
+	// Usage is what machines use now: processor, memory, since when they run
+	// (decision 0156), carried per source like Power.
+	Usage []UsageState
 	// WiFi are access points' radios and clients (M23), carried per source
 	// like Power.
 	WiFi []WiFiState
@@ -222,6 +225,7 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 	d.updates(next)
 	d.power(next)
 	d.wifi(next)
+	d.usage(next)
 	d.clusters(next)
 	if len(prev.Devices) == 0 && len(next.Devices) > 0 {
 		// The baseline stands for everything found, but an address two

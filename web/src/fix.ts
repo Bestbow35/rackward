@@ -113,6 +113,11 @@ export function healthFix(h: HealthDTO): FixStep[] {
       return d.type === "fan"
         ? [{ title: "Look at the fan", text: `${h.name} in ${h.device_name} is slow or stopped. Clean out the dust and check its plug; replace it if it doesn't turn freely.` }]
         : [{ title: "Let it breathe", text: `${h.name} in ${h.device_name} is too warm. Check that its fans turn, that nothing blocks the air in front and behind, and that the room isn't hot. Clean out the dust.` }];
+    case "restart":
+      return [
+        { title: "Restart it when it suits you", text: `${h.device_name} has installed updates that only count after a restart: usually a new kernel, or a library many programs use. Whatever runs on it is away for a moment.`, code: "sudo reboot" },
+        { title: "See what asks for it", text: "On Debian and Ubuntu:", code: "cat /run/reboot-required.pkgs" },
+      ];
     case "psu":
       return [
         { title: "Check its power", text: `${h.name} in ${h.device_name}: look at the cable, the outlet and the light on the power supply.` },
@@ -122,10 +127,28 @@ export function healthFix(h: HealthDTO): FixStep[] {
   return [{ title: "Look at it on the device", text: `${h.device_name} reports: ${tidy(h.summary)}. Its own web page or log says more.` }];
 }
 
+const raidType = (h: HealthDTO) => str(h.detail?.type);
+
+/** A Linux software RAID (mdadm). */
+function mdraid(h: HealthDTO, why: string): FixStep[] {
+  const on = `In the shell of ${h.device_name}`;
+  const steps: FixStep[] = [{ title: "See which disk it is", text: `${on}. A failed one is marked "faulty", a missing one "removed":`, code: `sudo mdadm --detail /dev/${h.name.replace(/[^\w-]/g, "")}` }];
+  if (why.includes("rebuilding")) steps.push({ title: "Let it finish", text: "It is rebuilding onto a disk. Don't restart or pull anything until it is done. How far it is:", code: "cat /proc/mdstat" });
+  if (/missing|still in it|not running/.test(why) && !why.includes("rebuilding"))
+    steps.push({
+      title: "Replace the disk and add the new one",
+      text: "Check its cable and power first. The new disk needs the same partitions; then add it, and the array rebuilds by itself:",
+      code: `sudo mdadm --manage /dev/${h.name.replace(/[^\w-]/g, "")} --add /dev/<new-partition>`,
+      warn: "Be sure which disk it is (compare the serial number) before pulling one. Make sure your backup is recent.",
+    });
+  return steps;
+}
+
 const RESILVER = /resilver|rebuild|repair|expand/;
 
 function pool(h: HealthDTO, pve: boolean, full: boolean, why: string): FixStep[] {
-  const zfs = pve || h.source === "truenas";
+  if (raidType(h) === "mdraid") return mdraid(h, why);
+  const zfs = pve || h.source === "truenas" || raidType(h) === "zfs";
   const on = h.source === "truenas" ? `In the shell of ${h.device_name} (System → Shell)` : `In the shell of ${h.device_name}`;
   const sudo = h.source === "truenas" ? "sudo " : "";
   const steps: FixStep[] = [];
@@ -167,7 +190,7 @@ function disk(h: HealthDTO, pve: boolean, d: Record<string, unknown>): FixStep[]
   const serial = str(d.serial);
   return [
     { title: "Back up what is on it", text: "Do this first: a disk with these signs can fail without further warning. Check that your latest backup is good.", link: { to: href({ page: "backups" }), label: "Open Backups" } },
-    pve
+    pve || h.source === "node_exporter"
       ? { title: "Look at its own report", text: `In the shell of ${h.device_name}:`, code: `smartctl -a /dev/${h.name.replace(/^\/dev\//, "").replace(/[^\w/-]/g, "")}` }
       : { title: "Look at its own report", text: `On the storage page of ${h.device_name}: its SMART values, and a long self-test.` },
     { title: "Replace it", text: `${serial ? `Its serial number is ${serial}: compare it with the label before pulling it.` : "Compare its serial number with the label before pulling it."}${str(d.pool) ? ` It is in the pool ${str(d.pool)}, which rebuilds onto the new one.` : ""} A few read errors can also come from a loose cable: check that first.` },

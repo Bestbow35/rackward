@@ -45,7 +45,9 @@ export function VersionsCard({ deviceId, refresh }: { deviceId: string; refresh?
                       {x.latest} available
                     </a>
                   ) : x.status === "current" ? (
-                    <span className="muted">up to date</span>
+                    <span className="muted" title={x.notes}>
+                      {x.packages ? `${x.packages} ${x.packages === 1 ? "package" : "packages"} waiting` : "up to date"}
+                    </span>
                   ) : (
                     <span className="muted">newest not known</span>
                   )}

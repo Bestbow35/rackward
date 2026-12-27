@@ -23,6 +23,8 @@ Service, Health, Link/Endpoint, Event. No DB or HTTP logic here.
 - `WiFiAP` (M23, decision 0038): an access point's radios (`WiFiRadio`: band `2.4 | 5 | 6`, channel, width, transmit
   power, antenna gain, clients, channel use) and clients (`WiFiClient`: device, MAC, band, channel, signal dBm, noise,
   rates), key `<source>|<device>`. `BandOf` / `BandOfChannel` name a band.
+- `Usage` (decision 0156): what a machine uses now (CPU %, cores, load, memory, seconds since its start), key `<source>|<device>`; `Outside` = as the machine it
+  runs on sees it. Health kind `restart` (name `system`). `Device.Yields` / `Health.Yields`: a record of the operating system alone; another source's own word counts first.
 - `PowerInfo` (M21, decision 0036): a UPS / PDU / plug / server power reading, key `<kind>:<device>/<name>`. Health kinds
   `ups` (Detail `state`), `battery`, `sensor`, `psu`. Events `ups_on_battery | ups_on_mains | ups_low_battery |
   ups_battery_ok`, subject the UPS's health item.

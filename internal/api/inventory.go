@@ -155,6 +155,8 @@ type DeviceDTO struct {
 	NoData       *NoData          `json:"no_data,omitempty"`
 	// FineOff: a guest that may be off (decision 0141).
 	FineOff bool `json:"fine_off,omitempty"`
+	// Usage is what it uses now: processor, memory, since when it runs (decision 0156).
+	Usage *UsageDTO `json:"usage,omitempty"`
 }
 
 // InterfaceDTO is a port on the device page.
@@ -304,11 +306,12 @@ type index struct {
 	byDev   map[string][]*model.Interface // device → interfaces
 	guests  map[string][]*diff.Device     // host → guests
 	silent  map[string]time.Time          // source that doesn't answer → since when (store.Run.SilentFrom)
+	usage   map[string]diff.UsageState    // what each machine uses now (decision 0156)
 }
 
 func newIndex(st *diff.State) *index {
 	ix := &index{st: st, devices: map[string]*diff.Device{}, ifaces: map[string]*model.Interface{},
-		byDev: map[string][]*model.Interface{}, guests: map[string][]*diff.Device{}}
+		byDev: map[string][]*model.Interface{}, guests: map[string][]*diff.Device{}, usage: st.UsageByDevice()}
 	for i := range st.Devices {
 		d := &st.Devices[i]
 		ix.devices[d.ID] = d
@@ -347,6 +350,9 @@ func (ix *index) deviceDTO(d *diff.Device) DeviceDTO {
 		out.NoData = ix.noData(d.Sources, d.LastSeen)
 	}
 	out.FineOff = ix.st.FineOff[d.ID] && d.IsGuest()
+	if u, ok := ix.usage[d.ID]; ok && d.Present {
+		out.Usage = usageDTO(&u)
+	}
 	return out
 }
 

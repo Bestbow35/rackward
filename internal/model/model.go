@@ -111,6 +111,11 @@ type Device struct {
 	// physical device never does. Correlation only; not stored.
 	MayBeGuest bool `json:"may_be_guest,omitempty"`
 
+	// Yields marks a record of the operating system alone (node_exporter,
+	// decision 0156): what a source that manages the device says about it (its
+	// name, its product) counts first. Correlation only; not stored.
+	Yields bool `json:"yields,omitempty"`
+
 	// NameRank says how much an observed record's Name is worth (M15,
 	// decision 0030): NameChosen for a name someone gave it on purpose (a
 	// controller alias, a DHCP reservation), NameLease for a hostname it
@@ -280,7 +285,8 @@ const (
 	HealthDisk    HealthKind = "disk"
 	HealthPool    HealthKind = "pool"    // ZFS pool (TrueNAS, Proxmox)
 	HealthStorage HealthKind = "storage" // a Proxmox storage (dir, NFS, LVM-thin, zfspool…)
-	// HealthFilesystem is a guest's own disk, seen from inside (decision 0091): Name is where it is mounted.
+	// HealthFilesystem is a guest's or a plain Linux host's own disk, seen from inside (decisions 0091, 0156): Name is where
+	// it is mounted.
 	HealthFilesystem HealthKind = "filesystem"
 	HealthBackup     HealthKind = "backup"  // a backup job's results
 	HealthCert       HealthKind = "cert"    // a TLS certificate a proxy serves for a domain (M11)
@@ -303,6 +309,9 @@ const (
 	HealthBattery HealthKind = "battery"
 	HealthSensor  HealthKind = "sensor"
 	HealthPSU     HealthKind = "psu"
+	// HealthRestart is whether a system waits for a restart to finish its
+	// updates (decision 0156).
+	HealthRestart HealthKind = "restart"
 )
 
 // HealthStatus grades a health item. Order matters: worse is higher.
@@ -366,6 +375,10 @@ type Health struct {
 	// Detail is display-only: model, size, error counters, SMART attributes…
 	Detail map[string]any `json:"detail,omitempty"`
 	Source string         `json:"source"`
+
+	// Yields: when another source reports the same item (a Proxmox host's own
+	// disk list), that one counts (decision 0156).
+	Yields bool `json:"yields,omitempty"`
 }
 
 // Key identifies a health item on its device: "<kind>/<name>".

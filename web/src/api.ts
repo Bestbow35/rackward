@@ -79,7 +79,7 @@ export interface BMC {
 // --- health (M7; internal/api/health.go) ---
 
 export type HealthStatus = "unknown" | "ok" | "warning" | "degraded";
-export type HealthKind = "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
+export type HealthKind = "restart" | "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
 
 export interface HealthBadge {
   status: HealthStatus;
@@ -204,6 +204,20 @@ export interface DeviceDTO {
   no_data?: NoData;
   /** A guest that may be off (decision 0141). */
   fine_off?: boolean;
+  usage?: UsageDTO;
+}
+
+/** What a machine uses now (decision 0156); what its sources don't say is left out. */
+export interface UsageDTO {
+  cpu_pct?: number; // of all its cores
+  cpus?: number;
+  load1?: number;
+  mem_used?: number; // bytes
+  mem_total?: number;
+  mem_pct?: number;
+  started?: string;
+  outside?: boolean; // memory as its host sees it
+  read_at: string;
 }
 
 export interface DOM {

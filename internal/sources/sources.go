@@ -223,6 +223,14 @@ var specs = []KindSpec{
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 			insecureField,
 		}},
+	{Kind: "node_exporter", Label: "Linux host (node_exporter)",
+		Help: "Any Linux machine, through Prometheus's node_exporter: disks, temperatures, processor and memory, waiting updates and whether a restart is needed (setup guide §7a). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "10.0.0.30", Help: "The host's address. node_exporter answers on port 9100 unless you changed it: then write 10.0.0.30:9200."},
+			{Name: "username", Label: "Username", Type: "text", Help: "Only if you gave node_exporter a login."},
+			{Name: "password", Label: "Password", Type: "password", Secret: true},
+			insecureField,
+		}},
 	{Kind: "nut", Label: "UPS via NUT",
 		Help: "A Network UPS Tools server (upsd) and every UPS it watches: on battery, charge, runtime, load, watts, who shuts down on it. Read with LIST commands only, no login (setup guide §14g).",
 		Fields: []Field{
@@ -541,6 +549,7 @@ func (c *Catalog) configEntries() []struct {
 	add("kea", cc.Kea)
 	add("pbs", cc.PBS)
 	add("backup_status", cc.BackupStatus)
+	add("node_exporter", cc.NodeExporter)
 	add("nut", cc.NUT)
 	add("smartplug", cc.SmartPlug)
 	add("redfish", cc.Redfish)

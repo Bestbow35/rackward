@@ -279,6 +279,8 @@ type Collectors struct {
 	// A UniFi NAS (decision 0096).
 	UniFiDrive []UniFiDrive `yaml:"unifi_drive"`
 	Docker     []Docker     `yaml:"docker"`
+	// NodeExporter are plain Linux hosts read through Prometheus's node_exporter (decision 0156).
+	NodeExporter []NodeExporter `yaml:"node_exporter"`
 	// Kubernetes reads a Kubernetes or K3s cluster over its read-only REST API.
 	Kubernetes []Kubernetes `yaml:"kubernetes"`
 	// Portainer reads every Docker environment one Portainer manages (M14, decision 0029).
@@ -316,6 +318,14 @@ type NUT struct {
 	Name    string `yaml:"name"`
 	Enabled bool   `yaml:"enabled"`
 	Target  string `yaml:"target"` // host or host:port (default 3493)
+}
+
+// NodeExporter is one Linux host's node_exporter. A user and password only
+// where its web.config.file asks for them.
+type NodeExporter struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
 }
 
 // SmartPlug is one Shelly or Tasmota plug, read over its local HTTP API.

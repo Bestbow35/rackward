@@ -444,6 +444,23 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".target", x.Target)
 		}
 	}
+	for i, x := range c.Collectors.NodeExporter {
+		p := fmt.Sprintf("collectors.node_exporter[%d]", i)
+		checkName(p, x.Name)
+		if !x.Enabled {
+			continue
+		}
+		if x.URL == "" {
+			v.bad(p+".url", "required")
+		} else if u, err := x.Address(); err != nil {
+			v.bad(p+".url", "%s", err)
+		} else if u.Scheme == "http" && x.Password != "" {
+			v.warn(p+".url", "plain http: the password is sent unencrypted")
+		}
+		if x.Insecure {
+			v.warn(p+".insecure", "TLS certificate verification is disabled")
+		}
+	}
 	for i, x := range c.Collectors.SmartPlug {
 		p := fmt.Sprintf("collectors.smartplug[%d]", i)
 		checkName(p, x.Name)

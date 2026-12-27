@@ -67,8 +67,8 @@ func (d *differ) health(next *State) {
 		}
 		h.DeviceID = id
 		k := id + "|" + h.Key()
-		if seen[k] {
-			continue
+		if seen[k] || h.Yields && d.better(prev[k], &h) && !fresh[id+"|"+prev[k].Source] {
+			continue // another source says it, now or when its health was last due
 		}
 		seen[k] = true
 		n := HealthItem{Health: h, Since: d.o.Now, ReadAt: d.o.Now}
@@ -90,11 +90,41 @@ func (d *differ) health(next *State) {
 		}
 		next.Health = append(next.Health, p)
 	}
+	next.Health = seenAfterAll(next.Health)
 	slices.SortStableFunc(next.Health, func(a, b HealthItem) int {
 		if c := strings.Compare(a.DeviceID, b.DeviceID); c != 0 {
 			return c
 		}
 		return strings.Compare(a.Key(), b.Key())
+	})
+}
+
+// better reports whether the stored item p is another kind of source's own,
+// and one of that kind is still set up: then the yielding h, read now, leaves
+// it alone. A source that failed says only its name, so any of them counts.
+func (d *differ) better(p *HealthItem, h *model.Health) bool {
+	if p == nil || p.Yields || p.Source == h.Source {
+		return false
+	}
+	for _, kind := range d.res.Collectors {
+		if kind == p.Source {
+			return true
+		}
+	}
+	return len(d.o.Failed) > 0
+}
+
+// seenAfterAll drops "can't tell how full" (a VM without its guest agent) for
+// a machine whose disks another source does read.
+func seenAfterAll(items []HealthItem) []HealthItem {
+	known := map[string]bool{}
+	for i := range items {
+		if h := &items[i]; h.Kind == model.HealthFilesystem && h.Status != model.HealthUnknown {
+			known[h.DeviceID] = true
+		}
+	}
+	return slices.DeleteFunc(items, func(h HealthItem) bool {
+		return h.Kind == model.HealthFilesystem && h.Status == model.HealthUnknown && known[h.DeviceID]
 	})
 }
 

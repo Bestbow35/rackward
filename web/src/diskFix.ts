@@ -1,6 +1,7 @@
 // What to do about a guest's disk that is filling up (decision 0091): the commands for that very guest, worked out
 // from what Proxmox said about it. Rackward only shows them; it never runs them.
 import type { HealthDTO } from "./api";
+import { href } from "./route";
 import type { FixStep } from "./fix";
 
 /** From here on the steps are shown although it is still fine, to make room in time. */
@@ -35,13 +36,34 @@ function room(d: Record<string, unknown>, add: number): Pick<FixStep, "text" | "
     : { text: `It is on the storage ${store}.`, warn: `${store} has only ${gib(free)} free. Make room there first, or move this disk to another storage.` };
 }
 
+const fillsUp = (h: HealthDTO, d: Record<string, unknown>) =>
+  h.status === "warning" || h.status === "degraded" || (num(d.total) > 0 && (num(d.used) / num(d.total)) * 100 >= EARLY);
+
+/** A Linux machine of its own (node_exporter): nothing is known of what it runs on, so only making room. */
+function plainHost(h: HealthDTO): FixStep[] {
+  const on = `In the shell of ${h.device_name}`;
+  if (h.reasons.some((r) => r.startsWith("mounted read-only")))
+    return [
+      { title: "Read what the kernel says", text: `${on}. Look for errors that name the disk:`, code: "sudo dmesg --level=err,warn | tail -50" },
+      { title: "Back up what you can", text: "Copy what matters off it before you restart: a disk that made this happen can fail for good.", link: { to: href({ page: "backups" }), label: "Open Backups" } },
+      { title: "Check the disk", text: "Restart it so that the filesystem is checked. If the errors come back, replace the disk." },
+    ];
+  if (h.name.startsWith("/boot"))
+    return [{ title: "Remove old kernels", text: `${on}. On Debian and Ubuntu this keeps the running kernel and removes those no longer needed:`, code: "sudo apt autoremove --purge" }];
+  return [
+    { title: "See what takes the room", text: `${on}. The biggest folders are listed last:`, code: `sudo du -xk ${quote(h.name)} 2>/dev/null | sort -n | tail -20` },
+    { title: "Clear what can go", text: "On Debian and Ubuntu: downloaded packages, and system logs beyond 100 MB.", code: "sudo apt-get clean\nsudo journalctl --vacuum-size=100M", warn: "The second line deletes older system logs for good." },
+    { title: "Or make it bigger", text: "Move what is large to another disk, or give this one more space where the machine runs." },
+  ];
+}
+
 /** The steps, [] when there is nothing to fix. */
 export function diskFix(h: HealthDTO): FixStep[] {
   if (h.kind !== "filesystem") return [];
   const d = h.detail ?? {};
   const id = num(d.vmid);
   const node = str(d.node) || "the Proxmox host";
-  if (!id) return [];
+  if (!id) return h.source === "node_exporter" && fillsUp(h, d) ? plainHost(h) : [];
   if (d.agent === "silent")
     return [
       { title: "Install and start the agent inside the VM", text: "It is switched on in Proxmox, but nothing answers inside. On Debian or Ubuntu:", code: "sudo apt install qemu-guest-agent\nsudo systemctl start qemu-guest-agent" },
@@ -52,7 +74,7 @@ export function diskFix(h: HealthDTO): FixStep[] {
       { title: "Install the agent inside the VM", text: "On Debian or Ubuntu (other systems name the package the same; Windows has it on the virtio-win CD):", code: "sudo apt install qemu-guest-agent" },
       { title: "Switch it on in Proxmox", text: `In the shell of ${node}. Then shut the VM down and start it again: a restart from inside isn't enough.`, code: `qm set ${id} --agent enabled=1` },
     ];
-  if (h.status !== "warning" && h.status !== "degraded" && !(num(d.total) > 0 && (num(d.used) / num(d.total)) * 100 >= EARLY)) return [];
+  if (!fillsUp(h, d)) return [];
   const add = growBy(num(d.used), num(d.total));
   const volume = str(d.volume);
   const { text, warn } = room(d, add);

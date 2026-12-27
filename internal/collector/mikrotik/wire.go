@@ -1,6 +1,11 @@
 package mikrotik
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+
+	"github.com/Bestbow35/rackward/internal/model"
+)
 
 // Wire types for RouterOS v7 REST. RouterOS returns every value as a string.
 // Only fields the parser reads are listed (the fixture scrubber re-encodes
@@ -16,6 +21,44 @@ type Resource struct {
 	BoardName string `json:"board-name,omitempty"`
 	Version   string `json:"version,omitempty"`
 	Platform  string `json:"platform,omitempty"`
+	// What it uses now (decision 0156). Uptime is "3w2d1h5m10s".
+	CPULoad  string `json:"cpu-load,omitempty"`
+	CPUCount string `json:"cpu-count,omitempty"`
+	FreeMem  string `json:"free-memory,omitempty"`
+	TotalMem string `json:"total-memory,omitempty"`
+	Uptime   string `json:"uptime,omitempty"`
+}
+
+// usage is what the device uses now, nothing for what it doesn't say.
+func (r *Resource) usage(key string) model.Usage {
+	u := model.Usage{DeviceKey: key, Source: Kind, UptimeS: uptime(r.Uptime)}
+	if f, err := strconv.ParseFloat(r.CPULoad, 64); err == nil {
+		u.CPUPct = &f
+	}
+	u.CPUs, _ = strconv.Atoi(r.CPUCount)
+	total, _ := strconv.ParseInt(r.TotalMem, 10, 64)
+	if free, err := strconv.ParseInt(r.FreeMem, 10, 64); err == nil && total > 0 && free <= total {
+		used := total - free
+		u.MemUsed, u.MemTotal = &used, total
+	}
+	return u
+}
+
+// uptime reads RouterOS's "3w2d1h5m10s" as seconds; 0 when it isn't one.
+func uptime(s string) float64 {
+	unit := map[byte]float64{'w': 7 * 86400, 'd': 86400, 'h': 3600, 'm': 60, 's': 1}
+	sum, n := 0.0, 0.0
+	for i := range len(s) {
+		switch c := s[i]; {
+		case c >= '0' && c <= '9':
+			n = n*10 + float64(c-'0')
+		case unit[c] > 0:
+			sum, n = sum+n*unit[c], 0
+		default:
+			return 0
+		}
+	}
+	return sum
 }
 
 // Routerboard is /system/routerboard.

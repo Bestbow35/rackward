@@ -20,6 +20,7 @@ import { statusOf, statusText } from "./status";
 import { ImpactSection } from "./ImpactCard";
 import { controllerKind, hostName } from "./bmc";
 import { useCanEdit } from "./role";
+import { usageLine } from "./usage";
 
 function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged: () => void }) {
   const down = l.status === "down";
@@ -206,6 +207,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     ["Management IP", d.mgmt_ip, true],
     ["Hostname", d.hostname],
     [d.guest_kind === "app" ? "App" : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
+    ["In use now", usageLine(d.usage) || undefined],
     ["Serial", d.serial, true],
     ["MAC", d.macs?.[0], true],
     ["Runs on", d.parent_name],

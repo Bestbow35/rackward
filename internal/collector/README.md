@@ -47,6 +47,7 @@ Contract for every subpackage:
 | nut | M21 (decision 0036) | Network UPS Tools upsd (3493): `LIST UPS`, `LIST VAR`, `LIST CLIENT`, `GET VAR` only, no login: each UPS (or PDU) with its status, battery, runtime, load, watts, upsmon clients |
 | plug (`smartplug`) | M21 (decision 0036) | One Shelly (Gen1 `/status`, Gen2+ RPC) or Tasmota (`Status 0` only) plug: watts, energy, relay |
 | redfish | M21 (decision 0036) | A server's BMC over Redfish, GET + basic auth, read-only account: power state, NIC MACs, watts, temperatures, fans, PSUs |
+| nodeexporter (`node_exporter`) | decision 0156 | Prometheus's node_exporter, `GET /metrics` (twice, 2 s apart, for the processor): a Linux host, its cards, filesystems, mdraid / ZFS, temperatures, usage; with the textfile scripts SMART, waiting updates, restart needed. Its records yield (`Yields`) |
 | powerx | M21 | Shared by the power collectors: a UPS reading's output + battery health items |
 
 `Snapshot.Updates` (M19, decision 0034) is what a system says about its own updates (`model.UpdateInfo`: product,
@@ -64,6 +65,9 @@ A config read replaces the last one of its key; one not read this time is kept.
 watts when measured, a UPS's state, charge, load, runtime, flags, outlets. Read every cycle, carried per source like
 updates. A UPS also reports two health items (`ups`, `battery`; `powerx.UPSHealth`) and lists its device in `HealthRead`
 every cycle. A collector that reads UPSes implements `PowerWatcher` (one cheap read for the 30 s watch).
+
+`Snapshot.Usage` (decision 0156) is what machines use now (`model.Usage`), read every cycle and carried like power: Proxmox (nodes, guests), node_exporter,
+MikroTik, UniFi devices; TrueNAS its cores, memory size and uptime. Report it only from answers that are fetched anyway.
 
 `Snapshot.WiFi` (M23, decision 0038) is what Wi-Fi controllers report about their access points (`model.WiFiAP`): each
 radio (band, channel, power, gain) and each wireless client on it with its signal. UniFi only so far. Carried per source

@@ -237,6 +237,14 @@ collectors:
       priv_protocol: AES
       priv_password: ${RACKWARD_SNMP_PRIV}
 
+  # Plain Linux hosts through Prometheus's node_exporter (setup guide §7a): disks, temperatures, processor and
+  # memory, waiting updates, restart needed. One entry per host. GET requests only.
+  node_exporter:
+    - name: web-01
+      enabled: false
+      url: "10.0.0.30"               # port 9100 and /metrics unless you write others
+      # username / password: only if you gave node_exporter a login
+
   # Backups (M18, setup guide §14d). Proxmox (vzdump) and TrueNAS (replication, cloud sync) backups are read
   # with those sources; these add a backup server and backup scripts.
   pbs:

@@ -64,6 +64,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 - `State.Associations()`: who is on which access point. What sources report first, then `ManualWiFi` (decision 0136); `wifi_roamed` looks at reports only.
 - Wi-Fi (M23, `wifi.go`, decision 0038): access points' radios and clients carried per source like power; a client
   whose device left the inventory keeps only its MAC. No events.
+- Usage (`usage.go`, decision 0156): what machines use, carried like power, no events. `State.UsageByDevice()` is one answer per machine: its own figures first, for a
+  container its host's. Health items that yield leave another source's stored item alone (`better`), and "can't tell how full" goes when another source can.
 - Power (M21, `power.go`, decision 0036): readings carried per source (a failed source keeps its last; `Fresh` marks this
   cycle's for the rollups). A UPS's `ups` / `battery` health items raise `ups_on_battery` / `ups_on_mains` /
   `ups_low_battery` / `ups_battery_ok` instead of the generic health kinds (`upsEvent`).

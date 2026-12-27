@@ -53,3 +53,5 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   this host's resources, a web search), a *Docs* bookmark group of public documentation links, and two tabs (*Lab*,
   *Media*). It does nothing once Home has an info strip, bookmarks or page settings. The `uptime-kuma` container
   carries `homepage.*` labels (`demoHomeLabels`), so its card shows a suggestion in edit mode.
+- Usage (`usage.go`, decision 0156): every Proxmox guest and host has processor, memory and running time; `demo-linux` reads web-01 once more the way node_exporter does
+  (two filesystems, 14 waiting updates, a restart needed: a standing warning).

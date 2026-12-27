@@ -40,6 +40,8 @@ import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
 import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
+import { UsageCard } from "./UsageCard";
+import { cpuText, memText, upText } from "./usage";
 import { isRenamed, RenameButton } from "./ManualTools";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
@@ -510,7 +512,20 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <h3>
                   {d.guests.some((g) => g.guest_kind === "app") ? "Guests and apps" : "Guests"} ({d.guests.filter((g) => g.present && g.status === "up").length}/{d.guests.length} running)
                 </h3>
-                <table className="tbl">
+                <table className={`tbl ${d.guests.some((x) => x.usage) ? "guest-tbl no-stack" : ""}`}>
+                  {d.guests.some((x) => x.usage) && (
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Kind</th>
+                        {d.guests.some((x) => x.image) && <th>Image</th>}
+                        <th>State</th>
+                        <th>Processor</th>
+                        <th>Memory</th>
+                      </tr>
+                    </thead>
+                  )}
                   <tbody>
                     {d.guests.map((g) => (
                       <tr key={g.id} className={g.status === "up" ? "" : "row-off"}>
@@ -518,13 +533,20 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                         <td>{g.name}</td>
                         <td className="muted">{guestWord[g.guest_kind ?? ""] ?? g.guest_kind}</td>
                         {d.guests.some((x) => x.image) && (
-                          <td className="mono small muted" title={g.image_digest ?? ""}>
+                          <td className="guest-image mono small muted" title={g.image_digest ?? ""}>
                             {g.image ?? ""}
                           </td>
                         )}
-                        <td>
+                        <td className="nowrap" title={g.usage?.started && `Running since ${new Date(g.usage.started).toLocaleString()}`}>
                           <span className={`dot dot-${g.present ? g.status : "gone"}`} /> {g.present ? (g.status === "up" ? "running" : "stopped") : "gone"}
+                          {g.present && g.usage?.started && <span className="small muted"> {upText(g.usage.started)}</span>}
                         </td>
+                        {d.guests.some((x) => x.usage) && (
+                          <>
+                            <td className="small nowrap">{cpuText(g.usage)}</td>
+                            <td className="small nowrap">{memText(g.usage)}</td>
+                          </>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -607,6 +629,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <BmcCard d={d} onChanged={load} />
               </div>
             )}
+            <UsageCard u={d.usage} guest={d.guest_kind} />
             <DeviceNotesCard deviceId={d.id} />
             {!d.guest_kind && <DeviceAssetCard deviceId={d.id} />}
             <RoutesCard deviceId={d.id} />

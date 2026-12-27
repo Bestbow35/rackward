@@ -142,6 +142,9 @@ small (the built-in demo lab is about 180 series). Where a state isn't known the
 | Series | Labels | Value |
 |---|---|---|
 | `rackward_device_up` | `device`, `id`, `kind`, `guest` | 1 up, 0 down. VMs and containers included; clients (phones, laptops) are not |
+| `rackward_device_cpu_ratio` | `device`, `id`, `kind`, `guest` | how busy the processor is, 0 to 1 of all its cores |
+| `rackward_device_memory_used_bytes`, `rackward_device_memory_bytes` | same | memory in use, and how much it has |
+| `rackward_device_start_time_seconds` | same | when it last started (Unix time) |
 | `rackward_service_up` | `service`, `device`, `id`, `check` | 1 up, 0 down; paused, switched-off and not-yet-checked have none |
 | `rackward_service_check_latency_seconds` | same | the last passing check's time |
 | `rackward_link_up` | `id`, `a`, `a_port`, `b`, `b_port` | 1 up, 0 down |

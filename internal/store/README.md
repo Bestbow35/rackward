@@ -165,6 +165,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `SaveMedia` only for the libraries it is given, dropped with the app), `media_app.torrents`,
   `media_app.folders` (migration `00037`: root folders, disks, save paths, Plex libraries); the Media page's
   settings are the `media` UI setting (`MediaSettings`).
+- Usage (`usage.go`, migration `00078`, decision 0156): `usage_info`, each machine's last reading per source, rewritten whole by `SaveCycle`. No history.
 - Power (`power.go`, migration `00029`, decision 0036): `power_info` (each reading as of its last read, rewritten whole by
   `SaveCycle`), `power_rollup` (per reading and hour: samples, sum / max watts, sum of load %, added by `SaveCycle` from
   fresh reads only, pruned with check rollups by `PruneChecks`), `power_feed` (a device or an unlinked rack item on a

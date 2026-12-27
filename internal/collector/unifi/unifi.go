@@ -400,6 +400,13 @@ func parseDevice(snap *collector.Snapshot, d wireDevice, st *site) {
 		dev.MgmtIP = ip(d.IP)
 	}
 	addAddr(snap, dev.Key, "", dev.MgmtIP)
+	if s := d.Stats; s != nil && dev.Status == model.StatusUp {
+		u := model.Usage{DeviceKey: dev.Key, Source: Kind, UptimeS: rawFloat(s.Uptime)}
+		if len(s.CPU) > 0 && len(s.Mem) > 0 {
+			u.CPUPct, u.MemPct = model.F(rawFloat(s.CPU)), model.F(rawFloat(s.Mem))
+		}
+		snap.Usage = append(snap.Usage, u)
+	}
 	if d.Version != "" {
 		// Firmware (M19): the controller's own list says whether there's newer.
 		u := model.UpdateInfo{DeviceKey: dev.Key, Source: snap.Collector, Product: "UniFi firmware", Current: d.Version}

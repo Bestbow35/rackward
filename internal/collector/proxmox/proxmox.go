@@ -392,6 +392,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 			dev.Status = model.StatusUp
 		}
 		snap.Devices = append(snap.Devices, dev)
+		snap.Usage = append(snap.Usage, n.usage(key, n.Status == "online", false))
 		if b, ok := raw[NetworkFile(n.Node)]; ok {
 			var net Network
 			if err := json.Unmarshal(b, &net); err != nil {
@@ -469,6 +470,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 			return nil, err
 		}
 		snap.Guests = append(snap.Guests, g)
+		snap.Usage = append(snap.Usage, r.usage(g.Key, r.Status == "running", true))
 	}
 	// Backups (M18) and updates (M19) are read with health: the node's tasks came with it.
 	for _, node := range healthNodes {

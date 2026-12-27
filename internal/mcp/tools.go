@@ -279,6 +279,7 @@ type listDevice struct {
 	ParentID  string   `json:"parent_id"`
 	Status    string   `json:"status"`
 	Present   bool     `json:"present"`
+	Usage     *usage   `json:"usage"`
 }
 
 func (d listDevice) model() string {

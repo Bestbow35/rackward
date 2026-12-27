@@ -85,7 +85,7 @@ var rules = func() map[string]rule {
 		"version", "latest", "fixed", "os", "os_version", "product", "notes",
 		// times
 		"ts", "at", "now", "since", "today", "date", "hour", "start", "end", "due_at", "last_ts", "last_run", "next_run", "last_success",
-		"last_scrub", "last_checked", "last_cycle", "last_seen", "first_seen", "read_at", "tried_at", "ended_at", "started_at", "checked",
+		"last_scrub", "last_checked", "last_cycle", "last_seen", "first_seen", "read_at", "tried_at", "ended_at", "started_at", "started", "checked",
 		"checked_at", "created_at", "updated_at", "opened_at", "cleared_at", "resolved_at", "recovered_at", "sent_at", "reviewed_at",
 		"requested_at", "available_at", "base_at", "commit_date", "not_after", "not_before", "expires", "until", "warranty_until", "eol",
 		"purchased", "replaced", "removed_at", "schedule", "last_status", "last_detail", "uptime", "max_age", "full_at", "full_in", "full_why",

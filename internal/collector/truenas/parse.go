@@ -51,6 +51,12 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 	}
 	parseInterfaces(snap, ifs)
 	snap.Devices = append(snap.Devices, dev)
+	if u := (model.Usage{DeviceKey: devKey, Source: Kind, CPUs: sys.Cores, MemTotal: sys.PhysMem, UptimeS: sys.Uptime}); !u.Empty() {
+		if len(sys.Load) > 0 {
+			u.Load1 = &sys.Load[0]
+		}
+		snap.Usage = append(snap.Usage, u)
+	}
 
 	if err := parseHealth(snap, raw); err != nil {
 		return nil, err

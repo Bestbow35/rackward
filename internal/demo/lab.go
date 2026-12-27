@@ -142,6 +142,7 @@ func (l *Lab) Collectors() []collector.Collector {
 		&source{lab: l, name: "demo-docker", build: buildDocker},
 		&source{lab: l, name: "demo-dns", build: buildDNS},
 		&source{lab: l, name: "demo-power", build: buildPower(l)},
+		&source{lab: l, name: "demo-linux", build: linuxHost},
 	}
 }
 
@@ -641,6 +642,7 @@ func buildProxmox(s *collector.Snapshot, st state, health bool) {
 		model.Interface{DeviceKey: "pve", Name: "bond0", Kind: model.IfBond, OperUp: true, SpeedMbps: 20000, Bridge: "vmbr0"},
 		model.Interface{DeviceKey: "pve", Name: "vmbr0", Kind: model.IfBridge, OperUp: true})
 	s.Addresses = append(s.Addresses, model.Address{DeviceKey: "pve", Interface: "vmbr0", IP: "10.10.0.10", PrefixLen: 16})
+	s.Usage = append(s.Usage, usage(st, "pve", 17, 32, 71, 128, 43))
 	// lldpd on the host sees the aggregation switch on both bond members.
 	lldp(s, "pve", "eno5", devMAC(nAgg), "sfp-sfpplus14", "sw-agg-01")
 	lldp(s, "pve", "eno6", devMAC(nAgg), "sfp-sfpplus13", "sw-agg-01")
@@ -667,6 +669,7 @@ func buildProxmox(s *collector.Snapshot, st state, health bool) {
 		if status == model.StatusUp && g.ip != "" {
 			s.Addresses = append(s.Addresses, model.Address{DeviceKey: key, Interface: nic, IP: g.ip, PrefixLen: 16})
 		}
+		s.Usage = append(s.Usage, guestUsage(st, key, g))
 		if g.hint > 0 {
 			s.Services = append(s.Services, model.Service{DeviceKey: key, Port: g.hint, Protocol: "http"})
 		}
@@ -806,6 +809,8 @@ func buildTrueNAS(s *collector.Snapshot, st state, health bool) {
 		}
 	}
 
+	s.Usage = append(s.Usage, model.Usage{DeviceKey: "nas", CPUs: 16, Load1: model.F(0.9), MemTotal: 64 << 30,
+		UptimeS: 26*86400 + float64(st.at.Unix()%int64(Period/time.Second))})
 	if !health {
 		return
 	}

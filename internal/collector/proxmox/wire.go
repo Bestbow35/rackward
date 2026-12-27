@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/Bestbow35/rackward/internal/model"
 )
 
 // Wire types: only the fields the parser reads (the fixture scrubber
@@ -34,6 +36,7 @@ type ClusterStatus = envelope[[]struct {
 type Nodes = envelope[[]struct {
 	Node   string `json:"node" scrub:"name"`
 	Status string `json:"status"`
+	wireUsage
 }]
 
 // Resources is /cluster/resources?type=vm.
@@ -50,6 +53,29 @@ type wireResource struct {
 	// Disk and MaxDisk: a container's root disk, used and size. A VM's used is 0: Proxmox can't see inside it.
 	Disk    int64 `json:"disk,omitempty"`
 	MaxDisk int64 `json:"maxdisk,omitempty"`
+	wireUsage
+}
+
+// wireUsage is what a node or a guest uses now (decision 0156): CPU as a share of its own cores (0–1), memory in bytes,
+// uptime in seconds. A stopped guest has only the sizes.
+type wireUsage struct {
+	CPU    float64 `json:"cpu,omitempty"`
+	MaxCPU float64 `json:"maxcpu,omitempty"`
+	Mem    int64   `json:"mem,omitempty"`
+	MaxMem int64   `json:"maxmem,omitempty"`
+	Uptime int64   `json:"uptime,omitempty"`
+}
+
+// usage is the reading of a node, or of a guest as its node sees it.
+func (w wireUsage) usage(key string, running, guest bool) model.Usage {
+	u := model.Usage{DeviceKey: key, Source: Kind, CPUs: int(w.MaxCPU), MemTotal: w.MaxMem, Outside: guest}
+	if running && w.Uptime > 0 {
+		u.CPUPct, u.UptimeS = model.F(min(100, w.CPU*100)), float64(w.Uptime)
+		if w.Mem > 0 {
+			u.MemUsed = &w.Mem
+		}
+	}
+	return u
 }
 
 // Network is /nodes/<node>/network.

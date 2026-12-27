@@ -260,7 +260,7 @@ func deviceTool(ctx context.Context, r Reader, a args) (O, error) {
 	wifi, moreWifi := capped(wifi)
 	var guests []O
 	for _, g := range d.Guests {
-		guests = append(guests, O{{"name", g.Name}, {"kind", g.kind()}, {"status", g.status()}})
+		guests = append(guests, O{{"name", g.Name}, {"kind", g.kind()}, {"status", g.status()}, {"in_use", g.Usage.o()}})
 	}
 	guests, moreGuests := capped(guests)
 	var svcs []O
@@ -314,7 +314,7 @@ func deviceTool(ctx context.Context, r Reader, a args) (O, error) {
 	}
 	osText := strings.TrimSpace(d.OS + " " + d.OSVersion)
 	out := O{{"name", d.Name}, {"kind", d.kind()}, {"model", d.model()}, {"serial", d.Serial}, {"os", osText},
-		{"status", d.status()}, {"host", d.ParentName}, {"place", place}, {"addresses", addrs}, {"macs", d.MACs},
+		{"status", d.status()}, {"host", d.ParentName}, {"in_use", d.Usage.o()}, {"place", place}, {"addresses", addrs}, {"macs", d.MACs},
 		{"cables", links}, {"cables_more", moreLinks}, {"wifi", wifi}, {"wifi_more", moreWifi},
 		{"guests", guests}, {"guests_more", moreGuests}, {"services", svcs}, {"services_more", moreSvcs}}
 	if d.ChecksOff {
@@ -949,4 +949,29 @@ func jacksAt(ctx context.Context, r Reader, sw, label string) []string {
 		}
 	}
 	return out
+}
+
+// usage is what a machine uses now (decision 0156).
+type usage struct {
+	CPUPct   *float64 `json:"cpu_pct"`
+	CPUs     int      `json:"cpus"`
+	MemUsed  int64    `json:"mem_used"`
+	MemTotal int64    `json:"mem_total"`
+	MemPct   *float64 `json:"mem_pct"`
+	Started  string   `json:"started"`
+	ReadAt   string   `json:"read_at"`
+}
+
+func (u *usage) o() O {
+	if u == nil {
+		return nil
+	}
+	some := func(n int64) any { // 0 = the source doesn't say
+		if n == 0 {
+			return nil
+		}
+		return n
+	}
+	return O{{"cpu", pct(u.CPUPct)}, {"cores", some(int64(u.CPUs))}, {"memory", pct(u.MemPct)}, {"memory_used_bytes", some(u.MemUsed)},
+		{"memory_bytes", some(u.MemTotal)}, {"started", u.Started}, {"read_at", u.ReadAt}}
 }

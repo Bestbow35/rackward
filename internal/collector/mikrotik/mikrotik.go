@@ -376,6 +376,9 @@ func Parse(name, host string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 	}
 	snap.Devices = append(snap.Devices, dev)
+	if u := res.usage(dev.Key); !u.Empty() {
+		snap.Usage = append(snap.Usage, u)
+	}
 
 	if !haveFDB {
 		snap.Warnf("interface/bridge/host not read: no MAC table")

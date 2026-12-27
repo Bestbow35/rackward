@@ -98,6 +98,10 @@ func healthStatusValue(h model.HealthStatus) (float64, bool) {
 	return 0, false
 }
 
+// usageFresh: an older reading of a machine whose source stopped answering is
+// no sample.
+const usageFresh = 15 * time.Minute
+
 func unix(t time.Time) float64 { return float64(t.UnixMilli()) / 1000 }
 
 func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set, error) {
@@ -127,6 +131,32 @@ func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set,
 			devUp.Add(1, "device", displayName(d), "id", d.ID, "kind", string(d.Kind), "guest", string(d.GuestKind))
 		case model.StatusDown:
 			devUp.Add(0, "device", displayName(d), "id", d.ID, "kind", string(d.Kind), "guest", string(d.GuestKind))
+		}
+	}
+
+	// What machines use now (decision 0156).
+	cpu := set.Gauge("rackward_device_cpu_ratio", "How busy a machine's processor is, 0 to 1 of all its cores.")
+	memUsed := set.Gauge("rackward_device_memory_used_bytes", "The memory in use, without what the system only caches where the source tells them apart.")
+	memTotal := set.Gauge("rackward_device_memory_bytes", "The memory a machine has.")
+	started := set.Gauge("rackward_device_start_time_seconds", "When the machine last started, as a Unix time.")
+	for i := range st.Devices {
+		d := &st.Devices[i]
+		u, ok := ix.usage[d.ID]
+		if !ok || !d.Present || now.Sub(u.ReadAt) > usageFresh {
+			continue
+		}
+		labels := []string{"device", displayName(d), "id", d.ID, "kind", string(d.Kind), "guest", string(d.GuestKind)}
+		if u.CPUPct != nil {
+			cpu.Add(*u.CPUPct/100, labels...)
+		}
+		if u.MemUsed != nil {
+			memUsed.Add(float64(*u.MemUsed), labels...)
+		}
+		if u.MemTotal > 0 {
+			memTotal.Add(float64(u.MemTotal), labels...)
+		}
+		if u.Started != nil {
+			started.Add(unix(*u.Started), labels...)
 		}
 	}
 

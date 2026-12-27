@@ -19,6 +19,11 @@ type SystemInfo struct {
 	Manufacturer string `json:"system_manufacturer,omitempty"`
 	Product      string `json:"system_product,omitempty"`
 	Serial       string `json:"system_serial,omitempty" scrub:"serial"`
+	// What it has and how long it runs (decision 0156). How much memory is in use isn't in this answer.
+	PhysMem int64     `json:"physmem,omitempty"`
+	Cores   int       `json:"cores,omitempty"`
+	Load    []float64 `json:"loadavg,omitempty"`
+	Uptime  float64   `json:"uptime_seconds,omitempty"`
 }
 
 // Interfaces is interface.query.

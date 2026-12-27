@@ -63,6 +63,8 @@ type Result struct {
 	// Power are UPSes', PDUs', plugs' and servers' power readings (M21), with
 	// device IDs; a reading of a device correlate didn't find is dropped.
 	Power []model.PowerInfo `json:"power,omitempty"`
+	// Usage is what machines use now (decision 0156), with stable references.
+	Usage []model.Usage `json:"usage,omitempty"`
 	// WiFi are access points' radios and clients (M23), with device IDs for
 	// the AP and each client it could place; an AP correlate didn't find is
 	// dropped.
@@ -592,11 +594,14 @@ func (s *state) build() {
 	sort.Ints(roots)
 	for _, root := range roots {
 		idx := groups[root]
-		// Self-reported records first, then snapshot order.
+		// Self-reported records first, those that yield after the others, then snapshot order.
 		sort.SliceStable(idx, func(a, b int) bool {
 			ra, rb := s.recs[idx[a]], s.recs[idx[b]]
 			if ra.dev.Observed != rb.dev.Observed {
 				return !ra.dev.Observed
+			}
+			if ra.dev.Yields != rb.dev.Yields {
+				return !ra.dev.Yields
 			}
 			return ra.snap < rb.snap
 		})
@@ -654,8 +659,15 @@ func (s *state) build() {
 				d.ParentID = s.recs[pi].id
 			}
 		}
-		for _, i := range r.ifs {
-			s.addIface(d.ID, i)
+		if !r.dev.Yields {
+			for _, i := range r.ifs {
+				s.addIface(d.ID, i)
+			}
+		}
+	}
+	for _, r := range s.recs { // after the others, whose names for a guest's cards count
+		if r.dev.Yields {
+			s.addOwnIfaces(s.devs[r.id], r)
 		}
 	}
 	for _, id := range s.order {
@@ -731,10 +743,15 @@ func fill(dst, src *model.Device) {
 	}
 	str(&dst.Name, src.Name)
 	str(&dst.Hostname, src.Hostname)
-	str(&dst.Vendor, src.Vendor)
-	str(&dst.Model, src.Model)
+	if !src.Yields || dst.GuestKind != model.GuestLXC && dst.GuestKind != model.GuestContainer {
+		str(&dst.Vendor, src.Vendor) // a container is told its host's
+		str(&dst.Model, src.Model)
+	}
 	str(&dst.ModelCode, src.ModelCode)
 	str(&dst.Serial, src.Serial)
+	if src.Yields && src.OSVersion != "" && dst.OSVersion == "" {
+		dst.OS = "" // the host only knows "Linux" or "Debian"; the system itself says which one (decision 0156)
+	}
 	str(&dst.OS, src.OS)
 	str(&dst.OSVersion, src.OSVersion)
 	str(&dst.MgmtIP, src.MgmtIP)
@@ -746,7 +763,7 @@ func fill(dst, src *model.Device) {
 		dst.HomeLabels = src.HomeLabels
 	}
 	if dst.Kind == "" || (dst.Kind == model.KindClient && !src.Observed) ||
-		(dst.Kind == model.KindOther && src.MayBeGuest && src.Kind != "") {
+		(dst.Kind == model.KindOther && src.MayBeGuest && !src.Yields && src.Kind != "") {
 		// A router OS reporting itself says what the VM it runs in is (M13).
 		dst.Kind = src.Kind
 	}
@@ -755,6 +772,32 @@ func fill(dst, src *model.Device) {
 	}
 	if dst.Status == "" || dst.Status == model.StatusUnknown {
 		dst.Status = src.Status
+	}
+}
+
+// addOwnIfaces adds what a guest's own system says about its network cards
+// (decision 0156). Its host has them already, by its own names ("net0"), with
+// the same MAC: the system's name becomes another name for that one, or each
+// card would be there twice.
+func (s *state) addOwnIfaces(d *model.Device, r *record) {
+	for _, i := range r.ifs {
+		if d.IsGuest() && i.MAC != "" && i.Name != "" {
+			if k := slices.IndexFunc(s.ifaces[d.ID], func(x *model.Interface) bool {
+				return x.MAC == i.MAC && x.Name != "" && x.Name != i.Name
+			}); k >= 0 {
+				x := s.ifaces[d.ID][k]
+				if !slices.Contains(x.Aliases, i.Name) {
+					x.Aliases = append(x.Aliases, i.Name)
+				}
+				for a := range r.addrs {
+					if r.addrs[a].Interface == i.Name {
+						r.addrs[a].Interface = x.Name
+					}
+				}
+				continue
+			}
+		}
+		s.addIface(d.ID, i)
 	}
 }
 
@@ -861,6 +904,7 @@ func (s *state) output(res *Result) {
 		}
 	}
 	seenH := map[string]bool{}
+	var yielding []model.Health // items another source's own come before (decision 0156)
 	for _, r := range s.recs {
 		if r.hread {
 			k := r.id + "|" + s.snaps[r.snap].Kind
@@ -874,11 +918,24 @@ func (s *state) output(res *Result) {
 				continue // only a fresh read replaces what's stored
 			}
 			h.DeviceID, h.DeviceKey = r.id, ""
-			k := h.DeviceID + "|" + h.Key()
-			if !seenH[k] {
+			if h.Yields {
+				if d := s.devs[r.id]; d != nil && (d.GuestKind == model.GuestLXC || d.GuestKind == model.GuestContainer) &&
+					(h.Kind == model.HealthDisk || h.Kind == model.HealthPool || h.Kind == model.HealthSensor) {
+					continue // a container sees its host's hardware as its own
+				}
+				yielding = append(yielding, h)
+				continue
+			}
+			if k := h.DeviceID + "|" + h.Key(); !seenH[k] {
 				seenH[k] = true
 				res.Health = append(res.Health, h)
 			}
+		}
+	}
+	for _, h := range yielding {
+		if k := h.DeviceID + "|" + h.Key(); !seenH[k] {
+			seenH[k] = true
+			res.Health = append(res.Health, h)
 		}
 	}
 	for si, sn := range s.snaps {
@@ -955,6 +1012,12 @@ func (s *state) output(res *Result) {
 				res.Power = append(res.Power, p)
 			}
 		}
+		for _, u := range sn.Usage {
+			u.DeviceID, u.DeviceKey, u.Source = id(u.DeviceKey), "", sn.Collector
+			if u.DeviceID != "" && !u.Empty() {
+				res.Usage = append(res.Usage, u)
+			}
+		}
 		for _, w := range sn.WiFi {
 			w.DeviceID, w.DeviceKey, w.Source = id(w.DeviceKey), "", sn.Collector
 			if w.DeviceID == "" {
@@ -990,6 +1053,7 @@ func (s *state) output(res *Result) {
 	sort.SliceStable(res.Storage, func(i, j int) bool { return res.Storage[i].Key() < res.Storage[j].Key() })
 	sort.SliceStable(res.Updates, func(i, j int) bool { return res.Updates[i].Key() < res.Updates[j].Key() })
 	sort.SliceStable(res.Power, func(i, j int) bool { return res.Power[i].Key() < res.Power[j].Key() })
+	sort.SliceStable(res.Usage, func(i, j int) bool { return res.Usage[i].Key() < res.Usage[j].Key() })
 	sort.SliceStable(res.WiFi, func(i, j int) bool { return res.WiFi[i].Key() < res.WiFi[j].Key() })
 	sort.SliceStable(res.Routes, func(i, j int) bool {
 		a, b := res.Routes[i], res.Routes[j]
