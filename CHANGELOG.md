@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **UniFi: access points without a cable are joined to the one they are on.** A U6 Extender, or any access point with a wireless uplink, stood on the map by itself. It now has a
+  dotted line with the band and signal, and the warning about its `vwire` port is gone.
+
 ## v1.24.0 — 2026-12-27
 
 - **Kubernetes apps are checked by their name.** Every name that leads to an app in your cluster and answers now has an uptime check on Services, a card on Home and, with HTTPS, its

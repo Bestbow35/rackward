@@ -374,7 +374,8 @@ their product names. For the IP addresses page (M16, §14b) it also reads the si
 (`rest/setting`: only `upnp_enabled`) and lists its **VPN servers** from the networks (WireGuard / OpenVPN / L2TP
 server ports, site-to-site peers). For the floor plans' Wi-Fi coverage (M23) it keeps, from the same `stat/device` and
 `stat/sta` it already reads, each access point's **radios** (band, channel, width, transmit power, antenna gain, clients,
-channel use) and each wireless client's **AP, band, channel and signal** (how well the AP hears it). The map uses the
+channel use) and each wireless client's **AP, band, channel and signal** (how well the AP hears it). An access point without a
+cable (a wireless uplink, such as a U6 Extender) is joined to the access point it is on in the same way. The map uses the
 same to join a wireless device on it (a Wi-Fi camera) to its access point (its Wi-Fi button shows every device on
 your access points), and device pages to say which access point a device is on and what each access point carries. No new endpoint,
 no new permission. Passwords and keys in the network config and the settings are never kept: a View

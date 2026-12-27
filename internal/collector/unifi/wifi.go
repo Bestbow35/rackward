@@ -58,11 +58,62 @@ func parseWiFi(snap *collector.Snapshot, devs []wireDevice, clients []wireClient
 		}
 		ap.Clients = append(ap.Clients, c)
 	}
+	for mac, up := range meshUplinks(devs) {
+		ap := aps[up.on]
+		if ap == nil || !keys["mac:"+mac] {
+			continue
+		}
+		c := model.WiFiClient{MAC: mac, DeviceKey: "mac:" + mac, Band: model.BandOf(up.Radio), Channel: up.Channel,
+			TxMbps: float64(up.RxRate) / 1000, RxMbps: float64(up.TxRate) / 1000}
+		if c.Band == "" {
+			c.Band = model.BandOfChannel(up.Channel)
+		}
+		if sig, ok := rawNum(up.Signal); ok && sig < 0 {
+			c.SignalDBm = int(sig)
+		}
+		ap.Clients = append(ap.Clients, c)
+	}
 	for _, mac := range order {
 		ap := aps[mac]
 		slices.SortFunc(ap.Clients, func(a, b model.WiFiClient) int { return strings.Compare(a.MAC, b.MAC) })
 		snap.WiFi = append(snap.WiFi, *ap)
 	}
+}
+
+type meshUplink struct {
+	*wireUplink
+	on string // the MAC of the AP it is on
+}
+
+// meshUplinks are the APs that reach the network through another AP's Wi-Fi (decision 0147), by MAC. stat/sta doesn't
+// list them. An AP that is offline keeps its last uplink, and one that lost a wireless uplink can report a wired one
+// without a port, so only a connected AP with a wireless uplink counts. A circle can't be true: none of it is used.
+func meshUplinks(devs []wireDevice) map[string]meshUplink {
+	out := map[string]meshUplink{}
+	for _, d := range devs {
+		mac := model.MustMAC(d.MAC)
+		if mac == "" || d.State != 1 || d.Uplink == nil || d.Uplink.Type != "wireless" {
+			continue
+		}
+		if on := model.MustMAC(d.Uplink.UplinkMAC); on != "" {
+			out[mac] = meshUplink{d.Uplink, on}
+		}
+	}
+	var circle []string
+	for mac := range out {
+		at := mac
+		for range len(out) {
+			at = out[at].on // "" once it is on a cable
+			if at == mac {
+				circle = append(circle, mac)
+				break
+			}
+		}
+	}
+	for _, mac := range circle {
+		delete(out, mac)
+	}
+	return out
 }
 
 // radios merges a device's radio settings with what each radio runs now:

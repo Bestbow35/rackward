@@ -139,7 +139,14 @@ type wireUplink struct {
 	UplinkRemotePort int    `json:"uplink_remote_port,omitempty"`
 	PortIdx          int    `json:"port_idx,omitempty"`
 	Name             string `json:"name,omitempty"`
-	Type             string `json:"type,omitempty"`
+	Type             string `json:"type,omitempty"` // wire | wireless
+	// A wireless uplink (decision 0147): the radio and channel, how well this AP hears the one it is on (dBm), and its own
+	// rates (kbit/s): tx is towards that AP.
+	Radio   string          `json:"radio,omitempty"`
+	Channel int             `json:"channel,omitempty"`
+	Signal  json.RawMessage `json:"signal,omitempty"`
+	TxRate  int             `json:"tx_rate,omitempty"`
+	RxRate  int             `json:"rx_rate,omitempty"`
 }
 
 // Clients is stat/sta.
