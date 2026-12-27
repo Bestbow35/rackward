@@ -292,6 +292,80 @@ func TestAppsKeptWhenTheAppServiceIsDown(t *testing.T) {
 	}
 }
 
+// dockerHost is a Docker host running these containers. Docker says when it has none (decision 0151).
+func dockerHost(kind string, containers ...string) *collector.Snapshot {
+	s := collector.NewSnapshot(kind, kind)
+	s.GuestsComplete = kind == "docker"
+	s.Devices = append(s.Devices, model.Device{Key: "host", Kind: model.KindServer, Name: "docker-01", MgmtIP: "10.0.0.30",
+		Observed: true, Status: model.StatusUp, Source: kind})
+	s.Addresses = append(s.Addresses, model.Address{DeviceKey: "host", IP: "10.0.0.30", Source: kind})
+	for _, c := range containers {
+		s.Guests = append(s.Guests, model.Device{Key: "ct:" + c, Kind: model.KindOther, Name: c, ParentKey: "host",
+			GuestKind: model.GuestContainer, GuestID: c, Status: model.StatusUp, Source: kind})
+	}
+	return s
+}
+
+func TestDeletedContainerIsRemoved(t *testing.T) {
+	for name, left := range map[string][]string{"others left": {"photos"}, "the last one": nil} {
+		w := newWorld(t)
+		w.cycle(snaps(dockerHost("docker", append([]string{"budget"}, left...)...)))
+		id := w.device("budget").ID
+		if evs := w.cycle(snaps(dockerHost("docker", left...))); len(evs) != 0 || !w.device("budget").Unlisted || !w.device("budget").Present {
+			t.Fatalf("%s: after one cycle: %+v\n%s", name, w.device("budget"), kinds(evs))
+		}
+		evs := w.cycle(snaps(dockerHost("docker", left...)))
+		want(t, evs, model.EventDeviceRemoved)
+		if w.find("budget") != nil || !strings.HasSuffix(evs[0].Summary, "deleted from Docker") {
+			t.Errorf("%s: %q", name, evs[0].Summary)
+		}
+		// Made again: the same container, with its notes.
+		w.cycle(snaps(dockerHost("docker", append([]string{"budget"}, left...)...)))
+		if got := w.device("budget").ID; got != id {
+			t.Errorf("%s: ID %s, was %s", name, got, id)
+		}
+	}
+}
+
+// Made again between two scans (docker compose up after a change): nothing happened to it.
+func TestContainerMissingOnce(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(dockerHost("docker", "budget", "photos")))
+	w.cycle(snaps(dockerHost("docker", "photos")))
+	if evs := w.cycle(snaps(dockerHost("docker", "budget", "photos"))); len(evs) != 0 || w.device("budget").Unlisted {
+		t.Errorf("%+v\n%s", w.device("budget"), kinds(evs))
+	}
+}
+
+// A host that doesn't answer says nothing about its containers, and a container that was already "gone" before
+// this rule goes on the next scan.
+func TestContainersOfAHostThatIsDown(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(dockerHost("docker", "budget", "photos")))
+	for range 3 {
+		if evs := w.cycle(snaps(dockerHost("docker")), "docker"); len(evs) != 0 {
+			t.Fatalf("host down:\n%s", kinds(evs))
+		}
+	}
+	p := w.device("budget")
+	p.Present, p.Missing = false, 40
+	want(t, w.cycle(snaps(dockerHost("docker", "photos"))), model.EventDeviceRemoved)
+	if w.find("budget") != nil || w.find("photos") == nil {
+		t.Error("budget stayed, or photos went")
+	}
+}
+
+// Portainer leaves out an environment that doesn't answer: its list doesn't decide.
+func TestPortainerContainersStay(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(dockerHost("portainer", "budget", "photos")))
+	w.cycle(snaps(dockerHost("portainer", "photos")))
+	want(t, w.cycle(snaps(dockerHost("portainer", "photos"))), model.EventDeviceGone)
+	if w.find("budget") == nil {
+		t.Error("removed")
+	}
+}
+
 // controller is a UniFi controller listing these devices, each on its own
 // port of sw-01.
 func controller(name string, devs ...model.Device) *collector.Snapshot {

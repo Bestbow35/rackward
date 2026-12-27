@@ -1438,6 +1438,8 @@ What you get:
   the container, with its history (decision 0029). Ports bound to `127.0.0.1` can't be reached and are skipped.
 - **Containers on the host's network** (`network_mode: host`) publish nothing, so they're checked at the TCP ports their image
   declares, unless another container could own that port too (decision 0125).
+- **A container you delete** leaves the inventory after `gone_after_cycles` scans, with its services and checks, and doesn't
+  alert as gone (decision 0151). A stopped one stays and alerts. Containers read through Portainer stay as *gone*.
 - **Containers that aren't checked** are listed at the bottom of Services with the reason: no published port, UDP only,
   another container's network, nothing answered. That's normal for databases and background jobs.
 - **macvlan / ipvlan** containers have an address (and MAC) of their own on the LAN and are checked there like
@@ -1775,8 +1777,8 @@ ESXi uses, with v3, `SHA` and `AES` already set, and its guide is this section's
 - A VM that has never been powered on has no MAC yet (ESXi reports zeros), so it isn't placed on the map until
   it runs.
 - A VM's ID (`vm:<n>`) is the host's own, as `vim-cmd vmsvc/getallvms` lists it.
-- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's guests and
-  TrueNAS's apps are removed (decisions 0048, 0124).
+- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's guests, TrueNAS's
+  apps and a Docker host's containers are removed (decisions 0048, 0124, 0151).
 - 6.7 and 8.0 serve the same tables. The OS version reads `6.7.0 U3 (build …)` on 6.x and `8.0.3 (build …)`
   from 7.0, where the third number is the update.
 

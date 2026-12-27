@@ -38,6 +38,8 @@ func ParseEngine(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if err := parseHost(snap, raw, "", "", name); err != nil {
 		return nil, err
 	}
+	// The daemon itself answered with all its containers, stopped ones too: an empty list means there are none.
+	snap.GuestsComplete = true
 	snap.Sort()
 	return snap, nil
 }
