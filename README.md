@@ -158,6 +158,22 @@ docker run -d --name rackward --restart unless-stopped --network host \
   -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
 ```
 
+Or with Compose, in a `compose.yaml`, started with `docker compose up -d`:
+
+```yaml
+services:
+  rackward:
+    image: ghcr.io/bestbow35/rackward:latest
+    container_name: rackward
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - rackward-data:/var/lib/rackward
+volumes:
+  rackward-data:
+    name: rackward-data
+```
+
 Then open port 8080 and create your admin account right away. `--network host` (Linux) gives Rackward the host's own
 network: its default gateway and its network card. Without it, use `-p 8080:8080 -p 5514:5514/tcp -p 5514:5514/udp`.
 
@@ -210,7 +226,13 @@ apt-get update && apt-get install -y curl && curl -fsSL https://github.com/Bestb
 exit
 ```
 
-**Running in Docker:** get the new image, then make the container again with the options you made it with:
+**Running in Docker:** with Compose, in the folder of your `compose.yaml`:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Without it, get the new image, then make the container again with the options you made it with:
 
 ```sh
 docker pull ghcr.io/bestbow35/rackward:latest
@@ -219,8 +241,7 @@ docker run -d --name rackward --restart unless-stopped --network host \
   -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
 ```
 
-The volume keeps your data. A new version that doesn't start is **not** put back by itself here, and `rackward rollback` doesn't
-work in a container: copy the volume, with Rackward stopped, before you update if you want to be able to go back.
+The volume keeps your data.
 
 **Built from source:** in your checkout:
 
@@ -228,13 +249,28 @@ work in a container: copy the volume, with Rackward stopped, before you update i
 git pull && make build && sudo bash deploy/install.sh --binary ./rackward
 ```
 
-**What an update does** (outside Docker). Your config, secrets and data are kept. The version that ran is kept too, the database is
+**What an update does.** Your config, secrets and data are kept. The version that ran is kept too, the database is
 copied before the new version changes it, and if the new version doesn't start within 30 seconds the previous one
 is put back by itself.
 
-**Check it worked:** the app's **About** page, or `rackward version` on the host, shows the new version.
+In Docker that works the same way, with the last version that worked kept in the volume (about 40 MB) and 5 minutes to start. The
+app then says on every page which version failed, and `docker logs rackward` says why. The next release is tried by itself; to try the
+failed one again: `docker exec rackward rackward container retry && docker restart rackward`. Nothing is put back when the cause isn't the new
+version: a port in use, or a config the version before refuses too. If the volume forbids running programs (`noexec`), no version can be kept: the About page says so.
 
-**Go back:** as root on the host (it asks first; anything recorded since the update is lost):
+**Check it worked:** the app's **About** page shows the new version, or `rackward version` on the host (`docker exec rackward rackward version`
+says which image you have).
+
+**Go back in Docker:** use the older version's number in place of `latest`, for example `ghcr.io/bestbow35/rackward:v1.25.0` (the first with an
+image), and make the container again. If the newer version had changed the database, the older one stops and its log says so. Then stop
+Rackward, put the copy from before the update back (anything recorded since is lost there), and start the older version again:
+
+```sh
+docker stop rackward
+docker run --rm -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest container restore -yes
+```
+
+**Go back** without Docker: as root on the host (it asks first; anything recorded since the update is lost):
 
 ```sh
 rackward rollback -config /etc/rackward/config.yaml
@@ -243,7 +279,7 @@ rackward rollback -config /etc/rackward/config.yaml
 On v1.2.0 and earlier, if your `config.yaml` uses `${RACKWARD_…}` secrets, load them first:
 `set -a; . /etc/rackward/rackward.env; set +a`
 
-**A particular release:** add `-s -- --version v1.2.0` after `bash` in the installer command.
+**A particular release:** add `-s -- --version v1.2.0` after `bash` in the installer command; in Docker, use its number in place of `latest`.
 
 On **v1.1.0 or earlier** the app doesn't ask about updates: tick *Tell me when a new Rackward is released* on its
 About page, or on GitHub choose **Watch → Custom → Releases** for this repository.
@@ -262,7 +298,7 @@ make dist         # release files in dist/: binaries for amd64 + arm64, scripts,
 
 `./rackward help` lists the commands: `serve`, `probe` (one collector's view as JSON), `links`
 (the cable table), `cycle`, `events`, `checks`, `alerts`, `media`, `dr` (the recovery document),
-`check-config`, `hash-password`, `reset-login`, `rollback`, `catalog`, `mcp` (connects an MCP client that speaks only
+`check-config`, `hash-password`, `reset-login`, `rollback`, `container` (what the container image runs), `catalog`, `mcp` (connects an MCP client that speaks only
 stdio), `version`, `licenses`.
 
 ## Join the chat

@@ -9,6 +9,7 @@ source carries; set it to the new number with the release's section.
 ## Unreleased
 
 - **A container image** for amd64 and arm64: `ghcr.io/bestbow35/rackward`, made with every release. The README says how to run and update it.
+  When an update doesn't start, the version you had runs again by itself, with your data as it was before the update, and the app says so.
 
 ## v1.24.0 — 2026-12-27
 

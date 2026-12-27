@@ -86,6 +86,8 @@ export function NoRecoveryCode({ config }: { config?: boolean }) {
           : "On the Rackward host, remove the account, then restart Rackward: the next visit asks you to create it again. Sources, alerts and settings are kept."}
       </p>
       <CodeBlock code={"rackward reset-login\nsystemctl restart rackward"} />
+      <p>With Docker:</p>
+      <CodeBlock code={"docker exec rackward rackward reset-login\ndocker restart rackward"} />
     </div>
   );
 }

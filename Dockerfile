@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The release's own static binary in an image without a shell (decision 0145). It is copied in, not built here:
+# The release's own static binary in an image without a shell (decision 0149). It is copied in, not built here:
 #   make dist && docker build -t rackward .
 # No RUN lines, so the arm64 image needs no emulation.
 #
@@ -33,4 +33,5 @@ VOLUME /var/lib/rackward
 EXPOSE 8080 5514/tcp 5514/udp
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/rackward"]
-CMD ["serve"]
+# Runs `serve` and puts the version before it back when an update doesn't start (decision 0150).
+CMD ["container"]

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/about"
+	"github.com/Bestbow35/rackward/internal/container"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/feeds"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -345,6 +346,8 @@ type AboutReport struct {
 	WhatsNew      *WhatsNewDTO    `json:"whats_new,omitempty"`
 	Changelog     []about.Section `json:"changelog"`
 	LastUpgrade   *store.Backup   `json:"last_upgrade,omitempty"`
+	// Container is set in the container image (decision 0150): the update that didn't start, if one didn't.
+	Container *container.Status `json:"container,omitempty"`
 }
 
 // settingSeen is the last version the What's new panel was shown for;
@@ -375,6 +378,7 @@ func (s *server) about(w http.ResponseWriter, r *http.Request) {
 	if s.alerter != nil {
 		rep.AlertTargets = len(s.alerter.TargetList(ctx))
 	}
+	rep.Container = container.StatusOf(u.DBPath)
 	if u.DBPath != "" {
 		if b, err := store.ReadBackup(u.DBPath); err == nil {
 			b.File = "" // where it is is the host's business

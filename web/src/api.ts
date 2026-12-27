@@ -2784,6 +2784,8 @@ export interface AboutReport {
   whats_new?: { from: string; to: string; sections: ChangelogSection[] };
   changelog: ChangelogSection[];
   last_upgrade?: { from_schema: number; to_schema: number; at: string; by?: string };
+  /** In the container image (decision 0150). failed: an update that didn't start, while the version before it runs. */
+  container?: { failed?: { version: string; at: string }; not_kept?: string };
 }
 
 // --- Config backups and diffs (M20, decision 0035; internal/api/configs.go) ---

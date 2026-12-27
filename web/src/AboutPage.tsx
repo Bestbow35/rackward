@@ -196,7 +196,16 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     <dd>
                       {timeAgo(a.last_upgrade.at)}: schema {a.last_upgrade.from_schema} → {a.last_upgrade.to_schema}
                       {a.last_upgrade.by && <span className="muted"> (by {versionLabel(a.last_upgrade.by)})</span>}. A copy of the
-                      database from before it is kept for <code>rackward rollback</code>.
+                      database from before it is kept for <code>{a.container ? "rackward container restore" : "rackward rollback"}</code>.
+                    </dd>
+                  </>
+                )}
+                {a.container?.not_kept && (
+                  <>
+                    <dt>Undoing an update</dt>
+                    <dd>
+                      Not possible by itself: this version couldn't be kept in the data folder ({a.container.not_kept}). Copy the volume before
+                      you update.
                     </dd>
                   </>
                 )}
