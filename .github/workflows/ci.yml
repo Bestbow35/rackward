@@ -72,5 +72,29 @@ jobs:
         run: |
           mkdir -p dist && cp rackward dist/rackward-linux-amd64
           docker build -t rackward:ci .
-          docker run -d --name rackward -p 127.0.0.1:8080:8080 -v rackward-data:/var/lib/rackward rackward:ci
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz || { docker logs rackward; exit 1; }
+          start() {
+            docker run -d --name rackward -p 127.0.0.1:8080:8080 -e RACKWARD_CONTAINER_SETTLE=2s -v rackward-data:/var/lib/rackward "$1"
+          }
+          says() { # waits for a line in the log
+            for _ in $(seq 60); do
+              if docker logs rackward 2>&1 | grep -q "$1"; then return 0; fi
+              sleep 1
+            done
+            docker logs rackward; return 1
+          }
+          answers() {
+            curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz || { docker logs rackward; return 1; }
+          }
+          start rackward:ci
+          answers
+          says 'this version works'
+          docker stop rackward && docker rm rackward
+
+          # An update whose database change fails: the version from before runs again (decision 0150).
+          CGO_ENABLED=0 go build -tags upgradetest -ldflags '-X main.version=v0.0.0-broken' -o dist/rackward-linux-amd64 ./cmd/rackward
+          docker build -t rackward:broken .
+          start rackward:broken
+          says 'running the version from before the update'
+          answers
+          docker exec rackward rackward container retry | grep v0.0.0-broken
+          docker rm -f rackward

@@ -6,15 +6,17 @@ import { refreshAbout, useAbout, versionLabel } from "./AboutPage";
 import { api, HttpError } from "./api";
 import { loadNewBuild, useNewBuild } from "./build";
 import { CopyButton } from "./CopyButton";
+import { HeldBanner } from "./HeldVersion";
 import { Icon } from "./Icons";
 
 /**
  * The top of every page: Rackward was updated while this page was open and
  * something typed here isn't saved, so it asks before loading the new version
- * (decision 0061); otherwise the release banner.
+ * (decision 0061); an update that didn't start (decision 0150); otherwise the release banner.
  */
 export function TopBanner() {
-  return useNewBuild() ? <NewBuildBar /> : <UpdateBanner />;
+  const held = !!useAbout()?.container?.failed;
+  return useNewBuild() ? <NewBuildBar /> : held ? <HeldBanner /> : <UpdateBanner />;
 }
 
 function NewBuildBar() {
@@ -59,7 +61,9 @@ const WAYS: { id: Way; label: string }[] = [
 
 /** How to update, for each way of installing. */
 export function UpdateSteps() {
-  const [way, setWay] = useState<Way>("installer");
+  const inContainer = !!useAbout()?.container;
+  const [chosen, setWay] = useState<Way>();
+  const way = chosen ?? (inContainer ? "docker" : "installer");
   return (
     <div className="up-steps">
       <span className="seg" role="group" aria-label="How was Rackward installed?">
@@ -105,11 +109,14 @@ export function UpdateSteps() {
       {way === "docker" && (
         <ol>
           <li>
-            Get the new image:
-            <Command text="docker pull ghcr.io/bestbow35/rackward:latest" />
+            With Compose, in the folder of your <code>compose.yaml</code>:
+            <Command text="docker compose pull && docker compose up -d" />
           </li>
-          <li>Stop Rackward and copy its volume, if you want to be able to go back.</li>
-          <li>Remove the container and make it again with the same options and volume.</li>
+          <li>
+            Without it, get the new image:
+            <Command text="docker pull ghcr.io/bestbow35/rackward:latest" />
+            then remove the container and make it again with the same options and volume.
+          </li>
         </ol>
       )}
       {way === "source" && (
@@ -122,9 +129,8 @@ export function UpdateSteps() {
       )}
       <p>
         <strong>Your settings, passwords and data are kept.</strong>{" "}
-        {way === "docker"
-          ? "They are in the volume. A new version that doesn't start is not put back by itself."
-          : "The database is copied before the new version changes it, and if the new version doesn't start, the previous one is put back by itself."}
+        {way === "docker" && "They are in the volume. "}The database is copied before the new version changes it, and if the new version doesn't start, the
+        previous one is put back by itself.
       </p>
       <p>
         <strong>Check it worked:</strong> reload this page; the version is shown on the About page.{" "}

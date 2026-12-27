@@ -117,7 +117,7 @@ jobs:
           TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: python3 -I .github/telegram-announce.py "${GITHUB_REF_NAME}" changes.md
 
-  # The container image (decision 0145), from the binaries the release just published. A job of its own: when it
+  # The container image (decision 0149), from the binaries the release just published. A job of its own: when it
   # fails, the release stands and this job can be run again. It can't be a workflow on "release: published", because
   # a release made with github.token starts no other workflow.
   image:

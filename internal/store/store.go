@@ -214,6 +214,26 @@ func copyFile(from, to string, owner os.FileInfo) error {
 	return os.Rename(tmp, to)
 }
 
+// FinishRestore undoes a Restore that was cut off after it had set the database aside: without it the next start would
+// make a new, empty one. Only for a caller that knows a Restore had begun (decision 0150).
+func FinishRestore(path string) error {
+	aside := AsideFile(path)
+	if _, err := os.Stat(path); err == nil {
+		// Only the WAL was moved, or the copy is in place.
+		if _, err := os.Stat(aside); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	} else if err := os.Rename(aside, path); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	if err := os.Rename(aside+"-wal", path+"-wal"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("store: %w", err)
+	}
+	return nil
+}
+
 // SchemaVersion is the database's schema version (the newest migration applied).
 func (s *Store) SchemaVersion() int64 { return s.schema }
 

@@ -18,5 +18,7 @@ Rackward runs as a native binary under systemd (decision 0002).
   (`pct exec`) and VM with a working QEMU guest agent (`qm guest exec`) gets rsyslog (installed if missing) and
   `/etc/rsyslog.d/90-rackward.conf` sending to Rackward's syslog port; VMs without an answering agent get the
   agent option turned on and a to-do line. Never restarts a guest. `--skip IDS`. Safe to re-run.
+- The container image (`../Dockerfile`, decision 0149) runs `rackward container` (decision 0150, `internal/container`): `serve`, watched, with the version
+  before it put back when an update doesn't start.
 - `make dist` puts the release files in `dist/` (with CHANGELOG.md); `.github/workflows/release.yml` publishes them on
   a `v*` tag, with the tag's CHANGELOG.md section as the release notes (no section, no release: decision 0034).

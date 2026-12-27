@@ -32,7 +32,7 @@ something breaks.
 - Long-term time-series storage and graph building
 - Multi-user roles (single admin login is enough)
 - Windows as a host platform for the server
-- A container image (not part of v1)
+- A container image (not part of v1; added later, decision 0149)
 
 ---
 

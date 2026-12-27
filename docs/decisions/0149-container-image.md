@@ -1,5 +1,5 @@
-# 0145 — A container image with every release
-Status: proposed
+# 0149 — A container image with every release
+Status: accepted (0150 adds going back after a failed update)
 Date: 2026-12-27
 Amends: 0002 (native deployment)
 
@@ -15,6 +15,6 @@ Amends: 0002 (native deployment)
 - The native install stays the main one.
 
 ## Consequences
-- `install.sh`'s way back (the kept binary, `rackward rollback`, upgrading from the app) doesn't exist in a container.
+- `install.sh`'s way back (the kept binary, `rackward rollback`) doesn't exist in a container: 0150 has its own. Upgrading from the app doesn't either.
 - With `--network host`, ping checks need the host's `net.ipv4.ping_group_range` to include the group: a user other than root gets no `CAP_NET_RAW`.
 - CI builds the image and starts it on a new volume.
