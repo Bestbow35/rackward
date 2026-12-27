@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Bestbow35/rackward/internal/assets"
 	"github.com/Bestbow35/rackward/internal/diff"
@@ -23,6 +24,7 @@ type AssetsData interface {
 	AddAsset(ctx context.Context, in store.AssetInput, by string, now time.Time) (int64, error)
 	UpdateAsset(ctx context.Context, id int64, in store.AssetInput, by string, now time.Time) error
 	DeleteAsset(ctx context.Context, id int64) error
+	AcceptEOL(ctx context.Context, id int64, acc *store.EOLAccepted) error
 	Setting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
 }
@@ -200,6 +202,51 @@ func (s *server) putAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.assetsChanged()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/assets/{id}/eol-accepted {accepted, note, review}: this asset is used past its end of life on purpose, or isn't after all
+// (decision 0163). Accepting it again changes the comment and the review date.
+func (s *server) acceptAssetEOL(w http.ResponseWriter, r *http.Request) {
+	ad, ok := s.assetsData(w)
+	if !ok {
+		return
+	}
+	id, ok := assetID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Accepted bool   `json:"accepted"`
+		Note     string `json:"note"`
+		Review   string `json:"review"`
+	}
+	if !decodeStrict(w, r, &in) {
+		return
+	}
+	in.Note, in.Review = strings.TrimSpace(in.Note), strings.TrimSpace(in.Review)
+	now := time.Now()
+	var acc *store.EOLAccepted
+	if in.Accepted {
+		if utf8.RuneCountInString(in.Note) > maxAcceptNote {
+			writeError(w, http.StatusBadRequest, "the comment is at most "+strconv.Itoa(maxAcceptNote)+" characters")
+			return
+		}
+		if n, ok := assets.DaysUntil(in.Review, now.Local()); in.Review != "" && (!ok || n <= 0) {
+			writeError(w, http.StatusBadRequest, "the day to look at it again is a date after today")
+			return
+		}
+		acc = &store.EOLAccepted{Note: in.Note, By: requestUser(r), At: now.UTC(), Review: in.Review}
+		if acc.By == "anonymous" {
+			acc.By = "" // no login is asked for (auth.user)
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := ad.AcceptEOL(ctx, id, acc); err != nil {
+		s.manualError(w, "save the choice", err)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

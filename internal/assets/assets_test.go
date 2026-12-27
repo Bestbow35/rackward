@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"log/slog"
@@ -71,6 +72,34 @@ func TestBuild(t *testing.T) {
 	}
 	if len(v.Devices) != 4 {
 		t.Errorf("devices %+v", v.Devices)
+	}
+}
+
+// Decision 0163: an accepted end of life isn't counted, until its date is changed or the day to look at it again comes.
+func TestAcceptedEndOfLife(t *testing.T) {
+	today := time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC)
+	for name, c := range map[string]struct {
+		eol    string
+		acc    *store.EOLAccepted
+		status string
+		want   Counts // its end-of-life figures
+		lapsed string
+	}{
+		"not accepted":      {eol: "2026-12-01", want: Counts{EOLPast: 1}},
+		"past":              {eol: "2026-12-01", acc: &store.EOLAccepted{For: "2026-12-01"}, want: Counts{EOLAccepted: 1}},
+		"soon":              {eol: "2027-01-10", acc: &store.EOLAccepted{For: "2027-01-10"}, want: Counts{EOLAccepted: 1}},
+		"far away":          {eol: "2030-01-10", acc: &store.EOLAccepted{For: "2030-01-10"}},
+		"date changed":      {eol: "2026-12-02", acc: &store.EOLAccepted{For: "2026-12-01"}, want: Counts{EOLPast: 1}, lapsed: LapsedDate},
+		"date removed":      {acc: &store.EOLAccepted{For: "2026-12-01"}},
+		"review tomorrow":   {eol: "2026-12-01", acc: &store.EOLAccepted{For: "2026-12-01", Review: "2026-12-28"}, want: Counts{EOLAccepted: 1}},
+		"review today":      {eol: "2026-12-01", acc: &store.EOLAccepted{For: "2026-12-01", Review: "2026-12-27"}, want: Counts{EOLPast: 1}, lapsed: LapsedReview},
+		"accepted, retired": {eol: "2026-12-01", acc: &store.EOLAccepted{For: "2026-12-01"}, status: store.AssetRetired},
+	} {
+		v := Build(Input{Today: today, Assets: []store.Asset{{ID: 1, Name: "x", Status: cmp.Or(c.status, store.AssetInUse), Quantity: 1, EOL: c.eol, EOLAccepted: c.acc}}})
+		got := Counts{EOLSoon: v.Counts.EOLSoon, EOLPast: v.Counts.EOLPast, EOLAccepted: v.Counts.EOLAccepted}
+		if got != c.want || v.Items[0].EOLLapsed != c.lapsed {
+			t.Errorf("%s: %+v, lapsed %q", name, got, v.Items[0].EOLLapsed)
+		}
 	}
 }
 

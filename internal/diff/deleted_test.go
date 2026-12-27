@@ -1,6 +1,8 @@
 package diff
 
 import (
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -295,7 +297,7 @@ func TestAppsKeptWhenTheAppServiceIsDown(t *testing.T) {
 // dockerHost is a Docker host running these containers. Docker says when it has none (decision 0151).
 func dockerHost(kind string, containers ...string) *collector.Snapshot {
 	s := collector.NewSnapshot(kind, kind)
-	s.GuestsComplete = kind == "docker"
+	s.GuestsComplete = true
 	s.Devices = append(s.Devices, model.Device{Key: "host", Kind: model.KindServer, Name: "docker-01", MgmtIP: "10.0.0.30",
 		Observed: true, Status: model.StatusUp, Source: kind})
 	s.Addresses = append(s.Addresses, model.Address{DeviceKey: "host", IP: "10.0.0.30", Source: kind})
@@ -355,15 +357,80 @@ func TestContainersOfAHostThatIsDown(t *testing.T) {
 	}
 }
 
-// Portainer leaves out an environment that doesn't answer: its list doesn't decide.
-func TestPortainerContainersStay(t *testing.T) {
-	w := newWorld(t)
-	w.cycle(snaps(dockerHost("portainer", "budget", "photos")))
-	w.cycle(snaps(dockerHost("portainer", "photos")))
-	want(t, w.cycle(snaps(dockerHost("portainer", "photos"))), model.EventDeviceGone)
-	if w.find("budget") == nil {
-		t.Error("removed")
+// portainer lists Docker hosts by number, each with its containers; the ones in whole said how many they have, and that is what they
+// listed (decision 0162).
+func portainer(hosts map[int][]string, whole ...int) *collector.Snapshot {
+	s := collector.NewSnapshot("ptr", "portainer")
+	for _, n := range slices.Sorted(maps.Keys(hosts)) {
+		env, ip := fmt.Sprintf("env/%d:", n), fmt.Sprintf("10.0.0.%d", 30+n)
+		s.Devices = append(s.Devices, model.Device{Key: env + "host", Kind: model.KindServer, Name: fmt.Sprintf("docker-%02d", n), MgmtIP: ip,
+			Observed: true, Status: model.StatusUp, Source: "portainer"})
+		s.Addresses = append(s.Addresses, model.Address{DeviceKey: env + "host", IP: ip, Source: "portainer"})
+		for _, c := range hosts[n] {
+			s.Guests = append(s.Guests, model.Device{Key: env + "ct:" + c, Kind: model.KindOther, Name: c, ParentKey: env + "host",
+				GuestKind: model.GuestContainer, GuestID: c, Status: model.StatusUp, Source: "portainer"})
+		}
 	}
+	for _, n := range whole {
+		s.GuestLists = append(s.GuestLists, fmt.Sprintf("env/%d:", n))
+	}
+	return s
+}
+
+// A container deleted from a Docker host behind Portainer goes, the last one of a host too; made again, it is the same one.
+func TestDeletedContainerBehindPortainer(t *testing.T) {
+	for name, left := range map[string][]string{"others left": {"photos"}, "the last one": nil} {
+		w := newWorld(t)
+		all := snaps(portainer(map[int][]string{1: append([]string{"budget"}, left...), 11: {"wiki"}}, 1, 11))
+		w.cycle(all)
+		id := w.device("budget").ID
+		after := snaps(portainer(map[int][]string{1: left, 11: {"wiki"}}, 1, 11))
+		if evs := w.cycle(after); len(evs) != 0 || !w.device("budget").Unlisted || !w.device("budget").Present {
+			t.Fatalf("%s: after one cycle: %+v\n%s", name, w.device("budget"), kinds(evs))
+		}
+		evs := w.cycle(after)
+		want(t, evs, model.EventDeviceRemoved)
+		if w.find("budget") != nil || w.find("wiki") == nil || !strings.HasSuffix(evs[0].Summary, "deleted from Docker") {
+			t.Errorf("%s: %q", name, evs[0].Summary)
+		}
+		w.cycle(all)
+		if got := w.device("budget").ID; got != id {
+			t.Errorf("%s: ID %s, was %s", name, got, id)
+		}
+	}
+}
+
+// A host that doesn't answer keeps its containers as they were, whatever another host says; one that was deleted goes once it answers.
+func TestContainersOfAHostPortainerCantReach(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(portainer(map[int][]string{1: {"budget", "photos"}, 11: {"wiki"}}, 1, 11)))
+	down := portainer(map[int][]string{11: {"wiki"}}, 11)
+	down.Unread = []string{"env/1:"}
+	for range 5 {
+		if evs := w.cycle(snaps(down)); len(evs) != 0 || !w.device("budget").Present || !w.device("docker-01").Present {
+			t.Fatalf("the host is down: %+v\n%s", w.device("budget"), kinds(evs))
+		}
+	}
+	up := snaps(portainer(map[int][]string{1: {"photos"}, 11: {"wiki"}}, 1, 11))
+	w.cycle(up)
+	want(t, w.cycle(up), model.EventDeviceRemoved)
+	if w.find("budget") != nil || w.find("photos") == nil {
+		t.Error("budget stayed, or photos went")
+	}
+}
+
+// A list with only some of a host's containers (a token that may not see them all) deletes nothing: "gone", as before. Once it is whole
+// again, what isn't in it goes.
+func TestContainersPortainerDoesntShow(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(snaps(portainer(map[int][]string{1: {"budget", "photos"}, 11: {"wiki"}}, 1, 11)))
+	some := snaps(portainer(map[int][]string{1: {"photos"}, 11: {"wiki"}}, 11))
+	w.cycle(some)
+	want(t, w.cycle(some), model.EventDeviceGone)
+	if evs := w.cycle(some); len(evs) != 0 || w.device("budget").Present {
+		t.Errorf("budget = %+v\n%s", w.device("budget"), kinds(evs))
+	}
+	want(t, w.cycle(snaps(portainer(map[int][]string{1: {"photos"}, 11: {"wiki"}}, 1, 11))), model.EventDeviceRemoved)
 }
 
 // controller is a UniFi controller listing these devices, each on its own

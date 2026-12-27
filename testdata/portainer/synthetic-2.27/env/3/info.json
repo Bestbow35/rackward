@@ -6,5 +6,6 @@
  "Architecture": "aarch64",
  "ServerVersion": "27.5.1",
  "NCPU": 4,
- "MemTotal": 8201000000
+ "MemTotal": 8201000000,
+ "Containers": 2
 }

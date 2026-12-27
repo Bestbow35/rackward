@@ -239,6 +239,8 @@ var rules = func() map[string]rule {
 	m["assets:bin"], m["seller"] = named("Box"), named("Shop")
 	m["assets:items.notes"], m["assets:notes"] = rDrop, rDrop
 	m["order_number"], m["invoice"] = rDrop, rDrop
+	m["eol_accepted.note"], m["eol_accepted.by"] = rDrop, rDrop
+	m["eol_accepted.for"], m["eol_accepted.review"], m["eol_lapsed"] = rKeep, rKeep, rKeep
 	return m
 }()
 

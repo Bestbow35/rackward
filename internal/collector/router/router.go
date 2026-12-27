@@ -126,8 +126,8 @@ type info struct {
 	Ports        []port
 	Networks     []model.Network
 	Gateways     []gateway
-	GatewaysRead bool // the gateway status was read (else stored gateway health stays)
-	Neighbors    []neighbor
+	GatewaysRead bool             // the gateway status was read (else stored gateway health stays)
+	Neighbors    []collector.Seen // hosts the router sees on its networks: its ARP table
 	Leases       []model.Lease
 	Forwards     []model.Forward
 	Peers        []model.VPNPeer
@@ -162,14 +162,6 @@ type gateway struct {
 	Reason    string // why it isn't ok: "down", "packet loss 12 %"
 	LossPct   *float64
 	DelayMs   *float64
-}
-
-// neighbor is an ARP entry: a host the router can see on one of its networks.
-type neighbor struct {
-	MAC      string
-	IP       string
-	Iface    string
-	Hostname string
 }
 
 // common is what every reader keeps about its source.
@@ -285,40 +277,7 @@ func build(name, kind string, raw collector.Raw, in *info) *collector.Snapshot {
 			names[m] = l.Hostname
 		}
 	}
-	byMAC := map[string]*model.Device{}
-	var order []string
-	for _, n := range in.Neighbors {
-		mac := model.MustMAC(n.MAC)
-		ip, err := netip.ParseAddr(n.IP)
-		if mac == "" || own[mac] || err != nil || mac == "ff:ff:ff:ff:ff:ff" || mac == "00:00:00:00:00:00" {
-			continue
-		}
-		d := byMAC[mac]
-		if d == nil {
-			d = &model.Device{Key: "client:" + mac, Kind: model.KindClient, Status: model.StatusUp,
-				Observed: true, Source: kind}
-			byMAC[mac] = d
-			order = append(order, mac)
-			snap.Interfaces = append(snap.Interfaces, model.Interface{DeviceKey: d.Key, MAC: mac,
-				Kind: model.IfEthernet, OperUp: true, Source: kind})
-		}
-		ipS := ip.Unmap().String()
-		if d.MgmtIP == "" {
-			d.MgmtIP = ipS
-		}
-		if h := clean(n.Hostname); d.Hostname == "" && h != "" {
-			d.Hostname = h
-		}
-		snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: d.Key, IP: ipS, Source: kind})
-	}
-	for _, mac := range order {
-		d := byMAC[mac]
-		if h := clean(names[mac]); h != "" {
-			d.Hostname = h
-		}
-		d.Name, d.NameRank = d.Hostname, model.NameLease // announced (DHCP, the router's host hints)
-		snap.Devices = append(snap.Devices, *d)
-	}
+	snap.AddClients(own, names, in.Neighbors)
 
 	// WAN gateways: health items, read every cycle (the status costs one
 	// call), so a WAN going down raises health_degraded at once.
@@ -412,15 +371,8 @@ func ipLess(a, b string) bool {
 
 // --- small helpers shared by the readers ---
 
-// clean is a hostname as people would use it, or "" ("*", "?", "-" are no name).
-func clean(s string) string {
-	s = strings.TrimSpace(s)
-	switch s {
-	case "", "*", "?", "-", "unknown":
-		return ""
-	}
-	return s
-}
+// clean is a hostname as people would use it, or "".
+func clean(s string) string { return collector.HostName(s) }
 
 // cidrOf is the network of an "address/bits" ("10.0.20.1/24" → "10.0.20.0/24").
 func cidrOf(a string) string {

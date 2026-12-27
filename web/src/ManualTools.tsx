@@ -2,10 +2,10 @@
 // decision 0017). Discovery never changes or removes what is added here.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { api, manualKinds, type DeviceDetail, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
+import { api, manualKinds, type DeviceDetail, type DeviceDTO, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
 import { gearName, isNetwork, sockets, type Gear } from "./gear";
 import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
-import { APPick, WifiForm } from "./WifiForm";
+import { APPick, WifiForm, useDevices } from "./WifiForm";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 
 const kindLabel: Record<string, string> = {
@@ -94,19 +94,39 @@ function usePorts(deviceID: string) {
   return ports;
 }
 
+/** What a cable can go to: the devices on the map, and those that aren't because no cable to them is known yet. */
+export function cableChoices(nodes: TopoNode[], all: DeviceDTO[], exclude?: string) {
+  const by = (a: { id: string; name: string }, b: { id: string; name: string }) => (a.name || a.id).localeCompare(b.name || b.id, undefined, { numeric: true });
+  const shown = new Set(nodes.map((n) => n.id));
+  return {
+    onMap: nodes.filter((n) => n.id !== exclude).sort(by),
+    others: all.filter((d) => d.id !== exclude && !shown.has(d.id) && d.present && !d.guest_kind).sort(by),
+  };
+}
+
 function DevicePick({ id, nodes, value, onChange, exclude, optional }: { id: string; nodes: TopoNode[]; value: string; onChange: (v: string) => void; exclude?: string; optional?: boolean }) {
-  const list = useMemo(
-    () => [...nodes].filter((n) => n.id !== exclude).sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id, undefined, { numeric: true })),
-    [nodes, exclude],
-  );
+  const all = useDevices();
+  const { onMap, others } = useMemo(() => cableChoices(nodes, all, exclude), [nodes, all, exclude]);
+  const option = (d: TopoNode | DeviceDTO) => {
+    const name = d.name || d.mgmt_ip || d.id;
+    return (
+      <option key={d.id} value={d.id}>
+        {name} ({kindLabel[d.kind] ?? d.kind}
+        {d.mgmt_ip && d.mgmt_ip !== name ? `, ${d.mgmt_ip}` : ""})
+      </option>
+    );
+  };
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={!optional}>
       <option value="">Choose a device…</option>
-      {list.map((n) => (
-        <option key={n.id} value={n.id}>
-          {n.name || n.id} ({kindLabel[n.kind] ?? n.kind})
-        </option>
-      ))}
+      {others.length === 0 ? (
+        onMap.map(option)
+      ) : (
+        <>
+          <optgroup label="On the map">{onMap.map(option)}</optgroup>
+          <optgroup label="Not on the map yet">{others.map(option)}</optgroup>
+        </>
+      )}
     </select>
   );
 }

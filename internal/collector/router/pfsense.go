@@ -181,7 +181,7 @@ func ParsePfSense(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		if strings.Contains(strings.ToLower(a.Expires), "expired") {
 			continue
 		}
-		in.Neighbors = append(in.Neighbors, neighbor{MAC: a.MAC, IP: a.IPAddress, Iface: a.Interface, Hostname: a.Hostname})
+		in.Neighbors = append(in.Neighbors, collector.Seen{MAC: a.MAC, IP: a.IPAddress, Hostname: a.Hostname})
 	}
 
 	var ls pfList[pfLease]

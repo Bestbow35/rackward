@@ -10754,6 +10754,9 @@ button.copy-btn.ip-copy {
   flex: 1 1 280px;
   font-size: 12.5px;
 }
+.ex-accept .row {
+  margin: 0;
+}
 .ex-accept p {
   flex-basis: 100%;
   margin: 0;

@@ -244,7 +244,7 @@ var guides = map[string]kindInfo{
 		}},
 	"mikrotik": {Category: "network",
 		Short: "Ports, MAC table, neighbours, VLANs, updates",
-		Adds:  "A MikroTik router or switch on RouterOS 7: ports, bonds, the MAC table, LLDP neighbours (confirmed cables), IP addresses, LACP partners, bridge VLANs, and the RouterOS / RouterBOOT update its last check found.",
+		Adds:  "A MikroTik router or switch on RouterOS 7: ports, bonds, the MAC table, LLDP neighbours (confirmed cables), IP addresses, the devices in its ARP table as clients, LACP partners, bridge VLANs, and the RouterOS / RouterBOOT update its last check found.",
 		Guide: Guide{
 			Needs: []string{
 				"RouterOS v7 with the REST API (it comes with www-ssl, the HTTPS service).",
@@ -268,6 +268,7 @@ var guides = map[string]kindInfo{
 				"401: wrong password, or the request doesn't come from the address allowed on the user (/user print detail).",
 				"A timeout from the WAN side: the router's firewall drops it. Add an input rule that accepts TCP 443 from the Rackward host, above the drop rules.",
 				"\"monitor-slaves … not read\": bonds to hosts without LLDP can't be linked to their ports.",
+				"Your provider's gateway is listed as a client: add the interface it is on to the interface list WAN (Interfaces → Interface List).",
 				"A switch on SwitchOS (not RouterOS)? Use \"MikroTik SwitchOS\" instead.",
 				"Connection refused: www-ssl is off, or its address list doesn't include the Rackward host.",
 			},
@@ -729,6 +730,7 @@ var guides = map[string]kindInfo{
 				"\"check the access token\": the token was removed or mistyped.",
 				"No containers: the user has no access to the environments (Environments → each one → Manage access).",
 				"\"environment …: down in Portainer\": Portainer can't reach that environment; its containers keep their last state until it's back.",
+				"A deleted container stays as gone: the token can't see all containers of that host. Press I removed it on its page, or use a token that sees them all.",
 				"Kubernetes environments are skipped (not Docker).",
 				"A container is missing on Services: the list at the bottom of that page says why.",
 				"Don't add the same host as a Docker host too: it would be read twice (it still shows once).",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AlertDTO, DeviceDTO, HealthDTO, MediaDTO, ServiceDTO } from "./api";
 import { KIND_TEXT } from "./AlertSetup";
+import { goneDevices } from "./Gone";
 import { alertFix, diskSpace, fixes, fullest, healthFix, NOTHING_TO_FIX, quote, type Known } from "./fix";
 
 const GiB = 1024 ** 3;
@@ -42,6 +43,22 @@ describe("alertFix", () => {
   });
   it("starts a stopped VM with qm", () => {
     expect(code(alertFix(alert("guest_stopped", "device:vm"), { devices: [device({ id: "vm", guest_kind: "vm", guest_id: "201", status: "down" })] }).steps)).toContain("qm start 201");
+  });
+});
+
+describe("a container that is gone", () => {
+  const box = (x: Partial<DeviceDTO>) => device({ id: "c1", name: "budget", guest_kind: "container", guest_id: "budget", parent_id: "pve", source: "portainer", sources: ["portainer"], present: false, ...x });
+  const steps = (d: DeviceDTO) => alertFix(alert("device_gone", `device:${d.id}`), { devices: [d, ...known.devices!] }).steps;
+  it("is looked for on its Docker host, not at a cable", () => {
+    const s = steps(box({}));
+    expect(code(s)).toContain("docker ps -a --filter 'name=^/budget$'");
+    expect(s.map((x) => x.title + x.text).join()).not.toMatch(/power|PoE|cable/i);
+    expect(s.at(-1)!.text).toContain("I removed it");
+    expect(code(steps(box({ source: "kubernetes" })))).not.toContain("docker");
+  });
+  it("can be removed from the alert while it is gone", () => {
+    const a = [alert("device_gone", "device:c1"), alert("device_gone", "device:c1"), alert("device_gone", "device:c2", { recovered_at: "2026-12-27T10:00:00Z" }), alert("device_down", "device:c3")];
+    expect(goneDevices(a)).toEqual(["c1"]);
   });
 });
 

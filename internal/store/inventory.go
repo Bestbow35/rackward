@@ -440,9 +440,13 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 	if err != nil {
 		return nil, err
 	}
+	removed, err := removedMeanwhile(ctx, tx, next)
+	if err != nil {
+		return nil, err
+	}
 	known := map[string]bool{}
 	for i := range next.Devices {
-		if next.Devices[i].Source != model.SourceManual {
+		if next.Devices[i].Source != model.SourceManual && !removed[next.Devices[i].ID] {
 			known[next.Devices[i].ID] = true
 		}
 	}
@@ -451,7 +455,7 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 	}
 	for i := range next.Devices {
 		d := &next.Devices[i]
-		if d.Source == model.SourceManual {
+		if d.Source == model.SourceManual || removed[d.ID] {
 			continue
 		}
 		parent := any(nil)

@@ -118,6 +118,20 @@ type Address struct {
 	Invalid   string `json:"invalid,omitempty"`
 }
 
+// ARP is one /ip/arp row: a host the router talks to (or a static entry).
+type ARP struct {
+	Address   string `json:"address,omitempty"`
+	MAC       string `json:"mac-address,omitempty"`
+	Interface string `json:"interface,omitempty"`
+	Status    string `json:"status,omitempty"` // reachable, stale, delay, probe, permanent, failed, incomplete
+	Complete  string `json:"complete,omitempty"`
+	DHCP      string `json:"dhcp,omitempty"` // put there by the DHCP server for a lease
+	Dynamic   string `json:"dynamic,omitempty"`
+	Published string `json:"published,omitempty"` // proxy ARP: the router answers for this address
+	Disabled  string `json:"disabled,omitempty"`
+	Invalid   string `json:"invalid,omitempty"`
+}
+
 // MonitorSlave is one row of POST /interface/bonding/monitor-slaves once.
 type MonitorSlave struct {
 	Interface         string `json:"interface"`
@@ -151,6 +165,8 @@ func WireType(file string) any {
 		return &[]BridgeVLAN{}
 	case "ip/neighbor.json":
 		return &[]Neighbor{}
+	case "ip/arp.json":
+		return &[]ARP{}
 	case "ip/address.json":
 		return &[]Address{}
 	}

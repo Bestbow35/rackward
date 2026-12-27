@@ -589,8 +589,7 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		return nil, err
 	}
 	for _, a := range arp {
-		in.Neighbors = append(in.Neighbors, neighbor{MAC: a.MAC, IP: a.IP, Iface: a.Device,
-			Hostname: names[model.MustMAC(a.MAC)]})
+		in.Neighbors = append(in.Neighbors, collector.Seen{MAC: a.MAC, IP: a.IP, Hostname: names[model.MustMAC(a.MAC)]})
 	}
 
 	// WireGuard: the live status when luci-proto-wireguard answers; the

@@ -6,6 +6,19 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **MikroTik RouterOS: the devices behind the router.** The devices in its ARP table are listed as clients, like with the other routers. With DHCP on Pi-hole or another server, its leases now
+  give them their names. Devices that left don't stay, and what is on your provider's side is left out. (Asked for by RenderErr.)
+- **A container you delete behind Portainer is gone from Rackward too**, after two scans and without an alert. When Portainer can't reach a host, its containers now keep their last state.
+- **I removed it.** Anything that is gone for good can be taken out of Rackward, on its page or on the alert, which then closes. The steps for a container that is gone are about containers now.
+  (Both reported by eins2.)
+- **Accept an end of life.** For something you keep using on purpose: with a comment, and a day to be asked again if you like. It isn't counted any more, here and on Home, until you change the date.
+  Assets lists every end of life, soonest first. (Asked for by eins2.)
+- **Map: *Add → Cable* offers every device.** A device that isn't on the map because no cable to it is known, like one behind an unmanaged switch, was missing from the list. It is under
+  *Not on the map yet* now, and is on the map once it has its cable.
+- **Velop: a device without a known address is listed.** Cameras, for example, were on their node's Wi-Fi but not in the inventory. (Reported by RenderErr.)
+
 ## v1.25.1 — 2026-12-27
 
 Fixes only:

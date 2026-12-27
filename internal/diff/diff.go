@@ -409,7 +409,7 @@ func (d *differ) devices() {
 			continue
 		}
 		n := p
-		if p.Source != "manual" && d.ok(p.Sources) {
+		if p.Source != "manual" && d.ok(p.Sources) && !under(&p, d.res.Unread) {
 			n.Missing, n.Unlisted = n.Missing+1, false
 			if n.Present && n.Missing >= d.o.GoneAfter {
 				n.Present = false

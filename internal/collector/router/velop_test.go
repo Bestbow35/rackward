@@ -109,6 +109,35 @@ func TestParseVelop(t *testing.T) {
 	}
 }
 
+// A device the mesh knows no address of (issue 26) is a client all the same, on its node.
+func TestParseVelopWithoutAddress(t *testing.T) {
+	for name, ip := range map[string]string{"left out": "", "none yet": `"ipAddress": "0.0.0.0", `} {
+		raw := load(t, velopFixture)
+		b := string(raw[VelopDevices])
+		at := strings.Index(b, `"10.0.0.21"`)
+		from := strings.LastIndex(b[:at], `"ipAddress"`)
+		to := at + strings.Index(b[at:], ",") + 1
+		raw[VelopDevices] = []byte(b[:from] + ip + strings.TrimLeft(b[to:], " \n"))
+		snap, err := ParseVelop("velop", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const phone = "client:02:00:00:7e:10:01"
+		d := device(snap, phone)
+		if d == nil || d.Name == "" || d.MgmtIP != "" || !d.Observed || d.Status != model.StatusUp {
+			t.Errorf("%s: phone = %+v", name, d)
+		}
+		for _, a := range snap.Addresses {
+			if a.DeviceKey == phone {
+				t.Errorf("%s: address %+v", name, a)
+			}
+		}
+		if c, ok := onWiFi(snap, "node:02:00:00:7e:00:11")[phone]; !ok || c.SignalDBm != -52 {
+			t.Errorf("%s: on Wi-Fi = %+v (%v)", name, c, ok)
+		}
+	}
+}
+
 // In bridge mode another router does the routing: the main node is an access
 // point, with no networks, leases or internet connection of its own.
 func TestParseVelopBridge(t *testing.T) {

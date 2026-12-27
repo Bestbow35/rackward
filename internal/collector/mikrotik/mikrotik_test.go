@@ -33,7 +33,7 @@ func TestParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := snap.Devices[0]
+	d := snap.Devices[slices.IndexFunc(snap.Devices, func(d model.Device) bool { return d.Key == "self" })]
 	if d.Kind != model.KindSwitch || d.Model != "CRS317-1G-16S+" || d.OS != "RouterOS" || d.OSVersion != "7.20.4" ||
 		d.MgmtIP != "10.0.1.103" || d.Serial != "SN-FAKE-0007" || len(d.MACs) != 1 {
 		t.Errorf("device = %+v", d)

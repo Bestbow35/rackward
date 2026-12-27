@@ -158,6 +158,14 @@ type Snapshot struct {
 	// though it is empty. Without it an empty list never removes a guest
 	// (decision 0124).
 	GuestsComplete bool `json:"guests_complete,omitempty"`
+	// GuestLists: for a source that lists several hosts, any of which may not
+	// have answered (Portainer), the key prefixes of the guests on those whose
+	// list is whole. A guest under one of them that isn't listed was deleted
+	// (decision 0162).
+	GuestLists []string `json:"guest_lists,omitempty"`
+	// Unread are the key prefixes of the hosts that didn't answer: they and
+	// their guests keep their last state, as when a whole source fails.
+	Unread []string `json:"unread,omitempty"`
 
 	// Warnings are non-fatal problems (an endpoint missing, a value not understood).
 	Warnings []string `json:"warnings,omitempty"`

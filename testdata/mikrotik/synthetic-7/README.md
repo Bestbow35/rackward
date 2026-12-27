@@ -27,3 +27,6 @@ stable channel); `system/routerboard.json` gains `upgrade-firmware` (RouterBOOT 
 M20 (decision 0035): `ip/route.json` (one static route, one dynamic connected route), `ip/firewall/filter.json`
 (counters included) and `snmp/community.json` are menus of the configuration; the parser renders them with the
 others it already reads as `RouterOS configuration` (dynamic items and counters left out, the community masked).
+
+Decision 0161: `ip/arp.json` holds the PC on `sfp-sfpplus15` and an address nobody answered for. Fields and states follow
+MikroTik's manual (`/ip/arp`); that an incomplete entry has no `mac-address` in REST is an assumption.

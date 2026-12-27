@@ -243,6 +243,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("PUT /api/assets/settings", s.putAssetSettings)
 	api("PUT /api/assets/{id}", s.putAsset)
 	api("DELETE /api/assets/{id}", s.deleteAsset)
+	api("PUT /api/assets/{id}/eol-accepted", s.acceptAssetEOL)
 	api("GET /api/portmap", s.portMap)
 	api("GET /api/labels/options", s.labelOptions)
 	api("POST /api/labels", s.labelLayout)

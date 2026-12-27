@@ -8,6 +8,7 @@ import { AlertChoices } from "./AlertChoices";
 import { KIND_TEXT, RuleForm, TargetPicker } from "./AlertSetup";
 import { fixes, type Known } from "./fix";
 import { FineOffButton } from "./FineOff";
+import { GoneButton } from "./Gone";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
@@ -623,6 +624,7 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
   return (
     <div className="svc-panel">
       {i.state !== "resolved" && !i.notice && <FineOffButton alerts={i.alerts} />}
+      {i.state !== "resolved" && !i.notice && <GoneButton alerts={i.alerts} devices={known.devices} />}
       <HowToFixAlert i={i} known={known} />
       <div className="svc-panel-cols">
         <div>

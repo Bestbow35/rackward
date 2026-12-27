@@ -20,6 +20,7 @@ See ../README.md for the contract and docs/setup-guide.md §4 for setting up acc
 | `GET /rest/interface/bridge/vlan` | `interface/bridge/vlan.json` | M16: `vlan-ids` × `current-tagged` (else `tagged`) ports; a bond's VLANs go to its members too. Synthetic only |
 | `GET /rest/ip/neighbor` | `ip/neighbor.json` | LLDP/CDP/MNDP: `interface`, `mac-address` (chassis), `interface-name` (port ID), `identity`, `address4` |
 | `GET /rest/ip/address` | `ip/address.json` | addresses; the one matching the URL host is the mgmt IP |
+| `GET /rest/ip/arp` | `ip/arp.json` | clients (decision 0161, `clients.go`): `status`, `complete`, `published`; checked against the MAC table |
 | `POST /rest/interface/bonding/monitor-slaves` `{"bond":…,"once":""}` | `interface/bonding/monitor-slaves/<bond>.json` | LACP `partner-sys-id`, `partner-port-number` (802.3ad bonds only) |
 The POST is a read-only monitor command and is the only non-GET request the shared client
 lets through (decision 0006).
@@ -29,11 +30,14 @@ lets through (decision 0006).
   `default-name` (`ether1`, then `sfp-sfpplus1…16`) → `PortIndex`. The kind comes from the
   default-name prefix.
 - Kind `switch` for CRS/CSS models (MikroTik's switch lines), otherwise `router`.
+- Clients: `ip/arp` through `Snapshot.AddClients`, without the interfaces of the list `WAN` (`interface/list/member`), else those of the default route (`ip/route`); names from
+  `ip/dhcp-server/lease`. Aged entries need the MAC in `interface/bridge/host`.
 - `ip/neighbor.interface` can list several (`sfp-sfpplus13,bond1,bridge`): a bond member beats its bond.
 
 ## Assumptions to verify on a live device
 - With LLDP on a bond slave, `interface` names the member, not just the bond.
 - `monitor-slaves` field names, and whether the read-only group (`read,api,rest-api`) may run it.
+- That an `incomplete` ARP entry has no `mac-address` in REST.
 - SFP DOM (`ethernet/monitor`) and link speed are not read yet (M4).
 
 ## Updates (M19, decision 0034)

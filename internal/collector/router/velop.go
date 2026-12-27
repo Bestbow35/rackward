@@ -407,7 +407,8 @@ func ParseVelop(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	for _, d := range clients {
 		for _, x := range d.Connections {
 			if !inMesh[model.MustMAC(x.MAC)] {
-				in.Neighbors = append(in.Neighbors, neighbor{MAC: x.MAC, IP: x.IP, Iface: "lan", Hostname: d.Name})
+				// The mesh may know a device's connection and not its address (a camera on Wi-Fi).
+				in.Neighbors = append(in.Neighbors, collector.Seen{MAC: x.MAC, IP: x.IP, Hostname: d.Name, Connected: true})
 			}
 		}
 	}

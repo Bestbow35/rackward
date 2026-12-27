@@ -34,6 +34,7 @@ import { DeviceAssetCard } from "./DeviceAssetCard";
 import { formatSpeed } from "./edges";
 import { FaceplateEditor } from "./FaceplateEditor";
 import { FineOffSwitch } from "./FineOff";
+import { RemoveGone } from "./Gone";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { DeviceActivity } from "./LogsPage";
@@ -628,6 +629,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                   ))}
               </dl>
               <FineOffSwitch d={d} onChanged={load} />
+              <RemoveGone d={d} onRemoved={() => closeTo({ page: "map" })} />
             </section>
             {d.addresses.length > 0 && (
               <section className="card">

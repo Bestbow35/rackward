@@ -9,6 +9,7 @@ What the lab owns, judged. Pure except `Watch`. Reads `store.Asset` rows (writte
   the typed location, else the device's rack) and `Bins` (spares and anything with a bin); `Untracked` (present,
   non-guest, non-client devices with no record); `Devices` (every non-guest device, for the form).
 - Dates are days (`YYYY-MM-DD`), compared in the server's local time zone; the warranty date is the last day covered.
+- An **accepted end of life** (`Asset.EOLAccepted`, decision 0163) is counted as `eol_accepted`, not as soon or past, until its date changes or its review day comes (`eol_lapsed`).
 - `Due(assets, now, window)` → `store.WarrantyMark`s: `warranty_ending` for an asset that isn't retired, whose warranty
   ends within the window, or ended within the last window's days after it was recorded (the server was off), and whose
   date wasn't announced (`warned_for`). Subject `asset:<id>`, the device's ID when it is one. Once per date: a new

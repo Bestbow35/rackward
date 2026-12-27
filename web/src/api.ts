@@ -3076,6 +3076,10 @@ export interface Asset extends Omit<AssetInput, "price_cents" | "device_id"> {
   warranty_days?: number; // days left (negative = ended)
   eol_state: DateState;
   eol_days?: number;
+  /** Used past its end of life on purpose; it holds for that date, and until review. */
+  eol_accepted?: { for: string; note?: string; by?: string; at: string; review?: string };
+  /** Why that doesn't hold any more. */
+  eol_lapsed?: "date" | "review";
   total_cents?: number;
   age_months?: number;
 }
@@ -3122,6 +3126,7 @@ export interface AssetsReport {
     warranty_none: number;
     eol_soon: number;
     eol_past: number;
+    eol_accepted: number;
   };
   currency: string;
   today: string;
@@ -3591,6 +3596,7 @@ export const api = {
   removeWiFi: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}/wifi`),
   removeCable: (id: string) => call<void>("DELETE", `/api/links/${encodeURIComponent(id)}`),
   suggestions: (all = false) => call<{ suggestions: SuggestionDTO[] }>("GET", `/api/suggestions${all ? "?all=1" : ""}`),
+  acceptEol: (asset: number, accepted: boolean, note = "", review = "") => call<void>("PUT", `/api/assets/${asset}/eol-accepted`, { accepted, note, review }),
   acceptSuggestion: (id: string, name: string, gear = "") =>
     call<{ id: string }>("POST", `/api/suggestions/${encodeURIComponent(id)}/accept`, { name, gear }),
   dismissSuggestion: (id: string) => call<void>("POST", `/api/suggestions/${encodeURIComponent(id)}/dismiss`, {}),

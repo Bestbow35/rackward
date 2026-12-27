@@ -78,7 +78,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Media: custom apps (§13) | the demo | 🟨 up, down and the diagram on the demo (2026-12-26); no real bot yet |
 | Media: SABnzbd (§13) | SABnzbd 5.2 (real) for finding it, the key and an empty queue; a stand-in for downloads | ⚠️ connection ✅ (2026-12-19); no real download followed yet |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
-| MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
+| MikroTik RouterOS (§4) | RB3011UiAS, RouterOS 7.24.5 (a user's) | ✅ interfaces, MAC table and LLDP neighbours read without warnings (2026-12-27); ⚠️ clients from the ARP table, bonds and bridge VLANs: written from MikroTik docs, synthetic fixtures |
 | Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
 | Backups: Proxmox Backup Server (§14d) | PBS 4.2.15 (a contributor's), Audit token, 2 datastores (one on S3) | ✅ 18 groups, 251 snapshots, verify, prune and GC jobs the same as the server says, a failed verify job included; sync jobs that push since v1.25.0. For a datastore on S3, the size and the "full" date are the local cache's: that is what the server reports (2026-12-27) |
 | Backups: TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
@@ -106,7 +106,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
-| Linksys Velop (§5f) | — | ⚠️ written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP); no Velop in the lab |
+| Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
 | Docker hosts (§8) | Docker Engine 29.7.2 (API 1.55, a contributor's), through a proxy that passes only the paths needed | ✅ 46 containers, their state and 35 health checks the same as Docker says; image digests not checked (the proxy didn't pass `/images/json`) (2026-12-27) |
 | Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Portainer in the lab |
@@ -479,14 +479,14 @@ One entry covers every UniFi device that console manages.
 
 ## 4. MikroTik — RouterOS
 
-> ⚠️ Not yet verified on a live device. Written from MikroTik documentation.
+> ⚠️ Written from MikroTik documentation. A user reads an RB3011 on RouterOS 7.24.5 with it: interfaces, MAC table and neighbours. The rest isn't verified on a live device yet.
 > Verify it and update the table at the top.
 
 **Rackward reads:** identity, model + serial, interfaces, bonds, MAC table, LLDP neighbors,
-IP addresses, LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
+IP addresses, the ARP table (clients), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
 GET `/rest/system/identity`, `/system/resource`, `/system/routerboard`, `/interface`,
 `/interface/bonding`, `/interface/bridge/host`, `/interface/bridge`, `/interface/bridge/port`,
-`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, plus one
+`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, plus one
 read-only command per 802.3ad bond: `POST /rest/interface/bonding/monitor-slaves`
 `{"bond":"<name>","once":""}` (LACP partner data). Rackward's HTTP client refuses every
 other non-GET request.
@@ -548,6 +548,11 @@ collectors:
       password: ${RACKWARD_MIKROTIK_PASSWORD}
       insecure: true            # or ca_file: /etc/rackward/mikrotik-ca.pem
 ```
+
+**Clients (decision 0161):** the hosts in the ARP table (`GET /rest/ip/arp`) are listed as clients with their addresses, named by the router's own DHCP leases if it gives any out. With DHCP somewhere else
+(Pi-hole, §13a), that source names them. RouterOS keeps an entry long after its device has left, so one it hasn't just confirmed counts only while the bridge's MAC table has the device too. What is on the
+internet's side is left out: the interfaces in the list `WAN` (`/interface list member`), or without that list the one the default route uses. If your provider's gateway shows up as a client, add that interface
+to the list.
 
 **VLANs (M16):** a bridge port's untagged VLAN is its `pvid` (none with `frame-types=admit-only-vlan-tagged`); its
 tagged VLANs are the `/interface/bridge/vlan` rows that list it in `current-tagged` (or `tagged`). A bond's VLANs show
@@ -1095,6 +1100,7 @@ With `https://` the certificate is self-signed: add `insecure: true`.
 ### Notes
 - **"this is one of the other nodes"**: use the main node's address.
 - **No signal beside a device**: the nodes measure only now and then, and Rackward doesn't make them. A reading older than an hour isn't shown.
+- A device the mesh knows no address of is listed without one. Another source that knows its MAC fills it in.
 - Devices on a cable are listed without a cable on the map: the Velop names the node, not the port. Add the cable by hand (§9a).
 
 ---
@@ -1445,7 +1451,7 @@ What you get:
 - **Containers on the host's network** (`network_mode: host`) publish nothing, so they're checked at the TCP ports their image
   declares, unless another container could own that port too (decision 0125).
 - **A container you delete** leaves the inventory after `gone_after_cycles` scans, with its services and checks, and doesn't
-  alert as gone (decision 0151). A stopped one stays and alerts. Containers read through Portainer stay as *gone*.
+  alert as gone (decision 0151). A stopped one stays and alerts. The same goes for hosts read through Portainer (§8a).
 - **Containers that aren't checked** are listed at the bottom of Services with the reason: no published port, UDP only,
   another container's network, nothing answered. That's normal for databases and background jobs.
 - **macvlan / ipvlan** containers have an address (and MAC) of their own on the LAN and are checked there like
@@ -1556,6 +1562,8 @@ collectors:
 **In the app:** Sources → **Portainer** → address and token, **Test**, **Save**.
 
 ### Notes
+- **A container you delete** leaves Rackward after two scans, as with a Docker host (§8), when Portainer shows all containers of that host. Rackward compares the list with the number Docker gives. With a token that
+  can't see them all, with containers hidden in Portainer's settings, or in a Swarm, it stays as *gone*: press **I removed it** on its page or on the alert.
 - Don't add a host both as a Docker host (§8) and through Portainer: it would be read twice (it still shows once).
 
 ---

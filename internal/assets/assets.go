@@ -31,6 +31,27 @@ const (
 	StateEnded  = "ended"  // the date has passed
 )
 
+// Why an accepted end of life doesn't hold any more.
+const (
+	LapsedDate   = "date"   // the date was changed
+	LapsedReview = "review" // the day to look at it again has come
+)
+
+// acceptedEOL: the user said this asset's end of life is fine, and that still holds; else why not ("" = never said).
+func acceptedEOL(a *store.Asset, today time.Time) (holds bool, lapsed string) {
+	acc := a.EOLAccepted
+	if acc == nil || a.EOL == "" {
+		return false, ""
+	}
+	if acc.For != a.EOL {
+		return false, LapsedDate
+	}
+	if n, ok := DaysUntil(acc.Review, today); ok && n <= 0 {
+		return false, LapsedReview
+	}
+	return true, ""
+}
+
 // Device is what the page knows about an inventory device.
 type Device struct {
 	ID       string           `json:"id"`
@@ -64,6 +85,7 @@ type Item struct {
 	WarrantyDays *int   `json:"warranty_days,omitempty"`
 	EOLState     string `json:"eol_state"`
 	EOLDays      *int   `json:"eol_days,omitempty"`
+	EOLLapsed    string `json:"eol_lapsed,omitempty"`  // why its accepted end of life counts again: date | review
 	TotalCents   *int64 `json:"total_cents,omitempty"` // price × quantity
 	AgeMonths    *int   `json:"age_months,omitempty"`
 }
@@ -131,6 +153,7 @@ type Counts struct {
 	WarrantyNone   int `json:"warranty_none"`
 	EOLSoon        int `json:"eol_soon"`
 	EOLPast        int `json:"eol_past"`
+	EOLAccepted    int `json:"eol_accepted"` // near or past it and fine (decision 0163): in neither of the others
 }
 
 // day is a date's day number, for differences in whole days.
@@ -216,6 +239,8 @@ func Build(in Input) View {
 		}
 		it.Warranty, it.WarrantyDays = WarrantyState(a.WarrantyUntil, in.Today, window)
 		it.EOLState, it.EOLDays = WarrantyState(a.EOL, in.Today, EOLSoonDays)
+		fine, lapsed := acceptedEOL(&a, in.Today)
+		it.EOLLapsed = lapsed
 		if a.Status != store.AssetRetired {
 			switch it.Warranty {
 			case StateOK:
@@ -227,10 +252,12 @@ func Build(in Input) View {
 			default:
 				v.Counts.WarrantyNone++
 			}
-			switch it.EOLState {
-			case StateEnding:
+			switch {
+			case fine && (it.EOLState == StateEnding || it.EOLState == StateEnded):
+				v.Counts.EOLAccepted++
+			case it.EOLState == StateEnding:
 				v.Counts.EOLSoon++
-			case StateEnded:
+			case it.EOLState == StateEnded:
 				v.Counts.EOLPast++
 			}
 		}

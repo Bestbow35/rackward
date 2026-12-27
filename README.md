@@ -103,8 +103,8 @@ restarts and the like are off until `config.yaml` enables them, each with its ow
 
 | | |
 |---|---|
-| **Run against real hardware** | UniFi Network, MikroTik SwitchOS, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, an APC UPS over SNMP, NUT, Docker, Traefik, Proxmox Backup Server, Nginx Proxy Manager, Cloudflare Tunnel, syslog |
-| **Written from the vendor's documentation, not yet run live** | MikroTik RouterOS, SNMP v3's other protocols, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Linksys Velop, Portainer, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, restic and Borg status files, smart plugs, Redfish |
+| **Run against real hardware** | UniFi Network, MikroTik SwitchOS, MikroTik RouterOS, Linksys Velop, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, an APC UPS over SNMP, NUT, Docker, Traefik, Proxmox Backup Server, Nginx Proxy Manager, Cloudflare Tunnel, syslog |
+| **Written from the vendor's documentation, not yet run live** | SNMP v3's other protocols, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Portainer, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, restic and Borg status files, smart plugs, Redfish |
 
 Some features of a tested source are newer than its last live run (TrueNAS apps, for one). The exact state of
 each is in the [setup guide's verification table](docs/setup-guide.md).
