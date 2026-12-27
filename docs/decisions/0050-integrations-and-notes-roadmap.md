@@ -45,6 +45,7 @@ Not taken, and why:
 - A network scanner (nmap) with an approval queue: discovery comes from sources (plan §1); scanners need root or raw
   sockets, and theirs filed the same host twice.
 - Its own OIDC login: `auth: proxy` already puts Authelia, Authentik or oauth2-proxy in front (decisions 0001, 0009).
+  *Changed by decision 0146: people can sign in with such an app directly.*
   Reopen if people ask.
 - Hand-drawn canvas features (zones, groups, text boxes, several canvases, themes): the map is discovered, not drawn.
 - A public read-only view: M25's share links.

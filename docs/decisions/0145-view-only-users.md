@@ -32,4 +32,4 @@ nothing. API tokens (0055) could only read, but belonged to nobody: finding out 
 - **A new page** says in `web/src/pages.ts` whether it is theirs. **A new button that changes something** asks `useCanEdit()`, or its component is wrapped in
   `forAdmins`.
 - Without a login (`auth: none`) there are no users and no tokens.
-- Signing in through OIDC isn't part of this. It can add users to the same table.
+- Signing in through OIDC isn't part of this. It adds users to the same table since decision 0146.

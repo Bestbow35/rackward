@@ -219,3 +219,5 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - View-only users (`user.go`, migration `00075`, decision 0145): `user_account` (name unique whatever its case, role, bcrypt hash or "" = can't sign in,
   enabled, stay, comment). `login_session.user_id` and `api_token.user_id` point at it, NULL = the admin account; deleting a user deletes both.
   `ErrNoUser`: a token or session for a user who is gone.
+- The sign-in app (`signinapp.go`, migration `00076`, decision 0146): `sign_in_app` has one row at most, its secret sealed by the caller. `user_account.issuer` + `subject` say who
+  someone is there, unique together; empty for users made in Rackward. Going back below 00076 deletes the people who came in that way, with their tokens.

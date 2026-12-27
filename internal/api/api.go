@@ -257,6 +257,12 @@ func build(d Deps) (http.Handler, []string) {
 	handle("POST /api/users", s.addUser)
 	handle("PUT /api/users/{id}", s.putUser)
 	handle("DELETE /api/users/{id}", s.deleteUser)
+	handle("GET /api/oidc/start", s.auth.handleSignInStart) // decision 0146
+	handle("GET /api/oidc/callback", s.auth.handleSignInBack)
+	handle("GET /api/sign-in-app", s.signInApp)
+	handle("PUT /api/sign-in-app", s.putSignInApp)
+	handle("DELETE /api/sign-in-app", s.deleteSignInApp)
+	handle("POST /api/sign-in-app/check", s.checkSignInApp)
 	api("GET /api/showcase", s.showcasePage)
 	api("GET /api/showcase/card", s.showcaseCard)
 	api("GET /api/showcase/data/{path...}", s.showcaseDataRoute(mux)) // decision 0132

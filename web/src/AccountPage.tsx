@@ -1,5 +1,6 @@
 // Account (decisions 0027, 0044): change the username or password, keep a
-// recovery code, and reset a forgotten password with it. A view-only user changes their password here (0145).
+// recovery code, and reset a forgotten password with it. A view-only user changes their password here (0145); who signs in
+// with another app has none here (0146).
 import { useState, type FormEvent } from "react";
 import { api, HttpError, type AccountResult, type Session } from "./api";
 import { RecoveryCode } from "./RecoveryCode";
@@ -45,6 +46,14 @@ export function AccountPage({ session, onChanged }: { session: Session; onChange
                   the account.
                 </>
               )}
+            </p>
+          </section>
+        ) : session.via ? (
+          <section className="card">
+            <h3>You sign in with {session.via}</h3>
+            <p className="muted">
+              Your password and how you prove it&apos;s you are changed there, not here.{" "}
+              {edits ? "You are an admin of this server." : "You have view-only access: you look, only an admin changes things."}
             </p>
           </section>
         ) : !edits ? (

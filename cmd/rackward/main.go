@@ -502,6 +502,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	authCfg.Accounts = st
 	authCfg.Tokens = st
 	authCfg.Users = st
+	authCfg.SignIn, authCfg.Box = st, alerts.Box
 	authCfg.Sessions = st
 	authCfg.MetricsPublic = cfg.Metrics.Public
 	if api.SetupNeeded(ctx, authCfg) {

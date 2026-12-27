@@ -258,14 +258,14 @@ func (a *auth) nameFree(w http.ResponseWriter, r *http.Request, name string) boo
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "could not check the name")
 	default:
-		writeError(w, http.StatusConflict, "a view-only user has that name")
+		writeError(w, http.StatusConflict, "a user has that name")
 	}
 	return false
 }
 
 // signedIn starts this browser's session and answers with it.
 func (a *auth) signedIn(w http.ResponseWriter, r *http.Request, acct store.Account, fromConfig bool, code string) {
-	if err := a.setCookie(w, r, 0, acct.PasswordHash, a.cfg.SessionTTL); err != nil {
+	if err := a.setCookie(w, r, 0, credential(acct.PasswordHash), a.cfg.SessionTTL); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create a session")
 		return
 	}
@@ -367,6 +367,10 @@ func (a *auth) changeOwnPassword(w http.ResponseWriter, r *http.Request, id iden
 		writeError(w, http.StatusInternalServerError, "could not read the account")
 		return
 	}
+	if u.Subject != "" {
+		writeError(w, http.StatusConflict, "you sign in with another app: your password is changed there")
+		return
+	}
 	if u.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(current)) != nil {
 		a.recordAccount(r, "account_refused", u.Username, "Password change refused: wrong current password", false)
 		writeError(w, http.StatusForbidden, "the current password is wrong")
@@ -393,6 +397,10 @@ func (a *auth) changeOwnPassword(w http.ResponseWriter, r *http.Request, id iden
 func (a *auth) handleRecovery(w http.ResponseWriter, r *http.Request) {
 	if a.cfg.Mode != AuthPassword {
 		writeError(w, http.StatusBadRequest, "password login is not enabled")
+		return
+	}
+	if identityOf(r).UserID != 0 {
+		writeError(w, http.StatusForbidden, "only the admin account has a recovery code")
 		return
 	}
 	var body struct {

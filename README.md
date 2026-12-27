@@ -91,6 +91,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 |---|---|
 | **API tokens** | Read-only keys for dashboards and scripts, each limited to what it's for, revocable. `/api/summary` gives the lab in a dozen counts, with a ready gethomepage widget. *Connect a program* gives you the finished configuration for Homepage, Prometheus, Home Assistant, Uptime Kuma, Telegraf or Zabbix. |
 | **View-only users** | A login for family, a wall tablet or a colleague: every page about the lab, nothing to change, and notes, logs and config backups stay closed. Also by group behind Authelia or authentik. |
+| **Sign in with another app** | Pocket ID, authentik, Authelia or anything with OpenID Connect, next to the name and password. New people only look until you say otherwise. |
 | **Prometheus and Home Assistant** | `/metrics` for Prometheus (a Grafana dashboard is included), and a Home Assistant `rest:` configuration shown in Settings. |
 | **AI assistants (MCP)** | A read-only MCP server: ask Claude or another assistant what changed this week, why a service is down or where a device is plugged in. It answers from the same data the pages show, and can't change anything. |
 

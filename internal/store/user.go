@@ -10,9 +10,11 @@ import (
 )
 
 // View-only users (decision 0145): people and programs that look and change
-// nothing. The admin isn't one of them: that account is in admin_account.
+// nothing, and people who sign in with another app (decision 0146). The admin
+// account isn't one of them: it is in admin_account.
 
-// Roles of a user. Nothing makes an admin in user_account yet.
+// Roles of a user. Only someone who signs in with another app can be an admin
+// here (decision 0146); the API sees to it.
 const (
 	RoleViewer = "viewer"
 	RoleAdmin  = "admin"
@@ -31,18 +33,20 @@ type User struct {
 	Created      time.Time
 	By           string
 	LastLogin    *time.Time
+	// Who this is in the sign-in app; "" = made in Rackward (decision 0146).
+	Issuer, Subject string
 }
 
 // ErrNoUser is a user that doesn't exist.
 var ErrNoUser = fmt.Errorf("%w: no such user", ErrNotFound)
 
-const userCols = `id, username, role, password_hash, enabled, stay, comment, created_at, created_by, last_login_at` // #nosec G101 -- a column list, not a credential
+const userCols = `id, username, role, password_hash, enabled, stay, comment, created_at, created_by, last_login_at, issuer, subject` // #nosec G101 -- a column list, not a credential
 
 func scanUser(sc interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var created string
 	var login sql.NullString
-	if err := sc.Scan(&u.ID, &u.Username, &u.Role, &u.PasswordHash, &u.Enabled, &u.Stay, &u.Comment, &created, &u.By, &login); err != nil {
+	if err := sc.Scan(&u.ID, &u.Username, &u.Role, &u.PasswordHash, &u.Enabled, &u.Stay, &u.Comment, &created, &u.By, &login, &u.Issuer, &u.Subject); err != nil {
 		return User{}, err
 	}
 	u.Created, u.LastLogin = parseTS(created), parseTSPtr(login)
@@ -62,8 +66,8 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	return out, err
 }
 
-func (s *Store) userWhere(ctx context.Context, cond string, arg any) (User, error) {
-	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userCols+` FROM user_account WHERE `+cond, arg)) // #nosec G202 -- cond is one of the two constants below
+func (s *Store) userWhere(ctx context.Context, cond string, args ...any) (User, error) {
+	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userCols+` FROM user_account WHERE `+cond, args...)) // #nosec G202 -- cond is one of the constants below
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNoUser
 	}
@@ -83,6 +87,14 @@ func (s *Store) UserByName(ctx context.Context, name string) (User, error) {
 	return s.userWhere(ctx, `username = ?`, name)
 }
 
+// UserBySubject finds someone who signs in with an app, or ErrNoUser.
+func (s *Store) UserBySubject(ctx context.Context, issuer, subject string) (User, error) {
+	if subject == "" {
+		return User{}, ErrNoUser
+	}
+	return s.userWhere(ctx, `issuer = ? AND subject = ?`, issuer, subject)
+}
+
 func userErr(what string, err error) error {
 	if strings.Contains(err.Error(), "UNIQUE") {
 		return ErrExists
@@ -92,19 +104,20 @@ func userErr(what string, err error) error {
 
 // AddUser stores a user and returns its ID. ErrExists if the name is taken.
 func (s *Store) AddUser(ctx context.Context, u User) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO user_account (username, role, password_hash, enabled, stay, comment, created_at, created_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, u.Username, u.Role, u.PasswordHash, b2i(u.Enabled), b2i(u.Stay), u.Comment, ts(u.Created), u.By)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO user_account (username, role, password_hash, enabled, stay, comment, created_at, created_by, issuer, subject)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, u.Username, u.Role, u.PasswordHash, b2i(u.Enabled), b2i(u.Stay), u.Comment, ts(u.Created), u.By, u.Issuer, u.Subject)
 	if err != nil {
 		return 0, userErr("add user", err)
 	}
 	return res.LastInsertId()
 }
 
-// UpdateUser saves what can change about a user: name, password, on or off,
-// how long a sign-in lasts, comment. Never the role. ErrNoUser, ErrExists.
+// UpdateUser saves what can change about a user: name, role, password, on or
+// off, how long a sign-in lasts, comment. Never who they are in the sign-in
+// app. ErrNoUser, ErrExists.
 func (s *Store) UpdateUser(ctx context.Context, u User) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE user_account SET username = ?, password_hash = ?, enabled = ?, stay = ?, comment = ? WHERE id = ?`,
-		u.Username, u.PasswordHash, b2i(u.Enabled), b2i(u.Stay), u.Comment, u.ID)
+	res, err := s.db.ExecContext(ctx, `UPDATE user_account SET username = ?, role = ?, password_hash = ?, enabled = ?, stay = ?, comment = ? WHERE id = ?`,
+		u.Username, u.Role, u.PasswordHash, b2i(u.Enabled), b2i(u.Stay), u.Comment, u.ID)
 	if err != nil {
 		return userErr("update user", err)
 	}

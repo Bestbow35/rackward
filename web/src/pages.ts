@@ -56,7 +56,7 @@ export const pages: PageInfo[] = [
   page("showcase", "Showcase", "share", "Docs", admin, "Pictures of any tab to share, names and addresses replaced.", false),
   page("start", "Get started", "flag", "Setup", admin, "The setup checklist.", false),
   page("sources", "Sources", "sources", "Setup", admin, "Where Rackward reads your network from.", false),
-  page("access", "Users and access", "lock", "Setup", admin, "View-only users, API tokens, and programs that read Rackward.", false),
+  page("access", "Users and access", "lock", "Setup", admin, "View-only users, signing in with another app, API tokens, and programs that read Rackward.", false),
   page("account", "Account", "user", "Setup", all, "Your username, password and recovery code.", false),
 ];
 

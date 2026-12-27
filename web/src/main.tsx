@@ -1,4 +1,5 @@
 import "./showing"; // first: in the showcase's frame it closes the way to the real data
+import "./signInReturn"; // before the router reads the address
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

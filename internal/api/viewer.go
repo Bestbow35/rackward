@@ -15,6 +15,7 @@ type identity struct {
 	Name   string
 	UserID int64  // user_account; 0 = the admin account, or whom a proxy let in
 	Role   string // store.RoleAdmin | store.RoleViewer
+	App    bool   // signed in with another app (decision 0146)
 }
 
 func (id identity) viewer() bool { return id.Role != store.RoleAdmin }

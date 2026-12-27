@@ -21,6 +21,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/secret"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -53,6 +54,10 @@ type AuthConfig struct {
 	Tokens TokenStore
 	// Users keeps the view-only users (decision 0145); nil = none can exist.
 	Users UserStore
+	// SignIn keeps the app people sign in with, and Box opens its secret
+	// (decision 0146); nil = there is no such app. Password mode only.
+	SignIn SignInStore
+	Box    *secret.Box
 	// Sessions keeps the login sessions so a restart doesn't sign anyone out
 	// (decision 0061); nil = in memory only, a restart ends them.
 	Sessions SessionStore
@@ -82,6 +87,7 @@ type UserStore interface {
 	Users(ctx context.Context) ([]store.User, error)
 	User(ctx context.Context, id int64) (store.User, error)
 	UserByName(ctx context.Context, name string) (store.User, error)
+	UserBySubject(ctx context.Context, issuer, subject string) (store.User, error)
 	AddUser(ctx context.Context, u store.User) (int64, error)
 	UpdateUser(ctx context.Context, u store.User) error
 	DeleteUser(ctx context.Context, id int64) error
@@ -114,7 +120,7 @@ const sessionKey ctxKey = iota
 // session is one signed-in browser, kept by the SHA-256 of its token.
 type session struct {
 	exp  time.Time
-	cred string // credential(password hash) when it was opened: another password ends it
+	cred string // credential(password hash) or appCred when it was opened: another password or app ends it
 	user int64  // who signed in: 0 = the admin account
 }
 
@@ -137,6 +143,8 @@ type auth struct {
 	absent bool           // there's a config password and nothing stored beside it
 
 	changeMu sync.Mutex // one account change at a time
+
+	signIns signIns // the sign-in app (oidc.go)
 
 	touched map[int64]time.Time // token ID → last recorded use (guarded by mu)
 	// route says which route pattern a request will reach (set by New, from
@@ -333,11 +341,17 @@ func (a *auth) signedInAs(ctx context.Context, token string) identity {
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return identity{} // not known now; the session stays
 	}
-	if err != nil || !u.Enabled || u.PasswordHash == "" || x.cred != credential(u.PasswordHash) {
+	ok = err == nil && u.Enabled
+	if ok {
+		if ok, err = a.stands(ctx, x, u); err != nil {
+			return identity{} // as above
+		}
+	}
+	if !ok {
 		a.endSession(h)
 		return identity{}
 	}
-	return identity{Name: u.Username, UserID: u.ID, Role: u.Role}
+	return identity{Name: u.Username, UserID: u.ID, Role: u.Role, App: u.Subject != ""}
 }
 
 func (a *auth) fromTrustedProxy(r *http.Request) bool {
@@ -512,7 +526,8 @@ func (a *auth) clientKey(r *http.Request) string { return cmp.Or(a.clientAddr(r)
 
 // openAPIPath: the endpoints the login page needs, answered without a user.
 func openAPIPath(p string) bool {
-	return p == "/api/session" || p == "/api/login" || p == "/api/logout" || p == "/api/setup" || p == "/api/account/reset"
+	return p == "/api/session" || p == "/api/login" || p == "/api/logout" || p == "/api/setup" || p == "/api/account/reset" ||
+		p == signInPath+"/start" || p == callbackPath
 }
 
 // middleware guards /api/*, except the endpoints the login page needs.
@@ -605,6 +620,10 @@ type sessionInfo struct {
 	// Account: where the password in use lives: "app" or "config"
 	// (admin_password_hash). Password mode only, once logged in.
 	Account string `json:"account,omitempty"`
+	// SignInApp: the app people can sign in with, by its name, for the button on
+	// the sign-in page. Via: the one this person came in with (decision 0146).
+	SignInApp string `json:"sign_in_app,omitempty"`
+	Via       string `json:"via,omitempty"`
 	// Recovery: a recovery code exists, so a forgotten password can be reset in
 	// the UI (decision 0044).
 	Recovery bool `json:"recovery,omitempty"`
@@ -622,6 +641,14 @@ func (a *auth) info(r *http.Request) sessionInfo {
 		switch {
 		case id.Name == "":
 			out.Setup = a.setupNeeded(r.Context())
+			if app, on, err := a.appInUse(r.Context()); err == nil && on && ok {
+				out.SignInApp = app.Name
+			}
+		case id.App:
+			out.Recovery = false
+			if app, _, err := a.signInApp(r.Context()); err == nil {
+				out.Via = app.Name
+			}
 		case id.UserID != 0:
 			out.Account, out.Recovery = accountPlace(false), false // the code is the admin's
 		case ok:
@@ -643,9 +670,9 @@ func (a *auth) handleSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // setCookie starts a session for this browser, signed in to an account (0 =
-// the admin's) with that password.
-func (a *auth) setCookie(w http.ResponseWriter, r *http.Request, user int64, passwordHash string, ttl time.Duration) error {
-	token, exp, err := a.newSession(user, credential(passwordHash), ttl)
+// the admin's) with what cred identifies: a password or the sign-in app.
+func (a *auth) setCookie(w http.ResponseWriter, r *http.Request, user int64, cred string, ttl time.Duration) error {
+	token, exp, err := a.newSession(user, cred, ttl)
 	if err != nil {
 		return err
 	}
@@ -710,7 +737,7 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.passed(client)
-	if err := a.setCookie(w, r, who.ID, who.hash, who.ttl); err != nil {
+	if err := a.setCookie(w, r, who.ID, credential(who.hash), who.ttl); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create a session")
 		return
 	}

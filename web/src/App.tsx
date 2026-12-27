@@ -42,6 +42,7 @@ import { NoRecoveryCode, ResetPassword } from "./ResetPassword";
 import { UIProvider, useUI } from "./uiSettings";
 import { noticeBuild } from "./build";
 import { showing } from "./showing";
+import { leaveForSignIn, signInProblem } from "./signInReturn";
 
 function LoginBrand() {
   return (
@@ -75,7 +76,7 @@ function NewCode({ result, onDone }: { result: AccountResult; onDone: (s: Sessio
 function Login({ session, onDone }: { session: Session; onDone: (s: Session) => void }) {
   const [user, setUser] = useState("");
   const [pw, setPw] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(signInProblem); // signing in with the app didn't work
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [reset, setReset] = useState<AccountResult | null>(null);
@@ -154,6 +155,11 @@ function Login({ session, onDone }: { session: Session; onDone: (s: Session) => 
       <button type="submit" className="primary" disabled={busy || pw === ""}>
         {busy ? "Logging in…" : "Log in"}
       </button>
+      {session.sign_in_app && (
+        <a className="button login-app" href="/api/oidc/start" onClick={leaveForSignIn}>
+          Sign in with {session.sign_in_app}
+        </a>
+      )}
       <button type="button" className="linklike login-foot" onClick={() => (setForgot(true), setErr(""))}>
         Forgot your password?
       </button>

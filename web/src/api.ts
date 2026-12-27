@@ -492,6 +492,8 @@ export interface Session {
   demo?: boolean; // serve --demo: the built-in fake lab
   setup?: boolean; // no admin account yet: the first visitor creates it (decision 0027)
   account?: "app" | "config"; // where the password in use lives
+  sign_in_app?: string; // not signed in: the app the sign-in page offers (decision 0146)
+  via?: string; // the app this person signed in with
   recovery?: boolean; // a recovery code exists: a forgotten password can be reset here (decision 0044)
   ui?: string; // the web build the server serves; differs from this page's after an update
 }
@@ -3250,12 +3252,15 @@ export interface User {
   created_by?: string;
   last_login_at: string | null;
   tokens: number; // that still work
+  via?: string; // the app they sign in with (decision 0146)
+  waiting?: boolean; // signed in there, and waits for the admin's OK
 }
 export interface UserList {
   /** False with server.auth: none, where nobody is asked who they are. */
   enabled: boolean;
   mode: Session["mode"];
   admin?: string; // the admin account's name
+  admin_group?: string; // the sign-in app's group that decides who is an admin
   max: number;
   users: User[];
 }
@@ -3266,7 +3271,28 @@ export interface UserEdit {
   enabled?: boolean;
   stay?: boolean;
   comment?: string;
+  role?: User["role"]; // only of people who sign in with another app
 }
+
+/** The app people sign in with (decision 0146, internal/api/oidc.go). */
+export interface SignInApp {
+  available: boolean; // only with server.auth: password
+  mode: Session["mode"];
+  set: boolean;
+  enabled: boolean;
+  name: string;
+  issuer: string;
+  client_id: string;
+  has_secret: boolean; // the secret itself is never sent
+  redirect_url: string;
+  username_claim: string;
+  groups_claim: string;
+  admin_group: string;
+  new_people: "look" | "wait";
+  ca_cert: string;
+}
+/** What's left out stays as it is. */
+export type SignInAppEdit = Partial<Omit<SignInApp, "available" | "mode" | "set" | "has_secret">> & { client_secret?: string };
 
 export interface Summary {
   v: number;
@@ -3350,6 +3376,11 @@ export const api = {
   addUser: (u: UserEdit) => call<User>("POST", "/api/users", u),
   saveUser: (id: number, u: UserEdit) => call<void>("PUT", `/api/users/${id}`, u),
   removeUser: (id: number) => call<void>("DELETE", `/api/users/${id}`),
+  signInApp: () => call<SignInApp>("GET", "/api/sign-in-app"),
+  saveSignInApp: (a: SignInAppEdit) => call<SignInApp>("PUT", "/api/sign-in-app", a),
+  removeSignInApp: () => call<void>("DELETE", "/api/sign-in-app"),
+  checkSignInApp: (issuer: string, ca_cert: string) =>
+    call<{ issuer: string; pkce: boolean; groups: boolean }>("POST", "/api/sign-in-app/check", { issuer, ca_cert }),
   makeToken: (t: { name: string; scopes: string[]; expires_days: number; user_id: number }) =>
     call<{ token: string; item: ApiToken }>("POST", "/api/tokens", t),
   revokeToken: (id: number) => call<void>("DELETE", `/api/tokens/${id}`),

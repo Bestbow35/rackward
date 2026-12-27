@@ -35,9 +35,11 @@ func TestUsers(t *testing.T) {
 	if err != nil || u.Username != "wall" || u.PasswordHash != "hash" || u.Enabled || !u.Stay || u.LastLogin == nil {
 		t.Errorf("after the change: %+v, %v", u, err)
 	}
-	if u.Role != RoleViewer {
-		t.Errorf("an update made the user %q", u.Role)
+	if u.Role != RoleAdmin {
+		t.Errorf("made an admin, and is %q", u.Role)
 	}
+	u.Role = RoleViewer
+	must(t, s.UpdateUser(ctx, u))
 
 	// Tokens and sessions say whose they are, and whether that user is off.
 	_, err = s.CreateToken(ctx, APIToken{Name: "mine", Scopes: []string{"read"}, Created: now}, "admin-hash")
@@ -95,7 +97,7 @@ func TestUserMigration(t *testing.T) {
 	_, err = s.db.Exec(`INSERT INTO api_token (name, hash, hint, scopes, created_at) VALUES ('old', 'old-token', 'xxxx', '["read","mcp"]', '2026-12-01T00:00:00.000Z');
 		INSERT INTO login_session (hash, cred, expires_at) VALUES ('old-session', 'c', 4102444800)`)
 	must(t, err)
-	_, err = p.UpTo(ctx, 75)
+	_, err = p.Up(ctx)
 	must(t, err)
 
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)

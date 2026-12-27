@@ -110,6 +110,9 @@ var auditActions = map[string]auditAction{
 	"POST /api/users":                        {}, // each change of a user names them (decision 0145)
 	"PUT /api/users/{id}":                    {},
 	"DELETE /api/users/{id}":                 {},
+	"PUT /api/sign-in-app":                   {}, // each change says what it was (decision 0146)
+	"DELETE /api/sign-in-app":                {},
+	"POST /api/sign-in-app/check":            {}, // only reads what the app says about itself
 	"POST /api/labels":                       {}, // a preview: nothing changes
 	"POST /api/labels.pdf":                   {},
 	"PUT /api/showcase/settings":             {model.LogConfig, "Changed the public share link setting"},

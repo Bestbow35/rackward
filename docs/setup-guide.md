@@ -240,6 +240,27 @@ users themselves stay closed to them. A camera card on Home is visible to them.
   tokens stop too.
 - `rackward reset-login` is about the admin account only.
 
+**Sign in with another app** (Pocket ID, authentik, Authelia or anything else with OpenID Connect; needs `auth: password`). On
+**Users and access** → *Sign in with another app*, pick the app. The page shows these steps with your exact return address:
+`https://<rackward>/api/oidc/callback`. Use Rackward's https address there if it has one; some apps accept nothing else.
+
+| App | In the app | Its address (issuer) |
+|---|---|---|
+| Pocket ID | *Administration → Clients → Add client*, with the return address as Callback URL. On the *Access* tab choose who may sign in. | the one you open it with |
+| authentik | *Applications → New Application*, type OAuth2/OIDC, the return address as redirect URI (strict). **Choose a Signing Key**; without one Rackward refuses its answers. Leave the issuer mode as it is. | `https://<authentik>/application/o/<slug>/` |
+| Authelia | A client in its configuration file; the page shows it ready to copy, with the command that makes the secret. | the one you open it with |
+
+Then enter the address, client ID and client secret, press *Check* and save. The sign-in page now has a second button.
+- Whoever the app lets in can look at once and change nothing. Switch on *New people wait for my OK* to decide first.
+- Make someone an admin under *Users*, or name a group whose members are admins. With a group, it decides at every sign-in.
+- Your name and password keep working, also when the app is down.
+- Someone removed in the app stays signed in to Rackward until `session_ttl`. Switch them off under *Users* to sign them out at once.
+- It says the sign-in didn't work: the reason is in Rackward's log (`journalctl -u rackward`), never on the page. The usual ones are a wrong secret, a
+  return address that isn't the same in both places, and a clock that is off.
+- A certificate from your own CA: paste the CA's certificate under *Own certificate authority*.
+
+Verified: against a made-up sign-in app only. **Pocket ID, authentik and Authelia have not been tried yet**; their steps come from their own guides.
+
 **View-only behind a proxy** (`auth: proxy`). Everyone the proxy lets in is an admin, unless you say which groups are:
 ```yaml
 server:

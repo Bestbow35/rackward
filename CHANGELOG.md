@@ -13,6 +13,9 @@ source carries; set it to the new number with the release's section.
 - **Connect a program.** On the new page *Users and access*, pick Homepage, Prometheus, Home Assistant, Uptime Kuma, Telegraf, Zabbix or another program. Rackward makes a token that can
   only read and shows the finished configuration to copy.
 - **API tokens belong to a user.** Switch the user off and their tokens stop. The tokens you have keep working; they are the admin's. They moved from Settings to *Users and access*.
+- **Sign in with Pocket ID, authentik, Authelia** or another app with OpenID Connect. Set it up on *Users and access*: the page shows the steps with the exact address to enter. Whoever
+  the app lets in can look at once, or waits for your OK. Make people admins one by one, or by a group. Your name and password keep working, also when the app is down. Not tried with a
+  real one of the three yet: tell us how it goes.
 - **Stay signed in for a year,** a switch per user, for a tablet on the wall.
 - **Behind Authelia or authentik,** the groups can decide who is an admin and who only looks (`proxy_groups_header` and `proxy_admin_groups`). Without them everyone the proxy lets in is
   an admin, as before.

@@ -247,6 +247,10 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   {name, password, enabled, stay, comment}` → 201, `PUT` / `DELETE /api/users/{id}` → 204; no answer holds a hash. `GET /api/session` has `role`
   (`admin` | `viewer`). `POST /api/tokens` takes `user_id` (0 = the admin); a viewer's token can't have the `mcp` scope, and one whose user is off is a 401.
   The stream leaves out `logs` for viewers. Behind a proxy the role comes from `proxyRole` (groups header).
+- Signing in with another app (`oidc.go`, decision 0146): `GET /api/oidc/start` and `/api/oidc/callback` are open and only ever redirect, to the app or to `/`
+  (`?signin=refused|expired|failed|waiting`). `internal/oidc` does the talking; here a person (issuer + subject) becomes a user and a session whose `cred` is `appCred`.
+  `GET`/`PUT`/`DELETE /api/sign-in-app` and `POST /api/sign-in-app/check` are the admin's; the secret is in no answer. An admin with a user ID isn't the admin account:
+  check `identityOf(r).UserID` before touching that one.
 - Metrics (M28, `metrics.go`, decision 0056): `GET /metrics`, the Prometheus text format from `internal/metrics`, built per
   scrape from the same functions as the pages (nothing cached). Outside `/api`, but guarded the same way by `auth.middleware`:
   a `metrics`-scope token (`tokenRoutes`), a signed-in person, or anyone with `AuthConfig.MetricsPublic`

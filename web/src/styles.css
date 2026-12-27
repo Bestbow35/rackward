@@ -10004,6 +10004,11 @@ button.map-btn {
 .login-foot {
   margin: 4px 0 0;
 }
+.login-app {
+  justify-content: center;
+  padding: 8px 12px;
+  text-align: center;
+}
 
 /* the map with nothing on it yet */
 .map-empty {
@@ -13826,6 +13831,27 @@ button.start-btn.on {
 }
 .uac-config {
   margin-top: 14px;
+}
+.uac-form textarea {
+  width: 100%;
+  font: 12px/1.5 var(--mono, ui-monospace, monospace);
+}
+.uac-app {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.uac-app > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.uac-app p {
+  margin: 4px 0 0;
+}
+.uac-value code {
+  overflow-wrap: anywhere;
 }
 .uac-steps {
   margin: 0 0 12px;
