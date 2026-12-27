@@ -139,7 +139,7 @@ func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set,
 		up := set.Gauge("rackward_service_up", "1 when the service's check passes and 0 when it is down. Paused, switched-off and not yet checked services have no sample.")
 		lat := set.Gauge("rackward_service_check_latency_seconds", "How long the service's last passing check took to connect or answer.")
 		for _, v := range svcs {
-			if !v.Check.Enabled || (v.DeviceID != "" && !v.DevicePresent) {
+			if !v.Check.Enabled || (v.DeviceID != "" && !v.DevicePresent) || v.DeviceMayBeOff {
 				continue
 			}
 			labels := []string{"service", v.Name, "device", v.DeviceName, "id", strconv.FormatInt(v.ID, 10), "check", v.Check.Kind}

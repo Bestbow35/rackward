@@ -26,10 +26,57 @@ function where(x: ExposureDTO): string {
   return x.backend ?? "";
 }
 
+/** The user's word that it is meant to be there holds (decision 0141). */
+const accepted = (x: ExposureDTO) => !!x.accepted && !x.accepted.lapsed;
+
+/** Accepts an exposure with a comment, or changes the comment, or takes it back. */
+function AcceptForm({ x, onDone, onClose }: { x: ExposureDTO; onDone: () => void; onClose: () => void }) {
+  const [note, setNote] = useState(x.accepted?.note ?? "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = (on: boolean) => {
+    setBusy(true);
+    api
+      .acceptExposure(x.key, on, on ? note.trim() : "")
+      .then(onDone)
+      .catch((e) => (setErr(e instanceof HttpError ? e.message : "Could not save it."), setBusy(false)));
+  };
+  return (
+    <form
+      className="ex-accept"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(true);
+      }}
+    >
+      <label className="grow">
+        <span>
+          Why is it fine? <span className="muted">(optional)</span>
+        </span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoFocus placeholder="The proxy has to be reachable; it asks for a login" />
+      </label>
+      <button className="primary" disabled={busy}>
+        {accepted(x) ? "Save" : "Accept"}
+      </button>
+      {accepted(x) && (
+        <button type="button" disabled={busy} onClick={() => save(false)}>
+          Stop accepting
+        </button>
+      )}
+      <button type="button" disabled={busy} onClick={onClose}>
+        Cancel
+      </button>
+      <p className="muted small">It turns green and isn't counted any more. If it ever leads somewhere else or gets riskier, it comes back.</p>
+      {err && <p className="error small">{err}</p>}
+    </form>
+  );
+}
+
 export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [rep, setRep] = useState<ExposureReport | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState<string | null>(null);
   const [show, setShow] = useState<"all" | "problems">("all");
   const load = useCallback(() => {
     api
@@ -42,7 +89,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   }, [onLoggedOut]);
   useEffect(load, [load]);
   const stream = useStream({ onEvents: load, onCycle: load, onError: () => undefined });
-  const items = useMemo(() => (rep?.items ?? []).filter((x) => show === "all" || x.level !== "ok"), [rep, show]);
+  const items = useMemo(() => (rep?.items ?? []).filter((x) => show === "all" || (x.level !== "ok" && !accepted(x))), [rep, show]);
   const none = rep && rep.have.routers === 0 && rep.have.tunnels === 0;
 
   return (
@@ -67,6 +114,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     <span className="warn-text">{rep.counts.warning} to check</span>
                   </>
                 )}
+                {rep.counts.accepted > 0 && <> · {rep.counts.accepted} accepted</>}
               </>
             )
           }
@@ -122,18 +170,19 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   <th>Reachable as</th>
                   <th>Goes to</th>
                   <th>Why</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((x) => (
                   <Fragment key={x.key}>
                     <tr
-                      className={`clickable ${open === x.key ? "row-sel" : ""} ${x.level === "danger" ? "row-down" : x.level === "warning" ? "row-warn" : ""}`}
+                      className={`clickable ${open === x.key ? "row-sel" : ""} ${accepted(x) ? "" : x.level === "danger" ? "row-down" : x.level === "warning" ? "row-warn" : ""}`}
                       onClick={() => setOpen(open === x.key ? null : x.key)}
                       aria-expanded={open === x.key}
                     >
                       <td>
-                        <span className={`ex-level ex-${x.level}`}>{levelText[x.level]}</span>
+                        <span className={`ex-level ex-${accepted(x) ? "ok" : x.level}`}>{accepted(x) ? "Accepted" : levelText[x.level]}</span>
                       </td>
                       <td>
                         {x.kind === "tunnel" || x.kind === "domain" ? (
@@ -152,16 +201,45 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         {x.device_id ? <a href={href({ page: "device", id: x.device_id })} onClick={(e) => e.stopPropagation()}>{where(x)}</a> : where(x)}
                       </td>
                       <td className="small">
-                        <ul className="ex-why">
+                        {x.accepted && (
+                          <p className={`ex-note ${x.accepted.lapsed ? "warn-text" : ""}`}>
+                            {x.accepted.lapsed && "You accepted this before, but it leads somewhere else now or got riskier. "}
+                            {x.accepted.note && <>“{x.accepted.note}” </>}
+                            <span className="muted">
+                              accepted {timeAgo(x.accepted.at)}
+                              {x.accepted.by && ` by ${x.accepted.by}`}
+                            </span>
+                          </p>
+                        )}
+                        <ul className={`ex-why ${accepted(x) ? "muted" : ""}`}>
                           {x.reasons.map((r) => (
                             <li key={r}>{r}</li>
                           ))}
                         </ul>
                       </td>
+                      <td className="up-ignore" onClick={(e) => e.stopPropagation()}>
+                        {x.level !== "ok" && accepting !== x.key && (
+                          <button
+                            className="linklike"
+                            aria-label={`${accepted(x) ? "Change what you accepted" : "Accept"}: ${x.label}`}
+                            title={accepted(x) ? undefined : "You know about it and it is meant to be there"}
+                            onClick={() => setAccepting(x.key)}
+                          >
+                            {accepted(x) ? "Change" : "Accept…"}
+                          </button>
+                        )}
+                      </td>
                     </tr>
+                    {accepting === x.key && (
+                      <tr className="row-detail">
+                        <td colSpan={5}>
+                          <AcceptForm x={x} onDone={() => (setAccepting(null), load())} onClose={() => setAccepting(null)} />
+                        </td>
+                      </tr>
+                    )}
                     {open === x.key && (
                       <tr className="row-detail">
-                        <td colSpan={4}>
+                        <td colSpan={5}>
                           <RouteChain chain={x.chain} />
                         </td>
                       </tr>

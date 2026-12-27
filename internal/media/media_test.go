@@ -399,6 +399,43 @@ func TestRequestBecomesAvailable(t *testing.T) {
 	}
 }
 
+// Some seasons of a series: Seerr calls the series partially available for good, and completes the request (issue 13).
+func TestRequestForSomeSeasons(t *testing.T) {
+	for _, x := range []struct {
+		what          string
+		status, media int
+		playable      bool
+		want          string
+	}{
+		{"its seasons are there", 5, 4, true, StageAvailable},
+		{"the whole series is there", 5, 5, true, StageAvailable},
+		{"not all of them yet", 2, 4, true, StageAdding},
+		{"completed, but not in Plex", 5, 4, false, StageAdding},
+		{"completed, and removed since", 5, 7, true, StageAdding},
+	} {
+		s := parse(t, load(t))
+		plex, seerr, sonarr := appOfKind(t, s, "plex"), appOfKind(t, s, "seerr"), appOfKind(t, s, "sonarr")
+		var r Request
+		for _, q := range s.Requests {
+			if q.App == seerr && q.Type == "tv" && q.HasServer {
+				r = q
+				break
+			}
+		}
+		if r.ID == 0 {
+			t.Fatal("no TV request in the fixture")
+		}
+		r.Status, r.MediaState, r.RatingKey, r.ItemID = x.status, x.media, "999999", 999999
+		s.Requests, s.Queue, s.FFFiles = []Request{r}, nil, nil
+		s.Items[sonarr][999999] = ArrItem{ID: 999999, Title: "Some Series", HasFile: true, Available: true, Files: 8, Wanted: 8}
+		s.PlexItems["999999"] = PlexItem{App: plex, Key: "999999", Type: "show", Playable: x.playable}
+		st, _ := Build(s, nil, Inventory{}, Options{Stuck: stuck})
+		if got := st.Requests[0].Stage; got != x.want {
+			t.Errorf("%s: %s, want %s", x.what, got, x.want)
+		}
+	}
+}
+
 func TestDeviceMatch(t *testing.T) {
 	inv := Inventory{
 		State:    diffStateWith("dev_a", "10.0.3.18"),

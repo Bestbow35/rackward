@@ -539,7 +539,7 @@ func TestSummaryCounts(t *testing.T) {
 		t.Errorf("certificates = %+v", sum.Certificates)
 	}
 	// Parts the data can't count are named, and lists are [] never null.
-	if !slices.Equal(sum.Missing, []string{"services", "alerts", "updates"}) || sum.Scan.FailedNames == nil || sum.Missing == nil {
+	if !slices.Equal(sum.Missing, []string{"services", "alerts", "updates", "assets"}) || sum.Scan.FailedNames == nil || sum.Missing == nil {
 		t.Errorf("missing = %v, failed = %v", sum.Missing, sum.Scan.FailedNames)
 	}
 }

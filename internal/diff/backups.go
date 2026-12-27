@@ -87,6 +87,7 @@ func (d *differ) backups(next *State, baseline bool) {
 	}
 	items, _ := backup.Assess(next.Backups, d.o.Now, d.o.BackupMaxAge, firstSeen, d.prev.IgnoredBackups)
 	next.IgnoredBackups = d.prev.IgnoredBackups
+	next.AcceptedExposures, next.FineOff = d.prev.AcceptedExposures, d.prev.FineOff
 	for _, it := range items {
 		if it.DeviceID != "" && d.next[it.DeviceID] == nil {
 			continue // the guest is gone: device_gone says so

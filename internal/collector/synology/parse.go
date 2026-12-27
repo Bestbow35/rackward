@@ -237,7 +237,9 @@ func parseVMs(snap *collector.Snapshot, raw collector.Raw) error {
 // broken are degraded; anything else needs a look.
 func grade(s string) model.HealthStatus {
 	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "normal", "initialized", "not_initialized", "background", "":
+	case "normal", "initialized", "not_initialized", "background", "background_scrubbing", "":
+		// background_scrubbing: DSM puts it in place of "normal" on a pool and its volumes while data
+		// scrubbing runs. A failed drive still shows in disk_failure_number and on the drive (issue 14).
 		return model.HealthOK
 	case "crashed", "degraded", "failing", "failed", "abnormal", "damage", "damaged", "critical", "broken", "missing":
 		return model.HealthDegraded
@@ -309,7 +311,7 @@ func parseStorage(snap *collector.Snapshot, raw collector.Raw) error {
 		if p.Size.Total.ok {
 			h.Detail["size"] = p.Size.Total.v
 		}
-		if p.ScrubbingStatus != "" && p.ScrubbingStatus != "no_action" {
+		if p.ScrubbingStatus != "" && p.ScrubbingStatus != "no_action" && !strings.HasSuffix(p.ScrubbingStatus, "_paused") {
 			h.Detail["scrubbing"] = p.ScrubbingStatus
 		}
 		if pr := p.Progress; pr != nil && pr.Step != "" && pr.Step != "none" {

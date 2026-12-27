@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/assets"
 	"github.com/Bestbow35/rackward/internal/backup"
 	"github.com/Bestbow35/rackward/internal/checks"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -62,7 +63,7 @@ type Summary struct {
 		Vulnerable int `json:"vulnerable"` // of them, with a known CVE
 	} `json:"updates"`
 	// Exposures are what the internet can reach, graded as the Exposure page
-	// does: Fix is its red, Check its amber.
+	// does: Fix is its red, Check its amber. What the user accepted is in neither.
 	Exposures struct {
 		Fix   int `json:"fix"`
 		Check int `json:"check"`
@@ -79,6 +80,11 @@ type Summary struct {
 		Expiring int `json:"expiring"`
 		Expired  int `json:"expired"`
 	} `json:"certificates"`
+	// Assets: what the user wrote down under Assets whose end of life has passed or comes within 6 months (decision 0141).
+	Assets struct {
+		EOLSoon int `json:"eol_soon"`
+		EOLPast int `json:"eol_past"`
+	} `json:"assets"`
 	// Power: the UPSes Rackward reads and how many run on their battery now
 	// (added in M28 for Home Assistant's "UPS on battery").
 	Power struct {
@@ -212,6 +218,17 @@ func (s *server) buildSummary(ctx context.Context, now time.Time) (*Summary, err
 				sum.Certificates.Expired++
 			}
 		}
+	}
+
+	if ad, ok := s.data.(AssetsData); ok {
+		list, err := ad.Assets(ctx)
+		if err != nil {
+			return nil, err
+		}
+		n := assets.Build(assets.Input{Assets: list, Today: now.Local(), WarrantyDays: assets.DefaultWarrantyDays}).Counts
+		sum.Assets.EOLSoon, sum.Assets.EOLPast = n.EOLSoon, n.EOLPast
+	} else {
+		sum.Missing = append(sum.Missing, "assets")
 	}
 
 	for i := range st.Power {

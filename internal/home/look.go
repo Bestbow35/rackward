@@ -29,6 +29,8 @@ type Look struct {
 	// version, an app's queue…); Problems: and what needs looking at (decision 0101).
 	Live     bool `json:"live" yaml:"live"`
 	Problems bool `json:"problems" yaml:"problems"`
+	// Pages: the line under the title also says what the Exposure, Domains and Assets pages want looked at (decision 0141).
+	Pages bool `json:"pages" yaml:"pages"`
 	// The lines under a card's name (decision 0104): its address, its
 	// device's name, a guest's line ("LXC running on …") and its
 	// description. A card can choose for itself (store.CardShow). All on by
@@ -95,7 +97,7 @@ const (
 
 // DefaultLook is Home's look before anyone changes it.
 func DefaultLook() Look {
-	return Look{Tabs: []string{}, Target: "_blank", Status: "dot", Stats: true, Live: true, Problems: true,
+	return Look{Tabs: []string{}, Target: "_blank", Status: "dot", Stats: true, Live: true, Problems: true, Pages: true,
 		ShowAddress: true, ShowDevice: true, ShowGuest: true, ShowDescription: true, MaxGroupColumns: 4, BgSaturate: 100,
 		BgBrightness: 100, BgOpacity: 100, HeaderStyle: "underlined", QuickLaunch: true, SideOpacity: 55, CardOpacity: 100}
 }

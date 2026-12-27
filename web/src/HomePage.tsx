@@ -32,6 +32,7 @@ import {
   type HomeLook,
   type HomeTile,
   type InfoKind,
+  type Summary,
   type WidgetConfig,
   type WidgetDefs,
   type WidgetValues,
@@ -62,7 +63,7 @@ import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
 import { inkOn, useReportBackdrop, wallpaperOf } from "./backdrop";
 import { fmtPct } from "./ServicesPage";
-import { href, navigate, useViewState } from "./route";
+import { href, navigate, useViewState, type Route } from "./route";
 import { useStream } from "./useStream";
 
 type GroupBy = "category" | "device";
@@ -496,6 +497,28 @@ interface Toast {
   undo?: () => void;
 }
 
+/** What other pages want looked at, each leading there (decision 0141). Nothing to look at: nothing said. */
+function FoundElsewhere({ s }: { s: Summary }) {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const out = s.exposures.fix + s.exposures.check;
+  const eol = s.assets.eol_soon + s.assets.eol_past;
+  const list: [number, boolean, Route, string][] = [
+    [out, s.exposures.fix > 0, { page: "exposure" }, n(out, "exposure to check", "exposures to check")],
+    [s.certificates.expiring, s.certificates.expired > 0, { page: "domains" }, n(s.certificates.expiring, "certificate running out", "certificates running out")],
+    [eol, false, { page: "assets" }, n(eol, "thing", "things") + (s.assets.eol_soon ? " near end of life" : " past end of life")],
+  ];
+  return list
+    .filter(([k]) => k > 0)
+    .map(([, bad, to, text]) => (
+      <span key={text}>
+        {" · "}
+        <a className={bad ? "bad" : "warn-text"} href={href(to)}>
+          {text}
+        </a>
+      </span>
+    ));
+}
+
 export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; layout?: string }) {
   // Decision 0109: a layout opened by URL is this tab's; otherwise this browser's choice.
   const [picked, setPicked] = useState(() => layout ?? chosenHomeLayout());
@@ -637,6 +660,17 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       .catch(() => undefined);
   }, []);
   useEffect(reloadUpdates, [reloadUpdates]);
+  // What the Exposure, Domains and Assets pages want looked at (decision 0141).
+  const [found, setFound] = useState<Summary | null>(null);
+  const pages = data?.look.pages;
+  const reloadFound = useCallback(() => {
+    if (!pages) return setFound(null);
+    api
+      .summary()
+      .then(setFound)
+      .catch(() => undefined);
+  }, [pages]);
+  useEffect(reloadFound, [reloadFound]);
   // "N notes due for review" (M29): only the notes that are due come back.
   const [dueNotes, setDueNotes] = useState(0);
   useEffect(() => {
@@ -647,7 +681,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
   }, []);
   const stream = useStream({
     onEvents: reload,
-    onCycle: () => (reload(), reloadUpdates()),
+    onCycle: () => (reload(), reloadUpdates(), reloadFound()),
     onChecks: reload,
     onHome: reload,
     onMedia: reload,
@@ -1579,6 +1613,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
                     </a>
                   </>
                 )}
+                {found && look.pages && <FoundElsewhere s={found} />}
                 {dueNotes > 0 && (
                   <>
                     {" · "}

@@ -51,6 +51,7 @@ type Page struct {
 	Stats           *bool    `yaml:"stats,omitempty"`
 	Live            *bool    `yaml:"live,omitempty"`
 	Problems        *bool    `yaml:"problems,omitempty"`
+	Pages           *bool    `yaml:"pages,omitempty"`
 	ShowAddress     *bool    `yaml:"show_address,omitempty"`
 	ShowDevice      *bool    `yaml:"show_device,omitempty"`
 	ShowGuest       *bool    `yaml:"show_guest,omitempty"`
@@ -143,7 +144,7 @@ func Export(ex homeimport.Existing) ([]byte, error) {
 func pageOf(l home.Look) *Page {
 	b := func(v bool) *bool { return &v }
 	n := func(v int) *int { return &v }
-	return &Page{Tabs: l.Tabs, Target: l.Target, Status: l.Status, Stats: b(l.Stats), Live: b(l.Live), Problems: b(l.Problems),
+	return &Page{Tabs: l.Tabs, Target: l.Target, Status: l.Status, Stats: b(l.Stats), Live: b(l.Live), Problems: b(l.Problems), Pages: b(l.Pages),
 		ShowAddress: b(l.ShowAddress), ShowDevice: b(l.ShowDevice), ShowGuest: b(l.ShowGuest),
 		ShowDescription: b(l.ShowDescription), EqualHeights: b(l.EqualHeights), FullWidth: b(l.FullWidth),
 		MaxGroupColumns: l.MaxGroupColumns, BgBlur: n(l.BgBlur), BgSaturate: n(l.BgSaturate), BgBrightness: n(l.BgBrightness),
@@ -171,6 +172,7 @@ func (p *Page) over(l home.Look) home.Look {
 	set(&l.Stats, p.Stats)
 	set(&l.Live, p.Live)
 	set(&l.Problems, p.Problems)
+	set(&l.Pages, p.Pages)
 	set(&l.ShowAddress, p.ShowAddress)
 	set(&l.ShowDevice, p.ShowDevice)
 	set(&l.ShowGuest, p.ShowGuest)

@@ -152,6 +152,8 @@ type DeviceDTO struct {
 	FirstSeen    time.Time        `json:"first_seen"`
 	LastSeen     time.Time        `json:"last_seen"`
 	NoData       *NoData          `json:"no_data,omitempty"`
+	// FineOff: a guest that may be off (decision 0141).
+	FineOff bool `json:"fine_off,omitempty"`
 }
 
 // InterfaceDTO is a port on the device page.
@@ -339,6 +341,7 @@ func (ix *index) deviceDTO(d *diff.Device) DeviceDTO {
 	if d.Present && d.Source != "manual" {
 		out.NoData = ix.noData(d.Sources, d.LastSeen)
 	}
+	out.FineOff = ix.st.FineOff[d.ID] && d.IsGuest()
 	return out
 }
 

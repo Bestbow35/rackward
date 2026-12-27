@@ -187,6 +187,9 @@ export function LookDrawer({ look, background, onPreview, onBackground, onChange
         <Toggle checked={l.problems} onChange={(v) => set("problems", v, 0)} title="Full disks, failing apps, stuck requests: with or without alerts set up">
           Show what needs attention
         </Toggle>
+        <Toggle checked={l.pages} onChange={(v) => set("pages", v, 0)} title="In the line under the title, only when there is something: each one opens its page">
+          Count exposures to check, certificates running out and end of life at the top
+        </Toggle>
         <Toggle checked={l.live} onChange={(v) => set("live", v, 0)} title="Queues, disk space, the last backup, updates, guests, Wi-Fi clients: what your sources already report">
           Show live figures Rackward already has
         </Toggle>

@@ -118,6 +118,8 @@ var auditActions = map[string]auditAction{
 
 	"DELETE /api/services/ports/{device}/{port}":   {model.LogConfig, "Removed port {port}, which was added by hand"},
 	"DELETE /api/services/removed/{device}/{port}": {model.LogConfig, "Brought back the removed service at port {port}"},
+	"PUT /api/exposure/accepted":                   {model.LogConfig, "Changed which exposures are accepted"},
+	"PUT /api/guests/fine-off":                     {model.LogConfig, "Changed which guests may be off"},
 	"PUT /api/backups/ignored":                     {model.LogConfig, "Changed what needs no backup"},
 	"PUT /api/updates/ignored":                     {model.LogConfig, "Changed which updates are ignored"},
 }

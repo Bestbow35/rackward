@@ -33,6 +33,7 @@ import { canCheckPort, uncheckedDetail, whyUnchecked } from "./unchecked";
 import { DeviceAssetCard } from "./DeviceAssetCard";
 import { formatSpeed } from "./edges";
 import { FaceplateEditor } from "./FaceplateEditor";
+import { FineOffSwitch } from "./FineOff";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { DeviceActivity } from "./LogsPage";
@@ -362,7 +363,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
         <PageHeader
           title={
             <>
-              <span className={`dot dot-${d.present ? d.status : "gone"}`} /> {d.name}
+              <span className={`dot dot-${d.present && !(d.fine_off && d.status === "down") ? d.status : "gone"}`} /> {d.name}
             </>
           }
           sub={
@@ -624,6 +625,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                     </div>
                   ))}
               </dl>
+              <FineOffSwitch d={d} onChanged={load} />
             </section>
             {d.addresses.length > 0 && (
               <section className="card">

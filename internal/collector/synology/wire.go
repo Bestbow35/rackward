@@ -151,7 +151,7 @@ type Storage struct {
 		DeviceType        string   `json:"device_type"` // raid_5 | shr_2 | basic …
 		Disks             []string `json:"disks"`
 		DiskFailureNumber int      `json:"disk_failure_number"`
-		ScrubbingStatus   string   `json:"scrubbingStatus,omitempty"`
+		ScrubbingStatus   string   `json:"scrubbingStatus,omitempty"` // no_action | manual_running | schedule_paused …
 		Progress          *struct {
 			Percent string `json:"percent"`
 			Step    string `json:"step"`

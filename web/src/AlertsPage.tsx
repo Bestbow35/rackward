@@ -7,6 +7,7 @@ import { api, HttpError, type AlertDTO, type AlertList, type AlertRuleDTO, type 
 import { AlertChoices } from "./AlertChoices";
 import { KIND_TEXT, RuleForm, TargetPicker } from "./AlertSetup";
 import { fixes, type Known } from "./fix";
+import { FineOffButton } from "./FineOff";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
 import { Icon } from "./Icons";
 import { PageBar, PageHeader } from "./Shell";
@@ -621,6 +622,7 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
   const toldFor = new Set(alerts.filter((a, n) => alerts.findIndex((x) => x.topic === a.topic) < n).map((a) => a.id));
   return (
     <div className="svc-panel">
+      {i.state !== "resolved" && !i.notice && <FineOffButton alerts={i.alerts} />}
       <HowToFixAlert i={i} known={known} />
       <div className="svc-panel-cols">
         <div>

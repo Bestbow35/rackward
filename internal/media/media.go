@@ -97,7 +97,7 @@ type Request struct {
 	Title      string
 	Year       int
 	Status     int // Seerr request status: 1 pending, 2 approved, 3 declined, 4 failed, 5 completed
-	MediaState int // Seerr media status: 1 unknown, 2 pending, 3 processing, 4 partially available, 5 available
+	MediaState int // Seerr media status, of the whole series: 1 unknown, 2 pending, 3 processing, 4 partially available, 5 available
 	Created    time.Time
 	Updated    time.Time
 	ServerID   int // Seerr's Sonarr/Radarr server ID (Seerr numbers them from 0)
@@ -123,6 +123,12 @@ type Request struct {
 	Failed string
 	Retry  bool
 	Next   time.Time
+}
+
+// there: Seerr has all that was asked for. A series with seasons nobody asked for stays "partially available";
+// Seerr completes the request itself once its own seasons are in (issue 13).
+func (r Request) there() bool {
+	return r.MediaState == 5 || (r.Type == "tv" && r.Status == 5 && r.MediaState == 4)
 }
 
 // ArrItem is a movie (Radarr) or series (Sonarr).

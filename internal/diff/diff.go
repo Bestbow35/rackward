@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/correlate"
+	"github.com/Bestbow35/rackward/internal/exposure"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -107,6 +108,10 @@ type State struct {
 	// IgnoredBackups are what the user said needs no backup, by backup.Item's
 	// Key (decision 0135). Read from the store, never written by a cycle.
 	IgnoredBackups map[string]bool
+	// AcceptedExposures are the exposures the user said are meant to be there, by exposure.Item's Key; FineOff the guests
+	// that may be off, by device ID (decision 0141). Read from the store, never written by a cycle.
+	AcceptedExposures map[string]exposure.Accepted
+	FineOff           map[string]bool
 	// Storage are NAS datasets, shares and volumes with their sizes
 	// (decision 0046), carried per source like Backups.
 	Storage []model.StorageArea

@@ -57,30 +57,34 @@ type Service struct {
 	// From the device row (for the check loop and the API).
 	DeviceName    string
 	DevicePresent bool
+	// DeviceMayBeOff: it runs in a guest that is stopped and may be (decision 0141; diff.State.OffOnPurpose, in SQL).
+	DeviceMayBeOff bool
 }
 
 const serviceSelect = `SELECT s.id, COALESCE(s.device_id,''), s.name, s.port, s.protocol, s.url, s.source,
 	s.first_seen, s.last_seen, c.id, c.kind, c.target, c.interval_s, c.timeout_s, c.expect, c.enabled, c.insecure,
 	c.manual, c.status, c.fails, c.since, c.last_ts, c.last_ok, c.last_latency_ms, c.last_detail,
-	COALESCE(NULLIF(d.name,''), d.hostname, ''), COALESCE(d.present, 1)
+	COALESCE(NULLIF(d.name,''), d.hostname, ''), COALESCE(d.present, 1),
+	COALESCE(s.device_id, '') IN (WITH RECURSIVE off (id) AS (SELECT g.id FROM guest_fine_off f JOIN device g ON g.id = f.device_id
+		WHERE g.present = 1 AND g.status = 'down' UNION SELECT c.id FROM device c JOIN off ON c.parent_device_id = off.id) SELECT id FROM off)
 	FROM service s JOIN "check" c ON c.id = s.check_id LEFT JOIN device d ON d.id = s.device_id`
 
 func scanService(rows interface{ Scan(...any) error }) (Service, error) {
 	var v Service
 	var first, last, since, lastTS string
-	var enabled, insecure, manual, lastOK, present int
+	var enabled, insecure, manual, lastOK, present, mayBeOff int
 	var lat sql.NullFloat64
 	err := rows.Scan(&v.ID, &v.DeviceID, &v.Name, &v.Port, &v.Protocol, &v.URL, &v.Source, &first, &last,
 		&v.Check.ID, &v.Check.Kind, &v.Check.Target, &v.Check.IntervalS, &v.Check.TimeoutS, &v.Check.Expect,
 		&enabled, &insecure, &manual, &v.Check.Status, &v.Check.Fails, &since, &lastTS, &lastOK, &lat,
-		&v.Check.LastDetail, &v.DeviceName, &present)
+		&v.Check.LastDetail, &v.DeviceName, &present, &mayBeOff)
 	if err != nil {
 		return v, err
 	}
 	v.FirstSeen, v.LastSeen = parseOptTS(first), parseOptTS(last)
 	v.Check.Since, v.Check.LastTS = parseOptTS(since), parseOptTS(lastTS)
 	v.Check.Enabled, v.Check.Insecure, v.Check.Manual = enabled == 1, insecure == 1, manual == 1
-	v.Check.LastOK, v.DevicePresent = lastOK == 1, present == 1
+	v.Check.LastOK, v.DevicePresent, v.DeviceMayBeOff = lastOK == 1, present == 1, mayBeOff == 1
 	if lat.Valid {
 		v.Check.LastLatencyMS = &lat.Float64
 	}

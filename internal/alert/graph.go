@@ -89,6 +89,7 @@ type Graph struct {
 	aliasOf map[int64]string            // a service at another address of an app (a port forward) → the app
 	health  map[string]*diff.HealthItem // health key → item (M7)
 	feeds   map[string][]string         // device → the devices that power it (M21 feeds; blast radius only)
+	off     map[string]bool             // off, and may be (decision 0141): neither they nor what runs on them are a problem
 }
 
 // NewGraph indexes a stored state, its services and the media pipeline (nil = none).
@@ -101,6 +102,7 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 	if st == nil {
 		st = &diff.State{}
 	}
+	g.off = st.OffOnPurpose()
 	for i := range st.Health {
 		h := &st.Health[i]
 		g.health[diff.HealthSubject(h.DeviceID, &h.Health)] = h
@@ -297,6 +299,15 @@ func guestWord(d *diff.Device) string {
 
 // Check finds whether key is down now.
 func (g *Graph) Check(key string) Finding {
+	f := g.look(key)
+	if f.Down && g.offOnPurpose(key) {
+		f.Down = false
+	}
+	return f
+}
+
+// look is Check before the user's word that something may be off.
+func (g *Graph) look(key string) Finding {
 	switch {
 	case isService(key):
 		return g.serviceDown(serviceOf(key))
@@ -592,6 +603,11 @@ func (g *Graph) Root(key string) Finding {
 		}
 	}
 	return root
+}
+
+// offOnPurpose: key is a guest that is off and may be, or something that runs in one (decision 0141).
+func (g *Graph) offOnPurpose(key string) bool {
+	return (isDevice(key) || isService(key) || isApp(key)) && g.off[g.look(key).DeviceID]
 }
 
 // Healthy: key is not down any more.

@@ -2100,6 +2100,9 @@ sent, as when the internet was out. Anything still down
 `alerts.recovery_wait` (10 min) later alerts on its own. `cooldown` (default 10 min) holds back a
 repeat about the same thing. It's dropped if it clears in the meantime.
 
+**A VM or container that may be off?** Turn on *Fine when it's off* on its page, or for all of them with the button in the alert. It then doesn't alert for
+being off, and neither does anything in it; its checks rest until it runs again (decision 0141).
+
 **History:** the Alerts page (or `rackward alerts list`) shows every incident, the alerts folded
 into it, and each message with its delivery state. A message that can't be delivered is tried again, first after a minute and
 then less often, up to every half hour: as long as the problem lasts, and for a day for an "it's back" message. That also holds
@@ -2613,6 +2616,9 @@ switch port. And **graded**:
 - **Check**: plain HTTP, a web page Rackward can't tell asks for a login, a port no known service answers, an
   address no known device has, a UPnP mapping.
 - **OK**: HTTPS (or a tunnel) to an app with its own login or a page that answers 401 / 403; a VPN server.
+
+**Meant to be there?** *Accept…* it, with a comment if you like: it turns green and isn't counted any more. If it later leads somewhere else, or is graded worse, it comes
+back (decision 0141).
 
 The app and the login come from the start page's read of each service's page (§11a). Whether it's outdated comes
 with update tracking (M19).

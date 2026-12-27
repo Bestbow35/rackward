@@ -186,6 +186,7 @@ type Live struct {
 	dev   []string                // the device ID behind each tile ("" = none known)
 	media map[int]*store.MediaApp // tile index → the media app it is
 	app   map[string]int          // media app name → its tile's index
+	off   map[string]bool         // devices that are off and may be (decision 0141)
 }
 
 // NewLive indexes the input for these tiles.
@@ -196,6 +197,7 @@ func NewLive(tiles []Tile, in LiveInput) *Live {
 		l.in.State = &diff.State{}
 	}
 	st := l.in.State
+	l.off = st.OffOnPurpose()
 	for i := range st.Devices {
 		d := &st.Devices[i]
 		l.devs[d.ID] = d
@@ -402,6 +404,9 @@ func (l *Live) mediaProblems(add func(Problem, ...int)) {
 	}
 	for i := range l.in.Media.Apps {
 		a := &l.in.Media.Apps[i]
+		if l.off[a.DeviceID] {
+			continue
+		}
 		var on []int
 		where := upperFirst(a.Name)
 		if j, ok := l.app[a.Name]; ok {

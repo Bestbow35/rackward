@@ -2,6 +2,7 @@ package synology
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -302,6 +303,29 @@ func TestBackupJobs(t *testing.T) {
 	if j[0].LastStatus != model.BackupOK || j[0].LastSuccess == nil || j[1].LastStatus != model.BackupFailed ||
 		j[1].LastSuccess != nil || j[2].LastRun != nil || j[2].LastStatus != "" {
 		t.Errorf("jobs %+v", j)
+	}
+}
+
+// Data scrubbing is upkeep: DSM then says so in place of the pool's and the volume's state (issue 14). A failed drive
+// still counts, and a paused scrub isn't one that runs.
+func TestScrubbing(t *testing.T) {
+	for _, x := range []struct {
+		scrub  string
+		failed int
+		want   model.HealthStatus
+		runs   bool
+	}{{"manual_running", 0, model.HealthOK, true}, {"schedule_paused", 0, model.HealthOK, false}, {"manual_running", 1, model.HealthDegraded, true}} {
+		snap := collector.NewSnapshot("nas-02", Kind)
+		raw := collector.Raw{FileStorage: fmt.Appendf(nil, `{"data": {"storagePools": [{"id": "reuse_1", "num_id": 1, "status": "background_scrubbing",
+			"scrubbingStatus": %q, "disk_failure_number": %d, "progress": {"step": "waiting", "percent": "42.25"}}],
+			"volumes": [{"id": "volume_1", "vol_path": "/volume1", "pool_path": "reuse_1", "status": "background_scrubbing"}]}, "success": true}`, x.scrub, x.failed)}
+		if err := parseStorage(snap, raw); err != nil {
+			t.Fatal(err)
+		}
+		if len(snap.Health) != 2 || snap.Health[0].Status != x.want || (snap.Health[0].Detail["scrubbing"] != nil) != x.runs ||
+			snap.Health[1].Status != model.HealthOK || len(snap.Health[1].Reasons) != 0 {
+			t.Errorf("%s, %d failed: %+v", x.scrub, x.failed, snap.Health)
+		}
 	}
 }
 

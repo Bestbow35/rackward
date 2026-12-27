@@ -401,6 +401,63 @@ func TestGuestStoppedSuppressesItsServices(t *testing.T) {
 	l.wantSent(2, "DOWN", "RESOLVED: LXC db stopped")
 }
 
+// A guest that may be off (decision 0141): said while the alert is open, it closes without a "resolved"; said before, it
+// never alerts. The switch taken back, it alerts again.
+func TestGuestThatMayBeOff(t *testing.T) {
+	l := newLab(t, Rule{Name: "all", Kinds: []string{"service_down", "guest_stopped"}, Notify: []string{"ntfy"}})
+	stop := func() {
+		t.Helper()
+		l.now = l.now.Add(time.Hour) // past the cooldown
+		l.setGuest("db", model.StatusDown)
+		l.cycle()
+		saved, err := l.st.SaveCheckResults(l.ctx, nil, []model.Event{{TS: l.now, Kind: model.EventGuestStopped, DeviceID: "db", Summary: "db stopped"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.loop.Events(saved)
+		l.down("db/HTTP :80", "db/SSH")
+		l.wait(2 * time.Minute)
+	}
+	start := func() {
+		l.setGuest("db", model.StatusUp)
+		l.cycle()
+		l.up("db/HTTP :80", "db/SSH")
+		l.wait(time.Minute)
+	}
+	fine := func(on bool) {
+		t.Helper()
+		if err := l.st.SetFineOff(l.ctx, []string{"db"}, on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func() int {
+		t.Helper()
+		in, err := l.st.Incidents(l.ctx, store.IncidentQuery{Open: true, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(in)
+	}
+	stop()
+	l.wantSent(1, "DOWN: LXC db stopped")
+	fine(true)
+	l.wait(10 * time.Second)
+	l.wantSent(1) // closed, and nothing sent about it
+	if n := open(); n != 0 {
+		t.Errorf("%d alerts still open", n)
+	}
+	start()
+	stop()
+	l.wantSent(1)
+	if n := open(); n != 0 {
+		t.Errorf("%d alerts open about a guest that may be off", n)
+	}
+	start()
+	fine(false)
+	stop()
+	l.wantSent(2, "", "DOWN: LXC db stopped")
+}
+
 // A problem that clears before its message is due sends nothing at all.
 func TestFlapSendsNothing(t *testing.T) {
 	l := newLab(t)

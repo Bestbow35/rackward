@@ -4,10 +4,12 @@ import (
 	"cmp"
 	"context"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/exposure"
@@ -29,6 +31,17 @@ type ExposureDTO struct {
 	ServiceName string     `json:"service_name,omitempty"`
 	App         string     `json:"app,omitempty"` // the web app recognised behind it
 	Chain       []Step     `json:"chain"`
+	// Accepted: the user said it is meant to be there, so it isn't counted as something to fix or check (decision 0141).
+	// With Lapsed that word no longer holds: it leads somewhere else now, or is graded worse.
+	Accepted *AcceptedDTO `json:"accepted,omitempty"`
+}
+
+// AcceptedDTO is who said an exposure is fine, when and why.
+type AcceptedDTO struct {
+	Note   string    `json:"note,omitempty"`
+	By     string    `json:"by,omitempty"`
+	At     time.Time `json:"at"`
+	Lapsed bool      `json:"lapsed,omitempty"`
 }
 
 // UPnPDTO is one router's UPnP state.
@@ -50,6 +63,8 @@ type ExposureReport struct {
 		Danger  int `json:"danger"`
 		Warning int `json:"warning"`
 		OK      int `json:"ok"`
+		// Accepted ones are in none of the others.
+		Accepted int `json:"accepted"`
 	} `json:"counts"`
 	// Have counts the sources behind the page, so it can say what's missing.
 	Have struct {
@@ -195,10 +210,15 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 		}
 		d.DeviceName = c.name(d.DeviceID)
 		d.Level, d.Reasons = exposure.Grade(f)
-		switch d.Level {
-		case exposure.LevelDanger:
+		if a, ok := st.AcceptedExposures[it.Key]; ok && d.Level != exposure.LevelOK {
+			d.Accepted = &AcceptedDTO{Note: a.Note, By: a.By, At: a.At, Lapsed: !a.Covers(it, d.Level)}
+		}
+		switch {
+		case d.accepted():
+			rep.Counts.Accepted++
+		case d.Level == exposure.LevelDanger:
 			rep.Counts.Danger++
-		case exposure.LevelWarning:
+		case d.Level == exposure.LevelWarning:
 			rep.Counts.Warning++
 		default:
 			rep.Counts.OK++
@@ -207,12 +227,85 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 	}
 	sort.SliceStable(rep.Items, func(i, j int) bool {
 		a, b := rep.Items[i], rep.Items[j]
-		if ra, rb := exposure.Rank(a.Level), exposure.Rank(b.Level); ra != rb {
+		if ra, rb := a.rank(), b.rank(); ra != rb {
 			return ra > rb
 		}
 		return a.Key < b.Key
 	})
 	return rep
+}
+
+// accepted: the user's word holds.
+func (d *ExposureDTO) accepted() bool { return d.Accepted != nil && !d.Accepted.Lapsed }
+
+// rank sorts what the user accepted with what is fine.
+func (d *ExposureDTO) rank() int {
+	if d.accepted() {
+		return exposure.Rank(exposure.LevelOK)
+	}
+	return exposure.Rank(d.Level)
+}
+
+// maxAcceptNote is the longest comment on an accepted exposure, in characters.
+const maxAcceptNote = 500
+
+// PUT /api/exposure/accepted {key, accepted, note}: this exposure is meant to be there, or isn't after all (decision
+// 0141). Accepting it again changes the comment.
+func (s *server) acceptExposure(w http.ResponseWriter, r *http.Request) {
+	ad, ok := s.data.(interface {
+		AcceptExposure(ctx context.Context, key string, a *exposure.Accepted) error
+	})
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "nothing to save this in")
+		return
+	}
+	var b struct {
+		Key      string `json:"key"`
+		Accepted bool   `json:"accepted"`
+		Note     string `json:"note"`
+	}
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	b.Note = strings.TrimSpace(b.Note)
+	if utf8.RuneCountInString(b.Note) > maxAcceptNote {
+		writeError(w, http.StatusBadRequest, "the comment is at most "+strconv.Itoa(maxAcceptNote)+" characters")
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	var a *exposure.Accepted
+	if b.Accepted {
+		st, err := s.data.LoadState(ctx)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load the inventory")
+			return
+		}
+		rep, err := s.exposureFor(ctx, st)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load the services")
+			return
+		}
+		i := slices.IndexFunc(rep.Items, func(x ExposureDTO) bool { return x.Key == b.Key })
+		if i < 0 {
+			writeError(w, http.StatusNotFound, "the internet can't reach that any more")
+			return
+		}
+		x := rep.Items[i]
+		if x.Level == exposure.LevelOK {
+			writeError(w, http.StatusBadRequest, "that one is fine already")
+			return
+		}
+		a = &exposure.Accepted{Level: x.Level, Target: x.Target(), Note: b.Note, By: requestUser(r), At: time.Now().UTC()}
+		if a.By == "anonymous" {
+			a.By = "" // no login is asked for (auth.user)
+		}
+	}
+	if err := ad.AcceptExposure(ctx, b.Key, a); err != nil {
+		s.manualError(w, "save the choice", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func atoiPort(p string) int {

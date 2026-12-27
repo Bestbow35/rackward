@@ -10589,6 +10589,26 @@ button.copy-btn.ip-copy {
   margin: 0;
   padding-left: 16px;
 }
+.ex-note {
+  margin: 0 0 4px;
+}
+.ex-accept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ex-accept label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 280px;
+  font-size: 12.5px;
+}
+.ex-accept p {
+  flex-basis: 100%;
+  margin: 0;
+}
 .ex-upnp {
   padding: 10px 14px;
 }
@@ -15620,6 +15640,12 @@ p.link-source { margin: 0 0 0.6rem; }
 }
 .al-fix-one + .al-fix-one {
   margin-top: 14px;
+}
+.fine-off {
+  margin-top: 12px;
+}
+.fine-off p {
+  margin: 4px 0 0;
 }
 .al-fix-btn {
   margin-left: 8px;

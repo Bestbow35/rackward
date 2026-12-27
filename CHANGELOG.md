@@ -6,6 +6,17 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Accept an exposure.** You know that port is open and it is meant to be? *Accept…* on the Exposure page turns it green, with a comment if you like, and stops counting it. If it ever
+  leads somewhere else or gets riskier, it comes back.
+- **Fine when it's off.** Test machines you keep switched off no longer alert: turn it on on the VM's or container's page, or for all of them at once with the button in the alert. While
+  one is off, what runs in it isn't a problem either.
+- **Home says what the other pages found.** The line at the top also counts exposures to check, certificates running out and assets near end of life, and each leads to its page. It
+  only shows what needs a look; Page settings turns it off.
+- **Synology: no warning while data scrubbing runs.** DSM reports the scrub in place of "normal", and Rackward took that for a problem.
+- **Media: a request for some seasons becomes *Ready*** once those are there. It waited for the whole series, and was then listed as stuck.
+
 ## v1.22.1 — 2026-12-27
 
 Fixes only:

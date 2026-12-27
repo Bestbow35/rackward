@@ -665,10 +665,10 @@ func (b *builder) place(r Request) placed {
 		}
 	} else {
 		if pi, ok := s.PlexItems[r.itemKey()]; ok && r.itemKey() != "" && pi.Playable &&
-			(r.Type == "movie" || r.MediaState == 5) {
+			(r.Type == "movie" || r.there()) {
 			return placed{stage: StageAvailable, app: pi.App, progress: -1, detail: pi.Type}
 		}
-		if r.MediaState == 5 && len(players) == 0 { // no media server to ask: Seerr's word is all there is
+		if r.there() && len(players) == 0 { // no media server to ask: Seerr's word is all there is
 			return placed{stage: StageAvailable, app: r.App, progress: -1}
 		}
 		if !r.HasServer {

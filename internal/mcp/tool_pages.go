@@ -66,6 +66,10 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 			ServiceName string   `json:"service_name"`
 			App         string   `json:"app"`
 			Host        string   `json:"host"`
+			Accepted    *struct {
+				Note   string `json:"note"`
+				Lapsed bool   `json:"lapsed"`
+			} `json:"accepted"`
 		} `json:"items"`
 		UPnP []struct {
 			RouterName string `json:"router_name"`
@@ -74,9 +78,10 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 			Mappings   int    `json:"mappings"`
 		} `json:"upnp"`
 		Counts struct {
-			Danger  int `json:"danger"`
-			Warning int `json:"warning"`
-			OK      int `json:"ok"`
+			Danger   int `json:"danger"`
+			Warning  int `json:"warning"`
+			OK       int `json:"ok"`
+			Accepted int `json:"accepted"`
 		} `json:"counts"`
 		Have struct {
 			Routers int `json:"routers"`
@@ -91,15 +96,20 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 	grade := map[string]string{"danger": "fix", "warning": "check", "ok": "ok"}
 	var items []O
 	for _, it := range rep.Items {
-		if (level == "" && it.Level == "ok") || (level != "" && level != "all" && it.Level != level) {
+		accepted := it.Accepted != nil && !it.Accepted.Lapsed
+		if (level == "" && (it.Level == "ok" || accepted)) || (level != "" && level != "all" && it.Level != level) {
 			continue
 		}
 		lands := it.DeviceName
 		if it.ServiceName != "" {
 			lands = strings.TrimPrefix(lands+" · "+it.ServiceName, " · ")
 		}
-		items = append(items, O{{"what", it.Label}, {"kind", it.Kind}, {"grade", grade[it.Level]}, {"why", it.Reasons},
-			{"lands_on", lands}, {"app", it.App}, {"via", it.RouterName}, {"since", it.Since}})
+		o := O{{"what", it.Label}, {"kind", it.Kind}, {"grade", grade[it.Level]}, {"why", it.Reasons},
+			{"lands_on", lands}, {"app", it.App}, {"via", it.RouterName}, {"since", it.Since}}
+		if accepted {
+			o = append(o, F{"accepted_by_the_user", true}, F{"their_comment", it.Accepted.Note})
+		}
+		items = append(items, o)
 	}
 	pg, pf, err := page(a, items)
 	if err != nil {
@@ -113,7 +123,7 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 		}
 		upnp = append(upnp, O{{"router", name}, {"enabled", u.Enabled}, {"mappings", u.Mappings}})
 	}
-	out := O{{"fix", rep.Counts.Danger}, {"check", rep.Counts.Warning}, {"ok", rep.Counts.OK}, {"items", pg}}
+	out := O{{"fix", rep.Counts.Danger}, {"check", rep.Counts.Warning}, {"ok", rep.Counts.OK}, {"accepted", rep.Counts.Accepted}, {"items", pg}}
 	out = append(out, pf...)
 	out = append(out, F{"upnp", upnp})
 	if rep.Have.Routers+rep.Have.Proxies+rep.Have.Tunnels == 0 {

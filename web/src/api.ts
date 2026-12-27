@@ -201,6 +201,8 @@ export interface DeviceDTO {
   first_seen: string;
   last_seen: string;
   no_data?: NoData;
+  /** A guest that may be off (decision 0141). */
+  fine_off?: boolean;
 }
 
 export interface DOM {
@@ -1881,6 +1883,8 @@ export interface HomeLook {
   /** Decision 0101: live figures Rackward holds, and what needs looking at, on the cards. */
   live: boolean;
   problems: boolean;
+  /** Decision 0141: the line under the title also counts what Exposure, Domains and Assets want looked at. */
+  pages: boolean;
   /** Decision 0104: the lines under a card's name, for every card that doesn't choose its own. */
   show_address: boolean;
   show_device: boolean;
@@ -2051,7 +2055,7 @@ export interface HomeData {
 /** A look from the server, with what an older one lacks filled in. */
 export function lookOf(l: Partial<HomeLook> | undefined): HomeLook {
   return {
-    title: "", target: "_blank", status: "dot", stats: true, live: true, problems: true,
+    title: "", target: "_blank", status: "dot", stats: true, live: true, problems: true, pages: true,
     show_address: true, show_device: true, show_guest: true, show_description: true, equal_heights: false, full_width: false, max_group_columns: 4,
     bg_blur: 0, bg_saturate: 100, bg_brightness: 100, bg_opacity: 100, card_blur: "", header_style: "underlined",
     quick_launch: true, card_size: "", bg_scope: "", side_opacity: 55, card_color: "", card_opacity: 100, wallpaper: "",
@@ -2488,13 +2492,15 @@ export interface ExposureDTO {
   service_name?: string;
   app?: string;
   chain: RouteStep[];
+  /** The user said it is meant to be there (decision 0141); lapsed: it leads elsewhere now, or is graded worse. */
+  accepted?: { note?: string; by?: string; at: string; lapsed?: boolean };
 }
 
 export interface ExposureReport {
   items: ExposureDTO[];
   upnp: { source: string; router_id?: string; router_name?: string; enabled: boolean; mappings: number; mappings_unknown?: boolean }[];
   off: string[];
-  counts: { danger: number; warning: number; ok: number };
+  counts: { danger: number; warning: number; ok: number; accepted: number };
   have: { routers: number; proxies: number; tunnels: number };
 }
 
@@ -3220,6 +3226,7 @@ export interface Summary {
   exposures: { fix: number; check: number };
   backups: { failing: number; missing: number };
   certificates: { expiring: number; expired: number };
+  assets: { eol_soon: number; eol_past: number };
   scan: { last: string | null; sources: number; failed: number; failed_names: string[] };
   missing: string[];
 }
@@ -3406,6 +3413,8 @@ export const api = {
     call<{ servers: DNSServerDTO[] }>("GET", "/api/dns" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.servers ?? []),
   ipam: () => call<IPAMReport>("GET", "/api/ipam"),
   exposure: () => call<ExposureReport>("GET", "/api/exposure"),
+  acceptExposure: (key: string, accepted: boolean, note = "") => call<void>("PUT", "/api/exposure/accepted", { key, accepted, note }),
+  fineOff: (devices: string[], fine: boolean) => call<void>("PUT", "/api/guests/fine-off", { devices, fine }),
   backups: () => call<BackupsReport>("GET", "/api/backups"),
   power: () => call<PowerReport>("GET", "/api/power"),
   powerSettings: (b: { price_per_kwh?: number; currency?: string; rated?: Record<string, number | null> }) =>

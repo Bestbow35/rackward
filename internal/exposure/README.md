@@ -8,5 +8,6 @@ What the internet can reach, and how worrying each thing is. Pure; depends on `m
   (`adminApps`), apps without a login (`noLogin`), plain HTTP, no login seen, nothing known answering, unknown target,
   UPnP; ok for HTTPS / tunnels to an app with its own login or a 401/403 page, and VPN servers. No version grading
   until M19.
+- `Accepted` (decision 0141): the user's word that an item is meant to be there; `Covers` says whether it still holds (same `Target`, graded no worse).
 - Events (`exposure_new` / `exposure_gone`) are raised by `internal/diff` (`exposures.go`); the page is `GET
   /api/exposure` (`internal/api/exposure.go`).

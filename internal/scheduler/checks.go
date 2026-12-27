@@ -234,7 +234,7 @@ func (l *CheckLoop) RunRound(ctx context.Context) (*Round, error) {
 	var pause []int64
 	for _, v := range svcs {
 		c := v.Check
-		if !c.Enabled || (v.DeviceID != "" && !v.DevicePresent) {
+		if !c.Enabled || (v.DeviceID != "" && !v.DevicePresent) || v.DeviceMayBeOff {
 			if c.Status != checks.StatusPaused {
 				pause = append(pause, c.ID)
 			}
