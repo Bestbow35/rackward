@@ -9,7 +9,7 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   uplink towards the router (BFS from routers, single parent only) → … `Check(key)` says whether a thing is
   down now: service check down; device gone / reported down / **cut off** (every link to its parent down,
   debounced or a port reported down now) / **not answering** (all its and its running guests' checks
-  failing, ≥ 2 checks, a host ≥ 2 devices); link down. `Root(key)` = topmost down thing in the chain.
+  failing, ≥ 2 checks, a host ≥ 2 devices) / **probably down** (`darkBehind`); link down. Ports added by hand have no state and never count as down. `Root(key)` = topmost down thing in the chain.
 - Events come from the store, not from the `Publish` call (that only wakes the loop): `Begin` sets the cursor (setting
   `alerts.last_event`) before discovery starts, `AddAlertsThrough` saves the alerts and the cursor in one transaction. An
   event survives a failed write or a restart; events older than a day are skipped (decision 0131).
@@ -51,6 +51,12 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   changes. Devices with only some parents / feeds dead are `Degraded` (lose redundancy). Then the services on dead
   devices and the media apps on them. Lists are `[]`, never nil. `Hops` and `Parents` expose the tree for the DR doc.
   Power feeds are used only here, not for root causes.
+- **Probably down** (`darkBehind`): nothing reports on a device added by hand (an unmanaged switch), so what is behind it has to tell. All of: every
+  check behind it fails; ≥ 2 of its cables went dark within 5 min of each other; a check beside it, on or behind the nearest device above it that
+  has any, answered since. A failing name through a proxy counts only while the proxy, or another name through it, answers. `related` re-runs those checks first. When it stops counting as down while nothing behind it answers (`lostSight`: the
+  devices left the inventory), the last message says so instead of "back". Limits: it needs a cable path to a router and one way up; devices
+  switched off together look the same as a dead switch; it can't work when Rackward itself runs behind the switch; and a message that went
+  out before the others failed (an `Immediate` rule) isn't merged.
 - Topics and choices (decision 0122): `topics.go` lists everything one can be told about, by category; `(*Topic).Covers` says whether
   an event is that topic's (kind, the health item's kind, the device's class). **A new event kind needs a topic**:
   `TestEveryKindIsATopic` fails without one. `choices.go`: `Choices` / `Choose` keep the switches in the setting `alerts.choices`
