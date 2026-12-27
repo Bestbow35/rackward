@@ -77,6 +77,11 @@ describe("pick", () => {
     expect(pick(reqs, "all", "qbit", "").map((r) => r.key)).toEqual(["Night Train"]);
     expect(pick(reqs, "all", undefined, "ferry 1999").map((r) => r.key)).toEqual(["Night Ferry"]);
   });
+  it("doesn't call a declined request ready", () => {
+    const all = [...reqs, req("Turned Away", "declined")];
+    expect(pick(all, "done", undefined, "").map((r) => r.key)).toEqual(["Old Harbor"]);
+    expect(pick(all, "all", undefined, "").map((r) => r.key)).toContain("Turned Away");
+  });
   it("never hides a single row behind a button", () => {
     expect([cut(ROWS), cut(ROWS + 1), cut(ROWS + 2)]).toEqual([ROWS, ROWS + 1, ROWS]);
   });

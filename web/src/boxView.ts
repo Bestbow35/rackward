@@ -79,11 +79,11 @@ export const edgeOf = (it: Pick<RackItem, "mount" | "across" | "edge">): Edge =>
 /** The sides ports can face, for how it is mounted. */
 export const edgesFor = (mount: Mount): Edge[] => (mount ? ["left", "right"] : ["top", "bottom"]);
 
-/** "U4", "U4–U5", or in a box "holes 1–9, left side". */
+/** "U4", "U4–U5", or in a box "holes 1–9, left side" (a shelf goes from side to side). */
 export function spot(r: Pick<Rack, "form"> | undefined, position: number, height: number, at?: Sits): string {
   const top = position + height - 1;
   if (!r || !isBox(r)) return height === 1 ? `U${position}` : `U${position}–U${top}`;
-  return `${height === 1 ? `hole ${position}` : `holes ${position}–${top}`}${at?.across ? `, ${at.across} side` : at?.cols === 1 ? ", middle" : ""}`;
+  return `${height === 1 ? `hole ${position}` : `holes ${position}–${top}`}${at?.kind === "shelf" ? "" : at?.across ? `, ${at.across} side` : at?.cols === 1 ? ", middle" : ""}`;
 }
 
 /** The item as it goes into a rack of this kind: the other kind's words are dropped. In a box the holes say

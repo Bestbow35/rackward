@@ -155,7 +155,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 			CheckedAt: optTime(a.CheckedAt), DeviceID: a.DeviceID, ServiceID: a.ServiceID, Issues: nonNil(a.Issues),
 			Stats: nonNil(append(figures[a.Name], a.Stats...)), Scan: a.Scan,
 			Music:  a.Folders != nil && len(a.Folders.Music) > 0,
-			NoRoot: media.IsManager(a.Kind) && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0), TakesRequests: a.TakesRequests, Unchecked: a.Unchecked,
+			NoRoot: (media.IsManager(a.Kind) || a.Kind == "holyarrs") && a.Status == "up" && (a.Folders == nil || len(a.Folders.Roots) == 0), TakesRequests: a.TakesRequests, Unchecked: a.Unchecked,
 			Icon: own[a.Name][0], IconDark: own[a.Name][1]})
 		// SABnzbd says where it saves; when that is its own machine, the NAS isn't it.
 		if media.IsDownloader(a.Kind) && (a.Kind != "sabnzbd" || a.Folders != nil && len(a.Folders.SavePaths) > 0) {

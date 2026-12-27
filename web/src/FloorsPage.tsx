@@ -35,6 +35,7 @@ import { usePanZoom, useZoom } from "./usePanZoom";
 import { useStream } from "./useStream";
 import { TOUCH, useMedia } from "./usePhone";
 import { takeFiles } from "./files";
+import { isBox, spot } from "./boxView";
 
 const PX = 48; // pixels per metre at 100 %
 type Mode = "select" | "wall" | "room" | "measure" | "place";
@@ -1128,7 +1129,7 @@ function PlacePanel({
                 return (
                   <li key={`r${r.id}`}>
                     <button className={picked(it) ? "sel" : ""} onClick={() => onPick(it)}>
-                      {r.name} <span className="muted small">{r.units}U rack</span>
+                      {r.name} <span className="muted small">{isBox(r) ? `media box, ${r.units} holes` : `${r.units}U rack`}</span>
                     </button>
                   </li>
                 );
@@ -1356,7 +1357,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
                   <option value={0}>— not wired —</option>
                   {sortedItems.map(({ r, it }) => (
                     <option key={it.id} value={it.id}>
-                      {r.name} U{it.position} · {rackItemName(it, devs)}
+                      {r.name} {spot(r, it.position, 1)} · {rackItemName(it, devs)}
                     </option>
                   ))}
                 </select>

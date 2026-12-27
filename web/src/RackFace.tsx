@@ -581,7 +581,7 @@ export function BoxFace({ item, preset, node, live, widthPx, heightPx, plugs, se
           {node && <Led lamp={lampOf(node, ups)} />}
           <span>{name}</span>
         </span>
-        {(turned ? widthPx : heightPx) - strip > 34 && <span className="hw-sub">{modelText({ ...item, height: preset.height }, preset, node).replace(/,? \b\d+U\b/, "")}</span>}
+        {(turned ? widthPx : heightPx) - strip > 34 && <span className="hw-sub">{modelText(item, preset, node)}</span>}
       </span>
     </span>
   );

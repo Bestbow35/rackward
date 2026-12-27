@@ -551,13 +551,9 @@ func (l *Live) systemFacts(i int, id string, hasWidget bool) []Fact {
 		add("guests", "guests running", fmt.Sprintf("%d / %d", run, all), "text", dev)
 	}
 	// A controller's page speaks for every access point it reports.
-	clients, aps := 0, 0
-	for _, w := range st.WiFi {
-		if w.DeviceID == id || l.tiles[i].Key == "source:"+w.Source || (l.tiles[i].App == "unifi" && l.sourceOf(id, w.Source)) {
-			aps++
-			clients += len(w.Clients)
-		}
-	}
+	clients, aps := st.CountWiFi(func(w *diff.WiFiState) bool {
+		return w.DeviceID == id || l.tiles[i].Key == "source:"+w.Source || (l.tiles[i].App == "unifi" && l.sourceOf(id, w.Source))
+	})
 	if aps > 0 {
 		add("wifi", "Wi-Fi clients", float64(clients), "number", dev)
 	}

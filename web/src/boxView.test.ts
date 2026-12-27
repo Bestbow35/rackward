@@ -100,3 +100,10 @@ describe("room in a box", () => {
     expect(portOn("front", { item: 1, port: "p1" }, upright, undefined)).toBe(true);
   });
 });
+
+describe("where a shelf is", () => {
+  it("has no side: it goes from one to the other", () => {
+    expect(spot({ form: "box" }, 30, 6, { kind: "shelf", across: "left", cols: 3 })).toBe("holes 30–35");
+    expect(spot({ form: "box" }, 30, 6, { kind: "other", across: "left", cols: 1 })).toBe("holes 30–35, left side");
+  });
+});

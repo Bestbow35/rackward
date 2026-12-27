@@ -138,3 +138,24 @@ func (s *State) reported() map[string]Association {
 	}
 	return best
 }
+
+// CountWiFi counts the access points that of picks and what is on them. An access point on another one's Wi-Fi (a Velop
+// node, a UniFi one without a cable: decisions 0137, 0152) isn't one of its clients.
+func (s *State) CountWiFi(of func(*WiFiState) bool) (clients, aps int) {
+	isAP := map[string]bool{}
+	for _, w := range s.WiFi {
+		isAP[w.DeviceID] = w.DeviceID != ""
+	}
+	for i := range s.WiFi {
+		if !of(&s.WiFi[i]) {
+			continue
+		}
+		aps++
+		for _, c := range s.WiFi[i].Clients {
+			if !isAP[c.DeviceID] {
+				clients++
+			}
+		}
+	}
+	return clients, aps
+}

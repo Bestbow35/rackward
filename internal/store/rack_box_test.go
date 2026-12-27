@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -155,5 +156,99 @@ func TestMediaBox(t *testing.T) {
 	}
 	if r, it = get(right); it.Mount != "" || it.Edge != "" || r.Where(it) != "U5" {
 		t.Errorf("in the rack: %+v", it)
+	}
+}
+
+// Undo puts back everything about an item in a media box, and the steps before it stay (the racks are what they were).
+func TestMediaBoxUndo(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	box, err := s.AddBox(ctx, "Closet", 52)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.AddRackItem(ctx, RackItem{RackID: box, Kind: "other", Position: 10, Height: 8, Mount: "upright", Across: "left", Edge: "right"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func() RackItem {
+		t.Helper()
+		racks, err := s.Racks(ctx)
+		if err != nil || len(racks) != 1 || len(racks[0].Items) != 1 {
+			t.Fatal(racks, err)
+		}
+		return racks[0].Items[0]
+	}
+	steps := []RackItem{get()}
+	for _, change := range []func(*RackItem){
+		func(it *RackItem) { it.Across = "right" },
+		func(it *RackItem) { it.Mount, it.Edge, it.Cols, it.Height = "", "bottom", 2, 5 },
+		func(it *RackItem) { it.Across, it.Cols, it.Edge = "", 3, "" },
+	} {
+		it := get()
+		change(&it)
+		if err := s.UpdateRackItem(ctx, id, it); err != nil {
+			t.Fatal(err)
+		}
+		steps = append(steps, get())
+	}
+	for i := len(steps) - 2; i >= 0; i-- {
+		u, err := s.LastRackUndo(ctx)
+		if err != nil || u == nil {
+			t.Fatalf("step %d: nothing to undo (%v)", i, err)
+		}
+		if _, err := s.UndoRack(ctx, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := get(); !reflect.DeepEqual(got, steps[i]) {
+			t.Errorf("undone to step %d: %+v, want %+v", i, got, steps[i])
+		}
+	}
+}
+
+// What holds other things isn't turned upright under them, and a shelf that trades places has no side.
+func TestMediaBoxShelves(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	box, err := s.AddBox(ctx, "Closet", 52)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(it RackItem) RackItem {
+		t.Helper()
+		it.RackID = box
+		id, err := s.AddRackItem(ctx, it)
+		if err != nil {
+			t.Fatal(err)
+		}
+		it.ID = id
+		return it
+	}
+	pi := add(RackItem{Kind: "computer", Position: 1, Height: 6})
+	on := add(RackItem{Kind: "computer", ShelfID: pi.ID})
+	pi.Mount = "upright"
+	if err := s.UpdateRackItem(ctx, pi.ID, pi); !errors.Is(err, ErrConflict) {
+		t.Errorf("turned with something on it: %v", err)
+	}
+	if err := s.DeleteRackItem(ctx, on.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateRackItem(ctx, pi.ID, pi); err != nil {
+		t.Errorf("turned when empty: %v", err)
+	}
+
+	shelf := add(RackItem{Kind: "shelf", Position: 20, Height: 6})
+	side := add(RackItem{Kind: "other", Position: 30, Height: 6, Mount: "upright", Across: "left"})
+	if err := s.SwapRackItems(ctx, shelf.ID, side.ID); err != nil {
+		t.Fatal(err)
+	}
+	racks, err := s.Racks(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range racks[0].Items {
+		if it.ID == shelf.ID && (it.Across != "" || racks[0].Where(it) != "holes 30–35") {
+			t.Errorf("swapped shelf: %q %+v", racks[0].Where(it), it)
+		}
 	}
 }

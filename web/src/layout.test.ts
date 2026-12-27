@@ -110,6 +110,19 @@ describe("treeLayout", () => {
   });
 });
 
+describe("devices without a known cable", () => {
+  it("don't lie under a taller one above them, like a Docker host with its containers", () => {
+    const nodes = [node("rt", "router"), node("sw", "switch"), node("docker", "server"), node("x1", "other"), node("x2", "other"), node("x3", "other")];
+    const extra = (id: string) => (id === "docker" ? 150 : 0);
+    const p = treeLayout(nodes, [join("rt", "sw")], extra);
+    const d = p.get("docker")!;
+    for (const id of ["x1", "x2", "x3"]) {
+      const at = p.get(id)!;
+      expect(at.x !== d.x || at.y >= d.y + NODE_H + 150, id).toBe(true);
+    }
+  });
+});
+
 describe("placeNew", () => {
   it("puts a new device at the bottom of its access point's column", () => {
     const { nodes, links } = lab(5);

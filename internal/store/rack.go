@@ -85,6 +85,7 @@ func (r Rack) Where(it RackItem) string {
 		out = fmt.Sprintf("holes %d–%d", it.Position, top)
 	}
 	switch {
+	case it.Kind == "shelf": // from side to side
 	case it.Across != "":
 		out += ", " + it.Across + " side"
 	case it.Cols == 1:
@@ -551,7 +552,7 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rack_item WHERE shelf_id = ?`, id).Scan(&on); err != nil {
 			return "", "", err
 		}
-		if on > 0 && !slices.Contains(shelfKinds, it.Kind) {
+		if on > 0 && (it.Mount != "" || !slices.Contains(shelfKinds, it.Kind)) {
 			return "", "", fmt.Errorf("%w: take what stands on it off first", ErrConflict)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?,
@@ -631,6 +632,9 @@ func (s *Store) SwapRackItems(ctx context.Context, a, b int64) error {
 			x.Across, y.Across = y.Across, x.Across // the place trades; each stays the way up it was
 		}
 		for _, it := range []RackItem{x, y} {
+			if it.Kind == "shelf" {
+				it.Across = "" // it spans the box
+			}
 			if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, position = ?, side = ?, across = ? WHERE id = ?`, it.RackID, it.Position, it.Side, it.Across, it.ID); err != nil {
 				return "", "", err
 			}

@@ -9,7 +9,7 @@ export type Show = "open" | "stuck" | "done" | "all";
 export const shown: Record<Show, (r: MediaRequestDTO) => boolean> = {
   open: inFlight,
   stuck: (r) => inFlight(r) && isStuck(r),
-  done: (r) => !inFlight(r),
+  done: (r) => r.stage === "available", // a declined one is only under All
   all: () => true,
 };
 

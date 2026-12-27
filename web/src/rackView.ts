@@ -7,13 +7,14 @@ import { isBox, sameColumn } from "./boxView";
 
 /** The model printed on a front: what the user typed, else what the device reports, else the drawing's name with
  * the item's own port count and height ("Switch, 24 ports" drawn with 48 is "Switch, 48 ports"). */
-export function modelText(it: Pick<RackItem, "model" | "ports" | "height"> & Partial<Pick<RackItem, "shelf_id" | "preset" | "kind">>, preset: Preset, node?: TopoNode): string {
+export function modelText(it: Pick<RackItem, "model" | "ports" | "height"> & Partial<Pick<RackItem, "shelf_id" | "preset" | "kind" | "cols">>, preset: Preset, node?: TopoNode): string {
   if (it.model) return it.model;
   const reported = node?.model_name || node?.model;
   if (reported) return reported;
   if (it.shelf_id && !it.preset && it.kind) return kindNames[it.kind]; // not the default drawing, itself a shelf with a PC
   let name = it.ports ? preset.name.replace(/\b\d+(?= ports\b)/, String(it.ports)) : preset.name;
-  if (it.height !== preset.height) name = name.replace(/\b\d+U\b/, `${it.height}U`);
+  if (it.cols) name = name.replace(/,? \b\d+U\b/, ""); // in a media box: its height is holes
+  else if (it.height !== preset.height && !it.shelf_id) name = name.replace(/\b\d+U\b/, `${it.height}U`);
   return preset.vendor ? `${preset.vendor} ${name}` : name;
 }
 

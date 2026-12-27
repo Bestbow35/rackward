@@ -638,7 +638,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const there = r.items.find((it) => it.id !== self && !it.shelf_id && under >= it.position && under < it.position + it.height && (boxed ? sameColumn(it, { across, cols: 1 }) : sideOf(it) === face || fullDepth(it)));
     if (there && shelfLook(there) && canShelve(d.item.kind) && !(own && onShelf(r, self).length)) {
       const on = onShelf(r, there.id).filter((it) => it.id !== self);
-      const across = (x - box.left - box.width * SHELF_PLATE) / (box.width * (1 - SHELF_PLATE));
+      const holds = boxed ? boxDraw(there, mmOf(there)) : { left: 0, width: box.width };
+      const scale = boxed ? box.width / BOX_W : 1; // zoomed
+      const across = ((x - box.left) / scale - holds.left - holds.width * SHELF_PLATE) / (holds.width * (1 - SHELF_PLATE));
       const slot = Math.max(0, Math.min(on.length, Math.floor((face === "rear" ? 1 - across : across) * (on.length + 1))));
       return { rack: r.id, position: there.position, height: there.height, ok: on.length < MAX_ON_SHELF, shelf: there, slot };
     }
@@ -1620,11 +1622,11 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
       ups: node && ups.get(node.id),
     };
   };
-  /** A shelf's things, side by side to the right of its name (mirrored from behind). */
-  const things = (sh: RackItem) => {
+  /** A shelf's things, side by side to the right of its name (mirrored from behind). In a box what holds them can be narrower. */
+  const things = (sh: RackItem, at = { left: 0, width: bayW }) => {
     const on = onShelf(r, sh.id);
-    const left = Math.round(bayW * SHELF_PLATE);
-    const w = Math.floor((bayW - left - 8) / Math.max(1, on.length));
+    const left = at.left + Math.round(at.width * SHELF_PLATE);
+    const w = Math.floor((at.left + at.width - left - 8) / Math.max(1, on.length));
     return on.map((it, i) =>
       box(it, { left: left + (face === "rear" ? on.length - 1 - i : i) * w, width: w - 3 }, <ShelfThing {...faceProps(it)} widthPx={w - 3} heightPx={it.height * U - 7} />, "on-shelf"),
     );
@@ -1633,8 +1635,8 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
   /** What is mounted on a media box's backboard: a shelf across it, anything else drawn to scale. */
   const inBox = (it: RackItem) => {
     const on = r.items.some((x) => x.shelf_id === it.id);
-    const place = boxDraw(on ? { ...it, kind: "shelf" } : it, mmOf(it));
-    if (on || it.kind === "shelf") return [box(it, place, <RackFace {...faceProps(it)} widthPx={place.width} slim={on} />), ...things(it)];
+    const place = boxDraw(it, mmOf(it));
+    if (on || it.kind === "shelf") return [box(it, place, <RackFace {...faceProps(it)} widthPx={place.width} slim={on} />), ...things(it, place)];
     return [box(it, place, <BoxFace {...faceProps(it)} widthPx={place.width} heightPx={it.height * U - 2} />, "in-box")];
   };
 
@@ -2244,7 +2246,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
                         Mounted
                         <select value={mount} onChange={(e) => (setMount(e.target.value as Mount), setEdge(""), setCols(0))}>
                           <option value="">Flat (horizontal)</option>
-                          <option value="upright">Upright (vertical)</option>
+                          <option value="upright" disabled={holdsThings}>Upright (vertical){holdsThings ? ": take what stands on it off first" : ""}</option>
                         </select>
                       </label>
                       <label>

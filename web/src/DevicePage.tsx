@@ -45,6 +45,7 @@ import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
 import { WirelessCard } from "./WirelessCard";
+import { spot } from "./boxView";
 
 const layoutSource: Record<string, string> = {
   override: "your saved layout",
@@ -218,7 +219,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const [mode, setMode] = useState<"" | "pick" | "edit">("");
   const [msg, setMsg] = useState("");
   const { lib } = useGear();
-  const [where, setWhere] = useState<{ rack: string; position: number; height: number } | null>(null);
+  const [where, setWhere] = useState<string | null>(null);
   const selected = port ?? null;
   const fpRef = useRef<HTMLDivElement>(null);
 
@@ -252,7 +253,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
         if (!live) return;
         for (const rack of r.racks) {
           const it = rack.items.find((x) => x.device_id === id);
-          if (it) return setWhere({ rack: rack.name, position: it.position, height: it.height });
+          if (it) return setWhere(`${rack.name} · ${spot(rack, it.position, it.height, it)}`);
         }
         setWhere(null);
       })
@@ -613,9 +614,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                   <dt>Rack</dt>
                   <dd>
                     <a href={href(where ? { page: "racks", device: id } : { page: "racks", mount: id })}>
-                      {where
-                        ? `${where.rack} · ${where.height === 1 ? `U${where.position}` : `U${where.position}–U${where.position + where.height - 1}`}`
-                        : "Not in a rack — mount it"}
+                      {where || "Not in a rack — mount it"}
                     </a>
                   </dd>
                 </div>
