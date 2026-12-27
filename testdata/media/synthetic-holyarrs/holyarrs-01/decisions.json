@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "kind": "show",
+      "title_id": 106,
+      "reason": "nothing in the download could be matched to episode 3"
+    },
+    {
+      "kind": "show",
+      "title_id": 106,
+      "reason": "nothing in the download could be matched to episode 4"
+    },
+    {
+      "kind": "artist",
+      "title_id": 202,
+      "reason": "no file in the download matched the album's tracks"
+    }
+  ]
+}

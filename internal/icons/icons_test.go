@@ -44,7 +44,7 @@ func TestBundledIconsAreSafe(t *testing.T) {
 // TestAppsWithoutIcon lists the recognised apps the set has no icon for.
 // Update the list when apps or ICONS_REF change.
 func TestAppsWithoutIcon(t *testing.T) {
-	want := []string{"atsumeru", "exporter", "node-exporter", "opendtu", "rackward", "swag-dashboard", "tofa"}
+	want := []string{"atsumeru", "exporter", "holyarrs", "node-exporter", "opendtu", "rackward", "swag-dashboard", "tofa"}
 	var got []string
 	for _, a := range home.Apps {
 		if _, ok := icons.ForApp(a.Slug); !ok && !slices.Contains(got, a.Slug) {

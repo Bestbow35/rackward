@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-23T12:00:00Z",
+  "apps": [
+    {
+      "name": "holyarrs-01",
+      "kind": "holyarrs",
+      "url": "http://10.0.1.20:6262",
+      "key_id": "keyid:66d8ef595fea2dbf"
+    },
+    {
+      "name": "sabnzbd-01",
+      "kind": "sabnzbd",
+      "url": "http://10.0.1.21:8080",
+      "key_id": "keyid:77d8ef595fea2dbf"
+    },
+    {
+      "name": "prowlarr-01",
+      "kind": "prowlarr",
+      "url": "http://10.0.1.22:9696",
+      "key_id": "keyid:88d8ef595fea2dbf"
+    }
+  ]
+}

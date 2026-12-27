@@ -28,12 +28,12 @@ const (
 )
 
 // hasLibrary: apps of this kind hold a library Rackward reads.
-func hasLibrary(kind string) bool { return IsManager(kind) || IsPlayer(kind) }
+func hasLibrary(kind string) bool { return IsManager(kind) || IsPlayer(kind) || kind == "holyarrs" }
 
 // managerKinds find titles, have them downloaded and put them in their folder.
 var managerKinds = []string{"sonarr", "radarr", "lidarr", "chaptarr"}
 
-// IsManager: the kind is Sonarr, Radarr, Lidarr or Chaptarr.
+// IsManager: the kind is Sonarr, Radarr, Lidarr or Chaptarr. HolyArrs does their work and has another API (decision 0145).
 func IsManager(kind string) bool { return slices.Contains(managerKinds, kind) }
 
 // libraries reads the whole library of each app in f.Library that answered.
@@ -66,6 +66,8 @@ func (f *Fetcher) libraries(ctx context.Context, snap *Snapshot, w *raw) {
 				err = f.mbLibrary(ctx, s, w, sections)
 			case "tofa":
 				err = f.tofaLibrary(ctx, s, w, sections)
+			case "holyarrs":
+				err = f.getWith(ctx, s.slow, s, w, holyTitlesFile, "/api/v1/titles")
 			}
 			if err != nil {
 				w.put(s.Name+"/"+libraryError, []byte(err.Error()))
@@ -153,6 +155,8 @@ func (s *Snapshot) parseLibrary(st *AppState, f map[string][]byte) {
 	case "tofa":
 		lib.Sections = s.p.sections[st.Name]
 		lib.Items, read, err = tofaItems(f, lib.Sections)
+	case "holyarrs":
+		lib.Items, read, err = holyItems(f)
 	}
 	switch {
 	case err != nil:

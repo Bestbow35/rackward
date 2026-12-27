@@ -144,6 +144,13 @@ func libraryStats(l store.MediaLibrary) []store.MediaStat {
 	case "chaptarr":
 		x := media.Sum(l, "author", "")
 		return []store.MediaStat{stat("authors", x.WithFile), stat("books", x.Episodes), {Label: "on disk", Value: media.Size(x.Size)}}
+	case "holyarrs":
+		x := media.Sum(l, "artist", "")
+		out = append(out, stat("movies", m.WithFile), stat("series", s.WithFile))
+		if x.Titles > 0 {
+			out = append(out, stat("artists", x.WithFile))
+		}
+		return append(out, store.MediaStat{Label: "on disk", Value: media.Size(m.Size + s.Size + x.Size)})
 	case "plex", "emby", "jellyfin", "tofa":
 		out = append(out, stat("movies", m.Titles), stat("shows", s.Titles))
 		if m.WithFile > 0 && m.Size == 0 || s.WithFile > 0 && s.Size == 0 {
@@ -307,7 +314,8 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 			}
 			out.Apps = append(out.Apps, MediaLibraryApp{Name: a.Name, Kind: a.Kind, Scan: a.Scan, Books: &books})
 		}
-		if set.LibraryOff || (!media.IsManager(a.Kind) && !media.IsPlayer(a.Kind)) {
+		holy := a.Kind == "holyarrs"
+		if set.LibraryOff || (!media.IsManager(a.Kind) && !media.IsPlayer(a.Kind) && !holy) {
 			continue
 		}
 		l := byApp[a.Name]
@@ -335,13 +343,13 @@ func (s *server) mediaLibrary(w http.ResponseWriter, r *http.Request) {
 			if shows.Size == 0 {
 				shows.Size = media.LibrarySize(l, "show", set.SkipSections)
 			}
-			if a.Kind == "radarr" || media.IsPlayer(a.Kind) {
+			if a.Kind == "radarr" || media.IsPlayer(a.Kind) || holy {
 				x.Movies = &movies
 			}
-			if a.Kind == "sonarr" || media.IsPlayer(a.Kind) {
+			if a.Kind == "sonarr" || media.IsPlayer(a.Kind) || holy {
 				x.Shows = &shows
 			}
-			if a.Kind == "lidarr" {
+			if a.Kind == "lidarr" || holy && music.Titles > 0 {
 				x.Music = &music
 			}
 			if a.Kind == "chaptarr" {

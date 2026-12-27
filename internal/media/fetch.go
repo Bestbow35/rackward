@@ -119,6 +119,8 @@ func (s *Source) build(timeout time.Duration, log *slog.Logger) error {
 		c.Transport, slow.Transport = absReads{c.Transport}, absReads{slow.Transport}
 	case "tofa":
 		c.Transport, slow.Transport = tofaReads{c.Transport}, tofaReads{slow.Transport}
+	case "holyarrs":
+		c.Transport, slow.Transport = holyReads{c.Transport}, holyReads{slow.Transport}
 	}
 	s.client, s.slow = c, slow
 	return nil
@@ -195,7 +197,7 @@ func prune(kind, file string, body []byte) ([]byte, error) {
 			(*srv)[i].APIKey = KeyID((*srv)[i].APIKey)
 		}
 	}
-	if q, ok := v.(*tofaRequests); ok {
+	if q, ok := v.(interface{ tidy() }); ok {
 		q.tidy()
 	}
 	if q, ok := v.(*arrQueue); ok { // the download client reports hashes in lower case
@@ -262,6 +264,8 @@ func (f *Fetcher) base(kind string) []endpoint {
 		return mbBase(kind)
 	case "tofa":
 		return tofaBase()
+	case "holyarrs":
+		return holyBase(f.Requests)
 	}
 	return nil
 }
@@ -270,6 +274,9 @@ func (f *Fetcher) base(kind string) []endpoint {
 func optional(kind, file string, err error) bool {
 	if kind == "tofa" {
 		return (file == tofaPlayingFile || file == tofaUpdateFile) && mayRefuse(err)
+	}
+	if kind == "holyarrs" { // needs an account that may change its settings
+		return file == holyServersFile && mayRefuse(err)
 	}
 	var se *httpx.StatusError
 	return (file == seerrServerFile || file == mbTasksFile || file == absSessionsFile) && errors.As(err, &se) && se.Code == http.StatusNotFound
@@ -302,6 +309,9 @@ func (f *Fetcher) phase1(ctx context.Context, s *Source, w *raw) {
 			}
 			if s.Kind == "tofa" && i == 0 {
 				err = tofaError(err)
+			}
+			if s.Kind == "holyarrs" && i == 0 {
+				err = holyError(err)
 			}
 			if refused != nil && errors.Is(err, refused) {
 				err, s.refusedUntil = refused, time.Now().Add(refusedWait)
@@ -494,6 +504,9 @@ func phase2Needs(s *Snapshot) map[string][]endpoint {
 		needs[app] = append(needs[app], e)
 	}
 	for _, r := range s.Requests {
+		if r.Said != nil {
+			continue
+		}
 		// Not in Sonarr / Radarr yet (waiting for approval, or not sent): only Seerr can say its title.
 		if !r.Own && r.ItemID == 0 && r.TmdbID > 0 && (r.Status == 1 || r.Status == 2) && (r.Type == "movie" || r.Type == "tv") {
 			add(r.App, endpoint{r.titleFile(), "/api/v1/" + r.Type + "/" + strconv.Itoa(r.TmdbID)})

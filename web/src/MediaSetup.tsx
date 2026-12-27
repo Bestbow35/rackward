@@ -178,12 +178,24 @@ const KINDS: { kind: string; label: string; key: string; port: string; steps: st
     ],
   },
   {
+    kind: "holyarrs",
+    label: "HolyArrs",
+    key: "Settings → API keys",
+    port: "6262",
+    steps: [
+      "One app for requests, movies, TV shows, and music: it takes the place of Seerr, Radarr, Sonarr, and Lidarr on the diagram.",
+      "Sign in to HolyArrs with the owner's account, or one that may change settings and manage the library, and make an API key named Rackward.",
+      "A read-only key is enough. HolyArrs' own page makes keys that can do everything; the setup guide shows how to make a read-only one. Rackward only reads with either.",
+      "Rackward reads the requests and how far each is, the downloads, the library, the health checks, and which download clients, indexers, and media servers it uses. It never reads who asked.",
+    ],
+  },
+  {
     kind: "custom",
     label: "Custom app (no login)",
     key: "",
     port: "8080",
     steps: [
-      "For an app Rackward doesn't know that sends requests to Seerr or Tofa, like a Discord bot.",
+      "For an app Rackward doesn't know that sends requests to Seerr, HolyArrs or Tofa, like a Discord bot.",
       "Its card stands in front of that app on the diagram.",
       "Rackward shows it as down when what it runs on stops, or when its address doesn't answer.",
       "Rackward doesn't know which requests came through it.",
@@ -318,7 +330,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
           <div>
             <p>
               <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, Lidarr, qBittorrent, SABnzbd, Bazarr, Plex,
-              Emby, Jellyfin, Tofa, Navidrome, Audiobookshelf and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
+              Emby, Jellyfin, Tofa, HolyArrs, Navidrome, Audiobookshelf and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
               your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid, Synology or UniFi NAS).
             </p>
             <p>
@@ -561,7 +573,7 @@ function AppForm({
   const custom = d.kind === "custom";
   const devices = useDevices(custom);
   // The apps people's requests can go to; the only one is taken unless another is chosen.
-  const askable = apps.filter((a) => a.kind === "seerr" || a.kind === "tofa");
+  const askable = apps.filter((a) => a.kind === "seerr" || a.kind === "tofa" || a.kind === "holyarrs");
   const sendsTo = d.sendsTo || (askable.length === 1 ? askable[0]!.name : "");
   const editing = d.editing !== undefined;
 
@@ -656,7 +668,7 @@ function AppForm({
             <label>
               Sends requests to
               <select value={sendsTo} onChange={(e) => setD({ ...d, sendsTo: e.target.value })}>
-                {askable.length !== 1 && <option value="">{askable.length === 0 ? "no Seerr or Tofa set up yet" : "not chosen"}</option>}
+                {askable.length !== 1 && <option value="">{askable.length === 0 ? "no Seerr, HolyArrs or Tofa set up yet" : "not chosen"}</option>}
                 {d.sendsTo && !askable.some((a) => a.name === d.sendsTo) && <option value={d.sendsTo}>{d.sendsTo} (removed)</option>}
                 {askable.map((a) => (
                   <option key={a.name} value={a.name}>

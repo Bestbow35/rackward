@@ -1,0 +1,22 @@
+{
+  "sources": [
+    {
+      "name": "Indexer A",
+      "kind": "torznab",
+      "url": "http://10.0.1.22:9696",
+      "state": "enabled"
+    },
+    {
+      "name": "Indexer B",
+      "kind": "torznab",
+      "url": "http://10.0.1.22:9696",
+      "state": "paused"
+    },
+    {
+      "name": "Old one",
+      "kind": "torznab",
+      "url": "http://10.0.1.99:9117",
+      "state": "disabled"
+    }
+  ]
+}

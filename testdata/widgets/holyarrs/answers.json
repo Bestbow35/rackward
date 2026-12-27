@@ -1,0 +1,40 @@
+{
+  "GET /api/v1/asks?limit=1": {
+    "asks": [
+      {
+        "id": 7,
+        "kind": "movie",
+        "name": "Salt Road",
+        "state": "asked"
+      }
+    ],
+    "counts": {
+      "pending": 2
+    },
+    "total": 41
+  },
+  "GET /api/v1/needs-decision": {
+    "items": [
+      {
+        "kind": "movie",
+        "title_id": 105,
+        "title": "Salt Road"
+      },
+      {
+        "kind": "show",
+        "title_id": 201,
+        "title": "Northern Line"
+      },
+      {
+        "kind": "show",
+        "title_id": 106,
+        "title": "Low Water"
+      },
+      {
+        "kind": "show",
+        "title_id": 106,
+        "title": "Low Water"
+      }
+    ]
+  }
+}

@@ -604,3 +604,62 @@ describe("books", () => {
     expect(traceSteps(r, [app("chaptarr"), app("audiobookshelf")]).slice(-2).map((s) => [s.app, s.text])).toEqual([["Audiobookshelf", "Find it in the folder"], ["Audiobookshelf", "Ready to play"]]);
   });
 });
+
+// One app that is asked, finds, and keeps the library (decision 0145).
+describe("HolyArrs", () => {
+  const holy = (extra: Partial<MediaAppDTO> = {}) =>
+    app("holyarrs", [["requests", "12"], ["waiting for approval", "2"], ["movies in queue", "1"], ["shows in queue", "3"], ["shows needing a decision", "1"]], { takes_requests: true, ...extra });
+  const mine = (type: MediaRequestDTO["type"], stage: string, extra: Partial<MediaRequestDTO> = {}) => req("x", type, stage, { app: "holyarrs", manager: "holyarrs", stage_app: "holyarrs", ...extra });
+  const rest = [app("prowlarr", [["indexers", "3"]]), app("sabnzbd"), app("jellyfin")];
+  const edges = ["prowlarr", "sabnzbd", "jellyfin"].map((to) => ({ from: "holyarrs", to, role: "x", detail: "" }));
+  const see = (apps: MediaAppDTO[], reqs: MediaRequestDTO[] = [], e = edges) => buildFlow({ ...media(apps, reqs), edges: e }, null, NOW);
+
+  it("stands where people ask and where movies and shows are found", () => {
+    const v = see([holy(), ...rest], [mine("movie", "pending")]);
+    expect([...v.layout.on].sort()).toEqual(["dl", "movies", "plex", "prowlarr", "qbit", "radarr", "seerr", "sonarr", "tv"]);
+    expect(v.nodes.seerr).toMatchObject({ name: "HolyArrs", mark: "HA", role: "Requests", stat: "1 open", badge: { text: "2 to approve", tone: "warn" } });
+    expect(v.nodes.radarr).toMatchObject({ name: "HolyArrs", mark: "HA", role: "Finds movies", stat: "1 in queue", badge: undefined });
+    expect(v.nodes.sonarr).toMatchObject({ name: "HolyArrs", role: "Finds TV", stat: "3 in queue", badge: { text: "1 to decide", tone: "warn" } });
+    expect(v.layout.edges.filter((e) => e.off)).toEqual([]);
+    expect(v.layout.edges.map((e) => e.label ?? "").join(" ")).not.toMatch(/Radarr|Sonarr/);
+  });
+  it("finds music only when it keeps some, and is no music player", () => {
+    const v = see([holy({ music: true }), ...rest]);
+    expect(v.nodes.lidarr).toMatchObject({ name: "HolyArrs", role: "Finds music", missing: false });
+    expect(v.layout.edges.some((e) => e.from === "music" && e.to === "plex")).toBe(false);
+    expect(see([holy(), ...rest]).layout.on.has("lidarr")).toBe(false);
+  });
+  it("shares the cards with the apps it may take over from", () => {
+    const v = see([app("seerr"), app("radarr", [["queue", "4"]]), holy(), ...rest]);
+    expect(v.nodes.radarr).toMatchObject({ name: "Radarr and HolyArrs", stat: "5 in queue" });
+    expect(v.nodes.seerr).toMatchObject({ name: "Requests", role: "Seerr and HolyArrs" });
+  });
+  it("follows a request through itself", () => {
+    const v = see([holy(), ...rest], [mine("movie", "downloading", { stage_app: "sabnzbd" })]);
+    expect(at(mine("tv", "searching"), v.layout.on)).toBe("sonarr");
+    expect(at(mine("movie", "pending"), v.layout.on)).toBe("seerr");
+    expect(v.dots.map((d) => d.id)).toEqual(["qbit-dl/movies"]);
+    const r = mine("movie", "searching", { requested_at: day(2), steps: [{ stage: "sending", at: day(2) }, { stage: "searching", at: day(1) }] });
+    expect(traceSteps(r, [holy(), ...rest]).map((s) => [s.app, s.text])).toEqual([
+      ["HolyArrs", "Requested"],
+      ["HolyArrs", "Added to its library"],
+      ["HolyArrs → Prowlarr", "Searching the indexers"],
+      ["SABnzbd", "Download it"],
+      ["HolyArrs", "Put it in the library folder"],
+      ["Jellyfin", "Find it in the folder"],
+      ["Jellyfin", "Ready to watch"],
+    ]);
+    expect(traceStatus(mine("movie", "sending"), NOW).text).toBe("Being added to the library · 24 h");
+  });
+  it("follows an artist asked for from its own request card", () => {
+    const on = see([holy({ music: true }), ...rest]).layout.on;
+    expect(traceStates(mine("music", "pending"), on)).toMatchObject({ seerr: "now", lidarr: "todo" });
+    expect(traceStates(mine("music", "searching"), on)).toMatchObject({ seerr: "done", lidarr: "now" });
+    expect(traceStates(mine("music", "searching", { monitored: true }), on)).toMatchObject({ seerr: "off", lidarr: "now" });
+  });
+  it("says when nothing looks for what was approved", () => {
+    const r = mine("movie", "sending", { waits: true, detail: "it isn't kept up to date" });
+    expect(traceStatus(r, NOW).text).toBe("Not looked for · 24 h");
+    expect(traceSteps(r, [holy(), ...rest])[0]).toMatchObject({ app: "HolyArrs", text: "Approved, but nothing looks for it. It isn't kept up to date" });
+  });
+});

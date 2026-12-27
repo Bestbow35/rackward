@@ -1,0 +1,14 @@
+{
+  "disks": [
+    {
+      "path": "/data/movies",
+      "free_bytes": 400,
+      "total_bytes": 1000
+    },
+    {
+      "path": "/data/tv/",
+      "free_bytes": -1,
+      "total_bytes": 0
+    }
+  ]
+}

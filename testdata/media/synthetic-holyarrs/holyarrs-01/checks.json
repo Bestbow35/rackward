@@ -1,0 +1,31 @@
+{
+  "checks": [
+    {
+      "kind": "library_folder",
+      "subject": "Movies",
+      "state": "ok",
+      "confirmed": "ok"
+    },
+    {
+      "kind": "disk_space",
+      "subject": "/data/tv",
+      "state": "warning",
+      "confirmed": "warning",
+      "message": "less than 100 GB is free"
+    },
+    {
+      "kind": "downloader",
+      "subject": "SABnzbd",
+      "state": "error",
+      "confirmed": "ok",
+      "message": "it didn't answer"
+    },
+    {
+      "kind": "update",
+      "subject": "HolyArrs",
+      "state": "warning",
+      "confirmed": "warning",
+      "message": "version 1.4.16 is available"
+    }
+  ]
+}

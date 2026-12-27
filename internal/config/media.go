@@ -41,7 +41,7 @@ type MediaApp struct {
 	Name     string `yaml:"name"`
 	Kind     string `yaml:"kind"`
 	URL      string `yaml:"url"`
-	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, SABnzbd, Bazarr, Lidarr, Chaptarr, Audiobookshelf, Emby, Jellyfin, Tofa), Plex token, or Navidrome's "user:password" or API key
+	APIKey   string `yaml:"api_key"` // API key (Seerr, Sonarr, Radarr, Prowlarr, SABnzbd, Bazarr, Lidarr, Chaptarr, Audiobookshelf, Emby, Jellyfin, Tofa, HolyArrs), Plex token, or Navidrome's "user:password" or API key
 	Insecure bool   `yaml:"insecure"`
 	Enabled  *bool  `yaml:"enabled"` // default true
 	// A custom app only (decision 0134). RunsOn: the container, VM or machine it runs on, by name or ID. SendsTo: the app
@@ -74,16 +74,17 @@ const (
 	MediaEmby           = "emby"
 	MediaJellyfin       = "jellyfin"
 	MediaTofa           = "tofa"
+	MediaHolyArrs       = "holyarrs"
 	MediaCustom         = "custom" // an app Rackward has no reader for (decision 0134)
 )
 
 // MediaKinds lists every media app kind.
 var MediaKinds = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaQBittorrent, MediaSABnzbd, MediaBazarr,
-	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa, MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf, MediaCustom}
+	MediaFlareSolverr, MediaFileFlows, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa, MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf, MediaHolyArrs, MediaCustom}
 
 // mediaNeedsKey: kinds whose API needs a key.
 var mediaNeedsKey = []string{MediaSeerr, MediaSonarr, MediaRadarr, MediaProwlarr, MediaSABnzbd, MediaBazarr, MediaPlex, MediaEmby, MediaJellyfin, MediaTofa,
-	MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf}
+	MediaLidarr, MediaNavidrome, MediaChaptarr, MediaAudiobookshelf, MediaHolyArrs}
 
 func (c *Config) mediaDefaults() {
 	m := &c.Media

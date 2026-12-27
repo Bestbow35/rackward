@@ -97,7 +97,7 @@ type MediaRequestDTO struct {
 	Held bool `json:"held,omitempty"`
 	// Waits: someone has to add it by hand (Detail says why, decision 0127).
 	Waits bool `json:"waits,omitempty"`
-	// Monitored: no request behind it, the Sonarr / Radarr app found it itself and App is that app.
+	// Monitored: no request behind it, the Sonarr / Radarr app (or HolyArrs) found it itself and App is that app.
 	Monitored   bool              `json:"monitored,omitempty"`
 	RequestedAt *time.Time        `json:"requested_at,omitempty"`
 	AvailableAt *time.Time        `json:"available_at,omitempty"`
@@ -117,7 +117,7 @@ type MediaDTO struct {
 var mediaRoles = map[string]string{"seerr": "requests", "sonarr": "manage", "radarr": "manage", "prowlarr": "indexers",
 	"flaresolverr": "proxy", "qbittorrent": "download", "sabnzbd": "download", "bazarr": "subtitles", "fileflows": "process",
 	"lidarr": "manage", "navidrome": "library", "chaptarr": "manage", "audiobookshelf": "library",
-	"plex": "library", "emby": "library", "jellyfin": "library", "tofa": "library", "custom": "asks"}
+	"plex": "library", "emby": "library", "jellyfin": "library", "tofa": "library", "holyarrs": "manage", "custom": "asks"}
 
 // mediaStages mirrors media.Stages (no import: the API only reads the store).
 var mediaStages = []string{"pending", "declined", "sending", "unreleased", "searching", "downloading", "importing",
@@ -178,7 +178,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 			p := x.Progress
 			d.Progress = &p
 		}
-		if a := at[x.App]; a != nil && media.IsManager(a.Kind) {
+		if a := at[x.App]; a != nil && (media.IsManager(a.Kind) || x.ID < 0) {
 			d.Monitored = true
 		}
 		out.Requests = append(out.Requests, d)

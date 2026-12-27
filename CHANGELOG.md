@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **HolyArrs on the Media page.** Rackward finds it on your network; a read-only API key is enough. It takes the place of Seerr, Radarr, Sonarr, and Lidarr on the
+  diagram: every request is followed from approval until you can watch it, in HolyArrs' own words, and so are the downloads it started by itself. Library & storage
+  counts what it holds and compares it with your media server, and there is a Home card.
+
 ## v1.24.0 — 2026-12-27
 
 - **Kubernetes apps are checked by their name.** Every name that leads to an app in your cluster and answers now has an uptime check on Services, a card on Home and, with HTTPS, its

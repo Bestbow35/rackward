@@ -3,6 +3,7 @@
 // commands; it never runs them. Nothing is guessed: where the cause can't be known, the steps say how to find it.
 import type { AlertDTO, DeviceDTO, HealthDTO, MediaDTO, MediaRequestDTO, ServiceDTO } from "./api";
 import { diskFix } from "./diskFix";
+import { appName, isWhole } from "./mediaNames";
 import { href } from "./route";
 
 export interface FixStep {
@@ -273,7 +274,9 @@ function requestFix(r: MediaRequestDTO, k: Known): FixStep[] {
   const full = at?.device_id ? fullest(at.device_id, k.health) : undefined;
   if (full?.kind === "filesystem" && (full.used_pct ?? 0) >= 85)
     steps.push({ title: `The disk of ${app} is nearly full`, text: `${full.name} is ${Math.round(full.used_pct!)}% full, which can be the reason by itself.`, link: { to: href({ page: "health", tab: "space" }), label: "Open Disk space" } });
-  if (known) steps.push({ title: known.title, text: known.text, warn: known.warn, link: open });
+  // HolyArrs has other pages than Radarr and Sonarr, and says itself what it needs (decision 0145).
+  if (at && isWhole(at.kind)) steps.push({ title: `Look at it in ${appName(at.name, at.kind)}`, text: "Its page there says what holds it up, and has the buttons to search again, choose another copy, or import it by hand.", link: { ...open, to: open.to.replace(/\/+$/, "") + (r.manager_path ?? "") } });
+  else if (known) steps.push({ title: known.title, text: known.text, warn: known.warn, link: open });
   else if (r.stage === "searching")
     steps.push(
       { title: "See what there is", text: "Open the title and press Interactive Search. It lists every release found, and why each was turned down: often the quality profile asks for something nobody offers.", link: open },

@@ -1,0 +1,14 @@
+{
+  "status": {
+    "completedir": "/data/usenet/complete",
+    "servers": [
+      {
+        "serveractive": true
+      },
+      {
+        "serveractive": false,
+        "servererror": "Login failed"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "downloaders": [
+    {
+      "name": "SABnzbd",
+      "kind": "sabnzbd",
+      "url": "http://10.0.1.21:8080"
+    }
+  ]
+}

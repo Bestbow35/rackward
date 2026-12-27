@@ -69,6 +69,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
 | Emby and Jellyfin on the Media page (§13) | Emby 4.10, Jellyfin 12.4 | ✅ real servers: found, libraries, movies, shows, episodes, scans, streaming; 🟨 a request through a Seerr that uses them: stand-ins only (2026-12-19) |
 | Tofa on the Media page (§13) | Tofa 0.14 (its published API description) | 🟨 a stand-in only: found, the key, libraries, shows, episodes, the last scan, streaming, requests from approval to ready with and without Radarr and Sonarr (2026-12-23); no real server yet |
+| HolyArrs on the Media page (§13) | HolyArrs 1.4.16 (real), with Jellyfin and SABnzbd | ✅ the key, the read-only key's commands, health, libraries counted and compared, finished requests; on a second one with states written into its database: finding it, requests in each state, downloads, and decisions (2026-12-27); 🟨 music requests, and a download followed from start to end: a stand-in only |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
 | Media: Bazarr (§13) | Bazarr 1.6 (real) for finding it, the key, its warnings and working providers; a stand-in for missing subtitles and failing providers | ⚠️ connection, providers and warnings ✅ (2026-12-20); counts above 0 not compared yet |
 | Media: Lidarr and Navidrome (§13) | Lidarr 3.1 and Navidrome 0.65 (real, newly installed and empty) for finding them, the key, the login and their warnings; stand-ins for artists, songs, downloads and playing | ⚠️ connection and warnings ✅ (2026-12-20); no counts above 0 compared, no real download followed yet |
@@ -2122,7 +2123,7 @@ across a restart. Until it arrives, the Alerts page shows it as *not delivered y
 ## 13. Media stack (Seerr, Sonarr, Radarr, …)
 
 Rackward can show your media stack as one pipeline: each app's health, how they're connected,
-and recent requests followed from Seerr all the way to Plex, Emby or Jellyfin. Tofa is a media server here too, and the requests made in it are followed as Seerr's are. It reads every app with **GET
+and recent requests followed from Seerr all the way to Plex, Emby or Jellyfin. Tofa is a media server here too, and the requests made in it are followed as Seerr's are. [HolyArrs](https://github.com/HolyArrs/HolyArrs) is Seerr, Sonarr, Radarr, and Lidarr in one. It reads every app with **GET
 requests only**.
 
 **First: add your network and servers.** Rackward finds the apps on the VMs and containers its other
@@ -2130,7 +2131,7 @@ sources discovered (Proxmox, TrueNAS, Unraid, Synology) and suggests them on the
 your network*, address filled in. With no server source it finds nothing, and the Media page says so. Add the
 apps' servers on the Sources page first (§2–§6b), wait for the first scan, then come back.
 
-**The keys are admin keys.** Except for Tofa, none of these apps offers a read-only API key: a Sonarr key can
+**The keys are admin keys.** Except for Tofa and HolyArrs, none of these apps offers a read-only API key: a Sonarr key can
 change Sonarr. Rackward only ever sends GET requests with them (its HTTP client refuses anything
 else), never stores them in its database, and never records them. If you don't want to hand
 it these keys, leave this section out: the apps' ports are still checked (§11).
@@ -2163,6 +2164,19 @@ Where the keys are:
   one. Rackward sends only a fixed list of reads with it.
   Requests made in Tofa are followed when Tofa takes them: that needs its Supporter plan, with *Show Discover* and *Allow requests* on under Admin → Settings →
   General. Add the Radarr and Sonarr that Tofa sends them to as well, so Rackward can see what becomes of them.
+- **[HolyArrs](https://github.com/HolyArrs/HolyArrs):** sign in with the owner's account, or one that may change settings and manage the library, then Settings → API keys → create one named Rackward and copy it: it is shown once.
+  Keys made on that page can change things. Its API also makes **read-only** ones, which are enough here:
+  ```sh
+  H=http://10.0.1.132:6262; J=$(mktemp)          # HolyArrs' address
+  read -rp 'Name: ' N; read -rsp 'Password: ' P; echo
+  C=$(jq -n --arg n "$N" --arg p "$P" '{name:$n,password:$p}' | curl -sc "$J" -H 'Content-Type: application/json' -d @- "$H/api/v1/auth/login" | jq -r .csrf)
+  curl -sb "$J" -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"label":"Rackward","scopes":["read"]}' "$H/api/v1/auth/keys" | jq -r .key
+  curl -sb "$J" -H "X-CSRF-Token: $C" -X POST "$H/api/v1/auth/logout" >/dev/null; rm -f "$J"; unset P
+  ```
+  With two-factor sign-in on, this doesn't work: use a key from the page. To see that a key can't change anything,
+  `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H "X-Api-Key: <key>" "$H/api/v1/asks"` says 403.
+  Rackward sends only a fixed list of reads with either kind. Its port is 6262. Add the download client, Prowlarr, and the media server as well, each at the same address HolyArrs
+  uses for it: that is how Rackward draws the lines between them.
 - **qBittorrent:** no key, if *Settings → Web UI → Bypass authentication for clients in whitelisted IP
   subnets* lists the Rackward host (keep that list narrow: one /32, or your management network; never
   `0.0.0.0/0`). Rackward doesn't log in.
@@ -2191,7 +2205,7 @@ Where the keys are:
   address that keeps sending a wrong token, so Rackward waits 30 minutes before it tries a refused one again. Its
   default port, 19200, is scanned, so it's suggested under *Found on your network*.
 
-- **Custom app:** for an app Rackward doesn't know that sends requests to Seerr or Tofa, like a Discord bot. No key and no login: **Add a custom app**, a name,
+- **Custom app:** for an app Rackward doesn't know that sends requests to Seerr, HolyArrs or Tofa, like a Discord bot. No key and no login: **Add a custom app**, a name,
   and what it *runs on* (a container, VM, NAS app or machine Rackward already sees). It is up or down with that; whether the bot itself works isn't
   checked. If it has a web page, give its address as well: Rackward then checks that something answers there (any answer but a server error), and
   that decides. With neither, it says *not checked*. Its card stands before the app it *sends requests to*. Rackward can't tell which requests came through
@@ -2205,7 +2219,7 @@ its `plex.direct` name).
 
 | App | Folders |
 |---|---|
-| Radarr, Sonarr, Lidarr, Chaptarr | the downloads and their library, to read and write |
+| Radarr, Sonarr, Lidarr, Chaptarr, HolyArrs | the downloads and their library, to read and write |
 | qBittorrent, SABnzbd | the downloads, to read and write |
 | Bazarr, FileFlows | movies and TV, to read and write |
 | Plex, Emby, Jellyfin, Tofa, Navidrome, Audiobookshelf | their libraries; read-only is enough |
@@ -2245,6 +2259,7 @@ media:
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
     - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
     - { name: tofa, kind: tofa, url: "http://10.0.1.129:33333", api_key: "${RACKWARD_TOFA_API_KEY}" }
+    - { name: holyarrs, kind: holyarrs, url: "http://10.0.1.132:6262", api_key: "${RACKWARD_HOLYARRS_API_KEY}" }
     - { name: Discord bot, kind: custom, runs_on: bot-01, sends_to: seerr, icon: discord }  # runs_on: the name of a device; url and icon: optional
 ```
 
@@ -2266,6 +2281,7 @@ media:
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
 | Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
 | Tofa | `/api/v1/system/info`, `/api/v1/libraries` (names, folders, sizes), `/api/v1/system/activity/now-playing` (only how many play; who watches what is dropped), `/api/v1/updates/status`, `/api/v1/libraries/<id>/scan/status` and `…/scan/runs` (the library scan), `/api/v1/media/files`, and, when it takes requests, `/api/v1/requests` (titles and how far they are; who asked and why one was declined are dropped). Radarr and Sonarr are then asked whether they have a requested title (`/api/v3/movie?tmdbId=…`, `/api/v3/series?tvdbId=…`) |
+| HolyArrs | `/api/v1/health` (version), `/api/v1/health/checks`, `/api/v1/health/disks`, `/api/v1/library-folders`, `/api/v1/downloaders`, `/api/v1/sources` and `/api/v1/media-servers` (only their names and addresses; the last needs an account that may change settings, and is left out without one), `/api/v1/downloads/view`, `/api/v1/needs-decision` (which titles and why), and `/api/v1/asks` (titles and how far they are); who asked, who decided, and their notes are dropped |
 | Custom app | its address, if you gave one: only whether something answers |
 
 **3. Check it:** the **Media** page draws the route with each app on it, and lists every followed request under what
@@ -2276,7 +2292,8 @@ it's waiting for, with a link to the page where you deal with it (the links use 
 port forwards don't matter), Seerr → Plex, Emby or Jellyfin by the server's own ID, Sonarr/Radarr → their download client
 and Prowlarr by address, Prowlarr → its apps and FlareSolverr/Byparr by address, and Sonarr/Radarr →
 FileFlows and the media server when the same file (path relative to each app's library) shows up in both. Tofa doesn't say which
-Radarr and Sonarr it uses: they are asked for each requested title by its TMDB or TVDB ID.
+Radarr and Sonarr it uses: they are asked for each requested title by its TMDB or TVDB ID. HolyArrs → its download client, Prowlarr
+and media server by address. It has several cards on the diagram: where titles are asked for, and where movies, shows, and music are found.
 
 **Stages of a request:** waiting for approval → sending to Sonarr/Radarr → (not released yet) →
 searching → downloading → importing → processing (FileFlows) → adding to the media server → ready to watch. With no
@@ -2286,12 +2303,13 @@ processing 2 h, adding 1 h, sending 30 min), or at once on an explicit failure (
 import blocked). When Sonarr or Radarr says why a finished download isn't imported, or nobody is sending a download,
 the page shows it as *held up* right away; it counts as stuck after the same time. If an app it waits on is **down**, it's *blocked*: held at its stage, and stuck
 after `stuck_after.blocked` (15 min). A request made in Tofa that neither
-Radarr nor Sonarr has *waits to be added*: Tofa keeps it in its list for someone to add by hand, so it never counts as stuck. Alert on `media_stage_down` and `media_request_stuck` (§12):
+Radarr nor Sonarr has *waits to be added*: Tofa keeps it in its list for someone to add by hand, so it never counts as stuck. HolyArrs says itself
+where each of its requests is, and Rackward takes its word; one it needs a decision for is stuck at once, and one it isn't told to keep up to date waits. Alert on `media_stage_down` and `media_request_stuck` (§12):
 a stopped stage gives one message, with every request stuck behind it folded in.
 
 ### Library & storage
 
-Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr, Chaptarr, Audiobookshelf and your media server (Plex, Emby, Jellyfin or Tofa) hold, shows qBittorrent's
+Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr, Chaptarr, HolyArrs, Audiobookshelf and your media server (Plex, Emby, Jellyfin or Tofa) hold, shows qBittorrent's
 torrents and SABnzbd's queue by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
 in the apps.
 
@@ -2304,6 +2322,7 @@ in the apps.
 | Plex | `/library/sections/{library}/all` (movies; shows and episodes), 500 at a time | every 15 min |
 | Emby, Jellyfin | `/Items` per library (movies; shows and episodes), 250 at a time | every 15 min |
 | Tofa | `/api/v1/media/files` per library, 1000 at a time | every 15 min |
+| HolyArrs | `/api/v1/titles` (every movie, show, and artist) | every 15 min |
 | qBittorrent | `/api/v2/torrents/info` (state, progress, size, save path; not names) | every round |
 | SABnzbd | `/api?mode=queue` and `mode=history` (state, progress, size; not names) | every round |
 

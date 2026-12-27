@@ -98,3 +98,7 @@ it("knows the apps' own words", () => {
   for (const s of ["Remote download client qBittorrent places downloads in /mnt/Downloads but this directory does not appear to exist.", "Missing root folder: /mnt/Movies"]) expect(FOLDER_ISSUE.test(s)).toBe(true);
   expect(FOLDER_ISSUE.test("No download client is available")).toBe(false);
 });
+
+it("asks for HolyArrs what it does: the downloads and both libraries", () => {
+  expect(Object.keys(states(plan("holyarrs", ct("31"))))).toEqual(["downloads", "movies", "tv"]);
+});

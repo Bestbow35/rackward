@@ -597,6 +597,8 @@ func WireType(kind, file string) any {
 		return mbWireType(file)
 	case "tofa":
 		return tofaWireType(file)
+	case "holyarrs":
+		return holyWireType(file)
 	case "plex":
 		switch {
 		case file == "identity.json":
