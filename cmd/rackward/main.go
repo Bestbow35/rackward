@@ -556,16 +556,19 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		return g
 	}
 	// Opt-in actions (M26, decision 0023): off unless config.yaml turns them
-	// on; never in the demo.
+	// on, and updating Rackward itself unless its helper is installed (0164);
+	// never in the demo.
 	var runner api.ActionRunner
-	if lab == nil && cfg.Actions.Enabled {
-		runner = actions.New(cfg.Actions, actions.Options{Version: version, Log: log})
-		if cfg.Actions.Upgrade {
-			bg.run("upgrade result", func(ctx context.Context) error {
-				watchUpgrade(ctx, actions.DefaultUpgradeFiles.Result, 15*time.Second, logWriter.Record)
-				return nil
-			})
+	if lab == nil {
+		r := actions.New(cfg.Actions, actions.Options{Version: version, Log: log})
+		runner = r
+		if st := r.Upgrades().State; st != "" && st != actions.UpgradeOff && cfg.Server.Auth != config.AuthNone {
+			log.Warn("any admin can update Rackward to a newer official release (install.sh --no-allow-upgrades turns it off)")
 		}
+		bg.run("upgrade result", func(ctx context.Context) error {
+			watchUpgrade(ctx, r.CheckUpgrade, 5*time.Second, logWriter.Record)
+			return nil
+		})
 	}
 	handler := api.New(api.Deps{
 		Log:     log,
@@ -656,11 +659,11 @@ func (b *background) run(name string, loop func(context.Context) error) {
 // watchUpgrade logs what the upgrade helper said (install.sh
 // --allow-upgrades): it writes the result once the new version, or the old one
 // put back, is running.
-func watchUpgrade(ctx context.Context, path string, every time.Duration, record func(model.LogEntry)) {
+func watchUpgrade(ctx context.Context, check func(time.Time) (string, bool, bool), every time.Duration, record func(model.LogEntry)) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
-		if msg, ok, found := actions.UpgradeResult(path); found {
+		if msg, ok, found := check(time.Now()); found {
 			e := systemEntry("rackward_upgrade", msg)
 			e.Category = model.LogConfig
 			if ok {

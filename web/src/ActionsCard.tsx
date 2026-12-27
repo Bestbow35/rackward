@@ -94,7 +94,7 @@ function Actions({ subject, refresh, bare }: { subject: string; refresh?: string
   );
 }
 
-function Confirm({ subject, a, onClose, onDone }: { subject: string; a: Action; onClose: () => void; onDone: (msg: string) => void }) {
+export function Confirm({ subject, a, onClose, onDone }: { subject: string; a: Action; onClose: () => void; onDone: (msg: string) => void }) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -119,7 +119,7 @@ function Confirm({ subject, a, onClose, onDone }: { subject: string; a: Action; 
   };
 
   return (
-    <Modal title={`${a.label} — ${a.target}?`} onClose={close}>
+    <Modal title={subject === "rackward" ? `${a.label}?` : `${a.label} — ${a.target}?`} onClose={close}>
       <form className="act-confirm" onSubmit={run}>
         <p>{a.detail}</p>
         <p className="muted small">Through {a.via}. Who did it is logged.</p>

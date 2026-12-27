@@ -13681,6 +13681,7 @@ button.start-btn.on {
 }
 .up-line p {
   margin: 0;
+  max-width: calc(100% - 40px); /* beside the icon, not under it */
 }
 .up-hide {
   margin-left: auto;
@@ -13710,6 +13711,12 @@ button.start-btn.on {
 }
 .up-steps p {
   margin: 8px 0 0;
+}
+.up-once {
+  margin-top: 12px;
+}
+.up-once .up-cmd {
+  margin-top: 6px;
 }
 .up-cmd {
   display: flex;

@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +17,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/Bestbow35/rackward/internal/actions"
+	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
 	"github.com/Bestbow35/rackward/internal/widgets"
@@ -130,6 +134,38 @@ func TestViewersNeverWrite(t *testing.T) {
 	}
 	if after := countThings(t, st); after != before {
 		t.Errorf("the lab changed under a view-only user: %q → %q", before, after)
+	}
+}
+
+// Updating Rackward (decision 0164) is for admins: a view-only user is refused, and not told that it can be done.
+func TestViewersCantUpdate(t *testing.T) {
+	dir := t.TempDir()
+	files := actions.UpgradeFiles{Service: filepath.Join(dir, "s"), Unit: filepath.Join(dir, "u"), Request: filepath.Join(dir, "req"), Result: filepath.Join(dir, "res")}
+	if err := os.WriteFile(files.Unit, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l, wall, _ := newViewerLab(t, func(d *Deps) {
+		d.Actions = actions.New(config.Actions{}, actions.Options{Version: "v1.1.0", Upgrade: files})
+	})
+	offered := func(c *http.Client) bool {
+		resp, b := do(t, c, "GET", l.url+"/api/about", "")
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("about: %d %s", resp.StatusCode, b)
+		}
+		return decode[AboutReport](t, b).OneClick != nil
+	}
+	if !offered(l.c) || offered(wall) {
+		t.Errorf("offered to the admin: %v, to a view-only user: %v", offered(l.c), offered(wall))
+	}
+	resp, b := do(t, wall, "POST", l.url+"/api/actions", `{"subject":"rackward","kind":"rackward_upgrade","verb":"upgrade","arg":"v1.2.0"}`)
+	if resp.StatusCode != http.StatusForbidden || !strings.Contains(b, onlyLooks) {
+		t.Errorf("update as a view-only user: %d %s", resp.StatusCode, b)
+	}
+	if code := l.code(t, wall, "GET", "/api/actions?subject=rackward", ""); code != http.StatusForbidden {
+		t.Errorf("actions as a view-only user: %d", code)
+	}
+	if _, err := os.Stat(files.Request); err == nil {
+		t.Error("asked for an update")
 	}
 }
 

@@ -206,9 +206,19 @@ documents every setting.
 
 ## Updating
 
-Rackward doesn't update itself. It asks once, in the app, whether to tell you about new releases; say yes and a
+Rackward never updates by itself. It asks once, in the app, whether to tell you about new releases; say yes and a
 banner appears on every page when there is one, and your alert targets get a message. The same steps as below are
 in the app, under **About → How to update**.
+
+**With a button** (installed with the installer or the Proxmox script): run this once, as root on the machine or in
+the container Rackward runs in. It updates Rackward, and from then on the banner has an **Update** button:
+
+```sh
+curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash -s -- --allow-upgrades
+```
+
+Any admin can then install a newer official release, and nothing else; view-only users can't. To turn it off, run it with
+`--no-allow-upgrades` instead.
 
 **Installed with the installer** (a Linux host or LXC): on the machine Rackward runs on, as root:
 

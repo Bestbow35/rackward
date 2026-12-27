@@ -11,12 +11,14 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// Opt-in actions (M26, decisions 0023, 0042). Nothing here exists unless
-// config.yaml turns it on, and never without a login.
+// Opt-in actions (M26, decisions 0023, 0042, 0164). Nothing here exists unless
+// config.yaml turns it on (for updating Rackward itself: unless root installed
+// its helper), and never without a login.
 
 // ActionRunner offers and runs actions; *actions.Runner.
 type ActionRunner interface {
 	Enabled() bool
+	Upgrades() actions.UpgradeStatus
 	Offer(subject string, inv actions.Inventory) []actions.Action
 	Run(ctx context.Context, a actions.Action) (actions.Result, error)
 }
@@ -26,10 +28,29 @@ type ActionList struct {
 	Actions []actions.Action `json:"actions"`
 }
 
-// actionsOn: enabled in the config, and requests are tied to a signed-in user
+// actionsOn: enabled for the subject, and requests are tied to a signed-in user
 // (with server.auth: none nobody is).
-func (s *server) actionsOn() bool {
-	return s.runner != nil && s.runner.Enabled() && (s.auth.cfg.Mode == AuthPassword || s.auth.cfg.Mode == AuthProxy)
+func (s *server) actionsOn(subject string) bool {
+	if subject == actions.SubjectRackward {
+		return s.upgrades() != nil
+	}
+	return s.runner != nil && s.runner.Enabled() && s.signedIn()
+}
+
+func (s *server) signedIn() bool {
+	return s.auth.cfg.Mode == AuthPassword || s.auth.cfg.Mode == AuthProxy
+}
+
+// upgrades is whether and how Rackward can be updated from the app; nil where
+// it can't be.
+func (s *server) upgrades() *actions.UpgradeStatus {
+	if s.runner == nil || !s.signedIn() {
+		return nil
+	}
+	if st := s.runner.Upgrades(); st.State != "" {
+		return &st
+	}
+	return nil
 }
 
 func validSubject(subject string) bool {
@@ -97,7 +118,7 @@ func (s *server) actionList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := ActionList{Actions: []actions.Action{}}
-	if s.actionsOn() {
+	if s.actionsOn(subject) {
 		offered, err := s.offers(r.Context(), subject)
 		if err != nil {
 			s.log.Error("api: actions", "err", err)
@@ -133,7 +154,7 @@ func (s *server) runAction(w http.ResponseWriter, r *http.Request) {
 		s.logAction(r, q, a, "refused: "+why, model.SevWarning, model.OutcomeFailure)
 		writeError(w, code, why)
 	}
-	if !s.actionsOn() {
+	if !s.actionsOn(q.Subject) {
 		refuse(http.StatusForbidden, nil, "actions are off")
 		return
 	}

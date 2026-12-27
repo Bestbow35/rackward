@@ -2858,6 +2858,14 @@ export interface AboutReport {
   last_upgrade?: { from_schema: number; to_schema: number; at: string; by?: string };
   /** In the container image (decision 0150). failed: an update that didn't start, while the version before it runs. */
   container?: { failed?: { version: string; at: string }; not_kept?: string };
+  /** Where Rackward can be updated from the app, or could be after one command (decision 0164). */
+  one_click?: OneClick;
+}
+
+export interface OneClick {
+  state: "off" | "ready" | "running" | "failed";
+  to?: string; // running, failed: the release asked for
+  reason?: string; // failed
 }
 
 // --- Config backups and diffs (M20, decision 0035; internal/api/configs.go) ---

@@ -182,6 +182,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   version seen last and this one — the first sight of a release only records it), `POST /api/about/seen`. Update
   notices (decision 0047): `ask_releases` (a release build that can look, and no answer yet), `release_alerts`,
   `alert_targets`, `latest.dismissed`; `POST /api/about/dismiss {version}` closes the banner for that release.
+  `one_click` (decision 0164): whether Rackward can be updated from the app (`off`, `ready`) and how that is doing
+  (`running`, `failed`); the update itself is `POST /api/actions` with subject `rackward`.
 - Power (M21, `power.go`, decision 0036): `GET /api/power` (`internal/power.Assess` over the state, feeds, racks,
   rollups and settings, plus what can be put on a feed), `PUT /api/power/settings` (price, currency, rated watts per
   UPS), `PUT /api/power/feeds` (what one UPS / PDU / plug powers). Both writes are audited.

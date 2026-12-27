@@ -26,6 +26,9 @@ source carries; set it to the new number with the release's section.
   CasaOS and Umbrel count as apps that manage your lab.
 - **Komodo, Arcane and Dockhand, tried on real ones.** A Docker host whose agent calls its manager (the usual setup of Komodo 2 and Arcane 3) now joins its own VM instead of standing beside
   it. A host you read twice, directly and through a manager or through two of them, shows each container once, with one alert instead of several. The guides say how to make keys that don't run out.
+- **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)
+  and the banner for a new release has an *Update* button, for admins. It asks first, says how it is going, and when it doesn't work says why and the version you had runs on. It installs
+  official releases only, and never by itself. This replaces the *Upgrade* action, which needed settings in `config.yaml` and whose button never showed. (Contributed by ryanm7780.)
 
 ## v1.26.0 — 2026-12-28
 

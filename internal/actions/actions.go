@@ -3,7 +3,8 @@
 // container or a systemd unit, reboot an access point, power-cycle a PoE
 // port, pause downloads, upgrade Rackward. All of it is off unless
 // config.yaml's actions section turns it on, with an address and credential
-// of its own. Collectors stay read-only and never import this package.
+// of its own; upgrading Rackward itself is on once root installs its helper
+// (decision 0164). Collectors stay read-only and never import this package.
 package actions
 
 import (
@@ -13,6 +14,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/config"
@@ -105,6 +107,10 @@ type Runner struct {
 	log     *slog.Logger
 	upgrade UpgradeFiles
 
+	upMu     sync.Mutex
+	upStatus UpgradeStatus // "running" or "failed"; else empty
+	upAsked  time.Time
+
 	proxmox   map[string]*pveHost
 	docker    map[string]*dockerHost
 	portainer map[string]*portainerHost
@@ -141,6 +147,7 @@ func New(cfg config.Actions, o Options) *Runner {
 		wolSend: o.Send, wolLocal: o.Networks,
 		proxmox: map[string]*pveHost{}, docker: map[string]*dockerHost{}, portainer: map[string]*portainerHost{},
 		unifi: map[string]*unifiSite{}, qbit: map[string]*qbitApp{}, ssh: map[string]*sshHost{}}
+	r.resumeUpgrade(time.Now())
 	if !cfg.Enabled {
 		return r
 	}
@@ -179,17 +186,18 @@ func add[T any](r *Runner, into map[string]T, typ, name string, allow []string, 
 	}
 }
 
-// Enabled reports whether actions are on at all.
+// Enabled reports whether the config's actions are on at all.
 func (r *Runner) Enabled() bool { return r != nil && r.cfg.Enabled }
 
 // Offer lists what can be done to subject now: nothing unless actions are
-// enabled, the kind is allowed and there's a credential for it.
+// enabled, the kind is allowed and there's a credential for it. Upgrading
+// Rackward needs its helper instead.
 func (r *Runner) Offer(subject string, inv Inventory) []Action {
+	if r != nil && subject == SubjectRackward {
+		return r.offerUpgrade(inv)
+	}
 	if !r.Enabled() {
 		return nil
-	}
-	if subject == SubjectRackward {
-		return r.offerUpgrade(inv)
 	}
 	if name, ok := strings.CutPrefix(subject, SubjectApp); ok {
 		return r.offerDownloads(name, inv)
@@ -217,7 +225,7 @@ func (r *Runner) Offer(subject string, inv Inventory) []Action {
 
 // Run performs an offered action, within actions.timeout.
 func (r *Runner) Run(ctx context.Context, a Action) (Result, error) {
-	if !r.Enabled() || a.run == nil {
+	if r == nil || a.run == nil || (!r.cfg.Enabled && a.Kind != config.ActionKindUpgrade) {
 		return Result{}, errors.New("actions are off")
 	}
 	ctx, cancel := context.WithTimeout(ctx, r.cfg.Timeout)

@@ -29,7 +29,8 @@ type Actions struct {
 	QBittorrent map[string]ActionQBittorrent `yaml:"qbittorrent"`
 	// Keyed by any name: hosts whose services may be restarted over SSH.
 	SSH map[string]ActionSSH `yaml:"ssh"`
-	// Upgrade offers upgrading Rackward itself (needs install.sh --allow-upgrades).
+	// Upgrade isn't needed any more: the helper install.sh --allow-upgrades
+	// installs is the switch (decision 0164). Configs that have it still load.
 	Upgrade bool `yaml:"upgrade"`
 }
 

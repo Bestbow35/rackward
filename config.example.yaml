@@ -476,7 +476,7 @@ media:
 #   ssh:                     # systemd units that may be restarted
 #     web: { allow: [service_restart], address: "10.0.0.50", user: rackward-actions,
 #            key_file: /etc/rackward/ssh/actions, host_key: "ssh-ed25519 AAAA…", units: [nginx.service] }
-#   upgrade: false           # needs install.sh --allow-upgrades
+# Updating Rackward from the app isn't set here: install.sh --allow-upgrades turns it on (decision 0164).
 
 # --- Alerting (M6) — see docs/decisions/0013, 0015 ------------------------------
 # Targets can also be added on the Alerts page (URL stored encrypted); rules name them either way.

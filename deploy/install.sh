@@ -7,8 +7,8 @@
 #   bash install.sh --binary ./rackward          # use a binary you built (make build)
 #   bash install.sh --help
 #
-# With --allow-upgrades it also installs the helper that lets the app ask for an upgrade
-# (decision 0042).
+# With --allow-upgrades it also installs the helper that lets admins update Rackward
+# from the app (decisions 0042 and 0164).
 #
 # It installs /usr/local/bin/rackward, a `rackward` system user, /etc/rackward/config.yaml
 # (kept if it exists), /etc/rackward/rackward.env (secrets) and the systemd unit, then
@@ -51,9 +51,9 @@ Usage: install.sh [options]
                     visit to the web page creates the admin account. Other users of this
                     host can see it while this runs: RACKWARD_PASSWORD they can't
   --no-start        install, but don't start the service
-  --allow-upgrades  let the app upgrade Rackward when someone asks for it there (also needs
-                    actions.upgrade in config.yaml): a root helper that installs newer
-                    official releases only; kept on later runs
+  --allow-upgrades  let admins update Rackward from the app, with a button:
+                    a root helper that installs newer official releases only, and only when
+                    someone asks; kept on later runs
   --no-allow-upgrades  remove that helper
   --uninstall       remove the service, unit and binary (keeps config and data)
   --purge           with --uninstall: also remove /etc/rackward, /var/lib/rackward and the user
@@ -420,7 +420,7 @@ WantedBy=multi-user.target
 EOF
 	systemctl daemon-reload
 	systemctl enable --now rackward-upgrade.path >/dev/null 2>&1 || warn "couldn't start rackward-upgrade.path"
-	say "An upgrade can be asked for in the app (with actions.enabled and actions.upgrade in config.yaml)"
+	say "Newer releases can be installed from the app, with its Update button (--no-allow-upgrades turns that off)"
 elif [ "$ALLOW_UPGRADES" = 0 ]; then
 	remove_upgrade_helper
 	systemctl daemon-reload
@@ -531,5 +531,9 @@ if [ "$NEWCFG" -eq 1 ] && [ -z "$CONFIG_SRC" ]; then
 	echo "    then: follow Get started in the app; each source has its own step-by-step guide"
 fi
 echo "    updates: the app asks once whether to tell you about new releases (say yes to hear of them)"
-echo "    to update later: run this installer again (README, \"Updating\")"
+if [ -f "$HELPER" ]; then
+	echo "    to update later: press Update in the app, or run this installer again"
+else
+	echo "    to update later: run this installer again (README, \"Updating\"), or once with --allow-upgrades to get an Update button in the app"
+fi
 echo "    logs: journalctl -u rackward -f    config: $CFG"
