@@ -12,7 +12,7 @@ Self-hosted homelab discovery. Rackward reads your router, switches, access poin
 through their own read-only APIs, draws the physical topology down to the switch port, records
 every change, checks every service it finds, watches disks, backups and updates, and sends one alert per
 root cause when something breaks. Its **Home** page is a start page for the whole lab: every web app it found, with live
-numbers from 169 apps' widgets, arranged by dragging and set up in the browser.
+numbers from 170 apps' widgets, arranged by dragging and set up in the browser.
 
 One Go binary with the web UI built in. It installs natively under systemd, on any Linux host or in a
 Proxmox LXC, or runs as a [container](#with-docker).
@@ -41,7 +41,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | | |
 |---|---|
 | **Every app, found** | Each web app Rackward finds gets a card with its icon, status, response time and uptime, its full address and the VM or container it runs in. Groups, tabs, bookmarks and Favorites; typing anywhere searches. |
-| **Widgets** | Live numbers on the cards from [169 apps](docs/widgets.md), ported from Homepage: Pi-hole's blocked queries, Sonarr's queue, Proxmox's guests, qBittorrent's speeds… Set up in the browser, and they can reuse a source you already added. Every widget only reads. An info strip on top holds a greeting, the time, search, the host's resources and the weather. |
+| **Widgets** | Live numbers on the cards from [170 apps](docs/widgets.md), ported from Homepage: Pi-hole's blocked queries, Sonarr's queue, Proxmox's guests, qBittorrent's speeds… Set up in the browser, and they can reuse a source you already added. Every widget only reads. An info strip on top holds a greeting, the time, search, the host's resources and the weather. |
 | **Problems at a glance** | A full disk, a failing container or Radarr's own warning shows on that app's card, with no alerts to set up, next to its disk space, last backup and waiting update. |
 | **Cards of your own** | The weather, a calendar, a clock, a note, a feed, a camera or your network at a glance. |
 | **Arrange it live** | Drag cards, groups, bookmarks and info items where you want them, with a mouse or a finger, and widen a card by its corner. Every change shows as you make it and saves by itself, with Undo; something new is added as soon as it's complete, even if you just click away. Cards can have their own colour, and a built-in wallpaper or an image of your own can sit behind the whole app. |
@@ -103,8 +103,8 @@ restarts and the like are off until `config.yaml` enables them, each with its ow
 
 | | |
 |---|---|
-| **Run against real hardware** | UniFi Network, MikroTik SwitchOS, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, an APC UPS over SNMP, Nginx Proxy Manager, Cloudflare Tunnel, syslog |
-| **Written from the vendor's documentation, not yet run live** | MikroTik RouterOS, SNMP v3's other protocols, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Linksys Velop, Docker and Portainer, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, Traefik, Proxmox Backup Server, restic and Borg status files, NUT, smart plugs, Redfish |
+| **Run against real hardware** | UniFi Network, MikroTik SwitchOS, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, an APC UPS over SNMP, NUT, Docker, Traefik, Proxmox Backup Server, Nginx Proxy Manager, Cloudflare Tunnel, syslog |
+| **Written from the vendor's documentation, not yet run live** | MikroTik RouterOS, SNMP v3's other protocols, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Linksys Velop, Portainer, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, restic and Borg status files, smart plugs, Redfish |
 
 Some features of a tested source are newer than its last live run (TrueNAS apps, for one). The exact state of
 each is in the [setup guide's verification table](docs/setup-guide.md).

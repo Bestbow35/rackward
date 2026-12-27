@@ -6,10 +6,22 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.25.0 — 2026-12-27
 
-- **A container image** for amd64 and arm64: `ghcr.io/bestbow35/rackward`, made with every release. The README says how to run and update it.
-  When an update doesn't start, the version you had runs again by itself, with your data as it was before the update, and the app says so.
+- **Rackward in Docker.** There is an official image for amd64 and arm64, `ghcr.io/bestbow35/rackward`, made with every release. The README has the command, a Compose file, and how to
+  update and go back. When an update doesn't start, the version you had runs again by itself with your data as it was before the update, and the app says so. (Image contributed by zjean.)
+- **Media boxes in Racks.** Add the enclosure in your wall as a box with numbered holes. Shelves and gear go in by hole number, gear lies flat on the backboard or stands upright, at
+  the left, middle or right, so several fit side by side, and the cables are drawn to it like in a rack. (Contributed by secman101.)
+- **HolyArrs on the Media page.** Rackward finds it on your network; a read-only API key is enough. It takes the place of Seerr, Radarr, Sonarr, and Lidarr on the
+  diagram: every request is followed from approval until you can watch it, in HolyArrs' own words, and so are the downloads it started by itself. Library & storage
+  counts what it holds and compares it with your media server, and there is a Home card. (Contributed by ryanm7780.)
+- **A Docker container you delete is gone from Rackward too.** After two scans it leaves the inventory, with its services and checks, and it doesn't alert as gone. Ones that
+  were already listed as gone go by themselves. A stopped container stays and alerts as before. (Contributed by ryanm7780.)
+- **UniFi: access points without a cable are joined to the one they are on.** A U6 Extender, or any access point with a wireless uplink, stood on the map by itself. It now has a
+  dotted line with the band and signal, and the warning about its `vwire` port is gone. (Contributed by ryanm7780.)
+- **Proxmox Backup Server: sync jobs that push are listed.** Only the ones that pull were, so an offsite copy made by a push job was missing from Backups and a failed one wasn't told.
+  If you have sync jobs with a remote, the account also needs the view-only role RemoteAudit on `/remote`: the source's guide has the two lines. (Contributed by ryanm7780.)
+- **Docker, Traefik, Proxmox Backup Server and NUT are checked against real ones**, by ryanm7780: what Rackward shows is what they say themselves. The setup guide has what was compared.
 
 ## v1.24.0 — 2026-12-27
 
