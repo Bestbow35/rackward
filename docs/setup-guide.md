@@ -2693,6 +2693,9 @@ proxmox-backup-manager user create rackward@pbs --comment "Rackward read-only"
 proxmox-backup-manager acl update / Audit --auth-id rackward@pbs
 proxmox-backup-manager user generate-token rackward@pbs rackward
 proxmox-backup-manager acl update / Audit --auth-id 'rackward@pbs!rackward'
+# Sync jobs with a remote are left out of the list, without an error, for who can't see the remote:
+proxmox-backup-manager acl update /remote RemoteAudit --auth-id rackward@pbs
+proxmox-backup-manager acl update /remote RemoteAudit --auth-id 'rackward@pbs!rackward'
 ```
 Copy the token's `value` (a UUID). Verify (read-only):
 ```bash
@@ -2710,7 +2713,7 @@ collectors:
       insecure: true            # PBS's default self-signed certificate
 ```
 Read (GET only): `/version`, `/admin/datastore`, `/status/datastore-usage`, each store's `namespace`,
-`groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc`, and
+`groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc` (sync jobs that pull and that push), and
 `/nodes/localhost/tasks?typefilter=backup` (a backup that failed after a group's last good one).
 
 ### Backup status files (restic, Borg, scripts)

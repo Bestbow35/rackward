@@ -66,7 +66,7 @@ func TestParse(t *testing.T) {
 	for _, j := range b.Jobs {
 		jobs[j.ID] = j
 	}
-	if len(jobs) != 5 {
+	if len(jobs) != 6 {
 		t.Errorf("jobs %+v", b.Jobs)
 	}
 	if j := jobs["verify:v-main"]; j.Type != model.JobVerify || j.LastStatus != model.BackupOK || j.LastSuccess == nil || !j.Enabled {
@@ -79,13 +79,26 @@ func TestParse(t *testing.T) {
 		j.Dest != "offsite ← pbs-02:main" {
 		t.Errorf("sync %+v", j)
 	}
+	if j := jobs["sync:s-push"]; j.LastStatus != model.BackupOK || j.Dest != "main → pbs-03:cloud" {
+		t.Errorf("push sync %+v", j)
+	}
 	if j := jobs["gc:offsite"]; j.Enabled || j.LastStatus != model.BackupOK {
 		t.Errorf("gc offsite (no schedule) %+v", j)
 	}
 }
 
 func TestFetch(t *testing.T) {
+	t.Run("4.x", func(t *testing.T) { testFetch(t, false) })
+	t.Run("before push jobs", func(t *testing.T) { testFetch(t, true) })
+}
+
+// testFetch reads a fake PBS. old = one that refuses the sync-direction parameter (before 3.3); a new one lists the push
+// jobs only when asked.
+func testFetch(t *testing.T, old bool) {
 	raw := load(t)
+	if old {
+		raw[FileSync] = []byte(`{"data": [{"id": "s-offsite", "store": "offsite", "remote": "pbs-02", "remote-store": "main"}]}`)
+	}
 	var mu sync.Mutex
 	var paths []string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +125,13 @@ func TestFetch(t *testing.T) {
 				file = SnapshotsFile(store, ns)
 			}
 		}
+		if dir := r.URL.Query().Get("sync-direction"); file == FileSync && old && dir != "" {
+			http.Error(w, "parameter verification errors", http.StatusBadRequest)
+			return
+		} else if file == FileSync && !old && dir != "all" {
+			_, _ = w.Write([]byte(`{"data": []}`))
+			return
+		}
 		b, ok := raw[file]
 		if !ok {
 			http.NotFound(w, r)
@@ -133,5 +153,17 @@ func TestFetch(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		t.Fatalf("snapshot %+v (paths %v)", snap, paths)
+	}
+	syncs, want := 0, 2
+	if old {
+		want = 1
+	}
+	for _, j := range snap.Backups[0].Jobs {
+		if j.Type == model.JobSync {
+			syncs++
+		}
+	}
+	if syncs != want {
+		t.Errorf("%d sync jobs, want %d", syncs, want)
 	}
 }

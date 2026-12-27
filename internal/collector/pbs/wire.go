@@ -81,6 +81,7 @@ type wireJob struct {
 	Comment     string `json:"comment,omitempty" scrub:"label"`
 	Remote      string `json:"remote,omitempty" scrub:"label"`
 	RemoteStore string `json:"remote-store,omitempty" scrub:"label"`
+	Direction   string `json:"sync-direction,omitempty"` // push | pull; pull when absent
 	Disable     bool   `json:"disable,omitempty"`
 	// last-run-state is "ok", an error message, or absent (never ran).
 	LastState string `json:"last-run-state,omitempty" scrub:"label"`
