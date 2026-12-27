@@ -8,6 +8,10 @@ type Cluster struct {
 	Source    string            `json:"source"`               // collector instance name
 	Workloads []ClusterWorkload `json:"workloads"`
 	Links     []ClusterLink     `json:"links,omitempty"`
+	// Entrances are the addresses its names are answered at: its load balancer's, else its nodes'.
+	Entrances []string `json:"entrances,omitempty"`
+	// Nodes are its machines' addresses: a port it opens is open on every one of them.
+	Nodes []string `json:"nodes,omitempty"`
 }
 
 // ClusterWorkload is an app of a cluster: what its pods belong to, never one pod.

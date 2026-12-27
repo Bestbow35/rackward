@@ -41,6 +41,7 @@ var Names = map[string]string{
 	"tandoor":        "tandoor-recipes",
 	"woodpecker":     "woodpecker-ci",
 	"crafty":         "crafty-controller",
+	"docker":         "docker-engine", // the blue whale
 	"pelican":        "pelican-panel",
 }
 
@@ -48,9 +49,19 @@ var Names = map[string]string{
 // Rackward recognises, so only the picker offers them.
 var Extra = []string{"discord", "matrix", "python", "signal", "slack", "telegram", "whatsapp"}
 
+// Cluster are icons of what runs in a Kubernetes cluster beside the apps: databases, queues, its own parts (decision 0143).
+// The picker offers them too.
+var Cluster = []string{"ceph", "cert-manager", "cilium", "clickhouse", "cloudflared", "coredns", "couchdb", "elasticsearch", "etcd", "flux-cd", "garage",
+	"haproxy", "infisical", "istio", "kafka", "kong", "kubernetes", "kyverno", "loki", "longhorn", "mailhog", "mailpit", "mariadb", "meilisearch", "metallb",
+	"mongodb", "mosquitto", "mysql", "neo4j", "nvidia", "opensearch", "postfix", "postgresql", "qdrant", "rabbitmq", "redis", "renovate", "rook", "tailscale", //nolint:misspell // the MQTT broker is called that
+	"tempo", "thanos", "typesense", "valkey", "velero", "victoriametrics"}
+
+// Sources are icons of what Rackward reads that is no app of its own on Home (decision 0144).
+var Sources = []string{"caddy", "docker", "linksys", "nut", "unifi-drive"}
+
 // Icon is one bundled icon.
 type Icon struct {
-	App     string   `json:"app"`               // the recognised app's slug, or one of Extra
+	App     string   `json:"app"`               // the recognised app's slug, or one of Extra, Cluster or Sources
 	Name    string   `json:"name"`              // dashboard-icons name
 	Aliases []string `json:"aliases,omitempty"` // for the picker's search
 	Type    string   `json:"type"`              // svg | png

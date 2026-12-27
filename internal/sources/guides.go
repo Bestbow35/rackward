@@ -60,9 +60,10 @@ var Categories = []Category{
 		Help: "Proxmox and TrueNAS backups are read with their sources. Add a backup server or a backup script's status file here: Rackward lists every guest and dataset without a recent copy."},
 }
 
-// kindInfo is a kind's category and the one line about what it adds.
+// kindInfo is a kind's category and what it adds: in a few words for the picker, and in full beside its form.
 type kindInfo struct {
 	Category string
+	Short    string
 	Adds     string
 	Guide    Guide
 }
@@ -73,7 +74,8 @@ const (
 
 var guides = map[string]kindInfo{
 	"nut": {Category: "power",
-		Adds: "Every UPS a Network UPS Tools server watches (a UPS on USB to your NAS, Proxmox host or a Pi): on battery or mains, charge, runtime, load and watts, and the machines set to shut down on its signal. A power cut is noticed within seconds.",
+		Short: "Every UPS it watches: battery, runtime, load",
+		Adds:  "Every UPS a Network UPS Tools server watches (a UPS on USB to your NAS, Proxmox host or a Pi): on battery or mains, charge, runtime, load and watts, and the machines set to shut down on its signal. A power cut is noticed within seconds.",
 		Guide: Guide{
 			Needs: []string{
 				"NUT's server (upsd) running on the machine the UPS is plugged into, listening on the network (port 3493). TrueNAS, Synology, Unraid and OPNsense have it built in (their UPS service); on Debian or Proxmox: apt install nut.",
@@ -100,7 +102,8 @@ var guides = map[string]kindInfo{
 			Doc: "§14g Power and UPS",
 		}},
 	"smartplug": {Category: "power",
-		Adds: "One smart plug with a power meter (Shelly or Tasmota): what the thing plugged into it draws, its energy counter and whether the relay is on.",
+		Short: "What one plug draws, and its energy counter",
+		Adds:  "One smart plug with a power meter (Shelly or Tasmota): what the thing plugged into it draws, its energy counter and whether the relay is on.",
 		Guide: Guide{
 			Needs: []string{
 				"A Shelly (Gen1, Plus/Pro Gen2, Gen3) or a plug running Tasmota, on your network, with a fixed address (a DHCP reservation).",
@@ -125,7 +128,8 @@ var guides = map[string]kindInfo{
 			Doc: "§14g Power and UPS",
 		}},
 	"redfish": {Category: "power",
-		Adds: "A server's management controller (Dell iDRAC, HPE iLO, Lenovo XClarity, Supermicro, ASRock Rack…) over Redfish: what the server draws, its temperatures, fans and power supplies (with health alerts), and whether it's on, even when its OS is down.",
+		Short: "Power draw, temperatures, fans, power supplies",
+		Adds:  "A server's management controller (Dell iDRAC, HPE iLO, Lenovo XClarity, Supermicro, ASRock Rack…) over Redfish: what the server draws, its temperatures, fans and power supplies (with health alerts), and whether it's on, even when its OS is down.",
 		Guide: Guide{
 			Needs: []string{
 				"The controller's address (https://<idrac-ip>) and an administrator login to its web page, to create a read-only account.",
@@ -151,7 +155,8 @@ var guides = map[string]kindInfo{
 			Doc: "§14g Power and UPS",
 		}},
 	"pbs": {Category: "backups",
-		Adds: "Your Proxmox Backup Server: datastores, how full they are and when they will be, the newest backup of every guest and host (it counts for the Proxmox guest it came from), verify, prune, sync and garbage-collection jobs, and failed backups.",
+		Short: "Every backup, its jobs, and how full it is",
+		Adds:  "Your Proxmox Backup Server: datastores, how full they are and when they will be, the newest backup of every guest and host (it counts for the Proxmox guest it came from), verify, prune, sync and garbage-collection jobs, and failed backups.",
 		Guide: Guide{
 			Needs: []string{
 				"A shell on the backup server as root (Administration → Shell in its web UI works).",
@@ -175,7 +180,8 @@ var guides = map[string]kindInfo{
 			Doc: "§14d Backups",
 		}},
 	"backup_status": {Category: "backups",
-		Adds: "Backups made by a script (restic, Borg, anything else): the newest copy of each host, and failed runs when the script reports them.",
+		Short: "The newest copy of each host, from your own script",
+		Adds:  "Backups made by a script (restic, Borg, anything else): the newest copy of each host, and failed runs when the script reports them.",
 		Guide: Guide{
 			Needs: []string{
 				"A backup script you can add one line to, and somewhere Rackward can read its output: a web server, or a path on the Rackward host.",
@@ -202,7 +208,8 @@ var guides = map[string]kindInfo{
 			Doc: "§14d Backups",
 		}},
 	"unifi": {Category: "network",
-		Adds: "Every UniFi switch, access point and gateway, their ports, PoE and VLANs, the cables between them (LLDP), every client and the port it's on, and the site's networks: subnets, VLANs, DHCP ranges, reservations and port forwards. Each device's firmware, and newer firmware the controller offers. Each access point's radios and how well it hears each wireless client, for the floor plans' Wi-Fi coverage.",
+		Short: "Switches, access points, ports, clients, networks",
+		Adds:  "Every UniFi switch, access point and gateway, their ports, PoE and VLANs, the cables between them (LLDP), every client and the port it's on, and the site's networks: subnets, VLANs, DHCP ranges, reservations and port forwards. Each device's firmware, and newer firmware the controller offers. Each access point's radios and how well it hears each wireless client, for the floor plans' Wi-Fi coverage.",
 		Guide: Guide{
 			Needs: []string{
 				"The address of your UniFi OS console (UDM, UCG, Cloud Key), UniFi OS Server, or self-hosted Network application.",
@@ -233,7 +240,8 @@ var guides = map[string]kindInfo{
 			Doc: "§3 UniFi Network",
 		}},
 	"mikrotik": {Category: "network",
-		Adds: "A MikroTik router or switch on RouterOS 7: ports, bonds, the MAC table, LLDP neighbours (confirmed cables), IP addresses, LACP partners, bridge VLANs, and the RouterOS / RouterBOOT update its last check found.",
+		Short: "Ports, MAC table, neighbours, VLANs, updates",
+		Adds:  "A MikroTik router or switch on RouterOS 7: ports, bonds, the MAC table, LLDP neighbours (confirmed cables), IP addresses, LACP partners, bridge VLANs, and the RouterOS / RouterBOOT update its last check found.",
 		Guide: Guide{
 			Needs: []string{
 				"RouterOS v7 with the REST API (it comes with www-ssl, the HTTPS service).",
@@ -263,7 +271,8 @@ var guides = map[string]kindInfo{
 			Doc: "§4 MikroTik RouterOS",
 		}},
 	"swos": {Category: "network",
-		Adds: "A MikroTik switch on SwitchOS: ports and link speed, the MAC table (which device is on which port), LAGs and their LACP partners, SFP modules and each port's VLANs.",
+		Short: "Ports, MAC table, LAGs, SFP modules, VLANs",
+		Adds:  "A MikroTik switch on SwitchOS: ports and link speed, the MAC table (which device is on which port), LAGs and their LACP partners, SFP modules and each port's VLANs.",
 		Guide: Guide{
 			Needs: []string{
 				"The switch's address and its admin password (SwitchOS has one account only).",
@@ -285,7 +294,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5 MikroTik SwitchOS",
 		}},
 	"openwrt": {Category: "network",
-		Adds: "An OpenWrt router: its ports, VLANs and networks, the WAN and its state, the ARP table (which hosts are on each network), DHCP leases, port forwards, UPnP mappings, WireGuard servers and peers. Alerts when a VPN tunnel drops or stops answering.",
+		Short: "Ports, VLANs, WAN, DHCP leases, WireGuard",
+		Adds:  "An OpenWrt router: its ports, VLANs and networks, the WAN and its state, the ARP table (which hosts are on each network), DHCP leases, port forwards, UPnP mappings, WireGuard servers and peers. Alerts when a VPN tunnel drops or stops answering.",
 		Guide: Guide{
 			Needs: []string{
 				"OpenWrt 21.02 or newer with LuCI (it provides the /ubus endpoint Rackward reads).",
@@ -324,7 +334,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5a OpenWrt",
 		}},
 	"opnsense": {Category: "network",
-		Adds: "An OPNsense firewall: interfaces and VLANs, each gateway's state (alerts when the WAN is down), the ARP table, DHCP leases, port forwards, WireGuard and OpenVPN peers.",
+		Short: "Interfaces, gateways, DHCP, port forwards, VPNs",
+		Adds:  "An OPNsense firewall: interfaces and VLANs, each gateway's state (alerts when the WAN is down), the ARP table, DHCP leases, port forwards, WireGuard and OpenVPN peers.",
 		Guide: Guide{
 			Needs: []string{
 				"OPNsense 24.1 or newer (port forwards need 26.1: older versions have no API for them).",
@@ -349,7 +360,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5b OPNsense",
 		}},
 	"fritzbox": {Category: "network",
-		Adds: "A FRITZ!Box: every device it knows (name, address, Wi-Fi or cable, online or not) for the map, DHCP leases, firmware updates on the Updates page, and the internet connection's state (alerts when it's down).",
+		Short: "Every device it knows, DHCP, internet connection",
+		Adds:  "A FRITZ!Box: every device it knows (name, address, Wi-Fi or cable, online or not) for the map, DHCP leases, firmware updates on the Updates page, and the internet connection's state (alerts when it's down).",
 		Guide: Guide{
 			Needs: []string{
 				"A FRITZ!Box with FRITZ!OS 7.x or 8.x, and its admin login (to make the user below).",
@@ -373,7 +385,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5e FRITZ!Box",
 		}},
 	"velop": {Category: "network",
-		Adds: "A Linksys Velop mesh: every node, which node each device is on (Wi-Fi with its band and signal), how the nodes reach each other, DHCP leases, firmware updates, and the internet connection's state (alerts when it's down). Works in bridge mode too, without the router parts.",
+		Short: "Mesh nodes, which device is on which, DHCP",
+		Adds:  "A Linksys Velop mesh: every node, which node each device is on (Wi-Fi with its band and signal), how the nodes reach each other, DHCP leases, firmware updates, and the internet connection's state (alerts when it's down). Works in bridge mode too, without the router parts.",
 		Guide: Guide{
 			Needs: []string{
 				"A Velop mesh with its main (parent) node set up. Newest models that only work with the Linksys app may not answer; tell us if yours doesn't.",
@@ -397,7 +410,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5f Linksys Velop",
 		}},
 	"pfsense": {Category: "network",
-		Adds: "A pfSense firewall: interfaces and VLANs, each gateway's state (alerts when the WAN is down), the ARP table, DHCP leases, port forwards, WireGuard and OpenVPN peers.",
+		Short: "Interfaces, gateways, DHCP, port forwards, VPNs",
+		Adds:  "A pfSense firewall: interfaces and VLANs, each gateway's state (alerts when the WAN is down), the ARP table, DHCP leases, port forwards, WireGuard and OpenVPN peers.",
 		Guide: Guide{
 			Needs: []string{
 				"pfSense CE or Plus. pfSense has no API of its own: the first step installs the REST API package v2.",
@@ -424,7 +438,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5c pfSense",
 		}},
 	"pihole": {Category: "network",
-		Adds: "Your Pi-hole: local DNS records and DHCP names give your devices real names; upstreams, blocking on or off (a notice when it's turned off), the DHCP pool, leases and reservations. Its DNS port is checked, so a stopped Pi-hole is one alert.",
+		Short: "Names for your devices, DHCP, blocking on or off",
+		Adds:  "Your Pi-hole: local DNS records and DHCP names give your devices real names; upstreams, blocking on or off (a notice when it's turned off), the DHCP pool, leases and reservations. Its DNS port is checked, so a stopped Pi-hole is one alert.",
 		Guide: Guide{
 			Needs: []string{
 				"Pi-hole v6 (its REST API). Pi-hole 5 isn't supported: update first (pihole -up).",
@@ -446,7 +461,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5d DNS and DHCP servers",
 		}},
 	"adguard": {Category: "network",
-		Adds: "Your AdGuard Home: DNS rewrites, its named clients and DHCP names give devices real names; upstreams, protection on or off, DHCP pool, leases and static leases. Its DNS port is checked.",
+		Short: "Names for your devices, DHCP, protection on or off",
+		Adds:  "Your AdGuard Home: DNS rewrites, its named clients and DHCP names give devices real names; upstreams, protection on or off, DHCP pool, leases and static leases. Its DNS port is checked.",
 		Guide: Guide{
 			Needs: []string{
 				"AdGuard Home 0.107 or newer and its admin login.",
@@ -466,7 +482,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5d DNS and DHCP servers",
 		}},
 	"technitium": {Category: "network",
-		Adds: "Your Technitium DNS Server: records of your zones and DHCP names give devices real names; forwarders, blocking on or off, DHCP scopes, leases and reservations. Its DNS port is checked.",
+		Short: "Names for your devices, zones, DHCP scopes",
+		Adds:  "Your Technitium DNS Server: records of your zones and DHCP names give devices real names; forwarders, blocking on or off, DHCP scopes, leases and reservations. Its DNS port is checked.",
 		Guide: Guide{
 			Needs: []string{
 				"Technitium DNS Server 10 or newer (users and groups) and an admin login.",
@@ -490,7 +507,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5d DNS and DHCP servers",
 		}},
 	"kea": {Category: "network",
-		Adds: "Your Kea DHCPv4 server: subnets, pools, reservations and leases; reservation and lease names name your devices. If the DHCP server stops answering, that's one alert.",
+		Short: "Subnets, pools, reservations and leases",
+		Adds:  "Your Kea DHCPv4 server: subnets, pools, reservations and leases; reservation and lease names name your devices. If the DHCP server stops answering, that's one alert.",
 		Guide: Guide{
 			Needs: []string{
 				"Kea 3 (or 2.x with its Control Agent), and the lease_cmds hook loaded in kea-dhcp4 for leases.",
@@ -517,7 +535,8 @@ var guides = map[string]kindInfo{
 			Doc: "§5d DNS and DHCP servers",
 		}},
 	"snmp": {Category: "network",
-		Adds: "Any switch or router that answers SNMP: ports, link and speed, the MAC table, VLANs, LLDP neighbours when it has them, model and serial. Also a UPS or rack PDU with a network card (APC, Eaton, CyberPower, Tripp Lite…): battery, runtime, load, watts and outlets. And a VMware ESXi host: its VMs with their network cards' MACs, the hardware and the datastores.",
+		Short: "Any switch, router, UPS or PDU that answers SNMP",
+		Adds:  "Any switch or router that answers SNMP: ports, link and speed, the MAC table, VLANs, LLDP neighbours when it has them, model and serial. Also a UPS or rack PDU with a network card (APC, Eaton, CyberPower, Tripp Lite…): battery, runtime, load, watts and outlets. And a VMware ESXi host: its VMs with their network cards' MACs, the hardware and the datastores.",
 		Guide: Guide{
 			Needs: []string{
 				"SNMP turned on in the device's settings (usually under System or Management).",
@@ -543,7 +562,8 @@ var guides = map[string]kindInfo{
 			Doc: "§9 Generic SNMP devices",
 		}},
 	"esxi": {Category: "servers",
-		Adds: "A standalone VMware ESXi host: every VM with its network cards' MACs (which place it on the map behind its switch port), guest OS and power state, the host's vendor, model, serial and ESXi version, and its VMFS and NFS datastores with size and use.",
+		Short: "Every VM, the host's hardware, datastores",
+		Adds:  "A standalone VMware ESXi host: every VM with its network cards' MACs (which place it on the map behind its switch port), guest OS and power state, the host's vendor, model, serial and ESXi version, and its VMFS and NFS datastores with size and use.",
 		Guide: Guide{
 			Needs: []string{
 				"ESXi 6.7 or later (verified on 6.7 U3 and 8.0 U3), standalone or managed by vCenter: Rackward reads the host itself.",
@@ -585,7 +605,8 @@ var guides = map[string]kindInfo{
 			Doc: "§9b VMware ESXi (over SNMP)",
 		}},
 	"proxmox": {Category: "servers",
-		Adds: "Your Proxmox nodes, every VM and LXC with their addresses, bridges and bonds, plus disks, SMART, ZFS pools, storage and when it will be full, backup jobs, each guest's last backup, and the updates waiting (Proxmox VE's newer version, pending packages).",
+		Short: "Nodes, VMs, containers, disks, backups, updates",
+		Adds:  "Your Proxmox nodes, every VM and LXC with their addresses, bridges and bonds, plus disks, SMART, ZFS pools, storage and when it will be full, backup jobs, each guest's last backup, and the updates waiting (Proxmox VE's newer version, pending packages).",
 		Guide: Guide{
 			Needs: []string{
 				"A shell on any Proxmox node as root (Shell in the web UI works).",
@@ -632,7 +653,8 @@ var guides = map[string]kindInfo{
 			Doc: "§2 Proxmox VE",
 		}},
 	"truenas": {Category: "storage",
-		Adds: "Your TrueNAS system, NICs and bonds, installed apps (whether they run, their ports and updates), pools (with scrub and resilver), dataset sizes (for the Media page's storage), disks, temperatures, TrueNAS's own SMART alerts, and which datasets replication, cloud sync or rsync copy off the box, and the TrueNAS update the NAS has found.",
+		Short: "Pools, disks, datasets, apps, updates",
+		Adds:  "Your TrueNAS system, NICs and bonds, installed apps (whether they run, their ports and updates), pools (with scrub and resilver), dataset sizes (for the Media page's storage), disks, temperatures, TrueNAS's own SMART alerts, and which datasets replication, cloud sync or rsync copy off the box, and the TrueNAS update the NAS has found.",
 		Guide: Guide{
 			Needs: []string{
 				"TrueNAS 25.04 or newer (older versions only have the REST API, which isn't supported).",
@@ -654,7 +676,8 @@ var guides = map[string]kindInfo{
 			Doc: "§6 TrueNAS",
 		}},
 	"docker": {Category: "servers",
-		Adds: "A Docker (or Podman) host: every container under the host it runs on, with its image and digest, the ports it publishes (checked and on the start page), its own LAN address on macvlan/ipvlan networks, its health check, and its Homepage labels as Home suggestions.",
+		Short: "Every container, its ports, image and health",
+		Adds:  "A Docker (or Podman) host: every container under the host it runs on, with its image and digest, the ports it publishes (checked and on the start page), its own LAN address on macvlan/ipvlan networks, its health check, and its Homepage labels as Home suggestions.",
 		Guide: Guide{
 			Needs: []string{
 				"SSH to the Docker host, and Docker Compose on it (or docker run).",
@@ -684,7 +707,8 @@ var guides = map[string]kindInfo{
 			Doc: "§8 Docker hosts",
 		}},
 	"portainer": {Category: "servers",
-		Adds: "Every Docker environment a Portainer server manages (local, agents, edge agents that are up): each host's containers, images, published ports, networks and health checks.",
+		Short: "The containers of every environment it manages",
+		Adds:  "Every Docker environment a Portainer server manages (local, agents, edge agents that are up): each host's containers, images, published ports, networks and health checks.",
 		Guide: Guide{
 			Needs: []string{
 				"Portainer 2.x (Community or Business Edition) and a login to it.",
@@ -709,7 +733,8 @@ var guides = map[string]kindInfo{
 			Doc: "§8a Portainer",
 		}},
 	"unraid": {Category: "storage",
-		Adds: "Your Unraid server, its Docker containers and VMs, the array, disks, cache pools, shares (the Media page finds your media on them; Unraid gives sizes for the array and pools only) and parity checks.",
+		Short: "Array, disks, shares, containers and VMs",
+		Adds:  "Your Unraid server, its Docker containers and VMs, the array, disks, cache pools, shares (the Media page finds your media on them; Unraid gives sizes for the array and pools only) and parity checks.",
 		Guide: Guide{
 			Needs: []string{
 				"Unraid 7.2 or newer (the API is built in). On 6.12–7.1, install the Unraid Connect plugin first.",
@@ -730,7 +755,8 @@ var guides = map[string]kindInfo{
 			Doc: "§6a Unraid",
 		}},
 	"synology": {Category: "storage",
-		Adds: "Your Synology NAS: NICs, installed packages, Container Manager containers, VMs, disks, storage pools, volumes and shared folders (with their sizes, for the Media page's storage) and Hyper Backup tasks.",
+		Short: "Volumes, disks, shares, packages, containers",
+		Adds:  "Your Synology NAS: NICs, installed packages, Container Manager containers, VMs, disks, storage pools, volumes and shared folders (with their sizes, for the Media page's storage) and Hyper Backup tasks.",
 		Guide: Guide{
 			Needs: []string{
 				"DSM 7 and an admin login.",
@@ -755,7 +781,8 @@ var guides = map[string]kindInfo{
 			Doc: "§6b Synology",
 		}},
 	"unifi_drive": {Category: "storage",
-		Adds: "Your UniFi NAS: its ports, storage pools and RAID state, every disk and SSD cache (health, temperature), its shared drives with their sizes for the Media page's storage, and UniFi OS and UniFi Drive updates.",
+		Short: "Pools, disks, shared drives, updates",
+		Adds:  "Your UniFi NAS: its ports, storage pools and RAID state, every disk and SSD cache (health, temperature), its shared drives with their sizes for the Media page's storage, and UniFi OS and UniFi Drive updates.",
 		Guide: Guide{
 			Needs: []string{
 				"A UniFi NAS (UNAS) set up with UniFi Drive, and an admin login to it.",
@@ -780,7 +807,8 @@ var guides = map[string]kindInfo{
 			Doc: "§6c UniFi NAS",
 		}},
 	"caddy": {Category: "proxies",
-		Adds: "Every site Caddy serves, where it sends it, and each name's certificate (expiry alerts).",
+		Short: "Every site it serves and its certificate",
+		Adds:  "Every site Caddy serves, where it sends it, and each name's certificate (expiry alerts).",
 		Guide: Guide{
 			Needs: []string{
 				"Access to your Caddyfile. Caddy's admin API has no login and can rewrite your config, so it's never opened directly.",
@@ -803,7 +831,8 @@ var guides = map[string]kindInfo{
 			Doc: "§11b Reverse proxies (Caddy)",
 		}},
 	"npm": {Category: "proxies",
-		Adds: "Every proxy host in Nginx Proxy Manager, where it sends it, and each name's certificate (expiry alerts).",
+		Short: "Every proxy host and its certificate",
+		Adds:  "Every proxy host in Nginx Proxy Manager, where it sends it, and each name's certificate (expiry alerts).",
 		Guide: Guide{
 			Needs: []string{
 				"An admin login to Nginx Proxy Manager or NPMplus (its admin page, usually port 81).",
@@ -825,7 +854,8 @@ var guides = map[string]kindInfo{
 			Doc: "§11b Reverse proxies (Nginx Proxy Manager)",
 		}},
 	"traefik": {Category: "proxies",
-		Adds: "Every router Traefik serves, where it sends it, and each name's certificate (expiry alerts).",
+		Short: "Every router it serves and its certificate",
+		Adds:  "Every router Traefik serves, where it sends it, and each name's certificate (expiry alerts).",
 		Guide: Guide{
 			Needs: []string{
 				"Traefik's API turned on (it's read-only by design).",
@@ -845,7 +875,8 @@ var guides = map[string]kindInfo{
 			Doc: "§11b Reverse proxies (Traefik)",
 		}},
 	"cloudflare": {Category: "proxies",
-		Adds: "The public hostnames of your Cloudflare Tunnels and the service each one sends to.",
+		Short: "Public names and the service behind each",
+		Adds:  "The public hostnames of your Cloudflare Tunnels and the service each one sends to.",
 		Guide: Guide{
 			Needs: []string{
 				"A Cloudflare account with tunnels managed in the dashboard.",
@@ -867,11 +898,13 @@ var guides = map[string]kindInfo{
 			Doc: "§11b Reverse proxies (Cloudflare Tunnel)",
 		}},
 	"kubernetes": {Category: "servers",
-		Adds: "The nodes of a Kubernetes or K3s cluster, its apps with their state and image updates, open ports, Ingress names on Domains, and the Cluster page: what uses what.",
+		Short: "Nodes, apps, the names they answer at, updates",
+		Adds:  "The nodes of a Kubernetes or K3s cluster, its apps with their state and image updates, an uptime check and a Home card for each name and port they answer at, their certificates, and the Cluster page: what uses what.",
 		Guide: Guide{
 			Needs: []string{
 				"kubectl with admin rights on the cluster, once.",
 				"The Rackward host reaches the Kubernetes API (usually port 6443 of a control plane node).",
+				"To check your apps by name, the Rackward host resolves those names like your own computer does, and reaches port 443 of the cluster.",
 			},
 			Steps: []GuideStep{
 				{Text: "Create an account that can only read, and only these lists. It can't read Secrets:",

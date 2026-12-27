@@ -57,9 +57,12 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | **Topology** | Merges what every source sees (LLDP, LACP, MAC tables) into one device per real thing and one link per cable, each with its evidence and a confidence. Bonds, LAGs, guests on hosts, clients behind unmanaged switches. |
 | **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once; an access point can keep its Wi-Fi devices as a Wi-Fi group, so devices that join or roam there fall into place); point at a cable to see both ports, or click it for its VLANs and how it was found. Step through what is down, see what would go down with a device, or follow a VLAN. Undo any move. More than 8 clients on one switch fold into one card. Routers and switches are drawn as their real front, with each cable plugged into its port; server cards list what runs on them, NAS cards their pools and drives; fold the lists or drag a card to any size. |
 | **Front panels** | Each switch and router drawn port by port, in its real colour and shape, with link, activity and PoE lights that blink (embedded NetBox device-type library plus verified layout hints). Click a port to see what's plugged into it. About 160 exact models of common gear are drawn front and back from photos and manuals, and you can describe your own. |
+| **Kubernetes** | The Cluster page draws a Kubernetes or K3s cluster: each app with its state, the names that lead to it, and one cable to every database or service it shares. Every name that answers gets an uptime check, a Home card and its certificate's end date. |
 | **Racks and floor plans** | Draw your 19″ or 10″ racks, mount hardware on both sides and on shelves, and patch cables through patch panels. Place access points and wall jacks on a floor plan, trace a jack to its switch port and estimate Wi-Fi coverage. |
-| **Web apps and network** | Domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach. The port map exports to PDF or CSV, the device list to CSV or Markdown. |
-| **Hand edits** | Add a dumb switch or a cable discovery can't see. Discovered data never overwrites what you entered. |
+| **Web apps and network** | Domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach, where you accept what is meant to be open. The port map exports to PDF or CSV, the device list to CSV or Markdown. |
+| **Hand edits** | Add a dumb switch, a cable or a Wi-Fi connection discovery can't see, and give any device your own name. Discovered data never overwrites what you entered. |
+
+![The Cluster page: the names that lead to each app, the apps with their state, and the databases and services they share](docs/screenshots/cluster.png)
 
 **Watch**
 
@@ -67,7 +70,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 |---|---|
 | **Changes** | Every scan is compared with the last one: devices new or gone, guests started or stopped, links up, down or moved, IPs changed. |
 | **Service checks** | Finds HTTP(S) and TCP services on running VMs, containers and apps and checks them, with uptime and response times. One setting (`services.checks: false`) turns all of it off. |
-| **Health, backups, power** | Disks, pools and storage; what has no backup and what failed; UPS state and power draw. |
+| **Health, backups, power** | Disks, pools and storage, and when they will be full; what has no backup and what failed; UPS state and power draw. |
 | **Updates and configs** | What's outdated and known CVEs; every version of switch, router and guest configs, secrets masked, with side-by-side diffs. |
 | **Alerts and logs** | One message per root cause through ntfy, Telegram, Discord, Slack, email, webhooks and others (shoutrrr). When a host goes down you get "pve-01 unreachable", not one message for each of its 30 services. A switch for everything it can tell you about, by category, says what you get and where. Logs from your sources and syslog in one place. |
 | **Media stack** | Optional: the route from Seerr (or Tofa's own requests) through Sonarr/Radarr, the download client and FileFlows to Plex, Emby, Jellyfin or Tofa, music through Lidarr to Navidrome, and books through Chaptarr to Audiobookshelf, drawn live. Every request is followed through it and grouped by what it waits for, with the reason and a link to where you fix it. |
@@ -86,7 +89,7 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 
 | | |
 |---|---|
-| **API tokens** | Read-only keys for dashboards and scripts, each limited to what it's for, revocable. `/api/summary` gives the lab in a dozen counts, with a ready gethomepage widget. |
+| **API tokens** | Read-only keys for dashboards and scripts, each limited to what it's for, revocable. `/api/summary` gives the lab in a dozen counts, with a ready gethomepage widget. Made in Settings. |
 | **Prometheus and Home Assistant** | `/metrics` for Prometheus (a Grafana dashboard is included), and a Home Assistant `rest:` configuration shown in Settings. |
 | **AI assistants (MCP)** | A read-only MCP server: ask Claude or another assistant what changed this week, why a service is down or where a device is plugged in. It answers from the same data the pages show, and can't change anything. |
 
@@ -100,15 +103,15 @@ restarts and the like are off until `config.yaml` enables them, each with its ow
 
 | | |
 |---|---|
-| **Run against real hardware** | UniFi Network, MikroTik SwitchOS, Proxmox VE, TrueNAS, OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, an APC UPS over SNMP, Nginx Proxy Manager, Cloudflare Tunnel, syslog |
-| **Written from the vendor's documentation, not yet run live** | MikroTik RouterOS, SNMP v3's other protocols, Unraid, Synology, UniFi NAS (UNAS), OPNsense, pfSense, Docker and Portainer, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, Traefik, Proxmox Backup Server, restic and Borg status files, NUT, smart plugs, Redfish |
+| **Run against real hardware** | UniFi Network, MikroTik SwitchOS, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, an APC UPS over SNMP, Nginx Proxy Manager, Cloudflare Tunnel, syslog |
+| **Written from the vendor's documentation, not yet run live** | MikroTik RouterOS, SNMP v3's other protocols, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Linksys Velop, Docker and Portainer, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, Traefik, Proxmox Backup Server, restic and Borg status files, NUT, smart plugs, Redfish |
 
 Some features of a tested source are newer than its last live run (TrueNAS apps, for one). The exact state of
 each is in the [setup guide's verification table](docs/setup-guide.md).
 
 ## Screenshots
 
-All from the built-in demo.
+All from the built-in demo, but the Cluster page above: that is a made-up cluster.
 
 | Home, editing | Device page |
 |---|---|
@@ -157,7 +160,7 @@ bash deploy/proxmox-lxc.sh --binary ./rackward                  # on a Proxmox h
 
 ### Then
 1. Open the printed address and create your admin account (the first visitor does, so do it right away).
-2. On the **Sources** page, add each source with a read-only account. Credentials are stored
+2. On the **Sources** page, pick what you have and add it with a read-only account; each form has its steps beside it. Credentials are stored
    encrypted. [docs/setup-guide.md](docs/setup-guide.md) shows how to create the read-only access
    on each system and how to check that it can't change anything.
 3. The map fills in on the next scan (every 5 minutes, or press **Scan now**).

@@ -11,7 +11,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   (migration `00038`). Check results and finds for a service or device removed meanwhile are ignored. `LoadState` reads it back for the next diff.
 - Upserts never overwrite columns listed in a row's `manual_fields`, enforced in SQL. Only
   `SetManualFields` and `RenameDevice` change the list. Every row carries `source`.
-- `device.reported_name` (migration `00073`, decision 0142): the source's name, always the latest. `RenameDevice` puts the user's in
+- `device.reported_name` (migration `00073`, decision 0142; a test build had it as 72, see `adoptRenameBuild`): the source's name, always the latest. `RenameDevice` puts the user's in
   `name` and locks it; a cycle only ever writes the source's name, so one that began before a rename or a reset can't undo it.
 - `updated_at` changes only when content changes (not on every cycle's `last_seen`).
 - `device.image` / `image_digest` (migration 00022, M14): a container's image and registry digest. Not lockable;
@@ -39,6 +39,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   its host's address) takes over the host's *scanned* service at that port, check and history included. `SyncManualServices` mirrors `services.manual` (keyed by name).
   `service_port(device_id, port, created_at)` (`serviceports.go`, migration `00062`, decision 0125): ports added by hand, written only by the
   API; `WithServicePorts` puts them among a state's hints for `checks.Targets`. `DeleteService` forgets the service's port too.
+  `SaveNames` (migration `00074`, decision 0143): a cluster app's domain names, source `name`, one per app and name; several can share a port, and they never collide with the
+  scanned service there. A removed one is remembered in `service_removed.host`. `service_hint.addr`: where a port is asked when it isn't the device's or its host's address.
   `EditCheck` is the API's edit. `SaveCheckResults` writes a round in **one transaction**: `check_result`,
   check state, the touched hours' `check_rollup` (recomputed from raw results: exact counts + p95), events.
   `PruneChecks` applies retention. Events from cycles and check rounds share `insertEvents` (`service_id` set).

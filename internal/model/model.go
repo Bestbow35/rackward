@@ -266,7 +266,10 @@ type Service struct {
 	Port      int    `json:"port,omitempty"`
 	Protocol  string `json:"protocol,omitempty"` // http | https | tcp
 	URL       string `json:"url,omitempty"`
-	Source    string `json:"source"`
+	// Addr is where the port answers when that is neither the device's own address nor its host's: an app of a cluster, on
+	// one of the cluster's nodes or its load balancer's address (decision 0143).
+	Addr   string `json:"addr,omitempty"`
+	Source string `json:"source"`
 }
 
 // HealthKind is what a health item describes (M7).

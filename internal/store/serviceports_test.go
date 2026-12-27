@@ -86,7 +86,7 @@ func TestRemovedService(t *testing.T) {
 	if got, err := s.RemovedServices(ctx); err != nil || len(got) != 1 || got[0] != (RemovedService{DeviceID: g, Port: 22, Name: "SSH", Removed: now}) {
 		t.Fatalf("removed = %+v, %v", got, err)
 	}
-	if err := s.RestoreService(ctx, g, 22); err != nil || found() != 1 {
+	if err := s.RestoreService(ctx, g, 22, ""); err != nil || found() != 1 {
 		t.Errorf("brought back: %v", err)
 	}
 	if err := s.AddServicePort(ctx, g, 22, now); err != nil || found() != 1 {

@@ -15,7 +15,8 @@ import {
   type SourceTestResult,
 } from "./api";
 import { CodeBlock } from "./CopyButton";
-import { Icon } from "./Icons";
+import { Icon, type IconName } from "./Icons";
+import { iconVars } from "./mediaIcons";
 import { DraftNote, useDraft } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, navigate } from "./route";
@@ -26,17 +27,42 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function runText(s: SourceInfo): { text: string; bad: boolean } {
+type Tone = "up" | "down" | "off" | "wait";
+
+/** How a source is doing, for its card. */
+function runOf(s: SourceInfo): { tone: Tone; text: string } {
   const r = s.last_run;
-  if (!s.enabled) return { text: "off", bad: false };
-  if (!r) return { text: "not read yet", bad: false };
-  if (!r.ok) return { text: r.error ?? "failed", bad: true };
+  if (!s.enabled) return { tone: "off", text: "Turned off" };
+  if (!r) return { tone: "wait", text: "Not read yet" };
+  if (!r.ok) return { tone: "down", text: r.error ?? "Failed" };
   const c = r.counts ?? {};
-  const n = (k: string, one: string, many: string) => (c[k] === 1 ? `1 ${one}` : `${c[k] ?? 0} ${many}`);
-  const parts = [n("devices", "device", "devices")];
-  if (c.guests) parts.push(n("guests", "guest", "guests"));
-  if (c.neighbors) parts.push(n("neighbors", "neighbor", "neighbors"));
-  return { text: `${parts.join(", ")} · ${timeAgo(r.finished)}`, bad: false };
+  const parts = (
+    [
+      ["devices", "device", "devices"],
+      ["guests", "guest", "guests"],
+      ["neighbors", "neighbor", "neighbors"],
+    ] as const
+  )
+    .filter(([k]) => c[k])
+    .map(([k, one, many]) => `${c[k]} ${c[k] === 1 ? one : many}`);
+  return { tone: "up", text: [...parts, timeAgo(r.finished)].join(" · ") };
+}
+
+/** Kinds that are no single product get a drawn icon. */
+const drawn: Record<string, IconName> = {
+  snmp: "cable", kea: "ip", smartplug: "power", redfish: "rack", backup_status: "backup",
+};
+
+function KindLogo({ kind }: { kind?: SourceKind }) {
+  return (
+    <span className={`src-logo ${kind?.icon ? "has-icon" : ""}`} aria-hidden="true">
+      {kind?.icon ? (
+        <span className="tile-icon tile-icon-themed" style={iconVars({ icon: kind.icon, dark: kind.icon_dark })} />
+      ) : (
+        <Icon name={drawn[kind?.kind ?? ""] ?? "sources"} />
+      )}
+    </span>
+  );
 }
 
 interface Draft {
@@ -59,6 +85,7 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
   const [cats, setCats] = useState<SourceCategory[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [err, setErr] = useState("");
+  const [find, setFind] = useState("");
   const load = useCallback(() => {
     if (demo) return;
     api
@@ -97,11 +124,57 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
   }, [addCat, cats.length]);
   const pick = (k: SourceKind) => navigate({ page: "sources", add: k.kind });
 
+  const edit = (s: SourceInfo) =>
+    setDraft({
+      editing: s.name,
+      name: s.name,
+      kind: s.kind,
+      fields: Object.fromEntries(Object.entries(s.fields).map(([k, v]) => [k, typeof v === "number" ? String(v) : v])),
+      secrets: {},
+    });
+  const failed = (e: unknown) => setErr(errText(e));
+  const turn = (s: SourceInfo) => void api.editSource(s.name, { enabled: !s.enabled }).then(load).catch(failed);
+  const remove = (s: SourceInfo) => {
+    if (!window.confirm(`Remove ${s.name}? Devices only it reported are marked gone after two scans.`)) return;
+    void api.removeSource(s.name).then(load).catch(failed);
+  };
+
+  // What needs a look first, then in the order they are set up, the ones turned off last.
+  const place = (s: SourceInfo) => {
+    const tone = runOf(s).tone;
+    const at = cats.findIndex((c) => c.id === kindOf(s.kind)?.category);
+    return (tone === "down" || s.secret_error ? 0 : tone === "off" ? 200 : 100) + (at < 0 ? 99 : at);
+  };
+  const shown = [...(list ?? [])].sort((a, b) => place(a) - place(b));
+  const bad = shown.filter((s) => runOf(s).tone === "down").length;
+  const off = shown.filter((s) => !s.enabled).length;
+  const q = find.trim().toLowerCase();
+  const found = (k: SourceKind) => !q || `${k.label} ${k.kind} ${k.short} ${k.adds}`.toLowerCase().includes(q);
+  const form = draft && kindOf(draft.kind);
+
   return (
     <div className="page">
       <PageBar stream={stream} current="sources" />
       <main className="page-body">
-        <PageHeader title="Sources" sub="Where Rackward reads your network from. Read-only access is enough." />
+        <PageHeader
+          title="Sources"
+          sub={
+            shown.length > 0 ? (
+              <>
+                {shown.length} {shown.length === 1 ? "source" : "sources"}
+                {bad > 0 && (
+                  <>
+                    {" · "}
+                    <b className="bad">{bad} not answering</b>
+                  </>
+                )}
+                {off > 0 && ` · ${off} turned off`}
+              </>
+            ) : (
+              "Where Rackward reads your network from. Read-only access is enough."
+            )
+          }
+        />
         {err && <p className="error">{err}</p>}
         {demo && (
           <section className="card">
@@ -112,9 +185,7 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
             </p>
           </section>
         )}
-        {draft && kindOf(draft.kind) && (
-          <SourceForm draft={draft} kind={kindOf(draft.kind)!} onCancel={cancel} onSaved={saved} />
-        )}
+        {form && <SourceForm draft={draft} kind={form} onCancel={cancel} onSaved={saved} />}
         {!demo && (
           <section className="card">
             <h3>Your sources</h3>
@@ -124,113 +195,95 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
                 one has a step-by-step guide, and the map fills in on the first scan after you save.
               </p>
             )}
-            {list && list.length > 0 && (
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Source</th>
-                    <th>Address</th>
-                    <th>Last read</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((s) => {
-                    const r = runText(s);
-                    return (
-                      <tr key={s.name}>
-                        <td>
-                          <strong>{s.name}</strong> <span className="badge">{kindOf(s.kind)?.label ?? s.kind}</span>
-                          {s.from === "config" && <span className="badge">config.yaml</span>}
-                          {!s.enabled && <span className="badge badge-warn">off</span>}
-                          {s.secret_error && <div className="small bad">{s.secret_error}</div>}
-                        </td>
-                        <td className="mono small">{String(s.fields.url ?? s.fields.target ?? "")}</td>
-                        <td className={`small ${r.bad ? "bad" : ""}`}>{r.text}</td>
-                        <td className="ms-actions">
-                          {s.from === "ui" && (
-                            <>
-                              <button
-                                onClick={() =>
-                                  setDraft({
-                                    editing: s.name,
-                                    name: s.name,
-                                    kind: s.kind,
-                                    fields: Object.fromEntries(Object.entries(s.fields).map(([k, v]) => [k, typeof v === "number" ? String(v) : v])),
-                                    secrets: {},
-                                  })
-                                }
-                              >
-                                Edit
-                              </button>
-                              <button
-                                onClick={() =>
-                                  api
-                                    .editSource(s.name, { enabled: !s.enabled })
-                                    .then(load)
-                                    .catch((e) => setErr(errText(e)))
-                                }
-                              >
-                                {s.enabled ? "Turn off" : "Turn on"}
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (!window.confirm(`Remove ${s.name}? Devices only it reported are marked gone after two scans.`)) return;
-                                  api
-                                    .removeSource(s.name)
-                                    .then(load)
-                                    .catch((e) => setErr(errText(e)));
-                                }}
-                              >
-                                Remove
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            {shown.length > 0 && (
+              <ul className="src-list">
+                {shown.map((s) => {
+                  const kind = kindOf(s.kind);
+                  const r = runOf(s);
+                  return (
+                    <li key={s.name} className={`src-card ${r.tone}`}>
+                      <div className="src-head">
+                        <KindLogo kind={kind} />
+                        <span className="src-name">
+                          <strong>{s.name}</strong>
+                          <span className="muted small">{kind?.label ?? s.kind}</span>
+                        </span>
+                        <span className={`src-dot ${r.tone}`} aria-hidden="true" />
+                      </div>
+                      <p className="src-at mono">{String(s.fields.url ?? s.fields.target ?? "")}</p>
+                      <p className={`src-run small ${r.tone === "down" ? "bad" : "muted"}`} title={r.tone === "down" ? r.text : undefined}>
+                        {r.text}
+                      </p>
+                      {s.secret_error && <p className="small bad">{s.secret_error}</p>}
+                      <div className="src-acts">
+                        {s.from === "ui" ? (
+                          <>
+                            <button onClick={() => edit(s)}>Edit</button>
+                            <button onClick={() => turn(s)}>{s.enabled ? "Turn off" : "Turn on"}</button>
+                            <button className="src-remove" onClick={() => remove(s)}>
+                              Remove
+                            </button>
+                          </>
+                        ) : (
+                          <span className="muted small">
+                            Set in <code>config.yaml</code>
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-            <p className="muted small">
-              Passwords, tokens and keys are stored encrypted (with <code>secret.key</code> next to the database: back it up with
-              the database) and never shown again. A change applies on the next scan, which starts right away.
+            <p className="muted small src-note">
+              Read-only access is enough. Passwords, tokens and keys are stored encrypted (with <code>secret.key</code> next to the
+              database: back it up with the database) and never shown again. A change applies on the next scan, which starts right away.
             </p>
           </section>
         )}
-        {kinds.length > 0 && (
+        {kinds.length > 0 && !form && (
           <section className="card">
-            <h3>Add a source</h3>
-            <p className="muted small">
-              Rackward discovers everything else from these: VMs and containers from your servers, web apps (Services, Home,
-              Media) from those, and cables from your switches. Add them in this order.
-            </p>
+            <div className="src-bar">
+              <div>
+                <h3>Add a source</h3>
+                <p className="muted small">
+                  Add them in this order. Rackward finds the rest from these: VMs and containers from your servers, web apps from
+                  those, and cables from your switches.
+                </p>
+              </div>
+              <input type="search" placeholder="Find a source" aria-label="Find a source" value={find} onChange={(e) => setFind(e.target.value)} />
+            </div>
             {(cats.length ? cats : [{ id: "", label: "", help: "" }]).map((c, i) => {
-              const ks = kinds.filter((k) => !c.id || k.category === c.id);
+              const ks = kinds.filter((k) => (!c.id || k.category === c.id) && found(k));
               if (ks.length === 0) return null;
-              const have = (list ?? []).filter((s) => kindOf(s.kind)?.category === c.id).length;
               return (
                 <div key={c.id} id={`cat-${c.id}`} className={`sp-cat ${addCat === c.id ? "sp-cat-hl" : ""}`}>
                   {c.label && (
                     <h4>
                       <span className="sp-step">{i + 1}</span> {c.label}
-                      {have > 0 && <span className="badge">{have} added</span>}
                     </h4>
                   )}
                   {c.help && <p className="muted small">{c.help}</p>}
-                  <div className="sp-kinds">
-                    {ks.map((k) => (
-                      <button key={k.kind} className="sp-kind" onClick={() => pick(k)} aria-pressed={draft?.kind === k.kind && !draft.editing}>
-                        <strong>{k.label}</strong>
-                        <span className="muted small">{k.adds}</span>
-                      </button>
-                    ))}
+                  <div className="src-kinds">
+                    {ks.map((k) => {
+                      const have = shown.filter((s) => s.kind === k.kind).length;
+                      return (
+                        <button key={k.kind} className="src-kind" onClick={() => pick(k)} title={k.adds}>
+                          <KindLogo kind={k} />
+                          <span className="src-name">
+                            <strong>{k.label}</strong>
+                            <span className="muted small">{k.short}</span>
+                          </span>
+                          {have > 0 && <span className="badge">{have === 1 ? "added" : `${have} added`}</span>}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               );
             })}
-            <p className="muted small">
+            {q && !kinds.some(found) && <p className="muted">Nothing here is called “{find.trim()}”.</p>}
+            <p className="muted small src-note">
               Not listed? A switch or router that speaks SNMP works as an <em>SNMP device</em>. A dumb switch can be added
               by hand on the map (Add → Device).
             </p>

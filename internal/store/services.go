@@ -18,6 +18,7 @@ import (
 const (
 	ServiceScan   = "scan"   // found by discovery
 	ServiceManual = "manual" // from config (services.manual)
+	ServiceName   = "name"   // a cluster app's domain name (decision 0143); its Name is the name
 )
 
 // Check is a service's check and its running state.
@@ -164,13 +165,14 @@ func (s *Store) SaveDiscovered(ctx context.Context, found []Discovered, now time
 			continue
 		}
 		// Removed by the user, maybe while it was being probed.
-		if gone, err := exists(ctx, tx, `SELECT count(*) FROM service_removed WHERE device_id = ? AND port = ?`, f.DeviceID, f.Port); err != nil {
+		if gone, err := exists(ctx, tx, `SELECT count(*) FROM service_removed WHERE device_id = ? AND port = ? AND host = ''`,
+			f.DeviceID, f.Port); err != nil {
 			return nil, fmt.Errorf("store: removed services: %w", err)
 		} else if gone {
 			continue
 		}
 		err := tx.QueryRowContext(ctx, `SELECT id, check_id FROM service WHERE device_id = ? AND port = ?
-			AND source <> 'manual'`, f.DeviceID, f.Port).Scan(&id, &checkID)
+			AND source NOT IN ('manual', 'name')`, f.DeviceID, f.Port).Scan(&id, &checkID)
 		if errors.Is(err, sql.ErrNoRows) && f.Claim != "" {
 			err = tx.QueryRowContext(ctx, `SELECT id, check_id FROM service WHERE device_id = ? AND port = ?
 				AND source = ?`, f.Claim, f.Port, ServiceScan).Scan(&id, &checkID)
@@ -211,6 +213,57 @@ func (s *Store) SaveDiscovered(ctx context.Context, found []Discovered, now time
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("store: commit: %w", err)
+	}
+	return added, nil
+}
+
+// SaveNames records cluster apps' names that answered at now (decision 0143), one service per app and name. A known one gets
+// last_seen and, unless the user edited the check, the current target.
+func (s *Store) SaveNames(ctx context.Context, found []Discovered, now time.Time, intervalS, timeoutS int) ([]int64, error) {
+	var added []int64
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		for _, f := range found {
+			// The app may have been removed, or its name by the user, while it was asked.
+			if there, err := exists(ctx, tx, `SELECT count(*) FROM device WHERE id = ? AND NOT EXISTS
+				(SELECT 1 FROM service_removed WHERE device_id = device.id AND host = ?)`, f.DeviceID, f.Name); err != nil {
+				return fmt.Errorf("store: name: %w", err)
+			} else if !there {
+				continue
+			}
+			var id, checkID int64
+			err := tx.QueryRowContext(ctx, `SELECT id, check_id FROM service WHERE device_id = ? AND name = ? AND source = ?`,
+				f.DeviceID, f.Name, ServiceName).Scan(&id, &checkID)
+			switch {
+			case errors.Is(err, sql.ErrNoRows):
+				if err := tx.QueryRowContext(ctx, `INSERT INTO "check" (kind, target, interval_s, timeout_s, insecure)
+					VALUES (?, ?, ?, ?, ?) RETURNING id`, f.Kind, f.Target, intervalS, timeoutS, b2i(f.Insecure)).Scan(&checkID); err != nil {
+					return fmt.Errorf("store: name's check: %w", err)
+				}
+				if err := tx.QueryRowContext(ctx, `INSERT INTO service (device_id, name, port, protocol, source, check_id,
+					first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, f.DeviceID, f.Name, f.Port, f.Protocol,
+					ServiceName, checkID, ts(now), ts(now)).Scan(&id); err != nil {
+					return fmt.Errorf("store: name: %w", err)
+				}
+				added = append(added, id)
+			case err != nil:
+				return fmt.Errorf("store: name: %w", err)
+			default:
+				if _, err := tx.ExecContext(ctx, `UPDATE service SET port = ?, protocol = ?, last_seen = ? WHERE id = ?`,
+					f.Port, f.Protocol, ts(now), id); err != nil {
+					return fmt.Errorf("store: name %d: %w", id, err)
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE "check" SET kind = ?, target = ?, insecure = ?,
+					updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+					WHERE id = ? AND manual = 0 AND (kind IS NOT ? OR target IS NOT ? OR insecure IS NOT ?)`,
+					f.Kind, f.Target, b2i(f.Insecure), checkID, f.Kind, f.Target, b2i(f.Insecure)); err != nil {
+					return fmt.Errorf("store: name's check %d: %w", checkID, err)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return added, nil
 }
@@ -644,7 +697,7 @@ func (s *Store) DropServices(ctx context.Context, ids []int64) error {
 	defer func() { _ = tx.Rollback() }()
 	for _, id := range ids {
 		var checkID sql.NullInt64
-		err := tx.QueryRowContext(ctx, `SELECT check_id FROM service WHERE id = ? AND source = ?`, id, ServiceScan).Scan(&checkID)
+		err := tx.QueryRowContext(ctx, `SELECT check_id FROM service WHERE id = ? AND source IN (?, ?)`, id, ServiceScan, ServiceName).Scan(&checkID)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -718,13 +771,16 @@ func (s *Store) deleteService(ctx context.Context, id int64, remember time.Time)
 	if err := dropService(ctx, tx, id, checkID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM service_port WHERE device_id = ? AND port = ?`, device, port); err != nil {
+	host := ""
+	if source == ServiceName {
+		host = name
+	} else if _, err := tx.ExecContext(ctx, `DELETE FROM service_port WHERE device_id = ? AND port = ?`, device, port); err != nil {
 		return fmt.Errorf("store: delete service port: %w", err)
 	}
 	if !remember.IsZero() && device != "" && port > 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO service_removed (device_id, port, name, removed_at) VALUES (?, ?, ?, ?)
-			ON CONFLICT (device_id, port) DO UPDATE SET name = excluded.name, removed_at = excluded.removed_at`,
-			device, port, name, ts(remember)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO service_removed (device_id, port, host, name, removed_at) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT (device_id, port, host) DO UPDATE SET name = excluded.name, removed_at = excluded.removed_at`,
+			device, port, host, name, ts(remember)); err != nil {
 			return fmt.Errorf("store: remember the removed service: %w", err)
 		}
 	}

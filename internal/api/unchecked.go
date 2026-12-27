@@ -38,8 +38,8 @@ const uncheckedAfter = 5 * time.Minute
 // own, by host and name. discover: discovery is on, so what has a port and
 // no service was tried. A host's own app (a Synology package) is listed only
 // when it names a port: most of them have none and nothing is missing.
-// One whose service was removed by hand is under Removed instead. A cluster's apps are left out: their ports are the
-// cluster's nodes', and checked there (decision 0139).
+// One whose service was removed by hand is under Removed instead. A cluster's app is listed only when it opens a port:
+// most are meant to be reached from inside the cluster alone, and nothing is missing (decision 0143).
 func unchecked(st *diff.State, svcs []store.Service, byHand []store.ServicePort, removed []store.RemovedService, discover bool, now time.Time) []UncheckedDTO {
 	st = store.WithServicePorts(st, byHand)
 	has := map[string]bool{}
@@ -67,7 +67,7 @@ func unchecked(st *diff.State, svcs []store.Service, byHand []store.ServicePort,
 	for i := range st.Devices {
 		d := &st.Devices[i]
 		ports := hints[d.ID]
-		if !d.Present || d.Status != model.StatusUp || has[d.ID] || d.PortNote == model.PortNoteCluster ||
+		if !d.Present || d.Status != model.StatusUp || has[d.ID] || (d.PortNote == model.PortNoteCluster && len(ports) == 0) ||
 			(d.GuestKind != model.GuestContainer && (d.GuestKind != model.GuestApp || len(ports) == 0)) {
 			continue
 		}

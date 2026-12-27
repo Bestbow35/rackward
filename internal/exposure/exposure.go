@@ -53,14 +53,15 @@ type Item struct {
 
 // Collect lists every exposure. owner tells which device has an address
 // ("" = none known): a reverse proxy's names are exposed when a forward goes
-// to the proxy's device on 80 or 443.
-func Collect(routers []model.RouterInfo, routes []model.Route, owner func(ip string) string) []Item {
+// to the proxy's device on 80 or 443, or to another address the source answers its names at (entrances, which may be nil:
+// a cluster's nodes or its load balancer, decision 0143).
+func Collect(routers []model.RouterInfo, routes []model.Route, owner func(ip string) string, entrances func(source string) []string) []Item {
 	var out []Item
 	type fwdTo struct {
 		item  Item
 		proto string
 	}
-	byDev := map[string][]fwdTo{}
+	byDev, byIP := map[string][]fwdTo{}, map[string][]fwdTo{}
 	for _, ri := range routers {
 		for _, f := range ri.Forwards {
 			if !f.Enabled || f.IntIP == "" {
@@ -81,6 +82,7 @@ func Collect(routers []model.RouterInfo, routes []model.Route, owner func(ip str
 				it.Peer = f.FromNet
 			}
 			out = append(out, it)
+			byIP[f.IntIP] = append(byIP[f.IntIP], fwdTo{it, f.Protocol})
 			if owner != nil {
 				if d := owner(f.IntIP); d != "" {
 					byDev[d] = append(byDev[d], fwdTo{it, f.Protocol})
@@ -130,8 +132,17 @@ func Collect(routers []model.RouterInfo, routes []model.Route, owner func(ip str
 			continue
 		}
 		// A proxy's name is reachable when a forward on 80 / 443 goes to the proxy.
-		for _, f := range byDev[r.DeviceID] {
-			if r.DeviceID == "" || !ProtoTCP(f.proto) {
+		var to []fwdTo
+		if r.DeviceID != "" {
+			to = append(to, byDev[r.DeviceID]...)
+		}
+		if entrances != nil {
+			for _, ip := range entrances(r.Source) {
+				to = append(to, byIP[ip]...)
+			}
+		}
+		for _, f := range to {
+			if !ProtoTCP(f.proto) {
 				continue
 			}
 			ext := f.item.ExtPort

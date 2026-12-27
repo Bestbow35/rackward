@@ -40,7 +40,7 @@ func (s *Store) ServicePorts(ctx context.Context) ([]ServicePort, error) {
 // counts as added now, so it's looked at again.
 func (s *Store) AddServicePort(ctx context.Context, device string, port int, now time.Time) error {
 	// Asking for a port takes back having removed the service there.
-	if err := s.RestoreService(ctx, device, port); err != nil && !errors.Is(err, ErrNotFound) {
+	if err := s.RestoreService(ctx, device, port, ""); err != nil && !errors.Is(err, ErrNotFound) {
 		return err
 	}
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO service_port (device_id, port, created_at) VALUES (?, ?, ?)

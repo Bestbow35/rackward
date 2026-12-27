@@ -55,8 +55,9 @@ type KindSpec struct {
 	// As: a preset, saved under its own kind but read by this collector with
 	// these fields (decision 0060). Empty: the kind is its own collector.
 	As string `json:"as,omitempty"`
-	// Category, Adds and Guide come from guides.go (decision 0027).
+	// Category, Short, Adds and Guide come from guides.go (decision 0027).
 	Category string `json:"category"`
+	Short    string `json:"short"`
 	Adds     string `json:"adds"`
 	Guide    Guide  `json:"guide"`
 }
@@ -365,7 +366,7 @@ func Kinds() []KindSpec {
 	for _, s := range specs {
 		if _, ok := spec(s.Kind); ok {
 			g := guides[s.Kind]
-			s.Category, s.Adds, s.Guide = g.Category, g.Adds, g.Guide
+			s.Category, s.Short, s.Adds, s.Guide = g.Category, g.Short, g.Adds, g.Guide
 			s.Guide.Tips = append(slices.Clone(g.Guide.Tips), addressTips(s.Kind, s.Fields)...)
 			out = append(out, s)
 		}

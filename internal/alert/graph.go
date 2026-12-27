@@ -89,6 +89,8 @@ type Graph struct {
 	aliasOf map[int64]string            // a service at another address of an app (a port forward) → the app
 	health  map[string]*diff.HealthItem // health key → item (M7)
 	feeds   map[string][]string         // device → the devices that power it (M21 feeds; blast radius only)
+	owner   func(string) string         // address → the device that has it
+	doorOf  map[string]int64            // cluster device → the service of the app that answers its names (decision 0143)
 	off     map[string]bool             // off, and may be (decision 0141): neither they nor what runs on them are a problem
 }
 
@@ -98,11 +100,12 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 		ifaces: map[string]*model.Interface{}, links: map[string]*diff.Link{}, linksOf: map[string][]*diff.Link{},
 		svc: map[int64]*store.Service{}, svcsOf: map[string][]*store.Service{}, dist: map[string]int{},
 		parents: map[string][]string{}, apps: map[string]*store.MediaApp{}, reqs: map[string]*store.MediaRequest{},
-		aliasOf: map[int64]string{}, health: map[string]*diff.HealthItem{}}
+		aliasOf: map[int64]string{}, doorOf: map[string]int64{}, health: map[string]*diff.HealthItem{}}
 	if st == nil {
 		st = &diff.State{}
 	}
 	g.off = st.OffOnPurpose()
+	g.owner = diff.Owner(st.Devices, st.Addresses)
 	for i := range st.Health {
 		h := &st.Health[i]
 		g.health[diff.HealthSubject(h.DeviceID, &h.Health)] = h
@@ -145,6 +148,16 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 		g.svc[v.ID] = v
 		if v.DeviceID != "" {
 			g.svcsOf[v.DeviceID] = append(g.svcsOf[v.DeviceID], v)
+		}
+	}
+	for i := range st.Clusters {
+		for _, ip := range st.Clusters[i].Entrances {
+			app := st.ClusterPort(ip, 443)
+			for _, v := range g.svcsOf[app] {
+				if g.doorOf[st.Clusters[i].DeviceID] == 0 && v.Port == 443 && v.Source != store.ServiceName {
+					g.doorOf[st.Clusters[i].DeviceID] = v.ID
+				}
+			}
 		}
 	}
 	g.tree()
@@ -482,7 +495,7 @@ func (g *Graph) dark(id string) (int, bool) {
 		has := false
 		for _, v := range g.svcsOf[did] {
 			c := v.Check
-			if !c.Enabled || c.Status == checks.StatusPaused || c.LastTS.IsZero() {
+			if !c.Enabled || c.Status == checks.StatusPaused || c.LastTS.IsZero() || g.doorShut(v) {
 				continue
 			}
 			if c.LastOK {
@@ -499,6 +512,16 @@ func (g *Graph) dark(id string) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// doorShut: v is a cluster app's name, and the app that answers for all names fails. That says nothing about v's own app.
+func (g *Graph) doorShut(v *store.Service) bool {
+	d := g.dev[v.DeviceID]
+	if v.Source != store.ServiceName || d == nil {
+		return false
+	}
+	door := g.svc[g.doorOf[d.ParentID]]
+	return door != nil && !door.Check.LastTS.IsZero() && !door.Check.LastOK
 }
 
 // chain is key followed by everything it depends on, nearest first.
@@ -543,6 +566,18 @@ func (g *Graph) chain(key string) []string {
 			break
 		}
 		if v := g.svc[serviceOf(key)]; v != nil {
+			// A cluster's app is asked at one of the cluster's machines, and its names through the app that answers them all:
+			// one problem when that is down, not one per name (decision 0143). The app itself comes last: it is the cause when
+			// it is down.
+			if d := g.dev[v.DeviceID]; d != nil && d.PortNote == model.PortNoteCluster {
+				at := v
+				if door := g.svc[g.doorOf[d.ParentID]]; v.Source == store.ServiceName && door != nil {
+					at = door
+					out = append(out, ServiceKey(door.ID))
+					dev(door.DeviceID)
+				}
+				dev(g.owner(checks.TargetHost(at.Check.Target)))
+			}
 			dev(v.DeviceID)
 		}
 	case isHealth(key):
@@ -652,6 +687,10 @@ func (g *Graph) GroupOf(key string) string {
 	switch {
 	case isService(key):
 		if v := g.svc[serviceOf(key)]; v != nil && v.DeviceID != "" {
+			// Names fail together when the cluster's way in or the DNS server does.
+			if d := g.dev[v.DeviceID]; v.Source == store.ServiceName && d != nil && d.ParentID != "" {
+				return DeviceKey(d.ParentID)
+			}
 			return DeviceKey(v.DeviceID)
 		}
 	case isDevice(key):

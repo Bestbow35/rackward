@@ -153,10 +153,10 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = s.each(ctx, "service hints", `SELECT device_id, port, protocol, url, source FROM service_hint
+	err = s.each(ctx, "service hints", `SELECT device_id, port, protocol, url, addr, source FROM service_hint
 		ORDER BY device_id, port, protocol`, func(rows *sql.Rows) error {
 		var v model.Service
-		if err := rows.Scan(&v.DeviceID, &v.Port, &v.Protocol, &v.URL, &v.Source); err != nil {
+		if err := rows.Scan(&v.DeviceID, &v.Port, &v.Protocol, &v.URL, &v.Addr, &v.Source); err != nil {
 			return err
 		}
 		st.Services = append(st.Services, v)
@@ -554,8 +554,8 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 		if !known[v.DeviceID] || v.Port <= 0 {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO service_hint (device_id, port, protocol, url, source)
-			VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, v.DeviceID, v.Port, v.Protocol, v.URL, v.Source); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO service_hint (device_id, port, protocol, url, addr, source)
+			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, v.DeviceID, v.Port, v.Protocol, v.URL, v.Addr, v.Source); err != nil {
 			return nil, fmt.Errorf("store: service hint: %w", err)
 		}
 	}

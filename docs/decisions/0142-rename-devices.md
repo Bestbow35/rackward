@@ -28,3 +28,7 @@ could already lock a field against discovery (`manual_fields`, 0008), but nothin
 ## Consequences
 - A metric's `device` label changes with the name, like it does when the source renames the device. The `id` label doesn't.
 - Events already recorded keep the name they were written with.
+
+**Added in v1.24.0:** the pull request's own build recorded the column as migration 72, which a release uses for the tables of 0141. An install that
+ran it couldn't update (the column was there, the tables weren't). `adoptRenameBuild` in `internal/store/store.go` recognises that database (schema 72 with
+`device.reported_name`), adds the tables and records 73 as done, after the usual copy. Test: `TestUpgradeFromTheRenameBuild`.

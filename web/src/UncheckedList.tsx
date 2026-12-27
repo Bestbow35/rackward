@@ -132,7 +132,7 @@ export function RemovedServices({ list, filter, onChanged }: { list: RemovedServ
   const shown = list.filter((r) => q === "" || [r.device_name, r.name, String(r.port)].some((x) => x.toLowerCase().includes(q)));
   const restore = async (r: RemovedService) => {
     try {
-      await api.restoreService(r.device_id, r.port);
+      await api.restoreService(r.device_id, r.port, r.host);
       setErr("");
       setBack(`${r.name} on ${r.device_name} is back in the list once it answers, usually within a minute.`);
       onChanged();
@@ -148,11 +148,11 @@ export function RemovedServices({ list, filter, onChanged }: { list: RemovedServ
           <p className="small">You removed these, so Rackward doesn't look for them any more.</p>
           <ul>
             {shown.map((r) => (
-              <li key={`${r.device_id}:${r.port}`}>
+              <li key={`${r.device_id}:${r.port}:${r.host ?? ""}`}>
                 <a className="linklike" href={href({ page: "device", id: r.device_id })}>
                   {r.device_name}
                 </a>
-                <span className="muted small">{r.name.includes(String(r.port)) ? r.name : `${r.name} · port ${r.port}`}</span>
+                <span className="muted small">{r.host || r.name.includes(String(r.port)) ? r.name : `${r.name} · port ${r.port}`}</span>
                 <button type="button" className="linklike small" onClick={() => void restore(r)}>
                   Bring back
                 </button>

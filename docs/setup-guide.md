@@ -1600,6 +1600,10 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
 **Read-only:** GET requests only. Of the apps' environment variables, only names of services in the cluster (`db.apps.svc`) are kept; anything else in them, passwords too, is dropped as the
 answer is decoded.
 
+**Names, ports and certificates** (decision 0143): a name in an Ingress or a Knative domain gets an uptime check and a card on Home once it answers. For that the machine Rackward runs on must
+resolve it, as your own computer does, to a private address or your router's; a name that leads to a tunnel or another public proxy isn't checked. For the certificates Rackward connects
+to port 443 of the cluster. A NodePort or LoadBalancer port is checked under its app.
+
 **Not read yet:** Traefik's `IngressRoute`, the Gateway API, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
 
 To take it away: `kubectl delete clusterrolebinding,clusterrole rackward-read; kubectl delete namespace rackward`.
@@ -1918,9 +1922,9 @@ would remove. Nothing changes until you press *Apply*.
 Homepage*, which now keeps Homepage's nested groups as sections.
 
 **The sidebar** starts with Home, Map, Racks, Services, Backups, Power, Updates, Alerts, Logs, Media and Sources;
-**Account** is always at the very bottom. **Settings** lists every page: tick *In sidebar* to
-keep one on the main menu. Drag the tabs to change their order, or press *Rearrange tabs* (on a phone: then drag a
-tab by its grip, or use its arrows). Settings also has the theme and **Export the port map** (a PDF, or CSV spreadsheets with
+**Account** is always at the very bottom. **Settings** lists every page: switch one on to
+keep it in the sidebar. Drag the tabs to change their order, or press *Rearrange tabs* (on a phone: then drag a
+tab by its grip, or use its arrows). Settings also has the theme and size (top corner) and **Export**: the port map (a PDF, or CSV spreadsheets with
 a row per port or per cable), which the map, Racks, Models and each device's page offer too.
 
 ## 11b. Reverse proxies, tunnels and certificates

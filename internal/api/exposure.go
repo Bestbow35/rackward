@@ -161,7 +161,7 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 	}
 
 	owner := diff.Owner(st.Devices, st.Addresses)
-	for _, it := range exposure.Collect(st.Routers, st.Routes, owner) {
+	for _, it := range exposure.Collect(st.Routers, st.Routes, owner, st.Entrances) {
 		d := ExposureDTO{Item: it, RouterName: c.name(it.RouterID), Chain: []Step{}}
 		if t, ok := since[it.Key]; ok {
 			d.Since = &t

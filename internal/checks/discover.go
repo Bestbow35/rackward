@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -73,6 +74,10 @@ type Target struct {
 type Hint struct {
 	Port   int
 	Scheme string // http | https | tcp | ""
+	// Addr: the port is asked there and nowhere else (an app of a cluster, on a node: decision 0143). Claim is the device
+	// that has the address: a service it held at this port moves to the app.
+	Addr  string
+	Claim string
 }
 
 // Key is what a probe depends on: a target is probed again when it changes.
@@ -84,6 +89,9 @@ func (t Target) Key() string {
 	b.WriteString(strings.Join(t.IPs, ","))
 	for _, h := range t.Hints {
 		fmt.Fprintf(&b, "|%s:%d", h.Scheme, h.Port)
+		if h.Addr != "" {
+			b.WriteString("@" + h.Addr)
+		}
 	}
 	for _, p := range t.Skip {
 		fmt.Fprintf(&b, "|-%d", p)
@@ -143,15 +151,32 @@ func Targets(st *diff.State) []Target {
 	}
 	for _, v := range st.Services {
 		if t := byID[v.DeviceID]; t != nil && v.Port > 0 && v.Port < 65536 {
-			h := Hint{Port: v.Port, Scheme: v.Protocol}
+			h := Hint{Port: v.Port, Scheme: v.Protocol, Addr: v.Addr}
 			if !slices.Contains(t.Hints, h) {
 				t.Hints = append(t.Hints, h)
 			}
 		}
 	}
 	sort.Strings(order)
+	owner := diff.Owner(st.Devices, st.Addresses)
 	for _, id := range order {
 		t := byID[id]
+		for i := range t.Hints {
+			h := &t.Hints[i]
+			if h.Addr == "" {
+				continue
+			}
+			if !slices.Contains(t.IPs, h.Addr) {
+				t.HintsOnly = t.HintsOnly || len(t.IPs) == 0
+				t.IPs = append(t.IPs, h.Addr)
+			}
+			// The port is the app's, not the node's (a node that is a VM is probed too).
+			if h.Claim = owner(h.Addr); h.Claim == id {
+				h.Claim = ""
+			} else if n := byID[h.Claim]; n != nil && !slices.Contains(n.Skip, h.Port) {
+				n.Skip = append(n.Skip, h.Port)
+			}
+		}
 		if notGuest[id] {
 			t.HintsOnly = true
 			if len(t.Hints) == 0 {
@@ -239,6 +264,8 @@ type Discoverer struct {
 	DialTimeout time.Duration // per connect; default 1.5s
 	HTTPTimeout time.Duration // per HTTP(S) attempt; default 3s
 	Parallel    int           // connects in flight; default 64
+	// Lookup resolves a name (ProbeName); nil = the system's resolver.
+	Lookup func(ctx context.Context, host string) ([]netip.Addr, error)
 }
 
 func (d *Discoverer) defaults() (ports []Port, dial, httpT time.Duration, par int) {
@@ -275,8 +302,12 @@ func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 		}
 	}
 	hint := map[int]string{}
+	at := map[int]Hint{} // ports asked at one address only
 	for _, h := range t.Hints {
 		hint[h.Port] = h.Scheme
+		if _, dup := at[h.Port]; h.Addr != "" && !dup {
+			at[h.Port] = h
+		}
 		if _, ok := known[h.Port]; !ok {
 			// A well-known port keeps its name ("DNS") even when only hinted.
 			p := Port{Port: h.Port}
@@ -304,6 +335,9 @@ func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 	for _, ip := range t.IPs {
 		for _, port := range list {
 			h := hit{ip, port}
+			if x := at[port].Addr; x != "" && x != ip {
+				continue
+			}
 			wg.Go(func() {
 				select {
 				case sem <- struct{}{}:
@@ -339,7 +373,7 @@ func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 		}
 		p := known[port]
 		_, hinted := hint[port]
-		f := Found{DeviceID: t.DeviceID, IP: ip, Port: port, Hinted: hinted, Claim: t.Parent}
+		f := Found{DeviceID: t.DeviceID, IP: ip, Port: port, Hinted: hinted, Claim: cmp.Or(at[port].Claim, t.Parent)}
 		hostPort := net.JoinHostPort(ip, strconv.Itoa(port))
 		scheme, insecure, tlsPort := "", false, false
 		if !p.TCP && hint[port] != "tcp" {

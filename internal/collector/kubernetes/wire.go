@@ -168,6 +168,13 @@ type IngressList struct {
 type Ingress struct {
 	Metadata ObjectMeta  `json:"metadata"`
 	Spec     IngressSpec `json:"spec"`
+	Status   struct {
+		LoadBalancer struct {
+			Ingress []struct {
+				IP string `json:"ip,omitempty"`
+			} `json:"ingress,omitempty"`
+		} `json:"loadBalancer"`
+	} `json:"status"` // where its names are answered
 }
 
 // IngressSpec holds TLS hosts and HTTP routing rules.

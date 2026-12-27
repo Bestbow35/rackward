@@ -19,13 +19,16 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
+	"github.com/Bestbow35/rackward/internal/collector/proxy"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // Kind is the registered collector kind.
@@ -43,6 +46,7 @@ const (
 	FileDaemonSets   = "daemonsets.json"
 	FileDomains      = "domainmappings.json" // Knative, when the cluster has it
 	FileTraffic      = "traffic.json"        // Istio's numbers, from the Prometheus given
+	FileCerts        = "certs.json"          // what the cluster serves for its HTTPS names, when health is due
 
 	FileMissing = "_missing.txt"
 )
@@ -235,7 +239,61 @@ func (c *Client) Fetch(ctx context.Context) (collector.Raw, error) {
 	if len(missing) > 0 {
 		raw[FileMissing] = []byte(strings.Join(missing, "\n") + "\n")
 	}
+	if collector.HealthDue(ctx, c.name) {
+		if err := c.certs(ctx, raw); err != nil {
+			return nil, err
+		}
+	}
 	return raw, nil
+}
+
+// certs reads the certificate the cluster serves for each HTTPS name, at the first of its entrances that answers. With none
+// answering nothing is said about them, so the last reading stays.
+func (c *Client) certs(ctx context.Context, raw collector.Raw) error {
+	snap, err := c.Parse(raw)
+	if err != nil {
+		return err
+	}
+	hosts := []string{}
+	for _, r := range snap.Routes {
+		if h := proxy.CertHost(r.Host); r.TLS && h != "" && !slices.Contains(hosts, h) {
+			hosts = append(hosts, h)
+		}
+	}
+	slices.Sort(hosts)
+	certs := []proxy.Cert{}
+	if len(hosts) > 0 {
+		var ips []string
+		for _, cl := range snap.Clusters {
+			ips = append(ips, cl.Entrances[:min(3, len(cl.Entrances))]...)
+		}
+		open := make([]bool, len(ips))
+		var wg safe.Group
+		for i, ip := range ips {
+			wg.Go(func() { open[i] = answers(ctx, ip) })
+		}
+		wg.Wait()
+		i := slices.Index(open, true)
+		if i < 0 {
+			return ctx.Err()
+		}
+		at := ips[i]
+		certs = proxy.ReadCerts(ctx, at, httpsPort, hosts)
+	}
+	raw[FileCerts], err = json.Marshal(certs)
+	return err
+}
+
+const httpsPort = 443
+
+func answers(ctx context.Context, ip string) bool {
+	d := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(ip, strconv.Itoa(httpsPort)))
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
 }
 
 // list reads a list whole: the server hands a long one out in pages.

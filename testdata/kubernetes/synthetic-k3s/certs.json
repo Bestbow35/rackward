@@ -1,0 +1,18 @@
+[
+ {
+  "host": "grafana.example.internal",
+  "subject": "grafana.example.internal",
+  "issuer": "Example CA",
+  "sans": [
+   "grafana.example.internal"
+  ],
+  "not_before": "2026-11-01T00:00:00Z",
+  "not_after": "2027-01-30T00:00:00Z",
+  "trusted": true
+ },
+ {
+  "host": "hello.example.internal",
+  "trusted": false,
+  "error": "connection refused"
+ }
+]

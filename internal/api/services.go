@@ -27,7 +27,7 @@ type ServiceData interface {
 	DeleteService(ctx context.Context, id int64) error
 	RemoveService(ctx context.Context, id int64, now time.Time) error
 	RemovedServices(ctx context.Context) ([]store.RemovedService, error)
-	RestoreService(ctx context.Context, device string, port int) error
+	RestoreService(ctx context.Context, device string, port int, host string) error
 	ServicePorts(ctx context.Context) ([]store.ServicePort, error)
 	AddServicePort(ctx context.Context, device string, port int, now time.Time) error
 	RemoveServicePort(ctx context.Context, device string, port int) error
@@ -122,6 +122,7 @@ type RemovedServiceDTO struct {
 	DeviceID   string    `json:"device_id"`
 	DeviceName string    `json:"device_name"`
 	Port       int       `json:"port"`
+	Host       string    `json:"host,omitempty"` // it was a cluster app's domain name (decision 0143)
 	Name       string    `json:"name"`
 	Removed    time.Time `json:"removed_at"`
 }
@@ -291,7 +292,7 @@ func removedServices(ctx context.Context, sd ServiceData, st *diff.State) ([]Rem
 	var out []RemovedServiceDTO
 	for _, r := range list {
 		if n, ok := names[r.DeviceID]; ok {
-			out = append(out, RemovedServiceDTO{DeviceID: r.DeviceID, DeviceName: n, Port: r.Port, Name: r.Name, Removed: r.Removed})
+			out = append(out, RemovedServiceDTO{DeviceID: r.DeviceID, DeviceName: n, Port: r.Port, Host: r.Host, Name: r.Name, Removed: r.Removed})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b RemovedServiceDTO) int {
@@ -475,7 +476,7 @@ func (s *server) deleteService(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// restoreService is DELETE /api/services/removed/{device}/{port}: discovery
+// restoreService is DELETE /api/services/removed/{device}/{port}?host= (host: a cluster app's name): discovery
 // may find it again, and looks within half a minute.
 func (s *server) restoreService(w http.ResponseWriter, r *http.Request) {
 	sd, ok := s.serviceData(w)
@@ -489,7 +490,7 @@ func (s *server) restoreService(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
-	switch err := sd.RestoreService(ctx, r.PathValue("device"), port); {
+	switch err := sd.RestoreService(ctx, r.PathValue("device"), port, r.URL.Query().Get("host")); {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "no such removed service")
 	case err != nil:

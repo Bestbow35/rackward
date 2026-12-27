@@ -12,10 +12,11 @@ import (
 
 // What the user said to leave alone (decision 0135).
 
-// RemovedService is a service removed by hand: discovery leaves its port alone.
+// RemovedService is a service removed by hand: discovery leaves its port alone, or with Host that name (decision 0143).
 type RemovedService struct {
 	DeviceID string
 	Port     int
+	Host     string
 	Name     string
 	Removed  time.Time
 }
@@ -23,11 +24,11 @@ type RemovedService struct {
 // RemovedServices returns them, by device and port.
 func (s *Store) RemovedServices(ctx context.Context) ([]RemovedService, error) {
 	var out []RemovedService
-	err := s.each(ctx, "removed services", `SELECT device_id, port, name, removed_at FROM service_removed ORDER BY device_id, port`,
+	err := s.each(ctx, "removed services", `SELECT device_id, port, host, name, removed_at FROM service_removed ORDER BY device_id, port, host`,
 		func(rows *sql.Rows) error {
 			var r RemovedService
 			var at string
-			if err := rows.Scan(&r.DeviceID, &r.Port, &r.Name, &at); err != nil {
+			if err := rows.Scan(&r.DeviceID, &r.Port, &r.Host, &r.Name, &at); err != nil {
 				return err
 			}
 			r.Removed = parseTS(at)
@@ -37,9 +38,9 @@ func (s *Store) RemovedServices(ctx context.Context) ([]RemovedService, error) {
 	return out, err
 }
 
-// RestoreService lets discovery find a removed service again.
-func (s *Store) RestoreService(ctx context.Context, device string, port int) error {
-	r, err := s.db.ExecContext(ctx, `DELETE FROM service_removed WHERE device_id = ? AND port = ?`, device, port)
+// RestoreService lets discovery find a removed service again. host: it was a name.
+func (s *Store) RestoreService(ctx context.Context, device string, port int, host string) error {
+	r, err := s.db.ExecContext(ctx, `DELETE FROM service_removed WHERE device_id = ? AND port = ? AND host = ?`, device, port, host)
 	if err != nil {
 		return fmt.Errorf("store: restore service: %w", err)
 	}

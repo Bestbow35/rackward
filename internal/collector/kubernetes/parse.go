@@ -4,12 +4,15 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/netip"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/collector/proxy"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -66,7 +69,7 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	sort.Slice(nodes.Items, func(i, j int) bool { return nodes.Items[i].Metadata.Name < nodes.Items[j].Metadata.Name })
 
 	// Names lead to a cluster through any of its nodes. One stands for them, always the same one: the first by name.
-	entry := ""
+	entry, entryIP := "", ""
 	nodeIP := map[string]string{} // address → node
 	for _, n := range nodes.Items {
 		nName := strings.TrimSpace(n.Metadata.Name)
@@ -117,6 +120,9 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 				continue
 			}
 			seenIP[ip], nodeIP[ip] = true, key
+			if key == entry && entryIP == "" && a.Unmap().Is4() {
+				entryIP = ip
+			}
 			if dev.MgmtIP == "" {
 				dev.MgmtIP = ip
 			}
@@ -169,7 +175,7 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 		s := &svcs.Items[i]
 		byName[s.Metadata.Namespace+"/"+s.Metadata.Name] = s
 		if in(s.Metadata.Namespace) {
-			hints(snap, s, entry, nodeIP)
+			hints(snap, s, ws.behind(byName, s.Metadata.Namespace, s.Metadata.Name), entry, entryIP, nodeIP)
 		}
 	}
 
@@ -189,7 +195,17 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	}
 	links.env()
 	links.traffic(&traffic)
-	c := model.Cluster{DeviceKey: clusterKey, Source: name, Workloads: []model.ClusterWorkload{}, Links: links.out}
+	c := model.Cluster{DeviceKey: clusterKey, Source: name, Workloads: []model.ClusterWorkload{}, Links: links.out,
+		Entrances: entrances(ingresses.Items, nodeIP), Nodes: slices.Sorted(maps.Keys(nodeIP))}
+	if b, ok := raw[FileCerts]; ok {
+		var certs []proxy.Cert
+		if err := json.Unmarshal(b, &certs); err != nil {
+			return nil, fmt.Errorf("kubernetes certificates: %w", err)
+		}
+		// With the cluster, not with the node they were read at: that one may be another tomorrow.
+		snap.HealthRead = append(snap.HealthRead, clusterKey)
+		snap.Health = append(snap.Health, proxy.CertHealth(clusterKey, Kind, certs)...)
+	}
 	for _, w := range ws.sorted() {
 		c.Workloads = append(c.Workloads, w.ClusterWorkload)
 	}
@@ -199,18 +215,32 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	return snap, nil
 }
 
-// hints names the ports a service can be reached at from outside the cluster: its own on the nodes a load balancer like K3s's puts
-// it on, else its node port. An address a load balancer hands out besides (MetalLB) is on no node, so the node port stands for it.
-func hints(snap *collector.Snapshot, s *Service, entry string, nodeIP map[string]string) {
+// hints names the ports a service can be reached at from outside the cluster. They belong to the one app behind it (apps), and
+// are asked at the cluster's address for them (decision 0143): the service's own port on a node that a load balancer like
+// K3s's puts it on, or at the private address a load balancer like MetalLB gave it; else its node port. A service with no app
+// or several stays with the node.
+func hints(snap *collector.Snapshot, s *Service, apps []string, entry, entryIP string, nodeIP map[string]string) {
 	kind := strings.ToLower(s.Spec.Type)
 	if entry == "" || kind != "nodeport" && kind != "loadbalancer" {
 		return
 	}
-	on, balanced := entry, false
+	on, addr, balanced, own := entry, entryIP, false, ""
 	for _, x := range s.Status.LoadBalancer.Ingress {
-		if key := nodeIP[strings.TrimSpace(x.IP)]; key != "" && (!balanced || key < on) {
-			on, balanced = key, true
+		a, err := netip.ParseAddr(strings.TrimSpace(x.IP))
+		if err != nil || !a.Unmap().Is4() {
+			continue
 		}
+		ip := a.Unmap().String()
+		if key := nodeIP[ip]; key == "" {
+			if a.Unmap().IsPrivate() && (own == "" || ip < own) {
+				own = ip
+			}
+		} else if !balanced || key < on {
+			on, addr, balanced = key, ip, true
+		}
+	}
+	if !balanced && own != "" && len(apps) == 1 {
+		addr, balanced = own, true
 	}
 	for _, p := range s.Spec.Ports {
 		if p.Protocol != "" && !strings.EqualFold(p.Protocol, "tcp") {
@@ -220,11 +250,33 @@ func hints(snap *collector.Snapshot, s *Service, entry string, nodeIP map[string
 		if balanced {
 			port = p.Port
 		}
-		if port > 0 && port < 65536 {
-			snap.Services = append(snap.Services, model.Service{DeviceKey: on, Name: s.Metadata.Namespace + "/" + s.Metadata.Name,
-				Port: port, Source: Kind})
+		if port <= 0 || port > 65535 {
+			continue
+		}
+		v := model.Service{DeviceKey: on, Name: s.Metadata.Namespace + "/" + s.Metadata.Name, Port: port, Source: Kind}
+		if len(apps) == 1 && addr != "" {
+			v.DeviceKey, v.Addr = "app:"+apps[0], addr
+		}
+		snap.Services = append(snap.Services, v)
+	}
+}
+
+// entrances are the addresses the cluster's names are answered at: what its Ingresses say, else every node.
+func entrances(ingresses []Ingress, nodeIP map[string]string) []string {
+	at := map[string]bool{}
+	for i := range ingresses {
+		for _, x := range ingresses[i].Status.LoadBalancer.Ingress {
+			if a, err := netip.ParseAddr(strings.TrimSpace(x.IP)); err == nil {
+				at[a.Unmap().String()] = true
+			}
 		}
 	}
+	if len(at) == 0 {
+		for ip := range nodeIP {
+			at[ip] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(at))
 }
 
 // linker collects what leads to what: one link per pair, with everything known about it.

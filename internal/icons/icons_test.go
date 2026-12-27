@@ -59,7 +59,7 @@ func TestAppsWithoutIcon(t *testing.T) {
 
 // TestExtraIcons: the picker finds the icons for custom media apps (decision 0138).
 func TestExtraIcons(t *testing.T) {
-	for _, x := range icons.Extra {
+	for _, x := range slices.Concat(icons.Extra, icons.Cluster, icons.Sources) {
 		if _, ok := icons.ForApp(x); !ok {
 			t.Errorf("%s isn't bundled: run make icons", x)
 		}

@@ -75,10 +75,16 @@ func Owner(devices []Device, addrs []model.Address) func(string) string {
 // gone for GoneAfter cycles in a row is exposure_gone. A failed source keeps
 // its routers' and routes' state (see routers, routes), so its exposures stay.
 func (d *differ) exposures(next *State, baseline bool) {
-	items := exposure.Collect(next.Routers, next.Routes, Owner(next.Devices, next.Addresses))
+	items := exposure.Collect(next.Routers, next.Routes, Owner(next.Devices, next.Addresses), next.Entrances)
 	known := map[string]bool{}
 	for _, s := range d.prev.ExposureSources {
 		known[s] = true
+	}
+	// A cluster stored before 0143 without its machines' addresses: names recognised as exposed now were so before.
+	for i := range d.prev.Clusters {
+		if len(d.prev.Clusters[i].Nodes) == 0 {
+			delete(known, d.prev.Clusters[i].Source)
+		}
 	}
 	tracked := map[string]bool{}
 	for _, r := range next.Routers {

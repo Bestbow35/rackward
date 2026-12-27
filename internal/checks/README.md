@@ -17,6 +17,10 @@ Service checks and service discovery (plan §8, decision 0011). **No store acces
   to the container (decision 0029). `Target.Key()` changes when IPs, hints or skipped ports change → probe again.
   A container with neither hints nor an address is no target; Services lists it with the reason
   (`internal/api/unchecked.go`, decision 0125).
+- A hint with `Addr` (decision 0143: a cluster app's port, on a node or its load balancer's address) is asked there only; `Claim` is then the device that has the address,
+  and its own probe skips the port.
+- `Names(*diff.State)` (`names.go`, decision 0143): the domain names that lead to a cluster's apps, one per app and host. `Discoverer.ProbeName` resolves one and asks it, only when
+  every address is one's own (`OwnAddresses`: private, or reported by a source); the check loop saves those that answer as services (`store.SaveNames`).
 - `InternalIPs(*diff.State)`: addresses on a device's own container / VM plumbing (docker0). Never a target; the check loop deletes services
   found there before (decision 0135). Ports of services removed by hand come in as `Skip`.
 - `Discoverer.Probe(ctx, Target)`: TCP connect to `DefaultPorts` (+ hints) on every IP, then for

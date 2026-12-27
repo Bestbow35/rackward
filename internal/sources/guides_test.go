@@ -28,6 +28,8 @@ func TestEveryKindHasAGuide(t *testing.T) {
 			t.Errorf("%s: category %q isn't one of Categories", kind, g.Category)
 		case g.Adds == "":
 			t.Errorf("%s: no \"Adds\" line (what the source gives you)", kind)
+		case g.Short == "" || len(g.Short) > 60:
+			t.Errorf("%s: \"Short\" is the picker's one line: up to 60 characters, not %d", kind, len(g.Short))
 		case len(g.Guide.Needs) == 0 || len(g.Guide.Steps) < 2 || g.Guide.Doc == "":
 			t.Errorf("%s: a guide needs Needs, at least 2 Steps and a Doc section", kind)
 		}

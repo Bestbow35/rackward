@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"net"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ type Service struct {
 	SourceName string // the name its source gives the device: what says which app a guest runs ("" = DeviceName)
 	IsGuest    bool   // a VM or container: its name may say which app it runs
 	Name       string // the user's name for a service from the config ("" for discovered ones)
+	Host       string // checked by its domain name (a cluster's app, decision 0143): what its card is called when nothing says the app
 	Port       int
 	Target     string // the check target URL
 	Insecure   bool   // HTTPS whose certificate doesn't verify
@@ -126,6 +128,7 @@ type member struct {
 	iconKey  string
 	iconHash string
 	domain   string
+	label    string // Service.Host
 }
 
 // Build makes the start page (decision 0024): one tile per app per device,
@@ -141,7 +144,7 @@ func Build(in Input) []Tile {
 		m := member{key: "service:" + strconv.FormatInt(s.ID, 10), kind: "service", url: s.Target,
 			host: u.Hostname(), port: portOf(u), insecure: s.Insecure, status: s.Status, uptime: s.Uptime24h,
 			latency: s.LatencyMS, devID: s.DeviceID, devName: s.DeviceName, srcName: cmp.Or(s.SourceName, s.DeviceName), guest: s.IsGuest, svcID: s.ID,
-			name: s.Name, named: s.Name != "", domain: s.Domain}
+			name: s.Name, named: s.Name != "", domain: s.Domain, label: s.Host}
 		if r, ok := in.Reads[m.key]; ok {
 			m.app = AppBySlug(r.App)
 			if m.app == nil && !m.named {
@@ -268,12 +271,14 @@ func guestNames(ms []member) {
 		}
 	}
 	for _, idx := range unknown {
-		if len(idx) != 1 {
+		// Several names of a cluster's app lead to the same one.
+		if len(idx) != 1 && slices.ContainsFunc(idx, func(i int) bool { return ms[i].label == "" }) {
 			continue
 		}
-		m := &ms[idx[0]]
-		if a := ByGuestName(m.srcName); a != nil && !a.Hidden {
-			m.app = a
+		for _, i := range idx {
+			if a := ByGuestName(ms[i].srcName); a != nil && !a.Hidden {
+				ms[i].app = a
+			}
 		}
 	}
 }
@@ -361,6 +366,8 @@ func fold(ms []member) []Tile {
 		case p.named || (p.app == nil && p.name != ""):
 			t.Name = p.name
 		case p.app != nil:
+		case p.label != "":
+			t.Name = p.label
 		default:
 			t.Name = p.devName
 			if t.Name == "" {
@@ -375,10 +382,13 @@ func fold(ms []member) []Tile {
 			}
 		}
 		for _, m := range list[1:] {
-			t.Also = append(t.Also, Alt{URL: m.url, Label: ":" + strconv.Itoa(m.port)})
+			t.Also = append(t.Also, Alt{URL: m.url, Label: cmp.Or(m.label, ":"+strconv.Itoa(m.port))})
+		}
+		if p.label != "" {
+			t.Domain, t.Address = p.host, p.label // opened and checked by that name already
 		}
 		for _, m := range list {
-			if m.domain == "" {
+			if m.domain == "" || p.label != "" {
 				continue
 			}
 			t.Also = append([]Alt{{URL: t.URL, Label: "direct :" + strconv.Itoa(p.port)}}, t.Also...)

@@ -29,7 +29,7 @@ func TestCollect(t *testing.T) {
 		}
 		return ""
 	}
-	items := Collect(routers, routes, owner)
+	items := Collect(routers, routes, owner, nil)
 	byKind := map[string][]Item{}
 	for _, x := range items {
 		byKind[x.Kind] = append(byKind[x.Kind], x)

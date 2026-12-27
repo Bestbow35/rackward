@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/home"
 	"github.com/Bestbow35/rackward/internal/homeimport"
 	"github.com/Bestbow35/rackward/internal/icons"
+	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/sources"
 	"github.com/Bestbow35/rackward/internal/store"
 	"github.com/Bestbow35/rackward/internal/widgets"
@@ -241,6 +243,9 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 	sourceName := map[string]string{}
 	for _, d := range st.Devices {
 		guest[d.ID], sourceName[d.ID] = d.IsGuest(), d.SourceName()
+		if d.PortNote == model.PortNoteCluster { // "media/jellyfin"
+			sourceName[d.ID] = path.Base(d.SourceName())
+		}
 	}
 	now := time.Now().UTC()
 	rolls, err := hd.Rollups(ctx, now.Truncate(time.Hour).Add(-23*time.Hour))
@@ -282,8 +287,11 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 		if !v.Check.Enabled {
 			hs.Status = "paused"
 		}
-		if v.Source == store.ServiceManual {
+		switch v.Source {
+		case store.ServiceManual:
 			hs.Name = v.Name
+		case store.ServiceName:
+			hs.Host, hs.Domain = v.Name, ""
 		}
 		okN, failN := 0, 0
 		for _, ru := range rolls[v.Check.ID] {

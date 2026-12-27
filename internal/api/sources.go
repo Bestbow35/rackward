@@ -64,7 +64,33 @@ func (s *server) sourceList(w http.ResponseWriter, r *http.Request) {
 	for _, x := range list {
 		out = append(out, SourceDTO{Info: x, LastRun: last[x.Name]})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"sources": out, "kinds": sources.Kinds(), "categories": sources.Categories})
+	writeJSON(w, http.StatusOK, map[string]any{"sources": out, "kinds": sourceKinds(), "categories": sources.Categories})
+}
+
+// sourceLogos: the bundled icon of each source kind that is one product; the others get a drawn one in the UI.
+var sourceLogos = map[string]string{
+	"adguard": "adguard", "caddy": "caddy", "cloudflare": "cloudflared", "docker": "docker", "esxi": "esxi", "fritzbox": "fritzbox",
+	"kubernetes": "kubernetes", "mikrotik": "routeros", "npm": "nginx-proxy-manager", "nut": "nut", "openwrt": "openwrt",
+	"opnsense": "opnsense", "pbs": "proxmox-backup", "pfsense": "pfsense", "pihole": "pihole", "portainer": "portainer",
+	"proxmox": "proxmox", "swos": "swos", "synology": "synology", "technitium": "technitium", "traefik": "traefik",
+	"truenas": "truenas", "unifi": "unifi", "unifi_drive": "unifi-drive", "unraid": "unraid", "velop": "linksys",
+}
+
+// SourceKindDTO is a source kind with its logo (decision 0144).
+type SourceKindDTO struct {
+	sources.KindSpec
+	Icon     string `json:"icon,omitempty"`
+	IconDark string `json:"icon_dark,omitempty"`
+}
+
+func sourceKinds() []SourceKindDTO {
+	kinds := sources.Kinds()
+	out := make([]SourceKindDTO, 0, len(kinds))
+	for _, k := range kinds {
+		light, dark := bundledURLs(sourceLogos[k.Kind])
+		out = append(out, SourceKindDTO{KindSpec: k, Icon: light, IconDark: dark})
+	}
+	return out
 }
 
 func decodeSourceInput(w http.ResponseWriter, r *http.Request) (sources.Input, bool) {

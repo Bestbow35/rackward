@@ -315,6 +315,9 @@ func (s *Store) migrate(ctx context.Context, path string, log *slog.Logger) (str
 		if backup, err = s.copyBefore(ctx, path, from, log); err != nil {
 			return "", err
 		}
+		if err := s.adoptRenameBuild(ctx, from, log); err != nil {
+			return backup, err
+		}
 	}
 	results, err := p.Up(ctx)
 	if err != nil {
@@ -330,6 +333,43 @@ func (s *Store) migrate(ctx context.Context, path string, log *slog.Logger) (str
 	s.schema = v
 	log.Debug("database ready", "schema_version", v)
 	return "", nil
+}
+
+// renameBuild is the schema a build of pull request 12 left: its migration 72 is what a release has as 73.
+const renameBuild = 72
+
+// adoptRenameBuild makes a database that ran a build of pull request 12 (renaming a device) the same as a release's
+// (decision 0142): it has device.reported_name, recorded as 72, but not the tables of the release's 72. Those are added and
+// 73 is recorded as done, which would otherwise fail on the column that is there. Any other database is left alone.
+func (s *Store) adoptRenameBuild(ctx context.Context, from int64, log *slog.Logger) error {
+	if from != renameBuild {
+		return nil
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		renamed, err := exists(ctx, tx, `SELECT count(*) FROM pragma_table_info('device') WHERE name = 'reported_name'`)
+		if err != nil {
+			return fmt.Errorf("store: schema of a test build: %w", err)
+		}
+		if !renamed {
+			return nil
+		}
+		sqlText, err := migrationFS.ReadFile("migrations/00072_accepted.sql")
+		if err != nil {
+			return fmt.Errorf("store: migrations: %w", err)
+		}
+		_, up, _ := strings.Cut(string(sqlText), "-- +goose Up")
+		up, _, _ = strings.Cut(up, "-- +goose Down")
+		// Somebody may have made the tables by hand already.
+		up = strings.ReplaceAll(up, "CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ")
+		if _, err := tx.ExecContext(ctx, up); err != nil {
+			return fmt.Errorf("store: tables a test build lacks: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO goose_db_version (version_id, is_applied) VALUES (?, 1)`, renameBuild+1); err != nil {
+			return fmt.Errorf("store: schema of a test build: %w", err)
+		}
+		log.Info("this database ran a test build of renaming devices: it now has what the release has, and keeps its names")
+		return nil
+	})
 }
 
 // copyBefore copies the database before a migration and records the copy.

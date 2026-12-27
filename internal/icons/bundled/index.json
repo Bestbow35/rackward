@@ -115,6 +115,11 @@
   "type": "svg"
  },
  {
+  "app": "caddy",
+  "name": "caddy",
+  "type": "svg"
+ },
+ {
   "app": "cadvisor",
   "name": "cadvisor",
   "type": "png"
@@ -122,6 +127,16 @@
  {
   "app": "calibre-web",
   "name": "calibre-web",
+  "type": "svg"
+ },
+ {
+  "app": "ceph",
+  "name": "ceph",
+  "type": "svg"
+ },
+ {
+  "app": "cert-manager",
+  "name": "cert-manager",
   "type": "svg"
  },
  {
@@ -149,6 +164,28 @@
   "type": "svg"
  },
  {
+  "app": "cilium",
+  "name": "cilium",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "clickhouse",
+  "name": "clickhouse",
+  "type": "svg"
+ },
+ {
+  "app": "cloudflared",
+  "name": "cloudflared",
+  "aliases": [
+   "argo-tunnel",
+   "cloudflare",
+   "cloudflare-tunnel"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "cockpit",
   "name": "cockpit",
   "type": "svg",
@@ -168,6 +205,19 @@
  {
   "app": "copyparty",
   "name": "copyparty",
+  "type": "svg"
+ },
+ {
+  "app": "coredns",
+  "name": "coredns",
+  "aliases": [
+   "DNS Server"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "couchdb",
+  "name": "couchdb",
   "type": "svg"
  },
  {
@@ -216,6 +266,11 @@
   "type": "svg"
  },
  {
+  "app": "docker",
+  "name": "docker-engine",
+  "type": "svg"
+ },
+ {
   "app": "dockge",
   "name": "dockge",
   "type": "svg"
@@ -251,6 +306,11 @@
   "type": "svg"
  },
  {
+  "app": "elasticsearch",
+  "name": "elasticsearch",
+  "type": "svg"
+ },
+ {
   "app": "emby",
   "name": "emby",
   "type": "svg"
@@ -264,6 +324,11 @@
  {
   "app": "esxi",
   "name": "vmware-esxi",
+  "type": "svg"
+ },
+ {
+  "app": "etcd",
+  "name": "etcd",
   "type": "svg"
  },
  {
@@ -314,6 +379,11 @@
   "type": "svg"
  },
  {
+  "app": "flux-cd",
+  "name": "flux-cd",
+  "type": "svg"
+ },
+ {
   "app": "forgejo",
   "name": "forgejo",
   "aliases": [
@@ -345,6 +415,11 @@
   "name": "fritzbox",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "garage",
+  "name": "garage",
+  "type": "svg"
  },
  {
   "app": "gatus",
@@ -432,6 +507,11 @@
   ],
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "haproxy",
+  "name": "haproxy",
+  "type": "svg"
  },
  {
   "app": "harbor",
@@ -529,8 +609,21 @@
   "type": "svg"
  },
  {
+  "app": "infisical",
+  "name": "infisical",
+  "type": "svg"
+ },
+ {
   "app": "influxdb",
   "name": "influxdb",
+  "type": "svg"
+ },
+ {
+  "app": "istio",
+  "name": "istio",
+  "aliases": [
+   "istio"
+  ],
   "type": "svg"
  },
  {
@@ -580,6 +673,15 @@
   "type": "svg"
  },
  {
+  "app": "kafka",
+  "name": "kafka",
+  "aliases": [
+   "apache-kafka"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "karakeep",
   "name": "karakeep",
   "type": "svg",
@@ -627,9 +729,35 @@
   "type": "svg"
  },
  {
+  "app": "kong",
+  "name": "kong",
+  "aliases": [
+   "ai"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "kopia",
   "name": "kopia",
   "type": "svg"
+ },
+ {
+  "app": "kubernetes",
+  "name": "kubernetes",
+  "aliases": [
+   "K8s"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "kyverno",
+  "name": "kyverno",
+  "aliases": [
+   "kyverno",
+   "policy"
+  ],
+  "type": "png"
  },
  {
   "app": "librenms",
@@ -652,9 +780,31 @@
   "type": "svg"
  },
  {
+  "app": "linksys",
+  "name": "linksys",
+  "aliases": [
+   "linksys-device"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "linkwarden",
   "name": "linkwarden",
   "type": "png"
+ },
+ {
+  "app": "loki",
+  "name": "loki",
+  "type": "svg"
+ },
+ {
+  "app": "longhorn",
+  "name": "longhorn",
+  "aliases": [
+   "Distributed Block Storage"
+  ],
+  "type": "svg"
  },
  {
   "app": "lubelogger",
@@ -667,6 +817,19 @@
   "type": "svg"
  },
  {
+  "app": "mailhog",
+  "name": "mailhog",
+  "aliases": [
+   "Email Testing"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "mailpit",
+  "name": "mailpit",
+  "type": "svg"
+ },
+ {
   "app": "mainsail",
   "name": "mainsail",
   "type": "svg"
@@ -674,6 +837,15 @@
  {
   "app": "maintainerr",
   "name": "maintainerr",
+  "type": "svg"
+ },
+ {
+  "app": "mariadb",
+  "name": "mariadb",
+  "aliases": [
+   "Database",
+   "MariaDB"
+  ],
   "type": "svg"
  },
  {
@@ -702,6 +874,15 @@
   "on_dark": true
  },
  {
+  "app": "meilisearch",
+  "name": "meilisearch",
+  "aliases": [
+   "fast-search-engine",
+   "open-source-search"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "memos",
   "name": "memos",
   "type": "svg"
@@ -710,6 +891,15 @@
   "app": "meshcentral",
   "name": "meshcentral",
   "type": "png"
+ },
+ {
+  "app": "metallb",
+  "name": "metallb",
+  "aliases": [
+   "kubernetes-load-balancer",
+   "service-lb"
+  ],
+  "type": "svg"
  },
  {
   "app": "metube",
@@ -737,6 +927,23 @@
   "on_dark": true
  },
  {
+  "app": "mongodb",
+  "name": "mongodb",
+  "aliases": [
+   "MongoDB"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "mosquitto",
+  "name": "mosquitto",
+  "aliases": [
+   "iot-broker",
+   "mqtt-server"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "motioneye",
   "name": "motioneye",
   "type": "svg",
@@ -756,6 +963,14 @@
   "type": "svg"
  },
  {
+  "app": "mysql",
+  "name": "mysql",
+  "aliases": [
+   "MySQL"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "n8n",
   "name": "n8n",
   "type": "svg"
@@ -763,6 +978,11 @@
  {
   "app": "navidrome",
   "name": "navidrome",
+  "type": "svg"
+ },
+ {
+  "app": "neo4j",
+  "name": "neo4j",
   "type": "svg"
  },
  {
@@ -838,6 +1058,16 @@
   "type": "png"
  },
  {
+  "app": "nut",
+  "name": "nut",
+  "type": "svg"
+ },
+ {
+  "app": "nvidia",
+  "name": "nvidia",
+  "type": "svg"
+ },
+ {
   "app": "nzbget",
   "name": "nzbget",
   "aliases": [
@@ -895,6 +1125,11 @@
  {
   "app": "openmediavault",
   "name": "openmediavault",
+  "type": "svg"
+ },
+ {
+  "app": "opensearch",
+  "name": "opensearch",
   "type": "svg"
  },
  {
@@ -1071,6 +1306,19 @@
   "on_dark": true
  },
  {
+  "app": "postfix",
+  "name": "postfix",
+  "type": "svg"
+ },
+ {
+  "app": "postgresql",
+  "name": "postgresql",
+  "aliases": [
+   "PostgreSQL"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "prometheus",
   "name": "prometheus",
   "type": "svg"
@@ -1128,6 +1376,11 @@
   "type": "svg"
  },
  {
+  "app": "qdrant",
+  "name": "qdrant",
+  "type": "svg"
+ },
+ {
   "app": "qnap",
   "name": "qnap",
   "type": "svg"
@@ -1135,6 +1388,14 @@
  {
   "app": "qui",
   "name": "qui",
+  "type": "svg"
+ },
+ {
+  "app": "rabbitmq",
+  "name": "rabbitmq",
+  "aliases": [
+   "Message Broker"
+  ],
   "type": "svg"
  },
  {
@@ -1153,8 +1414,30 @@
   "type": "svg"
  },
  {
+  "app": "redis",
+  "name": "redis",
+  "aliases": [
+   "In-Memory Database"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "renovate",
+  "name": "renovate",
+  "type": "svg"
+ },
+ {
   "app": "romm",
   "name": "romm",
+  "type": "svg"
+ },
+ {
+  "app": "rook",
+  "name": "rook",
+  "aliases": [
+   "cloud-native-storage",
+   "kubernetes-storage"
+  ],
   "type": "svg"
  },
  {
@@ -1326,6 +1609,12 @@
   "type": "svg"
  },
  {
+  "app": "tailscale",
+  "name": "tailscale",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "tandoor",
   "name": "tandoor-recipes",
   "aliases": [
@@ -1354,6 +1643,16 @@
  {
   "app": "telegram",
   "name": "telegram",
+  "type": "svg"
+ },
+ {
+  "app": "tempo",
+  "name": "tempo",
+  "type": "svg"
+ },
+ {
+  "app": "thanos",
+  "name": "thanos",
   "type": "svg"
  },
  {
@@ -1399,6 +1698,11 @@
   "on_dark": true
  },
  {
+  "app": "typesense",
+  "name": "typesense",
+  "type": "svg"
+ },
+ {
   "app": "unifi",
   "name": "unifi",
   "aliases": [
@@ -1407,6 +1711,11 @@
   ],
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "unifi-drive",
+  "name": "unifi-drive",
+  "type": "png"
  },
  {
   "app": "unmanic",
@@ -1438,6 +1747,15 @@
   "type": "svg"
  },
  {
+  "app": "valkey",
+  "name": "valkey",
+  "aliases": [
+   "in-memory-database",
+   "redis-compatible"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "vault",
   "name": "vault",
   "type": "svg",
@@ -1446,6 +1764,17 @@
  {
   "app": "vaultwarden",
   "name": "vaultwarden",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "velero",
+  "name": "velero",
+  "type": "svg"
+ },
+ {
+  "app": "victoriametrics",
+  "name": "victoriametrics",
   "type": "svg",
   "on_dark": true
  },

@@ -595,6 +595,7 @@ export interface RemovedService {
   device_id: string;
   device_name: string;
   port: number;
+  host?: string; // it was a cluster app's domain name (decision 0143)
   name: string;
   removed_at: string;
 }
@@ -925,8 +926,12 @@ export interface SourceKind {
   help: string;
   fields: SourceField[];
   category: string;
+  /** What it adds in a few words, for the picker; `adds` says it in full. */
+  short: string;
   adds: string;
   guide: SourceGuide;
+  icon?: string; // its logo, for light and dark backgrounds
+  icon_dark?: string;
 }
 export interface SourceCategory {
   id: string;
@@ -3518,8 +3523,8 @@ export const api = {
     call<{ removed: number }>("DELETE", `/api/services/ports/${encodeURIComponent(device)}/${port}`),
   /** Removed for good; again: found again once it answers. */
   removeService: (id: number, again = false) => call<{ removed: number }>("DELETE", `/api/services/${id}${again ? "?again=1" : ""}`),
-  restoreService: (device: string, port: number) =>
-    call<void>("DELETE", `/api/services/removed/${encodeURIComponent(device)}/${port}`),
+  restoreService: (device: string, port: number, host = "") =>
+    call<void>("DELETE", `/api/services/removed/${encodeURIComponent(device)}/${port}${host ? `?host=${encodeURIComponent(host)}` : ""}`),
   alerts: (limit = 50, before = 0) =>
     call<AlertList>("GET", `/api/alerts?limit=${limit}${before ? `&before=${before}` : ""}`).then((l) => ({
       ...l,
@@ -3643,6 +3648,11 @@ export interface ClusterNode {
   device_id?: string;
   hosts: { name: string; device_id?: string }[];
   system?: boolean;
+  icon?: string;
+  icon_dark?: string;
+  /** A domain that is checked: its address and how fast it answered. */
+  url?: string;
+  latency_ms?: number;
 }
 export interface ClusterEdge {
   from: string;

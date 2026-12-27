@@ -151,7 +151,7 @@ func (b *base) Fetch(ctx context.Context) (collector.Raw, error) {
 	var hosts []string
 	seen := map[string]bool{}
 	for _, r := range snap.Routes {
-		h := certHost(r.Host)
+		h := CertHost(r.Host)
 		if r.TLS && r.Enabled && h != "" && !seen[h] {
 			seen[h] = true
 			hosts = append(hosts, h)
@@ -179,9 +179,9 @@ func hostOf(raw string) string {
 	return u.Hostname()
 }
 
-// certHost is the name to ask for in the handshake: a wildcard route is
+// CertHost is the name to ask for in the handshake: a wildcard route is
 // asked for by a name it covers.
-func certHost(h string) string {
+func CertHost(h string) string {
 	h = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(h)), ".")
 	if strings.HasPrefix(h, "*.") {
 		h = "rackward-check" + h[1:]
@@ -311,9 +311,16 @@ func finish(snap *collector.Snapshot, raw collector.Raw, kindLabel string) error
 		return fmt.Errorf("certs.json: %w", err)
 	}
 	snap.HealthRead = append(snap.HealthRead, deviceKey)
+	snap.Health = append(snap.Health, CertHealth(deviceKey, snap.Kind, certs)...)
+	return nil
+}
+
+// CertHealth is one health item per certificate read, kept with the device deviceKey.
+func CertHealth(deviceKey, source string, certs []Cert) []model.Health {
+	var out []model.Health
 	for _, c := range certs {
 		h := model.Health{DeviceKey: deviceKey, Kind: model.HealthCert, Name: c.Host, Status: model.HealthOK,
-			Source: snap.Kind, Detail: map[string]any{}}
+			Source: source, Detail: map[string]any{}}
 		if c.Error != "" {
 			h.Status, h.Reasons = model.HealthUnknown, []string{"no certificate read: " + c.Error}
 		} else {
@@ -327,9 +334,9 @@ func finish(snap *collector.Snapshot, raw collector.Raw, kindLabel string) error
 				h.Status, h.Reasons = model.HealthWarning, []string{"the certificate doesn't name " + c.Host}
 			}
 		}
-		snap.Health = append(snap.Health, h)
+		out = append(out, h)
 	}
-	return nil
+	return out
 }
 
 // coversName reports whether a certificate's names include host.

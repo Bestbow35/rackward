@@ -6,6 +6,20 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.24.0 — 2026-12-27
+
+- **Kubernetes apps are checked by their name.** Every name that leads to an app in your cluster and answers now has an uptime check on Services, a card on Home and, with HTTPS, its
+  certificate's end date. Names that don't resolve on your network, or that lead to someone else's address, are left alone.
+- **Ports of a cluster are listed under their app**, not under the machine that happened to be asked. Checks you already have move over with their history.
+- **Exposure knows the whole cluster.** A port forward to any of its machines, or to its shared address (MetalLB, for example), now shows which app or which names it opens.
+- **One alert when the way into the cluster is down**, not one for every name behind it.
+- **The Cluster page looks like the rest of Rackward.** Figures on top, each app with its icon and state, and one coloured cable for everything that uses the same database or service.
+  Point at a card to see only its own cables. A click shows what it uses, what uses it and where it runs. It fits any screen, and names say whether they answer.
+- **Settings uses the whole screen.** Light or dark and the size are in the top corner, each page has a switch for the sidebar, and the exports are together.
+- **API tokens are readable again.** The list of tokens was drawn over the text below it. Setup for Homepage, Prometheus, Home Assistant and AI assistants is now one tab each, closed until you pick one.
+- **Sources are cards with their logo and state,** the ones that don't answer first. Adding one is a short list with logos and a search.
+- **Installs that ran a test build of renaming devices** (pull request 12) update normally and keep their names. v1.23.0 refused their database.
+
 ## v1.23.0 — 2026-12-27
 
 - **Accept an exposure.** You know that port is open and it is meant to be? *Accept…* on the Exposure page turns it green, with a comment if you like, and stops counting it. If it ever

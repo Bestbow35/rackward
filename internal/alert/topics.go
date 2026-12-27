@@ -85,9 +85,9 @@ var Topics = []Topic{
 		Help: "It runs, but its own health check fails or one of its parts crashed.", Kinds: kinds(model.EventHealthDegraded, model.EventHealthWarning),
 		Health: items(model.HealthContainer), Needs: "a Docker, Kubernetes or TrueNAS source"},
 	{ID: "cert", Category: "services", Level: LevelEssential, Label: "A certificate has expired or is about to",
-		Help: "Browsers will refuse the site.", Kinds: kindsDegraded, Health: items(model.HealthCert), Needs: "a reverse proxy source"},
+		Help: "Browsers will refuse the site.", Kinds: kindsDegraded, Health: items(model.HealthCert), Needs: "a reverse proxy or Kubernetes source"},
 	{ID: "cert.early", Category: "services", Level: LevelRecommended, EarlyOf: "cert", Label: "Also early: two weeks before, or when the name is wrong",
-		Help: "Usually means that automatic renewal stopped working.", Kinds: kindsWarning, Health: items(model.HealthCert), Needs: "a reverse proxy source"},
+		Help: "Usually means that automatic renewal stopped working.", Kinds: kindsWarning, Health: items(model.HealthCert), Needs: "a reverse proxy or Kubernetes source"},
 
 	{ID: "guest_stopped", Category: "guests", Level: LevelEssential, Label: "A VM or container stops",
 		Help: "If its whole server went down, you get one message about the server instead.", Kinds: kinds(model.EventGuestStopped), Needs: "a server source"},

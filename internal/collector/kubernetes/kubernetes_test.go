@@ -149,10 +149,11 @@ func TestParseLinksAndRoutes(t *testing.T) {
 	}
 	var ports []string
 	for _, s := range snap.Services {
-		ports = append(ports, s.DeviceKey+" "+s.Name+" "+strconv.Itoa(s.Port))
+		ports = append(ports, s.DeviceKey+" "+s.Name+" "+strconv.Itoa(s.Port)+" "+s.Addr)
 	}
 	slices.Sort(ports)
-	if want := []string{"node:node-a apps/outside 32080", "node:node-a kube-system/traefik 443", "node:node-a monitoring/grafana 30030"}; !slices.Equal(ports, want) {
+	if want := []string{"app:apps/shop apps/outside 80 10.0.0.200", "app:monitoring/grafana monitoring/grafana 30030 10.0.0.11",
+		"node:node-a kube-system/traefik 443 "}; !slices.Equal(ports, want) {
 		t.Errorf("ports: %q", ports)
 	}
 }
@@ -236,5 +237,35 @@ func TestFetch(t *testing.T) {
 	}
 	if len(snap.Warnings) != 1 || !strings.Contains(snap.Warnings[0], "ingresses") {
 		t.Errorf("a list it may not read is a warning, a missing Knative is none: %v", snap.Warnings)
+	}
+}
+
+// TestEntrances: where the cluster's names are answered, and the certificates it serves there, kept with the cluster
+// (decision 0143).
+func TestEntrances(t *testing.T) {
+	snap := parse(t)
+	c := snap.Clusters[0]
+	if want := []string{"10.0.0.11", "10.0.0.12"}; !slices.Equal(c.Entrances, want) || !slices.Equal(c.Nodes, want) {
+		t.Errorf("entrances %v, nodes %v", c.Entrances, c.Nodes)
+	}
+	certs := map[string]model.HealthStatus{}
+	for _, h := range snap.Health {
+		if h.Kind == model.HealthCert {
+			certs[h.DeviceKey+" "+h.Name] = h.Status
+		}
+	}
+	if certs[clusterKey+" grafana.example.internal"] != model.HealthOK || certs[clusterKey+" hello.example.internal"] != model.HealthUnknown ||
+		len(certs) != 2 || !slices.Contains(snap.HealthRead, clusterKey) {
+		t.Errorf("certificates %v, read %v", certs, snap.HealthRead)
+	}
+	// Not due: nothing is said, so the last reading stays.
+	raw := fixtures(t)
+	delete(raw, FileCerts)
+	if later, err := Parse("k3s-lab", raw); err != nil || slices.Contains(later.HealthRead, clusterKey) {
+		t.Errorf("read without certificates: %v", err)
+	}
+	// Ingresses that name no address are answered on every node.
+	if got := entrances([]Ingress{{}}, map[string]string{"10.0.0.12": "b", "10.0.0.11": "a"}); !slices.Equal(got, c.Nodes) {
+		t.Errorf("without an address: %v", got)
 	}
 }

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
-	"net/url"
+	"maps"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +28,7 @@ type CheckStore interface {
 	RemovedServices(ctx context.Context) ([]store.RemovedService, error)
 	DropServices(ctx context.Context, ids []int64) error
 	SaveDiscovered(ctx context.Context, found []store.Discovered, now time.Time, intervalS, timeoutS int) ([]int64, error)
+	SaveNames(ctx context.Context, found []store.Discovered, now time.Time, intervalS, timeoutS int) ([]int64, error)
 	SyncManualServices(ctx context.Context, list []store.ManualService) error
 	SetCheckStatus(ctx context.Context, ids []int64, status string, now time.Time) error
 	SaveCheckResults(ctx context.Context, outs []store.Outcome, events []model.Event) ([]model.Event, error)
@@ -91,6 +92,11 @@ const (
 	youngFor    = 24 * time.Hour
 	youngRescan = 5 * time.Minute
 )
+
+// NameProber asks a cluster app's domain name (*checks.Discoverer; decision 0143). A Prober without it leaves names alone.
+type NameProber interface {
+	ProbeName(ctx context.Context, n checks.Name, own func(netip.Addr) bool) (checks.Found, bool)
+}
 
 type probeMark struct {
 	key string
@@ -408,7 +414,9 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 	}
 	removed := map[string][]int{}
 	for _, r := range gone {
-		removed[r.DeviceID] = append(removed[r.DeviceID], r.Port)
+		if r.Host == "" {
+			removed[r.DeviceID] = append(removed[r.DeviceID], r.Port)
+		}
 	}
 	firstSeen := map[string]time.Time{}
 	for _, d := range st.Devices {
@@ -453,7 +461,112 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 		l.Log.Info("probed guest", "guest", t.Name, "ips", strings.Join(t.IPs, ","), "open", strings.Join(ports, " "),
 			"new", len(ids), "took", time.Since(start).Round(time.Millisecond))
 	}
-	return added, l.dropMisplaced(ctx, st)
+	if err := l.dropMisplaced(ctx, st); err != nil {
+		return added, err
+	}
+	n, err := l.names(ctx, st, gone)
+	return added + n, err
+}
+
+// names keeps a check for every name that leads to a cluster's app (decision 0143): new ones once they answer, asked every
+// youngRescan until then and every Rescan after; those the cluster no longer has go, whether they answer or not.
+func (l *CheckLoop) names(ctx context.Context, st *diff.State, gone []store.RemovedService) (int, error) {
+	prober, ok := l.Discoverer.(NameProber)
+	if !ok {
+		return 0, nil
+	}
+	svcs, err := l.Store.Services(ctx)
+	if err != nil {
+		return 0, err
+	}
+	type key struct{ device, name string }
+	have := map[key]int64{}
+	for _, v := range svcs {
+		if v.Source == store.ServiceName {
+			have[key{v.DeviceID, v.Name}] = v.ID
+		}
+	}
+	list := checks.Names(st)
+	if len(have) == 0 && len(list) == 0 {
+		return 0, nil
+	}
+	skip := map[key]bool{} // removed by hand, or its app isn't running: nothing answers then
+	for _, r := range gone {
+		if r.Host != "" {
+			skip[key{r.DeviceID, r.Host}] = true
+		}
+	}
+	up := map[string]bool{}
+	for i := range st.Devices {
+		up[st.Devices[i].ID] = st.Devices[i].Present && st.Devices[i].Status == model.StatusUp
+	}
+	drop := maps.Clone(have)
+	// A name whose app is gone stays with it, like every other check of a guest that was deleted.
+	for k := range drop {
+		if host, _, _ := strings.Cut(k.name, "/"); slices.ContainsFunc(st.Routes, func(r model.Route) bool {
+			return strings.EqualFold(r.Host, host) && st.ClusterApp(r) == ""
+		}) {
+			delete(drop, k)
+		}
+	}
+	var due []checks.Name
+	now := l.Now()
+	l.pmu.Lock()
+	for _, n := range list {
+		k := key{n.DeviceID, n.Label()}
+		_, known := have[k]
+		delete(drop, k)
+		if skip[k] || !up[n.DeviceID] {
+			continue
+		}
+		every := l.Rescan
+		if !known {
+			every = min(every, youngRescan)
+		}
+		if mark, seen := l.probed["name:"+n.DeviceID+"|"+n.Label()]; !seen || mark.key != n.Key() || now.Sub(mark.at) >= every {
+			due = append(due, n)
+		}
+	}
+	l.pmu.Unlock()
+	if len(drop) > 0 {
+		if err := l.Store.DropServices(ctx, slices.Sorted(maps.Values(drop))); err != nil {
+			return 0, err
+		}
+		l.Log.Info("names removed: the cluster no longer has them", "names", len(drop))
+	}
+	if len(due) == 0 {
+		return 0, nil
+	}
+	own := checks.OwnAddresses(st)
+	found := make([]store.Discovered, len(due))
+	sem := make(chan struct{}, 8)
+	var wg safe.Group
+	for i, n := range due {
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			if f, ok := prober.ProbeName(ctx, n, own); ok {
+				found[i] = store.Discovered{DeviceID: f.DeviceID, Name: f.Name, Port: f.Port, Protocol: f.Protocol, Kind: string(f.Kind),
+					Target: f.Target, Insecure: f.Insecure}
+			}
+		})
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	found = slices.DeleteFunc(found, func(f store.Discovered) bool { return f.DeviceID == "" })
+	ids, err := l.Store.SaveNames(ctx, found, now.UTC(), int(l.Interval/time.Second), int(l.Timeout/time.Second))
+	if err != nil {
+		return 0, err
+	}
+	l.pmu.Lock()
+	for _, n := range due {
+		l.probed["name:"+n.DeviceID+"|"+n.Label()] = probeMark{key: n.Key(), at: now}
+	}
+	l.pmu.Unlock()
+	l.Log.Info("asked the names of the cluster's apps", "names", len(due), "answered", len(found), "new", len(ids))
+	return len(ids), nil
 }
 
 // dropMisplaced deletes the services earlier versions found at an address that
@@ -481,7 +594,7 @@ func (l *CheckLoop) dropMisplaced(ctx context.Context, st *diff.State) error {
 		if v.Source != store.ServiceScan || v.Check.Manual {
 			continue
 		}
-		ip := targetHost(v.Check.Target)
+		ip := checks.TargetHost(v.Check.Target)
 		if inside[v.DeviceID][ip] || inside[parent[v.DeviceID]][ip] {
 			drop = append(drop, v.ID)
 		}
@@ -494,17 +607,6 @@ func (l *CheckLoop) dropMisplaced(ctx context.Context, st *diff.State) error {
 	}
 	l.Log.Info("services removed: they were checked at an address inside their machine", "services", len(drop))
 	return nil
-}
-
-// targetHost is the host of a check's target: a URL, or host:port.
-func targetHost(target string) string {
-	if u, err := url.Parse(target); err == nil && u.Host != "" {
-		return u.Hostname()
-	}
-	if h, _, err := net.SplitHostPort(target); err == nil {
-		return h
-	}
-	return target
 }
 
 // waiting are the devices with a port added by hand and no service there.

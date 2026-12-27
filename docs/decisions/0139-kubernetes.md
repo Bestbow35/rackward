@@ -19,7 +19,8 @@ guest of its node, and the page read the cluster by itself, only from inside it.
 - **What uses what** is only what is written or counted: an Ingress or Knative domain, a full service name (`db.apps.svc`) in a workload's environment, Istio's requests in a Prometheus the
   user names. A service leads to the workloads its selector picks. Short names (`db`) are not seen, and the page says so.
 - **Environment variables are cut down as they are decoded:** only names of services stay, so a password in one is never kept, stored or recorded. The guide's role can't read Secrets.
-- **Ports** are checked on one node that stands for the cluster, always the same one; K3s's own load balancer at the service's port, others at their node port.
+- **Ports** are checked on one node that stands for the cluster, always the same one; K3s's own load balancer at the service's port, others at their node port. (Since 0143 they belong to
+  the app behind them.)
 - `url: in-cluster` works for those who run Rackward in a cluster themselves. It isn't a supported way to install it, and the form doesn't offer it.
 
 ## Not taken from the contribution

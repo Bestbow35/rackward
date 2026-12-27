@@ -6,7 +6,7 @@ The collectors Rackward reads: `config.yaml` ones (built once, read-only here) a
   A **preset** (`As`, decision 0060) is a form for another kind's collector, listed where people look for it
   (`esxi` → `snmp`, under Servers): stored under its own kind, turned into `As` only by `collectorKind` where the
   collector is validated and built. Its fields must be its collector's (`TestPresetsAreTheirCollectorsFields`).
-  Each carries its `category`, `adds` and step-by-step `guide` from `guides.go` (decision 0027);
+  Each carries its `category`, `short` (the picker's line, decision 0144), `adds` and step-by-step `guide` from `guides.go` (decision 0027);
   `TestEveryKindHasAGuide` fails for a registered collector without a form and a guide.
 - A UI source is built like a config one: its fields → `config.OneCollector` (defaults, validation, **no**
   `${ENV}` expansion) → `collector.BuildOne`. Secrets are opened only to build the collector.

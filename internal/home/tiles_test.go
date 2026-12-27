@@ -221,3 +221,27 @@ func TestBuildLinkFromItsPage(t *testing.T) {
 		t.Errorf("%+v", ts)
 	}
 }
+
+// TestBuildClusterNames: an app of a cluster is opened by its name; several names, or a port besides, are one card (decision 0143).
+func TestBuildClusterNames(t *testing.T) {
+	name := func(id int64, dev, guest, host string) Service {
+		return Service{ID: id, DeviceID: dev, DeviceName: "media/" + guest, SourceName: guest, IsGuest: true, Host: host, Port: 443, Target: "https://" + host + "/"}
+	}
+	tiles := tilesByName(Build(Input{
+		Services: []Service{name(1, "j", "jellyfin", "tv.example.com"), name(2, "j", "jellyfin", "films.example.com"), name(3, "s", "corner-shop", "shop.example.com"),
+			name(4, "g", "grafana", "graphs.example.com"), {ID: 5, DeviceID: "g", DeviceName: "media/grafana", SourceName: "grafana", IsGuest: true, Port: 30300, Target: "http://10.0.0.11:30300/"}},
+		Reads: map[string]Read{"service:4": {OK: true, App: "grafana"}, "service:5": {OK: true, App: "grafana"}},
+	}))
+	if len(tiles) != 3 {
+		t.Fatalf("cards %v", keys(tiles))
+	}
+	if x := tiles["Jellyfin"]; x.URL != "https://tv.example.com/" || x.Domain != "tv.example.com" || len(x.Also) != 1 || x.Also[0].Label != "films.example.com" {
+		t.Errorf("two names %+v", x)
+	}
+	if x := tiles["shop.example.com"]; x.URL != "https://shop.example.com/" || x.Address != "shop.example.com" || len(x.Also) != 0 {
+		t.Errorf("an app nobody knows %+v", x)
+	}
+	if x := tiles["Grafana"]; x.URL != "https://graphs.example.com/" || len(x.Also) != 1 || x.Also[0].Label != ":30300" {
+		t.Errorf("a name and a port %+v", x)
+	}
+}

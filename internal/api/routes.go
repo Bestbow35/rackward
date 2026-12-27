@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net"
@@ -194,13 +195,17 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 		}
 		d.Chain = append(d.Chain, st)
 	}
-	if h := c.certs[rt.DeviceID+"|"+certName(rt.Host)]; h != nil && rt.TLS {
+	if h := cmp.Or(c.certs[rt.DeviceID+"|"+certName(rt.Host)], c.certs[c.clusterOf(rt.Source)+"|"+certName(rt.Host)]); h != nil && rt.TLS {
 		d.Cert = certDTO(h, now)
 	}
 
 	// An app of a cluster has no address of its own: the source knows which one it is.
-	if id := c.inCluster(rt); id != "" {
+	if id := c.ix.st.ClusterApp(rt); id != "" {
 		d.DeviceID, d.Resolved = id, true
+		if v := c.nameService(id, rt); v != nil {
+			d.ServiceID = v.ID
+			d.Chain[0].ServiceID, d.Chain[0].Status = v.ID, v.Check.Status
+		}
 		d.Chain = append(d.Chain, Step{Kind: "backend", Label: rt.Backend}, Step{Kind: "guest", Label: c.name(id), DeviceID: id, Status: c.status(id), Detail: "Kubernetes"})
 		return d
 	}
@@ -224,26 +229,32 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 	return d
 }
 
-// inCluster is the app a Kubernetes route leads to (decision 0139), when it leads to one.
-func (c *chainer) inCluster(rt model.Route) string {
+// clusterOf is the device of a source's cluster, which its certificates are kept with.
+func (c *chainer) clusterOf(source string) string {
 	for i := range c.ix.st.Clusters {
-		cl := &c.ix.st.Clusters[i]
-		if cl.Source != rt.Source {
-			continue
-		}
-		svc, _, _ := strings.Cut(rt.Backend, ".")
-		for _, l := range cl.Links {
-			if l.Host != rt.Host || l.Service != "" && l.Service != svc {
-				continue
-			}
-			for _, w := range cl.Workloads {
-				if w.ID == l.To {
-					return w.DeviceID
-				}
-			}
+		if c.ix.st.Clusters[i].Source == source {
+			return c.ix.st.Clusters[i].DeviceID
 		}
 	}
 	return ""
+}
+
+// nameService is the check of a cluster app's name (decision 0143): the one of its host with this path, else the host's.
+func (c *chainer) nameService(app string, rt model.Route) *store.Service {
+	var host *store.Service
+	for i := range c.svcs {
+		v := &c.svcs[i]
+		if v.Source != store.ServiceName || v.DeviceID != app {
+			continue
+		}
+		if v.Name == strings.ToLower(rt.Host)+strings.TrimSuffix(rt.Path, "/") {
+			return v
+		}
+		if h, _, _ := strings.Cut(v.Name, "/"); h == strings.ToLower(rt.Host) {
+			host = v
+		}
+	}
+	return host
 }
 
 // reach is the chain from an address and port to the switch port: the
@@ -254,6 +265,11 @@ func (c *chainer) reach(bhost, bport, scheme, proxy string, tunnel bool) ([]Step
 	dev := c.deviceFor(bhost, proxy)
 	port, _ := strconv.Atoi(bport)
 	svc := c.serviceFor(dev, bhost, port)
+	if svc == nil {
+		if app := c.ix.st.ClusterPort(bhost, port); app != "" {
+			dev, svc = app, c.serviceFor(app, bhost, port)
+		}
+	}
 	if svc != nil {
 		if dev == "" {
 			dev = svc.DeviceID
@@ -270,9 +286,9 @@ func (c *chainer) reach(bhost, bport, scheme, proxy string, tunnel bool) ([]Step
 	if dev == "" {
 		return out, "", svc
 	}
-	// A container or app answering on its host's address: the chain goes through it.
+	// A container or app answering on its host's address (a cluster's: on a node's): the chain goes through it.
 	if svc != nil && svc.DeviceID != dev {
-		if x := c.ix.devices[svc.DeviceID]; x != nil && x.IsGuest() && x.ParentID == dev {
+		if x := c.ix.devices[svc.DeviceID]; x != nil && x.IsGuest() && (x.ParentID == dev || x.PortNote == model.PortNoteCluster) {
 			dev = svc.DeviceID
 		}
 	}

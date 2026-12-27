@@ -2,7 +2,7 @@
 // client. A card on the Settings page: make a token (shown once), see what each one last did, revoke it.
 import { useCallback, useEffect, useState } from "react";
 import { api, HttpError, type ApiToken, type Summary, type TokenList } from "./api";
-import { CodeBlock, CopyButton } from "./CopyButton";
+import { CodeBlock } from "./CopyButton";
 import { Icon } from "./Icons";
 import { timeAgo } from "./time";
 
@@ -12,6 +12,15 @@ const expiries = [
   { days: 90, label: "In 90 days" },
   { days: 365, label: "In a year" },
 ];
+
+/** What reads Rackward with a token: one shown at a time. */
+const uses = [
+  { id: "homepage", label: "Homepage" },
+  { id: "prometheus", label: "Prometheus" },
+  { id: "homeassistant", label: "Home Assistant" },
+  { id: "ai", label: "AI assistants" },
+  { id: "routes", label: "Everything it can open" },
+] as const;
 
 /** The gethomepage `customapi` widget for this server and token. */
 export function homepageSnippet(origin: string, token: string): string {
@@ -125,6 +134,7 @@ export function ApiTokens() {
   const [days, setDays] = useState(0);
   const [picked, setPicked] = useState<string[]>(["read"]);
   const [made, setMade] = useState<{ token: string; name: string; scopes: string[] } | null>(null);
+  const [use, setUse] = useState<(typeof uses)[number]["id"] | "">("");
   const origin = window.location.origin;
 
   const load = useCallback(() => {
@@ -170,13 +180,15 @@ export function ApiTokens() {
   };
 
   const live = list?.tokens.filter((t) => t.status === "active").length ?? 0;
+  const expires = (t: ApiToken) =>
+    t.status !== "active" ? t.status : t.expires_at ? new Date(t.expires_at).toLocaleDateString() : "never";
   return (
-    <section className="card tk" aria-labelledby="st-tokens">
+    <section className="card tok" aria-labelledby="st-tokens">
       <h3 id="st-tokens">API tokens</h3>
-      <p className="muted small">
+      <p className="muted small tok-intro">
         A token lets a dashboard, Prometheus, Home Assistant or an AI client read Rackward without a login. <b>A token only reads</b>: it
-        can&apos;t change anything, and it never sees notes, config backups, logs, sources, alert targets or accounts. None exists until you
-        make one.
+        can&apos;t change anything, and it never sees config backups, logs, sources, alert targets or accounts. None exists until you make
+        one.
       </p>
       {err && (
         <p className="error" role="alert">
@@ -189,35 +201,53 @@ export function ApiTokens() {
           <Icon name="info" size={16} />
           <span>
             {list.mode === "none"
-              ? "This server has no login (server.auth is none), so nothing asks for a token: a widget can read /api/summary as it is. Tokens are for installs with a login."
+              ? "Making tokens is off here: this server has no login (server.auth is none), so nothing asks for one and a widget can read /api/summary as it is. With a login, you make them below."
               : "Tokens aren't available on this server."}
           </span>
         </p>
       )}
 
-      {list?.enabled && (
+      {list && (
         <>
           <form
-            className="tk-new"
+            className="tok-new"
             onSubmit={(e) => {
               e.preventDefault();
               void make();
             }}
           >
-            <label>
-              Name
-              <input
-                value={name}
-                maxLength={64}
-                placeholder="homepage"
-                onChange={(e) => setName(e.target.value)}
-                aria-describedby="tk-name-help"
-              />
-            </label>
-            <fieldset className="tk-scopes">
+            <fieldset className="tok-fields" disabled={!list.enabled}>
+              <label>
+                Name
+                <input
+                  value={name}
+                  maxLength={64}
+                  placeholder="homepage"
+                  onChange={(e) => setName(e.target.value)}
+                  aria-describedby="tok-name-help"
+                />
+              </label>
+              <label>
+                Expires
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                  {expiries.map((x) => (
+                    <option key={x.days} value={x.days}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="primary" type="submit" disabled={busy || name.trim() === "" || picked.length === 0 || live >= list.max}>
+                <Icon name="plus" size={15} /> Make a token
+              </button>
+              <p id="tok-name-help" className="muted small">
+                Name it after what will use it. Up to {list.max} at a time.
+              </p>
+            </fieldset>
+            <fieldset className="tok-scopes" disabled={!list.enabled}>
               <legend>Can read</legend>
               {list.scopes.map((sc) => (
-                <label key={sc.name} className="tk-scope">
+                <label key={sc.name} className="tok-scope">
                   <input
                     type="checkbox"
                     checked={picked.includes(sc.name)}
@@ -225,64 +255,45 @@ export function ApiTokens() {
                   />
                   <span>
                     <strong>{sc.label}</strong>
-                    <span className="muted small"> {sc.about}</span>
+                    <span className="muted small">{sc.about}</span>
                   </span>
                 </label>
               ))}
             </fieldset>
-            <label>
-              Expires
-              <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                {expiries.map((x) => (
-                  <option key={x.days} value={x.days}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="primary" type="submit" disabled={busy || name.trim() === "" || picked.length === 0 || live >= list.max}>
-              <Icon name="plus" size={15} /> Make a token
-            </button>
-            <p id="tk-name-help" className="muted small tk-help">
-              Name it after what will use it. You can have {list.max} at a time.
-            </p>
           </form>
 
           {made && (
-            <div className="callout tk-made" role="status">
-              <Icon name="info" size={16} />
-              <div>
-                <p>
-                  <strong>
-                    Copy the token for &quot;{made.name}&quot; now: it is shown once.
-                  </strong>{" "}
-                  Rackward keeps only a fingerprint of it, so it can&apos;t be shown again. Lose it and you make another.
-                </p>
-                <CodeBlock code={made.token} />
-                <p className="small muted">
-                  Send it as <code>Authorization: Bearer …</code>, never in an address.
-                  {made.scopes.includes("read") && " For gethomepage, this is the whole widget:"}
-                  {!made.scopes.includes("read") && made.scopes.includes("metrics") && " For Prometheus, save it in a file of its own and scrape like this:"}
-                </p>
-                {made.scopes.includes("read") && <CodeBlock code={homepageSnippet(origin, made.token)} />}
-                {made.scopes.includes("metrics") && <CodeBlock code={prometheusSnippet(origin)} />}
-                {made.scopes.includes("mcp") && (
-                  <>
-                    <p className="small muted">
-                      For Claude Code, this adds Rackward&apos;s MCP server. What the assistant reads goes to its AI provider.
-                    </p>
-                    <CodeBlock code={mcpClaudeCodeSnippet(origin, made.token)} />
-                  </>
-                )}
-                <button className="linklike small" onClick={() => setMade(null)}>
-                  I&apos;ve copied it
-                </button>
-              </div>
+            <div className="tok-made" role="status">
+              <p>
+                <strong>Copy the token for &quot;{made.name}&quot; now: it is shown once.</strong> Rackward keeps only a fingerprint of
+                it. Lose it and you make another.
+              </p>
+              <CodeBlock code={made.token} />
+              <p className="small muted">
+                Send it as <code>Authorization: Bearer …</code>, never in an address.
+                {made.scopes.includes("read") && " For gethomepage, this is the whole widget:"}
+                {!made.scopes.includes("read") && made.scopes.includes("metrics") && " For Prometheus, save it in a file of its own and scrape like this:"}
+              </p>
+              {made.scopes.includes("read") && <CodeBlock code={homepageSnippet(origin, made.token)} />}
+              {made.scopes.includes("metrics") && <CodeBlock code={prometheusSnippet(origin)} />}
+              {made.scopes.includes("mcp") && (
+                <>
+                  <p className="small muted">
+                    For Claude Code, this adds Rackward&apos;s MCP server. What the assistant reads goes to its AI provider.
+                  </p>
+                  <CodeBlock code={mcpClaudeCodeSnippet(origin, made.token)} />
+                </>
+              )}
+              <button onClick={() => setMade(null)}>
+                <Icon name="check" size={15} /> I&apos;ve copied it
+              </button>
             </div>
           )}
 
+          {list.enabled && <h4>Your tokens</h4>}
+          {list.enabled && list.tokens.length === 0 && <p className="muted small">None yet.</p>}
           {list.tokens.length > 0 && (
-            <table className="sc-links tk-list">
+            <table className="tbl tok-list">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -297,30 +308,27 @@ export function ApiTokens() {
                 {list.tokens.map((t) => (
                   <tr key={t.id} className={t.status === "active" ? undefined : "muted"}>
                     <td>
-                      <strong>{t.name}</strong>
-                      <div className="small muted">…{t.hint}</div>
+                      <strong>{t.name}</strong> <span className="small muted mono">…{t.hint}</span>
                     </td>
-                    <td className="small">{t.scopes.join(", ")}</td>
-                    <td className="small">
+                    <td data-label="Can read">
+                      {t.scopes.map((x) => (
+                        <span key={x} className="badge">
+                          {x}
+                        </span>
+                      ))}
+                    </td>
+                    <td data-label="Last used">
                       {when(t.last_used_at)}
                       {t.last_used_from && <span className="muted"> · {t.last_used_from}</span>}
                     </td>
-                    <td className="small">
+                    <td data-label="Made">
                       {timeAgo(t.created_at)}
                       {t.created_by && <span className="muted"> · {t.created_by}</span>}
                     </td>
-                    <td className="small">
-                      {t.status === "revoked"
-                        ? "revoked"
-                        : t.status === "expired"
-                          ? "expired"
-                          : t.expires_at
-                            ? new Date(t.expires_at).toLocaleDateString()
-                            : "never"}
-                    </td>
-                    <td className="sc-actions">
+                    <td data-label="Expires">{expires(t)}</td>
+                    <td className="tok-act">
                       {t.status === "active" && (
-                        <button className="linklike small danger" onClick={() => void revoke(t)} disabled={busy}>
+                        <button className="linklike danger" onClick={() => void revoke(t)} disabled={busy}>
                           Revoke
                         </button>
                       )}
@@ -330,82 +338,101 @@ export function ApiTokens() {
               </tbody>
             </table>
           )}
-          {list.tokens.length === 0 && <p className="muted small">No tokens yet.</p>}
         </>
       )}
 
-      <details className="tk-more">
-        <summary>What a widget gets: GET /api/summary</summary>
-        <p className="muted small">
-          Counts only, from the lab as it is now. <code>v</code> stays 1 until a field is removed or renamed.
-          {summary && summary.missing.length > 0 && ` Not counted here: ${summary.missing.join(", ")}.`}
-        </p>
-        {summary ? (
+      <h4>Set up what reads it</h4>
+      <div className="seg tok-tabs" role="group" aria-label="Set up what reads it">
+        {uses.map((u) => (
+          <button key={u.id} aria-pressed={use === u.id} onClick={() => setUse(use === u.id ? "" : u.id)}>
+            {u.label}
+          </button>
+        ))}
+      </div>
+      {use && <div className="tok-use">
+        {use === "homepage" && (
           <>
-            <CodeBlock code={JSON.stringify(summary, null, 2)} />
-            <CopyButton text={homepageSnippet(origin, "<your token>")} label="Copy a gethomepage widget" title="Copy a gethomepage widget" />
-          </>
-        ) : (
-          <p className="muted small">The summary couldn&apos;t be read.</p>
-        )}
-      </details>
-      <details className="tk-more">
-        <summary>Prometheus: scrape /metrics</summary>
-        <p className="muted small">
-          Make a token that can read <b>Metrics</b>, put only the token in a file (<code>rackward.token</code>) and add this job. The
-          series are the lab as it is now: whether each device, service and link is up, UPS and power readings, disk and pool health,
-          backup age, certificate expiry and how Rackward itself is running. History is Prometheus&apos;s job.
-        </p>
-        <CodeBlock code={prometheusSnippet(origin)} />
-        <CopyButton text={prometheusSnippet(origin)} label="Copy the scrape job" title="Copy the scrape job" />
-      </details>
-      <details className="tk-more">
-        <summary>Home Assistant: the summary as sensors</summary>
-        <p className="muted small">
-          Uses one call to <code>/api/summary</code> every minute with a token that can read <b>Read</b>. Put{" "}
-          <code>rackward_bearer: &quot;Bearer rwt_…&quot;</code> in <code>secrets.yaml</code>.
-        </p>
-        <CodeBlock code={homeAssistantSnippet(origin)} />
-        <CopyButton text={homeAssistantSnippet(origin)} label="Copy the Home Assistant configuration" title="Copy the Home Assistant configuration" />
-      </details>
-      <details className="tk-more">
-        <summary>AI assistants: Rackward&apos;s MCP server</summary>
-        <p className="callout callout-warn small" role="note">
-          <Icon name="info" size={16} />
-          <span>
-            What an assistant reads through this goes to <strong>its AI provider</strong>: device names, addresses, MACs, cabling,
-            alerts, notes and the recovery plan. Make an <b>MCP</b> token only if you&apos;re fine with that, and revoke it when
-            you stop. Its tools only read: nothing can be changed through it, and notes Rackward flags as holding a password are
-            withheld.
-          </span>
-        </p>
-        <p className="muted small">
-          Make a token that can read <b>MCP (AI assistants)</b>. The server is at <code>{origin}/mcp</code> (Streamable HTTP, MCP{" "}
-          2026-07-28, older clients too). It answers questions like &quot;what changed on the core switch this week&quot;, &quot;what
-          goes down if this host dies&quot; or &quot;where is 10.0.1.23 plugged in&quot;.
-        </p>
-        <h4 className="small">Claude Code</h4>
-        <CodeBlock code={mcpClaudeCodeSnippet(origin, "rwt_…")} />
-        <h4 className="small">Claude Desktop, or any client that starts a local command</h4>
-        <p className="muted small">
-          It runs the <code>rackward</code> binary as a bridge on that computer. Put only the token in a file there, readable by you
-          alone (<code>chmod 600</code>).
-        </p>
-        <CodeBlock code={mcpBridgeSnippet(origin)} />
-        <h4 className="small">Any MCP client</h4>
-        <p className="muted small">
-          URL <code>{origin}/mcp</code>, header <code>Authorization: Bearer rwt_…</code>. Never put the token in the address.
-        </p>
-      </details>
-      {list && (
-        <details className="tk-more">
-          <summary>Everything a token can open</summary>
-          {list.scopes.map((sc) => (
-            <div key={sc.name}>
-              <p className="small">
-                <strong>{sc.label}</strong> <span className="muted">{sc.name === "mcp" ? "its tools only read" : "GET only"}</span>
+            <div>
+              <p>
+                For gethomepage, or any dashboard that reads JSON: <code>GET /api/summary</code> with a token that can read{" "}
+                <b>Read</b>.
               </p>
-              <ul className="tk-routes small">
+              <p className="muted small">
+                Counts only, from the lab as it is now. <code>v</code> stays 1 until a field is removed or renamed.
+                {summary && summary.missing.length > 0 && ` Not counted here: ${summary.missing.join(", ")}.`}
+              </p>
+              {summary ? <CodeBlock code={JSON.stringify(summary, null, 2)} /> : <p className="muted small">The summary couldn&apos;t be read.</p>}
+            </div>
+            <CodeBlock code={homepageSnippet(origin, "<your token>")} />
+          </>
+        )}
+        {use === "prometheus" && (
+          <>
+            <div>
+              <p>
+                Make a token that can read <b>Metrics</b>, put only the token in a file (<code>rackward.token</code>) and add this job.
+              </p>
+              <p className="muted small">
+                The series are the lab as it is now: whether each device, service and link is up, UPS and power readings, disk and pool
+                health, backup age, certificate expiry and how Rackward itself is running. History is Prometheus&apos;s job.
+              </p>
+            </div>
+            <CodeBlock code={prometheusSnippet(origin)} />
+          </>
+        )}
+        {use === "homeassistant" && (
+          <>
+            <div>
+              <p>
+                The summary as sensors: one call to <code>/api/summary</code> every minute, with a token that can read <b>Read</b>.
+              </p>
+              <p className="muted small">
+                Put <code>rackward_bearer: &quot;Bearer rwt_…&quot;</code> in <code>secrets.yaml</code>.
+              </p>
+            </div>
+            <CodeBlock code={homeAssistantSnippet(origin)} />
+          </>
+        )}
+        {use === "ai" && (
+          <>
+            <div>
+              <p className="callout callout-warn small" role="note">
+                <Icon name="info" size={16} />
+                <span>
+                  What an assistant reads through this goes to <strong>its AI provider</strong>: device names, addresses, MACs, cabling,
+                  alerts, notes and the recovery plan. Make an <b>MCP</b> token only if you&apos;re fine with that, and revoke it when
+                  you stop.
+                </span>
+              </p>
+              <p>
+                Rackward&apos;s MCP server is at <code>{origin}/mcp</code>. Make a token that can read <b>MCP (AI assistants)</b>, sent as{" "}
+                <code>Authorization: Bearer rwt_…</code>, never in the address.
+              </p>
+              <p className="muted small">
+                It answers questions like &quot;what changed on the core switch this week&quot;, &quot;what goes down if this host
+                dies&quot; or &quot;where is 10.0.1.23 plugged in&quot;. Its tools only read, and notes Rackward flags as holding a
+                password are withheld. Streamable HTTP, MCP 2026-07-28, older clients too.
+              </p>
+            </div>
+            <div>
+              <h5>Claude Code</h5>
+              <CodeBlock code={mcpClaudeCodeSnippet(origin, "rwt_…")} />
+              <h5>Claude Desktop, or any client that starts a local command</h5>
+              <p className="muted small">
+                It runs the <code>rackward</code> binary as a bridge on that computer. Put only the token in a file there, readable by you
+                alone (<code>chmod 600</code>).
+              </p>
+              <CodeBlock code={mcpBridgeSnippet(origin)} />
+            </div>
+          </>
+        )}
+        {use === "routes" &&
+          (list?.scopes ?? []).map((sc) => (
+            <div key={sc.name}>
+              <h5>
+                {sc.label} <span className="muted">· {sc.name === "mcp" ? "its tools only read" : "GET only"}</span>
+              </h5>
+              <ul className="tok-routes">
                 {sc.reads.map((r) => (
                   <li key={r}>
                     <code>{r}</code>
@@ -414,8 +441,9 @@ export function ApiTokens() {
               </ul>
             </div>
           ))}
-          <p className="muted small">Everything else, and every request that isn&apos;t a GET (but the MCP server&apos;s), answers 403.</p>
-        </details>
+      </div>}
+      {use === "routes" && (
+        <p className="muted small">Everything else, and every request that isn&apos;t a GET (but the MCP server&apos;s), answers 403.</p>
       )}
     </section>
   );
