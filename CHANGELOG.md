@@ -6,6 +6,19 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## v1.25.1 — 2026-12-27
+
+Fixes only:
+
+- **Undo works in media boxes.** After moving something sideways, turning it or changing where its ports face, *Undo* left it as it was, and the steps before it were gone.
+- **Gear that carries something in a media box**, like a Raspberry Pi mount, is drawn as wide as it is. It was drawn across the whole box, over what is beside it. It can't be turned
+  upright while something stands on it.
+- **Holes are called holes everywhere.** A device's page and the floor plan said "U36" or "52U rack" for a media box, and a shelf in one was a "Shelf, 6U".
+- **Map: a Docker host's card doesn't cover the device below it** when neither has a known cable. *Tidy up* corrects a map that is already drawn.
+- **Wi-Fi clients on Home** no longer count an access point that is on another one's Wi-Fi.
+- **Media: *Ready* counts only what is ready.** Declined requests were listed there too; they are under *All*.
+- **Media: HolyArrs without a library folder** is told on the diagram, as it is for Radarr and Sonarr.
+
 ## v1.25.0 — 2026-12-27
 
 - **Rackward in Docker.** There is an official image for amd64 and arm64, `ghcr.io/bestbow35/rackward`, made with every release. The README has the command, a Compose file, and how to
