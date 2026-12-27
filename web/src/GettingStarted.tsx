@@ -285,7 +285,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             <li>
               <span className={`dot dot-${hasProxy ? "up" : "gone"}`} />{" "}
               <a href={href({ page: "sources", add: "proxies" })}>Domains and certificates</a>: add your reverse proxy
-              (Nginx Proxy Manager, Caddy, Traefik) or Cloudflare Tunnel to see every name and when its certificate
+              (Nginx Proxy Manager, Caddy, Traefik), Cloudflare Tunnel or Pangolin to see every name and when its certificate
               expires.
             </li>
             <li>

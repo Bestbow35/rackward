@@ -1,11 +1,11 @@
 // Package docker reads Docker hosts (M14, decision 0029): one host over its
 // Engine API (kind docker; through a read-only socket proxy, or a local unix
-// socket), or every Docker environment a Portainer server manages (kind
-// portainer). Both report each host as an observed device (it merges with the
+// socket), or every Docker environment a manager looks after: Portainer (kind
+// portainer), Komodo, Arcane and Dockhand (decision 0158). All report each host as an observed device (it merges with the
 // VM, LXC or server that has its address) and its containers as guests, with
 // their image, published ports (service hints, probed on the host's address
 // at those ports only), own LAN address on macvlan/ipvlan networks, and their
-// health check as a health item. GET only.
+// health check as a health item. GET only, but for Komodo's /read.
 package docker
 
 import (
@@ -73,6 +73,7 @@ func init() {
 		}
 		return out, nil
 	})
+	registerManagers()
 }
 
 // part is one Engine API read. The hint says what to do about a 403 (the
@@ -165,7 +166,7 @@ func (e *Engine) Fetch(ctx context.Context) (collector.Raw, error) {
 	if err != nil {
 		return nil, fmt.Errorf("docker: %w", err)
 	}
-	x, err := e.ports.fetch(ctx, e.hc, e.base, "", "IMAGES=1", raw)
+	x, err := e.ports.fetch(ctx, engineAsk(e.hc, e.base), "", "IMAGES=1", raw)
 	if err != nil {
 		return nil, fmt.Errorf("docker: %w", err)
 	}

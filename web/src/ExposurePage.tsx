@@ -137,7 +137,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <h3>Rackward doesn't read your router yet</h3>
             <p className="muted">
               Port forwards, UPnP and VPN servers come from your router (UniFi, OpenWrt, OPNsense, pfSense); tunnel names from
-              Cloudflare Tunnel; proxied names from your reverse proxy. Add them on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
+              Cloudflare Tunnel or Pangolin; proxied names from your reverse proxy. Add them on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
             </p>
           </section>
         )}
@@ -187,8 +187,8 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         <span className={`ex-level ex-${accepted(x) ? "ok" : x.level}`}>{accepted(x) ? "Accepted" : levelText[x.level]}</span>
                       </td>
                       <td>
-                        {x.kind === "tunnel" || x.kind === "domain" ? (
-                          <a href={`https://${(x.host ?? "").replace(/^\*\./, "")}${x.path ?? ""}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                        {x.host ? (
+                          <a href={`${x.tls ? "https" : "http"}://${x.host.replace(/^\*\./, "")}${x.path ?? ""}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                             {x.label}
                           </a>
                         ) : (

@@ -192,6 +192,11 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs.Kubernetes = filter(cs.Kubernetes, func(x config.Kubernetes) bool { return keep("kubernetes", x.Name) })
 	cs.Velop = filter(cs.Velop, func(x config.Velop) bool { return keep("velop", x.Name) })
 	cs.Portainer = filter(cs.Portainer, func(x config.Portainer) bool { return keep("portainer", x.Name) })
+	dm := func(kind string) func(config.DockerManager) bool {
+		return func(x config.DockerManager) bool { return keep(kind, x.Name) }
+	}
+	cs.Komodo, cs.Arcane, cs.Dockhand = filter(cs.Komodo, dm("komodo")), filter(cs.Arcane, dm("arcane")), filter(cs.Dockhand, dm("dockhand"))
+	cs.Pangolin = filter(cs.Pangolin, func(x config.Pangolin) bool { return keep("pangolin", x.Name) })
 	cs.Pihole = filter(cs.Pihole, func(x config.Pihole) bool { return keep("pihole", x.Name) })
 	cs.AdGuard = filter(cs.AdGuard, func(x config.AdGuard) bool { return keep("adguard", x.Name) })
 	cs.Technitium = filter(cs.Technitium, func(x config.Technitium) bool { return keep("technitium", x.Name) })

@@ -1,0 +1,5 @@
+{
+ "hostname": "nas-01",
+ "ipAddress": "10.0.0.45",
+ "platform": "Debian GNU/Linux 13 (trixie)"
+}

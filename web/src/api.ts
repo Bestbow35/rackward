@@ -1602,7 +1602,10 @@ export interface RouteDTO {
   source: string;
   enabled: boolean;
   tls: boolean;
+  /** Empty when the source doesn't say. */
   backend: string;
+  /** What a visitor must get past first: "none", or words after "asks for"; missing = not known (decision 0158). */
+  login?: string;
   device_id?: string;
   service_id?: number;
   proxy_id?: string;
@@ -2516,6 +2519,7 @@ export interface ExposureDTO {
   tls?: boolean;
   via?: string;
   peer?: string;
+  login?: string;
   level: ExposureLevel;
   reasons: string[];
   since?: string;

@@ -128,7 +128,7 @@ func (p *Portainer) Fetch(ctx context.Context) (collector.Raw, error) {
 			missing = append(missing, label+": "+err.Error())
 			continue
 		}
-		x, err := p.ports.fetch(ctx, p.hc, base+"/docker", dir, "", raw)
+		x, err := p.ports.fetch(ctx, engineAsk(p.hc, base+"/docker"), dir, "", raw)
 		if err != nil {
 			return nil, err
 		}

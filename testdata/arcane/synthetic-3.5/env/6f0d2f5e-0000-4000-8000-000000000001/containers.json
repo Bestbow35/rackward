@@ -1,0 +1,16 @@
+[
+ {
+  "id": "4444444444444444444444444444444444444444444444444444444444444444",
+  "names": [
+   "/whoami"
+  ],
+  "image": "traefik/whoami",
+  "imageId": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+  "state": "exited",
+  "status": "Exited (2) 3 weeks ago",
+  "hostConfig": {
+   "networkMode": "bridge"
+  },
+  "networkSettings": {}
+ }
+]

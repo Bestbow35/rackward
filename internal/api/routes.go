@@ -22,7 +22,7 @@ import (
 // Proxy kinds as people name them.
 var proxyLabels = map[string]string{
 	"caddy": "Caddy", "npm": "Nginx Proxy Manager", "traefik": "Traefik", "cloudflare": "Cloudflare Tunnel",
-	"kubernetes": "Kubernetes ingress",
+	"kubernetes": "Kubernetes ingress", "pangolin": "Pangolin",
 }
 
 // Step is one hop of a route's chain: domain → proxy → service → guest →
@@ -60,6 +60,9 @@ type RouteDTO struct {
 	Enabled    bool     `json:"enabled"`
 	TLS        bool     `json:"tls"`
 	Backend    string   `json:"backend"`
+	Login      string   `json:"login,omitempty"`      // what a visitor must get past first ("" = not known, "none")
+	Port       int      `json:"port,omitempty"`       // a public port instead of a name (Exposure lists those)
+	Protocol   string   `json:"protocol,omitempty"`   // of that port
 	DeviceID   string   `json:"device_id,omitempty"`  // the device the backend runs on
 	ServiceID  int64    `json:"service_id,omitempty"` // the service it reaches
 	ProxyID    string   `json:"proxy_id,omitempty"`   // the proxy's device
@@ -97,7 +100,8 @@ func (s *server) routeList(ctx context.Context) ([]RouteDTO, error) {
 			return nil, err
 		}
 	}
-	return buildRoutes(st, svcs, time.Now()), nil
+	// The names; a tunnel's plain ports have none and are on Exposure.
+	return slices.DeleteFunc(buildRoutes(st, svcs, time.Now()), func(r RouteDTO) bool { return r.Host == "" }), nil
 }
 
 // buildRoutes resolves every route's backend and chain.
@@ -180,13 +184,18 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 	host := strings.TrimPrefix(rt.Host, "*.")
 	d := RouteDTO{Host: rt.Host, Path: rt.Path, URL: scheme + "://" + host + rt.Path, Proxy: rt.Proxy,
 		ProxyLabel: proxyLabels[rt.Proxy], Name: rt.Name, Source: rt.Source, Enabled: rt.Enabled, TLS: rt.TLS,
-		Backend: rt.Backend, ProxyID: rt.DeviceID}
+		Backend: rt.Backend, ProxyID: rt.DeviceID, Login: rt.Login, Port: rt.Port, Protocol: rt.Protocol}
 	if d.ProxyLabel == "" {
 		d.ProxyLabel = rt.Proxy
 	}
-	d.Chain = append(d.Chain, Step{Kind: "domain", Label: rt.Host + rt.Path, Detail: d.URL})
-	if rt.Proxy == "cloudflare" {
-		d.Chain = append(d.Chain, Step{Kind: "tunnel", Label: "Cloudflare Tunnel " + rt.Name, Detail: rt.Source})
+	if rt.Host == "" {
+		d.URL = ""
+		d.Chain = append(d.Chain, Step{Kind: "domain", Label: strings.ToUpper(rt.Protocol) + " " + strconv.Itoa(rt.Port)})
+	} else {
+		d.Chain = append(d.Chain, Step{Kind: "domain", Label: rt.Host + rt.Path, Detail: d.URL})
+	}
+	if rt.Tunnel() {
+		d.Chain = append(d.Chain, Step{Kind: "tunnel", Label: strings.TrimSpace(d.ProxyLabel + " " + rt.Name), Detail: rt.Source})
 	} else {
 		st := Step{Kind: "proxy", Label: d.ProxyLabel, Detail: rt.Source}
 		if rt.DeviceID != "" {
@@ -211,8 +220,11 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 	}
 
 	// The backend: a service, the device it runs on, and how that is cabled.
-	u, err := url.Parse(rt.Backend)
+	u, err := model.ParseBackend(rt.Backend)
 	if err != nil || u.Host == "" {
+		if rt.Backend == "" {
+			return d
+		}
 		d.Chain = append(d.Chain, Step{Kind: "backend", Label: rt.Backend})
 		return d
 	}
@@ -220,7 +232,7 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 	if bport == "" {
 		bport = map[string]string{"https": "443", "http": "80", "ssh": "22"}[u.Scheme]
 	}
-	steps, dev, svc := c.reach(u.Hostname(), bport, u.Scheme, rt.DeviceID, rt.Proxy == "cloudflare")
+	steps, dev, svc := c.reach(u.Hostname(), bport, u.Scheme, rt.DeviceID, tunnelEnd(rt))
 	d.Chain = append(d.Chain, steps...)
 	if svc != nil {
 		d.ServiceID = svc.ID
@@ -257,10 +269,23 @@ func (c *chainer) nameService(app string, rt model.Route) *store.Service {
 	return host
 }
 
+// tunnelEnd says which machine a tunnel's "localhost" is, "" for a proxy.
+func tunnelEnd(rt model.Route) string {
+	switch {
+	case !rt.Tunnel():
+		return ""
+	case rt.Proxy == "cloudflare":
+		return "on the machine that runs this tunnel's cloudflared (Cloudflare doesn't say which)"
+	case rt.Name != "":
+		return "on the machine that runs the Pangolin site " + rt.Name
+	}
+	return "on the Pangolin server"
+}
+
 // reach is the chain from an address and port to the switch port: the
 // service there, its guest, the host and how that is cabled. proxy is the
-// device "localhost" means. It returns the device and service it found.
-func (c *chainer) reach(bhost, bport, scheme, proxy string, tunnel bool) ([]Step, string, *store.Service) {
+// device "localhost" means, tunnel what to say when that is a tunnel's own machine. It returns the device and service it found.
+func (c *chainer) reach(bhost, bport, scheme, proxy, tunnel string) ([]Step, string, *store.Service) {
 	var out []Step
 	dev := c.deviceFor(bhost, proxy)
 	port, _ := strconv.Atoi(bport)
@@ -278,8 +303,8 @@ func (c *chainer) reach(bhost, bport, scheme, proxy string, tunnel bool) ([]Step
 			Status: svc.Check.Status})
 	} else {
 		st := Step{Kind: "backend", Label: net.JoinHostPort(bhost, bport), Detail: scheme}
-		if tunnel && isLoopback(bhost) {
-			st.Detail = "on the machine that runs this tunnel's cloudflared (Cloudflare doesn't say which)"
+		if tunnel != "" && isLoopback(bhost) {
+			st.Detail = tunnel
 		}
 		out = append(out, st)
 	}

@@ -60,6 +60,33 @@ func TestCollect(t *testing.T) {
 	}
 }
 
+// Pangolin (decision 0158): names and plain ports, public without a forward.
+func TestCollectPangolin(t *testing.T) {
+	items := Collect(nil, []model.Route{
+		{Proxy: "pangolin", Source: "edge", Name: "home", Host: "a.example.com", Backend: "10.0.0.5:3000", TLS: true, Login: "a PIN", Enabled: true},
+		{Proxy: "pangolin", Source: "edge", Name: "home", Host: "a.example.com", Backend: "10.0.0.6:3000", TLS: true, Login: "a PIN", Enabled: true},
+		{Proxy: "pangolin", Source: "edge", Host: "b.example.com", Login: model.LoginNone, Enabled: true},
+		{Proxy: "pangolin", Source: "edge", Name: "home", Port: 2222, Protocol: "tcp", Backend: "10.0.0.5:22", Login: model.LoginNone, Enabled: true},
+		{Proxy: "pangolin", Source: "edge", Name: "home", Port: 2222, Protocol: "udp", Backend: "10.0.0.5:22", Login: model.LoginNone, Enabled: true},
+	}, nil, nil)
+	var got []string
+	for _, x := range items {
+		got = append(got, x.Key+" / "+x.Label+" / "+x.Via+" / "+x.ExtPort)
+	}
+	want := []string{
+		"tunnel|edge|a.example.com / a.example.com / Pangolin home / 443",
+		"tunnel|edge|b.example.com / b.example.com / Pangolin edge / 80",
+		"tunnel|edge|tcp 2222 / TCP 2222 → 10.0.0.5:22 / Pangolin home / 2222",
+		"tunnel|edge|udp 2222 / UDP 2222 → 10.0.0.5:22 / Pangolin home / 2222",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+	if h, p := BackendHostPort("10.0.0.5:3000"); h != "10.0.0.5" || p != 3000 {
+		t.Errorf("a backend without a scheme: %s %d", h, p)
+	}
+}
+
 func TestGrade(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -67,6 +94,19 @@ func TestGrade(t *testing.T) {
 		level string
 		says  string
 	}{
+		{"unknown app behind a sign-in", Facts{Kind: KindTunnel, Port: 3000, TLS: true, Resolved: true, Login: "a Pangolin sign-in"}, LevelOK,
+			"asks for a login first: a Pangolin sign-in"},
+		{"no-login app behind a sign-in", Facts{Kind: KindTunnel, Port: 3000, TLS: true, App: "homepage", AppName: "Homepage", Resolved: true, Login: "a PIN"},
+			LevelOK, "a PIN"},
+		{"admin app behind a sign-in", Facts{Kind: KindTunnel, Port: 8006, TLS: true, App: "proxmox", AppName: "Proxmox VE", Resolved: true, Login: "a PIN"},
+			LevelWarning, "manages your lab"},
+		{"nothing asks", Facts{Kind: KindTunnel, Port: 3000, TLS: true, Resolved: true, Login: model.LoginNone}, LevelWarning, "nothing in front asks"},
+		{"no-login app, nothing asks", Facts{Kind: KindTunnel, Port: 3000, TLS: true, App: "homepage", AppName: "Homepage", Login: model.LoginNone},
+			LevelDanger, "no login by default"},
+		{"ssh on a tunnel's port", Facts{Kind: KindTunnel, RawPort: true, Protocol: "tcp", Port: 22, ExtPort: 2222, Resolved: true, Login: model.LoginNone},
+			LevelDanger, "SSH"},
+		{"a game on a tunnel's port", Facts{Kind: KindTunnel, RawPort: true, Protocol: "udp", Port: 27015, ExtPort: 27015, Resolved: true, Login: model.LoginNone},
+			LevelWarning, "no service Rackward knows"},
 		{"ssh", Facts{Kind: KindForward, Port: 22, ExtPort: 2222, Scheme: "tcp", Resolved: true}, LevelDanger, "SSH"},
 		{"docker api", Facts{Kind: KindForward, Port: 2375, ExtPort: 2375, Resolved: true}, LevelDanger, "Docker API"},
 		{"proxmox", Facts{Kind: KindForward, Port: 8006, Scheme: "https", App: "proxmox", AppName: "Proxmox VE", Resolved: true},

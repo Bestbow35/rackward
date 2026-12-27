@@ -1,0 +1,12 @@
+[
+ {
+  "id": "n1",
+  "name": "dockhand_default",
+  "driver": "bridge"
+ },
+ {
+  "id": "n3",
+  "name": "lan",
+  "driver": "macvlan"
+ }
+]

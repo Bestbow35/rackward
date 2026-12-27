@@ -37,11 +37,15 @@ type imageConfig struct {
 
 // tcpPorts are the TCP ports an image declares, sorted.
 func (c imageConfig) tcpPorts() []int {
-	var out []int
 	if c.Config == nil {
 		return nil
 	}
-	for k := range c.Config.ExposedPorts {
+	return tcpPorts(c.Config.ExposedPorts)
+}
+
+func tcpPorts(exposed map[string]struct{}) []int {
+	var out []int
+	for k := range exposed {
 		num, proto, ok := strings.Cut(k, "/")
 		n, err := strconv.Atoi(num)
 		if err != nil || n <= 0 || n > 65535 || (ok && !strings.EqualFold(proto, "tcp")) || slices.Contains(out, n) {
@@ -60,16 +64,39 @@ type imagePorts struct {
 	seen map[string]map[string][]int // dir → image ID → TCP ports
 }
 
+// askPorts asks one image for the TCP ports it declares.
+type askPorts func(ctx context.Context, id string) ([]int, error)
+
+// engineAsk asks a Docker Engine API (or Portainer's proxy of one) at base.
+func engineAsk(hc *http.Client, base string) askPorts {
+	return func(ctx context.Context, id string) ([]int, error) {
+		body, err := httpx.Get(ctx, hc, base+"/images/"+url.PathEscape(id)+"/json")
+		if err != nil {
+			return nil, err
+		}
+		var im imageConfig
+		if err := json.Unmarshal(body, &im); err != nil {
+			return nil, err
+		}
+		return im.tcpPorts(), nil
+	}
+}
+
 // fetch adds dir's FileImagePorts to raw: the images of its running
 // host-network containers. It returns what couldn't be read ("" = nothing);
 // only a cancelled context is an error.
-func (p *imagePorts) fetch(ctx context.Context, hc *http.Client, base, dir, hint string, raw collector.Raw) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+func (p *imagePorts) fetch(ctx context.Context, ask askPorts, dir, hint string, raw collector.Raw) (string, error) {
 	var cts []Container
 	if err := json.Unmarshal(raw[dir+FileContainers], &cts); err != nil {
 		return "", nil // parseHost reports it
 	}
+	return p.read(ctx, ask, dir, hint, cts, raw)
+}
+
+// read is fetch for containers already decoded.
+func (p *imagePorts) read(ctx context.Context, ask askPorts, dir, hint string, cts []Container, raw collector.Raw) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	var ids []string
 	for i := range cts {
 		c := &cts[i]
@@ -88,13 +115,10 @@ func (p *imagePorts) fetch(ctx context.Context, hc *http.Client, base, dir, hint
 				continue // asked again next cycle
 			}
 			asked++
-			body, err := httpx.Get(ctx, hc, base+"/images/"+url.PathEscape(id)+"/json")
-			var im imageConfig
+			var err error
 			var se *httpx.StatusError
-			switch {
-			case err == nil:
-				err = json.Unmarshal(body, &im)
-			case errors.As(err, &se) && se.Code == http.StatusNotFound:
+			ports, err = ask(ctx, id)
+			if errors.As(err, &se) && se.Code == http.StatusNotFound {
 				err = nil // removed while its container runs: nothing to learn
 			}
 			if ctx.Err() != nil {
@@ -104,7 +128,6 @@ func (p *imagePorts) fetch(ctx context.Context, hc *http.Client, base, dir, hint
 				missing = fmt.Sprintf("image ports (containers on the host's network): %v", explain(err, hint))
 				continue
 			}
-			ports = im.tcpPorts()
 		}
 		known[id] = ports
 		list = append(list, ImagePorts{ID: id, TCP: ports})

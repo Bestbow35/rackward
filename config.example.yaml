@@ -223,6 +223,24 @@ collectors:
       api_key: ${RACKWARD_PORTAINER_TOKEN}
       insecure: true
 
+  # Other managers of Docker hosts (setup guide §8c): every host each one looks after. Rackward only reads.
+  komodo:                                   # 1.19 or newer
+    - name: komodo
+      enabled: false
+      url: "http://10.0.0.33:9120"
+      api_key: ${RACKWARD_KOMODO_KEY}       # of a service user with Read on Server
+      api_secret: ${RACKWARD_KOMODO_SECRET}
+  arcane:                                   # 1.20 or newer
+    - name: arcane
+      enabled: false
+      url: "http://10.0.0.34:3552"
+      api_key: ${RACKWARD_ARCANE_KEY}       # its permissions: setup guide §8c
+  dockhand:
+    - name: dockhand
+      enabled: false
+      url: "http://10.0.0.35:3000"
+      api_key: ${RACKWARD_DOCKHAND_TOKEN}   # an API token; leave the line out if Dockhand has no login
+
   # Any switch/router over SNMP (M8, setup guide §9): IF-MIB, LLDP-MIB, BRIDGE/Q-BRIDGE-MIB, ENTITY-MIB,
   # IEEE8023-LAG-MIB. GET requests only.
   snmp:
@@ -331,6 +349,12 @@ collectors:
       enabled: false
       api_token: ${RACKWARD_CLOUDFLARE_TOKEN}   # Account › Cloudflare Tunnel › Read, nothing else
       account_id: ${RACKWARD_CLOUDFLARE_ACCOUNT}  # your account's home page → Account ID (a tunnel-only token can't list accounts)
+  pangolin:                          # public names and ports, and what a visitor must get past first
+    - name: pangolin
+      enabled: false
+      url: "https://api.example.com" # the integration API, not the dashboard
+      api_key: ${RACKWARD_PANGOLIN_KEY}   # List Resources, nothing else
+      org: home                      # in the dashboard's address, after the domain
 
 # --- Faceplates (M4) — see docs/decisions/0003 ---------------------------------
 faceplates:

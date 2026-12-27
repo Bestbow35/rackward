@@ -1,0 +1,150 @@
+[
+ {
+  "resourceId": 1,
+  "name": "Photos",
+  "mode": "http",
+  "ssl": true,
+  "enabled": true,
+  "targets": [
+   {
+    "ip": "10.0.0.21",
+    "port": 2283,
+    "enabled": true,
+    "siteName": "home"
+   }
+  ],
+  "fullDomain": "Photos.example.com",
+  "sso": true
+ },
+ {
+  "resourceId": 2,
+  "name": "Wiki",
+  "mode": "http",
+  "ssl": true,
+  "enabled": true,
+  "targets": [
+   {
+    "ip": "10.0.0.22",
+    "port": 8080,
+    "enabled": true,
+    "siteName": "home"
+   },
+   {
+    "ip": "10.0.0.23",
+    "port": 8080,
+    "enabled": true,
+    "siteName": "home"
+   },
+   {
+    "ip": "10.0.0.24",
+    "port": 8080,
+    "enabled": false,
+    "siteName": "home"
+   }
+  ],
+  "fullDomain": "wiki.example.com",
+  "pincodeId": 4,
+  "passwordId": 2
+ },
+ {
+  "resourceId": 3,
+  "name": "Status",
+  "mode": "http",
+  "ssl": true,
+  "enabled": true,
+  "targets": [
+   {
+    "ip": "uptime-kuma",
+    "port": 3001,
+    "enabled": true,
+    "siteName": "home"
+   }
+  ],
+  "fullDomain": "status.example.com"
+ },
+ {
+  "resourceId": 4,
+  "name": "Admin",
+  "mode": "http",
+  "ssl": true,
+  "enabled": true,
+  "targets": [
+   {
+    "ip": "localhost",
+    "port": 9000,
+    "enabled": true,
+    "siteName": "vps"
+   }
+  ],
+  "fullDomain": "admin.example.com",
+  "sso": true,
+  "mtls": true
+ },
+ {
+  "resourceId": 5,
+  "name": "Old shop",
+  "mode": "http",
+  "ssl": false,
+  "enabled": false,
+  "targets": [
+   {
+    "ip": "10.0.0.25",
+    "port": 80,
+    "enabled": true,
+    "siteName": "home"
+   }
+  ],
+  "fullDomain": "shop.example.com"
+ },
+ {
+  "resourceId": 6,
+  "name": "Apps",
+  "mode": "http",
+  "ssl": true,
+  "enabled": true,
+  "targets": [],
+  "fullDomain": "apps.example.com",
+  "wildcard": true,
+  "headerAuthId": 1
+ },
+ {
+  "resourceId": 7,
+  "name": "Git over SSH",
+  "mode": "tcp",
+  "ssl": false,
+  "enabled": true,
+  "targets": [
+   {
+    "ip": "10.0.0.26",
+    "port": 22,
+    "enabled": true,
+    "siteName": "home"
+   }
+  ],
+  "proxyPort": 2222
+ },
+ {
+  "resourceId": 8,
+  "name": "Game",
+  "mode": "udp",
+  "ssl": false,
+  "enabled": true,
+  "targets": [
+   {
+    "ip": "10.0.0.26",
+    "port": 22,
+    "enabled": true,
+    "siteName": "home"
+   }
+  ],
+  "proxyPort": 2222
+ },
+ {
+  "resourceId": 9,
+  "name": "Not finished",
+  "mode": "http",
+  "ssl": true,
+  "enabled": true,
+  "targets": []
+ }
+]

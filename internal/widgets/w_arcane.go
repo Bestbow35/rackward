@@ -40,6 +40,7 @@ func init() {
 			f("images_unused", "Images unused", false, n("images", "imagesUnused")),
 			f("image_updates", "Updates", true, n("updates", "imagesWithUpdates")),
 		},
+		Borrow: []Borrow{{From: "source", Kind: "arcane", Inputs: map[string]string{"key": "api_key"}}},
 		Guide: Guide{
 			Needs:    "Arcane's address (port 3552), an API key and the environment ID.",
 			Steps:    []string{"In Arcane open Settings → API Keys, create one, and copy it.", "The local environment is 0; others show their ID in Environments."},

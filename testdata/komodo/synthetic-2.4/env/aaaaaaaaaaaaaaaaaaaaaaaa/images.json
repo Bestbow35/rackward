@@ -1,0 +1,12 @@
+[
+ {
+  "id": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+  "name": "ghcr.io/moghtech/komodo-core:2",
+  "tags": [
+   "ghcr.io/moghtech/komodo-core:2"
+  ],
+  "digests": [
+   "ghcr.io/moghtech/komodo-core@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  ]
+ }
+]

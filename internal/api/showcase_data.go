@@ -310,8 +310,13 @@ func labIdentifiers(st *diff.State, racks []store.Rack, assets []store.Asset) sh
 		ip(a.IP)
 	}
 	for _, r := range st.Routes {
-		domain(r.Host)
-		if u, err := url.Parse(r.Backend); err == nil {
+		if r.Host != "" {
+			domain(r.Host)
+		}
+		if r.Tunnel() {
+			add("Tunnel", r.Name)
+		}
+		if u, err := model.ParseBackend(r.Backend); err == nil {
 			ip(u.Hostname())
 			domain(u.Hostname())
 		}

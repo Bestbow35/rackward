@@ -165,11 +165,11 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = s.each(ctx, "routes", `SELECT source, proxy, name, host, path, backend, tls, enabled, COALESCE(device_id,'')
-		FROM route ORDER BY source, host, path, backend`, func(rows *sql.Rows) error {
+	err = s.each(ctx, "routes", `SELECT source, proxy, name, host, path, port, protocol, backend, login, tls, enabled, COALESCE(device_id,'')
+		FROM route ORDER BY source, host, path, port, protocol, backend`, func(rows *sql.Rows) error {
 		var r model.Route
 		var tlsOn, en int
-		if err := rows.Scan(&r.Source, &r.Proxy, &r.Name, &r.Host, &r.Path, &r.Backend, &tlsOn, &en, &r.DeviceID); err != nil {
+		if err := rows.Scan(&r.Source, &r.Proxy, &r.Name, &r.Host, &r.Path, &r.Port, &r.Protocol, &r.Backend, &r.Login, &tlsOn, &en, &r.DeviceID); err != nil {
 			return err
 		}
 		r.TLS, r.Enabled = tlsOn == 1, en == 1
@@ -575,8 +575,8 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 		if r.DeviceID != "" && known[r.DeviceID] {
 			dev = r.DeviceID
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO route (source, proxy, name, host, path, backend, tls, enabled, device_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, r.Source, r.Proxy, r.Name, r.Host, r.Path, r.Backend,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO route (source, proxy, name, host, path, port, protocol, backend, login, tls, enabled, device_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, r.Source, r.Proxy, r.Name, r.Host, r.Path, r.Port, r.Protocol, r.Backend, r.Login,
 			b2i(r.TLS), b2i(r.Enabled), dev); err != nil {
 			return nil, fmt.Errorf("store: route: %w", err)
 		}

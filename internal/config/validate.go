@@ -455,6 +455,26 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".api_key", x.APIKey)
 		}
 	}
+	for kind, list := range map[string][]DockerManager{"komodo": c.Collectors.Komodo, "arcane": c.Collectors.Arcane, "dockhand": c.Collectors.Dockhand} {
+		for i, x := range list {
+			p := fmt.Sprintf("collectors.%s[%d]", kind, i)
+			checkHTTP(p, x.Common)
+			if x.Enabled && kind != "dockhand" { // a Dockhand without a login has no tokens
+				v.required(p+".api_key", x.APIKey)
+			}
+			if x.Enabled && kind == "komodo" {
+				v.required(p+".api_secret", x.APISecret)
+			}
+		}
+	}
+	for i, x := range c.Collectors.Pangolin {
+		p := fmt.Sprintf("collectors.pangolin[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".api_key", x.APIKey)
+			v.required(p+".org", x.OrgID)
+		}
+	}
 	for i, x := range c.Collectors.NUT {
 		p := fmt.Sprintf("collectors.nut[%d]", i)
 		checkName(p, x.Name)

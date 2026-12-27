@@ -94,7 +94,7 @@ func TestReachThroughAnAppOnItsHost(t *testing.T) {
 	}
 	svcs := []store.Service{{ID: 1, DeviceID: "app", Name: "HTTP :30013", Port: 30013,
 		Check: store.Check{Target: "http://10.0.0.21:30013/"}}}
-	steps, dev, _ := newChainer(st, svcs).reach("10.0.0.21", "30013", "http", "", false)
+	steps, dev, _ := newChainer(st, svcs).reach("10.0.0.21", "30013", "http", "", "")
 	var got []string
 	for _, s := range steps {
 		got = append(got, s.Kind+" "+s.Label)

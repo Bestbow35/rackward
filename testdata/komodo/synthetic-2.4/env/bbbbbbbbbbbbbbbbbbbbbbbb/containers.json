@@ -1,0 +1,37 @@
+[
+ {
+  "id": "1111111111111111111111111111111111111111111111111111111111111111",
+  "name": "jellyfin",
+  "image": "jellyfin/jellyfin:latest",
+  "image_id": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "state": "running",
+  "status": "Up 2 hours (healthy)",
+  "network_mode": "media_default",
+  "ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 8096,
+    "PublicPort": 8096,
+    "Type": "tcp"
+   }
+  ]
+ },
+ {
+  "id": "2222222222222222222222222222222222222222222222222222222222222222",
+  "name": "homeassistant",
+  "image": "homeassistant/home-assistant:stable",
+  "image_id": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "state": "running",
+  "status": "Up 5 days",
+  "network_mode": "host"
+ },
+ {
+  "id": "3333333333333333333333333333333333333333333333333333333333333333",
+  "name": "postgres",
+  "image": "postgres:16",
+  "image_id": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+  "state": "exited",
+  "status": "Exited (0) 2 days ago",
+  "network_mode": "media_default"
+ }
+]

@@ -8,8 +8,8 @@
 package exposure
 
 import (
+	"cmp"
 	"net/netip"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,7 +21,7 @@ import (
 const (
 	KindForward = "forward" // a port forward on a router
 	KindUPnP    = "upnp"    // a port a device opened through UPnP / NAT-PMP
-	KindTunnel  = "tunnel"  // a name a tunnel (Cloudflare) serves
+	KindTunnel  = "tunnel"  // a name or port a tunnel (Cloudflare, Pangolin) serves
 	KindDomain  = "domain"  // a name on a reverse proxy that a forward reaches
 	KindVPN     = "vpn"     // a VPN server
 )
@@ -49,6 +49,8 @@ type Item struct {
 
 	Via  string `json:"via,omitempty"`  // how it's reached: "TCP 443 forward on gw-01", "Cloudflare Tunnel home"
 	Peer string `json:"peer,omitempty"` // a site-to-site VPN: the only address it accepts
+
+	Login string `json:"login,omitempty"` // what its proxy asks a visitor for first (model.Route.Login)
 }
 
 // Collect lists every exposure. owner tells which device has an address
@@ -125,10 +127,8 @@ func Collect(routers []model.RouterInfo, routes []model.Route, owner func(ip str
 		if !r.Enabled {
 			continue
 		}
-		if r.Proxy == "cloudflare" {
-			out = append(out, Item{Key: KindTunnel + "|" + r.Source + "|" + r.Host + r.Path, Kind: KindTunnel,
-				Source: r.Source, Host: r.Host, Path: r.Path, Backend: r.Backend, TLS: true, Protocol: "tcp", ExtPort: "443",
-				Label: r.Host + r.Path, Via: "Cloudflare Tunnel " + r.Name})
+		if r.Tunnel() {
+			out = append(out, tunnelItem(&r))
 			continue
 		}
 		// A proxy's name is reachable when a forward on 80 / 443 goes to the proxy.
@@ -151,13 +151,34 @@ func Collect(routers []model.RouterInfo, routes []model.Route, owner func(ip str
 			}
 			it := Item{Key: KindDomain + "|" + r.Source + "|" + r.Host + r.Path + "|" + f.item.Key, Kind: KindDomain,
 				Source: r.Source, ProxyID: r.DeviceID, RouterID: f.item.RouterID, Host: r.Host, Path: r.Path,
-				Backend: r.Backend, TLS: r.TLS, Protocol: "tcp", ExtPort: ext, Label: r.Host + r.Path,
+				Backend: r.Backend, TLS: r.TLS, Login: r.Login, Protocol: "tcp", ExtPort: ext, Label: r.Host + r.Path,
 				Via: "proxy " + r.Source + ", reached by " + f.item.Label + " on " + f.item.Source}
 			out = append(out, it)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return dedupe(out)
+}
+
+// tunnelItem is a name or port that is public without a forward on this network's router.
+func tunnelItem(r *model.Route) Item {
+	it := Item{Key: KindTunnel + "|" + r.Source + "|" + r.Public(), Kind: KindTunnel, Source: r.Source, Host: r.Host, Path: r.Path,
+		Backend: r.Backend, TLS: r.TLS || r.Proxy == "cloudflare", Login: r.Login, Protocol: "tcp", ExtPort: "80", Label: r.Public(),
+		Via: "Cloudflare Tunnel " + r.Name}
+	if it.TLS {
+		it.ExtPort = "443"
+	}
+	if r.Proxy == "pangolin" {
+		it.Via = "Pangolin " + cmp.Or(r.Name, r.Source)
+	}
+	if r.Port > 0 {
+		it.Protocol, it.ExtPort = r.Protocol, strconv.Itoa(r.Port)
+		it.Label = protoText(r.Protocol) + " " + it.ExtPort
+		if r.Backend != "" {
+			it.Label += " → " + r.Backend
+		}
+	}
+	return it
 }
 
 func dedupe(in []Item) []Item {
@@ -216,7 +237,7 @@ func vpnText(k string) string {
 // BackendHostPort splits a backend URL into host and port (the scheme's
 // default when it has none).
 func BackendHostPort(backend string) (string, int) {
-	u, err := url.Parse(backend)
+	u, err := model.ParseBackend(backend)
 	if err != nil || u.Host == "" {
 		return "", 0
 	}

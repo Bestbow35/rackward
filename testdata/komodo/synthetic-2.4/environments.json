@@ -1,0 +1,32 @@
+[
+ {
+  "id": "aaaaaaaaaaaaaaaaaaaaaaaa",
+  "name": "komodo-01",
+  "info": {
+   "state": "Ok",
+   "address": "https://periphery:8120"
+  }
+ },
+ {
+  "id": "bbbbbbbbbbbbbbbbbbbbbbbb",
+  "name": "docker-02",
+  "info": {
+   "state": "Ok",
+   "address": "https://10.0.0.41:8120"
+  }
+ },
+ {
+  "id": "cccccccccccccccccccccccc",
+  "name": "docker-03",
+  "info": {
+   "state": "NotOk"
+  }
+ },
+ {
+  "id": "dddddddddddddddddddddddd",
+  "name": "old-box",
+  "info": {
+   "state": "Disabled"
+  }
+ }
+]

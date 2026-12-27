@@ -1,0 +1,24 @@
+[
+ {
+  "id": 1,
+  "name": "home",
+  "connectionType": "socket"
+ },
+ {
+  "id": 2,
+  "name": "nas",
+  "connectionType": "hawser-standard",
+  "host": "10.0.0.45"
+ },
+ {
+  "id": 3,
+  "name": "cabin",
+  "connectionType": "hawser-edge"
+ },
+ {
+  "id": 4,
+  "name": "attic",
+  "connectionType": "direct",
+  "host": "10.0.0.46"
+ }
+]

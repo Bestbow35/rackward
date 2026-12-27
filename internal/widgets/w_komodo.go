@@ -75,6 +75,7 @@ func init() {
 			}},
 			{Key: "stacks_unhealthy", Label: "Stacks unhealthy", Format: FNumber, From: s, Value: n("stacks", "unhealthy")},
 		},
+		Borrow: []Borrow{{From: "source", Kind: "komodo", Inputs: map[string]string{"key": "api_key", "secret": "api_secret"}}},
 		Guide: Guide{
 			Needs: "Komodo Core's address, and an API key and secret.",
 			Steps: []string{"Make a service user (rackward) without admin rights and give it Read on the servers and stacks to count.",

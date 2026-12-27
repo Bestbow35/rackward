@@ -37,6 +37,8 @@ Contract for every subpackage:
 | docker | M14 (decision 0029) | Docker Engine API through a read-only socket proxy (or a unix socket), GET only: host, containers (guests), images + digests, published ports, macvlan/ipvlan addresses, health checks. Data source only |
 | kubernetes | decision 0139 | Kubernetes API with a ServiceAccount token, GET only: nodes, workloads (never single pods) as guests of the cluster, services, Ingresses, what uses what; optional: Istio's request counts from a Prometheus |
 | portainer | M14 (decision 0029) | Portainer API with an access token, GET only: every Docker environment it manages, through its Docker proxy |
+| komodo, arcane, dockhand (package `docker`) | decision 0158 | each manager's own API: every Docker host it looks after. GET only; Komodo: `POST /read/<call>`, five allow-listed calls |
+| pangolin (package `proxy`) | decision 0158 | Pangolin's integration API with a List Resources key, one GET: public names and ports, targets, what a visitor must get past first |
 | truenas | M7, M18 | JSON-RPC over WebSocket (decisions 0005, 0016): system, NICs, apps; pools, disks, temperatures, disk alerts; replication / cloud sync / rsync / snapshot tasks, dataset names (M18); `update.status` (M19) |
 | unraid | M12 | GraphQL API (`POST /graphql`, queries only), Viewer API key (decision 0026): system, NICs, containers, VMs; array, disks, cache pools, shares, parity |
 | synology | M12 | DSM 7 Web API, dedicated user (decision 0026): system, NICs, packages (apps), containers, VMs; pools, volumes, drives, Hyper Backup |

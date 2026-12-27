@@ -3,6 +3,8 @@ package exposure
 import (
 	"fmt"
 	"strings"
+
+	"github.com/Bestbow35/rackward/internal/model"
 )
 
 // Levels, worst first.
@@ -15,6 +17,7 @@ const (
 // Facts are what's known about where an exposure goes.
 type Facts struct {
 	Kind     string
+	RawPort  bool   // a tunnel's port without a name: not a web page by itself
 	Protocol string // tcp | udp | tcp/udp
 	Port     int    // the service's port (the forward's internal port, the backend's)
 	ExtPort  int    // the port the internet uses
@@ -25,6 +28,7 @@ type Facts struct {
 	Status   int  // the HTTP status its page answered (401/403: it asks for a login)
 	Resolved bool // the target is a device Rackward knows
 	Peer     string
+	Login    string // what its proxy asks a visitor for first ("" = not known, model.LoginNone = nothing)
 }
 
 // risky ports: a service that shouldn't face the internet, whatever runs it.
@@ -41,6 +45,7 @@ var riskyPorts = map[int]string{
 var adminApps = map[string]bool{
 	"proxmox": true, "proxmox-backup": true, "truenas": true, "unraid": true, "synology": true, "qnap": true,
 	"openmediavault": true, "xen-orchestra": true, "esxi": true, "portainer": true, "dockge": true, "komodo": true,
+	"arcane": true, "dockhand": true, "pangolin": true,
 	"rancher": true, "cockpit": true, "webmin": true, "idrac": true, "ilo": true, "opnsense": true, "pfsense": true,
 	"openwrt": true, "unifi": true, "omada": true, "routeros": true, "swos": true, "nginx-proxy-manager": true,
 	"traefik": true, "zoraxy": true, "pihole": true, "adguard": true, "technitium": true, "rackward": true,
@@ -78,7 +83,14 @@ func Grade(f Facts) (string, []string) {
 	if name == "" {
 		name = f.App
 	}
+	asks := f.Login != "" && f.Login != model.LoginNone
+	if asks {
+		ok = append(ok, "asks for a login first: "+f.Login)
+	}
 	switch {
+	case adminApps[f.App] && asks:
+		warn = append(warn, name+" manages your lab: a VPN keeps it off the internet altogether")
+	case asks: // nobody gets as far as the app without it
 	case adminApps[f.App]:
 		danger = append(danger, name+" manages your lab: keep it behind a VPN")
 	case noLogin[f.App]:
@@ -88,7 +100,7 @@ func Grade(f Facts) (string, []string) {
 	case f.App != "":
 		ok = append(ok, name+" has its own login")
 	}
-	web := f.Scheme == "http" || f.Scheme == "https" || f.App != "" || f.Kind == KindTunnel || f.Kind == KindDomain
+	web := f.Scheme == "http" || f.Scheme == "https" || f.App != "" || (f.Kind == KindTunnel && !f.RawPort) || f.Kind == KindDomain
 	switch {
 	case !web:
 	case f.TLS || f.Scheme == "https":
@@ -96,8 +108,12 @@ func Grade(f Facts) (string, []string) {
 	default:
 		warn = append(warn, "plain HTTP: logins cross the internet unencrypted")
 	}
-	if web && f.App == "" && f.Status != 401 && f.Status != 403 {
-		warn = append(warn, "Rackward can't tell whether it asks for a login")
+	if web && !asks && f.App == "" && f.Status != 401 && f.Status != 403 {
+		if f.Login == model.LoginNone {
+			warn = append(warn, "nothing in front asks for a login, and Rackward can't tell whether the app does")
+		} else {
+			warn = append(warn, "Rackward can't tell whether it asks for a login")
+		}
 	}
 	if !web && len(danger) == 0 && f.Kind != KindUPnP {
 		if f.Scheme == "" {

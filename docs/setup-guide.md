@@ -32,6 +32,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
    - 8a. [Portainer](#8a-portainer)
    - 8b. [Kubernetes / K3s](#8b-kubernetes--k3s)
+   - 8c. [Komodo, Arcane, Dockhand](#8c-komodo-arcane-dockhand)
 9. [Generic SNMP devices](#9-generic-snmp-devices)
    - 9a. [Devices no source can see (dumb switches)](#9a-devices-no-source-can-see-dumb-switches)
    - 9b. [VMware ESXi (over SNMP)](#9b-vmware-esxi-over-snmp)
@@ -110,6 +111,8 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
 | Linux hosts: node_exporter (§7a) | node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ⚠️ the system, disks, memory and processor read live there; disk health, arrays, temperatures, updates and restarts from node_exporter's own test output and the scripts' source code. No own host yet |
 | Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
+| Komodo (§8c), Arcane (§8c), Dockhand (§8c) | — | ⚠️ written from their own source (Komodo 2.4 and 2.2, Arcane 3.5 and 1.20, Dockhand 1.0.62) and run over HTTP against stand-ins; no real one tried |
+| Pangolin (§11b) | — | ⚠️ written from its own source (1.28, with the answers of 1.0 and 1.12) and run over HTTP against a stand-in; no real one tried |
 | Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
 | Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
@@ -153,6 +156,8 @@ it isn't sure and points to the list. Nothing else is contacted, and nothing is 
 | Docker hosts (optional) | 2375/tcp via read-only proxy | M14 |
 | Kubernetes API (optional) | 6443/tcp, a token that can only read | 0139 |
 | Portainer (optional) | 9443/tcp | M14 |
+| Komodo / Arcane / Dockhand (optional) | 9120 / 3552 / 3000 tcp | 0158 |
+| Pangolin's integration API (optional) | 443 or 3003/tcp | 0158 |
 | Pi-hole / AdGuard Home / Technitium / Kea (2.x: Control Agent) | 80 / 3000 / 5380 / 8004 (8000) tcp (and 53/tcp for the check) | M15 |
 | SNMP | 161/udp | M8 |
 | Services on Proxmox guests (checks, §11) | the guests' service ports (TCP), ICMP for ping checks | M5 |
@@ -1711,6 +1716,53 @@ To take it away: `kubectl delete clusterrolebinding,clusterrole rackward-read; k
 
 ---
 
+## 8c. Komodo, Arcane, Dockhand
+
+> ⚠️ Not yet verified on a live one. Written from each project's own source code and run against stand-ins.
+
+**Rackward reads** every Docker host one of these managers looks after: each host, and its containers with their image and its digest, state, health check and published ports, the same as §8
+(decision 0158). One the manager can't reach is listed on the source and skipped; its containers keep their last state.
+
+| | Komodo 1.19 or newer | Arcane 1.20 or newer | Dockhand |
+|---|---|---|---|
+| Address | `http://<host>:9120` | `http://<host>:3552` | `http://<host>:3000` |
+| Access | a service user with **Read** on *Server*, its API key and secret | an API key with `environments:list`, `containers:list`, `images:list`, `images:read`, `networks:list`, `system:read` | an API token (none if it has no login) |
+| Calls | `POST /read/…`: `GetVersion`, `ListServers`, `GetSystemInformation`, `ListContainers`, `ListImages` (before 2.3 `ListDocker…`) | GET `/api/agents` (before 3 `/api/environments`) and below it `/containers`, `/images`, `/networks`, `/system/docker/info`, `/images/<id>` | GET `/api/environments`, `/api/containers`, `/api/images`, `/api/networks`, `/api/host` |
+| Can the key change things? | no | no (in Arcane 1 and 2 a key can do what its user can) | yes, in the free edition a token can do what its user can |
+
+Rackward itself refuses every other request before it is sent. Labels, commands and environments are never kept, except `homepage.*` labels without a credential (§8).
+
+### Verify
+```sh
+curl -s -H "X-Api-Key: $KEY" -H "X-Api-Secret: $SECRET" -H 'Content-Type: application/json' -d '{}' http://10.0.0.33:9120/read/ListServers | jq '.[].name'
+curl -s -H "X-API-Key: $KEY" http://10.0.0.34:3552/api/agents | jq '.data[].name'
+curl -s -H "Authorization: Bearer $TOKEN" http://10.0.0.35:3000/api/environments | jq '.[].name'
+```
+
+### Configure
+```yaml
+collectors:
+  komodo:
+    - { name: komodo, enabled: true, url: "http://10.0.0.33:9120", api_key: "${RACKWARD_KOMODO_KEY}", api_secret: "${RACKWARD_KOMODO_SECRET}" }
+  arcane:
+    - { name: arcane, enabled: true, url: "http://10.0.0.34:3552", api_key: "${RACKWARD_ARCANE_KEY}" }
+  dockhand:
+    - { name: dockhand, enabled: true, url: "http://10.0.0.35:3000", api_key: "${RACKWARD_DOCKHAND_TOKEN}" }
+```
+**In the app:** Sources → **Komodo**, **Arcane** or **Dockhand** → address and key, **Test**, **Save**.
+
+### Notes
+- **Which machine it is.** A host joins the VM, container or server that has its address or host name. The manager's own machine is found by the manager's address, so use the machine's own
+  IP address rather than a name on a reverse proxy. Komodo's agent often runs in a container and then doesn't know its machine's name: enter the machine's IP as the server's *External
+  Address* in Komodo.
+- **Containers on the host's network** have no port to check in Komodo and Dockhand: they don't say it, or only with a right that shows every container's passwords. *Check a port…* at the
+  bottom of Services adds it by hand.
+- **Komodo** names a container's networks but not its addresses, so a container with an address of its own (macvlan) is listed without it.
+- **Dockhand** leaves out containers with the label `dockhand.hidden=true`.
+- Don't add a host here and as a Docker host (§8) too: it would be read twice (it still shows once).
+
+---
+
 ## 9. Generic SNMP devices
 
 > ✅ v1/v2c verified (SwOS 2.18, 2026-11-22). v3 + LLDP-MIB + Q-BRIDGE: written from the MIBs.
@@ -2114,6 +2166,28 @@ dashboard, right column). A token that can only read tunnels can't list accounts
 answers an empty list: that's expected. Public hostnames come from
 tunnels managed in the dashboard; a tunnel run from a local `config.yml` is listed with a note. Cloudflare's
 own edge certificates are Cloudflare's to renew and aren't checked.
+
+### Pangolin
+
+> ⚠️ Not yet verified on a live Pangolin. Written from its own source code and run against a stand-in.
+
+Rackward reads the public resources of one organization: names and plain ports, the target behind each, and what a visitor must get past first (decision 0158).
+
+1. On your own server, switch the integration API on in `config/config.yml` and restart Pangolin:
+   ```yaml
+   flags:
+     enable_integration_api: true
+   ```
+   It listens on port 3003. Pangolin's documentation (*Self-host → Integration API*) has the few Traefik lines that serve it at `https://api.<your domain>`.
+2. Your organization → **API Keys → Generate API Key**, with only **List Resources** ticked.
+3. The organization's ID is in the dashboard's address, right after the domain.
+
+Verify: `curl -s -H "Authorization: Bearer <key>" https://api.example.com/v1/org/<id>/resources | jq '.data.resources[].fullDomain'`.
+Source: **Pangolin**, the API's address (not the dashboard's), the key and the ID.
+
+Domains shows for each name what it asks for: a Pangolin sign-in, a code by e-mail, a PIN, a password, a username and password or a client certificate. Exposure grades with it (§14c).
+A resource's own rules (paths or countries let through without signing in) aren't in the list, so such a name still shows as asking. Private resources aren't public and aren't listed.
+Pangolin looks after its certificates; they aren't checked.
 
 **How a name is matched to your lab.** The proxy is placed on the guest that has its address (the URL's
 host). A backend is matched by its address, or by a device's name (`wiki-01:8000`), or `localhost` (the
@@ -2714,7 +2788,7 @@ already have (M17, decision 0032):
 |---|---|
 | Port forwards | routers: UniFi (§3), OpenWrt (§5a), OPNsense (§5b), pfSense (§5c) — enabled ones; turned-off ones listed apart |
 | UPnP mappings | OpenWrt with luci-app-upnp (§5a); UniFi says only whether UPnP is on |
-| Tunnel names | Cloudflare Tunnel (§11b) |
+| Tunnel names | Cloudflare Tunnel, and Pangolin with its plain ports (§11b) |
 | VPN servers | UniFi (WireGuard / OpenVPN / L2TP servers, site-to-site tunnels), OpenWrt (WireGuard with a listen port) |
 | Proxied names | a reverse proxy's names (§11b) when a forward on 80 / 443 goes to the proxy |
 
@@ -2727,6 +2801,9 @@ switch port. And **graded**:
 - **Check**: plain HTTP, a web page Rackward can't tell asks for a login, a port no known service answers, an
   address no known device has, a UPnP mapping.
 - **OK**: HTTPS (or a tunnel) to an app with its own login or a page that answers 401 / 403; a VPN server.
+
+**Behind a sign-in of Pangolin** a name is OK whatever the app is, except one that manages the lab, which stays at Check. A name that Pangolin lets everyone reach is graded like any other,
+and says that nothing in front asks for a login.
 
 **Meant to be there?** *Accept…* it, with a comment if you like: it turns green and isn't counted any more. If it later leads somewhere else, or is graded worse, it comes
 back (decision 0141).

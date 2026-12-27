@@ -33,6 +33,9 @@ const stepWord: Record<RouteStep["kind"], string> = {
   vpn: "VPN",
 };
 
+/** Its public side isn't on this network (model.Route.Tunnel). */
+const tunnel = (r: { proxy: string }) => r.proxy === "cloudflare" || r.proxy === "pangolin";
+
 function dotFor(status?: string): string {
   if (status === "up") return "up";
   if (status === "down") return "down";
@@ -192,7 +195,7 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <section className="card">
             <h3>No proxies or tunnels yet</h3>
             <p className="muted">
-              Add your reverse proxy (Caddy, Nginx Proxy Manager, Traefik) or Cloudflare Tunnel on the{" "}
+              Add your reverse proxy (Caddy, Nginx Proxy Manager, Traefik), Cloudflare Tunnel or Pangolin on the{" "}
               <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page. Rackward then shows every name it serves, the
               certificate behind it, and the path from the name to the switch port.
             </p>
@@ -224,6 +227,11 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                             {r.path}
                           </a>
                           {!r.enabled && <span className="badge">off</span>}
+                          {r.enabled && r.login && (
+                            <div className={`small ${r.login === "none" ? "warn-text" : "muted"}`}>
+                              {r.login === "none" ? "open to everyone: no sign-in in front" : `asks for ${r.login} first`}
+                            </div>
+                          )}
                           {r.cert && r.tls && (
                             <div className="dom-cert-inline">
                               <CertBadge c={r.cert} />
@@ -232,7 +240,7 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         </td>
                         <td>
                           {r.proxy_label}
-                          <div className="muted small">{r.proxy === "cloudflare" ? r.name : r.source}</div>
+                          <div className="muted small">{(tunnel(r) && r.name) || r.source}</div>
                         </td>
                         <td>
                           {target && (
@@ -245,15 +253,17 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               ? where.label
                               : r.resolved
                                 ? ""
-                                : target?.detail && target.detail.includes("cloudflared")
-                                  ? target.detail
-                                  : "not a device Rackward knows"}
+                                : !target
+                                  ? "no target yet"
+                                  : target.detail?.startsWith("on the ")
+                                    ? target.detail
+                                    : "not a device Rackward knows"}
                           </div>
                         </td>
                         <td>
-                          {r.tls || r.proxy === "cloudflare" ? (
-                            r.proxy === "cloudflare" ? (
-                              <span className="muted small">Cloudflare's edge</span>
+                          {r.tls ? (
+                            tunnel(r) ? (
+                              <span className="muted small">{r.proxy === "cloudflare" ? "Cloudflare's edge" : "looked after by Pangolin"}</span>
                             ) : (
                               <CertBadge c={r.cert} />
                             )

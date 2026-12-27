@@ -1,0 +1,10 @@
+{
+ "ID": "00000000-0000-4000-8000-000000000042",
+ "Name": "arcane-01",
+ "OperatingSystem": "Debian GNU/Linux 13 (trixie)",
+ "OSType": "linux",
+ "Architecture": "x86_64",
+ "ServerVersion": "29.1.3",
+ "NCPU": 4,
+ "MemTotal": 8589934592
+}

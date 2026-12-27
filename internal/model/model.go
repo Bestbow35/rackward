@@ -6,7 +6,12 @@
 // snapshot and assigns the cross-source ID / DeviceID.
 package model
 
-import "time"
+import (
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
 
 // DeviceKind classifies a device (plan §4).
 type DeviceKind string
@@ -390,18 +395,48 @@ func (h *Health) Key() string { return string(h.Kind) + "/" + h.Name }
 type Route struct {
 	DeviceKey string `json:"device_key,omitempty"` // the proxy's device in the snapshot ("" for a tunnel)
 	DeviceID  string `json:"device_id,omitempty"`  // set by correlate
-	Proxy     string `json:"proxy"`                // caddy | npm | traefik | cloudflare
-	Name      string `json:"name,omitempty"`       // the proxy's name for it (Traefik router, tunnel name)
+	Proxy     string `json:"proxy"`                // caddy | npm | traefik | cloudflare | kubernetes | pangolin
+	Name      string `json:"name,omitempty"`       // the proxy's name for it (Traefik router, tunnel name, Pangolin site)
 	Host      string `json:"host"`                 // the domain, lower case ("*.example.com" for a wildcard)
 	Path      string `json:"path,omitempty"`       // a path prefix, "" = all
-	Backend   string `json:"backend"`              // where requests go: "http://10.0.0.5:3000"
+	Backend   string `json:"backend"`              // where requests go: "http://10.0.0.5:3000"; "10.0.0.5:3000" when the source doesn't say what it speaks
 	TLS       bool   `json:"tls"`                  // the proxy serves this name over HTTPS
 	Enabled   bool   `json:"enabled"`
 	Source    string `json:"source"` // collector instance name
+
+	// Login is what a visitor must get past before the app behind it answers (decision 0158): "" = the source doesn't say,
+	// LoginNone, or words that fit "asks for …": "a Pangolin sign-in or a PIN".
+	Login string `json:"login,omitempty"`
+	// Port and Protocol (tcp | udp) are a public port without a name; Host is then empty.
+	Port     int    `json:"port,omitempty"`
+	Protocol string `json:"protocol,omitempty"`
+}
+
+// LoginNone is a Route's Login when its proxy lets everyone through.
+const LoginNone = "none"
+
+// Public is what the internet asks for: the name with its path, or "tcp 2222".
+func (r *Route) Public() string {
+	if r.Host == "" && r.Port > 0 {
+		return r.Protocol + " " + strconv.Itoa(r.Port)
+	}
+	return r.Host + r.Path
 }
 
 // Key identifies a route within its source.
-func (r *Route) Key() string { return r.Host + r.Path + "|" + r.Backend }
+func (r *Route) Key() string { return r.Public() + "|" + r.Backend }
+
+// Tunnel reports a route whose public side isn't on this network (Cloudflare Tunnel, Pangolin): the internet reaches it without a
+// port forward, and its certificate isn't served here.
+func (r *Route) Tunnel() bool { return r.Proxy == "cloudflare" || r.Proxy == "pangolin" }
+
+// ParseBackend is a route's backend as a URL. One without a scheme has only a host and a port.
+func ParseBackend(backend string) (*url.URL, error) {
+	if !strings.Contains(backend, "://") {
+		backend = "//" + backend
+	}
+	return url.Parse(backend)
+}
 
 // Network roles (M13).
 const (

@@ -106,7 +106,7 @@ restarts and the like are off until `config.yaml` enables them, each with its ow
 | | |
 |---|---|
 | **Run against real hardware** | UniFi Network, MikroTik SwitchOS, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, an APC UPS over SNMP, Nginx Proxy Manager, Cloudflare Tunnel, syslog |
-| **Written from the vendor's documentation, not yet run live** | MikroTik RouterOS, SNMP v3's other protocols, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Linksys Velop, Docker and Portainer, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, Traefik, plain Linux hosts (node_exporter: read on its makers' public demo), Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, restic and Borg status files, NUT, smart plugs, Redfish |
+| **Written from the vendor's documentation, not yet run live** | MikroTik RouterOS, SNMP v3's other protocols, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Linksys Velop, Docker, Portainer, Komodo, Arcane and Dockhand, Pangolin, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, Traefik, plain Linux hosts (node_exporter: read on its makers' public demo), Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, restic and Borg status files, NUT, smart plugs, Redfish |
 
 Some features of a tested source are newer than its last live run (TrueNAS apps, for one). The exact state of
 each is in the [setup guide's verification table](docs/setup-guide.md).

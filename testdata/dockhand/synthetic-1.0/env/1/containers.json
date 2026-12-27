@@ -1,0 +1,47 @@
+[
+ {
+  "id": "1111111111111111111111111111111111111111111111111111111111111111",
+  "name": "dockhand",
+  "image": "fnsys/dockhand:latest",
+  "imageId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "state": "running",
+  "status": "Up 3 days (healthy)",
+  "health": "healthy",
+  "ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 3000,
+    "PublicPort": 3000,
+    "Type": "tcp"
+   }
+  ],
+  "networks": {
+   "dockhand_default": {
+    "ipAddress": "10.201.0.2"
+   }
+  }
+ },
+ {
+  "id": "2222222222222222222222222222222222222222222222222222222222222222",
+  "name": "pihole",
+  "image": "pihole/pihole:latest",
+  "imageId": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "state": "running",
+  "status": "Up 5 days",
+  "health": "unhealthy",
+  "ports": [
+   {
+    "PrivatePort": 80,
+    "Type": "tcp"
+   }
+  ],
+  "networks": {
+   "lan": {
+    "ipAddress": "10.0.0.54"
+   }
+  },
+  "labels": {
+   "homepage.name": "Pi-hole"
+  }
+ }
+]

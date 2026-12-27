@@ -96,3 +96,25 @@ func TestBackupsRoundTrip(t *testing.T) {
 		t.Errorf("backups = %+v\nstates = %+v", got.Backups, got.BackupStates)
 	}
 }
+
+// Routes keep what a visitor must get past, and one port can be published over TCP and UDP to the same place (decision 0158).
+func TestRoutesRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC), GoneAfter: 2})
+	next.Routes = []model.Route{
+		{Proxy: "pangolin", Source: "edge", Port: 2222, Protocol: "tcp", Backend: "10.0.0.26:22", Login: model.LoginNone, Enabled: true},
+		{Proxy: "pangolin", Source: "edge", Port: 2222, Protocol: "udp", Backend: "10.0.0.26:22", Login: model.LoginNone, Enabled: true},
+		{Proxy: "pangolin", Source: "edge", Name: "home", Host: "a.example.com", Backend: "10.0.0.5:3000", TLS: true, Login: "a PIN", Enabled: true},
+	}
+	if _, err := s.SaveCycle(ctx, next, evs, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.LoadState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Routes, next.Routes) {
+		t.Errorf("round trip:\n got %+v\nwant %+v", got.Routes, next.Routes)
+	}
+}

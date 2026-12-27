@@ -26,6 +26,9 @@ source carries; set it to the new number with the release's section.
   when it fails and when the call doesn't come. Say what it backs up, and a good run counts as that machine's backup. The link can do nothing else.
 - **Duplicati, Kopia, Backrest and UrBackup** as sources: every job, folder, plan and computer with its last good copy, and a word when one gets too old or fails. Written from their
   own source code and tried with made-up answers: tell us how yours does.
+- **Komodo, Arcane and Dockhand** as sources: the containers of every Docker host they look after, with images, ports and health checks, as you know it from Portainer.
+- **Pangolin** as a source: your public names and ports on Domains and Exposure, where each one leads, and what a visitor must get past first: a sign-in, a PIN, a password. A name that
+  is open to everyone stands out. These four are written from the apps' own source code and tried with made-up answers: tell us how yours does.
 - **Have you ever tried a restore?** Write down when, for each place your backups are kept. Half a year later you are reminded; 3 months, a year or never if you prefer.
 - **Processor, memory and running time** of every Proxmox host, VM and container on its page, on the map and in the list of guests, and of MikroTik and UniFi devices. TrueNAS shows what
   it has. No setup. Prometheus and your AI assistant can read them too.

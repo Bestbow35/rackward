@@ -66,6 +66,7 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 			ServiceName string   `json:"service_name"`
 			App         string   `json:"app"`
 			Host        string   `json:"host"`
+			Login       string   `json:"login"`
 			Accepted    *struct {
 				Note   string `json:"note"`
 				Lapsed bool   `json:"lapsed"`
@@ -106,6 +107,13 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 		}
 		o := O{{"what", it.Label}, {"kind", it.Kind}, {"grade", grade[it.Level]}, {"why", it.Reasons},
 			{"lands_on", lands}, {"app", it.App}, {"via", it.RouterName}, {"since", it.Since}}
+		switch it.Login {
+		case "":
+		case "none":
+			o = append(o, F{"visitors_pass_first", "nothing"})
+		default:
+			o = append(o, F{"visitors_pass_first", it.Login})
+		}
 		if accepted {
 			o = append(o, F{"accepted_by_the_user", true}, F{"their_comment", it.Accepted.Note})
 		}

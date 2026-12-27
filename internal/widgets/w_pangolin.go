@@ -66,6 +66,7 @@ func init() {
 			{Key: "in", Label: "In", Format: FBytes, From: sitesFrom, Value: traffic(true, false)},
 			{Key: "out", Label: "Out", Format: FBytes, From: sitesFrom, Value: traffic(false, true)},
 		},
+		Borrow: []Borrow{{From: "source", Kind: "pangolin", Inputs: map[string]string{"key": "api_key", "org": "org"}}},
 		Guide: Guide{
 			Needs: "Pangolin's integration API address (port 3003 by default, or api.<your domain>), an API key and the organization ID.",
 			Steps: []string{"Turn on the integration API (flags.enable_integration_api) if it's off.",

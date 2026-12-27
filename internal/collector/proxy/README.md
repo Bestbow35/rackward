@@ -1,5 +1,5 @@
-# collector/proxy — M11 (decision 0025)
-Reverse proxies and tunnels: `caddy`, `npm` (Nginx Proxy Manager), `traefik`, `cloudflare` (Tunnel). Four kinds,
+# collector/proxy — M11 (decision 0025), Pangolin (decision 0158)
+Reverse proxies and tunnels: `caddy`, `npm` (Nginx Proxy Manager), `traefik`, `cloudflare` (Tunnel), `pangolin`. Five kinds,
 one package. Each reports `Snapshot.Routes` (name → backend, TLS, enabled); the proxies on the network also report
 their own **observed** device (by the address in their URL; correlate merges it with the guest that has it) and,
 when health is due, one `model.Health` of kind `cert` per TLS name.
@@ -16,5 +16,9 @@ when health is due, one `model.Health` of kind `cert` per TLS name.
   `expires_on` fills in when the handshake fails. Traefik: `Host(...)` hosts × the router's service's servers.
   Cloudflare: ingress rules with a hostname; `http_status:` and catch-alls skipped; a tunnel with no remote config
   (run from a local file) is a warning.
-- Fixtures: `testdata/{caddy,npm,traefik,cloudflare}/` (synthetic, from each vendor's API docs); tests in
+- Pangolin (`pangolin.go`): GET `/v1/org/<org>/resources`, page by page; a route per enabled target. `Route.Login` says what a visitor
+  must get past first (`model.LoginNone` = nothing); a `tcp` / `udp` resource is a route with `Port` + `Protocol` and no `Host`. The
+  list doesn't say what a target speaks, so `Backend` has no scheme (`model.ParseBackend`). A site that is offline changes nothing:
+  its names are still public.
+- Fixtures: `testdata/{caddy,npm,traefik,cloudflare,pangolin}/` (synthetic, from each vendor's API docs); tests in
   `proxy_test.go` (parsers, a TLS handshake against a test server, Caddy and NPM end to end over httptest).

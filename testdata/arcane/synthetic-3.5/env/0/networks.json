@@ -1,0 +1,17 @@
+[
+ {
+  "id": "n1",
+  "name": "arcane_default",
+  "driver": "bridge"
+ },
+ {
+  "id": "n2",
+  "name": "host",
+  "driver": "host"
+ },
+ {
+  "id": "n3",
+  "name": "lan",
+  "driver": "macvlan"
+ }
+]

@@ -14,6 +14,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/exposure"
 	"github.com/Bestbow35/rackward/internal/home"
+	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -117,8 +118,11 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 	routes := map[string]RouteDTO{}
 	proxies, tunnels := map[string]bool{}, map[string]bool{}
 	for _, r := range buildRoutes(st, svcs, now) {
-		routes[r.Source+"|"+r.Host+r.Path] = r
-		if r.Proxy == "cloudflare" {
+		k := r.Source + "|" + (&model.Route{Host: r.Host, Path: r.Path, Port: r.Port, Protocol: r.Protocol}).Public()
+		if _, ok := routes[k]; !ok { // of several backends the first, like exposure.Collect
+			routes[k] = r
+		}
+		if (&model.Route{Proxy: r.Proxy}).Tunnel() {
 			tunnels[r.Source] = true
 		} else {
 			proxies[r.Source] = true
@@ -166,13 +170,14 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 		if t, ok := since[it.Key]; ok {
 			d.Since = &t
 		}
-		f := exposure.Facts{Kind: it.Kind, Protocol: it.Protocol, ExtPort: atoiPort(it.ExtPort), TLS: it.TLS, Peer: it.Peer}
+		f := exposure.Facts{Kind: it.Kind, Protocol: it.Protocol, ExtPort: atoiPort(it.ExtPort), TLS: it.TLS, Peer: it.Peer, Login: it.Login,
+			RawPort: it.Kind == exposure.KindTunnel && it.Host == ""}
 		var svc *store.Service
 		switch it.Kind {
 		case exposure.KindForward, exposure.KindUPnP:
 			d.Chain = append(d.Chain, Step{Kind: it.Kind, Label: it.Label, Detail: d.RouterName, DeviceID: it.RouterID,
 				Status: c.status(it.RouterID)})
-			steps, dev, s := c.reach(it.TargetIP, strconv.Itoa(it.TargetPort), "", it.RouterID, false)
+			steps, dev, s := c.reach(it.TargetIP, strconv.Itoa(it.TargetPort), "", it.RouterID, "")
 			d.Chain = append(d.Chain, steps...)
 			d.DeviceID, svc = dev, s
 			f.Port = it.TargetPort
@@ -188,7 +193,11 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 				d.Chain = append(d.Chain, Step{Kind: "forward", Label: strings.TrimPrefix(it.Via, "proxy "+it.Source+", reached by "),
 					DeviceID: it.RouterID, Status: c.status(it.RouterID)})
 			}
-			if r, ok := routes[it.Source+"|"+it.Host+it.Path]; ok {
+			k := it.Source + "|" + it.Host + it.Path
+			if it.Kind == exposure.KindTunnel {
+				k = strings.TrimPrefix(it.Key, exposure.KindTunnel+"|") // a port has no name
+			}
+			if r, ok := routes[k]; ok {
 				d.Chain = append(d.Chain, r.Chain...)
 				d.DeviceID = r.DeviceID
 				svc = svcByID[r.ServiceID]

@@ -32,6 +32,7 @@ const (
 	KindNPM        = "npm"
 	KindTraefik    = "traefik"
 	KindCloudflare = "cloudflare"
+	KindPangolin   = "pangolin"
 )
 
 // deviceKey is the proxy's own device in a snapshot.
@@ -95,6 +96,19 @@ func init() {
 		}
 		return out, nil
 	}, ParseCloudflare)
+	reg(KindPangolin, func(cfg *config.Config, log *slog.Logger) ([]collector.Collector, error) {
+		var out []collector.Collector
+		for _, c := range cfg.Collectors.Pangolin {
+			if c.Enabled {
+				x, err := NewPangolin(c, log)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", c.Name, err)
+				}
+				out = append(out, x)
+			}
+		}
+		return out, nil
+	}, ParsePangolin)
 }
 
 // fetcher is what each proxy kind does on the network.
@@ -102,7 +116,7 @@ type fetcher interface {
 	fetch(ctx context.Context, raw collector.Raw) error
 }
 
-// base is shared by the proxies on the network (not Cloudflare).
+// base is shared by the proxies on the network (not the tunnels).
 type base struct {
 	name, kind string
 	host       string // the proxy's address (from its URL): certificates are read there

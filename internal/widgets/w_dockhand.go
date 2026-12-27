@@ -106,6 +106,7 @@ func init() {
 			}},
 			{Key: "events_today", Label: "Events today", Format: FNumber, From: from, Value: sum("events.today")},
 		},
+		Borrow: []Borrow{{From: "source", Kind: "dockhand", Inputs: map[string]string{"key": "api_key"}}},
 		Guide: Guide{
 			Needs:    "Dockhand's address and an API token, or a username and password.",
 			Steps:    []string{"In Dockhand open Settings → API tokens and create one for a user with the viewer role."},

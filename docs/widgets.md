@@ -25,7 +25,7 @@ what needs attention (decision 0101).
 | [AdGuard Home](#adguard) | adguard | basic | source adguard | Queries ✓, Blocked ✓, Filtered ✓, Latency ✓ |
 | [Alertmanager](#alertmanager) | alertmanager | basic | – | Firing ✓, Critical ✓, Silenced ✓, Silences, Alerts |
 | [APC UPS (apcupsd)](#apcups) |  |  | – | Status ✓, Load ✓, Battery ✓, Runtime (min) ✓ |
-| [Arcane](#arcane) | arcane | header | – | Running ✓, Stopped ✓, Total ✓, Images, Images used, Images unused, Updates ✓ |
+| [Arcane](#arcane) | arcane | header | source arcane | Running ✓, Stopped ✓, Total ✓, Images, Images used, Images unused, Updates ✓ |
 | [Argo CD](#argocd) | argo-cd | bearer | – | Apps ✓, Synced ✓, Out of sync ✓, Healthy ✓, Progressing, Degraded, Suspended, Missing, Unknown |
 | [Atsumeru](#atsumeru) | atsumeru | basic | – | Series ✓, Archives ✓, Chapters ✓, Categories ✓ |
 | [Needs attention](#attention) |  | none (no request) | – | Needs attention ✓ |
@@ -57,7 +57,7 @@ what needs attention (decision 0101).
 | [DeveLanCacheUI](#develancacheui) | develancacheui |  | – | Cache hits ✓, Cache misses ✓ |
 | [Synology DiskStation](#diskstation) | synology | session | source synology (some values from Rackward, no call) | Uptime ✓, Free ✓, CPU ✓, Memory ✓, Volumes |
 | [Dispatcharr](#dispatcharr) | dispatcharr | session | – | Channels ✓, Streams ✓, Active streams |
-| [Dockhand](#dockhand) | dockhand | session | – | Running ✓, Stopped, Paused, Updates, Total ✓, CPU ✓, Memory ✓, Images, Volumes, Stacks, Events today |
+| [Dockhand](#dockhand) | dockhand | session | source dockhand | Running ✓, Stopped, Paused, Updates, Total ✓, CPU ✓, Memory ✓, Images, Volumes, Stacks, Events today |
 | [Dokploy](#dokploy) | dokploy | header | – | Projects ✓, Services ✓, Running ✓, Failed ✓, Apps, Compose, Databases |
 | [Synology Download Station](#downloadstation) | synology | session | source synology | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
 | [Duplicati](#duplicati) | duplicati | session | source duplicati | Jobs ✓, Stored, Last backup ✓, Next run ✓, Running, Warnings, Errors ✓ |
@@ -99,7 +99,7 @@ what needs attention (decision 0101).
 | [Kavita](#kavita) | kavita | session | – | Series ✓, Files ✓ |
 | [Keycloak](#keycloak) | keycloak | session | – | Users ✓, Sessions ✓, Offline sessions, Apps in use |
 | [Komga](#komga) | komga | session | – | Libraries ✓, Series ✓, Books ✓ |
-| [Komodo](#komodo) | komodo | session | – | Servers healthy, Stacks running, Containers running, Containers ✓, Running ✓, Stopped ✓, Unhealthy ✓, Unknown, Stacks, Stacks down, Stacks unhealthy |
+| [Komodo](#komodo) | komodo | session | source komodo | Servers healthy, Stacks running, Containers running, Containers ✓, Running ✓, Stopped ✓, Unhealthy ✓, Unknown, Stacks, Stacks down, Stacks unhealthy |
 | [Kopia](#kopia) | kopia | basic | source kopia | Status ✓, Size ✓, Last run ✓, Next run ✓ |
 | [LibreNMS](#librenms) | librenms | bearer | – | Devices ✓, Up, Down ✓, Alerts ✓ |
 | [Lidarr](#lidarr) | lidarr | header | media lidarr | Wanted ✓, Queued ✓, Artists ✓ |
@@ -146,7 +146,7 @@ what needs attention (decision 0101).
 | [OPNsense](#opnsense) | opnsense | basic | source opnsense | CPU ✓, Memory ✓, WAN up ✓, WAN down ✓ |
 | [Overseerr](#overseerr) | overseerr | header | media seerr | Pending ✓, Processing ✓, Approved ✓, Available ✓ |
 | [Network overview](#overview) |  | none (no request), info strip | – | Devices ✓, Offline, Guests ✓, Ports, Wi-Fi ✓, Leases, Warnings |
-| [Pangolin](#pangolin) | pangolin | bearer | – | Sites online ✓, Resources healthy ✓, Targets healthy ✓, Traffic ✓, In, Out |
+| [Pangolin](#pangolin) | pangolin | bearer | source pangolin | Sites online ✓, Resources healthy ✓, Targets healthy ✓, Traffic ✓, In, Out |
 | [Paperless-ngx](#paperlessngx) | paperless |  | – | Inbox ✓, Documents ✓ |
 | [PeaNUT](#peanut) | peanut | basic | – | Battery ✓, Load ✓, Status ✓ |
 | [Pelican Panel](#pelican) | pelican | bearer | – | Nodes ✓, Servers ✓, Suspended |

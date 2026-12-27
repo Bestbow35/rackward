@@ -71,7 +71,7 @@ func (s *server) sourceList(w http.ResponseWriter, r *http.Request) {
 var sourceLogos = map[string]string{
 	"adguard": "adguard", "caddy": "caddy", "cloudflare": "cloudflared", "docker": "docker", "esxi": "esxi", "fritzbox": "fritzbox",
 	"kubernetes": "kubernetes", "mikrotik": "routeros", "node_exporter": "prometheus", "npm": "nginx-proxy-manager", "nut": "nut", "duplicati": "duplicati", "kopia": "kopia", "backrest": "backrest", "urbackup": "urbackup", "openwrt": "openwrt",
-	"opnsense": "opnsense", "pbs": "proxmox-backup", "pfsense": "pfsense", "pihole": "pihole", "portainer": "portainer",
+	"opnsense": "opnsense", "pbs": "proxmox-backup", "pangolin": "pangolin", "komodo": "komodo", "arcane": "arcane", "dockhand": "dockhand", "pfsense": "pfsense", "pihole": "pihole", "portainer": "portainer",
 	"proxmox": "proxmox", "swos": "swos", "synology": "synology", "technitium": "technitium", "traefik": "traefik",
 	"truenas": "truenas", "unifi": "unifi", "unifi_drive": "unifi-drive", "unraid": "unraid", "velop": "linksys",
 }

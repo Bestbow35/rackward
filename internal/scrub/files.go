@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/kubernetes"
 	"github.com/Bestbow35/rackward/internal/collector/mikrotik"
 	"github.com/Bestbow35/rackward/internal/collector/proxmox"
+	"github.com/Bestbow35/rackward/internal/collector/proxy"
 	"github.com/Bestbow35/rackward/internal/collector/router"
 	"github.com/Bestbow35/rackward/internal/collector/snmp"
 	"github.com/Bestbow35/rackward/internal/collector/swos"
@@ -78,6 +80,11 @@ var wireTypes = map[string]func(file string) any{
 	docker.Kind:          docker.WireType,
 	docker.KindPortainer: docker.WireType,
 	kubernetes.Kind:      kubernetes.WireType,
+	// Komodo, Arcane and Dockhand (decision 0158): _host.txt and _missing.txt as Portainer's.
+	docker.KindKomodo:   docker.ManagerWireType(docker.KindKomodo),
+	docker.KindArcane:   docker.ManagerWireType(docker.KindArcane),
+	docker.KindDockhand: docker.ManagerWireType(docker.KindDockhand),
+	proxy.KindPangolin:  proxy.PangolinWireType,
 	// DNS / DHCP servers (M15): _url.txt, _at.txt and _missing.txt after the JSON files.
 	dns.KindPihole:     dns.PiholeWireType,
 	dns.KindAdGuard:    dns.AdGuardWireType,
@@ -219,7 +226,7 @@ func (m *Map) Files(kind string, raw collector.Raw) (out collector.Raw, skipped 
 		}
 		skipped = rest
 	}
-	if kind == docker.Kind || kind == docker.KindPortainer {
+	if slices.Contains([]string{docker.Kind, docker.KindPortainer, docker.KindKomodo, docker.KindArcane, docker.KindDockhand}, kind) {
 		var rest []string
 		for _, f := range skipped {
 			switch path.Base(f) {

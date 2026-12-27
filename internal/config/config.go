@@ -285,6 +285,10 @@ type Collectors struct {
 	Kubernetes []Kubernetes `yaml:"kubernetes"`
 	// Portainer reads every Docker environment one Portainer manages (M14, decision 0029).
 	Portainer []Portainer `yaml:"portainer"`
+	// Other managers of Docker hosts (decision 0158).
+	Komodo   []DockerManager `yaml:"komodo"`
+	Arcane   []DockerManager `yaml:"arcane"`
+	Dockhand []DockerManager `yaml:"dockhand"`
 	// DNS and DHCP servers (M15, decision 0030).
 	Pihole     []Pihole     `yaml:"pihole"`
 	AdGuard    []AdGuard    `yaml:"adguard"`
@@ -296,6 +300,8 @@ type Collectors struct {
 	NPM        []NPM        `yaml:"npm"`
 	Traefik    []Traefik    `yaml:"traefik"`
 	Cloudflare []Cloudflare `yaml:"cloudflare"`
+	// Pangolin is a Pangolin server's public names (decision 0158).
+	Pangolin []Pangolin `yaml:"pangolin"`
 	// Routers and firewalls (M13, decision 0028).
 	OpenWrt  []OpenWrt  `yaml:"openwrt"`
 	OPNsense []OPNsense `yaml:"opnsense"`
@@ -447,6 +453,14 @@ type Cloudflare struct {
 	AccountID string           `yaml:"account_id"` // empty = every account the token can see
 }
 
+// Pangolin reads the public resources of one Pangolin organisation through its
+// integration API, with a key that may only list them (decision 0158).
+type Pangolin struct {
+	Common `yaml:",inline"` // url: the integration API's address
+	APIKey string           `yaml:"api_key"`
+	OrgID  string           `yaml:"org"` // the organisation's ID
+}
+
 // Common fields shared by HTTP-based collectors.
 type Common struct {
 	Name     string `yaml:"name"`
@@ -569,6 +583,14 @@ type Kea struct {
 type Portainer struct {
 	Common `yaml:",inline"`
 	APIKey string `yaml:"api_key"`
+}
+
+// DockerManager is a Komodo, Arcane or Dockhand server: every Docker host it
+// looks after (decision 0158).
+type DockerManager struct {
+	Common    `yaml:",inline"`
+	APIKey    string `yaml:"api_key"`    // Komodo's key, Arcane's key, Dockhand's token (none without a login)
+	APISecret string `yaml:"api_secret"` // Komodo only
 }
 
 // SNMP is a device polled over SNMP v2c or v3.

@@ -317,6 +317,16 @@ var specs = []KindSpec{
 			{Name: "account_id", Label: "Account ID", Type: "text",
 				Help: "On your account's home page in the Cloudflare dashboard. A token that can only read tunnels can't look it up itself."},
 		}},
+	{Kind: "pangolin", Label: "Pangolin",
+		Help: "The public names and ports of a Pangolin server, where each one leads and whether visitors must sign in first, with an API key that can only list them (setup guide §11b). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Integration API address", Type: "text", Required: true, Placeholder: "https://api.example.com",
+				Help: "The integration API, not the dashboard. It is off until you switch it on; the guide says how."},
+			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true},
+			{Name: "org", Label: "Organization ID", Type: "text", Required: true, Placeholder: "home",
+				Help: "In the dashboard's address, after the domain: https://pangolin.example.com/home/settings → home."},
+			insecureField,
+		}},
 	{Kind: "truenas", Label: "TrueNAS",
 		Help: "TrueNAS 25.04 or newer over its JSON-RPC API, with an API key of a Read-only Administrator user (setup guide §6).",
 		Fields: []Field{
@@ -350,6 +360,29 @@ var specs = []KindSpec{
 		Fields: []Field{
 			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.32:9443"},
 			{Name: "api_key", Label: "Access token", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
+	{Kind: "komodo", Label: "Komodo",
+		Help: "A Komodo Core: the containers of every server it looks after, with the key of a user that can only read (setup guide §8c).",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.33:9120"},
+			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true},
+			{Name: "api_secret", Label: "API secret", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
+	{Kind: "arcane", Label: "Arcane",
+		Help: "An Arcane server: the containers of every environment it looks after, with an API key that can only read (setup guide §8c). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.34:3552"},
+			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
+	{Kind: "dockhand", Label: "Dockhand",
+		Help: "A Dockhand server: the containers of every environment it looks after, with an API token (setup guide §8c). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.35:3000"},
+			{Name: "api_key", Label: "API token", Type: "password", Secret: true,
+				Help: "Leave it empty only if your Dockhand has no login."},
 			insecureField,
 		}},
 	{Kind: "unraid", Label: "Unraid",
@@ -568,12 +601,16 @@ func (c *Catalog) configEntries() []struct {
 	add("npm", cc.NPM)
 	add("traefik", cc.Traefik)
 	add("cloudflare", cc.Cloudflare)
+	add("pangolin", cc.Pangolin)
 	add("openwrt", cc.OpenWrt)
 	add("opnsense", cc.OPNsense)
 	add("pfsense", cc.PfSense)
 	add("fritzbox", cc.FritzBox)
 	add("velop", cc.Velop)
 	add("portainer", cc.Portainer)
+	add("komodo", cc.Komodo)
+	add("arcane", cc.Arcane)
+	add("dockhand", cc.Dockhand)
 	add("pihole", cc.Pihole)
 	add("adguard", cc.AdGuard)
 	add("technitium", cc.Technitium)

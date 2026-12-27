@@ -1,0 +1,88 @@
+[
+ {
+  "id": "1111111111111111111111111111111111111111111111111111111111111111",
+  "names": [
+   "/arcane"
+  ],
+  "image": "ghcr.io/getarcaneapp/arcane:latest",
+  "imageId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "state": "running",
+  "status": "Up 3 days (healthy)",
+  "ports": [
+   {
+    "ip": "0.0.0.0",
+    "privatePort": 3552,
+    "publicPort": 3552,
+    "type": "tcp"
+   }
+  ],
+  "hostConfig": {
+   "networkMode": "arcane_default"
+  },
+  "networkSettings": {
+   "networks": {
+    "arcane_default": {
+     "networkId": "n1",
+     "ipAddress": "10.200.0.2",
+     "macAddress": "02:00:00:00:12:02"
+    }
+   }
+  }
+ },
+ {
+  "id": "2222222222222222222222222222222222222222222222222222222222222222",
+  "names": [
+   "/homeassistant"
+  ],
+  "image": "homeassistant/home-assistant:stable",
+  "imageId": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "state": "running",
+  "status": "Up 5 days",
+  "hostConfig": {
+   "networkMode": "host"
+  },
+  "networkSettings": {
+   "networks": {
+    "host": {
+     "networkId": "n2"
+    }
+   }
+  }
+ },
+ {
+  "id": "3333333333333333333333333333333333333333333333333333333333333333",
+  "names": [
+   "/pihole"
+  ],
+  "image": "pihole/pihole:latest",
+  "imageId": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "state": "running",
+  "status": "Up 5 days (unhealthy)",
+  "ports": [
+   {
+    "privatePort": 80,
+    "type": "tcp"
+   },
+   {
+    "privatePort": 53,
+    "type": "udp"
+   }
+  ],
+  "labels": {
+   "homepage.group": "Network",
+   "homepage.name": "Pi-hole"
+  },
+  "hostConfig": {
+   "networkMode": "lan"
+  },
+  "networkSettings": {
+   "networks": {
+    "lan": {
+     "networkId": "n3",
+     "ipAddress": "10.0.0.53",
+     "macAddress": "02:00:00:00:42:53"
+    }
+   }
+  }
+ }
+]
