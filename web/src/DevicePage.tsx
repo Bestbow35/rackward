@@ -45,6 +45,7 @@ import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
 import { WirelessCard } from "./WirelessCard";
+import { HardwareCutaway } from "./HardwareCutaway";
 
 const layoutSource: Record<string, string> = {
   override: "your saved layout",
@@ -530,6 +531,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             <ImpactCard deviceId={d.id} refresh={d.last_seen} />
             <VersionsCard deviceId={d.id} refresh={d.last_seen} />
             <ConfigsCard deviceId={d.id} refresh={d.last_seen} />
+            <HardwareCutaway device={d} />
             <PowerCard deviceId={d.id} refresh={d.last_seen} />
             {d.health.length > 0 && (
               <section className="card">
