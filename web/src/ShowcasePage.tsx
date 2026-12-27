@@ -389,7 +389,7 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
                       <option value="racks">The whole tab</option>
                       {rep.racks.map((r) => (
                         <option key={r.id} value={`rack:${r.id}`}>
-                          Only {r.name} ({r.units}U)
+                          Only {r.name} ({r.units}{r.form === "box" ? " holes" : "U"})
                         </option>
                       ))}
                     </select>

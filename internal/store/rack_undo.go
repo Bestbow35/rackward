@@ -276,7 +276,7 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 	}
 	for _, r := range old["rack"] {
 		if have["r"+rowID(r)] {
-			if err := exec(`UPDATE rack SET name = ?, units = ?, width = ? WHERE id = ?`, r["name"], num(r["units"]), num(r["width"]), num(r["id"])); err != nil {
+			if err := exec(`UPDATE rack SET name = ?, units = ?, width = ?, form = ? WHERE id = ?`, r["name"], num(r["units"]), num(r["width"]), r["form"], num(r["id"])); err != nil {
 				return err
 			}
 		} else if err := insertRow(ctx, tx, "rack", r); err != nil {

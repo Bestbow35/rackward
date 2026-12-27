@@ -121,6 +121,40 @@ func TestRackAPI(t *testing.T) {
 // (off, not on the network), an iLO whose server is a device; both shown on the
 // map and the device page; a cable re-plugged from "leaves the rack" into the
 // server's management port.
+func TestMediaBoxAPI(t *testing.T) {
+	st, state := labStore(t)
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
+	u := srv.URL
+	dev := state.Devices[0].ID
+
+	for _, bad := range []string{`{"name": "b", "units": 0, "form": "box"}`, `{"name": "b", "units": 61, "form": "box"}`, `{"name": "b", "units": 52, "form": "shed"}`} {
+		if resp, body := do(t, nil, "POST", u+"/api/racks", bad); resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("POST /api/racks %s: %d %s", bad, resp.StatusCode, body)
+		}
+	}
+	resp, body := do(t, nil, "POST", u+"/api/racks", `{"name": "Closet", "units": 52, "form": "box"}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("add box: %d %s", resp.StatusCode, body)
+	}
+	box := strconv.FormatInt(decode[struct{ ID int64 }](t, body).ID, 10)
+	resp, body = do(t, nil, "POST", u+"/api/rack-items", `{"rack_id": `+box+`, "kind": "switch", "device_id": "`+dev+`", "position": 1, "height": 19, "mount": "upright", "across": "left", "edge": "right"}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("mount: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := do(t, nil, "POST", u+"/api/rack-items", `{"rack_id": `+box+`, "kind": "other", "position": 19, "height": 2, "cols": 3}`); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "holes 1–19, left side") {
+		t.Errorf("overlap: %d %s", resp.StatusCode, body)
+	}
+	_, body = do(t, nil, "GET", u+"/api/racks", "")
+	got := decode[struct{ Racks []store.Rack }](t, body)
+	if len(got.Racks) != 1 || got.Racks[0].Form != "box" || len(got.Racks[0].Items) != 1 || got.Racks[0].Items[0].Mount != "upright" || got.Racks[0].Items[0].Across != "left" || got.Racks[0].Items[0].Cols != 1 || got.Racks[0].Items[0].Edge != "right" {
+		t.Errorf("racks: %s", body)
+	}
+	// Where the device is, for people.
+	if _, body = do(t, nil, "GET", u+"/api/devices.csv", ""); !strings.Contains(body, "Closet · holes 1–19, left side") {
+		t.Errorf("export: %s", body)
+	}
+}
+
 func TestBMCAPI(t *testing.T) {
 	st, _ := labStore(t)
 	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})

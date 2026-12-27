@@ -20,6 +20,7 @@ type FloorStore interface {
 	LoadState(ctx context.Context) (*diff.State, error)
 	Racks(ctx context.Context) ([]store.Rack, error)
 	AddRack(ctx context.Context, name string, units, width int) (int64, error)
+	AddBox(ctx context.Context, name string, holes int) (int64, error)
 	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
 	AddRackCable(ctx context.Context, c store.RackCable) (int64, error)
 	Floors(ctx context.Context) ([]store.Floor, error)
@@ -84,6 +85,47 @@ func demoDrawing() store.Drawing {
 			room("Office", 0, 6.5, 5, 10), room("Utility", 5, 6.5, 8, 10), room("Bedroom", 8, 6.5, 16, 10),
 		},
 	}
+}
+
+// seedBox draws the demo's media box (decision 0154): a switch lying flat on the
+// bottom holes and three things standing upright above it: left, middle and right.
+func seedBox(ctx context.Context, st FloorStore) error {
+	box, err := st.AddBox(ctx, "closet-box", 52)
+	if err != nil {
+		return fmt.Errorf("media box: %w", err)
+	}
+	mount := func(it store.RackItem) (int64, error) {
+		it.RackID = box
+		id, err := st.AddRackItem(ctx, it)
+		if err != nil {
+			return 0, fmt.Errorf("media box %s: %w", it.Label, err)
+		}
+		return id, nil
+	}
+	sw, err := mount(store.RackItem{Kind: "switch", Label: "sw-closet-01", Model: "Switch Flex 2.5G 8 PoE", Gear: "ubiquiti-usw-flex-2-5g-8-poe", Position: 1, Height: 9})
+	if err != nil {
+		return err
+	}
+	modem, err := mount(store.RackItem{Kind: "other", Label: "modem-01", Position: 16, Height: 18, Mount: "upright", Across: "left"})
+	if err != nil {
+		return err
+	}
+	if _, err := mount(store.RackItem{Kind: "other", Label: "ont-01", Position: 20, Height: 12, Mount: "upright", Across: "right"}); err != nil {
+		return err
+	}
+	if _, err := mount(store.RackItem{Kind: "other", Label: "ata-01", Position: 24, Height: 10, Mount: "upright"}); err != nil {
+		return err
+	}
+	for _, c := range []store.RackCable{
+		{AItem: sw, APort: "p9", BItem: modem, BPort: "nic", Color: "yellow"},
+		{AItem: sw, APort: "p1", Exit: "office wall jack 3", Color: "blue"},
+		{AItem: sw, APort: "p2", Exit: "upstairs AP", Color: "white"},
+	} {
+		if _, err := st.AddRackCable(ctx, c); err != nil {
+			return fmt.Errorf("media box cable %s: %w", c.APort, err)
+		}
+	}
+	return nil
 }
 
 // SeedFloor draws the demo's rack and floor once, on a demo database with
@@ -178,5 +220,5 @@ func SeedFloor(ctx context.Context, st FloorStore) error {
 			}
 		}
 	}
-	return nil
+	return seedBox(ctx, st)
 }

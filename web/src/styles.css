@@ -17366,3 +17366,107 @@ button.ac-to-quiet[aria-expanded="true"] {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ---------- racks: media boxes (decision 0154) ---------- */
+/* A metal enclosure without feet; room below it for the cables that leave by the bottom. */
+.rk.box {
+  margin-bottom: 26px;
+}
+.rk.box .rk-cab {
+  padding: 26px 10px;
+  border-radius: 6px;
+}
+.rk.box .rk-cab::before,
+.rk.box .rk-cab::after {
+  display: none;
+}
+.rk.box .rk-nums {
+  font-size: 8.5px;
+}
+.rk.box .rk-nums span::after {
+  display: none;
+}
+/* The backboard's four columns of holes. */
+.rk.box .rk-bay {
+  background-image: radial-gradient(circle, var(--rack-unit-ink) 0 2px, transparent 2.6px), radial-gradient(circle, var(--rack-unit-ink) 0 2px, transparent 2.6px),
+    radial-gradient(circle, var(--rack-unit-ink) 0 2px, transparent 2.6px), radial-gradient(circle, var(--rack-unit-ink) 0 2px, transparent 2.6px);
+  background-size: 10px var(--u);
+  background-repeat: repeat-y;
+  background-position: 10% 0, calc(50% - 7px) 0, calc(50% + 7px) 0, 90% 0;
+}
+.rk.box .rk-free {
+  font-size: 10px;
+  line-height: 1;
+}
+.rk-item.in-box {
+  border-radius: 4px;
+}
+.item-preview .rk-item.in-box {
+  position: relative;
+  left: auto;
+  right: auto;
+  margin: 0 auto;
+}
+/* Its footprint: the row of ports along the side they face, the name in the rest. */
+.hw.box-face {
+  --hw-body: #2a3038;
+  display: block;
+  box-sizing: border-box;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 4px;
+}
+.hw.box-face.s-unifi,
+.hw.box-face.s-mikrotik,
+.hw.box-face.s-light {
+  --hw-body: #d0d5da;
+}
+.box-strip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.box-face.e-top .box-strip {
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.box-face.e-bottom .box-strip {
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+.box-face.e-left .box-strip {
+  transform: rotate(-90deg);
+}
+.box-face.e-right .box-strip {
+  transform: rotate(90deg);
+}
+.box-text {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+}
+.box-face .box-text .hw-name,
+.box-face .box-text .hw-sub {
+  max-width: 100%;
+}
+.box-face.turned .box-text .hw-name {
+  flex-direction: column;
+  font-size: 10px;
+}
+/* Upright gear is narrow: its name and model wrap. */
+.box-face.turned .box-text .hw-name span,
+.box-face.turned .box-text .hw-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  padding: 0 2px;
+}

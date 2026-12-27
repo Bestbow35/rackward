@@ -63,7 +63,7 @@ func (s *server) rackPlaces(ctx context.Context) (map[string]string, error) {
 	for _, rk := range racks {
 		for _, it := range rk.Items {
 			if it.DeviceID != "" {
-				out[it.DeviceID] = rk.Name + " · U" + strconv.Itoa(it.Position)
+				out[it.DeviceID] = rk.Name + " · " + rackSpot(rk, it)
 			}
 		}
 	}

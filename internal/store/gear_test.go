@@ -41,7 +41,7 @@ func TestGearMigrationKeepsRacks(t *testing.T) {
 	mustExec(t, s.db, `INSERT INTO rack_cable (a_item, a_port, b_item, b_port, color) VALUES (1, 'p3', 2, '3', 'blue')`)
 	mustExec(t, s.db, `INSERT INTO rack_undo (at, what, before, after) VALUES ('2026-11-21T12:00:00Z', 'Added panel', '{}', 'x')`)
 	mustExec(t, s.db, `INSERT INTO faceplate_override (device_id, model) SELECT id, 'mikrotik-hex-s' FROM device WHERE name = 'sw-core'`)
-	if _, err := p.UpTo(ctx, 58); err != nil {
+	if _, err := p.Up(ctx); err != nil { // to the latest: Racks reads every column
 		t.Fatal(err)
 	}
 	check := func(when string) {

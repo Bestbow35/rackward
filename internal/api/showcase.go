@@ -204,6 +204,7 @@ type ShowRack struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Units int    `json:"units"`
+	Form  string `json:"form,omitempty"` // "box": a media box, sized in holes
 }
 
 func (s *server) showcasePage(w http.ResponseWriter, r *http.Request) {
@@ -234,7 +235,7 @@ func (s *server) showcasePage(w http.ResponseWriter, r *http.Request) {
 	out := ShowcaseReport{Sharing: sharing, Racks: []ShowRack{}, Summary: showcase.Summary(stats), Shares: []ShareDTO{},
 		BaseURL: s.baseURL, Title: showcase.DefaultTitle}
 	for _, rk := range racks {
-		out.Racks = append(out.Racks, ShowRack{ID: rk.ID, Name: rk.Name, Units: rk.Units})
+		out.Racks = append(out.Racks, ShowRack{ID: rk.ID, Name: rk.Name, Units: rk.Units, Form: rk.Form})
 	}
 	now := time.Now()
 	for _, sh := range shares {

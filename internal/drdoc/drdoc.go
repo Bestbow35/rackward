@@ -233,11 +233,7 @@ func (b *builder) index() {
 			if it.DeviceID == "" {
 				continue
 			}
-			u := fmt.Sprintf("U%d", it.Position)
-			if it.Height > 1 {
-				u = fmt.Sprintf("U%d–U%d", it.Position, it.Position+it.Height-1)
-			}
-			b.rackOf[it.DeviceID] = r.Name + " · " + u
+			b.rackOf[it.DeviceID] = r.Name + " · " + r.Where(it)
 		}
 	}
 	for i := range st.Power {

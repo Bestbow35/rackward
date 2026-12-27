@@ -13,6 +13,8 @@ import { gearLibrary, gearOf, gearPortText } from "./gear";
 import { presetFor } from "./hardware";
 import { RunCard, type RunNames } from "./RackRoute";
 import { runOf } from "./rackView";
+import { spot, type Edge } from "./boxView";
+import { betweenRacks, CHANNEL, exitPath, exitY, inRack, leavesUp, type Box, type End, type P } from "./rackPaths";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
 
@@ -208,95 +210,6 @@ export function wireColor(w: Wire, mode: ColorMode): string {
   return w.speed ? speedColor(w.speed) : UNKNOWN_SPEED;
 }
 
-type P = { x: number; y: number; over?: boolean }; // over: the back of a panel seen from the front, at its top edge
-type Box = { l: number; r: number; t: number; b: number; top?: number };
-
-/** A run through the points with rounded corners (cable-manager style). */
-function ortho(pts: P[], radius = 7): string {
-  const ps: P[] = [];
-  for (const p of pts) {
-    const q = ps[ps.length - 1];
-    if (!q || Math.abs(p.x - q.x) > 0.5 || Math.abs(p.y - q.y) > 0.5) ps.push(p);
-  }
-  if (ps.length < 2) return "";
-  let d = `M${ps[0]!.x},${ps[0]!.y}`;
-  for (let i = 1; i < ps.length - 1; i++) {
-    const a = ps[i - 1]!;
-    const p = ps[i]!;
-    const b = ps[i + 1]!;
-    const la = Math.hypot(p.x - a.x, p.y - a.y);
-    const lb = Math.hypot(b.x - p.x, b.y - p.y);
-    const r = Math.min(radius, la / 2, lb / 2);
-    d += ` L${p.x - ((p.x - a.x) / la) * r},${p.y - ((p.y - a.y) / la) * r} Q${p.x},${p.y} ${p.x + ((b.x - p.x) / lb) * r},${p.y + ((b.y - p.y) / lb) * r}`;
-  }
-  const z = ps[ps.length - 1]!;
-  return `${d} L${z.x},${z.y}`;
-}
-
-/** An end of a cable as drawn: the port, its item's box, and whether it's a patch panel's back. */
-type End = { p: P; box: Box; rear: boolean };
-
-/** Where a cable leaves its item toward dir (-1 up, +1 down): the item's edge (a panel's back is already there). */
-const edgeY = (e: End, dir: number) => (e.rear ? e.p.y : dir > 0 ? e.box.b - 1 : e.box.t + 1);
-
-/** The cable channels start this far out on the rails, so the cables in them don't cover status lights and names. */
-const CHANNEL = 5;
-
-/** Short hops hang between the ports; longer runs go out along the item's
- * edge, down the nearer cable channel and back in. */
-function inRack(a: End, b: End, bay: Box, lane: number): string {
-  const dx = b.p.x - a.p.x;
-  const dy = b.p.y - a.p.y;
-  if (!a.rear && !b.rear && Math.abs(dy) < 6 && Math.abs(dx) < 160) {
-    const sag = 10 + Math.min(26, Math.abs(dx) * 0.12);
-    return `M${a.p.x},${a.p.y} C${a.p.x},${a.p.y + sag} ${b.p.x},${b.p.y + sag} ${b.p.x},${b.p.y}`;
-  }
-  if (!a.rear && !b.rear && Math.abs(dy) < 75 && Math.abs(dx) < 150) {
-    const s = Math.sign(dy) || 1;
-    const k = Math.min(24, Math.abs(dy) / 2 + 8);
-    return `M${a.p.x},${a.p.y} C${a.p.x},${a.p.y + s * k} ${b.p.x},${b.p.y - s * k} ${b.p.x},${b.p.y}`;
-  }
-  const dir = Math.sign(dy) || 1;
-  const ya = edgeY(a, dir);
-  const yb = edgeY(b, -dir);
-  const left = (a.p.x + b.p.x) / 2 < (bay.l + bay.r) / 2;
-  const cx = left ? bay.l - CHANNEL + lane : bay.r + CHANNEL - lane;
-  return ortho([a.p, { x: a.p.x, y: ya }, { x: cx, y: ya }, { x: cx, y: yb }, { x: b.p.x, y: yb }, b.p]);
-}
-
-/** Where cables leaving a rack end: just above its cabinet. */
-const exitY = (bay: Box) => (bay.top ?? bay.t - 12) - 4;
-
-/** Up the channel and out of the top of the rack. */
-function exitPath(a: End, bay: Box, cx: number): string {
-  const ya = edgeY(a, -1);
-  return ortho([a.p, { x: a.p.x, y: ya }, { x: cx, y: ya }, { x: cx, y: exitY(bay) }]);
-}
-
-/** Between racks: up and over the tops when side by side; through the gap
- * between them when one is above the other. */
-function betweenRacks(a: End, b: End, A: Box, B: Box, lane: number): string {
-  const below = B.t > A.b;
-  const above = A.t > B.b;
-  if (below || above) {
-    const [u, l, U, L] = below ? [a, b, A, B] : [b, a, B, A];
-    const toRight = (L.l + L.r) / 2 > (U.l + U.r) / 2;
-    const ux = toRight ? U.r + CHANNEL - lane : U.l - CHANNEL + lane;
-    const lx = toRight ? L.l - CHANNEL + lane : L.r + CHANNEL - lane;
-    const gap = U.b + 14 + lane;
-    const ya = edgeY(u, 1);
-    const yb = edgeY(l, -1);
-    return ortho([u.p, { x: u.p.x, y: ya }, { x: ux, y: ya }, { x: ux, y: gap }, { x: lx, y: gap }, { x: lx, y: yb }, { x: l.p.x, y: yb }, l.p]);
-  }
-  const toRight = (B.l + B.r) / 2 > (A.l + A.r) / 2;
-  const ax = toRight ? A.r + CHANNEL - lane : A.l - CHANNEL + lane;
-  const bx = toRight ? B.l - CHANNEL + lane : B.r + CHANNEL - lane;
-  const top = Math.min(A.t, B.t) - 12 - lane;
-  const ya = edgeY(a, -1);
-  const yb = edgeY(b, -1);
-  return ortho([a.p, { x: a.p.x, y: ya }, { x: ax, y: ya }, { x: ax, y: top }, { x: bx, y: top }, { x: bx, y: yb }, { x: b.p.x, y: yb }, b.p]);
-}
-
 /** Draws every wire over the racks. Measures in its container's own (unscaled)
  * coordinates, so a zoom transform on it needs no re-measuring. The container
  * is the SVG's parent: its own ref is attached before this effect runs, a
@@ -317,9 +230,10 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
   taps: boolean; // a finger's tap on a cable tells it too
   onWire: (w: Wire) => void;
 }) {
-  const [geo, setGeo] = useState<{ pts: Record<string, P>; items: Record<number, Box>; bays: Record<number, Box>; w: number; h: number }>({
+  const [geo, setGeo] = useState<{ pts: Record<string, P>; items: Record<number, Box>; edges: Record<number, Edge>; bays: Record<number, Box>; w: number; h: number }>({
     pts: {},
     items: {},
+    edges: {},
     bays: {},
     w: 0,
     h: 0,
@@ -344,12 +258,15 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
       el.querySelectorAll<HTMLElement>("[data-rack]").forEach((sec) => {
         const bay = sec.querySelector(".rk-bay");
         const cab = sec.querySelector(".rk-cab");
-        // t: the bay's top; the cabinet's top is kept as "top" for cables leaving the rack.
-        if (bay) bays[Number(sec.dataset.rack)] = { ...rel(bay.getBoundingClientRect()), top: cab ? rel(cab.getBoundingClientRect()).t : undefined };
+        // t: the bay's top; the cabinet's top and bottom are kept for cables leaving the rack.
+        const around = cab ? rel(cab.getBoundingClientRect()) : undefined;
+        if (bay) bays[Number(sec.dataset.rack)] = { ...rel(bay.getBoundingClientRect()), top: around?.t, bottom: around?.b };
       });
       const items: Record<number, Box> = {};
+      const edges: Record<number, Edge> = {};
       el.querySelectorAll<HTMLElement>("[data-item]").forEach((it) => {
         items[Number(it.dataset.item)] = rel(it.getBoundingClientRect());
+        if (it.dataset.edge) edges[Number(it.dataset.item)] = it.dataset.edge as Edge;
       });
       const pts: Record<string, P> = {};
       const find = (e: WireEnd) => {
@@ -373,7 +290,7 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
         find(w.a);
         if (w.b) find(w.b);
       }
-      setGeo({ pts, items, bays, w: el.scrollWidth, h: el.scrollHeight });
+      setGeo({ pts, items, edges, bays, w: el.scrollWidth, h: el.scrollHeight });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -394,7 +311,7 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
   const hot = run && new Set(run.legs.map((w) => w.key));
 
   // Cables leaving each rack, per side, for the count at the top; a lane per cable in each channel.
-  const exits = new Map<string, { x: number; y: number; n: number; names: string[] }>();
+  const exits = new Map<string, { x: number; y: number; up: boolean; n: number; names: string[] }>();
   const lanes = new Map<string, number>();
   const lane = (k: string) => {
     const n = lanes.get(k) ?? 0;
@@ -404,7 +321,7 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
   const end = (e: WireEnd): End | undefined => {
     const p = geo.pts[`${e.item}:${e.port}`];
     const box = geo.items[e.item];
-    return p && box ? { p, box, rear: !!p.over } : undefined;
+    return p && box ? { p, box, rear: !!p.over, edge: geo.edges[e.item] } : undefined;
   };
   const drawn = wires.map((w) => {
     const a = end(w.a);
@@ -426,8 +343,9 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
       const x = left ? A.l - CHANNEL : A.r + CHANNEL;
       const ln = lane(`${ra}:${left ? "l" : "r"}`);
       d = exitPath(a, A, left ? x + ln : x - ln);
-      const k = `${ra}:${left ? "l" : "r"}`;
-      const e = exits.get(k) ?? { x, y: exitY(A), n: 0, names: [] };
+      const up = leavesUp(a, A);
+      const k = `${ra}:${left ? "l" : "r"}:${up}`;
+      const e = exits.get(k) ?? { x, y: exitY(A, up), up, n: 0, names: [] };
       e.n++;
       if (e.names.length < 24) e.names.push(w.exit ?? "");
       exits.set(k, e);
@@ -469,9 +387,9 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
       {[...exits.values()].map((e, i) => (
         <g key={i} className="exit-badge">
           <title>{`Leaves the rack:\n${e.names.join("\n")}${e.n > e.names.length ? `\n… and ${e.n - e.names.length} more` : ""}`}</title>
-          <rect x={e.x - 16} y={e.y - 22} width={32} height={15} rx={7.5} />
-          <text x={e.x} y={e.y - 11.5} textAnchor="middle">
-            ↑ {e.n}
+          <rect x={e.x - 16} y={e.up ? e.y - 22 : e.y + 7} width={32} height={15} rx={7.5} />
+          <text x={e.x} y={e.up ? e.y - 11.5 : e.y + 17.5} textAnchor="middle">
+            {e.up ? "↑" : "↓"} {e.n}
           </text>
         </g>
       ))}
@@ -865,7 +783,7 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
                     .sort((x, y) => y.position - x.position)
                     .map((it) => (
                       <option key={it.id} value={it.id}>
-                        U{it.position} · {itemName(it, byId)}
+                        {spot(r, it.position, 1)} · {itemName(it, byId)}
                       </option>
                     ))}
                 </optgroup>
@@ -1255,7 +1173,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
             .sort((x, y) => y.position - x.position)
             .map((it) => (
               <option key={it.id} value={it.id}>
-                U{it.position} · {itemName(it, byId)}
+                {spot(r, it.position, 1)} · {itemName(it, byId)}
               </option>
             ))}
         </optgroup>
