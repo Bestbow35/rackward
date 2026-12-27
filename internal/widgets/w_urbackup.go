@@ -9,32 +9,12 @@ package widgets
 
 import (
 	"context"
-	"crypto/md5" //nolint:gosec // UrBackup's own login hash, not ours to choose
-	"crypto/pbkdf2"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector/backupapps"
 )
-
-// maxUrBackupRounds: UrBackup itself uses 10,000.
-const maxUrBackupRounds = 1_000_000
-
-// urbackupHash is UrBackup's web login answer: md5(rnd + pbkdf2?(md5(salt + password))).
-func urbackupHash(salt, rnd, password string, rounds int) (string, error) {
-	sum := md5.Sum([]byte(salt + password)) //nolint:gosec // see above
-	pw := hex.EncodeToString(sum[:])
-	if rounds > 0 {
-		k, err := pbkdf2.Key(sha256.New, string(sum[:]), []byte(salt), rounds, 32)
-		if err != nil {
-			return "", err
-		}
-		pw = hex.EncodeToString(k)
-	}
-	out := md5.Sum([]byte(rnd + pw)) //nolint:gosec // see above
-	return hex.EncodeToString(out[:]), nil
-}
 
 func init() {
 	adapter := AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, need []string) (Docs, error) {
@@ -78,10 +58,10 @@ func init() {
 				return errorText("UrBackup doesn't know that user")
 			}
 			rounds, _ := num(s["pbkdf2_rounds"])
-			if rounds > maxUrBackupRounds { // it is the server's number, and it's our CPU (decision 0131)
+			if rounds > backupapps.MaxUrBackupRounds { // it is the server's number, and it's our CPU (decision 0131)
 				return errorText("UrBackup asked for an impossible login calculation: is that address really UrBackup?")
 			}
-			h, err := urbackupHash(toString(s["salt"]), toString(s["rnd"]), conf.In("password"), int(rounds))
+			h, err := backupapps.UrBackupHash(toString(s["salt"]), toString(s["rnd"]), conf.In("password"), int(rounds))
 			if err != nil {
 				return err
 			}
@@ -160,6 +140,7 @@ func init() {
 		Inputs: []Input{userInput, passInput,
 			{Name: "maxDays", Label: "Recent within (days)", Type: "number", Default: "3", Help: "A client without a backup this recent counts as not recent."}},
 		Adapter: adapter,
+		Borrow:  []Borrow{{From: "source", Kind: "urbackup", Inputs: map[string]string{"username": "username", "password": "password"}}},
 		AllowForm: []string{"POST /x?a=salt username ses", "POST /x?a=login username password ses", "POST /x?a=status ses",
 			"POST /x?a=usage ses"},
 		Fields: []Field{

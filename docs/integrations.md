@@ -50,7 +50,7 @@ Telegraf, Zabbix or another program. It makes a token that only opens what that 
   not clients like phones. `up + down + unknown = total`.
 - **services** are the checks that are switched on. **alerts.open** is every incident not resolved yet (the Alerts page's
   count); **recovering** is the part whose cause has cleared.
-- **exposures.fix** is what the Exposure page marks red. **backups.failing** is a failed or too-old copy; **missing** is
+- **exposures.fix** is what the Exposure page marks red. **backups.failing** is a failed or too-old copy, or a script that failed or didn't check in; **missing** is
   guests and datasets in no job.
 - **power.on_battery** is how many of the UPSes Rackward reads are running on their battery now.
 - **missing** names anything that couldn't be counted, so a `0` is never mistaken for "all good".
@@ -343,7 +343,7 @@ All 14 are marked `readOnlyHint` and answer from the same data the pages show. L
 | `alerts` | Incidents, open or all |
 | `find` | An IP or MAC → the device, subnet, DHCP lease, switch port and wall jack, or access point |
 | `exposure` | What the internet can reach, graded fix / check / ok |
-| `backups` | What has no recent backup, and why |
+| `backups` | What has no recent backup, and why; scripts that didn't check in, and when a restore was last tried |
 | `updates` | Outdated versions and known CVEs |
 | `certificates` | Proxy certificates by days left |
 | `ipam` | Subnets, free addresses and conflicts; one subnet's addresses |

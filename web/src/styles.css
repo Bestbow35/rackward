@@ -10824,6 +10824,119 @@ button.copy-btn.ip-copy {
   padding: 4px 10px 4px 0;
 }
 
+.bks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.bks-head h3 {
+  margin: 0;
+}
+.bks-intro {
+  margin: 8px 0 12px;
+  max-width: 95ch;
+}
+.bks-form {
+  max-width: 760px;
+  align-items: end;
+  margin: 12px 0 4px;
+}
+.bks-form .form-actions {
+  margin-top: 4px;
+}
+.bks-amount {
+  display: flex;
+  gap: 8px;
+}
+.bks-amount input {
+  width: 90px;
+}
+.bks-amount select {
+  flex: 1;
+  min-width: 0;
+}
+.bks-made {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r);
+  background: var(--accent-soft);
+  justify-items: start;
+}
+.bks-made p {
+  margin: 0;
+}
+.bks-made .code-block {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+}
+.bks-made .seg {
+  flex-wrap: wrap;
+}
+.bks-address,
+.bks-restore label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.bks-address input {
+  width: 340px;
+  max-width: 100%;
+}
+.bks-tbl {
+  margin-top: 10px;
+}
+.bks-act {
+  text-align: right;
+  white-space: nowrap;
+}
+.bks-act .linklike + .linklike {
+  margin-left: 14px;
+}
+.bks-remind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bks-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  margin-top: 10px;
+}
+.bks-restore .error {
+  flex-basis: 100%;
+}
+.bks-note {
+  flex: 1 1 260px;
+}
+@media (max-width: 700px) {
+  .bks-tbl thead {
+    display: none;
+  }
+  .bks-tbl tbody tr {
+    display: grid;
+    gap: 4px;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .bks-tbl tbody td {
+    padding: 0;
+    border: 0;
+  }
+  .bks-act {
+    text-align: left;
+    white-space: normal;
+  }
+}
+
 /* --- Version in the sidebar, updates, About (M19) ------------------------------ */
 .side-badge {
   background: var(--warn);

@@ -85,6 +85,9 @@ type Deps struct {
 	Updates UpdatesSetup
 	// Power holds the Power page's defaults (M21).
 	Power PowerSetup
+	// CheckIns notes the calls of scripts' check-in links (decision 0157); nil
+	// = every link is a 404.
+	CheckIns CheckInHits
 	// Assets links the Assets page to the warranty watch (M24).
 	Assets AssetsSetup
 	// BaseURL is server.base_url: the address label QR codes link to (M24);
@@ -178,6 +181,10 @@ func build(d Deps) (http.Handler, []string) {
 		mux.HandleFunc(pattern, h)
 	}
 	handle("GET /healthz", d.healthz)
+	for _, m := range []string{"GET ", "POST "} { // a script's check-in link (decision 0157)
+		handle(m+checkInPath+"{secret}", d.checkIn)
+		handle(m+checkInPath+"{secret}/{result}", d.checkIn)
+	}
 
 	handle("GET /api/session", s.auth.handleSession)
 	handle("POST /api/login", s.auth.handleLogin)
@@ -207,6 +214,12 @@ func build(d Deps) (http.Handler, []string) {
 	api("PUT /api/exposure/accepted", s.acceptExposure)
 	api("GET /api/backups", s.backups)
 	api("PUT /api/backups/ignored", s.ignoreBackup)
+	api("POST /api/backups/checkins", s.addCheckIn)
+	api("PUT /api/backups/checkins/{id}", s.putCheckIn)
+	api("POST /api/backups/checkins/{id}/link", s.newCheckInLink)
+	api("DELETE /api/backups/checkins/{id}", s.deleteCheckIn)
+	api("PUT /api/backups/restores", s.putRestoreTest)
+	api("PUT /api/backups/restores/reminder", s.putRestoreDays)
 	api("GET /api/power", s.powerPage)
 	api("PUT /api/power/settings", s.putPowerSettings)
 	api("PUT /api/power/feeds", s.putPowerFeeds)
@@ -602,7 +615,7 @@ func withLogging(log *slog.Logger, next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		log.Debug("http", "method", r.Method, "path", r.URL.Path, "status", rec.status,
+		log.Debug("http", "method", r.Method, "path", logPath(r.URL.Path), "status", rec.status,
 			"took", time.Since(start).Round(time.Microsecond))
 	})
 }

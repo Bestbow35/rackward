@@ -254,6 +254,30 @@ collectors:
       token_id: "rackward@pbs!rackward"     # Audit role on /, for the user and the token
       token_secret: ${RACKWARD_PBS_TOKEN_SECRET}
       insecure: true                        # PBS's default self-signed certificate
+  duplicati:                                # Duplicati 2.1 or newer: every job
+    - name: duplicati
+      enabled: false
+      url: "http://10.0.0.21:8200"
+      password: ${RACKWARD_DUPLICATI_PASSWORD}
+  kopia:                                    # a Kopia server: every folder
+    - name: kopia
+      enabled: false
+      url: "https://10.0.0.21:51515"
+      username: rackward
+      password: ${RACKWARD_KOPIA_PASSWORD}
+      insecure: true                        # its own certificate
+  backrest:                                 # Backrest (restic): every plan
+    - name: backrest
+      enabled: false
+      url: "http://10.0.0.21:9898"
+      username: rackward                    # leave both out when it asks for no login
+      password: ${RACKWARD_BACKREST_PASSWORD}
+  urbackup:                                 # an UrBackup server: every computer
+    - name: urbackup
+      enabled: false
+      url: "http://10.0.0.21:55414"
+      username: rackward                    # a user that may only see the status
+      password: ${RACKWARD_URBACKUP_PASSWORD}
   backup_status:
     - name: restic-web
       enabled: false

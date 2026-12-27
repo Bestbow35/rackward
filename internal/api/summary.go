@@ -206,6 +206,11 @@ func (s *server) buildSummary(ctx context.Context, now time.Time) (*Summary, err
 	bk := buildBackups(st, s.rules, now)
 	sum.Backups.Failing = bk.Counts[backup.StatusFailed] + bk.Counts[backup.StatusStale]
 	sum.Backups.Missing = bk.Counts[backup.StatusMissing]
+	for _, c := range bk.CheckIns { // one that backs up a listed guest is told by the check-in, not twice by the guest
+		if c.State == backup.CheckInFailed && !failedGuest(bk.Items, c.DeviceID) || c.State == backup.CheckInLate {
+			sum.Backups.Failing++
+		}
+	}
 
 	for i := range st.Health {
 		h := &st.Health[i]
@@ -269,4 +274,11 @@ func (s *server) buildSummary(ctx context.Context, now time.Time) (*Summary, err
 	}
 	slices.Sort(sum.Scan.FailedNames)
 	return sum, nil
+}
+
+// failedGuest: this guest is counted as failed already.
+func failedGuest(items []BackupItemDTO, id string) bool {
+	return id != "" && slices.ContainsFunc(items, func(x BackupItemDTO) bool {
+		return x.DeviceID == id && !x.Ignored && x.Status == backup.StatusFailed
+	})
 }

@@ -88,6 +88,14 @@ func HealthDue(ctx context.Context, name string) bool {
 	return due != nil && due(name)
 }
 
+// HealthSkipped reports whether this is a scan between two health reads, for
+// a source that has nothing else to read. A test or a probe without health
+// still reads it, unlike with HealthDue.
+func HealthSkipped(ctx context.Context, name string) bool {
+	due, _ := ctx.Value(healthKey{}).(func(string) bool)
+	return due != nil && !due(name)
+}
+
 // Raw maps a relative file path (e.g. "stat/device.json",
 // "nodes/pve-01/network.json", "sys.b") to a response body.
 type Raw map[string][]byte

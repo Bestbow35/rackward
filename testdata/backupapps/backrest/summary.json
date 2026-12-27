@@ -1,0 +1,51 @@
+{
+  "planSummaries": [
+    {
+      "id": "photos",
+      "totalSnapshots": "40",
+      "protectedBytes": "52428800000",
+      "nextBackupTimeMs": "1796871600000",
+      "recentBackups": {
+        "timestampMs": [
+          "1796785200000",
+          "1796698800000"
+        ],
+        "durationMs": [
+          "60000",
+          "61000"
+        ],
+        "status": [
+          "STATUS_SUCCESS",
+          "STATUS_ERROR"
+        ]
+      }
+    },
+    {
+      "id": "docs",
+      "totalSnapshots": "12",
+      "nextBackupTimeMs": "1796846400000",
+      "recentBackups": {
+        "timestampMs": [
+          "1796673600000",
+          "1796760000000",
+          "1796846400000"
+        ],
+        "durationMs": [
+          "30000",
+          "2000",
+          "0"
+        ],
+        "status": [
+          "STATUS_WARNING",
+          "STATUS_ERROR",
+          "STATUS_PENDING"
+        ]
+      }
+    },
+    {
+      "id": "by-hand",
+      "nextBackupTimeMs": "9223372036854775807",
+      "recentBackups": {}
+    }
+  ]
+}

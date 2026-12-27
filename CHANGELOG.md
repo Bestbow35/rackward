@@ -22,6 +22,11 @@ source carries; set it to the new number with the release's section.
 - **The demo can show it:** `rackward serve --demo --login` starts with a login and a view-only user.
 - **Any Linux machine.** Install the small program node_exporter on it (one command on Debian and Ubuntu) and add it under Sources: its system, how full its disks are, disk health, RAID
   arrays, temperatures, the updates that wait and whether it needs a restart. A VM works too, also one without a guest agent. *A system needs a restart* is a new choice on Alerts.
+- **Backups from any script.** On *Backups*, add your script and it gets a link to call when it finishes, with the line to paste for a shell script, cron, systemd or Windows. You are told
+  when it fails and when the call doesn't come. Say what it backs up, and a good run counts as that machine's backup. The link can do nothing else.
+- **Duplicati, Kopia, Backrest and UrBackup** as sources: every job, folder, plan and computer with its last good copy, and a word when one gets too old or fails. Written from their
+  own source code and tried with made-up answers: tell us how yours does.
+- **Have you ever tried a restore?** Write down when, for each place your backups are kept. Half a year later you are reminded; 3 months, a year or never if you prefer.
 - **Processor, memory and running time** of every Proxmox host, VM and container on its page, on the map and in the list of guests, and of MikroTik and UniFi devices. TrueNAS shows what
   it has. No setup. Prometheus and your AI assistant can read them too.
 - **Widgets for 23 more apps** on Home: Ollama, Open WebUI, n8n, Node-RED, Wazuh, NetBox, LibreNMS, Alertmanager, VictoriaMetrics, InfluxDB, Keycloak, LLDAP, Pocket ID, BookStack,

@@ -260,7 +260,7 @@ func (b *builder) index() {
 		}
 		return time.Time{}
 	}
-	items, _ := backup.Assess(st.Backups, b.in.Now, b.in.BackupMaxAge, firstSeen, st.IgnoredBackups)
+	items, _ := backup.Assess(backup.WithCheckIns(st.Backups, st.CheckIns), b.in.Now, b.in.BackupMaxAge, firstSeen, st.IgnoredBackups)
 	for _, it := range items {
 		if it.DeviceID != "" {
 			if old, ok := b.backups[it.DeviceID]; !ok || backup.Rank(it.Status) > backup.Rank(old.Status) {

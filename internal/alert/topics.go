@@ -149,9 +149,14 @@ var Topics = []Topic{
 		Kinds: kindsWarning, Health: healthSpace, Needs: "a server or NAS source"},
 
 	{ID: "backup_failed", Category: "backups", Level: LevelEssential, Label: "A backup job fails",
-		Help: "Backups, replication, sync and verify jobs. One message per failed run.", Kinds: kinds(model.EventBackupFailed), Needs: "a source with backup jobs"},
+		Help: "Backups, replication, sync and verify jobs. One message per failed run.", Kinds: kinds(model.EventBackupFailed),
+		Needs: "a source with backup jobs, or a check-in link (Backups page)"},
 	{ID: "backup_missing", Category: "backups", Level: LevelEssential, Label: "Something has no recent backup",
-		Help: "A VM, container or dataset without a good copy for too long.", Kinds: kinds(model.EventBackupMissing), Needs: "a source with backup jobs"},
+		Help: "A VM, container or dataset without a good copy for too long, or a script that didn't call its check-in link.", Kinds: kinds(model.EventBackupMissing),
+		Needs: "a source with backup jobs, or a check-in link (Backups page)"},
+	{ID: "restore_test", Category: "backups", Level: LevelRecommended, Label: "Time to try a restore",
+		Help: "Half a year after the last one you wrote down on the Backups page. You can change how long there.", Kinds: kinds(model.EventRestoreTestDue),
+		Needs: "a source with backup jobs, or a check-in link (Backups page)"},
 
 	{ID: "ups_on_battery", Category: "power", Level: LevelEssential, Label: "A power cut: a UPS runs on its battery",
 		Help: "With the minutes left, and again when the power is back.", Kinds: kinds(model.EventUPSOnBattery), Needs: "a UPS source"},

@@ -198,6 +198,11 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs.Kea = filter(cs.Kea, func(x config.Kea) bool { return keep("kea", x.Name) })
 	cs.PBS = filter(cs.PBS, func(x config.PBS) bool { return keep("pbs", x.Name) })
 	cs.BackupStatus = filter(cs.BackupStatus, func(x config.BackupStatus) bool { return keep("backup_status", x.Name) })
+	app := func(kind string) func(config.BackupApp) bool {
+		return func(x config.BackupApp) bool { return keep(kind, x.Name) }
+	}
+	cs.Duplicati, cs.Kopia = filter(cs.Duplicati, app("duplicati")), filter(cs.Kopia, app("kopia"))
+	cs.Backrest, cs.UrBackup = filter(cs.Backrest, app("backrest")), filter(cs.UrBackup, app("urbackup"))
 	return &c
 }
 

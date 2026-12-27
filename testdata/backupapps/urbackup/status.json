@@ -1,0 +1,56 @@
+{
+  "status": [
+    {
+      "name": "pc-01",
+      "lastbackup": 1796785200,
+      "lastbackup_image": 1796700000,
+      "file_ok": true,
+      "image_ok": true,
+      "delete_pending": ""
+    },
+    {
+      "name": "pc-02",
+      "lastbackup": 1790000000,
+      "lastbackup_image": 1790000000,
+      "file_ok": false,
+      "image_ok": false,
+      "last_filebackup_issues": 0,
+      "delete_pending": ""
+    },
+    {
+      "name": "nas-01",
+      "lastbackup": 1796785200,
+      "lastbackup_image": 0,
+      "file_ok": true,
+      "image_ok": false,
+      "image_not_supported": true,
+      "last_filebackup_issues": 2,
+      "delete_pending": ""
+    },
+    {
+      "name": "pc-03",
+      "lastbackup": 0,
+      "lastbackup_image": 0,
+      "file_ok": false,
+      "image_ok": false,
+      "delete_pending": ""
+    },
+    {
+      "name": "stranger",
+      "lastbackup": "-",
+      "lastbackup_image": "-",
+      "file_ok": false,
+      "image_ok": false,
+      "rejected": true,
+      "delete_pending": 0
+    },
+    {
+      "name": "old",
+      "lastbackup": 1790000000,
+      "lastbackup_image": 0,
+      "file_ok": false,
+      "image_ok": false,
+      "delete_pending": "1"
+    }
+  ]
+}

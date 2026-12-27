@@ -189,7 +189,7 @@ func (s *server) canHappen(ctx context.Context, st *diff.State) func(*alert.Topi
 		case "guests":
 			return guests
 		case "backups":
-			return len(st.Backups) > 0
+			return len(st.Backups) > 0 || len(st.CheckIns) > 0
 		case "power":
 			return health[model.HealthUPS]
 		}

@@ -307,6 +307,11 @@ type Collectors struct {
 	// Backups (M18, decision 0033).
 	PBS          []PBS          `yaml:"pbs"`
 	BackupStatus []BackupStatus `yaml:"backup_status"`
+	// Backup programs (decision 0157).
+	Duplicati []BackupApp `yaml:"duplicati"`
+	Kopia     []BackupApp `yaml:"kopia"`
+	Backrest  []BackupApp `yaml:"backrest"`
+	UrBackup  []BackupApp `yaml:"urbackup"`
 	// Power (M21, decision 0036). UPSes and PDUs over SNMP are SNMP sources.
 	NUT       []NUT       `yaml:"nut"`
 	SmartPlug []SmartPlug `yaml:"smartplug"`
@@ -358,6 +363,14 @@ type PBS struct {
 type BackupStatus struct {
 	Common `yaml:",inline"` // URL: http(s)://… or file:///path
 	// Username / Password: basic auth for an HTTP URL, when the server asks.
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// BackupApp is a backup program with a web address and a login (setup guide
+// §14d): Duplicati (a password only), a Kopia server, Backrest, UrBackup.
+type BackupApp struct {
+	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
 }

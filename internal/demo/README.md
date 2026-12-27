@@ -55,3 +55,4 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   carries `homepage.*` labels (`demoHomeLabels`), so its card shows a suggestion in edit mode.
 - Usage (`usage.go`, decision 0156): every Proxmox guest and host has processor, memory and running time; `demo-linux` reads web-01 once more the way node_exporter does
   (two filesystems, 14 waiting updates, a restart needed: a standing warning).
+- Check-ins (`checkins.go`, decision 0157): `SeedCheckIns` writes two scripts once on a fresh demo database, one in order and one that went silent, and one tried restore.

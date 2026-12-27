@@ -140,6 +140,9 @@ type State struct {
 	// IgnoredBackups are what the user said needs no backup, by backup.Item's
 	// Key (decision 0135). Read from the store, never written by a cycle.
 	IgnoredBackups map[string]bool
+	// CheckIns are the links scripts call when they finish (decision 0157).
+	// Read from the store, never written by a cycle.
+	CheckIns []model.CheckIn
 	// AcceptedExposures are the exposures the user said are meant to be there, by exposure.Item's Key; FineOff the guests
 	// that may be off, by device ID (decision 0141). Read from the store, never written by a cycle.
 	AcceptedExposures map[string]exposure.Accepted

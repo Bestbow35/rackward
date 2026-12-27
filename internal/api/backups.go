@@ -65,6 +65,10 @@ type BackupsReport struct {
 	MaxAge  string           `json:"max_age"` // health.backup_max_age, in words
 	// Have counts the systems behind the page, by kind, so it can say what's missing.
 	Have map[string]int `json:"have"`
+	// Scripts with a check-in link, and when a restore was last tried (decision 0157).
+	CheckIns    []CheckInDTO `json:"check_ins"`
+	Restores    []RestoreDTO `json:"restores"`
+	RestoreDays int          `json:"restore_days"` // 0 = no reminder
 }
 
 // fullTold: a store that is full later than this isn't worth a word, as in internal/forecast.
@@ -80,7 +84,14 @@ func (s *server) backups(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load the inventory")
 		return
 	}
-	writeJSON(w, http.StatusOK, buildBackups(st, s.rules, time.Now()))
+	now := time.Now()
+	rep := buildBackups(st, s.rules, now)
+	if err := s.addRestores(ctx, &rep, st, now); err != nil {
+		s.log.Error("api: restore tests", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not load the restore tests")
+		return
+	}
+	writeJSON(w, http.StatusOK, rep)
 }
 
 // PUT /api/backups/ignored {key, ignored}: this guest or dataset needs no
@@ -123,7 +134,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		rules.BackupMaxAge = 8 * 24 * time.Hour
 	}
 	rep := BackupsReport{Items: []BackupItemDTO{}, Others: []BackupOtherDTO{}, Jobs: []BackupJobDTO{}, Stores: []BackupStoreDTO{},
-		Missing: []string{}, Counts: map[string]int{}, Have: map[string]int{}, MaxAge: backup.Age(rules.BackupMaxAge)}
+		CheckIns: []CheckInDTO{}, Restores: []RestoreDTO{}, Missing: []string{}, Counts: map[string]int{}, Have: map[string]int{}, MaxAge: backup.Age(rules.BackupMaxAge)}
 	ix := newIndex(st)
 	name := func(id string) string {
 		if d := ix.devices[id]; d != nil {
@@ -131,6 +142,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		}
 		return ""
 	}
+	rep.CheckIns = checkInDTOs(st, name, now)
 	state := map[string]diff.BackupState{}
 	for _, x := range st.BackupStates {
 		state[x.Key] = x
@@ -187,7 +199,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		}
 		return t
 	}
-	items, others := backup.Assess(st.Backups, now, rules.BackupMaxAge, firstSeen, st.IgnoredBackups)
+	items, others := backup.Assess(backup.WithCheckIns(st.Backups, st.CheckIns), now, rules.BackupMaxAge, firstSeen, st.IgnoredBackups)
 	for _, it := range items {
 		if it.DeviceID != "" {
 			if d := ix.devices[it.DeviceID]; d == nil || !d.Present {
@@ -228,6 +240,9 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		}
 	}
 	for _, o := range others {
+		if o.Kind == backup.KindCheckIn {
+			continue // on the list of check-ins
+		}
 		d := BackupOtherDTO{Other: o, SystemName: cmp.Or(sysName[o.Source+"|"+o.Kind], o.Source)}
 		if h, ok := strings.CutPrefix(o.Target, "host/"); ok {
 			if ids := byName[strings.ToLower(h)]; len(ids) == 1 {

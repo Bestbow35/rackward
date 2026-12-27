@@ -33,7 +33,7 @@ var recorded = map[string]string{
 // homeimport: M36's invented Homepage config).
 // Nothing recorded belongs here.
 var handWritten = []string{
-	"backup_status/borg", "backup_status/rackward", "backup_status/restic", "caddy", "cloudflare", "config",
+	"backupapps", "backup_status/borg", "backup_status/rackward", "backup_status/restic", "caddy", "cloudflare", "config",
 	"home", "homeimport", "npm", "synology/7.2", "traefik", "unraid/7.2", "widgets",
 }
 

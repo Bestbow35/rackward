@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/collector/backupapps"
 	"github.com/Bestbow35/rackward/internal/collector/dns"
 	"github.com/Bestbow35/rackward/internal/collector/docker"
 	"github.com/Bestbow35/rackward/internal/collector/kubernetes"
@@ -82,6 +83,11 @@ var wireTypes = map[string]func(file string) any{
 	dns.KindAdGuard:    dns.AdGuardWireType,
 	dns.KindTechnitium: dns.TechnitiumWireType,
 	dns.KindKea:        dns.KeaWireType,
+	// Backup programs (decision 0157).
+	backupapps.KindDuplicati: backupapps.WireType,
+	backupapps.KindKopia:     backupapps.WireType,
+	backupapps.KindBackrest:  backupapps.WireType,
+	backupapps.KindUrBackup:  backupapps.WireType,
 }
 
 // Files scrubs one collector's raw capture. Files the parser does not read

@@ -48,6 +48,7 @@ Contract for every subpackage:
 | plug (`smartplug`) | M21 (decision 0036) | One Shelly (Gen1 `/status`, Gen2+ RPC) or Tasmota (`Status 0` only) plug: watts, energy, relay |
 | redfish | M21 (decision 0036) | A server's BMC over Redfish, GET + basic auth, read-only account: power state, NIC MACs, watts, temperatures, fans, PSUs |
 | nodeexporter (`node_exporter`) | decision 0156 | Prometheus's node_exporter, `GET /metrics` (twice, 2 s apart, for the processor): a Linux host, its cards, filesystems, mdraid / ZFS, temperatures, usage; with the textfile scripts SMART, waiting updates, restart needed. Its records yield (`Yields`) |
+| backupapps (`duplicati`, `kopia`, `backrest`, `urbackup`) | decision 0157 | each program's own job list, read when health is due (`HealthSkipped`); jobs, newest copies and `Protect` for each. Fetch keeps only the wire types' fields: Duplicati's answer holds logins |
 | powerx | M21 | Shared by the power collectors: a UPS reading's output + battery health items |
 
 `Snapshot.Updates` (M19, decision 0034) is what a system says about its own updates (`model.UpdateInfo`: product,

@@ -1,0 +1,77 @@
+{
+  "sources": [
+    {
+      "source": {
+        "host": "nas-01",
+        "userName": "root",
+        "path": "/srv/photos"
+      },
+      "status": "IDLE",
+      "schedule": {
+        "intervalSeconds": 86400
+      },
+      "lastSnapshot": {
+        "startTime": "2026-12-09T03:00:00Z",
+        "endTime": "2026-12-09T03:12:00Z",
+        "stats": {
+          "totalSize": 52428800000,
+          "errorCount": 0
+        }
+      },
+      "nextSnapshotTime": "2026-12-10T03:00:00Z"
+    },
+    {
+      "source": {
+        "host": "nas-01",
+        "userName": "root",
+        "path": "/srv/docs"
+      },
+      "status": "IDLE",
+      "schedule": {
+        "timeOfDay": [
+          {
+            "hour": 4,
+            "min": 30
+          }
+        ]
+      },
+      "lastSnapshot": {
+        "startTime": "2026-12-09T04:30:00Z",
+        "endTime": "2026-12-09T04:31:00Z",
+        "stats": {
+          "totalSize": 1048576,
+          "errorCount": 3
+        }
+      },
+      "nextSnapshotTime": "2026-12-10T04:30:00Z"
+    },
+    {
+      "source": {
+        "host": "web-01",
+        "userName": "app",
+        "path": "/srv/www"
+      },
+      "status": "REMOTE",
+      "schedule": {},
+      "lastSnapshot": {
+        "startTime": "2026-12-08T22:00:00Z",
+        "endTime": "2026-12-08T22:01:00Z",
+        "stats": {
+          "totalSize": 2097152,
+          "errorCount": 0
+        }
+      }
+    },
+    {
+      "source": {
+        "host": "nas-01",
+        "userName": "root",
+        "path": "/srv/new"
+      },
+      "status": "IDLE",
+      "schedule": {
+        "manual": true
+      }
+    }
+  ]
+}

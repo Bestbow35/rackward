@@ -85,8 +85,8 @@ func (d *differ) backups(next *State, baseline bool) {
 		}
 		return t
 	}
-	items, _ := backup.Assess(next.Backups, d.o.Now, d.o.BackupMaxAge, firstSeen, d.prev.IgnoredBackups)
-	next.IgnoredBackups = d.prev.IgnoredBackups
+	items, _ := backup.Assess(backup.WithCheckIns(next.Backups, d.prev.CheckIns), d.o.Now, d.o.BackupMaxAge, firstSeen, d.prev.IgnoredBackups)
+	next.IgnoredBackups, next.CheckIns = d.prev.IgnoredBackups, d.prev.CheckIns
 	next.AcceptedExposures, next.FineOff = d.prev.AcceptedExposures, d.prev.FineOff
 	for _, it := range items {
 		if it.DeviceID != "" && d.next[it.DeviceID] == nil {

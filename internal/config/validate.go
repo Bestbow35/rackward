@@ -347,6 +347,24 @@ func (c *Config) validateCollectors(v *validator) {
 			}
 		}
 	}
+	backupApp := func(kind string, list []BackupApp, rule func(p string, x BackupApp)) {
+		for i, x := range list {
+			p := fmt.Sprintf("collectors.%s[%d]", kind, i)
+			checkHTTP(p, x.Common)
+			if x.Enabled {
+				rule(p, x)
+			}
+		}
+	}
+	both := func(p string, x BackupApp) {
+		if (x.Username == "") != (x.Password == "") {
+			v.bad(p+".password", "username and password go together (or neither)")
+		}
+	}
+	backupApp("duplicati", c.Collectors.Duplicati, func(p string, x BackupApp) { v.required(p+".password", x.Password) })
+	backupApp("kopia", c.Collectors.Kopia, both)
+	backupApp("backrest", c.Collectors.Backrest, both)
+	backupApp("urbackup", c.Collectors.UrBackup, both)
 	for i, x := range c.Collectors.BackupStatus {
 		p := fmt.Sprintf("collectors.backup_status[%d]", i)
 		checkName(p, x.Name)
@@ -529,7 +547,7 @@ var (
 	AlertProblemKinds = []string{"service_down", "guest_stopped", "device_down", "device_gone", "link_down",
 		"media_stage_down", "media_request_stuck", "health_degraded", "ups_on_battery", "ups_low_battery"}
 	AlertNoticeKinds = []string{"device_new", "ip_changed", "link_moved", "media_request_available", "health_warning",
-		"ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed",
+		"ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "restore_test_due", "version_changed", "config_changed",
 		"warranty_ending", "wifi_roamed", "login_failures", "port_up", "port_down", "port_speed", "port_flapping",
 		"source_failing", "source_answers", "update_available", "security_issue"}
 	// Recovery kinds aren't matched: the recovery message is sent by itself

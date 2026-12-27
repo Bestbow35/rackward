@@ -37,6 +37,7 @@ func init() {
 		Auth:       Auth{Kind: AuthSession},
 		Inputs:     []Input{required(Input{Name: "password", Label: "UI password", Type: "password", Secret: true})},
 		Adapter:    adapter,
+		Borrow:     []Borrow{{From: "source", Kind: "duplicati", Inputs: map[string]string{"password": "password"}}},
 		AllowWrite: []string{"POST /api/v1/auth/login"},
 		Fields: []Field{
 			{Key: "jobs", Label: "Jobs", Format: FNumber, Default: true, From: from, Value: lenOf("backups", "")},

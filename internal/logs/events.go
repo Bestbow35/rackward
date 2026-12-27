@@ -30,6 +30,7 @@ var eventClasses = map[model.EventKind]eventClass{
 	model.EventExposureGone:      {model.LogConfig, model.SevInfo},
 	model.EventBackupFailed:      {model.LogHealth, model.SevWarning},
 	model.EventBackupMissing:     {model.LogHealth, model.SevWarning},
+	model.EventRestoreTestDue:    {model.LogHealth, model.SevNotice},    // decision 0157
 	model.EventVersionChanged:    {model.LogConfig, model.SevNotice},    // an update (M19)
 	model.EventConfigChanged:     {model.LogConfig, model.SevNotice},    // a setting changed (M20)
 	model.EventWarrantyEnding:    {model.LogHealth, model.SevNotice},    // an asset's warranty (M24)

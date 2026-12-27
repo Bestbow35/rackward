@@ -50,6 +50,7 @@ func init() {
 		Upstream:  up("backrest", "widget.js", "proxy.js", "component.jsx"),
 		Auth:      Auth{Kind: AuthBasic, Optional: true},
 		Inputs:    []Input{userInput, passInput},
+		Borrow:    []Borrow{{From: "source", Kind: "backrest", Inputs: map[string]string{"username": "username", "password": "password"}}},
 		AllowBody: []string{"POST /v1.Backrest/GetSummaryDashboard {}"},
 		Adapter: AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {
 			b, _, err := c.Do(ctx, "POST", "/v1.Backrest/GetSummaryDashboard", []byte("{}"), nil, false)

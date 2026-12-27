@@ -35,6 +35,7 @@ func init() {
 		Inputs: []Input{userInput, passInput,
 			{Name: "snapshotHost", Label: "Snapshot host", Type: "text", Help: "Optional: show the source of this host."},
 			{Name: "snapshotPath", Label: "Snapshot path", Type: "text", Help: "Optional: show the source of this path."}},
+		Borrow:    []Borrow{{From: "source", Kind: "kopia", Inputs: map[string]string{"username": "username", "password": "password"}}},
 		Endpoints: []Endpoint{{Name: "sources", Path: "/api/v1/sources"}},
 		Fields: []Field{
 			{Key: "status", Label: "Status", Format: FText, Default: true, From: from, Value: f(func(s map[string]any) (any, error) {

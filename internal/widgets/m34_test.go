@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Bestbow35/rackward/internal/collector/backupapps"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
 	"github.com/Bestbow35/rackward/internal/secret"
 )
@@ -137,7 +138,7 @@ func TestUrbackupHash(t *testing.T) {
 		rounds int
 		want   string
 	}{{1000, "cdf9194df35579c116c66a2ec9681ff8"}, {0, "a3ecb7f4f385735c60d71d9223e72005"}} {
-		got, err := urbackupHash("s4lt", "r4nd", "hunter2", tc.rounds)
+		got, err := backupapps.UrBackupHash("s4lt", "r4nd", "hunter2", tc.rounds)
 		if err != nil || got != tc.want {
 			t.Errorf("rounds %d: %s %v, want %s", tc.rounds, got, err, tc.want)
 		}

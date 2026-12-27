@@ -44,6 +44,7 @@ type Ref struct {
 	Count       int        `json:"count,omitempty"`
 	Size        int64      `json:"size,omitempty"`
 	Verified    string     `json:"verified,omitempty"`
+	MaxAgeMin   int        `json:"-"`
 }
 
 // Item is one thing that should be protected, judged.
@@ -144,7 +145,8 @@ func Assess(infos []model.BackupInfo, now time.Time, maxAge time.Duration, first
 				c := infos[a.info].Copies[a.copy]
 				it.Copies = append(it.Copies, Ref{Source: infos[a.info].Source, Kind: infos[a.info].Kind, Job: c.Job, Dest: c.Dest,
 					LastRun: c.LastRun, LastStatus: c.LastStatus, LastError: c.LastError, LastSuccess: c.LastSuccess,
-					Count: c.Count, Size: c.Size, Verified: c.Verified})
+					Count: c.Count, Size: c.Size, Verified: c.Verified, MaxAgeMin: c.MaxAgeMin})
+				it.Covered = it.Covered || infos[a.info].Kind == KindCheckIn // a script that runs by itself
 			}
 			fs := now
 			if firstSeen != nil {
@@ -200,6 +202,7 @@ func judge(it *Item, t model.BackupTarget, now time.Time, maxAge time.Duration, 
 		}
 	}
 	if good != nil {
+		maxAge = max(maxAge, time.Duration(good.MaxAgeMin)*time.Minute)
 		ls := *good.LastSuccess
 		it.LastSuccess = &ls
 	}
@@ -235,7 +238,7 @@ func judge(it *Item, t model.BackupTarget, now time.Time, maxAge time.Duration, 
 		it.Status = StatusMissing
 		it.Reasons = append(it.Reasons, "in no backup job")
 	}
-	if it.Status == StatusOK && !t.Covered {
+	if it.Status == StatusOK && !it.Covered {
 		it.Reasons = append(it.Reasons, "in no backup job: only copies made by hand")
 	}
 }

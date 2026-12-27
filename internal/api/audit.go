@@ -127,6 +127,12 @@ var auditActions = map[string]auditAction{
 	"PUT /api/exposure/accepted":                   {model.LogConfig, "Changed which exposures are accepted"},
 	"PUT /api/guests/fine-off":                     {model.LogConfig, "Changed which guests may be off"},
 	"PUT /api/backups/ignored":                     {model.LogConfig, "Changed what needs no backup"},
+	"POST /api/backups/checkins":                   {model.LogConfig, "Added a check-in link for a script"},
+	"PUT /api/backups/checkins/{id}":               {model.LogConfig, "Changed check-in {id}"},
+	"POST /api/backups/checkins/{id}/link":         {model.LogConfig, "Made a new link for check-in {id}"},
+	"DELETE /api/backups/checkins/{id}":            {model.LogConfig, "Removed check-in {id}"},
+	"PUT /api/backups/restores":                    {model.LogConfig, "Wrote down a restore test"},
+	"PUT /api/backups/restores/reminder":           {model.LogConfig, "Changed the reminder for restore tests"},
 	"PUT /api/updates/ignored":                     {model.LogConfig, "Changed which updates are ignored"},
 }
 

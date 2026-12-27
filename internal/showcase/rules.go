@@ -199,6 +199,10 @@ var rules = func() map[string]rule {
 	m["jobs.id"], m["jobs.name"], m["jobs.targets"], m["job"] = rKey, rText, rPath, rKey
 	m["backups:items.name"], m["backups:items.target"], m["backups:others.name"], m["backups:others.target"] = rAny, rPath, rAny, rPath
 	m["exclude"] = rDrop
+	m["check_ins.name"], m["restores.name"] = named("Script"), named("Backup system")
+	same(m, rKeep, "check_ins.every_min", "check_ins.late_min", "check_ins.created", "check_ins.last_at", "check_ins.last_ok",
+		"restores.tested", "restores.due")
+	m["restores.by"], m["restores.note"], m["check_ins.id"] = rDrop, rDrop, rKeep
 	m["updates:items.name"], m["updates:recent.subject"] = named("App"), rKey
 	m["unread.name"], m["unread.error"] = named("App"), rText
 	m["updates:items.url"], m["cves.id"], m["cves.summary"] = rKeep, rKeep, rKeep

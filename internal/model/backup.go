@@ -30,7 +30,7 @@ const (
 type BackupInfo struct {
 	DeviceKey string `json:"device_key,omitempty"` // the system's device in the snapshot (PVE node, NAS)
 	DeviceID  string `json:"device_id,omitempty"`  // set by correlate
-	Kind      string `json:"kind"`                 // proxmox | pbs | truenas | synology | restic | borg | status
+	Kind      string `json:"kind"`                 // proxmox | pbs | truenas | synology | restic | borg | status | duplicati | kopia | backrest | urbackup
 	Source    string `json:"source"`               // collector instance name
 	Name      string `json:"name,omitempty"`       // the system's own name ("PVE1", "pbs-01")
 
@@ -100,6 +100,9 @@ type BackupCopy struct {
 	Count       int        `json:"count,omitempty"`    // copies kept
 	Size        int64      `json:"size,omitempty"`     // bytes, newest copy
 	Verified    string     `json:"verified,omitempty"` // ok | failed | "" (not verified / unknown)
+	// MaxAgeMin is how old a good copy may get by its own schedule, when that
+	// is known (a check-in, decision 0157): a monthly one isn't too old after a week.
+	MaxAgeMin int `json:"max_age_min,omitempty"`
 }
 
 // BackupTarget is something that should have a copy.

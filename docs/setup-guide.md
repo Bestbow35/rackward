@@ -80,6 +80,8 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
 | Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
 | Backups: PBS, TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from the PBS 4 API reference, TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
+| Backups: Duplicati, Kopia, Backrest, UrBackup (§14d) | — | ⚠️ written from each program's source code; read from stand-ins over HTTP (2026-12-27), no real one yet |
+| Check-in links and restore reminders (§14d) | — | ⚠️ called over HTTP on a test instance (2026-12-27); no real script yet |
 | TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture for the details; live: the lab's only app was read, and removed after it was deleted (`docker.network.query` works with the read-only role, 2026-12-23) |
 | Updates: what systems report themselves (§14e) | PVE 9.2 (PVEAuditor token: `/nodes/<n>/apt/update`, 38 pending, pve-manager 9.2.32 → 9.3.1), TrueNAS 25.10.3 (Read-only Administrator key: `update.status` → 25.10.8), UniFi OS console (7 devices' firmware, all current) | ✅ read live; a Proxmox upgrade 9.2.32 → 9.3.1 and a TrueNAS one 25.10.3 → 25.10.8 → 1 `version_changed` each (2026-11-27) |
 | Configs: SwitchOS backup, UniFi device and site settings, Proxmox guest configs (§14f) | SwOS 2.18 (`/backup.swb`, admin password and SNMP community masked), UniFi OS console (View Only: 7 devices, 11 site settings endpoints), PVE 9.2 (26 guest configs) | ✅ read live, no false changes; a SwOS port renamed by hand → 1 `config_changed` with its diff in one scan, renamed back → 1 more (2026-11-26) |
@@ -2167,7 +2169,7 @@ alerts:
 ```
 `match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
 health_degraded media_stage_down media_request_stuck`), which get a recovery message by themselves,
-and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
+and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
 source_failing source_answers update_available security_issue`; also `wifi_roamed`, a device moving to another access point: phones do that all day,
 and `login_failures`, 5 failed logins or SSH attempts from one address within 10 minutes, at most once an hour per address, see §14a).
 Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
@@ -2749,7 +2751,9 @@ nothing else claims (M18, decision 0033). Read every `schedule.health`.
 | Proxmox Backup Server | datastores, usage and when it reckons they will be full, the newest backup of every guest and host, verify / prune / sync / garbage-collection jobs, failed backups | a `pbs` source, below |
 | NAS datasets | TrueNAS: replication, cloud sync and rsync tasks, snapshot tasks | nothing more (§6) |
 | Synology Hyper Backup | its tasks | nothing more (§6b) |
-| restic, Borg, your own scripts | a status file the script writes | a `backup_status` source, below |
+| Duplicati, Kopia, Backrest, UrBackup | every job, folder, plan or computer with its last runs | a source each, below |
+| Your own script, whatever it uses | a link it calls when it finishes | *Add a script* on the Backups page, below |
+| restic, Borg | a status file the script writes | a `backup_status` source, below |
 
 **What counts.** A guest counts copies from any system: Proxmox's own, and PBS's when the PBS backup's
 comment is the guest's name (Proxmox's default notes template, `{{guestname}}`). A dataset counts only
@@ -2809,6 +2813,64 @@ collectors:
 Read (GET only): `/version`, `/admin/datastore`, `/status/datastore-usage`, each store's `namespace`,
 `groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc`, and
 `/nodes/localhost/tasks?typefilter=backup` (a backup that failed after a group's last good one).
+
+### Duplicati, Kopia, Backrest, UrBackup
+
+Each is a source with its address and login (Sources → Add). They are read every `schedule.health`, and what each lists
+(a job, a folder, a plan, a computer) is judged like a guest: *Too old* after `backup_max_age`, *Failed*, *Not yet*.
+One you gave up on purpose: *Ignore* it.
+
+| Program | You need | Sent, and nothing else |
+|---|---|---|
+| Duplicati 2.1 or newer | the password of its page; *Allow remote access* on | `POST /api/v1/auth/login`, `GET /api/v1/backups`, `GET /api/v1/notifications` |
+| Kopia server | the `--server-username` and `--server-password` it was started with | `GET /api/v1/sources` |
+| Backrest 1.6 or newer | one of its users, if it asks for a login | `POST /v1.Backrest/GetSummaryDashboard` with an empty body: it only reads |
+| UrBackup server | a user whose only right is *status* | `POST /x?a=salt`, `login`, `status` |
+
+Only UrBackup has a login that can do no more than look. With the others Rackward's HTTP client refuses every call that isn't in
+the table. Duplicati's answer holds each destination's login and each job's settings: neither is kept.
+```yaml
+collectors:
+  duplicati:
+    - name: duplicati
+      enabled: true
+      url: "http://10.0.0.21:8200"
+      password: ${RACKWARD_DUPLICATI_PASSWORD}
+  kopia:
+    - name: kopia
+      enabled: true
+      url: "https://10.0.0.21:51515"
+      username: rackward
+      password: ${RACKWARD_KOPIA_PASSWORD}
+      insecure: true            # Kopia's own certificate
+  backrest:
+    - {name: backrest, enabled: true, url: "http://10.0.0.21:9898", username: rackward, password: "${RACKWARD_BACKREST_PASSWORD}"}
+  urbackup:
+    - {name: urbackup, enabled: true, url: "http://10.0.0.21:55414", username: rackward, password: "${RACKWARD_URBACKUP_PASSWORD}"}
+```
+What they don't say: Kopia keeps nothing of a run that failed altogether (you are told when the last snapshot gets too old), and
+Backrest's summary has no reason for a failure.
+
+### Your own scripts: a check-in link
+
+For rsync, rclone, restic, Borg or anything else that runs by itself. On **Backups → Your own scripts → Add a script** say how
+often it runs and how late it may be. You get a link, shown once, and the line for a script, cron, systemd or Windows:
+```bash
+restic backup /srv
+curl -fsS -m 10 --retry 5 --retry-connrefused "http://10.0.0.5:8080/checkin/rwc_…/$?"
+```
+- `$?` is the exit code of the command before it: 0 is a good run, anything else a failed one. `/fail` and `/ok` work too.
+- **It failed:** `backup_failed`, at once. **No call came:** `backup_missing`, once the interval and the allowance are over.
+- With *What it backs up* set, a good run counts as that machine's backup.
+- The secret in the link can only say that this script ran. *New link* replaces it. Opening it in a browser counts as a run.
+- If a login page (Authelia, authentik) sits in front of Rackward, let `/checkin/` through, or call Rackward's own address.
+- A call that comes while Rackward is off is tried again by `--retry` for about half a minute; after that it is missing.
+
+### Trying a restore
+
+**Backups → Restores you have tried** lists every system that holds copies. Write down the day you brought something back and what
+it was. Half a year later `restore_test_due` reminds you (3 months, a year or never: *Remind me*). For a system you never
+tried, the time counts from when Rackward first listed it.
 
 ### Backup status files (restic, Borg, scripts)
 

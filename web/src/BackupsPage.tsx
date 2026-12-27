@@ -1,9 +1,11 @@
 // Backups (M18, decision 0033): every guest and dataset with its newest good
 // copy (from any system: Proxmox vzdump, PBS, TrueNAS replication / cloud
 // sync, Synology Hyper Backup, restic / Borg status files), the jobs and
-// their last runs, PBS datastores, and copies nothing claims.
+// their last runs, PBS datastores, and copies nothing claims. Backup programs'
+// jobs, scripts with a check-in link and tried restores: decision 0157.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type BackupItem, type BackupJob, type BackupStatus, type BackupsReport, type RunStatus } from "./api";
+import { CheckInsCard, RestoresCard } from "./BackupScripts";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { ShowSeg, type Shown } from "./ShowSeg";
@@ -47,6 +49,11 @@ const systemText: Record<string, string> = {
   restic: "restic",
   borg: "Borg",
   status: "status file",
+  duplicati: "Duplicati",
+  kopia: "Kopia",
+  backrest: "Backrest",
+  urbackup: "UrBackup",
+  checkin: "your script",
 };
 
 function bytes(n?: number): string {
@@ -66,6 +73,9 @@ function what(x: BackupItem): string {
   if (x.target.startsWith("dataset/")) return x.target.slice("dataset/".length);
   return x.device_name || x.name || x.target;
 }
+
+const isGuest = (x: BackupItem) => /^(vm|ct)\//.test(x.target);
+const isDataset = (x: BackupItem) => x.target.startsWith("dataset/");
 
 export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const edits = useCanEdit();
@@ -97,6 +107,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const wanted = rep?.items.filter((x) => !x.ignored).length ?? 0;
   const flagged = rep?.items.filter((x) => x.flagged).length ?? 0;
   const none = rep && Object.keys(rep.have).length === 0;
+  const badScripts = rep?.check_ins.filter((c) => c.state === "late" || c.state === "failed").length ?? 0;
   const badJobs = rep?.jobs.filter((j) => j.last_status === "failed").length ?? 0;
 
   return (
@@ -116,6 +127,14 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   </>
                 )}
                 {rep.ignored > 0 && <> · {rep.ignored} ignored</>}
+                {badScripts > 0 && (
+                  <>
+                    {" · "}
+                    <span className="bad">
+                      {badScripts} script{badScripts === 1 ? "" : "s"} failed or silent
+                    </span>
+                  </>
+                )}
                 {badJobs > 0 && (
                   <>
                     {" · "}
@@ -137,15 +156,15 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <h3>Rackward doesn't read any backups yet</h3>
             <p className="muted">
               Proxmox VE backups (vzdump) and TrueNAS replication and cloud sync are read with those sources; Synology Hyper Backup with
-              the Synology source. Add a Proxmox Backup Server, or point Rackward at your restic or Borg script's status file, on the{" "}
-              <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
+              the Synology source. Add a Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup on the{" "}
+              <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page. Anything else: give your script a link to call.
             </p>
           </section>
         )}
 
         {rep && rep.items.length > 0 && (
           <section className="card ip-card">
-            <h3>VMs, containers and datasets</h3>
+            <h3>{rep.items.every((x) => isGuest(x) || isDataset(x)) ? "VMs, containers and datasets" : "VMs, containers, datasets and backup jobs"}</h3>
             {items.length === 0 ? (
               <p className="muted bk-empty">
                 {show === "ignored" ? "Nothing is ignored." : `Every one has a good copy from the last ${rep.max_age}.`}
@@ -184,10 +203,11 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                                 {what(x)}
                               </a>
                             ) : (
-                              <span className="mono">{what(x)}</span>
+                              <span className={isDataset(x) ? "mono" : ""}>{what(x)}</span>
                             )}
                             <div className="muted small">
-                              {x.target.startsWith("dataset/") ? "dataset" : <span className="mono">{x.target}</span>} on {x.host_name || x.origin}
+                              {isDataset(x) ? "dataset" : isGuest(x) ? <span className="mono">{x.target}</span> : `${systemText[x.system] ?? x.system} job`} on{" "}
+                              {x.host_name || x.origin}
                             </div>
                           </td>
                           <td>
@@ -275,6 +295,8 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             )}
           </section>
         )}
+
+        {rep && <CheckInsCard list={rep.check_ins} reload={load} />}
 
         {rep && rep.jobs.length > 0 && (
           <section className="card ip-card">
@@ -411,6 +433,8 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </table>
           </section>
         )}
+
+        {rep && <RestoresCard rep={rep} system={(k) => systemText[k] ?? k} reload={load} />}
 
         {rep && rep.missing.length > 0 && (
           <p className="muted small">

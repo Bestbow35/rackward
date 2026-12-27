@@ -268,3 +268,6 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   offered (409); off (403); the system's failure (502). Runs on a context the browser can't cancel; a success
   triggers a scan. Each attempt writes exactly one log entry (`action_<kind>`, category config, actor, address,
   device, outcome; empty outcome = accepted, end not seen); the generic audit entry is skipped.
+- Check-ins and restore tests (`checkins.go`, decision 0157): `GET /api/backups` has `check_ins`, `restores` and `restore_days`; `POST /api/backups/checkins`, `PUT` / `DELETE …/{id}` and
+  `POST …/{id}/link` (a new link) answer the link's path once; `PUT /api/backups/restores` and `…/restores/reminder`. `GET` or `POST /checkin/{secret}[/{exit code}]` is open to
+  anyone who has the link, answers one line of text, ignores `HEAD`, and is written to the log without the secret.

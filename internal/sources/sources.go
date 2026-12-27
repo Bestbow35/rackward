@@ -223,6 +223,37 @@ var specs = []KindSpec{
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 			insecureField,
 		}},
+	{Kind: "duplicati", Label: "Duplicati",
+		Help: "Duplicati 2.1 or newer: every backup job with its last good run and why it failed (setup guide §14d). Only reads, after a login.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.21:8200"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true, Help: "The password of Duplicati's own page."},
+			insecureField,
+		}},
+	{Kind: "kopia", Label: "Kopia server",
+		Help: "A Kopia server: every folder it backs up, with its last snapshot (setup guide §14d). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.21:51515"},
+			{Name: "username", Label: "Username", Type: "text", Help: "The one given with --server-username."},
+			{Name: "password", Label: "Password", Type: "password", Secret: true},
+			insecureField,
+		}},
+	{Kind: "backrest", Label: "Backrest (restic)",
+		Help: "Backrest, the web page for restic: every plan with its last runs (setup guide §14d). One call, and it only reads.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.21:9898"},
+			{Name: "username", Label: "Username", Type: "text", Help: "Leave both empty when Backrest asks for no login."},
+			{Name: "password", Label: "Password", Type: "password", Secret: true},
+			insecureField,
+		}},
+	{Kind: "urbackup", Label: "UrBackup server",
+		Help: "An UrBackup server: every computer with its last file and image backup (setup guide §14d). Only reads, after a login.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.21:55414"},
+			{Name: "username", Label: "Username", Type: "text", Help: "A user that may only see the status. Leave both empty when UrBackup asks for no login."},
+			{Name: "password", Label: "Password", Type: "password", Secret: true},
+			insecureField,
+		}},
 	{Kind: "node_exporter", Label: "Linux host (node_exporter)",
 		Help: "Any Linux machine, through Prometheus's node_exporter: disks, temperatures, processor and memory, waiting updates and whether a restart is needed (setup guide §7a). GET only.",
 		Fields: []Field{
@@ -549,6 +580,10 @@ func (c *Catalog) configEntries() []struct {
 	add("kea", cc.Kea)
 	add("pbs", cc.PBS)
 	add("backup_status", cc.BackupStatus)
+	add("duplicati", cc.Duplicati)
+	add("kopia", cc.Kopia)
+	add("backrest", cc.Backrest)
+	add("urbackup", cc.UrBackup)
 	add("node_exporter", cc.NodeExporter)
 	add("nut", cc.NUT)
 	add("smartplug", cc.SmartPlug)

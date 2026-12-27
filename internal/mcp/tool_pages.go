@@ -159,9 +159,20 @@ func backupsTool(ctx context.Context, r Reader, a args) (O, error) {
 			Level   string   `json:"level"`
 			Reasons []string `json:"reasons"`
 		} `json:"stores"`
-		Missing []string       `json:"missing"`
-		Counts  map[string]int `json:"counts"`
-		MaxAge  string         `json:"max_age"`
+		Missing  []string       `json:"missing"`
+		Counts   map[string]int `json:"counts"`
+		MaxAge   string         `json:"max_age"`
+		CheckIns []struct {
+			Name   string  `json:"name"`
+			State  string  `json:"state"`
+			LastAt *string `json:"last_at"`
+			LastOK *string `json:"last_ok"`
+		} `json:"check_ins"`
+		Restores []struct {
+			Name   string `json:"name"`
+			Tested string `json:"tested"`
+			Over   bool   `json:"over"`
+		} `json:"restores"`
 	}
 	if err := getJSON(ctx, r, "/api/backups", &rep); err != nil {
 		return nil, err
@@ -190,7 +201,16 @@ func backupsTool(ctx context.Context, r Reader, a args) (O, error) {
 	for _, s := range rep.Stores {
 		stores = append(stores, O{{"name", s.Name}, {"used", pct(s.UsedPct)}, {"level", s.Level}, {"why", s.Reasons}})
 	}
-	out := O{{"counts", rep.Counts}, {"max_age", rep.MaxAge}, {"items", pg}}
+	var scripts, restores []O
+	for _, c := range rep.CheckIns {
+		if all || c.State != "ok" {
+			scripts = append(scripts, O{{"name", c.Name}, {"state", c.State}, {"last_call", c.LastAt}, {"last_good", c.LastOK}})
+		}
+	}
+	for _, x := range rep.Restores {
+		restores = append(restores, O{{"system", x.Name}, {"last_tested", x.Tested}, {"due", x.Over}})
+	}
+	out := O{{"counts", rep.Counts}, {"max_age", rep.MaxAge}, {"items", pg}, {"script_check_ins", scripts}, {"restore_tests", restores}}
 	out = append(out, pf...)
 	return append(out, F{"stores", stores}, F{"jobs", len(rep.Jobs)}, F{"not_answered", rep.Missing}), nil
 }

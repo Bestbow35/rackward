@@ -273,6 +273,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if st.IgnoredBackups, err = s.ignoredBackups(ctx); err != nil {
 		return nil, err
 	}
+	if st.CheckIns, err = s.CheckIns(ctx); err != nil {
+		return nil, err
+	}
 	if st.AcceptedExposures, err = s.acceptedExposures(ctx); err != nil {
 		return nil, err
 	}

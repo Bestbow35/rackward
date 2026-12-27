@@ -1,0 +1,20 @@
+[
+  {
+    "Type": "Warning",
+    "Message": "Errors affected 2 file(s).",
+    "BackupID": "2",
+    "Timestamp": "2026-12-09T02:01:11Z"
+  },
+  {
+    "Type": "Error",
+    "Message": "Error while running Mail",
+    "BackupID": "3",
+    "Timestamp": "2026-12-08T04:00:01Z"
+  },
+  {
+    "Type": "Information",
+    "Message": "A new version is out",
+    "BackupID": null,
+    "Timestamp": "2026-12-01T00:00:00Z"
+  }
+]

@@ -356,8 +356,9 @@ export const KIND_TEXT: Record<string, string> = {
   ip_conflict_cleared: "an IP address is no longer shared",
   exposure_new: "something new is reachable from the internet (a port forward, a tunnel name, UPnP)",
   exposure_gone: "something is no longer reachable from the internet",
-  backup_failed: "a backup, replication, sync or verify job fails",
-  backup_missing: "a VM, container or dataset has no recent backup",
+  backup_failed: "a backup, replication, sync or verify job fails, or a script says so",
+  backup_missing: "a VM, container or dataset has no recent backup, or a script didn't call",
+  restore_test_due: "it is time to try a restore from your backups",
   version_changed: "a device's firmware, an app or a container image changed version",
   config_changed: "a device's configuration changed (a setting changed by hand, a guest edited)",
   warranty_ending: "an asset's warranty ends soon (Assets page), once per date",
@@ -372,7 +373,7 @@ export const KIND_TEXT: Record<string, string> = {
   update_available: "an update is available for a system, an app or a container image",
   security_issue: "a serious security hole becomes known in something you run (needs online version checks)",
 };
-export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures", "port_down", "port_up", "port_speed", "port_flapping", "source_failing", "source_answers", "update_available", "security_issue"];
+export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "restore_test_due", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures", "port_down", "port_up", "port_speed", "port_flapping", "source_failing", "source_answers", "update_available", "security_issue"];
 export const PROBLEM_KINDS = Object.keys(KIND_TEXT).filter((k) => !NOTICE_KINDS.includes(k));
 
 /** One rule, by hand: what, where to, and optional narrowing. A rule being edited saves by itself; a new one is

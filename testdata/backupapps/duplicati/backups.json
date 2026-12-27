@@ -1,0 +1,77 @@
+[
+  {
+    "Backup": {
+      "ID": "1",
+      "Name": "Photos",
+      "TargetURL": "b2://photos-bucket/nas",
+      "Metadata": {
+        "LastBackupStarted": "20261209T030000Z",
+        "LastBackupFinished": "20261209T030512Z",
+        "SourceFilesSize": "52428800000",
+        "TargetFilesetsCount": "31"
+      }
+    },
+    "Schedule": {
+      "Time": "2026-12-10T03:00:00Z",
+      "Repeat": "1D"
+    }
+  },
+  {
+    "Backup": {
+      "ID": "2",
+      "Name": "Docs",
+      "TargetURL": "ssh://10.0.0.12/backup/docs",
+      "Metadata": {
+        "LastBackupStarted": "20261209T020000Z",
+        "LastBackupFinished": "20261209T020110Z",
+        "SourceFilesSize": "1048576000",
+        "TargetFilesetsCount": "12"
+      }
+    },
+    "Schedule": {
+      "Time": "2026-12-09T20:00:00Z",
+      "Repeat": "6h"
+    }
+  },
+  {
+    "Backup": {
+      "ID": "3",
+      "Name": "Mail",
+      "TargetURL": "file:///mnt/usb/mail",
+      "Metadata": {
+        "LastBackupStarted": "20261201T040000Z",
+        "LastBackupFinished": "20261201T040300Z",
+        "LastErrorDate": "20261208T040001Z",
+        "LastErrorMessage": "The folder /mnt/usb/mail does not exist"
+      }
+    },
+    "Schedule": {
+      "Time": "2026-12-15T04:00:00Z",
+      "Repeat": "1W"
+    }
+  },
+  {
+    "Backup": {
+      "ID": "4",
+      "Name": "Old laptop",
+      "TargetURL": "file:///mnt/usb/laptop",
+      "Metadata": {
+        "LastBackupFinished": "20260301T040300Z"
+      },
+      "Enabled": false
+    },
+    "Schedule": {
+      "Time": "2026-03-08T04:00:00Z",
+      "Repeat": "1W"
+    }
+  },
+  {
+    "Backup": {
+      "ID": "5",
+      "Name": "By hand",
+      "TargetURL": "file:///mnt/usb/extra",
+      "Metadata": {}
+    },
+    "Schedule": null
+  }
+]

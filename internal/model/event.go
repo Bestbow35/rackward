@@ -103,6 +103,13 @@ const (
 	// nobody was told. Once per warranty date. Subject "asset:<id>".
 	EventWarrantyEnding EventKind = "warranty_ending"
 
+	// Backups (decision 0157): it is time to try a restore from a backup
+	// system (backups.restore_test_days after the last one written down, 180
+	// by default). Once per test. Subject "restore-test:<source>|<kind>". A
+	// script's check-in raises backup_failed when it says so and backup_missing
+	// when it doesn't come, subject "backup:checkin/<id>".
+	EventRestoreTestDue EventKind = "restore_test_due"
+
 	// Logins (decision 0081): one address failed to sign in or log in over
 	// SSH again and again (5 times in 10 minutes, counted from the log
 	// catalog), on any device that sends or has its log read. At most once an

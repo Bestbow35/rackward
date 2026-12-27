@@ -23,6 +23,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/api"
 	"github.com/Bestbow35/rackward/internal/appver"
 	"github.com/Bestbow35/rackward/internal/assets"
+	"github.com/Bestbow35/rackward/internal/checkins"
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/demo"
@@ -330,6 +331,8 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	// Assets (M24, decision 0039): warranties announced (warranty_ending) at
 	// start, hourly and soon after an asset is saved.
 	assetWatch := &assets.Watch{Store: st, Every: time.Hour, Publish: sched.Publish, Log: log}
+	// Scripts' check-in links and restore-test reminders (decision 0157).
+	checkInWatch := &checkins.Watch{Store: st, Publish: sched.Publish, Log: log}
 	var seedOnce sync.Once
 	loops := &api.LoopStats{} // for /metrics (M28)
 	sched.Done = func(c *scheduler.Cycle) {
@@ -345,6 +348,9 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 				}
 				if err := demo.SeedAssets(ctx, st, time.Now()); err != nil {
 					log.Warn("demo: assets", "err", err)
+				}
+				if err := demo.SeedCheckIns(ctx, st, time.Now()); err != nil {
+					log.Warn("demo: check-ins", "err", err)
 				}
 				assetWatch.Trigger()
 			})
@@ -510,6 +516,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	}
 
 	bg.run("warranties", assetWatch.Run)
+	bg.run("check-ins", checkInWatch.Run)
 
 	authCfg, err := apiAuth(cfg.Server)
 	if err != nil {
@@ -583,15 +590,16 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		LogSetup: logSetup(cfg, lab != nil, logLoop, syslogErr),
 		Audit:    logWriter.Record,
 
-		Home:    homeSet,
-		Widgets: widgetSet,
-		Health:  cfg.Health,
-		Updates: upSet,
-		Power:   powerSet,
-		Assets:  api.AssetsSetup{Changed: assetWatch.Trigger},
-		BaseURL: cfg.Server.BaseURL,
-		Actions: runner,
-		Loops:   loops,
+		Home:     homeSet,
+		Widgets:  widgetSet,
+		Health:   cfg.Health,
+		Updates:  upSet,
+		Power:    powerSet,
+		Assets:   api.AssetsSetup{Changed: assetWatch.Trigger},
+		CheckIns: checkInWatch,
+		BaseURL:  cfg.Server.BaseURL,
+		Actions:  runner,
+		Loops:    loops,
 	})
 	srv := &http.Server{
 		Handler:           handler,

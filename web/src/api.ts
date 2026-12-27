@@ -2732,6 +2732,44 @@ export interface BackupsReport {
   counts: Partial<Record<BackupStatus, number>>;
   max_age: string;
   have: Record<string, number>;
+  check_ins: CheckIn[];
+  restores: RestoreTest[];
+  restore_days: number; // 0 = no reminder
+}
+
+/** A script with a check-in link (decision 0157; internal/api/checkins.go). */
+export interface CheckIn {
+  id: number;
+  name: string;
+  device_id?: string;
+  device_name?: string;
+  every_min: number;
+  late_min: number;
+  created: string;
+  last_at?: string;
+  last_ok?: string;
+  last_status?: "ok" | "failed";
+  last_code?: number;
+  state: "waiting" | "ok" | "failed" | "late";
+  due_at: string;
+}
+export type CheckInInput = Pick<CheckIn, "name" | "every_min" | "late_min"> & { device_id: string };
+/** Holds the link's secret: shown once. */
+export interface CheckInMade {
+  id: number;
+  path: string;
+  base?: string;
+}
+export interface RestoreTest {
+  key: string;
+  name: string;
+  kind: string;
+  device_id?: string;
+  tested?: string; // YYYY-MM-DD
+  note?: string;
+  by?: string;
+  due?: string;
+  over: boolean;
 }
 
 // --- Updates and versions (M19, decision 0034; internal/api/updates.go) ---
@@ -3449,6 +3487,12 @@ export const api = {
   /** "" shows it again. */
   ignoreUpdate: (key: string, ignore: UpdateIgnore | "") => call<void>("PUT", "/api/updates/ignored", { key, ignore }),
   ignoreBackup: (key: string, ignored: boolean) => call<void>("PUT", "/api/backups/ignored", { key, ignored }),
+  addCheckIn: (b: CheckInInput) => call<CheckInMade>("POST", "/api/backups/checkins", b),
+  saveCheckIn: (id: number, b: CheckInInput) => call<void>("PUT", `/api/backups/checkins/${id}`, b),
+  newCheckInLink: (id: number) => call<CheckInMade>("POST", `/api/backups/checkins/${id}/link`),
+  deleteCheckIn: (id: number) => call<void>("DELETE", `/api/backups/checkins/${id}`),
+  saveRestoreTest: (b: { key: string; tested: string; note: string }) => call<void>("PUT", "/api/backups/restores", b),
+  setRestoreDays: (days: number) => call<void>("PUT", "/api/backups/restores/reminder", { days }),
   deviceVersions: (id: string) =>
     call<{ items: UpdateItem[]; history: EventDTO[] }>("GET", `/api/devices/${encodeURIComponent(id)}/versions`),
   actions: (subject: string) =>

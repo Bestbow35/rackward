@@ -33,7 +33,7 @@ what needs attention (decision 0101).
 | [authentik](#authentik) | authentik | bearer | – | Users ✓, Logins (24 h) ✓, Failed (24 h) ✓, Authorizations (24 h) |
 | [autobrr](#autobrr) | autobrr | header | – | Approved ✓, Rejected ✓, Filters ✓, Indexers ✓ |
 | [Azure DevOps](#azuredevops) |  | , internet | – | Pipeline ✓, Pull requests ✓, Mine ✓, Approved ✓ |
-| [Backrest](#backrest) | backrest | basic | – | Plans, Last OK ✓, Last failed ✓, OK (30 d), Failed (30 d) ✓, Added (30 d) ✓ |
+| [Backrest](#backrest) | backrest | basic | source backrest | Plans, Last OK ✓, Last failed ✓, OK (30 d), Failed (30 d) ✓, Added (30 d) ✓ |
 | [Bazarr](#bazarr) | bazarr | header | media bazarr | Missing episodes ✓, Missing movies ✓ |
 | [Beszel](#beszel) | beszel | session | – | Systems ✓, Up ✓, Name, Status, Updated, CPU, Memory, Disk, Network, Temp, Load, GPU, Uptime, Agent |
 | [Booklore](#booklore) | booklore | session | – | Libraries ✓, Books ✓, Reading ✓, Finished ✓ |
@@ -60,7 +60,7 @@ what needs attention (decision 0101).
 | [Dockhand](#dockhand) | dockhand | session | – | Running ✓, Stopped, Paused, Updates, Total ✓, CPU ✓, Memory ✓, Images, Volumes, Stacks, Events today |
 | [Dokploy](#dokploy) | dokploy | header | – | Projects ✓, Services ✓, Running ✓, Failed ✓, Apps, Compose, Databases |
 | [Synology Download Station](#downloadstation) | synology | session | source synology | Leech ✓, Download ✓, Seed ✓, Upload ✓, Downloading |
-| [Duplicati](#duplicati) | duplicati | session | – | Jobs ✓, Stored, Last backup ✓, Next run ✓, Running, Warnings, Errors ✓ |
+| [Duplicati](#duplicati) | duplicati | session | source duplicati | Jobs ✓, Stored, Last backup ✓, Next run ✓, Running, Warnings, Errors ✓ |
 | [Emby](#emby) | emby | header | media emby | Movies, Series, Episodes, Songs, Playing ✓, Transcoding, Now playing ✓ |
 | [ESPHome](#esphome) | esphome | basic | – | Online ✓, Offline ✓, Not online ✓, Unknown, Total ✓ |
 | [evcc](#evcc) | evcc |  | – | PV (kW) ✓, Grid (kW) ✓, Home (kW) ✓, Charging (kW) ✓ |
@@ -100,7 +100,7 @@ what needs attention (decision 0101).
 | [Keycloak](#keycloak) | keycloak | session | – | Users ✓, Sessions ✓, Offline sessions, Apps in use |
 | [Komga](#komga) | komga | session | – | Libraries ✓, Series ✓, Books ✓ |
 | [Komodo](#komodo) | komodo | session | – | Servers healthy, Stacks running, Containers running, Containers ✓, Running ✓, Stopped ✓, Unhealthy ✓, Unknown, Stacks, Stacks down, Stacks unhealthy |
-| [Kopia](#kopia) | kopia | basic | – | Status ✓, Size ✓, Last run ✓, Next run ✓ |
+| [Kopia](#kopia) | kopia | basic | source kopia | Status ✓, Size ✓, Last run ✓, Next run ✓ |
 | [LibreNMS](#librenms) | librenms | bearer | – | Devices ✓, Up, Down ✓, Alerts ✓ |
 | [Lidarr](#lidarr) | lidarr | header | media lidarr | Wanted ✓, Queued ✓, Artists ✓ |
 | [Linkding](#linkding) | linkding | header | – | Bookmarks ✓, Unread ✓, Tags ✓, Archived |
@@ -207,7 +207,7 @@ what needs attention (decision 0101).
 | [Unraid](#unraid) | unraid | session | source unraid (some values from Rackward, no call) | Status ✓, CPU ✓, Memory ✓, Notifications ✓, Memory free, Memory used, Array used, Array free, Array used %, Pools |
 | [Uptime Kuma](#uptimekuma) | uptime-kuma |  | – | Up ✓, Down ✓, Uptime ✓, Incident ✓ |
 | [UptimeRobot](#uptimerobot) |  | , internet | – | Up ✓, Down ✓, Status, Up for, Last down, Down for |
-| [UrBackup](#urbackup) | urbackup | session | – | OK ✓, Errors ✓, Not recent ✓, Used |
+| [UrBackup](#urbackup) | urbackup | session | source urbackup | OK ✓, Errors ✓, Not recent ✓, Used |
 | [VictoriaMetrics](#victoriametrics) | victoriametrics | basic | – | Series today ✓, Label pairs ✓, Biggest metric, Its series |
 | [Vikunja](#vikunja) | vikunja | bearer | – | Projects ✓, Due in 7 days ✓, Overdue ✓, In progress ✓, Tasks |
 | [Wallos](#wallos) | wallos | query | – | Active ✓, Renews next ✓, Last month, This month ✓, Next month ✓ |

@@ -12,4 +12,6 @@ when each thing was first seen.
   `pending` (covered, new, no run since), `missing` (covered, no copy, seen longer than max age), `local` (snapshots
   on the same pool only), `missing` (in no job). Stale, failed and missing count as unprotected.
 - `Item.Ignored`: needs no backup by the user's word (`State.IgnoredBackups`, decision 0135): status as it is, never counted, flagged or an event.
+- Check-ins (`checkin.go`, decision 0157): `CheckInState` (`waiting | ok | failed | late`), `CheckInDue`; `WithCheckIns` adds the ones that name a device as copies of it, good for
+  as long as their own schedule says. Pass its result to `Assess`, never `State.Backups` alone. `Systems` lists what a restore can be tried from, `RestoreDue` when the next one is due.
 - Used by diff (events) and the API (the Backups page).

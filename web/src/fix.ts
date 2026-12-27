@@ -344,6 +344,10 @@ const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep
     { title: "Update it", text: "The alert names the version that fixes it, when there is one. Updates has the details of the hole.", link: { to: href({ page: "updates" }), label: "Open Updates" } },
     { title: "No fix yet?", text: "Make sure it can't be reached from the internet until there is one.", link: { to: href({ page: "exposure" }), label: "Open Exposure" } },
   ],
+  restore_test_due: () => [
+    { title: "Bring something back", text: "One file, or one container under another number, is enough. Look whether it opens or starts. Don't overwrite what is running." },
+    { title: "Write it down", text: "Under Restores you have tried, so the next reminder counts from today.", link: { to: href({ page: "backups" }), label: "Open Backups" } },
+  ],
   warranty_ending: () => [{ title: "Decide before it ends", text: "Claim anything that is wrong with it now, or extend the warranty. Change the date under Assets if it is wrong.", link: { to: href({ page: "assets" }), label: "Open Assets" } }],
   config_changed: () => [{ title: "Was it you?", text: "Configs shows the exact lines that changed. If it wasn't meant, put the old values back on the device.", link: { to: href({ page: "configs" }), label: "Open Configs" } }],
   version_changed: () => [{ title: "Does it still work?", text: "An update was installed. If something broke since, read its release notes, or go back to the earlier version from a backup.", link: { to: href({ page: "updates" }), label: "Open Updates" } }],

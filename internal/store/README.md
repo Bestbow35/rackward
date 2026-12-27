@@ -144,6 +144,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Exposure (M17, migration `00025`, decision 0032): `router.vpn_servers` (JSON) and `router.upnp` (JSON, NULL = not
   read); `exposure` (key, kind, source, label, since, last seen, missing cycles) and `exposure_source` (the sources
   whose exposures are tracked), both rewritten whole by `SaveCycle` from the diff state.
+- Check-ins and restore tests (`checkin.go`, migration `00079`, decision 0157): `backup_checkin` (a link's SHA-256, its schedule, the last call) and `restore_test` (by
+  `backup.System` key). `RecordCheckIn` and `SaveBackupMarks` save what is told together with its event. Not written by a cycle.
 - Backups (M18, migration `00026`, decision 0033): `backup_info` (one row per source + kind + device, the
   `model.BackupInfo` as JSON) and `backup_state` (key, status, since, first seen), rewritten whole by `SaveCycle`.
 - Updates (M19, migration `00027`, decision 0034): `update_info` (`model.UpdateInfo` JSON per source + device +
