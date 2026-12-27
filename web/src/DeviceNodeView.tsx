@@ -67,11 +67,12 @@ export const canFront = (d: TopoNode) => !d.bmc && !d.bmc_of && !d.guests?.total
 
 /** Its model and address. The address is always whole; the model gives way (decision 0123). */
 function ModelAndIP({ model, d }: { model?: string; d: TopoNode }) {
-  if (!model && !d.mgmt_ip) return <>{kindLabel[d.kind] ?? d.kind}</>;
+  const ips = [d.mgmt_ip, d.tailscale_ip ? `TS ${d.tailscale_ip}` : ""].filter(Boolean).join(" · ");
+  if (!model && !ips) return <>{kindLabel[d.kind] ?? d.kind}</>;
   return (
-    <span className="node-addr" title={[model, d.mgmt_ip].filter(Boolean).join(" · ")}>
-      {model && <span>{model}</span>}
-      {d.mgmt_ip && <span>{d.mgmt_ip}</span>}
+    <span className="node-addr" title={[model, ips].filter(Boolean).join(" · ")}>
+      {model && !d.tailscale_ip && <span>{model}</span>}
+      {ips && <span>{ips}</span>}
     </span>
   );
 }

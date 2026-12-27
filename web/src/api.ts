@@ -28,6 +28,7 @@ export interface TopoNode {
   model?: string;
   model_name?: string;
   mgmt_ip?: string;
+  tailscale_ip?: string;
   status: Status;
   present: boolean;
   observed?: boolean;
