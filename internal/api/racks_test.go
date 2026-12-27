@@ -117,10 +117,7 @@ func TestRackAPI(t *testing.T) {
 	}
 }
 
-// Management controllers over the API: an iDRAC whose server is a rack item
-// (off, not on the network), an iLO whose server is a device; both shown on the
-// map and the device page; a cable re-plugged from "leaves the rack" into the
-// server's management port.
+// A media box through the API (decision 0154): made, filled, refused when full, and in the export.
 func TestMediaBoxAPI(t *testing.T) {
 	st, state := labStore(t)
 	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
@@ -155,6 +152,10 @@ func TestMediaBoxAPI(t *testing.T) {
 	}
 }
 
+// Management controllers over the API: an iDRAC whose server is a rack item
+// (off, not on the network), an iLO whose server is a device; both shown on the
+// map and the device page; a cable re-plugged from "leaves the rack" into the
+// server's management port.
 func TestBMCAPI(t *testing.T) {
 	st, _ := labStore(t)
 	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})

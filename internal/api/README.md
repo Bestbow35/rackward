@@ -112,7 +112,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `DELETE /api/racks/{id}`, `POST /api/rack-items` and `PUT /api/rack-items/{id}` (`{rack_id, kind, device_id?, label,
   model, preset, ports, position, height}`; PUT replaces every field), `DELETE /api/rack-items/{id}`. Overlaps, a device
   linked twice and shrinking below what is mounted answer 409, out-of-range 400. No cycle is queued.
-  Decision 0145: `POST /api/racks` takes `form: "box"` (a media box of `units` holes; fixed afterwards), and its items
+  Decision 0154: `POST /api/racks` takes `form: "box"` (a media box of `units` holes; fixed afterwards), and its items
   take `mount` (`""` flat | `upright`), `across` (`left` | `""` middle |
   `right`), `cols` (1–3 thirds of the width; 0 = two flat, one upright) and `edge`. A box item's `position` is its lowest hole, `height` the holes it covers.
   Decision 0111: items also take `shelf_id`, `slot`, `side`, `depth`; `POST /api/rack-items/{id}/swap` (`{with}`);
