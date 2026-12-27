@@ -2,6 +2,9 @@ package unifi
 
 import (
 	"encoding/json"
+	"fmt"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -101,6 +104,64 @@ func TestParseWiFiEdges(t *testing.T) {
 	}
 	if ap.Clients[1].Band != model.Band24 { // from channel 6
 		t.Errorf("band from channel = %+v", ap.Clients[1])
+	}
+}
+
+// An AP on another AP's Wi-Fi is on that AP (decision 0152).
+func TestMeshUplink(t *testing.T) {
+	const ap = `{"mac":"02:00:00:00:01:%02d","name":"ap-%02d","type":"uap","state":%d,"radio_table":[{"radio":"na","channel":149}],
+		"lldp_table":[%s],"uplink":%s}`
+	wired := `{"type":"wire","uplink_mac":"02:00:00:00:01:99","uplink_remote_port":3,"port_idx":1,"name":"eth0"}`
+	on := func(n int) string {
+		return fmt.Sprintf(`{"type":"wireless","uplink_mac":"02:00:00:00:01:%02d","name":"vwiresta9","radio":"na","channel":149,
+			"signal":-56,"tx_rate":960800,"rx_rate":7300}`, n)
+	}
+	vwire := `{"local_port_name":"vwiresta9","chassis_id":"02:00:00:00:01:01","port_id":"vwireap6"}`
+	parse := func(devs ...string) *collector.Snapshot {
+		t.Helper()
+		snap, err := Parse("u", collector.Raw{
+			FileDevices: []byte(`{"meta":{"rc":"ok"},"data":[` + strings.Join(devs, ",") + `]}`),
+			FileClients: []byte(`{"meta":{"rc":"ok"},"data":[]}`),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return snap
+	}
+	clients := func(s *collector.Snapshot) map[string][]string {
+		out := map[string][]string{}
+		for _, w := range s.WiFi {
+			for _, c := range w.Clients {
+				out[w.DeviceKey] = append(out[w.DeviceKey], c.DeviceKey)
+			}
+		}
+		return out
+	}
+	key := func(n int) string { return fmt.Sprintf("mac:02:00:00:00:01:%02d", n) }
+
+	snap := parse(
+		fmt.Sprintf(ap, 1, 1, 1, "", wired),
+		fmt.Sprintf(ap, 2, 2, 1, vwire, on(1)),
+		fmt.Sprintf(ap, 3, 3, 1, vwire, on(2)), // two hops
+		fmt.Sprintf(ap, 4, 4, 0, "", on(1)),    // offline: its last uplink
+		fmt.Sprintf(ap, 5, 5, 0, "", `{"type":"wire","uplink_mac":"02:00:00:00:01:01","port_idx":-1}`),
+		fmt.Sprintf(ap, 6, 6, 1, "", on(77)), // on one nobody lists
+	)
+	if got, want := clients(snap), (map[string][]string{key(1): {key(2)}, key(2): {key(3)}}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("clients = %v, want %v", got, want)
+	}
+	c := snap.WiFi[0].Clients[0]
+	if c.Band != model.Band5 || c.Channel != 149 || c.SignalDBm != -56 || c.TxMbps != 7.3 || c.RxMbps != 960.8 {
+		t.Errorf("client = %+v", c)
+	}
+	if len(snap.Neighbors) != 0 || len(snap.Warnings) != 0 {
+		t.Errorf("neighbors %+v, warnings %v", snap.Neighbors, snap.Warnings)
+	}
+
+	// Two that say they are on each other: neither, and what is on them stays.
+	got := clients(parse(fmt.Sprintf(ap, 1, 1, 1, "", on(2)), fmt.Sprintf(ap, 2, 2, 1, "", on(1)), fmt.Sprintf(ap, 3, 3, 1, "", on(2))))
+	if want := (map[string][]string{key(2): {key(3)}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("circle: clients = %v, want %v", got, want)
 	}
 }
 

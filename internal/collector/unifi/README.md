@@ -67,6 +67,10 @@ no device) from `rest/networkconf`, `wlanconf`, `portconf`, `portforward`, `fire
 `v2/firewall-policies.json` are synthetic.
 
 ## Wi-Fi (M23, decision 0038)
+An AP that reaches the network over another AP's Wi-Fi (`uplink.type` = `wireless`, `state` = 1) is a client of that AP
+(`uplink_mac`, `radio`, `channel`, `signal`, `tx_rate` / `rx_rate`): `stat/sta` doesn't list it (decision 0152). LLDP entries on
+its `vwire…` interfaces are the same connection and are skipped.
+
 `wifi.go`: per AP, its radios from `radio_table` (settings: channel, `ht` width, `tx_power` or `max_txpower`, antenna
 gain) overlaid with `radio_table_stats` (the running channel and transmit power, `num_sta`, `cu_total`), and every
 wireless client of `stat/sta` on it (`ap_mac`, `signal`, `noise`, `radio`, `channel`, `tx_rate` / `rx_rate` in kbit/s,
