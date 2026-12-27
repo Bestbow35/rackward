@@ -57,7 +57,7 @@ func parseLocalStatus(raw []byte) (tailnetName string, peers []peerInfo, err err
 		}
 		host := strings.TrimSpace(p.HostName)
 		dns := strings.TrimSuffix(strings.TrimSpace(p.DNSName), ".")
-		if host == "" && dns != "" {
+		if (host == "" || strings.EqualFold(host, "localhost")) && dns != "" {
 			host = strings.SplitN(dns, ".", 2)[0]
 		}
 		if host == "" {
