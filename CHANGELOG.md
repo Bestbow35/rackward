@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.23.0 — 2026-12-27
 
 - **Accept an exposure.** You know that port is open and it is meant to be? *Accept…* on the Exposure page turns it green, with a comment if you like, and stops counting it. If it ever
   leads somewhere else or gets riskier, it comes back.
@@ -14,8 +14,12 @@ source carries; set it to the new number with the release's section.
   one is off, what runs in it isn't a problem either.
 - **Home says what the other pages found.** The line at the top also counts exposures to check, certificates running out and assets near end of life, and each leads to its page. It
   only shows what needs a look; Page settings turns it off.
+- **Rename any device.** *Rename* on a device's page, or in the panel on the map, gives it your own name everywhere in Rackward. Scans keep it, nothing changes on the
+  device itself, and the old name still finds it. *Use the source's name* goes back. (Contributed by ryanm7780.)
+- **VMs and containers with more than one network card** no longer show as deleted and new again every few scans when UniFi, or another source that lists clients,
+  sees each card. Their extra cards no longer show as separate clients or as an IP conflict. (Contributed by ryanm7780.)
 - **Synology: no warning while data scrubbing runs.** DSM reports the scrub in place of "normal", and Rackward took that for a problem.
-- **Media: a request for some seasons becomes *Ready*** once those are there. It waited for the whole series, and was then listed as stuck.
+- **Media: a request for some seasons becomes "Ready"** once those are there. It waited for the whole series, and was then listed as stuck.
 
 ## v1.22.1 — 2026-12-27
 

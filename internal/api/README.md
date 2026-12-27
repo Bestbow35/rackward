@@ -100,9 +100,11 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   config rules 409); `GET /api/alerts` lists config + app rules with `from` and `rules_editable`.
   Choices (0122, `alertchoices.go`): `GET /api/alerts/choices` (every topic by category: on, targets, how often in 30 days, the source
   it still needs, rules that send it too), `PUT` `{"set": {id: {on, notify}}}` changes only the topics named; answers with the new list.
+- Fine as it is (decision 0141): `PUT /api/exposure/accepted` `{key, accepted, note}` (`exposure.go`; an accepted item that leads elsewhere or is graded worse
+  counts again), `PUT /api/guests/fine-off` `{devices, fine}` (`fineoff.go`; devices then have `fine_off`).
 - Manual (M8, `manual.go`, decision 0017): `POST /api/devices` (`{name, kind, vendor, model, mgmt_ip, ports}`),
-  `PUT /api/devices/{id}` `{"manual": {…}}` (devices added by hand only; `faceplate` and `manual` are sent
-  separately), `DELETE /api/devices/{id}`, `POST /api/links` (`{a: {device_id, interface}, b: …}`, interface
+  `PUT /api/devices/{id}` `{"manual": {…}}` (devices added by hand only; `name`, `faceplate` and `manual` are sent
+  separately) or `{"name": "…"}` (any device; `""` takes the source's name back; devices then have `reported_name`, decision 0142), `DELETE /api/devices/{id}`, `POST /api/links` (`{a: {device_id, interface}, b: …}`, interface
   optional), `DELETE /api/links/{id}`. Discovered things answer 409. `GET /api/suggestions[?all=1]`,
   `POST /api/suggestions/{id}/accept` (`{name}` optional) | `/dismiss` | `/restore`. Each manual write queues a cycle.
 - Racks (`racks.go`, decision 0019): `GET /api/racks` (`{racks: [{id, name, units, width, items}], kinds, widths,
