@@ -1,2 +1,4 @@
 {"data": [{"id": "s-offsite", "store": "offsite", "remote": "pbs-02", "remote-store": "main", "schedule": "hourly",
-           "last-run-state": "connection error: host unreachable", "last-run-endtime": 1795340000, "next-run": 1795343600}]}
+           "last-run-state": "connection error: host unreachable", "last-run-endtime": 1795340000, "next-run": 1795343600},
+          {"id": "s-push", "store": "main", "remote": "pbs-03", "remote-store": "cloud", "schedule": "05:15", "sync-direction": "push",
+           "last-run-state": "OK", "last-run-endtime": 1795340000, "next-run": 1795426400}]}

@@ -12,6 +12,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -132,6 +133,10 @@ func (c *Collector) get(ctx context.Context, p string) ([]byte, error) {
 	return httpx.Get(ctx, c.hc, c.base+p)
 }
 
+// allSyncJobs asks for the push jobs too: without the parameter PBS lists only
+// the pull jobs.
+const allSyncJobs = "/admin/sync?sync-direction=all"
+
 // Fetch reads the datastores and, per store and namespace, its groups and
 // newest snapshots; then the jobs and recent backup tasks. The store list and
 // every store's groups must answer; the rest only lose their part.
@@ -158,7 +163,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		{FileUsage, "/status/datastore-usage", false, nil},
 		{FileVerify, "/admin/verify", false, nil},
 		{FilePrune, "/admin/prune", false, nil},
-		{FileSync, "/admin/sync", false, nil},
+		{FileSync, allSyncJobs, false, nil},
 		{FileGC, "/admin/gc", false, nil},
 		{FileTasks, "/nodes/localhost/tasks?typefilter=backup&limit=500", false, nil},
 	}
@@ -198,6 +203,9 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 			}
 			defer func() { <-sem }()
 			b, err := c.get(ctx, x.path)
+			if se := (*httpx.StatusError)(nil); x.path == allSyncJobs && errors.As(err, &se) && se.Code == http.StatusBadRequest {
+				b, err = c.get(ctx, "/admin/sync") // before 3.3: no such parameter, and only pull jobs
+			}
 			if err == nil && x.conv != nil {
 				b, err = x.conv(b)
 			}
@@ -413,7 +421,11 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 				Enabled: !j.Disable && (x.typ != model.JobGC || j.Schedule != ""), Dest: j.Store, LastRun: unix(j.LastEnd),
 				NextRun: unix(j.NextRun)}
 			if x.typ == model.JobSync {
-				bj.Dest = j.Store + " ← " + j.Remote + ":" + j.RemoteStore
+				arrow := " ← "
+				if j.Direction == "push" {
+					arrow = " → "
+				}
+				bj.Dest = j.Store + arrow + j.Remote + ":" + j.RemoteStore
 			}
 			bj.LastStatus, bj.LastError = jobStatus(j.LastState)
 			if bj.LastStatus == model.BackupOK {

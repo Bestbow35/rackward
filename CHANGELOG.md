@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Proxmox Backup Server: sync jobs that push are listed.** Only the ones that pull were, so an offsite copy made by a push job was missing from Backups and a failed one wasn't told.
+  If you have sync jobs with a remote, the account also needs the view-only role RemoteAudit on `/remote`: the source's guide has the two lines.
+
 ## v1.24.0 — 2026-12-27
 
 - **Kubernetes apps are checked by their name.** Every name that leads to an app in your cluster and answers now has an uptime check on Services, a card on Home and, with HTTPS, its

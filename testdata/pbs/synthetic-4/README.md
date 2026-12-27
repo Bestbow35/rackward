@@ -10,4 +10,5 @@ Written by hand from the Proxmox Backup Server 4.x API reference
   after its last good copy), `host/build-01` (proxmox-backup-client).
   Namespace `lab2` holds `ct/101` of another cluster (app-07).
 - Store `offsite`: a sync job pulling `main` from a remote, last run failed.
+- A sync job pushing `main` to another remote (ok).
 - A verify job (ok), a prune job (never ran), GC on both stores.
