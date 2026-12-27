@@ -15,7 +15,7 @@ root cause when something breaks. Its **Home** page is a start page for the whol
 numbers from 169 apps' widgets, arranged by dragging and set up in the browser.
 
 One Go binary with the web UI built in. It installs natively under systemd, on any Linux host or in a
-Proxmox LXC; no container image is published yet.
+Proxmox LXC, or runs as a [container](#with-docker).
 
 [Download the latest release](https://github.com/Bestbow35/rackward/releases/latest), or see [Install](#install).
 
@@ -150,6 +150,23 @@ starts on boot). Options: `--id`, `--storage`, `--bridge`, `--vlan`,
 `--ip 10.0.0.50/24 --gw 10.0.0.1`, `--memory`, `--config FILE --env FILE` (start with your own config and
 secrets) and more; see `--help`.
 
+### With Docker
+For linux/amd64 and linux/arm64, with the same binary as the release:
+
+```sh
+docker run -d --name rackward --restart unless-stopped --network host \
+  -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
+```
+
+Then open port 8080 and create your admin account right away. `--network host` (Linux) lets Rackward see your network as
+the host does, with the real sender of each syslog message. Without it, use `-p 8080:8080 -p 5514:5514/tcp -p 5514:5514/udp`.
+
+- **Data** (database, `secret.key`) is in the volume. A folder of your own instead of a volume must belong to user 65532.
+- **Your own `config.yaml`:** add `-v /path/to/config.yaml:/etc/rackward/config.yaml:ro`; user 65532 must be able to read it.
+  Secrets it refers to go in with `--env-file`. `storage.path` in it is ignored: the database stays in the volume.
+- **Ping checks** with `--network host` need the host to allow them: `sysctl net.ipv4.ping_group_range` must include group 65532.
+- **Commands** run as `docker exec rackward rackward check-config`.
+
 ### From a checkout
 To run what you built yourself (see [Build from source](#build-from-source)):
 
@@ -192,13 +209,25 @@ apt-get update && apt-get install -y curl && curl -fsSL https://github.com/Bestb
 exit
 ```
 
+**Running in Docker:** get the new image, then make the container again with the options you made it with:
+
+```sh
+docker pull ghcr.io/bestbow35/rackward:latest
+docker stop rackward && docker rm rackward
+docker run -d --name rackward --restart unless-stopped --network host \
+  -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
+```
+
+The volume keeps your data. A new version that doesn't start is **not** put back by itself here, and `rackward rollback` doesn't
+work in a container: copy the volume, with Rackward stopped, before you update if you want to be able to go back.
+
 **Built from source:** in your checkout:
 
 ```sh
 git pull && make build && sudo bash deploy/install.sh --binary ./rackward
 ```
 
-**What an update does.** Your config, secrets and data are kept. The version that ran is kept too, the database is
+**What an update does** (outside Docker). Your config, secrets and data are kept. The version that ran is kept too, the database is
 copied before the new version changes it, and if the new version doesn't start within 30 seconds the previous one
 is put back by itself.
 

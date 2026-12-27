@@ -48,11 +48,12 @@ function Command({ text }: { text: string }) {
 /** The same instructions as the README's "Updating" section: keep them in step. */
 const README_UPDATING = "https://github.com/Bestbow35/rackward#updating";
 
-type Way = "installer" | "proxmox" | "source";
+type Way = "installer" | "proxmox" | "docker" | "source";
 
 const WAYS: { id: Way; label: string }[] = [
   { id: "installer", label: "Installer (Linux or LXC)" },
   { id: "proxmox", label: "Proxmox script" },
+  { id: "docker", label: "Docker" },
   { id: "source", label: "Built from source" },
 ];
 
@@ -101,6 +102,16 @@ export function UpdateSteps() {
           </li>
         </ol>
       )}
+      {way === "docker" && (
+        <ol>
+          <li>
+            Get the new image:
+            <Command text="docker pull ghcr.io/bestbow35/rackward:latest" />
+          </li>
+          <li>Stop Rackward and copy its volume, if you want to be able to go back.</li>
+          <li>Remove the container and make it again with the same options and volume.</li>
+        </ol>
+      )}
       {way === "source" && (
         <ol>
           <li>
@@ -110,12 +121,19 @@ export function UpdateSteps() {
         </ol>
       )}
       <p>
-        <strong>Your settings, passwords and data are kept.</strong> The database is copied before the new version changes it, and if the
-        new version doesn't start, the previous one is put back by itself.
+        <strong>Your settings, passwords and data are kept.</strong>{" "}
+        {way === "docker"
+          ? "They are in the volume. A new version that doesn't start is not put back by itself."
+          : "The database is copied before the new version changes it, and if the new version doesn't start, the previous one is put back by itself."}
       </p>
       <p>
-        <strong>Check it worked:</strong> reload this page; the version is shown on the About page. <strong>To go back</strong>, run{" "}
-        <code>rackward rollback</code> as root on the same machine (it asks first; anything recorded since the update is lost).{" "}
+        <strong>Check it worked:</strong> reload this page; the version is shown on the About page.{" "}
+        {way !== "docker" && (
+          <>
+            <strong>To go back</strong>, run <code>rackward rollback</code> as root on the same machine (it asks first; anything recorded
+            since the update is lost).{" "}
+          </>
+        )}
         <a href={README_UPDATING} target="_blank" rel="noreferrer">
           These steps on GitHub
         </a>
