@@ -226,6 +226,40 @@ func TestClientMergesIntoGuest(t *testing.T) {
 	}
 }
 
+// A controller lists each network card of a VM as a client of its own.
+func TestClientsOfOneGuestMerge(t *testing.T) {
+	hv := func() *sb {
+		return snap("hv", "proxmox").
+			dev(model.Device{Key: "n", Kind: model.KindServer}).
+			dev(model.Device{Key: "vm", Name: "vm-01", GuestKind: model.GuestVM, GuestID: "100", ParentKey: "n"}).
+			port("vm", "net0", mac(1), kind(model.IfVirtual)).
+			port("vm", "net1", mac(2), kind(model.IfVirtual))
+	}
+	clients := func(macs ...string) *sb {
+		b := snap("ctl", "unifi")
+		for _, m := range macs {
+			b.dev(model.Device{Key: m, Kind: model.KindClient, Observed: true, MACs: []string{m}})
+		}
+		return b
+	}
+	for name, order := range map[string][]*sb{
+		"guest first":   {hv(), clients(mac(1), mac(2))},
+		"clients first": {clients(mac(1), mac(2)), hv()},
+	} {
+		r := run(t, order...)
+		if len(r.Devices) != 2 || len(r.Notes) != 0 {
+			t.Errorf("%s: %d devices, want the host and the guest; notes %v", name, len(r.Devices), r.Notes)
+		}
+	}
+	// Another client, and clients nobody claims, stay their own.
+	if r := run(t, hv(), clients(mac(1), mac(2), mac(3))); len(r.Devices) != 3 {
+		t.Errorf("%d devices, want 3", len(r.Devices))
+	}
+	if r := run(t, clients(mac(1), mac(2))); len(r.Devices) != 2 {
+		t.Errorf("%d devices, want 2", len(r.Devices))
+	}
+}
+
 // A router's ARP table (or a controller's client list) shows a guest's address
 // on a MAC the guest doesn't have: two devices share the address (an IP
 // conflict, or a stale entry), so they must not become one device.

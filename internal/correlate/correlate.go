@@ -347,11 +347,11 @@ func (s *state) veto(a, b int, bySerial bool) string {
 			return "added by hand (manual devices are never merged)"
 		}
 	}
-	snapsA := map[int]bool{}
+	snapsA := map[int][]*record{}
 	serA := map[string]bool{}
 	guestA, physA := false, false
 	for _, r := range ga {
-		snapsA[r.snap] = true
+		snapsA[r.snap] = append(snapsA[r.snap], r)
 		if x := serial(&r.dev); x != "" {
 			serA[x] = true
 		}
@@ -363,7 +363,7 @@ func (s *state) veto(a, b int, bySerial bool) string {
 	serB := map[string]bool{}
 	guestB, physB := false, false
 	for _, r := range gb {
-		if snapsA[r.snap] {
+		if slices.ContainsFunc(snapsA[r.snap], func(x *record) bool { return !cardsOfOne(x, r, ga, gb) }) {
 			return "both reported as separate devices by " + s.snaps[r.snap].Collector
 		}
 		if x := serial(&r.dev); x != "" {
@@ -393,6 +393,29 @@ func (s *state) veto(a, b int, bySerial bool) string {
 		return chassisVeto + " (" + strings.Join(ca, ", ") + " and " + strings.Join(cb, ", ") + ")"
 	}
 	return ""
+}
+
+// cardsOfOne: x and y, two observed records of one source, are network cards
+// of the same device. A controller or an ARP table lists every MAC as a client
+// of its own; the device itself (a VM with two network cards) says that it has
+// them all.
+func cardsOfOne(x, y *record, groups ...[]*record) bool {
+	mx, my := x.macs(), y.macs()
+	if !x.dev.Observed || !y.dev.Observed || len(mx) == 0 || len(my) == 0 {
+		return false
+	}
+	for _, g := range groups {
+		for _, r := range g {
+			if r.dev.Observed {
+				continue
+			}
+			own := r.macs()
+			if !slices.ContainsFunc(slices.Concat(mx, my), func(m string) bool { return !slices.Contains(own, m) }) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 const chassisVeto = "different LLDP chassis IDs"

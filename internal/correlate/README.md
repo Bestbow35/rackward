@@ -8,7 +8,8 @@ plus `unresolved` evidence (LLDP/LACP pointing at nothing known) and `notes`
 serial → LLDP chassis ID (non-MAC) → any shared MAC (device, interface, chassis) → mgmt IP
 (one record's mgmt IP among another's addresses). Names never merge devices; they only break
 ties when an LLDP neighbour offers nothing else.
-Vetoes: same snapshot · different serials · guest vs physical device · (not on a shared serial) each reports its own,
+Vetoes: same snapshot (except `observed` records whose MACs one self-reported record all has: the network cards of one
+VM, which a controller lists as a client each) · different serials · guest vs physical device · (not on a shared serial) each reports its own,
 different LLDP chassis MAC: a MAC that merge would have used is *shared* and identifies neither (decision 0058) · (mgmt IP only) the address is on
 different MACs: the MACs of the interfaces each record puts it on, or an observed single-MAC record's MAC
 (an ARP entry, a lease, a client). That is two devices on one address (an IP conflict, or a stale entry), so

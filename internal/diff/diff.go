@@ -5,7 +5,8 @@
 // Rules:
 //   - Devices keep a stable ID across cycles. A correlated device is matched to
 //     a stored one by its last correlate ID, then serial, then (guests) host +
-//     guest kind + guest ID, then any shared MAC.
+//     guest kind + guest ID, then any shared MAC. What a source reports itself is
+//     matched before what others only observe.
 //   - A device or link must be missing for GoneAfter consecutive cycles before
 //     device_gone / link_down. A cycle in which one of its sources failed does
 //     not count as missing.
@@ -27,9 +28,11 @@
 package diff
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -278,7 +281,20 @@ func (d *differ) devices() {
 		}
 		return n
 	}
-	slices.SortStableFunc(order, func(a, b *model.Device) int { return depth(a) - depth(b) })
+	// Another device's view of something (a controller's client) comes last: it
+	// must not take the stored device of a guest that is listed itself. Not
+	// when something runs on it: a guest needs its host's ID.
+	hosts := map[string]bool{}
+	for _, c := range order {
+		hosts[c.ParentID] = true
+	}
+	rank := func(c *model.Device) int {
+		if c.Observed && !c.IsGuest() && !hosts[c.ID] {
+			return math.MaxInt
+		}
+		return depth(c)
+	}
+	slices.SortStableFunc(order, func(a, b *model.Device) int { return cmp.Compare(rank(a), rank(b)) })
 
 	type decision struct {
 		c      *model.Device
