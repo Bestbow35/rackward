@@ -48,13 +48,42 @@ type Device struct {
 	model.Device          // ID is the stable ID
 	CorrelateID  string   `json:"correlate_id,omitempty"`
 	ManualFields []string `json:"manual_fields,omitempty"`
-	Present      bool     `json:"present"`
-	Missing      int      `json:"missing_cycles"`
+	// ReportedName is the name its source gives it, kept when the user gave it
+	// another one (Name, locked in ManualFields: decision 0142).
+	ReportedName string `json:"reported_name,omitempty"`
+	Present      bool   `json:"present"`
+	Missing      int    `json:"missing_cycles"`
 	// Unlisted: missing from the last list of the system it runs on, which
 	// could be trusted: probably deleted, removed after GoneAfter (deleted.go).
 	Unlisted  bool      `json:"unlisted,omitempty"`
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
+}
+
+// Renamed: the user gave a discovered device its name.
+func (d *Device) Renamed() bool {
+	return d.Source != correlate.ManualSource && slices.Contains(d.ManualFields, "name")
+}
+
+// SourceName is the name the device's source knows it by, whatever the user
+// calls it: what to compare with another system's answer.
+func (d *Device) SourceName() string {
+	if d.Renamed() {
+		return d.ReportedName
+	}
+	return d.Name
+}
+
+// Names lists every name a device answers to: the user's, its source's and
+// its host name. A rename never breaks what refers to the old name.
+func (d *Device) Names() []string {
+	var out []string
+	for _, n := range []string{d.Name, d.SourceName(), d.Hostname} {
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // Link statuses: the words a device's model.Status uses.
@@ -399,7 +428,7 @@ func (d *differ) devices() {
 func (d *differ) add(c *model.Device, parent string) {
 	id := d.mapping[c.ID]
 	n := &Device{Device: *c, CorrelateID: c.ID, Present: true, FirstSeen: d.o.Now, LastSeen: d.o.Now}
-	n.ID, n.Key, n.ParentID = id, "", parent
+	n.ID, n.Key, n.ParentID, n.ReportedName = id, "", parent, c.Name
 	d.full[id] = true
 	d.next[id] = n
 	d.emit(model.Event{Kind: model.EventDeviceNew, DeviceID: id, Summary: "new " + d.describe(n),
@@ -415,7 +444,7 @@ func (d *differ) update(p *Device, c *model.Device, parent string) {
 		n.Sources = union(p.Sources, c.Sources)
 	} else {
 		d.full[p.ID] = true
-		n.CorrelateID = c.ID
+		n.CorrelateID, n.ReportedName = c.ID, c.Name
 		apply(&n.Device, c, p.ManualFields)
 		if parent != "" && !slices.Contains(p.ManualFields, "parent_device_id") {
 			n.ParentID = parent

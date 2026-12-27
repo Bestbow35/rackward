@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -110,7 +111,7 @@ func (h *pveHost) power(ctx context.Context, d *diff.Device, verb string, poll t
 	}
 	g := res.Data[i]
 	base := "/api2/json/nodes/" + g.Node + "/" + typ + "/" + strconv.Itoa(vmid)
-	if !sameHost(g.Name, d.Name) && !sameHost(g.Name, d.Hostname) {
+	if !sameHost(g.Name, d.SourceName()) && !sameHost(g.Name, d.Hostname) {
 		var cfg struct {
 			Data map[string]any `json:"data"`
 		}
@@ -118,7 +119,7 @@ func (h *pveHost) power(ctx context.Context, d *diff.Device, verb string, poll t
 			return Result{}, err
 		}
 		if !sharesMAC(cfg.Data, d.MACs) {
-			return Result{}, fmt.Errorf("%s %d is now %q, not %q: nothing was done (scan again)", typ, vmid, g.Name, nameOf(d))
+			return Result{}, fmt.Errorf("%s %d is now %q, not %q: nothing was done (scan again)", typ, vmid, g.Name, cmp.Or(d.SourceName(), nameOf(d)))
 		}
 	}
 	b, _, err := h.c.do(ctx, request{method: http.MethodPost, path: base + "/status/" + verb})

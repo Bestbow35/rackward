@@ -537,6 +537,68 @@ export function SuggestionsCard({ version, onChanged, onSelect }: { version: num
   );
 }
 
+/** The user named it: discovery leaves the name alone (decision 0142). */
+export const isRenamed = (d: Pick<DeviceDetail, "source" | "manual_fields">) => d.source !== "manual" && d.manual_fields.includes("name");
+
+export function RenameForm({ d, onClose, onDone }: { d: DeviceDetail; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState(d.name);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = (v: string) => {
+    setBusy(true);
+    setErr("");
+    api
+      .renameDevice(d.id, v)
+      .then(onDone)
+      .catch((e: Error) => (setErr(e.message), setBusy(false)));
+  };
+  return (
+    <Modal title={`Rename ${d.name}`} onClose={onClose}>
+      <p className="muted small">Only Rackward uses this name. Nothing changes on the device, and scans keep it.</p>
+      <form
+        className="ms-grid"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(name.trim());
+        }}
+      >
+        <label className="ms-wide">
+          Name
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
+        </label>
+        {isRenamed(d) && (
+          <p className="ms-wide muted small">{d.reported_name ? `Its source calls it “${d.reported_name}”.` : "Its source gives it no name."}</p>
+        )}
+        {err && <p className="error ms-wide">{err}</p>}
+        <div className="svc-actions ms-wide">
+          <button className="primary" disabled={busy || !name.trim() || name.trim() === d.name}>
+            {busy ? "Saving…" : "Save"}
+          </button>
+          {isRenamed(d) && (
+            <button type="button" disabled={busy} onClick={() => save("")}>
+              Use the source's name
+            </button>
+          )}
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Gives any device the user's own name (side panel, device page). */
+export function RenameButton({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Rename…</button>
+      {open && createPortal(<RenameForm d={d} onClose={() => setOpen(false)} onDone={() => (setOpen(false), onDone())} />, document.body)}
+    </>
+  );
+}
+
 /** Edit / remove buttons for a device added by hand (side panel, device page). */
 export function ManualDeviceActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; nodes: TopoNode[]; onChanged: () => void; onRemoved: () => void }) {
   const [editing, setEditing] = useState(false);

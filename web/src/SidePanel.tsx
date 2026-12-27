@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type SuggestionDTO, type TopoNode, type WirelessLink } from "./api";
 import { bandText, originText, rateText, signalColor, signalText, wifiText } from "./wifi";
 import { WifiByHand } from "./WifiForm";
-import { ManualDeviceActions, RemoveCableButton } from "./ManualTools";
+import { ManualDeviceActions, RemoveCableButton, RenameButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
 import { sinceText, timeAgo } from "./time";
 import { href } from "./route";
@@ -362,6 +362,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
         <a className="button primary" href={href({ page: "device", id: d.id })}>
           Open device page
         </a>
+        {d.source !== "manual" && <RenameButton d={d} onDone={changed} />}
         {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
         {arrange && (
           <button onClick={arrange} title={arranged ? "Change how its Wi-Fi group is set out" : "Set out its Wi-Fi devices in a grid by name, kept as its Wi-Fi group"}>

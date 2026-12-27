@@ -51,7 +51,7 @@ func (inv Inventory) runsOn(ref string) *diff.Device {
 		if d.ID == ref {
 			return d
 		}
-		if d.Present && strings.EqualFold(d.Name, ref) {
+		if d.Present && (strings.EqualFold(d.Name, ref) || strings.EqualFold(d.SourceName(), ref)) {
 			named = d
 			n++
 		}

@@ -391,6 +391,19 @@ func TestContainerRestart(t *testing.T) {
 		t.Errorf("wrong host: %v, writes %v", err, f.writes())
 	}
 
+	// The user's name for a host proves nothing about it; the one its source gives does (decision 0142).
+	renamed := lab()
+	renamed.Devices[4].Name, renamed.Devices[4].Hostname = "media-02", ""
+	renamed.Devices[4].ReportedName, renamed.Devices[4].ManualFields = "docker-01", []string{"name"}
+	for engine, ok := range map[string]bool{"docker-01": true, "media-02": false} {
+		f = newFake(t, routes(engine, true))
+		r := enabledRunner(t, f.URL, config.ActionKindContainerRestart)
+		_, err := r.Run(context.Background(), find(t, r, "device:ct", config.ActionKindContainerRestart, VerbRestart, renamed))
+		if (err == nil) != ok || (len(f.writes()) == 1) != ok {
+			t.Errorf("renamed host, engine %s: %v, writes %v", engine, err, f.writes())
+		}
+	}
+
 	// Portainer: the environment that calls itself the host, past one that's down.
 	f = newFake(t, routes("docker-01", true))
 	c := config.Actions{Enabled: true, Portainer: map[string]config.ActionPortainer{"dock": {

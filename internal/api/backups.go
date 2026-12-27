@@ -221,7 +221,7 @@ func buildBackups(st *diff.State, rules config.Health, now time.Time) BackupsRep
 		if !d.Present {
 			continue
 		}
-		for _, n := range []string{d.Name, d.Hostname} {
+		for _, n := range d.Names() {
 			if k := strings.ToLower(n); k != "" && !slices.Contains(byName[k], d.ID) {
 				byName[k] = append(byName[k], d.ID)
 			}

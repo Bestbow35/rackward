@@ -48,7 +48,7 @@ func newSSH(e config.ActionSSH) (*sshHost, error) {
 // is: the entry's device by name, or the device that has its address.
 func (h *sshHost) is(d *diff.Device, inv Inventory) bool {
 	if want := h.cfg.Device; want != "" {
-		return d.ID == want || strings.EqualFold(d.Name, want) || strings.EqualFold(d.Hostname, want)
+		return d.ID == want || slices.ContainsFunc(d.Names(), func(n string) bool { return strings.EqualFold(n, want) })
 	}
 	host, _, err := net.SplitHostPort(h.addr)
 	if err != nil {
@@ -56,7 +56,7 @@ func (h *sshHost) is(d *diff.Device, inv Inventory) bool {
 	}
 	ip, err := netip.ParseAddr(host)
 	if err != nil {
-		return sameHost(host, d.Hostname) || sameHost(host, d.Name)
+		return sameHost(host, d.Hostname) || sameHost(host, d.SourceName())
 	}
 	same := func(s string) bool {
 		a, err := netip.ParseAddr(s)

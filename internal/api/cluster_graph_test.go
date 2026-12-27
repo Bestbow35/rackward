@@ -84,3 +84,17 @@ func TestClusterGraphAPI(t *testing.T) {
 		t.Errorf("the domain's chain: %v %s", err, body)
 	}
 }
+
+// The cluster names its machines as Kubernetes does; one the user renamed is still found (decision 0142).
+func TestClusterRenamedMachine(t *testing.T) {
+	c := diff.ClusterState{Cluster: model.Cluster{Source: "k3s", Workloads: []model.ClusterWorkload{
+		{ID: "media/player", Namespace: "media", Name: "player", Kind: "Deployment", Ready: 1, Want: 1, Status: model.StatusUp, Nodes: []string{"node-1"}},
+	}}}
+	st := &diff.State{Devices: []diff.Device{
+		{ID: "d1", Name: "Closet server", ReportedName: "node-1", ManualFields: []string{"name"}, Sources: []string{"k3s"}},
+	}}
+	got := clusterDTO(st, &c)
+	if len(got.Nodes) != 1 || len(got.Nodes[0].Hosts) != 1 || got.Nodes[0].Hosts[0].DeviceID != "d1" {
+		t.Errorf("nodes = %+v, want the renamed machine under its app", got.Nodes)
+	}
+}

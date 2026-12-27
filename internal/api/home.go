@@ -238,8 +238,9 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 		return in, nil, err
 	}
 	guest := map[string]bool{}
+	sourceName := map[string]string{}
 	for _, d := range st.Devices {
-		guest[d.ID] = d.IsGuest()
+		guest[d.ID], sourceName[d.ID] = d.IsGuest(), d.SourceName()
 	}
 	now := time.Now().UTC()
 	rolls, err := hd.Rollups(ctx, now.Truncate(time.Hour).Add(-23*time.Hour))
@@ -275,7 +276,7 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 		if v.Check.Kind != "http" {
 			continue
 		}
-		hs := home.Service{ID: v.ID, DeviceID: v.DeviceID, DeviceName: v.DeviceName, IsGuest: guest[v.DeviceID],
+		hs := home.Service{ID: v.ID, DeviceID: v.DeviceID, DeviceName: v.DeviceName, SourceName: sourceName[v.DeviceID], IsGuest: guest[v.DeviceID],
 			Port: v.Port, Target: v.Check.Target, Insecure: v.Check.Insecure, Status: v.Check.Status,
 			LatencyMS: v.Check.LastLatencyMS, Domain: domains[v.ID]}
 		if !v.Check.Enabled {

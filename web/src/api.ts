@@ -198,6 +198,7 @@ export interface DeviceDTO {
   source: string;
   sources: string[];
   manual_fields: string[];
+  reported_name?: string; // its source's name, when the user gave it another (decision 0142)
   first_seen: string;
   last_seen: string;
   no_data?: NoData;
@@ -3564,6 +3565,8 @@ export const api = {
   checkCertificate: (url: string) => call<CertificateCheck>("POST", "/api/sources/certificate", { url }),
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
+  /** "" takes back the name its source reports. */
+  renameDevice: (id: string, name: string) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { name }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
   clusterGraph: () => call<{ clusters: ClusterDTO[] }>("GET", "/api/cluster-graph"),
   addCable: (a: CableEnd, b: CableEnd, speedMbps?: number) =>

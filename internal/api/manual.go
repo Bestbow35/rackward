@@ -20,6 +20,7 @@ type ManualData interface {
 	AddManualDevice(ctx context.Context, in store.ManualDevice) (string, error)
 	UpdateManualDevice(ctx context.Context, id string, in store.ManualDevice) error
 	DeleteManualDevice(ctx context.Context, id string) error
+	RenameDevice(ctx context.Context, id, name string) error
 	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd, speedMbps ...int) (string, error)
 	DeleteManualLink(ctx context.Context, id string) error
 	SetManualWiFi(ctx context.Context, device, ap string) error
@@ -151,6 +152,28 @@ func (s *server) putManual(w http.ResponseWriter, r *http.Request, raw json.RawM
 	defer cancel()
 	if err := m.UpdateManualDevice(ctx, r.PathValue("id"), in); err != nil {
 		s.manualError(w, "save the device", err)
+		return
+	}
+	s.changed()
+	writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id")})
+}
+
+// putName handles PUT /api/devices/{id} {"name": "..."} for any device; "" or
+// null goes back to the name its source reports (decision 0142).
+func (s *server) putName(w http.ResponseWriter, r *http.Request, raw json.RawMessage) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var name string
+	if err := json.Unmarshal(raw, &name); err != nil {
+		writeError(w, http.StatusBadRequest, "name: must be text")
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.RenameDevice(ctx, r.PathValue("id"), name); err != nil {
+		s.manualError(w, "rename the device", err)
 		return
 	}
 	s.changed()

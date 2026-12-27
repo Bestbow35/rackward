@@ -281,9 +281,9 @@ func labIdentifiers(st *diff.State, racks []store.Rack, assets []store.Asset) sh
 		x := showcase.LabDevice{ID: d.ID, Kind: string(d.Kind), Vendor: d.Vendor, Model: d.Model}
 		if d.IsGuest() {
 			x.Guest = cmp.Or(string(d.GuestKind), "vm")
-			x.App = cmp.Or(appOf(d.Name), appOf(d.Hostname))
+			x.App = cmp.Or(appOf(d.SourceName()), appOf(d.Name), appOf(d.Hostname))
 		}
-		for _, s := range []string{d.Name, d.Hostname, displayName(d)} {
+		for _, s := range append(d.Names(), displayName(d)) {
 			if s != "" && !slices.Contains(x.Names, s) {
 				x.Names = append(x.Names, s)
 			}

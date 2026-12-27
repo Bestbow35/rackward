@@ -77,6 +77,17 @@ func TestBuildFoldsPortForwards(t *testing.T) {
 	}
 }
 
+// A renamed guest keeps its app and its icon (decision 0142).
+func TestBuildRenamedGuest(t *testing.T) {
+	tiles := Build(Input{
+		Services: []Service{{ID: 1, DeviceID: "s", DeviceName: "TV shows", SourceName: "sonarr", IsGuest: true, Port: 80, Target: "http://10.0.0.31/"}},
+		Reads:    map[string]Read{"service:1": {OK: true}},
+	})
+	if len(tiles) != 1 || tiles[0].App != "sonarr" || tiles[0].DeviceName != "TV shows" {
+		t.Errorf("tiles: %+v", tiles)
+	}
+}
+
 func itoaPort(p int) string { return strconv.Itoa(p) }
 
 func TestBuildNames(t *testing.T) {

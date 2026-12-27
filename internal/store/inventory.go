@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -86,14 +88,14 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	st := &diff.State{}
 	err := s.each(ctx, "devices", `SELECT id, COALESCE(correlate_id,''), kind, name, hostname, vendor, model,
 		model_code, serial, os, os_version, mgmt_ip, chassis_id, macs, COALESCE(parent_device_id,''), guest_kind,
-		guest_id, status, image, image_digest, home_labels, port_note, observed, source, sources, manual_fields, present,
+		guest_id, status, image, image_digest, home_labels, port_note, reported_name, observed, source, sources, manual_fields, present,
 		missing_cycles, unlisted, first_seen, last_seen FROM device ORDER BY id`, func(rows *sql.Rows) error {
 		var d diff.Device
 		var macs, sources, manual, first, last, kind, status, gk, labels string
 		var observed, present, unlisted int
 		if err := rows.Scan(&d.ID, &d.CorrelateID, &kind, &d.Name, &d.Hostname, &d.Vendor, &d.Model, &d.ModelCode,
 			&d.Serial, &d.OS, &d.OSVersion, &d.MgmtIP, &d.ChassisID, &macs, &d.ParentID, &gk, &d.GuestID,
-			&status, &d.Image, &d.ImageDigest, &labels, &d.PortNote, &observed, &d.Source, &sources, &manual, &present, &d.Missing, &unlisted,
+			&status, &d.Image, &d.ImageDigest, &labels, &d.PortNote, &d.ReportedName, &observed, &d.Source, &sources, &manual, &present, &d.Missing, &unlisted,
 			&first, &last); err != nil {
 			return err
 		}
@@ -388,11 +390,11 @@ var lockable = []string{"kind", "name", "hostname", "vendor", "model", "model_co
 	"os_version", "mgmt_ip", "chassis_id", "macs", "parent_device_id", "guest_kind", "guest_id", "status"}
 
 var deviceCols = append(append([]string{"id", "correlate_id"}, lockable...),
-	"image", "image_digest", "home_labels", "port_note", "observed", "source", "sources", "present", "missing_cycles", "unlisted",
+	"image", "image_digest", "home_labels", "port_note", "reported_name", "observed", "source", "sources", "present", "missing_cycles", "unlisted",
 	"first_seen", "last_seen")
 
 // Content columns: a change bumps updated_at (tracking columns alone don't).
-var deviceContent = append(append([]string{}, lockable...), "image", "image_digest", "observed", "source", "present")
+var deviceContent = append(append([]string{}, lockable...), "image", "image_digest", "reported_name", "observed", "source", "present")
 
 var deviceUpsert = func() string {
 	var set, changed []string
@@ -464,9 +466,12 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 		if status == "" {
 			status = string(model.StatusUnknown)
 		}
-		if _, err := tx.ExecContext(ctx, deviceUpsert, d.ID, cid, string(d.Kind), d.Name, d.Hostname, d.Vendor,
+		// The user's name is in the row, behind its lock. The state may be older than
+		// a rename or a reset done while the cycle ran, so only the source's name is written.
+		name := d.SourceName()
+		if _, err := tx.ExecContext(ctx, deviceUpsert, d.ID, cid, string(d.Kind), name, d.Hostname, d.Vendor,
 			d.Model, d.ModelCode, d.Serial, d.OS, d.OSVersion, d.MgmtIP, d.ChassisID, js(d.MACs), parent,
-			string(d.GuestKind), d.GuestID, status, d.Image, d.ImageDigest, labelsJSON(d.HomeLabels), d.PortNote, b2i(d.Observed), d.Source,
+			string(d.GuestKind), d.GuestID, status, d.Image, d.ImageDigest, labelsJSON(d.HomeLabels), d.PortNote, name, b2i(d.Observed), d.Source,
 			js(d.Sources),
 			b2i(d.Present), d.Missing, b2i(d.Unlisted), ts(d.FirstSeen), ts(d.LastSeen)); err != nil {
 			return nil, fmt.Errorf("store: device %s: %w", d.ID, err)
@@ -803,6 +808,49 @@ func (s *Store) SetManualFields(ctx context.Context, deviceID string, fields []s
 		return ErrNotFound
 	}
 	return nil
+}
+
+// MaxDeviceName is the longest name a user can give a device, in characters.
+const MaxDeviceName = 100
+
+// RenameDevice gives a device the user's name and locks it against discovery.
+// "", or the name its source reports, takes the source's name back and unlocks
+// it (decision 0142).
+func (s *Store) RenameDevice(ctx context.Context, id, name string) error {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > MaxDeviceName || strings.ContainsFunc(name, unicode.IsControl) {
+		return invalid("name: at most %d characters, on one line", MaxDeviceName)
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		var source, reported, manual string
+		err := tx.QueryRowContext(ctx, `SELECT source, reported_name, manual_fields FROM device WHERE id = ?`, id).
+			Scan(&source, &reported, &manual)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("store: rename device: %w", err)
+		}
+		var locked []string
+		_ = json.Unmarshal([]byte(manual), &locked)
+		if source == model.SourceManual {
+			if name == "" {
+				return invalid("name: required for a device added by hand")
+			}
+		} else {
+			locked = slices.DeleteFunc(locked, func(f string) bool { return f == "name" })
+			if name == "" || name == reported {
+				name = reported
+			} else {
+				locked = append(locked, "name")
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE device SET name = ?, manual_fields = ?,
+			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`, name, js(locked), id); err != nil {
+			return fmt.Errorf("store: rename device: %w", err)
+		}
+		return nil
+	})
 }
 
 // ErrNotFound is returned when a row doesn't exist.

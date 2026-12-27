@@ -88,7 +88,8 @@ func TestFaceplateOverride(t *testing.T) {
 		return do(t, nil, "PUT", base+"/api/devices/"+id, body)
 	}
 	for _, bad := range []string{
-		`{"name":"x"}`,
+		`{"vendor":"x"}`,
+		`{"name":"x","faceplate":null}`,
 		`{}`,
 		`{"faceplate":{"model":"no-such-slug"}}`,
 		`{"faceplate":{"layout":{"model":"x","groups":[{"type":"usb","count":2}]}}}`,

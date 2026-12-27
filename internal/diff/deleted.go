@@ -126,11 +126,12 @@ func (d *differ) listedGuest(p *Device, listers map[string]bool) bool {
 // deleted guest's ID to the next one): another name and none of p's MACs. A
 // rename or a new network card alone is the same guest.
 func otherGuest(p *Device, c *model.Device) bool {
-	if !isProxmoxGuest(&p.Device) || !isProxmoxGuest(c) || p.Name == "" || c.Name == "" || p.Name == c.Name {
+	was := p.SourceName() // not the user's name for it
+	if !isProxmoxGuest(&p.Device) || !isProxmoxGuest(c) || was == "" || c.Name == "" || was == c.Name {
 		return false
 	}
-	if slices.Contains(p.ManualFields, "name") || slices.Contains(p.ManualFields, "macs") {
-		return false // the user's values: nothing to compare against
+	if slices.Contains(p.ManualFields, "macs") {
+		return false // the user's value: nothing to compare against
 	}
 	return len(p.MACs) > 0 && len(c.MACs) > 0 &&
 		!slices.ContainsFunc(c.MACs, func(m string) bool { return slices.Contains(p.MACs, m) })
