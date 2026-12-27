@@ -158,13 +158,14 @@ docker run -d --name rackward --restart unless-stopped --network host \
   -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
 ```
 
-Then open port 8080 and create your admin account right away. `--network host` (Linux) lets Rackward see your network as
-the host does, with the real sender of each syslog message. Without it, use `-p 8080:8080 -p 5514:5514/tcp -p 5514:5514/udp`.
+Then open port 8080 and create your admin account right away. `--network host` (Linux) gives Rackward the host's own
+network: its default gateway and its network card. Without it, use `-p 8080:8080 -p 5514:5514/tcp -p 5514:5514/udp`.
 
 - **Data** (database, `secret.key`) is in the volume. A folder of your own instead of a volume must belong to user 65532.
 - **Your own `config.yaml`:** add `-v /path/to/config.yaml:/etc/rackward/config.yaml:ro`; user 65532 must be able to read it.
   Secrets it refers to go in with `--env-file`. `storage.path` in it is ignored: the database stays in the volume.
-- **Ping checks** with `--network host` need the host to allow them: `sysctl net.ipv4.ping_group_range` must include group 65532.
+- **Ping checks** say "ICMP not permitted"? With `--network host` the host has to allow them, and `--cap-add NET_RAW` doesn't help. On the host,
+  as root: `sysctl -w net.ipv4.ping_group_range="0 2147483647"` (in a file in `/etc/sysctl.d/` to keep it). Many distributions already do.
 - **Commands** run as `docker exec rackward rackward check-config`.
 
 ### From a checkout
