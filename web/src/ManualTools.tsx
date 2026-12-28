@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, manualKinds, type DeviceDetail, type DeviceDTO, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
-import { gearName, isNetwork, sockets, type Gear } from "./gear";
+import { gearLibrary, gearName, isNetwork, sockets, type Gear } from "./gear";
 import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
 import { APPick, WifiForm, useDevices } from "./WifiForm";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
@@ -96,16 +96,17 @@ function usePorts(deviceID: string) {
 }
 
 /** What a cable can go to: the devices on the map, and those that aren't because no cable to them is known yet. */
-export function cableChoices(nodes: TopoNode[], all: DeviceDTO[], exclude?: string) {
+export function cableChoices(nodes: TopoNode[], all: DeviceDTO[], exclude?: string | ReadonlySet<string>) {
+  const out = (id: string) => (typeof exclude === "string" ? id === exclude : !!exclude?.has(id));
   const by = (a: { id: string; name: string }, b: { id: string; name: string }) => (a.name || a.id).localeCompare(b.name || b.id, undefined, { numeric: true });
   const shown = new Set(nodes.map((n) => n.id));
   return {
-    onMap: nodes.filter((n) => n.id !== exclude).sort(by),
-    others: all.filter((d) => d.id !== exclude && !shown.has(d.id) && d.present && !d.guest_kind).sort(by),
+    onMap: nodes.filter((n) => !out(n.id)).sort(by),
+    others: all.filter((d) => !out(d.id) && !shown.has(d.id) && d.present && !d.guest_kind).sort(by),
   };
 }
 
-function DevicePick({ id, nodes, value, onChange, exclude, optional }: { id: string; nodes: TopoNode[]; value: string; onChange: (v: string) => void; exclude?: string; optional?: boolean }) {
+export function DevicePick({ id, nodes, value, onChange, exclude, optional }: { id: string; nodes: TopoNode[]; value: string; onChange: (v: string, name: string) => void; exclude?: string | ReadonlySet<string>; optional?: boolean }) {
   const all = useDevices();
   const { onMap, others } = useMemo(() => cableChoices(nodes, all, exclude), [nodes, all, exclude]);
   const option = (d: TopoNode | DeviceDTO) => {
@@ -117,8 +118,12 @@ function DevicePick({ id, nodes, value, onChange, exclude, optional }: { id: str
       </option>
     );
   };
+  const pick = (v: string) => {
+    const d = [...onMap, ...others].find((x) => x.id === v);
+    onChange(v, d ? d.name || d.mgmt_ip || d.id : "");
+  };
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={!optional}>
+    <select id={id} value={value} onChange={(e) => pick(e.target.value)} required={!optional}>
       <option value="">Choose a device…</option>
       {others.length === 0 ? (
         onMap.map(option)
@@ -132,7 +137,7 @@ function DevicePick({ id, nodes, value, onChange, exclude, optional }: { id: str
   );
 }
 
-function PortPick({ id, deviceID, value, onChange }: { id: string; deviceID: string; value: string; onChange: (v: string) => void }) {
+export function PortPick({ id, deviceID, value, onChange }: { id: string; deviceID: string; value: string; onChange: (v: string) => void }) {
   const ports = usePorts(deviceID);
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={!deviceID}>
@@ -149,19 +154,22 @@ function PortPick({ id, deviceID, value, onChange }: { id: string; deviceID: str
 /** Add (or edit) a device by hand, optionally cabled to a port right away. */
 /** A device added by hand. Editing one saves by itself; a new one is added with Add, and what was typed is kept as
  *  a draft until then (decision 0075). */
-export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
+export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
   nodes: TopoNode[];
   edit?: DeviceDetail;
+  /** Hardware in a rack to make a device of (decision 0172): what the form starts with. */
+  from?: { item: number; device: ManualDeviceInput };
   onClose: () => void;
   onDone: (id: string) => void;
   /** An edit was saved; the form stays open. */
   onStored?: () => void;
 }) {
+  const fresh: ManualDeviceInput = from?.device ?? { name: "", kind: "unmanaged", vendor: "", model: "", mgmt_ip: "", ports: 8 };
   const [d, setD] = useState<ManualDeviceInput>(() =>
     edit
       ? { name: edit.name, kind: edit.kind, vendor: edit.vendor ?? "", model: edit.model ?? "", mgmt_ip: edit.mgmt_ip ?? "",
           ports: edit.interfaces.filter((i) => i.source === "manual" && /^Port\d+$/.test(i.name)).length }
-      : { name: "", kind: "unmanaged", vendor: "", model: "", mgmt_ip: "", ports: 8 },
+      : fresh,
   );
   const [to, setTo] = useState("");
   const [toPort, setToPort] = useState("");
@@ -169,7 +177,10 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
   const [on, setOn] = useState("");
   const [myPort, setMyPort] = useState("Port1");
   const [picking, setPicking] = useState(false);
-  const [exact, setExact] = useState(""); // the name of the model that was picked
+  const [exact, setExact] = useState(() => {
+    const g = fresh.gear && gearLibrary().byId.get(fresh.gear);
+    return g ? gearName(g) : "";
+  }); // the name of the model that was picked
   const pick = (g: Gear) => {
     const ports = sockets(g.faces).filter((s) => isNetwork(s) && !(s.shared && s.type !== "rj45")).length;
     setD({ ...d, gear: g.id, kind: deviceKindOf(g), vendor: g.brand === "Generic" ? "" : g.brand, model: g.model, ports, name: d.name || g.name || g.model });
@@ -189,7 +200,7 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
     },
     { delay: 800, enabled: !!edit, valid: (v) => v.name.trim() !== "" },
   );
-  const draft = useDraft(edit ? null : "manual-device-new", { d, to, toPort, myPort, air, on }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort), setAir(!!x.air), setOn(x.on ?? "")));
+  const draft = useDraft(edit ? null : from ? `manual-device-rack-${from.item}` : "manual-device-new", { d, to, toPort, myPort, air, on }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort), setAir(!!x.air), setOn(x.on ?? "")));
   const close = () => {
     if (edit) void saver.flush();
     onClose();
@@ -232,13 +243,14 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
   };
 
   return (
-    <Modal title={edit ? `Edit ${edit.name}` : "Add a device by hand"} onClose={close}>
+    <Modal title={edit ? `Edit ${edit.name}` : from ? "Add to the map" : "Add a device by hand"} onClose={close}>
       <p className="muted small">
         For things no source can see: a dumb switch, a patch panel's far end, a device without an API. Discovery never changes or removes it.
+        {from && " Can a source read it? Then add it under Sources instead, and pick it as this hardware's linked device: added here too, it would be on the map twice."}
       </p>
       {draft.restored && (
         <DraftNote
-          onDiscard={() => (draft.clear(), setD({ name: "", kind: "unmanaged", vendor: "", model: "", mgmt_ip: "", ports: 8 }), setTo(""), setToPort(""), setMyPort("Port1"), setAir(false), setOn(""))}
+          onDiscard={() => (draft.clear(), setD(fresh), setTo(""), setToPort(""), setMyPort("Port1"), setAir(false), setOn(""))}
         />
       )}
       {picking && <PickStep only={isDevice} initial={d.model} onPick={pick} onBack={() => setPicking(false)} />}
@@ -301,7 +313,7 @@ export function DeviceForm({ nodes, edit, onClose, onDone, onStored }: {
           Management IP
           <input id="md-ip" value={d.mgmt_ip} onChange={(e) => setD({ ...d, mgmt_ip: e.target.value })} placeholder="optional" />
         </label>
-        {!edit && (
+        {!edit && !from && (
           <>
             <h4 className="ms-wide ms-join">
               Connect it (optional)

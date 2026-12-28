@@ -214,10 +214,10 @@ export function PickStep({ onBack, ...p }: GearPickerProps & { onBack: () => voi
 }
 
 /** What can be a device on the map: not a shelf, a panel or a cable tray. */
-export const isDevice = (g: Gear) => !["shelf", "patch", "cable", "blank", "fan"].includes(g.kind);
+export const isDevice = (g: Pick<Gear, "kind">) => !["shelf", "patch", "cable", "blank", "fan"].includes(g.kind);
 
 /** The device kind to start with; the user can change it. A switch nothing reads is an unmanaged one. */
-export function deviceKindOf(g: Gear): DeviceKind {
+export function deviceKindOf(g: Pick<Gear, "kind"> & Partial<Pick<Gear, "category">>): DeviceKind {
   if (g.category === "wifi") return "ap";
   const kinds: Partial<Record<RackItemKind, DeviceKind>> = { switch: "unmanaged", router: "router", server: "server", storage: "nas", computer: "server" };
   return kinds[g.kind] ?? "other";
