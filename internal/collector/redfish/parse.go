@@ -1,12 +1,14 @@
 package redfish
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -138,12 +140,19 @@ func chassisReadings(snap *collector.Snapshot, raw collector.Raw, key, id string
 				p.RatedW = c.PowerCapacityWatts
 			}
 		}
+		names, bays := make([]string, len(pw.PowerSupplies)), make([]string, len(pw.PowerSupplies))
+		for i, s := range pw.PowerSupplies {
+			names[i] = firstNonEmpty(s.Name, s.MemberID, fmt.Sprintf("PSU %d", i+1))
+			if n := cmp.Or(s.Oem.Hpe.BayNumber, s.Oem.Hp.BayNumber); n > 0 {
+				bays[i] = strconv.Itoa(n)
+			}
+		}
+		names = distinct(names, bays)
 		for i, s := range pw.PowerSupplies {
 			if absent(s.Status) {
 				continue
 			}
-			name := firstNonEmpty(s.Name, s.MemberID, fmt.Sprintf("PSU %d", i+1))
-			h := model.Health{Kind: model.HealthPSU, Name: name, Status: healthOf(s.Status), Detail: map[string]any{}}
+			h := model.Health{Kind: model.HealthPSU, Name: names[i], Status: healthOf(s.Status), Detail: map[string]any{}}
 			if s.PowerInputWatts != nil {
 				h.Detail["input_w"] = *s.PowerInputWatts
 			}
@@ -184,16 +193,17 @@ func chassisReadings(snap *collector.Snapshot, raw collector.Raw, key, id string
 			h := model.Health{Kind: model.HealthSensor, Name: firstNonEmpty(t.Name, t.MemberID, fmt.Sprintf("temperature %d", i+1)),
 				Status: healthOf(t.Status), TempC: t.ReadingCelsius, Detail: map[string]any{"type": "temperature"}}
 			r := *t.ReadingCelsius
+			critical, warning := limit(t.UpperThresholdCritical), limit(t.UpperThresholdNonCritical)
 			switch {
-			case t.UpperThresholdCritical != nil && r >= *t.UpperThresholdCritical:
+			case critical != nil && r >= *critical:
 				h.Status = h.Status.Worse(model.HealthDegraded)
-				h.Reasons = append(h.Reasons, fmt.Sprintf("%.0f °C, critical at %.0f °C", r, *t.UpperThresholdCritical))
-			case t.UpperThresholdNonCritical != nil && r >= *t.UpperThresholdNonCritical:
+				h.Reasons = append(h.Reasons, fmt.Sprintf("%.0f °C, critical at %.0f °C", r, *critical))
+			case warning != nil && r >= *warning:
 				h.Status = h.Status.Worse(model.HealthWarning)
-				h.Reasons = append(h.Reasons, fmt.Sprintf("%.0f °C, warning at %.0f °C", r, *t.UpperThresholdNonCritical))
+				h.Reasons = append(h.Reasons, fmt.Sprintf("%.0f °C, warning at %.0f °C", r, *warning))
 			}
-			if t.UpperThresholdCritical != nil {
-				h.Detail["critical_c"] = *t.UpperThresholdCritical
+			if critical != nil {
+				h.Detail["critical_c"] = *critical
 			}
 			if h.Status != model.HealthOK && h.Status != model.HealthUnknown && len(h.Reasons) == 0 {
 				h.Reasons = []string{"the controller says " + strings.ToLower(t.Status.Health)}
@@ -225,6 +235,38 @@ func chassisReadings(snap *collector.Snapshot, raw collector.Raw, key, id string
 	if p.Watts != nil {
 		snap.Power = append(snap.Power, p)
 	}
+}
+
+// limit: an upper limit of 0 °C is how iLO 4 says there is none (issue 41).
+func limit(v *float64) *float64 {
+	if v == nil || *v <= 0 {
+		return nil
+	}
+	return v
+}
+
+// distinct tells things of the same name apart: every supply of an iLO is "HpServerPowerSupply", and two readings of one
+// name count as one (issue 41). By their bay if each has its own, else by their place in the list, empty bays counted.
+func distinct(names, bays []string) []string {
+	out := slices.Clone(names)
+	for i, n := range names {
+		same, own := 0, bays[i] != ""
+		for j, m := range names {
+			if m != n {
+				continue
+			}
+			same++
+			own = own && bays[j] != "" && (i == j || bays[j] != bays[i])
+		}
+		switch {
+		case same == 1:
+		case own:
+			out[i] = n + " " + bays[i]
+		default:
+			out[i] = fmt.Sprintf("%s %d", n, i+1)
+		}
+	}
+	return out
 }
 
 func vendor(s string) string {

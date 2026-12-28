@@ -2,6 +2,7 @@ package redfish
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -124,5 +125,56 @@ func TestFetchSlashOnly(t *testing.T) {
 	check(t, s)
 	if redirected != 1 {
 		t.Errorf("%d pages asked without their slash, want only the first", redirected)
+	}
+}
+
+// An iLO 4 names every power supply the same, and says 0 °C for a limit it doesn't have (issue 41).
+func TestILO4(t *testing.T) {
+	const mixed = `"PowerControl":[{"PowerConsumedWatts":149}],"PowerSupplies":[
+		{"Name":"HpServerPowerSupply","LastPowerOutputWatts":88,"Status":{"Health":"OK"}%s},
+		{"Name":"HpServerPowerSupply","LastPowerOutputWatts":61,"Status":{"Health":"Warning"}%s}]`
+	thermal := `{"Temperatures":[
+		{"Name":"01-Inlet Ambient","ReadingCelsius":21,"UpperThresholdCritical":42,"UpperThresholdFatal":46,"Status":{"Health":"OK"}},
+		{"Name":"02-CPU 1","ReadingCelsius":71,"UpperThresholdCritical":70,"UpperThresholdFatal":0,"Status":{"Health":"OK"}},
+		{"Name":"15-P/S 1 Inlet","ReadingCelsius":21,"UpperThresholdCritical":0,"UpperThresholdFatal":0,"Status":{"Health":"OK"}},
+		{"Name":"17-P/S 2 Inlet","ReadingCelsius":22,"UpperThresholdNonCritical":0,"UpperThresholdCritical":0,"Status":{"Health":"Critical"}}]}`
+	read := func(a, b string) map[string]model.Health {
+		t.Helper()
+		snap := collector.NewSnapshot("r", Kind)
+		raw := collector.Raw{File("/p"): []byte("{" + fmt.Sprintf(mixed, a, b) + "}"), File("/t"): []byte(thermal)}
+		chassisReadings(snap, raw, "k", "1", Chassis{Power: odata{ID: "/p"}, Thermal: odata{ID: "/t"}})
+		out := map[string]model.Health{}
+		for _, h := range snap.Health {
+			if _, twice := out[h.Key()]; twice {
+				t.Errorf("%s twice", h.Key())
+			}
+			out[h.Key()] = h
+		}
+		return out
+	}
+	for _, c := range []struct{ a, b, first, second string }{
+		{"", "", "1", "2"},
+		{`,"Oem":{"Hp":{"BayNumber":2}}`, `,"Oem":{"Hp":{"BayNumber":1}}`, "2", "1"},
+		{`,"Oem":{"Hpe":{"BayNumber":3}}`, `,"Oem":{"Hpe":{"BayNumber":4}}`, "3", "4"},
+		{`,"Oem":{"Hp":{"BayNumber":2}}`, "", "1", "2"},                              // only one says its bay
+		{`,"Oem":{"Hp":{"BayNumber":1}}`, `,"Oem":{"Hp":{"BayNumber":1}}`, "1", "2"}, // both the same
+		{`,"Oem":[]`, `,"Oem":{"Hp":{"BayNumber":"left"}}`, "1", "2"},
+		{`,"Oem":{"Hp":{}},"MemberId":"0"`, `,"Oem":{"Hp":{}},"MemberId":"1"`, "1", "2"},
+	} {
+		h := read(c.a, c.b)
+		one, two := h["psu/HpServerPowerSupply "+c.first], h["psu/HpServerPowerSupply "+c.second]
+		if one.Status != model.HealthOK || two.Status != model.HealthWarning || one.Detail["output_w"] != 88.0 || two.Detail["output_w"] != 61.0 {
+			t.Errorf("%s %s: %+v", c.a, c.b, h)
+		}
+	}
+	h := read("", "")
+	for name, want := range map[string]model.HealthStatus{
+		"01-Inlet Ambient": model.HealthOK, "02-CPU 1": model.HealthDegraded, "15-P/S 1 Inlet": model.HealthOK, "17-P/S 2 Inlet": model.HealthDegraded,
+	} {
+		got := h["sensor/"+name]
+		_, says := got.Detail["critical_c"]
+		if got.Status != want || got.TempC == nil || says != !strings.Contains(name, "P/S") {
+			t.Errorf("%s: %+v", name, got)
+		}
 	}
 }

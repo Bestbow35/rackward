@@ -14,6 +14,8 @@ source carries; set it to the new number with the release's section.
   devices, not tried on one yet: please tell us how it goes on yours.
 - **A Cisco switch you already added as an SNMP device** gets the same without doing anything. With SNMP v3 it needs one more line on the switch; Rackward says which.
 - **Stackable switches show their model and serial** over SNMP, whoever made them.
+- **HPE iLO 4: both power supplies, and no false temperature alarms.** iLO gives all its power supplies one name, so only the first was shown and a fault in the second stayed hidden. And a sensor without a
+  limit says 0 °C, which was taken as the limit. Thanks to Eltarius for finding both.
 
 ## v1.28.0 — 2026-12-28
 

@@ -283,7 +283,11 @@ func TestReasonKey(t *testing.T) {
 
 func TestRemindBounds(t *testing.T) {
 	l := choosing(t)
-	for s, ok := range map[int]bool{0: true, 3600: true, 21600: true, 30 * 86400: true, -1: false, 60: false, 31 * 86400: false} {
+	for _, c := range []struct {
+		s  int
+		ok bool
+	}{{0, true}, {3600, true}, {21600, true}, {30 * 86400, true}, {-1, false}, {60, false}, {31 * 86400, false}} {
+		s, ok := c.s, c.ok
 		if err := l.loop.Choose(l.ctx, map[string]Choice{"disk": {On: true, RemindS: s}}); (err == nil) != ok {
 			t.Errorf("%d s: %v", s, err)
 		}

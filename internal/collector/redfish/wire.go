@@ -1,5 +1,7 @@
 package redfish
 
+import "encoding/json"
+
 // Wire types: only the fields Parse reads.
 
 // Status is Redfish's common status.
@@ -39,6 +41,26 @@ type Chassis struct {
 	} `json:"Links"`
 }
 
+// oemBay is where HP says which bay a power supply is in: Hp on iLO 4, Hpe from iLO 5 on.
+type oemBay struct {
+	Hp  hpBay `json:"Hp"`
+	Hpe hpBay `json:"Hpe"`
+}
+
+type hpBay struct {
+	BayNumber int `json:"BayNumber,omitempty"`
+}
+
+// UnmarshalJSON takes what fits: a maker's own part in a shape nobody expected must not cost the rest of the page.
+func (o *oemBay) UnmarshalJSON(b []byte) error {
+	type plain oemBay
+	var p plain
+	if json.Unmarshal(b, &p) == nil {
+		*o = oemBay(p)
+	}
+	return nil
+}
+
 // Power is a chassis's (deprecated but universal) Power resource.
 type Power struct {
 	PowerControl []struct {
@@ -54,6 +76,7 @@ type Power struct {
 		LastPowerOutputWatts *float64 `json:"LastPowerOutputWatts,omitempty"`
 		PowerCapacityWatts   *float64 `json:"PowerCapacityWatts,omitempty"`
 		LineInputVoltage     *float64 `json:"LineInputVoltage,omitempty"`
+		Oem                  oemBay   `json:"Oem"`
 	} `json:"PowerSupplies,omitempty"`
 }
 
