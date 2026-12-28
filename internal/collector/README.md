@@ -29,6 +29,7 @@ Contract for every subpackage:
 | Package | Milestone | API |
 |---|---|---|
 | unifi | M1 (M23: Wi-Fi) | Controller / UniFi OS Network API |
+| omada | decision 0175 | TP-Link Omada controller's Open API, a client with the Viewer role, GET only but for the access token: one site's switches, access points, gateway, cabling, clients, radios, networks |
 | mikrotik | M1 | RouterOS v7 REST (synthetic fixtures until recorded) |
 | swos | M1 | MikroTik SwitchOS web UI data files (HTTP digest, unofficial; no LLDP) — decision 0004 |
 | proxmox | M1 (inventory), M5 (guest IPs, port hints), M7 (health), M18 (backups), M19 (pending updates) | PVE REST, API token |
@@ -73,5 +74,5 @@ every cycle. A collector that reads UPSes implements `PowerWatcher` (one cheap r
 MikroTik, UniFi devices; TrueNAS its cores, memory size and uptime. Report it only from answers that are fetched anyway.
 
 `Snapshot.WiFi` (M23, decision 0038) is what Wi-Fi controllers report about their access points (`model.WiFiAP`): each
-radio (band, channel, power, gain) and each wireless client on it with its signal. UniFi only so far. Carried per source
+radio (band, channel, power, gain) and each wireless client on it with its signal. UniFi, Velop, Cisco controllers and Omada. Carried per source
 like power; it feeds the floor plans' coverage estimate, never correlation.

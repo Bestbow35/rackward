@@ -1,0 +1,16 @@
+[
+ {
+  "ipAddress": "10.0.10.101",
+  "macAddress": "02-00-00-00-07-22",
+  "name": "desk-pc",
+  "netName": "Default",
+  "status": 0
+ },
+ {
+  "ipAddress": "10.0.10.20",
+  "macAddress": "02-00-00-00-07-21",
+  "name": "nas-01",
+  "netName": "Default",
+  "status": 1
+ }
+]

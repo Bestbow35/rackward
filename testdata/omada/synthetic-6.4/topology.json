@@ -1,0 +1,67 @@
+{
+ "topologyArray": [
+  {
+   "mac": "02-00-00-00-07-01",
+   "type": "gateway",
+   "successors": [
+    {
+     "mac": "02-00-00-00-07-02",
+     "type": "switch",
+     "wiredUpInfo": {
+      "port": {
+       "port": "6",
+       "name": "Port6"
+      },
+      "upLinkPort": {
+       "port": "5",
+       "name": "Port5"
+      }
+     },
+     "successors": [
+      {
+       "mac": "02-00-00-00-07-03",
+       "type": "switch",
+       "wiredUpInfo": {
+        "port": {
+         "port": "1",
+         "name": "Port1"
+        },
+        "upLinkPort": {
+         "port": "8",
+         "name": "Port8"
+        }
+       }
+      },
+      {
+       "mac": "02-00-00-00-07-04",
+       "type": "ap",
+       "wiredUpInfo": {
+        "port": {
+         "port": "1",
+         "name": "Port1"
+        },
+        "upLinkPort": {
+         "port": "1",
+         "name": "Port1"
+        }
+       },
+       "successors": [
+        {
+         "mac": "02-00-00-00-07-05",
+         "type": "ap",
+         "wirelessUpInfo": {
+          "channel": 36,
+          "meshRadioId": 1,
+          "rssi": -61,
+          "tx": 864,
+          "rx": 1200
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

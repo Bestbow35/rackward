@@ -1,0 +1,12 @@
+{
+ "wp2g": {
+  "actualChannel": "6 / 2437MHz",
+  "bandWidth": "20MHz",
+  "txPower": 17
+ },
+ "wp5g": {
+  "actualChannel": "36 / 5180MHz",
+  "bandWidth": "80MHz",
+  "txPower": 22
+ }
+}

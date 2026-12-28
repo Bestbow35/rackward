@@ -1,0 +1,45 @@
+[
+ {
+  "port": 1,
+  "name": "SFP WAN/LAN1",
+  "mode": 0,
+  "physicalType": 1,
+  "status": 0,
+  "ip": "0.0.0.0"
+ },
+ {
+  "port": 2,
+  "name": "WAN2",
+  "mode": 0,
+  "status": 1,
+  "internetState": 1,
+  "speed": 3,
+  "mac": "02-00-00-00-07-40",
+  "ip": "203.0.113.10",
+  "wanPortIpv4Config": {
+   "ip": "203.0.113.10",
+   "netmask": "255.255.255.0",
+   "gateway": "203.0.113.1"
+  }
+ },
+ {
+  "port": 3,
+  "name": "LAN1",
+  "mode": 1,
+  "status": 1,
+  "speed": 3
+ },
+ {
+  "port": 4,
+  "name": "LAN2",
+  "mode": 1,
+  "status": 0
+ },
+ {
+  "port": 5,
+  "name": "LAN3",
+  "mode": 1,
+  "status": 1,
+  "speed": 3
+ }
+]

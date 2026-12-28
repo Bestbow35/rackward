@@ -269,6 +269,7 @@ type ManualService struct {
 // Collectors lists every configured source. All are optional and read-only.
 type Collectors struct {
 	UniFi    []UniFi    `yaml:"unifi"`
+	Omada    []Omada    `yaml:"omada"`
 	MikroTik []MikroTik `yaml:"mikrotik"`
 	SwOS     []SwOS     `yaml:"swos"`
 	Proxmox  []Proxmox  `yaml:"proxmox"`
@@ -479,6 +480,15 @@ type UniFi struct {
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
 	APIKey   string `yaml:"api_key"`
+}
+
+// Omada is one site of a TP-Link Omada controller, read through its Open API
+// with a client whose role is Viewer (decision 0175).
+type Omada struct {
+	Common       `yaml:",inline"`
+	Site         string `yaml:"site"` // its name; empty: the controller's first site
+	ClientID     string `yaml:"client_id"`
+	ClientSecret string `yaml:"client_secret"`
 }
 
 // MikroTik is a RouterOS v7 device reached over REST.

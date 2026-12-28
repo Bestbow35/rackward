@@ -1,0 +1,349 @@
+[
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 1,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 1
+  },
+  "portName": "Port1",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3,
+   "poe": true,
+   "poePower": 11.4
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 2,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 2
+  },
+  "portName": "NAS a",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020",
+  "lagSetting": {
+   "id": 1,
+   "lagId": 1
+  }
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 3,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 3
+  },
+  "portName": "NAS b",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020",
+  "lagSetting": {
+   "id": 1,
+   "lagId": 1
+  }
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 4,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 4
+  },
+  "portName": "TV",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000011",
+  "nativeBridgeVlan": 20,
+  "networkTagsSetting": 1,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 5,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 5
+  },
+  "portName": "Port5",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 2,
+  "profileId": "000000000000000000000021"
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 6,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 6
+  },
+  "portName": "Port6",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 2,
+  "profileId": "000000000000000000000021",
+  "profileOverrideEnable": true
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 7,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 7
+  },
+  "portName": "Port7",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 0
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 8,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 8
+  },
+  "portName": "Port8",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 9,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 9
+  },
+  "portName": "Port9",
+  "type": 3,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 5
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-02",
+  "port": 10,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 10
+  },
+  "portName": "Port10",
+  "type": 3,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020",
+  "disable": true
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 1,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 1
+  },
+  "portName": "Port1",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 2,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 2
+  },
+  "portName": "Port2",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 1,
+   "linkSpeed": 3
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 3,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 3
+  },
+  "portName": "Port3",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 0
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 4,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 4
+  },
+  "portName": "Port4",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 0
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 5,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 5
+  },
+  "portName": "Port5",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 0
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 6,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 6
+  },
+  "portName": "Port6",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 0
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 7,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 7
+  },
+  "portName": "Port7",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 0
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ },
+ {
+  "switchMac": "02-00-00-00-07-03",
+  "port": 8,
+  "standardPort": {
+   "unit": 1,
+   "slot": 0,
+   "port": 8
+  },
+  "portName": "Port8",
+  "type": 1,
+  "portStatus": {
+   "linkStatus": 0
+  },
+  "nativeNetworkId": "000000000000000000000010",
+  "nativeBridgeVlan": 1,
+  "networkTagsSetting": 0,
+  "profileId": "000000000000000000000020"
+ }
+]

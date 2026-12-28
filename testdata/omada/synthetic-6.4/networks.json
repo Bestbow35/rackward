@@ -1,0 +1,42 @@
+[
+ {
+  "id": "000000000000000000000010",
+  "name": "Default",
+  "primary": true,
+  "purpose": 1,
+  "vlan": 1,
+  "gatewaySubnet": "10.0.10.1/24",
+  "dhcpSettings": {
+   "enable": true,
+   "ipRangePool": [
+    {
+     "ipaddrStart": "10.0.10.100",
+     "ipaddrEnd": "10.0.10.199"
+    }
+   ]
+  }
+ },
+ {
+  "id": "000000000000000000000011",
+  "name": "IoT",
+  "purpose": 1,
+  "vlan": 20,
+  "gatewaySubnet": "10.0.20.1/24",
+  "dhcpSettings": {
+   "enable": false
+  }
+ },
+ {
+  "id": "000000000000000000000012",
+  "name": "Cameras",
+  "purpose": 0,
+  "vlan": 30
+ },
+ {
+  "id": "000000000000000000000013",
+  "name": "Lab",
+  "purpose": 0,
+  "vlanType": 1,
+  "vlans": "40,50-52"
+ }
+]

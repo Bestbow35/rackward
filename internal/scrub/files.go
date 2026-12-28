@@ -19,6 +19,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/docker"
 	"github.com/Bestbow35/rackward/internal/collector/kubernetes"
 	"github.com/Bestbow35/rackward/internal/collector/mikrotik"
+	"github.com/Bestbow35/rackward/internal/collector/omada"
 	"github.com/Bestbow35/rackward/internal/collector/proxmox"
 	"github.com/Bestbow35/rackward/internal/collector/proxy"
 	"github.com/Bestbow35/rackward/internal/collector/router"
@@ -64,6 +65,7 @@ func mediaWireTypes(raw collector.Raw) (func(string) any, error) {
 // wireTypes maps a collector kind to its fixture wire types.
 var wireTypes = map[string]func(file string) any{
 	unifi.Kind:      unifi.WireType,
+	omada.Kind:      omada.WireType,
 	proxmox.Kind:    proxmox.WireType,
 	mikrotik.Kind:   mikrotik.WireType,
 	truenas.Kind:    truenas.WireType,

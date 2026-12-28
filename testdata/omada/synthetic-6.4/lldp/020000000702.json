@@ -1,0 +1,16 @@
+[
+ {
+  "portId": 8,
+  "standardPort": "1/0/8",
+  "deviceId": "02-00-00-00-07-03",
+  "neighborPortId": "gigabitEthernet 1/0/1",
+  "systemName": "sw-desk-01"
+ },
+ {
+  "portId": 9,
+  "standardPort": "1/0/9",
+  "deviceId": "02:00:00:00:07:30",
+  "neighborPortId": "eno1",
+  "systemName": "srv-01"
+ }
+]

@@ -178,6 +178,14 @@ func (c *Config) validateCollectors(v *validator) {
 			}
 		}
 	}
+	for i, x := range c.Collectors.Omada {
+		p := fmt.Sprintf("collectors.omada[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".client_id", x.ClientID)
+			v.required(p+".client_secret", x.ClientSecret)
+		}
+	}
 	for i, x := range c.Collectors.MikroTik {
 		p := fmt.Sprintf("collectors.mikrotik[%d]", i)
 		checkHTTP(p, x.Common)

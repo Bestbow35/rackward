@@ -85,6 +85,16 @@ collectors:
       # api_key: ${RACKWARD_UNIFI_API_KEY}   # alternative, see dependencies.md
       insecure: true          # self-signed cert; logged as a warning
 
+  # TP-Link Omada controller, 6.4 or newer: an Open API credential (mode Client) with the Viewer role (setup guide §3a).
+  omada:
+    - name: omada
+      enabled: false
+      url: "https://10.0.0.3:8043"   # an OC200 / OC300 / OC400: no port
+      client_id: "<client id>"
+      client_secret: ${RACKWARD_OMADA_SECRET}
+      # site: Default          # one source per site; empty = the first site
+      insecure: true          # self-signed cert
+
   mikrotik:
     - name: sw-core-01
       enabled: true

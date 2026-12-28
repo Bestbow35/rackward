@@ -412,7 +412,7 @@ var Apps = []App{
 
 // SourceApps maps a source kind to the app its web UI is.
 var SourceApps = map[string]string{
-	"proxmox": "proxmox", "truenas": "truenas", "unifi": "unifi", "mikrotik": "routeros", "swos": "swos",
+	"proxmox": "proxmox", "truenas": "truenas", "unifi": "unifi", "omada": "omada", "mikrotik": "routeros", "swos": "swos",
 	"unifi_drive": "unifi",
 }
 
@@ -424,7 +424,7 @@ var AppSources = map[string]string{
 	"portainer": "portainer", "idrac": "redfish", "ilo": "redfish",
 	"pihole": "pihole", "adguard": "adguard", "technitium": "technitium", "telltaledns": "telltaledns",
 	"nginx-proxy-manager": "npm", "traefik": "traefik",
-	"opnsense": "opnsense", "pfsense": "pfsense", "openwrt": "openwrt", "unifi": "unifi", "routeros": "mikrotik", "swos": "swos",
+	"opnsense": "opnsense", "pfsense": "pfsense", "openwrt": "openwrt", "unifi": "unifi", "omada": "omada", "routeros": "mikrotik", "swos": "swos",
 	"fritzbox": "fritzbox", // decision 0080
 }
 

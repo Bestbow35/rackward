@@ -172,6 +172,7 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs := &c.Collectors
 	keep := func(kind, name string) bool { return kind == target || name == target }
 	cs.UniFi = filter(cs.UniFi, func(x config.UniFi) bool { return keep("unifi", x.Name) })
+	cs.Omada = filter(cs.Omada, func(x config.Omada) bool { return keep("omada", x.Name) })
 	cs.MikroTik = filter(cs.MikroTik, func(x config.MikroTik) bool { return keep("mikrotik", x.Name) })
 	cs.SwOS = filter(cs.SwOS, func(x config.SwOS) bool { return keep("swos", x.Name) })
 	cs.Proxmox = filter(cs.Proxmox, func(x config.Proxmox) bool { return keep("proxmox", x.Name) })

@@ -554,6 +554,27 @@ func TestDeviceDeletedFromUniFi(t *testing.T) {
 	}
 }
 
+// Decision 0175: the same for a TP-Link Omada controller.
+func TestDeviceDeletedFromOmada(t *testing.T) {
+	omada := func(devs ...model.Device) map[string]*collector.Snapshot {
+		s := controller("om", devs...)
+		s.Kind = "omada"
+		for i := range s.Devices {
+			s.Devices[i].Source = "omada"
+		}
+		return snaps(s)
+	}
+	w := newWorld(t)
+	w.cycle(omada(ctlSwitch, ctlAP))
+	w.cycle(omada(ctlSwitch))
+	w.cycle(omada(ctlSwitch))
+	evs := w.cycle(omada(ctlSwitch))
+	want(t, evs, model.EventDeviceRemoved)
+	if w.find("ap-garage") != nil || !strings.HasSuffix(evs[0].Summary, "deleted from TP-Link Omada") {
+		t.Errorf("%s", kinds(evs))
+	}
+}
+
 // Removed and adopted again within 15 minutes: the same device, no "is back".
 func TestDeviceAdoptedAgain(t *testing.T) {
 	w := newWorld(t)

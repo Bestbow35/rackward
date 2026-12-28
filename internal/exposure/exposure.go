@@ -230,6 +230,10 @@ func vpnText(k string) string {
 		return "IPsec"
 	case "l2tp":
 		return "L2TP"
+	case "pptp":
+		return "PPTP"
+	case "ssl vpn":
+		return "SSL VPN"
 	}
 	return k
 }

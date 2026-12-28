@@ -1,0 +1,29 @@
+[
+ {
+  "name": "web",
+  "status": true,
+  "protocol": 1,
+  "externalPort": "443",
+  "forwardIp": "10.0.10.20",
+  "forwardPort": "8443"
+ },
+ {
+  "name": "game",
+  "status": false,
+  "protocol": 0,
+  "externalPort": "27015-27020",
+  "forwardIp": "10.0.10.101",
+  "forwardPort": "27015-27020",
+  "from": 1,
+  "limitedAddresses": [
+   "198.51.100.0/24"
+  ]
+ },
+ {
+  "name": "dmz",
+  "status": true,
+  "protocol": 0,
+  "forwardIp": "10.0.20.21",
+  "dMZ": true
+ }
+]

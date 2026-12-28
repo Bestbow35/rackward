@@ -15,6 +15,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 1. [Before you start](#1-before-you-start)
 2. [Proxmox VE](#2-proxmox-ve)
 3. [UniFi Network](#3-unifi-network)
+   - 3a. [TP-Link Omada](#3a-tp-link-omada)
 4. [MikroTik — RouterOS](#4-mikrotik--routeros)
 5. [MikroTik — SwitchOS](#5-mikrotik--switchos)
    - 5a. [OpenWrt](#5a-openwrt)
@@ -60,6 +61,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 |---|---|---|
 | Proxmox VE | PVE 9.2 | ✅ every step in §2 |
 | UniFi Network | UniFi OS console (UDM-SE), Network app | ✅ every step in §3, incl. networks, port VLANs, reservations and forwards (M16, View Only account, 2026-11-25) |
+| TP-Link Omada (§3a) | Software controller 6.4.0, new and without devices | ⚠️ the credential, sign-in, site, networks and port profiles read without a refusal, and a *Viewer* is refused changes (2026-12-28); switches, access points, gateway, cabling, clients and Wi-Fi: written from TP-Link's API description, synthetic fixtures only |
 | MikroTik SwitchOS | SwOS 2.18 on CRS317-1G-16S+ | ✅ every step in §5 (incl. `lacp.b`, `sfp.b`, 2026-11-21; `fwd.b` + an empty `vlan.b`, 2026-11-25) |
 | TrueNAS | TrueNAS 25.10.3, 25.10.8 | ✅ every step in §6, incl. the M7 collector (2026-11-22); 25.10.8 read over API v25.10.5 (older versions fail there), 2026-11-27 |
 | Health (disks, SMART, pools, storage, backups) | PVE 9.2 (10 disks, 2 pools, 8 storages, vzdump), TrueNAS 25.10.3 (4 pools, 26 disks) | ✅ §14: all visible; a disk taken offline → pool degraded → 1 message, 1 on recovery (2026-11-22) |
@@ -530,6 +532,68 @@ One entry covers every UniFi device that console manages.
   `POST /proxy/network/v2/api/site/<site>/system-log/all`. It's a query (a time window and a page),
   the one POST besides login/logout the collector may send, on its own session. A View Only account
   can read it.
+
+---
+
+## 3a. TP-Link Omada
+
+> ⚠️ Not tried with real devices yet. Built from TP-Link's description of the Open API and tried on a new controller without devices (6.4, 2026-12-28). If something is missing or wrong, please open an issue.
+
+**Rackward reads,** from an Omada controller (OC200, OC300, OC400, or the software controller), one site: its **switches, access points and gateway** (model, serial, firmware, state, processor and memory),
+every switch port with speed, PoE, LAG and VLANs, the **cables** between them (the switches' LLDP tables, and the controller's own topology for what those don't name), every **client** with the
+port or access point it's on, each access point's **radios** and how well it hears each client, and the **networks**: subnets, VLANs, DHCP ranges, leases, reservations, WAN, port forwards, VPN servers
+and whether UPnP is on (decision 0175).
+
+You need controller **6.4 or newer**. Older ones from 5.15 on have the same Open API with fewer parts; Rackward reads what they answer and lists the rest as *not read*. Devices without a controller
+(standalone mode) can't be read this way; a managed switch can over SNMP (§9).
+
+### Create read-only access
+In the controller, choose the **global view** at the top (all sites, not one), then *Settings → Platform Integration → Open API → Add New Credential* (*Add New App* before 6.4):
+- Name `rackward`, mode **Client** (before 6.4: *Client Credentials*)
+- Role **Viewer**
+- *Site Privileges*: the site to show, or all sites
+- *Validity Period*: **Permanent**. With an end date, Rackward stops reading on that day.
+
+**Apply**, then copy the **client ID** and the **client secret**: the secret is shown only once. It goes in `RACKWARD_OMADA_SECRET`.
+
+### Verify
+```sh
+B=https://10.0.0.3:8043        # an OC200, OC300 or OC400: no port
+ID=<client id>
+C=$(curl -sk $B/api/info | grep -o '"omadacId":"[^"]*' | cut -d'"' -f4)
+umask 077; printf '{"omadacId":"%s","client_id":"%s","client_secret":"%s"}' "$C" "$ID" "$RACKWARD_OMADA_SECRET" > /tmp/o.json
+T=$(curl -sk -H 'content-type: application/json' -d @/tmp/o.json "$B/openapi/authorize/token?grant_type=client_credentials" | grep -o '"accessToken":"[^"]*' | cut -d'"' -f4)
+curl -sk -H "Authorization: AccessToken=$T" "$B/openapi/v1/$C/sites?page=1&pageSize=10"; echo      # your sites, with their siteId
+curl -sk -H "Authorization: AccessToken=$T" "$B/openapi/v1/$C/sites/<siteId>/devices?page=1&pageSize=10" | head -c 400; echo
+rm /tmp/o.json
+```
+**Read-only proof:** the controller itself refuses changes made with the role *Viewer* (tried on 6.4: error −1007, *does not have permissions*), and Rackward sends nothing but GET requests and the one that asks for the token.
+
+### Config
+
+**In the app (easiest):** Sources → **TP-Link Omada** → address, client ID and secret, **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  omada:
+    - name: omada
+      enabled: true
+      url: "https://10.0.0.3:8043"
+      client_id: "<client id>"
+      client_secret: ${RACKWARD_OMADA_SECRET}
+      # site: Office            # its name; empty = the first site
+      insecure: true
+```
+One source reads one site. For another site add a second source with its name; the same credential can serve both.
+
+### Notes
+- **Removed devices:** a switch, access point or gateway you *forget* in Omada leaves Rackward too, about 15 minutes after it was last seen. One that is only off stays: Omada still lists it. A device that
+  waits to be adopted isn't shown.
+- **VLANs on ports:** *Allow all* tags every other network, *Block all* none. For *Custom* the controller's port list doesn't say which networks were chosen: Rackward takes them from the port's profile, and a port
+  with a choice of its own shows only its untagged VLAN.
+- **An access point on another one's Wi-Fi** (mesh) is joined to that access point, without a cable.
+- **The Home widget** (§11a) signs in with a user's name and password instead, and works from controller 4 on.
+- **Another make's router:** without an Omada gateway, the networks' names and VLANs are shown but not their subnets and DHCP ranges. Those are settings nothing uses there.
+- **Not read:** newer firmware the controller offers, its event log, its settings for the config history, the port of an OpenVPN or SSL VPN server, and when a lease ends.
 
 ---
 

@@ -44,29 +44,33 @@ func listedBy(d *model.Device) (kind, name string) {
 // for one host at a time: those it says are whole (Snapshot.GuestLists). A cluster says so when it could list all it runs.
 var manyHosts = map[string]bool{"kubernetes": true, "portainer": true, "komodo": true, "arcane": true, "dockhand": true}
 
-// readoptWait: the least time a UniFi device stays after it was last seen.
+// readoptWait: the least time a UniFi or Omada device stays after it was last seen.
 // Removing one and adopting it again is a usual repair, and leaving the
 // inventory costs it its place in the rack.
 const readoptWait = 15 * time.Minute
 
-// gearLister is the UniFi source whose device list decides whether a switch,
+// gearKinds are the network controllers whose device list is whole, with their
+// names: what they no longer list was removed there.
+var gearKinds = map[string]string{"unifi": "UniFi", "omada": "TP-Link Omada"}
+
+// gearLister is the controller source whose device list decides whether a switch,
 // access point or gateway exists: the one that reported it itself (cid is its
 // correlate ID, "<source>/<key>"). "" = none decides. Cameras and the like
 // come from lists that are empty while their app is down: never decided here.
 func (d *differ) gearLister(x *model.Device, cid string) string {
-	if x.Observed || x.Source != "unifi" ||
+	if x.Observed || gearKinds[x.Source] == "" ||
 		(x.Kind != model.KindSwitch && x.Kind != model.KindAP && x.Kind != model.KindRouter) {
 		return ""
 	}
 	for _, s := range x.Sources {
-		if d.res.Collectors[s] == "unifi" && strings.HasPrefix(cid, s+"/") {
+		if d.res.Collectors[s] == x.Source && strings.HasPrefix(cid, s+"/") {
 			return s
 		}
 	}
 	return ""
 }
 
-// unlistedGear are the stored UniFi devices that their controller no longer
+// unlistedGear are the stored network devices that their controller no longer
 // lists: it answered with at least one other, nothing else saw them, and no
 // source that knows them failed.
 func (d *differ) unlistedGear() map[string]bool {
@@ -187,7 +191,7 @@ func (d *differ) unlisted(gone, gear, replaced map[string]bool) {
 			if p.Missing < d.o.GoneAfter || d.o.Now.Sub(p.LastSeen) < readoptWait {
 				d.next[p.ID] = &p
 			} else {
-				removed[p.ID] = "deleted from UniFi"
+				removed[p.ID] = "deleted from " + gearKinds[p.Source]
 			}
 			continue
 		}

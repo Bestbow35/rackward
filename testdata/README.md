@@ -20,6 +20,7 @@ directory can be replayed with `rackward probe <kind> -replay <dir>`.
 | `snmp/esxi-8.0u3/` | ESXi 8.0 U3 nested under VMware Workstation, read over **SNMPv3** (decision 0051, 2026-12-02), health included: one never-run VM without VMware Tools, a datastore and OSDATA. Same scrub map as `esxi-6.7u3` |
 | `mikrotik/synthetic-7/` | **SYNTHETIC** RouterOS v7 (hand-written, see its README). Replace with a recording |
 | `<kind>/synthetic-logs/` | **SYNTHETIC** log reads for proxmox, truenas, unifi, mikrotik (decision 0021), hand-written in the shapes seen on the lab; each has a README |
+| `omada/synthetic-6.4/` | **SYNTHETIC** TP-Link Omada site (decision 0175), hand-written from the Open API's description; see its README. Replace with a recording |
 | `gate/expected-topology.yaml` | scrubbed answer key for the recordings above (`TestFixtureGate`) |
 | `config/` | sample configs |
 

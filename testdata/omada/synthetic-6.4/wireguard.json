@@ -1,0 +1,8 @@
+[
+ {
+  "name": "wg-home",
+  "status": true,
+  "listenPort": 51820,
+  "localIp": "10.0.99.1"
+ }
+]

@@ -1,0 +1,9 @@
+[
+ {
+  "portId": 1,
+  "standardPort": "1/0/1",
+  "deviceId": "02-00-00-00-07-02",
+  "neighborPortId": "gigabitEthernet 1/0/8",
+  "systemName": "sw-core-01"
+ }
+]

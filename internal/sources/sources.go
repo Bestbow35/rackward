@@ -81,6 +81,16 @@ var specs = []KindSpec{
 				Help: "Leave empty: the username and password are the tested way."},
 			insecureField,
 		}},
+	{Kind: "omada", Label: "TP-Link Omada",
+		Help: "An Omada controller: OC200, OC300, OC400, or the software controller. Read through its Open API with a client that has the Viewer role (setup guide §3a). One source per site.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.3:8043",
+				Help: "The software controller uses port 8043; an OC200, OC300 or OC400 needs no port."},
+			{Name: "client_id", Label: "Client ID", Type: "text", Required: true},
+			{Name: "client_secret", Label: "Client secret", Type: "password", Secret: true, Required: true},
+			{Name: "site", Label: "Site", Type: "text", Help: "The site's name. Empty: the controller's first site."},
+			insecureField,
+		}},
 	{Kind: "proxmox", Label: "Proxmox VE",
 		Help: "A node or cluster, read with an API token that has the PVEAuditor role (setup guide §2).",
 		Fields: []Field{
@@ -611,6 +621,7 @@ func (c *Catalog) configEntries() []struct {
 	}
 	cc := c.Config.Collectors
 	add("unifi", cc.UniFi)
+	add("omada", cc.Omada)
 	add("mikrotik", cc.MikroTik)
 	add("swos", cc.SwOS)
 	add("proxmox", cc.Proxmox)

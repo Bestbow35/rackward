@@ -11,6 +11,7 @@ import (
 	_ "github.com/Bestbow35/rackward/internal/collector/mikrotik"     // RouterOS v7 REST
 	_ "github.com/Bestbow35/rackward/internal/collector/nodeexporter" // plain Linux hosts (decision 0156)
 	_ "github.com/Bestbow35/rackward/internal/collector/nut"          // Network UPS Tools (M21)
+	_ "github.com/Bestbow35/rackward/internal/collector/omada"        // TP-Link Omada (decision 0175)
 	_ "github.com/Bestbow35/rackward/internal/collector/pbs"          // Proxmox Backup Server (M18)
 	_ "github.com/Bestbow35/rackward/internal/collector/plug"         // Shelly, Tasmota smart plugs (M21)
 	_ "github.com/Bestbow35/rackward/internal/collector/proxmox"

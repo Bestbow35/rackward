@@ -14,6 +14,9 @@ source carries; set it to the new number with the release's section.
   devices, not tried on one yet: please tell us how it goes on yours.
 - **A Cisco switch you already added as an SNMP device** gets the same without doing anything. With SNMP v3 it needs one more line on the switch; Rackward says which.
 - **Stackable switches show their model and serial** over SNMP, whoever made them.
+- **TP-Link Omada,** a new choice on the Sources page: everything your Omada controller (6.4 or newer) knows about a site is on the map. Switches with every port, its VLANs, PoE and LAGs, access points and
+  who is on their Wi-Fi, the gateway with its networks, leases, port forwards and VPN servers, and the cables between them. It uses an Open API credential with the Viewer role, so it can't change anything; the
+  guide beside the form shows how to make one. Built from TP-Link's documentation, not tried with real devices yet: please tell us how it goes on yours.
 - **HPE iLO 4: both power supplies, and no false temperature alarms.** iLO gives all its power supplies one name, so only the first was shown and a fault in the second stayed hidden. And a sensor without a
   limit says 0 °C, which was taken as the limit. Thanks to Eltarius for finding both.
 - **Server cards** on the map (*View → Server cards*, off until you turn it on): a server, its iLO or iDRAC and its VMs and containers on one card, with the network ports the cables go into. By Eltarius.

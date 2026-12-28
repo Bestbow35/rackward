@@ -1,0 +1,12 @@
+[
+ {
+  "name": "road",
+  "status": true,
+  "vpnType": 3
+ },
+ {
+  "name": "wg-home",
+  "status": true,
+  "vpnType": 4
+ }
+]
