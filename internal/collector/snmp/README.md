@@ -14,7 +14,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
 - LLDP: the local port number is resolved through lldpLocPortTable (by name/alias, MAC), falling back to the
   same ifIndex. Chassis/port IDs: a MAC (subtype 4 / 3) is normalised; an IPv4 network address is printed;
   anything else is text.
-- ENTITY-MIB: the top chassis (class 3, contained in 0) gives model, vendor, serial, version.
+- ENTITY-MIB: the top chassis (class 3, contained in 0 or in a stack, class 11, that is) gives model, vendor, serial, version.
 - LAG MIB: members' `BondParent`, `LACPPartner` (system MAC) and `LACPPartnerPort`.
 - Vendor quirks (`vendor.go`) are keyed only on what the agent says (sysObjectID / sysDescr):
   - MikroTik SwitchOS: IF-MIB names are user labels, so ports are `Port<ifIndex>` (like the swos
@@ -66,6 +66,24 @@ VMWARE-SYSTEM-MIB is missing.
 |---|---|
 | `esxi-6.7u3/` | ESXi 6.7 U3 on a mini PC, v3 (SHA/AES), scrubbed recording with health (2026-12-02): 4 VMs, one VMFS volume |
 | `esxi-8.0u3/` | ESXi 8.0 U3 nested under VMware Workstation, v3 (SHA/AES), scrubbed recording with health (2026-12-02): one never-run VM without Tools, a datastore and OSDATA |
+
+### Cisco (decision 0174, `cisco.go`, `ciscowifi.go`)
+Agents under 1.3.6.1.4.1.9 and .14179 (Airespace).
+
+- **Extra walks** (`ciscoRoots`): CDP, VTP and VLAN membership, PAgP, PoE, ENTITY-MIB's descriptions and ifIndex mapping. The Wi-Fi tables only once `bsnAPName` has rows (a controller) or
+  IF-MIB has a radio (an access point of its own): `ciscoWiFiRoots`.
+- **One MAC table per VLAN** (`fetchVLANs`): community `<community>@<VLAN>` or v3 context `vlan-<VLAN>`, on the same connection, into the raw file `vlan-<VLAN>.txt`. The plain walk's is VLAN 1's.
+  Skipped for agents with Q-BRIDGE rows, for controllers, and when the community has an `@` itself. `quietVLANs` remembers for 15 minutes which ones didn't answer.
+- **Ports** (`ciscoRows`): rows with ifOperStatus notPresent and those of an absent IOS XE module are dropped; port channels are bonds; the management port is last.
+- **CDP** (`cdp`): every row is a neighbour; Cisco access points, phones, switches and routers with an address or MAC are observed devices `cdp:<name>` too.
+- **Controller** (`controller`): access points `ap:<radio MAC>` with the MAC of their cable first, clients `client:<MAC>`.
+- **Scrubbing:** names, serials, MACs in values and table indices, addresses given as four bytes; a network's name in an index becomes "wifi".
+
+| Fixture | What |
+|---|---|
+| `synthetic-cisco-catalyst/` | **SYNTHETIC**: a lone C9200L with trunks, a voice VLAN, a port channel, PoE, four CDP neighbours, and VLAN 20's MAC table in `vlan-20.txt` |
+| `synthetic-cisco-controller/` | **SYNTHETIC**: a Catalyst 9800 with two access points, one of them gone, and clients in two tables |
+| `synthetic-cisco-aironet/` | **SYNTHETIC**: an access point without a controller |
 
 ### UPSes and PDUs (M21, decision 0036, `power.go`)
 One probe GET (`upsIdentModel`; on APC agents also `upsBasicIdentModel` and `rPDU2IdentModelNumber.1`); an agent that

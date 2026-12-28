@@ -1,6 +1,7 @@
 package correlate
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"sort"
@@ -370,8 +371,8 @@ func (s *state) pairLLDP(all []obs) []cand {
 		out = append(out, cand{
 			a: end{a.dev, a.port}, b: end{b.dev, b.port}, src: model.LinkLLDP, conf: model.ConfLLDPBoth,
 			evidence: []string{
-				fmt.Sprintf("LLDP: %s %s sees %s %s", s.name(a.dev), a.port, s.name(b.dev), orQ(a.raw.PortID)),
-				fmt.Sprintf("LLDP: %s %s sees %s %s", s.name(b.dev), b.port, s.name(a.dev), orQ(b.raw.PortID)),
+				fmt.Sprintf("%s: %s %s sees %s %s", heard(a), s.name(a.dev), a.port, s.name(b.dev), orQ(a.raw.PortID)),
+				fmt.Sprintf("%s: %s %s sees %s %s", heard(b), s.name(b.dev), b.port, s.name(a.dev), orQ(b.raw.PortID)),
 			},
 		})
 	}
@@ -425,12 +426,15 @@ func (s *state) pairLLDP(all []obs) []cand {
 		}
 		out = append(out, cand{
 			a: end{o.dev, o.port}, b: end{o.rdev, o.rport}, src: model.LinkLLDP, conf: model.ConfLLDPOne,
-			evidence: []string{fmt.Sprintf("LLDP (one end only): %s %s sees %s %s",
-				s.name(o.dev), o.port, s.name(o.rdev), orQ(o.raw.PortID))},
+			evidence: []string{fmt.Sprintf("%s (one end only): %s %s sees %s %s",
+				heard(o), s.name(o.dev), o.port, s.name(o.rdev), orQ(o.raw.PortID))},
 		})
 	}
 	return out
 }
+
+// heard is how a neighbour was heard: LLDP, or what its maker uses instead (CDP, MNDP).
+func heard(o obs) string { return strings.ToUpper(cmp.Or(o.raw.Protocol, "lldp")) }
 
 func orQ(s string) string {
 	if s == "" {

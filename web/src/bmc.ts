@@ -88,3 +88,10 @@ export function hostCandidates(ctl: TopoNode | { id: string; vendor?: string; na
 
 /** An exact model says whether it has a management port (a disk shelf has none); else server-like looks do. */
 export const hasMgmtPort = (p: Preset) => (isGear(p) ? sockets(p.faces).some((s) => s.key === "bmc") : ["server", "blade", "pc"].includes(p.look.t));
+
+/** Whether a device could be some server's management controller: made by a server maker, and not something of theirs that
+ *  is known to be network gear (a Cisco switch, access point or wireless controller; an HPE switch). */
+export const maybeBmc = (d: { kind: string; vendor?: string; model?: string }) =>
+  /dell|hewlett|\bhpe?\b|super ?micro|lenovo|cisco/i.test(d.vendor ?? "") &&
+  !["switch", "router", "ap"].includes(d.kind) &&
+  !/^(C9800|AIR-|IP Phone)/i.test(d.model ?? "");

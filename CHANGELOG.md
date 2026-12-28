@@ -6,6 +6,15 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Cisco,** a new choice on the Sources page: Catalyst, Nexus and the small business switches (SG, CBS, C1200, C1300) with every port, its VLANs, PoE and port channels, which device is on which port in every
+  VLAN, and the cables to their neighbours over CDP. Access points, desk phones and other Cisco switches they are cabled to are on the map too. Add your wireless controller as well (Catalyst 9800, the
+  older AireOS ones, Cisco Business) to see who is on which access point. With SNMP v2c or v3; the guide has the commands. Built from Cisco's documentation and recordings of real
+  devices, not tried on one yet: please tell us how it goes on yours.
+- **A Cisco switch you already added as an SNMP device** gets the same without doing anything. With SNMP v3 it needs one more line on the switch; Rackward says which.
+- **Stackable switches show their model and serial** over SNMP, whoever made them.
+
 ## v1.28.0 — 2026-12-28
 
 - **Reminders, if you want them:** the small clock beside a notification (or a whole category) tells you again every 6 hours, every day, every week or as often as you like, for as long as

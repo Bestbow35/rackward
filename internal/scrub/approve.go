@@ -72,14 +72,14 @@ func Facts(kind string, out collector.Raw) []string {
 		file := normalize(name)
 		f.add("file " + file)
 		body := out[name]
-		if kind != snmp.Kind || name != snmp.WalkFile { // a walk's OIDs look like addresses: checked by walk
+		if kind != snmp.Kind || !snmp.IsWalk(name) { // a walk's OIDs look like addresses: checked by walk
 			f.addresses(name, string(body))
 		}
 		if kind != swos.Kind && kind != snmp.Kind { // their long hex runs are encoded text and bit fields
 			f.ids(name, string(body))
 		}
 		switch {
-		case kind == snmp.Kind && name == snmp.WalkFile:
+		case kind == snmp.Kind && snmp.IsWalk(name):
 			f.walk(file, body)
 		case kind == swos.Kind:
 			f.swos(file, name, body)
@@ -205,6 +205,10 @@ func (f *facts) index(oid string) {
 		f.addresses(snmp.WalkFile, strings.Join(p[len(p)-4:], "."))
 	case (strings.HasPrefix(oid, ".1.3.6.1.2.1.17.4.3.") || strings.HasPrefix(oid, ".1.3.6.1.2.1.17.7.1.2.2.")) && len(p) > 6:
 		if tail := p[len(p)-6:]; strings.Join(tail, ".") != "0.0.0.0.0.0" && (tail[0] != "2" || tail[1] != "0" || tail[2] != "0") {
+			f.add("real MAC in the walk's table index: " + oid)
+		}
+	default:
+		if mac, ok := snmp.IndexMAC(oid); ok && mac != "" && !strings.HasPrefix(mac, "02:00:00:") && mac != "00:00:00:00:00:00" {
 			f.add("real MAC in the walk's table index: " + oid)
 		}
 	}

@@ -15,6 +15,7 @@ directory can be replayed with `rackward probe <kind> -replay <dir>`.
 | `snmp/swos-2.18/` | The lab CRS317 on SwitchOS 2.18 read over **SNMP v2c** (M8, 2026-11-22, cabling unchanged): `walk.txt` + `target.txt`. Same scrub map, so `TestFixtureGateSNMP` grades it with the unifi/proxmox/truenas sets |
 | `snmp/ex2200c-12.3-01/`, `-02/` | Two Juniper EX2200-C on Junos 12.3R12-S21, v2c, scrubbed recordings (2026-12-07), cabled to each other: a 2-link `ae0`, and each `me0` to the other's `ge-0/0/11`. Junos interface names kept |
 | `snmp/synthetic-lldp/` | **SYNTHETIC** SNMP walk (LLDP-MIB, Q-BRIDGE, ENTITY, LAG MIB), hand-written from the MIBs |
+| `snmp/synthetic-cisco-catalyst/`, `-controller/`, `-aironet/` | **SYNTHETIC** Cisco (decision 0174): a lone stackable Catalyst with `vlan-20.txt`, what it answers for VLAN 20; a Catalyst 9800 with two access points; an access point without a controller. Hand-written from the MIBs |
 | `snmp/esxi-6.7u3/` | A standalone ESXi 6.7 U3 host read over **SNMPv3** (decision 0051, 2026-12-02), health included: VMWARE-SYSTEM-MIB, VMWARE-VMINFO-MIB (4 VMs), ENTITY-MIB, hrStorageTable. Not part of the dev lab, so its own scrub map: its MACs match no other set |
 | `snmp/esxi-8.0u3/` | ESXi 8.0 U3 nested under VMware Workstation, read over **SNMPv3** (decision 0051, 2026-12-02), health included: one never-run VM without VMware Tools, a datastore and OSDATA. Same scrub map as `esxi-6.7u3` |
 | `mikrotik/synthetic-7/` | **SYNTHETIC** RouterOS v7 (hand-written, see its README). Replace with a recording |

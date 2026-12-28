@@ -62,6 +62,8 @@ type Collector struct {
 	host string
 	port uint16
 	cfg  config.SNMP
+
+	quiet quietVLANs // cisco.go
 }
 
 // New builds a collector from its config entry.
@@ -180,10 +182,10 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 
 	w := Walk{}
 	var problems []string
-	walk := func(root string) error {
+	walkInto := func(dst Walk, root string) error {
 		fn := func(p gosnmp.SnmpPDU) error {
 			if v, ok := fromPDU(p); ok {
-				w[p.Name] = v
+				dst[p.Name] = v
 			}
 			return nil
 		}
@@ -193,6 +195,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 		return g.BulkWalk(r, fn)
 	}
+	walk := func(root string) error { return walkInto(w, root) }
 	for i, root := range walkRoots {
 		err := walk(root)
 		switch {
@@ -212,6 +215,17 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 			}
 		}
 	}
+	more := func(roots []string) error { // what a vendor adds: a problem there never fails the read
+		for _, root := range roots {
+			if err := walk(root); err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				problems = append(problems, fmt.Sprintf("%s: %v", root, err))
+			}
+		}
+		return nil
+	}
 	oid := w[sysObjectID].Str
 	health := collector.HealthDue(ctx, c.name)
 	for ent, roots := range vendorRoots {
@@ -221,20 +235,25 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		if health {
 			roots = append(append([]string(nil), roots...), vendorHealthRoots[ent]...)
 		}
-		for _, root := range roots {
-			if err := walk(root); err != nil {
-				if ctx.Err() != nil {
-					return nil, ctx.Err()
-				}
-				problems = append(problems, fmt.Sprintf("%s: %v", root, err))
-			}
+		if err := more(roots); err != nil {
+			return nil, err
+		}
+	}
+	if isCisco(oid) { // the Wi-Fi tables only once the walk so far says there are any
+		if err := more(append([]string{bsnAPName}, ciscoRoots...)); err != nil {
+			return nil, err
+		}
+		if err := more(ciscoWiFiRoots(w)); err != nil {
+			return nil, err
 		}
 	}
 	problems = append(problems, fetchPower(ctx, g, w, walk)...)
+	raw := collector.Raw{}
+	problems = append(problems, fetchVLANs(ctx, g, w, raw, &c.quiet, walkInto)...)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	raw := collector.Raw{WalkFile: w.Encode(), TargetFile: []byte(c.host + "\n")}
+	raw[WalkFile], raw[TargetFile] = w.Encode(), []byte(c.host+"\n")
 	if len(problems) > 0 {
 		raw["_missing.txt"] = []byte(strings.Join(problems, "\n") + "\n")
 	}

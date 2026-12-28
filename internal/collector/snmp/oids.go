@@ -172,9 +172,11 @@ func allowed(oid string) bool {
 			}
 		}
 	}
-	for _, r := range powerRoots {
-		if in(r) {
-			return true
+	for _, rs := range [][]string{powerRoots, ciscoRoots, {bsnAPName}, controllerRoots, dot11Roots} {
+		for _, r := range rs {
+			if in(r) {
+				return true
+			}
 		}
 	}
 	return false

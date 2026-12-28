@@ -210,6 +210,11 @@
   "on_dark": true
  },
  {
+  "app": "cisco",
+  "name": "cisco",
+  "type": "svg"
+ },
+ {
   "app": "cleanuparr",
   "name": "cleanuparr",
   "type": "png"

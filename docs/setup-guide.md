@@ -36,6 +36,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 9. [Generic SNMP devices](#9-generic-snmp-devices)
    - 9a. [Devices no source can see (dumb switches)](#9a-devices-no-source-can-see-dumb-switches)
    - 9b. [VMware ESXi (over SNMP)](#9b-vmware-esxi-over-snmp)
+   - 9c. [Cisco](#9c-cisco)
 10. [Bonds and LAGs](#10-bonds-and-lags)
 11. [Service checks](#11-service-checks)
     - 11a. [The start page (Home)](#11a-the-start-page-home)
@@ -105,6 +106,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | LLDP-MIB, Q-BRIDGE (§9) | lldpd on Debian 13 through net-snmp, for LLDP-MIB | ✅ LLDP-MIB: a neighbour with its name and ports (2026-12-28). ⚠️ Q-BRIDGE: written from the MIB (synthetic fixture); no lab device serves it |
 | VMware ESXi over SNMP (§9b) | ESXi 6.7 U3 (mini PC, 4 VMs), ESXi 8.0 U3 (nested under VMware Workstation, 1 VM) | ✅ every step in §9b: v3 user by `esxcli`, VMs with MACs and port groups, hardware, datastores and OSDATA with sizes matching `esxcli storage filesystem list`, a SET ignored (8.0), firewall limited to one address (8.0) (2026-12-02). VMs on the map behind a switch port: not checked (no switch read in that network) |
 | Junos EX over SNMP (§9) | 2× EX2200-C-12P-2G, Junos 12.3R12, non-ELS (v2c), reported by a contributor | ⚠️ two switches shown as two devices, four cables as four links (two LAG members under `ae0`) with the name rule (2026-12-03). The ifStackTable path and the chassis-ID veto (decision 0058) are not yet checked on a live Junos switch |
+| Cisco (§9c) | — | ⚠️ no Cisco device in the lab. Recordings of real ones (Catalyst 2960-X, 3560-X, 3850, 9300, CBS350, Nexus 3064, Catalyst 9800, CBW240AC) replayed over the network: model, ports, VLANs, port channels, the MAC table per VLAN, CDP neighbours, access points and clients (2026-12-28). SNMP v3 contexts through net-snmp 5.9.4. Access points without a controller: written from the MIBs (synthetic fixture) |
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
@@ -1864,6 +1866,7 @@ rackward probe sw-edge-01
 - A switch that puts a LAG's MACs on a bridge port with no interface (SwitchOS does) gets a
   `BridgePort<n>` entry. The LAG's cables show there at bond level. Which member carries which
   cable is unknown without LLDP or the LAG MIB.
+- A **Cisco** device is recognised and read further (§9c).
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
   its port names may differ between them. Read each device with one collector.
 
@@ -1977,6 +1980,78 @@ ESXi uses, with v3, `SHA` and `AES` already set, and its guide is this section's
   from 7.0, where the third number is the update.
 
 ---
+
+## 9c. Cisco
+
+> ⚠️ Not tried on a real device yet. Built from Cisco's MIBs and checked against recordings of real switches and controllers (2026-12-28). If something is missing or wrong, please open an issue.
+
+A Cisco switch or wireless controller is an SNMP source (§9) that Rackward recognises (decision 0174). What it reads beside §9's MIBs, **GET/GETNEXT/GETBULK only**:
+
+| MIB | Gives |
+|---|---|
+| BRIDGE-MIB, once per VLAN | which device is on which port, in every VLAN |
+| CISCO-CDP-MIB | neighbours (confirmed cables); Cisco access points, phones, switches and routers among them as devices |
+| CISCO-VTP-MIB, CISCO-VLAN-MEMBERSHIP-MIB | each port's VLANs, trunks, the voice VLAN |
+| CISCO-PAGP-MIB | port channel members |
+| CISCO-POWER-ETHERNET-EXT-MIB | the watts each PoE port gives |
+| AIRESPACE-WIRELESS-MIB, CISCO-LWAPP-DOT11-CLIENT-MIB | a controller's access points, radios and Wi-Fi clients |
+| CISCO-DOT11-ASSOCIATION-MIB, CISCO-DOT11-IF-MIB | the clients and channels of an access point without a controller |
+
+### Catalyst (IOS, IOS XE)
+With **v2c**, a read-only community only the Rackward host may use:
+```
+configure terminal
+ip access-list standard RACKWARD
+ permit host 10.0.0.5
+exit
+snmp-server community <community> RO RACKWARD
+end
+```
+With **v3**. The second line opens the MAC table of each VLAN; without it only devices in VLAN 1 get a cable:
+```
+configure terminal
+snmp-server group RACKWARD v3 priv
+snmp-server group RACKWARD v3 priv context vlan- match prefix
+snmp-server user rackward RACKWARD v3 auth sha <auth-password> priv aes 128 <privacy-password>
+end
+```
+An older IOS that refuses `match prefix` takes one line per VLAN: `snmp-server group RACKWARD v3 priv context vlan-20`.
+
+CDP is on by default. Turn LLDP on too, for other makers' devices, and save:
+```
+configure terminal
+cdp run
+lldp run
+end
+write memory
+```
+
+### Small business switches (SG, CBS, C1200, C1300)
+On the web page, in the advanced view: turn on the SNMP service under *Security → TCP/UDP Services*, then add a read-only community, or a v3 user in a read-only group, under *SNMP*.
+
+### Access points
+- **With a controller:** add the controller as a source of its own. A Catalyst 9800 takes the commands above; an AireOS controller has communities under *Management → SNMP → Communities*.
+  The access points answer no SNMP themselves. Without the controller Rackward still shows those the switch hears over CDP, with model, address and cable, but not who is on their Wi-Fi.
+- **Without a controller** (autonomous IOS): add each one, like a switch.
+- **Meraki** is managed in Meraki's cloud and can't be read. A Catalyst they are plugged into still shows them.
+
+### In Rackward
+Sources → **Cisco** → address and community, or the v3 user; **Test**, **Save**. In `config.yaml` it goes under `collectors: snmp:` as in §9. The switch says `auth sha` for `SHA`, `priv aes 128` for `AES`,
+and `priv aes 192` / `256` for `AES192C` / `AES256C`.
+
+Verify from the Rackward host:
+```sh
+# the MAC table of VLAN 20
+snmpbulkwalk -v2c -c "$RACKWARD_SNMP_COMMUNITY@20" 10.0.0.2 1.3.6.1.2.1.17.4.3.1.2
+snmpbulkwalk -v3 -l authPriv -u rackward -a SHA -A "$RACKWARD_SNMP_AUTH" -x AES -X "$RACKWARD_SNMP_PRIV" -n vlan-20 10.0.0.2 1.3.6.1.2.1.17.4.3.1.2
+# neighbours over CDP
+snmpbulkwalk -v2c -c "$RACKWARD_SNMP_COMMUNITY" 10.0.0.2 1.3.6.1.4.1.9.9.23.1.2.1.1.6
+```
+
+### Notes
+- Several switches: add each one. A stack is one switch, shown with the model and serial of its first member.
+- A computer plugged into a desk phone shows no cable: the port leads to the phone.
+- Temperatures, fans and power supplies aren't read.
 
 ## 10. Bonds and LAGs
 

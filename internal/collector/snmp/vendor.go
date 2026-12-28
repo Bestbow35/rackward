@@ -23,6 +23,7 @@ var enterprises = map[int]string{
 	8072:  netSNMP,
 	11863: "TP-Link",
 	12356: "Fortinet",
+	14179: "Cisco", // Airespace, whose controllers Cisco sells
 	14823: "Aruba",
 	14988: "MikroTik",
 	25506: "H3C",
@@ -54,6 +55,7 @@ type quirks struct {
 	swos       bool
 	routeros   bool
 	esxi       bool // VMware ESXi (esxi.go)
+	cisco      bool // cisco.go, ciscowifi.go
 }
 
 func quirksFor(w Walk) quirks {
@@ -76,6 +78,7 @@ func quirksFor(w Walk) quirks {
 	// enterprise; sysDescr ("VMware ESXi <ver> build-<n> …") only fills the
 	// version when VMWARE-SYSTEM-MIB is missing.
 	q.esxi = oid == esxiObjectID
+	q.cisco = isCisco(oid)
 	return q
 }
 
@@ -83,6 +86,10 @@ func quirksFor(w Walk) quirks {
 func (q quirks) device(w Walk, d *model.Device, descr string) {
 	if q.esxi {
 		esxiDevice(w, d, descr)
+		return
+	}
+	if q.cisco {
+		ciscoDevice(w, d, descr)
 		return
 	}
 	if q.vendor == "" {

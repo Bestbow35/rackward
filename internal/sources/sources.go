@@ -120,6 +120,23 @@ var specs = []KindSpec{
 			{Name: "username", Label: "Username", Type: "text", Default: "admin"},
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 		}},
+	// Cisco is read by the snmp collector too (decision 0174); its guide has the commands for its switches and controllers.
+	{Kind: "cisco", As: "snmp", Label: "Cisco",
+		Help: "A Cisco switch, wireless controller, or access point without a controller, read over SNMP (setup guide §9c): ports, VLANs, the MAC table of every VLAN, neighbours over CDP and LLDP, PoE, access points and who is on their Wi-Fi. Read-only: GET requests only. One source per switch or controller.",
+		Fields: []Field{
+			{Name: "target", Label: "Address", Type: "text", Required: true, Placeholder: "10.0.0.2"},
+			{Name: "version", Label: "Version", Type: "select", Options: []string{"v2c", "v3"}, Default: "v2c",
+				Help: "v2c: a read-only community. v3: a user with two passwords, encrypted on the way."},
+			{Name: "community", Label: "Community (v2c)", Type: "password", Secret: true},
+			{Name: "username", Label: "User (v3)", Type: "text"},
+			{Name: "auth_protocol", Label: "Authentication (v3)", Type: "select",
+				Options: []string{"", "SHA", "SHA224", "SHA256", "SHA384", "SHA512", "MD5"}, Help: "\"auth sha\" on the switch is SHA here."},
+			{Name: "auth_password", Label: "Authentication password (v3)", Type: "password", Secret: true},
+			{Name: "priv_protocol", Label: "Privacy (v3)", Type: "select",
+				Options: []string{"", "AES", "AES192", "AES256", "AES192C", "AES256C", "DES"},
+				Help:    "\"priv aes 128\" is AES here; \"priv aes 192\" and \"priv aes 256\" are AES192C and AES256C."},
+			{Name: "priv_password", Label: "Privacy password (v3)", Type: "password", Secret: true},
+		}},
 	{Kind: "snmp", Label: "SNMP device",
 		Help: "Any switch, router, UPS, PDU or VMware ESXi host that answers SNMP (v3 preferred; SwitchOS: v1/v2c). Reads ports, LLDP neighbours, the MAC table, VLANs and the model; a UPS's battery, runtime and load, a PDU's outlets; an ESXi host's VMs and datastores (or add it under Servers → VMware ESXi, with its settings filled in). Read-only: GET requests only (setup guide §9, §9b, §14g).",
 		Fields: []Field{

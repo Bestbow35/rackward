@@ -109,7 +109,7 @@ func (m *Map) Files(kind string, raw collector.Raw) (out collector.Raw, skipped 
 				out[f] = []byte(m.Text(string(raw[f])))
 				continue
 			}
-			if f != snmp.WalkFile {
+			if !snmp.IsWalk(f) {
 				skipped = append(skipped, f)
 				continue
 			}

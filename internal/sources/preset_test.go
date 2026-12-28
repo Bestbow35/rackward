@@ -52,6 +52,31 @@ func TestPresetsAreTheirCollectorsFields(t *testing.T) {
 	}
 }
 
+// Cisco is offered with the network gear and read by the snmp collector (decision 0174), with a community or a v3 user.
+func TestCiscoIsAnSNMPSource(t *testing.T) {
+	ctx := context.Background()
+	k := slices.IndexFunc(Kinds(), func(k KindSpec) bool { return k.Kind == "cisco" })
+	if k < 0 || Kinds()[k].Category != "network" || Kinds()[k].As != "snmp" {
+		t.Fatal("cisco isn't offered with the network gear")
+	}
+	c, _ := newCat(t, nil)
+	for _, in := range []Input{
+		{Name: "sw-01", Kind: "cisco", Fields: map[string]any{"target": "10.0.0.2", "version": "v2c"}, Secrets: map[string]*string{"community": s("a-long-one")}},
+		{Name: "sw-02", Kind: "cisco", Fields: map[string]any{"target": "10.0.0.3", "version": "v3", "username": "rackward", "auth_protocol": "SHA", "priv_protocol": "AES"},
+			Secrets: map[string]*string{"auth_password": s("auth-password-1"), "priv_password": s("priv-password-1")}},
+	} {
+		if err := c.Add(ctx, in); err != nil {
+			t.Fatal(in.Name, err)
+		}
+	}
+	if cs, err := c.Collectors(ctx); err != nil || len(cs) != 2 || cs[0].Kind() != "snmp" {
+		t.Fatalf("collectors %v %v", cs, err)
+	}
+	if err := c.Add(ctx, Input{Name: "sw-03", Kind: "cisco", Fields: map[string]any{"target": "10.0.0.4", "version": "v2c"}}); err == nil {
+		t.Fatal("v2c without a community accepted")
+	}
+}
+
 // ESXi is offered with the servers and saved as "esxi", so the list shows it as
 // added, but it is read by the snmp collector (decisions 0051, 0060).
 func TestESXiIsAnSNMPSourceListedWithServers(t *testing.T) {

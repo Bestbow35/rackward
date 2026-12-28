@@ -65,6 +65,9 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	}
 
 	rows := interfaces(w, q)
+	if q.cisco {
+		rows = ciscoRows(w, rows)
+	}
 	byIndex := map[int]*ifRow{}
 	for _, r := range rows {
 		byIndex[r.index] = r
@@ -84,11 +87,33 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	}
 	lag(w, byIndex, at)
 	vlans(w, bridge, byIndex)
+	if q.cisco {
+		ciscoLinks(w, byIndex)
+	}
 
 	fdb, extra := macTable(w, bridge, byIndex)
+	if perVLAN(w) {
+		for i := range fdb {
+			fdb[i].VLAN = 1
+		}
+		more, err := vlanTables(raw, bridge, byIndex, at)
+		if err != nil {
+			return nil, fmt.Errorf("snmp: %w", err)
+		}
+		fdb = append(fdb, more...)
+	}
+	if hasRadio(w) { // who is on the Wi-Fi is no cable
+		fdb = slices.DeleteFunc(fdb, func(e model.FDBEntry) bool {
+			return slices.ContainsFunc(rows, func(r *ifRow) bool { return r.Name == e.Port && r.Kind == model.IfWireless })
+		})
+	}
 	if q.esxi { // a hypervisor; its vSwitches serve no BRIDGE-MIB anyway
 		dev.Kind = model.KindServer
-	} else if len(bridge) > 1 || len(fdb) > 0 {
+	} else if q.cisco && len(w.Column(bsnAPName)) == 0 && ciscoAP.MatchString(dev.Model+" "+descr) {
+		dev.Kind = model.KindAP
+	} else if len(w.Column(bsnAPName)) > 0 && len(fdb) == 0 { // a wireless controller (a switch can be one too)
+		dev.Kind = model.KindOther
+	} else if len(bridge) > 1 || len(fdb) > 0 || q.cisco && 2*len(w.Column(vmVlan)) > physicalPorts(rows) {
 		dev.Kind = model.KindSwitch
 	} else if n, ok := w[sysServices].Number(); ok && n&4 != 0 {
 		dev.Kind = model.KindRouter
@@ -110,7 +135,16 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 	}
 
+	if q.cisco {
+		if !controller(snap, w) && dev.Kind == model.KindAP && hasRadio(w) {
+			ownRadios(snap, w, rows, dev.Key)
+		}
+	}
+
 	nbrs, warn := neighbors(w, byIndex, at)
+	if q.cisco {
+		cdp(snap, w, byIndex, at, dev.Key, nbrs)
+	}
 	for _, r := range rows {
 		r.DeviceKey, r.Source = dev.Key, Kind
 		snap.Interfaces = append(snap.Interfaces, r.Interface)
@@ -146,22 +180,45 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	return snap, nil
 }
 
-// entity fills model, vendor, serial and version from the ENTITY-MIB
-// chassis (class 3) at the top of the containment tree.
-func entity(w Walk, d *model.Device) {
+// physicalPorts counts the ports a cable can plug into.
+func physicalPorts(rows []*ifRow) int {
+	n := 0
+	for _, r := range rows {
+		if r.Kind.IsPhysical() {
+			n++
+		}
+	}
+	return n
+}
+
+// topChassis is the ENTITY-MIB index of the chassis (class 3) at the top of the containment tree, "" without one. In a
+// stack (class 11) that is its first member: a switch that can be stacked sits in one even when it is alone.
+func topChassis(w Walk) string {
 	class := w.Column(entPhysicalClass)
-	var best string
+	in := func(idx string) string {
+		n, _ := w[entPhysicalContainedIn+"."+idx].Number()
+		return strconv.FormatInt(n, 10)
+	}
+	best := ""
 	for idx, v := range class {
 		if n, _ := v.Number(); n != 3 {
 			continue
 		}
-		if c, _ := w[entPhysicalContainedIn+"."+idx].Number(); c != 0 {
-			continue
+		if up := in(idx); up != "0" {
+			if n, _ := class[up].Number(); n != 11 || in(up) != "0" {
+				continue
+			}
 		}
 		if best == "" || atoi(idx) < atoi(best) {
 			best = idx
 		}
 	}
+	return best
+}
+
+// entity fills model, vendor, serial and version from the ENTITY-MIB chassis.
+func entity(w Walk, d *model.Device) {
+	best := topChassis(w)
 	if best == "" {
 		return
 	}

@@ -65,7 +65,7 @@ var Cluster = []string{"ceph", "cert-manager", "cilium", "clickhouse", "cloudfla
 	"tempo", "thanos", "typesense", "valkey", "velero", "victoriametrics"}
 
 // Sources are icons of what Rackward reads that is no app of its own on Home (decision 0144).
-var Sources = []string{"caddy", "docker", "linksys", "nut", "unifi-drive"}
+var Sources = []string{"caddy", "cisco", "docker", "linksys", "nut", "unifi-drive"}
 
 // Icon is one bundled icon.
 type Icon struct {

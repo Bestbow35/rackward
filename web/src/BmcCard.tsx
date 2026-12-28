@@ -3,7 +3,7 @@
 // map's side panel and the device page.
 import { useEffect, useState } from "react";
 import { api, type BMCHost, type BMCRef, type RackItem, type TopoNode } from "./api";
-import { bmcKind, controllerCandidates, controllerKind, hostCandidates, hostName, type HostChoice } from "./bmc";
+import { bmcKind, controllerCandidates, controllerKind, hostCandidates, hostName, maybeBmc, type HostChoice } from "./bmc";
 import { useGear } from "./gear";
 import { href } from "./route";
 import { useCanEdit } from "./role";
@@ -20,10 +20,9 @@ export interface BmcSubject {
 }
 
 const serverish = (kind: string) => kind === "server" || kind === "nas";
-const looksLikeBmcVendor = (v?: string) => /dell|hewlett|\bhpe?\b|super ?micro|lenovo|cisco/i.test(v ?? "");
 
 /** Whether its management is worth a section near the top; for any other device it is a question at the end. */
-export const showsBmc = (d: BmcSubject) => serverish(d.kind) || !!d.bmc || !!d.bmc_of || looksLikeBmcVendor(d.vendor);
+export const showsBmc = (d: BmcSubject) => serverish(d.kind) || !!d.bmc || !!d.bmc_of || maybeBmc(d);
 
 export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
   d: BmcSubject;
@@ -148,10 +147,10 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
         </div>
       ) : (
         <div className="bmc-row empty">
-          {looksLikeBmcVendor(d.vendor) && <span className="muted">{d.vendor}: this may be a server's {kindHere}.</span>}
+          {maybeBmc(d) && <span className="muted">{d.vendor}: this may be a server's {kindHere}.</span>}
           {!pick && (
-            <button className={looksLikeBmcVendor(d.vendor) ? "" : "linklike small"} onClick={() => setPick("host")}>
-              {looksLikeBmcVendor(d.vendor) ? `It's the ${kindHere} of…` : "Is this an iLO / iDRAC? Say whose…"}
+            <button className={maybeBmc(d) ? "" : "linklike small"} onClick={() => setPick("host")}>
+              {maybeBmc(d) ? `It's the ${kindHere} of…` : "Is this an iLO / iDRAC? Say whose…"}
             </button>
           )}
         </div>

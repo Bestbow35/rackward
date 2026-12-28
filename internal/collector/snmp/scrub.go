@@ -4,6 +4,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/netip"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Bestbow35/rackward/internal/model"
@@ -39,17 +41,21 @@ func Scrub(w Walk, m Mapper) Walk {
 		col, idx := splitColumn(oid)
 		switch col {
 		case sysName, sysContact, sysLocation, lldpLocSysName, lldpRemSysName, apcName, upsIdentName, rPDU2IdentName,
-			vmwVmDisplayName:
+			vmwVmDisplayName, cdpCacheDeviceID, bsnAPName, dot11ClientName:
 			v = text(v, m.Name)
 		case ifName, ifDescr, ifAlias, lldpLocPortDesc, lldpRemPortDesc, mtxrOpticalName,
 			apcOutletGroupName, rPDU2OutletSwitchedName, rPDU2OutletMeteredName,
 			vmwVmNetName, vmwVmNetNetwork, hrStorageDescr:
 			v = text(v, m.Label)
-		case entPhysicalSerialNum, mtxrSerialNumber, apcSerial, rPDU2IdentSerial:
+		case entPhysicalSerialNum, mtxrSerialNumber, apcSerial, rPDU2IdentSerial, bsnAPSerial:
 			v = text(v, m.Serial)
-		case ifPhysAddress, dot1dBaseBridgeAddress, dot3adAggPortPartnerOperSystemID, vmwVmMAC:
+		case ifPhysAddress, dot1dBaseBridgeAddress, dot3adAggPortPartnerOperSystemID, vmwVmMAC, bsnAPEthernet, bsnStationAP, cldcClientAP:
 			v = macValue(v, m)
-		case vmwVmGuestOS:
+		case cdpCacheAddress, dot11ClientAddress:
+			v = ipBytes(v, m)
+		case cdpCacheDevicePort:
+			v = text(v, m.FreeText)
+		case vmwVmGuestOS, cdpCacheVersion, cdpCachePlatform, entPhysicalDescr:
 			free = append(free, oid)
 		case lldpLocChassisID:
 			v = chassisValue(v, sub(lldpLocChassisIDSubtype, idx), m)
@@ -102,7 +108,7 @@ func allRoots() []string {
 			out = append(out, rs...)
 		}
 	}
-	return append(out, powerRoots...)
+	return slices.Concat(out, powerRoots, ciscoRoots, []string{bsnAPName}, controllerRoots, dot11Roots)
 }
 
 // scrubIndex rewrites MACs / IPs carried in a table index.
@@ -118,6 +124,18 @@ func scrubIndex(col, idx, oid string, m Mapper) string {
 			if mac := macFromArcs(a[1:]); mac != "" {
 				return fmt.Sprintf("%s.%d.%s", col, a[0], macArcs(m.MAC(mac)))
 			}
+		}
+	case bsnAPName, bsnAPOperStatus, bsnAPVersion, bsnAPModel, bsnAPSerial, bsnAPAddress, bsnAPEthernet, bsnAPIfType, bsnAPIfChannel,
+		bsnAPIfOper, bsnAPIfUsers, bsnAPIfUtil, bsnStationAddress, bsnStationAP, bsnStationSlot, bsnStationStatus, bsnStationRSSI,
+		cldcClientStatus, cldcClientAP: // the MAC, and a radio's slot behind it
+		if len(a) >= 6 {
+			if mac := macFromArcs(a[:6]); mac != "" {
+				return col + "." + macArcs(m.MAC(mac)) + strings.TrimPrefix(idx, joinArcs(a[:6]))
+			}
+		}
+	case dot11ClientName, dot11ClientState, dot11ClientAddress, dot11ClientSignal: // ifIndex, the network's name, the MAC
+		if before, mac := indexMAC(idx); mac != "" && len(before) > 0 {
+			return fmt.Sprintf("%s.%d.4.119.105.102.105.%s", col, before[0], macArcs(m.MAC(mac))) // "wifi"
 		}
 	case ipAdEntIfIndex, ipAdEntNetMask:
 		if ip, err := netip.ParseAddr(idx); err == nil && ip.Is4() {
@@ -140,6 +158,27 @@ func macArcs(mac string) string {
 		return "0.0.0.0.0.0"
 	}
 	return fmt.Sprintf("%d.%d.%d.%d.%d.%d", b[0], b[1], b[2], b[3], b[4], b[5])
+}
+
+func joinArcs(a []int) string {
+	s := make([]string, len(a))
+	for i, n := range a {
+		s[i] = strconv.Itoa(n)
+	}
+	return strings.Join(s, ".")
+}
+
+// ipBytes is an IPv4 address given as its four bytes.
+func ipBytes(v Value, m Mapper) Value {
+	if len(v.Bytes) != 4 {
+		return v
+	}
+	ip, err := netip.ParseAddr(m.IP(netip.AddrFrom4([4]byte(v.Bytes)).String()))
+	if err != nil || !ip.Is4() {
+		return Value{Type: 'x', Bytes: []byte{0, 0, 0, 0}}
+	}
+	b := ip.As4()
+	return Value{Type: 'x', Bytes: b[:]}
 }
 
 func text(v Value, f func(string) string) Value {
