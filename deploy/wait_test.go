@@ -43,7 +43,8 @@ func TestWaitHealthy(t *testing.T) {
 			dir := t.TempDir()
 			script := `set -euo pipefail
 DATA="$1"; DB="$DATA/rackward.db"; INFO="auth password
-storage $DB"; T=0; UP=0; FAILED=0; PID=100; SECONDS=0
+storage $DB"; T=0; UP=0; FAILED=0; PID=100
+unset SECONDS; SECONDS=0 # bash's own keeps counting real time; once unset it is a variable like any other
 BUSY='` + busy + `'; DONE='` + done + `'
 record() { mkdir -p "$(dirname "$DB")"; : >"$DB.pre-upgrade"; printf '%s\n' "$1" >"$DB.pre-upgrade.json"; }
 copying() { : >"$DB.pre-upgrade"; }
