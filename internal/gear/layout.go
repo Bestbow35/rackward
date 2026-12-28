@@ -57,7 +57,7 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 	}
 	p := &faceplate.GearPlate{ID: g.ID, Brand: g.Brand, Model: g.Model, NetBox: g.NetBox, Checked: true,
 		ByOrder: slices.Contains([]string{"server", "storage", "computer"}, g.Kind),
-		Layout:  &faceplate.Layout{Model: g.Model, HeightU: g.U}}
+		Layout:  &faceplate.Layout{Model: g.Model, HeightU: g.U, Look: g.Look}}
 	var ports []netPort // the network ports, in the layout's order
 	var keys []string   // the key of every position, console sockets too
 	// One counter for the whole device: a group's numbers go on from the one

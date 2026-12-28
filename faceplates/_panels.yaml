@@ -727,6 +727,9 @@ panels:
     models:
       - "cisco-c1300-16xts"
       - "cisco-c1300-24xts"
+  - panel: "c:2o p:2o x:2o"
+    models:
+      - "ubiquiti-enterprise-fortress-gateway"
   - panel: "c:2o s"
     models:
       - "cisco-firepower-2110"

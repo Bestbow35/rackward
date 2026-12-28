@@ -14,7 +14,8 @@ groups:
     name_pattern: "Port {n}"
   - type: rj45
     count: 1
-    rows: 1
+    rows: 2
+    order: even-top
     label: "WAN"
     name_pattern: "Port {n}"
   - type: sfp+

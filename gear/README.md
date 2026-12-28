@@ -16,4 +16,7 @@ once released.
 
 Left out for now, because their spec still has a `todo`: see `todo:` in `specs.yaml`. `grep -B6 'todo:' gear/specs.yaml` lists them.
 
+For a model without a NetBox slug, the optional `look` uses the same finish, display and
+alignment words as `faceplates/_looks.yaml`. Leave it out to keep the default appearance.
+
 No photos, logos or drawings from makers in the repository.

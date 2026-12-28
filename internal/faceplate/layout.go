@@ -128,7 +128,7 @@ func (l *Layout) Validate() error {
 	if l.HeightU < 0 || l.HeightU > 50 {
 		return errors.New("height_u: must be 0–50")
 	}
-	if err := checkLook(l.Look); err != nil {
+	if err := CheckLook(l.Look); err != nil {
 		return err
 	}
 	total := 0

@@ -171,7 +171,7 @@ func TestUDMSEAndLite16Layout(t *testing.T) {
 		return [3]int{-1}
 	}
 	want := map[string][3]int{"Port 1": {0, 0, 0}, "Port 2": {0, 1, 0}, "Port 7": {0, 0, 3}, "Port 8": {0, 1, 3},
-		"Port 9": {1, 0, 0}, "Port 10": {2, 0, 0}, "Port 11": {2, 1, 0}}
+		"Port 9": {1, 1, 0}, "Port 10": {2, 0, 0}, "Port 11": {2, 1, 0}}
 	for n, w := range want {
 		if got := pos(n); got != w {
 			t.Errorf("UDM-SE %s at %v, want %v", n, got, w)

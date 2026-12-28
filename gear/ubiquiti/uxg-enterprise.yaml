@@ -1,0 +1,22 @@
+brand: Ubiquiti
+model: UXG-Enterprise
+name: Gateway Enterprise
+category: network
+kind: router
+look: silver screen right
+match: [UXGENT, UniFi Gateway Enterprise]
+u: 1
+mm: [442.4, 325, 43.7]
+mount: rack19
+watts: 82
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 2.5G, count: 2, rows: 2, titles: [WAN, LAN]}
+    - {type: sfp+, speed: 10G, count: 2, rows: 2, start: 3}
+    - {type: sfp28, speed: 25G, count: 2, rows: 2, start: 5, titles: [WAN, LAN]}
+rear:
+  checked: true
+  groups: [{type: c14, label: PSU1}, {type: c14, label: PSU2, gap: 3}]
+source: https://techspecs.ui.com/unifi/cloud-gateways/uxg-enterprise
+seen: page

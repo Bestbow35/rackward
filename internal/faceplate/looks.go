@@ -19,7 +19,8 @@ var (
 	lookWords = []string{"desk", "screen", "left", "center", "right"}
 )
 
-func checkLook(look string) error {
+// CheckLook validates the drawing preset used by both faceplates and gear.
+func CheckLook(look string) error {
 	for i, w := range strings.Fields(look) {
 		if i == 0 && !slices.Contains(finishes, w) {
 			return fmt.Errorf("look: %q is not a finish (%s)", w, strings.Join(finishes, ", "))
@@ -52,13 +53,13 @@ func ParseLooks(b []byte) (Looks, error) {
 		return l, err
 	}
 	for v, look := range f.Vendors {
-		if err := checkLook(look); err != nil {
+		if err := CheckLook(look); err != nil {
 			return l, fmt.Errorf("vendors.%s: %w", v, err)
 		}
 		l.vendors[strings.ToLower(v)] = look
 	}
 	for i, g := range f.Looks {
-		if err := checkLook(g.Look); err != nil {
+		if err := CheckLook(g.Look); err != nil {
 			return l, fmt.Errorf("looks[%d]: %w", i, err)
 		}
 		for _, m := range g.Models {

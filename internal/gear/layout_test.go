@@ -226,7 +226,8 @@ func TestSocketText(t *testing.T) {
 	}
 }
 
-// The screen and port alignment must not change which socket a cable uses.
+// The physical layout must preserve cable endpoints even when the controller
+// reports interfaces out of order. Only gear models have permanent socket IDs.
 func TestUniFiFronts(t *testing.T) {
 	l, err := Load(files.FS)
 	if err != nil {
@@ -236,45 +237,107 @@ func TestUniFiFronts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const (
+		rack = "silver screen right"
+		desk = "white desk center"
+	)
 	for _, c := range []struct {
-		code, look  string
-		copper, sfp int
+		code, look    string
+		copper, fiber int
+		sockets       bool
 	}{
-		{"UDMPRO", "silver screen right", 9, 2},    // Dream Machine Pro
-		{"USL8A", "silver screen right", 0, 8},     // USW-Aggregation
-		{"USLP24P", "silver screen right", 24, 2},  // USW-Pro-24-PoE
-		{"USPM16P", "silver screen center", 16, 2}, // USW-Pro-Max-16-PoE
+		{"UDMPRO", rack, 9, 2, true},                     // UDM-Pro
+		{"UDMPROSE", rack, 9, 2, true},                   // UDM-SE
+		{"UDMPROMAX", rack, 9, 2, true},                  // UDM-Pro-Max
+		{"UXGPRO", rack, 2, 2, false},                    // UXG-Pro
+		{"UXGENT", rack, 2, 4, true},                     // UXG-Enterprise
+		{"UDMENT", rack, 2, 4, false},                    // EFG
+		{"UGW4", "silver right", 4, 2, false},            // USG-PRO-4
+		{"UCGF", desk, 5, 2, true},                       // UCG-Fiber
+		{"UCGMAX", desk, 5, 0, true},                     // UCG-Max
+		{"UDRULT", desk, 5, 0, true},                     // UCG-Ultra
+		{"UCGA6AD", "graphite desk center", 5, 1, true},  // UCG-Industrial
+		{"UXGA6AA", desk, 5, 2, true},                    // UXG-Fiber
+		{"UXGB", desk, 5, 0, false},                      // UXG-Max
+		{"UXG", desk, 2, 0, false},                       // UXG-Lite
+		{"UEX", desk, 2, 0, false},                       // UX
+		{"UX7", desk, 2, 0, false},                       // UX7
+		{"UDM", desk, 5, 0, false},                       // UDM
+		{"UDR", desk, 5, 0, true},                        // UDR
+		{"UDR7", desk, 4, 1, true},                       // UDR7
+		{"UDR5G", desk, 4, 1, true},                      // UDR-5G-Max
+		{"USL8A", rack, 0, 8, true},                      // USW-Aggregation
+		{"USLP24P", rack, 24, 2, true},                   // USW-Pro-24-PoE
+		{"USPM16P", "silver screen center", 16, 2, true}, // USW-Pro-Max-16-PoE
 	} {
 		t.Run(c.code, func(t *testing.T) {
-			ifs := live(ports(1, c.copper+c.sfp, "Port %d")...)
+			ifs := live(ports(1, c.copper+c.fiber, "Port %d")...)
 			for i := c.copper; i < len(ifs); i++ {
 				ifs[i].Kind = model.IfSFPPlus
+				if c.code == "UGW4" {
+					ifs[i].Kind = model.IfSFP
+				}
+				if c.fiber == 4 && i >= 4 {
+					ifs[i].Kind = model.IfSFP28
+				}
 			}
 			slices.Reverse(ifs)
 			fp := r.Resolve(t.Context(), faceplate.Device{Vendor: "Ubiquiti", ModelCode: c.code}, ifs, false)
 			if fp.Look != c.look {
 				t.Errorf("look = %q, want %q", fp.Look, c.look)
 			}
-			n := 0
+			count := 0
 			for _, g := range fp.Groups {
 				for _, s := range g.Ports {
-					n++
-					key := "p" + strconv.Itoa(n)
-					if n > c.copper {
-						key = "s" + strconv.Itoa(n-c.copper)
+					count++
+					n := count
+					if c.code == "UCGMAX" {
+						n = len(ifs) + 1 - count
 					}
-					if s.Number != n || s.Socket != key || s.Interface != fmt.Sprintf("Port %d", n) {
-						t.Errorf("port %d: %+v, want socket %s", n, s, key)
+					if s.Number != n || s.Index != n || s.Interface != fmt.Sprintf("Port %d", n) {
+						t.Errorf("position %d: %+v, want port %d", count, s, n)
 					}
-					// The UDM Pro's RJ45 WAN jack sits beside the lower SFP+ cage.
-					if c.code == "UDMPRO" && n >= 9 && (g.Rows != 2 || s.Row != n%2) {
-						t.Errorf("port %d: row %d of %d, want row %d of 2", n, s.Row, g.Rows, n%2)
+					if c.sockets {
+						key := "p" + strconv.Itoa(n)
+						if n > c.copper {
+							key = "s" + strconv.Itoa(n-c.copper)
+						}
+						if s.Socket != key {
+							t.Errorf("port %d: socket %q, want %q", n, s.Socket, key)
+						}
+					}
+					switch c.code {
+					case "UDMPRO", "UDMPROSE", "UDMPROMAX":
+						// RJ45 WAN port 9 sits beside the lower SFP+ cage.
+						if n >= 9 && (g.Rows != 2 || s.Row != n%2) {
+							t.Errorf("port %d: row %d of %d, want row %d of 2", n, s.Row, g.Rows, n%2)
+						}
+					case "UXGPRO", "UXGENT", "UDMENT":
+						if g.Rows != 2 || s.Row != (n-1)%2 {
+							t.Errorf("port %d: expected paired rows", n)
+						}
+					case "UDM", "UDR", "UDR7", "UDR5G":
+						if g.Cols != 1 || (count > 1 && s.Row == 0 && !g.Break) {
+							t.Errorf("port %d: expected a single vertical column", n)
+						}
 					}
 				}
 			}
-			if n != len(ifs) || len(fp.Extra) != 0 {
-				t.Errorf("got %d slots for %d ports, extra %v", n, len(ifs), fp.Extra)
+			if count != len(ifs) || len(fp.Extra) != 0 {
+				t.Errorf("got %d slots for %d ports, extra %v", count, len(ifs), fp.Extra)
 			}
 		})
+	}
+}
+
+func TestGearRejectsUnknownLook(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := *l.Get("ubiquiti-uxg-enterprise")
+	g.Look = "silver unknown"
+	if l.Check(&g) == nil {
+		t.Error("accepted an unknown look on a gear model")
 	}
 }

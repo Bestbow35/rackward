@@ -1,0 +1,22 @@
+brand: Ubiquiti
+model: UDR
+name: Dream Router
+category: network
+kind: router
+look: white desk center
+match: [Dream Router, UniFi Dream Router]
+u: 0
+mm: [110, 110, 184.1]
+mount: desk
+watts: 19.37
+poe: 40
+rear:
+  checked: true
+  groups:
+    - {type: card}
+    - {type: rj45, speed: 1G, count: 2, rows: 2, below: true}
+    - {type: rj45, speed: 1G, poe: poe, count: 2, rows: 2, break: true}
+    - {type: rj45, speed: 1G, break: true, titles: [WAN]}
+    - {type: c8, below: true}
+source: https://techspecs.ui.com/unifi/cloud-gateways/udr
+seen: page
