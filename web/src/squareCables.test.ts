@@ -65,6 +65,21 @@ describe("squareCables", () => {
     expect(new Set(cs.map((c) => r.get(c.id)!.bundle?.id)).size).toBe(1);
     expect(cs.map((c) => path(r.get(c.id)).at(-1))).toEqual([0, 1, 2, 3].map((i) => ({ x: i * 256 + 115, y: 400 })));
 
+    // One of them shows its sockets: the bundle's cable goes on into its own, from above and from below.
+    for (const [boxes, side] of [[row, "top"], [new Map([...row, ["sw", switchAt(0, 800)]]), "bottom"]] as const) {
+      const into = { bottom: { edge: 40, path: [{ x: 40, y: 100 }, { x: 40, y: 16 }] }, top: { edge: 190, path: [{ x: 190, y: 0 }, { x: 190, y: 16 }] } };
+      for (const turn of [false, true]) {
+        const mixed = cs.map((c, i): Cable => (i !== 2 ? c : turn ? { ...c, source: c.target, target: c.source, aPlug: into, bPlug: c.aPlug } : { ...c, bPlug: into }));
+        const { lines, bundles, plugged } = squareCables(boxes, mixed);
+        expect(bundles[0]!.ids).toHaveLength(4);
+        const end = lines.get("03")!.at(turn ? 0 : -1)!;
+        expect(end).toEqual({ x: 512 + into[side].edge, y: side === "top" ? 400 : 500 });
+        expect((turn ? plugged.get("03")!.a : plugged.get("03")!.b)!.lines.at(-1)).toEqual(into[side].path.map((p) => ({ x: 512 + p.x, y: 400 + p.y })));
+        expect(plugged.get("02")!.b).toBeUndefined();
+        expect(check(boxes, mixed)).toEqual([]);
+      }
+    }
+
     // As Line up sets them: rows 16 px apart, too close for cables between them.
     const grid = new Map([["sw", switchAt(0, 0)], ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [`d${i}`, card((i % 3) * 254, 400 + Math.floor(i / 3) * 116)] as [string, Box])]);
     const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => cable(`d${i}`, i + 1));

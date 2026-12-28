@@ -1,6 +1,6 @@
-# 0174 — Optional server cards on the network map
+# 0176 — Optional server cards on the network map
 
-Status: proposed
+Status: accepted
 Date: 2026-12-28
 
 ## Context
@@ -33,6 +33,9 @@ management interface appears separately if there is no such socket.
 The strip omits power, serial and other non-network connectors. Hide
 the strip and its cable anchors together when the option is off.
 
+The card keeps the name of the device as its title, with the model below it.
+A cable that shares a bundle along a row of devices goes on into its socket.
+
 ## Consequences
 
 The map requests ports for servers with guests only while all three
@@ -40,4 +43,6 @@ options are active. A failed port lookup can fall back to known cables.
 An eight-socket strip fits the default card. For larger sets, show cabled
 interfaces first. If more than eight still remain, show the count and
 route cables to the card edge. No extra machine or relationship is stored.
+Beside a column or in a grid of devices, a bundled cable ends at the side of
+the card, not in the socket.
 Unrelated host records stay separate, even when names or addresses match.

@@ -268,7 +268,10 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares 
         }
         // A lane along the row, and into their tops; along the first row of a grid, and down beside each column.
         const into: { entries: Entry[]; cost: number }[] = [];
-        if (g.as === "row") into.push({ cost: 0, entries: g.runs.map((run, i): Entry => ({ run, lo: low[i]!, at: "top", x: low[i]!.x + low[i]!.w / 2 + run.c.offset, y: low[i]!.y, side: 0, start: startOf(run, t) })) });
+        if (g.as === "row") into.push({ cost: 0, entries: g.runs.map((run, i): Entry => {
+          const socket = plugOf(run, "to")?.[t === 1 ? "top" : "bottom"]; // a server's (decision 0176)
+          return { run, lo: low[i]!, at: "top", x: low[i]!.x + (socket ? socket.edge : low[i]!.w / 2 + run.c.offset), y: low[i]!.y, side: 0, start: startOf(run, t), fixed: !!socket };
+        }) });
         else
           for (const side of [-1, 1] as const) {
             const cols: number[][] = [];

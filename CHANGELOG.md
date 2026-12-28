@@ -16,6 +16,10 @@ source carries; set it to the new number with the release's section.
 - **Stackable switches show their model and serial** over SNMP, whoever made them.
 - **HPE iLO 4: both power supplies, and no false temperature alarms.** iLO gives all its power supplies one name, so only the first was shown and a fault in the second stayed hidden. And a sensor without a
   limit says 0 °C, which was taken as the limit. Thanks to Eltarius for finding both.
+- **Server cards** on the map (*View → Server cards*, off until you turn it on): a server, its iLO or iDRAC and its VMs and containers on one card, with the network ports the cables go into. By Eltarius.
+- **UniFi gateways and switches look like the real ones:** the ports of 25 gateways and three switches are where they are on the hardware, the Dream Machine Beast, Dream Wall and Enterprise Firewall Core
+  among them, and cables go around neighbouring sockets. By Eltarius.
+- **UniFi: no more warning about an `mld0` port** on every scan for a device bridged over Wi-Fi 7 multi-link. By secman101.
 
 ## v1.28.0 — 2026-12-28
 

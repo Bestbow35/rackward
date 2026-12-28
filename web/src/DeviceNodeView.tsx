@@ -109,7 +109,6 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const picture = pictureOf(d);
   const what = (picture && pictureName[picture]) || (kindLabel[d.kind] ?? d.kind);
   const model = d.model_name || d.model || d.vendor;
-  const hardware = data.server && (d.model_name || d.model);
   const cls = `node node-${d.kind} ${data.server ? "server-card" : ""} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
   const wrong = [noDataText(d), ...(data.problem?.lines ?? [])].filter((x, i, all) => x && all.indexOf(x) === i).map((x) => `\n${x}`).join("");
   const handles = (
@@ -213,13 +212,13 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
       <div className="node-top">
         <DeviceIcon d={d} />
         <div className="node-body">
-          <div className="node-name" title={hardware || undefined}>{hardware || d.name || d.mgmt_ip}</div>
+          <div className="node-name">{d.name || d.mgmt_ip}</div>
           {/* Zoomed out, only the one fact that matters most. */}
           <div className={`node-far ${data.mark?.note ? "said" : ""}`}>
             {port}
             {data.mark?.note || keyFact(data)}
           </div>
-          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{instead(data, "") || <ModelAndIP model={hardware ? d.name : model} d={d} />}</div>
+          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{instead(data, "") || <ModelAndIP model={model} d={d} />}</div>
         </div>
         {/* Quiet when it's fine (decision 0112): a dot; anything else is said. */}
         {st === "up" || st === "nodata" ? <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
