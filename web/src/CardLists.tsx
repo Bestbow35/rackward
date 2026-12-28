@@ -3,10 +3,11 @@
 
 import { createContext, useContext, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { MapCard } from "./api";
-import { CARD_MAX_W, CARD_MIN_H, has, listColumns, listed, MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
+import { CARD_MAX_W, CARD_MIN_H, has, listColumns, listed, listedGuests, MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
 import { Icon } from "./Icons";
 import { NODE_W } from "./layout";
-import { statusText } from "./status";
+import { noDataText, statusOf, statusText } from "./status";
+import { href } from "./route";
 
 export interface CardEditor {
   hold: (id: string, on: boolean) => void; // while a card is being resized: nothing is read or laid out anew
@@ -81,7 +82,8 @@ function CardButton({ className, onClick, children, ...more }: { className: stri
 export function CardLists({ id, details, card }: { id: string; details: CardDetails; card?: MapCard }) {
   const edit = useContext(CardEdit);
   const [scrolls, setScrolls] = useState(false); // more in it than its height shows: the wheel is the list's, not the map's
-  const { services, stopped, pools } = details;
+  const { services, stopped, pools, host } = details;
+  const guests = host?.guests.slice(0, listedGuests(details, card)) ?? [];
   const w = card?.w ?? NODE_W;
   const cols = listColumns(w);
   const shown = services.slice(0, listed(details, card));
@@ -122,7 +124,38 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
           )}
         </div>
       )}
-      {(services.length > 0 || stopped.length > 0) && (
+      {host && (
+        <div className="node-detail server-guests">
+          {fold("no-running", host.os || "Guests", String(host.guests.length))}
+          {!has(card, "no-running") && (
+            <>
+              {guests.map((g) => {
+                const state = statusOf(g);
+                const type = g.guest_kind === "lxc" ? "LXC" : "VM";
+                const label = [type, g.guest_id, g.name, g.mgmt_ip, noDataText(g) || statusText[state]].filter(Boolean).join(" · ");
+                return (
+                  <a key={g.id} href={href({ page: "device", id: g.id })} className="server-guest nodrag nokey"
+                    title={label} aria-label={label} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                    <i className={`node-dot dot-${state}`} />
+                    <b>{type}</b>
+                    {g.guest_id && <small>{g.guest_id}</small>}
+                    <span>{g.name || g.hostname}</span>
+                    {g.mgmt_ip && <small>{g.mgmt_ip}</small>}
+                  </a>
+                );
+              })}
+              {host.guests.length > MAX_SERVICES && (
+                <CardButton className="nd-more" onClick={() => guests.length < host.guests.length
+                  ? set("all", true, "Listed everything on")
+                  : edit?.change(id, { ...withWord(card, "all", false), h: undefined }, "Shortened the list of")}>
+                  {guests.length < host.guests.length ? `Show all ${host.guests.length}` : "Show fewer"}
+                </CardButton>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {!host && (services.length > 0 || stopped.length > 0) && (
         <div className="node-detail">
           {fold("no-running", "Running", `${services.length}`)}
           {!has(card, "no-running") && (

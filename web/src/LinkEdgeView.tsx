@@ -38,6 +38,10 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
 
   const { path, mid, long, la, lb, tightA, tightB, tightMid, miniMid, pa, pb } = data.route;
 
+  const endpoint = (node: InternalNode, id?: string) => {
+    const { device, server } = node.data as DeviceNodeData;
+    return server?.controller && server.controller.id === id ? server.controller.name : device.name;
+  };
   const fast = data.speedMbps >= 10000;
   const { color, base } = look(data);
   const pointed = !!data.pointed;
@@ -92,7 +96,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
           </svg>
         )}
         {data.tip && (
-          <LinkTip data={data} at={mid} color={color} from={(s.data as DeviceNodeData).device.name} to={(t.data as DeviceNodeData).device.name} />
+          <LinkTip data={data} at={mid} color={color} from={endpoint(s, data.links[0]?.a.device_id)} to={endpoint(t, data.links[0]?.b.device_id)} />
         )}
         {label(data.aLabel, la, tightA)}
         {label(data.bLabel, lb, tightB)}
