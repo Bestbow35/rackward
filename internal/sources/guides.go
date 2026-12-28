@@ -1051,7 +1051,7 @@ var guides = map[string]kindInfo{
 			},
 			Check: "The window answers only GET /config/apps/http; anything else gets 403.",
 			Tips: []string{
-				"Made the window before v1.27.2? Change its path line from /config /config/* to /config/apps/http: the whole config holds your DNS provider's API key if Caddy uses a DNS challenge.",
+				"Made the window before v1.28.0? Change its path line from /config /config/* to /config/apps/http: the whole config holds your DNS provider's API key if Caddy uses a DNS challenge.",
 				"\"unrecognized directive: basic_auth\": Caddy older than 2.8 (Debian's own package) calls it basicauth.",
 				"A name is missing: sites that only serve files or redirect aren't listed, because no app stands behind them.",
 				"401: the password doesn't match the hash. 502: the admin API is off (admin off) or listens somewhere else.",

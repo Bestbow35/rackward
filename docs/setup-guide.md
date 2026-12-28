@@ -2169,7 +2169,7 @@ Instead add a **read-only window** to your Caddyfile: a site on another port tha
 }
 ```
 Not the whole `/config`: with a DNS challenge it holds your DNS provider's API key in plain text, also when the Caddyfile
-takes it from the environment. **A window made before v1.27.2** passes `/config /config/*`: it keeps working, but change its
+takes it from the environment. **A window made before v1.28.0** passes `/config /config/*`: it keeps working, but change its
 `path` line to the one above. Keep the password: `apps/http` can still hold password hashes and headers set for an app.
 
 `systemctl reload caddy`, then verify from the Rackward host:
