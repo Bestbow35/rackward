@@ -17821,3 +17821,107 @@ button.ac-to-quiet[aria-expanded="true"] {
     display: none;
   }
 }
+
+/* Server cards use the usual node shell, list scroll area and resize grip. */
+.server-ports {
+  display: flex;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 11px;
+  border-bottom: 1px solid #838c98;
+  background: linear-gradient(#dae0e6, #a4afbd);
+  color: #162033;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font: 600 10px/15px var(--font);
+}
+.server-ports > div {
+  height: 100%;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.server-ports svg {
+  display: block;
+  margin-inline: auto;
+}
+.server-ports span,
+.server-controller span,
+.server-guest span,
+.server-guest small,
+.server-controller small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+}
+.server-controller,
+.server-guest {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  height: 25px;
+}
+.server-ports .bmc-tag {
+  width: fit-content;
+  font-size: 9px;
+  padding-inline: 2px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.server-controller {
+  background: color-mix(in srgb, var(--k) 9%, transparent);
+  border-top: 1px solid var(--node-border);
+  padding: 0 11px;
+  height: 28px;
+}
+.server-guest span,
+.server-controller span {
+  flex: 1;
+  text-align: left;
+}
+.server-guest small,
+.server-controller small {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  max-width: 42%;
+}
+.server-controller:hover,
+.server-guest:hover {
+  text-decoration: underline;
+}
+.server-guest b {
+  font: 700 9px/15px var(--font);
+  background: color-mix(in srgb, var(--k) 13%, transparent);
+  color: var(--k);
+  width: 25px;
+  text-align: center;
+  border-radius: 4px;
+}
+.server-guests .nd-fold {
+  white-space: nowrap;
+  overflow: hidden;
+}
+.server-guests.node-detail {
+  padding-block: 8px 7px;
+}
+.server-card .node-top {
+  position: relative;
+}
+.server-card .node-top .node-name {
+  font-size: 12px;
+}
+.server-card .node-top .node-icon {
+  width: 29px;
+  height: 29px;
+  padding: 5px;
+}
+.server-card .node-top .node-icon.pic {
+  padding: 0;
+}

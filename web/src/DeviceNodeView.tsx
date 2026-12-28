@@ -4,6 +4,8 @@ import type { MapCard, TopoNode, WirelessLink } from "./api";
 import { CardGrip, CardLists } from "./CardLists";
 import { Icon } from "./Icons";
 import type { Front } from "./front";
+import { ControllerRow, ServerPorts } from "./ServerPanelView";
+import type { ServerPanel } from "./serverCards";
 import { FrontView } from "./FrontView";
 import { DeviceIcon } from "./DevicePicture";
 import { pictureName, pictureOf } from "./devicePicture";
@@ -29,6 +31,7 @@ export interface DeviceNodeData extends Record<string, unknown> {
   problem?: Problem; // what is wrong with it
   port?: { tag: string; title: string }; // where it is plugged in
   fold?: Fold; // not a device: the clients of one
+  server?: ServerPanel;
   front?: Front; // a router or switch drawn as the hardware it is
   frontX?: number; // where that card starts, from the node's own left
   details?: CardDetails; // what's running on it, its pools and drives
@@ -106,7 +109,8 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const picture = pictureOf(d);
   const what = (picture && pictureName[picture]) || (kindLabel[d.kind] ?? d.kind);
   const model = d.model_name || d.model || d.vendor;
-  const cls = `node node-${d.kind} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
+  const hardware = data.server && (d.model_name || d.model);
+  const cls = `node node-${d.kind} ${data.server ? "server-card" : ""} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
   const wrong = [noDataText(d), ...(data.problem?.lines ?? [])].filter((x, i, all) => x && all.indexOf(x) === i).map((x) => `\n${x}`).join("");
   const handles = (
     <>
@@ -203,18 +207,19 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
     );
   }
   return (
-    <div className={cls} style={data.details && { width: card?.w, maxHeight: card?.h }} title={`${what}, ${statusText[st]}${wrong}`}>
+    <div className={cls} style={data.details && { width: card?.w, maxHeight: data.server && card?.h ? Math.max(card.h, 214) : card?.h }} title={`${what}, ${statusText[st]}${wrong}`}>
       {handles}
+      {data.server && <ServerPorts panel={data.server} />}
       <div className="node-top">
         <DeviceIcon d={d} />
         <div className="node-body">
-          <div className="node-name">{d.name || d.mgmt_ip}</div>
+          <div className="node-name" title={hardware || undefined}>{hardware || d.name || d.mgmt_ip}</div>
           {/* Zoomed out, only the one fact that matters most. */}
           <div className={`node-far ${data.mark?.note ? "said" : ""}`}>
             {port}
             {data.mark?.note || keyFact(data)}
           </div>
-          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{instead(data, "") || <ModelAndIP model={model} d={d} />}</div>
+          <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{instead(data, "") || <ModelAndIP model={hardware ? d.name : model} d={d} />}</div>
         </div>
         {/* Quiet when it's fine (decision 0112): a dot; anything else is said. */}
         {st === "up" || st === "nodata" ? <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
@@ -259,7 +264,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
             {data.problem.alerts} alert{data.problem.alerts === 1 ? "" : "s"}
           </span>
         )}
-        {d.bmc && (
+        {d.bmc && !data.server?.controller && (
           <span className={`nf bmc s-${d.bmc.status}`} title={`${bmcKind(d.vendor, d.model, d.bmc.vendor)}: ${d.bmc.name}${d.bmc.mgmt_ip ? ` (${d.bmc.mgmt_ip})` : ""}, ${d.bmc.status}`}>
             <i className={`node-dot dot-${d.bmc.status}`} />
             {bmcKind(d.vendor, d.model, d.bmc.vendor)}
@@ -267,6 +272,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         )}
         <span className="nf kind">{what}</span>
       </div>
+      {data.server && <ControllerRow panel={data.server} />}
       {data.details && <CardLists id={d.id} details={data.details} card={card} />}
       {edits && data.details && <CardGrip id={d.id} name={d.name || d.mgmt_ip || "the card"} card={data.card} onLive={setLive} />}
     </div>
