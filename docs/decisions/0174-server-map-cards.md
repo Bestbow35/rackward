@@ -25,11 +25,13 @@ The controller stays selectable. Project the drawn ends of its cables onto
 the server while keeping their original IDs, endpoints and VLAN data.
 
 With **Real fronts** enabled, reuse the ports API to draw a network strip.
-Use the resolved socket order and any pinned interfaces. A dedicated BMC
-socket takes the controller's cable. An additional management interface
-appears separately if there is no such socket. The strip omits power,
-serial and other non-network connectors. Hide the strip and its cable
-anchors together when the option is off.
+Use the resolved socket order and any pinned interfaces. Group adjacent
+network ports and leave extra room around management sockets as space
+allows. Draw sockets and cable endpoints from the same layout on resize.
+A dedicated BMC socket takes the controller's cable. An additional
+management interface appears separately if there is no such socket.
+The strip omits power, serial and other non-network connectors. Hide
+the strip and its cable anchors together when the option is off.
 
 ## Consequences
 

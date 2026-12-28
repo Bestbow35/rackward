@@ -117,9 +117,32 @@ function networkStrip(panel: ServerPanel, data: Ports): ServerPanel["jacks"] {
 export const JACK_Y = 16;
 const inset = 12;
 
-/** Centers shared by the rendered jacks and their cable endpoints. */
-export function jackX(i: number, count: number, w: number): number {
-  return inset + (i + 0.5) * (w - 2 * inset) / count;
+// Keep the physical order, including controllers on the left. The strip
+// and cable router share the same layout at every card width.
+export function jackLayout(jacks: ServerPanel["jacks"], width: number) {
+  if (!jacks.length || jacks.length > 8) return [];
+  const room = width - 2 * inset;
+  const breaks = jacks.map((jack, i) => i > 0 && !!jack.management !== !!jacks[i - 1]!.management);
+  const gaps = breaks.filter(Boolean).length;
+  const mgmt = jacks.filter((j) => j.management).length;
+  const lan = jacks.length - mgmt;
+  // Keep the labels legible on a narrow card, especially iDRAC.
+  const spare = Math.max(0, room - 22 * lan - 34 * mgmt);
+  const preferred = Math.max(8, (room - 36 * jacks.length) / (gaps || 1));
+  const gap = gaps ? Math.min(32, preferred, spare / gaps) : 0;
+  const available = room - gap * gaps;
+  const pitch = Math.min(40, available / jacks.length);
+  const controller = mgmt && lan ? Math.max(pitch, Math.min(34, (available - 22 * lan) / mgmt)) : pitch;
+  const network = lan ? (pitch * jacks.length - mgmt * controller) / lan : pitch;
+  let left = (width - pitch * jacks.length - gap * gaps) / 2;
+  return jacks.map((jack, i) => {
+    const before = breaks[i] ? gap : 0;
+    const size = jack.management ? controller : network;
+    left += before;
+    const x = left + size / 2;
+    left += size;
+    return { x, size, before };
+  });
 }
 
 export function serverPlug(panel: ServerPanel, links: { id: string }[], w: number, h: number): { top: Plug; bottom: Plug } | undefined {
@@ -129,13 +152,14 @@ export function serverPlug(panel: ServerPanel, links: { id: string }[], w: numbe
   // Keep the cable on the card edge if any socket is missing.
   if (first == null || first < 0 || others.includes(-1)) return;
 
-  const x = jackX(first, count, w);
+  const slots = jackLayout(panel.jacks, w);
+  const x = slots[first]!.x;
   // Up to four cables fit on either side, outside the guest list.
   const margin = 2 + Math.min(first, count - 1 - first) * 2.5;
-  const edge = x <= w / 2 ? margin : w - margin;
+  const edge = first < count / 2 ? margin : w - margin;
   const join = 5;
   const more = others.map((i) => {
-    const from = jackX(i, count, w);
+    const from = slots[i]!.x;
     return [{ x: from, y: JACK_Y }, { x: from, y: join }, { x, y: join }];
   });
   return {

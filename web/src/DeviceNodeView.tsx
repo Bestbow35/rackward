@@ -209,7 +209,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   return (
     <div className={cls} style={data.details && { width: card?.w, maxHeight: data.server && card?.h ? Math.max(card.h, 214) : card?.h }} title={`${what}, ${statusText[st]}${wrong}`}>
       {handles}
-      {data.server && <ServerPorts panel={data.server} />}
+      {data.server && <ServerPorts panel={data.server} width={card?.w} />}
       <div className="node-top">
         <DeviceIcon d={d} />
         <div className="node-body">

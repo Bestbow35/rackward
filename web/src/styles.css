@@ -17836,9 +17836,13 @@ button.ac-to-quiet[aria-expanded="true"] {
   text-align: center;
   font: 600 10px/15px var(--font);
 }
+/* Allow for the thicker border on an offline host without shifting the sockets. */
+.node.st-down .server-ports {
+  margin: -1px -1px 0;
+}
 .server-ports > div {
   height: 100%;
-  flex: 1 1 0;
+  flex: none;
   min-width: 0;
 }
 .server-ports svg {

@@ -1,24 +1,28 @@
 import { controllerKind } from "./bmc";
-import { JACK_Y, type ServerPanel } from "./serverCards";
+import { NODE_W } from "./layout";
+import { JACK_Y, jackLayout, type ServerPanel } from "./serverCards";
 import { href } from "./route";
 import { noDataText, statusOf, statusText } from "./status";
 
-// A network-only strip in faceplate order where known. The same equal-width columns
-// are used by jackX when cables enter the card, including during a resize.
-export function ServerPorts({ panel }: { panel: ServerPanel }) {
+// The same compact columns and management gaps drive the cable endpoints.
+export function ServerPorts({ panel, width = NODE_W }: { panel: ServerPanel; width?: number }) {
   const { jacks } = panel;
+  const slots = jackLayout(jacks, width);
   if (!jacks.length) return null;
   return (
     <div className="server-ports">
-      {jacks.length > 8 ? <span title={jacks.map((j) => j.title).join("\n")}>{jacks.length} connected interfaces</span> : jacks.map((j) => (
-        <div key={j.id || j.label} title={j.title}>
+      {jacks.length > 8 ? <span title={jacks.map((j) => j.title).join("\n")}>{jacks.length} connected interfaces</span> : jacks.map((j, i) => (
+        <div key={j.id || j.label} title={j.title} style={{ width: slots[i]!.size, marginLeft: slots[i]!.before }}>
           <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true" style={{ marginTop: JACK_Y - 9 }}>
             <rect width="20" height="16" rx="2" fill="#232936" />
             {j.management && <rect x="1" y="1" width="18" height="14" rx="2" fill="none" stroke="#7c5cd6" strokeWidth="2" />}
             <path d="M3 3h14v8h-4v2H7v-2H3Z" fill={j.color || "#0c121c"} />
             <path d="M6 3v3m2-3v3m2-3v3m2-3v3m2-3v3" stroke="#151b28" strokeOpacity=".6" />
           </svg>
-          <span className={j.management ? "bmc-tag" : undefined}>{j.label}</span>
+          <span className={j.management ? "bmc-tag" : undefined}
+            style={!j.management && j.label.length > 4 && slots[i]!.size < 39 ? { fontSize: 9 } : undefined}>
+            {j.label}
+          </span>
         </div>
       ))}
     </div>

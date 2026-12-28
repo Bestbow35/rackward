@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Ports, TopoLink, TopoNode, Topology } from "./api";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import type { CardDetails } from "./cardDetails";
-import { JACK_Y, jackX, serverCards, serverPlug } from "./serverCards";
+import { JACK_Y, jackLayout, serverCards, serverPlug } from "./serverCards";
 
 const node = (id: string, fields: Partial<TopoNode> = {}) =>
   ({ id, name: id, kind: "other", present: true, status: "up", ...fields }) as TopoNode;
@@ -86,15 +86,14 @@ describe("server cable geometry", () => {
   });
 
   it("uses the same centers at different card sizes and a distinct margin lane for each jack", () => {
-    expect(jackX(0, 1, 320)).toBe(160);
-    expect(jackX(0, 2, 320)).toBe(86);
-    expect(jackX(1, 2, 320)).toBe(234);
+    expect(jackLayout(panel(1).jacks, 320)[0]?.x).toBe(160);
+    expect(jackLayout(panel(2).jacks, 320).map((s) => s.x)).toEqual([140, 180]);
     for (const [w, h] of [[230, 160], [441, 320]] as const) {
       const card = panel(8);
       const edges = new Set<number>();
       card.jacks.forEach((jack, i) => {
         const { top, bottom } = serverPlug(card, [jack], w, h)!;
-        const x = jackX(i, 8, w);
+        const x = jackLayout(card.jacks, w)[i]!.x;
         expect(top.edge).toBe(x);
         expect(top.path).toEqual([{ x, y: 0 }, { x, y: JACK_Y }]);
         const side = i < 4 ? bottom.edge : w - bottom.edge;
@@ -107,11 +106,38 @@ describe("server cable geometry", () => {
     }
   });
 
+  it.each([0, 4])("groups LAN ports without reversing the management socket at index %i", (pos) => {
+    const card = { jacks: panel(5).jacks.map((j, i) => ({ ...j, management: i === pos })) };
+    for (const w of [230, 250, 335, 441, 1000]) {
+      const slots = jackLayout(card.jacks, w);
+      const spans = slots.slice(1).map((s, i) => s.x - slots[i]!.x);
+      const gap = pos === 0 ? spans.shift()! : spans.pop()!;
+      expect(gap).toBeGreaterThan(Math.max(...spans) + 20);
+      expect(Math.max(...spans)).toBeLessThanOrEqual(40);
+      expect(slots[0]!.x + slots[4]!.x).toBeCloseTo(w);
+      card.jacks.forEach((jack, i) => {
+        const { top, bottom } = serverPlug(card, [jack], w, 320)!;
+        expect(top.edge).toBeCloseTo(slots[i]!.x);
+        expect(bottom.path.at(-1)).toEqual({ x: slots[i]!.x, y: JACK_Y });
+      });
+    }
+  });
+
+  it("keeps eight sockets and a middle management label inside a narrow card", () => {
+    const card = panel(8).jacks.map((j, i) => ({ ...j, management: i === 3 }));
+    const slots = jackLayout(card, 230);
+    expect(slots[3]!.size).toBeGreaterThanOrEqual(34);
+    expect(slots[3]!.before).toBeGreaterThan(0);
+    expect(slots[4]!.before).toBeGreaterThan(0);
+    expect(slots.every((s) => s.size >= 22)).toBe(true);
+    expect(slots.reduce((n, s) => n + s.size + s.before, 0)).toBeCloseTo(206);
+  });
+
   it("connects the rest of a bond to the first cable from either side", () => {
     const { top, bottom } = serverPlug(panel(4), [{ id: "2" }, { id: "0" }, { id: "3" }], 424, 250)!;
-    expect(top.edge).toBe(262);
+    expect(top.edge).toBe(232);
     for (const plug of [top, bottom]) {
-      expect(plug.more).toEqual([62, 362].map((x) => [{ x, y: JACK_Y }, { x, y: 5 }, { x: 262, y: 5 }]));
+      expect(plug.more).toEqual([152, 272].map((x) => [{ x, y: JACK_Y }, { x, y: 5 }, { x: 232, y: 5 }]));
     }
   });
 
@@ -138,7 +164,7 @@ it("places the BMC and idle physical interfaces in panel order without using vir
   const faces = new Map([["host", ports]]);
   const panel = serverCards(t, details, true, faces).panels.get(host.id)!;
   expect(panel.jacks.map((j) => [j.label, j.id])).toEqual([["iLO", "mgmt"], ["eno2", ""], ["eno1", "lan"]]);
-  expect(serverPlug(panel, [{ id: "lan" }], 230, 250)?.top.edge).toBe(jackX(2, 3, 230));
+  expect(serverPlug(panel, [{ id: "lan" }], 230, 250)?.top.edge).toBe(jackLayout(panel.jacks, 230)[2]!.x);
   expect(serverCards(t, details, false, faces).panels.get(host.id)?.jacks).toEqual([]);
 });
 
