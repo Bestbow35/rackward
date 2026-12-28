@@ -1976,7 +1976,7 @@ Rackward finds the services on your **running Proxmox guests** by itself and che
 `schedule.checks` (60 s). There's nothing to set up on the guests.
 
 **How services are found.** For each running guest with a known IPv4 address (§2 "Guest IPs"),
-Rackward opens a TCP connection to ~80 common homelab ports (SSH, web UIs on 80/443/3000/8080/…,
+Rackward opens a TCP connection to ~110 common homelab ports (SSH, web UIs on 80/443/3000/8080/…,
 the usual media, monitoring and home-automation ports). It also tries any port named in the guest's
 Notes. On each open port it sends one `GET /`, over HTTPS first, then HTTP, to choose an HTTP(S)
 check or a plain TCP check. That happens when a guest first appears, when its IPs change, and once
@@ -2047,7 +2047,7 @@ uses what Rackward already reads, so **there's nothing to set up**:
 **How apps are recognised.** Once a day (and right after a service is found) Rackward sends one
 `GET /` to each web service and follows up to 3 redirects **on the same address** (most apps
 redirect to `/login`). It reads the page title, the `WWW-Authenticate` realm, a few headers and
-body markers, and matches them against ~200 common homelab apps. It never guesses from a port
+body markers, and matches them against ~330 common homelab apps. It never guesses from a port
 number. It then fetches the app's **own icon** (the one the page links to, or `/favicon.ico`,
 ≤ 128 KiB, same address only). Nothing is sent to any other host, and no logos ship with Rackward.
 Service checks and `services.timeout` are unaffected. TLS follows the service's check (a

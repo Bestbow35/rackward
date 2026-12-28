@@ -22,9 +22,21 @@
   "type": "svg"
  },
  {
+  "app": "affine",
+  "name": "affine",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "alertmanager",
   "name": "alertmanager",
   "type": "svg"
+ },
+ {
+  "app": "anythingllm",
+  "name": "anything-llm",
+  "type": "svg",
+  "on_dark": true
  },
  {
   "app": "apache",
@@ -32,9 +44,19 @@
   "type": "svg"
  },
  {
+  "app": "appflowy",
+  "name": "appflowy",
+  "type": "svg"
+ },
+ {
   "app": "arcane",
   "name": "arcane",
   "type": "svg"
+ },
+ {
+  "app": "archivebox",
+  "name": "archivebox",
+  "type": "png"
  },
  {
   "app": "argo-cd",
@@ -79,6 +101,11 @@
   "name": "bazarr",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "bentopdf",
+  "name": "bentopdf",
+  "type": "svg"
  },
  {
   "app": "beszel",
@@ -130,6 +157,19 @@
   "type": "svg"
  },
  {
+  "app": "camera-ui",
+  "name": "camera-ui",
+  "aliases": [
+   "Camera Interface"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "casaos",
+  "name": "casaos",
+  "type": "svg"
+ },
+ {
   "app": "ceph",
   "name": "ceph",
   "type": "svg"
@@ -170,6 +210,11 @@
   "on_dark": true
  },
  {
+  "app": "cleanuparr",
+  "name": "cleanuparr",
+  "type": "png"
+ },
+ {
   "app": "clickhouse",
   "name": "clickhouse",
   "type": "svg"
@@ -201,6 +246,17 @@
   "name": "coder",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "comfyui",
+  "name": "comfyui",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "convertx",
+  "name": "convertx",
+  "type": "png"
  },
  {
   "app": "coolify",
@@ -243,6 +299,15 @@
   "name": "cups",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "cyberchef",
+  "name": "cyberchef",
+  "aliases": [
+   "magic-recipe",
+   "the-cyber-chef"
+  ],
+  "type": "svg"
  },
  {
   "app": "dashy",
@@ -297,6 +362,16 @@
   "app": "docmost",
   "name": "docmost",
   "type": "png"
+ },
+ {
+  "app": "documenso",
+  "name": "documenso",
+  "type": "svg"
+ },
+ {
+  "app": "docuseal",
+  "name": "docuseal",
+  "type": "svg"
  },
  {
   "app": "dokploy",
@@ -412,6 +487,11 @@
   "type": "svg"
  },
  {
+  "app": "freepbx",
+  "name": "freepbx",
+  "type": "svg"
+ },
+ {
   "app": "freshrss",
   "name": "freshrss",
   "aliases": [
@@ -483,6 +563,19 @@
   "name": "glances",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "glitchtip",
+  "name": "glitchtip",
+  "type": "svg"
+ },
+ {
+  "app": "glpi",
+  "name": "glpi",
+  "aliases": [
+   "IT Asset Management"
+  ],
+  "type": "svg"
  },
  {
   "app": "gluetun",
@@ -570,6 +663,18 @@
   "on_dark": true
  },
  {
+  "app": "hermes-agent",
+  "name": "hermes-agent-alt",
+  "aliases": [
+   "hermes",
+   "hermes agent",
+   "nous",
+   "nous research"
+  ],
+  "type": "png",
+  "on_dark": true
+ },
+ {
   "app": "homarr",
   "name": "homarr",
   "aliases": [
@@ -598,6 +703,11 @@
   "aliases": [
    "Smart Home Bridge"
   ],
+  "type": "svg"
+ },
+ {
+  "app": "homelable",
+  "name": "homelable",
   "type": "svg"
  },
  {
@@ -635,6 +745,23 @@
  {
   "app": "influxdb",
   "name": "influxdb",
+  "type": "svg"
+ },
+ {
+  "app": "invidious",
+  "name": "invidious",
+  "aliases": [
+   "privacy-youtube",
+   "youtube-privacy-frontend"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "iobroker",
+  "name": "iobroker",
+  "aliases": [
+   "ioBroker"
+  ],
   "type": "svg"
  },
  {
@@ -687,6 +814,11 @@
   "type": "svg"
  },
  {
+  "app": "joplin-server",
+  "name": "joplin",
+  "type": "svg"
+ },
+ {
   "app": "jupyter",
   "name": "jupyter",
   "type": "svg"
@@ -699,6 +831,11 @@
   ],
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "kanidm",
+  "name": "kanidm",
+  "type": "svg"
  },
  {
   "app": "karakeep",
@@ -779,6 +916,14 @@
   "type": "png"
  },
  {
+  "app": "librechat",
+  "name": "librechat",
+  "aliases": [
+   "libre-chat"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "librenms",
   "name": "librenms",
   "type": "svg"
@@ -822,6 +967,11 @@
   "name": "lldap",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "localai",
+  "name": "localai",
+  "type": "svg"
  },
  {
   "app": "loki",
@@ -884,10 +1034,20 @@
   "type": "svg"
  },
  {
+  "app": "matomo",
+  "name": "matomo",
+  "type": "png"
+ },
+ {
   "app": "matrix",
   "name": "matrix",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "mattermost",
+  "name": "mattermost",
+  "type": "svg"
  },
  {
   "app": "mealie",
@@ -921,6 +1081,11 @@
   "app": "meshcentral",
   "name": "meshcentral",
   "type": "png"
+ },
+ {
+  "app": "metabase",
+  "name": "metabase",
+  "type": "svg"
  },
  {
   "app": "metallb",
@@ -980,6 +1145,11 @@
   "on_dark": true
  },
  {
+  "app": "music-assistant",
+  "name": "music-assistant",
+  "type": "svg"
+ },
+ {
   "app": "mylar",
   "name": "mylar",
   "type": "png"
@@ -1031,6 +1201,15 @@
   "type": "svg"
  },
  {
+  "app": "netbootxyz",
+  "name": "netbootxyz",
+  "aliases": [
+   "netboot",
+   "netboot.xyz"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "netbox",
   "name": "netbox",
   "type": "svg",
@@ -1042,8 +1221,21 @@
   "type": "svg"
  },
  {
+  "app": "netronome",
+  "name": "netronome",
+  "type": "png"
+ },
+ {
   "app": "nextcloud",
   "name": "nextcloud",
+  "type": "svg"
+ },
+ {
+  "app": "nexterm",
+  "name": "nexterm",
+  "aliases": [
+   "Terminal Emulator"
+  ],
   "type": "svg"
  },
  {
@@ -1064,6 +1256,11 @@
   "type": "svg"
  },
  {
+  "app": "nocodb",
+  "name": "nocodb",
+  "type": "svg"
+ },
+ {
   "app": "node-red",
   "name": "node-red",
   "type": "svg"
@@ -1072,6 +1269,11 @@
   "app": "notifiarr",
   "name": "notifiarr",
   "type": "svg"
+ },
+ {
+  "app": "npmplus",
+  "name": "npmplus",
+  "type": "png"
  },
  {
   "app": "ntfy",
@@ -1116,6 +1318,11 @@
   "type": "svg"
  },
  {
+  "app": "odoo",
+  "name": "odoo",
+  "type": "svg"
+ },
+ {
   "app": "ollama",
   "name": "ollama",
   "aliases": [
@@ -1155,6 +1362,23 @@
  {
   "app": "openmediavault",
   "name": "openmediavault",
+  "type": "svg"
+ },
+ {
+  "app": "openobserve",
+  "name": "open-observe",
+  "aliases": [
+   "openobserve"
+  ],
+  "type": "svg"
+ },
+ {
+  "app": "openproject",
+  "name": "openproject",
+  "aliases": [
+   "project-planning",
+   "task-management"
+  ],
   "type": "svg"
  },
  {
@@ -1237,8 +1461,27 @@
   "on_dark": true
  },
  {
+  "app": "paperless-ai",
+  "name": "paperless-ai",
+  "aliases": [
+   "Paperless-AI",
+   "PaperlessAI"
+  ],
+  "type": "png"
+ },
+ {
+  "app": "papra",
+  "name": "papra",
+  "type": "svg"
+ },
+ {
   "app": "passbolt",
   "name": "passbolt",
+  "type": "svg"
+ },
+ {
+  "app": "patchmon",
+  "name": "patchmon",
   "type": "svg"
  },
  {
@@ -1246,6 +1489,14 @@
   "name": "peanut",
   "type": "svg",
   "on_dark": true
+ },
+ {
+  "app": "peertube",
+  "name": "peertube",
+  "aliases": [
+   "Video Platform"
+  ],
+  "type": "svg"
  },
  {
   "app": "pelican",
@@ -1318,6 +1569,15 @@
   "type": "png"
  },
  {
+  "app": "plausible",
+  "name": "plausible",
+  "aliases": [
+   "privacy-analytics",
+   "website-statistics"
+  ],
+  "type": "svg"
+ },
+ {
   "app": "plex",
   "name": "plex",
   "type": "svg",
@@ -1359,6 +1619,12 @@
   "type": "svg"
  },
  {
+  "app": "proxcenter",
+  "name": "proxcenter",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "proxmox",
   "name": "proxmox",
   "aliases": [
@@ -1373,6 +1639,24 @@
   "aliases": [
    "pbs",
    "proxmox-backup"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "proxmox-datacenter-manager",
+  "name": "proxmox",
+  "aliases": [
+   "Virtualization Platform"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "proxmox-mail-gateway",
+  "name": "proxmox",
+  "aliases": [
+   "Virtualization Platform"
   ],
   "type": "svg",
   "on_dark": true
@@ -1434,6 +1718,11 @@
   "type": "svg"
  },
  {
+  "app": "radicale",
+  "name": "radicale",
+  "type": "svg"
+ },
+ {
   "app": "rancher",
   "name": "rancher",
   "type": "svg"
@@ -1454,6 +1743,11 @@
  {
   "app": "renovate",
   "name": "renovate",
+  "type": "svg"
+ },
+ {
+  "app": "rocketchat",
+  "name": "rocket-chat",
   "type": "svg"
  },
  {
@@ -1492,6 +1786,11 @@
   "on_dark": true
  },
  {
+  "app": "scanopy",
+  "name": "scanopy",
+  "type": "svg"
+ },
+ {
   "app": "scrutiny",
   "name": "scrutiny",
   "type": "svg",
@@ -1528,6 +1827,11 @@
   "on_dark": true
  },
  {
+  "app": "sftpgo",
+  "name": "sftpgo",
+  "type": "png"
+ },
+ {
   "app": "shinobi",
   "name": "shinobi",
   "aliases": [
@@ -1541,6 +1845,16 @@
   "aliases": [
    "Messaging App"
   ],
+  "type": "svg"
+ },
+ {
+  "app": "signoz",
+  "name": "signoz",
+  "type": "svg"
+ },
+ {
+  "app": "siyuan",
+  "name": "siyuan",
   "type": "svg"
  },
  {
@@ -1563,6 +1877,11 @@
    "latency-monitor",
    "network-monitor"
   ],
+  "type": "png"
+ },
+ {
+  "app": "snipe-it",
+  "name": "snipe-it",
   "type": "png"
  },
  {
@@ -1599,6 +1918,11 @@
   "type": "svg"
  },
  {
+  "app": "stalwart",
+  "name": "stalwart",
+  "type": "svg"
+ },
+ {
   "app": "stash",
   "name": "stash",
   "aliases": [
@@ -1609,6 +1933,14 @@
  {
   "app": "stirling-pdf",
   "name": "stirling-pdf",
+  "type": "svg"
+ },
+ {
+  "app": "sure",
+  "name": "sure",
+  "aliases": [
+   "sure.am"
+  ],
   "type": "svg"
  },
  {
@@ -1676,13 +2008,37 @@
   "type": "svg"
  },
  {
+  "app": "teleport",
+  "name": "teleport",
+  "type": "svg"
+ },
+ {
   "app": "tempo",
   "name": "tempo",
   "type": "svg"
  },
  {
+  "app": "termix",
+  "name": "termix",
+  "type": "png"
+ },
+ {
+  "app": "teslamate",
+  "name": "teslamate",
+  "aliases": [
+   "Tesla Data Logger"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "thanos",
   "name": "thanos",
+  "type": "svg"
+ },
+ {
+  "app": "tinyauth",
+  "name": "tinyauth",
   "type": "svg"
  },
  {
@@ -1728,8 +2084,31 @@
   "on_dark": true
  },
  {
+  "app": "tunarr",
+  "name": "tunarr",
+  "type": "svg"
+ },
+ {
   "app": "typesense",
   "name": "typesense",
+  "type": "svg"
+ },
+ {
+  "app": "umami",
+  "name": "umami",
+  "aliases": [
+   "privacy-focused-analytics",
+   "website-statistics"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "umbrel",
+  "name": "umbrel",
+  "aliases": [
+   "umbrel-os"
+  ],
   "type": "svg"
  },
  {
@@ -1755,6 +2134,11 @@
  {
   "app": "unraid",
   "name": "unraid",
+  "type": "svg"
+ },
+ {
+  "app": "upsnap",
+  "name": "upsnap",
   "type": "svg"
  },
  {
@@ -1817,6 +2201,16 @@
   "type": "svg"
  },
  {
+  "app": "wallabag",
+  "name": "wallabag",
+  "aliases": [
+   "bookmarking-tool",
+   "offline-reader"
+  ],
+  "type": "svg",
+  "on_dark": true
+ },
+ {
   "app": "wallos",
   "name": "wallos",
   "type": "png"
@@ -1828,6 +2222,11 @@
    "Container Updater"
   ],
   "type": "svg"
+ },
+ {
+  "app": "watchyourlan",
+  "name": "watchyourlan",
+  "type": "png"
  },
  {
   "app": "wazuh",
@@ -1920,8 +2319,22 @@
   "type": "svg"
  },
  {
+  "app": "zerobyte",
+  "name": "zerobyte",
+  "type": "png"
+ },
+ {
   "app": "zigbee2mqtt",
   "name": "zigbee2mqtt",
+  "type": "svg",
+  "on_dark": true
+ },
+ {
+  "app": "zitadel",
+  "name": "zitadel",
+  "aliases": [
+   "Identity Management"
+  ],
   "type": "svg",
   "on_dark": true
  },

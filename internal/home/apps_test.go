@@ -89,6 +89,77 @@ func TestIdentifyRules(t *testing.T) {
 	}
 }
 
+// The apps of decision 0165, by what their own source sends before any script runs.
+func TestIdentifyMoreApps(t *testing.T) {
+	for title, want := range map[string]string{
+		"Hermes Agent - Dashboard":                     "hermes-agent",
+		"PegaProx • Cluster Management for Proxmox VE": "pegaprox",
+		"PatchMon - Linux Patch Management Dashboard":  "patchmon",
+		"Paperless-AI":                         "paperless-ai", // not Paperless-ngx
+		"Paperless-ngx":                        "paperless",
+		"Proxmox Datacenter Manager":           "proxmox-datacenter-manager",
+		"mail-01 - Proxmox Mail Gateway":       "proxmox-mail-gateway",
+		"pve-01 - Proxmox Virtual Environment": "proxmox",
+		"PVE-UPS":                              "pve-ups",
+		"PROXCENTER":                           "proxcenter",
+		"Login - Network Optimizer":            "network-optimizer",
+		"Authentication - GLPI":                "glpi",
+		"BentoPDF - Free Online PDF Tools | Privacy-First PDF Toolkit": "bentopdf",
+		"netboot.xyz Configuration":                                    "netbootxyz",
+		"Joplin Server - Login":                                        "joplin-server",
+		"Home · TeslaMate":                                             "teslamate",
+		"Radicale Web Interface":                                       "radicale",
+		"Zerobyte - Open Source Backup Solution":                       "zerobyte",
+		"Statistics Report for HAProxy":                                "haproxy",
+		"Login - Music Assistant":                                      "music-assistant",
+		"Home Assistant":                                               "home-assistant",
+		"ZITADEL • Management Console":                                 "zitadel",
+		"Login - Kanidm":                                               "kanidm",
+		"AnythingLLM | Your personal LLM trained on anything":          "anythingllm",
+		"Access Authorization - SiYuan":                                "siyuan",
+		"Login | Umami":                                                "umami",
+		"Plausible · Simple, privacy-friendly alternative to Google Analytics": "plausible",
+		"Sign in - Matomo":                                "matomo",
+		"Welcome to wallabag! – wallabag":                 "wallabag",
+		"DocuSeal | Open Source Document Signing":         "docuseal",
+		"Sign In - Documenso":                             "documenso",
+		"Open source Observability platform | SigNoz":     "signoz",
+		"Sign in | OpenProject":                           "openproject",
+		"Papra - Document archiving and sharing platform": "papra",
+		"FreePBX Administration":                          "freepbx",
+		"Log in | ArchiveBox":                             "archivebox",
+		"Nginx UI":                                        "nginx-ui",
+		"Welcome to nginx!":                               "nginx",
+		// Everyday words: a title alone names nothing.
+		"Are you sure?":      "",
+		"Star Trek episodes": "",
+		"Portal":             "",
+		"Admin":              "",
+	} {
+		if got := slug(Identify(Page{Header: http.Header{}, Title: title})); got != want {
+			t.Errorf("title %q: got %q, want %q", title, got, want)
+		}
+	}
+	for body, want := range map[string]string{
+		`<img src="/icon.svg" width="100" alt="NPMplus" />`:                               "npmplus",
+		`<meta name="grv_csrf_token" content="abc" /><title></title>`:                     "teleport",
+		`<meta name="oauth-client-id" content="webui" /><title>Portal</title>`:            "stalwart",
+		`<meta name="description" content="admin - ioBroker" /><title>Admin</title>`:      "iobroker",
+		`<title></title><script>$('title').text('SFTPGo WebClient - '+$.t('x'))</script>`: "sftpgo",
+		`<meta property="og:site_name" content="NocoDB">`:                                 "nocodb",
+		`<meta property="og:platform" content="PeerTube">`:                                "peertube",
+		`<meta name="generator" content="Odoo"/>`:                                         "odoo",
+		`<title>TREK</title>`: "trek",
+		`<meta name="apple-mobile-web-app-title" content="Sure">`:         "sure",
+		`<meta name="apple-mobile-web-app-title" content="DiscoPanel" />`: "discopanel",
+		`bg = localStorage.getItem('comfy-splash-bg')`:                    "comfyui",
+	} {
+		if got := slug(Identify(Page{Header: http.Header{}, Body: body})); got != want {
+			t.Errorf("page %q: got %q, want %q", body, got, want)
+		}
+	}
+}
+
 func TestAppsAreWellFormed(t *testing.T) {
 	seen := map[string]bool{}
 	cats := map[string]bool{}
@@ -126,6 +197,7 @@ func TestByGuestName(t *testing.T) {
 		"sonarr": "sonarr", "Sonarr-4K": "sonarr", "lxc-grafana": "grafana", "actualbudget": "actual",
 		"immich": "immich", "media-01": "", "shop-site": "", "pve": "proxmox",
 		"wud": "whats-up-docker", "watchtower": "watchtower", "gluetun": "gluetun", "argocd": "argo-cd", // decision 0078
+		"paperless-ai": "paperless-ai", "pve-ups": "pve-ups", "nginx-ui": "nginx-ui", "pmg": "proxmox-mail-gateway", "netboot.xyz": "netbootxyz", // decision 0165
 	} {
 		if got := slug(ByGuestName(name)); got != want {
 			t.Errorf("%s: got %q, want %q", name, got, want)

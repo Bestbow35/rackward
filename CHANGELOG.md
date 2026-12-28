@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **74 more apps known by name** on Home and in Services, most with their icon: NPMplus, Paperless-AI, ComfyUI, Proxmox Datacenter Manager and Mail Gateway, PatchMon, Termix, CasaOS, Umbrel,
+  Odoo, GLPI, Mattermost, Matomo, Music Assistant and many more. Their usual ports are tried in containers and VMs too.
+
 ## v1.26.0 — 2026-12-28
 
 - **View-only users.** A login for family, a wall tablet or a colleague: they see every page about the lab and can't change anything. Notes, logs, config backups, the recovery plan and

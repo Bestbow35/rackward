@@ -36,10 +36,12 @@ func main() {
 }
 
 // Files of the set that are wrong in a way byBrightness can't see. swapped: its SVGs are the wrong way round, its PNGs are
-// both white. blank: the variant for dark backgrounds is white on white; the main one has its own white tile.
+// both white. blank: the variant for dark backgrounds is white on white; the main one has its own white tile. forDark: the
+// one the set calls "dark" is the one for dark backgrounds, and the plain one is for light ones.
 var (
 	swapped = map[string]bool{"backrest": true}
 	blank   = map[string]bool{"outline": true, "synology": true}
+	forDark = map[string]bool{"proxcenter": true}
 )
 
 // variants: the icon for light backgrounds, and the one for dark ("" = none).
@@ -54,6 +56,8 @@ func variants(name string, m meta) (string, string) {
 	switch {
 	case blank[name]:
 		dark = ""
+	case forDark[name]:
+		light, dark = name, m.Colors["dark"]
 	case swapped[name] && dark != "":
 		light, dark = dark, light
 	}

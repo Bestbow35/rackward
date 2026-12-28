@@ -2,7 +2,7 @@
 Builds the start page (decision 0024): every web app Rackward found, recognised by what its page answers,
 with its own icon and live status. **No store writes except `web_ident`**, through `LoopStore`.
 
-- `Apps` / `Identify(Page)`: fingerprints of ~200 common homelab apps. Titles first (whole words, any
+- `Apps` / `Identify(Page)`: fingerprints of ~330 common homelab apps. Titles first (whole words, any
   case) for every app, then the `WWW-Authenticate` realm, headers, body markers. **Never a port alone.**
   `ByGuestName` is the fallback (a guest named `sonarr-4k` with one unrecognised web service).
   `ByLink` recognises a link added by hand from its name (read like a title, or a whole short name such as "HA"), else

@@ -43,6 +43,14 @@ var Names = map[string]string{
 	"crafty":         "crafty-controller",
 	"docker":         "docker-engine", // the blue whale
 	"pelican":        "pelican-panel",
+	// Decision 0165. Proxmox's other two products have no icon of their own in the set.
+	"hermes-agent":               "hermes-agent-alt", // with a variant for dark backgrounds
+	"anythingllm":                "anything-llm",
+	"openobserve":                "open-observe",
+	"joplin-server":              "joplin",
+	"rocketchat":                 "rocket-chat",
+	"proxmox-datacenter-manager": "proxmox",
+	"proxmox-mail-gateway":       "proxmox",
 }
 
 // Extra are icons of what a custom media app usually is (decision 0138): a chat service's bot, or a script. No app

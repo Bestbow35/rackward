@@ -50,6 +50,10 @@ var DefaultPorts = []Port{
 	{9093, "", false}, {9100, "", false}, {9117, "", false}, {9443, "", false}, {9696, "", false},
 	{10000, "", false}, {11434, "", false}, {13378, "", false}, {19200, "", false}, {19999, "", false}, {25565, "Minecraft", true},
 	{32400, "", false}, {33333, "", false},
+	// The default ports of the apps of decision 0165.
+	{1221, "", false}, {3010, "", false}, {3080, "", false}, {3443, "", false}, {4096, "", false}, {5080, "", false}, {5232, "", false}, {5797, "", false},
+	{6060, "", false}, {6806, "", false}, {6989, "", false}, {8042, "", false}, {8065, "", false}, {8069, "", false}, {8095, "", false}, {8188, "", false},
+	{8404, "", false}, {8840, "", false}, {9119, "", false}, {11011, "", false}, {11443, "", false}, {22300, "", false}, {60072, "", false},
 }
 
 // Target is one guest to probe: its addresses and its collectors' port hints.
