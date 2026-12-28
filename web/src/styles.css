@@ -13718,6 +13718,10 @@ button.start-btn.on {
 .up-once .up-cmd {
   margin-top: 6px;
 }
+.up-cmd code.up-lines { /* its line breaks count */
+  white-space: pre;
+  overflow-x: auto;
+}
 .up-cmd {
   display: flex;
   align-items: center;

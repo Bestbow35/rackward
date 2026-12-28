@@ -126,7 +126,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Logs: UniFi system log (§14a) | UniFi OS console (UDM-SE), View Only account | ✅ `system-log/all`: admin access with IP, changes, clients, Teleport VPN, firewall blocks, STP flap (2026-11-22) |
 | Logs: RouterOS `/rest/log` (§14a) | — | ⚠️ written from MikroTik docs (synthetic fixture) |
 | Logs: syslog listener (§14a) | `logger` (util-linux) on the Rackward host, UDP and TCP | ✅ SSH failure, sudo and link-down lines received and sorted (2026-11-22) |
-| Actions (§14h): Wake-on-LAN, Proxmox guest power, Docker / Portainer restart, SSH service restart, UniFi AP reboot and PoE cycle, qBittorrent pause, upgrade | Proxmox VE, Docker Engine, Portainer, UniFi and qBittorrent API docs; stand-ins in tests (an in-process SSH server for the restart) | ✅ restarts of containers (Docker 29.10 through its own proxy, Portainer 2.45.6 with an agent) and of a service over SSH (Debian 13); refused: a changed host key, another Docker host at the address, anything not listed (2026-12-28). ✅ the upgrade: Debian 13 LXC on Proxmox VE, an update from the app, one that couldn't be downloaded and one that didn't start (2026-12-27). ✅ qBittorrent 5.3 paused and resumed (2026-12-28). ⚠️ the others not yet run against live systems |
+| Actions (§14h): Wake-on-LAN, Proxmox guest power, Docker / Portainer restart, SSH service restart, UniFi AP reboot and PoE cycle, qBittorrent pause, upgrade | Proxmox VE, Docker Engine, Portainer, UniFi and qBittorrent API docs; stand-ins in tests (an in-process SSH server for the restart) | ✅ restarts of containers (Docker 29.10 through its own proxy, Portainer 2.45.6 with an agent) and of a service over SSH (Debian 13); refused: a changed host key, another Docker host at the address, anything not listed (2026-12-28). ✅ the upgrade: Debian 13 LXC on Proxmox VE, an update from the app, one that couldn't be downloaded and one that didn't start (2026-12-27); Docker 29.10 on Debian 13: the same, another image, and a volume that lets no programs run (2026-12-28). ✅ qBittorrent 5.3 paused and resumed (2026-12-28). ⚠️ the others not yet run against live systems |
 
 When you verify an unverified section, update this table.
 
@@ -3415,6 +3415,10 @@ wrong if it didn't work. Rackward only writes the version it wants; a root servi
 (`rackward-upgrade.path` → `.service`) checks that it is a newer `vX.Y.Z`, downloads that release's installer,
 checks it against `SHA256SUMS` and runs it, which keeps the old version and rolls back if the new one doesn't
 start. The result is in **Logs** too; the helper's own log is `journalctl -u rackward-upgrade`.
+
+**In Docker** the switch is `RACKWARD_CONTAINER_UPDATES: "true"` under `environment:` in your `compose.yaml` (or `-e RACKWARD_CONTAINER_UPDATES=true`). Rackward then
+downloads the release into its volume, checks it against `SHA256SUMS` and restarts on it, in the same container. It gets no access to Docker. A version that doesn't start is
+undone in the same way, and `docker logs rackward` says why. Another image takes over with its own version; `rackward container image` goes back to the one you have.
 
 ### Check
 ```sh

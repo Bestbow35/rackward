@@ -255,6 +255,17 @@ docker run -d --name rackward --restart unless-stopped --network host \
 
 The volume keeps your data.
 
+**With a button in Docker:** add this to `rackward` in your `compose.yaml` and run `docker compose up -d` (without Compose: `-e RACKWARD_CONTAINER_UPDATES=true`):
+
+```yaml
+    environment:
+      RACKWARD_CONTAINER_UPDATES: "true"
+```
+
+From then on any admin can install a newer official release with the **Update** button; view-only users can't. Rackward downloads it into the volume, checks it and
+restarts on it, in the same container and without access to Docker. Docker keeps showing the image's version; **About** shows both. When you get another
+image, that image's version runs. It is still worth getting one now and then: it has newer certificates and time zones too.
+
 **Built from source:** in your checkout:
 
 ```sh
@@ -281,6 +292,9 @@ Rackward, put the copy from before the update back (anything recorded since is l
 docker stop rackward
 docker run --rm -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest container restore -yes
 ```
+
+Updated with the button? `docker exec rackward rackward container image && docker restart rackward` goes back to the image's own version. If that one says that it can't
+read the database, do the two steps above and start it again.
 
 **Go back** without Docker: as root on the host (it asks first; anything recorded since the update is lost):
 

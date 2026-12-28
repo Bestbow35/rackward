@@ -404,3 +404,28 @@ func TestUpgrade(t *testing.T) {
 		t.Error("no runner, no update")
 	}
 }
+
+// In the container image the helper is what started Rackward, and says whether it may (decision 0168).
+func TestUpgradeInAContainer(t *testing.T) {
+	dir := t.TempDir()
+	inv := Inventory{Latest: "1.1.0"}
+	for helper, want := range map[string]string{"on": UpgradeReady, "off": UpgradeOff, "": ""} {
+		f := UpgradeFiles{Container: true, Helper: helper, Request: filepath.Join(dir, "request"), Result: filepath.Join(dir, "result")}
+		r := New(config.Actions{}, Options{Version: "v1.0.0", Upgrade: f})
+		if st := r.Upgrades().State; st != want {
+			t.Errorf("helper %q: %q, want %q", helper, st, want)
+		}
+		if got := len(r.Offer(SubjectRackward, inv)) == 1; got != (helper == "on") {
+			t.Errorf("helper %q: offered %v", helper, got)
+		}
+	}
+	r := New(config.Actions{}, Options{Version: "v1.0.0", Upgrade: UpgradeFiles{Container: true, Helper: "on",
+		Request: filepath.Join(dir, "request"), Result: filepath.Join(dir, "result")}})
+	a := find(t, r, SubjectRackward, config.ActionKindUpgrade, VerbUpgrade, inv)
+	if _, err := r.Run(context.Background(), a); err != nil || strings.Contains(a.Via, "install.sh") {
+		t.Fatalf("via %q: %v", a.Via, err)
+	}
+	if msg, _, found := r.CheckUpgrade(time.Now().Add(time.Hour)); !found || strings.Contains(msg, "journalctl") {
+		t.Errorf("no answer: %q %v", msg, found)
+	}
+}

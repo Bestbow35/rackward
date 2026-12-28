@@ -201,6 +201,14 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     </dd>
                   </>
                 )}
+                {a.container?.image && (
+                  <>
+                    <dt>Container image</dt>
+                    <dd>
+                      {versionLabel(a.container.image)}. The newer version was installed over it from the app. Once the container gets another image, that image's version runs.
+                    </dd>
+                  </>
+                )}
                 {a.container?.not_kept && (
                   <>
                     <dt>Undoing an update</dt>

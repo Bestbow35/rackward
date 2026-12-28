@@ -17,6 +17,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/actions"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/container"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/feeds"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -347,5 +348,35 @@ func TestUpdateFromTheApp(t *testing.T) {
 	}
 	if es := log.actions(); len(es) == 0 || !strings.Contains(es[len(es)-2].Message, "Update to v1.2.0") {
 		t.Errorf("log: %+v", es)
+	}
+}
+
+// In the container image (decision 0168): no button where the update couldn't be undone, and About says which version the image has.
+func TestUpdateInAContainer(t *testing.T) {
+	st, _ := labStore(t)
+	db := filepath.Join(t.TempDir(), "rackward.db")
+	if err := os.MkdirAll(container.Dir(db), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(container.Env, "1")
+	files := actions.UpgradeFiles{Container: true, Helper: container.HelperOn, Request: container.RequestFile(db), Result: container.ResultFile(db)}
+	url, c := loggedIn(t, Deps{Data: st, Actions: actions.New(config.Actions{}, actions.Options{Version: "v1.1.0", Upgrade: files}),
+		Updates: UpdatesSetup{Store: st, Settings: &feeds.Settings{Store: st}, DBPath: db}, Build: BuildInfo{Version: "v1.1.0"}})
+	for state, want := range map[string]string{
+		`{}`:                                actions.UpgradeReady,
+		`{"not_kept": "permission denied"}`: "",
+		`{"installed": {"sha256": "` + strings.Repeat("a", 64) + `", "image_version": "v1.0.0"}}`: actions.UpgradeReady,
+	} {
+		if err := os.WriteFile(filepath.Join(container.Dir(db), "state.json"), []byte(state), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, b := do(t, c, http.MethodGet, url+"/api/about", "")
+		rep, got := decode[AboutReport](t, b), ""
+		if rep.OneClick != nil {
+			got = rep.OneClick.State
+		}
+		if got != want || rep.Container == nil || (rep.Container.Image == "v1.0.0") != strings.Contains(state, "image_version") {
+			t.Errorf("%s: %q, want %q; %+v", state, got, want, rep.Container)
+		}
 	}
 }

@@ -23,6 +23,10 @@ type UpgradeFiles struct {
 	Unit    string // the helper's path unit: present = root allows upgrades
 	Request string // the version wanted, written by Rackward
 	Result  string // what came of it, written by the helper
+	// Container: Rackward runs in its container image, where the helper is what started it (decision 0168). Helper is
+	// what that says of itself: "on", "off" (not allowed by the container's owner) or "" (not now). No units there.
+	Container bool
+	Helper    string
 }
 
 // DefaultUpgradeFiles are where install.sh's helper looks.
@@ -83,7 +87,15 @@ func (r *Runner) Upgrades() UpgradeStatus {
 	if r == nil || !about.IsRelease(r.version) {
 		return UpgradeStatus{}
 	}
-	if _, err := os.Stat(r.upgrade.Unit); err != nil {
+	if r.upgrade.Container {
+		switch r.upgrade.Helper {
+		case "on":
+		case "off":
+			return UpgradeStatus{State: UpgradeOff}
+		default:
+			return UpgradeStatus{}
+		}
+	} else if _, err := os.Stat(r.upgrade.Unit); err != nil {
 		if _, err := os.Stat(r.upgrade.Service); err != nil {
 			return UpgradeStatus{}
 		}
@@ -110,6 +122,9 @@ func (r *Runner) CheckUpgrade(now time.Time) (message string, ok, found bool) {
 		}
 		_ = os.Remove(r.upgrade.Request) // or it could never be asked for again
 		tag, reason = r.upStatus.To, "the update helper didn't answer (journalctl -u rackward-upgrade says why)"
+		if r.upgrade.Container {
+			reason = "it was asked for, but nothing came of it (the container's log says more)"
+		}
 	}
 	if ok {
 		r.upStatus = UpgradeStatus{}
@@ -135,8 +150,12 @@ func (r *Runner) offerUpgrade(inv Inventory) []Action {
 	if _, err := os.Lstat(r.upgrade.Request); !errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
+	via := "install.sh"
+	if r.upgrade.Container {
+		via = "the container's own update helper"
+	}
 	return []Action{{Kind: config.ActionKindUpgrade, Verb: VerbUpgrade, Arg: tag, Label: "Update to " + tag, Target: "rackward",
-		Via: "install.sh",
+		Via: via,
 		Detail: "The release is downloaded, checked against its checksums and installed; Rackward restarts. The running version " +
 			"and the database are kept, and put back if the new one doesn't start.",
 		run: func(context.Context) (Result, error) { return r.requestUpgrade(tag) }}}

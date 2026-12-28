@@ -1,5 +1,6 @@
 // Package container starts Rackward in its container image and puts the version before it back when a new one doesn't
-// start (decision 0150). On other installs install.sh does that; in a container nothing outside Rackward can.
+// start (decision 0150). On other installs install.sh does that; in a container nothing outside Rackward can. Where the
+// container's owner allows it, it also installs a release asked for in the app (decision 0168).
 package container
 
 import (
@@ -39,10 +40,14 @@ type Supervisor struct {
 	Stdout  io.Writer
 	Stderr  io.Writer
 
+	Updates  bool   // install the releases Rackward asks for (decision 0168)
+	Releases string // where they are (Releases)
+
 	Ready  time.Duration // how long a new version may take to answer (5 min: it may have a large database to change)
 	Settle time.Duration // how long it has to keep answering before it counts as working (30 s)
 	Stop   time.Duration // how long it gets to stop (25 s)
 	Poll   time.Duration // how often it is asked (500 ms)
+	Ask    time.Duration // how often a request for an update is looked for (2 s)
 
 	dir string
 }
@@ -57,6 +62,10 @@ func (s *Supervisor) defaults() {
 	set(&s.Settle, 30*time.Second)
 	set(&s.Stop, 25*time.Second)
 	set(&s.Poll, 500*time.Millisecond)
+	set(&s.Ask, 2*time.Second)
+	if s.Releases == "" {
+		s.Releases = Releases
+	}
 	s.dir = Dir(s.DB)
 }
 
@@ -94,82 +103,102 @@ func (s *Supervisor) Run(ctx context.Context) int {
 		}
 		st.Restoring = false
 	}
-	if schema, err := store.SchemaOf(ctx, s.DB); err == nil && schema > s.Knows {
+	image := program{path: s.Image, version: s.Version, sum: sum, knows: s.Knows}
+	for { // again after an update from the app, and after undoing one
+		if code, again := s.start(ctx, &st, s.choose(ctx, &st, image), image); !again {
+			return code
+		}
+	}
+}
+
+// start runs one version until it ends. again: another one is to be run now.
+func (s *Supervisor) start(ctx context.Context, st *State, p, image program) (code int, again bool) {
+	if schema, err := store.SchemaOf(ctx, s.DB); err == nil && schema > p.knows {
 		s.Log.Error("this version is older than the one that last used this data, and can't read it. Start the newer version again; or, to go back, "+
 			"stop Rackward and run the newer image once with the same volume and: container restore -yes",
-			"version", s.Version, "schema", schema, "knows", s.Knows)
-		return 1
+			"version", p.version, "schema", schema, "knows", p.knows)
+		return 1, false
 	}
 	good := st.Good
-	if good != nil && good.Sum != sum {
+	if good != nil && good.Sum != p.sum {
 		if have, err := sumOf(s.path(*good)); err != nil || have != good.Sum {
 			s.Log.Warn("the version kept from before is damaged or gone: it can't be put back", "version", good.Version, "err", err)
 			good, st.Good = nil, nil
 		}
 	}
 	switch {
-	case good == nil || good.Sum == sum:
+	case good == nil || good.Sum == p.sum:
 		st.Held, st.Trying = false, nil
-		s.save(st)
-		return s.watch(ctx, s.Image, false, func() { s.keep(ctx, &st, sum) }).code
-	case st.Failed != nil && st.Failed.Sum == sum:
-		return s.hold(ctx, st)
-	case st.Trying != nil && st.Trying.Sum == sum && st.Trying.Starts >= maxStarts:
-		return s.goBack(ctx, st, sum, fmt.Sprintf("the container was killed %d times while it started", st.Trying.Starts))
+		s.save(*st)
+		r := s.watch(ctx, p, false, func() { s.keep(ctx, st, p) }, s.updater(st, p, image))
+		return r.code, r.updated
+	case st.Failed != nil && st.Failed.Sum == p.sum:
+		return s.hold(ctx, st), false
+	case st.Trying != nil && st.Trying.Sum == p.sum && st.Trying.Starts >= maxStarts:
+		return s.goBack(ctx, st, p, fmt.Sprintf("the container was killed %d times while it started", st.Trying.Starts))
 	}
-	if st.Trying == nil || st.Trying.Sum != sum {
-		st.Trying = &Trying{Sum: sum}
+	if st.Trying == nil || st.Trying.Sum != p.sum {
+		st.Trying = &Trying{Sum: p.sum}
 	}
 	st.Trying.Starts++
 	st.Held = false
-	s.save(st)
-	s.Log.Info("a new version: the one before it is put back if it doesn't start", "version", s.Version, "before", good.Version)
-	r := s.watch(ctx, s.Image, true, func() { s.keep(ctx, &st, sum) })
+	s.save(*st)
+	s.Log.Info("a new version: the one before it is put back if it doesn't start", "version", p.version, "before", good.Version)
+	r := s.watch(ctx, p, true, func() { s.keep(ctx, st, p) }, s.updater(st, p, image))
 	switch {
 	case r.settled:
-		return r.code
+		return r.code, r.updated
 	case r.stopped: // by whoever stopped the container: that says nothing about the version
 		st.Trying = nil
-		s.save(st)
-		return r.code
+		s.save(*st)
+		return r.code, false
 	}
-	return s.goBack(ctx, st, sum, r.why)
+	return s.goBack(ctx, st, p, r.why)
 }
 
 // goBack puts the version and database from before the update back and runs that version, unless something else is wrong.
-func (s *Supervisor) goBack(ctx context.Context, st State, sum, why string) int {
+func (s *Supervisor) goBack(ctx context.Context, st *State, p program, why string) (code int, again bool) {
 	good := s.path(*st.Good)
-	s.Log.Error("the new version did not start", "version", s.Version, "why", why)
+	s.Log.Error("the new version did not start", "version", p.version, "why", why)
 	if other := s.notItsFault(ctx, good); other != "" {
 		s.Log.Error("the version before it wouldn't start either, so it isn't put back: " + other)
 		st.Trying = nil
-		s.save(st)
-		return 1
+		s.save(*st)
+		return 1, false
 	}
 	st.Restoring = true
-	s.save(st)
+	s.save(*st)
 	if err := s.restore(ctx, good); err != nil {
 		s.Log.Error("the version before it can't be put back", "version", st.Good.Version, "err", err)
 		st.Restoring = false
-		s.save(st)
-		return 1
+		s.save(*st)
+		return 1, false
 	}
 	st.Restoring, st.Trying = false, nil
-	st.Failed = &Failed{Version: s.Version, Sum: sum, At: time.Now().UTC()}
-	return s.hold(ctx, st)
+	if p.installed { // what ran before it is still there: as if it had never been asked for
+		st.Installed = nil
+		if st.Pending != nil {
+			st.Installed, st.Pending = st.Pending.Before, nil
+		}
+		s.save(*st)
+		s.answer("failed", p.version, "it didn't start, so the version before was put back")
+		return 0, true
+	}
+	st.Failed = &Failed{Version: p.version, Sum: p.sum, At: time.Now().UTC()}
+	return s.hold(ctx, st), false
 }
 
 // hold runs the version from before the update in place of the image's.
-func (s *Supervisor) hold(ctx context.Context, st State) int {
+func (s *Supervisor) hold(ctx context.Context, st *State) int {
 	st.Held = true
-	s.save(st)
+	s.save(*st)
 	s.Log.Error("running the version from before the update", "version", st.Good.Version, "failed", st.Failed.Version,
 		"next", "a newer image is tried by itself; to try this one again: `rackward container retry` in the container, then restart it")
-	r := s.watch(ctx, s.path(*st.Good), true, nil)
+	r := s.watch(ctx, program{path: s.path(*st.Good)}, true, nil, nil)
 	if !r.settled && !r.stopped { // then it wasn't the version: the image's own gets another chance at the next start
 		s.Log.Error("the version from before the update doesn't start either", "version", st.Good.Version, "why", r.why)
 		st.Failed, st.Held = nil, false
-		s.save(st)
+		s.save(*st)
 	}
 	return r.code
 }
@@ -222,13 +251,18 @@ func (s *Supervisor) restore(ctx context.Context, good string) error {
 	return nil
 }
 
-// keep records the running image as the version that works, with a copy of its program.
-func (s *Supervisor) keep(ctx context.Context, st *State, sum string) {
-	old := st.Good
+// keep records the running program as the version that works, with a copy of it.
+func (s *Supervisor) keep(ctx context.Context, st *State, p program) {
+	old, was := st.Good, *st
 	st.Failed, st.Trying, st.NotKept = nil, nil, ""
-	if old == nil || old.Sum != sum {
-		k := Kept{Version: s.Version, Sum: sum, At: time.Now().UTC()}
-		if err := s.copyProgram(ctx, k); err != nil {
+	if old == nil || old.Sum != p.sum {
+		k := Kept{Version: p.version, Sum: p.sum, At: time.Now().UTC()}
+		err := s.copyProgram(ctx, p.path, k)
+		if err != nil && ctx.Err() != nil {
+			*st = was
+			return // the container is being stopped: that says nothing about the folder. The next start does it
+		}
+		if err != nil {
 			// The one from before can't take its place: the database has moved on.
 			s.Log.Warn("this version can't be kept, so the next update can't be undone by itself", "err", err)
 			st.Good, st.NotKept = nil, err.Error()
@@ -237,8 +271,13 @@ func (s *Supervisor) keep(ctx context.Context, st *State, sum string) {
 			s.Log.Info("this version works: it is kept, and put back if an update fails", "version", k.Version)
 		}
 	}
+	updated := st.Pending != nil
+	st.Pending = nil
 	if !s.save(*st) {
 		return // the state still names the old one
+	}
+	if updated {
+		s.answer("ok", p.version, "")
 	}
 	files, _ := filepath.Glob(filepath.Join(s.dir, "rackward-*"))
 	for _, f := range files {
@@ -248,8 +287,11 @@ func (s *Supervisor) keep(ctx context.Context, st *State, sum string) {
 	}
 }
 
-func (s *Supervisor) copyProgram(ctx context.Context, k Kept) error {
-	in, err := os.Open(s.Image)
+func (s *Supervisor) copyProgram(ctx context.Context, from string, k Kept) error {
+	if from == s.path(k) { // an installed release is there already, and runs
+		return nil
+	}
+	in, err := os.Open(from) //nolint:gosec // G304: the image's program
 	if err != nil {
 		return err
 	}
@@ -272,7 +314,9 @@ func (s *Supervisor) copyProgram(ctx context.Context, k Kept) error {
 	return os.Rename(out.Name(), s.path(k))
 }
 
-func (s *Supervisor) path(k Kept) string { return filepath.Join(s.dir, k.file()) }
+func (s *Supervisor) path(k Kept) string { return s.file(k.Sum) }
+
+func (s *Supervisor) file(sum string) string { return filepath.Join(s.dir, fileOf(sum)) }
 
 func (s *Supervisor) save(st State) bool {
 	if err := writeState(s.dir, st); err != nil {
@@ -286,14 +330,16 @@ type result struct {
 	code    int
 	settled bool   // it kept answering for Settle
 	stopped bool   // the container was stopped
+	updated bool   // it was stopped for the release that is installed now
 	why     string // it ended or was stopped before it settled
 }
 
-// watch runs bin until it ends. settled is called once it has kept answering for Settle; with limit, one that doesn't
-// answer within Ready is stopped.
-func (s *Supervisor) watch(ctx context.Context, bin string, limit bool, settled func()) result {
-	cmd := exec.Command(bin, s.Args...) //nolint:gosec,noctx // G204: this image's program or the one kept; stopped below, with time to close the database
-	cmd.Env = append(os.Environ(), Env+"=1")
+// watch runs p until it ends. settled is called once it has kept answering for Settle; with limit, one that doesn't
+// answer within Ready is stopped. up does the updates it asks for from then on; nil: it can't ask.
+func (s *Supervisor) watch(ctx context.Context, p program, limit bool, settled func(), up *updater) result {
+	cmd := exec.Command(p.path, s.Args...) //nolint:gosec,noctx // G204: this image's program, one installed or the one kept; stopped below, with time to close the database
+	cmd.Env = append(os.Environ(), Env+"=1", HelperEnv+"="+up.says())
+	defer up.stop()
 	cmd.Stdout, cmd.Stderr = s.Stdout, s.Stderr
 	if err := cmd.Start(); err != nil {
 		return result{code: 1, why: err.Error()}
@@ -326,9 +372,17 @@ func (s *Supervisor) watch(ctx context.Context, bin string, limit bool, settled 
 		case <-ctx.Done():
 			s.end(cmd, done)
 			return result{code: max(0, cmd.ProcessState.ExitCode()), settled: r.settled, stopped: true}
+		case got := <-up.fetched():
+			if up.finish(got) {
+				s.end(cmd, done)
+				r.updated = ctx.Err() == nil
+				return r
+			}
+			continue
 		case <-tick.C:
 		}
 		if r.settled {
+			up.look(ctx)
 			continue
 		}
 		switch {
@@ -342,7 +396,7 @@ func (s *Supervisor) watch(ctx context.Context, bin string, limit bool, settled 
 			since = time.Now()
 		case time.Since(since) >= s.Settle:
 			r.settled = true
-			tick.Reset(time.Hour) // nothing left to ask
+			tick.Reset(s.Ask)
 			if settled != nil {
 				settled()
 			}
@@ -457,5 +511,8 @@ func Restore(db string) (*store.Backup, error) {
 	}
 	b, err := store.Restore(db)
 	st.Restoring = false
+	if err == nil { // a release installed from the app would change the database again
+		st.Installed, st.Pending = nil, nil
+	}
 	return b, errors.Join(err, writeState(Dir(db), st))
 }

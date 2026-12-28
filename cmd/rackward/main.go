@@ -26,6 +26,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/checkins"
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/container"
 	"github.com/Bestbow35/rackward/internal/demo"
 	"github.com/Bestbow35/rackward/internal/feeds"
 	"github.com/Bestbow35/rackward/internal/gear"
@@ -560,10 +561,17 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	// never in the demo.
 	var runner api.ActionRunner
 	if lab == nil {
-		r := actions.New(cfg.Actions, actions.Options{Version: version, Log: log})
+		var files actions.UpgradeFiles // zero: install.sh's
+		turnOff := "install.sh --no-allow-upgrades turns it off"
+		if os.Getenv(container.Env) != "" { // decision 0168
+			files = actions.UpgradeFiles{Container: true, Helper: os.Getenv(container.HelperEnv),
+				Request: container.RequestFile(cfg.Storage.Path), Result: container.ResultFile(cfg.Storage.Path)}
+			turnOff = updatesEnv + " in the container's settings turned it on"
+		}
+		r := actions.New(cfg.Actions, actions.Options{Version: version, Log: log, Upgrade: files})
 		runner = r
 		if st := r.Upgrades().State; st != "" && st != actions.UpgradeOff && cfg.Server.Auth != config.AuthNone {
-			log.Warn("any admin can update Rackward to a newer official release (install.sh --no-allow-upgrades turns it off)")
+			log.Warn("any admin can update Rackward to a newer official release (" + turnOff + ")")
 		}
 		bg.run("upgrade result", func(ctx context.Context) error {
 			watchUpgrade(ctx, r.CheckUpgrade, 5*time.Second, logWriter.Record)

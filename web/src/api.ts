@@ -2857,7 +2857,12 @@ export interface AboutReport {
   changelog: ChangelogSection[];
   last_upgrade?: { from_schema: number; to_schema: number; at: string; by?: string };
   /** In the container image (decision 0150). failed: an update that didn't start, while the version before it runs. */
-  container?: { failed?: { version: string; at: string }; not_kept?: string };
+  container?: {
+    failed?: { version: string; at: string };
+    not_kept?: string;
+    /** The image's version, when a release installed from the app runs in its place (decision 0168). */
+    image?: string;
+  };
   /** Where Rackward can be updated from the app, or could be after one command (decision 0164). */
   one_click?: OneClick;
 }

@@ -98,3 +98,40 @@ jobs:
           answers
           docker exec rackward rackward container retry | grep v0.0.0-broken
           docker rm -f rackward
+
+      # Updating from the app (decision 0168): releases on a stand-in for GitHub's page, asked for as the app does.
+      - name: Container update from the app
+        run: |
+          build() { CGO_ENABLED=0 go build $2 -ldflags "-X main.version=$1" -o "$3" ./cmd/rackward; }
+          release() {
+            mkdir -p "shelf/$1" && build "$1" "$2" "shelf/$1/rackward-linux-amd64"
+            (cd "shelf/$1" && sha256sum rackward-linux-amd64 >SHA256SUMS)
+          }
+          build v0.0.1 "" dist/rackward-linux-amd64
+          docker build -t rackward:one .
+          release v0.0.2 "" && release v0.0.3 "-tags upgradetest"
+          python3 -m http.server 8099 --directory shelf >/dev/null 2>&1 &
+          run() {
+            docker run -d --name updated --network host -e RACKWARD_CONTAINER_SETTLE=2s -e RACKWARD_CONTAINER_UPDATES=true \
+              -e RACKWARD_CONTAINER_RELEASES=http://127.0.0.1:8099 -v updated-data:/var/lib/rackward rackward:one
+          }
+          says() {
+            for _ in $(seq 90); do
+              if docker logs updated 2>&1 | grep -q "$1"; then return 0; fi
+              sleep 1
+            done
+            docker logs updated; return 1
+          }
+          runs() { # the version that runs, by its own log
+            docker logs updated 2>&1 | grep 'starting rackward' | tail -n 1 | grep -q "version=$1" || { docker logs updated; return 1; }
+            curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz
+          }
+          ask() { echo "$1" >update.request && chmod 0644 update.request && docker cp update.request updated:/var/lib/rackward/versions/; }
+          run && says 'this version works.*v0.0.1'
+          ask v0.0.2 && says 'is installed.*v0.0.2' && runs v0.0.2
+          # One whose database change fails: undone.
+          ask v0.0.3 && says "didn't work.*v0.0.3" && runs v0.0.2
+          # Made again with the same image, the update stays; then back to the image's own.
+          docker rm -f updated && run && says 'this version works\|starting rackward' && runs v0.0.2
+          docker exec updated rackward container image && docker restart updated && sleep 5 && runs v0.0.1
+          docker rm -f updated

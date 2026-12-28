@@ -16,7 +16,7 @@ The only package that writes to anything outside Rackward. **Collectors never im
 - SSH: pinned host key, two fixed commands (`systemctl restart -- <unit>`, `is-active`), listed units only.
 - Wake-on-LAN: magic packets to the configured, the machine's and this host's broadcast addresses.
 - Upgrade (decision 0164): writes the wanted tag for the root helper (`install.sh --allow-upgrades`), which is its switch: it doesn't
-  need `actions.enabled`. `Upgrades` says whether it can and how the one asked for is doing; `CheckUpgrade`, called every few
+  need `actions.enabled`. In the container image the helper is `internal/container` (`UpgradeFiles.Container`, decision 0168). `Upgrades` says whether it can and how the one asked for is doing; `CheckUpgrade`, called every few
   seconds, reads the helper's answer once.
 
 Who asked, the typed confirmation, one-at-a-time and the log entry are the API's (`internal/api/actions.go`).

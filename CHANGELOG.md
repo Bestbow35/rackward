@@ -34,6 +34,8 @@ source carries; set it to the new number with the release's section.
 - **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)
   and the banner for a new release has an *Update* button, for admins. It asks first, says how it is going, and when it doesn't work says why and the version you had runs on. It installs
   official releases only, and never by itself. This replaces the *Upgrade* action, which needed settings in `config.yaml` and whose button never showed. (Contributed by ryanm7780.)
+- **The Update button works in Docker too.** Add `RACKWARD_CONTAINER_UPDATES: "true"` to the container's environment. Rackward then downloads the release into its volume, checks it and restarts
+  on it, without access to Docker, and goes back by itself when the new version doesn't start. Without the setting nothing changes.
 - **Safer large updates.** The installer waits up to 10 minutes while a new version is still changing a large database, instead of putting the old version back too soon. After a power cut in
   the middle of an update, the copy of the database from before it is kept, so you can still go back.
 

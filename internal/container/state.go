@@ -19,7 +19,24 @@ type Kept struct {
 	At      time.Time `json:"at"`
 }
 
-func (k Kept) file() string { return "rackward-" + k.Sum[:16] }
+func fileOf(sum string) string { return "rackward-" + sum[:16] }
+
+func (k Kept) file() string { return fileOf(k.Sum) }
+
+// Installed is a release installed from the app (decision 0168). It runs in place of the image's own version while the
+// container has the image it was installed over.
+type Installed struct {
+	Version      string    `json:"version"`
+	Sum          string    `json:"sha256"`
+	Image        string    `json:"image_sha256"` // the program of that image
+	ImageVersion string    `json:"image_version"`
+	At           time.Time `json:"at"`
+}
+
+// Pending is an installed release that hasn't proved itself yet.
+type Pending struct {
+	Before *Installed `json:"before,omitempty"` // what to go back to; nil = the image's own version
+}
 
 // Failed is the image's version that didn't start.
 type Failed struct {
@@ -36,9 +53,11 @@ type Trying struct {
 
 // State is what the Supervisor remembers between starts.
 type State struct {
-	Good   *Kept   `json:"good,omitempty"`
-	Failed *Failed `json:"failed,omitempty"`
-	Trying *Trying `json:"trying,omitempty"`
+	Good      *Kept      `json:"good,omitempty"`
+	Failed    *Failed    `json:"failed,omitempty"`
+	Trying    *Trying    `json:"trying,omitempty"`
+	Installed *Installed `json:"installed,omitempty"`
+	Pending   *Pending   `json:"pending,omitempty"`
 	// Held: Good runs in place of the image's own version, which is Failed.
 	Held bool `json:"held,omitempty"`
 	// Restoring: the database is being put back. Still set at a start, that was cut off.
@@ -68,6 +87,12 @@ func ReadState(dir string) (State, error) {
 	if st.Good != nil && len(st.Good.Sum) != 64 { // file() cuts it
 		st.Good = nil
 	}
+	if st.Installed != nil && len(st.Installed.Sum) != 64 {
+		st.Installed = nil
+	}
+	if p := st.Pending; p != nil && p.Before != nil && len(p.Before.Sum) != 64 {
+		p.Before = nil
+	}
 	return st, nil
 }
 
@@ -94,6 +119,8 @@ type Status struct {
 	Failed *FailedStatus `json:"failed,omitempty"`
 	// NotKept: why the next update can't be undone by itself.
 	NotKept string `json:"not_kept,omitempty"`
+	// Image is the version of the container's image, when a release installed from the app runs in its place.
+	Image string `json:"image,omitempty"`
 }
 
 // FailedStatus is the version that didn't start.
@@ -114,6 +141,9 @@ func StatusOf(db string) *Status {
 	out := &Status{NotKept: st.NotKept}
 	if st.Held && st.Failed != nil {
 		out.Failed = &FailedStatus{Version: st.Failed.Version, At: st.Failed.At}
+	}
+	if st.Installed != nil && !st.Held {
+		out.Image = st.Installed.ImageVersion
 	}
 	return out
 }

@@ -133,10 +133,14 @@ export const UPGRADE_COMMAND = "curl -fsSL https://github.com/Bestbow35/rackward
 /** The same, once, to get the Update button. */
 export const ONE_CLICK_COMMAND = `${UPGRADE_COMMAND} -s -- --allow-upgrades`;
 
-function Command({ text }: { text: string }) {
+/** What lets a container update itself (decision 0168). */
+export const DOCKER_ONE_CLICK = `    environment:
+      RACKWARD_CONTAINER_UPDATES: "true"`;
+
+function Command({ text, lines }: { text: string; lines?: boolean }) {
   return (
     <div className="up-cmd">
-      <code>{text}</code>
+      <code className={lines ? "up-lines" : undefined}>{text}</code>
       <CopyButton text={text} />
     </div>
   );
@@ -232,6 +236,23 @@ export function UpdateSteps() {
           <Command text={way === "proxmox" ? `apt-get update && apt-get install -y curl && ${ONE_CLICK_COMMAND}` : ONE_CLICK_COMMAND} />
           <p className="muted">
             Any admin can then install a newer official release, and nothing else. <code>--no-allow-upgrades</code> turns it off again.
+          </p>
+        </div>
+      )}
+      {way === "docker" && inContainer && about?.one_click?.state === "off" && (
+        <div className="up-once">
+          <p>
+            <strong>Rather press a button?</strong> Add this to <code>rackward</code> in your <code>compose.yaml</code>, then run{" "}
+            <code>docker compose up -d</code>:
+          </p>
+          <Command text={DOCKER_ONE_CLICK} lines />
+          <p>
+            Without Compose, make the container again with <code>-e RACKWARD_CONTAINER_UPDATES=true</code>. From then on there is an <em>Update</em> button here
+            when a new release is out.
+          </p>
+          <p className="muted">
+            Any admin can then install a newer official release, and nothing else. It goes into the volume, so Docker keeps showing the image's version. Rackward gets no
+            access to Docker.
           </p>
         </div>
       )}

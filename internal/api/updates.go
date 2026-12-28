@@ -420,6 +420,9 @@ func (s *server) about(w http.ResponseWriter, r *http.Request) {
 		rep.AlertTargets = len(s.alerter.TargetList(ctx))
 	}
 	rep.Container = container.StatusOf(u.DBPath)
+	if rep.Container != nil && rep.Container.NotKept != "" {
+		rep.OneClick = nil // it would be refused: there is no way back
+	}
 	if u.DBPath != "" {
 		if b, err := store.ReadBackup(u.DBPath); err == nil {
 			b.File = "" // where it is is the host's business
