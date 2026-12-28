@@ -140,7 +140,7 @@ var guides = map[string]kindInfo{
 				{Text: "Create a read-only account. iDRAC: iDRAC Settings → Users → Local Users → Add, role Read Only (or the privilege Login only). iLO: Administration → User Administration → New, tick only \"Login\". Supermicro: Users → Add, privilege User. Or with Dell's racadm, replacing <n> with a free slot (racadm get iDRAC.Users.3.UserName shows an empty name when slot 3 is free):",
 					Code: "racadm set iDRAC.Users.<n>.UserName rackward\nracadm set iDRAC.Users.<n>.Password '<password>'\nracadm set iDRAC.Users.<n>.Privilege 0x1\nracadm set iDRAC.Users.<n>.Enable 1"},
 				{Text: "Check from the Rackward host that the account reads (curl asks for the password):",
-					Code: "curl -sk -u rackward https://<idrac-ip>/redfish/v1/Systems"},
+					Code: "curl -skL -u rackward https://<controller-ip>/redfish/v1/Systems"},
 				{Text: "In Rackward: Address is https://<controller-ip>, with that account. Rackward ticks \"Don't verify the TLS certificate\" for the controller's self-signed one."},
 				{Text: stepTest},
 			},

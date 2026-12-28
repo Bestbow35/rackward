@@ -3239,7 +3239,7 @@ Rackward's source. Rackward never switches the relay.
    racadm set iDRAC.Users.<n>.Enable 1
    ```
    iLO: *Administration → User Administration → New*, only **Login** ticked. Supermicro: a user with privilege *User*.
-2. Check: `curl -sk -u rackward:'<password>' https://<controller-ip>/redfish/v1/Systems`.
+2. Check: `curl -skL -u rackward:'<password>' https://<controller-ip>/redfish/v1/Systems`.
 3. Add a **Server controller (Redfish)** source → **Test** → Save. Rackward ticks *Don't verify the TLS certificate* for the
    controller's self-signed one.
 

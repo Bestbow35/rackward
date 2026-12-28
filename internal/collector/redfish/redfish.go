@@ -125,15 +125,21 @@ type fetcher struct {
 	missing []string
 }
 
-// get reads a Redfish path (only under /redfish/v1) into raw and decodes it.
+// get reads a Redfish path (only under /redfish/v1) into raw and decodes it. The address is asked as the controller wrote
+// it, with or without a slash at the end. Some know only one of the two and redirect the other (iLO 5: HTTP 308 without it);
+// redirects aren't followed (httpx), so the other one is asked then, always on the same controller.
 func (f *fetcher) get(p string, v any) error {
+	slash := strings.HasSuffix(p, "/")
 	p = path.Clean("/" + p)
 	if !strings.HasPrefix(p, "/redfish/v1") {
 		return fmt.Errorf("redfish: refusing a link outside the API: %q", p)
 	}
 	ctx, cancel := context.WithTimeout(f.ctx, callTimeout)
 	defer cancel()
-	b, err := httpx.Get(ctx, f.c.hc, f.c.base+p)
+	b, err := httpx.Get(ctx, f.c.hc, f.c.base+spell(p, slash))
+	if se := (*httpx.StatusError)(nil); errors.As(err, &se) && se.Code >= 300 && se.Code < 400 {
+		b, err = httpx.Get(ctx, f.c.hc, f.c.base+spell(p, !slash))
+	}
 	if err != nil {
 		return err
 	}
@@ -147,6 +153,14 @@ func (f *fetcher) get(p string, v any) error {
 		return json.Unmarshal(b, v)
 	}
 	return nil
+}
+
+// spell is a cleaned path with or without a slash at the end.
+func spell(p string, slash bool) string {
+	if slash {
+		return p + "/"
+	}
+	return p
 }
 
 func (f *fetcher) miss(what string, err error) {

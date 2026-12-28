@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -89,5 +90,39 @@ func TestFetch(t *testing.T) {
 	bad, _ := New(config.Redfish{Common: config.Common{Name: "r", URL: srv.URL, Insecure: true}, Username: "ro", Password: "no"}, nil)
 	if _, err := bad.Collect(context.Background()); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Errorf("wrong password: %v", err)
+	}
+}
+
+// An iLO 5 knows its pages with a slash at the end only, and redirects the rest (issue 36). The account never goes along to
+// another address: the redirect itself isn't followed.
+func TestFetchSlashOnly(t *testing.T) {
+	raw, _ := collector.ReadRaw(fixture)
+	links := regexp.MustCompile(`("@odata\.id"\s*:\s*"[^"]*[^/"])"`)
+	redirected := 0
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/") {
+			redirected++
+			w.Header().Set("Location", "https://elsewhere.example.com"+r.URL.Path+"/")
+			w.WriteHeader(http.StatusPermanentRedirect)
+			return
+		}
+		if b, ok := raw[File(r.URL.Path)]; ok {
+			_, _ = w.Write(links.ReplaceAll(b, []byte(`$1/"`)))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	c, err := New(config.Redfish{Common: config.Common{Name: "r", URL: srv.URL + "/redfish/v1/", Insecure: true}, Username: "ro", Password: "pw"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, s)
+	if redirected != 1 {
+		t.Errorf("%d pages asked without their slash, want only the first", redirected)
 	}
 }
