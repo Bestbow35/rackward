@@ -722,7 +722,7 @@ var guides = map[string]kindInfo{
 			Steps: []GuideStep{
 				{Text: "Duplicati answers only on its own machine until you allow others: in its Settings, turn on Allow remote access and restart Duplicati. The container image allows it already."},
 				{Text: "If you open it by a name, add that name under Allowed hostnames on the same page."},
-				{Text: "In Rackward: the address and that password."},
+				{Text: "In Rackward: the address and that password. A new Duplicati made one up itself: set your own under Settings → Change password."},
 				{Text: stepTest},
 			},
 			Check: "Duplicati has one password for everything, so this login could also change jobs. Rackward sends only the login and two reads (the job list and the notices): its HTTP client refuses everything else. The destination's address loses its login before anything is kept, and a job's settings are never kept.",
@@ -749,10 +749,11 @@ var guides = map[string]kindInfo{
 				{Text: "In Rackward: the address with https:// (http:// only if Kopia runs with --insecure), that username and password. Kopia's certificate is its own: tick \"Don't verify the TLS certificate\"."},
 				{Text: stepTest},
 			},
-			Check: "Kopia's page has one login for everything. Rackward sends one GET request, /api/v1/sources, and its HTTP client refuses anything that isn't a read.",
+			Check: "Kopia's page has one login for everything. Rackward sends two GET requests, the web page (for the token Kopia wants with each question) and /api/v1/sources, and its HTTP client refuses anything that isn't a read.",
 			Tips: []string{
 				"401: a wrong username or password. It is the server's own, not the repository's password.",
 				"No folders: the server is not connected to a repository, or belongs to another user than the one who makes the snapshots.",
+				"A new folder is missing: Kopia's server looks for folders snapshotted elsewhere only every few hours, or when it is restarted.",
 				"A run that fails altogether leaves nothing behind in Kopia: you are told when the last good snapshot gets too old.",
 			},
 			Doc: "§14d Backups",
@@ -767,7 +768,7 @@ var guides = map[string]kindInfo{
 			},
 			Steps: []GuideStep{
 				{Text: "Backrest answers only on its own machine unless BACKREST_PORT says otherwise. The container image is open already. On Linux, in its service file:", Code: "Environment=\"BACKREST_PORT=0.0.0.0:9898\""},
-				{Text: "In Backrest: Settings → Users. Add a user for Rackward, so you can remove it again on its own."},
+				{Text: "In Backrest: Settings → Authentication → Add user, one for Rackward, so you can remove it again on its own. If Disable Authentication is on, Backrest asks nobody for a login: turn it off, or skip this step."},
 				{Text: "In Rackward: the address and that user. Without a login in Backrest, leave both empty."},
 				{Text: stepTest},
 			},
@@ -789,7 +790,7 @@ var guides = map[string]kindInfo{
 			},
 			Steps: []GuideStep{
 				{Text: "In UrBackup: Settings → Users → Create user. Name it rackward."},
-				{Text: "Change its rights: one line, domain status with right all. Remove the others."},
+				{Text: "Change its rights: in the one line there, write status instead of all under Domain, and leave Rights at all. Then Change."},
 				{Text: "In Rackward: the address, for example http://10.0.0.21:55414, and that user."},
 				{Text: stepTest},
 			},

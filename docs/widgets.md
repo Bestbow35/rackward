@@ -274,7 +274,7 @@ what needs attention (decision 0101).
 
 **You need:** Arcane's address (port 3552), an API key and the environment ID.
 
-1. In Arcane open Settings → API Keys, create one, and copy it.
+1. In Arcane open System → API Keys (before 3: Settings → API Keys), create one, and copy it. In Arcane 3 tick containers:list, images:list and image-updates:list.
 2. The local environment is 0; others show their ID in Environments.
 
 **Read-only:** Arcane's keys act as their user, so Rackward only ever sends GET requests with it (httpx refuses the rest).
@@ -282,7 +282,7 @@ what needs attention (decision 0101).
 **When it fails:**
 
 - HTTP 401: wrong key.
-- HTTP 404: wrong environment ID or API version.
+- HTTP 404: wrong environment ID.
 
 ## Argo CD
 
@@ -1560,12 +1560,12 @@ what needs attention (decision 0101).
 
 <a id="kopia"></a>Ported from Homepage's `src/widgets/kopia/widget.js, component.jsx`.
 
-**You need:** The Kopia server's address (kopia server start, port 51515) and its server control username and password.
+**You need:** The Kopia server's address (kopia server start, port 51515) and its username and password.
 
 1. Use the --server-username and --server-password the server was started with.
 2. With several sources, set the host and path of the one to show; otherwise the first is shown.
 
-**Read-only:** Rackward sends only GET /api/v1/sources; it never starts a snapshot.
+**Read-only:** Rackward sends only GET / (for the token Kopia wants) and GET /api/v1/sources; it never starts a snapshot.
 
 **When it fails:**
 

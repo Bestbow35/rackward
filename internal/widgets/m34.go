@@ -2,9 +2,13 @@ package widgets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
 )
 
 // Helpers the M34 widgets (infrastructure, network, monitoring, backups, home
@@ -34,6 +38,34 @@ func byVersion(paths map[string]func(c *Conf) string) Adapter {
 				return nil, err
 			}
 			docs[n] = v
+		}
+		return docs, nil
+	})
+}
+
+// refused stands for a doc the key may not read, while it may read others: its fields say so.
+type refused struct{ needs string }
+
+// allowed reads each needed doc with read and goes on when the key may not see one of them (403): needs says, by doc, the
+// permission that is missing. When none can be read, that is the error.
+func allowed(read func(ctx context.Context, c *Client, conf *Conf, doc string) (any, error), needs map[string]string) Adapter {
+	return AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, need []string) (Docs, error) {
+		docs, got := Docs{}, false
+		var last error
+		for _, n := range need {
+			v, err := read(ctx, c, conf, n)
+			var se *httpx.StatusError
+			switch {
+			case err == nil:
+				docs[n], got = v, true
+			case errors.As(err, &se) && se.Code == http.StatusForbidden && needs[n] != "":
+				docs[n], last = refused{needs[n]}, err
+			default:
+				return nil, err
+			}
+		}
+		if !got && last != nil {
+			return nil, last
 		}
 		return docs, nil
 	})

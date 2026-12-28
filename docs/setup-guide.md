@@ -84,7 +84,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
 | Backups: Proxmox Backup Server (§14d) | PBS 4.2.15 (a contributor's), Audit token, 2 datastores (one on S3) | ✅ 18 groups, 251 snapshots, verify, prune and GC jobs the same as the server says, a failed verify job included; sync jobs that push since v1.25.0. For a datastore on S3, the size and the "full" date are the local cache's: that is what the server reports (2026-12-27) |
 | Backups: TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
-| Backups: Duplicati, Kopia, Backrest, UrBackup (§14d) | — | ⚠️ written from each program's source code; read from stand-ins over HTTP (2026-12-27), no real one yet |
+| Backups: Duplicati, Kopia, Backrest, UrBackup (§14d) | Duplicati 2.4.1, Kopia 0.23.1, Backrest 1.15.1, UrBackup 2.5.39 on Debian 13 | ✅ good, failed, partly failed and never run jobs, times, sizes and reasons the same as each program says; wrong passwords; an UrBackup user that sees only Status; a script's check-in; the Home widgets (2026-12-28). Rackward v1.26.0 can't read Kopia; newer ones can. ⚠️ UrBackup images: from its source |
 | Check-in links and restore reminders (§14d) | — | ⚠️ called over HTTP on a test instance (2026-12-27); no real script yet |
 | TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture for the details; live: the lab's only app was read, and removed after it was deleted (`docker.network.query` works with the read-only role, 2026-12-23) |
 | Updates: what systems report themselves (§14e) | PVE 9.2 (PVEAuditor token: `/nodes/<n>/apt/update`, 38 pending, pve-manager 9.2.32 → 9.3.1), TrueNAS 25.10.3 (Read-only Administrator key: `update.status` → 25.10.8), UniFi OS console (7 devices' firmware, all current) | ✅ read live; a Proxmox upgrade 9.2.32 → 9.3.1 and a TrueNAS one 25.10.3 → 25.10.8 → 1 `version_changed` each (2026-11-27) |
@@ -2943,7 +2943,7 @@ One you gave up on purpose: *Ignore* it.
 | Program | You need | Sent, and nothing else |
 |---|---|---|
 | Duplicati 2.1 or newer | the password of its page; *Allow remote access* on | `POST /api/v1/auth/login`, `GET /api/v1/backups`, `GET /api/v1/notifications` |
-| Kopia server | the `--server-username` and `--server-password` it was started with | `GET /api/v1/sources` |
+| Kopia server | the `--server-username` and `--server-password` it was started with | `GET /` (its web page, for the token it wants) and `GET /api/v1/sources` |
 | Backrest 1.6 or newer | one of its users, if it asks for a login | `POST /v1.Backrest/GetSummaryDashboard` with an empty body: it only reads |
 | UrBackup server | a user whose only right is *status* | `POST /x?a=salt`, `login`, `status` |
 

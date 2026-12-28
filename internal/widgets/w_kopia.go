@@ -4,8 +4,29 @@
 
 package widgets
 
+import (
+	"context"
+	"net/http"
+	"regexp"
+)
+
+var kopiaToken = regexp.MustCompile(`<meta name="kopia-csrf-token" content="([^"]+)"`)
+
 func init() {
 	from := []string{"sources"}
+	// Kopia's API wants the token from its web page and the cookie that came with it next to the login.
+	adapter := AdapterFunc(func(ctx context.Context, c *Client, _ *Conf, _ []string) (Docs, error) {
+		page, _, err := c.Do(ctx, http.MethodGet, "/", nil, nil, false)
+		if err != nil {
+			return nil, err
+		}
+		hdr := map[string]string{}
+		if m := kopiaToken.FindSubmatch(page); m != nil {
+			hdr["X-Kopia-Csrf-Token"] = string(m[1])
+		}
+		v, err := c.GetJSON(ctx, "/api/v1/sources", hdr)
+		return Docs{"sources": v}, err
+	})
 	source := func(d Docs, c *Conf) (map[string]any, error) {
 		a, err := list(d, "sources", "sources")
 		if err != nil {
@@ -35,8 +56,8 @@ func init() {
 		Inputs: []Input{userInput, passInput,
 			{Name: "snapshotHost", Label: "Snapshot host", Type: "text", Help: "Optional: show the source of this host."},
 			{Name: "snapshotPath", Label: "Snapshot path", Type: "text", Help: "Optional: show the source of this path."}},
-		Borrow:    []Borrow{{From: "source", Kind: "kopia", Inputs: map[string]string{"username": "username", "password": "password"}}},
-		Endpoints: []Endpoint{{Name: "sources", Path: "/api/v1/sources"}},
+		Borrow:  []Borrow{{From: "source", Kind: "kopia", Inputs: map[string]string{"username": "username", "password": "password"}}},
+		Adapter: adapter,
 		Fields: []Field{
 			{Key: "status", Label: "Status", Format: FText, Default: true, From: from, Value: f(func(s map[string]any) (any, error) {
 				return capitalise(str(s, "status")), nil
@@ -55,10 +76,10 @@ func init() {
 			})},
 		},
 		Guide: Guide{
-			Needs: "The Kopia server's address (kopia server start, port 51515) and its server control username and password.",
+			Needs: "The Kopia server's address (kopia server start, port 51515) and its username and password.",
 			Steps: []string{"Use the --server-username and --server-password the server was started with.",
 				"With several sources, set the host and path of the one to show; otherwise the first is shown."},
-			ReadOnly: "Rackward sends only GET /api/v1/sources; it never starts a snapshot.",
+			ReadOnly: "Rackward sends only GET / (for the token Kopia wants) and GET /api/v1/sources; it never starts a snapshot.",
 			Failures: []string{"HTTP 401: wrong server username or password.",
 				"TLS errors: Kopia uses a self-signed certificate by default; tick Don't verify its certificate."},
 		},

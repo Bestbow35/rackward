@@ -163,7 +163,16 @@ func TestFetch(t *testing.T) {
 			if u, p, _ := r.BasicAuth(); u != "me" || p != "pw" {
 				return 401, "{}"
 			}
+			if c, err := r.Cookie("Kopia-Session-Cookie"); err != nil || c.Value != "s1" || r.Header.Get("X-Kopia-Csrf-Token") != "t0k" {
+				return 401, "Invalid or missing CSRF token."
+			}
 			return 200, file(KindKopia, FileKopia)
+		},
+		"GET /": func(r *http.Request, _ string) (int, string) {
+			if u, p, _ := r.BasicAuth(); u != "me" || p != "pw" {
+				return 401, "Access denied."
+			}
+			return 200, `<html><head><title>KopiaUI</title><meta name="kopia-csrf-token" content="t0k" /></head></html>`
 		},
 		"POST /v1.Backrest/GetSummaryDashboard": func(*http.Request, string) (int, string) { return 200, file(KindBackrest, FileBackrest) },
 		"POST /x?a=salt": func(*http.Request, string) (int, string) {
@@ -191,6 +200,9 @@ func TestFetch(t *testing.T) {
 			return
 		}
 		code, body := f(r, string(b))
+		if r.URL.Path == "/" {
+			http.SetCookie(w, &http.Cookie{Name: "Kopia-Session-Cookie", Value: "s1", Path: "/"})
+		}
 		w.WriteHeader(code)
 		_, _ = io.WriteString(w, body)
 	}))

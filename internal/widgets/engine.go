@@ -312,6 +312,16 @@ func (c *Client) fetch(ctx context.Context, need []string) (Docs, error) {
 	return docs, nil
 }
 
+// refusal is the permission missing for one of these docs ("" = none).
+func refusal(docs Docs, names []string) string {
+	for _, n := range names {
+		if r, ok := docs[n].(refused); ok {
+			return r.needs
+		}
+	}
+	return ""
+}
+
 // evaluate works out every asked field from the docs.
 func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Value {
 	var out []Value
@@ -327,6 +337,8 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 		switch {
 		case f.StoreOnly && !c.UseStore:
 			err = errors.New("comes from what Rackward holds: borrow the source")
+		case refusal(docs, f.from(c)) != "":
+			err = errors.New("the key needs the permission " + refusal(docs, f.from(c)))
 		case fn != nil:
 			val, err = fn(docs, c)
 		case f.Path != "" && len(f.From) > 0:

@@ -4,6 +4,8 @@
 
 package widgets
 
+import "context"
+
 func init() {
 	sitesFrom, resFrom := []string{"sites"}, []string{"resources"}
 	sites := func(d Docs) []map[string]any { a, _ := get(d, "sites", "data.sites").([]any); return objs(a) }
@@ -30,13 +32,15 @@ func init() {
 		Auth: Auth{Kind: AuthBearer},
 		Inputs: []Input{keyInput("API key", "Organization → API Keys: a key with only the List Sites and List Resources permissions."),
 			required(Input{Name: "org", Label: "Organization ID", Type: "text"})},
-		Endpoints: []Endpoint{{Name: "sites", Path: "/v1/org/{org}/sites"}, {Name: "resources", Path: "/v1/org/{org}/resources?pageSize=200"}},
+		Adapter: allowed(func(ctx context.Context, c *Client, _ *Conf, doc string) (any, error) {
+			return c.GetJSON(ctx, map[string]string{"sites": "/v1/org/{org}/sites", "resources": "/v1/org/{org}/resources?pageSize=200"}[doc], nil)
+		}, map[string]string{"sites": "List Sites", "resources": "List Resources"}),
 		Fields: []Field{
 			{Key: "sites", Label: "Sites online", Format: FText, Default: true, From: sitesFrom, Value: func(d Docs, _ *Conf) (any, error) {
 				ss := sites(d)
 				var on float64
 				for _, m := range ss {
-					if m["online"] == true {
+					if truthy(m["online"]) || str(m, "type") == "local" { // a local site is the server itself
 						on++
 					}
 				}

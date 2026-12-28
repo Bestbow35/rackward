@@ -170,3 +170,61 @@ func TestNPMplusCookie(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// TestKopiaToken: Kopia answers only with the token of its web page and the cookie that came with it.
+func TestKopiaToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if u, p, _ := r.BasicAuth(); u != "rackward" || p != "pw" || r.Method != http.MethodGet {
+			http.Error(w, "Access denied.", http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/":
+			http.SetCookie(w, &http.Cookie{Name: "Kopia-Session-Cookie", Value: "s1", Path: "/"})
+			_, _ = w.Write([]byte(`<html><head><title>KopiaUI</title><meta name="kopia-csrf-token" content="t0k" /></head></html>`))
+		case "/api/v1/sources":
+			if c, err := r.Cookie("Kopia-Session-Cookie"); err != nil || c.Value != "s1" || r.Header.Get("X-Kopia-Csrf-Token") != "t0k" {
+				http.Error(w, "Invalid or missing CSRF token.", http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte(`{"sources":[{"source":{"host":"nas-01","path":"/srv"},"status":"IDLE"}]}`))
+		}
+	}))
+	defer srv.Close()
+	d, _ := Get("kopia")
+	c, err := NewClient(d, &Conf{URL: srv.URL, Inputs: map[string]string{"username": "rackward", "password": "pw"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vals, err := c.Read(context.Background(), []string{"status"}, nil)
+	if err != nil || len(vals) != 1 || vals[0].Value != "IDLE" {
+		t.Errorf("%+v %v", vals, err)
+	}
+}
+
+// TestArcaneAgents: Arcane 3 calls environments agents, and a key without a permission still shows what it may read.
+func TestArcaneAgents(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/agents/0/containers/counts":
+			_, _ = w.Write([]byte(`{"data":{"runningContainers":9}}`))
+		case "/api/agents/0/images/updates/summary":
+			http.Error(w, "{}", http.StatusForbidden)
+		default:
+			http.Error(w, "{}", http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	d, _ := Get("arcane")
+	c, err := NewClient(d, &Conf{URL: srv.URL, Inputs: map[string]string{"key": "k", "env": "0", "version": "1"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vals, err := c.Read(context.Background(), []string{"running", "image_updates"}, nil)
+	if err != nil || len(vals) != 2 || vals[0].Value != 9.0 || !strings.Contains(vals[1].Error, "image-updates:list") {
+		t.Errorf("%+v %v", vals, err)
+	}
+	if _, err := c.Read(context.Background(), []string{"image_updates"}, nil); err == nil {
+		t.Error("nothing could be read, and no error")
+	}
+}

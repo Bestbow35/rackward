@@ -11,6 +11,8 @@ source carries; set it to the new number with the release's section.
 - **74 more apps known by name** on Home and in Services, most with their icon: NPMplus, Paperless-AI, ComfyUI, Proxmox Datacenter Manager and Mail Gateway, PatchMon, Termix, CasaOS, Umbrel,
   Odoo, GLPI, Mattermost, Matomo, Music Assistant and many more. Their usual ports are tried in containers and VMs too.
 - **Pangolin works.** In v1.26.0 the source failed with "this isn't the integration API" on any Pangolin with its usual database. Now tried on a real one.
+- **Kopia works,** as a source and on Home. In v1.26.0 it answered every question with "check credentials". Duplicati, Backrest and UrBackup were tried on real ones too.
+- **Home:** the Arcane widget works with Arcane 3, and with a source's key the Arcane and Pangolin widgets show what that key may read and name the permission that is missing for the rest.
 - **Exposure:** a web server's start page no longer counts as an app with its own login. Dockhand and Arcane are recognised by their pages, and NPMplus, Proxmox Datacenter Manager, Termix,
   CasaOS and Umbrel count as apps that manage your lab.
 - **Komodo, Arcane and Dockhand, tried on real ones.** A Docker host whose agent calls its manager (the usual setup of Komodo 2 and Arcane 3) now joins its own VM instead of standing beside

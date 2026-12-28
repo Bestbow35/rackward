@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -48,15 +49,31 @@ type KopiaSources struct {
 	} `json:"sources"`
 }
 
+var kopiaToken = regexp.MustCompile(`<meta name="kopia-csrf-token" content="([^"]+)"`)
+
+// kopiaHeaders are what Kopia's API wants next to the login: the token in its web page, which belongs to the cookie that came
+// with the page. Without them it answers 401, whatever the login. A server started with --disable-csrf-token-checks takes them too.
+func kopiaHeaders(page []byte) map[string]string {
+	m := kopiaToken.FindSubmatch(page)
+	if m == nil {
+		return nil
+	}
+	return map[string]string{"X-Kopia-Csrf-Token": string(m[1])}
+}
+
 // NewKopia builds a collector for a Kopia server.
 func NewKopia(c config.BackupApp, log *slog.Logger) (*Collector, error) {
-	x, err := newCollector(KindKopia, c, log, httpx.Options{Auth: basicAuth(c)})
+	x, err := newCollector(KindKopia, c, log, httpx.Options{Auth: basicAuth(c), Cookies: true})
 	if err != nil {
 		return nil, err
 	}
 	x.parse = ParseKopia
 	x.fetch = func(ctx context.Context, c *Collector) (collector.Raw, error) {
-		b, err := c.do(ctx, "GET", "/api/v1/sources", "", "", nil)
+		page, err := c.do(ctx, "GET", "/", "", "", nil)
+		if err != nil {
+			return nil, err
+		}
+		b, err := c.do(ctx, "GET", "/api/v1/sources", "", "", kopiaHeaders(page))
 		if err != nil {
 			return nil, err
 		}
