@@ -225,3 +225,56 @@ func TestSocketText(t *testing.T) {
 		}
 	}
 }
+
+// The screen and port alignment must not change which socket a cable uses.
+func TestUniFiFronts(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := faceplate.New(faceplate.Options{Gear: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		code, look  string
+		copper, sfp int
+	}{
+		{"UDMPRO", "silver screen right", 9, 2},    // Dream Machine Pro
+		{"USL8A", "silver screen right", 0, 8},     // USW-Aggregation
+		{"USLP24P", "silver screen right", 24, 2},  // USW-Pro-24-PoE
+		{"USPM16P", "silver screen center", 16, 2}, // USW-Pro-Max-16-PoE
+	} {
+		t.Run(c.code, func(t *testing.T) {
+			ifs := live(ports(1, c.copper+c.sfp, "Port %d")...)
+			for i := c.copper; i < len(ifs); i++ {
+				ifs[i].Kind = model.IfSFPPlus
+			}
+			slices.Reverse(ifs)
+			fp := r.Resolve(t.Context(), faceplate.Device{Vendor: "Ubiquiti", ModelCode: c.code}, ifs, false)
+			if fp.Look != c.look {
+				t.Errorf("look = %q, want %q", fp.Look, c.look)
+			}
+			n := 0
+			for _, g := range fp.Groups {
+				for _, s := range g.Ports {
+					n++
+					key := "p" + strconv.Itoa(n)
+					if n > c.copper {
+						key = "s" + strconv.Itoa(n-c.copper)
+					}
+					if s.Number != n || s.Socket != key || s.Interface != fmt.Sprintf("Port %d", n) {
+						t.Errorf("port %d: %+v, want socket %s", n, s, key)
+					}
+					// The UDM Pro's RJ45 WAN jack sits beside the lower SFP+ cage.
+					if c.code == "UDMPRO" && n >= 9 && (g.Rows != 2 || s.Row != n%2) {
+						t.Errorf("port %d: row %d of %d, want row %d of 2", n, s.Row, g.Rows, n%2)
+					}
+				}
+			}
+			if n != len(ifs) || len(fp.Extra) != 0 {
+				t.Errorf("got %d slots for %d ports, extra %v", n, len(ifs), fp.Extra)
+			}
+		})
+	}
+}

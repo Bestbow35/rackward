@@ -15,7 +15,7 @@ front:
   checked: true
   groups:
     - {type: rj45, speed: 1G, count: 8, rows: 2}
-    - {type: rj45, speed: 1G, count: 1, titles: [WAN]}
+    - {type: rj45, speed: 1G, count: 1, rows: 2, order: even-top, titles: [WAN]}
     - {type: sfp+, speed: 10G, count: 2, rows: 2, start: 10, titles: [WAN, LAN]}
 rear:
   checked: true
