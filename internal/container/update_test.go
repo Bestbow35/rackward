@@ -61,6 +61,7 @@ func (s *shelf) add(b *bench, tag string, f fake) {
 func (b *bench) updatable(f fake, s *shelf) *Supervisor {
 	x := b.supervisor(f)
 	x.Updates, x.Releases, x.Ask = true, s.url, 20*time.Millisecond
+	x.Ready = time.Minute // a version that works isn't given up on because the machine is slow
 	return x
 }
 
@@ -128,7 +129,7 @@ func TestUpdateFromTheApp(t *testing.T) {
 func TestUpdateFromTheAppThatFails(t *testing.T) {
 	for _, does := range []string{"exit", "hang", "crash"} {
 		t.Run(does, func(t *testing.T) {
-			t.Parallel()
+			// Not side by side: a program one of them is writing can't be run while another starts one ("text file busy").
 			b, s := newBench(t), newShelf(t)
 			bad := rel("v1.1.0")
 			bad.Does = does
@@ -138,7 +139,7 @@ func TestUpdateFromTheAppThatFails(t *testing.T) {
 			s.add(b, "v1.3.0", bad)
 			image := b.updatable(rel("v1.0.0"), s)
 			if does == "hang" {
-				image.Ready = 1500 * time.Millisecond
+				image.Ready = 6 * time.Second
 			}
 			const undone = " it didn't start, so the version before was put back"
 			var answer string

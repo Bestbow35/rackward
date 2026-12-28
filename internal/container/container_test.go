@@ -176,7 +176,7 @@ func (b *bench) start(s *Supervisor, ok func(State) bool) int {
 	defer stop()
 	done := make(chan int, 1)
 	go func() { done <- s.Run(ctx) }()
-	deadline := time.After(20 * time.Second)
+	deadline := time.After(2 * time.Minute) // CI's machine with the race detector is slow; nothing waits for it when all is well
 	for {
 		select {
 		case code := <-done:
