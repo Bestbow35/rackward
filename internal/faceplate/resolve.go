@@ -1009,6 +1009,9 @@ func assignInOrder(blocks []Block, phys []model.Interface) {
 				s := &blocks[bi].Ports[pi]
 				s.Interface, s.MatchedBy, s.Name = phys[i].Name, "order", phys[i].Name
 				s.Label = phys[i].Name
+				if n, ok := strings.CutPrefix(s.Label, "Port"); ok && strings.Trim(n, "0123456789") == "" && n != "" {
+					s.Label = n // a switch added by hand: a socket has no room for the word
+				}
 				i++
 			}
 		}
