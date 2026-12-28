@@ -1,0 +1,22 @@
+brand: Ubiquiti
+model: UXG-Fiber
+name: Gateway Fiber
+category: network
+kind: router
+look: white desk center
+match: [UXGA6AA, UniFi Gateway Fiber]
+u: 0
+mm: [212.8, 127.6, 30]
+mount: desk
+watts: 25
+poe: 30
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 2.5G, count: 3}
+    - {type: rj45, speed: 2.5G, poe: poe+, start: 4}
+    - {type: rj45, speed: 10G, start: 5, gap: 1, titles: [WAN]}
+    - {type: sfp+, speed: 10G, count: 2, start: 6, titles: ["", WAN]}
+    - {type: dc, gap: 4}
+source: https://techspecs.ui.com/unifi/cloud-gateways/uxg-fiber
+seen: page

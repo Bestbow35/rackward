@@ -16,6 +16,10 @@ Fields: `model` (the catalog part number / SKU), `height_u`, `groups[]` with
 - `start`: the printed number of the group's first port and the `{n}` in name patterns. Defaults to
   the port's **position**, which is its running place across all groups (1…N) and what collectors
   report as `port_index`. Set it when the device numbers a group separately (CRS317 `ether1` = position 17).
+- `port_indices`: optional list of distinct positive collector indices in socket order, one per network
+  socket in this group. Use it when the controller reserves indices for breakout lanes. For example, the
+  EF-Core prints 15–18 on four cages that UniFi reports as 15, 19, 23 and 27. This leaves the printed numbers
+  and subsequent groups' default positions unchanged. Pins and name matches still take precedence.
 - `cluster`: ports per visual block (cages of 4; `cluster: 8` on 2 rows = blocks of 4 columns)
 - `label`: shown instead of the number on a 1-port group (`ETH/BOOT`, `WAN`, `PoE IN`)
 - `name_pattern` (how the device names the port, e.g. `ether{n}`); `name_pattern_<os>` overrides it

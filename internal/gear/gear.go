@@ -17,6 +17,8 @@ import (
 	"sync"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/Bestbow35/rackward/internal/faceplate"
 )
 
 // Gear is one exact model: a file gear/<brand>/<model>.yaml, or one the user made.
@@ -29,6 +31,7 @@ type Gear struct {
 	Kind     string    `yaml:"kind" json:"kind"`                       // a store.RackItemKinds word
 	Match    []string  `yaml:"match,omitempty" json:"match,omitempty"` // other names it reports or is searched by
 	NetBox   string    `yaml:"netbox,omitempty" json:"netbox,omitempty"`
+	Look     string    `yaml:"look,omitempty" json:"look,omitempty"`     // optional faceplate preset for a model without a catalog slug
 	Rank     int       `yaml:"rank,omitempty" json:"rank,omitempty"`     // 1 = most common; 0 = last
 	U        float64   `yaml:"u" json:"u"`                               // rack units; 0 = not made for a rack
 	MM       []float64 `yaml:"mm,flow,omitempty" json:"mm,omitempty"`    // width, depth, height
@@ -455,6 +458,9 @@ func (l *Library) Check(g *Gear) error {
 		return errors.New("mm: width, depth and height")
 	case !slices.Contains(seens, g.Seen):
 		return fmt.Errorf("seen: one of %s", strings.Join(seens[1:], ", "))
+	}
+	if err := faceplate.CheckLook(g.Look); err != nil {
+		return err
 	}
 	slots := map[string]bool{}
 	for _, s := range g.Slots {

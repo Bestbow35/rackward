@@ -63,6 +63,9 @@ type Group struct {
 	// port widths empty before it (decision 0083).
 	Break bool `yaml:"break,omitempty" json:"break,omitempty"`
 	Gap   int  `yaml:"gap,omitempty" json:"gap,omitempty"`
+	// PortIndices maps physical sockets to collector port_index values when a
+	// device reserves multiple indices per cage. It does not change the labels.
+	PortIndices []int `yaml:"port_indices,omitempty" json:"port_indices,omitempty"`
 	// Ports name positions and pin live ports to them, in position order
 	// (index 0 = the group's first port). Shorter than Count is fine; the
 	// rest are placed automatically (decision 0083).
@@ -128,7 +131,7 @@ func (l *Layout) Validate() error {
 	if l.HeightU < 0 || l.HeightU > 50 {
 		return errors.New("height_u: must be 0–50")
 	}
-	if err := checkLook(l.Look); err != nil {
+	if err := CheckLook(l.Look); err != nil {
 		return err
 	}
 	total := 0
@@ -170,6 +173,9 @@ func (l *Layout) Validate() error {
 		if g.Gap < 0 || g.Gap > 24 {
 			return fmt.Errorf("%s.gap: must be 0–24", at)
 		}
+		if len(g.PortIndices) != 0 && (g.Type == Console || len(g.PortIndices) != g.Count) {
+			return fmt.Errorf("%s.port_indices: expected one index per network socket", at)
+		}
 		if len(g.Ports) > g.Count {
 			g.Ports = g.Ports[:g.Count] // the group got smaller
 		}
@@ -199,6 +205,32 @@ func (l *Layout) Validate() error {
 	}
 	if total > maxPorts {
 		return fmt.Errorf("groups: %d ports is more than %d", total, maxPorts)
+	}
+	if slices.ContainsFunc(l.Groups, func(g Group) bool { return len(g.PortIndices) != 0 }) {
+		return l.checkIndices()
+	}
+	return nil
+}
+
+// An explicit index must not collide with another group's default position.
+func (l *Layout) checkIndices() error {
+	seen := map[int]bool{}
+	position := 0
+	for i, g := range l.Groups {
+		if g.Type == Console {
+			continue
+		}
+		for j := range g.Count {
+			position++
+			idx := position
+			if len(g.PortIndices) > 0 {
+				idx = g.PortIndices[j]
+			}
+			if idx < 1 || seen[idx] {
+				return fmt.Errorf("groups[%d]: invalid or repeated port index %d", i, idx)
+			}
+			seen[idx] = true
+		}
 	}
 	return nil
 }

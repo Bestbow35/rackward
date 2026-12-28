@@ -14,7 +14,7 @@ rear:
   checked: true
   groups:
     - {type: rj45, speed: 2.5G, count: 4, rows: 4, titles: ["", "", "", WAN]}
-    - {type: sfp+, speed: 10G, start: 5, below: true, titles: [WAN]}
+    - {type: sfp+, speed: 10G, start: 5, break: true, titles: [WAN]}
     - {type: card, below: true}
     - {type: c8, below: true}
 source: https://techspecs.ui.com/unifi/cloud-gateways/udr7

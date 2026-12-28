@@ -1,0 +1,25 @@
+brand: Ubiquiti
+model: UCG-Industrial
+name: Cloud Gateway Industrial
+category: network
+kind: router
+look: graphite desk center
+match: [UCGA6AD, UDMA6AD, Cloud Gateway Industrial, UniFi Cloud Gateway Industrial]
+u: 0
+mm: [307.9, 203.5, 43.7]
+mount: desk
+watts: 28
+poe: 270
+rear:
+  checked: true
+  groups:
+    - {type: card}
+    - {type: card, count: 2, labels: [SIM1, SIM2], below: true}
+    - {type: rj45, speed: 2.5G, poe: poe+, count: 2}
+    - {type: rj45, speed: 2.5G, poe: poe+++, count: 2, titles: ["", WAN]}
+    - {type: rj45, speed: 10G, poe: poe+++, titles: [WAN]}
+    - {type: sfp+, speed: 10G, start: 6, titles: [WAN]}
+    - {type: dc, label: ATX, titles: [48V ATX]}
+    - {type: dc, titles: [54V DC]}
+source: https://techspecs.ui.com/unifi/cloud-gateways/ucg-industrial
+seen: page

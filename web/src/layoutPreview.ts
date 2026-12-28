@@ -42,6 +42,7 @@ export function previewBlocks(l: Layout): Block[] {
     for (let i = 0; i < count; i++) {
       slot++;
       if (!console) index++;
+      const portIndex = console ? undefined : g.port_indices?.[i] ?? index;
       const n = start + i;
       const [row, col] =
         order === "odd-top"
@@ -51,9 +52,9 @@ export function previewBlocks(l: Layout): Block[] {
             : [Math.floor(i / cols), i % cols];
       const spec = g.ports?.[i];
       b.ports.push({
-        slot, index: console ? undefined : index, number: n, row, col, kind: g.type,
+        slot, index: portIndex, number: n, row, col, kind: g.type,
         label: console && spec?.label ? spec.label : g.label && count === 1 ? g.label : String(n),
-        title: slotTitle(g, spec, n, console ? 0 : index) || undefined,
+        title: slotTitle(g, spec, n, portIndex ?? 0) || undefined,
         pinned: spec?.interface || undefined,
       });
     }

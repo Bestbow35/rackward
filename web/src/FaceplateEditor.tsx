@@ -118,6 +118,7 @@ export function FaceplateEditor({ deviceID, initial, ports, resolved, manual, on
       groups: x.groups.map((g, j) => {
         if (j !== i) return g;
         const next = { ...g, ...patch };
+        if (next.port_indices && (next.type === "console" || next.port_indices.length !== next.count)) delete next.port_indices;
         if (!("cluster" in patch) && next.cluster === undefined && ("count" in patch || "rows" in patch || "type" in patch)) {
           next.cluster = suggestCluster(next);
         }

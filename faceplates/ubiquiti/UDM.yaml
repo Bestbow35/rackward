@@ -1,0 +1,6 @@
+# Port positions: https://techspecs.ui.com/unifi/cloud-gateways/udm
+model: "UDM"
+look: white desk center
+groups:
+  - {type: rj45, count: 4, rows: 4, name_pattern: "Port {n}"}
+  - {type: rj45, count: 1, break: true, name_pattern: "Port {n}"}

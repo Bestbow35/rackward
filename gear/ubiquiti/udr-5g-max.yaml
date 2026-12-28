@@ -1,0 +1,26 @@
+brand: Ubiquiti
+model: UDR-5G-Max
+name: Dream Router 5G Max
+category: network
+kind: router
+look: white desk center
+match: [UDR5G, UDMA6B9, Dream Router 5G Max, UniFi Dream Router 5G Max]
+u: 0
+mm: [110, 110, 250]
+mount: desk
+watts: 34.5
+poe: 15.4
+rear:
+  checked: true
+  groups:
+    - {type: card, count: 2, labels: [SIM1, SIM2], titles: [Nano-SIM, Nano-SIM or eSIM]}
+    - {type: rj45, speed: 2.5G, poe: poe, break: true}
+    - {type: rj45, speed: 2.5G, count: 3, rows: 3, break: true, titles: ["", "", WAN]}
+    - {type: sfp+, speed: 10G, start: 5, break: true, titles: [WAN]}
+side:
+  checked: true
+  groups:
+    - {type: dc, titles: [54V DC]}
+    - {type: card}
+source: https://techspecs.ui.com/unifi/cloud-gateways/udr-5g-max
+seen: page

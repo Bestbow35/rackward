@@ -1,0 +1,30 @@
+brand: Ubiquiti
+model: UDW
+name: Dream Wall
+category: network
+kind: router
+look: white desk right
+match: [Dream Wall, UniFi Dream Wall]
+u: 0
+mm: [342, 62, 549]
+mount: wall
+watts: 112
+poe: 420
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, poe: poe}
+    - {type: rj45, speed: 1G, count: 4, poe: poe+}
+    - {type: rj45, speed: 1G, count: 4, poe: poe++}
+    - {type: rj45, speed: 1G, count: 4}
+    - {type: sfp+, speed: 10G, start: 17}
+side:
+  checked: true
+  groups:
+    - {type: card, gap: 2}
+    - {type: c14, break: true}
+    - {type: rj45, speed: 1G, start: 18}
+    - {type: rj45, speed: 2.5G, start: 19, titles: [WAN]}
+    - {type: sfp+, speed: 10G, start: 20, titles: [WAN]}
+source: https://techspecs.ui.com/unifi/cloud-gateways/udw
+seen: page

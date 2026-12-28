@@ -1,0 +1,27 @@
+brand: Ubiquiti
+model: UDM-Beast
+name: Dream Machine Beast
+category: network
+kind: router
+look: silver screen right
+match: [UDMEA4C, Dream Machine Beast, UniFi Dream Machine Beast]
+u: 1
+mm: [442.4, 325, 43.7]
+mount: rack19
+watts: 100
+bays: [{id: std, name: "2× 3.5″", sets: [{side: front, size: "3.5", count: 2}]}]
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 2, rows: 2, titles: ["", Shadow Mode]}
+    - {type: rj45, speed: 10G, count: 8, rows: 2, titles: ["", "", "", "", "", "", WAN, ""]}
+    - {type: sfp+, speed: 10G, count: 2, rows: 2, start: 11}
+    - {type: sfp28, speed: 25G, count: 2, rows: 2, start: 13, titles: [WAN, LAN]}
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: RPS}
+    - {type: console-rj45, role: serial}
+    - {type: c14, gap: 12}
+source: https://techspecs.ui.com/unifi/cloud-gateways/udm-beast
+seen: page

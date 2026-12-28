@@ -1,0 +1,7 @@
+# Port positions: https://techspecs.ui.com/unifi/cloud-gateways/uxg-pro
+model: "UXG-Pro"
+height_u: 1
+look: silver screen right
+groups:
+  - {type: rj45, count: 2, rows: 2, name_pattern: "Port {n}"}
+  - {type: sfp+, count: 2, rows: 2, name_pattern: "Port {n}"}

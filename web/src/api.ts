@@ -300,6 +300,8 @@ export interface FaceplateGroup {
   break?: boolean;
   /** Empty port widths before the group. */
   gap?: number;
+  /** Controller port indices in physical order, when they differ from the socket positions. */
+  port_indices?: number[];
   /** Per position, in order: a port pinned there and/or a name for it. */
   ports?: PortSpec[];
   name_pattern?: string;
