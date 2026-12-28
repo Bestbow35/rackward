@@ -6,7 +6,7 @@
 // tops and down the other rack; a cable that leaves the rack goes up and out
 // through the top, with a count per side.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { api, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
+import { api, type CableEnd, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
 import { cableHex, guessMedia, mediaNames, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
 import { createPortal } from "react-dom";
 import { gearLibrary, gearOf, gearPortText } from "./gear";
@@ -17,6 +17,7 @@ import { spot, type Edge } from "./boxView";
 import { betweenRacks, CHANNEL, exitPath, exitY, inRack, leavesUp, type Box, type End, type P } from "./rackPaths";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
+import { DevicePick, PortPick } from "./ManualTools";
 
 export interface WireEnd {
   item: number;
@@ -827,7 +828,7 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
             onClick={() =>
               void run(async () => {
                 await api.unpatch(c.id);
-                onDone("Cable removed.");
+                onDone(wire.link?.source === "manual" ? "Cable removed from the rack. The connection stays on the map: remove it there." : "Cable removed.");
               })
             }
           >
@@ -1042,22 +1043,71 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
   );
 }
 
-export type PortPick = (cb: ((item: number, port: string) => void) | null) => void;
+/** Where a cable that leaves the rack goes: a device that isn't in one, or else words. */
+export interface Exit {
+  text: string;
+  device?: string;
+  port?: string;
+}
+export const exitReady = (x: Exit) => x.text.trim() !== "";
+
+/** Asks where a cable leaving the rack goes. A device can be chosen only when the cable starts at one (near): then
+ * the connection goes on the map too (decision 0172). */
+export function ExitTo({ value, onChange, near, nodes, mounted }: {
+  value: Exit;
+  onChange: (x: Exit) => void;
+  near?: CableEnd;
+  nodes: TopoNode[];
+  mounted: ReadonlySet<string>;
+}) {
+  const to = near ? (value.device ?? "") : "";
+  return (
+    <span className="exit-to">
+      {near ? (
+        <label htmlFor="exit-dev">
+          To a device outside the racks
+          <DevicePick optional id="exit-dev" nodes={nodes} exclude={mounted} value={to} onChange={(device, name) => onChange(device ? { device, text: name.slice(0, 80) } : { text: "" })} />
+        </label>
+      ) : (
+        <span className="muted small">To choose a device here, the hardware this cable starts at must be on the map: click it in View, then Add to map.</span>
+      )}
+      {to ? (
+        <label htmlFor="exit-port">
+          Its port
+          <PortPick id="exit-port" deviceID={to} value={value.port ?? ""} onChange={(port) => onChange({ ...value, port })} />
+        </label>
+      ) : (
+        <label htmlFor="exit-text">
+          {near ? "Or somewhere else" : "Where does it go?"}
+          <input id="exit-text" value={value.text} maxLength={80} placeholder="e.g. office wall jack 12, upstairs" onChange={(e) => onChange({ text: e.target.value })} />
+        </label>
+      )}
+      {to && <span className="muted small">This connection also goes on the map.</span>}
+    </span>
+  );
+}
+
+export type PickInRack = (cb: ((item: number, port: string) => void) | null) => void;
 
 type Hop = { panel: number; port: number; enter: "front" | "back" };
 
 /** Build a cable route by hand (no discovered link needed, e.g. cables plugged
  * in with no link yet): a start port, any patch panels it passes through, and
  * where it ends (a port, or out of the rack). Saved as its cables, all at once. */
-export function RouteBuilder({ start: start0, racks, cables, byId, colors, portChoices, portText, onPick, armed, onClose, onDone }: {
+export function RouteBuilder({ start: start0, racks, cables, byId, colors, portChoices, portText, nearOf, linkTo, mounted, onPick, armed, onClose, onDone }: {
   start?: WireEnd;
+  /** The device and port a cable starting here comes from, if it is one. */
+  nearOf: (e: WireEnd) => CableEnd | undefined;
+  /** The link to a device outside the racks: the known one, else added by hand. */
+  linkTo: (near: CableEnd, x: Exit, speed?: number) => Promise<string>;
+  mounted: ReadonlySet<string>;
   racks: Rack[];
   cables: RackCable[];
   byId: Map<string, TopoNode>;
   colors: string[];
   portChoices: PortChoices;
   portText: PortText;
-  onPick: PortPick; // ask the rack to hand over the next clicked port (null: stop)
+  onPick: PickInRack; // ask the rack to hand over the next clicked port (null: stop)
   armed: boolean; // the rack is waiting for a port click (Esc can disarm it)
   onClose: () => void;
   onDone: (msg: string) => void;
@@ -1077,7 +1127,9 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
   const [hops, setHops] = useState<Hop[]>([]);
   const [toItem, setToItem] = useState(true);
   const [end, setEnd] = useState<WireEnd>({ item: 0, port: "" });
-  const [exit, setExit] = useState("");
+  const [leaves, setLeaves] = useState<Exit>({ text: "" });
+  const exit = leaves.text;
+  const near = start.item && start.port ? nearOf(start) : undefined;
   const [color, setColor] = useState("blue");
   const [media, setMedia] = useState<Media>("");
   const [speed, setSpeed] = useState(0);
@@ -1155,11 +1207,12 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
   const save = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const base = { color, media, speed_mbps: speed, label: label.trim() };
+      const link = !toItem && near && leaves.device ? await linkTo(near, leaves, speed) : undefined;
+      const base = { color, media, speed_mbps: speed, label: label.trim(), link_id: link };
       await api.route(
         segs.map((s) => ({ ...base, a_item: s.a.item, a_port: s.a.port, ...(s.b ? { b_item: s.b.item, b_port: s.b.port } : { exit: exit.trim() }) })),
       );
-      onDone(segs.length === 1 ? "Cable added." : `Route added: ${segs.length} cables.`);
+      onDone(`${segs.length === 1 ? "Cable added" : `Route added: ${segs.length} cables`}${link ? ", and the connection is on the map" : ""}.`);
     });
   };
 
@@ -1274,7 +1327,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
                 {pickBtn("end", (item, port) => setEnd({ item, port }))}
               </>
             ) : (
-              <input value={exit} maxLength={80} placeholder="e.g. office wall jack 12, upstairs AP" onChange={(e) => setExit(e.target.value)} aria-label="Where it goes" />
+              <ExitTo value={leaves} onChange={setLeaves} near={near} nodes={[...byId.values()]} mounted={mounted} />
             )}
           </li>
         </ol>

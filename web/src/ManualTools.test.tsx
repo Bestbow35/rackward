@@ -35,5 +35,8 @@ describe("what a cable can go to", () => {
   it("leaves out the other end, and works before the list is there", () => {
     expect(cableChoices(nodes, [listed("tv", "tv")], "tv").others).toEqual([]);
     expect(cableChoices(nodes, [], "a").onMap.map((d) => d.id)).toEqual(["b"]);
+    // Several, as for a cable out of the racks: what is mounted in one isn't offered under either heading.
+    const c = cableChoices(nodes, [listed("a", "sw-2"), listed("tv", "tv")], new Set(["a"]));
+    expect([c.onMap, c.others].map((l) => l.map((d) => d.id))).toEqual([["b"], ["tv"]]);
   });
 });

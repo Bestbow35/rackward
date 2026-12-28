@@ -1,6 +1,6 @@
 // What the Racks page says about hardware and cables (decision 0111). Pure: no React, no I/O.
-import { isGear, socketFor } from "./gear";
-import type { Asset, Ports, PowerMeter, PowerReport, Rack, RackCable, RackItem, RackItemInput, RackItemKind, TopoLink, TopoNode } from "./api";
+import { isGear, isNetwork, socketFor, socketMap, sockets } from "./gear";
+import type { Asset, CableEnd, ManualDeviceInput, Ports, PowerMeter, PowerReport, Rack, RackCable, RackItem, RackItemInput, RackItemKind, TopoLink, TopoNode } from "./api";
 import type { Wire, WireEnd } from "./RackCables";
 import { kindNames, type Preset } from "./hardware";
 import { isBox, sameColumn } from "./boxView";
@@ -170,6 +170,50 @@ export function runOf(wires: Wire[], wire: Wire, panels: Set<number>): Run {
   const run: Run = { stops: [...before.stops, ...after.stops], legs: [...before.legs, wire, ...after.legs] };
   const rank = (s: Stop) => (s.item === undefined ? 2 : panels.has(s.item) ? 1 : 0);
   return rank(run.stops[0]!) > rank(run.stops[run.stops.length - 1]!) ? flip(run) : run;
+}
+
+/** Where a cable plugged in at a port really starts: that port, or through patch panels the hardware behind it.
+ * undefined = nothing is plugged in behind the panel. */
+export function originOf(from: WireEnd, wires: Wire[], panels: Set<number>): WireEnd | undefined {
+  if (!panels.has(from.item)) return from;
+  const through = from.port.startsWith("r") ? from.port.slice(1) : `r${from.port}`;
+  const w = wires.find((x) => [x.a, x.b].some((e) => e && e.item === from.item && e.port === through));
+  if (!w) return undefined;
+  const s = runOf(wires, w, panels).stops[0]!; // hardware first, when an end is hardware
+  return s.item === undefined || panels.has(s.item) ? undefined : { item: s.item, port: s.out ?? s.in ?? "" };
+}
+
+/** A device's own name for a port of a rack drawing; "" when it isn't known (its "nic"). */
+export function interfaceAt(port: string, live?: Ports): string {
+  return live?.ports.find((p) => p.name === port)?.name ?? socketMap(live).port.get(port) ?? "";
+}
+
+/** The link already known between a port and a device: a cable drawn there is tied to it, not added to the map again. */
+export function knownLink(links: TopoLink[], near: CableEnd, far: CableEnd): TopoLink | undefined {
+  const is = (e: TopoLink["a"], x: CableEnd) => e.device_id === x.device_id && (!x.interface || e.interface === x.interface);
+  return links.find((l) => (is(l.a, near) && is(l.b, far)) || (is(l.b, near) && is(l.a, far)));
+}
+
+/** What the form to add a rack item to the map starts with (decision 0172). */
+export function deviceFrom(it: RackItem, p: Preset, kind: ManualDeviceInput["kind"]): ManualDeviceInput {
+  const model = modelText(it, p);
+  const base = { name: (it.label || model).slice(0, 100), kind, mgmt_ip: "" };
+  if (isGear(p))
+    return {
+      ...base, gear: p.gear.id, parts: it.parts, vendor: p.vendor ?? "", model: p.gear.model,
+      ports: sockets(p.faces).filter((s) => isNetwork(s) && !(s.shared && s.type !== "rj45")).length,
+    };
+  const sfp = p.look.t === "switch" ? (p.look.sfp ?? 0) : 0;
+  return { ...base, vendor: it.model ? "" : (p.vendor ?? ""), model: (it.model || (p.vendor ? p.name : "")).slice(0, 100), ports: Math.min(96, (it.ports || p.ports || 0) + sfp) };
+}
+
+/** The port a cable on a simple drawing ("p7", "s1") goes to once the item is a device added by hand with Port1…PortN:
+ * the cages come after the copper ports. undefined = it stays as it is. */
+export function handPort(port: string, copper: number, ports: number): string | undefined {
+  const m = /^([ps])(\d+)$/.exec(port);
+  if (!m) return undefined;
+  const n = Number(m[2]) + (m[1] === "s" ? copper : 0);
+  return n <= ports ? `Port${n}` : undefined;
 }
 
 /** The discovered link a run carries: the one a cable is tied to, else the only one seen at the port it starts or ends at. */

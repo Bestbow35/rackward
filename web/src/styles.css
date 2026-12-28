@@ -8765,6 +8765,11 @@ label.radio {
   gap: 8px;
   width: 100%;
 }
+.exit-to {
+  display: grid;
+  gap: 8px;
+}
+.exit-to label,
 .dock-exit label {
   display: grid;
   gap: 4px;

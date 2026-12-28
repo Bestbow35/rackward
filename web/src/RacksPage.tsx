@@ -16,34 +16,34 @@
 // A media box (decision 0154) is a rack of numbered holes, hole 1 lowest, with
 // one face; its gear lies flat or stands upright, at the left, middle or right.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type TouchEvent } from "react";
-import { api, HttpError, type Asset, type BMC, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
+import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { kindLabel, statusOf } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePicture";
 import { statusText } from "./status";
 import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
-import { Modal } from "./ManualTools";
+import { DeviceForm, Modal } from "./ManualTools";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { BoxFace, RackBack, RackFace, SHELF_PLATE, ShelfThing } from "./RackFace";
 import { RackInspector, RackOverview } from "./RackInspector";
 import {
-  canShelve, canSwap, copyLabel, findItems, freeStarts, fullDepth, isShelf, MAX_ON_SHELF, modelText, nudge, onShelf, placeAt, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion,
+  canShelve, canSwap, copyLabel, deviceFrom, findItems, freeStarts, fullDepth, handPort, interfaceAt, isShelf, knownLink, MAX_ON_SHELF, modelText, nudge, onShelf, originOf, placeAt, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion,
   runOf, sideOf, tintsFor, troubleOf, upsByDevice, usedUnits, wiresOf, type Face, type Tint, type Tinting,
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
 import { useTouchDrag } from "./useTouchDrag";
 import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearOf, gearPortText, gearPreset, gearUnits, isGear, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
 import { GearParts } from "./GearParts";
-import { GearPicker, gearLine, PickStep, type GearPickerProps } from "./GearPicker";
+import { deviceKindOf, GearPicker, gearLine, isDevice, PickStep, type GearPickerProps } from "./GearPicker";
 import { showing } from "./showing";
 import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Preset } from "./hardware";
 import { closeTo, href, navigate, useViewState, type Route } from "./route";
 import { useStream } from "./useStream";
 import { BOX_W, boxDraw, boxHoles, colsFor, DEFAULT_HOLES, edgeOf, edgesFor, fitTo, HOLE_PX, isBox, sameColumn, spot, thirdAt, type Across, type Edge, type Mount } from "./boxView";
 import { cableHex, speedText } from "./cables";
-import { buildWires, CableForm, CableLegend, CableOverlay, itemName, portName, RouteBuilder, RouteForm, wireColor, type ColorMode, type Wire, type WireEnd } from "./RackCables";
+import { buildWires, CableForm, CableLegend, CableOverlay, ExitTo, exitReady, itemName, portName, RouteBuilder, RouteForm, wireColor, type ColorMode, type Exit, type Wire, type WireEnd } from "./RackCables";
 import { usePanZoom, useZoom, type PanZoom } from "./usePanZoom";
 import { uiScale } from "./uiSize";
 import { PHONE, TOUCH, matches, useMedia } from "./usePhone";
@@ -173,7 +173,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const [wireEdit, setWireEdit] = useState<(Wire & { via?: { panel: number; port: number } }) | null>(null);
   const [colorMode, setColorModeState] = useState<ColorMode>(() => (stored("rackward.rackcolor", "speed") === "color" ? "color" : "speed"));
   const [side, setSide] = useState<"front" | "back">("front");
-  const [exitText, setExitText] = useState<string | null>(null); // "leaves the rack" being typed
+  const [exitText, setExitText] = useState<Exit | null>(null); // where a cable that "leaves the rack" goes, being filled in
+  const [mapping, setMapping] = useState<RackItem | null>(null); // the hardware being added to the map
   const [dockOpen, setDockOpen] = useState(() => !matches(PHONE)); // on a phone it opens when asked for
   const [building, setBuilding] = useState<{ start?: WireEnd } | null>(null); // the route builder is open
   const pickRef = useRef<((item: number, port: string) => void) | null>(null);
@@ -266,6 +267,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     for (const r of racks ?? []) for (const it of r.items) if (it.device_id) m.set(it.device_id, { rack: r, item: it });
     return m;
   }, [racks]);
+
+  const mountedIds = useMemo(() => new Set(mounted.keys()), [mounted]);
 
   // Management controllers: controller device → the item it manages, and back.
   const { bmcItem, itemBmc } = useMemo(() => {
@@ -503,12 +506,58 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     }
     void act(() => api.patch({ a_item: from.item, a_port: from.key, b_item: it.id, b_port: key, color }), "Cable added.");
   };
-  const leaveRack = (where: string) => {
-    if (!pending || !where.trim()) return;
+  /** The device and port a cable plugged in here comes from, through patch panels; undefined = not a device. */
+  const nearOf = (from: WireEnd): CableEnd | undefined => {
+    const o = originOf(from, wires, panels);
+    if (!o) return undefined;
+    if (o.port === "bmc") {
+      const ctl = itemBmc.get(o.item); // a controller is a device of its own
+      return ctl ? { device_id: ctl } : undefined;
+    }
+    const dev = allItems.get(o.item)?.device_id;
+    return dev ? { device_id: dev, interface: interfaceAt(o.port, live.get(dev)) || undefined } : undefined;
+  };
+  /** The link a cable to a device outside the racks carries: the one already known, else one added by hand, which puts
+   * it on the map (decision 0172). The rack cable itself still feeds nothing. */
+  const linkTo = async (near: CableEnd, x: Exit, speed?: number) => {
+    const far = { device_id: x.device!, interface: x.port || undefined };
+    const known = knownLink(links, near, far);
+    if (known) return known.id;
+    const { id } = await api.addCable(near, far, speed);
+    await loadNodes();
+    return id;
+  };
+  const leaveRack = async (x: Exit) => {
+    if (!pending || !exitReady(x)) return;
     const from = pending;
+    const near = nearOf({ item: from.item, port: from.key });
     setPending(null);
     setExitText(null);
-    void act(() => api.patch({ a_item: from.item, a_port: from.key, exit: where.trim(), color }), "Cable added.");
+    const cable = { a_item: from.item, a_port: from.key, exit: x.text.trim(), color };
+    if (!near || !x.device) return act(() => api.patch(cable), "Cable added.");
+    await act(async () => {
+      await api.patch({ ...cable, link_id: await linkTo(near, x) });
+      say("Cable added, and the connection is on the map.");
+    });
+  };
+  /** The hardware became a device: link the two, and move its cables to the device's ports. */
+  const mapped = async (it: RackItem, device: string) => {
+    setMapping(null);
+    await act(async () => {
+      const { id, ...rest } = it;
+      await api.editItem(id, { ...rest, device_id: device });
+      const p = lookFor(it);
+      const lv = await api.ports(device);
+      const to = (item: number | undefined, port: string | undefined) =>
+        item !== id || !port ? undefined : isGear(p) ? interfaceAt(port, lv) || undefined : handPort(port, it.ports || p.ports || 0, lv.ports.length);
+      for (const c of cables) {
+        const a = to(c.a_item, c.a_port);
+        const b = to(c.b_item, c.b_port);
+        if (a || b) await api.editPatch(c.id, { color: c.color, label: c.label ?? "", media: c.media ?? "", speed_mbps: c.speed_mbps ?? 0, exit: c.exit ?? "", a_port: a, b_port: b });
+      }
+      say("Added to the map, and linked to this hardware.");
+    });
+    await loadNodes();
   };
   // The ports a cable end can be plugged into on an item: its management and
   // network port, a patch panel's fronts and backs, a switch's ports (live, or
@@ -1068,6 +1117,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                       colors={colors}
                       portChoices={portChoices}
                       portText={portText}
+                      nearOf={nearOf}
+                      linkTo={linkTo}
+                      mounted={mountedIds}
                       onPick={onPick}
                       armed={picking}
                       onClose={() => (setBuilding(null), onPick(null))}
@@ -1134,21 +1186,18 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                             Build a full route from here…
                           </button>
                           {exitText === null ? (
-                            <button onClick={() => setExitText("")}>It leaves the rack…</button>
+                            <button onClick={() => setExitText({ text: "" })}>It leaves the rack…</button>
                           ) : (
                             <form
                               className="dock-exit"
                               onSubmit={(e) => {
                                 e.preventDefault();
-                                leaveRack(exitText);
+                                void leaveRack(exitText);
                               }}
                             >
-                              <label>
-                                Where does it go?
-                                <input autoFocus value={exitText} maxLength={80} placeholder="e.g. office wall jack 12, upstairs AP" onChange={(e) => setExitText(e.target.value)} />
-                              </label>
+                              <ExitTo value={exitText} onChange={setExitText} near={nearOf({ item: pending.item, port: pending.key })} nodes={nodes} mounted={mountedIds} />
                               <span className="row">
-                                <button type="submit" className="primary" disabled={!exitText.trim()}>
+                                <button type="submit" className="primary" disabled={!exitReady(exitText)}>
                                   Add cable
                                 </button>
                                 <button type="button" onClick={() => setExitText(null)}>
@@ -1236,6 +1285,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     onEdit={() => setDraft({ id: pickedItem.id, init: pickedItem })}
                     onMove={() => setMode("arrange")}
                     onDuplicate={() => duplicate(pickedItem)}
+                    onMap={isDevice(pickedItem) ? () => setMapping(pickedItem) : undefined}
                   />
                 ) : (
                   <div className="rk-side">
@@ -1280,6 +1330,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                   say(rack.items.some((it) => it.device_id) ? "Rack removed. Its linked devices are back in the list." : "Rack removed.", true);
                 }
           }
+        />
+      )}
+      {mapping && (
+        <DeviceForm
+          nodes={nodes}
+          from={{ item: mapping.id, device: deviceFrom(mapping, lookFor(mapping), deviceKindOf(gearOf(mapping, undefined, lib)?.gear ?? mapping)) }}
+          onClose={() => setMapping(null)}
+          onDone={(id) => void mapped(mapping, id)}
         />
       )}
       {draft && racks && racks.length > 0 && (

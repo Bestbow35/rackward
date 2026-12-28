@@ -17,6 +17,8 @@ source carries; set it to the new number with the release's section.
 - **Apps that only your reverse proxy can reach are checked, and have a card on Home.** With Caddy, Nginx Proxy Manager or Traefik as a source, a name that leads to something without a check of
   its own (a container without a published port, say) is now checked over that name. Only names that lead to your own network, and only once they have answered. Apps that already have a check
   keep their one card. With the proxy down you get one alert, not one per name.
+- **From the racks to the map.** Hardware you drew in a rack that no source reads can be put on the map: click it, then *Add to map*. Its cables stay on their ports.
+- **A cable that leaves the rack can go to a real device,** such as an access point on the ceiling, also through a patch panel. The connection then shows on the map too.
 
 ## v1.27.1 — 2026-12-28
 

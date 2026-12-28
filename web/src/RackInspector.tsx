@@ -17,7 +17,7 @@ const statusText = { up: "Up", down: "Down", unknown: "Status unknown", nodata: 
 const upsText: Record<string, string> = { online: "On mains", on_battery: "On battery", bypass: "Bypass", off: "Output off" };
 const FEW = 8;
 
-export function RackInspector({ item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate }: {
+export function RackInspector({ item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap }: {
   item: RackItem;
   rack: Rack;
   node?: TopoNode;
@@ -34,6 +34,8 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
   onEdit: () => void;
   onMove: () => void;
   onDuplicate: () => void;
+  /** Make it a device on the map; absent for what can't be one (a shelf, a panel). */
+  onMap?: () => void;
 }) {
   const [all, setAll] = useState(false);
   const edits = useCanEdit();
@@ -77,7 +79,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
           {trouble && st === "up" && <span className="badge badge-warn">{trouble}</span>}
         </p>
       ) : (
-        <p className="muted small">Not linked to a device, so there is no live status.{edits && " Edit it to link one."}</p>
+        <p className="muted small">Not linked to a device, so it isn't on the map and there is no live status.{edits && (onMap ? " Edit it to link one, or add it to the map." : " Edit it to link one.")}</p>
       )}
       <dl className="rk-insp-tiles">
         <div>
@@ -192,6 +194,11 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
           <a className="button primary" href={href({ page: "device", id: node.id })}>
             Open device
           </a>
+        )}
+        {edits && !node && !item.device_id && onMap && (
+          <button className="primary" onClick={onMap} title="Make it a device, so cables can go to it on the map">
+            Add to map…
+          </button>
         )}
         {edits && (
           <>

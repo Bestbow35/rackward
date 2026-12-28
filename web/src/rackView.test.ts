@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { PowerMeter, Rack, RackCable, RackItem, TopoLink, TopoNode } from "./api";
+import type { Ports, PowerMeter, Rack, RackCable, RackItem, TopoLink, TopoNode } from "./api";
 import type { Preset } from "./hardware";
 import type { Wire } from "./RackCables";
 import {
-  canSwap, copyLabel, findItems, freeStarts, lampOf, modelText, farEnd, linkOfRun, nudge, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion, runOf, tintsFor, troubleOf, upsScreen, usedUnits, wiresOf,
+  canSwap, copyLabel, deviceFrom, findItems, freeStarts, handPort, interfaceAt, knownLink, lampOf, modelText, farEnd, linkOfRun, nudge, originOf, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion, runOf, tintsFor, troubleOf, upsScreen, usedUnits, wiresOf,
 } from "./rackView";
 
 const sw: Preset = { id: "sw", name: "Switch, 24 ports", category: "network", kind: "switch", height: 1, ports: 24, look: { t: "switch", style: "generic", sfp: 0 } };
@@ -159,5 +159,38 @@ describe("copies, search, sides and colors", () => {
     const r = rackOf(4, thing(1, { kind: "patch", ports: 2 }));
     const t = tintsFor("ports", [r], { live: new Map(), cables: [cable(1, [1, "1"]), cable(2, [1, "r1"])], power: null, assets: [], portsOf: () => 2 });
     expect(t.get(1)).toEqual({ level: "ok", text: "1 / 2 ports" });
+  });
+});
+
+describe("racks and the map (decision 0172)", () => {
+  const panels = new Set([10, 11]);
+  it("finds the hardware a cable starts at, through patch panels", () => {
+    const wires = [wire("a", [1, "Port7"], [10, "3"]), wire("b", [11, "3"], [10, "r3"])];
+    expect(originOf({ item: 1, port: "Port8" }, wires, panels)).toEqual({ item: 1, port: "Port8" });
+    expect(originOf({ item: 10, port: "r3" }, wires.slice(0, 1), panels)).toEqual({ item: 1, port: "Port7" });
+    expect(originOf({ item: 11, port: "r3" }, wires, panels)).toEqual({ item: 1, port: "Port7" });
+    expect(originOf({ item: 10, port: "r4" }, wires, panels)).toBeUndefined(); // nothing plugged in in front
+    expect(originOf({ item: 10, port: "r5" }, [wire("x", [10, "5"])], panels)).toBeUndefined(); // it leaves the rack
+  });
+  it("names the device's port, and none it doesn't have", () => {
+    const live = { ports: [{ name: "Port7" }], faceplate: { groups: [{ ports: [{ socket: "a7", interface: "Port7" }] }] } } as unknown as Ports;
+    expect(interfaceAt("Port7", live)).toBe("Port7");
+    expect(interfaceAt("a7", live)).toBe("Port7");
+    expect(interfaceAt("nic", live)).toBe("");
+    expect(interfaceAt("Port7")).toBe("");
+  });
+  it("uses a link that is already known, whichever way round", () => {
+    const l = { id: "l", a: { device_id: "ap", interface: "Port 1" }, b: { device_id: "sw", interface: "Port7" } } as TopoLink;
+    expect(knownLink([l], { device_id: "sw", interface: "Port7" }, { device_id: "ap" })).toBe(l);
+    expect(knownLink([l], { device_id: "sw", interface: "Port8" }, { device_id: "ap" })).toBeUndefined();
+    expect(knownLink([l], { device_id: "sw", interface: "Port7" }, { device_id: "nas" })).toBeUndefined();
+  });
+  it("starts the device form with what the drawing says, cages after the copper ports", () => {
+    const it2: RackItem = { id: 1, rack_id: 1, kind: "switch", position: 1, height: 1, label: "Core", ports: 16 };
+    expect(deviceFrom(it2, { ...sw, look: { t: "switch", style: "generic", sfp: 2 } }, "unmanaged")).toMatchObject({ name: "Core", kind: "unmanaged", ports: 18, model: "" });
+    expect(handPort("p7", 16, 18)).toBe("Port7");
+    expect(handPort("s2", 16, 18)).toBe("Port18");
+    expect(handPort("s3", 16, 18)).toBeUndefined(); // fewer ports were asked for
+    expect(handPort("nic", 16, 18)).toBeUndefined();
   });
 });
