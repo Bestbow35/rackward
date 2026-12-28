@@ -10,7 +10,7 @@ source carries; set it to the new number with the release's section.
 
 - **The same disk warning isn't sent again and again.** When a Proxmox host couldn't read a disk's SMART values for once (a sleeping disk), the disk counted as well again, and its warning was
   sent anew at the next reading. It now stays as it was for up to a day.
-- **HPE iLO 5 works as a source.** It failed with "HTTP 308", because an iLO wants a slash at the end of every address.
+- **HPE iLO 5 as a source** no longer fails with "HTTP 308": an iLO wants a slash at the end of every address, and now gets it. Not tried on a real one yet: tell us if yours works.
 - **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but change
   the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either. (Contributed by zjean.)
 - **Home:** a new widget that was ready without typing anything (it reads a source you already have) is no longer lost when you close the card with *Done* instead of *Add widget*. (Contributed by zjean.)
