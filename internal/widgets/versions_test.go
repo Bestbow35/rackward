@@ -267,3 +267,59 @@ func TestOpenCloudQuota(t *testing.T) {
 		}
 	}
 }
+
+// Test reads every field: without a check's UUID the counts still show.
+func TestHealthchecksWithoutUUID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v3/checks/" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"checks":[{"status":"up"},{"status":"down"}]}`))
+	}))
+	defer srv.Close()
+	d, _ := Get("healthchecks")
+	c, err := NewClient(d, &Conf{URL: srv.URL, Inputs: map[string]string{"key": "k"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs, err := c.Read(context.Background(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vs {
+		if (v.Key == "up" && v.Value != 1.0 && v.Value != 1) || (v.Key == "status" && v.Error == "") {
+			t.Errorf("%+v", v)
+		}
+	}
+}
+
+// qBittorrent 5.2 answers a good login with 204 and nothing, a wrong one with 401.
+func TestQbittorrentNewLogin(t *testing.T) {
+	in := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.FormValue("password") == "right":
+			in = true
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPost:
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		case !in:
+			http.Error(w, "Forbidden", http.StatusForbidden)
+		default:
+			_, _ = w.Write([]byte(`[]`))
+		}
+	}))
+	defer srv.Close()
+	d, _ := Get("qbittorrent")
+	for _, pw := range []string{"wrong", "right"} {
+		c, err := NewClient(d, &Conf{URL: srv.URL, Inputs: map[string]string{"username": "admin", "password": pw}}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = c.Read(context.Background(), []string{"leech"}, nil)
+		if pw == "right" && err != nil || pw == "wrong" && (err == nil || !strings.Contains(err.Error(), "refused the username or password")) {
+			t.Errorf("%s: %v", pw, err)
+		}
+	}
+}

@@ -15,7 +15,7 @@ func init() {
 		Auth: Auth{Kind: AuthHeader, Name: "X-API-Key"},
 		Inputs: []Input{keyInput("Read-only API key", "Project Settings → API Access → Create read-only API key."),
 			{Name: "uuid", Label: "Check UUID", Type: "text", Help: "Only for the Status and Last ping blocks: one check's UUID."}},
-		Endpoints: []Endpoint{{Name: "checks", Path: "/api/v3/checks/"}, {Name: "check", Path: "/api/v3/checks/{uuid}"}},
+		Endpoints: []Endpoint{{Name: "checks", Path: "/api/v3/checks/"}, {Name: "check", Path: "/api/v3/checks/{uuid}", Needs: "uuid"}},
 		Fields: []Field{
 			{Key: "up", Label: "Up", Format: FNumber, Default: true, From: checks, Value: status("up")},
 			{Key: "down", Label: "Down", Format: FNumber, Default: true, From: checks, Value: status("down")},
@@ -26,7 +26,12 @@ func init() {
 				}
 				return capitalise(toString(get(d, "check", "status"))), nil
 			}},
-			{Key: "last_ping", Label: "Last ping", Format: FDate, From: one, Path: "last_ping"},
+			{Key: "last_ping", Label: "Last ping", Format: FDate, From: one, Value: func(d Docs, c *Conf) (any, error) {
+				if c.In("uuid") == "" {
+					return nil, errorText("set the check's UUID")
+				}
+				return get(d, "check", "last_ping"), nil
+			}},
 		},
 		Guide: Guide{
 			Needs: "Healthchecks' address (https://healthchecks.io or your own) and a read-only API key.",

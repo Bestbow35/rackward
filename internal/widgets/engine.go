@@ -303,6 +303,9 @@ func (c *Client) fetch(ctx context.Context, need []string) (Docs, error) {
 		if e == nil {
 			return nil, fmt.Errorf("widget %s: no endpoint %q", c.Def.Slug, n)
 		}
+		if e.Needs != "" && c.Conf.In(e.Needs) == "" {
+			continue
+		}
 		v, err := c.endpoint(ctx, e)
 		if err != nil {
 			return nil, err

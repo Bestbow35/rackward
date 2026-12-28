@@ -1507,7 +1507,8 @@ what needs attention (decision 0101).
 
 1. In the realm open Clients → Create client (rackward). Turn Client authentication on, and leave only Service accounts roles ticked.
 2. Open its Service accounts roles tab → Assign role → Filter by clients, and add view-users, view-realm and view-clients of realm-management.
-3. Copy the secret from the Credentials tab.
+3. Newer versions (26.8 for one) also want the client's Client scopes tab → Add client scope → kc-admin-api, as Default. Older ones don't have that scope.
+4. Copy the secret from the Credentials tab.
 
 **Read-only:** The view roles can't change anything. Rackward sends GET requests to Keycloak, and one POST: its login. Anything else is refused before it leaves (httpx's allow-list).
 

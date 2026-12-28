@@ -78,7 +78,12 @@ func init() {
 			f("items", "Items", "totalItems", true),
 			f("totalWithWarranty", "With warranty", "totalWithWarranty", false),
 			f("locations", "Locations", "totalLocations", true),
-			f("labels", "Labels", "totalLabels", false),
+			{Key: "labels", Label: "Labels", Format: FNumber, From: from, Value: func(d Docs, _ *Conf) (any, error) {
+				if n, ok := num(get(d, "stats", "totalTags")); ok { // what newer versions call them
+					return n, nil
+				}
+				return getNum(d, "stats", "totalLabels")
+			}},
 			f("users", "Users", "totalUsers", false),
 			{Key: "totalValue", Label: "Total value", Format: FText, Default: true, From: []string{"stats", "group"}, Value: func(d Docs, _ *Conf) (any, error) {
 				v, err := getNum(d, "stats", "totalItemPrice")

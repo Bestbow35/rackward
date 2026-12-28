@@ -28,11 +28,12 @@ func init() {
 			form := url.Values{"username": {conf.In("username")}, "password": {conf.In("password")}}
 			b, _, lerr := c.Do(ctx, http.MethodPost, "/api/v2/auth/login", []byte(form.Encode()),
 				map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Referer": c.URL("")}, true)
+			// A wrong password: 200 "Fails.", from 5.2 on 401. The right one: 200 "Ok.", from 5.2 on 204 without text.
+			if (errors.As(lerr, &se) && se.Code == http.StatusUnauthorized) || strings.TrimSpace(string(b)) == "Fails." {
+				return nil, errors.New("qBittorrent refused the username or password")
+			}
 			if lerr != nil {
 				return nil, lerr
-			}
-			if strings.TrimSpace(string(b)) != "Ok." {
-				return nil, errors.New("qBittorrent refused the username or password")
 			}
 			v, err = c.GetJSON(ctx, "/api/v2/torrents/info", nil)
 		}

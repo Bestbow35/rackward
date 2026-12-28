@@ -140,6 +140,9 @@ type Endpoint struct {
 	Header map[string]string
 	// Text: the answer is plain text, kept as a string.
 	Text bool
+	// Needs names an optional input this read can't do without: it is skipped
+	// while that is empty, and its fields say what to set.
+	Needs string
 }
 
 // Docs are an app's decoded answers by endpoint name (or an adapter's own
