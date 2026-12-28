@@ -6,31 +6,38 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.28.0 — 2026-12-28
 
-- **The same disk warning isn't sent again and again.** When a Proxmox host couldn't read a disk's SMART values for once (a sleeping disk), the disk counted as well again, and its warning was
-  sent anew at the next reading. It now stays as it was for up to a day. The same goes for two sources of the same kind that both see one machine
-  (two Proxmox entries for one cluster, say): what only one of them reports no longer disappears when the other one is read.
-  And a Synology that leaves out a drive's SMART result or error count for once no longer counts as good news.
-- **HPE iLO 5 as a source** no longer fails with "HTTP 308": an iLO wants a slash at the end of every address, and now gets it. Not tried on a real one yet: tell us if yours works.
-- **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but change
-  the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either. (Contributed by zjean.)
-- **Home:** a new widget that was ready without typing anything (it reads a source you already have) is no longer lost when you close the card with *Done* instead of *Add widget*. (Contributed by zjean.)
-- **TelltaleDNS,** next to Pi-hole, AdGuard Home and Technitium: its local names and the names it knows your devices by, upstreams, blocking on or off, a check of its DNS port, and new
-  releases. With a widget for Home: queries, blocked, clients and more of the last 24 hours. Tried on a real one. (Contributed by zjean.)
-- **A DNS server in a container** (Pi-hole too) is no longer named after its container's ID, but after its source.
-- **Apps that only your reverse proxy can reach are checked, and have a card on Home.** With Caddy, Nginx Proxy Manager or Traefik as a source, a name that leads to something without a check of
-  its own (a container without a published port, say) is now checked over that name. Only names that lead to your own network, and only once they have answered. Apps that already have a check
-  keep their one card. With the proxy down you get one alert, not one per name. (Contributed by zjean.)
-- **From the racks to the map.** Hardware you drew in a rack that no source reads can be put on the map: click it, then *Add to map*. Its cables stay on their ports.
-- **A cable that leaves the rack can go to a real device,** such as an access point on the ceiling, also through a patch panel. The connection then shows on the map too. (Contributed by zjean.)
-- **Racks:** a switch you added by hand has its ports numbered 1, 2, 3 instead of a row of overlapping "Port1", "Port2".
-- **Reminders, if you want them:** the small clock beside a notification (or a whole category) tells you again every 6 hours, every day, every week or as often as you like, for as long as the problem lasts. Off unless you turn it on. Rules have it too (`remind` in config.yaml).
+- **Reminders, if you want them:** the small clock beside a notification (or a whole category) tells you again every 6 hours, every day, every week or as often as you like, for as long as
+  the problem lasts. Off unless you turn it on. Rules have it too (`remind` in config.yaml).
 - **Acknowledge** an alert you know about: its reminders stop, it stays on the page and is still watched.
 - **Told again when it gets worse**, not when nothing changed: a disk with another fault or more bad sectors, a pool that loses one more disk.
-- **Early warnings stay on the Alerts page** under *Needs a look* until they are over, and you now get one message when they are. A warning that comes and goes is sent once: it is over when two readings in a row were fine.
+- **Early warnings stay on the Alerts page** under *Needs a look* until they are over, and you now get one message when they are. A warning that comes and goes is sent once: it is over when
+  two readings in a row were fine.
+- **The same disk warning isn't sent again and again.** When a Proxmox host couldn't read a disk's SMART values for once (a sleeping disk), the disk counted as well again, and its warning
+  was sent anew at the next reading. It now stays as it was for up to a day. The same goes for two sources of the same kind that both see one machine (two Proxmox entries for one cluster,
+  say): what only one of them reports no longer disappears when the other one is read. And a Synology that leaves out a drive's SMART result or error count for once no longer counts as good
+  news.
+- **From the racks to the map.** Hardware you drew in a rack that no source reads can be put on the map: click it, then *Add to map*. Its cables stay on their ports.
+  (Contributed by zjean.)
+- **A cable that leaves the rack can go to a real device,** such as an access point on the ceiling, also through a patch panel. The connection then shows on the map too. (Contributed by
+  zjean.)
+- **Apps that only your reverse proxy can reach are checked, and have a card on Home.** With Caddy, Nginx Proxy Manager or Traefik as a source, a name that leads to something without a check
+  of its own (a container without a published port, say) is now checked over that name. Only names that lead to your own network, and only once they have answered. Apps that already have a
+  check keep their one card. With the proxy down you get one alert, not one per name. (Contributed by zjean.)
+- **TelltaleDNS,** next to Pi-hole, AdGuard Home and Technitium: its local names and the names it knows your devices by, upstreams, blocking on or off, a check of its DNS port, and new
+  releases. With a widget for Home: queries, blocked, clients and more of the last 24 hours. Tried on a real one. (Contributed by zjean.)
 - **Media: a season that is still airing isn't stuck** when every episode that has aired is in. It says when the next one airs.
-- **Media: an app you set up by its domain is no longer offered again** under *Found on your network*. Rackward looks where your reverse proxy sends that name, and asks Plex, Jellyfin and Emby who they are. Anything else in that list can be hidden.
+- **Media: an app you set up by its domain is no longer offered again** under *Found on your network*. Rackward looks where your reverse proxy sends that name, and asks Plex, Jellyfin and
+  Emby who they are. Anything else in that list can be hidden.
+- **HPE iLO 5 as a source** no longer fails with "HTTP 308": an iLO wants a slash at the end of every address, and now gets it. Not tried on a real one yet: tell us if yours works.
+- **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but
+  change the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either.
+  (Contributed by zjean.)
+- **Home:** a new widget that was ready without typing anything (it reads a source you already have) is no longer lost when you close the card with *Done* instead of *Add widget*.
+  (Contributed by zjean.)
+- **A DNS server in a container** (Pi-hole too) is no longer named after its container's ID, but after its source.
+- **Racks:** a switch you added by hand has its ports numbered 1, 2, 3 instead of a row of overlapping "Port1", "Port2".
 - **About** says when the *Update* button is on, why there may be nothing to press, and how to turn it off. Italics in the release notes are shown as such, without their asterisks.
 - **Large updates:** the installer now also waits longer for a database that isn't in the usual folder.
 
