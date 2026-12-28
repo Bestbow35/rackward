@@ -2121,7 +2121,7 @@ instead, so they only warn when renewal failed. Change the limits with `health.c
 
 Caddy's admin API (`localhost:2019`) has **no authentication and can rewrite your config**: never expose it.
 Instead add a **read-only window** to your Caddyfile: a site on another port that passes only
-`GET /config…` to the admin API, behind a password.
+`GET /config/apps/http` to the admin API, behind a password.
 ```
 :2020 {
 	basic_auth {          # Caddy older than 2.8: basicauth
@@ -2129,7 +2129,7 @@ Instead add a **read-only window** to your Caddyfile: a site on another port tha
 	}
 	@read {
 		method GET
-		path /config /config/*
+		path /config/apps/http
 	}
 	handle @read {
 		reverse_proxy localhost:2019 {
@@ -2139,9 +2139,14 @@ Instead add a **read-only window** to your Caddyfile: a site on another port tha
 	respond 403
 }
 ```
+Not the whole `/config`: with a DNS challenge it holds your DNS provider's API key in plain text, also when the Caddyfile
+takes it from the environment. **A window made before v1.27.2** passes `/config /config/*`: it keeps working, but change its
+`path` line to the one above. Keep the password: `apps/http` can still hold password hashes and headers set for an app.
+
 `systemctl reload caddy`, then verify from the Rackward host:
 ```sh
-curl -s -u rackward:a-password http://<caddy>:2020/config/ | head -c 200     # JSON
+curl -s -u rackward:a-password http://<caddy>:2020/config/apps/http | head -c 200     # JSON
+curl -s -o /dev/null -w '%{http_code}\n' -u rackward:a-password http://<caddy>:2020/config/   # 403
 curl -s -o /dev/null -w '%{http_code}\n' -u rackward:a-password -X POST http://<caddy>:2020/load   # 403
 ```
 Source: **Caddy**, address `http://<caddy>:2020`, user `rackward` and the password. Debian's own package is 2.6: write `basicauth` there. Names that only serve files or redirect aren't listed:

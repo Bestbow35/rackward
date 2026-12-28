@@ -42,14 +42,14 @@ func routes(s *collector.Snapshot) map[string]model.Route {
 
 // What Caddy 2.6 and 2.11 make of forward_auth, "name:8444" and "http://name:8081".
 func TestCaddyLoginAndPorts(t *testing.T) {
-	s, err := ParseCaddy("c", collector.Raw{"config.json": []byte(`{"apps":{"http":{"servers":{
+	s, err := ParseCaddy("c", collector.Raw{"http.json": []byte(`{"servers":{
 	"a":{"listen":[":443"],"routes":[{"match":[{"host":["app.example.com"]}],"handle":[{"handler":"subroute","routes":[{"handle":[
 		{"handler":"reverse_proxy","rewrite":{"method":"GET","uri":"/api/authz/forward-auth"},"handle_response":[{"match":{"status_code":[2]}}],"upstreams":[{"dial":"localhost:9091"}]},
 		{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3000"}]}]}]}]}]},
 	"b":{"listen":[":8444"],"routes":[{"match":[{"host":["odd.example.com"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3001"}]}]}]},
 	"c":{"listen":[":8081"],"automatic_https":{"skip":["plain.example.com"]},"routes":[{"match":[{"host":["plain.example.com"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3002"}]}]}]},
 	"d":{"listen":[":80"],"routes":[{"match":[{"host":["old.example.com"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3003"}]}]}]}
-	}}}}`)})
+	}}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,14 +215,14 @@ func TestReadCerts(t *testing.T) {
 // The Caddy collector end to end: config through the read-only window (basic
 // auth), certificates read only when health is due.
 func TestCaddyCollect(t *testing.T) {
-	cfgBody := []byte(`{"apps":{"http":{"servers":{"s":{"listen":[":443"],"routes":[{"match":[{"host":["app.lab.example.com"]}],
-		"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3000"}]}]}]}}}}}`)
+	cfgBody := []byte(`{"servers":{"s":{"listen":[":443"],"routes":[{"match":[{"host":["app.lab.example.com"]}],
+		"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3000"}]}]}]}}}`)
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, p, ok := r.BasicAuth(); !ok || u != "rackward" || p != "pw" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		if r.Method != http.MethodGet || r.URL.Path != "/config/" {
+		if r.Method != http.MethodGet || r.URL.Path != "/config/apps/http" { // the rest of the config holds secrets
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}

@@ -512,7 +512,7 @@ what needs attention (decision 0101).
 **You need:** The Caddy source's read-only window (setup guide, Caddy), with one more path let through. If Caddy is a source already, pick *Use the Caddy source*.
 
 1. Caddy's admin API has no authentication and can rewrite the config: never point Rackward at :2019.
-2. In the window's `@read` matcher add the path: `path /config /config/* /reverse_proxy/upstreams`.
+2. In the window's `@read` matcher add the path: `path /config/apps/http /reverse_proxy/upstreams`.
 3. `systemctl reload caddy`; `curl -u rackward:… http://<caddy>:2020/reverse_proxy/upstreams` answers JSON.
 
 **Read-only:** The window passes GET only; anything else answers 403. Rackward sends only GET.

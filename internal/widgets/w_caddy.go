@@ -32,7 +32,7 @@ func init() {
 			Needs: "The Caddy source's read-only window (setup guide, Caddy), with one more path let through. If Caddy is a " +
 				"source already, pick *Use the Caddy source*.",
 			Steps: []string{"Caddy's admin API has no authentication and can rewrite the config: never point Rackward at :2019.",
-				"In the window's `@read` matcher add the path: `path /config /config/* /reverse_proxy/upstreams`.",
+				"In the window's `@read` matcher add the path: `path /config/apps/http /reverse_proxy/upstreams`.",
 				"`systemctl reload caddy`; `curl -u rackward:… http://<caddy>:2020/reverse_proxy/upstreams` answers JSON."},
 			ReadOnly: "The window passes GET only; anything else answers 403. Rackward sends only GET.",
 			Failures: []string{"HTTP 403: the window doesn't let /reverse_proxy/upstreams through yet.",
