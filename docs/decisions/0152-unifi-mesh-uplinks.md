@@ -15,7 +15,7 @@ named `vwire…`, gave a warning about an unknown port on every scan.
 - **Only while it is connected.** Offline, the controller keeps the last uplink, and has been seen to report a wired one without a port for
   an AP that was on Wi-Fi. A circle isn't used.
 - The signal is how well the AP without the cable hears the other one: the controller reports that side only.
-- **LLDP on `vwire…` is skipped without a warning.** It is the same connection, and a cable would be wrong.
+- **LLDP on `vwire…` and `mld…` (Wi-Fi 7 multi-link, MLO) is skipped without a warning.** It is the same connection, and a cable would be wrong.
 
 ## Consequences
 - No new endpoint and no new permission.

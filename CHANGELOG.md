@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **UniFi: no more warning about an `mld0` port on a Wi-Fi 7 MLO bridge.** A device bridged over Wi-Fi 7 multi-link can report its wireless backhaul on an
+  `mld…` interface, which was warned about as an unknown port on every scan.
+
 ## v1.28.0 — 2026-12-28
 
 - **Reminders, if you want them:** the small clock beside a notification (or a whole category) tells you again every 6 hours, every day, every week or as often as you like, for as long as
