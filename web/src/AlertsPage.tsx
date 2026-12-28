@@ -292,7 +292,7 @@ function HowItWorks({ list, open }: { list: AlertList; open: boolean }) {
         </li>
         <li>
           <strong>Early warnings</strong> are listed apart, under Needs a look: it still works. You hear when it has been
-          fine again for {fmtDur(list.recovery_wait_s)}.
+          fine again for {fmtDur(list.recovery_wait_s)} and at two readings in a row.
         </li>
         <li>
           <strong>You choose.</strong> Choose notifications has a switch for everything Rackward can notice. Change it

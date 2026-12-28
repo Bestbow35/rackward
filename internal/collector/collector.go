@@ -165,6 +165,9 @@ type Snapshot struct {
 	// (M7). Health is read only when due (schedule.health, HealthDue); a
 	// device not listed keeps the health stored from its last read.
 	HealthRead []string `json:"health_read,omitempty"`
+	// HealthPartly are those of HealthRead where some of it couldn't be read:
+	// an item that is missing isn't gone.
+	HealthPartly []string `json:"health_partly,omitempty"`
 	// GuestsComplete: the source made sure that its guest list is whole even
 	// though it is empty. Without it an empty list never removes a guest
 	// (decision 0124).

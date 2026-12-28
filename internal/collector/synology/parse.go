@@ -89,6 +89,9 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 	}
 	if raw[FileStorage] != nil || raw[FileBackups] != nil {
 		snap.HealthRead = append(snap.HealthRead, devKey)
+		if st, err := decode[Storage](raw, FileStorage); err != nil || st == nil || len(st.Disks) == 0 {
+			snap.HealthPartly = append(snap.HealthPartly, devKey) // no word about the drives: they aren't gone
+		}
 	}
 	if m, ok := raw[FileMissing]; ok {
 		for _, l := range strings.Split(strings.TrimSpace(string(m)), "\n") {
@@ -349,7 +352,8 @@ func parseStorage(snap *collector.Snapshot, raw collector.Raw) error {
 		if id == "" {
 			id = strings.TrimPrefix(d.Device, "/dev/")
 		}
-		h := model.Health{DeviceKey: devKey, Kind: model.HealthDisk, Name: id, Source: Kind, Status: model.HealthOK,
+		// Without its SMART result or its count of errors, a drive isn't better than it was.
+		h := model.Health{DeviceKey: devKey, Kind: model.HealthDisk, Name: id, Source: Kind, Status: model.HealthOK, Partial: d.SmartStatus == "" || !d.Unc.ok,
 			Detail: map[string]any{"model": strings.TrimSpace(strings.TrimSpace(d.Vendor) + " " + strings.TrimSpace(d.Model)),
 				"serial": strings.TrimSpace(d.Serial), "slot": d.Name, "type": d.DiskType, "ssd": d.IsSSD, "smart": d.SmartStatus}}
 		if d.SizeTotal.ok {

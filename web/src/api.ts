@@ -1037,6 +1037,7 @@ export interface MediaSuggestion {
   version?: string;
   name: string;
   also_at?: { url: string; device?: string }[]; // the same app through another host's port forward
+  hidden?: boolean; // somebody hid it: set up already, or not wanted
 }
 export interface MediaTestResult {
   ok: boolean;
@@ -3726,6 +3727,7 @@ export const api = {
   saveMediaSettings: (s: MediaSettingsDTO) => call<void>("PUT", "/api/media/library/settings", s),
   readMediaLibrary: () => call<void>("POST", "/api/media/library/read"),
   mediaApps: () => call<{ apps: MediaAppInfo[]; kinds: string[] }>("GET", "/api/media/apps"),
+  hideMediaSuggestion: (url: string, hidden: boolean) => call<{ hidden: boolean }>("PUT", "/api/media/suggestions/hidden", { url, hidden }),
   mediaSuggestions: (again = false) => call<{ suggestions: MediaSuggestion[] }>("GET", `/api/media/suggestions${again ? "?again=1" : ""}`),
   addMediaApp: (a: MediaAppInput) => call<{ added: string }>("POST", "/api/media/apps", a),
   editMediaApp: (name: string, a: MediaAppInput) =>

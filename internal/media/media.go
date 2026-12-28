@@ -149,7 +149,8 @@ type ArrItem struct {
 	Files     int // episodes with files (Sonarr)
 	Wanted    int // aired, monitored episodes (Sonarr)
 	Added     time.Time
-	Slug      string // its page in the app (decision 0087)
+	Slug      string    // its page in the app (decision 0087)
+	Next      time.Time // when the next monitored episode airs (Sonarr)
 }
 
 // QueueItem is one download in Sonarr/Radarr's queue.

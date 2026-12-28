@@ -2313,7 +2313,8 @@ another fault or more bad sectors, a pool that loses one more disk.
 - *Know about it already?* Press **Acknowledge** on the alert. Its reminders stop; it stays on the page and is still watched. *Undo acknowledge* takes it back. If it gets worse,
   you are told and it counts as not acknowledged again.
 
-Early warnings (a disk with its first errors, storage filling up) are listed under **Needs a look** until they are over. You get a message when one has been fine again for 10 minutes.
+Early warnings (a disk with its first errors, storage filling up) are listed under **Needs a look** until they are over. You get a message when one has been fine again for 10 minutes and at
+two readings in a row.
 
 **Critical services: `immediate: true`.** A rule with `immediate: true` sends its problems as
 soon as they're recorded. That's about 1–2 minutes after the stop, because a check needs 3

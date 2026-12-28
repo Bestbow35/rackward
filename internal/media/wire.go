@@ -183,7 +183,9 @@ type sonarrSeries struct {
 	RootFolderPath string    `json:"rootFolderPath" scrub:"root"`
 	Added          time.Time `json:"added"`
 	TitleSlug      string    `json:"titleSlug,omitempty" scrub:"label"` // its page in Sonarr: /series/<slug>
-	Statistics     struct {
+	// NextAiring is when the next monitored episode airs (issue 39); nil = none is dated.
+	NextAiring *time.Time `json:"nextAiring,omitempty"`
+	Statistics struct {
 		EpisodeFileCount int `json:"episodeFileCount"`
 		EpisodeCount     int `json:"episodeCount"`
 	} `json:"statistics"`

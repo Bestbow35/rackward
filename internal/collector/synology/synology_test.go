@@ -2,6 +2,7 @@ package synology
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -379,5 +380,45 @@ func TestStorageSharesFailed(t *testing.T) {
 	raw[FileSharesFailed] = []byte("timeout\n")
 	if snap, err = parse("syn", raw, ""); err != nil || len(snap.Storage) != 0 || len(snap.Health) == 0 {
 		t.Fatalf("failed: %+v %v", snap.Storage, err)
+	}
+}
+
+// A drive that doesn't say everything, or a NAS that says nothing about its drives this time, is no reason to call a
+// warning over (discussion 38).
+func TestNotAllWasRead(t *testing.T) {
+	disk := func(raw collector.Raw, name string) (*model.Health, *collector.Snapshot) {
+		t.Helper()
+		snap, err := Parse("nas-02", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range snap.Health {
+			if h := &snap.Health[i]; h.Kind == model.HealthDisk && h.Name == name {
+				return h, snap
+			}
+		}
+		return nil, snap
+	}
+	h, snap := disk(load(t), "sata3")
+	if h == nil || h.Status != model.HealthWarning || h.Partial || len(snap.HealthPartly) != 0 {
+		t.Fatalf("all of it was read: %+v, partly %v", h, snap.HealthPartly)
+	}
+	for _, field := range []string{"unc", "smart_status"} {
+		raw := load(t)
+		var v map[string]any
+		if err := json.Unmarshal(raw[FileStorage], &v); err != nil {
+			t.Fatal(err)
+		}
+		delete(v["data"].(map[string]any)["disks"].([]any)[2].(map[string]any), field)
+		b, _ := json.Marshal(v)
+		raw[FileStorage] = b
+		if h, _ := disk(raw, "sata3"); h == nil || !h.Partial {
+			t.Errorf("without %s: %+v", field, h)
+		}
+	}
+	raw := load(t)
+	delete(raw, FileStorage)
+	if h, snap := disk(raw, "sata3"); h != nil || len(snap.HealthRead) != 1 || len(snap.HealthPartly) != 1 {
+		t.Errorf("without the storage: %+v, read %v, partly %v", h, snap.HealthRead, snap.HealthPartly)
 	}
 }

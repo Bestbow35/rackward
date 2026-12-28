@@ -176,10 +176,31 @@ func TestWarningStaysOpenUntilFine(t *testing.T) {
 	l.wait(5 * time.Minute)
 	l.wantSent(4)
 	l.wait(7 * time.Minute)
+	l.wantSent(4) // read once: it may be a disk that didn't say everything
+	same(model.HealthOK)
 	l.wantSent(5, "", "", "", "", "FINE AGAIN: pve-01 · disk sda")
 	if ins := l.incidents(); len(ins) != 1 || ins[0].State != store.IncidentResolved {
 		t.Errorf("incidents = %+v", ins)
 	}
+}
+
+// An item missing from a reading isn't fine; one that stays away is over.
+func TestWarningItemGone(t *testing.T) {
+	l := remindLab(t, 0)
+	l.emit(l.setHealth("pve-01", model.HealthDisk, "sda", model.HealthWarning, "8 uncorrectable errors"))
+	l.wait(time.Minute)
+	kept := l.state.Health
+	l.state.Health = nil
+	l.cycle()
+	l.wait(30 * time.Minute)
+	l.state.Health = kept
+	l.emit(l.setHealth("pve-01", model.HealthDisk, "sda", model.HealthWarning, "8 uncorrectable errors"))
+	l.wait(30 * time.Minute)
+	l.wantSent(1)
+	l.state.Health = nil
+	l.cycle()
+	l.wait(62 * time.Minute)
+	l.wantSent(2, "", "NO LONGER REPORTED: pve-01")
 }
 
 // A warning that becomes a problem: the problem says it. If nobody asked to

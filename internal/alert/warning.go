@@ -22,6 +22,9 @@ import (
 // quietLook is how often a loop with nothing but open warnings looks at them.
 const quietLook = time.Minute
 
+// goneFor: an item that is missing may only be missing from one reading.
+const goneFor = time.Hour
+
 // growAgain: a count that grows (bad sectors) is told at most this often.
 const growAgain = 24 * time.Hour
 
@@ -71,8 +74,9 @@ func (g *Graph) why(key string) string {
 	return ""
 }
 
-// trackWarning closes a warning once its item has been fine, or gone, for
-// RecoveryWait: one that comes and goes is one warning.
+// trackWarning closes a warning once its item has been fine for RecoveryWait,
+// and at two readings in a row, or gone for an hour: one that comes and goes
+// is one warning.
 func (l *Loop) trackWarning(w *working, g *Graph, in *store.Incident) error {
 	if g.needsLook(in.Key) {
 		why := g.why(in.Key)
@@ -91,7 +95,13 @@ func (l *Loop) trackWarning(w *working, g *Graph, in *store.Incident) error {
 		w.changed = true
 		return l.Store.UpdateIncident(w.ctx, *in)
 	}
-	if w.now.Sub(in.ClearedAt) < l.RecoveryWait {
+	wait := l.RecoveryWait
+	if h := g.health[in.Key]; h == nil {
+		wait = max(wait, goneFor)
+	} else if !h.ReadAt.After(in.ClearedAt) {
+		return nil // health is read every quarter of an hour or so: one good reading isn't "over"
+	}
+	if w.now.Sub(in.ClearedAt) < wait {
 		return nil
 	}
 	for i := range in.Alerts {

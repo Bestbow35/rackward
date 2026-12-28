@@ -304,6 +304,15 @@ export function MediaSetup({ demo, prefill, onChanged }: {
     look();
   }, [load, look]);
 
+  const [allFound, setAllFound] = useState(false); // the hidden ones too
+  const found = sug?.filter((s) => !s.hidden) ?? [];
+  const hidden = (sug?.length ?? 0) - found.length;
+  const hide = (s: MediaSuggestion, on: boolean) =>
+    api
+      .hideMediaSuggestion(s.url, on)
+      .then(() => setSug((list) => list && list.map((x) => (x.url === s.url ? { ...x, hidden: on } : x))))
+      .catch((e) => setErr(errText(e)));
+
   const names = (apps ?? []).map((a) => a.name);
   const devices = useDevices((apps ?? []).some((a) => a.kind === "custom"));
   const filled = useRef("");
@@ -404,23 +413,23 @@ export function MediaSetup({ demo, prefill, onChanged }: {
         </button>
       </h4>
       {sug === null && looking && <p className="muted small">Checking the services Rackward discovered…</p>}
-      {sug && sug.length === 0 && (
+      {sug && found.length === 0 && (
         <p className="muted small">
           Nothing new. Rackward looks at the web services it discovered on your guests. Just installed it? <em>Look again</em>{" "}
           scans them now. An app that only answers on its own machine can't be found: let it listen on the network
           (SABnzbd: Config → General → SABnzbd Host <code>0.0.0.0</code>).
         </p>
       )}
-      {sug && new Set(sug.map((s) => s.kind)).size < sug.length && (
+      {new Set(found.map((s) => s.kind)).size < found.length && (
         <p className="muted small">
           Some apps show up at more than one address and Rackward can't tell for sure whether they're one app or two. If
           one is a router's port forward, set up the app's own address (on its own guest); Rackward then learns the
           forwarded address and stops suggesting it.
         </p>
       )}
-      {sug && sug.length > 0 && (
+      {sug && (allFound ? sug : found).length > 0 && (
         <ul className="plain ms-sug">
-          {sug.map((s) => (
+          {(allFound ? sug : found).map((s) => (
             <li key={s.url}>
               <span>
                 <strong>{kindLabel(s.kind)}</strong>
@@ -440,10 +449,23 @@ export function MediaSetup({ demo, prefill, onChanged }: {
                   </span>
                 )}
               </span>
-              <button onClick={() => setDraft(newDraft(names, s))}>Set up</button>
+              <span className="ms-actions">
+                <button onClick={() => setDraft(newDraft(names, s))}>Set up</button>
+                <button onClick={() => hide(s, !s.hidden)} title={s.hidden ? "Offer it again" : "It is set up already under another address, or you don't want it here"}>
+                  {s.hidden ? "Show again" : "Hide"}
+                </button>
+              </span>
             </li>
           ))}
         </ul>
+      )}
+      {hidden > 0 && (
+        <p className="muted small">
+          {hidden} hidden.{" "}
+          <button className="linklike" onClick={() => setAllFound(!allFound)}>
+            {allFound ? "Hide again" : "Show"}
+          </button>
+        </p>
       )}
       {!draft && (
         <p>

@@ -462,6 +462,9 @@ func seriesItem(v sonarrSeries, roots []string) ArrItem {
 	it.Folder = relTo(v.Path, it.Root)
 	it.HasFile = it.Wanted > 0 && it.Files >= it.Wanted
 	it.Available = it.Wanted > 0
+	if v.NextAiring != nil {
+		it.Next = *v.NextAiring
+	}
 	return it
 }
 

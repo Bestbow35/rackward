@@ -436,6 +436,57 @@ func TestRequestForSomeSeasons(t *testing.T) {
 	}
 }
 
+// A season that is still airing, with every aired episode in: nothing is stuck, however long the rest takes (issue 39).
+func TestSeasonStillAiring(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	next := time.Date(2027, 1, 3, 12, 0, 0, 0, time.UTC)
+	for _, x := range []struct {
+		what     string
+		media    int
+		files    int
+		next     time.Time
+		plex     *PlexItem
+		want     string
+		itsStuck bool
+	}{
+		{"all aired episodes are in", 4, 2, next, &PlexItem{Playable: true, Episodes: 2}, StageUnreleased, false},
+		{"the media server didn't say how many", 4, 2, next, nil, StageUnreleased, false},
+		{"one of them isn't in Plex", 4, 2, next, &PlexItem{Playable: true, Episodes: 1}, StageAdding, true},
+		{"Plex has nothing of it", 4, 2, next, &PlexItem{}, StageAdding, true},
+		{"Seerr sees none of it", 3, 2, next, nil, StageAdding, true},
+		{"no more episodes to come", 4, 2, time.Time{}, &PlexItem{Playable: true, Episodes: 2}, StageAdding, true},
+		{"one that aired is missing", 4, 1, next, &PlexItem{Playable: true, Episodes: 1}, StageSearching, false},
+	} {
+		s := parse(t, load(t))
+		plex, seerr, sonarr := appOfKind(t, s, "plex"), appOfKind(t, s, "seerr"), appOfKind(t, s, "sonarr")
+		var r Request
+		for _, q := range s.Requests {
+			if q.App == seerr && q.Type == "tv" && q.HasServer {
+				r = q
+				break
+			}
+		}
+		r.Status, r.MediaState, r.RatingKey, r.ItemID = 2, x.media, "999999", 999999
+		s.Requests, s.Queue, s.FFFiles = []Request{r}, nil, nil
+		s.Items[sonarr][999999] = ArrItem{ID: 999999, Title: "Some Series", HasFile: x.files == 2, Available: true, Files: x.files, Wanted: 2, Next: x.next}
+		if x.plex != nil {
+			x.plex.App, x.plex.Key, x.plex.Type = plex, "999999", "show"
+			s.PlexItems["999999"] = *x.plex
+		}
+		s.At = now
+		st, _ := Build(s, nil, Inventory{}, Options{Stuck: stuck})
+		s.At = now.Add(3 * time.Hour)
+		st, _ = Build(s, st, Inventory{}, Options{Stuck: stuck})
+		got := st.Requests[0]
+		if got.Stage != x.want || got.Stuck != x.itsStuck {
+			t.Errorf("%s: %s, stuck %v (%s), want %s, stuck %v", x.what, got.Stage, got.Stuck, got.Detail, x.want, x.itsStuck)
+		}
+		if x.want == StageUnreleased && got.Detail != "up to date, next episode on 3 Jan" {
+			t.Errorf("%s: %q", x.what, got.Detail)
+		}
+	}
+}
+
 func TestDeviceMatch(t *testing.T) {
 	inv := Inventory{
 		State:    diffStateWith("dev_a", "10.0.3.18"),

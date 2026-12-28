@@ -11,6 +11,7 @@ source carries; set it to the new number with the release's section.
 - **The same disk warning isn't sent again and again.** When a Proxmox host couldn't read a disk's SMART values for once (a sleeping disk), the disk counted as well again, and its warning was
   sent anew at the next reading. It now stays as it was for up to a day. The same goes for two sources of the same kind that both see one machine
   (two Proxmox entries for one cluster, say): what only one of them reports no longer disappears when the other one is read.
+  And a Synology that leaves out a drive's SMART result or error count for once no longer counts as good news.
 - **HPE iLO 5 as a source** no longer fails with "HTTP 308": an iLO wants a slash at the end of every address, and now gets it. Not tried on a real one yet: tell us if yours works.
 - **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but change
   the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either. (Contributed by zjean.)
@@ -27,7 +28,9 @@ source carries; set it to the new number with the release's section.
 - **Reminders, if you want them:** the small clock beside a notification (or a whole category) tells you again every 6 hours, every day, every week or as often as you like, for as long as the problem lasts. Off unless you turn it on. Rules have it too (`remind` in config.yaml).
 - **Acknowledge** an alert you know about: its reminders stop, it stays on the page and is still watched.
 - **Told again when it gets worse**, not when nothing changed: a disk with another fault or more bad sectors, a pool that loses one more disk.
-- **Early warnings stay on the Alerts page** under *Needs a look* until they are over, and you now get one message when they are. A warning that comes and goes within 10 minutes is sent once.
+- **Early warnings stay on the Alerts page** under *Needs a look* until they are over, and you now get one message when they are. A warning that comes and goes is sent once: it is over when two readings in a row were fine.
+- **Media: a season that is still airing isn't stuck** when every episode that has aired is in. It says when the next one airs.
+- **Media: an app you set up by its domain is no longer offered again** under *Found on your network*. Rackward looks where your reverse proxy sends that name, and asks Plex, Jellyfin and Emby who they are. Anything else in that list can be hidden.
 - **About** says when the *Update* button is on, why there may be nothing to press, and how to turn it off. Italics in the release notes are shown as such, without their asterisks.
 - **Large updates:** the installer now also waits longer for a database that isn't in the usual folder.
 

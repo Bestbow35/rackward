@@ -205,6 +205,7 @@ type MediaSetup interface {
 	Test(ctx context.Context, in media.AppInput) media.TestResult
 	Suggest(ctx context.Context) ([]media.Suggestion, error)
 	LookAgain(ctx context.Context) ([]media.Suggestion, error)
+	HideSuggestion(ctx context.Context, url string, hide bool) error
 	// Refresh has every app read again now, libraries included.
 	Refresh()
 	// Watched says that someone looks at the page; Interval is the time between reads while nobody does.
@@ -420,4 +421,31 @@ func (s *server) mediaSuggestions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"suggestions": nonNil(list)})
+}
+
+// hideMediaSuggestion is PUT /api/media/suggestions/hidden {"url": "http://…", "hidden": true}: a found app that is set up
+// already, or not wanted, isn't offered any more. false offers it again.
+func (s *server) hideMediaSuggestion(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.mediaSetup(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		URL    string `json:"url"`
+		Hidden bool   `json:"hidden"`
+	}
+	if !decodeStrict(w, r, &body) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second) // it waits for a search that is under way
+	defer cancel()
+	switch err := m.HideSuggestion(ctx, body.URL, body.Hidden); {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "this app isn't in the list any more")
+	case err != nil:
+		s.log.Error("api: hide a media suggestion", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not save it")
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"url": body.URL, "hidden": body.Hidden})
+	}
 }

@@ -10,15 +10,19 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/backend"
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/safe"
 	"github.com/Bestbow35/rackward/internal/secret"
 	"github.com/Bestbow35/rackward/internal/store"
@@ -34,6 +38,9 @@ type CatalogStore interface {
 	MediaIcon(ctx context.Context, app string) (data []byte, typ string, err error)
 	Services(ctx context.Context) ([]store.Service, error)
 	LoadMedia(ctx context.Context) (*store.MediaState, error)
+	LoadState(ctx context.Context) (*diff.State, error)
+	Setting(ctx context.Context, key string) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key, value string) error
 }
 
 // Catalog is the list of media apps: the ones in config.yaml (read-only)
@@ -519,6 +526,8 @@ type Suggestion struct {
 	Name    string `json:"name"` // a proposed app name
 	// AlsoAt: the same app reached through another host's port forward.
 	AlsoAt []Forward `json:"also_at,omitempty"`
+	// Hidden: somebody said that it is set up already, or not wanted (issue 40).
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // Forward is an app's address on a host that forwards ports to it (a router
@@ -639,6 +648,7 @@ func (c *Catalog) Suggest(ctx context.Context) ([]Suggestion, error) {
 	if err != nil {
 		return nil, err
 	}
+	covered := c.covered(ctx, apps, svcs, have)
 	type cand struct{ url, device string }
 	var cands []cand
 	seen := map[string]bool{}
@@ -649,7 +659,7 @@ func (c *Catalog) Suggest(ctx context.Context) ([]Suggestion, error) {
 		base := strings.TrimSuffix(v.Check.Target, "/")
 		h, p := hostPort(base, 0)
 		hp := net.JoinHostPort(h, strconv.Itoa(p))
-		if h == "" || have[hp] || seen[hp] {
+		if h == "" || have[hp] || seen[hp] || covered[v.ID] {
 			continue
 		}
 		seen[hp] = true
@@ -681,7 +691,11 @@ func (c *Catalog) Suggest(ctx context.Context) ([]Suggestion, error) {
 	}
 	wg.Wait()
 	sort.Slice(out, func(i, j int) bool { return out[i].URL < out[j].URL }) // stable input for the merge
-	out = mergeForwards(out, apps)
+	out = mergeForwards(sameServer(ctx, client, out, apps), apps)
+	hidden := c.hidden(ctx)
+	for i := range out {
+		out[i].Hidden = slices.Contains(hidden, out[i].URL)
+	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Kind != out[j].Kind {
 			return out[i].Kind < out[j].Kind
@@ -703,6 +717,135 @@ func (c *Catalog) Suggest(ctx context.Context) ([]Suggestion, error) {
 	c.sug, c.sugAt = out, time.Now()
 	c.log().Info("media apps detected", "candidates", len(cands), "found", len(out))
 	return out, nil
+}
+
+// covered are the services behind the apps set up already: an app added by its
+// name on a reverse proxy is the one the proxy sends that name to (issue 40).
+// The addresses the proxy uses go into have.
+func (c *Catalog) covered(ctx context.Context, apps []AppInfo, svcs []store.Service, have map[string]bool) map[int64]bool {
+	out := map[int64]bool{}
+	st, err := c.Store.LoadState(ctx)
+	if err != nil {
+		c.log().Warn("looking for media apps: what the proxies' names lead to isn't known", "err", err)
+		return out
+	}
+	find := backend.New(st, svcs)
+	add := func(s *store.Service) {
+		if s != nil {
+			out[s.ID] = true
+		}
+	}
+	for _, a := range apps {
+		h, p := hostPort(a.URL, 0)
+		if h == "" {
+			continue
+		}
+		_, svc := find.Find(h, strconv.Itoa(p), "")
+		add(svc)
+		at := ""
+		if u, err := url.Parse(a.URL); err == nil {
+			at = u.Path
+		}
+		for _, r := range st.Routes {
+			if !r.Enabled || !strings.EqualFold(r.Host, h) || !strings.HasPrefix(at+"/", strings.TrimSuffix(r.Path, "/")+"/") {
+				continue
+			}
+			_, svc := find.Route(r)
+			add(svc)
+			if bh, bp, _, ok := backend.Split(r.Backend); ok {
+				have[net.JoinHostPort(bh, bp)] = true
+			}
+		}
+	}
+	return out
+}
+
+// sameServer drops what says the same ID as a media server set up already, at
+// whatever address. Asked without a key, as identify does.
+func sameServer(ctx context.Context, client *http.Client, found []Suggestion, apps []AppInfo) []Suggestion {
+	known := map[string]map[string]bool{} // kind → IDs of the ones set up; read when first needed
+	return slices.DeleteFunc(found, func(s Suggestion) bool {
+		if s.Kind != config.MediaPlex && !isMediaBrowser(s.Kind) {
+			return false
+		}
+		if known[s.Kind] == nil {
+			known[s.Kind] = map[string]bool{}
+			for _, a := range apps {
+				if a.Kind == s.Kind {
+					if id := serverID(ctx, client, a.Kind, strings.TrimSuffix(a.URL, "/")); id != "" {
+						known[s.Kind][id] = true
+					}
+				}
+			}
+		}
+		return len(known[s.Kind]) > 0 && known[s.Kind][serverID(ctx, client, s.Kind, s.URL)]
+	})
+}
+
+var rePlexID = regexp.MustCompile(`machineIdentifier="([^"]+)"`)
+
+// serverID is the ID a media server gives to anybody who asks; "" = none.
+func serverID(ctx context.Context, client *http.Client, kind, base string) string {
+	if kind == config.MediaPlex {
+		if code, _, b := get(ctx, client, base+"/identity"); code == 200 {
+			if m := rePlexID.FindSubmatch(b); m != nil {
+				return string(m[1])
+			}
+		}
+		return ""
+	}
+	var v mbInfo
+	if code, _, b := get(ctx, client, base+"/System/Info/Public"); code == 200 {
+		_ = json.Unmarshal(b, &v)
+	}
+	return v.ID
+}
+
+// settingHidden holds the addresses of the suggestions somebody hid.
+const settingHidden = "media.hidden"
+
+func (c *Catalog) hidden(ctx context.Context) []string {
+	v, ok, err := c.Store.Setting(ctx, settingHidden)
+	if err != nil || !ok {
+		return nil
+	}
+	var out []string
+	_ = json.Unmarshal([]byte(v), &out)
+	return out
+}
+
+// HideSuggestion hides a suggestion, or shows it again. Only one that is
+// listed now can be hidden (store.ErrNotFound).
+func (c *Catalog) HideSuggestion(ctx context.Context, at string, hide bool) error {
+	c.smu.Lock()
+	defer c.smu.Unlock()
+	i := slices.IndexFunc(c.sug, func(s Suggestion) bool { return s.URL == at })
+	if hide && i < 0 {
+		return store.ErrNotFound
+	}
+	list := slices.DeleteFunc(c.hidden(ctx), func(u string) bool { return u == at })
+	if hide {
+		list = append(list, at)
+	}
+	b, err := json.Marshal(nonNilURLs(list))
+	if err != nil {
+		return err
+	}
+	if err := c.Store.SetSetting(ctx, settingHidden, string(b)); err != nil {
+		return err
+	}
+	if i >= 0 {
+		c.sug = slices.Clone(c.sug) // the old list may be on its way out
+		c.sug[i].Hidden = hide
+	}
+	return nil
+}
+
+func nonNilURLs(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
 }
 
 // get fetches path without any credentials (up to 64 KiB), within 4 s.

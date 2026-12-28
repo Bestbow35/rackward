@@ -107,6 +107,7 @@ const MOVING: Record<string, Kind> = {
   downloading: { title: "Downloading", tone: "info" },
   searching: { title: "Being searched for", tone: "info" },
   sending: { title: "On its way to Sonarr or Radarr", tone: "info", whole: { title: "Being added to the library" } },
+  airing: { title: "Up to date, more episodes to come", hint: "Everything that has aired is in {server}. The rest follows by itself.", tone: "quiet" },
   unreleased: { title: "Not released yet", hint: "Sonarr and Radarr search for these by themselves once they're out.", tone: "quiet", whole: { title: "Not released yet", hint: "{whole} searches for these by itself once they're out." } },
   available: { title: "Ready to watch", tone: "ok" },
   declined: { title: "Declined", tone: "quiet" },
@@ -176,8 +177,10 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
   for (const [stage, k] of Object.entries(HELD)) add(`held:${stage}`, k, reqs.filter((r) => r.stage === stage && held(r)), longest);
   const waits = (r: MediaRequestDTO) => !!r.waits && !isStuck(r) && inFlight(r);
   add("waits", WAITS, reqs.filter(waits), newest);
+  // Still airing, with every aired episode in: the server calls it unreleased, for the rest of it is.
+  const where = (r: MediaRequestDTO) => (r.stage === "unreleased" && r.detail?.startsWith("up to date") ? "airing" : r.stage);
   for (const [stage, k] of Object.entries(MOVING)) {
-    add(stage, k, reqs.filter((r) => r.stage === stage && !held(r) && !waits(r) && (!isStuck(r) || !inFlight(r))), stage === "available" ? latest : newest);
+    add(stage, k, reqs.filter((r) => where(r) === stage && !held(r) && !waits(r) && (!isStuck(r) || !inFlight(r))), stage === "available" ? latest : newest);
   }
   return out;
 }

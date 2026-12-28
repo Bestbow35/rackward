@@ -37,7 +37,8 @@ type Result struct {
 	Health     []model.Health `json:"health,omitempty"`
 	HealthRead []string       `json:"health_read,omitempty"`
 	// HealthPartly are those of HealthRead where another source of the same
-	// kind has the device too and wasn't read this time: it may know more.
+	// kind has the device too and wasn't read this time, or where the source
+	// couldn't read all of it: there may be more.
 	HealthPartly []string `json:"health_partly,omitempty"`
 	// StorageDays are earlier days' fill levels (decision 0133), DeviceID set.
 	StorageDays []model.StorageDay `json:"storage_days,omitempty"`
@@ -168,6 +169,7 @@ type record struct {
 	svcs  []model.Service
 	hlth  []model.Health
 	hread bool // the snapshot read this record's health
+	hpart bool // …but not all of it
 	ips   []string
 	id    string // assigned group ID
 }
@@ -273,6 +275,11 @@ func (s *state) collect() {
 		for _, k := range sn.HealthRead {
 			if ri, ok := s.byKey[key(si, k)]; ok {
 				s.recs[ri].hread = true
+			}
+		}
+		for _, k := range sn.HealthPartly {
+			if ri, ok := s.byKey[key(si, k)]; ok {
+				s.recs[ri].hpart = true
 			}
 		}
 		for _, a := range sn.Addresses {
@@ -1025,7 +1032,7 @@ func (s *state) output(res *Result) {
 		if reads[k] == nil {
 			reads[k] = map[int]bool{}
 		}
-		reads[k][r.snap] = reads[k][r.snap] || r.hread
+		reads[k][r.snap] = (reads[k][r.snap] || r.hread) && !r.hpart
 	}
 	seenH := map[string]bool{}
 	var yielding []model.Health // items another source's own come before (decision 0156)

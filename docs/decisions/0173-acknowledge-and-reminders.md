@@ -13,7 +13,7 @@ closed at once. So nothing could be acknowledged, nobody was told when it was ov
 - **A warning stays open until it is over**, as an incident with `warning = 1`. It is still told at once, and never joins a problem or the other way round: something that works isn't a root
   cause. The page lists it apart, under *Needs a look*. Everything that counts open alerts (`open` in `/api/alerts`, `/api/summary`, metrics, Home, the map) keeps counting problems only;
   `warnings` is new beside it.
-- **Over means fine for `alerts.recovery_wait`** (10 min), then one "fine again" message. Back within that time is the same warning, without a message. "Can't tell" isn't fine, and what
+- **Over means fine for `alerts.recovery_wait`** (10 min) and at two readings in a row, or not reported for an hour; then one "fine again" message. Back within that time is the same warning, without a message. "Can't tell" isn't fine, and what
   a failed source reported stays as it was (as before).
 - **Acknowledge** on an open alert: who and when is kept, its reminders stop, nothing else changes. It can be taken back.
 - **Reminders**, off by default: per switch, per category, per rule (`remind` in config.yaml), 1 hour to 30 days. They run from the last message that arrived, so a restart neither

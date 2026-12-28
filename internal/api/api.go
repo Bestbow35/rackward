@@ -444,6 +444,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("PUT /api/media/apps/{name}/icon", s.putMediaAppIcon)
 	api("POST /api/media/test", s.testMediaApp)
 	api("GET /api/media/suggestions", s.mediaSuggestions)
+	api("PUT /api/media/suggestions/hidden", s.hideMediaSuggestion)
 	api("GET /api/sources", s.sourceList)
 	api("POST /api/sources", s.addSource)
 	api("PUT /api/sources/{name}", s.putSource)

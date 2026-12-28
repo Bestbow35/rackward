@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -449,5 +450,90 @@ func TestFileFlowsPageCounts(t *testing.T) {
 		if r.OK != (key != "wrong") || key == "wrong" && !strings.Contains(r.Error, "refused the token") {
 			t.Errorf("token %q: %+v", key, r)
 		}
+	}
+}
+
+// An app set up under its name on a reverse proxy isn't offered again at its own address (issue 40): the proxy says where
+// the name leads, and a media server says who it is. What can't be known can be hidden.
+func TestSuggestKnowsAppsByTheirDomain(t *testing.T) {
+	ctx := context.Background()
+	c, st, _ := newCatalog(t)
+	now := time.Now()
+	state := &diff.State{Routes: []model.Route{
+		{Proxy: "caddy", Host: "sonarr.example.com", TLS: true, Enabled: true, Source: "caddy"},
+		{Proxy: "caddy", Host: "radarr.example.com", TLS: true, Enabled: false, Source: "caddy"},
+	}}
+	var found []store.Discovered
+	urls := map[string]string{}
+	for _, k := range []string{"sonarr", "radarr", "plex", "qbittorrent"} {
+		srv := fakeApp(k)
+		defer srv.Close()
+		urls[k] = srv.URL
+		_, port := hostPort(srv.URL, 0)
+		state.Devices = append(state.Devices, diff.Device{Device: model.Device{ID: "dev_" + k, Kind: model.KindOther, Name: k, Source: "docker"}, Present: true, FirstSeen: now, LastSeen: now})
+		found = append(found, store.Discovered{DeviceID: "dev_" + k, Name: "HTTP", Port: port, Protocol: "http", Kind: "http", Target: srv.URL + "/"})
+	}
+	for i := range state.Routes {
+		kind, _, _ := strings.Cut(state.Routes[i].Host, ".")
+		state.Routes[i].Backend = urls[kind]
+	}
+	// By a container's name, as a proxy in the same network has it.
+	_, port := hostPort(urls["sonarr"], 0)
+	state.Routes[0].Backend = "http://sonarr:" + strconv.Itoa(port)
+	if _, err := st.SaveCycle(ctx, state, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SaveDiscovered(ctx, found, now, 60, 5); err != nil {
+		t.Fatal(err)
+	}
+	other := fakeApp("plex") // the same server, at another address
+	defer other.Close()
+	for _, a := range []AppInput{
+		{Name: "sonarr", Kind: "sonarr", URL: "https://sonarr.example.com", APIKey: ptr("k")},
+		{Name: "radarr", Kind: "radarr", URL: "https://radarr.example.com", APIKey: ptr("k")},
+		{Name: "plex", Kind: "plex", URL: other.URL, APIKey: ptr("k")},
+	} {
+		if err := c.Add(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func() string {
+		t.Helper()
+		sug, err := c.Suggest(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, s := range sug {
+			k := s.Kind
+			if s.Hidden {
+				k += " (hidden)"
+			}
+			out = append(out, k)
+		}
+		return strings.Join(out, ", ")
+	}
+	// Radarr's name is switched off at the proxy: it leads nowhere now.
+	if got := list(); got != "qbittorrent, radarr" {
+		t.Fatalf("found %s", got)
+	}
+	if err := c.HideSuggestion(ctx, urls["radarr"], true); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "qbittorrent, radarr (hidden)" {
+		t.Errorf("after hiding: %s", got)
+	}
+	c.sugAt = time.Time{} // looked for again
+	if got := list(); got != "qbittorrent, radarr (hidden)" {
+		t.Errorf("after another look: %s", got)
+	}
+	if err := c.HideSuggestion(ctx, urls["radarr"], false); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "qbittorrent, radarr" {
+		t.Errorf("after showing it again: %s", got)
+	}
+	if err := c.HideSuggestion(ctx, "http://10.0.0.9:1", true); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("hiding what wasn't found: %v", err)
 	}
 }

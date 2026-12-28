@@ -25,10 +25,11 @@ describe("groupRequests", () => {
         req("ask", "pending"),
         req("blocked", "importing", { stuck: true }),
         req("later", "unreleased"),
+        req("airing", "unreleased", { detail: "up to date, next episode on 3 Jan" }),
       ],
       apps,
     );
-    expect(got.map((g) => g.id)).toEqual(["pending", "stuck:importing", "stuck:searching", "held:importing", "downloading", "unreleased", "available"]);
+    expect(got.map((g) => g.id)).toEqual(["pending", "stuck:importing", "stuck:searching", "held:importing", "downloading", "airing", "unreleased", "available"]);
   });
   it("gathers what waits for a down app, whatever stage it's at", () => {
     const got = groupRequests([req("a", "searching", { blocked: "tv" }), req("b", "importing", { blocked: "tv", stuck: true })], apps);

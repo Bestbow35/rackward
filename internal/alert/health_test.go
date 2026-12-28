@@ -17,7 +17,7 @@ func (l *testLab) setHealth(dev string, kind model.HealthKind, name string, st m
 	found := false
 	for i := range l.state.Health {
 		if x := &l.state.Health[i]; x.DeviceID == dev && x.Key() == h.Key() {
-			x.Health, x.Since, found = h, l.now, true
+			x.Health, x.Since, x.ReadAt, found = h, l.now, l.now, true
 		}
 	}
 	if !found {
