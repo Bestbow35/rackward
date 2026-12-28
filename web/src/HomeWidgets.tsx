@@ -496,10 +496,11 @@ export function suggested(defs: WidgetDef[], t: HomeTile): WidgetDef[] {
   return t.app ? defs.filter((d) => d.apps.includes(t.app!)) : [];
 }
 
-/** Whether closing the editor of a new widget keeps it though nothing was changed: its kind is the app's own, or
- * was picked before the editor opened. Any other kind is only the first of the list. */
-export function keptUntouched(defs: WidgetDef[], t: HomeTile, slug: string, picked: boolean): boolean {
-  return picked || suggested(defs, t).some((d) => d.slug === slug);
+/** Whether closing the editor of a new widget keeps it though nothing was changed: its kind is the app's own and the
+ * card doesn't have it yet (has: the kinds it has), or was picked before the editor opened. Any other kind is only the
+ * first of the list. */
+export function keptUntouched(defs: WidgetDef[], t: HomeTile, slug: string, picked: boolean, has: string[] = []): boolean {
+  return picked || (!has.includes(slug) && suggested(defs, t).some((d) => d.slug === slug));
 }
 
 /** Sources and media apps a widget kind can borrow from. */
@@ -686,13 +687,15 @@ type How = "display" | "typing" | "reading";
 /** One widget's settings: where it reads, what it shows. A new widget is added
  * with Add; an existing one saves itself as it's changed (decision 0073). The
  * values a test reads show on the card at once. */
-export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, onSaved, onPreview, onRemove, onCreated }: {
+export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onClose, onSaved, onPreview, onRemove, onCreated }: {
   t: HomeTile;
   defs: WidgetDefs;
   cfg?: WidgetConfig; // editing; else a new widget
   initialDef?: WidgetDef;
   /** M36: a new widget starts with these settings (a container's labels). */
   preset?: Partial<WidgetConfig>;
+  /** The kinds of widget the card already has. */
+  has?: string[];
   /** M36: a widget of the info strip (only the kinds that sit there). */
   info?: boolean;
   onClose: () => void;
@@ -736,7 +739,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   const [createdId, setCreatedId] = useState<number>();
   const idRef = useRef<number | undefined>(cfg?.id);
   const exists = !!(cfg || createdId);
-  const touched = useRef(!cfg && keptUntouched(kinds, t, slug, !!(preset ?? initialDef)));
+  const touched = useRef(!cfg && keptUntouched(kinds, t, slug, !!(preset ?? initialDef), has));
   const discarded = useRef(false);
   const open = useRef(true);
   const creating = useRef<Promise<boolean> | null>(null);
@@ -1498,7 +1501,7 @@ export function CardWidgets({ t, defs, configs, setup, onChanged, onPreview }: {
       )}
       {open === "new" ? (
         <div className="wg-card-open">
-          <WidgetEditor t={t} defs={defs} initialDef={setup && mine.length === 0 ? defs.defs.find((d) => d.slug === setup) : undefined}
+          <WidgetEditor t={t} defs={defs} initialDef={setup && mine.length === 0 ? defs.defs.find((d) => d.slug === setup) : undefined} has={mine.map((c) => c.slug)}
             onClose={() => (setOpen(null), setFresh(undefined))} onSaved={onChanged}
             onPreview={(v) => onPreview?.(fresh ?? -1, v)} onCreated={setFresh} />
         </div>

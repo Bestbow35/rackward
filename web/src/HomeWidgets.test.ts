@@ -65,6 +65,10 @@ describe("keptUntouched: closing a new widget nobody changed", () => {
     expect(keptUntouched(defs, tile("pihole"), "pihole", false)).toBe(true);
     expect(keptUntouched(defs, tile(), "adguard", true)).toBe(true);
   });
+  it("doesn't add the same one again to a card that has it", () => {
+    expect(keptUntouched(defs, tile("pihole"), "pihole", false, ["pihole"])).toBe(false);
+    expect(keptUntouched(defs, tile("pihole"), "pihole", false, ["adguard"])).toBe(true);
+  });
   it("doesn't add the first kind of the list to an app it doesn't know", () => {
     expect(keptUntouched(defs, tile(), "adguard", false)).toBe(false);
   });
