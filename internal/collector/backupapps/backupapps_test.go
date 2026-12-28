@@ -251,3 +251,22 @@ func TestFetch(t *testing.T) {
 		}
 	}
 }
+
+// A Kopia server without its web page (--no-ui, --disable-csrf-token-checks) is read as before.
+func TestKopiaWithoutItsPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/sources" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"sources":[]}`)
+	}))
+	defer srv.Close()
+	c, err := NewKopia(config.BackupApp{Common: config.Common{Name: "bk", Enabled: true, URL: srv.URL}, Username: "me", Password: "pw"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Fetch(context.Background()); err != nil {
+		t.Error(err)
+	}
+}

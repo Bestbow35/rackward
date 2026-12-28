@@ -102,7 +102,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
 	say "Removing the Rackward service"
 	systemctl disable --now rackward.service 2>/dev/null || true
 	remove_upgrade_helper
-	rm -f "$UNIT" "$BIN"
+	rm -f "$UNIT" "$BIN" "$BIN.prev" "$BIN.failed"
 	rm -rf "$DROPIN_DIR"
 	systemctl daemon-reload
 	if [ "$PURGE" -eq 1 ]; then

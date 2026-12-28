@@ -3,8 +3,10 @@ package backupapps
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -70,7 +72,8 @@ func NewKopia(c config.BackupApp, log *slog.Logger) (*Collector, error) {
 	x.parse = ParseKopia
 	x.fetch = func(ctx context.Context, c *Collector) (collector.Raw, error) {
 		page, err := c.do(ctx, "GET", "/", "", "", nil)
-		if err != nil {
+		var se *httpx.StatusError
+		if err != nil && (!errors.As(err, &se) || se.Code != http.StatusNotFound) { // 404: a server without its web page
 			return nil, err
 		}
 		b, err := c.do(ctx, "GET", "/api/v1/sources", "", "", kopiaHeaders(page))

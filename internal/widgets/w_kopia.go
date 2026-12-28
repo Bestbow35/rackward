@@ -6,8 +6,11 @@ package widgets
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
+
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
 )
 
 var kopiaToken = regexp.MustCompile(`<meta name="kopia-csrf-token" content="([^"]+)"`)
@@ -17,7 +20,8 @@ func init() {
 	// Kopia's API wants the token from its web page and the cookie that came with it next to the login.
 	adapter := AdapterFunc(func(ctx context.Context, c *Client, _ *Conf, _ []string) (Docs, error) {
 		page, _, err := c.Do(ctx, http.MethodGet, "/", nil, nil, false)
-		if err != nil {
+		var se *httpx.StatusError
+		if err != nil && (!errors.As(err, &se) || se.Code != http.StatusNotFound) { // 404: a server without its web page
 			return nil, err
 		}
 		hdr := map[string]string{}
