@@ -12,16 +12,17 @@ source carries; set it to the new number with the release's section.
   sent anew at the next reading. It now stays as it was for up to a day.
 - **HPE iLO 5 works as a source.** It failed with "HTTP 308", because an iLO wants a slash at the end of every address.
 - **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but change
-  the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either.
-- **Home:** a new widget that was ready without typing anything (it reads a source you already have) is no longer lost when you close the card with *Done* instead of *Add widget*.
+  the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either. (Contributed by zjean.)
+- **Home:** a new widget that was ready without typing anything (it reads a source you already have) is no longer lost when you close the card with *Done* instead of *Add widget*. (Contributed by zjean.)
 - **TelltaleDNS,** next to Pi-hole, AdGuard Home and Technitium: its local names and the names it knows your devices by, upstreams, blocking on or off, a check of its DNS port, and new
-  releases. With a widget for Home: queries, blocked, clients and more of the last 24 hours. Tried on a real one.
+  releases. With a widget for Home: queries, blocked, clients and more of the last 24 hours. Tried on a real one. (Contributed by zjean.)
 - **A DNS server in a container** (Pi-hole too) is no longer named after its container's ID, but after its source.
 - **Apps that only your reverse proxy can reach are checked, and have a card on Home.** With Caddy, Nginx Proxy Manager or Traefik as a source, a name that leads to something without a check of
   its own (a container without a published port, say) is now checked over that name. Only names that lead to your own network, and only once they have answered. Apps that already have a check
-  keep their one card. With the proxy down you get one alert, not one per name.
+  keep their one card. With the proxy down you get one alert, not one per name. (Contributed by zjean.)
 - **From the racks to the map.** Hardware you drew in a rack that no source reads can be put on the map: click it, then *Add to map*. Its cables stay on their ports.
-- **A cable that leaves the rack can go to a real device,** such as an access point on the ceiling, also through a patch panel. The connection then shows on the map too.
+- **A cable that leaves the rack can go to a real device,** such as an access point on the ceiling, also through a patch panel. The connection then shows on the map too. (Contributed by zjean.)
+- **Racks:** a switch you added by hand has its ports numbered 1, 2, 3 instead of a row of overlapping "Port1", "Port2".
 
 ## v1.27.1 — 2026-12-28
 
