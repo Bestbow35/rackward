@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HomeTile, WidgetDefs } from "./api";
-import { allSuggested, fmtValue, parseRows, rowsValue } from "./HomeWidgets";
+import { allSuggested, fmtValue, keptUntouched, parseRows, rowsValue } from "./HomeWidgets";
 
 describe("fmtValue", () => {
   it("formats each kind", () => {
@@ -55,5 +55,17 @@ describe("allSuggested", () => {
   it("skips cards that have a widget", () => {
     const cfg = { id: 1, tile: "service:1" } as never;
     expect(allSuggested([tile("service:1", "sonarr")], defs, [cfg])).toHaveLength(0);
+  });
+});
+
+describe("keptUntouched: closing a new widget nobody changed", () => {
+  const defs = [{ slug: "adguard", apps: ["adguard"] }, { slug: "pihole", apps: ["pihole"] }] as WidgetDefs["defs"];
+  const tile = (app?: string) => ({ key: "source:x", app }) as HomeTile;
+  it("keeps the app's own widget, and one picked beforehand", () => {
+    expect(keptUntouched(defs, tile("pihole"), "pihole", false)).toBe(true);
+    expect(keptUntouched(defs, tile(), "adguard", true)).toBe(true);
+  });
+  it("doesn't add the first kind of the list to an app it doesn't know", () => {
+    expect(keptUntouched(defs, tile(), "adguard", false)).toBe(false);
   });
 });

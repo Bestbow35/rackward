@@ -496,6 +496,12 @@ export function suggested(defs: WidgetDef[], t: HomeTile): WidgetDef[] {
   return t.app ? defs.filter((d) => d.apps.includes(t.app!)) : [];
 }
 
+/** Whether closing the editor of a new widget keeps it though nothing was changed: its kind is the app's own, or
+ * was picked before the editor opened. Any other kind is only the first of the list. */
+export function keptUntouched(defs: WidgetDef[], t: HomeTile, slug: string, picked: boolean): boolean {
+  return picked || suggested(defs, t).some((d) => d.slug === slug);
+}
+
 /** Sources and media apps a widget kind can borrow from. */
 export function lendersFor(d: WidgetDef, all: Lendable[]): Lendable[] {
   return all.filter((l) => d.borrow.some((b) => b.from === l.from && b.kind === l.kind));
@@ -725,13 +731,14 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
   const testSeq = useRef(0);
   const testTimer = useRef(0);
   const typing = useRef(false);
-  // A new widget is added by itself once it can be read and something was set (decision 0075); from then on it is
+  // A new widget is added by itself once it can be read and its kind is meant (decision 0075); from then on it is
   // edited like any other. Until then what was typed is a draft in this browser, keys left out.
   const [createdId, setCreatedId] = useState<number>();
   const idRef = useRef<number | undefined>(cfg?.id);
   const exists = !!(cfg || createdId);
-  const touched = useRef(false);
+  const touched = useRef(!cfg && keptUntouched(kinds, t, slug, !!(preset ?? initialDef)));
   const discarded = useRef(false);
+  const open = useRef(true);
   const creating = useRef<Promise<boolean> | null>(null);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
@@ -860,12 +867,17 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, info, onClose, 
 
   // An existing widget (or a new one with enough set) is read at once, so the card shows what it will look like.
   useEffect(() => {
+    open.current = true;
     if (ready(wRef.current)) void runTest();
     return () => {
+      open.current = false;
       window.clearTimeout(testTimer.current);
       if (idRef.current) {
         if (typing.current) saver.queue(0); // closed while typing: keep it
-      } else if (touched.current) void createRef.current(); // closed before Add: add it if it can be read, else the draft keeps it
+      } else if (touched.current) {
+        // Closed before Add: add it if it can be read, else the draft keeps it. Not when StrictMode only mounts it again (dev).
+        queueMicrotask(() => void (open.current || createRef.current()));
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
