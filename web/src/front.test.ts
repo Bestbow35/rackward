@@ -38,6 +38,35 @@ describe("frontOf", () => {
     }
   });
 
+  it("labels a single upright column beside the sockets and routes around the other rows", () => {
+    const d = device([block(4, 1), block(1, 1, 5, "sfp+", { break: true })], many(5));
+    d.faceplate!.look = "white desk center";
+    const f = frontOf({ ...d, kind: "router" })!;
+    expect(f.ports.map((p) => p.sideNum)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(f.ports.every((p) => !p.num)).toBe(true);
+    expect(f.ports[3]!.under).toBe(true);
+    expect(f.ports[4]!.over).toBe(true);
+    expect(f.ports[4]!.y).toBeGreaterThan(f.ports[3]!.y + f.ports[3]!.h);
+    expect(HEAD_H + f.h).toBeLessThanOrEqual(NODE_H + 10);
+    expect(frontOf(d)!.ports.some((p) => p.sideNum)).toBe(false);
+    const edges = new Set<number>();
+    for (const side of ["top", "bottom"] as const) {
+      for (const p of f.ports) {
+        const plug = plugInto(f, [p.name!], side, f.w - 24)!;
+        edges.add(plug.edge);
+        expect(plug.edge).toBeLessThan(f.w);
+        expect(plug.edge).toBeGreaterThan(Math.max(...f.ports.map((q) => q.x + q.w)));
+        const end = plug.path.at(-1)!;
+        expect(end).toEqual({ x: p.x + p.w / 2, y: HEAD_H + p.y + p.h / 2 });
+        for (const q of f.ports) {
+          if (q !== p) expect(end.y < HEAD_H + q.y || end.y > HEAD_H + q.y + q.h).toBe(true);
+        }
+      }
+    }
+    expect(edges.size).toBe(10);
+    expect(plugInto(f, ["Port 1", "Port 3"], "bottom", 100)!.more).toHaveLength(1);
+  });
+
   it("gives a port in use its cable's color", () => {
     const f = frontOf(device([block(1, 3)], [port(1, { oper_up: true, speed_mbps: 1000 }), port(2, { speed_mbps: 1000 }), port(3, { oper_up: true })]))!;
     expect(f.ports[0]!.color).toBe(speedColor(1000));

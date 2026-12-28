@@ -120,7 +120,11 @@ export function FrontView({ id, front: f }: { id: string; front: Front }) {
         <g className="nums" textAnchor="middle" fill={ink}>
           {f.ports.map(
             (p, i) =>
-              p.num &&
+              p.sideNum ? (
+                <text key={i} x={n1(p.x - 3)} y={n1(p.y + p.h / 2 + 2.4)} textAnchor="end" fontSize={7}>
+                  {p.sideNum}
+                </text>
+              ) : p.num &&
               !covered.includes(`${id} ${p.name}`) && (
                 <text key={i} x={n1(p.x + p.w / 2)} y={n1(p.y - 1.6)} fontSize={Math.min(7, (p.w * 1.75) / p.num.length)}>
                   {p.num}
