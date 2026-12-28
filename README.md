@@ -262,7 +262,7 @@ git pull && make build && sudo bash deploy/install.sh --binary ./rackward
 ```
 
 **What an update does.** Your config, secrets and data are kept. The version that ran is kept too, the database is
-copied before the new version changes it, and if the new version doesn't start within 30 seconds the previous one
+copied before the new version changes it, and if the new version doesn't start the previous one
 is put back by itself.
 
 In Docker that works the same way, with the last version that worked kept in the volume (about 40 MB) and 5 minutes to start. The

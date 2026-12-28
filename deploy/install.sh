@@ -447,11 +447,31 @@ healthy() { # GET /healthz over bash's /dev/tcp: no curl needed
 	return 1
 }
 
-wait_healthy() { # seconds
-	local _
-	for _ in $(seq 1 "$1"); do
+updating() { # the app is changing the database: its copy has no finished record yet (decision 0167)
+	local f
+	for f in "$DATA"/*.pre-upgrade; do
+		[ -f "$f" ] || continue
+		[ -f "$f.json" ] || return 0
+		if grep -q '"unfinished": true' "$f.json"; then return 0; fi
+	done
+	return 1
+}
+
+wait_healthy() { # tries, a second apart; not counted while the same process changes the database, up to 10 minutes
+	local n=0 pid="" now end=$((SECONDS + 600))
+	while [ "$n" -lt "$1" ]; do
 		healthy && return 0
 		systemctl is-failed --quiet rackward.service && return 1
+		now=0
+		if [ "$SECONDS" -lt "$end" ] && updating; then
+			now="$(systemctl show -p MainPID --value rackward.service)" || now=0
+			if [ -z "$pid" ] && [ "${now:-0}" != 0 ]; then
+				pid="$now"
+				say "It is updating the database; that can take a few minutes with a large one"
+			fi
+		fi
+		# One that ended and was started again isn't getting anywhere: that counts.
+		if [ "${now:-0}" = 0 ] || [ "$now" != "$pid" ]; then n=$((n + 1)); fi
 		sleep 1
 	done
 	return 1

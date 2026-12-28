@@ -6,7 +6,7 @@ Rackward runs as a native binary under systemd (decision 0002).
 - `install.sh` — root on any systemd host: binary (`--binary` or a release download checked against
   `SHA256SUMS`), user, config (kept if present), secrets, unit, start, wait for `/healthz`. A new install
   has no password: the first visit to the web page creates the admin account (decision 0027). Re-run to upgrade: the
-  running binary is kept as `rackward.prev`, and a new version that isn't healthy in 30 s is rolled back
+  running binary is kept as `rackward.prev`, and a new version that isn't healthy after 30 tries is rolled back (the time it takes to change the database doesn't count, decision 0167)
   (`rackward rollback`: previous binary + pre-upgrade database, M19). `--uninstall [--purge]` to remove.
   The unit is embedded in it as a heredoc: `deploy_test.go` keeps it identical to `rackward.service`.
   `--allow-upgrades` (M26, decisions 0042 and 0164) adds the root helper for one-click upgrades, and is what turns them on:

@@ -44,6 +44,8 @@ type Backup struct {
 	To   int64     `json:"to_schema"`
 	At   time.Time `json:"at"`
 	By   string    `json:"by,omitempty"` // the Rackward version that migrated
+	// Unfinished: the migrations after the copy haven't all run (yet). install.sh waits while it is set (decision 0167).
+	Unfinished bool `json:"unfinished,omitempty"`
 }
 
 // BackupFile is where Open copies the database before migrating it, and
@@ -97,6 +99,7 @@ func Open(ctx context.Context, path string, log *slog.Logger) (*Store, error) {
 			if rerr := restore(backup, path); rerr != nil {
 				return nil, fmt.Errorf("%w; restoring the copy %s also failed: %w", err, backup, rerr)
 			}
+			finishUpgrade(path, log)
 			log.Error("migration failed: the database was put back as it was before", "copy", backup, "err", err)
 			return nil, fmt.Errorf("%w (the database was put back as it was; run the previous version, or `rackward rollback`)", err)
 		}
@@ -156,6 +159,10 @@ func Restore(path string) (*Backup, error) {
 			return nil, fmt.Errorf("store: %w; the database is in %s: %w", err, aside, merr)
 		}
 		return nil, fmt.Errorf("store: %w", err)
+	}
+	if b.Unfinished { // it is over: the database is as it was before
+		b.Unfinished = false
+		_ = writeBackup(path, *b) // the database is back, and the next upgrade copies it again either way
 	}
 	return b, nil
 }
@@ -350,6 +357,9 @@ func (s *Store) migrate(ctx context.Context, path string, log *slog.Logger) (str
 	if err != nil {
 		return "", fmt.Errorf("store: migration version: %w", err)
 	}
+	if from > 0 {
+		finishUpgrade(path, log)
+	}
 	s.schema = v
 	log.Debug("database ready", "schema_version", v)
 	return "", nil
@@ -392,21 +402,86 @@ func (s *Store) adoptRenameBuild(ctx context.Context, from int64, log *slog.Logg
 	})
 }
 
-// copyBefore copies the database before a migration and records the copy.
+// copyBefore copies the database before a migration and records the copy. An
+// upgrade that was cut off (a power cut, a crash) goes on where it was: the
+// copy from before it stays, or there would be no way back (decision 0167).
 func (s *Store) copyBefore(ctx context.Context, path string, from int64, log *slog.Logger) (string, error) {
 	file := BackupFile(path)
-	if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+	b := Backup{File: file, From: from, To: LatestSchema(), At: time.Now().UTC(), By: Version, Unfinished: true}
+	if old, err := ReadBackup(path); err == nil && old.Unfinished && old.From < from {
+		if v, err := SchemaOf(ctx, file); err == nil && v == old.From {
+			b.From, b.At = old.From, old.At
+			if err := writeBackup(path, b); err != nil {
+				return "", err
+			}
+			log.Warn("the last upgrade of the database was cut off: going on with it", "copy", file, "from_schema", b.From, "at_schema", from, "to_schema", b.To)
+			return file, nil
+		}
+	}
+	// The record first: it never stands next to a copy that isn't whole.
+	for _, f := range []string{BackupMeta(path), file} {
+		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("store: pre-upgrade copy: %w", err)
+		}
+	}
+	_, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, file)
+	if err == nil {
+		err = syncFile(file) // SQLite doesn't: a power cut could leave half a copy
+	}
+	if err != nil {
+		_ = os.Remove(file)
 		return "", fmt.Errorf("store: pre-upgrade copy: %w", err)
 	}
-	if _, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, file); err != nil {
-		return "", fmt.Errorf("store: pre-upgrade copy: %w", err)
+	if err := writeBackup(path, b); err != nil {
+		return "", err
 	}
-	meta, _ := json.MarshalIndent(Backup{File: file, From: from, To: LatestSchema(), At: time.Now().UTC(), By: Version}, "", "  ")
-	if err := os.WriteFile(BackupMeta(path), append(meta, '\n'), 0o600); err != nil {
-		return "", fmt.Errorf("store: pre-upgrade copy: %w", err)
-	}
-	log.Info("copied the database before migrating it", "copy", file, "from_schema", from, "to_schema", LatestSchema())
+	log.Info("copied the database before migrating it", "copy", file, "from_schema", from, "to_schema", b.To)
 	return file, nil
+}
+
+// finishUpgrade records that the upgrade the copy was made for is over.
+func finishUpgrade(path string, log *slog.Logger) {
+	b, err := ReadBackup(path)
+	if err != nil || !b.Unfinished {
+		return
+	}
+	b.Unfinished = false
+	if err := writeBackup(path, *b); err != nil {
+		log.Warn("recording that the database is upgraded (tried again at the next start)", "err", err)
+	}
+}
+
+// writeBackup writes the record of the copy, in one step and onto the disk.
+func writeBackup(path string, b Backup) error {
+	data, err := json.MarshalIndent(b, "", "  ")
+	if err != nil {
+		return fmt.Errorf("store: pre-upgrade copy: %w", err)
+	}
+	out, err := os.CreateTemp(filepath.Dir(path), filepath.Base(BackupMeta(path))+".new-*")
+	if err != nil {
+		return fmt.Errorf("store: pre-upgrade copy: %w", err)
+	}
+	defer func() { _ = os.Remove(out.Name()) }() // gone already once renamed
+	_, err = out.Write(append(data, '\n'))
+	if err = errors.Join(err, out.Sync(), out.Close()); err == nil {
+		err = os.Rename(out.Name(), BackupMeta(path))
+	}
+	if err == nil {
+		err = syncFile(filepath.Dir(path))
+	}
+	if err != nil {
+		return fmt.Errorf("store: pre-upgrade copy: %w", err)
+	}
+	return nil
+}
+
+// syncFile puts what was written to a file, or a folder's names, onto the disk.
+func syncFile(name string) error {
+	f, err := os.Open(name) //nolint:gosec // G304: the database's folder or its own copy
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
 }
 
 // Ping checks the database is reachable (used by /healthz).

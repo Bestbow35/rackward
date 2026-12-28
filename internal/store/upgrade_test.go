@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -80,7 +81,7 @@ func TestFailedMigrationRestoresTheDatabase(t *testing.T) {
 		t.Errorf("schema after the failed upgrade = %d %v, want %d", v, err, base)
 	}
 	b, err := ReadBackup(path)
-	if err != nil || b.From != base || b.To != base+2 {
+	if err != nil || b.From != base || b.To != base+2 || b.Unfinished {
 		t.Errorf("backup = %+v %v", b, err)
 	}
 
@@ -155,5 +156,105 @@ func TestRestoreFollowsNothingInTheDataFolder(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != "copy" {
 		t.Errorf("the database changed: %q", got)
+	}
+}
+
+// An upgrade that is cut off between two migrations (a power cut, a crash)
+// goes on at the next start, and the copy from before it stays the way back
+// (decision 0167).
+func TestCutOffUpgradeKeepsTheFirstCopy(t *testing.T) {
+	ctx := context.Background()
+	const env = "RACKWARD_TEST_CUT_OFF"
+	if os.Getenv(env) != "" { // the process that is cut off, in the database's folder
+		withExtra(t, goose.NewGoMigration(LatestSchema()+1, addTable("zz_one"), nil),
+			goose.NewGoMigration(LatestSchema()+2, &goose.GoFunc{RunTx: func(context.Context, *sql.Tx) error { os.Exit(7); return nil }}, nil))
+		_, _ = Open(ctx, "p.db", quiet())
+		os.Exit(1)
+	}
+	path := filepath.Join(t.TempDir(), "p.db")
+	s, err := Open(ctx, path, quiet())
+	must(t, err)
+	base := s.SchemaVersion()
+	must(t, s.Close())
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCutOffUpgradeKeepsTheFirstCopy$") //nolint:gosec,noctx // G204: this test itself
+	cmd.Dir, cmd.Env = filepath.Dir(path), append(os.Environ(), env+"=1")
+	out, err := cmd.CombinedOutput()
+	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 7 {
+		t.Fatalf("the upgrade wasn't cut off: %v\n%s", err, out)
+	}
+	if v, err := SchemaOf(ctx, path); err != nil || v != base+1 {
+		t.Fatalf("cut off at schema %d %v, want %d", v, err, base+1)
+	}
+	if b, err := ReadBackup(path); err != nil || b.From != base || !b.Unfinished {
+		t.Fatalf("record after the cut = %+v %v", b, err)
+	}
+	// What install.sh looks for.
+	if raw, _ := os.ReadFile(BackupMeta(path)); !strings.Contains(string(raw), `"unfinished": true`) {
+		t.Errorf("record: %s", raw)
+	}
+
+	one, two := goose.NewGoMigration(base+1, addTable("zz_one"), nil), goose.NewGoMigration(base+2, addTable("zz_two"), nil)
+	withExtra(t, one, two)
+	if got := tables(t, path); got != "zz_one,zz_two" {
+		t.Errorf("tables after going on = %q", got)
+	}
+	if b, err := ReadBackup(path); err != nil || b.From != base || b.To != base+2 || b.Unfinished {
+		t.Errorf("record after going on = %+v %v", b, err)
+	}
+	if v, err := SchemaOf(ctx, BackupFile(path)); err != nil || v != base {
+		t.Errorf("the copy has schema %d %v, want %d: no way back", v, err, base)
+	}
+
+	// The next upgrade makes a copy of its own.
+	withExtra(t, one, two, goose.NewGoMigration(base+3, addTable("zz_three"), nil))
+	if got := tables(t, path); got != "zz_one,zz_three,zz_two" {
+		t.Errorf("tables after the next upgrade = %q", got)
+	}
+	if v, err := SchemaOf(ctx, BackupFile(path)); err != nil || v != base+2 {
+		t.Errorf("the next upgrade's copy has schema %d %v, want %d", v, err, base+2)
+	}
+}
+
+// Cut off before the first migration, the database may have been used by the
+// version before since: it is copied again. A record left as unfinished is
+// put right at the next start.
+func TestUnfinishedRecord(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "p.db")
+	s, err := Open(ctx, path, quiet())
+	must(t, err)
+	base := s.SchemaVersion()
+	_, err = s.db.ExecContext(ctx, `VACUUM INTO ?`, BackupFile(path))
+	must(t, err)
+	_, err = s.db.Exec(`INSERT INTO setting (key, value) VALUES ('later', 'yes')`)
+	must(t, err)
+	must(t, s.Close())
+	left := Backup{File: BackupFile(path), From: base, To: base + 1, Unfinished: true}
+	must(t, writeBackup(path, left))
+
+	withExtra(t, goose.NewGoMigration(base+1, addTable("zz_one"), nil))
+	tables(t, path)
+	b, err := Restore(path)
+	if err != nil || b.From != base {
+		t.Fatalf("restore = %+v %v", b, err)
+	}
+	withExtra(t)
+	s, err = Open(ctx, path, quiet())
+	must(t, err)
+	if v, ok, _ := s.Setting(ctx, "later"); !ok || v != "yes" {
+		t.Error("the old copy was used: what was written after it is lost")
+	}
+	must(t, s.Close())
+
+	must(t, writeBackup(path, left))
+	s, err = Open(ctx, path, quiet())
+	must(t, err)
+	must(t, s.Close())
+	if b, err := ReadBackup(path); err != nil || b.Unfinished {
+		t.Errorf("still unfinished: %+v %v", b, err)
+	}
+	if left, _ := filepath.Glob(path + "*.new-*"); len(left) != 0 {
+		t.Errorf("left behind: %v", left)
 	}
 }
