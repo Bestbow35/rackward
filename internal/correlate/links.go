@@ -116,6 +116,7 @@ func (s *state) links(res *Result) {
 	s.buildFDBViews(res)
 	cands = append(cands, s.fdbLinks(covered)...)
 	cands = append(cands, s.behindUnmanaged(manual)...)
+	cands = append(cands, s.aroundTableless(cands, manual, covered)...)
 
 	res.Links = s.accept(cands)
 	res.Suggestions = s.suggestions(covered, res.Links)
@@ -180,19 +181,101 @@ func (s *state) behindUnmanaged(manual []cand) []cand {
 	return out
 }
 
+// aroundTableless places the switches that show no MAC table (TP-Link Easy
+// Smart, decision 0171) by the tables around them: when exactly one port of
+// all switches holds such a switch and no other switch, router or AP, the two
+// are linked, and the other known devices on that port are behind it (fdb,
+// 50; its own ports unknown). Cables added by hand say more: one to a switch
+// names the uplink, and a device with one isn't placed again.
+func (s *state) aroundTableless(cands, manual []cand, covered map[end]bool) []cand {
+	placed := map[string]bool{} // LLDP or LACP says where it is
+	for _, c := range cands {
+		if c.src == model.LinkLLDP || c.src == model.LinkLACP {
+			placed[c.a.dev], placed[c.b.dev] = true, true
+		}
+	}
+	byHand := map[string][]end{} // device → the far ends of its cables
+	for _, c := range manual {
+		byHand[c.a.dev] = append(byHand[c.a.dev], c.b)
+		byHand[c.b.dev] = append(byHand[c.b.dev], c.a)
+	}
+	uplinks := map[string][]end{}
+	for _, k := range s.fdbKeys {
+		t := s.onlyTableless(s.fdbViews[k])
+		if k.port == "" || t == "" || placed[t] {
+			continue
+		}
+		cabled := false // by hand, to a switch with a table
+		at := false     // to this port, or this switch without saying which
+		for _, e := range byHand[t] {
+			if s.fdbDevs[e.dev] {
+				cabled = true
+				at = at || e.dev == k.dev && s.agrees(e, k)
+			}
+		}
+		if cabled && at || !cabled && !s.coveredPort(covered, k) {
+			uplinks[t] = append(uplinks[t], k)
+		}
+	}
+	var out []cand
+	for _, t := range sortedKeys(uplinks) {
+		if len(uplinks[t]) != 1 {
+			s.notes = append(s.notes, fmt.Sprintf("%s is in the MAC table of %d ports: not linked", s.name(t), len(uplinks[t])))
+			continue
+		}
+		k := uplinks[t][0]
+		v := s.fdbViews[k]
+		// On its own there, fdbLinks has linked it already.
+		if !slices.ContainsFunc(byHand[t], func(e end) bool { return e.dev == k.dev }) && len(v.known)+v.unknown > 1 {
+			out = append(out, cand{a: k, b: end{t, s.farPort(t, v.known[t])}, src: model.LinkFDB, conf: model.ConfFDB,
+				evidence: []string{fmt.Sprintf("MAC table: %s %s holds %s (%s) and no other switch, router or access point",
+					s.name(k.dev), k.port, s.name(t), strings.Join(v.known[t], ","))}})
+		}
+		for _, host := range sortedKeys(v.known) {
+			if host == t || len(byHand[host]) > 0 {
+				continue
+			}
+			out = append(out, cand{a: end{t, ""}, b: end{host, s.farPort(host, v.known[host])}, src: model.LinkFDB, conf: model.ConfFDB,
+				evidence: []string{fmt.Sprintf("MAC table: %s %s, which leads to %s, holds %s (%s)",
+					s.name(k.dev), k.port, s.name(t), s.name(host), strings.Join(v.known[host], ","))}})
+		}
+	}
+	return out
+}
+
+// onlyTableless is the switch without a MAC table in the view, when it is
+// the only switch, router or AP there.
+func (s *state) onlyTableless(v *fdbView) string {
+	found := ""
+	for id := range v.known {
+		if !s.isInfra(id) {
+			continue
+		}
+		if found != "" || s.fdbDevs[id] || s.devs[id].Kind != model.KindSwitch {
+			return ""
+		}
+		found = id
+	}
+	return found
+}
+
 // infraBehind: the view holds a switch, router, AP or unmanaged switch (or
 // any device that reports a MAC table).
 func (s *state) infraBehind(v *fdbView) bool {
 	for id := range v.known {
-		if s.fdbDevs[id] {
-			return true
-		}
-		switch s.devs[id].Kind {
-		case model.KindSwitch, model.KindRouter, model.KindAP, model.KindUnmanaged:
+		if s.isInfra(id) {
 			return true
 		}
 	}
 	return false
+}
+
+func (s *state) isInfra(id string) bool {
+	switch s.devs[id].Kind {
+	case model.KindSwitch, model.KindRouter, model.KindAP, model.KindUnmanaged:
+		return true
+	}
+	return s.fdbDevs[id]
 }
 
 // suggestions lists ports that look like they lead to an unmanaged switch

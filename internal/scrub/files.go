@@ -17,6 +17,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/backupapps"
 	"github.com/Bestbow35/rackward/internal/collector/dns"
 	"github.com/Bestbow35/rackward/internal/collector/docker"
+	"github.com/Bestbow35/rackward/internal/collector/easysmart"
 	"github.com/Bestbow35/rackward/internal/collector/headscale"
 	"github.com/Bestbow35/rackward/internal/collector/kubernetes"
 	"github.com/Bestbow35/rackward/internal/collector/mikrotik"
@@ -94,6 +95,7 @@ var wireTypes = map[string]func(file string) any{
 	proxy.KindPangolin:  proxy.PangolinWireType,
 	// DNS / DHCP servers (M15): _url.txt, _at.txt and _missing.txt after the JSON files.
 	dns.KindPihole:     dns.PiholeWireType,
+	easysmart.Kind:     easysmart.WireType,
 	dns.KindAdGuard:    dns.AdGuardWireType,
 	dns.KindTechnitium: dns.TechnitiumWireType,
 	dns.KindTelltale:   dns.TelltaleWireType,

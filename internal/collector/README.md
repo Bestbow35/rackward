@@ -34,6 +34,7 @@ Contract for every subpackage:
 | omada | decision 0175 | TP-Link Omada controller's Open API, a client with the Viewer role, GET only but for the access token: one site's switches, access points, gateway, cabling, clients, radios, networks |
 | mikrotik | M1 | RouterOS v7 REST (synthetic fixtures until recorded) |
 | swos | M1 | MikroTik SwitchOS web UI data files (HTTP digest, unofficial; no LLDP) — decision 0004 |
+| easysmart (`tplink_easysmart`) | decision 0171 | TP-Link Easy Smart (TL-SG108E / PE): four web pages, admin login, signed out after each read; **its GETs can write**: only the paths in `pages`. No MAC table, no LLDP |
 | proxmox | M1 (inventory), M5 (guest IPs, port hints), M7 (health), M18 (backups), M19 (pending updates) | PVE REST, API token |
 | pbs | M18 (decision 0033) | Proxmox Backup Server REST, Audit token, GET only: datastores + usage, newest backup per guest / host, verify / prune / sync / GC jobs, failed backup tasks |
 | backupfile (`backup_status`) | M18 (decision 0033) | a JSON status file over HTTP(S) or `file://`: `restic snapshots --json`, `borg list|info --json`, Rackward's own format |

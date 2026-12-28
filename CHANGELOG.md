@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **TP-Link TL-SG108E and TL-SG108PE** are a new source: ports and link speed, LAGs and VLANs, read from the switch's web page with its admin password, because it has no read-only login.
+  They don't show which device is on which port, so what is behind one is on the map without a port until you add its cable. Written from TP-Link's firmware for hardware V3 without a
+  switch at hand, so please tell us how it does on yours.
+- **A switch that shows no MAC table finds its place on the map,** with the devices behind it, when a switch next to it does show one.
+
 ## v1.31.0 — 2026-12-29
 
 - **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.

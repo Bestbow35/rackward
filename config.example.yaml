@@ -115,6 +115,16 @@ collectors:
       username: admin          # SwitchOS has a single admin account
       password: ${RACKWARD_SWOS_PASSWORD}
 
+  # TP-Link Easy Smart switch (TL-SG108E, TL-SG108PE). No API, SNMP or HTTPS: Rackward
+  # reads four of its web pages, signed in as admin, and signs out again. It doesn't
+  # show which device is on which port. See docs/decisions/0171.
+  tplink_easysmart:
+    - name: sw-desk-01
+      enabled: false
+      url: "http://10.0.0.8"
+      username: admin          # the switch has a single admin account
+      password: ${RACKWARD_EASYSMART_PASSWORD}
+
   proxmox:
     - name: pve-cluster
       enabled: true

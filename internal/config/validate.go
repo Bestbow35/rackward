@@ -218,6 +218,13 @@ func (c *Config) validateCollectors(v *validator) {
 			v.warn(p+".password", "empty: the switch accepts a blank admin password — anyone on the network can reconfigure it; set one on the System tab")
 		}
 	}
+	for i, x := range c.Collectors.EasySmart {
+		p := fmt.Sprintf("collectors.tplink_easysmart[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".password", x.Password)
+		}
+	}
 	// Reverse proxies and tunnels (M11).
 	checkPort := func(p string, n int) {
 		if n < 1 || n > 65535 {

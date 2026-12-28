@@ -274,6 +274,8 @@ type Collectors struct {
 	NetBird   []NetBird   `yaml:"netbird"`
 	MikroTik  []MikroTik  `yaml:"mikrotik"`
 	SwOS      []SwOS      `yaml:"swos"`
+	// EasySmart are TP-Link Easy Smart switches (decision 0171).
+	EasySmart []EasySmart `yaml:"tplink_easysmart"`
 	Proxmox   []Proxmox   `yaml:"proxmox"`
 	TrueNAS   []TrueNAS   `yaml:"truenas"`
 	// NAS systems (M12, decision 0026).
@@ -527,6 +529,14 @@ type MikroTik struct {
 // SwOS is a MikroTik switch running SwitchOS, read through its web UI's data
 // files (no official API, HTTP only, digest auth). See decision 0004.
 type SwOS struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// EasySmart is a TP-Link Easy Smart switch, read through its web page (no API,
+// HTTP only, admin account only). See decision 0171.
+type EasySmart struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
@@ -791,6 +801,9 @@ func (c *Config) applyDefaults() {
 	}
 	for i := range c.Collectors.SwOS {
 		def(&c.Collectors.SwOS[i].Username, "admin")
+	}
+	for i := range c.Collectors.EasySmart {
+		def(&c.Collectors.EasySmart[i].Username, "admin")
 	}
 	for i := range c.Collectors.Caddy {
 		defInt(&c.Collectors.Caddy[i].TLSPort, 443)

@@ -1,0 +1,1 @@
+**SYNTHETIC.** Written after the pages in TP-Link's V3 firmware for the TL-SG108E, as Fetch keeps them. Values invented: 802.1Q on, ports 5 and 6 a LAG, one port off, one without a link, one with a speed code nobody knows. Not a recording.
