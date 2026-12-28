@@ -9,7 +9,7 @@ import { Modal } from "./ManualTools";
 import { href } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
-import { UpdateButton, UpdateSteps } from "./UpdateNotice";
+import { ButtonIsOn, UpdateButton, UpdateSteps } from "./UpdateNotice";
 import { useCanEdit } from "./role";
 
 // The project's chat: questions, problems and ideas. Only a link; Rackward sends nothing there.
@@ -43,11 +43,11 @@ export function versionLabel(v: string): string {
 }
 
 // A small Markdown subset for the changelog: ### headings, - lists, `code`,
-// [links](url), paragraphs. Text only: React escapes it. A link to a file in
+// **bold**, *italics*, [links](url), paragraphs. Text only: React escapes it. A link to a file in
 // the repository (docs/…) shows as its text: there's nothing here to open.
 function inline(s: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
+  const re = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*((?:[^*]|\*[^*\s][^*]*\*)+)\*\*|\*([^*\s](?:[^*]*[^*\s])?)\*/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(s))) {
@@ -60,7 +60,8 @@ function inline(s: string): ReactNode[] {
           {m[2]}
         </a>,
       );
-    else out.push(<strong key={m.index}>{m[4]}</strong>);
+    else if (m[4] !== undefined) out.push(<strong key={m.index}>{inline(m[4])}</strong>);
+    else out.push(<em key={m.index}>{m[5]}</em>);
     last = m.index + m[0].length;
   }
   if (last < s.length) out.push(s.slice(last));
@@ -229,10 +230,10 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             {edits && <section className="card ab-card">
               <h3>How to update</h3>
               {a.one_click && a.one_click.state !== "off" ? (
-                <p className="small">
-                  When a new release is out, there is an <em>Update</em> button at the top of every page.
-                  {!a.rackward_releases && <> For that, turn on the check under <em>New releases</em>.</>} It never updates without you. By hand works too:
-                </p>
+                <div className="small">
+                  <ButtonIsOn newest={!!a.latest?.version && !a.latest.newer} checks={a.rackward_releases} docker={!!a.container} />
+                  <p>Updating by hand works too:</p>
+                </div>
               ) : (
                 <p className="small">Rackward doesn't update itself. How was it installed?</p>
               )}

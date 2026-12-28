@@ -23,6 +23,8 @@ source carries; set it to the new number with the release's section.
 - **From the racks to the map.** Hardware you drew in a rack that no source reads can be put on the map: click it, then *Add to map*. Its cables stay on their ports.
 - **A cable that leaves the rack can go to a real device,** such as an access point on the ceiling, also through a patch panel. The connection then shows on the map too. (Contributed by zjean.)
 - **Racks:** a switch you added by hand has its ports numbered 1, 2, 3 instead of a row of overlapping "Port1", "Port2".
+- **About** says when the *Update* button is on, why there may be nothing to press, and how to turn it off. Italics in the release notes are shown as such, without their asterisks.
+- **Large updates:** the installer now also waits longer for a database that isn't in the usual folder.
 
 ## v1.27.1 — 2026-12-28
 

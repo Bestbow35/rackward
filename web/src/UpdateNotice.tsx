@@ -158,6 +158,45 @@ const WAYS: { id: Way; label: string }[] = [
   { id: "source", label: "Built from source" },
 ];
 
+/** Where the button is on: that it is, why there may be nothing to press now, and how it was set up. The guide to turn it
+ * on (UpdateSteps) is gone by then, and people go looking for it. */
+export function ButtonIsOn({ newest, checks, docker }: { newest: boolean; checks: boolean; docker: boolean }) {
+  return (
+    <>
+      <p>
+        <Icon name="check" size={14} /> <strong>The Update button is on.</strong>{" "}
+        {!checks ? (
+          <>
+            To see it, also turn on the check under <em>New releases</em>.
+          </>
+        ) : newest ? (
+          "You have the newest version, so there is nothing to press now."
+        ) : null}{" "}
+        When a new release is out, the button is at the top of every page. Rackward never updates without you.
+      </p>
+      <details>
+        <summary>How it was turned on, and how to turn it off</summary>
+        {docker ? (
+          <>
+            <p>
+              On: this is set for <code>rackward</code> in <code>compose.yaml</code>, or as <code>-e</code> without Compose.
+            </p>
+            <Command text={DOCKER_ONE_CLICK} lines />
+            <p>Off: take the line out and make the container again.</p>
+          </>
+        ) : (
+          <>
+            <p>On: the installer was run once like this, as root on the machine or in the container Rackward runs on.</p>
+            <Command text={ONE_CLICK_COMMAND} />
+            <p>Off: run it with this instead.</p>
+            <Command text={ONE_CLICK_COMMAND.replace("--allow-upgrades", "--no-allow-upgrades")} />
+          </>
+        )}
+      </details>
+    </>
+  );
+}
+
 /** How to update, for each way of installing. */
 export function UpdateSteps() {
   const about = useAbout();

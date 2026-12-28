@@ -449,12 +449,12 @@ healthy() { # GET /healthz over bash's /dev/tcp: no curl needed
 
 updating() { # the app is changing the database: its copy has no finished record yet (decision 0167)
 	local f
-	for f in "$DATA"/*.pre-upgrade; do
-		[ -f "$f" ] || continue
-		[ -f "$f.json" ] || return 0
-		if grep -q '"unfinished": true' "$f.json"; then return 0; fi
-	done
-	return 1
+	f="$(printf '%s\n' "$INFO" | sed -n 's/^storage //p' | head -n 1)" # the config may keep it in another folder
+	case "${f:=$DATA/rackward.db}" in /*) ;; *) f="$DATA/$f" ;; esac
+	f="$f.pre-upgrade"
+	[ -f "$f" ] || return 1
+	[ -f "$f.json" ] || return 0
+	grep -q '"unfinished": true' "$f.json"
 }
 
 wait_healthy() { # tries, a second apart; not counted while the same process changes the database, up to 10 minutes

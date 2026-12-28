@@ -36,14 +36,17 @@ func TestWaitHealthy(t *testing.T) {
 		{"never gets done", `record "$BUSY"`, "no 630"},
 		{"ends and starts again", `record "$BUSY"; PID=$((100 + T / 6))`, "no 36"},
 		{"an upgrade from before", `record "$DONE"`, "no 30"},
+		{"a database in a folder of its own", `INFO="storage ./data/rackward.db"; DB="$DATA/data/rackward.db"; record "$BUSY"; [ $T -ge 200 ] && record "$DONE"; [ $T -ge 205 ] && UP=1`, "yes 205"},
+		{"a database elsewhere", `INFO="storage $DATA/my lab/r.db"; DB="$DATA/my lab/r.db"; record "$BUSY"; [ $T -ge 200 ] && record "$DONE"; [ $T -ge 205 ] && UP=1`, "yes 205"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
 			script := `set -euo pipefail
-DATA="$1"; T=0; UP=0; FAILED=0; PID=100; SECONDS=0
+DATA="$1"; DB="$DATA/rackward.db"; INFO="auth password
+storage $DB"; T=0; UP=0; FAILED=0; PID=100; SECONDS=0
 BUSY='` + busy + `'; DONE='` + done + `'
-record() { : >"$DATA/rackward.db.pre-upgrade"; printf '%s\n' "$1" >"$DATA/rackward.db.pre-upgrade.json"; }
-copying() { : >"$DATA/rackward.db.pre-upgrade"; }
+record() { mkdir -p "$(dirname "$DB")"; : >"$DB.pre-upgrade"; printf '%s\n' "$1" >"$DB.pre-upgrade.json"; }
+copying() { : >"$DB.pre-upgrade"; }
 app() { ` + c.app + `
 :; }
 say() { :; }
