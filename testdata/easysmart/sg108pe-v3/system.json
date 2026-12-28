@@ -1,0 +1,19 @@
+{
+  "info_ds": {
+    "descriStr": [
+      "dev-01"
+    ],
+    "macStr": [
+      "02:00:00:00:00:01"
+    ],
+    "ipStr": [
+      "10.0.1.10"
+    ],
+    "firmwareStr": [
+      "1.0.0 Build 20200415 Rel.54962"
+    ],
+    "hardwareStr": [
+      "TL-SG108PE 3.0"
+    ]
+  }
+}

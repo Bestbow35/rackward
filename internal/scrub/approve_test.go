@@ -13,6 +13,7 @@ import (
 // recorded is every committed fixture that came from real equipment, with the
 // kind whose approval list covers it.
 var recorded = map[string]string{
+	"easysmart/sg108pe-v3": "tplink_easysmart",
 	"edgeos/3.0.1":         "edgeos",
 	"gate":                 KindKey,
 	"media/stack":          "media",

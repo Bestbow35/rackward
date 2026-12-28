@@ -6,7 +6,7 @@ Date: 2026-12-28
 ## Context
 The TP-Link TL-SG108E and TL-SG108PE (hardware V3 on both) should be found, get their ports and VLANs, and be linked on the map, as other
 switches are. What V3 offers was read from TP-Link's own newest V3 firmware (SG108E `20171214`, SG108PE `20200415`), whose web pages are stored
-uncompressed. Nothing has been read from a real switch yet.
+uncompressed. A real SG108PE V3 was read on 2026-12-28 and answered as its firmware says.
 
 | | In the V3 firmware |
 |---|---|

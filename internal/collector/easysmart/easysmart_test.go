@@ -1,8 +1,10 @@
 package easysmart
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -33,6 +35,9 @@ const (
 // fake is a switch: sessions are the client's address, no cookie.
 type fake struct {
 	mu       sync.Mutex
+	password string // default s3cret
+	e        bool   // refuse with 401, as the SG108E does; the SG108PE says 200
+	forms    []string
 	errType  int
 	pages    map[string]string
 	loggedIn bool
@@ -50,16 +55,24 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.seen = append(f.seen, r.Method+" "+r.URL.RequestURI())
 	switch p := r.URL.Path; {
 	case p == "/logon.cgi" && r.Method == http.MethodPost:
+		b, _ := io.ReadAll(r.Body)
+		f.forms = append(f.forms, string(b))
 		code := f.errType
-		if code == 0 && (r.PostFormValue("username") != "admin" || r.PostFormValue("password") != "s3cret" || r.PostFormValue("logon") != "Login") {
+		if code == 0 && string(b) != "username=admin&password="+cmp.Or(f.password, "s3cret")+"&cpassword=&logon=Login" {
 			code = 1
 		}
 		f.loggedIn = code == 0
+		if f.e && code != 0 {
+			w.WriteHeader(http.StatusUnauthorized)
+		}
 		_, _ = fmt.Fprintf(w, loginPage, code)
 	case p == "/Logout.htm":
 		f.loggedIn = false
 		_, _ = fmt.Fprintf(w, loginPage, 0)
 	case !f.loggedIn:
+		if f.e {
+			w.WriteHeader(http.StatusUnauthorized)
+		}
 		_, _ = fmt.Fprintf(w, loginPage, 5)
 	case f.pages[p] != "":
 		_, _ = w.Write([]byte(f.pages[p]))
@@ -114,15 +127,28 @@ func TestCollect(t *testing.T) {
 }
 
 func TestLoginRefused(t *testing.T) {
-	for code, want := range map[int]string{1: "password", 2: "not allowed", 3: "too many", 4: "too many", 6: "new password", 9: "9"} {
-		f := newFake()
-		f.errType = code
-		_, err := start(t, f, "s3cret").Fetch(context.Background())
-		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "s3cret") {
-			t.Errorf("errType %d: %v", code, err)
+	for code, want := range map[int]string{1: "refused the user name or password", 2: "not allowed", 3: "too many", 4: "too many", 6: "new password", 9: "9"} {
+		for _, e := range []bool{false, true} {
+			f := newFake()
+			f.errType, f.e = code, e
+			_, err := start(t, f, "s3cret").Fetch(context.Background())
+			if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "s3cret") {
+				t.Errorf("errType %d, 401 %v: %v", code, e, err)
+			}
+			if len(f.seen) != 1 {
+				t.Errorf("errType %d: went on with %q", code, f.seen)
+			}
 		}
-		if len(f.seen) != 1 {
-			t.Errorf("errType %d: went on with %q", code, f.seen)
+	}
+}
+
+// The sign-in page takes 16 characters, so a browser sends no more of a longer password.
+func TestLongPassword(t *testing.T) {
+	for stored, tries := range map[string]int{"0123456789abcdef": 2, "0123456789abcdefXYZ": 1} { // cut off by the switch, or kept whole
+		f := newFake()
+		f.password = stored
+		if _, err := start(t, f, "0123456789abcdefXYZ").Fetch(context.Background()); err != nil || len(f.forms) != tries {
+			t.Errorf("%s: %v after %d tries", stored, err, len(f.forms))
 		}
 	}
 }
@@ -139,6 +165,7 @@ func TestLogsOutAfterAnError(t *testing.T) {
 	}
 	f = newFake()
 	f.pages["/PortSettingRpm.htm"] = fmt.Sprintf(loginPage, 5) // someone else logged this address out
+	f.e = true
 	if _, err := start(t, f, "s3cret").Fetch(context.Background()); err == nil || !strings.Contains(err.Error(), "signed Rackward out") {
 		t.Errorf("err = %v", err)
 	}
@@ -186,18 +213,38 @@ func TestBadPages(t *testing.T) {
 	}
 }
 
-func TestFixtures(t *testing.T) {
-	for dir, want := range map[string]string{"synthetic-sg108e-v3": "TL-SG108E", "synthetic-sg108pe-v3": "TL-SG108PE"} {
-		raw, err := collector.ReadRaw("../../../testdata/easysmart/" + dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		s, err := Parse("desk", raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if s.Devices[0].Model != want || len(s.Interfaces) < 8 {
-			t.Errorf("%s: %+v", dir, s.Devices[0])
-		}
+func fixture(t *testing.T, dir string) *collector.Snapshot {
+	t.Helper()
+	raw, err := collector.ReadRaw("../../../testdata/easysmart/" + dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Parse("desk", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// A real TL-SG108PE V3 (scrubbed), 2026-12-28.
+func TestRecordedSG108PE(t *testing.T) {
+	s := fixture(t, "sg108pe-v3")
+	if d := s.Devices[0]; d.Model != "TL-SG108PE" || d.OSVersion != "1.0.0 Build 20200415 Rel.54962" || len(d.MACs) != 1 || d.MgmtIP == "" {
+		t.Errorf("device = %+v", d)
+	}
+	var got []string
+	for _, i := range s.Interfaces {
+		got = append(got, fmt.Sprintf("%s %v %d %d%v", i.Name, i.OperUp, i.SpeedMbps, i.NativeVLAN, i.TaggedVLANs))
+	}
+	want := []string{"Port1 true 1000 1[30 40 50 100]", "Port2 true 100 1[30]", "Port3 false 0 1[]", "Port4 true 1000 1[30 40 100]",
+		"Port5 false 0 30[40 100]", "Port6 false 0 30[]", "Port7 false 0 30[]", "Port8 true 1000 1[30 40 50 100]"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ports:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestSyntheticSG108E(t *testing.T) {
+	if s := fixture(t, "synthetic-sg108e-v3"); s.Devices[0].Model != "TL-SG108E" || len(s.Interfaces) != 9 {
+		t.Errorf("%+v", s)
 	}
 }

@@ -145,8 +145,19 @@ var errSignedOut = errors.New("the switch signed Rackward out while it was readi
 // logonInfo is on every sign-in page; its first number says what went wrong.
 var logonInfo = regexp.MustCompile(`var\s+logonInfo\s*=\s*new\s+Array\(\s*(\d+)`)
 
+// signInPage takes a sign-in page for an answer whatever its status: the
+// SG108E sends it with 401, the SG108PE with 200. An error keeps the start of
+// the body, where logonInfo is.
+func signInPage(body []byte, err error) ([]byte, error) {
+	var se *httpx.StatusError
+	if errors.As(err, &se) && logonInfo.MatchString(se.Body) {
+		return []byte(se.Body), nil
+	}
+	return body, err
+}
+
 func (c *Collector) read(ctx context.Context, p page) ([]byte, error) {
-	body, err := httpx.Get(ctx, c.hc, c.base+p.path)
+	body, err := signInPage(httpx.Get(ctx, c.hc, c.base+p.path))
 	if err != nil {
 		return nil, err
 	}
@@ -162,15 +173,31 @@ func (c *Collector) read(ctx context.Context, p page) ([]byte, error) {
 	return json.MarshalIndent(out, "", "  ")
 }
 
+// maxPassword is how much of a password V3's sign-in page takes. A browser
+// silently sends no more than that.
+const maxPassword = 16
+
 func (c *Collector) login(ctx context.Context) error {
-	form := url.Values{"username": {c.username}, "password": {c.password}, "logon": {"Login"}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+loginPath, strings.NewReader(form.Encode()))
+	err := c.signIn(ctx, c.password)
+	if errors.Is(err, errPassword) && len(c.password) > maxPassword {
+		err = c.signIn(ctx, c.password[:maxPassword])
+	}
+	return err
+}
+
+var errPassword = errors.New("the switch refused the user name or password")
+
+// signIn sends what the switch's own page sends, in its order (cpassword is
+// the SG108PE's, empty unless it asks for a new password).
+func (c *Collector) signIn(ctx context.Context, password string) error {
+	form := "username=" + url.QueryEscape(c.username) + "&password=" + url.QueryEscape(password) + "&cpassword=&logon=Login"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+loginPath, strings.NewReader(form))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	body, _, err := httpx.Do(c.hc, req)
-	if err != nil {
+	if body, err = signInPage(body, err); err != nil {
 		return err
 	}
 	m := logonInfo.FindSubmatch(body)
@@ -181,7 +208,7 @@ func (c *Collector) login(ctx context.Context) error {
 	case "0":
 		return nil
 	case "1":
-		return errors.New("the switch refused the user name or password")
+		return errPassword
 	case "2":
 		return errors.New("this user is not allowed to sign in to the switch")
 	case "3", "4":

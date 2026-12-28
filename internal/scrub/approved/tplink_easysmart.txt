@@ -1,0 +1,21 @@
+# Approved for committed tplink_easysmart recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+field ports.json: .all_info.spd_act[]
+field ports.json: .all_info.state[]
+field ports.json: .all_info.trunk_info[]
+field ports.json: .max_port_num
+field pvids.json: .pvid_ds.pvids[]
+field system.json: .info_ds.descriStr[]
+field system.json: .info_ds.firmwareStr[]
+field system.json: .info_ds.firmwareStr[] = #.#.# Build # Rel.#
+field system.json: .info_ds.hardwareStr[]
+field system.json: .info_ds.hardwareStr[] = TL-SG#PE #.#
+field system.json: .info_ds.ipStr[]
+field system.json: .info_ds.macStr[]
+field vlans.json: .qvlan_ds.state
+field vlans.json: .qvlan_ds.tagMbrs[]
+field vlans.json: .qvlan_ds.vids[]
+file ports.json
+file pvids.json
+file system.json
+file vlans.json

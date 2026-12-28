@@ -124,7 +124,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
 | EdgeRouter (§5g) | EdgeRouter X, EdgeOS 3 | ✅ read once with an Operator login on EdgeOS 3.0.1 (2026-12-29): ports, VLANs, DHCP, WAN state. Port forwards, PPPoE and EdgeOS 2: synthetic fixtures only |
-| TP-Link Easy Smart (§5h) | — | ⚠️ written from the web pages in TP-Link's V3 firmware (TL-SG108E `20171214`, TL-SG108PE `20200415`; synthetic fixtures, a stand-in over HTTP); not verified on a real switch |
+| TP-Link Easy Smart (§5h) | TL-SG108PE V3, firmware 1.0.0 Build 20200415 | ✅ sign-in, ports, speeds, VLANs (2026-12-28). ⚠️ LAGs, the TL-SG108E and the place on the map: from the web pages in TP-Link's V3 firmware (synthetic fixture, a stand-in over HTTP) |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | Pi-hole 6.7, AdGuard Home 1.0.3, Technitium 15.6.2; Kea 3.0.4 | ✅ records, upstreams, pools, leases and reservations with a real DHCP client on a closed network, client names, blocking switched off, a stopped server, wrong logins, Technitium's view-only token (2026-12-28); Kea with a pool, a reservation and a lease (2026-12-26). ⚠️ Kea 2 |
 | TelltaleDNS (§5d) | TelltaleDNS 0.14.0 in Docker | ✅ records, upstreams, names of configured devices, blocking paused for one group and for everyone, a wrong token, a change refused with the read token, the Home widget (2026-12-28). ⚠️ Names from a router or mDNS, and clusters: from its API document |
 | Linux hosts: node_exporter (§7a) | Debian 13's packages in a VM and an LXC container; node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ✅ system, disks, memory, waiting updates with the security ones, the restart flag, a virtual disk without a verdict, joined to their guest (2026-12-28). ⚠️ SMART of real disks, arrays and temperatures: from node_exporter's own test output and the scripts' source code |
@@ -1299,7 +1299,8 @@ collectors:
 
 ## 5h. TP-Link Easy Smart
 
-> ⚠️ Not verified on a real switch yet. It was written from the web pages in TP-Link's own firmware for hardware **V3**. Other versions may work.
+> Read from a real TL-SG108PE V3. The TL-SG108E is not verified yet: it was written from the web pages in TP-Link's own firmware for hardware **V3**.
+> Other versions may work.
 
 **Rackward reads** from a TL-SG108E or TL-SG108PE, every cycle: name, model, firmware, MAC and IP address (`SystemInfoRpm.htm`), each port's state, speed
 and LAG (`PortSettingRpm.htm`), and with 802.1Q VLANs on, each port's untagged and tagged VLANs (`Vlan8021QRpm.htm`, `Vlan8021QPvidRpm.htm`).
@@ -1310,6 +1311,8 @@ what its PoE ports give either.
 There is **no login that can only read**: Rackward needs the admin password. What keeps it to reading is Rackward itself. These switches change settings
 with ordinary GET requests, so it asks only for the four pages above, from a fixed list (`pages` in `internal/collector/easysmart/easysmart.go`).
 - Set a strong password: **System → User Account**. It crosses your network readable, as it does when you sign in yourself: keep the switch on a trusted network.
+- The user name can be changed there too: give Rackward the one you sign in with. V3 takes at most 16 characters of a password, and a browser drops
+  the rest without saying so.
 - V3 seems to know who is signed in by **IP address**. Rackward signs out after every scan. If you open the switch's page from the Rackward host itself,
   a scan can sign you out.
 
