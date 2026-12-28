@@ -233,6 +233,8 @@ func diskHealth(key, node string, d wireDisk, raw collector.Raw) model.Health {
 		if json.Unmarshal(b, &s) == nil {
 			smartDetail(&h, &s.Data)
 		}
+	} else {
+		h.Partial = true
 	}
 	return h
 }

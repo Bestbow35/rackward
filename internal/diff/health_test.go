@@ -123,3 +123,39 @@ func TestHealthBackupItemsQuiet(t *testing.T) {
 		t.Errorf("item %+v", h)
 	}
 }
+
+// A drive with bad sectors whose SMART values can't be read once isn't well again: the same warning isn't sent twice
+// (discussion 38). After a day without them it counts as read.
+func TestHealthDiskNotJudged(t *testing.T) {
+	w := newWorld(t)
+	w.cycle(lab(t))
+	bad := func() map[string]*collector.Snapshot {
+		s := lab(t)
+		setHealth(s["proxmox"], "disk/sda", model.HealthWarning, "8 pending sectors")
+		return s
+	}
+	want(t, w.cycle(bad()), model.EventHealthWarning)
+	since := healthItem(t, w.state, "disk/sda").Since
+	partial := func() map[string]*collector.Snapshot {
+		s := lab(t)
+		for i := range s["proxmox"].Health {
+			if h := &s["proxmox"].Health[i]; h.Key() == "disk/sda" {
+				h.Partial = true
+			}
+		}
+		return s
+	}
+	asleep := lab(t)
+	setHealth(asleep["proxmox"], "disk/sda", model.HealthUnknown)
+	for _, s := range []map[string]*collector.Snapshot{partial(), asleep, bad()} {
+		want(t, w.cycle(s))
+		if h := healthItem(t, w.state, "disk/sda"); h.Status != model.HealthWarning || !h.Since.Equal(since) || len(h.Reasons) != 1 {
+			t.Errorf("the drive is %+v", h)
+		}
+	}
+	// Worse is told, and so is really better.
+	worse := lab(t)
+	setHealth(worse["proxmox"], "disk/sda", model.HealthDegraded, "SMART FAILED")
+	want(t, w.cycle(worse), model.EventHealthDegraded)
+	want(t, w.cycle(lab(t)), model.EventHealthOK)
+}

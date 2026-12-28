@@ -381,6 +381,10 @@ type Health struct {
 	Detail map[string]any `json:"detail,omitempty"`
 	Source string         `json:"source"`
 
+	// Partial: the source read this item, but not all it is judged by (a disk's SMART values). Not stored: diff keeps
+	// the last warning then, so it isn't sent again once the rest is read.
+	Partial bool `json:"-"`
+
 	// Yields: when another source reports the same item (a Proxmox host's own
 	// disk list), that one counts (decision 0156).
 	Yields bool `json:"yields,omitempty"`

@@ -16,7 +16,8 @@ type HealthItem struct {
 	ReadAt       time.Time `json:"read_at"` // last fresh read
 }
 
-// unseenKeep: how long a VM's disks stay as last read when its guest agent stops answering (decision 0091).
+// unseenKeep: how long a VM's disks stay as last read when its guest agent stops answering (decision 0091), and a
+// drive in trouble when its SMART values can't be read.
 const unseenKeep = 24 * time.Hour
 
 // HealthSubject is the event subject of a health item.
@@ -33,6 +34,7 @@ func HealthSubject(deviceID string, h *model.Health) string {
 //     warning = health_warning, degraded/warning → better = health_ok.
 //     a guest that can't be seen into for a while (it restarts) keeps what was
 //     last read inside it for unseenKeep, so the same warning isn't sent twice;
+//     a drive in trouble that can't be judged for a while (it sleeps) stays as it was the same way;
 //     A new item that's already warning/degraded raises its event too;
 //     unknown never does. Backup items raise none: backup_failed and
 //     backup_missing cover them (M18).
@@ -67,6 +69,11 @@ func (d *differ) health(next *State) {
 		}
 		h.DeviceID = id
 		k := id + "|" + h.Key()
+		if p := prev[k]; !seen[k] && d.unjudged(p, &h) {
+			seen[k] = true
+			next.Health = append(next.Health, *p)
+			continue
+		}
 		if seen[k] || h.Yields && d.better(prev[k], &h) && !fresh[id+"|"+prev[k].Source] {
 			continue // another source says it, now or when its health was last due
 		}
@@ -97,6 +104,16 @@ func (d *differ) health(next *State) {
 		}
 		return strings.Compare(a.Key(), b.Key())
 	})
+}
+
+// unjudged reports whether a drive that was in trouble not long ago can't be told to be better now: its source has no
+// verdict this time, or didn't get the values the warning came from.
+func (d *differ) unjudged(p *HealthItem, h *model.Health) bool {
+	if p == nil || h.Kind != model.HealthDisk || p.Source != h.Source || d.o.Now.Sub(p.ReadAt) >= unseenKeep {
+		return false
+	}
+	return h.Status == model.HealthUnknown && p.Status.Rank() >= model.HealthWarning.Rank() ||
+		h.Partial && p.Status == model.HealthWarning && h.Status.Rank() < p.Status.Rank()
 }
 
 // better reports whether the stored item p is another kind of source's own,
