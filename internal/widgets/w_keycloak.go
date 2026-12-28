@@ -4,8 +4,11 @@ package widgets
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
+
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
 )
 
 func init() {
@@ -15,7 +18,7 @@ func init() {
 		for _, n := range need {
 			paths[n] = map[string]string{"users": "/admin/realms/{realm}/users/count", "sessions": "/admin/realms/{realm}/client-session-stats"}[n]
 		}
-		return bearerSession(ctx, c, func() (string, error) {
+		docs, err := bearerSession(ctx, c, func() (string, error) {
 			form := url.Values{"grant_type": {"client_credentials"}, "client_id": {conf.In("client_id")}, "client_secret": {conf.In("key")}}
 			b, _, err := c.Do(ctx, http.MethodPost, login, []byte(form.Encode()), map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, true)
 			if err != nil {
@@ -25,6 +28,11 @@ func init() {
 			tok, _ := get(Docs{"v": v}, "v", "access_token").(string)
 			return tok, err
 		}, paths)
+		var se *httpx.StatusError
+		if errors.As(err, &se) && se.Code == http.StatusUnauthorized { // the login worked, its token isn't taken
+			return nil, errorText("Keycloak took the login but not the question: add the client scope kc-admin-api to the client, as Default")
+		}
+		return docs, err
 	})
 	sessions := func(key string) func(Docs, *Conf) (any, error) {
 		return func(d Docs, _ *Conf) (any, error) {
@@ -58,6 +66,7 @@ func init() {
 			Needs: "Keycloak's address, the realm, and a client in that realm that may only look.",
 			Steps: []string{"In the realm open Clients → Create client (rackward). Turn Client authentication on, and leave only Service accounts roles ticked.",
 				"Open its Service accounts roles tab → Assign role → Filter by clients, and add view-users, view-realm and view-clients of realm-management.",
+				"Newer versions (26.8 for one) also want the client's Client scopes tab → Add client scope → kc-admin-api, as Default. Older ones don't have that scope.",
 				"Copy the secret from the Credentials tab."},
 			ReadOnly: "The view roles can't change anything. " + sessionReadOnly("Keycloak", "its login"),
 			Failures: []string{"The login was refused: wrong client ID or secret, or Service accounts roles is off.",

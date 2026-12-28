@@ -228,3 +228,42 @@ func TestArcaneAgents(t *testing.T) {
 		t.Error("nothing could be read, and no error")
 	}
 }
+
+// Keycloak 26.8 gives a client without the scope kc-admin-api a token, and refuses it.
+func TestKeycloakWithoutAdminScope(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_, _ = w.Write([]byte(`{"access_token":"t"}`))
+			return
+		}
+		http.Error(w, "{}", http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	d, _ := Get("keycloak")
+	c, err := NewClient(d, &Conf{URL: srv.URL, Inputs: map[string]string{"realm": "home", "client_id": "rackward", "key": "s"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Read(context.Background(), []string{"users"}, nil); err == nil || !strings.Contains(err.Error(), "kc-admin-api") {
+		t.Errorf("%v", err)
+	}
+}
+
+// A personal space without a limit: the project's limit isn't the whole quota.
+func TestOpenCloudQuota(t *testing.T) {
+	d, _ := Get("opencloud")
+	drive := func(kind string, total float64) any {
+		return map[string]any{"driveType": kind, "quota": map[string]any{"total": total}}
+	}
+	for _, f := range d.Fields {
+		if f.Key != "total" {
+			continue
+		}
+		if v, err := f.Value(Docs{"drives": map[string]any{"value": []any{drive("personal", 0), drive("project", 1e9)}}}, nil); err == nil {
+			t.Errorf("one without a limit: %v", v)
+		}
+		if v, err := f.Value(Docs{"drives": map[string]any{"value": []any{drive("personal", 2e9), drive("project", 1e9)}}}, nil); err != nil || v != 3e9 {
+			t.Errorf("both with a limit: %v, %v", v, err)
+		}
+	}
+}

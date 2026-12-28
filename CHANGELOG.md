@@ -23,6 +23,7 @@ source carries; set it to the new number with the release's section.
   in the guide work now: `borg info --json --last 10`.
 - **Kubernetes and signing in with Pocket ID, authentik or Authelia, tried on real ones.** An app deleted from the cluster leaves quietly instead of raising an alert, and an app without a
   running pod no longer counts as updated.
+- **Home, 20 widgets tried on the real apps:** Keycloak 26.8 needs one more setting, which the guide and the message now name. OpenCloud shows a quota only when every space has one.
 - **Alerts:** a notice without a link now has a text of its own, which Gotify and Pushover need.
 - **Exposure:** a web server's start page no longer counts as an app with its own login. Dockhand and Arcane are recognised by their pages, and NPMplus, Proxmox Datacenter Manager, Termix,
   CasaOS and Umbrel count as apps that manage your lab.

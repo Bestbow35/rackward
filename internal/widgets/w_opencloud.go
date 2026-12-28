@@ -26,11 +26,16 @@ func init() {
 		Fields: []Field{
 			{Key: "used", Label: "Used", Format: FBytes, Default: true, From: from, Value: func(d Docs, _ *Conf) (any, error) { return sum(d, "used") }},
 			{Key: "total", Label: "Quota", Format: FBytes, Default: true, From: from, Optional: true, Value: func(d Docs, _ *Conf) (any, error) {
-				n, err := sum(d, "total")
-				if err == nil && n == 0 {
-					return nil, errAbsent // no quota set
+				a, err := listOrNone(d, "drives", "value")
+				if err != nil {
+					return nil, err
 				}
-				return n, err
+				for _, m := range objs(a) {
+					if x, _ := num(get(Docs{"d": m}, "d", "quota.total")); mine(m) && x == 0 {
+						return nil, errAbsent // one without a limit: the others' limits aren't the whole
+					}
+				}
+				return sum(d, "total")
 			}},
 			{Key: "spaces", Label: "Spaces", Format: FNumber, Default: true, From: from,
 				Value: countOf("drives", "value", func(m map[string]any) bool { return str(m, "driveType") == "project" })},

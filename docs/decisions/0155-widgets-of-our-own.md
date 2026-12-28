@@ -21,6 +21,7 @@ can be read.
 
 ## Consequences
 - No migration and no new dependency.
-- Not tried with a real key for any app that needs one (`lab/pending-live-checks.md`).
+- Tried on the real apps on 2026-12-28, each with the limited account its guide describes, except Coolify and Dokploy; Pocket ID only without users. Keycloak 26.8 also wants the client scope
+  `kc-admin-api`, which the guide and the error say now.
 - Keycloak under `/auth` (before version 17) can't sign in, because allow-lists match whole paths.
 - Crafty takes one request per server (at most 30), Semaphore one per project (at most 15).
