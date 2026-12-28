@@ -71,6 +71,9 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   links it put behind a manual unmanaged switch. `suggestion` (one row per switch port): `SaveCycle` upserts the
   cycle's ones, deletes open ones that no longer qualify, keeps dismissed/accepted ones (`present = 0`).
   `AcceptSuggestion` makes the unmanaged switch + its cable in one transaction; `DismissSuggestion` (restore).
+- Media boxes (migration `00075`, decision 0154): a `rack` with `form = 'box'`, whose units are the numbered holes of its
+  backboard. Its items also have `mount` ('' flat, `upright`), `across` (`left` / '' middle / `right`), `cols` (thirds of the
+  width, 1–3) and `edge` (where the ports face). Items share holes when their thirds differ.
 - Racks (`rack.go`, migrations `00012` + `00013`, decision 0019): `rack(id, name, units, width 19|10)` and
   `rack_item(rack_id, kind, device_id NULL, label, model, preset, ports, position, height)`, written **only** by the API
   (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`); discovery never touches them.
@@ -97,7 +100,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `FailedLogins` (addresses with ≥ N failed logins since a time, by when they happened) and `SaveEventsOnce`
   (skips an event whose kind and subject were stored within a quiet time) raise `login_failures` (decision 0081).
   `device_id` has no FK: an entry outlives a removed device.
-- App versions (`appversion.go`, migration `00077`, decision 0147): `app_version`, one row per service that `internal/appver` reads; it goes with its service.
+- App versions (`appversion.go`, migration `00079`, decision 0147): `app_version`, one row per service that `internal/appver` reads; it goes with its service.
 - Start page (`home.go`, migration `00018`, decision 0024): `web_ident` (one row per `service:<id>` / `source:<name>`:
   app slug, title, final URL, icon bytes + type + hash, last error, read time), written **only** by the home loop
   (`SaveWebIdent`; `KeepIcon` leaves the icon of a failed read; `PruneWebIdents`), read by `WebIdents` (no bytes) and
@@ -144,7 +147,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Exposure (M17, migration `00025`, decision 0032): `router.vpn_servers` (JSON) and `router.upnp` (JSON, NULL = not
   read); `exposure` (key, kind, source, label, since, last seen, missing cycles) and `exposure_source` (the sources
   whose exposures are tracked), both rewritten whole by `SaveCycle` from the diff state.
-- Check-ins and restore tests (`checkin.go`, migration `00079`, decision 0157): `backup_checkin` (a link's SHA-256, its schedule, the last call) and `restore_test` (by
+- Check-ins and restore tests (`checkin.go`, migration `00081`, decision 0157): `backup_checkin` (a link's SHA-256, its schedule, the last call) and `restore_test` (by
   `backup.System` key). `RecordCheckIn` and `SaveBackupMarks` save what is told together with its event. Not written by a cycle.
 - Backups (M18, migration `00026`, decision 0033): `backup_info` (one row per source + kind + device, the
   `model.BackupInfo` as JSON) and `backup_state` (key, status, since, first seen), rewritten whole by `SaveCycle`.
@@ -167,7 +170,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `SaveMedia` only for the libraries it is given, dropped with the app), `media_app.torrents`,
   `media_app.folders` (migration `00037`: root folders, disks, save paths, Plex libraries); the Media page's
   settings are the `media` UI setting (`MediaSettings`).
-- Usage (`usage.go`, migration `00078`, decision 0156): `usage_info`, each machine's last reading per source, rewritten whole by `SaveCycle`. No history.
+- Usage (`usage.go`, migration `00080`, decision 0156): `usage_info`, each machine's last reading per source, rewritten whole by `SaveCycle`. No history.
 - Power (`power.go`, migration `00029`, decision 0036): `power_info` (each reading as of its last read, rewritten whole by
   `SaveCycle`), `power_rollup` (per reading and hour: samples, sum / max watts, sum of load %, added by `SaveCycle` from
   fresh reads only, pruned with check rollups by `PruneChecks`), `power_feed` (a device or an unlinked rack item on a
@@ -220,8 +223,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Login sessions (`session.go`, migration `00043`, decision 0061): `login_session` (hash = SHA-256 of the cookie's token,
   never the token; cred = SHA-256 of the password hash it was opened with; expires_at in Unix seconds). Written only by
   the API; `LoginSessions` drops the expired ones as it reads.
-- View-only users (`user.go`, migration `00075`, decision 0145): `user_account` (name unique whatever its case, role, bcrypt hash or "" = can't sign in,
+- View-only users (`user.go`, migration `00077`, decision 0145): `user_account` (name unique whatever its case, role, bcrypt hash or "" = can't sign in,
   enabled, stay, comment). `login_session.user_id` and `api_token.user_id` point at it, NULL = the admin account; deleting a user deletes both.
   `ErrNoUser`: a token or session for a user who is gone.
-- The sign-in app (`signinapp.go`, migration `00076`, decision 0146): `sign_in_app` has one row at most, its secret sealed by the caller. `user_account.issuer` + `subject` say who
-  someone is there, unique together; empty for users made in Rackward. Going back below 00076 deletes the people who came in that way, with their tokens.
+- The sign-in app (`signinapp.go`, migration `00078`, decision 0146): `sign_in_app` has one row at most, its secret sealed by the caller. `user_account.issuer` + `subject` say who
+  someone is there, unique together; empty for users made in Rackward. Going back below 00078 deletes the people who came in that way, with their tokens.

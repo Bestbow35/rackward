@@ -6,8 +6,8 @@ import { DraftNote, useDraft } from "./autosave";
 import { Confirm, Modal } from "./ManualTools";
 import { forAdmins } from "./role";
 
-/** Every device that can be on Wi-Fi or give it: also those not on the map, like a phone without a cable. */
-function useDevices() {
+/** Every device but guests: also those not on the map, like a phone without a cable. */
+export function useDevices() {
   const [list, setList] = useState<DeviceDTO[]>([]);
   useEffect(() => {
     let live = true;

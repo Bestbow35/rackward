@@ -116,3 +116,32 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: python3 -I .github/telegram-announce.py "${GITHUB_REF_NAME}" changes.md
+
+  # The container image (decision 0149), from the binaries the release just published. A job of its own: when it
+  # fails, the release stands and this job can be run again. It can't be a workflow on "release: published", because
+  # a release made with github.token starts no other workflow.
+  image:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the release's binaries
+        run: |
+          gh release download "${GITHUB_REF_NAME}" -D dist -p 'rackward-linux-*' -p SHA256SUMS
+          cd dist && sha256sum --ignore-missing -c SHA256SUMS
+
+      - name: Build and push to ghcr.io
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.version=${GITHUB_REF_NAME}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "$image:${GITHUB_REF_NAME}" -t "$image:latest" .

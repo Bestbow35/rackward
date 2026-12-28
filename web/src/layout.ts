@@ -223,7 +223,12 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
     return out;
   }
   const cols = loners.length > 6 ? 3 : 2;
-  loners.forEach((n, i) => out.set(n.id, { x: (cursor + (i % cols)) * COL, y: TIER + Math.floor(i / cols) * ROW }));
+  let y = TIER;
+  for (let i = 0; i < loners.length; i += cols) {
+    const row = loners.slice(i, i + cols);
+    row.forEach((n, c) => out.set(n.id, { x: (cursor + c) * COL, y }));
+    y += ROW + Math.max(...row.map((n) => extra(n.id))); // a Docker host's list of containers makes its card taller
+  }
   return out;
 }
 

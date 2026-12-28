@@ -23,6 +23,7 @@ type Info struct {
 	ServerVersion   string `json:"ServerVersion,omitempty"`
 	NCPU            int    `json:"NCPU,omitempty"`
 	MemTotal        int64  `json:"MemTotal,omitempty"`
+	Containers      *int   `json:"Containers,omitempty"` // how many there are, stopped ones too
 }
 
 // Container is one entry of GET /containers/json?all=1.

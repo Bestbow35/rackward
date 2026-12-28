@@ -85,6 +85,7 @@ what needs attention (decision 0101).
 | [HDHomeRun](#hdhomerun) | hdhomerun |  | – | Channels ✓, HD ✓, Tuners, Channel, Network, Strength, Quality, Symbol quality, Client, Bitrate |
 | [Headscale](#headscale) | headscale | bearer | – | Name ✓, Address ✓, Last seen ✓, Status ✓ |
 | [Healthchecks](#healthchecks) | healthchecks | header | – | Up ✓, Down ✓, Late, Status, Last ping |
+| [HolyArrs](#holyarrs) | holyarrs | header | media holyarrs | Waiting for approval ✓, Needs a decision ✓, Requests |
 | [Home Assistant](#homeassistant) | home-assistant | bearer | – | Entity 1 ✓, … |
 | [Homebox](#homebox) | homebox | session | – | Items ✓, With warranty, Locations ✓, Labels, Users, Total value ✓ |
 | [Homebridge](#homebridge) | homebridge | session | – | Status ✓, Updates ✓, Child bridges ✓ |
@@ -1273,6 +1274,23 @@ what needs attention (decision 0101).
 
 - HTTP 401: wrong key, or a key from another project.
 - Status and Last ping need a UUID: leave them unticked to show the counts.
+
+## HolyArrs
+
+<a id="holyarrs"></a>Rackward's own.
+
+**You need:** HolyArrs' address and an API key.
+
+1. In HolyArrs, sign in with the owner's account, or one that may change settings and manage the library, and open Settings → API keys.
+2. Create a key named Rackward and copy it: it is shown once. A read-only key is enough; the setup guide shows how to make one.
+3. If HolyArrs is on the Media page already, pick Use the media app and type nothing.
+
+**Read-only:** Rackward sends only GET requests with it (httpx refuses anything else before it leaves), whatever the key itself may do.
+
+**When it fails:**
+
+- HTTP 401: the key is wrong or was removed.
+- HTTP 403 for Needs a decision: the account the key was made with doesn't manage the library.
 
 ## Home Assistant
 

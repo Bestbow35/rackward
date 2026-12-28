@@ -220,17 +220,34 @@ func (s *Store) UndoRack(ctx context.Context, id int64) (string, error) {
 
 func rowID(m map[string]any) string { return fmt.Sprint(m["id"]) }
 
+// plain is a kept value as the database takes it.
+func plain(v any) any {
+	if n, ok := v.(json.Number); ok {
+		if i, err := n.Int64(); err == nil {
+			return i
+		} else if f, err := n.Float64(); err == nil {
+			return f
+		}
+	}
+	return v
+}
+
+// updateRow gives the row with m's id all of m's values: naming the columns here would leave out the next one that is added.
+func updateRow(ctx context.Context, tx *sql.Tx, table string, m map[string]any) error {
+	set, vals := make([]string, 0, len(m)), make([]any, 0, len(m)+1)
+	for c, v := range m {
+		if c != "id" {
+			set, vals = append(set, c+" = ?"), append(vals, plain(v))
+		}
+	}
+	_, err := tx.ExecContext(ctx, "UPDATE "+table+" SET "+strings.Join(set, ", ")+" WHERE id = ?", append(vals, plain(m["id"]))...) //nolint:gosec // columns come from this table's own SELECT *
+	return err
+}
+
 func insertRow(ctx context.Context, tx *sql.Tx, table string, m map[string]any) error {
 	cols, marks, vals := make([]string, 0, len(m)), make([]string, 0, len(m)), make([]any, 0, len(m))
 	for c, v := range m {
-		if n, ok := v.(json.Number); ok {
-			if i, err := n.Int64(); err == nil {
-				v = i
-			} else if f, err := n.Float64(); err == nil {
-				v = f
-			}
-		}
-		cols, marks, vals = append(cols, c), append(marks, "?"), append(vals, v)
+		cols, marks, vals = append(cols, c), append(marks, "?"), append(vals, plain(v))
 	}
 	_, err := tx.ExecContext(ctx, "INSERT INTO "+table+" ("+strings.Join(cols, ", ")+") VALUES ("+strings.Join(marks, ", ")+")", vals...) //nolint:gosec // columns come from this table's own SELECT *
 	return err
@@ -276,7 +293,7 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 	}
 	for _, r := range old["rack"] {
 		if have["r"+rowID(r)] {
-			if err := exec(`UPDATE rack SET name = ?, units = ?, width = ? WHERE id = ?`, r["name"], num(r["units"]), num(r["width"]), num(r["id"])); err != nil {
+			if err := updateRow(ctx, tx, "rack", r); err != nil {
 				return err
 			}
 		} else if err := insertRow(ctx, tx, "rack", r); err != nil {
@@ -299,9 +316,7 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 				}
 				continue
 			}
-			if err := exec(`UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?, ports = ?, position = ?, height = ?,
-				shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ? WHERE id = ?`, num(r["rack_id"]), r["kind"], r["device_id"], r["label"], r["model"], r["preset"],
-				num(r["ports"]), num(r["position"]), num(r["height"]), num(r["shelf_id"]), num(r["slot"]), r["side"], r["depth"], r["gear"], r["parts"], num(r["id"])); err != nil {
+			if err := updateRow(ctx, tx, "rack_item", r); err != nil {
 				return fmt.Errorf("store: put back an item: %w", err)
 			}
 		}

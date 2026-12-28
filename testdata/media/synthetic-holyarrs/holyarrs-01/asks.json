@@ -1,0 +1,188 @@
+{
+  "asks": [
+    {
+      "id": 1,
+      "kind": "movie",
+      "tmdb_id": "9001",
+      "name": "The Long Tide",
+      "year": 2025,
+      "state": "asked",
+      "asked_at": "2026-12-20T12:00:00Z"
+    },
+    {
+      "id": 2,
+      "kind": "movie",
+      "tmdb_id": "9002",
+      "name": "Quiet Harbour",
+      "year": 2025,
+      "state": "turned_down",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "decided_at": "2026-12-23T10:00:00Z"
+    },
+    {
+      "id": 3,
+      "kind": "show",
+      "tmdb_id": "9003",
+      "name": "Glass Orchard",
+      "year": 2025,
+      "state": "available",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 103,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "available_at": "2026-12-23T11:00:00Z"
+    },
+    {
+      "id": 4,
+      "kind": "movie",
+      "tmdb_id": "9004",
+      "name": "Blue Hour",
+      "year": 2025,
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 104,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "waiting",
+        "text": "nothing good enough found yet"
+      }
+    },
+    {
+      "id": 5,
+      "kind": "movie",
+      "tmdb_id": "9005",
+      "name": "Salt Road",
+      "year": 2025,
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 105,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "downloading"
+      },
+      "download": {
+        "phase": "downloading",
+        "progress": 0.4
+      }
+    },
+    {
+      "id": 6,
+      "kind": "show",
+      "tmdb_id": "9006",
+      "name": "Low Water",
+      "year": 2025,
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 106,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "waiting_on_admin"
+      },
+      "download": {
+        "phase": "needs_a_decision",
+        "progress": 1
+      }
+    },
+    {
+      "id": 7,
+      "kind": "movie",
+      "tmdb_id": "9007",
+      "name": "Next Winter",
+      "year": 2025,
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 107,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "not_out",
+        "out_at": "2027-02-01T00:00:00Z"
+      }
+    },
+    {
+      "id": 8,
+      "kind": "movie",
+      "tmdb_id": "9008",
+      "name": "Left Alone",
+      "year": 2025,
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 108,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "not_kept"
+      }
+    },
+    {
+      "id": 9,
+      "kind": "movie",
+      "tmdb_id": "9009",
+      "name": "Taken Back",
+      "year": 2025,
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 109,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "problem": "It was deleted from the Library after it was approved."
+    },
+    {
+      "id": 10,
+      "kind": "movie",
+      "tmdb_id": "9010",
+      "name": "Just Asked",
+      "year": 2025,
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "decided_at": "2026-12-23T11:50:00Z",
+      "adding": true
+    },
+    {
+      "id": 11,
+      "kind": "artist",
+      "tmdb_id": "",
+      "name": "Paper Lanterns",
+      "albums": [
+        {
+          "name": "Second Light"
+        }
+      ],
+      "album_words": "Second Light",
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 202,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "downloading"
+      },
+      "download": {
+        "phase": "downloading",
+        "progress": 0.6
+      }
+    },
+    {
+      "id": 12,
+      "kind": "artist",
+      "tmdb_id": "",
+      "name": "Paper Lanterns",
+      "albums": [
+        {
+          "name": "Last Light"
+        }
+      ],
+      "album_words": "Last Light",
+      "state": "approved",
+      "asked_at": "2026-12-20T12:00:00Z",
+      "title_id": 202,
+      "decided_at": "2026-12-23T10:00:00Z",
+      "step": {
+        "kind": "waiting_on_admin"
+      },
+      "download": {
+        "phase": "needs_a_decision",
+        "progress": 1
+      }
+    }
+  ],
+  "counts": {
+    "pending": 1
+  },
+  "total": 14
+}

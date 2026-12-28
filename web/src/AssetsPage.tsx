@@ -8,6 +8,7 @@ import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
+import { EndOfLifeCard, EolPill } from "./EndOfLife";
 import { forAdmins, useCanEdit } from "./role";
 
 export const statusText: Record<AssetStatus, string> = { in_use: "In use", spare: "Spare", retired: "Retired" };
@@ -499,6 +500,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                 <span className={`pw-fig-v ${rep.counts.eol_past ? "bad" : ""}`}>{rep.counts.eol_soon + rep.counts.eol_past}</span>
                 <span className="pw-fig-l">
                   end of life · {rep.counts.eol_past} past, {rep.counts.eol_soon} within 6 months
+                  {rep.counts.eol_accepted > 0 && `, ${rep.counts.eol_accepted} accepted`}
                 </span>
               </div>
             </div>
@@ -541,7 +543,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                             <WarrantyPill state={a.warranty} days={a.warranty_days} date={a.warranty_until} relative />
                           </td>
                           <td className="mono small">{a.warranty_until}</td>
-                          <td>{a.eol ? <WarrantyPill state={a.eol_state} days={a.eol_days} date={a.eol} what="end-of-life" /> : <span className="muted">—</span>}</td>
+                          <td>{a.eol ? <EolPill a={a} /> : <span className="muted">—</span>}</td>
                         </tr>
                       );
                     })}
@@ -549,6 +551,8 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                 </table>
               </section>
             )}
+
+            <EndOfLifeCard items={rep.end_of_life.map((id) => byId.get(id)!)} name={(a) => <AssetName a={a} />} onChanged={load} />
 
             <section className="card ip-card">
               <h3>Everything</h3>

@@ -14,6 +14,8 @@ visitor has to sign in before the app answers.
 - **Komodo's `Inspect` permission isn't asked for.** It would give the ports of containers on the host's network, and every container's environment with it.
 - **A Komodo agent in a container describes that container.** Its name is dropped when it is the ID of a container on that server, its system when an agent container runs there. The machine
   is found by the address in Komodo, and beside Core by Komodo's own.
+- **A deleted container leaves, a silent host keeps its state,** as behind Portainer (0162). Arcane and Dockhand give Docker's own count to hold the list against. Komodo has none per
+  server, but shows all containers to who may read the server, so its list counts unless it is empty.
 - **Both of Arcane's paths** (`/api/agents` since 3, `/api/environments` before) and Komodo's names before and after 2.3 are tried, so nobody has to say which version runs.
 - **Their own word on updates isn't used.** With an image's digest Rackward compares for itself, the same for every container.
 - **Pangolin is one GET with a key that may only list.** Not its targets, which need another right and a call each: so whether a target speaks HTTP or HTTPS isn't known, and a backend may
@@ -24,7 +26,7 @@ visitor has to sign in before the app answers.
 - **An offline Pangolin site changes nothing.** Its names are still public, and an alert about a new exposure at each reconnect would be noise.
 
 ## Consequences
-- Migration `00080_route_login.sql` makes the `route` table anew: its uniqueness has to know ports. Going back loses the plain ports only. No new dependency.
+- Migration `00082_route_login.sql` makes the `route` table anew: its uniqueness has to know ports. Going back loses the plain ports only. No new dependency.
 - The widgets of all four on Home can borrow the source.
 - A resource's rules in Pangolin (paths or countries let through) aren't in the list: such a name shows as asking for a login.
 - Komodo's stacks and swarms, Arcane's projects and Dockhand's stacks aren't read, only containers.

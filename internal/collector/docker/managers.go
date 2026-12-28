@@ -239,7 +239,13 @@ type envFiles struct {
 	cts      []Container
 	imgs     []Image
 	nets     []Network
+	unread   bool // it didn't answer: it and its containers keep their last state
+	whole    bool // its list has every container there is, so one that is missing was deleted (decision 0162)
 }
+
+// wholeCount: the list is as long as the number of containers Docker itself gives. A manager may leave some out (hidden ones,
+// ones its key may not see).
+func wholeCount(said *int, cts int) bool { return said != nil && *said == cts }
 
 // parseManager is every manager's parser: one host per environment that answered.
 func parseManager(name, kind string, raw collector.Raw, envs func(collector.Raw) ([]envFiles, error)) (*collector.Snapshot, error) {
@@ -252,6 +258,14 @@ func parseManager(name, kind string, raw collector.Raw, envs func(collector.Raw)
 	slices.SortFunc(list, func(a, b envFiles) int { return strings.Compare(a.id, b.id) })
 	for _, e := range list {
 		dir := managerDir(e.id)
+		prefix := strings.TrimSuffix(dir, "/") + ":"
+		if e.unread {
+			snap.Unread = append(snap.Unread, prefix)
+			continue
+		}
+		if e.whole {
+			snap.GuestLists = append(snap.GuestLists, prefix)
+		}
 		conv := collector.Raw{}
 		for file, v := range map[string]any{FileInfo: e.info, FileContainers: e.cts, FileImages: e.imgs, FileNetworks: e.nets} {
 			b, err := json.Marshal(v)
@@ -265,7 +279,7 @@ func parseManager(name, kind string, raw collector.Raw, envs func(collector.Raw)
 				conv[dir+f] = b
 			}
 		}
-		if err := parseHost(snap, conv, dir, strings.TrimSuffix(dir, "/")+":", e.name); err != nil {
+		if err := parseHost(snap, conv, dir, prefix, e.name); err != nil {
 			return nil, err
 		}
 	}

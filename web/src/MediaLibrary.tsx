@@ -17,7 +17,7 @@ import {
 } from "./api";
 import { Icon } from "./Icons";
 import { SaveStatus, useSavedValue } from "./autosave";
-import { appName, bytes as size, isPlayer, nameIn, PLAYERS, plural, scanning, serverName } from "./mediaNames";
+import { appName, bytes as size, isPlayer, isWhole, nameIn, PLAYERS, plural, scanning, serverName } from "./mediaNames";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { AdminLink, useCanEdit } from "./role";
@@ -35,9 +35,9 @@ const categories = (d: MediaLibraryDTO) => CATEGORIES.filter((c) => (c.id !== "m
 
 /** What a category is counted in, the apps that count it, and what their totals' episodes are. */
 const COUNTS: Record<Exclude<MediaCategory, "downloads">, { noun: string; kinds: string[]; of: "movies" | "shows" | "music" | "books"; part?: string; missing: string; add: string }> = {
-  movies: { noun: "movie", kinds: ["radarr", ...PLAYERS], of: "movies", missing: "not found yet", add: "Add Radarr and your media server under Set up apps." },
-  tv: { noun: "show", kinds: ["sonarr", ...PLAYERS], of: "shows", part: "episode", missing: "with episodes missing", add: "Add Sonarr and your media server under Set up apps." },
-  music: { noun: "artist", kinds: ["lidarr"], of: "music", part: "track", missing: "with tracks missing", add: "Add Lidarr under Set up apps to count your artists and tracks." },
+  movies: { noun: "movie", kinds: ["radarr", "holyarrs", ...PLAYERS], of: "movies", missing: "not found yet", add: "Add Radarr (or HolyArrs) and your media server under Set up apps." },
+  tv: { noun: "show", kinds: ["sonarr", "holyarrs", ...PLAYERS], of: "shows", part: "episode", missing: "with episodes missing", add: "Add Sonarr (or HolyArrs) and your media server under Set up apps." },
+  music: { noun: "artist", kinds: ["lidarr", "holyarrs"], of: "music", part: "track", missing: "with tracks missing", add: "Add Lidarr (or HolyArrs) under Set up apps to count your artists and tracks." },
   books: { noun: "author", kinds: ["chaptarr", "audiobookshelf"], of: "books", part: "book", missing: "with books missing", add: "Add Audiobookshelf or Chaptarr under Set up apps to count your books." },
 };
 /** It plays what it counts; the others fetch it. */
@@ -172,7 +172,7 @@ function CategoryCard({
   const edits = useCanEdit();
   const c = cat === "downloads" ? COUNTS.movies : COUNTS[cat];
   // Sonarr / Radarr first, then the media server: what was fetched, then what can be watched.
-  const apps = d.apps.filter((a) => c.kinds.includes(a.kind)).sort((a, b) => Number(plays(a.kind)) - Number(plays(b.kind)));
+  const apps = d.apps.filter((a) => c.kinds.includes(a.kind) && !(isWhole(a.kind) && !a[c.of] && a.read_at)).sort((a, b) => Number(plays(a.kind)) - Number(plays(b.kind)));
   return (
     <section className="card ml-card">
       <h3>{label}</h3>
@@ -473,16 +473,17 @@ const LISTS: { key: MediaDiffList; title: (arr: string, server: string) => strin
 function Differences({ d }: { d: MediaLibraryDTO }) {
   if (d.apps.every((a) => ["lidarr", "chaptarr", "audiobookshelf"].includes(a.kind))) return null; // music and books aren't compared
   const has = (k: string) => d.apps.some((a) => a.kind === k);
+  const fetchers = !has("holyarrs") ? "Sonarr and Radarr" : has("sonarr") || has("radarr") ? "Sonarr, Radarr, and HolyArrs" : "HolyArrs";
   return (
     <section className="card">
       <h3>What {serverName(d.apps)} shows of it</h3>
-      <p className="muted small">Titles Sonarr and Radarr downloaded, checked against the libraries in {serverName(d.apps)}.</p>
+      <p className="muted small">Titles {fetchers} downloaded, checked against the libraries in {serverName(d.apps)}.</p>
       {d.comparisons.length === 0 && (
         <p className="muted small">
           {!d.apps.some((a) => isPlayer(a.kind))
             ? "Add your media server (Plex, Emby, Jellyfin or Tofa) under Set up apps to compare."
-            : !has("radarr") && !has("sonarr")
-              ? "Add Radarr or Sonarr under Set up apps to compare."
+            : !has("radarr") && !has("sonarr") && !has("holyarrs")
+              ? "Add Radarr, Sonarr, or HolyArrs under Set up apps to compare."
               : "Nothing to compare yet: both sides have to be read first, and at least one library of the media server has to be included (Settings)."}
         </p>
       )}
@@ -530,7 +531,7 @@ function Compared({ c, apps }: { c: MediaComparisonDTO; apps: MediaLibraryDTO["a
             <span className="ml-count">{total(l.key).toLocaleString()}</span> {l.title(arr, server)}
           </summary>
           <p className="muted small">{l.help(arr, server)}</p>
-          <DiffTable list={c[l.key]} apps={apps} server={server} episodes={l.key === "episodes"} showWhere={l.key !== "episodes"} />
+          <DiffTable list={c[l.key]} apps={apps} arr={arr} server={server} episodes={l.key === "episodes"} showWhere={l.key !== "episodes"} />
           {(c.more[l.key] ?? 0) > 0 && <p className="muted small">…and {c.more[l.key]!.toLocaleString()} more.</p>}
         </details>
       ))}
@@ -538,8 +539,9 @@ function Compared({ c, apps }: { c: MediaComparisonDTO; apps: MediaLibraryDTO["a
   );
 }
 
-function DiffTable({ list, apps, server, episodes, showWhere }: {
+function DiffTable({ list, apps, arr, server, episodes, showWhere }: {
   list: MediaDiffEntry[];
+  arr: string;
   server: string;
   apps: MediaLibraryDTO["apps"];
   episodes: boolean;
@@ -552,7 +554,7 @@ function DiffTable({ list, apps, server, episodes, showWhere }: {
           <tr>
             <th>Title</th>
             {showWhere && <th>Where</th>}
-            {episodes && <th className="num">Sonarr</th>}
+            {episodes && <th className="num">{arr}</th>}
             {episodes && <th className="num">{server}</th>}
           </tr>
         </thead>
@@ -609,7 +611,7 @@ function LibrarySettings({
       <h4>Reading the libraries</h4>
       <label className="ml-check">
         <input type="checkbox" checked={!s.library_off} onChange={(e) => setS({ ...s, library_off: !e.target.checked })} />
-        Count and compare what Sonarr, Radarr, Lidarr, Chaptarr and the media server hold
+        Count and compare what Sonarr, Radarr, Lidarr, Chaptarr, HolyArrs and the media server hold
       </label>
       <label className="ml-check">
         Read it every
@@ -656,7 +658,7 @@ function LibrarySettings({
       ) : (
         <>
           <p className="muted small">
-            Found automatically from the folders Radarr, Sonarr, Lidarr, Chaptarr, Audiobookshelf, the media server and the download client use. Untick <em>automatic</em> to pick
+            Found automatically from the folders Radarr, Sonarr, Lidarr, Chaptarr, HolyArrs, Audiobookshelf, the media server and the download client use. Untick <em>automatic</em> to pick
             yourself. A plain folder inside a dataset or share has no size of its own.
           </p>
           <div className="ml-pickers">

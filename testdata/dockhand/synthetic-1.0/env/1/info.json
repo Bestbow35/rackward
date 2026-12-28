@@ -1,5 +1,6 @@
 {
  "hostname": "dockhand-01",
  "ipAddress": "localhost",
- "platform": "linux"
+ "platform": "linux",
+ "dockerContainers": 2
 }

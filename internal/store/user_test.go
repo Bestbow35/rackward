@@ -81,7 +81,7 @@ func TestUsers(t *testing.T) {
 	}
 }
 
-// Migration 00075: tokens and sessions from before it stay the admin's, and
+// Migration 00077: tokens and sessions from before it stay the admin's, and
 // going back never turns a user's into one of the admin's.
 func TestUserMigration(t *testing.T) {
 	ctx := context.Background()
@@ -92,7 +92,7 @@ func TestUserMigration(t *testing.T) {
 	must(t, err)
 	p, err := goose.NewProvider(goose.DialectSQLite3, s.db, fsys)
 	must(t, err)
-	_, err = p.DownTo(ctx, 74)
+	_, err = p.DownTo(ctx, 76)
 	must(t, err)
 	_, err = s.db.Exec(`INSERT INTO api_token (name, hash, hint, scopes, created_at) VALUES ('old', 'old-token', 'xxxx', '["read","mcp"]', '2026-12-01T00:00:00.000Z');
 		INSERT INTO login_session (hash, cred, expires_at) VALUES ('old-session', 'c', 4102444800)`)
@@ -112,7 +112,7 @@ func TestUserMigration(t *testing.T) {
 	_, err = s.CreateToken(ctx, APIToken{Name: "theirs", Created: now, UserID: id}, "user-token")
 	must(t, err)
 	must(t, s.SaveLoginSession(ctx, LoginSession{Hash: "user-session", Cred: "c", Expires: now.AddDate(1, 0, 0), UserID: id}))
-	_, err = p.DownTo(ctx, 74)
+	_, err = p.DownTo(ctx, 76)
 	must(t, err)
 	for _, table := range []string{"api_token", "login_session"} {
 		var n int

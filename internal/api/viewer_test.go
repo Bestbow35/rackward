@@ -225,7 +225,7 @@ func TestUserPages(t *testing.T) {
 		`{"name":"two words"}`: 400,
 		`{"name":"` + strings.Repeat("a", 33) + `"}`:   400,
 		`{"name":"x","password":"short"}`:              400,
-		`{"name":"x","role":"admin"}`:                  400,
+		`{"name":"x","role":"admin"}`:                  409, // with a password one only looks (decision 0146)
 		`{"name":"tablet@hall","stay":true}`:           201,
 		`{"name":"monitoring","comment":"Prometheus"}`: 201,
 	} {

@@ -57,6 +57,17 @@ type Asset struct {
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 	UpdatedBy     string    `json:"updated_by,omitempty"`
+	// EOLAccepted: it is used past its end of life on purpose (decision 0163). Changing the asset leaves it as it is.
+	EOLAccepted *EOLAccepted `json:"eol_accepted,omitempty"`
+}
+
+// EOLAccepted is the user's word that an asset's end of life is fine, when and why.
+type EOLAccepted struct {
+	For    string    `json:"for"` // the end-of-life date it was said about
+	Note   string    `json:"note,omitempty"`
+	By     string    `json:"by,omitempty"`
+	At     time.Time `json:"at"`
+	Review string    `json:"review,omitempty"` // YYYY-MM-DD: from that day on it is asked again
 }
 
 // AssetInput is what the API writes.
@@ -135,14 +146,21 @@ func (in *AssetInput) check() error {
 }
 
 const assetCols = `id, COALESCE(device_id, ''), name, status, vendor, model, serial, quantity, purchased, price_cents, seller,
-	warranty_until, eol, location, bin, note, warned_for, created_at, updated_at, updated_by`
+	warranty_until, eol, location, bin, note, warned_for, created_at, updated_at, updated_by,
+	eol_accepted_for, eol_accepted_note, eol_accepted_by, eol_accepted_at, eol_review`
 
 func scanAsset(rows interface{ Scan(...any) error }) (Asset, error) {
 	var a Asset
 	var price sql.NullInt64
-	var created, updated string
+	var created, updated, acceptedAt string
+	var acc EOLAccepted
 	err := rows.Scan(&a.ID, &a.DeviceID, &a.Name, &a.Status, &a.Vendor, &a.Model, &a.Serial, &a.Quantity, &a.Purchased, &price,
-		&a.Seller, &a.WarrantyUntil, &a.EOL, &a.Location, &a.Bin, &a.Note, &a.WarnedFor, &created, &updated, &a.UpdatedBy)
+		&a.Seller, &a.WarrantyUntil, &a.EOL, &a.Location, &a.Bin, &a.Note, &a.WarnedFor, &created, &updated, &a.UpdatedBy,
+		&acc.For, &acc.Note, &acc.By, &acceptedAt, &acc.Review)
+	if acc.For != "" {
+		acc.At = parseTS(acceptedAt)
+		a.EOLAccepted = &acc
+	}
 	if price.Valid {
 		v := price.Int64
 		a.PriceCents = &v
@@ -261,6 +279,28 @@ func (s *Store) UpdateAsset(ctx context.Context, id int64, in AssetInput, by str
 		return ErrNoAsset
 	}
 	return tx.Commit()
+}
+
+// AcceptEOL stores that the asset's end of life, as recorded now, is fine; nil = it isn't any more.
+func (s *Store) AcceptEOL(ctx context.Context, id int64, acc *EOLAccepted) error {
+	a, err := s.AssetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	date, at := a.EOL, ""
+	switch {
+	case acc == nil:
+		acc, date = &EOLAccepted{}, ""
+	case date == "":
+		return fmt.Errorf("%w: it has no end-of-life date", ErrInvalid)
+	default:
+		at = ts(acc.At)
+	}
+	if _, err = s.db.ExecContext(ctx, `UPDATE asset SET eol_accepted_for = ?, eol_accepted_note = ?, eol_accepted_by = ?, eol_accepted_at = ?,
+		eol_review = ? WHERE id = ?`, date, acc.Note, acc.By, at, acc.Review, id); err != nil {
+		return fmt.Errorf("store: accept end of life: %w", err)
+	}
+	return nil
 }
 
 // DeleteAsset removes an asset record.

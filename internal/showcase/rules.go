@@ -80,6 +80,7 @@ var rules = func() map[string]rule {
 		"target_kind", "address_kind", "device_kind", "guest_kind", "kind_label", "proxy_label", "topic", "topic_label", "eol_state",
 		"warranty", "smart", "fs", "blocking", "flags", "test_result", "function", "severities", "arch", "tag", "slug", "socket",
 		"icons", "help", "missing", "nav", "default_page", "rule_kind", "name_pattern", "swos", "early_of", "guest_status", "icon_choice",
+		"racks.form", "items.mount", "items.across", "items.cols", "items.edge", // a media box, and how its gear sits
 		"width", "fit", "align", "size", "columns", "content", "manual_fields", "volume", "volume_size", "used", "errors", "progress", "anchor", "ignored",
 		// versions and what is said about them in public
 		"version", "latest", "fixed", "os", "os_version", "product", "notes",
@@ -199,7 +200,7 @@ var rules = func() map[string]rule {
 	m["jobs.id"], m["jobs.name"], m["jobs.targets"], m["job"] = rKey, rText, rPath, rKey
 	m["backups:items.name"], m["backups:items.target"], m["backups:others.name"], m["backups:others.target"] = rAny, rPath, rAny, rPath
 	m["exclude"] = rDrop
-	m["check_ins.name"], m["restores.name"] = named("Script"), named("Backup system")
+	m["check_ins.name"], m["restores.name"] = rAny, rAny // often a device's own name, which can be ordinary words ("nas-01")
 	same(m, rKeep, "check_ins.every_min", "check_ins.late_min", "check_ins.created", "check_ins.last_at", "check_ins.last_ok",
 		"restores.tested", "restores.due")
 	m["restores.by"], m["restores.note"], m["check_ins.id"] = rDrop, rDrop, rKeep
@@ -245,6 +246,8 @@ var rules = func() map[string]rule {
 	m["assets:bin"], m["seller"] = named("Box"), named("Shop")
 	m["assets:items.notes"], m["assets:notes"] = rDrop, rDrop
 	m["order_number"], m["invoice"] = rDrop, rDrop
+	m["eol_accepted.note"], m["eol_accepted.by"] = rDrop, rDrop
+	m["eol_accepted.for"], m["eol_accepted.review"], m["eol_lapsed"] = rKeep, rKeep, rKeep
 	return m
 }()
 

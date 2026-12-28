@@ -1,5 +1,6 @@
 {
  "hostname": "cabin-01",
  "ipAddress": "unknown",
- "platform": "Alpine Linux v3.22"
+ "platform": "Alpine Linux v3.22",
+ "dockerContainers": 1
 }

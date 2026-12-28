@@ -1,0 +1,22 @@
+{
+  "library_folders": [
+    {
+      "id": 1,
+      "kind": "movie",
+      "label": "Movies",
+      "path": "/data/movies"
+    },
+    {
+      "id": 2,
+      "kind": "show",
+      "label": "TV",
+      "path": "/data/tv/"
+    },
+    {
+      "id": 3,
+      "kind": "artist",
+      "label": "Music",
+      "path": "/data/music"
+    }
+  ]
+}

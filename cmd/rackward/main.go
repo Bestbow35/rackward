@@ -66,6 +66,8 @@ Commands:
   check-config   Validate a config file the way serve reads it
   catalog   Faceplate catalog: 'catalog info', 'catalog update'
   rollback  Put back the version (and database) from before the last upgrade
+  container Run the server in a container, and put the version before it back when an update
+            doesn't start; 'container retry', 'container restore'
   version   Print version information
   licenses  Print Rackward's license and those of the software built into it
 
@@ -118,6 +120,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return resetLogin(ctx, args[1:], stdout, stderr)
 	case "rollback":
 		return rollback(ctx, args[1:], os.Stdin, stdout, stderr)
+	case "container":
+		return containerCmd(ctx, args[1:], stdout, stderr)
 	case rollbackDBCommand:
 		return rollbackDatabase(ctx, args[1:], stdout, stderr)
 	case "version", "--version", "-v":

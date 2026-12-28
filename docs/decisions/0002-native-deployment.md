@@ -1,5 +1,5 @@
 # 0002 — Native deployment: one binary under systemd
-Status: accepted
+Status: accepted (0149 adds a container image)
 Date: 2026-11-21
 
 ## Context

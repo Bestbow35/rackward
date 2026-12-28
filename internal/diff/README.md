@@ -7,10 +7,11 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 - Debounce: a device/link must be missing `gone_after_cycles` (default 2) consecutive cycles
   before `device_gone` / `link_down`. A cycle with a failed collector (`Options.Failed`) doesn't
   count its devices/links as missing. Identical input twice → zero events.
-- Deleted guests (`deleted.go`, decisions 0048, 0124): a Proxmox VM / LXC or a TrueNAS app its source no longer lists (the source
+- Deleted guests (`deleted.go`, decisions 0048, 0124, 0151, 0162): a Proxmox VM / LXC, a TrueNAS app or a Docker container its source no longer lists (the source
   answered with at least one, or made sure there are none: `GuestsComplete`; until removed the device is `Unlisted`) is dropped from the state after `GoneAfter` cycles, whatever else still sees its
   address or fails, with the containers inside it (`device_removed`); at once when another guest (other name, no MAC in
-  common) has its ID. `State.Removed` keeps its MACs so observed records don't recreate it as a client.
+  common) has its ID. A source that lists several Docker hosts (Portainer) decides per host: `GuestLists` are the ones whose list is whole, `Unread` the ones that
+  didn't answer, which keep their state with everything on them. `State.Removed` keeps its MACs so observed records don't recreate it as a client.
 - Gear removed from UniFi (`deleted.go`, decision 0128): a switch, AP or gateway its own controller no longer lists (it answered with
   at least one other; nothing else sees the device; no source of it failed) is `Unlisted`, quietly gone after `GoneAfter` cycles and
   dropped (`device_removed`) once it hasn't been seen for 15 minutes. No `device_gone` / `link_down`, and its MAC isn't remembered.

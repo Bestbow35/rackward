@@ -67,8 +67,8 @@ func TestParseEngine(t *testing.T) {
 		h.OS != "Debian GNU/Linux 13 (trixie)" {
 		t.Errorf("host = %+v", h)
 	}
-	if len(snap.Guests) != 10 {
-		t.Fatalf("guests = %d", len(snap.Guests))
+	if len(snap.Guests) != 10 || !snap.GuestsComplete {
+		t.Fatalf("guests = %d, complete %v", len(snap.Guests), snap.GuestsComplete)
 	}
 	for _, g := range snap.Guests {
 		if g.ParentKey != "host" || g.GuestKind != model.GuestContainer || g.GuestID != g.Name || g.Kind != model.KindOther {
@@ -198,6 +198,30 @@ func TestParsePortainer(t *testing.T) {
 	}
 	if len(snap.Warnings) != 1 || !strings.Contains(snap.Warnings[0], "nas-edge") {
 		t.Errorf("warnings = %v", snap.Warnings)
+	}
+	// Both listed as many containers as Docker says there are; the one that is down lists none.
+	if !slices.Equal(snap.GuestLists, []string{"env/1:", "env/3:"}) || !slices.Equal(snap.Unread, []string{"env/4:"}) || snap.GuestsComplete {
+		t.Errorf("whole lists = %v, unread %v, all of them %v", snap.GuestLists, snap.Unread, snap.GuestsComplete)
+	}
+}
+
+// Portainer hides containers a token may not see: such a list doesn't say what was deleted (decision 0162).
+func TestPortainerWholeLists(t *testing.T) {
+	for info, want := range map[string]int{`{"Containers": 2}`: 1, `{"Containers": 3}`: 0, `{"Containers": 1}`: 0, `{}`: 0} {
+		snap, err := ParsePortainer("portainer", collector.Raw{
+			FileEnvironments:          []byte(`[{"Id": 3, "Name": "docker-02", "Type": 2, "Status": 1}]`),
+			"env/3/" + FileInfo:       []byte(info),
+			"env/3/" + FileContainers: []byte(`[{"Id": "a", "Names": ["/web"], "State": "running"}, {"Id": "b", "Names": ["/db"], "State": "exited"}]`),
+		})
+		if err != nil || len(snap.Guests) != 2 || len(snap.GuestLists) != want {
+			t.Errorf("%s: %+v, %v", info, snap, err)
+		}
+	}
+	// No container left: that is an answer too.
+	snap, err := ParsePortainer("portainer", collector.Raw{FileEnvironments: []byte(`[{"Id": 3, "Name": "docker-02", "Type": 2, "Status": 1}]`),
+		"env/3/" + FileInfo: []byte(`{"Containers": 0}`), "env/3/" + FileContainers: []byte(`[]`)})
+	if err != nil || len(snap.GuestLists) != 1 {
+		t.Errorf("empty: %+v, %v", snap, err)
 	}
 }
 

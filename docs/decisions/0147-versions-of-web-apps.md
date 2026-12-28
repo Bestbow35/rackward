@@ -24,6 +24,6 @@ start page (0024) already knows that it's there.
 - Links added by hand on Home: they belong to no device.
 
 ## Consequences
-- Migration 00077. The apps get one more GET an hour from Rackward's address, which can show up in their access logs.
+- Migration 00079. The apps get one more GET an hour from Rackward's address, which can show up in their access logs.
 - An app behind a sign-in proxy answers with a redirect; it's listed as not read.
 - A path can change with a new version of an app. Then the last version stays, and the next release of Rackward needs the new path.

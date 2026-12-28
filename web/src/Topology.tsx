@@ -949,7 +949,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const at = onMap(topo.nodes, inventory.devices)(device); // a guest: its host
     if (at) return flyTo(at);
     const name = inventory.devices.find((d) => d.id === device)?.name ?? "That device";
-    const absent = () => say(`${name} isn't on the map: no cable to it is known.`, false);
+    const absent = () => say(`${name} isn't on the map: no cable to it is known. If you know it, choose Add → Cable.`, false);
     if (showWiFi || !topo.wifi_more) return absent();
     api
       .topology(true)

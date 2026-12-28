@@ -1,0 +1,94 @@
+// Media boxes (decision 0154): a rack whose positions are the numbered holes of
+// its backboard, hole 1 lowest. Gear lies flat or stands upright, at the left,
+// middle or right, and takes one to three thirds of the width. Pure: no React,
+// no I/O.
+import type { Rack, RackItem, RackItemInput } from "./api";
+import { presetFor } from "./hardware";
+
+export type Mount = NonNullable<RackItem["mount"]>;
+export type Across = NonNullable<RackItem["across"]>;
+export type Edge = Exclude<NonNullable<RackItem["edge"]>, "">;
+/** Where and how something sits on the backboard. */
+export type Sits = Partial<Pick<RackItem, "mount" | "across" | "cols" | "kind" | "shelf_id">>;
+
+/** Holes in one column of a 28" enclosure. */
+export const DEFAULT_HOLES = 52;
+/** The holes of a 28" enclosure are about this far apart, and the box this wide (14.25"). */
+export const HOLE_MM = 11.6;
+export const BOX_MM = 362;
+/** Drawn to scale: px per hole, and so per millimetre. */
+export const HOLE_PX = 13;
+export const PX_MM = HOLE_PX / HOLE_MM;
+export const BOX_W = Math.round(BOX_MM * PX_MM);
+/** Gap between an item and the side of the box. */
+const SIDE_GAP = 4;
+
+export const isBox = (r: Pick<Rack, "form">) => r.form === "box";
+
+/** Holes covered by something this long on the backboard. */
+export const holesFor = (mm: number) => Math.max(1, Math.ceil(mm / HOLE_MM));
+
+/** Holes something covers: a known size (width, depth, height in mm) lying flat shows its depth, upright its width. */
+export function boxHoles(mm: readonly number[] | undefined, mount: Mount, kind?: RackItem["kind"]): number {
+  const along = mm?.[mount ? 0 : 1];
+  if (along) return holesFor(along);
+  if (kind === "shelf") return 6;
+  return mount ? 16 : 9;
+}
+
+/** The thirds of the width something needs: its size across when known, else two lying flat and one upright. */
+export function colsFor(mm: readonly number[] | undefined, mount: Mount, kind?: RackItem["kind"]): number {
+  if (kind === "shelf") return 3;
+  // Seen on the backboard: its width lying flat, its depth standing upright.
+  const size = mm?.[mount ? 1 : 0];
+  if (size) return Math.min(3, Math.max(1, Math.ceil(size / (BOX_MM / 3))));
+  return mount ? 1 : 2;
+}
+
+const colsOf = (it: Sits) => (it.kind === "shelf" ? 3 : it.cols || (it.mount ? 1 : 2));
+
+/** The thirds an item takes, as bits from the left. Two thirds in the middle reach into all three. */
+export function columns(it: Sits): number {
+  const n = colsOf(it);
+  const at = it.across ?? "";
+  if (n >= 3 || (n === 2 && !at)) return 0b111;
+  if (n === 2) return at === "left" ? 0b011 : 0b110;
+  return at === "left" ? 0b001 : at === "right" ? 0b100 : 0b010;
+}
+
+/** Do two items in a box take some of the same width? */
+export const sameColumn = (a: Sits, b: Sits) => (columns(a) & columns(b)) !== 0;
+
+/** The third of the box at a fraction of its width. */
+export const thirdAt = (fraction: number): Across => (fraction < 1 / 3 ? "left" : fraction < 2 / 3 ? "" : "right");
+
+/** Where an item is drawn across the box, px from its left. */
+export function boxDraw(it: Sits, mm: readonly number[] | undefined): { left: number; width: number } {
+  if (it.kind === "shelf") return { left: 1, width: BOX_W - 2 };
+  const n = colsOf(it);
+  const most = Math.round((n * BOX_W) / 3) - 2 * SIDE_GAP;
+  const size = mm?.[it.mount ? 1 : 0];
+  const width = Math.round(Math.min(most, Math.max(60, size ? size * PX_MM : most - (n === 1 ? 8 : 20))));
+  const left = it.across === "left" ? SIDE_GAP : it.across === "right" ? BOX_W - SIDE_GAP - width : Math.round((BOX_W - width) / 2);
+  return { left, width };
+}
+
+/** The side of an item its ports face. */
+export const edgeOf = (it: Pick<RackItem, "mount" | "across" | "edge">): Edge => it.edge || (!it.mount ? "top" : it.across === "right" ? "left" : "right");
+
+/** The sides ports can face, for how it is mounted. */
+export const edgesFor = (mount: Mount): Edge[] => (mount ? ["left", "right"] : ["top", "bottom"]);
+
+/** "U4", "U4–U5", or in a box "holes 1–9, left side" (a shelf goes from side to side). */
+export function spot(r: Pick<Rack, "form"> | undefined, position: number, height: number, at?: Sits): string {
+  const top = position + height - 1;
+  if (!r || !isBox(r)) return height === 1 ? `U${position}` : `U${position}–U${top}`;
+  return `${height === 1 ? `hole ${position}` : `holes ${position}–${top}`}${at?.kind === "shelf" ? "" : at?.across ? `, ${at.across} side` : at?.cols === 1 ? ", middle" : ""}`;
+}
+
+/** The item as it goes into a rack of this kind: the other kind's words are dropped. In a box the holes say
+ * nothing about the look (they aren't U), so an item with no look or exact model keeps its type's usual one. */
+export function fitTo<T extends RackItemInput>(r: Pick<Rack, "form">, it: T): T {
+  if (isBox(r)) return { ...it, side: "front", depth: "", preset: it.preset || (it.gear ? "" : presetFor(it.kind, "", 1).id) };
+  return { ...it, mount: "", across: "", cols: 0, edge: "" };
+}

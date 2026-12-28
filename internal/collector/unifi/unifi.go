@@ -525,6 +525,9 @@ func parseDevice(snap *collector.Snapshot, d wireDevice, st *site) {
 				}
 			}
 		}
+		if local == "" && strings.HasPrefix(l.LocalPortName, "vwire") {
+			continue // the other end of a mesh uplink, not a port: parseWiFi has it (decision 0152)
+		}
 		if local == "" {
 			snap.Warnf("stat/device %s: LLDP entry on unknown local port %q", d.Name, l.LocalPortName)
 			continue

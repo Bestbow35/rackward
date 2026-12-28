@@ -6,5 +6,6 @@
  "Architecture": "x86_64",
  "ServerVersion": "28.1.1",
  "NCPU": 2,
- "MemTotal": 4103000064
+ "MemTotal": 4103000064,
+ "Containers": 1
 }

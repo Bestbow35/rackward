@@ -24,7 +24,7 @@ noticed after 8 days at best. Four backup programs with a web page were on Home 
   one.
 
 ## Consequences
-- Migration `00079_backup_checkin.sql`, no new dependency.
+- Migration `00081_backup_checkin.sql`, no new dependency.
 - A file backup from inside a VM (Kopia, UrBackup) doesn't count as the VM's backup: it may hold one folder only. A check-in does, because the user says so.
 - A run that fails altogether leaves nothing in Kopia, and Backrest gives no reason: the page says where to look.
 - UrBackup's disk use isn't read: it needs one more right.

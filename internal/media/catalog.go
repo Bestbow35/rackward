@@ -751,6 +751,12 @@ func identify(ctx context.Context, c *http.Client, base string) (kind, version s
 		}
 		return config.MediaTofa, version
 	}
+	// HolyArrs: its version is only for those signed in.
+	if code, _, b := get(ctx, c, base+"/api/v1/auth/state"); code == 200 {
+		if _, _, page := get(ctx, c, base+"/login"); identifyHolyArrs(b, page) {
+			return config.MediaHolyArrs, ""
+		}
+	}
 	// Plex: /identity names the server.
 	if code, _, b := get(ctx, c, base+"/identity"); code == 200 && strings.Contains(string(b), "machineIdentifier") {
 		if m := reMachine.FindSubmatch(b); m != nil {

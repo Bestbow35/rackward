@@ -79,6 +79,11 @@ type Result struct {
 	// GuestsComplete are the collectors whose empty guest list is the truth
 	// (Snapshot.GuestsComplete).
 	GuestsComplete map[string]bool `json:"guests_complete,omitempty"`
+	// GuestLists are the correlate ID prefixes ("<source>/<key prefix>") under
+	// which every guest that exists was reported (Snapshot.GuestLists).
+	GuestLists []string `json:"guest_lists,omitempty"`
+	// Unread are the correlate ID prefixes of what a source couldn't ask (Snapshot.Unread).
+	Unread []string `json:"unread,omitempty"`
 	// Unresolved lists evidence that points at nothing known (an LLDP
 	// neighbour or LACP partner no source reports as a device).
 	Unresolved []Unresolved `json:"unresolved,omitempty"`
@@ -879,6 +884,12 @@ func (s *state) output(res *Result) {
 				res.GuestsComplete = map[string]bool{}
 			}
 			res.GuestsComplete[sn.Collector] = true
+		}
+		for _, p := range sn.GuestLists {
+			res.GuestLists = append(res.GuestLists, sn.Collector+"/"+p)
+		}
+		for _, p := range sn.Unread {
+			res.Unread = append(res.Unread, sn.Collector+"/"+p)
 		}
 	}
 	seenAddr := map[string]bool{}

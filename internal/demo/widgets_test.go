@@ -68,7 +68,7 @@ func TestDemoWidgetsRead(t *testing.T) {
 // guestURL is host:port of the demo guest serving an app's widget.
 func guestURL(t *testing.T, slug string) string {
 	t.Helper()
-	name := map[string]string{"pihole": "dns-01", "npm": "proxy-01", "plex": "media-01", "tautulli": "media-01", "openwrt": "openwrt-01"}[slug]
+	name := map[string]string{"pihole": "dns-01", "npm": "proxy-01", "plex": "media-01", "tautulli": "media-01", "openwrt": "openwrt-01", "bookstack": "wiki-01"}[slug]
 	if name == "" {
 		name = slug
 	}

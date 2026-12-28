@@ -124,6 +124,7 @@ var Apps = []App{
 	{Slug: "owncast", Name: "Owncast", Category: CatMedia, Titles: []string{"Owncast"}},
 
 	// Downloads
+	{Slug: "holyarrs", Name: "HolyArrs", Category: CatDownloads, Titles: []string{"HolyArrs"}},
 	{Slug: "sonarr", Name: "Sonarr", Category: CatDownloads, Titles: []string{"Sonarr"}, Realms: []string{"Sonarr"}},
 	{Slug: "radarr", Name: "Radarr", Category: CatDownloads, Titles: []string{"Radarr"}, Realms: []string{"Radarr"}},
 	{Slug: "lidarr", Name: "Lidarr", Category: CatDownloads, Titles: []string{"Lidarr"}, Realms: []string{"Lidarr"}},
@@ -375,7 +376,7 @@ var AppMedia = map[string]string{
 	"sabnzbd": "sabnzbd", "bazarr": "bazarr", "lidarr": "lidarr", "navidrome": "navidrome",
 	"chaptarr": "chaptarr", "audiobookshelf": "audiobookshelf",
 	"flaresolverr": "flaresolverr", "byparr": "flaresolverr", "fileflows": "fileflows", "plex": "plex",
-	"emby": "emby", "jellyfin": "jellyfin", "tofa": "tofa",
+	"emby": "emby", "jellyfin": "jellyfin", "tofa": "tofa", "holyarrs": "holyarrs",
 }
 
 var (

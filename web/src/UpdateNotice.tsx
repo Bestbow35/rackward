@@ -6,16 +6,18 @@ import { refreshAbout, useAbout, versionLabel } from "./AboutPage";
 import { api, HttpError } from "./api";
 import { loadNewBuild, useNewBuild } from "./build";
 import { CopyButton } from "./CopyButton";
+import { HeldBanner } from "./HeldVersion";
 import { Icon } from "./Icons";
 
 /**
  * The top of every page: Rackward was updated while this page was open and
  * something typed here isn't saved, so it asks before loading the new version
- * (decision 0061); otherwise the release banner.
+ * (decision 0061); an update that didn't start (decision 0150); otherwise the release banner.
  */
 /** edits: false for a view-only user, who can't update and would hide the notice for everyone. */
 export function TopBanner({ edits }: { edits: boolean }) {
-  return useNewBuild() ? <NewBuildBar /> : edits ? <UpdateBanner /> : null;
+  const held = !!useAbout()?.container?.failed;
+  return useNewBuild() ? <NewBuildBar /> : !edits ? null : held ? <HeldBanner /> : <UpdateBanner />;
 }
 
 function NewBuildBar() {
@@ -49,17 +51,20 @@ function Command({ text }: { text: string }) {
 /** The same instructions as the README's "Updating" section: keep them in step. */
 const README_UPDATING = "https://github.com/Bestbow35/rackward#updating";
 
-type Way = "installer" | "proxmox" | "source";
+type Way = "installer" | "proxmox" | "docker" | "source";
 
 const WAYS: { id: Way; label: string }[] = [
   { id: "installer", label: "Installer (Linux or LXC)" },
   { id: "proxmox", label: "Proxmox script" },
+  { id: "docker", label: "Docker" },
   { id: "source", label: "Built from source" },
 ];
 
 /** How to update, for each way of installing. */
 export function UpdateSteps() {
-  const [way, setWay] = useState<Way>("installer");
+  const inContainer = !!useAbout()?.container;
+  const [chosen, setWay] = useState<Way>();
+  const way = chosen ?? (inContainer ? "docker" : "installer");
   return (
     <div className="up-steps">
       <span className="seg" role="group" aria-label="How was Rackward installed?">
@@ -102,6 +107,19 @@ export function UpdateSteps() {
           </li>
         </ol>
       )}
+      {way === "docker" && (
+        <ol>
+          <li>
+            With Compose, in the folder of your <code>compose.yaml</code>:
+            <Command text="docker compose pull && docker compose up -d" />
+          </li>
+          <li>
+            Without it, get the new image:
+            <Command text="docker pull ghcr.io/bestbow35/rackward:latest" />
+            then remove the container and make it again with the same options and volume.
+          </li>
+        </ol>
+      )}
       {way === "source" && (
         <ol>
           <li>
@@ -111,12 +129,18 @@ export function UpdateSteps() {
         </ol>
       )}
       <p>
-        <strong>Your settings, passwords and data are kept.</strong> The database is copied before the new version changes it, and if the
-        new version doesn't start, the previous one is put back by itself.
+        <strong>Your settings, passwords and data are kept.</strong>{" "}
+        {way === "docker" && "They are in the volume. "}The database is copied before the new version changes it, and if the new version doesn't start, the
+        previous one is put back by itself.
       </p>
       <p>
-        <strong>Check it worked:</strong> reload this page; the version is shown on the About page. <strong>To go back</strong>, run{" "}
-        <code>rackward rollback</code> as root on the same machine (it asks first; anything recorded since the update is lost).{" "}
+        <strong>Check it worked:</strong> reload this page; the version is shown on the About page.{" "}
+        {way !== "docker" && (
+          <>
+            <strong>To go back</strong>, run <code>rackward rollback</code> as root on the same machine (it asks first; anything recorded
+            since the update is lost).{" "}
+          </>
+        )}
         <a href={README_UPDATING} target="_blank" rel="noreferrer">
           These steps on GitHub
         </a>

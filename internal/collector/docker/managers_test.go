@@ -133,6 +133,38 @@ func TestParseDockhand(t *testing.T) {
 	}
 }
 
+// Which hosts' lists are whole, so that a container missing there was deleted, and which didn't answer and keep what they had
+// (decision 0162). One switched off is neither.
+func TestManagersWholeAndUnread(t *testing.T) {
+	d := strings.Repeat("c", 24)
+	for _, tc := range []struct {
+		kind, dir     string
+		whole, unread []string
+	}{
+		{KindKomodo, komodoDir, []string{komodoA + ":", komodoB + ":"}, []string{"env/" + d + ":"}},
+		{KindArcane, arcaneDir, []string{"env/0:", arcane1 + ":"}, []string{"env/6f0d2f5e-0000-4000-8000-000000000002:"}},
+		// Docker counts 2 on the second host and Dockhand lists 1: it hides one, so nothing there is taken for deleted.
+		{KindDockhand, dockhandDir, []string{"env/1:", "env/3:"}, []string{"env/4:"}},
+	} {
+		s := parseKind(t, tc.kind, tc.dir)
+		if !slices.Equal(s.GuestLists, tc.whole) || !slices.Equal(s.Unread, tc.unread) {
+			t.Errorf("%s: whole %v, unread %v", tc.kind, s.GuestLists, s.Unread)
+		}
+	}
+	// Up, but its Docker doesn't list anything: Komodo then answers with an empty list and the error.
+	raw := load(t, komodoDir)
+	raw[FileManagerEnvs] = []byte(`[{"id":"` + d + `","name":"x","info":{"state":"Ok","err":{"error":"at 10.0.0.9","trace":[]}}}]`)
+	b, err := prune(KindKomodo, FileManagerEnvs, raw[FileManagerEnvs])
+	if err != nil || strings.Contains(string(b), "10.0.0.9") || !strings.Contains(string(b), `"err":true`) {
+		t.Errorf("kept of the error: %s %v", b, err)
+	}
+	raw["env/"+d+"/"+FileContainers] = []byte(`[]`)
+	s, err := parseManager("mgr", KindKomodo, raw, komodoEnvs)
+	if err != nil || len(s.GuestLists) != 0 {
+		t.Errorf("an empty list counts as whole: %v %v", s, err)
+	}
+}
+
 // standIn answers like one of the three from its fixture, with what they really send around it: secrets that must not stay.
 type standIn struct {
 	t       *testing.T

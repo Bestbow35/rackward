@@ -1,0 +1,6 @@
+[
+  {".id": "*1", "address": "10.0.1.27", "mac-address": "02:00:00:00:00:1B", "interface": "bridge", "status": "reachable",
+   "complete": "true", "dynamic": "true", "dhcp": "false", "published": "false", "disabled": "false", "invalid": "false"},
+  {".id": "*2", "address": "10.0.1.99", "interface": "bridge", "status": "incomplete",
+   "complete": "false", "dynamic": "true", "dhcp": "false", "published": "false", "disabled": "false", "invalid": "false"}
+]

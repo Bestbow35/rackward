@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, money, type Asset } from "./api";
 import { ageText, statusText, WarrantyPill } from "./AssetsPage";
+import { EolNote, EolPill } from "./EndOfLife";
 import { Icon } from "./Icons";
 import { href } from "./route";
 import { useCanEdit } from "./role";
@@ -54,7 +55,8 @@ export function DeviceAssetCard({ deviceId }: { deviceId: string }) {
             <div>
               <dt>End of life</dt>
               <dd>
-                <WarrantyPill state={asset.eol_state} days={asset.eol_days} date={asset.eol} what="end-of-life" />
+                <EolPill a={asset} />
+                {asset.eol_state !== "ok" && <EolNote a={asset} />}
               </dd>
             </div>
           )}

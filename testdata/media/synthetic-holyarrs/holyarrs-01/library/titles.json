@@ -1,0 +1,145 @@
+{
+  "titles": [
+    {
+      "kind": "movie",
+      "name": "The Lamplighter",
+      "year": 2020,
+      "ids": {
+        "tmdb": "9101",
+        "imdb": "tt9000101"
+      },
+      "keep_up_to_date": true,
+      "gate_open": true,
+      "library_folder_id": 1,
+      "size_bytes": 8000,
+      "slots": [
+        {
+          "state": "in_library",
+          "file": {
+            "RelativePath": "The Lamplighter (2020)/The Lamplighter.mkv",
+            "State": "present"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "movie",
+      "name": "Two Copies",
+      "year": 2020,
+      "ids": {
+        "tmdb": "9102"
+      },
+      "keep_up_to_date": true,
+      "gate_open": true,
+      "library_folder_id": 1,
+      "size_bytes": 20000,
+      "slots": [
+        {
+          "state": "in_library",
+          "file": {
+            "RelativePath": "Two Copies (2020)/HD.mkv",
+            "State": "present"
+          }
+        },
+        {
+          "state": "in_library",
+          "file": {
+            "RelativePath": "Two Copies (2020)/4K.mkv",
+            "State": "present"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "movie",
+      "name": "Gone Missing",
+      "year": 2020,
+      "ids": {
+        "tmdb": "9103"
+      },
+      "keep_up_to_date": true,
+      "gate_open": true,
+      "library_folder_id": 1,
+      "size_bytes": 0,
+      "slots": [
+        {
+          "state": "wanted",
+          "file": {
+            "RelativePath": "Gone Missing (2020)/x.mkv",
+            "State": "missing"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "movie",
+      "name": "Next Winter",
+      "year": 2020,
+      "ids": {
+        "tmdb": "9007"
+      },
+      "keep_up_to_date": true,
+      "gate_open": false,
+      "library_folder_id": 1,
+      "size_bytes": 0,
+      "slots": [
+        {
+          "state": "wanted"
+        }
+      ]
+    },
+    {
+      "kind": "show",
+      "name": "Northern Line",
+      "year": 2020,
+      "ids": {
+        "tmdb": "9201",
+        "tvdb": "9301"
+      },
+      "keep_up_to_date": true,
+      "gate_open": true,
+      "library_folder_id": 2,
+      "size_bytes": 30000,
+      "folder_path": "/data/tv/Northern Line",
+      "show": {
+        "in_library": 10,
+        "missing": 2
+      }
+    },
+    {
+      "kind": "show",
+      "name": "Glass Orchard",
+      "year": 2020,
+      "ids": {
+        "tmdb": "9302",
+        "tvdb": "9302"
+      },
+      "keep_up_to_date": true,
+      "gate_open": true,
+      "library_folder_id": 2,
+      "size_bytes": 5000,
+      "folder_path": "/data/tv/Glass Orchard",
+      "show": {
+        "in_library": 6,
+        "missing": 0
+      }
+    },
+    {
+      "kind": "artist",
+      "name": "Paper Lanterns",
+      "year": 2020,
+      "ids": {
+        "musicbrainz": "00000000-0000-4000-8000-000000000301"
+      },
+      "keep_up_to_date": true,
+      "gate_open": true,
+      "library_folder_id": 3,
+      "size_bytes": 900,
+      "folder_path": "Paper Lanterns",
+      "artist": {
+        "in_library": 12,
+        "missing": 8
+      }
+    }
+  ]
+}

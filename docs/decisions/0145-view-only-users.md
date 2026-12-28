@@ -7,7 +7,7 @@ There was one account, and it could change everything. Someone else at home, a t
 nothing. API tokens (0055) could only read, but belonged to nobody: finding out which ones to stop meant going through the list.
 
 ## Decision
-- **Two roles: the admin, and view-only users** (`user_account`, migration 00075). The admin account stays where it was (config or settings, 0009);
+- **Two roles: the admin, and view-only users** (`user_account`, migration 00077). The admin account stays where it was (config or settings, 0009);
   `reset-login` is still about it alone. No finer rights: a third role needs a new decision.
 - **The lock is on the server, and closed by default.** A view-only user may use the routes an API token can read, plus the lists in
   `internal/api/viewer.go`. A route on no list answers 403, so a new one stays closed until someone decides. Only two writes are open: their own

@@ -357,6 +357,18 @@ func storageFolders(apps []store.MediaApp, skip []string, disks []store.MediaDis
 				add(cat, r)
 			}
 		}
+		if a.Kind == "holyarrs" { // it says what each of its folders is for
+			for _, sec := range a.Folders.Sections {
+				if cat := map[string]string{"movie": StoreMovies, "show": StoreTV}[sec.Type]; cat != "" {
+					for _, r := range sec.Roots {
+						add(cat, r)
+					}
+				}
+			}
+			for _, r := range a.Folders.Music {
+				add(StoreMusic, r)
+			}
+		}
 	}
 	for typ, cat := range map[string]string{"movie": StoreMovies, "show": StoreTV, "book": StoreBooks} {
 		if len(out[cat]) > 0 {

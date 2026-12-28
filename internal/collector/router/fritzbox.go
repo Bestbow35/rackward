@@ -358,7 +358,7 @@ func ParseFritzBox(name string, raw collector.Raw) (*collector.Snapshot, error) 
 
 	for _, h := range hosts {
 		if h.Active && h.IP != "" && h.MAC != "" {
-			in.Neighbors = append(in.Neighbors, neighbor{MAC: h.MAC, IP: h.IP, Iface: fritzIface(h.Interface), Hostname: h.Hostname})
+			in.Neighbors = append(in.Neighbors, collector.Seen{MAC: h.MAC, IP: h.IP, Hostname: h.Hostname})
 		}
 		if strings.EqualFold(h.Source, "DHCP") && h.IP != "" {
 			l := model.Lease{Network: "LAN", IP: h.IP, MAC: model.MustMAC(h.MAC), Hostname: clean(h.Hostname)}
@@ -411,17 +411,4 @@ func fritzOS(v string) string {
 		return strings.TrimLeft(p[1], "0") + "." + p[2]
 	}
 	return v
-}
-
-// fritzIface names how a host is connected.
-func fritzIface(t string) string {
-	switch strings.ToLower(t) {
-	case "802.11":
-		return "wifi"
-	case "ethernet":
-		return "lan"
-	case "homeplug":
-		return "powerline"
-	}
-	return ""
 }

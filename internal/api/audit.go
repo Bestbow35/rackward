@@ -103,6 +103,7 @@ var auditActions = map[string]auditAction{
 	"POST /api/assets":                       {model.LogConfig, "Added an asset"},
 	"PUT /api/assets/{id}":                   {model.LogConfig, "Changed asset {id}"},
 	"DELETE /api/assets/{id}":                {model.LogConfig, "Removed asset {id}"},
+	"PUT /api/assets/{id}/eol-accepted":      {model.LogConfig, "Changed whether the end of life of asset {id} is accepted"},
 	"PUT /api/assets/settings":               {model.LogConfig, "Changed the asset settings"},
 	"POST /api/actions":                      {}, // each action writes its own entry (M26)
 	"POST /api/tokens":                       {}, // the token's own entries name it (M27)

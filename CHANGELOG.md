@@ -38,6 +38,46 @@ source carries; set it to the new number with the release's section.
 - **Seven more apps are recognised** on Home, with their icon where there is one: Coolify, Dokploy, Linkding, LLDAP, VictoriaMetrics, OpenCloud and Dawarich.
 - **Updates knows the apps in your containers and VMs.** Immich, Vaultwarden, Nextcloud, Grafana, Gitea, Forgejo and more than 20 others say which version they run, without any
   setup. With online lookups on, you see what's behind, and known CVEs for most of them. Home Assistant, Paperless-ngx and Syncthing are read too once their card on Home has its widget.
+- **MikroTik RouterOS: the devices behind the router.** The devices in its ARP table are listed as clients, like with the other routers. With DHCP on Pi-hole or another server, its leases now
+  give them their names. Devices that left don't stay, and what is on your provider's side is left out. (Asked for by RenderErr.)
+- **A container you delete behind Portainer is gone from Rackward too**, after two scans and without an alert. When Portainer can't reach a host, its containers now keep their last state.
+- **I removed it.** Anything that is gone for good can be taken out of Rackward, on its page or on the alert, which then closes. The steps for a container that is gone are about containers now.
+  (Both reported by eins2.)
+- **Accept an end of life.** For something you keep using on purpose: with a comment, and a day to be asked again if you like. It isn't counted any more, here and on Home, until you change the date.
+  Assets lists every end of life, soonest first. (Asked for by eins2.)
+- **Map: *Add → Cable* offers every device.** A device that isn't on the map because no cable to it is known, like one behind an unmanaged switch, was missing from the list. It is under
+  *Not on the map yet* now, and is on the map once it has its cable.
+- **Velop: a device without a known address is listed.** Cameras, for example, were on their node's Wi-Fi but not in the inventory. (Reported by RenderErr.)
+
+## v1.25.1 — 2026-12-27
+
+Fixes only:
+
+- **Undo works in media boxes.** After moving something sideways, turning it or changing where its ports face, *Undo* left it as it was, and the steps before it were gone.
+- **Gear that carries something in a media box**, like a Raspberry Pi mount, is drawn as wide as it is. It was drawn across the whole box, over what is beside it. It can't be turned
+  upright while something stands on it.
+- **Holes are called holes everywhere.** A device's page and the floor plan said "U36" or "52U rack" for a media box, and a shelf in one was a "Shelf, 6U".
+- **Map: a Docker host's card doesn't cover the device below it** when neither has a known cable. *Tidy up* corrects a map that is already drawn.
+- **Wi-Fi clients on Home** no longer count an access point that is on another one's Wi-Fi.
+- **Media: *Ready* counts only what is ready.** Declined requests were listed there too; they are under *All*.
+- **Media: HolyArrs without a library folder** is told on the diagram, as it is for Radarr and Sonarr.
+
+## v1.25.0 — 2026-12-27
+
+- **Rackward in Docker.** There is an official image for amd64 and arm64, `ghcr.io/bestbow35/rackward`, made with every release. The README has the command, a Compose file, and how to
+  update and go back. When an update doesn't start, the version you had runs again by itself with your data as it was before the update, and the app says so. (Image contributed by zjean.)
+- **Media boxes in Racks.** Add the enclosure in your wall as a box with numbered holes. Shelves and gear go in by hole number, gear lies flat on the backboard or stands upright, at
+  the left, middle or right, so several fit side by side, and the cables are drawn to it like in a rack. (Contributed by secman101.)
+- **HolyArrs on the Media page.** Rackward finds it on your network; a read-only API key is enough. It takes the place of Seerr, Radarr, Sonarr, and Lidarr on the
+  diagram: every request is followed from approval until you can watch it, in HolyArrs' own words, and so are the downloads it started by itself. Library & storage
+  counts what it holds and compares it with your media server, and there is a Home card. (Contributed by ryanm7780.)
+- **A Docker container you delete is gone from Rackward too.** After two scans it leaves the inventory, with its services and checks, and it doesn't alert as gone. Ones that
+  were already listed as gone go by themselves. A stopped container stays and alerts as before. (Contributed by ryanm7780.)
+- **UniFi: access points without a cable are joined to the one they are on.** A U6 Extender, or any access point with a wireless uplink, stood on the map by itself. It now has a
+  dotted line with the band and signal, and the warning about its `vwire` port is gone. (Contributed by ryanm7780.)
+- **Proxmox Backup Server: sync jobs that push are listed.** Only the ones that pull were, so an offsite copy made by a push job was missing from Backups and a failed one wasn't told.
+  If you have sync jobs with a remote, the account also needs the view-only role RemoteAudit on `/remote`: the source's guide has the two lines. (Contributed by ryanm7780.)
+- **Docker, Traefik, Proxmox Backup Server and NUT are checked against real ones**, by ryanm7780: what Rackward shows is what they say themselves. The setup guide has what was compared.
 
 ## v1.24.0 — 2026-12-27
 

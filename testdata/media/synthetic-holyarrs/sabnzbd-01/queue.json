@@ -1,0 +1,22 @@
+{
+  "queue": {
+    "version": "5.2.0",
+    "paused": false,
+    "kbpersec": "20480.00",
+    "noofslots_total": 2,
+    "slots": [
+      {
+        "nzo_id": "SABnzbd_nzo_aaaa1111",
+        "status": "Downloading",
+        "mb": "8000.00",
+        "mbleft": "2000.00"
+      },
+      {
+        "nzo_id": "SABnzbd_nzo_bbbb2222",
+        "status": "Downloading",
+        "mb": "8000.00",
+        "mbleft": "8000.00"
+      }
+    ]
+  }
+}

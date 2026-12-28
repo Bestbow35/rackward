@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/netip"
@@ -38,6 +39,8 @@ func ParseEngine(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if err := parseHost(snap, raw, "", "", name); err != nil {
 		return nil, err
 	}
+	// The daemon itself answered with all its containers, stopped ones too: an empty list means there are none.
+	snap.GuestsComplete = true
 	snap.Sort()
 	return snap, nil
 }
@@ -57,15 +60,35 @@ func ParsePortainer(name string, raw collector.Raw) (*collector.Snapshot, error)
 		if !dockerEnv(env.Type) {
 			continue
 		}
+		prefix := strings.TrimSuffix(dir, "/") + ":"
 		if _, ok := raw[dir+FileInfo]; !ok {
+			snap.Unread = append(snap.Unread, prefix)
 			continue // down or not read: listed in _missing.txt
 		}
-		if err := parseHost(snap, raw, dir, strings.TrimSuffix(dir, "/")+":", env.Name); err != nil {
+		if err := parseHost(snap, raw, dir, prefix, env.Name); err != nil {
 			return nil, err
+		}
+		whole, err := wholeList(raw, dir)
+		if err != nil {
+			return nil, err
+		}
+		if whole {
+			snap.GuestLists = append(snap.GuestLists, prefix)
 		}
 	}
 	snap.Sort()
 	return snap, nil
+}
+
+// wholeList: every container of the Docker host under dir is in its list. Portainer passes on what the host answers, but leaves out
+// containers the token may not see or that its settings hide, so the list is held against the number Docker itself gives.
+func wholeList(raw collector.Raw, dir string) (bool, error) {
+	var info Info
+	var cts []Container
+	if err := cmp.Or(unmarshal(raw, dir+FileInfo, &info, true), unmarshal(raw, dir+FileContainers, &cts, true)); err != nil {
+		return false, err
+	}
+	return info.Containers != nil && *info.Containers == len(cts), nil
 }
 
 func warnMissing(snap *collector.Snapshot, raw collector.Raw) {

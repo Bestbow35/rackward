@@ -203,7 +203,7 @@ func ParseOPNsense(name string, raw collector.Raw) (*collector.Snapshot, error) 
 		if a.Expired {
 			continue
 		}
-		in.Neighbors = append(in.Neighbors, neighbor{MAC: a.MAC, IP: a.IP, Iface: a.Intf, Hostname: a.Hostname})
+		in.Neighbors = append(in.Neighbors, collector.Seen{MAC: a.MAC, IP: a.IP, Hostname: a.Hostname})
 	}
 
 	var ls opnRows[opnLease]

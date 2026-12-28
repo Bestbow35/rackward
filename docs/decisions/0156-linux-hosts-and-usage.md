@@ -22,6 +22,6 @@ and running time of every guest in an answer we already fetch, which we dropped 
 - **Shares and a pool's datasets:** a share belongs to the machine that shares it, and a pool counts once.
 
 ## Consequences
-- Migration `00078_usage.sql`, no new dependency.
+- Migration `00080_usage.sql`, no new dependency.
 - Docker containers have no usage: it takes one slow call per container. OpenWrt and pfSense would need a new permission on the device, so they have none either.
 - Beszel, Glances, Scrutiny and Netdata as a way in are for a later version.

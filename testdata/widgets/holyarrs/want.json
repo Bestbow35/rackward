@@ -1,0 +1,20 @@
+[
+  {
+    "key": "pending",
+    "label": "Waiting for approval",
+    "format": "number",
+    "value": 2
+  },
+  {
+    "key": "decisions",
+    "label": "Needs a decision",
+    "format": "number",
+    "value": 5
+  },
+  {
+    "key": "requests",
+    "label": "Requests",
+    "format": "number",
+    "value": 41
+  }
+]

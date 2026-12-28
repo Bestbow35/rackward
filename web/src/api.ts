@@ -445,8 +445,16 @@ export interface RackItem {
   model?: string;
   preset?: string; // hardware library look (hardware.ts)
   ports?: number;
-  position: number; // lowest unit, U1 = bottom
-  height: number;
+  position: number; // lowest unit, U1 = bottom; in a media box the lowest hole
+  height: number; // units, or holes
+  /** In a media box (decision 0154): "" lies flat, or stands upright. */
+  mount?: "" | "upright";
+  /** In a media box: left, right or "" the middle. */
+  across?: "" | "left" | "right";
+  /** In a media box: the thirds of its width it takes, 1–3 (none = two flat, one upright). */
+  cols?: number;
+  /** In a media box: where its ports face ("" = up, or toward the middle when upright). */
+  edge?: "" | "top" | "bottom" | "left" | "right";
   shelf_id?: number; // stands on this item: its position, height and side are the shelf's (decision 0111)
   slot?: number; // its place on the shelf, 0 = left
   side?: "front" | "rear"; // the rails it's on
@@ -467,6 +475,7 @@ export interface Rack {
   name: string;
   units: number;
   width: 19 | 10; // inches: standard or mini rack
+  form?: "box"; // a media box: units are the holes of its backboard
   items: RackItem[];
 }
 
@@ -2847,6 +2856,8 @@ export interface AboutReport {
   whats_new?: { from: string; to: string; sections: ChangelogSection[] };
   changelog: ChangelogSection[];
   last_upgrade?: { from_schema: number; to_schema: number; at: string; by?: string };
+  /** In the container image (decision 0150). failed: an update that didn't start, while the version before it runs. */
+  container?: { failed?: { version: string; at: string }; not_kept?: string };
 }
 
 // --- Config backups and diffs (M20, decision 0035; internal/api/configs.go) ---
@@ -3137,6 +3148,10 @@ export interface Asset extends Omit<AssetInput, "price_cents" | "device_id"> {
   warranty_days?: number; // days left (negative = ended)
   eol_state: DateState;
   eol_days?: number;
+  /** Used past its end of life on purpose; it holds for that date, and until review. */
+  eol_accepted?: { for: string; note?: string; by?: string; at: string; review?: string };
+  /** Why that doesn't hold any more. */
+  eol_lapsed?: "date" | "review";
   total_cents?: number;
   age_months?: number;
 }
@@ -3183,6 +3198,7 @@ export interface AssetsReport {
     warranty_none: number;
     eol_soon: number;
     eol_past: number;
+    eol_accepted: number;
   };
   currency: string;
   today: string;
@@ -3400,7 +3416,7 @@ export interface ShareLink {
 }
 export interface ShowcaseReport {
   sharing: boolean;
-  racks: { id: number; name: string; units: number }[];
+  racks: { id: number; name: string; units: number; form?: "box" }[];
   summary: string;
   shares: ShareLink[];
   base_url?: string;
@@ -3726,6 +3742,7 @@ export const api = {
   removeWiFi: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}/wifi`),
   removeCable: (id: string) => call<void>("DELETE", `/api/links/${encodeURIComponent(id)}`),
   suggestions: (all = false) => call<{ suggestions: SuggestionDTO[] }>("GET", `/api/suggestions${all ? "?all=1" : ""}`),
+  acceptEol: (asset: number, accepted: boolean, note = "", review = "") => call<void>("PUT", `/api/assets/${asset}/eol-accepted`, { accepted, note, review }),
   acceptSuggestion: (id: string, name: string, gear = "") =>
     call<{ id: string }>("POST", `/api/suggestions/${encodeURIComponent(id)}/accept`, { name, gear }),
   dismissSuggestion: (id: string) => call<void>("POST", `/api/suggestions/${encodeURIComponent(id)}/dismiss`, {}),
@@ -3757,7 +3774,7 @@ export const api = {
   route: (cables: Omit<RackCable, "id">[]) => call<{ ids: number[] }>("POST", "/api/rack-routes", { cables }),
   unroute: (link: string) => call<{ removed: number }>("DELETE", `/api/rack-routes/${encodeURIComponent(link)}`),
   unpatch: (id: number) => call<void>("DELETE", `/api/rack-cables/${id}`),
-  addRack: (name: string, units: number, width: number) => call<{ id: number }>("POST", "/api/racks", { name, units, width }),
+  addRack: (name: string, units: number, width: number, form?: "box") => call<{ id: number }>("POST", "/api/racks", { name, units, width, form: form ?? "" }),
   editRack: (id: number, name: string, units: number, width: number) =>
     call<{ id: number }>("PUT", `/api/racks/${id}`, { name, units, width }),
   removeRack: (id: number) => call<void>("DELETE", `/api/racks/${id}`),

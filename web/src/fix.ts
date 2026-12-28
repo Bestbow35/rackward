@@ -3,6 +3,7 @@
 // commands; it never runs them. Nothing is guessed: where the cause can't be known, the steps say how to find it.
 import type { AlertDTO, DeviceDTO, HealthDTO, MediaDTO, MediaRequestDTO, ServiceDTO } from "./api";
 import { diskFix } from "./diskFix";
+import { appName, isWhole } from "./mediaNames";
 import { href } from "./route";
 
 export interface FixStep {
@@ -218,8 +219,28 @@ function guestDown(d: DeviceDTO, k: Known): FixStep[] {
   return steps;
 }
 
+/** A VM, container or app that its system doesn't list any more, or whose system can't be asked. */
+function guestGone(d: DeviceDTO, k: Known): FixStep[] {
+  const host = k.devices?.find((x) => x.id === d.parent_id);
+  const docker = d.guest_kind === "container" && d.source !== "kubernetes";
+  const steps: FixStep[] = [
+    {
+      title: "Does it still exist?",
+      text: docker ? `${host ? `On ${host.name}` : "On its Docker host"}. It is listed when it does, stopped or not:` : `Look for ${d.name} ${host ? `on ${host.name}` : "in the system it runs on"}.`,
+      code: docker ? `docker ps -a --filter ${quote(`name=^/${d.guest_id || d.name}$`)}` : undefined,
+    },
+    {
+      title: "Can Rackward still ask its host?",
+      text: `${host ? `When ${host.name}` : "When the host"} is off, or the source that reads it has a problem, nothing on it is seen.`,
+      link: { to: href({ page: "sources" }), label: "Open Sources" },
+    },
+  ];
+  steps.push({ title: "If you removed it on purpose", text: "Nothing is broken. Press “I removed it” and it leaves Rackward, and this alert closes." });
+  return steps;
+}
+
 function deviceDown(d: DeviceDTO | undefined, gone: boolean, k: Known): FixStep[] {
-  if (d?.guest_kind && !gone) return guestDown(d, k);
+  if (d?.guest_kind) return gone ? guestGone(d, k) : guestDown(d, k);
   const name = d?.name ?? "it";
   const steps: FixStep[] = [
     { title: "Does it have power?", text: `Look at the lights on ${name}. If it is powered over the network cable (PoE), the switch port it is on gives it its power.` },
@@ -229,7 +250,7 @@ function deviceDown(d: DeviceDTO | undefined, gone: boolean, k: Known): FixStep[
   if (!d?.mgmt_ip) steps.splice(1, 1);
   if (d?.source === "unifi" && ["switch", "ap", "router"].includes(d.kind))
     steps.push({ title: "If you removed it on purpose", text: "Remove it in UniFi too. It then leaves Rackward by itself after about 15 minutes, and this alert closes." });
-  else if (gone) steps.push({ title: "If you removed it on purpose", text: "Nothing is broken. The alert stays open until it is seen again." });
+  else if (gone) steps.push({ title: "If you removed it on purpose", text: "Nothing is broken. Press “I removed it” and it leaves Rackward, and this alert closes." });
   return steps;
 }
 
@@ -296,7 +317,9 @@ function requestFix(r: MediaRequestDTO, k: Known): FixStep[] {
   const full = at?.device_id ? fullest(at.device_id, k.health) : undefined;
   if (full?.kind === "filesystem" && (full.used_pct ?? 0) >= 85)
     steps.push({ title: `The disk of ${app} is nearly full`, text: `${full.name} is ${Math.round(full.used_pct!)}% full, which can be the reason by itself.`, link: { to: href({ page: "health", tab: "space" }), label: "Open Disk space" } });
-  if (known) steps.push({ title: known.title, text: known.text, warn: known.warn, link: open });
+  // HolyArrs has other pages than Radarr and Sonarr, and says itself what it needs (decision 0153).
+  if (at && isWhole(at.kind)) steps.push({ title: `Look at it in ${appName(at.name, at.kind)}`, text: "Its page there says what holds it up, and has the buttons to search again, choose another copy, or import it by hand.", link: { ...open, to: open.to.replace(/\/+$/, "") + (r.manager_path ?? "") } });
+  else if (known) steps.push({ title: known.title, text: known.text, warn: known.warn, link: open });
   else if (r.stage === "searching")
     steps.push(
       { title: "See what there is", text: "Open the title and press Interactive Search. It lists every release found, and why each was turned down: often the quality profile asks for something nobody offers.", link: open },

@@ -156,7 +156,7 @@ function Flow({ m, lib, tiles, open }: { m: MediaDTO; lib: MediaLibraryDTO | nul
   const arrived = useRef(false);
   useEffect(() => {
     if (!traced) return;
-    if (!node && !shown[show](traced)) setShow(inFlight(traced) ? "open" : "done");
+    if (!node && !shown[show](traced)) setShow(inFlight(traced) ? "open" : shown.done(traced) ? "done" : "all");
     if (!arrived.current) window.setTimeout(() => scrollTo(row(traced.key), "center"), 50);
     arrived.current = true;
   }, [traced?.key]); // eslint-disable-line react-hooks/exhaustive-deps

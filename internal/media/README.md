@@ -42,6 +42,9 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 - Requests made in a media server itself (decision 0127, `tofa_requests.go`): `AppState.TakesRequests`, `Request.Own`. Tofa doesn't say which *arr has one, so phase 2 asks
   each candidate (`find-movie/`, `find-series/`) and `linkRequests` sets `Request.Arr`; `Unread` is a candidate that didn't answer, which is never taken for a no. `ownStage`
   places what only Tofa can say; the rest goes through `place` as Seerr's do. `MediaRequest.Waits`: up to someone to add it, never stuck.
+- HolyArrs (decision 0153, `holyarrs.go`): Seerr, Radarr, Sonarr, and Lidarr in one, so it isn't one of `IsManager`. It says itself where a request is: `Request.Said`
+  holds that, `place` takes it (`said`), and phase 2 asks nothing. `Request.Client` is the download client that has it. A download nobody asked for is a request with its number
+  below 0. `holyReads` lets only the known reads leave, and `tidy` drops all of an address but host and port.
 - Download clients: qBittorrent, and SABnzbd (decision 0092, `sabnzbd.go`). `IsDownloader(kind)` is both; a SABnzbd job is
   a `Torrent` too, by its `nzo_id`. Its API changes things with GET, so `sabReads` lets only its three reads leave.
 - Bazarr (decision 0095, `bazarr.go`): counts, providers and health. Asked for its badges first: its status waits for
@@ -68,7 +71,7 @@ requests) isn't inventory. **No store writes here**: `Loop` hands each round to 
 - `FindStorage` / `Nested` (`storage.go`, pure): which NAS areas hold movies / series / downloads, from the
   apps' folders (`store.MediaFolders`, kept per app every round): disk size, then folder names, then a
   conventional name. Doubts and misses are reported, never guessed. The user's choice overrides it (API).
-- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries), `synthetic-emby`, `synthetic-jellyfin`, `synthetic-tofa` (its requests are written in the test), `synthetic-sabnzbd`, `synthetic-bazarr` and `synthetic-music` (whole small stacks).
+- Fixtures: `testdata/media/stack` (recording), `testdata/media/synthetic-library` (hand-written libraries), `synthetic-emby`, `synthetic-jellyfin`, `synthetic-tofa` (its requests are written in the test), `synthetic-holyarrs`, `synthetic-sabnzbd`, `synthetic-bazarr` and `synthetic-music` (whole small stacks).
 - Paths (decision 0086, `media_request.path` / `download_path`): where Radarr / Sonarr says the item's file (movie)
   or folder (series) is, and where the download client has the torrent (`content_path`); the Media page's trace
   shows them.

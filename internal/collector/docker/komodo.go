@@ -32,7 +32,24 @@ type KomodoServer struct {
 		State    string `json:"state"`                      // Ok | NotOk | Disabled
 		Address  string `json:"address,omitempty"`          // where Core reaches its Periphery; empty when Periphery calls Core
 		External string `json:"external_address,omitempty"` // the address the user set for links
+		// Err is set when Docker there doesn't list its containers although the server is up (2.x); only that it is there is kept.
+		Err komodoErr `json:"err,omitempty"`
 	} `json:"info"`
+}
+
+// komodoErr is "an error was given": its text may hold addresses and paths.
+type komodoErr bool
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (e *komodoErr) UnmarshalJSON(b []byte) error {
+	s := string(bytes.TrimSpace(b))
+	*e = komodoErr(s != "null" && s != "false")
+	return nil
+}
+
+// off: nothing is read from it, and nothing is missed.
+func (s *KomodoServer) off() bool {
+	return s.Template || s.Info.State == "Disabled" || !envID.MatchString(s.ID)
 }
 
 // KomodoSystem is GetSystemInformation.
@@ -116,12 +133,16 @@ func readKomodo(ctx context.Context, m *manager, raw collector.Raw) ([]string, e
 	}
 	var missing []string
 	for _, s := range servers {
-		if s.Template || s.Info.State == "Disabled" || !envID.MatchString(s.ID) {
+		if s.off() {
 			continue
 		}
 		label := "server " + s.Name
 		if s.Info.State != "Ok" {
 			missing = append(missing, label+": Komodo can't reach it")
+			continue
+		}
+		if s.Info.Err {
+			missing = append(missing, label+": its Docker doesn't answer Komodo")
 			continue
 		}
 		arg := map[string]string{"server": s.ID}
@@ -205,7 +226,10 @@ func komodoEnvs(raw collector.Raw) ([]envFiles, error) {
 	for _, s := range servers {
 		dir := managerDir(s.ID)
 		if _, ok := raw[dir+FileContainers]; !ok {
-			continue // down or not read: listed in _missing.txt
+			if !s.off() {
+				out = append(out, envFiles{id: s.ID, unread: true}) // listed in _missing.txt
+			}
+			continue
 		}
 		var sys KomodoSystem
 		var cts []KomodoContainer
@@ -228,6 +252,8 @@ func komodoEnvs(raw collector.Raw) ([]envFiles, error) {
 				e.info.OperatingSystem = ""
 			}
 		}
+		// Read on a server shows all its containers, stopped ones too. Before its first look at a server Komodo answers with none.
+		e.whole = len(cts) > 0
 		for _, im := range imgs {
 			tags := im.Tags
 			if len(tags) == 0 && im.Name != "" && !strings.HasPrefix(im.Name, "sha256:") {

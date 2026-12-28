@@ -38,6 +38,9 @@ shapes (`envFiles`) and hands it to `parseHost`. Only the containers are require
 `/read/<name>` are allow-listed (two more under their names before 2.3), never `Inspect…`, which shows environments. Its agent may run in a container and
 then reports that container's name and system: both are dropped (`komodoEnvs`), and `komodoHost` finds the machine. Arcane 3 has
 `/api/agents`, older ones `/api/environments`. Dockhand says "can't reach it" with an empty list and a header. Image ports: Arcane only.
+**Whole lists** (`GuestLists`, `Unread`, decision 0162): Arcane's and Dockhand's list is held against Docker's own count, like
+Portainer's; Komodo gives none, but shows all of a server's containers to who may read it, so a list that isn't empty is whole. One it
+can't reach, or whose Docker doesn't answer it, is unread.
 
 Raw files: `info.json`, `containers.json`, `images.json`, `networks.json`, `image-ports.json` (image ID → TCP ports), `_host.txt` (addresses, one per line),
 `_missing.txt`; Portainer adds `status.json`, `endpoints.json` and puts each environment's under `env/<id>/`.

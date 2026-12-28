@@ -55,7 +55,7 @@ type MediaApp struct {
 	Folders *MediaFolders
 	// Scan: a media server's library scan (nil for other apps, and when it doesn't say).
 	Scan *MediaScan
-	// TakesRequests: people ask for titles in it (Seerr, or Tofa with requests on; decision 0127).
+	// TakesRequests: people ask for titles in it (Seerr, HolyArrs, or Tofa with requests on; decision 0127).
 	TakesRequests bool
 	// Unchecked: a custom app of which nothing says whether it is up (decision 0134). Its Status is then "up", so that it
 	// counts as no problem anywhere; nobody may call it running.

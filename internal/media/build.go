@@ -400,6 +400,9 @@ func (b *builder) requests() []store.MediaRequest {
 		x := store.MediaRequest{App: r.App, ID: r.ID, Type: r.Type, RequestedAt: r.Created, UpdatedAt: b.now,
 			Stage: pl.stage, StageApp: pl.app, Progress: pl.progress, Detail: pl.detail, Title: p.Title, Year: p.Year,
 			Steps: p.Steps, AvailableAt: p.AvailableAt, DownloadPath: pl.downloadPath, Held: pl.why != "", Waits: pl.waits}
+		if r.Said != nil {
+			x.Manager, x.ManagerPath = r.App, r.saidPage()
+		}
 		if r.Own && r.Ready { // it isn't looked for any more: what was known of it
 			x.Manager, x.ManagerPath, x.Path = p.Manager, p.ManagerPath, p.Path
 		}
@@ -473,7 +476,7 @@ func (b *builder) settle(x store.MediaRequest, pl placed, p store.MediaRequest, 
 	waited := p.Stage == StageAdding && p.StageApp == ""
 	if had && x.Stage == StageAvailable && p.Stage != StageAvailable && !waited {
 		where := "playable in " + x.StageApp
-		if a := b.s.app(x.StageApp); a != nil && a.Kind == "seerr" {
+		if a := b.s.app(x.StageApp); a != nil && !IsPlayer(a.Kind) {
 			where = "ready to watch"
 		}
 		b.emit(model.Event{Kind: model.EventMediaRequestAvailable, Subject: "request:" + x.Key(),
@@ -652,6 +655,9 @@ func (b *builder) stuck(x store.MediaRequest, pl placed) (bool, string) {
 // place works out a request's stage from what every app reported.
 func (b *builder) place(r Request) placed {
 	s := b.s
+	if r.Said != nil {
+		return b.said(r)
+	}
 	switch r.Status {
 	case 3:
 		return placed{stage: StageDeclined, app: r.App, progress: -1}

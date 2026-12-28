@@ -211,9 +211,7 @@ func overview(st *diff.State) map[string]any {
 			}
 		}
 	}
-	for _, w := range st.WiFi {
-		wifi += len(w.Clients)
-	}
+	wifi, _ = st.CountWiFi(func(*diff.WiFiState) bool { return true })
 	for _, r := range st.Routers {
 		leases += len(r.Leases)
 	}

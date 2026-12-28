@@ -11,7 +11,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// Deleted Proxmox guests (decision 0048), TrueNAS apps (decision 0124) and
+// Deleted Proxmox guests (decision 0048), TrueNAS apps (decision 0124), Docker containers (decisions 0151, 0162) and
 // UniFi devices (decision 0128). Everything else that disappears is kept as "gone", but a VM, container or app
 // that the system it runs on no longer lists doesn't exist any more: after GoneAfter such cycles it leaves the inventory, with
 // its services, checks and whatever ran inside it.
@@ -28,9 +28,18 @@ func listedBy(d *model.Device) (kind, name string) {
 		return "proxmox", "Proxmox"
 	case model.GuestApp:
 		return "truenas", "TrueNAS"
+	case model.GuestContainer:
+		// Other systems' containers stay as "gone".
+		if d.Source == "docker" || manyHosts[d.Source] {
+			return d.Source, "Docker"
+		}
 	}
 	return "", ""
 }
+
+// manyHosts are the kinds that list the containers of several Docker hosts, and leave out a host that doesn't answer. Such a list decides
+// for one host at a time: those it says are whole (Snapshot.GuestLists).
+var manyHosts = map[string]bool{"portainer": true, "komodo": true, "arcane": true, "dockhand": true}
 
 // readoptWait: the least time a UniFi device stays after it was last seen.
 // Removing one and adopting it again is a usual repair, and leaving the
@@ -114,10 +123,18 @@ func (d *differ) listers() map[string]bool {
 	return out
 }
 
+// under: p's own source knows it by a key with one of these prefixes.
+func under(p *Device, prefixes []string) bool {
+	return slices.ContainsFunc(prefixes, func(x string) bool { return strings.HasPrefix(p.CorrelateID, x) })
+}
+
 // listedGuest: p is a guest of a source in listers, so that source's list
 // decides whether p still exists.
 func (d *differ) listedGuest(p *Device, listers map[string]bool) bool {
 	kind, _ := listedBy(&p.Device)
+	if manyHosts[kind] {
+		return under(p, d.res.GuestLists)
+	}
 	return p.Source != correlate.ManualSource && kind != "" &&
 		slices.ContainsFunc(p.Sources, func(s string) bool { return listers[s] && d.res.Collectors[s] == kind })
 }

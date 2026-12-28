@@ -62,6 +62,7 @@ var getFiles = []struct {
 	{"interface/bridge/vlan", false}, // M16: tagged VLANs per port
 	{"ip/neighbor", false},
 	{"ip/address", false},
+	{"ip/arp", false},                // decision 0161: the hosts it talks to, as clients
 	{"system/package/update", false}, // M19: the last update check's result (reading starts none)
 }
 
@@ -427,6 +428,9 @@ func Parse(name, host string, raw collector.Raw) (*collector.Snapshot, error) {
 			}
 		}
 		snap.Neighbors = append(snap.Neighbors, nb)
+	}
+	if err := parseClients(snap, raw, ifs, bports, hosts, addrs, dev.Kind == model.KindRouter); err != nil {
+		return nil, err
 	}
 	if m, ok := raw["_missing.txt"]; ok {
 		for _, l := range strings.Split(strings.TrimSpace(string(m)), "\n") {

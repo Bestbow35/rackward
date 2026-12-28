@@ -19,7 +19,7 @@ import (
 type ManualData interface {
 	AddManualDevice(ctx context.Context, in store.ManualDevice) (string, error)
 	UpdateManualDevice(ctx context.Context, id string, in store.ManualDevice) error
-	DeleteManualDevice(ctx context.Context, id string) error
+	RemoveDevice(ctx context.Context, id string) error
 	RenameDevice(ctx context.Context, id, name string) error
 	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd, speedMbps ...int) (string, error)
 	DeleteManualLink(ctx context.Context, id string) error
@@ -180,7 +180,7 @@ func (s *server) putName(w http.ResponseWriter, r *http.Request, raw json.RawMes
 	writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id")})
 }
 
-// DELETE /api/devices/{id} (manual devices only).
+// DELETE /api/devices/{id}: one added by hand, or one that is gone (decision 0162).
 func (s *server) deleteDevice(w http.ResponseWriter, r *http.Request) {
 	m, ok := s.manual(w)
 	if !ok {
@@ -188,7 +188,7 @@ func (s *server) deleteDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	if err := m.DeleteManualDevice(ctx, r.PathValue("id")); err != nil {
+	if err := m.RemoveDevice(ctx, r.PathValue("id")); err != nil {
 		s.manualError(w, "remove the device", err)
 		return
 	}

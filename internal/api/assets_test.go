@@ -1,12 +1,14 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/assets"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -82,6 +84,61 @@ func TestAssetsAPI(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Issue 28: an end of life the user is fine with leaves Home's count, stays on the page, and comes back when its date changes.
+func TestAcceptEndOfLife(t *testing.T) {
+	st, _ := labStore(t)
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
+	past := time.Now().AddDate(0, 0, -30).Format(time.DateOnly)
+	asset := func(eol string) string { return `{"name":"old camera","eol":"` + eol + `","note":"bought used"}` }
+	_, body := do(t, nil, http.MethodPost, srv.URL+"/api/assets", asset(past))
+	u := fmt.Sprintf("%s/api/assets/%d", srv.URL, decode[struct{ ID int64 }](t, body).ID)
+	put := func(url, body string, want int) {
+		t.Helper()
+		if resp, b := do(t, nil, http.MethodPut, url, body); resp.StatusCode != want {
+			t.Errorf("%s: %d %s", body, resp.StatusCode, b)
+		}
+	}
+	check := func(when string, home, accepted int, lapsed string) assets.Item {
+		t.Helper()
+		_, b := do(t, nil, http.MethodGet, srv.URL+"/api/summary", "")
+		sum := decode[struct {
+			Assets struct {
+				Past int `json:"eol_past"`
+			} `json:"assets"`
+		}](t, b)
+		_, b = do(t, nil, http.MethodGet, srv.URL+"/api/assets", "")
+		rep := decode[AssetsReport](t, b)
+		it := rep.Items[0]
+		if sum.Assets.Past != home || rep.Counts.EOLPast != home || rep.Counts.EOLAccepted != accepted || it.EOLLapsed != lapsed || it.EOLState != "ended" || len(rep.EndOfLife) != 1 {
+			t.Errorf("%s: Home %d, page %+v, asset %+v", when, sum.Assets.Past, rep.Counts, it)
+		}
+		return it
+	}
+	check("before", 1, 0, "")
+	day := func(n int) string { return time.Now().AddDate(0, 0, n).Format(time.DateOnly) }
+	put(u+"/eol-accepted", `{"accepted":true,"note":" Isolated VLAN, no internet access ","review":"`+day(365)+`"}`, http.StatusNoContent)
+	if a := check("accepted", 0, 1, "").EOLAccepted; a == nil || a.Note != "Isolated VLAN, no internet access" || a.For != past || a.Review != day(365) || a.By != "" || a.At.IsZero() {
+		t.Errorf("accepted = %+v", a)
+	}
+	// Changing something else keeps it; another end-of-life date asks again, and the old one back holds again.
+	put(u, strings.Replace(asset(past), "bought used", "in the shed", 1), http.StatusNoContent)
+	check("edited", 0, 1, "")
+	put(u, asset(day(-10)), http.StatusNoContent)
+	check("another date", 1, 0, assets.LapsedDate)
+	put(u, asset(past), http.StatusNoContent)
+	check("the date back", 0, 1, "")
+	put(u+"/eol-accepted", `{"accepted":false}`, http.StatusNoContent)
+	if a := check("taken back", 1, 0, "").EOLAccepted; a != nil {
+		t.Errorf("still accepted: %+v", a)
+	}
+	put(u+"/eol-accepted", `{"accepted":true,"review":"`+day(0)+`"}`, http.StatusBadRequest)
+	put(u+"/eol-accepted", `{"accepted":true,"review":"soon"}`, http.StatusBadRequest)
+	put(u+"/eol-accepted", `{"accepted":true,"note":"`+strings.Repeat("x", 501)+`"}`, http.StatusBadRequest)
+	put(srv.URL+"/api/assets/999/eol-accepted", `{"accepted":true}`, http.StatusNotFound)
+	put(u, asset(""), http.StatusNoContent)
+	put(u+"/eol-accepted", `{"accepted":true}`, http.StatusBadRequest)
+}
 
 func TestLabelsAPI(t *testing.T) {
 	st, _ := labStore(t)

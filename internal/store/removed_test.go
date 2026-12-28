@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,5 +78,68 @@ func TestRemovedDevice(t *testing.T) {
 		[]model.Event{{TS: now, Kind: model.EventServiceDown, DeviceID: "dev_b", ServiceID: strconv.FormatInt(scanned.ID, 10), Summary: "down"}})
 	if err != nil || len(saved) != 0 {
 		t.Errorf("results for a removed check: %v, %v", saved, err)
+	}
+}
+
+// Decision 0162: a device that is gone can be removed by hand, one that a source sees can't, and a scan that was running meanwhile
+// doesn't write it back.
+func TestRemoveGoneDevice(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	state := func(present bool) *diff.State {
+		dev := func(id, name string, present bool) diff.Device {
+			return diff.Device{Device: model.Device{ID: id, Kind: model.KindOther, Name: name, Source: "portainer"}, Present: present, FirstSeen: now, LastSeen: now}
+		}
+		return &diff.State{Devices: []diff.Device{dev("dev_a", "web", true), dev("dev_b", "db", present)},
+			Interfaces: []model.Interface{{DeviceID: "dev_b", Name: "eth0", Kind: model.IfVirtual, Source: "portainer"}}}
+	}
+	save := func(st *diff.State) {
+		t.Helper()
+		if _, err := s.SaveCycle(ctx, st, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func() string {
+		t.Helper()
+		st, err := s.LoadState(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, d := range st.Devices {
+			out = append(out, d.Name)
+		}
+		slices.Sort(out)
+		return strings.Join(out, " ")
+	}
+	save(state(true))
+	if _, err := s.SaveDiscovered(ctx, []Discovered{{DeviceID: "dev_b", Name: "HTTP :80", Port: 80, Protocol: "http", Kind: "http", Target: "http://10.0.0.12/"}}, now, 60, 5); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveDevice(ctx, "dev_b"); !errors.Is(err, ErrConflict) || names() != "db web" {
+		t.Fatalf("one that is there: %v, %s", err, names())
+	}
+	save(state(false))
+	if err := s.RemoveDevice(ctx, "dev_b"); err != nil || names() != "web" {
+		t.Fatalf("%v, %s", err, names())
+	}
+	if svcs, err := s.Services(ctx); err != nil || len(svcs) != 0 {
+		t.Errorf("its services stayed: %+v, %v", svcs, err)
+	}
+	evs, err := s.Events(ctx, EventQuery{Kinds: []string{"device_removed"}})
+	if err != nil || len(evs) != 1 || evs[0].Summary != "removed by hand: db" {
+		t.Errorf("events = %+v, %v", evs, err)
+	}
+	save(state(false)) // a scan that began before
+	if names() != "web" {
+		t.Errorf("the scan brought it back: %s", names())
+	}
+	save(state(true)) // a source sees it again
+	if names() != "db web" {
+		t.Errorf("seen again: %s", names())
+	}
+	if err := s.RemoveDevice(ctx, "dev_x"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown: %v", err)
 	}
 }

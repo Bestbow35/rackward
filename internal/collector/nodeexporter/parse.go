@@ -310,6 +310,10 @@ func (h *host) filesystems() {
 		}
 		x := model.Health{Kind: model.HealthFilesystem, Name: d.mount, UsedPct: model.F(100 * used / (used + d.avail)),
 			Detail: map[string]any{"total": int64(d.size), "used": int64(used), "avail": int64(d.avail), "fs": d.fs, "dev": d.dev}}
+		// The share kept for root counts as neither used nor free, as in df: without it the sizes fit the percentage.
+		if usable := used + d.avail; usable < d.size {
+			x.Detail["usable"] = int64(usable)
+		}
 		// ext filesystems go read-only by themselves when the disk fails under them.
 		if ro[d.dev+"\x00"+d.mount] == 1 && d.mount == "/" && strings.HasPrefix(d.fs, "ext") {
 			x.Status, x.Reasons = model.HealthDegraded, []string{"mounted read-only: usually after a disk error"}

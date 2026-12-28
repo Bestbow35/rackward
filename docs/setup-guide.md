@@ -65,12 +65,14 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | `lldpd` | Proxmox VE 9.2 (Debian 13) | ✅ every step in §7 |
 | Service checks (guest IPs, probing, checks) | PVE 9.2 guests (15 LXC, 9 VM) | ✅ every step in §11 and the §2 guest-IP calls (2026-11-21) |
 | Proxies, tunnels, certificates (§11b) | Nginx Proxy Manager 2.17.1, Cloudflare Tunnel API | ✅ routes, chains to the switch port, certificates by handshake; a 90-day certificate with 2 days left → 1 alert, renewed → 1 recovery (2026-11-23) |
-| Caddy, Traefik (§11b) | — | ⚠️ written from their docs (synthetic fixtures) |
+| Traefik (§11b) | Traefik 3.6.25 (a contributor's) | ✅ 57 routers: 47 listed, the other 10 rightly left out (internal services, a second router for the same address, a `HostRegexp` without a name) (2026-12-27) |
+| Caddy (§11b) | — | ⚠️ written from its docs (synthetic fixtures) |
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
 | Emby and Jellyfin on the Media page (§13) | Emby 4.10, Jellyfin 12.4 | ✅ real servers: found, libraries, movies, shows, episodes, scans, streaming; 🟨 a request through a Seerr that uses them: stand-ins only (2026-12-19) |
 | Tofa on the Media page (§13) | Tofa 0.14 (its published API description) | 🟨 a stand-in only: found, the key, libraries, shows, episodes, the last scan, streaming, requests from approval to ready with and without Radarr and Sonarr (2026-12-23); no real server yet |
+| HolyArrs on the Media page (§13) | HolyArrs 1.4.16 (real), with Jellyfin and SABnzbd | ✅ the key, the read-only key's commands, health, libraries counted and compared, finished requests; on a second one with states written into its database: finding it, requests in each state, downloads, and decisions; album downloads followed from start to end, and albums that need a decision (2026-12-27); 🟨 a request for music: a stand-in only |
 | Media libraries, torrent counts and NAS storage (§13 *Library & storage*) | Radarr 6.3, Sonarr 4.0, Plex 1.43, qBittorrent 4.5, TrueNAS 25.10 | ✅ libraries, counts and dataset sizes read live (2026-11-29) |
 | Media: Bazarr (§13) | Bazarr 1.6 (real) for finding it, the key, its warnings and working providers; a stand-in for missing subtitles and failing providers | ⚠️ connection, providers and warnings ✅ (2026-12-20); counts above 0 not compared yet |
 | Media: Lidarr and Navidrome (§13) | Lidarr 3.1 and Navidrome 0.65 (real, newly installed and empty) for finding them, the key, the login and their warnings; stand-ins for artists, songs, downloads and playing | ⚠️ connection and warnings ✅ (2026-12-20); no counts above 0 compared, no real download followed yet |
@@ -78,9 +80,10 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Media: custom apps (§13) | the demo | 🟨 up, down and the diagram on the demo (2026-12-26); no real bot yet |
 | Media: SABnzbd (§13) | SABnzbd 5.2 (real) for finding it, the key and an empty queue; a stand-in for downloads | ⚠️ connection ✅ (2026-12-19); no real download followed yet |
 | Unraid and Synology storage sizes (§6a, §6b, §13) | Unraid API schema and reports from real servers; DSM API as used by other projects; synthetic fixtures | ⚠️ no such NAS in the lab |
-| MikroTik RouterOS | — | ⚠️ written from MikroTik docs, not yet run on a live device (bridge VLANs: synthetic fixtures) |
+| MikroTik RouterOS (§4) | RB3011UiAS, RouterOS 7.24.5 (a user's) | ✅ interfaces, MAC table and LLDP neighbours read without warnings (2026-12-27); ⚠️ clients from the ARP table, bonds and bridge VLANs: written from MikroTik docs, synthetic fixtures |
 | Backups: Proxmox vzdump + TrueNAS tasks (§14d) | PVE 9.2 (PVEAuditor token: 1 job, 6 runs' logs, 26 guests), TrueNAS 25.10.3 (3 snapshot tasks, 14 datasets) | ✅ every guest with its last copy (23 backed up, 3 new ones "not yet"), the NAS's 7 datasets with no off-pool copy; a job to an offline storage → 1 `backup_failed` naming the guest (2026-11-26) |
-| Backups: PBS, TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from the PBS 4 API reference, TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
+| Backups: Proxmox Backup Server (§14d) | PBS 4.2.15 (a contributor's), Audit token, 2 datastores (one on S3) | ✅ 18 groups, 251 snapshots, verify, prune and GC jobs the same as the server says, a failed verify job included; sync jobs that push since v1.25.0. For a datastore on S3, the size and the "full" date are the local cache's: that is what the server reports (2026-12-27) |
+| Backups: TrueNAS replication / cloud sync, restic / Borg files (§14d) | — | ⚠️ written from TrueNAS 25.10 API reference and the tools' JSON output (synthetic fixtures); none in the lab |
 | Backups: Duplicati, Kopia, Backrest, UrBackup (§14d) | — | ⚠️ written from each program's source code; read from stand-ins over HTTP (2026-12-27), no real one yet |
 | Check-in links and restore reminders (§14d) | — | ⚠️ called over HTTP on a test instance (2026-12-27); no real script yet |
 | TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture for the details; live: the lab's only app was read, and removed after it was deleted (`docker.network.query` works with the read-only role, 2026-12-23) |
@@ -94,7 +97,8 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Wi-Fi for floor plans: UniFi AP radios + client signal (§3, M23) | UniFi OS console (UDM-SE), 3 APs (U6 family, one with 6 GHz), View Only account | ⏳ parsed from the scrubbed lab capture (radios with running channel and power, every wireless client on its AP); coverage on a drawn plan checked on the demo, live check pending |
 | Wi-Fi connections on the map: UniFi (§3, decision 0045) | UniFi OS console (UDM-SE), 3 APs, 2 Protect cameras on Wi-Fi, View Only account | ✅ read live: both cameras joined to their access point with band, channel and signal, neither given an Ethernet port (2026-11-29) |
 | Power: APC UPS over SNMP (§14g) | Smart-UPS X 3000, AP9630 card (AOS 5.1.3, PowerNet-MIB, v2c) | ✅ read live: state, charge, runtime, load, volts, self-test, outlet groups; merged with its UniFi client; mains pulled → 1 `ups_on_battery` within ~20 s, back → 1 `ups_on_mains` (2026-11-26) |
-| Power: NUT, APC rPDU2 and UPS-MIB over SNMP, Shelly, Tasmota, Redfish (§14g) | NUT network protocol, PowerNet-MIB, RFC 1628, Shelly Gen1/Gen2 and Tasmota API docs, DMTF Redfish schemas | ⚠️ synthetic fixtures; NUT, plugs and Redfish also against fakes over the network. The lab's iDRAC needs a read-only account first |
+| Power: NUT (§14g) | NUT on a Synology NAS (DSM 7, `usbhid-ups`) with an APC Back-UPS (a contributor's), no login | ✅ state, charge, runtime, load, voltage and self-test the same as `upsc`; not tested on battery (2026-12-27) |
+| Power: APC rPDU2 and UPS-MIB over SNMP, Shelly, Tasmota, Redfish (§14g) | PowerNet-MIB, RFC 1628, Shelly Gen1/Gen2 and Tasmota API docs, DMTF Redfish schemas | ⚠️ synthetic fixtures; plugs and Redfish also against fakes over the network. The lab's iDRAC needs a read-only account first |
 | SNMP v1/v2c (§9) | SwOS 2.18 agent on CRS317-1G-16S+ (v2c, swos collector off) | ✅ §9 + §5 note: gate, map and ports graded with the switch read over SNMP alone (2026-11-22) |
 | SNMP v3 (§9) | ESXi 6.7 U3 and 8.0 U3 agents (SHA1 + AES128, authPriv) | ✅ read live (2026-12-02); other auth / privacy protocols only against the config's checks |
 | LLDP-MIB, Q-BRIDGE (§9) | — | ⚠️ written from the MIBs (synthetic fixture); no lab device serves them (UniFi is read through its API) |
@@ -107,10 +111,11 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
-| Linksys Velop (§5f) | — | ⚠️ written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP); no Velop in the lab |
+| Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
 | Linux hosts: node_exporter (§7a) | node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ⚠️ the system, disks, memory and processor read live there; disk health, arrays, temperatures, updates and restarts from node_exporter's own test output and the scripts' source code. No own host yet |
-| Docker hosts (§8), Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Docker host or Portainer in the lab |
+| Docker hosts (§8) | Docker Engine 29.7.2 (API 1.55, a contributor's), through a proxy that passes only the paths needed | ✅ 46 containers, their state and 35 health checks the same as Docker says; image digests not checked (the proxy didn't pass `/images/json`) (2026-12-27) |
+| Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Portainer in the lab |
 | Komodo (§8c), Arcane (§8c), Dockhand (§8c) | — | ⚠️ written from their own source (Komodo 2.4 and 2.2, Arcane 3.5 and 1.20, Dockhand 1.0.62) and run over HTTP against stand-ins; no real one tried |
 | Pangolin (§11b) | — | ⚠️ written from its own source (1.28, with the answers of 1.0 and 1.12) and run over HTTP against a stand-in; no real one tried |
 | Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
@@ -426,7 +431,8 @@ their product names. For the IP addresses page (M16, §14b) it also reads the si
 (`rest/setting`: only `upnp_enabled`) and lists its **VPN servers** from the networks (WireGuard / OpenVPN / L2TP
 server ports, site-to-site peers). For the floor plans' Wi-Fi coverage (M23) it keeps, from the same `stat/device` and
 `stat/sta` it already reads, each access point's **radios** (band, channel, width, transmit power, antenna gain, clients,
-channel use) and each wireless client's **AP, band, channel and signal** (how well the AP hears it). The map uses the
+channel use) and each wireless client's **AP, band, channel and signal** (how well the AP hears it). An access point without a
+cable (a wireless uplink, such as a U6 Extender) is joined to the access point it is on in the same way. The map uses the
 same to join a wireless device on it (a Wi-Fi camera) to its access point (its Wi-Fi button shows every device on
 your access points), and device pages to say which access point a device is on and what each access point carries. No new endpoint,
 no new permission. Passwords and keys in the network config and the settings are never kept: a View
@@ -525,14 +531,14 @@ One entry covers every UniFi device that console manages.
 
 ## 4. MikroTik — RouterOS
 
-> ⚠️ Not yet verified on a live device. Written from MikroTik documentation.
+> ⚠️ Written from MikroTik documentation. A user reads an RB3011 on RouterOS 7.24.5 with it: interfaces, MAC table and neighbours. The rest isn't verified on a live device yet.
 > Verify it and update the table at the top.
 
 **Rackward reads:** identity, model + serial, interfaces, bonds, MAC table, LLDP neighbors,
-IP addresses, LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
+IP addresses, the ARP table (clients), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
 GET `/rest/system/identity`, `/system/resource`, `/system/routerboard`, `/interface`,
 `/interface/bonding`, `/interface/bridge/host`, `/interface/bridge`, `/interface/bridge/port`,
-`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, plus one
+`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, plus one
 read-only command per 802.3ad bond: `POST /rest/interface/bonding/monitor-slaves`
 `{"bond":"<name>","once":""}` (LACP partner data). Rackward's HTTP client refuses every
 other non-GET request.
@@ -594,6 +600,11 @@ collectors:
       password: ${RACKWARD_MIKROTIK_PASSWORD}
       insecure: true            # or ca_file: /etc/rackward/mikrotik-ca.pem
 ```
+
+**Clients (decision 0161):** the hosts in the ARP table (`GET /rest/ip/arp`) are listed as clients with their addresses, named by the router's own DHCP leases if it gives any out. With DHCP somewhere else
+(Pi-hole, §13a), that source names them. RouterOS keeps an entry long after its device has left, so one it hasn't just confirmed counts only while the bridge's MAC table has the device too. What is on the
+internet's side is left out: the interfaces in the list `WAN` (`/interface list member`), or without that list the one the default route uses. If your provider's gateway shows up as a client, add that interface
+to the list.
 
 **VLANs (M16):** a bridge port's untagged VLAN is its `pvid` (none with `frame-types=admit-only-vlan-tagged`); its
 tagged VLANs are the `/interface/bridge/vlan` rows that list it in `current-tagged` (or `tagged`). A bond's VLANs show
@@ -1141,6 +1152,7 @@ With `https://` the certificate is self-signed: add `insecure: true`.
 ### Notes
 - **"this is one of the other nodes"**: use the main node's address.
 - **No signal beside a device**: the nodes measure only now and then, and Rackward doesn't make them. A reading older than an hour isn't shown.
+- A device the mesh knows no address of is listed without one. Another source that knows its MAC fills it in.
 - Devices on a cable are listed without a cable on the map: the Velop names the node, not the port. Add the cable by hand (§9a).
 
 ---
@@ -1544,6 +1556,8 @@ What you get:
   the container, with its history (decision 0029). Ports bound to `127.0.0.1` can't be reached and are skipped.
 - **Containers on the host's network** (`network_mode: host`) publish nothing, so they're checked at the TCP ports their image
   declares, unless another container could own that port too (decision 0125).
+- **A container you delete** leaves the inventory after `gone_after_cycles` scans, with its services and checks, and doesn't
+  alert as gone (decision 0151). A stopped one stays and alerts. The same goes for hosts read through Portainer (§8a).
 - **Containers that aren't checked** are listed at the bottom of Services with the reason: no published port, UDP only,
   another container's network, nothing answered. That's normal for databases and background jobs.
 - **macvlan / ipvlan** containers have an address (and MAC) of their own on the LAN and are checked there like
@@ -1654,6 +1668,8 @@ collectors:
 **In the app:** Sources → **Portainer** → address and token, **Test**, **Save**.
 
 ### Notes
+- **A container you delete** leaves Rackward after two scans, as with a Docker host (§8), when Portainer shows all containers of that host. Rackward compares the list with the number Docker gives. With a token that
+  can't see them all, with containers hidden in Portainer's settings, or in a Swarm, it stays as *gone*: press **I removed it** on its page or on the alert.
 - Don't add a host both as a Docker host (§8) and through Portainer: it would be read twice (it still shows once).
 
 ---
@@ -1928,8 +1944,8 @@ ESXi uses, with v3, `SHA` and `AES` already set, and its guide is this section's
 - A VM that has never been powered on has no MAC yet (ESXi reports zeros), so it isn't placed on the map until
   it runs.
 - A VM's ID (`vm:<n>`) is the host's own, as `vim-cmd vmsvc/getallvms` lists it.
-- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's guests and
-  TrueNAS's apps are removed (decisions 0048, 0124).
+- A VM deleted on the host stays in the inventory as gone, like other guests. Only Proxmox's guests, TrueNAS's
+  apps and a Docker host's containers are removed (decisions 0048, 0124, 0151).
 - 6.7 and 8.0 serve the same tables. The OS version reads `6.7.0 U3 (build …)` on 6.x and `8.0.3 (build …)`
   from 7.0, where the third number is the update.
 
@@ -2298,7 +2314,7 @@ across a restart. Until it arrives, the Alerts page shows it as *not delivered y
 ## 13. Media stack (Seerr, Sonarr, Radarr, …)
 
 Rackward can show your media stack as one pipeline: each app's health, how they're connected,
-and recent requests followed from Seerr all the way to Plex, Emby or Jellyfin. Tofa is a media server here too, and the requests made in it are followed as Seerr's are. It reads every app with **GET
+and recent requests followed from Seerr all the way to Plex, Emby or Jellyfin. Tofa is a media server here too, and the requests made in it are followed as Seerr's are. [HolyArrs](https://github.com/HolyArrs/HolyArrs) is Seerr, Sonarr, Radarr, and Lidarr in one. It reads every app with **GET
 requests only**.
 
 **First: add your network and servers.** Rackward finds the apps on the VMs and containers its other
@@ -2306,7 +2322,7 @@ sources discovered (Proxmox, TrueNAS, Unraid, Synology) and suggests them on the
 your network*, address filled in. With no server source it finds nothing, and the Media page says so. Add the
 apps' servers on the Sources page first (§2–§6b), wait for the first scan, then come back.
 
-**The keys are admin keys.** Except for Tofa, none of these apps offers a read-only API key: a Sonarr key can
+**The keys are admin keys.** Except for Tofa and HolyArrs, none of these apps offers a read-only API key: a Sonarr key can
 change Sonarr. Rackward only ever sends GET requests with them (its HTTP client refuses anything
 else), never stores them in its database, and never records them. If you don't want to hand
 it these keys, leave this section out: the apps' ports are still checked (§11).
@@ -2339,6 +2355,19 @@ Where the keys are:
   one. Rackward sends only a fixed list of reads with it.
   Requests made in Tofa are followed when Tofa takes them: that needs its Supporter plan, with *Show Discover* and *Allow requests* on under Admin → Settings →
   General. Add the Radarr and Sonarr that Tofa sends them to as well, so Rackward can see what becomes of them.
+- **[HolyArrs](https://github.com/HolyArrs/HolyArrs):** sign in with the owner's account, or one that may change settings and manage the library, then Settings → API keys → create one named Rackward and copy it: it is shown once.
+  Keys made on that page can change things. Its API also makes **read-only** ones, which are enough here:
+  ```sh
+  H=http://10.0.1.132:6262; J=$(mktemp)          # HolyArrs' address
+  read -rp 'Name: ' N; read -rsp 'Password: ' P; echo
+  C=$(jq -n --arg n "$N" --arg p "$P" '{name:$n,password:$p}' | curl -sc "$J" -H 'Content-Type: application/json' -d @- "$H/api/v1/auth/login" | jq -r .csrf)
+  curl -sb "$J" -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"label":"Rackward","scopes":["read"]}' "$H/api/v1/auth/keys" | jq -r .key
+  curl -sb "$J" -H "X-CSRF-Token: $C" -X POST "$H/api/v1/auth/logout" >/dev/null; rm -f "$J"; unset P
+  ```
+  With two-factor sign-in on, this doesn't work: use a key from the page. To see that a key can't change anything,
+  `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H "X-Api-Key: <key>" "$H/api/v1/asks"` says 403.
+  Rackward sends only a fixed list of reads with either kind. Its port is 6262. Add the download client, Prowlarr, and the media server as well, each at the same address HolyArrs
+  uses for it: that is how Rackward draws the lines between them.
 - **qBittorrent:** no key, if *Settings → Web UI → Bypass authentication for clients in whitelisted IP
   subnets* lists the Rackward host (keep that list narrow: one /32, or your management network; never
   `0.0.0.0/0`). Rackward doesn't log in.
@@ -2367,7 +2396,7 @@ Where the keys are:
   address that keeps sending a wrong token, so Rackward waits 30 minutes before it tries a refused one again. Its
   default port, 19200, is scanned, so it's suggested under *Found on your network*.
 
-- **Custom app:** for an app Rackward doesn't know that sends requests to Seerr or Tofa, like a Discord bot. No key and no login: **Add a custom app**, a name,
+- **Custom app:** for an app Rackward doesn't know that sends requests to Seerr, HolyArrs or Tofa, like a Discord bot. No key and no login: **Add a custom app**, a name,
   and what it *runs on* (a container, VM, NAS app or machine Rackward already sees). It is up or down with that; whether the bot itself works isn't
   checked. If it has a web page, give its address as well: Rackward then checks that something answers there (any answer but a server error), and
   that decides. With neither, it says *not checked*. Its card stands before the app it *sends requests to*. Rackward can't tell which requests came through
@@ -2381,7 +2410,7 @@ its `plex.direct` name).
 
 | App | Folders |
 |---|---|
-| Radarr, Sonarr, Lidarr, Chaptarr | the downloads and their library, to read and write |
+| Radarr, Sonarr, Lidarr, Chaptarr, HolyArrs | the downloads and their library, to read and write |
 | qBittorrent, SABnzbd | the downloads, to read and write |
 | Bazarr, FileFlows | movies and TV, to read and write |
 | Plex, Emby, Jellyfin, Tofa, Navidrome, Audiobookshelf | their libraries; read-only is enough |
@@ -2421,6 +2450,7 @@ media:
     - { name: jellyfin, kind: jellyfin, url: "http://10.0.1.127:8096", api_key: "${RACKWARD_JELLYFIN_API_KEY}" }
     - { name: emby, kind: emby, url: "http://10.0.1.128:8096", api_key: "${RACKWARD_EMBY_API_KEY}" }
     - { name: tofa, kind: tofa, url: "http://10.0.1.129:33333", api_key: "${RACKWARD_TOFA_API_KEY}" }
+    - { name: holyarrs, kind: holyarrs, url: "http://10.0.1.132:6262", api_key: "${RACKWARD_HOLYARRS_API_KEY}" }
     - { name: Discord bot, kind: custom, runs_on: bot-01, sends_to: seerr, icon: discord }  # runs_on: the name of a device; url and icon: optional
 ```
 
@@ -2442,6 +2472,7 @@ media:
 | Plex | libraries and their folders, what is playing (a count), and the items the requests are about |
 | Emby, Jellyfin | the same as Plex: `/System/Info`, `/Library/VirtualFolders` (Emby: `…/Query`), `/Sessions` (only whether something plays; who watches what is dropped), `/ScheduledTasks` (only the library scan) and `/Items` |
 | Tofa | `/api/v1/system/info`, `/api/v1/libraries` (names, folders, sizes), `/api/v1/system/activity/now-playing` (only how many play; who watches what is dropped), `/api/v1/updates/status`, `/api/v1/libraries/<id>/scan/status` and `…/scan/runs` (the library scan), `/api/v1/media/files`, and, when it takes requests, `/api/v1/requests` (titles and how far they are; who asked and why one was declined are dropped). Radarr and Sonarr are then asked whether they have a requested title (`/api/v3/movie?tmdbId=…`, `/api/v3/series?tvdbId=…`) |
+| HolyArrs | `/api/v1/health` (version), `/api/v1/health/checks`, `/api/v1/health/disks`, `/api/v1/library-folders`, `/api/v1/downloaders`, `/api/v1/sources` and `/api/v1/media-servers` (only their names and addresses; the last needs an account that may change settings, and is left out without one), `/api/v1/downloads/view`, `/api/v1/needs-decision` (which titles and why), and `/api/v1/asks` (titles and how far they are); who asked, who decided, and their notes are dropped |
 | Custom app | its address, if you gave one: only whether something answers |
 
 **3. Check it:** the **Media** page draws the route with each app on it, and lists every followed request under what
@@ -2452,7 +2483,8 @@ it's waiting for, with a link to the page where you deal with it (the links use 
 port forwards don't matter), Seerr → Plex, Emby or Jellyfin by the server's own ID, Sonarr/Radarr → their download client
 and Prowlarr by address, Prowlarr → its apps and FlareSolverr/Byparr by address, and Sonarr/Radarr →
 FileFlows and the media server when the same file (path relative to each app's library) shows up in both. Tofa doesn't say which
-Radarr and Sonarr it uses: they are asked for each requested title by its TMDB or TVDB ID.
+Radarr and Sonarr it uses: they are asked for each requested title by its TMDB or TVDB ID. HolyArrs → its download client, Prowlarr
+and media server by address. It has several cards on the diagram: where titles are asked for, and where movies, shows, and music are found.
 
 **Stages of a request:** waiting for approval → sending to Sonarr/Radarr → (not released yet) →
 searching → downloading → importing → processing (FileFlows) → adding to the media server → ready to watch. With no
@@ -2462,12 +2494,13 @@ processing 2 h, adding 1 h, sending 30 min), or at once on an explicit failure (
 import blocked). When Sonarr or Radarr says why a finished download isn't imported, or nobody is sending a download,
 the page shows it as *held up* right away; it counts as stuck after the same time. If an app it waits on is **down**, it's *blocked*: held at its stage, and stuck
 after `stuck_after.blocked` (15 min). A request made in Tofa that neither
-Radarr nor Sonarr has *waits to be added*: Tofa keeps it in its list for someone to add by hand, so it never counts as stuck. Alert on `media_stage_down` and `media_request_stuck` (§12):
+Radarr nor Sonarr has *waits to be added*: Tofa keeps it in its list for someone to add by hand, so it never counts as stuck. HolyArrs says itself
+where each of its requests is, and Rackward takes its word; one it needs a decision for is stuck at once, and one it isn't told to keep up to date waits. Alert on `media_stage_down` and `media_request_stuck` (§12):
 a stopped stage gives one message, with every request stuck behind it folded in.
 
 ### Library & storage
 
-Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr, Chaptarr, Audiobookshelf and your media server (Plex, Emby, Jellyfin or Tofa) hold, shows qBittorrent's
+Media → **Library & storage** counts and sizes what Radarr, Sonarr, Lidarr, Chaptarr, HolyArrs, Audiobookshelf and your media server (Plex, Emby, Jellyfin or Tofa) hold, shows qBittorrent's
 torrents and SABnzbd's queue by state, and how much room each takes on your NAS. The same keys as above; nothing more to set up
 in the apps.
 
@@ -2480,6 +2513,7 @@ in the apps.
 | Plex | `/library/sections/{library}/all` (movies; shows and episodes), 500 at a time | every 15 min |
 | Emby, Jellyfin | `/Items` per library (movies; shows and episodes), 250 at a time | every 15 min |
 | Tofa | `/api/v1/media/files` per library, 1000 at a time | every 15 min |
+| HolyArrs | `/api/v1/titles` (every movie, show, and artist) | every 15 min |
 | qBittorrent | `/api/v2/torrents/info` (state, progress, size, save path; not names) | every round |
 | SABnzbd | `/api?mode=queue` and `mode=history` (state, progress, size; not names) | every round |
 
@@ -2871,6 +2905,9 @@ proxmox-backup-manager user create rackward@pbs --comment "Rackward read-only"
 proxmox-backup-manager acl update / Audit --auth-id rackward@pbs
 proxmox-backup-manager user generate-token rackward@pbs rackward
 proxmox-backup-manager acl update / Audit --auth-id 'rackward@pbs!rackward'
+# Sync jobs with a remote are left out of the list, without an error, for who can't see the remote:
+proxmox-backup-manager acl update /remote RemoteAudit --auth-id rackward@pbs
+proxmox-backup-manager acl update /remote RemoteAudit --auth-id 'rackward@pbs!rackward'
 ```
 Copy the token's `value` (a UUID). Verify (read-only):
 ```bash
@@ -2888,7 +2925,7 @@ collectors:
       insecure: true            # PBS's default self-signed certificate
 ```
 Read (GET only): `/version`, `/admin/datastore`, `/status/datastore-usage`, each store's `namespace`,
-`groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc`, and
+`groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc` (sync jobs that pull and that push), and
 `/nodes/localhost/tasks?typefilter=backup` (a backup that failed after a group's last good one).
 
 ### Duplicati, Kopia, Backrest, UrBackup

@@ -37,6 +37,11 @@ type ArcaneEnv struct {
 	LocalDockerEnabled *bool `json:"localDockerEnabled,omitempty"`
 }
 
+// off: nothing is read from it, and nothing is missed.
+func (e *ArcaneEnv) off() bool {
+	return !e.Enabled || !envID.MatchString(e.ID) || (e.LocalDockerEnabled != nil && !*e.LocalDockerEnabled)
+}
+
 // ArcaneContainer is one container.
 type ArcaneContainer struct {
 	ID      string       `json:"id"`
@@ -141,7 +146,7 @@ func readArcane(ctx context.Context, m *manager, raw collector.Raw) ([]string, e
 	}
 	var missing []string
 	for _, e := range envs {
-		if !e.Enabled || !envID.MatchString(e.ID) || (e.LocalDockerEnabled != nil && !*e.LocalDockerEnabled) {
+		if e.off() {
 			continue
 		}
 		label := "environment " + e.Name
@@ -235,7 +240,10 @@ func arcaneEnvs(raw collector.Raw) ([]envFiles, error) {
 	for _, e := range envs {
 		dir := managerDir(e.ID)
 		if _, ok := raw[dir+FileContainers]; !ok {
-			continue // off, down or not read
+			if !e.off() {
+				out = append(out, envFiles{id: e.ID, unread: true}) // listed in _missing.txt
+			}
+			continue
 		}
 		f := envFiles{id: e.ID, name: e.Name}
 		var cts []ArcaneContainer
@@ -246,6 +254,7 @@ func arcaneEnvs(raw collector.Raw) ([]envFiles, error) {
 			return nil, err
 		}
 		f.cts, f.nets = arcaneContainers(cts), toNetworks(nets)
+		f.whole = wholeCount(f.info.Containers, len(cts))
 		for _, im := range imgs {
 			f.imgs = append(f.imgs, Image(im))
 		}

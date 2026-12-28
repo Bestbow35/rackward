@@ -434,7 +434,7 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 	for _, rk := range racks {
 		for _, it := range rk.Items {
 			b.items[it.ID] = it
-			b.racks[it.ID] = rk.Name + " · U" + strconv.Itoa(it.Position)
+			b.racks[it.ID] = rk.Name + " · " + rackSpot(rk, it)
 		}
 	}
 	b.addCables(rackCables)

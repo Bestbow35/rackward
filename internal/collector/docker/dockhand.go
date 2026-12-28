@@ -28,6 +28,8 @@ type DockhandHost struct {
 	HostName  string `json:"hostname,omitempty" scrub:"name"` // the Docker host's
 	IPAddress string `json:"ipAddress,omitempty"`             // of the local one only when Dockhand was told (DOCKHAND_HOST_IP)
 	Platform  string `json:"platform,omitempty"`              // its system; "linux" for the local one
+	// Containers is how many there are, stopped ones too. 0 also when Docker didn't say.
+	Containers *int `json:"dockerContainers,omitempty"`
 }
 
 // DockhandContainer is one entry of GET /api/containers?env=<id>.
@@ -143,7 +145,8 @@ func dockhandEnvs(raw collector.Raw) ([]envFiles, error) {
 	for _, e := range envs {
 		dir := managerDir(strconv.Itoa(e.ID))
 		if _, ok := raw[dir+FileContainers]; !ok {
-			continue // down or not read: listed in _missing.txt
+			out = append(out, envFiles{id: strconv.Itoa(e.ID), unread: true}) // listed in _missing.txt
+			continue
 		}
 		var h DockhandHost
 		var cts []DockhandContainer
@@ -154,6 +157,7 @@ func dockhandEnvs(raw collector.Raw) ([]envFiles, error) {
 			return nil, err
 		}
 		f := envFiles{id: strconv.Itoa(e.ID), name: e.Name, nets: toNetworks(nets), info: Info{Name: h.HostName, OperatingSystem: h.Platform}}
+		f.whole = wholeCount(h.Containers, len(cts)) && len(cts) > 0
 		if h.HostName == "unknown" {
 			f.info.Name = ""
 		}
