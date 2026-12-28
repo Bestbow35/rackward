@@ -136,6 +136,17 @@ func (f *Finder) device(host, proxy string) string {
 // service finds the service a backend reaches: a service of the device on
 // that port, or a check aimed at that host and port.
 func (f *Finder) service(dev, host string, port int) *store.Service {
+	// A container is asked at its own port by its neighbours; the check is at the one its host publishes.
+	for _, h := range f.st.Services {
+		if dev == "" || h.DeviceID != dev || h.Inner != port || port == 0 {
+			continue
+		}
+		for i := range f.svcs {
+			if v := &f.svcs[i]; v.OnPort(dev, h.Port) {
+				return v
+			}
+		}
+	}
 	for i := range f.svcs {
 		if v := &f.svcs[i]; dev != "" && v.OnPort(dev, port) {
 			return v

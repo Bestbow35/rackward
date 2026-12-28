@@ -202,12 +202,18 @@ func parseDocker(snap *collector.Snapshot, raw collector.Raw, hostIfs map[string
 		}
 		// Port hints: what it publishes on the host (or listens on with its own address), and its WebUI.
 		seen := map[int]bool{}
+		inner := map[int]int{} // published port → the container's own, when they differ
+		for _, p := range c.Ports {
+			if strings.EqualFold(p.Type, "tcp") && p.PublicPort > 0 && p.PublicPort != p.PrivatePort {
+				inner[p.PublicPort] = p.PrivatePort
+			}
+		}
 		hint := func(port int, scheme string) {
 			if port <= 0 || port > 65535 || seen[port] {
 				return
 			}
 			seen[port] = true
-			snap.Services = append(snap.Services, model.Service{DeviceKey: g.Key, Port: port, Protocol: scheme, Source: Kind})
+			snap.Services = append(snap.Services, model.Service{DeviceKey: g.Key, Port: port, Inner: inner[port], Protocol: scheme, Source: Kind})
 		}
 		if u, err := url.Parse(c.WebUIURL); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
 			if p, err := strconv.Atoi(u.Port()); err == nil {

@@ -41,6 +41,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   API; `WithServicePorts` puts them among a state's hints for `checks.Targets`. `DeleteService` forgets the service's port too.
   `SaveNames` (migration `00074`, decision 0143): the domain names of a cluster's apps and behind a proxy (0169), source `name`, one per device and name; several can share a port, and they never collide with the
   scanned service there. A removed one is remembered in `service_removed.host`. `service_hint.addr`: where a port is asked when it isn't the device's or its host's address.
+  `service_hint.inner_port` (migration `00083`, decision 0169): a container's own port when it is published under another number.
   `EditCheck` is the API's edit. `SaveCheckResults` writes a round in **one transaction**: `check_result`,
   check state, the touched hours' `check_rollup` (recomputed from raw results: exact counts + p95), events.
   `PruneChecks` applies retention. Events from cycles and check rounds share `insertEvents` (`service_id` set).

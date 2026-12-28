@@ -278,7 +278,10 @@ type Service struct {
 	URL       string `json:"url,omitempty"`
 	// Addr is where the port answers when that is neither the device's own address nor its host's: an app of a cluster, on
 	// one of the cluster's nodes or its load balancer's address (decision 0143).
-	Addr   string `json:"addr,omitempty"`
+	Addr string `json:"addr,omitempty"`
+	// Inner is a container's own port when its host publishes it under another number: what a reverse proxy on the same
+	// Docker network asks (decision 0169). 0 = the same, or not known.
+	Inner  int    `json:"inner,omitempty"`
 	Source string `json:"source"`
 }
 

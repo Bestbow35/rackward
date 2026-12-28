@@ -215,29 +215,31 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 		// a port bound to the host's loopback can't be reached from here.
 		// On the host's network Docker lists none: what the image declares.
 		seen := map[int]bool{}
-		hint := func(port int) {
+		hint := func(port, inner int) {
 			if port <= 0 || port > 65535 || seen[port] {
 				return
 			}
 			seen[port] = true
-			snap.Services = append(snap.Services, model.Service{DeviceKey: key, Port: port, Source: snap.Kind})
+			snap.Services = append(snap.Services, model.Service{DeviceKey: key, Port: port, Inner: inner, Source: snap.Kind})
 		}
 		for _, p := range c.Ports {
 			if !strings.EqualFold(p.Type, "tcp") {
 				continue
 			}
-			port := p.PublicPort
+			port, inner := p.PublicPort, 0
 			if port == 0 && own {
 				port = p.PrivatePort
+			} else if port != p.PrivatePort {
+				inner = p.PrivatePort
 			}
 			if a, err := netip.ParseAddr(p.IP); err == nil && a.IsLoopback() {
 				continue
 			}
-			hint(port)
+			hint(port, inner)
 		}
 		if up && hostNetwork(&c) {
 			for _, port := range rules.hostPorts(&c) {
-				hint(port)
+				hint(port, 0)
 			}
 		}
 		if up && len(seen) == 0 {
