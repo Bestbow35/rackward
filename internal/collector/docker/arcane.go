@@ -256,7 +256,7 @@ func arcaneEnvs(raw collector.Raw) ([]envFiles, error) {
 		f.cts, f.nets = arcaneContainers(cts), toNetworks(nets)
 		f.whole = wholeCount(f.info.Containers, len(cts))
 		for _, im := range imgs {
-			f.imgs = append(f.imgs, Image(im))
+			f.imgs = append(f.imgs, Image{ID: im.ID, RepoTags: im.RepoTags, RepoDigests: im.RepoDigests})
 		}
 		out = append(out, f)
 	}

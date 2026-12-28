@@ -40,6 +40,28 @@ func routes(s *collector.Snapshot) map[string]model.Route {
 	return m
 }
 
+// What Caddy 2.6 and 2.11 make of forward_auth, "name:8444" and "http://name:8081".
+func TestCaddyLoginAndPorts(t *testing.T) {
+	s, err := ParseCaddy("c", collector.Raw{"config.json": []byte(`{"apps":{"http":{"servers":{
+	"a":{"listen":[":443"],"routes":[{"match":[{"host":["app.example.com"]}],"handle":[{"handler":"subroute","routes":[{"handle":[
+		{"handler":"reverse_proxy","rewrite":{"method":"GET","uri":"/api/authz/forward-auth"},"handle_response":[{"match":{"status_code":[2]}}],"upstreams":[{"dial":"localhost:9091"}]},
+		{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3000"}]}]}]}]}]},
+	"b":{"listen":[":8444"],"routes":[{"match":[{"host":["odd.example.com"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3001"}]}]}]},
+	"c":{"listen":[":8081"],"automatic_https":{"skip":["plain.example.com"]},"routes":[{"match":[{"host":["plain.example.com"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3002"}]}]}]},
+	"d":{"listen":[":80"],"routes":[{"match":[{"host":["old.example.com"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"10.0.2.15:3003"}]}]}]}
+	}}}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := routes(s)
+	if len(s.Routes) != 4 || r["app.example.com"].Backend != "http://10.0.2.15:3000" {
+		t.Errorf("routes %+v", s.Routes)
+	}
+	if !r["odd.example.com"].TLS || r["plain.example.com"].TLS || r["old.example.com"].TLS {
+		t.Errorf("TLS: %+v", s.Routes)
+	}
+}
+
 func TestParseCaddy(t *testing.T) {
 	s, err := ParseCaddy("caddy-01", load(t, "caddy"))
 	if err != nil {

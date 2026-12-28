@@ -225,6 +225,17 @@ func TestPortainerWholeLists(t *testing.T) {
 	}
 }
 
+// A standard Portainer user's token lists no containers at all, and Portainer doesn't call that an error.
+func TestPortainerSeesNone(t *testing.T) {
+	snap, err := ParsePortainer("portainer", collector.Raw{FileEnvironments: []byte(`[{"Id": 1, "Name": "local", "Type": 1, "Status": 1}]`),
+		"env/1/" + FileInfo: []byte(`{"Name": "docker-01", "Containers": 12}`), "env/1/" + FileContainers: []byte(`[]`)})
+	if err != nil || len(snap.GuestLists) != 0 || !slices.ContainsFunc(snap.Warnings, func(w string) bool {
+		return strings.Contains(w, "docker-01: Docker has 12 containers")
+	}) {
+		t.Errorf("%+v, %v", snap, err)
+	}
+}
+
 // Whose port it is must be certain: two host-network containers that declare the same one get neither.
 func TestHostNetworkPorts(t *testing.T) {
 	host := func(id, image, state string) Container {
@@ -254,6 +265,19 @@ func TestHostNetworkPorts(t *testing.T) {
 	none := Container{State: "running", Ports: []Port{{PrivatePort: 5432, Type: "tcp"}, {PrivatePort: 53, Type: "udp"}}}
 	if got := newPortRules(nil, nil).note(&none, false); got != model.PortNoteNone {
 		t.Errorf("exposed but not published: %q", got)
+	}
+}
+
+// Podman: two digests per image, and Digest says which one the tag has (seen on 5.4.2).
+func TestImageOfPodman(t *testing.T) {
+	c := Container{Image: "docker.io/x/app:latest", ImageID: "i"}
+	im := Image{ID: "i", RepoDigests: []string{"docker.io/x/app@sha256:arch", "docker.io/x/app@sha256:index"}, Digest: "sha256:index"}
+	if _, d := imageOf(c, map[string]Image{"i": im}); d != "sha256:index" {
+		t.Errorf("digest = %q", d)
+	}
+	im.RepoDigests = im.RepoDigests[:1]
+	if _, d := imageOf(c, map[string]Image{"i": im}); d != "sha256:arch" {
+		t.Errorf("only one: %q", d)
 	}
 }
 

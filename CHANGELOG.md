@@ -13,6 +13,12 @@ source carries; set it to the new number with the release's section.
 - **Pangolin works.** In v1.26.0 the source failed with "this isn't the integration API" on any Pangolin with its usual database. Now tried on a real one.
 - **Kopia works,** as a source and on Home. In v1.26.0 it answered every question with "check credentials". Duplicati, Backrest and UrBackup were tried on real ones too.
 - **Home:** the Arcane widget works with Arcane 3, and with a source's key the Arcane and Pangolin widgets show what that key may read and name the permission that is missing for the rest.
+- **Docker, Podman and Portainer, tried on real ones,** and so are the restart actions for containers and services. With a Portainer token that may see no containers, *Test* now says so
+  instead of finding nothing.
+- **Updates:** a build number is no longer taken for a newer version (Komodo's 254622078), and a Podman container on the newest image no longer counts as outdated.
+- **Pi-hole, AdGuard Home, Technitium and Caddy, tried on real ones.** Technitium's DHCP reservations now show, and name their device, also while the device is off.
+- **Domains:** a name that a proxy sends to `localhost` leads to the container behind that port. With Caddy, a login in front (Authelia, authentik) is no longer shown as the app, and sites on
+  a port other than 443 count as HTTPS.
 - **Exposure:** a web server's start page no longer counts as an app with its own login. Dockhand and Arcane are recognised by their pages, and NPMplus, Proxmox Datacenter Manager, Termix,
   CasaOS and Umbrel count as apps that manage your lab.
 - **Komodo, Arcane and Dockhand, tried on real ones.** A Docker host whose agent calls its manager (the usual setup of Komodo 2 and Arcane 3) now joins its own VM instead of standing beside

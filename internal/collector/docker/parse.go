@@ -110,6 +110,9 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 	if err := unmarshal(raw, dir+FileContainers, &cts, true); err != nil {
 		return err
 	}
+	if info.Containers != nil && *info.Containers > 0 && len(cts) == 0 {
+		snap.Warnf("%s: Docker has %d containers, but this login may see none of them", cmp.Or(info.Name, fallback), *info.Containers)
+	}
 	var imgs []Image
 	if err := unmarshal(raw, dir+FileImages, &imgs, false); err != nil {
 		return err
@@ -308,11 +311,20 @@ func imageOf(c Container, byID map[string]Image) (ref, digest string) {
 	if !ok || len(im.RepoDigests) == 0 {
 		return ref, ""
 	}
-	// The digest of the repository the reference names, else the first.
+	// The digest of the repository the reference names, else the first. Podman lists two per image, one for all
+	// processors and one for this machine's, and says in Digest which one it pulled: that's what a registry answers for the tag.
 	pick := im.RepoDigests[0]
 	want := repoOf(ref)
+	found := false
 	for _, d := range im.RepoDigests {
-		if repo, _, _ := strings.Cut(d, "@"); repo == want {
+		repo, dg, _ := strings.Cut(d, "@")
+		if repo != want {
+			continue
+		}
+		if !found {
+			pick, found = d, true
+		}
+		if dg == im.Digest {
 			pick = d
 			break
 		}

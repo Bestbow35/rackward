@@ -65,6 +65,7 @@ type Image struct {
 	ID          string   `json:"Id"`
 	RepoTags    []string `json:"RepoTags,omitempty"`
 	RepoDigests []string `json:"RepoDigests,omitempty"` // "nginx@sha256:…"
+	Digest      string   `json:"Digest,omitempty"`      // Podman only: which of the RepoDigests the registry's tag has
 }
 
 // ImagePorts is the TCP ports one image declares: all that is kept of

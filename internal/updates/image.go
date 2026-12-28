@@ -68,7 +68,7 @@ func NewerTag(current string, tags []string) string {
 	sh := shape(current)
 	best := ""
 	for _, t := range tags {
-		if shape(t) != sh || Compare(t, current) <= 0 {
+		if shape(t) != sh || Compare(t, current) <= 0 || otherNumbering(t, current) {
 			continue
 		}
 		if best == "" || Compare(t, best) > 0 {
@@ -76,6 +76,13 @@ func NewerTag(current string, tags []string) string {
 		}
 	}
 	return best
+}
+
+// otherNumbering: a tag that is a build number or a date beside version numbers: "254622078" is no newer "2" (Komodo has
+// both). A year after a version ("9" → "2026") still counts.
+func otherNumbering(tag, current string) bool {
+	digits := func(s string) int { return len(parts(s)[0]) }
+	return digits(tag) > digits(current)+3
 }
 
 // maxFollow caps how many tags are asked for to find what "latest" is.
@@ -92,7 +99,7 @@ func Follow(current string, tags []string) []string {
 	sh := shape(current)
 	var newer []string
 	for _, t := range tags {
-		if shape(t) == sh && Compare(t, current) > 0 && !slices.Contains(newer, t) {
+		if shape(t) == sh && Compare(t, current) > 0 && !otherNumbering(t, current) && !slices.Contains(newer, t) {
 			newer = append(newer, t)
 		}
 	}

@@ -177,6 +177,20 @@ func TestParseTechnitium(t *testing.T) {
 		t.Errorf("names = %v (a disabled record names nothing)", hintNames(snap))
 	}
 	raw := load(t, "technitium/synthetic-13")
+	// A reservation in use is listed once; one that isn't comes from the scope (seen on 15.6).
+	raw[TScopeDir+"1.json"] = []byte(`{"status":"ok","response":{"name":"Default","routerAddress":"10.0.2.1","reservedLeases":[
+		{"hostName":"printer-02","hardwareAddress":"02-00-00-00-03-02","address":"10.0.2.21"},
+		{"hostName":"scanner","hardwareAddress":"02-00-00-00-03-09","address":"10.0.2.22"}]}}`)
+	snap, err = ParseTechnitium("technitium", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x := snap.DNS[0]; len(x.Leases) != 3 || x.Pools[0].Gateway != "10.0.2.1" {
+		t.Errorf("leases = %+v, pools = %+v", x.Leases, x.Pools)
+	}
+	if l := leaseAt(snap.DNS[0], "10.0.2.22"); l == nil || !l.Static || l.Hostname != "scanner" || l.MAC != "02:00:00:00:03:09" {
+		t.Errorf("unused reservation = %+v", l)
+	}
 	raw[TFileSettings] = []byte(`{"status":"ok","response":{"version":"13.6","enableBlocking":true,"temporaryDisableBlockingTill":"2026-11-25T12:10:00Z"}}`)
 	if snap, _ = ParseTechnitium("t", raw); snap.DNS[0].Blocking != "off" || snap.DNS[0].BlockingUntil == nil {
 		t.Errorf("temporarily off = %+v", snap.DNS[0])

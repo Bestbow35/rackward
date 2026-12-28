@@ -66,7 +66,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Service checks (guest IPs, probing, checks) | PVE 9.2 guests (15 LXC, 9 VM) | ✅ every step in §11 and the §2 guest-IP calls (2026-11-21) |
 | Proxies, tunnels, certificates (§11b) | Nginx Proxy Manager 2.17.1, Cloudflare Tunnel API | ✅ routes, chains to the switch port, certificates by handshake; a 90-day certificate with 2 days left → 1 alert, renewed → 1 recovery (2026-11-23) |
 | Traefik (§11b) | Traefik 3.6.25 (a contributor's) | ✅ 57 routers: 47 listed, the other 10 rightly left out (internal services, a second router for the same address, a `HostRegexp` without a name) (2026-12-27) |
-| Caddy (§11b) | — | ⚠️ written from its docs (synthetic fixtures) |
+| Caddy (§11b) | Caddy 2.6.2 (Debian's) and 2.11.9 | ✅ the read-only window (changes and other paths answer 403); one and several names, wildcard sites, `handle_path`, two targets, an HTTPS target, a login in front, other ports; certificates of its local CA (2026-12-28) |
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19) |
@@ -112,10 +112,10 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
-| Pi-hole, AdGuard Home, Technitium, Kea (§5d) | — | ⚠️ written from their API docs (synthetic fixtures), except Kea: ✅ 3.0.4 on its own http socket, with a pool, a reservation and a lease (2026-12-26); naming and one-alert-on-stop checked end to end against a fake Pi-hole; no DNS server of these in the lab |
+| Pi-hole, AdGuard Home, Technitium, Kea (§5d) | Pi-hole 6.7, AdGuard Home 1.0.3, Technitium 15.6.2; Kea 3.0.4 | ✅ records, upstreams, pools, leases and reservations with a real DHCP client on a closed network, client names, blocking switched off, a stopped server, wrong logins, Technitium's view-only token (2026-12-28); Kea with a pool, a reservation and a lease (2026-12-26). ⚠️ Kea 2 |
 | Linux hosts: node_exporter (§7a) | node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ⚠️ the system, disks, memory and processor read live there; disk health, arrays, temperatures, updates and restarts from node_exporter's own test output and the scripts' source code. No own host yet |
-| Docker hosts (§8) | Docker Engine 29.7.2 (API 1.55, a contributor's), through a proxy that passes only the paths needed | ✅ 46 containers, their state and 35 health checks the same as Docker says; image digests not checked (the proxy didn't pass `/images/json`) (2026-12-27) |
-| Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Portainer in the lab |
+| Docker hosts (§8) | Docker 29.10.2 and rootless Podman 5.4.2 on Debian 13; Docker Engine 29.7.2 (a contributor's) | ✅ containers, states, images, digests, ports, health checks, macvlan and ipvlan addresses, a container in another's network, `homepage.*` labels the same as Docker says; the proxy refuses changes, and the firewall rule holds after a Docker restart; a stop, start and deletion give one event each (2026-12-28); 46 containers and 35 health checks (2026-12-27). Podman doesn't report health checks |
+| Portainer (§8a) | Portainer Community Edition 2.45.6 | ✅ its own host and one behind an agent: the same as Docker says; an environment that is down keeps its containers; a wrong token, and a standard user's token that sees nothing (2026-12-28). ⚠️ Business Edition, edge agents and Swarm: from its API reference (2.27) |
 | Komodo (§8c), Arcane (§8c), Dockhand (§8c) | Komodo 2.4.0, Arcane 3.5.1, Dockhand 1.0.62 (free edition) on Docker 29.10.2, Debian 13 | ✅ all three on the same two hosts, the second behind each one's agent: containers, states, images, digests, ports and health checks the same as Docker says; stopped, started, deleted, a host cut off, wrong keys, a Komodo key that can only read (2026-12-28). ⚠️ Komodo 1 and 2.2, Arcane 1.20, swarm services and Dockhand's paid roles: from their source and stand-ins |
 | Pangolin (§11b) | Pangolin 1.28.3, community edition, SQLite | ✅ 211 names over two pages; sign-in, PIN, password, header login, e-mail code, open, off, no target, a TCP port, each compared with what a visitor gets; wrong key and organization; a key that can only list (2026-12-28, a test domain on the LAN). ⚠️ 1.0 and 1.12, wildcard names, client certificates, sites behind Newt: from its source and a stand-in |
 | Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
@@ -125,7 +125,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Logs: UniFi system log (§14a) | UniFi OS console (UDM-SE), View Only account | ✅ `system-log/all`: admin access with IP, changes, clients, Teleport VPN, firewall blocks, STP flap (2026-11-22) |
 | Logs: RouterOS `/rest/log` (§14a) | — | ⚠️ written from MikroTik docs (synthetic fixture) |
 | Logs: syslog listener (§14a) | `logger` (util-linux) on the Rackward host, UDP and TCP | ✅ SSH failure, sudo and link-down lines received and sorted (2026-11-22) |
-| Actions (§14h): Wake-on-LAN, Proxmox guest power, Docker / Portainer restart, SSH service restart, UniFi AP reboot and PoE cycle, qBittorrent pause, upgrade | Proxmox VE, Docker Engine, Portainer, UniFi and qBittorrent API docs; stand-ins in tests (an in-process SSH server for the restart) | ⚠️ not yet run against live systems |
+| Actions (§14h): Wake-on-LAN, Proxmox guest power, Docker / Portainer restart, SSH service restart, UniFi AP reboot and PoE cycle, qBittorrent pause, upgrade | Proxmox VE, Docker Engine, Portainer, UniFi and qBittorrent API docs; stand-ins in tests (an in-process SSH server for the restart) | ✅ restarts of containers (Docker 29.10 through its own proxy, Portainer 2.45.6 with an agent) and of a service over SSH (Debian 13); refused: a changed host key, another Docker host at the address, anything not listed (2026-12-28). ⚠️ the others not yet run against live systems |
 
 When you verify an unverified section, update this table.
 
@@ -934,8 +934,7 @@ collectors:
 
 ## 5d. DNS and DHCP servers (Pi-hole, AdGuard Home, Technitium, Kea)
 
-> ⚠️ Not yet verified on a live server (the lab's DNS and DHCP are the UniFi gateway's). Written from each
-> server's API documentation, tested on synthetic fixtures and end to end against a fake Pi-hole (decision 0030).
+> ✅ Tried on real ones: Pi-hole 6.7, AdGuard Home 1.0.3 and Technitium 15.6 (2026-12-28), Kea 3.0.4 (2026-12-26). Decision 0030.
 
 **What you get**, whichever server you add:
 - **Real names for your devices.** A DHCP reservation's name, a local DNS record (`nas.lan → 10.0.0.20`), or a
@@ -954,7 +953,7 @@ The server itself merges with the guest or device that has the address in its UR
 
 ### Pi-hole (v6)
 Pi-hole 5 isn't supported (no REST API): update first. Pi-hole has no read-only login. Create an **app password**:
-*Settings › Web interface / API* (expert mode) › **Configure app password** › copy it (shown once) to
+*Settings › Web interface / API* (switch *Basic* at the top right to *Expert*) › **Configure app password** › copy it (shown once) to
 `RACKWARD_PIHOLE_PASSWORD`. Rackward logs in once (`POST /api/auth`, the only non-GET request it sends), keeps the
 session, and otherwise sends GET requests only: `/api/info/version`, `/api/info/host`, `/api/config/dns`,
 `/api/config/dhcp`, `/api/dhcp/leases`, `/api/dns/blocking`. A Pi-hole without a password needs none.
@@ -974,12 +973,12 @@ curl -s -u rackward:'<password>' http://10.0.0.6:3000/control/status
 
 ### Technitium DNS Server
 1. *Administration › Groups › Add* `rackward`, then *Administration › Permissions*: give it **View** only on
-   Dashboard, Zones, Settings and DHCP Server. Zones also have their own permissions: View there too.
+   Dashboard, Zones, Settings and DHCP Server. Each zone also has its own permissions: give the group View there too, or its records stay out.
 2. *Administration › Users › Add* `rackward` (a long random password), member of that group only.
 3. *Administration › Sessions › Create Token* for `rackward`; copy it (shown once) to `RACKWARD_TECHNITIUM_TOKEN`.
 
 The group can only view, so Technitium refuses any change. Rackward sends GET requests only: settings, the zone
-list, the records of your own primary zones (not reverse or built-in ones; up to 20), DHCP scopes and leases. The
+list, the records of your own primary zones (not reverse or built-in ones; up to 20), DHCP scopes with their reservations, and leases. The
 token goes in the query string, as Technitium's API expects; Rackward never logs a URL.
 ```sh
 curl -s "http://10.0.0.7:5380/api/settings/get?token=$RACKWARD_TECHNITIUM_TOKEN" | head -c 200
@@ -1533,8 +1532,7 @@ collectors:
 
 ## 8. Docker hosts (optional)
 
-> ⚠️ Not yet verified on a live Docker host (the lab has none). Written from the Docker Engine API reference (1.51)
-> and tested on synthetic fixtures and over HTTP against a fake engine.
+> ✅ Tried on real hosts: Docker 29.10 on Debian 13 with the proxy and firewall rule below, and rootless Podman 5.4 (2026-12-28).
 
 Skip this section unless you have machines running Docker (or Podman) whose containers you want to see. Rackward
 reads each host's Engine API.
@@ -1600,7 +1598,8 @@ EOF
 systemctl daemon-reload && systemctl enable --now rackward-proxy-firewall
 ```
 Check from a third computer that port 2375 times out. **Podman:** run its Docker-compatible service (`systemctl --user enable --now
-podman.socket`) and point the same proxy at that socket.
+podman.socket`, and `loginctl enable-linger` so it runs without you signed in) and mount `/run/user/<uid>/podman/podman.sock` into the proxy instead. Podman's list doesn't say whether health checks
+pass, so its containers have no health item. Rootless Podman's ports obey the machine's own firewall: use `ufw` there instead of the service above.
 
 Docker on the **Rackward host itself**: `unix:///var/run/docker.sock` works, but Rackward's user must then be in the
 `docker` group, which is root on that machine. Prefer the proxy on `127.0.0.1` there too.
@@ -1632,7 +1631,7 @@ collectors:
 
 ## 8a. Portainer
 
-> ⚠️ Not yet verified on a live Portainer (the lab has none). Written from Portainer's API reference (2.27).
+> ✅ Tried on Portainer Community Edition 2.45.6 with its own host and an agent (2026-12-28). Business Edition and edge agents aren't.
 
 **Rackward reads** every Docker environment one Portainer server manages, through Portainer's own Docker proxy
 (`/api/endpoints/<id>/docker/…`): the same reads as §8 per environment, GET only, with an access token. Local-socket
@@ -2104,8 +2103,8 @@ a row per port or per cable), which the map, Racks, Models and each device's pag
 ## 11b. Reverse proxies, tunnels and certificates
 
 > ✅ Verified 2026-11-23 against the dev lab: Nginx Proxy Manager 2.17.1 (native LXC, View Only user) and
-> Cloudflare Tunnel (5 tunnels, 12 hostnames, a Tunnel-Read-only token). ⚠️ Caddy and Traefik are written
-> from their docs and tested on sample data only.
+> Cloudflare Tunnel (5 tunnels, 12 hostnames, a Tunnel-Read-only token). ✅ Caddy 2.6 and 2.11 (2026-12-28) and
+> Traefik 3.6 (a contributor's) are tried on real ones.
 
 Add your reverse proxy or tunnel as a source and Rackward shows, on **Domains**, every name it serves, the
 certificate behind it, and the path from the name to the switch port: *domain → proxy → service → guest →
@@ -2144,7 +2143,8 @@ Instead add a **read-only window** to your Caddyfile: a site on another port tha
 curl -s -u rackward:a-password http://<caddy>:2020/config/ | head -c 200     # JSON
 curl -s -o /dev/null -w '%{http_code}\n' -u rackward:a-password -X POST http://<caddy>:2020/load   # 403
 ```
-Source: **Caddy**, address `http://<caddy>:2020`, user `rackward` and the password.
+Source: **Caddy**, address `http://<caddy>:2020`, user `rackward` and the password. Debian's own package is 2.6: write `basicauth` there. Names that only serve files or redirect aren't listed:
+nothing stands behind them. A login in front (`forward_auth`) isn't shown as the app.
 
 ### Nginx Proxy Manager
 
@@ -3273,7 +3273,8 @@ point and power-cycling a port also need the target's name typed. Nothing ever r
 | `download_pause` | Pause or resume every torrent in qBittorrent | qBittorrent's web login |
 | `rackward_upgrade` | Install a newer Rackward release | a root helper from the installer |
 
-> ⚠️ Not yet verified on live systems: written from each API's documentation and tested against stand-ins.
+> ✅ `container_restart` and `service_restart` are tried on real systems (2026-12-28). ⚠️ The other kinds are written from each
+> API's documentation and tested against stand-ins.
 
 ### Rules
 - Actions are set in **`config.yaml` only**, never in the app: a web login can't give itself write access.

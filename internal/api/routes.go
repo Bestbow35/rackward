@@ -420,7 +420,24 @@ func (c *chainer) serviceFor(dev, host string, port int) *store.Service {
 			return v
 		}
 	}
-	return nil
+	// "localhost" or a name: a container that publishes the port on the machine's own address.
+	var found *store.Service
+	for i := range c.svcs {
+		v := &c.svcs[i]
+		x := c.ix.devices[v.DeviceID]
+		if dev == "" || v.Port != port || x == nil || x.ParentID != dev || x.GuestKind != model.GuestContainer {
+			continue
+		}
+		h, _, err := net.SplitHostPort(targetHostPort(v.Check.Target))
+		if err != nil || !slices.Contains(c.byIP[h], dev) {
+			continue // an address of its own (macvlan)
+		}
+		if found != nil {
+			return nil
+		}
+		found = v
+	}
+	return found
 }
 
 func targetHostPort(t string) string {

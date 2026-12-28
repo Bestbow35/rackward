@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,18 +18,22 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// Technitium raw files. Each zone's records go in zones/<n>.json (numbered,
-// so no zone name is in a file name).
+// Technitium raw files. Each zone's records go in zones/<n>.json and each scope's settings in scopes/<n>.json
+// (numbered, so no name is in a file name).
 const (
 	TFileSettings = "settings.json" // GET /api/settings/get
 	TFileZones    = "zones.json"    // GET /api/zones/list
 	TFileScopes   = "scopes.json"   // GET /api/dhcp/scopes/list
 	TFileLeases   = "leases.json"   // GET /api/dhcp/leases/list
 	TZoneDir      = "zones/"
+	TScopeDir     = "scopes/" // GET /api/dhcp/scopes/get
 )
 
-// maxZones bounds the zones whose records are read per cycle.
-const maxZones = 20
+// maxZones bounds the zones whose records are read per cycle, maxScopes the DHCP scopes.
+const (
+	maxZones  = 20
+	maxScopes = 20
+)
 
 // TechnitiumWireType is the wire type for a Technitium raw file.
 func TechnitiumWireType(file string) any {
@@ -43,6 +48,8 @@ func TechnitiumWireType(file string) any {
 		return &TResponse[TLeases]{}
 	case strings.HasPrefix(file, TZoneDir):
 		return &TResponse[TRecords]{}
+	case strings.HasPrefix(file, TScopeDir):
+		return &TResponse[TScope]{}
 	}
 	return nil
 }
@@ -167,6 +174,28 @@ func (t *Technitium) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 		raw[file] = b
 	}
+	var sc TResponse[TScopes]
+	_ = json.Unmarshal(raw[TFileScopes], &sc)
+	n = 0
+	for _, x := range sc.Response.Scopes {
+		if !x.Enabled {
+			continue
+		}
+		if n++; n > maxScopes {
+			missing = append(missing, fmt.Sprintf("reservations: only the first %d scopes are read", maxScopes))
+			break
+		}
+		file := TScopeDir + strconv.Itoa(n) + ".json"
+		b, err := t.get(ctx, "/api/dhcp/scopes/get", url.Values{"name": {x.Name}}, file)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			missing = append(missing, "reservations of "+x.Name+": "+err.Error())
+			continue
+		}
+		raw[file] = b
+	}
 	stamp(raw, t.base, t.now(), missing)
 	return raw, nil
 }
@@ -221,10 +250,21 @@ func ParseTechnitium(name string, raw collector.Raw) (*collector.Snapshot, error
 	if _, err := unmarshal(raw, TFileScopes, &sc, false); err != nil {
 		return nil, err
 	}
+	scopes := map[string]TScope{}
+	for _, f := range raw.Files() {
+		if !strings.HasPrefix(f, TScopeDir) {
+			continue
+		}
+		var one TResponse[TScope]
+		if _, err := unmarshal(raw, f, &one, true); err != nil {
+			return nil, err
+		}
+		scopes[one.Response.Name] = one.Response
+	}
 	for _, x := range sc.Response.Scopes {
 		if x.Enabled {
 			in.DHCP = true
-			in.Pools = append(in.Pools, rangePool(x.Name, x.StartingAddress, x.EndingAddress, x.SubnetMask, ""))
+			in.Pools = append(in.Pools, rangePool(x.Name, x.StartingAddress, x.EndingAddress, x.SubnetMask, scopes[x.Name].RouterAddress))
 		}
 	}
 	var ls TResponse[TLeases]
@@ -239,6 +279,16 @@ func ParseTechnitium(name string, raw collector.Raw) (*collector.Snapshot, error
 			x.Expires = &t
 		}
 		in.Leases = append(in.Leases, x)
+	}
+	// A reservation nobody uses right now isn't in the lease list.
+	for _, name := range sortedKeys(scopes) {
+		for _, r := range scopes[name].ReservedLeases {
+			if !slices.ContainsFunc(in.Leases, func(l model.Lease) bool {
+				return l.Static && l.Network == name && l.IP == r.Address
+			}) {
+				in.Leases = append(in.Leases, model.Lease{Network: name, IP: r.Address, MAC: r.HardwareAddress, Hostname: r.HostName, Static: true})
+			}
+		}
 	}
 	return build(name, KindTechnitium, raw, &in), nil
 }

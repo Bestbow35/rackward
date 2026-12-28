@@ -61,6 +61,23 @@ func TestNewerTag(t *testing.T) {
 	}
 }
 
+// Komodo's registry has "1", "2" and a build number.
+func TestTagsOfAnotherNumbering(t *testing.T) {
+	tags := []string{"1", "2", "254622078"}
+	if got := NewerTag("2", tags); got != "" {
+		t.Errorf("NewerTag = %q", got)
+	}
+	if got := NewerTag("1", tags); got != "2" {
+		t.Errorf("NewerTag = %q", got)
+	}
+	if got := Follow("1", tags); len(got) != 1 || got[0] != "2" {
+		t.Errorf("Follow = %v", got)
+	}
+	if NewerTag("9", []string{"2026"}) != "2026" || NewerTag("20260101", []string{"20261201"}) != "20261201" {
+		t.Error("a year or a later date is newer")
+	}
+}
+
 func TestRangeAffects(t *testing.T) {
 	r := Range{StartIncluding: "7.0", EndExcluding: "7.19.4"}
 	if !r.Affects("7.18.2") || r.Affects("7.19.4") || r.Affects("6.49") || r.Fixed() != "7.19.4" {

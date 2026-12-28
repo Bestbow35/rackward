@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -51,7 +54,8 @@ func (c *caddy) fetch(ctx context.Context, raw collector.Raw) error {
 type caddyConfig struct {
 	Apps struct {
 		HTTP struct {
-			Servers map[string]caddyServer `json:"servers"`
+			HTTPPort int                    `json:"http_port"` // 0 = 80
+			Servers  map[string]caddyServer `json:"servers"`
 		} `json:"http"`
 	} `json:"apps"`
 }
@@ -61,7 +65,8 @@ type caddyServer struct {
 	Routes         []caddyRoute    `json:"routes"`
 	TLSPolicies    json.RawMessage `json:"tls_connection_policies"`
 	AutomaticHTTPS *struct {
-		Disable bool `json:"disable"`
+		Disable bool     `json:"disable"`
+		Skip    []string `json:"skip"` // names served without HTTPS
 	} `json:"automatic_https"`
 }
 
@@ -76,7 +81,13 @@ type caddyHandler struct {
 	Upstreams []struct {
 		Dial string `json:"dial"`
 	} `json:"upstreams"`
-	Transport *struct {
+	// A login in front (forward_auth) is a reverse_proxy too: it asks its server with a GET of its own and goes on with the
+	// next handler when that says yes.
+	Rewrite *struct {
+		Method string `json:"method"`
+	} `json:"rewrite"`
+	HandleResponse []json.RawMessage `json:"handle_response"`
+	Transport      *struct {
 		Protocol string          `json:"protocol"`
 		TLS      json.RawMessage `json:"tls"`
 	} `json:"transport"`
@@ -96,7 +107,7 @@ func ParseCaddy(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	}
 	seen := map[string]bool{}
 	for _, srv := range cfg.Apps.HTTP.Servers {
-		tlsOn := serverTLS(srv)
+		tlsOn := serverTLS(srv, cmp.Or(cfg.Apps.HTTP.HTTPPort, 80))
 		var walk func(routes []caddyRoute, hosts []string, path string)
 		walk = func(routes []caddyRoute, hosts []string, path string) {
 			for _, rt := range routes {
@@ -121,6 +132,9 @@ func ParseCaddy(name string, raw collector.Raw) (*collector.Snapshot, error) {
 					case "subroute":
 						walk(hd.Routes, h, p)
 					case "reverse_proxy":
+						if hd.Rewrite != nil && hd.Rewrite.Method != "" && len(hd.HandleResponse) > 0 {
+							continue // forward_auth: not where the name goes
+						}
 						scheme := "http"
 						if hd.Transport != nil && len(hd.Transport.TLS) > 0 && string(hd.Transport.TLS) != "null" {
 							scheme = "https"
@@ -132,7 +146,7 @@ func ParseCaddy(name string, raw collector.Raw) (*collector.Snapshot, error) {
 							}
 							for _, name := range h {
 								r := model.Route{Proxy: KindCaddy, Host: strings.ToLower(name), Path: p,
-									Backend: scheme + "://" + net.JoinHostPort(host, port), TLS: tlsOn, Enabled: true,
+									Backend: scheme + "://" + net.JoinHostPort(host, port), TLS: tlsOn && !srv.skips(name), Enabled: true,
 									Source: snap.Collector}
 								if !seen[r.Key()] {
 									seen[r.Key()] = true
@@ -153,9 +167,14 @@ func ParseCaddy(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	return snap, nil
 }
 
-// serverTLS: Caddy serves HTTPS on a server that listens on 443, or has TLS
-// connection policies, unless automatic HTTPS is off and there are none.
-func serverTLS(s caddyServer) bool {
+// skips: automatic HTTPS leaves this name alone ("http://name:8081" in a Caddyfile).
+func (s caddyServer) skips(name string) bool {
+	return s.AutomaticHTTPS != nil && slices.Contains(s.AutomaticHTTPS.Skip, name)
+}
+
+// serverTLS: Caddy serves its names over HTTPS on every port but the HTTP one, unless automatic HTTPS is off and there are
+// no TLS connection policies.
+func serverTLS(s caddyServer, httpPort int) bool {
 	if len(s.TLSPolicies) > 0 && string(s.TLSPolicies) != "null" {
 		return true
 	}
@@ -163,7 +182,7 @@ func serverTLS(s caddyServer) bool {
 		return false
 	}
 	for _, l := range s.Listen {
-		if strings.HasSuffix(l, ":443") {
+		if !strings.HasSuffix(l, ":"+strconv.Itoa(httpPort)) {
 			return true
 		}
 	}

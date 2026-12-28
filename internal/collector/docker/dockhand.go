@@ -181,7 +181,7 @@ func dockhandEnvs(raw collector.Raw) ([]envFiles, error) {
 			f.cts = append(f.cts, d)
 		}
 		for _, im := range imgs {
-			f.imgs = append(f.imgs, Image(im))
+			f.imgs = append(f.imgs, Image{ID: im.ID, RepoTags: im.RepoTags, RepoDigests: im.RepoDigests})
 		}
 		out = append(out, f)
 	}

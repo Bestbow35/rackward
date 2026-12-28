@@ -25,7 +25,7 @@ its errors come with HTTP 200 and are read from `status`. Kea: `POST /` (allow-l
 Pi-hole's text lines (hosts, CNAMEs, dhcp-hosts) have wire types that read and write the same text with the names
 in fields of their own, so the scrubber replaces them; dnsmasq `id:` / `set:` tags are dropped.
 
-Raw files: one JSON per call (Technitium's zone records in `zones/<n>.json`), `_url.txt`, `_at.txt` (lease and
+Raw files: one JSON per call (Technitium's zone records in `zones/<n>.json`, its scopes with their reservations in `scopes/<n>.json`), `_url.txt`, `_at.txt` (lease and
 pause times are made absolute with it), `_missing.txt`.
 
 Fixtures: `testdata/{pihole/synthetic-v6,adguard/synthetic-0.107,technitium/synthetic-13,kea/synthetic-2.6}/`

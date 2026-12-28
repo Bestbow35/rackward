@@ -282,6 +282,17 @@ type TScopes struct {
 	} `json:"scopes"`
 }
 
+// TScope is GET /api/dhcp/scopes/get: one scope with its reservations, which leases/list only has while they're in use.
+type TScope struct {
+	Name           string `json:"name"`
+	RouterAddress  string `json:"routerAddress,omitempty"`
+	ReservedLeases []struct {
+		HostName        string `json:"hostName" scrub:"name"`
+		HardwareAddress string `json:"hardwareAddress"`
+		Address         string `json:"address"`
+	} `json:"reservedLeases"`
+}
+
 // TLeases is GET /api/dhcp/leases/list.
 type TLeases struct {
 	Leases []struct {

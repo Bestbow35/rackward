@@ -104,3 +104,29 @@ func TestReachThroughAnAppOnItsHost(t *testing.T) {
 		t.Errorf("device %q, chain %q, want %q", dev, got, want)
 	}
 }
+
+// A proxy on the Docker host sends names to "localhost:3000": the chain goes to the container that publishes the port, not to one
+// with an address of its own.
+func TestRouteToLocalhostContainer(t *testing.T) {
+	st := &diff.State{
+		Devices: []diff.Device{
+			dev("vm", "docker-01", model.KindServer, "", ""),
+			dev("app", "app", model.KindServer, "vm", model.GuestContainer),
+			dev("own", "own", model.KindServer, "vm", model.GuestContainer),
+		},
+		Addresses: []model.Address{{DeviceID: "vm", IP: "10.0.0.30"}, {DeviceID: "own", IP: "10.0.0.31"}},
+		Routes: []model.Route{
+			{Proxy: "caddy", Host: "app.example.com", Backend: "http://localhost:3000", Enabled: true, Source: "c", DeviceID: "vm"},
+			{Proxy: "caddy", Host: "own.example.com", Backend: "http://localhost:3001", Enabled: true, Source: "c", DeviceID: "vm"},
+		},
+	}
+	svcs := []store.Service{
+		{ID: 1, DeviceID: "app", Name: "HTTP :3000", Port: 3000, Check: store.Check{Target: "http://10.0.0.30:3000/"}},
+		{ID: 2, DeviceID: "own", Name: "HTTP :3001", Port: 3001, Check: store.Check{Target: "http://10.0.0.31:3001/"}},
+	}
+	for _, r := range buildRoutes(st, svcs, time.Now()) {
+		if want := map[string]string{"app.example.com": "app", "own.example.com": "vm"}[r.Host]; r.DeviceID != want {
+			t.Errorf("%s ends at %s, want %s (%+v)", r.Host, r.DeviceID, want, r.Chain)
+		}
+	}
+}

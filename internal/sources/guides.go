@@ -451,7 +451,7 @@ var guides = map[string]kindInfo{
 				"The Rackward host must reach its web port (TCP 80 or 443, or yours). Port 53 (TCP) too, for the DNS check.",
 			},
 			Steps: []GuideStep{
-				{Text: "Pi-hole web UI → Settings → Web interface / API (expert mode on) → Configure app password → Enable new app password. Copy it: it's shown only once."},
+				{Text: "Pi-hole web UI → Settings → Web interface / API → switch Basic at the top right to Expert → Configure app password → Enable new app password. Copy it: it's shown only once."},
 				{Text: "In Rackward: the address is http://<pihole-ip> (or https://), and the app password. Add :port if the web UI uses another one, and leave out /admin. A Pi-hole without a password needs none."},
 				{Text: stepTest},
 			},
@@ -495,7 +495,7 @@ var guides = map[string]kindInfo{
 			},
 			Steps: []GuideStep{
 				{Text: "Administration → Groups → Add: rackward."},
-				{Text: "Administration → Permissions: edit Dashboard, Zones, Settings and DHCP Server, and give the group rackward View only on each."},
+				{Text: "Administration → Permissions: edit Dashboard, Zones, Settings and DHCP Server, and give the group rackward View only on each. Then Zones → open each of your zones → Permissions: View for rackward there too, or its records stay out."},
 				{Text: "Administration → Users → Add: rackward, a long random password, member of the rackward group only."},
 				{Text: "Administration → Sessions → Create Token: user rackward, token name rackward. Copy the token: it's shown only once."},
 				{Text: "In Rackward: the address is http://<server-ip>:5380 (or https:// on 53443), and the token."},
@@ -503,7 +503,7 @@ var guides = map[string]kindInfo{
 			},
 			Check: "The token belongs to a user whose group can only view: Technitium refuses every change. Rackward also sends GET requests only.",
 			Tips: []string{
-				"A zone's records are missing: zones have their own permissions too. Give the group View in that zone's permissions.",
+				"A zone's records are missing: each zone has its own permissions, a new one too. Give the group View there.",
 				"\"token refused\": the token was deleted or the user disabled.",
 				"\"Access was denied\" on one part: give the group View on that section (Zones, DHCP Server).",
 				"Only primary zones you made are read (not reverse zones or built-in ones), up to 20.",
@@ -705,7 +705,7 @@ var guides = map[string]kindInfo{
 				"A host that is a Proxmox VM or LXC: its containers appear under that guest (matched by address), not as a second machine.",
 				"Containers on the default bridge share the host's address: they're checked there, at the ports they publish only.",
 				"A container is missing on Services: the list at the bottom of that page says why. On the host's network, it's checked at the ports its image declares (needs IMAGES=1). No port found: Check a port… beside it.",
-				"Podman: turn on its Docker-compatible API (systemctl --user enable --now podman.socket) and point the same proxy at that socket.",
+				"Podman: turn on its Docker-compatible API (systemctl --user enable --now podman.socket, and loginctl enable-linger so it runs without you signed in) and mount /run/user/<your user's number>/podman/podman.sock into the proxy instead. It doesn't say whether health checks pass. Its ports obey the machine's own firewall: use ufw there instead of the service above.",
 				"Homepage labels (homepage.name, homepage.group, homepage.widget.*…) become suggestions on the container's Home card in edit mode. Labels whose name carries a credential word (key, password, token, username…) are never kept: type a widget's key in its editor.",
 			},
 			Doc: "§8 Docker hosts",
@@ -845,14 +845,14 @@ var guides = map[string]kindInfo{
 			Steps: []GuideStep{
 				{Text: "Business Edition: Administration → User-related → Users → Add user: rackward. Give it the Read-only user role on every environment (Environments → each one → Manage access, or a team)."},
 				{Text: "Community Edition has no read-only role. Use an administrator's token: other users may not see the containers made outside Portainer."},
-				{Text: "Logged in as that user: click the user menu → My account → Access tokens → Add access token, description rackward. Copy the token: it's shown only once."},
+				{Text: "Logged in as that user: click the user menu → My account → Access tokens → Add access token, with your password and the description rackward. Copy the token: it's shown only once."},
 				{Text: "In Rackward: the address is https://<portainer-ip>:9443 and the token. Rackward ticks \"Don't verify the TLS certificate\" for Portainer's self-signed one."},
 				{Text: stepTest},
 			},
 			Check: "Rackward sends GET requests only (every change in Portainer is a POST, PUT or DELETE, refused inside Rackward before it's sent). With Business Edition, the Read-only user role enforces it on Portainer's side too.",
 			Tips: []string{
 				"\"check the access token\": the token was removed or mistyped.",
-				"No containers: the user has no access to the environments (Environments → each one → Manage access).",
+				"\"This login may see none of them\", or no environments: the token belongs to a standard user. Those see only what they made themselves: use an administrator's token.",
 				"\"environment …: down in Portainer\": Portainer can't reach that environment; its containers keep their last state until it's back.",
 				"A deleted container stays as gone: the token can't see all containers of that host. Press I removed it on its page, or use a token that sees them all.",
 				"Kubernetes environments are skipped (not Docker).",
@@ -1012,7 +1012,7 @@ var guides = map[string]kindInfo{
 		}},
 	"caddy": {Category: "proxies",
 		Short: "Every site it serves and its certificate",
-		Adds:  "Every site Caddy serves, where it sends it, and each name's certificate (expiry alerts).",
+		Adds:  "Every name Caddy passes on to an app, where it sends it, and each name's certificate (expiry alerts).",
 		Guide: Guide{
 			Needs: []string{
 				"Access to your Caddyfile. Caddy's admin API has no login and can rewrite your config, so it's never opened directly.",
@@ -1029,7 +1029,8 @@ var guides = map[string]kindInfo{
 			},
 			Check: "The window answers only GET /config; anything else gets 403.",
 			Tips: []string{
-				"\"unrecognized directive: basic_auth\": Caddy older than 2.8 calls it basicauth.",
+				"\"unrecognized directive: basic_auth\": Caddy older than 2.8 (Debian's own package) calls it basicauth.",
+				"A name is missing: sites that only serve files or redirect aren't listed, because no app stands behind them.",
 				"401: the password doesn't match the hash. 502: the admin API is off (admin off) or listens somewhere else.",
 			},
 			Doc: "§11b Reverse proxies (Caddy)",
