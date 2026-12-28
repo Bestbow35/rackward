@@ -3334,7 +3334,6 @@ actions:
       key_file: /etc/rackward/ssh/actions
       host_key: "ssh-ed25519 AAAA…"  # the host's own key, pinned
       units: [nginx.service]
-  upgrade: true
 ```
 
 ### Wake-on-LAN
