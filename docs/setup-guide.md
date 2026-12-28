@@ -119,7 +119,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Portainer (§8a) | Portainer Community Edition 2.45.6 | ✅ its own host and one behind an agent: the same as Docker says; an environment that is down keeps its containers; a wrong token, and a standard user's token that sees nothing (2026-12-28). ⚠️ Business Edition, edge agents and Swarm: from its API reference (2.27) |
 | Komodo (§8c), Arcane (§8c), Dockhand (§8c) | Komodo 2.4.0, Arcane 3.5.1, Dockhand 1.0.62 (free edition) on Docker 29.10.2, Debian 13 | ✅ all three on the same two hosts, the second behind each one's agent: containers, states, images, digests, ports and health checks the same as Docker says; stopped, started, deleted, a host cut off, wrong keys, a Komodo key that can only read (2026-12-28). ⚠️ Komodo 1 and 2.2, Arcane 1.20, swarm services and Dockhand's paid roles: from their source and stand-ins |
 | Pangolin (§11b) | Pangolin 1.28.3, community edition, SQLite | ✅ 211 names over two pages; sign-in, PIN, password, header login, e-mail code, open, off, no target, a TCP port, each compared with what a visitor gets; wrong key and organization; a key that can only list (2026-12-28, a test domain on the LAN). ⚠️ 1.0 and 1.12, wildcard names, client certificates, sites behind Newt: from its source and a stand-in |
-| Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
+| Kubernetes / K3s (§8b) | K3s 1.37.4 with one node on Debian 13; a five-node K3s cluster by its contributor, with an earlier version | ✅ the read-only account (Secrets and changes refused), apps, images, how many run, the Ingress, NodePort and LoadBalancer ports, an app stopped, updated, broken and deleted (2026-12-28). ⚠️ several nodes as it is now, Knative, Istio: against a stand-in |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
 | Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
 | Logs: TrueNAS audit (§14a) | TrueNAS 25.10.3, Read-only Administrator key | ✅ `audit.query` per database (MIDDLEWARE, SUDO, SMB): sign-ins, sign-outs, admin changes; Rackward's own logins left out (2026-11-22). No sudo entries on the lab yet |
@@ -262,7 +262,7 @@ users themselves stay closed to them. A camera card on Home is visible to them.
 
 | App | In the app | Its address (issuer) |
 |---|---|---|
-| Pocket ID | *Administration → Clients → Add client*, with the return address as Callback URL. On the *Access* tab choose who may sign in. | the one you open it with |
+| Pocket ID | *Administration → Clients → Add client*, with the return address as Callback URL. On the *Access* tab choose who may sign in: at first that is nobody. | the one you open it with |
 | authentik | *Applications → New Application*, type OAuth2/OIDC, the return address as redirect URI (strict). **Choose a Signing Key**; without one Rackward refuses its answers. Leave the issuer mode as it is. | `https://<authentik>/application/o/<slug>/` |
 | Authelia | A client in its configuration file; the page shows it ready to copy, with the command that makes the secret. | the one you open it with |
 
@@ -275,7 +275,7 @@ Then enter the address, client ID and client secret, press *Check* and save. The
   return address that isn't the same in both places, and a clock that is off.
 - A certificate from your own CA: paste the CA's certificate under *Own certificate authority*.
 
-Verified: against a made-up sign-in app only. **Pocket ID, authentik and Authelia have not been tried yet**; their steps come from their own guides.
+Verified on real ones (2026-12-28): Pocket ID 3.5, authentik 2026.11 and Authelia 4.39, each behind Caddy with a certificate of its own authority.
 
 **View-only behind a proxy** (`auth: proxy`). Everyone the proxy lets in is an admin, unless you say which groups are:
 ```yaml

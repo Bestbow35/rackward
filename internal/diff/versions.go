@@ -90,8 +90,16 @@ func (d *differ) versions(next *State, baseline bool) {
 			keep(VersionState{Key: kind + ":" + n.ID, DeviceID: n.ID, Kind: kind, Name: name, Version: n.OSVersion})
 		}
 		if n.Image != "" {
-			keep(VersionState{Key: VersionContainer + ":" + n.ID, DeviceID: n.ID, Kind: VersionContainer,
-				Name: imageName(n.Image), Version: n.Image, Digest: n.ImageDigest})
+			v := VersionState{Key: VersionContainer + ":" + n.ID, DeviceID: n.ID, Kind: VersionContainer,
+				Name: imageName(n.Image), Version: n.Image, Digest: n.ImageDigest}
+			if p := prev[v.Key]; p != nil && p.Version == v.Version {
+				if v.Digest == "" { // not known now: an app in a cluster without a running pod
+					v.Digest = p.Digest
+				} else if p.Digest == "" { // known for the first time: nothing was updated
+					p.Digest = v.Digest
+				}
+			}
+			keep(v)
 		}
 	}
 	for _, x := range next.DNS {

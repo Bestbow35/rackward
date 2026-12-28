@@ -114,7 +114,7 @@ function SetUp({ kind, app, onCancel, onSaved }: { kind: SignInAppId; app: SignI
     run("check", async () => {
       const r = await api.checkSignInApp(issuer, ca);
       setIssuer(r.issuer);
-      const groups = group.trim() && !r.groups ? " It doesn't list a groups scope, so the admin group may not work." : "";
+      const groups = group.trim() && !r.groups ? " It doesn't say that it sends groups, so the admin group may not work." : "";
       setMsg({ ok: true, text: `A sign-in app answers there.${groups} Whether the client ID and secret are right shows at the first sign-in.` });
     });
   const save = (e: FormEvent) => {

@@ -21,6 +21,8 @@ source carries; set it to the new number with the release's section.
   a port other than 443 count as HTTPS.
 - **Linux hosts, restic, Borg and SNMP, tried on real ones.** A VM's virtual disk no longer shows *SMART FAILED*, a VM read over SNMP joins its entry from Proxmox, and the Borg steps
   in the guide work now: `borg info --json --last 10`.
+- **Kubernetes and signing in with Pocket ID, authentik or Authelia, tried on real ones.** An app deleted from the cluster leaves quietly instead of raising an alert, and an app without a
+  running pod no longer counts as updated.
 - **Alerts:** a notice without a link now has a text of its own, which Gotify and Pushover need.
 - **Exposure:** a web server's start page no longer counts as an app with its own login. Dockhand and Arcane are recognised by their pages, and NPMplus, Proxmox Datacenter Manager, Termix,
   CasaOS and Umbrel count as apps that manage your lab.

@@ -224,3 +224,15 @@ func TestKept(t *testing.T) {
 		t.Error("kept for longer than it should be")
 	}
 }
+
+// authentik lists groups as a claim only, and sends them with the profile.
+func TestCheckGroupsAsAClaim(t *testing.T) {
+	fake, _ := newApp(t)
+	var c Client
+	for claim, want := range map[string]bool{"groups": true, "email": false} {
+		fake.Meta = map[string]any{"scopes_supported": []string{"openid", "profile"}, "claims_supported": []string{"sub", claim}}
+		if f, err := c.Check(context.Background(), fake.Issuer, ""); err != nil || f.Groups != want {
+			t.Errorf("%s: %+v, %v", claim, f, err)
+		}
+	}
+}

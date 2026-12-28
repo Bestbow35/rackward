@@ -99,6 +99,18 @@ func TestParseWorkloads(t *testing.T) {
 	}
 }
 
+// An app missing from the cluster was deleted only when all of its lists could be read.
+func TestWholeList(t *testing.T) {
+	raw := fixtures(t)
+	if s := parse(t); !slices.Equal(s.GuestLists, []string{"app:"}) {
+		t.Errorf("whole list = %v", s.GuestLists)
+	}
+	delete(raw, FileStatefulSets)
+	if s, err := Parse("k3s-lab", raw); err != nil || len(s.GuestLists) != 0 {
+		t.Errorf("without StatefulSets: %v, %v", s, err)
+	}
+}
+
 // TestNewPodsSameApp: an update gives every pod a new name and may move it; the guest stays the same.
 func TestNewPodsSameApp(t *testing.T) {
 	raw := fixtures(t)

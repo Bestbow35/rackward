@@ -65,7 +65,7 @@ type Flow struct {
 type Found struct {
 	Issuer string // exactly as the app writes it
 	PKCE   bool   // it says it supports S256
-	Groups bool   // it says it has a groups scope
+	Groups bool   // it says it sends groups: a scope or a claim of that name (authentik has them in the profile)
 }
 
 // Problem is an error with a sentence for the admin. The rest is for the log.
@@ -117,6 +117,7 @@ type metadata struct {
 	JWKSURL     string   `json:"jwks_uri"`
 	UserInfoURL string   `json:"userinfo_endpoint"`
 	Scopes      []string `json:"scopes_supported"`
+	Claims      []string `json:"claims_supported"`
 	PKCE        []string `json:"code_challenge_methods_supported"`
 	Algs        []string `json:"id_token_signing_alg_values_supported"`
 	TokenAuth   []string `json:"token_endpoint_auth_methods_supported"`
@@ -238,7 +239,7 @@ func (c *Client) Check(ctx context.Context, typed, ca string) (Found, error) {
 	if err != nil {
 		return Found{}, explain(err)
 	}
-	return Found{Issuer: issuer, PKCE: slices.Contains(p.meta.PKCE, "S256"), Groups: slices.Contains(p.meta.Scopes, "groups")}, nil
+	return Found{Issuer: issuer, PKCE: slices.Contains(p.meta.PKCE, "S256"), Groups: slices.Contains(p.meta.Scopes, "groups") || slices.Contains(p.meta.Claims, "groups")}, nil
 }
 
 // sameAddress: equal but for the case of the host and slashes at the end.

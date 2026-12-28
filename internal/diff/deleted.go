@@ -29,6 +29,9 @@ func listedBy(d *model.Device) (kind, name string) {
 	case model.GuestApp:
 		return "truenas", "TrueNAS"
 	case model.GuestContainer:
+		if d.Source == "kubernetes" {
+			return d.Source, "Kubernetes"
+		}
 		// Other systems' containers stay as "gone".
 		if d.Source == "docker" || manyHosts[d.Source] {
 			return d.Source, "Docker"
@@ -38,8 +41,8 @@ func listedBy(d *model.Device) (kind, name string) {
 }
 
 // manyHosts are the kinds that list the containers of several Docker hosts, and leave out a host that doesn't answer. Such a list decides
-// for one host at a time: those it says are whole (Snapshot.GuestLists).
-var manyHosts = map[string]bool{"portainer": true, "komodo": true, "arcane": true, "dockhand": true}
+// for one host at a time: those it says are whole (Snapshot.GuestLists). A cluster says so when it could list all it runs.
+var manyHosts = map[string]bool{"kubernetes": true, "portainer": true, "komodo": true, "arcane": true, "dockhand": true}
 
 // readoptWait: the least time a UniFi device stays after it was last seen.
 // Removing one and adopting it again is a usual repair, and leaving the

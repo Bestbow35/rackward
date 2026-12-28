@@ -702,3 +702,33 @@ func TestDeviceNames(t *testing.T) {
 		t.Errorf("renamed: %s", got)
 	}
 }
+
+// An app deleted from a cluster goes quietly; while the cluster can't list everything it stays.
+func TestDeletedAppInACluster(t *testing.T) {
+	cluster := func(whole bool, apps ...string) map[string]*collector.Snapshot {
+		s := collector.NewSnapshot("k3s", "kubernetes")
+		s.Devices = []model.Device{{Key: "cluster", Kind: model.KindOther, Name: "k3s", Status: model.StatusUp, Source: "kubernetes"}}
+		for _, a := range apps {
+			s.Guests = append(s.Guests, model.Device{Key: "app:" + a, Kind: model.KindOther, Name: a, ParentKey: "cluster",
+				GuestKind: model.GuestContainer, GuestID: a, Status: model.StatusUp, Source: "kubernetes"})
+		}
+		if whole {
+			s.GuestLists = []string{"app:"}
+		}
+		return snaps(s)
+	}
+	w := newWorld(t)
+	w.cycle(cluster(true, "apps/web", "apps/np"))
+	w.cycle(cluster(true, "apps/web"))
+	want(t, w.cycle(cluster(true, "apps/web")), model.EventDeviceRemoved)
+	if w.find("apps/np") != nil || w.find("apps/web") == nil {
+		t.Error("the deleted app stayed, or the other one went")
+	}
+	w = newWorld(t)
+	w.cycle(cluster(true, "apps/web", "apps/np"))
+	w.cycle(cluster(false, "apps/web"))
+	w.cycle(cluster(false, "apps/web"))
+	if w.find("apps/np") == nil {
+		t.Error("an app went although the list wasn't whole")
+	}
+}

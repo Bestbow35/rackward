@@ -21,4 +21,5 @@ containers "gone", although the guide said that they keep their last state.
 ## Consequences
 - With a token that can't see all containers, a deleted one is still "gone", and the button is the way out.
 - In a Docker Swarm read through Portainer's agent the list spans several machines and never matches the count: the button there too.
+- A Kubernetes cluster decides the same way since 2026-12-28 (tried on K3s): when its Deployments, StatefulSets, DaemonSets and pods could all be read, an app that is missing was deleted.
 - An environment that was taken out of Portainer isn't "unread": its containers are gone.

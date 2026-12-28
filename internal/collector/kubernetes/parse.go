@@ -57,12 +57,14 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 		return nil, err
 	}
 	own := map[string][]Workload{}
+	whole := true // everything the cluster runs is listed: an app that is missing was deleted (decision 0162)
 	for kind, file := range map[string]string{"Deployment": FileDeployments, "StatefulSet": FileStatefulSets, "DaemonSet": FileDaemonSets} {
 		var l WorkloadList
 		if err := unmarshal(raw, file, &l, false); err != nil {
 			return nil, err
 		}
 		own[kind] = l.Items
+		whole = whole && len(raw[file]) > 0
 	}
 	in := func(ns string) bool { return len(namespaces) == 0 || namespaces[ns] }
 
@@ -212,6 +214,9 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	snap.Clusters = append(snap.Clusters, c)
 
 	snap.Sort()
+	if whole && len(snap.Guests) > 0 {
+		snap.GuestLists = append(snap.GuestLists, "app:")
+	}
 	return snap, nil
 }
 

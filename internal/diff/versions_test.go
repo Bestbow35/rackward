@@ -114,3 +114,16 @@ func TestImageName(t *testing.T) {
 		}
 	}
 }
+
+// Without a running pod a cluster doesn't know an app's digest: that is no update, and neither is knowing it again.
+func TestDigestUnknownForAWhile(t *testing.T) {
+	w := newWorld(t)
+	v := &versionWorld{os: "9.2", image: "redis:8", digest: "sha256:aaaaaaaaaaaaaaaa"}
+	w.cycle(v.snaps())
+	for _, d := range []string{"", "sha256:aaaaaaaaaaaaaaaa"} {
+		v.digest = d
+		want(t, w.cycle(v.snaps()))
+	}
+	v.digest = "sha256:bbbbbbbbbbbbbbbb"
+	want(t, w.cycle(v.snaps()), model.EventVersionChanged)
+}
