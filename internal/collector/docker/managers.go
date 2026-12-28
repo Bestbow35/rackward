@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,6 +41,7 @@ type manager struct {
 	name, kind string
 	base       string
 	host       string // the manager's own address: the host of the Docker it runs on
+	port       int    // the port of that address
 	hc         *http.Client
 	ports      imagePorts
 	read       func(ctx context.Context, m *manager, raw collector.Raw) ([]string, error)
@@ -80,7 +83,17 @@ func newManager(kind string, c config.DockerManager, log *slog.Logger, o httpx.O
 	if err != nil {
 		return nil, err
 	}
-	return &manager{name: c.Name, kind: kind, base: u.String(), host: u.Hostname(), hc: hc, read: read}, nil
+	port, _ := strconv.Atoi(cmp.Or(u.Port(), map[string]string{"http": "80", "https": "443"}[u.Scheme]))
+	return &manager{name: c.Name, kind: kind, base: u.String(), host: u.Hostname(), port: port, hc: hc, read: read}, nil
+}
+
+// published: a container publishes the port the manager is read at. Behind a proxy on another machine it doesn't, and then
+// the manager's address says nothing about where that container runs.
+func (m *manager) published(ports []Port) bool {
+	return slices.ContainsFunc(ports, func(p Port) bool {
+		ip, err := netip.ParseAddr(p.IP)
+		return p.PublicPort == m.port && p.Type == "tcp" && (err != nil || !ip.IsLoopback())
+	})
 }
 
 // Name implements collector.Collector.

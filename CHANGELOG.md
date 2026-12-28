@@ -10,6 +10,8 @@ source carries; set it to the new number with the release's section.
 
 - **74 more apps known by name** on Home and in Services, most with their icon: NPMplus, Paperless-AI, ComfyUI, Proxmox Datacenter Manager and Mail Gateway, PatchMon, Termix, CasaOS, Umbrel,
   Odoo, GLPI, Mattermost, Matomo, Music Assistant and many more. Their usual ports are tried in containers and VMs too.
+- **Komodo, Arcane and Dockhand, tried on real ones.** A Docker host whose agent calls its manager (the usual setup of Komodo 2 and Arcane 3) now joins its own VM instead of standing beside
+  it. A host you read twice, directly and through a manager or through two of them, shows each container once, with one alert instead of several. The guides say how to make keys that don't run out.
 
 ## v1.26.0 — 2026-12-28
 

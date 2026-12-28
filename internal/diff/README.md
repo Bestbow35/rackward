@@ -12,6 +12,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   address or fails, with the containers inside it (`device_removed`); at once when another guest (other name, no MAC in
   common) has its ID. A source that lists several Docker hosts (Portainer) decides per host: `GuestLists` are the ones whose list is whole, `Unread` the ones that
   didn't answer, which keep their state with everything on them. `State.Removed` keeps its MACs so observed records don't recreate it as a client.
+- Joined (`Result.Joined`, decision 0166): a stored device that is part of another one now says nothing: a container's second entry is dropped, a machine's
+  kept as gone.
 - Gear removed from UniFi (`deleted.go`, decision 0128): a switch, AP or gateway its own controller no longer lists (it answered with
   at least one other; nothing else sees the device; no source of it failed) is `Unlisted`, quietly gone after `GoneAfter` cycles and
   dropped (`device_removed`) once it hasn't been seen for 15 minutes. No `device_gone` / `link_down`, and its MAC isn't remembered.

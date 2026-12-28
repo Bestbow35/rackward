@@ -7,7 +7,8 @@ plus `unresolved` evidence (LLDP/LACP pointing at nothing known) and `notes`
 ## Identity (union-find, strongest first)
 serial → LLDP chassis ID (non-MAC) → any shared MAC (device, interface, chassis) → mgmt IP
 (one record's mgmt IP among another's addresses). Names never merge devices; they only break
-ties when an LLDP neighbour offers nothing else.
+ties when an LLDP neighbour offers nothing else. Two exceptions (decision 0166): a Docker host its manager knows only by host name joins the one
+machine that has it, and containers with one name on one host are one. `Result.Joined` lists the records that are part of another's device.
 Vetoes: same snapshot (except `observed` records whose MACs one self-reported record all has: the network cards of one
 VM, which a controller lists as a client each) · different serials · guest vs physical device · (not on a shared serial) each reports its own,
 different LLDP chassis MAC: a MAC that merge would have used is *shared* and identifies neither (decision 0058) · (mgmt IP only) the address is on

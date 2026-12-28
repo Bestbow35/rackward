@@ -70,5 +70,6 @@ Found while designing:
   <dir>` and the fixture scrubber (both have wire types).
 - Containers on Docker's bridge network with no published ports are listed but not checked (nothing reachable).
   `network_mode: host` containers listen on the host's own ports, which stay the host's services.
+- (The containers of such a host were not merged until decision 0166.)
 - Adding the same host both directly and through Portainer reads it twice; it still shows once (the two host
   records merge by address, the containers by host + name).

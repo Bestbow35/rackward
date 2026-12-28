@@ -187,7 +187,8 @@ func (m *manager) komodoBefore23(ctx context.Context) (bool, error) {
 }
 
 // komodoHost is where a server's Docker runs: the address the user gave it, or the one Core reaches its Periphery at. A
-// Periphery Core reaches by a container's name runs beside Core, so on Komodo's own address.
+// Periphery Core reaches by a container's name runs beside Core, so on Komodo's own address. One that calls Core itself (how
+// Komodo 2 is set up) has no address: it runs beside Core when Core's container is among its own.
 func (m *manager) komodoHost(s *KomodoServer, containers []byte) string {
 	for _, a := range []string{s.Info.External, s.Info.Address} {
 		if h := remoteHost(a); h != "" {
@@ -200,21 +201,32 @@ func (m *manager) komodoHost(s *KomodoServer, containers []byte) string {
 	}
 	name, _, _ = strings.Cut(name, "/")
 	name, _, _ = strings.Cut(name, ":")
-	if name == "" {
-		return ""
-	}
 	if name == "localhost" || name == "host.docker.internal" || strings.HasPrefix(name, "127.") {
 		return m.host
 	}
 	var cts []KomodoContainer
 	_ = json.Unmarshal(containers, &cts)
 	for _, c := range cts {
+		if name == "" {
+			if strings.HasSuffix(repoOf(c.Image), "komodo-core") && m.published(c.Ports) {
+				return m.host
+			}
+			continue
+		}
 		// "periphery", or compose's "komodo-periphery-1".
 		if c.Name == name || strings.Contains("-"+c.Name+"-", "-"+name+"-") {
 			return m.host
 		}
 	}
 	return ""
+}
+
+// komodoOS is a system as Docker names it: Komodo's agent on Linux sends "Linux (Debian GNU/Linux 13)".
+func komodoOS(s string) string {
+	if in, ok := strings.CutPrefix(s, "Linux ("); ok && strings.HasSuffix(in, ")") {
+		return strings.TrimSuffix(in, ")")
+	}
+	return s
 }
 
 func komodoEnvs(raw collector.Raw) ([]envFiles, error) {
@@ -238,7 +250,7 @@ func komodoEnvs(raw collector.Raw) ([]envFiles, error) {
 			unmarshal(raw, dir+FileImages, &imgs, false)); err != nil {
 			return nil, err
 		}
-		e := envFiles{id: s.ID, name: s.Name, info: Info{Name: sys.HostName, OperatingSystem: sys.OS}}
+		e := envFiles{id: s.ID, name: s.Name, info: Info{Name: sys.HostName, OperatingSystem: komodoOS(sys.OS)}}
 		for _, c := range cts {
 			d := Container{ID: c.ID, Names: []string{c.Name}, Image: c.Image, ImageID: c.ImageID, State: c.State, Status: c.Status, Ports: c.Ports}
 			d.setMode(c.NetworkMode)

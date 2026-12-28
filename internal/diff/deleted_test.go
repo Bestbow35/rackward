@@ -431,6 +431,42 @@ func TestDeletedContainerBehindOtherManagers(t *testing.T) {
 	}
 }
 
+// A host and its container that were in the inventory twice, once per manager, are joined: nothing was deleted and nothing is gone, so
+// nothing is said (decision 0166).
+func TestJoinedDuplicatesLeaveQuietly(t *testing.T) {
+	arcane := func(host string) *collector.Snapshot {
+		s := portainer(map[int][]string{1: {"budget"}}, 1)
+		s.Collector, s.Kind = "arc", "arcane"
+		s.Devices[0].Source, s.Guests[0].Source = "arcane", "arcane"
+		s.Devices[0].Name, s.Devices[0].Hostname, s.Devices[0].MgmtIP, s.Addresses = host, host, "", nil
+		return s
+	}
+	ptr := portainer(map[int][]string{1: {"budget"}}, 1)
+	ptr.Devices[0].Hostname = ptr.Devices[0].Name
+	w := newWorld(t)
+	w.cycle(snaps(ptr, arcane("another-name")))
+	if n := len(w.state.Devices); n != 4 {
+		t.Fatalf("%d devices before", n)
+	}
+	for range 3 {
+		if evs := w.cycle(snaps(ptr, arcane(ptr.Devices[0].Name))); len(evs) != 0 {
+			t.Fatalf("events: %s", kinds(evs))
+		}
+	}
+	containers, hosts := 0, 0
+	for _, d := range w.state.Devices {
+		switch {
+		case d.GuestKind == model.GuestContainer:
+			containers++
+		case d.Present:
+			hosts++
+		}
+	}
+	if containers != 1 || hosts != 1 {
+		t.Errorf("%d containers, %d hosts present: %+v", containers, hosts, w.state.Devices)
+	}
+}
+
 // A host that doesn't answer keeps its containers as they were, whatever another host says; one that was deleted goes once it answers.
 func TestContainersOfAHostPortainerCantReach(t *testing.T) {
 	w := newWorld(t)

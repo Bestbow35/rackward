@@ -374,3 +374,39 @@ func TestKomodoHost(t *testing.T) {
 		t.Errorf("the address the user gave = %q", got)
 	}
 }
+
+// An agent that calls Core has no address (Komodo 2): only the server that runs Core itself, on the port it is read at, is known.
+func TestKomodoHostOfAnAgentThatCalls(t *testing.T) {
+	m := &manager{host: "10.0.0.40", port: 9120}
+	core := func(image, ip string, port int) []byte {
+		b, err := json.Marshal([]KomodoContainer{{Name: "db"}, {Name: "komodo-core-1", Image: image,
+			Ports: []Port{{IP: ip, PublicPort: port, PrivatePort: 9120, Type: "tcp"}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	const img = "ghcr.io/moghtech/komodo-core:2"
+	for name, c := range map[string]struct {
+		cts  []byte
+		want string
+	}{
+		"beside Core":           {core(img, "0.0.0.0", 9120), "10.0.0.40"},
+		"Core on another port":  {core(img, "0.0.0.0", 9999), ""},
+		"Core on loopback only": {core(img, "127.0.0.1", 9120), ""},
+		"another app":           {core("nginx:latest", "0.0.0.0", 9120), ""},
+		"no Core there":         {[]byte(`[{"name":"db"}]`), ""},
+	} {
+		if got := m.komodoHost(&KomodoServer{}, c.cts); got != c.want {
+			t.Errorf("%s = %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+func TestKomodoOS(t *testing.T) {
+	for in, want := range map[string]string{"Linux (Debian GNU/Linux 13)": "Debian GNU/Linux 13", "Debian GNU/Linux 13": "Debian GNU/Linux 13", "": ""} {
+		if got := komodoOS(in); got != want {
+			t.Errorf("%q = %q, want %q", in, got, want)
+		}
+	}
+}

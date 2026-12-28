@@ -71,6 +71,9 @@ type Result struct {
 	WiFi []model.WiFiAP `json:"wifi,omitempty"`
 	// Clusters are Kubernetes clusters' apps (decision 0139), with device IDs.
 	Clusters []model.Cluster `json:"clusters,omitempty"`
+	// Joined names, for each record that is part of another record's device, that device: what was stored under the record's
+	// own ID before they were joined is the same thing (decision 0166).
+	Joined map[string]string `json:"-"`
 	// NoSuchPorts are ports a MAC table named that their device doesn't have
 	// (FDBEntry.NoSuchPort). No link ends there.
 	NoSuchPorts []model.Endpoint `json:"no_such_ports,omitempty"`
@@ -526,6 +529,99 @@ func (s *state) merge() {
 			s.union(i, j, "management IP "+ip, false)
 		}
 	}
+	s.mergeHostsByName()
+	s.mergeContainers()
+}
+
+// hostNamesOfMany: what an installer or an image calls a machine. It says nothing about which one it is.
+var hostNamesOfMany = map[string]bool{"localhost": true, "debian": true, "ubuntu": true, "raspberrypi": true, "fedora": true,
+	"archlinux": true, "alpine": true, "linux": true, "unknown": true}
+
+// hostNames are the names a record goes by, without a domain, in lower case.
+func (r *record) hostNames() []string {
+	var out []string
+	for _, n := range []string{r.dev.Hostname, r.dev.Name} {
+		n, _, _ = strings.Cut(strings.ToLower(strings.TrimSpace(n)), ".")
+		if n != "" && !hostNamesOfMany[n] && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// mergeHostsByName joins a Docker host whose agent calls its manager (Komodo 2, Arcane 3) to the machine it is (decision
+// 0166). The manager knows such a host by its host name and nothing else: no address, no MAC. This is the one case where a
+// name is enough, and only when exactly one VM, container or machine has it.
+func (s *state) mergeHostsByName() {
+	var nameless []int // hosts of containers with nothing but a name
+	seen := map[int]bool{}
+	for _, r := range s.recs {
+		if r.dev.GuestKind != model.GuestContainer {
+			continue
+		}
+		pi, ok := s.byKey[key(r.snap, r.dev.ParentKey)]
+		if !ok || seen[pi] {
+			continue
+		}
+		seen[pi] = true
+		h := s.recs[pi]
+		if h.dev.Observed && h.dev.Hostname != "" && len(h.ips) == 0 && len(h.macs()) == 0 && serial(&h.dev) == "" {
+			nameless = append(nameless, pi)
+		}
+	}
+	sort.Ints(nameless)
+	byName := map[string]int{}
+	for _, i := range nameless {
+		host := *s.recs[i]
+		host.dev.Name = "" // the manager's own name for it, not the machine's
+		for _, n := range host.hostNames() {
+			machines := map[int]int{}
+			for j, r := range s.recs {
+				if slices.Contains(nameless, j) || r.dev.GuestKind == model.GuestContainer || r.dev.GuestKind == model.GuestApp ||
+					!slices.Contains(r.hostNames(), n) {
+					continue
+				}
+				if _, ok := machines[s.find(j)]; !ok {
+					machines[s.find(j)] = j
+				}
+			}
+			switch len(machines) {
+			case 1:
+				for _, j := range machines {
+					s.union(j, i, "host name "+n, false)
+				}
+			case 0: // no other source knows it: two managers of it still mean the same one
+				if j, ok := byName[n]; ok {
+					s.union(j, i, "host name "+n, false)
+				} else {
+					byName[n] = i
+				}
+			default:
+				s.notes = append(s.notes, fmt.Sprintf("not merged: %s has only its host name %s, and %d devices have that name", s.label(i), n, len(machines)))
+			}
+		}
+	}
+}
+
+// mergeContainers joins a container that several sources list (a Docker host read directly and through a manager): on one
+// host a container's name is its own (decisions 0029, 0166).
+func (s *state) mergeContainers() {
+	first := map[string]int{}
+	for i, r := range s.recs {
+		if r.dev.GuestKind != model.GuestContainer || r.dev.Name == "" {
+			continue
+		}
+		pi, ok := s.byKey[key(r.snap, r.dev.ParentKey)]
+		if !ok {
+			continue
+		}
+		k := fmt.Sprintf("%d|%s", s.find(pi), r.dev.Name)
+		if j, ok := first[k]; !ok {
+			first[k] = i
+		} else if s.recs[j].snap != r.snap {
+			s.union(j, i, "host and container name "+r.dev.Name, false)
+		}
+	}
 }
 
 // macsOn returns the MACs the record holds ip on: the MACs of the interfaces
@@ -890,6 +986,12 @@ func (s *state) output(res *Result) {
 		}
 		for _, p := range sn.Unread {
 			res.Unread = append(res.Unread, sn.Collector+"/"+p)
+		}
+	}
+	res.Joined = map[string]string{}
+	for _, r := range s.recs {
+		if own := s.snaps[r.snap].Collector + "/" + r.dev.Key; own != r.id {
+			res.Joined[own] = r.id
 		}
 	}
 	seenAddr := map[string]bool{}

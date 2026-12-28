@@ -116,7 +116,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Linux hosts: node_exporter (§7a) | node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ⚠️ the system, disks, memory and processor read live there; disk health, arrays, temperatures, updates and restarts from node_exporter's own test output and the scripts' source code. No own host yet |
 | Docker hosts (§8) | Docker Engine 29.7.2 (API 1.55, a contributor's), through a proxy that passes only the paths needed | ✅ 46 containers, their state and 35 health checks the same as Docker says; image digests not checked (the proxy didn't pass `/images/json`) (2026-12-27) |
 | Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Portainer in the lab |
-| Komodo (§8c), Arcane (§8c), Dockhand (§8c) | — | ⚠️ written from their own source (Komodo 2.4 and 2.2, Arcane 3.5 and 1.20, Dockhand 1.0.62) and run over HTTP against stand-ins; no real one tried |
+| Komodo (§8c), Arcane (§8c), Dockhand (§8c) | Komodo 2.4.0, Arcane 3.5.1, Dockhand 1.0.62 (free edition) on Docker 29.10.2, Debian 13 | ✅ all three on the same two hosts, the second behind each one's agent: containers, states, images, digests, ports and health checks the same as Docker says; stopped, started, deleted, a host cut off, wrong keys, a Komodo key that can only read (2026-12-28). ⚠️ Komodo 1 and 2.2, Arcane 1.20, swarm services and Dockhand's paid roles: from their source and stand-ins |
 | Pangolin (§11b) | — | ⚠️ written from its own source (1.28, with the answers of 1.0 and 1.12) and run over HTTP against a stand-in; no real one tried |
 | Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
@@ -1734,10 +1734,12 @@ To take it away: `kubectl delete clusterrolebinding,clusterrole rackward-read; k
 
 ## 8c. Komodo, Arcane, Dockhand
 
-> ⚠️ Not yet verified on a live one. Written from each project's own source code and run against stand-ins.
+> ✅ Verified with Komodo 2.4.0, Arcane 3.5.1 and Dockhand 1.0.62 (free edition) on Docker 29.10, each with a second host behind its own agent (2026-12-28). Komodo 1 and Arcane 1 and 2: written
+> from their source code and run against stand-ins.
 
 **Rackward reads** every Docker host one of these managers looks after: each host, and its containers with their image and its digest, state, health check and published ports, the same as §8
-(decision 0158). One the manager can't reach is listed on the source and skipped; its containers keep their last state.
+(decision 0158). One the manager can't reach is skipped and its containers keep their last state; **Test** on the source
+and Rackward's log say which.
 
 | | Komodo 1.19 or newer | Arcane 1.20 or newer | Dockhand |
 |---|---|---|---|
@@ -1768,14 +1770,16 @@ collectors:
 **In the app:** Sources → **Komodo**, **Arcane** or **Dockhand** → address and key, **Test**, **Save**.
 
 ### Notes
-- **Which machine it is.** A host joins the VM, container or server that has its address or host name. The manager's own machine is found by the manager's address, so use the machine's own
-  IP address rather than a name on a reverse proxy. Komodo's agent often runs in a container and then doesn't know its machine's name: enter the machine's IP as the server's *External
-  Address* in Komodo.
+- **Which machine it is.** A host joins the VM, container or server that has its address. The manager's own machine is found by the manager's address, so use the machine's own IP address
+  rather than a name on a reverse proxy. An agent that calls its manager (Komodo 2, Arcane 3) leaves no address: that host joins the one machine with its host name (decision 0166). When two
+  have it, or it is a name like `debian`, it stays on its own. A Komodo agent in a container doesn't know its machine's name either: enter the machine's IP as the server's *External
+  Address* in Komodo. It isn't needed for the machine Komodo itself runs on.
+- **Keys that run out.** Komodo suggests 90 days for a new key: choose *Never*. Leave *Expires* empty in Arcane, and choose *No expiration* in Dockhand.
 - **Containers on the host's network** have no port to check in Komodo and Dockhand: they don't say it, or only with a right that shows every container's passwords. *Check a port…* at the
   bottom of Services adds it by hand.
 - **Komodo** names a container's networks but not its addresses, so a container with an address of its own (macvlan) is listed without it.
 - **Dockhand** leaves out containers with the label `dockhand.hidden=true`.
-- Don't add a host here and as a Docker host (§8) too: it would be read twice (it still shows once).
+- Don't add a host here and as a Docker host (§8) too, or to two managers: it would be read twice (it still shows once, each container too).
 
 ---
 

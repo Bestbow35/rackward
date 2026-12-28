@@ -393,7 +393,7 @@ func (d *differ) devices() {
 	}
 	gone := map[string]bool{} // guests their system no longer lists
 	for i := range d.prev.Devices {
-		if p := &d.prev.Devices[i]; !listed[p.ID] && d.listedGuest(p, listers) {
+		if p := &d.prev.Devices[i]; !listed[p.ID] && !d.joined(p) && d.listedGuest(p, listers) {
 			gone[p.ID] = true
 		}
 	}
@@ -410,9 +410,21 @@ func (d *differ) devices() {
 	}
 
 	// Not seen this cycle.
+	twice := map[string]string{}
 	for i := range d.prev.Devices {
 		p := d.prev.Devices[i]
 		if d.claimed[p.ID] || gone[p.ID] || gear[p.ID] {
+			continue
+		}
+		if d.joined(&p) {
+			// It was here twice. Nothing went away, so nothing is said: a container's second entry leaves, a machine's stays as
+			// gone, because someone may have given it a place or notes.
+			if p.GuestKind != model.GuestContainer {
+				p.Present = false
+				d.next[p.ID] = &p
+			} else {
+				twice[p.ID] = "joined"
+			}
 			continue
 		}
 		n := p
@@ -430,6 +442,15 @@ func (d *differ) devices() {
 		d.next[p.ID] = &n
 	}
 	d.unlisted(gone, gear, replaced)
+	if len(twice) > 0 {
+		d.prev = without(d.prev, twice)
+	}
+}
+
+// joined: what p was made from is part of another stored device now (decision 0166).
+func (d *differ) joined(p *Device) bool {
+	id := d.mapping[d.res.Joined[p.CorrelateID]]
+	return id != "" && id != p.ID && !d.claimed[p.ID]
 }
 
 func (d *differ) add(c *model.Device, parent string) {
