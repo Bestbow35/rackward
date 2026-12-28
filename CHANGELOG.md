@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## v1.27.0 — 2026-12-28
+## v1.27.1 — 2026-12-28
 
 - **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)
   and the banner for a new release has an *Update* button, for admins. It asks first, says how it is going, and when it doesn't work says why and the version you had runs on. It installs
@@ -39,6 +39,7 @@ source carries; set it to the new number with the release's section.
   CasaOS and Umbrel count as apps that manage your lab.
 - **Komodo, Arcane and Dockhand, tried on real ones.** A Docker host whose agent calls its manager (the usual setup of Komodo 2 and Arcane 3) now joins its own VM instead of standing beside
   it. A host you read twice, directly and through a manager or through two of them, shows each container once, with one alert instead of several. The guides say how to make keys that don't run out.
+- There is no v1.27.0 to download: it was tagged, but its release was never published. This one has everything meant for it.
 
 ## v1.26.0 — 2026-12-28
 
