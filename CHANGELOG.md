@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but change
+  the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either.
+
 ## v1.27.1 — 2026-12-28
 
 - **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)

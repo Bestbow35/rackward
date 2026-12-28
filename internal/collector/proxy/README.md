@@ -4,7 +4,8 @@ one package. Each reports `Snapshot.Routes` (name → backend, TLS, enabled); th
 their own **observed** device (by the address in their URL; correlate merges it with the guest that has it) and,
 when health is due, one `model.Health` of kind `cert` per TLS name.
 
-- Read-only. Caddy: GET `/config/` through the read-only window (setup guide §11b), never the admin API itself.
+- Read-only. Caddy: GET `/config/apps/http` through the read-only window (setup guide §11b), never the admin API itself, and never
+  the whole config: `apps.tls` holds DNS providers' API keys in plain text.
   NPM (and NPMplus, whose token is a cookie): one allow-listed `POST /api/tokens`, then GET `/api/nginx/proxy-hosts?expand=certificate`. Traefik: GET
   `/api/http/routers` and `/services`. Cloudflare: GET `/accounts`, `/accounts/<id>/cfd_tunnel`,
   `/cfd_tunnel/<id>/configurations`, with a token that can only read tunnels.

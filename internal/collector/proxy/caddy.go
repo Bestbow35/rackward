@@ -20,7 +20,8 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// caddy reads GET /config/ through the read-only window (setup guide §11b).
+// caddy reads GET /config/apps/http through the read-only window (setup guide §11b), never the whole config: apps.tls holds
+// the DNS provider's API key in plain text when a DNS challenge is used.
 type caddy struct {
 	base string
 	hc   *http.Client
@@ -42,22 +43,18 @@ func NewCaddy(c config.Caddy, log *slog.Logger) (collector.Collector, error) {
 }
 
 func (c *caddy) fetch(ctx context.Context, raw collector.Raw) error {
-	body, err := httpx.Get(ctx, c.hc, c.base+"/config/")
+	body, err := httpx.Get(ctx, c.hc, c.base+"/config/apps/http")
 	if err != nil {
 		return err
 	}
-	raw["config.json"] = body
+	raw["http.json"] = body
 	return nil
 }
 
-// Caddy's JSON config, the parts that say where names go.
-type caddyConfig struct {
-	Apps struct {
-		HTTP struct {
-			HTTPPort int                    `json:"http_port"` // 0 = 80
-			Servers  map[string]caddyServer `json:"servers"`
-		} `json:"http"`
-	} `json:"apps"`
+// Caddy's HTTP app (apps.http of its config), the parts that say where names go.
+type caddyHTTP struct {
+	HTTPPort int                    `json:"http_port"` // 0 = 80
+	Servers  map[string]caddyServer `json:"servers"`
 }
 
 type caddyServer struct {
@@ -93,21 +90,21 @@ type caddyHandler struct {
 	} `json:"transport"`
 }
 
-// ParseCaddy turns Caddy's config into routes: every reverse_proxy under a
+// ParseCaddy turns Caddy's HTTP app into routes: every reverse_proxy under a
 // host matcher, with the paths that lead to it.
 func ParseCaddy(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	snap := collector.NewSnapshot(name, KindCaddy)
-	body, ok := raw["config.json"]
+	body, ok := raw["http.json"]
 	if !ok {
-		return nil, errors.New("caddy: config.json missing")
+		return nil, errors.New("caddy: http.json missing")
 	}
-	var cfg caddyConfig
-	if err := json.Unmarshal(body, &cfg); err != nil {
-		return nil, fmt.Errorf("caddy: config.json: %w", err)
+	var app caddyHTTP
+	if err := json.Unmarshal(body, &app); err != nil {
+		return nil, fmt.Errorf("caddy: http.json: %w", err)
 	}
 	seen := map[string]bool{}
-	for _, srv := range cfg.Apps.HTTP.Servers {
-		tlsOn := serverTLS(srv, cmp.Or(cfg.Apps.HTTP.HTTPPort, 80))
+	for _, srv := range app.Servers {
+		tlsOn := serverTLS(srv, cmp.Or(app.HTTPPort, 80))
 		var walk func(routes []caddyRoute, hosts []string, path string)
 		walk = func(routes []caddyRoute, hosts []string, path string) {
 			for _, rt := range routes {

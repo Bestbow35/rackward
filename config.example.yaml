@@ -329,7 +329,7 @@ collectors:
   caddy:
     - name: caddy-01
       enabled: false
-      url: "http://10.0.0.30:2020"   # the read-only window (GET /config only), not the admin API itself
+      url: "http://10.0.0.30:2020"   # the read-only window (GET /config/apps/http only), not the admin API itself
       username: rackward
       password: ${RACKWARD_CADDY_PASSWORD}
       # tls_port: 443
