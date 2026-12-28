@@ -120,11 +120,17 @@ jobs:
               if docker logs updated 2>&1 | grep -q "$1"; then return 0; fi
               sleep 1
             done
-            docker logs updated; return 1
+            docker logs updated; exit 1
           }
           runs() { # the version that runs, by its own log
-            docker logs updated 2>&1 | grep 'starting rackward' | tail -n 1 | grep -q "version=$1" || { docker logs updated; return 1; }
-            curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz
+            for _ in $(seq 30); do
+              if docker logs updated 2>&1 | grep 'starting rackward' | tail -n 1 | grep -q "version=$1"; then
+                curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz
+                return
+              fi
+              sleep 1
+            done
+            docker logs updated; exit 1
           }
           ask() { echo "$1" >update.request && chmod 0644 update.request && docker cp update.request updated:/var/lib/rackward/versions/; }
           run && says 'this version works.*v0.0.1'

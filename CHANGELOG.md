@@ -6,16 +6,24 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.27.0 — 2026-12-28
 
-- **74 more apps known by name** on Home and in Services, most with their icon: NPMplus, Paperless-AI, ComfyUI, Proxmox Datacenter Manager and Mail Gateway, PatchMon, Termix, CasaOS, Umbrel,
-  Odoo, GLPI, Mattermost, Matomo, Music Assistant and many more. Their usual ports are tried in containers and VMs too.
+- **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)
+  and the banner for a new release has an *Update* button, for admins. It asks first, says how it is going, and when it doesn't work says why and the version you had runs on. It installs
+  official releases only, and never by itself. This replaces the *Upgrade* action, which needed settings in `config.yaml` and whose button never showed. (Contributed by ryanm7780.)
+- **The Update button works in Docker too.** Add `RACKWARD_CONTAINER_UPDATES: "true"` to the container's environment. Rackward then downloads the release into its volume, checks it and restarts
+  on it, without access to Docker, and goes back by itself when the new version doesn't start. Without the setting nothing changes.
+- **Safer large updates.** The installer waits up to 10 minutes while a new version is still changing a large database, instead of putting the old version back too soon. After a power cut in
+  the middle of an update, the copy of the database from before it is kept, so you can still go back. Uninstalling removes the previous version's program too.
 - **Pangolin works.** In v1.26.0 the source failed with "this isn't the integration API" on any Pangolin with its usual database. Now tried on a real one.
 - **Kopia works,** as a source and on Home. In v1.26.0 it answered every question with "check credentials". Duplicati, Backrest and UrBackup were tried on real ones too.
+- **74 more apps known by name** on Home and in Services, most with their icon: NPMplus, Paperless-AI, ComfyUI, Proxmox Datacenter Manager and Mail Gateway, PatchMon, Termix, CasaOS, Umbrel,
+  Odoo, GLPI, Mattermost, Matomo, Music Assistant and many more. Their usual ports are tried in containers and VMs too.
 - **Home:** the Arcane widget works with Arcane 3, and with a source's key the Arcane and Pangolin widgets show what that key may read and name the permission that is missing for the rest.
 - **Docker, Podman and Portainer, tried on real ones,** and so are the restart actions for containers and services. With a Portainer token that may see no containers, *Test* now says so
   instead of finding nothing.
 - **Updates:** a build number is no longer taken for a newer version (Komodo's 254622078), and a Podman container on the newest image no longer counts as outdated.
+  With Podman, each container is reported as updated once after this release: its image's checksum is read in another way now.
 - **Pi-hole, AdGuard Home, Technitium and Caddy, tried on real ones.** Technitium's DHCP reservations now show, and name their device, also while the device is off.
 - **Domains:** a name that a proxy sends to `localhost` leads to the container behind that port. With Caddy, a login in front (Authelia, authentik) is no longer shown as the app, and sites on
   a port other than 443 count as HTTPS.
@@ -31,13 +39,6 @@ source carries; set it to the new number with the release's section.
   CasaOS and Umbrel count as apps that manage your lab.
 - **Komodo, Arcane and Dockhand, tried on real ones.** A Docker host whose agent calls its manager (the usual setup of Komodo 2 and Arcane 3) now joins its own VM instead of standing beside
   it. A host you read twice, directly and through a manager or through two of them, shows each container once, with one alert instead of several. The guides say how to make keys that don't run out.
-- **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)
-  and the banner for a new release has an *Update* button, for admins. It asks first, says how it is going, and when it doesn't work says why and the version you had runs on. It installs
-  official releases only, and never by itself. This replaces the *Upgrade* action, which needed settings in `config.yaml` and whose button never showed. (Contributed by ryanm7780.)
-- **The Update button works in Docker too.** Add `RACKWARD_CONTAINER_UPDATES: "true"` to the container's environment. Rackward then downloads the release into its volume, checks it and restarts
-  on it, without access to Docker, and goes back by itself when the new version doesn't start. Without the setting nothing changes.
-- **Safer large updates.** The installer waits up to 10 minutes while a new version is still changing a large database, instead of putting the old version back too soon. After a power cut in
-  the middle of an update, the copy of the database from before it is kept, so you can still go back.
 
 ## v1.26.0 — 2026-12-28
 
