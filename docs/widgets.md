@@ -195,6 +195,7 @@ what needs attention (decision 0101).
 | [Tautulli](#tautulli) | tautulli | query | – | Playing ✓, Transcoding, Bitrate, Now playing ✓ |
 | [Tdarr](#tdarr) | tdarr | header | – | Queue ✓, Processed ✓, Errored ✓, Saved ✓ |
 | [Technitium DNS](#technitium) | technitium | query | source technitium | Queries ✓, No error, Failures ✓, NX domain, Refused, Authoritative ✓, Recursive, Cached ✓, Blocked, Dropped, Clients |
+| [TelltaleDNS](#telltaledns) | telltaledns | bearer | source telltaledns | Queries ✓, Blocked ✓, % blocked ✓, Clients ✓, From cache, Cached, Forwarded, NX domain, Failures |
 | [Tofa](#tofa) | tofa | bearer | media tofa | Playing ✓, Libraries ✓, Waiting for approval |
 | [Tracearr](#tracearr) | tracearr | bearer | – | Streams ✓, Transcodes, Direct play, Bitrate, Now playing ✓ |
 | [Traefik](#traefik) | traefik | basic | source traefik | Routers ✓, Services ✓, Middleware ✓ |
@@ -3099,6 +3100,22 @@ what needs attention (decision 0101).
 
 - "status":"invalid-token": the token was deleted or belongs to another server.
 - Zeros everywhere: the period has no queries yet; pick a longer one.
+
+## TelltaleDNS
+
+<a id="telltaledns"></a>Rackward's own.
+
+**You need:** TelltaleDNS's address (port 8053) and an API token. If it is a source already, pick *Use the TelltaleDNS source*.
+
+1. In TelltaleDNS open Settings → API tokens and create a token named rackward with the scope read; copy it, it's shown once.
+
+**Read-only:** Rackward sends only GET requests to TelltaleDNS (httpx refuses anything else before it leaves).
+
+**When it fails:**
+
+- HTTP 401 or 403: the key is wrong, was revoked, or lacks read access.
+- Not a JSON answer: the address points at another app or a login page in front of it.
+- The numbers are of the last 24 hours. In a cluster they are of all its nodes.
 
 ## Tofa
 

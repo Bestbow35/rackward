@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **TelltaleDNS,** next to Pi-hole, AdGuard Home and Technitium: its local names and the names it knows your devices by, upstreams, blocking on or off, a check of its DNS port, and new
+  releases. With a widget for Home: queries, blocked, clients and more of the last 24 hours. Tried on a real one.
+- **A DNS server in a container** (Pi-hole too) is no longer named after its container's ID, but after its source.
+
 ## v1.27.1 — 2026-12-28
 
 - **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)

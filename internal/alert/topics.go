@@ -118,7 +118,7 @@ var Topics = []Topic{
 	{ID: "vpn.early", Category: "network", Level: LevelOptional, EarlyOf: "vpn", Label: "Also when it is up but struggling",
 		Kinds: kindsWarning, Health: items(model.HealthVPN), Needs: "a router source with a VPN"},
 	{ID: "dns", Category: "network", Level: LevelEssential, Label: "Your DNS or DHCP server stops working",
-		Help: "Pi-hole, AdGuard Home, Technitium, Kea. Without it, nothing seems to load.", Kinds: kindsDegraded,
+		Help: "Pi-hole, AdGuard Home, Technitium, TelltaleDNS, Kea. Without it, nothing seems to load.", Kinds: kindsDegraded,
 		Health: items(model.HealthDNS), Needs: "a DNS source"},
 	{ID: "dns.early", Category: "network", Level: LevelRecommended, EarlyOf: "dns", Label: "Also when ad blocking is switched off",
 		Kinds: kindsWarning, Health: items(model.HealthDNS), Needs: "a DNS source"},

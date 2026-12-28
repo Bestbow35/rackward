@@ -1,0 +1,56 @@
+[
+  {
+    "key": "queries",
+    "label": "Queries",
+    "format": "number",
+    "value": 12000
+  },
+  {
+    "key": "blocked",
+    "label": "Blocked",
+    "format": "number",
+    "value": 1800
+  },
+  {
+    "key": "blockedPercent",
+    "label": "% blocked",
+    "format": "percent",
+    "value": 15
+  },
+  {
+    "key": "activeClients",
+    "label": "Clients",
+    "format": "number",
+    "value": 31
+  },
+  {
+    "key": "cacheHitPercent",
+    "label": "From cache",
+    "format": "percent",
+    "value": 62.5
+  },
+  {
+    "key": "cached",
+    "label": "Cached",
+    "format": "number",
+    "value": 6120
+  },
+  {
+    "key": "forwarded",
+    "label": "Forwarded",
+    "format": "number",
+    "value": 3672
+  },
+  {
+    "key": "nxdomain",
+    "label": "NX domain",
+    "format": "number",
+    "value": 240
+  },
+  {
+    "key": "servfail",
+    "label": "Failures",
+    "format": "number",
+    "value": 6
+  }
+]

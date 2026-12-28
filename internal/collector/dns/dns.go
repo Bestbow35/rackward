@@ -1,5 +1,5 @@
 // Package dns reads DNS and DHCP servers (M15, decision 0030): Pi-hole v6,
-// AdGuard Home, Technitium DNS Server and Kea (DHCP only). Each reports the
+// AdGuard Home, Technitium DNS Server, TelltaleDNS and Kea (DHCP only). Each reports the
 // server as an observed device (it merges with the guest or device that has
 // its address), its port 53 and web UI as service hints (checked, so a
 // stopped server raises one alert, on bare metal too), its blocking state as
@@ -8,7 +8,7 @@
 // find (never devices of their own).
 //
 // Every reader parses its answers into one vendor-neutral shape (info), and
-// build turns that into the snapshot, so the four behave the same.
+// build turns that into the snapshot, so the five behave the same.
 package dns
 
 import (
@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -35,6 +36,7 @@ const (
 	KindPihole     = "pihole"
 	KindAdGuard    = "adguard"
 	KindTechnitium = "technitium"
+	KindTelltale   = "telltaledns"
 	KindKea        = "kea"
 )
 
@@ -79,6 +81,19 @@ func init() {
 		for _, c := range cfg.Collectors.Technitium {
 			if c.Enabled {
 				x, err := NewTechnitium(c, log)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", c.Name, err)
+				}
+				out = append(out, x)
+			}
+		}
+		return out, nil
+	})
+	register(KindTelltale, ParseTelltale, func(cfg *config.Config, log *slog.Logger) ([]collector.Collector, error) {
+		var out []collector.Collector
+		for _, c := range cfg.Collectors.TelltaleDNS {
+			if c.Enabled {
+				x, err := NewTelltale(c, log)
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", c.Name, err)
 				}
@@ -190,6 +205,9 @@ func unmarshal(raw collector.Raw, file string, v any, required bool) (bool, erro
 	return true, nil
 }
 
+// dockerName is what a container calls itself unless it is given a name: the start of its ID.
+var dockerName = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
 // build turns a server's info into its snapshot.
 func build(name, kind string, raw collector.Raw, in *info) *collector.Snapshot {
 	snap := collector.NewSnapshot(name, kind)
@@ -199,6 +217,9 @@ func build(name, kind string, raw collector.Raw, in *info) *collector.Snapshot {
 		snap.Warnf("%s", m)
 	}
 
+	if dockerName.MatchString(in.Hostname) {
+		in.Hostname = ""
+	}
 	// The server: observed, by the address Rackward reached it at.
 	dev := model.Device{Key: serverKey, Kind: model.KindServer, Name: in.Hostname, Hostname: in.Hostname,
 		Observed: true, Status: model.StatusUp, Source: kind}
@@ -230,7 +251,7 @@ func build(name, kind string, raw collector.Raw, in *info) *collector.Snapshot {
 		snap.Services = append(snap.Services, model.Service{DeviceKey: serverKey, Port: port, Protocol: u.Scheme, Source: kind})
 	}
 
-	// Blocking (Pi-hole, AdGuard, Technitium): off is a warning, a notice
+	// Blocking (Pi-hole, AdGuard, Technitium, TelltaleDNS): off is a warning, a notice
 	// when it changes, never an alert.
 	health := append([]model.Health(nil), in.Health...)
 	if in.Blocking != "" {

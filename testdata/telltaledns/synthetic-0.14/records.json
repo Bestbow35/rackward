@@ -1,0 +1,1 @@
+{"items": [{"name": "nas.home.arpa", "records": [{"type": "A", "value": "10.0.0.20"}, {"type": "AAAA", "value": "fd00::20"}]}, {"name": "files.home.arpa", "records": [{"type": "CNAME", "value": "nas.home.arpa"}]}]}

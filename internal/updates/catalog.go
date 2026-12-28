@@ -61,6 +61,7 @@ var Products = []Product{
 	{ID: "pihole", Name: "Pi-hole", DNS: []string{"pihole"}, CPE: "a:pi-hole:pi-hole"},
 	{ID: "adguard", Name: "AdGuard Home", DNS: []string{"adguard"}, Feed: "github:AdguardTeam/AdGuardHome", CPE: "a:adguard:adguardhome"},
 	{ID: "technitium", Name: "Technitium DNS", DNS: []string{"technitium"}, Feed: "github:TechnitiumSoftware/DnsServer", CPE: "a:technitium:dnsserver"},
+	{ID: "telltaledns", Name: "TelltaleDNS", DNS: []string{"telltaledns"}, Feed: "github:paimonsoror/telltaledns"},
 	// Web apps that say their version themselves, or to the login of their Home widget (decision 0147).
 	{ID: "actual", Name: "Actual Budget", Web: []string{"actual"}, Feed: "github:actualbudget/actual", CPE: "a:actualbudget:actual"},
 	{ID: "alertmanager", Name: "Alertmanager", Web: []string{"alertmanager"}, Feed: "github:prometheus/alertmanager"},

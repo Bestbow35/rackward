@@ -1,7 +1,8 @@
 # collector/dns — M15 (decision 0030)
-DNS and DHCP servers: `pihole` (v6 REST API), `adguard` (AdGuard Home), `technitium` (Technitium DNS Server), `kea`
-(Kea DHCPv4, by itself in Kea 3 or through 2.x's Control Agent; DHCP only). Four kinds, one package. Each reader parses into one
-vendor-neutral `info`; `build` (dns.go) makes the snapshot, so the four behave the same.
+DNS and DHCP servers: `pihole` (v6 REST API), `adguard` (AdGuard Home), `technitium` (Technitium DNS Server), `telltaledns`
+(TelltaleDNS, decision 0170), `kea`
+(Kea DHCPv4, by itself in Kea 3 or through 2.x's Control Agent; DHCP only). Five kinds, one package. Each reader parses into one
+vendor-neutral `info`; `build` (dns.go) makes the snapshot, so the five behave the same.
 
 What a snapshot holds:
 - **The server**: an observed device (kind server) with the address in its URL; it merges with the guest or device
@@ -17,7 +18,10 @@ What a snapshot holds:
   (`NameLease`), local A/AAAA records whose address has exactly one name (`NameChosen`). Correlate applies them to
   devices other sources found; they never make or merge devices.
 
-Read-only: Pi-hole GETs plus one allow-listed `POST /api/auth` (the session is kept; one re-login on 401). AdGuard
+TelltaleDNS runs no DHCP server: `dhcp/leases` are its router's leases and mDNS names, so they are name hints only. In a
+cluster its first `blocking` row is the node asked. Records other than A, AAAA and CNAME are dropped at fetch.
+
+Read-only: TelltaleDNS GET with a bearer token of scope `read`. Pi-hole GETs plus one allow-listed `POST /api/auth` (the session is kept; one re-login on 401). AdGuard
 GET with basic auth. Technitium GET with the token in the query string (its API's way; errors carry the path only);
 its errors come with HTTP 200 and are read from `status`. Kea: `POST /` (allow-listed) with only `config-get` and
 `lease4-get-all` (`keaAllowed`). Every answer is re-encoded through its wire type at fetch, so secrets in configs
@@ -28,6 +32,6 @@ in fields of their own, so the scrubber replaces them; dnsmasq `id:` / `set:` ta
 Raw files: one JSON per call (Technitium's zone records in `zones/<n>.json`, its scopes with their reservations in `scopes/<n>.json`), `_url.txt`, `_at.txt` (lease and
 pause times are made absolute with it), `_missing.txt`.
 
-Fixtures: `testdata/{pihole/synthetic-v6,adguard/synthetic-0.107,technitium/synthetic-13,kea/synthetic-2.6}/`
+Fixtures: `testdata/{pihole/synthetic-v6,adguard/synthetic-0.107,technitium/synthetic-13,telltaledns/synthetic-0.14,kea/synthetic-2.6}/`
 (synthetic, from each API's docs). Tests: `dns_test.go` (parsers, each reader's fetch over httptest: logins,
 session reuse, tokens, Kea's allow-list and offline daemon, secrets dropped; wire types), `correlate/names_test.go`.

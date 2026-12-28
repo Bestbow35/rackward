@@ -200,6 +200,7 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs.Pihole = filter(cs.Pihole, func(x config.Pihole) bool { return keep("pihole", x.Name) })
 	cs.AdGuard = filter(cs.AdGuard, func(x config.AdGuard) bool { return keep("adguard", x.Name) })
 	cs.Technitium = filter(cs.Technitium, func(x config.Technitium) bool { return keep("technitium", x.Name) })
+	cs.TelltaleDNS = filter(cs.TelltaleDNS, func(x config.TelltaleDNS) bool { return keep("telltaledns", x.Name) })
 	cs.Kea = filter(cs.Kea, func(x config.Kea) bool { return keep("kea", x.Name) })
 	cs.PBS = filter(cs.PBS, func(x config.PBS) bool { return keep("pbs", x.Name) })
 	cs.BackupStatus = filter(cs.BackupStatus, func(x config.BackupStatus) bool { return keep("backup_status", x.Name) })

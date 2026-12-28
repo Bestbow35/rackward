@@ -198,6 +198,13 @@ var specs = []KindSpec{
 			{Name: "token", Label: "API token", Type: "password", Secret: true, Required: true},
 			insecureField,
 		}},
+	{Kind: "telltaledns", Label: "TelltaleDNS",
+		Help: "A TelltaleDNS node, with an API token of scope read (setup guide §5d): local names, upstreams, blocking, and the names it knows your devices by. GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.9:8053"},
+			{Name: "token", Label: "API token", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
 	{Kind: "kea", Label: "Kea DHCP",
 		Help: "An ISC Kea DHCPv4 server (setup guide §5d): subnets, pools, reservations and leases. Rackward sends only config-get and lease4-get-all.",
 		Fields: []Field{
@@ -614,6 +621,7 @@ func (c *Catalog) configEntries() []struct {
 	add("pihole", cc.Pihole)
 	add("adguard", cc.AdGuard)
 	add("technitium", cc.Technitium)
+	add("telltaledns", cc.TelltaleDNS)
 	add("kea", cc.Kea)
 	add("pbs", cc.PBS)
 	add("backup_status", cc.BackupStatus)

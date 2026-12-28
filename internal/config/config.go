@@ -290,11 +290,12 @@ type Collectors struct {
 	Arcane   []DockerManager `yaml:"arcane"`
 	Dockhand []DockerManager `yaml:"dockhand"`
 	// DNS and DHCP servers (M15, decision 0030).
-	Pihole     []Pihole     `yaml:"pihole"`
-	AdGuard    []AdGuard    `yaml:"adguard"`
-	Technitium []Technitium `yaml:"technitium"`
-	Kea        []Kea        `yaml:"kea"`
-	SNMP       []SNMP       `yaml:"snmp"`
+	Pihole      []Pihole      `yaml:"pihole"`
+	AdGuard     []AdGuard     `yaml:"adguard"`
+	Technitium  []Technitium  `yaml:"technitium"`
+	TelltaleDNS []TelltaleDNS `yaml:"telltaledns"`
+	Kea         []Kea         `yaml:"kea"`
+	SNMP        []SNMP        `yaml:"snmp"`
 	// Reverse proxies and tunnels (M11, decision 0025).
 	Caddy      []Caddy      `yaml:"caddy"`
 	NPM        []NPM        `yaml:"npm"`
@@ -566,6 +567,13 @@ type AdGuard struct {
 // Technitium is a Technitium DNS Server, read with the API token of a user
 // that can only view (setup guide §5d).
 type Technitium struct {
+	Common `yaml:",inline"`
+	Token  string `yaml:"token"`
+}
+
+// TelltaleDNS is a TelltaleDNS node, read with an API token of scope read
+// (setup guide §5d).
+type TelltaleDNS struct {
 	Common `yaml:",inline"`
 	Token  string `yaml:"token"`
 }
