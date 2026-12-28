@@ -249,6 +249,7 @@ func TestUniFiFronts(t *testing.T) {
 		{"UDMPRO", rack, 9, 2, true},                     // UDM-Pro
 		{"UDMPROSE", rack, 9, 2, true},                   // UDM-SE
 		{"UDMPROMAX", rack, 9, 2, true},                  // UDM-Pro-Max
+		{"UDMEA4C", rack, 10, 4, true},                   // UDM-Beast
 		{"UXGPRO", rack, 2, 2, false},                    // UXG-Pro
 		{"UXGENT", rack, 2, 4, true},                     // UXG-Enterprise
 		{"UDMENT", rack, 2, 4, false},                    // EFG
@@ -277,10 +278,11 @@ func TestUniFiFronts(t *testing.T) {
 				if c.code == "UGW4" {
 					ifs[i].Kind = model.IfSFP
 				}
-				if c.fiber == 4 && i >= 4 {
+				if c.fiber == 4 && i >= c.copper+2 {
 					ifs[i].Kind = model.IfSFP28
 				}
 			}
+			want := slices.Clone(ifs)
 			slices.Reverse(ifs)
 			fp := r.Resolve(t.Context(), faceplate.Device{Vendor: "Ubiquiti", ModelCode: c.code}, ifs, false)
 			if fp.Look != c.look {
@@ -290,6 +292,9 @@ func TestUniFiFronts(t *testing.T) {
 			for _, g := range fp.Groups {
 				for _, s := range g.Ports {
 					count++
+					if count > len(want) {
+						t.Fatalf("more than %d sockets", len(want))
+					}
 					n := count
 					if c.code == "UCGMAX" {
 						n = len(ifs) + 1 - count
@@ -312,7 +317,10 @@ func TestUniFiFronts(t *testing.T) {
 						if n >= 9 && (g.Rows != 2 || s.Row != n%2) {
 							t.Errorf("port %d: row %d of %d, want row %d of 2", n, s.Row, g.Rows, n%2)
 						}
-					case "UXGPRO", "UXGENT", "UDMENT":
+					case "UXGPRO", "UXGENT", "UDMENT", "UDMEA4C":
+						if s.Kind != string(want[n-1].Kind) {
+							t.Errorf("port %d: type %s, want %s", n, s.Kind, want[n-1].Kind)
+						}
 						if g.Rows != 2 || s.Row != (n-1)%2 {
 							t.Errorf("port %d: expected paired rows", n)
 						}
@@ -325,6 +333,82 @@ func TestUniFiFronts(t *testing.T) {
 			}
 			if count != len(ifs) || len(fp.Extra) != 0 {
 				t.Errorf("got %d slots for %d ports, extra %v", count, len(ifs), fp.Extra)
+			}
+		})
+	}
+}
+
+// The controller lists copper port 0 first on the XG. Neither the serial
+// console nor the extra row on a Dream Wall should shift a cable by one.
+func TestUniFiPortOrder(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := faceplate.New(faceplate.Options{Gear: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Similar names belong to other products with different port counts.
+	for _, code := range []string{"UGWHD4", "UGW8"} {
+		fp := r.Resolve(t.Context(), faceplate.Device{Vendor: "Ubiquiti", ModelCode: code}, nil, false)
+		if fp.Gear == "ubiquiti-usg-3p" || fp.Gear == "ubiquiti-usg-xg-8" {
+			t.Errorf("%s matched %s", code, fp.Gear)
+		}
+	}
+	for _, c := range []struct {
+		code, sku, look string
+		sockets         []string // in controller order, starting at port_index 1
+	}{
+		{"UGW3", "USG-3P", "white desk center", []string{"p1", "p2", "p3"}},
+		{"UGWXG", "USG-XG-8", "silver screen right", []string{"p1", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"}},
+		{"UDW", "UDW", "white desk right", append(ports(1, 16, "p%d"), "s1", "p17", "p18", "s2")},
+	} {
+		t.Run(c.sku, func(t *testing.T) {
+			names := ports(1, len(c.sockets), "Port %d")
+			ifs := live(names...)
+			for i, key := range c.sockets {
+				if key[0] == 's' {
+					ifs[i].Kind = model.IfSFPPlus
+				}
+			}
+			slices.Reverse(ifs)
+			fp := r.Resolve(t.Context(), faceplate.Device{Vendor: "Ubiquiti", ModelCode: c.code}, ifs, false)
+			if fp.Source != faceplate.SourceGear || fp.Look != c.look || len(fp.Extra) != 0 {
+				t.Fatalf("got %s, look %q, extra %v", fp.Source, fp.Look, fp.Extra)
+			}
+			var slots []faceplate.Slot
+			for _, g := range fp.Groups {
+				if g.Break != (c.code == "UDW" && len(slots) == 17) {
+					t.Errorf("unexpected line break setting after %d sockets", len(slots))
+				}
+				slots = append(slots, g.Ports...)
+			}
+			if c.code != "UDW" {
+				if len(slots) == 0 || slots[0].Socket != "c1" || slots[0].Index != 0 || slots[0].Interface != "" {
+					t.Fatal("expected an unbound serial console before the data ports")
+				}
+				slots = slots[1:]
+			}
+			if len(slots) != len(c.sockets) {
+				t.Fatalf("got %d ports, want %d", len(slots), len(c.sockets))
+			}
+			for i, s := range slots {
+				idx, label, row := i, strconv.Itoa(i+1), 0
+				switch c.code {
+				case "UGW3":
+					label = []string{"WAN1", "LAN1", "WAN2/LAN2"}[i]
+				case "UGWXG":
+					idx = (i + 1) % len(slots)
+					label = strconv.Itoa(idx)
+					row = i % 2
+					if idx == 0 {
+						row = 1
+					}
+				}
+				if s.Index != idx+1 || s.Label != label || s.Row != row || s.Socket != c.sockets[idx] || s.Interface != names[idx] {
+					t.Errorf("socket %d: %+v, want %q at row %d on %s (%s)", i, s, label, row, c.sockets[idx], names[idx])
+				}
 			}
 		})
 	}

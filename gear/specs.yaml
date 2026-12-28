@@ -235,6 +235,51 @@
   front_panel: 1/2 3/4 5/6
   rear: 2 c14
   rear_panel: PSU1 PSU2
+- gear: [ubiquiti-udm-beast]
+  source: https://techspecs.ui.com/unifi/cloud-gateways/udm-beast
+  seen: page
+  u: 1
+  mm: [442.4, 325, 43.7]
+  watts: 100
+  bays: front 2x3.5
+  front: 2 rj45/1G, 8 rj45/10G, 2 sfp+/10G, 2 sfp28/25G
+  front_panel: 1/2 3/4 .. 13/14
+  rear: 1 dc, 1 console-rj45/serial, 1 c14
+  rear_panel: RPS Console AC
+  note: Port 2 is the Shadow Mode interconnect. The default WAN ports are 9 and 13.
+- gear: [ubiquiti-udw]
+  source: https://techspecs.ui.com/unifi/cloud-gateways/udw
+  seen: page
+  u: 0
+  mm: [342, 62, 549]
+  watts: 112
+  poe: 420
+  front: 4 rj45/1G/poe, 4 rj45/1G/poe+, 4 rj45/1G/poe++, 4 rj45/1G, 1 sfp+/10G
+  front_panel: 1 2 .. 17
+  side: 1 card, 1 c14, 1 rj45/1G, 1 rj45/2.5G, 1 sfp+/10G
+  side_panel: microSD | AC 18 19 20
+  note: Viewed from the front on the wall. The upper edge is shown upright. Side represents the lower right recess, with the microSD slot above the ports. Two PSU bays share one AC inlet.
+- gear: [ubiquiti-usg-xg-8]
+  source: https://dl.ui.com/qsg/USG-XG-8/USG-XG-8_EN.html
+  seen: manual
+  u: 1
+  mm: [442.4, 285.6, 43.7]
+  watts: 100
+  front: 1 card, 1 usb-a, 1 console-rj45, 8 sfp+/10G, 1 rj45/1G
+  front_panel: microSD USB Console 1/2 3/4 5/6 7/8 0
+  rear: 1 c14
+  rear_panel: PSU1
+  note: The RJ45 jack marked 0 is the first network interface, below and to the right of the SFP+ block. Only the supplied AC power module is fitted.
+- gear: [ubiquiti-usg-3p]
+  source: https://dl.ui.com/qsg/USG/USG_EN.html
+  seen: page
+  u: 0
+  mm: [135, 135, 28.3]
+  watts: 7
+  front: 1 console-rj45, 3 rj45/1G
+  front_panel: Console WAN1 LAN1 WAN2-LAN2
+  rear: 1 dc
+  note: UGW3 has three Ethernet ports. The leftmost RJ45 is a serial console.
 - gear: [ubiquiti-unvr]
   source: https://techspecs.ui.com/unifi/cameras-nvrs/unvr
   seen: page

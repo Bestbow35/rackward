@@ -1,0 +1,21 @@
+brand: Ubiquiti
+model: USG-3P
+name: Security Gateway 3P
+category: network
+kind: router
+look: white desk center
+match: [UGW3, Security Gateway 3P, UniFi Security Gateway 3P]
+u: 0
+mm: [135, 135, 28.3]
+mount: desk
+watts: 7
+front:
+  checked: true
+  groups:
+    - {type: console-rj45}
+    - {type: rj45, speed: 1G, count: 3, gap: 1, labels: [WAN1, LAN1, WAN2/LAN2]}
+rear:
+  checked: false
+  groups: [{type: dc}]
+source: https://dl.ui.com/qsg/USG/USG_EN.html
+seen: page

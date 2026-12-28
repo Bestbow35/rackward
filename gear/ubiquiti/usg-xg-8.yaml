@@ -1,0 +1,24 @@
+brand: Ubiquiti
+model: USG-XG-8
+name: Security Gateway XG 8
+category: network
+kind: router
+look: silver screen right
+match: [UGWXG, UniFi Security Gateway XG 8, UniFi Security Gateway XG]
+u: 1
+mm: [442.4, 285.6, 43.7]
+mount: rack19
+watts: 100
+front:
+  checked: true
+  groups:
+    - {type: card}
+    - {type: usb-a}
+    - {type: console-rj45, rows: 2, order: even-top}
+    - {type: sfp+, speed: 10G, count: 8, rows: 2}
+    - {type: rj45, speed: 1G, rows: 2, order: even-top, label: "0"}
+rear:
+  checked: true
+  groups: [{type: c14, label: PSU1}]
+source: https://dl.ui.com/qsg/USG-XG-8/USG-XG-8_EN.html
+seen: manual
