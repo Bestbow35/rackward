@@ -90,7 +90,8 @@ type Graph struct {
 	health  map[string]*diff.HealthItem // health key → item (M7)
 	feeds   map[string][]string         // device → the devices that power it (M21 feeds; blast radius only)
 	owner   func(string) string         // address → the device that has it
-	doorOf  map[string]int64            // cluster device → the service of the app that answers its names (decision 0143)
+	doorOf  map[string]int64            // cluster or proxy device → the service that answers its names (decisions 0143, 0169)
+	via     map[int64]string            // a proxied name's service → its proxy's device (decision 0169)
 	off     map[string]bool             // off, and may be (decision 0141): neither they nor what runs on them are a problem
 }
 
@@ -100,7 +101,7 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 		ifaces: map[string]*model.Interface{}, links: map[string]*diff.Link{}, linksOf: map[string][]*diff.Link{},
 		svc: map[int64]*store.Service{}, svcsOf: map[string][]*store.Service{}, dist: map[string]int{},
 		parents: map[string][]string{}, apps: map[string]*store.MediaApp{}, reqs: map[string]*store.MediaRequest{},
-		aliasOf: map[int64]string{}, doorOf: map[string]int64{}, health: map[string]*diff.HealthItem{}}
+		aliasOf: map[int64]string{}, doorOf: map[string]int64{}, via: map[int64]string{}, health: map[string]*diff.HealthItem{}}
 	if st == nil {
 		st = &diff.State{}
 	}
@@ -160,8 +161,59 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 			}
 		}
 	}
+	g.proxies(st, svcs)
 	g.tree()
 	return g
+}
+
+// proxies notes which names go through which reverse proxy, and the service at each proxy's own port 443 (decision 0169).
+func (g *Graph) proxies(st *diff.State, svcs []store.Service) {
+	proxy := map[string]string{} // host → the proxy's device
+	for i := range st.Routes {
+		if r := &st.Routes[i]; r.Enabled && !r.Tunnel() && r.Proxy != model.ProxyKubernetes && r.DeviceID != "" && proxy[strings.ToLower(r.Host)] == "" {
+			proxy[strings.ToLower(r.Host)] = r.DeviceID
+		}
+	}
+	for i := range svcs {
+		v := &svcs[i]
+		if v.Source != store.ServiceName {
+			continue
+		}
+		host, _, _ := strings.Cut(v.Name, "/")
+		if d := g.dev[v.DeviceID]; d != nil && d.PortNote != model.PortNoteCluster && proxy[host] != "" {
+			g.via[v.ID] = proxy[host]
+		}
+	}
+	used := map[string]bool{}
+	for _, id := range g.via {
+		used[id] = true
+	}
+	for i := range svcs {
+		v := &svcs[i]
+		if v.Source == store.ServiceName || v.Port != 443 {
+			continue
+		}
+		// The proxy may be a container that answers at its host's address, which is the one its source knows.
+		for _, id := range []string{v.DeviceID, g.owner(checks.TargetHost(v.Check.Target))} {
+			if used[id] && g.doorOf[id] == 0 {
+				g.doorOf[id] = v.ID
+			}
+		}
+	}
+}
+
+// front is the device whose way in a name goes through: its proxy, or its app's cluster. "" = v is no name.
+func (g *Graph) front(v *store.Service) string {
+	if v.Source != store.ServiceName {
+		return ""
+	}
+	if p := g.via[v.ID]; p != "" {
+		return p
+	}
+	if d := g.dev[v.DeviceID]; d != nil {
+		return d.ParentID
+	}
+	return ""
 }
 
 // tree finds each device's distance from the nearest router (over links that
@@ -514,13 +566,9 @@ func (g *Graph) dark(id string) (int, bool) {
 	return n, true
 }
 
-// doorShut: v is a cluster app's name, and the app that answers for all names fails. That says nothing about v's own app.
+// doorShut: v is a name, and what answers for all names there fails. That says nothing about v's own app.
 func (g *Graph) doorShut(v *store.Service) bool {
-	d := g.dev[v.DeviceID]
-	if v.Source != store.ServiceName || d == nil {
-		return false
-	}
-	door := g.svc[g.doorOf[d.ParentID]]
+	door := g.svc[g.doorOf[g.front(v)]]
 	return door != nil && !door.Check.LastTS.IsZero() && !door.Check.LastOK
 }
 
@@ -569,14 +617,16 @@ func (g *Graph) chain(key string) []string {
 			// A cluster's app is asked at one of the cluster's machines, and its names through the app that answers them all:
 			// one problem when that is down, not one per name (decision 0143). The app itself comes last: it is the cause when
 			// it is down.
-			if d := g.dev[v.DeviceID]; d != nil && d.PortNote == model.PortNoteCluster {
+			// A proxy's names depend on it the same way (0169).
+			if d := g.dev[v.DeviceID]; d != nil && (d.PortNote == model.PortNoteCluster || g.via[v.ID] != "") {
 				at := v
-				if door := g.svc[g.doorOf[d.ParentID]]; v.Source == store.ServiceName && door != nil {
+				if door := g.svc[g.doorOf[g.front(v)]]; door != nil {
 					at = door
 					out = append(out, ServiceKey(door.ID))
 					dev(door.DeviceID)
 				}
 				dev(g.owner(checks.TargetHost(at.Check.Target)))
+				dev(g.via[v.ID])
 			}
 			dev(v.DeviceID)
 		}
@@ -687,9 +737,9 @@ func (g *Graph) GroupOf(key string) string {
 	switch {
 	case isService(key):
 		if v := g.svc[serviceOf(key)]; v != nil && v.DeviceID != "" {
-			// Names fail together when the cluster's way in or the DNS server does.
-			if d := g.dev[v.DeviceID]; v.Source == store.ServiceName && d != nil && d.ParentID != "" {
-				return DeviceKey(d.ParentID)
+			// Names fail together when the cluster's way in, the proxy or the DNS server does.
+			if f := g.front(v); f != "" {
+				return DeviceKey(f)
 			}
 			return DeviceKey(v.DeviceID)
 		}
@@ -720,6 +770,9 @@ func (g *Graph) related(key string) (host string, ids []int64) {
 	case isService(key):
 		if v := g.svc[serviceOf(key)]; v != nil {
 			dev = v.DeviceID
+			if door := g.svc[g.doorOf[g.front(v)]]; door != nil && door.Check.Enabled {
+				ids = append(ids, door.Check.ID) // the proxy may be on another host
+			}
 		}
 	case isDevice(key):
 		dev = deviceOf(key)
@@ -739,7 +792,7 @@ func (g *Graph) related(key string) (host string, ids []int64) {
 	}
 	for _, id := range append([]string{dev}, g.guests[dev]...) {
 		for _, v := range g.svcsOf[id] {
-			if v.Check.Enabled && v.Check.Status != checks.StatusPaused {
+			if v.Check.Enabled && v.Check.Status != checks.StatusPaused && !slices.Contains(ids, v.Check.ID) {
 				ids = append(ids, v.Check.ID)
 			}
 		}

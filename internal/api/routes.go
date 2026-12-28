@@ -6,13 +6,13 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"net/url"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/backend"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/health"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -125,18 +125,7 @@ func buildRoutes(st *diff.State, svcs []store.Service, now time.Time) []RouteDTO
 
 func newChainer(st *diff.State, svcs []store.Service) *chainer {
 	ix := newIndex(st)
-	c := chainer{ix: ix, svcs: svcs, byIP: map[string][]string{}, certs: map[string]*diff.HealthItem{}}
-	for _, a := range st.Addresses {
-		if !slices.Contains(c.byIP[a.IP], a.DeviceID) {
-			c.byIP[a.IP] = append(c.byIP[a.IP], a.DeviceID)
-		}
-	}
-	for i := range st.Devices {
-		d := &st.Devices[i]
-		if d.MgmtIP != "" && !slices.Contains(c.byIP[d.MgmtIP], d.ID) {
-			c.byIP[d.MgmtIP] = append(c.byIP[d.MgmtIP], d.ID)
-		}
-	}
+	c := chainer{ix: ix, svcs: svcs, find: backend.New(st, svcs), certs: map[string]*diff.HealthItem{}}
 	for i := range st.Health {
 		h := &st.Health[i]
 		if h.Kind == model.HealthCert {
@@ -149,7 +138,7 @@ func newChainer(st *diff.State, svcs []store.Service) *chainer {
 type chainer struct {
 	ix    *index
 	svcs  []store.Service
-	byIP  map[string][]string
+	find  *backend.Finder
 	certs map[string]*diff.HealthItem
 }
 
@@ -220,20 +209,21 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 	}
 
 	// The backend: a service, the device it runs on, and how that is cabled.
-	u, err := model.ParseBackend(rt.Backend)
-	if err != nil || u.Host == "" {
+	bhost, bport, scheme, ok := backend.Split(rt.Backend)
+	if !ok {
 		if rt.Backend == "" {
 			return d
 		}
 		d.Chain = append(d.Chain, Step{Kind: "backend", Label: rt.Backend})
 		return d
 	}
-	bport := u.Port()
-	if bport == "" {
-		bport = map[string]string{"https": "443", "http": "80", "ssh": "22"}[u.Scheme]
-	}
-	steps, dev, svc := c.reach(u.Hostname(), bport, u.Scheme, rt.DeviceID, tunnelEnd(rt))
+	steps, dev, svc := c.reach(bhost, bport, scheme, rt.DeviceID, tunnelEnd(rt))
 	d.Chain = append(d.Chain, steps...)
+	if svc == nil { // nothing is checked there, but the name itself may be (decision 0169)
+		if svc = cmp.Or(c.nameService(dev, rt), c.nameService(rt.DeviceID, rt)); svc != nil {
+			d.Chain[0].ServiceID, d.Chain[0].Status = svc.ID, svc.Check.Status
+		}
+	}
 	if svc != nil {
 		d.ServiceID = svc.ID
 	}
@@ -251,7 +241,8 @@ func (c *chainer) clusterOf(source string) string {
 	return ""
 }
 
-// nameService is the check of a cluster app's name (decision 0143): the one of its host with this path, else the host's.
+// nameService is the check of a name that belongs to a device: a cluster's app (decision 0143), or what a proxy leads to
+// (0169). The one of its host with this path, else the host's.
 func (c *chainer) nameService(app string, rt model.Route) *store.Service {
 	var host *store.Service
 	for i := range c.svcs {
@@ -287,35 +278,19 @@ func tunnelEnd(rt model.Route) string {
 // device "localhost" means, tunnel what to say when that is a tunnel's own machine. It returns the device and service it found.
 func (c *chainer) reach(bhost, bport, scheme, proxy, tunnel string) ([]Step, string, *store.Service) {
 	var out []Step
-	dev := c.deviceFor(bhost, proxy)
-	port, _ := strconv.Atoi(bport)
-	svc := c.serviceFor(dev, bhost, port)
-	if svc == nil {
-		if app := c.ix.st.ClusterPort(bhost, port); app != "" {
-			dev, svc = app, c.serviceFor(app, bhost, port)
-		}
-	}
+	dev, svc := c.find.Find(bhost, bport, proxy)
 	if svc != nil {
-		if dev == "" {
-			dev = svc.DeviceID
-		}
 		out = append(out, Step{Kind: "service", Label: svc.Name, Detail: net.JoinHostPort(bhost, bport), ServiceID: svc.ID,
 			Status: svc.Check.Status})
 	} else {
 		st := Step{Kind: "backend", Label: net.JoinHostPort(bhost, bport), Detail: scheme}
-		if tunnel != "" && isLoopback(bhost) {
+		if tunnel != "" && backend.Loopback(bhost) {
 			st.Detail = tunnel
 		}
 		out = append(out, st)
 	}
 	if dev == "" {
 		return out, "", svc
-	}
-	// A container or app answering on its host's address (a cluster's: on a node's): the chain goes through it.
-	if svc != nil && svc.DeviceID != dev {
-		if x := c.ix.devices[svc.DeviceID]; x != nil && x.IsGuest() && (x.ParentID == dev || x.PortNote == model.PortNoteCluster) {
-			dev = svc.DeviceID
-		}
 	}
 	phys := dev
 	if x := c.ix.devices[dev]; x != nil && x.IsGuest() {
@@ -357,98 +332,6 @@ func certDTO(h *diff.HealthItem, now time.Time) *CertDTO {
 		c.ReadAt = &t
 	}
 	return c
-}
-
-func isLoopback(h string) bool {
-	switch strings.ToLower(h) {
-	case "localhost", "::1":
-		return true
-	}
-	ip := net.ParseIP(h)
-	return ip != nil && ip.IsLoopback()
-}
-
-// deviceFor finds the device a backend host is: an address one device has,
-// a device's name, or the proxy itself for localhost.
-func (c *chainer) deviceFor(host, proxy string) string {
-	if isLoopback(host) || strings.EqualFold(host, "host.docker.internal") {
-		return proxy
-	}
-	if ip := net.ParseIP(host); ip != nil {
-		if ids := c.byIP[ip.String()]; len(ids) == 1 {
-			return ids[0]
-		} else if len(ids) > 1 {
-			// A guest and its host can both list an address; the guest is more specific.
-			for _, id := range ids {
-				if x := c.ix.devices[id]; x != nil && x.IsGuest() {
-					return id
-				}
-			}
-		}
-		return ""
-	}
-	h := strings.ToLower(strings.TrimSuffix(host, "."))
-	short, _, _ := strings.Cut(h, ".")
-	var found []string
-	for id, d := range c.ix.devices {
-		for _, n := range d.Names() {
-			n = strings.ToLower(n)
-			if n != "" && (n == h || n == short) {
-				found = append(found, id)
-				break
-			}
-		}
-	}
-	if len(found) == 1 {
-		return found[0]
-	}
-	return ""
-}
-
-// serviceFor finds the service a backend reaches: a service of the device on
-// that port, or a check aimed at that host and port.
-func (c *chainer) serviceFor(dev, host string, port int) *store.Service {
-	for i := range c.svcs {
-		v := &c.svcs[i]
-		if dev != "" && v.DeviceID == dev && v.Port == port {
-			return v
-		}
-	}
-	for i := range c.svcs {
-		v := &c.svcs[i]
-		if t := targetHostPort(v.Check.Target); t != "" && t == net.JoinHostPort(host, strconv.Itoa(port)) {
-			return v
-		}
-	}
-	// "localhost" or a name: a container that publishes the port on the machine's own address.
-	var found *store.Service
-	for i := range c.svcs {
-		v := &c.svcs[i]
-		x := c.ix.devices[v.DeviceID]
-		if dev == "" || v.Port != port || x == nil || x.ParentID != dev || x.GuestKind != model.GuestContainer {
-			continue
-		}
-		h, _, err := net.SplitHostPort(targetHostPort(v.Check.Target))
-		if err != nil || !slices.Contains(c.byIP[h], dev) {
-			continue // an address of its own (macvlan)
-		}
-		if found != nil {
-			return nil
-		}
-		found = v
-	}
-	return found
-}
-
-func targetHostPort(t string) string {
-	if u, err := url.Parse(t); err == nil && u.Host != "" {
-		p := u.Port()
-		if p == "" {
-			p = map[string]string{"https": "443", "http": "80"}[u.Scheme]
-		}
-		return net.JoinHostPort(u.Hostname(), p)
-	}
-	return t
 }
 
 // ports is how a physical device is cabled: one step per switch (all of its

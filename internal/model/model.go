@@ -412,6 +412,9 @@ type Route struct {
 	Protocol string `json:"protocol,omitempty"`
 }
 
+// ProxyKubernetes is the Proxy of a cluster's own names.
+const ProxyKubernetes = "kubernetes"
+
 // LoginNone is a Route's Login when its proxy lets everyone through.
 const LoginNone = "none"
 

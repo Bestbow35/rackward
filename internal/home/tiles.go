@@ -18,7 +18,7 @@ type Service struct {
 	SourceName string // the name its source gives the device: what says which app a guest runs ("" = DeviceName)
 	IsGuest    bool   // a VM or container: its name may say which app it runs
 	Name       string // the user's name for a service from the config ("" for discovered ones)
-	Host       string // checked by its domain name (a cluster's app, decision 0143): what its card is called when nothing says the app
+	Host       string // checked by its domain name (decisions 0143, 0169): what its card is called when nothing says the app
 	Port       int
 	Target     string // the check target URL
 	Insecure   bool   // HTTPS whose certificate doesn't verify
@@ -271,7 +271,7 @@ func guestNames(ms []member) {
 		}
 	}
 	for _, idx := range unknown {
-		// Several names of a cluster's app lead to the same one.
+		// Several names of one app (a cluster's, a container's behind a proxy) lead to the same one.
 		if len(idx) != 1 && slices.ContainsFunc(idx, func(i int) bool { return ms[i].label == "" }) {
 			continue
 		}
@@ -423,6 +423,9 @@ func foldForwards(ts []Tile) []Tile {
 	for i, t := range ts {
 		if t.App == "" || t.AutoHidden || t.Kind != "service" || len(apps[t.DeviceID]) < 2 {
 			continue
+		}
+		if port(t) == "" {
+			continue // opened by its name: no port forward (decision 0169)
 		}
 		own := -1
 		n := 0

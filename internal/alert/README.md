@@ -54,4 +54,4 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   ready-made rules of older versions become choices once (`adoptPresets`). `RemoveTarget` also refuses a target a topic names.
 - A target whose problem message failed gets the recovery message too (0122), so an outage that kept it from leaving is still told.
 - A cluster's names (decision 0143): a check of a name depends on the app that answers for all of them (`doorOf`: the port 443 at one of the cluster's entrances) and its machine, then on
-  its own app. Names failing together are grouped under the cluster.
+  its own app. Names failing together are grouped under the cluster. A reverse proxy's names (0169) do the same with the proxy's device (`via`) and the port 443 there.

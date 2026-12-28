@@ -14,6 +14,9 @@ source carries; set it to the new number with the release's section.
 - **TelltaleDNS,** next to Pi-hole, AdGuard Home and Technitium: its local names and the names it knows your devices by, upstreams, blocking on or off, a check of its DNS port, and new
   releases. With a widget for Home: queries, blocked, clients and more of the last 24 hours. Tried on a real one.
 - **A DNS server in a container** (Pi-hole too) is no longer named after its container's ID, but after its source.
+- **Apps that only your reverse proxy can reach are checked, and have a card on Home.** With Caddy, Nginx Proxy Manager or Traefik as a source, a name that leads to something without a check of
+  its own (a container without a published port, say) is now checked over that name. Only names that lead to your own network, and only once they have answered. Apps that already have a check
+  keep their one card. With the proxy down you get one alert, not one per name.
 
 ## v1.27.1 — 2026-12-28
 
