@@ -1,0 +1,12 @@
+# Front: https://techspecs.ui.com/unifi/cloud-gateways/ef-core
+# https://static.ui.com/fingerprint/ui/public.json (EF-Core, network.diagram)
+# The QSFP28 sockets numbered 15–18 each reserve four controller indices.
+# Extra lanes and rear management (31) stay separate when reported.
+model: EF-Core
+height_u: 1
+look: silver screen right
+groups:
+  - {type: rj45, count: 2, rows: 2}
+  - {type: rj45, count: 8, rows: 2}
+  - {type: sfp28, count: 4, rows: 2}
+  - {type: qsfp28, count: 4, rows: 2, gap: 1, port_indices: [15, 19, 23, 27]}

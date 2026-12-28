@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -491,6 +492,15 @@ func TestEmbeddedFilesValid(t *testing.T) {
 		b, _ := fs.ReadFile(faceplates.FS, f)
 		l, _ := ParseLayout(b)
 		ty, _ := cat.Lookup(strings.Split(f, "/")[0], l.Model)
+		if ty == nil && f == "ubiquiti/EF-Core.yaml" {
+			// Only in the embedded UniFi catalog so far. Check the SKU there
+			// and all 18 front sockets against the manufacturer's diagram.
+			u, ok := cat.UniFiCode("UDMEA4B")
+			if !ok || u.SKU != l.Model || l.PortCount() != 18 {
+				t.Errorf("%s: expected 18 front ports for UniFi SKU %q", f, u.SKU)
+			}
+			continue
+		}
 		if ty == nil {
 			t.Errorf("%s: model %q not in the catalog", f, l.Model)
 			continue
@@ -672,5 +682,50 @@ func TestLooksFitTheCatalog(t *testing.T) {
 	}
 	if _, err := ParseLooks([]byte("looks:\n  - look: plaid\n    models: [x]\n")); err == nil {
 		t.Error("an unknown finish was accepted")
+	}
+}
+
+// UniFi reserves four indices per QSFP28 cage. A breakout lane or the
+// rear management port must never displace a front-panel connection.
+func TestEFCorePortIndices(t *testing.T) {
+	r := resolver(t)
+	for _, code := range []string{"EFCORE", "EFGCORE", "UDMEA4B", "EF-Core"} {
+		want := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 23, 27}
+		live := []model.Interface{}
+		for _, idx := range append([]int{31, 16}, want...) {
+			live = append(live, model.Interface{Name: fmt.Sprintf("Port %d", idx), PortIndex: idx, Kind: model.IfEthernet})
+		}
+		fp := r.Resolve(t.Context(), Device{Vendor: "Ubiquiti", ModelCode: code}, live, false)
+		if fp.Source != SourceHint || fp.Look != "silver screen right" || !slices.Equal(fp.Extra, []string{"Port 16", "Port 31"}) {
+			t.Fatalf("%s: source %q, look %q, extra %v", code, fp.Source, fp.Look, fp.Extra)
+		}
+		for i, idx := range want {
+			name := fmt.Sprintf("Port %d", idx)
+			s := slotOf(fp, name)
+			kind := "rj45"
+			if i >= 14 {
+				kind = "qsfp28"
+			} else if i >= 10 {
+				kind = "sfp28"
+			}
+			if s == nil || s.Index != idx || s.Number != i+1 || s.Row != i%2 || s.MatchedBy != "port_index" || s.Kind != kind {
+				t.Errorf("%s: %s on socket %d: %+v", code, name, i+1, s)
+			}
+		}
+	}
+}
+
+func TestRejectInvalidPortIndices(t *testing.T) {
+	for _, g := range []Group{
+		{Type: Console, Count: 1, PortIndices: []int{2}},
+		{Type: "sfp28", Count: 2, PortIndices: []int{3}},
+		{Type: "qsfp28", Count: 2, PortIndices: []int{2, 2}},
+		{Type: "rj45", Count: 1, PortIndices: []int{0}},
+		{Type: "rj45", Count: 1, PortIndices: []int{1}}, // collides with the first group's default
+	} {
+		l := Layout{Model: "test", Groups: []Group{{Type: "rj45", Count: 1}, g}}
+		if l.Validate() == nil {
+			t.Errorf("accepted %+v", g)
+		}
 	}
 }

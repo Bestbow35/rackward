@@ -17,6 +17,15 @@ const device = (groups: Block[], ports: PortDTO[]) => ({ device_id: "d", name: "
 const many = (n: number) => Array.from({ length: n }, (_, i) => port(i + 1));
 
 describe("frontOf", () => {
+  it("distinguishes UniFi port numbers on generic fronts and single extra sockets", () => {
+    const generic = device([], many(8));
+    expect(frontOf(generic)!.ports.map((p) => p.num)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    const d = device([block(1, 1, 1, "rj45", { label: "WAN" })], [port(1), port(31)]);
+    d.faceplate!.extra = ["Port 31"];
+    expect(frontOf(d)!.ports.map((p) => p.num)).toEqual(["WAN", "+31"]);
+    expect(frontOf(d)!.ports[1]!.name).toBe("Port 31");
+  });
+
   it("fits any front, with no port on another", () => {
     for (const d of [
       device([block(1, 5)], many(5)),
@@ -99,6 +108,31 @@ describe("plugInto", () => {
   });
   it("comes down past the name, not over it", () => {
     expect(plugInto(f, ["Port 1"], "top", 150)!.edge).toBeGreaterThanOrEqual(150);
+  });
+  it("passes between paired SFP cages and around the offset sockets of a split panel", () => {
+    const paired = device([block(2, 4, 1, "sfp+")], many(8));
+    const split = device([
+      block(1, 4), block(1, 4, 5), block(1, 4, 9), block(1, 4, 13), block(1, 1, 17, "sfp+"),
+      block(1, 1, 18, "rj45", { break: true }), block(1, 1, 19), block(1, 1, 20, "sfp+"),
+    ], many(20));
+    split.faceplate!.look = "white desk right";
+    for (const d of [paired, split]) for (const width of [undefined, NODE_W]) {
+      const front = frontOf(d, width)!;
+      for (const p of front.ports) for (const side of ["top", "bottom"] as const) {
+        const { path } = plugInto(front, [p.name!], side, front.w - 24)!;
+        const end = path.at(-1)!;
+        expect(end.x).toBeCloseTo(p.x + p.w / 2);
+        expect(end.y).toBeGreaterThan(HEAD_H + p.y);
+        expect(end.y).toBeLessThan(HEAD_H + p.y + p.h);
+        for (const [i, a] of path.slice(0, -1).entries()) {
+          const b = path[i + 1]!;
+          const hit = front.ports.find((q) => q !== p &&
+            Math.min(a.x, b.x) < q.x + q.w && Math.max(a.x, b.x) > q.x &&
+            Math.min(a.y, b.y) < HEAD_H + q.y + q.h && Math.max(a.y, b.y) > HEAD_H + q.y);
+          expect(hit, `${p.name} from ${side}`).toBeUndefined();
+        }
+      }
+    }
   });
   it("plugs in every cable of a bond, and none it doesn't know", () => {
     expect(plugInto(frontOf(device([block(1, 8)], many(8)))!, ["Port 3", "Port 4"], "bottom", 100)!.more).toHaveLength(1);

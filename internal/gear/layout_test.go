@@ -349,11 +349,24 @@ func TestUniFiPortOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Similar names belong to other products with different port counts.
-	for _, code := range []string{"UGWHD4", "UGW8"} {
-		fp := r.Resolve(t.Context(), faceplate.Device{Vendor: "Ubiquiti", ModelCode: code}, nil, false)
-		if fp.Gear == "ubiquiti-usg-3p" || fp.Gear == "ubiquiti-usg-xg-8" {
+	// The catalog's USG and UGW8 aren't the USG-3P, Pro 4 or XG-8.
+	for _, code := range []string{"USG", "UGWHD4", "UGW8"} {
+		n := 4
+		if code == "UGW8" {
+			n = 8
+		}
+		ifs := live(ports(1, n, "Port %d")...)
+		slices.Reverse(ifs)
+		fp := r.Resolve(t.Context(), faceplate.Device{Vendor: "Ubiquiti", ModelCode: code}, ifs, false)
+		if fp.Gear != "" {
 			t.Errorf("%s matched %s", code, fp.Gear)
+		}
+		if code == "UGW8" {
+			if fp.Source != faceplate.SourceGeneric || fp.Match == nil || fp.Match.SKU != code || len(fp.Extra) != 0 || fp.Layout.PortCount() != n {
+				t.Error("UGW8 should keep all eight reported ports without assuming a Pro 4 or XG-8 layout")
+			}
+		} else if fp.Source != faceplate.SourceCatalog || fp.Look != "white desk center" || !slices.Equal(fp.Extra, []string{"Port 4"}) {
+			t.Errorf("%s: expected the USG catalog panel plus port 4, got %s, look %q, extra %v", code, fp.Source, fp.Look, fp.Extra)
 		}
 	}
 	for _, c := range []struct {

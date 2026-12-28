@@ -826,7 +826,9 @@ func place(l *Layout, catalogPorts []catalog.Port, osName string) []Block {
 			if !console {
 				index++
 				s.Index = index
-				if index <= len(l.device) {
+				if len(g.PortIndices) > i {
+					s.Index = g.PortIndices[i]
+				} else if index <= len(l.device) {
 					s.Index = l.device[index-1] // drawn out of the device's order
 				}
 			}

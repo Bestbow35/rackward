@@ -18,6 +18,7 @@ export interface FrontPort {
   flip: boolean; // a lower row: upside down
   under: boolean; // another row is below it
   over: boolean; // and above it
+  bypass?: number; // gap past an offset socket on the other line
   num: string;
   sideNum?: string; // a vertical column leaves room to the left instead of above
   name?: string; // its interface
@@ -52,7 +53,13 @@ const CLUSTER = 0.35;
 const APART = 0.7;
 const NUM_H = 7;
 
-const short = (b: Block, label: string) => (b.label && b.ports.length === 1 ? b.label.split("/")[0]! : label).slice(0, 4);
+function short(b: Block, label: string, extra: boolean): string {
+  // "Port 1", "Port 2" would all read "Port". Mark extra interfaces so a
+  // breakout lane is distinct from a physical socket with the same number.
+  if (!extra && b.label && b.ports.length === 1) return b.label.split("/")[0]!.slice(0, 4);
+  const number = /^Port (\d{1,4})$/.exec(label)?.[1];
+  return number ? (extra && number.length < 4 ? "+" : "") + number : label.slice(0, 4);
+}
 
 /** Its front, `width` px wide or as wide as it wants to be; null when nobody knows its ports. */
 export function frontOf(data: Ports, width?: number): Front | null {
@@ -108,6 +115,7 @@ export function frontOf(data: Ports, width?: number): Front | null {
       const flip = b.rows > 1 && s.row % 2 === 1;
       // A block with fewer rows than its line stands in the middle of it.
       const top = y + (s.row + (c.rows - b.rows) / 2) * row;
+      const label = numbered || column ? short(b, s.label, !!s.interface && !!data.faceplate?.extra?.includes(s.interface)) : "";
       ports.push({
         x: r(x0 + x * pitch + air / 2),
         y: r(top + 1 + (numbered ? NUM_H : 0)), // numbers are above: most cables leave downwards
@@ -117,8 +125,8 @@ export function frontOf(data: Ports, width?: number): Front | null {
         flip,
         under: s.row < b.rows - 1 || (column && c !== cells.at(-1)),
         over: s.row > 0 || (column && c !== cells[0]),
-        num: numbered ? short(b, s.label) : "",
-        sideNum: column ? short(b, s.label) : undefined,
+        num: numbered ? label : "",
+        sideNum: column ? label : undefined,
         name: s.interface,
         color: live?.oper_up ? (live.speed_mbps ? speedColor(live.speed_mbps) : UNKNOWN_SPEED) : undefined,
         poe: drawsPoE(live),
@@ -126,6 +134,18 @@ export function frontOf(data: Ports, width?: number): Front | null {
       });
     }
     y += c.rows * row + 3;
+  }
+  // Two single-row lines can have different gaps or different numbers of
+  // sockets. Only divert a cable if its straight path meets the other line.
+  if (rows === 2 && lines.length === 2) {
+    for (const p of ports) {
+      const x = p.x + p.w / 2;
+      const q = ports.find((q) => q.y !== p.y && q.x <= x && x <= q.x + q.w);
+      if (!q) continue;
+      p.under = q.y > p.y;
+      p.over = q.y < p.y;
+      p.bypass = x < q.x + q.w / 2 ? q.x - air / 2 : q.x + q.w + air / 2;
+    }
   }
   return { w, h, rack, screen, finish: look?.finish ?? "silver", light: look?.light ?? true, pitch: r(pitch), ports, up: ports.filter((p) => p.color).length };
 }
@@ -144,7 +164,7 @@ export function plugInto(f: Front, names: string[], from: "top" | "bottom", text
   if (!p) return null;
   const x = p.x + p.w / 2;
   const y = HEAD_H + p.y;
-  const beside = x + f.pitch / 2; // between two ports, past the other row
+  const beside = p.bypass ?? x + (f.pitch * (p.sfp ? WIDE : 1)) / 2; // halfway into the gap, including on wider SFP cages
   const H = HEAD_H + f.h;
   if (p.sideNum) {
     // A vertical port stack has no second column to route through. Give

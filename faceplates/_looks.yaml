@@ -1634,6 +1634,7 @@ looks:
       - "ubiquiti-unifi-switch-lite-16-poe"
       - "ubiquiti-unifi-switch-pro-xg-8-poe"
       - "ubiquiti-unifi-switch-ultra"
+      - "ubiquiti-usg"
       - "ubiquiti-usw-flex-2-5g-8"
       - "ubiquiti-usw-flex-2-5g-8-poe"
   - look: "white desk left"
