@@ -1,0 +1,16 @@
+{
+  "GET /api/v1/stats/summary": {
+    "fromUnixSeconds": 1798372800,
+    "toUnixSeconds": 1798459200,
+    "queries": 12000,
+    "blocked": 1800,
+    "blockedPercent": 15.0,
+    "cached": 6120,
+    "cacheHitPercent": 62.5,
+    "forwarded": 3672,
+    "nxdomain": 240,
+    "servfail": 6,
+    "activeClients": 31,
+    "latency": []
+  }
+}

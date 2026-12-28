@@ -201,6 +201,66 @@ func TestParseTechnitium(t *testing.T) {
 	}
 }
 
+func TestParseTelltale(t *testing.T) {
+	raw := load(t, "telltaledns/synthetic-0.14")
+	snap, err := ParseTelltale("telltale", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := snap.DNS[0]
+	if d := snap.Devices[0]; len(snap.Devices) != 1 || d.Name != "dns-03" || d.MgmtIP != "10.0.0.9" || !d.Observed {
+		t.Errorf("server = %+v", snap.Devices)
+	}
+	if x.Version != "0.14.0" || !x.DNS || len(x.Upstreams) != 2 || len(x.Records) != 3 {
+		t.Errorf("server info = %+v", x)
+	}
+	// Its "leases" are the router's: they name devices, it isn't a DHCP server.
+	if x.DHCP || len(x.Leases) != 0 || len(x.Pools) != 0 {
+		t.Errorf("a DHCP server: %+v", x)
+	}
+	// A device matched by a network or a client ID isn't one device; a lease without a name names nothing.
+	want := []string{"|10.0.0.20=nas.home.arpa", "|fd00::20=nas.home.arpa", "02:00:00:00:04:01|=Kid tablet", "|10.0.1.50=nvr",
+		"02:00:00:00:04:02|10.0.0.102=laptop-02", "|10.0.0.104=speaker"}
+	got := hintNames(snap)
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("names:\n got %v\nwant %v", got, want)
+	}
+	for _, h := range snap.Names {
+		if lease := h.Name == "laptop-02" || h.Name == "speaker"; lease != (h.Rank == model.NameLease) {
+			t.Errorf("rank of %s = %d", h.Name, h.Rank)
+		}
+	}
+
+	if x.Blocking != "on" {
+		t.Errorf("one group is paused: blocking = %q", x.Blocking)
+	}
+	// In a container it calls itself by the container's ID: that's no name (seen on 0.14.0).
+	inDocker := load(t, "telltaledns/synthetic-0.14")
+	inDocker[TTFileInfo] = []byte(`{"version":"0.14.0","node":"a92746847d8a"}`)
+	if s, err := ParseTelltale("telltale", inDocker); err != nil || s.Devices[0].Name != "telltale" || s.Devices[0].Hostname != "" {
+		t.Errorf("container ID as a name: %+v, %v", s, err)
+	}
+	// The first row is the node asked, the rest its cluster.
+	for in, want := range map[string]string{
+		`{"items":[{"pauses":[]}]}`:                                 "on",
+		`{"items":[{"pauses":[{"until":"2026-12-28T12:30:00Z"}]}]}`: "off",
+		`{"items":[{"node":"a","pauses":[]},{"node":"b","pauses":[{"group":null,"until":"2026-12-28T12:30:00Z"}]}]}`: "on",
+		`{"items":[]}`: "",
+	} {
+		raw[TTFileBlocking] = []byte(in)
+		snap, err := ParseTelltale("t", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := snap.DNS[0]
+		if x.Blocking != want || (x.BlockingUntil != nil) != (want == "off") {
+			t.Errorf("%s: blocking %q until %v, want %q", in, x.Blocking, x.BlockingUntil, want)
+		}
+	}
+}
+
 func TestParseKea(t *testing.T) {
 	snap, err := ParseKea("kea", load(t, "kea/synthetic-2.6"))
 	if err != nil {
@@ -417,6 +477,68 @@ func TestTechnitiumFetch(t *testing.T) {
 	}
 }
 
+func TestTelltaleFetch(t *testing.T) {
+	raw := load(t, "telltaledns/synthetic-0.14")
+	f := &fake{}
+	f.h = func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		if r.Header.Get("Authorization") != "Bearer tt_1_good" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/api/v1/system/info":
+			_, _ = w.Write([]byte(`{"version":"0.14.0","node":"dns-03","cluster":{"clusterId":"hunter1"}}`))
+		case "/api/v1/records":
+			// A TXT record can hold a secret: only addresses and aliases are kept.
+			_, _ = w.Write([]byte(`{"items":[{"name":"a.lan","records":[{"type":"TXT","value":"hunter2"},{"type":"A","value":"10.0.0.20"}]}]}`))
+		case "/api/v1/clients":
+			if r.URL.Query().Get("lastSeen") != "false" {
+				t.Errorf("clients query %q: asks the whole cluster", r.URL.RawQuery)
+			}
+			_, _ = w.Write(raw[TTFileClients])
+		case "/api/v1/blocking":
+			_, _ = w.Write(raw[TTFileBlocking])
+		case "/api/v1/upstreams":
+			_, _ = w.Write(raw[TTFileUpstreams])
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	c, err := NewTelltale(config.TelltaleDNS{Common: config.Common{Name: "t", URL: srv.URL}, Token: "tt_1_good"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for f, b := range got {
+		if strings.Contains(string(b), "hunter") || strings.Contains(string(b), "tt_1") {
+			t.Errorf("%s keeps a secret", f)
+		}
+	}
+	// A part that isn't allowed is listed, not fatal.
+	if !strings.Contains(string(got[FileMissing]), "device names") {
+		t.Errorf("missing = %q", got[FileMissing])
+	}
+	snap, err := c.Parse(got)
+	if err != nil || len(snap.DNS[0].Records) != 1 {
+		t.Errorf("records = %+v, %v", snap, err)
+	}
+	for _, r := range f.reqs {
+		if !strings.HasPrefix(r, "GET ") {
+			t.Errorf("sent %s", r)
+		}
+	}
+	bad, _ := NewTelltale(config.TelltaleDNS{Common: config.Common{Name: "t", URL: srv.URL}, Token: "tt_1_old"}, nil)
+	if _, err := bad.Fetch(context.Background()); err == nil || !strings.Contains(err.Error(), "check credentials") ||
+		strings.Contains(err.Error(), "tt_1") {
+		t.Errorf("bad token: %v", err)
+	}
+}
+
 func TestKeaFetch(t *testing.T) {
 	raw := load(t, "kea/synthetic-2.6")
 	offline, noHook := false, false
@@ -491,6 +613,7 @@ func TestWireTypes(t *testing.T) {
 	}{
 		KindPihole: {"pihole/synthetic-v6", PiholeWireType}, KindAdGuard: {"adguard/synthetic-0.107", AdGuardWireType},
 		KindTechnitium: {"technitium/synthetic-13", TechnitiumWireType}, KindKea: {"kea/synthetic-2.6", KeaWireType},
+		KindTelltale: {"telltaledns/synthetic-0.14", TelltaleWireType},
 	} {
 		for f, b := range load(t, x.dir) {
 			if strings.HasPrefix(f, "_") {

@@ -20,7 +20,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 5a. [OpenWrt](#5a-openwrt)
    - 5b. [OPNsense](#5b-opnsense)
    - 5c. [pfSense](#5c-pfsense)
-   - 5d. [DNS and DHCP servers](#5d-dns-and-dhcp-servers-pi-hole-adguard-home-technitium-kea)
+   - 5d. [DNS and DHCP servers](#5d-dns-and-dhcp-servers-pi-hole-adguard-home-technitium-telltaledns-kea)
    - 5e. [FRITZ!Box](#5e-fritzbox)
    - 5f. [Linksys Velop](#5f-linksys-velop)
 6. [TrueNAS](#6-truenas)
@@ -114,6 +114,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | Pi-hole 6.7, AdGuard Home 1.0.3, Technitium 15.6.2; Kea 3.0.4 | ✅ records, upstreams, pools, leases and reservations with a real DHCP client on a closed network, client names, blocking switched off, a stopped server, wrong logins, Technitium's view-only token (2026-12-28); Kea with a pool, a reservation and a lease (2026-12-26). ⚠️ Kea 2 |
+| TelltaleDNS (§5d) | TelltaleDNS 0.14.0 in Docker | ✅ records, upstreams, names of configured devices, blocking paused for one group and for everyone, a wrong token, a change refused with the read token, the Home widget (2026-12-28). ⚠️ Names from a router or mDNS, and clusters: from its API document |
 | Linux hosts: node_exporter (§7a) | Debian 13's packages in a VM and an LXC container; node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ✅ system, disks, memory, waiting updates with the security ones, the restart flag, a virtual disk without a verdict, joined to their guest (2026-12-28). ⚠️ SMART of real disks, arrays and temperatures: from node_exporter's own test output and the scripts' source code |
 | Docker hosts (§8) | Docker 29.10.2 and rootless Podman 5.4.2 on Debian 13; Docker Engine 29.7.2 (a contributor's) | ✅ containers, states, images, digests, ports, health checks, macvlan and ipvlan addresses, a container in another's network, `homepage.*` labels the same as Docker says; the proxy refuses changes, and the firewall rule holds after a Docker restart; a stop, start and deletion give one event each (2026-12-28); 46 containers and 35 health checks (2026-12-27). Podman doesn't report health checks |
 | Portainer (§8a) | Portainer Community Edition 2.45.6 | ✅ its own host and one behind an agent: the same as Docker says; an environment that is down keeps its containers; a wrong token, and a standard user's token that sees nothing (2026-12-28). ⚠️ Business Edition, edge agents and Swarm: from its API reference (2.27) |
@@ -164,7 +165,7 @@ it isn't sure and points to the list. Nothing else is contacted, and nothing is 
 | Portainer (optional) | 9443/tcp | M14 |
 | Komodo / Arcane / Dockhand (optional) | 9120 / 3552 / 3000 tcp | 0158 |
 | Pangolin's integration API (optional) | 443 or 3003/tcp | 0158 |
-| Pi-hole / AdGuard Home / Technitium / Kea (2.x: Control Agent) | 80 / 3000 / 5380 / 8004 (8000) tcp (and 53/tcp for the check) | M15 |
+| Pi-hole / AdGuard Home / Technitium / TelltaleDNS / Kea (2.x: Control Agent) | 80 / 3000 / 5380 / 8053 / 8004 (8000) tcp (and 53/tcp for the check) | M15 |
 | SNMP | 161/udp | M8 |
 | Services on Proxmox guests (checks, §11) | the guests' service ports (TCP), ICMP for ping checks | M5 |
 
@@ -933,9 +934,11 @@ collectors:
 
 ---
 
-## 5d. DNS and DHCP servers (Pi-hole, AdGuard Home, Technitium, Kea)
+## 5d. DNS and DHCP servers (Pi-hole, AdGuard Home, Technitium, TelltaleDNS, Kea)
 
 > ✅ Tried on real ones: Pi-hole 6.7, AdGuard Home 1.0.3 and Technitium 15.6 (2026-12-28), Kea 3.0.4 (2026-12-26). Decision 0030.
+>
+> ✅ TelltaleDNS 0.14.0 in Docker (2026-12-28); its names from a router or mDNS, and clusters, not yet. Decision 0170.
 
 **What you get**, whichever server you add:
 - **Real names for your devices.** A DHCP reservation's name, a local DNS record (`nas.lan → 10.0.0.20`), or a
@@ -945,7 +948,7 @@ collectors:
   services) don't rename that address's device.
 - **The server is checked**: its DNS port (53, TCP) and its web UI, on bare metal too. A stopped server is **one
   alert** (its ports group under it), and one recovery.
-- **Blocking** (Pi-hole, AdGuard, Technitium): turned off is a *warning* (a notice, `health_warning`), with when it
+- **Blocking** (Pi-hole, AdGuard, Technitium, TelltaleDNS): turned off is a *warning* (a notice, `health_warning`), with when it
   comes back on if it's a timed pause; on again is `health_ok`.
 - **On its device page**: upstreams, local records (each linked to the device it points at), DHCP pools with how
   much is in use, leases and reservations (each linked to its device).
@@ -983,6 +986,20 @@ list, the records of your own primary zones (not reverse or built-in ones; up to
 token goes in the query string, as Technitium's API expects; Rackward never logs a URL.
 ```sh
 curl -s "http://10.0.0.7:5380/api/settings/get?token=$RACKWARD_TECHNITIUM_TOKEN" | head -c 200
+```
+
+### TelltaleDNS
+In TelltaleDNS open *Settings › API tokens* and create a token named `rackward`, of the kind *a role*, with the scope **read**.
+Copy it (shown once) to `RACKWARD_TELLTALEDNS_TOKEN`.
+
+The scope can only view, so TelltaleDNS refuses any change. Rackward sends GET requests only: `/api/v1/system/info`, `/blocking`,
+`/upstreams`, `/records`, `/clients` and `/dhcp/leases` (and `/stats/summary` for the widget on Home).
+- A device you named in TelltaleDNS by MAC or address gets that name; so do devices it knows from your router or mDNS.
+- It runs no DHCP server: for pools and leases, add your router as a source.
+- Blocking paused for one group only still counts as on.
+- In a cluster, add one node, or each node to have each one checked.
+```sh
+curl -s -H "Authorization: Bearer $RACKWARD_TELLTALEDNS_TOKEN" http://10.0.0.9:8053/api/v1/system/info | head -c 200
 ```
 
 ### Kea (DHCPv4)
@@ -1027,6 +1044,11 @@ collectors:
       enabled: true
       url: "http://10.0.0.7:5380"
       token: ${RACKWARD_TECHNITIUM_TOKEN}
+  telltaledns:
+    - name: telltaledns
+      enabled: true
+      url: "http://10.0.0.9:8053"
+      token: ${RACKWARD_TELLTALEDNS_TOKEN}
   kea:
     - name: kea
       enabled: true
@@ -1034,7 +1056,7 @@ collectors:
       username: rackward                        # only with basic auth on
       password: ${RACKWARD_KEA_PASSWORD}
 ```
-**In the app:** Sources → **Pi-hole** / **AdGuard Home** / **Technitium DNS** / **Kea DHCP**, **Test**, **Save**.
+**In the app:** Sources → **Pi-hole** / **AdGuard Home** / **Technitium DNS** / **TelltaleDNS** / **Kea DHCP**, **Test**, **Save**.
 
 ---
 
@@ -3061,7 +3083,7 @@ SABnzbd, Seerr, Stirling-PDF, Vaultwarden and Vikunja.
 **Online lookups (opt-in).** Turn on *Look up newer versions online* on the Updates page (or `updates.online: true`).
 Once a day Rackward then asks:
 - **GitHub** for the latest release of the apps it knows a repository for (Sonarr, Radarr, Prowlarr, FlareSolverr,
-  AdGuard Home, Technitium, OPNsense and the web apps above), **Codeberg** for Forgejo's. InfluxDB 1, 2 and 3 are
+  AdGuard Home, Technitium, TelltaleDNS, OPNsense and the web apps above), **Codeberg** for Forgejo's. InfluxDB 1, 2 and 3 are
   each compared with their own newest release;
 - **MikroTik** (`upgrade.mikrotik.com`) for RouterOS's newest stable version, **OpenWrt** (`downloads.openwrt.org`)
   for its current release, **Plex** (`plex.tv`) for the newest Plex Media Server;

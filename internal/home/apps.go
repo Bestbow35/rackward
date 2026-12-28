@@ -78,6 +78,7 @@ var Apps = []App{
 	{Slug: "pihole", Name: "Pi-hole", Category: CatNetwork, Titles: []string{"Pi-hole"}, Names: []string{"pihole", "pi-hole"}},
 	{Slug: "adguard", Name: "AdGuard Home", Category: CatNetwork, Titles: []string{"AdGuard Home"}, Names: []string{"adguard", "adguardhome"}},
 	{Slug: "technitium", Name: "Technitium DNS", Category: CatNetwork, Titles: []string{"Technitium DNS Server", "Technitium"}},
+	{Slug: "telltaledns", Name: "TelltaleDNS", Category: CatNetwork, Titles: []string{"TelltaleDNS"}, Names: []string{"telltaledns", "telltale"}},
 	{Slug: "nginx-proxy-manager", Name: "Nginx Proxy Manager", Category: CatNetwork, Titles: []string{"Nginx Proxy Manager"}, Names: []string{"npm", "nginxproxymanager"}},
 	{Slug: "traefik", Name: "Traefik", Category: CatNetwork, Titles: []string{"Traefik"}},
 	{Slug: "zoraxy", Name: "Zoraxy", Category: CatNetwork, Titles: []string{"Zoraxy"}},
@@ -421,7 +422,7 @@ var SourceApps = map[string]string{
 var AppSources = map[string]string{
 	"proxmox": "proxmox", "proxmox-backup": "pbs", "truenas": "truenas", "unraid": "unraid", "synology": "synology",
 	"portainer": "portainer", "idrac": "redfish", "ilo": "redfish",
-	"pihole": "pihole", "adguard": "adguard", "technitium": "technitium",
+	"pihole": "pihole", "adguard": "adguard", "technitium": "technitium", "telltaledns": "telltaledns",
 	"nginx-proxy-manager": "npm", "traefik": "traefik",
 	"opnsense": "opnsense", "pfsense": "pfsense", "openwrt": "openwrt", "unifi": "unifi", "routeros": "mikrotik", "swos": "swos",
 	"fritzbox": "fritzbox", // decision 0080

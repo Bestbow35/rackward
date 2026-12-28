@@ -605,7 +605,7 @@ type NameHint struct {
 type DNSServer struct {
 	DeviceKey string `json:"device_key,omitempty"`
 	DeviceID  string `json:"device_id,omitempty"` // set by correlate
-	Kind      string `json:"kind"`                // pihole | adguard | technitium | kea
+	Kind      string `json:"kind"`                // pihole | adguard | technitium | telltaledns | kea
 	Source    string `json:"source"`
 	Version   string `json:"version,omitempty"`
 

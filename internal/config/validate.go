@@ -441,6 +441,13 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".token", x.Token)
 		}
 	}
+	for i, x := range c.Collectors.TelltaleDNS {
+		p := fmt.Sprintf("collectors.telltaledns[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".token", x.Token)
+		}
+	}
 	for i, x := range c.Collectors.Kea {
 		p := fmt.Sprintf("collectors.kea[%d]", i)
 		checkHTTP(p, x.Common)

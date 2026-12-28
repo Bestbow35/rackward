@@ -11,6 +11,9 @@ source carries; set it to the new number with the release's section.
 - **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but change
   the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either.
 - **Home:** a new widget that was ready without typing anything (it reads a source you already have) is no longer lost when you close the card with *Done* instead of *Add widget*.
+- **TelltaleDNS,** next to Pi-hole, AdGuard Home and Technitium: its local names and the names it knows your devices by, upstreams, blocking on or off, a check of its DNS port, and new
+  releases. With a widget for Home: queries, blocked, clients and more of the last 24 hours. Tried on a real one.
+- **A DNS server in a container** (Pi-hole too) is no longer named after its container's ID, but after its source.
 
 ## v1.27.1 — 2026-12-28
 

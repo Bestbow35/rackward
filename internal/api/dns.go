@@ -13,7 +13,7 @@ import (
 
 // DNS / DHCP server kinds as people name them.
 var dnsLabels = map[string]string{"pihole": "Pi-hole", "adguard": "AdGuard Home", "technitium": "Technitium DNS",
-	"kea": "Kea DHCP", "demo": "Demo DNS"}
+	"telltaledns": "TelltaleDNS", "kea": "Kea DHCP", "demo": "Demo DNS"}
 
 // DNSServerDTO is one DNS / DHCP server's state (M15, decision 0030): its
 // records and leases, each tied to the device it names when known.

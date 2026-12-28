@@ -510,6 +510,28 @@ var guides = map[string]kindInfo{
 			},
 			Doc: "§5d DNS and DHCP servers",
 		}},
+	"telltaledns": {Category: "network",
+		Short: "Names for your devices, local names, blocking on or off",
+		Adds:  "Your TelltaleDNS: its local names, the devices you named in it, and the names it has from your router or mDNS give devices real names; upstreams, and blocking on or off. Its DNS port is checked.",
+		Guide: Guide{
+			Needs: []string{
+				"TelltaleDNS 0.14 or newer and a login for its web UI.",
+				"The Rackward host must reach TCP 8053, and port 53 (TCP) for the DNS check.",
+			},
+			Steps: []GuideStep{
+				{Text: "In TelltaleDNS: Settings → API tokens. Make a token named rackward, of the kind \"a role\", with the scope read. Copy it: it's shown only once."},
+				{Text: "In Rackward: the address is http://<telltale-ip>:8053 (https:// if you turned on TLS), and the token."},
+				{Text: stepTest},
+			},
+			Check: "A token with the scope read can only view: TelltaleDNS refuses every change. Rackward also sends GET requests only.",
+			Tips: []string{
+				"\"check credentials\": the token was revoked, or copied incompletely (it starts with tt_).",
+				"TelltaleDNS runs no DHCP server: the leases it lists are your router's. They name devices here; add the router as a source for its DHCP pools.",
+				"In a cluster, add one node. Blocking is shown for that node. Add the others as sources too to have each one checked.",
+				"Blocking paused for one group only still counts as on.",
+			},
+			Doc: "§5d DNS and DHCP servers",
+		}},
 	"kea": {Category: "network",
 		Short: "Subnets, pools, reservations and leases",
 		Adds:  "Your Kea DHCPv4 server: subnets, pools, reservations and leases; reservation and lease names name your devices. If the DHCP server stops answering, that's one alert.",

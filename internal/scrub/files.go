@@ -89,6 +89,7 @@ var wireTypes = map[string]func(file string) any{
 	dns.KindPihole:     dns.PiholeWireType,
 	dns.KindAdGuard:    dns.AdGuardWireType,
 	dns.KindTechnitium: dns.TechnitiumWireType,
+	dns.KindTelltale:   dns.TelltaleWireType,
 	dns.KindKea:        dns.KeaWireType,
 	// Backup programs (decision 0157).
 	backupapps.KindDuplicati: backupapps.WireType,
@@ -209,7 +210,7 @@ func (m *Map) Files(kind string, raw collector.Raw) (out collector.Raw, skipped 
 		}
 		skipped = rest
 	}
-	if kind == dns.KindPihole || kind == dns.KindAdGuard || kind == dns.KindTechnitium || kind == dns.KindKea {
+	if slices.Contains([]string{dns.KindPihole, dns.KindAdGuard, dns.KindTechnitium, dns.KindTelltale, dns.KindKea}, kind) {
 		var rest []string
 		for _, f := range skipped {
 			switch f {
