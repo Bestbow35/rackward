@@ -6,48 +6,31 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.26.0 — 2026-12-28
 
-- **View-only users.** Give family, a wall tablet or a colleague a login of their own: they open every page about the lab and can't change anything. Notes, logs, config backups, the
-  recovery plan and your sources stay closed to them. Switch a user off and they are out at once.
-- **Connect a program.** On the new page *Users and access*, pick Homepage, Prometheus, Home Assistant, Uptime Kuma, Telegraf, Zabbix or another program. Rackward makes a token that can
-  only read and shows the finished configuration to copy.
-- **API tokens belong to a user.** Switch the user off and their tokens stop. The tokens you have keep working; they are the admin's. They moved from Settings to *Users and access*.
-- **Sign in with Pocket ID, authentik, Authelia** or another app with OpenID Connect. Set it up on *Users and access*: the page shows the steps with the exact address to enter. Whoever
-  the app lets in can look at once, or waits for your OK. Make people admins one by one, or by a group. Your name and password keep working, also when the app is down. Not tried with a
-  real one of the three yet: tell us how it goes.
-- **Stay signed in for a year,** a switch per user, for a tablet on the wall.
-- **Behind Authelia or authentik,** the groups can decide who is an admin and who only looks (`proxy_groups_header` and `proxy_admin_groups`). Without them everyone the proxy lets in is
-  an admin, as before.
-- **The demo can show it:** `rackward serve --demo --login` starts with a login and a view-only user.
-- **Any Linux machine.** Install the small program node_exporter on it (one command on Debian and Ubuntu) and add it under Sources: its system, how full its disks are, disk health, RAID
-  arrays, temperatures, the updates that wait and whether it needs a restart. A VM works too, also one without a guest agent. *A system needs a restart* is a new choice on Alerts.
-- **Backups from any script.** On *Backups*, add your script and it gets a link to call when it finishes, with the line to paste for a shell script, cron, systemd or Windows. You are told
-  when it fails and when the call doesn't come. Say what it backs up, and a good run counts as that machine's backup. The link can do nothing else.
-- **Duplicati, Kopia, Backrest and UrBackup** as sources: every job, folder, plan and computer with its last good copy, and a word when one gets too old or fails. Written from their
-  own source code and tried with made-up answers: tell us how yours does.
-- **Komodo, Arcane and Dockhand** as sources: the containers of every Docker host they look after, with images, ports and health checks, as you know it from Portainer.
-- **Pangolin** as a source: your public names and ports on Domains and Exposure, where each one leads, and what a visitor must get past first: a sign-in, a PIN, a password. A name that
-  is open to everyone stands out. These four are written from the apps' own source code and tried with made-up answers: tell us how yours does.
-- **Have you ever tried a restore?** Write down when, for each place your backups are kept. Half a year later you are reminded; 3 months, a year or never if you prefer.
-- **Processor, memory and running time** of every Proxmox host, VM and container on its page, on the map and in the list of guests, and of MikroTik and UniFi devices. TrueNAS shows what
-  it has. No setup. Prometheus and your AI assistant can read them too.
-- **Widgets for 23 more apps** on Home: Ollama, Open WebUI, n8n, Node-RED, Wazuh, NetBox, LibreNMS, Alertmanager, VictoriaMetrics, InfluxDB, Keycloak, LLDAP, Pocket ID, BookStack,
-  Linkding, Grocy, Dawarich, OpenCloud, Semaphore, Coolify, Dokploy, Crafty Controller and Pelican. Each has a guide to a key or user that can only look, where the app has one. Written
-  from the apps' own source and tried with made-up answers: tell us when yours shows something else.
-- **Seven more apps are recognised** on Home, with their icon where there is one: Coolify, Dokploy, Linkding, LLDAP, VictoriaMetrics, OpenCloud and Dawarich.
-- **Updates knows the apps in your containers and VMs.** Immich, Vaultwarden, Nextcloud, Grafana, Gitea, Forgejo and more than 20 others say which version they run, without any
-  setup. With online lookups on, you see what's behind, and known CVEs for most of them. Home Assistant, Paperless-ngx and Syncthing are read too once their card on Home has its widget.
-- **MikroTik RouterOS: the devices behind the router.** The devices in its ARP table are listed as clients, like with the other routers. With DHCP on Pi-hole or another server, its leases now
-  give them their names. Devices that left don't stay, and what is on your provider's side is left out. (Asked for by RenderErr.)
-- **A container you delete behind Portainer is gone from Rackward too**, after two scans and without an alert. When Portainer can't reach a host, its containers now keep their last state.
-- **I removed it.** Anything that is gone for good can be taken out of Rackward, on its page or on the alert, which then closes. The steps for a container that is gone are about containers now.
-  (Both reported by eins2.)
-- **Accept an end of life.** For something you keep using on purpose: with a comment, and a day to be asked again if you like. It isn't counted any more, here and on Home, until you change the date.
-  Assets lists every end of life, soonest first. (Asked for by eins2.)
-- **Map: *Add → Cable* offers every device.** A device that isn't on the map because no cable to it is known, like one behind an unmanaged switch, was missing from the list. It is under
-  *Not on the map yet* now, and is on the map once it has its cable.
-- **Velop: a device without a known address is listed.** Cameras, for example, were on their node's Wi-Fi but not in the inventory. (Reported by RenderErr.)
+- **View-only users.** A login for family, a wall tablet or a colleague: they see every page about the lab and can't change anything. Notes, logs, config backups, the recovery plan and
+  your sources stay closed to them. A user can stay signed in for a year.
+- **Sign in with Pocket ID, authentik, Authelia** or another app with OpenID Connect. The new page *Users and access* shows the steps. New people only look until you say otherwise, and your
+  name and password keep working. Behind Authelia or authentik as a proxy, groups can decide who is an admin.
+- **Connect a program.** Pick Homepage, Prometheus, Home Assistant, Uptime Kuma, Telegraf or Zabbix, and copy the finished configuration. API tokens moved to *Users and access* and belong to
+  a user now; the ones you have keep working.
+- **Any Linux machine** as a source, with node_exporter: system, disks, RAID, temperatures, waiting updates, and whether it needs a restart.
+- **Processor, memory and running time** of Proxmox hosts, VMs and containers, MikroTik and UniFi devices, on their page and on the map.
+- **Backups from any script.** Your script calls a link when it finishes. You are told when it fails or when the call doesn't come.
+- **Duplicati, Kopia, Backrest and UrBackup** as sources, and a reminder to try a restore.
+- **Komodo, Arcane and Dockhand** as sources: the containers of every Docker host they look after.
+- **Pangolin** as a source: your public names, where they lead, and which are open to everyone.
+- **Updates knows the apps in your containers and VMs:** Immich, Vaultwarden, Nextcloud, Grafana and more than 20 others, with known CVEs for most of them.
+- **Widgets for 23 more apps** on Home, among them Ollama, n8n, Wazuh, NetBox, Keycloak, BookStack and Coolify.
+- **MikroTik RouterOS: the devices behind the router** are listed as clients, from its ARP table. DHCP leases from Pi-hole or another server now give them their names. (Asked for by RenderErr.)
+- **Velop: a device without a known address is listed**, like cameras. (Reported by RenderErr.)
+- **A container you delete behind Portainer is gone from Rackward too**, after two scans and without an alert. When Portainer can't reach a host, its containers keep their last state.
+- **I removed it.** Take anything that is gone for good out of Rackward, on its page or on the alert. (Both reported by eins2.)
+- **Accept an end of life** for something you keep using on purpose, with a comment and a day to be asked again. (Asked for by eins2.)
+- **Map: *Add → Cable* offers every device**, also one that isn't on the map yet, like those behind an unmanaged switch.
+
+The sign-in apps, the Docker managers, Pangolin, the four backup programs and the new widgets were built from the apps' own documentation and source code and tried with made-up answers, not
+with real ones: tell us how yours does.
 
 ## v1.25.1 — 2026-12-27
 
