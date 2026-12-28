@@ -20,7 +20,6 @@ export interface FrontPort {
   over: boolean; // and above it
   bypass?: number; // gap past an offset socket on the other line
   num: string;
-  sideNum?: string; // a vertical column leaves room to the left instead of above
   name?: string; // its interface
   color?: string; // in use: its cable's
   poe: boolean;
@@ -64,9 +63,18 @@ function short(b: Block, label: string, extra: boolean): string {
 /** Its front, `width` px wide or as wide as it wants to be; null when nobody knows its ports. */
 export function frontOf(data: Ports, width?: number): Front | null {
   const byName = new Map(data.ports.map((p) => [p.name, p]));
-  const lines = panelLines(panelBlocks(data, byName)).map((l) => l.map((x) => x.b));
-  if (lines.length === 0) return null;
+  const blocks = panelBlocks(data, byName);
+  if (!blocks.length) return null;
   const look = frontLook(data.faceplate?.look);
+  let lines = panelLines(blocks).map((l) => l.map((x) => x.b));
+  // Read a desktop router's single column from left to right on the map.
+  // Leave the physical panel untouched for the rack and device views.
+  if (data.kind === "router" && look?.desk && lines.length === blocks.length && blocks.every((b) => b.cols === 1)) {
+    lines = [blocks.map((b) => ({
+      ...b, rows: 1, cols: b.rows,
+      ports: b.ports.map((s) => ({ ...s, col: s.row, row: 0 })),
+    }))];
+  }
   // In ports, from the left.
   const cells = lines.map((line) => {
     let x = 0;
@@ -94,9 +102,6 @@ export function frontOf(data: Ports, width?: number): Front | null {
   const air = pitch > 10 ? 1.8 : 1;
   const pw = pitch - air;
   const numbered = pitch >= 11 && rows <= 2;
-  // Compact routers can stack all their ports in a single column. Their
-  // numbers fit beside the sockets without making the map card taller.
-  const column = !rack && rows > 2 && rows <= 5 && wide <= WIDE && data.kind === "router";
   const extra = (numbered ? NUM_H : 0) + 2;
   // As tall as its rows leave room for, but no taller than a socket is; one that has to be narrow stands on end.
   const ph = Math.max(5, Math.min(pw * (pitch < 12 ? 1.4 : 0.95), low + 2 - extra));
@@ -115,7 +120,6 @@ export function frontOf(data: Ports, width?: number): Front | null {
       const flip = b.rows > 1 && s.row % 2 === 1;
       // A block with fewer rows than its line stands in the middle of it.
       const top = y + (s.row + (c.rows - b.rows) / 2) * row;
-      const label = numbered || column ? short(b, s.label, !!s.interface && !!data.faceplate?.extra?.includes(s.interface)) : "";
       ports.push({
         x: r(x0 + x * pitch + air / 2),
         y: r(top + 1 + (numbered ? NUM_H : 0)), // numbers are above: most cables leave downwards
@@ -123,10 +127,9 @@ export function frontOf(data: Ports, width?: number): Front | null {
         h: r(ph),
         sfp: cage(s.kind || b.type),
         flip,
-        under: s.row < b.rows - 1 || (column && c !== cells.at(-1)),
-        over: s.row > 0 || (column && c !== cells[0]),
-        num: numbered ? label : "",
-        sideNum: column ? label : undefined,
+        under: s.row < b.rows - 1,
+        over: s.row > 0,
+        num: numbered ? short(b, s.label, !!s.interface && !!data.faceplate?.extra?.includes(s.interface)) : "",
         name: s.interface,
         color: live?.oper_up ? (live.speed_mbps ? speedColor(live.speed_mbps) : UNKNOWN_SPEED) : undefined,
         poe: drawsPoE(live),
@@ -166,21 +169,6 @@ export function plugInto(f: Front, names: string[], from: "top" | "bottom", text
   const y = HEAD_H + p.y;
   const beside = p.bypass ?? x + (f.pitch * (p.sfp ? WIDE : 1)) / 2; // halfway into the gap, including on wider SFP cages
   const H = HEAD_H + f.h;
-  if (p.sideNum) {
-    // A vertical port stack has no second column to route through. Give
-    // each row its own path to the right of the widest socket. Labels are
-    // on the left. The top edge has at least 24 px clear of the header.
-    const right = Math.max(...f.ports.map((q) => q.x + q.w));
-    const i = f.ports.indexOf(p);
-    const top = from === "top";
-    const edge = top ? Math.max(text, right + 30) + i * 4 : right + 6 + (f.ports.length - 1 - i) * 4;
-    const mid = y + p.h / 2;
-    const more = rest.map((q) => {
-      const row = HEAD_H + q.y + q.h / 2;
-      return [{ x: q.x + q.w / 2, y: row }, { x: edge, y: row }, { x: edge, y: mid }];
-    });
-    return { edge, path: [{ x: edge, y: top ? 0 : H }, { x: edge, y: mid }, { x, y: mid }], more };
-  }
   if (from === "bottom") {
     const foot = y + p.h - 2;
     if (!p.under && rest.length > 0) {

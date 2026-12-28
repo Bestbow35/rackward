@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Block, PortDTO, Ports } from "./api";
 import { speedColor } from "./cables";
-import { frontOf, frontRooms, HEAD_H, plugInto, RACK_W } from "./front";
+import { type Front, frontOf, frontRooms, HEAD_H, plugInto, RACK_W } from "./front";
 import { NODE_H, NODE_W } from "./layout";
 
 const port = (n: number, x: Partial<PortDTO> = {}) => ({ name: `Port ${n}`, kind: "rj45", oper_up: false, physical: true, links: [], ...x }) as unknown as PortDTO;
@@ -15,6 +15,23 @@ const block = (rows: number, cols: number, from = 1, type = "rj45", x: Partial<B
 });
 const device = (groups: Block[], ports: PortDTO[]) => ({ device_id: "d", name: "sw-core-01", kind: "switch", unattached: [], ports, faceplate: { groups, extra: [], look: "silver" } }) as unknown as Ports;
 const many = (n: number) => Array.from({ length: n }, (_, i) => port(i + 1));
+
+function expectClearPaths(front: Front) {
+  for (const p of front.ports) for (const side of ["top", "bottom"] as const) {
+    const { path } = plugInto(front, [p.name!], side, front.w - 24)!;
+    const end = path.at(-1)!;
+    expect(end.x).toBeCloseTo(p.x + p.w / 2);
+    expect(end.y).toBeGreaterThan(HEAD_H + p.y);
+    expect(end.y).toBeLessThan(HEAD_H + p.y + p.h);
+    for (const [i, a] of path.slice(0, -1).entries()) {
+      const b = path[i + 1]!;
+      const hit = front.ports.find((q) => q !== p &&
+        Math.min(a.x, b.x) < q.x + q.w && Math.max(a.x, b.x) > q.x &&
+        Math.min(a.y, b.y) < HEAD_H + q.y + q.h && Math.max(a.y, b.y) > HEAD_H + q.y);
+      expect(hit, `${p.name} from ${side}`).toBeUndefined();
+    }
+  }
+}
 
 describe("frontOf", () => {
   it("distinguishes UniFi port numbers on generic fronts and single extra sockets", () => {
@@ -47,33 +64,32 @@ describe("frontOf", () => {
     }
   });
 
-  it("labels a single upright column beside the sockets and routes around the other rows", () => {
-    const d = device([block(4, 1), block(1, 1, 5, "sfp+", { break: true })], many(5));
+  it.each([
+    { model: "UDM", groups: [block(4, 1), block(1, 1, 5, "rj45", { break: true })], sfp: false },
+    { model: "UDR", groups: [block(2, 1), block(2, 1, 3, "rj45", { break: true }), block(1, 1, 5, "rj45", { break: true })], sfp: false },
+    { model: "UDR7", groups: [block(4, 1), block(1, 1, 5, "sfp+", { break: true })], sfp: true },
+    { model: "UDR-5G-Max", groups: [block(1, 1), block(3, 1, 2, "rj45", { break: true }), block(1, 1, 5, "sfp+", { break: true })], sfp: true },
+  ])("reads the $model column as one numbered row on the map only", ({ groups, sfp }) => {
+    const d = device(groups, many(5));
     d.faceplate!.look = "white desk center";
+    const original = structuredClone(groups);
     const f = frontOf({ ...d, kind: "router" })!;
-    expect(f.ports.map((p) => p.sideNum)).toEqual(["1", "2", "3", "4", "5"]);
-    expect(f.ports.every((p) => !p.num)).toBe(true);
-    expect(f.ports[3]!.under).toBe(true);
-    expect(f.ports[4]!.over).toBe(true);
-    expect(f.ports[4]!.y).toBeGreaterThan(f.ports[3]!.y + f.ports[3]!.h);
+    expect(groups).toEqual(original);
+    expect(f.ports.map((p) => p.num)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(f.ports.map((p) => p.name)).toEqual(d.ports.map((p) => p.name));
+    expect(f.ports.map((p) => p.sfp)).toEqual([false, false, false, false, sfp]);
+    expect(f.ports.every((p) => p.y === f.ports[0]!.y && !p.under && !p.over && !p.flip)).toBe(true);
+    for (const [i, p] of f.ports.slice(1).entries()) expect(p.x).toBeGreaterThan(f.ports[i]!.x + f.ports[i]!.w);
     expect(HEAD_H + f.h).toBeLessThanOrEqual(NODE_H + 10);
-    expect(frontOf(d)!.ports.some((p) => p.sideNum)).toBe(false);
-    const edges = new Set<number>();
-    for (const side of ["top", "bottom"] as const) {
-      for (const p of f.ports) {
-        const plug = plugInto(f, [p.name!], side, f.w - 24)!;
-        edges.add(plug.edge);
-        expect(plug.edge).toBeLessThan(f.w);
-        expect(plug.edge).toBeGreaterThan(Math.max(...f.ports.map((q) => q.x + q.w)));
-        const end = plug.path.at(-1)!;
-        expect(end).toEqual({ x: p.x + p.w / 2, y: HEAD_H + p.y + p.h / 2 });
-        for (const q of f.ports) {
-          if (q !== p) expect(end.y < HEAD_H + q.y || end.y > HEAD_H + q.y + q.h).toBe(true);
-        }
-      }
-    }
-    expect(edges.size).toBe(10);
-    expect(plugInto(f, ["Port 1", "Port 3"], "bottom", 100)!.more).toHaveLength(1);
+    expectClearPaths(f);
+  });
+
+  it("keeps a switch's single column vertical", () => {
+    const d = device([block(4, 1), block(1, 1, 5, "rj45", { break: true })], many(5));
+    d.faceplate!.look = "white desk center";
+    const f = frontOf(d)!;
+    expect(f.ports.every((p) => p.x === f.ports[0]!.x)).toBe(true);
+    for (const [i, p] of f.ports.slice(1).entries()) expect(p.y).toBeGreaterThan(f.ports[i]!.y + f.ports[i]!.h);
   });
 
   it("gives a port in use its cable's color", () => {
@@ -118,20 +134,7 @@ describe("plugInto", () => {
     split.faceplate!.look = "white desk right";
     for (const d of [paired, split]) for (const width of [undefined, NODE_W]) {
       const front = frontOf(d, width)!;
-      for (const p of front.ports) for (const side of ["top", "bottom"] as const) {
-        const { path } = plugInto(front, [p.name!], side, front.w - 24)!;
-        const end = path.at(-1)!;
-        expect(end.x).toBeCloseTo(p.x + p.w / 2);
-        expect(end.y).toBeGreaterThan(HEAD_H + p.y);
-        expect(end.y).toBeLessThan(HEAD_H + p.y + p.h);
-        for (const [i, a] of path.slice(0, -1).entries()) {
-          const b = path[i + 1]!;
-          const hit = front.ports.find((q) => q !== p &&
-            Math.min(a.x, b.x) < q.x + q.w && Math.max(a.x, b.x) > q.x &&
-            Math.min(a.y, b.y) < HEAD_H + q.y + q.h && Math.max(a.y, b.y) > HEAD_H + q.y);
-          expect(hit, `${p.name} from ${side}`).toBeUndefined();
-        }
-      }
+      expectClearPaths(front);
     }
   });
   it("plugs in every cable of a bond, and none it doesn't know", () => {
