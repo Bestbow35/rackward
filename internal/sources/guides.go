@@ -1111,8 +1111,8 @@ var guides = map[string]kindInfo{
 			Steps: []GuideStep{
 				{Text: "On your own server, switch the integration API on in config/config.yml and restart Pangolin:",
 					Code: "flags:\n  enable_integration_api: true"},
-				{Text: "Give it an address: Pangolin's documentation (Self-host → Integration API) has the few lines for Traefik that serve it at https://api.<your domain>. Over a VPN to the server, http://<server>:3003 works too."},
-				{Text: "In Pangolin: your organization → API Keys → Generate API Key, name rackward. Tick only List Resources."},
+				{Text: "Give it an address: Pangolin's documentation (Self-host → Integration API) has the few lines for Traefik that serve it at https://api.<your domain>. Over a VPN to the server, http://<server>:3003 works too, once docker-compose.yml publishes that port for the pangolin container (ports: 3003:3003). Never open 3003 to the internet."},
+				{Text: "In Pangolin: your organization → Management (in the menu, under Organization) → API Keys → Generate API Key, name rackward. Tick only List Resources."},
 				{Text: "Copy the key: it is shown only once."},
 				{Text: "In Rackward: the API's address, the key and your organization's ID. The ID is in the dashboard's address, right after the domain."},
 				{Text: stepTest},
@@ -1121,7 +1121,7 @@ var guides = map[string]kindInfo{
 			Tips: []string{
 				"\"this isn't the integration API\": the address is the dashboard's. Use the API's own.",
 				"\"check the address and the organization ID\": the ID is the short name in the dashboard's address, not the organization's title.",
-				"\"needs the List Resources permission\": tick it on the key, or the key belongs to another organization.",
+				"\"needs the List Resources permission\": tick it on the key. Or the organization ID is wrong, or the key belongs to another organization.",
 				"A rule in Pangolin that lets some paths or countries through without signing in isn't in the list: such a name still shows as asking for a login.",
 				"Private resources, which only Pangolin's own clients reach, aren't public and aren't listed.",
 			},

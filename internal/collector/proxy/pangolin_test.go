@@ -74,6 +74,16 @@ func TestPangolinFetch(t *testing.T) {
 		case "dashboard":
 			_, _ = w.Write([]byte("<!doctype html><title>Pangolin</title>"))
 			return
+		case "sqlite": // as 1.28.3 answers: some yes/no fields are numbers
+			_, _ = w.Write([]byte(`{"data":{"resources":[
+				{"resourceId":1,"mode":"http","ssl":true,"fullDomain":"a.example.com","enabled":true,"sso":1,"whitelist":0,"mtls":false,"targets":[]},
+				{"resourceId":2,"mode":"http","ssl":true,"fullDomain":"b.example.com","enabled":true,"sso":0,"whitelist":1,"mtls":false,"targets":[]},
+				{"resourceId":3,"mode":"http","ssl":true,"fullDomain":"c.example.com","enabled":true,"sso":0,"whitelist":0,"mtls":false,"targets":[]}],
+				"pagination":{"total":3,"pageSize":200,"page":1}},"success":true}`))
+			return
+		case "unknown form":
+			_, _ = w.Write([]byte(`{"data":{"resources":[{"resourceId":"one"}]},"success":true}`))
+			return
 		case "403":
 			w.WriteHeader(http.StatusForbidden)
 			return
@@ -107,7 +117,19 @@ func TestPangolinFetch(t *testing.T) {
 			t.Errorf("%s: %d resources in %d calls", m, len(l), calls)
 		}
 	}
-	for m, want := range map[string]string{"dashboard": "isn't the integration API", "403": "List Resources"} {
+	mode = "sqlite"
+	snap, err := c.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	logins := map[string]string{}
+	for _, r := range snap.Routes {
+		logins[r.Host] = r.Login
+	}
+	if len(logins) != 3 || logins["a.example.com"] != "a Pangolin sign-in" || logins["b.example.com"] != "a code by e-mail" || logins["c.example.com"] != model.LoginNone {
+		t.Errorf("logins = %v", logins)
+	}
+	for m, want := range map[string]string{"dashboard": "isn't the integration API", "unknown form": "a form Rackward doesn't know", "403": "List Resources"} {
 		mode = m
 		if _, err := c.Collect(context.Background()); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", m, err)

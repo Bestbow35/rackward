@@ -36,36 +36,36 @@ const (
 	pangolinMaxPages = 25
 )
 
-// PangolinResource is one public resource.
+// PangolinResource is one public resource. On SQLite, its usual database, Pangolin sends some yes/no fields as 1 and 0.
 type PangolinResource struct {
-	ID         int    `json:"resourceId"`
-	Name       string `json:"name" scrub:"name"`
-	Mode       string `json:"mode,omitempty"`     // http | tcp | udp | ssh | rdp | vnc | inference
-	HTTP       *bool  `json:"http,omitempty"`     // older versions, instead of mode
-	Protocol   string `json:"protocol,omitempty"` // older versions, with http false: tcp | udp
-	SSL        bool   `json:"ssl,omitempty"`
-	FullDomain string `json:"fullDomain,omitempty" scrub:"host"`
-	Wildcard   bool   `json:"wildcard,omitempty"`
-	ProxyPort  int    `json:"proxyPort,omitempty"`
-	Enabled    *bool  `json:"enabled,omitempty"`
+	ID         int       `json:"resourceId"`
+	Name       string    `json:"name" scrub:"name"`
+	Mode       string    `json:"mode,omitempty"`     // http | tcp | udp | ssh | rdp | vnc | inference
+	HTTP       *flexBool `json:"http,omitempty"`     // older versions, instead of mode
+	Protocol   string    `json:"protocol,omitempty"` // older versions, with http false: tcp | udp
+	SSL        flexBool  `json:"ssl,omitempty"`
+	FullDomain string    `json:"fullDomain,omitempty" scrub:"host"`
+	Wildcard   flexBool  `json:"wildcard,omitempty"`
+	ProxyPort  int       `json:"proxyPort,omitempty"`
+	Enabled    *flexBool `json:"enabled,omitempty"`
 
 	// What protects it. The IDs only say that there is one.
-	SSO          bool `json:"sso,omitempty"`
-	Whitelist    bool `json:"whitelist,omitempty"`
-	MTLS         bool `json:"mtls,omitempty"`
-	PasswordID   *int `json:"passwordId,omitempty"`
-	PincodeID    *int `json:"pincodeId,omitempty"`
-	HeaderAuthID *int `json:"headerAuthId,omitempty"`
+	SSO          flexBool `json:"sso,omitempty"`
+	Whitelist    flexBool `json:"whitelist,omitempty"`
+	MTLS         flexBool `json:"mtls,omitempty"`
+	PasswordID   *int     `json:"passwordId,omitempty"`
+	PincodeID    *int     `json:"pincodeId,omitempty"`
+	HeaderAuthID *int     `json:"headerAuthId,omitempty"`
 
 	Targets []PangolinTarget `json:"targets"`
 }
 
 // PangolinTarget is where a resource leads: an address as the site sees it.
 type PangolinTarget struct {
-	IP       string `json:"ip" scrub:"host"`
-	Port     int    `json:"port"`
-	Enabled  *bool  `json:"enabled,omitempty"`
-	SiteName string `json:"siteName,omitempty" scrub:"name"`
+	IP       string    `json:"ip" scrub:"host"`
+	Port     int       `json:"port"`
+	Enabled  *flexBool `json:"enabled,omitempty"`
+	SiteName string    `json:"siteName,omitempty" scrub:"name"`
 }
 
 // PangolinWireType returns the wire type of a raw file.
@@ -130,7 +130,12 @@ func (p *Pangolin) Fetch(ctx context.Context) (collector.Raw, error) {
 				} `json:"pagination"`
 			} `json:"data"`
 		}
-		if err := json.Unmarshal(body, &a); err != nil || a.Data == nil {
+		err = json.Unmarshal(body, &a)
+		var te *json.UnmarshalTypeError
+		if errors.As(err, &te) && te.Field != "" {
+			return nil, fmt.Errorf("pangolin: its list of resources has a form Rackward doesn't know (%s is a %s)", te.Field, te.Value)
+		}
+		if err != nil || a.Data == nil {
 			return nil, errors.New("pangolin: this isn't the integration API: use its own address (api.<your domain>, or port 3003), not the dashboard's")
 		}
 		added := false
@@ -179,7 +184,7 @@ func ParsePangolin(name string, raw collector.Raw) (*collector.Snapshot, error) 
 	}
 	blind := 0
 	for _, r := range list {
-		rt := model.Route{Proxy: KindPangolin, TLS: r.SSL, Enabled: r.Enabled == nil || *r.Enabled, Source: snap.Collector}
+		rt := model.Route{Proxy: KindPangolin, TLS: bool(r.SSL), Enabled: r.Enabled == nil || bool(*r.Enabled), Source: snap.Collector}
 		switch mode := r.mode(); mode {
 		case "tcp", "udp":
 			if r.ProxyPort <= 0 {
@@ -192,13 +197,13 @@ func ParsePangolin(name string, raw collector.Raw) (*collector.Snapshot, error) 
 				continue // no name yet
 			}
 			rt.Host, rt.Login = strings.ToLower(r.FullDomain), r.login()
-			if r.Wildcard && !strings.HasPrefix(rt.Host, "*.") {
+			if bool(r.Wildcard) && !strings.HasPrefix(rt.Host, "*.") {
 				rt.Host = "*." + rt.Host
 			}
 		}
 		n := 0
 		for _, t := range r.Targets {
-			if t.IP == "" || t.Port <= 0 || (t.Enabled != nil && !*t.Enabled) {
+			if t.IP == "" || t.Port <= 0 || (t.Enabled != nil && !bool(*t.Enabled)) {
 				continue
 			}
 			x := rt
@@ -226,7 +231,7 @@ func (r *PangolinResource) mode() string {
 	switch {
 	case r.Mode != "":
 		return r.Mode
-	case r.HTTP != nil && !*r.HTTP:
+	case r.HTTP != nil && !bool(*r.HTTP):
 		return r.Protocol
 	}
 	return "http"
@@ -239,7 +244,7 @@ func (r *PangolinResource) login() string {
 	for _, x := range []struct {
 		on   bool
 		what string
-	}{{r.SSO, "a Pangolin sign-in"}, {r.Whitelist, "a code by e-mail"}, {r.PincodeID != nil, "a PIN"}, {r.PasswordID != nil, "a password"},
+	}{{bool(r.SSO), "a Pangolin sign-in"}, {bool(r.Whitelist), "a code by e-mail"}, {r.PincodeID != nil, "a PIN"}, {r.PasswordID != nil, "a password"},
 		{r.HeaderAuthID != nil, "a username and password"}} {
 		if x.on {
 			ways = append(ways, x.what)

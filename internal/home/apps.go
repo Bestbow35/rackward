@@ -292,8 +292,8 @@ var Apps = []App{
 
 	// Apps a Home widget reads, recognised from decision 0078. Titles as each project's own page sets them
 	// (checked in its source); an app with only an API (Watchtower, Gluetun) is mostly known by its guest's name.
-	{Slug: "arcane", Name: "Arcane", Category: CatInfra, Titles: []string{"Arcane"}},
-	{Slug: "dockhand", Name: "Dockhand", Category: CatInfra, Titles: []string{"Dockhand"}},
+	{Slug: "arcane", Name: "Arcane", Category: CatInfra, Titles: []string{"Arcane"}, Body: []string{"'arcane-appearance'"}},
+	{Slug: "dockhand", Name: "Dockhand", Category: CatInfra, Titles: []string{"Dockhand"}, Body: []string{"'dockhand-theme'"}},
 	{Slug: "whats-up-docker", Name: "What's up Docker", Category: CatInfra, Titles: []string{"What's up Docker", "WUD"}, Names: []string{"wud", "whatsupdocker"}},
 	{Slug: "watchtower", Name: "Watchtower", Category: CatInfra, Titles: []string{"Watchtower"}},
 	{Slug: "peanut", Name: "PeaNUT", Category: CatInfra, Titles: []string{"PeaNUT"}},

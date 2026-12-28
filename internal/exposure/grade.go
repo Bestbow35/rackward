@@ -1,6 +1,7 @@
 package exposure
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -50,7 +51,11 @@ var adminApps = map[string]bool{
 	"openwrt": true, "unifi": true, "omada": true, "routeros": true, "swos": true, "nginx-proxy-manager": true,
 	"traefik": true, "zoraxy": true, "pihole": true, "adguard": true, "technitium": true, "rackward": true,
 	"meshcentral": true, "guacamole": true, "fritzbox": true,
+	"npmplus": true, "proxmox-datacenter-manager": true, "termix": true, "casaos": true, "umbrel": true,
 }
+
+// webServers: a start page says which server answers, not what is behind it or whether that asks for a login.
+var webServers = map[string]bool{"nginx": true, "apache": true}
 
 // noLogin: apps that answer without asking who you are, out of the box.
 var noLogin = map[string]bool{
@@ -78,6 +83,9 @@ func Grade(f Facts) (string, []string) {
 			danger = append(danger, fmt.Sprintf("port %d: %s should be reached through a VPN, not opened to the internet", p, what))
 			break
 		}
+	}
+	if webServers[f.App] {
+		f.App, f.AppName, f.Scheme = "", "", cmp.Or(f.Scheme, "http")
 	}
 	name := f.AppName
 	if name == "" {

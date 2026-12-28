@@ -117,7 +117,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Docker hosts (§8) | Docker Engine 29.7.2 (API 1.55, a contributor's), through a proxy that passes only the paths needed | ✅ 46 containers, their state and 35 health checks the same as Docker says; image digests not checked (the proxy didn't pass `/images/json`) (2026-12-27) |
 | Portainer (§8a) | — | ⚠️ written from the Docker Engine API (1.51) and Portainer (2.27) references (synthetic fixtures, a fake engine over HTTP); `homepage.*` labels kept without credential ones (a fixture plants one of each, M36); no Portainer in the lab |
 | Komodo (§8c), Arcane (§8c), Dockhand (§8c) | Komodo 2.4.0, Arcane 3.5.1, Dockhand 1.0.62 (free edition) on Docker 29.10.2, Debian 13 | ✅ all three on the same two hosts, the second behind each one's agent: containers, states, images, digests, ports and health checks the same as Docker says; stopped, started, deleted, a host cut off, wrong keys, a Komodo key that can only read (2026-12-28). ⚠️ Komodo 1 and 2.2, Arcane 1.20, swarm services and Dockhand's paid roles: from their source and stand-ins |
-| Pangolin (§11b) | — | ⚠️ written from its own source (1.28, with the answers of 1.0 and 1.12) and run over HTTP against a stand-in; no real one tried |
+| Pangolin (§11b) | Pangolin 1.28.3, community edition, SQLite | ✅ 211 names over two pages; sign-in, PIN, password, header login, e-mail code, open, off, no target, a TCP port, each compared with what a visitor gets; wrong key and organization; a key that can only list (2026-12-28, a test domain on the LAN). ⚠️ 1.0 and 1.12, wildcard names, client certificates, sites behind Newt: from its source and a stand-in |
 | Kubernetes / K3s (§8b) | — | ⚠️ the reader was run on a real five-node K3s cluster by its contributor; as it is now (apps instead of pods, the Cluster page) only against a stand-in |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
 | Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
@@ -2189,7 +2189,8 @@ own edge certificates are Cloudflare's to renew and aren't checked.
 
 ### Pangolin
 
-> ⚠️ Not yet verified on a live Pangolin. Written from its own source code and run against a stand-in.
+> ✅ Verified with Pangolin 1.28.3 (community edition, its usual SQLite database, a local site) on a test domain (2026-12-28). Rackward v1.26.0 can't read such a Pangolin; newer ones can.
+> ⚠️ Older versions, wildcard names and client certificates: from its source code only.
 
 Rackward reads the public resources of one organization: names and plain ports, the target behind each, and what a visitor must get past first (decision 0158).
 
@@ -2198,8 +2199,9 @@ Rackward reads the public resources of one organization: names and plain ports, 
    flags:
      enable_integration_api: true
    ```
-   It listens on port 3003. Pangolin's documentation (*Self-host → Integration API*) has the few Traefik lines that serve it at `https://api.<your domain>`.
-2. Your organization → **API Keys → Generate API Key**, with only **List Resources** ticked.
+   It listens on port 3003, which the usual `docker-compose.yml` doesn't publish: add `ports: ["3003:3003"]` to the pangolin container to use it over a VPN or your LAN, never from the
+   internet. Pangolin's documentation (*Self-host → Integration API*) has the few Traefik lines that serve it at `https://api.<your domain>`.
+2. Your organization → **Management → API Keys → Generate API Key**, with only **List Resources** ticked.
 3. The organization's ID is in the dashboard's address, right after the domain.
 
 Verify: `curl -s -H "Authorization: Bearer <key>" https://api.example.com/v1/org/<id>/resources | jq '.data.resources[].fullDomain'`.

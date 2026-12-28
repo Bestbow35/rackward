@@ -113,6 +113,8 @@ func TestGrade(t *testing.T) {
 			LevelDanger, "Proxmox VE manages your lab"},
 		{"homepage", Facts{Kind: KindTunnel, Port: 3000, TLS: true, App: "homepage", AppName: "Homepage", Resolved: true},
 			LevelDanger, "no login"},
+		{"a web server's start page", Facts{Kind: KindTunnel, Port: 80, TLS: true, App: "nginx", AppName: "nginx", Resolved: true, Login: model.LoginNone},
+			LevelWarning, "nothing in front asks"},
 		{"plex", Facts{Kind: KindForward, Port: 32400, ExtPort: 32400, Scheme: "http", App: "plex", AppName: "Plex", Resolved: true},
 			LevelWarning, "plain HTTP"},
 		{"immich over a tunnel", Facts{Kind: KindTunnel, Port: 2283, TLS: true, App: "immich", AppName: "Immich", Resolved: true},

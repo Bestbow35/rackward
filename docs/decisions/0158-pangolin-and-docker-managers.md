@@ -30,4 +30,5 @@ visitor has to sign in before the app answers.
 - The widgets of all four on Home can borrow the source.
 - A resource's rules in Pangolin (paths or countries let through) aren't in the list: such a name shows as asking for a login.
 - Komodo's stacks and swarms, Arcane's projects and Dockhand's stacks aren't read, only containers.
-- None of the four was tried on a real install.
+- None of the four was tried on a real install. (All four were on 2026-12-28: decision 0166 for the Docker managers. Pangolin on SQLite sends `sso` and `whitelist` as 1 and 0, though its own
+  API description says yes/no, so v1.26.0 couldn't read it.)

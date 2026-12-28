@@ -91,7 +91,7 @@ func (n *npm) login(ctx context.Context) error {
 	return nil
 }
 
-// flexBool reads NPM's true/false/1/0.
+// flexBool reads true/false/1/0, as NPM and Pangolin send them.
 type flexBool bool
 
 func (b *flexBool) UnmarshalJSON(d []byte) error {
