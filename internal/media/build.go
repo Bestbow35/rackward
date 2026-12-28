@@ -249,7 +249,7 @@ func matchDevice(rawURL string, inv Inventory) (string, int64) {
 		return "", 0
 	}
 	for _, v := range inv.Services {
-		if v.DeviceID == dev && v.Port == port {
+		if v.OnPort(dev, port) {
 			return dev, v.ID
 		}
 	}

@@ -222,6 +222,23 @@ func TestBuildLinkFromItsPage(t *testing.T) {
 	}
 }
 
+// TestBuildProxiedNames: names kept with their proxy are apps of their own, never the proxy's port forwards (decision 0169).
+func TestBuildProxiedNames(t *testing.T) {
+	name := func(id int64, dev, host string) Service {
+		return Service{ID: id, DeviceID: dev, DeviceName: dev, Host: host, Port: 443, Target: "https://" + host + "/"}
+	}
+	ts := Build(Input{
+		Services: []Service{name(1, "caddy", "sonarr.example.com"), name(2, "caddy", "radarr.example.com"), name(3, "caddy", "who.example.com"), name(4, "sonarr-4k", "sonarr-4k.example.com")},
+		Reads:    map[string]Read{"service:1": {OK: true, App: "sonarr"}, "service:2": {OK: true, App: "radarr"}, "service:4": {OK: true, App: "sonarr"}},
+	})
+	if len(ts) != 4 {
+		t.Fatalf("cards %v", keys(tilesByName(ts)))
+	}
+	if x := tilesByName(ts)["who.example.com"]; x.URL != "https://who.example.com/" || x.App != "" {
+		t.Errorf("an app nobody knows %+v", x)
+	}
+}
+
 // TestBuildClusterNames: an app of a cluster is opened by its name; several names, or a port besides, are one card (decision 0143).
 func TestBuildClusterNames(t *testing.T) {
 	name := func(id int64, dev, guest, host string) Service {

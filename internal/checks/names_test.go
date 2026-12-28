@@ -43,11 +43,51 @@ func clusterLab() *diff.State {
 
 func TestNames(t *testing.T) {
 	var got []string
-	for _, n := range Names(clusterLab()) {
+	for _, n := range Names(clusterLab(), func(model.Route) (string, bool) { return "other", true }) {
 		got = append(got, n.DeviceID+" "+n.Key())
 	}
 	if want := "cloud https://cloud.example.com, shop http://example.com/shop"; strings.Join(got, ", ") != want {
 		t.Errorf("names %q, want %q", got, want)
+	}
+}
+
+// TestProxiedNames: a proxy's name counts when nothing behind it is checked, one per site, kept with the proxy when what is
+// behind it isn't known (decision 0169).
+func TestProxiedNames(t *testing.T) {
+	st := clusterLab()
+	add := func(proxy, host, path, backend string) {
+		st.Routes = append(st.Routes, model.Route{Proxy: proxy, Source: proxy, DeviceID: "proxy", Host: host, Path: path, Backend: backend, TLS: true, Enabled: true})
+	}
+	add("caddy", "wiki.example.com", "", "wiki")
+	add("caddy", "wiki.example.com", "/login/", "auth") // part of the site
+	add("caddy", "photos.example.com", "", "photos:checked")
+	add("caddy", "photos.example.com", "/api/", "api") // the site is checked
+	add("caddy", "mystery.example.com", "", "")
+	add("caddy", "two.example.com", "", "b") // two targets, one of them checked
+	add("caddy", "two.example.com", "", "a:checked")
+	add("caddy", "pair.example.com", "", "") // two targets, one of them known
+	add("caddy", "pair.example.com", "", "z")
+	add("caddy", "paths.example.com", "/one", "one")
+	add("caddy", "paths.example.com", "/one/more", "one")
+	add("caddy", "paths.example.com", "/two", "two")
+	add("caddy", "*.example.com", "", "wiki")
+	add("caddy", "cloud.example.com", "", "ingress") // the cluster has it
+	add("cloudflare", "tunnel.example.com", "", "wiki")
+	add("kubernetes", "orphan.example.com", "", "wiki")
+	st.Routes = append(st.Routes, model.Route{Proxy: "npm", DeviceID: "proxy", Host: "off.example.com", Backend: "wiki"})
+	var got []string
+	for _, n := range Names(st, func(r model.Route) (string, bool) {
+		if r.Source == "npm" {
+			return "other", true
+		}
+		dev, _, checked := strings.Cut(r.Backend, ":")
+		return dev, checked
+	}) {
+		got = append(got, n.DeviceID+" "+n.Label())
+	}
+	want := "cloud cloud.example.com, shop example.com/shop, proxy mystery.example.com, z pair.example.com, one paths.example.com/one, two paths.example.com/two, wiki wiki.example.com"
+	if strings.Join(got, ", ") != want {
+		t.Errorf("names %q, want %q", strings.Join(got, ", "), want)
 	}
 }
 

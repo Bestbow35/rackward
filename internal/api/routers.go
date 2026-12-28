@@ -146,7 +146,7 @@ func buildRouters(st *diff.State, svcs []store.Service, device string, now time.
 	svcAt := map[string]*store.Service{}
 	for i := range svcs {
 		v := &svcs[i]
-		if v.DeviceID != "" && v.Port > 0 {
+		if v.DeviceID != "" && v.Port > 0 && v.Source != store.ServiceName {
 			svcAt[v.DeviceID+"|"+strconv.Itoa(v.Port)] = v
 		}
 	}

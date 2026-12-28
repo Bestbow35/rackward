@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/backend"
 	"github.com/Bestbow35/rackward/internal/checks"
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -93,7 +94,7 @@ const (
 	youngRescan = 5 * time.Minute
 )
 
-// NameProber asks a cluster app's domain name (*checks.Discoverer; decision 0143). A Prober without it leaves names alone.
+// NameProber asks a domain name (*checks.Discoverer; decisions 0143, 0169). A Prober without it leaves names alone.
 type NameProber interface {
 	ProbeName(ctx context.Context, n checks.Name, own func(netip.Addr) bool) (checks.Found, bool)
 }
@@ -468,8 +469,9 @@ func (l *CheckLoop) discover(ctx context.Context) (int, error) {
 	return added + n, err
 }
 
-// names keeps a check for every name that leads to a cluster's app (decision 0143): new ones once they answer, asked every
-// youngRescan until then and every Rescan after; those the cluster no longer has go, whether they answer or not.
+// names keeps a check for every name that leads to a cluster's app (decision 0143), or through a proxy to something without
+// a check of its own (0169): new ones once they answer, asked every
+// youngRescan until then and every Rescan after; those the cluster or proxy no longer has go, whether they answer or not.
 func (l *CheckLoop) names(ctx context.Context, st *diff.State, gone []store.RemovedService) (int, error) {
 	prober, ok := l.Discoverer.(NameProber)
 	if !ok {
@@ -486,7 +488,11 @@ func (l *CheckLoop) names(ctx context.Context, st *diff.State, gone []store.Remo
 			have[key{v.DeviceID, v.Name}] = v.ID
 		}
 	}
-	list := checks.Names(st)
+	find := backend.New(st, svcs)
+	list := checks.Names(st, func(r model.Route) (string, bool) {
+		dev, svc := find.Route(r)
+		return dev, svc != nil && svc.Source != store.ServiceName
+	})
 	if len(have) == 0 && len(list) == 0 {
 		return 0, nil
 	}
@@ -504,7 +510,7 @@ func (l *CheckLoop) names(ctx context.Context, st *diff.State, gone []store.Remo
 	// A name whose app is gone stays with it, like every other check of a guest that was deleted.
 	for k := range drop {
 		if host, _, _ := strings.Cut(k.name, "/"); slices.ContainsFunc(st.Routes, func(r model.Route) bool {
-			return strings.EqualFold(r.Host, host) && st.ClusterApp(r) == ""
+			return r.Proxy == model.ProxyKubernetes && strings.EqualFold(r.Host, host) && st.ClusterApp(r) == ""
 		}) {
 			delete(drop, k)
 		}
@@ -532,7 +538,7 @@ func (l *CheckLoop) names(ctx context.Context, st *diff.State, gone []store.Remo
 		if err := l.Store.DropServices(ctx, slices.Sorted(maps.Values(drop))); err != nil {
 			return 0, err
 		}
-		l.Log.Info("names removed: the cluster no longer has them", "names", len(drop))
+		l.Log.Info("names removed: no longer served, or checked at a port now", "names", len(drop))
 	}
 	if len(due) == 0 {
 		return 0, nil
@@ -565,7 +571,7 @@ func (l *CheckLoop) names(ctx context.Context, st *diff.State, gone []store.Remo
 		l.probed["name:"+n.DeviceID+"|"+n.Label()] = probeMark{key: n.Key(), at: now}
 	}
 	l.pmu.Unlock()
-	l.Log.Info("asked the names of the cluster's apps", "names", len(due), "answered", len(found), "new", len(ids))
+	l.Log.Info("asked the names of clusters and proxies", "names", len(due), "answered", len(found), "new", len(ids))
 	return len(ids), nil
 }
 
@@ -620,7 +626,7 @@ func (l *CheckLoop) waiting(ctx context.Context, ports []store.ServicePort) (map
 	}
 	out := map[string]bool{}
 	for _, p := range ports {
-		if !slices.ContainsFunc(svcs, func(v store.Service) bool { return v.DeviceID == p.DeviceID && v.Port == p.Port }) {
+		if !slices.ContainsFunc(svcs, func(v store.Service) bool { return v.OnPort(p.DeviceID, p.Port) }) {
 			out[p.DeviceID] = true
 		}
 	}

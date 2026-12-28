@@ -130,3 +130,24 @@ func TestRouteToLocalhostContainer(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildRoutesProxiedName: with nothing checked behind a name, its own check stands for it, with the container it leads to
+// or with the proxy (decision 0169).
+func TestBuildRoutesProxiedName(t *testing.T) {
+	st := &diff.State{
+		Devices: []diff.Device{dev("host", "docker-01", model.KindServer, "", ""), dev("wiki", "wiki", model.KindServer, "host", model.GuestContainer)},
+		Routes: []model.Route{{Proxy: "caddy", Source: "c", DeviceID: "host", Host: "wiki.example.com", Backend: "https://wiki:443", TLS: true, Enabled: true},
+			{Proxy: "caddy", Source: "c", DeviceID: "host", Host: "lost.example.com", Backend: "http://elsewhere:80", TLS: true, Enabled: true}},
+	}
+	name := func(id int64, dev, host string) store.Service {
+		return store.Service{ID: id, DeviceID: dev, Name: host, Port: 443, Source: store.ServiceName, Check: store.Check{Status: "up", Target: "https://" + host + "/"}}
+	}
+	// A second name of the wiki on the same port must not be taken for the port itself.
+	rs := buildRoutes(st, []store.Service{name(1, "wiki", "docs.example.com"), name(2, "wiki", "wiki.example.com"), name(3, "host", "lost.example.com")}, time.Now())
+	if r := rs[1]; r.ServiceID != 2 || r.DeviceID != "wiki" || r.Chain[0].ServiceID != 2 || r.Chain[0].Status != "up" {
+		t.Errorf("wiki %+v", r)
+	}
+	if r := rs[0]; r.ServiceID != 3 || r.Resolved || r.Chain[0].Status != "up" {
+		t.Errorf("lost %+v", r)
+	}
+}

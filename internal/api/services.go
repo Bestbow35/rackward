@@ -122,7 +122,7 @@ type RemovedServiceDTO struct {
 	DeviceID   string    `json:"device_id"`
 	DeviceName string    `json:"device_name"`
 	Port       int       `json:"port"`
-	Host       string    `json:"host,omitempty"` // it was a cluster app's domain name (decision 0143)
+	Host       string    `json:"host,omitempty"` // it was a domain name (decisions 0143, 0169)
 	Name       string    `json:"name"`
 	Removed    time.Time `json:"removed_at"`
 }

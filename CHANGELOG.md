@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Apps that only your reverse proxy can reach are checked, and have a card on Home.** With Caddy, Nginx Proxy Manager or Traefik as a source, a name that leads to something without a check of
+  its own (a container without a published port, say) is now checked over that name. Only names that lead to your own network, and only once they have answered. Apps that already have a check
+  keep their one card. With the proxy down you get one alert, not one per name.
+
 ## v1.27.1 — 2026-12-28
 
 - **Update Rackward with a button.** For installations by the installer or the Proxmox script: run the installer once with `--allow-upgrades` (*How to update* has the command to copy)

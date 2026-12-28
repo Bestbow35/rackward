@@ -1557,6 +1557,7 @@ What you get:
   declares, unless another container could own that port too (decision 0125).
 - **A container you delete** leaves the inventory after `gone_after_cycles` scans, with its services and checks, and doesn't
   alert as gone (decision 0151). A stopped one stays and alerts. The same goes for hosts read through Portainer (§8a).
+- **A container that only your reverse proxy reaches** is checked over its name, with that proxy as a source (§11b).
 - **Containers that aren't checked** are listed at the bottom of Services with the reason: no published port, UDP only,
   another container's network, nothing answered. That's normal for databases and background jobs.
 - **macvlan / ipvlan** containers have an address (and MAC) of their own on the LAN and are checked there like
@@ -2116,6 +2117,12 @@ host → port*. Start page tiles open on the name. Every source is read-only.
 left is a **warning**; 3 days or expired is **degraded** and sends an alert, with a recovery when it's
 renewed. Short-lived certificates (Caddy's local CA: 12 h) use a fifth / a twelfth of their lifetime
 instead, so they only warn when renewal failed. Change the limits with `health.cert_warn` / `cert_degraded`.
+
+**Names are checked** (decision 0169) when nothing behind them is yet, such as a container that publishes no port and that only
+the proxy reaches: an uptime check over the name itself and a card on Home that opens it, once it has answered. For that the machine
+Rackward runs on must resolve the name, to an address of your own network. Wildcards, tunnels and ports other than 443 (80 without
+HTTPS) are left out. With a login in front (`forward_auth`) an answer may only mean that the login works. Don't want one? Hide its
+card, or remove the service on Services: it stays away.
 
 ### Caddy
 

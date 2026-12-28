@@ -277,6 +277,13 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 			domains[rt.ServiceID], rank[rt.ServiceID] = rt.URL, r
 		}
 	}
+	// A name that is kept with its proxy, because what it leads to isn't known: the proxy's name says nothing about the app.
+	atProxy := map[int64]bool{}
+	for _, rt := range routes {
+		if rt.ServiceID != 0 && rt.Proxy != model.ProxyKubernetes && !rt.Resolved {
+			atProxy[rt.ServiceID] = true
+		}
+	}
 	for _, v := range svcs {
 		if v.Check.Kind != "http" {
 			continue
@@ -292,6 +299,7 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 			hs.Name = v.Name
 		case store.ServiceName:
 			hs.Host, hs.Domain = v.Name, ""
+			hs.IsGuest = hs.IsGuest && !atProxy[v.ID]
 		}
 		okN, failN := 0, 0
 		for _, ru := range rolls[v.Check.ID] {

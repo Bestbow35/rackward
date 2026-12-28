@@ -33,7 +33,7 @@ type AddedPortDTO struct {
 func addedPorts(device string, ports []store.ServicePort, svcs []store.Service, now time.Time) []AddedPortDTO {
 	var out []AddedPortDTO
 	for _, p := range ports {
-		if p.DeviceID == device && !slices.ContainsFunc(svcs, func(v store.Service) bool { return v.DeviceID == device && v.Port == p.Port }) {
+		if p.DeviceID == device && !slices.ContainsFunc(svcs, func(v store.Service) bool { return v.OnPort(device, p.Port) }) {
 			out = append(out, AddedPortDTO{Port: p.Port, Looking: now.Sub(p.Added) < lookingFor})
 		}
 	}
@@ -108,7 +108,7 @@ func (s *server) addServicePort(w http.ResponseWriter, r *http.Request) {
 // portRefused says why port can't be added to d ("" = it can).
 func portRefused(st *diff.State, d *diff.Device, svcs []store.Service, ports []store.ServicePort, port int) string {
 	for _, v := range svcs {
-		if v.DeviceID == d.ID && v.Port == port {
+		if v.OnPort(d.ID, port) {
 			return fmt.Sprintf("port %d of %s is already checked", port, displayName(d))
 		}
 	}

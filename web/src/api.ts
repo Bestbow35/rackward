@@ -621,7 +621,7 @@ export interface RemovedService {
   device_id: string;
   device_name: string;
   port: number;
-  host?: string; // it was a cluster app's domain name (decision 0143)
+  host?: string; // it was a domain name (decisions 0143, 0169)
   name: string;
   removed_at: string;
 }

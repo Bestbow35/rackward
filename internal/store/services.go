@@ -18,7 +18,7 @@ import (
 const (
 	ServiceScan   = "scan"   // found by discovery
 	ServiceManual = "manual" // from config (services.manual)
-	ServiceName   = "name"   // a cluster app's domain name (decision 0143); its Name is the name
+	ServiceName   = "name"   // a domain name that leads to a cluster's app (decision 0143) or through a proxy (0169); its Name is the name
 )
 
 // Check is a service's check and its running state.
@@ -217,7 +217,12 @@ func (s *Store) SaveDiscovered(ctx context.Context, found []Discovered, now time
 	return added, nil
 }
 
-// SaveNames records cluster apps' names that answered at now (decision 0143), one service per app and name. A known one gets
+// OnPort: the service is what answers at that port of the device. A name's port is where its proxy listens.
+func (v *Service) OnPort(device string, port int) bool {
+	return v.DeviceID == device && v.Port == port && v.Source != ServiceName
+}
+
+// SaveNames records the names that answered at now (decisions 0143, 0169), one service per device and name. A known one gets
 // last_seen and, unless the user edited the check, the current target.
 func (s *Store) SaveNames(ctx context.Context, found []Discovered, now time.Time, intervalS, timeoutS int) ([]int64, error) {
 	var added []int64
