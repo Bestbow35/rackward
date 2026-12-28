@@ -116,7 +116,8 @@ func TestMeshUplink(t *testing.T) {
 		return fmt.Sprintf(`{"type":"wireless","uplink_mac":"02:00:00:00:01:%02d","name":"vwiresta9","radio":"na","channel":149,
 			"signal":-56,"tx_rate":960800,"rx_rate":7300}`, n)
 	}
-	vwire := `{"local_port_name":"vwiresta9","chassis_id":"02:00:00:00:01:01","port_id":"vwireap6"}`
+	vwire := `{"local_port_name":"vwiresta9","chassis_id":"02:00:00:00:01:01","port_id":"vwireap6"},
+		{"local_port_name":"mld0","chassis_id":"02:00:00:00:01:01"}`
 	parse := func(devs ...string) *collector.Snapshot {
 		t.Helper()
 		snap, err := Parse("u", collector.Raw{

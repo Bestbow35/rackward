@@ -525,7 +525,7 @@ func parseDevice(snap *collector.Snapshot, d wireDevice, st *site) {
 				}
 			}
 		}
-		if local == "" && strings.HasPrefix(l.LocalPortName, "vwire") {
+		if local == "" && (strings.HasPrefix(l.LocalPortName, "vwire") || strings.HasPrefix(l.LocalPortName, "mld")) {
 			continue // the other end of a mesh uplink, not a port: parseWiFi has it (decision 0152)
 		}
 		if local == "" {
