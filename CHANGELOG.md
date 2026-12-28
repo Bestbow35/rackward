@@ -10,6 +10,7 @@ source carries; set it to the new number with the release's section.
 
 - **Caddy: Rackward no longer reads the whole config,** only the part with your sites. With a DNS challenge the rest holds your DNS provider's API key. Nothing to do for the update, but change
   the `path` line of the read-only window in your Caddyfile to `path /config/apps/http` (setup guide §11b), so nobody else with the window's password can read that key either.
+- **Home:** a new widget that was ready without typing anything (it reads a source you already have) is no longer lost when you close the card with *Done* instead of *Add widget*.
 
 ## v1.27.1 — 2026-12-28
 
