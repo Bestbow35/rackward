@@ -29,6 +29,9 @@ func (Shoutrrr) Send(ctx context.Context, url, title, body string) error {
 	ctx, cancel := context.WithTimeout(ctx, SendTimeout)
 	defer cancel()
 	params := types.Params{"title": title}
+	if body == "" { // a notice without a link: Gotify and Pushover refuse a message without text
+		body, params = title, types.Params{}
+	}
 	if err := shoutrrr.SendContext(ctx, url, body, &params); err != nil {
 		return errors.New(Redact(err.Error(), url))
 	}

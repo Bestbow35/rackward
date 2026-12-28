@@ -408,6 +408,13 @@ func (h *host) disks() {
 		if n == "" || seen[n] || !ok {
 			continue // no verdict: a virtual disk, or a USB box that doesn't pass it on
 		}
+		// The script writes "not healthy" for a disk without SMART too (every VM's QEMU disk).
+		if v, ok := val("smartmon_device_smart_available", disk, typ); ok && v == 0 && healthy != 1 {
+			continue
+		}
+		if v, ok := val("smartmon_device_smart_enabled", disk, typ); ok && v == 0 && healthy != 1 {
+			continue
+		}
 		seen[n] = true
 		x := model.Health{Kind: model.HealthDisk, Name: n, Detail: map[string]any{
 			"model": cmp.Or(s.labels["device_model"], strings.TrimSpace(s.labels["vendor"]+" "+s.labels["product"])), "serial": s.labels["serial_number"]}}

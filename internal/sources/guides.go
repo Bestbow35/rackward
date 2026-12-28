@@ -192,8 +192,8 @@ var guides = map[string]kindInfo{
 			Steps: []GuideStep{
 				{Text: "restic: after each backup, write the snapshot list where Rackward can read it:",
 					Code: "restic snapshots --json > /var/www/html/restic-status.tmp && mv /var/www/html/restic-status.tmp /var/www/html/restic-status.json"},
-				{Text: "Borg: the same with borg list:",
-					Code: "borg list --json \"$BORG_REPO\" > /var/www/html/borg-status.tmp && mv /var/www/html/borg-status.tmp /var/www/html/borg-status.json"},
+				{Text: "Borg: the same with borg info. Borg writes times without a time zone: if this machine's differs from the Rackward host's, put Rackward's in front of borg, for example TZ=Europe/Berlin or TZ=UTC.",
+					Code: "borg info --json --last 10 \"$BORG_REPO\" > /var/www/html/borg-status.tmp && mv /var/www/html/borg-status.tmp /var/www/html/borg-status.json"},
 				{Text: "To report failures too, write Rackward's own format instead (one job per backup; status ok, warning or failed):",
 					Code: "{\"rackward_backup_status\": 1, \"jobs\": [{\"name\": \"nightly\", \"host\": \"web-01\", \"tool\": \"restic\",\n  \"last_run\": \"2026-11-26T02:00:00Z\", \"status\": \"failed\", \"error\": \"repository locked\",\n  \"last_success\": \"2026-11-25T02:00:00Z\"}]}"},
 				{Text: "In Rackward: the file's address (http://<host>/restic-status.json) or file:///path on the Rackward host."},

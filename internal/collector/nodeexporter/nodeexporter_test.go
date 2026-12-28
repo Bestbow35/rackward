@@ -191,3 +191,35 @@ func TestFetch(t *testing.T) {
 		t.Errorf("without a login: %v", err)
 	}
 }
+
+// A VM's virtual disk: the script says "not healthy" because there is no SMART at all (Debian 13, prometheus-node-exporter-collectors).
+func TestVirtualDiskHasNoVerdict(t *testing.T) {
+	metrics := func(available, enabled string) string {
+		return `node_uname_info{nodename="vm-01",sysname="Linux",release="6.12",machine="x86_64"} 1
+smartmon_device_info{disk="/dev/sda",type="scsi",vendor="QEMU",product="QEMU HARDDISK"} 1
+smartmon_device_smart_available{disk="/dev/sda",type="scsi"} ` + available + `
+smartmon_device_smart_enabled{disk="/dev/sda",type="scsi"} ` + enabled + `
+smartmon_device_smart_healthy{disk="/dev/sda",type="scsi"} 0
+`
+	}
+	for _, x := range []struct {
+		available, enabled string
+		want               int
+	}{{"0", "0", 0}, {"1", "0", 0}, {"1", "1", 1}} {
+		raw := fixture(t)
+		raw[FileMetrics] = []byte(metrics(x.available, x.enabled))
+		snap, err := Parse("vm-01", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, h := range snap.Health {
+			if h.Kind == model.HealthDisk {
+				n++
+			}
+		}
+		if n != x.want {
+			t.Errorf("available %s, enabled %s: %d disks", x.available, x.enabled, n)
+		}
+	}
+}

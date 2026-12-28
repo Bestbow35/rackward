@@ -19,6 +19,9 @@ source carries; set it to the new number with the release's section.
 - **Pi-hole, AdGuard Home, Technitium and Caddy, tried on real ones.** Technitium's DHCP reservations now show, and name their device, also while the device is off.
 - **Domains:** a name that a proxy sends to `localhost` leads to the container behind that port. With Caddy, a login in front (Authelia, authentik) is no longer shown as the app, and sites on
   a port other than 443 count as HTTPS.
+- **Linux hosts, restic, Borg and SNMP, tried on real ones.** A VM's virtual disk no longer shows *SMART FAILED*, a VM read over SNMP joins its entry from Proxmox, and the Borg steps
+  in the guide work now: `borg info --json --last 10`.
+- **Alerts:** a notice without a link now has a text of its own, which Gotify and Pushover need.
 - **Exposure:** a web server's start page no longer counts as an app with its own login. Dockhand and Arcane are recognised by their pages, and NPMplus, Proxmox Datacenter Manager, Termix,
   CasaOS and Umbrel count as apps that manage your lab.
 - **Komodo, Arcane and Dockhand, tried on real ones.** A Docker host whose agent calls its manager (the usual setup of Komodo 2 and Arcane 3) now joins its own VM instead of standing beside

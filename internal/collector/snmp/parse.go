@@ -47,6 +47,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if dev.Name == "" {
 		dev.Name = strings.TrimSpace(w.Text(lldpLocSysName))
 	}
+	dev.MayBeGuest = dev.Vendor == netSNMP // an agent of the operating system, which can be a VM's
 	// The address Rackward reaches the agent on is its management address.
 	if ip, err := netip.ParseAddr(strings.TrimSpace(string(raw[TargetFile]))); err == nil {
 		dev.MgmtIP = ip.Unmap().String()

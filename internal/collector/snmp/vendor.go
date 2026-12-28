@@ -7,6 +7,9 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
+// netSNMP is the agent of Linux and the BSDs: a server, a NAS, or a VM.
+const netSNMP = "net-snmp"
+
 // enterprises maps IANA private enterprise numbers (sysObjectID
 // 1.3.6.1.4.1.<n>…) to a vendor name. Only used when ENTITY-MIB names none.
 var enterprises = map[int]string{
@@ -17,7 +20,7 @@ var enterprises = map[int]string{
 	2636:  "Juniper",
 	4413:  "Broadcom", // FASTPATH-based switches of several brands
 	4526:  "Netgear",
-	8072:  "net-snmp",
+	8072:  netSNMP,
 	11863: "TP-Link",
 	12356: "Fortinet",
 	14823: "Aruba",
