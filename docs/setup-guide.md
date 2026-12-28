@@ -2274,7 +2274,7 @@ switch. Change it whenever you like: a switch saves by itself and counts from th
 - An alert's page says which switch sent it, with a link to change it.
 
 Ready-made rules from before v1.17.0 that you didn't edit become switches by themselves. **Rules for special cases** (same tab,
-below) are for what a switch can't do: only some devices or services, a cooldown of its own, urgent. Or use the config:
+below) are for what a switch can't do: only some devices or services, a cooldown or reminders of its own, urgent. Or use the config:
 
 **1. Pick where messages go.** Any [shoutrrr](https://shoutrrr.nickfedor.com) URL works: ntfy,
 Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. The URL
@@ -2299,12 +2299,21 @@ alerts:
       cooldown: 30m
 ```
 `match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
-health_degraded media_stage_down media_request_stuck`), which get a recovery message by themselves,
-and one-off notices (`device_new ip_changed link_moved health_warning media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
+health_degraded media_stage_down media_request_stuck`) and `health_warning` (needs a look, but works), which get a message by themselves when they are over,
+and one-off notices (`device_new ip_changed link_moved media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
 source_failing source_answers update_available security_issue`; also `wifi_roamed`, a device moving to another access point: phones do that all day,
 and `login_failures`, 5 failed logins or SSH attempts from one address within 10 minutes, at most once an hour per address, see §14a).
 Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
 `match.service: ["HTTP*"]`.
+
+**Reminders and acknowledging.** A problem is one message, however long it lasts, and one when it is over. You hear again only when it gets worse: a disk with
+another fault or more bad sectors, a pool that loses one more disk.
+- *Want to be reminded while it lasts?* Press the small clock beside a switch, or beside a category's name for all of it: every 6 hours, every day, every week, or your own number
+  of hours. In a rule it is under *Only for some devices…*, or `remind: 24h` in the config (1h to 720h).
+- *Know about it already?* Press **Acknowledge** on the alert. Its reminders stop; it stays on the page and is still watched. *Undo acknowledge* takes it back. If it gets worse,
+  you are told and it counts as not acknowledged again.
+
+Early warnings (a disk with its first errors, storage filling up) are listed under **Needs a look** until they are over. You get a message when one has been fine again for 10 minutes.
 
 **Critical services: `immediate: true`.** A rule with `immediate: true` sends its problems as
 soon as they're recorded. That's about 1–2 minutes after the stop, because a check needs 3

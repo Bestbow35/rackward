@@ -61,12 +61,12 @@ func TestHealthDegradedOneMessage(t *testing.T) {
 	l.wantSent(2, "DOWN", "RESOLVED: pve-01: 2 health problems")
 }
 
-// A warning is a notice (one message, no incident); only degraded is a problem.
-func TestHealthWarningIsANotice(t *testing.T) {
+// A warning is one message while it lasts; only degraded is a problem.
+func TestHealthWarningIsOneMessage(t *testing.T) {
 	l := newLab(t, Rule{Name: "infra", Kinds: []string{"health_degraded", "health_warning"}, Notify: []string{"ntfy"}})
 	l.emit(l.setHealth("pve-01", model.HealthStorage, "local", model.HealthWarning, "88% full"))
 	l.wait(time.Minute)
-	l.wantSent(1, "pve-01 · storage local warning")
+	l.wantSent(1, "pve-01 · storage local needs a look: 88% full")
 	l.wait(10 * time.Minute)
 	l.wantSent(1)
 }

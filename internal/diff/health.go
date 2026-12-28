@@ -27,7 +27,8 @@ func HealthSubject(deviceID string, h *model.Health) string {
 
 // health merges the cycle's fresh health reads into the stored items:
 //   - a device + source with a fresh read gets exactly the items read now
-//     (an item missing from the read is dropped);
+//     (an item missing from the read is dropped, but after unseenKeep only when
+//     another source of that kind has the device too and wasn't due);
 //   - every other stored item is kept as it was (health is read every
 //     schedule.health, and a failed collector reads nothing);
 //   - status changes are events: → degraded = health_degraded, ok/unknown →
@@ -44,6 +45,13 @@ func (d *differ) health(next *State) {
 		cid, src, _ := strings.Cut(k, "|")
 		if id, ok := d.mapping[cid]; ok {
 			fresh[id+"|"+src] = true
+		}
+	}
+	partly := map[string]bool{}
+	for _, k := range d.res.HealthPartly {
+		cid, src, _ := strings.Cut(k, "|")
+		if id, ok := d.mapping[cid]; ok {
+			partly[id+"|"+src] = true
 		}
 	}
 	prev := map[string]*HealthItem{}
@@ -91,8 +99,11 @@ func (d *differ) health(next *State) {
 		next.Health = append(next.Health, n)
 	}
 	for _, p := range d.prev.Health {
-		k := p.DeviceID + "|" + p.Key()
-		if seen[k] || fresh[p.DeviceID+"|"+p.Source] || d.next[p.DeviceID] == nil {
+		k, at := p.DeviceID+"|"+p.Key(), p.DeviceID+"|"+p.Source
+		if seen[k] || d.next[p.DeviceID] == nil {
+			continue
+		}
+		if fresh[at] && (!partly[at] || d.o.Now.Sub(p.ReadAt) >= unseenKeep) {
 			continue
 		}
 		next.Health = append(next.Health, p)

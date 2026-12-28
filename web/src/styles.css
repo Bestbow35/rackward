@@ -17770,3 +17770,54 @@ button.ac-to-quiet[aria-expanded="true"] {
   line-height: 1.2;
   padding: 0 2px;
 }
+
+/* Alerts: reminders and acknowledging (decision 0173). */
+.rm-pick,
+.rm-own {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rm-own input {
+  width: 5em;
+}
+.rm-menu {
+  gap: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.rm-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.rm-explain {
+  display: block;
+  margin-bottom: 14px;
+}
+.rm-explain .al-fix-btn {
+  margin-left: 0;
+}
+/* A phone: the menus of a switch take the row's width, and the clock's colour says that it reminds. */
+@media (max-width: 640px) {
+  .ac-line,
+  .ac-group > header {
+    position: relative;
+  }
+  .ac-line > .ac-to,
+  .ac-group > header .ac-to {
+    position: static;
+  }
+  .ac-line .ac-to-menu,
+  .ac-group > header .ac-to-menu {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+  }
+  .ac-line .rm-say {
+    display: none;
+  }
+}

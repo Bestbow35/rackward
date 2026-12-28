@@ -173,7 +173,7 @@ func (s *server) buildSummary(ctx context.Context, now time.Time) (*Summary, err
 	}
 
 	if ad, ok := s.data.(AlertData); ok {
-		open, err := ad.Incidents(ctx, store.IncidentQuery{Open: true, Limit: 500})
+		open, err := ad.Incidents(ctx, store.IncidentQuery{Open: true, Problems: true, Limit: 500})
 		if err != nil {
 			return nil, err
 		}

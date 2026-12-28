@@ -1,11 +1,13 @@
 package alert
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
@@ -104,13 +106,18 @@ func link(base string, in *store.Incident) string {
 
 // problemMessage is the first message about an incident.
 func problemMessage(in *store.Incident, g *Graph, base string) (title, body string) {
-	if in.Notice {
+	switch {
+	case in.Notice:
 		title = in.Title
-	} else {
+	case in.Warning:
+		if title = in.Title; in.Cause != "" {
+			title += ": " + in.Cause
+		}
+	default:
 		title = "DOWN: " + in.Title
 	}
 	var b strings.Builder
-	if in.Cause != "" {
+	if in.Cause != "" && !in.Warning {
 		b.WriteString(in.Cause)
 		b.WriteString("\n")
 	}
@@ -130,6 +137,15 @@ func problemMessage(in *store.Incident, g *Graph, base string) (title, body stri
 func recoveryMessage(in *store.Incident, g *Graph, base string, now time.Time) (title, body string) {
 	title = "RESOLVED: " + in.Title
 	var b strings.Builder
+	if in.Warning {
+		title = "FINE AGAIN: " + g.Name(in.Key)
+		if g.healthOf(in.Key) == "" {
+			title = "NO LONGER REPORTED: " + g.Name(in.Key)
+			b.WriteString("Removed, replaced, or its source is gone. ")
+		}
+		fmt.Fprintf(&b, "It needed a look for %s.\n%s", lasting(cmp.Or(in.ClearedAt, now).Sub(started(in))), link(base, in))
+		return title, strings.TrimSpace(b.String())
+	}
 	end := in.ClearedAt
 	if end.IsZero() {
 		end = now
@@ -145,9 +161,14 @@ func recoveryMessage(in *store.Incident, g *Graph, base string, now time.Time) (
 		fmt.Fprintf(&b, "Back after %s.\n", end.Sub(started(in)).Round(time.Second))
 	}
 	for _, n := range in.Notifications {
-		if n.Kind == store.NotifyProblem && n.State == store.NotifySent && n.Title != "DOWN: "+in.Title {
+		if n.Kind == store.NotifyProblem && n.Again == "" && n.State == store.NotifySent && n.Title != "DOWN: "+in.Title {
 			fmt.Fprintf(&b, "First reported as %q.\n", strings.TrimPrefix(n.Title, "DOWN: "))
 			break
+		}
+	}
+	for _, k := range in.Roots {
+		if isHealth(k) && g.healthOf(k) == model.HealthWarning {
+			fmt.Fprintf(&b, "Still needs a look: %s: %s\n", g.Name(k), g.why(k))
 		}
 	}
 	switch names := affected(in, g); {

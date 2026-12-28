@@ -36,9 +36,12 @@ type TopicDTO struct {
 	EarlyOf string   `json:"early_of,omitempty"`
 	On      bool     `json:"on"`
 	Notify  []string `json:"notify"` // empty = every target
-	Often   bool     `json:"often,omitempty"`
-	Own     bool     `json:"own,omitempty"` // Rackward's own releases: always every target
-	New     bool     `json:"new,omitempty"` // added by an update since the last choice
+	// Reminds: it has problems that stay open, so it can remind of them; RemindS is how often, 0 = never (decision 0173).
+	Reminds bool `json:"reminds,omitempty"`
+	RemindS int  `json:"remind_s"`
+	Often   bool `json:"often,omitempty"`
+	Own     bool `json:"own,omitempty"` // Rackward's own releases: always every target
+	New     bool `json:"new,omitempty"` // added by an update since the last choice
 	// Past: how often it happened in the last Days days.
 	Past int `json:"past"`
 	// Missing says what is needed before this can happen; "" = it can.
@@ -131,7 +134,7 @@ func (s *server) buildChoices(ctx context.Context, c Chooser) (*ChoicesDTO, erro
 			}
 			ch, known := m[t.ID]
 			d := TopicDTO{ID: t.ID, Label: t.Label, Help: t.Help, Level: t.Level, EarlyOf: t.EarlyOf, On: ch.On,
-				Notify: nonNil(ch.Notify), Often: t.Often, Own: t.Own, New: chosen && !known && !t.Own,
+				Notify: nonNil(ch.Notify), Reminds: t.Reminds(), RemindS: ch.RemindS, Often: t.Often, Own: t.Own, New: chosen && !known && !t.Own,
 				Rules: alert.OtherRules(t, rules)}
 			if t.Own {
 				u := s.updatesSet

@@ -505,14 +505,17 @@ alerts:
       match:
         kind: [service_down]       # problems: service_down guest_stopped device_down device_gone link_down
                                    #   health_degraded media_stage_down media_request_stuck
+                                   # early signs (told at once, and when over): health_warning
                                    # notices (one-off, no recovery): device_new ip_changed link_moved ip_conflict ip_conflict_cleared
-                                   #   health_warning media_request_available exposure_new exposure_gone
+                                   #   media_request_available exposure_new exposure_gone
                                    #   backup_failed backup_missing version_changed config_changed warranty_ending
         # device: ["pve-*"]        # optional: device name/ID globs (a guest also matches its host's name)
         # service: ["HTTP*"]       # optional: service name globs
       notify: [ntfy]
       cooldown: 10m                # default 10m: a repeat about the same thing waits this long after the
                                    # last message (and is dropped if it clears first). 0 = no cooldown.
+      # remind: 24h                # tell again this often while it lasts, until somebody acknowledges it on the
+                                   # Alerts page. 1h to 720h; default: never.
     - name: infra
       match: { kind: [device_down, device_gone, guest_stopped, link_down, health_degraded] }
       notify: [ntfy]

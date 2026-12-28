@@ -19,6 +19,7 @@ type AlertData interface {
 	Incidents(ctx context.Context, q store.IncidentQuery) ([]store.Incident, error)
 	IncidentByID(ctx context.Context, id int64) (store.Incident, error)
 	Notifications(ctx context.Context, limit int) ([]store.Notification, error)
+	Acknowledge(ctx context.Context, id int64, by string, at time.Time) error
 }
 
 // Alerter is the alert loop as the API sees it: test sends and the target
@@ -54,7 +55,8 @@ type AlertRuleDTO struct {
 	Notify    []string `json:"notify"`
 	CooldownS int      `json:"cooldown_s"`
 	Immediate bool     `json:"immediate,omitempty"`
-	From      string   `json:"from"` // config | ui
+	RemindS   int      `json:"remind_s,omitempty"` // how often it reminds, 0 = never
+	From      string   `json:"from"`               // config | ui
 }
 
 // AlertSettingsFrom builds the UI's view of the rules.
@@ -64,7 +66,7 @@ func AlertSettingsFrom(rules []alert.Rule, groupWait, recoveryWait time.Duration
 	for _, r := range rules {
 		out.Rules = append(out.Rules, AlertRuleDTO{Name: r.Name, Kinds: nonNil(r.Kinds), Device: r.Device,
 			Service: r.Service, Notify: nonNil(r.Notify), CooldownS: int(r.Cooldown.Seconds()), Immediate: r.Immediate,
-			From: alert.FromConfig})
+			RemindS: int(r.Remind.Seconds()), From: alert.FromConfig})
 	}
 	return out
 }
@@ -99,6 +101,7 @@ type NotificationDTO struct {
 	Error      string     `json:"error,omitempty"`
 	Title      string     `json:"title,omitempty"`
 	Body       string     `json:"body,omitempty"`
+	Again      string     `json:"again,omitempty"` // a problem message after the first: reminder | worse
 }
 
 // IncidentDTO is one root cause with what joined it and what was sent.
@@ -109,6 +112,7 @@ type IncidentDTO struct {
 	Cause         string            `json:"cause,omitempty"`
 	State         string            `json:"state"`
 	Notice        bool              `json:"notice,omitempty"`
+	Warning       bool              `json:"warning,omitempty"` // needs a look but works (decision 0173)
 	DeviceID      string            `json:"device_id,omitempty"`
 	ServiceID     int64             `json:"service_id,omitempty"`
 	LinkID        string            `json:"link_id,omitempty"`
@@ -116,6 +120,8 @@ type IncidentDTO struct {
 	ClearedAt     *time.Time        `json:"cleared_at,omitempty"`
 	ResolvedAt    *time.Time        `json:"resolved_at,omitempty"`
 	Note          string            `json:"note,omitempty"`
+	AckedAt       *time.Time        `json:"acked_at,omitempty"` // somebody knows: no reminders (decision 0173)
+	AckedBy       string            `json:"acked_by,omitempty"`
 	Suppressed    int               `json:"suppressed"` // alerts sent as part of this one instead of on their own
 	Sent          int               `json:"sent"`       // messages delivered
 	Alerts        []AlertDTO        `json:"alerts"`
@@ -125,13 +131,14 @@ type IncidentDTO struct {
 func notificationDTO(n store.Notification) NotificationDTO {
 	return NotificationDTO{ID: n.ID, IncidentID: n.IncidentID, Rule: n.Rule, Target: n.Target, Kind: n.Kind,
 		State: n.State, Due: n.Due, SentAt: optTime(n.SentAt), Attempts: n.Attempts, Error: n.Error, Title: n.Title,
-		Body: n.Body}
+		Body: n.Body, Again: n.Again}
 }
 
 func incidentDTO(in store.Incident) IncidentDTO {
-	d := IncidentDTO{ID: in.ID, Key: in.Key, Title: in.Title, Cause: in.Cause, State: in.State, Notice: in.Notice,
+	d := IncidentDTO{ID: in.ID, Key: in.Key, Title: in.Title, Cause: in.Cause, State: in.State, Notice: in.Notice, Warning: in.Warning,
 		DeviceID: in.DeviceID, ServiceID: in.ServiceID, LinkID: in.LinkID, OpenedAt: in.OpenedAt,
 		ClearedAt: optTime(in.ClearedAt), ResolvedAt: optTime(in.ResolvedAt), Note: in.Note,
+		AckedAt: optTime(in.AckedAt), AckedBy: in.AckedBy,
 		Alerts: []AlertDTO{}, Notifications: []NotificationDTO{}}
 	for _, a := range in.Alerts {
 		if a.State == store.AlertSuppressed {
@@ -159,7 +166,8 @@ func incidentDTO(in store.Incident) IncidentDTO {
 
 // AlertList is GET /api/alerts.
 type AlertList struct {
-	Open      int                `json:"open"`
+	Open      int                `json:"open"`     // problems; warnings are counted apart
+	Warnings  int                `json:"warnings"` // open warnings (decision 0173)
 	Incidents []IncidentDTO      `json:"incidents"`
 	Targets   []alert.TargetInfo `json:"targets"`
 	Tests     []NotificationDTO  `json:"tests"` // recent test messages
@@ -204,7 +212,13 @@ func (s *server) alerts(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load alerts")
 		return
 	}
-	out := AlertList{Open: len(open), Incidents: []IncidentDTO{}, Targets: []alert.TargetInfo{}, Tests: []NotificationDTO{},
+	warnings := 0
+	for _, in := range open {
+		if in.Warning {
+			warnings++
+		}
+	}
+	out := AlertList{Open: len(open) - warnings, Warnings: warnings, Incidents: []IncidentDTO{}, Targets: []alert.TargetInfo{}, Tests: []NotificationDTO{},
 		AlertSettings: s.alertSettings}
 	if out.Rules == nil {
 		out.Rules = []AlertRuleDTO{}
@@ -221,7 +235,7 @@ func (s *server) alerts(w http.ResponseWriter, r *http.Request) {
 			out.Rules = []AlertRuleDTO{}
 			for _, r := range re.RuleList(ctx) {
 				out.Rules = append(out.Rules, AlertRuleDTO{Name: r.Name, Kinds: r.Kinds, Device: r.Device, Service: r.Service,
-					Notify: r.Notify, CooldownS: r.CooldownS, Immediate: r.Immediate, From: r.From})
+					Notify: r.Notify, CooldownS: r.CooldownS, Immediate: r.Immediate, RemindS: r.RemindS, From: r.From})
 			}
 		}
 	}
@@ -273,6 +287,50 @@ func (s *server) alertByID(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, incidentDTO(in))
 	}
+}
+
+// ackAlert is POST /api/alerts/{id}/ack {"acked": true}: somebody knows about an open problem, so nobody is reminded of it.
+// It stays on the page. false takes it back.
+func (s *server) ackAlert(w http.ResponseWriter, r *http.Request) {
+	ad, ok := s.alertData(w)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "bad incident id")
+		return
+	}
+	var body struct {
+		Acked *bool `json:"acked"`
+	}
+	if !decodeStrict(w, r, &body) {
+		return
+	}
+	if body.Acked == nil {
+		writeError(w, http.StatusBadRequest, `body must be {"acked": true} or {"acked": false}`)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	by, at := "", time.Time{}
+	if *body.Acked {
+		at = time.Now().UTC()
+		if by = requestUser(r); by == "anonymous" {
+			by = "" // no login here: nobody to name
+		}
+	}
+	switch err := ad.Acknowledge(ctx, id, by, at); {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusConflict, "this problem is over already")
+		return
+	case err != nil:
+		s.log.Error("api: acknowledge", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not save it")
+		return
+	}
+	s.broker.PublishAlerts()
+	s.alertByID(w, r)
 }
 
 // testLock: one test message at a time (each can take up to alert.SendTimeout).

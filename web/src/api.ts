@@ -1075,6 +1075,7 @@ export interface NotificationDTO {
   error?: string;
   title?: string;
   body?: string;
+  again?: "reminder" | "worse"; // one more message about the same problem
 }
 
 export interface IncidentDTO {
@@ -1084,6 +1085,9 @@ export interface IncidentDTO {
   cause?: string;
   state: "open" | "recovering" | "resolved";
   notice?: boolean;
+  warning?: boolean; // needs a look but works (decision 0173)
+  acked_at?: string; // somebody knows about it: no reminders
+  acked_by?: string;
   device_id?: string;
   service_id?: number;
   link_id?: string;
@@ -1104,6 +1108,7 @@ export interface AlertRuleDTO {
   service?: string[];
   notify: string[];
   cooldown_s: number;
+  remind_s?: number; // told again this often while it lasts; 0 or nothing = never
   immediate?: boolean;
   from?: "config" | "ui";
 }
@@ -1125,6 +1130,8 @@ export interface AlertTopic {
   early_of?: string; // the early warning of that topic
   on: boolean;
   notify: string[]; // empty = every target
+  reminds?: boolean; // it can last, so it can remind
+  remind_s: number; // 0 = never
   often?: boolean;
   own?: boolean; // Rackward's own releases: always every target
   new?: boolean; // came with an update since the last choice
@@ -1142,7 +1149,8 @@ export interface AlertChoices {
 }
 
 export interface AlertList {
-  open: number;
+  open: number; // problems
+  warnings?: number;
   incidents: IncidentDTO[];
   targets: TargetInfo[];
   tests: NotificationDTO[];
@@ -3730,7 +3738,8 @@ export const api = {
     call<{ saved: string }>("PUT", `/api/alerts/targets/${encodeURIComponent(name)}`, { url }),
   removeTarget: (name: string) => call<{ removed: string }>("DELETE", `/api/alerts/targets/${encodeURIComponent(name)}`),
   alertChoices: () => call<AlertChoices>("GET", "/api/alerts/choices"),
-  chooseAlerts: (set: Record<string, { on: boolean; notify: string[] }>) => call<AlertChoices>("PUT", "/api/alerts/choices", { set }),
+  ackAlert: (id: number, acked: boolean) => call<IncidentDTO>("POST", `/api/alerts/${id}/ack`, { acked }),
+  chooseAlerts: (set: Record<string, { on: boolean; notify: string[]; remind_s: number }>) => call<AlertChoices>("PUT", "/api/alerts/choices", { set }),
   saveRule: (r: AlertRuleDTO) => call<{ saved: string }>("PUT", `/api/alerts/rules/${encodeURIComponent(r.name)}`, r),
   removeRule: (name: string) => call<{ removed: string }>("DELETE", `/api/alerts/rules/${encodeURIComponent(name)}`),
   sources: () =>

@@ -79,18 +79,19 @@ type AlertRule struct {
 	Service   []string
 	Notify    []string
 	CooldownS int
+	RemindS   int // how often it reminds of a problem that is still open, 0 = never (decision 0173)
 	Immediate bool
 }
 
 // AlertRules lists the rules added in the app.
 func (s *Store) AlertRules(ctx context.Context) ([]AlertRule, error) {
 	var out []AlertRule
-	err := s.each(ctx, "alert rules", `SELECT name, kinds, device, service, notify, cooldown_s, immediate
+	err := s.each(ctx, "alert rules", `SELECT name, kinds, device, service, notify, cooldown_s, immediate, remind_s
 		FROM alert_rule ORDER BY name`, func(rows *sql.Rows) error {
 		var r AlertRule
 		var kinds, device, service, notify string
 		var imm int
-		if err := rows.Scan(&r.Name, &kinds, &device, &service, &notify, &r.CooldownS, &imm); err != nil {
+		if err := rows.Scan(&r.Name, &kinds, &device, &service, &notify, &r.CooldownS, &imm, &r.RemindS); err != nil {
 			return err
 		}
 		_ = json.Unmarshal([]byte(kinds), &r.Kinds)
@@ -113,12 +114,13 @@ func strs(v []string) []string {
 
 // SaveAlertRule adds or replaces a rule added in the app.
 func (s *Store) SaveAlertRule(ctx context.Context, r AlertRule) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO alert_rule (name, kinds, device, service, notify, cooldown_s, immediate)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO alert_rule (name, kinds, device, service, notify, cooldown_s, immediate, remind_s)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (name) DO UPDATE SET kinds = excluded.kinds, device = excluded.device, service = excluded.service,
 		notify = excluded.notify, cooldown_s = excluded.cooldown_s, immediate = excluded.immediate,
+		remind_s = excluded.remind_s,
 		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-		r.Name, js(strs(r.Kinds)), js(strs(r.Device)), js(strs(r.Service)), js(strs(r.Notify)), r.CooldownS, b2i(r.Immediate))
+		r.Name, js(strs(r.Kinds)), js(strs(r.Device)), js(strs(r.Service)), js(strs(r.Notify)), r.CooldownS, b2i(r.Immediate), r.RemindS)
 	return err
 }
 

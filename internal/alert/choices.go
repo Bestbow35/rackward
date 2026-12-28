@@ -34,6 +34,9 @@ type Choice struct {
 	On bool `json:"on"`
 	// Notify names the targets; empty = every target, also ones added later.
 	Notify []string `json:"notify,omitempty"`
+	// RemindS: tell again this often while the problem is open; 0 = never
+	// (decision 0173). Only for a topic that Reminds.
+	RemindS int `json:"remind_s,omitempty"`
 }
 
 // ChosenTopic is the topic a rule name stands for (nil: a rule by hand).
@@ -90,6 +93,12 @@ func (l *Loop) Choose(ctx context.Context, set map[string]Choice) error {
 		t, ok := TopicByID(id)
 		if !ok || t.Own {
 			return fmt.Errorf("nothing to be told about is called %q", id)
+		}
+		if err := checkRemind(c.RemindS); err != nil {
+			return err
+		}
+		if !t.Reminds() {
+			c.RemindS = 0
 		}
 		c.Notify = cleanList(c.Notify)
 		for _, n := range c.Notify {
@@ -166,7 +175,7 @@ func (l *Loop) choiceRules(ctx context.Context) ([]Rule, error) {
 		if !c.On || t.Own {
 			continue
 		}
-		r := Rule{Name: choicePrefix + t.ID, Notify: c.Notify, Cooldown: choiceCooldown, topic: t}
+		r := Rule{Name: choicePrefix + t.ID, Notify: c.Notify, Cooldown: choiceCooldown, Remind: time.Duration(c.RemindS) * time.Second, topic: t}
 		if len(r.Notify) == 0 {
 			r.Notify = all
 		}

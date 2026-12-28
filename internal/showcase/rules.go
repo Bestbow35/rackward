@@ -236,6 +236,7 @@ var rules = func() map[string]rule {
 	// alerts: what is sent where
 	m["alerts:targets.name"], m["alerts:rules.name"], m["alerts:rule"], m["alerts:notify"] = named("Target"), named("Rule"), named("Rule"), named("Target")
 	m["alerts:incidents.title"], m["alerts:incidents.cause"], m["alerts:alerts.summary"] = rText, rText, rText
+	m["alerts:incidents.acked_by"] = rDrop
 	m["notifications.target"], m["notifications.title"], m["notifications.body"], m["notifications.error"] = named("Target"), rText, rDrop, rSaid
 	m["tests.target"], m["tests.title"], m["tests.body"], m["tests.error"] = named("Target"), rText, rDrop, rSaid
 	m["targets.service"], m["targets.url"], m["targets.redacted"] = rKeep, rDrop, rDrop

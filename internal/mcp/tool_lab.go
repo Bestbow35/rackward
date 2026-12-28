@@ -530,6 +530,8 @@ type incident struct {
 	ClearedAt  *string `json:"cleared_at"`
 	ResolvedAt *string `json:"resolved_at"`
 	Note       string  `json:"note"`
+	Warning    bool    `json:"warning"`
+	AckedAt    *string `json:"acked_at"`
 	Alerts     []struct {
 		Summary string `json:"summary"`
 		State   string `json:"state"`
@@ -556,7 +558,7 @@ func incidentO(i incident) O {
 	}
 	alerts, more := capped(alerts)
 	return O{{"title", i.Title}, {"cause", i.Cause}, {"state", i.State}, {"opened", i.OpenedAt}, {"cleared", i.ClearedAt},
-		{"resolved", i.ResolvedAt}, {"note", i.Note}, {"alerts", alerts}, {"alerts_more", more}, {"id", i.ID}}
+		{"resolved", i.ResolvedAt}, {"note", i.Note}, {"only_a_warning", i.Warning}, {"acknowledged", i.AckedAt}, {"alerts", alerts}, {"alerts_more", more}, {"id", i.ID}}
 }
 
 func alertsTool(ctx context.Context, r Reader, a args) (O, error) {
@@ -617,7 +619,9 @@ func whyDownTool(ctx context.Context, r Reader, a args) (O, error) {
 	}
 	var inc []O
 	for _, i := range open {
-		inc = append(inc, incidentO(i))
+		if !i.Warning { // it works: not down
+			inc = append(inc, incidentO(i))
+		}
 	}
 	down, moreDown := capped(down)
 	sdown, moreS := capped(sdown)

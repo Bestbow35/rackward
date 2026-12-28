@@ -102,6 +102,31 @@ func TestAlertsAPI(t *testing.T) {
 	if resp.StatusCode != 200 || decode[IncidentDTO](t, body).Title != "pve-01 unreachable" {
 		t.Fatalf("one: %d %s", resp.StatusCode, body)
 	}
+	// Acknowledge it, and take it back. A warning isn't one of the open problems.
+	ack := srv.URL + "/api/alerts/" + strconv.FormatInt(id, 10) + "/ack"
+	resp, body = do(t, nil, "POST", ack, `{"acked":true}`)
+	if x := decode[IncidentDTO](t, body); resp.StatusCode != 200 || x.AckedAt == nil || x.State != store.IncidentOpen {
+		t.Fatalf("ack: %d %s", resp.StatusCode, body)
+	}
+	resp, body = do(t, nil, "POST", ack, `{"acked":false}`)
+	if resp.StatusCode != 200 || decode[IncidentDTO](t, body).AckedAt != nil {
+		t.Fatalf("take back: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := do(t, nil, "POST", ack, `{}`); resp.StatusCode != 400 {
+		t.Fatalf("ack without a word: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, nil, "POST", srv.URL+"/api/alerts/999/ack", `{"acked":true}`); resp.StatusCode != 409 {
+		t.Fatalf("ack nothing: %d", resp.StatusCode)
+	}
+	if _, err := st.CreateIncident(ctx, store.Incident{Key: "health:x/disk/sda", Title: "disk sda needs a look", Warning: true,
+		State: store.IncidentOpen, OpenedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	_, body = do(t, nil, "GET", srv.URL+"/api/alerts?open=1", "")
+	if l := decode[AlertList](t, body); l.Open != 1 || l.Warnings != 1 || len(l.Incidents) != 2 || !l.Incidents[0].Warning {
+		t.Fatalf("with a warning: %+v", l)
+	}
+
 	if resp, _ := do(t, nil, "GET", srv.URL+"/api/alerts/999", ""); resp.StatusCode != 404 {
 		t.Fatalf("missing incident: %d", resp.StatusCode)
 	}

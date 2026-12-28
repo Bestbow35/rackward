@@ -22,7 +22,7 @@ func (s *server) homeLive(ctx context.Context, tiles []home.Tile, cards []HomeTi
 		}
 	}
 	if ad, ok := s.data.(AlertData); ok {
-		if in.Incidents, err = ad.Incidents(ctx, store.IncidentQuery{Open: true, Limit: 500}); err != nil {
+		if in.Incidents, err = ad.Incidents(ctx, store.IncidentQuery{Open: true, Problems: true, Limit: 500}); err != nil {
 			s.log.Warn("api: start page: alerts", "err", err)
 		}
 	}

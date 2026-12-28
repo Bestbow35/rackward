@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type AlertRuleDTO, type TargetInfo } from "./api";
 import { Icon } from "./Icons";
+import { RemindPick } from "./Remind";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 
 // --- where messages go ---------------------------------------------------------------
@@ -373,7 +374,7 @@ export const KIND_TEXT: Record<string, string> = {
   update_available: "an update is available for a system, an app or a container image",
   security_issue: "a serious security hole becomes known in something you run (needs online version checks)",
 };
-export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "health_warning", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "restore_test_due", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures", "port_down", "port_up", "port_speed", "port_flapping", "source_failing", "source_answers", "update_available", "security_issue"];
+export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "restore_test_due", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures", "port_down", "port_up", "port_speed", "port_flapping", "source_failing", "source_answers", "update_available", "security_issue"];
 export const PROBLEM_KINDS = Object.keys(KIND_TEXT).filter((k) => !NOTICE_KINDS.includes(k));
 
 /** One rule, by hand: what, where to, and optional narrowing. A rule being edited saves by itself; a new one is
@@ -402,6 +403,7 @@ export function RuleForm({
   const [service, setService] = useState((rule?.service ?? []).join(", "));
   const [cooldown, setCooldown] = useState(String(Math.round((rule?.cooldown_s ?? 600) / 60)));
   const [immediate, setImmediate] = useState(!!rule?.immediate);
+  const [remind, setRemind] = useState(rule?.remind_s ?? 0);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const editing = !!rule;
@@ -420,6 +422,7 @@ export function RuleForm({
     service: list(service),
     cooldown_s: Math.round(min * 60),
     immediate,
+    remind_s: remind,
   };
   const okCooldown = Number.isFinite(min) && min >= 0 && min <= 1440;
   const saver = useSavedValue(
@@ -430,7 +433,7 @@ export function RuleForm({
     },
     { delay: 800, enabled: editing, valid: (b) => b.kinds.length > 0 && b.notify.length > 0 && Number.isFinite(b.cooldown_s) && b.cooldown_s >= 0 && b.cooldown_s <= 86400 },
   );
-  const draft = useDraft(editing ? null : "alert-rule-new", { name, kinds, to, device, service, cooldown, immediate }, (d) => {
+  const draft = useDraft(editing ? null : "alert-rule-new", { name, kinds, to, device, service, cooldown, immediate, remind }, (d) => {
     setName(d.name);
     setKinds(d.kinds);
     setTo(d.to.filter((t) => targets.some((x) => x.name === t)));
@@ -438,6 +441,7 @@ export function RuleForm({
     setService(d.service);
     setCooldown(d.cooldown);
     setImmediate(d.immediate);
+    setRemind(d.remind ?? 0);
   });
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -481,6 +485,7 @@ export function RuleForm({
             setService("");
             setCooldown("10");
             setImmediate(false);
+            setRemind(0);
           }}
         />
       )}
@@ -506,7 +511,7 @@ export function RuleForm({
         ))}
       </div>
       <details className="al-more">
-        <summary>Only for some devices or services, cooldown, urgent</summary>
+        <summary>Only for some devices or services, cooldown, reminders, urgent</summary>
         <div className="ms-grid">
           <label>
             Only these devices
@@ -523,6 +528,11 @@ export function RuleForm({
             <input inputMode="numeric" value={cooldown} onChange={(e) => setCooldown(e.target.value)} />
             <span className="muted small">After a message about something, wait this long before another about the same thing.</span>
           </label>
+          <div className="rm-field">
+            Remind me while it lasts
+            <RemindPick key={draft.restored ? "draft" : "new"} value={remind} label="Remind me while it lasts" onChange={setRemind} />
+            <span className="muted small">Until it is over, or somebody acknowledges the alert.</span>
+          </div>
           <label className="small ms-wide">
             <input type="checkbox" checked={immediate} onChange={(e) => setImmediate(e.target.checked)} /> Urgent: send as soon as it
             happens, without the ~1 minute Rackward normally waits to find the root cause and group related problems. For a

@@ -114,7 +114,9 @@ func (l *testLab) event(e model.Event) {
 func TestChoicesDecideWhatIsSent(t *testing.T) {
 	l := choosing(t)
 	warn := func(kind string) model.Event {
-		return model.Event{Kind: model.EventHealthWarning, DeviceID: "pve-01", Subject: "health:pve-01/" + kind + "/x", Summary: kind + " needs a look"}
+		e := l.setHealth("pve-01", model.HealthKind(kind), "x", model.HealthWarning, "odd")
+		l.save()
+		return e
 	}
 	newDev := func(id string) model.Event {
 		return model.Event{Kind: model.EventDeviceNew, DeviceID: id, Summary: "new " + id}
@@ -130,12 +132,12 @@ func TestChoicesDecideWhatIsSent(t *testing.T) {
 	l.event(warn("cert"))
 	l.event(newDev("db"))
 	l.event(newDev("sw-core-01"))
-	l.wantSent(2, "disk needs a look", "new db")
+	l.wantSent(2, "disk x needs a look: odd", "new db")
 	l.now = l.now.Add(time.Hour)
 	l.choose(map[string]Choice{"disk.early": {}, "cert.early": {On: true}})
 	l.event(warn("disk"))
 	l.event(warn("cert"))
-	l.wantSent(3, "", "", "cert needs a look")
+	l.wantSent(3, "", "", "x needs a look: odd")
 	for _, bad := range []map[string]Choice{{"nonsense": {On: true}}, {TopicRelease: {On: true}}, {"disk": {On: true, Notify: []string{"nobody"}}}} {
 		if err := l.loop.Choose(l.ctx, bad); err == nil {
 			t.Errorf("accepted %v", bad)

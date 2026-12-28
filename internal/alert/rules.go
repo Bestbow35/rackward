@@ -21,6 +21,9 @@ type Rule struct {
 	// Immediate: send as soon as the event is recorded, skipping the fresh
 	// look and the group wait (for critical services). Cooldown still applies.
 	Immediate bool
+	// Remind: how often to tell again about a problem that is still open and
+	// nobody acknowledged (decision 0173). 0 = never.
+	Remind time.Duration
 	// topic: made from a choice on the Alerts page (decision 0122), which
 	// narrows Kinds by health item and device class.
 	topic *Topic
@@ -31,7 +34,7 @@ type Rule struct {
 func RulesFromConfig(a config.Alerts) []Rule {
 	out := make([]Rule, 0, len(a.Rules))
 	for _, r := range a.Rules {
-		x := Rule{Name: r.Name, Notify: r.Notify, Cooldown: r.CooldownOrDefault(), Immediate: r.Immediate}
+		x := Rule{Name: r.Name, Notify: r.Notify, Cooldown: r.CooldownOrDefault(), Immediate: r.Immediate, Remind: r.Remind}
 		for _, k := range r.Match.Kind {
 			if IsProblem(model.EventKind(k)) || IsNotice(model.EventKind(k)) {
 				x.Kinds = append(x.Kinds, k)
@@ -51,7 +54,7 @@ func RulesFromConfig(a config.Alerts) []Rule {
 // IsProblem: the kind opens an incident that gets a recovery message.
 func IsProblem(k model.EventKind) bool { return slices.Contains(config.AlertProblemKinds, string(k)) }
 
-// IsNotice: the kind is a one-off message (no recovery).
+// IsNotice: the kind is told at once, without looking for a root cause; only a warning (IsWarning) has an end.
 func IsNotice(k model.EventKind) bool { return slices.Contains(config.AlertNoticeKinds, string(k)) }
 
 func globAny(pats, names []string) bool {

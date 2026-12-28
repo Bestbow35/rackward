@@ -199,7 +199,7 @@ func (s *server) buildMetrics(ctx context.Context, now time.Time) (*metrics.Set,
 
 	// Alerts: incidents that aren't resolved (they have no severity, decision 0055).
 	if ad, ok := s.data.(AlertData); ok {
-		open, err := ad.Incidents(ctx, store.IncidentQuery{Open: true, Limit: 500})
+		open, err := ad.Incidents(ctx, store.IncidentQuery{Open: true, Problems: true, Limit: 500})
 		if err != nil {
 			return nil, err
 		}

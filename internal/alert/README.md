@@ -27,9 +27,13 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   `Rule.Immediate` (critical services) skips the wait in 2 and the group wait in 4.
 - Media (M6b): `app:<name>` and `request:<seerr>/<id>` are graph nodes too: request → the app at its stage
   (or blocking it) → that app's checked service → its guest → …; requests stuck at one stage group under it.
+- Warnings, reminders, acknowledging (decision 0173, `warning.go`, `remind.go`): `health_warning` opens an incident of its own with `Warning` set, told at once and
+  closed when the item was fine for `RecoveryWait`; `place` and `Graph` never mix it with problems. After `track`, `worse` compares each root with `Incident.Told` (the worst that was
+  told) and sends one more message (`AgainWorse`), which also ends the acknowledgement; `remind` sends `AgainReminder` when `Rule.Remind` has passed since the last message that arrived at
+  that target, unless the incident is acknowledged. `Store.Acknowledge` alone writes who acknowledged: `UpdateIncident` leaves it, so a step can't undo a click.
 - Health (M7): `health:<device>/<kind>/<name>` is a graph node: down when the item is **degraded** (a warning
-  never opens an incident); its chain is its device's; it groups under its device (`<host>: N health problems`).
-  `health_degraded` is a problem kind, `health_warning` a notice, `health_ok` a recovery kind.
+  is no root cause); its chain is its device's; it groups under its device (`<host>: N health problems`).
+  `health_degraded` is a problem kind, `health_warning` opens a warning, `health_ok` is a recovery kind.
 - Rules made in the app (decision 0027, `userrules.go`): `RuleStore` (`alert_rule`), merged with `Loop.Rules`
   (config wins a name) at every step that has events (`loadRules`); `RuleList` / `SaveRule` (kinds must be
   problem/notice kinds, targets must exist, cooldown ≤ 24 h) / `RemoveRule`. `RemoveTarget` refuses a target an

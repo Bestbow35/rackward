@@ -57,6 +57,7 @@ type Store interface {
 	UpdateNotification(ctx context.Context, n store.Notification) error
 	LastProblemSent(ctx context.Context, rule string, incidentID int64) (time.Time, error)
 	LiveAlerts(ctx context.Context) (*store.LiveAlerts, error)
+	Acknowledge(ctx context.Context, id int64, by string, at time.Time) error
 }
 
 // Defaults.
@@ -118,12 +119,15 @@ type Loop struct {
 	Now     func() time.Time
 
 	once      sync.Once
-	mu        sync.Mutex // guards oldest, lastCycle, rechecked
+	mu        sync.Mutex // guards oldest, lastCycle, cycles, rechecked
 	oldest    int64      // the first event published before the cursor was known
 	cursor    int64      // the last event matched against the rules (guarded by step)
 	begun     bool       // cursor is known (guarded by step)
 	lastCycle time.Time
+	cycles    int // finished since the start
 	rechecked map[string]time.Time
+	looked    time.Time // when open alerts were last followed, and after how many cycles (guarded by step)
+	lookedAt  int
 	confirmed time.Time // when confirmDeleted last asked for a cycle (guarded by step)
 	active    []Rule    // config + app rules as of the last load
 	wake      chan struct{}
@@ -228,6 +232,7 @@ func (l *Loop) CycleDone(started time.Time) {
 	if started.After(l.lastCycle) {
 		l.lastCycle = started
 	}
+	l.cycles++
 	l.mu.Unlock()
 	l.poke()
 }
@@ -267,6 +272,7 @@ type working struct {
 	g       *Graph
 	incs    []*store.Incident
 	queued  []*store.Notification
+	pending []store.Alert // as of assign
 	changed bool
 }
 
@@ -355,6 +361,13 @@ func (l *Loop) follow(w *working, lastCycle time.Time) error {
 	if len(live.Pending)+len(live.Incidents)+len(live.Queued) == 0 {
 		return nil
 	}
+	l.mu.Lock()
+	cycles := l.cycles
+	l.mu.Unlock()
+	if onlyWarnings(live, w.now) && cycles == l.lookedAt && w.now.Sub(l.looked) < quietLook {
+		return nil // one can stay open for months: no need to read the whole lab every few seconds
+	}
+	l.looked, l.lookedAt = w.now, cycles
 	g, err := w.graph()
 	if err != nil {
 		return err
@@ -371,7 +384,20 @@ func (l *Loop) follow(w *working, lastCycle time.Time) error {
 	if err := l.track(w, g); err != nil {
 		return err
 	}
+	if err := l.worse(w, g); err != nil {
+		return err
+	}
+	if err := l.remind(w, g); err != nil {
+		return err
+	}
 	return l.deliver(w, g)
+}
+
+// onlyWarnings: warnings are all that is open, and nothing is due to be sent.
+func onlyWarnings(live *store.LiveAlerts, now time.Time) bool {
+	return len(live.Pending) == 0 &&
+		!slices.ContainsFunc(live.Incidents, func(in store.Incident) bool { return !in.Warning }) &&
+		!slices.ContainsFunc(live.Queued, func(n store.Notification) bool { return !n.Due.After(now) })
 }
 
 // match makes a pending alert for every rule that matches an event.
@@ -435,13 +461,24 @@ func (l *Loop) rule(name string) (Rule, bool) {
 // --- assign: decide pending alerts' root causes ---
 
 func (l *Loop) assign(w *working, g *Graph, pending []store.Alert, lastCycle time.Time) error {
+	w.pending = pending
 	for i := range pending {
 		a := &pending[i]
 		var in *store.Incident
 		var err error
-		if IsNotice(model.EventKind(a.Kind)) {
+		switch {
+		case IsWarning(model.EventKind(a.Kind)):
+			if in, err = l.warning(w, g, a); in == nil && err == nil {
+				a.State = store.AlertDropped
+				if err := l.Store.UpdateAlert(w.ctx, *a); err != nil {
+					return err
+				}
+				w.changed = true
+				continue
+			}
+		case IsNotice(model.EventKind(a.Kind)):
 			in, err = l.notice(w, a)
-		} else {
+		default:
 			age := w.now.Sub(a.CreatedAt)
 			r, _ := l.rule(a.Rule)
 			if !r.Immediate && (age < l.Settle || (lastCycle.Before(a.CreatedAt) && age < l.CycleWait)) {
@@ -543,7 +580,7 @@ func (l *Loop) place(w *working, g *Graph, a *store.Alert) (*store.Incident, err
 	}
 	grp := g.GroupOf(root.Key)
 	for _, in := range w.incs {
-		if in.Notice || in.State == store.IncidentResolved {
+		if in.Notice || in.Warning || in.State == store.IncidentResolved {
 			continue
 		}
 		covered := slices.Contains(in.Covers, root.Key) || slices.Contains(in.Covers, a.Subject)
@@ -633,7 +670,7 @@ func (l *Loop) queueProblem(w *working, in *store.Incident, ruleName string) err
 		return nil // rule removed from the config since the alert was recorded
 	}
 	due := in.OpenedAt.Add(l.GroupWait)
-	if in.Notice || r.Immediate {
+	if in.Notice || in.Warning || r.Immediate {
 		due = w.now
 	}
 	for _, t := range r.Notify {
@@ -682,6 +719,12 @@ func (l *Loop) queueProblem(w *working, in *store.Incident, ruleName string) err
 func (l *Loop) track(w *working, g *Graph) error {
 	for _, in := range w.incs {
 		if in.Notice || in.State == store.IncidentResolved {
+			continue
+		}
+		if in.Warning {
+			if err := l.trackWarning(w, g, in); err != nil {
+				return err
+			}
 			continue
 		}
 		down := false
@@ -839,7 +882,16 @@ func (l *Loop) deliver(w *working, g *Graph) error {
 				continue
 			}
 		}
-		if n.Kind == store.NotifyProblem {
+		if n.Again != "" {
+			if in == nil || in.State == store.IncidentResolved || n.Again == store.AgainReminder && !in.AckedAt.IsZero() {
+				n.State, n.Error = store.NotifyCancelled, "no longer needed"
+				if err := l.Store.UpdateNotification(w.ctx, *n); err != nil {
+					return err
+				}
+				continue
+			}
+			n.Title, n.Body = againMessage(in, g, n.Again, l.BaseURL, w.now)
+		} else if n.Kind == store.NotifyProblem {
 			if wait, err := l.cooldown(w, n); err != nil {
 				return err
 			} else if !wait.IsZero() {

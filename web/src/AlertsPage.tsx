@@ -11,6 +11,8 @@ import { FineOffButton } from "./FineOff";
 import { GoneButton } from "./Gone";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
 import { Icon } from "./Icons";
+import { every } from "./howOften";
+import { AckButton, ackText } from "./Remind";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -41,8 +43,12 @@ const STATE_TEXT: Record<IncidentDTO["state"], string> = {
 
 function stateDot(in_: IncidentDTO): string {
   if (in_.notice) return "gone";
+  if (in_.warning) return in_.state === "resolved" ? "up" : "warn";
   return in_.state === "open" ? "down" : in_.state === "recovering" ? "warn" : "up";
 }
+
+/** A warning isn't down: it needs a look until that is over. */
+const stateText = (i: IncidentDTO) => (i.notice ? "notice" : i.warning && i.state !== "resolved" ? "needs a look" : i.warning ? "fine again" : STATE_TEXT[i.state]);
 
 const ALERT_TEXT: Record<AlertDTO["state"], string> = {
   pending: "waiting for a fresh look",
@@ -106,7 +112,8 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
           sub={
             list && (
               <>
-                {list.open > 0 ? <span className="bad">{list.open} open</span> : "nothing open"}
+                {list.open > 0 ? <span className="bad">{list.open} open</span> : list.warnings ? "nothing down" : "nothing open"}
+                {!!list.warnings && <> · {list.warnings === 1 ? "1 needs a look" : `${list.warnings} need a look`}</>}
                 {edits && <> · {sending(list)}</>}
               </>
             )
@@ -131,34 +138,42 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
     </div>
   );
 
+  function openList(title: string, list: IncidentDTO[]) {
+    if (list.length === 0) return null;
+    return (
+      <section className="card">
+        <h3>{title}</h3>
+        <ul className="plain al-open">
+          {list.map((i) => (
+            <li key={i.id}>
+              <button className="linklike" onClick={() => toggle(i.id)}>
+                <span className={`dot dot-${stateDot(i)}`} /> <strong>{i.title}</strong>
+              </button>
+              <span className="muted">
+                {" "}
+                {i.state === "recovering" ? (i.warning ? "fine now, watching it for a while" : "root cause cleared, waiting for the rest") : `for ${between(i.opened_at)}`}
+                {i.suppressed > 0 && ` · ${i.suppressed} more alerts folded into it`}
+              </span>
+              {fixable(i, known) && (
+                <button className="al-fix-btn" onClick={() => navigate({ page: "alerts", id: i.id })}>
+                  How to fix
+                </button>
+              )}
+              <AckButton i={i} onChanged={load} />
+              {i.acked_at && <span className="muted small"> {ackText(i)}</span>}
+              {i.cause && <div className="small">{i.cause}</div>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
   function happened() {
     return (
       <>
-        {live.length > 0 && (
-          <section className="card">
-            <h3>Open</h3>
-            <ul className="plain al-open">
-              {live.map((i) => (
-                <li key={i.id}>
-                  <button className="linklike" onClick={() => toggle(i.id)}>
-                    <span className={`dot dot-${stateDot(i)}`} /> <strong>{i.title}</strong>
-                  </button>
-                  <span className="muted">
-                    {" "}
-                    {i.state === "recovering" ? "root cause cleared, waiting for the rest" : `for ${between(i.opened_at)}`}
-                    {i.suppressed > 0 && ` · ${i.suppressed} more alerts folded into it`}
-                  </span>
-                  {fixable(i, known) && (
-                    <button className="al-fix-btn" onClick={() => navigate({ page: "alerts", id: i.id })}>
-                      How to fix
-                    </button>
-                  )}
-                  {i.cause && <div className="small">{i.cause}</div>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {openList("Open", live.filter((i) => !i.warning))}
+        {openList("Needs a look", live.filter((i) => i.warning))}
 
         <section className="card">
           <h3>History</h3>
@@ -177,7 +192,7 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
               </thead>
               <tbody>
                 {incidents.map((i) => (
-                  <IncidentRow key={i.id} i={i} known={known} open={open === i.id} onToggle={() => toggle(i.id)} />
+                  <IncidentRow key={i.id} i={i} known={known} open={open === i.id} onToggle={() => toggle(i.id)} onChanged={load} />
                 ))}
               </tbody>
             </table>
@@ -269,6 +284,15 @@ function HowItWorks({ list, open }: { list: AlertList; open: boolean }) {
         <li>
           <strong>A message when it's fixed.</strong> Once everything it took down is back (or after{" "}
           {fmtDur(list.recovery_wait_s)}), you get a recovery message.
+        </li>
+        <li>
+          <strong>No repeats, unless you ask.</strong> You hear again when a problem gets worse. The clock beside a switch
+          turns on reminders for as long as it lasts. <em>Acknowledge</em> on an alert stops them for that one: it stays on
+          this page and is still watched.
+        </li>
+        <li>
+          <strong>Early warnings</strong> are listed apart, under Needs a look: it still works. You hear when it has been
+          fine again for {fmtDur(list.recovery_wait_s)}.
         </li>
         <li>
           <strong>You choose.</strong> Choose notifications has a switch for everything Rackward can notice. Change it
@@ -366,6 +390,7 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
                 {r.notify.join(", ")}
                 {" · cooldown "}
                 {r.cooldown_s ? fmtDur(r.cooldown_s) : "none"}
+                {r.remind_s ? ` · reminds ${every(r.remind_s)}` : ""}
               </div>
             </span>
             {r.from !== "config" && list.rules_editable && (
@@ -558,7 +583,7 @@ function HowToFixAlert({ i, known }: { i: IncidentDTO; known: Known }) {
   );
 }
 
-function IncidentRow({ i, known, open, onToggle }: { i: IncidentDTO; known: Known; open: boolean; onToggle: () => void }) {
+function IncidentRow({ i, known, open, onToggle, onChanged }: { i: IncidentDTO; known: Known; open: boolean; onToggle: () => void; onChanged: () => void }) {
   // Opened from the list above or from a message: bring it into view.
   const row = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
@@ -567,9 +592,10 @@ function IncidentRow({ i, known, open, onToggle }: { i: IncidentDTO; known: Know
   }, [open]);
   return (
     <>
-      <tr ref={row} className={`clickable ${open ? "row-sel" : ""} ${i.state === "open" ? "row-down" : ""}`} onClick={onToggle}>
+      <tr ref={row} className={`clickable ${open ? "row-sel" : ""} ${i.state === "open" && !i.warning ? "row-down" : ""}`} onClick={onToggle}>
         <td>
-          <span className={`dot dot-${stateDot(i)}`} /> {i.notice ? "notice" : STATE_TEXT[i.state]}
+          <span className={`dot dot-${stateDot(i)}`} /> {stateText(i)}
+          {i.acked_at && i.state !== "resolved" && <div className="muted small">acknowledged</div>}
         </td>
         <td className="small">
           {when(i.opened_at)}
@@ -593,7 +619,7 @@ function IncidentRow({ i, known, open, onToggle }: { i: IncidentDTO; known: Know
       {open && (
         <tr className="row-detail">
           <td colSpan={6}>
-            <IncidentDetail i={i} known={known} />
+            <IncidentDetail i={i} known={known} onChanged={onChanged} />
           </td>
         </tr>
       )}
@@ -603,10 +629,9 @@ function IncidentRow({ i, known, open, onToggle }: { i: IncidentDTO; known: Know
 
 function IncidentPanel({ id, known, onError }: { id: number; known: Known; onError: (e: unknown) => void }) {
   const [i, setI] = useState<IncidentDTO | null>(null);
-  useEffect(() => {
-    api.incident(id).then(setI).catch(onError);
-  }, [id, onError]);
-  return i ? <IncidentDetail i={i} known={known} /> : <p className="muted">Loading…</p>;
+  const load = useCallback(() => void api.incident(id).then(setI).catch(onError), [id, onError]);
+  useEffect(load, [load]);
+  return i ? <IncidentDetail i={i} known={known} onChanged={load} /> : <p className="muted">Loading…</p>;
 }
 
 function subjectLink(a: AlertDTO): string | undefined {
@@ -617,14 +642,18 @@ function subjectLink(a: AlertDTO): string | undefined {
 
 const SHOWN = 10;
 
-function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
+function IncidentDetail({ i, known, onChanged }: { i: IncidentDTO; known: Known; onChanged: () => void }) {
   const edits = useCanEdit();
   const [all, setAll] = useState(false);
   const alerts = all ? i.alerts : i.alerts.slice(0, SHOWN);
   // Why it was sent is said once per kind of news.
   const toldFor = new Set(alerts.filter((a, n) => alerts.findIndex((x) => x.topic === a.topic) < n).map((a) => a.id));
+  const [allSent, setAllSent] = useState(false);
+  // With reminders there can be hundreds: the first message, and the last ones.
+  const sent = allSent || i.notifications.length <= SHOWN ? i.notifications : [i.notifications[0]!, ...i.notifications.slice(1 - SHOWN)];
   return (
     <div className="svc-panel">
+      <AckButton i={i} onChanged={onChanged} explain />
       {i.state !== "resolved" && !i.notice && <FineOffButton alerts={i.alerts} />}
       {i.state !== "resolved" && !i.notice && <GoneButton alerts={i.alerts} devices={known.devices} />}
       <HowToFixAlert i={i} known={known} />
@@ -647,6 +676,15 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
                 <dd>{when(i.resolved_at)}</dd>
               </div>
             )}
+            {i.acked_at && (
+              <div>
+                <dt>Acknowledged</dt>
+                <dd>
+                  {when(i.acked_at)}
+                  {i.acked_by && ` by ${i.acked_by}`}
+                </dd>
+              </div>
+            )}
             {i.device_id && (
               <div>
                 <dt>Device</dt>
@@ -665,7 +703,7 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
               const to = subjectLink(a);
               return (
                 <li key={a.id}>
-                  <span className={`dot dot-${a.recovered_at ? "up" : a.state === "dropped" ? "gone" : "down"}`} />{" "}
+                  <span className={`dot dot-${a.recovered_at ? "up" : a.state === "dropped" ? "gone" : i.warning ? "warn" : "down"}`} />{" "}
                   {to ? (
                     <a className="linklike" href={to}>
                       {a.summary}
@@ -675,7 +713,7 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
                   )}
                   <span className="muted">
                     {" "}
-                    · {ALERT_TEXT[a.state]}
+                    {!(i.warning && a.state === "root") && `· ${ALERT_TEXT[a.state]}`}
                     {!a.topic && ` · rule ${a.rule}`}
                     {a.recovered_at && ` · back ${timeAgo(a.recovered_at)}`}
                   </span>
@@ -707,10 +745,15 @@ function IncidentDetail({ i, known }: { i: IncidentDTO; known: Known }) {
           <h4>Messages</h4>
           {i.notifications.length === 0 && <p className="muted small">None.</p>}
           <ul className="plain small">
-            {i.notifications.map((n) => (
+            {sent.map((n) => (
               <Message key={n.id} n={n} />
             ))}
           </ul>
+          {i.notifications.length > SHOWN && (
+            <button className="linklike small" onClick={() => setAllSent(!allSent)}>
+              {allSent ? "show fewer" : `show all ${i.notifications.length}`}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -731,7 +774,7 @@ function Message({ n }: { n: NotificationDTO }) {
   return (
     <li className="al-msg">
       <div>
-        <strong>{n.kind}</strong> → {n.target} <span className={n.state === "failed" || (n.state === "queued" && n.attempts) ? "bad" : "muted"}>· {what}</span>
+        <strong>{n.again === "worse" ? "got worse" : (n.again ?? n.kind)}</strong> → {n.target} <span className={n.state === "failed" || (n.state === "queued" && n.attempts) ? "bad" : "muted"}>· {what}</span>
         {n.error && <span className="muted"> ({n.error})</span>}
       </div>
       {n.title && (

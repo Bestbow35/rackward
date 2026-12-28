@@ -3,7 +3,7 @@ import type { AlertChoices, AlertTopic } from "./api";
 import { apply, before, often, quickOf, quickSet, search, topicsOf } from "./choices";
 import { href, parseRoute } from "./route";
 
-const topic = (id: string, x: Partial<AlertTopic> = {}): AlertTopic => ({ id, label: id, level: "essential", on: false, notify: [], past: 0, rules: [], ...x });
+const topic = (id: string, x: Partial<AlertTopic> = {}): AlertTopic => ({ id, label: id, level: "essential", on: false, notify: [], remind_s: 0, past: 0, rules: [], ...x });
 const list: AlertChoices = {
   chosen: true,
   editable: true,
@@ -19,17 +19,17 @@ const ids = (cs: AlertChoices["categories"]) => cs.flatMap((g) => g.topics.map((
 
 describe("quick choices", () => {
   it("change only what differs, and keep where messages go", () => {
-    expect(quickSet(list, "recommended")).toEqual({ "disk.early": { on: true, notify: [] } });
-    expect(quickSet(list, "none")).toEqual({ disk: { on: false, notify: ["phone"] }, rackward_release: { on: false, notify: [] } });
+    expect(quickSet(list, "recommended")).toEqual({ "disk.early": { on: true, notify: [], remind_s: 0 } });
+    expect(quickSet(list, "none")).toEqual({ disk: { on: false, notify: ["phone"], remind_s: 0 }, rackward_release: { on: false, notify: [], remind_s: 0 } });
   });
   it("never switch on the check for new versions of Rackward: it asks GitHub", () => {
-    const off = apply(list, { rackward_release: { on: false, notify: [] } });
+    const off = apply(list, { rackward_release: { on: false, notify: [], remind_s: 0 } });
     expect(Object.keys(quickSet(off, "all"))).toEqual(["disk.early", "roam"]);
   });
   it("say which one is in effect", () => {
     expect(quickOf(list)).toBe("essential");
     expect(quickOf(apply(list, quickSet(list, "all")))).toBe("all");
-    expect(quickOf(apply(list, { roam: { on: true, notify: [] } }))).toBeUndefined();
+    expect(quickOf(apply(list, { roam: { on: true, notify: [], remind_s: 0 } }))).toBeUndefined();
   });
   it("can be undone", () => {
     const set = quickSet(list, "none");

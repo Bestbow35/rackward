@@ -32,7 +32,8 @@ type RuleInfo struct {
 	Notify    []string `json:"notify"`
 	CooldownS int      `json:"cooldown_s"`
 	Immediate bool     `json:"immediate,omitempty"`
-	From      string   `json:"from"` // config | ui
+	RemindS   int      `json:"remind_s,omitempty"` // 0 = no reminders (decision 0173)
+	From      string   `json:"from"`               // config | ui
 }
 
 // ErrRuleFromConfig: the rule is in config.yaml.
@@ -45,7 +46,7 @@ const MaxCooldown = 24 * time.Hour
 
 func ruleFromStore(x store.AlertRule) Rule {
 	r := Rule{Name: x.Name, Notify: slices.Clone(x.Notify), Cooldown: time.Duration(x.CooldownS) * time.Second,
-		Immediate: x.Immediate}
+		Immediate: x.Immediate, Remind: time.Duration(x.RemindS) * time.Second}
 	for _, k := range x.Kinds {
 		if IsProblem(model.EventKind(k)) || IsNotice(model.EventKind(k)) {
 			r.Kinds = append(r.Kinds, k)
@@ -125,7 +126,8 @@ func (l *Loop) RuleList(ctx context.Context) []RuleInfo {
 			from = FromConfig
 		}
 		out = append(out, RuleInfo{Name: r.Name, Kinds: nonNilStrs(r.Kinds), Device: r.Device, Service: r.Service,
-			Notify: nonNilStrs(r.Notify), CooldownS: int(r.Cooldown.Seconds()), Immediate: r.Immediate, From: from})
+			Notify: nonNilStrs(r.Notify), CooldownS: int(r.Cooldown.Seconds()), Immediate: r.Immediate,
+			RemindS: int(r.Remind.Seconds()), From: from})
 	}
 	return out
 }
@@ -186,8 +188,11 @@ func (l *Loop) SaveRule(ctx context.Context, in RuleInfo) error {
 	if in.CooldownS < 0 || time.Duration(in.CooldownS)*time.Second > MaxCooldown {
 		return errors.New("cooldown: between 0 and 24 hours")
 	}
+	if err := checkRemind(in.RemindS); err != nil {
+		return err
+	}
 	x := store.AlertRule{Name: in.Name, Kinds: in.Kinds, Device: in.Device, Service: in.Service, Notify: in.Notify,
-		CooldownS: in.CooldownS, Immediate: in.Immediate}
+		CooldownS: in.CooldownS, Immediate: in.Immediate, RemindS: in.RemindS}
 	if err := l.RuleStore.SaveAlertRule(ctx, x); err != nil {
 		return err
 	}

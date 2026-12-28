@@ -644,6 +644,9 @@ type AlertRule struct {
 	// waiting for a fresh look or other problems to group with (critical
 	// services). Pair it with match.device / match.service.
 	Immediate bool `yaml:"immediate"`
+	// Remind: tell again this often about a problem that is still open and not
+	// acknowledged (decision 0173). 0 = never.
+	Remind time.Duration `yaml:"remind"`
 }
 
 // DefaultCooldown applies to rules that don't set one.

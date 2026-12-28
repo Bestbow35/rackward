@@ -2,8 +2,9 @@
 // can notify about, by category, each with a switch that saves at once.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, HttpError, type AlertChoices as Choices, type AlertTopic, type TargetInfo } from "./api";
-import { apply, before, often, QUICK, quickOf, quickSet, search, topicsOf, type Quick, type Switches } from "./choices";
+import { apply, before, often, QUICK, quickOf, quickSet, search, topicsOf, type Choice, type Quick, type Switches } from "./choices";
 import { Icon, type IconName } from "./Icons";
+import { RemindMenu } from "./Remind";
 
 const ICONS: Record<string, IconName> = {
   services: "services",
@@ -103,7 +104,7 @@ function Row({ t, days, targets, point, set, children }: RowProps) {
   useEffect(() => {
     if (point) el.current?.scrollIntoView({ block: "center" });
   }, [point]);
-  const flip = (on: boolean) => set({ [t.id]: { on, notify: t.notify } });
+  const flip = (on: boolean) => set({ [t.id]: { on, notify: t.notify, remind_s: t.remind_s } });
   const past = often(t, days);
   const early = !!t.early_of;
   return (
@@ -119,7 +120,8 @@ function Row({ t, days, targets, point, set, children }: RowProps) {
           {t.missing && <span className="ac-past">Can't happen yet: needs {t.missing}</span>}
         </div>
         {/* Said only where it differs from "everywhere"; else a small button offers it. */}
-        {t.on && !t.own && <SendTo quiet={t.notify.length === 0} notify={t.notify} targets={targets} what={t.label} onChange={(notify) => set({ [t.id]: { on: true, notify } })} />}
+        {t.on && t.reminds && <RemindMenu value={t.remind_s} what={t.label} onChange={(remind_s) => set({ [t.id]: { on: true, notify: t.notify, remind_s } })} />}
+        {t.on && !t.own && <SendTo quiet={t.notify.length === 0} notify={t.notify} targets={targets} what={t.label} onChange={(notify) => set({ [t.id]: { on: true, notify, remind_s: t.remind_s } })} />}
         <Switch on={t.on} label={t.label} small={early} onChange={flip} />
       </div>
       {t.rules.length > 0 && (
@@ -177,9 +179,11 @@ function Group({ g, whole, searching, point, set, days, targets }: {
   const on = mine.filter((t) => t.on);
   const later = searching ? [] : g.topics.filter((t) => t.missing && t.id !== point);
   const now = g.topics.filter((t) => !later.includes(t));
-  const every = (f: (t: AlertTopic) => { on: boolean; notify: string[] }): Switches => Object.fromEntries(mine.map((t) => [t.id, f(t)]));
+  const every = (f: (t: AlertTopic) => Choice): Switches => Object.fromEntries(mine.map((t) => [t.id, f(t)]));
   const to = on[0]?.notify ?? [];
   const mixed = on.some((t) => t.notify.join() !== to.join());
+  const lasting = on.filter((t) => t.reminds);
+  const often = lasting.every((t) => t.remind_s === lasting[0]!.remind_s) ? lasting[0]?.remind_s : undefined;
   return (
     <section className="card ac-group" aria-labelledby={`ac-${g.id}`}>
       <header>
@@ -191,13 +195,14 @@ function Group({ g, whole, searching, point, set, days, targets }: {
           <span className="muted small">
             {on.length === 0 ? "All off" : on.length === mine.length ? "All on" : `${on.length} of ${mine.length} on`}
           </span>
-          {on.length > 1 && <SendTo notify={to} mixed={mixed} targets={targets} what={g.label} onChange={(notify) => set(Object.fromEntries(on.map((t) => [t.id, { on: true, notify }])))} />}
+          {on.length > 1 && <SendTo notify={to} mixed={mixed} targets={targets} what={g.label} onChange={(notify) => set(Object.fromEntries(on.map((t) => [t.id, { on: true, notify, remind_s: t.remind_s }])))} />}
+          {lasting.length > 1 && <RemindMenu value={often} what={g.label} onChange={(remind_s) => set(Object.fromEntries(lasting.map((t) => [t.id, { on: true, notify: t.notify, remind_s }])))} />}
         </div>
         <Switch
           on={on.length === mine.length}
           mixed={on.length > 0 && on.length < mine.length}
           label={`Everything under ${g.label}`}
-          onChange={(v) => set(every((t) => ({ on: v, notify: t.notify })))}
+          onChange={(v) => set(every((t) => ({ on: v, notify: t.notify, remind_s: t.remind_s })))}
         />
       </header>
       {now.length > 0 && <Rows topics={now} point={point} set={set} days={days} targets={targets} />}
@@ -278,7 +283,7 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
   const change = (set: Switches, undoable = true) => {
     if (!now.current || Object.keys(set).length === 0) return;
     const was = before(now.current, set);
-    const n = Object.keys(set).filter((id) => was[id] && (was[id]!.on !== set[id]!.on || was[id]!.notify.join() !== set[id]!.notify.join())).length;
+    const n = Object.keys(set).filter((id) => was[id] && (was[id]!.on !== set[id]!.on || was[id]!.notify.join() !== set[id]!.notify.join() || was[id]!.remind_s !== set[id]!.remind_s)).length;
     setUndo(undoable && n > 1 ? { set: was, n } : null);
     put(apply(now.current, set));
     if (!first) void send(set);
@@ -375,7 +380,7 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
             type="button"
             className="primary"
             disabled={state === "saving" || count(true) === 0}
-            onClick={() => void send(Object.fromEntries(topics.filter((t) => !t.own || t.on).map((t) => [t.id, { on: t.on, notify: t.notify }])))}
+            onClick={() => void send(Object.fromEntries(topics.filter((t) => !t.own || t.on).map((t) => [t.id, { on: t.on, notify: t.notify, remind_s: t.remind_s }])))}
           >
             {state === "saving" ? "Saving…" : `Turn on these ${count(true)} notifications`}
           </button>

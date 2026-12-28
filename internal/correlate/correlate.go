@@ -36,6 +36,9 @@ type Result struct {
 	// each with the source kinds that read it: "<device id>|<source>".
 	Health     []model.Health `json:"health,omitempty"`
 	HealthRead []string       `json:"health_read,omitempty"`
+	// HealthPartly are those of HealthRead where another source of the same
+	// kind has the device too and wasn't read this time: it may know more.
+	HealthPartly []string `json:"health_partly,omitempty"`
 	// StorageDays are earlier days' fill levels (decision 0133), DeviceID set.
 	StorageDays []model.StorageDay `json:"storage_days,omitempty"`
 	// Routes are reverse proxies' and tunnels' names (M11), DeviceID set to
@@ -1016,6 +1019,14 @@ func (s *state) output(res *Result) {
 			}
 		}
 	}
+	reads := map[string]map[int]bool{} // device + kind → snapshot → whether it read the health
+	for _, r := range s.recs {
+		k := r.id + "|" + s.snaps[r.snap].Kind
+		if reads[k] == nil {
+			reads[k] = map[int]bool{}
+		}
+		reads[k][r.snap] = reads[k][r.snap] || r.hread
+	}
 	seenH := map[string]bool{}
 	var yielding []model.Health // items another source's own come before (decision 0156)
 	for _, r := range s.recs {
@@ -1024,6 +1035,12 @@ func (s *state) output(res *Result) {
 			if !seenH[k] {
 				seenH[k] = true
 				res.HealthRead = append(res.HealthRead, k)
+				for _, read := range reads[k] {
+					if !read {
+						res.HealthPartly = append(res.HealthPartly, k)
+						break
+					}
+				}
 			}
 		}
 		for _, h := range r.hlth {
@@ -1176,6 +1193,7 @@ func (s *state) output(res *Result) {
 		return a.Key() < b.Key()
 	})
 	sort.Strings(res.HealthRead)
+	sort.Strings(res.HealthPartly)
 	sort.SliceStable(res.Health, func(i, j int) bool {
 		a, b := res.Health[i], res.Health[j]
 		if a.DeviceID != b.DeviceID {

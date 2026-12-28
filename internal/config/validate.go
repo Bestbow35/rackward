@@ -569,7 +569,7 @@ func (c *Config) validateCollectors(v *validator) {
 }
 
 // Event kinds a rule can match (decision 0013). Problem kinds open an
-// incident that gets a recovery message; notice kinds are one-off messages.
+// incident that gets a recovery message; notice kinds are told at once (health_warning also when it is over, 0173).
 var (
 	AlertProblemKinds = []string{"service_down", "guest_stopped", "device_down", "device_gone", "link_down",
 		"media_stage_down", "media_request_stuck", "health_degraded", "ups_on_battery", "ups_low_battery"}
@@ -612,6 +612,9 @@ func (c *Config) validateAlerts(v *validator) {
 		}
 		if r.Cooldown != nil && *r.Cooldown < 0 {
 			v.bad(p+".cooldown", "must not be negative")
+		}
+		if r.Remind != 0 && (r.Remind < time.Hour || r.Remind > 30*24*time.Hour) {
+			v.bad(p+".remind", "must be 1h to 720h (30 days), or 0 for no reminders")
 		}
 		matchable := 0
 		if len(r.Match.Kind) == 0 {

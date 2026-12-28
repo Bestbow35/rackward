@@ -430,6 +430,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("GET /api/alerts", s.alerts)
 	api("GET /api/alerts/{id}", s.alertByID)
 	api("POST /api/alerts/test", s.alertTest)
+	api("POST /api/alerts/{id}/ack", s.ackAlert)
 	api("GET /api/media", s.media)
 	api("GET /api/media/library", s.mediaLibrary)
 	api("GET /api/media/folders", s.mediaFolders)

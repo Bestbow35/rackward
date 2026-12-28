@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -49,11 +50,16 @@ type Incident struct {
 	ServiceID  int64
 	LinkID     string
 	Notice     bool
+	Warning    bool // it needs a look but works: open until that is over (decision 0173)
 	State      string
 	OpenedAt   time.Time
 	ClearedAt  time.Time
 	ResolvedAt time.Time
 	Note       string
+	// AckedAt, AckedBy: somebody knows (decision 0173). Written by Acknowledge only, never with the rest.
+	AckedAt time.Time
+	AckedBy string
+	Told    Told // what the last message about it knew; nil = not looked at yet
 
 	Alerts        []Alert
 	Notifications []Notification
@@ -89,7 +95,17 @@ type Notification struct {
 	Title      string
 	Body       string
 	CreatedAt  time.Time
+	Again      string // a problem message after the first one: AgainReminder or AgainWorse (decision 0173)
 }
+
+// What one more message about the same problem is for.
+const (
+	AgainReminder = "reminder"
+	AgainWorse    = "worse"
+)
+
+// Told is, by root of an incident, what was wrong with it and how much of it.
+type Told map[string]map[string]float64
 
 // LiveAlerts is the alert loop's working set.
 type LiveAlerts struct {
@@ -213,27 +229,60 @@ func (s *Store) existingService(ctx context.Context, id int64) any {
 func (s *Store) CreateIncident(ctx context.Context, in Incident) (int64, error) {
 	var id int64
 	err := s.db.QueryRowContext(ctx, `INSERT INTO incident (key, title, cause, roots, covers, device_id, service_id,
-		link_id, notice, state, opened_at, cleared_at, resolved_at, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		link_id, notice, state, opened_at, cleared_at, resolved_at, note, warning, told)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING id`, in.Key, in.Title, in.Cause, js(nonNilStrings(in.Roots)), js(nonNilStrings(in.Covers)),
 		s.existingDevice(ctx, in.DeviceID), s.existingService(ctx, in.ServiceID), nullStr(in.LinkID), b2i(in.Notice),
-		in.State, ts(in.OpenedAt), optTS(in.ClearedAt), optTS(in.ResolvedAt), in.Note).Scan(&id)
+		in.State, ts(in.OpenedAt), optTS(in.ClearedAt), optTS(in.ResolvedAt), in.Note, b2i(in.Warning), toldJS(in.Told)).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("store: incident: %w", err)
 	}
 	return id, nil
 }
 
-// UpdateIncident saves an incident's mutable fields (not its alerts or notifications).
+func toldJS(t Told) string {
+	if t == nil {
+		return ""
+	}
+	return js(t)
+}
+
+// UpdateIncident saves an incident's mutable fields (not its alerts or notifications, nor who acknowledged it).
 func (s *Store) UpdateIncident(ctx context.Context, in Incident) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE incident SET key = ?, title = ?, cause = ?, roots = ?, covers = ?,
-		device_id = ?, service_id = ?, link_id = ?, state = ?, cleared_at = ?, resolved_at = ?, note = ? WHERE id = ?`,
+		device_id = ?, service_id = ?, link_id = ?, state = ?, cleared_at = ?, resolved_at = ?, note = ?, told = ? WHERE id = ?`,
 		in.Key, in.Title, in.Cause, js(nonNilStrings(in.Roots)), js(nonNilStrings(in.Covers)),
 		s.existingDevice(ctx, in.DeviceID), s.existingService(ctx, in.ServiceID), nullStr(in.LinkID), in.State,
-		optTS(in.ClearedAt), optTS(in.ResolvedAt), in.Note, in.ID)
+		optTS(in.ClearedAt), optTS(in.ResolvedAt), in.Note, toldJS(in.Told), in.ID)
 	if err != nil {
 		return fmt.Errorf("store: incident %d: %w", in.ID, err)
 	}
 	return nil
+}
+
+// Acknowledge records that by knows about an open problem since at (decision 0173): a reminder that is still waiting isn't
+// sent. A zero at takes it back. ErrNotFound: there is no such problem, or it is over.
+func (s *Store) Acknowledge(ctx context.Context, id int64, by string, at time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE incident SET acked_at = ?, acked_by = ? WHERE id = ? AND notice = 0 AND state <> 'resolved'`,
+		optTS(at), by, id)
+	if err != nil {
+		return fmt.Errorf("store: acknowledge %d: %w", id, err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	if !at.IsZero() {
+		if _, err := tx.ExecContext(ctx, `UPDATE notification SET state = 'cancelled', error = 'acknowledged'
+			WHERE incident_id = ? AND again = 'reminder' AND state = 'queued'`, id); err != nil {
+			return fmt.Errorf("store: acknowledge %d: %w", id, err)
+		}
+	}
+	return tx.Commit()
 }
 
 func nonNilStrings(s []string) []string {
@@ -250,9 +299,9 @@ func (s *Store) AddNotification(ctx context.Context, n Notification) (int64, err
 	}
 	var id int64
 	err := s.db.QueryRowContext(ctx, `INSERT INTO notification (incident_id, rule, target, kind, state, due_at, sent_at,
-		attempts, error, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		attempts, error, title, body, created_at, again) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		nullID(n.IncidentID), n.Rule, n.Target, n.Kind, n.State, ts(n.Due), optTS(n.SentAt), n.Attempts, n.Error,
-		n.Title, n.Body, ts(n.CreatedAt)).Scan(&id)
+		n.Title, n.Body, ts(n.CreatedAt), n.Again).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("store: notification: %w", err)
 	}
@@ -271,12 +320,12 @@ func (s *Store) UpdateNotification(ctx context.Context, n Notification) error {
 
 // LastProblemSent is when rule last sent a problem message about the same
 // thing as incident id (an incident with the same key), not counting that
-// incident's own messages. Zero if never. The rule's cooldown runs from there.
+// incident's own messages, nor reminders, nor a warning before the problem. Zero if never. The rule's cooldown runs from there.
 func (s *Store) LastProblemSent(ctx context.Context, rule string, incidentID int64) (time.Time, error) {
 	var t sql.NullString
 	err := s.db.QueryRowContext(ctx, `SELECT max(n.sent_at) FROM notification n JOIN incident i ON i.id = n.incident_id
-		WHERE n.rule = ? AND n.kind = 'problem' AND n.state = 'sent' AND n.incident_id <> ?
-		AND i.key = (SELECT key FROM incident WHERE id = ?)`, rule, incidentID, incidentID).Scan(&t)
+		WHERE n.rule = ? AND n.kind = 'problem' AND n.state = 'sent' AND n.again = '' AND n.incident_id <> ?
+		AND EXISTS (SELECT 1 FROM incident me WHERE me.id = ? AND me.key = i.key AND i.warning <= me.warning)`, rule, incidentID, incidentID).Scan(&t)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("store: last sent: %w", err)
 	}
@@ -287,20 +336,24 @@ func (s *Store) LastProblemSent(ctx context.Context, rule string, incidentID int
 }
 
 const incidentSelect = `SELECT id, key, title, cause, roots, covers, COALESCE(device_id,''), COALESCE(service_id,0),
-	COALESCE(link_id,''), notice, state, opened_at, cleared_at, resolved_at, note FROM incident`
+	COALESCE(link_id,''), notice, state, opened_at, cleared_at, resolved_at, note, warning, told, acked_at, acked_by FROM incident`
 
 func scanIncident(rows interface{ Scan(...any) error }) (Incident, error) {
 	var in Incident
-	var roots, covers, opened, cleared, resolved string
+	var roots, covers, opened, cleared, resolved, told, acked string
 	var notice int
 	if err := rows.Scan(&in.ID, &in.Key, &in.Title, &in.Cause, &roots, &covers, &in.DeviceID, &in.ServiceID, &in.LinkID,
-		&notice, &in.State, &opened, &cleared, &resolved, &in.Note); err != nil {
+		&notice, &in.State, &opened, &cleared, &resolved, &in.Note, &in.Warning, &told, &acked, &in.AckedBy); err != nil {
 		return in, err
 	}
 	_ = json.Unmarshal([]byte(roots), &in.Roots)
 	_ = json.Unmarshal([]byte(covers), &in.Covers)
 	in.Notice = notice == 1
 	in.OpenedAt, in.ClearedAt, in.ResolvedAt = parseTS(opened), parseOptTS(cleared), parseOptTS(resolved)
+	in.AckedAt = parseOptTS(acked)
+	if told != "" {
+		_ = json.Unmarshal([]byte(told), &in.Told)
+	}
 	return in, nil
 }
 
@@ -319,13 +372,13 @@ func scanAlert(rows interface{ Scan(...any) error }) (Alert, error) {
 }
 
 const notificationSelect = `SELECT id, COALESCE(incident_id,0), rule, target, kind, state, due_at, sent_at, attempts,
-	error, title, body, created_at FROM notification`
+	error, title, body, created_at, again FROM notification`
 
 func scanNotification(rows interface{ Scan(...any) error }) (Notification, error) {
 	var n Notification
 	var due, sent, created string
 	if err := rows.Scan(&n.ID, &n.IncidentID, &n.Rule, &n.Target, &n.Kind, &n.State, &due, &sent, &n.Attempts, &n.Error,
-		&n.Title, &n.Body, &created); err != nil {
+		&n.Title, &n.Body, &created, &n.Again); err != nil {
 		return n, err
 	}
 	n.Due, n.SentAt, n.CreatedAt = parseTS(due), parseOptTS(sent), parseTS(created)
@@ -364,6 +417,7 @@ type IncidentQuery struct {
 	Limit    int   // default 50
 	BeforeID int64 // only incidents with id < BeforeID
 	Open     bool  // only unresolved ones
+	Problems bool  // no warnings
 }
 
 // Incidents returns incidents, newest first, with their alerts and notifications.
@@ -377,6 +431,9 @@ func (s *Store) Incidents(ctx context.Context, q IncidentQuery) ([]Incident, err
 	}
 	if q.Open {
 		where = append(where, "state <> 'resolved'")
+	}
+	if q.Problems {
+		where = append(where, "warning = 0")
 	}
 	args = append(args, q.Limit)
 	return s.incidents(ctx, "WHERE "+strings.Join(where, " AND ")+" ORDER BY id DESC LIMIT ?", args...)

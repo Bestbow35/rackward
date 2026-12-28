@@ -146,7 +146,7 @@ export function problemsOf(t: Topology, incidents: IncidentDTO[], devices: Devic
     return dead ? on(dead.device_id) : cable(l);
   };
   for (const i of incidents) {
-    if (i.notice || i.state === "resolved") continue;
+    if (i.notice || i.warning || i.state === "resolved") continue; // a warning shows as the health it is about
     const link = i.link_id && t.links.find((l) => l.id === i.link_id);
     // One about a cable that is back up is on its way out: it isn't a cable that is down.
     const p = link ? (link.status === "down" ? broken(link) : on(link.a.device_id)) : at(i.device_id ?? (i.service_id === undefined ? undefined : host.get(i.service_id)));

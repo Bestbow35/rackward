@@ -2,7 +2,8 @@
 // switches. The list itself comes from the server (internal/alert/topics.go).
 import type { AlertChoices, AlertTopic } from "./api";
 
-export type Switches = Record<string, { on: boolean; notify: string[] }>;
+export type Choice = { on: boolean; notify: string[]; remind_s: number };
+export type Switches = Record<string, Choice>;
 export type Quick = "essential" | "recommended" | "all" | "none";
 
 export const QUICK: { id: Quick; label: string; about: string }[] = [
@@ -22,9 +23,9 @@ function wanted(t: AlertTopic, q: Quick): boolean {
   return t.level === "essential" || (q === "recommended" && t.level === "recommended");
 }
 
-/** What a quick choice changes; where messages go stays as it is. */
+/** What a quick choice changes; where messages go and the reminders stay as they are. */
 export function quickSet(c: AlertChoices, q: Quick): Switches {
-  return onlyChanged(c, (t) => ({ on: wanted(t, q), notify: t.notify }));
+  return onlyChanged(c, (t) => ({ on: wanted(t, q), notify: t.notify, remind_s: t.remind_s }));
 }
 
 /** The quick choice that is in effect, if any. */
@@ -32,11 +33,11 @@ export function quickOf(c: AlertChoices): Quick | undefined {
   return QUICK.find((q) => topicsOf(c).every((t) => t.own || t.on === wanted(t, q.id)))?.id;
 }
 
-export function onlyChanged(c: AlertChoices, f: (t: AlertTopic) => { on: boolean; notify: string[] }): Switches {
+export function onlyChanged(c: AlertChoices, f: (t: AlertTopic) => Choice): Switches {
   const out: Switches = {};
   for (const t of topicsOf(c)) {
     const n = f(t);
-    if (n.on !== t.on || n.notify.join() !== t.notify.join()) out[t.id] = n;
+    if (n.on !== t.on || n.notify.join() !== t.notify.join() || n.remind_s !== t.remind_s) out[t.id] = n;
   }
   return out;
 }
@@ -47,7 +48,7 @@ export function apply(c: AlertChoices, set: Switches): AlertChoices {
 
 /** The values the topics in set have now: what Undo puts back. */
 export function before(c: AlertChoices, set: Switches): Switches {
-  return Object.fromEntries(topicsOf(c).filter((t) => set[t.id]).map((t) => [t.id, { on: t.on, notify: t.notify }]));
+  return Object.fromEntries(topicsOf(c).filter((t) => set[t.id]).map((t) => [t.id, { on: t.on, notify: t.notify, remind_s: t.remind_s }]));
 }
 
 /** Words people look for that aren't in the texts. */
