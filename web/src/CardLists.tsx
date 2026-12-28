@@ -155,9 +155,9 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
           )}
         </div>
       )}
-      {(!host || !has(card, "no-running")) && (services.length > 0 || stopped.length > 0) && (
+      {!host && (services.length > 0 || stopped.length > 0) && (
         <div className="node-detail">
-          {host ? <div className="nd-title">Services and containers</div> : fold("no-running", "Running", `${services.length}`)}
+          {fold("no-running", "Running", `${services.length}`)}
           {!has(card, "no-running") && (
             <>
               <ul className="nd-services" style={{ gridTemplateColumns: `repeat(${cols.services}, minmax(0, 1fr))` }}>

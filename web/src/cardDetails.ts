@@ -97,8 +97,8 @@ function running(
     }
   }
   for (const g of all.sort(byName)) {
-    // A guest has its own row on a server card. Its service checks and any
-    // containers inside it still belong in the list below.
+    // The guest gets its own row. Keep its services and nested containers
+    // searchable even when the grouped card only shows direct guests.
     if (hosts && g.parent_id === node.id && (g.guest_kind === "vm" || g.guest_kind === "lxc")) {
       direct.push(g);
       addServices(g.id, g.name);
@@ -236,8 +236,7 @@ export function detailsHeight(d: CardDetails | undefined, card?: MapCard): numbe
   if (d.host) {
     h += 36;
     if (!folded) h += 25 * listedGuests(d, card) + (d.host.guests.length > MAX_SERVICES ? 18 : 0);
-  }
-  if ((!d.host || !folded) && (d.services.length > 0 || d.stopped.length > 0)) {
+  } else if (d.services.length > 0 || d.stopped.length > 0) {
     h += folded ? 36 : 39;
     if (!folded) h += 18 * (Math.ceil(listed(d, card) / cols.services) + Number(d.services.length > MAX_SERVICES) + Number(d.stopped.length > 0));
   }

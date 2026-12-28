@@ -14,7 +14,10 @@ tell which system is the physical machine and which services run in a VM.
 Offer **Server cards** in View, off by default and stored in this browser.
 With **Lists on cards** enabled, group a server with its direct, present VM
 and LXC guests. Keep stopped guests visible. Use the host's reported OS
-and version, or a neutral guest heading if no OS is known.
+and version, or a neutral guest heading if no OS is known. Stop the
+grouped list at the direct guests. Keep services and nested containers
+searchable without rendering an extra section or reserving space for it.
+Turning grouping off restores the usual running list.
 
 Show a management controller inside the card only when the two inventory
 references agree and grouping them would preserve every physical link.
