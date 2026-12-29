@@ -622,3 +622,17 @@ func TestCustomAPIDevices(t *testing.T) {
 		t.Errorf("list_len caps rows per device, not the merged table: %+v", its)
 	}
 }
+
+// A table value holds slices: comparing two of them with == panics (the crash
+// that killed the loop). sameAny must DeepEqual it like Weather.
+func TestSameAnyTable(t *testing.T) {
+	a := Table{Cols: []string{"nas", "mini"}, Rows: []TableRow{{Title: "cpu", Cells: []string{"1%", "2%"}}}}
+	b := Table{Cols: []string{"nas", "mini"}, Rows: []TableRow{{Title: "cpu", Cells: []string{"1%", "2%"}}}}
+	if !sameAny(a, b) {
+		t.Error("equal tables report as changed")
+	}
+	b.Rows[0].Cells[1] = "9%"
+	if sameAny(a, b) {
+		t.Error("a changed cell reads as the same")
+	}
+}

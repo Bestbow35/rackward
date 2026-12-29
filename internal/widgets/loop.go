@@ -256,8 +256,8 @@ func sameAny(a, b any) bool {
 			}
 		}
 		return true
-	case Weather:
-		return reflect.DeepEqual(a, b) // it holds a list: == would panic
+	case Weather, Table:
+		return reflect.DeepEqual(a, b) // both hold lists: == would panic
 	}
 	return a == b
 }
