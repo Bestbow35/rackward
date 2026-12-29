@@ -285,4 +285,15 @@ func TestBuildURLOverride(t *testing.T) {
 	if got := Build(in)[0].URL; got != "http://10.0.0.20:8989/" {
 		t.Errorf("plain discovery: %q", got)
 	}
+	// The freeze this feature had to avoid: url: was taken out, the stored click
+	// target came back empty, and discovery later moved the app. The card opens
+	// the new address — nothing old is left behind to read as an override.
+	moved := Input{
+		Services: []Service{{ID: 1, DeviceName: "media", Port: 8989, Target: "http://10.0.0.21:8989/"}},
+		Reads:    in.Reads,
+		Choices:  []Choice{{Key: "service:1"}},
+	}
+	if got := Build(moved)[0]; got.URL != "http://10.0.0.21:8989/" || got.Found != "" {
+		t.Errorf("a cleared click target froze the old address: %+v", got)
+	}
 }
