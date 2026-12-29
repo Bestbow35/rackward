@@ -12,6 +12,8 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - The map's parts (decision 0112): `src/cableRoutes.ts` (where cables and their labels go), `src/mapLens.ts` (what the map
   points out: the way to the router, problems, what goes down with a device, a VLAN), `src/mapUndo.ts` (undo), all pure
   and tested; `src/MapTools.tsx` (the View menu, the bar, a clicked cable's card).
+- `src/serverCards.ts` (decision 0176): **Server cards** groups eligible hosts with their management controllers.
+  **Real fronts** shows their network ports. **Lists on cards** controls guest rows independently of both.
 - `src/DeviceNodeView.tsx`: infrastructure as a card (kind color, status, cables, top speed, guests, health),
   clients as a compact pill.
 - `src/wifi.ts` + `WirelessCard.tsx` (decision 0045): Wi-Fi connections: dotted arcs on the map (`WifiEdgeView`),

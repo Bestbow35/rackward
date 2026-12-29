@@ -61,6 +61,7 @@
   "If you forget the password, this code resets it from the sign-in page. It's shown {only_now} and works once. Keep it in your password manager or on paper, not on this server.": "Wenn du das Passwort vergisst, setzt du es mit diesem Code auf der Anmeldeseite zurück. Er wird {only_now} angezeigt und gilt einmal. Bewahre ihn im Passwortmanager oder auf Papier auf, nicht auf diesem Server.",
   "In the sidebar": "In der Seitenleiste",
   "It works once: resetting the password gives you a new one.": "Er gilt einmal: Beim Zurücksetzen des Passworts bekommst du einen neuen.",
+  "Keep the host and its controller together, even with lists hidden": "Host und Controller auch bei ausgeblendeten Listen zusammen anzeigen",
   "Keep {page} in the sidebar": "{page} in der Seitenleiste behalten",
   "Kept in this browser": "Wird in diesem Browser gespeichert",
   "Labels": "Etiketten",
