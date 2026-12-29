@@ -6,20 +6,20 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.31.0 — 2026-12-29
 
+- **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.
+  It needs a user of the level Operator, which can't change anything. To put the devices behind it on the map too, add the same router as an SNMP device. (Contributed by zjean.)
+- **SNMP reads a router's ARP table:** the devices on its networks appear on the map. If you already have a router as an SNMP device, many can appear at once after this update. (Contributed by zjean.)
+- **A new source gets a real name:** *Test* fills in the name of the device it read, instead of `swos-2`. Only when it reads one device and you haven't typed a name yourself. (Contributed by zjean.)
 - **Proxmox: one VM can no longer stop the whole source.** When the guest agent in a VM didn't know a command, as on OPNsense, nothing was read from Proxmox at all. Now only that VM's disk space is
   shown as not known.
 - **Server cards: the iLO or iDRAC cable reaches its port** when the switch only knows the controller by its MAC address and the port catalog says which port is for management. (Contributed by Eltarius.)
-- **Home as YAML: the check finds what the save would refuse,** such as a widget without its key or with a setting it doesn't know. Before, such a document passed, and saving it stopped partway.
-- **A new source gets a real name:** *Test* fills in the name of the device it read, instead of `swos-2`. Only when it reads one device and you haven't typed a name yourself.
-- **Ubiquiti EdgeRouter** is a new source: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops. It
-  needs a user of the level Operator, which can't change anything. To put the devices behind it on the map too, add the same router as an SNMP device.
-- **SNMP** now reads a router's ARP table: the devices on its networks appear on the map. Do you have a router as an SNMP device already? Then many can appear at once.
-- **Groundwork for Rackward in other languages,** starting with German. The interface texts can now be translated,
-  and a language is one file in `web/src/locales`; the sidebar, the sign-in page and Settings are done, the other
-  pages follow. No visible change yet: the language picker stays hidden until every main page is translated, so no
-  release is part English and part German. How to add a language: [docs/translating.md](docs/translating.md).
+- **Home as YAML: the check finds what the save would refuse,** such as a widget without its key or with a setting it doesn't know. Before, such a document passed, and saving it stopped partway. A card that
+  already has the most widgets it can hold can now have them all replaced at once.
+- **Groundwork for Rackward in other languages,** starting with German. Nothing changes for you yet: the choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md). (Contributed by Hellraiser28.)
+- Rackward's web part builds on a Mac again. (Contributed by zjean.)
 
 ## v1.30.0 — 2026-12-29
 
