@@ -251,7 +251,7 @@ collectors:
       enabled: false
       url: "tcp://10.0.0.30:2375"   # the socket proxy; unix:///var/run/docker.sock only for Docker on this host
 
-  # Kubernetes / K3s (setup guide §8b): nodes, apps, services, Ingresses. A ServiceAccount token that can only read.
+  # Kubernetes / K3s (setup guide §8b): nodes, apps, services, Ingresses, HTTPRoutes. A ServiceAccount token that can only read.
   kubernetes:
     - name: k3s
       enabled: false

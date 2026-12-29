@@ -214,7 +214,7 @@ func TestFetch(t *testing.T) {
 		switch f := files[r.URL.Path]; f {
 		case FileIngresses:
 			http.Error(w, "forbidden", http.StatusForbidden)
-		case FileDomains, "":
+		case FileDomains, FileGateways, FileListenerSets, FileHTTPRoutes, "":
 			http.NotFound(w, r)
 		default: // one object per page
 			var l struct {
@@ -248,7 +248,7 @@ func TestFetch(t *testing.T) {
 		t.Error("the cluster's token went to Prometheus")
 	}
 	if len(snap.Warnings) != 1 || !strings.Contains(snap.Warnings[0], "ingresses") {
-		t.Errorf("a list it may not read is a warning, a missing Knative is none: %v", snap.Warnings)
+		t.Errorf("a list it may not read is a warning, a missing Knative or Gateway API is none: %v", snap.Warnings)
 	}
 }
 
@@ -277,7 +277,7 @@ func TestEntrances(t *testing.T) {
 		t.Errorf("read without certificates: %v", err)
 	}
 	// Ingresses that name no address are answered on every node.
-	if got := entrances([]Ingress{{}}, map[string]string{"10.0.0.12": "b", "10.0.0.11": "a"}); !slices.Equal(got, c.Nodes) {
+	if got := entrances([]Ingress{{}}, nil, map[string]string{"10.0.0.12": "b", "10.0.0.11": "a"}); !slices.Equal(got, c.Nodes) {
 		t.Errorf("without an address: %v", got)
 	}
 }

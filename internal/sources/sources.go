@@ -410,7 +410,7 @@ var specs = []KindSpec{
 			insecureField,
 		}},
 	{Kind: "kubernetes", Label: "Kubernetes / K3s",
-		Help: "A Kubernetes or K3s cluster: its nodes, its apps and what they use, open ports and Ingress names, with a read-only ServiceAccount token (setup guide §8b). GET only.",
+		Help: "A Kubernetes or K3s cluster: its nodes, its apps and what they use, open ports and Ingress and HTTPRoute names, with a read-only ServiceAccount token (setup guide §8b). GET only.",
 		Fields: []Field{
 			{Name: "url", Label: "API server", Type: "text", Required: true, Placeholder: "https://10.0.0.10:6443",
 				Help: "The address of the Kubernetes API: a control plane node, usually port 6443."},

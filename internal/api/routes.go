@@ -25,6 +25,21 @@ var proxyLabels = map[string]string{
 	"kubernetes": "Kubernetes ingress", "pangolin": "Pangolin",
 }
 
+// proxyLabel names a route's proxy; a cluster's Gateways by their own names, without the namespace.
+func proxyLabel(proxy string) string {
+	list, ok := strings.CutPrefix(proxy, model.ProxyGateway)
+	if !ok {
+		return cmp.Or(proxyLabels[proxy], proxy)
+	}
+	var names []string
+	for _, g := range strings.Split(list, ",") {
+		if g != "" {
+			names = append(names, g[strings.LastIndex(g, "/")+1:])
+		}
+	}
+	return strings.TrimSpace("Gateway " + strings.Join(names, " + "))
+}
+
 // Step is one hop of a route's chain: domain → proxy → service → guest →
 // host → switch port (M11, decision 0025).
 type Step struct {
@@ -172,11 +187,8 @@ func (c *chainer) route(rt model.Route, now time.Time) RouteDTO {
 	}
 	host := strings.TrimPrefix(rt.Host, "*.")
 	d := RouteDTO{Host: rt.Host, Path: rt.Path, URL: scheme + "://" + host + rt.Path, Proxy: rt.Proxy,
-		ProxyLabel: proxyLabels[rt.Proxy], Name: rt.Name, Source: rt.Source, Enabled: rt.Enabled, TLS: rt.TLS,
+		ProxyLabel: proxyLabel(rt.Proxy), Name: rt.Name, Source: rt.Source, Enabled: rt.Enabled, TLS: rt.TLS,
 		Backend: rt.Backend, ProxyID: rt.DeviceID, Login: rt.Login, Port: rt.Port, Protocol: rt.Protocol}
-	if d.ProxyLabel == "" {
-		d.ProxyLabel = rt.Proxy
-	}
 	if rt.Host == "" {
 		d.URL = ""
 		d.Chain = append(d.Chain, Step{Kind: "domain", Label: strings.ToUpper(rt.Protocol) + " " + strconv.Itoa(rt.Port)})

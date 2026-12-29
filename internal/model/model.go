@@ -429,7 +429,7 @@ func (h *Health) Key() string { return string(h.Kind) + "/" + h.Name }
 type Route struct {
 	DeviceKey string `json:"device_key,omitempty"` // the proxy's device in the snapshot ("" for a tunnel)
 	DeviceID  string `json:"device_id,omitempty"`  // set by correlate
-	Proxy     string `json:"proxy"`                // caddy | npm | traefik | cloudflare | kubernetes | pangolin
+	Proxy     string `json:"proxy"`                // caddy | npm | traefik | cloudflare | kubernetes | gateway:… | pangolin
 	Name      string `json:"name,omitempty"`       // the proxy's name for it (Traefik router, tunnel name, Pangolin site)
 	Host      string `json:"host"`                 // the domain, lower case ("*.example.com" for a wildcard)
 	Path      string `json:"path,omitempty"`       // a path prefix, "" = all
@@ -448,6 +448,15 @@ type Route struct {
 
 // ProxyKubernetes is the Proxy of a cluster's own names.
 const ProxyKubernetes = "kubernetes"
+
+// ProxyGateway begins the Proxy of a cluster's name that a Gateway answers (decision 0191); the Gateways follow, as
+// "gateway:network/external,network/internal".
+const ProxyGateway = "gateway:"
+
+// OfCluster reports a cluster's own name, from an Ingress, a Knative domain or a Gateway.
+func (r *Route) OfCluster() bool {
+	return r.Proxy == ProxyKubernetes || strings.HasPrefix(r.Proxy, ProxyGateway)
+}
 
 // LoginNone is a Route's Login when its proxy lets everyone through.
 const LoginNone = "none"

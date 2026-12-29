@@ -181,7 +181,7 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 func (g *Graph) proxies(st *diff.State, svcs []store.Service) {
 	proxy := map[string]string{} // host → the proxy's device
 	for i := range st.Routes {
-		if r := &st.Routes[i]; r.Enabled && !r.Tunnel() && r.Proxy != model.ProxyKubernetes && r.DeviceID != "" && proxy[strings.ToLower(r.Host)] == "" {
+		if r := &st.Routes[i]; r.Enabled && !r.Tunnel() && !r.OfCluster() && r.DeviceID != "" && proxy[strings.ToLower(r.Host)] == "" {
 			proxy[strings.ToLower(r.Host)] = r.DeviceID
 		}
 	}

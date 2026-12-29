@@ -1350,7 +1350,7 @@ var guides = map[string]kindInfo{
 				{Text: "Create an account that can only read, and only these lists. It can't read Secrets:",
 					Code: "kubectl create namespace rackward\n" +
 						"kubectl create serviceaccount rackward -n rackward\n" +
-						"kubectl create clusterrole rackward-read --verb=get,list --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io\n" +
+						"kubectl create clusterrole rackward-read --verb=get,list --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io,gateways.gateway.networking.k8s.io,listenersets.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io\n" +
 						"kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward"},
 				{Text: "Create its token, one that doesn't run out:",
 					Code: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Secret\nmetadata:\n  name: rackward-token\n  namespace: rackward\n  annotations:\n    kubernetes.io/service-account.name: rackward\ntype: kubernetes.io/service-account-token\nEOF"},
@@ -1364,6 +1364,7 @@ var guides = map[string]kindInfo{
 				"\"HTTP 401\": the token is wrong, or it was made with kubectl create token and has run out.",
 				"\"HTTP 403\": the account can't list that. Nodes and pods are needed; without the others something is missing on the page, and the source says what.",
 				"Knative: add domainmappings.serving.knative.dev to the role to see its domains.",
+				"Gateway API: a role made before lacks gateways, listenersets and httproutes. Delete it with kubectl delete clusterrole rackward-read and create it again.",
 				"To take it away: kubectl delete clusterrolebinding,clusterrole rackward-read; kubectl delete namespace rackward",
 			},
 			Doc: "§8b Kubernetes / K3s",

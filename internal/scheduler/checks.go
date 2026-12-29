@@ -510,7 +510,7 @@ func (l *CheckLoop) names(ctx context.Context, st *diff.State, gone []store.Remo
 	// A name whose app is gone stays with it, like every other check of a guest that was deleted.
 	for k := range drop {
 		if host, _, _ := strings.Cut(k.name, "/"); slices.ContainsFunc(st.Routes, func(r model.Route) bool {
-			return r.Proxy == model.ProxyKubernetes && strings.EqualFold(r.Host, host) && st.ClusterApp(r) == ""
+			return r.OfCluster() && strings.EqualFold(r.Host, host) && st.ClusterApp(r) == ""
 		}) {
 			delete(drop, k)
 		}

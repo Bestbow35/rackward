@@ -91,7 +91,7 @@ func proxied(st *diff.State, lead Lead, taken map[string]bool) []Name {
 	sites := map[string]map[string]*site{} // host → path
 	for _, r := range st.Routes {
 		host := strings.ToLower(r.Host)
-		if !askable(&r) || r.Tunnel() || r.Proxy == model.ProxyKubernetes || taken[host] {
+		if !askable(&r) || r.Tunnel() || r.OfCluster() || taken[host] {
 			continue
 		}
 		dev, checked := lead(r)
