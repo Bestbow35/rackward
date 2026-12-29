@@ -194,6 +194,9 @@ export function sockets(f: GearFaces): Socket[] {
 /** Every side with sockets was read from a figure or photo. */
 export const allChecked = (g: Pick<Gear, "faces">) => [g.faces.front, g.faces.rear, g.faces.side].every((s) => !s || s.checked);
 
+/** A 10″ rack hides 19″ mounts by default. Gear that can sit on a shelf stays in the list. */
+export const fitsRack = (g: Pick<Gear, "mount">, rack?: number) => rack !== 10 || g.mount !== "rack19";
+
 export function searchGear(list: Gear[], q: string, f: GearFilter = {}): Gear[] {
   const words = q.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
   const all = norm(q);
@@ -210,7 +213,7 @@ export function searchGear(list: Gear[], q: string, f: GearFilter = {}): Gear[] 
         (!f.category || g.category === f.category) &&
         (!f.brand || g.brand === f.brand) &&
         (!f.minPorts || sockets(g.faces).filter(isNetwork).length >= f.minPorts) &&
-        (!f.rack || f.rack === 19 || g.mount !== "rack19") &&
+        fitsRack(g, f.rack) &&
         (!f.checked || allChecked(g)),
     )
     .map((g, i) => ({ g, i, s: all ? score(g) : 0 }))

@@ -2148,7 +2148,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           <div className="wide gear-model">
             {exact ? (
               <p>
-                <strong>{gearName(exact)}</strong> <span className="muted">{gearLine(exact)}</span>
+                <strong>{gearName(exact)}</strong> <span className="muted">{gearLine(exact, rack.width)}</span>
               </p>
             ) : (
               <p className="muted">{offer ? "A simple look. The exact model shows every port in its place." : "No exact model chosen."}</p>

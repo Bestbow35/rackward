@@ -4,9 +4,10 @@
 // port places aren't known.
 import { useEffect, useState, type DragEvent, type ReactNode, type TouchEvent } from "react";
 import { api, type CatalogEntry, type DeviceKind, type RackItemKind } from "./api";
-import { allChecked, gearCategories, gearName, gearPreset, gearUnits, isNetwork, keepGear, loadGear, searchGear, sockets, useGear, type Gear, type GearCategory, type GearPreset } from "./gear";
+import { allChecked, fitsRack, gearCategories, gearName, gearPreset, gearUnits, isNetwork, keepGear, loadGear, searchGear, sockets, useGear, type Gear, type GearCategory, type GearPreset } from "./gear";
 import { GearForm } from "./GearForm";
 import { kindNames } from "./hardware";
+import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { RackFace } from "./RackFace";
 
@@ -41,7 +42,7 @@ export function GearPicker(p: GearPickerProps) {
       <>
         {saved && (
           <p className="ok small" role="status">
-            Saved {gearName(saved)}.{(p.only && !p.only(saved)) || !searchGear([saved], "", { rack: p.rack }).length ? " It isn't in this list, which shows only what fits here." : ""}
+            Saved {gearName(saved)}.{p.only && !p.only(saved) ? " It isn't in this list, which shows only what fits here." : ""}
           </p>
         )}
         <GearList {...p} key={saved?.id} initial={saved ? gearName(saved) : p.initial} onOwn={(edit) => (setFrom(undefined), setForm({ edit }))} />
@@ -72,6 +73,7 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
   const [brand, setBrand] = useState("");
   const [minPorts, setMinPorts] = useState(0);
   const [checked, setChecked] = useState(false);
+  const [showWide, setShowWide] = useState(false);
   const [filters, setFilters] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [failed, setFailed] = useState("");
@@ -86,10 +88,13 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
     }
   };
   const all = only ? lib.gear.filter(only) : lib.gear;
-  const list = searchGear(all, q, { category, brand, minPorts, rack, checked });
+  // Apply width last so the count includes only models matching the other filters.
+  const matches = searchGear(all, q, { category, brand, minPorts, checked });
+  const list = rack === 10 && !showWide ? matches.filter((g) => fitsRack(g, rack)) : matches;
+  const hidden = matches.length - list.length;
   const brands = [...new Set(all.map((g) => g.brand))].sort((a, b) => a.localeCompare(b));
   const active = Number(!!brand) + Number(!!minPorts) + Number(checked);
-  useEffect(() => setShown(PAGE), [q, category, brand, minPorts, checked]);
+  useEffect(() => setShown(PAGE), [q, category, brand, minPorts, checked, rack, showWide]);
   return (
     <div className="gear-picker">
       <div className="rk-search">
@@ -144,6 +149,21 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
           {failed}
         </p>
       )}
+      {rack === 10 && (hidden > 0 || showWide) && (
+        <div className="gear-width small">
+          <span role="status">
+            <strong>{t("10″ rack")}</strong>{" · "}
+            {showWide
+              ? t("19″ models may not fit this rack.")
+              : list.length === 0
+                ? tn(hidden, "The only match is a 19″ model.", "{n} matches, all 19″ models.")
+                : tn(hidden, "1 matching 19″ model hidden.", "{n} matching 19″ models hidden.")}
+          </span>
+          <button type="button" onClick={() => setShowWide(!showWide)}>
+            {showWide ? t("Hide 19″ models") : t("Show 19″ models")}
+          </button>
+        </div>
+      )}
       <ul className="rk-list lib">
         {list.slice(0, shown).map((g) => (
           <li
@@ -157,13 +177,13 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
             onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(g))}
             tabIndex={0}
             role="button"
-            aria-label={g.own ? `${gearName(g)}, ${gearLine(g)}` : undefined} // without its Edit and Remove
+            aria-label={g.own ? `${gearName(g)}, ${gearLine(g, rack)}` : undefined} // without its Edit and Remove
           >
             <GearThumb g={g} />
             <span className="rk-dev-text">
               <span className="rk-dev-name">{gearName(g)}</span>
               <span className="rk-dev-sub">
-                {gearLine(g)}
+                {gearLine(g, rack)}
                 {!allChecked(g) && <em title="The number and type of its ports are right. Where they sit wasn't checked on every side."> · layout not checked</em>}
               </span>
               {g.own && onOwn && (
@@ -187,8 +207,8 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
         </button>
       )}
       {more?.(q, category, list.length)}
-      {!category && <FromNetBox q={q} known={new Set(all.flatMap((g) => (g.netbox ? [g.netbox] : [])))} onPick={onPick} />}
-      {ready && list.length === 0 && !more && <p className="muted small">No exact model matches.</p>}
+      {ready && matches.length === 0 && !more && <p className="muted small">No exact model matches.</p>}
+      {!category && <FromNetBox q={q} rack={rack} known={new Set(all.flatMap((g) => (g.netbox ? [g.netbox] : [])))} onPick={onPick} />}
       {onOwn && (
         <p className="gear-own-new">
           Not in the list?{" "}
@@ -224,9 +244,12 @@ export function deviceKindOf(g: Pick<Gear, "kind"> & Partial<Pick<Gear, "categor
 }
 
 /** "UDM-Pro · Router · 11 ports". */
-export function gearLine(g: Gear): string {
+export function gearLine(g: Gear, rack?: number): string {
   const n = sockets(g.faces).filter(isNetwork).length;
-  return [g.name ? g.model : "", g.category === "wifi" ? "Access point" : kindNames[g.kind], n ? `${n} port${n === 1 ? "" : "s"}` : "", g.mount === "rack10" ? "10″" : "", g.own ? "yours" : ""].filter(Boolean).join(" · ");
+  // NetBox assigns rack19 to every model with a height in U, regardless of width.
+  const wide = !fitsRack(g, rack) && !g.id.startsWith("nb/");
+  const width = g.mount === "rack10" ? "10″" : wide ? "19″" : "";
+  return [g.name ? g.model : "", g.category === "wifi" ? "Access point" : kindNames[g.kind], n ? `${n} port${n === 1 ? "" : "s"}` : "", width, g.own ? "yours" : ""].filter(Boolean).join(" · ");
 }
 
 export function GearThumb({ g, w = 92 }: { g: Gear; w?: number }) {
@@ -251,7 +274,7 @@ export function GearThumb({ g, w = 92 }: { g: Gear; w?: number }) {
 }
 
 /** The rest of the world: types of the NetBox library the app carries. */
-function FromNetBox({ q, known, onPick }: { q: string; known: Set<string>; onPick: (g: Gear) => void }) {
+function FromNetBox({ q, rack, known, onPick }: { q: string; rack?: 10 | 19; known: Set<string>; onPick: (g: Gear) => void }) {
   const [found, setFound] = useState<CatalogEntry[]>([]);
   const [err, setErr] = useState("");
   const text = q.trim();
@@ -275,6 +298,7 @@ function FromNetBox({ q, known, onPick }: { q: string; known: Set<string>; onPic
   return (
     <>
       <h4 className="gear-more">More models, places of the ports not checked</h4>
+      {rack === 10 && rest.length > 0 && <p className="muted small">{t("NetBox results are not filtered by rack width.")}</p>}
       {err && <p className="error small">{err}</p>}
       <ul className="rk-list lib">
         {rest.map((t) => (
