@@ -175,6 +175,8 @@ type State struct {
 	// ManualWiFi is which access point a device is on, said by hand (decision
 	// 0136). Read from the store, never written by a cycle.
 	ManualWiFi []ManualWiFi
+	// NASPorts holds confirmed LAN assignments by stable NAS ID. Only the user edits them.
+	NASPorts map[string][]model.NASPort
 	// StorageDays are earlier days' fill levels a source remembers itself
 	// (decision 0133): only what this cycle read, for the store to keep.
 	StorageDays []model.StorageDay `json:"-"`
@@ -215,6 +217,18 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 	before := prev.Removed
 	d.devices() // may drop deleted guests' rows from d.prev
 	next := &State{}
+	// Keep confirmations only while the same NAS occupies this stable ID.
+	if len(prev.NASPorts) > 0 {
+		next.NASPorts = make(map[string][]model.NASPort)
+		for i := range prev.Devices {
+			old := &prev.Devices[i]
+			if ports := prev.NASPorts[old.ID]; len(ports) > 0 {
+				if n := d.next[old.ID]; n != nil && serialKey(n.Serial) == serialKey(old.Serial) {
+					next.NASPorts[old.ID] = ports
+				}
+			}
+		}
+	}
 	d.remember(next, before)
 	d.interfaces(next)
 	d.links(next)
@@ -631,7 +645,9 @@ func (d *differ) interfaces(next *State) {
 		if id, ok := d.mapping[i.DeviceID]; ok && d.full[id] {
 			i.DeviceID = id
 			next.Interfaces = append(next.Interfaces, i)
-			if p := prevIf[id+"/"+i.Name]; p != nil && i.Name != "" {
+			// A confirmed address can age out of a switch's MAC table
+			// even when the carrier is still up. Do not emit port flaps.
+			if p := prevIf[id+"/"+i.Name]; p != nil && i.Name != "" && p.Source != model.SourceNASPort && i.Source != model.SourceNASPort {
 				d.port(p, &i)
 			}
 		}
@@ -793,7 +809,10 @@ func (d *differ) links(next *State) {
 		// unknown while the collector that names it is failing): not a change.
 		if p := d.sameCable(n.Link, seen, consumed); p != nil {
 			consumed[p.ID] = true
-			if lessSpecific(n.Link, p.Link) {
+			// A complete MAC-table reading supersedes an earlier guess.
+			// In particular a cleared or ambiguous jack must stay unnamed.
+			freshFDB := n.Source == model.LinkFDB && p.Source == model.LinkFDB && d.full[a] && d.full[b] && d.ok(p.Sources)
+			if lessSpecific(n.Link, p.Link) && !freshFDB {
 				k := *p
 				k.Status, k.Missing, k.LastSeen = LinkUp, 0, d.o.Now
 				seen[p.ID] = true
@@ -859,8 +878,8 @@ func (d *differ) links(next *State) {
 		if p.Source != model.LinkManual && d.ok(p.Sources) {
 			n.Missing++
 			if n.Status == LinkUp && n.Missing >= d.o.GoneAfter {
-				if d.isTransient(d.next[p.A.DeviceID]) || d.isTransient(d.next[p.B.DeviceID]) {
-					continue // a client's MAC-table link: drop it quietly
+				if d.isTransient(d.next[p.A.DeviceID]) || d.isTransient(d.next[p.B.DeviceID]) || d.agedNASLink(next, p.Link) {
+					continue // stale client evidence, not a physical outage
 				}
 				n.Status = LinkDown
 				if d.isUnlisted(p.A.DeviceID) || d.isUnlisted(p.B.DeviceID) {
@@ -987,6 +1006,12 @@ func ManualInput(st *State) *correlate.Manual {
 			m.Devices = append(m.Devices, x)
 		} else if dv.CorrelateID != "" {
 			m.CorrelateIDs[dv.ID] = dv.CorrelateID
+			if ports := st.NASPorts[dv.ID]; len(ports) > 0 && dv.Kind == model.KindNAS && dv.Source == "synology" && correlate.SerialKey(dv.Serial) != "" {
+				if m.NASPorts == nil {
+					m.NASPorts = make(map[string]correlate.NASPorts)
+				}
+				m.NASPorts[dv.CorrelateID] = correlate.NASPorts{Serial: dv.Serial, Ports: ports}
+			}
 		}
 	}
 	for _, i := range st.Interfaces {

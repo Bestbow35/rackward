@@ -126,6 +126,8 @@ type Manual struct {
 	// CorrelateIDs maps a discovered device's stable ID to its correlate ID
 	// in the last cycle (how a manual link's end is found again).
 	CorrelateIDs map[string]string
+	// NASPorts is indexed by the last correlate ID and checked against the live serial.
+	NASPorts map[string]NASPorts
 }
 
 // ManualSource is the source and collector name of manual records.
@@ -239,6 +241,7 @@ func CorrelateWith(snaps []*collector.Snapshot, man *Manual) *Result {
 		}
 	}
 	s.collect()
+	s.confirmNASPorts()
 	s.merge()
 	s.build()
 	res := &Result{}
