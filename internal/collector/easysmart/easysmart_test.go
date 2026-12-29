@@ -243,6 +243,22 @@ func TestRecordedSG108PE(t *testing.T) {
 	}
 }
 
+// A real TL-SG108E V3 (scrubbed), December 2026.
+func TestRecordedSG108E(t *testing.T) {
+	s := fixture(t, "sg108e-v3")
+	if d := s.Devices[0]; d.Model != "TL-SG108E" || d.OSVersion != "1.0.0 Build 20171214 Rel.70905" || len(d.MACs) != 1 || d.MgmtIP == "" {
+		t.Errorf("device = %+v", d)
+	}
+	var got []string
+	for _, i := range s.Interfaces {
+		got = append(got, fmt.Sprintf("%v %d %d%v", i.OperUp, i.SpeedMbps, i.NativeVLAN, i.TaggedVLANs))
+	}
+	want := []string{"true 1000 1[30 40 50 100]", "true 1000 100[]", "true 1000 100[]", "false 0 100[]", "false 0 100[]", "false 0 1[]", "false 0 1[]", "false 0 30[]"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ports:\n got %q\nwant %q", got, want)
+	}
+}
+
 func TestSyntheticSG108E(t *testing.T) {
 	if s := fixture(t, "synthetic-sg108e-v3"); s.Devices[0].Model != "TL-SG108E" || len(s.Interfaces) != 9 {
 		t.Errorf("%+v", s)

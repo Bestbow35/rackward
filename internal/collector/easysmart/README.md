@@ -1,6 +1,6 @@
 # collector/easysmart — TP-Link Easy Smart (decision 0171)
 
-TL-SG108E and TL-SG108PE, hardware V3, through their web page. Written from the pages in TP-Link's V3 firmware; recorded from a real SG108PE, not yet from an SG108E.
+TL-SG108E and TL-SG108PE, hardware V3, through their web page. Written from the pages in TP-Link's V3 firmware; recorded from a real one of each.
 See ../README.md for the contract and docs/setup-guide.md §5h for access.
 
 - **A GET can change settings here** (`qvlanSet.cgi?…`), so httpx's guard isn't enough. Only the paths in `pages`, `logon.cgi` (POST) and

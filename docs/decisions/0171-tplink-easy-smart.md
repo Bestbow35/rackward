@@ -6,7 +6,7 @@ Date: 2026-12-28
 ## Context
 The TP-Link TL-SG108E and TL-SG108PE (hardware V3 on both) should be found, get their ports and VLANs, and be linked on the map, as other
 switches are. What V3 offers was read from TP-Link's own newest V3 firmware (SG108E `20171214`, SG108PE `20200415`), whose web pages are stored
-uncompressed. A real SG108PE V3 was read on 2026-12-28 and answered as its firmware says.
+uncompressed. A real SG108E and SG108PE V3 were read in December 2026 and answered as their firmware says.
 
 | | In the V3 firmware |
 |---|---|
@@ -46,8 +46,8 @@ switches by broadcast.
 
 ## Testing
 Synthetic fixtures for both models, built from the V3 pages and marked SYNTHETIC. Tests for the parser, the page list, login refused and login full, and
-the linking rule: one switch, two in a row, one behind a router's port, and a cable by hand. Then a recording of each real switch replaces the
-synthetic fixture. Until then the setup guide says "not verified".
+the linking rule: one switch, two in a row, one behind a router's port, and a cable by hand. Since December 2026
+also a scrubbed recording of each real switch; the synthetic SG108E stays for its LAG, which neither real one has.
 
 ## To check on the real switches
 Whether a session follows the IP address, whether reading logs a browser out, and whether the switch passes LLDP on: then the switch above it would

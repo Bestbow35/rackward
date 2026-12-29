@@ -19,3 +19,4 @@ file ports.json
 file pvids.json
 file system.json
 file vlans.json
+field system.json: .info_ds.hardwareStr[] = TL-SG#E #.#
