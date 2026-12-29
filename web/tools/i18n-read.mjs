@@ -1,12 +1,12 @@
-// The texts a source file asks t, tc, tn and rich for. They're written out as plain strings, so a pattern finds them.
+// The texts a source file asks t (or tr), tc, tn and rich for. They're written out as plain strings, so a pattern finds them.
 const STR = String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`(?:[^`\\\\$]|\\\\.)*`)";
 const calls = {
-  t: new RegExp(String.raw`(?<![\w.$])(?:t|rich)\(\s*` + STR, "g"),
+  t: new RegExp(String.raw`(?<![\w.$])(?:tr?|rich)\(\s*` + STR, "g"),
   tc: new RegExp(String.raw`(?<![\w.$])tc\(\s*` + STR + String.raw`\s*,\s*` + STR, "g"),
   tn: new RegExp(String.raw`(?<![\w.$])tn\((?:[^"'` + "`" + String.raw`]*?),\s*` + STR + String.raw`\s*,\s*` + STR, "g"),
 };
 /** Calls whose text isn't written out, which the tool can't see. */
-const built = new RegExp(String.raw`(?<![\w.$])(?:t|rich)\(\s*(?!\s|` + STR + String.raw`)[^)]{0,60}`, "g");
+const built = new RegExp(String.raw`(?<![\w.$])(?:tr?|rich)\(\s*(?!\s|` + STR + String.raw`)[^)]{0,60}`, "g");
 
 const value = (lit) =>
   JSON.parse(lit[0] === '"' ? lit : `"${lit.slice(1, -1).replace(/\\([`'$])/g, "$1").replace(/(?<!\\)"/g, '\\"').replace(/\n/g, "\\n")}"`);

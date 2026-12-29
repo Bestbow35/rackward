@@ -8,7 +8,9 @@ import { CardWidgets, credentialsNote, IconPicker, WidgetEditor } from "./HomeWi
 import { Choice, ColorSwatches, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
 import { ownCard, removal, withLine, type TilePatch } from "./homeModel";
+import { tn, tr } from "./i18n";
 import { Icon } from "./Icons";
+import { rich } from "./rich";
 import { href } from "./route";
 
 const validURL = (u: string) => /^https?:\/\/\S+$/i.test(u.trim());
@@ -26,21 +28,21 @@ export function GroupPicker({ value, groups, onChange }: { value: string; groups
   if (own) {
     return (
       <span className="hd-inline">
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={done} maxLength={40} placeholder="Family" autoFocus
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={done} maxLength={40} placeholder={tr("Family")} autoFocus
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.preventDefault(), done());
             if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), setOwn(false));
-          }} aria-label="The new group's name" />
-        <span className="muted small">Enter to make it</span>
+          }} aria-label={tr("The new group's name")} />
+        <span className="muted small">{tr("Enter to make it")}</span>
       </span>
     );
   }
   return (
-    <select value={value} onChange={(e) => (e.target.value === "\u0000new" ? setOwn(true) : onChange(e.target.value))} aria-label="Group">
+    <select value={value} onChange={(e) => (e.target.value === "\u0000new" ? setOwn(true) : onChange(e.target.value))} aria-label={tr("Group")}>
       {all.map((c) => (
         <option key={c}>{c}</option>
       ))}
-      <option value={"\u0000new"}>A new group…</option>
+      <option value={"\u0000new"}>{tr("A new group…")}</option>
     </select>
   );
 }
@@ -55,7 +57,7 @@ function LabelSuggestions({ t, defs, onPatch, onChanged }: {
   const [widget, setWidget] = useState<number | null>(null);
   const s = t.suggest;
   if (!s) return null;
-  const parts = [s.name && `the name ${s.name}`, s.group && `the group ${s.group}`, s.description && "a description", s.icon && `the icon ${s.icon}`]
+  const parts = [s.name && tr("the name {name}", { name: s.name }), s.group && tr("the group {group}", { group: s.group }), s.description && tr("a description"), s.icon && tr("the icon {icon}", { icon: s.icon })]
     .filter(Boolean)
     .join(", ");
   const apply = () =>
@@ -69,13 +71,13 @@ function LabelSuggestions({ t, defs, onPatch, onChanged }: {
   return (
     <section className="hd-sec hd-suggest">
       <h3>
-        <Icon name="tag" size={14} /> The container's labels suggest
+        <Icon name="tag" size={14} /> {tr("The container's labels suggest")}
       </h3>
       {parts && (
         <p className="hd-inline">
           <span className="small">{parts}</span>
           <button type="button" onClick={apply}>
-            Use them
+            {tr("Use them")}
           </button>
         </p>
       )}
@@ -83,7 +85,7 @@ function LabelSuggestions({ t, defs, onPatch, onChanged }: {
         s.widgets.map((x, i) =>
           x.slug && !x.problem ? (
             <button key={i} type="button" onClick={() => setWidget(i)}>
-              <Icon name="plus" size={14} /> The {x.name} widget{x.missing?.length ? " (type its key)" : ""}
+              <Icon name="plus" size={14} /> {x.missing?.length ? tr("The {name} widget (type its key)", { name: x.name ?? x.type }) : tr("The {name} widget", { name: x.name ?? x.type })}
             </button>
           ) : (
             <p key={i} className="muted small">
@@ -143,56 +145,56 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
       await (confirm === "remove" ? onRemove() : onReset());
     } catch (x) {
       setConfirm("");
-      setErr(errText(x, confirm === "remove" ? `Could not remove the ${noun}.` : "Could not reset the card."));
+      setErr(errText(x, confirm === "remove" ? noun === "link" ? tr("Could not remove the link.") : tr("Could not remove the card.") : tr("Could not reset the card.")));
     }
   };
   const ask =
     confirm === "reset"
-      ? "Forget every change to this card?"
+      ? tr("Forget every change to this card?")
       : how === "check"
-        ? "Nothing answers there now. Remove it with its check, history and widgets? If it answers again, it comes back."
+        ? tr("Nothing answers there now. Remove it with its check, history and widgets? If it answers again, it comes back.")
         : how === "hide"
-          ? `Take it off ${layout ? `the ${layout} layout` : "Home"}? Rackward keeps checking the app, and the card waits under Hidden.`
-          : `Remove this ${noun}${t.widgets.length ? " and its widgets" : ""}?`;
+          ? layout ? tr("Take it off the {layout} layout? Rackward keeps checking the app, and the card waits under Hidden.", { layout }) : tr("Take it off Home? Rackward keeps checking the app, and the card waits under Hidden.")
+          : noun === "link" ? (t.widgets.length ? tr("Remove this link and its widgets?") : tr("Remove this link?")) : t.widgets.length ? tr("Remove this card and its widgets?") : tr("Remove this card?");
   const widgets = (
     <section className="hd-sec">
-      <h3>Widgets</h3>
+      <h3>{tr("Widgets")}</h3>
       {defs ? (
         <CardWidgets t={t} defs={defs} configs={configs} setup={setup} onChanged={onChanged} onPreview={onPreview} />
       ) : (
-        <p className="muted small">Loading the widget kinds…</p>
+        <p className="muted small">{tr("Loading the widget kinds…")}</p>
       )}
     </section>
   );
   return (
-    <Drawer title={t.name} sub={sub || (bare ? "A card you added" : link ? "A link you added" : undefined)} status={status} onClose={onClose}
+    <Drawer title={t.name} sub={sub || (bare ? tr("A card you added") : link ? tr("A link you added") : undefined)} status={status} onClose={onClose}
       footer={
         <>
           <button type="button" className="primary" onClick={onClose}>
-            Done
+            {tr("Done")}
           </button>
           <span className="spacer" />
           {confirm ? (
             <>
               <span className="small">{ask}</span>
               <button type="button" className="danger" onClick={() => void act()}>
-                {confirm === "reset" ? "Reset" : "Remove"}
+                {confirm === "reset" ? tr("Reset") : tr("Remove")}
               </button>
               <button type="button" onClick={() => setConfirm("")}>
-                Keep
+                {tr("Keep")}
               </button>
             </>
           ) : (
             <>
               {!link && (
                 <button type="button" onClick={() => setConfirm("reset")}
-                  title="Its name, group, description, icon, width, favourite and hidden switches back to what Rackward found">
-                  Reset card
+                  title={tr("Its name, group, description, icon, width, favourite and hidden switches back to what Rackward found")}>
+                  {tr("Reset card")}
                 </button>
               )}
               {how && (
                 <button type="button" className="danger" onClick={() => setConfirm("remove")}>
-                  <Icon name="trash" size={14} /> Remove {noun}
+                  <Icon name="trash" size={14} /> {noun === "link" ? tr("Remove link") : tr("Remove card")}
                 </button>
               )}
             </>
@@ -201,26 +203,28 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
       }>
       {layout && (
         <p className="muted small hl-note">
-          <Icon name="layout" size={13} /> Its group, width, place, favourite and hidden are the {layout} layout's. Its name, icon, colour,
-          description, lines and widgets are the same on every layout{link ? ", and removing it removes it from all of them" : ""}.
+          <Icon name="layout" size={13} />{" "}
+          {link
+            ? tr("Its group, width, place, favourite and hidden are the {layout} layout's. Its name, icon, colour, description, lines and widgets are the same on every layout, and removing it removes it from all of them.", { layout })
+            : tr("Its group, width, place, favourite and hidden are the {layout} layout's. Its name, icon, colour, description, lines and widgets are the same on every layout.", { layout })}
         </p>
       )}
       {bare && widgets}
       <section className="hd-sec">
         <label className="hd-field-col">
-          Name
+          {tr("Name")}
           <input value={name} onChange={(e) => (setName(e.target.value), onPatch({ name: e.target.value }, 500))} maxLength={80}
             placeholder={t.app_name || t.name} required={link} />
-          {!link && !name && <span className="muted small">Empty: the name Rackward found.</span>}
+          {!link && !name && <span className="muted small">{tr("Empty: the name Rackward found.")}</span>}
         </label>
         <label className="hd-field-col">
-          Description <span className="muted small">shown under the name; the address stays below it</span>
+          {tr("Description")} <span className="muted small">{tr("shown under the name; the address stays below it")}</span>
           <input value={desc} onChange={(e) => (setDesc(e.target.value), onPatch({ description: e.target.value }, 500))} maxLength={200}
-            placeholder={t.device_name || "optional"} />
+            placeholder={t.device_name || tr("optional")} />
         </label>
         {link && (
           <label className="hd-field-col">
-            Address{bare && <span className="muted small">optional: what the card opens when clicked</span>}
+            {tr("Address")}{bare && <span className="muted small">{tr("optional: what the card opens when clicked")}</span>}
             <input value={url} inputMode="url" maxLength={2000} placeholder="https://"
               onChange={(e) => {
                 setUrl(e.target.value);
@@ -230,42 +234,42 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
           </label>
         )}
         <div className="hd-field-col">
-          Group{byDevice && <span className="muted small"> when Home is grouped by kind</span>}
+          {tr("Group")}{byDevice && <span className="muted small"> {tr("when Home is grouped by kind")}</span>}
           <GroupPicker value={t.category} groups={groups} onChange={(category) => onPatch({ category })} />
         </div>
       </section>
       {offer && <SourceOfferLine offer={offer} />}
 
       <section className="hd-sec">
-        <h3>On the page</h3>
+        <h3>{tr("On the page")}</h3>
         <div className="hd-field">
-          <span className="hd-label">Width</span>
-          <Choice label="Width" value={Math.max(1, t.span ?? 0)} onChange={(v) => onPatch({ span: v > 1 ? v : 0 })}
-            options={[1, 2, 3, 4].map((n) => ({ value: n, label: n === 1 ? "Normal" : `${n}×`, title: `${n} column${n > 1 ? "s" : ""}` }))} />
+          <span className="hd-label">{tr("Width")}</span>
+          <Choice label={tr("Width")} value={Math.max(1, t.span ?? 0)} onChange={(v) => onPatch({ span: v > 1 ? v : 0 })}
+            options={[1, 2, 3, 4].map((n) => ({ value: n, label: n === 1 ? tr("Normal") : `${n}×`, title: tn(n, "{n} column", "{n} columns") }))} />
         </div>
         <div className="hd-field-col">
-          Colour
-          <ColorSwatches label="The card's colour" noneLabel="The page's card colour" value={t.color ?? ""}
+          {tr("Colour")}
+          <ColorSwatches label={tr("The card's colour")} noneLabel={tr("The page's card colour")} value={t.color ?? ""}
             onChange={(v) => onPatch({ color: v, color_style: v ? t.color_style || "" : "" }, 250)} />
         </div>
         {t.color && (
           <div className="hd-field">
-            <span className="hd-label">Style</span>
-            <Choice label="How the colour is laid on" value={t.color_style || ""} onChange={(v) => onPatch({ color_style: v })}
+            <span className="hd-label">{tr("Style")}</span>
+            <Choice label={tr("How the colour is laid on")} value={t.color_style || ""} onChange={(v) => onPatch({ color_style: v })}
               options={[
-                { value: "", label: "Tint", title: "A touch of the colour over the card" },
-                { value: "gradient", label: "Gradient", title: "Fades from the colour into the card" },
-                { value: "solid", label: "Solid", title: "The colour itself; the text turns black or white to stay readable" },
+                { value: "", label: tr("Tint"), title: tr("A touch of the colour over the card") },
+                { value: "gradient", label: tr("Gradient"), title: tr("Fades from the colour into the card") },
+                { value: "solid", label: tr("Solid"), title: tr("The colour itself; the text turns black or white to stay readable") },
               ]} />
           </div>
         )}
         <CardLines t={t} onPatch={onPatch} />
-        <p className="muted small hd-tip">Tip: drag a card's bottom-right corner to make it wider, or drag the card itself to move it.</p>
+        <p className="muted small hd-tip">{tr("Tip: drag a card's bottom-right corner to make it wider, or drag the card itself to move it.")}</p>
         <Toggle checked={t.pinned} onChange={(v) => onPatch({ pinned: v })}>
-          <Icon name="pin" size={14} /> In Favorites, at the top
+          <Icon name="pin" size={14} /> {tr("In Favorites, at the top")}
         </Toggle>
-        <Toggle checked={t.hidden} onChange={(v) => onPatch({ hidden: v })} title={t.auto_hidden ? "Hidden at first: Rackward thinks it's a metrics endpoint" : undefined}>
-          <Icon name="eyeOff" size={14} /> Hidden
+        <Toggle checked={t.hidden} onChange={(v) => onPatch({ hidden: v })} title={t.auto_hidden ? tr("Hidden at first: Rackward thinks it's a metrics endpoint") : undefined}>
+          <Icon name="eyeOff" size={14} /> {tr("Hidden")}
         </Toggle>
       </section>
 
@@ -287,10 +291,10 @@ export function CardDrawer({ t, groups, byDevice, defs, configs, setup, status, 
  * lines this card has are offered. */
 function CardLines({ t, onPatch }: { t: HomeTile; onPatch: (p: TilePatch, delay?: number) => void }) {
   const lines: { k: CardLine; label: string; has: boolean }[] = [
-    { k: "address", label: "Address", has: !!(t.url || t.address) },
-    { k: "device", label: "Device", has: !!t.device_name && t.device_name.toLowerCase() !== t.name.toLowerCase() },
-    { k: "guest", label: "Guest line", has: !!t.guest },
-    { k: "description", label: "Description", has: true },
+    { k: "address", label: tr("Address"), has: !!(t.url || t.address) },
+    { k: "device", label: tr("Device"), has: !!t.device_name && t.device_name.toLowerCase() !== t.name.toLowerCase() },
+    { k: "guest", label: tr("Guest line"), has: !!t.guest },
+    { k: "description", label: tr("Description"), has: true },
   ];
   const v = (k: CardLine) => (t.show?.[k] === undefined ? "page" : t.show[k] ? "on" : "off");
   return (
@@ -300,12 +304,12 @@ function CardLines({ t, onPatch }: { t: HomeTile; onPatch: (p: TilePatch, delay?
         .map((l) => (
           <div className="hd-field" key={l.k}>
             <span className="hd-label">{l.label}</span>
-            <Choice label={`${l.label} on this card`} value={v(l.k)}
+            <Choice label={tr("{line} on this card", { line: l.label })} value={v(l.k)}
               onChange={(c) => onPatch({ show: withLine(t.show, l.k, c === "page" ? undefined : c === "on") })}
               options={[
-                { value: "page", label: "As the page", title: "Page settings decide" },
-                { value: "on", label: "Show" },
-                { value: "off", label: "Hide" },
+                { value: "page", label: tr("As the page"), title: tr("Page settings decide") },
+                { value: "on", label: tr("Show") },
+                { value: "off", label: tr("Hide") },
               ]} />
           </div>
         ))}
@@ -333,12 +337,13 @@ function useTileSource(t: HomeTile): SourceOffer | null {
 /** "Rackward can also read this as a source": a link to its form with the
  * address filled in, or which source reads it already (decision 0079). */
 function SourceOfferLine({ offer }: { offer: SourceOffer }) {
-  const as = offer.media ? "a media app" : "a source";
   if (offer.already) {
     return (
       <p className="muted small hd-inline link-source">
-        <Icon name="check" size={12} /> Rackward reads it as {as} too ({offer.already}), so what it knows shows up across
-        Rackward, not only on this card.
+        <Icon name="check" size={12} />{" "}
+        {offer.media
+          ? tr("Rackward reads it as a media app too ({name}), so what it knows shows up across Rackward, not only on this card.", { name: offer.already })
+          : tr("Rackward reads it as a source too ({name}), so what it knows shows up across Rackward, not only on this card.", { name: offer.already })}
       </p>
     );
   }
@@ -349,14 +354,14 @@ function SourceOfferLine({ offer }: { offer: SourceOffer }) {
         <Icon name={offer.media ? "media" : "sources"} />
         <div>
           <p className="small">
-            <strong>Rackward can also read {offer.label} as {as}.</strong>{" "}
+            <strong>{offer.media ? tr("Rackward can also read {app} as a media app.", { app: offer.label }) : tr("Rackward can also read {app} as a source.", { app: offer.label })}</strong>{" "}
             {offer.media
-              ? "It then joins the Media page: its queue, health and what it holds."
-              : "What it knows then shows up on Rackward's other pages too, not only on this card."}{" "}
-            Its form opens with this address filled in; you add a read-only login or key, with steps beside it.
+              ? tr("It then joins the Media page: its queue, health and what it holds.")
+              : tr("What it knows then shows up on Rackward's other pages too, not only on this card.")}{" "}
+            {tr("Its form opens with this address filled in; you add a read-only login or key, with steps beside it.")}
           </p>
           <a className="button small" href={to}>
-            <Icon name="plus" size={12} /> Set it up as {as}
+            <Icon name="plus" size={12} /> {offer.media ? tr("Set it up as a media app") : tr("Set it up as a source")}
           </a>
         </div>
       </div>
@@ -384,7 +389,7 @@ function useLinkGuess(address: string, on: boolean, except?: string) {
       api
         .identifyLink(a, except)
         .then((g) => live && setGuess(g))
-        .catch((x) => live && setBad(errText(x, "Not an address Rackward can open.")))
+        .catch((x) => live && setBad(errText(x, tr("Not an address Rackward can open."))))
         .finally(() => live && setBusy(false));
     }, 600);
     return () => {
@@ -402,33 +407,43 @@ function GuessLine({ guess, busy, bad, onOpen, onMove, moveTo }: ReturnType<type
   onMove?: (key: string) => void;
   moveTo?: string;
 }) {
-  if (busy) return <span className="muted small">Opening it to see what it is…</span>;
+  if (busy) return <span className="muted small">{tr("Opening it to see what it is…")}</span>;
   if (bad) return <span className="warn-text small">{bad}</span>;
   if (!guess) return null;
   const ex = guess.existing;
+  const openIt = (key: string) => (
+    <button type="button" className="linklike" onClick={() => onOpen?.(key)}>
+      {tr("Open that card")}
+    </button>
+  );
   const already = ex && (
     <span className="link-guess-note warn-text">
       <Icon name="info" size={12} />
       <span>
-        Already on Home as <strong>{ex.name}</strong>
-        {ex.hidden ? " (hidden)" : ""}.{" "}
+        {rich("Already on Home as {card}.", {
+          card: (
+            <>
+              <strong>{ex.name}</strong>
+              {ex.hidden ? ` ${tr("(hidden)")}` : ""}
+            </>
+          ),
+        })}{" "}
         {onOpen ? (
           <>
-            <button type="button" className="linklike" onClick={() => onOpen(ex.key)}>
-              Open that card
+            {onMove
+              ? rich("{open} or {move}.", {
+                open: openIt(ex.key),
+                move: (
+                  <button type="button" className="linklike" onClick={() => onMove(ex.key)}>
+                    {tr("move it to {group}", { group: moveTo ?? "" })}
             </button>
-            {onMove && (
-              <>
-                {" or "}
-                <button type="button" className="linklike" onClick={() => onMove(ex.key)}>
-                  move it to {moveTo}
-                </button>
-              </>
-            )}
-            . <em>Add the link</em> makes a second card for it.
+                ),
+              })
+              : rich("{open}.", { open: openIt(ex.key) })}{" "}
+            {rich("{add} makes a second card for it.", { add: <em>{tr("Add the link")}</em> })}
           </>
         ) : (
-          "This link would be a second card for it."
+          tr("This link would be a second card for it.")
         )}
       </span>
     </span>
@@ -443,13 +458,13 @@ function GuessLine({ guess, busy, bad, onOpen, onMove, moveTo }: ReturnType<type
         )}
         <span>
           <strong>{guess.app_name}</strong>
-          {guess.answered ? ` answered at ${guess.url}` : ` (going by its name: couldn't open ${at})`}
+          {guess.answered ? ` ${tr("answered at {url}", { url: guess.url })}` : ` ${tr("(going by its name: couldn't open {url})", { url: at })}`}
           {guess.widget && (
             <span className={`link-guess-note ${guess.widget.credentials === "required" ? "warn-text" : "muted"}`}>
               <Icon name={guess.widget.credentials === "required" ? "lock" : "check"} size={12} />
               <span>
                 {credentialsNote(guess.app_name, guess.widget)}
-                {guess.widget.credentials !== "none" && " You add them in More settings → Widgets once the link is added."}
+                {guess.widget.credentials !== "none" && ` ${tr("You add them in More settings → Widgets once the link is added.")}`}
               </span>
             </span>
           )}
@@ -458,8 +473,9 @@ function GuessLine({ guess, busy, bad, onOpen, onMove, moveTo }: ReturnType<type
             <span className="link-guess-note muted">
               <Icon name={guess.source.media ? "media" : "sources"} size={12} />
               <span>
-                Rackward can also read it as {guess.source.media ? "a media app" : "a source"}: its card offers to set that up once
-                the link is added.
+                {guess.source.media
+                  ? tr("Rackward can also read it as a media app: its card offers to set that up once the link is added.")
+                  : tr("Rackward can also read it as a source: its card offers to set that up once the link is added.")}
               </span>
             </span>
           )}
@@ -470,17 +486,17 @@ function GuessLine({ guess, busy, bad, onOpen, onMove, moveTo }: ReturnType<type
   if (guess.answered) {
     return (
       <span className="muted small">
-        Something answered at {guess.url}
-        {guess.title ? ` (“${guess.title}”)` : ""}, but it isn't an app Rackward knows: give it a name, and pick its icon once
-        it's added.
+        {guess.title
+          ? tr("Something answered at {url} (“{title}”), but it isn't an app Rackward knows: give it a name, and pick its icon once it's added.", { url: guess.url, title: guess.title })
+          : tr("Something answered at {url}, but it isn't an app Rackward knows: give it a name, and pick its icon once it's added.", { url: guess.url })}
         {already}
       </span>
     );
   }
   return (
     <span className="warn-text small">
-      {guess.error ? `Couldn't open ${at}: ${guess.error}.` : "Pages aren't opened on this server."} It's saved as{" "}
-      {guess.url}; give it a name.
+      {guess.error ? tr("Couldn't open {url}: {error}.", { url: at, error: guess.error }) : tr("Pages aren't opened on this server.")}{" "}
+      {tr("It's saved as {url}; give it a name.", { url: guess.url })}
       {already}
     </span>
   );
@@ -572,7 +588,7 @@ export function AddLinkDrawer({ groups, group, groupOf, onMove, onAdded, onCreat
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid(vRef.current)) {
-      setErr(look.busy ? "Still looking the address up: a moment." : "A link needs an address and a name. What you typed is kept.");
+      setErr(look.busy ? tr("Still looking the address up: a moment.") : tr("A link needs an address and a name. What you typed is kept."));
       return;
     }
     dupe.current.ok = true;
@@ -600,33 +616,33 @@ export function AddLinkDrawer({ groups, group, groupOf, onMove, onAdded, onCreat
     onClose();
   };
   return (
-    <Drawer title={created ? v.name || "Link" : "Add a link"} sub="A card of your own, for anything Rackward doesn't find."
+    <Drawer title={created ? v.name || tr("Link") : tr("Add a link")} sub={tr("A card of your own, for anything Rackward doesn't find.")}
       status={<SaveStatus state={saver.state} error={saver.error} />} onClose={() => void close()}
       footer={
         created ? (
           <>
             <button type="button" className="primary" onClick={() => void close()}>
-              Done
+              {tr("Done")}
             </button>
             <span className="spacer" />
-            <button type="button" onClick={() => onAdded(created)} title="Its icon, widgets, description, width and colour">
-              More settings
+            <button type="button" onClick={() => onAdded(created)} title={tr("Its icon, widgets, description, width and colour")}>
+              {tr("More settings")}
             </button>
           </>
         ) : (
           <>
             <button type="submit" form="link-new" className="primary" disabled={saver.state === "saving"}>
-              Add the link
+              {tr("Add the link")}
             </button>
-            <button type="button" onClick={discard} title="Close without adding it, and forget what was typed">
-              Discard
+            <button type="button" onClick={discard} title={tr("Close without adding it, and forget what was typed")}>
+              {tr("Discard")}
             </button>
             <span className="muted small">
               {look.guess?.existing
-                ? "Already on Home: Add the link only for a second card"
+                ? tr("Already on Home: Add the link only for a second card")
                 : valid(v)
-                  ? "Adding…"
-                  : "Added by itself once it has an address and a name"}
+                  ? tr("Adding…")
+                  : tr("Added by itself once it has an address and a name")}
             </span>
           </>
         )
@@ -643,34 +659,31 @@ export function AddLinkDrawer({ groups, group, groupOf, onMove, onAdded, onCreat
       )}
       <div className="hd-sec link-howto small">
         <p>
-          <strong>Paste an address and Rackward fills in the rest.</strong> An IP with its port (<code>10.0.0.20:8123</code>),
-          a name (<code>nas.lan</code>) or a full <code>https://</code> address all work.
+          <strong>{tr("Paste an address and Rackward fills in the rest.")}</strong>{" "}
+          {rich("An IP with its port ({ip}), a name ({name}) or a full {https} address all work.", { ip: <code>10.0.0.20:8123</code>, name: <code>nas.lan</code>, https: <code>https://</code> })}
         </p>
         <p className="muted">
-          Rackward opens the page to see what app it is, then names the card, puts it in that app's group and gives it the
-          app's icon. Once it's added, <em>More settings</em> offers the app's widget. Change anything it filled in; what you
-          type yourself is kept. Only addresses on your own network are opened: a site on the internet is never contacted,
-          so name it yourself.
+          {rich("Rackward opens the page to see what app it is, then names the card, puts it in that app's group and gives it the app's icon. Once it's added, {more} offers the app's widget. Change anything it filled in; what you type yourself is kept. Only addresses on your own network are opened: a site on the internet is never contacted, so name it yourself.", { more: <em>{tr("More settings")}</em> })}
         </p>
       </div>
       <form id="link-new" className="hd-form" onSubmit={add}>
         <label className="hd-field-col">
-          Address
+          {tr("Address")}
           <input value={v.addr} onChange={(e) => set({ addr: e.target.value, url: validURL(e.target.value) ? e.target.value.trim() : vRef.current.url }, 900)}
             required maxLength={2000} placeholder="10.0.0.20:8123" inputMode="url" autoFocus />
           <GuessLine {...look} onOpen={created ? undefined : openExisting} moveTo={v.cat}
             onMove={look.guess?.existing && (groupOf(look.guess.existing.key) !== v.cat || look.guess.existing.hidden) ? moveExisting : undefined} />
         </label>
         <label className="hd-field-col">
-          Name
-          <input value={v.name} onChange={(e) => set({ name: e.target.value }, 700)} required maxLength={80} placeholder="Filled in from the address" />
+          {tr("Name")}
+          <input value={v.name} onChange={(e) => set({ name: e.target.value }, 700)} required maxLength={80} placeholder={tr("Filled in from the address")} />
         </label>
         <div className="hd-field-col">
-          Group
+          {tr("Group")}
           <GroupPicker value={v.cat} groups={groups} onChange={(cat) => set({ cat }, 0)} />
         </div>
         <Toggle checked={v.pinned} onChange={(pinned) => set({ pinned }, 0)}>
-          <Icon name="pin" size={14} /> In Favorites, at the top
+          <Icon name="pin" size={14} /> {tr("In Favorites, at the top")}
         </Toggle>
       </form>
       {err && <p className="error small">{err}</p>}

@@ -9,6 +9,7 @@ import { api, type HomeInfo, type HomeTile, type InfoKind, type WidgetConfig, ty
 import { IconPicker, WidgetEditor, WidgetList } from "./HomeWidgets";
 import { Choice, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, type DragKind, type DragState } from "./homeDrag";
+import { t } from "./i18n";
 import { Menu } from "./Menu";
 import { Icon, Logo } from "./Icons";
 
@@ -67,13 +68,13 @@ function Search({ s, edit }: { s: Record<string, string>; edit: boolean }) {
   return (
     <form className="info-search" onSubmit={go} role="search">
       <Icon name="search" size={15} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${cur === "custom" ? "the web" : searchProviders[cur]?.name ?? ""}`}
-        aria-label="Search the web" autoFocus={s.focus === "true" && !edit} data-no-quick-launch="" tabIndex={edit ? -1 : undefined} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={cur === "custom" ? t("Search the web") : t("Search {name}", { name: searchProviders[cur]?.name ?? "" })}
+        aria-label={t("Search the web")} autoFocus={s.focus === "true" && !edit} data-no-quick-launch="" tabIndex={edit ? -1 : undefined} />
       {list.length > 1 && (
-        <select value={cur} onChange={(e) => setProv(e.target.value)} aria-label="Search with" tabIndex={edit ? -1 : undefined}>
+        <select value={cur} onChange={(e) => setProv(e.target.value)} aria-label={t("Search with")} tabIndex={edit ? -1 : undefined}>
           {list.map((p) => (
             <option key={p} value={p}>
-              {p === "custom" ? "Custom" : searchProviders[p]?.name}
+              {p === "custom" ? t("Custom") : searchProviders[p]?.name}
             </option>
           ))}
         </select>
@@ -86,7 +87,7 @@ function InfoView({ it, edit }: { it: HomeInfo; edit: boolean }) {
   const s = it.settings ?? {};
   switch (it.kind) {
     case "greeting":
-      return <span className={`info-text info-greeting info-size-${s.size || "xl"}`}>{s.text || "Hello"}</span>;
+      return <span className={`info-text info-greeting info-size-${s.size || "xl"}`}>{s.text || t("Hello")}</span>;
     case "datetime":
       return <Clock s={s} />;
     case "logo":
@@ -110,16 +111,16 @@ function InfoView({ it, edit }: { it: HomeInfo; edit: boolean }) {
 }
 
 export const kindName: Record<InfoKind, string> = {
-  greeting: "Greeting",
-  datetime: "Date and time",
-  logo: "Logo",
-  search: "Web search",
-  widget: "Widget",
+  greeting: t("Greeting"),
+  datetime: t("Date and time"),
+  logo: t("Logo"),
+  search: t("Web search"),
+  widget: t("Widget"),
 };
 
 /** What a new item starts with (it's added at once and opened to edit). */
 export const infoDefaults: Record<Exclude<InfoKind, "widget">, Record<string, string>> = {
-  greeting: { text: "Hello" },
+  greeting: { text: t("Hello") },
   datetime: {},
   logo: {},
   search: { provider: "duckduckgo" },
@@ -147,7 +148,7 @@ export function InfoStrip({ items, edit, drag, start, editing, drafts, previews,
   const byId = new Map(items.map((i) => [String(i.id), i]));
   const ids = arrange("info", items.map((i) => String(i.id)), d);
   return (
-    <section className={`info-strip ${edit ? "info-strip-edit" : ""}`} aria-label="Info strip" {...(edit ? dndList("info", "info") : {})}>
+    <section className={`info-strip ${edit ? "info-strip-edit" : ""}`} aria-label={t("Info strip")} {...(edit ? dndList("info", "info") : {})}>
       {ids.map((key, i) => {
         const base = byId.get(key)!;
         const draft = drafts.get(base.id);
@@ -159,12 +160,12 @@ export function InfoStrip({ items, edit, drag, start, editing, drafts, previews,
             {...(edit ? dndItem("info", "info", key, i, "x") : {})}
             onPointerDown={edit ? (e) => start(e, "info", key) : undefined}
             onClick={edit ? () => onEdit(it.id) : undefined}
-            title={edit ? `${kindName[it.kind]}: drag to move, click to edit` : undefined}>
+            title={edit ? t("{kind}: drag to move, click to edit", { kind: kindName[it.kind] }) : undefined}>
             <InfoView it={it} edit={edit} />
             {edit && (
               <span className="info-tools">
-                <button type="button" className="icon-btn ghost dnd-grip" aria-label={`Move ${kindName[it.kind]} (drag, or the arrow keys)`}
-                  title="Drag to move" onPointerDown={(e) => start(e, "info", key, true)} onClick={(e) => e.stopPropagation()}
+                <button type="button" className="icon-btn ghost dnd-grip" aria-label={t("Move {name} (drag, or the arrow keys)", { name: kindName[it.kind] })}
+                  title={t("Drag to move")} onPointerDown={(e) => start(e, "info", key, true)} onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
                     const s = arrowStep(e);
                     if (s) (e.preventDefault(), onKeyMove(it.id, s));
@@ -172,7 +173,7 @@ export function InfoStrip({ items, edit, drag, start, editing, drafts, previews,
                   <Icon name="grip" size={14} />
                 </button>
                 {it.kind !== "widget" && (
-                  <button type="button" className="icon-btn ghost" aria-label={`Remove ${kindName[it.kind]}`} title="Remove"
+                  <button type="button" className="icon-btn ghost" aria-label={t("Remove {name}", { name: kindName[it.kind] })} title={t("Remove")}
                     onClick={(e) => (e.stopPropagation(), onRemove(it))}>
                     <Icon name="trash" size={13} />
                   </button>
@@ -183,10 +184,10 @@ export function InfoStrip({ items, edit, drag, start, editing, drafts, previews,
         );
       })}
       {edit && items.length < 16 && (
-        <Menu className="info-add" title="Add to the info strip" align="left"
+        <Menu className="info-add" title={t("Add to the info strip")} align="left"
           label={
             <>
-              <Icon name="plus" size={14} /> {items.length ? "Add" : "Add a greeting, clock, search or widget to the top of the page"}
+              <Icon name="plus" size={14} /> {items.length ? t("Add") : t("Add a greeting, clock, search or widget to the top of the page")}
             </>
           }>
           {(["greeting", "datetime", "logo", "search"] as const).map((k) => (
@@ -196,8 +197,8 @@ export function InfoStrip({ items, edit, drag, start, editing, drafts, previews,
           ))}
           {canAddWidget && (
             <button type="button" role="menuitem" onClick={() => onAdd("widget")}>
-              A widget
-              <small>This host's resources, Glances, the weather, stocks…</small>
+              {t("A widget")}
+              <small>{t("This host's resources, Glances, the weather, stocks…")}</small>
             </button>
           )}
         </Menu>
@@ -219,9 +220,9 @@ function InfoFields({ kind, s, onChange }: {
   };
   const size = (dflt: string) => (
     <label className="hd-field">
-      <span className="hd-label">Size</span>
+      <span className="hd-label">{t("Size")}</span>
       <select value={s.size ?? ""} onChange={(e) => set("size", e.target.value)}>
-        <option value="">usual ({dflt})</option>
+        <option value="">{t("usual ({size})", { size: dflt })}</option>
         {sizes.map((z) => (
           <option key={z}>{z}</option>
         ))}
@@ -246,8 +247,8 @@ function InfoFields({ kind, s, onChange }: {
       return (
         <>
           <label className="hd-field-col">
-            Text
-            <input value={s.text ?? ""} onChange={(e) => set("text", e.target.value, 500)} maxLength={120} placeholder="Hello" />
+            {t("Text")}
+            <input value={s.text ?? ""} onChange={(e) => set("text", e.target.value, 500)} maxLength={120} placeholder={t("Hello")} />
           </label>
           {size("xl")}
         </>
@@ -256,32 +257,32 @@ function InfoFields({ kind, s, onChange }: {
       return (
         <>
           <label className="hd-field">
-            <span className="hd-label">Date</span>
+            <span className="hd-label">{t("Date")}</span>
             <select value={(fmt.dateStyle as string) ?? ""} onChange={(e) => setFmt("dateStyle", e.target.value)}>
-              <option value="">none</option>
-              <option value="short">short</option>
-              <option value="medium">medium</option>
-              <option value="long">long</option>
-              <option value="full">full</option>
+              <option value="">{t("none")}</option>
+              <option value="short">{t("short")}</option>
+              <option value="medium">{t("medium")}</option>
+              <option value="long">{t("long")}</option>
+              <option value="full">{t("full")}</option>
             </select>
           </label>
           <label className="hd-field">
-            <span className="hd-label">Time</span>
+            <span className="hd-label">{t("Time")}</span>
             <select value={(fmt.timeStyle as string) ?? ""} onChange={(e) => setFmt("timeStyle", e.target.value)}>
-              <option value="">none</option>
-              <option value="short">hours and minutes</option>
-              <option value="medium">with seconds</option>
-              <option value="long">with the time zone</option>
+              <option value="">{t("none")}</option>
+              <option value="short">{t("hours and minutes")}</option>
+              <option value="medium">{t("with seconds")}</option>
+              <option value="long">{t("with the time zone")}</option>
             </select>
           </label>
           <div className="hd-field">
-            <span className="hd-label">Clock</span>
-            <Choice label="Clock" value={fmt.hour12 === undefined ? "" : String(fmt.hour12)} onChange={(v) => setFmt("hour12", v)}
-              options={[{ value: "", label: "Locale's" }, { value: "false", label: "24-hour" }, { value: "true", label: "12-hour" }]} />
+            <span className="hd-label">{t("Clock")}</span>
+            <Choice label={t("Clock")} value={fmt.hour12 === undefined ? "" : String(fmt.hour12)} onChange={(v) => setFmt("hour12", v)}
+              options={[{ value: "", label: t("Locale's") }, { value: "false", label: t("24-hour") }, { value: "true", label: t("12-hour") }]} />
           </div>
           <label className="hd-field">
-            <span className="hd-label">Locale</span>
-            <input value={s.locale ?? ""} onChange={(e) => set("locale", e.target.value, 600)} placeholder="the browser's" maxLength={20} />
+            <span className="hd-label">{t("Locale")}</span>
+            <input value={s.locale ?? ""} onChange={(e) => set("locale", e.target.value, 600)} placeholder={t("the browser's")} maxLength={20} />
           </label>
           {size("md")}
         </>
@@ -289,13 +290,13 @@ function InfoFields({ kind, s, onChange }: {
     case "logo":
       return (
         <IconPicker t={fakeTile} choice={s.icon ?? ""} onChoice={(v) => set("icon", v)} onChanged={() => undefined} bundledOnly
-          automatic="Rackward's logo" />
+          automatic={t("Rackward's logo")} />
       );
     case "search":
       return (
         <>
           <div className="hd-field-col">
-            Search with
+            {t("Search with")}
             <span className="hd-checks">
               {Object.entries(searchProviders).map(([k, p]) => (
                 <label key={k} className="check">
@@ -303,32 +304,32 @@ function InfoFields({ kind, s, onChange }: {
                 </label>
               ))}
               <label className="check">
-                <input type="checkbox" checked={providers.includes("custom")} onChange={(e) => toggleProv("custom", e.target.checked)} /> Custom
+                <input type="checkbox" checked={providers.includes("custom")} onChange={(e) => toggleProv("custom", e.target.checked)} /> {t("Custom")}
               </label>
             </span>
-            <span className="muted small">More than one shows a picker next to the box.</span>
+            <span className="muted small">{t("More than one shows a picker next to the box.")}</span>
           </div>
           {providers.includes("custom") && (
             <label className="hd-field-col">
-              Custom search address (the words are added at the end)
+              {t("Custom search address (the words are added at the end)")}
               <input value={s.url ?? ""} onChange={(e) => set("url", e.target.value, 800)} placeholder="https://search.example/?q=" maxLength={500} />
             </label>
           )}
           <div className="hd-field">
-            <span className="hd-label">Results open in</span>
-            <Choice label="Results open in" value={s.target === "_self" ? "_self" : "_blank"} onChange={(v) => set("target", v === "_blank" ? "" : v)}
-              options={[{ value: "_blank", label: "A new tab" }, { value: "_self", label: "This tab" }]} />
+            <span className="hd-label">{t("Results open in")}</span>
+            <Choice label={t("Results open in")} value={s.target === "_self" ? "_self" : "_blank"} onChange={(v) => set("target", v === "_blank" ? "" : v)}
+              options={[{ value: "_blank", label: t("A new tab") }, { value: "_self", label: t("This tab") }]} />
           </div>
           <Toggle checked={s.focus === "true"} onChange={(v) => set("focus", v ? "true" : "")}>
-            Put the cursor in it when Home opens
+            {t("Put the cursor in it when Home opens")}
           </Toggle>
-          <p className="muted small">Your browser opens the results page. Rackward sends nothing you type anywhere.</p>
+          <p className="muted small">{t("Your browser opens the results page. Rackward sends nothing you type anywhere.")}</p>
         </>
       );
   }
 }
 
-const infoTile = { key: "info", kind: "link", name: "Info strip", category: "", url: "", status: "", uptime_24h: null,
+const infoTile = { key: "info", kind: "link", name: t("Info strip"), category: "", url: "", status: "", uptime_24h: null,
   latency_ms: null, hidden: false, pinned: false, position: 0, widgets: [] } as HomeTile;
 
 /** The drawer for one info item, or for a new info widget (item undefined). */
@@ -368,48 +369,48 @@ export function InfoDrawer({ item, defs, configs, onDraft, onPreview, onChanged,
 
   if (!item) {
     return (
-      <Drawer title="Add a widget to the info strip" sub="Pick what it reads; its values show here as soon as it can read them." onClose={onClose}>
+      <Drawer title={t("Add a widget to the info strip")} sub={t("Pick what it reads; its values show here as soon as it can read them.")} onClose={onClose}>
         {defs ? (
           <WidgetEditor t={infoTile} defs={defs} info onClose={onClose} onSaved={onChanged} />
         ) : (
-          <p className="muted">Loading the widget kinds…</p>
+          <p className="muted">{t("Loading the widget kinds…")}</p>
         )}
       </Drawer>
     );
   }
   if (item.kind === "widget") {
     return (
-      <Drawer title={item.widget?.name ?? "Widget"} sub="In the info strip" status={<SaveStatus state={saver.state} error={saver.error} />}
+      <Drawer title={item.widget?.name ?? t("Widget")} sub={t("In the info strip")} status={<SaveStatus state={saver.state} error={saver.error} />}
         onClose={() => void close()}>
         <label className="hd-field-col">
-          Label <span className="muted small">shown above its values</span>
-          <input value={s.label ?? ""} onChange={(e) => change(e.target.value ? { label: e.target.value } : {}, 600)} maxLength={60} placeholder="none" />
+          {t("Label")} <span className="muted small">{t("shown above its values")}</span>
+          <input value={s.label ?? ""} onChange={(e) => change(e.target.value ? { label: e.target.value } : {}, 600)} maxLength={60} placeholder={t("none")} />
         </label>
         {defs && cfg ? (
           <WidgetEditor t={infoTile} defs={defs} cfg={cfg} info onClose={() => void close()} onSaved={onChanged}
             onPreview={(v) => onPreview(cfg.id, v)} onRemove={() => onRemove(item)} />
         ) : (
-          <p className="muted">Loading the widget…</p>
+          <p className="muted">{t("Loading the widget…")}</p>
         )}
       </Drawer>
     );
   }
   return (
-    <Drawer title={kindName[item.kind]} sub="In the info strip: changes show as you make them." status={<SaveStatus state={saver.state} error={saver.error} />}
+    <Drawer title={kindName[item.kind]} sub={t("In the info strip: changes show as you make them.")} status={<SaveStatus state={saver.state} error={saver.error} />}
       onClose={() => void close()}
       footer={
         <>
           <button type="button" className="primary" onClick={() => void close()}>
-            Done
+            {t("Done")}
           </button>
           <span className="spacer" />
           <button type="button" className="danger" onClick={() => onRemove(item)}>
-            <Icon name="trash" size={14} /> Remove
+            <Icon name="trash" size={14} /> {t("Remove")}
           </button>
         </>
       }>
       <InfoFields kind={item.kind} s={s} onChange={change} />
-      {saver.state === "error" && <p className="error small">{saver.error || errText(null, "Could not save.")}</p>}
+      {saver.state === "error" && <p className="error small">{saver.error || errText(null, t("Could not save."))}</p>}
     </Drawer>
   );
 }

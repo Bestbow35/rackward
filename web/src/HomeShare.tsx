@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, HttpError, type LayoutShare } from "./api";
 import { CopyButton } from "./CopyButton";
 import { Drawer, errText } from "./HomeDrawer";
+import { tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 
 /** The file's name: rackward-layout[-<layout>].yaml. */
@@ -22,7 +23,7 @@ export function ShareDrawer({ layout, onClose }: { layout: string; onClose: () =
     api
       .shareLayout()
       .then(setText)
-      .catch((x) => setErr(errText(x, "Could not write the layout.")));
+      .catch((x) => setErr(errText(x, tr("Could not write the layout."))));
   }, []);
   const download = () => {
     if (text === null) return;
@@ -34,26 +35,26 @@ export function ShareDrawer({ layout, onClose }: { layout: string; onClose: () =
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <Drawer title="Share this layout" wide
-      sub="The file below is all that is shared: page settings, groups and where each app goes. No addresses, names, keys, links, bookmarks, widgets or notes."
+    <Drawer title={tr("Share this layout")} wide
+      sub={tr("The file below is all that is shared: page settings, groups and where each app goes. No addresses, names, keys, links, bookmarks, widgets or notes.")}
       onClose={onClose}
       footer={
         <>
           <button type="button" className="primary" disabled={text === null} onClick={download}>
-            <Icon name="download" size={14} /> Download this file
+            <Icon name="download" size={14} /> {tr("Download this file")}
           </button>
-          {text !== null && <CopyButton text={text} label="Copy" title="the shared layout" />}
+          {text !== null && <CopyButton text={text} label={tr("Copy")} title={tr("the shared layout")} />}
           <button type="button" onClick={onClose}>
-            Close
+            {tr("Close")}
           </button>
         </>
       }>
       {err && <p className="error small">{err}</p>}
-      {text === null && !err && <p className="muted small">Writing the layout…</p>}
+      {text === null && !err && <p className="muted small">{tr("Writing the layout…")}</p>}
       {text !== null && (
         <>
-          <p className="muted small">Group and tab names are yours: read them before you post the file.</p>
-          <pre className="hs-file" tabIndex={0} aria-label="The shared layout, exactly as it is downloaded">
+          <p className="muted small">{tr("Group and tab names are yours: read them before you post the file.")}</p>
+          <pre className="hs-file" tabIndex={0} aria-label={tr("The shared layout, exactly as it is downloaded")}>
             {text}
           </pre>
         </>
@@ -77,14 +78,14 @@ export function ImportShareDrawer({ onApplied, onClose }: { onApplied: (version:
     try {
       setPlan(await api.checkSharedLayout(t));
     } catch (x) {
-      setErr(errText(x, "Could not read the layout."));
+      setErr(errText(x, tr("Could not read the layout.")));
     } finally {
       setBusy(false);
     }
   };
   const pick = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 1 << 20) return setErr("The file is larger than 1 MiB: not a shared layout.");
+    if (f.size > 1 << 20) return setErr(tr("The file is larger than 1 MiB: not a shared layout."));
     const t = await f.text();
     setText(t);
     await check(t);
@@ -95,13 +96,13 @@ export function ImportShareDrawer({ onApplied, onClose }: { onApplied: (version:
     setErr("");
     try {
       const res = await api.importSharedLayout(text, plan.changes);
-      if (res.problems.length) setErr(`${res.problems.length} of the changes failed: ${res.problems.map((p) => p.text).join("; ")}`);
+      if (res.problems.length) setErr(tr("{n} of the changes failed: {why}", { n: res.problems.length, why: res.problems.map((p) => p.text).join("; ") }));
       onApplied(res.version, res.done.length);
     } catch (x) {
       if (x instanceof HttpError && x.status === 409) {
-        setNote("Home changed while this was open. This is what the layout changes now.");
+        setNote(tr("Home changed while this was open. This is what the layout changes now."));
         await check(text);
-      } else setErr(errText(x, "Could not import the layout."));
+      } else setErr(errText(x, tr("Could not import the layout.")));
     } finally {
       setBusy(false);
     }
@@ -110,35 +111,35 @@ export function ImportShareDrawer({ onApplied, onClose }: { onApplied: (version:
   const ready = plan && plan.problems.length === 0;
   const none = ready && plan.changes.length === 0;
   return (
-    <Drawer title="Import a shared layout" sub="Someone's layout, laid over your Home. Nothing changes until you apply it." onClose={onClose}
+    <Drawer title={tr("Import a shared layout")} sub={tr("Someone's layout, laid over your Home. Nothing changes until you apply it.")} onClose={onClose}
       footer={
         <>
           <button type="button" className="primary" disabled={busy || !ready || !!none} onClick={() => void apply()}>
-            {busy ? "Working…" : ready && !none ? `Apply ${plan.changes.length} ${plan.changes.length === 1 ? "change" : "changes"}` : "Apply"}
+            {busy ? tr("Working…") : ready && !none ? tn(plan.changes.length, "Apply {n} change", "Apply {n} changes") : tr("Apply")}
           </button>
           <button type="button" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </button>
         </>
       }>
       <div className="hs-pick">
         <button type="button" onClick={() => file.current?.click()} disabled={busy}>
-          <Icon name="upload" size={14} /> Choose a file
+          <Icon name="upload" size={14} /> {tr("Choose a file")}
         </button>
-        <span className="muted small">or paste it below</span>
+        <span className="muted small">{tr("or paste it below")}</span>
         <input ref={file} type="file" accept=".yaml,.yml,text/yaml,application/yaml" hidden
           onChange={(e) => void pick(e.target.files?.[0])} />
       </div>
       <textarea className="hs-paste" value={text} rows={6} spellCheck={false} placeholder="rackward: layout/1"
-        aria-label="The shared layout" onChange={(e) => (setText(e.target.value), setPlan(null))} />
+        aria-label={tr("The shared layout")} onChange={(e) => (setText(e.target.value), setPlan(null))} />
       <button type="button" disabled={busy || !text.trim()} onClick={() => void check(text)}>
-        Look at what it changes
+        {tr("Look at what it changes")}
       </button>
       {note && <p className="callout small" role="status">{note}</p>}
       {err && <p className="error small">{err}</p>}
       {plan && plan.problems.length > 0 && (
         <>
-          <p className="small">It can't be imported:</p>
+          <p className="small">{tr("It can't be imported:")}</p>
           <ul className="hy-problems small">
             {plan.problems.map((p, i) => (
               <li key={i}>{p.text}</li>
@@ -148,7 +149,7 @@ export function ImportShareDrawer({ onApplied, onClose }: { onApplied: (version:
       )}
       {ready && (
         <>
-          <h3 className="ha-h">Matched ({plan.matched.length})</h3>
+          <h3 className="ha-h">{tr("Matched ({n})", { n: plan.matched.length })}</h3>
           {plan.matched.length ? (
             <ul className="hs-list small">
               {plan.matched.map((m, i) => (
@@ -156,33 +157,32 @@ export function ImportShareDrawer({ onApplied, onClose }: { onApplied: (version:
               ))}
             </ul>
           ) : (
-            <p className="muted small">None of its apps are on your Home.</p>
+            <p className="muted small">{tr("None of its apps are on your Home.")}</p>
           )}
           {plan.missing.length > 0 && (
             <>
-              <h3 className="ha-h">Not on your Home ({plan.missing.length})</h3>
-              <p className="muted small">{plan.missing.join(", ")}: left out.</p>
+              <h3 className="ha-h">{tr("Not on your Home ({n})", { n: plan.missing.length })}</h3>
+              <p className="muted small">{tr("{names}: left out.", { names: plan.missing.join(", ") })}</p>
             </>
           )}
           {plan.staying.length > 0 && (
             <>
-              <h3 className="ha-h">Stay where they are ({plan.staying.length})</h3>
+              <h3 className="ha-h">{tr("Stay where they are ({n})", { n: plan.staying.length })}</h3>
               <p className="muted small">{plan.staying.join(", ")}</p>
             </>
           )}
           {none ? (
-            <p className="muted small">Your Home is already laid out this way: there's nothing to change.</p>
+            <p className="muted small">{tr("Your Home is already laid out this way: there's nothing to change.")}</p>
           ) : (
             <>
-              <h3 className="ha-h">What changes</h3>
+              <h3 className="ha-h">{tr("What changes")}</h3>
               <ul className="hy-changes ha-changes small">
                 {plan.changes.map((c, i) => (
                   <li key={i}>{c}</li>
                 ))}
               </ul>
               <p className="muted small">
-                Names, icons, widgets, keys, links and bookmarks stay as they are. Home is saved as a version first: Undo, or Edit → More →
-                Versions, puts it back.
+                {tr("Names, icons, widgets, keys, links and bookmarks stay as they are. Home is saved as a version first: Undo, or Edit → More → Versions, puts it back.")}
               </p>
             </>
           )}

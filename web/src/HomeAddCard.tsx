@@ -6,7 +6,9 @@ import { api, type WidgetDefs } from "./api";
 import { GroupPicker } from "./HomeCardEditor";
 import { blankSettings } from "./HomeWidgets";
 import { Drawer, errText } from "./HomeDrawer";
+import { t } from "./i18n";
 import { Icon } from "./Icons";
+import { rich } from "./rich";
 import { useUI } from "./uiSettings";
 
 interface Kind {
@@ -20,24 +22,24 @@ interface Kind {
 }
 
 export const cardKinds: Kind[] = [
-  { slug: "openmeteo", name: "Weather", icon: "weather", text: "Now and the next days, for any place", fields: ["forecast"] },
-  { slug: "calendar", name: "Calendar", icon: "calendar", text: "What Sonarr, Radarr, Lidarr and your own calendars (iCal) have coming" },
-  { slug: "clock", name: "Clock", icon: "clock", text: "The time here or in up to three places" },
-  { slug: "note", name: "Note", icon: "note", text: "Your own text: a reminder, a phone number, links" },
-  { slug: "attention", name: "Needs attention", icon: "alerts", text: "Everything down, full, failing or stuck, with no alert to set up" },
-  { slug: "overview", name: "Network overview", icon: "map", text: "Devices up, guests running, Wi-Fi clients, the fullest storage" },
-  { slug: "resources", name: "This host", icon: "health", text: "CPU, memory, disks and network of the machine Rackward runs on" },
-  { slug: "feed", name: "News feed", icon: "rss", text: "The latest from any RSS or Atom feed" },
-  { slug: "mjpeg", name: "Camera", icon: "camera", text: "A live picture from a camera that streams MJPEG" },
-  { slug: "iframe", name: "A web page", icon: "layout", text: "Another page shown inside a card, like a Grafana panel" },
-  { slug: "customapi", name: "Numbers from an API", icon: "code", text: "Values picked from any JSON answer" },
+  { slug: "openmeteo", name: t("Weather"), icon: "weather", text: t("Now and the next days, for any place"), fields: ["forecast"] },
+  { slug: "calendar", name: t("Calendar"), icon: "calendar", text: t("What Sonarr, Radarr, Lidarr and your own calendars (iCal) have coming") },
+  { slug: "clock", name: t("Clock"), icon: "clock", text: t("The time here or in up to three places") },
+  { slug: "note", name: t("Note"), icon: "note", text: t("Your own text: a reminder, a phone number, links") },
+  { slug: "attention", name: t("Needs attention"), icon: "alerts", text: t("Everything down, full, failing or stuck, with no alert to set up") },
+  { slug: "overview", name: t("Network overview"), icon: "map", text: t("Devices up, guests running, Wi-Fi clients, the fullest storage") },
+  { slug: "resources", name: t("This host"), icon: "health", text: t("CPU, memory, disks and network of the machine Rackward runs on") },
+  { slug: "feed", name: t("News feed"), icon: "rss", text: t("The latest from any RSS or Atom feed") },
+  { slug: "mjpeg", name: t("Camera"), icon: "camera", text: t("A live picture from a camera that streams MJPEG") },
+  { slug: "iframe", name: t("A web page"), icon: "layout", text: t("Another page shown inside a card, like a Grafana panel") },
+  { slug: "customapi", name: t("Numbers from an API"), icon: "code", text: t("Values picked from any JSON answer") },
 ];
 
 /** A card's drawing when it has no icon of its own: its first widget's kind. */
 export const cardGlyph = (slug?: string) => cardKinds.find((k) => k.slug === slug)?.icon ?? "layout";
 
 /** Where a new card goes when no group was asked for. */
-const ownGroup = "At a glance";
+const ownGroup = t("At a glance");
 
 export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade, onClose }: {
   groups: string[];
@@ -77,7 +79,7 @@ export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade
     setBusy(k.slug);
     try {
       if (!d) d = (await allow())?.defs.find((x) => x.slug === k.slug);
-      if (!d) throw new Error("Internet widgets could not be switched on: try it under Settings.");
+      if (!d) throw new Error(t("Internet widgets could not be switched on: try it under Settings."));
       const { key } = await api.addLink({ name: k.name, url: "", category: cat, pinned: false, card: true });
       // Nothing to fill in: its widget goes on at once.
       const asks = d.inputs.some((i) => i.required && !i.default) || !d.no_url;
@@ -88,17 +90,17 @@ export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade
       }
       onMade(key, asks ? k.slug : undefined);
     } catch (x) {
-      setErr(x instanceof Error && !("status" in x) ? x.message : errText(x, "Could not add the card."));
+      setErr(x instanceof Error && !("status" in x) ? x.message : errText(x, t("Could not add the card.")));
       setBusy("");
     }
   };
 
   return (
-    <Drawer title="Add a card" sub="A link to an app, or a card that needs no app at all." onClose={onClose}
-      footer={<button type="button" onClick={onClose}>Close</button>}>
+    <Drawer title={t("Add a card")} sub={t("A link to an app, or a card that needs no app at all.")} onClose={onClose}
+      footer={<button type="button" onClick={onClose}>{t("Close")}</button>}>
       <section className="hd-sec">
         <div className="hd-field-col">
-          Group
+          {t("Group")}
           <GroupPicker value={cat} groups={groups} onChange={setCat} />
         </div>
       </section>
@@ -108,8 +110,8 @@ export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade
             <button type="button" onClick={() => onLink(group || (cat !== ownGroup && cat !== own ? cat : undefined))} disabled={!!busy}>
               <Icon name="external" size={20} />
               <span>
-                <b>An app or website</b>
-                <small>A link by its address; Rackward fills in its name and icon</small>
+                <b>{t("An app or website")}</b>
+                <small>{t("A link by its address; Rackward fills in its name and icon")}</small>
               </span>
             </button>
           </li>
@@ -119,7 +121,7 @@ export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade
                 <Icon name={k.icon} size={20} />
                 <span>
                   <b>{k.name}</b>
-                  <small>{busy === k.slug ? "Adding…" : k.text}</small>
+                  <small>{busy === k.slug ? t("Adding…") : k.text}</small>
                 </span>
               </button>
               {k.slug === "openmeteo" && ask && (
@@ -127,16 +129,14 @@ export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade
                   <Icon name="info" />
                   <div>
                     <p className="small">
-                      The weather comes from <b>Open-Meteo</b>, a free service on the internet that needs no account. It gets the
-                      place you pick, every few minutes while Home is open. This also lets you add Rackward's other internet
-                      widgets; each calls out only once you add it. Switch it off again under Settings.
+                      {rich("The weather comes from {service}, a free service on the internet that needs no account. It gets the place you pick, every few minutes while Home is open. This also lets you add Rackward's other internet widgets; each calls out only once you add it. Switch it off again under Settings.", { service: <b>Open-Meteo</b> })}
                     </p>
                     <span className="hd-inline">
                       <button type="button" className="primary" disabled={!!busy} onClick={() => void pick(k, true)}>
-                        Allow it and add the weather
+                        {t("Allow it and add the weather")}
                       </button>
                       <button type="button" onClick={() => setAsk(false)}>
-                        Not now
+                        {t("Not now")}
                       </button>
                     </span>
                   </div>
@@ -146,7 +146,7 @@ export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade
           ))}
         </ul>
         <p className="muted small">
-          Any of Rackward's widgets can sit on such a card too: open the card and use <em>Add a widget</em>.
+          {rich("Any of Rackward's widgets can sit on such a card too: open the card and use {add}.", { add: <em>{t("Add a widget")}</em> })}
         </p>
       </section>
       {err && <p className="error small">{err}</p>}

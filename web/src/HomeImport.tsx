@@ -5,33 +5,35 @@
 // replace, then import. Keys go into the widgets, sealed, and never come back.
 import { useState } from "react";
 import { api, HttpError, type ImportFiles, type ImportPlan, type ImportResult, type ImportWidget } from "./api";
+import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { takeFiles } from "./files";
+import { rich } from "./rich";
 
 const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x.message : dflt);
 
 const fileNames: { key: keyof ImportFiles; name: string; about: string }[] = [
-  { key: "services", name: "services.yaml", about: "groups and cards, with their widgets" },
-  { key: "bookmarks", name: "bookmarks.yaml", about: "bookmark groups" },
-  { key: "widgets", name: "widgets.yaml", about: "the info strip" },
-  { key: "settings", name: "settings.yaml", about: "title, layout, tabs, background" },
+  { key: "services", name: "services.yaml", about: t("groups and cards, with their widgets") },
+  { key: "bookmarks", name: "bookmarks.yaml", about: t("bookmark groups") },
+  { key: "widgets", name: "widgets.yaml", about: t("the info strip") },
+  { key: "settings", name: "settings.yaml", about: t("title, layout, tabs, background") },
 ];
 
 const lookNames: Record<string, string> = {
-  title: "title", tabs: "tabs", target: "how cards open", status: "status style", stats: "stats",
-  equal_heights: "rows as tall as the tallest card", full_width: "full width", max_group_columns: "group columns",
-  bg_blur: "background blur", bg_saturate: "background saturation", bg_brightness: "background brightness",
-  bg_opacity: "background opacity", card_blur: "card blur", header_style: "header style", quick_launch: "quick launch",
+  title: t("title"), tabs: t("tabs"), target: t("how cards open"), status: t("status style"), stats: t("stats"),
+  equal_heights: t("rows as tall as the tallest card"), full_width: t("full width"), max_group_columns: t("group columns"),
+  bg_blur: t("background blur"), bg_saturate: t("background saturation"), bg_brightness: t("background brightness"),
+  bg_opacity: t("background opacity"), card_blur: t("card blur"), header_style: t("header style"), quick_launch: t("quick launch"),
 };
 
 function WidgetLine({ w }: { w: ImportWidget }) {
   return (
     <li className={w.problem ? "muted" : ""}>
       <Icon name="health" size={13} /> {w.name ?? w.type}
-      {w.borrow && <span className="good"> · uses {w.borrow}</span>}
-      {w.keys && w.keys.length > 0 && <span className="muted"> · key from the file</span>}
-      {w.missing && w.missing.length > 0 && <span className="warn-text"> · left out: add it with its {w.missing.join(", ")} afterwards</span>}
-      {w.problem && <span className="warn-text"> · not added: {w.problem}</span>}
+      {w.borrow && <span className="good"> · {t("uses {app}", { app: w.borrow })}</span>}
+      {w.keys && w.keys.length > 0 && <span className="muted"> · {t("key from the file")}</span>}
+      {w.missing && w.missing.length > 0 && <span className="warn-text"> · {t("left out: add it with its {keys} afterwards", { keys: w.missing.join(", ") })}</span>}
+      {w.problem && <span className="warn-text"> · {t("not added: {why}", { why: w.problem })}</span>}
     </li>
   );
 }
@@ -52,7 +54,7 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
     for (const f of list) {
       const k = fileNames.find((n) => f.name.toLowerCase().startsWith(n.key))?.key;
       if (!k) {
-        setErr(`${f.name}: name it services, bookmarks, widgets or settings (.yaml)`);
+        setErr(t("{file}: name it services, bookmarks, widgets or settings (.yaml)", { file: f.name }));
         continue;
       }
       next[k] = await f.text();
@@ -68,7 +70,7 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
       const p = await api.previewImport(files, vars);
       setPlan(p);
     } catch (x) {
-      setErr(errText(x, "Could not read the files."));
+      setErr(errText(x, t("Could not read the files.")));
     } finally {
       setBusy(false);
     }
@@ -82,7 +84,7 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
       setPlan(null);
       onDone();
     } catch (x) {
-      setErr(errText(x, "Could not import."));
+      setErr(errText(x, t("Could not import.")));
     } finally {
       setBusy(false);
     }
@@ -99,18 +101,17 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
   return (
     <section className="card home-import" aria-labelledby="hi-title">
       <h3 id="hi-title">
-        Import from Homepage
+        {t("Import from Homepage")}
         <span className="spacer" />
-        <button type="button" className="icon-btn ghost" onClick={onClose} aria-label="Close">
+        <button type="button" className="icon-btn ghost" onClick={onClose} aria-label={t("Close")}>
           <Icon name="close" size={16} />
         </button>
       </h3>
       <p className="muted small">
-        Paste or upload Homepage's files. Nothing changes until you press <b>Import</b>. Cards Rackward already found are
-        matched by host and port; the others become links. Keys are sealed into the widgets and never shown again.
+        {rich("Paste or upload Homepage's files. Nothing changes until you press {import}. Cards Rackward already found are matched by host and port; the others become links. Keys are sealed into the widgets and never shown again.", { import: <b>{t("Import")}</b> })}
       </p>
       <label className="hi-upload">
-        <Icon name="download" size={15} /> Upload files
+        <Icon name="download" size={15} /> {t("Upload files")}
         <input type="file" multiple accept=".yaml,.yml,text/yaml" onChange={(e) => void load(takeFiles(e.target))} />
       </label>
       <div className="hi-files">
@@ -126,29 +127,29 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
       </div>
       {plan && plan.vars.length > 0 && (
         <fieldset className="hi-vars">
-          <legend>Values the files use</legend>
+          <legend>{t("Values the files use")}</legend>
           {plan.vars.map((v) => (
             <label key={v.name}>
               <code>{v.name}</code>
               {v.file ? (
                 <textarea rows={2} value={vars[v.name] ?? ""} onChange={(e) => setVars({ ...vars, [v.name]: e.target.value })}
-                  placeholder="paste the file's contents" autoComplete="off" spellCheck={false} />
+                  placeholder={t("paste the file's contents")} autoComplete="off" spellCheck={false} />
               ) : (
                 <input type="password" value={vars[v.name] ?? ""} onChange={(e) => setVars({ ...vars, [v.name]: e.target.value })}
-                  autoComplete="off" placeholder={v.set ? "given" : "its value"} />
+                  autoComplete="off" placeholder={v.set ? t("given") : t("its value")} />
               )}
             </label>
           ))}
-          <p className="muted small">Leave a key empty and its widget is left out: add it with the key later. Press Preview again after filling these in.</p>
+          <p className="muted small">{t("Leave a key empty and its widget is left out: add it with the key later. Press Preview again after filling these in.")}</p>
         </fieldset>
       )}
       <div className="tile-editor-actions">
         <button type="button" className={plan ? "" : "primary"} onClick={preview} disabled={busy || empty}>
-          Preview
+          {t("Preview")}
         </button>
         {plan && (
           <button type="button" className="primary" onClick={apply} disabled={busy}>
-            Import
+            {t("Import")}
           </button>
         )}
       </div>
@@ -164,10 +165,9 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
             </ul>
           )}
           <p>
-            <b>{plan.counts.groups}</b> groups · <b>{plan.counts.matched}</b> cards matched · <b>{plan.counts.links}</b> new links
-            {plan.counts.skipped > 0 && <> · <span className="warn-text">{plan.counts.skipped} skipped</span></>} ·{" "}
-            <b>{plan.counts.widgets}</b> widgets · <b>{plan.counts.bookmarks}</b> bookmarks · <b>{plan.counts.info}</b> in the info
-            strip
+            {rich("{groups} groups · {matched} cards matched · {links} new links", { groups: <b>{plan.counts.groups}</b>, matched: <b>{plan.counts.matched}</b>, links: <b>{plan.counts.links}</b> })}
+            {plan.counts.skipped > 0 && <> · <span className="warn-text">{t("{n} skipped", { n: plan.counts.skipped })}</span></>} ·{" "}
+            {rich("{widgets} widgets · {bookmarks} bookmarks · {info} in the info strip", { widgets: <b>{plan.counts.widgets}</b>, bookmarks: <b>{plan.counts.bookmarks}</b>, info: <b>{plan.counts.info}</b> })}
           </p>
           {plan.groups.filter((g) => g.cards.length > 0).map((g) => (
             <details key={g.name} open>
@@ -177,8 +177,8 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
                   <span className="muted small">
                     {" "}
                     · {g.layout.style}
-                    {g.layout.columns ? `, ${g.layout.columns} columns` : ""}
-                    {g.layout.tab ? `, tab ${g.layout.tab}` : ""}
+                    {g.layout.columns ? `, ${tn(g.layout.columns, "{n} column", "{n} columns")}` : ""}
+                    {g.layout.tab ? `, ${t("tab {name}", { name: g.layout.tab })}` : ""}
                   </span>
                 )}
               </summary>
@@ -188,11 +188,11 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
                     <b>{c.name}</b>{" "}
                     {c.action === "update" && (
                       <span className="good">
-                        → {c.match_name} {c.match_by === "container" ? "(by its container)" : c.match_by === "link" ? "(your link)" : ""}
+                        → {c.match_name} {c.match_by === "container" ? t("(by its container)") : c.match_by === "link" ? t("(your link)") : ""}
                       </span>
                     )}
-                    {c.action === "link" && <span className="muted">→ a new link to {c.href}</span>}
-                    {c.action === "skip" && <span className="warn-text">→ skipped: {c.why}</span>}
+                    {c.action === "link" && <span className="muted">→ {t("a new link to {url}", { url: c.href ?? "" })}</span>}
+                    {c.action === "skip" && <span className="warn-text">→ {t("skipped: {why}", { why: c.why ?? "" })}</span>}
                     {c.widgets.length > 0 && (
                       <ul>
                         {c.widgets.map((w, i) => (
@@ -207,11 +207,11 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
           ))}
           {plan.bookmarks.length > 0 && (
             <details>
-              <summary>Bookmarks</summary>
+              <summary>{t("Bookmarks")}</summary>
               <ul className="hi-cards">
                 {plan.bookmarks.map((g) => (
                   <li key={g.name}>
-                    <b>{g.name}</b>: {g.items.map((b) => b.name + (b.why ? ` (skipped: ${b.why})` : "")).join(", ")}
+                    <b>{g.name}</b>: {g.items.map((b) => b.name + (b.why ? ` (${t("skipped: {why}", { why: b.why })})` : "")).join(", ")}
                   </li>
                 ))}
               </ul>
@@ -219,25 +219,25 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
           )}
           {plan.info.length > 0 && (
             <details>
-              <summary>Info strip</summary>
+              <summary>{t("Info strip")}</summary>
               <ul className="hi-cards">
                 {plan.info.map((i, n) => (
                   <li key={n} className={i.problem ? "muted" : ""}>
                     {i.type}
-                    {i.widget?.missing && i.widget.missing.length > 0 && <span className="warn-text"> · left out: add it with its {i.widget.missing.join(", ")} afterwards</span>}
-                    {i.problem && <span className="warn-text"> · not added: {i.problem}</span>}
+                    {i.widget?.missing && i.widget.missing.length > 0 && <span className="warn-text"> · {t("left out: add it with its {keys} afterwards", { keys: i.widget.missing.join(", ") })}</span>}
+                    {i.problem && <span className="warn-text"> · {t("not added: {why}", { why: i.problem })}</span>}
                   </li>
                 ))}
               </ul>
             </details>
           )}
           {plan.look_changes.length > 0 && (
-            <p className="small">Page settings: {plan.look_changes.map((k) => lookNames[k] ?? k).join(", ")}.</p>
+            <p className="small">{t("Page settings: {names}.", { names: plan.look_changes.map((k) => lookNames[k] ?? k).join(", ") })}</p>
           )}
           {plan.unknown.length > 0 && (
             <details>
               <summary>
-                {plan.unknown.length} {plan.unknown.length === 1 ? "setting" : "settings"} Rackward doesn't take
+                {tn(plan.unknown.length, "{n} setting Rackward doesn't take", "{n} settings Rackward doesn't take")}
               </summary>
               <ul className="muted small">
                 {plan.unknown.map((u, i) => (
@@ -248,7 +248,7 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
           )}
           {plan.conflicts.length > 0 && (
             <fieldset className="hi-conflicts">
-              <legend>Already set in Rackward: tick what the import may replace</legend>
+              <legend>{t("Already set in Rackward: tick what the import may replace")}</legend>
               {plan.conflicts.map((c) => (
                 <label key={c.id} className="check">
                   <input type="checkbox" checked={over.has(c.id)} onChange={(e) => toggleOver(c.id, e.target.checked)} />
@@ -260,8 +260,7 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
             </fieldset>
           )}
           <label className="check">
-            <input type="checkbox" checked={hideOthers} onChange={(e) => setHideOthers(e.target.checked)} /> Hide the cards Rackward found
-            that the import doesn't name
+            <input type="checkbox" checked={hideOthers} onChange={(e) => setHideOthers(e.target.checked)} /> {t("Hide the cards Rackward found that the import doesn't name")}
           </label>
         </div>
       )}
@@ -269,13 +268,19 @@ export function HomeImport({ onClose, onDone }: { onClose: () => void; onDone: (
       {result && (
         <div className="hi-result">
           <p className="good">
-            Imported: {result.cards} cards, {result.links} links, {result.widgets} widgets, {result.bookmarks} bookmarks,{" "}
-            {result.info} info strip items{result.look ? ", page settings" : ""}
-            {result.hidden ? `; ${result.hidden} cards hidden` : ""}
-            {result.kept ? `; ${result.kept} existing choices kept` : ""}.
+            {t("Imported: {cards} cards, {links} links, {widgets} widgets, {bookmarks} bookmarks, {info} info strip items", {
+              cards: result.cards,
+              links: result.links,
+              widgets: result.widgets,
+              bookmarks: result.bookmarks,
+              info: result.info,
+            })}
+            {result.look ? `, ${t("page settings")}` : ""}
+            {result.hidden ? `; ${tn(result.hidden, "{n} card hidden", "{n} cards hidden")}` : ""}
+            {result.kept ? `; ${tn(result.kept, "{n} existing choice kept", "{n} existing choices kept")}` : ""}.
           </p>
           {result.keys_needed.length > 0 && (
-            <p className="warn-text small">Left out for a key the files didn't give (add them with the key): {result.keys_needed.join("; ")}.</p>
+            <p className="warn-text small">{t("Left out for a key the files didn't give (add them with the key): {names}.", { names: result.keys_needed.join("; ") })}</p>
           )}
           {result.problems.length > 0 && (
             <ul className="error small">

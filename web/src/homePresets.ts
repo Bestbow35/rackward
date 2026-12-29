@@ -3,6 +3,7 @@
 // YAML holds only the settings it set, and it never moves, hides or removes cards or groups. A card that chose its
 // own lines keeps them.
 import type { HomeLook } from "./api";
+import { t } from "./i18n";
 
 /** The settings a preset sets; every other one stays as it is. */
 export const PRESET_KEYS = ["card_size", "show_address", "show_device", "show_guest", "show_description", "live", "stats"] as const;
@@ -18,20 +19,20 @@ export interface Preset {
 export const PRESETS: Preset[] = [
   {
     name: "compact",
-    label: "Compact",
-    about: "Small cards with just their names and status: as much as possible on one screen",
+    label: t("Compact"),
+    about: t("Small cards with just their names and status: as much as possible on one screen"),
     look: { card_size: "sm", show_address: false, show_device: false, show_guest: false, show_description: false, live: false, stats: false },
   },
   {
     name: "comfortable",
-    label: "Comfortable",
-    about: "Rackward's usual cards, with every line and figure",
+    label: t("Comfortable"),
+    about: t("Rackward's usual cards, with every line and figure"),
     look: { card_size: "", show_address: true, show_device: true, show_guest: true, show_description: true, live: true, stats: true },
   },
   {
     name: "wall",
-    label: "Wall display",
-    about: "Large cards with descriptions and live figures, readable from across a room; no addresses or latency",
+    label: t("Wall display"),
+    about: t("Large cards with descriptions and live figures, readable from across a room; no addresses or latency"),
     look: { card_size: "lg", show_address: false, show_device: false, show_guest: false, show_description: true, live: true, stats: false },
   },
 ];

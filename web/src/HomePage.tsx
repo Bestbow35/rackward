@@ -52,6 +52,8 @@ import { VersionsDrawer } from "./HomeVersions";
 import { ArrangeDrawer, arrangeSuggestions } from "./HomeArrange";
 import { LayoutPicker, LayoutsDrawer } from "./HomeLayouts";
 import { ImportShareDrawer, ShareDrawer } from "./HomeShare";
+import { tc, tn, tr } from "./i18n";
+import { rich } from "./rich";
 import { timeAgo } from "./time";
 import { AddLinkDrawer, CardDrawer } from "./HomeCardEditor";
 import { Choice, errText, SaveStatus, Toggle, type SaveState } from "./HomeDrawer";
@@ -116,22 +118,23 @@ function TileIcon({ t }: { t: HomeTile }) {
 function guestLine(t: HomeTile): string {
   const g = t.guest;
   if (!g) return "";
-  const kind = g.kind === "vm" ? "VM" : g.kind === "lxc" ? "LXC" : "Container";
-  return `${kind} ${g.status}${g.host ? ` on ${g.host}` : ""}`;
+  const kind = g.kind === "vm" ? "VM" : g.kind === "lxc" ? "LXC" : tr("Container");
+  const guest = `${kind} ${g.status === "running" ? tr("running") : g.status === "stopped" ? tr("stopped") : g.status}`;
+  return g.host ? tr("{guest} on {host}", { guest, host: g.host }) : guest;
 }
 
 function statusLabel(t: HomeTile): string {
   switch (t.status) {
     case "up":
-      return "up";
+      return tc("status", "up");
     case "down":
-      return "down";
+      return tc("status", "down");
     case "paused":
-      return "check paused";
+      return tr("check paused");
     case "":
       return "";
     default:
-      return "not checked yet";
+      return tr("not checked yet");
   }
 }
 
@@ -139,10 +142,10 @@ function tileTitle(t: HomeTile, showAddr: boolean): string {
   const parts = [t.name];
   if (t.app_name && t.app_name !== t.name) parts.push(t.app_name);
   const s = statusLabel(t);
-  if (s) parts.push(s + (t.uptime_24h !== null ? `, ${fmtPct(t.uptime_24h)} in 24 h` : ""));
+  if (s) parts.push(s + (t.uptime_24h !== null ? `, ${tr("{share} in 24 h", { share: fmtPct(t.uptime_24h) })}` : ""));
   if (t.latency_ms !== null && t.status === "up") parts.push(`${Math.round(t.latency_ms)} ms`);
-  if (t.insecure) parts.push("certificate not verified");
-  if (showAddr) for (const a of t.also ?? []) parts.push(`also ${a.label}: ${a.url}`);
+  if (t.insecure) parts.push(tr("certificate not verified"));
+  if (showAddr) for (const a of t.also ?? []) parts.push(tr("also {name}: {url}", { name: a.label, url: a.url }));
   return parts.join("\n");
 }
 
@@ -169,7 +172,7 @@ interface Group {
 }
 
 function groupOf(t: HomeTile, by: GroupBy): string {
-  return by === "category" ? t.category || "Other" : t.kind === "card" ? "Cards" : t.kind === "link" ? "Links" : t.device_name || "Other";
+  return by === "category" ? t.category || "Other" : t.kind === "card" ? tr("Cards") : t.kind === "link" ? tr("Links") : t.device_name || tr("Other");
 }
 
 function groupTiles(tiles: HomeTile[], by: GroupBy, cats: string[]): Group[] {
@@ -186,7 +189,7 @@ function groupTiles(tiles: HomeTile[], by: GroupBy, cats: string[]): Group[] {
   };
   if (by === "category") groups.sort((a, b) => idx(a.name) - idx(b.name) || a.name.localeCompare(b.name));
   else {
-    const last = (n: string) => (n === "Links" ? 1 : n === "Cards" ? 2 : 0);
+    const last = (n: string) => (n === tr("Links") ? 1 : n === tr("Cards") ? 2 : 0);
     groups.sort((a, b) => last(a.name) - last(b.name) || a.name.localeCompare(b.name));
   }
   return groups;
@@ -302,8 +305,8 @@ function Tile({ t, look, addresses, edit, list, index, span, placeholder, editin
           {guest && <span className={`tile-guest tile-guest-${t.guest!.status}`}>{guest}</span>}
         </span>
       </span>
-      {t.uptime_24h !== null && t.status === "down" && look.status !== "off" && <span className="tile-badge">down</span>}
-      {look.stats && t.uptime_24h !== null && t.status !== "down" && <span className="tile-uptime small muted">{fmtPct(t.uptime_24h)} up in 24 h</span>}
+      {t.uptime_24h !== null && t.status === "down" && look.status !== "off" && <span className="tile-badge">{tc("status", "down")}</span>}
+      {look.stats && t.uptime_24h !== null && t.status !== "down" && <span className="tile-uptime small muted">{tr("{share} up in 24 h", { share: fmtPct(t.uptime_24h) })}</span>}
       {look.problems && <TileProblems t={t} />}
       <WidgetBlocks t={t} />
       {look.live && <TileFacts t={t} />}
@@ -326,7 +329,7 @@ function Tile({ t, look, addresses, edit, list, index, span, placeholder, editin
   return (
     <div className={`${cls} tile-editing ${t.hidden ? "tile-hidden" : ""} ${placeholder ? "dnd-placeholder" : ""} ${editing ? "is-editing" : ""}
       ${resizing ? "is-resizing" : ""}`} style={style} {...dndItem("tile", list, t.key, index, "x")}
-      role="button" tabIndex={0} aria-label={`${t.name}: open its settings`} title="Drag to move · click to change"
+      role="button" tabIndex={0} aria-label={tr("{name}: open its settings", { name: t.name })} title={tr("Drag to move · click to change")}
       onPointerDown={(e) => start(e, "tile", t.key)} onClick={() => onOpen(t)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -334,33 +337,33 @@ function Tile({ t, look, addresses, edit, list, index, span, placeholder, editin
       }}>
       {content}
       <span className="tile-ov" data-no-drag="">
-        <button type="button" className="icon-btn ghost dnd-grip" aria-label={`Move ${t.name} (drag, or the arrow keys)`} title="Drag to move"
+        <button type="button" className="icon-btn ghost dnd-grip" aria-label={tr("Move {name} (drag, or the arrow keys)", { name: t.name })} title={tr("Drag to move")}
           onPointerDown={(e) => start(e, "tile", t.key, true)} onClick={(e) => e.stopPropagation()} onKeyDown={keyMove}>
           <Icon name="grip" size={15} />
         </button>
-        <button type="button" className="icon-btn ghost" aria-pressed={t.pinned} title={t.pinned ? "Take out of Favorites" : "Pin to Favorites"}
-          aria-label={t.pinned ? `Unpin ${t.name}` : `Pin ${t.name}`}
-          onClick={(e) => (e.stopPropagation(), onPatch(t, { pinned: !t.pinned }, t.pinned ? `${t.name} is out of Favorites` : `${t.name} is in Favorites`))}>
+        <button type="button" className="icon-btn ghost" aria-pressed={t.pinned} title={t.pinned ? tr("Take out of Favorites") : tr("Pin to Favorites")}
+          aria-label={t.pinned ? tr("Unpin {name}", { name: t.name }) : tr("Pin {name}", { name: t.name })}
+          onClick={(e) => (e.stopPropagation(), onPatch(t, { pinned: !t.pinned }, t.pinned ? tr("{name} is out of Favorites", { name: t.name }) : tr("{name} is in Favorites", { name: t.name })))}>
           <Icon name="pin" size={15} />
         </button>
-        <button type="button" className="icon-btn ghost" title={t.hidden ? "Show" : "Hide"} aria-label={t.hidden ? `Show ${t.name}` : `Hide ${t.name}`}
-          onClick={(e) => (e.stopPropagation(), onPatch(t, { hidden: !t.hidden }, t.hidden ? `${t.name} is shown` : `${t.name} is hidden`))}>
+        <button type="button" className="icon-btn ghost" title={t.hidden ? tr("Show") : tr("Hide")} aria-label={t.hidden ? tr("Show {name}", { name: t.name }) : tr("Hide {name}", { name: t.name })}
+          onClick={(e) => (e.stopPropagation(), onPatch(t, { hidden: !t.hidden }, t.hidden ? tr("{name} is shown", { name: t.name }) : tr("{name} is hidden", { name: t.name })))}>
           <Icon name={t.hidden ? "eye" : "eyeOff"} size={15} />
         </button>
-        <button type="button" className="icon-btn ghost" title="Change it" aria-label={`Change ${t.name}`} onClick={(e) => (e.stopPropagation(), onOpen(t))}>
+        <button type="button" className="icon-btn ghost" title={tr("Change it")} aria-label={tr("Change {name}", { name: t.name })} onClick={(e) => (e.stopPropagation(), onOpen(t))}>
           <Icon name="edit" size={15} />
         </button>
       </span>
       {t.suggest && (
-        <span className="tile-suggest" title="Its container's homepage labels suggest changes: open it to see">
-          <Icon name="tag" size={12} /> labels
+        <span className="tile-suggest" title={tr("Its container's homepage labels suggest changes: open it to see")}>
+          <Icon name="tag" size={12} /> {tr("labels")}
         </span>
       )}
       {canResize && (
-        <span className="tile-resize" data-no-drag="" title="Drag to make it wider or narrower" aria-hidden="true"
+        <span className="tile-resize" data-no-drag="" title={tr("Drag to make it wider or narrower")} aria-hidden="true"
           onPointerDown={(e) => onResizeStart(e, t)} onClick={(e) => e.stopPropagation()} />
       )}
-      {resizing && <span className="tile-span-badge">{span === 1 ? "1 column" : `${span} columns`}</span>}
+      {resizing && <span className="tile-span-badge">{span === 1 ? tn(1, "{n} column", "{n} columns") : tn(span, "{n} column", "{n} columns")}</span>}
     </div>
   );
 }
@@ -388,7 +391,7 @@ function GroupSettings({ name, gl, tabs, sections, hasKids, canRename, canRemove
     <div className="card home-group-settings" onPointerDown={(e) => e.stopPropagation()}>
       {canRename && (
         <label className="hd-field">
-          <span className="hd-label">Name</span>
+          <span className="hd-label">{tr("Name")}</span>
           <span className="hd-inline">
             <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40}
               onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), onRename(newName))} onBlur={() => newName.trim() !== name && onRename(newName)} />
@@ -396,25 +399,25 @@ function GroupSettings({ name, gl, tabs, sections, hasKids, canRename, canRemove
         </label>
       )}
       <div className="hd-field">
-        <span className="hd-label">Width</span>
-        <Choice label="Width" value={gl.width} onChange={(v) => onChange({ width: v })}
+        <span className="hd-label">{tr("Width")}</span>
+        <Choice label={tr("Width")} value={gl.width} onChange={(v) => onChange({ width: v })}
           options={[
-            { value: 0, label: "Auto", title: "Stacked groups share a row; others take all of it" },
-            ...WIDTHS.map((w) => ({ value: w as number, label: widthLabel(w), title: w === 12 ? "The whole row" : `${widthLabel(w)} of the row` })),
+            { value: 0, label: tr("Auto"), title: tr("Stacked groups share a row; others take all of it") },
+            ...WIDTHS.map((w) => ({ value: w as number, label: widthLabel(w), title: w === 12 ? tr("The whole row") : tr("{share} of the row", { share: widthLabel(w) }) })),
           ]} />
-        <span className="muted small">Groups go left to right and wrap when the next doesn't fit. Drag the group's right edge to change it too.</span>
+        <span className="muted small">{tr("Groups go left to right and wrap when the next doesn't fit. Drag the group's right edge to change it too.")}</span>
       </div>
       {canRename && (sections.length > 0 || gl.parent) && (
         <label className="hd-field">
-          <span className="hd-label">Sits in</span>
+          <span className="hd-label">{tr("Sits in")}</span>
           {hasKids ? (
-            <span className="muted small">The page: groups sit inside this one, and sections go one level deep.</span>
+            <span className="muted small">{tr("The page: groups sit inside this one, and sections go one level deep.")}</span>
           ) : (
             <select value={gl.parent} onChange={(e) => onChange({ parent: e.target.value })}>
-              <option value="">the page</option>
+              <option value="">{tr("the page")}</option>
               {[...new Set([...sections, ...(gl.parent ? [gl.parent] : [])])].map((t) => (
                 <option key={t} value={t}>
-                  the group {t}
+                  {tr("the group {name}", { name: t })}
                 </option>
               ))}
             </select>
@@ -422,54 +425,54 @@ function GroupSettings({ name, gl, tabs, sections, hasKids, canRename, canRemove
         </label>
       )}
       <div className="hd-field">
-        <span className="hd-label">Cards</span>
-        <Choice label="Layout" value={stacked ? "column" : "row"} onChange={(v) => onChange({ style: v === "column" ? "column" : "" })}
+        <span className="hd-label">{tr("Cards")}</span>
+        <Choice label={tr("Layout")} value={stacked ? "column" : "row"} onChange={(v) => onChange({ style: v === "column" ? "column" : "" })}
           options={[
-            { value: "row", label: "Side by side", title: "Cards in a grid across the page" },
-            { value: "column", label: "Stacked", title: "Cards in one column; stacked groups sit next to each other" },
+            { value: "row", label: tr("Side by side"), title: tr("Cards in a grid across the page") },
+            { value: "column", label: tr("Stacked"), title: tr("Cards in one column; stacked groups sit next to each other") },
           ]} />
       </div>
       {!stacked && (
         <div className="hd-field">
-          <span className="hd-label">Columns</span>
-          <Choice label="Columns" value={gl.columns} onChange={(v) => onChange({ columns: v })}
-            options={[{ value: 0, label: "Auto", title: "As many as fit" }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))]} />
+          <span className="hd-label">{tr("Columns")}</span>
+          <Choice label={tr("Columns")} value={gl.columns} onChange={(v) => onChange({ columns: v })}
+            options={[{ value: 0, label: tr("Auto"), title: tr("As many as fit") }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))]} />
         </div>
       )}
       {tabs.length > 0 && !gl.parent && (
         <label className="hd-field">
-          <span className="hd-label">Tab</span>
+          <span className="hd-label">{tr("Tab")}</span>
           <select value={gl.tab} onChange={(e) => onChange({ tab: e.target.value })}>
-            <option value="">every tab</option>
+            <option value="">{tr("every tab")}</option>
             {tabs.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
         </label>
       )}
-      <Toggle checked={!gl.hide_header} onChange={(v) => onChange({ hide_header: !v })}>Show the heading</Toggle>
-      <Toggle checked={gl.collapsed} onChange={(v) => onChange({ collapsed: v })}>Folded (click the heading to open it)</Toggle>
+      <Toggle checked={!gl.hide_header} onChange={(v) => onChange({ hide_header: !v })}>{tr("Show the heading")}</Toggle>
+      <Toggle checked={gl.collapsed} onChange={(v) => onChange({ collapsed: v })}>{tr("Folded (click the heading to open it)")}</Toggle>
       <div className="hd-inline">
         <button type="button" onClick={() => setIcon(!icon)} aria-expanded={icon}>
-          <Icon name="tag" size={14} /> {gl.icon ? "Change the icon" : "Give it an icon"}
+          <Icon name="tag" size={14} /> {gl.icon ? tr("Change the icon") : tr("Give it an icon")}
         </button>
         {gl.icon && (
           <button type="button" className="link-btn" onClick={() => onChange({ icon: "" })}>
-            No icon
+            {tr("No icon")}
           </button>
         )}
         <span className="spacer" />
         {canRemove && (
           <button type="button" className="danger" onClick={onRemove}>
-            <Icon name="trash" size={14} /> Remove the empty group
+            <Icon name="trash" size={14} /> {tr("Remove the empty group")}
           </button>
         )}
         <button type="button" className="primary" onClick={onClose}>
-          Done
+          {tr("Done")}
         </button>
       </div>
       {icon && (
-        <IconPicker t={{ key: "group", app: gl.icon } as unknown as HomeTile} choice={gl.icon} bundledOnly automatic="None"
+        <IconPicker t={{ key: "group", app: gl.icon } as unknown as HomeTile} choice={gl.icon} bundledOnly automatic={tr("None")}
           onChoice={(v) => onChange({ icon: v })} onChanged={() => undefined} />
       )}
     </div>
@@ -500,13 +503,12 @@ interface Toast {
 
 /** What other pages want looked at, each leading there (decision 0141). Nothing to look at: nothing said. */
 function FoundElsewhere({ s }: { s: Summary }) {
-  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
   const out = s.exposures.fix + s.exposures.check;
   const eol = s.assets.eol_soon + s.assets.eol_past;
   const list: [number, boolean, Route, string][] = [
-    [out, s.exposures.fix > 0, { page: "exposure" }, n(out, "exposure to check", "exposures to check")],
-    [s.certificates.expiring, s.certificates.expired > 0, { page: "domains" }, n(s.certificates.expiring, "certificate running out", "certificates running out")],
-    [eol, false, { page: "assets" }, n(eol, "thing", "things") + (s.assets.eol_soon ? " near end of life" : " past end of life")],
+    [out, s.exposures.fix > 0, { page: "exposure" }, tn(out, "{n} exposure to check", "{n} exposures to check")],
+    [s.certificates.expiring, s.certificates.expired > 0, { page: "domains" }, tn(s.certificates.expiring, "{n} certificate running out", "{n} certificates running out")],
+    [eol, false, { page: "assets" }, s.assets.eol_soon ? tn(eol, "{n} thing near end of life", "{n} things near end of life") : tn(eol, "{n} thing past end of life", "{n} things past end of life")],
   ];
   return list
     .filter(([k]) => k > 0)
@@ -601,7 +603,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       })
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the start page.");
+        else setErr(x instanceof HttpError ? x.message : tr("Could not load the start page."));
       });
   }, [onLoggedOut, setData, withPending, picked, layout]);
   useEffect(reload, [reload]);
@@ -623,7 +625,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     api
       .widgetDefs()
       .then(setDefs)
-      .catch((x) => setErr(x instanceof HttpError ? x.message : "Could not load the widgets."));
+      .catch((x) => setErr(x instanceof HttpError ? x.message : tr("Could not load the widgets.")));
     reloadWidgets();
   }, [edit, data?.widgets, reloadWidgets]);
   // Home is open: widgets are read at their own pace (not every 5 minutes).
@@ -708,7 +710,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
 
   /** Tracks a save: "Saving…", then "Saved", or the error and a reload to show what's really stored. */
   const run = useCallback(
-    (p: Promise<unknown>, what = "Could not save.") => {
+    (p: Promise<unknown>, what = tr("Could not save.")) => {
       running.current++;
       setSaveState("saving");
       return p
@@ -953,19 +955,19 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     if (!cur || !t) return;
     const to = d.over.list;
     const p: TilePatch = {};
-    let note = `Moved ${t.name}`;
+    let note = tr("Moved {name}", { name: t.name });
     if (to === "__pinned") {
-      if (!t.pinned) (p.pinned = true), (note = `${t.name} is in Favorites`);
+      if (!t.pinned) (p.pinned = true), (note = tr("{name} is in Favorites", { name: t.name }));
       if (t.hidden) p.hidden = false;
     } else if (to === "__hidden") {
-      if (!t.hidden) (p.hidden = true), (note = `${t.name} is hidden`);
+      if (!t.hidden) (p.hidden = true), (note = tr("{name} is hidden", { name: t.name }));
       if (t.pinned) p.pinned = false;
     } else {
       const g = to.slice(2);
       if (t.pinned) p.pinned = false;
       if (t.hidden) p.hidden = false;
       if (by === "category" && g !== t.category) p.category = g;
-      if (p.category || t.pinned || t.hidden) note = `Moved ${t.name} to ${g}`;
+      if (p.category || t.pinned || t.hidden) note = tr("Moved {name} to {group}", { name: t.name, group: g });
     }
     const before = cur.tiles.map((x) => x.key);
     const order = placeAmong(before, t.key, arrange(to, listsRef.current.get(to) ?? [], d));
@@ -984,7 +986,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         if (changes) await api.saveTile(t.key, tileEdit(t, p));
         await api.orderTiles(order);
       })(),
-      "Could not move the card.",
+      tr("Could not move the card."),
     );
     showToast(note, () => {
       reorder(before, undefined, t);
@@ -1018,8 +1020,8 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       await api.orderGroups(names);
     };
     setOrder(order, parent);
-    void run(save(order, parent)(), "Could not move the group.");
-    const note = parent !== was ? (parent ? `Moved ${d.id} into ${parent}` : `Moved ${d.id} out of ${was}`) : `Moved the group ${d.id}`;
+    void run(save(order, parent)(), tr("Could not move the group."));
+    const note = parent !== was ? (parent ? tr("Moved {name} into {group}", { name: d.id, group: parent }) : tr("Moved {name} out of {group}", { name: d.id, group: was })) : tr("Moved the group {name}", { name: d.id });
     showToast(note, () => {
       setOrder(before, was);
       void run(save(before, was)());
@@ -1047,9 +1049,9 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         if (g !== b.group) await api.saveBookmark(b.id, { ...fields, group: g });
         await api.orderBookmarks(order.map(Number));
       })(),
-      "Could not move the bookmark.",
+      tr("Could not move the bookmark."),
     );
-    showToast(g !== b.group ? `Moved ${b.name} to ${g}` : `Moved ${b.name}`, () => {
+    showToast(g !== b.group ? tr("Moved {name} to {group}", { name: b.name, group: g }) : tr("Moved {name}", { name: b.name }), () => {
       apply(before, b.group);
       void run(
         (async () => {
@@ -1070,7 +1072,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         return { ...x, info: ids.map((k) => m.get(k)!).filter(Boolean) };
       });
     apply(order);
-    void run(api.orderInfo(order.map(Number)), "Could not move it.");
+    void run(api.orderInfo(order.map(Number)), tr("Could not move it."));
   };
 
   const onDrop = (d: DragState) => {
@@ -1144,7 +1146,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       if ((t.span ?? 0) !== v) {
         patchTile(t.key, { span: v });
         const was = t.span ?? 0;
-        showToast(`${t.name} is ${v > 1 ? `${v} columns` : "1 column"} wide`, () => patchTile(t.key, { span: was }));
+        showToast(tn(Math.max(1, v), "{name} is {n} column wide", "{name} is {n} columns wide", { name: t.name }), () => patchTile(t.key, { span: was }));
       }
     };
     window.addEventListener("pointermove", mv);
@@ -1179,7 +1181,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       setGResize(null);
       if (width !== was) {
         saveGroupLook(name, { width });
-        showToast(`${name} takes ${width === 12 ? "the whole row" : `${widthLabel(width)} of its row`}`, () => saveGroupLook(name, { width: was }));
+        showToast(width === 12 ? tr("{name} takes the whole row", { name }) : tr("{name} takes {share} of its row", { name, share: widthLabel(width) }), () => saveGroupLook(name, { width: was }));
       }
     };
     window.addEventListener("pointermove", mv);
@@ -1195,7 +1197,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
   const saveGroupLook = (name: string, change: Partial<HomeGroup>) => {
     const g = { ...(looks.get(name) ?? blankGroup(name)), ...change };
     setData((x) => x && { ...x, groups: x.groups.some((y) => y.name === name) ? x.groups.map((y) => (y.name === name ? g : y)) : [...x.groups, g] });
-    void run(api.saveGroup(name, groupBody(g)), "Could not save the group.");
+    void run(api.saveGroup(name, groupBody(g)), tr("Could not save the group."));
   };
   const addGroup = (raw: string) => {
     const name = raw.trim();
@@ -1204,10 +1206,10 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     if (!allGroups.some((g) => g.name === name)) {
       const pos = Math.max(0, ...(data?.groups ?? []).map((g) => g.position)) + 1;
       setData((x) => x && { ...x, groups: [...x.groups, { ...blankGroup(name), own: true, position: pos }] });
-      void run(api.saveGroup(name, { columns: 0, collapsed: false, own: true }), "Could not make the group.");
+      void run(api.saveGroup(name, { columns: 0, collapsed: false, own: true }), tr("Could not make the group."));
     }
     window.setTimeout(() => document.querySelector(`[data-dnd-kind="group"][data-dnd-id="${CSS.escape(name)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
-    showToast(`Made the group ${name}: drag cards or bookmarks into it`);
+    showToast(tr("Made the group {name}: drag cards or bookmarks into it", { name }));
   };
   const renameGroup = (old: string, raw: string) => {
     const name = raw.trim();
@@ -1238,15 +1240,15 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         await api.orderGroups(order);
         if (gl) await api.removeGroup(old).catch(() => undefined);
       })(),
-      "Could not rename the group.",
+      tr("Could not rename the group."),
     );
-    showToast(`Renamed ${old} to ${name}`);
+    showToast(tr("Renamed {old} to {name}", { old, name }));
   };
   const removeGroup = (name: string) => {
     setGroupOpen(null);
     // The groups inside it go back on the page, as the server does.
     setData((x) => x && { ...x, groups: x.groups.filter((g) => g.name !== name).map((g) => (g.parent === name ? { ...g, parent: "" } : g)) });
-    void run(api.removeGroup(name), "Could not remove the group.");
+    void run(api.removeGroup(name), tr("Could not remove the group."));
   };
 
   // --- the drawer ---
@@ -1271,7 +1273,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         if (!t || t.url || ws.some((w) => w.tile === key)) return;
         await api.resetTile(key);
         setData((x) => x && { ...x, tiles: x.tiles.filter((y) => y.key !== key) });
-        showToast(`Removed the empty card ${t.name}: nothing was set up on it`);
+        showToast(tr("Removed the empty card {name}: nothing was set up on it", { name: t.name }));
       }, () => undefined);
     }, 2500);
   };
@@ -1298,16 +1300,16 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       openDrawer({ kind: "info", id: r.id });
       reload();
     } catch (x) {
-      setErr(errText(x, "Could not add it."));
+      setErr(errText(x, tr("Could not add it.")));
     }
   };
   const removeInfo = (it: HomeInfo) => {
     const at = (data?.info ?? []).findIndex((x) => x.id === it.id);
     setData((x) => x && { ...x, info: x.info.filter((y) => y.id !== it.id) });
     if (drawer?.kind === "info" && drawer.id === it.id) setDrawer(null);
-    void run(api.removeInfo(it.id), "Could not remove it.");
-    if (it.kind === "widget") return showToast("Removed the widget");
-    showToast(`Removed the ${kindName[it.kind].toLowerCase()}`, () => {
+    void run(api.removeInfo(it.id), tr("Could not remove it."));
+    if (it.kind === "widget") return showToast(tr("Removed the widget"));
+    showToast(tr("Removed: {name}", { name: kindName[it.kind] }), () => {
       void run(
         (async () => {
           const r = await api.addInfo(it.kind, it.settings);
@@ -1322,8 +1324,8 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
   const removeBookmark = (b: HomeBookmark) => {
     setData((x) => x && { ...x, bookmarks: x.bookmarks.filter((y) => y.id !== b.id) });
     setDrawer(null);
-    void run(api.removeBookmark(b.id), "Could not remove the bookmark.");
-    showToast(`Removed ${b.name}`, () => {
+    void run(api.removeBookmark(b.id), tr("Could not remove the bookmark."));
+    showToast(tr("Removed {name}", { name: b.name }), () => {
       void run(
         (async () => {
           const before = (data?.bookmarks ?? []).map((x) => x.id);
@@ -1338,7 +1340,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     pend.current.delete(t.key);
     await api.resetTile(t.key);
     setDrawer(null);
-    showToast(`${t.name} is back to what Rackward found`);
+    showToast(tr("{name} is back to what Rackward found", { name: t.name }));
     changed();
   };
   /** Remove card, by what it is (decision 0129). */
@@ -1346,7 +1348,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     const how = removal(t);
     if (how === "hide") {
       setDrawer(null);
-      quickPatch(t, { hidden: true }, `${t.name} is off Home. It's under Hidden`);
+      quickPatch(t, { hidden: true }, tr("{name} is off Home. It's under Hidden", { name: t.name }));
       return;
     }
     pend.current.delete(t.key);
@@ -1356,11 +1358,11 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           if (!(x instanceof HttpError && x.status === 404)) throw x; // 404: gone in the meantime
         });
       }
-      showToast(`Removed ${t.name}`);
+      showToast(tr("Removed {name}", { name: t.name }));
     } else {
       await api.resetTile(t.key);
-      if (t.kind === "card") showToast(`Removed ${t.name}`); // its widgets are gone too: nothing to put back
-      else showToast(`Removed ${t.name}`, () => {
+      if (t.kind === "card") showToast(tr("Removed {name}", { name: t.name })); // its widgets are gone too: nothing to put back
+      else showToast(tr("Removed {name}", { name: t.name }), () => {
         void run(api.addLink({ name: t.name, url: t.url, category: t.category, pinned: t.pinned, description: t.description, icon: t.icon_choice }).then(reload));
       });
     }
@@ -1400,16 +1402,16 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         failed++;
       }
     }
-    if (failed) setErr(`${failed} of ${suggestions.length} widgets could not be added: add them one by one to see why.`);
-    else showToast(`Added ${suggestions.length} widgets`);
+    if (failed) setErr(tr("{failed} of {n} widgets could not be added: add them one by one to see why.", { failed, n: suggestions.length }));
+    else showToast(tn(suggestions.length, "Added {n} widget", "Added {n} widgets"));
     changed();
   };
   const refresh = async () => {
     try {
       await api.refreshHome();
-      showToast("Reading every app's page and icon again");
+      showToast(tr("Reading every app's page and icon again"));
     } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not start reading.");
+      setErr(x instanceof HttpError ? x.message : tr("Could not start reading."));
     }
   };
   const target = look.target;
@@ -1438,7 +1440,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       <TileGrid list={list} columns={columns} stacked={stacked} equal={look.equal_heights} edit={edit}>
         {(cols) => (
           <>
-            {ids.length === 0 && edit && <div className="dnd-empty muted small">{list === "__hidden" ? "Drop a card here to hide it" : list === "__pinned" ? "Drop a card here to pin it" : "Drop cards here"}</div>}
+            {ids.length === 0 && edit && <div className="dnd-empty muted small">{list === "__hidden" ? tr("Drop a card here to hide it") : list === "__pinned" ? tr("Drop a card here to pin it") : tr("Drop cards here")}</div>}
             {ids.map((key, i) => {
               const raw = tileMap.get(key);
               if (!raw) return null;
@@ -1480,8 +1482,8 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
     const wrap = !edit ? {} : !hasT && (count > 0 || kids) ? dndList("tile", `g:${g.name}`) : !hasB ? dndList("bookmark", `b:${g.name}`) : {};
     const addTile =
       edit && by === "category" ? (
-        <button type="button" className="tile tile-add" onClick={() => openDrawer({ kind: "card-new", group: g.name })} title={`Add a link or a card to ${g.name}`}>
-          <Icon name="plus" size={18} /> <span>Add a card</span>
+        <button type="button" className="tile tile-add" onClick={() => openDrawer({ kind: "card-new", group: g.name })} title={tr("Add a link or a card to {group}", { group: g.name })}>
+          <Icon name="plus" size={18} /> <span>{tr("Add a card")}</span>
         </button>
       ) : undefined;
     return (
@@ -1492,7 +1494,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         {showHead && (
           <h2 className="home-group-head">
             {edit && (
-              <button type="button" className="icon-btn ghost dnd-grip" aria-label={`Move the group ${g.name} (drag, or the arrow keys)`} title="Drag to move the group"
+                <button type="button" className="icon-btn ghost dnd-grip" aria-label={tr("Move the group {name} (drag, or the arrow keys)", { name: g.name })} title={tr("Drag to move the group")}
                 onPointerDown={(e) => start(e, "group", g.name, true)}
                 onKeyDown={(e) => {
                   const s = arrowStep(e);
@@ -1503,7 +1505,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             )}
             {!edit && (
               <button className="link-btn home-fold" onClick={() => (edits ? saveGroupLook(g.name, { collapsed: !collapsed }) : setOwnFolds(new Map(ownFolds).set(g.name, !collapsed)))}
-                aria-expanded={!folded} title={collapsed ? "Unfold" : "Fold"}>
+                  aria-expanded={!folded} title={collapsed ? tr("Unfold") : tr("Fold")}>
                 <Icon name={collapsed ? "chevronRight" : "chevronDown"} size={15} />
               </button>
             )}
@@ -1512,7 +1514,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
                 aria-hidden="true" />
             )}
             {edit && by === "category" ? (
-              <button type="button" className="home-group-name" onClick={() => setGroupOpen(groupOpen === g.name ? null : g.name)} title="The group's settings">
+                <button type="button" className="home-group-name" onClick={() => setGroupOpen(groupOpen === g.name ? null : g.name)} title={tr("The group's settings")}>
                 {g.name}
               </button>
             ) : (
@@ -1521,13 +1523,13 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             <span className="count">{kids ? count + kids.reduce((n, k) => n + (byName.get(k)?.tiles.length ?? 0) + (byName.get(k)?.bookmarks.length ?? 0), 0) : count}</span>
             {edit && (
               <span className="home-group-tools">
-                {gl.hide_header && <span className="muted small">heading hidden</span>}
+                  {gl.hide_header && <span className="muted small">{tr("heading hidden")}</span>}
                 {gl.tab && <span className="home-group-chip">{gl.tab}</span>}
-                {width > 0 && <span className="home-group-chip" title="Its width in its row">{widthLabel(width)}</span>}
-                {stacked && <span className="home-group-chip">stacked</span>}
-                {!stacked && gl.columns > 0 && <span className="home-group-chip">{gl.columns} columns</span>}
+                  {width > 0 && <span className="home-group-chip" title={tr("Its width in its row")}>{widthLabel(width)}</span>}
+                  {stacked && <span className="home-group-chip">{tr("stacked")}</span>}
+                  {!stacked && gl.columns > 0 && <span className="home-group-chip">{tn(gl.columns, "{n} column", "{n} columns")}</span>}
                 <button type="button" className="icon-btn ghost" aria-expanded={groupOpen === g.name} onClick={() => setGroupOpen(groupOpen === g.name ? null : g.name)}
-                  aria-label={`Settings of the group ${g.name}`} title="Layout, columns, tab, icon">
+                    aria-label={tr("Settings of the group {name}", { name: g.name })} title={tr("Layout, columns, tab, icon")}>
                   <Icon name="settings" size={15} />
                 </button>
               </span>
@@ -1554,10 +1556,10 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           </div>
         )}
         {edit && (
-          <span className="home-group-resize" data-no-drag="" title="Drag to make the group wider or narrower" aria-hidden="true"
+          <span className="home-group-resize" data-no-drag="" title={tr("Drag to make the group wider or narrower")} aria-hidden="true"
             onPointerDown={(e) => startGroupResize(e, g.name)} />
         )}
-        {gResize?.name === g.name && <span className="tile-span-badge">{gResize.width === 12 ? "The whole row" : `${widthLabel(gResize.width)} of the row`}</span>}
+        {gResize?.name === g.name && <span className="tile-span-badge">{gResize.width === 12 ? tr("The whole row") : tr("{share} of the row", { share: widthLabel(gResize.width) })}</span>}
       </section>
     );
   };
@@ -1595,19 +1597,19 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         home-head-${look.header_style} ${look.card_size ? `home-cards-${look.card_size}` : ""} ${cardVars.cls} ${edit ? "home-editing" : ""} ${drawer && edit ? "home-drawer-open" : ""}
         ${drag ? `dnd-dragging dnd-dragging-${drag.kind}` : ""}`} style={cardVars.style}>
         <PageHeader
-          title={look.title || "Home"}
+            title={look.title || tr("Home")}
           sub={
             s && (
               <>
-                {apps} {apps === 1 ? "app" : "apps"}
-                {s.up > 0 && <> · <span className="good">{s.up} up</span></>}
-                {s.down > 0 && <> · <span className="bad">{s.down} down</span></>}
+                  {tn(apps, "{n} app", "{n} apps")}
+                  {s.up > 0 && <> · <span className="good">{tr("{n} up", { n: s.up })}</span></>}
+                  {s.down > 0 && <> · <span className="bad">{tr("{n} down", { n: s.down })}</span></>}
                 {attention.length > 0 && (
                   <>
                     {" · "}
                     <button type="button" className={`linklike ${attention.some((p) => p.level === "problem") ? "bad" : "warn-text"}`}
                       aria-expanded={attnOpen} onClick={() => setAttnOpen(!attnOpen)}>
-                      {attention.length} {attention.length === 1 ? "needs" : "need"} attention
+                        {tn(attention.length, "{n} needs attention", "{n} need attention")}
                     </button>
                   </>
                 )}
@@ -1615,7 +1617,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
                   <>
                     {" · "}
                     <a className="warn-text" href={href({ page: "updates" })}>
-                      {outdated} {outdated === 1 ? "thing needs" : "things need"} updating
+                        {tn(outdated, "{n} thing needs updating", "{n} things need updating")}
                     </a>
                   </>
                 )}
@@ -1624,7 +1626,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
                   <>
                     {" · "}
                     <a className="warn-text" href={href({ page: "notes", due: true })}>
-                      {dueNotes} {dueNotes === 1 ? "note is" : "notes are"} due for review
+                        {tn(dueNotes, "{n} note is due for review", "{n} notes are due for review")}
                     </a>
                   </>
                 )}
@@ -1635,59 +1637,59 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           <label className="home-search">
             <Icon name="search" size={16} />
             <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey}
-              placeholder={quick && !edit ? "Type to search  /" : "Search apps  /"} aria-label="Search apps and bookmarks" />
+                placeholder={quick && !edit ? tr("Type to search  /") : tr("Search apps  /")} aria-label={tr("Search apps and bookmarks")} />
           </label>
           {data && <LayoutPicker layouts={data.layouts} value={data.layout} onPick={pickLayout} />}
-          <span className="seg" role="group" aria-label="Group by">
+            <span className="seg" role="group" aria-label={tr("Group by")}>
             <button aria-pressed={by === "category"} onClick={() => pickGroup("category")}>
-              Kind
+                {tr("Kind")}
             </button>
             <button aria-pressed={by === "device"} onClick={() => pickGroup("device")}>
-              Device
+                {tr("Device")}
             </button>
           </span>
           <button type="button" onClick={toggleAddr}
             title={
               addrPref === null
-                ? `${addrShown ? "Hide" : "Show"} the addresses under the cards in this browser.${edits ? " Page settings set it for everyone." : ""}`
-                : "Back to the page's setting for the addresses"
+                  ? `${addrShown ? tr("Hide the addresses under the cards in this browser.") : tr("Show the addresses under the cards in this browser.")}${edits ? ` ${tr("Page settings set it for everyone.")}` : ""}`
+                  : tr("Back to the page's setting for the addresses")
             }>
-            <Icon name={addrShown ? "eyeOff" : "eye"} size={15} /> {addrShown ? "Hide IPs" : "Show IPs"}
+              <Icon name={addrShown ? "eyeOff" : "eye"} size={15} /> {addrShown ? tr("Hide IPs") : tr("Show IPs")}
           </button>
           {edits && !edit && (
-            <button onClick={() => setEdit(true)} title="Arrange and change Home: drag cards, groups and bookmarks, add widgets, set the look">
-              <Icon name="edit" size={15} /> Edit
+              <button onClick={() => setEdit(true)} title={tr("Arrange and change Home: drag cards, groups and bookmarks, add widgets, set the look")}>
+                <Icon name="edit" size={15} /> {tr("Edit")}
             </button>
           )}
         </PageHeader>
 
         {edit && (
-          <div className="home-editbar" role="toolbar" aria-label="Edit Home">
+            <div className="home-editbar" role="toolbar" aria-label={tr("Edit Home")}>
             <span className="home-editbar-text">
-              <b>{layoutName ? <>Editing the {layoutName} layout</> : "Editing Home"}</b>
-              <span className="muted small">Drag to arrange · click anything to change it · changes save by themselves</span>
+                <b>{layoutName ? <>{tr("Editing the {name} layout", { name: layoutName })}</> : tr("Editing Home")}</b>
+                <span className="muted small">{tr("Drag to arrange · click anything to change it · changes save by themselves")}</span>
             </span>
             {pageStatus}
             <span className="home-editbar-actions">
-            <Menu title="Add to Home" align="right" label={<><Icon name="plus" size={15} /> Add</>}>
+                <Menu title={tr("Add to Home")} align="right" label={<><Icon name="plus" size={15} /> {tr("Add")}</>}>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "link-new" })}>
-                <Icon name="external" /> A link
-                <small>A card for an app or website Rackward doesn't find</small>
+                    <Icon name="external" /> {tr("A link")}
+                    <small>{tr("A card for an app or website Rackward doesn't find")}</small>
               </button>
               {data?.widgets && (
                 <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "card-new" })}>
-                  <Icon name="weather" /> A card
-                  <small>Weather, calendar, clock, note, what needs attention…</small>
+                      <Icon name="weather" /> {tr("A card")}
+                      <small>{tr("Weather, calendar, clock, note, what needs attention…")}</small>
                 </button>
               )}
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "bookmark-new" })}>
-                <Icon name="book" /> A bookmark
-                <small>A small link in a bookmark group</small>
+                    <Icon name="book" /> {tr("A bookmark")}
+                    <small>{tr("A small link in a bookmark group")}</small>
               </button>
               {by === "category" && (
                 <button type="button" role="menuitem" onClick={() => setNewGroup("")}>
-                  <Icon name="layout" /> A group
-                  <small>An empty group to drag cards into</small>
+                      <Icon name="layout" /> {tr("A group")}
+                      <small>{tr("An empty group to drag cards into")}</small>
                 </button>
               )}
               <button type="button" role="menuitem"
@@ -1698,64 +1700,64 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
                     b?.click();
                   }, 0)
                 }>
-                <Icon name="info" /> To the info strip
-                <small>A greeting, the time, a search box or a widget</small>
+                    <Icon name="info" /> {tr("To the info strip")}
+                    <small>{tr("A greeting, the time, a search box or a widget")}</small>
               </button>
             </Menu>
             <button type="button" onClick={() => openDrawer({ kind: "look" })} aria-pressed={drawer?.kind === "look"}>
-              <Icon name="settings" size={15} /> Page settings
+                  <Icon name="settings" size={15} /> {tr("Page settings")}
             </button>
-            <Menu title="More" align="right" label={<>More <Icon name="chevronDown" size={14} /></>}>
+                <Menu title={tr("More")} align="right" label={<>{tr("More")} <Icon name="chevronDown" size={14} /></>}>
               {suggestions.length > 0 && (
                 <button type="button" role="menuitem" onClick={() => void addSuggested()}>
-                  <Icon name="plus" /> Add all suggested widgets ({suggestions.length})
-                  <small>Cards whose app a source you set up can read</small>
+                      <Icon name="plus" /> {tr("Add all suggested widgets ({n})", { n: suggestions.length })}
+                      <small>{tr("Cards whose app a source you set up can read")}</small>
                 </button>
               )}
               {data?.identify && (
                 <button type="button" role="menuitem" onClick={() => void refresh()}>
-                  <Icon name="refresh" /> Read apps again
-                  <small>Every app's page and icon</small>
+                      <Icon name="refresh" /> {tr("Read apps again")}
+                      <small>{tr("Every app's page and icon")}</small>
                 </button>
               )}
               <button type="button" role="menuitem" onClick={() => (setYamlOpen(true), setImportOpen(false), setDrawer(null))}>
-                <Icon name="code" /> Edit as YAML
-                <small>All of Home in one file, for fine control</small>
+                    <Icon name="code" /> {tr("Edit as YAML")}
+                    <small>{tr("All of Home in one file, for fine control")}</small>
               </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "arrange" })}>
-                <Icon name="layout" /> Arrange Home for me
-                <small>A layout for what Rackward found, shown before anything changes</small>
+                    <Icon name="layout" /> {tr("Arrange Home for me")}
+                    <small>{tr("A layout for what Rackward found, shown before anything changes")}</small>
               </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "layouts" })}>
-                <Icon name="layout" /> Layouts
-                <small>A layout for each screen: a wall tablet, a phone</small>
+                    <Icon name="layout" /> {tr("Layouts")}
+                    <small>{tr("A layout for each screen: a wall tablet, a phone")}</small>
               </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "share" })}>
-                <Icon name="share" /> Share this layout
-                <small>A file safe to post: no addresses, names or keys</small>
+                    <Icon name="share" /> {tr("Share this layout")}
+                    <small>{tr("A file safe to post: no addresses, names or keys")}</small>
               </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "share-import" })}>
-                <Icon name="upload" /> Import a shared layout
-                <small>Someone's layout, matched to your apps</small>
+                    <Icon name="upload" /> {tr("Import a shared layout")}
+                    <small>{tr("Someone's layout, matched to your apps")}</small>
               </button>
               <button type="button" role="menuitem" onClick={() => openDrawer({ kind: "versions" })}>
-                <Icon name="backup" /> Versions
-                <small>Put Home back as it was before YAML, an import, a preset or Arrange Home</small>
+                    <Icon name="backup" /> {tr("Versions")}
+                    <small>{tr("Put Home back as it was before YAML, an import, a preset or Arrange Home")}</small>
               </button>
               <button type="button" role="menuitem" onClick={() => (setImportOpen(true), setYamlOpen(false))}>
-                <Icon name="upload" /> Import from Homepage
-                <small>Its services, bookmarks, widgets and settings files</small>
+                    <Icon name="upload" /> {tr("Import from Homepage")}
+                    <small>{tr("Its services, bookmarks, widgets and settings files")}</small>
               </button>
               <a role="menuitem" href={api.homeExportURL()} download>
                 <Icon name="download" />
                 <span>
-                  Export for Homepage
-                  <small>Home as Homepage's four files, without keys</small>
+                      {tr("Export for Homepage")}
+                      <small>{tr("Home as Homepage's four files, without keys")}</small>
                 </span>
               </a>
             </Menu>
             <button type="button" className="primary" onClick={() => void finishEdit()}>
-              <Icon name="check" size={15} /> Done
+                  <Icon name="check" size={15} /> {tr("Done")}
             </button>
             </span>
           </div>
@@ -1765,7 +1767,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           <p className="error home-err">
             {err}{" "}
             <button type="button" className="link-btn" onClick={() => setErr("")}>
-              Dismiss
+                {tr("Dismiss")}
             </button>
           </p>
         )}
@@ -1775,15 +1777,15 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             <Icon name="layout" size={18} />
             <div>
               <p>
-                <b>Rackward has found your apps.</b> Want it to arrange Home for you? It proposes a layout and changes
-                nothing until you apply it.
+                  <b>{tr("Rackward has found your apps.")}</b>{" "}
+                  {tr("Want it to arrange Home for you? It proposes a layout and changes nothing until you apply it.")}
               </p>
               <p className="home-offer-actions">
                 <button type="button" className="primary" onClick={() => answerOffer(true)}>
-                  Show me a layout
+                    {tr("Show me a layout")}
                 </button>
                 <button type="button" onClick={() => answerOffer(false)}>
-                  No thanks
+                    {tr("No thanks")}
                 </button>
               </p>
             </div>
@@ -1791,18 +1793,18 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         )}
 
         {attnOpen && attention.length > 0 && (
-          <section className="card home-attention" aria-label="What needs attention">
+            <section className="card home-attention" aria-label={tr("What needs attention")}>
             <header>
-              <h3>Needs attention</h3>
-              <span className="muted small">From what your sources and media apps report, with or without alerts set up.</span>
-              <button type="button" className="icon-btn ghost" onClick={() => setAttnOpen(false)} aria-label="Close">
+                <h3>{tr("Needs attention")}</h3>
+                <span className="muted small">{tr("From what your sources and media apps report, with or without alerts set up.")}</span>
+                <button type="button" className="icon-btn ghost" onClick={() => setAttnOpen(false)} aria-label={tr("Close")}>
                 <Icon name="close" size={15} />
               </button>
             </header>
             <AttentionList items={attention} />
             {edits && (
               <p className="muted small">
-                To get a message when something like this starts, set up <a href={href({ page: "alerts" })}>alerts</a>.
+                  {rich("To get a message when something like this starts, set up {alerts}.", { alerts: <a href={href({ page: "alerts" })}>{tr("alerts")}</a> })}
               </p>
             )}
           </section>
@@ -1823,20 +1825,20 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
               if (!e.currentTarget.contains(e.relatedTarget as Node | null) && newGroup.trim()) addGroup(newGroup);
             }}>
             <label>
-              The new group's name
-              <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} maxLength={40} placeholder="Family" autoFocus
+                {tr("The new group's name")}
+                <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} maxLength={40} placeholder={tr("Family")} autoFocus
                 onKeyDown={(e) => e.key === "Escape" && setNewGroup(null)} />
             </label>
             <button type="submit" className="primary" disabled={!newGroup.trim()}>
-              Make it
+                {tr("Make it")}
             </button>
             <button type="button" onClick={() => setNewGroup(null)}>
-              Cancel
+                {tr("Cancel")}
             </button>
           </form>
         )}
         {tabs.length > 0 && (
-          <nav className="home-tabs seg" aria-label="Tabs">
+            <nav className="home-tabs seg" aria-label={tr("Tabs")}>
             {tabs.map((t) => (
               <button key={t} aria-pressed={!q && curTab === t} onClick={() => pickTab(t)}>
                 {t}
@@ -1847,20 +1849,23 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
 
         {data && tiles.length === 0 && allBookmarks.length === 0 && (
           <section className="card home-empty">
-            <h3>No web apps found yet</h3>
+              <h3>{tr("No web apps found yet")}</h3>
             <p className="muted">
-              Rackward finds web apps on your running VMs and containers, and adds your sources' own pages. {edits && <>Add a
-              source on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page, or wait for the first scan to
-              finish. You can also add a link by hand under <b>Edit</b>.</>}
+                {tr("Rackward finds web apps on your running VMs and containers, and adds your sources' own pages.")}{" "}
+                {edits &&
+                  rich("Add a source on the {sources} page, or wait for the first scan to finish. You can also add a link by hand under {edit}.", {
+                    sources: <AdminLink to={{ page: "sources" }}>{tr("Sources")}</AdminLink>,
+                    edit: <b>{tr("Edit")}</b>,
+                  })}
             </p>
           </section>
         )}
-        {data && q && shown.length === 0 && !groups.some((g) => g.bookmarks.length) && <p className="muted">Nothing matches “{q}”.</p>}
+          {data && q && shown.length === 0 && !groups.some((g) => g.bookmarks.length) && <p className="muted">{tr("Nothing matches “{q}”.", { q })}</p>}
 
         {(pinned.length > 0 || edit) && (
           <section className="home-group home-favorites">
             <h2 className="home-group-head">
-              <Icon name="pin" size={15} /> Favorites
+                <Icon name="pin" size={15} /> {tr("Favorites")}
             </h2>
             {tileList("__pinned", pinned)}
           </section>
@@ -1868,7 +1873,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
         <div className="home-flow">{flow("groups", topGroups.map((g) => g.name))}</div>
         {edit && by === "category" && newGroup === null && !drag && (
           <button type="button" className="home-addgroup" onClick={() => setNewGroup("")}>
-            <Icon name="plus" size={15} /> A new group
+              <Icon name="plus" size={15} /> {tr("A new group")}
           </button>
         )}
 
@@ -1876,17 +1881,17 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           <section className="home-group home-hidden">
             {edit ? (
               <h2 className="home-group-head">
-                <Icon name="eyeOff" size={15} /> Hidden <span className="count">{hidden.length}</span>
+                  <Icon name="eyeOff" size={15} /> {tr("Hidden")} <span className="count">{hidden.length}</span>
               </h2>
             ) : (
               <button className="link-btn" onClick={() => setShowHidden(!showHidden)} aria-expanded={showHidden}>
-                <Icon name={showHidden ? "chevronDown" : "chevronRight"} size={15} /> Hidden ({hidden.length})
+                  <Icon name={showHidden ? "chevronDown" : "chevronRight"} size={15} /> {tr("Hidden ({n})", { n: hidden.length })}
               </button>
             )}
             {(showHidden || edit) && (
               <>
                 <p className="muted small">
-                  {edit ? "Only you see these, here in edit mode. Drag a card here to hide it, or out to show it." : "Metrics endpoints (like Node Exporter) start hidden." + (edits ? " Use Edit to show one." : "")}
+                    {edit ? tr("Only you see these, here in edit mode. Drag a card here to hide it, or out to show it.") : tr("Metrics endpoints (like Node Exporter) start hidden.") + (edits ? ` ${tr("Use Edit to show one.")}` : "")}
                 </p>
                 {tileList("__hidden", hidden)}
               </>
@@ -1904,7 +1909,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       )}
       {edit && drawer?.kind === "card" && !drawerTile && (
         <aside className="home-drawer">
-          <div className="home-drawer-body muted">Adding…</div>
+            <div className="home-drawer-body muted">{tr("Adding…")}</div>
         </aside>
       )}
       {edit && drawer?.kind === "link-new" && (
@@ -1916,7 +1921,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             const back = { category: t.category, hidden: t.hidden };
             openDrawer({ kind: "card", key });
             patchTile(key, { category, hidden: false });
-            showToast(`Moved ${t.name} to ${category}`, () => patchTile(key, back));
+              showToast(tr("Moved {name} to {group}", { name: t.name, group: category }), () => patchTile(key, back));
           }}
           onAdded={(key) => {
             reload();
@@ -1939,8 +1944,8 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             reload();
             reloadWidgets();
             if (!done) return;
-            showToast(`Home is arranged: ${done} ${done === 1 ? "change" : "changes"}`, version
-              ? () => void api.restoreHomeVersion(version).then(() => (reload(), reloadWidgets(), showToast("Home is back as it was")), (x) => setErr(errText(x, "Could not undo it.")))
+              showToast(tn(done, "Home is arranged: {n} change", "Home is arranged: {n} changes"), version
+                ? () => void api.restoreHomeVersion(version).then(() => (reload(), reloadWidgets(), showToast(tr("Home is back as it was"))), (x) => setErr(errText(x, tr("Could not undo it."))))
               : undefined);
           }} />
       )}
@@ -1951,8 +1956,8 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
             setDrawer(null);
             reload();
             if (!done) return;
-            showToast(`The layout is imported: ${done} ${done === 1 ? "change" : "changes"}`, version
-              ? () => void api.restoreHomeVersion(version).then(() => (reload(), showToast("Home is back as it was")), (x) => setErr(errText(x, "Could not undo it.")))
+              showToast(tn(done, "The layout is imported: {n} change", "The layout is imported: {n} changes"), version
+                ? () => void api.restoreHomeVersion(version).then(() => (reload(), showToast(tr("Home is back as it was"))), (x) => setErr(errText(x, tr("Could not undo it."))))
               : undefined);
           }} />
       )}
@@ -1961,7 +1966,7 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
       )}
       {edit && drawer?.kind === "versions" && (
         <VersionsDrawer onClose={() => setDrawer(null)}
-          onRestored={(v) => (reload(), showToast(`Home is back as it was ${timeAgo(v.at)}`))} />
+            onRestored={(v) => (reload(), showToast(tr("Home is back as it was {when}", { when: timeAgo(v.at) })))} />
       )}
       {edit && drawer?.kind === "look" && data && (
         <LookDrawer look={data.look} background={data.background} onPreview={setLookDraft} onBackground={setBgDraft} onChanged={reload}
@@ -2010,10 +2015,10 @@ export function HomePage({ onLoggedOut, layout }: { onLoggedOut: () => void; lay
           <span>{toast.msg}</span>
           {toast.undo && (
             <button type="button" className="link-btn" onClick={() => (toast.undo!(), setToast(null))}>
-              Undo
+                {tr("Undo")}
             </button>
           )}
-          <button type="button" className="icon-btn ghost" onClick={() => setToast(null)} aria-label="Dismiss">
+            <button type="button" className="icon-btn ghost" onClick={() => setToast(null)} aria-label={tr("Dismiss")}>
             <Icon name="close" size={14} />
           </button>
         </div>

@@ -1,6 +1,7 @@
 // Home's editing drawer (decision 0073): whatever is edited shows on the page
 // at once and is saved a moment later, with a quiet "Saved".
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { tr } from "./i18n";
 import { Icon } from "./Icons";
 
 // The save helpers live in autosave.tsx (decision 0075); Home's editors import them from here too.
@@ -34,14 +35,14 @@ export function Drawer({ title, sub, status, onClose, children, footer, wide }: 
     ref.current?.querySelector<HTMLElement>("input:not([type=checkbox]):not([type=file]), textarea, select")?.focus({ preventScroll: true });
   }, []);
   return (
-    <aside ref={ref} className={`home-drawer ${wide ? "home-drawer-wide" : ""}`} aria-label={typeof title === "string" ? title : "Editor"}>
+    <aside ref={ref} className={`home-drawer ${wide ? "home-drawer-wide" : ""}`} aria-label={typeof title === "string" ? title : tr("Editor")}>
       <header className="home-drawer-head">
         <div className="home-drawer-title">
           <h2>{title}</h2>
           {sub && <div className="muted small">{sub}</div>}
         </div>
         {status}
-        <button type="button" className="icon-btn ghost" onClick={onClose} aria-label="Close" title="Close (Esc)">
+        <button type="button" className="icon-btn ghost" onClick={onClose} aria-label={tr("Close")} title={tr("Close (Esc)")}>
           <Icon name="close" size={18} />
         </button>
       </header>
@@ -87,19 +88,19 @@ export function Choice<T extends string | number>({ value, options, onChange, la
 
 /** Colours offered for cards (decision 0074); any other comes from the picker. */
 export const cardColors: { value: string; name: string }[] = [
-  { value: "#ef4444", name: "Red" },
-  { value: "#f97316", name: "Orange" },
-  { value: "#eab308", name: "Yellow" },
-  { value: "#22c55e", name: "Green" },
-  { value: "#14b8a6", name: "Teal" },
-  { value: "#0ea5e9", name: "Sky" },
-  { value: "#3b82f6", name: "Blue" },
-  { value: "#6366f1", name: "Indigo" },
-  { value: "#a855f7", name: "Purple" },
-  { value: "#ec4899", name: "Pink" },
-  { value: "#64748b", name: "Slate" },
-  { value: "#000000", name: "Black" },
-  { value: "#ffffff", name: "White" },
+  { value: "#ef4444", name: tr("Red") },
+  { value: "#f97316", name: tr("Orange") },
+  { value: "#eab308", name: tr("Yellow") },
+  { value: "#22c55e", name: tr("Green") },
+  { value: "#14b8a6", name: tr("Teal") },
+  { value: "#0ea5e9", name: tr("Sky") },
+  { value: "#3b82f6", name: tr("Blue") },
+  { value: "#6366f1", name: tr("Indigo") },
+  { value: "#a855f7", name: tr("Purple") },
+  { value: "#ec4899", name: tr("Pink") },
+  { value: "#64748b", name: tr("Slate") },
+  { value: "#000000", name: tr("Black") },
+  { value: "#ffffff", name: tr("White") },
 ];
 
 /** Round swatches: none (the default), the preset colours and a picker for any
@@ -119,9 +120,9 @@ export function ColorSwatches({ value, onChange, label, noneLabel }: {
         <button key={c.value} type="button" className="hd-swatch" style={{ "--sw": c.value } as CSSProperties} aria-pressed={value === c.value}
           title={c.name} aria-label={c.name} onClick={() => onChange(c.value)} />
       ))}
-      <label className={`hd-swatch hd-swatch-custom ${custom ? "is-on" : ""}`} title="Any colour"
+      <label className={`hd-swatch hd-swatch-custom ${custom ? "is-on" : ""}`} title={tr("Any colour")}
         style={custom ? ({ background: value } as CSSProperties) : undefined}>
-        <input type="color" value={value || "#3b82f6"} onChange={(e) => onChange(e.target.value.toLowerCase())} aria-label="Pick any colour" />
+        <input type="color" value={value || "#3b82f6"} onChange={(e) => onChange(e.target.value.toLowerCase())} aria-label={tr("Pick any colour")} />
       </label>
     </span>
   );
