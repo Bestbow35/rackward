@@ -37,6 +37,28 @@ one won't be merged.
 Each `internal/*` package has a `README.md` describing its contract. Read it before you change
 the package, and update it when the contract changes.
 
+## Anyone can set it up
+
+Rackward is for people who have never used an API as much as for those who write them. Every feature that needs setting up
+walks its user through it **inside the app**, from start to finish. A change that needs the setup guide, a terminal or a
+config file to work, when the app could have asked, isn't finished.
+
+- **Start from nothing.** Say what to have ready, then one action per step: where to click on the device, by the names its
+  own pages use, what to type, and which value goes in which field. Commands can be copied as they are.
+- **Fill in what Rackward knows.** Use good defaults (port, user name, address of a device it already found) and offer a list
+  or a button instead of asking people to type or look something up. Ask only for what can't be found out.
+- **Explain each field** in plain words where it is filled in, with an example. Explain a technical word the first time, or
+  leave it out.
+- **Test before saving.** Show what was found. When something fails, say what is wrong and what to do about it, not only the
+  error the device gave.
+- **Ask for the least access that works,** show how to give only that, and how to check that it can't change anything.
+- **Never leave an empty page.** If a page or card needs something set up first, it says what, with a link to it.
+- **Try it as a newcomer.** Go through it in `make demo` or on your own device, following only what the app says, also on a
+  phone.
+
+For a good example, open Sources in `make demo` and add Proxmox VE or UniFi Network. The reasons are in
+[decision 0027](docs/decisions/0027-first-run-onboarding.md).
+
 ## Build and test
 
 You need Go (the version in `go.mod`), Node 22 with npm, and
@@ -107,9 +129,15 @@ What to report, and what not to:
   MAC table) and let `correlate` decide.
 
 ### 3. In the app
-Add the kind's form to `internal/sources/sources.go` (fields, which ones are secret, a help line
-that points to the setup guide) so users can add it on the Sources page, and add the matching
-case where `sources.go` maps config entries.
+People add your source on the Sources page, with the steps beside the form (see
+[Anyone can set it up](#anyone-can-set-it-up)):
+- **the form**, in `internal/sources/sources.go`: its fields with a label, a help line and a default where there is one, which
+  ones are secret, and the matching case where `sources.go` maps config entries;
+- **the guide**, in `internal/sources/guides.go`: its category, what it adds, what to have ready (`Needs`), the steps on the
+  device and then in Rackward (`Steps`, with commands to copy), how to tell that the access is read-only (`Check`) and what the
+  common errors mean (`Tips`).
+
+`TestEveryKindHasAGuide` fails without them.
 
 ### 4. Fixtures and tests
 Every collector ships with fixtures in `testdata/<kind>/<variant>/` and a parser test.

@@ -14,6 +14,8 @@
 - [ ] A new or updated dependency is in `docs/dependencies.md`, with `make notices` run
 - [ ] A new kind of source has its form in `internal/sources/sources.go`, its in-app guide and a section in
       `docs/setup-guide.md`
+- [ ] Anyone can set it up from inside the app, whatever they know: steps, defaults, a test, and errors that say what to do
+      ([the standard](https://github.com/Bestbow35/rackward/blob/main/CONTRIBUTING.md#anyone-can-set-it-up)); or it needs no setup
 - [ ] UI screenshots come from `rackward serve --demo`
 
 ## Notes
