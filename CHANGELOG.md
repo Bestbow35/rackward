@@ -13,6 +13,9 @@ source carries; set it to the new number with the release's section.
 - **Several releases behind? *Update* says so.** Pressing it first looks for the newest release. It then lists every release since yours, with a link to its notes, and says that the update goes straight to
   the newest. The banner and the message to your alert targets say it too.
 - **Every open page loads the new version after an update,** also About and Settings.
+- **An unmanaged switch that dies is named in the alert.** When everything behind a switch you added by hand stops answering at once, you get one message that says that
+  switch is probably down, not one for every device on it. It needs checks on devices on at least two of its cables.
+- **A switch added by hand is no longer blamed for everything behind it.** With its own port filled in on the cable, it counted as unreachable all the time.
 
 ## v1.29.0 — 2026-12-28
 

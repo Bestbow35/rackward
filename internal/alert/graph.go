@@ -84,6 +84,7 @@ type Graph struct {
 	svcsOf  map[string][]*store.Service
 	dist    map[string]int      // hops from the nearest router
 	parents map[string][]string // neighbours one hop closer to a router
+	behind  map[string][]string // device → the neighbours that reach a router only through it
 	apps    map[string]*store.MediaApp
 	reqs    map[string]*store.MediaRequest
 	aliasOf map[int64]string            // a service at another address of an app (a port forward) → the app
@@ -250,8 +251,12 @@ func (g *Graph) tree() {
 			}
 		}
 	}
-	for id := range g.parents {
-		sort.Strings(g.parents[id])
+	g.behind = map[string][]string{}
+	for id, ps := range g.parents {
+		sort.Strings(ps)
+		if len(ps) == 1 {
+			g.behind[ps[0]] = append(g.behind[ps[0]], id)
+		}
 	}
 }
 
@@ -259,13 +264,14 @@ func (g *Graph) onPath(l *diff.Link) bool {
 	return l.Status == diff.LinkUp || g.now.Sub(l.LastSeen) < staleLink
 }
 
-// endDown: the port at this end is known and reported down.
+// endDown: the port at this end is known and reported down. Nothing reports
+// the ports of a device added by hand.
 func (g *Graph) endDown(e model.Endpoint) bool {
 	if e.Interface == "" {
 		return false
 	}
 	x := g.ifaces[e.DeviceID+"/"+e.Interface]
-	return x != nil && !x.OperUp
+	return x != nil && x.Source != model.SourceManual && !x.OperUp
 }
 
 // linkDown: the link is down now, either debounced (status) or because a
@@ -483,6 +489,9 @@ func (g *Graph) deviceDown(id string) Finding {
 			} else {
 				f.Cause = fmt.Sprintf("all %d of its services are failing", n)
 			}
+		} else if n, ok := g.darkBehind(id); ok {
+			f.Down, f.Title = true, name+" probably down"
+			f.Cause = fmt.Sprintf("none of the %d devices behind it that have checks answers; look at its power first", n)
 		}
 	}
 	return f
@@ -536,27 +545,14 @@ func (g *Graph) cutoff(id string) ([]string, string) {
 // failing. It needs at least two checks; a host needs them on at least two
 // devices, so one guest's failure is blamed on that guest, not its host.
 func (g *Graph) dark(id string) (int, bool) {
-	devs := []string{id}
-	for _, gid := range g.guests[id] {
-		if gd := g.dev[gid]; gd != nil && gd.Present && gd.Status != model.StatusDown {
-			devs = append(devs, gid)
-		}
-	}
 	n, with := 0, 0
-	for _, did := range devs {
-		has := false
-		for _, v := range g.svcsOf[did] {
-			c := v.Check
-			if !c.Enabled || c.Status == checks.StatusPaused || c.LastTS.IsZero() || g.doorShut(v) {
-				continue
-			}
-			if c.LastOK {
-				return 0, false
-			}
-			n++
-			has = true
+	for _, did := range g.withGuests(id) {
+		failing, up := g.tally(did)
+		if up {
+			return 0, false
 		}
-		if has {
+		n += failing
+		if failing > 0 {
 			with++
 		}
 	}
@@ -564,6 +560,205 @@ func (g *Graph) dark(id string) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// withGuests is the device and its guests that aren't stopped.
+func (g *Graph) withGuests(id string) []string {
+	devs := []string{id}
+	for _, gid := range g.guests[id] {
+		if gd := g.dev[gid]; gd != nil && gd.Present && gd.Status != model.StatusDown {
+			devs = append(devs, gid)
+		}
+	}
+	return devs
+}
+
+// tally counts the failing checks on one device; up = one of them answers.
+func (g *Graph) tally(id string) (failing int, up bool) {
+	for _, v := range g.svcsOf[id] {
+		c := v.Check
+		if !c.Enabled || c.Status == checks.StatusPaused || c.LastTS.IsZero() || g.doorShut(v) {
+			continue
+		}
+		if c.LastOK {
+			return 0, true
+		}
+		failing++
+	}
+	return failing, false
+}
+
+// sameTime: devices that stopped answering within this time of each other can
+// have one cause. The first alert re-runs the checks of the others (related),
+// so it doesn't depend on how often each is checked.
+const sameTime = 5 * time.Minute
+
+// darkBehind: a device added by hand, such as an unmanaged switch, that
+// nothing answers through any more. No source can say it is down, so what is
+// plugged into it has to: every check behind it fails, at least two of its
+// cables went dark together (one is that device's problem, or the next
+// switch's), and what is beside it still answers. It returns how many devices
+// went dark together.
+func (g *Graph) darkBehind(id string) (int, bool) {
+	if g.dev[id].Source != model.SourceManual || len(g.parents[id]) != 1 {
+		return 0, false
+	}
+	if _, up := g.tally(id); up {
+		return 0, false
+	}
+	type cable struct {
+		devices int
+		since   time.Time // its last device to go dark
+	}
+	var cables []cable
+	var last time.Time
+	for _, next := range g.behind[id] {
+		var c cable
+		for _, did := range g.allBehind(next) {
+			failing, up := g.tally(did)
+			if up {
+				return 0, false
+			}
+			if failing > 0 && g.tells(did) {
+				c.devices++
+				c.since = later(c.since, g.failingSince(did))
+			}
+		}
+		if c.devices > 0 {
+			cables = append(cables, c)
+			last = later(last, c.since)
+		}
+	}
+	// One that was dark long before the last one says nothing about it.
+	n, with, first := 0, 0, last
+	for _, c := range cables {
+		if last.Sub(c.since) > sameTime {
+			continue
+		}
+		n += c.devices
+		with++
+		if c.since.Before(first) {
+			first = c.since
+		}
+	}
+	return n, with >= 2 && g.pathWorks(id, first)
+}
+
+// tells: a failing check on the device is about the device. A name fails with
+// its proxy too (decision 0169), so it only counts when the proxy's own check
+// or another name through it answers.
+func (g *Graph) tells(id string) bool {
+	return slices.ContainsFunc(g.svcsOf[id], func(v *store.Service) bool {
+		c := v.Check
+		if !c.Enabled || c.Status == checks.StatusPaused || c.LastTS.IsZero() || c.LastOK {
+			return false
+		}
+		way := g.front(v)
+		if way == "" {
+			return true
+		}
+		if door := g.svc[g.doorOf[way]]; door != nil {
+			return door.Check.LastOK
+		}
+		for _, o := range g.svc {
+			if o.Check.Enabled && o.Check.LastOK && g.front(o) == way {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+// failingSince is when the last of the device's failing checks began to fail.
+func (g *Graph) failingSince(id string) (t time.Time) {
+	for _, v := range g.svcsOf[id] {
+		switch c := v.Check; {
+		case !c.Enabled || c.LastOK || c.Status == checks.StatusPaused:
+		case c.Status == checks.StatusDown:
+			t = later(t, c.Since)
+		default: // not down yet: it began one or two tries ago
+			t = later(t, c.LastTS)
+		}
+	}
+	return t
+}
+
+// pathWorks: the trouble starts at the device, not above it. The nearest
+// thing above it with other checks on or behind it has one that answered
+// since. Without any other check there is nothing to say otherwise.
+func (g *Graph) pathWorks(id string, since time.Time) bool {
+	beside := g.beside(id)
+	for _, v := range beside {
+		if v.Check.LastOK && !v.Check.LastTS.Before(since) {
+			return true
+		}
+	}
+	return len(beside) == 0
+}
+
+// beside is the checks on and behind the nearest device above this one that
+// has any, without those behind the device itself.
+func (g *Graph) beside(id string) (out []*store.Service) {
+	own := map[string]bool{}
+	for len(out) == 0 && len(g.parents[id]) == 1 {
+		for _, did := range g.allBehind(id) {
+			own[did] = true
+		}
+		id = g.parents[id][0]
+		for _, did := range g.allBehind(id) {
+			if own[did] {
+				continue
+			}
+			for _, v := range g.svcsOf[did] {
+				if v.Check.Enabled && v.Check.Status != checks.StatusPaused && !v.Check.LastTS.IsZero() {
+					out = append(out, v)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// allBehind is the device, its running guests (and theirs) and everything that
+// reaches a router only through it. Each has one place in the tree, so this ends.
+func (g *Graph) allBehind(id string) []string {
+	out := []string{id}
+	for _, gid := range g.guests[id] {
+		if gd := g.dev[gid]; gd != nil && gd.Present && gd.Status != model.StatusDown {
+			out = append(out, g.allBehind(gid)...)
+		}
+	}
+	for _, next := range g.behind[id] {
+		out = append(out, g.allBehind(next)...)
+	}
+	return out
+}
+
+// lostSight: a device added by hand that no check can vouch for: nothing on or
+// behind it answers, and something there fails or is gone. If it doesn't count
+// as down any more, that isn't because it is back.
+func (g *Graph) lostSight(id string) bool {
+	if d := g.dev[id]; d == nil || d.Source != model.SourceManual {
+		return false
+	}
+	lost := false
+	for _, did := range g.allBehind(id) {
+		failing, up := g.tally(did)
+		if up {
+			return false
+		}
+		if failing > 0 || (!g.dev[did].Present && len(g.svcsOf[did]) > 0) {
+			lost = true
+		}
+	}
+	return lost
 }
 
 // doorShut: v is a name, and what answers for all names there fails. That says nothing about v's own app.
@@ -761,9 +956,15 @@ func (g *Graph) GroupOf(key string) string {
 	return ""
 }
 
+// besideChecks: how many checks beside a device added by hand are run again.
+// One that answers is enough; the rest is for one that just stopped by itself.
+const besideChecks = 5
+
 // related lists the checks to re-run before deciding a problem's root cause:
 // every check on the host the subject runs on (or the subject's device) and
-// on that host's guests.
+// on that host's guests. Behind a device added by hand: on everything behind
+// the topmost one, and a few beside it, because only those can tell whether it
+// works (darkBehind).
 func (g *Graph) related(key string) (host string, ids []int64) {
 	var dev string
 	switch {
@@ -790,7 +991,24 @@ func (g *Graph) related(key string) (host string, ids []int64) {
 	if d.IsGuest() && d.ParentID != "" {
 		dev = d.ParentID
 	}
-	for _, id := range append([]string{dev}, g.guests[dev]...) {
+	devs := append([]string{dev}, g.guests[dev]...)
+	top := ""
+	for id := dev; len(g.parents[id]) == 1; id = g.parents[id][0] {
+		if g.dev[id].Source == model.SourceManual {
+			top = id
+		}
+	}
+	if top != "" {
+		dev, devs = top, g.allBehind(top)
+		n := 0
+		for _, v := range g.beside(top) {
+			if n < besideChecks && v.Check.LastOK {
+				ids = append(ids, v.Check.ID)
+				n++
+			}
+		}
+	}
+	for _, id := range devs {
 		for _, v := range g.svcsOf[id] {
 			if v.Check.Enabled && v.Check.Status != checks.StatusPaused && !slices.Contains(ids, v.Check.ID) {
 				ids = append(ids, v.Check.ID)
