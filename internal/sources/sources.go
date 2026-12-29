@@ -29,6 +29,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/secret"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -1052,7 +1053,9 @@ type TestResult struct {
 	Problems []config.FieldProblem `json:"problems,omitempty"`
 	Counts   map[string]int        `json:"counts,omitempty"`
 	Warnings []string              `json:"warnings,omitempty"`
-	TookMS   int64                 `json:"took_ms"`
+	// Name suggests what to call the source: its device's own name.
+	Name   string `json:"name,omitempty"`
+	TookMS int64  `json:"took_ms"`
 }
 
 // Test runs one collection with the given settings (missing secrets: the
@@ -1097,6 +1100,7 @@ func (c *Catalog) Test(ctx context.Context, in Input) TestResult {
 	}
 	s := res.Snapshot
 	out.OK, out.Warnings = true, s.Warnings
+	out.Name = c.suggestName(ctx, s)
 	out.Counts = map[string]int{"devices": len(s.Devices), "ports": len(s.Interfaces), "neighbors": len(s.Neighbors),
 		"mac_table": len(s.FDB), "guests": len(s.Guests), "addresses": len(s.Addresses),
 		"routes": len(s.Routes), "power_readings": len(s.Power)}
@@ -1109,6 +1113,34 @@ func (c *Catalog) Test(ctx context.Context, in Input) TestResult {
 		out.Counts["backup_copies"] += len(b.Copies)
 	}
 	return out
+}
+
+var notInName = regexp.MustCompile(`[^A-Za-z0-9 ._()-]+`)
+
+// suggestName is the name of the one device a source reads, as a source may
+// be called. Empty when it reads several (clients and devices it only saw
+// don't count), the device has no name, or another source is called that.
+func (c *Catalog) suggestName(ctx context.Context, s *collector.Snapshot) string {
+	name, n := "", 0
+	for _, d := range s.Devices {
+		if !d.Observed && d.Kind != model.KindClient {
+			name = d.Name
+			n++
+		}
+	}
+	if n != 1 {
+		return ""
+	}
+	name = strings.TrimLeft(notInName.ReplaceAllString(name, "-"), " ._()-")
+	name = strings.TrimRight(name[:min(len(name), 63)], " -")
+	if !reName.MatchString(name) {
+		return ""
+	}
+	list, err := c.List(ctx)
+	if err != nil || slices.ContainsFunc(list, func(x Info) bool { return strings.EqualFold(x.Name, name) }) {
+		return ""
+	}
+	return name
 }
 
 // Lend returns a source's kind, address and fields with its secrets opened,

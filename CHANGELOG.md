@@ -12,6 +12,7 @@ source carries; set it to the new number with the release's section.
   shown as not known.
 - **Server cards: the iLO or iDRAC cable reaches its port** when the switch only knows the controller by its MAC address and the port catalog says which port is for management. (Contributed by Eltarius.)
 - **Home as YAML: the check finds what the save would refuse,** such as a widget without its key or with a setting it doesn't know. Before, such a document passed, and saving it stopped partway.
+- **A new source gets a real name:** *Test* fills in the name of the device it read, instead of `swos-2`. Only when it reads one device and you haven't typed a name yourself.
 
 ## v1.30.0 — 2026-12-29
 

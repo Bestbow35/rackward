@@ -307,6 +307,9 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     setD((cur) => ({ ...cur, name: x.name, fields: { ...cur.fields, ...x.fields } })),
   );
   const cert = useCertificate(draft, kind, setD);
+  // The name nobody typed: the kind's, or the device's after a test.
+  const autoName = useRef(draft.name);
+  useEffect(() => void (autoName.current = draft.name), [draft]);
   useEffect(() => {
     document.querySelector(".sp-setup")?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [draft]);
@@ -336,6 +339,12 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       const r = await api.testSource(input(box.insecure));
       setTest(r);
       setProblems(r.problems ?? []);
+      const name = r.name;
+      if (name && !editing) {
+        const auto = autoName.current;
+        setD((cur) => (cur.name === auto ? { ...cur, name } : cur));
+        autoName.current = name;
+      }
     } catch (e) {
       setErr(errText(e));
     } finally {
@@ -376,6 +385,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
         <label className="ms-wide">
           Name
           <input value={d.name} disabled={editing} onChange={(e) => setD({ ...d, name: e.target.value })} required />
+          {!editing && <span className="muted small">Test fills in the device's own name when it reads just one. It can't be changed after saving.</span>}
           {problemFor("name") && <span className="small bad">{problemFor("name")}</span>}
         </label>
         {kind.fields.map((f) => {
