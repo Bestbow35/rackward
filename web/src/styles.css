@@ -1710,7 +1710,7 @@ a.linklike:hover {
   width: 100%;
   height: 100%;
 }
-/* a picture of what it is (DevicePicture.tsx, decision 0130): larger than an icon, in the same place */
+/* a picture of what it is (DevicePictureView.tsx, decision 0130): larger than an icon, in the same place */
 .node-icon.pic,
 .sp-icon.pic,
 .mr-icon.pic {

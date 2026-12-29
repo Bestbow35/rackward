@@ -1,5 +1,5 @@
 // The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100, 0127, 0134, 0153): which cards there are, what each one says, and
-// how one request lights up its route. Where they sit and how the lines run is in mediaLayout.ts. Pure: MediaFlow.tsx
+// how one request lights up its route. Where they sit and how the lines run is in mediaLayout.ts. Pure: MediaFlowView.tsx
 // draws it, mediaFlow.test.ts checks it.
 import type { MediaAppDTO, MediaDTO, MediaLibraryDTO, MediaRequestDTO } from "./api";
 import { ago, appName, bytes, DOWNLOADERS, downloaderName, initials, isDownloader, isPlayer, isWhole, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds, takesRequests } from "./mediaNames";

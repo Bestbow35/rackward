@@ -19,7 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { kindLabel, statusOf } from "./DeviceNodeView";
-import { DeviceIcon } from "./DevicePicture";
+import { DeviceIcon } from "./DevicePictureView";
 import { statusText } from "./status";
 import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";

@@ -7,7 +7,7 @@ import type { Front } from "./front";
 import { ControllerRow, ServerPorts } from "./ServerPanelView";
 import type { ServerPanel } from "./serverCards";
 import { FrontView } from "./FrontView";
-import { DeviceIcon } from "./DevicePicture";
+import { DeviceIcon } from "./DevicePictureView";
 import { pictureName, pictureOf } from "./devicePicture";
 import { KindIcon } from "./KindIcon";
 import { bandText, signalColor, wifiText } from "./wifi";

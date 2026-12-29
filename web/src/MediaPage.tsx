@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, type HomeTile, type MediaDTO, type MediaLibraryDTO } from "./api";
 import { AppPanel } from "./MediaApp";
-import { FlowBoard, MediaTiles } from "./MediaFlow";
+import { FlowBoard, MediaTiles } from "./MediaFlowView";
 import { appsAt, at, buildFlow, inFlight, KIND, type NodeId, type Tile } from "./mediaFlow";
 import { appIcons, appLinks } from "./mediaIcons";
 import { shown, type Show } from "./mediaList";

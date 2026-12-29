@@ -9,7 +9,7 @@ import { formatSpeed } from "./edges";
 import { sinceText, timeAgo } from "./time";
 import { href } from "./route";
 import { kindLabel } from "./DeviceNodeView";
-import { DeviceIcon } from "./DevicePicture";
+import { DeviceIcon } from "./DevicePictureView";
 import { KindIcon } from "./KindIcon";
 import { PortPanel } from "./PortPanel";
 import { speedColor, UNKNOWN_SPEED } from "./cables";

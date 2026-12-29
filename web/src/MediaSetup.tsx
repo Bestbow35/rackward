@@ -4,7 +4,7 @@
 // them encrypted and only says "key set".
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, HttpError, type DeviceDTO, type HomeTile, type MediaAppInfo, type MediaAppInput, type MediaSuggestion, type MediaTestResult } from "./api";
-import { MediaFolders } from "./MediaFolders";
+import { MediaFolders } from "./MediaFoldersView";
 import { takeFiles } from "./files";
 import { IconPicker } from "./HomeWidgets";
 import { Icon } from "./Icons";
