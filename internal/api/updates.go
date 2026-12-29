@@ -350,10 +350,28 @@ type ReleaseDTO struct {
 	URL       string     `json:"url,omitempty"`
 	Published *time.Time `json:"published,omitempty"`
 	Newer     bool       `json:"newer"` // newer than what runs
+	// Releases: every release newer than what runs, newest first, when there is
+	// more than one. An update goes straight to the first (decision 0177).
+	Releases []ReleaseRef `json:"releases,omitempty"`
 	// Dismissed: the banner was closed for this release.
 	Dismissed bool      `json:"dismissed,omitempty"`
 	Checked   time.Time `json:"checked"`
 	Error     string    `json:"error,omitempty"`
+}
+
+// ReleaseRef is one release and where its notes are.
+type ReleaseRef struct {
+	Version   string     `json:"version"`
+	URL       string     `json:"url,omitempty"`
+	Published *time.Time `json:"published,omitempty"`
+}
+
+func releaseRef(r updates.Release) ReleaseRef {
+	ref := ReleaseRef{Version: r.Version, URL: r.URL}
+	if !r.Published.IsZero() {
+		ref.Published = &r.Published
+	}
+	return ref
 }
 
 // WhatsNewDTO is the changelog between the version seen last and this one.
@@ -453,6 +471,17 @@ func latestDTO(c store.Cached, running string) *ReleaseDTO {
 			d.Published = &p
 		}
 		d.Newer = about.IsRelease(running) && updates.Compare(running, rel.Version) < 0
+		if d.Newer {
+			refs := []ReleaseRef{releaseRef(rel)}
+			for _, b := range rel.Between {
+				if updates.Compare(running, b.Version) < 0 { // an update since the lookup leaves fewer
+					refs = append(refs, releaseRef(b))
+				}
+			}
+			if len(refs) > 1 {
+				d.Releases = refs
+			}
+		}
 	}
 	return d
 }
@@ -482,6 +511,26 @@ func (s *server) whatsNew(ctx context.Context, u UpdatesSetup, cl []about.Sectio
 	}
 	return &WhatsNewDTO{From: seen, To: cur, Sections: secs}
 }
+
+// POST /api/about/check: look for a newer Rackward now, so the Update button
+// offers what is newest at this moment (decision 0177). Answers when done.
+func (s *server) aboutCheck(w http.ResponseWriter, r *http.Request) {
+	if s.updatesSet.Loop == nil {
+		writeError(w, http.StatusServiceUnavailable, "online checks aren't available here")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), ownCheckTimeout)
+	defer cancel()
+	if err := s.updatesSet.Loop.CheckOwn(ctx); err != nil {
+		s.log.Warn("api: release check", "err", err)
+		writeError(w, http.StatusBadGateway, "GitHub couldn't be asked for the newest release")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ownCheckTimeout: somebody is waiting for the answer.
+const ownCheckTimeout = 10 * time.Second
 
 // POST /api/about/dismiss {version}: close the banner for that release.
 func (s *server) aboutDismiss(w http.ResponseWriter, r *http.Request) {

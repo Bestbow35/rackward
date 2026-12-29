@@ -293,6 +293,7 @@ func build(d Deps) (http.Handler, []string) {
 	handle("GET /api/about", s.about)
 	handle("POST /api/about/seen", s.aboutSeen)
 	handle("POST /api/about/dismiss", s.aboutDismiss)
+	handle("POST /api/about/check", s.aboutCheck)
 	api("GET /api/dns", s.dnsServers)
 	api("GET /api/home", s.home)
 	api("GET /api/home/icon/{key}", s.homeIcon)

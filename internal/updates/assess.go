@@ -38,6 +38,9 @@ type Release struct {
 	Version   string    `json:"version"`
 	URL       string    `json:"url,omitempty"`
 	Published time.Time `json:"published,omitzero"`
+	// Between: for Rackward itself, the releases after the one that ran at the
+	// lookup and before this one, newest first (decision 0177).
+	Between []Release `json:"between,omitempty"`
 }
 
 // ImageInfo is a registry's answer for one image and tag: the newest tag of

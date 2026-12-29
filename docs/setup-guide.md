@@ -3272,8 +3272,9 @@ can match.
 - The sidebar shows the version; *About* (click it) shows the version, commit, build date and database schema,
   the release notes the binary carries, and *What's new* once after an upgrade.
 - **New releases:** the app asks once whether to tell you about them (also the switch on About, or
-  `updates.rackward_releases: true` in the config, which skips the question). With yes, GitHub is asked once a day;
-  nothing is sent but the request. A newer release shows as a **banner on every page** (with the command to install
+  `updates.rackward_releases: true` in the config, which skips the question). With yes, GitHub is asked once an hour;
+  nothing is sent but the request. An open page shows a new release by itself. Several releases behind? The banner and
+  the *Update* button say so and list them; an update goes straight to the newest. A newer release shows as a **banner on every page** (with the command to install
   it; *Hide until the next release* closes it), a badge beside the version, and **one message to every alert target**
   (§12; untick it on About). No target yet: it's sent once you add one.
 - **Updating:** run the installer again on the Rackward host, as root:

@@ -15,9 +15,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/about"
 	"github.com/Bestbow35/rackward/internal/updates"
 )
 
@@ -299,7 +301,30 @@ func releaseLine(v string) string {
 	return p[0] + "." + p[1]
 }
 
-// Rackward reads Rackward's own newest release.
-func (f *Fetcher) Rackward(ctx context.Context) (updates.Release, error) {
-	return f.github(ctx, Repo)
+// Rackward reads Rackward's own newest release and, when it is newer than
+// running, the ones between the two (decision 0177). What runs is compared
+// here and never sent. Without the list the newest is still an answer.
+func (f *Fetcher) Rackward(ctx context.Context, running string) (updates.Release, error) {
+	rel, err := f.github(ctx, Repo)
+	if err != nil || !about.IsRelease(running) || updates.Compare(running, rel.Version) >= 0 {
+		return rel, err
+	}
+	b, err := f.get(ctx, or(f.GitHub, "https://api.github.com")+"/repos/"+Repo+"/releases?per_page=50", f.githubHeader())
+	if err != nil {
+		return rel, nil //nolint:nilerr // only the list is missing
+	}
+	var all []repoRelease
+	if json.Unmarshal(b, &all) != nil {
+		return rel, nil
+	}
+	for i := range all {
+		r := all[i].release()
+		if all[i].Draft || all[i].Prerelease || !about.IsRelease(r.Version) ||
+			updates.Compare(r.Version, running) <= 0 || updates.Compare(r.Version, rel.Version) >= 0 {
+			continue
+		}
+		rel.Between = append(rel.Between, r)
+	}
+	slices.SortFunc(rel.Between, func(a, b updates.Release) int { return updates.Compare(b.Version, a.Version) })
+	return rel, nil
 }

@@ -133,6 +133,21 @@ func TestAbout(t *testing.T) {
 
 // The question is asked until answered (decision 0047), and the banner stays
 // until closed for that release.
+// Several releases behind (decision 0177): all of them are named, only when there is more than one, and never one that runs already.
+func TestSeveralReleasesBehind(t *testing.T) {
+	b, _ := json.Marshal(updates.Release{Version: "1.3.0", Between: []updates.Release{{Version: "1.2.1", URL: "https://example.invalid/n"}, {Version: "1.2.0"}}})
+	for running, want := range map[string]string{"v1.1.0": "1.3.0 1.2.1 1.2.0", "v1.2.0": "1.3.0 1.2.1", "v1.2.1": "", "v1.3.0": "", "dev": ""} {
+		d := latestDTO(store.Cached{Data: string(b)}, running)
+		var got []string
+		for _, r := range d.Releases {
+			got = append(got, r.Version)
+		}
+		if strings.Join(got, " ") != want || d.Version != "1.3.0" {
+			t.Errorf("from %s: %v, want %q", running, got, want)
+		}
+	}
+}
+
 func TestReleaseQuestionAndBanner(t *testing.T) {
 	st, _ := labStore(t)
 	// A lookup loop that isn't running: switching a check on only asks it.

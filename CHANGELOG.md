@@ -6,6 +6,14 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **A new release shows up by itself.** With the release check on, Rackward now asks GitHub once an hour instead of once a day, and the banner with the *Update* button appears on open pages as soon as
+  a release is found, also after *Check now*. Before, it could take up to 10 minutes or a reload of the page. Still nothing is sent but the request itself.
+- **Several releases behind? *Update* says so.** Pressing it first looks for the newest release. It then lists every release since yours, with a link to its notes, and says that the update goes straight to
+  the newest. The banner and the message to your alert targets say it too.
+- **Every open page loads the new version after an update,** also About and Settings.
+
 ## v1.29.0 — 2026-12-28
 
 - **Cisco,** a new choice on the Sources page: Catalyst, Nexus and the small business switches (SG, CBS, C1200, C1300) with every port, its VLANs, PoE and port channels, which device is on which port in every

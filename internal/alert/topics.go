@@ -193,7 +193,7 @@ var Topics = []Topic{
 	{ID: "update_available", Category: "upkeep", Level: LevelOptional, Label: "An update is available",
 		Help: "For your systems, apps and container images. One message per new version.", Kinds: kinds(model.EventUpdateAvailable)},
 	{ID: TopicRelease, Category: "upkeep", Level: LevelOptional, Own: true, Label: "A new version of Rackward is out",
-		Help: "Asks GitHub once a day. Goes to every place you added."},
+		Help: "Asks GitHub once an hour. Goes to every place you added."},
 	{ID: "restart_needed", Category: "upkeep", Level: LevelOptional, Label: "A system needs a restart to finish its updates",
 		Help: "Until then it still runs the old versions, with the holes the update closed.", Kinds: kinds(model.EventHealthWarning, model.EventHealthDegraded),
 		Health: items(model.HealthRestart), Needs: "a Linux host source (node_exporter)"},

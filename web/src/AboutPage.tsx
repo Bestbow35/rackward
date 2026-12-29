@@ -7,6 +7,7 @@ import { Fragment, useCallback, useEffect, useState, type ReactNode } from "reac
 import { api, HttpError, type AboutReport, type ChangelogSection } from "./api";
 import { Modal } from "./ManualTools";
 import { href } from "./route";
+import { refreshAbout, useAbout } from "./aboutData";
 import { PageBar, PageHeader } from "./Shell";
 import { timeAgo } from "./time";
 import { ButtonIsOn, UpdateButton, UpdateSteps } from "./UpdateNotice";
@@ -14,28 +15,6 @@ import { useCanEdit } from "./role";
 
 // The project's chat: questions, problems and ideas. Only a link; Rackward sends nothing there.
 const CHAT_URL = "https://t.me/+BjS_6yiBFb45Yjhh";
-
-// One fetch shared by the sidebar, the What's new panel and the page.
-let cached: Promise<AboutReport> | null = null;
-const listeners = new Set<(a: AboutReport) => void>();
-
-export function refreshAbout(): Promise<AboutReport> {
-  cached = api.about();
-  cached.then((a) => listeners.forEach((f) => f(a))).catch(() => (cached = null));
-  return cached;
-}
-
-export function useAbout(): AboutReport | null {
-  const [a, setA] = useState<AboutReport | null>(null);
-  useEffect(() => {
-    listeners.add(setA);
-    (cached ?? refreshAbout()).then(setA).catch(() => undefined);
-    return () => {
-      listeners.delete(setA);
-    };
-  }, []);
-  return a;
-}
 
 /** "v1.2.0" for a release, the short build string otherwise. */
 export function versionLabel(v: string): string {
@@ -154,6 +133,8 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [busy, setBusy] = useState(false);
   const edits = useCanEdit();
   useEffect(() => setA(shared), [shared]);
+  // What the app read when it was opened can be hours old: ask again on this page.
+  useEffect(() => void refreshAbout().catch(() => undefined), []);
   const save = (b: { rackward_releases?: boolean; release_alerts?: boolean }) => {
     setBusy(true);
     api
@@ -250,7 +231,7 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   Tell me when a new Rackward is released
                   <span className="muted small">
                     {" "}
-                    — asks GitHub once a day. Nothing is sent but the request itself: not your version, not anything about your lab.
+                    — asks GitHub once an hour. Nothing is sent but the request itself: not your version, not anything about your lab.
                   </span>
                 </span>
               </label>

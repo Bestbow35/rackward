@@ -1,7 +1,7 @@
 // Opt-in actions (M26, decisions 0023, 0042): nothing shows unless config.yaml
 // turns an action on for this target. Every one is confirmed, with what will
 // happen and what goes down with it; a dangerous one needs the target's name.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, type Action } from "./api";
 import { useImpact } from "./ImpactCard";
 import { Modal } from "./ManualTools";
@@ -94,7 +94,13 @@ function Actions({ subject, refresh, bare }: { subject: string; refresh?: string
   );
 }
 
-export function Confirm({ subject, a, onClose, onDone }: { subject: string; a: Action; onClose: () => void; onDone: (msg: string) => void }) {
+export function Confirm({ subject, a, onClose, onDone, children }: {
+  subject: string;
+  a: Action;
+  onClose: () => void;
+  onDone: (msg: string) => void;
+  children?: ReactNode; // what to know first
+}) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -121,6 +127,7 @@ export function Confirm({ subject, a, onClose, onDone }: { subject: string; a: A
   return (
     <Modal title={subject === "rackward" ? `${a.label}?` : `${a.label} — ${a.target}?`} onClose={close}>
       <form className="act-confirm" onSubmit={run}>
+        {children}
         <p>{a.detail}</p>
         <p className="muted small">Through {a.via}. Who did it is logged.</p>
         {a.affects && a.affects.length > 0 && (

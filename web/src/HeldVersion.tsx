@@ -1,6 +1,7 @@
 // In the container image: an update that didn't start, while the version before it runs in its place (decision 0150).
 import { useState } from "react";
-import { useAbout, versionLabel } from "./AboutPage";
+import { versionLabel } from "./AboutPage";
+import { useAbout } from "./aboutData";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
 import { timeAgo } from "./time";

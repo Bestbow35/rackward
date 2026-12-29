@@ -95,8 +95,8 @@ func (s *Settings) Set(ctx context.Context, key string, on bool) error {
 	return s.Store.SetSetting(ctx, key, v)
 }
 
-// Loop runs the lookups: at most once per Every for each thing, only while
-// its switch is on, one request at a time.
+// Loop runs the lookups: at most once per Every for each thing (Rackward's own
+// releases hourly), only while its switch is on, one request at a time.
 type Loop struct {
 	Store    Store
 	Fetch    *Fetcher
@@ -115,6 +115,7 @@ type Loop struct {
 	Announce func(ctx context.Context, r updates.Release) (targets, sent int)
 
 	once    sync.Once
+	ownMu   sync.Mutex // one look at Rackward's own releases at a time
 	trigger chan struct{}
 	wake    chan struct{}
 	mu      sync.Mutex
@@ -197,6 +198,66 @@ const retryAfter = 6 * time.Hour
 // minGap: even "Check now" doesn't fetch a thing again sooner.
 const minGap = 10 * time.Minute
 
+// ownEvery is how often Rackward's own releases are looked at, a failed look
+// too: new ones come often, and it is one small request (decision 0177).
+// ownGap: somebody asking doesn't make it look again sooner.
+const (
+	ownEvery = time.Hour
+	ownGap   = time.Minute
+)
+
+// CheckOwn looks for a newer Rackward now, unless that was done in the last
+// minute: before the Update button says what it would install (decision 0177).
+// Does nothing with the release check off.
+func (l *Loop) CheckOwn(ctx context.Context) error {
+	l.init()
+	return l.own(ctx, ownGap)
+}
+
+// own looks at Rackward's own releases when the last look is older than gap.
+// It is saved and told at once: the other lookups of a round can take minutes.
+func (l *Loop) own(ctx context.Context, gap time.Duration) error {
+	l.ownMu.Lock()
+	defer l.ownMu.Unlock()
+	if !l.Settings.Rackward(ctx) {
+		return nil
+	}
+	cache, err := l.Store.ReleaseCache(ctx)
+	if err != nil {
+		return err
+	}
+	now := l.Now().UTC()
+	prev, known := cache[RackwardKey]
+	if known && now.Sub(prev.FetchedAt) < gap {
+		l.announce(ctx, cache) // a message that failed is tried again
+		return nil
+	}
+	jctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	rel, lookErr := l.Fetch.Rackward(jctx, l.Version)
+	cancel()
+	c := store.Cached{Key: RackwardKey, FetchedAt: now, Data: "{}"}
+	if lookErr != nil {
+		if ctx.Err() != nil {
+			return ctx.Err() // whoever asked left: says nothing about GitHub
+		}
+		c.Error = lookErr.Error()
+		if known {
+			c.Data = prev.Data // keep the last good answer, say it's old
+		}
+		l.Log.Warn("updates: lookup failed", "what", RackwardKey, "err", lookErr)
+	} else if b, err := json.Marshal(rel); err == nil {
+		c.Data = string(b)
+	}
+	if err := l.Store.PutReleaseCache(ctx, []store.Cached{c}, now.Add(-30*24*time.Hour)); err != nil {
+		return err
+	}
+	l.announce(ctx, map[string]store.Cached{RackwardKey: c})
+	if l.Changed != nil {
+		l.Changed()
+	}
+	return lookErr
+}
+
 // Round fetches what's due. force fetches everything not fetched in the
 // last minGap.
 func (l *Loop) Round(ctx context.Context, force bool) {
@@ -213,6 +274,16 @@ func (l *Loop) Round(ctx context.Context, force bool) {
 		l.running = false
 		l.mu.Unlock()
 	}()
+	if own {
+		gap := ownEvery
+		if force {
+			gap = ownGap
+		}
+		_ = l.own(ctx, gap) // logged there; the cache keeps the error
+	}
+	if !online {
+		return
+	}
 	cache, err := l.Store.ReleaseCache(ctx)
 	if err != nil {
 		l.Log.Warn("updates: cache not read", "err", err)
@@ -232,22 +303,16 @@ func (l *Loop) Round(ctx context.Context, force bool) {
 		return now.Sub(c.FetchedAt) >= l.Every
 	}
 	var jobs []job
-	if own && due(RackwardKey) {
-		jobs = append(jobs, job{key: RackwardKey, run: func(ctx context.Context, _ waitFunc) (any, error) { return l.Fetch.Rackward(ctx) }})
+	want, err := l.wanted(ctx)
+	if err != nil {
+		l.Log.Warn("updates: versions not read", "err", err)
 	}
-	if online {
-		want, err := l.wanted(ctx)
-		if err != nil {
-			l.Log.Warn("updates: versions not read", "err", err)
-		}
-		for _, j := range want {
-			if due(j.key) {
-				jobs = append(jobs, j)
-			}
+	for _, j := range want {
+		if due(j.key) {
+			jobs = append(jobs, j)
 		}
 	}
 	if len(jobs) == 0 {
-		l.announce(ctx, cache) // a message that failed is tried again
 		return
 	}
 	var out []store.Cached
@@ -294,13 +359,6 @@ func (l *Loop) Round(ctx context.Context, force bool) {
 		return
 	}
 	l.Log.Info("updates: looked up", "lookups", len(out))
-	if cache == nil {
-		cache = map[string]store.Cached{}
-	}
-	for _, c := range out {
-		cache[c.Key] = c
-	}
-	l.announce(ctx, cache)
 	if l.Changed != nil {
 		l.Changed()
 	}

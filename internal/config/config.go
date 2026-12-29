@@ -69,7 +69,7 @@ type Updates struct {
 	Online bool `yaml:"online"`
 	// CVEs: with Online, also look up known CVEs per product (NVD). Default true.
 	CVEs *bool `yaml:"cves"`
-	// RackwardReleases checks GitHub daily for a newer Rackward. Off by default.
+	// RackwardReleases checks GitHub hourly for a newer Rackward. Off by default.
 	RackwardReleases bool `yaml:"rackward_releases"`
 	// Interval between two lookups of one thing (default 24h, at least 6h).
 	Interval time.Duration `yaml:"interval"`

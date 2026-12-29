@@ -2853,6 +2853,12 @@ export interface ChangelogSection {
   body: string;
 }
 
+export interface ReleaseRef {
+  version: string;
+  url?: string;
+  published?: string;
+}
+
 export interface AboutReport {
   version: string;
   commit: string;
@@ -2863,7 +2869,9 @@ export interface AboutReport {
   ask_releases?: boolean; // nobody has said yet: the app asks
   release_alerts: boolean; // a new release also goes to the alert targets
   alert_targets: number;
-  latest?: { version?: string; url?: string; published?: string; newer: boolean; dismissed?: boolean; checked: string; error?: string };
+  latest?: { version?: string; url?: string; published?: string; newer: boolean; dismissed?: boolean; checked: string; error?: string;
+    /** Every release newer than what runs, newest first, when there is more than one (decision 0177). */
+    releases?: ReleaseRef[] };
   whats_new?: { from: string; to: string; sections: ChangelogSection[] };
   changelog: ChangelogSection[];
   last_upgrade?: { from_schema: number; to_schema: number; at: string; by?: string };
@@ -3545,6 +3553,8 @@ export const api = {
     call<{ message: string; pending?: boolean }>("POST", "/api/actions", b),
   about: () => call<AboutReport>("GET", "/api/about"),
   aboutSeen: () => call<void>("POST", "/api/about/seen", {}),
+  /** Look for a newer Rackward now; answers when done. */
+  checkRelease: () => call<void>("POST", "/api/about/check", {}),
   dismissRelease: (version: string) => call<void>("POST", "/api/about/dismiss", { version }),
   login: (username: string, password: string) => call<Session>("POST", "/api/login", { username, password }),
   setup: (username: string, password: string, confirm: string) =>

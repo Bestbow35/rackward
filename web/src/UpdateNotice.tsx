@@ -3,14 +3,16 @@
 // while a newer release is out, with a button that installs it where root
 // allowed that (decision 0164).
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { refreshAbout, useAbout, versionLabel } from "./AboutPage";
+import { versionLabel } from "./AboutPage";
+import { refreshAbout, useAbout } from "./aboutData";
 import { Confirm } from "./ActionsCard";
-import { api, HttpError, type Action } from "./api";
+import { api, HttpError, type AboutReport, type Action } from "./api";
 import { loadNewBuild, useNewBuild } from "./build";
 import { CopyButton } from "./CopyButton";
 import { HeldBanner } from "./HeldVersion";
 import { Icon } from "./Icons";
 import { href } from "./route";
+import { timeAgo } from "./time";
 import { failedUpdate, updatingTo, type Asked } from "./updateState";
 
 /**
@@ -70,13 +72,52 @@ function UpdatingBar({ to }: { to: string }) {
   );
 }
 
+/** Several releases behind: that the update skips to the newest, and what it brings (decision 0177). */
+export function SeveralReleases({ a }: { a: Pick<AboutReport, "version" | "latest"> }) {
+  const all = a.latest?.newer ? (a.latest.releases ?? []) : [];
+  if (all.length < 2) return null;
+  return (
+    <div className="up-several">
+      <p>
+        <strong>
+          Heads up: {all.length} releases have come out since {versionLabel(a.version)}.
+        </strong>{" "}
+        This update goes straight to the newest, {versionLabel(all[0]!.version)}, and includes everything from the ones in between.
+      </p>
+      <ul className="plain small">
+        {all.map((r, i) => (
+          <li key={r.version}>
+            <strong>{versionLabel(r.version)}</strong>
+            {i === 0 && " (the one you get)"}
+            {r.published && <span className="muted"> · {timeAgo(r.published)}</span>}
+            {r.url && (
+              <>
+                {" · "}
+                <a href={r.url} target="_blank" rel="noreferrer">
+                  What's new
+                </a>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** The button that installs the newest release, after asking. */
 export function UpdateButton({ label }: { label: string }) {
   const [action, setAction] = useState<Action | null>(null);
   const [err, setErr] = useState("");
-  const ask = () => {
+  const [looking, setLooking] = useState(false);
+  const about = useAbout();
+  const ask = async () => {
     setErr("");
-    api.actions("rackward").then(
+    setLooking(true);
+    // One may have come out since the last look. GitHub not answering is no reason to stop: the known one is offered.
+    await api.checkRelease().catch(() => undefined);
+    await refreshAbout().catch(() => undefined);
+    await api.actions("rackward").then(
       (l) => {
         const x = l.find((v) => v.kind === "rackward_upgrade");
         if (x) setAction(x);
@@ -84,11 +125,12 @@ export function UpdateButton({ label }: { label: string }) {
       },
       (e: Error) => setErr(e.message),
     );
+    setLooking(false);
   };
   return (
     <>
-      <button className="primary" onClick={ask}>
-        {label}
+      <button className="primary" onClick={() => void ask()} disabled={looking}>
+        {looking ? "Checking…" : label}
       </button>
       {err && (
         <span className="error" role="alert">
@@ -105,7 +147,9 @@ export function UpdateButton({ label }: { label: string }) {
             setAsked({ to: action.arg ?? "", at: Date.now() });
             refreshAbout().catch(() => undefined);
           }}
-        />
+        >
+          {about && <SeveralReleases a={about} />}
+        </Confirm>
       )}
     </>
   );
@@ -349,7 +393,7 @@ export function ReleaseQuestion() {
         </h3>
         <div id="up-ask-text">
           <p>
-            <strong>Rackward doesn't update itself.</strong> Say yes and it asks GitHub once a day for the newest release. When there is
+            <strong>Rackward doesn't update itself.</strong> Say yes and it asks GitHub once an hour for the newest release. When there is
             one, a banner appears on every page with how to update.
           </p>
           <p className="muted small">Nothing about you, your lab or your version is sent: only the request itself.</p>
@@ -386,7 +430,7 @@ export function UpdateBanner() {
   // A release found while the app is open shows up by itself.
   useEffect(() => {
     const again = () => document.visibilityState === "visible" && refreshAbout().catch(() => undefined);
-    const t = window.setInterval(again, 10 * 60 * 1000);
+    const t = window.setInterval(again, 2 * 60 * 1000); // for pages without the live stream
     document.addEventListener("visibilitychange", again);
     return () => {
       window.clearInterval(t);
@@ -425,7 +469,8 @@ export function UpdateBanner() {
       <div className="up-line">
         <Icon name="update" />
         <p role="status">
-          <strong>Rackward {versionLabel(version)} is available.</strong> You're on {versionLabel(a.version)}.
+          <strong>Rackward {versionLabel(version)} is available.</strong> You're on {versionLabel(a.version)}
+          {l.releases && `, ${l.releases.length} releases behind`}.
         </p>
         {button ? (
           <UpdateButton label="Update" />

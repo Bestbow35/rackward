@@ -40,6 +40,9 @@ func (w *fakeWeb) serve(rw http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "/repos/Bestbow35/rackward/releases/latest":
 		fmt.Fprint(rw, `{"tag_name":"v1.1.0","html_url":"https://example.invalid/r/v1.1.0","published_at":"2026-12-01T10:00:00Z","draft":false}`)
+	case p == "/repos/Bestbow35/rackward/releases": // 1.2.0 is held back: not GitHub's latest
+		fmt.Fprint(rw, `[{"tag_name":"v1.2.0"},{"tag_name":"v1.1.0"},{"tag_name":"v1.0.2"},{"tag_name":"v1.0.10","html_url":"https://example.invalid/r/v1.0.10"},
+ {"tag_name":"v1.0.11","prerelease":true},{"tag_name":"v1.0.12","draft":true},{"tag_name":"nightly"},{"tag_name":"v1.0.1"},{"tag_name":"v1.0.0"}]`)
 	case p == "/repos/Radarr/Radarr/releases/latest":
 		fmt.Fprint(rw, `{"tag_name":"v6.0.4.10291","html_url":"https://example.invalid/radarr"}`)
 	case p == "/repos/influxdata/influxdb/releases":
@@ -117,9 +120,22 @@ func TestFetchers(t *testing.T) {
 	f := w.fetcher()
 	ctx := context.Background()
 
-	rel, err := f.Rackward(ctx)
+	rel, err := f.Rackward(ctx, "v1.0.1")
 	if err != nil || rel.Version != "1.1.0" || rel.URL == "" || rel.Published.IsZero() {
 		t.Errorf("rackward = %+v, %v", rel, err)
+	}
+	// The ones between, newest first: no drafts, pre-releases or held back ones, nor what runs.
+	if b := rel.Between; len(b) != 2 || b[0].Version != "1.0.10" || b[0].URL == "" || b[1].Version != "1.0.2" {
+		t.Errorf("between = %+v", b)
+	}
+	n := len(w.requests())
+	for _, running := range []string{"v1.1.0", "v1.2.0", "dev"} { // nothing between: the list isn't read
+		if rel, err = f.Rackward(ctx, running); err != nil || rel.Version != "1.1.0" || rel.Between != nil {
+			t.Errorf("rackward from %s = %+v, %v", running, rel, err)
+		}
+	}
+	if got := len(w.requests()) - n; got != 3 {
+		t.Errorf("%d requests, want 3", got)
 	}
 	if rel, err = f.Release(ctx, "github:Radarr/Radarr"); err != nil || rel.Version != "6.0.4.10291" {
 		t.Errorf("radarr = %+v, %v", rel, err)
@@ -353,6 +369,52 @@ func TestAnnounceRelease(t *testing.T) {
 	}
 	if !(&Settings{Store: &memStore{settings: map[string]string{}}, RackwardDefault: true}).Answered(ctx) {
 		t.Error("asked although the config switches it on")
+	}
+}
+
+// Rackward's own releases are looked at every hour, before the slow lookups,
+// and at once for the Update button; never with the switch off (decision 0177).
+func TestOwnReleasesHourly(t *testing.T) {
+	w := newFakeWeb(t)
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	st := &memStore{cache: map[string]store.Cached{}, settings: map[string]string{}, media: &store.MediaState{}}
+	changed, ctx := 0, context.Background()
+	l := &Loop{Store: st, Fetch: w.fetcher(), Settings: &Settings{Store: st}, Version: "v1.1.0", Now: func() time.Time { return now },
+		Changed: func() { changed++ }}
+	if err := l.CheckOwn(ctx); err != nil || len(w.requests()) != 0 {
+		t.Fatalf("switched off: %v, %q", err, w.requests())
+	}
+	_ = l.Settings.Set(ctx, SettingRackward, true)
+	step := func(what string, after time.Duration, look func(), want int) {
+		t.Helper()
+		n, c := len(w.requests()), changed
+		now = now.Add(after)
+		look()
+		if got := len(w.requests()) - n; got != want || changed-c != want {
+			t.Errorf("%s: %d requests, told %d times, want %d", what, got, changed-c, want)
+		}
+	}
+	round := func() { l.Round(ctx, false) }
+	press := func() {
+		if err := l.CheckOwn(ctx); err != nil {
+			t.Error(err)
+		}
+	}
+	step("first round", 0, round, 1)
+	step("half an hour later", 30*time.Minute, round, 0)
+	step("the button", 0, press, 1)
+	step("the button again", 30*time.Second, press, 0)
+	step("an hour later", time.Hour, round, 1)
+
+	// GitHub away: the last answer is kept, and it is tried again within the hour.
+	w.srv.Close()
+	now = now.Add(time.Hour)
+	if err := l.CheckOwn(ctx); err == nil {
+		t.Error("no error from a GitHub that is away")
+	}
+	var rel updates.Release
+	if c := st.cache[RackwardKey]; c.Error == "" || json.Unmarshal([]byte(c.Data), &rel) != nil || rel.Version != "1.1.0" {
+		t.Errorf("after a failed look: %+v", c)
 	}
 }
 

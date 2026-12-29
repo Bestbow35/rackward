@@ -490,7 +490,7 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 		// A newer Rackward also goes to the alert targets (decision 0047).
 		feedLoop.Version = version
 		feedLoop.Announce = func(ctx context.Context, r updates.Release) (int, int) {
-			title, body := alert.ReleaseMessage(version, r.Version, r.URL, cfg.Server.BaseURL)
+			title, body := alert.ReleaseMessage(version, r.Version, len(r.Between), r.URL, cfg.Server.BaseURL)
 			targets, sent := alerts.Broadcast(ctx, title, body)
 			if sent > 0 {
 				logWriter.Record(systemEntry("rackward_release", fmt.Sprintf("%s; sent to %d of %d alert targets", title, sent, targets)))

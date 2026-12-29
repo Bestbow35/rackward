@@ -195,9 +195,13 @@ func TestMessage(base string) (title, body string) {
 	return "Rackward test", body
 }
 
-// ReleaseMessage says that a newer Rackward is out (decision 0047).
-func ReleaseMessage(running, newest, notes, base string) (title, body string) {
+// ReleaseMessage says that a newer Rackward is out (decision 0047). between is
+// how many other releases came out since the one that runs (decision 0177).
+func ReleaseMessage(running, newest string, between int, notes, base string) (title, body string) {
 	body = "Rackward " + newest + " is available. This installation runs " + running + "."
+	if between > 0 {
+		body += fmt.Sprintf(" %d releases came out since; an update goes straight to the newest.", between+1)
+	}
 	if notes != "" {
 		body += "\nWhat's new: " + notes
 	}

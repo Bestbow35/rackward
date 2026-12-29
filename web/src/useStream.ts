@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, type ChecksInfo, type CycleInfo, type EventDTO, type LogEntryDTO, type WidgetValues } from "./api";
+import { refreshAbout } from "./aboutData";
 import { noticeBuild } from "./build";
 import { keepLive, signedOut } from "./live";
 
@@ -29,6 +30,7 @@ export function useStream(handlers: {
     // What a page reads on any message, each once: some were missed.
     const again = () => {
       const h = ref.current;
+      refreshAbout().catch(() => undefined);
       const read = new Set<(() => void) | undefined>([h.onCycle as () => void, h.onAlerts, h.onMedia, h.onHome, h.onUpdates]);
       read.forEach((f) => f?.());
       if (!read.has(h.onEvents as unknown as () => void)) h.onEvents([]);
@@ -70,7 +72,11 @@ export function useStream(handlers: {
       es.addEventListener("alerts", () => ref.current.onAlerts?.());
       es.addEventListener("media", () => ref.current.onMedia?.());
       es.addEventListener("home", () => ref.current.onHome?.());
-      es.addEventListener("updates", () => ref.current.onUpdates?.());
+      es.addEventListener("updates", () => {
+        // A newer Rackward may be what was found: its banner shows on every page (decision 0177).
+        refreshAbout().catch(() => undefined);
+        ref.current.onUpdates?.();
+      });
       es.addEventListener("widgets", (m) => {
         try {
           ref.current.onWidgets?.(JSON.parse((m as MessageEvent<string>).data) as WidgetValues[]);

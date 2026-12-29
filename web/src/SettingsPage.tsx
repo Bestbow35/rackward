@@ -11,7 +11,8 @@ import { PageBar, PageHeader } from "./Shell";
 import { useTheme, type Theme } from "./theme";
 import { uiSizes, useUISize, type UISize } from "./uiSize";
 import { useUI } from "./uiSettings";
-import { useAbout, versionLabel } from "./AboutPage";
+import { versionLabel } from "./AboutPage";
+import { useAbout } from "./aboutData";
 import { useCanEdit } from "./role";
 
 const themes: { theme: Theme; label: string; icon: "auto" | "sun" | "moon" }[] = [

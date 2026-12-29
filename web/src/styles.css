@@ -13699,6 +13699,11 @@ button.start-btn.on {
   margin: 6px 0;
 }
 /* Open, the instructions are tall: they scroll away with the page. */
+.up-several ul {
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0 0 10px;
+}
 .up-banner.open {
   position: static;
 }
