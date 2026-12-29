@@ -24,6 +24,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 5d. [DNS and DHCP servers](#5d-dns-and-dhcp-servers-pi-hole-adguard-home-technitium-telltaledns-kea)
    - 5e. [FRITZ!Box](#5e-fritzbox)
    - 5f. [Linksys Velop](#5f-linksys-velop)
+   - 5g. [Ubiquiti EdgeRouter](#5g-ubiquiti-edgerouter)
 6. [TrueNAS](#6-truenas)
    - 6a. [Unraid](#6a-unraid)
    - 6b. [Synology](#6b-synology)
@@ -121,6 +122,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | OPNsense (§5b), pfSense (§5c) | — | ⚠️ written from their API docs (synthetic fixtures); no OPNsense or pfSense in the lab |
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
+| EdgeRouter (§5g) | EdgeRouter X, EdgeOS 3 | ✅ read once with an Operator login on EdgeOS 3.0.1 (2026-12-29): ports, VLANs, DHCP, WAN state. Port forwards, PPPoE and EdgeOS 2: synthetic fixtures only |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | Pi-hole 6.7, AdGuard Home 1.0.3, Technitium 15.6.2; Kea 3.0.4 | ✅ records, upstreams, pools, leases and reservations with a real DHCP client on a closed network, client names, blocking switched off, a stopped server, wrong logins, Technitium's view-only token (2026-12-28); Kea with a pool, a reservation and a lease (2026-12-26). ⚠️ Kea 2 |
 | TelltaleDNS (§5d) | TelltaleDNS 0.14.0 in Docker | ✅ records, upstreams, names of configured devices, blocking paused for one group and for everyone, a wrong token, a change refused with the read token, the Home widget (2026-12-28). ⚠️ Names from a router or mDNS, and clusters: from its API document |
 | Linux hosts: node_exporter (§7a) | Debian 13's packages in a VM and an LXC container; node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ✅ system, disks, memory, waiting updates with the security ones, the restart flag, a virtual disk without a verdict, joined to their guest (2026-12-28). ⚠️ SMART of real disks, arrays and temperatures: from node_exporter's own test output and the scripts' source code |
@@ -168,6 +170,7 @@ it isn't sure and points to the list. Nothing else is contacted, and nothing is 
 | Proxmox VE API | 8006/tcp | M1 |
 | TrueNAS API | 443/tcp | M7 |
 | OpenWrt (ubus) / OPNsense / pfSense API | 80 or 443/tcp | M13 |
+| EdgeRouter web page | 443/tcp | 0180 |
 | Docker hosts (optional) | 2375/tcp via read-only proxy | M14 |
 | Kubernetes API (optional) | 6443/tcp, a token that can only read | 0139 |
 | Portainer (optional) | 9443/tcp | M14 |
@@ -1249,6 +1252,49 @@ With `https://` the certificate is self-signed: add `insecure: true`.
 
 ---
 
+## 5g. Ubiquiti EdgeRouter
+
+> Checked on an EdgeRouter X with EdgeOS 3.0.1. Port forwards, PPPoE and the EdgeOS 2 login are not yet tried on a real one.
+
+**Rackward reads** (EdgeOS 2 or 3), every cycle, over the API of the router's own web page: the configuration (host name, interfaces, VLANs, DHCP servers and reservations, port
+forwards, NAT rules), the firmware version and whether a newer one is offered, the routes, the DHCP leases, and each port's state. Passwords and keys in the configuration are dropped as
+they arrive. EdgeOS doesn't document this API. A UniFi gateway is another source (§1).
+
+### Create read-only access
+Web page → *Users → Add User*: username `rackward`, a long random password, level **Operator**. Not *Administrator*: Rackward logs a warning if it is one.
+
+### Verify
+```sh
+# Log in, keeping the cookie; then ask which level this user has. Expected: "level": "operator"
+curl -sk -c /tmp/edge.txt -o /dev/null --data-urlencode username=rackward \
+  --data-urlencode "password=$RACKWARD_EDGEOS_PASSWORD" https://10.0.0.1/api/login2
+curl -sk -b /tmp/edge.txt https://10.0.0.1/api/info; rm /tmp/edge.txt
+```
+**Read-only:** besides GETs, Rackward sends only the login and one subscription to the port state (`/ws/stats`). Its HTTP client refuses everything else before it leaves.
+
+### Config
+```yaml
+collectors:
+  edgeos:
+    - name: edgerouter
+      enabled: true
+      url: "https://10.0.0.1"
+      username: rackward
+      password: ${RACKWARD_EDGEOS_PASSWORD}
+      insecure: true                  # the default self-signed certificate
+```
+**In the app:** Sources → **Ubiquiti EdgeRouter** → address, user, password, **Test**, **Save**.
+
+### Notes
+- **The internet connection** is a **gateway** health item: degraded when the port has no link, no address or when there is no default route. A provider that is down behind a modem that
+  is up isn't noticed.
+- **Devices:** EdgeOS doesn't give its ARP table here, and a lease doesn't say a device is there. To get the devices on the map, turn on the router's SNMP agent (*System → SNMP Agent*, a long
+  random community) and add the same router as an SNMP device too (§9). This source gives them the names from the reservations and leases.
+- **UPnP:** Rackward sees that it is on, not which ports devices opened with it.
+- Not read: VPN peers, config history.
+
+---
+
 ## 6. TrueNAS
 
 **Rackward reads:** system info, NICs and bonds and the installed apps (every cycle); pools incl. the boot
@@ -1888,6 +1934,7 @@ never sends SET):
 | SNMPv2-MIB system | name, description, vendor (sysObjectID), layer (sysServices) |
 | IF-MIB (+ ifXTable, ifStackTable) | ports, MAC, link, speed, label (ifAlias), the port under a logical interface |
 | IP-MIB ipAddrTable | the device's IPv4 addresses |
+| IP-MIB ipNetToMediaTable | a router's ARP table: the devices on its networks (not on the interface of its default route) |
 | BRIDGE-MIB / Q-BRIDGE-MIB | MAC table (with VLAN), port VLANs (PVID, tagged) |
 | LLDP-MIB | neighbours (confirmed cables) |
 | ENTITY-MIB | model, vendor, serial, software version |
@@ -1936,7 +1983,7 @@ rackward probe sw-edge-01
   cable is unknown without LLDP or the LAG MIB.
 - A **Cisco** device is recognised and read further (§9c).
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
-  its port names may differ between them. Read each device with one collector.
+  its port names may differ between them. Read each device with one collector. The exception is an EdgeRouter (§5g): both.
 
 ## 9a. Devices no source can see (dumb switches)
 

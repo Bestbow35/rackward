@@ -49,7 +49,7 @@ func Scrub(w Walk, m Mapper) Walk {
 			v = text(v, m.Label)
 		case entPhysicalSerialNum, mtxrSerialNumber, apcSerial, rPDU2IdentSerial, bsnAPSerial:
 			v = text(v, m.Serial)
-		case ifPhysAddress, dot1dBaseBridgeAddress, dot3adAggPortPartnerOperSystemID, vmwVmMAC, bsnAPEthernet, bsnStationAP, cldcClientAP:
+		case ifPhysAddress, ipNetToMediaPhysAddress, dot1dBaseBridgeAddress, dot3adAggPortPartnerOperSystemID, vmwVmMAC, bsnAPEthernet, bsnStationAP, cldcClientAP:
 			v = macValue(v, m)
 		case cdpCacheAddress, dot11ClientAddress:
 			v = ipBytes(v, m)
@@ -108,7 +108,7 @@ func allRoots() []string {
 			out = append(out, rs...)
 		}
 	}
-	return slices.Concat(out, powerRoots, ciscoRoots, []string{bsnAPName}, controllerRoots, dot11Roots)
+	return slices.Concat(out, arpRoots, powerRoots, ciscoRoots, []string{bsnAPName}, controllerRoots, dot11Roots)
 }
 
 // scrubIndex rewrites MACs / IPs carried in a table index.
@@ -140,6 +140,12 @@ func scrubIndex(col, idx, oid string, m Mapper) string {
 	case ipAdEntIfIndex, ipAdEntNetMask:
 		if ip, err := netip.ParseAddr(idx); err == nil && ip.Is4() {
 			return col + "." + m.IP(idx)
+		}
+	case ipNetToMediaPhysAddress, ipNetToMediaType:
+		if n, addr, ok := strings.Cut(idx, "."); ok {
+			if ip, err := netip.ParseAddr(addr); err == nil && ip.Is4() {
+				return col + "." + n + "." + m.IP(addr)
+			}
 		}
 	case lldpRemManAddrIfSubtype:
 		if len(a) == 9 && a[3] == 1 && a[4] == 4 {

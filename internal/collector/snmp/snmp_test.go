@@ -1,6 +1,7 @@
 package snmp
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -298,5 +299,109 @@ func TestParseJunosEX2200C(t *testing.T) {
 				t.Error("no MAC table")
 			}
 		})
+	}
+}
+
+// A router's ARP table (decision 0181): the hosts on its own networks, not the
+// provider's side, container plumbing, its own addresses or typed-in entries.
+func TestARP(t *testing.T) {
+	w := Walk{
+		sysDescr:         {Type: 's', Bytes: []byte("a router")},
+		ipRouteDefaultIf: {Type: 'i', Int: 1},
+	}
+	for i, n := range map[int]string{1: "eth0", 2: "switch0.20", 3: "docker0"} {
+		w[fmt.Sprintf("%s.%d", ifName, i)] = Value{Type: 's', Bytes: []byte(n)}
+		w[fmt.Sprintf("%s.%d", ifType, i)] = Value{Type: 'i', Int: 6}
+		w[fmt.Sprintf("%s.%d", ifPhysAddress, i)] = Value{Type: 'x', Bytes: []byte{2, 0, 0, 0, 1, byte(i)}}
+	}
+	for _, e := range []struct {
+		idx  string
+		mac  []byte
+		kind int64 // ipNetToMediaType; 0 = not served
+	}{
+		{"1.203.0.113.1", []byte{2, 0, 0, 0, 0, 1}, 3},   // the provider's router
+		{"2.10.0.20.20", []byte{2, 0, 0, 0, 0, 2}, 3},    // a host
+		{"2.10.0.20.21", []byte{2, 0, 0, 0, 0, 3}, 0},    // a host, type not served
+		{"2.10.0.20.22", []byte{2, 0, 0, 0, 0, 4}, 2},    // invalid
+		{"2.10.0.20.23", []byte{2, 0, 0, 0, 0, 5}, 4},    // typed in: doesn't say it is there
+		{"2.10.0.20.24", nil, 3},                         // no answer yet
+		{"2.10.0.20.1", []byte{2, 0, 0, 0, 1, 2}, 3},     // the router itself
+		{"3.172.17.0.2", []byte{2, 0x42, 0, 0, 0, 1}, 3}, // a container
+		{"2.10.0.20", []byte{2, 0, 0, 0, 0, 6}, 3},       // not an address
+	} {
+		w[ipNetToMediaPhysAddress+"."+e.idx] = Value{Type: 'x', Bytes: e.mac}
+		if e.kind > 0 {
+			w[ipNetToMediaType+"."+e.idx] = Value{Type: 'i', Int: e.kind}
+		}
+	}
+	clients := func() []string {
+		s, err := Parse("r", collector.Raw{WalkFile: w.Encode()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, d := range s.Devices {
+			if d.Observed {
+				got = append(got, d.MgmtIP)
+			}
+		}
+		return got
+	}
+	if got := clients(); !slices.Equal(got, []string{"10.0.20.20", "10.0.20.21"}) {
+		t.Errorf("clients = %q", got)
+	}
+	out := string(Scrub(w, fakeMapper{}).Encode())
+	for _, bad := range []string{"10.0.20.20 ", "203.0.113.1 ", "020000000002"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("scrubbed walk still contains %q", bad)
+		}
+	}
+	// The interface of the way out is left out, whichever it is.
+	w[ipRouteDefaultIf] = Value{Type: 'i', Int: 2}
+	if got := clients(); !slices.Equal(got, []string{"203.0.113.1"}) {
+		t.Errorf("default route on the LAN: clients = %q", got)
+	}
+}
+
+// While the internet is down there is no default route: the provider's side
+// stays out all the same (0181).
+func TestFetchKeepsWAN(t *testing.T) {
+	up := fixtureWalk(t, "edgeos-3.0.1", WalkFile)
+	down := Walk{}
+	for k, v := range up {
+		if k != ipRouteDefaultIf {
+			down[k] = v
+		}
+	}
+	addr := (&agent{walks: map[string]Walk{"public": up}}).start(t)
+	c := readerFor(t, addr)
+	before := len(read(t, c).Devices)
+	_, port, err := splitTarget((&agent{walks: map[string]Walk{"public": down}}).start(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.port = port
+	if after := len(read(t, c).Devices); before != 7 || after != before {
+		t.Errorf("%d devices, %d with the internet down, want 7 both times", before, after)
+	}
+}
+
+// A device already read from another table (a controller's Wi-Fi client) isn't
+// added again from the ARP table.
+func TestARPKnownClient(t *testing.T) {
+	w := fixtureWalk(t, "synthetic-cisco-controller", WalkFile)
+	w[ipNetToMediaPhysAddress+".1.10.0.20.61"] = Value{Type: 'x', Bytes: []byte{2, 0, 0, 0, 0x0d, 1}}
+	s, err := Parse("wlc", collector.Raw{WalkFile: w.Encode()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, d := range s.Devices {
+		if d.Key == "client:02:00:00:00:0d:01" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("the client is there %d times", n)
 	}
 }

@@ -441,6 +441,28 @@ var guides = map[string]kindInfo{
 			},
 			Doc: "§5f Linksys Velop",
 		}},
+	"edgeos": {Category: "network",
+		Short: "Ports, VLANs, DHCP, port forwards, internet connection",
+		Adds:  "A Ubiquiti EdgeRouter: its ports, networks and VLANs, DHCP pools, leases and reservations, port forwards, and the internet connection's state (alerts when it's down).",
+		Guide: Guide{
+			Needs: []string{
+				"An EdgeRouter with EdgeOS 2 or 3, and its admin login (to make the user below). UniFi gateways are another source: UniFi.",
+				"The Rackward host must reach the router's web page (TCP 443, or your port).",
+			},
+			Steps: []GuideStep{
+				{Text: "EdgeOS web page → Users → Add User: name rackward, a long random password, level Operator."},
+				{Text: "In Rackward: the address is https://<router-ip>, user rackward and the password. For the router's own self-signed certificate, tick \"Don't verify the TLS certificate\"."},
+				{Text: stepTest},
+			},
+			Check: "An Operator can look but not change: EdgeOS turns its changes down. Rackward also sends GET requests only, plus the login and one subscription to the port state; anything else is refused before it leaves.",
+			Tips: []string{
+				"\"refused the login\": wrong username or password. Try them on the router's own web page.",
+				"To get the devices behind it on the map: turn on the router's SNMP agent (System → SNMP Agent) and add it as an SNMP device too. This source gives them the names from its leases and reservations.",
+				"The internet connection counts as down when the port has no link, no address or no default route. A provider that is down behind a modem that is up isn't noticed.",
+				"VPN peers and config history aren't read.",
+			},
+			Doc: "§5g Ubiquiti EdgeRouter",
+		}},
 	"pfsense": {Category: "network",
 		Short: "Interfaces, gateways, DHCP, port forwards, VPNs",
 		Adds:  "A pfSense firewall: interfaces and VLANs, each gateway's state (alerts when the WAN is down), the ARP table, DHCP leases, port forwards, WireGuard and OpenVPN peers.",
@@ -590,7 +612,7 @@ var guides = map[string]kindInfo{
 		}},
 	"snmp": {Category: "network",
 		Short: "Any switch, router, UPS or PDU that answers SNMP",
-		Adds:  "Any switch or router that answers SNMP: ports, link and speed, the MAC table, VLANs, LLDP neighbours when it has them, model and serial. Also a UPS or rack PDU with a network card (APC, Eaton, CyberPower, Tripp Lite…): battery, runtime, load, watts and outlets. And a VMware ESXi host: its VMs with their network cards' MACs, the hardware and the datastores.",
+		Adds:  "Any switch or router that answers SNMP: ports, link and speed, the MAC table, VLANs, LLDP neighbours when it has them, model and serial, and the devices on a router's networks. Also a UPS or rack PDU with a network card (APC, Eaton, CyberPower, Tripp Lite…): battery, runtime, load, watts and outlets. And a VMware ESXi host: its VMs with their network cards' MACs, the hardware and the datastores.",
 		Guide: Guide{
 			Needs: []string{
 				"SNMP turned on in the device's settings (usually under System or Management).",
@@ -609,7 +631,7 @@ var guides = map[string]kindInfo{
 				"\"answered without sysDescr\", or ports but no MAC table or neighbours: the user's or community's view is limited. Allow it to read the whole tree (OID 1).",
 				"v3 fails: the authentication or privacy protocol differs from the device's, or a password is under 8 characters.",
 				"Timeout: SNMP is off, the community/user is wrong (devices don't answer a wrong one at all), or a firewall blocks UDP 161.",
-				"Read each device with one source: a UniFi or MikroTik device already read by its own source doesn't need SNMP too.",
+				"Read each device with one source: a UniFi or MikroTik device already read by its own source doesn't need SNMP too. An EdgeRouter does: only SNMP says which devices are on its networks.",
 				"A UPS or PDU card (APC Network Management Card, Eaton Network-M2, CyberPower RMCARD): add it as an SNMP device like a switch; Rackward reads its UPS or PDU MIB (setup guide §14g). APC cards ship with v1 community public: set your own, read-only.",
 				"A VMware ESXi host: add it under Servers → VMware ESXi, which has its own step-by-step guide (it is read over SNMP all the same).",
 				"A Cisco switch, wireless controller or access point: choose Cisco, which has the commands for it. One already added here is read the same way.",

@@ -1,0 +1,7 @@
+{"success": "1", "output": {"dhcp-server-leases": {
+ "LAN": {
+  "10.0.0.51": {"expiration": "2026/12/29 08:15:00", "pool": "LAN", "mac": "02:00:00:00:00:51", "client-hostname": "laptop-01"},
+  "10.0.0.52": {"expiration": "2026/12/28 08:15:00", "pool": "LAN", "mac": "02:00:00:00:00:52", "client-hostname": "gone-01"},
+  "10.0.0.20": {"expiration": "2026/12/29 08:15:00", "pool": "LAN", "mac": "02:00:00:00:00:20", "client-hostname": "nas"}
+ },
+ "IOT": ""}}}

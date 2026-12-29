@@ -32,6 +32,12 @@ const (
 	ipAdEntIfIndex = ".1.3.6.1.2.1.4.20.1.2"
 	ipAdEntNetMask = ".1.3.6.1.2.1.4.20.1.3"
 
+	// IP-MIB ipNetToMediaTable, the ARP table (index = ifIndex . address), and
+	// the interface of the default route (ipRouteIfIndex.0.0.0.0): decision 0181.
+	ipNetToMediaPhysAddress = ".1.3.6.1.2.1.4.22.1.2"
+	ipNetToMediaType        = ".1.3.6.1.2.1.4.22.1.4"
+	ipRouteDefaultIf        = ".1.3.6.1.2.1.4.21.1.2.0.0.0.0"
+
 	// BRIDGE-MIB.
 	dot1dBaseBridgeAddress = ".1.3.6.1.2.1.17.1.1.0"
 	dot1dBasePortIfIndex   = ".1.3.6.1.2.1.17.1.4.1.2" // index = bridge port
@@ -128,6 +134,9 @@ var walkRoots = []string{
 	dot3adAggPortPartnerOperSystemID, dot3adAggPortAttachedAggID, dot3adAggPortPartnerOperPort,
 }
 
+// arpRoots are read after walkRoots; an agent that chokes on them still gives the rest.
+var arpRoots = []string{ipRouteDefaultIf, ipNetToMediaPhysAddress, ipNetToMediaType}
+
 // vendorRoots are read only when sysObjectID is under the vendor's tree.
 var vendorRoots = map[string][]string{
 	mikrotikEnterprise: {mtxrSerialNumber, mtxrFirmwareVer, mtxrBoardName, mtxrOpticalName},
@@ -172,7 +181,7 @@ func allowed(oid string) bool {
 			}
 		}
 	}
-	for _, rs := range [][]string{powerRoots, ciscoRoots, {bsnAPName}, controllerRoots, dot11Roots} {
+	for _, rs := range [][]string{arpRoots, powerRoots, ciscoRoots, {bsnAPName}, controllerRoots, dot11Roots} {
 		for _, r := range rs {
 			if in(r) {
 				return true

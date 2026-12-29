@@ -344,6 +344,17 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".password", x.Password)
 		}
 	}
+	for i, x := range c.Collectors.EdgeOS {
+		p := fmt.Sprintf("collectors.edgeos[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".username", x.Username)
+			v.required(p+".password", x.Password)
+			if x.Username == "ubnt" {
+				v.warn(p+".username", "ubnt is EdgeOS's administrator: make a user with the level Operator (setup guide §5g)")
+			}
+		}
+	}
 	for i, x := range c.Collectors.PBS {
 		p := fmt.Sprintf("collectors.pbs[%d]", i)
 		checkHTTP(p, x.Common)

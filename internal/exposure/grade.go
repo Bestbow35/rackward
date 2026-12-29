@@ -48,7 +48,7 @@ var adminApps = map[string]bool{
 	"openmediavault": true, "xen-orchestra": true, "esxi": true, "portainer": true, "dockge": true, "komodo": true,
 	"arcane": true, "dockhand": true, "pangolin": true,
 	"rancher": true, "cockpit": true, "webmin": true, "idrac": true, "ilo": true, "opnsense": true, "pfsense": true,
-	"openwrt": true, "unifi": true, "omada": true, "routeros": true, "swos": true, "nginx-proxy-manager": true,
+	"openwrt": true, "edgeos": true, "unifi": true, "omada": true, "routeros": true, "swos": true, "nginx-proxy-manager": true,
 	"traefik": true, "zoraxy": true, "pihole": true, "adguard": true, "technitium": true, "telltaledns": true, "rackward": true,
 	"meshcentral": true, "guacamole": true, "fritzbox": true,
 	"npmplus": true, "proxmox-datacenter-manager": true, "termix": true, "casaos": true, "umbrel": true,

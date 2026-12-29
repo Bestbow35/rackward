@@ -1,0 +1,161 @@
+{
+  "success": true,
+  "GET": {
+    "system": {
+      "host-name": "dev-01"
+    },
+    "interfaces": {
+      "ethernet": {
+        "eth0": {
+          "address": [
+            "dhcp"
+          ],
+          "description": "label-07",
+          "switch-port": {},
+          "bridge-group": {}
+        },
+        "eth1": {
+          "description": "label-01",
+          "switch-port": {},
+          "bridge-group": {}
+        },
+        "eth2": {
+          "description": "label-01",
+          "switch-port": {},
+          "bridge-group": {}
+        },
+        "eth3": {
+          "description": "label-01",
+          "switch-port": {},
+          "bridge-group": {}
+        },
+        "eth4": {
+          "description": "label-01",
+          "switch-port": {},
+          "bridge-group": {}
+        }
+      },
+      "loopback": {
+        "lo": {
+          "switch-port": {},
+          "bridge-group": {}
+        }
+      },
+      "switch": {
+        "switch0": {
+          "description": "label-01",
+          "vif": {
+            "10": {
+              "address": [
+                "10.0.1.1/24"
+              ],
+              "description": "label-03",
+              "switch-port": {},
+              "bridge-group": {}
+            },
+            "20": {
+              "address": [
+                "10.0.3.1/24"
+              ],
+              "description": "label-05",
+              "switch-port": {},
+              "bridge-group": {}
+            }
+          },
+          "switch-port": {
+            "interface": {
+              "eth1": {},
+              "eth2": {},
+              "eth3": {},
+              "eth4": {}
+            }
+          },
+          "bridge-group": {}
+        }
+      }
+    },
+    "protocols": {
+      "static": {
+        "route": null
+      }
+    },
+    "port-forward": {
+      "rule": null
+    },
+    "service": {
+      "dhcp-server": {
+        "disabled": "false",
+        "shared-network-name": [
+          {
+            "name": "label-03",
+            "val": {
+              "subnet": {
+                "10.0.1.0/24": {
+                  "start": {
+                    "10.0.1.100": {
+                      "stop": "10.0.1.199"
+                    }
+                  },
+                  "static-mapping": [
+                    {
+                      "name": "dev-05",
+                      "ip-address": "10.0.1.20",
+                      "mac-address": "02:00:00:00:00:04"
+                    },
+                    {
+                      "name": "dev-06",
+                      "ip-address": "10.0.1.21",
+                      "mac-address": "02:00:00:00:00:05"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "name": "label-05",
+            "val": {
+              "subnet": {
+                "10.0.3.0/24": {
+                  "start": {
+                    "10.0.3.100": {
+                      "stop": "10.0.3.199"
+                    }
+                  },
+                  "static-mapping": [
+                    {
+                      "name": "dev-16",
+                      "ip-address": "10.0.3.20",
+                      "mac-address": "02:00:00:00:00:0f"
+                    },
+                    {
+                      "name": "dev-17",
+                      "ip-address": "10.0.3.21",
+                      "mac-address": "02:00:00:00:00:10"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "nat": {
+        "rule": {
+          "5010": {
+            "type": "masquerade",
+            "description": "label-25",
+            "outbound-interface": "eth0",
+            "source": {
+              "group": {}
+            },
+            "destination": {
+              "group": {}
+            },
+            "inside-address": {}
+          }
+        }
+      }
+    }
+  }
+}

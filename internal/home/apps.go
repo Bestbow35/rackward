@@ -85,6 +85,7 @@ var Apps = []App{
 	{Slug: "opnsense", Name: "OPNsense", Category: CatNetwork, Titles: []string{"OPNsense"}},
 	{Slug: "pfsense", Name: "pfSense", Category: CatNetwork, Titles: []string{"pfSense"}},
 	{Slug: "openwrt", Name: "OpenWrt", Category: CatNetwork, Titles: []string{"LuCI", "OpenWrt"}, Body: []string{"/luci-static/"}},
+	{Slug: "edgeos", Name: "EdgeRouter", Category: CatNetwork, Titles: []string{"EdgeOS"}},
 	{Slug: "unifi", Name: "UniFi", Category: CatNetwork, Titles: []string{"UniFi OS", "UniFi Network", "UniFi"}},
 	{Slug: "omada", Name: "Omada Controller", Category: CatNetwork, Titles: []string{"Omada Controller", "Omada"}},
 	{Slug: "routeros", Name: "MikroTik RouterOS", Category: CatNetwork, Titles: []string{"RouterOS"}},
@@ -426,6 +427,7 @@ var AppSources = map[string]string{
 	"nginx-proxy-manager": "npm", "traefik": "traefik",
 	"opnsense": "opnsense", "pfsense": "pfsense", "openwrt": "openwrt", "unifi": "unifi", "omada": "omada", "headscale": "headscale", "netbird": "netbird", "routeros": "mikrotik", "swos": "swos",
 	"fritzbox": "fritzbox", // decision 0080
+	"edgeos":   "edgeos",   // decision 0180
 }
 
 // sourceApp is the app a source's web UI is: what it says is at its address,

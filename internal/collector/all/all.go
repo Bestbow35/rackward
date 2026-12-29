@@ -19,7 +19,7 @@ import (
 	_ "github.com/Bestbow35/rackward/internal/collector/proxmox"
 	_ "github.com/Bestbow35/rackward/internal/collector/proxy"      // Caddy, Nginx Proxy Manager, Traefik, Cloudflare Tunnel (M11), Pangolin
 	_ "github.com/Bestbow35/rackward/internal/collector/redfish"    // server BMCs over Redfish (M21)
-	_ "github.com/Bestbow35/rackward/internal/collector/router"     // OpenWrt, OPNsense, pfSense (M13)
+	_ "github.com/Bestbow35/rackward/internal/collector/router"     // OpenWrt, OPNsense, pfSense (M13), EdgeOS
 	_ "github.com/Bestbow35/rackward/internal/collector/snmp"       // generic SNMP v1/v2c/v3
 	_ "github.com/Bestbow35/rackward/internal/collector/swos"       // MikroTik SwitchOS
 	_ "github.com/Bestbow35/rackward/internal/collector/synology"   // Synology DSM Web API (M12)

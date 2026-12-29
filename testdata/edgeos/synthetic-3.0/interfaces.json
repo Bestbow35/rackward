@@ -1,0 +1,10 @@
+{"interfaces": {
+ "lo": {"up": "true", "mac": "00:00:00:00:00:00", "addresses": ["127.0.0.1/8", "::1/128"]},
+ "eth0": {"up": "true", "l1up": "true", "speed": "1000", "duplex": "full", "mac": "02:00:00:00:0e:00", "addresses": ["203.0.113.20/24", "fe80::1/64"]},
+ "eth1": {"up": "true", "l1up": "true", "speed": "1000", "mac": "02:00:00:00:0e:01", "addresses": ""},
+ "eth2": {"up": "true", "l1up": "false", "speed": "10", "mac": "02:00:00:00:0e:02", "addresses": ""},
+ "eth3": {"up": "false", "l1up": "false", "speed": "10", "mac": "02:00:00:00:0e:03", "addresses": ""},
+ "eth4": {"up": "true", "l1up": "false", "speed": "10", "mac": "02:00:00:00:0e:04", "addresses": ""},
+ "switch0": {"up": "true", "l1up": "true", "speed": "1000", "mac": "02:00:00:00:0e:05", "addresses": ["10.0.0.1/24"]},
+ "switch0.20": {"up": "true", "l1up": "true", "mac": "02:00:00:00:0e:05", "addresses": ["10.0.20.1/24"]}
+}}

@@ -314,6 +314,8 @@ type Collectors struct {
 	FritzBox []FritzBox `yaml:"fritzbox"`
 	// Velop is a Linksys Velop mesh over JNAP (decision 0137).
 	Velop []Velop `yaml:"velop"`
+	// EdgeOS is a Ubiquiti EdgeRouter over its web UI's API (decision 0180).
+	EdgeOS []EdgeOS `yaml:"edgeos"`
 	// Backups (M18, decision 0033).
 	PBS          []PBS          `yaml:"pbs"`
 	BackupStatus []BackupStatus `yaml:"backup_status"`
@@ -414,6 +416,14 @@ type FritzBox struct {
 // password: it has no login that can only read (setup guide §5f, decision 0137).
 type Velop struct {
 	Common   `yaml:",inline"`
+	Password string `yaml:"password"`
+}
+
+// EdgeOS is a Ubiquiti EdgeRouter read over the API of its own web UI with a
+// user of the level Operator, which can't change anything (setup guide §5g).
+type EdgeOS struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
 	Password string `yaml:"password"`
 }
 

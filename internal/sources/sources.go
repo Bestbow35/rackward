@@ -203,6 +203,14 @@ var specs = []KindSpec{
 				Help: "The one for the Velop's own web page, not your Linksys cloud account."},
 			insecureField,
 		}},
+	{Kind: "edgeos", Label: "Ubiquiti EdgeRouter",
+		Help: "An EdgeRouter (EdgeOS) over the API of its own web page, with a user of the level Operator (setup guide §5g): ports, networks and VLANs, the internet connection, DHCP leases and reservations, port forwards. Rackward sends GET requests only, plus the login and one subscription to the port state.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://10.0.0.1"},
+			{Name: "username", Label: "Username", Type: "text", Required: true, Default: "rackward"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
 	{Kind: "pihole", Label: "Pi-hole",
 		Help: "A Pi-hole v6 server over its API (setup guide §5d): local DNS records, upstreams, blocking on/off, DHCP pool, leases and reservations. Its names name your devices; its DNS port is checked.",
 		Fields: []Field{
@@ -660,6 +668,7 @@ func (c *Catalog) configEntries() []struct {
 	add("pfsense", cc.PfSense)
 	add("fritzbox", cc.FritzBox)
 	add("velop", cc.Velop)
+	add("edgeos", cc.EdgeOS)
 	add("portainer", cc.Portainer)
 	add("komodo", cc.Komodo)
 	add("arcane", cc.Arcane)

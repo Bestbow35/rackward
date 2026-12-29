@@ -1,0 +1,31 @@
+{
+  "success": true,
+  "output": {
+    "dhcp-server-leases": [
+      {
+        "name": "",
+        "val": null
+      },
+      {
+        "name": "label-03",
+        "val": {
+          "10.0.1.100": {
+            "expiration": "2026/12/29 20:00:00",
+            "mac": "02:00:00:00:00:2a",
+            "client-hostname": "dev-37"
+          }
+        }
+      },
+      {
+        "name": "label-05",
+        "val": {
+          "10.0.3.100": {
+            "expiration": "2026/12/29 20:00:00",
+            "mac": "02:00:00:00:00:2b",
+            "client-hostname": "dev-38"
+          }
+        }
+      }
+    ]
+  }
+}

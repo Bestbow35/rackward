@@ -13,6 +13,9 @@ source carries; set it to the new number with the release's section.
 - **Server cards: the iLO or iDRAC cable reaches its port** when the switch only knows the controller by its MAC address and the port catalog says which port is for management. (Contributed by Eltarius.)
 - **Home as YAML: the check finds what the save would refuse,** such as a widget without its key or with a setting it doesn't know. Before, such a document passed, and saving it stopped partway.
 - **A new source gets a real name:** *Test* fills in the name of the device it read, instead of `swos-2`. Only when it reads one device and you haven't typed a name yourself.
+- **Ubiquiti EdgeRouter** is a new source: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops. It
+  needs a user of the level Operator, which can't change anything. To put the devices behind it on the map too, add the same router as an SNMP device.
+- **SNMP** now reads a router's ARP table: the devices on its networks appear on the map. Do you have a router as an SNMP device already? Then many can appear at once.
 
 ## v1.30.0 — 2026-12-29
 

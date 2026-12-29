@@ -266,7 +266,7 @@ func TestPfSenseFetch(t *testing.T) {
 func TestWireTypes(t *testing.T) {
 	for dir, wt := range map[string]func(string) any{
 		"openwrt/synthetic-24.10": OpenWrtWireType, "opnsense/synthetic-26.1": OPNsenseWireType,
-		"pfsense/synthetic-rest-v2": PfSenseWireType,
+		"pfsense/synthetic-rest-v2": PfSenseWireType, edFixture: EdgeOSWireType,
 	} {
 		ents, err := os.ReadDir(path.Join("../../../testdata", dir))
 		if err != nil {
