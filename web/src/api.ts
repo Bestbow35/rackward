@@ -2189,6 +2189,7 @@ export type WidgetFormat =
   | "date"
   | "text"
   | "list"
+  | "table"
   | "month"
   | "agenda"
   | "frame"
@@ -2245,6 +2246,14 @@ export interface WidgetItem {
   /** A calendar event's kind: tv, movie, music, book or event. */
   tone?: string;
   done?: boolean;
+  /** The device a row came from, when one widget reads several (a chip). */
+  label?: string;
+}
+
+/** A table value: one row per title, one column per source. */
+export interface WidgetTable {
+  cols: string[];
+  rows: { title: string; cells: string[] }[];
 }
 
 /** An embedded page's value (M35). */
@@ -2258,7 +2267,7 @@ export interface WidgetBlock {
   key: string;
   label: string;
   format: WidgetFormat;
-  value: number | string | boolean | WidgetItem[] | WidgetFrame | WidgetClock | WidgetWeather | WidgetAttention | null;
+  value: number | string | boolean | WidgetItem[] | WidgetTable | WidgetFrame | WidgetClock | WidgetWeather | WidgetAttention | null;
   level?: "good" | "warn" | "danger";
   value_only?: boolean;
   error?: string;

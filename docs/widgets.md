@@ -715,6 +715,7 @@ what needs attention (decision 0101).
 
 1. Open the address in a browser first: it must answer JSON.
 2. *Test* reads it; then *Add your own field*: a path into the answer (data.count), a label and a format.
+3. For several devices: list those that answer the same way under *Devices* — a list field rows them all, a table field gives each device a column.
 
 **Read-only:** Rackward sends only GET to that address. A path that looks like it holds a secret (key, token, password…) is refused.
 
@@ -722,6 +723,8 @@ what needs attention (decision 0101).
 
 - Not a JSON answer: the address is a web page, not the API.
 - the path leads to an object: pick one value inside it (data.0.name).
+
+**Devices** (set in the UI, up to 8 rows): Name, Address.
 
 ## Dawarich
 

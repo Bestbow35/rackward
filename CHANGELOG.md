@@ -10,6 +10,10 @@ source carries; set it to the new number with the release's section.
 
 - **No more false "link down" alerts after a controller restarts.** An alert makes Rackward scan again at once, and that scan counted towards `gone_after_cycles`. A cable or device missing from a controller's
   first answers was reported down within seconds. Only scheduled scans and *Scan now* count now.
+- **Custom API devices: one that is down no longer holds up the others.** The addresses under Devices are read at the same time, so a device that stops answering leaves only its own column showing
+  `–` instead of taking the whole card's answer with it. A device on a new address doesn't get the stored key for free, the way the widget's own address already refuses it, and device addresses
+  are checked before saving: no login written inside, no name twice. The columns keep the order you set under Devices, a `sub` or `title` written as a number is kept instead of dropped, a list
+  field tells an empty answer from a path that isn't a list, and the card shows the *Rows in lists* choice like the other list cards. (Contributed by mcheng916.)
 
 ## v1.31.0 — 2026-12-29
 
