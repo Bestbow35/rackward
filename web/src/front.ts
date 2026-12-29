@@ -21,6 +21,7 @@ export interface FrontPort {
   bypass?: number; // gap past an offset socket on the other line
   num: string;
   name?: string; // its interface
+  bond?: string; // the bond it is in
   color?: string; // in use: its cable's
   poe: boolean;
   title: string;
@@ -131,6 +132,7 @@ export function frontOf(data: Ports, width?: number): Front | null {
         over: s.row > 0,
         num: numbered ? short(b, s.label, !!s.interface && !!data.faceplate?.extra?.includes(s.interface)) : "",
         name: s.interface,
+        bond: live?.bond_parent,
         color: live?.oper_up ? (live.speed_mbps ? speedColor(live.speed_mbps) : UNKNOWN_SPEED) : undefined,
         poe: drawsPoE(live),
         title: describe(s, live),
@@ -161,9 +163,10 @@ export interface Plug {
   num?: { x: number; y: number; text: string; light: boolean; name: string }; // its number again, where the cable covers it
 }
 
-/** The way into the port called names[0], with the others of its bond, from below the card, or from above it, clear of the text (up to `text` px from the left). */
+/** The way into the port called names[0], with the others of its bond, from below the card, or from above it, clear of the text (up to `text` px from the left).
+ * A name can be a bond's (trunk1): which of its ports a cable is in isn't known then, so it goes to all of them. */
 export function plugInto(f: Front, names: string[], from: "top" | "bottom", text: number): Plug | null {
-  const [p, ...rest] = names.flatMap((n) => f.ports.find((x) => x.name === n) ?? []);
+  const [p, ...rest] = new Set(names.flatMap((n) => f.ports.find((x) => x.name === n) ?? f.ports.filter((x) => x.bond === n)));
   if (!p) return null;
   const x = p.x + p.w / 2;
   const y = HEAD_H + p.y;

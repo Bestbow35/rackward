@@ -24,6 +24,8 @@ loses its last trunk, whose last port could be half a name.
   Port 25 to port 25 is likely, but the order of the ports is no evidence, so it isn't filled in. The evidence says so. A cable added by hand sets it.
 
 **`diff`:** a cable named by its bond in one cycle and by its port in the next is the same cable. An aggregate that loses a cable reports that one, not that the other one moved.
+Before this, each of two switches put the cable between them in the inventory once, by its own trunk. The second entry is dropped quietly, also when it already went down. The map
+puts a cable on a bond in the sockets of the bond's ports.
 
 ## Consequences
 - The map draws an aggregate as one line with its number of cables and their speed together. The port map says which bond a port belongs to and that the exact cable isn't known.
