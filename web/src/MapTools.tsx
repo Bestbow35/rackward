@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type IPAMReport, type RackItem, type TopoNode, type VLANDTO } from "./api";
 import { formatSpeed, type LinkEdgeData } from "./edges";
+import { t, tc, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { Tip } from "./LinkEdgeView";
 import { RemoveCableButton } from "./ManualTools";
@@ -30,16 +31,16 @@ export function ViewMenu({ switches, vlans, vlan, onVLAN, children }: {
 }) {
   return (
     <Menu
-      title="What the map shows"
+      title={t("What the map shows")}
       className="ghost map-btn"
       label={
         <>
-          <Icon name="eye" size={16} /> <span className="mb-label">View</span> <Icon name="chevronDown" size={14} className="menu-chev" />
+          <Icon name="eye" size={16} /> <span className="mb-label">{t("View")}</span> <Icon name="chevronDown" size={14} className="menu-chev" />
         </>
       }
     >
       <div className="map-view" onClick={(e) => e.stopPropagation()}>
-        <div className="dropdown-title">Show</div>
+        <div className="dropdown-title">{t("Show")}</div>
         {switches.map((s) => (
           <button key={s.label} type="button" role="menuitemcheckbox" aria-checked={s.on} onClick={s.toggle}>
             <span className={`mv-box ${s.on ? "on" : ""}`}>{s.on && <Icon name="check" size={13} />}</span>
@@ -51,7 +52,7 @@ export function ViewMenu({ switches, vlans, vlan, onVLAN, children }: {
         ))}
         {vlans && (
           <>
-            <div className="dropdown-title">Follow a VLAN</div>
+            <div className="dropdown-title">{t("Follow a VLAN")}</div>
             <div className="mv-vlans">
               {vlans.map((v) => (
                 <button key={v.id} type="button" role="menuitemradio" aria-checked={vlan === v.id} onClick={() => onVLAN(vlan === v.id ? 0 : v.id)}>
@@ -84,25 +85,25 @@ export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
   onClose: () => void;
 }) {
   return (
-    <section className={`lens floating lens-${tone}`} aria-label="What the map is showing">
+    <section className={`lens floating lens-${tone}`} aria-label={t("What the map is showing")}>
       <div className="lens-text" role="status">
         <strong>{title}</strong>
         {children && <span className="lens-about">{children}</span>}
       </div>
       {onStep && (of ?? 0) > 1 && (
         <span className="lens-step">
-          <button className="ghost icon-btn" onClick={() => onStep(-1)} aria-label="Previous" title="Previous">
+          <button className="ghost icon-btn" onClick={() => onStep(-1)} aria-label={t("Previous")} title={t("Previous")}>
             <Icon name="arrowLeft" size={16} />
           </button>
           <span className="muted small">
-            {(at ?? 0) + 1} of {of}
+            {t("{n} of {all}", { n: (at ?? 0) + 1, all: of ?? 0 })}
           </span>
-          <button className="ghost icon-btn" onClick={() => onStep(1)} aria-label="Next" title="Next">
+          <button className="ghost icon-btn" onClick={() => onStep(1)} aria-label={t("Next")} title={t("Next")}>
             <Icon name="arrowRight" size={16} />
           </button>
         </span>
       )}
-      <button className="ghost icon-btn" onClick={onClose} aria-label="Show the whole map again" title="Show the whole map again (Esc)">
+      <button className="ghost icon-btn" onClick={onClose} aria-label={t("Show the whole map again")} title={t("Show the whole map again (Esc)")}>
         <Icon name="close" size={16} />
       </button>
     </section>
@@ -114,7 +115,7 @@ function vlansAt(r: IPAMReport | null, device: string, iface: string, bond?: str
   const ports = r?.switches.find((s) => s.id === device)?.ports;
   const p = ports?.find((x) => x.name === iface) ?? (bond ? ports?.find((x) => x.name === bond) : undefined);
   if (!p) return "";
-  return [p.native ? `untagged ${p.native}` : "", p.all ? "every VLAN tagged" : p.tagged?.length ? `tagged ${p.tagged.join(", ")}` : ""].filter(Boolean).join(" · ");
+  return [p.native ? t("untagged {vlan}", { vlan: p.native }) : "", p.all ? t("every VLAN tagged") : p.tagged?.length ? t("tagged {vlans}", { vlans: p.tagged.join(", ") }) : ""].filter(Boolean).join(" · ");
 }
 
 /** A clicked cable: both ends, how it was found, its VLANs, and where to go from it. */
@@ -140,7 +141,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
       live = false;
     };
   }, [from.id, to.id]);
-  const state = data.down ? "Down" : [formatSpeed(data.speedMbps) || "Speed not reported", data.partial ? `${data.downs} of its ${data.links.length} cables are down` : "", noDataText({ no_data: data.noData })].filter(Boolean).join(", ");
+  const state = data.down ? tc("status", "Down") : [formatSpeed(data.speedMbps) || t("Speed not reported"), data.partial ? t("{n} of its {all} cables are down", { n: data.downs, all: data.links.length }) : "", noDataText({ no_data: data.noData })].filter(Boolean).join(", ");
   const evidence = [...new Set(data.links.flatMap((l) => l.evidence ?? []))];
   const first = data.links[0]!;
   const vlans = [
@@ -148,11 +149,11 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
     [to, vlansAt(ipam, to.id, first.b.interface, first.b.bond)],
   ] as const;
   const since = data.links.reduce((s, l) => (l.first_seen < s ? l.first_seen : s), first.first_seen);
-  const name = (n: TopoNode) => n.name || n.mgmt_ip || "Device";
+  const name = (n: TopoNode) => n.name || n.mgmt_ip || t("Device");
   return (
     <Tip at={at} color={color} open>
-      <div className="cc" role="dialog" aria-label={`Cable between ${name(from)} and ${name(to)}`}>
-        <button className="close" onClick={onClose} aria-label="Close" title="Close (Esc)">
+      <div className="cc" role="dialog" aria-label={t("Cable between {a} and {b}", { a: name(from), b: name(to) })}>
+        <button className="close" onClick={onClose} aria-label={t("Close")} title={t("Close (Esc)")}>
           <Icon name="close" size={16} />
         </button>
         <div className="lt-ends">
@@ -173,25 +174,25 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
         </div>
         <dl className="cc-facts">
           <div>
-            <dt>{data.down ? "State" : "Speed"}</dt>
+            <dt>{data.down ? t("State") : t("Speed")}</dt>
             <dd className={data.down ? "bad" : ""}>{state}</dd>
           </div>
           {vlans.map(
             ([n, text]) =>
               text && (
                 <div key={n.id}>
-                  <dt>VLANs on {name(n)}</dt>
+                  <dt>{t("VLANs on {name}", { name: name(n) })}</dt>
                   <dd>{text}</dd>
                 </div>
               ),
           )}
           <div>
-            <dt>Known</dt>
+            <dt>{t("Known")}</dt>
             <dd>
-              {sourceHelp[data.source] ?? data.source}. First seen {timeAgo(since)}.
+              {t("{how}. First seen {when}.", { how: sourceHelp[data.source] ?? data.source, when: timeAgo(since) })}
               {evidence.length > 0 && data.source !== "manual" && (
                 <details>
-                  <summary>What says so</summary>
+                  <summary>{t("What says so")}</summary>
                   <ul>
                     {evidence.map((e) => (
                       <li key={e}>{e}</li>
@@ -206,7 +207,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
           <div className="cc-actions">
             {items.map((i) => (
               <a key={i.id} className="button small" href={href({ page: "racks", item: i.id })}>
-                <Icon name="rack" size={14} /> {name(i.device_id === from.id ? from : to)} in Racks
+                <Icon name="rack" size={14} /> {t("{name} in Racks", { name: name(i.device_id === from.id ? from : to) })}
               </a>
             ))}
             {data.source === "manual" && data.links.map((l) => <RemoveCableButton key={l.id} id={l.id} onDone={onRemoved} />)}
@@ -231,8 +232,8 @@ export function FoldPanel({ on, rows, onOpen, onAll, onClose }: {
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <aside className="panel" aria-label={`Clients on ${on}`}>
-      <button className="close" onClick={onClose} aria-label="Close" title="Close (Esc)">
+    <aside className="panel" aria-label={t("Clients on {name}", { name: on })}>
+      <button className="close" onClick={onClose} aria-label={t("Close")} title={t("Close (Esc)")}>
         <Icon name="close" size={18} />
       </button>
       <header className="sp-head">
@@ -240,8 +241,8 @@ export function FoldPanel({ on, rows, onOpen, onAll, onClose }: {
           <KindIcon kind="client" />
         </span>
         <div className="sp-title">
-          <h2>{rows.length} clients</h2>
-          <div className="sp-sub">plugged into {on}</div>
+          <h2>{tn(rows.length, "{n} client", "{n} clients")}</h2>
+          <div className="sp-sub">{t("plugged into {name}", { name: on })}</div>
         </div>
       </header>
       <ul className="fold-list">
@@ -256,7 +257,7 @@ export function FoldPanel({ on, rows, onOpen, onAll, onClose }: {
         ))}
       </ul>
       <button onClick={onAll}>
-        Show every client on the map
+        {t("Show every client on the map")}
       </button>
     </aside>
   );

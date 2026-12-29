@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { MapCard, TopoNode, WirelessLink } from "./api";
 import { CardGrip, CardLists } from "./CardLists";
+import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import type { Front } from "./front";
 import { ControllerRow, ServerPorts } from "./ServerPanelView";
@@ -10,13 +11,13 @@ import { FrontView } from "./FrontView";
 import { DeviceIcon } from "./DevicePictureView";
 import { pictureName, pictureOf } from "./devicePicture";
 import { KindIcon } from "./KindIcon";
-import { bandText, signalColor, wifiText } from "./wifi";
+import { bandText, qualityText, signalColor, wifiText } from "./wifi";
 import { bmcKind, controllerKind, hostName } from "./bmc";
 import type { CardDetails } from "./cardDetails";
 import type { Mark, Problem } from "./mapLens";
 import type { Fold } from "./fold";
 import { formatSpeed } from "./edges";
-import { noDataText, statusOf, statusText } from "./status";
+import { noDataText, statusOf, statusText, statusWord } from "./status";
 import { sinceText } from "./time";
 import { useCanEdit } from "./role";
 
@@ -41,14 +42,14 @@ export interface DeviceNodeData extends Record<string, unknown> {
 export type DeviceNode = Node<DeviceNodeData, "device">;
 
 export const kindLabel: Record<string, string> = {
-  router: "Router",
-  switch: "Switch",
-  ap: "Access point",
-  server: "Server",
+  router: t("Router"),
+  switch: t("Switch"),
+  ap: t("Access point"),
+  server: t("Server"),
   nas: "NAS",
-  unmanaged: "Unmanaged switch",
-  client: "Client",
-  other: "Device",
+  unmanaged: t("Unmanaged switch"),
+  client: t("Client"),
+  other: t("Device"),
 };
 
 export { statusOf };
@@ -58,11 +59,11 @@ export const compactKinds = new Set(["client"]);
 
 /** What a card says when the map is zoomed out: what is wrong, else what it runs, else its address. */
 function keyFact({ device: d, problem }: DeviceNodeData): string {
-  if (statusOf(d) === "nodata") return "no data"; // since when doesn't fit beside its port: closer up, pointed at and in the panel
-  if (problem?.alerts) return `${problem.alerts} alert${problem.alerts === 1 ? "" : "s"}`;
-  if (d.health?.degraded) return `${d.health.degraded} degraded`;
-  if (d.health?.warning) return `${d.health.warning} warning${d.health.warning === 1 ? "" : "s"}`;
-  if (d.guests?.total) return `${d.guests.running} running`;
+  if (statusOf(d) === "nodata") return t("no data"); // since when doesn't fit beside its port: closer up, pointed at and in the panel
+  if (problem?.alerts) return tn(problem.alerts, "{n} alert", "{n} alerts");
+  if (d.health?.degraded) return t("{n} degraded", { n: d.health.degraded });
+  if (d.health?.warning) return tn(d.health.warning, "{n} warning", "{n} warnings");
+  if (d.guests?.total) return t("{n} running", { n: d.guests.running });
   return d.mgmt_ip || d.model_name || d.model || (kindLabel[d.kind] ?? d.kind);
 }
 
@@ -81,7 +82,7 @@ function ModelAndIP({ model, d }: { model?: string; d: TopoNode }) {
 }
 
 /** Said under the name instead of the model and address. */
-const instead = (data: DeviceNodeData, wrong: string) => data.mark?.note || wrong || (statusOf(data.device) === "nodata" ? `no data since ${sinceText(data.device.no_data!.since)}` : "");
+const instead = (data: DeviceNodeData, wrong: string) => data.mark?.note || wrong || (statusOf(data.device) === "nodata" ? t("no data since {when}", { when: sinceText(data.device.no_data!.since) }) : "");
 
 /** Under the name of a card with a front. */
 export function frontText(data: DeviceNodeData): string {
@@ -92,9 +93,9 @@ export function frontText(data: DeviceNodeData): string {
 /** What is wrong, short, for a card without the row that says it; "" when nothing is. */
 function trouble({ device: d, problem }: DeviceNodeData): string {
   return [
-    problem?.alerts ? `${problem.alerts} alert${problem.alerts === 1 ? "" : "s"}` : "",
-    d.health?.degraded ? `${d.health.degraded} degraded` : "",
-    d.health?.warning ? `${d.health.warning} warning${d.health.warning === 1 ? "" : "s"}` : "",
+    problem?.alerts ? tn(problem.alerts, "{n} alert", "{n} alerts") : "",
+    d.health?.degraded ? t("{n} degraded", { n: d.health.degraded }) : "",
+    d.health?.warning ? tn(d.health.warning, "{n} warning", "{n} warnings") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -125,7 +126,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   );
   if (data.fold) {
     return (
-      <div className={`${cls} compact fold`} title={`${d.name}: click to list them`}>
+      <div className={`${cls} compact fold`} title={t("{name}: click to list them", { name: d.name })}>
         {handles}
         <span className="node-icon">
           <KindIcon kind="client" />
@@ -141,7 +142,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
     // A management controller: named after its server, with its kind.
     const k = controllerKind(d.bmc_of, d);
     return (
-      <div className={`${cls} compact bmc`} title={`${k} of ${hostName(d.bmc_of)} · ${statusText[st]}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}`}>
+      <div className={`${cls} compact bmc`} title={[t("{kind} of {host}", { kind: k, host: hostName(d.bmc_of) }), statusText[st], d.mgmt_ip].filter(Boolean).join(" · ")}>
         {handles}
         <span className="node-icon">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -161,7 +162,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
     return (
       <div
         className={`${cls} compact ${d.wifi_only ? "air" : ""}`}
-        title={`${d.name} · ${what}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\nOn ${data.wifi.ap_name}: ${wifiText(data.wifi)}` : ""}${data.mark?.note ? `\n${data.mark.note}` : ""}${wrong}`}
+        title={`${d.name} · ${what}, ${statusText[st]}${model ? ` · ${model}` : ""}${d.mgmt_ip ? ` · ${d.mgmt_ip}` : ""}${data.wifi ? `\n${t("On {ap}: {how}", { ap: data.wifi.ap_name, how: wifiText(data.wifi) })}` : ""}${data.mark?.note ? `\n${data.mark.note}` : ""}${wrong}`}
       >
         {handles}
         {port}
@@ -169,12 +170,12 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
         {(!port || picture) && <DeviceIcon d={d} />}
         <span className="node-name">{d.name || d.mgmt_ip}</span>
         {data.wifi && (
-          <span className="node-air" style={{ color: signalColor(data.wifi.quality) }} aria-label={`Wi-Fi, ${data.wifi.quality} signal`}>
+          <span className="node-air" style={{ color: signalColor(data.wifi.quality) }} aria-label={t("Wi-Fi, {quality} signal", { quality: qualityText(data.wifi.quality) })}>
             <Icon name="wifi" size={13} />
           </span>
         )}
         {d.vpn?.online && (
-          <span className="net-tag" title={`In the private network ${d.vpn.source}${d.vpn.address ? ` as ${d.vpn.address}` : ""}`}>
+          <span className="net-tag" title={d.vpn.address ? t("In the private network {net} as {address}", { net: d.vpn.source, address: d.vpn.address }) : t("In the private network {net}", { net: d.vpn.source })}>
             VPN
           </span>
         )}
@@ -196,7 +197,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
               <div className="node-name">
                 <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} />
                 <span>{d.name || d.mgmt_ip}</span>
-                {st !== "up" && st !== "nodata" && <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
+                {st !== "up" && st !== "nodata" && <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : statusText[st]}</span>}
               </div>
               <div className={`node-far ${data.mark?.note ? "said" : bad}`}>
                 {port}
@@ -226,12 +227,12 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
           <div className={`node-sub ${data.mark?.note ? "said" : ""}`}>{instead(data, "") || <ModelAndIP model={model} d={d} />}</div>
         </div>
         {/* Quiet when it's fine (decision 0112): a dot; anything else is said. */}
-        {st === "up" || st === "nodata" ? <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : st}</span>}
+        {st === "up" || st === "nodata" ? <span className={`node-dot dot-${st}`} role="img" aria-label={statusText[st]} /> : <span className={`node-state s-${st}`}>{st === "unknown" ? "?" : statusText[st]}</span>}
       </div>
       <div className="node-foot">
         {/* A device that's only on Wi-Fi has no cable count to show. */}
         {(!data.wifi || !!data.cables) && (
-          <span className="nf" title="Cables to this device">
+          <span className="nf" title={t("Cables to this device")}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M3 6h10M3 10h10M6 3v3M10 3v3M6 10v3M10 10v3" />
             </svg>
@@ -239,42 +240,41 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
           </span>
         )}
         {data.wifi && (
-          <span className="nf wifi" style={{ color: signalColor(data.wifi.quality) }} title={`On ${data.wifi.ap_name}: ${wifiText(data.wifi)}`}>
+          <span className="nf wifi" style={{ color: signalColor(data.wifi.quality) }} title={t("On {ap}: {how}", { ap: data.wifi.ap_name, how: wifiText(data.wifi) })}>
             <Icon name="wifi" size={12} />
             {bandText(data.wifi)}
           </span>
         )}
         {(data.topSpeed ?? 0) > 0 && (
-          <span className={`nf speed ${(data.topSpeed ?? 0) >= 10000 ? "fast" : ""}`} title="Fastest link that is up">
+          <span className={`nf speed ${(data.topSpeed ?? 0) >= 10000 ? "fast" : ""}`} title={t("Fastest link that is up")}>
             {formatSpeed(data.topSpeed!)}
           </span>
         )}
         {d.guests && d.guests.total > 0 && (
-          <span className="nf" title={`${d.guests.running} of ${d.guests.total} guests running`}>
-            {d.guests.running}/{d.guests.total} guests
+          <span className="nf" title={t("{n} of {all} guests running", { n: d.guests.running, all: d.guests.total })}>
+            {t("{n}/{all} guests", { n: d.guests.running, all: d.guests.total })}
           </span>
         )}
         {d.health && (d.health.degraded > 0 || d.health.warning > 0) && (
           <span
             className={`nf health-${d.health.degraded > 0 ? "degraded" : "warning"}`}
-            title={`Health: ${d.health.degraded} degraded, ${d.health.warning} need a look, ${d.health.ok} ok`}
+            title={t("Health: {bad} degraded, {warn} need a look, {ok} ok", { bad: d.health.degraded, warn: d.health.warning, ok: d.health.ok })}
           >
-            {d.health.degraded > 0 ? `${d.health.degraded} degraded` : `${d.health.warning} warning`}
+            {d.health.degraded > 0 ? t("{n} degraded", { n: d.health.degraded }) : tn(d.health.warning, "{n} warning", "{n} warnings")}
           </span>
         )}
         {!!data.problem?.alerts && (
           <span className="nf alert" title={data.problem.lines.join("\n")}>
-            <Icon name="alerts" size={12} />
-            {data.problem.alerts} alert{data.problem.alerts === 1 ? "" : "s"}
+            <Icon name="alerts" size={12} /> {tn(data.problem.alerts, "{n} alert", "{n} alerts")}
           </span>
         )}
         {d.vpn && (
-          <span className={`nf net ${d.vpn.online ? "" : "off"}`} title={`In the private network ${d.vpn.source}${d.vpn.address ? ` as ${d.vpn.address}` : ""}, ${d.vpn.online ? "connected" : "not connected"}`}>
+          <span className={`nf net ${d.vpn.online ? "" : "off"}`} title={`${d.vpn.address ? t("In the private network {net} as {address}", { net: d.vpn.source, address: d.vpn.address }) : t("In the private network {net}", { net: d.vpn.source })}, ${d.vpn.online ? t("connected") : t("not connected")}`}>
             VPN
           </span>
         )}
         {d.bmc && !data.server?.controller && (
-          <span className={`nf bmc s-${d.bmc.status}`} title={`${bmcKind(d.vendor, d.model, d.bmc.vendor)}: ${d.bmc.name}${d.bmc.mgmt_ip ? ` (${d.bmc.mgmt_ip})` : ""}, ${d.bmc.status}`}>
+          <span className={`nf bmc s-${d.bmc.status}`} title={`${bmcKind(d.vendor, d.model, d.bmc.vendor)}: ${d.bmc.name}${d.bmc.mgmt_ip ? ` (${d.bmc.mgmt_ip})` : ""}, ${statusWord(d.bmc.status)}`}>
             <i className={`node-dot dot-${d.bmc.status}`} />
             {bmcKind(d.vendor, d.model, d.bmc.vendor)}
           </span>
@@ -283,7 +283,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
       </div>
       {data.server && <ControllerRow panel={data.server} />}
       {data.details && <CardLists id={d.id} details={data.details} card={card} />}
-      {edits && data.details && <CardGrip id={d.id} name={d.name || d.mgmt_ip || "the card"} card={data.card} onLive={setLive} />}
+      {edits && data.details && <CardGrip id={d.id} name={d.name || d.mgmt_ip || t("the card")} card={data.card} onLive={setLive} />}
     </div>
   );
 }

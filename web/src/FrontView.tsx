@@ -3,6 +3,7 @@
 // sockets is drawn by the cables (LinkEdgeView.tsx).
 import { createContext, memo, useContext, useMemo } from "react";
 import type { Front, FrontPort } from "./front";
+import { t } from "./i18n";
 
 /** The sockets whose number a cable from above covers ("device port", one to a line): the cable says it below instead. */
 export const CoveredPorts = createContext("");
@@ -94,7 +95,7 @@ export function FrontView({ id, front: f }: { id: string; front: Front }) {
   const ink = f.light ? "#1d232b" : "#e8edf3";
   return (
     <div className={`node-front fin-${f.finish} ${f.rack ? "rack" : "desk"}`} style={{ height: f.h }}>
-      <svg width={f.w} height={f.h} viewBox={`0 0 ${f.w} ${f.h}`} role="img" aria-label={`Its front: ${f.up} of ${f.ports.length} ports in use`}>
+      <svg width={f.w} height={f.h} viewBox={`0 0 ${f.w} ${f.h}`} role="img" aria-label={t("Its front: {n} of {all} ports in use", { n: f.up, all: f.ports.length })}>
         {f.rack &&
           [0, f.w - 14].map((x) => (
             <g key={x}>

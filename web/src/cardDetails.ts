@@ -4,8 +4,10 @@
 // pages already read.
 
 import type { DeviceDTO, HealthDTO, HealthStatus, MapCard, ServiceDTO, Status, TopoNode } from "./api";
+import { tr } from "./i18n";
 import { NODE_H, NODE_W } from "./layout";
 import { poolSpace } from "./poolSpace";
+import { statusText } from "./status";
 
 export interface ServiceRow {
   key: string;
@@ -75,7 +77,7 @@ function running(
   const rows: ServiceRow[] = [];
   const stopped: string[] = [];
   const direct: DeviceDTO[] = [];
-  const describe = (s: ServiceDTO) => `${s.name}${s.port && !s.name.includes(`:${s.port}`) ? ` :${s.port}` : ""}: ${checkStatus(s)}`;
+  const describe = (s: ServiceDTO) => `${s.name}${s.port && !s.name.includes(`:${s.port}`) ? ` :${s.port}` : ""}: ${statusText[checkStatus(s)]}`;
   const addServices = (id: string, guest?: string) => {
     for (const s of [...(services.get(id) ?? [])].sort((a, b) => (a.port ?? 0) - (b.port ?? 0))) {
       const name = s.port ? s.name.replace(` :${s.port}`, "") : s.name;
@@ -167,7 +169,7 @@ function storage(items: HealthDTO[]): PoolBlock[] {
   });
   const loose = disks.filter((h) => !inPool.has(h.name));
   if (loose.length > 0) {
-    out.push({ name: inPool.size > 0 ? "Other drives" : "Drives", about: "", drives: loose.map(drive), drivesAbout: drivesAbout(loose) });
+    out.push({ name: inPool.size > 0 ? tr("Other drives") : tr("Drives"), about: "", drives: loose.map(drive), drivesAbout: drivesAbout(loose) });
   }
   return out;
 }

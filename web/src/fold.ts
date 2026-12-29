@@ -1,5 +1,6 @@
 // A switch's many clients as one card (decision 0116), so a large network still fits a screen. No React here.
 import type { DeviceKind, Topology, TopoNode } from "./api";
+import { tn } from "./i18n";
 import type { Join } from "./layout";
 
 /** A device with more clients than this shows them as one card. */
@@ -48,7 +49,7 @@ export function folded(t: Topology, folds: Fold[]): { nodes: TopoNode[]; joins: 
   const inside = new Set(folds.flatMap((f) => f.ids));
   const byId = new Map(t.nodes.map((n) => [n.id, n]));
   const cards = folds.map((f): TopoNode => ({
-    id: f.id, name: `${f.ids.length} ${f.more ? "more " : ""}clients`, kind: "client" as DeviceKind, status: "up", present: true,
+    id: f.id, name: f.more ? tn(f.ids.length, "{n} more client", "{n} more clients") : tn(f.ids.length, "{n} client", "{n} clients"), kind: "client" as DeviceKind, status: "up", present: true,
     source: "", sources: [], ports: 0, position: byId.get(f.at)?.position ?? null,
     no_data: f.ids.map((id) => byId.get(id)?.no_data).find(Boolean), // amber when one of them is
   }));

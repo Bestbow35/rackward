@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Rackward in other languages:** the map can be translated too, and German has it. Nothing changes for you yet: the
+  choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md).
+
 ## v1.32.0 — 2026-12-29
 
 - **"Fine as it is" for a disk, share or anything else under Health,** with a comment if you like. For a backup NAS that is on once a week: its share no longer counts as a problem or alerts,

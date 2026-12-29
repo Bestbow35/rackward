@@ -20,7 +20,7 @@ export const deviceExportFormats: { format: "csv" | "md"; icon: IconName; title:
 
 /** The export button and its three formats. device: that device's ports only.
  *  inventory: the device inventory too (the map's button). */
-export function PortMapMenu({ device, iconOnly = false, inventory = false, label = "Export port map" }: {
+export function PortMapMenu({ device, iconOnly = false, inventory = false, label = t("Export port map") }: {
   device?: string;
   iconOnly?: boolean;
   inventory?: boolean;
@@ -30,7 +30,7 @@ export function PortMapMenu({ device, iconOnly = false, inventory = false, label
   if (!edits && !inventory) return null;
   return (
     <Menu
-      title={!edits ? "Export the device inventory" : device ? "Export this device's port map" : inventory ? "Export the port map or the device inventory" : "Export the port map: what is plugged in where"}
+      title={!edits ? t("Export the device inventory") : device ? t("Export this device's port map") : inventory ? t("Export the port map or the device inventory") : t("Export the port map: what is plugged in where")}
       className={iconOnly ? "icon-btn ghost" : ""}
       label={
         iconOnly ? (
@@ -42,7 +42,7 @@ export function PortMapMenu({ device, iconOnly = false, inventory = false, label
         )
       }
     >
-      {edits && <div className="dropdown-title">{device ? "This device's port map" : "Port map: the whole lab"}</div>}
+      {edits && <div className="dropdown-title">{device ? t("This device's port map") : t("Port map: the whole lab")}</div>}
       {edits && portMapFormats.map((f) => (
         <a key={f.format} role="menuitem" href={api.portMapURL(f.format, device)} download>
           <Icon name={f.icon} size={16} />
@@ -54,7 +54,7 @@ export function PortMapMenu({ device, iconOnly = false, inventory = false, label
       ))}
       {inventory && (
         <>
-          <div className="dropdown-title">Device inventory</div>
+          <div className="dropdown-title">{t("Device inventory")}</div>
           {deviceExportFormats.map((f) => (
             <a key={f.format} role="menuitem" href={api.deviceExportURL(f.format)} download>
               <Icon name={f.icon} size={16} />

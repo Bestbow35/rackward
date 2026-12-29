@@ -5,10 +5,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Block, PortDTO, Ports, Slot, SuggestionDTO } from "./api";
 import { cage, describe, drawsPoE, ledOffset, panelLines, portState } from "./Faceplate";
+import { t, tc, tn } from "./i18n";
 import { frontLook } from "./looks";
 import { sourceName } from "./linkText";
 import { formatSpeed } from "./edges";
 import { speedColor } from "./cables";
+import { rich } from "./rich";
 import { href } from "./route";
 
 /** Ports with no place on a layout, in one row, labelled by name. */
@@ -48,8 +50,8 @@ export function panelBlocks(data: Ports, byName: Map<string, PortDTO>): Block[] 
 /** What is behind a port with no cable known, when it looks like an unmanaged switch. */
 function unseen(s: SuggestionDTO | undefined): string | undefined {
   if (!s) return undefined;
-  const more = s.unknown > 0 ? [`${s.unknown} unknown device${s.unknown === 1 ? "" : "s"}`] : [];
-  return `Probably an unmanaged switch, with ${[...s.devices.map((d) => d.name), ...more].join(", ")} behind it.`;
+  const more = s.unknown > 0 ? [tn(s.unknown, "{n} unknown device", "{n} unknown devices")] : [];
+  return t("Probably an unmanaged switch, with {what} behind it.", { what: [...s.devices.map((d) => d.name), ...more].join(", ") });
 }
 
 export function PortPanel({ data, behind, onDevice }: {
@@ -92,7 +94,7 @@ export function PortPanel({ data, behind, onDevice }: {
 
   return (
     <div className="pp" ref={box}>
-      <div className={`pp-chassis ${front ? `fin fin-${front.finish} ${front.light ? "" : "dark"}` : ""}`} role="group" aria-label="Front panel, live">
+      <div className={`pp-chassis ${front ? `fin fin-${front.finish} ${front.light ? "" : "dark"}` : ""}`} role="group" aria-label={t("Front panel, live")}>
         {lines.map((line, li) => (
           <div key={li} className="pp-line">
             {line.map((b, bi) => (
@@ -154,10 +156,10 @@ export function PortPanel({ data, behind, onDevice }: {
       </div>
       <div className="pp-sum">
         <span>
-          <strong>{up}</strong> of {phys.length} ports up
+          {rich("{n} of {all} ports up", { n: <strong>{up}</strong>, all: phys.length })}
         </span>
         <span>
-          <strong>{known}</strong> with a known device
+          {rich("{n} with a known device", { n: <strong>{known}</strong> })}
         </span>
         {poe > 0 && (
           <span>
@@ -165,20 +167,20 @@ export function PortPanel({ data, behind, onDevice }: {
           </span>
         )}
         {data.unattached.length > 0 && (
-          <span title="Cables whose port on this device isn't known: see Connections">
-            <strong>{data.unattached.length}</strong> on an unknown port
+          <span title={t("Cables whose port on this device isn't known: see Connections")}>
+            {rich("{n} on an unknown port", { n: <strong>{data.unattached.length}</strong> })}
           </span>
         )}
-        {!sel && <span className="muted">Click a port for details</span>}
+        {!sel && <span className="muted">{t("Click a port for details")}</span>}
       </div>
       {selected && (
         <div className="pp-detail">
           <div className="pp-detail-head">
             <strong>{selected.display || selected.name}</strong>
-            <span className={`pill s-${selected.oper_up ? "up" : "down"}`}>{selected.oper_up ? "up" : "no link"}</span>
+            <span className={`pill s-${selected.oper_up ? "up" : "down"}`}>{selected.oper_up ? tc("port", "up") : t("no link")}</span>
             {selected.oper_up && selected.speed_mbps ? <span className="pill">{formatSpeed(selected.speed_mbps)}</span> : null}
             {selected.poe_watts ? <span className="pill warn">PoE {selected.poe_watts.toFixed(1)} W</span> : null}
-            <button type="button" className="icon-close" onClick={() => setSel(null)} aria-label="Close port details">
+            <button type="button" className="icon-close" onClick={() => setSel(null)} aria-label={t("Close port details")}>
               ×
             </button>
           </div>
@@ -188,8 +190,8 @@ export function PortPanel({ data, behind, onDevice }: {
                 <dt>VLAN</dt>
                 <dd>
                   {selected.native_vlan}
-                  {selected.tagged_vlans?.length ? ` + tagged ${selected.tagged_vlans.join(", ")}` : ""}
-                  {selected.vlan_all ? " · passes every tag" : ""}{" "}
+                  {selected.tagged_vlans?.length ? ` + ${t("tagged {vlans}", { vlans: selected.tagged_vlans.join(", ") })}` : ""}
+                  {selected.vlan_all ? ` · ${t("passes every tag")}` : ""}{" "}
                   <a className="small" href={href({ page: "ipam", tab: "vlans" })}>
                     VLANs
                   </a>
@@ -198,7 +200,7 @@ export function PortPanel({ data, behind, onDevice }: {
             )}
             {selected.bond_parent && (
               <div>
-                <dt>Bond</dt>
+                <dt>{t("Bond")}</dt>
                 <dd>{selected.bond_parent}</dd>
               </div>
             )}
@@ -223,11 +225,11 @@ export function PortPanel({ data, behind, onDevice }: {
               ))}
             </ul>
           ) : (
-            <p className="muted small">{selected.oper_up ? (unseen(behind?.get(selected.name)) ?? "Up, but nothing identified on it.") : "Nothing plugged in."}</p>
+            <p className="muted small">{selected.oper_up ? (unseen(behind?.get(selected.name)) ?? t("Up, but nothing identified on it.")) : t("Nothing plugged in.")}</p>
           )}
           {(selected.jacks ?? []).map((j) => (
             <p key={`${j.jack_id}/${j.port}`} className="small">
-              Wall jack{" "}
+              {t("Wall jack")}{" "}
               <a href={href({ page: "floors", id: j.floor_id, item: j.jack_id })}>
                 {j.jack}
               </a>{" "}
@@ -235,7 +237,7 @@ export function PortPanel({ data, behind, onDevice }: {
             </p>
           ))}
           <a className="small" href={href({ page: "device", id: data.device_id, port: selected.name })}>
-            Open this port on the device page →
+            {t("Open this port on the device page →")}
           </a>
         </div>
       )}

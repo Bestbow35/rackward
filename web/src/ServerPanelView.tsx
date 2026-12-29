@@ -1,4 +1,5 @@
 import { controllerKind } from "./bmc";
+import { tn } from "./i18n";
 import { NODE_W } from "./layout";
 import { JACK_Y, jackLayout, type ServerPanel } from "./serverCards";
 import { href } from "./route";
@@ -11,7 +12,7 @@ export function ServerPorts({ panel, width = NODE_W }: { panel: ServerPanel; wid
   if (!jacks.length) return null;
   return (
     <div className="server-ports">
-      {jacks.length > 8 ? <span title={jacks.map((j) => j.title).join("\n")}>{jacks.length} connected interfaces</span> : jacks.map((j, i) => (
+      {jacks.length > 8 ? <span title={jacks.map((j) => j.title).join("\n")}>{tn(jacks.length, "{n} connected interface", "{n} connected interfaces")}</span> : jacks.map((j, i) => (
         <div key={j.id || j.label} title={j.title} style={{ width: slots[i]!.size, marginLeft: slots[i]!.before }}>
           <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true" style={{ marginTop: JACK_Y - 9 }}>
             <rect width="20" height="16" rx="2" fill="#232936" />
