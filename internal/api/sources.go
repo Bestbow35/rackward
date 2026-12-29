@@ -73,7 +73,7 @@ var sourceLogos = map[string]string{
 	"kubernetes": "kubernetes", "mikrotik": "routeros", "node_exporter": "prometheus", "npm": "nginx-proxy-manager", "nut": "nut", "omada": "omada", "headscale": "headscale", "netbird": "netbird", "duplicati": "duplicati", "kopia": "kopia", "backrest": "backrest", "urbackup": "urbackup", "openwrt": "openwrt",
 	"opnsense": "opnsense", "pbs": "proxmox-backup", "pangolin": "pangolin", "komodo": "komodo", "arcane": "arcane", "dockhand": "dockhand", "pfsense": "pfsense", "pihole": "pihole", "portainer": "portainer",
 	"proxmox": "proxmox", "swos": "swos", "synology": "synology", "technitium": "technitium", "traefik": "traefik",
-	"truenas": "truenas", "unifi": "unifi", "unifi_drive": "unifi-drive", "unraid": "unraid", "velop": "linksys",
+	"qnap": "qnap", "truenas": "truenas", "unifi": "unifi", "unifi_drive": "unifi-drive", "unraid": "unraid", "velop": "linksys",
 }
 
 // SourceKindDTO is a source kind with its logo (decision 0144).

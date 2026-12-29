@@ -1,0 +1,38 @@
+{
+  "model": "TS-h886",
+  "os": "QuTS hero",
+  "version": "h5.2.10",
+  "number": "3577",
+  "build": "20260731",
+  "hostname": "nas-03",
+  "serial": "FAKE-QNAP-0001",
+  "cpu_usage": "12.5 %",
+  "total_memory": "16384.0",
+  "free_memory": "4096.0",
+  "uptime": {
+    "days": "2",
+    "hours": "1",
+    "minutes": "0",
+    "seconds": "5"
+  },
+  "nics": [
+    {
+      "index": 1,
+      "name": "eth0",
+      "label": "Adapter 1",
+      "status": "1",
+      "mac": "02:00:00:00:24:01",
+      "ip": "10.0.0.24",
+      "mask": "255.255.255.0"
+    },
+    {
+      "index": 2,
+      "name": "eth1",
+      "label": "Adapter 2",
+      "status": "0",
+      "mac": "02:00:00:00:24:02",
+      "ip": "0.0.0.0",
+      "mask": "0.0.0.0"
+    }
+  ]
+}

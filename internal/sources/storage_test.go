@@ -15,6 +15,7 @@ func TestEveryNASReportsStorage(t *testing.T) {
 		"truenas":     {"truenas/25.10", "truenas/synthetic-storage"},
 		"unraid":      {"unraid/7.2"},
 		"synology":    {"synology/7.2"},
+		"qnap":        {"qnap/5.2"},
 		"unifi_drive": {"unifi_drive/synthetic-unas"},
 	}
 	for _, k := range Kinds() {

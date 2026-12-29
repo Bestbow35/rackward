@@ -414,7 +414,7 @@ var Apps = []App{
 // SourceApps maps a source kind to the app its web UI is.
 var SourceApps = map[string]string{
 	"proxmox": "proxmox", "truenas": "truenas", "unifi": "unifi", "omada": "omada", "netbird": "netbird", "mikrotik": "routeros", "swos": "swos",
-	"unifi_drive": "unifi",
+	"unifi_drive": "unifi", "qnap": "qnap",
 }
 
 // AppSources maps an app to the source kind that reads it at the address its

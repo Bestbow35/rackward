@@ -28,6 +28,9 @@ source carries; set it to the new number with the release's section.
 - **FortiSwitches managed by a FortiGate: the right cables, once each.** Over SNMP, the trunks that FortiLink makes by itself now show as bonds with their ports. A cable to the FortiGate or to another switch is
   drawn from port to port, and a bond of two cables counts as two. Before, a cable could show twice, or under the trunk's name instead of its port.
 - **A bond that loses a cable no longer says that the other one moved,** when the switch only names the bond.
+- **QNAP,** a new choice on the Sources page (QTS and QuTS hero): the NAS with its ports, processor and memory use,
+  volumes, shared folders with their sizes, storage pools, drives and the firmware update it offers. Apps, containers
+  and VMs aren't read yet. Tried in part on one TS-864eU with QTS 5.2.11: please tell us how it goes on yours.
 
 ## v1.31.0 — 2026-12-29
 

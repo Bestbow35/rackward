@@ -24,6 +24,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector/omada"
 	"github.com/Bestbow35/rackward/internal/collector/proxmox"
 	"github.com/Bestbow35/rackward/internal/collector/proxy"
+	"github.com/Bestbow35/rackward/internal/collector/qnap"
 	"github.com/Bestbow35/rackward/internal/collector/router"
 	"github.com/Bestbow35/rackward/internal/collector/snmp"
 	"github.com/Bestbow35/rackward/internal/collector/swos"
@@ -76,6 +77,7 @@ var wireTypes = map[string]func(file string) any{
 	unraid.Kind:     unraid.WireType,
 	synology.Kind:   synology.WireType,
 	unifidrive.Kind: unifidrive.WireType,
+	qnap.Kind:       qnap.WireType,
 	// Routers (M13): their _host.txt, _at.txt and _missing.txt are handled after the JSON files.
 	router.KindOpenWrt:  router.OpenWrtWireType,
 	router.KindOPNsense: router.OPNsenseWireType,

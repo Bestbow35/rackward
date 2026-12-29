@@ -204,7 +204,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             action={
               !p.servers && (
                 <a className="button primary" href={href({ page: "sources", add: "servers" })}>
-                  {tr("Add Proxmox, TrueNAS, Unraid, Synology or UniFi NAS")}
+                  {tr("Add Proxmox, TrueNAS, Unraid, Synology, QNAP or UniFi NAS")}
                 </a>
               )
             }

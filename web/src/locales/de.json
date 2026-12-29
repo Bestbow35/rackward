@@ -245,7 +245,7 @@
   "Add a router, switch or Wi-Fi controller": "Router, Switch oder WLAN-Controller hinzufügen",
   "Add the device that knows your cables: a {unifi} controller, a {mikrotik} router or switch, or any switch that speaks {snmp}. This draws the map: every device, every port and which cable goes where.": "Füge das Gerät hinzu, das deine Kabel kennt: einen {unifi}-Controller, einen Router oder Switch von {mikrotik} oder einen beliebigen Switch, der {snmp} spricht. Daraus entsteht die Karte: jedes Gerät, jeder Port und welches Kabel wohin führt.",
   "Add your servers and storage": "Füge deine Server und deinen Speicher hinzu",
-  "Add Proxmox, TrueNAS, Unraid, Synology or UniFi NAS": "Proxmox, TrueNAS, Unraid, Synology oder UniFi NAS hinzufügen",
+  "Add Proxmox, TrueNAS, Unraid, Synology, QNAP or UniFi NAS": "Proxmox, TrueNAS, Unraid, Synology, QNAP oder UniFi NAS hinzufügen",
   "Add your {proxmox} hosts and your NAS. Rackward then finds every VM and container, their addresses and the web apps on them, and starts checking those apps (Services), filling your start page (Home) and watching disks and pools (Health).": "Füge deine {proxmox}-Hosts und dein NAS hinzu. Rackward findet dann jede VM und jeden Container samt Adressen und Web-Apps, prüft diese Apps (Dienste), füllt deine Startseite (Start) und behält Festplatten und Pools im Blick (Zustand).",
   "Let the first scan finish": "Warte den ersten Scan ab",
   "Open the map": "Karte öffnen",

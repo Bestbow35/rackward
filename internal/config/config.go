@@ -279,6 +279,7 @@ type Collectors struct {
 	// NAS systems (M12, decision 0026).
 	Unraid   []Unraid   `yaml:"unraid"`
 	Synology []Synology `yaml:"synology"`
+	QNAP     []QNAP     `yaml:"qnap"`
 	// A UniFi NAS (decision 0096).
 	UniFiDrive []UniFiDrive `yaml:"unifi_drive"`
 	Docker     []Docker     `yaml:"docker"`
@@ -566,6 +567,14 @@ type UniFiDrive struct {
 
 // Synology is a Synology NAS (DSM 7) read over its Web API with its own user.
 type Synology struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// QNAP is a QNAP NAS (QTS, QuTS hero) read over its web pages' CGI calls with
+// its own user (decision 0183).
+type QNAP struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`

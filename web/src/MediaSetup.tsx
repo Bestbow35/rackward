@@ -340,7 +340,7 @@ export function MediaSetup({ demo, prefill, onChanged }: {
             <p>
               <strong>Add your network and servers first.</strong> Rackward finds Seerr, Sonarr, Radarr, Lidarr, qBittorrent, SABnzbd, Bazarr, Plex,
               Emby, Jellyfin, Tofa, HolyArrs, Navidrome, Audiobookshelf and the rest on the VMs and containers it already knows. Right now it knows none: on the Sources page, add
-              your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid, Synology or UniFi NAS).
+              your router or switches, then the servers the apps run on (Proxmox, TrueNAS, Unraid, Synology, QNAP or UniFi NAS).
             </p>
             <p>
               After the first scan (about a minute) the apps show up below under <em>Found on your network</em>, with

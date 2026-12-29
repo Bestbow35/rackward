@@ -29,6 +29,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 6a. [Unraid](#6a-unraid)
    - 6b. [Synology](#6b-synology)
    - 6c. [UniFi NAS (UNAS)](#6c-unifi-nas-unas)
+   - 6d. [QNAP](#6d-qnap)
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
    - 7a. [Linux hosts (node_exporter)](#7a-linux-hosts-node_exporter)
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
@@ -117,6 +118,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Cisco (§9c) | — | ⚠️ no Cisco device in the lab. Recordings of real ones (Catalyst 2960-X, 3560-X, 3850, 9300, CBS350, Nexus 3064, Catalyst 9800, CBW240AC) replayed over the network: model, ports, VLANs, port channels, the MAC table per VLAN, CDP neighbours, access points and clients (2026-12-28). SNMP v3 contexts through net-snmp 5.9.4. Access points without a controller: written from the MIBs (synthetic fixture) |
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
+| QNAP (§6d) | TS-864eU, QTS 5.2.11 | ⚠️ login works in the app; volumes, thick-only pools and a port trunk checked by replaying the NAS's answers; drives, temperatures, the firmware update and QuTS hero not compared (fixtures are synthetic) |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
 | UniFi NAS (§6c, §13) | a UniFi NAS | ✅ checked on a real one (2026-12-26). Still unknown: the lowest role that can read shared drives |
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
@@ -170,6 +172,7 @@ it isn't sure and points to the list. Nothing else is contacted, and nothing is 
 | MikroTik SwitchOS web UI | 80/tcp | M1 |
 | Proxmox VE API | 8006/tcp | M1 |
 | TrueNAS API | 443/tcp | M7 |
+| QNAP (QTS / QuTS hero web page) | 443 or 8080/tcp | 0183 |
 | OpenWrt (ubus) / OPNsense / pfSense API | 80 or 443/tcp | M13 |
 | EdgeRouter web page; its SNMP agent (optional) | 443/tcp; 161/udp | 0180, 0183 |
 | Docker hosts (optional) | 2375/tcp via read-only proxy | M14 |
@@ -1576,6 +1579,48 @@ collectors:
 - **Not read:** backup tasks, snapshots, users and logs.
 
 ---
+
+## 6d. QNAP
+
+**Rackward reads** (QTS, QuTS hero): the system, its ports, processor and memory use every cycle; every
+`schedule.health` also the volumes and shared folders with their sizes, the drives (SMART verdict, temperature), the
+storage pools and the firmware update the NAS offers. One session per cycle: a login (`authLogin.cgi`, the only POST,
+password in the body), these reads only, then a logout. The CGI scripts behind them can also change things, so
+Rackward sends only these exact queries:
+
+| Request | Gives |
+|---|---|
+| `management/manaRequest.cgi?subfunc=sysinfo&hd=no&multicpu=1` | system, ports, usage |
+| `management/chartReq.cgi?chart_func=disk_usage&disk_select=all&include=all` | volumes, shared folders |
+| `disk/qsmart.cgi?func=all_hd_data` | drives |
+| `disk/disk_manage.cgi?func=extra_get&…` | storage pools, and which volume is on which |
+| `sys/sysRequest.cgi?subfunc=firm_update` | firmware update |
+
+Not read yet: apps (QPKG), Container Station, Virtualization Station, backup jobs. QTS doesn't say at what speed a port is linked (only
+what it can do), so none is shown; adding the NAS as an SNMP source as well should give it. For containers, add
+the NAS's Docker with a read-only socket proxy (§8).
+
+### Create access
+1. Control Panel → Users → **Create a user**: `rackward`, a long random password, no access to shared folders.
+2. Control Panel → Privilege → **Delegated Administration**: give it **System Monitoring**.
+3. Leave 2-step verification off for this user.
+4. Sign in to the NAS once as `rackward`, to get the first-login questions out of the way.
+
+Which parts the role covers depends on the version. Whatever it doesn't is listed as "not read" (the firmware
+update may need more); an administrator reads everything.
+
+### Config
+```yaml
+collectors:
+  qnap:
+    - name: nas-04
+      url: "https://10.0.0.24"   # or http://10.0.0.24:8080
+      username: rackward
+      password: ${RACKWARD_QNAP_PASSWORD}
+      insecure: true             # the NAS's self-signed certificate
+```
+
+**In the app:** Sources → **QNAP** → address, user and password, **Test**, **Save**.
 
 ## 7. Linux servers — `lldpd`
 

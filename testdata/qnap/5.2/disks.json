@@ -1,0 +1,48 @@
+{
+  "disks": [
+    {
+      "alias": "3.5\" SATA HDD 1",
+      "number": "0:1",
+      "status": "0",
+      "health": "OK",
+      "model": "WD40EFRX",
+      "serial": "FAKE-DISK-0001",
+      "capacity": "931.51 GB",
+      "temp_c": "34",
+      "ssd": "0"
+    },
+    {
+      "alias": "3.5\" SATA HDD 2",
+      "number": "0:2",
+      "status": "0",
+      "health": "Warning",
+      "model": "WD40EFRX",
+      "serial": "FAKE-DISK-0002",
+      "capacity": "931.51 GB",
+      "temp_c": "36",
+      "ssd": "0"
+    },
+    {
+      "alias": "2.5\" SATA SSD 1",
+      "number": "0:3",
+      "status": "-9",
+      "health": "--",
+      "model": "SSD 870 EVO",
+      "serial": "FAKE-DISK-0003",
+      "capacity": "931.51 GB",
+      "temp_c": "",
+      "ssd": "1"
+    },
+    {
+      "alias": "3.5\" SATA HDD 4",
+      "number": "0:4",
+      "status": "-5",
+      "health": "",
+      "model": "",
+      "serial": "",
+      "capacity": "",
+      "temp_c": "",
+      "ssd": "0"
+    }
+  ]
+}
