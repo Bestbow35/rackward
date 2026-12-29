@@ -9,7 +9,7 @@
 //     matched before what others only observe.
 //   - A device or link must be missing for GoneAfter consecutive cycles before
 //     device_gone / link_down. A cycle in which one of its sources failed does
-//     not count as missing.
+//     not count as missing, nor does one asked for ahead of schedule (Early).
 //   - Status changes reported by a source (VM stopped, AP offline) are events
 //     right away: the source said so explicitly.
 //   - A Proxmox VM or container its Proxmox source no longer lists is removed
@@ -188,6 +188,9 @@ type Options struct {
 	Now       time.Time
 	GoneAfter int             // consecutive missing cycles before *_gone / link_down
 	Failed    map[string]bool // collector names that failed this cycle
+	// Early: the cycle was asked for ahead of schedule, as an alert does. A
+	// device or link it doesn't see isn't counted as missing.
+	Early bool
 	// BackupMaxAge: a protected thing whose last good copy is older is
 	// stale (health.backup_max_age, M18). 0 = 8 days.
 	BackupMaxAge time.Duration
@@ -432,7 +435,7 @@ func (d *differ) devices() {
 			continue
 		}
 		n := p
-		if p.Source != "manual" && d.ok(p.Sources) && !under(&p, d.res.Unread) {
+		if p.Source != "manual" && !d.o.Early && d.ok(p.Sources) && !under(&p, d.res.Unread) {
 			n.Missing, n.Unlisted = n.Missing+1, false
 			if n.Present && n.Missing >= d.o.GoneAfter {
 				n.Present = false
@@ -856,7 +859,7 @@ func (d *differ) links(next *State) {
 			continue // drawn to a port its device doesn't have: never was a cable, so not down (issue 7)
 		}
 		n := p
-		if p.Source != model.LinkManual && d.ok(p.Sources) {
+		if p.Source != model.LinkManual && !d.o.Early && d.ok(p.Sources) {
 			n.Missing++
 			if n.Status == LinkUp && n.Missing >= d.o.GoneAfter {
 				if d.isTransient(d.next[p.A.DeviceID]) || d.isTransient(d.next[p.B.DeviceID]) {

@@ -2,7 +2,9 @@
 **Collector loop** (`Scheduler`, `schedule.collectors`, 5 m): one cycle = run all collectors in
 parallel (each under `collector_timeout`, panics recovered) → correlate → load stored state → diff →
 `store.SaveCycle` (state + events + `collector_run`, one tx) → `Publish(events)` + `Done(cycle)`
-(SSE `/api/stream`, M3). Cycles never overlap; `Trigger()` queues one extra cycle (`POST /api/scan`).
+(SSE `/api/stream`, M3). Cycles never overlap; `Trigger()` queues one extra cycle (the alert loop's fresh look, a saved source). It doesn't move
+the schedule and what it doesn't see isn't counted towards `gone_after_cycles`. `Scan()` (`POST /api/scan`) runs that
+many cycles in a row, and they all count.
 A cycle cut short by shutdown is discarded, not half-recorded. With `Sources` set (serve, `rackward
 cycle`), the collectors come from the sources catalog every cycle (decision 0015), so sources added in the UI
 apply without a restart. `rackward cycle` runs one by hand.

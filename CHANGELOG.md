@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No more false "link down" alerts after a controller restarts.** An alert makes Rackward scan again at once, and that scan counted towards `gone_after_cycles`. A cable or device missing from a controller's
+  first answers was reported down within seconds. Only scheduled scans and *Scan now* count now.
+
 ## v1.31.0 — 2026-12-29
 
 - **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.

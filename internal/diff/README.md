@@ -6,7 +6,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   (host + kind + id) → shared MAC. An observed-only record never overwrites a self-reported device.
 - Debounce: a device/link must be missing `gone_after_cycles` (default 2) consecutive cycles
   before `device_gone` / `link_down`. A cycle with a failed collector (`Options.Failed`) doesn't
-  count its devices/links as missing. Identical input twice → zero events.
+  count its devices/links as missing, and neither does one asked for ahead of schedule (`Options.Early`): an alert asks
+  for one within seconds, which would use up the debounce. Identical input twice → zero events.
 - Deleted guests (`deleted.go`, decisions 0048, 0124, 0151, 0162): a Proxmox VM / LXC, a TrueNAS app or a Docker container its source no longer lists (the source
   answered with at least one, or made sure there are none: `GuestsComplete`; until removed the device is `Unlisted`) is dropped from the state after `GoneAfter` cycles, whatever else still sees its
   address or fails, with the containers inside it (`device_removed`); at once when another guest (other name, no MAC in

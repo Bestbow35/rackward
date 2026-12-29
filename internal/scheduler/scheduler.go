@@ -102,6 +102,8 @@ func (s *Scheduler) Scan() {
 }
 
 // Trigger asks Run for an extra cycle as soon as the current one (if any) ends.
+// It can follow the last one by seconds, so what it doesn't see isn't counted
+// towards GoneAfter (diff.Options.Early).
 func (s *Scheduler) Trigger() {
 	s.init()
 	select {
@@ -111,6 +113,7 @@ func (s *Scheduler) Trigger() {
 }
 
 // Run cycles until ctx is done: one cycle right away, then every Interval.
+// Cycles asked for in between don't move that schedule, a person's Scan does.
 func (s *Scheduler) Run(ctx context.Context) error {
 	s.init()
 	if len(s.Collectors) == 0 && s.Sources == nil {
@@ -118,13 +121,15 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	}
 	t := time.NewTicker(s.Interval)
 	defer t.Stop()
+	early := false // this cycle was asked for ahead of schedule
 	for {
 		cycles := 1
 		if s.confirm.Swap(false) {
-			cycles = min(max(s.GoneAfter, 1), maxScanCycles)
+			cycles, early = min(max(s.GoneAfter, 1), maxScanCycles), false
+			t.Reset(s.Interval)
 		}
 		for range cycles {
-			if _, err := s.RunCycle(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			if _, err := s.runCycle(ctx, early); err != nil && !errors.Is(err, context.Canceled) {
 				s.Log.Error("cycle failed", "err", err)
 			}
 			if ctx.Err() != nil {
@@ -135,14 +140,19 @@ func (s *Scheduler) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-t.C:
+			early = false
 		case <-s.trigger:
-			t.Reset(s.Interval)
+			early = true
 		}
 	}
 }
 
 // RunCycle performs one collection cycle and returns what it did.
 func (s *Scheduler) RunCycle(ctx context.Context) (*Cycle, error) {
+	return s.runCycle(ctx, false)
+}
+
+func (s *Scheduler) runCycle(ctx context.Context, early bool) (*Cycle, error) {
 	s.init()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -198,7 +208,7 @@ func (s *Scheduler) RunCycle(ctx context.Context) (*Cycle, error) {
 	}
 	// What the user added by hand (M8) joins the cycle from the stored state.
 	c.Result = correlate.CorrelateWith(snaps, diff.ManualInput(prev))
-	next, events := diff.Diff(prev, c.Result, diff.Options{Now: start, GoneAfter: s.GoneAfter, Failed: failed,
+	next, events := diff.Diff(prev, c.Result, diff.Options{Now: start, GoneAfter: s.GoneAfter, Failed: failed, Early: early,
 		BackupMaxAge: s.HealthRules.BackupMaxAge, Fill: s.fill(ctx, c.Result, start), FullWithin: s.HealthRules.FullWarn()})
 	saved, err := s.Store.SaveCycle(ctx, next, events, c.Runs)
 	if err != nil {
