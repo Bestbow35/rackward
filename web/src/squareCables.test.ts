@@ -123,6 +123,59 @@ describe("squareCables", () => {
     expect(check(grid, all, false)).toEqual([]);
   });
 
+  // Two access points, two clients, then a short row offset from the first.
+  // The lower row detours past the upper one, right beside its bundle.
+  const staggered = () => {
+    const boxes = new Map<string, Box>([["sw", switchAt(220, 0)], ["ap-a", card(0, 330)], ["ap-b", card(270, 330)]]);
+    for (const [id, x, y] of [["a", 561, 330], ["b", 760, 330], ["c", 540, 390], ["d", 740, 390]] as const) {
+      boxes.set(id, { x, y, w: 142, h: 36 });
+    }
+    const cs = ["ap-a", "ap-b", "a", "b", "c", "d"].map((id, i) => cable(id, i + 1, {
+      aPlug: plug([283, 293, 325, 356, 304, 335][i]!),
+      ...(id === "a" ? { apart: true, midLabel: "down" } : {}),
+    }));
+    return { boxes, cs };
+  };
+
+  it.each([false, true])("shares the trunk of touching row bundles and keeps every socket (reversed %s)", (flip) => {
+    const { boxes, cs } = staggered();
+    if (flip) {
+      // Equal heights keep the row aligned when the map is mirrored.
+      boxes.get("ap-a")!.h = boxes.get("ap-b")!.h = 36;
+      for (const b of boxes.values()) b.y = -b.y - b.h;
+      for (const c of cs) [c.source, c.target, c.aPlug, c.bPlug] = [c.target, c.source, c.bPlug, c.aPlug];
+    }
+    const r = routeCables(boxes, cs);
+    const group = r.get("01")!.bundle!;
+    expect(group.ids.slice().sort()).toEqual(cs.map((c) => c.id));
+    expect(new Set([...r.values()].map((v) => v.bundle))).toEqual(new Set([group]));
+    const lines = squareCables(boxes, cs).lines;
+    const trunkXs = cs.map((c) => {
+      const ps = lines.get(c.id)!;
+      const start = flip ? ps.at(-1)! : ps[0]!;
+      expect(start.x).toBe(220 + (flip ? c.bPlug : c.aPlug)!.bottom.edge);
+      const y = flip ? -200 : 200;
+      return ps.find((p, i) => i && (p.y - y) * (ps[i - 1]!.y - y) < 0)!.x;
+    });
+    expect(new Set(trunkXs).size).toBe(1);
+    expect(group.chip?.x).toBe(trunkXs[0]);
+    expect(Math.abs(group.chip!.y)).toBeGreaterThan(140);
+    expect(Math.abs(group.chip!.y)).toBeLessThan(300);
+    expect(r.get("03")!.miniMid).toBe(true);
+    expect(Math.abs(r.get("03")!.mid.y)).toBeGreaterThan(300);
+    expect(check(boxes, cs)).toEqual([]);
+    expect(squareCables(boxes, cs, false).bundles).toHaveLength(0);
+    expect(check(boxes, cs, false)).toEqual([]);
+  });
+
+  it("leaves rows with room between their trunks independent", () => {
+    const { boxes, cs } = staggered();
+    cs[4]!.aPlug = plug(448);
+    cs[5]!.aPlug = plug(478);
+    expect(squareCables(boxes, cs).bundles.map((b) => b.ids.length).sort()).toEqual([2, 4]);
+    expect(check(boxes, cs)).toEqual([]);
+  });
+
   it("leaves cables between switches out of a bundle", () => {
     const boxes = column();
     const cs = five().map((c, i) => (i === 1 ? { ...c, backbone: true } : c));

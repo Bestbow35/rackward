@@ -10,6 +10,8 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
   Toolbar: counts (click what is down to step through it), search (flies to a device), View, Select, Tidy up, Undo,
   exports, Add, Scan now. The change feed starts collapsed to one line.
   With **Square cables** on, **View → Bundle cables** lets cables to aligned devices share a path by default.
+  Where two row bundles from the same switch would touch, a single trunk shows the total before
+  branching off towards each row. Hover over the trunk to see all its ports and destinations.
   Turn it off to follow each cable separately. This browser remembers the choice (`rackward.bundles`) even
   when straight lines are selected. Counts, physical bonds and folded clients are independent of this setting.
 - The map's parts (decision 0112): `src/cableRoutes.ts` (where cables and their labels go), `src/mapLens.ts` (what the map

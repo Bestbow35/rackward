@@ -12,10 +12,12 @@ line. Most were dashed, which only meant "found in the MAC table". And every cam
 
 ## Decision
 
-- **Devices on one switch that stand lined up share a bundle**: a column, a row, or a grid as *Line up* makes it. The cables
-  join it beside the switch and each leaves it at its own device. Only where devices stand decides (two or more, within 14 px of
-  a line, neighbours at most 210 px apart), so *Line up*, snapping and *Tidy up* need to know nothing about it, and there is
-  nothing to switch on. Cables between routers and switches never go into one.
+- **Devices on one switch that stand lined up share a bundle by default**. A column, row or grid needs
+  at least two devices, within 14 px of a line, neighbours at most 210 px apart. Cables between routers and
+  switches never go into one. With square cables on, **View → Bundle cables** lets a browser opt out.
+- **Overlapping row bundles on the same side of one switch can share a trunk**. Keep the two branches
+  and count each physical link once. A shared path must still clear all cards after routing around obstacles.
+  Where there is space between the bundles, keep them separate.
 - **A cable leaves its switch on the side the device is on**, and goes into a device at its top or its side.
 - **Never slanted, never behind a device.** A cable that would be goes around (the cheapest way with square corners, clear of
   every device, where corners and running along or across other cables cost extra). A bundle goes around as one; when no way
