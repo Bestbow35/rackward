@@ -57,6 +57,7 @@ type quirks struct {
 	esxi       bool // VMware ESXi (esxi.go)
 	cisco      bool // cisco.go, ciscowifi.go
 	edgeos     bool // Ubiquiti EdgeRouter (edgeosKind)
+	forti      bool // FortiSwitch (fortinet.go)
 }
 
 func quirksFor(w Walk) quirks {
@@ -81,6 +82,7 @@ func quirksFor(w Walk) quirks {
 	q.esxi = oid == esxiObjectID
 	q.cisco = isCisco(oid)
 	q.edgeos = strings.HasPrefix(descr, "EdgeOS ")
+	q.forti = strings.HasPrefix(oid+".", fortiSwitch+".")
 	return q
 }
 

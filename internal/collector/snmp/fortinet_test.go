@@ -81,6 +81,18 @@ func TestFortiSwitchRecorded(t *testing.T) {
 		if !slices.Equal(nbrs, want.nbrs) {
 			t.Errorf("%s neighbours:\n got %q\nwant %q", dir, nbrs, want.nbrs)
 		}
+		ports := 0
+		for _, i := range s.Interfaces {
+			if i.Kind.IsPhysical() {
+				ports++
+				if strings.HasPrefix(i.Name, "internal") {
+					t.Errorf("%s: %s is a port, want the switch's own address", dir, i.Name)
+				}
+			}
+		}
+		if ports != 30 {
+			t.Errorf("%s: %d ports, want 30", dir, ports)
+		}
 		if d := s.Devices[0]; d.Vendor != "Fortinet" || model.MustMAC(d.ChassisID) == "" {
 			t.Errorf("%s: vendor %q, chassis %q", dir, d.Vendor, d.ChassisID)
 		}

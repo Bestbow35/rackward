@@ -312,6 +312,9 @@ func interfaces(w Walk, q quirks) []*ifRow {
 		if q.edgeos && r.Kind == model.IfEthernet {
 			r.Kind = edgeosKind(r.Name)
 		}
+		if q.forti && nm == "internal" && r.Kind == model.IfEthernet {
+			r.Kind = model.IfVirtual // the switch's own address, no socket
+		}
 		if q.sfp[n] && r.Kind == model.IfEthernet {
 			r.Kind = model.IfSFP
 		}

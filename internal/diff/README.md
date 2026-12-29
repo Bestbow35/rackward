@@ -23,7 +23,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   `wifi_roamed` (`wifi.go`, decision 0053) when a device is on another access point than at the last fresh read (both
   reads known; not on first read or after a failed one); info only, in no alert preset.
 - A stored MAC-table link to a port its device doesn't have (`Result.NoSuchPorts`) is dropped quietly (no `link_down`).
-- The same cable reported more or less precisely (far port unknown, or the bond instead of the port in it) is not a change.
+- The same cable reported more or less precisely (far port unknown, or the bond instead of the port in it) is not a change. The more precise one stays, unless it names
+  an interface without a socket (`IfVirtual`).
   On a full scan an unknown FDB endpoint replaces a previously inferred port. If the learned MAC of a
   confirmed NAS jack expires while the NAS and switch port remain up, the stale inferred link expires
   quietly (decision 0189).

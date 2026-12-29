@@ -506,7 +506,12 @@ func (s *state) resolvePort(id string, n model.Neighbor) string {
 		}
 	}
 	if m := model.MustMAC(n.PortID); m != "" {
-		if i, ok := s.ifByMAC[m]; ok && i.DeviceID == id && i.Name != "" {
+		// The chassis' own MAC on an interface without a socket (a FortiSwitch's
+		// "internal") is the device as a whole: it doesn't say which port.
+		whole := func(i *model.Interface) bool {
+			return i.Kind == model.IfVirtual && m == model.MustMAC(n.ChassisID)
+		}
+		if i, ok := s.ifByMAC[m]; ok && i.DeviceID == id && i.Name != "" && !whole(i) {
 			return i.Name
 		}
 		var phys []*model.Interface

@@ -158,3 +158,55 @@ func TestCableOutWhileTheOtherSideNamesThem(t *testing.T) {
 		want(t, evs, model.EventLinkDown)
 	}
 }
+
+// A cable that was put on an interface which turns out to be no port loses that end:
+// nothing says which port it is in. The same cable, so no event.
+func TestCableOnNoPort(t *testing.T) {
+	read := func(kind model.InterfaceKind) map[string]*collector.Snapshot {
+		snaps := fortiSwitches(t, func(name string, s *collector.Snapshot) {
+			if name != "b" {
+				return
+			}
+			for i := range s.Interfaces {
+				if strings.HasPrefix(s.Interfaces[i].Name, "internal") {
+					s.Interfaces[i].Kind = kind
+				}
+			}
+		})
+		chassis := snaps["b"].Devices[0].ChassisID
+		snaps["gw"] = &collector.Snapshot{Collector: "gw", Kind: "unifi",
+			Devices:    []model.Device{{Key: "gw", Name: "gw", Kind: model.KindRouter, MACs: []string{"02:00:00:00:77:01"}, Status: model.StatusUp, Source: "unifi"}},
+			Interfaces: []model.Interface{{DeviceKey: "gw", Name: "Port 8", Kind: model.IfEthernet, OperUp: true, Source: "unifi"}},
+			Neighbors:  []model.Neighbor{{DeviceKey: "gw", LocalPort: "Port 8", Protocol: "lldp", ChassisID: chassis, PortID: chassis, Source: "unifi"}}}
+		return snaps
+	}
+	far := func(w *world) string {
+		for _, l := range w.state.Links {
+			if l.A.Interface == "Port 8" {
+				return l.B.Interface
+			}
+			if l.B.Interface == "Port 8" {
+				return l.A.Interface
+			}
+		}
+		return "no cable"
+	}
+	w := newWorld(t)
+	want(t, w.cycle(read(model.IfEthernet)), model.EventBaseline)
+	if got := far(w); !strings.HasPrefix(got, "internal") {
+		t.Fatalf("before: on %q", got)
+	}
+	for range 3 {
+		want(t, w.cycle(read(model.IfVirtual)))
+	}
+	if got := far(w); got != "" {
+		t.Errorf("on %q, want no port", got)
+	}
+	// The switch isn't read for a while: what is known of its cables stays.
+	links := len(w.state.Links)
+	want(t, w.cycle(read(model.IfVirtual), "b"))
+	want(t, w.cycle(read(model.IfVirtual)))
+	if len(w.state.Links) != links {
+		t.Errorf("%d links, want %d", len(w.state.Links), links)
+	}
+}
