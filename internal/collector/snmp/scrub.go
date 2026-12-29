@@ -53,6 +53,8 @@ func Scrub(w Walk, m Mapper) Walk {
 			v = macValue(v, m)
 		case cdpCacheAddress, dot11ClientAddress:
 			v = ipBytes(v, m)
+		case fswTrunks:
+			v = text(v, func(s string) string { return scrubFortiTrunks(s, m.Label) })
 		case cdpCacheDevicePort:
 			v = text(v, m.FreeText)
 		case vmwVmGuestOS, cdpCacheVersion, cdpCachePlatform, entPhysicalDescr:
@@ -148,10 +150,12 @@ func scrubIndex(col, idx, oid string, m Mapper) string {
 			}
 		}
 	case lldpRemManAddrIfSubtype:
-		if len(a) == 9 && a[3] == 1 && a[4] == 4 {
-			ip := fmt.Sprintf("%d.%d.%d.%d", a[5], a[6], a[7], a[8])
-			if _, err := netip.ParseAddr(ip); err == nil {
-				return fmt.Sprintf("%s.%d.%d.%d.1.4.%s", col, a[0], a[1], a[2], m.IP(ip))
+		if ip, at := remManAddr(a); ip.IsValid() {
+			if fake, err := netip.ParseAddr(m.IP(ip.String())); err == nil {
+				for i, b := range fake.AsSlice() {
+					a[at+i] = int(b)
+				}
+				return col + "." + joinArcs(a)
 			}
 		}
 	}
@@ -198,6 +202,9 @@ func macValue(v Value, m Mapper) Value {
 	if mac := macBytes(v.Bytes); mac != "" && model.UsableMAC(mac) {
 		b, _ := hex.DecodeString(strings.ReplaceAll(m.MAC(mac), ":", ""))
 		return Value{Type: 'x', Bytes: b}
+	}
+	if mac := model.MustMAC(v.Text()); mac != "" { // spelled out
+		return Value{Type: 's', Bytes: []byte(m.MAC(mac))}
 	}
 	return v
 }

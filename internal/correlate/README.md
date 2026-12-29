@@ -26,7 +26,7 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 ## Links (one per physical port; decision 0006)
 | Evidence | Source | Conf |
 |---|---|---|
-| LLDP from both ends, ports agree (or one side's port ID unresolvable but unambiguous) | lldp | 100 |
+| LLDP from both ends, ports agree (or one side's port ID unresolvable but unambiguous; a bond agrees with a port in it) | lldp | 100 |
 | LLDP from one end | lldp | 80 |
 | LACP partner system MAC = a known device (far end = its bond when the MAC is a bond member) | lacp | 60 |
 | MAC tables, switch↔switch: each learned the other, nothing known behind both | fdb | 50 |
@@ -50,6 +50,8 @@ MAC and the device has one physical port". Never labels.
 ## Pitfalls (each has a test in correlate_test.go)
 - A port first seen by its MAC alone (a lease, a client list) takes everything from the source that knows the port, its bond above all.
 - LAG/bond members: one link per member, grouped by bond; LACP on SwOS is bond-level only.
+- LLDP reported on a bond (FortiSwitch, decision 0183): a bond of one is its port; on a bond of several, each physical port of the neighbour is a cable. Both ends
+  on a bond: each cable once, a port on one side and the bond on the other. Never paired by the order of the ports.
 - Switch's own MACs (per-port and bridge MAC) are not downstream devices.
 - Uplink ports carry every MAC — no FDB inference on ports with LLDP/LACP evidence.
 - VMs bridged on a host share the host's uplink in FDB; virtual MACs are not physical devices.

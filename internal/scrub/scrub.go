@@ -261,6 +261,8 @@ func (m *Map) Serial(real string) string {
 // defaultLabel matches factory port names, which identify nothing and are
 // kept so fixtures stay realistic ("Port 25", "SFP+ 1", "MGMT").
 var defaultLabel = regexp.MustCompile(`^(?i:port ?\d+|sfp\+? ?\d+|sfp28 ?\d+|qsfp\S* ?\d+|mgmt|eth\d+|ether\d+|sfp-sfpplus\d+|lan ?\d*|wan ?\d*|` +
+	// FortiOS and FortiSwitchOS.
+	`x\d+|ha|modem|fortilink|internal|(?:port\d+|internal)\(primary\)|` +
 	// EdgeOS (Linux), with or without a VLAN.
 	`(?:lo|(?:switch|itf|imq)\d+)(?:\.\d+)?|` +
 	// Junos, with or without a logical unit.

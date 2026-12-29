@@ -12,8 +12,8 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
 - MAC table: Q-BRIDGE (fdbId → VLAN via dot1qVlanCurrentTable) or BRIDGE-MIB, status self/invalid dropped.
   Bridge port → ifIndex via dot1dBasePortIfIndex; a bridge port without one gets a virtual `BridgePort<n>`.
 - LLDP: the local port number is resolved through lldpLocPortTable (by name/alias, MAC), falling back to the
-  same ifIndex. Chassis/port IDs: a MAC (subtype 4 / 3) is normalised; an IPv4 network address is printed;
-  anything else is text.
+  same ifIndex. Chassis/port IDs: a MAC (subtype 4 / 3; six bytes or spelled out) is normalised; an IPv4 network address is printed;
+  anything else is text. A management address is read from its index with or without the length before it.
 - ENTITY-MIB: the top chassis (class 3, contained in 0 or in a stack, class 11, that is) gives model, vendor, serial, version.
 - ARP (decision 0181): ipNetToMediaTable → observed clients, without the default route's interface (`ipRouteIfIndex.0.0.0.0`),
   container networks, typed-in entries and the device's own MACs.
@@ -24,6 +24,8 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - MikroTik: serial and version from MIKROTIK-MIB, SFP cages from its optical table.
   - EdgeOS: calls its switch, VLANs and internal interfaces Ethernet, so only `eth<n>` is a port; the version is from sysDescr.
   - VMware ESXi: the host, its VMs as guests and its datastores ("VMware ESXi" below).
+  - FortiSwitch (decision 0183, `fortinet.go`): its trunks are bonds, with their ports, from a text of Fortinet's own. A neighbour heard on a trunk is
+    reported on the trunk: `correlate` works out the port.
 - Logical interfaces (`stack.go`, any vendor): an LLDP local port, bridge port or LAG member that is a logical
   interface (a Junos unit `ge-0/0/1.0`, a VLAN sub-interface) stands for the port under it: from IF-MIB
   ifStackTable while each layer has one interface under it, else the name `<port>.<number>`. Physical ports are
@@ -38,6 +40,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
 | `swos-2.18/` | CRS317-1G-16S+ on SwitchOS 2.18, v2c, scrubbed recording (2026-11-22). IF-MIB, BRIDGE-MIB, MikroTik OIDs |
 | `ex2200c-12.3-01/`, `-02/` | Two Juniper EX2200-C on Junos 12.3R12-S21, v2c, scrubbed recordings (2026-12-07). IF-MIB with ifStackTable, BRIDGE-MIB, LLDP, LAG |
 | `edgeos-3.0.1/` | An EdgeRouter X on EdgeOS 3.0.1, v2c, scrubbed recording (2026-12-29): IF-MIB, ARP table |
+| `fortigate-120g-8.0.3/`, `fortiswitch-124g-8.0.0/`, `fortiswitch-124g-fpoe-8.0.0/` | A FortiGate and two of its FortiSwitches, v3 (SHA256/AES256), scrubbed recordings (2026-12-29): IF-MIB, LLDP, the switches' trunks. No BRIDGE-MIB or ENTITY-MIB recorded |
 | `synthetic-lldp/` | **SYNTHETIC**, hand-written from the MIBs: LLDP-MIB, Q-BRIDGE, ENTITY, LAG MIB, ipAddrTable |
 
 ### VMware ESXi (decision 0051, `esxi.go`)

@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **FortiSwitches managed by a FortiGate: the right cables, once each.** Over SNMP, the trunks that FortiLink makes by itself now show as bonds with their ports. A cable to the FortiGate or to another switch is
+  drawn from port to port, and a bond of two cables counts as two. Before, a cable could show twice, or under the trunk's name instead of its port.
+- **A bond that loses a cable no longer says that the other one moved,** when the switch only names the bond.
+
 ## v1.31.0 — 2026-12-29
 
 - **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.

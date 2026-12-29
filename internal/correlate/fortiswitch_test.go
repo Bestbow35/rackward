@@ -1,0 +1,173 @@
+package correlate
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+// A recorded FortiGate 120G and two of its FortiSwitches (issue 59): dev-01 x4 in
+// dev-03 port30, and dev-03 port25 and port26 in dev-04 as one aggregate. The
+// switches report LLDP on their trunks. A trunk of one is its port; the aggregate's
+// two cables are there once each, with the port one side names.
+func TestFortiSwitchesRecorded(t *testing.T) {
+	fg, a, b := "fortigate-120g-8.0.3", "fortiswitch-124g-8.0.0", "fortiswitch-124g-fpoe-8.0.0"
+	for _, order := range [][]string{{fg, a, b}, {b, a, fg}, {a, fg, b}} {
+		var in []*sb
+		for _, dir := range order {
+			in = append(in, recordedSNMP(t, dir, dir))
+		}
+		r := run(t, in...)
+		got := linkStr(r)
+		slices.Sort(got)
+		want := []string{
+			"dev-01:x4-dev-03:port30 lldp 100",
+			"dev-03:label-02-dev-04:port25 lldp 100",
+			"dev-03:label-02-dev-04:port26 lldp 100",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("order %v links:\n got %q\nwant %q\nnotes %v", order, got, want, r.Notes)
+		}
+		// The trunks to switches no source reads are known by their port.
+		var unresolved []string
+		for _, u := range r.Unresolved {
+			unresolved = append(unresolved, r.Device(u.DeviceID).Name+" "+u.Port)
+		}
+		slices.Sort(unresolved)
+		if want := []string{"dev-01 port24", "dev-03 port27", "dev-04 port27", "dev-04 port28", "dev-04 port29"}; !slices.Equal(unresolved, want) {
+			t.Errorf("unresolved %q, want %q", unresolved, want)
+		}
+	}
+}
+
+// lagSwitch is a switch with ports p1…pn in the bond "lag", heard and hearing on it.
+func lagSwitch(name string, m int, ports ...string) *sb {
+	b := snap(name, "snmp").dev(model.Device{Key: "s", Name: name, Kind: model.KindSwitch, ChassisID: mac(m), MACs: []string{mac(m)}}).
+		port("s", "lag", "", kind(model.IfBond))
+	for _, p := range ports {
+		b.port("s", p, "", kind(model.IfEthernet), bond("lag"))
+	}
+	return b
+}
+
+func TestLLDPOnBonds(t *testing.T) {
+	const a, b = 1, 2
+	for _, tc := range []struct {
+		name string
+		in   func() []*sb
+		want []string
+	}{
+		{"both ends on a bond of two: each cable once, with the port one side names", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1", "p2").lldp("s", "lag", mac(b), "q1").lldp("s", "lag", mac(b), "q2"),
+				lagSwitch("sw-b", b, "q1", "q2").lldp("s", "lag", mac(a), "p1").lldp("s", "lag", mac(a), "p2"),
+			}
+		}, []string{"sw-a:lag-sw-b:q1 lldp 100", "sw-a:lag-sw-b:q2 lldp 100"}},
+		{"one side misses a cable: the side that has them all counts", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1", "p2").lldp("s", "lag", mac(b), "q2"),
+				lagSwitch("sw-b", b, "q1", "q2").lldp("s", "lag", mac(a), "p1").lldp("s", "lag", mac(a), "p2"),
+			}
+		}, []string{"sw-a:p1-sw-b:lag lldp 100", "sw-a:p2-sw-b:lag lldp 100"}},
+		{"one cable left: both ports are known", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1", "p2").lldp("s", "lag", mac(b), "q2"),
+				lagSwitch("sw-b", b, "q1", "q2").lldp("s", "lag", mac(a), "p1"),
+			}
+		}, []string{"sw-a:p1-sw-b:q2 lldp 100"}},
+		{"the other end reports its ports: they say which is which, crossed too", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1", "p2").lldp("s", "lag", mac(b), "q1").lldp("s", "lag", mac(b), "q2"),
+				lagSwitch("sw-b", b, "q1", "q2").lldp("s", "q1", mac(a), "p2").lldp("s", "q2", mac(a), "p1"),
+			}
+		}, []string{"sw-a:p1-sw-b:q2 lldp 100", "sw-a:p2-sw-b:q1 lldp 100"}},
+		{"only one end reports, on its bond", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1", "p2").lldp("s", "lag", mac(b), "q1").lldp("s", "lag", mac(b), "q2"),
+				lagSwitch("sw-b", b, "q1", "q2"),
+			}
+		}, []string{"sw-a:lag-sw-b:q1 lldp 80", "sw-a:lag-sw-b:q2 lldp 80"}},
+		{"a bond of one is its port", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1").lldp("s", "lag", mac(b), "q1"),
+				lagSwitch("sw-b", b, "q1").lldp("s", "lag", mac(a), "p1"),
+			}
+		}, []string{"sw-a:p1-sw-b:q1 lldp 100"}},
+		{"the other end names each port, and this one can't place what it hears: no cable more for it", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1", "p2").lldp("s", "lag", mac(b), "?1").lldp("s", "lag", mac(b), "?2"),
+				lagSwitch("sw-b", b, "q1", "q2").lldp("s", "q1", mac(a), "p1").lldp("s", "q2", mac(a), "p2"),
+			}
+		}, []string{"sw-a:p1-sw-b:q1 lldp 80", "sw-a:p2-sw-b:q2 lldp 80"}},
+		{"a neighbour that also announces a bridge has no cable more for it", func() []*sb {
+			return []*sb{
+				lagSwitch("sw-a", a, "p1", "p2").lldp("s", "lag", mac(b), "br0").lldp("s", "lag", mac(b), "q1").lldp("s", "lag", mac(b), "q2"),
+				lagSwitch("sw-b", b, "q1", "q2").port("s", "br0", "", kind(model.IfBridge)),
+			}
+		}, []string{"sw-a:lag-sw-b:q1 lldp 80", "sw-a:lag-sw-b:q2 lldp 80"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for range 2 {
+				in := tc.in()
+				wantLinks(t, run(t, in...), tc.want...)
+				slices.Reverse(in)
+				wantLinks(t, run(t, in...), tc.want...)
+			}
+		})
+	}
+}
+
+// Two aggregates between the same switches: a cable never lands in the other one.
+func TestLLDPOnTwoBondsBetweenTheSameSwitches(t *testing.T) {
+	sw := func(name string, m, peer int, own, far string) *sb {
+		b := snap(name, "snmp").dev(model.Device{Key: "s", Name: name, Kind: model.KindSwitch, MACs: []string{mac(m)}})
+		for _, l := range []string{"1", "2"} {
+			b.port("s", "lag"+l, "", kind(model.IfBond))
+			for _, n := range []string{"a", "b"} {
+				b.port("s", own+l+n, "", kind(model.IfEthernet), bond("lag"+l)).lldp("s", "lag"+l, mac(peer), far+l+n)
+			}
+		}
+		return b
+	}
+	r := run(t, sw("sw-a", 1, 2, "p", "q"), sw("sw-b", 2, 1, "q", "p"))
+	wantLinks(t, r, "sw-a:lag1-sw-b:q1a lldp 100", "sw-a:lag1-sw-b:q1b lldp 100", "sw-a:lag2-sw-b:q2a lldp 100", "sw-a:lag2-sw-b:q2b lldp 100")
+	for _, l := range r.Links {
+		if l.B.Bond != l.A.Interface {
+			t.Errorf("%s in %s is linked to %s", l.B.Interface, l.B.Bond, l.A.Interface)
+		}
+		if len(l.Evidence) != 2 || !strings.Contains(l.Evidence[1], "isn't known") {
+			t.Errorf("evidence %q should have both ends, and say what isn't known", l.Evidence)
+		}
+	}
+}
+
+// A cable added by hand says which port it is in: it takes the place of the one
+// that LLDP only knows by its bond, and the other stays.
+func TestManualCableInABond(t *testing.T) {
+	snaps := []*collector.Snapshot{
+		lagSwitch("sw-a", 1, "p1", "p2").lldp("s", "lag", mac(2), "q1").lldp("s", "lag", mac(2), "q2").s,
+		lagSwitch("sw-b", 2, "q1", "q2").lldp("s", "lag", mac(1), "p1").lldp("s", "lag", mac(1), "p2").s,
+	}
+	man := &Manual{
+		CorrelateIDs: map[string]string{"A": "sw-a/s", "B": "sw-b/s"},
+		Links:        []model.Link{{A: model.Endpoint{DeviceID: "A", Interface: "p1"}, B: model.Endpoint{DeviceID: "B", Interface: "q2"}}},
+	}
+	r := CorrelateWith(snaps, man)
+	got := linkStr(r)
+	slices.Sort(got)
+	if want := []string{"sw-a:lag-sw-b:q1 lldp 100", "sw-a:p1-sw-b:q2 manual 100"}; !slices.Equal(got, want) {
+		t.Errorf("links:\n got %q\nwant %q\nnotes %v", got, want, r.Notes)
+	}
+}
+
+// A neighbour nobody knows on a bond of one, whose MAC table is on the bond: that
+// is a switch that speaks LLDP, not a possible unmanaged one.
+func TestUnknownNeighbourOnABondOfOneIsNoSuggestion(t *testing.T) {
+	r := run(t, lagSwitch("sw-a", 1, "p1").lldp("s", "lag", mac(9), "q1").fdb("s", "lag", mac(0x21), mac(0x22), mac(0x23)))
+	if len(r.Suggestions) != 0 {
+		t.Errorf("suggested %+v", r.Suggestions)
+	}
+}

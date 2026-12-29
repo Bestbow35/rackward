@@ -260,8 +260,9 @@ type differ struct {
 	mapping map[string]string // correlate ID → stable ID
 	claimed map[string]bool   // stable IDs matched this cycle
 	next    map[string]*Device
-	full    map[string]bool // stable IDs updated from a self-reported record (interfaces replaced)
-	strong  map[string]bool // stable IDs with an LLDP/LACP link (not transient)
+	full    map[string]bool   // stable IDs updated from a self-reported record (interfaces replaced)
+	strong  map[string]bool   // stable IDs with an LLDP/LACP link (not transient)
+	bonds   map[string]string // stable ID + port → its bond (bondOf)
 	events  []model.Event
 	// removedMACs: of the guests deleted this cycle.
 	removedMACs []RemovedMAC
@@ -891,9 +892,10 @@ func (d *differ) inResult(id string) bool {
 	return false
 }
 
-// sameCable finds a stored link (not in this cycle's result) that shares a
-// named port with l and reaches the same device at the other end, where one of
-// the two far ports is unknown.
+// sameCable finds a stored link (not in this cycle's result) that is l reported
+// more or less precisely: they share a named port and reach the same device at the
+// other end, where one of the two far ports is unknown, or an end is named by its
+// port in one and by the bond that port is in in the other.
 func (d *differ) sameCable(l model.Link, seen, consumed map[string]bool) *Link {
 	for i := range d.prev.Links {
 		p := &d.prev.Links[i]
@@ -902,14 +904,35 @@ func (d *differ) sameCable(l model.Link, seen, consumed map[string]bool) *Link {
 		}
 		for _, pair := range [][2]model.Endpoint{{p.A, p.B}, {p.B, p.A}} {
 			for _, mine := range [][2]model.Endpoint{{l.A, l.B}, {l.B, l.A}} {
-				if pair[0].Interface != "" && pair[0] == mine[0] && pair[1].DeviceID == mine[1].DeviceID &&
-					(pair[1].Interface == "" || mine[1].Interface == "") {
+				if pair[0].Interface != "" && d.samePort(pair[0], mine[0]) && pair[1].DeviceID == mine[1].DeviceID &&
+					(pair[1].Interface == "" || mine[1].Interface == "" || d.samePort(pair[1], mine[1])) {
 					return p
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// samePort: both ends name one port, or one names it and the other the bond it is in.
+func (d *differ) samePort(x, y model.Endpoint) bool {
+	return x.DeviceID == y.DeviceID && (x.Interface == y.Interface || d.bondOf(x) == y.Interface || d.bondOf(y) == x.Interface)
+}
+
+// bondOf is the bond a link's port is in: as the link says, else as it is now. "-" without one.
+func (d *differ) bondOf(e model.Endpoint) string {
+	if e.Bond != "" {
+		return e.Bond
+	}
+	if d.bonds == nil {
+		d.bonds = map[string]string{}
+		for _, i := range d.res.Interfaces {
+			if i.Name != "" && i.BondParent != "" {
+				d.bonds[d.mapping[i.DeviceID]+"|"+i.Name] = i.BondParent
+			}
+		}
+	}
+	return cmp.Or(d.bonds[e.DeviceID+"|"+e.Interface], "-")
 }
 
 // lessSpecific: l names fewer ports than p.

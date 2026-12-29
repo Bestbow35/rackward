@@ -59,8 +59,9 @@ func (s *state) links(res *Result) {
 			}
 			o.rdev = s.resolveNeighbor(n)
 			if o.rdev != o.dev && (o.rdev != "" || !s.isSelf(o.dev, n)) {
-				s.nbrPorts[end{o.dev, o.port}] = true
+				s.nbrPorts[end{o.dev, o.port}] = true // the bond too, when that is what was reported: the MAC table can be on it
 			}
+			o.port = s.onlyMember(o.dev, o.port)
 			if o.rdev == o.dev || (o.rdev == "" && s.isSelf(o.dev, n)) {
 				s.notes = append(s.notes, fmt.Sprintf("dropped self-neighbour: %s %s reports itself (chassis %s)",
 					s.name(o.dev), o.port, n.ChassisID))
@@ -73,7 +74,7 @@ func (s *state) links(res *Result) {
 				})
 				continue
 			}
-			o.rport = s.resolvePort(o.rdev, n)
+			o.rport = s.onlyMember(o.rdev, s.resolvePort(o.rdev, n))
 			all = append(all, o)
 			covered[end{o.dev, o.port}] = true
 		}
@@ -350,26 +351,77 @@ func (s *state) resolvePort(id string, n model.Neighbor) string {
 	return ""
 }
 
-// pairLLDP turns observations into links: a pair of observations from both
-// ends that agree on ports → 100; anything left → 80.
-func (s *state) pairLLDP(all []obs) []cand {
-	// Dedupe (same reporter port → same neighbour).
-	seen := map[string]bool{}
-	var list []obs
+// onlyMember is the port in a bond of one, else the port given: what is heard
+// on such a bond is heard on that port.
+func (s *state) onlyMember(dev, port string) string {
+	if !s.isBond(end{dev, port}) {
+		return port
+	}
+	only := ""
+	for _, i := range s.ifaces[dev] {
+		if i.BondParent != port || i.Name == "" {
+			continue
+		}
+		if only != "" {
+			return port
+		}
+		only = i.Name
+	}
+	return cmp.Or(only, port)
+}
+
+func (s *state) isBond(e end) bool {
+	p := s.port(e.dev, e.port)
+	return p != nil && p.Kind == model.IfBond
+}
+
+// distinct drops what says nothing new: a port has one cable, so a second
+// report of the same neighbour there is the same cable. A bond has several: there,
+// each physical port of the neighbour is one.
+func (s *state) distinct(all []obs) []obs {
+	key := func(o obs) string { return o.dev + "|" + o.port + "|" + o.rdev }
+	cable := func(o obs) bool {
+		if !s.isBond(end{o.dev, o.port}) {
+			return false
+		}
+		p := s.port(o.rdev, o.rport)
+		return p != nil && p.Kind.IsPhysical()
+	}
+	named := map[string]bool{} // bond → neighbour with a cable whose far port is known
 	for _, o := range all {
-		k := o.dev + "|" + o.port + "|" + o.rdev
-		if !seen[k] {
-			seen[k] = true
-			list = append(list, o)
+		if cable(o) {
+			named[key(o)] = true
 		}
 	}
+	seen := map[string]bool{}
+	var out []obs
+	for _, o := range all {
+		k := key(o)
+		if cable(o) {
+			k += "|" + o.rport
+		} else if named[k] {
+			continue
+		}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// pairLLDP turns observations into links: a pair of observations from both
+// ends that agree on ports → 100; anything left → 80. An end that reports a bond
+// agrees with one that names a port in it, and that port is where the cable is.
+func (s *state) pairLLDP(all []obs) []cand {
+	list := s.distinct(all)
 	used := make([]bool, len(list))
 	var out []cand
 	both := func(i, j int) {
 		a, b := list[i], list[j]
 		used[i], used[j] = true, true
 		out = append(out, cand{
-			a: end{a.dev, a.port}, b: end{b.dev, b.port}, src: model.LinkLLDP, conf: model.ConfLLDPBoth,
+			a: s.exact(a, b), b: s.exact(b, a), src: model.LinkLLDP, conf: model.ConfLLDPBoth,
 			evidence: []string{
 				fmt.Sprintf("%s: %s %s sees %s %s", heard(a), s.name(a.dev), a.port, s.name(b.dev), orQ(a.raw.PortID)),
 				fmt.Sprintf("%s: %s %s sees %s %s", heard(b), s.name(b.dev), b.port, s.name(a.dev), orQ(b.raw.PortID)),
@@ -388,10 +440,11 @@ func (s *state) pairLLDP(all []obs) []cand {
 			}
 		}
 	}
-	// Compatible and unambiguous (a side whose port ID didn't resolve).
+	// Compatible and unambiguous (a side whose port ID didn't resolve, or that
+	// reports its bond).
 	compat := func(a, b obs) bool {
 		return a.rdev == b.dev && b.rdev == a.dev &&
-			(a.rport == "" || a.rport == b.port) && (b.rport == "" || b.rport == a.port)
+			s.agrees(end{b.dev, a.rport}, end{b.dev, b.port}) && s.agrees(end{a.dev, b.rport}, end{a.dev, a.port})
 	}
 	for changed := true; changed; {
 		changed = false
@@ -420,8 +473,17 @@ func (s *state) pairLLDP(all []obs) []cand {
 			}
 		}
 	}
+	out = append(out, s.bondToBond(list, used)...)
+	// vague: heard on a bond, from a port that isn't known, while the neighbour
+	// names the ports in that bond itself. Those are its cables.
+	vague := func(o obs) bool {
+		at := end{o.dev, o.port}
+		return o.rport == "" && s.isBond(at) && slices.ContainsFunc(list, func(x obs) bool {
+			return x.dev == o.rdev && x.rdev == o.dev && x.rport != "" && s.agrees(end{o.dev, x.rport}, at)
+		})
+	}
 	for i, o := range list {
-		if used[i] {
+		if used[i] || vague(o) {
 			continue
 		}
 		out = append(out, cand{
@@ -429,6 +491,66 @@ func (s *state) pairLLDP(all []obs) []cand {
 			evidence: []string{fmt.Sprintf("%s (one end only): %s %s sees %s %s",
 				heard(o), s.name(o.dev), o.port, s.name(o.rdev), orQ(o.raw.PortID))},
 		})
+	}
+	return out
+}
+
+// exact is o's own end of the cable that far reports from the other side: the
+// port far names, when o itself only knows the bond that port is in.
+func (s *state) exact(o, far obs) end {
+	if e := (end{o.dev, far.rport}); o.port != "" && s.bondOf(e) == o.port {
+		return e
+	}
+	return end{o.dev, o.port}
+}
+
+// bondToBond links two bonds of several cables whose devices both report LLDP
+// on the bond. Each names the other's ports, and neither says which of its own a
+// cable is in, so there is no telling which port goes to which (decision 0183):
+// every cable goes from the bond of the side that reports it to the port it names.
+// The side that names most cables is taken, so that none is missing and none is
+// there twice.
+func (s *state) bondToBond(list []obs, used []bool) []cand {
+	from := func(e, to end) []int { // unused reports from bond e about the device and bond to
+		var out []int
+		for i, o := range list {
+			if !used[i] && o.dev == e.dev && o.port == e.port && o.rdev == to.dev && s.agrees(end{o.rdev, o.rport}, to) {
+				out = append(out, i)
+			}
+		}
+		return out
+	}
+	var out []cand
+	for i, o := range list {
+		near, far := end{o.dev, o.port}, end{o.rdev, s.bondOf(end{o.rdev, o.rport})}
+		if used[i] || far.port == "" || !s.isBond(near) {
+			continue
+		}
+		mine, theirs := from(near, far), from(far, near)
+		if len(theirs) == 0 {
+			continue // heard from one end only
+		}
+		if len(theirs) > len(mine) || len(theirs) == len(mine) && s.lessEnd(far, near) {
+			mine, theirs = theirs, mine
+		}
+		var ports []string
+		for _, j := range theirs {
+			used[j] = true
+			ports = append(ports, orQ(list[j].raw.PortID))
+		}
+		back := list[theirs[0]]
+		for _, j := range mine {
+			used[j] = true
+			m := list[j]
+			out = append(out, cand{
+				a: end{m.dev, m.port}, b: end{m.rdev, m.rport}, src: model.LinkLLDP, conf: model.ConfLLDPBoth,
+				evidence: []string{
+					fmt.Sprintf("%s: %s %s sees %s %s", heard(m), s.name(m.dev), m.port, s.name(m.rdev), orQ(m.raw.PortID)),
+					fmt.Sprintf("%s: %s %s sees %s %s; which of them this cable is in isn't known",
+						heard(back), s.name(back.dev), back.port, s.name(back.rdev), strings.Join(ports, ", ")),
+				},
+			})
+		}
 	}
 	return out
 }
