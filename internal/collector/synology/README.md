@@ -20,8 +20,10 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
 
 ## Notes
 - A name in the HTTPS URL may point to a proxy. The collector reports interface identities from DSM and leaves
-  cable matching to `internal/correlate`. For the optional system view it accepts only `ethN` with a unique
-  usable MAC among physical ports. Bridges, bonds and VLANs do not get a LAN number. The v1 request and
+  cable matching to `internal/correlate`. The optional system view can supply a unique physical `ethN`.
+  On DSM with Open vSwitch, both network views must agree on type `ovseth`, ID `ovs_ethN` and a unique
+  usable MAC, without a competing `ethN`. The latter becomes the port name and `ovs_ethN` its alias.
+  Other bridges, bonds and VLANs do not get a LAN number. The v1 request and
   fields follow [this DSM client](https://github.com/babarot/syno/blob/v0.7.0/internal/dsm/network.go).
   Tests use synthetic responses. A missing or unreadable network view does not discard storage readings.
 - A `{"success": false}` answer: 105/160 (no permission) and 102 (not on this NAS) are permanent and go in

@@ -12,6 +12,10 @@ The HTTPS name might lead to a proxy. The management IP alone cannot identify a 
 - Ask DSM for its network information through the existing session. When the main answer gives no usable
   physical port MAC, try the optional system view if advertised. Preserve the rest of the inventory if
   this read is unavailable. Use only a unique physical Ethernet address from that view.
+- When both network views identify the same unique `ovseth` adapter as `ovs_ethN`, represent
+  its LAN port once as `ethN` with the DSM name as an alias. Reject ambiguous identities, other
+  interface types, unknown link states and any competing physical record. A disconnected adapter
+  does not supply an active address or a negotiated speed.
 - Let an editor confirm a missing address, optionally with its one-based LAN number. Store this choice
   separately from scans, bound to the NAS and its serial. Apply it in correlation before the normal
   identity rules. Conflicting discovery wins and the saved choice stays editable.

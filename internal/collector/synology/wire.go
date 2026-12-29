@@ -10,7 +10,7 @@ import (
 // Wire types: the Web API's answers, only the fields the parser reads (the
 // fixture scrubber re-encodes captures through these). Shaped after the
 // answers recorded in py-synologydsm-api's tests and Synology's API names;
-// not yet checked against a real NAS (decision 0026).
+// the ovseth network shape was also checked on DSM 7.2.2 (decision 0183).
 
 // Envelope is every answer: {"success": true, "data": …} or {"success": false, "error": {"code": 105}}.
 type Envelope[T any] struct {
@@ -80,6 +80,9 @@ type SystemNetwork struct {
 	Interfaces []struct {
 		ID     string `json:"id"`
 		MAC    string `json:"mac,omitempty"`
+		Type   string `json:"type,omitempty"`
+		Mask   string `json:"mask,omitempty"`
+		Speed  num    `json:"speed,omitempty"`
 		Addr   string `json:"addr,omitempty"`
 		Status string `json:"status,omitempty"`
 	} `json:"nif"`

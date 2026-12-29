@@ -63,7 +63,7 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 		if net != nil && raw[FileSystemNetwork] == nil {
 			snap.Warnf("SYNO.DSM.Network: no physical port MAC (%d interfaces reported, %d retained)", len(net.Interfaces), len(snap.Interfaces))
 		}
-		parseSystemNetwork(snap, raw)
+		parseSystemNetwork(snap, raw, net)
 	}
 	if dev.Name == "" {
 		dev.Name = dev.Model
@@ -178,7 +178,7 @@ func parseNetwork(snap *collector.Snapshot, n *Network) {
 
 // If Network only reports the host name or a virtual bridge, the system view
 // may still identify the physical NICs. Keep storage even if this read fails.
-func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw) {
+func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw, primary *Network) {
 	n, err := decode[SystemNetwork](raw, FileSystemNetwork)
 	if err != nil {
 		snap.Warnf("SYNO.Core.System: unreadable network information")
@@ -195,7 +195,7 @@ func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw) {
 			macs[model.MustMAC(i.MAC)]++
 		}
 	}
-	added := 0
+	added := parseOVSPorts(snap, primary, n)
 	for _, i := range n.Interfaces {
 		port, mac := lanIndex(i.ID), model.MustMAC(i.MAC)
 		if port == 0 || !model.UsableMAC(mac) || ids[i.ID] != 1 || macs[mac] != 1 {
@@ -226,6 +226,79 @@ func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw) {
 	if added == 0 {
 		snap.Warnf("SYNO.Core.System: no unique physical port MAC among %d interfaces", len(n.Interfaces))
 	}
+}
+
+// With Open vSwitch enabled, DSM can expose only ovs_ethN, of type ovseth.
+// Require both views to identify the same dedicated adapter. A bridge name
+// alone is insufficient. Leave native ethN records to the normal path.
+func parseOVSPorts(snap *collector.Snapshot, primary *Network, system *SystemNetwork) int {
+	if primary == nil {
+		return 0
+	}
+	added := 0
+	for _, i := range system.Interfaces {
+		name, ok := strings.CutPrefix(i.ID, "ovs_")
+		port, mac := lanIndex(name), model.MustMAC(i.MAC)
+		if !ok || port == 0 || port > 256 || !isOVSEthernet(i.Type) || !model.UsableMAC(mac) {
+			continue
+		}
+		if !uniqueOVSPort(primary, system, i.ID, name, mac) {
+			continue
+		}
+		up := strings.EqualFold(i.Status, "connected") || strings.EqualFold(i.Status, "up")
+		if !up && !strings.EqualFold(i.Status, "disconnected") && !strings.EqualFold(i.Status, "down") {
+			continue
+		}
+		nic := model.Interface{
+			DeviceKey: devKey, Name: name, Aliases: []string{i.ID}, Kind: model.IfEthernet,
+			Source: Kind, MAC: mac, PortIndex: port, Label: fmt.Sprintf("LAN %d", port), OperUp: up,
+		}
+		if up && i.Speed.ok && i.Speed.v > 0 && i.Speed.v <= 1000000 && float64(int(i.Speed.v)) == i.Speed.v {
+			nic.SpeedMbps = int(i.Speed.v)
+		}
+		snap.Interfaces = append(snap.Interfaces, nic)
+		added++
+		if addr, err := netip.ParseAddr(i.Addr); up && err == nil && addr.IsGlobalUnicast() {
+			snap.Addresses = append(snap.Addresses, model.Address{
+				DeviceKey: devKey, Interface: name, IP: addr.String(), PrefixLen: model.MaskBits(i.Mask), Source: Kind,
+			})
+		}
+	}
+	return added
+}
+
+func isOVSEthernet(kind string) bool { return strings.EqualFold(strings.TrimSpace(kind), "ovseth") }
+
+// Count every use of the name or address, including bonds and VLANs.
+// Require one matching row per view and no competing physical interface.
+func uniqueOVSPort(primary *Network, system *SystemNetwork, id, name, mac string) bool {
+	matches := 0
+	for _, x := range primary.Interfaces {
+		addr := model.MustMAC(x.MAC)
+		if x.ID != id {
+			if x.ID == name || addr == mac {
+				return false
+			}
+			continue
+		}
+		if addr != mac || !isOVSEthernet(x.Type) {
+			return false
+		}
+		matches++
+	}
+	if matches != 1 {
+		return false
+	}
+	matches = 0
+	for _, x := range system.Interfaces {
+		if x.ID == name {
+			return false
+		}
+		if x.ID == id || model.MustMAC(x.MAC) == mac {
+			matches++
+		}
+	}
+	return matches == 1
 }
 
 // --- guests ---

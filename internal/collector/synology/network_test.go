@@ -149,3 +149,56 @@ func TestNetworkPrecedence(t *testing.T) {
 		}
 	}
 }
+
+// Both responses have the shape of the two ports on a DS918+ with Open vSwitch.
+func TestSystemNetworkOVS(t *testing.T) {
+	const first = `{"id":"ovs_eth0","type":"ovseth","mac":"02-00-00-00-22-01"}`
+	const second = `{"id":"ovs_eth1","type":"ovseth","mac":"02-00-00-00-22-02"}`
+	const active = `{"id":"ovs_eth0","type":"ovseth","mac":"02:00:00:00:22:01","status":"connected","speed":1000,"addr":"10.0.0.22","mask":"255.255.255.0"}`
+	const inactive = `{"id":"ovs_eth1","type":"ovseth","mac":"02:00:00:00:22:02","status":"disconnected","speed":-1,"addr":"10.0.0.23"}`
+	parseOVS := func(t *testing.T, primary, system string) *collector.Snapshot {
+		t.Helper()
+		raw := load(t)
+		raw[FileNetwork] = []byte(`{"success":true,"data":{"interfaces":[` + primary + `]}}`)
+		raw[FileSystemNetwork] = []byte(`{"success":true,"data":{"nif":[` + system + `]}}`)
+		s, err := Parse("nas-02", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	s := parseOVS(t, second+","+first, active+","+inactive)
+	if len(s.Interfaces) != 2 || len(s.Addresses) != 1 || len(s.Storage) != 6 || len(s.HealthRead) != 1 {
+		t.Fatalf("unexpected snapshot: %+v", s)
+	}
+	a, b := s.Interfaces[0], s.Interfaces[1]
+	if a.Name != "eth0" || a.PortIndex != 1 || a.Label != "LAN 1" || !a.OperUp || a.SpeedMbps != 1000 || a.MAC != "02:00:00:00:22:01" ||
+		!slices.Equal(a.Aliases, []string{"ovs_eth0"}) || b.Name != "eth1" || b.PortIndex != 2 || b.OperUp || b.SpeedMbps != 0 ||
+		s.Addresses[0].Interface != "eth0" || s.Addresses[0].PrefixLen != 24 {
+		t.Fatalf("ports %+v, addresses %+v", s.Interfaces, s.Addresses)
+	}
+	const bond = `,{"id":"ovs_bond0","type":"ovsbond","mac":"02:00:00:00:22:01"}`
+	for _, tc := range []struct{ name, primary, system string }{
+		{"missing", "", active},
+		{"type", strings.Replace(first, "ovseth", "bridge", 1), active},
+		{"other type", first, strings.Replace(active, "ovseth", "bridge", 1)},
+		{"unknown state", first, strings.Replace(active, "connected", "unknown", 1)},
+		{"different MAC", strings.Replace(first, "22-01", "22-02", 1), active},
+		{"duplicate in Network", first + "," + first, active},
+		{"duplicate in System", first, active + "," + active},
+		{"bond", first + bond, active},
+		{"system bond", first, active + bond},
+		{"vlan", strings.Replace(first, "eth0", "eth0.10", 1), strings.Replace(active, "eth0", "eth0.10", 1)},
+		{"physical record", first, active + `,{"id":"eth0"}`},
+		{"other physical record", first + `,{"id":"eth0"}`, active},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parseOVS(t, tc.primary, tc.system)
+			for _, p := range got.Interfaces {
+				if p.MAC != "" || len(p.Aliases) > 0 {
+					t.Fatalf("ambiguous port %+v", p)
+				}
+			}
+		})
+	}
+}
