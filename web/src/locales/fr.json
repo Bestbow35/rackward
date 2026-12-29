@@ -12,7 +12,9 @@
     "many": "(dont {n} suppressions)",
     "other": "(dont {n} suppressions)"
   },
+  "10″ rack": "Rack 10″",
   "12-hour": "12 h",
+  "19″ models may not fit this rack.": "Les modèles 19″ peuvent ne pas entrer dans ce rack.",
   "24-hour": "24 h",
   "A Kubernetes cluster's apps, and what each of them uses.": "Consultez les applications Kubernetes et les ressources qu’elles utilisent.",
   "A background is a PNG, JPEG, WebP or GIF image.": "Choisissez une image PNG, JPEG, WebP ou GIF pour l’arrière-plan.",
@@ -377,6 +379,7 @@
   "Hidden ({n})": "Tuiles masquées ({n})",
   "Hidden at first: Rackward thinks it's a metrics endpoint": "Masquée par défaut, car Rackward pense que cette adresse fournit des métriques",
   "Hide": "Masquer",
+  "Hide 19″ models": "Masquer les modèles 19″",
   "Hide IPs": "Masquer les IP",
   "Hide the addresses under the cards in this browser.": "Masquer les adresses sous les tuiles dans ce navigateur.",
   "Hide the cards Rackward found that the import doesn't name": "Masquer les tuiles détectées par Rackward qui ne figurent pas dans les fichiers importés",
@@ -521,6 +524,7 @@
   "Names, icons, widgets, keys, links and bookmarks stay as they are. Home is saved as a version first: Undo, or Edit → More → Versions, puts it back.": "Les noms, icônes, widgets, clés, liens et favoris restent inchangés. Rackward enregistre d’abord la version actuelle de l’accueil. Pour la rétablir, cliquez sur « Annuler » ou ouvrez « Modifier → Plus → Versions ».",
   "Needs attention": "Points à vérifier",
   "Needs step 2 first: the apps are found on your servers.": "Terminez d’abord l’étape 2 pour que Rackward détecte les applications sur vos serveurs.",
+  "NetBox results are not filtered by rack width.": "Les résultats NetBox ne sont pas filtrés selon la largeur du rack.",
   "Network": "Réseau",
   "Network overview": "Vue d’ensemble du réseau",
   "New layout": "Nouvelle disposition",
@@ -725,6 +729,7 @@
   "Share a path to devices in a row or column": "Partager un tracé vers les appareils d’une même ligne ou colonne",
   "Share this layout": "Partager cette disposition",
   "Show": "Afficher",
+  "Show 19″ models": "Afficher les modèles 19″",
   "Show IPs": "Afficher les IP",
   "Show each app's own icon first": "Privilégier l’icône de l’application",
   "Show latency and uptime": "Afficher la latence et la disponibilité",
@@ -1154,6 +1159,16 @@
     "other": "{n} expositions à vérifier"
   },
   "{n} h ago": "il y a {n} h",
+  "{n} matches, all 19″ models.": {
+    "one": "Le seul résultat est un modèle 19″.",
+    "many": "{n} de résultats, tous des modèles 19″.",
+    "other": "{n} résultats, tous des modèles 19″."
+  },
+  "{n} matching 19″ models hidden.": {
+    "one": "1 modèle 19″ correspondant masqué.",
+    "many": "{n} de modèles 19″ correspondants masqués.",
+    "other": "{n} modèles 19″ correspondants masqués."
+  },
   "{n} min ago": "il y a {n} min",
   "{n} need attention": {
     "one": "{n} point à vérifier",

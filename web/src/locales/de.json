@@ -11,7 +11,9 @@
     "one": "({n} davon entfernt etwas)",
     "other": "({n} davon entfernen etwas)"
   },
+  "10″ rack": "10″-Rack",
   "12-hour": "12 Stunden",
+  "19″ models may not fit this rack.": "19″-Modelle passen möglicherweise nicht in dieses Rack.",
   "24-hour": "24 Stunden",
   "A Kubernetes cluster's apps, and what each of them uses.": "Die Apps eines Kubernetes-Clusters und was jede davon nutzt.",
   "A background is a PNG, JPEG, WebP or GIF image.": "Ein Hintergrund ist ein PNG-, JPEG-, WebP- oder GIF-Bild.",
@@ -371,6 +373,7 @@
   "Hidden ({n})": "Ausgeblendet ({n})",
   "Hidden at first: Rackward thinks it's a metrics endpoint": "Zunächst ausgeblendet: Rackward hält es für einen Metrik-Endpunkt",
   "Hide": "Ausblenden",
+  "Hide 19″ models": "19″-Modelle ausblenden",
   "Hide IPs": "IPs ausblenden",
   "Hide the addresses under the cards in this browser.": "Die Adressen unter den Karten in diesem Browser ausblenden.",
   "Hide the cards Rackward found that the import doesn't name": "Von Rackward gefundene Karten ausblenden, die im Import nicht vorkommen",
@@ -514,6 +517,7 @@
   "Names, icons, widgets, keys, links and bookmarks stay as they are. Home is saved as a version first: Undo, or Edit → More → Versions, puts it back.": "Namen, Symbole, Widgets, Schlüssel, Links und Lesezeichen bleiben, wie sie sind. Die Startseite wird vorher als Version gespeichert: „Rückgängig“ oder „Bearbeiten → Mehr → Versionen“ stellt sie wieder her.",
   "Needs attention": "Braucht Aufmerksamkeit",
   "Needs step 2 first: the apps are found on your servers.": "Braucht zuerst Schritt 2: Die Apps werden auf deinen Servern gefunden.",
+  "NetBox results are not filtered by rack width.": "NetBox-Ergebnisse werden nicht nach Rackbreite gefiltert.",
   "Network": "Netzwerk",
   "Network overview": "Netzwerk-Überblick",
   "New layout": "Neues Layout",
@@ -716,6 +720,7 @@
   "Share a path to devices in a row or column": "Kabel zu Geräten in einer Reihe oder Spalte gemeinsam führen",
   "Share this layout": "Dieses Layout teilen",
   "Show": "Anzeigen",
+  "Show 19″ models": "19″-Modelle anzeigen",
   "Show IPs": "IPs anzeigen",
   "Show each app's own icon first": "Zuerst das eigene Symbol jeder App zeigen",
   "Show latency and uptime": "Latenz und Verfügbarkeit anzeigen",
@@ -1133,6 +1138,14 @@
     "other": "{n} Außenzugriffe zu prüfen"
   },
   "{n} h ago": "vor {n} Std.",
+  "{n} matches, all 19″ models.": {
+    "one": "Der einzige Treffer ist ein 19″-Modell.",
+    "other": "{n} Treffer, alles 19″-Modelle."
+  },
+  "{n} matching 19″ models hidden.": {
+    "one": "1 passendes 19″-Modell ausgeblendet.",
+    "other": "{n} passende 19″-Modelle ausgeblendet."
+  },
   "{n} min ago": "vor {n} min",
   "{n} need attention": {
     "one": "{n} braucht Aufmerksamkeit",
