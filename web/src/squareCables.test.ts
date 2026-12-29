@@ -17,8 +17,8 @@ const faults = (boxes: Map<string, Box>, c: Cable, ps: Point[]) =>
     if (Math.abs(p.x - q.x) > 0.6 && Math.abs(p.y - q.y) > 0.6) return [`${c.id} is slanted at ${p.x},${p.y}`];
     return [...boxes].filter(([id, b]) => passes(b, p, q, id === c.source || id === c.target ? -2 : -1)).map(([id]) => `${c.id} runs behind ${id}`);
   });
-const check = (boxes: Map<string, Box>, cs: Cable[]) => {
-  const { lines } = squareCables(boxes, cs);
+const check = (boxes: Map<string, Box>, cs: Cable[], bundleCables = true) => {
+  const { lines } = squareCables(boxes, cs, bundleCables);
   return cs.flatMap((c) => faults(boxes, c, lines.get(c.id)!));
 };
 
@@ -40,6 +40,36 @@ describe("squareCables", () => {
       expect(ps.at(-1)).toEqual({ x: 1000, y: boxes.get(c.target)!.y + 30 }); // beside its name
     }
     expect(check(boxes, five())).toEqual([]);
+  });
+
+  it("keeps every cable and socket traceable when bundles are off", () => {
+    const boxes = column();
+    const cs = five();
+    const original = routeCables(boxes, cs);
+    const routes = routeCables(boxes, cs, true, false);
+    const { lines, shared, bundles } = squareCables(boxes, cs, false);
+    expect(routes.size).toBe(cs.length);
+    expect(shared.size).toBe(0);
+    expect(bundles).toEqual([]);
+    // Distinct approaches to the column, even where the cards are aligned exactly.
+    expect(new Set(cs.map((c) => lines.get(c.id)!.at(-2)!.x)).size).toBe(cs.length);
+    for (const c of cs) {
+      const ps = lines.get(c.id)!;
+      expect(routes.get(c.id)!.bundle).toBeUndefined();
+      expect(ps[0]!.x).toBe(c.aPlug!.top.edge);
+      expect(ps.at(-1)).toEqual({ x: 1000, y: boxes.get(c.target)!.y + 30 });
+      expect(faults(boxes, c, ps)).toEqual([]);
+    }
+    expect(routeCables(boxes, cs, true, true)).toEqual(original);
+  });
+
+  it("leaves straight lines and cables ineligible for bundles alone", () => {
+    const boxes = column();
+    const cs = five();
+    expect(routeCables(boxes, cs, false, false)).toEqual(routeCables(boxes, cs, false));
+    const backbone = cs.map((c) => ({ ...c, backbone: true }));
+    expect(routeCables(boxes, backbone, true, false)).toEqual(routeCables(boxes, backbone));
+    expect(routeCables(boxes, cs.slice(0, 1), true, false)).toEqual(routeCables(boxes, cs.slice(0, 1)));
   });
 
   it("goes the same way whichever end is the source", () => {
@@ -76,6 +106,10 @@ describe("squareCables", () => {
         expect(end).toEqual({ x: 512 + into[side].edge, y: side === "top" ? 400 : 500 });
         expect((turn ? plugged.get("03")!.a : plugged.get("03")!.b)!.lines.at(-1)).toEqual(into[side].path.map((p) => ({ x: 512 + p.x, y: 400 + p.y })));
         expect(plugged.get("02")!.b).toBeUndefined();
+        const separate = squareCables(boxes, mixed, false);
+        expect(separate.bundles).toEqual([]);
+        expect(separate.lines.get("03")!.at(turn ? 0 : -1)).toEqual(end);
+        expect(separate.plugged.get("03")).toEqual(plugged.get("03"));
         expect(check(boxes, mixed)).toEqual([]);
       }
     }
@@ -85,6 +119,8 @@ describe("squareCables", () => {
     const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => cable(`d${i}`, i + 1));
     expect(routeCables(grid, all).get("01")!.bundle!.ids).toHaveLength(8);
     expect(check(grid, all)).toEqual([]);
+    expect(squareCables(grid, all, false).bundles).toEqual([]);
+    expect(check(grid, all, false)).toEqual([]);
   });
 
   it("leaves cables between switches out of a bundle", () => {
@@ -131,6 +167,7 @@ describe("squareCables", () => {
       for (let i = 0; i < 14; i++) put(`d${i}`, i % 3 ? 230 : 160, i % 3 ? 100 : 35);
       const cs = [...boxes.keys()].slice(1).map((id, i) => cable(id, i + 1));
       wrong.push(...check(boxes, cs).map((f) => `map ${map}: ${f}`));
+      wrong.push(...check(boxes, cs, false).map((f) => `separate map ${map}: ${f}`));
     }
     expect(wrong).toEqual([]);
   });

@@ -240,9 +240,9 @@ const CHIP_FROM = 3; // a bundle of this many says how many it holds
 const CHIP_W = 66;
 
 /** Routes every cable whose two devices are in `boxes`. */
-export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = true): Map<string, Route> {
+export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = true, bundleCables = true): Map<string, Route> {
   const drawn = cables.filter((c) => boxes.has(c.source) && boxes.has(c.target)).sort((x, y) => x.id.localeCompare(y.id));
-  const { lines, shared, bundles, plugged }: Squares = square ? squareCables(boxes, drawn) : { lines: straightCables(boxes, drawn), shared: new Map(), bundles: [], plugged: new Map() };
+  const { lines, shared, bundles, plugged }: Squares = square ? squareCables(boxes, drawn, bundleCables) : { lines: straightCables(boxes, drawn), shared: new Map(), bundles: [], plugged: new Map() };
 
   const devices = [...boxes.values()];
   const others = drawn.map((c) => {

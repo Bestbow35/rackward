@@ -195,7 +195,7 @@ interface Seg {
 }
 
 /** Routes every cable. */
-export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares {
+export function squareCables(boxes: Map<string, Box>, cables: Cable[], bundleCables = true): Squares {
   const out: Squares = { lines: new Map(), shared: new Map(), bundles: [], plugged: new Map() };
   const degree = new Map<string, number>();
   for (const c of cables) for (const id of [c.source, c.target]) degree.set(id, (degree.get(id) ?? 0) + 1);
@@ -227,11 +227,16 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares 
     return p && at[t].get(r.on)!.x + p.edge;
   };
 
+  const separate = new Set<Run>();
   for (const [on, mine] of byDevice) {
     // --- lined up: a bundle ---
     const may = mine.filter((r) => !r.c.backbone && degree.get(r.to)! < degree.get(on)!);
     const inBundle = new Set<Run>();
     for (const g of linedUp(may, boxes)) {
+      if (!bundleCables) {
+        for (const r of g.runs) separate.add(r);
+        continue;
+      }
       const hub = boxes.get(on)!;
       const theirs = g.runs.map((r) => boxes.get(r.to)!);
       const ids = g.runs.map((r) => r.to);
@@ -375,6 +380,22 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares 
     es.sort((p, q) => from(p) - from(q) || p.e.run.c.offset - q.e.run.c.offset);
     const gap = Math.min(PORT_GAP, (b.w - 40) / (es.length - 1));
     es.forEach(({ e }, i) => (e.x = b.x + b.w / 2 + (i - (es.length - 1) / 2) * gap));
+  }
+
+  // Without a bundle, each cable needs a distinct lane down the side
+  // of the column too. Keep the nearest device in the innermost lane.
+  if (separate.size) {
+    const taken = new Set<string>();
+    const side = ways.filter((w) => !w.bundle && w.entries[0]!.at === "side");
+    const key = (w: Way) => `${w.on} ${w.t} ${Math.round(w.entries[0]!.x)}`;
+    const distance = (w: Way) => Math.abs(w.entries[0]!.y - (w.up.y + w.up.h));
+    for (const w of side) if (!separate.has(w.entries[0]!.run)) taken.add(key(w));
+    for (const w of side.sort((a, b) => distance(a) - distance(b))) {
+      const e = w.entries[0]!;
+      if (!separate.has(e.run)) continue;
+      for (let n = 0; n < side.length && taken.has(key(w)); n++) e.x += e.side * APART;
+      taken.add(key(w));
+    }
   }
 
   // A column of clients that aren't a bundle still shares a way there.
