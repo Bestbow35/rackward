@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No more cable between two access points that isn't there.** Some switches pass on what access points announce to their neighbours, so two of them on such a switch looked connected to each other.
+  Add the cable from each to its switch by hand if no source shows it.
+
 ## v1.31.0 — 2026-12-29
 
 - **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.

@@ -324,6 +324,34 @@ func TestLLDPBothEnds(t *testing.T) {
 	wantLinks(t, run(t, s), "gw-b:Port 11-sw-a:Port 26 lldp 100")
 }
 
+// A switch that passes LLDP on makes the access points behind it hear each
+// other. Two with one port each can't be cabled together: neither would have
+// a network. One on another's Wi-Fi can, and so can one with a second port.
+func TestLLDPBetweenOnePortAccessPoints(t *testing.T) {
+	aps := func() *sb {
+		return snap("uni", "unifi").
+			dev(model.Device{Key: "a", Name: "ap-a", Kind: model.KindAP, ChassisID: mac(1)}).
+			dev(model.Device{Key: "b", Name: "ap-b", Kind: model.KindAP, ChassisID: mac(2)}).
+			port("a", "Port 1", mac(1)).port("b", "Port 1", mac(2)).
+			lldp("a", "Port 1", mac(2), "Port 1")
+	}
+	both := func(b *sb) *sb { return b.lldp("b", "Port 1", mac(1), "Port 1") }
+
+	for name, b := range map[string]*sb{"both ends": both(aps()), "one end": aps()} {
+		r := run(t, b)
+		wantLinks(t, r)
+		if !strings.Contains(strings.Join(r.Notes, "\n"), "ap-a") {
+			t.Errorf("%s: no note says why: %q", name, r.Notes)
+		}
+	}
+
+	mesh := both(aps()).dev(model.Device{Key: "c", Name: "ap-c", Kind: model.KindAP, ChassisID: mac(3)})
+	mesh.s.WiFi = []model.WiFiAP{{DeviceKey: "c", Clients: []model.WiFiClient{{DeviceKey: "a", MAC: mac(1)}}}}
+	wantLinks(t, run(t, mesh), "ap-a:Port 1-ap-b:Port 1 lldp 100")
+
+	wantLinks(t, run(t, both(aps()).port("a", "Port 2", mac(4))), "ap-a:Port 1-ap-b:Port 1 lldp 100")
+}
+
 func TestLLDPUnresolvablePortIDPairs(t *testing.T) {
 	// A sees B's chassis MAC as port ID (no port carries that MAC); B's own
 	// report names A's port. Unambiguous → both ends.
