@@ -97,3 +97,64 @@ func TestCableInABondKnownFromNowOn(t *testing.T) {
 		t.Errorf("%d links, want the two cables", len(w.state.Links))
 	}
 }
+
+// oneCable leaves only port25's cable: the aggregate is a trunk of one port. Before the
+// trunks were read, it was there twice: each switch reported it on its trunk.
+func oneCable(trunksRead bool) func(string, *collector.Snapshot) {
+	return func(_ string, s *collector.Snapshot) {
+		unheard(s, "port26")
+		for i := range s.Interfaces {
+			x := &s.Interfaces[i]
+			if x.Name == "port26" || !trunksRead {
+				x.BondParent = ""
+			}
+			if x.Kind == model.IfBond && !trunksRead {
+				x.Kind = model.IfVirtual
+			}
+		}
+	}
+}
+
+// The second entry of a cable that was there twice is dropped, not down.
+func TestCableOnceThereTwice(t *testing.T) {
+	w := newWorld(t)
+	want(t, w.cycle(fortiSwitches(t, oneCable(false))), model.EventBaseline)
+	before := slices.Clone(w.state.Links)
+	if len(before) != 2 {
+		t.Fatalf("%d links before, want the cable twice", len(before))
+	}
+	for range 4 {
+		want(t, w.cycle(fortiSwitches(t, oneCable(true))))
+		if len(w.state.Links) != 1 || w.state.Links[0].Status != LinkUp {
+			t.Fatalf("links: %+v, want the one cable, up", w.state.Links)
+		}
+	}
+	// One that went down before this was known goes as well.
+	for _, l := range before {
+		l.Status, l.Missing = LinkDown, 9
+		w.state.Links = append(w.state.Links, l)
+	}
+	want(t, w.cycle(fortiSwitches(t, oneCable(true))))
+	if len(w.state.Links) != 1 {
+		t.Errorf("%d links, want the old entries gone: %+v", len(w.state.Links), w.state.Links)
+	}
+}
+
+// An aggregate named from the other side while one of its cables goes: which one it was
+// can't be told, but that one is out is still said.
+func TestCableOutWhileTheOtherSideNamesThem(t *testing.T) {
+	for _, quiet := range []string{"a", "b"} {
+		w := newWorld(t)
+		want(t, w.cycle(fortiSwitches(t, nil)), model.EventBaseline)
+		var evs []model.Event
+		for range 3 {
+			evs = append(evs, w.cycle(fortiSwitches(t, func(name string, s *collector.Snapshot) {
+				unheard(s, "port26")
+				if name == quiet {
+					unheard(s, "port25")
+				}
+			}))...)
+		}
+		want(t, evs, model.EventLinkDown)
+	}
+}

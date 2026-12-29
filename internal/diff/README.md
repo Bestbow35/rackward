@@ -23,6 +23,7 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   reads known; not on first read or after a failed one); info only, in no alert preset.
 - A stored MAC-table link to a port its device doesn't have (`Result.NoSuchPorts`) is dropped quietly (no `link_down`).
 - The same cable reported more or less precisely (far port unknown, or the bond instead of the port in it) is not a change.
+- A stored link that names a port of a present one, and at the other end the bond instead of the port in it, is that cable once more: dropped quietly (no `link_down`).
 - Transient clients (observed-only, no LLDP/LACP link): `device_new` once, otherwise silent.
 - `manual_fields` are never overwritten; `source = manual` devices/links never age out. `ReportedName` follows the source also when `name` is
   locked (decision 0142): match on `Names()`, and use `SourceName()` where a name has to prove which device it is.

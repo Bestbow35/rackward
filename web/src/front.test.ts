@@ -141,6 +141,13 @@ describe("plugInto", () => {
     expect(plugInto(frontOf(device([block(1, 8)], many(8)))!, ["Port 3", "Port 4"], "bottom", 100)!.more).toHaveLength(1);
     expect(plugInto(f, ["Port 99"], "bottom", 100)).toBeNull();
   });
+  it("puts the cables of a bond in its ports when only the bond is known", () => {
+    const bonded = frontOf(device([block(1, 8)], many(8).map((p, i) => (i === 2 || i === 3 ? { ...p, bond_parent: "trunk1" } : p))))!;
+    const want = plugInto(bonded, ["Port 3", "Port 4"], "bottom", 100);
+    expect(want!.more).toHaveLength(1);
+    expect(plugInto(bonded, ["trunk1", "trunk1"], "bottom", 100)).toEqual(want); // one name for each cable
+    expect(plugInto(bonded, ["trunk2"], "bottom", 100)).toBeNull();
+  });
 });
 
 describe("frontRooms", () => {
