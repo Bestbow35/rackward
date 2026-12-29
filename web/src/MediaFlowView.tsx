@@ -1,5 +1,5 @@
 // The Media page's flow diagram (decisions 0086, 0087, 0102), drawn one of three ways, picked above it: as cables (here),
-// as straight tracks (MediaTracks.tsx) or with every line (MediaLights.tsx). In this one each kind of title has one
+// as straight tracks (MediaTracksView.tsx) or with every line (MediaLights.tsx). In this one each kind of title has one
 // cable, from Seerr and its app (Radarr, Sonarr, Lidarr, Chaptarr) through the apps they share (Prowlarr, the download
 // client, Downloads) to their folder and where they are played, with FileFlows and Bazarr hanging off the cables they
 // work on. Lights run along a cable while its apps answer; a dot runs on the stretch something is on right now, and the
@@ -16,7 +16,7 @@ import { CORE, runs, type Box, type Part } from "./mediaCables";
 import type { Lane } from "./mediaLayout";
 import { AskLink, heldAt, LIGHT, LineDots, Node, PLAYERS, saysAt, TAG, type BoardProps } from "./MediaNode";
 import { LightBoard } from "./MediaLights";
-import { TrackBoard } from "./MediaTracks";
+import { TrackBoard } from "./MediaTracksView";
 import { uiScale } from "./uiSize";
 
 /** The three ways to draw it (decision 0102); each browser remembers the one picked. */

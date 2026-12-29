@@ -16,7 +16,7 @@ is held up where. The owner's design (`docs/design`, "E · Your real flow") draw
   qBittorrent (dashed "sends release") → Downloads → Movies / TV folder, FileFlows between the folders (green, "new
   file" in, "replace" back), both folders → Plex ("scans"). The canvas shrinks to fit down to half size, then scrolls.
 - **Data and geometry live in `web/src/mediaFlow.ts`** (pure, tested): card positions, one table of lines, the dot
-  paths, what each card says, and how one request lights its route. `MediaFlow.tsx` only draws it.
+  paths, what each card says, and how one request lights its route. `MediaFlowView.tsx` only draws it.
 - **Cards:** one live figure each, red when something is wrong; a red or amber badge for what needs a look
   ("36 stalled", "1 failing", "N waiting" = requests whose download waits to be moved). An app that isn't set up is
   drawn dimmed and dashed so the picture keeps its shape. A click on a card opens that app's details (the old stage

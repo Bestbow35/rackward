@@ -2,7 +2,7 @@
 // cables come together in the apps the kinds share (Seerr, Prowlarr, the download client, Downloads, the media server)
 // and part again; FileFlows and Bazarr hang off the cables they work on. What is connected comes from layout()'s lines
 // (mediaLayout.ts, decision 0094): a cable runs only where a line is, and a line that isn't connected yet is a broken
-// stretch that says why. Pure; MediaFlow.tsx draws it.
+// stretch that says why. Pure; MediaFlowView.tsx draws it.
 import { ARR, OWN, type Lane, type Layout, type NodeId } from "./mediaLayout";
 
 export const CARD = { w: 154, h: 84 };

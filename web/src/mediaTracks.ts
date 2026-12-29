@@ -1,7 +1,7 @@
 // The Media diagram drawn as straight tracks (decision 0102): each kind of title has one straight track, left to right,
 // through the cards on its way. An app several kinds share is one tall card that all their tracks run through, and the
 // titles it has are named inside it, on their track. The stops come from ways() (mediaCables.ts), so the tracks claim
-// no more than layout()'s lines do. Pure; MediaFlow.tsx draws it.
+// no more than layout()'s lines do. Pure; MediaFlowView.tsx draws it.
 import { ASK_GAP, linkOf, MINI, ways, type Link } from "./mediaCables";
 import type { Layout, Lane, NodeId } from "./mediaLayout";
 

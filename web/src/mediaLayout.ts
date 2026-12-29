@@ -1,6 +1,6 @@
 // Where the Media diagram's cards sit and how its lines run, worked out from the cards there are (decision 0094): an
 // app that isn't set up has no card, no line and no gap, and the lines join what is left. Pure; mediaFlow.ts says what
-// the cards show, MediaFlow.tsx draws them.
+// the cards show, MediaFlowView.tsx draws them.
 
 export type Lane = "movies" | "tv" | "music" | "books";
 export type NodeId = "ask" | "seerr" | "radarr" | "sonarr" | "lidarr" | "chaptarr" | "prowlarr" | "qbit" | "dl" | Lane | "ff" | "subs" | "plex" | "navi" | "abs";

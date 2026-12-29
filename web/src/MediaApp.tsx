@@ -5,7 +5,7 @@ import { ActionsCard } from "./ActionsCard";
 import { Icon } from "./Icons";
 import { iconVars, type AppIcon } from "./mediaIcons";
 import { ago, appName, bytes, initials, KINDS, nameIn, plural, scanText, sentence } from "./mediaNames";
-import { MediaFolders } from "./MediaFolders";
+import { MediaFolders } from "./MediaFoldersView";
 import { FOLDER_ISSUE } from "./mediaFolders";
 import { href } from "./route";
 

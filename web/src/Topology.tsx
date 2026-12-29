@@ -63,7 +63,7 @@ import { findsHardware, impactView, onMap, pathToRouter, problemsOf, portTag, pr
 import { back, history, remember, type Snapshot } from "./mapUndo";
 import { CableCard, FoldPanel, LensBar, ViewMenu, vlanName } from "./MapTools";
 import { summary } from "./ImpactCard";
-import { DeviceIcon } from "./DevicePicture";
+import { DeviceIcon } from "./DevicePictureView";
 import { KindIcon } from "./KindIcon";
 import { SidePanel, type WiFiPlace } from "./SidePanel";
 import { CableForm, DeviceForm, SuggestionsCard } from "./ManualTools";

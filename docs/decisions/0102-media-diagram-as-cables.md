@@ -30,7 +30,7 @@ for people to choose from.
 - **Three ways to draw it**, picked in the diagram's bar; each browser remembers the choice (`rackward.mediaLook`), cables
   by default:
   - *Cables*, as above (`mediaCables.ts`).
-  - *Tracks* (`mediaTracks.ts`, `MediaTracks.tsx`): one straight track per kind; an app several kinds share is one tall card the
+  - *Tracks* (`mediaTracks.ts`, `MediaTracksView.tsx`): one straight track per kind; an app several kinds share is one tall card the
     tracks run through, with the titles it has named inside it on their track, a dot at how far a download got. Lights run
     along the tracks and the points where a track meets a card glow as one passes. With a single kind there are no tall cards, so
     no titles are named on the diagram; the list below has them.
