@@ -171,3 +171,24 @@ func TestUnknownNeighbourOnABondOfOneIsNoSuggestion(t *testing.T) {
 		t.Errorf("suggested %+v", r.Suggestions)
 	}
 }
+
+// A neighbour that gives its chassis' MAC for its port, as a UniFi gateway passes it on for
+// a FortiSwitch: with the MAC on an interface that is no socket, the port isn't known.
+func TestPortNamedByTheChassisMAC(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		b    *sb
+		want string
+	}{
+		{"on the switch's own address", lagSwitch("sw-b", 2, "q1", "q2").port("s", "internal", mac(2), kind(model.IfVirtual)), "gw:p1-sw-b:? lldp 80"},
+		{"on a socket", lagSwitch("sw-b", 2, "q1", "q2").port("s", "nic", mac(2)), "gw:p1-sw-b:nic lldp 80"},
+		{"only one socket: it is that one", snap("sw-b", "snmp").dev(model.Device{Key: "s", Name: "sw-b", ChassisID: mac(2), MACs: []string{mac(2)}}).
+			port("s", "q1", "").port("s", "internal", mac(2), kind(model.IfVirtual)), "gw:p1-sw-b:q1 lldp 80"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gw := snap("gw", "unifi").dev(model.Device{Key: "s", Name: "gw", Kind: model.KindRouter, MACs: []string{mac(1)}}).
+				port("s", "p1", "").lldp("s", "p1", mac(2), mac(2))
+			wantLinks(t, run(t, gw, tc.b), tc.want)
+		})
+	}
+}
