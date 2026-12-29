@@ -44,7 +44,8 @@ uncompressed. A real SG108E and SG108PE V3 were read in December 2026 and answer
   - **The other tables must agree**: each other switch that knows this one must see it through the port that leads to the chosen switch.
   - **The source says that it never shows a table** (`Snapshot.NoMACTable`). A switch whose table couldn't be read this time is not one of these, or
     the map would change for one scan.
-- **The limit is shown.** The collector warns that the switch has no MAC table, so which device is on which port has to be added by hand.
+- **The limit is in the guide, not a warning.** That the switch has no MAC table never changes, and a warning means something to fix. The source's
+  guide in the app and the setup guide say that the devices behind it have no port until their cable is added by hand.
 
 ## Not included
 PoE figures, traffic counters, configuration backup, changing anything, other Easy Smart models (they may work, but are not claimed), and finding

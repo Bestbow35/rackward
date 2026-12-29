@@ -354,7 +354,6 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		snap.Interfaces[at].OperUp = snap.Interfaces[at].OperUp || p.OperUp
 	}
 
-	snap.Warnf("this switch doesn't show its MAC table: what is behind it is known, but not on which port. Add those cables by hand")
 	for l := range strings.Lines(string(raw[fileMissing])) {
 		snap.Warnf("not read: %s", strings.TrimSpace(l))
 	}

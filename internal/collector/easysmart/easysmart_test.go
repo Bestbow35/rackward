@@ -125,7 +125,7 @@ func TestCollect(t *testing.T) {
 	if !slices.Equal(got, ports) {
 		t.Errorf("ports:\n got %q\nwant %q", got, ports)
 	}
-	if len(s.FDB) != 0 || !slices.ContainsFunc(s.Warnings, func(w string) bool { return strings.Contains(w, "MAC table") }) {
+	if len(s.FDB) != 0 || len(s.Warnings) != 0 { // a warning is something to fix
 		t.Errorf("fdb %v, warnings %q", s.FDB, s.Warnings)
 	}
 }

@@ -345,7 +345,7 @@ var guides = map[string]kindInfo{
 				"Its web page is plain HTTP: keep it on a network you trust.",
 				"The switch probably knows who is signed in by address. If you open its page from the Rackward host itself, a scan can sign you out.",
 				"\"too many people are signed in\": close other sign-ins, or wait for the next scan.",
-				"Not on the map? Another switch or an access point behind the same port makes its place unclear. Add its cable by hand.",
+				"Not on the map? Another switch, an access point or a device Rackward doesn't know behind the same port makes its place unclear. Add its cable by hand.",
 				"The TL-SG108PE (V3) doesn't tell how much power its PoE ports give.",
 			},
 			Doc: "§5h TP-Link Easy Smart",
