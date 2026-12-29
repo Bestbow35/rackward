@@ -6,21 +6,21 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.30.0 — 2026-12-29
 
+- **Headscale,** a new choice on the Sources page: see every machine in your private network, whether it is connected, and which of your devices it is. Exposure lists what is open to that network (your home
+  network through one machine, or an exit node), and you're told when something new is opened. Two weeks before a machine's key runs out, Rackward warns you. Headscale has no read-only keys; Rackward only reads.
+- **NetBird,** also new on the Sources page, hosted or your own server: the same for a NetBird network, with a token that can't change anything. It also shows single hosts and names opened to the network, and knows
+  your devices by serial number or MAC, so a machine with another name is still recognised.
 - **A new release shows up by itself.** With the release check on, Rackward now asks GitHub once an hour instead of once a day, and the banner with the *Update* button appears on open pages as soon as
   a release is found, also after *Check now*. Before, it could take up to 10 minutes or a reload of the page. Still nothing is sent but the request itself.
 - **Several releases behind? *Update* says so.** Pressing it first looks for the newest release. It then lists every release since yours, with a link to its notes, and says that the update goes straight to
   the newest. The banner and the message to your alert targets say it too.
 - **Every open page loads the new version after an update,** also About and Settings.
 - **An unmanaged switch that dies is named in the alert.** When everything behind a switch you added by hand stops answering at once, you get one message that says that
-  switch is probably down, not one for every device on it. It needs checks on devices on at least two of its cables.
-- **A switch added by hand is no longer blamed for everything behind it.** With its own port filled in on the cable, it counted as unreachable all the time.
-- **TP-Link TL-SG108PE** is in the gear library.
-- **Headscale,** a new choice on the Sources page: see every machine in your private network, whether it is connected, and which of your devices it is. Exposure lists what is open to that network (your home
-  network through one machine, or an exit node), and you're told when something new is opened. Two weeks before a machine's key runs out, Rackward warns you. Headscale has no read-only keys; Rackward only reads.
-- **NetBird,** also new on the Sources page, hosted or your own server: the same for a NetBird network, with a token that can't change anything. It also shows single hosts and names opened to the network, and knows
-  your devices by serial number or MAC, so a machine with another name is still recognised.
+  switch is probably down, not one for every device on it. It needs checks on devices on at least two of its cables. (Contributed by zjean.)
+- **A switch added by hand is no longer blamed for everything behind it.** With its own port filled in on the cable, it counted as unreachable all the time. (Contributed by zjean.)
+- **TP-Link TL-SG108PE** is in the gear library. (Contributed by zjean.)
 
 ## v1.29.0 — 2026-12-28
 
