@@ -545,6 +545,9 @@ func (pl *planner) newLink(c *Card, group string, order *[]func() string) {
 // card plans one card's choices.
 func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 	link := userMade(t) // stored as Manual: the store refuses a link: key otherwise
+	if !link && c.URL != "" && !httpURL(c.URL) {
+		pl.bad(c.line, "%s: a click target url must start with http:// or https://", cmpOr(c.Name, t.Name))
+	}
 	st := store.HomeTile{Key: t.Key}
 	if t.Stored != nil {
 		st = *t.Stored
@@ -571,6 +574,10 @@ func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 	}
 	if link {
 		nt.URL = c.URL
+	} else if u := c.URL; u == "" && st.URL != "" && st.URL != cmpOr(t.Found, t.URL) {
+		nt.URL, nt.Follow = "", true // url: was taken out: forget the stored click target, so the card follows discovery even when the app's address moves later
+	} else if u != "" && u != st.URL {
+		nt.URL = u // url: sets the click target in front of the discovered address
 	}
 	var what []string
 	if nt.Name != st.Name {

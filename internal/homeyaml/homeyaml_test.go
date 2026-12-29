@@ -607,3 +607,107 @@ func TestAttentionSettings(t *testing.T) {
 		t.Errorf("the widget wasn't changed:\n%s", strings.Join(f.calls, "\n"))
 	}
 }
+
+// A found card's url: is its click target, not a new address (issue: url: was ignored
+// on service cards). It overrides the discovered URL, round-trips through Write, and
+// drops back to discovery when taken out.
+func TestServiceCardURLOverride(t *testing.T) {
+	doc := "groups:\n  - name: Downloads\n    cards:\n      - key: service:1\n        url: https://door.example.invalid:18443/\ninfo: []\n"
+	p := plan(t, doc)
+	if len(p.Problems) > 0 {
+		t.Fatalf("problems: %v", p.Problems)
+	}
+	if !slices.Contains(p.Changes, "Sonarr: url") {
+		t.Errorf("changes: %v", p.Changes)
+	}
+	f := &fake{}
+	if r := Apply(context.Background(), p, f); len(r.Problems) > 0 {
+		t.Fatalf("apply: %v", r.Problems)
+	}
+	want := store.HomeTile{}
+	for _, tl := range f.tiles {
+		if tl.Key == "service:1" {
+			want = tl
+		}
+	}
+	if want.URL != "https://door.example.invalid:18443/" {
+		t.Errorf("stored url: %q", want.URL)
+	}
+	// With the override stored, the same document changes nothing and exports back.
+	ex := existing()
+	ex.Tiles[0].Stored = &want
+	if p := planDoc(t, doc2(t, ex), ex); len(p.Changes) > 0 || len(p.Problems) > 0 {
+		t.Errorf("round trip: %v %v", p.Changes, p.Problems)
+	}
+	b, err := Write(ex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "url: https://door.example.invalid:18443/") {
+		t.Errorf("the export drops the click target:\n%s", b)
+	}
+	// Taking the url out hands the click back to discovery.
+	ex2 := existing()
+	ex2.Tiles[0].Stored = &want
+	p = planDoc(t, "groups:\n  - name: Downloads\n    cards:\n      - key: service:1\ninfo: []\n", ex2)
+	if !slices.Contains(p.Changes, "Sonarr: url") {
+		t.Errorf("taking the url out: %v", p.Changes)
+	}
+	f2 := &fake{}
+	Apply(context.Background(), p, f2)
+	back := false
+	for _, tl := range f2.tiles {
+		// Nothing is stored as the click target, so a move by discovery is followed too.
+		if tl.Key == "service:1" && tl.URL == "" && tl.Follow {
+			back = true
+		}
+	}
+	if !back {
+		t.Errorf("the click did not go back to discovery: %+v", f2.tiles)
+	}
+	// A click target is still a URL.
+	p = plan(t, "groups:\n  - name: Downloads\n    cards:\n      - key: service:1\n        url: 10.0.0.20:8989\ninfo: []\n")
+	if len(p.Problems) == 0 || !strings.Contains(p.Problems[0].Text, "http") {
+		t.Errorf("bad scheme: %+v", p.Problems)
+	}
+	// The live shape: the tile was already built with the override applied, so
+	// the found address rides along in Found and only there.
+	ex3 := existing()
+	ex3.Tiles[0].Found = "http://10.0.0.20:8989/"
+	ex3.Tiles[0].URL = "https://door.example.invalid:18443/"
+	ex3.Tiles[0].Stored = &want
+	if p := planDoc(t, doc2(t, ex3), ex3); len(p.Changes) > 0 || len(p.Problems) > 0 {
+		t.Errorf("live shape round trip: %v %v", p.Changes, p.Problems)
+	}
+	p = planDoc(t, "groups:\n  - name: Downloads\n    cards:\n      - key: service:1\ninfo: []\n", ex3)
+	if !slices.Contains(p.Changes, "Sonarr: url") {
+		t.Errorf("live shape revert: %v", p.Changes)
+	}
+	f3 := &fake{}
+	Apply(context.Background(), p, f3)
+	for _, tl := range f3.tiles {
+		if tl.Key == "service:1" && !(tl.URL == "" && tl.Follow) {
+			t.Errorf("live shape reverted to url=%q follow=%v, want cleared", tl.URL, tl.Follow)
+		}
+	}
+}
+
+// planDoc plans text against a caller-built snapshot instead of existing().
+func planDoc(t *testing.T, text string, ex homeimport.Existing) *Plan {
+	t.Helper()
+	d, err := Read([]byte(text))
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	return Check(d, ex, &fake{})
+}
+
+// doc2 writes ex back out so the round trip tests the export with a stored override.
+func doc2(t *testing.T, ex homeimport.Existing) string {
+	t.Helper()
+	b, err := Write(ex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

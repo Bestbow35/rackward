@@ -60,7 +60,11 @@ func TestHomeTiles(t *testing.T) {
 	s := open(t)
 	yes := true
 	if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Name: " Dashboards ", Category: "Mine", Hidden: &yes,
-		URL: "https://ignored"}); err != nil {
+		URL: "https://dash.example"}); err != nil {
+		t.Fatal(err)
+	}
+	// A second edit that carries no url keeps the click target the wall stored.
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Name: "Dashboards", Hidden: &yes}); err != nil {
 		t.Fatal(err)
 	}
 	key, err := s.AddHomeLink(ctx, HomeTile{Name: "Wiki", URL: "https://wiki.example.com", Category: "Docs"})
@@ -100,8 +104,22 @@ func TestHomeTiles(t *testing.T) {
 	for _, x := range tiles {
 		got[x.Key] = x
 	}
-	if x := got["service:1"]; x.Name != "Dashboards" || x.URL != "" || x.Hidden == nil || !*x.Hidden || x.Position != 2 {
+	if x := got["service:1"]; x.Name != "Dashboards" || x.URL != "https://dash.example" || x.Hidden == nil || !*x.Hidden || x.Position != 2 {
 		t.Errorf("service:1 %+v", x)
+	}
+	// A Follow write clears the stored click target, so the card takes the
+	// address discovery reports from now on — including one it moves to later.
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Name: "Dashboards", Follow: true}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.HomeTiles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range after {
+		if x.Key == "service:1" && x.URL != "" {
+			t.Errorf("Follow kept the stored click target: %+v", x)
+		}
 	}
 	if x := got["link:1"]; !x.Manual || x.URL != "https://wiki.example.com" || x.Category != "Docs" {
 		t.Errorf("link:1 %+v", x)

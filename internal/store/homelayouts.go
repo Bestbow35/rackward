@@ -371,6 +371,10 @@ func (s *Store) setLayoutTile(ctx context.Context, id int64, t HomeTile) error {
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		shared := append([]any{t.Name, t.URL, t.Description, t.Icon, t.Color, t.ColorStyle}, t.Show.args()...)
+		urlSet := `url = CASE WHEN excluded.url != '' THEN excluded.url ELSE home_tile.url END`
+		if t.Follow {
+			urlSet = "url = excluded.url" // the wall took url: out: the click follows discovery, wherever the app's address moves
+		}
 		if t.Manual {
 			res, err := tx.ExecContext(ctx, `UPDATE home_tile SET name = ?, url = ?, description = ?, icon = ?, color = ?,
 				color_style = ?, show_address = ?, show_device = ?, show_guest = ?, show_description = ?
@@ -386,7 +390,7 @@ func (s *Store) setLayoutTile(ctx context.Context, id int64, t HomeTile) error {
 				return fmt.Errorf("%w: %s is a link", ErrInvalid, t.Key)
 			}
 			// Nothing shared to keep: no main row is made for it (only a stored one changes).
-			if t.Name == "" && t.Description == "" && t.Icon == "" && t.Color == "" && t.Show == (CardShow{}) {
+			if !t.Follow && t.Name == "" && t.Description == "" && t.Icon == "" && t.Color == "" && t.Show == (CardShow{}) {
 				if _, err := tx.ExecContext(ctx, `UPDATE home_tile SET name = '', description = '', icon = '', color = '',
 					color_style = '', show_address = NULL, show_device = NULL, show_guest = NULL, show_description = NULL
 					WHERE key = ? AND manual = 0`, t.Key); err != nil {
@@ -397,7 +401,8 @@ func (s *Store) setLayoutTile(ctx context.Context, id int64, t HomeTile) error {
 				ON CONFLICT (key) DO UPDATE SET name = excluded.name, description = excluded.description,
 				icon = excluded.icon, color = excluded.color, color_style = excluded.color_style,
 				show_address = excluded.show_address, show_device = excluded.show_device, show_guest = excluded.show_guest,
-				show_description = excluded.show_description WHERE manual = 0`, append(shared, t.Key)...); err != nil {
+				show_description = excluded.show_description,
+				`+urlSet+` WHERE manual = 0`, append(shared, t.Key)...); err != nil {
 				return err
 			}
 		}

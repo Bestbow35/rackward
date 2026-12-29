@@ -14,6 +14,10 @@ source carries; set it to the new number with the release's section.
   `–` instead of taking the whole card's answer with it. A device on a new address doesn't get the stored key for free, the way the widget's own address already refuses it, and device addresses
   are checked before saving: no login written inside, no name twice. The columns keep the order you set under Devices, a `sub` or `title` written as a number is kept instead of dropped, a list
   field tells an empty answer from a path that isn't a list, and the card shows the *Rows in lists* choice like the other list cards. (Contributed by mcheng916.)
+- **A click target for a found card.** `url:` on a discovered card in the wall document now sets the
+  address the card opens, in front of the one discovery found — the way to put a reverse proxy in front
+  of an app. Take the line out and the card follows the app's address again, wherever it moves next.
+  (Contributed by mcheng916.)
 
 ## v1.31.0 — 2026-12-29
 

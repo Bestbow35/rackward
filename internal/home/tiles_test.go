@@ -262,3 +262,38 @@ func TestBuildClusterNames(t *testing.T) {
 		t.Errorf("a name and a port %+v", x)
 	}
 }
+
+// The wall YAML can point a discovered card somewhere else than the found
+// address (a reverse-proxy front door). An override equal to the found
+// address means "keep following discovery".
+func TestBuildURLOverride(t *testing.T) {
+	in := Input{
+		Services: []Service{{ID: 1, DeviceName: "media", Port: 8989, Target: "http://10.0.0.20:8989/"}},
+		Reads:    map[string]Read{"service:1": {OK: true}},
+	}
+	both := func(url string) Input {
+		c := in
+		c.Choices = []Choice{{Key: "service:1", URL: url}}
+		return c
+	}
+	if got := Build(both("https://door.example/")); got[0].URL != "https://door.example/" || got[0].Found != "http://10.0.0.20:8989/" {
+		t.Errorf("override ignored: %+v", got[0])
+	}
+	if got := Build(both("http://10.0.0.20:8989/"))[0].URL; got != "http://10.0.0.20:8989/" {
+		t.Errorf("found address pinned wrong: %q", got)
+	}
+	if got := Build(in)[0].URL; got != "http://10.0.0.20:8989/" {
+		t.Errorf("plain discovery: %q", got)
+	}
+	// The freeze this feature had to avoid: url: was taken out, the stored click
+	// target came back empty, and discovery later moved the app. The card opens
+	// the new address — nothing old is left behind to read as an override.
+	moved := Input{
+		Services: []Service{{ID: 1, DeviceName: "media", Port: 8989, Target: "http://10.0.0.21:8989/"}},
+		Reads:    in.Reads,
+		Choices:  []Choice{{Key: "service:1"}},
+	}
+	if got := Build(moved)[0]; got.URL != "http://10.0.0.21:8989/" || got.Found != "" {
+		t.Errorf("a cleared click target froze the old address: %+v", got)
+	}
+}

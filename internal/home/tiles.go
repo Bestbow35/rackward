@@ -97,6 +97,7 @@ type Tile struct {
 	ServiceID  int64    `json:"service_id,omitempty"`
 	Insecure   bool     `json:"insecure,omitempty"`
 	Also       []Alt    `json:"also,omitempty"`
+	Found      string   `json:"-"` // the discovered address, once an override replaced it
 	Hidden     bool     `json:"hidden"`
 	AutoHidden bool     `json:"auto_hidden,omitempty"` // hidden by default (a metrics endpoint)
 	Pinned     bool     `json:"pinned"`
@@ -469,6 +470,9 @@ func apply(t *Tile, choices map[string]Choice) bool {
 		}
 		if c.Category != "" {
 			t.Category, t.Recat = c.Category, true
+		}
+		if c.URL != "" && c.URL != t.URL {
+			t.Found, t.URL = t.URL, c.URL // the wall's click-target override; equal to the found address means "keep following"
 		}
 		if c.Hidden != nil {
 			t.Hidden = *c.Hidden
