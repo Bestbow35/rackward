@@ -58,6 +58,7 @@ type Scheduler struct {
 
 	mu       sync.Mutex           // one cycle at a time
 	healthAt map[string]time.Time // collector name → last health read
+	meter    meter                // what went through ports since earlier scans
 	trigger  chan struct{}
 	confirm  atomic.Bool // the next cycle is a person's Scan: repeat it (see Scan)
 	once     sync.Once
@@ -196,6 +197,7 @@ func (s *Scheduler) RunCycle(ctx context.Context) (*Cycle, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load state: %w", err)
 	}
+	s.meter.since(snaps, start)
 	// What the user added by hand (M8) joins the cycle from the stored state.
 	c.Result = correlate.CorrelateWith(snaps, diff.ManualInput(prev))
 	next, events := diff.Diff(prev, c.Result, diff.Options{Now: start, GoneAfter: s.GoneAfter, Failed: failed,

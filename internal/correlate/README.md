@@ -51,7 +51,8 @@ MAC and the device has one physical port". Never labels.
 - A port first seen by its MAC alone (a lease, a client list) takes everything from the source that knows the port, its bond above all.
 - LAG/bond members: one link per member, grouped by bond; LACP on SwOS is bond-level only.
 - LLDP reported on a bond (FortiSwitch, decision 0183): a bond of one is its port; on a bond of several, each physical port of the neighbour is a cable. Both ends
-  on a bond: each cable once, a port on one side and the bond on the other. Never paired by the order of the ports.
+  on a bond: each cable once, a port on one side and the bond on the other. Never paired by the order of the ports, only by traffic (`byTraffic`): what one end
+  sends, the other receives, and no other port fits. Only traffic since an earlier scan (`Traffic.Since`): a total may be another cable's.
   When every other port of the bond has a cable of its own (one added by hand counts), the last cable is in the port that is left.
 - A neighbour's port ID that is its chassis' MAC, on an interface without a socket (a FortiSwitch's `internal`), names no port: the far port is unknown.
 - Switch's own MACs (per-port and bridge MAC) are not downstream devices.

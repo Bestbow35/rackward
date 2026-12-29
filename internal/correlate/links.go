@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Bestbow35/rackward/internal/model"
 )
@@ -33,6 +34,7 @@ func (s *state) links(res *Result) {
 	var cands []cand
 	covered := map[end]bool{} // ports with manual/LLDP/LACP evidence: no FDB guessing there
 	s.nbrPorts = map[end]bool{}
+	s.readTraffic()
 
 	// 0. Manual links (M8) take their ports first.
 	manual := s.manualLinks()
@@ -551,7 +553,7 @@ func (s *state) bondToBond(list []obs, used []bool) []cand {
 				a: end{m.dev, m.port}, b: end{m.rdev, m.rport}, src: model.LinkLLDP, conf: model.ConfLLDPBoth,
 				evidence: []string{
 					fmt.Sprintf("%s: %s %s sees %s %s", heard(m), s.name(m.dev), m.port, s.name(m.rdev), orQ(m.raw.PortID)),
-					fmt.Sprintf("%s: %s %s sees %s %s; which of them this cable is in isn't known",
+					fmt.Sprintf("%s: %s %s sees %s %s",
 						heard(back), s.name(back.dev), back.port, s.name(back.rdev), strings.Join(ports, ", ")),
 				},
 			})
@@ -802,7 +804,9 @@ func (s *state) accept(cands []cand) []model.Link {
 		used[c.a] = taken{len(links) - 1, c.b}
 		used[c.b] = taken{len(links) - 1, c.a}
 	}
+	s.byTraffic(links)
 	s.lastInBond(links)
+	s.sayOpen(links)
 	// Bond grouping from weaker evidence (LACP on a member already linked by LLDP).
 	for i := range links {
 		for _, e := range []*model.Endpoint{&links[i].A, &links[i].B} {
@@ -825,32 +829,166 @@ func (s *state) accept(cands []cand) []model.Link {
 	return links
 }
 
-// lastInBond puts a cable that LLDP heard on a bond in the bond's last port, when all
-// the others have a cable of their own (one added by hand says which port it is in).
-func (s *state) lastInBond(links []model.Link) {
-	taken, on := map[end]bool{}, map[end]int{}
-	for _, l := range links {
-		for _, e := range []model.Endpoint{l.A, l.B} {
-			taken[end{e.DeviceID, e.Interface}] = true
-			on[end{e.DeviceID, e.Interface}]++
-		}
-	}
-	for i := range links {
-		l := &links[i]
-		for _, e := range []*model.Endpoint{&l.A, &l.B} {
-			at := end{e.DeviceID, e.Interface}
-			if l.Source != model.LinkLLDP || on[at] != 1 || !s.isBond(at) {
+// stretch is what went through ports since one moment.
+type stretch struct {
+	since time.Time
+	ports map[end]model.Traffic
+}
+
+// readTraffic leaves out what a port counted since its device started: the cable that
+// is in it now may not have been there then.
+func (s *state) readTraffic() {
+	by := map[time.Time]map[end]model.Traffic{}
+	for si, sn := range s.snaps {
+		for _, t := range sn.Traffic {
+			ri, ok := s.byKey[key(si, t.DeviceKey)]
+			if !ok || t.Since.IsZero() {
 				continue
 			}
-			var free []string
-			for _, m := range s.ifaces[at.dev] {
-				if m.BondParent == at.port && m.Name != "" && !taken[end{at.dev, m.Name}] {
-					free = append(free, m.Name)
+			if p := s.port(s.recs[ri].id, t.Port); p != nil {
+				if by[t.Since] == nil {
+					by[t.Since] = map[end]model.Traffic{}
+				}
+				by[t.Since][end{s.recs[ri].id, p.Name}] = t
+			}
+		}
+	}
+	for since, ports := range by {
+		s.traffic = append(s.traffic, stretch{since, ports})
+	}
+	slices.SortFunc(s.traffic, func(a, b stretch) int { return b.since.Compare(a.since) })
+}
+
+// What one end of a cable sends, the other receives. The two ends are read some
+// seconds apart, so the counts of one cable aren't quite the same.
+const (
+	sameTraffic  = 0.02     // no further apart: it can be the same cable
+	otherTraffic = 0.10     // further apart: it is another one
+	someTraffic  = 10 << 20 // bytes; less than this tells nothing
+)
+
+// apart is how far two byte counts are from each other, 0 to 1.
+func apart(a, b uint64) float64 {
+	a, b = max(a, b), min(a, b)
+	if a < someTraffic {
+		return 0
+	}
+	return float64(a-b) / float64(a)
+}
+
+// heardOn is a cable that LLDP heard on a bond: that end of it, and the port at the other end.
+type heardOn struct {
+	link *model.Link
+	near *model.Endpoint
+	far  end
+}
+
+// onBond is a bond with the cables heard on it, and those of its ports that have no
+// cable of their own.
+type onBond struct {
+	at     end
+	cables []heardOn
+	free   []end
+}
+
+func (s *state) onBonds(links []model.Link) []*onBond {
+	taken := map[end]bool{}
+	for _, l := range links {
+		taken[end{l.A.DeviceID, l.A.Interface}], taken[end{l.B.DeviceID, l.B.Interface}] = true, true
+	}
+	var out []*onBond
+	by := map[end]*onBond{}
+	for i := range links {
+		l := &links[i]
+		for _, e := range [][2]*model.Endpoint{{&l.A, &l.B}, {&l.B, &l.A}} {
+			at := end{e[0].DeviceID, e[0].Interface}
+			if !s.isBond(at) {
+				continue
+			}
+			b := by[at]
+			if b == nil {
+				b = &onBond{at: at}
+				by[at] = b
+				out = append(out, b)
+				for _, m := range s.ifaces[at.dev] {
+					if p := (end{at.dev, m.Name}); m.BondParent == at.port && m.Name != "" && !taken[p] {
+						b.free = append(b.free, p)
+					}
 				}
 			}
-			if len(free) == 1 {
-				e.Interface, e.Bond = free[0], at.port
-				l.Evidence = append(slices.Clone(l.Evidence), fmt.Sprintf("%s %s: every other port in %s has a cable of its own", s.name(at.dev), free[0], at.port))
+			b.cables = append(b.cables, heardOn{l, e[0], end{e[1].DeviceID, e[1].Interface}})
+		}
+	}
+	return out
+}
+
+// byTraffic finds the port of a bond a cable is in by what went through it: the port
+// received what the far port sent, and sent what that one received. It has to be the
+// only port that fits the cable, and the cable the only one that fits the port, with
+// every other clearly off: two cables with the same traffic can't be told apart
+// (decision 0183). The latest traffic goes first: cables may have been swapped before.
+func (s *state) byTraffic(links []model.Link) {
+	for _, t := range s.traffic {
+		s.byTrafficIn(t.ports, links)
+	}
+}
+
+func (s *state) byTrafficIn(traffic map[end]model.Traffic, links []model.Link) {
+	for _, b := range s.onBonds(links) {
+		cs, ports := b.cables, b.free
+		counted := func(e end) bool { _, ok := traffic[e]; return ok }
+		if len(ports) < 2 || slices.ContainsFunc(ports, func(p end) bool { return !counted(p) }) ||
+			slices.ContainsFunc(cs, func(c heardOn) bool { return c.link.Source != model.LinkLLDP || !counted(c.far) }) {
+			continue
+		}
+		off := func(p end, c heardOn) float64 {
+			x, y := traffic[p], traffic[c.far]
+			return max(apart(x.In, y.Out), apart(x.Out, y.In))
+		}
+		for ci, c := range cs {
+			for pi, p := range ports {
+				if off(p, c) > sameTraffic {
+					continue
+				}
+				only := true
+				for i, q := range ports {
+					only = only && (i == pi || off(q, c) > otherTraffic)
+				}
+				for i, d := range cs {
+					only = only && (i == ci || off(p, d) > otherTraffic)
+				}
+				if only {
+					s.settle(c, p, fmt.Sprintf("traffic: %s %s and %s %s each received what the other one sent; no other port in %s fits",
+						s.name(p.dev), p.port, s.name(c.far.dev), c.far.port, b.at.port))
+				}
+			}
+		}
+	}
+}
+
+// lastInBond puts a cable that LLDP heard on a bond in the bond's last port, when all
+// the others have a cable of their own.
+func (s *state) lastInBond(links []model.Link) {
+	for _, b := range s.onBonds(links) {
+		if len(b.cables) == 1 && len(b.free) == 1 && b.cables[0].link.Source == model.LinkLLDP {
+			p := b.free[0]
+			s.settle(b.cables[0], p, fmt.Sprintf("%s %s: every other port in %s has a cable of its own", s.name(p.dev), p.port, b.at.port))
+		}
+	}
+}
+
+// settle puts the cable's end on the bond in the port p.
+func (s *state) settle(c heardOn, p end, why string) {
+	c.near.Bond, c.near.Interface = c.near.Interface, p.port
+	c.link.Evidence = append(slices.Clone(c.link.Evidence), why)
+}
+
+// sayOpen says of the cables whose port in a bond stays open that it does.
+func (s *state) sayOpen(links []model.Link) {
+	for _, b := range s.onBonds(links) {
+		for _, c := range b.cables {
+			if c.link.Source == model.LinkLLDP {
+				c.link.Evidence = append(slices.Clone(c.link.Evidence), fmt.Sprintf("which port of %s %s it is in isn't known", s.name(b.at.dev), b.at.port))
 			}
 		}
 	}

@@ -11,7 +11,7 @@ source carries; set it to the new number with the release's section.
 - **FortiSwitches managed by a FortiGate: the right cables, once each.** Over SNMP, the trunks that FortiLink makes by itself now show as bonds with their ports. A cable to the FortiGate or to another switch is
   drawn from port to port, and a bond of two cables counts as two. Before, a cable could show twice, or under the trunk's name instead of its port; the second
   one goes by itself, without an alert. On the map, a cable on a bond is in the sockets of the bond's ports, and named after
-  them ("port25 or port26"). Add one of two such cables by hand, and the other one is exact too. The switch's own `internal` interface is no longer a port, with a cable in it.
+  them ("port25 or port26"). Which of them it is, Rackward finds out from the traffic: what one end sends, the other receives. The switch's own `internal` interface is no longer a port, with a cable in it.
 - **A bond that loses a cable no longer says that the other one moved,** when the switch only names the bond.
 
 ## v1.31.0 — 2026-12-29

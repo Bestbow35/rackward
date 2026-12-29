@@ -1,9 +1,11 @@
 package correlate
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -138,7 +140,7 @@ func TestLLDPOnTwoBondsBetweenTheSameSwitches(t *testing.T) {
 		if l.B.Bond != l.A.Interface {
 			t.Errorf("%s in %s is linked to %s", l.B.Interface, l.B.Bond, l.A.Interface)
 		}
-		if len(l.Evidence) != 2 || !strings.Contains(l.Evidence[1], "isn't known") {
+		if len(l.Evidence) != 3 || !strings.Contains(l.Evidence[2], "isn't known") {
 			t.Errorf("evidence %q should have both ends, and say what isn't known", l.Evidence)
 		}
 	}
@@ -217,5 +219,130 @@ func TestPortNamedByTheChassisMAC(t *testing.T) {
 				port("s", "p1", "").lldp("s", "p1", mac(2), mac(2))
 			wantLinks(t, run(t, gw, tc.b), tc.want)
 		})
+	}
+}
+
+// aScan is when an earlier scan was.
+var aScan = time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+
+// Which port of a bond a cable is in, by what went through it: only where one way fits
+// and no other does. The order of the ports is never a reason.
+func TestCablesInABondByTraffic(t *testing.T) {
+	const mb, gb = uint64(1 << 20), uint64(1 << 30)
+	type counts map[string][2]uint64 // port → received, sent
+	for _, tc := range []struct {
+		name string
+		p, q counts
+		want []string
+	}{
+		{"each port's twin is the one of the same number", counts{"1": {250 * gb, 227 * gb}, "2": {264 * gb, 347 * gb}},
+			counts{"1": {227*gb + 200*mb, 250*gb + 5*mb}, "2": {347*gb + 70*mb, 264*gb + 30*mb}}, []string{"1-1", "2-2"}},
+		{"crossed", counts{"1": {250 * gb, 227 * gb}, "2": {264 * gb, 347 * gb}},
+			counts{"1": {347 * gb, 264 * gb}, "2": {227 * gb, 250 * gb}}, []string{"1-2", "2-1"}},
+		{"one way is enough to tell them apart", counts{"1": {100 * gb, 50 * gb}, "2": {100 * gb, 80 * gb}},
+			counts{"1": {80 * gb, 100 * gb}, "2": {50 * gb, 100 * gb}}, []string{"1-2", "2-1"}},
+		{"the same traffic on both", counts{"1": {100 * gb, 100 * gb}, "2": {101 * gb, 100 * gb}},
+			counts{"1": {100 * gb, 100 * gb}, "2": {100 * gb, 101 * gb}}, []string{"lag-1", "lag-2"}},
+		{"nearly the same: not clear enough", counts{"1": {100 * gb, 100 * gb}, "2": {106 * gb, 106 * gb}},
+			counts{"1": {100 * gb, 100 * gb}, "2": {106 * gb, 106 * gb}}, []string{"lag-1", "lag-2"}},
+		{"one switch began to count anew", counts{"1": {2 * gb, 3 * gb}, "2": {5 * gb, 1 * gb}},
+			counts{"1": {227 * gb, 250 * gb}, "2": {347 * gb, 264 * gb}}, []string{"lag-1", "lag-2"}},
+		{"hardly any traffic yet", counts{"1": {3 * mb, 1 * mb}, "2": {1 * mb, 5 * mb}},
+			counts{"1": {1 * mb, 3 * mb}, "2": {5 * mb, 1 * mb}}, []string{"lag-1", "lag-2"}},
+		{"a port that isn't counted could fit as well", counts{"1": {250 * gb, 227 * gb}},
+			counts{"1": {227 * gb, 250 * gb}, "2": {347 * gb, 264 * gb}}, []string{"lag-1", "lag-2"}},
+		{"one of three stands out", counts{"1": {10 * gb, 10 * gb}, "2": {90 * gb, 40 * gb}, "3": {10 * gb, 10 * gb}},
+			counts{"1": {40 * gb, 90 * gb}, "2": {10 * gb, 10 * gb}, "3": {10 * gb, 10 * gb}}, []string{"2-1", "lag-2", "lag-3"}},
+		{"two of three do: the last port is the last cable's", counts{"1": {10 * gb, 10 * gb}, "2": {90 * gb, 40 * gb}, "3": {500 * gb, 70 * gb}},
+			counts{"1": {40 * gb, 90 * gb}, "2": {70 * gb, 500 * gb}, "3": {99 * gb, 1 * gb}}, []string{"1-3", "2-1", "3-2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := max(len(tc.p), len(tc.q))
+			side := func(name, pre, far string, m, fm int, c counts) *sb {
+				var ports []string
+				for i := range n {
+					ports = append(ports, fmt.Sprintf("%s%d", pre, i+1))
+				}
+				b := lagSwitch(name, m, ports...)
+				for i, p := range ports {
+					b.lldp("s", "lag", mac(fm), fmt.Sprintf("%s%d", far, i+1))
+					if x, ok := c[fmt.Sprint(i+1)]; ok {
+						b.s.Traffic = append(b.s.Traffic, model.Traffic{DeviceKey: "s", Port: p, In: x[0], Out: x[1], Since: aScan})
+					}
+				}
+				return b
+			}
+			var want []string
+			for _, w := range tc.want {
+				near, far, _ := strings.Cut(w, "-")
+				if near != "lag" {
+					near = "p" + near
+				}
+				want = append(want, fmt.Sprintf("sw-a:%s-sw-b:q%s lldp 100", near, far))
+			}
+			slices.Sort(want)
+			for _, swap := range []bool{false, true} {
+				in := []*sb{side("sw-a", "p", "q", 1, 2, tc.p), side("sw-b", "q", "p", 2, 1, tc.q)}
+				if swap {
+					slices.Reverse(in)
+				}
+				r := run(t, in...)
+				got := linkStr(r)
+				slices.Sort(got)
+				if !slices.Equal(got, want) {
+					t.Errorf("swapped %v:\n got %q\nwant %q", swap, got, want)
+				}
+				for _, l := range r.Links {
+					ev := strings.Join(l.Evidence, "\n")
+					if open := l.A.Interface == "lag" || l.B.Interface == "lag"; open != strings.Contains(ev, "isn't known") {
+						t.Errorf("%s: evidence %q", linkStr(r), l.Evidence)
+					}
+				}
+			}
+		})
+	}
+}
+
+// The recorded switches counted for 188 days, with the same cables all the time. If
+// that was since a scan, it tells what the reporter confirmed on the controller.
+func TestRecordedTrafficTellsTheCables(t *testing.T) {
+	var in []*sb
+	for _, dir := range []string{"fortiswitch-124g-8.0.0", "fortiswitch-124g-fpoe-8.0.0"} {
+		b := recordedSNMP(t, dir, dir)
+		for i := range b.s.Traffic {
+			b.s.Traffic[i].Since = aScan
+		}
+		in = append(in, b)
+	}
+	got := linkStr(run(t, in...))
+	slices.Sort(got)
+	if want := []string{"dev-03:port25-dev-04:port25 lldp 100", "dev-03:port26-dev-04:port26 lldp 100"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// Two cables of a bond were swapped: the latest traffic says so, whatever went through before.
+func TestCablesSwappedInABond(t *testing.T) {
+	const gb = uint64(1 << 30)
+	later := aScan.Add(time.Hour)
+	side := func(name, pre, far string, m, fm int, old, now [2][2]uint64) *sb {
+		b := lagSwitch(name, m, pre+"1", pre+"2")
+		for i := range 2 {
+			b.lldp("s", "lag", mac(fm), fmt.Sprintf("%s%d", far, i+1))
+			p := fmt.Sprintf("%s%d", pre, i+1)
+			b.s.Traffic = append(b.s.Traffic,
+				model.Traffic{DeviceKey: "s", Port: p, In: old[i][0] + now[i][0], Out: old[i][1] + now[i][1], Since: aScan},
+				model.Traffic{DeviceKey: "s", Port: p, In: now[i][0], Out: now[i][1], Since: later},
+				model.Traffic{DeviceKey: "s", Port: p, In: 900 * gb, Out: 900 * gb})
+		}
+		return b
+	}
+	r := run(t,
+		side("sw-a", "p", "q", 1, 2, [2][2]uint64{{500 * gb, 100 * gb}, {100 * gb, 200 * gb}}, [2][2]uint64{{1 * gb, 2 * gb}, {4 * gb, 1 * gb}}),
+		side("sw-b", "q", "p", 2, 1, [2][2]uint64{{100 * gb, 500 * gb}, {200 * gb, 100 * gb}}, [2][2]uint64{{1 * gb, 4 * gb}, {2 * gb, 1 * gb}}))
+	got := linkStr(r)
+	slices.Sort(got)
+	if want := []string{"sw-a:p1-sw-b:q2 lldp 100", "sw-a:p2-sw-b:q1 lldp 100"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

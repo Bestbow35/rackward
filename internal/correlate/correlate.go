@@ -201,6 +201,7 @@ type state struct {
 	man      *Manual
 	manSnap  int              // index of the manual snapshot, -1 if none
 	nbrPorts map[end]bool     // ports with any LLDP neighbour (resolved or not)
+	traffic  []stretch        // what went through ports in a bond, the shortest time first
 	fdbViews map[end]*fdbView // MAC table per switch port
 	fdbKeys  []end            // fdbViews keys, sorted
 }

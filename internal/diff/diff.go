@@ -265,6 +265,7 @@ type differ struct {
 	bonds   map[string]string // stable ID + port → its bond (bondOf)
 	isABond map[string]bool   // stable ID + bond (isBond)
 	noPort  map[string]bool   // stable ID + interface without a socket (isNoPort)
+	down    map[string]bool   // stable ID + port without a link now (stillThere)
 	events  []model.Event
 	// removedMACs: of the guests deleted this cycle.
 	removedMACs []RemovedMAC
@@ -796,7 +797,7 @@ func (d *differ) links(next *State) {
 		// unknown while the collector that names it is failing): not a change.
 		if p := d.sameCable(n.Link, seen, consumed); p != nil {
 			consumed[p.ID] = true
-			if lessSpecific(n.Link, p.Link) && !d.isNoPort(p.A) && !d.isNoPort(p.B) {
+			if lessSpecific(n.Link, p.Link) && !d.isNoPort(p.A) && !d.isNoPort(p.B) || d.stillThere(p, n.Link) {
 				k := *p
 				k.Status, k.Missing, k.LastSeen = LinkUp, 0, d.o.Now
 				seen[p.ID] = true
@@ -901,8 +902,10 @@ func (d *differ) inResult(id string) bool {
 // sameCable finds a stored link (not in this cycle's result) that is l reported
 // more or less precisely: they share a named port and reach the same device at the
 // other end, where one of the two far ports is unknown, or an end is named by its
-// port in one and by the bond that port is in in the other.
+// port in one and by the bond that port is in in the other. One that names the same
+// port goes before one that is only on the same bond.
 func (d *differ) sameCable(l model.Link, seen, consumed map[string]bool) *Link {
+	var onBond *Link
 	for i := range d.prev.Links {
 		p := &d.prev.Links[i]
 		if seen[p.ID] || consumed[p.ID] || p.Source == model.LinkManual || d.inResult(p.ID) {
@@ -912,12 +915,17 @@ func (d *differ) sameCable(l model.Link, seen, consumed map[string]bool) *Link {
 			for _, mine := range [][2]model.Endpoint{{l.A, l.B}, {l.B, l.A}} {
 				if pair[0].Interface != "" && d.samePort(pair[0], mine[0]) && pair[1].DeviceID == mine[1].DeviceID &&
 					(pair[1].Interface == "" || mine[1].Interface == "" || d.samePort(pair[1], mine[1])) {
-					return p
+					if sharesPort(p.Link, l) {
+						return p
+					}
+					if onBond == nil {
+						onBond = p
+					}
 				}
 			}
 		}
 	}
-	return nil
+	return onBond
 }
 
 // twice: p is l's cable once more. Both name the same port, which holds one cable, and
@@ -955,6 +963,24 @@ func (d *differ) isBond(e model.Endpoint) bool {
 	return d.isABond[e.DeviceID+"|"+e.Interface]
 }
 
+// stillThere: l only names the bond where p names the port in it. Which port it is was
+// worked out before, from what went through the cable, and holds for as long as the
+// cable is up: that it can't be told in one cycle doesn't make it unknown.
+func (d *differ) stillThere(p *Link, l model.Link) bool {
+	if p.Source != model.LinkLLDP || p.Status != LinkUp || p.Missing > 0 {
+		return false
+	}
+	for _, x := range [][2]model.Endpoint{{p.A, p.B}, {p.B, p.A}} {
+		for _, y := range [][2]model.Endpoint{{l.A, l.B}, {l.B, l.A}} {
+			if x[0].DeviceID == y[0].DeviceID && d.isBond(y[0]) && d.bondOf(x[0]) == y[0].Interface && !d.down[x[0].DeviceID+"|"+x[0].Interface] &&
+				x[1].DeviceID == y[1].DeviceID && x[1].Interface == y[1].Interface {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // isNoPort: the end is an interface its device has, but that has no socket.
 func (d *differ) isNoPort(e model.Endpoint) bool {
 	d.readInterfaces()
@@ -965,9 +991,10 @@ func (d *differ) readInterfaces() {
 	if d.bonds != nil {
 		return
 	}
-	d.bonds, d.isABond, d.noPort = map[string]string{}, map[string]bool{}, map[string]bool{}
+	d.bonds, d.isABond, d.noPort, d.down = map[string]string{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, i := range d.res.Interfaces {
 		dev := d.mapping[i.DeviceID]
+		d.down[dev+"|"+i.Name] = !i.OperUp
 		if i.Name != "" && i.BondParent != "" {
 			d.bonds[dev+"|"+i.Name] = i.BondParent
 			d.isABond[dev+"|"+i.BondParent] = true
