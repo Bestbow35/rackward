@@ -35,8 +35,9 @@ func jsVar(page, name string) (any, error) {
 }
 
 type jsParser struct {
-	s string
-	i int
+	s     string
+	i     int
+	depth int
 }
 
 func (p *jsParser) peek() byte {
@@ -92,8 +93,16 @@ func (p *jsParser) value() (any, error) {
 	return n, nil
 }
 
+// maxDepth is far more than the pages use (2). Without a limit a hostile
+// page overflows the stack, which ends the process: recover can't stop that.
+const maxDepth = 16
+
 // list reads items up to the closing bracket.
 func (p *jsParser) list(end byte, item func() error) error {
+	if p.depth++; p.depth > maxDepth {
+		return errors.New("nested too deep")
+	}
+	defer func() { p.depth-- }()
 	p.i++
 	for {
 		if p.peek() == end {

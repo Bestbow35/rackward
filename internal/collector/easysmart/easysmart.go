@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -111,16 +112,20 @@ func (c *Collector) Parse(raw collector.Raw) (*collector.Snapshot, error) { retu
 // Fetch signs in, reads the pages and signs out again. It keeps each page's
 // variables as JSON, not the page.
 func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
-	if err := c.login(ctx); err != nil {
+	err := c.login(ctx)
+	// While signed in, everyone at Rackward's address is: always sign out,
+	// also when the scan was cancelled or the answer to the sign-in got lost.
+	// Not after a refusal: that could sign out a person at this address.
+	if err == nil || errors.As(err, new(noAnswer)) {
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			_, _ = httpx.Get(ctx, c.hc, c.base+logoutPath)
+		}()
+	}
+	if err != nil {
 		return nil, err
 	}
-	// While signed in, everyone at Rackward's address is: always sign out,
-	// also when the scan was cancelled.
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		_, _ = httpx.Get(ctx, c.hc, c.base+logoutPath)
-	}()
 	raw := collector.Raw{}
 	var missing []string
 	for _, p := range pages {
@@ -185,6 +190,11 @@ func (c *Collector) login(ctx context.Context) error {
 	return err
 }
 
+// noAnswer: the sign-in was sent, but the answer didn't come.
+type noAnswer struct{ error }
+
+func (e noAnswer) Unwrap() error { return e.error }
+
 var errPassword = errors.New("the switch refused the user name or password")
 
 // signIn sends what the switch's own page sends, in its order (cpassword is
@@ -198,7 +208,10 @@ func (c *Collector) signIn(ctx context.Context, password string) error {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	body, _, err := httpx.Do(c.hc, req)
 	if body, err = signInPage(body, err); err != nil {
-		return err
+		if op := (*net.OpError)(nil); errors.As(err, &op) && op.Op == "dial" {
+			return err // never sent
+		}
+		return noAnswer{err}
 	}
 	m := logonInfo.FindSubmatch(body)
 	if m == nil {
@@ -227,6 +240,7 @@ type (
 			Name     []string `json:"descriStr" scrub:"name"`
 			MAC      []string `json:"macStr"`
 			IP       []string `json:"ipStr"`
+			Gateway  []string `json:"gatewayStr"`
 			Firmware []string `json:"firmwareStr"`
 			Hardware []string `json:"hardwareStr"`
 		} `json:"info_ds"`
@@ -301,6 +315,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		dev.MACs = []string{mac}
 	}
 	snap.Devices = append(snap.Devices, dev)
+	snap.NoMACTable, snap.Gateway = true, first(sys.Info.Gateway)
 	if dev.MgmtIP != "" {
 		snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: dev.Key, IP: dev.MgmtIP, Source: Kind})
 	}

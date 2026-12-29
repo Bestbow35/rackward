@@ -1,6 +1,7 @@
 package correlate
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -10,7 +11,9 @@ import (
 // A switch without a MAC table (TP-Link Easy Smart, decision 0171): only the
 // tables of the switches around it say where it is.
 func easySmart(key, name string, m int) *sb {
-	return snap(key, "tplink_easysmart").dev(model.Device{Key: "self", Name: name, MACs: []string{mac(m)}}).
+	b := snap(key, "tplink_easysmart")
+	b.s.NoMACTable, b.s.Gateway = true, "10.0.0.1"
+	return b.dev(model.Device{Key: "self", Name: name, MACs: []string{mac(m)}}).
 		port("self", "Port1", "", kind(model.IfRJ45)).port("self", "Port3", "", kind(model.IfRJ45))
 }
 
@@ -31,7 +34,7 @@ func core(ports ...string) *sb {
 }
 
 func TestSwitchWithoutMACTable(t *testing.T) {
-	r := run(t, core("Port5", "Port6").fdb("s", "Port5", mac(8), mac(0x41), mac(0x42), mac(0x7777)).fdb("s", "Port6", mac(0x43)),
+	r := run(t, core("Port5", "Port6").fdb("s", "Port5", mac(8), mac(0x41), mac(0x42)).fdb("s", "Port6", mac(0x43)),
 		easySmart("es", "wall", 8), clients("pc", "tv", "nas"))
 	wantLinks(t, r, "sw-core:Port5-wall:? fdb 50", "sw-core:Port6-nas:? fdb 50", "wall:?-pc:? fdb 50", "wall:?-tv:? fdb 50")
 	if len(r.Suggestions) != 0 {
@@ -86,6 +89,52 @@ func TestSwitchWithoutMACTableCabledByHand(t *testing.T) {
 	// Both, the uplink without the core's port.
 	wantLinks(t, with(link("core", "", "wall", "Port1"), link("wall", "Port3", "pc", "")),
 		"sw-core:?-wall:Port1 manual 100", "wall:?-tv:? fdb 50", "wall:Port3-pc:? manual 100")
+	// By hand, a device nobody knows doesn't matter: the cable is certain.
+	c.fdb("s", "Port5", mac(0x7777))
+	wantLinks(t, with(link("core", "Port5", "wall", "Port1")), "sw-core:Port5-wall:Port1 manual 100", "wall:?-pc:? fdb 50", "wall:?-tv:? fdb 50")
 	// Someone says another port leads there: believed over the table.
 	wantLinks(t, with(link("core", "Port6", "wall", "Port1")), "sw-core:Port6-wall:Port1 manual 100")
+	// Also when wall is alone in it.
+	snaps[0] = core("Port5", "Port6").fdb("s", "Port5", mac(8)).s
+	wantLinks(t, with(link("core", "Port6", "wall", "Port1")), "sw-core:Port6-wall:Port1 manual 100")
+}
+
+// What may be a switch or router in between isn't ignored.
+func TestSwitchWithoutMACTableSomethingBetween(t *testing.T) {
+	held := func() *sb { return core("Port5").fdb("s", "Port5", mac(8), mac(0x41), mac(0x42)) }
+	r := run(t, held().fdb("s", "Port5", mac(0x7777)), easySmart("es", "wall", 8), clients("pc", "tv"))
+	wantLinks(t, r)
+	if n := strings.Join(r.Notes, "\n"); !strings.Contains(n, "wall: not linked: sw-core Port5 also holds 1 unknown MACs") {
+		t.Errorf("notes = %q", n)
+	}
+	// The router, known only as a client: it has the gateway's address.
+	wantLinks(t, run(t, held(), easySmart("es", "wall", 8), clients("pc", "isp").addr("isp", "10.0.0.1")))
+	// A switch whose own table couldn't be read this time isn't such a switch.
+	es := easySmart("es", "wall", 8)
+	es.s.NoMACTable = false
+	wantLinks(t, run(t, held(), es, clients("pc", "tv")))
+}
+
+// Another switch's table decides which side of it the switch is on.
+func TestSwitchWithoutMACTableWrongSide(t *testing.T) {
+	ap := snap("ap", "unifi").dev(model.Device{Key: "ap", Kind: model.KindAP, Name: "ap", MACs: []string{mac(7)}})
+	// core: sw-b on 5, wall and an AP on 6, pc on 7. sw-b forgot core's own MAC.
+	b := func(m ...string) *sb {
+		return snap("b", "snmp").dev(model.Device{Key: "B", Name: "sw-b", MACs: []string{mac(2)}}).port("B", "9", "").fdb("B", "9", m...)
+	}
+	c := func(p5 ...string) *sb {
+		return core("Port5", "Port6", "Port7").fdb("s", "Port5", p5...).fdb("s", "Port6", mac(8), mac(7)).fdb("s", "Port7", mac(0x41))
+	}
+	wantLinks(t, run(t, c(mac(2)), b(mac(8), mac(0x41)), ap, easySmart("es", "wall", 8), clients("pc")), "sw-core:Port7-pc:? fdb 50")
+	// core forgot sw-b as well: still nothing says wall is next to it.
+	wantLinks(t, run(t, c(), b(mac(8), mac(0x41)), ap, easySmart("es", "wall", 8), clients("pc")), "sw-core:Port7-pc:? fdb 50")
+	// On a port of its own on two switches: neither.
+	wantLinks(t, run(t, core("Port5").fdb("s", "Port5", mac(8)), b(mac(8)), easySmart("es", "wall", 8)))
+	// core forgot sw-b, but LLDP says it is on Port5.
+	wantLinks(t, run(t, core("Port5").fdb("s", "Port5", mac(8), mac(0x41)).lldp("s", "Port5", mac(2), "1"),
+		b(mac(8), mac(0x41)).port("B", "1", ""), easySmart("es", "wall", 8), clients("pc")),
+		"sw-b:1-sw-core:Port5 lldp 80", "sw-b:9-wall:? fdb 50", "wall:?-pc:? fdb 50")
+	// A device linked to a port of its own isn't behind wall as well.
+	wantLinks(t, run(t, core("Port5", "Port7").fdb("s", "Port5", mac(8), mac(0x41)).fdb("s", "Port7", mac(0x41)), easySmart("es", "wall", 8), clients("pc")),
+		"sw-core:Port5-wall:? fdb 50", "sw-core:Port7-pc:? fdb 50")
 }

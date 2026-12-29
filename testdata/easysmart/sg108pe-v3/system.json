@@ -9,6 +9,9 @@
     "ipStr": [
       "10.0.1.10"
     ],
+    "gatewayStr": [
+      "10.0.1.1"
+    ],
     "firmwareStr": [
       "1.0.0 Build 20200415 Rel.54962"
     ],

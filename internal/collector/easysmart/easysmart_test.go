@@ -39,6 +39,7 @@ type fake struct {
 	e        bool   // refuse with 401, as the SG108E does; the SG108PE says 200
 	forms    []string
 	errType  int
+	onLogin  func()
 	pages    map[string]string
 	loggedIn bool
 	seen     []string
@@ -62,6 +63,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			code = 1
 		}
 		f.loggedIn = code == 0
+		if f.onLogin != nil {
+			f.onLogin()
+		}
 		if f.e && code != 0 {
 			w.WriteHeader(http.StatusUnauthorized)
 		}
@@ -171,6 +175,22 @@ func TestLogsOutAfterAnError(t *testing.T) {
 	}
 }
 
+// The switch took the sign-in, but its answer got lost: sign out all the same.
+func TestLogsOutWhenTheAnswerIsLost(t *testing.T) {
+	f := newFake()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.onLogin = func() { cancel(); panic(http.ErrAbortHandler) }
+	if _, err := start(t, f, "s3cret").Fetch(ctx); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("err = %v", err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if want := []string{"POST /logon.cgi", "GET /Logout.htm"}; !slices.Equal(f.seen, want) || f.loggedIn {
+		t.Errorf("asked for %q, signed in: %v", f.seen, f.loggedIn)
+	}
+}
+
 func TestVLANs(t *testing.T) {
 	// 802.1Q off: whatever the pages still hold says nothing.
 	f := newFake()
@@ -197,9 +217,10 @@ func TestVLANs(t *testing.T) {
 }
 
 func TestBadPages(t *testing.T) {
-	for _, page := range []string{"var all_info = {", "var all_info = {a:[1,", "var all_info = {a:[1}", `var all_info = {a:"x`, "var all_info = {:1}", "var all_info = {a:0xZZ}", "all_info"} {
+	for _, page := range []string{"var all_info = {", "var all_info = {a:[1,", "var all_info = {a:[1}", `var all_info = {a:"x`, "var all_info = {:1}", "var all_info = {a:0xZZ}", "all_info",
+		"var all_info = " + strings.Repeat("[", 30<<20), "var all_info = " + strings.Repeat("{a:", 10<<20)} {
 		if v, err := jsVar(page, "all_info"); err == nil {
-			t.Errorf("%q = %v", page, v)
+			t.Errorf("%.40q = %v", page, v)
 		}
 	}
 	if v, err := jsVar("var n = {a:[\n'x',\n\"y\",\n\"it's\"\n],b:-1};", "n"); err != nil || fmt.Sprint(v) != "map[a:[x y it's] b:-1]" {
@@ -229,7 +250,7 @@ func fixture(t *testing.T, dir string) *collector.Snapshot {
 // A real TL-SG108PE V3 (scrubbed), 2026-12-28.
 func TestRecordedSG108PE(t *testing.T) {
 	s := fixture(t, "sg108pe-v3")
-	if d := s.Devices[0]; d.Model != "TL-SG108PE" || d.OSVersion != "1.0.0 Build 20200415 Rel.54962" || len(d.MACs) != 1 || d.MgmtIP == "" {
+	if d := s.Devices[0]; d.Model != "TL-SG108PE" || d.OSVersion != "1.0.0 Build 20200415 Rel.54962" || len(d.MACs) != 1 || d.MgmtIP == "" || !s.NoMACTable || s.Gateway != "10.0.1.1" {
 		t.Errorf("device = %+v", d)
 	}
 	var got []string

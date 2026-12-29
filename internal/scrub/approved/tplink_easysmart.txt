@@ -10,6 +10,7 @@ field system.json: .info_ds.firmwareStr[]
 field system.json: .info_ds.firmwareStr[] = #.#.# Build # Rel.#
 field system.json: .info_ds.hardwareStr[]
 field system.json: .info_ds.hardwareStr[] = TL-SG#PE #.#
+field system.json: .info_ds.gatewayStr[]
 field system.json: .info_ds.ipStr[]
 field system.json: .info_ds.macStr[]
 field vlans.json: .qvlan_ds.state

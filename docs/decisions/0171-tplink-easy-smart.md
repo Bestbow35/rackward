@@ -30,14 +30,20 @@ uncompressed. A real SG108E and SG108PE V3 were read in December 2026 and answer
   other methods is not enough. The collector requests the four pages above and `Logout.htm`, from one list in the code, and may post only to
   `logon.cgi`. A test fails if it asks for anything else.
 - **Log in, read, log out, every cycle.** The V3 firmware sets no cookie, so the switch most likely knows a session by the client's IP address:
-  while Rackward is logged in, anyone else on its address would be too. Logging out keeps that short. The switch limits how many may be logged in, and says so
+  while Rackward is logged in, anyone else on its address would be too. Logging out keeps that short, also when the answer to the login got lost. The switch limits how many may be logged in, and says so
   (`errType` 3 and 4): reported as that, not as a wrong password. So is an SG108PE that wants a new password first (6).
 - **Speeds** from the page's own list: 0 no link, 2–3 10, 4–5 100, 6 1000 Mbps. Any other code is unknown.
 - **VLANs only when 802.1Q is on.** The PVID is the untagged VLAN, tagged members are the tagged ones. Port-based and MTU VLANs are not reported.
-- **A new linking rule for a managed switch without a MAC table.** When a port of another switch has learned this switch's MAC, has no LLDP or LACP
-  evidence, and holds no other switch, router or access point, the two are linked (`fdb`, 50; this switch's port unknown). The other known devices on that port are put behind it,
-  port unknown, as for an unmanaged switch added by hand. A cable added by hand always wins. When more than one port qualifies, none is chosen.
-  The rule holds for every switch without a MAC table, not only these.
+- **A new linking rule for a managed switch that never shows a MAC table.** When a port of another switch has learned this switch's MAC, has no LLDP
+  or LACP evidence, and holds no other switch, router or access point, the two are linked (`fdb`, 50; this switch's port unknown). The other devices
+  on that port are put behind it, port unknown, as for an unmanaged switch added by hand. A cable added by hand always wins. When more than one port
+  qualifies, none is chosen. Only this rule places such a switch, also when it is alone on the port. When unsure there is no link:
+  - **A MAC nobody knows on that port stops it**: it could be a switch or router in between. The link notes say so. This places fewer switches; a
+    cable by hand solves it, and then the devices behind it are placed too.
+  - **What has the switch's gateway address counts as a router**, also when a source lists it as an ordinary client.
+  - **The other tables must agree**: each other switch that knows this one must see it through the port that leads to the chosen switch.
+  - **The source says that it never shows a table** (`Snapshot.NoMACTable`). A switch whose table couldn't be read this time is not one of these, or
+    the map would change for one scan.
 - **The limit is shown.** The collector warns that the switch has no MAC table, so which device is on which port has to be added by hand.
 
 ## Not included

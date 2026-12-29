@@ -1340,7 +1340,8 @@ collectors:
 - **Its place on the map** comes from the other switches: when one port holds this switch's MAC and no other switch, router or access point, the two
   are linked, and the other devices on that port are put behind it. So add the switch or router next to it as a source too.
 - **The devices behind it have no port.** Add a cable by hand (§9a) to give one its port. It then counts instead of the guess.
-- **Not linked:** an access point or a second switch behind the same port makes it unclear what is behind what. Add the cable between the two switches by hand.
+- **Not linked:** an access point or a second switch behind the same port makes it unclear what is behind what.
+  So does a device no source knows, because it could be a switch in between. Add the cable between the two switches by hand.
 - Port-based and MTU VLANs aren't read, only 802.1Q.
 
 ---

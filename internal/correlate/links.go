@@ -181,12 +181,13 @@ func (s *state) behindUnmanaged(manual []cand) []cand {
 	return out
 }
 
-// aroundTableless places the switches that show no MAC table (TP-Link Easy
-// Smart, decision 0171) by the tables around them: when exactly one port of
-// all switches holds such a switch and no other switch, router or AP, the two
-// are linked, and the other known devices on that port are behind it (fdb,
-// 50; its own ports unknown). Cables added by hand say more: one to a switch
-// names the uplink, and a device with one isn't placed again.
+// aroundTableless places the switches that never show a MAC table (TP-Link
+// Easy Smart, decision 0171) by the tables around them. Such a switch is
+// linked to the one port that holds it and no other switch, router or AP, nor
+// a device nobody knows (it could be one), when no other table contradicts
+// it. The other devices on that port are then behind it (fdb, 50; its own
+// ports unknown). Cables added by hand say more: one to a switch names the
+// uplink, and a device with one isn't placed again.
 func (s *state) aroundTableless(cands, manual []cand, covered map[end]bool) []cand {
 	placed := map[string]bool{} // LLDP or LACP says where it is
 	for _, c := range cands {
@@ -200,6 +201,7 @@ func (s *state) aroundTableless(cands, manual []cand, covered map[end]bool) []ca
 		byHand[c.b.dev] = append(byHand[c.b.dev], c.a)
 	}
 	uplinks := map[string][]end{}
+	unsure := map[string]string{} // why a port wasn't taken
 	for _, k := range s.fdbKeys {
 		t := s.onlyTableless(s.fdbViews[k])
 		if k.port == "" || t == "" || placed[t] {
@@ -213,8 +215,23 @@ func (s *state) aroundTableless(cands, manual []cand, covered map[end]bool) []ca
 				at = at || e.dev == k.dev && s.agrees(e, k)
 			}
 		}
-		if cabled && at || !cabled && !s.coveredPort(covered, k) {
+		switch n := len(s.fdbViews[k].unknownMACs); {
+		case cabled:
+			if at {
+				uplinks[t] = append(uplinks[t], k)
+			}
+		case s.coveredPort(covered, k):
+		case n > 0:
+			unsure[t] = fmt.Sprintf("%s %s also holds %d unknown MACs, and one could be a switch or router in between", s.name(k.dev), k.port, n)
+		case !s.nextTo(k, t, cands):
+			unsure[t] = fmt.Sprintf("another switch's MAC table doesn't show it behind %s %s", s.name(k.dev), k.port)
+		default:
 			uplinks[t] = append(uplinks[t], k)
+		}
+	}
+	for _, t := range sortedKeys(unsure) {
+		if len(uplinks[t]) == 0 {
+			s.notes = append(s.notes, fmt.Sprintf("%s: not linked: %s", s.name(t), unsure[t]))
 		}
 	}
 	var out []cand
@@ -225,14 +242,13 @@ func (s *state) aroundTableless(cands, manual []cand, covered map[end]bool) []ca
 		}
 		k := uplinks[t][0]
 		v := s.fdbViews[k]
-		// On its own there, fdbLinks has linked it already.
-		if !slices.ContainsFunc(byHand[t], func(e end) bool { return e.dev == k.dev }) && len(v.known)+v.unknown > 1 {
+		if !slices.ContainsFunc(byHand[t], func(e end) bool { return e.dev == k.dev }) {
 			out = append(out, cand{a: k, b: end{t, s.farPort(t, v.known[t])}, src: model.LinkFDB, conf: model.ConfFDB,
 				evidence: []string{fmt.Sprintf("MAC table: %s %s holds %s (%s) and no other switch, router or access point",
 					s.name(k.dev), k.port, s.name(t), strings.Join(v.known[t], ","))}})
 		}
 		for _, host := range sortedKeys(v.known) {
-			if host == t || len(byHand[host]) > 0 {
+			if host == t || len(byHand[host]) > 0 || s.linkedElsewhere(k, host, cands) {
 				continue
 			}
 			out = append(out, cand{a: end{t, ""}, b: end{host, s.farPort(host, v.known[host])}, src: model.LinkFDB, conf: model.ConfFDB,
@@ -243,15 +259,47 @@ func (s *state) aroundTableless(cands, manual []cand, covered map[end]bool) []ca
 	return out
 }
 
+// nextTo: every other switch that knows t sees it through the port that also
+// leads to k's switch. One that sees the two on different ports sits between
+// them; one that doesn't see k's switch at all can't tell.
+func (s *state) nextTo(k end, t string, cands []cand) bool {
+	for _, o := range s.fdbKeys {
+		if v := s.fdbViews[o]; o.dev == k.dev || len(v.known[t]) == 0 || len(v.known[k.dev]) > 0 {
+			continue
+		}
+		if !slices.ContainsFunc(cands, func(c cand) bool {
+			return c.a.dev == k.dev && c.b.port != "" && s.agrees(c.b, o) || c.b.dev == k.dev && c.a.port != "" && s.agrees(c.a, o)
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// linkedElsewhere: the same network card of the host is linked to another
+// port already.
+func (s *state) linkedElsewhere(k end, host string, cands []cand) bool {
+	return slices.ContainsFunc(cands, func(c cand) bool {
+		e := c.a
+		if e.dev == host {
+			e = c.b
+		} else if c.b.dev != host {
+			return false
+		}
+		v := s.fdbViews[e]
+		return e != k && v != nil && slices.ContainsFunc(v.known[host], func(m string) bool { return slices.Contains(s.fdbViews[k].known[host], m) })
+	})
+}
+
 // onlyTableless is the switch without a MAC table in the view, when it is
 // the only switch, router or AP there.
 func (s *state) onlyTableless(v *fdbView) string {
 	found := ""
 	for id := range v.known {
-		if !s.isInfra(id) {
+		if !s.isInfra(id) && !s.gateways[id] {
 			continue
 		}
-		if found != "" || s.fdbDevs[id] || s.devs[id].Kind != model.KindSwitch {
+		if found != "" || !s.tableless[id] {
 			return ""
 		}
 		found = id
@@ -588,6 +636,19 @@ func (s *state) buildFDBViews(res *Result) {
 			}
 		}
 	}
+	for si, sn := range s.snaps {
+		if !sn.NoMACTable {
+			continue
+		}
+		for _, d := range sn.Devices {
+			if ri, ok := s.byKey[key(si, d.Key)]; ok && !s.fdbDevs[s.recs[ri].id] {
+				s.tableless[s.recs[ri].id] = true
+			}
+		}
+		for _, id := range s.byIP[sn.Gateway] {
+			s.gateways[s.physical(id)] = true
+		}
+	}
 	s.fdbViews = views
 	s.fdbKeys = make([]end, 0, len(views))
 	for k := range views {
@@ -661,6 +722,9 @@ func (s *state) fdbLinks(covered map[end]bool) []cand {
 		}
 		if s.fdbDevs[host] {
 			continue // a switch: only the two-sided rule above may link it
+		}
+		if s.tableless[host] {
+			continue // aroundTableless places it
 		}
 		rport := s.farPort(host, v.known[host])
 		out = append(out, cand{
