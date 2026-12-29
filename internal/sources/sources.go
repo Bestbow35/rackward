@@ -358,6 +358,14 @@ var specs = []KindSpec{
 			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true, Help: "On the server: headscale apikeys create --expiration 365d"},
 			insecureField,
 		}},
+	{Kind: "netbird", Label: "NetBird",
+		Help: "A NetBird network, hosted or on your own server: every machine in it, what is open through which one, and sign-ins that run out soon, with a token that can only look (setup guide §11d).",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://api.netbird.io",
+				Help: "The hosted service: https://api.netbird.io. Your own server: the address of its dashboard."},
+			{Name: "token", Label: "Access token", Type: "password", Secret: true, Required: true, Help: "Of a service user with the role Auditor or User, not Admin"},
+			insecureField,
+		}},
 	{Kind: "pangolin", Label: "Pangolin",
 		Help: "The public names and ports of a Pangolin server, where each one leads and whether visitors must sign in first, with an API key that can only list them (setup guide §11b). GET only.",
 		Fields: []Field{
@@ -645,6 +653,7 @@ func (c *Catalog) configEntries() []struct {
 	add("cloudflare", cc.Cloudflare)
 	add("pangolin", cc.Pangolin)
 	add("headscale", cc.Headscale)
+	add("netbird", cc.NetBird)
 	add("openwrt", cc.OpenWrt)
 	add("opnsense", cc.OPNsense)
 	add("pfsense", cc.PfSense)

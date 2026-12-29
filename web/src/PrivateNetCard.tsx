@@ -1,4 +1,4 @@
-// Private networks over the internet (decision 0178): on the server's page every machine in it, on a machine's page what it
+// Private networks over the internet (decisions 0178, 0179): on the server's page every machine in it, on a machine's page what it
 // is there. Draws nothing for other devices. Refetches after every cycle.
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, type NetMachine, type PrivateNetDTO } from "./api";
@@ -18,13 +18,14 @@ function State({ m }: { m: NetMachine }) {
 }
 
 function KeyEnd({ m }: { m: NetMachine }) {
-  if (m.ephemeral) return <span className="muted" title="Headscale forgets it when it leaves">while it is connected</span>;
+  if (m.ephemeral) return <span className="muted" title="Forgotten when it leaves">while it is connected</span>;
   if (!m.key_expires) return <span className="muted">no end</span>;
   const left = Date.parse(m.key_expires) - Date.now();
-  if (left <= 0) return <span className="bad">expired {timeAgo(m.key_expires)}</span>;
-  return <span className={left < 14 * 86_400_000 ? "warn-text" : ""}>{day(m.key_expires)}</span>;
+  if (left <= 0) return <span className={m.key_short ? "muted" : "bad"}>expired {timeAgo(m.key_expires)}</span>;
+  return <span className={!m.key_short && left < 14 * 86_400_000 ? "warn-text" : ""}>{day(m.key_expires)}</span>;
 }
 
+const ends = (n: PrivateNetDTO) => (n.kind === "netbird" ? "Sign-in ends" : "Key ends");
 const internet = (yes?: boolean) => (yes ? ["the internet"] : []);
 const opened = (m: NetMachine) => [...(m.routes ?? []), ...internet(m.exit_node)];
 const offered = (m: NetMachine) => [...(m.waiting ?? []), ...internet(m.exit_waiting)];
@@ -48,10 +49,10 @@ function Server({ n }: { n: PrivateNetDTO }) {
           <thead>
             <tr>
               <th>Machine</th>
-              <th>Addresses</th>
+              <th>Address</th>
               <th>State</th>
               <th>Opens to the others</th>
-              <th>Key ends</th>
+              <th>{ends(n)}</th>
             </tr>
           </thead>
           <tbody>
@@ -62,10 +63,8 @@ function Server({ n }: { n: PrivateNetDTO }) {
                   {m.device_name && m.device_name.toLowerCase() !== m.name.toLowerCase() && <span className="muted small"> ({m.device_name})</span>}
                   {m.owner && <span className="muted small"> · {m.owner}</span>}
                 </td>
-                <td className="mono small">
-                  {m.addresses.map((a) => (
-                    <div key={a}>{a}</div>
-                  ))}
+                <td className="mono small" title={m.addresses.join("\n")}>
+                  {m.addresses[0]}
                 </td>
                 <td className="small">
                   <State m={m} />
@@ -126,7 +125,7 @@ function Member({ n, m }: { n: PrivateNetDTO; m: NetMachine }) {
           <dd className="mono">{m.addresses.join(", ")}</dd>
         </div>
         <div>
-          <dt>Key ends</dt>
+          <dt>{ends(n)}</dt>
           <dd>
             <KeyEnd m={m} />
           </dd>
@@ -160,7 +159,8 @@ export function PrivateNetCard({ deviceId, refresh }: { deviceId: string; refres
   return (
     <>
       {list.map((n) => {
-        const me = n.machines.find((m) => m.device_id === deviceId);
+        const mine = n.machines.filter((m) => m.device_id === deviceId);
+        const me = mine.find((m) => m.online) ?? mine[0]; // one that joined twice: the entry in use
         return (
           <Fragment key={n.source}>
             {me && <Member n={n} m={me} />}

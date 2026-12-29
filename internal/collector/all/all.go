@@ -10,6 +10,7 @@ import (
 	_ "github.com/Bestbow35/rackward/internal/collector/headscale"    // Headscale (decision 0178)
 	_ "github.com/Bestbow35/rackward/internal/collector/kubernetes"   // Kubernetes / K3s REST API
 	_ "github.com/Bestbow35/rackward/internal/collector/mikrotik"     // RouterOS v7 REST
+	_ "github.com/Bestbow35/rackward/internal/collector/netbird"      // NetBird (decision 0179)
 	_ "github.com/Bestbow35/rackward/internal/collector/nodeexporter" // plain Linux hosts (decision 0156)
 	_ "github.com/Bestbow35/rackward/internal/collector/nut"          // Network UPS Tools (M21)
 	_ "github.com/Bestbow35/rackward/internal/collector/omada"        // TP-Link Omada (decision 0175)

@@ -1,0 +1,22 @@
+[
+ {
+  "id": "network-1",
+  "routers": [
+   {
+    "enabled": true,
+    "peer": "peer-3",
+    "peer_groups": null
+   }
+  ],
+  "resources": [
+   {
+    "address": "10.77.0.0/24",
+    "enabled": true
+   },
+   {
+    "address": "nas.example.com",
+    "enabled": true
+   }
+  ]
+ }
+]

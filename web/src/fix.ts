@@ -87,6 +87,16 @@ export function healthFix(h: HealthDTO): FixStep[] {
         { title: "Restart the tunnel", text: `On ${h.device_name}, stop and start ${h.name} in its VPN settings, then read its log for a refused key or a name that isn't found.`, warn: "Whatever is sent through this tunnel has no connection, or goes around it, while it is down." },
       ];
     case "vpn_key":
+      if (h.source === "netbird")
+        return h.name === "Rackward's API key"
+          ? [
+              { title: "Make a new token", text: "In NetBird: Team → Service Users → the one for Rackward → Create Access Token. Then put it in this source on the Sources page. The old one stops working by itself.", link: { to: href({ page: "sources" }), label: "Open Sources" } },
+            ]
+          : [
+              { title: "Sign in again on that machine", text: `On ${h.name}: open the NetBird app and sign in. In a shell:`, code: "netbird up", warn: "Don't do this over the private network itself: you lose the connection if the sign-in doesn't go through." },
+              { title: "Or let its sign-in last", text: `For a server nobody sits at. In NetBird: Peers → ${h.name} → switch off its session expiration.` },
+              { title: "Not used any more?", text: "Delete it under Peers, and this goes away." },
+            ];
       return h.name === "Rackward's API key"
         ? [
             { title: "Make a new key", text: "On the Headscale server. Then put it in this source on the Sources page. The old one stops working by itself.", code: "headscale apikeys create --expiration 365d", link: { to: href({ page: "sources" }), label: "Open Sources" } },

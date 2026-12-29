@@ -370,6 +370,12 @@ collectors:
       enabled: false
       url: "https://headscale.example.com"
       api_key: ${RACKWARD_HEADSCALE_KEY}
+  # NetBird (setup guide §11d): the token of a service user with the role Auditor or User.
+  netbird:
+    - name: netbird
+      enabled: false
+      url: "https://api.netbird.io"    # or your own server's address
+      token: ${RACKWARD_NETBIRD_TOKEN}
 
   pangolin:                          # public names and ports, and what a visitor must get past first
     - name: pangolin

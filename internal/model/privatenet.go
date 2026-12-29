@@ -7,13 +7,13 @@ import (
 )
 
 // PrivateNet is a private network over the internet with a server that knows
-// every machine in it: Headscale (decision 0178). Its machines are never
+// every machine in it: Headscale (decision 0178) or NetBird (0179). Its machines are never
 // devices of their own and never merge with one: diff only notes which known
 // device each of them is.
 type PrivateNet struct {
 	DeviceKey string `json:"device_key,omitempty"` // the server, in the snapshot
 	DeviceID  string `json:"device_id,omitempty"`  // set by correlate, then diff
-	Kind      string `json:"kind"`                 // headscale
+	Kind      string `json:"kind"`                 // headscale | netbird
 	Source    string `json:"source"`
 	Version   string `json:"version,omitempty"` // the server's
 
@@ -34,8 +34,13 @@ type NetMachine struct {
 	LastSeen  *time.Time `json:"last_seen,omitempty"`
 	// KeyExpires is when it has to sign in again; nil = never.
 	KeyExpires *time.Time `json:"key_expires,omitempty"`
+	KeyShort   bool       `json:"key_short,omitempty"` // it signs in again all the time, by the owner's choice: nothing to warn about
 	Ephemeral  bool       `json:"ephemeral,omitempty"` // forgotten when it leaves
-	// Routes are the networks behind it that the others may use, Waiting those
+	// MACs and Serial are its own, where the server tells them (NetBird): they
+	// say for certain which device it is.
+	MACs   []string `json:"macs,omitempty"`
+	Serial string   `json:"serial,omitempty"`
+	// Routes are the networks (NetBird: also hosts and domains) behind it that the others may use, Waiting those
 	// it offers and nobody approved. ExitNode: also the internet through it.
 	Routes      []string `json:"routes,omitempty"`
 	Waiting     []string `json:"waiting,omitempty"`

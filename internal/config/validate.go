@@ -489,6 +489,13 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".api_key", x.APIKey)
 		}
 	}
+	for i, x := range c.Collectors.NetBird {
+		p := fmt.Sprintf("collectors.netbird[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".token", x.Token)
+		}
+	}
 	for i, x := range c.Collectors.Pangolin {
 		p := fmt.Sprintf("collectors.pangolin[%d]", i)
 		checkHTTP(p, x.Common)

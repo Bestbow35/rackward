@@ -70,7 +70,7 @@ func (s *server) sourceList(w http.ResponseWriter, r *http.Request) {
 // sourceLogos: the bundled icon of each source kind that is one product; the others get a drawn one in the UI.
 var sourceLogos = map[string]string{
 	"adguard": "adguard", "caddy": "caddy", "cisco": "cisco", "cloudflare": "cloudflared", "docker": "docker", "esxi": "esxi", "fritzbox": "fritzbox",
-	"kubernetes": "kubernetes", "mikrotik": "routeros", "node_exporter": "prometheus", "npm": "nginx-proxy-manager", "nut": "nut", "omada": "omada", "headscale": "headscale", "duplicati": "duplicati", "kopia": "kopia", "backrest": "backrest", "urbackup": "urbackup", "openwrt": "openwrt",
+	"kubernetes": "kubernetes", "mikrotik": "routeros", "node_exporter": "prometheus", "npm": "nginx-proxy-manager", "nut": "nut", "omada": "omada", "headscale": "headscale", "netbird": "netbird", "duplicati": "duplicati", "kopia": "kopia", "backrest": "backrest", "urbackup": "urbackup", "openwrt": "openwrt",
 	"opnsense": "opnsense", "pbs": "proxmox-backup", "pangolin": "pangolin", "komodo": "komodo", "arcane": "arcane", "dockhand": "dockhand", "pfsense": "pfsense", "pihole": "pihole", "portainer": "portainer",
 	"proxmox": "proxmox", "swos": "swos", "synology": "synology", "technitium": "technitium", "traefik": "traefik",
 	"truenas": "truenas", "unifi": "unifi", "unifi_drive": "unifi-drive", "unraid": "unraid", "velop": "linksys",

@@ -66,3 +66,26 @@ func TestPrivateRouteEvents(t *testing.T) {
 		t.Errorf("%s", kinds(evs))
 	}
 }
+
+// Decision 0179: a serial number or a MAC decides before the name, unless two
+// devices have it.
+func TestMachineHardware(t *testing.T) {
+	st := &State{Devices: []Device{
+		{Device: model.Device{ID: "d1", Name: "nas", Serial: "ABC123"}, Present: true},
+		{Device: model.Device{ID: "d2", Name: "desk", MACs: []string{"02:00:00:00:00:02"}}, Present: true},
+		{Device: model.Device{ID: "d3", Name: "x", MACs: []string{"02:00:00:00:00:09"}}, Present: true},
+		{Device: model.Device{ID: "d4", Name: "y", MACs: []string{"02:00:00:00:00:09"}}, Present: true},
+	}}
+	ms := []model.NetMachine{
+		{ID: "1", Name: "desk", Hostname: "desk", Serial: "abc123"},
+		{ID: "2", Name: "other", Hostname: "other", MACs: []string{"02:00:00:00:00:02"}},
+		{ID: "3", Name: "z", Hostname: "z", MACs: []string{"02:00:00:00:00:09"}},
+		{ID: "4", Name: "y", Hostname: "y", MACs: []string{"02:00:00:00:00:09"}},
+	}
+	tellMachines(ms, st)
+	for i, want := range []string{"d1", "d2", "", "d4"} {
+		if ms[i].DeviceID != want {
+			t.Errorf("%s is %q, want %q", ms[i].Name, ms[i].DeviceID, want)
+		}
+	}
+}

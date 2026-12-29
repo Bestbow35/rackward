@@ -1,0 +1,16 @@
+[
+ {
+  "enabled": true,
+  "peer": "peer-3",
+  "peer_groups": null,
+  "network": "10.78.0.0/24",
+  "domains": null
+ },
+ {
+  "enabled": true,
+  "peer": "peer-3",
+  "peer_groups": null,
+  "network": "0.0.0.0/0",
+  "domains": null
+ }
+]

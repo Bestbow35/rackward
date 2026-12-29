@@ -43,6 +43,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
     - 11a. [The start page (Home)](#11a-the-start-page-home)
     - 11b. [Reverse proxies, tunnels and certificates](#11b-reverse-proxies-tunnels-and-certificates)
     - 11c. [Headscale](#11c-headscale)
+    - 11d. [NetBird](#11d-netbird)
 12. [Alerts](#12-alerts)
 13. [Media stack (Seerr, Sonarr, Radarr, …)](#13-media-stack-seerr-sonarr-radarr-)
 14. [Health (disks, pools, storage, backups)](#14-health-disks-pools-storage-backups)
@@ -72,6 +73,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Traefik (§11b) | Traefik 3.6.25 (a contributor's) | ✅ 57 routers: 47 listed, the other 10 rightly left out (internal services, a second router for the same address, a `HostRegexp` without a name) (2026-12-27) |
 | Caddy (§11b) | Caddy 2.6.2 (Debian's) and 2.11.9 | ✅ the read-only window (changes and other paths answer 403); one and several names, wildcard sites, `handle_path`, two targets, an HTTPS target, a login in front, other ports; certificates of its local CA (2026-12-28) |
 | Headscale (§11c) | Headscale 0.29.9 with four Tailscale clients | ✅ machines, connected or not, approved and waiting routes, keys that end soon or ended, Rackward's own key, a wrong key, an event for a newly approved route (2026-12-28). ⚠️ matching with known devices: the demo only; versions before 0.29: from its release notes |
+| NetBird (§11d) | NetBird 0.86.1, own server, with four clients | ✅ machines, a network with a subnet and a host name, an older route, an exit node, a user's sign-in with its end, the token's end, a wrong token, changes refused to the roles Auditor and User (2026-12-28). ⚠️ the hosted service, routers given as groups, the newer exit node list: from its API description; matching by MAC or serial number: tests only |
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19); qBittorrent 5.3 read, paused and resumed (2026-12-28) |
@@ -2432,6 +2434,42 @@ collectors:
 - **Exposure** lists the approved routes and exit nodes under *Open to your private network*, and a new one raises an event. What your Headscale policy forbids isn't taken into account.
 - **Keys:** a warning 14 days before one ends, and again 3 days before (`health.cert_warn`, `health.cert_degraded`), for Rackward's own key too. Machines that signed in as *ephemeral* are left out, and so is a key
   that ended more than 30 days ago.
+
+---
+
+## 11d. NetBird
+
+**Rackward reads,** from the hosted service or your own server: every machine in the network, whether it is connected, its addresses there, what is open through it, and when its sign-in ends (decision 0179).
+
+### Create a read-only token
+In NetBird, as owner or admin:
+1. **Team → Service Users → Create Service User.** Name `rackward`, role **Auditor**, or **User** where Auditor isn't offered: a service user with either can look at everything and change nothing. Not Admin.
+2. Open that user → **Create Access Token**, up to 365 days. It is shown only once. Copy it to `RACKWARD_NETBIRD_TOKEN`.
+
+### Verify
+```sh
+curl -s -H "Authorization: Token $RACKWARD_NETBIRD_TOKEN" https://api.netbird.io/api/peers | head -c 400
+```
+
+### Config
+
+**In the app (easiest):** Sources → **NetBird** → address and token, **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  netbird:
+    - name: netbird
+      enabled: true
+      url: "https://api.netbird.io"   # or your own server's address
+      token: ${RACKWARD_NETBIRD_TOKEN}
+```
+
+### Notes
+- **Where it shows:** as for Headscale (§11c). With the hosted service it runs on no machine of yours: the list is on the page of a device named after the source.
+- **Which device is which:** by serial number or MAC, then by an address there that the device reports itself, else by host name when exactly one device has it.
+- **Exposure** lists enabled routes, the resources of your networks (subnets, hosts, names) and exit nodes. Which groups your policies let through isn't taken into account.
+- **Sign-ins:** a warning 14 days before one ends, and again 3 days before, only where sign-ins last 30 days or longer. Machines added with a setup key never have to sign in again. The end of Rackward's own token is
+  told when the service user has only that one.
+- **Not kept:** where a machine connects from (its public address and city) and the e-mail addresses of your users.
 
 ---
 

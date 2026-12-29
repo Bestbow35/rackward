@@ -271,6 +271,7 @@ type Collectors struct {
 	UniFi     []UniFi     `yaml:"unifi"`
 	Omada     []Omada     `yaml:"omada"`
 	Headscale []Headscale `yaml:"headscale"`
+	NetBird   []NetBird   `yaml:"netbird"`
 	MikroTik  []MikroTik  `yaml:"mikrotik"`
 	SwOS      []SwOS      `yaml:"swos"`
 	Proxmox   []Proxmox   `yaml:"proxmox"`
@@ -469,6 +470,13 @@ type Pangolin struct {
 type Headscale struct {
 	Common `yaml:",inline"`
 	APIKey string `yaml:"api_key"`
+}
+
+// NetBird is a NetBird network, hosted or on an own server (decision 0179),
+// read with the token of a service user whose role is Auditor or User.
+type NetBird struct {
+	Common `yaml:",inline"`
+	Token  string `yaml:"token"`
 }
 
 // Common fields shared by HTTP-based collectors.

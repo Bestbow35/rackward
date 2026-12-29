@@ -1772,6 +1772,8 @@ export interface NetMachine {
   online: boolean;
   last_seen?: string;
   key_expires?: string;
+  /** It signs in again all the time, by choice: nothing to warn about. */
+  key_short?: boolean;
   ephemeral?: boolean;
   routes?: string[];
   waiting?: string[];

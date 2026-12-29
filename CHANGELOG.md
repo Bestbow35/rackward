@@ -19,6 +19,8 @@ source carries; set it to the new number with the release's section.
 - **TP-Link TL-SG108PE** is in the gear library.
 - **Headscale,** a new choice on the Sources page: see every machine in your private network, whether it is connected, and which of your devices it is. Exposure lists what is open to that network (your home
   network through one machine, or an exit node), and you're told when something new is opened. Two weeks before a machine's key runs out, Rackward warns you. Headscale has no read-only keys; Rackward only reads.
+- **NetBird,** also new on the Sources page, hosted or your own server: the same for a NetBird network, with a token that can't change anything. It also shows single hosts and names opened to the network, and knows
+  your devices by serial number or MAC, so a machine with another name is still recognised.
 
 ## v1.29.0 — 2026-12-28
 

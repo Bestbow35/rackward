@@ -9,9 +9,9 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// Private networks over the internet (decision 0178): Headscale's machines.
+// Private networks over the internet (decision 0178): the machines of Headscale and NetBird (0179).
 
-var privateNetLabels = map[string]string{"headscale": "Headscale", "demo": "Headscale (demo)"}
+var privateNetLabels = map[string]string{"headscale": "Headscale", "netbird": "NetBird", "demo": "Headscale (demo)"}
 
 // PrivateNetDTO is a private network with the known device behind each machine.
 type PrivateNetDTO struct {

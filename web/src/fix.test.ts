@@ -95,6 +95,12 @@ describe("healthFix", () => {
       expect(healthFix(health({ kind, status: "ok", detail: {} })), kind).toEqual([]);
     }
   });
+  it("speaks of the app the machine signs in with", () => {
+    const steps = (source: string, name: string) => JSON.stringify(healthFix(health({ kind: "vpn_key", name, source })));
+    expect(steps("netbird", "desk")).toContain("netbird up");
+    expect(steps("netbird", "desk") + steps("netbird", "Rackward's API key")).not.toMatch(/tailscale|headscale/i);
+    expect(steps("headscale", "desk")).toContain("tailscale up");
+  });
   it("quotes names for the shell", () => {
     expect(quote("tank")).toBe("tank");
     expect(quote("a b; rm -rf /")).toBe("'a b; rm -rf /'");

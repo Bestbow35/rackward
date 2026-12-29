@@ -1,0 +1,86 @@
+[
+ {
+  "id": "peer-1",
+  "name": "desk",
+  "hostname": "desk",
+  "dns_label": "desk.netbird.example.com",
+  "ip": "10.64.0.1",
+  "ipv6": "2001:db8:64::1",
+  "connected": true,
+  "last_seen": "2026-12-29T06:33:39Z",
+  "last_login": "2026-12-29T06:32:40.473045485Z",
+  "user_id": "user-3",
+  "login_expiration_enabled": true,
+  "login_expired": false,
+  "ephemeral": false,
+  "serial_number": "",
+  "network_addresses": [
+   {
+    "mac": "02:00:00:00:64:01"
+   }
+  ]
+ },
+ {
+  "id": "peer-2",
+  "name": "laptop",
+  "hostname": "laptop",
+  "dns_label": "laptop.netbird.example.com",
+  "ip": "10.64.0.2",
+  "ipv6": "2001:db8:64::2",
+  "connected": true,
+  "last_seen": "2026-12-29T06:33:39Z",
+  "last_login": "2026-12-29T06:29:03.02961993Z",
+  "user_id": "",
+  "login_expiration_enabled": false,
+  "login_expired": false,
+  "ephemeral": false,
+  "serial_number": "",
+  "network_addresses": [
+   {
+    "mac": "02:00:00:00:64:02"
+   }
+  ]
+ },
+ {
+  "id": "peer-3",
+  "name": "router-01",
+  "hostname": "router-01",
+  "dns_label": "router-01.netbird.example.com",
+  "ip": "10.64.0.3",
+  "ipv6": "2001:db8:64::3",
+  "connected": true,
+  "last_seen": "2026-12-29T06:33:39Z",
+  "last_login": "2026-12-29T06:29:03.082802832Z",
+  "user_id": "",
+  "login_expiration_enabled": false,
+  "login_expired": false,
+  "ephemeral": false,
+  "serial_number": "",
+  "network_addresses": [
+   {
+    "mac": "02:00:00:00:64:03"
+   }
+  ]
+ },
+ {
+  "id": "peer-4",
+  "name": "web-01",
+  "hostname": "web-01",
+  "dns_label": "web-01.netbird.example.com",
+  "ip": "10.64.0.4",
+  "ipv6": "2001:db8:64::4",
+  "connected": true,
+  "last_seen": "2026-12-29T06:33:39Z",
+  "last_login": "2026-12-29T06:29:02.774992702Z",
+  "user_id": "",
+  "login_expiration_enabled": false,
+  "login_expired": false,
+  "ephemeral": false,
+  "serial_number": "",
+  "network_addresses": [
+   {
+    "mac": "02:00:00:00:64:04"
+   }
+  ]
+ }
+]

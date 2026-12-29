@@ -1,0 +1,8 @@
+[
+ {
+  "settings": {
+   "peer_login_expiration": 3456000,
+   "peer_login_expiration_enabled": true
+  }
+ }
+]

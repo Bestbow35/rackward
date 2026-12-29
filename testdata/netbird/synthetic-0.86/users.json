@@ -1,0 +1,20 @@
+[
+ {
+  "id": "user-1",
+  "name": "admin",
+  "is_current": false,
+  "role": "owner"
+ },
+ {
+  "id": "user-2",
+  "name": "rackward",
+  "is_current": true,
+  "role": "auditor"
+ },
+ {
+  "id": "user-3",
+  "name": "sam",
+  "is_current": false,
+  "role": "user"
+ }
+]
