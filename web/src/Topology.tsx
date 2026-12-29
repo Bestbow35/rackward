@@ -21,6 +21,7 @@ import "@xyflow/react/dist/style.css";
 
 import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type Point, type ServiceDTO, type End, type Ports, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
 import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
+import { t } from "./i18n";
 import { CardEdit, type CardEditor } from "./CardLists";
 import { canFront, compactKinds, DeviceNodeView, frontText, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
 import { speedBands, speedColor, UNKNOWN_SPEED } from "./cables";
@@ -409,14 +410,14 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const facesRef = useRef(faces);
   const showDetailsRef = useRef(showDetails);
   showDetailsRef.current = showDetails;
-  const stacks = useMemo(() => serverCards(servers && showDetails ? topo : null, details, showFronts, faces), [topo, details, servers, showDetails, showFronts, faces]);
+  const stacks = useMemo(() => serverCards(servers ? topo : null, details, showFronts, faces), [topo, details, servers, showFronts, faces]);
   const stacksRef = useRef(stacks);
   stacksRef.current = stacks;
   // How big a device's card is before it is drawn, the size it was given counted in (decision 0123).
   const sizeOf = useCallback((id: string) => {
     const lists = showDetailsRef.current ? detailsRef.current.get(id) : undefined;
-    const card = lists && topoRef.current?.nodes.find((n) => n.id === id)?.card;
-    const panel = lists?.host && stacksRef.current.panels.get(id);
+    const panel = stacksRef.current.panels.get(id);
+    const card = (lists || panel) && topoRef.current?.nodes.find((n) => n.id === id)?.card;
     const added = (panel?.jacks.length ? 44 : 0) + (panel?.controller ? 28 : 0);
     const h = NODE_H + detailsHeight(lists, card) + added;
     return { w: card?.w ?? NODE_W, h: panel && card?.h ? Math.min(h, Math.max(card.h, 214)) : h };
@@ -584,7 +585,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
 
   const takeInventory = useCallback((t: Topo, read: Inventory) => {
     const lists = cardDetails(t.nodes, read.devices, read.services, read.health, serversRef.current);
-    stacksRef.current = serverCards(serversRef.current && showDetailsRef.current ? t : null, lists, showFrontsRef.current, facesRef.current);
+    stacksRef.current = serverCards(serversRef.current ? t : null, lists, showFrontsRef.current, facesRef.current);
     detailsRef.current = lists;
     setDetails(lists);
     inventoryRef.current = read;
@@ -621,7 +622,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         if (edits) for (const s of strays) for (const id of s.ids) void api.setWiFiGroupOut(s.ap, id, true).catch(handleAuthError);
       }
     }
-    const reading = showFrontsRef.current ? readFaces(t, facesRef.current, serversRef.current && showDetailsRef.current).then((f) => ((facesRef.current = f), setFaces(f))) : undefined;
+    const reading = showFrontsRef.current ? readFaces(t, facesRef.current, serversRef.current).then((f) => ((facesRef.current = f), setFaces(f))) : undefined;
     const [read] = await Promise.all([readInventory(inventoryRef.current), reading && Promise.race([reading, new Promise((r) => setTimeout(r, FACES_WAIT))])]);
     takeInventory(t, read);
     const prev = topoRef.current;
@@ -909,7 +910,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const hidden = stacks.owner.has(n.id) || (!sel && !mark &&
           (n.data.device.wifi_only ? !showWiFi : !showClients && compactKinds.has(n.data.device.kind) && !n.data.device.bmc_of));
         const more = showDetails ? details.get(n.id) : undefined;
-        const card = more && cardOf.get(n.id);
+        const card = (more || server) && cardOf.get(n.id);
         const wifi = onWiFi.get(n.id);
         // A Wi-Fi group's devices move only while it is arranged; otherwise with their access point (decision 0062).
         const ap = members.current.get(n.id);
@@ -1980,13 +1981,12 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     serversRef.current = v;
     setPref("rackward.servers", v ? "on" : "off");
     if (topo) takeInventory(topo, inventoryRef.current);
-    if (v && showFronts && showDetails) reload();
+    if (v && showFronts) reload();
   };
   const toggleDetails = () => {
     const v = !showDetails;
     setShowDetails(v);
     setPref("rackward.details", v ? "on" : "off");
-    if (v && servers && showFronts) reload();
   };
   const toggleFeed = () => {
     const v = !feedOpen;
@@ -2167,7 +2167,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   ...(showWiFi || topo?.wifi_more ? [{ label: "All Wi-Fi devices", about: `${topo?.wifi_more ?? 0} on the access points`, on: showWiFi, toggle: toggleWiFi }] : []),
                   { label: "Fold clients", about: "More than 8 on one switch become one card", on: folding, toggle: toggleFold },
                   { label: "Real fronts", about: "Network ports on routers, switches and grouped servers", on: showFronts, toggle: () => (setShowFronts(!showFronts), setPref("rackward.fronts", showFronts ? "off" : "on"), reload()) },
-                  { label: "Server cards", about: "Group each host, controller and guests when lists are visible", on: servers, toggle: toggleServers },
+                  { label: "Server cards", about: t("Keep the host and its controller together, even with lists hidden"), on: servers, toggle: toggleServers },
                   { label: "Lists on cards", about: "What's running, pools and drives", on: showDetails, toggle: toggleDetails },
                   { label: "Port names", about: "At both ends of a cable, zoomed in", on: showPorts, toggle: togglePorts },
                   { label: "Square cables", about: "Lined-up devices share one. Off: straight lines", on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },

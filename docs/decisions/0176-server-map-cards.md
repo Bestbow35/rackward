@@ -12,8 +12,11 @@ tell which system is the physical machine and which services run in a VM.
 ## Decision
 
 Offer **Server cards** in View, off by default and stored in this browser.
-With **Lists on cards** enabled, group a server with its direct, present VM
-and LXC guests. Keep stopped guests visible. Use the host's reported OS
+A server with direct, present VM or LXC guests keeps its controller and
+physical connections together even when **Lists on cards** is off. Hiding
+lists preserves the card width and removes the space for the guest list.
+
+With lists enabled, show those guests, including stopped ones. Use the host's reported OS
 and version, or a neutral guest heading if no OS is known. Stop the
 grouped list at the direct guests. Keep services and nested containers
 searchable without rendering an extra section or reserving space for it.
@@ -42,8 +45,9 @@ A cable that shares a bundle along a row of devices goes on into its socket.
 
 ## Consequences
 
-The map requests ports for servers with guests only while all three
-options are active. A failed port lookup can fall back to known cables.
+The map requests ports for servers with guests when **Server cards** and
+**Real fronts** are both on. Toggling lists requires no new port lookup.
+A failed port lookup can fall back to known cables.
 An eight-socket strip fits the default card. For larger sets, show cabled
 interfaces first. If more than eight still remain, show the count and
 route cables to the card edge. No extra machine or relationship is stored.
