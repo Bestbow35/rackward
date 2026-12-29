@@ -46,6 +46,16 @@ func (s *state) links(res *Result) {
 	}
 
 	// 1–2. LLDP.
+	meshed := map[string]bool{} // on another access point's Wi-Fi, so its port is free to feed one
+	for si, sn := range s.snaps {
+		for _, w := range sn.WiFi {
+			for _, c := range w.Clients {
+				if ri, ok := s.byKey[key(si, c.DeviceKey)]; ok {
+					meshed[s.recs[ri].id] = true
+				}
+			}
+		}
+	}
 	var all []obs
 	for si, sn := range s.snaps {
 		for _, n := range sn.Neighbors {
@@ -71,6 +81,11 @@ func (s *state) links(res *Result) {
 					DeviceID: o.dev, Port: o.port, Kind: "lldp",
 					Detail: fmt.Sprintf("chassis %s port %s sysname %q not a known device", n.ChassisID, n.PortID, n.SysName),
 				})
+				continue
+			}
+			if !meshed[o.dev] && !meshed[o.rdev] && s.onePortAP(o.dev) && s.onePortAP(o.rdev) {
+				s.notes = append(s.notes, fmt.Sprintf("no cable %s %s → %s: each is an access point with one port, so a switch in between passes LLDP on",
+					s.name(o.dev), o.port, s.name(o.rdev)))
 				continue
 			}
 			o.rport = s.resolvePort(o.rdev, n)
@@ -119,6 +134,21 @@ func (s *state) links(res *Result) {
 
 	res.Links = s.accept(cands)
 	res.Suggestions = s.suggestions(covered, res.Links)
+}
+
+// onePortAP: an access point with one port. Two of them cabled together would
+// have no network, unless one is on another's Wi-Fi.
+func (s *state) onePortAP(id string) bool {
+	if s.devs[id].Kind != model.KindAP {
+		return false
+	}
+	ports := 0
+	for _, i := range s.ifaces[id] {
+		if i.Name != "" && i.Kind.IsPhysical() {
+			ports++
+		}
+	}
+	return ports == 1
 }
 
 // manualLinks turns the user's links (stable IDs) into candidates. A link

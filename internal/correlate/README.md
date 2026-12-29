@@ -58,6 +58,8 @@ MAC and the device has one physical port". Never labels.
 - Uplink ports carry every MAC — no FDB inference on ports with LLDP/LACP evidence.
 - VMs bridged on a host share the host's uplink in FDB; virtual MACs are not physical devices.
 - Self-neighbours (lldpd over Proxmox `fwpr*`/`fwln*`): dropped, noted.
+- Some switches pass LLDP on (seen with a TP-Link TL-SG108PE between them), so the devices behind one hear each other. Two access points with one port each
+  get no LLDP link, unless one is on another's Wi-Fi: cabled together they'd have no network. Other devices behind such a switch need a cable by hand.
 - Switch↔switch FDB with a third switch in between: not linked (`TestFDBSwitchToSwitch`).
 
 ## Routes (M11, decision 0025)

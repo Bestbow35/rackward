@@ -18,6 +18,8 @@ source carries; set it to the new number with the release's section.
   address the card opens, in front of the one discovery found — the way to put a reverse proxy in front
   of an app. Take the line out and the card follows the app's address again, wherever it moves next.
   (Contributed by mcheng916.)
+- **No more cable between two access points that isn't there.** Some switches pass on what access points announce to their neighbours, so two of them on such a switch looked connected to each other.
+  Add the cable from each to its switch by hand if no source shows it.
 
 ## v1.31.0 — 2026-12-29
 
