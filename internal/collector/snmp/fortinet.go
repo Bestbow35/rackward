@@ -10,7 +10,7 @@ import (
 // A FortiSwitch lists its trunks (LACP aggregates, among them the ones FortiLink
 // makes by itself to the FortiGate and to other switches) and their ports only in
 // a text of its own: its ifStackTable has no trunks, and its LAG-MIB has no row per
-// port. Decision 0183.
+// port. Decision 0185.
 
 // fortiTrunk is one trunk and the ports in it.
 type fortiTrunk struct {

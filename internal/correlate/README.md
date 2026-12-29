@@ -36,7 +36,7 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 | MAC tables, switch↔switch: each learned the other, nothing known behind both | fdb | 50 |
 | MAC table holds exactly one known device (guests count as host) and no unknown MACs | fdb | 50 |
 | Manual (M8): a cable added by hand (takes its ports first) | manual | 100 |
-| A switch that never shows a MAC table (`aroundTableless`, decision 0171): the only port of all switches that holds it and no other switch, router, AP or unknown MAC, when the other switches' tables agree; the other devices there are behind it | fdb | 50 |
+| A switch that never shows a MAC table (`aroundTableless`, decision 0188): the only port of all switches that holds it and no other switch, router, AP or unknown MAC, when the other switches' tables agree; the other devices there are behind it | fdb | 50 |
 | Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink) | fdb | 50 |
 A MAC table entry on a port its device doesn't have (`FDBEntry.NoSuchPort`) makes no link and no suggestion; `Result.NoSuchPorts` lists them.
 When learned MACs identify one host but match several of its ports, the link keeps the host and leaves its port unknown unless all matches belong to the same bond.
@@ -44,7 +44,7 @@ Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evide
 
 ## Manual input and suggestions (M8, decision 0017)
 - Before identity matching, `confirmNASPorts` can fill a missing DSM interface on a matching source key and serial
-  (decision 0183). Port zero supplies a device MAC only. A different owner, wireless observation or conflicting DSM
+  (decision 0189). Port zero supplies a device MAC only. A different owner, wireless observation or conflicting DSM
   report prevents the assignment. Switch ports still come from the normal link evidence.
 - `CorrelateWith(snaps, *Manual)`: manual devices (stable IDs) become records of a `manual` snapshot, correlate
   ID `manual/<stable id>`, never merged with anything (veto). Manual links' discovered ends are found through
@@ -59,7 +59,7 @@ MAC and the device has one physical port". Never labels.
 ## Pitfalls (each has a test in correlate_test.go)
 - A port first seen by its MAC alone (a lease, a client list) takes everything from the source that knows the port, its bond above all.
 - LAG/bond members: one link per member, grouped by bond; LACP on SwOS is bond-level only.
-- LLDP reported on a bond (FortiSwitch, decision 0183): a bond of one is its port; on a bond of several, each physical port of the neighbour is a cable. Both ends
+- LLDP reported on a bond (FortiSwitch, decision 0185): a bond of one is its port; on a bond of several, each physical port of the neighbour is a cable. Both ends
   on a bond: each cable once, a port on one side and the bond on the other. Never paired by the order of the ports.
 - Switch's own MACs (per-port and bridge MAC) are not downstream devices.
 - Uplink ports carry every MAC — no FDB inference on ports with LLDP/LACP evidence.

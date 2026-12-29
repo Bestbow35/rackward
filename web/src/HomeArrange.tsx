@@ -98,7 +98,7 @@ export function ArrangeDrawer({ suggested, onApplied, onClose }: {
               <ul className="ha-reasons small">
                 {prop.reasons.map((r, i) => (
                   <li key={i}>
-                    <Icon name={r.startsWith(t("Hide")) ? "eyeOff" : "plus"} size={13} /> <span>{r}</span>
+                    <Icon name={r.startsWith("Hide") ? "eyeOff" : "plus"} size={13} /> <span>{r}</span>
                   </li>
                 ))}
               </ul>

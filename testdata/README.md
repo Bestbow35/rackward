@@ -8,16 +8,16 @@ directory can be replayed with `rackward probe <kind> -replay <dir>`.
 |---|---|
 | `unifi/unifi-os/` | UniFi OS console (UDM-SE), Network app: self, stat/device, stat/sta, v2 device list |
 | `swos/2.18/` | SwitchOS 2.18, CRS317-1G-16S+: sys, link, dhost, lacp, sfp |
-| `easysmart/sg108e-v3/` | A TP-Link TL-SG108E V3, firmware `20171214`, scrubbed (decision 0171, recorded 2026-12-28 or 29): 802.1Q on with five VLANs, no LAG. Same scrub map as `sg108pe-v3` |
-| `easysmart/sg108pe-v3/` | A TP-Link TL-SG108PE V3, firmware `20200415`, scrubbed (decision 0171, 2026-12-28): 802.1Q on with five VLANs, no LAG. Its own scrub map: its MAC matches no other set |
-| `easysmart/synthetic-sg108e-v3/` | **SYNTHETIC** TP-Link TL-SG108E (decision 0171), from the page layout in the V3 firmware; see its README. Kept for its LAG, which neither recording has |
+| `easysmart/sg108e-v3/` | A TP-Link TL-SG108E V3, firmware `20171214`, scrubbed (decision 0188, recorded 2026-12-28 or 29): 802.1Q on with five VLANs, no LAG. Same scrub map as `sg108pe-v3` |
+| `easysmart/sg108pe-v3/` | A TP-Link TL-SG108PE V3, firmware `20200415`, scrubbed (decision 0188, 2026-12-28): 802.1Q on with five VLANs, no LAG. Its own scrub map: its MAC matches no other set |
+| `easysmart/synthetic-sg108e-v3/` | **SYNTHETIC** TP-Link TL-SG108E (decision 0188), from the page layout in the V3 firmware; see its README. Kept for its LAG, which neither recording has |
 | `proxmox/9.2/` | PVE 9.2.21, one node, 24 guests. M5 added each running container's `interfaces.json` and the notes' port hints (`agent`/`description`) from a later recording of the same lab, merged into the existing files so the set stays consistent with the gate key. M7 added the health files (`cluster/backup.json`, `cluster/not-backed-up.json`, `nodes/<n>/disks/…`, `storage.json`, `tasks-vzdump.json`, `time.json`) the same way: scrubbed from a 2026-11-22 recording, only those files copied in. `time.json`'s timezone was replaced by the same-offset `Etc/GMT+8` by hand (the real zone name says where the lab is) |
 | `truenas/25.10/` | TrueNAS 25.10.3 (JSON-RPC API v25.10.2), the lab NAS (M7): system, NICs/bond/VLAN, 4 pools incl. boot, 26 disks, temperatures, disk alerts (none). Recorded 2026-11-22; same scrub map, so its MACs match the other sets |
 | `media/stack/` | Media stack (M6b): Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, FlareSolverr 3.3, Byparr, qBittorrent 4.5, FileFlows 26.07, Plex 1.43, read with `rackward media -record`. Already pruned at fetch time (no keys); titles and paths scrubbed with `scrub:"path"` |
 | `media/synthetic-holyarrs/` | **SYNTHETIC** HolyArrs with SABnzbd (decision 0153), hand-written after its source; see its README |
 | `snmp/swos-2.18/` | The lab CRS317 on SwitchOS 2.18 read over **SNMP v2c** (M8, 2026-11-22, cabling unchanged): `walk.txt` + `target.txt`. Same scrub map, so `TestFixtureGateSNMP` grades it with the unifi/proxmox/truenas sets |
 | `snmp/ex2200c-12.3-01/`, `-02/` | Two Juniper EX2200-C on Junos 12.3R12-S21, v2c, scrubbed recordings (2026-12-07), cabled to each other: a 2-link `ae0`, and each `me0` to the other's `ge-0/0/11`. Junos interface names kept |
-| `snmp/fortigate-120g-8.0.3/`, `snmp/fortiswitch-124g-8.0.0/`, `snmp/fortiswitch-124g-fpoe-8.0.0/` | A FortiGate 120G (FortiOS 8.0.3) and two of the FortiSwitches it manages over FortiLink (FortiSwitchOS 8.0.0), read over **SNMPv3** (decision 0183, 2026-12-29), attached to issue 59 by a contributor and scrubbed again here with one map: `x4` to `port30`, and a 2-link aggregate between the switches (`port25`, `port26` on both). Only the system group, IF-MIB, LLDP and the switches' trunks were recorded |
+| `snmp/fortigate-120g-8.0.3/`, `snmp/fortiswitch-124g-8.0.0/`, `snmp/fortiswitch-124g-fpoe-8.0.0/` | A FortiGate 120G (FortiOS 8.0.3) and two of the FortiSwitches it manages over FortiLink (FortiSwitchOS 8.0.0), read over **SNMPv3** (decision 0185, 2026-12-29), attached to issue 59 by a contributor and scrubbed again here with one map: `x4` to `port30`, and a 2-link aggregate between the switches (`port25`, `port26` on both). Only the system group, IF-MIB, LLDP and the switches' trunks were recorded |
 | `snmp/synthetic-lldp/` | **SYNTHETIC** SNMP walk (LLDP-MIB, Q-BRIDGE, ENTITY, LAG MIB), hand-written from the MIBs |
 | `snmp/synthetic-cisco-catalyst/`, `-controller/`, `-aironet/` | **SYNTHETIC** Cisco (decision 0174): a lone stackable Catalyst with `vlan-20.txt`, what it answers for VLAN 20; a Catalyst 9800 with two access points; an access point without a controller. Hand-written from the MIBs |
 | `snmp/esxi-6.7u3/` | A standalone ESXi 6.7 U3 host read over **SNMPv3** (decision 0051, 2026-12-02), health included: VMWARE-SYSTEM-MIB, VMWARE-VMINFO-MIB (4 VMs), ENTITY-MIB, hrStorageTable. Not part of the dev lab, so its own scrub map: its MACs match no other set |
@@ -78,4 +78,4 @@ is listed in `internal/scrub/approved/<kind>.txt`, with fake identifiers shown a
 A real name that collides with a harmless vendor/product string (a client called "Samsung",
 OUI "Samsung Electronics") goes in the map's `allow` list after review. Only generic and product names belong there.
 
-`qnap/5.2/` is **SYNTHETIC** (decision 0183): see its README.
+`qnap/5.2/` is **SYNTHETIC** (decision 0187): see its README.

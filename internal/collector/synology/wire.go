@@ -10,7 +10,7 @@ import (
 // Wire types: the Web API's answers, only the fields the parser reads (the
 // fixture scrubber re-encodes captures through these). Shaped after the
 // answers recorded in py-synologydsm-api's tests and Synology's API names;
-// the ovseth network shape was also checked on DSM 7.2.2 (decision 0183).
+// the ovseth network shape was also checked on DSM 7.2.2 (decision 0189).
 
 // Envelope is every answer: {"success": true, "data": …} or {"success": false, "error": {"code": 105}}.
 type Envelope[T any] struct {

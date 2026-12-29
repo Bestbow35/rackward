@@ -24,7 +24,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - MikroTik: serial and version from MIKROTIK-MIB, SFP cages from its optical table.
   - EdgeOS: calls its switch, VLANs and internal interfaces Ethernet, so only `eth<n>` is a port; the version is from sysDescr.
   - VMware ESXi: the host, its VMs as guests and its datastores ("VMware ESXi" below).
-  - FortiSwitch (decision 0183, `fortinet.go`): its trunks are bonds, with their ports, from a text of Fortinet's own. A neighbour heard on a trunk is
+  - FortiSwitch (decision 0185, `fortinet.go`): its trunks are bonds, with their ports, from a text of Fortinet's own. A neighbour heard on a trunk is
     reported on the trunk: `correlate` works out the port.
 - Logical interfaces (`stack.go`, any vendor): an LLDP local port, bridge port or LAG member that is a logical
   interface (a Junos unit `ge-0/0/1.0`, a VLAN sub-interface) stands for the port under it: from IF-MIB

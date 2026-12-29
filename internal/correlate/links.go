@@ -213,7 +213,7 @@ func (s *state) behindUnmanaged(manual []cand) []cand {
 }
 
 // aroundTableless places the switches that never show a MAC table (TP-Link
-// Easy Smart, decision 0171) by the tables around them. Such a switch is
+// Easy Smart, decision 0188) by the tables around them. Such a switch is
 // linked to the one port that holds it and no other switch, router or AP, nor
 // a device nobody knows (it could be one), when no other table contradicts
 // it. The other devices on that port are then behind it (fdb, 50; its own
@@ -419,19 +419,26 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // farPort names the host port only when all matching interfaces agree.
 // Check every interface: several can share a MAC or belong to one bond.
+// A bridge or VLAN with its card's MAC doesn't count: the cable is in the card.
 func (s *state) farPort(host string, macs []string) string {
-	rport := ""
+	var ports, logical []string
 	for _, i := range s.ifaces[host] {
 		if i.Name == "" || !slices.Contains(macs, i.MAC) || s.owner(i.MAC) != host {
 			continue
 		}
-		port := cmp.Or(i.BondParent, i.Name)
-		if rport != "" && port != rport {
-			return ""
+		if i.Kind.IsPhysical() {
+			ports = append(ports, cmp.Or(i.BondParent, i.Name))
+		} else {
+			logical = append(logical, cmp.Or(i.BondParent, i.Name))
 		}
-		rport = port
 	}
-	return rport
+	if len(ports) == 0 {
+		ports = logical
+	}
+	if len(ports) == 0 || slices.ContainsFunc(ports, func(p string) bool { return p != ports[0] }) {
+		return ""
+	}
+	return ports[0]
 }
 
 func (s *state) name(id string) string {
@@ -670,7 +677,7 @@ func (s *state) exact(o, far obs) end {
 
 // bondToBond links two bonds of several cables whose devices both report LLDP
 // on the bond. Each names the other's ports, and neither says which of its own a
-// cable is in, so there is no telling which port goes to which (decision 0183):
+// cable is in, so there is no telling which port goes to which (decision 0185):
 // every cable goes from the bond of the side that reports it to the port it names.
 // The side that names most cables is taken, so that none is missing and none is
 // there twice.

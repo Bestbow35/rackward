@@ -1,5 +1,5 @@
 // Package qnap reads a QNAP NAS (QTS, QuTS hero) over the CGI calls its own
-// web pages use, with a user of its own (decision 0183): the system, its
+// web pages use, with a user of its own (decision 0187): the system, its
 // ports and its usage every run; volumes, shared folders, drives, storage
 // pools and the firmware update when health is due (collector.HealthDue).
 // One session per collection: login (the only POST), the allow-listed reads

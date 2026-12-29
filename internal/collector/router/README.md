@@ -53,7 +53,7 @@ bridge mode), the other nodes are access points, and `Snapshot.WiFi` says who is
 **EdgeOS** (decision 0180): the API of the EdgeRouter's web UI. GETs (`edEndpoints`), the login (`/api/login2`, or the form on `/` for EdgeOS 2) and one message on `/ws/stats` that
 subscribes to `interfaces` (`edSubscribe`); link state, MACs and a WAN's DHCP address are only there, so it is required. A read that fails on a kept session logs in once more. EdgeOS answers 200 with
 `success` 0 to what it can't do: a missing part. Objects whose keys people chose (`edNamed`, `edHosts`) are kept as lists, so the scrubber reaches the names; both forms are read. No ARP
-table: with `snmp_community` that one table is read over SNMP v2c (`snmp.ARP`, decision 0183) into `arp.json`, and only hosts on a LAN of the router count. Fixture: `testdata/edgeos/3.0.1/` (recorded, no forwards) and `testdata/edgeos/synthetic-3.0/` (synthetic).
+table: with `snmp_community` that one table is read over SNMP v2c (`snmp.ARP`, decision 0186) into `arp.json`, and only hosts on a LAN of the router count. Fixture: `testdata/edgeos/3.0.1/` (recorded, no forwards) and `testdata/edgeos/synthetic-3.0/` (synthetic).
 
 Raw files: one JSON per endpoint, plus `_host.txt` (the router's address from its URL), `_at.txt` (read time:
 relative lease / handshake times are made absolute with it) and `_missing.txt`. Parse is pure over those.

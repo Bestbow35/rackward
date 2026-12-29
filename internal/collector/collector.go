@@ -110,7 +110,7 @@ type Snapshot struct {
 	CollectedAt time.Time `json:"collected_at"`
 
 	// NoMACTable: this kind of switch never shows its MAC table, so other
-	// switches' tables have to say where it is (decision 0171). Not for a
+	// switches' tables have to say where it is (decision 0188). Not for a
 	// table that couldn't be read this time.
 	NoMACTable bool `json:"no_mac_table,omitempty"`
 	// Gateway is the gateway such a switch uses: whatever has this address is

@@ -38,3 +38,11 @@ func TestFDBFarPort(t *testing.T) {
 		})
 	}
 }
+
+// A Linux host's bridge has the MAC of its card: the cable is in the card.
+func TestFDBFarPortBridge(t *testing.T) {
+	sw := snap("sw", "snmp").dev(model.Device{Key: "s", Name: "sw-core"}).port("s", "Port1", "").fdb("s", "Port1", mac(1))
+	host := snap("host", "snmp").dev(model.Device{Key: "h", Name: "host", Kind: model.KindServer}).
+		port("h", "br0", mac(1), kind(model.IfBridge)).port("h", "eth0", mac(1), kind(model.IfEthernet))
+	wantLinks(t, run(t, sw, host), "sw-core:Port1-host:eth0 fdb 50")
+}

@@ -383,7 +383,7 @@ func backupHealth(key, node string, tasks []wireTask, jobs *BackupJobs, notBacke
 			}
 			x := map[string]any{"id": j.ID, "schedule": j.Schedule, "storage": j.Storage, "enabled": j.Enabled == nil || *j.Enabled != 0}
 			if j.NextRun > 0 {
-				x["next_run"] = time.Unix(j.NextRun, 0).UTC()
+				x["next_run"] = time.Unix(int64(j.NextRun), 0).UTC()
 			}
 			mine = append(mine, x)
 		}

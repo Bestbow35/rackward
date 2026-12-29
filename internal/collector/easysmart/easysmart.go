@@ -1,6 +1,6 @@
 // Package easysmart reads TP-Link Easy Smart switches (TL-SG108E, TL-SG108PE)
 // through their web page: they have no API, SNMP, LLDP or page with the MAC
-// table. See README.md and docs/decisions/0171.
+// table. See README.md and docs/decisions/0188.
 package easysmart
 
 import (

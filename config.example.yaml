@@ -117,7 +117,7 @@ collectors:
 
   # TP-Link Easy Smart switch (TL-SG108E, TL-SG108PE). No API, SNMP or HTTPS: Rackward
   # reads four of its web pages, signed in as admin, and signs out again. It doesn't
-  # show which device is on which port. See docs/decisions/0171.
+  # show which device is on which port. See docs/decisions/0188.
   tplink_easysmart:
     - name: sw-desk-01
       enabled: false

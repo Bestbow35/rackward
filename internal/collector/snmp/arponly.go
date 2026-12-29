@@ -10,7 +10,7 @@ import (
 )
 
 // ARP reads only a device's ARP table (IPv4), for a source that knows
-// everything else already (EdgeOS, decision 0183). Hosts on the provider's
+// everything else already (EdgeOS, decision 0186). Hosts on the provider's
 // side are in it: the caller knows its networks.
 func ARP(ctx context.Context, cfg config.SNMP) ([]collector.Seen, error) {
 	host, port, err := splitTarget(cfg.Target)

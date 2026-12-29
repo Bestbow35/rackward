@@ -10,7 +10,8 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"sync"
+
+	"github.com/Bestbow35/rackward/internal/safe"
 )
 
 // deviceTimeout reads one address on a shorter limit than a whole round
@@ -49,11 +50,9 @@ func init() {
 		// under Devices, not the alphabet's.
 		vals := make([]any, len(asks))
 		why := make([]string, len(asks))
-		var wg sync.WaitGroup
+		var g safe.Group
 		for i := range asks {
-			wg.Add(1)
-			go func(i int) {
-				defer wg.Done()
+			g.Go(func() {
 				ctx, cancel := context.WithTimeout(ctx, deviceTimeout)
 				defer cancel()
 				v, err := c.GetJSON(ctx, asks[i].url, hdr)
@@ -62,9 +61,9 @@ func init() {
 					return
 				}
 				vals[i] = v
-			}(i)
+			})
 		}
-		wg.Wait()
+		g.Wait()
 		docs := Docs{}
 		failed, n := "", 0
 		for i := range asks {

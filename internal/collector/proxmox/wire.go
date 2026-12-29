@@ -578,7 +578,7 @@ type BackupJobs = envelope[[]struct {
 	Schedule string      `json:"schedule,omitempty"`
 	Storage  string      `json:"storage,omitempty"`
 	Enabled  *jobEnabled `json:"enabled,omitempty"` // absent = enabled
-	NextRun  int64       `json:"next-run,omitempty"`
+	NextRun  flexInt     `json:"next-run,omitempty"`
 	// What it backs up (M18): every guest (minus exclude), a VMID list, or a pool.
 	All     flexInt `json:"all,omitempty"`
 	VMID    string  `json:"vmid,omitempty"`

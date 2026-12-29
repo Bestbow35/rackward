@@ -206,7 +206,7 @@ func parseBackups(snap *collector.Snapshot, key, node string, raw collector.Raw,
 			slices.Sort(bj.Exclude)
 			slices.Sort(bj.Targets)
 			if j.NextRun > 0 {
-				t := time.Unix(j.NextRun, 0).UTC()
+				t := time.Unix(int64(j.NextRun), 0).UTC()
 				bj.NextRun = &t
 			}
 			info.Jobs = append(info.Jobs, bj)

@@ -390,7 +390,7 @@ func (s *Store) setLayoutTile(ctx context.Context, id int64, t HomeTile) error {
 				return fmt.Errorf("%w: %s is a link", ErrInvalid, t.Key)
 			}
 			// Nothing shared to keep: no main row is made for it (only a stored one changes).
-			if !t.Follow && t.Name == "" && t.Description == "" && t.Icon == "" && t.Color == "" && t.Show == (CardShow{}) {
+			if !t.Follow && t.URL == "" && t.Name == "" && t.Description == "" && t.Icon == "" && t.Color == "" && t.Show == (CardShow{}) {
 				if _, err := tx.ExecContext(ctx, `UPDATE home_tile SET name = '', description = '', icon = '', color = '',
 					color_style = '', show_address = NULL, show_device = NULL, show_guest = NULL, show_description = NULL
 					WHERE key = ? AND manual = 0`, t.Key); err != nil {

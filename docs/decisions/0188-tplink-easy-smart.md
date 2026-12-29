@@ -1,4 +1,4 @@
-# 0171 — TP-Link Easy Smart switches, read through their web page
+# 0188 — TP-Link Easy Smart switches, read through their web page
 
 Status: accepted
 Date: 2026-12-28

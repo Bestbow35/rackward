@@ -197,7 +197,7 @@ type state struct {
 	byIP    map[string][]string // ip → device ids
 	byChas  map[string]string   // non-MAC chassis id → device id
 	fdbDevs map[string]bool     // devices that report a MAC table
-	// Switches that never show one (decision 0171), and what has the address
+	// Switches that never show one (decision 0188), and what has the address
 	// of their gateway.
 	tableless, gateways map[string]bool
 	// nameRank: how much each device's Name is worth (selfNamed for a name

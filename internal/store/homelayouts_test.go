@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -98,6 +99,18 @@ func TestHomeLayouts(t *testing.T) {
 		if x.Key == "service:1" && x.URL != "" {
 			t.Errorf("Follow kept the click target: %+v", x)
 		}
+	}
+
+	// An address is kept also when it's all that was set for the card.
+	if err := s.SetHomeTile(in, HomeTile{Key: "service:9", URL: "https://only.example.invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	tiles, _ = s.HomeTiles(in)
+	if !slices.ContainsFunc(tiles, func(x HomeTile) bool { return x.Key == "service:9" && x.URL == "https://only.example.invalid" }) {
+		t.Errorf("the layout dropped a card's only setting, its address: %+v", tiles)
+	}
+	if err := s.SetHomeTile(in, HomeTile{Key: "service:9", Follow: true}); err != nil {
+		t.Fatal(err)
 	}
 
 	// A link: added in the layout, it's last there and new on the main layout; removed, it's gone everywhere.

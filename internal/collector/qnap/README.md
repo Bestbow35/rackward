@@ -1,4 +1,4 @@
-# collector/qnap — decision 0183
+# collector/qnap — decision 0187
 See ../README.md for the contract and docs/setup-guide.md §6d for access setup and the list of requests.
 One session per collection: `authLogin.cgi` (the only POST), the reads in `allowed()` with `sid`, `authLogout.cgi`.
 XML answers are decoded in `Fetch` into the wire types and kept as JSON (`system.json`, `volumes.json`, `disks.json`,

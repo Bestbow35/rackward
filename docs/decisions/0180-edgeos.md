@@ -2,7 +2,7 @@
 Status: accepted
 Date: 2026-12-28
 Amends: 0028 (routers)
-Amended by: 0183
+Amended by: 0186
 
 ## Context
 An EdgeRouter isn't managed by UniFi, so the UniFi source doesn't see it. SNMP gives its ports and addresses, but no DHCP leases, forwards or WAN state. EdgeOS documents no API.

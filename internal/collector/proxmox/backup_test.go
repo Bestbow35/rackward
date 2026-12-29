@@ -112,7 +112,7 @@ func TestBackupJobEnabled(t *testing.T) {
 		job     string
 		enabled bool
 	}{
-		{`{"id":"daily","all":1,"enabled":"0"}`, false},
+		{`{"id":"daily","all":1,"enabled":"0","next-run":"1798333200"}`, false},
 		{`{"id":"daily","all":1,"enabled":"1"}`, true},
 		{`{"id":"daily","all":1,"enabled":0}`, false},
 		{`{"id":"daily","all":1,"enabled":1}`, true},

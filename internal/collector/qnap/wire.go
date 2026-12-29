@@ -15,7 +15,7 @@ import (
 // recording never holds the session ID, login tokens or anything unread, and
 // the fixture scrubber works on them as on any JSON source. Shaped after the
 // answers recorded by python-qnapstats and ha-qnap; volumes, pools and trunks
-// also against a TS-864eU on QTS 5.2.11 (decision 0183).
+// also against a TS-864eU on QTS 5.2.11 (decision 0187).
 
 // System is manaRequest.cgi?subfunc=sysinfo.
 type System struct {

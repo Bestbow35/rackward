@@ -1,4 +1,4 @@
-# 0183 — FortiSwitch trunks, and cables in an aggregate that LLDP hears on the aggregate
+# 0185 — FortiSwitch trunks, and cables in an aggregate that LLDP hears on the aggregate
 Status: accepted
 Date: 2026-12-29
 Amends: 0006 (link rules), 0017 (SNMP)

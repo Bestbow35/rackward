@@ -8,7 +8,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// A switch without a MAC table (TP-Link Easy Smart, decision 0171): only the
+// A switch without a MAC table (TP-Link Easy Smart, decision 0188): only the
 // tables of the switches around it say where it is.
 func easySmart(key, name string, m int) *sb {
 	b := snap(key, "tplink_easysmart")

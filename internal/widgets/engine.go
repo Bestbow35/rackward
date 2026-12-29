@@ -496,11 +496,11 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 			if dev != "" {
 				v.Key, v.Label = cf.Key+"@"+dev, cf.Label+" · "+dev
 				doc = docs[cf.Endpoint+"@"+dev]
-				if e, bad := doc.(errDoc); bad {
-					v.Error = string(e)
-					out = append(out, v)
-					continue
-				}
+			}
+			if e, bad := doc.(errDoc); bad {
+				v.Error = string(e)
+				out = append(out, v)
+				continue
 			}
 			x, ok := Lookup(doc, cf.Path)
 			switch {

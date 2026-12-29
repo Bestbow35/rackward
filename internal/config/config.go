@@ -274,7 +274,7 @@ type Collectors struct {
 	NetBird   []NetBird   `yaml:"netbird"`
 	MikroTik  []MikroTik  `yaml:"mikrotik"`
 	SwOS      []SwOS      `yaml:"swos"`
-	// EasySmart are TP-Link Easy Smart switches (decision 0171).
+	// EasySmart are TP-Link Easy Smart switches (decision 0188).
 	EasySmart []EasySmart `yaml:"tplink_easysmart"`
 	Proxmox   []Proxmox   `yaml:"proxmox"`
 	TrueNAS   []TrueNAS   `yaml:"truenas"`
@@ -429,7 +429,7 @@ type EdgeOS struct {
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
 	// SNMPCommunity, when set, also reads the ARP table over SNMP v2c: the
-	// web API doesn't have it (decision 0183).
+	// web API doesn't have it (decision 0186).
 	SNMPCommunity string `yaml:"snmp_community"`
 }
 
@@ -539,7 +539,7 @@ type SwOS struct {
 }
 
 // EasySmart is a TP-Link Easy Smart switch, read through its web page (no API,
-// HTTP only, admin account only). See decision 0171.
+// HTTP only, admin account only). See decision 0188.
 type EasySmart struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
@@ -583,7 +583,7 @@ type Synology struct {
 }
 
 // QNAP is a QNAP NAS (QTS, QuTS hero) read over its web pages' CGI calls with
-// its own user (decision 0183).
+// its own user (decision 0187).
 type QNAP struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`

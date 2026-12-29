@@ -1,4 +1,4 @@
-# 0183 — The EdgeRouter source reads its ARP table itself
+# 0186 — The EdgeRouter source reads its ARP table itself
 Status: accepted
 Date: 2026-12-29
 Amends: 0180 (EdgeOS), 0181 (the ARP table over SNMP)
