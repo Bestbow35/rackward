@@ -225,6 +225,7 @@ var rules = func() map[string]rule {
 	m["routes.login"], m["exposure:items.login"], m["routes.protocol"] = rKeep, rKeep, rKeep
 	m["chain.detail"], m["exposure:items.via"], m["exposure:off"] = rAny, rText, rText
 	m["exposure:accepted.note"], m["exposure:accepted.by"] = rDrop, rDrop
+	m["health:accepted.note"], m["health:accepted.by"], m["health:was"] = rDrop, rDrop, rKeep
 	m["conflicts.reason"] = rText
 	m["records.name"], m["records.value"] = rule{is: isHost}, rAddr
 	m["guest_id"], m["image"] = rAny, rule{is: isImage}

@@ -77,3 +77,6 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 - Power (M21, `power.go`, decision 0036): readings carried per source (a failed source keeps its last; `Fresh` marks this
   cycle's for the rollups). A UPS's `ups` / `battery` health items raise `ups_on_battery` / `ups_on_mains` /
   `ups_low_battery` / `ups_battery_ok` instead of the generic health kinds (`upsEvent`).
+- Fine as it is (`accepted.go`, `fineoff.go`, decisions 0141, 0190): `State.AcceptedHealth` holds the user's words by `HealthSubject`; an item in trouble that one covers has `Status` ok and `Was` its real
+  status (`Real()`). `AcceptHealth` applies them on load, `health` on what was read now. `OffOnPurpose` is what its source says is off, `SwitchedOff` a machine nothing answers on,
+  `QuietSources` the sources that read only such a machine.

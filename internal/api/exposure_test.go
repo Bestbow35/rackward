@@ -102,6 +102,7 @@ func TestAcceptedOverTheAPI(t *testing.T) {
 		}
 	}
 	host := state.Devices[slices.IndexFunc(state.Devices, func(d diff.Device) bool { return !d.IsGuest() })].ID
+	sw := state.Devices[slices.IndexFunc(state.Devices, func(d diff.Device) bool { return d.Kind == model.KindSwitch })].ID
 	state.Routers = []model.RouterInfo{{Source: "gw", DeviceID: host, Forwards: []model.Forward{
 		{Name: "ssh", Protocol: "tcp", ExtPort: "22", IntIP: "10.0.9.9", Enabled: true}}}}
 	if _, err := st.SaveCycle(ctx, state, nil, nil); err != nil {
@@ -137,7 +138,7 @@ func TestAcceptedOverTheAPI(t *testing.T) {
 
 	const off = "/api/guests/fine-off"
 	put(off, `{"devices":[],"fine":true}`, 400)
-	put(off, `{"devices":["`+host+`"],"fine":true}`, 404)
+	put(off, `{"devices":["`+sw+`"],"fine":true}`, 404)
 	put(off, `{"devices":["`+guest+`"],"fine":true}`, 204)
 	if _, b := do(t, nil, "GET", srv.URL+"/api/devices/"+guest, ""); !strings.Contains(b, `"fine_off":true`) {
 		t.Errorf("guest: %s", b)

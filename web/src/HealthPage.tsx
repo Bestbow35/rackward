@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
 import { diskSpace, isFullIn, runsFull } from "./fix";
 import { poolSpace } from "./poolSpace";
+import { AcceptedNote, AcceptHealth } from "./AcceptHealth";
 import { HowToFix } from "./HowToFix";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
@@ -127,7 +128,7 @@ function FullIn({ h }: { h: HealthDTO }) {
 /** Why it isn't ok, without what its bar already says. */
 const why = (h: HealthDTO) => (h.full_in && h.reasons.some(isFullIn) ? h.reasons.filter((r) => !isFullIn(r)).join("; ") : h.summary);
 
-export function HealthTable({ items, showDevice = false }: { items: HealthDTO[]; showDevice?: boolean }) {
+export function HealthTable({ items, showDevice = false, onChanged }: { items: HealthDTO[]; showDevice?: boolean; onChanged: () => void }) {
   return (
     <table className="tbl health-tbl">
       <thead>
@@ -144,7 +145,7 @@ export function HealthTable({ items, showDevice = false }: { items: HealthDTO[];
         {items.map((h) => (
           <tr key={`${h.device_id}/${h.kind}/${h.name}`} className={`h-${h.status}`}>
             <td className="nowrap">
-              <HealthDot s={h.status} /> {statusWord[h.status]}
+              <HealthDot s={h.status} /> {h.was ? <span title={`It is ${statusWord[h.was]}`}>fine as it is</span> : statusWord[h.status]}
             </td>
             {showDevice && (
               <td>
@@ -157,7 +158,9 @@ export function HealthTable({ items, showDevice = false }: { items: HealthDTO[];
             <td className="small">
               {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{why(h)}</div>}
               <div className="muted">{facts(h).join(" · ")}</div>
+              <AcceptedNote h={h} />
               <HowToFix h={h} />
+              <AcceptHealth h={h} onChanged={onChanged} />
             </td>
             <td className="num">
               <UsedBar pct={h.used_pct} status={h.status} reasons={h.reasons} />
@@ -237,7 +240,7 @@ export function HealthPage({ tab, onLoggedOut }: { tab?: "space"; onLoggedOut: (
               Every disk, pool and storage with a fill level. What will be full soon comes first, then the fullest. From 70% on, it says how to make room.
               {disks.length > 0 && !disks.some((h) => h.full_in) && " A forecast of when something will be full needs about a week of readings, and only shows for what is growing."}
             </p>
-            {disks.length > 0 ? <HealthTable items={disks} showDevice /> : <p className="muted">No source reports how full anything is yet.</p>}
+            {disks.length > 0 ? <HealthTable items={disks} showDevice onChanged={load} /> : <p className="muted">No source reports how full anything is yet.</p>}
           </section>
         )}
         {!space && items && items.length > 0 && groups.length === 0 && (
@@ -250,7 +253,7 @@ export function HealthPage({ tab, onLoggedOut }: { tab?: "space"; onLoggedOut: (
             <h3>
               <a href={href({ page: "device", id })}>{g.name}</a>
             </h3>
-            <HealthTable items={g.items} />
+            <HealthTable items={g.items} onChanged={load} />
           </section>
         ))}
       </main>

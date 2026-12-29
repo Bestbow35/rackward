@@ -40,7 +40,9 @@ type Loop struct {
 	Writer *Writer
 	// Sources returns the collectors to read logs from (those that implement
 	// collector.LogReader are used).
-	Sources    func(ctx context.Context) ([]collector.Collector, error)
+	Sources func(ctx context.Context) ([]collector.Collector, error)
+	// Quiet, when set, names the sources that may be unreadable: what they read may be off (decision 0190).
+	Quiet      func(ctx context.Context) map[string]bool
 	Interval   time.Duration // between source reads (default 1m)
 	Timeout    time.Duration // per source read (default 30s)
 	Backfill   time.Duration // a source's first read goes back this far (default 24h)

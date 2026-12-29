@@ -35,6 +35,7 @@ func (l *Loop) sourceEvents(runs []store.Run) map[string]bool {
 	defer cancel()
 	raised := map[string]bool{}
 	var evs []model.Event
+	var quiet map[string]bool // asked once, and only when something fails
 	for _, r := range runs {
 		if r.OK {
 			l.fails[r.Collector] = 0
@@ -46,6 +47,14 @@ func (l *Loop) sourceEvents(runs []store.Run) map[string]bool {
 		}
 		if r.OK == !l.toldFailing(ctx, r.Collector) {
 			continue // fine and nobody was told otherwise, or failing and told
+		}
+		if !r.OK && l.Quiet != nil {
+			if quiet == nil {
+				quiet = l.Quiet(ctx)
+			}
+			if quiet[r.Collector] {
+				continue // told later, if it is said that it may not be off after all
+			}
 		}
 		e := model.Event{TS: r.Finished, Subject: "source:" + r.Collector, After: map[string]any{"source": r.Collector}}
 		if r.OK {

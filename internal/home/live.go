@@ -214,6 +214,9 @@ func NewLive(tiles []Tile, in LiveInput) *Live {
 		}
 		l.dev = append(l.dev, id)
 	}
+	for id := range st.SwitchedOff(l.answers) { // decision 0190
+		l.off[id] = true
+	}
 	if in.Media != nil {
 		for i := range in.Media.Apps {
 			a := &in.Media.Apps[i]
@@ -300,6 +303,16 @@ func (l *Live) deviceCards(id string, kind model.HealthKind) []int {
 	return nil
 }
 
+// answers says whether cards of a device are down, and whether one is up.
+func (l *Live) answers(id string) (failing, answering bool) {
+	for i, t := range l.tiles {
+		if l.dev[i] == id {
+			failing, answering = failing || t.Status == "down", answering || t.Status == "up"
+		}
+	}
+	return failing, answering
+}
+
 func (l *Live) deviceName(id string) string {
 	if d := l.devs[id]; d != nil {
 		return cmp.Or(d.Name, d.Hostname, d.MgmtIP)
@@ -373,9 +386,9 @@ func (l *Live) Problems() (all []Problem, cards map[string][]Problem) {
 		}
 		add(p, on...)
 	}
-	for _, t := range l.tiles {
+	for i, t := range l.tiles {
 		// A card that is down says so itself (its dot and badge): only the list names it.
-		if t.Status == "down" && !t.Hidden && t.ServiceID != 0 {
+		if t.Status == "down" && !t.Hidden && t.ServiceID != 0 && !l.off[l.dev[i]] {
 			add(Problem{Key: "service:" + strconv.FormatInt(t.ServiceID, 10), Level: LevelProblem, Category: ProblemDown, Title: t.Name + " is down",
 				Text: "It doesn't answer at " + t.Address + ".", Where: t.DeviceName, Href: "#/services/" + strconv.FormatInt(t.ServiceID, 10)})
 		}

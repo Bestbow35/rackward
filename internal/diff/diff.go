@@ -144,9 +144,12 @@ type State struct {
 	// Read from the store, never written by a cycle.
 	CheckIns []model.CheckIn
 	// AcceptedExposures are the exposures the user said are meant to be there, by exposure.Item's Key; FineOff the guests
-	// that may be off, by device ID (decision 0141). Read from the store, never written by a cycle.
+	// and machines that may be off, by device ID (decisions 0141, 0190). Read from the store, never written by a cycle.
 	AcceptedExposures map[string]exposure.Accepted
 	FineOff           map[string]bool
+	// AcceptedHealth are the health items the user said are fine as they are, by HealthSubject (decision 0190). Read from
+	// the store, never written by a cycle.
+	AcceptedHealth map[string]AcceptedHealth
 	// Storage are NAS datasets, shares and volumes with their sizes
 	// (decision 0046), carried per source like Backups.
 	Storage []model.StorageArea

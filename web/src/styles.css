@@ -10850,6 +10850,9 @@ button.copy-btn.ip-copy {
   flex-basis: 100%;
   margin: 0;
 }
+.health-tbl .ex-accept {
+  margin-top: 6px;
+}
 .ex-upnp {
   padding: 10px 14px;
 }

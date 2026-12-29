@@ -1,16 +1,20 @@
-// "Fine when it's off" (decision 0141): a VM or container that may be off. On its own page a switch, on the alert about
-// guests that stopped a button for all of them.
+// "Fine when it's off" (decisions 0141, 0190): a VM, container or machine that may be off, such as a NAS for backups. On its
+// own page a switch, on the alert about it a button (for all the guests that stopped).
 import { useState } from "react";
 import { api, HttpError, type AlertDTO, type DeviceDTO } from "./api";
 import { Toggle } from "./HomeDrawer";
 import { forAdmins } from "./role";
 
 const why = "No alert when it stops, and its checks rest until it runs again.";
+const whyMachine = "No alert when it's switched off, for it, what runs on it or its cable. Rackward keeps looking, so it notices when it's back. A share of it on another server has its own \"Fine as it is\" under Health.";
+
+/** Not what the network hangs on (diff.CanBeOff). */
+export const canBeOff = (d: Pick<DeviceDTO, "kind" | "guest_kind">) => !!d.guest_kind || !["router", "switch", "ap", "unmanaged"].includes(d.kind);
 
 export const FineOffSwitch = forAdmins(Switch);
 function Switch({ d, onChanged }: { d: DeviceDTO; onChanged: () => void }) {
   const [err, setErr] = useState("");
-  if (!d.guest_kind) return null;
+  if (!canBeOff(d)) return null;
   return (
     <div className="fine-off">
       <Toggle
@@ -25,7 +29,7 @@ function Switch({ d, onChanged }: { d: DeviceDTO; onChanged: () => void }) {
       >
         Fine when it's off
       </Toggle>
-      <p className="muted small">{why}</p>
+      <p className="muted small">{d.guest_kind ? why : whyMachine}</p>
       {err && <p className="error small">{err}</p>}
     </div>
   );
@@ -38,10 +42,10 @@ export function stoppedGuests(alerts: AlertDTO[]): string[] {
 }
 
 export const FineOffButton = forAdmins(ForAll);
-function ForAll({ alerts }: { alerts: AlertDTO[] }) {
+function ForAll({ alerts, about }: { alerts: AlertDTO[]; about?: DeviceDTO }) {
   const [state, setState] = useState<"" | "busy" | "done">("");
   const [err, setErr] = useState("");
-  const ids = stoppedGuests(alerts);
+  const ids = [...new Set([...stoppedGuests(alerts), ...(about && !about.guest_kind && canBeOff(about) ? [about.id] : [])])];
   if (ids.length === 0 && state !== "done") return null;
   const them = ids.length === 1;
   return (

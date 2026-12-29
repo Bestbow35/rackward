@@ -104,7 +104,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Choices (0122, `alertchoices.go`): `GET /api/alerts/choices` (every topic by category: on, targets, how often in 30 days, the source
   it still needs, rules that send it too), `PUT` `{"set": {id: {on, notify}}}` changes only the topics named; answers with the new list.
 - Fine as it is (decision 0141): `PUT /api/exposure/accepted` `{key, accepted, note}` (`exposure.go`; an accepted item that leads elsewhere or is graded worse
-  counts again), `PUT /api/guests/fine-off` `{devices, fine}` (`fineoff.go`; devices then have `fine_off`).
+  counts again), `PUT /api/guests/fine-off` `{devices, fine}` (`fineoff.go`; guests, and machines other than network gear; devices then have
+  `fine_off`). `PUT /api/health/accepted` `{device_id, kind, name, accepted, note}` (`health_accept.go`, decision 0190): items then have `accepted`, and `was` while it counts.
 - Synology NAS cards: `PUT /api/devices/{id}/nas-ports` (`{serial, ports: [{mac, port}]}`) replaces the confirmed
   assignments and requests a scan. Port 1 means LAN 1 on the NAS, 0 confirms just the MAC. An empty list clears
   the assignments. A changed serial or a conflicting assignment returns 409. `GET /api/devices/{id}` includes

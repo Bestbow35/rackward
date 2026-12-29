@@ -568,7 +568,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <h3>
                   Health {d.health_badge && <HealthSummary b={d.health_badge} />}
                 </h3>
-                <HealthTable items={d.health} />
+                <HealthTable items={d.health} onChanged={load} />
               </section>
             )}
             {d.checks_off && d.services.length === 0 && (

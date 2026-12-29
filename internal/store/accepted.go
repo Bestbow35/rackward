@@ -3,13 +3,16 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/exposure"
+	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// What the user said is fine as it is (decision 0141).
+// What the user said is fine as it is (decisions 0141, 0190).
 
 func (s *Store) acceptedExposures(ctx context.Context) (map[string]exposure.Accepted, error) {
 	out := map[string]exposure.Accepted{}
@@ -57,7 +60,7 @@ func (s *Store) fineOff(ctx context.Context) (map[string]bool, error) {
 	return out, err
 }
 
-// SetFineOff says that these guests may be off, or that they may not. All of them or none.
+// SetFineOff says that these guests and machines may be off, or that they may not. All of them or none.
 func (s *Store) SetFineOff(ctx context.Context, devices []string, fine bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -79,4 +82,51 @@ func (s *Store) SetFineOff(ctx context.Context, devices []string, fine bool) err
 		return fmt.Errorf("store: commit: %w", err)
 	}
 	return nil
+}
+
+// HealthKey names a health item.
+type HealthKey struct {
+	DeviceID string
+	Kind     model.HealthKind
+	Name     string
+}
+
+func (s *Store) acceptedHealth(ctx context.Context) (map[string]diff.AcceptedHealth, error) {
+	out := map[string]diff.AcceptedHealth{}
+	err := s.each(ctx, "accepted health", `SELECT device_id, kind, name, status, reasons, note, accepted_by, accepted_at FROM health_accepted`,
+		func(rows *sql.Rows) error {
+			var dev, kind, name, status, reasons, at string
+			var a diff.AcceptedHealth
+			if err := rows.Scan(&dev, &kind, &name, &status, &reasons, &a.Note, &a.By, &at); err != nil {
+				return err
+			}
+			if err := json.Unmarshal([]byte(reasons), &a.Reasons); err != nil {
+				return err
+			}
+			a.Status, a.At = model.HealthStatus(status), parseTS(at)
+			out[diff.HealthSubject(dev, &model.Health{Kind: model.HealthKind(kind), Name: name})] = a
+			return nil
+		})
+	return out, err
+}
+
+// AcceptHealth stores that these health items are fine as they are; nil = they aren't any more. All of them or none.
+func (s *Store) AcceptHealth(ctx context.Context, items map[HealthKey]*diff.AcceptedHealth) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		for k, a := range items {
+			var err error
+			if a == nil {
+				_, err = tx.ExecContext(ctx, `DELETE FROM health_accepted WHERE device_id = ? AND kind = ? AND name = ?`, k.DeviceID, string(k.Kind), k.Name)
+			} else {
+				_, err = tx.ExecContext(ctx, `INSERT INTO health_accepted (device_id, kind, name, status, reasons, note, accepted_by, accepted_at)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (device_id, kind, name) DO UPDATE SET status = excluded.status,
+					reasons = excluded.reasons, note = excluded.note, accepted_by = excluded.accepted_by, accepted_at = excluded.accepted_at`,
+					k.DeviceID, string(k.Kind), k.Name, string(a.Status), js(a.Reasons), a.Note, a.By, ts(a.At))
+			}
+			if err != nil {
+				return fmt.Errorf("store: accept health %s/%s: %w", k.Kind, k.Name, err)
+			}
+		}
+		return nil
+	})
 }

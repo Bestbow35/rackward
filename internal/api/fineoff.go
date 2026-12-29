@@ -4,13 +4,15 @@ import (
 	"context"
 	"net/http"
 	"slices"
+
+	"github.com/Bestbow35/rackward/internal/diff"
 )
 
-// maxFineOff is how many guests one request may speak of.
+// maxFineOff is how many devices one request may speak of.
 const maxFineOff = 500
 
-// PUT /api/guests/fine-off {devices, fine}: these VMs and containers may be off, or may not after all (decision 0141).
-// While one is, neither it nor what runs in it is a problem, and its checks rest.
+// PUT /api/guests/fine-off {devices, fine}: these VMs, containers and machines may be off, or may not after all
+// (decisions 0141, 0190). While one is, neither it nor what runs in it is a problem.
 func (s *server) putFineOff(w http.ResponseWriter, r *http.Request) {
 	fd, ok := s.data.(interface {
 		SetFineOff(ctx context.Context, devices []string, fine bool) error
@@ -27,7 +29,7 @@ func (s *server) putFineOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(b.Devices) == 0 || len(b.Devices) > maxFineOff {
-		writeError(w, http.StatusBadRequest, "devices: 1 to 500 VMs or containers")
+		writeError(w, http.StatusBadRequest, "devices: 1 to 500 devices")
 		return
 	}
 	ix, ctx, cancel, ok := s.load(w, r)
@@ -35,8 +37,8 @@ func (s *server) putFineOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cancel()
-	if i := slices.IndexFunc(b.Devices, func(id string) bool { d := ix.devices[id]; return d == nil || !d.IsGuest() }); i >= 0 {
-		writeError(w, http.StatusNotFound, "no such VM or container: "+b.Devices[i])
+	if i := slices.IndexFunc(b.Devices, func(id string) bool { d := ix.devices[id]; return d == nil || !diff.CanBeOff(&d.Device) }); i >= 0 {
+		writeError(w, http.StatusNotFound, "no such device, or one the network needs: "+b.Devices[i])
 		return
 	}
 	if err := fd.SetFineOff(ctx, b.Devices, b.Fine); err != nil {

@@ -429,3 +429,24 @@ func TestSourceFailing(t *testing.T) {
 	scan(true)
 	want("answers again", failing, "source_answers Rackward can read nas again")
 }
+
+// A source of a machine that may be off (decision 0190) says nothing while it can't be read; when that is taken back it does.
+func TestSourceThatMayBeOff(t *testing.T) {
+	s := openStore(t)
+	now := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	n, quiet := 0, true
+	l := &Loop{Store: s, Writer: &Writer{Store: s}, Publish: func(evs []model.Event) { n += len(evs) },
+		Quiet: func(context.Context) map[string]bool { return map[string]bool{"nas": quiet} }}
+	for range 5 {
+		now = now.Add(5 * time.Minute)
+		l.CycleDone([]store.Run{{Collector: "nas", Error: "timeout", Finished: now}})
+	}
+	if n != 0 {
+		t.Errorf("%d events about a NAS that may be off", n)
+	}
+	quiet = false
+	l.CycleDone([]store.Run{{Collector: "nas", Error: "timeout", Finished: now.Add(time.Minute)}})
+	if n != 1 {
+		t.Errorf("%d events after it was taken back, want 1", n)
+	}
+}

@@ -11,9 +11,11 @@ import (
 
 // HealthItem is a stored health item (M7) with its tracking state.
 type HealthItem struct {
-	model.Health           // DeviceID = stable device ID
-	Since        time.Time `json:"since"`   // when Status last changed
-	ReadAt       time.Time `json:"read_at"` // last fresh read
+	model.Health // DeviceID = stable device ID
+	// Was is how bad it is when the user said that is fine (decision 0190): Status is then ok, Reasons stay. "" = no such word.
+	Was    model.HealthStatus `json:"was,omitempty"`
+	Since  time.Time          `json:"since"`   // when Status last changed
+	ReadAt time.Time          `json:"read_at"` // last fresh read
 }
 
 // unseenKeep: how long a VM's disks stay as last read when its guest agent stops answering (decision 0091), and a
@@ -92,6 +94,7 @@ func (d *differ) health(next *State) {
 			d.vpnTraffic(p, &n)
 		}
 		d.fill(p, &n)
+		n.accept(d.prev.AcceptedHealth)
 		if p != nil && p.Status == n.Status { // as judged here, not as the source said it
 			n.Since = p.Since
 		}

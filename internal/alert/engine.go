@@ -804,9 +804,12 @@ func (l *Loop) resolve(w *working, g *Graph, in *store.Incident, allBack bool) e
 		in.Note = fmt.Sprintf("Still down after %s: %s. These now alert on their own.", l.RecoveryWait, list(names))
 	}
 	// Closed because the user said it may be off: it isn't back, and they know (decision 0141).
-	quiet := allBack && len(in.Roots) > 0 && !slices.ContainsFunc(in.Roots, func(k string) bool { return !g.offOnPurpose(k) })
+	quiet := allBack && len(in.Roots) > 0 && !slices.ContainsFunc(in.Roots, func(k string) bool { return !g.offOnPurpose(k) && !g.accepted(k) })
 	if quiet {
 		in.Note = "Closed: it may be off."
+		if g.accepted(in.Roots[0]) {
+			in.Note = "Closed: it is fine as it is."
+		}
 	}
 	if err := l.Store.UpdateIncident(w.ctx, *in); err != nil {
 		return err

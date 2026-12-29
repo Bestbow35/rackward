@@ -195,6 +195,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - `nas_port(device_id, serial, mac, port)` (migration `00086`): confirmed Synology NAS network cards. Only
   `SetNASPorts` replaces them. One NAS per MAC, one MAC per known jack. Port zero leaves the jack unknown.
   `LoadState` includes them in `State.NASPorts` only for the matching serial. Removing the NAS clears its rows.
+- `health_accepted(device_id, kind, name, status, reasons, note, accepted_by, accepted_at)` (`accepted.go`, migration `00087`, decision 0190): health items that are fine as they are. Only
+  `AcceptHealth` writes it; `LoadState` applies it (`State.AcceptHealth`). `guest_fine_off` also holds machines.
 - `wifi_manual(device_id, ap_id)` (`wifi_manual.go`, migration `00068`, decision 0136): which access point a device is on, said by hand. Never written by
   a cycle; loaded as `State.ManualWiFi`. One per device, no circles, gone with either device.
 - Kubernetes (`cluster.go`, migration `00071`, decision 0139): `cluster_info`, each cluster's apps and links as of its last read, rewritten whole by SaveCycle. `link.speed_mbps`

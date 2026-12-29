@@ -35,6 +35,10 @@ type HealthDTO struct {
 	Source  string         `json:"source"`
 	Since   time.Time      `json:"since"`
 	ReadAt  time.Time      `json:"read_at"`
+	// Accepted: the user said that it is fine as it is (decision 0190). Was is then how bad it is; status says ok. Lapsed:
+	// something else is wrong with it now, or it got worse, and it counts again. Neither: it is well at the moment.
+	Accepted *AcceptedDTO       `json:"accepted,omitempty"`
+	Was      model.HealthStatus `json:"was,omitempty"`
 }
 
 // HealthBadge sums a device's health items for the map: the worst status
@@ -59,6 +63,11 @@ func healthDTO(ix *index, h *diff.HealthItem) HealthDTO {
 		out.LastSuccess = h.LastSuccess
 	}
 	out.NotAfter = h.NotAfter
+	out.Was = h.Was
+	if a, ok := ix.st.AcceptedHealth[diff.HealthSubject(h.DeviceID, &h.Health)]; ok {
+		out.Accepted = &AcceptedDTO{Note: a.Note, By: a.By, At: a.At,
+			Lapsed: h.Was == "" && (h.Status == model.HealthWarning || h.Status == model.HealthDegraded)}
+	}
 	if now := time.Now(); h.Full != nil && forecastHolds(h, now) {
 		out.FullAt, out.FullIn, out.FullWhy = &h.Full.FullAt, health.FullIn(h.Full.FullAt.Sub(now)), health.FullWhy(h.Full)
 	}

@@ -7,6 +7,7 @@ import { api, HttpError, type AlertDTO, type AlertList, type AlertRuleDTO, type 
 import { AlertChoices } from "./AlertChoices";
 import { KIND_TEXT, RuleForm, TargetPicker } from "./AlertSetup";
 import { fixes, type Known } from "./fix";
+import { AcceptHealthAlert } from "./AcceptHealth";
 import { FineOffButton } from "./FineOff";
 import { GoneButton } from "./Gone";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
@@ -654,7 +655,8 @@ function IncidentDetail({ i, known, onChanged }: { i: IncidentDTO; known: Known;
   return (
     <div className="svc-panel">
       <AckButton i={i} onChanged={onChanged} explain />
-      {i.state !== "resolved" && !i.notice && <FineOffButton alerts={i.alerts} />}
+      {i.state !== "resolved" && !i.notice && <FineOffButton alerts={i.alerts} about={known.devices?.find((d) => i.key === `device:${d.id}`)} />}
+      {i.state !== "resolved" && <AcceptHealthAlert keys={[i.key, ...i.alerts.map((a) => a.subject)]} health={known.health} onChanged={onChanged} />}
       {i.state !== "resolved" && !i.notice && <GoneButton alerts={i.alerts} devices={known.devices} />}
       <HowToFixAlert i={i} known={known} />
       <div className="svc-panel-cols">

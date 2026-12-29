@@ -155,7 +155,7 @@ type DeviceDTO struct {
 	FirstSeen    time.Time        `json:"first_seen"`
 	LastSeen     time.Time        `json:"last_seen"`
 	NoData       *NoData          `json:"no_data,omitempty"`
-	// FineOff: a guest that may be off (decision 0141).
+	// FineOff: it may be off (decisions 0141, 0190).
 	FineOff bool `json:"fine_off,omitempty"`
 	// Usage is what it uses now: processor, memory, since when it runs (decision 0156).
 	Usage *UsageDTO `json:"usage,omitempty"`
@@ -352,7 +352,7 @@ func (ix *index) deviceDTO(d *diff.Device) DeviceDTO {
 	if d.Present && d.Source != "manual" {
 		out.NoData = ix.noData(d.Sources, d.LastSeen)
 	}
-	out.FineOff = ix.st.FineOff[d.ID] && d.IsGuest()
+	out.FineOff = ix.st.FineOff[d.ID]
 	if u, ok := ix.usage[d.ID]; ok && d.Present {
 		out.Usage = usageDTO(&u)
 	}

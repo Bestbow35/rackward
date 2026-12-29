@@ -2746,6 +2746,12 @@ repeat about the same thing. It's dropped if it clears in the meantime.
 **A VM or container that may be off?** Turn on *Fine when it's off* on its page, or for all of them with the button in the alert. It then doesn't alert for
 being off, and neither does anything in it; its checks rest until it runs again (decision 0141).
 
+**A NAS, server or PC that may be off?** The same switch is on its page. While it's off, there is no alert for it, what runs on it, its cable or the source that reads it. Rackward keeps
+checking it, so it notices when it's back (decision 0190). A share of it on Proxmox is a problem of its own: say *Fine as it is…* there.
+
+**A problem you know about and don't want to fix?** *Fine as it is…*, under Health, on the device's page or in the alert, with a comment if you like. It isn't counted and sends no alert, also
+when it comes and goes. If something else goes wrong with it, or it gets worse, it counts again. *Acknowledge* is for one alert only: it stops the reminders until that alert is over.
+
 **History:** the Alerts page (or `rackward alerts list`) shows every incident, the alerts folded
 into it, and each message with its delivery state. A message that can't be delivered is tried again, first after a minute and
 then less often, up to every half hour: as long as the problem lasts, and for a day for an "it's back" message. That also holds

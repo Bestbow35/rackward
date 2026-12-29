@@ -34,7 +34,7 @@ func (s *server) homeLive(ctx context.Context, tiles []home.Tile, cards []HomeTi
 	for _, b := range buildBackups(st, s.rules, time.Now()).Items {
 		in.Backups = append(in.Backups, b.Item)
 	}
-	in.Fails = s.failedSources(ctx)
+	in.Fails = s.failedSources(ctx, st)
 	l := home.NewLive(tiles, in)
 	all, byCard := l.Problems()
 	for i := range cards {
@@ -47,8 +47,8 @@ func (s *server) homeLive(ctx context.Context, tiles []home.Tile, cards []HomeTi
 	return all
 }
 
-// failedSources are the enabled sources whose last read failed.
-func (s *server) failedSources(ctx context.Context) []home.SourceFail {
+// failedSources are the enabled sources whose last read failed, but for those of a machine that may be off.
+func (s *server) failedSources(ctx context.Context, st *diff.State) []home.SourceFail {
 	if s.homeSet.Sources == nil {
 		return nil
 	}
@@ -61,10 +61,11 @@ func (s *server) failedSources(ctx context.Context) []home.SourceFail {
 		s.log.Warn("api: start page: sources", "err", err)
 		return nil
 	}
+	quiet := st.QuietSources() // what they read may be off (decision 0190)
 	var out []home.SourceFail
 	for _, ref := range refs {
 		for _, r := range runs {
-			if r.Collector == ref.Name && !r.OK {
+			if r.Collector == ref.Name && !r.OK && !quiet[ref.Name] {
 				out = append(out, home.SourceFail{Name: ref.Name, Kind: ref.Kind, URL: ref.URL, Error: r.Error, Since: r.Finished})
 			}
 		}

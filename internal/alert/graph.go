@@ -94,6 +94,7 @@ type Graph struct {
 	doorOf  map[string]int64            // cluster or proxy device → the service that answers its names (decisions 0143, 0169)
 	via     map[int64]string            // a proxied name's service → its proxy's device (decision 0169)
 	off     map[string]bool             // off, and may be (decision 0141): neither they nor what runs on them are a problem
+	mayBe   map[string]bool             // machines that may be off (decision 0190): nor are their cables
 }
 
 // NewGraph indexes a stored state, its services and the media pipeline (nil = none).
@@ -106,7 +107,7 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 	if st == nil {
 		st = &diff.State{}
 	}
-	g.off = st.OffOnPurpose()
+	g.off, g.mayBe = st.OffOnPurpose(), map[string]bool{}
 	g.owner = diff.Owner(st.Devices, st.Addresses)
 	for i := range st.Health {
 		h := &st.Health[i]
@@ -164,6 +165,15 @@ func NewGraph(st *diff.State, svcs []store.Service, med *store.MediaState, now t
 	}
 	g.proxies(st, svcs)
 	g.tree()
+	// Now that the checks are known: machines that may be off (decision 0190).
+	for id := range st.FineOff {
+		if d := g.dev[id]; d != nil && !d.IsGuest() {
+			g.mayBe[id] = true
+		}
+	}
+	for id := range st.SwitchedOff(g.answers) {
+		g.off[id] = true
+	}
 	return g
 }
 
@@ -885,9 +895,30 @@ func (g *Graph) Root(key string) Finding {
 	return root
 }
 
-// offOnPurpose: key is a guest that is off and may be, or something that runs in one (decision 0141).
+// offOnPurpose: key is something that is off and may be, or runs in it (decisions 0141, 0190).
 func (g *Graph) offOnPurpose(key string) bool {
-	return (isDevice(key) || isService(key) || isApp(key)) && g.off[g.look(key).DeviceID]
+	switch {
+	case isDevice(key):
+		return g.off[deviceOf(key)] || g.mayBe[deviceOf(key)]
+	case isService(key), isApp(key):
+		return g.off[g.look(key).DeviceID]
+	case isLink(key):
+		l := g.links[linkOf(key)]
+		return l != nil && (g.mayBe[l.A.DeviceID] || g.mayBe[l.B.DeviceID])
+	}
+	return false
+}
+
+// accepted: key is a health item in trouble that the user said is fine as it is (decision 0190).
+func (g *Graph) accepted(key string) bool {
+	h := g.health[key]
+	return h != nil && h.Was != ""
+}
+
+// answers says whether checks on a device fail, and whether one answers.
+func (g *Graph) answers(id string) (failing, answering bool) {
+	n, up := g.tally(id)
+	return n > 0, up
 }
 
 // Healthy: key is not down any more.

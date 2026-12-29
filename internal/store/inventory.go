@@ -282,6 +282,10 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if st.FineOff, err = s.fineOff(ctx); err != nil {
 		return nil, err
 	}
+	if st.AcceptedHealth, err = s.acceptedHealth(ctx); err != nil {
+		return nil, err
+	}
+	st.AcceptHealth()
 	err = s.each(ctx, "updates", `SELECT data FROM update_info ORDER BY key`, func(rows *sql.Rows) error {
 		var data string
 		if err := rows.Scan(&data); err != nil {

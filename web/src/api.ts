@@ -113,6 +113,9 @@ export interface HealthDTO {
   source: string;
   since: string;
   read_at: string;
+  /** The user said it is fine as it is (decision 0190): status is ok, was how bad it is. Lapsed: it counts again. */
+  accepted?: { note?: string; by?: string; at: string; lapsed?: boolean };
+  was?: HealthStatus;
 }
 
 export interface End {
@@ -3673,6 +3676,8 @@ export const api = {
   ipam: () => call<IPAMReport>("GET", "/api/ipam"),
   exposure: () => call<ExposureReport>("GET", "/api/exposure"),
   acceptExposure: (key: string, accepted: boolean, note = "") => call<void>("PUT", "/api/exposure/accepted", { key, accepted, note }),
+  acceptHealth: (h: Pick<HealthDTO, "device_id" | "kind" | "name">, accepted: boolean, note = "") =>
+    call<void>("PUT", "/api/health/accepted", { device_id: h.device_id, kind: h.kind, name: h.name, accepted, note }),
   fineOff: (devices: string[], fine: boolean) => call<void>("PUT", "/api/guests/fine-off", { devices, fine }),
   backups: () => call<BackupsReport>("GET", "/api/backups"),
   power: () => call<PowerReport>("GET", "/api/power"),

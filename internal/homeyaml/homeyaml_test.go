@@ -686,7 +686,7 @@ func TestServiceCardURLOverride(t *testing.T) {
 	f3 := &fake{}
 	Apply(context.Background(), p, f3)
 	for _, tl := range f3.tiles {
-		if tl.Key == "service:1" && !(tl.URL == "" && tl.Follow) {
+		if tl.Key == "service:1" && (tl.URL != "" || !tl.Follow) {
 			t.Errorf("live shape reverted to url=%q follow=%v, want cleared", tl.URL, tl.Follow)
 		}
 	}

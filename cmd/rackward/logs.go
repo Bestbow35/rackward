@@ -31,7 +31,14 @@ func newLogLoop(cfg *config.Config, st *store.Store, w *logs.Writer, log *slog.L
 		maxEntries = *cfg.Logs.MaxEntries
 	}
 	return &logs.Loop{Store: st, Writer: w, Interval: cfg.Logs.Interval, Backfill: cfg.Logs.Backfill,
-		Retention: cfg.Logs.Retention, MaxEntries: maxEntries, Timeout: cfg.Schedule.CollectorTimeout, Log: log}
+		Retention: cfg.Logs.Retention, MaxEntries: maxEntries, Timeout: cfg.Schedule.CollectorTimeout, Log: log,
+		Quiet: func(ctx context.Context) map[string]bool {
+			state, err := st.LoadState(ctx)
+			if err != nil {
+				return nil // then it is told
+			}
+			return state.QuietSources()
+		}}
 }
 
 // syslogState is what the listener reports for the setup panel.
