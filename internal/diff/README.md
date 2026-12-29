@@ -27,6 +27,7 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   On a full scan an unknown FDB endpoint replaces a previously inferred port. If the learned MAC of a
   confirmed NAS jack expires while the NAS and switch port remain up, the stale inferred link expires
   quietly (decision 0189).
+- A stored link that names a port of a present one, and at the other end the bond instead of the port in it, is that cable once more: dropped quietly (no `link_down`).
 - Transient clients (observed-only, no LLDP/LACP link): `device_new` once, otherwise silent.
 - `manual_fields` are never overwritten; `source = manual` devices/links never age out. `ReportedName` follows the source also when `name` is
   locked (decision 0142): match on `Names()`, and use `SourceName()` where a name has to prove which device it is.

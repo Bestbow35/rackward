@@ -283,6 +283,7 @@ type differ struct {
 	full    map[string]bool   // stable IDs updated from a self-reported record (interfaces replaced)
 	strong  map[string]bool   // stable IDs with an LLDP/LACP link (not transient)
 	bonds   map[string]string // stable ID + port → its bond (bondOf)
+	isABond map[string]bool   // stable ID + bond (isBond)
 	events  []model.Event
 	// removedMACs: of the guests deleted this cycle.
 	removedMACs []RemovedMAC
@@ -877,6 +878,7 @@ func (d *differ) links(next *State) {
 	for _, e := range d.res.NoSuchPorts {
 		noPort[d.mapping[e.DeviceID]+"|"+e.Interface] = true
 	}
+	now := out
 	for _, p := range d.prev.Links {
 		if seen[p.ID] || consumed[p.ID] {
 			continue
@@ -886,6 +888,9 @@ func (d *differ) links(next *State) {
 		}
 		if p.Source == model.LinkFDB && (noPort[p.A.DeviceID+"|"+p.A.Interface] || noPort[p.B.DeviceID+"|"+p.B.Interface]) {
 			continue // drawn to a port its device doesn't have: never was a cable, so not down (issue 7)
+		}
+		if p.Source != model.LinkManual && slices.ContainsFunc(now, func(l Link) bool { return d.twice(p.Link, l.Link) }) {
+			continue // that cable is there, by its ports: it was there twice, so not down (issue 59)
 		}
 		n := p
 		if p.Source != model.LinkManual && !d.o.Early && d.ok(p.Sources) {
@@ -945,6 +950,21 @@ func (d *differ) sameCable(l model.Link, seen, consumed map[string]bool) *Link {
 	return nil
 }
 
+// twice: p is l's cable once more. Both name the same port, which holds one cable, and
+// at the other end one names a port and the other the bond it is in. A bond both name
+// proves nothing: it holds several cables.
+func (d *differ) twice(p, l model.Link) bool {
+	for _, x := range [][2]model.Endpoint{{p.A, p.B}, {p.B, p.A}} {
+		for _, y := range [][2]model.Endpoint{{l.A, l.B}, {l.B, l.A}} {
+			if x[0].Interface != "" && x[0].DeviceID == y[0].DeviceID && x[0].Interface == y[0].Interface && !d.isBond(x[0]) &&
+				x[1].Interface != y[1].Interface && d.samePort(x[1], y[1]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // samePort: both ends name one port, or one names it and the other the bond it is in.
 func (d *differ) samePort(x, y model.Endpoint) bool {
 	return x.DeviceID == y.DeviceID && (x.Interface == y.Interface || d.bondOf(x) == y.Interface || d.bondOf(y) == x.Interface)
@@ -955,15 +975,31 @@ func (d *differ) bondOf(e model.Endpoint) string {
 	if e.Bond != "" {
 		return e.Bond
 	}
-	if d.bonds == nil {
-		d.bonds = map[string]string{}
-		for _, i := range d.res.Interfaces {
-			if i.Name != "" && i.BondParent != "" {
-				d.bonds[d.mapping[i.DeviceID]+"|"+i.Name] = i.BondParent
-			}
+	d.readBonds()
+	return cmp.Or(d.bonds[e.DeviceID+"|"+e.Interface], "-")
+}
+
+// isBond: the end is a bond itself, not a port.
+func (d *differ) isBond(e model.Endpoint) bool {
+	d.readBonds()
+	return d.isABond[e.DeviceID+"|"+e.Interface]
+}
+
+func (d *differ) readBonds() {
+	if d.bonds != nil {
+		return
+	}
+	d.bonds, d.isABond = map[string]string{}, map[string]bool{}
+	for _, i := range d.res.Interfaces {
+		dev := d.mapping[i.DeviceID]
+		if i.Name != "" && i.BondParent != "" {
+			d.bonds[dev+"|"+i.Name] = i.BondParent
+			d.isABond[dev+"|"+i.BondParent] = true
+		}
+		if i.Kind == model.IfBond {
+			d.isABond[dev+"|"+i.Name] = true
 		}
 	}
-	return cmp.Or(d.bonds[e.DeviceID+"|"+e.Interface], "-")
 }
 
 // lessSpecific: l names fewer ports than p.
