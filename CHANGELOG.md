@@ -25,6 +25,9 @@ source carries; set it to the new number with the release's section.
 - **Rackward in other languages:** Home and *Get started* can now be translated too, and German has them. Nothing changes
   for you yet: the choice of language stays hidden until the main pages are translated. How to help:
   [docs/translating.md](docs/translating.md).
+- **FortiSwitches managed by a FortiGate: the right cables, once each.** Over SNMP, the trunks that FortiLink makes by itself now show as bonds with their ports. A cable to the FortiGate or to another switch is
+  drawn from port to port, and a bond of two cables counts as two. Before, a cable could show twice, or under the trunk's name instead of its port.
+- **A bond that loses a cable no longer says that the other one moved,** when the switch only names the bond.
 
 ## v1.31.0 — 2026-12-29
 

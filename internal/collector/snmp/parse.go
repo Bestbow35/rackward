@@ -68,6 +68,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if q.cisco {
 		rows = ciscoRows(w, rows)
 	}
+	fortiBonds(w, rows)
 	byIndex := map[int]*ifRow{}
 	for _, r := range rows {
 		byIndex[r.index] = r
@@ -527,13 +528,10 @@ func neighbors(w Walk, rows map[int]*ifRow, at func(int) int) ([]model.Neighbor,
 	}
 	mgmt := map[string][]string{}
 	for k := range w.Column(lldpRemManAddrIfSubtype) {
-		a := arcs(k)
-		// timeMark.localPort.remIndex.addrSubtype.len.addr…
-		if len(a) >= 9 && a[3] == 1 && a[4] == 4 && len(a) == 9 {
-			ip := fmt.Sprintf("%d.%d.%d.%d", a[5], a[6], a[7], a[8])
-			if _, err := netip.ParseAddr(ip); err == nil {
-				key := fmt.Sprintf("%d.%d.%d", a[0], a[1], a[2])
-				mgmt[key] = append(mgmt[key], ip)
+		if a := arcs(k); len(a) > 3 {
+			if ip, _ := remManAddr(a); ip.Is4() {
+				key := joinArcs(a[:3])
+				mgmt[key] = append(mgmt[key], ip.String())
 			}
 		}
 	}
@@ -569,6 +567,29 @@ func neighbors(w Walk, rows map[int]*ifRow, at func(int) int) ([]model.Neighbor,
 	return out, warn
 }
 
+// remManAddr is the address in an lldpRemManAddrTable index, and the arc it starts
+// at: timeMark.localPort.remIndex.addrSubtype.length.address. FortiSwitches leave the
+// length out.
+func remManAddr(a []int) (netip.Addr, int) {
+	if len(a) < 4 {
+		return netip.Addr{}, 0
+	}
+	size := map[int]int{1: 4, 2: 16}[a[3]] // ipV4, ipV6
+	at := len(a) - size
+	if size == 0 || at != 4 && (at != 5 || a[4] != size) {
+		return netip.Addr{}, 0
+	}
+	b := make([]byte, size)
+	for i, x := range a[at:] {
+		if x > 255 {
+			return netip.Addr{}, 0
+		}
+		b[i] = byte(x) //nolint:gosec // checked ≤ 255 above
+	}
+	ip, _ := netip.AddrFromSlice(b)
+	return ip, at
+}
+
 // matchLocal finds the interface an lldpLocPortId names.
 func matchLocal(subtype int64, id Value, desc string, rows map[int]*ifRow) string {
 	if subtype == 3 { // macAddress
@@ -599,13 +620,14 @@ func matchLocal(subtype int64, id Value, desc string, rows map[int]*ifRow) strin
 	return ""
 }
 
-// chassisID renders an LLDP chassis ID: a MAC (subtype 4) or an IPv4
-// network address (5) normalised, anything else as text (or hex).
+// chassisID renders an LLDP chassis ID: a MAC (subtype 4; six bytes, or spelled
+// out, as FortiSwitches do) or an IPv4 network address (5) normalised, anything
+// else as text (or hex).
 func chassisID(sub, v Value) string {
 	n, _ := sub.Number()
 	switch n {
 	case 4:
-		return macBytes(v.Bytes)
+		return cmp.Or(macBytes(v.Bytes), model.MustMAC(v.Text()))
 	case 5:
 		if len(v.Bytes) == 5 && v.Bytes[0] == 1 {
 			return netip.AddrFrom4([4]byte(v.Bytes[1:])).String()

@@ -65,7 +65,7 @@ const (
 	lldpRemPortID           = ".1.0.8802.1.1.2.1.4.1.1.7"
 	lldpRemPortDesc         = ".1.0.8802.1.1.2.1.4.1.1.8"
 	lldpRemSysName          = ".1.0.8802.1.1.2.1.4.1.1.9"
-	lldpRemManAddrIfSubtype = ".1.0.8802.1.1.2.1.4.2.1.3" // index = rem index + addr subtype + length + address
+	lldpRemManAddrIfSubtype = ".1.0.8802.1.1.2.1.4.2.1.3" // index = rem index + addr subtype + length + address (remManAddr)
 
 	// ENTITY-MIB entPhysicalTable.
 	entPhysicalContainedIn = ".1.3.6.1.2.1.47.1.1.1.1.4"
@@ -103,6 +103,10 @@ const (
 	vmwVmNetNetwork   = ".1.3.6.1.4.1.6876.2.4.1.4" // the port group
 	vmwVmNetConnected = ".1.3.6.1.4.1.6876.2.4.1.6"
 	vmwVmMAC          = ".1.3.6.1.4.1.6876.2.4.1.7"
+
+	// Fortinet FortiSwitch (read only from FortiSwitches, not from a FortiGate).
+	fortiSwitch = ".1.3.6.1.4.1.12356.106"
+	fswTrunks   = ".1.3.6.1.4.1.12356.106.3.1.0" // every trunk with its ports, as one text (fortinet.go)
 
 	// HOST-RESOURCES-MIB hrStorageTable (index = hrStorageIndex). Read as
 	// health, only from VMware agents (their VMFS / NFS volumes).
@@ -143,6 +147,7 @@ var vendorRoots = map[string][]string{
 	vmwareEnterprise: {vmwProdName, vmwProdVersion, vmwProdBuild, vmwProdUpdate,
 		vmwVmDisplayName, vmwVmGuestOS, vmwVmState,
 		vmwVmNetName, vmwVmNetNetwork, vmwVmNetConnected, vmwVmMAC},
+	fortiSwitch: {fswTrunks},
 }
 
 // vendorHealthRoots are read like vendorRoots, but only when health is due
