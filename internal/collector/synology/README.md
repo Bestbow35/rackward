@@ -10,6 +10,7 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
 | `SYNO.API.Info` query | `apis.json` | paths + versions (the newest both sides know is used) | every run |
 | `SYNO.DSM.Info` getinfo | `dsm-info.json` | model, serial, DSM version (required) | every run |
 | `SYNO.DSM.Network` list | `network.json` | hostname, NICs (MAC), addresses | every run |
+| `SYNO.Core.System` info (`type="network"`) | `system-network.json` | physical NICs from `nif` | only when advertised and the first read yields no usable Ethernet port MAC |
 | `SYNO.Core.Package` list | `packages.json` | installed packages → guests of kind `app` (DSM's own left out) | every run |
 | `SYNO.Docker.Container` list | `containers.json` | containers → guests; published TCP host ports → service hints | every run, if installed |
 | `SYNO.Virtualization.Guest` list | `vms.json` | VMM guests → guests | every run, if installed |
@@ -18,6 +19,11 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
 | `SYNO.Backup.Task` list / status | `backup-tasks.json`, `backup-status-<id>.json` | Hyper Backup tasks: last result and time; also a `BackupInfo` with one job per task (M18) | health due, if installed |
 
 ## Notes
+- A name in the HTTPS URL may point to a proxy. The collector reports interface identities from DSM and leaves
+  cable matching to `internal/correlate`. For the optional system view it accepts only `ethN` with a unique
+  usable MAC among physical ports. Bridges, bonds and VLANs do not get a LAN number. The v1 request and
+  fields follow [this DSM client](https://github.com/babarot/syno/blob/v0.7.0/internal/dsm/network.go).
+  Tests use synthetic responses. A missing or unreadable network view does not discard storage readings.
 - A `{"success": false}` answer: 105/160 (no permission) and 102 (not on this NAS) are permanent and go in
   `_missing.txt`; any other failure of a health read drops the cycle's health (stored items stay). Session errors
   (106/107/119) fail the collection.

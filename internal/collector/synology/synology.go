@@ -29,14 +29,15 @@ const Kind = "synology"
 
 // Raw file names: one answer each.
 const (
-	FileAPIs       = "apis.json"
-	FileInfo       = "dsm-info.json"
-	FileNetwork    = "network.json"
-	FilePackages   = "packages.json"
-	FileContainers = "containers.json"
-	FileVMs        = "vms.json"
-	FileStorage    = "storage.json"
-	FileShares     = "shares.json"
+	FileAPIs          = "apis.json"
+	FileInfo          = "dsm-info.json"
+	FileNetwork       = "network.json"
+	FileSystemNetwork = "system-network.json"
+	FilePackages      = "packages.json"
+	FileContainers    = "containers.json"
+	FileVMs           = "vms.json"
+	FileStorage       = "storage.json"
+	FileShares        = "shares.json"
 	// FileSharesFailed marks a shared folder read that may work next time.
 	FileSharesFailed = "_shares_failed.txt"
 	FileBackups      = "backup-tasks.json"
@@ -59,13 +60,15 @@ type read struct {
 	params            url.Values
 	health            bool
 	required          bool
-	optional          bool // a package that may not be installed: skipped silently when the NAS doesn't list it
+	optional          bool // skipped silently when the NAS doesn't list this API
 	extra             bool // a health read that nothing else depends on: its failure keeps the rest
 }
 
 var reads = []read{
 	{file: FileInfo, api: "SYNO.DSM.Info", method: "getinfo", version: 2, required: true},
 	{file: FileNetwork, api: "SYNO.DSM.Network", method: "list", version: 2},
+	{file: FileSystemNetwork, api: "SYNO.Core.System", method: "info", version: 1, optional: true,
+		params: url.Values{"type": {`"network"`}}},
 	{file: FilePackages, api: "SYNO.Core.Package", method: "list", version: 2,
 		params: url.Values{"additional": {`["install_type","status"]`}}},
 	{file: FileContainers, api: "SYNO.Docker.Container", method: "list", version: 1, optional: true,
@@ -223,7 +226,15 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 			continue
 		}
 		if _, listed := apis[r.api]; !listed && r.optional {
-			continue // the package isn't installed
+			continue // not advertised
+		}
+		if r.file == FileSystemNetwork {
+			// Only try this optional read when explicitly advertised, never
+			// from apiInfo's defaults. Parse reports any malformed first reply.
+			n, _ := decode[Network](raw, FileNetwork)
+			if raw[FileAPIs] == nil || n.hasPortMAC() {
+				continue
+			}
 		}
 		body, err := c.get(ctx, apis, sid, r, nil)
 		if err != nil {

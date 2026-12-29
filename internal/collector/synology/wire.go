@@ -75,6 +75,16 @@ type Network struct {
 	} `json:"interfaces"`
 }
 
+// SystemNetwork is the network view of SYNO.Core.System info.
+type SystemNetwork struct {
+	Interfaces []struct {
+		ID     string `json:"id"`
+		MAC    string `json:"mac,omitempty"`
+		Addr   string `json:"addr,omitempty"`
+		Status string `json:"status,omitempty"`
+	} `json:"nif"`
+}
+
 // Packages is SYNO.Core.Package list.
 type Packages struct {
 	Packages []struct {
@@ -218,6 +228,8 @@ func WireType(file string) any {
 		return &Envelope[DSMInfo]{}
 	case file == FileNetwork:
 		return &Envelope[Network]{}
+	case file == FileSystemNetwork:
+		return &Envelope[SystemNetwork]{}
 	case file == FilePackages:
 		return &Envelope[Packages]{}
 	case file == FileContainers:

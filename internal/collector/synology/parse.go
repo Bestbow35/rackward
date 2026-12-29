@@ -53,11 +53,17 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 
 	net, err := decode[Network](raw, FileNetwork)
 	if err != nil {
-		return nil, err
+		snap.Warnf("SYNO.DSM.Network: unreadable interface list")
 	}
 	if net != nil {
 		dev.Name, dev.Hostname = net.Hostname, net.Hostname
 		parseNetwork(snap, net)
+	}
+	if !net.hasPortMAC() {
+		if net != nil && raw[FileSystemNetwork] == nil {
+			snap.Warnf("SYNO.DSM.Network: no physical port MAC (%d interfaces reported, %d retained)", len(net.Interfaces), len(snap.Interfaces))
+		}
+		parseSystemNetwork(snap, raw)
 	}
 	if dev.Name == "" {
 		dev.Name = dev.Model
@@ -104,9 +110,39 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 
 // --- network ---
 
+func isLAN(kind string) bool {
+	kind = strings.TrimSpace(kind)
+	return kind == "" || strings.EqualFold(kind, "lan")
+}
+
+// DSM's ethN is labelled LAN N+1. Do not assign sockets to logical interfaces.
+func lanIndex(name string) int {
+	s, ok := strings.CutPrefix(name, "eth")
+	if !ok {
+		return 0
+	}
+	n, err := strconv.ParseUint(s, 10, 16)
+	if err != nil || strconv.FormatUint(n, 10) != s {
+		return 0
+	}
+	return int(n) + 1
+}
+
+func (n *Network) hasPortMAC() bool {
+	if n == nil {
+		return false
+	}
+	for _, i := range n.Interfaces {
+		if isLAN(i.Type) && lanIndex(i.ID) != 0 && model.UsableMAC(model.MustMAC(i.MAC)) {
+			return true
+		}
+	}
+	return false
+}
+
 func parseNetwork(snap *collector.Snapshot, n *Network) {
 	for _, i := range n.Interfaces {
-		if i.Type != "" && i.Type != "lan" {
+		if !isLAN(i.Type) {
 			continue // pppoe, VPN tunnels
 		}
 		x := model.Interface{DeviceKey: devKey, Name: i.ID, OperUp: len(i.IP) > 0, Source: Kind}
@@ -121,10 +157,11 @@ func parseNetwork(snap *collector.Snapshot, n *Network) {
 			x.NativeVLAN, _ = strconv.Atoi(tag)
 		default:
 			x.Kind = model.IfEthernet
-			x.MAC = model.MustMAC(i.MAC)
-			// DSM's ethN is the port labelled LAN N+1 on the box: its faceplate position.
-			if n, err := strconv.Atoi(strings.TrimPrefix(i.ID, "eth")); err == nil && strings.HasPrefix(i.ID, "eth") {
-				x.PortIndex, x.Label = n+1, fmt.Sprintf("LAN %d", n+1)
+			if mac := model.MustMAC(i.MAC); model.UsableMAC(mac) {
+				x.MAC = mac
+			}
+			if p := lanIndex(i.ID); p > 0 {
+				x.PortIndex, x.Label = p, fmt.Sprintf("LAN %d", p)
 			}
 		}
 		snap.Interfaces = append(snap.Interfaces, x)
@@ -136,6 +173,58 @@ func parseNetwork(snap *collector.Snapshot, n *Network) {
 			snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: devKey, Interface: i.ID, IP: ip.String(),
 				PrefixLen: model.MaskBits(a.Netmask), Source: Kind})
 		}
+	}
+}
+
+// If Network only reports the host name or a virtual bridge, the system view
+// may still identify the physical NICs. Keep storage even if this read fails.
+func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw) {
+	n, err := decode[SystemNetwork](raw, FileSystemNetwork)
+	if err != nil {
+		snap.Warnf("SYNO.Core.System: unreadable network information")
+		return
+	}
+	if n == nil {
+		return
+	}
+	// A repeated ID or a shared MAC cannot identify a single socket.
+	ids, macs := map[string]int{}, map[string]int{}
+	for _, i := range n.Interfaces {
+		if lanIndex(i.ID) != 0 {
+			ids[i.ID]++
+			macs[model.MustMAC(i.MAC)]++
+		}
+	}
+	added := 0
+	for _, i := range n.Interfaces {
+		port, mac := lanIndex(i.ID), model.MustMAC(i.MAC)
+		if port == 0 || !model.UsableMAC(mac) || ids[i.ID] != 1 || macs[mac] != 1 {
+			continue
+		}
+		added++
+		addr, _ := netip.ParseAddr(i.Addr)
+		status := strings.ToLower(strings.TrimSpace(i.Status))
+		up := status == "connected" || status == "up" || (status == "" && addr.IsGlobalUnicast())
+		if j := slices.IndexFunc(snap.Interfaces, func(x model.Interface) bool { return x.Name == i.ID }); j >= 0 {
+			snap.Interfaces[j].MAC = mac
+			if snap.Interfaces[j].OperUp {
+				continue // already has addresses from Network
+			}
+			snap.Interfaces[j].OperUp = up
+		} else {
+			snap.Interfaces = append(snap.Interfaces, model.Interface{
+				DeviceKey: devKey, Name: i.ID, Kind: model.IfEthernet, Source: Kind, MAC: mac,
+				PortIndex: port, Label: fmt.Sprintf("LAN %d", port), OperUp: up,
+			})
+		}
+		if up && addr.IsGlobalUnicast() {
+			snap.Addresses = append(snap.Addresses, model.Address{
+				DeviceKey: devKey, Interface: i.ID, IP: addr.String(), Source: Kind,
+			})
+		}
+	}
+	if added == 0 {
+		snap.Warnf("SYNO.Core.System: no unique physical port MAC among %d interfaces", len(n.Interfaces))
 	}
 }
 

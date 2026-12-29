@@ -145,6 +145,7 @@ func TestOnlyReads(t *testing.T) {
 
 type fake struct {
 	mu      sync.Mutex
+	raw     collector.Raw
 	posts   []string // api/method of every POST
 	gets    []string
 	logouts int
@@ -154,10 +155,13 @@ type fake struct {
 
 func (f *fake) server(t *testing.T) *httptest.Server {
 	t.Helper()
-	raw := load(t)
+	raw := f.raw
+	if raw == nil {
+		raw = load(t)
+	}
 	files := map[string]string{"SYNO.DSM.Info": FileInfo, "SYNO.DSM.Network": FileNetwork, "SYNO.Core.Package": FilePackages,
 		"SYNO.Docker.Container": FileContainers, "SYNO.Storage.CGI.Storage": FileStorage, "SYNO.Backup.Task": FileBackups,
-		"SYNO.Core.Share": FileShares}
+		"SYNO.Core.Share": FileShares, "SYNO.Core.System": FileSystemNetwork}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		api, method := r.Form.Get("api"), r.Form.Get("method")
@@ -178,6 +182,9 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		f.gets = append(f.gets, api+" "+method)
 		switch {
 		case api == apiInfo:
+			if !strings.Contains(r.Form.Get("query"), "SYNO.Core.System") {
+				t.Error("system API missing from discovery request")
+			}
 			_, _ = w.Write(raw[FileAPIs])
 			return
 		case r.Form.Get("_sid") != "SID123":
@@ -187,6 +194,10 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 			f.logouts++
 			_, _ = w.Write([]byte(`{"success":true}`))
 			return
+		}
+		if api == "SYNO.Core.System" && (r.Method != http.MethodGet || method != "info" ||
+			r.Form.Get("version") != "1" || r.Form.Get("type") != `"network"`) {
+			t.Error("expected GET SYNO.Core.System info v1 with JSON-quoted network type")
 		}
 		if c := f.deny[api]; c != 0 {
 			_, _ = w.Write([]byte(`{"error":{"code":` + itoa(c) + `},"success":false}`))
