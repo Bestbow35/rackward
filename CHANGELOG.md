@@ -31,6 +31,10 @@ source carries; set it to the new number with the release's section.
 - **QNAP,** a new choice on the Sources page (QTS and QuTS hero): the NAS with its ports, processor and memory use,
   volumes, shared folders with their sizes, storage pools, drives and the firmware update it offers. Apps, containers
   and VMs aren't read yet. Tried in part on one TS-864eU with QTS 5.2.11: please tell us how it goes on yours.
+- **TP-Link TL-SG108E and TL-SG108PE** are a new source: ports and link speed, LAGs and VLANs, read from the switch's web page with its admin password, because it has no read-only login.
+  They don't show which device is on which port, so what is behind one is on the map without a port until you add its cable. Tried on a real one of each, hardware V3.
+- **A switch that shows no MAC table finds its place on the map,** with the devices behind it, when a switch next to it does show one.
+  When a device nobody knows is on the same port, it isn't linked: that could be a switch in between. Add the cable by hand then.
 
 ## v1.31.0 — 2026-12-29
 

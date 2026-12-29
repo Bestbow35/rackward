@@ -25,6 +25,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 5e. [FRITZ!Box](#5e-fritzbox)
    - 5f. [Linksys Velop](#5f-linksys-velop)
    - 5g. [Ubiquiti EdgeRouter](#5g-ubiquiti-edgerouter)
+   - 5h. [TP-Link Easy Smart](#5h-tp-link-easy-smart)
 6. [TrueNAS](#6-truenas)
    - 6a. [Unraid](#6a-unraid)
    - 6b. [Synology](#6b-synology)
@@ -126,6 +127,8 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
 | EdgeRouter (§5g) | EdgeRouter X, EdgeOS 3 | ✅ read once with an Operator login on EdgeOS 3.0.1 (2026-12-29): ports, VLANs, DHCP, WAN state. Port forwards, PPPoE and EdgeOS 2: synthetic fixtures only. ⚠️ `snmp_community`: the same table was read from this router with the SNMP source (2026-12-29); from this source only against a stand-in agent |
+| EdgeRouter (§5g) | EdgeRouter X, EdgeOS 3 | ✅ read once with an Operator login on EdgeOS 3.0.1 (2026-12-29): ports, VLANs, DHCP, WAN state. Port forwards, PPPoE and EdgeOS 2: synthetic fixtures only |
+| TP-Link Easy Smart (§5h) | TL-SG108E V3, firmware 1.0.0 Build 20171214; TL-SG108PE V3, 1.0.0 Build 20200415 | ✅ sign-in, ports, speeds, VLANs (2026-12). ⚠️ LAGs and the place on the map: from the web pages in TP-Link's V3 firmware (synthetic fixture, a stand-in over HTTP) |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | Pi-hole 6.7, AdGuard Home 1.0.3, Technitium 15.6.2; Kea 3.0.4 | ✅ records, upstreams, pools, leases and reservations with a real DHCP client on a closed network, client names, blocking switched off, a stopped server, wrong logins, Technitium's view-only token (2026-12-28); Kea with a pool, a reservation and a lease (2026-12-26). ⚠️ Kea 2 |
 | TelltaleDNS (§5d) | TelltaleDNS 0.14.0 in Docker | ✅ records, upstreams, names of configured devices, blocking paused for one group and for everyone, a wrong token, a change refused with the read token, the Home widget (2026-12-28). ⚠️ Names from a router or mDNS, and clusters: from its API document |
 | Linux hosts: node_exporter (§7a) | Debian 13's packages in a VM and an LXC container; node_exporter 1.12.1 on Debian 12 (its makers' public demo, 2026-12-27) | ✅ system, disks, memory, waiting updates with the security ones, the restart flag, a virtual disk without a verdict, joined to their guest (2026-12-28). ⚠️ SMART of real disks, arrays and temperatures: from node_exporter's own test output and the scripts' source code |
@@ -1303,6 +1306,55 @@ collectors:
   the rest and leaves the devices as they were. For an agent on SNMP v3 or another port, leave it empty and add the router as an SNMP device too (§9).
 - **UPnP:** Rackward sees that it is on, not which ports devices opened with it.
 - Not read: VPN peers, config history.
+
+---
+
+## 5h. TP-Link Easy Smart
+
+> Read from a real TL-SG108E and TL-SG108PE, both hardware **V3**. Other versions may work.
+
+**Rackward reads** from a TL-SG108E or TL-SG108PE, every cycle: name, model, firmware, MAC and IP address (`SystemInfoRpm.htm`), each port's state, speed
+and LAG (`PortSettingRpm.htm`), and with 802.1Q VLANs on, each port's untagged and tagged VLANs (`Vlan8021QRpm.htm`, `Vlan8021QPvidRpm.htm`).
+**Limits of these switches:** no API, no SNMP, no LLDP, no HTTPS, one admin account, and **no page with the MAC table**. The SG108PE V3 doesn't show
+what its PoE ports give either.
+
+### Access
+There is **no login that can only read**: Rackward needs the admin password. What keeps it to reading is Rackward itself. These switches change settings
+with ordinary GET requests, so it asks only for the four pages above, from a fixed list (`pages` in `internal/collector/easysmart/easysmart.go`).
+- Set a strong password: **System → User Account**. It crosses your network readable, as it does when you sign in yourself: keep the switch on a trusted network.
+- The user name can be changed there too: give Rackward the one you sign in with. V3 takes at most 16 characters of a password, and a browser drops
+  the rest without saying so.
+- V3 seems to know who is signed in by **IP address**. Rackward signs out after every scan. If you open the switch's page from the Rackward host itself,
+  a scan can sign you out.
+
+### Verify
+From the Rackward host; it signs in, prints the switch's name and firmware, and signs out:
+```sh
+S=http://10.0.0.8
+curl -s -o /dev/null "$S/logon.cgi" --data-urlencode "password=$RACKWARD_EASYSMART_PASSWORD" -d 'username=admin&logon=Login'
+curl -s "$S/SystemInfoRpm.htm" | head -30
+curl -s -o /dev/null "$S/Logout.htm"
+```
+
+### Config
+**In the app:** Sources → **TP-Link Easy Smart** → address and admin password, **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  tplink_easysmart:
+    - name: sw-desk-01
+      enabled: true
+      url: "http://10.0.0.8"
+      username: admin
+      password: ${RACKWARD_EASYSMART_PASSWORD}
+```
+
+### Notes
+- **Its place on the map** comes from the other switches: when one port holds this switch's MAC and no other switch, router or access point, the two
+  are linked, and the other devices on that port are put behind it. So add the switch or router next to it as a source too.
+- **The devices behind it have no port.** Add a cable by hand (§9a) to give one its port. It then counts instead of the guess.
+- **Not linked:** an access point or a second switch behind the same port makes it unclear what is behind what.
+  So does a device no source knows, because it could be a switch in between. Add the cable between the two switches by hand.
+- Port-based and MTU VLANs aren't read, only 802.1Q.
 
 ---
 

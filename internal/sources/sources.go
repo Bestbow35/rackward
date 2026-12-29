@@ -131,6 +131,13 @@ var specs = []KindSpec{
 			{Name: "username", Label: "Username", Type: "text", Default: "admin"},
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 		}},
+	{Kind: "tplink_easysmart", Label: "TP-Link Easy Smart",
+		Help: "A TP-Link TL-SG108E or TL-SG108PE, read through its web page (HTTP only, its single admin account; setup guide §5h): ports and speed, LAGs, VLANs. It doesn't say which device is on which port.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.8"},
+			{Name: "username", Label: "Username", Type: "text", Default: "admin"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
+		}},
 	// Cisco is read by the snmp collector too (decision 0174); its guide has the commands for its switches and controllers.
 	{Kind: "cisco", As: "snmp", Label: "Cisco",
 		Help: "A Cisco switch, wireless controller, or access point without a controller, read over SNMP (setup guide §9c): ports, VLANs, the MAC table of every VLAN, neighbours over CDP and LLDP, PoE, access points and who is on their Wi-Fi. Read-only: GET requests only. One source per switch or controller.",
@@ -658,6 +665,7 @@ func (c *Catalog) configEntries() []struct {
 	add("omada", cc.Omada)
 	add("mikrotik", cc.MikroTik)
 	add("swos", cc.SwOS)
+	add("tplink_easysmart", cc.EasySmart)
 	add("proxmox", cc.Proxmox)
 	add("truenas", cc.TrueNAS)
 	add("unraid", cc.Unraid)

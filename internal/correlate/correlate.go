@@ -195,6 +195,9 @@ type state struct {
 	byIP    map[string][]string // ip → device ids
 	byChas  map[string]string   // non-MAC chassis id → device id
 	fdbDevs map[string]bool     // devices that report a MAC table
+	// Switches that never show one (decision 0171), and what has the address
+	// of their gateway.
+	tableless, gateways map[string]bool
 	// nameRank: how much each device's Name is worth (selfNamed for a name
 	// the device reported itself; M15, decision 0030).
 	nameRank map[string]int
@@ -747,6 +750,7 @@ func (s *state) build() {
 	s.byIP = map[string][]string{}
 	s.byChas = map[string]string{}
 	s.fdbDevs = map[string]bool{}
+	s.tableless, s.gateways = map[string]bool{}, map[string]bool{}
 	s.nameRank = map[string]int{}
 
 	roots := make([]int, 0, len(groups))
