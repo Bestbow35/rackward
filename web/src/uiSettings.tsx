@@ -2,6 +2,7 @@
 // 0044). Saved on the server, so every browser and phone gets the same.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, HttpError, type InternetService, type UISettings } from "./api";
+import { t } from "./i18n";
 import { defaultNav, pageInfo, type NavPage } from "./pages";
 import { useCanEdit, viewerMayOpen } from "./role";
 import { insertTab, knownTabs, placeTab, usualOrder } from "./sidebar";
@@ -62,7 +63,7 @@ export function UIProvider({ initial, onLoggedOut, children }: {
       queue.current = queue.current.then(() =>
         api.saveSettings(patch).catch((x: unknown) => {
           if (x instanceof HttpError && x.status === 401) return onLoggedOut();
-          setError(x instanceof HttpError ? x.message : "Could not save: the server didn't answer.");
+          setError(x instanceof HttpError ? x.message : t("Could not save: the server didn't answer."));
           // Show what the server really has.
           return api.settings().then(
             (s) => ((latest.current = s), setSettings(s)),

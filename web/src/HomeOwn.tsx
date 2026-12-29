@@ -2,6 +2,7 @@
 // clock, a note, the weather and what needs attention. No request from here.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { HomeProblem, WidgetAttention, WidgetClock, WidgetWeather } from "./api";
+import { tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 
 /** Everything that needs looking at now (GET /api/home), for the cards that list it. */
@@ -30,7 +31,7 @@ export function ClockView({ c }: { c: WidgetClock }) {
     });
     date = now.toLocaleDateString(undefined, { ...zone, weekday: "long", day: "numeric", month: "long" });
   } catch {
-    return <p className="wg-empty warn-text small">{c.zone} isn't a time zone (one is written like Europe/Berlin)</p>;
+    return <p className="wg-empty warn-text small">{tr("{zone} isn't a time zone (one is written like Europe/Berlin)", { zone: c.zone })}</p>;
   }
   return (
     <div className="wg-clock">
@@ -118,15 +119,15 @@ export function WeatherView({ w }: { w: WidgetWeather }) {
         <span className="wg-weather-text">
           <b>{w.text}</b>
           <span className="muted">
-            {[w.place, t && `${deg(t.high)} / ${deg(t.low)}`, w.wind && `wind ${w.wind}`].filter(Boolean).join(" · ")}
+            {[w.place, t && `${deg(t.high)} / ${deg(t.low)}`, w.wind && tr("wind {speed}", { speed: w.wind })].filter(Boolean).join(" · ")}
           </span>
         </span>
       </div>
       {w.days.length > 1 && (
         <ol className="wg-weather-days">
           {w.days.map((d) => (
-            <li key={d.date} title={`${d.text}${d.rain !== undefined ? `, ${Math.round(d.rain)} % chance of rain` : ""}`}>
-              <span className="muted">{d.date === today ? "Today" : new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</span>
+            <li key={d.date} title={`${d.text}${d.rain !== undefined ? `, ${tr("{n} % chance of rain", { n: Math.round(d.rain) })}` : ""}`}>
+              <span className="muted">{d.date === today ? tr("Today") : new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</span>
               <WeatherIcon kind={d.kind} size={24} />
               <span><b>{deg(d.high)}</b> <span className="muted">{deg(d.low)}</span></span>
               <span className="wg-weather-rain">{d.rain ? `${Math.round(d.rain)} %` : ""}</span>
@@ -156,13 +157,13 @@ export function AttentionList({ items, max = 0 }: { items: HomeProblem[]; max?: 
             <Icon name="alerts" size={14} />
             <span>
               <b>{p.title}</b>
-              {p.where && !p.title.toLowerCase().includes(p.where.toLowerCase()) && <span className="muted"> on {p.where}</span>}
+              {p.where && !p.title.toLowerCase().includes(p.where.toLowerCase()) && <span className="muted"> {tr("on {device}", { device: p.where })}</span>}
               {p.text && <span className="attn-text">{p.text}</span>}
             </span>
           </a>
         </li>
       ))}
-      {shown.length < items.length && <li className="muted small">and {items.length - shown.length} more</li>}
+      {shown.length < items.length && <li className="muted small">{tr("and {n} more", { n: items.length - shown.length })}</li>}
     </ul>
   );
 }
@@ -175,7 +176,7 @@ export function AttentionView({ a }: { a: WidgetAttention }) {
   if (!items.length)
     return (
       <p className="wg-allgood small">
-        <Icon name="check" size={15} /> {hidden > 0 ? `Nothing else needs looking at (${hidden} hidden by this card's settings)` : "Nothing needs looking at"}
+        <Icon name="check" size={15} /> {hidden > 0 ? tn(hidden, "Nothing else needs looking at ({n} hidden by this card's settings)", "Nothing else needs looking at ({n} hidden by this card's settings)") : tr("Nothing needs looking at")}
       </p>
     );
   return <AttentionList items={items} max={a.max} />;

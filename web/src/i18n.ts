@@ -68,6 +68,9 @@ export function t(text: string, vars?: Vars): string {
   return fill((typeof e === "string" && e) || text, vars);
 }
 
+/** t under another name, for files where t is already something else (a tile, a tab, a time). */
+export { t as tr };
+
 /** The same English word with two meanings: tc("the way", "up") and tc("a status", "up") are translated on their own. */
 export function tc(context: string, text: string, vars?: Vars): string {
   const e = own(`${context}::${text}`);

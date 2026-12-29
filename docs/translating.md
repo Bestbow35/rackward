@@ -54,5 +54,8 @@ rich("Open {page}.", { page: <a …>{t("Settings")}</a> })   // a sentence with 
 The text has to stand there as one plain string, or the tool can't find it (a test checks this). Changing an English text is
 always fine: other languages show the new English one until someone translates it. You don't have to touch their files.
 
-Not translated yet: the pages other than the sidebar, the sign-in and Settings, and what the server says (warnings, the
-sources' guides, error messages).
+In a file where `t` is already something else (a tile, a time, a tab), import `tr`: the same function under another name.
+
+Not translated yet: the pages other than Home, *Get started*, the sign-in and Settings, and what the server says (warnings,
+the sources' guides, the widgets' field names, error messages). A group Rackward names itself (*Media*, *Network*) stays
+English too: its name is stored with your layout.

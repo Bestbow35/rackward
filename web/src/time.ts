@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 /** When something was: "14:05" today, else "Dec 19, 14:05". */
 export function sinceText(iso: string, now = new Date()): string {
   const t = new Date(iso);
@@ -10,12 +12,12 @@ export function timeAgo(iso: string, now = Date.now()): string {
   const t = new Date(iso).getTime();
   if (!Number.isFinite(t)) return "";
   const s = Math.round((now - t) / 1000);
-  if (s < 5) return "just now";
-  if (s < 60) return `${s}s ago`;
+  if (s < 5) return tr("just now");
+  if (s < 60) return tr("{n}s ago", { n: s });
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return tr("{n} min ago", { n: m });
   const h = Math.round(m / 60);
-  if (h < 48) return `${h} h ago`;
+  if (h < 48) return tr("{n} h ago", { n: h });
   return new Date(iso).toLocaleDateString();
 }
 

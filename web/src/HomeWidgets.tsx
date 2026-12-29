@@ -27,11 +27,13 @@ import {
   type WidgetValue,
   type WidgetValues,
 } from "./api";
+import { tc, tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 import { errText, SaveStatus, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
 import { AttentionView, ClockView, NoteView, WeatherView } from "./HomeOwn";
 import { takeFiles } from "./files";
+import { rich } from "./rich";
 import { showing } from "./showing";
 
 // --- values ---
@@ -97,11 +99,11 @@ function RowsInput({ input, value, onChange }: { input: WidgetInput; value: stri
     <fieldset className="wg-rowset">
       <legend>
         {input.label}
-        {input.required ? "" : " (optional)"}
+        {input.required ? "" : ` ${tr("(optional)")}`}
       </legend>
       {input.help && <p className="muted small">{input.help}</p>}
       {rows.length === 0 && (
-        <p className="muted small">{input.default ? "None set: the widget shows its own." : "None yet."}</p>
+        <p className="muted small">{input.default ? tr("None set: the widget shows its own.") : tr("None yet.")}</p>
       )}
       {rows.map((r, n) => (
         <div key={n} className="wg-editor-row wg-row">
@@ -122,13 +124,13 @@ function RowsInput({ input, value, onChange }: { input: WidgetInput; value: stri
             </label>
           ))}
           <button type="button" className="icon-btn ghost" onClick={() => put(rows.filter((_, i) => i !== n))}
-            aria-label={`Remove row ${n + 1}`}>
+            aria-label={tr("Remove row {n}", { n: n + 1 })}>
             <Icon name="close" size={14} />
           </button>
         </div>
       ))}
       <button type="button" onClick={() => put([...rows, {}])} disabled={rows.length >= max}>
-        <Icon name="plus" size={14} /> Add a row
+        <Icon name="plus" size={14} /> {tr("Add a row")}
       </button>
       {cols.some((c) => c.help) && (
         <ul className="muted small wg-row-help">
@@ -149,10 +151,10 @@ function RowsInput({ input, value, onChange }: { input: WidgetInput; value: stri
 export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
   if (v === null || v === undefined) return "–";
   if (Array.isArray(v)) return `${v.length}`;
-  if (typeof v === "object") return "src" in v ? v.src : "cols" in v ? `${v.rows.length} × ${v.cols.length}` : "temp" in v ? `${v.text}, ${v.temp} ${v.unit}` : "app_messages" in v ? "ready" : v.label || "ready"; // a page, a table, the weather, what needs attention, a clock
-  if (f === "attention") return "ready";
-  if (f === "stream") return "camera answers";
-  if (typeof v === "boolean") return v ? "yes" : "no";
+  if (typeof v === "object") return "src" in v ? v.src : "cols" in v ? `${v.rows.length} × ${v.cols.length}` : "temp" in v ? `${v.text}, ${v.temp} ${v.unit}` : "app_messages" in v ? tr("ready") : v.label || tr("ready"); // a page, a table, the weather, what needs attention, a clock
+  if (f === "attention") return tr("ready");
+  if (f === "stream") return tr("camera answers");
+  if (typeof v === "boolean") return v ? tr("yes") : tr("no");
   if (typeof v === "string") {
     if (f === "date") {
       const d = new Date(v);
@@ -183,7 +185,7 @@ export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
 export function ago(at?: string): string {
   if (!at) return "";
   const s = Math.max(0, (Date.now() - new Date(at).getTime()) / 1000);
-  return s < 90 ? "just now" : `${duration(s)} ago`;
+  return s < 90 ? tr("just now") : tr("{time} ago", { time: duration(s) });
 }
 
 /** Formats drawn as more than a value over a label. */
@@ -202,14 +204,14 @@ export function WidgetList({ widgets, className = "" }: { widgets: WidgetValues[
       {widgets.map((w) => {
         const blocks = w.blocks.filter((b) => !big.includes(b.format));
         const title = w.stale
-          ? `${w.name}: ${w.error || "not answering"}. Values from ${ago(w.at) || "never"}.`
-          : `${w.name}${w.at ? `, read ${ago(w.at)}` : ""}`;
+          ? tr("{name}: {why}. Values from {when}.", { name: w.name, why: w.error || tr("not answering"), when: ago(w.at) || tr("never") })
+          : w.at ? tr("{name}, read {when}", { name: w.name, when: ago(w.at) }) : w.name;
         return (
           <div key={w.id} className={`wg ${w.stale ? "wg-stale" : ""}`} title={title}>
-            {w.loading && !w.error && <span className="wg-note muted">reading…</span>}
+            {w.loading && !w.error && <span className="wg-note muted">{tr("reading…")}</span>}
             {w.stale && (
               <span className="wg-note warn-text" title={title}>
-                <Icon name="alerts" size={13} /> {w.at ? "stale" : w.error || "can't read"}
+                <Icon name="alerts" size={13} /> {w.at ? tr("stale") : w.error || tr("can't read")}
               </span>
             )}
             {blocks.length > 0 && (
@@ -264,7 +266,7 @@ function when(d: string, withDay = true): string {
   const t = allDay ? new Date(`${d}T00:00:00`) : new Date(d);
   if (isNaN(t.getTime())) return d;
   const day = t.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  if (allDay) return withDay ? day : "all day";
+  if (allDay) return withDay ? day : tr("all day");
   const time = t.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   return withDay ? `${day}, ${time}` : time;
 }
@@ -324,7 +326,7 @@ function Rows({ label, items }: { label: string; items: WidgetItem[] | null }) {
   if (!items || items.length === 0)
     return (
       <p className="wg-empty muted small">
-        {label}: none
+        {tr("{label}: none", { label })}
       </p>
     );
   const chips = items.some((it) => it.label);
@@ -366,7 +368,7 @@ function Agenda({ label, items }: { label: string; items: WidgetItem[] }) {
   if (items.length === 0)
     return (
       <p className="wg-empty muted small">
-        {label}: nothing coming
+        {tr("{label}: nothing coming", { label })}
       </p>
     );
   const days: [string, WidgetItem[]][] = [];
@@ -380,7 +382,7 @@ function Agenda({ label, items }: { label: string; items: WidgetItem[] }) {
     <div className="wg-agenda" aria-label={label}>
       {days.map(([k, its]) => (
         <div key={k}>
-          <p className="wg-ev-day small">{k ? when(k) : "no date"}</p>
+          <p className="wg-ev-day small">{k ? when(k) : tr("no date")}</p>
           <ul className="wg-rows">
             {its.map((it, i) => (
               <EventRow key={i} it={it} withDay={false} />
@@ -417,11 +419,11 @@ function MonthView({ label, items }: { label: string; items: WidgetItem[] }) {
   return (
     <div className="wg-month" aria-label={label}>
       <div className="wg-month-head">
-        <button type="button" className="icon-btn" onClick={() => setOffset(offset - 1)} disabled={offset <= -1} aria-label="Previous month">
+        <button type="button" className="icon-btn" onClick={() => setOffset(offset - 1)} disabled={offset <= -1} aria-label={tr("Previous month")}>
           ‹
         </button>
         <span>{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-        <button type="button" className="icon-btn" onClick={() => setOffset(offset + 1)} disabled={offset >= 1} aria-label="Next month">
+        <button type="button" className="icon-btn" onClick={() => setOffset(offset + 1)} disabled={offset >= 1} aria-label={tr("Next month")}>
           ›
         </button>
       </div>
@@ -441,7 +443,7 @@ function MonthView({ label, items }: { label: string; items: WidgetItem[] }) {
               className={`wg-month-day ${k === today ? "today" : ""} ${k === picked ? "picked" : ""}`}
               onClick={() => setPicked(k)}
               title={(byDay.get(k) ?? []).map((it) => it.title).join("\n") || undefined}
-              aria-label={`${k}: ${(byDay.get(k) ?? []).length} events`}
+              aria-label={tn((byDay.get(k) ?? []).length, "{day}: {n} event", "{day}: {n} events", { day: k })}
             >
               {Number(k.slice(8))}
               <span className="wg-month-dots">
@@ -460,7 +462,7 @@ function MonthView({ label, items }: { label: string; items: WidgetItem[] }) {
           ))}
         </ul>
       ) : (
-        <p className="wg-empty muted small">{when(picked)}: nothing</p>
+        <p className="wg-empty muted small">{tr("{day}: nothing", { day: when(picked) })}</p>
       )}
     </div>
   );
@@ -468,7 +470,7 @@ function MonthView({ label, items }: { label: string; items: WidgetItem[] }) {
 
 /** An embedded page, sandboxed; the CSP allows its origin only. */
 function PageFrame({ label, f }: { label: string; f: WidgetFrame }) {
-  if (showing) return <div className="wg-frame wg-unshown" style={{ height: f.height }}>An embedded page</div>;
+  if (showing) return <div className="wg-frame wg-unshown" style={{ height: f.height }}>{tr("An embedded page")}</div>;
   return (
     <iframe
       className="wg-frame"
@@ -508,7 +510,7 @@ function CameraStream({ id, label, fit }: { id: number; label: string; fit: "con
     }, 30_000);
     return () => clearTimeout(t);
   }, [failed]);
-  if (showing) return <div className="wg-camera wg-unshown">A camera</div>;
+  if (showing) return <div className="wg-camera wg-unshown">{tr("A camera")}</div>;
   return (
     <div className="wg-camera">
       {visible && !failed ? (
@@ -520,7 +522,7 @@ function CameraStream({ id, label, fit }: { id: number; label: string; fit: "con
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="wg-camera-off muted small">{failed ? "the camera isn't answering; trying again…" : "paused"}</span>
+        <span className="wg-camera-off muted small">{failed ? tr("the camera isn't answering; trying again…") : tr("paused")}</span>
       )}
     </div>
   );
@@ -711,7 +713,7 @@ export function previewOf(o: { id: number; tile: string; def: WidgetDef; chosen:
     name: def.name,
     blocks: test.ok ? blocks : [],
     stale: !test.ok,
-    error: test.ok ? undefined : test.error || "can't read",
+    error: test.ok ? undefined : test.error || tr("can't read"),
     at: test.ok ? new Date().toISOString() : undefined,
   };
 }
@@ -837,7 +839,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
       const r = await api.testWidget(bodyOf(wRef.current));
       if (n === testSeq.current) setTest(r);
     } catch (x) {
-      if (n === testSeq.current) setTest({ ok: false, error: errText(x, "Could not test.") });
+      if (n === testSeq.current) setTest({ ok: false, error: errText(x, tr("Could not test.")) });
     } finally {
       if (n === testSeq.current) setTesting(false);
     }
@@ -866,7 +868,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
         onSavedRef.current();
         return true;
       } catch (x) {
-        setErr(errText(x, "Could not add the widget."));
+        setErr(errText(x, tr("Could not add the widget.")));
         if (x instanceof HttpError && x.message.includes(";")) setProblems(x.message.split("; "));
         return false;
       } finally {
@@ -946,7 +948,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
       if (ready(wRef.current)) void runTest();
     }, 0);
   };
-  if (!def) return <p className="muted">No widget kinds on this server.</p>;
+  if (!def) return <p className="muted">{tr("No widget kinds on this server.")}</p>;
   const lenders = lendersFor(def, defs.lendables);
   const borrowed = !!w.borrow;
   const borrowKind = borrowed ? defs.lendables.find((l) => l.from === w.borrow!.from && l.name === w.borrow!.name)?.kind : "";
@@ -986,7 +988,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
     }
     typing.current = false;
     if (!ready(wRef.current)) {
-      setErr("Fill in what's marked as needed first; what you typed is kept.");
+      setErr(tr("Fill in what's marked as needed first; what you typed is kept."));
       return;
     }
     if (await create()) onClose();
@@ -1039,15 +1041,15 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
     <form className="wg-editor" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
       {draft.restored && (
         <DraftNote onDiscard={startOver}>
-          Put back what you set up last time{def.inputs.some((i) => i.secret) ? " (keys aren't kept: type them again)" : ""}.
+          {def.inputs.some((i) => i.secret) ? tr("Put back what you set up last time (keys aren't kept: type them again).") : tr("Put back what you set up last time.")}
         </DraftNote>
       )}
       <div className="wg-editor-row">
         <label className="grow">
-          Widget
+          {tr("Widget")}
           <select value={slug} onChange={(e) => pickDef(e.target.value)} disabled={exists}>
             {sugg.length > 0 && (
-              <optgroup label="For this app">
+              <optgroup label={tr("For this app")}>
                 {sugg.map((d) => (
                   <option key={d.slug} value={d.slug}>
                     {d.name}
@@ -1055,7 +1057,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
                 ))}
               </optgroup>
             )}
-            <optgroup label="All">
+            <optgroup label={tr("All")}>
               {kinds.map((d) => (
                 <option key={d.slug} value={d.slug}>
                   {d.name}
@@ -1066,7 +1068,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
         </label>
         {lenders.length > 0 && (
           <label className="grow">
-            Use
+            {tr("Use")}
             <select
               value={w.borrow ? `${w.borrow.from}:${w.borrow.name}` : ""}
               onChange={(e) => {
@@ -1075,23 +1077,23 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
                 change({ borrow: l ? { from: l.from, name: l.name } : null }, "reading");
               }}
             >
-              <option value="">its own address and key</option>
+              <option value="">{tr("its own address and key")}</option>
               {lenders.map((l) => (
                 <option key={`${l.from}:${l.name}`} value={`${l.from}:${l.name}`}>
-                  {l.from === "source" ? "source" : "media app"} {l.name}
+                  {l.from === "source" ? tr("source") : tr("media app")} {l.name}
                 </option>
               ))}
             </select>
           </label>
         )}
         <button type="button" className="link-btn" onClick={() => setGuide(!guide)} aria-expanded={guide}>
-          <Icon name="info" size={14} /> How to set it up
+          <Icon name="info" size={14} /> {tr("How to set it up")}
         </button>
       </div>
       {guide && (
         <div className="wg-guide">
           <p>
-            <b>You need:</b> {def.guide.needs}
+            <b>{tr("You need:")}</b> {def.guide.needs}
           </p>
           <ol>
             {def.guide.steps.map((s, i) => (
@@ -1099,7 +1101,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
             ))}
           </ol>
           <p>
-            <b>Read-only:</b> {def.guide.read_only}
+            <b>{tr("Read-only:")}</b> {def.guide.read_only}
           </p>
           <ul className="muted small">
             {def.guide.failures.map((s, i) => (
@@ -1110,27 +1112,27 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
       )}
       {borrowed ? (
         <p className="muted small">
-          Uses the address and credentials of {w.borrow!.from === "source" ? "source" : "media app"} <b>{w.borrow!.name}</b>: nothing
-          is copied, and a change there applies here.
-          {def.borrow.some((b) => b.from === "source") && " Values Rackward already holds about it are read without a call."}
+          {w.borrow!.from === "source"
+            ? rich("Uses the address and credentials of source {name}: nothing is copied, and a change there applies here.", { name: <b>{w.borrow!.name}</b> })
+            : rich("Uses the address and credentials of media app {name}: nothing is copied, and a change there applies here.", { name: <b>{w.borrow!.name}</b> })}
+          {def.borrow.some((b) => b.from === "source") && ` ${tr("Values Rackward already holds about it are read without a call.")}`}
         </p>
       ) : (
         !def.no_url && (
           <div className="wg-editor-row">
             <label className="grow">
-              Address
+              {tr("Address")}
               <input value={w.url ?? ""} onChange={(e) => change({ url: e.target.value }, "typing")} onBlur={commitTyping} onKeyDown={enter}
                 placeholder="http://10.0.0.5:8989" required maxLength={500} />
             </label>
             <label className="check">
-              <input type="checkbox" checked={!!w.insecure} onChange={(e) => change({ insecure: e.target.checked }, "reading")} /> Don't
-              verify its certificate
+              <input type="checkbox" checked={!!w.insecure} onChange={(e) => change({ insecure: e.target.checked }, "reading")} /> {tr("Don't verify its certificate")}
             </label>
           </div>
         )
       )}
       {def.url_help && !borrowed && <p className="muted small">{def.url_help}</p>}
-      {def.internet && <p className="warn-text small">This widget calls an internet service.</p>}
+      {def.internet && <p className="warn-text small">{tr("This widget calls an internet service.")}</p>}
       {shownInputs.some((i) => i.type === "zone") && <ZoneList />}
       {def.inputs.some((i) => i.name === "latitude") && def.inputs.some((i) => i.name === "longitude") && (
         <PlaceSearch onPick={(pl) =>
@@ -1143,9 +1145,9 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
             i.secret ? (
               <label key={i.name}>
                 {i.label}
-                {i.required ? "" : " (optional)"}
+                {i.required ? "" : ` ${tr("(optional)")}`}
                 <input type="password" autoComplete="new-password" value={w.secrets?.[i.name] ?? ""} onKeyDown={enter}
-                  placeholder={cfg?.secrets_set?.[i.name] ? "stored: leave blank to keep" : ""}
+                  placeholder={cfg?.secrets_set?.[i.name] ? tr("stored: leave blank to keep") : ""}
                   onChange={(e) => change({ secrets: { ...wRef.current.secrets, [i.name]: e.target.value } }, "typing")} maxLength={500} />
                 {i.help && <span className="muted small">{i.help}</span>}
               </label>
@@ -1178,7 +1180,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
             ) : (
               <label key={i.name}>
                 {i.label}
-                {i.required ? "" : " (optional)"}
+                {i.required ? "" : ` ${tr("(optional)")}`}
                 <input value={w.settings?.[i.name] ?? ""} placeholder={i.default ?? ""} maxLength={500} onKeyDown={enter} list={i.type === "zone" ? "time-zones" : undefined}
                   onChange={(e) => change({ settings: { ...wRef.current.settings, [i.name]: e.target.value } }, "typing")} />
                 {i.help && <span className="muted small">{i.help}</span>}
@@ -1190,11 +1192,11 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
       {cfg?.secret_error && <p className="error small">{cfg.secret_error}</p>}
 
       <div className="wg-editor-row">
-        {!drawn && <button type="button" onClick={() => void runTest()} disabled={testing} title="Read the app again with these settings">
-          <Icon name="refresh" size={14} /> {testing ? "Reading…" : "Read again"}
+        {!drawn && <button type="button" onClick={() => void runTest()} disabled={testing} title={tr("Read the app again with these settings")}>
+          <Icon name="refresh" size={14} /> {testing ? tr("Reading…") : tr("Read again")}
         </button>}
         {!drawn && <label>
-          Read every
+          {tr("Read every")}
           <select value={w.interval ?? defs.default_interval} onChange={(e) => change({ interval: Number(e.target.value) }, "display")}>
             {[10, 30, 60, 120, 300, 600, 900].filter((s) => s >= Math.max(defs.min_interval, def?.min_interval ?? 0)).map((s) => (
               <option key={s} value={s}>
@@ -1205,7 +1207,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
         </label>}
         {(def?.custom || def?.fields.some((f) => f.format === "list" || f.format === "table" || f.format === "agenda" || f.format === "attention")) && (
           <label>
-            Rows in lists
+            {tr("Rows in lists")}
             <select value={w.list_len || def.list_len} onChange={(e) => change({ list_len: Number(e.target.value) }, "reading")}>
               {[...new Set([3, 5, 10, 15, 20, 30, 50, def.list_len])].sort((a, b) => a - b).map((n) => (
                 <option key={n} value={n}>
@@ -1217,20 +1219,20 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
         )}
       </div>
       <div className="wg-test-line small" aria-live="polite">
-        {!drawn && testing && <span className="muted">Reading the app…</span>}
-        {!drawn && !testing && test?.ok && <span className="good">Read {test.values?.filter((v) => !v.error && !v.absent).length ?? 0} values: the card shows them now.</span>}
+        {!drawn && testing && <span className="muted">{tr("Reading the app…")}</span>}
+        {!drawn && !testing && test?.ok && <span className="good">{tn(test.values?.filter((v) => !v.error && !v.absent).length ?? 0, "Read {n} value: the card shows it now.", "Read {n} values: the card shows them now.")}</span>}
         {!testing && test && !test.ok && <span className="error">{test.error}</span>}
-        {!testing && !test && !ready(w) && <span className="muted">Fill in what it needs and the card shows its values here and on the page.</span>}
+        {!testing && !test && !ready(w) && <span className="muted">{tr("Fill in what it needs and the card shows its values here and on the page.")}</span>}
       </div>
 
       {preview && preview.blocks.length > 0 && (
         <div className="wg-preview">
-          <h4>On the card</h4>
+          <h4>{tr("On the card")}</h4>
           <WidgetList widgets={[preview]} />
         </div>
       )}
 
-      {!drawn && <h4>Shown on the card</h4>}
+      {!drawn && <h4>{tr("Shown on the card")}</h4>}
       {!drawn && <ol className="wg-fields">
         {chosen.map((c, i) => {
           const th = thresholds(c.highlight);
@@ -1238,16 +1240,16 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
           return (
             <li key={c.key} className="wg-field">
               <span className="wg-field-main">
-                <input type="checkbox" checked onChange={() => toggle(c.key, false)} aria-label={`Show ${labelOf(c.key)}`} />
+                <input type="checkbox" checked onChange={() => toggle(c.key, false)} aria-label={tr("Show {name}", { name: labelOf(c.key) })} />
                 <input className="wg-field-label" value={c.label ?? ""} placeholder={labelOf(c.key)} maxLength={40}
-                  onChange={(e) => changeField(i, { ...c, label: e.target.value })} aria-label="Label" />
+                  onChange={(e) => changeField(i, { ...c, label: e.target.value })} aria-label={tr("Label")} />
                 {v && <span className={`wg-test-value ${v.error ? "error" : ""}`}>{v.error ? v.error : fmtValue(v.value, v.format)}</span>}
                 <span className="spacer" />
-                <button type="button" className="icon-btn ghost" onClick={() => moveField(i, -1)} disabled={i === 0} aria-label="Up">
+                <button type="button" className="icon-btn ghost" onClick={() => moveField(i, -1)} disabled={i === 0} aria-label={tc("direction", "Up")}>
                   <Icon name="chevronUp" size={14} />
                 </button>
                 <button type="button" className="icon-btn ghost" onClick={() => moveField(i, 1)} disabled={i === chosen.length - 1}
-                  aria-label="Down">
+                  aria-label={tc("direction", "Down")}>
                   <Icon name="chevronDown" size={14} />
                 </button>
               </span>
@@ -1255,25 +1257,25 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
               <span className="wg-field-opts small">
                 <label className="check">
                   <input type="checkbox" checked={!!c.hide_zero} onChange={(e) => changeField(i, { ...c, hide_zero: e.target.checked })} />{" "}
-                  hide when zero
+                    {tr("hide when zero")}
                 </label>
                 <label>
                   <select value={th.below ? "below" : "above"} onChange={(e) => changeField(i, withThresholds(c, th.warn, th.danger, e.target.value === "below"))}
-                    aria-label="Colour when">
-                    <option value="above">colour above</option>
-                    <option value="below">colour below</option>
+                      aria-label={tr("Colour when")}>
+                      <option value="above">{tr("colour above")}</option>
+                      <option value="below">{tr("colour below")}</option>
                   </select>
                 </label>
                 <label>
-                  warn
+                    {tr("warn")}
                   <input className="num" inputMode="decimal" value={th.warn} onChange={(e) => changeField(i, withThresholds(c, e.target.value, th.danger, th.below))} />
                 </label>
                 <label>
-                  danger
+                    {tr("danger")}
                   <input className="num" inputMode="decimal" value={th.danger} onChange={(e) => changeField(i, withThresholds(c, th.warn, e.target.value, th.below))} />
                 </label>
                 <label>
-                  danger if text has
+                    {tr("danger if text has")}
                   <input className="txt" value={textRule(c)} maxLength={60}
                     onChange={(e) => changeField(i, withTextRule(c, e.target.value))} />
                 </label>
@@ -1285,7 +1287,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
       </ol>}
       {!drawn && unchosen.length > 0 && (
         <>
-          <h4>Not shown</h4>
+          <h4>{tr("Not shown")}</h4>
           <ul className="wg-fields wg-unchosen">
             {unchosen.map((k) => {
               const v = valueOf(k);
@@ -1294,7 +1296,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
                 <li key={k}>
                   <label className="check">
                     <input type="checkbox" checked={false} onChange={() => toggle(k, true)} /> {labelOf(k)}
-                    {isDefault && <span className="muted small"> (default)</span>}
+                    {isDefault && <span className="muted small"> {tr("(default)")}</span>}
                   </label>
                   {v && <span className={`wg-test-value ${v.error ? "error" : ""}`}>{v.error ? v.error : fmtValue(v.value, v.format)}</span>}
                 </li>
@@ -1306,16 +1308,15 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
 
       {!drawn && def.docs.length > 0 && (
         <>
-          <h4>Your own fields</h4>
+          <h4>{tr("Your own fields")}</h4>
           <p className="muted small">
-            A number or short text from one of the answers, by its path (like <code>data.count</code> or <code>items.0.name</code>). Paths
-            that name a key, password, token, secret or session are refused.
+            {rich("A number or short text from one of the answers, by its path (like {path} or {listPath}). Paths that name a key, password, token, secret or session are refused.", { path: <code>data.count</code>, listPath: <code>items.0.name</code> })}
           </p>
           {custom.map((c, i) => (
             <div key={c.key} className="wg-editor-row wg-custom" onBlur={commitTyping}>
               {def.docs.length > 1 && (
                 <label>
-                  Answer
+                  {tr("Answer")}
                   <select value={c.endpoint} onChange={(e) => changeCustom(i, { ...c, endpoint: e.target.value }, "reading")}>
                     {def.docs.map((d) => (
                       <option key={d}>{d}</option>
@@ -1324,29 +1325,29 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
                 </label>
               )}
               <label className="grow">
-                Path
+                {tr("Path")}
                 <input value={c.path} onChange={(e) => changeCustom(i, { ...c, path: e.target.value }, "typing")} onKeyDown={enter} required
                   maxLength={200} />
               </label>
               <label>
-                Label
+                {tr("Label")}
                 <input value={c.label} onChange={(e) => changeCustom(i, { ...c, label: e.target.value }, "display")} required maxLength={40} />
               </label>
               <label>
-                Format
+                {tr("Format")}
                 <select value={c.format} onChange={(e) => changeCustom(i, { ...c, format: e.target.value as WidgetFormat }, "display")}>
                   {customFormats.map((f) => (
                     <option key={f}>{f}</option>
                   ))}
                 </select>
               </label>
-              <button type="button" className="icon-btn ghost" onClick={() => removeCustom(i)} aria-label="Remove this field">
+              <button type="button" className="icon-btn ghost" onClick={() => removeCustom(i)} aria-label={tr("Remove this field")}>
                 <Icon name="trash" size={14} />
               </button>
             </div>
           ))}
           <button type="button" className="link-btn" onClick={addCustom} disabled={custom.length >= 12}>
-            <Icon name="plus" size={14} /> Add a field
+            <Icon name="plus" size={14} /> {tr("Add a field")}
           </button>
         </>
       )}
@@ -1364,36 +1365,36 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
         {exists ? (
           <>
             <button type="button" className="primary" onClick={() => void done()}>
-              Done
+              {tr("Done")}
             </button>
             <SaveStatus state={saver.state} error={saver.error} />
             <span className="spacer" />
             {onRemove &&
               (confirmRemove ? (
                 <>
-                  <span className="small">Remove this widget and its key?</span>
+                  <span className="small">{tr("Remove this widget and its key?")}</span>
                   <button type="button" className="danger" onClick={onRemove}>
-                    Remove
+                    {tr("Remove")}
                   </button>
                   <button type="button" onClick={() => setConfirmRemove(false)}>
-                    Keep
+                    {tr("Keep")}
                   </button>
                 </>
               ) : (
                 <button type="button" className="danger" onClick={() => setConfirmRemove(true)}>
-                  <Icon name="trash" size={14} /> Remove
+                  <Icon name="trash" size={14} /> {tr("Remove")}
                 </button>
               ))}
           </>
         ) : (
           <>
             <button type="submit" className="primary" disabled={busy}>
-              Add widget
+              {tr("Add widget")}
             </button>
-            <button type="button" onClick={discard} title="Close without adding it, and forget what was typed">
-              Discard
+            <button type="button" onClick={discard} title={tr("Close without adding it, and forget what was typed")}>
+              {tr("Discard")}
             </button>
-            <span className="muted small">Added by itself once it can be read</span>
+            <span className="muted small">{tr("Added by itself once it can be read")}</span>
           </>
         )}
       </div>
@@ -1432,7 +1433,7 @@ function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
     try {
       setFound(await api.places(q.trim()));
     } catch (x) {
-      setErr(errText(x, "Could not search."));
+      setErr(errText(x, tr("Could not search.")));
     } finally {
       setBusy(false);
     }
@@ -1440,16 +1441,16 @@ function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
   return (
     <div className="place-search">
       <label>
-        Find a place
+        {tr("Find a place")}
         <span className="hd-inline">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="A town or city"
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder={tr("A town or city")}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void search())} />
           <button type="button" onClick={() => void search()} disabled={busy || q.trim().length < 2}>
-            <Icon name="search" size={14} /> {busy ? "Searching…" : "Search"}
+            <Icon name="search" size={14} /> {busy ? tr("Searching…") : tr("Search")}
           </button>
         </span>
       </label>
-      {found && found.length === 0 && <p className="muted small">No place by that name. Type its coordinates below instead.</p>}
+      {found && found.length === 0 && <p className="muted small">{tr("No place by that name. Type its coordinates below instead.")}</p>}
       {found && found.length > 0 && (
         <ul>
           {found.map((p) => (
@@ -1468,11 +1469,11 @@ function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
 
 /** What a widget needs to read its app, in a sentence (decision 0078). */
 export function credentialsNote(app: string, c: { credentials: Credentials; what?: string[]; needs?: string }): string {
-  const what = (c.what ?? []).join(", ").replace(/, ([^,]*)$/, " and $1").toLowerCase();
+  const what = (c.what ?? []).join(", ").replace(/, ([^,]*)$/, ` ${tr("and")} $1`).toLowerCase();
   const needs = c.needs?.replace(/\*/g, ""); // a guide's emphasis marks
-  if (c.credentials === "none") return `Its widget needs no key or password.`;
-  if (c.credentials === "optional") return `Its widget needs ${what || "a login"} only if ${app}'s own login is turned on.`;
-  return needs ? `Its widget needs credentials: ${needs}` : `Its widget needs ${what || "credentials"}.`;
+  if (c.credentials === "none") return tr("Its widget needs no key or password.");
+  if (c.credentials === "optional") return tr("Its widget needs {what} only if {app}'s own login is turned on.", { what: what || tr("a login"), app });
+  return needs ? tr("Its widget needs credentials: {needs}", { needs }) : tr("Its widget needs {what}.", { what: what || tr("credentials") });
 }
 
 /** A card's widgets in its editor: each opens to edit; Add widget. */
@@ -1497,7 +1498,7 @@ export function CardWidgets({ t, defs, configs, setup, onChanged, onPreview }: {
       setOpen(null);
       onChanged();
     } catch (x) {
-      setErr(errText(x, "Could not remove the widget."));
+      setErr(errText(x, tr("Could not remove the widget.")));
     }
   };
   const name = (slug: string) => defs.defs.find((d) => d.slug === slug)?.name ?? slug;
@@ -1507,14 +1508,14 @@ export function CardWidgets({ t, defs, configs, setup, onChanged, onPreview }: {
       {mine.length === 0 && open !== "new" && (
         <p className="muted small">
           {first
-            ? `A widget puts live numbers from ${t.app_name || t.name} on the card. ${credentialsNote(t.app_name || t.name, {
-                credentials: first.credentials,
-                what: first.credentials_what,
-                needs: first.guide.needs,
-              })}`
+            ? `${tr("A widget puts live numbers from {app} on the card.", { app: t.app_name || t.name })} ${credentialsNote(t.app_name || t.name, {
+              credentials: first.credentials,
+              what: first.credentials_what,
+              needs: first.guide.needs,
+            })}`
             : t.kind === "card"
-              ? "This card shows only its widgets: add one."
-              : "A widget puts live numbers on the card: pick the kind of app it reads."}
+              ? tr("This card shows only its widgets: add one.")
+              : tr("A widget puts live numbers on the card: pick the kind of app it reads.")}
         </p>
       )}
       {mine.map((c) =>
@@ -1524,11 +1525,11 @@ export function CardWidgets({ t, defs, configs, setup, onChanged, onPreview }: {
               onPreview={(v) => onPreview?.(c.id, v)} onRemove={() => void remove(c.id)} />
           </div>
         ) : (
-          <button key={c.id} type="button" className="wg-card-row" onClick={() => setOpen(c.id)} title="Edit this widget">
+          <button key={c.id} type="button" className="wg-card-row" onClick={() => setOpen(c.id)} title={tr("Edit this widget")}>
             <Icon name="health" size={14} />
             <span>
               {name(c.slug)}
-              {c.borrow && <span className="muted small"> · uses {c.borrow.name}</span>}
+              {c.borrow && <span className="muted small"> · {tr("uses {app}", { app: c.borrow.name })}</span>}
               {c.secret_error && <span className="error small"> · {c.secret_error}</span>}
             </span>
             <span className="spacer" />
@@ -1545,7 +1546,7 @@ export function CardWidgets({ t, defs, configs, setup, onChanged, onPreview }: {
       ) : (
         mine.length < 8 && (
           <button type="button" onClick={() => setOpen("new")}>
-            <Icon name="plus" size={14} /> Add a widget
+            <Icon name="plus" size={14} /> {tr("Add a widget")}
             {first && <span className="muted small"> ({first.name})</span>}
           </button>
         )
@@ -1589,7 +1590,7 @@ export function CardIcon({ t, letter }: { t: HomeTile; letter: React.ReactNode }
 }
 
 /** Pick a bundled icon or upload your own (two for the two themes). */
-export function IconPicker({ t, choice, onChoice, onChanged, bundledOnly, automatic = "Automatic" }: {
+export function IconPicker({ t, choice, onChoice, onChanged, bundledOnly, automatic = tr("Automatic") }: {
   t: HomeTile;
   choice: string;
   /** The picked icon ("" = automatic), with its addresses when it's a bundled one. */
@@ -1618,7 +1619,7 @@ export function IconPicker({ t, choice, onChoice, onChanged, bundledOnly, automa
       await api.uploadIcon(t.key, variant, f);
       onChanged();
     } catch (x) {
-      setErr(errText(x, "Could not upload the icon."));
+      setErr(errText(x, tr("Could not upload the icon.")));
     }
   };
   const drop = async (variant: "main" | "other") => {
@@ -1626,24 +1627,24 @@ export function IconPicker({ t, choice, onChoice, onChanged, bundledOnly, automa
       await api.removeIcon(t.key, variant);
       onChanged();
     } catch (x) {
-      setErr(errText(x, "Could not remove the icon."));
+      setErr(errText(x, tr("Could not remove the icon.")));
     }
   };
   const up = new Set(t.uploaded ?? []);
   const shown = useMemo(() => hits.slice(0, 40), [hits]);
   return (
     <fieldset className="icon-picker">
-      <legend>Icon</legend>
+      <legend>{tr("Icon")}</legend>
       <div className="wg-editor-row">
         <label className="grow">
-          Search the bundled icons
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="name or alias" />
+          {tr("Search the bundled icons")}
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("name or alias")} />
         </label>
         <button type="button" onClick={() => onChoice("")} aria-pressed={choice === ""}>
           {automatic}
         </button>
       </div>
-      <div className="icon-grid" role="listbox" aria-label="Bundled icons">
+      <div className="icon-grid" role="listbox" aria-label={tr("Bundled icons")}>
         {shown.map((h) => (
           <button type="button" key={h.app} role="option" aria-selected={choice === h.app} className="icon-hit" title={h.name}
             onClick={() => onChoice(h.app, h)}>
@@ -1655,19 +1656,18 @@ export function IconPicker({ t, choice, onChoice, onChanged, bundledOnly, automa
       </div>
       {!bundledOnly && <div className="wg-editor-row small">
         <label>
-          Upload {up.has("main") ? "(replace)" : ""}
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico"
-            onChange={(e) => upload("main", takeFiles(e.target)[0])} />
+          {up.has("main") ? tr("Upload (replace)") : tr("Upload")}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico" onChange={(e) => upload("main", takeFiles(e.target)[0])} />
         </label>
         {up.has("main") && (
           <>
             <label>
-              For dark backgrounds (optional)
+              {tr("For dark backgrounds (optional)")}
               <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico"
                 onChange={(e) => upload("other", takeFiles(e.target)[0])} />
             </label>
             <button type="button" className="danger" onClick={() => drop("main")}>
-              Remove uploads
+              {tr("Remove uploads")}
             </button>
           </>
         )}

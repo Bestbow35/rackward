@@ -2,6 +2,7 @@
 // they are seen without any alert set up, and its live figures.
 import type { HomeFact, HomeProblem, HomeTile } from "./api";
 import { ago, fmtValue } from "./HomeWidgets";
+import { tr } from "./i18n";
 import { Icon } from "./Icons";
 
 const factText = (f: HomeFact) => (f.format === "ago" ? ago(String(f.value)) : fmtValue(f.value, f.format));
@@ -14,10 +15,10 @@ export function TileProblems({ t }: { t: HomeTile }) {
   if (!ps.length) return null;
   const rest = ps.slice(2);
   return (
-    <ul className="tile-problems" aria-label={`What needs looking at: ${t.name}`}>
+    <ul className="tile-problems" aria-label={tr("What needs looking at: {name}", { name: t.name })}>
       {ps.slice(0, 2).map((p) => (
         <li key={p.key} className={`attn-${p.level}`}>
-          <a href={p.href || "#/health"} title={`${line(p)}\nOpen it in Rackward`}>
+          <a href={p.href || "#/health"} title={`${line(p)}\n${tr("Open it in Rackward")}`}>
             <Icon name="alerts" size={13} />
             <span>{line(p)}</span>
           </a>
@@ -26,7 +27,7 @@ export function TileProblems({ t }: { t: HomeTile }) {
       {rest.length > 0 && (
         <li className={`attn-${rest[0]!.level} tile-problems-more`}>
           <a href={rest[0]!.href || "#/health"} title={rest.map(line).join("\n")}>
-            and {rest.length} more
+            {tr("and {n} more", { n: rest.length })}
           </a>
         </li>
       )}

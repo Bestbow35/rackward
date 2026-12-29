@@ -50,10 +50,10 @@ describe("the language", () => {
 
 describe("the reader of the source", () => {
   it("finds every kind of call", () => {
-    const src = `t("a \\"b\\"") + rich('c "d"', {}) + tc("x", "e") + tn(n, "f", "{n} g") + tn(list.length, "h", "{n} i")
+    const src = `t("a \\"b\\"") + rich('c "d"', {}) + tc("x", "e") + tr("t2") + tn(n, "f", "{n} g") + tn(list.length, "h", "{n} i")
       // t("in a comment")
       at("no") + x.t("no")`;
-    expect(textsIn(src).map((x) => x.key).sort()).toEqual(['a "b"', 'c "d"', "x::e", "{n} g", "{n} i"].sort());
+    expect(textsIn(src).map((x) => x.key).sort()).toEqual(['a "b"', 'c "d"', "t2", "x::e", "{n} g", "{n} i"].sort());
   });
   it("can see every text: none is put together or passed in", () => {
     const hidden = Object.entries(sources).flatMap(([f, s]) => (/\/(i18n|rich)\.tsx?$/.test(f) ? [] : builtIn(s).map((c) => `${f}: ${c}`)));

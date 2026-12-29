@@ -1,4 +1,5 @@
 import type { Gear, OwnGear } from "./gear";
+import { tr } from "./i18n";
 // Types mirror internal/api (inventory.go, auth.go, stream.go).
 
 export type DeviceKind = "switch" | "router" | "ap" | "server" | "nas" | "unmanaged" | "client" | "other";
@@ -1373,7 +1374,7 @@ const viewerWrites = ["/api/login", "/api/logout", "/api/account/password", "/ap
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (viewOnly && method !== "GET" && !viewerWrites.includes(path)) {
-    throw new HttpError(403, "You have view-only access: only the admin can change this.");
+    throw new HttpError(403, tr("You have view-only access: only the admin can change this."));
   }
   path = inHomeLayout(path);
   const init: RequestInit = { method, credentials: "same-origin", headers: {} };

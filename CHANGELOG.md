@@ -22,6 +22,9 @@ source carries; set it to the new number with the release's section.
   Add the cable from each to its switch by hand if no source shows it.
 - **Ubiquiti EdgeRouter: the devices behind it, from one source.** Fill in the community of the router's SNMP agent and the EdgeRouter source also finds the devices on its networks. Adding the router a second
   time as an SNMP device is no longer needed; if you have both, that keeps working.
+- **Rackward in other languages:** Home and *Get started* can now be translated too, and German has them. Nothing changes
+  for you yet: the choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md).
 
 ## v1.31.0 — 2026-12-29
 

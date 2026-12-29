@@ -5,13 +5,14 @@
 // when they're stacked it shares what its row has left with the other
 // automatic ones, at most `maxCols` groups to a row (M36's rule, kept). The
 // same rows are drawn inside a section, measured against the section.
+import { t } from "./i18n";
 
 /** The widths a group can take, in twelfths of its row. */
 export const WIDTHS = [3, 4, 6, 8, 9, 12] as const;
 
 /** How a width reads. */
 export function widthLabel(w: number): string {
-  return ({ 3: "¼", 4: "⅓", 6: "½", 8: "⅔", 9: "¾", 12: "Full" } as Record<number, string>)[w] ?? "Auto";
+  return ({ 3: "¼", 4: "⅓", 6: "½", 8: "⅔", 9: "¾", 12: t("Full") } as Record<number, string>)[w] ?? t("Auto");
 }
 
 /** The nearest width a group can take to `twelfths`. */

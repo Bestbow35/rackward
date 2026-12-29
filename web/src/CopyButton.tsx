@@ -2,11 +2,12 @@
 // text when the browser won't copy it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { copyKeys, copyText, selectText } from "./clipboard";
+import { t } from "./i18n";
 import { Icon } from "./Icons";
 
 type State = "" | "done" | "failed";
 
-export function CopyButton({ text, label = "Copy", title, className = "", iconOnly = false, source }: {
+export function CopyButton({ text, label = t("Copy"), title, className = "", iconOnly = false, source }: {
   text: string;
   label?: ReactNode;
   /** What is copied, for the tooltip and screen readers. */
@@ -27,14 +28,14 @@ export function CopyButton({ text, label = "Copy", title, className = "", iconOn
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setState(""), ok ? 1800 : 5000);
   };
-  const said = state === "done" ? "Copied" : state === "failed" ? `Press ${copyKeys}` : "";
-  const name = title ?? "Copy to the clipboard";
+  const said = state === "done" ? t("Copied") : state === "failed" ? t("Press {keys}", { keys: copyKeys }) : "";
+  const name = title ?? t("Copy to the clipboard");
   return (
     <button
       type="button"
       className={`copy-btn ${state ? `copy-${state}` : ""} ${className}`}
       onClick={() => void copy()}
-      title={state === "failed" ? `The browser wouldn't copy it. Press ${copyKeys}, or select the text by hand.` : name}
+      title={state === "failed" ? t("The browser wouldn't copy it. Press {keys}, or select the text by hand.", { keys: copyKeys }) : name}
       aria-label={iconOnly ? name : undefined}
     >
       <Icon name={state === "done" ? "check" : "copy"} size={14} />
@@ -51,7 +52,7 @@ export function CodeBlock({ code }: { code: string }) {
   const pre = useRef<HTMLPreElement>(null);
   return (
     <div className="code-block">
-      <CopyButton text={code} title="Copy this to the clipboard" source={() => pre.current} />
+      <CopyButton text={code} title={t("Copy this to the clipboard")} source={() => pre.current} />
       <pre ref={pre}>{code}</pre>
     </div>
   );

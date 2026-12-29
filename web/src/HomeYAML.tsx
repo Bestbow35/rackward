@@ -6,8 +6,10 @@
 // unless the document gives new ones.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, HttpError, type YAMLPlan, type YAMLProblem, type YAMLResult } from "./api";
+import { tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 import { takeFiles } from "./files";
+import { rich } from "./rich";
 
 const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x.message : dflt);
 
@@ -19,10 +21,10 @@ function LineList({ items, goTo }: { items: YAMLProblem[]; goTo: (line: number) 
         <li key={i}>
           {p.line > 0 ? (
             <button type="button" className="link-btn" onClick={() => goTo(p.line)}>
-              line {p.line}
+              {tr("line {n}", { n: p.line })}
             </button>
           ) : (
-            <span className="muted">the document</span>
+            <span className="muted">{tr("the document")}</span>
           )}{" "}
           {p.text}
         </li>
@@ -51,7 +53,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
       setLoaded(d.yaml);
       setPlan({ changes: [], problems: [], warnings: [] });
     } catch (x) {
-      setErr(errText(x, "Could not read Home."));
+      setErr(errText(x, tr("Could not read Home.")));
     }
   };
   useEffect(() => {
@@ -67,7 +69,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
       api
         .checkHomeYAML(text)
         .then((p) => n === seq.current && setPlan(p))
-        .catch((x) => n === seq.current && setErr(errText(x, "Could not check it.")))
+        .catch((x) => n === seq.current && setErr(errText(x, tr("Could not check it."))))
         .finally(() => n === seq.current && setChecking(false));
     }, 600);
     return () => window.clearTimeout(t);
@@ -88,7 +90,7 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
       onDone();
       await load();
     } catch (x) {
-      setErr(errText(x, "Could not apply it."));
+      setErr(errText(x, tr("Could not apply it.")));
     } finally {
       setBusy(false);
     }
@@ -147,46 +149,45 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
   return (
     <section className="card home-import home-yaml" aria-labelledby="hy-title">
       <h3 id="hy-title">
-        Home as YAML
+        {tr("Home as YAML")}
         <span className="spacer" />
-        <button type="button" className="icon-btn ghost" onClick={onClose} aria-label="Close">
+        <button type="button" className="icon-btn ghost" onClick={onClose} aria-label={tr("Close")}>
           <Icon name="close" size={16} />
         </button>
       </h3>
       <p className="muted small">
-        All of Home in one file: page settings, groups and the sections they sit in, widths, cards, widgets, bookmarks and the info strip.
-        It's checked as you type, and nothing changes until you press <b>Apply</b>. Keys and passwords never appear here.
+        {rich("All of Home in one file: page settings, groups and the sections they sit in, widths, cards, widgets, bookmarks and the info strip. It's checked as you type, and nothing changes until you press {apply}. Keys and passwords never appear here.", { apply: <b>{tr("Apply")}</b> })}
       </p>
       <div className="hy-editor">
         <pre ref={gutter} className="hy-gutter" aria-hidden="true">
           {Array.from({ length: lineCount }, (_, i) => i + 1).join("\n")}
         </pre>
         <textarea ref={area} value={text} onChange={(e) => edit(e.target.value)} onKeyDown={onKey} spellCheck={false} wrap="off"
-          aria-label="Home as YAML" onScroll={(e) => gutter.current && (gutter.current.scrollTop = e.currentTarget.scrollTop)} />
+          aria-label={tr("Home as YAML")} onScroll={(e) => gutter.current && (gutter.current.scrollTop = e.currentTarget.scrollTop)} />
       </div>
       <div className="tile-editor-actions hy-actions">
         <button type="button" className="primary" onClick={() => void apply()} disabled={!canApply}>
-          {busy ? "Applying…" : changes.length > 0 ? `Apply ${changes.length} ${changes.length === 1 ? "change" : "changes"}` : "Apply"}
+          {busy ? tr("Applying…") : changes.length > 0 ? tn(changes.length, "Apply {n} change", "Apply {n} changes") : tr("Apply")}
         </button>
-        <button type="button" onClick={() => void load()} disabled={!dirty || busy} title="Back to Home as it is now">
-          <Icon name="refresh" size={14} /> Undo my edits
+        <button type="button" onClick={() => void load()} disabled={!dirty || busy} title={tr("Back to Home as it is now")}>
+          <Icon name="refresh" size={14} /> {tr("Undo my edits")}
         </button>
         <span className="spacer" />
         <label className="hi-upload button-like">
-          <Icon name="upload" size={14} /> Open a file
+          <Icon name="upload" size={14} /> {tr("Open a file")}
           <input type="file" accept=".yaml,.yml,text/yaml" onChange={(e) => void upload(takeFiles(e.target))} />
         </label>
         <button type="button" onClick={download}>
-          <Icon name="download" size={14} /> Download
+          <Icon name="download" size={14} /> {tr("Download")}
         </button>
       </div>
       {err && <p className="error">{err}</p>}
       <div className="hi-plan" aria-live="polite">
-        {checking && <p className="muted small">Checking…</p>}
+        {checking && <p className="muted small">{tr("Checking…")}</p>}
         {!checking && problems.length > 0 && (
           <>
             <p className="error small">
-              {problems.length === 1 ? "One thing to fix" : `${problems.length} things to fix`} before it can be applied:
+              {tn(problems.length, "One thing to fix before it can be applied:", "{n} things to fix before it can be applied:")}
             </p>
             <LineList items={problems} goTo={goTo} />
           </>
@@ -194,17 +195,17 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
         {!checking && warnings.length > 0 && (
           <>
             <p className="warn-text small">
-              {warnings.length === 1 ? "One card is skipped" : `${warnings.length} cards are skipped`}; the rest can still be applied:
+              {tn(warnings.length, "One card is skipped; the rest can still be applied:", "{n} cards are skipped; the rest can still be applied:")}
             </p>
             <LineList items={warnings} goTo={goTo} />
           </>
         )}
-        {!checking && problems.length === 0 && dirty && changes.length === 0 && <p className="muted small">This changes nothing.</p>}
+        {!checking && problems.length === 0 && dirty && changes.length === 0 && <p className="muted small">{tr("This changes nothing.")}</p>}
         {!checking && changes.length > 0 && (
           <>
             <p className="small">
-              <b>Apply</b> makes {changes.length === 1 ? "this change" : `these ${changes.length} changes`}
-              {removing.length > 0 && <span className="warn-text"> ({removing.length} of them {removing.length === 1 ? "takes" : "take"} something away)</span>}:
+              {tn(changes.length, "Applying it makes this change", "Applying it makes these {n} changes")}
+              {removing.length > 0 && <span className="warn-text"> {tn(removing.length, "({n} of them takes something away)", "({n} of them take something away)")}</span>}:
             </p>
             <ul className="hy-changes small">
               {changes.map((c, i) => (
@@ -217,9 +218,9 @@ export function HomeYAML({ onClose, onDone }: { onClose: () => void; onDone: () 
         )}
         {result && (
           <p className={result.problems.length || result.warnings.length ? "warn-text small" : "good small"}>
-            Applied {result.done.length} {result.done.length === 1 ? "change" : "changes"}.
-            {result.problems.length > 0 && <> These didn't go through: {result.problems.map((p) => p.text).join("; ")}</>}
-            {result.warnings.length > 0 && <> Skipped: {result.warnings.map((p) => p.text).join("; ")}</>}
+            {tn(result.done.length, "Applied {n} change.", "Applied {n} changes.")}
+            {result.problems.length > 0 && <> {tr("These didn't go through: {why}", { why: result.problems.map((p) => p.text).join("; ") })}</>}
+            {result.warnings.length > 0 && <> {tr("Skipped: {why}", { why: result.warnings.map((p) => p.text).join("; ") })}</>}
           </p>
         )}
       </div>

@@ -5,6 +5,7 @@
 // a draft.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HttpError } from "./api";
+import { tr } from "./i18n";
 import { Icon } from "./Icons";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
@@ -42,7 +43,7 @@ export function useAutosave(save: () => Promise<void>, delay = 500) {
       setState(dirty.current ? "saving" : "saved");
     } catch (x) {
       setState("error");
-      setError(errText(x, "Could not save."));
+      setError(errText(x, tr("Could not save.")));
     } finally {
       if (running.current === p) running.current = null;
     }
@@ -80,13 +81,13 @@ export function SaveStatus({ state, error }: { state: SaveState; error?: string 
   if (state === "idle") return null;
   return (
     <span className={`save-status save-${state}`} role="status" aria-live="polite" title={error || undefined}>
-      {state === "saving" && "Saving…"}
+      {state === "saving" && tr("Saving…")}
       {state === "saved" && (
         <>
-          <Icon name="check" size={13} /> Saved
+          <Icon name="check" size={13} /> {tr("Saved")}
         </>
       )}
-      {state === "error" && (error || "Could not save")}
+      {state === "error" && (error || tr("Could not save"))}
     </span>
   );
 }
@@ -253,9 +254,9 @@ export function useDraft<T>(key: string | null, value: T, restore: (v: T) => voi
 export function DraftNote({ onDiscard, children }: { onDiscard: () => void; children?: React.ReactNode }) {
   return (
     <p className="draft-note small" role="status">
-      <Icon name="refresh" size={13} /> {children ?? "Put back what you were typing last time."}{" "}
+      <Icon name="refresh" size={13} /> {children ?? tr("Put back what you were typing last time.")}{" "}
       <button type="button" className="link-btn" onClick={onDiscard}>
-        Start over
+        {tr("Start over")}
       </button>
     </p>
   );
