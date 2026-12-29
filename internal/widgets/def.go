@@ -32,6 +32,7 @@ const (
 	FDate     Format = "date"        // RFC 3339 text or Unix seconds
 	FText     Format = "text"        // short text
 	FList     Format = "list"        // []Item
+	FTable    Format = "table"       // Table: one row per title, one column per source
 	// M35: a calendar's month grid and its agenda ([]Item with Date, never
 	// capped by the list length / capped), an embedded page (Frame) and a
 	// camera streamed through Rackward (the fit, "contain" or "cover").
@@ -48,7 +49,7 @@ const (
 )
 
 // Formats lists every format, in the order the UI offers them.
-var Formats = []Format{FNumber, FPercent, FBytes, FBitRate, FByteRate, FTemp, FDuration, FDate, FText, FList}
+var Formats = []Format{FNumber, FPercent, FBytes, FBitRate, FByteRate, FTemp, FDuration, FDate, FText, FList, FTable}
 
 // AuthKind is how a widget signs in.
 type AuthKind string
@@ -163,6 +164,21 @@ type Item struct {
 	Tone string `json:"tone,omitempty"`
 	// Done: a calendar event that has happened (the *arr app has the file).
 	Done bool `json:"done,omitempty"`
+	// Label: the device a row came from, set when a widget reads the same
+	// answer from several devices (customapi's sources); shown as a chip.
+	Label string `json:"label,omitempty"`
+}
+
+// Table is the value of a table field: one row per title, one column per
+// source (customapi's devices). A source that misses a title shows "–".
+type Table struct {
+	Cols []string   `json:"cols"`
+	Rows []TableRow `json:"rows"`
+}
+
+type TableRow struct {
+	Title string   `json:"title"`
+	Cells []string `json:"cells"`
 }
 
 // Frame is an iframe widget's value: the page and how it's shown.

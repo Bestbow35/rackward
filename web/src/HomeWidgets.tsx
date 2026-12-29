@@ -22,6 +22,7 @@ import {
   type WidgetFrame,
   type WidgetItem,
   type WidgetInput,
+  type WidgetTable,
   type WidgetTest,
   type WidgetValue,
   type WidgetValues,
@@ -148,7 +149,7 @@ function RowsInput({ input, value, onChange }: { input: WidgetInput; value: stri
 export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
   if (v === null || v === undefined) return "–";
   if (Array.isArray(v)) return `${v.length}`;
-  if (typeof v === "object") return "src" in v ? v.src : "temp" in v ? `${v.text}, ${v.temp} ${v.unit}` : "app_messages" in v ? "ready" : v.label || "ready"; // a page, the weather, what needs attention, a clock
+  if (typeof v === "object") return "src" in v ? v.src : "cols" in v ? `${v.rows.length} × ${v.cols.length}` : "temp" in v ? `${v.text}, ${v.temp} ${v.unit}` : "app_messages" in v ? "ready" : v.label || "ready"; // a page, a table, the weather, what needs attention, a clock
   if (f === "attention") return "ready";
   if (f === "stream") return "camera answers";
   if (typeof v === "boolean") return v ? "yes" : "no";
@@ -186,7 +187,7 @@ export function ago(at?: string): string {
 }
 
 /** Formats drawn as more than a value over a label. */
-const big: WidgetFormat[] = ["list", "month", "agenda", "frame", "stream", "clock", "note", "attention", "weather"];
+const big: WidgetFormat[] = ["list", "table", "month", "agenda", "frame", "stream", "clock", "note", "attention", "weather"];
 
 /** A card's widgets: values in blocks, lists as rows, and the calendar, page or camera below. */
 export function WidgetBlocks({ t }: { t: HomeTile }) {
@@ -240,6 +241,8 @@ export function WidgetList({ widgets, className = "" }: { widgets: WidgetValues[
                     return b.value && typeof b.value === "object" && "temp" in b.value ? <WeatherView key={b.key} w={b.value} /> : null;
                   case "note":
                     return <NoteView key={b.key} text={String(b.value ?? "")} />;
+                  case "table":
+                    return b.value && typeof b.value === "object" && "cols" in b.value ? <StatTable key={b.key} label={b.label} t={b.value} /> : null;
                   case "attention":
                     return b.value && typeof b.value === "object" && "app_messages" in b.value ? <AttentionView key={b.key} a={b.value} /> : null;
                   case "stream":
@@ -288,6 +291,34 @@ function ItemTitle({ it }: { it: WidgetItem }) {
   );
 }
 
+/** A table value: one row per title, one column per source. */
+function StatTable({ label, t }: { label: string; t: WidgetTable }) {
+  return (
+    <div className="wg-tablewrap">
+      <table className="wg-table" aria-label={label}>
+        <thead>
+          <tr>
+            <td />
+            {t.cols.map((c) => (
+              <th key={c}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {t.rows.map((r) => (
+            <tr key={r.title}>
+              <th>{r.title}</th>
+              {r.cells.map((c, i) => (
+                <td key={i}>{c}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** A list: queues, now playing, a feed's items. */
 function Rows({ label, items }: { label: string; items: WidgetItem[] | null }) {
   if (!items || items.length === 0)
@@ -296,10 +327,16 @@ function Rows({ label, items }: { label: string; items: WidgetItem[] | null }) {
         {label}: none
       </p>
     );
+  const chips = items.some((it) => it.label);
   return (
-    <ul className="wg-rows" aria-label={label}>
+    <ul className={chips ? "wg-rows wg-chips" : "wg-rows"} aria-label={label}>
       {items.map((it, i) => (
         <li key={i}>
+          {chips && (
+            <span className="wg-row-src muted" title={it.label || ""}>
+              {it.label || ""}
+            </span>
+          )}
           <ItemTitle it={it} />
           {(it.sub || it.date) && <span className="wg-row-sub muted">{it.sub || (it.date && when(it.date))}</span>}
           {it.progress !== undefined && (
@@ -573,7 +610,7 @@ function withTextRule(c: FieldChoice, v: string): FieldChoice {
   return { ...c, highlight: h.numeric?.length || h.string?.length ? h : undefined };
 }
 
-const customFormats: WidgetFormat[] = ["number", "percent", "bytes", "bitrate", "byterate", "temperature", "duration", "date", "text"];
+const customFormats: WidgetFormat[] = ["number", "percent", "bytes", "bitrate", "byterate", "temperature", "duration", "date", "text", "list", "table"];
 
 /** isZero: what "hide when zero" hides (the server's isZero). */
 function isZero(v: WidgetBlock["value"]): boolean {
@@ -1166,7 +1203,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
             ))}
           </select>
         </label>}
-        {def?.fields.some((f) => f.format === "list" || f.format === "agenda" || f.format === "attention") && (
+        {def?.fields.some((f) => f.format === "list" || f.format === "table" || f.format === "agenda" || f.format === "attention") && (
           <label>
             Rows in lists
             <select value={w.list_len || def.list_len} onChange={(e) => change({ list_len: Number(e.target.value) }, "reading")}>

@@ -83,7 +83,11 @@ func NewClient(d *Def, c *Conf, log *slog.Logger, tr Transport) (*Client, error)
 	}
 	base := strings.TrimRight(strings.TrimSpace(c.URL), "/")
 	if !d.NoURL {
-		if err := d.CheckURL(base); err != nil {
+		// customapi with devices alone: every address sits in a Devices
+		// row, so the widget itself may have no base to check.
+		if base == "" && len(Rows(c.In("sources"))) > 0 {
+			// nothing to check
+		} else if err := d.CheckURL(base); err != nil {
 			return nil, fmt.Errorf("%w, got %q", err, c.URL)
 		}
 	}
@@ -120,6 +124,10 @@ func (d *Def) CheckURL(s string) error {
 
 // Close drops the client's idle connections.
 func (c *Client) Close() { c.HC.CloseIdleConnections() }
+
+// errDoc stands in for a device's answer when the device didn't answer:
+// a field reading it shows the failure instead of a stale value.
+type errDoc string
 
 // URL makes an endpoint path absolute: {name} becomes that input's value.
 func (c *Client) URL(path string) string {
@@ -369,22 +377,158 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 		out = append(out, v)
 	}
 	for _, cf := range custom {
-		v := Value{Key: cf.Key, Label: cf.Label, Format: cf.Format, Custom: true}
-		x, ok := Lookup(docs[cf.Endpoint], cf.Path)
-		switch {
-		case CheckCustomPath(cf.Path) != nil:
-			v.Error = CheckCustomPath(cf.Path).Error()
-		case !ok:
-			v.Error = fmt.Sprintf("no %q in the answer", cf.Path)
-		default:
-			s, err := scalar(x)
-			if err != nil {
-				v.Error = err.Error()
-			} else {
-				v.Value = normalise(s, cf.Format, c, d)
+		// Devices: when the widget also read named sources (answer@name),
+		// a field reads them all. A list field merges them into one table
+		// whose rows carry their device's chip; anything else gets one
+		// value per device. The widget's own answer joins them only when
+		// it has one.
+		var srcs []string
+		for k := range docs {
+			if dev, ok := strings.CutPrefix(k, cf.Endpoint+"@"); ok {
+				srcs = append(srcs, dev)
 			}
 		}
-		out = append(out, v)
+		sort.Strings(srcs)
+		if _, have := docs[cf.Endpoint]; have {
+			srcs = append([]string{""}, srcs...)
+		} else if len(srcs) == 0 {
+			srcs = []string{""} // nothing answered: one value carries the failure
+		}
+		n := c.ListLen
+		if n <= 0 {
+			n = d.DefaultListLen()
+		}
+		var rows []Item // the merged table of a list field, when devices answer it
+		if cf.Format == FTable {
+			// A table answers every device in its own column, one row per
+			// title; a device that misses one shows "–", one that doesn't
+			// answer shows "–" everywhere but keeps its column.
+			if err := CheckCustomPath(cf.Path); err != nil {
+				out = append(out, Value{Key: cf.Key, Label: cf.Label, Format: FTable, Custom: true, Error: err.Error()})
+				continue
+			}
+			cols := make([]string, 0, len(srcs))
+			cells := map[string]map[string]string{}
+			var order []string
+			for _, dev := range srcs {
+				name := dev
+				if name == "" {
+					name = "this" // the widget's own answer
+				}
+				cols = append(cols, name)
+				doc := docs[cf.Endpoint]
+				if dev != "" {
+					doc = docs[cf.Endpoint+"@"+dev]
+				}
+				if _, failed := doc.(errDoc); failed {
+					continue // the device keeps its column, filled with "–"
+				}
+				x, ok := Lookup(doc, cf.Path)
+				if !ok {
+					continue
+				}
+				for _, it := range items(x) {
+					if cells[it.Title] == nil {
+						order = append(order, it.Title)
+						cells[it.Title] = map[string]string{}
+					}
+					cells[it.Title][name] = it.Sub
+				}
+			}
+			if n > 0 && len(order) > n {
+				order = order[:n]
+			}
+			tb := Table{Cols: cols}
+			for _, title := range order {
+				r := TableRow{Title: title, Cells: make([]string, len(cols))}
+				for i, col := range cols {
+					if s, has := cells[title][col]; has && s != "" {
+						r.Cells[i] = s
+					} else {
+						r.Cells[i] = "–"
+					}
+				}
+				tb.Rows = append(tb.Rows, r)
+			}
+			v := Value{Key: cf.Key, Label: cf.Label, Format: FTable, Custom: true, Value: tb}
+			if len(tb.Rows) == 0 {
+				v.Value = nil
+				v.Error = fmt.Sprintf("no %q in any answer", cf.Path)
+			}
+			out = append(out, v)
+			continue
+		}
+		for _, dev := range srcs {
+			v := Value{Key: cf.Key, Label: cf.Label, Format: cf.Format, Custom: true}
+			doc := docs[cf.Endpoint]
+			if dev != "" {
+				v.Key, v.Label = cf.Key+"@"+dev, cf.Label+" · "+dev
+				doc = docs[cf.Endpoint+"@"+dev]
+				if e, bad := doc.(errDoc); bad {
+					v.Error = string(e)
+					out = append(out, v)
+					continue
+				}
+			}
+			x, ok := Lookup(doc, cf.Path)
+			switch {
+			case CheckCustomPath(cf.Path) != nil:
+				v.Error = CheckCustomPath(cf.Path).Error()
+			case !ok:
+				if dev == "" {
+					v.Error = fmt.Sprintf("no %q in the answer", cf.Path)
+				} else {
+					v.Error = fmt.Sprintf("no %q in %s's answer", cf.Path, dev)
+				}
+			case cf.Format == FList && len(srcs) > 1:
+				its := items(x)
+				if len(its) > n {
+					its = its[:n] // the cap keeps its meaning: rows per device
+				}
+				for i := range its {
+					its[i].Label = dev
+				}
+				rows = append(rows, its...)
+				continue
+			case cf.Format == FList:
+				v.Value = normalise(items(x), FList, c, d)
+			default:
+				s, err := scalar(x)
+				if err != nil {
+					v.Error = err.Error()
+				} else {
+					v.Value = normalise(s, cf.Format, c, d)
+				}
+			}
+			out = append(out, v)
+		}
+		if rows != nil {
+			out = append(out, Value{Key: cf.Key, Label: cf.Label, Format: FList, Custom: true, Value: rows})
+		}
+	}
+	return out
+}
+
+// items turns a JSON array into list rows for a list-shaped custom field:
+// each element's "title" and "sub" become the row's label and value.
+func items(x any) []Item {
+	xs, ok := x.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]Item, 0, len(xs))
+	for _, e := range xs {
+		m, ok := e.(map[string]any)
+		if !ok {
+			continue
+		}
+		it := Item{}
+		it.Title, _ = m["title"].(string)
+		it.Sub, _ = m["sub"].(string)
+		if it.Title == "" {
+			continue
+		}
+		out = append(out, it)
 	}
 	return out
 }

@@ -298,7 +298,11 @@ func (m *Manager) check(ctx context.Context, c *Config, plain map[string]string)
 		}
 	}
 	if lent == nil && !d.NoURL {
-		if err := d.CheckURL(c.URL); err != nil {
+		// customapi with devices alone is sound: every address sits in a
+		// Devices row then, and the widget's own address can stay empty.
+		if c.URL == "" && len(Rows(c.Settings["sources"])) > 0 {
+			// nothing to check
+		} else if err := d.CheckURL(c.URL); err != nil {
 			probs = append(probs, err.Error())
 		} else if config.HasLogin(c.URL) {
 			probs = append(probs, "leave the username and password out of the address: they'd be stored unencrypted")
@@ -323,8 +327,8 @@ func (m *Manager) check(ctx context.Context, c *Config, plain map[string]string)
 			probs = append(probs, "a custom field's key starts with custom")
 		case cf.Label == "" || utf8.RuneCountInString(cf.Label) > 40:
 			probs = append(probs, "a custom field needs a label of 1 to 40 characters")
-		case cf.Format == FList || !slices.Contains(Formats, cf.Format):
-			probs = append(probs, fmt.Sprintf("custom field %q: pick a format (number, percent, bytes, bit rate, duration, date or text)", cf.Label))
+		case !slices.Contains(Formats, cf.Format):
+			probs = append(probs, fmt.Sprintf("custom field %q: pick a format (number, percent, bytes, bit rate, duration, date, text, list or table)", cf.Label))
 		case !slices.Contains(reads, cf.Endpoint):
 			probs = append(probs, fmt.Sprintf("custom field %q: %s doesn't read %q", cf.Label, d.Name, cf.Endpoint))
 		default:

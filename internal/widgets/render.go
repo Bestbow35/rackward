@@ -80,6 +80,9 @@ func Render(c Config, e *Entry) Rendered {
 		if _, have := vals[ch.Key]; !have && ok && d.field(ch.Key) != nil && d.field(ch.Key).Optional {
 			continue
 		}
+		if _, have := vals[ch.Key]; !have && !r.Loading && isCustomKey(c.Custom, ch.Key) && (e == nil || (e.Error == "" && !e.At.IsZero())) {
+			continue // a read that answered the field without it (a device-only widget)
+		}
 		if ch.Label != "" {
 			b.Label = ch.Label
 		}
@@ -103,7 +106,32 @@ func Render(c Config, e *Entry) Rendered {
 		}
 		r.Blocks = append(r.Blocks, b)
 	}
+	// Devices: a widget with named devices answers the same custom field
+	// once per device (key@name); those blocks follow their field, in the
+	// order evaluate produced them.
+	if e != nil {
+		for _, v := range e.Values {
+			i := strings.Index(v.Key, "@")
+			if i <= 0 || v.Absent {
+				continue
+			}
+			if !isCustomKey(c.Custom, v.Key[:i]) {
+				continue
+			}
+			r.Blocks = append(r.Blocks, Block{Key: v.Key, Label: v.Label, Format: v.Format, Value: v.Value, Error: v.Error})
+		}
+	}
 	return r
+}
+
+// isCustomKey: the key is one of the fields the user added (not a Def field).
+func isCustomKey(custom []Custom, key string) bool {
+	for _, cf := range custom {
+		if cf.Key == key {
+			return true
+		}
+	}
+	return false
 }
 
 // isZero: 0, empty text, nothing, or an empty list (decision 0065: "hide

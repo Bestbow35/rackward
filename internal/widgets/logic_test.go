@@ -513,3 +513,112 @@ func TestNoActionsImport(t *testing.T) {
 		t.Error("internal/widgets imports internal/actions")
 	}
 }
+
+// A custom field may hold list rows: a JSON array of {title, sub} renders
+// as one table with the queue widgets' renderer and the list_len cap.
+func TestCustomAPIList(t *testing.T) {
+	d := &Def{Custom: true}
+	custom := []Custom{{Key: "custom1", Label: "host", Path: "rows", Format: FList, Endpoint: "answer"}}
+	rows := []any{
+		map[string]any{"title": "CPU", "sub": "44% · load 8.6"},
+		map[string]any{"title": "Memory", "sub": "25.7 GB / 32.0 GB"},
+		map[string]any{"title": "", "sub": "no title is no row"},
+	}
+	docs := Docs{"answer": map[string]any{"rows": rows}}
+	vs := evaluate(d, &Conf{}, docs, nil, custom)
+	if len(vs) != 1 {
+		t.Fatalf("one value: %+v", vs)
+	}
+	its, ok := vs[0].Value.([]Item)
+	if !ok || len(its) != 2 || its[0].Title != "CPU" || its[0].Sub != "44% · load 8.6" {
+		t.Errorf("rows became items: %+v", vs[0].Value)
+	}
+}
+
+// Devices: a table field answers every device in its own column; a row is
+// one statistic, a missing value shows a dash, and one block carries it.
+func TestCustomAPITable(t *testing.T) {
+	d := &Def{Custom: true}
+	custom := []Custom{{Key: "custom1", Label: "systems", Path: "rows", Format: FTable, Endpoint: "answer"}}
+	docs := Docs{
+		"answer@NAS": map[string]any{"rows": []any{
+			map[string]any{"title": "CPU", "sub": "3%"},
+			map[string]any{"title": "Memory", "sub": "7.1 / 30.2 GB"},
+		}},
+		"answer@minini": map[string]any{"rows": []any{
+			map[string]any{"title": "CPU", "sub": "6%"},
+		}},
+		"answer@nimimi": errDoc("dial tcp: connection refused"),
+	}
+	vs := evaluate(d, &Conf{}, docs, nil, custom)
+	if len(vs) != 1 {
+		t.Fatalf("one block for the whole table: %+v", vs)
+	}
+	tb, ok := vs[0].Value.(Table)
+	if !ok {
+		t.Fatalf("a table field carries a Table: %#v", vs[0].Value)
+	}
+	if len(tb.Cols) != 3 || tb.Cols[0] != "NAS" || tb.Cols[1] != "minini" || tb.Cols[2] != "nimimi" {
+		t.Errorf("one column per device, in order: %v", tb.Cols)
+	}
+	if len(tb.Rows) != 2 || tb.Rows[0].Title != "CPU" || tb.Rows[1].Title != "Memory" {
+		t.Fatalf("one row per title, in the order they were answered: %+v", tb.Rows)
+	}
+	want := [][]string{{"3%", "6%", "–"}, {"7.1 / 30.2 GB", "–", "–"}}
+	for i, r := range tb.Rows {
+		if len(r.Cells) != 3 || r.Cells[0] != want[i][0] || r.Cells[1] != want[i][1] || r.Cells[2] != want[i][2] {
+			t.Errorf("a device that misses a title (or the answer) shows a dash: row %d: %v", i, r.Cells)
+		}
+	}
+	capped := evaluate(d, &Conf{ListLen: 1}, docs, nil, custom)
+	if tb, _ := capped[0].Value.(Table); len(tb.Rows) != 1 {
+		t.Errorf("list_len caps the rows: %+v", tb.Rows)
+	}
+	dead := evaluate(d, &Conf{}, Docs{"answer@NAS": errDoc("no route to host")}, nil, custom)
+	if len(dead) != 1 || dead[0].Error == "" {
+		t.Errorf("when nobody answers, the block carries the failure: %+v", dead)
+	}
+}
+
+// Devices: a field reads the answer from every source too; each device's
+// value carries its name, an unreachable device shows its own failure, and
+// a widget without sources behaves exactly as before.
+func TestCustomAPIDevices(t *testing.T) {
+	d := &Def{Custom: true}
+	custom := []Custom{{Key: "custom1", Label: "host", Path: "rows", Format: FList, Endpoint: "answer"}}
+	docs := Docs{
+		"answer":      map[string]any{"rows": []any{map[string]any{"title": "CPU", "sub": "44%"}}},
+		"answer@nas":  map[string]any{"rows": []any{map[string]any{"title": "CPU", "sub": "3%"}}},
+		"answer@mini": errDoc("dial tcp: connection refused"),
+	}
+	vs := evaluate(d, &Conf{}, docs, nil, custom)
+	if len(vs) != 2 {
+		t.Fatalf("a list field merges the devices into one table, failures stay apart: %+v", vs)
+	}
+	if vs[0].Key != "custom1@mini" || vs[0].Error == "" {
+		t.Errorf("the unreachable device shows its failure: %+v", vs[0])
+	}
+	merged := vs[1]
+	if merged.Key != "custom1" || merged.Label != "host" || merged.Error != "" {
+		t.Errorf("the merged table keeps the field's key and label: %+v", merged)
+	}
+	its, _ := merged.Value.([]Item)
+	if len(its) != 2 || its[0].Label != "" || its[1].Label != "nas" {
+		t.Errorf("every row keeps its source: main rows plain, device rows chipped: %+v", its)
+	}
+	one := evaluate(d, &Conf{}, Docs{"answer": docs["answer"]}, nil, custom)
+	if len(one) != 1 || one[0].Key != "custom1" {
+		t.Errorf("without devices nothing changes: %+v", one)
+	}
+	two := evaluate(d, &Conf{}, Docs{"answer@nas": docs["answer@nas"], "answer@mini": docs["answer@mini"]}, nil, custom)
+	if len(two) != 2 || two[0].Key != "custom1@mini" || two[1].Key != "custom1" {
+		t.Errorf("devices without the widget's own answer: no phantom main value: %+v", two)
+	}
+	if its, _ := two[1].Value.([]Item); len(its) != 1 || its[0].Label != "nas" {
+		t.Errorf("the merged table holds the device rows: %+v", its)
+	}
+	capped := evaluate(d, &Conf{ListLen: 1}, docs, nil, custom)
+	if its, _ := capped[len(capped)-1].Value.([]Item); len(its) != 2 {
+		t.Errorf("list_len caps rows per device, not the merged table: %+v", its)
+	}
+}
