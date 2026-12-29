@@ -425,6 +425,9 @@ type EdgeOS struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
+	// SNMPCommunity, when set, also reads the ARP table over SNMP v2c: the
+	// web API doesn't have it (decision 0183).
+	SNMPCommunity string `yaml:"snmp_community"`
 }
 
 // PfSense is a pfSense firewall read over the REST API package (v2) with the

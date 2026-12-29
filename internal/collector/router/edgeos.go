@@ -21,6 +21,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
+	"github.com/Bestbow35/rackward/internal/collector/snmp"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/model"
 )
@@ -37,6 +38,7 @@ const (
 	EdRoutes = "routes.json"     // data=routes
 	EdLeases = "leases.json"     // data=dhcp_leases
 	EdLive   = "interfaces.json" // the "interfaces" message of the statistics stream
+	EdARP    = "arp.json"        // the ARP table, over SNMP (only with a community)
 )
 
 // edEndpoints are the GETs sent; the only other requests are the login and
@@ -65,6 +67,7 @@ type EdgeOS struct {
 	ws         websocket.Dialer
 	log        *slog.Logger
 	now        func() time.Time
+	arp        func(context.Context) ([]collector.Seen, error) // nil: no SNMP community
 
 	mu       sync.Mutex
 	loggedIn bool // the session is kept until the router refuses it
@@ -90,7 +93,13 @@ func NewEdgeOS(c config.EdgeOS, log *slog.Logger) (*EdgeOS, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &EdgeOS{common: common{name: c.Name, kind: KindEdgeOS, host: u.Hostname()},
+	var arp func(context.Context) ([]collector.Seen, error)
+	if c.SNMPCommunity != "" {
+		arp = func(ctx context.Context) ([]collector.Seen, error) {
+			return snmp.ARP(ctx, config.SNMP{Target: u.Hostname(), Version: "v2c", Community: c.SNMPCommunity})
+		}
+	}
+	return &EdgeOS{arp: arp, common: common{name: c.Name, kind: KindEdgeOS, host: u.Hostname()},
 		base: &url.URL{Scheme: u.Scheme, Host: u.Host}, user: c.Username, pass: c.Password, hc: hc,
 		ws: websocket.Dialer{TLSClientConfig: tlsCfg, HandshakeTimeout: 10 * time.Second, Jar: hc.Jar,
 			Proxy: http.ProxyFromEnvironment},
@@ -129,9 +138,28 @@ func (c *EdgeOS) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 		return nil, fmt.Errorf("edgeos: %w", err)
 	}
+	if c.arp != nil { // never fails the read: the router itself answered
+		seen, err := c.arp(ctx)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil {
+			missing = append(missing, edARPPart+": "+err.Error())
+		} else {
+			hosts := []edARP{}
+			for _, s := range seen {
+				hosts = append(hosts, edARP{IP: s.IP, MAC: s.MAC})
+			}
+			if raw[EdARP], err = json.Marshal(hosts); err != nil {
+				return nil, err
+			}
+		}
+	}
 	stamp(raw, c.host, c.now(), missing)
 	return raw, nil
 }
+
+const edARPPart = "devices (ARP table over SNMP)"
 
 // refused: the router wants a (new) login.
 func refused(err error) bool {
@@ -321,18 +349,19 @@ func ParseEdgeOS(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		routes edData[[]edRoute]
 		leases edData[edLeases]
 		live   edLive
+		hosts  []edARP
 	)
 	for _, x := range []struct {
 		file     string
 		v        any
 		required bool
 	}{{EdConfig, &conf, true}, {EdLive, &live, true}, {EdInfo, &inf, false}, {EdSys, &sys, false},
-		{EdRoutes, &routes, false}, {EdLeases, &leases, false}} {
+		{EdRoutes, &routes, false}, {EdLeases, &leases, false}, {EdARP, &hosts, false}} {
 		if err := unmarshal(raw, x.file, x.v, x.required); err != nil {
 			return nil, err
 		}
 	}
-	_, at, _ := readStamp(raw)
+	_, at, missed := readStamp(raw)
 	cfg := &conf.Get
 	in.Hostname, in.Vendor, in.OS = cfg.System.HostName, "Ubiquiti", "EdgeOS"
 	in.Model = cmp.Or(inf.ModelName, inf.Model)
@@ -504,11 +533,28 @@ func ParseEdgeOS(name string, raw collector.Raw) (*collector.Snapshot, error) {
 
 	edForwards(&in, &conf)
 	edLeaseList(&in, &conf, &leases.Output, at)
+	// Only hosts on the router's own LANs: the provider's side stays out, also
+	// when the line is down.
+	var lans []model.Network
+	for _, n := range in.Networks {
+		if n.Role == model.RoleLAN {
+			lans = append(lans, n)
+		}
+	}
+	for _, h := range hosts {
+		if networkOf(lans, h.IP) != "" {
+			in.Neighbors = append(in.Neighbors, collector.Seen{IP: h.IP, MAC: h.MAC})
+		}
+	}
 	// What UPnP opened isn't in the API: that it is on is all there is to say.
 	on := bool(cfg.Service.UPnP || cfg.Service.UPnP2)
 	in.UPnP = &model.UPnP{Enabled: on, Mappings: []model.UPnPMapping{}, MappingsUnknown: on}
 	snap := build(name, KindEdgeOS, raw, &in)
-	// No ARP table here: these name what another source finds, like the same
+	// SNMP was asked and didn't answer: the clients keep their last state.
+	if slices.ContainsFunc(missed, func(m string) bool { return strings.HasPrefix(m, edARPPart) }) {
+		snap.Unread = append(snap.Unread, "client:")
+	}
+	// Without the ARP table, these name what another source finds, like the same
 	// router's ARP table over SNMP (decision 0181).
 	for _, l := range in.Leases {
 		if l.Hostname == "" {

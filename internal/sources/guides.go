@@ -452,12 +452,13 @@ var guides = map[string]kindInfo{
 			Steps: []GuideStep{
 				{Text: "EdgeOS web page → Users → Add User: name rackward, a long random password, level Operator."},
 				{Text: "In Rackward: the address is https://<router-ip>, user rackward and the password. For the router's own self-signed certificate, tick \"Don't verify the TLS certificate\"."},
+				{Text: "Optional, to find the devices behind the router: turn on its SNMP agent (System → SNMP Agent) with a long random community, and fill in the same community in Rackward."},
 				{Text: stepTest},
 			},
-			Check: "An Operator can look but not change: EdgeOS turns its changes down. Rackward also sends GET requests only, plus the login and one subscription to the port state; anything else is refused before it leaves.",
+			Check: "An Operator can look but not change: EdgeOS turns its changes down. Rackward also sends GET requests only, plus the login and one subscription to the port state; anything else is refused before it leaves. Over SNMP it only reads.",
 			Tips: []string{
 				"\"refused the login\": wrong username or password. Try them on the router's own web page.",
-				"To get the devices behind it on the map: turn on the router's SNMP agent (System → SNMP Agent) and add it as an SNMP device too. This source gives them the names from its leases and reservations.",
+				"No devices behind it on the map: fill in the SNMP community (step 3). If that is done, the Rackward host must reach the router on UDP 161. An agent that only answers SNMP v3 or on another port: leave the community empty and add the router as an SNMP device too.",
 				"The internet connection counts as down when the port has no link, no address or no default route. A provider that is down behind a modem that is up isn't noticed.",
 				"VPN peers and config history aren't read.",
 			},
