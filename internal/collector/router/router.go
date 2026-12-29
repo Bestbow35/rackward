@@ -33,7 +33,7 @@ const (
 	KindOpenWrt  = "openwrt"
 	KindOPNsense = "opnsense"
 	KindPfSense  = "pfsense"
-	// KindFritzBox is in fritzbox.go, KindVelop in velop.go.
+	// KindFritzBox is in fritzbox.go, KindVelop in velop.go, KindEdgeOS in edgeos.go.
 )
 
 // Shared raw file names.
@@ -117,6 +117,19 @@ func init() {
 		}
 		return out, nil
 	}, ParseVelop)
+	reg(KindEdgeOS, func(cfg *config.Config, log *slog.Logger) ([]collector.Collector, error) {
+		var out []collector.Collector
+		for _, c := range cfg.Collectors.EdgeOS {
+			if c.Enabled {
+				x, err := NewEdgeOS(c, log)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", c.Name, err)
+				}
+				out = append(out, x)
+			}
+		}
+		return out, nil
+	}, ParseEdgeOS)
 }
 
 // info is one router's state, vendor-neutral.

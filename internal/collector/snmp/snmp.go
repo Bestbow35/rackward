@@ -13,6 +13,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gosnmp/gosnmp"
@@ -63,7 +64,8 @@ type Collector struct {
 	port uint16
 	cfg  config.SNMP
 
-	quiet quietVLANs // cisco.go
+	quiet quietVLANs   // cisco.go
+	wan   atomic.Int64 // ifIndex of the last default route (keepWAN)
 }
 
 // New builds a collector from its config entry.
@@ -226,6 +228,10 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 		return nil
 	}
+	if err := more(arpRoots); err != nil {
+		return nil, err
+	}
+	c.keepWAN(w)
 	oid := w[sysObjectID].Str
 	health := collector.HealthDue(ctx, c.name)
 	for ent, roots := range vendorRoots {
@@ -258,6 +264,16 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		raw["_missing.txt"] = []byte(strings.Join(problems, "\n") + "\n")
 	}
 	return raw, nil
+}
+
+// keepWAN fills in the default route's interface as last seen when there is
+// none: with the internet down, the provider's side is still the provider's.
+func (c *Collector) keepWAN(w Walk) {
+	if n, ok := w[ipRouteDefaultIf].Number(); ok {
+		c.wan.Store(n)
+	} else if n := c.wan.Load(); n > 0 {
+		w[ipRouteDefaultIf] = Value{Type: 'i', Int: n}
+	}
 }
 
 func isTimeout(err error) bool {

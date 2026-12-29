@@ -1,0 +1,76 @@
+{
+  "interfaces": {
+    "eth0": {
+      "up": true,
+      "l1up": true,
+      "speed": 1000,
+      "mac": "02:00:00:00:00:24",
+      "addresses": [
+        "10.0.9.1/24"
+      ]
+    },
+    "eth1": {
+      "up": true,
+      "l1up": false,
+      "speed": 10,
+      "mac": "02:00:00:00:00:25"
+    },
+    "eth2": {
+      "up": true,
+      "l1up": false,
+      "speed": 10,
+      "mac": "02:00:00:00:00:26"
+    },
+    "eth3": {
+      "up": true,
+      "l1up": true,
+      "speed": 1000,
+      "mac": "02:00:00:00:00:27"
+    },
+    "eth4": {
+      "up": true,
+      "l1up": false,
+      "speed": 10,
+      "mac": "02:00:00:00:00:28"
+    },
+    "imq0": {
+      "up": true,
+      "l1up": true
+    },
+    "itf0": {
+      "up": true,
+      "l1up": true,
+      "mac": "02:00:00:00:00:29"
+    },
+    "lo": {
+      "up": true,
+      "l1up": true,
+      "mac": "00:00:00:00:00:00",
+      "addresses": [
+        "127.0.0.1/8",
+        "::1/128"
+      ]
+    },
+    "switch0": {
+      "up": true,
+      "l1up": true,
+      "mac": "02:00:00:00:00:29"
+    },
+    "switch0.10": {
+      "up": true,
+      "l1up": true,
+      "mac": "02:00:00:00:00:29",
+      "addresses": [
+        "10.0.1.1/24"
+      ]
+    },
+    "switch0.20": {
+      "up": true,
+      "l1up": true,
+      "mac": "02:00:00:00:00:29",
+      "addresses": [
+        "10.0.3.1/24"
+      ]
+    }
+  }
+}

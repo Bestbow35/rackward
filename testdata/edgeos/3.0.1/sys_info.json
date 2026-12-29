@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "output": {
+    "sw_ver": "EdgeRouter.ER-e50.v3.0.1.5862409.250924.1407",
+    "fw-latest": {
+      "state": "up-to-date",
+      "version": "v3.0.1"
+    }
+  }
+}

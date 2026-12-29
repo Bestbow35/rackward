@@ -56,6 +56,7 @@ type quirks struct {
 	routeros   bool
 	esxi       bool // VMware ESXi (esxi.go)
 	cisco      bool // cisco.go, ciscowifi.go
+	edgeos     bool // Ubiquiti EdgeRouter (edgeosKind)
 }
 
 func quirksFor(w Walk) quirks {
@@ -79,7 +80,24 @@ func quirksFor(w Walk) quirks {
 	// version when VMWARE-SYSTEM-MIB is missing.
 	q.esxi = oid == esxiObjectID
 	q.cisco = isCisco(oid)
+	q.edgeos = strings.HasPrefix(descr, "EdgeOS ")
 	return q
+}
+
+// edgeosKind: EdgeOS calls everything Ethernet in IF-MIB, its switch, VLANs and
+// internal interfaces (itf0) too. Only eth<n> is a port.
+func edgeosKind(name string) model.InterfaceKind {
+	switch {
+	case strings.Contains(name, "."):
+		return model.IfVLAN
+	case strings.HasPrefix(name, "eth"):
+		return model.IfEthernet
+	case strings.HasPrefix(name, "switch"), strings.HasPrefix(name, "br"):
+		return model.IfBridge
+	case strings.HasPrefix(name, "bond"):
+		return model.IfBond
+	}
+	return model.IfVirtual
 }
 
 // device applies vendor facts to the device record.
@@ -90,6 +108,13 @@ func (q quirks) device(w Walk, d *model.Device, descr string) {
 	}
 	if q.cisco {
 		ciscoDevice(w, d, descr)
+		return
+	}
+	if q.edgeos { // "EdgeOS v3.0.1.<build>.<date>.<time>"; its ENTITY-MIB has another version
+		d.OS, d.OSVersion = "EdgeOS", ""
+		if p := strings.Split(strings.TrimPrefix(firstLine(descr), "EdgeOS v"), "."); len(p) > 3 {
+			d.OSVersion = strings.Join(p[:len(p)-3], ".")
+		}
 		return
 	}
 	if q.vendor == "" {

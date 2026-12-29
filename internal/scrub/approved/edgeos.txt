@@ -1,0 +1,85 @@
+# Approved for committed edgeos recordings (decision 0043): every file, field and text value, one per line.
+# Add a line only after reading it: it must identify nobody and no particular network.
+_at.txt = #-#-#T#:#:#Z
+field config.json: .GET.interfaces.ethernet.eth#.address[]
+field config.json: .GET.interfaces.ethernet.eth#.address[] = dhcp
+field config.json: .GET.interfaces.ethernet.eth#.description
+field config.json: .GET.interfaces.switch.switch#.description
+field config.json: .GET.interfaces.switch.switch#.vif.#.address[]
+field config.json: .GET.interfaces.switch.switch#.vif.#.description
+field config.json: .GET.port-forward.rule
+field config.json: .GET.protocols.static.route
+field config.json: .GET.service.dhcp-server.disabled
+field config.json: .GET.service.dhcp-server.disabled = false
+field config.json: .GET.service.dhcp-server.shared-network-name[].name
+field config.json: .GET.service.dhcp-server.shared-network-name[].val.subnet.<ip>/#.start.<ip>.stop
+field config.json: .GET.service.dhcp-server.shared-network-name[].val.subnet.<ip>/#.static-mapping
+field config.json: .GET.service.dhcp-server.shared-network-name[].val.subnet.<ip>/#.static-mapping[].ip-address
+field config.json: .GET.service.dhcp-server.shared-network-name[].val.subnet.<ip>/#.static-mapping[].mac-address
+field config.json: .GET.service.dhcp-server.shared-network-name[].val.subnet.<ip>/#.static-mapping[].name
+field config.json: .GET.service.nat.rule.#.description
+field config.json: .GET.service.nat.rule.#.outbound-interface
+field config.json: .GET.service.nat.rule.#.outbound-interface = eth#
+field config.json: .GET.service.nat.rule.#.type
+field config.json: .GET.service.nat.rule.#.type = masquerade
+field config.json: .GET.system.host-name
+field config.json: .success
+field info.json: .authenticated
+field info.json: .level
+field info.json: .level = operator
+field info.json: .model
+field info.json: .model = ER-X
+field info.json: .model_name
+field info.json: .model_name = EdgeRouter X
+field interfaces.json: .interfaces.eth#.addresses[]
+field interfaces.json: .interfaces.eth#.l#up
+field interfaces.json: .interfaces.eth#.mac
+field interfaces.json: .interfaces.eth#.speed
+field interfaces.json: .interfaces.eth#.up
+field interfaces.json: .interfaces.imq#.l#up
+field interfaces.json: .interfaces.imq#.up
+field interfaces.json: .interfaces.itf#.l#up
+field interfaces.json: .interfaces.itf#.mac
+field interfaces.json: .interfaces.itf#.up
+field interfaces.json: .interfaces.lo.addresses[]
+field interfaces.json: .interfaces.lo.l#up
+field interfaces.json: .interfaces.lo.mac
+field interfaces.json: .interfaces.lo.up
+field interfaces.json: .interfaces.switch#.#.addresses[]
+field interfaces.json: .interfaces.switch#.#.l#up
+field interfaces.json: .interfaces.switch#.#.mac
+field interfaces.json: .interfaces.switch#.#.up
+field interfaces.json: .interfaces.switch#.l#up
+field interfaces.json: .interfaces.switch#.mac
+field interfaces.json: .interfaces.switch#.up
+field leases.json: .output.dhcp-server-leases[].name
+field leases.json: .output.dhcp-server-leases[].val
+field leases.json: .output.dhcp-server-leases[].val.<ip>.client-hostname
+field leases.json: .output.dhcp-server-leases[].val.<ip>.expiration
+field leases.json: .output.dhcp-server-leases[].val.<ip>.mac
+field leases.json: .success
+field routes.json: .output[].nh[].intf
+field routes.json: .output[].nh[].intf = eth#
+field routes.json: .output[].nh[].intf = lo
+field routes.json: .output[].nh[].intf = switch#.#
+field routes.json: .output[].nh[].t
+field routes.json: .output[].nh[].t = C>*
+field routes.json: .output[].nh[].t = S>*
+field routes.json: .output[].nh[].via
+field routes.json: .output[].pfx
+field routes.json: .success
+field sys_info.json: .output.fw-latest.state
+field sys_info.json: .output.fw-latest.state = up-to-date
+field sys_info.json: .output.fw-latest.version
+field sys_info.json: .output.fw-latest.version = v#.#.#
+field sys_info.json: .output.sw_ver
+field sys_info.json: .output.sw_ver = EdgeRouter.ER-e#.v#.#.#.#.#.#
+field sys_info.json: .success
+file _at.txt
+file _host.txt
+file config.json
+file info.json
+file interfaces.json
+file leases.json
+file routes.json
+file sys_info.json

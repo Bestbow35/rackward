@@ -168,6 +168,16 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		a.DeviceKey, a.Source = dev.Key, Kind
 		snap.Addresses = append(snap.Addresses, a)
 	}
+	own := map[string]bool{}
+	for _, d := range snap.Devices { // also what is on the map already: a controller's Wi-Fi clients
+		for _, m := range d.MACs {
+			own[m] = true
+		}
+	}
+	for _, i := range snap.Interfaces {
+		own[i.MAC] = true
+	}
+	snap.AddClients(own, nil, arp(w, byIndex))
 	if len(rows) == 0 {
 		snap.Warnf("no IF-MIB interfaces: the agent's view may exclude ifTable")
 	}
@@ -297,6 +307,9 @@ func interfaces(w Walk, q quirks) []*ifRow {
 		}
 		if m := macBytes(at(ifPhysAddress).Bytes); model.UsableMAC(m) {
 			r.MAC = m
+		}
+		if q.edgeos && r.Kind == model.IfEthernet {
+			r.Kind = edgeosKind(r.Name)
 		}
 		if q.sfp[n] && r.Kind == model.IfEthernet {
 			r.Kind = model.IfSFP
@@ -639,6 +652,37 @@ func addresses(w Walk, rows map[int]*ifRow) []model.Address {
 			}
 		}
 		out = append(out, a)
+	}
+	return out
+}
+
+// arp reads the ARP table (IPv4): the hosts on the networks this device routes
+// for. Left out are the hosts on the interface of its default route (a
+// router's provider; for a device that doesn't route, that is all of them),
+// its own container networks, and entries someone typed in, which don't say
+// that the host is there.
+func arp(w Walk, rows map[int]*ifRow) []collector.Seen {
+	wan, hasWAN := w[ipRouteDefaultIf].Number()
+	macs := w.Column(ipNetToMediaPhysAddress)
+	var out []collector.Seen
+	for _, k := range sortedKeys(macs) {
+		i, addr, _ := strings.Cut(k, ".")
+		n := atoi(i)
+		ip, err := netip.ParseAddr(addr)
+		mac := macBytes(macs[k].Bytes)
+		if err != nil || !model.UsableMAC(mac) || hasWAN && int64(n) == wan {
+			continue
+		}
+		if t, ok := w[ipNetToMediaType+"."+k].Number(); ok && (t == 2 || t == 4) { // invalid, static
+			continue
+		}
+		var name string
+		if r := rows[n]; r != nil {
+			name = r.Name
+		}
+		if model.CountableIP(ip, name) {
+			out = append(out, collector.Seen{MAC: mac, IP: addr})
+		}
 	}
 	return out
 }

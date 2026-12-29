@@ -1,0 +1,34 @@
+{"success": true, "GET": {
+ "firewall": {"all-ping": "enable", "group": {
+  "address-group": {"admins": {"address": ["198.51.100.7", "198.51.100.8"]}},
+  "port-group": {"web": {"port": ["80", "443"]}}}},
+ "interfaces": {
+  "ethernet": {
+   "eth0": {"address": ["dhcp"], "description": "Internet", "duplex": "auto"},
+   "eth1": {"description": "desk"}, "eth2": null, "eth3": {"disable": null},
+   "eth4": {"description": "backup line", "pppoe": {"0": {"user-id": "isp-user", "password": "HUNTER2", "default-route": "auto"}}}},
+  "loopback": {"lo": null},
+  "switch": {"switch0": {"address": ["10.0.0.1/24"], "description": "LAN",
+   "switch-port": {"interface": {"eth1": {"vlan": {"pvid": "1"}}, "eth2": null, "eth3": null}, "vlan-aware": "enable"},
+   "vif": {"20": {"address": ["10.0.20.1/24"], "description": "IoT"}}}}},
+ "port-forward": {"auto-firewall": "enable", "hairpin-nat": "enable", "lan-interface": ["switch0"], "wan-interface": "eth0",
+  "rule": {"1": {"description": "game server", "forward-to": {"address": "10.0.0.20"}, "original-port": "27015-27020", "protocol": "tcp_udp"}}},
+ "protocols": null,
+ "service": {
+  "dhcp-server": {"disabled": "false", "shared-network-name": {
+   "LAN": {"authoritative": "enable", "subnet": {"10.0.0.0/24": {"default-router": "10.0.0.1",
+    "start": {"10.0.0.50": {"stop": "10.0.0.199"}},
+    "static-mapping": {"nas-01": {"ip-address": "10.0.0.20", "mac-address": "02:00:00:00:00:20"}}}}},
+   "IOT": {"disable": null, "subnet": {"10.0.20.0/24": {"start": {"10.0.20.50": {"stop": "10.0.20.99"}}}}}}},
+  "nat": {"rule": {
+   "1": {"type": "destination", "description": "web", "inbound-interface": "eth0", "protocol": "tcp",
+    "destination": {"group": {"address-group": "ADDRv4_eth0", "port-group": "web"}},
+    "source": {"group": {"address-group": "admins"}}, "inside-address": {"address": "10.0.0.20"}},
+   "2": {"type": "destination", "disable": null, "inbound-interface": "eth0", "protocol": "tcp",
+    "destination": {"port": "2222"}, "inside-address": {"address": "10.0.0.20", "port": "22"}},
+   "5000": {"type": "masquerade", "outbound-interface": "switch0", "protocol": "all"},
+   "5010": {"type": "masquerade", "outbound-interface": "eth0", "protocol": "all"},
+   "5011": {"type": "masquerade", "outbound-interface": "pppoe0", "protocol": "all"}}},
+  "ssh": {"port": "22"}, "upnp2": {"listen-on": ["switch0"], "wan": "eth0"}},
+ "system": {"host-name": "edge-01", "login": {"user": {"rackward": {"authentication": {"encrypted-password": "$6$HUNTER2"}, "level": "operator"}}}}
+}}

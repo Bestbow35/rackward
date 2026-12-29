@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Ubiquiti EdgeRouter** is a new source: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops. It
+  needs a user of the level Operator, which can't change anything. To put the devices behind it on the map too, add the same router as an SNMP device.
+- **SNMP** now reads a router's ARP table: the devices on its networks appear on the map. Do you have a router as an SNMP device already? Then many can appear at once.
+
 ## v1.30.0 — 2026-12-29
 
 - **Headscale,** a new choice on the Sources page: see every machine in your private network, whether it is connected, and which of your devices it is. Exposure lists what is open to that network (your home
