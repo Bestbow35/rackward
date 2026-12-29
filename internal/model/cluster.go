@@ -34,7 +34,7 @@ type ClusterWorkload struct {
 
 // How a ClusterLink is known.
 const (
-	ViaIngress = "ingress" // an Ingress or a Knative domain leads a name to it
+	ViaIngress = "ingress" // an Ingress, an HTTPRoute or a Knative domain leads a name to it
 	ViaEnv     = "env"     // its environment names the other one's service
 	ViaTraffic = "traffic" // Istio counted requests between them
 )

@@ -48,6 +48,18 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	if err := unmarshal(raw, FileIngresses, &ingresses, false); err != nil {
 		return nil, err
 	}
+	var gateways GatewayList
+	if err := unmarshal(raw, FileGateways, &gateways, false); err != nil {
+		return nil, err
+	}
+	var listenerSets ListenerSetList
+	if err := unmarshal(raw, FileListenerSets, &listenerSets, false); err != nil {
+		return nil, err
+	}
+	var httpRoutes HTTPRouteList
+	if err := unmarshal(raw, FileHTTPRoutes, &httpRoutes, false); err != nil {
+		return nil, err
+	}
 	var domains DomainMappingList
 	if err := unmarshal(raw, FileDomains, &domains, false); err != nil {
 		return nil, err
@@ -187,6 +199,14 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 			snap.Routes = append(snap.Routes, links.ingress(name, entry, &ing)...)
 		}
 	}
+	attached := parentsOf(gateways.Items, listenerSets.Items)
+	var byGateway []model.Route
+	for i := range httpRoutes.Items {
+		if r := &httpRoutes.Items[i]; in(r.Metadata.Namespace) {
+			byGateway = append(byGateway, links.httpRoute(name, entry, r, attached)...)
+		}
+	}
+	snap.Routes = append(snap.Routes, oneByName(byGateway)...)
 	for _, d := range domains.Items {
 		if to := d.Metadata.Namespace + "/" + d.Spec.Ref.Name; ws.byID[to] != nil {
 			host := strings.ToLower(d.Metadata.Name)
@@ -198,7 +218,7 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	links.env()
 	links.traffic(&traffic)
 	c := model.Cluster{DeviceKey: clusterKey, Source: name, Workloads: []model.ClusterWorkload{}, Links: links.out,
-		Entrances: entrances(ingresses.Items, nodeIP), Nodes: slices.Sorted(maps.Keys(nodeIP))}
+		Entrances: entrances(ingresses.Items, gateways.Items, nodeIP), Nodes: slices.Sorted(maps.Keys(nodeIP))}
 	if b, ok := raw[FileCerts]; ok {
 		var certs []proxy.Cert
 		if err := json.Unmarshal(b, &certs); err != nil {
@@ -266,8 +286,8 @@ func hints(snap *collector.Snapshot, s *Service, apps []string, entry, entryIP s
 	}
 }
 
-// entrances are the addresses the cluster's names are answered at: what its Ingresses say, else every node.
-func entrances(ingresses []Ingress, nodeIP map[string]string) []string {
+// entrances are the addresses the cluster's names are answered at: what its Ingresses and Gateways say, else every node.
+func entrances(ingresses []Ingress, gateways []Gateway, nodeIP map[string]string) []string {
 	at := map[string]bool{}
 	for i := range ingresses {
 		for _, x := range ingresses[i].Status.LoadBalancer.Ingress {
@@ -276,7 +296,14 @@ func entrances(ingresses []Ingress, nodeIP map[string]string) []string {
 			}
 		}
 	}
-	if len(at) == 0 {
+	said := len(at) > 0
+	for i := range gateways {
+		for _, ip := range addresses(&gateways[i]) {
+			at[ip] = true
+		}
+	}
+	// Ingresses that name no address are answered on every node, whatever the Gateways say.
+	if len(at) == 0 || !said && len(ingresses) > 0 {
 		for ip := range nodeIP {
 			at[ip] = true
 		}

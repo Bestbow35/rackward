@@ -300,7 +300,7 @@ export function ClusterGraphPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   )}
                 </div>
                 <p className="muted small kc-note">
-                  Known from Ingresses, from addresses like <code>db.apps.svc</code> in an app's settings, and from Istio's count of requests. An app that names another one in a
+                  Known from Ingresses and HTTPRoutes, from addresses like <code>db.apps.svc</code> in an app's settings, and from Istio's count of requests. An app that names another one in a
                   different way has no cable.
                 </p>
               </section>

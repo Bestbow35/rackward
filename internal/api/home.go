@@ -280,7 +280,7 @@ func (s *server) homeInput(ctx context.Context, hd HomeData) (in home.Input, st 
 	// A name that is kept with its proxy, because what it leads to isn't known: the proxy's name says nothing about the app.
 	atProxy := map[int64]bool{}
 	for _, rt := range routes {
-		if rt.ServiceID != 0 && rt.Proxy != model.ProxyKubernetes && !rt.Resolved {
+		if rt.ServiceID != 0 && !(&model.Route{Proxy: rt.Proxy}).OfCluster() && !rt.Resolved {
 			atProxy[rt.ServiceID] = true
 		}
 	}

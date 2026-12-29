@@ -136,6 +136,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Komodo (§8c), Arcane (§8c), Dockhand (§8c) | Komodo 2.4.0, Arcane 3.5.1, Dockhand 1.0.62 (free edition) on Docker 29.10.2, Debian 13 | ✅ all three on the same two hosts, the second behind each one's agent: containers, states, images, digests, ports and health checks the same as Docker says; stopped, started, deleted, a host cut off, wrong keys, a Komodo key that can only read (2026-12-28). ⚠️ Komodo 1 and 2.2, Arcane 1.20, swarm services and Dockhand's paid roles: from their source and stand-ins |
 | Pangolin (§11b) | Pangolin 1.28.3, community edition, SQLite | ✅ 211 names over two pages; sign-in, PIN, password, header login, e-mail code, open, off, no target, a TCP port, each compared with what a visitor gets; wrong key and organization; a key that can only list (2026-12-28, a test domain on the LAN). ⚠️ 1.0 and 1.12, wildcard names, client certificates, sites behind Newt: from its source and a stand-in |
 | Kubernetes / K3s (§8b) | K3s 1.37.4 with one node on Debian 13; a five-node K3s cluster by its contributor, with an earlier version | ✅ the read-only account (Secrets and changes refused), apps, images, how many run, the Ingress, NodePort and LoadBalancer ports, an app stopped, updated, broken and deleted (2026-12-28). ⚠️ several nodes as it is now, Knative, Istio: against a stand-in |
+| Gateway API (§8b) | K3s 1.37.4 with three nodes, Envoy Gateway 1.10.1 | ✅ names from HTTPRoutes on ListenerSets and two Gateways, on the Domains page with their Gateway. ⚠️ routes directly on a Gateway: with made-up answers only |
 | Logs: Proxmox task list (§14a) | PVE 9.2, PVEAuditor token | ✅ `/cluster/tasks` read: web shells, consoles, file copies, tasks with user and result (2026-11-22) |
 | Logs: Proxmox journal (§14a) | PVE 9.2, PVEAuditor + `Sys.Syslog` token | ✅ 24 h read (~50,000 lines, 6 MB): 44 kept (SSH logins/logouts/aborted, console logins); `since` alone (with `lastentries` PVE answers an empty body); zone from the cursor when `/time` is refused (2026-11-23) |
 | Logs: TrueNAS audit (§14a) | TrueNAS 25.10.3, Read-only Administrator key | ✅ `audit.query` per database (MIDDLEWARE, SUDO, SMB): sign-ins, sign-outs, admin changes; Rackward's own logins left out (2026-11-22). No sudo entries on the lab yet |
@@ -1935,7 +1936,7 @@ collectors:
 
 ## 8b. Kubernetes / K3s
 
-Rackward reads the cluster's nodes, its apps (Deployments, StatefulSets, DaemonSets and the like, not every pod), services and Ingresses. The **Cluster** page shows which
+Rackward reads the cluster's nodes, its apps (Deployments, StatefulSets, DaemonSets and the like, not every pod), services, Ingresses and the Gateway API's `HTTPRoute`s. The **Cluster** page shows which
 name leads to which app and what each app uses (decision 0139). Nodes merge with the VMs or machines they are.
 
 1. **An account that can only read**, on a machine with `kubectl`:
@@ -1944,7 +1945,7 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
    kubectl create namespace rackward
    kubectl create serviceaccount rackward -n rackward
    kubectl create clusterrole rackward-read --verb=get,list \
-     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io
+     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io,gateways.gateway.networking.k8s.io,listenersets.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io
    kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward
    ```
 
@@ -1981,11 +1982,13 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
 **Read-only:** GET requests only. Of the apps' environment variables, only names of services in the cluster (`db.apps.svc`) are kept; anything else in them, passwords too, is dropped as the
 answer is decoded.
 
-**Names, ports and certificates** (decision 0143): a name in an Ingress or a Knative domain gets an uptime check and a card on Home once it answers. For that the machine Rackward runs on must
+**Names, ports and certificates** (decision 0143): a name in an Ingress, an `HTTPRoute` or a Knative domain gets an uptime check and a card on Home once it answers. For that the machine Rackward runs on must
 resolve it, as your own computer does, to a private address or your router's; a name that leads to a tunnel or another public proxy isn't checked. For the certificates Rackward connects
 to port 443 of the cluster. A NodePort or LoadBalancer port is checked under its app.
 
-**Not read yet:** Traefik's `IngressRoute`, the Gateway API, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
+**Gateway API** (decision 0191): if you set up the role before, run `kubectl delete clusterrole rackward-read` and the `create clusterrole` line again. Routes on a `ListenerSet` are read too.
+
+**Not read yet:** Traefik's `IngressRoute`, `GRPCRoute` and `TLSRoute`, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
 
 To take it away: `kubectl delete clusterrolebinding,clusterrole rackward-read; kubectl delete namespace rackward`.
 
