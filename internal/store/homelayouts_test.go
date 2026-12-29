@@ -76,6 +76,30 @@ func TestHomeLayouts(t *testing.T) {
 		t.Errorf("the layout's cards: %+v", tiles)
 	}
 
+	// A discovered card's stored click target: a write with no url keeps it, a Follow
+	// write hands the click back to discovery, so a move by the app is followed too.
+	if err := s.SetHomeTile(in, HomeTile{Key: "service:1", Name: "Plex", URL: "https://door.example.invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetHomeTile(in, HomeTile{Key: "service:1", Name: "Plex"}); err != nil {
+		t.Fatal(err)
+	}
+	tiles, _ = s.HomeTiles(in)
+	for _, x := range tiles {
+		if x.Key == "service:1" && x.URL != "https://door.example.invalid" {
+			t.Errorf("the layout lost the click target: %+v", x)
+		}
+	}
+	if err := s.SetHomeTile(in, HomeTile{Key: "service:1", Name: "Plex", Follow: true}); err != nil {
+		t.Fatal(err)
+	}
+	tiles, _ = s.HomeTiles(in)
+	for _, x := range tiles {
+		if x.Key == "service:1" && x.URL != "" {
+			t.Errorf("Follow kept the click target: %+v", x)
+		}
+	}
+
 	// A link: added in the layout, it's last there and new on the main layout; removed, it's gone everywhere.
 	link, err := s.AddHomeLink(in, HomeTile{Name: "Wiki", URL: "https://wiki.example.invalid", Category: "Docs"})
 	if err != nil {

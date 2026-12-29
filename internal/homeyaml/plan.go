@@ -575,7 +575,7 @@ func (pl *planner) card(c *Card, t *homeimport.Tile, group string) {
 	if link {
 		nt.URL = c.URL
 	} else if u := c.URL; u == "" && st.URL != "" && st.URL != cmpOr(t.Found, t.URL) {
-		nt.URL = cmpOr(t.Found, t.URL) // url: was taken out: the click goes back to the discovered address
+		nt.URL, nt.Follow = "", true // url: was taken out: forget the stored click target, so the card follows discovery even when the app's address moves later
 	} else if u != "" && u != st.URL {
 		nt.URL = u // url: sets the click target in front of the discovered address
 	}

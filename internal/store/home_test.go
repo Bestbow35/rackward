@@ -107,6 +107,20 @@ func TestHomeTiles(t *testing.T) {
 	if x := got["service:1"]; x.Name != "Dashboards" || x.URL != "https://dash.example" || x.Hidden == nil || !*x.Hidden || x.Position != 2 {
 		t.Errorf("service:1 %+v", x)
 	}
+	// A Follow write clears the stored click target, so the card takes the
+	// address discovery reports from now on — including one it moves to later.
+	if err := s.SetHomeTile(ctx, HomeTile{Key: "service:1", Name: "Dashboards", Follow: true}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.HomeTiles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range after {
+		if x.Key == "service:1" && x.URL != "" {
+			t.Errorf("Follow kept the stored click target: %+v", x)
+		}
+	}
 	if x := got["link:1"]; !x.Manual || x.URL != "https://wiki.example.com" || x.Category != "Docs" {
 		t.Errorf("link:1 %+v", x)
 	}

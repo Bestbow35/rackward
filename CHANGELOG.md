@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **A click target for a found card.** `url:` on a discovered card in the wall document now sets the
+  address the card opens, in front of the one discovery found — the way to put a reverse proxy in front
+  of an app. Take the line out and the card follows the app's address again, wherever it moves next.
+  (Contributed by mcheng916.)
+
 ## v1.31.0 — 2026-12-29
 
 - **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.

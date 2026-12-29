@@ -127,7 +127,10 @@ type HomeTile struct {
 	Name     string // "" = the discovered name
 	Category string // "" = the discovered category
 	URL      string // links only; "" = a card that only holds widgets (decision 0101)
-	Hidden   *bool  // nil = the tile's default
+	// Follow hands a discovered card's click back to discovery: an empty URL
+	// on this write then clears the stored click target instead of keeping it.
+	Follow   bool
+	Hidden   *bool // nil = the tile's default
 	Pinned   bool
 	Position int // 0 = not placed by the user
 	Manual   bool
@@ -324,13 +327,17 @@ func (s *Store) SetHomeTile(ctx context.Context, t HomeTile) error {
 	if strings.HasPrefix(t.Key, "link:") {
 		return fmt.Errorf("%w: %s is a link", ErrInvalid, t.Key)
 	}
+	urlSet := `url = CASE WHEN excluded.url != '' THEN excluded.url ELSE home_tile.url END`
+	if t.Follow {
+		urlSet = "url = excluded.url" // the wall took url: out: the click goes back to the found address, whenever discovery moves it
+	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO home_tile (key, name, category, hidden, pinned, description, icon, span,
 		color, color_style, `+showCols+`, url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET name = excluded.name, category = excluded.category, hidden = excluded.hidden,
 		pinned = excluded.pinned, description = excluded.description, icon = excluded.icon, span = excluded.span,
 		color = excluded.color, color_style = excluded.color_style, show_address = excluded.show_address,
 		show_device = excluded.show_device, show_guest = excluded.show_guest, show_description = excluded.show_description,
-		url = CASE WHEN excluded.url != '' THEN excluded.url ELSE home_tile.url END
+		`+urlSet+`
 		WHERE manual = 0`,
 		append([]any{t.Key, t.Name, t.Category, hidden, b2i(t.Pinned), t.Description, t.Icon, t.Span, t.Color, t.ColorStyle},
 			append(t.Show.args(), t.URL)...)...)

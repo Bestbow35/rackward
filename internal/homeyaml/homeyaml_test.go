@@ -657,7 +657,8 @@ func TestServiceCardURLOverride(t *testing.T) {
 	Apply(context.Background(), p, f2)
 	back := false
 	for _, tl := range f2.tiles {
-		if tl.Key == "service:1" && tl.URL == "http://10.0.0.20:8989/" {
+		// Nothing is stored as the click target, so a move by discovery is followed too.
+		if tl.Key == "service:1" && tl.URL == "" && tl.Follow {
 			back = true
 		}
 	}
@@ -685,8 +686,8 @@ func TestServiceCardURLOverride(t *testing.T) {
 	f3 := &fake{}
 	Apply(context.Background(), p, f3)
 	for _, tl := range f3.tiles {
-		if tl.Key == "service:1" && tl.URL != "http://10.0.0.20:8989/" {
-			t.Errorf("live shape reverted to %q", tl.URL)
+		if tl.Key == "service:1" && !(tl.URL == "" && tl.Follow) {
+			t.Errorf("live shape reverted to url=%q follow=%v, want cleared", tl.URL, tl.Follow)
 		}
 	}
 }
