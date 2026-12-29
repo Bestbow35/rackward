@@ -124,6 +124,7 @@ export interface End {
   label: string;
   bond?: string;
   speed_mbps?: number;
+  ports?: string[]; // heard on a bond: the cable is in one of these
 }
 
 export interface TopoLink {

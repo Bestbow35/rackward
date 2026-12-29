@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TopoLink } from "./api";
-import { buildEdges, midText } from "./edges";
+import { buildEdges, midText, portText } from "./edges";
 
 const link = (id: string, port: string, status: "up" | "down", x: Partial<TopoLink> = {}) =>
   ({ id, a: { device_id: "sw", interface: port, label: port, bond: "bond0" }, b: { device_id: "nas", interface: "", label: "" }, status, source: "lacp", speed_mbps: 10000, ...x }) as TopoLink;
@@ -17,5 +17,21 @@ describe("a bond", () => {
     const no_data = { since: "2026-12-01T14:05:00Z", source: "unifi" };
     expect(buildEdges([link("1", "Port 1", "up", { no_data }), link("2", "Port 2", "up", { no_data })])[0]!.data!.noData).toEqual(no_data);
     expect(buildEdges([link("1", "Port 1", "up", { no_data }), link("2", "Port 2", "up")])[0]!.data!.noData).toBeUndefined();
+  });
+});
+
+describe("cables heard on a trunk", () => {
+  const trunk = { device_id: "sw", interface: "4GNS-0", label: "4GNS-0", ports: ["port25", "port26"] };
+  const cable = (id: string, port: string) => link(id, "", "up", { a: trunk, b: { device_id: "sw2", interface: port, label: port, bond: "4GFS-0" }, source: "lldp" });
+  it("name the ports they can be in, not the trunk", () => {
+    expect(portText(trunk)).toBe("port25 or port26");
+    expect(buildEdges([cable("1", "port25"), cable("2", "port26")])[0]!.data!.aLabel).toBe("port25, port26");
+    expect(buildEdges([cable("1", "port25")])[0]!.data!.aLabel).toBe("port25 or port26");
+  });
+  it("name the trunk when it has many", () => {
+    const big = { ...trunk, ports: ["1", "2", "3", "4"] };
+    expect(portText(big)).toBe("4GNS-0");
+    expect(portText({ device_id: "sw", interface: "port1", label: "port1 (uplink)" })).toBe("port1 (uplink)");
+    expect(portText({ device_id: "sw", interface: "", label: "" })).toBe("");
   });
 });

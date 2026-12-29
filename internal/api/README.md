@@ -39,6 +39,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   password source once when it loads the override (`config_password_active`). `reset-login` removes the saved name too.
   `GET /api/settings` → `{default_page, nav}` (`nav` null = the UI's default sidebar); `PUT /api/settings`
   takes either or both (`"nav": null` = default).
+- A cable LLDP heard on a bond (decision 0183): that end of the `/api/topology` link has `ports`, the bond's ports it can be in.
 - Wi-Fi (decision 0045, `wireless.go`): `/api/topology` adds `wireless` (`{ap_id, ap_name, device_id, device_name,
   band, channel, signal_dbm, quality, tx_mbps, rx_mbps, source, read_at}`, both ends on the map);
   `/api/devices/{id}` adds `wireless` (the device's access point, or every device on an access point). Not links.

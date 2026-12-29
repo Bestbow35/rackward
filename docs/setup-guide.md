@@ -2127,7 +2127,8 @@ rackward probe sw-edge-01
   cable is unknown without LLDP or the LAG MIB.
 - A **Cisco** device is recognised and read further (§9c).
 - **FortiSwitches** managed by a FortiGate (FortiLink): add the FortiGate and each switch. The trunks FortiLink makes by itself show as bonds with their ports. Between two switches with
-  more than one cable, each cable shows its port on one side and the trunk on the other: the switches don't say which port goes to which. Add the cables by hand if you want them exact.
+  more than one cable, each cable shows its port on one side and the trunk on the other: the switches don't say which port goes to which. Add one of two cables by hand, and the
+  other one is exact too.
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
   its port names may differ between them. Read each device with one collector. The exception is an EdgeRouter whose SNMP agent uses v3 or another port (§5g): both.
 
