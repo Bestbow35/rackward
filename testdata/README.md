@@ -73,3 +73,5 @@ is listed in `internal/scrub/approved/<kind>.txt`, with fake identifiers shown a
 
 A real name that collides with a harmless vendor/product string (a client called "Samsung",
 OUI "Samsung Electronics") goes in the map's `allow` list after review. Only generic and product names belong there.
+
+`qnap/5.2/` is **SYNTHETIC** (decision 0183): see its README.

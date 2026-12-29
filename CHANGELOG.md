@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **QNAP,** a new choice on the Sources page (QTS and QuTS hero): the NAS with its ports, processor and memory use,
+  volumes, shared folders with their sizes, storage pools, drives and the firmware update it offers. Apps, containers
+  and VMs aren't read yet. Tried in part on one TS-864eU with QTS 5.2.11: please tell us how it goes on yours.
+
 ## v1.31.0 — 2026-12-29
 
 - **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.

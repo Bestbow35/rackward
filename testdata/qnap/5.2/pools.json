@@ -1,0 +1,28 @@
+{
+  "pools": [
+    {
+      "id": "1",
+      "status": "0",
+      "capacity": "2147483648000",
+      "allocated": "1610612736000",
+      "free": "322122547200"
+    }
+  ],
+  "volumes": [
+    {
+      "volume": "1",
+      "pool": "1",
+      "thin": "yes"
+    },
+    {
+      "volume": "2",
+      "pool": "1",
+      "thin": "yes"
+    },
+    {
+      "volume": "3",
+      "pool": "1",
+      "thin": "yes"
+    }
+  ]
+}

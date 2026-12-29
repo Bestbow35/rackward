@@ -205,6 +205,15 @@ collectors:
       api_key: ${RACKWARD_UNRAID_API_KEY}
       insecure: true
 
+  # QNAP QTS / QuTS hero: a dedicated user with the System Monitoring role (setup guide §6d).
+  qnap:
+    - name: nas-04
+      enabled: false
+      url: "https://10.0.0.24"
+      username: rackward
+      password: ${RACKWARD_QNAP_PASSWORD}
+      insecure: true
+
   # Synology DSM 7: a dedicated user (setup guide §6b; disks and volumes need it in administrators).
   synology:
     - name: nas-02

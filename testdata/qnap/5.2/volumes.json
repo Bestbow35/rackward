@@ -1,0 +1,52 @@
+{
+  "volumes": [
+    {
+      "id": "1",
+      "label": "media",
+      "status": "0"
+    },
+    {
+      "id": "2",
+      "label": "DataVol",
+      "status": "-1"
+    },
+    {
+      "id": "3",
+      "label": "vault",
+      "status": "0"
+    }
+  ],
+  "sizes": [
+    {
+      "id": "1",
+      "total": "1073741824000",
+      "free": "644245094400",
+      "folders": [
+        {
+          "name": "media",
+          "used": "429496729600"
+        },
+        {
+          "name": "System Reserved",
+          "used": "1024",
+          "type": "system"
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "total": "536870912000",
+      "free": "429496729600",
+      "folders": [
+        {
+          "name": "Public",
+          "used": "64424509440"
+        },
+        {
+          "name": "Web",
+          "used": "42949672960"
+        }
+      ]
+    }
+  ]
+}

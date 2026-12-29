@@ -348,7 +348,7 @@ function OnNAS({
       {nothing &&
         (d.areas.length === 0 ? (
           <p className="small muted">
-            No NAS sizes yet. Add a TrueNAS, Unraid, Synology or UniFi NAS on the{" "}
+            No NAS sizes yet. Add a TrueNAS, Unraid, Synology, QNAP or UniFi NAS on the{" "}
             <AdminLink to={{ page: "sources", add: "storage" }}>Sources page</AdminLink>: this fills in by itself after its first scan.
           </p>
         ) : !s.auto ? (
@@ -652,7 +652,7 @@ function LibrarySettings({
       <h4>Where it's stored on the NAS</h4>
       {d.areas.length === 0 ? (
         <p className="muted small">
-          No NAS sizes read yet. Add a TrueNAS, Unraid, Synology or UniFi NAS on the <a href={href({ page: "sources", add: "storage" })}>Sources page</a>;
+          No NAS sizes read yet. Add a TrueNAS, Unraid, Synology, QNAP or UniFi NAS on the <a href={href({ page: "sources", add: "storage" })}>Sources page</a>;
           this then fills in by itself.
         </p>
       ) : (

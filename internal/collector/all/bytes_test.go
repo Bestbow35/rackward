@@ -51,7 +51,7 @@ func TestFillLevelsHaveBytes(t *testing.T) {
 			}
 		}
 	}
-	for _, k := range []string{"proxmox", "truenas", "unraid", "synology", "unifi_drive"} {
+	for _, k := range []string{"proxmox", "truenas", "unraid", "synology", "qnap", "unifi_drive"} {
 		if seen[k] == 0 {
 			t.Errorf("%s: no fill level in its fixtures", k)
 		}

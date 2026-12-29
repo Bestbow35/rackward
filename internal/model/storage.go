@@ -5,8 +5,8 @@ import "time"
 // Storage area kinds.
 const (
 	AreaDataset = "dataset" // a ZFS dataset (TrueNAS)
-	AreaShare   = "share"   // a shared folder (Synology) or user share (Unraid)
-	AreaVolume  = "volume"  // a Synology volume
+	AreaShare   = "share"   // a shared folder (Synology, QNAP) or user share (Unraid)
+	AreaVolume  = "volume"  // a Synology or QNAP volume
 	AreaArray   = "array"   // Unraid's array
 	AreaPool    = "pool"    // an Unraid cache pool
 )

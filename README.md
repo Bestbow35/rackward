@@ -106,7 +106,7 @@ restarts and the like are off until `config.yaml` enables them, each with its ow
 | | |
 |---|---|
 | **Run against real hardware** | UniFi Network, EdgeRouter (EdgeOS 3), MikroTik SwitchOS, MikroTik RouterOS, Linksys Velop, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, TelltaleDNS, an APC UPS over SNMP, NUT, Docker, Traefik, Proxmox Backup Server, Nginx Proxy Manager, Cloudflare Tunnel, Headscale, NetBird (your own server), syslog |
-| **Written from the vendor's documentation, not yet run live** | SNMP v3's other protocols, Cisco switches, wireless controllers and access points (checked against recordings of real ones), TP-Link Omada, Unraid, Synology, OPNsense, pfSense, FRITZ!Box, Portainer, Komodo, Arcane and Dockhand, Pangolin, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, plain Linux hosts (node_exporter: read on its makers' public demo), Duplicati, Kopia, Backrest, UrBackup, restic and Borg status files, smart plugs, Redfish |
+| **Written from the vendor's documentation, not yet run live** | SNMP v3's other protocols, Cisco switches, wireless controllers and access points (checked against recordings of real ones), TP-Link Omada, Unraid, Synology, QNAP, OPNsense, pfSense, FRITZ!Box, Portainer, Komodo, Arcane and Dockhand, Pangolin, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, plain Linux hosts (node_exporter: read on its makers' public demo), Duplicati, Kopia, Backrest, UrBackup, restic and Borg status files, smart plugs, Redfish |
 
 Some features of a tested source are newer than its last live run (TrueNAS apps, for one). The exact state of
 each is in the [setup guide's verification table](docs/setup-guide.md).
