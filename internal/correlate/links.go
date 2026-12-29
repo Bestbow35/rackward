@@ -255,16 +255,19 @@ func sortedKeys[V any](m map[string]V) []string {
 	return out
 }
 
-// farPort: the host's port that owns one of these MACs (its bond if any).
+// farPort names the host port only when all matching interfaces agree.
+// Check every interface: several can share a MAC or belong to one bond.
 func (s *state) farPort(host string, macs []string) string {
 	rport := ""
-	for _, m := range macs {
-		if i, ok := s.ifByMAC[m]; ok && i.DeviceID == host && i.Name != "" {
-			rport = i.Name
-			if i.BondParent != "" {
-				rport = i.BondParent
-			}
+	for _, i := range s.ifaces[host] {
+		if i.Name == "" || !slices.Contains(macs, i.MAC) || s.owner(i.MAC) != host {
+			continue
 		}
+		port := cmp.Or(i.BondParent, i.Name)
+		if rport != "" && port != rport {
+			return ""
+		}
+		rport = port
 	}
 	return rport
 }
