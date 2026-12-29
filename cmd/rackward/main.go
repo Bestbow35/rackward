@@ -219,7 +219,7 @@ func serveDemo(ctx context.Context, listen, dataDir string, login bool, stderr i
 			return 1
 		}
 		cfg.Server.Auth, cfg.Server.AdminPasswordHash = config.AuthPassword, hash
-		log.Info("demo login: the admin", "username", "admin", "password", password)
+		log.Info("demo login: the admin (leave the username blank or use the saved name)", "password", password)
 	}
 	if err := runServer(ctx, cfg, demo.New(nil), log); err != nil {
 		log.Error("server stopped", "err", err)

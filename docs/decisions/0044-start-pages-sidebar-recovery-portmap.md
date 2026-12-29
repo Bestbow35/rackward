@@ -58,3 +58,14 @@ to some other device port contradicts it: both are listed, with a note. Nothing 
   forgotten, `reset-login` is needed once more.
 - `PUT /api/settings` takes `default_page` and `nav`, either or both.
 - Existing installs get the short default sidebar on upgrade; every page is one click away under Settings.
+
+## Amendment (2026-12-29) — Keep the admin username across config password changes
+
+A rename alone used to expire with the password override (#61). A different config hash now takes back
+the password and disables the old recovery code while keeping the name chosen for that config login.
+Only an account with a nonempty `replaces_config` supplies a name here. An unrelated first-run account
+stays separate. If an older version let another user take that name, the config login stays `admin`.
+
+The first read of a superseded override records which rule applied in Logs. It leaves the stored row
+alone, so restoring the exact previous hash still restores its override until the next account edit.
+`reset-login` deletes the row and restores the default name `admin` when a config password is set.

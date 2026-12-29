@@ -298,14 +298,14 @@ func TestServeWithoutPasswordAsksForAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = st.CreateAccount(context.Background(), store.Account{Username: "admin", PasswordHash: "h", ReplacesConfig: "c"})
+	err = st.CreateAccount(context.Background(), store.Account{Username: "lab-owner", PasswordHash: "h", ReplacesConfig: "c"})
 	_ = st.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
 	if code := run(context.Background(), []string{"reset-login", "-config", cfg}, &out, &errb); code != 0 ||
-		!strings.Contains(out.String(), "applies again") {
+		!strings.Contains(out.String(), "applies again with the username admin") {
 		t.Errorf("reset-login over a replaced password: exit %d, %q %q", code, out.String(), errb.String())
 	}
 }

@@ -83,8 +83,8 @@ export function NoRecoveryCode({ config }: { config?: boolean }) {
     <div className="small">
       <p>
         {config
-          ? t("On the Rackward host, remove the password set in the app, then restart Rackward: the password in the config applies again.")
-          : t("On the Rackward host, remove the account, then restart Rackward: the next visit asks you to create it again. Sources, alerts and settings are kept.")}
+          ? t("On the Rackward host, reset the account and restart Rackward. Sign in as admin with the password from the config.")
+          : t("On the Rackward host, reset the account and restart Rackward. If you set a password in the config, sign in as admin with that password. Otherwise, create a new account. Sources, alerts and settings are kept.")}
       </p>
       <CodeBlock code={"rackward reset-login\nsystemctl restart rackward"} />
       <p>{t("With Docker:")}</p>

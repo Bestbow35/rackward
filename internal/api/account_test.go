@@ -180,6 +180,123 @@ func TestConfigPasswordAccount(t *testing.T) {
 	}
 }
 
+// A password rotation takes back the password, not a name chosen on Account (#61).
+func TestConfigAdminRename(t *testing.T) {
+	st, _ := labStore(t)
+	hash, _ := bcrypt.GenerateFromPassword([]byte("from the config"), bcrypt.MinCost)
+	cfg := AuthConfig{Mode: AuthPassword, PasswordHash: hash, Accounts: st, Sessions: st, Users: st, Tokens: st}
+	var sink auditSink
+	start := func() string { return apiServer(t, Deps{Data: st, Auth: cfg, Audit: sink.record}).URL }
+	url := start()
+	owner := jarClient(t)
+	if r, _ := do(t, owner, "POST", url+"/api/login", `{"password":"from the config"}`); r.StatusCode != 200 {
+		t.Fatalf("login: %d", r.StatusCode)
+	}
+	_, body := do(t, owner, "POST", url+"/api/account/password", `{"current":"from the config","username":"lab-owner"}`)
+	if s := decode[sessionInfo](t, body); s.User != "lab-owner" || s.Account != "app" {
+		t.Fatalf("rename only: %+v", s)
+	}
+	url = start()
+	_, body = do(t, owner, "GET", url+"/api/session", "")
+	if s := decode[sessionInfo](t, body); s.User != "lab-owner" || s.Account != "app" {
+		t.Fatalf("same hash: %+v", s)
+	}
+
+	// Generating a fresh hash for the same password is enough to reproduce #61.
+	cfg.PasswordHash, _ = bcrypt.GenerateFromPassword([]byte("from the config"), bcrypt.MinCost)
+	url = start()
+	if r, _ := do(t, owner, "GET", url+"/api/topology", ""); r.StatusCode != 401 {
+		t.Errorf("old session: %d", r.StatusCode)
+	}
+	_, body = do(t, owner, "POST", url+"/api/login", `{"username":"lab-owner","password":"from the config"}`)
+	if s := decode[sessionInfo](t, body); s.User != "lab-owner" || s.Account != "config" {
+		t.Fatalf("fresh hash: %s", body)
+	}
+	if r, _ := do(t, nil, "POST", url+"/api/login", `{"username":"admin","password":"from the config"}`); r.StatusCode != 401 {
+		t.Errorf("unexpected alias for the renamed admin: %d", r.StatusCode)
+	}
+	if r, msg := do(t, owner, "POST", url+"/api/users", `{"name":"LAB-OWNER","password":"view only"}`); r.StatusCode != 409 || !strings.Contains(msg, "the admin has that name") {
+		t.Errorf("the saved name should still be reserved: %d %s", r.StatusCode, msg)
+	}
+	var notices int
+	for _, e := range sink.all() {
+		if e.Action == "config_password_active" {
+			notices++
+		}
+	}
+	if notices != 1 {
+		t.Errorf("got %d config password notices, want one", notices)
+	}
+
+	// A later change binds to the current hash. Only the name survives the next rotation.
+	_, body = do(t, owner, "POST", url+"/api/account/recovery", `{"current":"from the config"}`)
+	code := decode[accountResult](t, body).RecoveryCode
+	if code == "" {
+		t.Fatal("no recovery code")
+	}
+	cfg.PasswordHash, _ = bcrypt.GenerateFromPassword([]byte("new in the config"), bcrypt.MinCost)
+	url = start()
+	_, body = do(t, owner, "POST", url+"/api/login", `{"password":"new in the config"}`)
+	if s := decode[sessionInfo](t, body); s.User != "lab-owner" || s.Account != "config" || s.Recovery {
+		t.Errorf("password-only client after rotation: %+v", s)
+	}
+	if r, _ := do(t, nil, "POST", url+"/api/login", `{"username":"lab-owner","password":"from the config"}`); r.StatusCode != 401 {
+		t.Errorf("old password: %d", r.StatusCode)
+	}
+	if r, _ := do(t, nil, "POST", url+"/api/account/reset", `{"username":"lab-owner","code":"`+code+`","password":"another password"}`); r.StatusCode != 403 {
+		t.Errorf("old recovery code: %d", r.StatusCode)
+	}
+	if err := st.DeleteAccount(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	_, body = do(t, nil, "POST", start()+"/api/login", `{"username":"admin","password":"new in the config"}`)
+	if s := decode[sessionInfo](t, body); s.User != "admin" || s.Account != "config" {
+		t.Errorf("reset-login: %+v", s)
+	}
+}
+
+// A first-run account is unrelated to a new config login. Older versions
+// also let another user take a renamed admin's name after a hash change.
+func TestConfigAdminFallback(t *testing.T) {
+	st, _ := labStore(t)
+	ctx := t.Context()
+	stored := store.Account{Username: "owner", PasswordHash: "old"}
+	if err := st.CreateAccount(ctx, stored); err != nil {
+		t.Fatal(err)
+	}
+	cfg := AuthConfig{Mode: AuthPassword, PasswordHash: []byte("current"), Accounts: st, Users: st}
+	var sink auditSink
+	check := func() *auth {
+		t.Helper()
+		a := newAuth(cfg)
+		a.audit = sink.record
+		got, fromConfig, ok := a.account(ctx)
+		if !ok || !fromConfig || got.Username != "admin" || got.PasswordHash != "current" {
+			t.Errorf("expected the default config login, got %q", got.Username)
+		}
+		return a
+	}
+	check()
+	stored.ReplacesConfig = fingerprint([]byte("previous"))
+	if err := st.UpdateAccount(ctx, stored); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddUser(ctx, store.User{Username: "OWNER", Role: store.RoleViewer, Enabled: true, Created: t0}); err != nil {
+		t.Fatal(err)
+	}
+	a := check()
+	admin, fromConfig, ok := a.account(ctx)
+	if u := a.loginAccount(ctx, "owner", admin, fromConfig, ok); u.ID == 0 || u.Role != store.RoleViewer {
+		t.Error("name conflict hid the existing viewer")
+	}
+	if es := sink.all(); len(es) != 1 || es[0].Action != "config_password_active" || !strings.Contains(es[0].Message, "another user") {
+		t.Errorf("expected only the name conflict in the audit trail: %+v", es)
+	}
+	if got, err := st.Account(ctx); err != nil || got != stored {
+		t.Error("resolving a name conflict changed the saved account")
+	}
+}
+
 // Login sessions outlive a restart (decision 0061): an update doesn't sign
 // anyone out. Only the token's hash is kept. Logging out, a new password, a
 // new hash in the config and a removed account each end them for good.

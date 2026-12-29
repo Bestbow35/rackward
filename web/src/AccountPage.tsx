@@ -7,6 +7,7 @@ import { RecoveryCode } from "./RecoveryCode";
 import { NoRecoveryCode, ResetPassword } from "./ResetPassword";
 import { PageBar, PageHeader } from "./Shell";
 import { useCanEdit } from "./role";
+import { rich } from "./rich";
 
 const errText = (x: unknown) => (x instanceof HttpError ? x.message : "Could not reach the server.");
 
@@ -146,8 +147,10 @@ function ChangeLogin({ session, onChanged }: { session: Session; onChanged: (s: 
       <h3>{edits ? "Change your username or password" : "Change your password"}</h3>
       {session.account === "config" && (
         <p className="muted small">
-          This password comes from the config (<code>server.admin_password_hash</code>). A change you make here replaces it, until
-          you put a different hash in the config.
+          {rich("Your password comes from {setting}. Changing that hash overrides any password you set here. Your username stays the same. Running {reset} restores the name admin.", {
+            setting: <code>server.admin_password_hash</code>,
+            reset: <code>rackward reset-login</code>,
+          })}
         </p>
       )}
       <div className="ms-grid">
