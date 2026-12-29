@@ -138,6 +138,11 @@ the source, a command that proves it works, one that proves it **can't** change 
 config entry, and known quirks. Add a row to the guide's "verified" table only for steps you ran
 against a real device.
 
+## Translating
+
+Adding a language, or finishing one, takes one file and no Go: see [docs/translating.md](docs/translating.md). New texts in the
+web app go through `t("…")`; you never have to translate them yourself.
+
 ## Pull requests
 
 - Keep each pull request to one change, with tests.

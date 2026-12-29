@@ -34,6 +34,8 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
   reorders them (pointer events, so mouse and touch alike); `src/sidebar.ts` is the order's logic.
 - `src/pages.ts`: the one list of pages (sidebar, Settings, start-page choice; mirrors
   `internal/api/settings.go`). `src/uiSettings.tsx`: the saved start page and pinned pages. `src/SettingsPage.tsx`.
+- `src/i18n.ts` + `rich.tsx` + `src/locales/` (decision 0182): the interface's language. English texts are the keys, written as
+  `t("…")` where they're used; `npm run i18n` (`tools/i18n.mjs`) lists what a language lacks. How: `docs/translating.md`.
 - `src/clipboard.ts` + `CopyButton.tsx`: every copy goes through here. `navigator.clipboard` doesn't exist over
   plain http, so never call it directly.
 - `src/PortMapExport.tsx` (+ `Menu.tsx`): the port map downloads. `src/theme.ts`: Auto / Light / Dark.

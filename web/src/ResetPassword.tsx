@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api, HttpError, type AccountResult } from "./api";
 import { CodeBlock } from "./CopyButton";
+import { t } from "./i18n";
 
 export function ResetPassword({ username = "", onReset, children }: {
   username?: string;
@@ -27,7 +28,7 @@ export function ResetPassword({ username = "", onReset, children }: {
     try {
       onReset(await api.resetPassword({ username: user.trim(), code, password: pw, confirm: pw2 }));
     } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not reach the server.");
+      setErr(x instanceof HttpError ? x.message : t("Could not reach the server."));
     } finally {
       setBusy(false);
     }
@@ -36,11 +37,11 @@ export function ResetPassword({ username = "", onReset, children }: {
   return (
     <form className="reset-form" onSubmit={submit}>
       <label>
-        Username
+        {t("Username")}
         <input autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} />
       </label>
       <label>
-        Recovery code
+        {t("Recovery code")}
         <input
           className="mono"
           autoComplete="off"
@@ -52,14 +53,14 @@ export function ResetPassword({ username = "", onReset, children }: {
         />
       </label>
       <label>
-        New password
+        {t("New password")}
         <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-        <span className={`small ${short ? "bad" : "muted"}`}>At least 8 characters.</span>
+        <span className={`small ${short ? "bad" : "muted"}`}>{t("At least 8 characters.")}</span>
       </label>
       <label>
-        New password again
+        {t("New password again")}
         <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
-        {differ && <span className="small bad">The two passwords don't match.</span>}
+        {differ && <span className="small bad">{t("The two passwords don't match.")}</span>}
       </label>
       {err && (
         <p className="error" role="alert">
@@ -68,7 +69,7 @@ export function ResetPassword({ username = "", onReset, children }: {
       )}
       <div className="reset-actions">
         <button type="submit" className="primary" disabled={busy || !ready}>
-          {busy ? "Saving…" : "Set the new password"}
+          {busy ? t("Saving…") : t("Set the new password")}
         </button>
         {children}
       </div>
@@ -82,11 +83,11 @@ export function NoRecoveryCode({ config }: { config?: boolean }) {
     <div className="small">
       <p>
         {config
-          ? "On the Rackward host, remove the password set in the app, then restart Rackward: the password in the config applies again."
-          : "On the Rackward host, remove the account, then restart Rackward: the next visit asks you to create it again. Sources, alerts and settings are kept."}
+          ? t("On the Rackward host, remove the password set in the app, then restart Rackward: the password in the config applies again.")
+          : t("On the Rackward host, remove the account, then restart Rackward: the next visit asks you to create it again. Sources, alerts and settings are kept.")}
       </p>
       <CodeBlock code={"rackward reset-login\nsystemctl restart rackward"} />
-      <p>With Docker:</p>
+      <p>{t("With Docker:")}</p>
       <CodeBlock code={"docker exec rackward rackward reset-login\ndocker restart rackward"} />
     </div>
   );

@@ -2,6 +2,7 @@
 // the start-page choice all read this. The server keeps the same two sets
 // (internal/api/settings.go): the pages Rackward can open on, and the ones
 // that can be pinned.
+import { t } from "./i18n";
 import type { IconName } from "./Icons";
 
 export type NavPage =
@@ -31,36 +32,40 @@ const page = (p: NavPage, label: string, icon: IconName, group: PageGroup, viewe
 const all = true, admin = false;
 
 export const pages: PageInfo[] = [
-  page("home", "Home", "home", "Overview", all, "Every web app in the lab, one click away."),
-  page("map", "Map", "map", "Network", all, "The live topology: devices, cables, what's up."),
-  page("racks", "Racks", "rack", "Network", all, "Your racks, what's mounted where, and the patching."),
-  page("cluster", "Cluster", "services", "Network", all, "A Kubernetes cluster's apps, and what each of them uses."),
-  page("floors", "Floor plans", "floor", "Network", all, "Wall jacks, access points and Wi-Fi coverage."),
-  page("domains", "Domains", "globe", "Network", all, "Every name, where it goes, and its certificate."),
-  page("ipam", "IP addresses", "ip", "Network", all, "Subnets, free addresses and VLANs."),
-  page("exposure", "Exposure", "shield", "Network", all, "What the internet can reach."),
-  page("models", "Models", "models", "Network", all, "Which hardware model each faceplate is drawn from."),
-  page("services", "Services", "services", "Monitoring", all, "Uptime checks for every service found."),
-  page("health", "Health", "health", "Monitoring", all, "Disks, pools, storage and certificates."),
-  page("backups", "Backups", "backup", "Monitoring", all, "What's protected, what isn't, and what failed."),
-  page("power", "Power", "power", "Monitoring", all, "UPSes, power draw and what a power cut takes down."),
-  page("updates", "Updates", "update", "Monitoring", all, "What's outdated, and every version change."),
-  page("configs", "Configs", "config", "Monitoring", admin, "Config history with side-by-side differences."),
-  page("alerts", "Alerts", "alerts", "Monitoring", all, "What's wrong now, and where messages go."),
-  page("logs", "Logs", "logs", "Monitoring", admin, "Sign-ins, changes and events from everything."),
-  page("media", "Media", "media", "Monitoring", all, "Requests through your media apps."),
-  page("notes", "Notes", "book", "Docs", admin, "Notes and runbooks about devices and services."),
-  page("recovery", "Recovery plan", "lifebuoy", "Docs", admin, "The document for when it all goes wrong."),
-  page("assets", "Assets", "box", "Docs", all, "What you own, warranties and spares."),
-  page("labels", "Labels", "tag", "Docs", admin, "Printable labels for devices, cables and ports.", false),
-  page("showcase", "Showcase", "share", "Docs", admin, "Pictures of any tab to share, names and addresses replaced.", false),
-  page("start", "Get started", "flag", "Setup", admin, "The setup checklist.", false),
-  page("sources", "Sources", "sources", "Setup", admin, "Where Rackward reads your network from.", false),
-  page("access", "Users and access", "lock", "Setup", admin, "View-only users, signing in with another app, API tokens, and programs that read Rackward.", false),
-  page("account", "Account", "user", "Setup", all, "Your username, password and recovery code.", false),
+  page("home", t("Home"), "home", "Overview", all, t("Every web app in the lab, one click away.")),
+  page("map", t("Map"), "map", "Network", all, t("The live topology: devices, cables, what's up.")),
+  page("racks", t("Racks"), "rack", "Network", all, t("Your racks, what's mounted where, and the patching.")),
+  page("cluster", t("Cluster"), "services", "Network", all, t("A Kubernetes cluster's apps, and what each of them uses.")),
+  page("floors", t("Floor plans"), "floor", "Network", all, t("Wall jacks, access points and Wi-Fi coverage.")),
+  page("domains", t("Domains"), "globe", "Network", all, t("Every name, where it goes, and its certificate.")),
+  page("ipam", t("IP addresses"), "ip", "Network", all, t("Subnets, free addresses and VLANs.")),
+  page("exposure", t("Exposure"), "shield", "Network", all, t("What the internet can reach.")),
+  page("models", t("Models"), "models", "Network", all, t("Which hardware model each faceplate is drawn from.")),
+  page("services", t("Services"), "services", "Monitoring", all, t("Uptime checks for every service found.")),
+  page("health", t("Health"), "health", "Monitoring", all, t("Disks, pools, storage and certificates.")),
+  page("backups", t("Backups"), "backup", "Monitoring", all, t("What's protected, what isn't, and what failed.")),
+  page("power", t("Power"), "power", "Monitoring", all, t("UPSes, power draw and what a power cut takes down.")),
+  page("updates", t("Updates"), "update", "Monitoring", all, t("What's outdated, and every version change.")),
+  page("configs", t("Configs"), "config", "Monitoring", admin, t("Config history with side-by-side differences.")),
+  page("alerts", t("Alerts"), "alerts", "Monitoring", all, t("What's wrong now, and where messages go.")),
+  page("logs", t("Logs"), "logs", "Monitoring", admin, t("Sign-ins, changes and events from everything.")),
+  page("media", t("Media"), "media", "Monitoring", all, t("Requests through your media apps.")),
+  page("notes", t("Notes"), "book", "Docs", admin, t("Notes and runbooks about devices and services.")),
+  page("recovery", t("Recovery plan"), "lifebuoy", "Docs", admin, t("The document for when it all goes wrong.")),
+  page("assets", t("Assets"), "box", "Docs", all, t("What you own, warranties and spares.")),
+  page("labels", t("Labels"), "tag", "Docs", admin, t("Printable labels for devices, cables and ports."), false),
+  page("showcase", t("Showcase"), "share", "Docs", admin, t("Pictures of any tab to share, names and addresses replaced."), false),
+  page("start", t("Get started"), "flag", "Setup", admin, t("The setup checklist."), false),
+  page("sources", t("Sources"), "sources", "Setup", admin, t("Where Rackward reads your network from."), false),
+  page("access", t("Users and access"), "lock", "Setup", admin, t("View-only users, signing in with another app, API tokens, and programs that read Rackward."), false),
+  page("account", t("Account"), "user", "Setup", all, t("Your username, password and recovery code."), false),
 ];
 
 export const groups: PageGroup[] = ["Overview", "Network", "Monitoring", "Docs", "Setup"];
+/** The groups as they're shown; PageGroup itself is only a name in the code. */
+export const groupLabel: Record<PageGroup, string> = {
+  Overview: t("Overview"), Network: t("Network"), Monitoring: t("Monitoring"), Docs: t("Docs"), Setup: t("Setup"),
+};
 
 export function pageInfo(p: string): PageInfo | undefined {
   return pages.find((x) => x.page === p);

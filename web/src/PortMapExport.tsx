@@ -1,20 +1,21 @@
 // Export the port map (decision 0044): what is plugged in where, where each
 // cable goes and how many there are.
+import { t } from "./i18n";
 import { api, type PortMapFormat } from "./api";
 import { Icon, type IconName } from "./Icons";
 import { Menu } from "./Menu";
 import { useCanEdit } from "./role";
 
 export const portMapFormats: { format: PortMapFormat; icon: IconName; title: string; about: string }[] = [
-  { format: "pdf", icon: "printer", title: "Document (PDF)", about: "Totals, every cable, then port by port" },
-  { format: "csv", icon: "list", title: "Spreadsheet, a row per port", about: "CSV for Excel, Numbers or LibreOffice" },
-  { format: "cables", icon: "cable", title: "Spreadsheet, a row per cable", about: "CSV: both ends, color, label, speed" },
+  { format: "pdf", icon: "printer", title: t("Document (PDF)"), about: t("Totals, every cable, then port by port") },
+  { format: "csv", icon: "list", title: t("Spreadsheet, a row per port"), about: t("CSV for Excel, Numbers or LibreOffice") },
+  { format: "cables", icon: "cable", title: t("Spreadsheet, a row per cable"), about: t("CSV: both ends, color, label, speed") },
 ];
 
 /** The device inventory (M30): one row per device, where it is and what it's plugged into. */
 export const deviceExportFormats: { format: "csv" | "md"; icon: IconName; title: string; about: string }[] = [
-  { format: "csv", icon: "list", title: "Devices, a row each (CSV)", about: "Name, model, serial, addresses, rack, floor, switch port" },
-  { format: "md", icon: "book", title: "Devices as Markdown", about: "The same table, for notes or a wiki" },
+  { format: "csv", icon: "list", title: t("Devices, a row each (CSV)"), about: t("Name, model, serial, addresses, rack, floor, switch port") },
+  { format: "md", icon: "book", title: t("Devices as Markdown"), about: t("The same table, for notes or a wiki") },
 ];
 
 /** The export button and its three formats. device: that device's ports only.

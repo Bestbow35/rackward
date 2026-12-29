@@ -16,6 +16,10 @@ source carries; set it to the new number with the release's section.
 - **Ubiquiti EdgeRouter** is a new source: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops. It
   needs a user of the level Operator, which can't change anything. To put the devices behind it on the map too, add the same router as an SNMP device.
 - **SNMP** now reads a router's ARP table: the devices on its networks appear on the map. Do you have a router as an SNMP device already? Then many can appear at once.
+- **Groundwork for Rackward in other languages,** starting with German. The interface texts can now be translated,
+  and a language is one file in `web/src/locales`; the sidebar, the sign-in page and Settings are done, the other
+  pages follow. No visible change yet: the language picker stays hidden until every main page is translated, so no
+  release is part English and part German. How to add a language: [docs/translating.md](docs/translating.md).
 
 ## v1.30.0 — 2026-12-29
 

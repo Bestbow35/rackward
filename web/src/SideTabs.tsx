@@ -3,7 +3,8 @@
 // the arrows shown while rearranging.
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon } from "./Icons";
-import { fixedPage, pageInfo, type NavPage, type PageInfo } from "./pages";
+import { t } from "./i18n";
+import { fixedPage, groupLabel, pageInfo, type NavPage, type PageInfo } from "./pages";
 import { href, type Route } from "./route";
 import { useCanEdit } from "./role";
 import { layoutTabs, usualOrder } from "./sidebar";
@@ -112,7 +113,7 @@ export function SideTabs({ current, slim, arranging, setup }: {
         onPointerDown={movable ? (e) => grab(e, p.page) : undefined}
       >
         {movable && arranging && (
-          <span className="side-grip" title="Drag to move" aria-hidden="true">
+          <span className="side-grip" title={t("Drag to move")} aria-hidden="true">
             <Icon name="grip" size={16} />
           </span>
         )}
@@ -132,17 +133,17 @@ export function SideTabs({ current, slim, arranging, setup }: {
           <Icon name={p.icon} />
           <span className="side-label">{p.label}</span>
           {kind === "setup" && (
-            <span className="side-progress side-label" title={`${setup!.done} of ${setup!.total} setup steps done`}>
+            <span className="side-progress side-label" title={t("{done} of {total} setup steps done", { ...setup! })}>
               {setup!.done}/{setup!.total}
             </span>
           )}
         </a>
         {movable && arranging && (
           <span className="side-moves">
-            <button onClick={() => step(p.page, -1)} disabled={at === 0} aria-label={`Move ${p.label} up`} title="Move up">
+            <button onClick={() => step(p.page, -1)} disabled={at === 0} aria-label={t("Move {page} up", { page: p.label })} title={t("Move up")}>
               <Icon name="chevronUp" size={15} />
             </button>
-            <button onClick={() => step(p.page, 1)} disabled={at === tabs.length - 1} aria-label={`Move ${p.label} down`} title="Move down">
+            <button onClick={() => step(p.page, 1)} disabled={at === tabs.length - 1} aria-label={t("Move {page} down", { page: p.label })} title={t("Move down")}>
               <Icon name="chevronDown" size={15} />
             </button>
           </span>
@@ -151,8 +152,8 @@ export function SideTabs({ current, slim, arranging, setup }: {
           <button
             className="side-pin side-label"
             onClick={() => ui.setPinned(p.page, true)}
-            title={`Keep ${p.label} in the sidebar`}
-            aria-label={`Keep ${p.label} in the sidebar`}
+            title={t("Keep {page} in the sidebar", { page: p.label })}
+            aria-label={t("Keep {page} in the sidebar", { page: p.label })}
           >
             <Icon name="pin" size={14} />
           </button>
@@ -171,9 +172,9 @@ export function SideTabs({ current, slim, arranging, setup }: {
     >
       {arranging && (
         <div className="side-hint">
-          <p>Drag a tab, or move it with its arrows.</p>
+          <p>{t("Drag a tab, or move it with its arrows.")}</p>
           <button onClick={ui.sortTabs} disabled={sorted}>
-            Usual order
+            {t("Usual order")}
           </button>
           {ui.error && (
             <p className="bad" role="alert">
@@ -189,7 +190,7 @@ export function SideTabs({ current, slim, arranging, setup }: {
         if (!heading && !(i === 0 && setup)) return [here];
         return [
           <div className="side-break" key={`break-${heading ?? "setup"}`}>
-            {heading && <div className="side-title side-label">{heading}</div>}
+            {heading && <div className="side-title side-label">{groupLabel[heading]}</div>}
           </div>,
           here,
         ];

@@ -1,12 +1,14 @@
 // Back from the sign-in app (decision 0146): the server sends the browser to "/", with ?signin=… when it didn't work. The page
 // that was open before is kept in this tab, never in the address: an address could send people somewhere else.
+import { t } from "./i18n";
+
 const KEPT = "rackward-before-signin";
 
 const problems: Record<string, string> = {
-  refused: "The sign-in app didn't let you in, or you cancelled.",
-  expired: "That sign-in took too long or was already used. Try again.",
-  failed: "Signing in with the app didn't work. The admin finds the reason in Rackward's log.",
-  waiting: "Rackward knows you now, but your access isn't switched on. Ask the admin.",
+  refused: t("The sign-in app didn't let you in, or you cancelled."),
+  expired: t("That sign-in took too long or was already used. Try again."),
+  failed: t("Signing in with the app didn't work. The admin finds the reason in Rackward's log."),
+  waiting: t("Rackward knows you now, but your access isn't switched on. Ask the admin."),
 };
 
 /** What the sign-in page says about ?signin=…; "" = nothing. */
