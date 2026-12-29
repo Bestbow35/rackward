@@ -27,14 +27,17 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   between; the account is created only from nearby. A guess is counted before it is checked (`attempt`, `passed`).
 - First run (decision 0027): in `password` mode without a config hash, `GET /api/session` says `"setup": true`
   until `POST /api/setup {username, password, confirm}` (open, works once; logs that browser in) creates the
-  account (`AccountStore`: `admin_account`). `POST /api/login {username, password}` (the config's hash is user
-  `admin`, empty username accepted). `POST /api/account/password {current, password?, confirm?, username?}`
-  (a new password ends every other session). `/api/session` adds `account: app|config`.
+  account (`AccountStore`: `admin_account`). `POST /api/login {username, password}` accepts an empty username for
+  older clients when the password comes from the config. The username defaults to `admin`.
+  `POST /api/account/password {current, password?, confirm?, username?}` ends every other session on a password
+  change. `/api/session` adds `account: app|config` to indicate the password source.
 - Password reset and settings (decision 0044, `account.go`, `settings.go`): setup also answers `recovery_code`.
   `POST /api/account/recovery {current}` → a new code. `POST /api/account/reset {username, code, password, confirm?}`
   (open, rate limited; the code works once) → signed in, with the next code. `/api/session` adds `recovery: true`
-  when a code exists. Changing a config password stores an account that replaces that hash only while the config
-  holds it. `GET /api/settings` → `{default_page, nav}` (`nav` null = the UI's default sidebar); `PUT /api/settings`
+  when a code exists. A different config hash takes over the password and disables the old recovery code.
+  It keeps the name chosen for that config login unless another user already has it. Rackward logs the
+  password source once when it loads the override (`config_password_active`). `reset-login` removes the saved name too.
+  `GET /api/settings` → `{default_page, nav}` (`nav` null = the UI's default sidebar); `PUT /api/settings`
   takes either or both (`"nav": null` = default).
 - Wi-Fi (decision 0045, `wireless.go`): `/api/topology` adds `wireless` (`{ap_id, ap_name, device_id, device_name,
   band, channel, signal_dbm, quality, tx_mbps, rx_mbps, source, read_at}`, both ends on the map);

@@ -231,9 +231,14 @@ decision 0009). Pick one:
   **Save the recovery code** shown after you create the account (or make one on the Account page): with it,
   *Forgot your password?* on the sign-in page sets a new password. It works once, and you get a new one. Without a
   code: on the Rackward host run `rackward reset-login`, restart Rackward, and create the account again (sources,
-  alerts and settings are kept). To set the password in the config instead (user `admin`), store only its bcrypt
-  hash. You can still change it on the Account page; that change applies until you put a different hash in the
-  config (`reset-login` removes it too).
+  alerts and settings are kept).
+
+  To set the password in the config, store only its bcrypt hash. The initial username is
+  `admin`. You can change both on the **Account** page. Replacing the hash in the config, even for the same
+  password, keeps the username you chose there. The configured password takes over and the previous recovery
+  code stops working. If an older version let someone else take that name, sign in as `admin` instead.
+  **Logs** explains which login applies. Running `rackward reset-login` and restarting restores `admin` with
+  the configured password.
   ```sh
   ./rackward hash-password                      # prompts twice, prints $2a$10$…
   # rackward.env — single quotes: the hash contains '$'

@@ -144,8 +144,8 @@ func resetLogin(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		fmt.Fprintf(stderr, "rackward reset-login: %v\n", err)
 		return 1
 	case fromConfig:
-		fmt.Fprintln(stdout, "The password set in the app was removed. Restart Rackward (systemctl restart rackward): "+
-			"the password in the config applies again.")
+		fmt.Fprintln(stdout, "Saved admin account removed. Restart Rackward (systemctl restart rackward). "+
+			"The password in the config applies again with the username admin.")
 	default:
 		fmt.Fprintln(stdout, "Admin account removed. Restart Rackward (systemctl restart rackward), then open the web page to create a new one.")
 	}

@@ -94,7 +94,7 @@ type UserStore interface {
 	TouchUserLogin(ctx context.Context, id int64, at time.Time) error
 }
 
-// configUser is the account name when the password hash comes from the config.
+// configUser is the default name for a password set in the config.
 const configUser = "admin"
 
 // Account rules (decision 0027). bcrypt reads at most 72 bytes.
@@ -156,11 +156,9 @@ type auth struct {
 	log *slog.Logger // nil = not logged
 }
 
-// account returns the admin account: the one kept in the app, else the
-// config's hash (user "admin"). A stored account stands in for the config's
-// password only while the config holds the hash it was changed from (decision
-// 0044), so putting a new hash in the config takes the login back. ok is false
-// when there is none yet, or the database can't say.
+// account returns the admin account. A new config hash takes back the
+// password (decision 0044). Keep only the name chosen for that config login,
+// never the replaced password or recovery code. A first-run account is separate.
 func (a *auth) account(ctx context.Context) (acct store.Account, fromConfig, ok bool) {
 	x, found, err := a.stored(ctx)
 	if len(a.cfg.PasswordHash) == 0 {
@@ -174,7 +172,11 @@ func (a *auth) account(ctx context.Context) (acct store.Account, fromConfig, ok 
 	case found && x.ReplacesConfig == fingerprint(a.cfg.PasswordHash):
 		return x, false, true
 	}
-	return store.Account{Username: configUser, PasswordHash: string(a.cfg.PasswordHash)}, true, true
+	name := configUser
+	if found && x.ReplacesConfig != "" {
+		name = x.Username
+	}
+	return store.Account{Username: name, PasswordHash: string(a.cfg.PasswordHash)}, true, true
 }
 
 // stored reads the account kept in the database, once.
@@ -201,6 +203,23 @@ func (a *auth) stored(ctx context.Context) (store.Account, bool, error) {
 	}
 	if err != nil {
 		return store.Account{}, false, err
+	}
+	if a.cfg.Mode == AuthPassword && len(a.cfg.PasswordHash) > 0 &&
+		x.ReplacesConfig != "" && x.ReplacesConfig != fingerprint(a.cfg.PasswordHash) {
+		// Older releases freed the renamed login on rotation. Don't hide
+		// someone who has since been given that name (decision 0145).
+		msg := "Using the configured password and keeping the saved admin username"
+		if a.cfg.Users != nil && x.Username != configUser {
+			switch _, err := a.cfg.Users.UserByName(ctx, x.Username); {
+			case err == nil:
+				x.Username = configUser
+				msg = "Using admin and the configured password because another user has the saved name"
+			case !errors.Is(err, store.ErrNotFound):
+				return store.Account{}, false, err
+			}
+		}
+		// Report the active setting once when loading the account, not on every request.
+		a.record(model.LogEntry{Category: model.LogLogin, Action: "config_password_active", Message: msg, Severity: model.SevInfo})
 	}
 	a.acct = &x
 	return x, true, nil
@@ -766,8 +785,7 @@ func (l loginAs) actor() string { return cmp.Or(l.Name, "unknown") }
 // loginAccount finds whom a typed name belongs to. The admin's comes first.
 // Without an admin account nobody signs in.
 func (a *auth) loginAccount(ctx context.Context, typed string, acct store.Account, fromConfig, ok bool) loginAs {
-	// The config's account is "admin"; an empty username is accepted for it
-	// (older clients send only the password).
+	// Older clients send only the password when it comes from the config.
 	if ok && (strings.EqualFold(typed, acct.Username) || (fromConfig && typed == "")) {
 		return loginAs{Name: acct.Username, Role: store.RoleAdmin, hash: acct.PasswordHash, ttl: a.cfg.SessionTTL}
 	}
