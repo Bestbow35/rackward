@@ -11,6 +11,7 @@ source carries; set it to the new number with the release's section.
 - **Proxmox: one VM can no longer stop the whole source.** When the guest agent in a VM didn't know a command, as on OPNsense, nothing was read from Proxmox at all. Now only that VM's disk space is
   shown as not known.
 - **Server cards: the iLO or iDRAC cable reaches its port** when the switch only knows the controller by its MAC address and the port catalog says which port is for management. (Contributed by Eltarius.)
+- **Home as YAML: the check finds what the save would refuse,** such as a widget without its key or with a setting it doesn't know. Before, such a document passed, and saving it stopped partway.
 
 ## v1.30.0 — 2026-12-29
 

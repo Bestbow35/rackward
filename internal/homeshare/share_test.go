@@ -15,6 +15,7 @@ import (
 type fake struct{ homeyaml.Target }
 
 func (fake) CheckInfo(string, map[string]string) error { return nil }
+func (fake) CheckWidget(int64, widgets.Config) error   { return nil }
 
 func tile(key, kind, app, name, group, url string) homeimport.Tile {
 	return homeimport.Tile{Tile: home.Tile{Key: key, Kind: kind, App: app, AppName: name, Name: name, Category: group, URL: url,

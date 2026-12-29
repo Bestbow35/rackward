@@ -124,6 +124,7 @@ func (f *fake) MoveWidget(_ context.Context, id int64, pos int) error {
 }
 func (f *fake) RemoveWidget(_ context.Context, id int64) error { f.log("unwidget %d", id); return nil }
 func (f *fake) CheckInfo(string, map[string]string) error      { return nil }
+func (f *fake) CheckWidget(int64, widgets.Config) error        { return nil }
 
 func plan(t *testing.T, text string) *Plan {
 	t.Helper()

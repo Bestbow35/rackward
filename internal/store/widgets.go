@@ -35,7 +35,7 @@ type HomeWidget struct {
 
 // Limits on a widget.
 const (
-	maxWidgetsPerTile = 8
+	MaxWidgetsPerTile = 8
 	maxWidgetJSON     = 64 << 10
 	MinWidgetInterval = 10
 )
@@ -143,8 +143,8 @@ func (s *Store) AddHomeWidget(ctx context.Context, w HomeWidget, seal func(id in
 			w.TileKey).Scan(&n, &pos); err != nil {
 			return err
 		}
-		if n >= maxWidgetsPerTile {
-			return fmt.Errorf("%w: a card holds %d widgets at most", ErrInvalid, maxWidgetsPerTile)
+		if n >= MaxWidgetsPerTile {
+			return fmt.Errorf("%w: a card holds %d widgets at most", ErrInvalid, MaxWidgetsPerTile)
 		}
 		settings, err := jsonMap(w.Settings)
 		if err != nil {

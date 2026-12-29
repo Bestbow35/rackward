@@ -51,6 +51,15 @@ func (t yamlTarget) MoveWidget(ctx context.Context, id int64, pos int) error {
 	return t.m.Move(ctx, id, pos)
 }
 
+func (t yamlTarget) CheckWidget(id int64, c widgets.Config) error {
+	if t.m == nil {
+		return errors.New("widgets aren't available on this server")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	defer cancel()
+	return t.m.Check(ctx, id, c)
+}
+
 func (yamlTarget) CheckInfo(kind string, settings map[string]string) error {
 	return checkInfoSettings(kind, settings)
 }

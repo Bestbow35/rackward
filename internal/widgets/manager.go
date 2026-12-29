@@ -588,6 +588,28 @@ func (m *Manager) Add(ctx context.Context, c Config) (int64, error) {
 	return id, nil
 }
 
+// Check says whether Add (id 0) or Update would take these settings; nothing is
+// saved. The YAML document asks before it changes anything (issue 53).
+func (m *Manager) Check(ctx context.Context, id int64, c Config) error {
+	var cur *store.HomeWidget
+	if id > 0 {
+		w, err := m.Store.HomeWidget(ctx, id)
+		if err != nil {
+			return err
+		}
+		cur = &w
+	}
+	plain, err := m.newSecrets(cur, c)
+	if err != nil {
+		return err
+	}
+	if len(plain) > 0 && m.Box == nil {
+		return ErrNoBox
+	}
+	_, err = m.check(ctx, &c, plain)
+	return err
+}
+
 // Update replaces a widget's settings; its card stays.
 func (m *Manager) Update(ctx context.Context, id int64, c Config) error {
 	cur, err := m.Store.HomeWidget(ctx, id)

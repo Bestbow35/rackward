@@ -9,7 +9,7 @@ their own `show: {address, device, guest, description}` (decision 0104: a line l
 `bookmarks`, and the `groups` inside it, one level), and `info` (the info strip). It's Home's own format, next to
 Homepage's (`internal/homeimport`). **No store access of its own:** the API passes what Home holds now
 (`homeimport.Existing`, the import's snapshot) and a `Target` to write through (the store's Home methods, the widget
-manager, `RemoveLink`, and `CheckInfo` for the info strip's settings).
+manager, `RemoveLink`, `CheckInfo` for the info strip's settings, and `CheckWidget` for a new or changed widget's).
 
 - `Write(Existing) ([]byte, error)`: the document with comments that explain it. Each card's key carries what Rackward
   found there as a comment. A widget never carries a key's value, only a comment listing the keys it holds. Each
@@ -20,7 +20,7 @@ manager, `RemoveLink`, and `CheckInfo` for the info strip's settings).
   defaults, and a page's left-out settings take `home.DefaultLook`'s.
 - `Check(Doc, Existing, Target) *Plan` (changes nothing): every problem it can find, by line (widths, layouts,
   nesting, duplicate names/keys/ids, unknown card keys, icons, URLs, colours, widget kinds, a widget's or info item's
-  kind changing, the info strip's size and settings), and each change in words. A plan with a problem has no
+  kind changing, a new or changed widget's settings as the save checks them (issue 53), the info strip's size and settings), and each change in words. A plan with a problem has no
   changes. **Warnings** (by line) are what Apply skips and don't stop it (decision 0103): a `service:` or `source:` key
   no card has any more (a scan dropped it) skips that card and its widgets. An unknown `link:` key, a key listed twice
   and YAML that doesn't read stay problems. A document built in code (no lines, such as `Current` or Arrange Home's,

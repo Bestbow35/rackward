@@ -18,7 +18,8 @@ import (
 
 // Target is where Apply writes: the store's Home tables and the widget
 // manager (which checks and seals each widget). CheckInfo checks an info
-// item's settings as the API does.
+// item's settings as the API does, CheckWidget a new (id 0) or changed widget's
+// as AddWidget and UpdateWidget do.
 type Target interface {
 	SetUISetting(ctx context.Context, key, value string) error
 	SetHomeGroup(ctx context.Context, g store.HomeGroup) error
@@ -41,6 +42,7 @@ type Target interface {
 	MoveWidget(ctx context.Context, id int64, pos int) error
 	RemoveWidget(ctx context.Context, id int64) error
 	CheckInfo(kind string, settings map[string]string) error
+	CheckWidget(id int64, c widgets.Config) error
 }
 
 // Plan is what a document changes. Problems stop Apply: nothing changes
@@ -692,14 +694,43 @@ func (pl *planner) secretsStay(w *Widget, card string, cur, next widgets.Config)
 }
 
 // widgets plans a card's widgets: changed, added, removed and their order.
+// widgetOK says whether the save would take a new (id 0) or changed widget: a
+// document that can't be applied is refused before anything changes (issue 53).
+func (pl *planner) widgetOK(w *Widget, card string, id int64, c widgets.Config) bool {
+	if pl.t == nil {
+		return true
+	}
+	c.Settings, c.Fields, c.Custom = maps.Clone(c.Settings), slices.Clone(c.Fields), slices.Clone(c.Custom) // checking fills defaults in
+	if err := pl.t.CheckWidget(id, c); err != nil {
+		pl.bad(w.line, "%s: %s: %v", card, w.Kind, err)
+		return false
+	}
+	return true
+}
+
 func (pl *planner) widgets(doc []Widget, card string, key func() string, have []widgets.Config) {
 	byID := map[int64]widgets.Config{}
 	for _, w := range have {
 		byID[w.ID] = w
 	}
+	if len(doc) > store.MaxWidgetsPerTile {
+		pl.bad(doc[store.MaxWidgetsPerTile].line, "%s: a card holds %d widgets at most", card, store.MaxWidgetsPerTile)
+		return
+	}
 	seen := map[int64]bool{}
 	var ids []func() int64
 	moved := false
+	// Removed first: a full card has no room for a new one until then.
+	var kept []int64
+	for _, w := range have {
+		if !slices.ContainsFunc(doc, func(d Widget) bool { return d.ID == w.ID }) {
+			id := w.ID
+			moved = true
+			pl.do(card+": the "+w.Slug+" widget removed (left out)", func(ctx context.Context, t Target) error { return t.RemoveWidget(ctx, id) })
+			continue
+		}
+		kept = append(kept, w.ID)
+	}
 	for i := range doc {
 		w := &doc[i]
 		_, known := widgets.Get(strings.TrimSpace(w.Kind))
@@ -731,9 +762,12 @@ func (pl *planner) widgets(doc []Widget, card string, key func() string, have []
 			if !pl.secretsStay(w, card, cur, c) {
 				continue
 			}
-			if !sameWidget(cur, c) {
+			if !sameWidget(cur, c) && pl.widgetOK(w, card, id, c) {
 				pl.do(card+": the "+w.Kind+" widget", func(ctx context.Context, t Target) error { return t.UpdateWidget(ctx, id, c) })
 			}
+			continue
+		}
+		if !pl.widgetOK(w, card, 0, c) {
 			continue
 		}
 		id := new(int64)
@@ -748,16 +782,6 @@ func (pl *planner) widgets(doc []Widget, card string, key func() string, have []
 			*id = n
 			return err
 		})
-	}
-	var kept []int64
-	for _, w := range have {
-		if !seen[w.ID] {
-			id := w.ID
-			moved = true
-			pl.do(card+": the "+w.Slug+" widget removed (left out)", func(ctx context.Context, t Target) error { return t.RemoveWidget(ctx, id) })
-			continue
-		}
-		kept = append(kept, w.ID)
 	}
 	var listed []int64
 	for _, f := range ids {
@@ -871,6 +895,16 @@ func (pl *planner) info(doc []Info) {
 		pl.bad(doc[store.MaxInfoItems].line, "the info strip holds at most %d items", store.MaxInfoItems)
 		return
 	}
+	n := 0
+	for i := range doc {
+		if doc[i].Widget == nil {
+			continue
+		}
+		if n++; n > store.MaxWidgetsPerTile {
+			pl.bad(doc[i].line, "the info strip holds at most %d widgets", store.MaxWidgetsPerTile)
+			return
+		}
+	}
 	have := map[int64]store.HomeInfo{}
 	for _, h := range pl.ex.Info {
 		have[h.ID] = h
@@ -882,6 +916,22 @@ func (pl *planner) info(doc []Info) {
 	seen := map[int64]bool{}
 	var ids []func() int64
 	added := false
+	// Removed first, as on a card.
+	var kept []int64
+	for _, h := range pl.ex.Info {
+		if !slices.ContainsFunc(doc, func(d Info) bool { return d.ID == h.ID }) {
+			id := h.ID
+			pl.do("Info strip: "+h.Kind+" removed (left out)", func(ctx context.Context, t Target) error {
+				wid, err := t.DeleteHomeInfo(ctx, id)
+				if err == nil && wid > 0 {
+					err = t.RemoveWidget(ctx, wid)
+				}
+				return err
+			})
+			continue
+		}
+		kept = append(kept, h.ID)
+	}
 	for i := range doc {
 		it := &doc[i]
 		it.Kind = strings.TrimSpace(it.Kind)
@@ -950,7 +1000,7 @@ func (pl *planner) info(doc []Info) {
 				if !pl.secretsStay(it.Widget, "the info strip", w, wc) {
 					continue
 				}
-				if !sameWidget(w, wc) {
+				if !sameWidget(w, wc) && pl.widgetOK(it.Widget, "the info strip", wid, wc) {
 					pl.do("Info strip: the "+wc.Slug+" widget", func(ctx context.Context, t Target) error { return t.UpdateWidget(ctx, wid, wc) })
 				}
 			}
@@ -959,6 +1009,12 @@ func (pl *planner) info(doc []Info) {
 		if !page && it.Widget == nil {
 			pl.bad(it.line, "a new info widget needs widget: with its kind")
 			continue
+		}
+		if !page {
+			wc.Tile = store.InfoWidgetTile
+			if !pl.widgetOK(it.Widget, "the info strip", 0, wc) {
+				continue
+			}
 		}
 		id := new(int64)
 		ids = append(ids, func() int64 { return *id })
@@ -984,21 +1040,6 @@ func (pl *planner) info(doc []Info) {
 			*id = n
 			return err
 		})
-	}
-	var kept []int64
-	for _, h := range pl.ex.Info {
-		if !seen[h.ID] {
-			id := h.ID
-			pl.do("Info strip: "+h.Kind+" removed (left out)", func(ctx context.Context, t Target) error {
-				wid, err := t.DeleteHomeInfo(ctx, id)
-				if err == nil && wid > 0 {
-					err = t.RemoveWidget(ctx, wid)
-				}
-				return err
-			})
-			continue
-		}
-		kept = append(kept, h.ID)
 	}
 	if len(ids) > 1 && (added || !slices.Equal(kept, resolve(ids))) {
 		pl.do("The info strip's order", func(ctx context.Context, t Target) error { return t.SetHomeInfoOrder(ctx, resolve(ids)) })
