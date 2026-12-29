@@ -6,35 +6,38 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.32.0 — 2026-12-29
 
-- **No more false "link down" alerts after a controller restarts.** An alert makes Rackward scan again at once, and that scan counted towards `gone_after_cycles`. A cable or device missing from a controller's
-  first answers was reported down within seconds. Only scheduled scans and *Scan now* count now.
-- **Custom API devices: one that is down no longer holds up the others.** The addresses under Devices are read at the same time, so a device that stops answering leaves only its own column showing
-  `–` instead of taking the whole card's answer with it. A device on a new address doesn't get the stored key for free, the way the widget's own address already refuses it, and device addresses
-  are checked before saving: no login written inside, no name twice. The columns keep the order you set under Devices, a `sub` or `title` written as a number is kept instead of dropped, a list
-  field tells an empty answer from a path that isn't a list, and the card shows the *Rows in lists* choice like the other list cards. (Contributed by mcheng916.)
-- **A click target for a found card.** `url:` on a discovered card in the wall document now sets the
-  address the card opens, in front of the one discovery found — the way to put a reverse proxy in front
-  of an app. Take the line out and the card follows the app's address again, wherever it moves next.
-  (Contributed by mcheng916.)
-- **No more cable between two access points that isn't there.** Some switches pass on what access points announce to their neighbours, so two of them on such a switch looked connected to each other.
-  Add the cable from each to its switch by hand if no source shows it.
-- **Ubiquiti EdgeRouter: the devices behind it, from one source.** Fill in the community of the router's SNMP agent and the EdgeRouter source also finds the devices on its networks. Adding the router a second
-  time as an SNMP device is no longer needed; if you have both, that keeps working.
-- **Rackward in other languages:** Home and *Get started* can now be translated too, and German has them. Nothing changes
-  for you yet: the choice of language stays hidden until the main pages are translated. How to help:
-  [docs/translating.md](docs/translating.md).
-- **FortiSwitches managed by a FortiGate: the right cables, once each.** Over SNMP, the trunks that FortiLink makes by itself now show as bonds with their ports. A cable to the FortiGate or to another switch is
-  drawn from port to port, and a bond of two cables counts as two. Before, a cable could show twice, or under the trunk's name instead of its port.
-- **A bond that loses a cable no longer says that the other one moved,** when the switch only names the bond.
-- **QNAP,** a new choice on the Sources page (QTS and QuTS hero): the NAS with its ports, processor and memory use,
-  volumes, shared folders with their sizes, storage pools, drives and the firmware update it offers. Apps, containers
-  and VMs aren't read yet. Tried in part on one TS-864eU with QTS 5.2.11: please tell us how it goes on yours.
+- **"Fine as it is" for a disk, share or anything else under Health,** with a comment if you like. For a backup NAS that is on once a week: its share no longer counts as a problem or alerts,
+  also when it comes and goes. If something else goes wrong with it, or it gets worse, you hear about it again. You find it under Health, on the device's page and in the alert.
+- **"Fine when it's off" now also works for a NAS, server or PC,** not only for VMs and containers. While it is off, there is no alert for it, what runs on it, its cable or its source.
+- **QNAP,** a new choice on the Sources page (QTS and QuTS hero): the NAS with its ports, processor and memory use, volumes, shared folders with their sizes, storage pools, drives and the firmware
+  update it offers. Apps, containers and VMs aren't read yet. Tried in part on one TS-864eU with QTS 5.2.11: please tell us how it goes on yours. (Contributed by schmidi.)
 - **TP-Link TL-SG108E and TL-SG108PE** are a new source: ports and link speed, LAGs and VLANs, read from the switch's web page with its admin password, because it has no read-only login.
-  They don't show which device is on which port, so what is behind one is on the map without a port until you add its cable. Tried on a real one of each, hardware V3.
-- **A switch that shows no MAC table finds its place on the map,** with the devices behind it, when a switch next to it does show one.
-  When a device nobody knows is on the same port, it isn't linked: that could be a switch in between. Add the cable by hand then.
+  They don't show which device is on which port, so what is behind one is on the map without a port until you add its cable. Tried on a real one of each, hardware V3. (Contributed by zjean.)
+- **A switch that shows no MAC table finds its place on the map,** with the devices behind it, when a switch next to it does show one. When a device nobody knows is on the same port, it isn't
+  linked: that could be a switch in between. Add the cable by hand then. (Contributed by zjean.)
+- **FortiSwitches managed by a FortiGate: the right cables, once each.** Over SNMP, the trunks that FortiLink makes by itself now show as bonds with their ports. A cable to the FortiGate or to
+  another switch is drawn from port to port, and a bond of two cables counts as two. A bond that loses a cable no longer says that the other one moved. (Contributed by dsmitty166.)
+- **Synology: its cables reach the right LAN port,** also with Open vSwitch on. When DSM doesn't tell, *Match LAN ports…* on the NAS's page lets you say which client it is. One failed reading no
+  longer moves its cable to another device, and a session DSM refuses is tried once more. (Contributed by Eltarius.)
+- **Ubiquiti EdgeRouter: the devices behind it, from one source.** Fill in the community of the router's SNMP agent and the EdgeRouter source also finds the devices on its networks. Adding the
+  router a second time as an SNMP device is no longer needed; if you have both, that keeps working. (Contributed by zjean.)
+- **One Home card for several devices that answer the same way:** add them under *Devices* on an *Any JSON API* widget. A table gets a column for each, a list says which device a row is from.
+  They are read at the same time, so one that is down only leaves its own column empty. (Contributed by mcheng916.)
+- **Home as YAML: `url:` on a found card** sets the address it opens, such as the one of your reverse proxy. Take the line out and the card follows the app's address again. (Contributed by mcheng916.)
+- **The map: a switch for bundled cables** (View → *Bundle cables*), to follow each one by itself. Rows whose bundles touched now share one. *Server cards* keep a host and its iLO or iDRAC together,
+  also with the lists hidden. (Contributed by Eltarius.)
+- **Racks: the model picker of a 10″ rack says when it hides 19″ models,** and can show them. Before, it only said that nothing matches. (Contributed by Eltarius.)
+- **A renamed admin keeps the name when the password in the config changes.** Before, the name went back to `admin` without a word. (Contributed by Eltarius.)
+- **Proxmox: a backup job saved with its numbers as text can be read.** Before, adding such a server failed with "cannot unmarshal string". (Contributed by Eltarius.)
+- **A server and its iLO stay one device** when a scan of the network fails: their serial number joins them too. (Contributed by Eltarius.)
+- **No more false "link down" alerts after a controller restarts.** An alert makes Rackward scan again at once, and that scan counted towards `gone_after_cycles`. Only scheduled scans and *Scan now*
+  count now. (Contributed by secman101.)
+- **No more cable between two access points that isn't there.** Some switches pass on what access points announce, so two of them looked connected to each other. Add the cable from each to its
+  switch by hand if no source shows it. (Contributed by zjean.)
+- **Rackward in other languages:** Home and *Get started* can be translated too, with German and French so far. Nothing changes for you yet: the choice of language stays hidden until the main pages
+  are translated. How to help: [docs/translating.md](docs/translating.md). (Contributed by Hellraiser28 and Eltarius.)
 
 ## v1.31.0 — 2026-12-29
 
