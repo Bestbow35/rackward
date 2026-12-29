@@ -669,6 +669,26 @@ func TestServiceCardURLOverride(t *testing.T) {
 	if len(p.Problems) == 0 || !strings.Contains(p.Problems[0].Text, "http") {
 		t.Errorf("bad scheme: %+v", p.Problems)
 	}
+	// The live shape: the tile was already built with the override applied, so
+	// the found address rides along in Found and only there.
+	ex3 := existing()
+	ex3.Tiles[0].Found = "http://10.0.0.20:8989/"
+	ex3.Tiles[0].URL = "https://door.example.invalid:18443/"
+	ex3.Tiles[0].Stored = &want
+	if p := planDoc(t, doc2(t, ex3), ex3); len(p.Changes) > 0 || len(p.Problems) > 0 {
+		t.Errorf("live shape round trip: %v %v", p.Changes, p.Problems)
+	}
+	p = planDoc(t, "groups:\n  - name: Downloads\n    cards:\n      - key: service:1\ninfo: []\n", ex3)
+	if !slices.Contains(p.Changes, "Sonarr: url") {
+		t.Errorf("live shape revert: %v", p.Changes)
+	}
+	f3 := &fake{}
+	Apply(context.Background(), p, f3)
+	for _, tl := range f3.tiles {
+		if tl.Key == "service:1" && tl.URL != "http://10.0.0.20:8989/" {
+			t.Errorf("live shape reverted to %q", tl.URL)
+		}
+	}
 }
 
 // planDoc plans text against a caller-built snapshot instead of existing().

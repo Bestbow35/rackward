@@ -276,8 +276,8 @@ func TestBuildURLOverride(t *testing.T) {
 		c.Choices = []Choice{{Key: "service:1", URL: url}}
 		return c
 	}
-	if got := Build(both("https://door.example/"))[0].URL; got != "https://door.example/" {
-		t.Errorf("override ignored: %q", got)
+	if got := Build(both("https://door.example/")); got[0].URL != "https://door.example/" || got[0].Found != "http://10.0.0.20:8989/" {
+		t.Errorf("override ignored: %+v", got[0])
 	}
 	if got := Build(both("http://10.0.0.20:8989/"))[0].URL; got != "http://10.0.0.20:8989/" {
 		t.Errorf("found address pinned wrong: %q", got)
