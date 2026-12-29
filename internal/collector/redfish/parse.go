@@ -63,6 +63,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		return nil, errors.New("redfish: system list missing")
 	}
 	keyOf := map[string]string{} // system path → device key
+	snap.SerialHints = make(map[string]string)
 	for _, m := range systems.Members {
 		var sys System
 		if !decode(raw, m.ID, &sys) {
@@ -72,6 +73,11 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		dev := model.Device{Key: "system/" + id, Kind: model.KindServer, Vendor: vendor(sys.Manufacturer),
 			Model: strings.TrimSpace(sys.Model), Status: model.StatusUnknown, Source: Kind}
 		dev.Name = strings.TrimSpace(sys.HostName)
+		// iLO can report the same serial as the OS. An iDRAC may instead
+		// report the board's, which mustn't veto a MAC match (decision 0036).
+		if sn := strings.TrimSpace(string(sys.SerialNumber)); sn != "" {
+			snap.SerialHints[dev.Key] = sn
+		}
 		switch strings.ToLower(sys.PowerState) {
 		case "on", "poweringoff":
 			dev.Status = model.StatusUp

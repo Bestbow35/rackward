@@ -165,6 +165,9 @@ type Snapshot struct {
 	// Names are name hints for devices other sources find (M15): never a
 	// device of their own. Applied by correlate after merging.
 	Names []model.NameHint `json:"names,omitempty"`
+	// SerialHints maps device keys to possible system serials. A match can
+	// identify a server, but a different value needn't mean a different host.
+	SerialHints map[string]string `json:"serial_hints,omitempty" scrub:"serial"`
 	// HealthRead lists the device keys whose health was read in this run
 	// (M7). Health is read only when due (schedule.health, HealthDue); a
 	// device not listed keeps the health stored from its last read.

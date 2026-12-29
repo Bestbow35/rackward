@@ -12,13 +12,24 @@ type Status struct {
 
 // System is a ComputerSystem.
 type System struct {
-	ID                 string `json:"Id,omitempty"`
-	Manufacturer       string `json:"Manufacturer,omitempty"`
-	Model              string `json:"Model,omitempty"`
-	HostName           string `json:"HostName,omitempty" scrub:"host"`
-	PowerState         string `json:"PowerState,omitempty"`
-	Status             Status `json:"Status"`
-	EthernetInterfaces odata  `json:"EthernetInterfaces"`
+	ID                 string       `json:"Id,omitempty"`
+	Manufacturer       string       `json:"Manufacturer,omitempty"`
+	Model              string       `json:"Model,omitempty"`
+	SerialNumber       systemSerial `json:"SerialNumber,omitempty" scrub:"serial"`
+	HostName           string       `json:"HostName,omitempty" scrub:"host"`
+	PowerState         string       `json:"PowerState,omitempty"`
+	Status             Status       `json:"Status"`
+	EthernetInterfaces odata        `json:"EthernetInterfaces"`
+}
+
+// A malformed optional serial must not cost us the system or its NICs.
+type systemSerial string
+
+func (s *systemSerial) UnmarshalJSON(b []byte) error {
+	var v string
+	_ = json.Unmarshal(b, &v)
+	*s = systemSerial(v)
+	return nil
 }
 
 // NIC is an EthernetInterface.
