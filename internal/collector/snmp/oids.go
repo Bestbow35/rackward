@@ -22,6 +22,8 @@ const (
 	ifOperStatus  = ".1.3.6.1.2.1.2.2.1.8"
 	ifName        = ".1.3.6.1.2.1.31.1.1.1.1"
 	ifHighSpeed   = ".1.3.6.1.2.1.31.1.1.1.15"
+	ifHCInOctets  = ".1.3.6.1.2.1.31.1.1.1.6" // bytes; read from a FortiSwitch only (fortinet.go)
+	ifHCOutOctets = ".1.3.6.1.2.1.31.1.1.1.10"
 	ifAlias       = ".1.3.6.1.2.1.31.1.1.1.18"
 
 	// IF-MIB ifStackTable (index = higher-layer ifIndex . lower-layer ifIndex):
@@ -147,7 +149,7 @@ var vendorRoots = map[string][]string{
 	vmwareEnterprise: {vmwProdName, vmwProdVersion, vmwProdBuild, vmwProdUpdate,
 		vmwVmDisplayName, vmwVmGuestOS, vmwVmState,
 		vmwVmNetName, vmwVmNetNetwork, vmwVmNetConnected, vmwVmMAC},
-	fortiSwitch: {fswTrunks},
+	fortiSwitch: {fswTrunks, ifHCInOctets, ifHCOutOctets},
 }
 
 // vendorHealthRoots are read like vendorRoots, but only when health is due

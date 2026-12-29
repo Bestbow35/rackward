@@ -2059,7 +2059,7 @@ never sends SET):
 | LLDP-MIB | neighbours (confirmed cables) |
 | ENTITY-MIB | model, vendor, serial, software version |
 | IEEE8023-LAG-MIB | LAG members and LACP partner |
-| FORTISWITCH (only from a FortiSwitch) | which ports are in which trunk |
+| FORTISWITCH, ifXTable's byte counters (only from a FortiSwitch) | which ports are in which trunk, and which cable of a trunk is in which port |
 
 What a device doesn't serve is skipped, not an error. Prefer **v3** with authentication and
 privacy. Use v2c/v1 only when the device offers nothing else: the community travels in clear text,
@@ -2104,8 +2104,9 @@ rackward probe sw-edge-01
   cable is unknown without LLDP or the LAG MIB.
 - A **Cisco** device is recognised and read further (§9c).
 - **FortiSwitches** managed by a FortiGate (FortiLink): add the FortiGate and each switch. The trunks FortiLink makes by itself show as bonds with their ports. Between two switches with
-  more than one cable, each cable shows its port on one side and the trunk on the other: the switches don't say which port goes to which. Add one of two cables by hand, and the
-  other one is exact too.
+  more than one cable, the switches don't say which port goes to which, so a cable first shows as in "port25 or port26" on one side. Rackward then compares what each port sent and received
+  from scan to scan, and names the port as soon as only one fits. That needs some traffic (10 MiB in an hour or two), and not the same on every cable. If it stays open, add one of
+  two cables by hand, and the other one is exact too.
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
   its port names may differ between them. Read each device with one collector. The exception is an EdgeRouter whose SNMP agent uses v3 or another port (§5g): both.
 

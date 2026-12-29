@@ -150,6 +150,9 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		r.DeviceKey, r.Source = dev.Key, Kind
 		snap.Interfaces = append(snap.Interfaces, r.Interface)
 	}
+	if q.forti {
+		snap.Traffic = fortiTraffic(w, rows)
+	}
 	for _, i := range extra {
 		i.DeviceKey, i.Source = dev.Key, Kind
 		snap.Interfaces = append(snap.Interfaces, i)
