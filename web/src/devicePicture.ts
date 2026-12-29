@@ -1,6 +1,7 @@
 // What a device is, for the picture on its card (decision 0130): from its model, else its maker and name. Generic rules,
 // and only what is said plainly: a device that isn't recognized keeps the icon of its kind. No React here.
 import type { DeviceKind } from "./api";
+import { t } from "./i18n";
 
 export type Picture =
   | "ap" | "bullet" | "dome" | "mini" | "doorbell" | "hub" | "chime" | "ups" | "printer" | "phone" | "tablet"
@@ -8,9 +9,9 @@ export type Picture =
 
 /** What the picture shows, in words. */
 export const pictureName: Record<Picture, string> = {
-  ap: "Access point", bullet: "Camera", dome: "Camera", mini: "Indoor camera", doorbell: "Doorbell", hub: "Door hub", chime: "Chime",
-  ups: "UPS", printer: "Printer", phone: "Phone", tablet: "Tablet", laptop: "Computer", tv: "TV", speaker: "Speaker",
-  dimmer: "Light switch", plug: "Smart plug", thermostat: "Thermostat", car: "Car",
+  ap: t("Access point"), bullet: t("Camera"), dome: t("Camera"), mini: t("Indoor camera"), doorbell: t("Doorbell"), hub: t("Door hub"), chime: t("Chime"),
+  ups: t("UPS"), printer: t("Printer"), phone: t("Phone"), tablet: t("Tablet"), laptop: t("Computer"), tv: t("TV"), speaker: t("Speaker"),
+  dimmer: t("Light switch"), plug: t("Smart plug"), thermostat: t("Thermostat"), car: t("Car"),
 };
 
 export interface Pictured {

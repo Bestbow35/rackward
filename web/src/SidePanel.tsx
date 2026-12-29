@@ -2,7 +2,9 @@
 // anything with ports), its facts, its connections, guests and recent changes.
 import { useEffect, useState } from "react";
 import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type SuggestionDTO, type TopoNode, type WirelessLink } from "./api";
-import { bandText, originText, rateText, signalColor, signalText, wifiText } from "./wifi";
+import { t, tc } from "./i18n";
+import { rich } from "./rich";
+import { bandText, originText, qualityText, rateText, signalColor, signalText, wifiText } from "./wifi";
 import { WifiByHand } from "./WifiForm";
 import { ManualDeviceActions, RemoveCableButton, RenameButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
@@ -16,7 +18,7 @@ import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { Icon } from "./Icons";
 import { BmcCard, showsBmc } from "./BmcCard";
 import { sourceHelp, sourceName } from "./linkText";
-import { statusOf, statusText } from "./status";
+import { healthWord, statusOf, statusText } from "./status";
 import { ImpactSection } from "./ImpactCard";
 import { controllerKind, hostName } from "./bmc";
 import { useCanEdit } from "./role";
@@ -27,7 +29,7 @@ function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: 
   const color = down ? "var(--down)" : l.speed_mbps ? speedColor(l.speed_mbps) : UNKNOWN_SPEED;
   return (
     <li className={`sp-link ${down ? "down" : ""}`} style={{ ["--lc" as string]: color }}>
-      <span className="sp-port" title={l.local.label ? `This device's port ${l.local.label}` : "This device's port isn't reported"}>
+      <span className="sp-port" title={l.local.label ? t("This device's port {port}", { port: l.local.label }) : t("This device's port isn't reported")}>
         {l.local.label || <span className="muted">—</span>}
       </span>
       <span className="sp-wire" aria-hidden="true" />
@@ -35,10 +37,10 @@ function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: 
         <button className="linklike" onClick={() => onSelect(l.remote.device_id)}>
           {l.remote_name}
         </button>
-        <span className="sp-remote-port">{l.remote.label ? l.remote.label : "port not reported"}</span>
+        <span className="sp-remote-port">{l.remote.label ? l.remote.label : t("port not reported")}</span>
       </span>
       <span className="sp-meta">
-        <span className={`sp-speed ${down ? "bad" : ""}`}>{down ? "down" : formatSpeed(l.speed_mbps ?? 0) || "—"}</span>
+        <span className={`sp-speed ${down ? "bad" : ""}`}>{down ? tc("status", "down") : formatSpeed(l.speed_mbps ?? 0) || "—"}</span>
         <span className={`src src-${l.source}`} title={[sourceHelp[l.source], ...(l.evidence ?? [])].filter(Boolean).join("\n")}>
           {sourceName[l.source] ?? l.source}
         </span>
@@ -58,7 +60,7 @@ function OnThisAP({ clients, onMap, onSelect }: { clients: WirelessLink[]; onMap
   return (
     <section className="sp-sec">
       <h3>
-        On Wi-Fi here <span className="count">{clients.length}</span>
+        {t("On Wi-Fi here")} <span className="count">{clients.length}</span>
       </h3>
       <ul className="sp-wifi">
         {shown.map((w) => (
@@ -82,7 +84,7 @@ function OnThisAP({ clients, onMap, onSelect }: { clients: WirelessLink[]; onMap
       </ul>
       {clients.length > 8 && (
         <button className="linklike small" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${clients.length}`}
+          {all ? t("Show fewer") : t("Show all {n}", { n: clients.length })}
         </button>
       )}
     </section>
@@ -103,10 +105,10 @@ export interface WiFiPlace {
 }
 
 const placeText: Record<WiFiPlace["place"], (ap: string) => string> = {
-  group: (ap) => `Part of ${ap}'s Wi-Fi group.`,
-  out: (ap) => `Taken out of ${ap}'s Wi-Fi group: it stays where it was put.`,
-  hand: (ap) => `Placed by hand: it stays there while it's on ${ap}.`,
-  auto: (ap) => `Placed under ${ap}: it follows when it moves to another access point.`,
+  group: (ap) => t("Part of {ap}'s Wi-Fi group.", { ap }),
+  out: (ap) => t("Taken out of {ap}'s Wi-Fi group: it stays where it was put.", { ap }),
+  hand: (ap) => t("Placed by hand: it stays there while it's on {ap}.", { ap }),
+  auto: (ap) => t("Placed under {ap}: it follows when it moves to another access point.", { ap }),
 };
 
 export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, onImpact, arrange, arranged, wifiPlace }: {
@@ -174,7 +176,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   }, [onClose]);
 
   const close = (
-    <button className="close" onClick={onClose} aria-label="Close" title="Close (Esc)">
+    <button className="close" onClick={onClose} aria-label={t("Close")} title={t("Close (Esc)")}>
       <Icon name="close" size={18} />
     </button>
   );
@@ -190,7 +192,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     return (
       <aside className="panel">
         {close}
-        <div className="sp-skeleton" aria-label="Loading">
+        <div className="sp-skeleton" aria-label={t("Loading")}>
           <i />
           <i />
           <i />
@@ -203,17 +205,17 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const model = d.model_name || [d.vendor, d.model || d.model_code].filter(Boolean).join(" ");
   const ctlKind = d.bmc_of ? controllerKind(d.bmc_of, d) : "";
   const facts: [string, string | undefined, boolean?][] = [
-    ["Kind", d.bmc_of ? `Management controller (${ctlKind})` : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
-    ["Management IP", d.mgmt_ip, true],
-    ["Hostname", d.hostname],
-    [d.guest_kind === "app" ? "App" : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
-    ["In use now", usageLine(d.usage) || undefined],
-    ["Serial", d.serial, true],
+    [t("Kind"), d.bmc_of ? t("Management controller ({kind})", { kind: ctlKind }) : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
+    [t("Management IP"), d.mgmt_ip, true],
+    [t("Hostname"), d.hostname],
+    [d.guest_kind === "app" ? t("App") : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
+    [t("In use now"), usageLine(d.usage) || undefined],
+    [t("Serial"), d.serial, true],
     ["MAC", d.macs?.[0], true],
-    ["Runs on", d.parent_name],
-    ["Seen by", d.sources.join(", ")],
-    ["First seen", new Date(d.first_seen).toLocaleDateString()],
-    ["Last seen", timeAgo(d.last_seen)],
+    [t("Runs on"), d.parent_name],
+    [t("Seen by"), d.sources.join(", ")],
+    [t("First seen"), new Date(d.first_seen).toLocaleDateString()],
+    [t("Last seen"), timeAgo(d.last_seen)],
   ];
   const running = d.guests.filter((g) => g.present && g.status === "up").length;
   const links = [...d.links].sort(
@@ -239,10 +241,10 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     ports && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
       <section className="sp-sec">
         <h3>
-          {isSwitch ? "Front panel" : "Network ports"} <span className="live-tag">live</span>
+          {isSwitch ? t("Front panel") : t("Network ports")} <span className="live-tag">{t("live")}</span>
           {ports.faceplate?.approximate && (
-            <span className="badge badge-warn" title="The layout of this model isn't known for certain. Choose the model on the device page.">
-              approximate
+            <span className="badge badge-warn" title={t("The layout of this model isn't known for certain. Choose the model on the device page.")}>
+              {t("approximate")}
             </span>
           )}
         </h3>
@@ -250,13 +252,13 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       </section>
     ) : portsErr ? (
       <section className="sp-sec">
-        <h3>Ports</h3>
-        <p className="error small">Couldn't read its ports: {portsErr}</p>
+        <h3>{t("Ports")}</h3>
+        <p className="error small">{t("Couldn't read its ports: {error}", { error: portsErr })}</p>
       </section>
     ) : null;
   const details = (
     <section className="sp-sec">
-      <h3>Details</h3>
+      <h3>{t("Details")}</h3>
       <dl className="sp-facts">
         {facts
           .filter(([, v]) => v)
@@ -272,17 +274,17 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const connections = (
     <section className="sp-sec">
       <h3>
-        Connections <span className="count">{links.length + (wifi ? 1 : 0)}</span>
-        {down > 0 && <span className="count bad">{down} down</span>}
+        {t("Connections")} <span className="count">{links.length + (wifi ? 1 : 0)}</span>
+        {down > 0 && <span className="count bad">{t("{n} down", { n: down })}</span>}
       </h3>
       {links.length === 0 && !wifi ? (
-        <p className="muted">No connection known.{edits && " Add a cable or Wi-Fi here if discovery can't see it."}</p>
+        <p className="muted">{t("No connection known.")}{edits && ` ${t("Add a cable or Wi-Fi here if discovery can't see it.")}`}</p>
       ) : (
         <ul className="sp-links">
           {wifi && (
             <li className="sp-link on-wifi" style={{ ["--lc" as string]: signalColor(wifi.quality) }}>
               <span className="sp-port">
-                <Icon name="wifi" size={13} /> Wi-Fi
+                <Icon name="wifi" size={13} /> {t("Wi-Fi")}
               </span>
               <span className="sp-wire" aria-hidden="true" />
               <span className="sp-remote">
@@ -291,7 +293,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
                 </button>
                 <span className="sp-remote-port">
                   {wifi.band ? bandText(wifi) : ""}
-                  {wifi.channel ? ` · channel ${wifi.channel}` : ""}
+                  {wifi.channel ? ` · ${t("channel {n}", { n: wifi.channel })}` : ""}
                 </span>
               </span>
               <span className="sp-meta">
@@ -308,8 +310,8 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
                     <WifiByHand device={{ id: d.id, name: d.name }} ap={wifi.ap_id} onDone={changed} />
                   </>
                 ) : (
-                  <span className="src" title={wifi.quality ? `Signal as ${wifi.ap_name} hears it, from ${wifi.source}` : `From ${wifi.source}`}>
-                    {wifi.quality ?? wifi.source}
+                  <span className="src" title={wifi.quality ? t("Signal as {ap} hears it, from {source}", { ap: wifi.ap_name, source: wifi.source }) : t("From {source}", { source: wifi.source })}>
+                    {qualityText(wifi.quality) || wifi.source}
                   </span>
                 )}
               </span>
@@ -324,7 +326,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   );
 
   return (
-    <aside className="panel" aria-label={`${d.name} details`}>
+    <aside className="panel" aria-label={t("{name} details", { name: d.name })}>
       {close}
       <header className="sp-head">
         {d.bmc_of || d.guest_kind ? (
@@ -339,7 +341,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
           <div className="sp-sub">
             {d.bmc_of && (
               <>
-                <span className="bmc-tag">{ctlKind}</span> of {hostName(d.bmc_of)} ·{" "}
+                {rich("{kind} of {host}", { kind: <span className="bmc-tag">{ctlKind}</span>, host: hostName(d.bmc_of) })} ·{" "}
               </>
             )}
             {[model || d.vendor, d.mgmt_ip].filter(Boolean).join(" · ") || (d.guest_kind ? guestWord[d.guest_kind] : kindLabel[d.kind])}
@@ -348,44 +350,44 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       </header>
       <div className="sp-status">
         <span className={`pill s-${st}`}>
-          <span className={`dot dot-${st}`} /> {st === "nodata" ? `no data since ${sinceText(d.no_data!.since)}` : statusText[st]}
+          <span className={`dot dot-${st}`} /> {st === "nodata" ? t("no data since {when}", { when: sinceText(d.no_data!.since) }) : statusText[st]}
         </span>
-        <span className="muted small">seen {timeAgo(d.last_seen)}</span>
+        <span className="muted small">{t("seen {when}", { when: timeAgo(d.last_seen) })}</span>
         {d.health_badge && d.health_badge.status !== "unknown" && (
           <span className={`pill ${d.health_badge.status === "ok" ? "s-up" : d.health_badge.status === "degraded" ? "s-down" : "warn"}`}>
-            health {d.health_badge.status}
+            {t("health {state}", { state: healthWord(d.health_badge.status) })}
           </span>
         )}
       </div>
       {st === "nodata" && (
         <p className="small sp-nodata">
-          {d.no_data!.source} doesn't answer: this is what it said last. {edits && <a href={href({ page: "sources" })}>Open Sources</a>}
+          {t("{name} doesn't answer: this is what it said last.", { name: d.no_data!.source })} {edits && <a href={href({ page: "sources" })}>{t("Open Sources")}</a>}
         </p>
       )}
       <div className="sp-actions">
         <a className="button primary" href={href({ page: "device", id: d.id })}>
-          Open device page
+          {t("Open device page")}
         </a>
         {d.source !== "manual" && <RenameButton d={d} onDone={changed} />}
         {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
         {edits && arrange && (
-          <button onClick={arrange} title={arranged ? "Change how its Wi-Fi group is set out" : "Set out its Wi-Fi devices in a grid by name, kept as its Wi-Fi group"}>
-            {arranged ? "Edit Wi-Fi group" : "Arrange Wi-Fi devices"}
+          <button onClick={arrange} title={arranged ? t("Change how its Wi-Fi group is set out") : t("Set out its Wi-Fi devices in a grid by name, kept as its Wi-Fi group")}>
+            {arranged ? t("Edit Wi-Fi group") : t("Arrange Wi-Fi devices")}
           </button>
         )}
         {edits && wifiPlace?.onBack && wifiPlace.place === "out" && (
-          <button onClick={wifiPlace.onBack} title={`Set it out in ${wifiPlace.apName}'s Wi-Fi group again`}>
-            Add back to {wifiPlace.apName}'s Wi-Fi group
+          <button onClick={wifiPlace.onBack} title={t("Set it out in {ap}'s Wi-Fi group again", { ap: wifiPlace.apName })}>
+            {t("Add back to {ap}'s Wi-Fi group", { ap: wifiPlace.apName })}
           </button>
         )}
         {edits && wifiPlace?.onTakeOut && (
-          <button onClick={wifiPlace.onTakeOut} title={`It is placed apart from the group and can then be moved on its own; Add back puts it in again`}>
-            Take out of {wifiPlace.apName}'s Wi-Fi group
+          <button onClick={wifiPlace.onTakeOut} title={t(`It is placed apart from the group and can then be moved on its own; Add back puts it in again`)}>
+            {t("Take out of {ap}'s Wi-Fi group", { ap: wifiPlace.apName })}
           </button>
         )}
         {edits && wifiPlace?.onBack && wifiPlace.place === "hand" && (
-          <button onClick={wifiPlace.onBack} title={`Forget where it was put: it is placed under ${wifiPlace.apName} again and follows it`}>
-            Put back under {wifiPlace.apName}
+          <button onClick={wifiPlace.onBack} title={t("Forget where it was put: it is placed under {ap} again and follows it", { ap: wifiPlace.apName })}>
+            {t("Put back under {ap}", { ap: wifiPlace.apName })}
           </button>
         )}
       </div>
@@ -405,7 +407,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       {d.guests.length > 0 && (
         <section className="sp-sec">
           <h3>
-            Guests <span className="count">{running}/{d.guests.length} running</span>
+            {t("Guests")} <span className="count">{t("{n}/{all} running", { n: running, all: d.guests.length })}</span>
           </h3>
           <ul className="sp-guests">
             {d.guests.map((g) => (
@@ -422,7 +424,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
 
       {d.events.length > 0 && (
         <section className="sp-sec">
-          <h3>Recent changes</h3>
+          <h3>{t("Recent changes")}</h3>
           <ul className="events compact">
             {d.events.slice(0, 10).map((e) => (
               <li key={e.id}>

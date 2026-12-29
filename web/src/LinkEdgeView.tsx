@@ -7,9 +7,10 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
+import { tc, tr } from "./i18n";
 import { noDataText } from "./status";
 import { formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
-import { bandText, originText, rateText, signalColor, signalText } from "./wifi";
+import { bandText, originText, qualityText, rateText, signalColor, signalText } from "./wifi";
 import { Icon } from "./Icons";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { anchor, exit } from "./cableRoutes";
@@ -113,14 +114,14 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
   );
 }
 
-const foundBy: Record<string, string> = { lldp: "LLDP", lacp: "inferred", fdb: "inferred", manual: "added by hand" };
+const foundBy: Record<string, string> = { lldp: "LLDP", lacp: tr("inferred"), fdb: tr("inferred"), manual: tr("added by hand") };
 
 /** Both ends of a cable: above the devices, the same size at any zoom, and
  * kept inside the map. It sits above the cable's middle, or below it when
  * there's no room (the search box and buttons float over the top). */
 function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: number; y: number }; color: string; from: string; to: string }) {
   if (data.fold) return null;
-  const state = data.down ? "down" : [formatSpeed(data.speedMbps), data.partial ? `${data.downs} of ${data.links.length} cables down` : "", noDataText({ no_data: data.noData })].filter(Boolean).join(" · ");
+  const state = data.down ? tc("status", "down") : [formatSpeed(data.speedMbps), data.partial ? tr("{n} of {all} cables down", { n: data.downs, all: data.links.length }) : "", noDataText({ no_data: data.noData })].filter(Boolean).join(" · ");
   return (
     <Tip at={at} color={color}>
       <div className="lt-ends">
@@ -169,7 +170,7 @@ export function BundleEdgeView({ data }: EdgeProps<BundleEdge>) {
       <EdgeLabelRenderer>
         {route.chip && !rows && !faint && lit.length === 0 && (
           <div className="edge-chip" style={{ transform: `translate(-50%, -50%) translate(${route.chip.x}px, ${route.chip.y}px)` }}>
-            {route.ids.length} cables
+            {tr("{n} cables", { n: route.ids.length })}
           </div>
         )}
         {rows && route.at && (
@@ -277,10 +278,10 @@ export function WifiEdgeView({ id, source, target, data }: EdgeProps<WifiEdge>) 
               <span className="lt-dev">{w.device_name}</span>
             </div>
             <div className="lt-foot">
-              {["Wi-Fi", bandText(w), w.channel ? `channel ${w.channel}` : ""].filter((x, i) => x && !(i === 1 && x === "Wi-Fi")).join(" · ")}
+              {[tr("Wi-Fi"), bandText(w), w.channel ? tr("channel {n}", { n: w.channel }) : ""].filter((x, i) => x && !(i === 1 && x === tr("Wi-Fi"))).join(" · ")}
             </div>
             <div className="lt-foot">
-              {[w.signal_dbm ? `${signalText(w)} (${w.quality})` : "", originText(w), rateText(w)].filter(Boolean).join(" · ") || "signal not reported"}
+              {[w.signal_dbm ? `${signalText(w)} (${qualityText(w.quality)})` : "", originText(w), rateText(w)].filter(Boolean).join(" · ") || tr("signal not reported")}
             </div>
           </Tip>
         ) : (data.quiet || data.faint) && !lit ? null : (

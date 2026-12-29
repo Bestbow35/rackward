@@ -4,8 +4,9 @@
 // fetches and draws.
 
 import type { DeviceDTO, HealthDTO, Impact, IncidentDTO, IPAMReport, ServiceDTO, TopoLink, TopoNode, Topology } from "./api";
+import { tn, tr } from "./i18n";
 import type { Join } from "./layout";
-import { noDataText, statusOf } from "./status";
+import { healthWord, noDataText, statusOf } from "./status";
 import { sinceText } from "./time";
 
 /** Something the map is showing: these devices and cables stand out, the rest is faded. */
@@ -20,8 +21,6 @@ export interface Mark {
   tone: Tone;
   note: string;
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A device's way to the nearest router over cables and Wi-Fi, itself and the router included, and what it is
  * joined to directly. */
@@ -123,7 +122,7 @@ export function problemsOf(t: Topology, incidents: IncidentDTO[], devices: Devic
   const at = onMap(t.nodes, devices);
   const byId = new Map(t.nodes.map((n) => [n.id, n]));
   const host = new Map(services.map((s) => [s.id, s.device_id]));
-  const nameOf = (id: string) => byId.get(id)?.name || byId.get(id)?.mgmt_ip || "a device";
+  const nameOf = (id: string) => byId.get(id)?.name || byId.get(id)?.mgmt_ip || tr("a device");
   const out = new Map<string, Problem>();
   const on = (n: string): Problem => {
     let p = out.get(n);
@@ -159,12 +158,12 @@ export function problemsOf(t: Topology, incidents: IncidentDTO[], devices: Devic
     if (down(n)) {
       const p = on(n.id);
       p.level = "down";
-      if (p.alerts === 0) p.lines.unshift("not answering");
+      if (p.alerts === 0) p.lines.unshift(tr("not answering"));
     }
     const h = n.health;
     if (h && h.degraded + h.warning > 0) {
       const bad = health.filter((x) => x.device_id === n.id && (x.status === "degraded" || x.status === "warning"));
-      on(n.id).lines.push(...(bad.length > 0 ? bad.map((x) => (x.summary ? `${x.name}: ${x.summary}` : `${x.name}: ${x.status}`)) : [`${h.degraded + h.warning} health warnings`]));
+      on(n.id).lines.push(...(bad.length > 0 ? bad.map((x) => (x.summary ? `${x.name}: ${x.summary}` : `${x.name}: ${healthWord(x.status)}`)) : [tn(h.degraded + h.warning, "{n} health warning", "{n} health warnings")]));
     }
   }
   // A source that stopped answering: one problem, however many devices it reported.
@@ -174,14 +173,14 @@ export function problemsOf(t: Topology, incidents: IncidentDTO[], devices: Devic
     if (ns.length === 1) on(ns[0]!.id).lines.push(noDataText(ns[0]!));
     else {
       const since = ns.map((n) => n.no_data!.since).sort()[0]!;
-      const lines = [`${ns.length} devices show what it last said, at ${sinceText(since)}`];
-      out.set(`source:${source}`, { key: `source:${source}`, nodes: ns.map((n) => n.id), links: [], level: "warn", title: `${source} doesn't answer`, lines, alerts: 0, source });
+      const lines = [tr("{n} devices show what it last said, at {when}", { n: ns.length, when: sinceText(since) })];
+      out.set(`source:${source}`, { key: `source:${source}`, nodes: ns.map((n) => n.id), links: [], level: "warn", title: tr("{name} doesn't answer", { name: source }), lines, alerts: 0, source });
     }
   }
   for (const l of t.links) {
     if (l.status !== "down") continue;
     const p = broken(l);
-    if (p.lines.length === 0) p.lines.push("cable down");
+    if (p.lines.length === 0) p.lines.push(tr("cable down"));
   }
   const rank = (p: Problem) => (p.level === "down" ? 0 : 1);
   return [...out.values()].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, undefined, { numeric: true }));
@@ -195,7 +194,7 @@ export function problemView(ps: Problem[]): View {
     for (const l of p.links) links.set(l, tone);
     if (p.links.length > 0) for (const n of p.nodes) nodes.has(n) || nodes.set(n, { tone: "on", note: "" });
     else {
-      const note = p.source ? "no data" : p.lines.length === 1 ? p.lines[0]! : plural(p.lines.length, "problem");
+      const note = p.source ? tr("no data") : p.lines.length === 1 ? p.lines[0]! : tn(p.lines.length, "{n} problem", "{n} problems");
       for (const n of p.nodes) if ((nodes.get(n)?.tone ?? "on") === "on") nodes.set(n, { tone, note });
     }
   }
@@ -209,16 +208,16 @@ export function impactView(im: Impact, subject: string, t: Topology, devices: De
   const nodes = new Map<string, Mark>();
   const guests = new Map<string, number>();
   for (const d of im.devices) {
-    if (here.has(d.id)) nodes.set(d.id, { tone: "bad", note: d.reason === "power" ? "loses power" : d.reason === "runs_on" ? "stops" : "cut off" });
+    if (here.has(d.id)) nodes.set(d.id, { tone: "bad", note: d.reason === "power" ? tr("loses power") : d.reason === "runs_on" ? tr("stops") : tr("cut off") });
     else if (at(d.id)) guests.set(at(d.id), (guests.get(at(d.id)) ?? 0) + 1);
   }
-  for (const d of im.degraded) if (here.has(d.id) && !nodes.has(d.id)) nodes.set(d.id, { tone: "warn", note: "loses a spare" });
+  for (const d of im.degraded) if (here.has(d.id) && !nodes.has(d.id)) nodes.set(d.id, { tone: "warn", note: tr("loses a spare") });
   for (const [id, n] of guests) {
     const m = nodes.get(id);
-    if (m) m.note += ` +${plural(n, "guest")}`;
-    else if (id !== subject) nodes.set(id, { tone: "warn", note: `${plural(n, "guest")} stop` });
+    if (m) m.note += ` +${tn(n, "{n} guest", "{n} guests")}`;
+    else if (id !== subject) nodes.set(id, { tone: "warn", note: tn(n, "{n} guest stop", "{n} guests stop") });
   }
-  if (here.has(subject)) nodes.set(subject, { tone: "bad", note: guests.has(subject) ? `goes down +${plural(guests.get(subject)!, "guest")}` : "goes down" });
+  if (here.has(subject)) nodes.set(subject, { tone: "bad", note: guests.has(subject) ? `${tr("goes down")} +${tn(guests.get(subject)!, "{n} guest", "{n} guests")}` : tr("goes down") });
   const links = new Map<string, Tone>();
   // A cable is lost when what it hangs from is: the subject, or a device cut off with it.
   for (const l of t.links) {
@@ -280,7 +279,7 @@ export function vlanView(r: IPAMReport, v: number, t: Topology, devices: DeviceD
     }
     const all = n.untagged + n.tagged;
     if (all === 0 || !t.nodes.some((x) => x.id === s.id)) continue;
-    nodes.set(s.id, { tone: "on", note: n.untagged && n.tagged ? `${all} ports, ${n.tagged} tagged` : plural(all, n.tagged ? "tagged port" : "untagged port") });
+    nodes.set(s.id, { tone: "on", note: n.untagged && n.tagged ? tr("{all} ports, {n} tagged", { all, n: n.tagged }) : n.tagged ? tn(all, "{n} tagged port", "{n} tagged ports") : tn(all, "{n} untagged port", "{n} untagged ports") });
   }
   const guests = new Map<string, number>();
   for (const d of r.vlans.find((x) => x.id === v)?.devices ?? []) {
@@ -291,7 +290,7 @@ export function vlanView(r: IPAMReport, v: number, t: Topology, devices: DeviceD
   }
   for (const [id, n] of guests) {
     const m = nodes.get(id)!;
-    nodes.set(id, { ...m, note: [m.note, `${plural(n, "guest")} on it`].filter(Boolean).join(", ") });
+    nodes.set(id, { ...m, note: [m.note, tn(n, "{n} guest on it", "{n} guests on it")].filter(Boolean).join(", ") });
   }
   return { nodes, links, tags, oneSided };
 }
@@ -302,7 +301,7 @@ const hex = (s: string) => s.toLowerCase().replace(/[^0-9a-f]/g, "");
  * however it's written (02:00:00, 0200.00, 020000). */
 export function findsHardware(q: string, d: DeviceDTO | undefined): string | undefined {
   if (!d || !q) return undefined;
-  if (q.length >= 3 && d.serial?.toLowerCase().includes(q)) return `serial ${d.serial}`;
+  if (q.length >= 3 && d.serial?.toLowerCase().includes(q)) return tr("serial {serial}", { serial: d.serial });
   const h = hex(q);
   if (h.length >= 4 && /^[0-9a-f:.\-\s]+$/.test(q)) {
     const mac = d.macs?.find((m) => hex(m).includes(h));

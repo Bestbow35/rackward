@@ -3889,7 +3889,7 @@ export const api = {
 };
 
 /** Words for a guest's kind, and whether its ID is worth showing (a Proxmox VMID, not a UUID or a name). */
-export const guestWord: Record<string, string> = { vm: "VM", lxc: "LXC", container: "container", app: "app" };
+export const guestWord: Record<string, string> = { vm: "VM", lxc: "LXC", container: tr("container"), app: tr("app") };
 export function guestIdShown(g: { guest_id?: string; name?: string }): string {
   const id = g.guest_id ?? "";
   return id && id !== g.name && id.length <= 8 ? id : "";

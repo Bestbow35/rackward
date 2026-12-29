@@ -7,6 +7,7 @@
 import type { Edge } from "@xyflow/react";
 import type { End, LinkSource, NoData, TopoLink, WirelessLink } from "./api";
 import type { BundleRoute, Route } from "./cableRoutes";
+import { t, tc, tn } from "./i18n";
 import type { Tone } from "./mapLens";
 import type { Fold } from "./fold";
 
@@ -102,7 +103,7 @@ function sideLabel(ends: End[]): string {
     const names = [...new Set(ends.map((e) => e.interface).filter(Boolean))];
     if (names.length === 0) return "";
     if (names.length === 1) return first.ports?.length === ends.length && ends.length <= FEW ? first.ports.join(", ") : names[0]!;
-    return `${names.length} ports`;
+    return tn(names.length, "{n} port", "{n} ports");
   }
   return portText(first);
 }
@@ -178,9 +179,9 @@ export function buildEdges(links: TopoLink[]): LinkEdge[] {
  * cable shows its speed even when it's an ordinary one. */
 export function midText(d: LinkEdgeData, lit: boolean): string {
   if (d.fold) return "";
-  if (d.down) return "down";
+  if (d.down) return tc("status", "down");
   const count = d.links.length;
-  if (d.partial) return `${d.downs} of ${count} down`;
+  if (d.partial) return t("{n} of {all} down", { n: d.downs, all: count });
   if (!(count > 1 || d.speedMbps >= 10000 || lit)) return "";
   return [count > 1 ? `×${count}` : "", formatSpeed(d.speedMbps)].filter(Boolean).join(" · ");
 }

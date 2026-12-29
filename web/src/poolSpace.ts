@@ -1,4 +1,5 @@
 // A pool's space as its NAS shows it. TrueNAS gives what can be used, parity left out, in TiB (decision 0123).
+import { t } from "./i18n";
 
 const UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
 
@@ -24,5 +25,5 @@ export function poolSpace(detail: Record<string, unknown> | undefined): PoolSpac
   const { usable, used, available } = detail ?? {};
   if (typeof usable !== "number" || typeof used !== "number" || typeof available !== "number" || !(usable > 0)) return undefined;
   const [i, j] = [unitOf(used), unitOf(usable)];
-  return { used: i === j ? `${scaled(used, i)} of ${binary(usable)}` : `${binary(used)} of ${binary(usable)}`, free: `${binary(available)} free`, total: binary(usable) };
+  return { used: i === j ? t("{used} of {total}", { used: scaled(used, i), total: binary(usable) }) : t("{used} of {total}", { used: binary(used), total: binary(usable) }), free: t("{size} free", { size: binary(available) }), total: binary(usable) };
 }

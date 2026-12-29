@@ -5,8 +5,11 @@ import { useEffect, useState } from "react";
 import { api, type BMCHost, type BMCRef, type RackItem, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, controllerKind, hostCandidates, hostName, maybeBmc, type HostChoice } from "./bmc";
 import { useGear } from "./gear";
+import { tr } from "./i18n";
+import { rich } from "./rich";
 import { href } from "./route";
 import { useCanEdit } from "./role";
+import { statusWord } from "./status";
 
 export interface BmcSubject {
   id: string;
@@ -80,7 +83,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
   const rackOf = new Map(items.map((x) => [x.it.id, x.rack]));
   const hostChoices: HostChoice[] =
     pick === "host"
-      ? hostCandidates(d, nodes, items.map((x) => x.it), (it) => rackOf.get(it.id) ?? "a rack")
+      ? hostCandidates(d, nodes, items.map((x) => x.it), (it) => rackOf.get(it.id) ?? tr("a rack"))
       : [];
 
   const save = () => {
@@ -93,30 +96,30 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
   if (!edits && !d.bmc && !d.bmc_of) return null; // only the question whose it is
   return (
     <section className="sp-sec bmc-sec">
-      <h3>Management</h3>
+      <h3>{tr("Management")}</h3>
       {d.bmc ? (
         <div className="bmc-row">
           <span className="bmc-chip">{kindHere}</span>
           <span className="bmc-what">
             {link(d.bmc.device_id, d.bmc.name)}
             <small className="muted">
-              <span className={`dot dot-${d.bmc.status}`} /> {d.bmc.status}
+              <span className={`dot dot-${d.bmc.status}`} /> {statusWord(d.bmc.status)}
               {d.bmc.mgmt_ip && d.bmc.mgmt_ip !== d.bmc.name ? ` · ${d.bmc.mgmt_ip}` : ""}
             </small>
           </span>
           <span className="bmc-actions">
             {d.bmc.mgmt_ip && (
-              <a className="button small" href={`https://${d.bmc.mgmt_ip}`} target="_blank" rel="noreferrer noopener" title={`Open the ${kindHere} web page`}>
-                Open {kindHere} ↗
+              <a className="button small" href={`https://${d.bmc.mgmt_ip}`} target="_blank" rel="noreferrer noopener" title={tr("Open the {kind} web page", { kind: kindHere })}>
+                {tr("Open {what}", { what: kindHere })} ↗
               </a>
             )}
             {edits && (
               <>
                 <button className="small" onClick={() => (setPick("ctl"), setChoice(d.bmc!.device_id))}>
-                  Change
+                  {tr("Change")}
                 </button>
                 <button className="small" disabled={busy} onClick={() => void run(() => api.clearBmc(d.bmc!.device_id))}>
-                  Remove
+                  {tr("Remove")}
                 </button>
               </>
             )}
@@ -127,30 +130,30 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
           <span className="bmc-chip">{kindHere}</span>
           <span className="bmc-what">
             <span>
-              The {kindHere} of {d.bmc_of.device_id ? link(d.bmc_of.device_id, hostName(d.bmc_of)) : <strong>{hostName(d.bmc_of)}</strong>}
+              {rich("The {kind} of {host}", { kind: kindHere, host: d.bmc_of.device_id ? link(d.bmc_of.device_id, hostName(d.bmc_of)) : <strong>{hostName(d.bmc_of)}</strong> })}
             </span>
-            {!d.bmc_of.device_id && <small className="muted">a server in a rack that isn't on the network</small>}
+            {!d.bmc_of.device_id && <small className="muted">{tr("a server in a rack that isn't on the network")}</small>}
           </span>
           {edits && <span className="bmc-actions">
             <button className="small" onClick={() => setPick("host")}>
-              Change
+              {tr("Change")}
             </button>
-            <button className="small" disabled={busy} onClick={() => void run(() => api.clearBmc(d.id))} title="This device isn't a management controller">
-              Not a controller
+            <button className="small" disabled={busy} onClick={() => void run(() => api.clearBmc(d.id))} title={tr("This device isn't a management controller")}>
+              {tr("Not a controller")}
             </button>
           </span>}
         </div>
       ) : serverish(d.kind) ? (
         <div className="bmc-row empty">
-          <span className="muted">No {kindHere === "BMC" ? "iLO / iDRAC" : kindHere} set for this server.</span>
-          {!pick && <button onClick={() => setPick("ctl")}>Set its {kindHere === "BMC" ? "iLO / iDRAC" : kindHere}…</button>}
+          <span className="muted">{tr("No {kind} set for this server.", { kind: kindHere === "BMC" ? "iLO / iDRAC" : kindHere })}</span>
+          {!pick && <button onClick={() => setPick("ctl")}>{tr("Set its {kind}…", { kind: kindHere === "BMC" ? "iLO / iDRAC" : kindHere })}</button>}
         </div>
       ) : (
         <div className="bmc-row empty">
-          {maybeBmc(d) && <span className="muted">{d.vendor}: this may be a server's {kindHere}.</span>}
+          {maybeBmc(d) && <span className="muted">{tr("{vendor}: this may be a server's {kind}.", { vendor: d.vendor ?? "", kind: kindHere })}</span>}
           {!pick && (
             <button className={maybeBmc(d) ? "" : "linklike small"} onClick={() => setPick("host")}>
-              {maybeBmc(d) ? `It's the ${kindHere} of…` : "Is this an iLO / iDRAC? Say whose…"}
+              {maybeBmc(d) ? tr("It's the {kind} of…", { kind: kindHere }) : tr("Is this an iLO / iDRAC? Say whose…")}
             </button>
           )}
         </div>
@@ -159,13 +162,13 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
       {pick && (
         <div className="bmc-pick">
           <label>
-            {pick === "ctl" ? `Which device is this server's ${kindHere === "BMC" ? "iLO / iDRAC" : kindHere}?` : `Which server is this the ${kindHere} of?`}
+            {pick === "ctl" ? tr("Which device is this server's {kind}?", { kind: kindHere === "BMC" ? "iLO / iDRAC" : kindHere }) : tr("Which server is this the {kind} of?", { kind: kindHere })}
             <select value={choice} onChange={(e) => setChoice(e.target.value)} autoFocus>
-              <option value="">Choose…</option>
+              <option value="">{tr("Choose…")}</option>
               {pick === "ctl" ? (
                 <>
                   {ctlChoices.some((c) => c.suggested) && (
-                    <optgroup label="Likely">
+                    <optgroup label={tr("Likely")}>
                       {ctlChoices
                         .filter((c) => c.suggested)
                         .map(({ n }) => (
@@ -177,7 +180,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
                         ))}
                     </optgroup>
                   )}
-                  <optgroup label="Other devices">
+                  <optgroup label={tr("Other devices")}>
                     {ctlChoices
                       .filter((c) => !c.suggested)
                       .map(({ n }) => (
@@ -192,7 +195,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
               ) : (
                 <>
                   {hostChoices.some((c) => c.suggested) && (
-                    <optgroup label="Likely">
+                    <optgroup label={tr("Likely")}>
                       {hostChoices
                         .filter((c) => c.suggested)
                         .map((c) => (
@@ -202,7 +205,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
                         ))}
                     </optgroup>
                   )}
-                  <optgroup label="Servers">
+                  <optgroup label={tr("Servers")}>
                     {hostChoices
                       .filter((c) => !c.suggested)
                       .map((c) => (
@@ -217,8 +220,8 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
           </label>
           <p className="muted small">
             {pick === "ctl"
-              ? "Pick the device the switch sees on the management port (often a client with the server's brand)."
-              : "A server that's off still counts: pick it from your racks. Its rack drawing gets this as its management port."}
+              ? tr("Pick the device the switch sees on the management port (often a client with the server's brand).")
+              : tr("A server that's off still counts: pick it from your racks. Its rack drawing gets this as its management port.")}
           </p>
           {err && (
             <p className="error" role="alert">
@@ -227,9 +230,9 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
           )}
           <span className="row">
             <button className="primary" disabled={busy || !choice} onClick={() => void save()}>
-              Save
+              {tr("Save")}
             </button>
-            <button onClick={() => (setPick(""), setChoice(""), setErr(""))}>Cancel</button>
+            <button onClick={() => (setPick(""), setChoice(""), setErr(""))}>{tr("Cancel")}</button>
           </span>
         </div>
       )}

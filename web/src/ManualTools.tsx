@@ -5,19 +5,21 @@ import { createPortal } from "react-dom";
 import { api, manualKinds, type DeviceDetail, type DeviceDTO, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
 import { gearLibrary, gearName, isNetwork, sockets, type Gear } from "./gear";
 import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
+import { t, tc, tn } from "./i18n";
+import { rich } from "./rich";
 import { APPick, WifiForm, useDevices } from "./WifiForm";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { forAdmins } from "./role";
 
 const kindLabel: Record<string, string> = {
-  unmanaged: "unmanaged switch",
-  switch: "switch",
-  router: "router",
-  ap: "access point",
-  server: "server",
+  unmanaged: t("unmanaged switch"),
+  switch: t("switch"),
+  router: t("router"),
+  ap: t("access point"),
+  server: t("server"),
   nas: "NAS",
-  client: "client",
-  other: "other",
+  client: t("client"),
+  other: tc("device", "other"),
 };
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -29,7 +31,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal card" role="dialog" aria-modal="true" aria-label={title}>
-        <button className="close" onClick={onClose} aria-label="Close">
+        <button className="close" onClick={onClose} aria-label={t("Close")}>
           ×
         </button>
         <h3>{title}</h3>
@@ -60,9 +62,9 @@ export function Confirm({ title, text, action, onYes, onClose }: { title: string
               .catch((e: Error) => (setErr(e.message), setBusy(false)));
           }}
         >
-          {busy ? "Working…" : action}
+          {busy ? t("Working…") : action}
         </button>
-        <button onClick={onClose}>Cancel</button>
+        <button onClick={onClose}>{t("Cancel")}</button>
       </div>
     </Modal>,
     document.body,
@@ -124,13 +126,13 @@ export function DevicePick({ id, nodes, value, onChange, exclude, optional }: { 
   };
   return (
     <select id={id} value={value} onChange={(e) => pick(e.target.value)} required={!optional}>
-      <option value="">Choose a device…</option>
+      <option value="">{t("Choose a device…")}</option>
       {others.length === 0 ? (
         onMap.map(option)
       ) : (
         <>
-          <optgroup label="On the map">{onMap.map(option)}</optgroup>
-          <optgroup label="Not on the map yet">{others.map(option)}</optgroup>
+          <optgroup label={t("On the map")}>{onMap.map(option)}</optgroup>
+          <optgroup label={t("Not on the map yet")}>{others.map(option)}</optgroup>
         </>
       )}
     </select>
@@ -141,7 +143,7 @@ export function PortPick({ id, deviceID, value, onChange }: { id: string; device
   const ports = usePorts(deviceID);
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={!deviceID}>
-      <option value="">port unknown</option>
+      <option value="">{t("port unknown")}</option>
       {ports.map((p) => (
         <option key={p.name} value={p.name}>
           {p.label}
@@ -222,7 +224,7 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
         try {
           await api.setWiFi(id, on);
         } catch (x) {
-          setErr(`The device was added, but not its Wi-Fi: ${(x as Error).message}`);
+          setErr(t("The device was added, but not its Wi-Fi: {error}", { error: (x as Error).message }));
           setBusy(false);
           return;
         }
@@ -230,7 +232,7 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
         try {
           await api.addCable({ device_id: to, interface: toPort || undefined }, { device_id: id, interface: d.ports > 0 ? myPort : undefined });
         } catch (x) {
-          setErr(`The device was added, but not the cable: ${(x as Error).message}`);
+          setErr(t("The device was added, but not the cable: {error}", { error: (x as Error).message }));
           setBusy(false);
           return;
         }
@@ -243,10 +245,10 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
   };
 
   return (
-    <Modal title={edit ? `Edit ${edit.name}` : from ? "Add to the map" : "Add a device by hand"} onClose={close}>
+    <Modal title={edit ? t("Edit {name}", { name: edit.name }) : from ? t("Add to the map") : t("Add a device by hand")} onClose={close}>
       <p className="muted small">
-        For things no source can see: a dumb switch, a patch panel's far end, a device without an API. Discovery never changes or removes it.
-        {from && " Can a source read it? Then add it under Sources instead, and pick it as this hardware's linked device: added here too, it would be on the map twice."}
+        {t("For things no source can see: a dumb switch, a patch panel's far end, a device without an API. Discovery never changes or removes it.")}
+        {from && ` ${t("Can a source read it? Then add it under Sources instead, and pick it as this hardware's linked device: added here too, it would be on the map twice.")}`}
       </p>
       {draft.restored && (
         <DraftNote
@@ -259,23 +261,23 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           <div className="ms-wide gear-model">
             {d.gear ? (
               <p>
-                <strong>{exact || d.gear}</strong> <span className="muted">{d.ports === 1 ? "1 port, in its place" : `${d.ports} ports, in their places`}</span>
+                <strong>{exact || d.gear}</strong> <span className="muted">{d.ports === 1 ? t("1 port, in its place") : t("{n} ports, in their places", { n: d.ports })}</span>
               </p>
             ) : (
-              <p className="muted small">With its exact model, every port is drawn where it is. No model? Fill in the number of ports.</p>
+              <p className="muted small">{t("With its exact model, every port is drawn where it is. No model? Fill in the number of ports.")}</p>
             )}
             <span className="row">
               <button type="button" onClick={() => setPicking(true)}>
-                {d.gear ? "Change model" : "Choose the exact model"}
+                {d.gear ? t("Change model") : t("Choose the exact model")}
               </button>
               {d.gear ? (
                 <button type="button" onClick={noModel}>
-                  Without a model
+                  {t("Without a model")}
                 </button>
               ) : (
                 [5, 8, 16, 24].map((n) => (
                   <button type="button" key={n} aria-pressed={d.kind === "unmanaged" && d.ports === n} onClick={() => setD({ ...d, kind: "unmanaged", ports: n })}>
-                    {n}-port switch
+                    {t("{n}-port switch", { n })}
                   </button>
                 ))
               )}
@@ -283,11 +285,11 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           </div>
         )}
         <label className="ms-wide" htmlFor="md-name">
-          Name *
+          {t("Name *")}
           <input id="md-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} required maxLength={100} autoFocus />
         </label>
         <label htmlFor="md-kind">
-          Kind
+          {t("Kind")}
           <select id="md-kind" value={d.kind} onChange={(e) => setD({ ...d, kind: e.target.value as DeviceKind })}>
             {manualKinds.map((k) => (
               <option key={k} value={k}>
@@ -297,55 +299,55 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           </select>
         </label>
         <label htmlFor="md-ports">
-          Ports
+          {t("Ports")}
           <input id="md-ports" type="number" min={0} max={96} value={d.ports} disabled={!!d.gear} onChange={(e) => setD({ ...d, ports: Math.max(0, Math.min(96, Number(e.target.value) || 0)) })} />
-          <span className="muted small">0 = not known. Named Port1…PortN.</span>
+          <span className="muted small">{t("0 = not known. Named Port1…PortN.")}</span>
         </label>
         <label htmlFor="md-vendor">
-          Vendor
+          {t("Vendor")}
           <input id="md-vendor" value={d.vendor} onChange={(e) => setD({ ...d, vendor: e.target.value })} maxLength={100} />
         </label>
         <label htmlFor="md-model">
-          Model
+          {t("Model")}
           <input id="md-model" value={d.model} onChange={(e) => setD({ ...d, model: e.target.value })} maxLength={100} />
         </label>
         <label className="ms-wide" htmlFor="md-ip">
-          Management IP
-          <input id="md-ip" value={d.mgmt_ip} onChange={(e) => setD({ ...d, mgmt_ip: e.target.value })} placeholder="optional" />
+          {t("Management IP")}
+          <input id="md-ip" value={d.mgmt_ip} onChange={(e) => setD({ ...d, mgmt_ip: e.target.value })} placeholder={t("optional")} />
         </label>
         {!edit && !from && (
           <>
             <h4 className="ms-wide ms-join">
-              Connect it (optional)
-              <span className="seg" role="group" aria-label="Connected by">
+              {t("Connect it (optional)")}
+              <span className="seg" role="group" aria-label={t("Connected by")}>
                 <button type="button" aria-pressed={!air} onClick={() => setAir(false)}>
-                  Cable
+                  {t("Cable")}
                 </button>
                 <button type="button" aria-pressed={air} onClick={() => setAir(true)}>
-                  Wi-Fi
+                  {t("Wi-Fi")}
                 </button>
               </span>
             </h4>
             {air ? (
               <label htmlFor="md-ap" className="ms-wide">
-                Access point
+                {t("Access point")}
                 <APPick optional id="md-ap" value={on} onChange={setOn} />
               </label>
             ) : (
               <>
                 <label htmlFor="md-to">
-                  To device
+                  {t("To device")}
                   <DevicePick optional id="md-to" nodes={nodes} value={to} onChange={(v) => (setTo(v), setToPort(""))} />
                 </label>
                 <label htmlFor="md-to-port">
-                  Its port
+                  {t("Its port")}
                   <PortPick id="md-to-port" deviceID={to} value={toPort} onChange={setToPort} />
                 </label>
               </>
             )}
             {!air && d.ports > 0 && to && (
               <label htmlFor="md-my-port">
-                Port on this device
+                {t("Port on this device")}
                 <select id="md-my-port" value={myPort} onChange={(e) => setMyPort(e.target.value)}>
                   {Array.from({ length: d.ports }, (_, i) => `Port${i + 1}`).map((p) => (
                     <option key={p}>{p}</option>
@@ -360,18 +362,18 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           {edit ? (
             <>
               <button type="submit" className="primary">
-                Done
+                {tc("button", "Done")}
               </button>
               <SaveStatus state={saver.state} error={saver.error} />
-              {saver.invalid && <span className="warn-text small">Not saved until it has a name.</span>}
+              {saver.invalid && <span className="warn-text small">{t("Not saved until it has a name.")}</span>}
             </>
           ) : (
             <>
               <button type="submit" className="primary" disabled={busy || !d.name.trim()}>
-                {busy ? "Saving…" : "Add"}
+                {busy ? t("Saving…") : t("Add")}
               </button>
-              <button type="button" onClick={() => (draft.clear(), onClose())} title="Close and forget what was typed">
-                Discard
+              <button type="button" onClick={() => (draft.clear(), onClose())} title={t("Close and forget what was typed")}>
+                {t("Discard")}
               </button>
             </>
           )}
@@ -382,7 +384,7 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
 }
 
 const CABLE_SPEEDS: { label: string; mbps: number }[] = [
-  { label: "Unknown / from ports", mbps: 0 },
+  { label: t("Unknown / from ports"), mbps: 0 },
   { label: "100 Mbps", mbps: 100 },
   { label: "1 Gbps", mbps: 1000 },
   { label: "2.5 Gbps", mbps: 2500 },
@@ -418,30 +420,30 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
     }
   };
   return (
-    <Modal title="Add a cable by hand" onClose={onClose}>
+    <Modal title={t("Add a cable by hand")} onClose={onClose}>
       <p className="muted small">
-        A cable added by hand wins its ports: discovery won't put another link there, and never removes it. Leave a port unknown if you don't know it.
+        {t("A cable added by hand wins its ports: discovery won't put another link there, and never removes it. Leave a port unknown if you don't know it.")}
       </p>
       {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setA(from ?? ""), setAp(""), setB(""), setBp(""), setSpeedMbps(0))} />}
       <form className="ms-grid" onSubmit={save}>
         <label htmlFor="mc-a">
-          From
+          {t("From")}
           <DevicePick id="mc-a" nodes={nodes} value={a} onChange={(v) => (setA(v), setAp(""))} />
         </label>
         <label htmlFor="mc-ap">
-          Port
+          {t("Port")}
           <PortPick id="mc-ap" deviceID={a} value={ap} onChange={setAp} />
         </label>
         <label htmlFor="mc-b">
-          To
+          {t("To")}
           <DevicePick id="mc-b" nodes={nodes} value={b} onChange={(v) => (setB(v), setBp(""))} exclude={a} />
         </label>
         <label htmlFor="mc-bp">
-          Port
+          {t("Port")}
           <PortPick id="mc-bp" deviceID={b} value={bp} onChange={setBp} />
         </label>
         <label htmlFor="mc-speed" className="ms-wide">
-          Link speed (optional)
+          {t("Link speed (optional)")}
           <select id="mc-speed" value={speedMbps} onChange={(e) => setSpeedMbps(Number(e.target.value))}>
             {CABLE_SPEEDS.map((s) => (
               <option key={s.mbps} value={s.mbps}>
@@ -453,10 +455,10 @@ export function CableForm({ nodes, from, onClose, onDone }: { nodes: TopoNode[];
         {err && <p className="error ms-wide">{err}</p>}
         <div className="svc-actions ms-wide">
           <button type="submit" className="primary" disabled={busy || !a || !b}>
-            {busy ? "Saving…" : "Add cable"}
+            {busy ? t("Saving…") : t("Add cable")}
           </button>
-          <button type="button" onClick={() => (draft.clear(), onClose())} title="Close and forget what was picked">
-            Discard
+          <button type="button" onClick={() => (draft.clear(), onClose())} title={t("Close and forget what was picked")}>
+            {t("Discard")}
           </button>
         </div>
       </form>
@@ -521,39 +523,46 @@ function Suggestions({ version, onChanged, onSelect }: { version: number; onChan
   };
 
   return (
-    <section className="suggest" aria-label="Suggested unmanaged switches">
+    <section className="suggest" aria-label={t("Suggested unmanaged switches")}>
       <button className="feed-head" onClick={toggle} aria-expanded={open}>
-        Possible unmanaged switch{list.length > 1 ? "es" : ""} <span className="muted">({list.length})</span>
+        {tn(list.length, "Possible unmanaged switch", "Possible unmanaged switches")} <span className="muted">({list.length})</span>
         <span className="chev">{open ? "▾" : "▸"}</span>
       </button>
       {open && (
         <ul className="sug-list">
           {list.map((s) => {
-            const what = [...s.devices.map((d) => d.name), ...(s.unknown > 0 ? [`${s.unknown} unknown MAC${s.unknown > 1 ? "s" : ""}`] : [])];
+            const what = [...s.devices.map((d) => d.name), ...(s.unknown > 0 ? [tn(s.unknown, "{n} unknown MAC", "{n} unknown MACs")] : [])];
             return (
               <li key={s.id}>
                 <div>
-                  <button className="linklike" onClick={() => onSelect(s.switch.device_id)}>
-                    {s.switch_name}
-                  </button>{" "}
-                  <span className="mono">{s.switch.label}</span> holds {what.join(", ")}, with no cable or LLDP to any of them.
+                  {rich("{port} holds {what}, with no cable or LLDP to any of them.", {
+                    port: (
+                      <>
+                        <button className="linklike" onClick={() => onSelect(s.switch.device_id)}>
+                          {s.switch_name}
+                        </button>{" "}
+                        <span className="mono">{s.switch.label}</span>
+                      </>
+                    ),
+                    what: what.join(", "),
+                  })}
                 </div>
                 <div className="row">
                   <input
-                    aria-label="Name for the unmanaged switch"
-                    placeholder={`Unmanaged switch (${s.switch_name} ${s.switch.interface})`}
+                    aria-label={t("Name for the unmanaged switch")}
+                    placeholder={t("Unmanaged switch ({name} {port})", { name: s.switch_name, port: s.switch.interface })}
                     value={names[s.id] ?? ""}
                     onChange={(e) => setNames({ ...names, [s.id]: e.target.value })}
                     maxLength={100}
                   />
-                  <button disabled={busy !== ""} onClick={() => setPicking(s.id)} title="Its exact model, if you know it">
-                    {models[s.id] ? gearName(models[s.id]!) : "Which model?"}
+                  <button disabled={busy !== ""} onClick={() => setPicking(s.id)} title={t("Its exact model, if you know it")}>
+                    {models[s.id] ? gearName(models[s.id]!) : t("Which model?")}
                   </button>
                   <button className="primary" disabled={busy !== ""} onClick={() => void act(s, true)}>
-                    Accept
+                    {t("Accept")}
                   </button>
-                  <button disabled={busy !== ""} onClick={() => void act(s, false)} title="Not a switch (e.g. a device with two MACs): don't suggest this port again">
-                    Dismiss
+                  <button disabled={busy !== ""} onClick={() => void act(s, false)} title={t("Not a switch (e.g. a device with two MACs): don't suggest this port again")}>
+                    {tc("suggestion", "Dismiss")}
                   </button>
                 </div>
               </li>
@@ -561,7 +570,7 @@ function Suggestions({ version, onChanged, onSelect }: { version: number; onChan
           })}
           {err && <li className="error">{err}</li>}
           {picking && (
-            <Modal title="Which switch is it?" onClose={() => setPicking("")}>
+            <Modal title={t("Which switch is it?")} onClose={() => setPicking("")}>
               <PickStep only={(g) => g.kind === "switch"} onPick={(g) => (setModels({ ...models, [picking]: g }), setPicking(""))} onBack={() => setPicking("")} />
             </Modal>
           )}
@@ -587,8 +596,8 @@ export function RenameForm({ d, onClose, onDone }: { d: DeviceDetail; onClose: (
       .catch((e: Error) => (setErr(e.message), setBusy(false)));
   };
   return (
-    <Modal title={`Rename ${d.name}`} onClose={onClose}>
-      <p className="muted small">Only Rackward uses this name. Nothing changes on the device, and scans keep it.</p>
+    <Modal title={t("Rename {name}", { name: d.name })} onClose={onClose}>
+      <p className="muted small">{t("Only Rackward uses this name. Nothing changes on the device, and scans keep it.")}</p>
       <form
         className="ms-grid"
         onSubmit={(e) => {
@@ -597,24 +606,24 @@ export function RenameForm({ d, onClose, onDone }: { d: DeviceDetail; onClose: (
         }}
       >
         <label className="ms-wide">
-          Name
+          {t("Name")}
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
         </label>
         {isRenamed(d) && (
-          <p className="ms-wide muted small">{d.reported_name ? `Its source calls it “${d.reported_name}”.` : "Its source gives it no name."}</p>
+          <p className="ms-wide muted small">{d.reported_name ? t("Its source calls it “{name}”.", { name: d.reported_name }) : t("Its source gives it no name.")}</p>
         )}
         {err && <p className="error ms-wide">{err}</p>}
         <div className="svc-actions ms-wide">
           <button className="primary" disabled={busy || !name.trim() || name.trim() === d.name}>
-            {busy ? "Saving…" : "Save"}
+            {busy ? t("Saving…") : t("Save")}
           </button>
           {isRenamed(d) && (
             <button type="button" disabled={busy} onClick={() => save("")}>
-              Use the source's name
+              {t("Use the source's name")}
             </button>
           )}
           <button type="button" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -628,7 +637,7 @@ function Rename({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)}>Rename…</button>
+      <button onClick={() => setOpen(true)}>{t("Rename…")}</button>
       {open && createPortal(<RenameForm d={d} onClose={() => setOpen(false)} onDone={() => (setOpen(false), onDone())} />, document.body)}
     </>
   );
@@ -645,21 +654,21 @@ function ManualActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; no
   return (
     <>
       <div className="row">
-        {manual && <span className="tag">added by hand</span>}
-        {manual && <button onClick={() => setEditing(true)}>Edit</button>}
-        <button onClick={() => setCable(true)}>Add cable…</button>
-        {!d.wireless.some((w) => w.device_id === d.id) && <button onClick={() => setWifi(true)}>Add Wi-Fi…</button>}
+        {manual && <span className="tag">{t("added by hand")}</span>}
+        {manual && <button onClick={() => setEditing(true)}>{t("Edit")}</button>}
+        <button onClick={() => setCable(true)}>{t("Add cable…")}</button>
+        {!d.wireless.some((w) => w.device_id === d.id) && <button onClick={() => setWifi(true)}>{t("Add Wi-Fi…")}</button>}
         {manual && (
           <button className="danger" onClick={() => setRemoving(true)}>
-            Remove
+            {t("Remove")}
           </button>
         )}
       </div>
       {removing && (
         <Confirm
-          title={`Remove ${d.name}?`}
-          text="Its cables and Wi-Fi added by hand go with it."
-          action="Remove"
+          title={t("Remove {name}?", { name: d.name })}
+          text={t("Its cables and Wi-Fi added by hand go with it.")}
+          action={t("Remove")}
           onYes={() => api.removeDevice(d.id).then(onRemoved)}
           onClose={() => setRemoving(false)}
         />
@@ -677,11 +686,11 @@ function RemoveCable({ id, onDone }: { id: string; onDone: () => void }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <button className="small" title="Remove this cable (added by hand)" onClick={() => setAsking(true)}>
-        Remove
+      <button className="small" title={t("Remove this cable (added by hand)")} onClick={() => setAsking(true)}>
+        {t("Remove")}
       </button>
       {asking && (
-        <Confirm title="Remove this cable?" text="It was added by hand: discovery won't bring it back." action="Remove" onYes={() => api.removeCable(id).then(onDone)} onClose={() => setAsking(false)} />
+        <Confirm title={t("Remove this cable?")} text={t("It was added by hand: discovery won't bring it back.")} action={t("Remove")} onYes={() => api.removeCable(id).then(onDone)} onClose={() => setAsking(false)} />
       )}
     </>
   );

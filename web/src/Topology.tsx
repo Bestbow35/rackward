@@ -21,16 +21,17 @@ import "@xyflow/react/dist/style.css";
 
 import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type Point, type ServiceDTO, type End, type Ports, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
 import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
-import { t } from "./i18n";
 import { CardEdit, type CardEditor } from "./CardLists";
 import { canFront, compactKinds, DeviceNodeView, frontText, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
 import { speedBands, speedColor, UNKNOWN_SPEED } from "./cables";
+import { tc, tn, tr } from "./i18n";
 import { BundleEdgeView, LinkEdgeView, look, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
 import { buildEdges, foldEdge, midText, wifiEdges, type BundleEdge, type BundleEdgeData, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
 import { routeCables, type BundleRoute, type Route } from "./cableRoutes";
 import { frontOf, frontRooms, plugInto, HEAD_H, type Front } from "./front";
 import { CoveredPorts, FrontDefs } from "./FrontView";
 import { folded, foldClients, type Fold } from "./fold";
+import { rich } from "./rich";
 import { serverCards, serverPlug } from "./serverCards";
 import { controllerKind } from "./bmc";
 import {
@@ -68,6 +69,7 @@ import { DeviceIcon } from "./DevicePictureView";
 import { KindIcon } from "./KindIcon";
 import { SidePanel, type WiFiPlace } from "./SidePanel";
 import { CableForm, DeviceForm, SuggestionsCard } from "./ManualTools";
+import { statusText } from "./status";
 import { WifiForm } from "./WifiForm";
 import { useStream } from "./useStream";
 import { timeAgo } from "./time";
@@ -88,6 +90,22 @@ const joins = (t: Topo) => [...t.links, ...t.wireless.map((w) => ({ a: { device_
 
 /** A cell of an access point's Wi-Fi group: a Wi-Fi pill is 35 px tall and 120–200 px wide by its name, so
  * every cell is as wide as the widest pill. Columns then stay put whatever names join or leave. */
+/** What the map library says itself: its zoom buttons and the overview. */
+const flowLabels = {
+  "controls.ariaLabel": tr("Control Panel"),
+  "controls.zoomIn.ariaLabel": tr("Zoom In"),
+  "controls.zoomOut.ariaLabel": tr("Zoom Out"),
+  "minimap.ariaLabel": tr("Mini Map"),
+};
+
+/** Where a Wi-Fi group can stand beside its access point. */
+const sides = {
+  above: { label: tc("side", "Above"), put: tr("Put it above {name}, centred") },
+  below: { label: tc("side", "Below"), put: tr("Put it below {name}, centred") },
+  left: { label: tc("side", "Left"), put: tr("Put it to the left of {name}, centred") },
+  right: { label: tc("side", "Right"), put: tr("Put it to the right of {name}, centred") },
+};
+
 const CELL = { w: 200, h: 35 };
 /** How far a Wi-Fi group's frame stands off its cells. */
 const FRAME_PAD = 8;
@@ -342,7 +360,7 @@ function foldMark(f: Fold | undefined, view: View | null): Mark | undefined {
   if (!m.has(f.id)) {
     const marks = f.ids.flatMap((id) => view.nodes.get(id) ?? []);
     const tone = marks.find((x) => x.tone === "bad")?.tone ?? marks.find((x) => x.tone === "warn")?.tone ?? "on";
-    m.set(f.id, marks.length > 0 ? { tone, note: `${marks.length} of ${f.ids.length}` } : undefined);
+    m.set(f.id, marks.length > 0 ? { tone, note: tr("{n} of {all}", { n: marks.length, all: f.ids.length }) } : undefined);
   }
   return m.get(f.id);
 }
@@ -827,11 +845,11 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const finds = (n: { id: string; name: string; mgmt_ip?: string }) => [n.name, n.mgmt_ip].some((x) => x?.toLowerCase().includes(q)) || !!hardware(n.id);
     const here = new Set(topo.nodes.map((n) => n.id));
     return [
-      ...matches.map((n) => ({ ...n, state: statusOf(n), about: [n.mgmt_ip, runs(n.id) && `runs ${runs(n.id)}`, hardware(n.id)], where: "map" as const })),
-      ...hiddenWiFi.filter((n) => !here.has(n.id) && finds(n)).map((n) => ({ ...n, state: statusOf(n), about: [n.mgmt_ip, hardware(n.id), "on Wi-Fi, not shown now"], where: "wifi" as const })),
+      ...matches.map((n) => ({ ...n, state: statusOf(n), about: [n.mgmt_ip, runs(n.id) && tr("runs {what}", { what: runs(n.id) ?? "" }), hardware(n.id)], where: "map" as const })),
+      ...hiddenWiFi.filter((n) => !here.has(n.id) && finds(n)).map((n) => ({ ...n, state: statusOf(n), about: [n.mgmt_ip, hardware(n.id), tr("on Wi-Fi, not shown now")], where: "wifi" as const })),
       ...inventory.devices
         .filter((d) => d.present && !at(d.id) && finds(d))
-        .map((d) => ({ id: d.id, name: d.name, kind: d.kind, mgmt_ip: d.mgmt_ip, state: d.status, about: [d.mgmt_ip, hardware(d.id), "not on the map"], where: "page" as const })),
+        .map((d) => ({ id: d.id, name: d.name, kind: d.kind, mgmt_ip: d.mgmt_ip, state: d.status, about: [d.mgmt_ip, hardware(d.id), tr("not on the map")], where: "page" as const })),
     ].slice(0, 40);
   }, [q, topo, matches, hiddenWiFi, inventory, runs, hardware]);
   useEffect(() => setResultAt(0), [q]);
@@ -858,10 +876,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, [selected, topo, lens, stand]);
   const open = selected && stand(selected);
   const plugs = useMemo(() => {
-    const names = new Map(topo?.nodes.map((n) => [n.id, n.name || n.mgmt_ip || "a device"]));
+    const names = new Map(topo?.nodes.map((n) => [n.id, n.name || n.mgmt_ip || tr("a device")]));
     return new Map([...uplinks(topo?.nodes ?? [], topo?.links ?? [])].flatMap(([id, u]) => {
       const tag = portTag(u.ports);
-      return tag ? [[id, { tag, on: u.on, whole: u.ports.length === 1 && !tag.endsWith("…"), title: `Plugged into ${names.get(u.on)}, ${u.ports.filter(Boolean).join(" and ")}` }] as const] : [];
+      return tag ? [[id, { tag, on: u.on, whole: u.ports.length === 1 && !tag.endsWith("…"), title: tr("Plugged into {device}, {ports}", { device: names.get(u.on) ?? "", ports: u.ports.filter(Boolean).join(` ${tr("and")} `) }) }] as const] : [];
     }));
   }, [topo]);
   // Routers and switches as the hardware they are (decision 0120): each as wide as the room beside it allows. Worked out
@@ -920,7 +938,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const front = hw?.front;
         if (server === n.data.server && front === n.data.front && hw?.x === n.data.frontX && port === n.data.port && more === n.data.details && card === n.data.card && mark === n.data.mark && problem === n.data.problem && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed && locked === (n.draggable === false)) return n;
         const d = n.data.device;
-        const ariaLabel = [d.name || d.mgmt_ip, kindLabel[d.kind] ?? d.kind, statusOf(d), ...(problem?.lines ?? [])].filter(Boolean).join(", ");
+        const ariaLabel = [d.name || d.mgmt_ip, kindLabel[d.kind] ?? d.kind, statusText[statusOf(d)], ...(problem?.lines ?? [])].filter(Boolean).join(", ");
         return { ...n, ariaLabel, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, mark, problem, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, card, wifi, port, server, front, frontX: hw?.x } };
       }),
     [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, cardOf, onWiFi, arranging, view, problemOn, trace, open, plugs, fronts, stacks],
@@ -964,8 +982,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     navigate({ page: "map" }, true);
     const at = onMap(topo.nodes, inventory.devices)(device); // a guest: its host
     if (at) return flyTo(at);
-    const name = inventory.devices.find((d) => d.id === device)?.name ?? "That device";
-    const absent = () => say(`${name} isn't on the map: no cable to it is known. If you know it, choose Add → Cable.`, false);
+    const name = inventory.devices.find((d) => d.id === device)?.name ?? tr("That device");
+    const absent = () => say(tr("{name} isn't on the map: no cable to it is known. If you know it, choose Add → Cable.", { name }), false);
     if (showWiFi || !topo.wifi_more) return absent();
     api
       .topology(true)
@@ -1063,14 +1081,14 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     }
     // Following a VLAN, a port's label says what it does with it.
     const tags = view && "tags" in view ? view.tags : undefined;
-    const names = new Map(topo?.nodes.map((n) => [n.id, n.name || n.mgmt_ip || "a device"]));
+    const names = new Map(topo?.nodes.map((n) => [n.id, n.name || n.mgmt_ip || tr("a device")]));
     for (const e of es) {
       if (e.type === "mgmt") continue;
-      e.ariaLabel = `${e.type === "wifi" ? "Wi-Fi" : "Cable"} between ${names.get(e.source)} and ${names.get(e.target)}`;
+      e.ariaLabel = (e.type === "wifi" ? tr("Wi-Fi between {a} and {b}", { a: names.get(e.source) ?? "", b: names.get(e.target) ?? "" }) : tr("Cable between {a} and {b}", { a: names.get(e.source) ?? "", b: names.get(e.target) ?? "" }));
       if (e.type !== "link" || !tags || e.data!.fold) continue;
       const l = e.data!.links[0]!;
       const t = tags.get(l.id);
-      const say = (label: string, tag: string | undefined) => (tag === undefined ? label : [label, tag || "not on this VLAN"].filter(Boolean).join(" · "));
+      const say = (label: string, tag: string | undefined) => (tag === undefined ? label : [label, tag || tr("not on this VLAN")].filter(Boolean).join(" · "));
       if (t) (e.data!.aLabel = say(e.data!.aLabel, l.a.device_id === e.source ? t.a : t.b)), (e.data!.bLabel = say(e.data!.bLabel, l.a.device_id === e.source ? t.b : t.a));
     }
     // Keep the real links inside edge data for the cable editor and for tracing.
@@ -1167,7 +1185,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     // Cables that run together lie over all others, with the ones that stand out drawn on top.
     const together = new Map<BundleRoute, LinkEdge[]>();
     for (const e of joined) if (e.type === "link" && e.data?.route?.bundle) together.set(e.data.route.bundle, [...(together.get(e.data.route.bundle) ?? []), e]);
-    const nameOfNode = (id: string) => ((n) => n?.name || n?.mgmt_ip || "a device")(topo?.nodes.find((n) => n.id === id));
+    const nameOfNode = (id: string) => ((n) => n?.name || n?.mgmt_ip || tr("a device"))(topo?.nodes.find((n) => n.id === id));
     const bundles = [...together].map(([route, es]): BundleEdge => {
       const far = (e: LinkEdge) => (e.source === route.on ? e.target : e.source);
       const data: BundleEdgeData = { route, faint: es.every((e) => e.data!.faint), lit: es.filter((e) => e.data!.highlight || e.data!.pointed || e.data!.tone) };
@@ -1232,7 +1250,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       for (const o of c.out) await api.setWiFiGroupOut(o.ap, o.id, o.out);
       if (c.clear.length > 0 || c.cards.length > 0) await api.saveLayout([], c.clear, c.cards);
       await savePositions(c.save);
-      say(`Undone: ${step.label}`, false);
+      say(tr("Undone: {what}", { what: step.label }), false);
     } catch (e) {
       handleAuthError(e);
     } finally {
@@ -1276,7 +1294,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const t = topoRef.current;
         const n = t?.nodes.find((x) => x.id === id);
         if (!t || !n) return;
-        keep(`${label} ${n.name || n.mgmt_ip || "a card"}`, snapshot(), key && `${key}:${id}`);
+        keep(label.replace("{name}", () => n.name || n.mgmt_ip || tr("a card")), snapshot(), key && `${key}:${id}`);
         const was = heldBox.current ?? boxesNow().get(id);
         heldBox.current = undefined;
         const usual = !card.w && !card.h && !card.look?.length;
@@ -1319,7 +1337,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const at = new Map(nodesRef.current.filter((n) => m.ids.has(n.id) && !members.current.has(n.id)).map((n) => [n.id, n.position]));
         const t = topoRef.current;
         const names = [...at.keys()].map((id) => t?.nodes.find((n) => n.id === id)?.name ?? id);
-        if (at.size > 0) keep(names.length === 1 ? `Moved ${names[0]}` : `Moved ${names.length} devices`, m.before);
+        if (at.size > 0) keep(names.length === 1 ? tr("Moved {name}", { name: names[0]! }) : tn(names.length, "Moved {n} device", "Moved {n} devices"), m.before);
         const settle = at.size < m.ids.size || !!t?.wireless.some((w) => at.has(w.ap_id));
         void savePositions(at)
           .finally(() => void writes.current--)
@@ -1411,14 +1429,12 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const askTakeOut = useCallback((ap: string, ids: string[]) => {
     const t = topoRef.current;
     const names = ids.map((id) => t?.nodes.find((n) => n.id === id)?.name ?? id);
-    const apName = t?.nodes.find((n) => n.id === ap)?.name ?? "the access point";
+    const apName = t?.nodes.find((n) => n.id === ap)?.name ?? tr("the access point");
     const one = names.length === 1;
-    const what = one ? names[0] : `these ${names.length} devices`;
-    const it = one ? "it" : "they";
-    const them = one ? "it" : "them";
-    const s = one ? "s" : "";
     return window.confirm(
-      `Remove ${what} from ${apName}'s Wi-Fi group?\n\nOK: ${it} stay${s} where you dropped ${them} and won't rejoin when ${it} reconnect${s}.\nCancel: put ${them} back.`,
+      one
+        ? tr("Remove {name} from {ap}'s Wi-Fi group?\n\nOK: it stays where you dropped it and won't rejoin when it reconnects.\nCancel: put it back.", { name: names[0]!, ap: apName })
+        : tr("Remove these {n} devices from {ap}'s Wi-Fi group?\n\nOK: they stay where you dropped them and won't rejoin when they reconnect.\nCancel: put them back.", { n: names.length, ap: apName }),
     );
   }, []);
   const takeOutOf = useCallback(
@@ -1497,7 +1513,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       }
       if (dragBefore.current && (saves.size > 0 || moved.length > 0)) {
         const one = dragged.length === 1 ? t?.nodes.find((n) => n.id === dragged[0]!.id)?.name : "";
-        keep(one ? `Moved ${one}` : `Moved ${dragged.length} devices`, dragBefore.current);
+        keep(one ? tr("Moved {name}", { name: one }) : tn(dragged.length, "Moved {n} device", "Moved {n} devices"), dragBefore.current);
       }
       dragBefore.current = null;
       const reshape = moved.length > 0 || takeOut.length > 0;
@@ -1513,8 +1529,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
 
   const relayout = () => {
     if (!topo) return;
-    keep("Tidy up", snapshot());
-    say("Every device was set out again.", true);
+    keep(tr("Tidy up"), snapshot());
+    say(tr("Every device was set out again."), true);
     setLined(null);
     const drawn = folded(topo, folds);
     const base = drawn.nodes.filter((n) => !n.wifi_only);
@@ -1633,13 +1649,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           const n = t?.nodes.find((x) => x.id === id);
           return !!n?.wifi_only && !n.position;
         });
-    if (!again) keep("Line up", snapshot());
+    if (!again) keep(tr("Line up"), snapshot());
     setLined({ ids, from, unplaced });
     setOut(grid, ids, from);
   };
   const changeGrid = (patch: Partial<Grid>) => {
     const next = { ...grid, ...patch };
-    if (arranging && saved) keep("Wi-Fi group settings", snapshot(), `grid:${arranging}`);
+    if (arranging && saved) keep(tr("Wi-Fi group settings"), snapshot(), `grid:${arranging}`);
     setGrid(next);
     setPref("rackward.grid", JSON.stringify(next));
     if (lined) setOut(next, lined.ids, lined.from);
@@ -1684,7 +1700,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   // Picked devices that are in a Wi-Fi group: Select's Line up and drag leave them where their group puts them.
   const inGroups = chosen.filter((id) => members.current.has(id)).length;
   // The name of the access point whose Wi-Fi group is being arranged, for the bar.
-  const apLabel = (arranging && topo?.nodes.find((n) => n.id === arranging)?.name) || "the access point";
+  const apLabel = (arranging && topo?.nodes.find((n) => n.id === arranging)?.name) || tr("the access point");
   const frames = useMemo(() => {
     const out: { ap: string; x: number; y: number; w: number; h: number; label: string }[] = [];
     const nameOf = (id: string) => topo?.nodes.find((n) => n.id === id)?.name;
@@ -1702,8 +1718,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       const x = Math.min(...boxes.map((b) => b.x));
       const y = Math.min(...boxes.map((b) => b.y));
       const n = ids.length;
-      const name = nameOf(ap) ?? "Access point";
-      out.push({ ap, x, y, w: Math.max(...boxes.map((b) => b.r)) - x, h: Math.max(...boxes.map((b) => b.b)) - y, label: `${name}'s Wi-Fi group · ${n} device${n === 1 ? "" : "s"}` });
+      const name = nameOf(ap) ?? tr("Access point");
+      out.push({ ap, x, y, w: Math.max(...boxes.map((b) => b.r)) - x, h: Math.max(...boxes.map((b) => b.b)) - y, label: tn(n, "{name}'s Wi-Fi group · {n} device", "{name}'s Wi-Fi group · {n} devices", { name }) });
     };
     // The devices being arranged, also while the access point is dragged (the picks are then the access point).
     if (arranging) frame(arranging, grid, arrangeIds.current);
@@ -1754,7 +1770,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const dy = (e.clientY - d.y) / d.zoom;
     setShift(null);
     if (Math.abs(dx) + Math.abs(dy) < 1) return;
-    if (saved) keep("Moved a Wi-Fi group", snapshot());
+    if (saved) keep(tr("Moved a Wi-Fi group"), snapshot());
     const corner = { x: d.corner.x + dx, y: d.corner.y + dy };
     if (saved) saveGroupSoon(d.ap, grid, corner);
     else setGroupSaved(true, corner);
@@ -1783,7 +1799,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const setGroupSaved = (on: boolean, at0?: Point) => {
     if (!arranging) return;
     const ap = arranging;
-    keep(on ? "Made a Wi-Fi group" : "Removed a Wi-Fi group", snapshot());
+    keep(on ? tr("Made a Wi-Fi group") : tr("Removed a Wi-Fi group"), snapshot());
     if (saveTimer.current) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = 0;
@@ -1818,7 +1834,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const ids = arrangeIds.current;
     const corner = sideCorner(side, apBox(arranging), groupExtent(grid, ids));
     if (!saved) return setGroupSaved(true, corner);
-    keep("Moved a Wi-Fi group", snapshot());
+    keep(tr("Moved a Wi-Fi group"), snapshot());
     const name = (id: string) => topoRef.current?.nodes.find((n) => n.id === id)?.name ?? id;
     const to = groupPositions(ids.map((id) => ({ id, name: name(id), ...CELL })), grid, corner);
     setNodes((ns) => ns.map((n) => ({ ...n, position: to.get(n.id) ?? n.position })));
@@ -1870,12 +1886,11 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     if (!arranging || startArrange.current || !topo) return;
     const ids = wifiOf(topo, arranging);
     if (ids.length === arrangeIds.current.length && ids.every((id) => arrangeIds.current.includes(id))) return;
-    const name = (id: string) => topo.nodes.find((n) => n.id === id)?.name ?? prevNames.current.get(id) ?? "a device";
+    const name = (id: string) => topo.nodes.find((n) => n.id === id)?.name ?? prevNames.current.get(id) ?? tr("a device");
     const joined = ids.filter((id) => !arrangeIds.current.includes(id)).map(name);
     const left = arrangeIds.current.filter((id) => !ids.includes(id)).map(name);
-    const said = (names: string[], verb: string) =>
-      names.length === 0 ? "" : `${names.length > 3 ? `${names.length} devices` : names.join(", ")} ${verb}`;
-    setArrangeNote([said(joined, "joined"), said(left, "left")].filter(Boolean).join(" · "));
+    const who = (names: string[]) => (names.length > 3 ? tn(names.length, "{n} device", "{n} devices") : names.join(", "));
+    setArrangeNote([joined.length > 0 && tr("{names} joined", { names: who(joined) }), left.length > 0 && tr("{names} left", { names: who(left) })].filter(Boolean).join(" · "));
     window.clearTimeout(noteTimer.current);
     noteTimer.current = window.setTimeout(() => setArrangeNote(""), 10_000);
     arrangeIds.current = ids;
@@ -1926,7 +1941,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const ap = topo.wireless.find((w) => w.device_id === selected)?.ap_id;
     if (!n?.wifi_only || !ap) return {};
     const c = topo.wifi_groups?.find((x) => x.ap_id === ap);
-    const apName = topo.nodes.find((x) => x.id === ap)?.name ?? "its access point";
+    const apName = topo.nodes.find((x) => x.id === ap)?.name ?? tr("its access point");
     const place: WiFiPlace["place"] = c?.out.includes(selected) ? "out" : n.position ? "hand" : c ? "group" : "auto";
     const onBack = place === "out" ? () => backToAP(ap, selected, true) : place === "hand" ? () => backToAP(ap, selected, false) : undefined;
     const onTakeOut = place === "group" ? () => takeOutOne(ap, selected) : undefined;
@@ -2003,13 +2018,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     }
     return c;
   }, [topo]);
-  const nameOf = (id: string) => topo?.nodes.find((n) => n.id === id)?.name || "this device";
+  const nameOf = (id: string) => topo?.nodes.find((n) => n.id === id)?.name || tr("this device");
   const vlan = lens?.kind === "vlan" ? ipam?.vlans.find((v) => v.id === lens.id) : undefined;
   const vlanText = useMemo(() => {
     if (!view || !("tags" in view)) return "";
     const n = view.links.size;
-    const parts = [vlan?.subnets?.join(", "), `${n} cable${n === 1 ? " carries" : "s carry"} it`, `${view.nodes.size} device${view.nodes.size === 1 ? "" : "s"}`];
-    if (view.oneSided.length > 0) parts.push(`${view.oneSided.length} only at one end: the other end's port isn't on it`);
+    const parts = [vlan?.subnets?.join(", "), tn(n, "{n} cable carries it", "{n} cables carry it"), tn(view.nodes.size, "{n} device", "{n} devices")];
+    if (view.oneSided.length > 0) parts.push(tr("{n} only at one end: the other end's port isn't on it", { n: view.oneSided.length }));
     return parts.filter(Boolean).join(" · ");
   }, [view, vlan]);
   // The clicked cable's card.
@@ -2073,56 +2088,56 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         >
           <div className="map-top">
           <div className="map-toolbar">
-            <div className="map-title floating" title={topo?.last_cycle ? `Scanned ${new Date(topo.last_cycle).toLocaleString()}` : "No scan yet"}>
-              <h1>Map</h1>
+              <div className="map-title floating" title={topo?.last_cycle ? tr("Scanned {when}", { when: new Date(topo.last_cycle).toLocaleString() }) : tr("No scan yet")}>
+                <h1>{tr("Map")}</h1>
               <div className="stats">
                 <span className="stat">
-                  <span className="dot dot-up" /> <strong>{counts.up}</strong> up
+                    <span className="dot dot-up" /> {rich("{n} up", { n: <strong>{counts.up}</strong> })}
                 </span>
                 {problems.length > 0 && (
                   <button
                     className={`stat-btn ${downs > 0 ? "bad" : "warn"}`}
                     aria-pressed={lens?.kind === "problems"}
                     onClick={() => (lens?.kind === "problems" ? setLens(null) : goProblem(problems[0]))}
-                    title="Go through what is down, has an open alert or needs a look"
+                      title={tr("Go through what is down, has an open alert or needs a look")}
                   >
                     <Icon name="alerts" size={14} />
-                    {[downs > 0 && `${downs} down`, problems.length > downs && `${problems.length - downs} to check`].filter(Boolean).join(" · ")}
+                      {[downs > 0 && tr("{n} down", { n: downs }), problems.length > downs && tr("{n} to check", { n: problems.length - downs })].filter(Boolean).join(" · ")}
                   </button>
                 )}
                 {counts.nodata > 0 && (
-                  <span className="stat" title="Their source doesn't answer: what is shown is what it said last">
-                    <span className="dot dot-nodata" /> <strong>{counts.nodata}</strong> no data
+                    <span className="stat" title={tr("Their source doesn't answer: what is shown is what it said last")}>
+                      <span className="dot dot-nodata" /> {rich("{n} no data", { n: <strong>{counts.nodata}</strong> })}
                   </span>
                 )}
                 {inventory.missing.length > 0 && (
-                  <span className="stat stat-warn" title="What is shown of them was read before. The map tries again with the next scan.">
-                    {inventory.missing.join(", ")} not read
+                    <span className="stat stat-warn" title={tr("What is shown of them was read before. The map tries again with the next scan.")}>
+                      {tr("{names} not read", { names: inventory.missing.join(", ") })}
                   </span>
                 )}
                 {counts.gone > 0 && (
                   <span className="stat muted">
-                    <span className="dot dot-gone" /> <strong>{counts.gone}</strong> gone
+                      <span className="dot dot-gone" /> {rich("{n} gone", { n: <strong>{counts.gone}</strong> })}
                   </span>
                 )}
                 {counts.unknown > 0 && (
-                  <span className="stat muted" title="No source says whether they are up">
-                    <span className="dot dot-unknown" /> <strong>{counts.unknown}</strong> unknown
+                    <span className="stat muted" title={tr("No source says whether they are up")}>
+                      <span className="dot dot-unknown" /> {rich("{n} unknown", { n: <strong>{counts.unknown}</strong> })}
                   </span>
                 )}
                 <span className="stat stat-more">
-                  <strong>{topo?.links.length ?? 0}</strong> cables
+                    {rich("{n} cables", { n: <strong>{topo?.links.length ?? 0}</strong> })}
                 </span>
-                <span className="stat stat-more muted">{topo?.last_cycle ? `scanned ${timeAgo(topo.last_cycle)}` : "no scan yet"}</span>
+                  <span className="stat stat-more muted">{topo?.last_cycle ? tr("scanned {when}", { when: timeAgo(topo.last_cycle) }) : tr("no scan yet")}</span>
               </div>
             </div>
             <div className="map-search floating" onClick={(e) => e.stopPropagation()}>
               <Icon name="search" size={16} />
               <input
                 type="search"
-                placeholder="Find by name, IP, MAC, app…"
+                  placeholder={tr("Find by name, IP, MAC, app…")}
                 value={query}
-                aria-label="Find a device on the map"
+                  aria-label={tr("Find a device on the map")}
                 onChange={(e) => (setQuery(e.target.value), setQOpen(true))}
                 role="combobox"
                 aria-expanded={qOpen && q !== ""}
@@ -2142,7 +2157,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               />
               {qOpen && q && (
                 <ul className="map-results" role="listbox" id="map-results">
-                  {hits.length === 0 && <li className="muted">Nothing matches “{query}”.</li>}
+                    {hits.length === 0 && <li className="muted">{tr("Nothing matches “{q}”.", { q: query })}</li>}
                   {hits.map((h, i) => (
                     <li key={h.id} id={`map-hit-${i}`} role="option" aria-selected={i === resultAt} ref={i === resultAt ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}>
                       <button className={i === resultAt ? "on" : ""} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => i !== resultAt && setResultAt(i)} onClick={() => pick(h)}>
@@ -2164,17 +2179,17 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 vlan={lens?.kind === "vlan" ? lens.id : 0}
                 onVLAN={(id) => (setSelected(null), setLens(id ? { kind: "vlan", id } : null))}
                 switches={[
-                  { label: "Clients", about: `Cabled end devices (${clientCount})`, on: showClients, toggle: toggleClients },
-                  ...(showWiFi || topo?.wifi_more ? [{ label: "All Wi-Fi devices", about: `${topo?.wifi_more ?? 0} on the access points`, on: showWiFi, toggle: toggleWiFi }] : []),
-                  { label: "Fold clients", about: "More than 8 on one switch become one card", on: folding, toggle: toggleFold },
-                  { label: "Real fronts", about: "Network ports on routers, switches and grouped servers", on: showFronts, toggle: () => (setShowFronts(!showFronts), setPref("rackward.fronts", showFronts ? "off" : "on"), reload()) },
-                  { label: "Server cards", about: t("Keep the host and its controller together, even with lists hidden"), on: servers, toggle: toggleServers },
-                  { label: "Lists on cards", about: "What's running, pools and drives", on: showDetails, toggle: toggleDetails },
-                  { label: "Port names", about: "At both ends of a cable, zoomed in", on: showPorts, toggle: togglePorts },
-                  { label: t("Square cables"), about: t("Draw cables with right-angle bends"), on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
-                  ...(square ? [{ label: t("Bundle cables"), about: t("Share a path to devices in a row or column"), on: bundleCables, toggle: () => (setBundleCables(!bundleCables), setPref("rackward.bundles", bundleCables ? "off" : "on")) }] : []),
-                  { label: "Legend", on: legendOpen, toggle: toggleLegend },
-                  ...(handheld ? [] : [{ label: "Overview", about: "The whole map, small, in the corner", on: overview, toggle: () => (setOverview(!overview), setPref("rackward.overview", overview ? "off" : "on")) }]),
+                    { label: tr("Clients"), about: tr("Cabled end devices ({n})", { n: clientCount }), on: showClients, toggle: toggleClients },
+                    ...(showWiFi || topo?.wifi_more ? [{ label: tr("All Wi-Fi devices"), about: tr("{n} on the access points", { n: topo?.wifi_more ?? 0 }), on: showWiFi, toggle: toggleWiFi }] : []),
+                    { label: tr("Fold clients"), about: tr("More than 8 on one switch become one card"), on: folding, toggle: toggleFold },
+                    { label: tr("Real fronts"), about: tr("Network ports on routers, switches and grouped servers"), on: showFronts, toggle: () => (setShowFronts(!showFronts), setPref("rackward.fronts", showFronts ? "off" : "on"), reload()) },
+                    { label: tr("Server cards"), about: tr("Keep the host and its controller together, even with lists hidden"), on: servers, toggle: toggleServers },
+                    { label: tr("Lists on cards"), about: tr("What's running, pools and drives"), on: showDetails, toggle: toggleDetails },
+                    { label: tr("Port names"), about: tr("At both ends of a cable, zoomed in"), on: showPorts, toggle: togglePorts },
+                    { label: tr("Square cables"), about: tr("Draw cables with right-angle bends"), on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
+                  ...(square ? [{ label: tr("Bundle cables"), about: tr("Share a path to devices in a row or column"), on: bundleCables, toggle: () => (setBundleCables(!bundleCables), setPref("rackward.bundles", bundleCables ? "off" : "on")) }] : []),
+                    { label: tr("Legend"), on: legendOpen, toggle: toggleLegend },
+                    ...(handheld ? [] : [{ label: tr("Overview"), about: tr("The whole map, small, in the corner"), on: overview, toggle: () => (setOverview(!overview), setPref("rackward.overview", overview ? "off" : "on")) }]),
                 ]}
               >
                 {edits && (
@@ -2185,7 +2200,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               </ViewMenu>
               {edits && <>
               {touch && (
-                <button className="icon-btn ghost" onClick={() => setMoving(!moving)} aria-pressed={moving} aria-label="Move devices" title="Move devices (off: a swipe only pans)">
+                    <button className="icon-btn ghost" onClick={() => setMoving(!moving)} aria-pressed={moving} aria-label={tr("Move devices")} title={tr("Move devices (off: a swipe only pans)")}>
                   <Icon name="move" />
                 </button>
               )}
@@ -2193,27 +2208,27 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 className="ghost map-btn"
                 onClick={() => (setPicking(!picking), picking && clearGroup())}
                 aria-pressed={picking}
-                aria-label="Select devices"
-                title="Pick several devices to move together or line up (Shift-drag a box, Shift-click or Ctrl-click does the same)"
+                    aria-label={tr("Select devices")}
+                    title={tr("Pick several devices to move together or line up (Shift-drag a box, Shift-click or Ctrl-click does the same)")}
               >
                 <Icon name="check" size={16} />
-                <span className="mb-label">Select</span>
+                    <span className="mb-label">{tr("Select")}</span>
               </button>
-              <button className="ghost map-btn" onClick={relayout} aria-label="Tidy up" title="Set out every device again, automatically. Undo puts them back.">
+                  <button className="ghost map-btn" onClick={relayout} aria-label={tr("Tidy up")} title={tr("Set out every device again, automatically. Undo puts them back.")}>
                 <Icon name="layout" size={16} />
-                <span className="mb-label">Tidy up</span>
+                    <span className="mb-label">{tr("Tidy up")}</span>
               </button>
               <button
                 className="icon-btn ghost"
                 onClick={() => void undo()}
                 disabled={steps === 0}
-                aria-label="Undo"
-                title={steps > 0 ? `Undo: ${history[history.length - 1]?.label} (Ctrl+Z)` : "Nothing to undo"}
+                    aria-label={tr("Undo")}
+                    title={steps > 0 ? tr("Undo: {what} (Ctrl+Z)", { what: history[history.length - 1]?.label ?? "" }) : tr("Nothing to undo")}
               >
                 <Icon name="undo" />
               </button>
               <span className="tb-sep" />
-              <a className="icon-btn ghost map-share" href={href({ page: "showcase", what: "map" })} title="A picture of the map to share (Showcase)" aria-label="Picture of the map">
+                  <a className="icon-btn ghost map-share" href={href({ page: "showcase", what: "map" })} title={tr("A picture of the map to share (Showcase)")} aria-label={tr("Picture of the map")}>
                 <Icon name="share" />
               </a>
               </>}
@@ -2226,41 +2241,41 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                     e.stopPropagation();
                     setAddOpen(!addOpen);
                   }}
-                  aria-label="Add"
+                      aria-label={tr("Add")}
                   aria-expanded={addOpen}
                   aria-haspopup="menu"
                 >
-                  <Icon name="plus" size={16} /> <span className="menu-label">Add</span> <Icon name="chevronDown" size={14} className="menu-chev" />
+                      <Icon name="plus" size={16} /> <span className="menu-label">{tr("Add")}</span> <Icon name="chevronDown" size={14} className="menu-chev" />
                 </button>
                 {addOpen && (
                   <div className="menu" role="menu">
                     <button role="menuitem" onClick={() => setAdding("device")}>
                       <Icon name="device" />
                       <span>
-                        Device
-                        <small>One no source can see, like a dumb switch</small>
+                            {tr("Device")}
+                            <small>{tr("One no source can see, like a dumb switch")}</small>
                       </span>
                     </button>
                     <button role="menuitem" onClick={() => setAdding("cable")}>
                       <Icon name="cable" />
                       <span>
-                        Cable
-                        <small>A connection discovery can't see</small>
+                            {tr("Cable")}
+                            <small>{tr("A connection discovery can't see")}</small>
                       </span>
                     </button>
                     <button role="menuitem" onClick={() => setAdding("wifi")}>
                       <Icon name="wifi" />
                       <span>
-                        Wi-Fi
-                        <small>Which access point a device is on</small>
+                            {tr("Wi-Fi")}
+                            <small>{tr("Which access point a device is on")}</small>
                       </span>
                     </button>
                   </div>
                 )}
               </div>
-              <button className="primary map-scan" onClick={scanNow} disabled={scan === "queued"} aria-label={scan === "queued" ? "Scanning" : "Scan now"}>
+                  <button className="primary map-scan" onClick={scanNow} disabled={scan === "queued"} aria-label={scan === "queued" ? tr("Scanning") : tr("Scan now")}>
                 <Icon name="scan" size={16} className={scan === "queued" ? "spin" : ""} />{" "}
-                <span className="scan-label">{scan === "queued" ? "Scanning…" : phone ? "Scan" : "Scan now"}</span>
+                    <span className="scan-label">{scan === "queued" ? tr("Scanning…") : phone ? tr("Scan") : tr("Scan now")}</span>
               </button>
               </>}
             </div>
@@ -2268,7 +2283,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             {lens?.kind === "problems" && (
               <LensBar
                 tone={problems[problemAt]?.level === "down" ? "bad" : problems.length > 0 ? "warn" : "on"}
-                title={problems[problemAt]?.title ?? "Nothing needs a look now"}
+                title={problems[problemAt]?.title ?? tr("Nothing needs a look now")}
                 at={problemAt}
                 of={problems.length}
                 onStep={stepProblem}
@@ -2278,8 +2293,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               </LensBar>
             )}
             {lens?.kind === "impact" && (
-              <LensBar tone="bad" title={`If ${nameOf(lens.id)} goes down`} onClose={() => setLens(null)}>
-                {!impact ? "Working it out…" : impact.devices.length + impact.services.length === 0 ? "Nothing else depends on it, as far as Rackward can see." : `${summary(impact)} go down with it.`} Click another device to see its own.
+              <LensBar tone="bad" title={tr("If {name} goes down", { name: nameOf(lens.id) })} onClose={() => setLens(null)}>
+                {!impact ? tr("Working it out…") : impact.devices.length + impact.services.length === 0 ? tr("Nothing else depends on it, as far as Rackward can see.") : tr("{what} go down with it.", { what: summary(impact) })} {tr("Click another device to see its own.")}
               </LensBar>
             )}
             {lens?.kind === "vlan" && (
@@ -2291,17 +2306,16 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           </div>
           {topo && topo.nodes.length === 0 && (
             <div className="map-empty card" role="status">
-              <h3>Your map is empty</h3>
+              <h3>{tr("Your map is empty")}</h3>
               <p className="muted">
-                Rackward hasn't read anything from your network yet. Connect your router, switches or Wi-Fi controller and
-                it draws the map on the next scan, cables and all.
+                {tr("Rackward hasn't read anything from your network yet. Connect your router, switches or Wi-Fi controller and it draws the map on the next scan, cables and all.")}
               </p>
               {edits && <div className="svc-actions">
                 <a className="button primary" href={href({ page: "start" })}>
-                  Get started
+                  {tr("Get started")}
                 </a>
                 <a className="button" href={href({ page: "sources" })}>
-                  Add a source
+                  {tr("Add a source")}
                 </a>
               </div>}
             </div>
@@ -2310,6 +2324,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           <CoveredPorts.Provider value={covered}>
           <CardEdit.Provider value={cardEditor}>
           <ReactFlow<DeviceNode, MapEdge>
+            ariaLabelConfig={flowLabels}
             nodes={drawnNodes}
             edges={routed}
             nodeTypes={nodeTypes}
@@ -2358,42 +2373,41 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 <div className="map-group-head">
                   <strong>
                     {arranging
-                      ? `${apLabel}'s Wi-Fi group: ${arrangeIds.current.length} device${arrangeIds.current.length === 1 ? "" : "s"}`
+                          ? tn(arrangeIds.current.length, "{name}'s Wi-Fi group: {n} device", "{name}'s Wi-Fi group: {n} devices", { name: apLabel })
                       : chosen.length === 0
-                        ? "Select devices"
-                        : `${chosen.length} selected`}
+                            ? tr("Select devices")
+                            : tr("{n} selected", { n: chosen.length })}
                   </strong>
                   <span className="map-group-end">
                     {(chosen.length > 1 || arranging) && (
                       <button className="ghost" aria-expanded={arrangeOpen} onClick={() => setArrangeOpen(!arrangeOpen)}>
-                        {arrangeOpen ? "Hide line up" : "Line up…"}
+                            {arrangeOpen ? tr("Hide line up") : tr("Line up…")}
                       </button>
                     )}
                     {chosen.length > 0 && (
                       <button className="ghost" onClick={clearGroup}>
-                        Clear
+                            {tc("selection", "Clear")}
                       </button>
                     )}
                     {picking && (
                       <button className="ghost" onClick={() => (setPicking(false), clearGroup())}>
-                        Done
+                            {tc("button", "Done")}
                       </button>
                     )}
                   </span>
                 </div>
                 <div className="muted small map-hint">
                   {arranging
-                    ? "sorted by name · devices that connect later fill in automatically"
+                        ? tr("sorted by name · devices that connect later fill in automatically")
                     : chosen.length < 2
                     ? touch
-                      ? "tap devices to pick them"
-                      : "drag a box on the map or click devices · right-drag or Space-drag to pan · Esc to finish"
-                    : "drag one to move them all"}
+                            ? tr("tap devices to pick them")
+                            : tr("drag a box on the map or click devices · right-drag or Space-drag to pan · Esc to finish")
+                          : tr("drag one to move them all")}
                 </div>
                 {!arranging && inGroups > 0 && (
                   <div className="muted small map-note">
-                    {inGroups} in Wi-Fi groups: they stay in their groups and go where their access point goes · Edit Wi-Fi group on an access
-                    point changes one
+                        {tr("{n} in Wi-Fi groups: they stay in their groups and go where their access point goes · Edit Wi-Fi group on an access point changes one", { n: inGroups })}
                   </div>
                 )}
                 {arranging && arrangeNote && (
@@ -2402,84 +2416,84 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   </div>
                 )}
                 {(chosen.length > 1 || arranging) && arrangeOpen && (
-                  <div className="map-arrange" role="group" aria-label="Line up the selected devices">
+                      <div className="map-arrange" role="group" aria-label={tr("Line up the selected devices")}>
                     <div className="map-arrange-row">
-                      <span className="seg" role="group" aria-label="Count">
+                          <span className="seg" role="group" aria-label={tr("Count")}>
                         <button className={grid.by === "rows" ? "on" : ""} aria-pressed={grid.by === "rows"} onClick={() => changeGrid({ by: "rows" })}>
-                          Rows
+                              {tr("Rows")}
                         </button>
                         <button className={grid.by === "columns" ? "on" : ""} aria-pressed={grid.by === "columns"} onClick={() => changeGrid({ by: "columns" })}>
-                          Columns
+                              {tr("Columns")}
                         </button>
                       </span>
                       <span className="stepper">
-                        <button className="ghost" aria-label="One fewer" disabled={grid.count <= 1} onClick={() => changeGrid({ count: grid.count - 1 })}>
+                            <button className="ghost" aria-label={tr("One fewer")} disabled={grid.count <= 1} onClick={() => changeGrid({ count: grid.count - 1 })}>
                           −
                         </button>
-                        <output aria-label={grid.by === "rows" ? "Rows" : "Columns"}>{arranging ? grid.count : Math.min(grid.count, chosen.length)}</output>
+                            <output aria-label={grid.by === "rows" ? tr("Rows") : tr("Columns")}>{arranging ? grid.count : Math.min(grid.count, chosen.length)}</output>
                         <button
                           className="ghost"
-                          aria-label="One more"
+                              aria-label={tr("One more")}
                           disabled={grid.count >= (arranging ? 99 : chosen.length)}
                           onClick={() => changeGrid({ count: Math.min(grid.count + 1, arranging ? 99 : chosen.length) })}
                         >
                           +
                         </button>
                       </span>
-                      <span className="muted small">{grid.by === "rows" ? "as many columns as it takes" : "as many rows as it takes"}</span>
+                          <span className="muted small">{grid.by === "rows" ? tr("as many columns as it takes") : tr("as many rows as it takes")}</span>
                     </div>
                     <div className="map-arrange-row">
                       <label className="gap">
-                        <span>Space across</span>
+                            <span>{tr("Space across")}</span>
                         <input type="range" min={0} max={GAP_MAX} step={2} value={grid.gapX} onChange={(e) => changeGrid({ gapX: Number(e.target.value) })} />
                         <output>{grid.gapX}px</output>
                       </label>
                       <label className="gap">
-                        <span>Space down</span>
+                            <span>{tr("Space down")}</span>
                         <input type="range" min={0} max={GAP_MAX} step={2} value={grid.gapY} onChange={(e) => changeGrid({ gapY: Number(e.target.value) })} />
                         <output>{grid.gapY}px</output>
                       </label>
                     </div>
                     {arranging && (
                       <div className="map-arrange-row">
-                        <span className="seg" role="group" aria-label={`Side of ${apLabel}`}>
+                            <span className="seg" role="group" aria-label={tr("Side of {name}", { name: apLabel })}>
                           {(["above", "below", "left", "right"] as const).map((side) => {
                             const on = saved && groupSide(arranging, arrangeIds.current) === side;
                             return (
-                              <button key={side} className={on ? "on" : ""} aria-pressed={on} onClick={() => putOnSide(side)} title={`Put it ${side === "above" || side === "below" ? side : `to the ${side} of`} ${apLabel}, centred`}>
-                                {side[0]!.toUpperCase() + side.slice(1)}
+                                  <button key={side} className={on ? "on" : ""} aria-pressed={on} onClick={() => putOnSide(side)} title={sides[side].put.replace("{name}", () => apLabel)}>
+                                    {sides[side].label}
                               </button>
                             );
                           })}
                         </span>
-                        <span className="muted small">of {apLabel} · or drag its frame anywhere</span>
+                            <span className="muted small">{tr("of {name} · or drag its frame anywhere", { name: apLabel })}</span>
                       </div>
                     )}
                     <div className="map-arrange-row">
                       {arranging && saved ? (
                         <>
-                          <span className="muted small">Saved as {apLabel}'s Wi-Fi group: changes apply as you make them.</span>
-                          <button className="ghost" onClick={removeGroup} title={`Its Wi-Fi devices are placed under ${apLabel} as before`}>
-                            Remove Wi-Fi group
+                              <span className="muted small">{tr("Saved as {name}'s Wi-Fi group: changes apply as you make them.", { name: apLabel })}</span>
+                              <button className="ghost" onClick={removeGroup} title={tr("Its Wi-Fi devices are placed under {name} as before", { name: apLabel })}>
+                                {tr("Remove Wi-Fi group")}
                           </button>
                         </>
                       ) : arranging ? (
                         <>
                           <button className="primary" onClick={lineUp}>
-                            Line up
+                                {tr("Line up")}
                           </button>
-                          <span className="muted small">keeps it as {apLabel}'s Wi-Fi group</span>
+                              <span className="muted small">{tr("keeps it as {name}'s Wi-Fi group", { name: apLabel })}</span>
                         </>
                       ) : lined ? (
                         <>
-                          <span className="muted small">Lined up: change the settings above and it follows.</span>
+                              <span className="muted small">{tr("Lined up: change the settings above and it follows.")}</span>
                           <button className="ghost" onClick={() => void undo()}>
-                            Undo
+                                {tr("Undo")}
                           </button>
                         </>
                       ) : (
                         <button className="primary" onClick={lineUp}>
-                          Line up
+                              {tr("Line up")}
                         </button>
                       )}
                     </div>
@@ -2502,7 +2516,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                     style={{ left: f.x - FRAME_PAD, top: f.y - FRAME_PAD, width: f.w + 2 * FRAME_PAD, height: f.h + 2 * FRAME_PAD }}
                   >
                     {grab && (["t", "r", "b", "l"] as const).map((edge) => <i key={edge} className={`wifi-frame-edge e-${edge} nopan nodrag`} aria-hidden="true" {...handle} />)}
-                    <span className={`wifi-frame-label ${grab ? "nopan nodrag" : ""}`} title={grab ? "Drag to put the Wi-Fi group anywhere" : undefined} {...handle}>
+                        <span className={`wifi-frame-label ${grab ? "nopan nodrag" : ""}`} title={grab ? tr("Drag to put the Wi-Fi group anywhere") : undefined} {...handle}>
                       {grab && <Icon name="move" size={12} />}
                       {f.label}
                     </span>
@@ -2536,7 +2550,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               </ViewportPortal>
             )}
             <Controls showInteractive={false} showZoom={!(handheld && touch)} showFitView={false}>
-              <ControlButton onClick={() => void (rf.current && fitMap(rf.current, 300))} title="Show the whole map" aria-label="Show the whole map">
+                  <ControlButton onClick={() => void (rf.current && fitMap(rf.current, 300))} title={tr("Show the whole map")} aria-label={tr("Show the whole map")}>
                 <Icon name="fit" size={15} />
               </ControlButton>
             </Controls>
@@ -2553,8 +2567,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           </CoveredPorts.Provider>
 
           {legendOpen && (
-            <div className="legend floating" aria-label="Legend">
-              <div className="legend-title">Link speed</div>
+            <div className="legend floating" aria-label={tr("Legend")}>
+              <div className="legend-title">{tr("Link speed")}</div>
               <div className="lg-speeds">
                 {speedBands.map((b) => (
                   <span key={b.label}>
@@ -2566,7 +2580,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   <i style={{ background: UNKNOWN_SPEED }} />?
                 </span>
               </div>
-              <div className="legend-title">Lines</div>
+              <div className="legend-title">{tr("Lines")}</div>
               {square && bundleCables && (
                 <div>
                   <svg width="34" height="12">
@@ -2576,24 +2590,24 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                       <line x1="7" y1="6" x2="27" y2="6" className="bundle-core" />
                     </g>
                   </svg>{" "}
-                  {t("cables to devices that stand lined up")}
+                  {tr("cables to devices that stand lined up")}
                 </div>
               )}
               <div>
                 <svg width="34" height="8">
                   <line x1="0" y1="4" x2="34" y2="4" className="lg lg-down" />
                 </svg>{" "}
-                down
+                {tc("status", "down")}
               </div>
               <div>
                 <svg width="34" height="8">
                   <path d="M1 7 Q 17 -3 33 7" className="lg lg-wifi" />
                 </svg>{" "}
-                Wi-Fi, colored by signal
+                {tr("Wi-Fi, colored by signal")}
               </div>
-              <div className="legend-title">Devices</div>
+              <div className="legend-title">{tr("Devices")}</div>
               <div>
-                <span className="node-port">12</span> the port it is plugged into
+                <span className="node-port">12</span> {tr("the port it is plugged into")}
               </div>
               <div className="lg-kinds">
                 {(["router", "switch", "unmanaged", "server", "nas", "ap", "client"] as const).map((k) => (
@@ -2614,10 +2628,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               {notice.text}
               {notice.undo && steps > 0 && (
                 <button className="ghost" onClick={() => void undo()}>
-                  Undo
+                  {tr("Undo")}
                 </button>
               )}
-              <button className="ghost icon-btn" onClick={() => setNotice(null)} aria-label="Close">
+              <button className="ghost icon-btn" onClick={() => setNotice(null)} aria-label={tr("Close")}>
                 <Icon name="close" size={14} />
               </button>
             </div>
@@ -2625,13 +2639,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           <section className={`feed floating ${feedOpen ? "" : "closed"}`}>
             <button className="feed-head" onClick={toggleFeed} aria-expanded={feedOpen}>
               <span className={`feed-pulse ${events[0] && Date.now() - new Date(events[0].ts).getTime() < 10 * 60_000 ? "on" : ""}`} />
-              Recent changes {events.length > 0 && <span className="count">{events.length}</span>}
+              {tr("Recent changes")} {events.length > 0 && <span className="count">{events.length}</span>}
               {!feedOpen && events[0] && <span className="feed-last">{events[0].summary}</span>}
               <Icon name={feedOpen ? "chevronDown" : "chevronRight"} size={16} className="chev" />
             </button>
             {feedOpen && (
               <ul className="events">
-                {events.length === 0 && <li className="muted">No changes recorded yet.</li>}
+                {events.length === 0 && <li className="muted">{tr("No changes recorded yet.")}</li>}
                 {events.map((e) => (
                   <li key={e.id} className={e.device_id ? "clickable" : ""} onClick={() => e.device_id && setSelected(e.device_id)}>
                     <span className={`ev ev-${e.kind}`}>{e.kind.replace(/_/g, " ")}</span>

@@ -3,13 +3,15 @@
 // Shown on the device page and in the map's side panel.
 import { useEffect, useState } from "react";
 import { api, type Impact, type ImpactDevice } from "./api";
+import { t, tn } from "./i18n";
+import { rich } from "./rich";
 import { href } from "./route";
 import { Icon } from "./Icons";
 
 const reasonText: Record<ImpactDevice["reason"], string> = {
-  runs_on: "runs on",
-  cut_off: "cut off behind",
-  power: "loses power from",
+  runs_on: t("runs on {name}"),
+  cut_off: t("cut off behind {name}"),
+  power: t("loses power from {name}"),
 };
 
 export function useImpact(subject: string, refresh?: string): Impact | null {
@@ -35,10 +37,10 @@ export function summary(im: Impact): string {
   const guests = im.devices.filter((d) => d.guest).length;
   const others = im.devices.length - guests;
   const parts: string[] = [];
-  if (others) parts.push(`${others} device${others === 1 ? "" : "s"}`);
-  if (guests) parts.push(`${guests} guest${guests === 1 ? "" : "s"}`);
-  if (im.services.length) parts.push(`${im.services.length} service${im.services.length === 1 ? "" : "s"}`);
-  if (im.domains.length) parts.push(`${im.domains.length} domain${im.domains.length === 1 ? "" : "s"}`);
+  if (others) parts.push(tn(others, "{n} device", "{n} devices"));
+  if (guests) parts.push(tn(guests, "{n} guest", "{n} guests"));
+  if (im.services.length) parts.push(tn(im.services.length, "{n} service", "{n} services"));
+  if (im.domains.length) parts.push(tn(im.domains.length, "{n} domain", "{n} domains"));
   return parts.join(", ");
 }
 
@@ -76,58 +78,59 @@ export function ImpactCard({ deviceId, refresh }: { deviceId: string; refresh?: 
   const shown = all ? im.devices : im.devices.slice(0, 12);
   return (
     <section className="card impact-card">
-      <h3>If this goes down</h3>
+      <h3>{t("If this goes down")}</h3>
       {nothing ? (
-        <p className="muted small">Nothing else depends on it, as far as Rackward can see.</p>
+        <p className="muted small">{t("Nothing else depends on it, as far as Rackward can see.")}</p>
       ) : (
         <>
           <p className="impact-sum">
-            <strong>{summary(im) || "Nothing"}</strong> go down with it.
+            {rich("{what} go down with it.", { what: <strong>{summary(im) || t("Nothing")}</strong> })}
           </p>
           {im.devices.length > 0 && (
             <>
-              <h4>Devices</h4>
+              <h4>{t("Devices")}</h4>
               <ul className="plain impact-devs small">
                 {shown.map((d) => (
                   <li key={d.id}>
                     <a href={href({ page: "device", id: d.id })}>{d.name}</a>{" "}
                     <span className="muted">
-                      {reasonText[d.reason]} {d.via}
+                      {reasonText[d.reason].replace("{name}", () => d.via ?? "")}
                     </span>
                   </li>
                 ))}
               </ul>
               {im.devices.length > shown.length && (
                 <button className="linklike small" onClick={() => setAll(true)}>
-                  Show all {im.devices.length}
+                  {t("Show all {n}", { n: im.devices.length })}
                 </button>
               )}
             </>
           )}
           {im.services.length > 0 && (
             <>
-              <h4>Services</h4>
+              <h4>{t("Services")}</h4>
               <ServiceList im={im} />
             </>
           )}
           {im.apps.length > 0 && (
             <p className="small">
-              <strong>Media apps:</strong> {im.apps.join(", ")}
+              <strong>{t("Media apps:")}</strong> {im.apps.join(", ")}
             </p>
           )}
           {im.domains.length > 0 && (
             <p className="small">
-              <strong>Domains:</strong> {im.domains.map((d) => d.host).join(", ")}
+              <strong>{t("Domains:")}</strong> {im.domains.map((d) => d.host).join(", ")}
             </p>
           )}
           {im.degraded.length > 0 && (
             <p className="small muted">
-              Lose redundancy but stay up:{" "}
+              {t("Lose redundancy but stay up:")}{" "}
               {im.degraded.map((d, i) => (
                 <span key={d.id}>
                   {i > 0 && ", "}
-                  <a href={href({ page: "device", id: d.id })}>{d.name}</a> (still {d.reason === "power" ? "powered by" : "reached through"}{" "}
-                  {d.still?.join(", ")})
+                  {d.reason === "power"
+                    ? rich("{device} (still powered by {what})", { device: <a href={href({ page: "device", id: d.id })}>{d.name}</a>, what: d.still?.join(", ") })
+                    : rich("{device} (still reached through {what})", { device: <a href={href({ page: "device", id: d.id })}>{d.name}</a>, what: d.still?.join(", ") })}
                 </span>
               ))}
             </p>
@@ -147,13 +150,13 @@ export function ImpactSection({ deviceId, refresh, onShow }: { deviceId: string;
     <section className="sp-sec impact-sec">
       <h3>
         <button className="linklike" aria-expanded={open} onClick={() => setOpen(!open)}>
-          If this goes down
+          {t("If this goes down")}
         </button>{" "}
         <span className="count bad">{summary(im)}</span>
       </h3>
       {onShow && (
         <button className="small impact-show" onClick={onShow}>
-          <Icon name="map" size={14} /> Show on the map
+          <Icon name="map" size={14} /> {t("Show on the map")}
         </button>
       )}
       {open && im.services.length > 0 && <ServiceList im={im} />}

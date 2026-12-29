@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import type { Block, PortDTO, Slot } from "./api";
 import { formatSpeed } from "./edges";
+import { t } from "./i18n";
 import { frontLook } from "./looks";
 
 export const cage = (kind: string) => kind !== "rj45" && kind !== "ethernet" && kind !== "console";
@@ -26,14 +27,14 @@ export function portState(p: PortDTO | undefined): PortState {
 }
 
 const stateText: Record<PortState, string> = {
-  linked: "up, connected device known",
-  up: "up, nothing identified on it",
-  down: "no link",
-  absent: "not reported by the device",
+  linked: t("up, connected device known"),
+  up: t("up, nothing identified on it"),
+  down: t("no link"),
+  absent: t("not reported by the device"),
 };
 
 export function describe(s: Slot, p: PortDTO | undefined): string {
-  const state = !p && s.kind === "console" ? "not a network port" : stateText[portState(p)];
+  const state = !p && s.kind === "console" ? t("not a network port") : stateText[portState(p)];
   const parts = [`${p?.display ?? s.title ?? s.name ?? "Port " + s.label}`, state];
   if (p?.oper_up && p.speed_mbps) parts.push(formatSpeed(p.speed_mbps));
   if (p?.poe_watts) parts.push(`PoE ${p.poe_watts.toFixed(1)} W`);
@@ -125,7 +126,7 @@ export function FaceplateView({ blocks, extra = [], ports, selected, onSelect, c
         className={`fp-chassis ${front ? `fin ${shape}` : ""}`}
         style={front && !front.desk && heightU > 1 && !compact ? { minHeight: heightU * 76 } : undefined}
         role="group"
-        aria-label="Front panel"
+        aria-label={t("Front panel")}
       >
         {front?.screen && <span className="fp-screen" aria-hidden="true" />}
         {panelLines(blocks).map((line, li) => (
@@ -159,7 +160,7 @@ export function FaceplateView({ blocks, extra = [], ports, selected, onSelect, c
       </div>
       {extra.length > 0 && (
         <div className="fp-extra">
-          <span className="muted">Not on the layout:</span>
+          <span className="muted">{t("Not on the layout:")}</span>
           {extra.map((name, i) => {
             const p = ports?.get(name);
             const s: Slot = { slot: -1 - i, number: 0, row: 0, col: i, label: p?.display ?? name, kind: p?.kind ?? "rj45", interface: name };

@@ -18,6 +18,9 @@ source carries; set it to the new number with the release's section.
   come from its neighbours or are added by hand. (Contributed by dsmitty166.)
 - **No more cable that ends on a switch's VLAN.** When only a switch's own MAC address is known, its port now shows as unknown.
 - **SNMP: model and serial number of more devices,** those that name their one part without saying what it is.
+- **Rackward in other languages:** the map can be translated too, and German has it. Nothing changes for you yet: the
+  choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md).
 
 ## v1.32.0 — 2026-12-29
 

@@ -3,6 +3,7 @@
 import type { BMCHost, RackItem, TopoNode } from "./api";
 import { gearLibrary, gearOf, isGear, sockets } from "./gear";
 import { presetFor, type Preset } from "./hardware";
+import { t } from "./i18n";
 
 /** What a vendor calls its controller: "iDRAC", "iLO", "IPMI"… ("BMC" if unknown). */
 export function bmcKind(...hints: (string | undefined)[]): string {
@@ -33,7 +34,7 @@ const serverKinds = new Set(["server", "nas"]);
 export function hostName(h: BMCHost): string {
   if (h.name) return h.name;
   if (h.item_kind) return presetFor(h.item_kind as RackItem["kind"], h.item_preset ?? "", 2).name;
-  return "a server";
+  return t("a server");
 }
 
 /** The kind of controller this is, from its host and itself. */
@@ -78,7 +79,7 @@ export function hostCandidates(ctl: TopoNode | { id: string; vendor?: string; na
     const name = it.label || it.model || (p.vendor ? `${p.vendor} ${p.name}` : p.name);
     out.push({
       key: `i:${it.id}`,
-      label: `${name} · ${rackName(it)}, not on the network`,
+      label: t("{name} · {rack}, not on the network", { name, rack: rackName(it) }),
       host: { host_item_id: it.id },
       suggested: !!fam && family(`${p.vendor ?? ""} ${it.model ?? ""} ${it.preset ?? ""}`) === fam,
     });

@@ -4,9 +4,10 @@
 import { createContext, useContext, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { MapCard } from "./api";
 import { CARD_MAX_W, CARD_MIN_H, has, listColumns, listed, listedGuests, MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
+import { t } from "./i18n";
 import { Icon } from "./Icons";
 import { NODE_W } from "./layout";
-import { noDataText, statusOf, statusText } from "./status";
+import { healthWord, noDataText, statusOf, statusText } from "./status";
 import { href } from "./route";
 
 export interface CardEditor {
@@ -30,7 +31,7 @@ function Pool({ pool, drives }: { pool: PoolBlock; drives: boolean }) {
       <div className="nd-pool-head">
         <strong title={pool.name}>{pool.name}</strong>
         <small>{pool.about}</small>
-        {pool.status && pool.status !== "ok" && pool.status !== "unknown" && <span className="nd-state">{pool.status}</span>}
+        {pool.status && pool.status !== "ok" && pool.status !== "unknown" && <span className="nd-state">{healthWord(pool.status)}</span>}
         {pool.used !== undefined && <span className="nd-used">{Math.round(pool.used)}%</span>}
       </div>
       {pool.used !== undefined && (
@@ -92,7 +93,7 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
     const shut = has(card, word);
     return (
       <div className="nd-title">
-        <CardButton className="nd-fold" onClick={() => set(word, !shut, shut ? "Opened a list of" : "Folded a list of")} aria-expanded={!shut} title={shut ? "Show the list" : "Fold away"}>
+        <CardButton className="nd-fold" onClick={() => set(word, !shut, shut ? t("Opened a list of {name}") : t("Folded a list of {name}"))} aria-expanded={!shut} title={shut ? t("Show the list") : t("Fold away")}>
           <Icon name={shut ? "chevronRight" : "chevronDown"} size={12} />
           {name} <span>{count}</span>
         </CardButton>
@@ -107,11 +108,11 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
         <div className="node-detail">
           {fold(
             "no-pools",
-            pools.some((p) => p.used !== undefined) ? "Pools" : "Drives",
+            pools.some((p) => p.used !== undefined) ? t("Pools") : t("Drives"),
             `${pools.length}`,
             pools.some((p) => p.drives.length > 0) && pools.some((p) => p.used !== undefined) && (
-              <CardButton className="nd-side" onClick={() => set("no-drives", drives, drives ? "Hid the drives of" : "Showed the drives of")}>
-                {drives ? "Hide drives" : "Show drives"}
+              <CardButton className="nd-side" onClick={() => set("no-drives", drives, drives ? t("Hid the drives of {name}") : t("Showed the drives of {name}"))}>
+                {drives ? t("Hide drives") : t("Show drives")}
               </CardButton>
             ),
           )}
@@ -126,7 +127,7 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
       )}
       {host && (
         <div className="node-detail server-guests">
-          {fold("no-running", host.os || "Guests", String(host.guests.length))}
+          {fold("no-running", host.os || t("Guests"), String(host.guests.length))}
           {!has(card, "no-running") && (
             <>
               {guests.map((g) => {
@@ -146,9 +147,9 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
               })}
               {host.guests.length > MAX_SERVICES && (
                 <CardButton className="nd-more" onClick={() => guests.length < host.guests.length
-                  ? set("all", true, "Listed everything on")
-                  : edit?.change(id, { ...withWord(card, "all", false), h: undefined }, "Shortened the list of")}>
-                  {guests.length < host.guests.length ? `Show all ${host.guests.length}` : "Show fewer"}
+                  ? set("all", true, t("Listed everything on {name}"))
+                  : edit?.change(id, { ...withWord(card, "all", false), h: undefined }, t("Shortened the list of {name}"))}>
+                  {guests.length < host.guests.length ? t("Show all {n}", { n: host.guests.length }) : t("Show fewer")}
                 </CardButton>
               )}
             </>
@@ -157,7 +158,7 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
       )}
       {!host && (services.length > 0 || stopped.length > 0) && (
         <div className="node-detail">
-          {fold("no-running", "Running", `${services.length}`)}
+          {fold("no-running", t("Running"), `${services.length}`)}
           {!has(card, "no-running") && (
             <>
               <ul className="nd-services" style={{ gridTemplateColumns: `repeat(${cols.services}, minmax(0, 1fr))` }}>
@@ -170,17 +171,17 @@ export function CardLists({ id, details, card }: { id: string; details: CardDeta
               </ul>
               {services.length > MAX_SERVICES &&
                 (shown.length < services.length ? (
-                  <CardButton className="nd-more" onClick={() => set("all", true, "Listed everything on")}>
-                    Show all {services.length}
+                  <CardButton className="nd-more" onClick={() => set("all", true, t("Listed everything on {name}"))}>
+                    {t("Show all {n}", { n: services.length })}
                   </CardButton>
                 ) : (
-                  <CardButton className="nd-more" onClick={() => edit?.change(id, { ...withWord(card, "all", false), h: undefined }, "Shortened the list of")}>
-                    Show fewer
+                  <CardButton className="nd-more" onClick={() => edit?.change(id, { ...withWord(card, "all", false), h: undefined }, t("Shortened the list of {name}"))}>
+                    {t("Show fewer")}
                   </CardButton>
                 ))}
               {stopped.length > 0 && (
                 <small className="nd-note" title={stopped.join("\n")}>
-                  {stopped.length} not running
+                  {t("{n} not running", { n: stopped.length })}
                 </small>
               )}
             </>
@@ -229,7 +230,7 @@ export function CardGrip({ id, name, card, onLive }: { id: string; name: string;
     if (!f) return;
     from.current = null;
     edit?.hold(id, false);
-    if (keep && f.now) edit?.change(id, settle(e.currentTarget, f.now), "Resized");
+    if (keep && f.now) edit?.change(id, settle(e.currentTarget, f.now), t("Resized {name}"));
     onLive(null);
   };
   const key = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -239,20 +240,20 @@ export function CardGrip({ id, name, card, onLive }: { id: string; name: string;
     e.stopPropagation();
     const { node } = boxOf(e.currentTarget);
     const w = clamp(node.offsetWidth + by[0]!, NODE_W, CARD_MAX_W);
-    edit?.change(id, settle(e.currentTarget, { ...card, w: w > NODE_W ? w : undefined, h: by[1] ? clamp(node.offsetHeight + by[1], CARD_MIN_H, 4000) : card?.h }), "Resized", "size");
+    edit?.change(id, settle(e.currentTarget, { ...card, w: w > NODE_W ? w : undefined, h: by[1] ? clamp(node.offsetHeight + by[1], CARD_MIN_H, 4000) : card?.h }), t("Resized {name}"), "size");
   };
   return (
     <button
       type="button"
       className="nd-grip nodrag nopan nokey"
-      aria-label={`Resize ${name} (arrow keys)`}
-      title="Drag to resize. Double-click: the usual size."
+      aria-label={t("Resize {name} (arrow keys)", { name })}
+      title={t("Drag to resize. Double-click: the usual size.")}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={(e) => end(e, true)}
       onPointerCancel={(e) => end(e, false)}
       onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => (e.stopPropagation(), (card?.w || card?.h) && edit?.change(id, { look: card.look }, "Resized"))}
+      onDoubleClick={(e) => (e.stopPropagation(), (card?.w || card?.h) && edit?.change(id, { look: card.look }, t("Resized {name}")))}
       onKeyDown={key}
     >
       <svg viewBox="0 0 12 12" aria-hidden="true">
