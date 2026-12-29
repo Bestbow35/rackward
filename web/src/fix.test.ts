@@ -90,7 +90,7 @@ describe("healthFix", () => {
     expect(code(healthFix(health({ ...p, source: "synology" })))).toBe("");
   });
   it("has something for every kind that can warn", () => {
-    for (const kind of ["pool", "disk", "storage", "filesystem", "backup", "cert", "gateway", "vpn", "container", "dns", "ups", "battery", "sensor", "psu", "restart"] as const) {
+    for (const kind of ["pool", "disk", "storage", "filesystem", "backup", "cert", "gateway", "vpn", "vpn_key", "container", "dns", "ups", "battery", "sensor", "psu", "restart"] as const) {
       expect(healthFix(health({ kind })).length, kind).toBeGreaterThan(0);
       expect(healthFix(health({ kind, status: "ok", detail: {} })), kind).toEqual([]);
     }

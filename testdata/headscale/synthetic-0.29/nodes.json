@@ -1,0 +1,98 @@
+{
+ "nodes": [
+  {
+   "id": "1",
+   "name": "router-01",
+   "givenName": "router-01",
+   "ipAddresses": [
+    "10.64.0.1",
+    "2001:db8:64::1"
+   ],
+   "user": {
+    "name": "lab"
+   },
+   "online": true,
+   "lastSeen": "2026-12-29T06:06:18.782653717Z",
+   "expiry": null,
+   "preAuthKey": {
+    "ephemeral": false
+   },
+   "tags": [],
+   "approvedRoutes": [
+    "0.0.0.0/0",
+    "10.77.0.0/24",
+    "10.79.0.0/24",
+    "::/0"
+   ],
+   "availableRoutes": [
+    "0.0.0.0/0",
+    "10.77.0.0/24",
+    "10.78.0.0/24",
+    "::/0"
+   ]
+  },
+  {
+   "id": "2",
+   "name": "web-01",
+   "givenName": "web-01",
+   "ipAddresses": [
+    "10.64.0.2",
+    "2001:db8:64::2"
+   ],
+   "user": {
+    "name": "lab"
+   },
+   "online": true,
+   "lastSeen": "2026-12-29T06:06:19.283272282Z",
+   "expiry": "2027-01-03T06:10:24Z",
+   "preAuthKey": {
+    "ephemeral": false
+   },
+   "tags": [],
+   "approvedRoutes": [],
+   "availableRoutes": []
+  },
+  {
+   "id": "3",
+   "name": "phone",
+   "givenName": "phone",
+   "ipAddresses": [
+    "10.64.0.3",
+    "2001:db8:64::3"
+   ],
+   "user": {
+    "name": "guest"
+   },
+   "online": true,
+   "lastSeen": "2026-12-29T06:06:19.783764628Z",
+   "expiry": null,
+   "preAuthKey": {
+    "ephemeral": true
+   },
+   "tags": [],
+   "approvedRoutes": [],
+   "availableRoutes": []
+  },
+  {
+   "id": "4",
+   "name": "laptop",
+   "givenName": "laptop",
+   "ipAddresses": [
+    "10.64.0.4",
+    "2001:db8:64::4"
+   ],
+   "user": {
+    "name": "lab"
+   },
+   "online": false,
+   "lastSeen": "2026-12-29T06:10:25.551915614Z",
+   "expiry": "2026-12-29T06:10:24.774107225Z",
+   "preAuthKey": {
+    "ephemeral": false
+   },
+   "tags": [],
+   "approvedRoutes": [],
+   "availableRoutes": []
+  }
+ ]
+}

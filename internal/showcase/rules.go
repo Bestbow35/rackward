@@ -209,6 +209,11 @@ var rules = func() map[string]rule {
 	m["updates:items.url"], m["cves.id"], m["cves.summary"] = rKeep, rKeep, rKeep
 	m["after.name"], m["before.version"], m["after.version"] = named("App"), rKeep, rKeep
 
+	// a private network's machines: a phone's name is often its owner's
+	m["machines.name"], m["machines.hostname"], m["machines.owner"], m["machines.tags"] = rName, rName, named("person"), rDrop
+	m["machines.routes"], m["machines.waiting"], m["private.label"] = rAddr, rAddr, rText
+	same(m, rKeep, "machines.key_expires")
+
 	// addresses, domains, what the internet reaches
 	m["subnets.name"], m["vlans.name"], m["networks.name"], m["networks.parent"] = named("Network"), named("Network"), named("Network"), rPort
 	m["ipam:pools.start"], m["ipam:pools.end"], m["ipam:free.start"], m["ipam:free.end"] = rAddr, rAddr, rAddr, rAddr

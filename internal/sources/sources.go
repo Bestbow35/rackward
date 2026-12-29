@@ -351,6 +351,13 @@ var specs = []KindSpec{
 			{Name: "account_id", Label: "Account ID", Type: "text",
 				Help: "On your account's home page in the Cloudflare dashboard. A token that can only read tunnels can't look it up itself."},
 		}},
+	{Kind: "headscale", Label: "Headscale",
+		Help: "Your own server for a private network with the Tailscale apps: every machine in it, what is open through which one, and whose key runs out soon (setup guide §11c). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://headscale.example.com"},
+			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true, Help: "On the server: headscale apikeys create --expiration 365d"},
+			insecureField,
+		}},
 	{Kind: "pangolin", Label: "Pangolin",
 		Help: "The public names and ports of a Pangolin server, where each one leads and whether visitors must sign in first, with an API key that can only list them (setup guide §11b). GET only.",
 		Fields: []Field{
@@ -637,6 +644,7 @@ func (c *Catalog) configEntries() []struct {
 	add("traefik", cc.Traefik)
 	add("cloudflare", cc.Cloudflare)
 	add("pangolin", cc.Pangolin)
+	add("headscale", cc.Headscale)
 	add("openwrt", cc.OpenWrt)
 	add("opnsense", cc.OPNsense)
 	add("pfsense", cc.PfSense)

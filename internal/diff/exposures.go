@@ -76,6 +76,7 @@ func Owner(devices []Device, addrs []model.Address) func(string) string {
 // its routers' and routes' state (see routers, routes), so its exposures stay.
 func (d *differ) exposures(next *State, baseline bool) {
 	items := exposure.Collect(next.Routers, next.Routes, Owner(next.Devices, next.Addresses), next.Entrances)
+	items = append(items, exposure.Private(next.PrivateNets)...)
 	known := map[string]bool{}
 	for _, s := range d.prev.ExposureSources {
 		known[s] = true
@@ -93,6 +94,9 @@ func (d *differ) exposures(next *State, baseline bool) {
 	for _, r := range next.Routes {
 		tracked[r.Source] = true
 	}
+	for _, n := range next.PrivateNets {
+		tracked[n.Source] = true
+	}
 	next.ExposureSources = sortedKeys(tracked)
 	prev := map[string]*Exposure{}
 	for i := range d.prev.Exposures {
@@ -106,7 +110,7 @@ func (d *differ) exposures(next *State, baseline bool) {
 			x.Since = p.Since
 		} else if !baseline && known[it.Source] {
 			e := model.Event{Kind: model.EventExposureNew, Subject: ExposureSubject(it.Key),
-				Summary: "Reachable from the internet: " + describeExposure(it),
+				Summary: reachWord(it.Kind) + ": " + describeExposure(it),
 				After:   map[string]any{"kind": it.Kind, "label": it.Label, "source": it.Source}}
 			e.DeviceID = d.exposureDevice(it, next)
 			d.emit(e)
@@ -129,7 +133,7 @@ func (d *differ) exposures(next *State, baseline bool) {
 			continue
 		}
 		d.emit(model.Event{Kind: model.EventExposureGone, Subject: ExposureSubject(p.Key),
-			Summary: "No longer reachable from the internet: " + p.Label + " (" + kindWord(p.Kind) + " on " + p.Source + ")",
+			Summary: "No longer " + strings.ToLower(reachWord(p.Kind)[:1]) + reachWord(p.Kind)[1:] + ": " + p.Label + " (" + kindWord(p.Kind) + " on " + p.Source + ")",
 			Before:  map[string]any{"kind": p.Kind, "label": p.Label, "source": p.Source}})
 	}
 	slices.SortFunc(next.Exposures, func(a, b Exposure) int { return strings.Compare(a.Key, b.Key) })
@@ -158,8 +162,18 @@ func describeExposure(it exposure.Item) string {
 	return s
 }
 
+// reachWord starts the sentence about an exposure: who can reach it.
+func reachWord(kind string) string {
+	if kind == exposure.KindMesh {
+		return "Open to your private network"
+	}
+	return "Reachable from the internet"
+}
+
 func kindWord(k string) string {
 	switch k {
+	case exposure.KindMesh:
+		return "route"
 	case exposure.KindForward:
 		return "port forward"
 	case exposure.KindUPnP:

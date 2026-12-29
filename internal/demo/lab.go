@@ -143,6 +143,7 @@ func (l *Lab) Collectors() []collector.Collector {
 		&source{lab: l, name: "demo-dns", build: buildDNS},
 		&source{lab: l, name: "demo-power", build: buildPower(l)},
 		&source{lab: l, name: "demo-linux", build: linuxHost},
+		&source{lab: l, name: "demo-headscale", build: buildPrivateNet},
 	}
 }
 

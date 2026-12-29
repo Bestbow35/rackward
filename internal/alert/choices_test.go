@@ -206,7 +206,7 @@ func TestOldPresetRulesBecomeChoices(t *testing.T) {
 		}
 	}
 	slices.Sort(on)
-	want := []string{"app_unhealthy", "cert", "disk", "dns", "guest_gone", "guest_stopped", "hardware", "net_down", "other_down", "pool", "server_down", "space", "ups_health", "vpn", "wan"}
+	want := []string{"app_unhealthy", "cert", "disk", "dns", "guest_gone", "guest_stopped", "hardware", "net_down", "other_down", "pool", "server_down", "space", "ups_health", "vpn", "vpn_key", "wan"}
 	if !slices.Equal(on, want) {
 		t.Errorf("on = %v, want %v", on, want)
 	}

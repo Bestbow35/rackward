@@ -57,10 +57,13 @@ type UPnPDTO struct {
 
 // ExposureReport is the Exposure page.
 type ExposureReport struct {
-	Items  []ExposureDTO `json:"items"`
-	UPnP   []UPnPDTO     `json:"upnp"`
-	Off    []string      `json:"off"` // forwards that are configured but turned off
-	Counts struct {
+	Items []ExposureDTO `json:"items"`
+	UPnP  []UPnPDTO     `json:"upnp"`
+	Off   []string      `json:"off"` // forwards that are configured but turned off
+	// Private is what machines of a private network may reach through one of
+	// them: not the internet, so not among Items or Counts (decision 0178).
+	Private []PrivateRouteDTO `json:"private"`
+	Counts  struct {
 		Danger  int `json:"danger"`
 		Warning int `json:"warning"`
 		OK      int `json:"ok"`
@@ -164,6 +167,7 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 		svcByID[svcs[i].ID] = &svcs[i]
 	}
 
+	rep.Private = privateRoutes(st, c.name)
 	owner := diff.Owner(st.Devices, st.Addresses)
 	for _, it := range exposure.Collect(st.Routers, st.Routes, owner, st.Entrances) {
 		d := ExposureDTO{Item: it, RouterName: c.name(it.RouterID), Chain: []Step{}}

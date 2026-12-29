@@ -151,6 +151,10 @@ type Snapshot struct {
 	Usage []model.Usage `json:"usage,omitempty"`
 	// Clusters is what a Kubernetes cluster runs and what in it uses what (decision 0139). Never used for correlation.
 	Clusters []model.Cluster `json:"clusters,omitempty"`
+	// PrivateNets are private networks over the internet with their machines
+	// (Headscale, decision 0178). Carried like Routers; never used for
+	// correlation.
+	PrivateNets []model.PrivateNet `json:"private_nets,omitempty"`
 	// Storage are a NAS's datasets, shares or volumes with their sizes
 	// (decision 0046). Read with health.
 	Storage []model.StorageArea `json:"storage,omitempty"`

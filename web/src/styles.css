@@ -1840,6 +1840,23 @@ a.linklike:hover {
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 14%, var(--node-bg));
 }
+.nf.net {
+  color: #0f8f7a;
+  background: color-mix(in srgb, #0f8f7a 14%, var(--node-bg));
+}
+.net-tag {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 750;
+  padding: 0 4px;
+  line-height: 14px;
+  border-radius: 4px;
+  color: #0f8f7a;
+  background: color-mix(in srgb, #0f8f7a 14%, var(--node-bg));
+}
+.nf.net.off {
+  opacity: 0.55;
+}
 .nf.alert {
   color: var(--down);
   background: color-mix(in srgb, var(--down) 13%, var(--node-bg));

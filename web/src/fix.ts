@@ -86,6 +86,16 @@ export function healthFix(h: HealthDTO): FixStep[] {
         { title: "Is the other end there?", text: "Check the VPN server or provider first: a server that was retired, or an account that ended, looks just like this. Your own internet must work too." },
         { title: "Restart the tunnel", text: `On ${h.device_name}, stop and start ${h.name} in its VPN settings, then read its log for a refused key or a name that isn't found.`, warn: "Whatever is sent through this tunnel has no connection, or goes around it, while it is down." },
       ];
+    case "vpn_key":
+      return h.name === "Rackward's API key"
+        ? [
+            { title: "Make a new key", text: "On the Headscale server. Then put it in this source on the Sources page. The old one stops working by itself.", code: "headscale apikeys create --expiration 365d", link: { to: href({ page: "sources" }), label: "Open Sources" } },
+          ]
+        : [
+            { title: "Sign in again on that machine", text: `On ${h.name}: open the Tailscale app and sign in again. In a shell, with your Headscale server's address:`, code: "sudo tailscale up --force-reauth --login-server=https://headscale.example.com", warn: "Don't do this over the private network itself: the connection drops until the new sign-in is approved." },
+            { title: "Or let its key last", text: "For a server nobody sits at. Its ID is in the first column of the list.", code: "headscale nodes list\nheadscale nodes expire --identifier <ID> --disable" },
+            { title: "Not used any more?", text: "Delete it, and this goes away.", code: "headscale nodes delete --identifier <ID>" },
+          ];
     case "container":
       return d.vmid || pve
         ? [{ title: "Read its log", text: `On ${h.device_name}, look at what ${h.name} logged last.` }]

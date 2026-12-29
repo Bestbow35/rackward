@@ -42,6 +42,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 11. [Service checks](#11-service-checks)
     - 11a. [The start page (Home)](#11a-the-start-page-home)
     - 11b. [Reverse proxies, tunnels and certificates](#11b-reverse-proxies-tunnels-and-certificates)
+    - 11c. [Headscale](#11c-headscale)
 12. [Alerts](#12-alerts)
 13. [Media stack (Seerr, Sonarr, Radarr, …)](#13-media-stack-seerr-sonarr-radarr-)
 14. [Health (disks, pools, storage, backups)](#14-health-disks-pools-storage-backups)
@@ -70,6 +71,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Proxies, tunnels, certificates (§11b) | Nginx Proxy Manager 2.17.1, Cloudflare Tunnel API | ✅ routes, chains to the switch port, certificates by handshake; a 90-day certificate with 2 days left → 1 alert, renewed → 1 recovery (2026-11-23) |
 | Traefik (§11b) | Traefik 3.6.25 (a contributor's) | ✅ 57 routers: 47 listed, the other 10 rightly left out (internal services, a second router for the same address, a `HostRegexp` without a name) (2026-12-27) |
 | Caddy (§11b) | Caddy 2.6.2 (Debian's) and 2.11.9 | ✅ the read-only window (changes and other paths answer 403); one and several names, wildcard sites, `handle_path`, two targets, an HTTPS target, a login in front, other ports; certificates of its local CA (2026-12-28) |
+| Headscale (§11c) | Headscale 0.29.9 with four Tailscale clients | ✅ machines, connected or not, approved and waiting routes, keys that end soon or ended, Rackward's own key, a wrong key, an event for a newly approved route (2026-12-28). ⚠️ matching with known devices: the demo only; versions before 0.29: from its release notes |
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19); qBittorrent 5.3 read, paused and resumed (2026-12-28) |
@@ -2388,6 +2390,48 @@ Pangolin looks after its certificates; they aren't checked.
 **How a name is matched to your lab.** The proxy is placed on the guest that has its address (the URL's
 host). A backend is matched by its address, or by a device's name (`wiki-01:8000`), or `localhost` (the
 proxy itself), and then to the service on that port.
+
+---
+
+## 11c. Headscale
+
+**Rackward reads,** from your own Headscale server: every machine in the network, whether it is connected, its addresses there, what it opens to the others, and when its key ends (decision 0178). The Tailscale
+service itself isn't read.
+
+You need Headscale **0.26 or newer**.
+
+### Create an API key
+On the server (in Docker, put `docker exec headscale` in front):
+```sh
+headscale apikeys create --expiration 365d
+```
+It is shown only once. Copy it to `RACKWARD_HEADSCALE_KEY`.
+
+> ⚠️ **Headscale has no read-only keys.** This one could change everything on the server, so give it to nothing else. Rackward sends three GET requests per read, and its HTTP client refuses everything else.
+
+### Verify
+```sh
+curl -s -H "Authorization: Bearer $RACKWARD_HEADSCALE_KEY" https://headscale.example.com/api/v1/node | head -c 400
+```
+
+### Config
+
+**In the app (easiest):** Sources → **Headscale** → address and key, **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  headscale:
+    - name: headscale
+      enabled: true
+      url: "https://headscale.example.com"   # server_url in Headscale's config
+      api_key: ${RACKWARD_HEADSCALE_KEY}
+```
+
+### Notes
+- **Where it shows:** the list is on the page of the machine Headscale runs on. A device that is in the network has its address there on its own page, and a *VPN* tag on the map.
+- **Which device is which:** by an address there that the device reports itself, else by host name, when exactly one device has it. Rackward never merges devices by name; this only links them.
+- **Exposure** lists the approved routes and exit nodes under *Open to your private network*, and a new one raises an event. What your Headscale policy forbids isn't taken into account.
+- **Keys:** a warning 14 days before one ends, and again 3 days before (`health.cert_warn`, `health.cert_degraded`), for Rackward's own key too. Machines that signed in as *ephemeral* are left out, and so is a key
+  that ended more than 30 days ago.
 
 ---
 

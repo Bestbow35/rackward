@@ -7,6 +7,7 @@ import (
 	_ "github.com/Bestbow35/rackward/internal/collector/backupfile"   // restic / Borg / Rackward status files (M18)
 	_ "github.com/Bestbow35/rackward/internal/collector/dns"          // Pi-hole, AdGuard Home, Technitium, TelltaleDNS, Kea (M15)
 	_ "github.com/Bestbow35/rackward/internal/collector/docker"       // Docker Engine API, Portainer (M14), Komodo, Arcane, Dockhand
+	_ "github.com/Bestbow35/rackward/internal/collector/headscale"    // Headscale (decision 0178)
 	_ "github.com/Bestbow35/rackward/internal/collector/kubernetes"   // Kubernetes / K3s REST API
 	_ "github.com/Bestbow35/rackward/internal/collector/mikrotik"     // RouterOS v7 REST
 	_ "github.com/Bestbow35/rackward/internal/collector/nodeexporter" // plain Linux hosts (decision 0156)

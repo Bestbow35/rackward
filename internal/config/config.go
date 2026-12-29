@@ -268,12 +268,13 @@ type ManualService struct {
 
 // Collectors lists every configured source. All are optional and read-only.
 type Collectors struct {
-	UniFi    []UniFi    `yaml:"unifi"`
-	Omada    []Omada    `yaml:"omada"`
-	MikroTik []MikroTik `yaml:"mikrotik"`
-	SwOS     []SwOS     `yaml:"swos"`
-	Proxmox  []Proxmox  `yaml:"proxmox"`
-	TrueNAS  []TrueNAS  `yaml:"truenas"`
+	UniFi     []UniFi     `yaml:"unifi"`
+	Omada     []Omada     `yaml:"omada"`
+	Headscale []Headscale `yaml:"headscale"`
+	MikroTik  []MikroTik  `yaml:"mikrotik"`
+	SwOS      []SwOS      `yaml:"swos"`
+	Proxmox   []Proxmox   `yaml:"proxmox"`
+	TrueNAS   []TrueNAS   `yaml:"truenas"`
 	// NAS systems (M12, decision 0026).
 	Unraid   []Unraid   `yaml:"unraid"`
 	Synology []Synology `yaml:"synology"`
@@ -461,6 +462,13 @@ type Pangolin struct {
 	Common `yaml:",inline"` // url: the integration API's address
 	APIKey string           `yaml:"api_key"`
 	OrgID  string           `yaml:"org"` // the organisation's ID
+}
+
+// Headscale is a Headscale server: the machines of a private network
+// (decision 0178). Its API keys can't be limited; only GET is sent.
+type Headscale struct {
+	Common `yaml:",inline"`
+	APIKey string `yaml:"api_key"`
 }
 
 // Common fields shared by HTTP-based collectors.

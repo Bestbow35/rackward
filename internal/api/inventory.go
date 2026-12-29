@@ -76,6 +76,8 @@ type Node struct {
 	// WiFiOnly: on the map only because every Wi-Fi device was asked for.
 	WiFiOnly bool    `json:"wifi_only,omitempty"`
 	NoData   *NoData `json:"no_data,omitempty"`
+	// Net: it is in a private network over the internet too (decision 0178).
+	VPN *NodeNet `json:"vpn,omitempty"`
 }
 
 // NoData says that what is shown of a device or a cable is old: the source that reports it doesn't answer
@@ -545,6 +547,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 		return Topology{}, err
 	}
 	out := Topology{Nodes: []Node{}, Links: []LinkDTO{}, WiFiGroups: wifiGroupDTOs(groups)}
+	nets := nodeNets(ix.st)
 	shown := map[string]bool{}
 	badges := healthBadges(ix.st)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
@@ -578,6 +581,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 		}
 		n.Health = badges[d.ID]
 		n.BMC, n.BMCOf = bmcHosts[d.ID], bmcCtls[d.ID]
+		n.VPN = nets[d.ID]
 		n.WiFiOnly = !cabled[d.ID]
 		if p, ok := layout[d.ID]; ok {
 			n.Position = &Point{X: p.X, Y: p.Y}

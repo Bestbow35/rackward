@@ -61,6 +61,11 @@ func grade(h *model.Health, r Rules, now time.Time) {
 			raise(model.HealthWarning, "last good backup "+Age(now.Sub(t))+" ago")
 		}
 	}
+	if h.Kind == model.HealthVPNKey && h.NotAfter != nil && !h.NotAfter.IsZero() {
+		if s, why := vpnKey(h.NotAfter.Sub(now), r); why != "" {
+			raise(s, why)
+		}
+	}
 	if h.Kind == model.HealthCert && h.NotAfter != nil && !h.NotAfter.IsZero() {
 		warn, degr := CertLimits(h, r)
 		switch left := h.NotAfter.Sub(now); {
@@ -72,6 +77,19 @@ func grade(h *model.Health, r Rules, now time.Time) {
 			raise(model.HealthWarning, "certificate expires in "+Age(left))
 		}
 	}
+}
+
+// vpnKey grades when a machine's key in a private network ends.
+func vpnKey(left time.Duration, r Rules) (model.HealthStatus, string) {
+	switch {
+	case left <= 0:
+		return model.HealthDegraded, "key expired " + Age(-left) + " ago"
+	case left <= r.CertDegraded:
+		return model.HealthDegraded, "key expires in " + Age(left)
+	case left <= r.CertWarn:
+		return model.HealthWarning, "key expires in " + Age(left)
+	}
+	return model.HealthOK, ""
 }
 
 // CertLimits are a certificate's warning and degraded thresholds: the
@@ -140,6 +158,11 @@ func Label(h *model.Health) string {
 		return "disk space on " + h.Name
 	case model.HealthVPN:
 		return "VPN tunnel " + h.Name
+	case model.HealthVPNKey:
+		if h.Name == model.VPNKeyOwn {
+			return h.Name
+		}
+		return "VPN key of " + h.Name
 	}
 	return string(h.Kind) + " " + h.Name
 }

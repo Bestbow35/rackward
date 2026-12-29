@@ -77,6 +77,7 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.interface === "string") out.push(`on ${d.interface}`);
     if (typeof d.address === "string") out.push(d.address);
   }
+  if (h.kind === "vpn_key" && h.not_after) out.push(`until ${new Date(h.not_after).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })}`);
   if (h.kind === "ups") {
     const state: Record<string, string> = { online: "on mains", on_battery: "on battery", bypass: "bypass", off: "output off" };
     if (typeof d.state === "string" && state[d.state]) out.push(state[d.state] ?? "");

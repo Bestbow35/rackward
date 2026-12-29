@@ -424,7 +424,7 @@ var AppSources = map[string]string{
 	"portainer": "portainer", "idrac": "redfish", "ilo": "redfish",
 	"pihole": "pihole", "adguard": "adguard", "technitium": "technitium", "telltaledns": "telltaledns",
 	"nginx-proxy-manager": "npm", "traefik": "traefik",
-	"opnsense": "opnsense", "pfsense": "pfsense", "openwrt": "openwrt", "unifi": "unifi", "omada": "omada", "routeros": "mikrotik", "swos": "swos",
+	"opnsense": "opnsense", "pfsense": "pfsense", "openwrt": "openwrt", "unifi": "unifi", "omada": "omada", "headscale": "headscale", "routeros": "mikrotik", "swos": "swos",
 	"fritzbox": "fritzbox", // decision 0080
 }
 

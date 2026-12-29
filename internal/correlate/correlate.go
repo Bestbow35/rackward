@@ -73,6 +73,8 @@ type Result struct {
 	// the AP and each client it could place; an AP correlate didn't find is
 	// dropped.
 	WiFi []model.WiFiAP `json:"wifi,omitempty"`
+	// PrivateNets are private networks' machines (decision 0178), DeviceID the server's.
+	PrivateNets []model.PrivateNet `json:"private_nets,omitempty"`
 	// Clusters are Kubernetes clusters' apps (decision 0139), with device IDs.
 	Clusters []model.Cluster `json:"clusters,omitempty"`
 	// Joined names, for each record that is part of another record's device, that device: what was stored under the record's
@@ -543,16 +545,11 @@ func (s *state) merge() {
 	s.mergeContainers()
 }
 
-// hostNamesOfMany: what an installer or an image calls a machine. It says nothing about which one it is.
-var hostNamesOfMany = map[string]bool{"localhost": true, "debian": true, "ubuntu": true, "raspberrypi": true, "fedora": true,
-	"archlinux": true, "alpine": true, "linux": true, "unknown": true}
-
 // hostNames are the names a record goes by, without a domain, in lower case.
 func (r *record) hostNames() []string {
 	var out []string
 	for _, n := range []string{r.dev.Hostname, r.dev.Name} {
-		n, _, _ = strings.Cut(strings.ToLower(strings.TrimSpace(n)), ".")
-		if n != "" && !hostNamesOfMany[n] && !slices.Contains(out, n) {
+		if n = model.MachineName(n); n != "" && !slices.Contains(out, n) {
 			out = append(out, n)
 		}
 	}
@@ -1167,6 +1164,11 @@ func (s *state) output(res *Result) {
 				c.DeviceID, c.DeviceKey = id(c.DeviceKey), ""
 			}
 			res.WiFi = append(res.WiFi, w)
+		}
+		for _, p := range sn.PrivateNets {
+			p.DeviceID, p.DeviceKey, p.Source = id(p.DeviceKey), "", sn.Collector
+			p.Machines = slices.Clone(p.Machines)
+			res.PrivateNets = append(res.PrivateNets, p)
 		}
 		for _, c := range sn.Clusters {
 			c.DeviceID, c.DeviceKey, c.Source = id(c.DeviceKey), "", sn.Collector

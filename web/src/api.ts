@@ -41,6 +41,7 @@ export interface TopoNode {
   bmc?: BMCRef; // its iLO / iDRAC (decision 0019)
   bmc_of?: BMCHost; // it is the iLO / iDRAC of this
   no_data?: NoData;
+  vpn?: { source: string; address?: string; online: boolean }; // in a private network over the internet too (decision 0178)
 }
 
 /** What is shown is old: the source that reports it doesn't answer (decision 0115). */
@@ -79,7 +80,7 @@ export interface BMC {
 // --- health (M7; internal/api/health.go) ---
 
 export type HealthStatus = "unknown" | "ok" | "warning" | "degraded";
-export type HealthKind = "restart" | "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
+export type HealthKind = "restart" | "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "vpn_key" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
 
 export interface HealthBadge {
   status: HealthStatus;
@@ -1759,6 +1760,38 @@ export interface RouterDTO {
   missing: string[];
 }
 
+// --- private networks (decision 0178; internal/api/privatenet.go) ---
+
+export interface NetMachine {
+  id: string;
+  name: string;
+  hostname?: string;
+  owner?: string;
+  tags?: string[];
+  addresses: string[];
+  online: boolean;
+  last_seen?: string;
+  key_expires?: string;
+  ephemeral?: boolean;
+  routes?: string[];
+  waiting?: string[];
+  exit_node?: boolean;
+  exit_waiting?: boolean;
+  device_id?: string;
+  device_name?: string;
+}
+
+export interface PrivateNetDTO {
+  source: string;
+  kind: string;
+  kind_label: string;
+  version?: string;
+  device_id?: string;
+  device_name?: string;
+  machines: NetMachine[];
+  missing?: string[];
+}
+
 // --- start page (M10, decision 0024; internal/api/home.go, internal/home) ---
 
 export interface HomeAlt {
@@ -2558,6 +2591,8 @@ export interface ExposureReport {
   items: ExposureDTO[];
   upnp: { source: string; router_id?: string; router_name?: string; enabled: boolean; mappings: number; mappings_unknown?: boolean }[];
   off: string[];
+  /** Open to a private network's machines, not to the internet (decision 0178). */
+  private: { key: string; label: string; source: string; device_id?: string; device_name?: string }[];
   counts: { danger: number; warning: number; ok: number; accepted: number };
   have: { routers: number; proxies: number; tunnels: number };
 }
@@ -3623,6 +3658,8 @@ export const api = {
     call<void>("PUT", "/api/power/settings", b),
   powerFeeds: (feed: string, targets: { device_id?: string; rack_item_id?: number; outlet?: string }[]) =>
     call<void>("PUT", "/api/power/feeds", { feed, targets }),
+  privateNets: (device?: string) =>
+    call<{ private_nets: PrivateNetDTO[] }>("GET", "/api/private-nets" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.private_nets ?? []),
   routers: (device?: string) =>
     call<{ routers: RouterDTO[] }>("GET", "/api/routers" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.routers ?? []),
   home: () =>

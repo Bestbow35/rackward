@@ -320,7 +320,14 @@ const (
 	// HealthRestart is whether a system waits for a restart to finish its
 	// updates (decision 0156).
 	HealthRestart HealthKind = "restart"
+	// HealthVPNKey is a machine's key in a private network: when it runs out,
+	// the machine has to sign in again (decision 0178). Name: the machine, or
+	// VPNKeyOwn.
+	HealthVPNKey HealthKind = "vpn_key"
 )
+
+// VPNKeyOwn names the API key Rackward itself reads a private network with.
+const VPNKeyOwn = "Rackward's API key"
 
 // HealthStatus grades a health item. Order matters: worse is higher.
 type HealthStatus string

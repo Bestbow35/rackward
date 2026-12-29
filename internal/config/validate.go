@@ -482,6 +482,13 @@ func (c *Config) validateCollectors(v *validator) {
 			}
 		}
 	}
+	for i, x := range c.Collectors.Headscale {
+		p := fmt.Sprintf("collectors.headscale[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".api_key", x.APIKey)
+		}
+	}
 	for i, x := range c.Collectors.Pangolin {
 		p := fmt.Sprintf("collectors.pangolin[%d]", i)
 		checkHTTP(p, x.Common)

@@ -364,6 +364,13 @@ collectors:
       enabled: false
       api_token: ${RACKWARD_CLOUDFLARE_TOKEN}   # Account › Cloudflare Tunnel › Read, nothing else
       account_id: ${RACKWARD_CLOUDFLARE_ACCOUNT}  # your account's home page → Account ID (a tunnel-only token can't list accounts)
+  # Headscale (setup guide §11c). Its keys can't be read-only; Rackward sends only GET.
+  headscale:
+    - name: headscale
+      enabled: false
+      url: "https://headscale.example.com"
+      api_key: ${RACKWARD_HEADSCALE_KEY}
+
   pangolin:                          # public names and ports, and what a visitor must get past first
     - name: pangolin
       enabled: false

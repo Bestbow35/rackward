@@ -20,6 +20,7 @@ import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
 import { BmcCard } from "./BmcCard";
 import { RoutesCard } from "./DomainsPage";
+import { PrivateNetCard } from "./PrivateNetCard";
 import { RouterCard } from "./RouterCard";
 import { DNSCard } from "./DNSCard";
 import { VersionsCard } from "./VersionsCard";
@@ -489,6 +490,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               onChanged={reload}
             />
             <RouterCard deviceId={d.id} refresh={d.last_seen} />
+            <PrivateNetCard deviceId={d.id} refresh={d.last_seen} />
             <DNSCard deviceId={d.id} refresh={d.last_seen} />
 
             {p.ports.some((x) => x.physical || x.kind === "bond") && (

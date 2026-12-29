@@ -17,6 +17,8 @@ source carries; set it to the new number with the release's section.
   switch is probably down, not one for every device on it. It needs checks on devices on at least two of its cables.
 - **A switch added by hand is no longer blamed for everything behind it.** With its own port filled in on the cable, it counted as unreachable all the time.
 - **TP-Link TL-SG108PE** is in the gear library.
+- **Headscale,** a new choice on the Sources page: see every machine in your private network, whether it is connected, and which of your devices it is. Exposure lists what is open to that network (your home
+  network through one machine, or an exit node), and you're told when something new is opened. Two weeks before a machine's key runs out, Rackward warns you. Headscale has no read-only keys; Rackward only reads.
 
 ## v1.29.0 — 2026-12-28
 

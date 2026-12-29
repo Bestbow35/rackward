@@ -56,6 +56,7 @@ var showRoutes = map[string]string{
 	"GET /api/exposure":           "exposure",
 	"GET /api/routes":             "routes",
 	"GET /api/routers":            "routers",
+	"GET /api/private-nets":       "privatenets",
 	"GET /api/dns":                "dns",
 	"GET /api/alerts":             "alerts",
 	"GET /api/assets":             "assets",
@@ -334,6 +335,13 @@ func labIdentifiers(st *diff.State, racks []store.Rack, assets []store.Asset) sh
 		for _, n := range r.Networks {
 			add("Network", n.Name)
 			ip(n.Address)
+		}
+	}
+	for _, p := range st.PrivateNets {
+		for _, m := range p.Machines {
+			for _, a := range m.Addresses {
+				ip(a)
+			}
 		}
 	}
 	for _, h := range st.Health {

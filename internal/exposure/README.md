@@ -10,5 +10,6 @@ What the internet can reach, and how worrying each thing is. Pure; depends on `m
   UPnP; what the proxy asks for first (`Login`, decision 0158: a sign-in makes any app ok, an admin app a warning); ok for HTTPS / tunnels to an app with its own login or a 401/403 page, and VPN servers. No version grading
   until M19.
 - `Accepted` (decision 0141): the user's word that an item is meant to be there; `Covers` says whether it still holds (same `Target`, graded no worse).
+- `Private(nets)` → what the machines of a private network may reach through one of them (`KindMesh`, decision 0178): not the internet, so not in `Collect`, not graded or counted; `diff` raises the same events for it.
 - Events (`exposure_new` / `exposure_gone`) are raised by `internal/diff` (`exposures.go`); the page is `GET
   /api/exposure` (`internal/api/exposure.go`).

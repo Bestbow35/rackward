@@ -252,6 +252,29 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </table>
           </section>
         )}
+        {rep && rep.private.length > 0 && (
+          <section className="card">
+            <h3>Open to your private network</h3>
+            <p className="muted small">Not to the internet: only machines that signed in to it can use these.</p>
+            <ul className="plain">
+              {rep.private.map((x) => (
+                <li key={x.key}>
+                  <span className="mono">{x.label}</span>
+                  <span className="muted small">
+                    {" · "}
+                    {x.source}
+                    {x.device_id && (
+                      <>
+                        {" · "}
+                        <a href={href({ page: "device", id: x.device_id })}>{x.device_name}</a>
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {rep && rep.off.length > 0 && (
           <section className="card">
             <h3>Configured but turned off</h3>

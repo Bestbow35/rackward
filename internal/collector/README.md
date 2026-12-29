@@ -29,6 +29,7 @@ Contract for every subpackage:
 | Package | Milestone | API |
 |---|---|---|
 | unifi | M1 (M23: Wi-Fi) | Controller / UniFi OS Network API |
+| headscale | decision 0178 | a Headscale server's machines, routes and keys (`Snapshot.PrivateNets`), GET only although its key can do more |
 | omada | decision 0175 | TP-Link Omada controller's Open API, a client with the Viewer role, GET only but for the access token: one site's switches, access points, gateway, cabling, clients, radios, networks |
 | mikrotik | M1 | RouterOS v7 REST (synthetic fixtures until recorded) |
 | swos | M1 | MikroTik SwitchOS web UI data files (HTTP digest, unofficial; no LLDP) — decision 0004 |

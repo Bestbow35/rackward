@@ -315,6 +315,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if st.Clusters, err = s.loadClusters(ctx); err != nil {
 		return nil, err
 	}
+	if st.PrivateNets, err = s.loadPrivateNets(ctx); err != nil {
+		return nil, err
+	}
 	if st.ManualWiFi, err = s.loadManualWiFi(ctx); err != nil {
 		return nil, err
 	}
@@ -748,6 +751,9 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 		return nil, err
 	}
 	if err := saveClusters(ctx, tx, next); err != nil {
+		return nil, err
+	}
+	if err := savePrivateNets(ctx, tx, next); err != nil {
 		return nil, err
 	}
 

@@ -173,6 +173,11 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
             <Icon name="wifi" size={13} />
           </span>
         )}
+        {d.vpn?.online && (
+          <span className="net-tag" title={`In the private network ${d.vpn.source}${d.vpn.address ? ` as ${d.vpn.address}` : ""}`}>
+            VPN
+          </span>
+        )}
         <span className={`node-dot dot-${st}`} aria-label={statusText[st]} />
       </div>
     );
@@ -261,6 +266,11 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
           <span className="nf alert" title={data.problem.lines.join("\n")}>
             <Icon name="alerts" size={12} />
             {data.problem.alerts} alert{data.problem.alerts === 1 ? "" : "s"}
+          </span>
+        )}
+        {d.vpn && (
+          <span className={`nf net ${d.vpn.online ? "" : "off"}`} title={`In the private network ${d.vpn.source}${d.vpn.address ? ` as ${d.vpn.address}` : ""}, ${d.vpn.online ? "connected" : "not connected"}`}>
+            VPN
           </span>
         )}
         {d.bmc && !data.server?.controller && (
