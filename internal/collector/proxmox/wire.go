@@ -554,15 +554,31 @@ type wireTask struct {
 	EndTime   int64  `json:"endtime,omitempty"`
 }
 
+// jobEnabled accepts quoted flags from /cluster/backup. Keep invalid strings
+// as errors so a malformed value can't silently disable a job in Rackward.
+type jobEnabled int
+
+func (e *jobEnabled) UnmarshalJSON(b []byte) error {
+	switch string(b) {
+	case `"0"`:
+		*e = 0
+	case `"1"`:
+		*e = 1
+	default:
+		return json.Unmarshal(b, (*int)(e))
+	}
+	return nil
+}
+
 // BackupJobs is /cluster/backup.
 type BackupJobs = envelope[[]struct {
-	ID       string `json:"id"`
-	Type     string `json:"type,omitempty"`
-	Node     string `json:"node,omitempty" scrub:"name"`
-	Schedule string `json:"schedule,omitempty"`
-	Storage  string `json:"storage,omitempty"`
-	Enabled  *int   `json:"enabled,omitempty"` // absent = enabled
-	NextRun  int64  `json:"next-run,omitempty"`
+	ID       string      `json:"id"`
+	Type     string      `json:"type,omitempty"`
+	Node     string      `json:"node,omitempty" scrub:"name"`
+	Schedule string      `json:"schedule,omitempty"`
+	Storage  string      `json:"storage,omitempty"`
+	Enabled  *jobEnabled `json:"enabled,omitempty"` // absent = enabled
+	NextRun  int64       `json:"next-run,omitempty"`
 	// What it backs up (M18): every guest (minus exclude), a VMID list, or a pool.
 	All     flexInt `json:"all,omitempty"`
 	VMID    string  `json:"vmid,omitempty"`

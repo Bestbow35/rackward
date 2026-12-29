@@ -106,6 +106,48 @@ func TestParseBackups(t *testing.T) {
 	}
 }
 
+func TestBackupJobEnabled(t *testing.T) {
+	raw := load(t)
+	for _, tc := range []struct {
+		job     string
+		enabled bool
+	}{
+		{`{"id":"daily","all":1,"enabled":"0"}`, false},
+		{`{"id":"daily","all":1,"enabled":"1"}`, true},
+		{`{"id":"daily","all":1,"enabled":0}`, false},
+		{`{"id":"daily","all":1,"enabled":1}`, true},
+		{`{"id":"daily","all":1,"enabled":null}`, true},
+		{`{"id":"daily","all":1}`, true},
+	} {
+		raw[FileBackupJobs] = []byte(`{"data":[` + tc.job + `]}`)
+		snap, err := Parse("pve", raw)
+		if err != nil {
+			t.Errorf("%s: %v", tc.job, err)
+			continue
+		}
+		if len(snap.Backups) != 1 {
+			t.Fatalf("%s: got %d backup records", tc.job, len(snap.Backups))
+		}
+		b := snap.Backups[0]
+		if len(b.Jobs) != 1 || b.Jobs[0].Enabled != tc.enabled || len(b.Protect) == 0 {
+			t.Errorf("%s: jobs %+v, targets %d", tc.job, b.Jobs, len(b.Protect))
+		}
+		for _, p := range b.Protect {
+			if p.Covered != tc.enabled {
+				t.Errorf("%s: %s covered = %v", tc.job, p.Target, p.Covered)
+			}
+		}
+		jobs, _ := healthByKey(snap)["backup/vzdump"].Detail["jobs"].([]map[string]any)
+		if len(jobs) != 1 || jobs[0]["enabled"] != tc.enabled {
+			t.Errorf("%s: health jobs = %v", tc.job, jobs)
+		}
+	}
+	raw[FileBackupJobs] = []byte(`{"data":[{"id":"daily","enabled":"unknown"}]}`)
+	if _, err := Parse("pve", raw); err == nil {
+		t.Error("invalid enabled value accepted")
+	}
+}
+
 // The newest run failed for one guest: the job failed, the guest's copy says
 // so and keeps its last good one.
 func TestParseBackupsFailedRun(t *testing.T) {
