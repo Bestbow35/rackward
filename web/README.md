@@ -34,6 +34,7 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - `src/route.ts`: hash routes `#/` (the start page), `#/device/<id>[/<port>]`, `#/models` (no router dependency).
 - `src/DevicePage.tsx` (M4): faceplate + port card (what's plugged in) + port table, model picker, layout
   editor (`layoutPreview.ts` mirrors the server's placement), export. `src/Faceplate.tsx` draws a panel.
+  `src/NASPorts.tsx` lets an admin confirm missing Synology MAC addresses and optional LAN numbers. The switch port still comes from discovery.
   `src/ModelsPage.tsx`: model match + layout source per device, unmatched first.
 - `src/Shell.tsx` (decisions 0019, 0044): the sidebar frame around every page (the pinned pages, Settings, live
   state, collapse, mobile drawer) and `PageHeader`, which every page uses and which adds "Make this my start page".

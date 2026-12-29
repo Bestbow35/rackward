@@ -1521,6 +1521,7 @@ and Virtual Machine Manager guests every cycle; disks, storage pools, volumes, s
 uses (for Media → *Library & storage*, §13; DSM counts that on btrfs volumes) and Hyper Backup tasks every
 `schedule.health`. One session per cycle: a login (`SYNO.API.Auth`, the only POST, password in the body), then
 these reads only, then a logout: `SYNO.API.Info query`, `SYNO.DSM.Info getinfo`, `SYNO.DSM.Network list`,
+`SYNO.Core.System info` (network only, when advertised and no physical port MAC was read),
 `SYNO.Core.Package list`, `SYNO.Docker.Container list`, `SYNO.Virtualization.Guest list`,
 `SYNO.Storage.CGI.Storage load_info`, `SYNO.Core.Share list` (with `share_quota`), `SYNO.Backup.Task list` /
 `status`. Any other API or method is refused
@@ -1563,6 +1564,21 @@ collectors:
       insecure: true            # DSM's self-signed certificate
 ```
 **In the app:** Sources → **Synology** → address, user and password, **Test**, **Save**.
+
+### Match the NAS to a switch port
+
+If the switch sees a MAC address that DSM reports for a physical interface, Rackward can put the cable on
+the corresponding LAN jack. Keep the HTTPS name that matches the certificate. No extra source is needed
+on the NAS. A switch or controller still has to report where it sees the device.
+
+If the cable ends at a separate client and DSM cannot identify the card, open the NAS's device page and
+choose **Match LAN ports…**. Select the observed client or type the MAC from the NAS. Check the printed
+LAN number on the NAS before entering it. Leave it blank if you only know which NAS owns the address.
+Save to apply the assignment on the next scan. Remove a row and save to undo it.
+
+Rackward remembers the card and the NAS serial. Moving the cable to another switch port needs no edit.
+A conflicting report from DSM takes precedence. If the switch cannot report the connection, use a manual
+cable. An address alone cannot locate a jack on an unmanaged switch.
 
 ### Notes
 - **Health:** each storage pool is a pool item (its RAID type, failed drives, a repair in progress), each volume a

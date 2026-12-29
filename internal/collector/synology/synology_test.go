@@ -145,19 +145,24 @@ func TestOnlyReads(t *testing.T) {
 
 type fake struct {
 	mu      sync.Mutex
+	raw     collector.Raw
 	posts   []string // api/method of every POST
 	gets    []string
 	logouts int
 	deny    map[string]int // api → error code
 	loginOK bool
+	reply   func(http.ResponseWriter, string, int) bool // override a read for one session
 }
 
 func (f *fake) server(t *testing.T) *httptest.Server {
 	t.Helper()
-	raw := load(t)
+	raw := f.raw
+	if raw == nil {
+		raw = load(t)
+	}
 	files := map[string]string{"SYNO.DSM.Info": FileInfo, "SYNO.DSM.Network": FileNetwork, "SYNO.Core.Package": FilePackages,
 		"SYNO.Docker.Container": FileContainers, "SYNO.Storage.CGI.Storage": FileStorage, "SYNO.Backup.Task": FileBackups,
-		"SYNO.Core.Share": FileShares}
+		"SYNO.Core.Share": FileShares, "SYNO.Core.System": FileSystemNetwork}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		api, method := r.Form.Get("api"), r.Form.Get("method")
@@ -165,11 +170,14 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		defer f.mu.Unlock()
 		if r.Method == http.MethodPost {
 			f.posts = append(f.posts, api+" "+method)
+			if f.logouts != len(f.posts)-1 {
+				t.Error("new login before logout")
+			}
 			if r.URL.Query().Get("passwd") != "" {
 				t.Error("password in the URL")
 			}
 			if api == apiAuth && method == "login" && r.PostForm.Get("account") == "rackward" && r.PostForm.Get("passwd") == "pw" && f.loginOK {
-				_, _ = w.Write([]byte(`{"data":{"sid":"SID123"},"success":true}`))
+				fmt.Fprintf(w, `{"data":{"sid":"test-sid-%d"},"success":true}`, len(f.posts))
 				return
 			}
 			_, _ = w.Write([]byte(`{"error":{"code":400},"success":false}`))
@@ -178,15 +186,28 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		f.gets = append(f.gets, api+" "+method)
 		switch {
 		case api == apiInfo:
+			if !strings.Contains(r.Form.Get("query"), "SYNO.Core.System") {
+				t.Error("system API missing from discovery request")
+			}
 			_, _ = w.Write(raw[FileAPIs])
 			return
-		case r.Form.Get("_sid") != "SID123":
+		case r.Form.Get("_sid") != "test-sid-"+itoa(len(f.posts)):
+			t.Error("stale or absent SID")
 			_, _ = w.Write([]byte(`{"error":{"code":119},"success":false}`))
 			return
 		case api == apiAuth && method == "logout":
 			f.logouts++
+		}
+		if f.reply != nil && f.reply(w, api+" "+method, len(f.posts)) {
+			return
+		}
+		if api == apiAuth && method == "logout" {
 			_, _ = w.Write([]byte(`{"success":true}`))
 			return
+		}
+		if api == "SYNO.Core.System" && (r.Method != http.MethodGet || method != "info" ||
+			r.Form.Get("version") != "1" || r.Form.Get("type") != `"network"`) {
+			t.Error("expected GET SYNO.Core.System info v1 with JSON-quoted network type")
 		}
 		if c := f.deny[api]; c != 0 {
 			_, _ = w.Write([]byte(`{"error":{"code":` + itoa(c) + `},"success":false}`))
@@ -204,6 +225,67 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+func TestReadSessionRetry(t *testing.T) {
+	const info = "SYNO.DSM.Info getinfo"
+	for _, tc := range []struct {
+		name, read     string
+		code, sessions int
+		wantErr        bool
+	}{
+		{"first read", info, 119, 2, false},
+		{"late read", "SYNO.Backup.Task status", 119, 2, false},
+		{"persistent", info, 119, 2, true},
+		{"cancelled", info, 119, 1, true},
+		{"other DSM error", info, 106, 1, true},
+		{"HTTP failure", info, 0, 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(collector.WithHealth(context.Background(), nil))
+			defer cancel()
+			f := &fake{loginOK: true}
+			f.reply = func(w http.ResponseWriter, read string, session int) bool {
+				if tc.name == "cancelled" && read == "SYNO.API.Auth logout" {
+					cancel() // the first 119 arrived but the scan budget is now gone
+				}
+				if tc.name == "late read" && session == 2 && read == "SYNO.Core.Package list" {
+					_, _ = w.Write([]byte(`{"error":{"code":105},"success":false}`))
+					return true
+				}
+				if read != tc.read || (session > 1 && tc.name != "persistent") {
+					return false
+				}
+				if tc.code == 0 {
+					w.WriteHeader(http.StatusBadGateway)
+				} else {
+					fmt.Fprintf(w, `{"error":{"code":%d},"success":false}`, tc.code)
+				}
+				return true
+			}
+			srv := f.server(t)
+			c, err := New(config.Synology{Common: config.Common{Name: "nas-02", URL: srv.URL}, Username: "rackward", Password: "pw"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := c.Fetch(ctx)
+			if (err != nil) != tc.wantErr || len(f.posts) != tc.sessions || f.logouts != tc.sessions {
+				t.Fatalf("fetch %v, posts %v, logouts %d", err, f.posts, f.logouts)
+			}
+			if err != nil {
+				if raw != nil || strings.Contains(err.Error(), "test-sid-") || strings.Contains(err.Error(), "_sid") {
+					t.Fatal("returned partial data or exposed a session")
+				}
+				return
+			}
+			if raw[FileInfo] == nil || raw[FileStorage] == nil || raw[FileBackups] == nil || raw[FileAPIs] == nil {
+				t.Fatal("incomplete replay after retry")
+			}
+			if tc.name == "late read" && raw[FilePackages] != nil {
+				t.Fatal("leaked packages from the rejected session")
+			}
+		})
+	}
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
@@ -288,6 +370,9 @@ func TestFetchLoginRefused(t *testing.T) {
 	_, err := c.Collect(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "wrong username or password") {
 		t.Errorf("err %v", err)
+	}
+	if len(f.posts) != 1 || f.logouts != 0 {
+		t.Errorf("login refused: posts %v logouts %d", f.posts, f.logouts)
 	}
 }
 

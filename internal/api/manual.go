@@ -25,6 +25,7 @@ type ManualData interface {
 	DeleteManualLink(ctx context.Context, id string) error
 	SetManualWiFi(ctx context.Context, device, ap string) error
 	DeleteManualWiFi(ctx context.Context, device string) error
+	SetNASPorts(ctx context.Context, device, serial string, ports []model.NASPort) error
 	Suggestions(ctx context.Context, all bool) ([]store.Suggestion, error)
 	DismissSuggestion(ctx context.Context, id string, restore bool) error
 	AcceptSuggestion(ctx context.Context, id string, in store.ManualDevice) (string, error)
@@ -78,6 +79,29 @@ func decodeStrict(w http.ResponseWriter, r *http.Request, v any) bool {
 
 func manualCtx(r *http.Request) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(r.Context(), dbTimeout)
+}
+
+// PUT /api/devices/{id}/nas-ports replaces the confirmed cards, never the cables.
+func (s *server) putNASPorts(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var in struct {
+		Serial string          `json:"serial"`
+		Ports  []model.NASPort `json:"ports"`
+	}
+	if !decodeStrict(w, r, &in) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.SetNASPorts(ctx, r.PathValue("id"), in.Serial, in.Ports); err != nil {
+		s.manualError(w, "save the NAS ports", err)
+		return
+	}
+	s.changed()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // manualGear fills in what the exact model says: its ports with their kinds,

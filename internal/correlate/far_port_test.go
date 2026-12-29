@@ -1,0 +1,40 @@
+package correlate
+
+import (
+	"testing"
+
+	"github.com/Bestbow35/rackward/internal/model"
+)
+
+func TestFDBFarPort(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		learned   []string
+		secondMAC string
+		parent    string
+		want      string
+	}{
+		{"two ports", []string{mac(1), mac(2)}, mac(2), "", "?"},
+		{"reversed", []string{mac(2), mac(1)}, mac(2), "", "?"},
+		{"shared MAC", []string{mac(1)}, mac(1), "", "?"},
+		{"same bond", []string{mac(1), mac(2)}, mac(2), "bond0", "bond0"},
+		{"shared bond MAC", []string{mac(1)}, mac(1), "bond0", "bond0"},
+		{"host and guest", []string{mac(2), mac(3)}, mac(2), "", "eth1"},
+		{"guest only", []string{mac(3)}, mac(2), "", "?"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sw := snap("sw", "snmp").dev(model.Device{Key: "s", Name: "sw-core"}).
+				port("s", "Port1", "").fdb("s", "Port1", tc.learned...)
+			nas := snap("nas", "synology").
+				dev(model.Device{Key: "n", Name: "nas", Kind: model.KindNAS}).
+				port("n", "eth0", mac(1), kind(model.IfEthernet), bond(tc.parent)).
+				port("n", "eth1", tc.secondMAC, kind(model.IfEthernet), bond(tc.parent)).
+				dev(model.Device{Key: "vm", Name: "vm", GuestKind: model.GuestVM, GuestID: "1", ParentKey: "n"}).
+				port("vm", "net0", mac(3), kind(model.IfVirtual))
+			if tc.parent != "" {
+				nas.port("n", tc.parent, "", kind(model.IfBond))
+			}
+			wantLinks(t, run(t, sw, nas), "sw-core:Port1-nas:"+tc.want+" fdb 50")
+		})
+	}
+}

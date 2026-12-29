@@ -269,7 +269,14 @@ export interface EventDTO {
   after?: Record<string, unknown>;
 }
 
+/** A manually confirmed NAS address. A zero port leaves the physical socket unknown. */
+export interface NASPort {
+  mac: string;
+  port: number;
+}
+
 export interface DeviceDetail extends DeviceDTO {
+  nas_ports?: NASPort[];
   wireless: WirelessLink[]; // the access point it's on, or every device on it
   parent_name?: string;
   interfaces: InterfaceDTO[];
@@ -3827,6 +3834,7 @@ export const api = {
   addCable: (a: CableEnd, b: CableEnd, speedMbps?: number) =>
     call<{ id: string }>("POST", "/api/links", { a, b, ...(speedMbps ? { speed_mbps: speedMbps } : {}) }),
   setWiFi: (id: string, ap: string) => call<void>("PUT", `/api/devices/${encodeURIComponent(id)}/wifi`, { ap_id: ap }),
+  setNASPorts: (id: string, serial: string, ports: NASPort[]) => call<void>("PUT", `/api/devices/${encodeURIComponent(id)}/nas-ports`, { serial, ports }),
   removeWiFi: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}/wifi`),
   removeCable: (id: string) => call<void>("DELETE", `/api/links/${encodeURIComponent(id)}`),
   suggestions: (all = false) => call<{ suggestions: SuggestionDTO[] }>("GET", `/api/suggestions${all ? "?all=1" : ""}`),

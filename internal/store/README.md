@@ -192,6 +192,9 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   what the picker and the page resolve links with). `note.review_every` (0 | 3 | 6 | 12 months) and `reviewed_at`: set by
   every save that changes the text and by `MarkNoteReviewed`; changing only the interval is no version and no review;
   `NoteInput.ReviewEvery` nil keeps it; `NoteQuery.Due` lists the notes due by a time. `EventQuery` gained `DeviceIDs` and `Since`.
+- `nas_port(device_id, serial, mac, port)` (migration `00086`): confirmed Synology NAS network cards. Only
+  `SetNASPorts` replaces them. One NAS per MAC, one MAC per known jack. Port zero leaves the jack unknown.
+  `LoadState` includes them in `State.NASPorts` only for the matching serial. Removing the NAS clears its rows.
 - `wifi_manual(device_id, ap_id)` (`wifi_manual.go`, migration `00068`, decision 0136): which access point a device is on, said by hand. Never written by
   a cycle; loaded as `State.ManualWiFi`. One per device, no circles, gone with either device.
 - Kubernetes (`cluster.go`, migration `00071`, decision 0139): `cluster_info`, each cluster's apps and links as of its last read, rewritten whole by SaveCycle. `link.speed_mbps`

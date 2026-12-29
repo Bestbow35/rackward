@@ -39,9 +39,13 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 | A switch that never shows a MAC table (`aroundTableless`, decision 0171): the only port of all switches that holds it and no other switch, router, AP or unknown MAC, when the other switches' tables agree; the other devices there are behind it | fdb | 50 |
 | Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink) | fdb | 50 |
 A MAC table entry on a port its device doesn't have (`FDBEntry.NoSuchPort`) makes no link and no suggestion; `Result.NoSuchPorts` lists them.
+When learned MACs identify one host but match several of its ports, the link keeps the host and leaves its port unknown unless all matches belong to the same bond.
 Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evidence → `notes`.
 
 ## Manual input and suggestions (M8, decision 0017)
+- Before identity matching, `confirmNASPorts` can fill a missing DSM interface on a matching source key and serial
+  (decision 0183). Port zero supplies a device MAC only. A different owner, wireless observation or conflicting DSM
+  report prevents the assignment. Switch ports still come from the normal link evidence.
 - `CorrelateWith(snaps, *Manual)`: manual devices (stable IDs) become records of a `manual` snapshot, correlate
   ID `manual/<stable id>`, never merged with anything (veto). Manual links' discovered ends are found through
   `Manual.CorrelateIDs` (last cycle's correlate ID); a link whose end isn't present is skipped (the store keeps it).

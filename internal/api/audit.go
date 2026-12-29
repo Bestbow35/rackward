@@ -39,6 +39,7 @@ var auditActions = map[string]auditAction{
 	"DELETE /api/devices/{id}":               {},
 	"PUT /api/devices/{id}/wifi":             {model.LogConfig, "Set which access point {id} is on"},
 	"DELETE /api/devices/{id}/wifi":          {model.LogConfig, "Removed the Wi-Fi connection of {id}"},
+	"PUT /api/devices/{id}/nas-ports":        {model.LogConfig, "Changed the confirmed NAS ports of {id}"},
 	"POST /api/links":                        {},
 	"DELETE /api/links/{id}":                 {},
 	"POST /api/suggestions/{id}/accept":      {},

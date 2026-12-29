@@ -19,6 +19,7 @@ import { GearFace, sideRows } from "./GearFace";
 import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
 import { BmcCard } from "./BmcCard";
+import { NASPortsButton } from "./NASPorts";
 import { RoutesCard } from "./DomainsPage";
 import { PrivateNetCard } from "./PrivateNetCard";
 import { RouterCard } from "./RouterCard";
@@ -386,6 +387,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             Show on the map
           </a>
           <RenameButton d={d} onDone={load} />
+          <NASPortsButton key={d.id} device={d} onChanged={load} />
           {phys.length > 0 && <PortMapMenu device={id} />}
         </PageHeader>
 

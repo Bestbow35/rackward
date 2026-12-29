@@ -202,12 +202,13 @@ type DeviceLink struct {
 // DeviceDetail is GET /api/devices/{id}.
 type DeviceDetail struct {
 	DeviceDTO
-	ParentName string         `json:"parent_name,omitempty"`
-	Interfaces []InterfaceDTO `json:"interfaces"`
-	Addresses  []AddressDTO   `json:"addresses"`
-	Links      []DeviceLink   `json:"links"`
-	Guests     []DeviceDTO    `json:"guests"`
-	Events     []EventDTO     `json:"events"`
+	ParentName string          `json:"parent_name,omitempty"`
+	Interfaces []InterfaceDTO  `json:"interfaces"`
+	NASPorts   []model.NASPort `json:"nas_ports,omitempty"`
+	Addresses  []AddressDTO    `json:"addresses"`
+	Links      []DeviceLink    `json:"links"`
+	Guests     []DeviceDTO     `json:"guests"`
+	Events     []EventDTO      `json:"events"`
 	// Services on this device and, for a host, on its guests (M5).
 	Services []ServiceDTO `json:"services"`
 	// ChecksOff: services.checks is false in the config (M30).
@@ -360,13 +361,16 @@ func (ix *index) deviceDTO(d *diff.Device) DeviceDTO {
 
 // portsTell says whether a device's source reports its ports' link state: at least one of them is up.
 func (ix *index) portsTell(id string) bool {
-	return slices.ContainsFunc(ix.byDev[id], func(x *model.Interface) bool { return x.Kind.IsPhysical() && x.OperUp })
+	return slices.ContainsFunc(ix.byDev[id], func(x *model.Interface) bool {
+		return x.Source != model.SourceNASPort && x.Kind.IsPhysical() && x.OperUp
+	})
 }
 
 // dark says that a port has no link: known from discovery, down, on a device that does report link state.
 func (ix *index) dark(e model.Endpoint) bool {
 	d, x := ix.devices[e.DeviceID], ix.ifaces[e.DeviceID+"/"+e.Interface]
-	return d != nil && d.Present && d.Source != "manual" && x != nil && x.Kind.IsPhysical() && !x.OperUp && ix.portsTell(d.ID)
+	return d != nil && d.Present && d.Source != "manual" && x != nil && x.Source != model.SourceNASPort &&
+		x.Kind.IsPhysical() && !x.OperUp && ix.portsTell(d.ID)
 }
 
 // speed of one end: the port's speed, or for a bond the sum of its members.
@@ -681,7 +685,8 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DeviceDetail{DeviceDTO: ix.deviceDTO(d), Interfaces: []InterfaceDTO{}, Addresses: []AddressDTO{},
-		Links: []DeviceLink{}, Guests: []DeviceDTO{}, Events: []EventDTO{}, Services: []ServiceDTO{}, Health: []HealthDTO{},
+		NASPorts: ix.st.NASPorts[d.ID],
+		Links:    []DeviceLink{}, Guests: []DeviceDTO{}, Events: []EventDTO{}, Services: []ServiceDTO{}, Health: []HealthDTO{},
 		ChecksOff: s.checksOff, CanAddPort: s.canAddPort() && d.Present}
 	if places, err := s.exportPlaces(ctx); err != nil {
 		s.log.Warn("api: device place", "err", err)

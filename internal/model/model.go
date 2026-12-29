@@ -162,6 +162,26 @@ func (k InterfaceKind) IsPhysical() bool {
 	return false
 }
 
+// NASPort associates a confirmed NIC address with a one-based LAN jack.
+// Port zero only identifies the device. It never names a switch port.
+type NASPort struct {
+	MAC  string `json:"mac"`
+	Port int    `json:"port"`
+}
+
+// Fits reports whether a DSM interface is compatible with this assignment.
+// A device-only match makes no claim about which physical jack owns the address.
+func (p NASPort) Fits(i Interface) bool {
+	if p.Port == 0 {
+		return true
+	}
+	name := "eth" + strconv.Itoa(p.Port-1)
+	if i.Name == name || i.PortIndex == p.Port {
+		return i.Kind.IsPhysical() && i.Name == name && (i.MAC == "" || i.MAC == p.MAC)
+	}
+	return i.MAC != p.MAC
+}
+
 // Interface is a port or logical interface on a device.
 type Interface struct {
 	DeviceKey string `json:"device_key"`
@@ -663,6 +683,10 @@ type DHCPPool struct {
 // SourceManual is the Source of devices, interfaces and links the user added
 // by hand (M8). Discovery never changes or removes them.
 const SourceManual = "manual"
+
+// SourceNASPort marks a discovered device's interface identified by the
+// user's confirmation. Unlike a manual device's ports it is rebuilt each cycle.
+const SourceNASPort = "nas-port"
 
 // LinkSource is where a link's evidence came from (plan §6).
 type LinkSource string
