@@ -16,6 +16,9 @@ Issue 59: FortiSwitches managed over FortiLink showed the same cable twice, miss
 **The snmp source reads the text**, from FortiSwitches only, and reports the trunks as bonds and their ports as members. It reports a neighbour where the switch does: on the trunk. A text that is cut short
 loses its last trunk, whose last port could be half a name.
 
+`internal`, which IF-MIB calls Ethernet, is the switch's own address and not a port. The reporter's UniFi gateway gives a FortiSwitch's chassis MAC
+for the port it is connected to, and that MAC is on `internal`: such a cable's port is unknown. The switch's own description of a port may say where it goes, but a text someone typed is no evidence.
+
 **`correlate` knows what a report on a bond means,** for every source:
 - A bond with one port is that port.
 - On a bond, each physical port of the neighbour is a cable. On a port, a second report of the same neighbour still is the same cable.

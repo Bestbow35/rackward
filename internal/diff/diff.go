@@ -284,6 +284,7 @@ type differ struct {
 	strong  map[string]bool   // stable IDs with an LLDP/LACP link (not transient)
 	bonds   map[string]string // stable ID + port → its bond (bondOf)
 	isABond map[string]bool   // stable ID + bond (isBond)
+	noPort  map[string]bool   // stable ID + interface without a socket (isNoPort)
 	events  []model.Event
 	// removedMACs: of the guests deleted this cycle.
 	removedMACs []RemovedMAC
@@ -826,7 +827,7 @@ func (d *differ) links(next *State) {
 			// A complete MAC-table reading supersedes an earlier guess.
 			// In particular a cleared or ambiguous jack must stay unnamed.
 			freshFDB := n.Source == model.LinkFDB && p.Source == model.LinkFDB && d.full[a] && d.full[b] && d.ok(p.Sources)
-			if lessSpecific(n.Link, p.Link) && !freshFDB {
+			if lessSpecific(n.Link, p.Link) && !freshFDB && !d.isNoPort(p.A) && !d.isNoPort(p.B) {
 				k := *p
 				k.Status, k.Missing, k.LastSeen = LinkUp, 0, d.o.Now
 				seen[p.ID] = true
@@ -975,29 +976,38 @@ func (d *differ) bondOf(e model.Endpoint) string {
 	if e.Bond != "" {
 		return e.Bond
 	}
-	d.readBonds()
+	d.readInterfaces()
 	return cmp.Or(d.bonds[e.DeviceID+"|"+e.Interface], "-")
 }
 
 // isBond: the end is a bond itself, not a port.
 func (d *differ) isBond(e model.Endpoint) bool {
-	d.readBonds()
+	d.readInterfaces()
 	return d.isABond[e.DeviceID+"|"+e.Interface]
 }
 
-func (d *differ) readBonds() {
+// isNoPort: the end is an interface its device has, but that has no socket.
+func (d *differ) isNoPort(e model.Endpoint) bool {
+	d.readInterfaces()
+	return d.noPort[e.DeviceID+"|"+e.Interface]
+}
+
+func (d *differ) readInterfaces() {
 	if d.bonds != nil {
 		return
 	}
-	d.bonds, d.isABond = map[string]string{}, map[string]bool{}
+	d.bonds, d.isABond, d.noPort = map[string]string{}, map[string]bool{}, map[string]bool{}
 	for _, i := range d.res.Interfaces {
 		dev := d.mapping[i.DeviceID]
 		if i.Name != "" && i.BondParent != "" {
 			d.bonds[dev+"|"+i.Name] = i.BondParent
 			d.isABond[dev+"|"+i.BondParent] = true
 		}
-		if i.Kind == model.IfBond {
+		switch i.Kind {
+		case model.IfBond:
 			d.isABond[dev+"|"+i.Name] = true
+		case model.IfVirtual:
+			d.noPort[dev+"|"+i.Name] = true
 		}
 	}
 }
