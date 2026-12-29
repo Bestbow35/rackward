@@ -17030,6 +17030,20 @@ p.link-source { margin: 0 0 0.6rem; }
   font-size: 12px;
   color: var(--muted);
 }
+.gear-width {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+}
+.gear-width button {
+  font-size: inherit;
+}
 .gear-filters {
   display: grid;
   gap: 8px;
