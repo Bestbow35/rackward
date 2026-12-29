@@ -1,6 +1,7 @@
 package proxmox
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/netip"
 	"regexp"
@@ -236,8 +237,41 @@ type LXCInterfaces = envelope[[]wireGuestIface]
 // AgentInterfaces is /nodes/<node>/qemu/<vmid>/agent/network-get-interfaces
 // (needs the QEMU guest agent running inside the VM).
 type AgentInterfaces = envelope[struct {
-	Result []wireGuestIface `json:"result"`
+	Result agentList[wireGuestIface] `json:"result"`
 }]
+
+// agentList is a guest agent's list, or why there is none. Proxmox passes on
+// what the agent in the VM says with a 200, also when that is an error: on
+// FreeBSD (OPNsense) it doesn't know every command. What one VM says is never
+// a reason to give up the source (issue 49).
+type agentList[T any] struct {
+	List    []T
+	Refused string // the error's class ("CommandNotFound"), or "unreadable"
+}
+
+func (l *agentList[T]) UnmarshalJSON(b []byte) error {
+	*l = agentList[T]{}
+	if json.Unmarshal(b, &l.List) == nil {
+		return nil
+	}
+	l.List = nil
+	var no struct {
+		Error struct {
+			Class string `json:"class"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(b, &no) // another shape: unreadable
+	l.Refused = cmp.Or(no.Error.Class, "unreadable")
+	return nil
+}
+
+// MarshalJSON writes it as the agent does, for recordings.
+func (l agentList[T]) MarshalJSON() ([]byte, error) {
+	if l.Refused != "" {
+		return json.Marshal(map[string]any{"error": map[string]string{"class": l.Refused}})
+	}
+	return json.Marshal(l.List)
+}
 
 type wireGuestIface struct {
 	Name    string `json:"name"`

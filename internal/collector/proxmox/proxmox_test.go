@@ -306,3 +306,37 @@ func TestParseAgentInterfaces(t *testing.T) {
 		t.Fatalf("qemu:114 addresses = %v, want %s", got, want)
 	}
 }
+
+// The agent of one VM that doesn't know a command (OPNsense), or answers
+// something else, never costs the whole source (issue 49).
+func TestAgentRefuses(t *testing.T) {
+	want, err := Parse("pve", load(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, result := range map[string]string{
+		"refused": `{"error":{"class":"CommandNotFound","desc":"The command has not been found"}}`,
+		"odd":     `"later"`,
+		"field":   `[{"name":7}]`,
+	} {
+		raw := load(t)
+		raw[AgentInterfacesFile("dev-02", 114)] = []byte(`{"data":{"result":` + result + `}}`)
+		raw[AgentFSFile("dev-02", 114)] = []byte(`{"data":{"result":` + result + `}}`)
+		snap, err := Parse("pve", raw)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(snap.Devices) != len(want.Devices) {
+			t.Errorf("%s: %d devices, want %d", name, len(snap.Devices), len(want.Devices))
+		}
+	}
+	// A recording keeps the refusal.
+	var fs AgentFS
+	if err := json.Unmarshal([]byte(`{"data":{"result":{"error":{"class":"CommandNotFound"}}}}`), &fs); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := json.Marshal(fs); err != nil || string(b) != `{"data":{"result":{"error":{"class":"CommandNotFound"}}}}` {
+		t.Errorf("recorded as %s, %v", b, err)
+	}
+}

@@ -66,7 +66,8 @@ func TestGuestDisks(t *testing.T) {
 		t.Errorf("two disks: %+v", hs)
 	}
 
-	for agent, x := range map[string][2]string{"off": {`{}`, ""}, "silent": {one, agentSilent}} {
+	for agent, x := range map[string][2]string{"off": {`{}`, ""}, "silent": {one, agentSilent},
+		"refused": {one, `{"data":{"result":{"error":{"class":"CommandNotFound","desc":"The command guest-get-fsinfo has not been found"}}}}`}} {
 		hs, n := read(vm, x[0], x[1])
 		if n != 1 || len(hs) != 1 || hs[0].Status != model.HealthUnknown || hs[0].Detail["agent"] != agent || len(hs[0].Reasons) != 1 {
 			t.Errorf("agent %s: %d %+v", agent, n, hs)

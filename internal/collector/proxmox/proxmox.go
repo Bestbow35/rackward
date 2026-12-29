@@ -649,7 +649,7 @@ func parseGuestIPs(snap *collector.Snapshot, key string, raw collector.Raw, node
 		if err := json.Unmarshal(b, &x); err != nil {
 			return fmt.Errorf("proxmox %s: %w", AgentInterfacesFile(node, vmid), err)
 		}
-		ifs = x.Data.Result
+		ifs = x.Data.Result.List
 	}
 	byMAC := map[string]string{}
 	for _, x := range snap.Interfaces {

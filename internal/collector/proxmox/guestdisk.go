@@ -23,7 +23,7 @@ func AgentFSFile(node string, vmid int) string {
 
 // AgentFS is /nodes/<node>/qemu/<vmid>/agent/get-fsinfo.
 type AgentFS = envelope[struct {
-	Result []wireFS `json:"result"`
+	Result agentList[wireFS] `json:"result"`
 }]
 
 // agentSilent stands for the answer of an agent that is on in Proxmox but not running in the VM.
@@ -122,12 +122,16 @@ func parseGuestDisks(snap *collector.Snapshot, key string, r wireResource, cfg g
 	if err := json.Unmarshal(b, &fs); err != nil {
 		return fmt.Errorf("proxmox %s: %w", AgentFSFile(r.Node, r.VMID), err)
 	}
-	if fs.Data.Result == nil {
+	if fs.Data.Result.Refused != "" {
+		unseen("refused", "in this VM doesn't say ("+fs.Data.Result.Refused+")")
+		return nil
+	}
+	if fs.Data.Result.List == nil {
 		unseen("silent", "isn't answering")
 		return nil
 	}
 	seen := map[string]bool{} // one filesystem mounted at several places counts once
-	for _, f := range fs.Data.Result {
+	for _, f := range fs.Data.Result.List {
 		if f.Total <= 0 || f.Mountpoint == "" || fsSkipped[strings.ToLower(f.Type)] || strings.HasPrefix(f.Mountpoint, "/snap/") || seen[f.Name] {
 			continue
 		}
