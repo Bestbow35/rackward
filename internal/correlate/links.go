@@ -989,6 +989,7 @@ func (s *state) accept(cands []cand) []model.Link {
 		used[c.a] = taken{len(links) - 1, c.b}
 		used[c.b] = taken{len(links) - 1, c.a}
 	}
+	s.lastInBond(links)
 	// Bond grouping from weaker evidence (LACP on a member already linked by LLDP).
 	for i := range links {
 		for _, e := range []*model.Endpoint{&links[i].A, &links[i].B} {
@@ -1009,6 +1010,37 @@ func (s *state) accept(cands []cand) []model.Link {
 		return a.A.Interface < b.A.Interface
 	})
 	return links
+}
+
+// lastInBond puts a cable that LLDP heard on a bond in the bond's last port, when all
+// the others have a cable of their own (one added by hand says which port it is in).
+func (s *state) lastInBond(links []model.Link) {
+	taken, on := map[end]bool{}, map[end]int{}
+	for _, l := range links {
+		for _, e := range []model.Endpoint{l.A, l.B} {
+			taken[end{e.DeviceID, e.Interface}] = true
+			on[end{e.DeviceID, e.Interface}]++
+		}
+	}
+	for i := range links {
+		l := &links[i]
+		for _, e := range []*model.Endpoint{&l.A, &l.B} {
+			at := end{e.DeviceID, e.Interface}
+			if l.Source != model.LinkLLDP || on[at] != 1 || !s.isBond(at) {
+				continue
+			}
+			var free []string
+			for _, m := range s.ifaces[at.dev] {
+				if m.BondParent == at.port && m.Name != "" && !taken[end{at.dev, m.Name}] {
+					free = append(free, m.Name)
+				}
+			}
+			if len(free) == 1 {
+				e.Interface, e.Bond = free[0], at.port
+				l.Evidence = append(slices.Clone(l.Evidence), fmt.Sprintf("%s %s: every other port in %s has a cable of its own", s.name(at.dev), free[0], at.port))
+			}
+		}
+	}
 }
 
 // agrees: two ends name the same place (same port, a member of the named
