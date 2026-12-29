@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -208,5 +209,85 @@ func TestCableOnNoPort(t *testing.T) {
 	want(t, w.cycle(read(model.IfVirtual)))
 	if len(w.state.Links) != links {
 		t.Errorf("%d links, want %d", len(w.state.Links), links)
+	}
+}
+
+// Which ports the cables of a bond are in, once worked out from their traffic, holds for
+// as long as they are up, also when it can't be told for a while.
+func TestCableInABondStaysInItsPort(t *testing.T) {
+	since := func(at time.Time) func(string, *collector.Snapshot) {
+		return func(_ string, s *collector.Snapshot) {
+			for i := range s.Traffic {
+				s.Traffic[i].Since = at
+			}
+		}
+	}
+	counted, uncounted := since(time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)), since(time.Time{})
+	ends := func(w *world) string {
+		var out []string
+		for _, l := range w.state.Links {
+			out = append(out, l.A.Interface+"-"+l.B.Interface+" "+l.Status)
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	const exact, open = "port25-port25 up, port26-port26 up", "label-02-port25 up, label-02-port26 up"
+	w := newWorld(t)
+	want(t, w.cycle(fortiSwitches(t, uncounted)), model.EventBaseline)
+	if got := ends(w); got != open {
+		t.Fatalf("without counters: %s, want %s", got, open)
+	}
+	for i, edit := range []func(string, *collector.Snapshot){counted, uncounted, uncounted, counted} {
+		want(t, w.cycle(fortiSwitches(t, edit)))
+		if got := ends(w); got != exact {
+			t.Errorf("cycle %d: %s, want %s", i, got, exact)
+		}
+	}
+
+	// Its port has no link: someone may be plugging it in elsewhere, so it isn't taken for granted any more.
+	w.cycle(fortiSwitches(t, func(name string, s *collector.Snapshot) {
+		uncounted(name, s)
+		for i := range s.Interfaces {
+			if n := s.Interfaces[i].Name; n == "port25" || n == "port26" {
+				s.Interfaces[i].OperUp = false
+			}
+		}
+	}))
+	if got := ends(w); got != open {
+		t.Errorf("after the ports were down: %s, want %s", got, open)
+	}
+}
+
+// The two cables of a bond were swapped: each is in another port than before.
+func TestCablesSwappedInABond(t *testing.T) {
+	w := newWorld(t)
+	at := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	traffic := func(swapped bool) func(string, *collector.Snapshot) {
+		return func(name string, s *collector.Snapshot) {
+			var ps []*model.Traffic
+			for i := range s.Traffic {
+				s.Traffic[i].Since = at
+				if p := s.Traffic[i].Port; p == "port25" || p == "port26" {
+					ps = append(ps, &s.Traffic[i])
+				}
+			}
+			if swapped && name == "a" {
+				ps[0].In, ps[1].In = ps[1].In, ps[0].In
+				ps[0].Out, ps[1].Out = ps[1].Out, ps[0].Out
+			}
+		}
+	}
+	want(t, w.cycle(fortiSwitches(t, traffic(false))), model.EventBaseline)
+	want(t, w.cycle(fortiSwitches(t, traffic(true))), model.EventLinkMoved, model.EventLinkUp)
+	for range 4 {
+		want(t, w.cycle(fortiSwitches(t, traffic(true))))
+	}
+	var got []string
+	for _, l := range w.state.Links {
+		got = append(got, l.A.Interface+"-"+l.B.Interface+" "+l.Status)
+	}
+	slices.Sort(got)
+	if want := []string{"port25-port26 up", "port26-port25 up"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
 	}
 }

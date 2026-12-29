@@ -122,9 +122,12 @@ type Snapshot struct {
 	Neighbors  []model.Neighbor  `json:"neighbors"`
 	FDB        []model.FDBEntry  `json:"fdb"`
 	Addresses  []model.Address   `json:"addresses"`
-	Guests     []model.Device    `json:"guests"`
-	Services   []model.Service   `json:"services"`
-	Health     []model.Health    `json:"health"`
+	// Traffic is only for ports in a bond whose LLDP neighbours are reported on
+	// the bond (decision 0183).
+	Traffic  []model.Traffic `json:"traffic,omitempty"`
+	Guests   []model.Device  `json:"guests"`
+	Services []model.Service `json:"services"`
+	Health   []model.Health  `json:"health"`
 	// Routes are a reverse proxy's or tunnel's names and backends (M11). A
 	// successful run replaces every route this collector reported before.
 	Routes []model.Route `json:"routes,omitempty"`

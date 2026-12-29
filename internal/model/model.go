@@ -248,6 +248,17 @@ type DOM struct {
 	Type   string `json:"type,omitempty"`
 }
 
+// Traffic is how many bytes a port received and sent: all it counted, as a collector
+// reads it, or since an earlier scan (Since). It tells the cables of a bond apart (what
+// one end sends, the other receives), and isn't stored.
+type Traffic struct {
+	DeviceKey string    `json:"device_key"`
+	Port      string    `json:"port"`
+	In        uint64    `json:"in"`
+	Out       uint64    `json:"out"`
+	Since     time.Time `json:"since,omitzero"`
+}
+
 // Neighbor is "my port X sees chassis/port Y" (LLDP, CDP, MNDP).
 type Neighbor struct {
 	DeviceKey string `json:"device_key"`

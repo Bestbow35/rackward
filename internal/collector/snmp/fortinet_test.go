@@ -90,6 +90,22 @@ func TestFortiSwitchRecorded(t *testing.T) {
 				}
 			}
 		}
+		var counted []string
+		for _, x := range s.Traffic {
+			if x.In == 0 || x.Out == 0 {
+				t.Errorf("%s: %+v", dir, x)
+			}
+			counted = append(counted, x.Port)
+		}
+		var trunked []string
+		for _, m := range members {
+			trunked = append(trunked, m...)
+		}
+		slices.Sort(trunked)
+		slices.Sort(counted)
+		if !slices.Equal(counted, trunked) {
+			t.Errorf("%s: traffic of %q, want the ports in trunks: %q", dir, counted, trunked)
+		}
 		if ports != 30 {
 			t.Errorf("%s: %d ports, want 30", dir, ports)
 		}
