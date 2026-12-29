@@ -311,6 +311,35 @@ func (m *Manager) check(ctx context.Context, c *Config, plain map[string]string)
 	if lent != nil || d.NoURL {
 		c.URL = ""
 	}
+	// Devices: every row is an address the widget will send its secrets to,
+	// so it gets the same checks as the widget's own address; names tell the
+	// answers apart and must stay unique.
+	if in := d.input("sources"); in != nil && in.Type == "rows" {
+		names := map[string]bool{}
+		for _, row := range Rows(c.Settings["sources"]) {
+			nm, u := row["name"], row["url"]
+			if nm == "" && u == "" {
+				continue
+			}
+			if nm == "" {
+				probs = append(probs, "a device needs a name")
+			} else if names[nm] {
+				probs = append(probs, "device "+nm+" twice")
+			}
+			names[nm] = true
+			if u == "" {
+				probs = append(probs, "device "+nm+" needs an address")
+				continue
+			}
+			if config.HasLogin(u) {
+				probs = append(probs, "device "+nm+": leave the username and password out of the address: they'd be stored unencrypted")
+				continue
+			}
+			if err := d.CheckURL(u); err != nil {
+				probs = append(probs, "device "+nm+": "+err.Error())
+			}
+		}
+	}
 	// Fields: known keys, each once; their own settings sound.
 	customKeys := map[string]bool{}
 	reads := d.docNames()
@@ -472,7 +501,7 @@ func SecretsAgain(cur, next Config) (moved bool, again []string) {
 	if next.Borrow != nil {
 		return cur.Borrow == nil || *cur.Borrow != *next.Borrow, nil
 	}
-	if cur.Borrow == nil && config.SameServer(cur.URL, next.URL) {
+	if cur.Borrow == nil && config.SameServer(cur.URL, next.URL) && devicesStay(cur.Settings["sources"], next.Settings["sources"]) {
 		return false, nil
 	}
 	for _, in := range d.Inputs {
@@ -481,6 +510,36 @@ func SecretsAgain(cur, next Config) (moved bool, again []string) {
 		}
 	}
 	return true, again
+}
+
+// devicesStay says whether every device in the new settings answers at an
+// address the old settings already had: a new or moved device must not get
+// the stored key for free either (decision 0131 covers the Devices rows too).
+// Dropping a device stays fine: its address just stops being read.
+func devicesStay(cur, next string) bool {
+	had := []string{}
+	for _, row := range Rows(cur) {
+		if u := strings.TrimSpace(row["url"]); u != "" {
+			had = append(had, u)
+		}
+	}
+	for _, row := range Rows(next) {
+		u := strings.TrimSpace(row["url"])
+		if u == "" {
+			continue
+		}
+		known := false
+		for _, h := range had {
+			if config.SameServer(h, u) {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return false
+		}
+	}
+	return true
 }
 
 // newSecrets is plainSecrets for changed settings of a stored widget (cur;

@@ -10,7 +10,13 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 )
+
+// fleetTimeout reads one address on a shorter limit than a whole round
+// (ReadTimeout): a device that accepts the connection and stays silent
+// carries its own failure instead of holding up the others.
+const fleetTimeout = ReadTimeout / 2
 
 func init() {
 	adapter := AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {
@@ -18,31 +24,72 @@ func init() {
 		if name := strings.TrimSpace(conf.In("header")); name != "" && conf.In("key") != "" {
 			hdr[name] = conf.In("key")
 		}
-		docs := Docs{}
+		type ask struct{ key, url string }
+		asks := []ask{}
 		if strings.TrimSpace(conf.URL) != "" {
-			v, err := c.GetJSON(ctx, "", hdr)
-			if err != nil {
-				return nil, err
-			}
-			docs["answer"] = v
+			asks = append(asks, ask{"answer", ""})
 		}
-		// Sources: other devices that answer the same way. One device that
-		// isn't answering carries its error as the doc, so its fields show
-		// that device's failure while the others keep their values.
+		var order []string
+		seen := map[string]bool{}
 		for _, row := range Rows(conf.In("sources")) {
 			name, u := strings.TrimSpace(row["name"]), strings.TrimSpace(row["url"])
-			if name == "" || u == "" {
+			if name == "" || u == "" || seen[name] {
 				continue
 			}
-			v, err := c.GetJSON(ctx, u, hdr)
-			if err != nil {
-				docs["answer@"+name] = errDoc(err.Error())
-				continue
-			}
-			docs["answer@"+name] = v
+			seen[name] = true
+			order = append(order, name)
+			asks = append(asks, ask{"answer@" + name, u})
 		}
-		if len(docs) == 0 {
+		if len(asks) == 0 {
 			return nil, errors.New("customapi: set an address, or devices under Devices")
+		}
+		// Read every address at the same time, each with its own shorter
+		// limit: one dead device neither waits behind another nor takes
+		// the widget's own answer with it. The answers keep the order set
+		// under Devices, not the alphabet's.
+		vals := make([]any, len(asks))
+		why := make([]string, len(asks))
+		var wg sync.WaitGroup
+		for i := range asks {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				ctx, cancel := context.WithTimeout(ctx, fleetTimeout)
+				defer cancel()
+				v, err := c.GetJSON(ctx, asks[i].url, hdr)
+				if err != nil {
+					why[i] = err.Error()
+					return
+				}
+				vals[i] = v
+			}(i)
+		}
+		wg.Wait()
+		docs := Docs{}
+		failed, n := "", 0
+		for i := range asks {
+			if why[i] == "" {
+				docs[asks[i].key] = vals[i]
+				continue
+			}
+			n++
+			docs[asks[i].key] = errDoc(why[i])
+			who := "this address"
+			if asks[i].key != "answer" {
+				who = strings.TrimPrefix(asks[i].key, "answer@")
+			}
+			failed += who + ": " + why[i] + "; "
+		}
+		if n == len(asks) {
+			// Nobody answered: the card says why instead of a table of
+			// "no rows in any answer".
+			if len(asks) == 1 {
+				return nil, errors.New(why[0])
+			}
+			return nil, errors.New(strings.TrimSuffix(failed, "; "))
+		}
+		if len(order) > 0 {
+			docs["@devices"] = order
 		}
 		return docs, nil
 	})
@@ -58,6 +105,7 @@ func init() {
 		URLHelp: "The whole address of a JSON answer (http://10.0.0.5:8080/api/status). Only GET is ever sent.",
 		Adapter: adapter,
 		Custom:  true,
+		ListLen: 5,
 		Guide: Guide{
 			Needs: "The address of an app's JSON answer, and its key if it wants one.",
 			Steps: []string{"Open the address in a browser first: it must answer JSON.",

@@ -1203,7 +1203,7 @@ export function WidgetEditor({ t, defs, cfg, initialDef, preset, has, info, onCl
             ))}
           </select>
         </label>}
-        {def?.fields.some((f) => f.format === "list" || f.format === "table" || f.format === "agenda" || f.format === "attention") && (
+        {(def?.custom || def?.fields.some((f) => f.format === "list" || f.format === "table" || f.format === "agenda" || f.format === "attention")) && (
           <label>
             Rows in lists
             <select value={w.list_len || def.list_len} onChange={(e) => change({ list_len: Number(e.target.value) }, "reading")}>

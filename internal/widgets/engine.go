@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -389,6 +390,17 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 			}
 		}
 		sort.Strings(srcs)
+		if ord, ok := docs["@devices"].([]string); ok {
+			// The adapter kept the order set under Devices: columns and
+			// rows follow it, not the alphabet.
+			rank := func(s string) int {
+				if i := slices.Index(ord, s); i >= 0 {
+					return i
+				}
+				return len(ord)
+			}
+			sort.SliceStable(srcs, func(i, j int) bool { return rank(srcs[i]) < rank(srcs[j]) })
+		}
 		if _, have := docs[cf.Endpoint]; have {
 			srcs = append([]string{""}, srcs...)
 		} else if len(srcs) == 0 {
@@ -453,7 +465,27 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 			v := Value{Key: cf.Key, Label: cf.Label, Format: FTable, Custom: true, Value: tb}
 			if len(tb.Rows) == 0 {
 				v.Value = nil
-				v.Error = fmt.Sprintf("no %q in any answer", cf.Path)
+				why, allDead := "", true
+				for _, dev := range srcs {
+					doc := docs[cf.Endpoint]
+					if dev != "" {
+						doc = docs[cf.Endpoint+"@"+dev]
+					}
+					if e, bad := doc.(errDoc); bad {
+						who := dev
+						if who == "" {
+							who = "this"
+						}
+						why += who + ": " + string(e) + "; "
+					} else {
+						allDead = false
+					}
+				}
+				if allDead && why != "" {
+					v.Error = strings.TrimSuffix(why, "; ")
+				} else {
+					v.Error = fmt.Sprintf("no %q in any answer", cf.Path)
+				}
 			}
 			out = append(out, v)
 			continue
@@ -481,6 +513,11 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 					v.Error = fmt.Sprintf("no %q in %s's answer", cf.Path, dev)
 				}
 			case cf.Format == FList && len(srcs) > 1:
+				if _, list := x.([]any); !list {
+					v.Error = notAList(dev, cf.Path)
+					out = append(out, v)
+					continue
+				}
 				its := items(x)
 				if len(its) > n {
 					its = its[:n] // the cap keeps its meaning: rows per device
@@ -491,6 +528,10 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 				rows = append(rows, its...)
 				continue
 			case cf.Format == FList:
+				if _, list := x.([]any); !list {
+					v.Error = notAList(dev, cf.Path)
+					break
+				}
 				v.Value = normalise(items(x), FList, c, d)
 			default:
 				s, err := scalar(x)
@@ -509,6 +550,15 @@ func evaluate(d *Def, c *Conf, docs Docs, keys []string, custom []Custom) []Valu
 	return out
 }
 
+// notAList words the complaint about a list field whose path leads to
+// something else: showing "none" would hide the mistake.
+func notAList(dev, path string) string {
+	if dev == "" {
+		return fmt.Sprintf("%q is not a list in the answer", path)
+	}
+	return fmt.Sprintf("%q is not a list in %s's answer", path, dev)
+}
+
 // items turns a JSON array into list rows for a list-shaped custom field:
 // each element's "title" and "sub" become the row's label and value.
 func items(x any) []Item {
@@ -523,14 +573,29 @@ func items(x any) []Item {
 			continue
 		}
 		it := Item{}
-		it.Title, _ = m["title"].(string)
-		it.Sub, _ = m["sub"].(string)
+		it.Title = subText(m["title"])
+		it.Sub = subText(m["sub"])
 		if it.Title == "" {
 			continue
 		}
 		out = append(out, it)
 	}
 	return out
+}
+
+// subText reads one of an item's texts: text stays as it is, a number
+// becomes its shortest written form (a JSON answer answers 44, not "44"),
+// so a value written as a number is no longer dropped.
+func subText(v any) string {
+	switch s := v.(type) {
+	case string:
+		return s
+	case float64:
+		return strconv.FormatFloat(s, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(s)
+	}
+	return ""
 }
 
 // normalise makes a value what its format expects: numbers as float64,

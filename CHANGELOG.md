@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Custom API devices: one that is down no longer holds up the others.** The addresses under Devices are read at the same time, so a device that stops answering leaves only its own column showing
+  `–` instead of taking the whole card's answer with it. A device on a new address doesn't get the stored key for free, the way the widget's own address already refuses it, and device addresses
+  are checked before saving: no login written inside, no name twice. The columns keep the order you set under Devices, a `sub` or `title` written as a number is kept instead of dropped, a list
+  field tells an empty answer from a path that isn't a list, and the card shows the *Rows in lists* choice like the other list cards. (Contributed by mcheng916.)
+
 ## v1.31.0 — 2026-12-29
 
 - **Ubiquiti EdgeRouter,** a new choice on the Sources page: its ports, networks and VLANs, DHCP leases and reservations, port forwards, firmware updates, and an alert when the internet connection drops.
