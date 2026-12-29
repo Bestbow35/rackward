@@ -24,8 +24,16 @@ func EdgeOSWireType(file string) any {
 		return &edData[edLeases]{}
 	case EdLive:
 		return &edLive{}
+	case EdARP:
+		return &[]edARP{}
 	}
 	return nil
+}
+
+// edARP is a host in the ARP table, as read over SNMP.
+type edARP struct {
+	IP  string `json:"ip"`
+	MAC string `json:"mac"`
 }
 
 // edInfo is /api/info, which also answers without a login.

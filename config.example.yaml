@@ -157,6 +157,7 @@ collectors:
       url: "https://10.0.0.1"
       username: rackward
       password: ${RACKWARD_EDGEOS_PASSWORD}
+      # snmp_community: ${RACKWARD_EDGEOS_COMMUNITY}   # optional: also finds the devices behind it (SNMP v2c)
       insecure: true
 
   # pfSense with the REST API package v2: a key with only its -get privileges (setup guide §5c). GET only.

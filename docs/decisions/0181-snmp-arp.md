@@ -2,6 +2,7 @@
 Status: accepted
 Date: 2026-12-29
 Amends: 0017 (SNMP), 0180 (EdgeOS)
+Amended by: 0183
 
 ## Context
 A router's ARP table says which devices are on its networks. EdgeOS doesn't give it in its web API, but does over SNMP (tried on an ER-X, 2026-12-29).

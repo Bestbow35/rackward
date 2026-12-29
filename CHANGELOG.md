@@ -20,6 +20,8 @@ source carries; set it to the new number with the release's section.
   (Contributed by mcheng916.)
 - **No more cable between two access points that isn't there.** Some switches pass on what access points announce to their neighbours, so two of them on such a switch looked connected to each other.
   Add the cable from each to its switch by hand if no source shows it.
+- **Ubiquiti EdgeRouter: the devices behind it, from one source.** Fill in the community of the router's SNMP agent and the EdgeRouter source also finds the devices on its networks. Adding the router a second
+  time as an SNMP device is no longer needed; if you have both, that keeps working.
 
 ## v1.31.0 — 2026-12-29
 

@@ -479,3 +479,21 @@ func TestEdgeOSInsideNAT(t *testing.T) {
 		t.Errorf("forwards from %q", got)
 	}
 }
+
+// With an SNMP community the ARP table comes along; when SNMP doesn't answer,
+// the rest is still read and the clients keep their last state.
+func TestEdgeOSARP(t *testing.T) {
+	c := newEdge(t, &fakeEdge{}, "pw")
+	var fail error
+	c.arp = func(context.Context) ([]collector.Seen, error) {
+		return []collector.Seen{{IP: "10.0.0.60", MAC: "02:00:00:00:00:60"}, {IP: "203.0.113.1", MAC: "02:00:00:00:00:61"}}, fail
+	}
+	s, err := c.Collect(context.Background())
+	if err != nil || device(s, "client:02:00:00:00:00:60") == nil || device(s, "client:02:00:00:00:00:61") != nil || len(s.Unread) != 0 {
+		t.Fatalf("%v: %+v, unread %v", err, s.Devices, s.Unread)
+	}
+	fail = io.ErrUnexpectedEOF
+	if s, err = c.Collect(context.Background()); err != nil || len(s.Devices) != 1 || !slices.Equal(s.Unread, []string{"client:"}) || len(s.Warnings) != 1 {
+		t.Fatalf("%v: %+v, unread %v, %v", err, s.Devices, s.Unread, s.Warnings)
+	}
+}
