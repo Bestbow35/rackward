@@ -6,6 +6,10 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- A virtual machine whose guest agent can't list filesystems (OPNsense) no longer fails the whole Proxmox source; its disks show as unknown.
+
 ## v1.30.0 — 2026-12-29
 
 - **Headscale,** a new choice on the Sources page: see every machine in your private network, whether it is connected, and which of your devices it is. Exposure lists what is open to that network (your home

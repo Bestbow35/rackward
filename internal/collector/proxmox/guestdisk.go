@@ -120,6 +120,17 @@ func parseGuestDisks(snap *collector.Snapshot, key string, r wireResource, cfg g
 	}
 	var fs AgentFS
 	if err := json.Unmarshal(b, &fs); err != nil {
+		// An agent that lacks the command (OPNsense) answers an error object
+		// where the list goes.
+		var refused envelope[struct {
+			Result struct {
+				Error json.RawMessage `json:"error"`
+			} `json:"result"`
+		}]
+		if json.Unmarshal(b, &refused) == nil && refused.Data.Result.Error != nil {
+			unseen("silent", "can't list filesystems")
+			return nil
+		}
 		return fmt.Errorf("proxmox %s: %w", AgentFSFile(r.Node, r.VMID), err)
 	}
 	if fs.Data.Result == nil {

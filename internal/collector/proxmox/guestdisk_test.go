@@ -76,3 +76,18 @@ func TestGuestDisks(t *testing.T) {
 		t.Errorf("not read: %+v", hs)
 	}
 }
+
+// An agent without get-fsinfo answers an error object; the VM is unknown, and
+// the source is still read.
+func TestGuestDisksUnsupportedCommand(t *testing.T) {
+	r := wireResource{Type: "qemu", VMID: 110, Status: "running", Node: "pve1"}
+	raw := collector.Raw{AgentFSFile("pve1", 110): []byte(
+		`{"data":{"result":{"error":{"class":"CommandNotFound","desc":"The command guest-get-fsinfo has not been found"}}}}`)}
+	var snap collector.Snapshot
+	if err := parseGuestDisks(&snap, "g", r, guestConfig{Agent: "1"}, raw, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Health) != 1 || snap.Health[0].Status != model.HealthUnknown {
+		t.Errorf("health: %+v", snap.Health)
+	}
+}
