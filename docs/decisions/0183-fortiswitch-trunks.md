@@ -24,7 +24,8 @@ for the port it is connected to, and that MAC is on `internal`: such a cable's p
 - On a bond, each physical port of the neighbour is a cable. On a port, a second report of the same neighbour still is the same cable.
 - An end that reports its bond agrees with the other end naming a port in it, and the cable is in that port. So one end that reports its ports is enough to know both.
 - When both ends report on a bond of several cables, each names the other's ports and nothing says which goes to which. Every cable is there once, with the port one side names and the bond on the other side.
-  Port 25 to port 25 is likely, but the order of the ports is no evidence, so it isn't filled in. The evidence says so. A cable added by hand sets it.
+  Port 25 to port 25 is likely, but the order of the ports is no evidence, so it isn't filled in. The evidence says so, and the map names the ports the cable can be in
+  ("port25 or port26"). A cable added by hand sets it, and when that leaves one port of the bond without a cable, the last cable is in that one.
 
 **`diff`:** a cable named by its bond in one cycle and by its port in the next is the same cable. An aggregate that loses a cable reports that one, not that the other one moved.
 Before this, each of two switches put the cable between them in the inventory once, by its own trunk. The second entry is dropped quietly, also when it already went down. The map

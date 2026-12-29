@@ -1,8 +1,10 @@
 package api
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -38,5 +40,30 @@ func TestCableEnd(t *testing.T) {
 	}
 	if got := cableEnd(ix, "sw", End{DeviceID: "sw", Interface: "Port1", Label: "Port 1"}); got.Iface != "Port1" || got.Port != "Port 1" {
 		t.Errorf("port end %+v", got)
+	}
+}
+
+// A cable that LLDP heard on a bond names the ports it can be in. One worked out from
+// LACP is the bond's, and an exact end needs no list.
+func TestPortsOfACableOnABond(t *testing.T) {
+	port := func(name string, index int, bond string) model.Interface {
+		return model.Interface{DeviceID: "sw", Name: name, PortIndex: index, Kind: model.IfEthernet, BondParent: bond}
+	}
+	ix := newIndex(&diff.State{Interfaces: []model.Interface{port("port26", 26, "trunk"), port("port25", 25, "trunk"), port("port1", 1, ""),
+		{DeviceID: "sw", Name: "trunk", Kind: model.IfBond}}})
+	for _, tc := range []struct {
+		on   string
+		src  model.LinkSource
+		want []string
+	}{
+		{"trunk", model.LinkLLDP, []string{"port25", "port26"}},
+		{"trunk", model.LinkLACP, nil},
+		{"port25", model.LinkLLDP, nil},
+		{"", model.LinkLLDP, nil},
+	} {
+		l := ix.link(&diff.Link{Link: model.Link{Source: tc.src, A: model.Endpoint{DeviceID: "sw", Interface: tc.on}, B: model.Endpoint{DeviceID: "far", Interface: "port25"}}})
+		if !slices.Equal(l.A.Ports, tc.want) || l.B.Ports != nil {
+			t.Errorf("%s on %q: ports %q and %q, want %q", tc.src, tc.on, l.A.Ports, l.B.Ports, tc.want)
+		}
 	}
 }

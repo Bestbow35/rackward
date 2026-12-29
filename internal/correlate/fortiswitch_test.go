@@ -145,21 +145,48 @@ func TestLLDPOnTwoBondsBetweenTheSameSwitches(t *testing.T) {
 }
 
 // A cable added by hand says which port it is in: it takes the place of the one
-// that LLDP only knows by its bond, and the other stays.
+// that LLDP only knows by its bond. In a bond of two, that leaves one port for the other.
 func TestManualCableInABond(t *testing.T) {
-	snaps := []*collector.Snapshot{
-		lagSwitch("sw-a", 1, "p1", "p2").lldp("s", "lag", mac(2), "q1").lldp("s", "lag", mac(2), "q2").s,
-		lagSwitch("sw-b", 2, "q1", "q2").lldp("s", "lag", mac(1), "p1").lldp("s", "lag", mac(1), "p2").s,
+	bonded := func(name string, m, far int, mine, theirs []string) *collector.Snapshot {
+		b := lagSwitch(name, m, mine...)
+		for _, p := range theirs {
+			b.lldp("s", "lag", mac(far), p)
+		}
+		return b.s
 	}
-	man := &Manual{
-		CorrelateIDs: map[string]string{"A": "sw-a/s", "B": "sw-b/s"},
-		Links:        []model.Link{{A: model.Endpoint{DeviceID: "A", Interface: "p1"}, B: model.Endpoint{DeviceID: "B", Interface: "q2"}}},
+	byHand := func(pairs ...[2]string) *Manual {
+		m := &Manual{CorrelateIDs: map[string]string{"A": "sw-a/s", "B": "sw-b/s"}}
+		for _, p := range pairs {
+			m.Links = append(m.Links, model.Link{A: model.Endpoint{DeviceID: "A", Interface: p[0]}, B: model.Endpoint{DeviceID: "B", Interface: p[1]}})
+		}
+		return m
 	}
-	r := CorrelateWith(snaps, man)
-	got := linkStr(r)
-	slices.Sort(got)
-	if want := []string{"sw-a:lag-sw-b:q1 lldp 100", "sw-a:p1-sw-b:q2 manual 100"}; !slices.Equal(got, want) {
-		t.Errorf("links:\n got %q\nwant %q\nnotes %v", got, want, r.Notes)
+	for _, tc := range []struct {
+		name string
+		p, q []string
+		man  *Manual
+		want []string
+	}{
+		{"one of two", []string{"p1", "p2"}, []string{"q1", "q2"}, byHand([2]string{"p1", "q2"}),
+			[]string{"sw-a:p1-sw-b:q2 manual 100", "sw-a:p2-sw-b:q1 lldp 100"}},
+		{"one of three: two ports are left for two cables", []string{"p1", "p2", "p3"}, []string{"q1", "q2", "q3"}, byHand([2]string{"p1", "q2"}),
+			[]string{"sw-a:lag-sw-b:q1 lldp 100", "sw-a:lag-sw-b:q3 lldp 100", "sw-a:p1-sw-b:q2 manual 100"}},
+		{"two of three", []string{"p1", "p2", "p3"}, []string{"q1", "q2", "q3"}, byHand([2]string{"p1", "q2"}, [2]string{"p3", "q3"}),
+			[]string{"sw-a:p1-sw-b:q2 manual 100", "sw-a:p2-sw-b:q1 lldp 100", "sw-a:p3-sw-b:q3 manual 100"}},
+	} {
+		for _, swap := range []bool{false, true} { // whichever side names the cables
+			a, b := bonded("sw-a", 1, 2, tc.p, tc.q), bonded("sw-b", 2, 1, tc.q, tc.p)
+			snaps := []*collector.Snapshot{a, b}
+			if swap {
+				snaps = []*collector.Snapshot{b, a}
+			}
+			r := CorrelateWith(snaps, tc.man)
+			got := linkStr(r)
+			slices.Sort(got)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("%s (swapped: %v) links:\n got %q\nwant %q\nnotes %v", tc.name, swap, got, tc.want, r.Notes)
+			}
+		}
 	}
 }
 

@@ -8,7 +8,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
 import { noDataText } from "./status";
-import { formatSpeed, midText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
+import { formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
 import { bandText, originText, rateText, signalColor, signalText } from "./wifi";
 import { Icon } from "./Icons";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
@@ -129,9 +129,9 @@ function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: n
         <span className="lt-dev">{to}</span>
         {data.links.map((l) => (
           <div key={l.id} className={`lt-row ${l.status === "down" ? "down" : ""}`}>
-            <span className="lt-port">{l.a.label || l.a.interface || "—"}</span>
+            <span className="lt-port">{portText(l.a) || "—"}</span>
             <span className="lt-join" />
-            <span className="lt-port">{l.b.label || l.b.interface || "—"}</span>
+            <span className="lt-port">{portText(l.b) || "—"}</span>
           </div>
         ))}
       </div>

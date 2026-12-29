@@ -83,6 +83,15 @@ function endKey(e: End, other: End): string {
   return e.interface;
 }
 
+const FEW = 3; // more ports than this say less than the bond's name
+
+/** An end's port, "" when it isn't known. Heard on a bond, the cable is in one of its ports: "port25 or port26". */
+export function portText(e: End): string {
+  const n = e.ports?.length ?? 0;
+  if (n > 1 && n <= FEW) return e.ports!.join(" or ");
+  return e.label || e.interface || "";
+}
+
 /** A side's port label; "" when the port isn't known (e.g. a client seen in a
  * switch's MAC table, or a cable added by hand without a port). */
 function sideLabel(ends: End[]): string {
@@ -92,10 +101,10 @@ function sideLabel(ends: End[]): string {
     if (bond) return `${bond} (${ends.length}×)`;
     const names = [...new Set(ends.map((e) => e.interface).filter(Boolean))];
     if (names.length === 0) return "";
-    if (names.length === 1) return names[0]!;
+    if (names.length === 1) return first.ports?.length === ends.length && ends.length <= FEW ? first.ports.join(", ") : names[0]!;
     return `${names.length} ports`;
   }
-  return first.label || first.interface || "";
+  return portText(first);
 }
 
 /** The cables to a fold's clients, as one line to its card: end a is the device they are plugged into. */

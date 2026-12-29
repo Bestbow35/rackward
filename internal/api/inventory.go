@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -94,6 +95,8 @@ type End struct {
 	Label     string `json:"label"`     // display name, e.g. "Port 25 (SFP+ 1)"
 	Bond      string `json:"bond,omitempty"`
 	SpeedMbps int    `json:"speed_mbps,omitempty"`
+	// Ports: LLDP heard this cable on a bond, so it is in one of these.
+	Ports []string `json:"ports,omitempty"`
 }
 
 // LinkDTO is a cable (or a bond-level link) on the map.
@@ -400,8 +403,30 @@ func (ix *index) end(e model.Endpoint) End {
 	return out
 }
 
+// members are the names of the ports in a bond, nil when the end is no bond.
+func (ix *index) members(e model.Endpoint) []string {
+	if e.Interface == "" {
+		return nil
+	}
+	var ms []*model.Interface
+	for _, m := range ix.byDev[e.DeviceID] {
+		if m.BondParent == e.Interface {
+			ms = append(ms, m)
+		}
+	}
+	slices.SortStableFunc(ms, func(x, y *model.Interface) int { return cmp.Compare(x.PortIndex, y.PortIndex) })
+	var out []string
+	for _, m := range ms {
+		out = append(out, m.Name)
+	}
+	return out
+}
+
 func (ix *index) link(l *diff.Link) LinkDTO {
 	a, b := ix.end(l.A), ix.end(l.B)
+	if l.Source == model.LinkLLDP {
+		a.Ports, b.Ports = ix.members(l.A), ix.members(l.B)
+	}
 	speed := a.SpeedMbps
 	if b.SpeedMbps > 0 && (speed == 0 || b.SpeedMbps < speed) {
 		speed = b.SpeedMbps // the slower end sets the link speed
