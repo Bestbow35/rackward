@@ -7,7 +7,8 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit -p .",
     "build": "tsc --noEmit -p . && vite build && touch dist/.gitkeep",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n": "node tools/i18n.mjs"
   },
   "dependencies": {
     "@xyflow/react": "12.12.1",

@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Groundwork for Rackward in other languages,** starting with German. The interface texts can now be translated,
+  and a language is one file in `web/src/locales`; the sidebar, the sign-in page and Settings are done, the other
+  pages follow. No visible change yet: the language picker stays hidden until every main page is translated, so no
+  release is part English and part German. How to add a language: [docs/translating.md](docs/translating.md).
+
 ## v1.30.0 — 2026-12-29
 
 - **Headscale,** a new choice on the Sources page: see every machine in your private network, whether it is connected, and which of your devices it is. Exposure lists what is open to that network (your home

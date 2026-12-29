@@ -4,6 +4,7 @@
 // stream of its own.
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { api, type Session } from "./api";
+import { t, tc } from "./i18n";
 import { Icon, Logo } from "./Icons";
 import { href, type Route } from "./route";
 import { progressOf, useSetupState } from "./setup";
@@ -53,7 +54,7 @@ function store(key: string, v: string) {
   }
 }
 
-const liveText: Record<Live, string> = { "": "", live: "Live", connecting: "Connecting…", reconnecting: "Reconnecting…" };
+const liveText: Record<Live, string> = { "": "", live: t("Live"), connecting: t("Connecting…"), reconnecting: t("Reconnecting…") };
 
 /** Where the sidebar is a drawer; the same width as in styles.css. */
 const DRAWER = "(max-width: 860px)";
@@ -111,28 +112,28 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
         <div className={`shell ${slim ? "slim" : ""} ${open ? "drawer-open" : ""} ${bgStyle ? "has-backdrop" : ""}`} style={shellStyle}>
           {bgStyle && <div className="app-bg" style={bgStyle} aria-hidden="true" />}
           <header className="topbar">
-            <button className="icon-btn ghost" onClick={() => setOpen(true)} aria-label="Open the menu">
+            <button className="icon-btn ghost" onClick={() => setOpen(true)} aria-label={t("Open the menu")}>
               <Icon name="menu" />
             </button>
             <a className="brand" href={href({ page: "root" })}>
               <Logo size={22} /> Rackward
             </a>
-            {live && <span className={`live live-${live}`} title="Live updates from the server"><span className="live-dot" /></span>}
+            {live && <span className={`live live-${live}`} title={t("Live updates from the server")}><span className="live-dot" /></span>}
           </header>
           <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
 
-          <nav className="sidebar" aria-label="Main">
+          <nav className="sidebar" aria-label={t("Main")}>
             <div className="side-head">
               <a className="brand" href={href({ page: "root" })} title="Rackward">
                 <Logo />
                 <span className="brand-name">Rackward</span>
               </a>
               {session.demo && (
-                <span className="badge badge-demo side-label" title="The built-in fake lab (rackward serve --demo). Nothing on your network is read.">
-                  demo
+                <span className="badge badge-demo side-label" title={t("The built-in fake lab (rackward serve --demo). Nothing on your network is read.")}>
+                  {t("demo")}
                 </span>
               )}
-              <button className="icon-btn ghost drawer-close" onClick={() => setOpen(false)} aria-label="Close the menu">
+              <button className="icon-btn ghost drawer-close" onClick={() => setOpen(false)} aria-label={t("Close the menu")}>
                 <Icon name="close" />
               </button>
             </div>
@@ -147,50 +148,50 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
             <div className="side-foot">
               {/* Not tabs: fixed, in this order, with Log out last (decision 0049). */}
               <div className="side-actions">
-                <button className="side-link collapse-btn" onClick={toggleSlim} title={slim ? "Expand the sidebar" : "Collapse the sidebar"} aria-label={slim ? "Expand the sidebar" : "Collapse the sidebar"}>
+                <button className="side-link collapse-btn" onClick={toggleSlim} title={slim ? t("Expand the sidebar") : t("Collapse the sidebar")} aria-label={slim ? t("Expand the sidebar") : t("Collapse the sidebar")}>
                   <Icon name={slim ? "expand" : "collapse"} />
-                  <span className="side-label">Collapse</span>
+                  <span className="side-label">{t("Collapse")}</span>
                 </button>
                 {edits && <button
                   className="side-link arrange-btn"
                   aria-pressed={arranging}
                   onClick={() => setArranging(!arranging)}
-                  title={arranging ? "Finish rearranging" : "Change the order of the tabs (or just drag one)"}
+                  title={arranging ? t("Finish rearranging") : t("Change the order of the tabs (or just drag one)")}
                 >
                   <Icon name={arranging ? "check" : "move"} />
-                  <span className="side-label">{arranging ? "Done" : "Rearrange tabs"}</span>
+                  <span className="side-label">{arranging ? tc("button", "Done") : t("Rearrange tabs")}</span>
                 </button>}
                 {session.mode === "password" && (
                   <a
                     className="side-link"
                     href={href({ page: "account" })}
                     aria-current={current === "account" ? "page" : undefined}
-                    title={slim ? "Account" : edits ? "Your username, password and recovery code" : "Your password"}
+                    title={slim ? t("Account") : edits ? t("Your username, password and recovery code") : t("Your password")}
                   >
                     <Icon name="user" />
-                    <span className="side-label">Account</span>
+                    <span className="side-label">{t("Account")}</span>
                   </a>
                 )}
                 <a
                   className="side-link"
                   href={href({ page: "settings" })}
                   aria-current={current === "settings" ? "page" : undefined}
-                  title={slim ? "Settings and all pages" : edits ? "Every page, the sidebar, the start page, appearance and exports" : "Every page, and how Rackward looks"}
+                  title={slim ? t("Settings and all pages") : edits ? t("Every page, the sidebar, the start page, appearance and exports") : t("Every page, and how Rackward looks")}
                 >
                   <Icon name="settings" />
-                  <span className="side-label">Settings</span>
-                  <span className="side-label side-more">all pages</span>
+                  <span className="side-label">{t("Settings")}</span>
+                  <span className="side-label side-more">{t("all pages")}</span>
                 </a>
                 {session.mode === "password" && (
-                  <button className="side-link" onClick={() => api.logout().finally(onLoggedOut)} title="Log out">
+                  <button className="side-link" onClick={() => api.logout().finally(onLoggedOut)} title={t("Log out")}>
                     <Icon name="logout" />
-                    <span className="side-label">Log out</span>
+                    <span className="side-label">{t("Log out")}</span>
                   </button>
                 )}
               </div>
               <div className="side-status">
                 {live && (
-                  <span className={`live live-${live}`} title={`Live updates from the server: ${liveText[live].toLowerCase()}`}>
+                  <span className={`live live-${live}`} title={t("Live updates from the server: {state}", { state: liveText[live].toLowerCase() })}>
                     <span className="live-dot" />
                     <span className="side-label">{liveText[live]}</span>
                   </span>
@@ -200,11 +201,11 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
                     className={`side-version ${about.latest?.newer ? "has-update" : ""}`}
                     href={href({ page: "about" })}
                     aria-current={current === "about" ? "page" : undefined}
-                    title={about.latest?.newer ? `Rackward ${versionLabel(about.latest.version ?? "")} is available` : "About Rackward"}
+                    title={about.latest?.newer ? t("Rackward {version} is available", { version: versionLabel(about.latest.version ?? "") }) : t("About Rackward")}
                   >
                     <Icon name="info" size={18} className="side-version-icon" />
                     <span className="side-label">Rackward {versionLabel(about.version)}</span>
-                    {about.latest?.newer && <span className="side-badge side-label">update</span>}
+                    {about.latest?.newer && <span className="side-badge side-label">{t("update")}</span>}
                   </a>
                 )}
               </div>

@@ -1,5 +1,7 @@
 import { Component, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
+import { t } from "./i18n";
+import { rich } from "./rich";
 import { api, HttpError, setViewOnly, type AccountResult, type Session, type UISettings } from "./api";
 import { Topology } from "./Topology";
 import { DevicePage } from "./DevicePage";
@@ -50,7 +52,7 @@ function LoginBrand() {
       <Logo size={40} />
       <div>
         <h1>Rackward</h1>
-        <p className="muted">Your homelab, mapped.</p>
+        <p className="muted">{t("Your homelab, mapped.")}</p>
       </div>
     </div>
   );
@@ -66,7 +68,7 @@ function NewCode({ result, onDone }: { result: AccountResult; onDone: (s: Sessio
       <RecoveryCode
         username={result.user ?? ""}
         code={result.recovery_code!}
-        done="I've saved it, continue"
+        done={t("I've saved it, continue")}
         onDone={() => onDone(signedIn(result))}
       />
     </div>
@@ -85,8 +87,8 @@ function Login({ session, onDone }: { session: Session; onDone: (s: Session) => 
     return (
       <div className="login">
         <LoginBrand />
-        <p>This server expects a reverse proxy to log you in, and the proxy didn't identify you.</p>
-        <p className="muted">Open Rackward through your proxy's address. If you are, check that it sends the configured user header.</p>
+        <p>{t("This server expects a reverse proxy to log you in, and the proxy didn't identify you.")}</p>
+        <p className="muted">{t("Open Rackward through your proxy's address. If you are, check that it sends the configured user header.")}</p>
       </div>
     );
   }
@@ -95,33 +97,35 @@ function Login({ session, onDone }: { session: Session; onDone: (s: Session) => 
 
   const back = (
     <button type="button" onClick={() => setForgot(false)}>
-      Back to log in
+      {t("Back to log in")}
     </button>
   );
   if (forgot) {
     return (
       <div className="login">
         <LoginBrand />
-        <h2 className="login-title">Reset your password</h2>
+        <h2 className="login-title">{t("Reset your password")}</h2>
         {session.recovery ? (
           <>
             <ResetPassword username={user} onReset={(r) => (r.recovery_code ? setReset(r) : onDone(signedIn(r)))}>
               {back}
             </ResetPassword>
             <details className="small">
-              <summary>No recovery code either?</summary>
+              <summary>{t("No recovery code either?")}</summary>
               <NoRecoveryCode />
             </details>
           </>
         ) : (
           <>
             <p className="small">
-              This account has no recovery code, so the password can't be reset from here. Once you're back in, make one on the
-              Account page: then this page can reset it.
+              {t("This account has no recovery code, so the password can't be reset from here. Once you're back in, make one on the Account page: then this page can reset it.")}
             </p>
             <NoRecoveryCode />
             <p className="muted small">
-              If the password is set in <code>config.yaml</code>, change it there instead (<code>rackward hash-password</code>).
+              {rich("If the password is set in {file}, change it there instead ({command}).", {
+                file: <code>config.yaml</code>,
+                command: <code>rackward hash-password</code>,
+              })}
             </p>
             {back}
           </>
@@ -137,7 +141,7 @@ function Login({ session, onDone }: { session: Session; onDone: (s: Session) => 
     try {
       onDone(await api.login(user.trim(), pw));
     } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not reach the server.");
+      setErr(x instanceof HttpError ? x.message : t("Could not reach the server."));
     } finally {
       setBusy(false);
       setPw("");
@@ -147,21 +151,21 @@ function Login({ session, onDone }: { session: Session; onDone: (s: Session) => 
   return (
     <form className="login" onSubmit={submit}>
       <LoginBrand />
-      <label htmlFor="user">Username</label>
+      <label htmlFor="user">{t("Username")}</label>
       <input id="user" autoComplete="username" autoFocus value={user} onChange={(e) => setUser(e.target.value)} />
-      <label htmlFor="pw">Password</label>
+      <label htmlFor="pw">{t("Password")}</label>
       <input id="pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
       {err && <p className="error" role="alert">{err}</p>}
       <button type="submit" className="primary" disabled={busy || pw === ""}>
-        {busy ? "Logging in…" : "Log in"}
+        {busy ? t("Logging in…") : t("Log in")}
       </button>
       {session.sign_in_app && (
         <a className="button login-app" href="/api/oidc/start" onClick={leaveForSignIn}>
-          Sign in with {session.sign_in_app}
+          {t("Sign in with {app}", { app: session.sign_in_app })}
         </a>
       )}
       <button type="button" className="linklike login-foot" onClick={() => (setForgot(true), setErr(""))}>
-        Forgot your password?
+        {t("Forgot your password?")}
       </button>
     </form>
   );
@@ -189,7 +193,7 @@ function CreateAccount({ onDone }: { onDone: (s: Session) => void }) {
       if (r.recovery_code) setMade(r);
       else onDone(signedIn(r));
     } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not reach the server.");
+      setErr(x instanceof HttpError ? x.message : t("Could not reach the server."));
     } finally {
       setBusy(false);
     }
@@ -199,15 +203,14 @@ function CreateAccount({ onDone }: { onDone: (s: Session) => void }) {
     <form className="login" onSubmit={submit}>
       <LoginBrand />
       <div>
-        <h2 className="login-title">Create your admin account</h2>
+        <h2 className="login-title">{t("Create your admin account")}</h2>
         <p className="muted small">
-          Welcome. Rackward has no account yet: the one you create now is the only login to this server. Do it before
-          anyone else on your network opens this page.
+          {t("Welcome. Rackward has no account yet: the one you create now is the only login to this server. Do it before anyone else on your network opens this page.")}
         </p>
       </div>
-      <label htmlFor="user">Username</label>
+      <label htmlFor="user">{t("Username")}</label>
       <input id="user" autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} required />
-      <label htmlFor="pw">Password</label>
+      <label htmlFor="pw">{t("Password")}</label>
       <input
         id="pw"
         type="password"
@@ -218,14 +221,14 @@ function CreateAccount({ onDone }: { onDone: (s: Session) => void }) {
         aria-describedby="pw-help"
       />
       <span id="pw-help" className={`small ${short ? "bad" : "muted"}`}>
-        At least 8 characters.
+        {t("At least 8 characters.")}
       </span>
-      <label htmlFor="pw2">Password again</label>
+      <label htmlFor="pw2">{t("Password again")}</label>
       <input id="pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
-      {differ && <span className="small bad">The two passwords don't match.</span>}
+      {differ && <span className="small bad">{t("The two passwords don't match.")}</span>}
       {err && <p className="error" role="alert">{err}</p>}
       <button type="submit" className="primary" disabled={busy || pw.length < 8 || pw !== pw2 || user.trim() === ""}>
-        {busy ? "Creating…" : "Create account and continue"}
+        {busy ? t("Creating…") : t("Create account and continue")}
       </button>
     </form>
   );
@@ -245,11 +248,11 @@ class PageBoundary extends Component<{ page: string; children: ReactNode }, { er
     return (
       <main className="page-body">
         <section className="card crash">
-          <h3>This page hit a problem</h3>
-          <p className="muted">The rest of Rackward still works: pick another page in the sidebar or under Settings, or try this one again.</p>
+          <h3>{t("This page hit a problem")}</h3>
+          <p className="muted">{t("The rest of Rackward still works: pick another page in the sidebar or under Settings, or try this one again.")}</p>
           <pre className="al-body">{this.state.error.message}</pre>
           <button className="primary" onClick={() => this.setState({ error: null })}>
-            Try again
+            {t("Try again")}
           </button>
         </section>
       </main>
@@ -277,7 +280,7 @@ export function App() {
     api
       .session()
       .then((s) => (setSession(s), setErr("")))
-      .catch(() => setErr("Could not reach the Rackward server."));
+      .catch(() => setErr(t("Could not reach the Rackward server.")));
   }, [setSession]);
   useEffect(check, [check]);
   useEffect(() => onSignedOut(check), [check]);
@@ -308,7 +311,7 @@ export function App() {
       <div className="login">
         <LoginBrand />
         <p className="error">{err}</p>
-        <button className="primary" onClick={check}>Try again</button>
+        <button className="primary" onClick={check}>{t("Try again")}</button>
       </div>
     );
   }
@@ -397,9 +400,9 @@ function NotForViewers() {
       <main className="page-body">
         <section className="card">
           <h3>
-            <Icon name="lock" size={18} /> This page isn't part of view-only access
+            <Icon name="lock" size={18} /> {t("This page isn't part of view-only access")}
           </h3>
-          <p className="muted">You can look at the lab, not at notes, logs, config backups or the setup. Pick another page in the sidebar or under Settings.</p>
+          <p className="muted">{t("You can look at the lab, not at notes, logs, config backups or the setup. Pick another page in the sidebar or under Settings.")}</p>
         </section>
       </main>
     </div>
