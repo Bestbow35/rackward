@@ -11,7 +11,7 @@
 
 import type { Plug } from "./front";
 import type { Box } from "./snap";
-import { lengthOf, passes, squareCables, type Squares } from "./squareCables";
+import { lengthOf, passes, SLEEVE_AIR, squareCables, type Squares } from "./squareCables";
 
 export type Point = { x: number; y: number };
 
@@ -233,16 +233,15 @@ function straightCables(boxes: Map<string, Box>, cables: Cable[]): Map<string, P
 
 const MARK = 11; // across, the mark on a cable that is down (.edge-mid.mini)
 const CABLE_AIR = 2; // between a label and the middle of a cable that isn't its own
-const SLEEVE_AIR = 8; // and of a bundle, which is wider
 const LABEL_FAR = 240; // a label goes no further along its cable than this
 const STUB = 14; // the first label's distance from its device on a square cable
 const CHIP_FROM = 3; // a bundle of this many says how many it holds
 const CHIP_W = 66;
 
 /** Routes every cable whose two devices are in `boxes`. */
-export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = true): Map<string, Route> {
+export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = true, bundleCables = true): Map<string, Route> {
   const drawn = cables.filter((c) => boxes.has(c.source) && boxes.has(c.target)).sort((x, y) => x.id.localeCompare(y.id));
-  const { lines, shared, bundles, plugged }: Squares = square ? squareCables(boxes, drawn) : { lines: straightCables(boxes, drawn), shared: new Map(), bundles: [], plugged: new Map() };
+  const { lines, shared, bundles, plugged }: Squares = square ? squareCables(boxes, drawn, bundleCables) : { lines: straightCables(boxes, drawn), shared: new Map(), bundles: [], plugged: new Map() };
 
   const devices = [...boxes.values()];
   const others = drawn.map((c) => {
@@ -326,7 +325,7 @@ export function routeCables(boxes: Map<string, Box>, cables: Cable[], square = t
     const parts = b.ids.map((id) => part(lines.get(id)!, shared.get(id)!.from + BEND, shared.get(id)!.to - BEND)).filter((_, i) => shared.get(b.ids[i]!)!.to - shared.get(b.ids[i]!)!.from > 3 * BEND);
     if (b.across && b.across[1].x - b.across[0].x > 3 * BEND) parts.push(part(b.across, BEND, lengthOf(b.across) - BEND));
     if (parts.length < 2) continue;
-    const trunk = parts.reduce((m, ps) => (lengthOf(ps) > lengthOf(m) ? ps : m));
+    const trunk = b.stem ?? parts.reduce((m, ps) => (lengthOf(ps) > lengthOf(m) ? ps : m));
     const room = (r: Box) => !taken.some((o) => covers(r, o)) && !devices.some((o) => covers(r, o)) && !others.some((o) => !b.ids.includes(o.id) && covers(r, o.box) && o.ps.some((q, i) => i > 0 && passes(r, o.ps[i - 1]!, q, 0)));
     const chip = b.ids.length >= CHIP_FROM ? middle(trunk, (p) => room(rect(p, CHIP_W, LABEL_H))) : undefined;
     if (chip && !chip.tight) taken.push(rect(chip.at, CHIP_W, LABEL_H));

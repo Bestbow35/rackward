@@ -383,6 +383,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const [inventory, setInventory] = useState<Inventory>(EMPTY);
   const inventoryRef = useRef(inventory);
   const [square, setSquare] = useState(() => pref("rackward.cables", "square") !== "straight");
+  const [bundleCables, setBundleCables] = useState(() => pref("rackward.bundles", "on") !== "off");
   const [overview, setOverview] = useState(() => pref("rackward.overview", "off") === "on");
   const [opened, setOpened] = useState(false); // the first view is set
   const [folding, setFolding] = useState(() => pref("rackward.fold", "on") !== "off");
@@ -1090,7 +1091,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     );
     // Nothing has moved: a device was only pointed at or opened.
     const fronts = new Map(shownNodes.map((n) => [n.id, n.data.front]));
-    const key = [edges, square, topo, plugs, view];
+    const key = [edges, square, bundleCables, topo, plugs, view];
     const last = lastRoutes.current;
     const still = (id: string, b: Box) => ((was) => !!was && was.x === b.x && was.y === b.y && was.w === b.w && was.h === b.h && last?.fronts.get(id) === fronts.get(id))(last?.boxes.get(id));
     if (last && last.boxes.size === boxes.size && key.every((k, i) => k === last.key[i]) && [...boxes].every(([id, b]) => still(id, b))) return last.routes;
@@ -1116,13 +1117,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     if (dragging && last && last.took > SLOW && key.every((k, i) => k === last.key[i])) {
       // A very large map: while dragging, only the cables of what moves, the rest once it is dropped.
       const moved = new Set([...boxes].filter(([id, b]) => !still(id, b)).map(([id]) => id));
-      return new Map([...last.routes, ...routeCables(boxes, cables.filter((c) => moved.has(c.source) || moved.has(c.target)), square)]);
+      return new Map([...last.routes, ...routeCables(boxes, cables.filter((c) => moved.has(c.source) || moved.has(c.target)), square, bundleCables)]);
     }
     const began = performance.now();
-    const all = routeCables(boxes, cables, square);
+    const all = routeCables(boxes, cables, square, bundleCables);
     lastRoutes.current = { key, boxes, fronts, routes: all, took: performance.now() - began };
     return all;
-  }, [edges, shownNodes, square, dragging, topo, plugs, view, stacks]);
+  }, [edges, shownNodes, square, bundleCables, dragging, topo, plugs, view, stacks]);
   const covered = useMemo(
     () => edges.flatMap((e) => [[e.source, routes.get(e.id)?.pa?.num], [e.target, routes.get(e.id)?.pb?.num]] as const).flatMap(([id, n]) => (n ? [`${id} ${n.name}`] : [])).sort().join("\n"),
     [edges, routes],
@@ -2170,7 +2171,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   { label: "Server cards", about: t("Keep the host and its controller together, even with lists hidden"), on: servers, toggle: toggleServers },
                   { label: "Lists on cards", about: "What's running, pools and drives", on: showDetails, toggle: toggleDetails },
                   { label: "Port names", about: "At both ends of a cable, zoomed in", on: showPorts, toggle: togglePorts },
-                  { label: "Square cables", about: "Lined-up devices share one. Off: straight lines", on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
+                  { label: t("Square cables"), about: t("Draw cables with right-angle bends"), on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
+                  ...(square ? [{ label: t("Bundle cables"), about: t("Share a path to devices in a row or column"), on: bundleCables, toggle: () => (setBundleCables(!bundleCables), setPref("rackward.bundles", bundleCables ? "off" : "on")) }] : []),
                   { label: "Legend", on: legendOpen, toggle: toggleLegend },
                   ...(handheld ? [] : [{ label: "Overview", about: "The whole map, small, in the corner", on: overview, toggle: () => (setOverview(!overview), setPref("rackward.overview", overview ? "off" : "on")) }]),
                 ]}
@@ -2565,16 +2567,18 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 </span>
               </div>
               <div className="legend-title">Lines</div>
-              <div>
-                <svg width="34" height="12">
-                  <g className="bundle">
-                    <line x1="7" y1="6" x2="27" y2="6" className="bundle-rim" />
-                    <line x1="7" y1="6" x2="27" y2="6" className="bundle-fill" />
-                    <line x1="7" y1="6" x2="27" y2="6" className="bundle-core" />
-                  </g>
-                </svg>{" "}
-                cables to devices that stand lined up
-              </div>
+              {square && bundleCables && (
+                <div>
+                  <svg width="34" height="12">
+                    <g className="bundle">
+                      <line x1="7" y1="6" x2="27" y2="6" className="bundle-rim" />
+                      <line x1="7" y1="6" x2="27" y2="6" className="bundle-fill" />
+                      <line x1="7" y1="6" x2="27" y2="6" className="bundle-core" />
+                    </g>
+                  </svg>{" "}
+                  {t("cables to devices that stand lined up")}
+                </div>
+              )}
               <div>
                 <svg width="34" height="8">
                   <line x1="0" y1="4" x2="34" y2="4" className="lg lg-down" />

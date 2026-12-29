@@ -19,6 +19,7 @@ export interface Bundle {
   id: string;
   on: string; // the device they come from
   ids: string[]; // the cables, as they leave it
+  stem?: [Point, Point]; // common to several rows, before they branch off
   across?: [Point, Point]; // its lane, all of it, when there is one
 }
 
@@ -32,6 +33,7 @@ export interface Squares {
 
 const LANE_FROM = 28; // the first lane's distance from the device
 const LANE = 13; // and between lanes: half a label and half a cable, with air between them
+export const SLEEVE_AIR = 8; // half the 12 px sleeve in styles.css plus clearance
 const WIDER = 4; // and a bundle takes this much more on either side
 const LANE_NEAR = 10; // the least a lane keeps off the devices above and below it
 const PORT_GAP = 26; // between cables leaving a device whose sockets aren't known
@@ -195,7 +197,7 @@ interface Seg {
 }
 
 /** Routes every cable. */
-export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares {
+export function squareCables(boxes: Map<string, Box>, cables: Cable[], bundleCables = true): Squares {
   const out: Squares = { lines: new Map(), shared: new Map(), bundles: [], plugged: new Map() };
   const degree = new Map<string, number>();
   for (const c of cables) for (const id of [c.source, c.target]) degree.set(id, (degree.get(id) ?? 0) + 1);
@@ -227,11 +229,16 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares 
     return p && at[t].get(r.on)!.x + p.edge;
   };
 
+  const separate = new Set<Run>();
   for (const [on, mine] of byDevice) {
     // --- lined up: a bundle ---
     const may = mine.filter((r) => !r.c.backbone && degree.get(r.to)! < degree.get(on)!);
     const inBundle = new Set<Run>();
     for (const g of linedUp(may, boxes)) {
+      if (!bundleCables) {
+        for (const r of g.runs) separate.add(r);
+        continue;
+      }
       const hub = boxes.get(on)!;
       const theirs = g.runs.map((r) => boxes.get(r.to)!);
       const ids = g.runs.map((r) => r.to);
@@ -377,6 +384,22 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares 
     es.forEach(({ e }, i) => (e.x = b.x + b.w / 2 + (i - (es.length - 1) / 2) * gap));
   }
 
+  // Without a bundle, each cable needs a distinct lane down the side
+  // of the column too. Keep the nearest device in the innermost lane.
+  if (separate.size) {
+    const taken = new Set<string>();
+    const side = ways.filter((w) => !w.bundle && w.entries[0]!.at === "side");
+    const key = (w: Way) => `${w.on} ${w.t} ${Math.round(w.entries[0]!.x)}`;
+    const distance = (w: Way) => Math.abs(w.entries[0]!.y - (w.up.y + w.up.h));
+    for (const w of side) if (!separate.has(w.entries[0]!.run)) taken.add(key(w));
+    for (const w of side.sort((a, b) => distance(a) - distance(b))) {
+      const e = w.entries[0]!;
+      if (!separate.has(e.run)) continue;
+      for (let n = 0; n < side.length && taken.has(key(w)); n++) e.x += e.side * APART;
+      taken.add(key(w));
+    }
+  }
+
   // A column of clients that aren't a bundle still shares a way there.
   const merged: Way[] = [];
   for (const w of ways) {
@@ -518,6 +541,38 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares 
     ls.forEach(({ ps }) => note(ps.map((p) => back(p, w.t)), w.id));
   }
 
+  // Staggered rows can take the same gap after going around a card.
+  // If their sleeves touch, share the stem as far as the first row.
+  // Keep the original branches and recheck the *whole* path to each port.
+  const joined = new Map<Way, Bundle>();
+  const stems: { root: Way; x: number; y: number }[] = [];
+  const rows = merged.filter((w) => w.bundle && w.row && w.entries.every((e) => e.at === "top"));
+  for (const w of rows.sort((a, b) => a.row!.y - b.row!.y)) {
+    const y = w.row!.y;
+    if (y - w.lane < 2 * LANE) continue;
+    // A detour may meet the row at its first device, after the vertical run.
+    const x = w.around ? w.around.find((p, i, ps) => p.y === w.lane && ps[i + 1]?.y === y && ps[i + 1]!.x === p.x)?.x : w.row!.x;
+    if (x === undefined) continue;
+    for (const s of stems) {
+      const root = s.root;
+      if (root.on !== w.on || root.t !== w.t || Math.abs(s.x - x) >= 2 * SLEEVE_AIR ||
+          y - s.y > NEXT || s.y - w.lane < 2 * LANE) continue;
+      const next = { ...w, lane: root.lane, row: { x: s.x, y }, around: undefined };
+      if (behind([{ x: s.x, y: root.lane }, { x: s.x, y }], w.t, [w.on], KEEP_OFF) || hidden(next, lines(next))) continue;
+      Object.assign(w, next);
+      let bundle = joined.get(root);
+      if (!bundle) {
+        const stem: [Point, Point] = [back({ x: s.x, y: root.lane }, w.t), back({ x: s.x, y: s.y }, w.t)];
+        bundle = { id: root.id, on: root.on, ids: [], stem };
+        joined.set(root, bundle);
+        out.bundles.push(bundle);
+      }
+      joined.set(w, bundle);
+      break;
+    }
+    if (!joined.has(w)) stems.push({ root: w, x, y });
+  }
+
   // --- the lines, and what is plugged in where ---
   for (const w of merged) {
     const foot = w.up.y + w.up.h;
@@ -536,7 +591,12 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[]): Squares 
       const in_ = e.fixed ? over(theirs, plugOf(run, "to")?.[(w.t === 1) === (e.at === "top") ? "top" : "bottom"]) : undefined;
       out.plugged.set(run.c.id, run.flip ? { a: in_, b: out_ } : { a: out_, b: in_ });
     }
-    if (w.bundle) out.bundles.push({ id: w.id, on: w.on, ids: w.entries.map((e) => e.run.c.id), across: w.row || w.around ? undefined : acrossOf(w) });
+    if (w.bundle) {
+      const ids = w.entries.map((e) => e.run.c.id);
+      const group = joined.get(w);
+      if (group) group.ids.push(...ids);
+      else out.bundles.push({ id: w.id, on: w.on, ids, across: w.row || w.around ? undefined : acrossOf(w) });
+    }
   }
   return out;
 }
