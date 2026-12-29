@@ -380,6 +380,12 @@ func (d *differ) devices() {
 				match = id
 			}
 		}
+		// DSM may have absorbed this client in a previous cycle. Keep the
+		// proven cable without treating the controller as a fresh NAS scan.
+		if id := d.previousNAS(c, byID[byCID[c.ID]], byID); id != "" {
+			d.mapping[c.ID] = id
+			continue
+		}
 		try(byCID[c.ID])
 		if id, ok := strings.CutPrefix(c.ID, correlate.ManualSource+"/"); ok {
 			try(id) // a manual device is its stable ID (M8)

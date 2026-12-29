@@ -2,8 +2,8 @@
 // of its own (M12, decision 0026): the system, its NICs, packages, Container
 // Manager containers and Virtual Machine Manager guests every run; disks,
 // storage pools, volumes and Hyper Backup tasks when health is due
-// (collector.HealthDue). One session per collection: login (the only POST),
-// the allow-listed reads below, logout.
+// (collector.HealthDue). Each attempt logs in (the only POST), makes the
+// allow-listed reads below and logs out.
 package synology
 
 import (
@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -208,17 +209,32 @@ func denied(err error) bool {
 	return errors.As(err, &e) && (e.code == 105 || e.code == 160)
 }
 
-// Fetch logs in, reads, and logs out.
+// DSM can reject a newly issued SID on the very first read. Only a read
+// returning 119 warrants a second session, never a failed login.
+func rejectedSID(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ae.code == 119 && ae.api != apiAuth
+}
+
+// Fetch reuses only unauthenticated API discovery across attempts.
 func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
-	raw := collector.Raw{}
-	apis := c.apiInfo(ctx, raw)
+	discovery := collector.Raw{}
+	apis := c.apiInfo(ctx, discovery)
+	health := collector.HealthDue(ctx, c.name)
+	raw, err := c.fetchSession(ctx, apis, maps.Clone(discovery), health)
+	if ctx.Err() == nil && rejectedSID(err) {
+		return c.fetchSession(ctx, apis, discovery, health)
+	}
+	return raw, err
+}
+
+func (c *Collector) fetchSession(ctx context.Context, apis APIInfo, raw collector.Raw, health bool) (collector.Raw, error) {
 	sid, err := c.login(ctx, apis)
 	if err != nil {
 		return nil, err
 	}
 	defer c.logout(ctx, apis, sid)
 
-	health := collector.HealthDue(ctx, c.name)
 	var missing []string
 	healthFailed := false // a health read failed for now (not for good): no health this time
 	for _, r := range reads {
@@ -270,6 +286,9 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 				if err != nil {
 					if ctx.Err() != nil {
 						return nil, ctx.Err()
+					}
+					if rejectedSID(err) {
+						return nil, fmt.Errorf("synology: %w", err)
 					}
 					missing = append(missing, fmt.Sprintf("backup task %q: %v", t.Name, err))
 					if !permanent(err) {

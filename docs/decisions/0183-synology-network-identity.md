@@ -22,6 +22,13 @@ The HTTPS name might lead to a proxy. The management IP alone cannot identify a 
 - Use the existing sources of link evidence. If learned addresses lead to several interfaces of one
   host, keep the host end unnamed unless those interfaces resolve to the same bond.
 
+## Temporary failures
+A DSM read can return 119 immediately after a successful login. Discard its partial results and
+retry once in a new session under the original deadline. Do not retry an authentication failure.
+If collection still fails, report it. A previously merged client may keep its NAS endpoint only
+when the same unique NIC and switch port still match the active forwarding-table link. The
+NAS retains its previous sample time. New evidence from a successful scan supersedes old data.
+
 ## Consequences
 The remote switch and port can change without a new confirmation. A MAC observation cannot establish
 a physical carrier transition. Losing a learned address on a confirmed NIC alone raises no port event.

@@ -1,7 +1,7 @@
 # collector/synology — M12
 See ../README.md for the contract, docs/setup-guide.md §6b for access setup and decision 0026.
-DSM 7 Web API with a dedicated user (in *administrators* for storage; no folder or app access). One session per
-collection: `SYNO.API.Info query` (where each API lives, no login), `SYNO.API.Auth login` (the only POST,
+DSM 7 Web API with a dedicated user (in *administrators* for storage; no folder or app access).
+`SYNO.API.Info query` (where each API lives, no login), `SYNO.API.Auth login` (the only POST,
 `format=sid`), the reads below as GETs with `_sid`, `logout`. Only `(API, method)` pairs in `allowed()` are sent.
 Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's recorded DSM answers).
 
@@ -27,8 +27,11 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
   fields follow [this DSM client](https://github.com/babarot/syno/blob/v0.7.0/internal/dsm/network.go).
   Tests use synthetic responses. A missing or unreadable network view does not discard storage readings.
 - A `{"success": false}` answer: 105/160 (no permission) and 102 (not on this NAS) are permanent and go in
-  `_missing.txt`; any other failure of a health read drops the cycle's health (stored items stay). Session errors
-  (106/107/119) fail the collection.
+  `_missing.txt`. A temporary failure of a health read drops the cycle's health (stored items stay).
+- If an authenticated read returns DSM error 119, the collector logs out, discards that session's data and
+  repeats the reads once with a fresh login, within the original deadline. Only API discovery is reused.
+  A second 119 fails the collection. Authentication failures, transport errors and other DSM errors
+  never trigger a new login.
 - Errors never include URLs (they carry the session ID); httpx strips them from transport errors.
 - Container Manager and Hyper Backup answers are the least certain shapes: both `port_bindings` and
   `profile.port_bindings`, both `task_list` and `tasks`, are accepted.
