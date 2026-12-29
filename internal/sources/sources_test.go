@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/collector"
 	_ "github.com/Bestbow35/rackward/internal/collector/all"
 	"github.com/Bestbow35/rackward/internal/config"
+	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/secret"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -181,6 +183,32 @@ func TestSourceTest(t *testing.T) {
 	r = c.Test(context.Background(), Input{Name: "pve", Kind: "proxmox", Fields: map[string]any{"url": "ftp://x"}})
 	if r.OK || len(r.Problems) == 0 {
 		t.Fatalf("invalid: %+v", r)
+	}
+}
+
+// A source that reads one device can be called what the device is called.
+func TestSuggestName(t *testing.T) {
+	c, _ := newCat(t, nil)
+	ctx := context.Background()
+	if err := c.Add(ctx, Input{Name: "sw-taken", Kind: "swos", Fields: map[string]any{"url": "http://10.0.0.2"}}); err != nil {
+		t.Fatal(err)
+	}
+	sw := func(n string) model.Device { return model.Device{Kind: model.KindSwitch, Name: n} }
+	for _, x := range []struct {
+		want string
+		devs []model.Device
+	}{
+		{"sw-desk-01", []model.Device{sw("sw-desk-01"), {Kind: model.KindClient, Name: "pc"}, {Kind: model.KindSwitch, Name: "seen", Observed: true}}},
+		{"Ann-s caf", []model.Device{sw("_Ann's café!")}},
+		{strings.Repeat("a", 63), []model.Device{sw(strings.Repeat("a", 80))}},
+		{"", []model.Device{sw("a"), sw("b")}},
+		{"", []model.Device{sw("SW-Taken")}},
+		{"", []model.Device{sw("é")}},
+		{"", nil},
+	} {
+		if got := c.suggestName(ctx, &collector.Snapshot{Devices: x.devs}); got != x.want {
+			t.Errorf("%v: %q, want %q", x.devs, got, x.want)
+		}
 	}
 }
 

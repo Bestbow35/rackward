@@ -1001,6 +1001,7 @@ export interface SourceTestResult {
   problems?: FieldProblem[];
   counts?: Record<string, number>;
   warnings?: string[];
+  name?: string; // its one device's own name: what to call the source
   took_ms: number;
 }
 

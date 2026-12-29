@@ -13,7 +13,7 @@ which was never built. Asked about scope, the owner chose **collectors + alert t
 ## Decision
 - **Sources page** (`#/sources`): every collector with its last run (counts or the error). Add a UniFi,
   Proxmox, MikroTik RouterOS or SwitchOS source from a form built from its kind's spec (fields, help, which
-  are secret), **Test** (one real collection: counts, warnings, or the error; nothing saved), Save, Edit, Turn
+  are secret), **Test** (one real collection: counts, warnings, or the error; nothing saved; since 2026-12-29 it also fills in the device's own name, when the source reads one device and nobody typed a name), Save, Edit, Turn
   off, Remove. Kinds without a collector yet (TrueNAS M7, SNMP M8) are offered once they exist.
   `config.yaml` sources stay supported, listed read-only; an app source can't take a config source's name.
 - **Same code path as config:** a source's fields become a config holding that one entry

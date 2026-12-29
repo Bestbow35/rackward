@@ -13,7 +13,7 @@ The collectors Rackward reads: `config.yaml` ones (built once, read-only here) a
 - `Collectors(ctx)`: what the scheduler runs this cycle (`Scheduler.Sources`); UI collectors are rebuilt only
   when their settings change. `List()` never returns a secret, only which are set.
 - `Add` / `Update` (secret nil = keep, "" = clear) / `Remove` call `Changed` (the scheduler's `Trigger`).
-- `Test(input)`: one real collection with the given settings (stored secrets fill the blanks): counts of what it
+- `Test(input)`: one real collection with the given settings (stored secrets fill the blanks): a name for the source when it reads one device (that device's), counts of what it
   reported and its warnings, or the error.
 - `Kinds()` adds the tips every web address can need (`addressTips`) to each such guide: don't repeat them in
   `guides.go`.
