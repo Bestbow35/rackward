@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -120,6 +121,59 @@ func TestDoneWhenOnFixtures(t *testing.T) {
 	evs, err := st.Events(ctx, store.EventQuery{})
 	if err != nil || len(evs) != 4 { // baseline, stopped, started, link_down
 		t.Errorf("stored events: %v %v", kinds(evs), err)
+	}
+}
+
+// An alert asks for an extra cycle within seconds. It mustn't use up
+// gone_after_cycles: a controller that just restarted can still be missing its
+// neighbour tables then, and every cable would be reported down.
+func TestExtraCycleDoesNotCountAsMissed(t *testing.T) {
+	u, sw, pve := labCollectors()
+	s, st := newSched(t, u, sw, pve)
+	clock := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return clock } // read by the one Run goroutine
+	done := make(chan *Cycle, 8)
+	s.Done = func(c *Cycle) { done <- c }
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	cycle := func(start func()) []model.EventKind {
+		t.Helper()
+		start()
+		select {
+		case c := <-done:
+			return kinds(c.Events)
+		case <-time.After(60 * time.Second):
+			t.Fatal("no cycle")
+			return nil
+		}
+	}
+	cycle(func() { go func() { stopped <- s.Run(ctx) }() }) // baseline
+
+	u.mutate = func(s *collector.Snapshot) { s.Neighbors = nil }
+	for i := range 3 {
+		if got := cycle(s.Trigger); len(got) != 0 {
+			t.Fatalf("extra cycle %d: %v", i, got)
+		}
+	}
+	links, err := st.LoadState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range links.Links {
+		if l.Missing != 0 || l.Status != "up" {
+			t.Errorf("link %s after extra cycles: missing %d, %s", l.ID, l.Missing, l.Status)
+		}
+	}
+
+	// A person's Scan still confirms it at once.
+	got := cycle(s.Scan)
+	got = append(got, cycle(func() {})...)
+	if !slices.Contains(got, model.EventLinkDown) {
+		t.Errorf("after Scan: %v, want link_down", got)
+	}
+	cancel()
+	if err := <-stopped; !errors.Is(err, context.Canceled) {
+		t.Errorf("Run returned %v", err)
 	}
 }
 
