@@ -51,7 +51,7 @@ Contract for every subpackage:
 | snmp | M8, M21 | IF-MIB, LLDP-MIB, Q-BRIDGE-MIB/BRIDGE-MIB, ENTITY-MIB, IEEE8023-LAG-MIB; v1/v2c/v3, GET only (decision 0017). M21: APC PowerNet UPS + rPDU2, RFC 1628 UPS-MIB (decision 0036). VMware ESXi: VMWARE-SYSTEM-MIB, VMWARE-VMINFO-MIB (VMs as guests), hrStorageTable (decision 0051). Cisco: CDP, VTP, the MAC table per VLAN, wireless controllers (decision 0174) |
 | nut | M21 (decision 0036) | Network UPS Tools upsd (3493): `LIST UPS`, `LIST VAR`, `LIST CLIENT`, `GET VAR` only, no login: each UPS (or PDU) with its status, battery, runtime, load, watts, upsmon clients |
 | plug (`smartplug`) | M21 (decision 0036) | One Shelly (Gen1 `/status`, Gen2+ RPC) or Tasmota (`Status 0` only) plug: watts, energy, relay |
-| redfish | M21 (decision 0036) | A server's BMC over Redfish, GET + basic auth, read-only account: power state, NIC MACs, watts, temperatures, fans, PSUs |
+| redfish | M21 (decisions 0036, 0184) | A server's BMC over Redfish, GET + basic auth, read-only account: power state, NIC MACs, system serial hint, watts, temperatures, fans, PSUs |
 | nodeexporter (`node_exporter`) | decision 0156 | Prometheus's node_exporter, `GET /metrics` (twice, 2 s apart, for the processor): a Linux host, its cards, filesystems, mdraid / ZFS, temperatures, usage; with the textfile scripts SMART, waiting updates, restart needed. Its records yield (`Yields`) |
 | backupapps (`duplicati`, `kopia`, `backrest`, `urbackup`) | decision 0157 | each program's own job list, read when health is due (`HealthSkipped`); jobs, newest copies and `Protect` for each. Fetch keeps only the wire types' fields: Duplicati's answer holds logins |
 | powerx | M21 | Shared by the power collectors: a UPS reading's output + battery health items |

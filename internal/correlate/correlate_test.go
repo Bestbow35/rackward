@@ -172,6 +172,49 @@ func TestDifferentChassisIDsVetoSharedMAC(t *testing.T) {
 	}
 }
 
+func TestSystemSerialHints(t *testing.T) {
+	controller := func(name, sn string) *sb {
+		b := snap(name, "redfish").dev(model.Device{Key: "system", Kind: model.KindServer})
+		b.s.SerialHints = map[string]string{"system": sn}
+		return b
+	}
+	host := func(sn string) *sb {
+		return snap("nas", "truenas").dev(model.Device{Key: "host", Kind: model.KindNAS, Serial: sn})
+	}
+
+	// A Dell board serial and the service tag differ (decision 0036).
+	// Even a different NAS with that board serial mustn't take the iDRAC.
+	bmc := controller("idrac", "SN-BOARD").port("system", "nic", mac(1))
+	nas := host("SN-TAG").port("host", "eth0", mac(1))
+	other := snap("other", "unraid").dev(model.Device{Key: "other", Kind: model.KindNAS, Serial: "SN-BOARD"})
+	r := run(t, bmc, nas, other)
+	if d := r.Device("idrac/system"); len(r.Devices) != 2 || d == nil || d.Serial != "SN-TAG" || !slices.Equal(d.Sources, []string{"idrac", "nas"}) {
+		t.Errorf("MAC match changed: %+v", r.Devices)
+	}
+
+	for _, sn := range []string{"", "0", "Default string", "To Be Filled By O.E.M.", "unknown", "Not specified",
+		"00000000", "xxxxxxxx", "Not available", "123456789"} {
+		if got := run(t, controller("ilo", sn), host(sn)); len(got.Devices) != 2 {
+			t.Errorf("joined by placeholder %q", sn)
+		}
+	}
+	a, b := controller("a", "SN-FAKE"), controller("b", "sn-fake")
+	if got := run(t, a, b, host("SN-FAKE")); len(got.Devices) != 3 {
+		t.Errorf("ambiguous controllers: %+v", got.Devices)
+	}
+	two := host("SN-FAKE").dev(model.Device{Key: "second", Kind: model.KindNAS, Serial: "SN-FAKE"})
+	// Deliberately duplicated serials in one source: don't use run's uniqueness check.
+	if got := Correlate([]*collector.Snapshot{a.s, two.s}); len(got.Devices) != 3 {
+		t.Errorf("ambiguous hosts: %+v", got.Devices)
+	}
+	// A second view of the OS alone doesn't count as another physical host.
+	os := snap("node", "node_exporter").dev(model.Device{Key: "node", Kind: model.KindServer,
+		MayBeGuest: true, Yields: true, MgmtIP: "10.0.0.10"})
+	if got := run(t, a, host("SN-FAKE").addr("host", "10.0.0.10"), os); len(got.Devices) != 1 {
+		t.Errorf("host with node_exporter: %+v", got.Devices)
+	}
+}
+
 func TestMergeBySerialAndIP(t *testing.T) {
 	a := snap("a", "swos").dev(model.Device{Key: "s", Serial: "SN-1", MACs: []string{mac(1)}})
 	b := snap("b", "snmp").dev(model.Device{Key: "s", Serial: "sn-1", MACs: []string{mac(2)}})

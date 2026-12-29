@@ -2,7 +2,7 @@
 // state: one device per real thing, plus the links between them (plan §6).
 //
 // Identity: records are merged by serial, then LLDP chassis ID, then any
-// shared MAC, then management IP. Names never merge devices; they only break
+// shared MAC, then management IP, then matching system serial hints. Names only break
 // ties when resolving an LLDP neighbour that offers nothing better. Two
 // records from the same snapshot are never merged (the source already said
 // they are different things), nor are a guest and a physical device.
@@ -13,6 +13,7 @@ package correlate
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"sort"
@@ -544,8 +545,58 @@ func (s *state) merge() {
 			s.union(i, j, "management IP "+ip, false)
 		}
 	}
+	s.mergeSerialHints()
 	s.mergeHostsByName()
 	s.mergeContainers()
+}
+
+// A hint can come from board firmware with a placeholder in the serial field.
+// Be stricter here without changing how other sources compare their serials.
+func serialHintKey(raw string) string {
+	sn := SerialKey(raw)
+	switch sn {
+	case "UNKNOWN", "INVALID", "NOT SPECIFIED", "NOT APPLICABLE", "NOT AVAILABLE", "123456789":
+		return ""
+	}
+	if strings.Trim(sn, "0X- ") == "" {
+		return ""
+	}
+	return sn
+}
+
+// A controller's serial can confirm one host when the network couldn't
+// identify it (issue 63). It never replaces a host serial or vetoes a match.
+func (s *state) mergeSerialHints() {
+	if !slices.ContainsFunc(s.snaps, func(sn *collector.Snapshot) bool { return len(sn.SerialHints) > 0 }) {
+		return
+	}
+	hints, hosts := map[string][]int{}, map[string][]int{}
+	systems := map[int]int{}
+	for i, r := range s.recs {
+		d := &r.dev
+		if r.snap == s.manSnap || d.Observed || d.IsGuest() || d.MayBeGuest || (d.Kind != model.KindServer && d.Kind != model.KindNAS) {
+			continue
+		}
+		systems[s.find(i)]++
+		if raw, ok := s.snaps[r.snap].SerialHints[d.Key]; ok {
+			if sn := serialHintKey(raw); sn != "" {
+				hints[sn] = append(hints[sn], i)
+			}
+		} else if sn := serial(d); sn != "" {
+			hosts[sn] = append(hosts[sn], i)
+		}
+	}
+	for _, sn := range slices.Sorted(maps.Keys(hints)) {
+		from, to := hints[sn], hosts[sn]
+		if len(from) != 1 || len(to) != 1 {
+			continue
+		}
+		// Leave machines already identified by MAC or IP alone.
+		a, b := from[0], to[0]
+		if systems[s.find(a)] == 1 && systems[s.find(b)] == 1 {
+			s.union(a, b, "a matching system serial", false)
+		}
+	}
 }
 
 // hostNames are the names a record goes by, without a domain, in lower case.

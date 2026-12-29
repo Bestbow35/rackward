@@ -3524,7 +3524,9 @@ Rackward's source. Rackward never switches the relay.
 
 Rackward reads `/redfish/v1` with GET and basic auth (no session): systems (power state, NICs), every chassis's
 `Power` and `Thermal` (or `EnvironmentMetrics` on newer controllers). The server merges with what its OS's source
-reports through its network cards' MACs. IPMI over LAN isn't read: Redfish replaced it on every controller sold in
+reports through its network cards' MACs. If the network can't identify the server, Rackward can also match
+a unique system serial to the one the OS reports. A controller may give the board's serial instead, so a
+different value leaves the network match alone. IPMI over LAN isn't read: Redfish replaced it on every controller sold in
 the last decade (iDRAC 7+ with firmware 2.40+, iLO 4 2.30+, Supermicro X10+).
 
 ### The Power page

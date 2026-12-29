@@ -23,7 +23,7 @@ func check(t *testing.T, s *collector.Snapshot) {
 	}
 	d, p := s.Devices[0], s.Power[0]
 	if d.Kind != model.KindServer || d.Vendor != "Dell" || d.Model != "PowerEdge R740xd2" || d.Name != "nas-01" ||
-		d.Status != model.StatusUp || len(d.MACs) != 2 || d.Serial != "" {
+		d.Status != model.StatusUp || len(d.MACs) != 2 || d.Serial != "" || s.SerialHints[d.Key] != "CNFAKE0000000001" {
 		t.Errorf("device: %+v", d)
 	}
 	if *p.Watts != 312 || *p.TempC != 23 || p.Kind != model.PowerServer || p.Name != "System.Embedded.1" {
@@ -44,6 +44,24 @@ func check(t *testing.T, s *collector.Snapshot) {
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s: %s, want %s", k, got[k], v)
+		}
+	}
+}
+
+func TestOptionalSystemSerial(t *testing.T) {
+	raw := collector.Raw{
+		File("/redfish/v1"): []byte(`{"Systems":{"@odata.id":"/systems"}}`),
+		File("/systems"):    []byte(`{"Members":[{"@odata.id":"/1"},{"@odata.id":"/2"}]}`),
+		File("/1"):          []byte(`{"Id":"1","SerialNumber":" SN-FAKE-0001 "}`),
+	}
+	for _, other := range []string{`{}`, `{"SerialNumber":null}`, `{"SerialNumber":"  "}`, `{"SerialNumber":42}`} {
+		raw[File("/2")] = []byte(other)
+		s, err := Parse("r", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(s.Devices) != 2 || len(s.SerialHints) != 1 || s.SerialHints["system/1"] != "SN-FAKE-0001" {
+			t.Errorf("second system %s: devices %d hints %v", other, len(s.Devices), s.SerialHints)
 		}
 	}
 }
