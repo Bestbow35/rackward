@@ -9,6 +9,19 @@ export type ServerPanel = {
   jacks: { id: string; label: string; title: string; color: string; management?: boolean }[];
 };
 
+// A catalog can identify a dedicated port without a gear socket key.
+// Never infer that role from names, a borrowed layout or a host NIC.
+function hasManagementJack(data?: Ports): boolean {
+  const face = data?.faceplate;
+  if (!face) return false;
+  const slots = face.groups.flatMap((g) => g.ports);
+  if (slots.some((s) => s.socket === "bmc")) return true;
+  if (face.gear) return false;
+  const management = slots.filter((s) => s.mgmt_only);
+  const [jack] = management;
+  return management.length === 1 && jack?.kind === "rj45" && !jack.interface && !jack.pinned && !jack.socket;
+}
+
 // This is a view of the topology. Keep the original cable IDs and endpoints
 // for tracing, editing and returning to the individual device cards.
 export function serverCards(t: Topology | null, details: Map<string, CardDetails>, fronts: boolean, faces?: Map<string, Ports>) {
@@ -71,7 +84,7 @@ export function serverCards(t: Topology | null, details: Map<string, CardDetails
     if (separate.has(id) || separate.has(c.id) || ["ap", "router", "switch", "unmanaged"].includes(c.kind)) continue;
     panel.controller = c;
     owner.set(c.id, id);
-    const dedicated = faces?.get(id)?.faceplate?.groups.some((g) => g.ports.some((s) => s.socket === "bmc"));
+    const dedicated = hasManagementJack(faces?.get(id));
     panel.jacks.push(...jacks(c.id, controllerKind(c.bmc_of, c), dedicated));
   }
   if (fronts && faces) for (const [id, panel] of panels) {
@@ -109,6 +122,8 @@ function networkStrip(panel: ServerPanel, data: Ports): ServerPanel["jacks"] {
     }
   }
   for (const name of available.keys()) place(name);
+  // A catalog-only jack has no gear position. Keep it separate after all NICs,
+  // including live interfaces that the catalog could not place by name.
   for (const j of panel.jacks) if (j.management ? !bmc : !placed.has(j.label)) strip.push(j);
   // A large host may have many unused NICs. Give its active cables priority.
   return strip.length > 8 ? strip.filter((j) => j.id) : strip;

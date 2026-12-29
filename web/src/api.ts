@@ -332,6 +332,8 @@ export interface Slot {
   kind: string;
   name?: string;
   poe?: boolean;
+  /** Management-only in the port catalog, independent of the gear socket key. */
+  mgmt_only?: boolean;
   /** The position's name for people ("1gb 12", "Uplink"). */
   title?: string;
   /** The live port the user pinned here. */

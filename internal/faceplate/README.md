@@ -19,6 +19,8 @@ Answers "what does this device's front panel look like?" Reads only: catalog, hi
   matched by the user's pins (`groups[].ports[].interface`, decision 0083) first, then by name (pattern,
   catalog name, alias), then `port_index == slot`; a pinned slot is never filled automatically. Leftovers →
   `Extra` (never hidden). The collector is truth for which ports exist and their state.
+- A catalog port keeps its `mgmt_only` flag on the resolved slot. A layout borrowing
+  names and PoE does not inherit that role. This flag never creates a gear socket or an interface.
 - `console` groups (decision 0083) aren't network ports: `Slot.Index` (the network position, matched
   against `port_index` and the catalog's port order) skips them, `PortCount` leaves them out, and only a
   pin or a name puts a port there.

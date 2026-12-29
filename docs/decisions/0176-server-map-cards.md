@@ -30,6 +30,10 @@ network ports and leave extra room around management sockets as space
 allows. Draw sockets and cable endpoints from the same layout on resize.
 A dedicated BMC socket takes the controller's cable. An additional
 management interface appears separately if there is no such socket.
+For a single unnamed controller cable, a single unoccupied management-only
+RJ45 on a catalog panel also identifies a management jack. Show it after
+the network ports when there is no gear socket order. This never pairs a
+controller to a host. Ambiguous cables still end at the card edge.
 The strip omits power, serial and other non-network connectors. Hide
 the strip and its cable anchors together when the option is off.
 

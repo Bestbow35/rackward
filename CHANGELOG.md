@@ -10,6 +10,7 @@ source carries; set it to the new number with the release's section.
 
 - **Proxmox: one VM can no longer stop the whole source.** When the guest agent in a VM didn't know a command, as on OPNsense, nothing was read from Proxmox at all. Now only that VM's disk space is
   shown as not known.
+- **Server cards: the iLO or iDRAC cable reaches its port** when the switch only knows the controller by its MAC address and the port catalog says which port is for management. (Contributed by Eltarius.)
 
 ## v1.30.0 — 2026-12-29
 

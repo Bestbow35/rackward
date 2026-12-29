@@ -729,3 +729,49 @@ func TestRejectInvalidPortIndices(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogManagementPorts(t *testing.T) {
+	r := resolver(t)
+	const gen8 = "hpe-proliant-dl360p-gen8"
+	mine := &Layout{Model: "custom", Groups: []Group{{Type: "rj45", Count: 5, Rows: 1}}}
+	if err := mine.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	r.Overrides = fakeOverrides{
+		"chosen": {DeviceID: "chosen", Model: gen8},
+		"custom": {DeviceID: "custom", Model: gen8, Layout: mine},
+	}
+	var live []model.Interface
+	for _, name := range []string{"eno1", "eno2", "eno3", "eno4"} {
+		live = append(live, model.Interface{Name: name, Kind: model.IfEthernet})
+	}
+	for _, tc := range []struct {
+		id, vendor, model string
+		want              int
+	}{
+		{"auto", "HPE", "ProLiant DL360p Gen8", 1},
+		{"chosen", "HPE", "ProLiant DL360p Gen8", 1},
+		{"custom", "HPE", "ProLiant DL360p Gen8", 0}, // borrowed names do not prove a port's role
+		{"dell", "Dell", "PowerEdge R730", 1},
+		{"other", "Supermicro", "AS-1014S-WTRT", 1},
+		{"two", "Supermicro", "AS-3015MR-H8TNR", 2},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			fp := r.Resolve(context.Background(), Device{ID: tc.id, Vendor: tc.vendor, Model: tc.model}, live, false)
+			count := 0
+			for _, group := range fp.Groups {
+				for _, slot := range group.Ports {
+					if slot.MgmtOnly {
+						count++
+						if slot.Socket != "" || slot.Interface != "" {
+							t.Fatalf("invented a gear socket or live binding: %+v", slot)
+						}
+					}
+				}
+			}
+			if count != tc.want || len(fp.Extra) != len(live) {
+				t.Fatalf("got %d management ports and %v extra for %s (%s)", count, fp.Extra, tc.model, fp.Source)
+			}
+		})
+	}
+}

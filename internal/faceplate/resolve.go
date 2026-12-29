@@ -161,6 +161,8 @@ type Slot struct {
 	// Socket is this position in the gear library ("p7", "ndc.p1"): what a rack
 	// cable on it is saved with when nothing reports the port (decision 0118).
 	Socket string `json:"socket,omitempty"`
+	// MgmtOnly is a catalog management port, not a gear socket identifier.
+	MgmtOnly bool `json:"mgmt_only,omitempty"`
 	// Interface is the live interface on this slot ("" = not reported).
 	Interface string `json:"interface,omitempty"`
 	MatchedBy string `json:"matched_by,omitempty"` // pinned | name | port_index | order
@@ -782,10 +784,16 @@ func borrow(l *Layout, ports []catalog.Port) []catalog.Port {
 			j = free(func(m model.InterfaceKind) bool { return copper(m) == copper(kind) })
 		}
 		if j < 0 {
-			return cand // the kinds don't add up: in order
+			copy(out, cand) // the kinds don't add up: in order
+			break
 		}
 		used[j] = true
 		out[pos] = cand[j]
+	}
+	// Borrowing a name and PoE by position is not evidence that a custom
+	// layout puts the management jack in the same place.
+	for i := range out {
+		out[i].MgmtOnly = false
 	}
 	return out
 }
@@ -859,6 +867,7 @@ func place(l *Layout, catalogPorts []catalog.Port, osName string) []Block {
 					s.Name = cp.Name
 				}
 				s.PoE = cp.PoEMode == "pse"
+				s.MgmtOnly = cp.MgmtOnly
 			}
 			b.Ports = append(b.Ports, s)
 		}

@@ -178,3 +178,56 @@ it("places a MAC-only controller link only when a dedicated socket and a single 
   t.links.push(link("second", end("sw", "Port 4"), end("ctl", ""), { source: "fdb" }));
   expect(serverCards(t, details, true, faces).panels.get(host.id)?.jacks).toEqual([]);
 });
+
+describe("catalog management ports on server cards", () => {
+  const mac = link("mgmt", end("sw", "Port 3"), end("ctl", ""), { source: "fdb" });
+  const lan = link("data", end("sw", "Port 4"), end("host", "eno1"));
+  const names = ["eno1", "eno2", "eno3", "eno4"];
+  const mgmt = { kind: "rj45", mgmt_only: true };
+  const faces = (slots: object[], extra = {}) => new Map([["host", {
+    ports: names.map((name) => ({ name, physical: true })),
+    faceplate: { source: "catalog", groups: [
+      { type: "rj45", ports: names.map(() => ({})) },
+      { type: "rj45", ports: slots },
+    ], ...extra },
+  } as unknown as Ports]]);
+  const panel = faces([mgmt]);
+
+  it.each([["HPE", "iLO"], ["Dell", "iDRAC"], ["Lenovo", "XClarity"], ["Supermicro", "IPMI"], ["Other", "BMC"]])(
+    "anchors one unnamed cable for %s without renaming or moving any physical link", (vendor, label) => {
+      const t = topo([host, sw, { ...ctl, bmc_of: { ...ctl.bmc_of!, vendor } }], [lan, mac]);
+      const before = structuredClone(t);
+      const { panels, owner } = serverCards(t, details, true, panel);
+      const card = panels.get(host.id)!;
+      expect(owner.get(ctl.id)).toBe(host.id);
+      expect(card.jacks.map((j) => j.label)).toEqual([...names, label]);
+      expect(card.jacks.map((j) => j.id)).toEqual(["data", "", "", "", "mgmt"]);
+      expect(serverPlug(card, [mac], 318, 220)).toBeDefined();
+      expect(t).toEqual(before);
+    },
+  );
+
+  it("does not infer an association, even when the host and controller look related", () => {
+    const t = topo([{ ...host, bmc: undefined }, sw, { ...ctl, name: "iLO", bmc_of: undefined }], [lan, mac]);
+    const { owner, panels } = serverCards(t, details, true, panel);
+    expect(owner.size).toBe(0);
+    expect(panels.get(host.id)?.controller).toBeUndefined();
+    expect(panels.get(host.id)?.jacks.map((j) => j.label)).toEqual(names);
+    expect(serverCards(t, new Map(), true, panel).panels.size).toBe(0);
+  });
+
+  it("leaves ambiguous, occupied or unidentified ports alone", () => {
+    const t = topo([host, sw, ctl], [lan, mac]);
+    for (const f of [
+      faces([{ name: "iLO", label: "Mgmt" }]), faces([mgmt, mgmt]),
+      faces([{ ...mgmt, pinned: "eno1" }]), faces([{ ...mgmt, interface: "eno1" }]),
+      faces([{ ...mgmt, kind: "console" }]), faces([mgmt], { gear: "other" }),
+    ]) {
+      const card = serverCards(t, details, true, f).panels.get(host.id)!;
+      expect(serverPlug(card, [mac], 318, 220)).toBeUndefined();
+    }
+    expect(serverCards(t, details, false, panel).panels.get(host.id)?.jacks).toEqual([]);
+    t.links.push(link("other", end("ctl", ""), end("sw", "Port 5")));
+    expect(serverCards(t, details, true, panel).panels.get(host.id)?.jacks.some((j) => j.management)).toBe(false);
+  });
+});
