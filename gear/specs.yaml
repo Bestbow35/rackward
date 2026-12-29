@@ -84,6 +84,18 @@
   front: 8 rj45/1G
   front_panel: 1 2 .. 8
   rear: 1 dc
+- gear: [tp-link-tl-sg108pe]
+  source: https://static.tp-link.com/upload/product-overview/2021/202112/20211224/TL-SG108PE(UN)5.0%20Datasheet.pdf
+  seen: datasheet
+  u: 0
+  mm: [158, 101, 25]
+  watts: 4.36
+  poe: 64
+  front: 4 rj45/1G/poe+, 4 rj45/1G
+  front_panel: 1 2 .. 8
+  rear: 1 dc
+  note: Watts is version 5's, without anything on PoE. The data sheets of versions 3 and 4 give the same sockets, size and PoE. Version 2 gives only PoE
+    (802.3af, 15.4 W a port), 55 W in all.
 - gear: [ubiquiti-u7-pro]
   source: https://techspecs.ui.com/unifi/wifi/u7-pro
   seen: page
