@@ -262,3 +262,27 @@ func TestBuildClusterNames(t *testing.T) {
 		t.Errorf("a name and a port %+v", x)
 	}
 }
+
+// The wall YAML can point a discovered card somewhere else than the found
+// address (a reverse-proxy front door). An override equal to the found
+// address means "keep following discovery".
+func TestBuildURLOverride(t *testing.T) {
+	in := Input{
+		Services: []Service{{ID: 1, DeviceName: "media", Port: 8989, Target: "http://10.0.0.20:8989/"}},
+		Reads:    map[string]Read{"service:1": {OK: true}},
+	}
+	both := func(url string) Input {
+		c := in
+		c.Choices = []Choice{{Key: "service:1", URL: url}}
+		return c
+	}
+	if got := Build(both("https://door.example/"))[0].URL; got != "https://door.example/" {
+		t.Errorf("override ignored: %q", got)
+	}
+	if got := Build(both("http://10.0.0.20:8989/"))[0].URL; got != "http://10.0.0.20:8989/" {
+		t.Errorf("found address pinned wrong: %q", got)
+	}
+	if got := Build(in)[0].URL; got != "http://10.0.0.20:8989/" {
+		t.Errorf("plain discovery: %q", got)
+	}
+}

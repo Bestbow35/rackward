@@ -183,6 +183,9 @@ func cardDoc(ex homeimport.Existing, t *homeimport.Tile) Card {
 	if t.Kind == "link" {
 		c.URL = t.URL
 	} else {
+		if st := t.Stored; st != nil && st.URL != "" && st.URL != t.URL {
+			c.URL = st.URL // a click target the wall set in front of the discovered address
+		}
 		c.note = strings.TrimSpace(cmp.Or(t.AppName, t.App) + " " + t.URL)
 		if t.DeviceName != "" {
 			c.note += " on " + t.DeviceName

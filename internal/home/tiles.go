@@ -470,6 +470,9 @@ func apply(t *Tile, choices map[string]Choice) bool {
 		if c.Category != "" {
 			t.Category, t.Recat = c.Category, true
 		}
+		if c.URL != "" && c.URL != t.URL {
+			t.URL = c.URL // the wall's click-target override; equal to the found address means "keep following"
+		}
 		if c.Hidden != nil {
 			t.Hidden = *c.Hidden
 		}

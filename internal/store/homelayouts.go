@@ -397,7 +397,8 @@ func (s *Store) setLayoutTile(ctx context.Context, id int64, t HomeTile) error {
 				ON CONFLICT (key) DO UPDATE SET name = excluded.name, description = excluded.description,
 				icon = excluded.icon, color = excluded.color, color_style = excluded.color_style,
 				show_address = excluded.show_address, show_device = excluded.show_device, show_guest = excluded.show_guest,
-				show_description = excluded.show_description WHERE manual = 0`, append(shared, t.Key)...); err != nil {
+				show_description = excluded.show_description,
+				url = CASE WHEN excluded.url != '' THEN excluded.url ELSE home_tile.url END WHERE manual = 0`, append(shared, t.Key)...); err != nil {
 				return err
 			}
 		}

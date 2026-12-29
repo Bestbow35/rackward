@@ -456,6 +456,9 @@ func (s *server) putHomeTile(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	t := store.HomeTile{Key: key, Name: b.Name, Category: b.Category, URL: b.URL, Hidden: b.Hidden, Pinned: b.Pinned,
 		Manual: strings.HasPrefix(key, "link:")}
+	if !t.Manual {
+		t.URL = "" // a service card's click target belongs to the wall YAML; UI edits leave it alone
+	}
 	if !t.Manual && !strings.HasPrefix(key, "service:") && !strings.HasPrefix(key, "source:") {
 		writeError(w, http.StatusBadRequest, "not a tile")
 		return
