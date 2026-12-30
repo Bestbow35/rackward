@@ -5,7 +5,7 @@
 // Other parallel cables between the same two devices get side-by-side offsets.
 
 import type { Edge } from "@xyflow/react";
-import type { End, LinkSource, NoData, TopoLink, WirelessLink } from "./api";
+import type { AttachedLink, End, LinkSource, NoData, TopoLink, WirelessLink } from "./api";
 import type { BundleRoute, Route } from "./cableRoutes";
 import { t, tc, tn } from "./i18n";
 import type { Tone } from "./mapLens";
@@ -53,6 +53,14 @@ export interface WifiEdgeData extends Record<string, unknown> {
 }
 export type WifiEdge = Edge<WifiEdgeData, "wifi">;
 
+/** A device plugged into its machine over USB (not a cable). */
+export interface UsbEdgeData extends Record<string, unknown> {
+  highlight?: boolean; // an end device is selected
+  pointed?: boolean; // under the pointer, or tapped
+  faint?: boolean;
+}
+export type UsbEdge = Edge<UsbEdgeData, "usb">;
+
 /** Cables that run together (decision 0130): drawn over them, so each shows only where it is on its own. */
 export interface BundleEdgeData extends Record<string, unknown> {
   route: BundleRoute;
@@ -62,7 +70,7 @@ export interface BundleEdgeData extends Record<string, unknown> {
 }
 export type BundleEdge = Edge<BundleEdgeData, "bundle">;
 /** What joins two devices; a bundle is only how some of them are drawn. */
-export type JoinEdge = LinkEdge | MgmtEdge | WifiEdge;
+export type JoinEdge = LinkEdge | MgmtEdge | WifiEdge | UsbEdge;
 export type MapEdge = JoinEdge | BundleEdge;
 
 export function wifiEdges(wireless: WirelessLink[], quiet: ReadonlySet<string>): WifiEdge[] {
@@ -74,6 +82,10 @@ export function wifiEdges(wireless: WirelessLink[], quiet: ReadonlySet<string>):
     selectable: false,
     data: { wifi: w, quiet: quiet.has(w.device_id) },
   }));
+}
+
+export function usbEdges(attached: AttachedLink[]): UsbEdge[] {
+  return attached.map((a) => ({ id: `u:${a.device_id}`, type: "usb", source: a.host_id, target: a.device_id, selectable: false, data: {} }));
 }
 
 const strength: Record<LinkSource, number> = { manual: 4, lldp: 3, lacp: 2, fdb: 1 };

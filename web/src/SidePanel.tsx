@@ -19,6 +19,7 @@ import { Icon } from "./Icons";
 import { BmcCard, showsBmc } from "./BmcCard";
 import { sourceHelp, sourceName } from "./linkText";
 import { healthWord, statusOf, statusText } from "./status";
+import { Usb, usbKnown } from "./Usb";
 import { ImpactSection } from "./ImpactCard";
 import { controllerKind, hostName } from "./bmc";
 import { useCanEdit } from "./role";
@@ -224,6 +225,8 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const down = links.filter((l) => l.status === "down").length;
   const wifi = d.wireless.find((w) => w.device_id === d.id);
   const clients = d.wireless.filter((w) => w.ap_id === d.id);
+  const onUSB = d.attached?.some((a) => a.device_id === d.id);
+  const usb = usbKnown(d.id, d.attached, d.health);
 
   const management = (
     <BmcCard
@@ -274,11 +277,14 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const connections = (
     <section className="sp-sec">
       <h3>
-        {t("Connections")} <span className="count">{links.length + (wifi ? 1 : 0)}</span>
+        {t("Connections")} <span className="count">{links.length + (wifi ? 1 : 0) + (onUSB ? 1 : 0)}</span>
         {down > 0 && <span className="count bad">{t("{n} down", { n: down })}</span>}
       </h3>
+      <Usb id={d.id} attached={d.attached} health={d.health} onSelect={onSelect} />
       {links.length === 0 && !wifi ? (
-        <p className="muted">{t("No connection known.")}{edits && ` ${t("Add a cable or Wi-Fi here if discovery can't see it.")}`}</p>
+        !usb && (
+          <p className="muted">{t("No connection known.")}{edits && ` ${t("Add a cable or Wi-Fi here if discovery can't see it.")}`}</p>
+        )
       ) : (
         <ul className="sp-links">
           {wifi && (

@@ -25,8 +25,8 @@ import { CardEdit, type CardEditor } from "./CardLists";
 import { canFront, compactKinds, DeviceNodeView, frontText, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
 import { speedBands, speedColor, UNKNOWN_SPEED } from "./cables";
 import { tc, tn, tr } from "./i18n";
-import { BundleEdgeView, LinkEdgeView, look, MgmtEdgeView, WifiEdgeView } from "./LinkEdgeView";
-import { buildEdges, foldEdge, midText, wifiEdges, type BundleEdge, type BundleEdgeData, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
+import { BundleEdgeView, LinkEdgeView, look, MgmtEdgeView, UsbEdgeView, WifiEdgeView } from "./LinkEdgeView";
+import { buildEdges, foldEdge, midText, usbEdges, wifiEdges, type BundleEdge, type BundleEdgeData, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
 import { routeCables, type BundleRoute, type Route } from "./cableRoutes";
 import { frontOf, frontRooms, plugInto, HEAD_H, type Front } from "./front";
 import { CoveredPorts, FrontDefs } from "./FrontView";
@@ -89,10 +89,15 @@ import { ZoneNodeView, type ZoneNode } from "./ZoneNodeView";
 type MapNode = DeviceNode | ZoneNode;
 const isDevice = (n: MapNode): n is DeviceNode => n.type !== "zone";
 const nodeTypes: NodeTypes = { device: DeviceNodeView, zone: ZoneNodeView };
-const edgeTypes: EdgeTypes = { link: LinkEdgeView, mgmt: MgmtEdgeView, wifi: WifiEdgeView, bundle: BundleEdgeView };
+const edgeTypes: EdgeTypes = { link: LinkEdgeView, mgmt: MgmtEdgeView, wifi: WifiEdgeView, usb: UsbEdgeView, bundle: BundleEdgeView };
 
-/** What the layout puts near each other: cabled devices, and a Wi-Fi device and its access point. */
-const joins = (t: Topo) => [...t.links, ...t.wireless.map((w) => ({ a: { device_id: w.ap_id }, b: { device_id: w.device_id } }))];
+/** What the layout puts near each other: cabled devices, a Wi-Fi device and its access point, a USB device and
+ * its machine. */
+const joins = (t: Topo) => [
+  ...t.links,
+  ...t.wireless.map((w) => ({ a: { device_id: w.ap_id }, b: { device_id: w.device_id } })),
+  ...(t.attached ?? []).map((u) => ({ a: { device_id: u.host_id }, b: { device_id: u.device_id } })),
+];
 
 /** A cell of an access point's Wi-Fi group: a Wi-Fi pill is 35 px tall and 120–200 px wide by its name, so
  * every cell is as wide as the widest pill. Columns then stay put whatever names join or leave. */
@@ -217,6 +222,11 @@ export function changedNodes(a: Topo, b: Topo): string[] {
   const wb = radio(b);
   // Only of devices already on the map: showing every Wi-Fi device isn't a change.
   for (const id of new Set([...wa.keys(), ...wb.keys()])) if (before.has(id) && wa.get(id) !== wb.get(id)) out.add(id);
+  // And one that was plugged in over USB, unplugged or moved to another machine.
+  const usb = (t: Topo) => new Map((t.attached ?? []).map((u) => [u.device_id, u.host_id]));
+  const ua = usb(a);
+  const ub = usb(b);
+  for (const id of new Set([...ua.keys(), ...ub.keys()])) if (before.has(id) && ua.get(id) !== ub.get(id)) out.add(id);
   return [...out].filter((id) => b.nodes.some((n) => n.id === id));
 }
 
@@ -882,6 +892,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, [q, topo, matches, hiddenWiFi, inventory, runs, hardware]);
   useEffect(() => setResultAt(0), [q]);
   const onWiFi = useMemo(() => new Map((topo?.wireless ?? []).map((w) => [w.device_id, w])), [topo]);
+  // A machine with something on USB stays when the clients are hidden: its line would go with it.
+  const usbHosts = useMemo(() => new Set(topo?.attached?.map((u) => u.host_id)), [topo]);
 
   const problems = useMemo(
     () => (topo ? problemsOf(topo, inventory.incidents, inventory.devices, inventory.services, inventory.health) : []),
@@ -955,7 +967,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const dim = q !== "" ? !matchIds.has(n.id) : view ? !mark : !!trace && !trace.stay.has(n.id);
         // "Show clients" is about the cabled ones; the Wi-Fi button has its own.
         const hidden = stacks.owner.has(n.id) || (!sel && !mark &&
-          (n.data.device.wifi_only ? !showWiFi : !showClients && compactKinds.has(n.data.device.kind) && !n.data.device.bmc_of));
+          (n.data.device.wifi_only ? !showWiFi : !showClients && compactKinds.has(n.data.device.kind) && !n.data.device.bmc_of && !usbHosts.has(n.id)));
         const more = showDetails ? details.get(n.id) : undefined;
         const card = (more || server) && cardOf.get(n.id);
         const wifi = onWiFi.get(n.id);
@@ -969,7 +981,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const ariaLabel = [d.name || d.mgmt_ip, kindLabel[d.kind] ?? d.kind, statusText[statusOf(d)], ...(problem?.lines ?? [])].filter(Boolean).join(", ");
         return { ...n, ariaLabel, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, mark, problem, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, card, wifi, port, server, front, frontX: hw?.x } };
       }),
-    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, cardOf, onWiFi, arranging, view, problemOn, trace, open, plugs, fronts, stacks],
+    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, cardOf, onWiFi, usbHosts, arranging, view, problemOn, trace, open, plugs, fronts, stacks],
   );
   const snapshot = useCallback((): Snapshot => {
     const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
@@ -1142,6 +1154,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const es: JoinEdge[] = buildEdges((topo?.links ?? []).filter((l) => !inside.has(l.a.device_id) && !inside.has(l.b.device_id)));
     es.push(...folds.map((f) => foldEdge(f, topo?.links ?? [])));
     es.push(...wifiEdges(topo?.wireless ?? [], new Set(topo?.nodes.filter((n) => n.wifi_only).map((n) => n.id))));
+    es.push(...usbEdges(topo?.attached ?? []));
     // Each management controller tied to its server, when both are on the map.
     const onMap = new Set(topo?.nodes.map((n) => n.id));
     for (const n of topo?.nodes ?? []) {
@@ -1162,7 +1175,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const names = new Map(topo?.nodes.map((n) => [n.id, n.name || n.mgmt_ip || tr("a device")]));
     for (const e of es) {
       if (e.type === "mgmt") continue;
-      e.ariaLabel = (e.type === "wifi" ? tr("Wi-Fi between {a} and {b}", { a: names.get(e.source) ?? "", b: names.get(e.target) ?? "" }) : tr("Cable between {a} and {b}", { a: names.get(e.source) ?? "", b: names.get(e.target) ?? "" }));
+      const ab = { a: names.get(e.source) ?? "", b: names.get(e.target) ?? "" };
+      e.ariaLabel = e.type === "wifi" ? tr("Wi-Fi between {a} and {b}", ab) : e.type === "usb" ? tr("USB between {a} and {b}", ab) : tr("Cable between {a} and {b}", ab);
       if (e.type !== "link" || !tags || e.data!.fold) continue;
       const l = e.data!.links[0]!;
       const t = tags.get(l.id);
@@ -1246,7 +1260,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (e.type === "mgmt") return { ...e, className, data: { ...e.data!, highlight: touches, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !touches) } };
       const lit = !view && (onPath.has(`${e.source}|${e.target}`) || touches || !!className);
       const at = { highlight: lit, pointed: e.id === pointed };
-      if (e.type === "wifi") return { ...e, className, data: { ...e.data!, ...at, faint: !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !lit) } };
+      if (e.type === "wifi" || e.type === "usb") {
+        const faint = !found || (view ? !(view.nodes.has(e.source) && view.nodes.has(e.target)) : !!trace && !lit);
+        return { ...e, className, data: { ...e.data!, ...at, faint } } as JoinEdge;
+      }
       const cable = e as LinkEdge;
       const tones = view ? cable.data!.links.map((l) => view.links.get(l.id)) : [];
       const tone = tones.find((x) => x === "bad") ?? tones.find((x) => x === "warn") ?? tones.find(Boolean);
@@ -2702,6 +2719,12 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   <path d="M1 7 Q 17 -3 33 7" className="lg lg-wifi" />
                 </svg>{" "}
                 {tr("Wi-Fi, colored by signal")}
+              </div>
+              <div>
+                <svg width="34" height="8">
+                  <line x1="0" y1="4" x2="34" y2="4" className="lg lg-usb" />
+                </svg>{" "}
+                {tr("USB")}
               </div>
               <div className="legend-title">{tr("Devices")}</div>
               <div>

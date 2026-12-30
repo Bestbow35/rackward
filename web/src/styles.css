@@ -2285,7 +2285,8 @@ a.linklike:hover {
 }
 .map.peek .react-flow__edge:not(.peeked),
 .map.peek .edge-plug:not(.lit),
-.map.peek .edge-wifi:not(.show) {
+.map.peek .edge-wifi:not(.show),
+.map.peek .edge-usb:not(.show) {
   opacity: 0.25;
 }
 .map.peek .edge-port:not(.show),
@@ -3201,6 +3202,10 @@ button.stat-btn.warn {
 .lg-down {
   stroke: var(--down);
   stroke-dasharray: 6 5;
+}
+.lg-usb {
+  stroke: var(--ink-3);
+  stroke-dasharray: 7 4;
 }
 .lg-wifi {
   fill: none;
@@ -9010,6 +9015,30 @@ label.radio {
   border-radius: 4px;
   color: #fff;
   background: #7c5cd6;
+}
+/* USB: long dashes and its name on it, so it isn't taken for a cable. */
+.react-flow__edge-path.usb {
+  stroke: var(--ink-3);
+  stroke-width: 1.8;
+  stroke-dasharray: 7 4;
+}
+.react-flow__edge-path.usb.hl {
+  stroke: var(--ink-2);
+  stroke-width: 2.8;
+}
+.edge-usb {
+  position: absolute;
+  pointer-events: none;
+  font: 600 10px/1.2 var(--mono);
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.edge-usb.show {
+  color: var(--ink);
+  z-index: 5;
 }
 /* the cable editor's suggestion */
 .form-grid .replug-hint {

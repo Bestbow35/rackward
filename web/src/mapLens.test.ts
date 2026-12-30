@@ -71,6 +71,13 @@ describe("impactView", () => {
   });
 });
 
+describe("impactView over USB", () => {
+  it("says a printer goes with its machine", () => {
+    const im = { devices: [{ id: "prn", reason: "attached" }], degraded: [] as Impact["degraded"] } as Impact;
+    expect(impactView(im, "pi", topo([node("pi", "server"), node("prn", "other")], []), []).nodes.get("prn")).toEqual({ tone: "bad", note: "goes with it" });
+  });
+});
+
 describe("vlanView", () => {
   const t = topo(
     [node("rt", "router"), node("sw"), node("sw2"), node("cam", "client"), node("pve", "server")],

@@ -90,10 +90,19 @@ describe("healthFix", () => {
     expect(code(healthFix(health({ ...p, source: "synology" })))).toBe("");
   });
   it("has something for every kind that can warn", () => {
-    for (const kind of ["pool", "disk", "storage", "filesystem", "backup", "cert", "gateway", "vpn", "vpn_key", "container", "dns", "ups", "battery", "sensor", "psu", "restart"] as const) {
+    for (const kind of ["pool", "disk", "storage", "filesystem", "backup", "cert", "gateway", "vpn", "vpn_key", "container", "dns", "ups", "battery", "sensor", "psu", "restart", "printer"] as const) {
       expect(healthFix(health({ kind })).length, kind).toBeGreaterThan(0);
       expect(healthFix(health({ kind, status: "ok", detail: {} })), kind).toEqual([]);
     }
+  });
+  it("starts a stopped print queue, replaces what is low, else looks at the printer", () => {
+    const p = (reasons: string[]) => healthFix(health({ kind: "printer", name: "printer-01", reasons, summary: reasons.join("; "), detail: { queues: ["office", "labels"] } }));
+    expect(code(p(["queue is stopped"]))).toBe("cupsenable office\ncupsenable labels");
+    const low = p(["Black Toner is low"]);
+    expect(low.map((s) => s.title)).toEqual(["Replace what is low"]);
+    expect(low[0]!.text).toContain("Black Toner is low");
+    expect(p(["queue is stopped", "Black Toner is low"])).toHaveLength(2);
+    expect(p(["media jam"]).map((s) => s.title)).toEqual(["Look at the printer"]);
   });
   it("speaks of the app the machine signs in with", () => {
     const steps = (source: string, name: string) => JSON.stringify(healthFix(health({ kind: "vpn_key", name, source })));

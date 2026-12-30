@@ -22,7 +22,7 @@ export interface Mark {
   note: string;
 }
 
-/** A device's way to the nearest router over cables and Wi-Fi, itself and the router included, and what it is
+/** A device's way to the nearest router over cables, Wi-Fi and USB, itself and the router included, and what it is
  * joined to directly. */
 export function pathToRouter(id: string, nodes: TopoNode[], joins: Join[]): { path: string[]; near: Set<string> } {
   const next = new Map<string, string[]>();
@@ -208,7 +208,7 @@ export function impactView(im: Impact, subject: string, t: Topology, devices: De
   const nodes = new Map<string, Mark>();
   const guests = new Map<string, number>();
   for (const d of im.devices) {
-    if (here.has(d.id)) nodes.set(d.id, { tone: "bad", note: d.reason === "power" ? tr("loses power") : d.reason === "runs_on" ? tr("stops") : tr("cut off") });
+    if (here.has(d.id)) nodes.set(d.id, { tone: "bad", note: d.reason === "power" ? tr("loses power") : d.reason === "runs_on" ? tr("stops") : d.reason === "attached" ? tr("goes with it") : tr("cut off") });
     else if (at(d.id)) guests.set(at(d.id), (guests.get(at(d.id)) ?? 0) + 1);
   }
   for (const d of im.degraded) if (here.has(d.id) && !nodes.has(d.id)) nodes.set(d.id, { tone: "warn", note: tr("loses a spare") });

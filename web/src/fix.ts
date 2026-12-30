@@ -3,6 +3,7 @@
 // commands; it never runs them. Nothing is guessed: where the cause can't be known, the steps say how to find it.
 import type { AlertDTO, DeviceDTO, HealthDTO, MediaDTO, MediaRequestDTO, ServiceDTO } from "./api";
 import { diskFix } from "./diskFix";
+import { t } from "./i18n";
 import { appName, isWhole } from "./mediaNames";
 import { href } from "./route";
 
@@ -56,6 +57,8 @@ export function healthFix(h: HealthDTO): FixStep[] {
   const full = runsFull(h.reasons);
   const why = h.reasons.join(" ").toLowerCase();
   switch (h.kind) {
+    case "printer":
+      return printer(h);
     case "pool":
       return pool(h, pve, full, why);
     case "storage":
@@ -146,6 +149,18 @@ export function healthFix(h: HealthDTO): FixStep[] {
       ];
   }
   return [{ title: "Look at it on the device", text: `${h.device_name} reports: ${tidy(h.summary)}. Its own web page or log says more.` }];
+}
+
+// The reasons are the server's words (collector/cups).
+function printer(h: HealthDTO): FixStep[] {
+  const steps: FixStep[] = [];
+  const queues = Array.isArray(h.detail?.queues) ? h.detail.queues.map(str).filter(Boolean) : [];
+  if (h.reasons.includes("queue is stopped"))
+    steps.push({ title: t("Start the queue again"), text: t("Fix the cause first, such as paper, a jam or the cable. Then, on the print server:"), code: queues.map((q) => `cupsenable ${quote(q)}`).join("\n") });
+  const low = h.reasons.filter((r) => r.endsWith(" is low"));
+  if (low.length > 0) steps.push({ title: t("Replace what is low"), text: t("On {name}: {what}. Have a new one ready.", { name: h.name, what: low.join(", ") }) });
+  if (steps.length === 0) steps.push({ title: t("Look at the printer"), text: t("{name} reports: {what}. Its screen or lights say more.", { name: h.name, what: h.reasons.join(", ") }) });
+  return steps;
 }
 
 const raidType = (h: HealthDTO) => str(h.detail?.type);
