@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import type { Ports, RackItemKind, Slot } from "./api";
 import type { Category, Look, Preset, Style } from "./hardware";
+import { tc, tr } from "./i18n";
 
 export interface Socket {
   key: string; // what a cable is saved with: "p7", "s2", "bmc", "in1", "pcie1.p1"
@@ -89,16 +90,16 @@ export interface GearLibrary {
 export type Parts = Record<string, string>;
 
 export const gearCategories: { id: GearCategory; label: string }[] = [
-  { id: "network", label: "Network" },
-  { id: "wifi", label: "Wi-Fi" },
-  { id: "servers", label: "Servers" },
-  { id: "storage", label: "Storage" },
-  { id: "computers", label: "Mini PCs" },
-  { id: "boards", label: "Boards" },
-  { id: "power", label: "Power" },
-  { id: "cabling", label: "Patch & cabling" },
-  { id: "console", label: "KVM & console" },
-  { id: "other", label: "Shelves & other" },
+  { id: "network", label: tr("Network") },
+  { id: "wifi", label: tr("Wi-Fi") },
+  { id: "servers", label: tr("Servers") },
+  { id: "storage", label: tr("Storage") },
+  { id: "computers", label: tr("Mini PCs") },
+  { id: "boards", label: tr("Boards") },
+  { id: "power", label: tr("Power") },
+  { id: "cabling", label: tr("Patch & cabling") },
+  { id: "console", label: tr("KVM & console") },
+  { id: "other", label: tr("Shelves & other") },
 ];
 
 // --- loading: once for the whole app, again after the user's own gear changes ---
@@ -116,7 +117,7 @@ export function loadGear(again = false): Promise<GearLibrary> {
   if (again) asking = null;
   asking ??= fetch("/api/gear", { credentials: "same-origin" })
     .then(async (r) => {
-      if (!r.ok) throw new Error(`the gear library answered ${r.status}`);
+      if (!r.ok) throw new Error(tr("the gear library answered {status}", { status: r.status }));
       const d = (await r.json()) as { gear: Gear[]; parts: GearPart[] };
       const added = [...(kept?.byId.values() ?? [])].filter((g) => g.id.startsWith("nb/")); // NetBox types in use stay
       kept = makeLibrary(d.gear, d.parts);
@@ -341,15 +342,15 @@ export function socketFor(saved: string, faces: GearFaces, live?: Ports): string
 const speeds: Record<string, string> = { "480M": "USB 2", "100M": "100 Mb/s", "1G": "1 Gb/s" };
 export const typeNames: Record<string, string> = {
   rj45: "RJ45", sfp: "SFP", "sfp+": "SFP+", sfp28: "SFP28", "qsfp+": "QSFP+", qsfp28: "QSFP28", lc: "LC", "usb-a": "USB-A", "usb-b": "USB-B", "usb-c": "USB-C", "usb-micro": "micro USB",
-  hdmi: "HDMI", "mini-hdmi": "mini HDMI", "micro-hdmi": "micro HDMI", dp: "DisplayPort", "mini-dp": "mini DisplayPort", vga: "VGA", card: "card slot", cord: "fixed power cord", dc: "DC power",
-  "console-rj45": "console (RJ45)", "console-usb": "console (USB)", "console-db9": "console (serial)", "console-rj12": "console (RJ12)", db9: "serial port", ps2: "PS/2",
+  hdmi: "HDMI", "mini-hdmi": "mini HDMI", "micro-hdmi": "micro HDMI", dp: "DisplayPort", "mini-dp": "mini DisplayPort", vga: "VGA", card: tr("card slot"), cord: tr("fixed power cord"), dc: tr("DC power"),
+  "console-rj45": tr("console (RJ45)"), "console-usb": tr("console (USB)"), "console-db9": tr("console (serial)"), "console-rj12": tr("console (RJ12)"), db9: tr("serial port"), ps2: "PS/2",
 };
 
 /** "Port 7", "WAN", "Outlet 3", "PCIe slot 1: Port 1": as it is printed. The same words as SocketText in internal/gear. */
 export function socketText(s: Socket, slotName?: string): string {
   const number = /^\d+$/.test(s.label);
   const outlet = /^o\d+$/.test(s.key);
-  const what = s.title && !number ? s.title : number ? `${outlet ? "Outlet" : "Port"} ${s.label}${s.title ? ` (${s.title})` : ""}` : s.label;
+  const what = s.title && !number ? s.title : number ? `${outlet ? tr("Outlet {n}", { n: s.label }) : tr("Port {n}", { n: s.label })}${s.title ? ` (${s.title})` : ""}` : s.label;
   return slotName ? `${slotName}: ${what}` : what;
 }
 
@@ -357,9 +358,9 @@ export function socketText(s: Socket, slotName?: string): string {
 export function socketName(s: Socket, slotName?: string): string {
   const text = socketText(s, slotName);
   const speed = s.speed && (speeds[s.speed] ?? `${s.speed.replace("G", "")} Gb/s`);
-  const poe = s.poe && (s.poe === "poe-in" ? "powered by PoE" : s.poe.replace("poe", "PoE"));
+  const poe = s.poe && (s.poe === "poe-in" ? tr("powered by PoE") : s.poe.replace("poe", "PoE"));
   const type = typeNames[s.type] ?? s.type.toUpperCase();
-  return [text, type !== socketText(s) ? type : "", speed, poe, s.shared ? "shared with another port" : ""].filter(Boolean).join(" · ");
+  return [text, type !== socketText(s) ? type : "", speed, poe, s.shared ? tr("shared with another port") : ""].filter(Boolean).join(" · ");
 }
 
 /** The exact model a rack item is drawn as; a linked device's own goes first. undefined = a simple look. */
@@ -390,11 +391,11 @@ export function gearChoices(p: GearPreset, live?: Ports): { name: string; label:
   const out = [...all.filter(isNetwork), ...all.filter((s) => !isNetwork(s))].map((s) => {
     const name = at.get(s.key);
     const lv = live?.ports.find((x) => x.name === name);
-    return { name: name ?? s.key, label: `${socketName(s, slotOf(p.gear, s))}${lv ? ` · ${lv.display || lv.name}${lv.oper_up ? " · up" : ""}` : ""}` };
+    return { name: name ?? s.key, label: `${socketName(s, slotOf(p.gear, s))}${lv ? ` · ${lv.display || lv.name}${lv.oper_up ? ` · ${tc("port", "up")}` : ""}` : ""}` };
   });
   // Ports the device reports that this model has no place for.
   const placed = new Set(at.values());
-  for (const x of live?.ports ?? []) if (x.physical && !placed.has(x.name)) out.push({ name: x.name, label: `${x.display || x.name} (place not known)` });
+  for (const x of live?.ports ?? []) if (x.physical && !placed.has(x.name)) out.push({ name: x.name, label: tr("{name} (place not known)", { name: x.display || x.name }) });
   return out;
 }
 
@@ -457,16 +458,16 @@ export type OwnGear = Omit<Gear, "id" | "faces" | "own" | "source" | "seen" | "r
 
 /** What the form offers as a socket, by what it is for. */
 export const socketGroups: { label: string; types: string[] }[] = [
-  { label: "Network", types: ["rj45", "sfp", "sfp+", "sfp28", "qsfp+", "qsfp28", "lc"] },
-  { label: "Power", types: ["c14", "c20", "c8", "dc", "cord", "c13", "c19", "nema-5-15r", "nema-5-20r", "schuko", "bs1363"] },
-  { label: "USB and console", types: ["usb-a", "usb-b", "usb-c", "usb-micro", "console-rj45", "console-usb", "console-db9", "console-rj12", "db9", "ps2"] },
-  { label: "Video and audio", types: ["hdmi", "mini-hdmi", "micro-hdmi", "dp", "mini-dp", "vga", "audio"] },
-  { label: "Storage", types: ["card", "esata", "sff-8088", "sff-8436", "sff-8644"] },
+  { label: tr("Network"), types: ["rj45", "sfp", "sfp+", "sfp28", "qsfp+", "qsfp28", "lc"] },
+  { label: tr("Power"), types: ["c14", "c20", "c8", "dc", "cord", "c13", "c19", "nema-5-15r", "nema-5-20r", "schuko", "bs1363"] },
+  { label: tr("USB and console"), types: ["usb-a", "usb-b", "usb-c", "usb-micro", "console-rj45", "console-usb", "console-db9", "console-rj12", "db9", "ps2"] },
+  { label: tr("Video and audio"), types: ["hdmi", "mini-hdmi", "micro-hdmi", "dp", "mini-dp", "vga", "audio"] },
+  { label: tr("Storage"), types: ["card", "esata", "sff-8088", "sff-8436", "sff-8644"] },
 ];
 
 const moreTypeNames: Record<string, string> = {
-  c14: "C14 power in", c20: "C20 power in", c8: "C8 power in", c13: "C13 outlet", c19: "C19 outlet", "nema-5-15r": "NEMA 5-15 outlet", "nema-5-20r": "NEMA 5-20 outlet",
-  schuko: "Schuko outlet", bs1363: "UK outlet (BS 1363)", audio: "Audio", esata: "eSATA",
+  c14: tr("C14 power in"), c20: tr("C20 power in"), c8: tr("C8 power in"), c13: tr("C13 outlet"), c19: tr("C19 outlet"), "nema-5-15r": tr("NEMA 5-15 outlet"), "nema-5-20r": tr("NEMA 5-20 outlet"),
+  schuko: tr("Schuko outlet"), bs1363: tr("UK outlet (BS 1363)"), audio: tr("Audio"), esata: "eSATA",
 };
 export const typeName = (t: string) => moreTypeNames[t] ?? typeNames[t] ?? t.toUpperCase();
 

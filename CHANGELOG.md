@@ -12,6 +12,9 @@ source carries; set it to the new number with the release's section.
   Storwize. They show power supplies, fans, temperatures, controllers, every disk and RAID set, with alerts when a part fails; a G7
   server and a Storwize also what they draw. All read-only, each with its steps under *Sources → Add*. Written from HP's and IBM's
   manuals and not tried on real ones yet: tell us how yours does.
+- **Rackward in other languages:** the racks can be translated too, and German has them. Nothing changes for you yet: the
+  choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md).
 
 ## v1.34.0 — 2026-12-30
 
