@@ -1,11 +1,11 @@
 # CUPS printers, and USB on the map
 
-Status: waiting for approval
+Status: approved 2026-12-30
 Date: 2026-12-30
 
 ## Intent
 Add a CUPS server as a source. Each USB printer it manages is a device in Rackward and on the map, joined to the machine it is
-plugged into. A network printer Rackward already knows gets its name from CUPS (**to confirm**, see Network printers).
+plugged into. A network printer Rackward already knows gets its name from CUPS.
 
 What the user asked: "add cups integration to show printers on cups as devices", "USB printer attached to cups shown on map".
 They picked a separate connection for USB (approach B). They haven't said why they want it beyond that.
