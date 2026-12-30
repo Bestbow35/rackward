@@ -3,6 +3,7 @@
 // sockets is drawn by the cables (LinkEdgeView.tsx).
 import { createContext, memo, useContext, useMemo } from "react";
 import type { Front, FrontPort } from "./front";
+import { GearPanel } from "./GearPanel";
 import { t } from "./i18n";
 
 /** The sockets whose number a cable from above covers ("device port", one to a line): the cable says it below instead. */
@@ -90,7 +91,26 @@ const Sockets = memo(function Sockets({ ports }: { ports: FrontPort[] }) {
   );
 });
 
-export function FrontView({ id, front: f }: { id: string; front: Front }) {
+/** A model's real front, on its rail. */
+const PanelView = memo(function PanelView({ front: f }: { front: Front }) {
+  const { face, k, x, y } = f.panel!;
+  const plugs = useMemo(() => new Map(f.ports.flatMap((p) => (p.color ? [[p.name!, p.color] as const] : []))), [f]);
+  const [w, h] = [face.size[0] * k, face.size[1] * k];
+  return (
+    <div className="node-front node-panel" style={{ height: f.h }} role="img" aria-label={t("Its front: {n} of {all} ports in use", { n: f.up, all: f.ports.length })}>
+      <i className="np-rail" style={{ top: y + h / 2, height: 35 * k }} />
+      <div className="np-at" style={{ left: x - 1, top: y }}>
+        <GearPanel gear={face.gear} lib={face.lib} parts={face.parts} live={face.live} plugs={plugs} itemId={0} w={w} h={h} />
+      </div>
+    </div>
+  );
+});
+
+export function FrontView(p: { id: string; front: Front }) {
+  return p.front.panel ? <PanelView front={p.front} /> : <SimpleFront {...p} />;
+}
+
+function SimpleFront({ id, front: f }: { id: string; front: Front }) {
   const covered = useContext(CoveredPorts).split("\n");
   const ink = f.light ? "#1d232b" : "#e8edf3";
   return (

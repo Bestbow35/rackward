@@ -173,11 +173,12 @@ export function loadGear(again = false): Promise<GearLibrary> {
   return asking;
 }
 
-/** The library; empty until it is there. A page works without it: old looks are drawn. */
-export function useGear(): { lib: GearLibrary; ready: boolean; error: string } {
+/** The library; empty until it is there. A page works without it: old looks are drawn. `need` = false: don't ask for it yet. */
+export function useGear(need = true): { lib: GearLibrary; ready: boolean; error: string } {
   const [, redraw] = useState(0);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!need) return;
     const f = () => redraw((n) => n + 1);
     listeners.add(f);
     loadGear().then(
@@ -185,7 +186,7 @@ export function useGear(): { lib: GearLibrary; ready: boolean; error: string } {
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
     return () => void listeners.delete(f);
-  }, []);
+  }, [need]);
   return { lib: kept ?? none, ready: kept !== null, error };
 }
 

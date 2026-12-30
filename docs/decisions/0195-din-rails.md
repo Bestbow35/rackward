@@ -19,7 +19,7 @@ cages and jacks under one another, sometimes counted from the bottom, and module
   The positions were measured in photos straightened to the size in the data sheet. Shapes are our own: no photos and no logos, the maker's name is plain text.
 - **Only the lamps of ports are ever lit,** by their live state. What the other lamps say isn't read, so they stay dark.
 - **Cables leave downward**, toward the wire duct.
-- **A faceplate block can be `below` the one before it**, and count `bottom-up`. The map lays such a tall panel on its side.
+- **A faceplate block can be `below` the one before it**, and count `bottom-up`. The map lays such a tall panel on its side, when it has no measured front.
 - **A gear group can say how the device names its ports** (`names: "Gi1/{n}"`), because on a Stratix the numbers alone aren't unique (`Fa1/1` and `Gi1/1`).
 - **`1783-…` is Rockwell Automation**, though it runs Cisco's IOS and answers as Cisco.
 - **IOS XE's `Ap1/1`** is a virtual port, not a socket. A port that is "not present" stays when another one of its module is there: an empty cage reports that.
@@ -28,4 +28,8 @@ cages and jacks under one another, sometimes counted from the bottom, and module
 ## Consequences
 The migration widens the check on `rack.form` and clears the undo history of the racks. The width of a rail isn't asked for. Sockets under a screwed cover are left
 out unless their place is printed. Which half of the fronts was read from a figure and which from a photo is in `gear/specs.yaml`.
-The photo of an MMX8SA shows a plate of 66 mm where the data sheet's drawing for all 8-port modules says 40.6 mm; the photo is followed. The map's small cards keep the simple drawing.
+The photo of an MMX8SA shows a plate of 66 mm where the data sheet's drawing for all 8-port modules says 40.6 mm; the photo is followed.
+
+**On the map** a switch with a panel has that same front, upright on a piece of rail, as large as the room down to the next card allows (0.5 to 1.1 px a mm). Without that room it is an ordinary card.
+Its cables run in lanes beside the sockets, on the side of the latch where they fit: the lowest socket has the nearest lane, so they don't cross each other or cover a jack. New cards and *Tidy up* leave room for the tall one.
+The map asks for the gear library only when `/api/devices/{id}/ports` says `drawn`.

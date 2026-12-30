@@ -1963,6 +1963,32 @@ a.linklike:hover {
 :root .node.st-nodata .node-front {
   filter: grayscale(1) brightness(0.8);
 }
+/* A model's real front (decision 0195), on a piece of rail. */
+.node-front.node-panel {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--node-bg, var(--card)) 88%, #64748b);
+  border-top-color: var(--node-border);
+  box-shadow: none;
+}
+.np-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  background:
+    linear-gradient(#3b434e, #3b434e) 0 50% / 100% 12% no-repeat,
+    linear-gradient(180deg, #e3e7ec, #aab2bc 14%, #8d96a2 18%, #b4bbc5 50%, #8d96a2 82%, #aab2bc 86%, #7c8591);
+}
+.np-at {
+  position: absolute;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+.node-panel .gp-lamp {
+  animation: none; /* a map is quiet */
+}
+.map.tiny .node-panel .gp-art text {
+  display: none;
+}
 .edge-plug {
   position: absolute;
   left: 0;

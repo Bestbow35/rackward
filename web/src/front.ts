@@ -7,6 +7,7 @@ import { cage, describe, drawsPoE, flipped, panelRows } from "./Faceplate";
 import { NODE_W } from "./layout";
 import { frontLook } from "./looks";
 import { panelBlocks } from "./PortPanel";
+import type { Face, Lane } from "./panelFront";
 import type { Box } from "./snap";
 
 export interface FrontPort {
@@ -25,6 +26,7 @@ export interface FrontPort {
   color?: string; // in use: its cable's
   poe: boolean;
   title: string;
+  lanes?: { bottom: Lane; top: Lane }; // of a drawn panel: where its cable runs, from below and from above
 }
 
 export interface Front {
@@ -37,6 +39,8 @@ export interface Front {
   pitch: number;
   ports: FrontPort[];
   up: number;
+  /** The model's real front instead (panelFront.ts): its scale, its corner, and the ports with a cable. */
+  panel?: { face: Face; k: number; x: number; y: number; cabled: FrontPort[] };
 }
 
 /** A 19-inch front, about its real shape beside a card's text. */

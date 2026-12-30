@@ -161,4 +161,11 @@ func TestPanels(t *testing.T) {
 			t.Errorf("%s has no plate beside the switch", id)
 		}
 	}
+	// The map asks for the library only when a device has one.
+	if p := l.ByID("rockwell-automation-1783-mms10ar", nil); p == nil || !p.Drawn {
+		t.Errorf("the 1783-MMS10AR isn't drawn: %+v", p)
+	}
+	if p := l.ByID("fortinet-fs-124g", nil); p == nil || p.Drawn {
+		t.Errorf("the FortiSwitch 124G has no panel to draw: %+v", p)
+	}
 }

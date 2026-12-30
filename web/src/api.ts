@@ -424,6 +424,8 @@ export interface Faceplate {
   override?: { device_id: string; model?: string; parts?: Record<string, string>; layout?: Layout; updated_at: string };
   /** Its model in the gear library. */
   gear?: string;
+  /** That model has a measured front, drawn as it really looks. */
+  drawn?: boolean;
 }
 
 export interface PortDTO extends InterfaceDTO {

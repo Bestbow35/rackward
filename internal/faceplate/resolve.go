@@ -61,6 +61,7 @@ type GearPlate struct {
 	Checked                  bool                  // every place was read from a figure or photo
 	ByOrder                  bool                  // a computer: which port is which can't be told from its names
 	Kinds                    []model.InterfaceKind // of its network ports, in the device's own order (port_index 1, 2, …)
+	Drawn                    bool                  // its front was measured (decision 0195)
 }
 
 // OverrideStore reads saved overrides (internal/store).
@@ -126,6 +127,9 @@ type Faceplate struct {
 	Override *Override `json:"override,omitempty"`
 	// Gear is the gear library model it is, whatever its layout comes from.
 	Gear string `json:"gear,omitempty"`
+	// Drawn: that model has a measured front, and the user made no layout of
+	// their own, so it is drawn as it really looks (decision 0195).
+	Drawn bool `json:"drawn,omitempty"`
 }
 
 // Block is one drawn group of ports.
@@ -446,6 +450,7 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 
 	if gear != nil {
 		fp.Gear = gear.ID
+		fp.Drawn = gear.Drawn && (ov == nil || ov.Layout == nil)
 	}
 	var layout *Layout
 	var catalogPorts []catalog.Port
