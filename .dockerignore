@@ -1,3 +1,6 @@
-# The image takes only the release binaries (Dockerfile).
-*
-!dist/rackward-linux-*
+# Keep local build output and dependency directories out of the build context.
+.git
+.gitignore
+dist
+rackward
+web/node_modules

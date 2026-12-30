@@ -11,11 +11,11 @@ else
 fi
 DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-printf 'Building release files (commit=%s, date=%s)\n' "$COMMIT" "$DATE"
-make -C "$ROOT_DIR" dist
-
-printf 'Building %s\n' "$IMAGE"
+printf 'Building %s (commit=%s, date=%s)\n' "$IMAGE" "$COMMIT" "$DATE"
 docker build \
+  --build-arg "COMMIT=$COMMIT" \
+  --build-arg "DATE=$DATE" \
+  --build-arg "VERSION=v$(cat "$ROOT_DIR/VERSION")" \
   --tag "$IMAGE" \
   "$ROOT_DIR"
 
