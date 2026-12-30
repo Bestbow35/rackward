@@ -84,6 +84,9 @@ type Result struct {
 	// NoSuchPorts are ports a MAC table named that their device doesn't have
 	// (FDBEntry.NoSuchPort). No link ends there.
 	NoSuchPorts []model.Endpoint `json:"no_such_ports,omitempty"`
+	// WiFiBehind are devices a MAC table has on a port although they are on Wi-Fi:
+	// their access point is somewhere behind it, so there is no cable to them.
+	WiFiBehind []WiFiBehind `json:"wifi_behind,omitempty"`
 	// Collectors maps each snapshot's collector name to its kind.
 	Collectors map[string]string `json:"collectors"`
 	// GuestsComplete are the collectors whose empty guest list is the truth
@@ -221,6 +224,15 @@ type state struct {
 	traffic  []stretch        // what went through ports in a bond, the shortest time first
 	fdbViews map[end]*fdbView // MAC table per switch port
 	fdbKeys  []end            // fdbViews keys, sorted
+	wifiMACs map[string]bool  // the clients access points report
+	behind   []WiFiBehind     // Result.WiFiBehind
+}
+
+// WiFiBehind is a device on Wi-Fi that a MAC table has behind a port. The port is
+// unknown behind a switch without a MAC table.
+type WiFiBehind struct {
+	From     model.Endpoint `json:"from"`
+	DeviceID string         `json:"device_id"`
 }
 
 // Correlate merges snapshots into one Result. Input order does not matter.

@@ -22,7 +22,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   plus `ip_changed`. `link_moved` when a new link takes a named port from a vanished one.
   `wifi_roamed` (`wifi.go`, decision 0053) when a device is on another access point than at the last fresh read (both
   reads known; not on first read or after a failed one); info only, in no alert preset.
-- A stored MAC-table link to a port its device doesn't have (`Result.NoSuchPorts`) is dropped quietly (no `link_down`).
+- A stored MAC-table link to a port its device doesn't have (`Result.NoSuchPorts`) is dropped quietly (no `link_down`). So is one
+  to a device that is on Wi-Fi behind that port (`Result.WiFiBehind`).
 - The same cable reported more or less precisely (far port unknown, or the bond instead of the port in it) is not a change. The more precise one stays, unless it names
   an interface without a socket (`IfVirtual`).
   On a full scan an unknown FDB endpoint replaces a previously inferred port. If the learned MAC of a

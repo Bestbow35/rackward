@@ -20,6 +20,8 @@ source carries; set it to the new number with the release's section.
 - **FortiSwitches: the devices plugged into them get their cables.** Rackward now reads the MAC table of a FortiSwitch, which numbers its rows where other switches put the address, so every entry
   was left out. While the table changes, Rackward reads it again, so that a device doesn't end up on its neighbour's port. If a table doesn't hold still, the one of an earlier scan is used, and the
   source says so.
+- **No more cable to a device that is on Wi-Fi.** A switch has a Wi-Fi device in its MAC table on the port that leads to its access point. When nothing else was on that port, the map drew a cable
+  to it. Such a cable goes away by itself, without a "link down" alert. This needs a source that says who is on Wi-Fi, such as UniFi or Omada.
 
 ## v1.34.0 — 2026-12-30
 
