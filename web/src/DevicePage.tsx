@@ -43,7 +43,8 @@ import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
 import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
-import { Usb, usbKnown } from "./Usb";
+import { Usb, usbKnown, usbPrinter } from "./Usb";
+import { t } from "./i18n";
 import { UsageCard } from "./UsageCard";
 import { cpuText, memText, upText } from "./usage";
 import { isRenamed, RenameButton } from "./ManualTools";
@@ -493,12 +494,12 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               id={d.id}
               name={d.name}
               links={d.wireless}
-              offer={(d.kind === "client" || d.kind === "other") && !d.guest_kind && !d.bmc_of && d.links.length === 0 && !usbKnown(d.id, d.attached, d.health)}
+              offer={(d.kind === "client" || d.kind === "other") && !d.guest_kind && !d.bmc_of && d.links.length === 0 && !usbPrinter(d.id, d.attached, d.health)}
               onChanged={reload}
             />
             {usbKnown(d.id, d.attached, d.health) && (
               <section className="card">
-                <h3>USB</h3>
+                <h3>{t("USB")}</h3>
                 <Usb id={d.id} attached={d.attached} health={d.health} />
               </section>
             )}

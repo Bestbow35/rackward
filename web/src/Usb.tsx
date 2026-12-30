@@ -6,10 +6,13 @@ import { href } from "./route";
 
 const printer = (health: HealthDTO[]) => health.find((h) => h.kind === "printer");
 
-/** Whether something is known of this device over USB: it is on it, has something on it, or is a USB printer whose
- * machine isn't known yet (only a USB printer has printer health). */
+/** A USB printer: it is on a machine, or its machine isn't known yet (only a USB printer has printer health). */
+export const usbPrinter = (id: string, attached: AttachedLink[] | undefined, health: HealthDTO[]) =>
+  !!attached?.some((a) => a.device_id === id) || !!printer(health);
+
+/** Whether something is known of this device over USB: it is a USB printer, or has one plugged into it. */
 export const usbKnown = (id: string, attached: AttachedLink[] | undefined, health: HealthDTO[]) =>
-  !!attached?.some((a) => a.device_id === id || a.host_id === id) || !!printer(health);
+  usbPrinter(id, attached, health) || !!attached?.some((a) => a.host_id === id);
 
 /** onSelect: in the map's side panel a name selects that device; elsewhere it links to its page. */
 export function Usb({ id, attached = [], health, onSelect }: { id: string; attached?: AttachedLink[]; health: HealthDTO[]; onSelect?: (id: string) => void }) {

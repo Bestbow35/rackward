@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AttachedLink, HealthDTO } from "./api";
 import { HealthTable } from "./HealthPage";
-import { Usb, usbKnown } from "./Usb";
+import { Usb, usbKnown, usbPrinter } from "./Usb";
 
 const usb: AttachedLink = { device_id: "prn", device_name: "printer-01", host_id: "pi", host_name: "pi-01", type: "usb" };
 const item = (detail: Record<string, unknown>) =>
@@ -25,6 +25,15 @@ describe("USB on a device's pages", () => {
     expect(html("prn", undefined)).toBe("");
     expect(usbKnown("nas", [usb], [])).toBe(false);
     expect(usbKnown("pi", [usb], [])).toBe(true);
+  });
+});
+
+describe("who is offered Wi-Fi", () => {
+  it("is not a USB printer, but still the machine it is plugged into", () => {
+    expect(usbPrinter("prn", [usb], [])).toBe(true);
+    expect(usbPrinter("prn", [], [item({})])).toBe(true); // its machine isn't known yet
+    expect(usbPrinter("pi", [usb], [])).toBe(false);
+    expect(usbPrinter("pi", undefined, [])).toBe(false);
   });
 });
 

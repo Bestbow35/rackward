@@ -104,6 +104,15 @@ describe("healthFix", () => {
     expect(p(["queue is stopped", "Black Toner is low"])).toHaveLength(2);
     expect(p(["media jam"]).map((s) => s.title)).toEqual(["Look at the printer"]);
   });
+  it("knows a supply from paper in the printer's own words, and keeps the rest", () => {
+    const titles = (...reasons: string[]) => healthFix(health({ kind: "printer", reasons, detail: {} })).map((s) => s.title);
+    for (const r of ["toner low", "toner empty", "marker supply low", "marker supply empty", "ink low", "developer low", "Black Toner is low"]) expect(titles(r), r).toEqual(["Replace what is low"]);
+    for (const r of ["media empty", "media low"]) expect(titles(r), r).toEqual(["Look at the printer"]);
+    expect(titles("Black Toner is low", "media jam")).toEqual(["Replace what is low", "Look at the printer"]);
+    const both = healthFix(health({ kind: "printer", reasons: ["toner empty", "media jam"], detail: {} }));
+    expect(both[0]!.text).not.toContain("media jam");
+    expect(both[1]!.text).not.toContain("toner");
+  });
   it("speaks of the app the machine signs in with", () => {
     const steps = (source: string, name: string) => JSON.stringify(healthFix(health({ kind: "vpn_key", name, source })));
     expect(steps("netbird", "desk")).toContain("netbird up");
