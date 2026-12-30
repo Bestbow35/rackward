@@ -61,15 +61,16 @@ func (s *Store) MapCards(ctx context.Context) (map[string]MapCard, error) {
 // SaveMapCards stores how these cards look, in one transaction; one without a size or a word looks as usual again.
 // Cards of devices that don't exist are skipped, as in SaveLayout.
 func (s *Store) SaveMapCards(ctx context.Context, cs []MapCard) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("store: begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	_, err := s.EditLayout(ctx, LayoutEdit{Cards: cs})
+	return err
+}
+
+func saveMapCards(ctx context.Context, tx *sql.Tx, cs []MapCard) error {
 	for _, c := range cs {
 		if err := c.check(); err != nil {
 			return fmt.Errorf("store: map card %s: %w", c.DeviceID, err)
 		}
+		var err error
 		if c.W == 0 && c.H == 0 && len(c.Look) == 0 {
 			_, err = tx.ExecContext(ctx, `DELETE FROM map_card WHERE device_id = ?`, c.DeviceID)
 		} else {
@@ -81,9 +82,6 @@ func (s *Store) SaveMapCards(ctx context.Context, cs []MapCard) error {
 		if err != nil {
 			return fmt.Errorf("store: map card %s: %w", c.DeviceID, err)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: commit: %w", err)
 	}
 	return nil
 }

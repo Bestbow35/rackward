@@ -13,11 +13,14 @@ import (
 // wifiData is a store holding just what the map and a device's page read.
 type wifiData struct {
 	Data
-	st *diff.State
+	st     *diff.State
+	layout map[string]store.Position
+	zones  []store.MapZone
 }
 
 func (d wifiData) LoadState(context.Context) (*diff.State, error)                  { return d.st, nil }
-func (d wifiData) Layout(context.Context) (map[string]store.Position, error)       { return nil, nil }
+func (d wifiData) Layout(context.Context) (map[string]store.Position, error)       { return d.layout, nil }
+func (d wifiData) MapZones(context.Context) ([]store.MapZone, error)               { return d.zones, nil }
 func (d wifiData) MapCards(context.Context) (map[string]store.MapCard, error)      { return nil, nil }
 func (d wifiData) LastRuns(context.Context) ([]store.Run, error)                   { return nil, nil }
 func (d wifiData) WiFiGroups(context.Context) ([]store.WiFiGroup, error)           { return nil, nil }

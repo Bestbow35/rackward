@@ -1,0 +1,158 @@
+/* Native modal focus and Escape handling, with the same surface as the map's Add forms. */
+dialog.zone-editor {
+  position: fixed;
+  margin: auto;
+  width: min(540px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 0;
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.zone-editor::backdrop {
+  background: rgb(6 10 18 / 48%);
+  backdrop-filter: blur(2px);
+}
+.zone-editor > div {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.zone-editor .form-grid label,
+.zone-editor .form-grid input,
+.zone-editor .form-grid select {
+  min-width: 0;
+}
+.zone-editor .form-actions {
+  flex-wrap: wrap;
+}
+.zone-palette,
+.zone-search {
+  margin: 14px 0 5px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.zone-palette legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.zone-palette label {
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  position: relative;
+  width: 36px;
+  height: 36px;
+}
+.zone-palette input[type="radio"] {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.zone-palette span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.zone-palette input:checked + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.zone-palette input:focus-visible + span {
+  box-shadow: 0 0 0 6px var(--accent-soft);
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+}
+.zone-search {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+#zone-search {
+  width: 100%;
+}
+.zone-editor .zone-hint {
+  margin: 0 0 8px;
+}
+.zone-help {
+  margin-top: 12px;
+  color: var(--ink-2);
+}
+.zone-help summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+}
+.zone-help ul {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+}
+.zone-help li + li {
+  margin-top: 4px;
+}
+.zone-members {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  max-height: min(200px, 24vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.zone-members p {
+  padding: 0 8px;
+  text-align: center;
+}
+.zone-members label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+.zone-members label + label {
+  border-top: 1px solid var(--line);
+}
+.zone-members label:hover {
+  background: var(--hover);
+}
+.zone-members label:has(:checked) {
+  background: var(--accent-soft);
+}
+.zone-members label:has(:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.zone-members input,
+.zone-members svg {
+  flex: none;
+}
+.zone-members svg {
+  width: 18px;
+  color: var(--muted);
+}
+.zone-members span {
+  flex: 1;
+  min-width: 0;
+}
+.zone-members small {
+  display: block;
+  font-size: 12px;
+}
+.zone-members label > small {
+  max-width: 42%;
+  text-align: right;
+}
+@media (max-width: 540px) {
+  .zone-editor > div { padding: 16px; }
+  .zone-editor .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .zone-editor .form-actions .danger { margin-right: auto; }
+  .zone-editor .form-actions:has(.danger) .primary { flex-basis: 100%; }
+  .zone-members label { min-height: 44px; }
+}

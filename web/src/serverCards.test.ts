@@ -18,6 +18,15 @@ const link = (id: string, a: TopoLink["a"], b: TopoLink["b"], fields: Partial<To
   ({ id, a, b, status: "up", source: "lldp", ...fields }) as TopoLink;
 
 describe("serverCards", () => {
+  it("keeps a controller separate when the host belongs to another zone", () => {
+    const t = topo([host, ctl]);
+    t.zones = [{ id: "rack", name: "Rack", color: "teal", x: 0, y: 0, w: 400, h: 250,
+      members: ["host"], locked: false }];
+    expect(serverCards(t, details, true).owner.size).toBe(0);
+    t.zones[0]!.members.push("ctl");
+    expect(serverCards(t, details, true).owner.get("ctl")).toBe("host");
+  });
+
   it("only projects servers with host details", () => {
     expect(serverCards(null, details, true).panels.size).toBe(0);
     expect(serverCards(topo([host, ctl]), new Map(), true).owner.size).toBe(0);

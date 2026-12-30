@@ -552,12 +552,11 @@ func (summaryData) Events(context.Context, store.EventQuery) ([]model.Event, err
 	return nil, nil
 }
 func (summaryData) Layout(context.Context) (map[string]store.Position, error) { return nil, nil }
-func (summaryData) SaveLayout(context.Context, []store.Position) ([]string, error) {
+func (summaryData) EditLayout(context.Context, store.LayoutEdit) ([]string, error) {
 	return nil, nil
 }
-func (summaryData) ClearLayout(context.Context, []string) error                { return nil }
+func (summaryData) MapZones(context.Context) ([]store.MapZone, error)          { return nil, nil }
 func (summaryData) MapCards(context.Context) (map[string]store.MapCard, error) { return nil, nil }
-func (summaryData) SaveMapCards(context.Context, []store.MapCard) error        { return nil }
 func (summaryData) WiFiGroups(context.Context) ([]store.WiFiGroup, error) {
 	return nil, nil
 }

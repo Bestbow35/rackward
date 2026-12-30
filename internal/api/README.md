@@ -2,8 +2,8 @@
 Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serves the embedded
 `web/dist` for every non-API path (SPA fallback to index.html). Decision 0009 has the reasoning.
 
-- **Reads only**, through `Data` (the store). The writes are map positions and how cards look (`PUT /api/layout` → `store.SaveLayout`,
-  `cards` → `store.SaveMapCards`, answered as a node's `card`, decision 0123),
+- **Reads only**, through `Data` (the store). The writes are the map layout (`PUT /api/layout` → `store.EditLayout`,
+  including `cards`, answered as a node's `card`, decision 0123),
   access points' Wi-Fi groups on the map (`PUT | DELETE /api/wifi-groups/{id}`, `PUT /api/wifi-groups/{id}/out`
   → `store.SaveWiFiGroup` / `DeleteWiFiGroup` / `SetWiFiGroupOut`, decision 0059; saving one unpins, in the same
   write, the access point's Wi-Fi-only devices not taken out of it (`wifiMembers`, the map's own rule via
@@ -57,6 +57,15 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `/api/` except session/login/logout needs a user. Cross-origin writes are refused
   (`http.CrossOriginProtection`), and the UI gets a strict CSP. `AuthConfig.Demo` (M9, `serve --demo`) adds
   `"demo": true` to `/api/session` (the map shows a badge) and makes `/api/sources` say the sources are built in.
+- Map zones. `GET /api/topology` adds `zones` when the map has any. Each has
+  `{id, name, parent?, color, x, y, w, h, locked, members}`. A parent is another zone ID.
+  Members are direct device IDs, including those hidden by a filter. `zone_positions` maps absent members
+  with a saved position to `{x, y}` so they can move with the zone. Wi-Fi-only clients stay out of this
+  field even when hidden. Their pins follow their access point. Devices and links follow the usual map rules.
+  Viewers can read zones. The showcase omits both fields.
+  `PUT /api/layout` accepts the whole tree in `zones` alongside `positions`, `clear` and `cards` in one
+  transaction. Omitting `zones` keeps the tree, `[]` removes it. When a zone edit moves a pinned access
+  point, the server moves its pinned Wi-Fi clients by the same amount.
 - Map rules (`onMap`): non-guest devices except clients, plus clients with a cable. Guests are counted on
   their host. Link speed = the slower end (a bond = the sum of its up members).
 - SSE (`stream.go`): `hello`, `events` (id = last event ID; `Last-Event-ID` replays missed ones),

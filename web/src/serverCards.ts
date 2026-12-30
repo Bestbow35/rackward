@@ -31,12 +31,15 @@ export function serverCards(t: Topology | null, details: Map<string, CardDetails
 
   const nodes = new Map(t.nodes.map((n) => [n.id, n]));
   const separate = new Set<string>();
+  const zone = new Map(t.zones?.flatMap((z) => z.members.map((id) => [id, z.id] as const)));
   for (const n of t.nodes) {
     if (n.kind === "server" && details.get(n.id)?.host) panels.set(n.id, { jacks: [] });
     if (n.wifi_only || nodes.get(n.id) !== n) separate.add(n.id);
     // A second claim on either end makes even a reciprocal pair ambiguous.
     if (n.bmc && nodes.get(n.bmc.device_id)?.bmc_of?.device_id !== n.id) separate.add(n.bmc.device_id);
     const host = n.bmc_of?.device_id;
+    // Never hide a controller inside a host that belongs to a different zone.
+    if (host && zone.get(host) !== zone.get(n.id)) separate.add(n.id);
     if (host && nodes.get(host)?.bmc?.device_id !== n.id) separate.add(host);
   }
   if (!panels.size) return { panels, owner };

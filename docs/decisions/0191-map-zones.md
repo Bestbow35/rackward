@@ -1,0 +1,47 @@
+# 0191 — Optional zones on the network map
+
+Status: proposed
+Date: 2026-12-30
+Amends: 0050 (zones), 0112 (map layout and Undo)
+
+## Context
+
+Two racks in the same room can share a switch. Discovery can tell which
+port a server uses, but the port alone says little about where the server
+stands. Decision 0050 ruled out drawing the network by hand. The first step
+agreed in [discussion #62](https://github.com/Bestbow35/rackward/discussions/62#discussioncomment-20893973)
+lets people name areas of the existing map. Zones stay open and cables
+still end at the devices.
+
+## Decision
+
+Keep automatic placement as the default. An editor can choose
+**Add → Create zone** or start from selected cards. Give a zone a name
+and a color, and optionally put it inside another zone, for example a
+rack in a room. Viewers see the same layout.
+
+Choose members in the editor. Each device can belong directly to one zone.
+Moving a card across a border leaves its membership alone. The assignment
+follows the device ID through port changes and temporary absences.
+Wi-Fi-only devices follow their current access point (0054). Roaming
+doesn't write a new assignment.
+
+Moving a room carries its racks and their devices. A lock keeps a zone in
+place relative to its parent and prevents moving its direct members
+separately. A frame can grow to fit its contents. Resizing it leaves the
+cards in place. Removing it brings its devices and nested zones up one
+level, at the same coordinates. **Tidy up** leaves assigned cards in place.
+
+## Consequences
+
+Migration `00089` stores the frames and direct membership by view. Only
+`main` is in use. `GET /api/topology` returns the tree in `zones`. For
+members missing from the list of nodes, `zone_positions` gives their
+saved coordinates so they move with their zone too. The public showcase
+omits both fields.
+
+`PUT /api/layout` saves the whole zone tree and the positions moved with it
+in one transaction. Older clients omit `zones`, which keeps the tree.
+Sending `[]` removes it. If two editors change the tree, the last save
+wins. **Undo** restores only the positions affected by a zone edit and
+skips the edit if a refresh has brought in a different tree.

@@ -2,10 +2,11 @@
 // change, and what to save to get back to it. Kept while the page is open, also
 // when another page is looked at in between.
 
-import type { MapCard, Point, WiFiGroup } from "./api";
+import type { MapCard, MapZone, Point, WiFiGroup } from "./api";
 
-/** Where everything stood: null is a Wi-Fi device without a place of its own (it follows its access point). */
+/** Where everything stood: null means the card had no position of its own to restore. */
 export interface Snapshot {
+  zones?: MapZone[];
   at: Map<string, Point | null>;
   groups: WiFiGroup[];
   cards?: Map<string, MapCard>; // those that don't look as usual
@@ -14,6 +15,7 @@ export interface Snapshot {
 export interface Step {
   label: string; // "Tidy up", "Moved nas-01"
   before: Snapshot;
+  zoneEdit?: { after: MapZone[]; moved: string[] };
   key?: string; // changes with the same key, one after another, are undone in one go
 }
 
@@ -28,6 +30,7 @@ export function remember(steps: Step[], step: Step) {
 }
 
 export interface Changes {
+  zones?: MapZone[];
   save: Map<string, Point>;
   clear: string[]; // devices that lose their own place
   setGroups: WiFiGroup[];
@@ -42,6 +45,28 @@ const sameGrid = (a: WiFiGroup, b: WiFiGroup) =>
 
 const sameCard = (a: MapCard = {}, b: MapCard = {}) =>
   a.w === b.w && a.h === b.h && [...(a.look ?? [])].sort().join() === [...(b.look ?? [])].sort().join();
+
+// SQL orders members by ID whereas the picker keeps checkbox order.
+function sameZones(a: MapZone[] = [], b: MapZone[] = []) {
+  return a === b || (a.length === b.length && a.every((z, i) => {
+    const other = b[i]!;
+    const members = new Set(other.members);
+    return z.id === other.id && z.parent === other.parent && z.name === other.name && z.color === other.color &&
+      z.locked === other.locked && samePoint(z, other) && z.w === other.w && z.h === other.h &&
+      members.size === z.members.length && z.members.every((id) => members.has(id));
+  }));
+}
+
+/** Zone edits only restore cards carried by that edit. If another edit has
+ * arrived in a refresh, never replace it with an older tree. */
+export function undoStep(step: Step, now: Snapshot): Changes | null {
+  const { before, zoneEdit } = step;
+  if (!zoneEdit) return back({ ...before, zones: now.zones }, now);
+  if (!sameZones(zoneEdit.after, now.zones)) return null;
+  const moved = new Set(zoneEdit.moved);
+  const at = new Map([...before.at].filter(([id]) => moved.has(id)));
+  return back({ ...now, at, zones: before.zones }, now);
+}
 
 /** What to save to go from `now` back to `before`. Devices that joined the map since stay where they are. */
 export function back(before: Snapshot, now: Snapshot): Changes {
@@ -69,5 +94,6 @@ export function back(before: Snapshot, now: Snapshot): Changes {
     const [was, is] = [before.cards?.get(id), now.cards?.get(id)];
     if (!sameCard(was, is)) cards.push({ device_id: id, ...was });
   }
-  return { save, clear, setGroups, dropGroups, out, cards };
+  const zones = sameZones(before.zones, now.zones) ? undefined : before.zones ?? [];
+  return { save, clear, setGroups, dropGroups, out, cards, zones };
 }
