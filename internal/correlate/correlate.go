@@ -97,6 +97,10 @@ type Result struct {
 	// Unresolved lists evidence that points at nothing known (an LLDP
 	// neighbour or LACP partner no source reports as a device).
 	Unresolved []Unresolved `json:"unresolved,omitempty"`
+	// SharedPorts are the devices of ports whose MAC table holds several, all cabled
+	// to each other by hand. One of them is plugged in there, but not said which: no
+	// link, but one drawn before is still there.
+	SharedPorts []SharedPort `json:"shared_ports,omitempty"`
 	// Suggestions are switch ports that look like they lead to an unmanaged
 	// switch (M8): the user accepts or dismisses each one.
 	Suggestions []Suggestion `json:"suggestions,omitempty"`
@@ -118,6 +122,13 @@ type Suggestion struct {
 }
 
 const maxSuggestionMACs = 20
+
+// SharedPort is one device of such a port (Result.SharedPorts).
+type SharedPort struct {
+	Port     model.Endpoint `json:"port"`
+	DeviceID string         `json:"device_id"`
+	Evidence string         `json:"evidence"`
+}
 
 // Manual is what the user added by hand (M8), as stored: stable device IDs.
 type Manual struct {

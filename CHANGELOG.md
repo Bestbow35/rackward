@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No false "link down" for a device with another one behind it,** such as a door hub with its reader. When the switch had both on its port, the map lost the cable to the first one. If a cable
+  you added by hand joins the two, the cable to the switch now stays, and Rackward doesn't suggest an unmanaged switch there.
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a

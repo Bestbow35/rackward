@@ -878,6 +878,10 @@ func (d *differ) links(next *State) {
 		}
 	}
 
+	shared := map[string]string{} // port + device → evidence
+	for _, e := range d.res.SharedPorts {
+		shared[d.mapping[e.Port.DeviceID]+"|"+e.Port.Interface+"|"+d.mapping[e.DeviceID]] = e.Evidence
+	}
 	var manual []model.Link
 	for _, p := range d.prev.Links {
 		if p.Source == model.LinkManual {
@@ -903,8 +907,15 @@ func (d *differ) links(next *State) {
 			continue // that cable is there, by its ports: it was there twice, so not down (issue 59)
 		}
 		n := p
-		if d.quiet(p.Link, now) {
+		ev := cmp.Or(shared[p.A.DeviceID+"|"+p.A.Interface+"|"+p.B.DeviceID], shared[p.B.DeviceID+"|"+p.B.Interface+"|"+p.A.DeviceID])
+		if p.Source != model.LinkFDB {
+			ev = ""
+		}
+		if ev != "" || d.quiet(p.Link, now) {
 			n.Status, n.Missing, n.LastSeen = LinkUp, 0, d.o.Now
+			if ev != "" { // on its port still, with devices that are cabled to it by hand
+				n.Evidence = []string{ev}
+			}
 			if p.Status == LinkDown && !d.isTransient(d.next[p.A.DeviceID]) && !d.isTransient(d.next[p.B.DeviceID]) {
 				d.emit(model.Event{Kind: model.EventLinkUp, DeviceID: p.A.DeviceID, LinkID: p.ID,
 					Summary: d.linkLabel(&p.Link) + " is back up", Before: map[string]any{"status": LinkDown},
