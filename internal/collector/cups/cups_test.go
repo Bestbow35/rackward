@@ -8,10 +8,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
@@ -215,6 +217,60 @@ func collectorFor(t *testing.T, url, user string) *Collector {
 	return c
 }
 
+// literalOnly is a resolver that knows addresses and no names, without asking DNS.
+func literalOnly(_ context.Context, _, host string) ([]netip.Addr, error) {
+	a, err := netip.ParseAddr(host)
+	if err != nil {
+		return nil, err
+	}
+	return []netip.Addr{a}, nil
+}
+
+// A slow resolver must not use up the scan.
+func TestLookupTimeout(t *testing.T) {
+	c := collectorFor(t, "http://print.invalid", "")
+	c.resolve = func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
+		if d, ok := ctx.Deadline(); !ok || time.Until(d) > 2*time.Second {
+			t.Errorf("deadline = %v %v", d, ok)
+		}
+		return nil, context.DeadlineExceeded
+	}
+	if got := c.lookup(context.Background(), "print.invalid"); got != "" {
+		t.Errorf("lookup = %q", got)
+	}
+}
+
+func TestServerNotFound(t *testing.T) {
+	b, err := json.Marshal(printersFile{Printers: []printerWire{usb("one")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := parse(t, collector.Raw{filePrinters: b})
+	if !warned(snap, "use its IP address") {
+		t.Errorf("warnings = %v", snap.Warnings)
+	}
+	if len(snap.Devices) != 1 || snap.Devices[0].AttachedIP != "" {
+		t.Errorf("devices = %+v", snap.Devices)
+	}
+}
+
+// A queue that points at this machine or the server says nothing about another device's name.
+func TestNoNameForTheServer(t *testing.T) {
+	net := func(ip string) printerWire { return printerWire{Queue: ip, State: 3, Host: ip, IP: ip} }
+	if snap := of(t, printersFile{Printers: []printerWire{net("127.0.0.1"), net("::1"), net("10.0.0.5")}}); len(snap.Names) != 0 {
+		t.Errorf("names = %+v", snap.Names)
+	}
+}
+
+// An implicit class (0x10000) is no printer of this server.
+func TestImplicitClass(t *testing.T) {
+	p := usb("one")
+	p.Type = 0x10000
+	if snap := of(t, printersFile{Printers: []printerWire{p}}); len(snap.Devices) != 0 {
+		t.Errorf("devices = %+v", snap.Devices)
+	}
+}
+
 func TestFetch(t *testing.T) {
 	int4 := func(n byte) string { return string([]byte{0, 0, 0, n}) }
 	for _, user := range []string{"", "rackward"} {
@@ -245,6 +301,7 @@ func TestFetch(t *testing.T) {
 			))
 		}))
 		c := collectorFor(t, srv.URL+"/printers/ignored", user)
+		c.resolve = literalOnly
 		raw, err := c.Fetch(context.Background())
 		srv.Close()
 		if err != nil {

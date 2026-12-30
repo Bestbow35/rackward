@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/httpx"
@@ -43,6 +44,7 @@ type Collector struct {
 	name, username, password string
 	base                     *url.URL // scheme and host only
 	hc                       *http.Client
+	resolve                  func(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
 // New builds a collector from its config entry.
@@ -58,7 +60,7 @@ func New(c config.CUPS, log *slog.Logger) (*Collector, error) {
 		return nil, err
 	}
 	return &Collector{name: c.Name, username: c.Username, password: c.Password,
-		base: &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, hc: hc}, nil
+		base: &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, hc: hc, resolve: net.DefaultResolver.LookupNetIP}, nil
 }
 
 // Name implements collector.Collector.
@@ -90,7 +92,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the server didn't list its printers (is this a CUPS server?): %w", err)
 	}
-	f := printersFile{ServerIP: lookup(ctx, c.base.Hostname()), Printers: []printerWire{}}
+	f := printersFile{ServerIP: c.lookup(ctx, c.base.Hostname()), Printers: []printerWire{}}
 	if a, err := netip.ParseAddr(f.ServerIP); err == nil {
 		f.Loopback = a.IsLoopback()
 	}
@@ -100,7 +102,7 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 			f.Hidden++
 		}
 		if p.Host != "" {
-			p.IP = lookup(ctx, p.Host)
+			p.IP = c.lookup(ctx, p.Host)
 		}
 		f.Printers = append(f.Printers, p)
 	}
@@ -169,8 +171,11 @@ func queue(a attrs) printerWire {
 }
 
 // lookup is the host's address (IPv4 when it has one), "" when it isn't found.
-func lookup(ctx context.Context, host string) string {
-	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+func (c *Collector) lookup(ctx context.Context, host string) string {
+	// Each name gets its own short time, so a slow resolver can't use up the scan.
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	addrs, err := c.resolve(ctx, "ip", host)
 	if err != nil || len(addrs) == 0 {
 		return ""
 	}

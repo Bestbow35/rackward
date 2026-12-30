@@ -67,6 +67,9 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if f.Hidden > 0 {
 		snap.Warnf("%d queue(s) aren't shown: CUPS doesn't say how its printers are connected. It may only tell an administrator: check the username and password of this source", f.Hidden)
 	}
+	if f.ServerIP == "" {
+		snap.Warnf("the machine in this source's address couldn't be found by that name, so its printers aren't linked to it: use its IP address")
+	}
 	if f.Loopback {
 		snap.Warnf("this source's address is the machine itself, so it can't tell which machine the printers are plugged into: use the server's LAN address")
 	}

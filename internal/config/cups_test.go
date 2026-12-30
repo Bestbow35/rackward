@@ -22,3 +22,16 @@ func TestCUPSAddress(t *testing.T) {
 		t.Errorf("ipp address: %v", err)
 	}
 }
+
+// A login in the address is refused, and no message repeats the password.
+func TestCUPSNoLoginInAddress(t *testing.T) {
+	for _, in := range []string{"http://rackward:hunter2@10.0.0.5", "rackward:hunter2@10.0.0.5:631", "ipp://rackward:hunter2@10.0.0.5", "http://rackward:hunter2@10.0.0.5:bad"} {
+		_, err := Parse([]byte("collectors:\n  cups:\n    - { name: print, enabled: true, url: \""+in+"\" }\n"), env(nil))
+		if err == nil || !strings.Contains(err.Error(), "collectors.cups[0].url") || !strings.Contains(err.Error(), "username and password") {
+			t.Errorf("%s: %v", in, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("the password is in the message: %v", err)
+		}
+	}
+}
