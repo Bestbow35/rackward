@@ -22,10 +22,11 @@ Rackward already knows should get its name from CUPS. The design is in `docs/sup
   would get a second device, and a leftover queue would keep a removed one alive. It only gives a name (`Snapshot.Names`, ranked as announced).
 - **The host is found by address.** The source reports the address in its URL, and `correlate` takes the one device that has it (a VM or container:
   its physical host). A loopback or unresolved name identifies nothing: a warning asks for the address.
-- **State is unknown** unless CUPS says `offline`: an idle queue stays idle when the printer is off.
+- **State is unknown** unless CUPS says `offline`: an idle queue stays idle when the printer is off. Offline is told as a printer warning, because a
+  device that goes from unknown to down raises no event. A printer that is fine when it's off (0190) stays quiet.
 - **`marker-types` is read too**, so that an empty waste box isn't "low": it fills up.
 
 ## Consequences
 - CUPS has no list-only access by address: the guide says so.
 - A printer on USB and Wi-Fi is two devices, and two of one model without a serial are one.
-- Written from the CUPS documentation with a synthetic fixture: not yet run against a real server.
+- Tried on CUPS 2.4.10 in a container with made-up printers, not yet with a physical printer. The fixture is synthetic.

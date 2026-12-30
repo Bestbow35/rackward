@@ -322,7 +322,7 @@ var specs = []KindSpec{
 	{Kind: "cups", Label: "CUPS printers",
 		Help: "A CUPS print server: its USB printers, on the map with their machine, and names for network printers. Asks only for the list of printers, never print jobs (setup guide §2a).",
 		Fields: []Field{
-			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.5:631", Help: "The address of the machine the printer is plugged into, not localhost"},
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.11:631", Help: "The address of the machine the printer is plugged into, not localhost"},
 			{Name: "username", Label: "Username", Type: "text"},
 			{Name: "password", Label: "Password", Type: "password", Secret: true},
 			insecureField,

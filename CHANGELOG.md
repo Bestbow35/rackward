@@ -8,9 +8,9 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
-- **CUPS printers** are a new source. A USB printer is a device on the map, with a dashed "USB" line to the machine it is plugged into, and warns about low toner or a stopped queue.
+- **CUPS printers** are a new source. A USB printer is a device on the map, with a dashed "USB" line to the machine it is plugged into, and warns about low toner, a stopped queue or a printer that is offline.
   When that machine goes down, the printer is listed with it instead of alerting on its own. A network printer Rackward already knows and has no name for gets its name from CUPS.
-  Rackward asks only for the list of printers, never for print jobs. Not yet tried on a real server: please tell us how it goes on yours.
+  Rackward asks only for the list of printers, never for print jobs. Tried on CUPS 2.4.10 in a container with made-up printers, not yet with a physical printer: please tell us how it goes with yours.
 
 ## v1.33.0 — 2026-12-30
 

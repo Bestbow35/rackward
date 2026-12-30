@@ -9,9 +9,10 @@ nothing else (a print job included) can be sent. Jobs are never read. It is kept
 
 Quirks:
 - `printer-state` says nothing about whether the printer is on: an idle queue stays idle when the cable is out. Only an
-  `offline` reason makes a printer down.
+  `offline` reason makes a printer down, and it is a warning too.
 - A USB printer is recognised by `usb://` (also behind a wrapping backend), or for `ipp-usb` by `(USB)` in its service name
   or a loopback address.
+- `ipp-usb` printers on a loopback address are told apart by their local port only, so two that swap ports swap places.
 - Where a printer is (`location`) is in its health item's details: the first queue by name that has one.
 - Health is read at every scan: it comes with the same answer.
 - A path in the address is ignored.

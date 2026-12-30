@@ -130,7 +130,7 @@ collectors:
   cups:
     - name: print-01
       enabled: false
-      url: "http://10.0.0.5:631"
+      url: "http://10.0.0.11:631"
       # username / password: only if CUPS asks for them
 
   proxmox:
