@@ -13,6 +13,8 @@ source carries; set it to the new number with the release's section.
 - **OpenWrt: port forwards and DHCP pools are read when an option is written as a list,** as iStoreOS does. One such option left out all of them. (Reported by nickdlkk.)
 - **Two unmanaged switches in a row, added by hand,** no longer put every device behind the first one. A device you cabled by hand (to the second switch, or to a port on the first) stays where your
   cable says, instead of also hanging off the first switch, which drew it twice and showed `1+1`.
+- **A NAS's shared folders** are listed on its device page by volume, with how full each volume is and what each folder takes. Health also
+  says how large a NAS volume is and how much is left.
 
 ## v1.33.0 — 2026-12-30
 
