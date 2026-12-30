@@ -88,7 +88,7 @@ func healthCategory(k model.HealthKind) Category {
 	switch k {
 	case model.HealthDisk, model.HealthPool, model.HealthStorage, model.HealthFilesystem:
 		return ProblemStorage
-	case model.HealthUPS, model.HealthBattery, model.HealthSensor, model.HealthPSU:
+	case model.HealthUPS, model.HealthBattery, model.HealthSensor, model.HealthPSU, model.HealthPrinter:
 		return ProblemHardware
 	case model.HealthGateway, model.HealthVPN, model.HealthVPNKey, model.HealthDNS, model.HealthCert:
 		return ProblemNetwork

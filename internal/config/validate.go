@@ -225,6 +225,9 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".password", x.Password)
 		}
 	}
+	for i, x := range c.Collectors.CUPS {
+		checkHTTP(fmt.Sprintf("collectors.cups[%d]", i), x.Common)
+	}
 	// Reverse proxies and tunnels (M11).
 	checkPort := func(p string, n int) {
 		if n < 1 || n > 65535 {

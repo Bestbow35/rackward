@@ -9,7 +9,11 @@
 //  5. Validate; every problem is reported with its field path.
 package config
 
-import "time"
+import (
+	"net"
+	"net/url"
+	"time"
+)
 
 // Config is the whole configuration file. See config.example.yaml.
 type Config struct {
@@ -276,8 +280,10 @@ type Collectors struct {
 	SwOS      []SwOS      `yaml:"swos"`
 	// EasySmart are TP-Link Easy Smart switches (decision 0188).
 	EasySmart []EasySmart `yaml:"tplink_easysmart"`
-	Proxmox   []Proxmox   `yaml:"proxmox"`
-	TrueNAS   []TrueNAS   `yaml:"truenas"`
+	// CUPS are CUPS print servers; their USB printers become devices.
+	CUPS    []CUPS    `yaml:"cups"`
+	Proxmox []Proxmox `yaml:"proxmox"`
+	TrueNAS []TrueNAS `yaml:"truenas"`
 	// NAS systems (M12, decision 0026).
 	Unraid   []Unraid   `yaml:"unraid"`
 	Synology []Synology `yaml:"synology"`
@@ -541,6 +547,14 @@ type SwOS struct {
 // EasySmart is a TP-Link Easy Smart switch, read through its web page (no API,
 // HTTP only, admin account only). See decision 0188.
 type EasySmart struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// CUPS is a CUPS print server, read with one IPP request. The URL's port is
+// 631 when it names none; username and password are optional.
+type CUPS struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
@@ -816,6 +830,12 @@ func (c *Config) applyDefaults() {
 	}
 	for i := range c.Collectors.EasySmart {
 		def(&c.Collectors.EasySmart[i].Username, "admin")
+	}
+	for i := range c.Collectors.CUPS {
+		if u, err := url.Parse(c.Collectors.CUPS[i].URL); err == nil && u.Hostname() != "" && u.Port() == "" {
+			u.Host = net.JoinHostPort(u.Hostname(), "631")
+			c.Collectors.CUPS[i].URL = u.String()
+		}
 	}
 	for i := range c.Collectors.Caddy {
 		defInt(&c.Collectors.Caddy[i].TLSPort, 443)

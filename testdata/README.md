@@ -25,6 +25,7 @@ directory can be replayed with `rackward probe <kind> -replay <dir>`.
 | `snmp/esxi-8.0u3/` | ESXi 8.0 U3 nested under VMware Workstation, read over **SNMPv3** (decision 0051, 2026-12-02), health included: one never-run VM without VMware Tools, a datastore and OSDATA. Same scrub map as `esxi-6.7u3` |
 | `edgeos/3.0.1/` | An EdgeRouter X on EdgeOS 3.0.1 (decision 0180, 2026-12-29), read as an Operator: DHCP WAN, VLANs on switch0, no port forwards. The answers' form is the router's; the VLANs, address ranges, hosts and lease times are made up. Its MACs match no other set |
 | `snmp/edgeos-3.0.1/` | The same EdgeRouter X over **SNMP v2c** (decision 0181, 2026-12-29): its ARP table, with the same made-up hosts as `edgeos/3.0.1` and the provider's router, so `TestEdgeRouterTwoSources` merges the two |
+| `cups/synthetic-2.4/` | **SYNTHETIC** CUPS printers, USB and network, hand-written; see its README. Replace with a recording |
 | `mikrotik/synthetic-7/` | **SYNTHETIC** RouterOS v7 (hand-written, see its README). Replace with a recording |
 | `<kind>/synthetic-logs/` | **SYNTHETIC** log reads for proxmox, truenas, unifi, mikrotik (decision 0021), hand-written in the shapes seen on the lab; each has a README |
 | `headscale/synthetic-0.29/` | a real Headscale 0.29.9's answers about throwaway clients with made-up names (decision 0178); see its README |

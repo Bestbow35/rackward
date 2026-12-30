@@ -15,6 +15,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/backupapps"
+	"github.com/Bestbow35/rackward/internal/collector/cups"
 	"github.com/Bestbow35/rackward/internal/collector/dns"
 	"github.com/Bestbow35/rackward/internal/collector/docker"
 	"github.com/Bestbow35/rackward/internal/collector/easysmart"
@@ -79,6 +80,7 @@ var wireTypes = map[string]func(file string) any{
 	synology.Kind:   synology.WireType,
 	unifidrive.Kind: unifidrive.WireType,
 	qnap.Kind:       qnap.WireType,
+	cups.Kind:       cups.WireType,
 	// Routers (M13): their _host.txt, _at.txt and _missing.txt are handled after the JSON files.
 	router.KindOpenWrt:  router.OpenWrtWireType,
 	router.KindOPNsense: router.OPNsenseWireType,

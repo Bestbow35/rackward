@@ -1,0 +1,29 @@
+{
+  "server_ip": "10.0.0.5",
+  "loopback": false,
+  "hidden": 0,
+  "printers": [
+    {
+      "queue": "Brother_HL", "info": "Desk printer", "location": "Office", "make_model": "Brother HL-0000 series, using brlaser",
+      "type": 4, "state": 3, "reasons": ["none"],
+      "usb": true, "serial": "X0X000000", "vendor": "Brother", "model": "HL-0000 series", "key": "usb/X0X000000",
+      "supplies": [{"name": "Black toner", "type": "toner", "level": 60, "low": 10}]
+    },
+    {
+      "queue": "Brother_raw", "info": "Desk printer, raw", "make_model": "Local Raw Printer", "type": 4, "state": 3, "reasons": ["none"],
+      "usb": true, "serial": "X0X000000", "vendor": "Brother", "model": "HL-0000 series", "key": "usb/X0X000000"
+    },
+    {
+      "queue": "Inkjet", "info": "", "make_model": "Example Inkjet", "type": 12, "state": 4, "reasons": ["none"],
+      "usb": true, "key": "ipp://Example%20(USB)._ipp._tcp.local/"
+    },
+    {
+      "queue": "Hall", "info": "Hall printer", "make_model": "Example Laser", "type": 4, "state": 3, "reasons": ["none"],
+      "usb": false, "host": "10.0.0.9", "ip": "10.0.0.9"
+    },
+    {"queue": "PDF", "info": "PDF", "make_model": "Generic CUPS-PDF Printer", "type": 8, "state": 3, "usb": false},
+    {"queue": "All_printers", "info": "Any printer", "type": 1, "state": 3, "usb": true, "key": "usb/X0X000001"},
+    {"queue": "Remote", "info": "Elsewhere", "type": 2, "state": 3, "usb": false, "host": "10.0.0.8", "ip": "10.0.0.8"},
+    {"queue": "Discovered", "info": "Found", "type": 16777216, "state": 3, "usb": true, "key": "usb/X0X000002"}
+  ]
+}

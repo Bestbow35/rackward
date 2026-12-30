@@ -127,6 +127,11 @@ var Topics = []Topic{
 		Health: items(model.HealthDNS), Needs: "a DNS source"},
 	{ID: "dns.early", Category: "network", Level: LevelRecommended, EarlyOf: "dns", Label: "Also when ad blocking is switched off",
 		Kinds: kindsWarning, Health: items(model.HealthDNS), Needs: "a DNS source"},
+	{ID: "printer", Category: "devices", Level: LevelRecommended, Label: "A printer needs attention",
+		Help: "Low toner or ink, a paper jam, or a stopped queue.",
+		// Warning first: a printer's problems are warnings, so an old rule about problems alone doesn't switch this on.
+		Kinds:  kinds(model.EventHealthWarning, model.EventHealthDegraded),
+		Health: items(model.HealthPrinter), Needs: "a CUPS source"},
 	{ID: "link_down", Category: "network", Level: LevelEssential, Label: "A cable or link on the map goes down",
 		Help: "An uplink, a server's cable, one half of a bond.", Kinds: kinds(model.EventLinkDown)},
 	{ID: "port_flapping", Category: "network", Level: LevelRecommended, Label: "A port keeps going up and down",
