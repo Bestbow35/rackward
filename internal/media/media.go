@@ -151,6 +151,7 @@ type ArrItem struct {
 	Added     time.Time
 	Slug      string    // its page in the app (decision 0087)
 	Next      time.Time // when the next monitored episode airs (Sonarr)
+	ToCome    bool      // a monitored season is announced, but none of it has aired (Sonarr)
 }
 
 // QueueItem is one download in Sonarr/Radarr's queue.

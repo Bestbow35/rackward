@@ -185,10 +185,27 @@ type sonarrSeries struct {
 	TitleSlug      string    `json:"titleSlug,omitempty" scrub:"label"` // its page in Sonarr: /series/<slug>
 	// NextAiring is when the next monitored episode airs (issue 39); nil = none is dated.
 	NextAiring *time.Time `json:"nextAiring,omitempty"`
+	// Seasons tell an announced one, without any air date yet, from one that is over (issue 95).
+	Seasons    []arrSeason `json:"seasons,omitempty"`
 	Statistics struct {
 		EpisodeFileCount int `json:"episodeFileCount"`
 		EpisodeCount     int `json:"episodeCount"`
 	} `json:"statistics"`
+}
+
+type arrSeason struct {
+	Number     int  `json:"seasonNumber"`
+	Monitored  bool `json:"monitored"`
+	Statistics struct {
+		PreviousAiring *time.Time `json:"previousAiring,omitempty"`
+		EpisodeCount   int        `json:"episodeCount"` // monitored and aired
+		Total          int        `json:"totalEpisodeCount"`
+	} `json:"statistics"`
+}
+
+// toCome: Sonarr watches the season and knows its episodes, but none has aired. Specials don't count.
+func (s arrSeason) toCome() bool {
+	return s.Number > 0 && s.Monitored && s.Statistics.Total > 0 && s.Statistics.EpisodeCount == 0 && s.Statistics.PreviousAiring == nil
 }
 
 // --- Prowlarr ---
