@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Rackward in other languages:** the racks can be translated too, and German has them. Nothing changes for you yet: the
+  choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md).
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a

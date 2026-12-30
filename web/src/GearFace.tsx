@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import type { PortDTO, Ports } from "./api";
 import { describe, portState } from "./Faceplate";
 import { partIn, socketFor, socketMap, socketName, type Gear, type GearLibrary, type GearSide, type Parts, type Socket, type SocketBlock } from "./gear";
+import { t } from "./i18n";
 
 /** Width of a socket in port widths (an RJ45 jack = 1), and its CSS shape. */
 export function shape(type: string): { w: number; cls: string } {
@@ -72,7 +73,7 @@ export function GearFace(p: GearFaceProps) {
               key={j}
               className={`gf-block ${b.slot ? "slot" : ""} ${b.ports.length === 0 ? "empty" : ""}`}
               style={{ marginLeft: b.gap ? ptw * b.gap : undefined, gridTemplateColumns: b.ports.length ? columns(b, ptw) : undefined }}
-              title={b.slot && b.ports.length === 0 ? `${slotName(b.slot)} · ${p.lib.partById.get(partIn(p.gear, b.slot, p.parts))?.name ?? "empty"}` : undefined}
+              title={b.slot && b.ports.length === 0 ? `${slotName(b.slot)} · ${p.lib.partById.get(partIn(p.gear, b.slot, p.parts))?.name ?? t("empty")}` : undefined}
             >
               {b.ports.map((s) => (
                 <Hole key={s.key} s={s} b={b} p={p} live={portAt(s.key)} plugged={plugged.get(s.key) ?? []} name={socketName(s, slotName(b.slot))} />

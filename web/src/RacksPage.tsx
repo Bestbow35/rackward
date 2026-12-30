@@ -20,7 +20,9 @@ import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type P
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { kindLabel, statusOf } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
-import { statusText } from "./status";
+import { tc, tn, tr } from "./i18n";
+import { rich } from "./rich";
+import { statusText, statusWord } from "./status";
 import { Icon } from "./Icons";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { DeviceForm, Modal } from "./ManualTools";
@@ -42,7 +44,7 @@ import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetByI
 import { closeTo, href, navigate, useViewState, type Route } from "./route";
 import { useStream } from "./useStream";
 import { BOX_W, boxDraw, boxHoles, colsFor, DEFAULT_HOLES, edgeOf, edgesFor, fitTo, HOLE_PX, isBox, sameColumn, spot, thirdAt, type Across, type Edge, type Mount } from "./boxView";
-import { cableHex, speedText } from "./cables";
+import { cableHex, colorNames, speedText } from "./cables";
 import { buildWires, CableForm, CableLegend, CableOverlay, ExitTo, exitReady, itemName, portName, RouteBuilder, RouteForm, wireColor, type ColorMode, type Exit, type Wire, type WireEnd } from "./RackCables";
 import { usePanZoom, useZoom, type PanZoom } from "./usePanZoom";
 import { uiScale } from "./uiSize";
@@ -130,7 +132,7 @@ type Mode = "view" | "arrange" | "cabling";
 const MODE_KEY = "rackward.racks.mode"; // not the key from before View: everyone starts there once
 const isMode = (v: string): v is Mode => v === "view" || v === "arrange" || v === "cabling";
 
-const tintNames: Record<Tinting, string> = { status: "Status", power: "Power", ports: "Ports in use", warranty: "Warranty" };
+const tintNames: Record<Tinting, string> = { status: tr("Status"), power: tr("Power"), ports: tr("Ports in use"), warranty: tr("Warranty") };
 
 export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { page: "racks" }>; onLoggedOut: () => void }) {
   const [racks, setRacks] = useState<Rack[] | null>(null);
@@ -495,16 +497,16 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       return setPending({ rack: r.id, item: it.id, key });
     }
     if (pending.item === it.id && pending.key === key) return setPending(null);
-    if (existing?.cable) return setErr(`${itemName(it, byId)} ${portText(it.id, key)} already has a cable. Press Esc, then click it to change or remove that cable.`);
+    if (existing?.cable) return setErr(tr("{port} already has a cable. Press Esc, then click it to change or remove that cable.", { port: `${itemName(it, byId)} ${portText(it.id, key)}` }));
     const from = pending;
     setPending(null);
     // A live port usually has a discovered link: that link runs through this cable.
     if (existing?.link) {
       const plug = plugIntoLink({ item: from.item, port: from.key }, { item: it.id, port: key }, existing, panels, cables);
       if ("route" in plug) return setWireEdit({ ...plug.route, via: { panel: from.item, port: Number(from.key) } });
-      return void act(() => api.patch({ a_item: from.item, a_port: from.key, b_item: it.id, b_port: key, color, ...plug.cable }), "Cable added. It's drawn instead of the discovered link.");
+      return void act(() => api.patch({ a_item: from.item, a_port: from.key, b_item: it.id, b_port: key, color, ...plug.cable }), tr("Cable added. It's drawn instead of the discovered link."));
     }
-    void act(() => api.patch({ a_item: from.item, a_port: from.key, b_item: it.id, b_port: key, color }), "Cable added.");
+    void act(() => api.patch({ a_item: from.item, a_port: from.key, b_item: it.id, b_port: key, color }), tr("Cable added."));
   };
   /** The device and port a cable plugged in here comes from, through patch panels; undefined = not a device. */
   const nearOf = (from: WireEnd): CableEnd | undefined => {
@@ -534,10 +536,10 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     setPending(null);
     setExitText(null);
     const cable = { a_item: from.item, a_port: from.key, exit: x.text.trim(), color };
-    if (!near || !x.device) return act(() => api.patch(cable), "Cable added.");
+    if (!near || !x.device) return act(() => api.patch(cable), tr("Cable added."));
     await act(async () => {
       await api.patch({ ...cable, link_id: await linkTo(near, x) });
-      say("Cable added, and the connection is on the map.");
+      say(tr("Cable added, and the connection is on the map."));
     });
   };
   /** The hardware became a device: link the two, and move its cables to the device's ports. */
@@ -555,7 +557,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
         const b = to(c.b_item, c.b_port);
         if (a || b) await api.editPatch(c.id, { color: c.color, label: c.label ?? "", media: c.media ?? "", speed_mbps: c.speed_mbps ?? 0, exit: c.exit ?? "", a_port: a, b_port: b });
       }
-      say("Added to the map, and linked to this hardware.");
+      say(tr("Added to the map, and linked to this hardware."));
     });
     await loadNodes();
   };
@@ -572,23 +574,23 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     if (isGear(pr) && pr.look.t !== "patch") return gearChoices(pr, lv);
     if (hasMgmtPort(pr)) {
       const m = mgmtFor(it, pr, node);
-      out.push({ name: "bmc", label: `${m.kind} — management port${m.name ? ` (${m.name})` : ""}` });
+      out.push({ name: "bmc", label: m.name ? tr("{kind} — management port ({name})", { kind: m.kind, name: m.name }) : tr("{kind} — management port", { kind: m.kind }) });
     }
-    if (it.device_id && pr.look.t !== "switch" && pr.look.t !== "patch") out.push({ name: "nic", label: "Network port (which one isn't known)" });
+    if (it.device_id && pr.look.t !== "switch" && pr.look.t !== "patch") out.push({ name: "nic", label: tr("Network port (which one isn't known)") });
     if (pr.look.t === "patch") {
       const n = it.ports || pr.ports || 24;
-      for (let i = 1; i <= n; i++) out.push({ name: String(i), label: `Front ${i}` });
-      for (let i = 1; i <= n; i++) out.push({ name: `r${i}`, label: `Back of ${i}` });
+      for (let i = 1; i <= n; i++) out.push({ name: String(i), label: tr("Front {n}", { n: i }) });
+      for (let i = 1; i <= n; i++) out.push({ name: `r${i}`, label: tr("Back of {n}", { n: i }) });
     }
     const phys = (lv?.ports ?? []).filter((x) => x.physical);
     for (const x of phys)
       out.push({
         name: x.name,
-        label: `${x.display || x.name}${x.bond_parent ? ` (in ${x.bond_parent})` : ""}${x.oper_up ? ` · up${x.speed_mbps ? ` ${speedText(x.speed_mbps)}` : ""}` : " · no link"}`,
+        label: `${x.display || x.name}${x.bond_parent ? ` ${tr("(in {name})", { name: x.bond_parent })}` : ""} · ${x.oper_up ? `${tc("port", "up")}${x.speed_mbps ? ` ${speedText(x.speed_mbps)}` : ""}` : tr("no link")}`,
       });
     if (pr.look.t === "switch" && phys.length === 0) {
       const n = it.ports || pr.ports || 0;
-      for (let i = 1; i <= n; i++) out.push({ name: `p${i}`, label: `Port ${i}` });
+      for (let i = 1; i <= n; i++) out.push({ name: `p${i}`, label: tr("Port {n}", { n: i }) });
       for (let i = 1; i <= (pr.look.sfp ?? 0); i++) out.push({ name: `s${i}`, label: `SFP ${i}` });
     }
     return out;
@@ -606,8 +608,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       const item = mountedItem?.id ?? bmcItem.get(e.device_id);
       if (!item || ends.has(item)) continue;
       const port = mountedItem ? e.interface || "nic" : "bmc";
-      const what = mountedItem ? itemName(mountedItem, byId) : `the ${mgmtFor(allItems.get(item)!, lookFor(allItems.get(item)!), undefined).kind} of ${itemName(allItems.get(item), byId)}`;
-      return { item, port, why: `${byId.get(e.device_id)?.name ?? "The other end"} is ${what}.` };
+      const what = mountedItem ? itemName(mountedItem, byId) : tr("the {kind} of {name}", { kind: mgmtFor(allItems.get(item)!, lookFor(allItems.get(item)!), undefined).kind, name: itemName(allItems.get(item), byId) });
+      return { item, port, why: tr("{name} is {what}.", { name: byId.get(e.device_id)?.name ?? tr("The other end"), what }) };
     }
     return undefined;
   };
@@ -636,7 +638,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     try {
       const r = await api.undoRack(undo.id);
       setErr("");
-      const t = { text: `Undone: ${r.what}.` };
+      const t = { text: tr("Undone: {what}.", { what: r.what }) };
       setToast(t);
       window.setTimeout(() => setToast((now) => (now === t ? null : now)), 4000);
     } catch (e) {
@@ -716,7 +718,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const where = `${r.name}, ${spot(r, t.position, t.height, t)}`;
     if (t.swap && d.what === "item") {
       const other = t.swap;
-      return void act(() => api.swapItems(d.item.id, other.id), `Swapped with ${itemName(other, byId)}.`);
+      return void act(() => api.swapItems(d.item.id, other.id), tr("Swapped with {name}.", { name: itemName(other, byId) }));
     }
     const at = fitTo(r, t.shelf
       ? { ...d.item, rack_id: r.id, position: t.position, shelf_id: t.shelf.id, slot: t.slot, mount: "" as const, across: "" as const, cols: 0, edge: "" as const }
@@ -726,8 +728,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     if (d.what === "item") {
       if (d.item.rack_id === r.id && (d.item.shelf_id ?? 0) === (at.shelf_id ?? 0) && (t.shelf ? d.item.slot === t.slot : d.item.position === t.position && (d.item.across ?? "") === (t.across ?? ""))) return;
       const { id, ...rest } = at as RackItem;
-      void act(() => api.editItem(id, rest), t.shelf ? `Put on ${name}.` : `Moved to ${name}.`);
-    } else void act(() => api.mount(at), t.shelf ? `Put on ${name}.` : `Mounted in ${name}.`);
+      void act(() => api.editItem(id, rest), t.shelf ? tr("Put on {name}.", { name }) : tr("Moved to {place}.", { place: name }));
+    } else void act(() => api.mount(at), t.shelf ? tr("Put on {name}.", { name }) : tr("Mounted in {place}.", { place: name }));
   };
   const show = (t: Aim | null) =>
     setHover((h) => (h && t && h.rack === t.rack && h.position === t.position && h.ok === t.ok && h.height === t.height && h.shelf?.id === t.shelf?.id && h.slot === t.slot && h.swap?.id === t.swap?.id && h.across === t.across ? h : t));
@@ -774,19 +776,21 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     delete rest.id;
     delete rest.device_id;
     const node = it.device_id ? byId.get(it.device_id) : undefined;
-    const copy = { ...rest, preset: it.preset || lookFor(it, node).id, model: it.model || modelText(it, lookFor(it, node), node), label: copyLabel(it.label || node?.name || "", new Set([...allItems.values()].map((x) => itemName(x, byId)))) };
-    if (it.shelf_id) return void act(() => api.mount({ ...copy, slot: (it.slot ?? 0) + 1 }), "Duplicated on the same shelf.");
+    // Only a model somebody typed or the device reports is stored: a drawing's name is in this user's language.
+    const reported = node?.model_name || node?.model || "";
+    const copy = { ...rest, preset: it.preset || (it.shelf_id && !reported ? "" : lookFor(it, node).id), model: it.model || reported, label: copyLabel(it.label || node?.name || "", new Set([...allItems.values()].map((x) => itemName(x, byId)))) };
+    if (it.shelf_id) return void act(() => api.mount({ ...copy, slot: (it.slot ?? 0) + 1 }), tr("Duplicated on the same shelf."));
     const boxed = boxes.has(it.rack_id); // holes and U differ: a copy stays in its own kind
     for (const r of (racks ?? []).filter((x) => isBox(x) === boxed).sort((a, b) => Number(b.id === it.rack_id) - Number(a.id === it.rack_id))) {
       const at = freeStarts(r, it).sort((a, b) => Math.abs(a - it.position) - Math.abs(b - it.position))[0];
-      if (at) return void act(() => api.mount({ ...copy, rack_id: r.id, position: at }), `Duplicated in ${r.name}, ${spot(r, at, it.height, it)}.`);
+      if (at) return void act(() => api.mount({ ...copy, rack_id: r.id, position: at }), tr("Duplicated in {place}.", { place: `${r.name}, ${spot(r, at, it.height, it)}` }));
     }
-    setErr(boxed ? `No media box has ${it.height} holes free for a copy of ${itemName(it, byId)}.` : `No rack has ${it.height}U free for a copy of ${itemName(it, byId)}.`);
+    setErr(boxed ? tr("No media box has {n} holes free for a copy of {name}.", { n: it.height, name: itemName(it, byId) }) : tr("No rack has {n}U free for a copy of {name}.", { n: it.height, name: itemName(it, byId) }));
   };
   const step = (r: Rack, it: RackItem, up: boolean) => {
     const to = nudge(r, it, up);
     const { id, ...rest } = it;
-    if (to) void act(() => api.editItem(id, { ...rest, position: to }), `Moved to ${spot(r, to, it.height, it)}.`);
+    if (to) void act(() => api.editItem(id, { ...rest, position: to }), tr("Moved to {place}.", { place: spot(r, to, it.height, it) }));
   };
 
   // A device page's "mount it": the form, with the device chosen.
@@ -834,8 +838,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const totalUnits = rails.reduce((n, r) => n + r.units, 0);
   const usedU = rails.reduce((n, r) => n + usedUnits(r), 0);
   const counts = [
-    rails.length ? `${rails.length} rack${rails.length === 1 ? "" : "s"} · ${usedU} of ${totalUnits} U used` : "",
-    cases.length ? `${cases.length} media box${cases.length === 1 ? "" : "es"} · ${cases.reduce((n, r) => n + usedUnits(r), 0)} of ${cases.reduce((n, r) => n + r.units, 0)} holes used` : "",
+    rails.length ? `${tn(rails.length, "{n} rack", "{n} racks")} · ${tr("{used} of {total} U used", { used: usedU, total: totalUnits })}` : "",
+    cases.length ? `${tn(cases.length, "{n} media box", "{n} media boxes")} · ${tr("{used} of {total} holes used", { used: cases.reduce((n, r) => n + usedUnits(r), 0), total: cases.reduce((n, r) => n + r.units, 0) })}` : "",
   ].filter(Boolean).join(" · ");
   // Anything that moves a port on screen: the racks, each item's place and look (which can change
   // when its device's model arrives), and the live ports drawn on it.
@@ -908,13 +912,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   );
   // What to mount, to drag onto a rack: beside the racks in View and Arrange (decision 0113).
   const palette = (
-    <aside className={`card rk-pal ${calling ? "called" : ""}`} ref={palRef} aria-label="Hardware to add">
+    <aside className={`card rk-pal ${calling ? "called" : ""}`} ref={palRef} aria-label={tr("Hardware to add")}>
       <div className="seg rk-tabs" role="tablist">
         <button role="tab" aria-pressed={tab === "devices"} aria-selected={tab === "devices"} onClick={() => setTab("devices")}>
-          Your devices
+          {tr("Your devices")}
         </button>
         <button role="tab" aria-pressed={tab === "hardware"} aria-selected={tab === "hardware"} onClick={() => setTab("hardware")}>
-          Hardware library
+          {tr("Hardware library")}
         </button>
       </div>
       {tab === "devices" ? (
@@ -950,11 +954,11 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       <p className="rk-hint">
         {mode === "view"
           ? touch
-            ? "Hold something for a moment, then drag it onto a rack or a shelf, or tap an empty slot."
-            : "Drag onto a rack or a shelf, or click an empty slot. To move what is already mounted, use Arrange hardware."
+            ? tr("Hold something for a moment, then drag it onto a rack or a shelf, or tap an empty slot.")
+            : tr("Drag onto a rack or a shelf, or click an empty slot. To move what is already mounted, use Arrange hardware.")
           : touch
-          ? "Hold something for a moment, then drag it onto a rack, or tap an empty slot. Tap anything mounted to change it."
-          : "Drag onto a rack or a shelf, or click an empty slot. Drop something on another item to swap them. Click anything mounted to change it, or move it with the up and down arrow keys."}
+            ? tr("Hold something for a moment, then drag it onto a rack, or tap an empty slot. Tap anything mounted to change it.")
+            : tr("Drag onto a rack or a shelf, or click an empty slot. Drop something on another item to swap them. Click anything mounted to change it, or move it with the up and down arrow keys.")}
       </p>
     </aside>
   );
@@ -966,21 +970,21 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       <PageBar stream={stream} />
       <main className="page-body">
         <PageHeader
-          title="Racks"
+          title={tr("Racks")}
           sub={
             racks && racks.length > 0
-              ? `${counts} · ${mounted.size} linked to a device · ${typed} cable${typed === 1 ? "" : "s"}`
-              : edits ? "Draw your racks and mount your hardware in them." : ""
+              ? `${counts} · ${tr("{n} linked to a device", { n: mounted.size })} · ${tn(typed, "{n} cable", "{n} cables")}`
+              : edits ? tr("Draw your racks and mount your hardware in them.") : ""
           }
         >
           <PortMapMenu />
           {edits && !cabling && (
             <>
-              <button onClick={callPalette} disabled={!racks?.length} title="Show the list to drag hardware from">
-                <Icon name="plus" size={16} /> Add hardware
+              <button onClick={callPalette} disabled={!racks?.length} title={tr("Show the list to drag hardware from")}>
+                <Icon name="plus" size={16} /> {tr("Add hardware")}
               </button>
               <button className="primary" onClick={() => setRackForm("new")}>
-                <Icon name="rack" size={16} /> New rack
+                <Icon name="rack" size={16} /> {tr("New rack")}
               </button>
             </>
           )}
@@ -989,7 +993,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           <p className="error" role="alert">
             {err}{" "}
             <button className="linklike" onClick={() => setErr("")}>
-              dismiss
+              {tr("dismiss")}
             </button>
           </p>
         )}
@@ -998,7 +1002,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             <span className="dot dot-up" /> {toast.text}
             {toast.undo && undo && (
               <button className="linklike" onClick={() => void undoLast()}>
-                Undo
+                {tr("Undo")}
               </button>
             )}
           </div>
@@ -1006,59 +1010,59 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
 
         {racks && racks.length > 0 && (
           <div className="rk-toolbar">
-            {edits && <span className="seg rk-mode" role="group" aria-label="Mode">
-              <button aria-pressed={mode === "view"} onClick={() => setMode("view")} title="Look: click hardware for its health, power and cables">
-                <Icon name="eye" size={15} /> View
+            {edits && <span className="seg rk-mode" role="group" aria-label={tr("Mode")}>
+              <button aria-pressed={mode === "view"} onClick={() => setMode("view")} title={tr("Look: click hardware for its health, power and cables")}>
+                <Icon name="eye" size={15} /> {tr("View")}
               </button>
-              <button aria-pressed={mode === "arrange"} onClick={() => setMode("arrange")} title="Mount, move and edit hardware">
-                <Icon name="rack" size={15} /> Arrange hardware
+              <button aria-pressed={mode === "arrange"} onClick={() => setMode("arrange")} title={tr("Mount, move and edit hardware")}>
+                <Icon name="rack" size={15} /> {tr("Arrange hardware")}
               </button>
-              <button aria-pressed={cabling} onClick={() => setMode("cabling")} title="Hardware locked: zoom, pan and patch cables">
-                <Icon name="cable" size={15} /> Cabling
+              <button aria-pressed={cabling} onClick={() => setMode("cabling")} title={tr("Hardware locked: zoom, pan and patch cables")}>
+                <Icon name="cable" size={15} /> {tr("Cabling")}
               </button>
             </span>}
-            {rails.length > 0 && <span className="seg" role="group" aria-label="Side of the racks">
+            {rails.length > 0 && <span className="seg" role="group" aria-label={tr("Side of the racks")}>
               <button aria-pressed={face === "front"} onClick={() => setFace("front")}>
-                Front
+                {tr("Front")}
               </button>
-              <button aria-pressed={face === "rear"} onClick={() => setFace("rear")} title="From behind: patch panel backs, servers' network ports and rear-mounted gear">
-                Rear
+              <button aria-pressed={face === "rear"} onClick={() => setFace("rear")} title={tr("From behind: patch panel backs, servers' network ports and rear-mounted gear")}>
+                {tr("Rear")}
               </button>
             </span>}
-            {edits && <button className="small-btn" disabled={!undo} onClick={() => void undoLast()} title={undo ? `Undo: ${undo.what} (Ctrl+Z)` : "Nothing to undo"}>
-              <Icon name="undo" size={15} /> Undo
+            {edits && <button className="small-btn" disabled={!undo} onClick={() => void undoLast()} title={undo ? tr("Undo: {what} (Ctrl+Z)", { what: undo.what }) : tr("Nothing to undo")}>
+              <Icon name="undo" size={15} /> {tr("Undo")}
             </button>}
             {cabling ? (
               <>
                 <ZoomControl pz={pz} fitView={fitView} />
-                <span className="seg" role="group" aria-label="Color cables by">
-                  <button aria-pressed={colorMode === "speed"} onClick={() => setColorMode("speed")} title="Color by link speed; line by cable type">
-                    Speed &amp; type
+                <span className="seg" role="group" aria-label={tr("Color cables by")}>
+                  <button aria-pressed={colorMode === "speed"} onClick={() => setColorMode("speed")} title={tr("Color by link speed; line by cable type")}>
+                    {tr("Speed & type")}
                   </button>
-                  <button aria-pressed={colorMode === "color"} onClick={() => setColorMode("color")} title="Each cable in its own color">
-                    Cable color
+                  <button aria-pressed={colorMode === "color"} onClick={() => setColorMode("color")} title={tr("Each cable in its own color")}>
+                    {tr("Cable color")}
                   </button>
                 </span>
                 <label className="check">
-                  <input type="checkbox" checked={showFound} onChange={(e) => toggleFound(e.target.checked)} /> Discovered links
+                  <input type="checkbox" checked={showFound} onChange={(e) => toggleFound(e.target.checked)} /> {tr("Discovered links")}
                 </label>
                 <span className="spacer" />
                 <span className="muted small rk-hint-inline">
-                  {touch ? "Pinch to zoom · drag to move around · tap a port to patch" : "Scroll to zoom · drag to move around · click a port to patch"}
+                  {touch ? tr("Pinch to zoom · drag to move around · tap a port to patch") : tr("Scroll to zoom · drag to move around · click a port to patch")}
                 </span>
               </>
             ) : (
               <>
                 <label className="check">
-                  <input type="checkbox" checked={showCables} onChange={(e) => toggleCables(e.target.checked)} /> Show cables
+                  <input type="checkbox" checked={showCables} onChange={(e) => toggleCables(e.target.checked)} /> {tr("Show cables")}
                 </label>
                 {showCables && (
                   <label className="check">
-                    <input type="checkbox" checked={showFound} onChange={(e) => toggleFound(e.target.checked)} /> Discovered links
+                    <input type="checkbox" checked={showFound} onChange={(e) => toggleFound(e.target.checked)} /> {tr("Discovered links")}
                   </label>
                 )}
                 <label className="rk-color">
-                  Color by
+                  {tr("Color by")}
                   <select value={tinting} onChange={(e) => setTinting(e.target.value as Tinting)}>
                     {(Object.keys(tintNames) as Tinting[]).map((t) => (
                       <option key={t} value={t}>
@@ -1070,8 +1074,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                 <span className="spacer" />
                 <form className="rk-search rk-findbox" role="search" onSubmit={(e) => (e.preventDefault(), goHit())}>
                   <Icon name="search" size={15} />
-                  <input type="search" placeholder="Find in the racks" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find in the racks" title="Name, model, address or rack. Enter goes to the next one." />
-                  {q.trim() && <span className="muted small">{hits.length ? `${hits.length} found` : "none"}</span>}
+                  <input type="search" placeholder={tr("Find in the racks")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Find in the racks")} title={tr("Name, model, address or rack. Enter goes to the next one.")} />
+                  {q.trim() && <span className="muted small">{hits.length ? tr("{n} found", { n: hits.length }) : "none"}</span>}
                 </form>
               </>
             )}
@@ -1080,10 +1084,10 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
         {racks && racks.length === 0 ? (
           <section className="card empty">
             <Icon name="rack" size={44} />
-            <h3>No racks yet</h3>
-            {edits && <><p>Create a rack (a full 19″ rack or a 10″ mini rack) or a media box, say how big it is, then drag your hardware into it.</p>
+            <h3>{tr("No racks yet")}</h3>
+            {edits && <><p>{tr("Create a rack (a full 19″ rack or a 10″ mini rack) or a media box, say how big it is, then drag your hardware into it.")}</p>
             <button className="primary" onClick={() => setRackForm("new")}>
-              <Icon name="plus" size={16} /> Create your first rack
+                <Icon name="plus" size={16} /> {tr("Create your first rack")}
             </button></>}
           </section>
         ) : (
@@ -1107,7 +1111,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                 {rackViews}
               </div>
               {dockOpen ? (
-                <aside className="rk-dock" data-nopan aria-label="Cabling panel">
+                <aside className="rk-dock" data-nopan aria-label={tr("Cabling panel")}>
                   {building ? (
                     <RouteBuilder
                       start={building.start}
@@ -1140,7 +1144,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                       colors={colors}
                       ends={[
                         `${itemName(allItems.get(wireEdit.a.item), byId)}, ${portText(wireEdit.a.item, wireEdit.a.port)}`,
-                        wireEdit.b ? `${itemName(allItems.get(wireEdit.b.item), byId)}, ${portText(wireEdit.b.item, wireEdit.b.port)}` : `leaves the rack: ${wireEdit.exit}`,
+                        wireEdit.b ? `${itemName(allItems.get(wireEdit.b.item), byId)}, ${portText(wireEdit.b.item, wireEdit.b.port)}` : tr("leaves the rack: {where}", { where: wireEdit.exit ?? "" }),
                       ]}
                       portChoices={portChoices}
                       portText={portText}
@@ -1165,17 +1169,17 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                   ) : (
                     <div className="dock-body">
                       <header className="dock-head">
-                        <h3>{pending ? "Cable in hand" : "Cabling"}</h3>
-                        <button className="icon-btn ghost" onClick={() => setDockOpen(false)} title="Hide this panel" aria-label="Hide panel">
+                        <h3>{pending ? tr("Cable in hand") : tr("Cabling")}</h3>
+                        <button className="icon-btn ghost" onClick={() => setDockOpen(false)} title={tr("Hide this panel")} aria-label={tr("Hide panel")}>
                           <Icon name="chevronRight" size={16} />
                         </button>
                       </header>
                       {pending ? (
                         <div className="dock-step">
                           <p>
-                            From <strong>{pendingName}</strong>.
+                            {rich("From {port}.", { port: <strong>{pendingName}</strong> })}
                           </p>
-                          <p className="muted">Click the port at the other end, in any rack. Esc cancels.</p>
+                          <p className="muted">{tr("Click the port at the other end, in any rack. Esc cancels.")}</p>
                           <button
                             className="primary"
                             onClick={() => {
@@ -1183,10 +1187,10 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                               setPending(null);
                             }}
                           >
-                            Build a full route from here…
+                            {tr("Build a full route from here…")}
                           </button>
                           {exitText === null ? (
-                            <button onClick={() => setExitText({ text: "" })}>It leaves the rack…</button>
+                            <button onClick={() => setExitText({ text: "" })}>{tr("It leaves the rack…")}</button>
                           ) : (
                             <form
                               className="dock-exit"
@@ -1198,63 +1202,62 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                               <ExitTo value={exitText} onChange={setExitText} near={nearOf({ item: pending.item, port: pending.key })} nodes={nodes} mounted={mountedIds} />
                               <span className="row">
                                 <button type="submit" className="primary" disabled={!exitReady(exitText)}>
-                                  Add cable
+                                  {tr("Add cable")}
                                 </button>
                                 <button type="button" onClick={() => setExitText(null)}>
-                                  Back
+                                  {tr("Back")}
                                 </button>
                               </span>
                             </form>
                           )}
                           <button className="linklike" onClick={() => setPending(null)}>
-                            Cancel this cable
+                            {tr("Cancel this cable")}
                           </button>
                         </div>
                       ) : (
                         <>
                         <button className="primary rb-open" onClick={() => setBuilding({})}>
-                          <Icon name="cable" size={16} /> New cable route…
+                            <Icon name="cable" size={16} /> {tr("New cable route…")}
                         </button>
                         <ol className="dock-how">
-                          <li>Click a free port to pick up a cable, then click the port it goes to.</li>
-                          <li>Click a cable, or a port that has one, to edit, re-plug or remove it.</li>
-                          <li>Click a grey discovered link to say how it really runs (through a patch panel, out of the rack).</li>
+                            <li>{tr("Click a free port to pick up a cable, then click the port it goes to.")}</li>
+                            <li>{tr("Click a cable, or a port that has one, to edit, re-plug or remove it.")}</li>
+                            <li>{tr("Click a grey discovered link to say how it really runs (through a patch panel, out of the rack).")}</li>
                           <li>
-                            <strong>New cable route</strong> lays a whole run by hand (switch → patch panel → server), for cables that are
-                            plugged in but have no link yet.
+                              {rich("{name} lays a whole run by hand (switch → patch panel → server), for cables that are plugged in but have no link yet.", { name: <strong>{tr("New cable route")}</strong> })}
                           </li>
                         </ol>
                         </>
                       )}
                       <div className="field">
-                        <span className="field-label">New cables</span>
-                        <span className="swatches" role="group" aria-label="New cable color">
+                        <span className="field-label">{tr("New cables")}</span>
+                        <span className="swatches" role="group" aria-label={tr("New cable color")}>
                           {colors.map((c) => (
-                            <button key={c} className="sw" aria-pressed={color === c} title={c} style={{ background: cableHex[c] }} onClick={() => setColor(c)} />
+                            <button key={c} className="sw" aria-pressed={color === c} title={colorNames[c] ?? c} style={{ background: cableHex[c] }} onClick={() => setColor(c)} />
                           ))}
                         </span>
                       </div>
                       {face === "front" && <div className="field">
-                        <span className="field-label">Patch panel clicks go to its</span>
-                        <span className="seg" role="group" aria-label="Patch panel side">
+                        <span className="field-label">{tr("Patch panel clicks go to its")}</span>
+                        <span className="seg" role="group" aria-label={tr("Patch panel side")}>
                           <button aria-pressed={side === "front"} onClick={() => setSide("front")}>
-                            Front
+                            {tr("Front")}
                           </button>
                           <button aria-pressed={side === "back"} onClick={() => setSide("back")}>
-                            Back
+                            {tc("side", "Back")}
                           </button>
                         </span>
                       </div>}
                       <p className="muted small">
-                        {typed} cable{typed === 1 ? "" : "s"} described{showFound ? ` · ${found} discovered link${found === 1 ? "" : "s"} not routed yet` : ""}.
+                        {[tn(typed, "{n} cable described", "{n} cables described"), showFound && tn(found, "{n} discovered link not routed yet", "{n} discovered links not routed yet")].filter(Boolean).join(" · ")}.
                       </p>
                       <CableLegend mode={colorMode} />
                     </div>
                   )}
                 </aside>
               ) : (
-                <button className="rk-dock-tab" data-nopan onClick={() => setDockOpen(true)} title="Show the cabling panel">
-                  <Icon name="cable" size={16} /> Panel
+                <button className="rk-dock-tab" data-nopan onClick={() => setDockOpen(true)} title={tr("Show the cabling panel")}>
+                  <Icon name="cable" size={16} /> {tr("Panel")}
                 </button>
               )}
             </div>
@@ -1311,7 +1314,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             setRackForm(null);
             await loadRacks();
             if (mode === "view") setMode("arrange"); // the next step is putting hardware in it
-            say(`${form === "box" ? "Media box" : "Rack"} “${name}” created.`);
+            say(form === "box" ? tr("Media box “{name}” created.", { name }) : tr("Rack “{name}” created.", { name }));
           }}
           onStore={async (name, units, width) => {
             if (rackForm === "new") return;
@@ -1327,7 +1330,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                   await api.removeRack(rack.id);
                   setRackForm(null);
                   await loadRacks();
-                  say(rack.items.some((it) => it.device_id) ? "Rack removed. Its linked devices are back in the list." : "Rack removed.", true);
+                say(rack.items.some((it) => it.device_id) ? tr("Rack removed. Its linked devices are back in the list.") : tr("Rack removed."), true);
                 }
           }
         />
@@ -1360,7 +1363,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             setDraft(null);
             await loadRacks();
             void loadNodes();
-            say(draft.id ? "Saved." : "Mounted.");
+            say(draft.id ? tr("Saved.") : tr("Mounted."));
           }}
           onStore={async (it, ctl, was) => {
             if (!draft.id) return;
@@ -1380,7 +1383,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                   await api.unmount(draft.id!);
                   setDraft(null);
                   await loadRacks();
-                  say("Removed from the rack.", true);
+                say(tr("Removed from the rack."), true);
                 }
               : undefined
           }
@@ -1438,18 +1441,18 @@ function useFitWidth(phone: boolean) {
 function ZoomControl({ pz, fitView }: { pz: PanZoom; fitView: (how: "all" | "width") => void }) {
   const s = useZoom(pz);
   return (
-    <span className="zoomctl" role="group" aria-label="Zoom">
-      <button className="icon-btn ghost" onClick={() => pz.zoomBy(1 / 1.25)} disabled={s <= MIN_ZOOM + 0.001} title="Zoom out (−)" aria-label="Zoom out">
+    <span className="zoomctl" role="group" aria-label={tr("Zoom")}>
+      <button className="icon-btn ghost" onClick={() => pz.zoomBy(1 / 1.25)} disabled={s <= MIN_ZOOM + 0.001} title={tr("Zoom out (−)")} aria-label={tr("Zoom out")}>
         −
       </button>
-      <button className="zoompct" onClick={() => fitView("width")} title="Fit the racks' width">
+      <button className="zoompct" onClick={() => fitView("width")} title={tr("Fit the racks' width")}>
         {Math.round(s * 100)}%
       </button>
-      <button className="icon-btn ghost" onClick={() => pz.zoomBy(1.25)} disabled={s >= MAX_ZOOM - 0.001} title="Zoom in (+)" aria-label="Zoom in">
+      <button className="icon-btn ghost" onClick={() => pz.zoomBy(1.25)} disabled={s >= MAX_ZOOM - 0.001} title={tr("Zoom in (+)")} aria-label={tr("Zoom in")}>
         +
       </button>
-      <button className="ghost small-btn" onClick={() => fitView("all")} title="Show every rack whole (0)">
-        Fit
+      <button className="ghost small-btn" onClick={() => fitView("all")} title={tr("Show every rack whole (0)")}>
+        {tr("Fit")}
       </button>
     </span>
   );
@@ -1475,16 +1478,16 @@ function DeviceList({ nodes, lookOf, onDrag, onTouchDrag, onEnd, onMount }: {
     <>
       <div className="rk-search">
         <Icon name="search" size={15} />
-        <input type="search" placeholder="Find a device (name, model, IP)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a device" />
+        <input type="search" placeholder={tr("Find a device (name, model, IP)")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Find a device")} />
       </div>
       {list.length === 0 ? (
-        <p className="muted small">{q ? "No match." : "Every device is in a rack."}</p>
+        <p className="muted small">{q ? tr("No match.") : tr("Every device is in a rack.")}</p>
       ) : (
         <ul className="rk-list">
           {list.map((n) => {
             const f = lookOf(n);
             return (
-              <li key={n.id} className="rk-dev" onTouchStart={(e) => onTouchDrag(e, n)} draggable={!matches(TOUCH)} onDragStart={(e) => onDrag(e, n)} onDragEnd={onEnd} title="Drag onto a rack">
+              <li key={n.id} className="rk-dev" onTouchStart={(e) => onTouchDrag(e, n)} draggable={!matches(TOUCH)} onDragStart={(e) => onDrag(e, n)} onDragEnd={onEnd} title={tr("Drag onto a rack")}>
                 <Icon name="grip" size={14} className="grip" />
                 <DeviceIcon d={n} className={`node-icon node-${n.kind}`} />
                 <span className="rk-dev-text">
@@ -1495,8 +1498,8 @@ function DeviceList({ nodes, lookOf, onDrag, onTouchDrag, onEnd, onMount }: {
                   <span className="rk-dev-sub">{f.preset ? presetById.get(f.preset)!.name : n.model_name || n.model || n.mgmt_ip || kindLabel[n.kind]}</span>
                 </span>
                 <span className="u">{f.height}U</span>
-                <button onClick={() => onMount(n)} aria-label={`Mount ${n.name}`}>
-                  Mount
+                <button onClick={() => onMount(n)} aria-label={tr("Mount {name}", { name: n.name })}>
+                  {tr("Mount")}
                 </button>
               </li>
             );
@@ -1505,7 +1508,8 @@ function DeviceList({ nodes, lookOf, onDrag, onTouchDrag, onEnd, onMount }: {
       )}
       {!s && hidden > 0 && (
         <label className="small rk-all">
-          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Also show clients and other devices ({hidden}), e.g. a networked UPS, PDU or iDRAC
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />{" "}
+          {tr("Also show clients and other devices ({n}), e.g. a networked UPS, PDU or iDRAC", { n: hidden })}
         </label>
       )}
     </>
@@ -1531,7 +1535,7 @@ function Looks({ onDrag, onTouchDrag, onEnd, onPick, q, category, exact }: Looks
   const list = presets.filter((p) => !lib.byId.has(exactOf[p.id]?.gear ?? "") && (!cat || p.category === cat || p.category === "mini") && (!s || `${p.vendor ?? ""} ${p.name} ${kindNames[p.kind]}`.toLowerCase().includes(s)));
   return (
     <>
-      {list.length > 0 && <h4 className="gear-more">Simple looks, when the exact model isn't here</h4>}
+      {list.length > 0 && <h4 className="gear-more">{tr("Simple looks, when the exact model isn't here")}</h4>}
       <ul className="rk-list lib">
         {list.map((p) => (
           <li
@@ -1545,7 +1549,7 @@ function Looks({ onDrag, onTouchDrag, onEnd, onPick, q, category, exact }: Looks
             onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onPick(p)}
             tabIndex={0}
             role="button"
-            title="Drag onto a rack, or click"
+            title={tr("Drag onto a rack, or click")}
           >
             <span className="lib-thumb" aria-hidden="true">
               <span className="rk-item" style={{ height: Math.min(p.height, 2) * 16 }}>
@@ -1563,13 +1567,13 @@ function Looks({ onDrag, onTouchDrag, onEnd, onPick, q, category, exact }: Looks
               <span className="rk-dev-name">{p.vendor ? `${p.vendor} ${p.name}` : p.name}</span>
               <span className="rk-dev-sub">
                 {kindNames[p.kind]}
-                {p.width === 10 ? " · 10″" : p.width === 0 ? " · 10″ or 19″" : ""}
+                {p.width === 10 ? " · 10″" : p.width === 0 ? ` · ${tr("10″ or 19″")}` : ""}
               </span>
             </span>
-            <span className="u">{p.height}U</span>
+            <span className="u">{tr("{n}U", { n: p.height })}</span>
           </li>
         ))}
-        {list.length === 0 && exact === 0 && <li className="muted small">No simple look matches either. Pick “Other device” and type the model.</li>}
+        {list.length === 0 && exact === 0 && <li className="muted small">{tr("No simple look matches either. Pick “Other device” and type the model.")}</li>}
       </ul>
     </>
   );
@@ -1656,7 +1660,7 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
           if (e.key === "Enter" || e.key === " ") (e.preventDefault(), onItem(it));
           else if (!viewing && !it.shelf_id && (e.key === "ArrowUp" || e.key === "ArrowDown")) (e.preventDefault(), onStep(it, e.key === "ArrowUp"));
         }}
-        title={`${name} · ${spot(r, it.position, it.height, it)}${node ? ` · ${st}${trouble && trouble !== st ? `, ${trouble}` : ""}` : ""}${tint ? ` · ${tint.text}` : ""}${locked || viewing ? "" : "\nDrag to move, click to edit"}`}
+        title={`${name} · ${spot(r, it.position, it.height, it)}${node && st ? ` · ${statusWord(st)}${trouble && trouble !== statusWord(st) ? `, ${trouble}` : ""}` : ""}${tint ? ` · ${tint.text}` : ""}${locked || viewing ? "" : `\n${tr("Drag to move, click to edit")}`}`}
       >
         {children}
         {tint && (
@@ -1704,31 +1708,31 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
   };
 
   return (
-    <section className={`rk ${narrow ? "mini" : ""} ${boxed ? "box" : ""} ${locked ? "locked" : ""}`} data-rack={r.id} style={{ width: W }} aria-label={`${boxed ? "Media box" : "Rack"} ${r.name}`}>
+    <section className={`rk ${narrow ? "mini" : ""} ${boxed ? "box" : ""} ${locked ? "locked" : ""}`} data-rack={r.id} style={{ width: W }} aria-label={boxed ? tr("Media box {name}", { name: r.name }) : tr("Rack {name}", { name: r.name })}>
       <div className="rk-head">
         <h2>{r.name}</h2>
         <span className="muted">
           {narrow ? "10″ · " : ""}
-          {boxed ? `${r.units} holes` : `${r.units}U`} · {r.units - used} free
+          {boxed ? tn(r.units, "{n} hole", "{n} holes") : tr("{n}U", { n: r.units })} · {tr("{n} free", { n: r.units - used })}
         </span>
         <span className="rk-tools">
-          {edits && <a className="icon-btn ghost" href={href({ page: "showcase", what: `rack:${r.id}` })} title="A picture of this rack to share (Showcase)" aria-label={`Picture of rack ${r.name}`}>
+          {edits && <a className="icon-btn ghost" href={href({ page: "showcase", what: `rack:${r.id}` })} title={tr("A picture of this rack to share (Showcase)")} aria-label={tr("Picture of rack {name}", { name: r.name })}>
             <Icon name="share" size={16} />
           </a>}
           {edits && !locked && (
-            <button className="icon-btn ghost" onClick={onEdit} title={boxed ? "Rename, resize or remove this box" : "Rename, resize or remove this rack"} aria-label={`Edit rack ${r.name}`}>
+            <button className="icon-btn ghost" onClick={onEdit} title={boxed ? tr("Rename, resize or remove this box") : tr("Rename, resize or remove this rack")} aria-label={tr("Edit rack {name}", { name: r.name })}>
               <Icon name="edit" size={16} />
             </button>
           )}
         </span>
       </div>
-      <div className="rk-meter" title={`${used} of ${r.units} ${boxed ? "holes" : "U"} used`}>
+      <div className="rk-meter" title={boxed ? tr("{used} of {total} holes used", { used, total: r.units }) : tr("{used} of {total} U used", { used, total: r.units })}>
         <span style={{ width: `${(used / r.units) * 100}%` }} />
       </div>
       <div className="rk-cab" style={{ ["--u" as string]: `${U}px` }}>
         <div className="rk-body">
           {/* Numbered both ways: from the bottom on the left, from the top on the right. */}
-          <div className="rk-nums" aria-hidden="true" title="Counted from the bottom">
+          <div className="rk-nums" aria-hidden="true" title={tr("Counted from the bottom")}>
             {rows.map((i) => (
               <span key={i}>{r.units - i}</span>
             ))}
@@ -1750,7 +1754,7 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
                     // By mouse or finger, the third clicked; from the keyboard the form picks.
                     const at = e.currentTarget.getBoundingClientRect();
                     onFree(u, boxed && e.detail ? thirdAt((e.clientX - at.left) / at.width) : undefined);
-                  }} aria-label={`Mount something at ${spot(r, u, 1)} of ${r.name}${face === "rear" ? ", rear" : ""}`}>
+                  }} aria-label={face === "rear" ? tr("Mount something at {place} of {rack}, rear", { place: spot(r, u, 1), rack: r.name }) : tr("Mount something at {place} of {rack}", { place: spot(r, u, 1), rack: r.name })}>
                     + {spot(r, u, 1)}
                   </button>
                 ))}
@@ -1765,17 +1769,17 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
                 // Shallow gear on the other side: only a hint, the units here are free.
                 return [
                   <div key={it.id} data-item={it.id} className="rk-ghost" style={{ bottom: (it.position - 1) * U + 1, height: it.height * U - 2 }}>
-                    {it.label || (it.device_id && byId.get(it.device_id)?.name) || modelText(it, lookOf(it))} · {sideOf(it) === "rear" ? "on the rear" : "on the front"}
+                    {it.label || (it.device_id && byId.get(it.device_id)?.name) || modelText(it, lookOf(it))} · {sideOf(it) === "rear" ? tr("on the rear") : tr("on the front")}
                   </div>,
                 ];
               })}
             {hover && (
               <div className={`rk-slot ${hover.ok ? "drop-ok" : "drop-bad"}`} style={{ bottom: (hover.position - 1) * U, height: hover.height * U, ...(boxed && !hover.shelf ? { ...boxDraw({ mount: hover.mount, across: hover.across, cols: hover.cols }, undefined), right: "auto" } : {}) }} aria-hidden="true">
-                {hover.ok && (hover.swap || hover.shelf) && <b>{hover.swap ? "Swap" : "Put on the shelf"}</b>}
+                {hover.ok && (hover.swap || hover.shelf) && <b>{hover.swap ? tr("Swap") : tr("Put on the shelf")}</b>}
               </div>
             )}
           </div>
-          <div className="rk-nums" aria-hidden="true" title={boxed ? "Holes, counted from the bottom" : "Counted from the top"}>
+          <div className="rk-nums" aria-hidden="true" title={boxed ? tr("Holes, counted from the bottom") : tr("Counted from the top")}>
             {rows.map((i) => (
               <span key={i}>{boxed ? r.units - i : i + 1}</span>
             ))}
@@ -1841,47 +1845,47 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
     onClose();
   };
   return (
-    <Modal title={rack ? `Edit ${rack.name}` : boxed ? "New media box" : "New rack"} onClose={close}>
+    <Modal title={rack ? tr("Edit {name}", { name: rack.name }) : boxed ? tr("New media box") : tr("New rack")} onClose={close}>
       {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setName(""), setWidth(19), setUnits(12), setBoxed(false))} />}
       <form onSubmit={submit}>
         <div className="form-grid">
           <label className="wide">
-            Name
-            <input autoFocus value={name} maxLength={80} placeholder="e.g. Main rack, Closet, Desk mini rack" onChange={(e) => setName(e.target.value)} />
+            {tr("Name")}
+            <input autoFocus value={name} maxLength={80} placeholder={tr("e.g. Main rack, Closet, Desk mini rack")} onChange={(e) => setName(e.target.value)} />
           </label>
           <div className="wide field">
-            <span className="field-label">Type</span>
+            <span className="field-label">{tr("Type")}</span>
             <span className="choice">
               <button type="button" aria-pressed={!boxed && width === 19} disabled={!!rack && boxed} onClick={() => pickType(19, false)}>
-                <strong>19″ rack</strong>
-                <small>Standard server rack or wall cabinet</small>
+                <strong>{tr("19″ rack")}</strong>
+                <small>{tr("Standard server rack or wall cabinet")}</small>
               </button>
               <button type="button" aria-pressed={!boxed && width === 10} disabled={!!rack && boxed} onClick={() => pickType(10, false)}>
-                <strong>10″ mini rack</strong>
-                <small>DeskPi RackMate, GeeekPi, Project Mini Rack</small>
+                <strong>{tr("10″ mini rack")}</strong>
+                <small>{tr("DeskPi RackMate, GeeekPi, Project Mini Rack")}</small>
               </button>
               <button type="button" aria-pressed={boxed} disabled={!!rack && !boxed} onClick={() => pickType(19, true)}>
-                <strong>Media box</strong>
-                <small>In-wall structured enclosure with a row of holes</small>
+                <strong>{tr("Media box")}</strong>
+                <small>{tr("In-wall structured enclosure with a row of holes")}</small>
               </button>
             </span>
           </div>
           <label className="wide">
-            {boxed ? "Holes in one column" : "Height in rack units (U)"}
+            {boxed ? tr("Holes in one column") : tr("Height in rack units (U)")}
             <span className="row" style={{ margin: 0 }}>
-              <input type="number" className="num" min={Math.max(1, top)} max={maxUnits} value={units || ""} onChange={(e) => setUnits(Math.floor(Number(e.target.value)) || 0)} aria-label={boxed ? "Holes" : "Rack units"} />
+              <input type="number" className="num" min={Math.max(1, top)} max={maxUnits} value={units || ""} onChange={(e) => setUnits(Math.floor(Number(e.target.value)) || 0)} aria-label={boxed ? tr("Holes") : tr("Rack units")} />
               <span className="muted small">
                 {boxed
-                  ? `1 to ${maxUnits} holes, counted from the bottom (a 28″ box has ${DEFAULT_HOLES})${top > 0 ? ` · at least ${top}, something is mounted there` : ""}`
-                  : `1 to ${maxUnits} U${top > 0 ? ` · at least ${top}U, something is mounted at U${top}` : ""}`}
+                  ? `${tr("1 to {max} holes, counted from the bottom (a 28″ box has {usual})", { max: maxUnits, usual: DEFAULT_HOLES })}${top > 0 ? ` · ${tr("at least {n}, something is mounted there", { n: top })}` : ""}`
+                  : `${tr("1 to {max} U", { max: maxUnits })}${top > 0 ? ` · ${tr("at least {n}U, something is mounted at U{n}", { n: top })}` : ""}`}
               </span>
             </span>
-            <span className="presets" role="group" aria-label="Common sizes">
+            <span className="presets" role="group" aria-label={tr("Common sizes")}>
               {(boxed ? [] : sizes[width]!)
                 .filter((p) => p <= maxUnits)
                 .map((p) => (
                   <button type="button" key={p} aria-pressed={units === p} onClick={() => setUnits(p)} disabled={p < top}>
-                    {p}U
+                    {tr("{n}U", { n: p })}
                   </button>
                 ))}
             </span>
@@ -1894,7 +1898,7 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
             ))}
           </span>
           <span>
-            {units > 0 ? `${units}U` : "—"} · about {((Math.max(units, 0) * 44.45) / 10).toFixed(0)} cm of mounting space
+            {units > 0 ? tr("{n}U", { n: units }) : "—"} · {tr("about {cm} cm of mounting space", { cm: ((Math.max(units, 0) * 44.45) / 10).toFixed(0) })}
           </span>
         </div>
         {err && (
@@ -1910,25 +1914,25 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
               disabled={busy}
               onClick={() => void run(onRemove)}
             >
-              <Icon name="trash" size={15} /> Remove rack
+              <Icon name="trash" size={15} /> {tr("Remove rack")}
             </button>
           )}
           <span className="spacer" />
           {rack ? (
             <>
               <SaveStatus state={saver.state} error={saver.error} />
-              {!valid && <span className="warn-text small">Not saved until it has a name and a height that fits.</span>}
+              {!valid && <span className="warn-text small">{tr("Not saved until it has a name and a height that fits.")}</span>}
               <button type="submit" className="primary">
-                Done
+                {tc("button", "Done")}
               </button>
             </>
           ) : (
             <>
-              <button type="button" onClick={() => (draft.clear(), onClose())} title="Close and forget what was typed">
-                Discard
+              <button type="button" onClick={() => (draft.clear(), onClose())} title={tr("Close and forget what was typed")}>
+                {tr("Discard")}
               </button>
               <button type="submit" className="primary" disabled={busy || !valid}>
-                {busy ? "Saving…" : "Create rack"}
+                {busy ? tr("Saving…") : tr("Create rack")}
               </button>
             </>
           )}
@@ -2117,7 +2121,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
   const preview: RackItem = { id: draft.id ?? 0, rack_id: rackId, kind, preset, device_id: deviceId || undefined, label, model, ports, position: 1, height, mount: upright, across: side, cols: input.cols, edge: input.edge };
   const drawn = boxDraw(preview, mm);
   const tall = Math.min(height, 20) * HOLE_PX - 2;
-  const title = draft.id ? `Edit ${label || node?.name || model || p.name}` : node ? `Mount ${node.name}` : "Add hardware";
+  const title = draft.id ? tr("Edit {name}", { name: label || node?.name || model || p.name }) : node ? tr("Mount {name}", { name: node.name }) : tr("Add hardware");
 
   return (
     <Modal title={title} onClose={close}>
@@ -2151,20 +2155,20 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
                 <strong>{gearName(exact)}</strong> <span className="muted">{gearLine(exact, rack.width)}</span>
               </p>
             ) : (
-              <p className="muted">{offer ? "A simple look. The exact model shows every port in its place." : "No exact model chosen."}</p>
+              <p className="muted">{offer ? tr("A simple look. The exact model shows every port in its place.") : tr("No exact model chosen.")}</p>
             )}
             <span className="row">
               {offer && (
                 <button type="button" onClick={() => pickGear(offer, exactOf[preset]?.gear === offer.id ? exactOf[preset]!.parts : {})}>
-                  Use {gearName(offer)}
+                  {tr("Use {name}", { name: gearName(offer) })}
                 </button>
               )}
               <button type="button" onClick={() => setPicking(true)}>
-                {exact ? "Change model" : "Choose an exact model"}
+                {exact ? tr("Change model") : tr("Choose an exact model")}
               </button>
               {exact && (
                 <button type="button" onClick={() => (setGearId(""), setParts({}))}>
-                  Use a simple look
+                  {tr("Use a simple look")}
                 </button>
               )}
             </span>
@@ -2172,16 +2176,16 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           </div>
           {!exact && (
             <label className="wide">
-              Looks like
+              {tr("Looks like")}
               <select value={preset} onChange={(e) => pickPreset(e.target.value)} autoFocus={!draft.id}>
-                <option value="">{!preset && p.match && node ? `Automatic: ${p.vendor ? `${p.vendor} ` : ""}${p.name}` : `Default ${kindNames[kind].toLowerCase()} look`}</option>
+                <option value="">{!preset && p.match && node ? tr("Automatic: {name}", { name: p.vendor ? `${p.vendor} ${p.name}` : p.name }) : tr("Default look ({kind})", { kind: kindNames[kind] })}</option>
                 {categories.map((c) => {
                   const xs = choices.filter((x) => x.category === c.id);
                   return xs.length ? (
                     <optgroup key={c.id} label={c.label}>
                       {xs.map((x) => (
                         <option key={x.id} value={x.id}>
-                          {x.vendor ? `${x.vendor} ${x.name}` : x.name} · {x.height}U
+                          {x.vendor ? `${x.vendor} ${x.name}` : x.name} · {tr("{n}U", { n: x.height })}
                         </option>
                       ))}
                     </optgroup>
@@ -2192,18 +2196,18 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           )}
           <label>
             <span>
-              Name <span className="muted">(optional)</span>
+              {tr("Name")} <span className="muted">{tr("(optional)")}</span>
             </span>
-            <input value={label} maxLength={80} placeholder={node?.name || "e.g. pve-02, Patch A"} onChange={(e) => setLabel(e.target.value)} />
+            <input value={label} maxLength={80} placeholder={node?.name || tr("e.g. pve-02, Patch A")} onChange={(e) => setLabel(e.target.value)} />
           </label>
           <label>
             <span>
-              Model <span className="muted">(optional)</span>
+              {tr("Model")} <span className="muted">{tr("(optional)")}</span>
             </span>
-            <input value={model} maxLength={120} placeholder={p.vendor ? `${p.vendor} ${p.name}` : "e.g. Dell PowerEdge R740"} onChange={(e) => setModel(e.target.value)} />
+            <input value={model} maxLength={120} placeholder={p.vendor ? `${p.vendor} ${p.name}` : tr("e.g. Dell PowerEdge R740")} onChange={(e) => setModel(e.target.value)} />
           </label>
           <label>
-            Type
+            {tr("Type")}
             <select value={kind} onChange={(e) => setKind(e.target.value as RackItemKind)}>
               {(Object.keys(kindNames) as RackItemKind[]).map((k) => (
                 <option key={k} value={k}>
@@ -2214,7 +2218,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           </label>
           {portLooks.has(p.look.t) ? (
             <label>
-              {p.look.t === "pdu" ? "Outlets" : p.look.t === "pi" ? "Boards" : "Ports"}
+              {p.look.t === "pdu" ? tr("Outlets") : p.look.t === "pi" ? tr("Boards") : tr("Ports")}
               <span className="row" style={{ margin: 0 }}>
                 <input
                   type="number"
@@ -2222,7 +2226,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
                   min={0}
                   max={96}
                   value={ports || p.ports || ""}
-                  placeholder="auto"
+                  placeholder={tr("auto")}
                   onChange={(e) => setPorts(Math.max(0, Math.min(96, Math.floor(Number(e.target.value)) || 0)))}
                 />
                 {p.editPorts && (
@@ -2241,15 +2245,15 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           )}
           <div className="wide field">
             <span className="field-label">
-              Linked device <span className="muted">(optional: live status{p.look.t === "switch" || p.look.t === "server" ? " and ports" : ""})</span>
+              {tr("Linked device")} <span className="muted">{p.look.t === "switch" || p.look.t === "server" ? tr("(optional: live status and ports)") : tr("(optional: live status)")}</span>
             </span>
             <span className="row" style={{ margin: 0 }}>
-              <input type="search" placeholder="Filter by name, model or IP" value={devQ} onChange={(e) => setDevQ(e.target.value)} aria-label="Filter devices" style={{ flex: "1 1 150px" }} />
-              <select value={deviceId} onChange={(e) => pickDevice(e.target.value)} style={{ flex: "2 1 220px", minWidth: 0 }} aria-label="Linked device">
-                <option value="">Not linked (offline or not on the network)</option>
+              <input type="search" placeholder={tr("Filter by name, model or IP")} value={devQ} onChange={(e) => setDevQ(e.target.value)} aria-label={tr("Filter devices")} style={{ flex: "1 1 150px" }} />
+              <select value={deviceId} onChange={(e) => pickDevice(e.target.value)} style={{ flex: "2 1 220px", minWidth: 0 }} aria-label={tr("Linked device")}>
+                <option value="">{tr("Not linked (offline or not on the network)")}</option>
                 {linkable.map((n) => (
                   <option key={n.id} value={n.id}>
-                    {n.name || "unnamed"} · {kindLabel[n.kind] ?? n.kind}
+                    {n.name || tr("unnamed")} · {kindLabel[n.kind] ?? n.kind}
                     {n.mgmt_ip ? ` · ${n.mgmt_ip}` : ""}
                     {n.vendor ? ` · ${n.vendor}` : ""}
                   </option>
@@ -2258,7 +2262,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
             </span>
             {node && (
               <span className="muted small">
-                <span className={`dot dot-${statusOf(node)}`} /> {statusText[statusOf(node)]} · <a href={href({ page: "device", id: node.id })}>open device page</a>
+                <span className={`dot dot-${statusOf(node)}`} /> {statusText[statusOf(node)]} · <a href={href({ page: "device", id: node.id })}>{tr("open device page")}</a>
               </span>
             )}
           </div>
@@ -2272,11 +2276,11 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
             />
           )}
           <label>
-            {boxed ? "Media box" : "Rack"}
+            {boxed ? tr("Media box") : tr("Rack")}
             <select value={rackId} onChange={(e) => (setRackId(Number(e.target.value)), setShelfId(0))}>
               {racks.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({isBox(r) ? `${r.units} holes` : `${r.width === 10 ? "10″, " : ""}${r.units}U`})
+                  {r.name} ({isBox(r) ? tn(r.units, "{n} hole", "{n} holes") : `${r.width === 10 ? "10″, " : ""}${tr("{n}U", { n: r.units })}`})
                 </option>
               ))}
             </select>
@@ -2284,9 +2288,9 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           {boxed ? (
             <>
               <label>
-                Rests on
+                {tr("Rests on")}
                 <select value={shelf ? shelf.id : 0} onChange={(e) => setShelfId(Number(e.target.value))} disabled={shelves.length === 0}>
-                  <option value={0}>The backboard</option>
+                  <option value={0}>{tr("The backboard")}</option>
                   {shelves.map((x) => (
                     <option key={x.id} value={x.id}>
                       {itemName(x, new Map(nodes.map((n) => [n.id, n])))}, {spot(rack, x.position, x.height)}
@@ -2297,44 +2301,44 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
               {!shelf && (
                 <>
                   <label>
-                    Lowest hole
+                    {tr("Lowest hole")}
                     <input type="number" className="num" min={1} max={rack.units} value={position || ""} onChange={(e) => setPosition(Math.max(0, Math.floor(Number(e.target.value)) || 0))} />
                   </label>
                   <label>
-                    Highest hole
+                    {tr("Highest hole")}
                     <input type="number" className="num" min={position} max={rack.units} value={position + height - 1 || ""} onChange={(e) => setHeight(Math.max(1, (Math.floor(Number(e.target.value)) || 0) - position + 1))} />
                   </label>
                   {kind !== "shelf" && (
                     <>
                       <label>
-                        Mounted
+                        {tr("Mounted")}
                         <select value={mount} onChange={(e) => (setMount(e.target.value as Mount), setEdge(""), setCols(0))}>
-                          <option value="">Flat (horizontal)</option>
-                          <option value="upright" disabled={holdsThings}>Upright (vertical){holdsThings ? ": take what stands on it off first" : ""}</option>
+                          <option value="">{tr("Flat (horizontal)")}</option>
+                          <option value="upright" disabled={holdsThings}>{holdsThings ? tr("Upright (vertical): take what stands on it off first") : tr("Upright (vertical)")}</option>
                         </select>
                       </label>
                       <label>
-                        Position across
+                        {tr("Position across")}
                         <select value={across} onChange={(e) => setAcross(e.target.value as Across)}>
-                          <option value="left">Left</option>
-                          <option value="">Middle</option>
-                          <option value="right">Right</option>
+                          <option value="left">{tc("side", "Left")}</option>
+                          <option value="">{tr("Middle")}</option>
+                          <option value="right">{tc("side", "Right")}</option>
                         </select>
                       </label>
                       <label>
-                        Width it takes
+                        {tr("Width it takes")}
                         <select value={input.cols} onChange={(e) => setCols(Number(e.target.value))}>
-                          <option value={1}>One third of the box</option>
-                          <option value={2}>Two thirds</option>
-                          <option value={3}>The whole width</option>
+                          <option value={1}>{tr("One third of the box")}</option>
+                          <option value={2}>{tr("Two thirds")}</option>
+                          <option value={3}>{tr("The whole width")}</option>
                         </select>
                       </label>
                       <label>
-                        Ports face
+                        {tr("Ports face")}
                         <select value={edgeOf({ mount: upright, across: side, edge: input.edge })} onChange={(e) => setEdge(e.target.value as Edge)}>
                           {edgesFor(upright).map((x) => (
                             <option key={x} value={x}>
-                              {{ top: "Up", bottom: "Down", left: "Left", right: "Right" }[x]}
+                              {{ top: tc("side", "Up"), bottom: tc("side", "Down"), left: tc("side", "Left"), right: tc("side", "Right") }[x]}
                             </option>
                           ))}
                         </select>
@@ -2347,11 +2351,11 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           ) : (
             <>
           <label>
-            Height (U)
-            <input type="number" className="num" min={1} max={rack.units} value={shelf ? shelf.height : height} disabled={!!shelf} title={shelf ? "The shelf's height" : undefined} onChange={(e) => setHeight(Math.max(1, Math.floor(Number(e.target.value)) || 1))} />
+                {tr("Height (U)")}
+                <input type="number" className="num" min={1} max={rack.units} value={shelf ? shelf.height : height} disabled={!!shelf} title={shelf ? tr("The shelf's height") : undefined} onChange={(e) => setHeight(Math.max(1, Math.floor(Number(e.target.value)) || 1))} />
           </label>
           <label className="wide">
-            Position
+                {tr("Position")}
             <select
               value={shelf ? `s${shelf.id}` : position}
               onChange={(e) => {
@@ -2363,22 +2367,22 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
               }}
               disabled={starts.length === 0 && shelves.length === 0}
             >
-              {starts.length === 0 && <option value={0}>No {height}U space free in this rack</option>}
+                  {starts.length === 0 && <option value={0}>{tr("No {n}U space free in this rack", { n: height })}</option>}
               {shelves.length > 0 && (
-                <optgroup label="On a shelf">
+                    <optgroup label={tr("On a shelf")}>
                   {shelves.map((x) => (
                     <option key={x.id} value={`s${x.id}`}>
-                      On {itemName(x, new Map(nodes.map((n) => [n.id, n])))}, {spot(rack, x.position, x.height)}
-                      {x.id === i.shelf_id ? " (where it is now)" : ""}
+                          {tr("On {name}, {place}", { name: itemName(x, new Map(nodes.map((n) => [n.id, n]))), place: spot(rack, x.position, x.height) })}
+                          {x.id === i.shelf_id ? ` ${tr("(where it is now)")}` : ""}
                     </option>
                   ))}
                 </optgroup>
               )}
-              <optgroup label="In the rack">
+                  <optgroup label={tr("In the rack")}>
                 {starts.map((x) => (
                   <option key={x} value={x}>
                     {spot(rack, x, height)}
-                    {draft.id && !i.shelf_id && x === i.position && rackId === i.rack_id && height === i.height && mountSide === (i.side ?? "front") ? " (where it is now)" : ""}
+                        {draft.id && !i.shelf_id && x === i.position && rackId === i.rack_id && height === i.height && mountSide === (i.side ?? "front") ? ` ${tr("(where it is now)")}` : ""}
                   </option>
                 ))}
               </optgroup>
@@ -2387,18 +2391,18 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
         {!shelf && (
           <>
             <label>
-              Mounted on the
+                    {tr("Mounted on the")}
               <select value={mountSide} onChange={(e) => setMountSide(e.target.value as Face)}>
-                <option value="front">Front rails</option>
-                <option value="rear">Rear rails</option>
+                      <option value="front">{tr("Front rails")}</option>
+                      <option value="rear">{tr("Rear rails")}</option>
               </select>
             </label>
             <label>
-              Depth
+                    {tr("Depth")}
               <select value={depth} onChange={(e) => setDepth(e.target.value as NonNullable<RackItem["depth"]>)}>
-                <option value="">Usual for its type ({fullDepth({ kind }) ? "full" : "shallow"})</option>
-                <option value="full">Full: blocks the other side too</option>
-                <option value="half">Shallow: the other side stays free</option>
+                      <option value="">{fullDepth({ kind }) ? tr("Usual for its type (full)") : tr("Usual for its type (shallow)")}</option>
+                      <option value="full">{tr("Full: blocks the other side too")}</option>
+                      <option value="half">{tr("Shallow: the other side stays free")}</option>
               </select>
             </label>
           </>
@@ -2406,13 +2410,13 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
             </>
           )}
         </div>
-        {full && <p className="warn-text small">That shelf holds {MAX_ON_SHELF} things already.</p>}
+        {full && <p className="warn-text small">{tr("That shelf holds {n} things already.", { n: MAX_ON_SHELF })}</p>}
         {boxed && !shelf && !placed && (
           <p className="warn-text small">
-            {spot(rack, position, height)} {position < 1 || position + height - 1 > rack.units ? `don't fit in ${rack.units} holes` : "aren't free"}.
+            {position < 1 || position + height - 1 > rack.units ? tr("{place} don't fit in {n} holes.", { place: spot(rack, position, height), n: rack.units }) : tr("{place} aren't free.", { place: spot(rack, position, height) })}
           </p>
         )}
-        {!boxed && p.width === 10 && rack.width === 19 && <p className="muted small">This is made for 10″ racks; it's drawn full width here.</p>}
+        {!boxed && p.width === 10 && rack.width === 19 && <p className="muted small">{tr("This is made for 10″ racks; it's drawn full width here.")}</p>}
         {err && (
           <p className="error" role="alert">
             {err}
@@ -2421,27 +2425,27 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
         <div className="form-actions">
           {onRemove && (
             <button type="button" className="danger" disabled={busy} onClick={() => void onRemove()}>
-              <Icon name="trash" size={15} /> Remove from rack
+              <Icon name="trash" size={15} /> {tr("Remove from rack")}
             </button>
           )}
           <span className="spacer" />
           {draft.id ? (
             <>
               <SaveStatus state={saver.state} error={saver.error} />
-              <button type="button" onClick={() => void saver.flush().then(() => onDuplicate({ ...input, id: draft.id! }))} title="Another one like it, not linked to a device">
-                Duplicate
+              <button type="button" onClick={() => void saver.flush().then(() => onDuplicate({ ...input, id: draft.id! }))} title={tr("Another one like it, not linked to a device")}>
+                {tr("Duplicate")}
               </button>
               <button type="submit" className="primary">
-                Done
+                {tc("button", "Done")}
               </button>
             </>
           ) : (
             <>
               <button type="button" onClick={onClose}>
-                Cancel
+                {tr("Cancel")}
               </button>
               <button type="submit" className="primary" disabled={busy || !placed || !!full}>
-                {busy ? "Saving…" : "Mount"}
+                {busy ? tr("Saving…") : tr("Mount")}
               </button>
             </>
           )}
@@ -2471,14 +2475,14 @@ function MgmtField({ kind, value, onChange, host, nodes }: {
   return (
     <label className="wide">
       <span>
-        {name} <span className="muted">(management port: which device on the network it is)</span>
+        {name} <span className="muted">{tr("(management port: which device on the network it is)")}</span>
       </span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Not set</option>
-        {choices.some((c) => c.suggested) && <optgroup label="Likely">{choices.filter((c) => c.suggested).map((c) => opt(c.n))}</optgroup>}
-        <optgroup label="Other devices">{choices.filter((c) => !c.suggested).map((c) => opt(c.n))}</optgroup>
+        <option value="">{tr("Not set")}</option>
+        {choices.some((c) => c.suggested) && <optgroup label={tr("Likely")}>{choices.filter((c) => c.suggested).map((c) => opt(c.n))}</optgroup>}
+        <optgroup label={tr("Other devices")}>{choices.filter((c) => !c.suggested).map((c) => opt(c.n))}</optgroup>
       </select>
-      <span className="muted small">Cables to it are drawn into this server's {name} port, even while the server itself is off.</span>
+      <span className="muted small">{tr("Cables to it are drawn into this server's {name} port, even while the server itself is off.", { name })}</span>
     </label>
   );
 }

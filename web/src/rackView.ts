@@ -1,9 +1,14 @@
 // What the Racks page says about hardware and cables (decision 0111). Pure: no React, no I/O.
 import { isGear, isNetwork, socketFor, socketMap, sockets } from "./gear";
 import type { Asset, CableEnd, ManualDeviceInput, Ports, PowerMeter, PowerReport, Rack, RackCable, RackItem, RackItemInput, RackItemKind, TopoLink, TopoNode } from "./api";
+import { tc, tn, tr } from "./i18n";
 import type { Wire, WireEnd } from "./RackCables";
 import { kindNames, type Preset } from "./hardware";
 import { isBox, sameColumn } from "./boxView";
+
+// "24 ports" and "2U" in a drawing's name, as the language writes them.
+const portsInName = new RegExp(`\\b\\d+(?=${tn(24, "{n} port", "{n} ports").replace("24", "")}\\b)`);
+const unitsInName = `\\b${tr("{n}U", { n: "\\d+" })}\\b`;
 
 /** The model printed on a front: what the user typed, else what the device reports, else the drawing's name with
  * the item's own port count and height ("Switch, 24 ports" drawn with 48 is "Switch, 48 ports"). */
@@ -12,9 +17,9 @@ export function modelText(it: Pick<RackItem, "model" | "ports" | "height"> & Par
   const reported = node?.model_name || node?.model;
   if (reported) return reported;
   if (it.shelf_id && !it.preset && it.kind) return kindNames[it.kind]; // not the default drawing, itself a shelf with a PC
-  let name = it.ports ? preset.name.replace(/\b\d+(?= ports\b)/, String(it.ports)) : preset.name;
-  if (it.cols) name = name.replace(/,? \b\d+U\b/, ""); // in a media box: its height is holes
-  else if (it.height !== preset.height && !it.shelf_id) name = name.replace(/\b\d+U\b/, `${it.height}U`);
+  let name = it.ports ? preset.name.replace(portsInName, String(it.ports)) : preset.name;
+  if (it.cols) name = name.replace(new RegExp(`,? ${unitsInName}`), ""); // in a media box: its height is holes
+  else if (it.height !== preset.height && !it.shelf_id) name = name.replace(new RegExp(unitsInName), tr("{n}U", { n: it.height }));
   return preset.vendor ? `${preset.vendor} ${name}` : name;
 }
 
@@ -32,18 +37,18 @@ export function lampOf(node: TopoNode, ups?: PowerMeter): Lamp {
 
 /** What needs a look on a device, in words ("" = nothing). */
 export function troubleOf(node: TopoNode, ups?: PowerMeter): string {
-  if (!node.present) return "not seen any more";
-  if (node.status === "down") return "down";
+  if (!node.present) return tr("not seen any more");
+  if (node.status === "down") return tc("status", "down");
   if (node.status !== "up") return "";
   const h = node.health;
   const out: string[] = [];
-  if (ups?.state === "on_battery") out.push("on battery");
-  if (ups?.state === "off") out.push("output off");
-  if (ups?.low_battery) out.push("battery low");
-  if (ups?.overload) out.push("overloaded");
-  if (ups?.replace_battery) out.push("replace the battery");
-  if (h?.degraded) out.push(`${h.degraded} degraded`);
-  if (h?.warning) out.push(`${h.warning} warning${h.warning === 1 ? "" : "s"}`);
+  if (ups?.state === "on_battery") out.push(tr("on battery"));
+  if (ups?.state === "off") out.push(tr("output off"));
+  if (ups?.low_battery) out.push(tr("battery low"));
+  if (ups?.overload) out.push(tr("overloaded"));
+  if (ups?.replace_battery) out.push(tr("replace the battery"));
+  if (h?.degraded) out.push(tr("{n} degraded", { n: h.degraded }));
+  if (h?.warning) out.push(tn(h.warning, "{n} warning", "{n} warnings"));
   return out.join(", ");
 }
 
@@ -77,15 +82,18 @@ export function upsScreen(linked: boolean, up: boolean, ups?: PowerMeter): strin
 }
 
 const touches = (c: RackCable, items: Set<number>) => items.has(c.a_item) || (!!c.b_item && items.has(c.b_item));
-const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+/** "a and b", or the one there is. */
+const both = (a: string, b: string) => (a && b ? tr("{a} and {b}", { a, b }) : a || b);
 
 /** The question before an item with cables, or a shelf with things on it, leaves its rack ("" = just do it). */
 export function removeItemQuestion(name: string, id: number, cables: RackCable[], rack?: Rack): string {
   const on = (rack?.items ?? []).filter((it) => it.shelf_id === id);
   const n = cables.filter((c) => touches(c, new Set([id, ...on.map((it) => it.id)]))).length;
   if (!n && !on.length) return "";
-  const lost = [on.length ? `${on.length === 1 ? "thing" : `${on.length} things`} on it` : "", n ? `${n === 1 ? "cable" : `${n} cables`} plugged in${on.length ? "" : "to it"}` : ""].filter(Boolean);
-  return `Remove ${name} from the rack? That also removes the ${lost.join(" and the ")}. You can undo it.`;
+  const things = on.length ? tn(on.length, "the thing on it", "the {n} things on it") : "";
+  const plugged = !n ? "" : things ? tn(n, "the cable plugged in", "the {n} cables plugged in") : tn(n, "the cable plugged into it", "the {n} cables plugged into it");
+  return tr("Remove {name} from the rack? That also removes {what}. You can undo it.", { name, what: both(things, plugged) });
 }
 
 /** The question before a rack is removed: what goes back to the list, and what is deleted. */
@@ -93,12 +101,12 @@ export function removeRackQuestion(rack: Rack, cables: RackCable[]): string {
   const linked = rack.items.filter((it) => it.device_id).length;
   const other = rack.items.length - linked;
   const n = cables.filter((c) => touches(c, new Set(rack.items.map((it) => it.id)))).length;
-  const lost = [other ? count(other, "item that isn't linked to a device", "items that aren't linked to a device") : "", n ? count(n, "cable") : ""].filter(Boolean);
+  const lost = both(other ? tn(other, "{n} item that isn't linked to a device", "{n} items that aren't linked to a device") : "", n ? tn(n, "{n} cable", "{n} cables") : "");
   return [
-    `Remove ${rack.name}?`,
-    linked ? `${count(linked, "linked device")} ${linked === 1 ? "goes" : "go"} back to the list.` : "",
-    lost.length ? `${lost.join(" and ")} ${other + n === 1 ? "is" : "are"} deleted.` : "",
-    linked || lost.length ? "You can undo it." : "",
+    tr("Remove {name}?", { name: rack.name }),
+    linked ? tn(linked, "{n} linked device goes back to the list.", "{n} linked devices go back to the list.") : "",
+    lost ? tn(other + n, "{what} is deleted.", "{what} are deleted.", { what: lost }) : "",
+    linked || lost ? tr("You can undo it.") : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -354,7 +362,7 @@ export function tintsFor(how: Tinting, racks: Rack[], data: { live: Map<string, 
     for (const it of items) {
       const w = draw(it);
       if (w !== undefined) out.set(it.id, { level: (["l1", "l2", "l3", "l4"] as const)[Math.min(3, Math.floor((w / most) * 4))]!, text: `${Math.round(w)} W` });
-      else if (it.device_id) out.set(it.id, { level: "none", text: "not measured" });
+      else if (it.device_id) out.set(it.id, { level: "none", text: tr("not measured") });
     }
   }
   if (how === "ports") {
@@ -367,7 +375,7 @@ export function tintsFor(how: Tinting, racks: Rack[], data: { live: Map<string, 
       if (!total) continue;
       const used = phys.length ? phys.filter((p) => p.oper_up).length : Math.min(total, plugged.get(it.id)?.size ?? 0);
       const share = used / total;
-      out.set(it.id, { level: total < 4 ? "ok" : share >= 0.9 ? "bad" : share >= 0.7 ? "warn" : "ok", text: `${used} / ${total} ports` });
+      out.set(it.id, { level: total < 4 ? "ok" : share >= 0.9 ? "bad" : share >= 0.7 ? "warn" : "ok", text: tr("{used} / {total} ports", { used, total }) });
     }
   }
   if (how === "warranty") {
@@ -375,9 +383,9 @@ export function tintsFor(how: Tinting, racks: Rack[], data: { live: Map<string, 
     for (const it of items) {
       if (!it.device_id) continue;
       const a = byDevice.get(it.device_id);
-      if (!a || a.warranty === "none") out.set(it.id, { level: "none", text: "no date" });
-      else if (a.warranty === "ended") out.set(it.id, { level: "bad", text: "ended" });
-      else out.set(it.id, { level: a.warranty === "ending" ? "warn" : "ok", text: a.warranty_days === undefined ? "covered" : count(a.warranty_days, "day") + " left" });
+      if (!a || a.warranty === "none") out.set(it.id, { level: "none", text: tr("no date") });
+      else if (a.warranty === "ended") out.set(it.id, { level: "bad", text: tr("ended") });
+      else out.set(it.id, { level: a.warranty === "ending" ? "warn" : "ok", text: a.warranty_days === undefined ? tr("covered") : tn(a.warranty_days, "{n} day left", "{n} days left") });
     }
   }
   return out;

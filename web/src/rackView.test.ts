@@ -11,7 +11,7 @@ const node = (x: Partial<TopoNode> = {}): TopoNode => ({ id: "d", name: "d", kin
 const ups = (x: Partial<PowerMeter>): PowerMeter => ({ device_id: "d", device_name: "d", source: "", kind: "ups", name: "u", read_at: "", ...x });
 const cable = (id: number, a: [number, string], b?: [number, string]): RackCable => ({ id, a_item: a[0], a_port: a[1], b_item: b?.[0], b_port: b?.[1], color: "blue" });
 const wire = (key: string, a: [number, string], b?: [number, string], link?: string): Wire => ({
-  key, a: { item: a[0], port: a[1] }, b: b && { item: b[0], port: b[1] }, physical: "", media: "copper", speed: 0, down: false, idle: false, rear: false, title: "",
+  key, a: { item: a[0], port: a[1] }, b: b && { item: b[0], port: b[1] }, physical: "", media: "copper", speed: 0, down: false, idle: false, rear: false, about: "", title: "",
   link: link ? ({ id: link } as TopoLink) : undefined,
 });
 
