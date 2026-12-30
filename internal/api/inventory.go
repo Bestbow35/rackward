@@ -119,6 +119,8 @@ type Topology struct {
 	Links []LinkDTO `json:"links"`
 	// Wireless are the Wi-Fi connections between devices on the map.
 	Wireless []WirelessDTO `json:"wireless"`
+	// Attached are the USB connections between devices on the map.
+	Attached []AttachedDTO `json:"attached"`
 	// WiFiMore counts the devices on the map's access points that aren't shown
 	// without ?wifi=1.
 	WiFiMore  int        `json:"wifi_more"`
@@ -235,6 +237,9 @@ type DeviceDetail struct {
 	// Wireless is the access point this device is on, or, for an access
 	// point, every device on it.
 	Wireless []WirelessDTO `json:"wireless"`
+	// Attached is what this device is plugged into over USB, and what is
+	// plugged into it.
+	Attached []AttachedDTO `json:"attached"`
 }
 
 // DevicePlace is a device's rack (and units) and floor.
@@ -548,6 +553,12 @@ func (ix *index) mapDevices() (cabled, onAir map[string]bool) {
 	for _, m := range ix.st.ManualWiFi {
 		linked[m.DeviceID], linked[m.APID] = true, true
 	}
+	// So is a machine with something on USB; neither end that is gone comes back for it.
+	for _, a := range ix.attached(func(string, string) bool { return true }) {
+		if ix.devices[a.HostID].Present && ix.devices[a.DeviceID].Present {
+			linked[a.HostID], linked[a.DeviceID] = true, true
+		}
+	}
 	cabled = map[string]bool{}
 	for i := range ix.st.Devices {
 		if d := &ix.st.Devices[i]; onMap(d, linked[d.ID]) {
@@ -646,6 +657,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 		}
 	}
 	out.Wireless = ix.wireless(func(ap, d string) bool { return shown[ap] && shown[d] })
+	out.Attached = ix.attached(func(host, d string) bool { return shown[host] && shown[d] })
 	if runs, err := s.data.LastRuns(ctx); err == nil {
 		for _, r := range runs {
 			if out.LastCycle == nil || r.Started.After(*out.LastCycle) {
@@ -772,6 +784,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Links = append(out.Links, ix.deviceLinks(d.ID)...)
 	out.Wireless = ix.wireless(func(ap, dev string) bool { return ap == d.ID || dev == d.ID })
+	out.Attached = ix.attached(func(host, dev string) bool { return host == d.ID || dev == d.ID })
 	for _, g := range ix.guests[d.ID] {
 		out.Guests = append(out.Guests, ix.deviceDTO(g))
 	}
