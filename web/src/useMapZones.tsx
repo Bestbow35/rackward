@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
-import { useReactFlow } from "@xyflow/react";
+import { useReactFlow, type Viewport } from "@xyflow/react";
 import type { MapZone, Point, Topology } from "./api";
 import type { DeviceNode } from "./DeviceNodeView";
+import type { MapEdge } from "./edges";
+import { Icon } from "./Icons";
 import { t } from "./i18n";
 import { NODE_H, NODE_W } from "./layout";
-import { around, editZone, moveZone, removeZone, zoneFrames, zoneNodeID, zoneTree, type ZoneMotion } from "./mapZones";
+import { CablePorts } from "./LinkEdgeView";
+import { around, editZone, moveZone, removeZone, zoneConnections, zoneFrames, zoneNodeID, zoneTree, type ZoneMotion } from "./mapZones";
 import { useCanEdit } from "./role";
 import type { Box } from "./snap";
 import { ZoneEditor } from "./ZoneEditor";
@@ -12,20 +15,33 @@ import type { ZoneActions, ZoneNode } from "./ZoneNodeView";
 
 const EMPTY: MapZone[] = [];
 
+interface Inspection {
+  edge: string;
+  ends: string[];
+  viewport: Viewport;
+}
+
 interface Options {
   topo: Topology | null;
   cards: DeviceNode[];
+  collapsed: ReadonlySet<string>;
+  onFold: (next: Set<string>) => void;
+  stand: (id: string) => string;
+  selected: string | null;
+  problem?: string[];
+  issues: ReadonlySet<string>;
   clearSelection: () => void;
   commit: (zones: MapZone[], moved: Map<string, Point>, label: string, followers?: Map<string, Point>) => void;
 }
 
 /** Frames are a projection of the device layout. Only a completed edit reaches the store. */
-export function useMapZones({ topo, cards, clearSelection, commit }: Options) {
+export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, commit }: Options) {
   const flow = useReactFlow();
   const edits = useCanEdit();
   const zones = topo?.zones ?? EMPTY;
   const [draft, setDraft] = useState<MapZone | null>(null);
   const [motion, setMotion] = useState<ZoneMotion | null>(null);
+  const [inspection, inspect] = useState<Inspection | null>(null);
   const wifi = useMemo(() => {
     const clients = new Set(topo?.nodes.filter((n) => n.wifi_only).map((n) => n.id));
     return new Map(topo?.wireless.filter((w) => clients.has(w.device_id)).map((w) => [w.device_id, w.ap_id]));
@@ -48,15 +64,25 @@ export function useMapZones({ topo, cards, clearSelection, commit }: Options) {
   };
   const preview = motion && project(motion);
   const visible = preview?.zones ?? zones;
-  const tree = useMemo(() => zoneTree(visible, wifi), [visible, wifi]);
+  // Reveal only the branches needed for a trace, a search hit or a problem.
+  // The reader's own folds stay unchanged throughout this detour.
+  const tree = useMemo(() => {
+    const base = zoneTree(visible, wifi, collapsed);
+    if (!collapsed.size) return base;
+    const open = base.reveal([...(inspection?.ends ?? []), ...(problem ?? []), ...(selected ? [selected] : [])]);
+    if (!open.size) return base;
+    return zoneTree(visible, wifi, new Set([...collapsed].filter((id) => !open.has(id))));
+  }, [visible, wifi, collapsed, inspection, selected, problem]);
   const shown = useMemo(() => {
     if (!zones.length) return cards;
+    const targets = inspection?.ends.map(stand);
     return cards.map((n) => {
+      const hidden = tree.hidden.has(n.id) || (!!n.hidden && !targets?.includes(n.id));
       const position = preview?.moved.get(n.id) ?? preview?.followers.get(n.id) ?? n.position;
       const draggable = tree.owner.get(n.id)?.locked ? false : n.draggable;
-      return draggable === n.draggable && position === n.position ? n : { ...n, position, draggable };
+      return hidden === !!n.hidden && draggable === n.draggable && position === n.position ? n : { ...n, hidden, position, draggable };
     });
-  }, [cards, zones, preview, tree]);
+  }, [cards, zones, preview, tree, inspection, stand]);
   const boxes = useMemo(() => {
     const out = new Map<string, Box>();
     if (zones.length || draft) for (const n of shown) {
@@ -72,6 +98,7 @@ export function useMapZones({ topo, cards, clearSelection, commit }: Options) {
 
   const save = (next: MapZone[], label: string, moved = new Map<string, Point>(), followers?: Map<string, Point>) => {
     setDraft(null);
+    inspect(null);
     clearSelection();
     if (edits) commit(next, moved, label, followers);
   };
@@ -107,6 +134,14 @@ export function useMapZones({ topo, cards, clearSelection, commit }: Options) {
   const actions: ZoneActions = {
     edit: (zone) => setDraft(zones.find((z) => z.id === zone.id) ?? null),
     toggle: (zone) => save(zones.map((z) => z.id === zone.id ? { ...z, locked: !z.locked } : z), t("Changed {name}", { name: zone.name })),
+    fold: (zone) => {
+      const next = new Set(zones.filter((z) => collapsed.has(z.id)).map((z) => z.id));
+      if (tree.collapsed.has(zone.id)) next.delete(zone.id);
+      else next.add(zone.id);
+      inspect(null);
+      clearSelection();
+      onFold(next);
+    },
     move: (m, done) => {
       setMotion(done ? null : m);
       if (!done || !m || (!m.dx && !m.dy)) return;
@@ -114,16 +149,59 @@ export function useMapZones({ topo, cards, clearSelection, commit }: Options) {
       save(next.zones, m.resize ? t("Resized zone") : t("Moved zone"), next.moved, next.followers);
     },
   };
-  const frames: ZoneNode[] = visible.map((zone) => {
-    const frame = bounds.get(zone.id)!;
-    return {
-      type: "zone", id: zoneNodeID(zone.id), position: { x: frame.x, y: frame.y }, width: frame.w, height: frame.h,
-      selectable: false, draggable: false, focusable: false,
-      data: { zone, frame, actions, count: tree.contents.get(zone.id)!.length },
+  const render = (edges: MapEdge[]): ZoneNode[] => {
+    if (!visible.length) return [];
+    const counts = zoneConnections(edges);
+    return visible.flatMap((zone): ZoneNode[] => {
+      const frame = bounds.get(zone.id);
+      if (!frame) return [];
+      const id = zoneNodeID(zone.id);
+      const members = tree.contents.get(zone.id)!;
+      return [{
+        type: "zone", id, position: { x: frame.x, y: frame.y }, width: frame.w, height: frame.h,
+        measured: { width: frame.w, height: frame.h },
+        selectable: false, draggable: false, focusable: false,
+        data: { zone, frame, actions, collapsed: tree.collapsed.has(zone.id), count: members.length,
+          issues: members.filter((member) => issues.has(member)).length, ...(counts.get(id) ?? { links: 0, cables: 0 }) },
+      }];
+    });
+  };
+  const follow = (e: MapEdge) => {
+    if (e.type !== "link" || !e.data?.zoneEnds) return false;
+    const { a, b } = e.data.links[0]!;
+    clearSelection();
+    inspect({ edge: e.id, ends: [a.device_id, b.device_id], viewport: inspection?.viewport ?? flow.getViewport() });
+    return true;
+  };
+  const restore = () => {
+    if (!inspection) return;
+    clearSelection();
+    inspect(null);
+    void flow.setViewport(inspection.viewport, { duration: 250 });
+  };
+  const banner = (edges: MapEdge[]) => {
+    if (!inspection) return null;
+    const e = edges.find((edge) => edge.id === inspection.edge);
+    const name = (id: string) => {
+      const n = topo?.nodes.find((n) => n.id === id);
+      return n?.name || n?.mgmt_ip || t("Device");
     };
-  });
+    const link = e?.type === "link" && e.data?.links[0];
+    return (
+      <div className="zone-trace floating" role="status">
+        <Icon name="cable" size={16} />
+        {link ? (
+          <div className="lt-ends">
+            <span className="lt-dev">{name(link.a.device_id)}</span><span /><span className="lt-dev">{name(link.b.device_id)}</span>
+            <CablePorts links={e.data!.links} />
+          </div>
+        ) : <span>{t("This link is no longer on the map.")}</span>}
+        <button className="ghost" onClick={restore}><Icon name="undo" size={14} />{t("Previous view")}</button>
+      </div>
+    );
+  };
   return {
-    create, tree, wifi, shown, frames,
+    create, tree, wifi, shown, bounds, render, inspection, follow, restore, banner,
     editor: edits && draft && <ZoneEditor draft={draft} zones={zones} devices={topo?.nodes.filter((n) => !n.wifi_only) ?? []}
       onSave={apply} onClose={() => setDraft(null)} onRemove={remove} />,
   };

@@ -17,18 +17,28 @@
   color: var(--ink);
   font-size: 13px;
 }
-.zone-head {
+.zone-frame.closed {
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--zc) 7%, var(--panel));
+  box-shadow: var(--shadow);
+  border-style: dashed;
+}
+.zone-head, .zone-summary div, .zone-summary span {
   display: flex;
   align-items: center;
+}
+.zone-head {
   width: fit-content;
   max-width: calc(100% - 10px);
   margin: 4px;
   border-radius: 9px;
-  padding: 1px 5px;
+  padding: 1px;
   min-height: 30px;
   background: color-mix(in srgb, var(--zc) 12%, var(--panel));
-  gap: 3px;
+  gap: 1px;
 }
+.zone-frame.closed .zone-head { width: 100%; }
 .zone-frame button {
   pointer-events: auto;
   flex: none;
@@ -48,11 +58,15 @@
   font-size: 14px;
   font-weight: 650;
   min-width: 0;
-  margin: 0 4px;
+  gap: 4px;
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  color: color-mix(in srgb, var(--zc) 40%, var(--ink));
+}
+.zone-name span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: color-mix(in srgb, var(--zc) 40%, var(--ink));
 }
 .zone-count { flex: none; padding: 2px 6px; border-radius: 5px; background: var(--panel); font-variant-numeric: tabular-nums; }
 .zone-grip { touch-action: none; cursor: grab; }
@@ -60,6 +74,7 @@
 .zone-frame button[aria-pressed=true] { color: var(--accent); }
 .map.far .zone-head { font-size: 15px; }
 .map.far .zone-name { font-size: 16px; }
+.map.far .zone-summary strong { font-size: 15px; }
 .zone-grip:active { cursor: grabbing; }
 .zone-frame .zone-size {
   position: absolute;
@@ -79,8 +94,64 @@
   border-width: 0 3px 3px 0;
   border-bottom-right-radius: 6px;
 }
+.zone-summary {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 0 12px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.zone-summary div, .zone-summary span { gap: 5px; }
+.zone-summary span { margin-left: auto; font-size: 12px; }
+.zone-summary .zone-ok .icon { color: var(--up); }
+.zone-summary div + div { color: var(--ink-2); font-size: 12px; }
+
+.react-flow__node.zone-target .node {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.zone-trace {
+  --sc: var(--accent);
+  order: 3;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(760px, 100%);
+  padding: 8px 10px;
+  pointer-events: auto;
+}
+/* A long list of bond members can scroll without hiding Previous view. */
+.zone-trace .lt-ends {
+  grid-template-columns: minmax(0, auto) 26px minmax(0, auto);
+  min-width: 0;
+  max-height: min(20vh, 156px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+}
+.zone-trace .lt-dev, .zone-trace .lt-port, .zone-trace .lt-foot {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.zone-trace .lt-port { font-size: 13px; }
+.zone-trace button { flex: none; }
+@media (max-width: 540px) {
+  .zone-trace { flex-direction: column; padding: 6px; gap: 4px; }
+  .zone-trace > .icon { display: none; }
+  .zone-trace .lt-ends {
+    grid-template-columns: minmax(0, auto) 20px minmax(0, auto);
+    max-width: 100%;
+  }
+  .zone-trace button { width: 100%; }
+}
 @media (pointer: coarse) {
-  .zone-head { margin: 2px; padding: 1px; gap: 1px; }
+  .zone-head { margin: 2px; max-width: calc(100% - 4px); }
   .zone-frame button { min-width: 38px; min-height: 38px; }
+  .zone-head .zone-count { padding-inline: 3px; font-size: 12px; }
+  .zone-frame .zone-name { padding-inline: 3px; }
   .zone-frame .zone-size { min-width: 32px; min-height: 32px; }
+  .zone-trace button { min-height: 40px; }
 }

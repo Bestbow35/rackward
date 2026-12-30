@@ -235,6 +235,24 @@ func TestCrossOriginWritesRefused(t *testing.T) {
 	}
 }
 
+func TestLinkEndDistinguishesBondAndMember(t *testing.T) {
+	ix := &index{ifaces: map[string]*model.Interface{
+		"sw/uplink": {Name: "uplink", Kind: model.IfBond},
+		"sw/p1":     {Name: "p1", Kind: model.IfSFPPlus, BondParent: "uplink"},
+	}}
+	member := ix.end(model.Endpoint{DeviceID: "sw", Interface: "p1", Bond: "uplink"})
+	if member.IsBond || member.Bond != "uplink" || member.Interface != "p1" {
+		t.Errorf("physical member: %+v", member)
+	}
+	bond := ix.end(model.Endpoint{DeviceID: "sw", Interface: "uplink"})
+	if !bond.IsBond || bond.Bond != "" || bond.Interface != "uplink" {
+		t.Errorf("aggregate only: %+v", bond)
+	}
+	if ix.end(model.Endpoint{DeviceID: "sw", Interface: "bond0"}).IsBond {
+		t.Error("an interface name alone cannot identify an aggregate")
+	}
+}
+
 func TestTopologyOnRecordedLab(t *testing.T) {
 	st, next := labStore(t)
 	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})

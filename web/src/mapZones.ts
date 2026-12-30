@@ -1,5 +1,7 @@
 // Zones describe a layout. Membership is independent of discovered cabling.
 import type { MapZone, Point } from "./api";
+import { buildEdges, isBond, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
+import { t } from "./i18n";
 import type { Box } from "./snap";
 
 export const zoneNodeID = (id: string) => `zone:${id}`;
@@ -37,7 +39,7 @@ export function removeZone(zones: MapZone[], gone: MapZone): MapZone[] {
 
 /** Wi-Fi-only clients follow their current AP even if they used to be
  * wired. Derive their placement afresh without editing saved memberships. */
-export function zoneTree(zones: MapZone[], wifi?: ReadonlyMap<string, string>) {
+export function zoneTree(zones: MapZone[], wifi?: ReadonlyMap<string, string>, collapsed: ReadonlySet<string> = new Set()) {
   const owner = new Map<string, MapZone>();
   const direct = new Map<string, string[]>();
   const children = new Map<string, MapZone[]>();
@@ -60,13 +62,32 @@ export function zoneTree(zones: MapZone[], wifi?: ReadonlyMap<string, string>) {
 
   const roots = zones.filter((z) => !z.parent);
   const contents = new Map<string, string[]>();
-  const visit = (z: MapZone): string[] => {
-    const ids = [...direct.get(z.id)!, ...(children.get(z.id) ?? []).flatMap(visit)];
+  const hidden = new Map<string, string>(); // device → outermost closed frame on the map
+  const visit = (z: MapZone, cover?: string): string[] => {
+    const frame = cover ?? (collapsed.has(z.id) ? zoneNodeID(z.id) : undefined);
+    const members = direct.get(z.id)!;
+    if (frame) for (const id of members) hidden.set(id, frame);
+    const ids = [...members, ...(children.get(z.id) ?? []).flatMap((child) => visit(child, frame))];
     contents.set(z.id, ids);
     return ids;
   };
-  roots.forEach(visit);
-  return { roots, owner, direct, children, contents };
+  for (const root of roots) visit(root);
+
+  // Return just the frames on the requested paths. Their previous state
+  // stays intact so a trace can be dismissed without changing the map.
+  const byID = new Map(zones.map((z) => [z.id, z]));
+  const reveal = (ids: readonly string[]) => {
+    const open = new Set<string>();
+    for (const id of ids) {
+      let at = owner.get(id);
+      while (at) {
+        if (collapsed.has(at.id)) open.add(at.id);
+        at = at.parent ? byID.get(at.parent) : undefined;
+      }
+    }
+    return open;
+  };
+  return { roots, owner, direct, children, contents, collapsed, hidden, reveal };
 }
 
 export type ZoneTree = ReturnType<typeof zoneTree>;
@@ -112,6 +133,11 @@ export function around(boxes: Box[], fallback: Box): Box {
 export function zoneFrames(tree: ZoneTree, cards: Map<string, Box>) {
   const frames = new Map<string, Box>();
   function visit(z: MapZone): Box {
+    if (tree.collapsed.has(z.id)) {
+      const box = { x: z.x, y: z.y, w: 260, h: 100 };
+      frames.set(z.id, box);
+      return box;
+    }
     const area = around([
       ...tree.direct.get(z.id)!.flatMap((id) => cards.get(id) ?? []),
       ...(tree.children.get(z.id) ?? []).map(visit),
@@ -159,4 +185,79 @@ export function moveZone(zones: MapZone[], motion: ZoneMotion, positions: Map<st
     return moving.has(z.id) ? { ...z, x: z.x + dx, y: z.y + dy } : z;
   });
   return { zones: next, moved };
+}
+
+/** The map draws each bond once. A member reported at either end counts
+ * as one cable. If only the aggregate is known, omit the cable total. */
+export function zoneConnections(edges: readonly MapEdge[]) {
+  const counts = new Map<string, { links: number; cables: number }>();
+  for (const e of edges) {
+    if (e.type !== "link" || !e.data?.zoneEnds) continue;
+    const known = e.data.links.every(({ a, b }) => {
+      if (isBond(a)) return !!b.interface && !isBond(b);
+      if (isBond(b)) return !!a.interface;
+      return true;
+    });
+    for (const id of [e.source, e.target]) {
+      if (!id.startsWith("zone:")) continue;
+      const count = counts.get(id) ?? { links: 0, cables: 0 };
+      count.cables = known && (!count.links || count.cables) ? count.cables + e.data.links.length : 0;
+      count.links++;
+      counts.set(id, count);
+    }
+  }
+  return counts;
+}
+
+/** Draw external cables at the visible frame without changing their real
+ * endpoints. A fold keeps its card, but each link to it can be followed. */
+export function zoneEdges(edges: JoinEdge[], hidden: ReadonlyMap<string, string>, names: ReadonlyMap<string, string>,
+  square = false, traced?: string): JoinEdge[] {
+  if (!hidden.size && !traced) return edges;
+  const lanes = new Map<string, LinkEdge[]>();
+  const result: JoinEdge[] = [];
+  const add = (edge: LinkEdge, source: string, target: string) => {
+    const data = edge.data!;
+    const link = data.links[0]!;
+    const ends: [string, string] = [names.get(link.a.device_id) ?? link.a.device_id, names.get(link.b.device_id) ?? link.b.device_id];
+    const ariaLabel = edge.ariaLabel ?? t("Cable between {a} and {b}", { a: ends[0], b: ends[1] });
+    const shown: LinkEdge = { ...edge, source, target, ariaLabel, data: { ...data, zoneEnds: ends } };
+    result.push(shown);
+    const key = JSON.stringify([source, target].sort());
+    const group = lanes.get(key) ?? [];
+    group.push(shown);
+    lanes.set(key, group);
+  };
+  for (const e of edges) {
+    const source = hidden.get(e.source) ?? e.source;
+    const target = hidden.get(e.target) ?? e.target;
+    const crosses = source !== e.source || target !== e.target;
+    if (crosses && source === target) continue;
+    if (e.type === "link" && e.data?.fold && (crosses || traced)) {
+      const cables = buildEdges(e.data.links);
+      if (crosses || cables.some((c) => c.id === traced)) {
+        // foldEdge puts the switch first. buildEdges orients by real ID.
+        const hub = e.data.links[0]!.a.device_id;
+        for (const cable of cables) {
+          const flip = cable.source !== hub;
+          add(cable, flip ? target : source, flip ? source : target);
+        }
+        continue;
+      }
+    }
+    if (!crosses) result.push(e);
+    else if (e.type === "link") add(e, source, target);
+    else result.push({ ...e, source, target });
+  }
+  for (const group of lanes.values()) {
+    // Straight cables offset along their normal, square ones in map coordinates.
+    // A square run beside a card aims 30px below its top, leaving 22px above.
+    const span = Math.min(square ? 72 : 80, (group.length - 1) * 20);
+    const gap = span / Math.max(1, group.length - 1);
+    const first = square ? -Math.min(20, span / 2) : -span / 2;
+    group.forEach((e, i) => {
+      e.data!.offset = (square || e.source < e.target ? 1 : -1) * (first + i * gap);
+    });
+  }
+  return result;
 }

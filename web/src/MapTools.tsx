@@ -2,10 +2,10 @@
 // what the map is pointing out, and the card of a clicked cable.
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type IPAMReport, type RackItem, type TopoNode, type VLANDTO } from "./api";
-import { formatSpeed, portText, type LinkEdgeData } from "./edges";
+import { formatSpeed, type LinkEdgeData } from "./edges";
 import { t, tc, tn } from "./i18n";
 import { Icon } from "./Icons";
-import { Tip } from "./LinkEdgeView";
+import { CablePorts, Tip } from "./LinkEdgeView";
 import { RemoveCableButton } from "./ManualTools";
 import { sourceHelp } from "./linkText";
 import { Menu } from "./Menu";
@@ -164,13 +164,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
           <button className="linklike" onClick={() => onOpen(to.id)}>
             {name(to)}
           </button>
-          {data.links.map((l) => (
-            <div key={l.id} className={`lt-row ${l.status === "down" ? "down" : ""}`}>
-              <span className="lt-port">{portText(l.a) || "—"}</span>
-              <span className="lt-join" />
-              <span className="lt-port">{portText(l.b) || "—"}</span>
-            </div>
-          ))}
+          <CablePorts links={data.links} />
         </div>
         <dl className="cc-facts">
           <div>

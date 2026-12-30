@@ -2440,6 +2440,11 @@ a.linklike:hover {
   font: 700 15px/1.3 var(--mono);
   white-space: nowrap;
 }
+.link-tip .lt-members .lt-port {
+  max-width: min(28ch, 35vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .lt-join {
   height: 3px;
   border-radius: 2px;

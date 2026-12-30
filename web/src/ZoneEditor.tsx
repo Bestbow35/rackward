@@ -141,6 +141,7 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
             <details className="small zone-help">
               <summary>{t("How to arrange zones")}</summary>
               <ul>
+                <li>{t("Select the zone name on the map to collapse or expand it. Select a cable leaving a collapsed zone to see both ends. Choose Previous view to return.")}</li>
                 <li>{t("Drag the grip beside the name to move a zone and its contents. Drag the bottom-right corner to resize it.")}</li>
                 <li>{t("Lock a zone to keep it in place. Unlock it before editing it or moving its devices.")}</li>
                 <li>{t("Removing a zone moves its contents up one level. Choose Undo on the map to reverse the last change.")}</li>

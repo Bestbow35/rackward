@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MapZone } from "./api";
 import { back, undoStep, type Snapshot } from "./mapUndo";
-import { ancestors, around, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, zoneFrames, zoneTree } from "./mapZones";
+import { ancestors, around, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, zoneFrames, zoneNodeID, zoneTree } from "./mapZones";
 
 const zone = (id: string, patch: Partial<MapZone> = {}): MapZone => ({
   id, name: id, color: "blue", x: 0, y: 0, w: 400, h: 300, locked: false, members: [], ...patch,
@@ -13,6 +13,33 @@ describe("nested zones", () => {
   const rack = zone("rack", { parent: room.id, members: ["nas"] });
   const other = zone("other", { parent: room.id, members: ["backup"] });
   const zones = [rack, other, room]; // children can arrive before parents
+
+  it("shows only the outer closed frame and reveals only the traced path, keeping the previous view", () => {
+    const collapsed = new Set(["room", "rack", "other"]);
+    const tree = zoneTree(zones, undefined, collapsed);
+    expect(tree.contents.get("room")).toEqual(["sw", "nas", "backup"]);
+    expect(tree.hidden.get("nas")).toBe(zoneNodeID("room"));
+    const boxes = new Map([["nas", { x: 200, y: 170, w: 720, h: 220 }]]);
+    expect(zoneFrames(tree, boxes)).toEqual(new Map([["room", { x: 0, y: 0, w: 260, h: 100 }]]));
+    const open = tree.reveal(["router", "nas"]);
+    expect(open).toEqual(new Set(["rack", "room"]));
+    const traced = zoneTree(zones, undefined, new Set([...collapsed].filter((id) => !open.has(id))));
+    expect(traced.hidden).toEqual(new Map([["backup", zoneNodeID("other")]]));
+    expect(zoneFrames(traced, boxes).get("rack")!.w).toBeGreaterThan(720);
+    expect(tree.reveal(["nas", "backup"])).toEqual(new Set(["room", "rack", "other"]));
+    expect(collapsed).toEqual(new Set(["room", "rack", "other"]));
+    expect(rack.w).toBe(400);
+  });
+
+  it("keeps a closed child inside an open parent, including an empty zone", () => {
+    const empty = zone("empty", { x: 500, y: 125, parent: "room" });
+    const tree = zoneTree([...zones, empty], undefined, new Set(["rack", "empty"]));
+    expect(tree.reveal(["sw", "nas", "backup"])).toEqual(new Set(["rack"]));
+    const frames = zoneFrames(tree, new Map());
+    expect(frames.get("empty")).toEqual({ x: 500, y: 125, w: 260, h: 100 });
+    expect(frames.get("room")!.w).toBeGreaterThan(760);
+    expect(tree.contents.get("empty")).toEqual([]);
+  });
 
   it("transfers direct membership on create and edit without duplicating a device", () => {
     const added = editZone(zones, zone("new", { parent: rack.id, members: ["nas"] }));
@@ -41,6 +68,16 @@ describe("Wi-Fi membership", () => {
   const rack = zone("rack", { parent: room.id, members: ["ap"] });
   const office = zone("office", { members: ["ap2", "laptop"] });
   const zones = [rack, office, room];
+
+  it("reveals the current AP's zone after roaming, even for an old wired member", () => {
+    const collapsed = new Set(["office", "room", "rack"]);
+    const before = zoneTree(zones, new Map([["laptop", "ap"]]), collapsed);
+    expect(before.hidden.get("laptop")).toBe(zoneNodeID("room"));
+    expect(before.reveal(["laptop"])).toEqual(new Set(["room", "rack"]));
+    const after = zoneTree(zones, new Map([["laptop", "ap2"]]), collapsed);
+    expect(after.hidden.get("laptop")).toBe(zoneNodeID("office"));
+    expect(after.reveal(["laptop"])).toEqual(new Set(["office"]));
+  });
 
   it("counts clients in the AP's zone and its ancestors, following roaming without changing saved assignments", () => {
     const tree = zoneTree(zones, new Map([["phone", "ap"], ["laptop", "ap"]]));
