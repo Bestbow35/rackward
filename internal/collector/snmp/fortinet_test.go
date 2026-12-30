@@ -3,12 +3,14 @@ package snmp
 import (
 	"context"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -191,4 +193,118 @@ func TestScrubFortiSwitch(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("scrubbed:\n got %s\nwant %s", got.Encode(), want.Encode())
 	}
+}
+
+// A FortiSwitch numbers the rows of its MAC table and of its bridge ports (seen on
+// FortiSwitchOS, 2026-12-29), where the MIB has the MAC and the bridge port as the index.
+// A port in a trunk has no row, so the numbers run apart; a trunk's bridge port is 32768 and up.
+// The native VLANs go by the row.
+func TestFortiSwitchMACTable(t *testing.T) {
+	w := fixtureWalk(t, "fortiswitch-124g-8.0.0", WalkFile)
+	for i, r := range []struct{ row, bridge, port, pvid int64 }{{22, 23, 23, 10}, {23, 24, 24, 20}, {29, 32768, 33, 30}} {
+		w[fmt.Sprintf("%s.%d", dot1dBasePort, r.row)] = Value{Type: 'i', Int: r.bridge}
+		w[fmt.Sprintf("%s.%d", dot1dBasePortIfIndex, r.row)] = Value{Type: 'i', Int: r.port}
+		w[fmt.Sprintf("%s.%d", dot1qPvid, r.row)] = Value{Type: 'u', Uint: uint64(r.pvid)}
+		n := i + 1
+		w[fmt.Sprintf("%s.%d", dot1dTpFdbAddress, n)] = Value{Type: 'x', Bytes: []byte{2, 0, 0, 0, 0xaa, byte(n)}}
+		w[fmt.Sprintf("%s.%d", dot1dTpFdbPort, n)] = Value{Type: 'i', Int: r.bridge}
+		w[fmt.Sprintf("%s.%d", dot1dTpFdbStatus, n)] = Value{Type: 'i', Int: 3}
+	}
+	w[dot1dTpFdbAddress+".4"] = Value{Type: 'x', Bytes: []byte{2, 0, 0, 0, 0xaa, 4}} // the switch's own
+	w[dot1dTpFdbPort+".4"], w[dot1dTpFdbStatus+".4"] = Value{Type: 'i', Int: 23}, Value{Type: 'i', Int: 4}
+	s, err := Parse("sw", collector.Raw{WalkFile: w.Encode()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range s.FDB {
+		got = append(got, e.Port+" "+e.MAC)
+	}
+	slices.Sort(got)
+	if want := []string{"label-02 02:00:00:00:aa:03", "port23 02:00:00:00:aa:01", "port24 02:00:00:00:aa:02"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	for name, want := range map[string]int{"port23": 10, "port24": 20, "label-02": 30} {
+		if p := iface(t, s, name); p.NativeVLAN != want {
+			t.Errorf("%s: native VLAN %d, want %d", name, p.NativeVLAN, want)
+		}
+	}
+	if s.Devices[0].Kind != model.KindSwitch {
+		t.Errorf("kind %s", s.Devices[0].Kind)
+	}
+}
+
+// fortiMACs is a FortiSwitch with these MAC table rows (last byte of the MAC, bridge port), numbered from 1.
+func fortiMACs(base Walk, rows ...[2]int) Walk {
+	w := maps.Clone(base)
+	for i, r := range rows {
+		w[fmt.Sprintf("%s.%d", dot1dTpFdbAddress, i+1)] = Value{Type: 'x', Bytes: []byte{2, 0, 0, 0, 0xaa, byte(r[0])}}
+		w[fmt.Sprintf("%s.%d", dot1dTpFdbPort, i+1)] = Value{Type: 'i', Int: int64(r[1])}
+		w[fmt.Sprintf("%s.%d", dot1dTpFdbStatus, i+1)] = Value{Type: 'i', Int: 3}
+	}
+	return w
+}
+
+// An entry that comes or goes while the MAC table is read shifts its rows: no MAC may end
+// up on its neighbour's port (seen on FortiSwitchOS, 2026-12-30: a device on Wi-Fi drawn on the port of another).
+func TestFortiSwitchMACTableChangesWhileRead(t *testing.T) {
+	base := fixtureWalk(t, "fortiswitch-124g-8.0.0", WalkFile)
+	for i, r := range [][2]int64{{23, 23}, {24, 24}, {32768, 33}} {
+		base[fmt.Sprintf("%s.%d", dot1dBasePort, i+1)] = Value{Type: 'i', Int: r[0]}
+		base[fmt.Sprintf("%s.%d", dot1dBasePortIfIndex, i+1)] = Value{Type: 'i', Int: r[1]}
+	}
+	// 1 is what expires, 2 is on port23, 3 is somewhere behind the trunk.
+	full := fortiMACs(base, [2]int{1, 24}, [2]int{2, 23}, [2]int{3, 32768})
+	less := fortiMACs(base, [2]int{2, 23}, [2]int{3, 32768})
+	under := func(at, col string) bool { return at == col || strings.HasPrefix(at, col+".") }
+
+	addressReads := 0
+	a := &agent{live: func(string) Walk { return full }}
+	c := readerFor(t, a.start(t))
+	scan := func(what string, live func(at string) Walk, wantWarning string, want ...string) {
+		t.Helper()
+		a.mu.Lock()
+		addressReads = 0
+		a.live = func(at string) Walk {
+			if at == dot1dTpFdbAddress {
+				addressReads++
+			}
+			return live(at)
+		}
+		a.mu.Unlock()
+		s := read(t, c)
+		var got []string
+		for _, e := range s.FDB {
+			got = append(got, e.Port+" "+e.MAC)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", what, got, want)
+		}
+		if w := strings.Join(s.Warnings, "\n"); (wantWarning == "") != (w == "") || !strings.Contains(w, wantWarning) {
+			t.Errorf("%s: warnings %q, want %q", what, w, wantWarning)
+		}
+	}
+
+	never := func(at string) Walk { // another table each time the addresses are read
+		if under(at, dot1dTpFdbAddress) && addressReads%2 == 1 {
+			return less
+		}
+		return full
+	}
+	still := []string{"label-02 02:00:00:00:aa:03", "port23 02:00:00:00:aa:02", "port24 02:00:00:00:aa:01"}
+	scan("never still, nothing to go by", never, "left out of this scan")
+	scan("changed once", func(at string) Walk { // 1 expires between the ports and the addresses
+		if addressReads == 0 {
+			return full
+		}
+		return less
+	}, "", "label-02 02:00:00:00:aa:03", "port23 02:00:00:00:aa:02")
+	scan("still", func(string) Walk { return full }, "", still...)
+	a.mu.Lock()
+	if addressReads != 2 {
+		t.Errorf("a table that holds still had its addresses read %d times, want 2", addressReads)
+	}
+	a.mu.Unlock()
+	scan("never still, after a good one", never, "earlier scan", still...)
 }

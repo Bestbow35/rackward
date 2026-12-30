@@ -11,6 +11,9 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   Loopbacks are skipped. `PortIndex` counts physical ports by ifIndex.
 - MAC table: Q-BRIDGE (fdbId → VLAN via dot1qVlanCurrentTable) or BRIDGE-MIB, status self/invalid dropped.
   Bridge port → ifIndex via dot1dBasePortIfIndex; a bridge port without one gets a virtual `BridgePort<n>`.
+  A FortiSwitch numbers the rows, so its columns only belong together while no entry comes or goes: they are read again until the
+  addresses are the same before and after (`steadyMACs`). If they never are, the last table that held still is used, or none, with a warning. Never part of one:
+  a port with some of its devices missing looks like a cable to the one that is left.
 - LLDP: the local port number is resolved through lldpLocPortTable (by name/alias, MAC), falling back to the
   same ifIndex. Chassis/port IDs: a MAC (subtype 4 / 3; six bytes or spelled out) is normalised; an IPv4 network address is printed;
   anything else is text. A management address is read from its index with or without the length before it.

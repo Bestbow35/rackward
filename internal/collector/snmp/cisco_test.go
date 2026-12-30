@@ -3,6 +3,7 @@ package snmp
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"sort"
@@ -203,6 +204,8 @@ func text1(s string) Value { return Value{Type: 's', Bytes: []byte(s)} }
 // no answer.
 type agent struct {
 	walks map[string]Walk
+	// live, if set, answers instead of walks: what the device has at the time of this request. Called with mu held.
+	live  func(at string) Walk
 	mu    sync.Mutex
 	asked map[string]int
 }
@@ -237,12 +240,23 @@ func (a *agent) start(t *testing.T) string {
 			a.mu.Lock()
 			a.asked[req.Community]++
 			a.mu.Unlock()
+			at := req.Variables[0].Name
 			w, ok := a.walks[req.Community]
+			oids := sorted[req.Community]
+			if a.live != nil {
+				a.mu.Lock()
+				w, ok = a.live(at), true
+				a.mu.Unlock()
+				oids = slices.SortedFunc(maps.Keys(w), func(x, y string) int {
+					if oidLess(x, y) {
+						return -1
+					}
+					return 1
+				})
+			}
 			if !ok {
 				continue
 			}
-			oids := sorted[req.Community]
-			at := req.Variables[0].Name
 			i := sort.Search(len(oids), func(i int) bool { return oidLess(at, oids[i]) })
 			many := 1
 			if req.PDUType == gosnmp.GetBulkRequest {

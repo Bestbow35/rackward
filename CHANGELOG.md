@@ -17,6 +17,9 @@ source carries; set it to the new number with the release's section.
   [docs/translating.md](docs/translating.md).
 - **No false "link down" for a device with another one behind it,** such as a door hub with its reader. When the switch had both on its port, the map lost the cable to the first one. If a cable
   you added by hand joins the two, the cable to the switch now stays, and Rackward doesn't suggest an unmanaged switch there.
+- **FortiSwitches: the devices plugged into them get their cables.** Rackward now reads the MAC table of a FortiSwitch, which numbers its rows where other switches put the address, so every entry
+  was left out. While the table changes, Rackward reads it again, so that a device doesn't end up on its neighbour's port. If a table doesn't hold still, the one of an earlier scan is used, and the
+  source says so.
 
 ## v1.34.0 — 2026-12-30
 
