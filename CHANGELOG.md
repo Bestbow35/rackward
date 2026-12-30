@@ -11,6 +11,8 @@ source carries; set it to the new number with the release's section.
 - **A cable in a bond no longer shows as down when its switch moves an address to another port of the bond.** A switch can learn an address on any port of a bond, so a quiet port says nothing
   about its cable. It stays up while its port is up and another cable of the bond is seen, and an address that changes port is no "link moved". (Reported by dsmitty166.)
 - **OpenWrt: port forwards and DHCP pools are read when an option is written as a list,** as iStoreOS does. One such option left out all of them. (Reported by nickdlkk.)
+- **Two unmanaged switches in a row, added by hand,** no longer put every device behind the first one. A device you cabled by hand (to the second switch, or to a port on the first) stays where your
+  cable says, instead of also hanging off the first switch, which drew it twice and showed `1+1`.
 
 ## v1.33.0 — 2026-12-30
 

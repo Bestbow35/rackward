@@ -37,7 +37,7 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 | MAC table holds exactly one known device (guests count as host) and no unknown MACs | fdb | 50 |
 | Manual (M8): a cable added by hand (takes its ports first) | manual | 100 |
 | A switch that never shows a MAC table (`aroundTableless`, decision 0188): the only port of all switches that holds it and no other switch, router, AP or unknown MAC, when the other switches' tables agree; the other devices there are behind it | fdb | 50 |
-| Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink) | fdb | 50 |
+| Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink), except those with a cable of their own added by hand | fdb | 50 |
 A MAC table entry on a port its device doesn't have (`FDBEntry.NoSuchPort`) makes no link and no suggestion; `Result.NoSuchPorts` lists them.
 When learned MACs identify one host but match several of its ports, the link keeps the host and leaves its port unknown unless all matches belong to the same bond.
 A switch's VLAN interface has the switch's own MAC and is never the end of such a link (decision 0193).
