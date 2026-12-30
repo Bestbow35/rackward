@@ -42,7 +42,9 @@ const (
 
 	// BRIDGE-MIB.
 	dot1dBaseBridgeAddress = ".1.3.6.1.2.1.17.1.1.0"
+	dot1dBasePort          = ".1.3.6.1.2.1.17.1.4.1.1" // read from a FortiSwitch only: its index is a row number
 	dot1dBasePortIfIndex   = ".1.3.6.1.2.1.17.1.4.1.2" // index = bridge port
+	dot1dTpFdbAddress      = ".1.3.6.1.2.1.17.4.3.1.1" // read from a FortiSwitch only: its index is a row number
 	dot1dTpFdbPort         = ".1.3.6.1.2.1.17.4.3.1.2" // index = MAC (6 arcs)
 	dot1dTpFdbStatus       = ".1.3.6.1.2.1.17.4.3.1.3"
 
@@ -153,7 +155,7 @@ var vendorRoots = map[string][]string{
 	vmwareEnterprise: {vmwProdName, vmwProdVersion, vmwProdBuild, vmwProdUpdate,
 		vmwVmDisplayName, vmwVmGuestOS, vmwVmState,
 		vmwVmNetName, vmwVmNetNetwork, vmwVmNetConnected, vmwVmMAC},
-	fortiSwitch: {fswTrunks, ifHCInOctets, ifHCOutOctets},
+	fortiSwitch: {fswTrunks, ifHCInOctets, ifHCOutOctets, dot1dBasePort, dot1dTpFdbAddress},
 }
 
 // vendorHealthRoots are read like vendorRoots, but only when health is due

@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **FortiSwitches: the devices plugged into them get their cables.** Rackward now reads the MAC table of a FortiSwitch, which numbers its rows where other switches put the address, so every entry
+  was left out. While the table changes, Rackward reads it again, so that a device doesn't end up on its neighbour's port. If a table doesn't hold still, the one of an earlier scan is used, and the
+  source says so.
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a
