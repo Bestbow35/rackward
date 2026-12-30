@@ -78,6 +78,9 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - Every port in the rack drawings has its number or name printed by it. Cabling mode's **New cable route** builder
   (`RouteBuilder` in `src/RackCables.tsx`) lays a run by hand: start port, patch panels, end port or out of the
   rack, picked from lists or by clicking ports in the rack.
+- IP addresses (`src/IPAMPage.tsx`; `src/IPRecords.tsx` and `src/ipRows.ts`, decision 0199): `ipRows.ts` has the plain logic with its tests (the list's rows, search
+  and filters, which subnet an address is in, what the form starts with and says about an address), `IPRecords.tsx` the list, the form and how an address
+  is shown, also in the subnets.
 - `src/MediaPage.tsx`: the media pipeline as a board: headline figures (in flight, stuck, apps answering, playing),
   each stage a numbered node on an animated pipe (moving while requests are in flight, red where a stage is
   down), its apps as brand-colored cards (live status light, figures that count up, disks by folder, links as

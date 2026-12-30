@@ -211,6 +211,10 @@ func build(d Deps) (http.Handler, []string) {
 	api("GET /api/routers", s.routers)
 	api("GET /api/private-nets", s.privateNets) // decision 0178
 	api("GET /api/ipam", s.ipam)
+	api("GET /api/ipam.csv", s.ipamCSV)
+	api("POST /api/ip-records", s.addIPRecord)
+	api("PUT /api/ip-records/{id}", s.putIPRecord)
+	api("DELETE /api/ip-records/{id}", s.deleteIPRecord)
 	api("GET /api/exposure", s.exposure)
 	api("PUT /api/exposure/accepted", s.acceptExposure)
 	api("GET /api/backups", s.backups)

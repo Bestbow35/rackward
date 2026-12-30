@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **IP addresses: write down what Rackward can't see.** *Network → IP addresses → All addresses* lists every address, discovered or typed in, with search, filters and a CSV file. Add a virtual IP, a panel
+  without an API or something you haven't bought yet, or give a discovered address a name, a description and who to ask. A planned address isn't offered as free any more, and the page tells you when
+  something shows up on it. It is kept in Rackward only: your router and DHCP server aren't changed, and a scan never touches what you wrote. API tokens and AI assistants see the name and
+  whether it's planned, nothing else. (Contributed by dsmitty166.)
+
 ## v1.36.0 — 2026-12-31
 
 - **Rackward is on Discord:** a help forum, a place to show your setup, and a channel for trying new things on your own gear. [Join the server](https://discord.gg/JwuEU7hmTB).

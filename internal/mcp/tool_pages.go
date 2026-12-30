@@ -33,7 +33,7 @@ func init() {
 			run:    certificatesTool},
 		&tool{Name: "ipam", Title: "IP addresses",
 			About: "Subnets with how full they are, the next free address, DHCP pools and IP conflicts. With subnet: who holds " +
-				"each address in it and the free ranges.",
+				"each address in it, what the owner wrote down for it (a name, in use or planned) and the free ranges.",
 			Params: append([]param{{Name: "subnet", Type: "string", About: "A subnet's CIDR (10.0.1.0/24), its name, or an address in it."}}, pageParams...),
 			run:    ipamTool},
 		&tool{Name: "notes", Title: "Notes and runbooks",
@@ -409,7 +409,7 @@ func ipamTool(ctx context.Context, r Reader, a args) (O, error) {
 				lease = O{{"hostname", x.Lease.Hostname}, {"mac", x.Lease.MAC}, {"reserved", x.Lease.Static}}
 			}
 			ips = append(ips, O{{"ip", x.IP}, {"use", x.Use}, {"active", x.Active}, {"held_by", holders}, {"lease", lease},
-				{"conflict", x.Conflict}})
+				{"written_down", x.written()}, {"conflict", x.Conflict}})
 		}
 		pg, pf, err := page(a, ips)
 		if err != nil {

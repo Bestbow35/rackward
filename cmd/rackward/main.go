@@ -354,6 +354,9 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 				if err := demo.SeedAssets(ctx, st, time.Now()); err != nil {
 					log.Warn("demo: assets", "err", err)
 				}
+				if err := demo.SeedIPRecords(ctx, st, time.Now()); err != nil {
+					log.Warn("demo: address records", "err", err)
+				}
 				if err := demo.SeedCheckIns(ctx, st, time.Now()); err != nil {
 					log.Warn("demo: check-ins", "err", err)
 				}
