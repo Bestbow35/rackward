@@ -34,7 +34,7 @@ export function HealthSummary({ b }: { b: HealthBadge }) {
   );
 }
 
-function bytes(n: unknown): string {
+export function bytes(n: unknown): string {
   if (typeof n !== "number" || !(n > 0)) return "";
   const u = ["B", "KB", "MB", "GB", "TB", "PB"];
   let i = 0;
@@ -58,6 +58,10 @@ function facts(h: HealthDTO): string[] {
   const total = space?.total || bytes(h.kind === "pool" ? d.size : d.total);
   if (total) out.push(`of ${total}`);
   if (space) out.push(space.free);
+  // A NAS's volume gives its size and what is used, not a total.
+  if (h.kind === "storage" && !total && typeof d.size === "number" && typeof d.used === "number") {
+    out.push(`of ${bytes(d.size)}`, `${bytes(d.size - d.used) || "0 B"} free`);
+  }
   if (h.life_left_pct !== undefined) out.push(`${h.life_left_pct}% endurance left`);
   if (h.temp_c !== undefined) out.push(`${h.temp_c} °C`);
   if (h.last_scrub) out.push(`scrubbed ${timeAgo(h.last_scrub)}`);

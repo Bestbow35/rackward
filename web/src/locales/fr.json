@@ -356,6 +356,7 @@
     "many": "{n} appareils détectés",
     "other": "{n} appareils détectés"
   },
+  "Free": "Libre",
   "From what your sources and media apps report, with or without alerts set up.": "Ces points proviennent de vos sources et applications multimédias, même si vous n’avez configuré aucune alerte.",
   "Frosted cards": "Effet verre dépoli sur les tuiles",
   "Full": "Pleine largeur",
@@ -728,6 +729,7 @@
   "Setup": "Configuration",
   "Share a path to devices in a row or column": "Partager un tracé vers les appareils d’une même ligne ou colonne",
   "Share this layout": "Partager cette disposition",
+  "Shared folders": "Dossiers partagés",
   "Show": "Afficher",
   "Show 19″ models": "Afficher les modèles 19″",
   "Show IPs": "Afficher les IP",
@@ -880,6 +882,7 @@
   "Use each MAC address only once.": "Utilisez chaque adresse MAC une seule fois.",
   "Use the whole width of the window": "Utiliser toute la largeur de la fenêtre",
   "Use them": "Appliquer les suggestions",
+  "Used": "Utilisé",
   "Username": "Identifiant",
   "Users and access": "Utilisateurs et accès",
   "Uses the address and credentials of media app {name}: nothing is copied, and a change there applies here.": "Ce widget utilise l’adresse et les identifiants de l’application multimédia {name} sans les copier. Toute modification de l’application s’applique aussi au widget.",
@@ -1091,6 +1094,7 @@
   "{file}: name it services, bookmarks, widgets or settings (.yaml)": "Renommez {file} en services.yaml, bookmarks.yaml, widgets.yaml ou settings.yaml",
   "{fix} (open its guide for common causes).": "{fix}. Consultez le guide de la source pour connaître les causes fréquentes.",
   "{found} at {address}. Connect it?": "{found} à l’adresse {address}. Voulez-vous la connecter ?",
+  "{free} free": "{free} libres",
   "{groups} groups · {matched} cards matched · {links} new links": "Groupes ({groups}) · Tuiles reconnues ({matched}) · Nouveaux liens ({links})",
   "{guest} on {host}": "{guest} sur {host}",
   "{kind}: drag to move, click to edit": "{kind} — faites glisser pour déplacer, cliquez pour modifier",
@@ -1222,6 +1226,7 @@
   "{share} of the row": "{share} de la ligne",
   "{share} up in 24 h": "{share} de disponibilité sur 24 h",
   "{time} ago": "il y a {time}",
+  "{used} of {total} used": "{used} sur {total} utilisés",
   "{widgets} widgets · {bookmarks} bookmarks · {info} in the info strip": "Widgets ({widgets}) · Favoris ({bookmarks}) · Éléments du bandeau ({info})",
   "{zone} isn't a time zone (one is written like Europe/Berlin)": "« {zone} » n’est pas un fuseau horaire valide. Utilisez un nom comme Europe/Paris."
 }

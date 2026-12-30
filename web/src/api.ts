@@ -309,8 +309,18 @@ export interface DeviceDetail extends DeviceDTO {
   can_add_port?: boolean; // discovery runs, so a port added by hand is looked at
   health: HealthDTO[];
   health_badge?: HealthBadge;
+  shares?: FolderDTO[]; // a NAS's shared folders or datasets (decision 0194)
+  volumes?: FolderDTO[]; // the volumes, arrays and pools those are on
   bmc?: BMCRef;
   bmc_of?: BMCHost;
+}
+
+export interface FolderDTO {
+  name: string;
+  in?: string; // the volume, array or pool it is on
+  source: string;
+  used?: number; // bytes; left out when the NAS doesn't say
+  free?: number;
 }
 
 // --- faceplates (M4; internal/faceplate, internal/api/ports.go) ---

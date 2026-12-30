@@ -43,6 +43,7 @@ import { DeviceActivity } from "./LogsPage";
 import { useStream } from "./useStream";
 import { ChecksOffNote, fmtPct, StatusDot, statusText, UptimeBars } from "./ServicesPage";
 import { HealthSummary, HealthTable } from "./HealthPage";
+import { SharesCard } from "./SharesCard";
 import { UsageCard } from "./UsageCard";
 import { cpuText, memText, upText } from "./usage";
 import { isRenamed, RenameButton } from "./ManualTools";
@@ -567,6 +568,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             <VersionsCard deviceId={d.id} refresh={d.last_seen} />
             <ConfigsCard deviceId={d.id} refresh={d.last_seen} />
             <PowerCard deviceId={d.id} refresh={d.last_seen} />
+            <SharesCard shares={d.shares} volumes={d.volumes} health={d.health} />
             {d.health.length > 0 && (
               <section className="card">
                 <h3>
