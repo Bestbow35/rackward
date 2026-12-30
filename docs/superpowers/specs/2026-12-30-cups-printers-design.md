@@ -4,8 +4,8 @@ Status: waiting for approval
 Date: 2026-12-30
 
 ## Intent
-Add a CUPS server as a source. Each printer it manages is a device in Rackward, and a USB printer is on the map, joined to the
-machine it is plugged into.
+Add a CUPS server as a source. Each USB printer it manages is a device in Rackward and on the map, joined to the machine it is
+plugged into. A network printer Rackward already knows gets its name from CUPS (**to confirm**, see Network printers).
 
 What the user asked: "add cups integration to show printers on cups as devices", "USB printer attached to cups shown on map".
 They picked a separate connection for USB (approach B). They haven't said why they want it beyond that.
@@ -19,7 +19,7 @@ They picked a separate connection for USB (approach B). They haven't said why th
 ## Goals
 - A USB printer is a device with a name, model, location and state, on the map without anyone adding it by hand.
 - A dashed line marked "USB" joins it to the physical machine. If that machine goes down, the printer is listed as going with it.
-- A network printer Rackward already knows gets the details from CUPS. It never appears twice.
+- A network printer Rackward already knows and has no name for gets its name from CUPS. It never appears twice.
 - Anyone can set the source up from the guide beside the form.
 
 ## Non-goals
@@ -62,36 +62,43 @@ B was picked. It follows decision 0136: Wi-Fi is never in `link` and takes no po
 | `device-uri` | Result |
 |---|---|
 | `usb://…` | A USB printer, attached to the CUPS host |
-| `ipp(s)://` with `(USB)` in its service name, or on a loopback address (the `ipp-usb` driver) | The same |
-| `ipp`, `ipps`, `http`, `https`, `socket`, `lpd` to a host | An observed record with that IP, which merges with the known device by the existing management-IP rule |
-| The same, but the name can't be resolved | Left out, with a warning on the source |
-| Classes, remote or discovered queues, PDF and file printers, anything else | Left out |
+| `ipp(s)://` or `dnssd://` with `(USB)` in its service name, or `ipp(s)://` on a loopback address (the `ipp-usb` driver) | The same |
+| `ipp`, `ipps`, `http`, `https`, `socket`, `lpd` to an address or a name that resolves | A name for the device with that address. Never a device |
+| Classes, remote or discovered queues, PDF and file printers, other `dnssd://` addresses, anything else | Left out |
 
 - Queues with the same USB serial, or without one the same `device-uri`, are one device. The first queue by name gives the
   device its name; the others are listed in its details.
 - Name: `printer-info`, else `printer-name`. Kind: `other`. The printer picture already exists and is chosen by name and model.
+- Known limit: a printer on USB that is on Wi-Fi too is two devices, unless another source reports the same serial.
+
+### Network printers
+CUPS knows only an address for these. Making a device from that would go wrong: devices are matched by address only within one
+scan, so a printer that is switched off, or whose source fails once, would get a second device. CUPS would also win from the
+controller that really sees the printer, about its kind and whether it is up. A leftover queue would keep a removed printer alive.
+So a network queue only gives a name, through the existing `Snapshot.Names`, which never makes a device. It ranks as an announced
+name (`NameLease`): a name someone chose stays.
 
 ### Finding the host
-The source reports an observed record for the CUPS server with the address from `url`. It merges with the known machine by
-management IP. If nothing else knows that machine, it is a device of its own and is shown on the map with the printer.
-A loopback `url` can't identify the machine: printers are still added, without a line, and a warning asks for the LAN address.
+The source reports the address of the CUPS server (from `url`), not a device, for the same reason. `correlate` looks for the one
+device with that address. If none or several have it in a scan, the last known host stays. If there never was one, the printer is
+on the map without a line, and the source says why. A loopback `url` can't identify the machine: a warning asks for the LAN address.
 
 ### Attached to
-- `model.Device` gets `AttachedKey` (in the snapshot) and `AttachedID` (set by `correlate`), beside the guests' parent fields.
+- `model.Device` gets `AttachedIP` (from the source) and `AttachedID` (set by `correlate`), beside the guests' parent fields.
   `ParentID` isn't reused, since some code takes any device with a parent for a guest.
 - `correlate` follows a VM or container to its physical host, with the existing `physical()`.
-- Stored in one new column on `device`, empty by default. While the source doesn't answer, the last value stays.
+- Stored in one new column on `device`, empty by default. While the source doesn't answer, or its host isn't found, the last value stays.
 - API: `attached` on the topology (device, host, type `usb`) and on both devices' detail.
 
 ### On the map and the pages
-- Both ends are on the map, also when nothing else puts them there.
+- A USB printer is always on the map, and so is its host when that is known.
 - A dashed line in a neutral colour, labelled "USB". Not in the cable count, without speed or port numbers.
 - It takes part in the automatic layout, like Wi-Fi does: the printer is placed near its host.
 - The side panel and device page say "USB, on srv-01" for the printer, and list "USB devices" for the host.
 - New texts go through `t()`. Dutch, German and French can follow.
 
 ### State, supplies and outages
-- Device status: down when CUPS reports `offline-report`, else up. A stopped queue is not down.
+- Only for USB printers. Device status: down when CUPS reports `offline-report`, else up. A stopped queue is not down.
 - One health item per printer, of a new kind `printer`: a warning for a stopped queue, a reported error or a supply at or under
   its low level; else ok. Supply levels are in its details, and negative levels mean "not known". It is read at every scan.
 - What goes down with a host includes what is attached to it, with the reason "attached to", also in alert grouping:
@@ -103,14 +110,15 @@ read-only access by address: an address that may list printers may usually print
 
 ### Tests
 Synthetic fixtures at first, marked as such: USB with a serial, two queues on one printer, `ipp-usb`, network, PDF, class.
-Also: the decoder on cut-off and hostile input, the guard refusing a print job, the host in a VM, the printer merging with a
-switch's client, the outage rule, and USB missing from the port export and the cable count. The demo lab gets a USB printer.
+Also: the decoder on cut-off and hostile input, the guard refusing a print job, the host in a VM, the host missing for one scan
+(no second device, the line stays), a network queue that never makes a device, the outage rule, and USB missing from the port export and the cable count. The demo lab gets a USB printer.
 
 ## To check on a real CUPS
 The documentation is silent on these. A real answer decides them before the fixtures are final:
 - the exact form of `usb://` addresses and whether the serial is always in them;
 - whether CUPS accepts a request addressed by IP without a `ServerAlias`;
-- which reasons it reports when a USB printer is off.
+- which reasons it reports when a USB printer is off;
+- whether `ipp-usb` queues are recognised by `(USB)` or a loopback address.
 
 ## Left to the builder
 File layout, names of internal types, exact colours, wording of texts, the numbers of the migration and the decision record.
