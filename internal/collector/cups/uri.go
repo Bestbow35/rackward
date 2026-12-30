@@ -64,6 +64,11 @@ func parseURI(uri string) conn {
 	if ipp && (host == "localhost" || net.ParseIP(host).IsLoopback()) {
 		return conn{USB: true, Key: key}
 	}
+	// An "@" further on: a password with a "/" or "?" in it, and the "host" is
+	// the user name.
+	if strings.Contains(path+query, "@") {
+		return conn{}
+	}
 	return conn{Net: true, Host: host}
 }
 

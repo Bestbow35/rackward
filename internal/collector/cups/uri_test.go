@@ -33,6 +33,10 @@ func TestParseURI(t *testing.T) {
 		"":                                {},
 		"%zz":                             {},
 		"ipp://user:pw/x@10.0.0.9":        {},
+		// A password with a "/" or "?" in it: what looks like the host is the
+		// user name.
+		"ipp://admin:1234/x@10.0.0.9":  {},
+		"socket://admin:12?x@10.0.0.9": {},
 	} {
 		if got := parseURI(uri); got != want {
 			t.Errorf("parseURI(%q) = %+v, want %+v", uri, got, want)

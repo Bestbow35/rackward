@@ -42,6 +42,12 @@ func valid() []byte {
 			attr(0x4a, "", "x-dimension"),
 			attr(0x21, "", "\x00\x00\x52\x08"),
 			attr(0x37, "", ""),
+			attr(0x41, "printer-info", "after"),
+			attr(0x34, "", ""), // one more value of printer-info: a collection
+			attr(0x4a, "", "y-dimension"),
+			attr(0x21, "", "\x00\x00\x74\x04"),
+			attr(0x37, "", ""),
+			attr(0x41, "printer-location", "desk"),
 		),
 		printer(attr(0x42, "printer-name", "two")),
 	)
@@ -73,14 +79,16 @@ func TestDecode(t *testing.T) {
 			"printer-state-reasons": {{Str: "toner-low-warning"}, {Str: "media-empty-error"}},
 			"marker-levels":         {{Int: 80}, {Int: -3}},
 			"printer-state":         {{Int: 3}},
+			"printer-info":          {{Str: "after"}},
+			"printer-location":      {{Str: "desk"}},
 		},
 		{"printer-name": {{Str: "two"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v\nwant %v", got, want)
 	}
-	if got[0].str("printer-name") != "one" || got[0].str("printer-info") != "" {
-		t.Errorf("str: %q, %q", got[0].str("printer-name"), got[0].str("printer-info"))
+	if got[0].str("printer-name") != "one" || got[0].str("device-uri") != "" {
+		t.Errorf("str: %q, %q", got[0].str("printer-name"), got[0].str("device-uri"))
 	}
 }
 
