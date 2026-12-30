@@ -3,7 +3,7 @@ import type { MapZone, TopoNode } from "./api";
 import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
-import { ancestors, zoneTree } from "./mapZones";
+import { ancestors, zonePath, zoneTree } from "./mapZones";
 import "./zoneEditor.css";
 
 const colors = {
@@ -37,7 +37,7 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
   const title = removing ? t("Remove {zone}?", { zone: draft.name }) : original ? t("Edit zone") : t("Create zone");
   const parents = useMemo(() => zones.flatMap((z) => {
     const path = [z, ...ancestors(zones, z.id)];
-    return path.some((p) => p.id === draft.id) ? [] : [{ ...z, path: path.reverse().map((p) => p.name).join(" › ") }];
+    return path.some((p) => p.id === draft.id) ? [] : [{ ...z, path: zonePath(zones, z) }];
   }), [zones, draft.id]);
   const owner = useMemo(() => zoneTree(zones).owner, [zones]);
   const selected = new Set(zone.members.filter((id) => !owner.get(id)?.locked));

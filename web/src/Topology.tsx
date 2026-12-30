@@ -1104,7 +1104,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       .then((t) => setHiddenWiFi(t.nodes.filter((n) => n.wifi_only)))
       .catch(() => undefined); // the search finds what is on the map
   };
-  // The panel takes its room from the map: keep the device that was opened in sight (decision 0112).
+  // The panel takes its room from the map: keep the device that was opened in sight (decision 0112), also when it is put
+  // in another zone.
+  const openZone = selected ? zones.tree.owner.get(selected)?.id : undefined;
   useEffect(() => {
     if (!selected || stacked) return;
     if (flying.current === selected) return void (flying.current = "");
@@ -1123,7 +1125,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (dx || dy) void inst.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 250 });
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [selected, stacked]);
+  }, [selected, stacked, openZone]);
 
   // What goes down with a device, while the map shows it.
   const impactOf = lens?.kind === "impact" ? lens.id : "";
@@ -2100,6 +2102,15 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const onTakeOut = place === "group" ? () => takeOutOne(ap, selected) : undefined;
     return { wifiPlace: { apName, place, onBack, onTakeOut } satisfies WiFiPlace };
   }, [selected, topo, zones.tree]);
+  const zoneHere = selected ? zones.zoneOf(selected) : undefined;
+  const panelZone = zoneHere && {
+    ...zoneHere,
+    onNew: () => zones.create([selected!]),
+    onSet: (to?: string) => {
+      const done = zones.assign(selected!, to);
+      if (done) say(done, true);
+    },
+  };
   // A different set of devices, or a drag, ends the live adjusting.
   useEffect(() => {
     if (arranging) return;
@@ -2839,6 +2850,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             onBmcSet={placeNear}
             onImpact={() => (stacked && setSelected(null), setLens({ kind: "impact", id: selected }))}
             {...panelGroup}
+            zone={panelZone}
           />
         )}
       </main>

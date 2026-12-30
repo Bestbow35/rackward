@@ -23,6 +23,7 @@ import { ImpactSection } from "./ImpactCard";
 import { controllerKind, hostName } from "./bmc";
 import { useCanEdit } from "./role";
 import { usageLine } from "./usage";
+import { ZoneField, type DeviceZone } from "./ZoneField";
 
 function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged: () => void }) {
   const down = l.status === "down";
@@ -111,7 +112,7 @@ const placeText: Record<WiFiPlace["place"], (ap: string) => string> = {
   auto: (ap) => t("Placed under {ap}: it follows when it moves to another access point.", { ap }),
 };
 
-export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, onImpact, arrange, arranged, wifiPlace }: {
+export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, onImpact, arrange, arranged, wifiPlace, zone }: {
   id: string;
   version: number;
   nodes: TopoNode[];
@@ -125,6 +126,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   arranged?: boolean; // it has a Wi-Fi group
   // A Wi-Fi device on the map: how it is placed, and how to put it back (decision 0062).
   wifiPlace?: WiFiPlace;
+  zone?: DeviceZone; // the map zone it is in (decision 0191)
 }) {
   const [d, setD] = useState<DeviceDetail | null>(null);
   const [ports, setPorts] = useState<Ports | null>(null);
@@ -170,7 +172,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     };
   }, [id, version, hasPorts, edits]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, select, textarea, .modal") && onClose();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, select, textarea, .modal, .dropdown-list") && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
@@ -392,6 +394,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
         )}
       </div>
       {wifiPlace && <p className="muted small sp-note">{placeText[wifiPlace.place](wifiPlace.apName)}</p>}
+      {zone && <ZoneField {...zone} />}
 
       {/* Of a client, what it is plugged into matters most; of the rest, their ports. */}
       {d.kind === "client" && connections}

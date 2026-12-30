@@ -7,10 +7,11 @@ import { Icon } from "./Icons";
 import { t } from "./i18n";
 import { NODE_H, NODE_W } from "./layout";
 import { CablePorts } from "./LinkEdgeView";
-import { around, editZone, moveZone, removeZone, zoneConnections, zoneFrames, zoneNodeID, zoneTree, type ZoneMotion } from "./mapZones";
+import { around, assignZone, editZone, moveZone, removeZone, spotInZone, zoneConnections, zoneFrames, zoneNodeID, zonePath, zoneTree, type ZoneMotion } from "./mapZones";
 import { useCanEdit } from "./role";
 import type { Box } from "./snap";
 import { ZoneEditor } from "./ZoneEditor";
+import type { DeviceZone } from "./ZoneField";
 import type { ZoneActions, ZoneNode } from "./ZoneNodeView";
 
 const EMPTY: MapZone[] = [];
@@ -33,6 +34,11 @@ interface Options {
   clearSelection: () => void;
   commit: (zones: MapZone[], moved: Map<string, Point>, label: string, followers?: Map<string, Point>) => void;
 }
+
+const boxOf = (n: DeviceNode): Box => ({
+  x: n.position.x + (n.data.frontX ?? 0), y: n.position.y,
+  w: n.data.front?.w ?? n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H,
+});
 
 /** Frames are a projection of the device layout. Only a completed edit reaches the store. */
 export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, commit }: Options) {
@@ -86,11 +92,7 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
   const boxes = useMemo(() => {
     const out = new Map<string, Box>();
     if (zones.length || draft) for (const n of shown) {
-      if (n.hidden) continue;
-      out.set(n.id, {
-        x: n.position.x + (n.data.frontX ?? 0), y: n.position.y,
-        w: n.data.front?.w ?? n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H,
-      });
+      if (!n.hidden) out.set(n.id, boxOf(n));
     }
     return out;
   }, [shown, zones, draft]);
@@ -130,6 +132,48 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
   const remove = () => {
     const current = zones.find((z) => z.id === draft?.id);
     if (current && !current.locked) save(removeZone(zones, current), t("Removed {name}", { name: current.name }));
+  };
+  /** Assigns one device from its panel, which stays open. Its card moves only when it isn't in the zone yet. */
+  const assign = (id: string, to?: string): string | undefined => {
+    const n = topo?.nodes.find((n) => n.id === id);
+    const from = zones.find((z) => z.members.includes(id));
+    const target = zones.find((z) => z.id === to);
+    if (!edits || !n || n.wifi_only || from?.id === to || from?.locked || (to && (!target || target.locked))) return;
+    const card = cards.find((c) => c.id === id);
+    const was = card?.position ?? n.position ?? undefined;
+    const moved = new Map<string, Point>();
+    const followers = new Map<string, Point>();
+    if (was) moved.set(id, was);
+    if (target) {
+      // Collapsed zones keep their full layout. Members that the View menu hides keep their places too.
+      const full = new Map(cards.filter((c) => !c.hidden || c.id === id || tree.owner.has(c.id)).map((c) => [c.id, boxOf(c)]));
+      if (was && !card) full.set(id, { ...was, w: NODE_W, h: NODE_H }); // folded into a client card
+      const spot = spotInZone(zones, target.id, id, full, card ? boxOf(card) : { w: NODE_W, h: NODE_H }, wifi);
+      if (spot) {
+        const place = { x: spot.x - (card?.data.frontX ?? 0), y: spot.y };
+        moved.set(id, place);
+        if (was) for (const c of cards) {
+          if (wifi.get(c.id) === id) followers.set(c.id, { x: c.position.x + place.x - was.x, y: c.position.y + place.y - was.y });
+        }
+      }
+    }
+    const name = n.name || n.mgmt_ip || t("a device");
+    const label = target ? t("Moved {name} to {zone}", { name, zone: target.name }) : t("Took {name} out of {zone}", { name, zone: from!.name });
+    inspect(null);
+    commit(assignZone(zones, id, to), moved, label, followers);
+    return label;
+  };
+  /** What a device's panel shows. Undefined when there is nothing to say: it isn't on the map, or a viewer's map has no zones. */
+  const zoneOf = (id: string): Omit<DeviceZone, "onSet" | "onNew"> | undefined => {
+    const n = topo?.nodes.find((n) => n.id === id);
+    if (!n || (!zones.length && (!edits || n.wifi_only))) return;
+    const zone = tree.owner.get(id);
+    return {
+      zone: zone && { id: zone.id, path: zonePath(zones, zone), color: zone.color, locked: zone.locked },
+      follows: !!n.wifi_only,
+      choices: zones.map((z) => ({ id: z.id, path: zonePath(zones, z), color: z.color, locked: z.locked }))
+        .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true })),
+    };
   };
   const actions: ZoneActions = {
     edit: (zone) => setDraft(zones.find((z) => z.id === zone.id) ?? null),
@@ -201,7 +245,7 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     );
   };
   return {
-    create, tree, wifi, shown, bounds, render, inspection, follow, restore, banner,
+    create, assign, zoneOf, tree, wifi, shown, bounds, render, inspection, follow, restore, banner,
     editor: edits && draft && <ZoneEditor draft={draft} zones={zones} devices={topo?.nodes.filter((n) => !n.wifi_only) ?? []}
       onSave={apply} onClose={() => setDraft(null)} onRemove={remove} />,
   };

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MapZone, TopoNode } from "./api";
 import { treeLayout } from "./layout";
 import { back, undoStep, type Snapshot } from "./mapUndo";
-import { ancestors, around, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, zoneFrames, zoneNodeID, zoneTree } from "./mapZones";
+import { ancestors, around, assignZone, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, spotInZone, zoneFrames, zoneNodeID, zonePath, zoneTree } from "./mapZones";
 
 const zone = (id: string, patch: Partial<MapZone> = {}): MapZone => ({
   id, name: id, color: "blue", x: 0, y: 0, w: 400, h: 300, locked: false, members: [], ...patch,
@@ -241,5 +241,83 @@ describe("zone layout", () => {
     expect(back({ ...before, zones: undefined }, before).zones).toEqual([]);
     expect(back(before, { ...before, zones: zones.map((z) => ({ ...z })) }).zones).toBeUndefined();
     expect(back(before, { ...before, zones: zones.map((z) => ({ ...z, members: [...z.members].reverse() })) }).zones).toBeUndefined();
+  });
+});
+
+describe("setting a device's zone from its panel", () => {
+  const card = (x: number, y: number, w = 230, h = 100) => ({ x, y, w, h });
+  const size = { w: 230, h: 100 };
+  const room = zone("room", { name: "Equipment room", w: 1000, h: 700, members: ["sw"] });
+  const rack = zone("rack", { name: "Rack 01", parent: "room", x: 20, y: 300, w: 300, h: 380, members: ["nas"] });
+  const zones = [rack, room];
+  const cards = new Map([["sw", card(18, 68)], ["nas", card(38, 368)], ["far", card(4000, 3000)]]);
+  /** The frames once the card stands in its new place. */
+  const after = (zs: MapZone[], to: string, id: string, at: Map<string, ReturnType<typeof card>>) => {
+    const p = spotInZone(zs, to, id, at, size)!;
+    const next = new Map(at).set(id, { ...(at.get(id) ?? size), ...p });
+    return { p, frames: zoneFrames(zoneTree(assignZone(zs, id, to)), next) };
+  };
+
+  it("keeps one direct zone per device, and names the whole path", () => {
+    const next = assignZone(zones, "sw", "rack");
+    expect(next.map((z) => z.members)).toEqual([["nas", "sw"], []]);
+    expect(assignZone(zones, "nas").map((z) => z.members)).toEqual([[], ["sw"]]);
+    expect(assignZone(zones, "nas")[1]).toBe(room);
+    expect(assignZone(assignZone(zones, "sw", "room"), "sw", "room")[1]!.members).toEqual(["sw"]);
+    expect(zonePath(zones, rack)).toBe("Equipment room › Rack 01");
+    expect(zones[1]!.members).toEqual(["sw"]);
+  });
+
+  it("brings a far card to a free place without growing the frame", () => {
+    const { p, frames } = after(zones, "room", "far", cards);
+    expect(p).toEqual({ x: 272, y: 68 }); // beside the switch
+    expect(frames.get("room")).toEqual({ x: 0, y: 0, w: 1000, h: 700 });
+  });
+
+  it("leaves a card that already stands in the frame, unless that is in a zone nested in it", () => {
+    expect(spotInZone(zones, "room", "x", new Map(cards).set("x", card(600, 400)), size)).toBeUndefined();
+    const { p, frames } = after(zones, "room", "nas", cards);
+    expect(p.y < 300 || p.x > 320).toBe(true);
+    expect(frames.get("room")).toEqual({ x: 0, y: 0, w: 1000, h: 700 });
+  });
+
+  it("grows a full frame to the side that is free, and covers no card in it", () => {
+    const full = zone("full", { x: 0, y: 0, w: 266, h: 186, members: ["a"] });
+    const at = new Map([["a", card(18, 68)], ["beside", card(320, 60)], ["far", card(4000, 3000)]]);
+    const { p, frames } = after([full], "full", "far", at);
+    expect(p).toEqual({ x: 18, y: 208 });
+    expect(frames.get("full")).toEqual({ x: 0, y: 0, w: 266, h: 326 });
+    at.delete("beside");
+    at.set("below", card(18, 220));
+    expect(after([full], "full", "far", at).p).toEqual({ x: 272, y: 68 });
+  });
+
+  it("never puts two cards in one place, however many follow", () => {
+    let zs = [zone("small", { w: 200, h: 96 })];
+    const at = new Map(Array.from({ length: 12 }, (_, i) => [`d${i}`, card(5000, i * 200)] as const));
+    for (const id of [...at.keys()]) {
+      at.set(id, { ...at.get(id)!, ...spotInZone(zs, "small", id, at, size)! });
+      zs = assignZone(zs, id, "small");
+    }
+    const all = [...at.values()];
+    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1))
+      expect(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h).toBe(true);
+  });
+
+  it("makes room for a device without a card of its own, and for an access point's Wi-Fi cards", () => {
+    expect(spotInZone(zones, "rack", "folded", cards, size)).toEqual({ x: 38, y: 508 });
+    const wifi = new Map([["phone", "ap"]]);
+    const at = new Map(cards).set("ap", card(4000, 3000)).set("phone", card(3900, 3120, 200, 35));
+    const p = spotInZone(zones, "room", "ap", at, size, wifi)!;
+    expect(p).toEqual({ x: 372, y: 68 }); // the phone, 100 to its left, starts beside the switch
+  });
+
+  it("is undone in one step with the move", () => {
+    const next = assignZone(zones, "far", "room");
+    const before: Snapshot = { zones, at: new Map([["far", { x: 4000, y: 3000 }], ["sw", { x: 18, y: 68 }]]), groups: [] };
+    const now: Snapshot = { ...before, zones: next, at: new Map(before.at).set("far", { x: 272, y: 68 }) };
+    const c = undoStep({ label: "", before, zoneEdit: { after: next, moved: ["far"] } }, now)!;
+    expect(c.zones).toEqual(zones);
+    expect([...c.save]).toEqual([["far", { x: 4000, y: 3000 }]]);
   });
 });
