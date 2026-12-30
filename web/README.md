@@ -22,6 +22,11 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
   works out which devices belong in each frame, including Wi-Fi-only clients through their access point.
   `src/ZoneNodeView.tsx` draws each frame and handles moving and resizing it. The `useMapZones` hook
   connects these edits to the map and Undo. **Tidy up** leaves assigned cards in place.
+  Click the name to collapse a zone. This browser remembers the choice (`rackward.foldedZones`).
+  Each external link stays visible, including each connection to a folded client card. Hover to see
+  the endpoints, or click or tap to reveal them. **Previous view** or Escape restores the map.
+  Bonds stay together. The tooltip, trace and cable card list members separately when the reported
+  endpoint is an aggregate (`is_bond`) and the physical port pairing is unknown.
 - `src/serverCards.ts` (decision 0176): **Server cards** groups eligible hosts with their management controllers.
   **Real fronts** shows their network ports. **Lists on cards** controls guest rows independently of both.
 - `src/DeviceNodeView.tsx`: infrastructure as a card (kind color, status, cables, top speed, guests, health),

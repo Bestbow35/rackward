@@ -245,6 +245,7 @@
   "Code": "Code",
   "Collapse": "Einklappen",
   "Collapse the sidebar": "Seitenleiste einklappen",
+  "Collapse {name}": "{name} einklappen",
   "Color": "Farbe",
   "Colour": "Farbe",
   "Colour when": "Einfärben bei",
@@ -402,6 +403,7 @@
   "Every web app in the lab, one click away.": "Jede Web-App im Homelab, nur einen Klick entfernt.",
   "Everything down, full, failing or stuck, with no alert to set up": "Alles, was ausgefallen, voll oder fehlerhaft ist oder hängt, ganz ohne eingerichteten Alarm",
   "Expand the sidebar": "Seitenleiste ausklappen",
+  "Expand {name}": "{name} ausklappen",
   "Export": "Export",
   "Export for Homepage": "Für Homepage exportieren",
   "Export port map": "Portliste exportieren",
@@ -697,6 +699,7 @@
   "No changes recorded yet.": "Noch keine Änderungen aufgezeichnet.",
   "No connection known.": "Keine Verbindung bekannt.",
   "No icon": "Kein Symbol",
+  "No issues": "Keine Probleme",
   "No matches. Try a device name or IP address.": "Nichts gefunden. Versuch es mit einem Gerätenamen oder einer IP-Adresse.",
   "No parent": "Keine",
   "No place by that name. Type its coordinates below instead.": "Kein Ort mit diesem Namen. Trag stattdessen unten die Koordinaten ein.",
@@ -818,6 +821,7 @@
   "Port map: the whole lab": "Portliste: das ganze Homelab",
   "Port names": "Portnamen",
   "Port on this device": "Port an diesem Gerät",
+  "Port pairing unknown": "Portzuordnung unbekannt",
   "Ports": "Ports",
   "Possible unmanaged switches": {
     "one": "Möglicher Unmanaged Switch",
@@ -828,6 +832,7 @@
   "Preview": "Vorschau",
   "Previous": "Zurück",
   "Previous month": "Voriger Monat",
+  "Previous view": "Vorherige Ansicht",
   "Printable labels for devices, cables and ports.": "Druckbare Etiketten für Geräte, Kabel und Ports.",
   "Printer": "Drucker",
   "Probably an unmanaged switch, with {what} behind it.": "Wahrscheinlich ein Unmanaged Switch, dahinter: {what}.",
@@ -976,6 +981,7 @@
   "Seen by": "Gesehen von",
   "Select": "Auswählen",
   "Select devices": "Geräte auswählen",
+  "Select the zone name on the map to collapse or expand it. Select a cable leaving a collapsed zone to see both ends. Choose Previous view to return.": "Wähle den Zonennamen auf der Karte, um die Zone ein- oder auszuklappen. Wähle ein Kabel, das aus einer eingeklappten Zone führt, um beide Enden zu sehen. Mit „Vorherige Ansicht“ kommst du zurück.",
   "Serial": "Seriennummer",
   "Server": "Server",
   "Server cards": "Serverkarten",
@@ -1146,6 +1152,7 @@
   "This host": "Dieser Host",
   "This host's resources, Glances, the weather, stocks…": "Werte dieses Hosts, Glances, Wetter, Aktien …",
   "This is the built-in demo lab: its sources are built in, so there's nothing to set up.": "Das ist das eingebaute Demo-Labor: Seine Quellen sind fest eingebaut, es gibt also nichts einzurichten.",
+  "This link is no longer on the map.": "Diese Verbindung ist nicht mehr auf der Karte.",
   "This link would be a second card for it.": "Dieser Link wäre eine zweite Karte dafür.",
   "This looks like {app} gateway": "Das Gateway sieht nach {app} aus",
   "This page hit a problem": "Auf dieser Seite ist ein Fehler aufgetreten",
@@ -1655,6 +1662,10 @@
   "{n} exposures to check": {
     "one": "{n} Außenzugriff zu prüfen",
     "other": "{n} Außenzugriffe zu prüfen"
+  },
+  "{n} external links": {
+    "one": "{n} externer Link",
+    "other": "{n} externe Links"
   },
   "{n} gone": "{n} verschwunden",
   "{n} guests": {

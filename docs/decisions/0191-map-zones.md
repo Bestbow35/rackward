@@ -8,10 +8,10 @@ Amends: 0050 (zones), 0112 (map layout and Undo)
 
 Two racks in the same room can share a switch. Discovery can tell which
 port a server uses, but the port alone says little about where the server
-stands. Decision 0050 ruled out drawing the network by hand. The first step
+stands. Decision 0050 ruled out drawing the network by hand. The approach
 agreed in [discussion #62](https://github.com/Bestbow35/rackward/discussions/62#discussioncomment-20893973)
-lets people name areas of the existing map. Zones stay open and cables
-still end at the devices.
+lets people name areas of the existing map and fold them to see how
+they connect. Cables still end at the devices.
 
 ## Decision
 
@@ -32,6 +32,19 @@ separately. A frame can grow to fit its contents. Resizing it leaves the
 cards in place. Removing it brings its devices and nested zones up one
 level, at the same coordinates. **Tidy up** leaves assigned cards in place.
 
+Anyone looking at the map can collapse a zone. The browser remembers which
+zones are closed, like the other map display choices. A closed zone counts
+its devices, including nested zones, and flags those needing attention.
+Internal links disappear. Each external connection gets its own line, even
+when the far end is a folded client card.
+
+A bond stays one line. Show a pair of physical ports only when the evidence
+identifies that pair (0185). If the switch reports a whole trunk, name
+the trunk and show the possible ports without pairing them by order.
+When Rackward identifies a port on a later scan, show the confirmed pair.
+Selecting an external cable reveals both ends and opens only the necessary
+zones. **Previous view** or Escape restores the folds, pan and zoom.
+
 ## Consequences
 
 Migration `00089` stores the frames and direct membership by view. Only
@@ -45,3 +58,5 @@ in one transaction. Older clients omit `zones`, which keeps the tree.
 Sending `[]` removes it. If two editors change the tree, the last save
 wins. **Undo** restores only the positions affected by a zone edit and
 skips the edit if a refresh has brought in a different tree.
+Folding and tracing never save layout changes. The map projects the existing
+links onto the outermost closed zones and keeps their real endpoint IDs.

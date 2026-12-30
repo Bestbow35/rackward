@@ -21,6 +21,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Response shapes are the DTOs in `inventory.go`. Change them together with `web/src/api.ts`.
   A link end's `label` is the port as people know it, and empty exactly when the port isn't known (a client
   seen in a MAC table, a cable added by hand without a port); it is never a placeholder like "?".
+  A member port's `bond` names its parent. When the end names the aggregate itself, `is_bond: true`
+  lets the map show the bond without suggesting a particular member port (decision 0185).
   Lists are sent as `[]`, never `null` (e.g. `GET /api/alerts` `targets` with no target set up).
 - Where a request comes from (`origin.go`, decision 0131): `clientAddr` (X-Forwarded-For only from a trusted proxy, read from
   the right) is what the log and the limits use; `hostGuard` refuses names a website could point here, where no login stands in

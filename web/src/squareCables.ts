@@ -343,9 +343,12 @@ export function squareCables(boxes: Map<string, Box>, cables: Cable[], bundleCab
     const apart = right ? it.x - hub.x - hub.w : hub.x - it.x - it.w;
     const [lo, hi] = [Math.max(hub.y, it.y) + 8, Math.min(hub.y + hub.h, it.y + it.h) - 8];
     if (!plugOf(run, "on") && lo <= hi && apart > 0) {
-      const y = Math.min(Math.max((entryY(hub) + entryY(it)) / 2 + c.offset, lo), hi);
+      // Clamping several parallel zone links to one corner hides all but
+      // the last cable. Take the overflow above or below the card instead.
+      const want = (entryY(hub) + entryY(it)) / 2 + c.offset;
+      const y = Math.min(Math.max(want, lo), hi);
       const ps = [{ x: right ? hub.x + hub.w : hub.x, y }, { x: right ? it.x : it.x + it.w, y }];
-      if (behind(ps, 1, [on, to]) === 0) {
+      if ((!c.zone || !c.offset || y === want) && behind(ps, 1, [on, to]) === 0) {
         out.lines.set(c.id, run.flip ? ps.reverse() : ps);
         return;
       }

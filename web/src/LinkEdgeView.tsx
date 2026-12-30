@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
 import { tc, tr } from "./i18n";
 import { noDataText } from "./status";
-import { formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
+import { cablePorts, formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
 import { bandText, originText, qualityText, rateText, signalColor, signalText } from "./wifi";
 import { Icon } from "./Icons";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
@@ -97,7 +97,7 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
           </svg>
         )}
         {data.tip && (
-          <LinkTip data={data} at={mid} color={color} from={endpoint(s, data.links[0]?.a.device_id)} to={endpoint(t, data.links[0]?.b.device_id)} />
+          <LinkTip data={data} at={mid} color={color} from={data.zoneEnds?.[0] ?? endpoint(s, data.links[0]?.a.device_id)} to={data.zoneEnds?.[1] ?? endpoint(t, data.links[0]?.b.device_id)} />
         )}
         {label(data.aLabel, la, tightA)}
         {label(data.bLabel, lb, tightB)}
@@ -116,6 +116,34 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
 
 const foundBy: Record<string, string> = { lldp: "LLDP", lacp: tr("inferred"), fdb: tr("inferred"), manual: tr("added by hand") };
 
+/** Shared by hover, the cable card and a trace through a collapsed zone. */
+export function CablePorts({ links }: Pick<LinkEdgeData, "links">) {
+  const { pairs, a, b, unknown } = cablePorts(links);
+  const members = (side: typeof a) => (
+    <div className="lt-members">
+      {side.members.map((m, i) => <div key={i} className={`lt-port${m.down ? " stat-bad" : ""}`}>{m.label}</div>)}
+    </div>
+  );
+  return (
+    <>
+      {(a.bond || b.bond) && <>
+        <span className="lt-dev">{a.bond}</span><span /><span className="lt-dev">{b.bond}</span>
+      </>}
+      {pairs.map((l) => (
+        <div key={l.id} className={`lt-row ${l.status === "down" ? "down" : ""}`}>
+          <span className="lt-port">{portText(l.a) || "—"}</span>
+          <span className={l.a.interface && l.b.interface ? "lt-join" : undefined} />
+          <span className="lt-port">{portText(l.b) || "—"}</span>
+        </div>
+      ))}
+      {unknown && <>
+        <span className="lt-foot" style={{ gridColumn: "1 / -1" }}>{tr("Port pairing unknown")}</span>
+        {(a.members.length > 0 || b.members.length > 0) && <>{members(a)}<span />{members(b)}</>}
+      </>}
+    </>
+  );
+}
+
 /** Both ends of a cable: above the devices, the same size at any zoom, and
  * kept inside the map. It sits above the cable's middle, or below it when
  * there's no room (the search box and buttons float over the top). */
@@ -128,13 +156,7 @@ function LinkTip({ data, at, color, from, to }: { data: LinkEdgeData; at: { x: n
         <span className="lt-dev">{from}</span>
         <span />
         <span className="lt-dev">{to}</span>
-        {data.links.map((l) => (
-          <div key={l.id} className={`lt-row ${l.status === "down" ? "down" : ""}`}>
-            <span className="lt-port">{portText(l.a) || "—"}</span>
-            <span className="lt-join" />
-            <span className="lt-port">{portText(l.b) || "—"}</span>
-          </div>
-        ))}
+        <CablePorts links={data.links} />
       </div>
       <div className="lt-foot">{[state, foundBy[data.source]].filter(Boolean).join(" · ")}</div>
     </Tip>

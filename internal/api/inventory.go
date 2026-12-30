@@ -93,6 +93,7 @@ type End struct {
 	Interface string `json:"interface"` // "" = port unknown
 	Label     string `json:"label"`     // display name, e.g. "Port 25 (SFP+ 1)"
 	Bond      string `json:"bond,omitempty"`
+	IsBond    bool   `json:"is_bond,omitempty"` // the interface is the aggregate itself
 	SpeedMbps int    `json:"speed_mbps,omitempty"`
 	// Ports: LLDP heard this cable on a bond, so it is in one of these.
 	Ports []string `json:"ports,omitempty"`
@@ -408,6 +409,7 @@ func (ix *index) end(e model.Endpoint) End {
 	out := End{DeviceID: e.DeviceID, Interface: e.Interface, Bond: e.Bond, SpeedMbps: ix.speed(e), Label: e.Interface}
 	if x := ix.ifaces[e.DeviceID+"/"+e.Interface]; x != nil {
 		out.Label = x.Display()
+		out.IsBond = x.Kind == model.IfBond
 	}
 	// Empty when the port isn't known (a client seen in a MAC table, a cable
 	// added by hand without a port): the UI says so in words.
