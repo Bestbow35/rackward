@@ -213,6 +213,9 @@ func WireType(file string) any {
 	case "ip/address.json":
 		return &[]Address{}
 	}
+	if v := wifiWire(file); v != nil {
+		return v
+	}
 	if strings.HasPrefix(file, "interface/bonding/monitor-slaves/") {
 		return &[]MonitorSlave{}
 	}

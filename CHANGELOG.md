@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **MikroTik: Wi-Fi clients on their access point.** With the wifi package (RouterOS 7.13 and later), the registration table puts each client on its access point with its
+  band and signal, also before it has an ARP entry. On a CAPsMAN every CAP is an access point; a client goes to its CAP by MAC address, or by an identity only one CAP
+  has, and otherwise stays without one instead of a guess. The read-only group needs nothing new. (Contributed by pepo72.)
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a

@@ -21,6 +21,11 @@ See ../README.md for the contract and docs/setup-guide.md §4 for setting up acc
 | `GET /rest/ip/neighbor` | `ip/neighbor.json` | LLDP/CDP/MNDP: `interface`, `mac-address` (chassis), `interface-name` (port ID), `identity`, `address4` |
 | `GET /rest/ip/address` | `ip/address.json` | addresses; the one matching the URL host is the mgmt IP |
 | `GET /rest/ip/arp` | `ip/arp.json` | clients (decision 0161, `clients.go`): `status`, `complete`, `published`; checked against the MAC table |
+| `GET /rest/interface/wifi` | `interface/wifi.json` | Wi-Fi (decision 0195, `wifi.go`): `radio-mac`, `master-interface`, `cap`, `configuration.mode`, `channel.band`. Quiet when missing |
+| `GET /rest/interface/wifi/registration-table` | `interface/wifi/registration-table.json` | Wi-Fi clients: `interface`, `mac-address`, `signal`, `band`, `tx-rate`, `rx-rate`, `dhcp-address`, `dhcp-hostname` |
+| `GET /rest/interface/wifi/radio` | `interface/wifi/radio.json` | `radio-mac` → `cap` (on a CAPsMAN; a radio without one is local) |
+| `GET /rest/interface/wifi/configuration` | `interface/wifi/configuration.json` | profiles: `name` → `mode` (for an interface without a mode of its own) |
+| `GET /rest/interface/wifi/capsman/remote-cap` | `interface/wifi/capsman/remote-cap.json` | CAPs: `identity`, `base-mac`, `address`, `common-name`, `board-name`, `serial`, `version`, `state` |
 | `POST /rest/interface/bonding/monitor-slaves` `{"bond":…,"once":""}` | `interface/bonding/monitor-slaves/<bond>.json` | LACP `partner-sys-id`, `partner-port-number` (802.3ad bonds only) |
 The POST is a read-only monitor command and is the only non-GET request the shared client
 lets through (decision 0006).
@@ -32,12 +37,17 @@ lets through (decision 0006).
 - Kind `switch` for CRS/CSS models (MikroTik's switch lines), otherwise `router`.
 - Clients: `ip/arp` through `Snapshot.AddClients`, without the interfaces of the list `WAN` (`interface/list/member`), else those of the default route (`ip/route`); names from
   `ip/dhcp-server/lease`. Aged entries need the MAC in `interface/bridge/host`.
+- Wi-Fi (decision 0195): registration-table clients go to `Snapshot.WiFi` on their access point (self, or a CAP `cap:<base-mac>`) and to
+  `Snapshot.AddClients` as connected. A CAP is matched by MAC first, by identity only when unique, otherwise its clients have no access point.
+  The wifi files are re-encoded through their wire types when read (`keepWiFiFields`).
 - `ip/neighbor.interface` can list several (`sfp-sfpplus13,bond1,bridge`): a bond member beats its bond.
 
 ## Assumptions to verify on a live device
 - With LLDP on a bond slave, `interface` names the member, not just the bond.
 - `monitor-slaves` field names, and whether the read-only group (`read,api,rest-api`) may run it.
 - That an `incomplete` ARP entry has no `mac-address` in REST.
+- Wi-Fi: checked on RouterOS 7.25.3 (CAPsMAN, one CAP): `cap` is `identity@<MAC>%<interface>`, the MAC being the one in `remote-cap.address`;
+  `tx-rate` / `rx-rate` are bits per second (a rate with a unit is read too). Not yet a recording.
 - SFP DOM (`ethernet/monitor`) and link speed are not read yet (M4).
 
 ## Updates (M19, decision 0034)

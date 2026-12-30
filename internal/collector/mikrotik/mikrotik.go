@@ -162,6 +162,21 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 		raw[m+".json"] = b
 	}
+	// Wi-Fi (decision 0195): quiet like the menus above, and only the fields the parser reads are kept.
+	for _, m := range wifiFiles {
+		b, err := httpx.Get(ctx, c.hc, c.base+"/rest/"+m)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, err
+			}
+			continue
+		}
+		if b, err = keepWiFiFields(m+".json", b); err != nil {
+			missing = append(missing, fmt.Sprintf("%s: %v", m, err))
+			continue
+		}
+		raw[m+".json"] = b
+	}
 	var bonds []Bond
 	if b, ok := raw["interface/bonding.json"]; ok {
 		if err := json.Unmarshal(b, &bonds); err != nil {
@@ -429,9 +444,14 @@ func Parse(name, host string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 		snap.Neighbors = append(snap.Neighbors, nb)
 	}
-	if err := parseClients(snap, raw, ifs, bports, hosts, addrs, dev.Kind == model.KindRouter); err != nil {
+	wifi, err := readWiFi(snap, raw, dev.Key)
+	if err != nil {
 		return nil, err
 	}
+	if err := parseClients(snap, raw, ifs, bports, hosts, addrs, dev.Kind == model.KindRouter, wifi.seen); err != nil {
+		return nil, err
+	}
+	wifi.finish(snap)
 	if m, ok := raw["_missing.txt"]; ok {
 		for _, l := range strings.Split(strings.TrimSpace(string(m)), "\n") {
 			snap.Warnf("not read: %s", l)
