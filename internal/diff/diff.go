@@ -888,6 +888,10 @@ func (d *differ) links(next *State) {
 	for _, e := range d.res.NoSuchPorts {
 		noPort[d.mapping[e.DeviceID]+"|"+e.Interface] = true
 	}
+	onWiFi := map[string]bool{} // near end + device
+	for _, w := range d.res.WiFiBehind {
+		onWiFi[d.mapping[w.From.DeviceID]+"|"+w.From.Interface+"|"+d.mapping[w.DeviceID]] = true
+	}
 	now := out
 	for _, p := range d.prev.Links {
 		if seen[p.ID] || consumed[p.ID] {
@@ -898,6 +902,9 @@ func (d *differ) links(next *State) {
 		}
 		if p.Source == model.LinkFDB && (noPort[p.A.DeviceID+"|"+p.A.Interface] || noPort[p.B.DeviceID+"|"+p.B.Interface]) {
 			continue // drawn to a port its device doesn't have: never was a cable, so not down (issue 7)
+		}
+		if p.Source == model.LinkFDB && (onWiFi[p.A.DeviceID+"|"+p.A.Interface+"|"+p.B.DeviceID] || onWiFi[p.B.DeviceID+"|"+p.B.Interface+"|"+p.A.DeviceID]) {
+			continue // drawn to a device on Wi-Fi: never was a cable either
 		}
 		if p.Source != model.LinkManual && slices.ContainsFunc(now, func(l Link) bool { return d.twice(p.Link, l.Link) }) {
 			continue // that cable is there, by its ports: it was there twice, so not down (issue 59)

@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No more cable to a device that is on Wi-Fi.** A switch has a Wi-Fi device in its MAC table on the port that leads to its access point. When nothing else was on that port, the map drew a cable
+  to it. Such a cable goes away by itself, without a "link down" alert. This needs a source that says who is on Wi-Fi, such as UniFi or Omada.
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a
