@@ -95,10 +95,12 @@ func health(d model.Device, server string, queues []printerWire) model.Health {
 	}
 	var names []string
 	var supplies []supply
+	location := ""
 	state := 0 // the busiest or worst of the queues
 	for _, p := range queues {
 		names = append(names, p.Queue)
 		state = max(state, p.State)
+		location = cmp.Or(location, p.Location)
 		if p.State == 5 {
 			add("queue is stopped")
 		}
@@ -122,5 +124,8 @@ func health(d model.Device, server string, queues []printerWire) model.Health {
 		}
 	}
 	h.Detail = map[string]any{"state": states[state], "server": server, "queues": names, "supplies": supplies}
+	if location != "" {
+		h.Detail["location"] = location
+	}
 	return h
 }

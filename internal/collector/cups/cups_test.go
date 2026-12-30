@@ -143,12 +143,25 @@ func TestHealth(t *testing.T) {
 func TestDetail(t *testing.T) {
 	for state, want := range map[int]string{3: "idle", 4: "printing", 5: "stopped"} {
 		a, b := usb("a"), usb("b")
-		b.State = state
+		a.Queue, b.State, b.Location = "a", state, "Office"
 		b.Supplies = []supply{{Name: "Black toner", Type: "toner", Level: 60, Low: 10}}
 		got := of(t, printersFile{Printers: []printerWire{b, a}}).Health[0].Detail
-		if w := map[string]any{"state": want, "server": "10.0.0.5", "queues": []string{"a", "b"}, "supplies": b.Supplies}; !reflect.DeepEqual(got, w) {
+		w := map[string]any{"state": want, "server": "10.0.0.5", "queues": []string{"a", "b"}, "supplies": b.Supplies, "location": "Office"}
+		if !reflect.DeepEqual(got, w) {
 			t.Errorf("detail = %v, want %v", got, w)
 		}
+	}
+}
+
+// The first queue by name that has a location says where the printer is.
+func TestLocation(t *testing.T) {
+	a, b, c := usb("a"), usb("b"), usb("c")
+	b.Location, c.Location = "Office", "Hall"
+	if got := of(t, printersFile{Printers: []printerWire{c, b, a}}).Health[0].Detail["location"]; got != "Office" {
+		t.Errorf("location = %v", got)
+	}
+	if got, ok := of(t, printersFile{Printers: []printerWire{a}}).Health[0].Detail["location"]; ok {
+		t.Errorf("no location: %v", got)
 	}
 }
 

@@ -12,5 +12,6 @@ Quirks:
   `offline` reason makes a printer down.
 - A USB printer is recognised by `usb://` (also behind a wrapping backend), or for `ipp-usb` by `(USB)` in its service name
   or a loopback address.
+- Where a printer is (`location`) is in its health item's details: the first queue by name that has one.
 - Health is read at every scan: it comes with the same answer.
 - A path in the address is ignored.
