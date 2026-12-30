@@ -10,6 +10,9 @@ source carries; set it to the new number with the release's section.
 
 - **Kubernetes: the Gateway API.** Names from `HTTPRoute`s now get uptime checks, certificates and their place on the Cluster page,
   like Ingress names, with their Gateway as the proxy. If you already read a cluster, run the `kubectl apply` command of the guide once more (setup guide §8b).
+- **FortiSwitches: which port each cable of an aggregate is in.** LLDP doesn't say, so Rackward compares the traffic at both ends: what one sends, the other receives. Until that is clear, the map names
+  the ports it can be ("port25 or port26") instead of the trunk, and draws the cable into the sockets of those ports. When all but one are known, the last one follows.
+- **FortiSwitches: a cable that was in the inventory twice before v1.32.0 is there once,** without a "link down" alert. The switch's own `internal` interface is no longer a port with a cable in it.
 
 ## v1.32.0 — 2026-12-29
 

@@ -27,7 +27,7 @@ swappable: the demo lab (M9) answers both without touching the network.
 `collector.WithHealth`; 0 = every cycle (`rackward cycle`). Each snapshot's items are graded with
 `health.Grade(HealthRules)` before correlation.
 
-**Traffic** (decision 0183): `meter` turns the bytes a FortiSwitch's trunk ports counted since the switch started into what went through since earlier
+**Traffic** (decision 0185): `meter` turns the bytes a FortiSwitch's trunk ports counted since the switch started into what went through since earlier
 scans (`model.Traffic.Since`), before correlation. Two or three starting points, up to two hours back, in memory only.
 
 **Alerts** (M6): `serve` feeds both loops' saved events to `alert.Loop.Events`, cycles to `CycleDone`, check

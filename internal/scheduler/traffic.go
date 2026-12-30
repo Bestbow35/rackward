@@ -12,7 +12,7 @@ import (
 const meterEvery = time.Hour
 
 // meter turns what ports counted since they started into what went through them since
-// earlier scans (decision 0183). The total says nothing about the cable that is in a
+// earlier scans (decision 0185). The total says nothing about the cable that is in a
 // port now: it goes on when the cable is swapped. Kept in memory only.
 type meter struct{ starts []meterStart }
 

@@ -123,7 +123,7 @@ type Snapshot struct {
 	FDB        []model.FDBEntry  `json:"fdb"`
 	Addresses  []model.Address   `json:"addresses"`
 	// Traffic is only for ports in a bond whose LLDP neighbours are reported on
-	// the bond (decision 0183).
+	// the bond (decision 0185).
 	Traffic  []model.Traffic `json:"traffic,omitempty"`
 	Guests   []model.Device  `json:"guests"`
 	Services []model.Service `json:"services"`
