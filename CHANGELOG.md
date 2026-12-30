@@ -13,6 +13,11 @@ source carries; set it to the new number with the release's section.
 - **FortiSwitches: which port each cable of an aggregate is in.** LLDP doesn't say, so Rackward compares the traffic at both ends: what one sends, the other receives. Until that is clear, the map names
   the ports it can be ("port25 or port26") instead of the trunk, and draws the cable into the sockets of those ports. When all but one are known, the last one follows.
 - **FortiSwitches: a cable that was in the inventory twice before v1.32.0 is there once,** without a "link down" alert. The switch's own `internal` interface is no longer a port with a cable in it.
+- **Centec switches (CentecOS) over SNMP** are recognised as switches, with their model, version, serial number and ports. The V530-24T8X has its front panel, marked approximate: a photo of
+  the front helps us check it. If you already have one on the map, it changes at the next scan and keeps its name, place, cables and notes. The switch shows no MAC table over SNMP, so its cables
+  come from its neighbours or are added by hand. (Contributed by dsmitty166.)
+- **No more cable that ends on a switch's VLAN.** When only a switch's own MAC address is known, its port now shows as unknown.
+- **SNMP: model and serial number of more devices,** those that name their one part without saying what it is.
 
 ## v1.32.0 — 2026-12-29
 

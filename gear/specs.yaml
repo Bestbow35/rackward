@@ -587,6 +587,14 @@
   front_panel: 1/13 2/14 .. 12/24 25/26 27/28 27/28
   rear: 1 c14
   note: Top row 1 to 12, bottom row 13 to 24. The cages share 27 and 28 with the copper ports. Read the size from Cisco's data sheet.
+- gear: [centec-v530-24t8x]
+  source: https://www.ligowave-cn.com/v530-series-layer-3-ethernet-switches/
+  seen: page
+  u: 1
+  mm: [442, 245, 44]
+  watts: 55
+  front: 1 console-rj45, 1 rj45/mgmt, 1 usb-a, 24 rj45/1G, 8 sfp+/10G
+  note: No photo of this model found, so the places aren't checked. Other V530s have the console above the management port at the left, USB beside them, then two rows with the odd numbers on top. The two power inputs are fixed; their socket isn't named.
 - gear: [cisco-2960x-24ts-l]
   source: https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-2960-x-series-switches/datasheet_c78-728232.html
   seen: photo

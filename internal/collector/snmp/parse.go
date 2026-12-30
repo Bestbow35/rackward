@@ -114,7 +114,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		dev.Kind = model.KindAP
 	} else if len(w.Column(bsnAPName)) > 0 && len(fdb) == 0 { // a wireless controller (a switch can be one too)
 		dev.Kind = model.KindOther
-	} else if len(bridge) > 1 || len(fdb) > 0 || q.cisco && 2*len(w.Column(vmVlan)) > physicalPorts(rows) {
+	} else if q.centec != nil || len(bridge) > 1 || len(fdb) > 0 || q.cisco && 2*len(w.Column(vmVlan)) > physicalPorts(rows) {
 		dev.Kind = model.KindSwitch
 	} else if n, ok := w[sysServices].Number(); ok && n&4 != 0 {
 		dev.Kind = model.KindRouter
@@ -143,6 +143,10 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	}
 
 	nbrs, warn := neighbors(w, byIndex, at)
+	if q.centec != nil {
+		nbrs = q.centec.onPorts(nbrs, rows)
+		snap.NoMACTable = q.centec.noMACTable(w, raw)
+	}
 	if q.cisco {
 		cdp(snap, w, byIndex, at, dev.Key, nbrs)
 	}
@@ -168,7 +172,11 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	for _, m := range warn {
 		snap.Warnf("%s", m)
 	}
-	for _, a := range addresses(w, byIndex) {
+	addrs := addresses(w, byIndex)
+	if q.centec != nil {
+		addrs = q.centec.addresses(w)
+	}
+	for _, a := range addrs {
 		a.DeviceKey, a.Source = dev.Key, Kind
 		snap.Addresses = append(snap.Addresses, a)
 	}
@@ -230,9 +238,30 @@ func topChassis(w Walk) string {
 	return best
 }
 
-// entity fills model, vendor, serial and version from the ENTITY-MIB chassis.
+// entityRow is the ENTITY-MIB index of the device itself: its chassis, or, when the agent gives no
+// class for anything, the only entry that says what it is. "" when there is no telling.
+func entityRow(w Walk) string {
+	if best := topChassis(w); best != "" || len(w.Column(entPhysicalClass)) > 0 {
+		return best
+	}
+	only := ""
+	for _, col := range []string{entPhysicalModelName, entPhysicalSerialNum, entPhysicalSoftwareRev, entPhysicalMfgName} {
+		for idx, v := range w.Column(col) {
+			if strings.TrimSpace(v.Text()) == "" || idx == only {
+				continue
+			}
+			if up, ok := w[entPhysicalContainedIn+"."+idx].Number(); only != "" || ok && up != 0 {
+				return ""
+			}
+			only = idx
+		}
+	}
+	return only
+}
+
+// entity fills model, vendor, serial and version from the ENTITY-MIB entry of the device.
 func entity(w Walk, d *model.Device) {
-	best := topChassis(w)
+	best := entityRow(w)
 	if best == "" {
 		return
 	}
@@ -320,6 +349,9 @@ func interfaces(w Walk, q quirks) []*ifRow {
 		}
 		if q.sfp[n] && r.Kind == model.IfEthernet {
 			r.Kind = model.IfSFP
+		}
+		if q.centec != nil && r.Kind == model.IfEthernet {
+			r.Kind = cmp.Or(q.centec.port(r.Name), r.Kind)
 		}
 		admin, _ := at(ifAdminStatus).Number()
 		oper, _ := at(ifOperStatus).Number()

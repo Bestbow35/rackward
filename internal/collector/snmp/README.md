@@ -15,6 +15,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   same ifIndex. Chassis/port IDs: a MAC (subtype 4 / 3; six bytes or spelled out) is normalised; an IPv4 network address is printed;
   anything else is text. A management address is read from its index with or without the length before it.
 - ENTITY-MIB: the top chassis (class 3, contained in 0 or in a stack, class 11, that is) gives model, vendor, serial, version.
+  When no row has a class, the only one that names a model or serial does (decision 0193).
 - ARP (decision 0181): ipNetToMediaTable → observed clients, without the default route's interface (`ipRouteIfIndex.0.0.0.0`),
   container networks, typed-in entries and the device's own MACs.
 - LAG MIB: members' `BondParent`, `LACPPartner` (system MAC) and `LACPPartnerPort`.
@@ -27,6 +28,8 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - FortiSwitch (decision 0185, `fortinet.go`): its trunks are bonds, with their ports, from a text of Fortinet's own. A neighbour heard on a trunk is
     reported on the trunk: `correlate` works out the port, with the bytes that went through the trunks' ports (`Snapshot.Traffic`). Its `internal` is its own
     address, not a port.
+  - Centec (decision 0193, `centec.go`): a switch by its family, not by the enterprise number; port kinds by model; addresses without an interface,
+    because its IP-MIB numbers them differently; `NoMACTable` when it has nothing about bridging.
 - Logical interfaces (`stack.go`, any vendor): an LLDP local port, bridge port or LAG member that is a logical
   interface (a Junos unit `ge-0/0/1.0`, a VLAN sub-interface) stands for the port under it: from IF-MIB
   ifStackTable while each layer has one interface under it, else the name `<port>.<number>`. Physical ports are
@@ -42,6 +45,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
 | `ex2200c-12.3-01/`, `-02/` | Two Juniper EX2200-C on Junos 12.3R12-S21, v2c, scrubbed recordings (2026-12-07). IF-MIB with ifStackTable, BRIDGE-MIB, LLDP, LAG |
 | `edgeos-3.0.1/` | An EdgeRouter X on EdgeOS 3.0.1, v2c, scrubbed recording (2026-12-29): IF-MIB, ARP table |
 | `fortigate-120g-8.0.3/`, `fortiswitch-124g-8.0.0/`, `fortiswitch-124g-fpoe-8.0.0/` | A FortiGate and two of its FortiSwitches, v3 (SHA256/AES256), scrubbed recordings (2026-12-29): IF-MIB, LLDP, the switches' trunks. No BRIDGE-MIB or ENTITY-MIB recorded |
+| `centec-v530-24t8x-6.0.1/` | A Centec V530-24T8X on CentecOS 6.0.1.r1, v2c, scrubbed recording (2026-12-29): IF-MIB, ENTITY-MIB without classes, IP-MIB, its own side of LLDP. No BRIDGE-MIB |
 | `synthetic-lldp/` | **SYNTHETIC**, hand-written from the MIBs: LLDP-MIB, Q-BRIDGE, ENTITY, LAG MIB, ipAddrTable |
 
 ### VMware ESXi (decision 0051, `esxi.go`)

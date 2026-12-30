@@ -46,3 +46,11 @@ func TestFDBFarPortBridge(t *testing.T) {
 		port("h", "br0", mac(1), kind(model.IfBridge)).port("h", "eth0", mac(1), kind(model.IfEthernet))
 	wantLinks(t, run(t, sw, host), "sw-core:Port1-host:eth0 fdb 50")
 }
+
+// A switch's VLAN interface has the switch's own MAC: no cable is in it, and no port is known.
+func TestFDBFarPortSwitchVLAN(t *testing.T) {
+	sw := snap("sw", "snmp").dev(model.Device{Key: "s", Name: "sw-core"}).port("s", "Port1", "").fdb("s", "Port1", mac(1))
+	far := snap("far", "snmp").dev(model.Device{Key: "f", Name: "sw-far", Kind: model.KindSwitch, MACs: []string{mac(1)}}).
+		port("f", "vlan200", mac(1), kind(model.IfVLAN)).port("f", "p1", mac(2), kind(model.IfRJ45))
+	wantLinks(t, run(t, sw, far), "sw-core:Port1-sw-far:? fdb 50")
+}
