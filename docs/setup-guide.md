@@ -2679,7 +2679,7 @@ root cause**: when a host goes away you get "pve-01 unreachable: its links to sw
 Port14 are down", not one message per service on it.
 
 **In the app (easiest):** the Alerts page walks you through it in two steps. (1) *Where should alerts go?*: pick
-ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, a webhook or any shoutrrr URL, fill in its few fields
+ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, WeCom （企业微信）, Feishu （飞书）, DingTalk （钉钉）, a webhook or any shoutrrr URL, fill in its few fields
 (each service's own steps are shown beside them; Rackward builds the URL), **Send a test message**, **Save**.
 (2) *What do you want to hear about?*: the useful notifications are switched on already; change what you like and turn
 them on. A target's settings are stored encrypted and never shown again.
@@ -2697,7 +2697,11 @@ Ready-made rules from before v1.17.0 that you didn't edit become switches by the
 below) are for what a switch can't do: only some devices or services, a cooldown or reminders of its own, urgent. Or use the config:
 
 **1. Pick where messages go.** Any [shoutrrr](https://shoutrrr.nickfedor.com) URL works: ntfy,
-Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. The URL
+Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. WeCom
+（企业微信）, Feishu （飞书） and DingTalk （钉钉） group robots work too, with Rackward's own URL
+forms: `wecom://<key>` (the `key=` of the robot's webhook URL), `feishu://<token>` and
+`dingtalk://<token>` (the last part / `access_token=` of theirs); add `?secret=<secret>` when the
+Feishu or DingTalk robot is set to verify signatures. The URL
 contains your token, so put it in an env var, not in the config file:
 ```sh
 # /etc/rackward/env  (or lab/secrets.env while testing; single-quote anything with $ or !)
@@ -2758,7 +2762,7 @@ A service both rules match is still sent once per target. The cooldown still app
 ```sh
 rackward alerts test ntfy -config config.yaml    # or: Alerts page → Send test
 ```
-A failure shows shoutrrr's error with the URL removed.
+A failure shows the service's error with the URL (and its token) removed.
 
 **What to expect.** A stopped service is detected in under 2 minutes (§11). Rackward then takes a
 fresh look before it sends anything: it runs a collection cycle and re-runs the checks on the same

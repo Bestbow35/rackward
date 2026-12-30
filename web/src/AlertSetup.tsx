@@ -162,6 +162,60 @@ export const TARGET_SERVICES: TargetService[] = [
     url: (v) => (v.user && v.token ? `pushover://shoutrrr:${enc(v.token.trim())}@${enc(v.user.trim())}/` : { error: "Enter both keys." }),
   },
   {
+    id: "wecom",
+    label: "WeCom （企业微信）",
+    blurb: "A message in a WeCom group, through its group robot.",
+    steps: [
+      "In WeCom, open the group (or make a new one just for alerts) → group settings (top right) → Group robots （群机器人） → Add robot.",
+      "Name it Rackward, then copy the webhook address it shows.",
+      "Paste it here.",
+    ],
+    fields: [{ name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…" }],
+    url: (v) => {
+      const m = /qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?key=([A-Za-z0-9-]+)/.exec(v.webhook ?? "");
+      if (!m) return { error: "That doesn't look like a WeCom robot webhook URL (…/webhook/send?key=…)." };
+      return `wecom://${m[1]}`;
+    },
+  },
+  {
+    id: "feishu",
+    label: "Feishu （飞书）",
+    blurb: "A message in a Feishu group, through its custom bot.",
+    steps: [
+      "In Feishu, open the group → group settings → Bots （群机器人） → Add bot → Custom bot （自定义机器人）.",
+      "Name it Rackward. If you turn on signature verification （签名校验）, copy the secret too.",
+      "Copy the webhook address and paste it here.",
+    ],
+    fields: [
+      { name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://open.feishu.cn/open-apis/bot/v2/hook/…" },
+      { name: "secret", label: "Signing secret", secret: true, optional: true, help: "Only if the bot uses signature verification （签名校验）." },
+    ],
+    url: (v) => {
+      const m = /open\.feishu\.cn\/open-apis\/bot\/v2\/hook\/([A-Za-z0-9-]+)/.exec(v.webhook ?? "");
+      if (!m) return { error: "That doesn't look like a Feishu bot webhook URL (…/bot/v2/hook/…)." };
+      return `feishu://${m[1]}${v.secret ? `?secret=${enc(v.secret.trim())}` : ""}`;
+    },
+  },
+  {
+    id: "dingtalk",
+    label: "DingTalk （钉钉）",
+    blurb: "A message in a DingTalk group, through its custom robot.",
+    steps: [
+      "In DingTalk, open the group → group settings → Group assistant （智能群助手） → Add robot → Custom （自定义）.",
+      "Name it Rackward. Under security settings, pick signing （加签） and copy the secret — or a keyword every Rackward message contains.",
+      "Copy the webhook address and paste it here.",
+    ],
+    fields: [
+      { name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://oapi.dingtalk.com/robot/send?access_token=…" },
+      { name: "secret", label: "Signing secret", secret: true, optional: true, help: "Only if the robot uses signing （加签）, the SEC… value." },
+    ],
+    url: (v) => {
+      const m = /oapi\.dingtalk\.com\/robot\/send\?access_token=([A-Za-z0-9]+)/.exec(v.webhook ?? "");
+      if (!m) return { error: "That doesn't look like a DingTalk robot webhook URL (…/robot/send?access_token=…)." };
+      return `dingtalk://${m[1]}${v.secret ? `?secret=${enc(v.secret.trim())}` : ""}`;
+    },
+  },
+  {
     id: "webhook",
     label: "Webhook",
     blurb: "POST the message to any URL (Home Assistant, n8n, your own script).",

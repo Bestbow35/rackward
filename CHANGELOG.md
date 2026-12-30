@@ -15,6 +15,11 @@ source carries; set it to the new number with the release's section.
   cable says, instead of also hanging off the first switch, which drew it twice and showed `1+1`.
 - **A NAS's shared folders** are listed on its device page by volume, with how full each volume is and what each folder takes. Health also
   says how large a NAS volume is and how much is left.
+- **Alerts to WeCom, Feishu and DingTalk groups.** The Alerts page now offers the group robots of
+  WeCom （企业微信）, Feishu （飞书） and DingTalk （钉钉）: paste the robot's webhook address (and its
+  signing secret, if you turned signing on) and Rackward sends there, test message included. In
+  `config.yaml` they are `wecom://<key>`, `feishu://<token>[?secret=…]` and
+  `dingtalk://<token>[?secret=…]` targets.
 
 ## v1.33.0 — 2026-12-30
 
