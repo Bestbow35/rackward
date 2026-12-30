@@ -68,8 +68,10 @@ function pickRoot(nodes: TopoNode[], adj: Map<string, Set<string>>): TopoNode | 
  * node's card is, so nothing is put under a long one; `span` is how many columns
  * it takes: a switch drawn as its front two (decision 0120), a card made wider
  * as many as it needs (decision 0123). It is placed in the middle of them, as a
- * card of the usual width. */
-export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string) => number = () => 0, span: (id: string) => number = () => 1): Map<string, Point> {
+ * card of the usual width. Tidy up can keep the tree's parents to place
+ * them above devices whose positions are fixed by a zone. */
+export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string) => number = () => 0,
+  span: (id: string) => number = () => 1, parents?: Map<string, string>): Map<string, Point> {
   const adj = adjacency(nodes, links);
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const reach = (id: string) => spread(span(id));
@@ -99,7 +101,10 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
         .filter((k) => !seen.has(k))
         .map((k) => byId.get(k)!)
         .sort(byKindThenName);
-      for (const k of kids) seen.add(k.id);
+      for (const k of kids) {
+        seen.add(k.id);
+        parents?.set(k.id, id);
+      }
       children.set(id, kids);
       queue.push(...kids.map((k) => k.id));
     }
