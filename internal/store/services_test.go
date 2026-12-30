@@ -333,6 +333,7 @@ func TestContainerImageRoundTrip(t *testing.T) {
 	for i := range res.Devices {
 		if res.Devices[i].GuestID == "100" {
 			res.Devices[i].Image, res.Devices[i].ImageDigest = "nginx:1.27", "sha256:aaa"
+			res.Devices[i].Install = &model.Install{By: model.InstallCompose, Dir: "/opt/web", Service: "web"}
 		}
 	}
 	next, evs := diff.Diff(&diff.State{}, res, diff.Options{Now: t0, GoneAfter: 2})
@@ -346,6 +347,9 @@ func TestContainerImageRoundTrip(t *testing.T) {
 	for _, d := range st.Devices {
 		if d.GuestID == "100" && (d.Image != "nginx:1.27" || d.ImageDigest != "sha256:aaa") {
 			t.Errorf("stored = %q %q", d.Image, d.ImageDigest)
+		}
+		if d.GuestID == "100" && (d.Install == nil || d.Install.Dir != "/opt/web") || d.GuestID != "100" && d.Install != nil {
+			t.Errorf("%s: install = %+v", d.ID, d.Install) // decision 0183
 		}
 		if d.GuestID != "100" && d.Image != "" {
 			t.Errorf("%s has image %q", d.ID, d.Image)

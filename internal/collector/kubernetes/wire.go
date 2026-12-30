@@ -207,6 +207,45 @@ type IngressPath struct {
 	} `json:"backend"`
 }
 
+// WorkloadMeta is a workload's metadata with the marks of whatever looks after it.
+type WorkloadMeta struct {
+	ObjectMeta
+	Labels      Marks `json:"labels,omitempty" scrub:"name"`
+	Annotations Marks `json:"annotations,omitempty" scrub:"name"`
+}
+
+// Marks are the labels and annotations that say what put a workload there (decision 0183). Decoding keeps only those:
+// annotations can hold whole manifests, with their secrets.
+type Marks map[string]string
+
+const (
+	markRelease   = "meta.helm.sh/release-name"
+	markReleaseNS = "meta.helm.sh/release-namespace"
+	markFluxHelm  = "helm.toolkit.fluxcd.io/name"
+	markFlux      = "kustomize.toolkit.fluxcd.io/name"
+	markArgo      = "argocd.argoproj.io/tracking-id"
+	markArgoLabel = "argocd.argoproj.io/instance"
+	markK3s       = "objectset.rio.cattle.io/owner-gvk"
+)
+
+// UnmarshalJSON keeps only the marks.
+func (m *Marks) UnmarshalJSON(b []byte) error {
+	var all map[string]string
+	if err := json.Unmarshal(b, &all); err != nil {
+		return err
+	}
+	*m = nil
+	for _, k := range []string{markRelease, markReleaseNS, markFluxHelm, markFlux, markArgo, markArgoLabel, markK3s} {
+		if v, ok := all[k]; ok {
+			if *m == nil {
+				*m = Marks{}
+			}
+			(*m)[k] = v
+		}
+	}
+	return nil
+}
+
 // WorkloadList is GET /apis/apps/v1/deployments, statefulsets or daemonsets.
 type WorkloadList struct {
 	Items []Workload `json:"items"`
@@ -214,7 +253,7 @@ type WorkloadList struct {
 
 // Workload is a Deployment, StatefulSet or DaemonSet.
 type Workload struct {
-	Metadata ObjectMeta `json:"metadata"`
+	Metadata WorkloadMeta `json:"metadata"`
 	Spec     struct {
 		Replicas *int `json:"replicas,omitempty"`
 		Template struct {
@@ -233,6 +272,7 @@ type Workload struct {
 
 // EnvContainer is a container's image and the services its environment names.
 type EnvContainer struct {
+	Name  string   `json:"name,omitempty"`
 	Image string   `json:"image,omitempty"`
 	Env   []EnvVar `json:"env,omitempty"`
 }

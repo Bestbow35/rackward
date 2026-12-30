@@ -4,7 +4,9 @@
 // and the latest version changes.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type UpdateIgnore, type UpdateItem, type UpdateStatus, type UpdatesReport, type Vuln } from "./api";
+import { FixSteps, ONLY_SHOWN } from "./HowToFix";
 import { PageBar, PageHeader } from "./Shell";
+import { updateSteps } from "./updateFix";
 import { href } from "./route";
 import { ShowSeg, type Shown } from "./ShowSeg";
 import { timeAgo } from "./time";
@@ -283,7 +285,8 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   {items.map((x) => {
                     const cves = x.cves ?? [];
                     const worst = cves[0];
-                    const more = cves.length > 0 || !!x.notes || (x.packages ?? 0) > 0;
+                    const steps = updateSteps(x);
+                    const more = cves.length > 0 || !!x.notes || (x.packages ?? 0) > 0 || steps.length > 0;
                     return (
                       <Fragment key={x.key}>
                         <tr
@@ -333,6 +336,17 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                             )}
                           </td>
                           <td className="up-ignore" onClick={(e) => e.stopPropagation()}>
+                            {steps.length > 0 && (
+                              <button
+                                type="button"
+                                className="linklike small"
+                                aria-expanded={open === x.key}
+                                aria-label={`How to update ${[x.name, x.device_name].filter(Boolean).join(" on ")}`}
+                                onClick={() => setOpen(open === x.key ? null : x.key)}
+                              >
+                                {open === x.key ? "Close" : "How to update"}
+                              </button>
+                            )}
                             <IgnoreUpdate x={x} onIgnore={(how) => ignore(x, how)} />
                           </td>
                         </tr>
@@ -340,7 +354,14 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                           <tr className="row-detail">
                             <td colSpan={6}>
                               {x.notes && <p className="small">{x.notes}</p>}
-                              {x.url && (
+                              {steps.length > 0 && (
+                                <div className="up-do">
+                                  <h4>How to update</h4>
+                                  <FixSteps steps={steps} />
+                                  <p className="muted small">{ONLY_SHOWN} The row goes away once Rackward has read the new version.</p>
+                                </div>
+                              )}
+                              {x.url && steps.length === 0 && (
                                 <p className="small">
                                   <a href={x.url} target="_blank" rel="noreferrer">
                                     Release notes

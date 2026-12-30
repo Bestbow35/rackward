@@ -10,6 +10,8 @@ source carries; set it to the new number with the release's section.
 
 - **Zones on the map,** if you want them: draw a room or a rack around devices, give it a name and a color, and put zones inside each other. Moving a zone takes everything in it along, a lock keeps it
   in place, and Undo covers it all. Choose *Add → Create zone*, or select devices first. Without zones the map stays as it is. (Contributed by Eltarius, an idea of dsmitty166.)
+- **Updates: how to update, and where.** Each row that needs updating has *How to update*: the steps for that very thing, such as the menu in TrueNAS or UniFi, or commands you can copy. They name the very
+  Proxmox container (with a snapshot first), Docker compose folder and service, or Kubernetes workload or Helm release, and the way back. Parts of k3s itself say to update k3s. Rackward only shows them.
 - **Kubernetes: the Gateway API.** Names from `HTTPRoute`s now get uptime checks, certificates and their place on the Cluster page,
   like Ingress names, with their Gateway as the proxy. If you already read a cluster, run the `kubectl apply` command of the guide once more (setup guide §8b).
 - **FortiSwitches: which port each cable of an aggregate is in.** LLDP doesn't say, so Rackward compares the traffic at both ends: what one sends, the other receives. Until that is clear, the map names

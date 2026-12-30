@@ -346,7 +346,7 @@ func (f *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var cs []map[string]any
 		_ = json.Unmarshal(b, &cs)
 		for _, c := range cs {
-			c["Labels"] = map[string]string{"com.example.password": "hunter2", "com.docker.compose.project": "stack",
+			c["Labels"] = map[string]string{"com.example.password": "hunter2", "com.docker.compose.project": "stack", "com.docker.compose.config-hash": "PLANTEDHASH",
 				// Homepage's labels are kept (M36), except every one that carries a credential.
 				"homepage.group": "Media", "homepage.name": "Media server", "homepage.widget.type": "jellyfin",
 				"homepage.widget.url":        "http://10.0.0.30:8096",
@@ -390,7 +390,7 @@ func TestEngineFetch(t *testing.T) {
 		t.Errorf("host = %q", raw[FileHost])
 	}
 	for f, b := range raw {
-		for _, s := range []string{"hunter2", "SECRETTOKEN", "com.docker.compose", "PLANTED"} {
+		for _, s := range []string{"hunter2", "SECRETTOKEN", "com.docker.compose.config-hash", "PLANTED"} {
 			if strings.Contains(string(b), s) {
 				t.Errorf("%s keeps %q", f, s)
 			}

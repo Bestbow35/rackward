@@ -6,8 +6,9 @@ import (
 )
 
 // HomeLabels are a container's Homepage labels (homepage.group, homepage.name,
-// homepage.widget.type…; decision 0065, M36). Decoding keeps only those, and
-// drops every label that names a credential (KeepHomeLabel), so a key never
+// homepage.widget.type…; decision 0065, M36), and the few that say which
+// compose project it belongs to (installLabels, decision 0183; Split parts
+// them). Decoding keeps only those, and drops every label that names a credential (KeepHomeLabel), so a key never
 // leaves the Docker host's answer: the key is asked for in the UI instead.
 type HomeLabels map[string]string
 
@@ -49,8 +50,13 @@ func (h *HomeLabels) UnmarshalJSON(b []byte) error {
 		return nil //nolint:nilerr // labels that aren't strings are simply not kept
 	}
 	out := HomeLabels{}
+	for _, k := range installLabels {
+		if v := all[k]; v != "" && len(v) <= maxHomeLabelValue {
+			out[k] = v
+		}
+	}
 	for k, v := range all {
-		if len(out) >= maxHomeLabels {
+		if len(out) >= maxHomeLabels+len(installLabels) {
 			break
 		}
 		if KeepHomeLabel(k) && len(v) <= maxHomeLabelValue {

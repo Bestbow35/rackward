@@ -567,6 +567,7 @@ func apply(dst *model.Device, src *model.Device, locked []string) {
 	dst.Image, dst.ImageDigest = src.Image, src.ImageDigest // not lockable: what the container runs (M14)
 	dst.HomeLabels = src.HomeLabels                         // not lockable, no event: Home suggestions (M36)
 	dst.PortNote = src.PortNote                             // not lockable, no event: why nothing checks it (0125)
+	dst.Install = src.Install                               // not lockable, no event: how to update it (0183)
 	dst.Observed = src.Observed
 	dst.Source = src.Source
 	dst.Sources = src.Sources

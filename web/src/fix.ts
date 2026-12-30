@@ -383,7 +383,7 @@ const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep
     { title: "Is the device on?", text: "If the device itself is off or can't be reached, bring that back first." },
     { title: "Check its access", text: "The alert says what it answered. After “401”, “403” or “unauthorized”, its password or key has changed or expired: enter the new one under Sources and press Test.", link: { to: href({ page: "sources" }), label: "Open Sources" } },
   ],
-  update_available: () => [{ title: "Read what is new, then update", text: "Make a backup or a snapshot first. Updates shows every version and links to the release notes where it knows them.", link: { to: href({ page: "updates" }), label: "Open Updates" } }],
+  update_available: () => [{ title: "Read what is new, then update", text: "Make a backup or a snapshot first. On Updates, How to update beside it has the steps for that very thing.", link: { to: href({ page: "updates" }), label: "Open Updates" } }],
   security_issue: () => [
     { title: "Update it", text: "The alert names the version that fixes it, when there is one. Updates has the details of the hole.", link: { to: href({ page: "updates" }), label: "Open Updates" } },
     { title: "No fix yet?", text: "Make sure it can't be reached from the internet until there is one.", link: { to: href({ page: "exposure" }), label: "Open Exposure" } },

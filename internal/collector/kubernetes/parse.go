@@ -172,10 +172,17 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 	snap.Devices = append(snap.Devices, model.Device{Key: clusterKey, Kind: model.KindOther, Name: name, Model: "Kubernetes cluster",
 		OS: "Kubernetes", OSVersion: version, Status: model.StatusUp, Source: Kind})
 	ws := readWorkloads(pods.Items, own, in)
+	k3s := strings.Contains(version, "+k3s")
 	for _, w := range ws.sorted() {
+		if w.install != nil {
+			w.install.K3s = k3s
+			if !k3s && w.install.By == model.InstallK3s { // RKE2 and Rancher leave the same marks
+				w.install.By = model.InstallKubectl
+			}
+		}
 		snap.Guests = append(snap.Guests, model.Device{Key: w.DeviceKey, Kind: model.KindOther, Name: w.ID, ParentKey: clusterKey,
 			GuestKind: model.GuestContainer, GuestID: w.ID, Image: w.Image, ImageDigest: w.digest, Status: w.Status,
-			PortNote: model.PortNoteCluster, Source: Kind})
+			PortNote: model.PortNoteCluster, Install: w.install, Source: Kind})
 		snap.HealthRead = append(snap.HealthRead, w.DeviceKey)
 		if w.Want > 0 {
 			snap.Health = append(snap.Health, model.Health{DeviceKey: w.DeviceKey, Kind: model.HealthContainer, Name: w.ID,

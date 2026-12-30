@@ -929,6 +929,9 @@ func fill(dst, src *model.Device) {
 	str(&dst.Image, src.Image)
 	str(&dst.ImageDigest, src.ImageDigest)
 	str(&dst.PortNote, src.PortNote)
+	if dst.Install == nil {
+		dst.Install = src.Install
+	}
 	if len(dst.HomeLabels) == 0 && len(src.HomeLabels) > 0 {
 		dst.HomeLabels = src.HomeLabels
 	}

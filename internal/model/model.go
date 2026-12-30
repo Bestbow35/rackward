@@ -104,6 +104,8 @@ type Device struct {
 	// could be checked (PortNote…, decision 0125). Empty when it names one,
 	// and for everything else.
 	PortNote string `json:"port_note,omitempty"`
+	// Install is how a guest was put there, when its source says (decision 0183).
+	Install *Install `json:"install,omitempty"`
 
 	// Observed is true when the record comes from another device's view of it
 	// (a controller's client list), not from the device's own API. Observed

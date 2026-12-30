@@ -2883,6 +2883,20 @@ export interface Vuln {
   fixed?: string;
 }
 
+/** How a guest was put there, when its source says (model.Install, decision 0183). */
+export interface Install {
+  by: "compose" | "swarm" | "run" | "script" | "kubectl" | "helm" | "gitops" | "k3s";
+  dir?: string;
+  files?: string[];
+  project?: string;
+  service?: string;
+  namespace?: string;
+  workload?: string;
+  container?: string;
+  release?: string;
+  k3s?: boolean;
+}
+
 export interface UpdateItem {
   key: string;
   device_id?: string;
@@ -2902,6 +2916,12 @@ export interface UpdateItem {
   ignored?: UpdateIgnore; // decision 0135
   device_name?: string;
   host_name?: string;
+  /** How it is installed (decision 0183). */
+  host_os?: string;
+  guest_kind?: DeviceDTO["guest_kind"];
+  guest_id?: string;
+  image?: string;
+  install?: Install;
 }
 
 /** How an update is ignored: until something newer is known, or for good. */

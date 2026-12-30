@@ -4482,6 +4482,16 @@ tr.fpe-over {
 .up-ignore {
   text-align: right;
 }
+.up-ignore > button.linklike + button.linklike {
+  margin-left: 14px;
+}
+/* How to update a row (decision 0183) */
+.up-do {
+  max-width: 720px;
+}
+.up-do h4 {
+  margin: 4px 0;
+}
 .up-ask {
   display: inline-flex;
   flex-wrap: wrap;

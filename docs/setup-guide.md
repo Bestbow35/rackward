@@ -102,6 +102,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Configs: SwitchOS backup, UniFi device and site settings, Proxmox guest configs (§14f) | SwOS 2.18 (`/backup.swb`, admin password and SNMP community masked), UniFi OS console (View Only: 7 devices, 11 site settings endpoints), PVE 9.2 (26 guest configs) | ✅ read live, no false changes; a SwOS port renamed by hand → 1 `config_changed` with its diff in one scan, renamed back → 1 more (2026-11-26) |
 | Configs: RouterOS (GETs of the configuration menus), OpenWrt UCI, OPNsense config.xml (§14f) | MikroTik REST docs, OpenWrt ubus `uci get`, OPNsense `core/backup/download/this` | ⚠️ synthetic fixtures (OpenWrt UCI read live 2026-11-26); pfSense configs aren't read (no read path) |
 | Updates: RouterOS `/system/package/update`, online lookups (GitHub, MikroTik, OpenWrt, Plex, registries, NVD), Rackward releases (§14e) | NVD's CPE dictionary (product names checked 2026-11-26) | ⚠️ RouterOS from MikroTik docs (synthetic fixture); the lookups against fakes of each service |
+| Updates: the steps under *How to update* (§14e) | Docker 28 and k3s 1.37 on a test machine | ✅ the page's own commands run as shown (2026-12-29): a compose service, a container without a compose file, a deployment changed and put back, a Helm release upgraded and put back. ⚠️ Proxmox containers (snapshot, helper script), swarm, Argo CD, Flux, k3s's own update and the menus of NAS and router systems: from their documentation or code |
 | Updates: versions web apps say (§14e) | public instances of Alertmanager, Audiobookshelf, evcc, Forgejo, Frigate, Gitea, Grafana, Immich, Jellyfin, Prometheus, RomM and Vikunja (2026-12-27) | ⚠️ those 12 read live with their newest release; the others from each app's source code; Home Assistant, Paperless-ngx and Syncthing against a stand-in |
 | Exposure (§14c) | UniFi (UDM-SE: 1 forward, WireGuard + IPsec servers, UPnP off), Cloudflare Tunnel (12 names) | ✅ every forward, tunnel and VPN listed and traced; a forward added by hand → 1 `exposure_new`, deleted → 1 `exposure_gone` after 2 scans (2026-11-26) |
 | IP addresses + VLAN matrix (§14b) | UniFi (UDM-SE, 3 switches), SwOS 2.18, PVE 9.2, TrueNAS 25.10.3 | ✅ every lab subnet listed with its use; two guests on one address → 1 `ip_conflict`, one stopped → 1 `ip_conflict_cleared` after 2 scans (2026-11-26) |
@@ -3499,6 +3500,11 @@ Hosts backed up this way are listed under *Other copies*, linked to their device
 CVEs for the version that runs. Every version change is kept with its date (a `version_changed` event): on the
 device's page under *Versions*, on the Updates page and in Logs (*config* category). No setup is needed for what
 systems say about themselves; everything that asks the internet is **off until you turn it on**.
+
+**How to update** beside a row has the steps for that very thing: the menu to open, or the commands with that container's
+number, a snapshot or copy of the settings first, and what is offline meanwhile. Rackward only shows them (decision 0183).
+It knows how things were installed from what the sources already read: Docker's compose labels (folder, project, service),
+the marks of Helm, Argo CD, Flux and k3s on a workload, and the tag `community-script` that the Proxmox helper scripts set.
 
 **Always read, with the access you already gave** (nothing is checked, downloaded or installed):
 

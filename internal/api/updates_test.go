@@ -45,6 +45,17 @@ func TestUpdatesPage(t *testing.T) {
 		pve.Packages != 4 || pve.DeviceName == "" {
 		t.Errorf("proxmox = %+v", pve)
 	}
+	// How it is installed goes with it, for the steps (decision 0183).
+	state, err := st.LoadState(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ix := newIndex(state)
+	for _, it := range rep.Items {
+		if d := ix.devices[it.DeviceID]; d != nil && (it.GuestKind != d.GuestKind || it.GuestID != d.GuestID || it.Image != d.Image) {
+			t.Errorf("%s: %+v, its device %+v", it.Name, it, d)
+		}
+	}
 	if rep.Online || rep.Summary.Outdated < 2 || rep.CanCheck {
 		t.Errorf("report: online %v, summary %+v", rep.Online, rep.Summary)
 	}

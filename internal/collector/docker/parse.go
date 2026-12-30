@@ -177,9 +177,7 @@ func parseHost(snap *collector.Snapshot, raw collector.Raw, dir, prefix, fallbac
 		g := model.Device{Key: key, Kind: model.KindOther, Name: name, ParentKey: hostKey,
 			GuestKind: model.GuestContainer, GuestID: name, Status: containerStatus(c.State), Source: snap.Kind}
 		g.Image, g.ImageDigest = imageOf(c, byID)
-		if len(c.Labels) > 0 {
-			g.HomeLabels = map[string]string(c.Labels)
-		}
+		g.HomeLabels, g.Install = c.Labels.Split(snap.Kind == Kind || snap.Kind == KindPortainer) // Docker's own list; a manager may leave labels out
 		up := g.Status == model.StatusUp
 
 		// Its own LAN address: a macvlan / ipvlan network puts it on the LAN

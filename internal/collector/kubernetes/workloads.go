@@ -27,6 +27,7 @@ type workload struct {
 	digest   string
 	problems []string
 	uses     []EnvVar
+	install  *model.Install
 }
 
 // workloads are a cluster's apps by ID.
@@ -102,6 +103,9 @@ func readWorkloads(pods []Pod, own map[string][]Workload, in func(ns string) boo
 			w := ws.get(ns, name, k)
 			ws.alias[ns+"/"+o.Metadata.Name] = w.ID
 			w.known = true
+			if w.install == nil {
+				w.install = installOf(kind, o)
+			}
 			switch {
 			case kind == "DaemonSet":
 				w.Want += o.Status.Desired

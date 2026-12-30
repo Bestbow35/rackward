@@ -42,6 +42,12 @@ type UpdateItemDTO struct {
 	updates.Item
 	DeviceName string `json:"device_name,omitempty"`
 	HostName   string `json:"host_name,omitempty"`
+	// How it is installed, for the steps under "How to update" (decision 0183).
+	HostOS    string          `json:"host_os,omitempty"` // "Proxmox VE", "TrueNAS", "Kubernetes"…
+	GuestKind model.GuestKind `json:"guest_kind,omitempty"`
+	GuestID   string          `json:"guest_id,omitempty"`
+	Image     string          `json:"image,omitempty"`
+	Install   *model.Install  `json:"install,omitempty"`
 }
 
 // UnreadAppDTO is an app Rackward recognises that didn't say its version.
@@ -128,8 +134,9 @@ func (s *server) buildUpdates(ctx context.Context, u UpdatesSetup) (*UpdatesRepo
 		d := UpdateItemDTO{Item: it}
 		if dev := ix.devices[it.DeviceID]; dev != nil {
 			d.DeviceName = cmp.Or(dev.Name, dev.Hostname, dev.MgmtIP)
+			d.GuestKind, d.GuestID, d.Image, d.Install = dev.GuestKind, dev.GuestID, dev.Image, dev.Install
 			if h := ix.devices[dev.ParentID]; h != nil {
-				d.HostName = cmp.Or(h.Name, h.Hostname, h.MgmtIP)
+				d.HostName, d.HostOS = cmp.Or(h.Name, h.Hostname, h.MgmtIP), h.OS
 			}
 		}
 		rep.Items = append(rep.Items, d)

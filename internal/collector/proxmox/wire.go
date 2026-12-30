@@ -51,6 +51,7 @@ type wireResource struct {
 	VMID     int    `json:"vmid"`
 	Status   string `json:"status,omitempty"`
 	Template int    `json:"template,omitempty"`
+	Tags     string `json:"tags,omitempty" scrub:"label"` // "arr;community-script"
 	// Disk and MaxDisk: a container's root disk, used and size. A VM's used is 0: Proxmox can't see inside it.
 	Disk    int64 `json:"disk,omitempty"`
 	MaxDisk int64 `json:"maxdisk,omitempty"`

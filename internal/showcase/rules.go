@@ -83,7 +83,7 @@ var rules = func() map[string]rule {
 		"racks.form", "items.mount", "items.across", "items.cols", "items.edge", // a media box, and how its gear sits
 		"width", "fit", "align", "size", "columns", "content", "manual_fields", "volume", "volume_size", "used", "errors", "progress", "anchor", "ignored",
 		// versions and what is said about them in public
-		"version", "latest", "fixed", "os", "os_version", "product", "notes",
+		"version", "latest", "fixed", "os", "host_os", "os_version", "product", "notes",
 		// times
 		"ts", "at", "now", "since", "today", "date", "hour", "start", "end", "due_at", "last_ts", "last_run", "next_run", "last_success",
 		"last_scrub", "last_checked", "last_cycle", "last_seen", "first_seen", "read_at", "tried_at", "ended_at", "started_at", "started", "checked",
@@ -206,6 +206,10 @@ var rules = func() map[string]rule {
 	m["restores.by"], m["restores.note"], m["check_ins.id"] = rDrop, rDrop, rKeep
 	m["updates:items.name"], m["updates:recent.subject"] = named("App"), rKey
 	m["unread.name"], m["unread.error"] = named("App"), rText
+	// Folders, projects and namespaces are often the owner's own words: the steps stay general.
+	same(m, rDrop, "install.dir", "install.files", "install.project", "install.service", "install.namespace", "install.workload", "install.container",
+		"install.release")
+	m["install.k3s"] = rKeep
 	m["updates:items.url"], m["cves.id"], m["cves.summary"] = rKeep, rKeep, rKeep
 	m["after.name"], m["before.version"], m["after.version"] = named("App"), rKeep, rKeep
 

@@ -439,6 +439,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 		if r.Type == "lxc" {
 			g.GuestKind = model.GuestLXC
+			g.Install = installOf(r.Tags)
 		}
 		if b, ok := raw[GuestConfigFile(r.Node, r.Type, r.VMID)]; ok {
 			var cfg GuestConfig
