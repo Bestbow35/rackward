@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **FortiSwitches: which port each cable of an aggregate is in.** LLDP doesn't say, so Rackward compares the traffic at both ends: what one sends, the other receives. Until that is clear, the map names
+  the ports it can be ("port25 or port26") instead of the trunk, and draws the cable into the sockets of those ports. When all but one are known, the last one follows.
+- **FortiSwitches: a cable that was in the inventory twice before v1.32.0 is there once,** without a "link down" alert. The switch's own `internal` interface is no longer a port with a cable in it.
+
 ## v1.32.0 — 2026-12-29
 
 - **"Fine as it is" for a disk, share or anything else under Health,** with a comment if you like. For a backup NAS that is on once a week: its share no longer counts as a problem or alerts,

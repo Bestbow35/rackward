@@ -1113,7 +1113,7 @@ func (s *state) onBonds(links []model.Link) []*onBond {
 // received what the far port sent, and sent what that one received. It has to be the
 // only port that fits the cable, and the cable the only one that fits the port, with
 // every other clearly off: two cables with the same traffic can't be told apart
-// (decision 0183). The latest traffic goes first: cables may have been swapped before.
+// (decision 0185). The latest traffic goes first: cables may have been swapped before.
 func (s *state) byTraffic(links []model.Link) {
 	for _, t := range s.traffic {
 		s.byTrafficIn(t.ports, links)
