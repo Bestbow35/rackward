@@ -304,7 +304,7 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     );
   };
   return {
-    create, assign, zoneOf, tree, wifi, shown, bounds, render, inspection, follow, restore, banner,
+    create, assign, zoneOf, tree, wifi, shown, boxes, bounds, render, inspection, follow, restore, banner,
     editor: edits && draft && <ZoneEditor draft={draft.zone} zones={zones} devices={topo?.nodes.filter((n) => !n.wifi_only) ?? []}
       onSave={apply} onClose={() => setDraft(null)} onRemove={remove} />,
   };

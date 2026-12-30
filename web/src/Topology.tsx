@@ -63,7 +63,7 @@ import {
   type Space,
 } from "./layout";
 import { GRID, snap, type Box, type Guide } from "./snap";
-import { findsHardware, impactView, onMap, pathToRouter, problemsOf, portTag, problemView, uplinks, vlanView, type Mark, type Problem, type View, type VLANView } from "./mapLens";
+import { findsHardware, impactView, onMap, pathToRouter, problemsOf, portTag, problemView, unzoned, unzonedView, uplinks, vlanView, type Mark, type Problem, type View, type VLANView } from "./mapLens";
 import { forget, history, neverMade, refuse, remember, undoStep, type Snapshot, type Step } from "./mapUndo";
 import { takeTurns, twice, undoInTurn, useDrawn } from "./turns";
 import { CableCard, FoldPanel, LensBar, ViewMenu, vlanName } from "./MapTools";
@@ -85,7 +85,7 @@ import { HANDHELD, PHONE, STACKED, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
 import { useCanEdit } from "./role";
 
-import { avoidZones, otherFrames, zoneEdges, zoneNodeID } from "./mapZones";
+import { avoidZones, otherFrames, zoneEdges, zoneNodeID, zoneUnder } from "./mapZones";
 import { useMapZones, type HiddenWiFi } from "./useMapZones";
 import { ZoneNodeView, type ZoneNode } from "./ZoneNodeView";
 
@@ -262,7 +262,7 @@ function fitOptions(duration: number) {
   const k = uiScale();
   const px = (n: number) => `${Math.round(n * k)}px` as const;
   if (matches(STACKED)) {
-    const banner = document.querySelector<HTMLElement>(".zone-trace")?.offsetHeight ?? 0;
+    const banner = document.querySelector<HTMLElement>(".zone-trace, .lens")?.offsetHeight ?? 0;
     return { padding: { top: px(banner ? 126 + banner / k : 112), bottom: px(banner ? 120 : 84), left: px(10), right: px(10) }, duration };
   }
   const over = document.querySelector<HTMLElement>(".map-top")?.offsetHeight ?? 46 * k;
@@ -325,7 +325,7 @@ interface Hit extends Pick<TopoNode, "id" | "name" | "kind" | "vendor" | "model"
 }
 
 /** What the map points out instead of everything (decision 0112). */
-type Lens = { kind: "problems"; key: string } | { kind: "impact"; id: string } | { kind: "vlan"; id: number };
+type Lens = { kind: "problems"; key: string } | { kind: "impact"; id: string } | { kind: "vlan"; id: number } | { kind: "unzoned"; id?: string; at: number };
 
 /** What the other pages read that the map uses: the cards' lists, the search, the problems. */
 interface Inventory {
@@ -945,13 +945,15 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   );
   const problemOn = useMemo(() => new Map(problems.filter((p) => p.links.length === 0).map((p) => [p.key, p])), [problems]);
   const downs = problems.filter((p) => p.level === "down").length;
+  const loose = useMemo(() => (topo ? unzoned(topo, stacks.owner) : []), [topo, stacks]);
   // What the map points out: the devices and cables that stand out, the rest is faded.
   const view = useMemo((): View | VLANView | null => {
     if (!lens || !topo) return null;
     if (lens.kind === "problems") return problemView(problems);
+    if (lens.kind === "unzoned") return unzonedView(loose);
     if (lens.kind === "vlan") return ipam && vlanView(ipam, lens.id, topo, inventory.devices);
     return impact && impactView(impact, lens.id, topo, inventory.devices);
-  }, [lens, topo, problems, impact, ipam, inventory]);
+  }, [lens, topo, problems, impact, ipam, inventory, loose]);
   // Else the device that is open: its way to the router and what it is joined to (decision 0112).
   const trace = useMemo(() => {
     if (!selected || !topo || lens || !topo.nodes.some((n) => n.id === selected)) return null;
@@ -1136,7 +1138,22 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       return true;
     },
   });
-  const shownNodes = zones.shown;
+  // Of the devices in no zone, the ones that look as if they are in one: their card stands on its frame.
+  const onZone = useMemo(() => {
+    const m = new Map<string, Mark>();
+    if (lens?.kind !== "unzoned") return m;
+    const names = new Map(topo?.zones?.map((z) => [z.id, z.name]));
+    for (const id of new Set(loose.map((n) => stand(n.id)))) {
+      const box = zones.boxes.get(id);
+      const under = box && zoneUnder(box, zones.bounds);
+      if (under) m.set(id, { tone: "warn", note: tr("Not in {zone}", { zone: names.get(under) ?? "" }) });
+    }
+    return m;
+  }, [lens?.kind, loose, stand, topo, zones.boxes, zones.bounds]);
+  const shownNodes = useMemo(
+    () => (onZone.size === 0 ? zones.shown : zones.shown.map((n) => (onZone.has(n.id) ? { ...n, data: { ...n.data, mark: onZone.get(n.id) } } : n))),
+    [zones.shown, onZone],
+  );
   const standRef = useRef(stand);
   standRef.current = stand;
   // Bring devices to the middle, close enough to read.
@@ -1261,6 +1278,25 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     showNodes(p.nodes, 0.95);
   };
   const stepProblem = (by: number) => goProblem(problems[(problemAt + by + problems.length) % problems.length]);
+  // Step through the devices in no zone, those standing on one first. Each opens its panel, to set its zone there. One
+  // that just got a zone has left the list: the next one took its place.
+  const looseList = useMemo(() => {
+    const on = (n: TopoNode) => Number(onZone.has(stand(n.id)));
+    return [...loose].sort((a, b) => on(b) - on(a) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }, [loose, onZone, stand]);
+  const looseHere = looseList.findIndex((n) => n.id === (selected ?? (lens?.kind === "unzoned" ? lens.id : undefined)));
+  const stepLoose = (by: 1 | -1) => {
+    if (lens?.kind !== "unzoned" || looseList.length === 0) return;
+    const to = looseHere >= 0 ? looseHere + by : by > 0 ? lens.at : lens.at - 1;
+    const at = (to + looseList.length) % looseList.length;
+    const id = looseList[at]!.id;
+    setPicked(null);
+    setLens({ kind: "unzoned", id, at });
+    // On a small screen the panel covers the map: there the device is only brought into sight.
+    if (stacked) setSelected(null);
+    else if (selected !== id) (flying.current = id), setSelected(id);
+    showNodes([id], 0.95);
+  };
   const clientCount = topo?.nodes.filter((n) => compactKinds.has(n.kind) && !n.wifi_only).length ?? 0;
 
   const edges = useMemo(() => {
@@ -2479,6 +2515,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                     { label: tr("Port names"), about: tr("At both ends of a cable, zoomed in"), on: showPorts, toggle: togglePorts },
                     { label: tr("Square cables"), about: tr("Draw cables with right-angle bends"), on: square, toggle: () => (setSquare(!square), setPref("rackward.cables", square ? "straight" : "square")) },
                   ...(square ? [{ label: tr("Bundle cables"), about: tr("Share a path to devices in a row or column"), on: bundleCables, toggle: () => (setBundleCables(!bundleCables), setPref("rackward.bundles", bundleCables ? "off" : "on")) }] : []),
+                    ...(topo?.zones?.length ? [{ label: tr("Devices not in a zone"), about: tr("{n} of {all}", { n: loose.length, all: topo.nodes.length }), on: lens?.kind === "unzoned",
+                      toggle: () => (setSelected(null), setPicked(null), setLens(lens?.kind === "unzoned" ? null : { kind: "unzoned", at: 0 })) }] : []),
                     { label: tr("Legend"), on: legendOpen, toggle: toggleLegend },
                     ...(handheld ? [] : [{ label: tr("Overview"), about: tr("The whole map, small, in the corner"), on: overview, toggle: () => (setOverview(!overview), setPref("rackward.overview", overview ? "off" : "on")) }]),
                 ]}
@@ -2596,6 +2634,18 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             {lens?.kind === "vlan" && (
               <LensBar tone="on" title={vlan ? vlanName(vlan) : `VLAN ${lens.id}`} onClose={() => setLens(null)}>
                 {vlanText}
+              </LensBar>
+            )}
+            {lens?.kind === "unzoned" && (
+              <LensBar
+                tone={onZone.size > 0 ? "warn" : "on"}
+                title={loose.length === 0 ? tr("Every device is in a zone") : tn(loose.length, "{n} device isn't in a zone", "{n} devices aren't in a zone")}
+                at={looseHere >= 0 ? looseHere : undefined}
+                of={looseList.length}
+                onStep={stepLoose}
+                onClose={() => setLens(null)}
+              >
+                {onZone.size > 0 && tn(onZone.size, "{n} card stands on a zone it isn't in.", "{n} cards stand on a zone they aren't in.")}
               </LensBar>
             )}
             {zones.banner(edges)}

@@ -301,6 +301,7 @@
   "Device": "Appareil",
   "Devices": "Appareils",
   "Devices as Markdown": "Appareils au format Markdown",
+  "Devices not in a zone": "Appareils hors zone",
   "Devices outside zones were set out again.": "Les appareils hors des zones ont été réorganisés.",
   "Devices up, guests running, Wi-Fi clients, the fullest storage": "Appareils en ligne, invités actifs, clients Wi-Fi et espace de stockage le plus rempli",
   "Devices, a row each (CSV)": "CSV avec une ligne par appareil",
@@ -351,6 +352,7 @@
   "Enter to make it": "Appuyez sur Entrée pour le créer",
   "Every app's page and icon": "La page et l’icône de chaque application",
   "Every card, bookmark and info item. A card can have its own colour too: click it.": "Cette couleur s’applique aux tuiles, aux favoris et au bandeau d’informations. Cliquez sur une tuile pour lui attribuer sa propre couleur.",
+  "Every device is in a zone": "Chaque appareil est dans une zone",
   "Every device was set out again.": "Tous les appareils ont été réorganisés.",
   "Every name, where it goes, and its certificate.": "Retrouvez chaque nom de domaine, sa destination et son certificat.",
   "Every page": "Toutes les pages",
@@ -604,6 +606,7 @@
   "None yet.": "Aucune ligne pour le moment.",
   "Normal": "Standard",
   "Not an address Rackward can open.": "Rackward ne peut pas ouvrir cette adresse.",
+  "Not in {zone}": "Pas dans {zone}",
   "Not now": "Pas maintenant",
   "Not on your Home ({n})": "Applications absentes de l’accueil ({n})",
   "Not saved until it has a name and a number of rails that fits.": "Indiquez un nom et un nombre de rails valide pour enregistrer.",
@@ -1271,6 +1274,11 @@
     "many": "{n} tuiles masquées",
     "other": "{n} tuiles masquées"
   },
+  "{n} cards stand on a zone they aren't in.": {
+    "one": "{n} carte se trouve sur une zone dont elle ne fait pas partie.",
+    "many": "{n} cartes se trouvent sur une zone dont elles ne font pas partie.",
+    "other": "{n} cartes se trouvent sur une zone dont elles ne font pas partie."
+  },
   "{n} certificates running out": {
     "one": "{n} certificat expire bientôt",
     "many": "{n} certificats expirent bientôt",
@@ -1290,6 +1298,11 @@
     "one": "{n} appareil",
     "many": "{n} appareils",
     "other": "{n} appareils"
+  },
+  "{n} devices aren't in a zone": {
+    "one": "{n} appareil n’est dans aucune zone",
+    "many": "{n} appareils ne sont dans aucune zone",
+    "other": "{n} appareils ne sont dans aucune zone"
   },
   "{n} devices selected": {
     "one": "{n} appareil sélectionné",

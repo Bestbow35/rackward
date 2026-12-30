@@ -80,7 +80,7 @@ export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
   title: ReactNode;
   children?: ReactNode;
   onStep?: (by: 1 | -1) => void;
-  at?: number;
+  at?: number; // none yet: it starts with the first
   of?: number;
   onClose: () => void;
 }) {
@@ -90,14 +90,16 @@ export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
         <strong>{title}</strong>
         {children && <span className="lens-about">{children}</span>}
       </div>
-      {onStep && (of ?? 0) > 1 && (
+      {onStep && (of ?? 0) > (at === undefined ? 0 : 1) && (
         <span className="lens-step">
           <button className="ghost icon-btn" onClick={() => onStep(-1)} aria-label={t("Previous")} title={t("Previous")}>
             <Icon name="arrowLeft" size={16} />
           </button>
-          <span className="muted small">
-            {t("{n} of {all}", { n: (at ?? 0) + 1, all: of ?? 0 })}
-          </span>
+          {at !== undefined && (
+            <span className="muted small">
+              {t("{n} of {all}", { n: at + 1, all: of ?? 0 })}
+            </span>
+          )}
           <button className="ghost icon-btn" onClick={() => onStep(1)} aria-label={t("Next")} title={t("Next")}>
             <Icon name="arrowRight" size={16} />
           </button>

@@ -468,6 +468,7 @@
   "Device inventory": "Geräteliste",
   "Devices": "Geräte",
   "Devices as Markdown": "Geräte als Markdown",
+  "Devices not in a zone": "Geräte ohne Zone",
   "Devices outside zones were set out again.": "Geräte außerhalb von Zonen wurden neu angeordnet.",
   "Devices up, guests running, Wi-Fi clients, the fullest storage": "Erreichbare Geräte, laufende Gäste, WLAN-Clients, der vollste Speicher",
   "Devices, a row each (CSV)": "Geräte, je eine Zeile (CSV)",
@@ -544,6 +545,7 @@
   "Every app's page and icon": "Seite und Symbol jeder App",
   "Every card, bookmark and info item. A card can have its own colour too: click it.": "Jede Karte, jedes Lesezeichen und jeder Info-Eintrag. Eine Karte kann auch eine eigene Farbe haben: Klick sie an.",
   "Every device is in a rack.": "Jedes Gerät ist in einem Rack.",
+  "Every device is in a zone": "Jedes Gerät ist in einer Zone",
   "Every device was set out again.": "Alle Geräte wurden neu angeordnet.",
   "Every name, where it goes, and its certificate.": "Jeder Name, wohin er führt, und sein Zertifikat.",
   "Every page": "Allen Seiten",
@@ -1010,6 +1012,7 @@
   "Not known": "Nicht bekannt",
   "Not linked (offline or not on the network)": "Nicht verknüpft (offline oder nicht im Netzwerk)",
   "Not linked to a device, so it isn't on the map and there is no live status.": "Nicht mit einem Gerät verknüpft, daher nicht auf der Karte und ohne Live-Status.",
+  "Not in {zone}": "Nicht in {zone}",
   "Not now": "Jetzt nicht",
   "Not on the layout:": "Nicht in der Anordnung:",
   "Not on the map yet": "Noch nicht auf der Karte",
@@ -2255,6 +2258,10 @@
     "one": "{n} Karte ausgeblendet",
     "other": "{n} Karten ausgeblendet"
   },
+  "{n} cards stand on a zone they aren't in.": {
+    "one": "{n} Karte steht auf einer Zone, zu der sie nicht gehört.",
+    "other": "{n} Karten stehen auf einer Zone, zu der sie nicht gehören."
+  },
   "{n} certificates running out": {
     "one": "{n} Zertifikat läuft ab",
     "other": "{n} Zertifikate laufen ab"
@@ -2291,6 +2298,10 @@
   "{n} devices": {
     "one": "{n} Gerät",
     "other": "{n} Geräte"
+  },
+  "{n} devices aren't in a zone": {
+    "one": "{n} Gerät ist in keiner Zone",
+    "other": "{n} Geräte sind in keiner Zone"
   },
   "{n} devices selected": {
     "one": "{n} Gerät ausgewählt",

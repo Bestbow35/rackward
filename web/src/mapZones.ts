@@ -223,6 +223,16 @@ export function otherFrames(zones: MapZone[] | undefined, cards: Map<string, Box
   return (id) => frames.filter(([z]) => !tree.contents.get(z)!.includes(id)).map(([, b]) => b);
 }
 
+/** The zone a card stands on, as drawn: the innermost when they are nested. */
+export function zoneUnder(card: Box, frames: ReadonlyMap<string, Box>): string | undefined {
+  let found: { id: string; area: number } | undefined;
+  for (const [id, f] of frames) {
+    if (card.x >= f.x + f.w || f.x >= card.x + card.w || card.y >= f.y + f.h || f.y >= card.y + card.h) continue;
+    if (!found || f.w * f.h < found.area) found = { id, area: f.w * f.h };
+  }
+  return found?.id;
+}
+
 /** Between a card put in a zone and what is there already. Below a card there is a port label to read. */
 const BESIDE = 24, BELOW = 40;
 

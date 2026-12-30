@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MapZone, TopoNode } from "./api";
 import { treeLayout } from "./layout";
 import { back, undoStep, type Snapshot } from "./mapUndo";
-import { ancestors, around, assignZone, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, spotInZone, zoneFrames, zoneFromEditor, zoneNodeID, zonePath, zoneTree, zoneWithLock } from "./mapZones";
+import { ancestors, around, assignZone, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, spotInZone, zoneFrames, zoneFromEditor, zoneNodeID, zonePath, zoneTree, zoneUnder, zoneWithLock } from "./mapZones";
 
 const zone = (id: string, patch: Partial<MapZone> = {}): MapZone => ({
   id, name: id, color: "blue", x: 0, y: 0, w: 400, h: 300, locked: false, members: [], ...patch,
@@ -364,4 +364,13 @@ describe("setting a device's zone from its panel", () => {
     expect(c.zones).toEqual(zones);
     expect([...c.save]).toEqual([["far", { x: 4000, y: 3000 }]]);
   });
+});
+
+it("finds the zone a card stands on, the innermost first, also when it only overlaps the edge", () => {
+  const frames = new Map([["room", { x: 0, y: 0, w: 900, h: 700 }], ["rack", { x: 20, y: 60, w: 300, h: 400 }]]);
+  const at = (x: number, y: number) => zoneUnder({ x, y, w: 230, h: 100 }, frames);
+  expect(at(40, 100)).toBe("rack");
+  expect(at(500, 100)).toBe("room");
+  expect(at(850, 650)).toBe("room");
+  expect(at(900, 100)).toBeUndefined();
 });
