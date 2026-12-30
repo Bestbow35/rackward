@@ -140,7 +140,7 @@ func decode(b []byte) ([]attrs, error) {
 			if len(v) != 4 {
 				return nil, fmt.Errorf("%q: a number of %d bytes", name, len(v))
 			}
-			val = value{Int: int(int32(binary.BigEndian.Uint32([]byte(v))))}
+			val = value{Int: int(int32(binary.BigEndian.Uint32([]byte(v))))} //nolint:gosec // an IPP integer is signed
 		}
 		cur[name] = append(cur[name], val)
 	}

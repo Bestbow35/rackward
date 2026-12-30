@@ -285,7 +285,7 @@ func TestFetch(t *testing.T) {
 			if auth != (user != "") || (auth && (u != user || p != "secret")) {
 				t.Errorf("auth = %q %q %v", u, p, auth)
 			}
-			w.Write(answer(0,
+			_, _ = w.Write(answer(0,
 				ippQueue("one", "usb://Brother/HL-0000%20series?serial=X0X000000",
 					attr(0x41, "printer-info", "Desk printer"), attr(0x41, "printer-location", "Office"),
 					attr(0x41, "printer-make-and-model", "Brother HL"), attr(0x23, "printer-type", int4(4)),

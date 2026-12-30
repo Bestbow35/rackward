@@ -136,5 +136,5 @@ func FuzzDecode(f *testing.F) {
 	f.Add(answer(0x0406))
 	f.Add(answer(0x0403))
 	f.Add(answer(0, printer(attr(0x21, "n", "1"), attr(0x44, "", "x"), attr(0x37, "", ""))))
-	f.Fuzz(func(_ *testing.T, b []byte) { decode(b) })
+	f.Fuzz(func(_ *testing.T, b []byte) { _, _ = decode(b) })
 }
