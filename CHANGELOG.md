@@ -8,18 +8,20 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a
+  cable to see both ends, or click it to open just the zones it needs; *Previous view* brings you back. (Contributed by Eltarius.)
 - **A cable in a bond no longer shows as down when its switch moves an address to another port of the bond.** A switch can learn an address on any port of a bond, so a quiet port says nothing
   about its cable. It stays up while its port is up and another cable of the bond is seen, and an address that changes port is no "link moved". (Reported by dsmitty166.)
 - **OpenWrt: port forwards and DHCP pools are read when an option is written as a list,** as iStoreOS does. One such option left out all of them. (Reported by nickdlkk.)
 - **Two unmanaged switches in a row, added by hand,** no longer put every device behind the first one. A device you cabled by hand (to the second switch, or to a port on the first) stays where your
-  cable says, instead of also hanging off the first switch, which drew it twice and showed `1+1`.
+  cable says, instead of also hanging off the first switch, which drew it twice and showed `1+1`. (Contributed by pepo72.)
 - **A NAS's shared folders** are listed on its device page by volume, with how full each volume is and what each folder takes. Health also
-  says how large a NAS volume is and how much is left.
+  says how large a NAS volume is and how much is left. (Contributed by schmidi.)
 - **Alerts to WeCom, Feishu and DingTalk groups.** The Alerts page now offers the group robots of
   WeCom （企业微信）, Feishu （飞书） and DingTalk （钉钉）: paste the robot's webhook address (and its
   signing secret, if you turned signing on) and Rackward sends there, test message included. In
   `config.yaml` they are `wecom://<key>`, `feishu://<token>[?secret=…]` and
-  `dingtalk://<token>[?secret=…]` targets.
+  `dingtalk://<token>[?secret=…]` targets. WeCom's was tried for real, the other two weren't yet. (Contributed by nickdlkk.)
 
 ## v1.33.0 — 2026-12-30
 

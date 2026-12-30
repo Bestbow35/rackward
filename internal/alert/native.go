@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Native notification services shoutrrr does not cover: the group-robot
@@ -87,7 +88,7 @@ func sendNative(ctx context.Context, raw, title, body string) error {
 	switch service {
 	case "wecom":
 		endpoint += "?key=" + url.QueryEscape(key)
-		payload = map[string]any{"msgtype": "text", "text": map[string]any{"content": text}}
+		payload = map[string]any{"msgtype": "text", "text": map[string]any{"content": shorten(text, wecomMax)}}
 	case "feishu":
 		endpoint += "/" + url.PathEscape(key)
 		m := map[string]any{"msg_type": "text", "content": map[string]any{"text": text}}
@@ -108,6 +109,26 @@ func sendNative(ctx context.Context, raw, title, body string) error {
 		payload = map[string]any{"msgtype": "text", "text": map[string]any{"content": text}}
 	}
 	return postNative(ctx, service, endpoint, payload)
+}
+
+// wecomMax is the longest text WeCom takes, in bytes: it refuses a longer one.
+const wecomMax = 2048
+
+// shorten cuts text to n bytes, between characters, and keeps its last line:
+// that is where the link is.
+func shorten(text string, n int) string {
+	if len(text) <= n {
+		return text
+	}
+	end := "…"
+	if i := strings.LastIndexByte(text, '\n'); i >= 0 && len(text)-i < n/2 {
+		end += text[i:]
+	}
+	cut := n - len(end)
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	return text[:cut] + end
 }
 
 // feishuSign is Feishu's robot signature: HMAC-SHA256 with the key

@@ -1,6 +1,6 @@
 # 0194 — A NAS's shared folders on its page
 
-Status: accepted (asked for by the owner)
+Status: accepted
 Date: 2026-12-29
 Amends: 0046 (NAS storage)
 

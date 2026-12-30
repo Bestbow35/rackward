@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // nativeServer records the last request and replies with reply.
@@ -139,5 +140,18 @@ func TestNativeValidateURL(t *testing.T) {
 		if err := ValidateURL(u); err == nil {
 			t.Errorf("ValidateURL(%q) = nil, want an error", u)
 		}
+	}
+}
+
+func TestNativeWeComLongText(t *testing.T) {
+	got := nativeServer(t, "wecom", `{"errcode":0}`)
+	const link = "http://10.0.0.5:8080/#/alerts"
+	if err := (Shoutrrr{}).Send(context.Background(), "wecom://k", "Disk full", strings.Repeat("磁盘已满", 400)+"\n"+link); err != nil {
+		t.Fatal(err)
+	}
+	text, _ := got.body["text"].(map[string]any)
+	c, _ := text["content"].(string)
+	if len(c) > wecomMax || len(c) < wecomMax-4 || !utf8.ValidString(c) || !strings.HasPrefix(c, "Disk full\n磁盘") || !strings.HasSuffix(c, "…\n"+link) {
+		t.Errorf("%d bytes: %q", len(c), c)
 	}
 }
