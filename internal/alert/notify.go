@@ -24,10 +24,17 @@ type Sender interface {
 // Shoutrrr sends through github.com/nicholas-fedor/shoutrrr.
 type Shoutrrr struct{}
 
-// Send delivers title + body, bounded by ctx and SendTimeout.
+// Send delivers title + body, bounded by ctx and SendTimeout. The native
+// services shoutrrr does not cover (native.go) are sent directly.
 func (Shoutrrr) Send(ctx context.Context, url, title, body string) error {
 	ctx, cancel := context.WithTimeout(ctx, SendTimeout)
 	defer cancel()
+	if isNative(url) {
+		if err := sendNative(ctx, url, title, body); err != nil {
+			return errors.New(Redact(err.Error(), url))
+		}
+		return nil
+	}
 	params := types.Params{"title": title}
 	if body == "" { // a notice without a link: Gotify and Pushover refuse a message without text
 		body, params = title, types.Params{}
@@ -43,6 +50,9 @@ func (Shoutrrr) Send(ctx context.Context, url, title, body string) error {
 // that). The full URL is checked by the first send (the test button). The
 // error never contains the URL.
 func ValidateURL(url string) error {
+	if isNative(url) {
+		return validateNative(url)
+	}
 	r, err := router.NewWithOptions(nil, types.SenderOptions{})
 	if err != nil {
 		return errors.New(Redact(err.Error(), url))

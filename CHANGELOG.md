@@ -6,6 +6,14 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Alerts to WeCom, Feishu and DingTalk groups.** The Alerts page now offers the group robots of
+  WeCom （企业微信）, Feishu （飞书） and DingTalk （钉钉）: paste the robot's webhook address (and its
+  signing secret, if you turned signing on) and Rackward sends there, test message included. In
+  `config.yaml` they are `wecom://<key>`, `feishu://<token>[?secret=…]` and
+  `dingtalk://<token>[?secret=…]` targets.
+
 ## v1.33.0 — 2026-12-30
 
 - **Zones on the map,** if you want them: draw a room or a rack around devices, give it a name and a color, and put zones inside each other. Moving a zone takes everything in it along, a lock keeps it

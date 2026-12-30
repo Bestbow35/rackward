@@ -541,11 +541,14 @@ media:
 # message per service on it. Each incident gets one recovery message when it clears.
 alerts:
   # name → shoutrrr URL (https://shoutrrr.nickfedor.com — ntfy, Telegram, Discord, Slack, Gotify,
-  # email, a generic webhook…). URLs carry tokens: keep them in env vars. The UI only ever shows
-  # the name and the service. Test one with:  rackward alerts test ntfy   (or the Alerts page)
+  # email, a generic webhook…), or a native group-robot URL shoutrrr does not cover:
+  # wecom://<key> (WeCom 企业微信), feishu://<token>[?secret=…] (Feishu 飞书),
+  # dingtalk://<token>[?secret=…] (DingTalk 钉钉). URLs carry tokens: keep them in env vars.
+  # The UI only ever shows the name and the service. Test:  rackward alerts test ntfy
   targets:
     ntfy: ${RACKWARD_NOTIFY_NTFY}          # e.g. ntfy://ntfy.sh/your-topic
     # telegram: ${RACKWARD_NOTIFY_TELEGRAM} # telegram://<token>@telegram?chats=<chat id>
+    # wecom: ${RACKWARD_NOTIFY_WECOM}       # wecom://<key from the robot's webhook URL>
   rules:
     # Critical services: sent the moment they're reported down (no fresh look, no group wait).
     # Faster, but if their whole host dies you also get the host's message a minute later.
