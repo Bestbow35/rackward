@@ -56,7 +56,8 @@ B was picked. It follows decision 0136: Wi-Fi is never in `link` and takes no po
 - `Fetch` decodes the binary answer into `printers.json` and resolves host names (of the server and of network printers), so
   `Parse` is pure and fixtures go through the usual scrubber. The decoder is our own small one, with limits on sizes.
 - Attributes: `printer-name`, `printer-info`, `printer-location`, `printer-make-and-model`, `printer-type`, `printer-state`,
-  `printer-state-reasons`, `device-uri`, `marker-names`, `marker-levels`, `marker-low-levels`.
+  `printer-state-reasons`, `device-uri`, `marker-names`, `marker-types`, `marker-levels`, `marker-low-levels`. The type tells a waste box,
+  which is never "low", from toner.
 
 ### Which queues become devices
 | `device-uri` | Result |
@@ -83,8 +84,9 @@ name (`NameLease`): a name someone chose stays.
 
 ### Finding the host
 The source reports the address of the CUPS server (from `url`), not a device, for the same reason. `correlate` looks for the one
-device with that address. If none or several have it in a scan, the last known host stays. If there never was one, the printer is
-on the map without a line, and the source says why. A loopback `url` can't identify the machine: a warning asks for the LAN address.
+device with that address. A machine and the containers that share its
+address count as one. If none or several have it in a scan, the last known host stays. If there never was one, the printer is
+on the map without a line, and its page says why. A loopback `url` can't identify the machine: a warning asks for the LAN address.
 
 ### Attached to
 - `model.Device` gets `AttachedIP` (from the source) and `AttachedID` (set by `correlate`), beside the guests' parent fields.
@@ -106,7 +108,7 @@ on the map without a line, and the source says why. A loopback `url` can't ident
   A stopped queue is not down.
 - One health item per printer, of a new kind `printer`: a warning for a stopped queue, a reported error or a supply at or under
   its low level; else ok. Supply levels are in its details, and negative levels mean "not known". It is read at every scan.
-- What goes down with a host includes what is attached to it, with the reason "attached to", also in alert grouping:
+- What goes down with a host includes what is attached to it, unless that has a network connection of its own, with the reason "attached to", also in alert grouping:
   one message for the host, none for its printer.
 
 ### Setting it up
