@@ -333,21 +333,10 @@ func (r *record) macs() []string {
 	return out
 }
 
-var junkSerials = map[string]bool{
-	"": true, "0": true, "NONE": true, "N/A": true, "NA": true, "DEFAULT STRING": true,
-	"TO BE FILLED BY O.E.M.": true, "SYSTEM SERIAL NUMBER": true, "0123456789": true,
-}
-
 func serial(d *model.Device) string { return SerialKey(d.Serial) }
 
-// SerialKey is a serial number to compare by, "" for what boards say that have none.
-func SerialKey(s string) string {
-	s = strings.ToUpper(strings.TrimSpace(s))
-	if junkSerials[s] {
-		return ""
-	}
-	return s
-}
+// SerialKey is model.SerialKey.
+func SerialKey(s string) string { return model.SerialKey(s) }
 
 // --- identity merge (union-find with veto rules) ---
 

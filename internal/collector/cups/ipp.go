@@ -5,7 +5,13 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 )
+
+// wanted are the attributes asked for, and the only ones kept.
+var wanted = []string{"printer-name", "printer-info", "printer-location", "printer-make-and-model",
+	"printer-type", "printer-state", "printer-state-reasons", "device-uri",
+	"marker-names", "marker-types", "marker-levels", "marker-low-levels"}
 
 // getPrinters is the only request ever sent: CUPS-Get-Printers (0x4002), a
 // constant so that the guard can compare it byte for byte.
@@ -19,16 +25,15 @@ var getPrinters = func() []byte {
 	add(0x47, "attributes-charset", "utf-8")
 	add(0x48, "attributes-natural-language", "en")
 	name := "requested-attributes"
-	for _, v := range []string{"printer-name", "printer-info", "printer-location", "printer-make-and-model",
-		"printer-type", "printer-state", "printer-state-reasons", "device-uri",
-		"marker-names", "marker-types", "marker-levels", "marker-low-levels"} {
+	for _, v := range wanted {
 		add(0x44, name, v)
 		name = "" // no name: one more value of the same attribute
 	}
 	return append(b, tagEnd)
 }()
 
-// Tags below 0x10 start a group, the others a value.
+// Tags below 0x10 start a group, those below 0x20 say that there is no value
+// ("unknown", "no-value"), the others have one.
 const (
 	tagOperation       = 0x01
 	tagEnd             = 0x03
@@ -48,6 +53,8 @@ type attrs map[string][]value
 type value struct {
 	Str string
 	Int int // for integer and enum tags
+
+	None bool // no value, but it has its place in the list
 }
 
 // str is the first value, "" if the attribute is absent.
@@ -129,13 +136,16 @@ func decode(b []byte) ([]attrs, error) {
 		if n != "" {
 			name = n
 		}
-		if cur == nil || name == "" {
+		if cur == nil || !slices.Contains(wanted, name) {
 			continue
 		}
 		if len(cur[name]) == maxItems {
 			return nil, fmt.Errorf("more than %d values of %q", maxItems, name)
 		}
 		val := value{Str: v}
+		if tag < 0x20 {
+			val = value{None: true}
+		}
 		if tag == tagInteger || tag == tagEnum {
 			if len(v) != 4 {
 				return nil, fmt.Errorf("%q: a number of %d bytes", name, len(v))

@@ -6,7 +6,7 @@ import { Usb, usbKnown, usbPrinter } from "./Usb";
 
 const usb: AttachedLink = { device_id: "prn", device_name: "printer-01", host_id: "pi", host_name: "pi-01", type: "usb" };
 const item = (detail: Record<string, unknown>) =>
-  ({ device_id: "prn", device_name: "printer-01", kind: "printer", name: "printer-01", status: "ok", summary: "", reasons: [], source: "cups", since: "2026-12-01T00:00:00Z", read_at: "2026-12-01T00:00:00Z", detail }) as unknown as HealthDTO;
+  ({ device_id: "prn", device_name: "printer-01", kind: "printer", name: "printer", status: "ok", summary: "", reasons: [], source: "cups", since: "2026-12-01T00:00:00Z", read_at: "2026-12-01T00:00:00Z", detail }) as unknown as HealthDTO;
 const html = (id: string, attached: AttachedLink[] | undefined, health: HealthDTO[] = []) => renderToStaticMarkup(<Usb id={id} attached={attached} health={health} />);
 
 describe("USB on a device's pages", () => {
@@ -43,6 +43,7 @@ describe("a printer's health", () => {
     const out = renderToStaticMarkup(<HealthTable items={[item({ state: "stopped", supplies, location: "Study" })]} onChanged={() => {}} />);
     expect(out).toContain("stopped · Black toner 60% · Study");
     expect(out).not.toContain("Drum");
+    expect(out.match(/printer/gi)).toHaveLength(1); // not "Printer printer"
     expect(() => renderToStaticMarkup(<HealthTable items={[item({ supplies: null })]} onChanged={() => {}} />)).not.toThrow();
   });
 });

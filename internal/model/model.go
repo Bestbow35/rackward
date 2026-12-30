@@ -364,7 +364,7 @@ const (
 	// VPNKeyOwn.
 	HealthVPNKey HealthKind = "vpn_key"
 	// HealthPrinter is a printer's queue, errors and supplies, as its print
-	// server says them. Name: the printer.
+	// server says them. Name: always "printer".
 	HealthPrinter HealthKind = "printer"
 )
 

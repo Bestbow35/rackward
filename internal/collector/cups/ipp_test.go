@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -137,4 +138,20 @@ func FuzzDecode(f *testing.F) {
 	f.Add(answer(0x0403))
 	f.Add(answer(0, printer(attr(0x21, "n", "1"), attr(0x44, "", "x"), attr(0x37, "", ""))))
 	f.Fuzz(func(_ *testing.T, b []byte) { _, _ = decode(b) })
+}
+
+// Only what is asked for is kept, whatever the server sends.
+func TestDecodeUnknownNames(t *testing.T) {
+	attrs := [][]byte{attr(0x42, "printer-name", "one")}
+	for i := range 100_000 {
+		attrs = append(attrs, attr(0x44, "x-"+strconv.Itoa(i), "y"), attr(0x44, "", "z"))
+	}
+	attrs = append(attrs, attr(0x42, "printer-info", "after"))
+	got, err := decode(answer(0, printer(attrs...)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(got[0]) != 2 || len(got[0]["printer-name"]) != 1 || got[0].str("printer-info") != "after" {
+		t.Errorf("%d attributes kept, want 2", len(got[0]))
+	}
 }

@@ -157,11 +157,13 @@ function printer(h: HealthDTO): FixStep[] {
   const queues = Array.isArray(h.detail?.queues) ? h.detail.queues.map(str).filter(Boolean) : [];
   if (h.reasons.includes("queue is stopped"))
     steps.push({ title: t("Start the queue again"), text: t("Fix the cause first, such as paper, a jam or the cable. Then, on the print server:"), code: queues.map((q) => `cupsenable ${quote(q)}`).join("\n") });
+  if (h.reasons.includes("offline"))
+    steps.push({ title: t("Switch the printer on"), text: t("{name} is offline. Check that it is on, and that its cable is plugged in at both ends.", { name: h.device_name }) });
   // A supply by its level (" is low") or in the printer's words; "media empty" is paper.
   const low = h.reasons.filter((r) => r.endsWith(" is low") || /\b(toner|ink|marker|developer)\b.*\b(low|empty)$/.test(r));
-  const rest = h.reasons.filter((r) => r !== "queue is stopped" && !low.includes(r));
-  if (low.length > 0) steps.push({ title: t("Replace what is low"), text: t("On {name}: {what}. Have a new one ready.", { name: h.name, what: low.join(", ") }) });
-  if (rest.length > 0 || steps.length === 0) steps.push({ title: t("Look at the printer"), text: t("{name} reports: {what}. Its screen or lights say more.", { name: h.name, what: (rest.length > 0 ? rest : h.reasons).join(", ") }) });
+  const rest = h.reasons.filter((r) => r !== "queue is stopped" && r !== "offline" && !low.includes(r));
+  if (low.length > 0) steps.push({ title: t("Replace what is low"), text: t("On {name}: {what}. Have a new one ready.", { name: h.device_name, what: low.join(", ") }) });
+  if (rest.length > 0 || steps.length === 0) steps.push({ title: t("Look at the printer"), text: t("{name} reports: {what}. Its screen or lights say more.", { name: h.device_name, what: (rest.length > 0 ? rest : h.reasons).join(", ") }) });
   return steps;
 }
 

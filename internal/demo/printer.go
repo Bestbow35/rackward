@@ -15,7 +15,7 @@ func buildCUPS(s *collector.Snapshot, _ state, health bool) {
 		return
 	}
 	s.HealthRead = append(s.HealthRead, key)
-	s.Health = append(s.Health, model.Health{DeviceKey: key, Kind: model.HealthPrinter, Name: name, Status: model.HealthOK,
+	s.Health = append(s.Health, model.Health{DeviceKey: key, Kind: model.HealthPrinter, Name: "printer", Status: model.HealthOK,
 		Detail: map[string]any{"state": "idle", "server": server, "queues": []string{"label-printer"}, "location": "Server rack",
 			"supplies": []map[string]any{{"name": "Label roll", "type": "ribbon", "level": 60, "low": 10}}}})
 }

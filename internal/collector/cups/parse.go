@@ -88,9 +88,10 @@ var fine = []string{"none", "paused", "connecting-to-device", "cups-waiting-for-
 
 var states = map[int]string{3: "idle", 4: "printing", 5: "stopped"}
 
-// health is the one item of a printer, over all its queues.
+// health is the one item of a printer, over all its queues. Its name is fixed: a
+// queue can be renamed.
 func health(d model.Device, server string, queues []printerWire) model.Health {
-	h := model.Health{DeviceKey: d.Key, Kind: model.HealthPrinter, Name: d.Name, Status: model.HealthOK, Source: Kind}
+	h := model.Health{DeviceKey: d.Key, Kind: model.HealthPrinter, Name: "printer", Status: model.HealthOK, Source: Kind}
 	add := func(reason string) {
 		if !slices.Contains(h.Reasons, reason) {
 			h.Reasons, h.Status = append(h.Reasons, reason), model.HealthWarning
@@ -106,6 +107,9 @@ func health(d model.Device, server string, queues []printerWire) model.Health {
 		location = cmp.Or(location, p.Location)
 		if p.State == 5 {
 			add("queue is stopped")
+		}
+		if offline(p) {
+			add("offline")
 		}
 		for _, r := range p.Reasons {
 			if strings.HasSuffix(r, "-report") {

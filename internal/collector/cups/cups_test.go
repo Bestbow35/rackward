@@ -114,6 +114,9 @@ func TestHealth(t *testing.T) {
 		want     []string // no reasons = ok
 	}{
 		"idle":             {state: 3},
+		"offline":          {state: 3, reasons: []string{"offline"}, want: []string{"offline"}},
+		"offline report":   {state: 3, reasons: []string{"offline-report"}, want: []string{"offline"}},
+		"offline error":    {state: 3, reasons: []string{"offline-error", "offline-report"}, want: []string{"offline"}},
 		"stopped":          {state: 5, want: []string{"queue is stopped"}},
 		"error":            {state: 3, reasons: []string{"media-jam-error"}, want: []string{"media jam"}},
 		"warning":          {state: 3, reasons: []string{"toner-low-warning"}, want: []string{"toner low"}},
@@ -136,7 +139,7 @@ func TestHealth(t *testing.T) {
 		if len(tc.want) > 0 {
 			status = model.HealthWarning
 		}
-		if h.Kind != model.HealthPrinter || h.DeviceKey != "usb/X0X000000" || h.Name != "one" || h.Status != status || !slices.Equal(h.Reasons, tc.want) {
+		if h.Kind != model.HealthPrinter || h.DeviceKey != "usb/X0X000000" || h.Name != "printer" || h.Status != status || !slices.Equal(h.Reasons, tc.want) {
 			t.Errorf("%s: %+v, want %s %q", name, h, status, tc.want)
 		}
 	}
@@ -329,6 +332,27 @@ func TestFetch(t *testing.T) {
 		if names := parse(t, raw).Names; len(names) != 1 || names[0].IP != "10.0.0.9" {
 			t.Errorf("names = %+v", names)
 		}
+	}
+}
+
+// "No value" (RFC 8010, 3.5.2) is absent, not 0, and doesn't move the values after it.
+func TestQueueNoValue(t *testing.T) {
+	int4 := func(n byte) string { return string([]byte{0, 0, 0, n}) }
+	got, err := decode(answer(0, ippQueue("one", "usb://Brother/HL",
+		attr(0x13, "printer-info", "?"), attr(0x12, "printer-state-reasons", ""),
+		attr(0x42, "marker-names", "Black"), attr(0x13, "", ""), attr(0x42, "", "Cyan"), attr(0x42, "", "Drum"),
+		attr(0x13, "marker-levels", ""), attr(0x21, "", int4(5)), attr(0x21, "", int4(60)), attr(0x10, "", ""),
+		attr(0x21, "marker-low-levels", int4(10)), attr(0x13, "", ""), attr(0x13, "", ""), attr(0x21, "", int4(20)))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := queue(got[0])
+	want := []supply{{Name: "Black", Level: -1, Low: 10}, {Name: "Cyan", Level: 60}, {Name: "Drum", Level: -1, Low: 20}}
+	if !reflect.DeepEqual(p.Supplies, want) || p.Info != "" || len(p.Reasons) != 0 {
+		t.Errorf("supplies %+v, want %+v; info %q, reasons %q", p.Supplies, want, p.Info, p.Reasons)
+	}
+	if h := of(t, printersFile{Printers: []printerWire{p}}).Health[0]; h.Status != model.HealthOK {
+		t.Errorf("health = %+v", h)
 	}
 }
 

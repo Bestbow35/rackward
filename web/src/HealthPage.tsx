@@ -162,7 +162,7 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               </td>
             )}
             <td>
-              <span className="muted small">{kindWord[h.kind] ?? h.kind}</span> <strong className="mono">{h.name}</strong>
+              <span className="muted small">{kindWord[h.kind] ?? h.kind}</span> {h.kind !== "printer" && <strong className="mono">{h.name}</strong>}
             </td>
             <td className="small">
               {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{why(h)}</div>}

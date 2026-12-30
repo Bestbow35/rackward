@@ -145,7 +145,7 @@ func (c *Collector) ask(ctx context.Context) ([]byte, error) {
 func queue(a attrs) printerWire {
 	con := parseURI(a.str("device-uri"))
 	number := func(name string, i, absent int) int {
-		if v := a[name]; i < len(v) {
+		if v := a[name]; i < len(v) && !v[i].None {
 			return v[i].Int
 		}
 		return absent
@@ -157,10 +157,15 @@ func queue(a attrs) printerWire {
 		USB: con.USB, Serial: con.Serial, Vendor: con.Vendor, Model: con.Model, Key: con.Key, Host: con.Host,
 	}
 	for _, r := range a["printer-state-reasons"] {
-		p.Reasons = append(p.Reasons, r.Str)
+		if !r.None {
+			p.Reasons = append(p.Reasons, r.Str)
+		}
 	}
 	types := a["marker-types"]
 	for i, n := range a["marker-names"] {
+		if n.None {
+			continue
+		}
 		s := supply{Name: n.Str, Level: number("marker-levels", i, -1), Low: number("marker-low-levels", i, 0)}
 		if i < len(types) {
 			s.Type = types[i].Str

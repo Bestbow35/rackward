@@ -9,6 +9,13 @@ func TestParseURI(t *testing.T) {
 	for uri, want := range map[string]conn{
 		"usb://Brother/HL-0000%20series?serial=X0X000000":       usb,
 		"wrap:/usb://Brother/HL-0000%20series?serial=X0X000000": usb,
+		// A serial that says nothing: the vendor and model tell printers apart.
+		"usb://Brother/HL?serial=?":     {USB: true, Vendor: "Brother", Model: "HL", Key: "usb://Brother/HL?serial=?"},
+		"usb://Canon/MF?serial=?":       {USB: true, Vendor: "Canon", Model: "MF", Key: "usb://Canon/MF?serial=?"},
+		"usb://Canon/MF?serial=0":       {USB: true, Vendor: "Canon", Model: "MF", Key: "usb://Canon/MF?serial=0"},
+		"usb://Canon/MF?serial=000000":  {USB: true, Vendor: "Canon", Model: "MF", Key: "usb://Canon/MF?serial=000000"},
+		"usb://Canon/MF?serial=none":    {USB: true, Vendor: "Canon", Model: "MF", Key: "usb://Canon/MF?serial=none"},
+		"usb://Canon/MF?serial=X0X0000": {USB: true, Vendor: "Canon", Model: "MF", Serial: "X0X0000", Key: "usb/X0X0000"},
 		"beh:/1/0/60/usb://Brother/HL-0000%20series": {USB: true, Vendor: "Brother", Model: "HL-0000 series",
 			Key: "usb://Brother/HL-0000%20series"},
 

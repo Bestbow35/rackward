@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/Bestbow35/rackward/internal/model"
 )
 
 // conn is how a queue reaches its printer. Both USB and Net false: not a
@@ -40,8 +42,9 @@ func parseURI(uri string) conn {
 	if scheme == "usb" {
 		c := conn{USB: true, Vendor: unescape(authority), Model: unescape(strings.TrimPrefix(path, "/")), Key: key}
 		q, _ := url.ParseQuery(query)
-		if c.Serial = q.Get("serial"); c.Serial != "" {
-			c.Key = "usb/" + c.Serial
+		// Some printers have only "?" or zeros for a serial.
+		if s := q.Get("serial"); model.SerialKey(s) != "" && strings.Trim(s, "0?") != "" {
+			c.Serial, c.Key = s, "usb/"+s
 		} else if hasQuery {
 			c.Key += "?" + query
 		}

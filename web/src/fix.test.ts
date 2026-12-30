@@ -96,13 +96,17 @@ describe("healthFix", () => {
     }
   });
   it("starts a stopped print queue, replaces what is low, else looks at the printer", () => {
-    const p = (reasons: string[]) => healthFix(health({ kind: "printer", name: "printer-01", reasons, summary: reasons.join("; "), detail: { queues: ["office", "labels"] } }));
+    const p = (reasons: string[]) => healthFix(health({ kind: "printer", name: "printer", reasons, summary: reasons.join("; "), detail: { queues: ["office", "labels"] } }));
     expect(code(p(["queue is stopped"]))).toBe("cupsenable office\ncupsenable labels");
     const low = p(["Black Toner is low"]);
     expect(low.map((s) => s.title)).toEqual(["Replace what is low"]);
     expect(low[0]!.text).toContain("Black Toner is low");
     expect(p(["queue is stopped", "Black Toner is low"])).toHaveLength(2);
     expect(p(["media jam"]).map((s) => s.title)).toEqual(["Look at the printer"]);
+    const off = p(["offline"]);
+    expect(off.map((s) => s.title)).toEqual(["Switch the printer on"]);
+    expect(off[0]!.text).toContain("cable");
+    expect(p(["offline", "media jam"]).map((s) => s.title)).toEqual(["Switch the printer on", "Look at the printer"]);
   });
   it("knows a supply from paper in the printer's own words, and keeps the rest", () => {
     const titles = (...reasons: string[]) => healthFix(health({ kind: "printer", reasons, detail: {} })).map((s) => s.title);
