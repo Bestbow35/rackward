@@ -128,7 +128,7 @@ var Topics = []Topic{
 	{ID: "dns.early", Category: "network", Level: LevelRecommended, EarlyOf: "dns", Label: "Also when ad blocking is switched off",
 		Kinds: kindsWarning, Health: items(model.HealthDNS), Needs: "a DNS source"},
 	{ID: "printer", Category: "devices", Level: LevelRecommended, Label: "A printer needs attention",
-		Help: "Low toner or ink, a paper jam, or a stopped queue.",
+		Help: "Low toner or ink, a paper jam, a stopped queue, or a printer that is offline.",
 		// Warning first: a printer's problems are warnings, so an old rule about problems alone doesn't switch this on.
 		Kinds:  kinds(model.EventHealthWarning, model.EventHealthDegraded),
 		Health: items(model.HealthPrinter), Needs: "a CUPS source"},

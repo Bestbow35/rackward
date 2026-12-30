@@ -888,9 +888,19 @@ func (g *Graph) chain(key string) []string {
 
 // attachedTo is the machine a USB device is plugged into and goes down with,
 // as a guest does with its host (the source gives it no ParentID). "" for a
-// guest, a machine that isn't there (any more) or is a guest, and a device with
-// a network path of its own.
+// guest, a machine that is gone or is a guest, and a device with a network path
+// of its own.
 func (g *Graph) attachedTo(id string) string {
+	h := g.pluggedInto(id)
+	if h == "" || !g.dev[h].Present {
+		return ""
+	}
+	return h
+}
+
+// pluggedInto is attachedTo, also when that machine is gone: one that is off on
+// purpose may be.
+func (g *Graph) pluggedInto(id string) string {
 	d := g.dev[id]
 	if d == nil || d.IsGuest() || len(g.parents[id]) > 0 {
 		return ""
@@ -915,11 +925,14 @@ func (g *Graph) Root(key string) Finding {
 }
 
 // offOnPurpose: key is something that is off and may be, or runs in it (decisions 0141, 0190). A USB device is quiet
-// while its machine is off, not while it is on (so not mayBe).
+// while its machine is off, not while it is on (so not mayBe); a printer's health while the printer or its machine is.
 func (g *Graph) offOnPurpose(key string) bool {
 	switch {
 	case isDevice(key):
-		return g.off[deviceOf(key)] || g.mayBe[deviceOf(key)] || g.off[g.attachedTo(deviceOf(key))]
+		return g.off[deviceOf(key)] || g.mayBe[deviceOf(key)] || g.off[g.pluggedInto(deviceOf(key))]
+	case isHealth(key):
+		id := healthDevice(key)
+		return g.health[key] != nil && g.health[key].Kind == model.HealthPrinter && (g.off[id] || g.off[g.pluggedInto(id)])
 	case isService(key), isApp(key):
 		return g.off[g.look(key).DeviceID]
 	case isLink(key):

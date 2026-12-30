@@ -44,6 +44,14 @@ func (g *Graph) needsLook(key string) bool {
 	return g.healthOf(key).Rank() >= model.HealthWarning.Rank()
 }
 
+// mustWait: the item needs a look, but it is told when the device is back, if it
+// still holds then. Its machine is down, which says enough (a USB device), or
+// it is off on purpose.
+func (g *Graph) mustWait(key string) bool {
+	h := g.attachedTo(healthDevice(key))
+	return g.needsLook(key) && (g.offOnPurpose(key) || h != "" && g.look(DeviceKey(h)).Down)
+}
+
 // warning finds or opens the incident of a warning, one per health item. nil:
 // it was over before it was looked at.
 func (l *Loop) warning(w *working, g *Graph, a *store.Alert) (*store.Incident, error) {
@@ -53,10 +61,6 @@ func (l *Loop) warning(w *working, g *Graph, a *store.Alert) (*store.Incident, e
 		}
 	}
 	if !g.needsLook(a.Subject) {
-		return nil, nil
-	}
-	// A USB device's machine that is down says it already.
-	if h := g.attachedTo(healthDevice(a.Subject)); h != "" && g.look(DeviceKey(h)).Down {
 		return nil, nil
 	}
 	in := &store.Incident{Key: a.Subject, Title: g.Name(a.Subject) + " needs a look", Cause: g.why(a.Subject), Warning: true,
@@ -80,9 +84,9 @@ func (g *Graph) why(key string) string {
 
 // trackWarning closes a warning once its item has been fine for RecoveryWait,
 // and at two readings in a row, or gone for an hour: one that comes and goes
-// is one warning.
+// is one warning. So is one about a printer that is off on purpose.
 func (l *Loop) trackWarning(w *working, g *Graph, in *store.Incident) error {
-	if g.needsLook(in.Key) {
+	if g.needsLook(in.Key) && !g.offOnPurpose(in.Key) {
 		why := g.why(in.Key)
 		if in.State == store.IncidentOpen && in.Cause == why {
 			return nil

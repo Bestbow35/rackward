@@ -46,7 +46,7 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   `ups_battery_ok`). Their subject is the UPS's health item, so the walk and recovery treat them like health; the
   finding's title says "on battery" / "battery low".
 - M22 (decision 0037, `impact.go`): **blast radius**. `Graph.Impact(key)` walks the graph *down* from a device or
-  service: a guest dies with its host, a USB device without a network path of its own with its machine (`attached`; its warnings are dropped while that machine is down, and it is quiet while that machine is off on purpose), a device whose parents are all dead is cut off, a device whose power feeds
+  service: a guest dies with its host, a USB device without a network path of its own with its machine (`attached`; its warnings wait while that machine is down (`mustWait`) and are told when it is back if they still hold, a machine that is gone takes nothing with it, and it is quiet while that machine is off on purpose), a device whose parents are all dead is cut off, a device whose power feeds
   (`SetPower`, from `PowerFeeders(power_feed rows)`) all come from dead devices loses power; repeated until nothing
   changes. Devices with only some parents / feeds dead are `Degraded` (lose redundancy). Then the services on dead
   devices and the media apps on them. Lists are `[]`, never nil. `Hops` and `Parents` expose the tree for the DR doc.

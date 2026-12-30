@@ -21,6 +21,9 @@ func TestImpactAttached(t *testing.T) {
 		cabled := usbPrinter("prn-cabled", "pve", now)
 		st.Devices = append(st.Devices, usbPrinter("prn", "pve", now), cabled,
 			usbPrinter("prn-guest", "ct-web", now), usbPrinter("prn-lost", "no-such", now))
+		gone := usbPrinter("old-pve", "", now)
+		gone.Present = false
+		st.Devices = append(st.Devices, gone, usbPrinter("prn-gone", "old-pve", now))
 		st.Links = append(st.Links, diff.Link{ID: "sw-b-prn-cabled", Status: diff.LinkUp, LastSeen: now,
 			Link: model.Link{A: model.Endpoint{DeviceID: "sw-b"}, B: model.Endpoint{DeviceID: cabled.ID}}})
 	})
@@ -39,6 +42,10 @@ func TestImpactAttached(t *testing.T) {
 	}
 	if got := g.GroupOf(DeviceKey("prn")); got != DeviceKey("pve") {
 		t.Errorf("group of prn = %q, want its machine", got)
+	}
+	// A machine that is gone can't take the printer with it.
+	if im := g.Impact(DeviceKey("old-pve")); len(im.Devices) != 0 {
+		t.Errorf("old-pve dead: %+v", im.Devices)
 	}
 	if host, _ := g.related(DeviceKey("prn")); host != "pve" {
 		t.Errorf("related host of prn = %q, want pve", host)
@@ -97,6 +104,39 @@ func TestAttachedOneMessage(t *testing.T) {
 		l.emit(l.setHealth("printer", model.HealthPrinter, "printer", model.HealthWarning, "queue is stopped"))
 		l.wait(5 * time.Minute)
 		l.wantSent(1, "DOWN: pve-01 offline")
+		if n := len(l.loop.held); n != 1 {
+			t.Errorf("%d warnings held, want 1", n)
+		}
+		l.setGuest("pve-01", model.StatusUp)
+		l.cycle()
+		l.wait(time.Hour)
+		l.wantSent(3, "DOWN: pve-01 offline", "RESOLVED: pve-01 offline", "needs a look: queue is stopped")
+	})
+	t.Run("printer warning over before the host is back", func(t *testing.T) {
+		l := lab(t)
+		l.emit(down(l, "pve-01"))
+		l.wait(5 * time.Minute)
+		l.emit(l.setHealth("printer", model.HealthPrinter, "printer", model.HealthWarning, "queue is stopped"))
+		l.wait(5 * time.Minute)
+		l.setHealth("printer", model.HealthPrinter, "printer", model.HealthOK)
+		l.setGuest("pve-01", model.StatusUp)
+		l.cycle()
+		l.wait(time.Hour)
+		l.wantSent(2, "DOWN: pve-01 offline", "RESOLVED: pve-01 offline")
+		if live, err := l.st.LiveAlerts(l.ctx); err != nil || len(live.Pending) != 0 {
+			t.Errorf("still pending: %+v (%v)", live, err)
+		}
+	})
+	t.Run("printer warning, its host gone for good", func(t *testing.T) {
+		l := lab(t)
+		for i := range l.state.Devices {
+			if d := &l.state.Devices[i]; d.ID == "pve-01" {
+				d.Present = false
+			}
+		}
+		l.emit(l.setHealth("printer", model.HealthPrinter, "printer", model.HealthWarning, "queue is stopped"))
+		l.wait(5 * time.Minute)
+		l.wantSent(1, "needs a look: queue is stopped")
 	})
 	t.Run("printer warning while the host is up", func(t *testing.T) {
 		l := lab(t)
@@ -113,9 +153,12 @@ func TestAttachedToAMachineThatMayBeOff(t *testing.T) {
 		host model.Status
 		gone bool
 		want []string
+
+		hostGone bool
 	}{
 		{name: "off, printer offline", host: model.StatusDown},
 		{name: "off, printer gone", host: model.StatusDown, gone: true},
+		{name: "gone, printer offline", hostGone: true},
 		{name: "on, printer offline", host: model.StatusUp, want: []string{"DOWN: printer offline"}},
 		{name: "on, printer gone", host: model.StatusUp, gone: true, want: []string{"DOWN: printer gone"}},
 	} {
@@ -130,13 +173,89 @@ func TestAttachedToAMachineThatMayBeOff(t *testing.T) {
 				p.Status, p.Present, ev.Kind = model.StatusUnknown, false, model.EventDeviceGone
 			}
 			l.setGuest("pve-01", c.host) // sets the status of any device
+			for i := range l.state.Devices {
+				if d := &l.state.Devices[i]; d.ID == "pve-01" {
+					d.Present = !c.hostGone
+				}
+			}
 			l.save()
 			if err := l.st.SetFineOff(l.ctx, []string{"pve-01"}, true); err != nil {
 				t.Fatal(err)
+			}
+			if c.hostGone {
+				l.down(allServices()...) // nothing on it answers: it is off
 			}
 			l.emit(ev)
 			l.wait(5 * time.Minute)
 			l.wantSent(len(c.want), c.want...)
 		})
 	}
+}
+
+// A printer that may be off is quiet while it is offline, also when that was told before. What else it has is told once it
+// is on.
+func TestPrinterThatMayBeOff(t *testing.T) {
+	lab := func(t *testing.T) (*testLab, func(st model.Status, why ...string) model.Event, func()) {
+		l := newLab(t, Rule{Name: "infra", Kinds: []string{"health_warning"}, Notify: []string{"ntfy"}, Remind: time.Hour})
+		l.state.Devices = append(l.state.Devices, usbPrinter("printer", "pve-01", l.now))
+		l.save()
+		says := func(st model.Status, why ...string) model.Event {
+			l.setGuest("printer", st) // sets the status of any device
+			status := model.HealthOK
+			if len(why) > 0 {
+				status = model.HealthWarning
+			}
+			return l.setHealth("printer", model.HealthPrinter, "printer", status, why...)
+		}
+		fine := func() {
+			if err := l.st.SetFineOff(l.ctx, []string{"printer"}, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return l, says, fine
+	}
+	t.Run("offline", func(t *testing.T) {
+		l, says, fine := lab(t)
+		fine()
+		l.emit(says(model.StatusDown, "offline"))
+		l.wait(2 * time.Hour)
+		l.wantSent(0)
+		looks := map[time.Time]bool{}
+		for range 24 { // two minutes
+			l.wait(5 * time.Second)
+			looks[l.loop.looked] = true
+		}
+		if len(l.loop.held) != 1 || len(looks) > 3 {
+			t.Errorf("%d warnings held, want 1; the lab read %d times in two minutes, want once a minute", len(l.loop.held), len(looks))
+		}
+		l.emit(says(model.StatusUnknown))
+		l.wait(time.Hour)
+		l.wantSent(0)
+	})
+	t.Run("on again with low toner", func(t *testing.T) {
+		l, says, fine := lab(t)
+		fine()
+		l.emit(says(model.StatusDown, "offline"))
+		l.wait(5 * time.Minute)
+		says(model.StatusUnknown, "Black toner is low")
+		l.cycle()
+		l.wait(5 * time.Minute)
+		l.wantSent(1, "needs a look: Black toner is low")
+	})
+	t.Run("told before", func(t *testing.T) {
+		l, says, fine := lab(t)
+		l.emit(says(model.StatusDown, "offline"))
+		l.wait(5 * time.Minute)
+		l.wantSent(1, "needs a look: offline")
+		fine()
+		for range 12 {
+			says(model.StatusDown, "offline")
+			l.cycle()
+			l.wait(10 * time.Minute)
+		}
+		l.wantSent(1)
+		if n := l.open(); n != 0 {
+			t.Errorf("%d alerts still open", n)
+		}
+	})
 }

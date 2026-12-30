@@ -225,3 +225,17 @@ func TestUSBPrinterOfAMachineThatIsOff(t *testing.T) {
 		}
 	}
 }
+
+// A printer that may be off itself: offline is no problem, low toner while it is on is.
+func TestUSBPrinterThatMayBeOff(t *testing.T) {
+	for status, want := range map[model.Status]int{model.StatusDown: 0, model.StatusUnknown: 1} {
+		st := &diff.State{FineOff: map[string]bool{"prn": true}, Devices: []diff.Device{
+			{Device: model.Device{ID: "pc", Status: model.StatusUp}, Present: true},
+			{Device: model.Device{ID: "prn", Status: status, AttachedID: "pc"}, Present: true},
+		}, Health: []diff.HealthItem{{Health: model.Health{DeviceID: "prn", Kind: model.HealthPrinter, Name: "printer",
+			Status: model.HealthWarning, Reasons: []string{"offline"}}}}}
+		if all, _ := NewLive(nil, LiveInput{State: st}).Problems(); len(all) != want {
+			t.Errorf("%s: %d problems, want %d: %+v", status, len(all), want, all)
+		}
+	}
+}
