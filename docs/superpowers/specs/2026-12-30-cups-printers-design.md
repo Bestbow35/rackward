@@ -66,7 +66,10 @@ B was picked. It follows decision 0136: Wi-Fi is never in `link` and takes no po
 | `ipp`, `ipps`, `http`, `https`, `socket`, `lpd` to an address or a name that resolves | A name for the device with that address. Never a device |
 | Classes, remote or discovered queues, PDF and file printers, other `dnssd://` addresses, anything else | Left out |
 
-- Queues with the same USB serial, or without one the same `device-uri`, are one device. The first queue by name gives the
+- A backend may wrap another one: `beh:/1/0/60/usb://…` (CUPS' own error handler) or someone's own `name:/usb://…`. The table is
+  applied to the address inside: what follows the wrapper, from the last known scheme with `://`. No wrapper is known by name.
+- The serial is the `serial` parameter of a `usb://` address, for example `usb://Brother/HL-0000%20series?serial=X0X000000`.
+- Queues with the same USB serial, or without one the same inner address, are one device. The first queue by name gives the
   device its name; the others are listed in its details.
 - Name: `printer-info`, else `printer-name`. Kind: `other`. The printer picture already exists and is chosen by name and model.
 - Known limit: a printer on USB that is on Wi-Fi too is two devices, unless another source reports the same serial.
@@ -109,13 +112,13 @@ The guide has steps to let only Rackward's address reach CUPS, and how to undo i
 read-only access by address: an address that may list printers may usually print too. Rackward itself refuses to send that.
 
 ### Tests
-Synthetic fixtures at first, marked as such: USB with a serial, two queues on one printer, `ipp-usb`, network, PDF, class.
+Synthetic fixtures at first, marked as such: USB with a serial, the same behind a wrapper, two queues on one printer, `ipp-usb`, network, PDF, class.
 Also: the decoder on cut-off and hostile input, the guard refusing a print job, the host in a VM, the host missing for one scan
 (no second device, the line stays), a network queue that never makes a device, the outage rule, and USB missing from the port export and the cable count. The demo lab gets a USB printer.
 
 ## To check on a real CUPS
 The documentation is silent on these. A real answer decides them before the fixtures are final:
-- the exact form of `usb://` addresses and whether the serial is always in them;
+- whether the serial is always in a `usb://` address (seen on one real printer, behind a wrapper: `usb://Make/Model?serial=…`);
 - whether CUPS accepts a request addressed by IP without a `ServerAlias`;
 - which reasons it reports when a USB printer is off;
 - whether `ipp-usb` queues are recognised by `(USB)` or a loopback address.
