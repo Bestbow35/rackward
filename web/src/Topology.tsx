@@ -468,6 +468,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const face = drawnOf(id);
     return Math.max(sizeOf(id).h, face ? fullSize(face).h : 0) - NODE_H;
   }, [sizeOf]);
+  const roomOf = useCallback((id: string) => ({ w: sizeOf(id).w, h: NODE_H + extra(id) }), [sizeOf, extra]);
   // A front, or a card that was made wider, is set out over several columns.
   const span = (id: string) => {
     const of = showFrontsRef.current ? facesRef.current.get(id) : undefined;
@@ -724,7 +725,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     }
     const here = new Set(base.map((n) => n.id));
     const fresh = placeNew(base, [...joins(t), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), placed, extra, span, (id) => sizeOf(id).w);
-    avoidZones(fresh, t.zones, placed, sizeOf);
+    avoidZones(fresh, t.zones, placed, roomOf);
     savePositions(fresh);
     // A pinned Wi-Fi device whose access point has changed since it was put there is let go: it is
     // placed under the new one. One pinned before the access point was recorded is recorded now.
@@ -761,7 +762,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       };
       setTimeout(() => open(0), 60);
     }
-  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf, edits]);
+  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf, roomOf, edits]);
 
   loadRef.current = load;
 
@@ -1704,7 +1705,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         if (zones.tree.owner.has(n.id)) ps.set(n.id, n.position);
         if (isPill(n)) pills.add(n.id);
       }
-      avoidZones(ps, topo.zones, ps, (id) => pills.has(id) ? PILL : sizeOf(id), zones.wifi, parents);
+      avoidZones(ps, topo.zones, ps, (id) => pills.has(id) ? PILL : roomOf(id), zones.wifi, parents);
     }
     // The Wi-Fi groups keep their grids and go under their own access points (decision 0059).
     const groups = groupsUnder(topo, ps, sizeOf, zones.tree.owner);
