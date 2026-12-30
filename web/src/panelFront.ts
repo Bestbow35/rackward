@@ -30,8 +30,8 @@ const TOP = 9; // px above the panel, for the cables that come from above
 const FOOT = 17; // and below it, where they spread
 const BESIDE = 26; // to its left and right
 const FULL = 1.1; // px to a mm, with all the room it wants
-const LEAST = 0.5; // smaller than this no socket can be told from the next: an ordinary card says more
-const AIR = 28; // to the card under it, for the cables between them
+const LEAST = 0.4; // smaller than this no socket can be told from the next: an ordinary card says more
+const AIR = 44; // to the card under it. Closer, squareCables.ts takes them to be side by side and leads a cable between them around
 
 /** The drawn front of a device, when its model has one and the library is there. */
 export function faceOf(live: Ports | undefined, lib: GearLibrary): Face | null {
@@ -71,6 +71,9 @@ export function panelRooms(cards: Map<string, Box>, faces: Map<string, Face>, wa
   }
   return out;
 }
+
+/** The colors of the plugs in its ports, by interface. */
+export const plugColors = (live: Ports) => new Map(live.ports.flatMap((p) => (p.oper_up ? [[p.name, p.speed_mbps ? speedColor(p.speed_mbps) : UNKNOWN_SPEED] as const] : [])));
 
 /** The front in a card of this size; null when that is too small. */
 export function panelFront(face: Face, w: number, h: number): Front | null {

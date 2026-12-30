@@ -1966,7 +1966,7 @@ a.linklike:hover {
 /* A model's real front (decision 0195), on a piece of rail. */
 .node-front.node-panel {
   overflow: hidden;
-  background: color-mix(in srgb, var(--node-bg, var(--card)) 88%, #64748b);
+  background: color-mix(in srgb, var(--node-bg) 88%, #64748b);
   border-top-color: var(--node-border);
   box-shadow: none;
 }
@@ -1981,6 +1981,19 @@ a.linklike:hover {
 }
 .np-at {
   position: absolute;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+/* The same in the map's side panel. */
+.pp-drawn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 14px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--node-bg) 88%, #64748b);
+}
+.pp-drawn .gp {
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
 }
 .node-panel .gp-lamp {

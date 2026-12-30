@@ -30,6 +30,6 @@ The migration widens the check on `rack.form` and clears the undo history of the
 out unless their place is printed. Which half of the fronts was read from a figure and which from a photo is in `gear/specs.yaml`.
 The photo of an MMX8SA shows a plate of 66 mm where the data sheet's drawing for all 8-port modules says 40.6 mm; the photo is followed.
 
-**On the map** a switch with a panel has that same front, upright on a piece of rail, as large as the room down to the next card allows (0.5 to 1.1 px a mm). Without that room it is an ordinary card.
-Its cables run in lanes beside the sockets, on the side of the latch where they fit: the lowest socket has the nearest lane, so they don't cross each other or cover a jack. New cards and *Tidy up* leave room for the tall one.
+**On the map** a switch with a panel has that same front, upright on a piece of rail, as large as the room down to the next card allows (0.4 to 1.1 px a mm). Without that room it is an ordinary card.
+Its cables run in lanes beside the sockets, on the side of the latch where they fit: the lowest socket has the nearest lane, so they don't cross each other or cover a jack. New cards and *Tidy up* leave room for the tall one. The side panel of the map has the same front, and says when the ports left over are on a module nobody chose.
 The map asks for the gear library only when `/api/devices/{id}/ports` says `drawn`.

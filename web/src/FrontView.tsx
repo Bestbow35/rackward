@@ -4,6 +4,7 @@
 import { createContext, memo, useContext, useMemo } from "react";
 import type { Front, FrontPort } from "./front";
 import { GearPanel } from "./GearPanel";
+import { plugColors } from "./panelFront";
 import { t } from "./i18n";
 
 /** The sockets whose number a cable from above covers ("device port", one to a line): the cable says it below instead. */
@@ -94,7 +95,7 @@ const Sockets = memo(function Sockets({ ports }: { ports: FrontPort[] }) {
 /** A model's real front, on its rail. */
 const PanelView = memo(function PanelView({ front: f }: { front: Front }) {
   const { face, k, x, y } = f.panel!;
-  const plugs = useMemo(() => new Map(f.ports.flatMap((p) => (p.color ? [[p.name!, p.color] as const] : []))), [f]);
+  const plugs = useMemo(() => plugColors(face.live), [face]);
   const [w, h] = [face.size[0] * k, face.size[1] * k];
   return (
     <div className="node-front node-panel" style={{ height: f.h }} role="img" aria-label={t("Its front: {n} of {all} ports in use", { n: f.up, all: f.ports.length })}>

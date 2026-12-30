@@ -7,6 +7,7 @@ import { makeLibrary, sockets, isNetwork, withParts, type Gear, type GearLibrary
 import { NODE_H, NODE_W } from "./layout";
 import { faceOf, fullSize, panelFront, panelPlug, panelRooms } from "./panelFront";
 import type { Box } from "./snap";
+import { squareCables } from "./squareCables";
 
 const jacks = (from: number, n: number, cols = 1, type = "rj45", k = "p"): Socket[] => Array.from({ length: n }, (_, i) => ({ key: `${k}${from + i}`, label: `${from + i}`, type, row: Math.floor(i / cols), col: i % cols }));
 const keys = (s: Socket[]) => s.map((x) => x.key);
@@ -125,5 +126,13 @@ describe("the room for it", () => {
   it("leaves an ordinary card where there is none", () => {
     expect(room({ a: card(0, 0), b: card(0, 130) }).size).toBe(0);
     expect(panelFront(face, NODE_W, 110)).toBeNull();
+  });
+  it("leaves enough between two cards for a cable from one into the other", () => {
+    const f = room({ a: card(0, 0), b: card(0, 234) }).get("a")!;
+    const boxes = new Map([["a", card(0, 0, f.h)], ["b", card(0, 234, 200)]]);
+    const plug = (at: number) => ({ edge: 100, path: [{ x: 100, y: at }] });
+    const c = { id: "c", source: "a", target: "b", offset: 0, aLabel: "", bLabel: "", midLabel: "", backbone: true, aPlug: { bottom: plug(f.h), top: plug(0) }, bPlug: { bottom: plug(200), top: plug(0) } };
+    const line = squareCables(boxes, [c]).lines.get("c")!;
+    for (const p of line) expect(p.y >= f.h && p.y <= 234).toBe(true); // down between them, not around
   });
 });
