@@ -4022,6 +4022,19 @@ button.stat-btn.warn {
   align-items: center;
   gap: 22px;
 }
+/* A tall panel, as on a switch for a DIN rail (decision 0195), and its groups under one another. */
+.fp-line.upright {
+  align-items: flex-start;
+}
+.fp-line.upright .fp-port.bottom {
+  flex-direction: column;
+}
+.fp-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
 .fp-block-wrap {
   display: flex;
   align-items: center;
@@ -17935,6 +17948,266 @@ button.ac-to-quiet[aria-expanded="true"] {
   overflow-wrap: anywhere;
   line-height: 1.2;
   padding: 0 2px;
+}
+
+/* ---------- racks: DIN rails (decision 0195) ---------- */
+/* A mounting plate on a wall or in a control panel, its rails across it. */
+.rk.din {
+  margin-bottom: 26px;
+}
+.rk.din .rk-cab {
+  padding: 16px 10px;
+  border-radius: 6px;
+}
+.rk.din .rk-cab::before,
+.rk.din .rk-cab::after,
+.rk.din .rk-nums span::after {
+  display: none;
+}
+.rk.din .rk-bay {
+  background-color: color-mix(in srgb, var(--rack-slot) 70%, #7d8794);
+}
+.din-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 44px;
+  transform: translateY(50%);
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, #3b434e 9px 27px, transparent 27px 34px) 0 50% / 100% 7px no-repeat,
+    linear-gradient(180deg, #e3e7ec, #aab2bc 14%, #8d96a2 18%, #b4bbc5 50%, #8d96a2 82%, #aab2bc 86%, #7c8591);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+}
+.rk.din .rk-free {
+  z-index: 1;
+  display: grid;
+  align-items: end;
+  padding-bottom: 14px;
+}
+.rk-item.on-din {
+  border-radius: 6px;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
+}
+.hw.din-face {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 4px 5px;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+.hw.din-face.thing {
+  justify-content: center;
+}
+.hw.din-face .hw-name {
+  flex: none;
+  font-size: 10px;
+  line-height: 12px;
+  align-items: flex-start;
+}
+.hw.din-face .hw-name .hw-led {
+  flex: none;
+  margin-top: 3px;
+}
+/* Upright gear is narrow: its name takes two lines. */
+.hw.din-face .hw-name > span:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.hw.din-face .hw-sub {
+  flex: none;
+  font-size: 8.5px;
+}
+.hw.din-face .hw-nics {
+  flex-wrap: wrap;
+}
+/* A front as it really looks (GearPanel.tsx), its name on a tag above it. */
+.hw.din-real {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  overflow: visible;
+}
+.rk-item.on-din:has(.din-real) {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.item-preview .rk-item.on-din:has(.din-real) {
+  margin-top: 20px;
+}
+.din-tag {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 3px);
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #f4f5f2;
+  color: #17191c;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}
+.din-tag > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.din-tag .hw-led {
+  flex: none;
+}
+.gp {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.gp-plate {
+  position: absolute;
+  top: 0;
+  display: block;
+}
+.gp-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font-family: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 45%));
+}
+.gp-body {
+  filter: brightness(0.72);
+}
+.gp-front {
+  padding: 4px 2px 10px;
+}
+.gp-front .fp-extra {
+  margin-top: 12px;
+}
+/* A socket: what is seen of it is in the drawing under it. */
+.pt.gp-hole {
+  position: absolute;
+  background: none;
+  border-radius: calc(0.6 * var(--mm));
+}
+/* The plug in it, with its clip on the side of the latch. */
+.pt.gp-hole u {
+  inset: 14% 8% 14% 16%;
+  border-radius: calc(0.7 * var(--mm));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cc, #5d6b80) 70%, white), var(--cc, #5d6b80) 40%, color-mix(in srgb, var(--cc, #5d6b80) 70%, black));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+  opacity: 0.94;
+}
+.pt.gp-hole u::before {
+  content: "";
+  position: absolute;
+  inset: 30% 88% 30% -26%;
+  border-radius: calc(0.5 * var(--mm)) 0 0 calc(0.5 * var(--mm));
+  background: color-mix(in srgb, var(--cc, #5d6b80) 55%, white);
+}
+.pt.gp-hole u::after {
+  content: "";
+  position: absolute;
+  inset: 26%;
+  height: auto;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cc, #5d6b80) 78%, black);
+}
+.pt.gp-hole.t-right u {
+  inset: 14% 16% 14% 8%;
+}
+.pt.gp-hole.t-right u::before {
+  inset: 30% -26% 30% 88%;
+  border-radius: 0 calc(0.5 * var(--mm)) calc(0.5 * var(--mm)) 0;
+}
+.pt.gp-hole.cage u {
+  inset: 10% 14%;
+  background: linear-gradient(90deg, #d8d4c9, #9d988c);
+}
+.pt.gp-hole.cage u::before {
+  display: none;
+}
+.pt.gp-hole.cage u::after {
+  inset: 24% 20%;
+  border-radius: 1px;
+  background: var(--cc, #2a2c30);
+}
+.pt.gp-hole b.gp-lamp {
+  inset: auto;
+  background: #55e13a;
+  box-shadow: 0 0 calc(1.4 * var(--mm)) #55e13a;
+  animation: linkled 3.1s linear infinite var(--bd, 0s);
+}
+.pt.gp-hole.st-up b.gp-lamp {
+  background: #f2b13c;
+  box-shadow: 0 0 calc(1.4 * var(--mm)) #f2b13c;
+}
+.pt.gp-hole.fast.st-linked b.gp-lamp {
+  background: #4da3ff;
+  box-shadow: 0 0 calc(1.4 * var(--mm)) #4da3ff;
+}
+.pt.gp-hole b.gp-lamp.round,
+.pt.gp-hole b.gp-lamp.dome,
+.pt.gp-hole b.gp-lamp.arrow {
+  border-radius: 50%;
+}
+.pt.gp-hole b.gp-lamp.in {
+  left: 6%;
+  top: 6%;
+  width: calc(1.8 * var(--mm));
+  height: calc(2.4 * var(--mm));
+}
+.pt.gp-hole.t-right b.gp-lamp.in {
+  left: auto;
+  right: 6%;
+}
+.pt.gp-hole b.gp-lamp.poe {
+  right: 6%;
+  bottom: 6%;
+  width: calc(1.6 * var(--mm));
+  height: calc(1.6 * var(--mm));
+  margin: 0;
+  background: #ff8a2b;
+  box-shadow: 0 0 calc(1.2 * var(--mm)) #ff8a2b;
+}
+.din-ports {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* Its columns of ports start at the top, over the whole width. */
+.din-ports .gf {
+  justify-content: flex-start;
+}
+.din-ports .gf-line {
+  align-items: flex-start;
+  justify-content: space-evenly;
+}
+/* A rail among the drawings of hardware. */
+.hw-shelf.din {
+  height: 40%;
+  margin: auto 0;
+  background: linear-gradient(180deg, #c8ced6, #8d96a2);
+}
+.hw-shelf.din .lip {
+  display: none;
 }
 
 /* Alerts: reminders and acknowledging (decision 0173). */

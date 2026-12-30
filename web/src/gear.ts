@@ -36,6 +36,43 @@ export interface GearFaces {
   rear?: GearSide;
   side?: GearSide;
 }
+/** Sockets in one frame of a panel, row by row. */
+export interface PanelSockets {
+  of: string[];
+  at: [number, number];
+  size: [number, number];
+  cols?: number;
+  turn?: "left" | "right" | "up" | "out" | "in";
+  bare?: boolean;
+  color?: string;
+  num?: [number, number][];
+  lamps?: [number, number][];
+}
+/** Anything on a panel that isn't a socket. */
+export interface PanelMark {
+  draw: string;
+  at?: [number, number];
+  size?: [number, number];
+  text?: string;
+  turn?: number;
+  from?: "start" | "end";
+  bold?: boolean;
+  italic?: boolean;
+  dim?: boolean;
+  color?: string;
+  poles?: number;
+  points?: [number, number][];
+  path?: string;
+}
+/** A front as it really looks, in millimetres (internal/gear/panel.go). */
+export interface Panel {
+  color: string;
+  radius?: number;
+  lamp?: "round" | "bar" | "arrow" | "dome";
+  left?: number;
+  sockets: PanelSockets[];
+  marks?: PanelMark[];
+}
 export interface BaySet {
   id: string;
   name: string;
@@ -57,10 +94,11 @@ export interface Gear {
   kind: RackItemKind;
   match?: string[];
   netbox?: string;
+  look?: string; // the finish of a model NetBox doesn't have ("black desk")
   rank?: number;
   u: number; // 0 = not made for a rack
   mm?: [number, number, number]; // width, depth, height
-  mount: "rack19" | "rack10" | "desk" | "wall" | "board";
+  mount: "rack19" | "rack10" | "desk" | "wall" | "din" | "board";
   watts?: number;
   va?: number;
   poe?: number;
@@ -69,6 +107,7 @@ export interface Gear {
   source?: string;
   seen?: string;
   faces: GearFaces;
+  panel?: Panel;
   own?: boolean;
 }
 export interface GearPart {
@@ -77,7 +116,9 @@ export interface GearPart {
   name: string;
   fits: string;
   watts?: number;
+  mm?: [number, number, number]; // a module beside its device: width, depth, height
   block?: SocketBlock;
+  panel?: Panel;
   source?: string;
 }
 export interface GearLibrary {
@@ -258,6 +299,13 @@ const styles: Record<string, Style> = {
 
 /** Units it takes on the rails; something not made for a rack takes the units it is high. */
 export const gearUnits = (g: Gear) => Math.max(1, Math.ceil(g.u || (g.mm?.[2] ?? 44) / 44.45));
+
+/** Its size with the modules beside it: width, depth and height in mm. */
+export function sizeOf(g: Gear | undefined, parts: Parts | undefined, lib: GearLibrary): [number, number, number] | undefined {
+  if (!g?.mm) return undefined;
+  const beside = (g.slots ?? []).reduce((n, s) => n + (lib.partById.get(partIn(g, s.id, parts))?.mm?.[0] ?? 0), 0);
+  return [g.mm[0] + beside, g.mm[1], g.mm[2]];
+}
 
 /** Hides the other side of the rack; undefined = by kind, as before. */
 export const gearDepth = (g: Gear): "full" | "half" | undefined => (g.mm?.[1] ? (g.mm[1] >= 400 ? "full" : "half") : undefined);

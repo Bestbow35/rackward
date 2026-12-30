@@ -21,6 +21,7 @@ type FloorStore interface {
 	Racks(ctx context.Context) ([]store.Rack, error)
 	AddRack(ctx context.Context, name string, units, width int) (int64, error)
 	AddBox(ctx context.Context, name string, holes int) (int64, error)
+	AddDIN(ctx context.Context, name string, rails int) (int64, error)
 	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
 	AddRackCable(ctx context.Context, c store.RackCable) (int64, error)
 	Floors(ctx context.Context) ([]store.Floor, error)
@@ -128,6 +129,52 @@ func seedBox(ctx context.Context, st FloorStore) error {
 	return nil
 }
 
+// seedDIN draws the demo's control panel (decision 0195): two DIN rails with industrial switches on them.
+func seedDIN(ctx context.Context, st FloorStore) error {
+	panel, err := st.AddDIN(ctx, "workshop-panel", 2)
+	if err != nil {
+		return fmt.Errorf("DIN rails: %w", err)
+	}
+	racks, err := st.Racks(ctx)
+	if err != nil {
+		return err
+	}
+	rails := map[int]int64{}
+	for _, r := range racks {
+		if r.ID == panel {
+			for _, it := range r.Items {
+				rails[it.Position] = it.ID
+			}
+		}
+	}
+	at := map[string]int64{}
+	for i, x := range []struct {
+		rail int
+		it   store.RackItem
+	}{
+		{2, store.RackItem{Kind: "switch", Label: "sw-line-01", Model: "1783-MMS10", Gear: "rockwell-automation-1783-mms10", Parts: map[string]string{"exp": "rockwell-1783-mmx8t"}}},
+		{2, store.RackItem{Kind: "switch", Label: "sw-line-02", Model: "1783-CMS10DN", Gear: "rockwell-automation-1783-cms10dn"}},
+		{1, store.RackItem{Kind: "other", Label: "psu-24v-01", Model: "24 V power supply"}},
+		{1, store.RackItem{Kind: "switch", Label: "sw-line-03", Model: "FSR-112F-POE", Gear: "fortinet-fsr-112f-poe"}},
+		{1, store.RackItem{Kind: "switch", Label: "sw-line-04", Model: "1783-LMS8", Gear: "rockwell-automation-1783-lms8"}},
+	} {
+		x.it.RackID, x.it.ShelfID, x.it.Position, x.it.Height, x.it.Slot = panel, rails[x.rail], x.rail, 1, i
+		if at[x.it.Label], err = st.AddRackItem(ctx, x.it); err != nil {
+			return fmt.Errorf("DIN rails %s: %w", x.it.Label, err)
+		}
+	}
+	for _, c := range []store.RackCable{
+		{AItem: at["sw-line-01"], APort: "s2", BItem: at["sw-line-02"], BPort: "s1", Color: "aqua"},
+		{AItem: at["sw-line-01"], APort: "p3", BItem: at["sw-line-03"], BPort: "p1", Color: "blue"},
+		{AItem: at["sw-line-03"], APort: "p2", BItem: at["sw-line-04"], BPort: "p1", Color: "blue"},
+	} {
+		if _, err := st.AddRackCable(ctx, c); err != nil {
+			return fmt.Errorf("DIN rails cable %s: %w", c.APort, err)
+		}
+	}
+	return nil
+}
+
 // SeedFloor draws the demo's rack and floor once, on a demo database with
 // neither, after the first cycle (it needs the devices' IDs).
 func SeedFloor(ctx context.Context, st FloorStore) error {
@@ -220,5 +267,8 @@ func SeedFloor(ctx context.Context, st FloorStore) error {
 			}
 		}
 	}
-	return seedBox(ctx, st)
+	if err := seedBox(ctx, st); err != nil {
+		return err
+	}
+	return seedDIN(ctx, st)
 }

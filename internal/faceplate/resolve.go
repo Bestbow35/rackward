@@ -137,6 +137,7 @@ type Block struct {
 	ClusterCols int    `json:"cluster_cols,omitempty"` // gap after every N columns
 	Break       bool   `json:"break,omitempty"`        // starts a new line of the panel
 	Gap         int    `json:"gap,omitempty"`          // empty port widths before it
+	Below       bool   `json:"below,omitempty"`        // under the block before it
 	Ports       []Slot `json:"ports"`
 }
 
@@ -807,7 +808,7 @@ func place(l *Layout, catalogPorts []catalog.Port, osName string) []Block {
 		console := g.Type == Console
 		rows := max(g.Rows, 1)
 		cols := (g.Count + rows - 1) / rows
-		b := Block{Type: g.Type, Label: g.Label, Rows: rows, Cols: cols, Break: g.Break, Gap: g.Gap,
+		b := Block{Type: g.Type, Label: g.Label, Rows: rows, Cols: cols, Break: g.Break, Gap: g.Gap, Below: g.Below,
 			Ports: make([]Slot, 0, g.Count)}
 		if g.Cluster > 0 {
 			b.ClusterCols = g.Cluster
@@ -845,6 +846,8 @@ func place(l *Layout, catalogPorts []catalog.Port, osName string) []Block {
 				s.Row, s.Col = i%rows, i/rows
 			case "even-top": // 2 above 1 (TP-Link), decision 0083
 				s.Row, s.Col = rows-1-i%rows, i/rows
+			case "bottom-up": // row by row from the lowest one, decision 0195
+				s.Row, s.Col = rows-1-i/cols, i%cols
 			default:
 				s.Row, s.Col = i/cols, i%cols
 			}

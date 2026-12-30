@@ -5,7 +5,7 @@
 // possible (touch). It saves by itself a moment after each change (decision 0075).
 import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from "react";
 import { api, type Block, type FaceplateGroup, type Layout, type LayoutTemplate, type PortDTO, type SavedLayout, type Slot } from "./api";
-import { cage, columns, FaceplateView, panelLines, portState, Spacer } from "./Faceplate";
+import { cage, columns, FaceplateView, panelLines, portState, Spacer, stacks } from "./Faceplate";
 import {
   clearNames,
   clearPins,
@@ -280,6 +280,7 @@ export function FaceplateEditor({ deviceID, initial, ports, resolved, manual, on
             <th>Label</th>
             <th title="How the switch itself names these ports: {n} is the printed number">Port names</th>
             <th title="Start this group on a new line of the panel">New line</th>
+            <th title="Draw this group under the one before it, as on a tall switch for a DIN rail">Below</th>
             <th title="Empty port widths before this group">Space</th>
             <th />
           </tr>
@@ -324,6 +325,7 @@ export function FaceplateEditor({ deviceID, initial, ports, resolved, manual, on
                   <option value="sequential">1 2 3 … per row</option>
                   <option value="odd-top">odd on top</option>
                   <option value="even-top">even on top</option>
+                  <option value="bottom-up">per row, from the bottom</option>
                 </select>
               </td>
               <td>
@@ -349,6 +351,9 @@ export function FaceplateEditor({ deviceID, initial, ports, resolved, manual, on
               </td>
               <td className="center">
                 <input type="checkbox" checked={!!g.break} disabled={i === 0} onChange={(e) => setG(i, { break: e.target.checked || undefined })} aria-label="Start on a new line" />
+              </td>
+              <td className="center">
+                <input type="checkbox" checked={!!g.below} disabled={i === 0 || !!g.break} onChange={(e) => setG(i, { below: e.target.checked || undefined })} aria-label="Under the group before it" />
               </td>
               <td>
                 <input className="num" type="number" min={0} max={24} value={g.gap ?? ""} placeholder="—" onChange={(e) => setG(i, { gap: Math.min(24, num(e.target.value) ?? 0) || undefined })} aria-label="Space before" />
@@ -396,7 +401,8 @@ export function FaceplateEditor({ deviceID, initial, ports, resolved, manual, on
         <div className="fp-chassis" role="group" aria-label="Front panel being edited">
           {panelLines(blocks).map((line, li) => (
             <div key={li} className="fp-line">
-              {line.map(({ b, i: bi }) => (
+              {stacks(line).map((stack) => {
+                const drawn = stack.map(({ b, i: bi }) => (
                 <div
                   key={bi}
                   className={`fp-block-wrap ${over === `blk${bi}` ? "fpe-over" : ""}`}
@@ -433,7 +439,9 @@ export function FaceplateEditor({ deviceID, initial, ports, resolved, manual, on
                     </div>
                   </div>
                 </div>
-              ))}
+                ));
+                return stack.length > 1 ? <div key={stack[0]!.i} className="fp-stack">{drawn}</div> : drawn;
+              })}
             </div>
           ))}
         </div>

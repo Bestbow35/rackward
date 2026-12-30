@@ -7,3 +7,7 @@
 
 ubiquiti: {}
 mikrotik: {}
+# FortiOS and FortiSwitchOS say their own code in ENTITY-MIB; the -F of a switch is its full PoE budget.
+fortinet:
+  FGT_120G: FG-120G
+  FSW_124G-F: FS-124G-FPOE

@@ -1,0 +1,31 @@
+# 0195: Industrial switches and DIN rails
+
+**Status:** proposed, 2026-12-30
+
+## Context
+Industrial switches (Allen-Bradley Stratix, FortiSwitch Rugged) stand upright on a DIN rail, on a wall or in a control panel. Rackward drew them as a 1U front with
+generic ports, and the Racks page had no place for them but a rack unit. Their fronts differ from rack switches too: columns of ports, with a console,
+cages and jacks under one another, sometimes counted from the bottom, and modules beside the switch.
+
+## Decision
+- **DIN rails are a rack with `form = "din"`.** Its units are the rails, 1 to 12, rail 1 lowest. Each rail is an item of the kind `shelf` with the look
+  `din-rail`, there from the start; what is clipped on it stands on that shelf (0111). Cables, undo, the floor plan and the exports work as before and say
+  "rail 2" instead of "U2". Fewer rails is refused while something is on one that would go; a rail can't be moved, swapped or removed by itself.
+- **Gear is drawn upright and to scale**, about 1.8 px to a millimetre, in order from the left. A model we know has its size, with its modules beside it;
+  anything else a size by its ports. The drawing is as wide as a rack, or as its fullest rail needs. There is one face and no depth.
+- **A gear file can have a `panel`: the front as it really looks**, in millimetres. It says where each socket's frame is and draws the rest: terminals, covers, lamps, print. `front` stays the
+  source of what the sockets are and what their keys are; the panel only places them, and the loader refuses one that misses a socket, has one twice or lies outside the plate. The same drawing is on
+  the rail and on the switch's page (`web/src/GearPanel.tsx`). A module has its own panel beside the switch's; one that nobody measured gets a plain plate with its sockets.
+  The positions were measured in photos straightened to the size in the data sheet. Shapes are our own: no photos and no logos, the maker's name is plain text.
+- **Only the lamps of ports are ever lit,** by their live state. What the other lamps say isn't read, so they stay dark.
+- **Cables leave downward**, toward the wire duct.
+- **A faceplate block can be `below` the one before it**, and count `bottom-up`. The map lays such a tall panel on its side.
+- **A gear group can say how the device names its ports** (`names: "Gi1/{n}"`), because on a Stratix the numbers alone aren't unique (`Fa1/1` and `Gi1/1`).
+- **`1783-…` is Rockwell Automation**, though it runs Cisco's IOS and answers as Cisco.
+- **IOS XE's `Ap1/1`** is a virtual port, not a socket. A port that is "not present" stays when another one of its module is there: an empty cage reports that.
+- **An expansion module is chosen by the user**: the switch doesn't say over the MIBs we read which one it has. Until then its ports are listed beside the drawing.
+
+## Consequences
+The migration widens the check on `rack.form` and clears the undo history of the racks. The width of a rail isn't asked for. Sockets under a screwed cover are left
+out unless their place is printed. Which half of the fronts was read from a figure and which from a photo is in `gear/specs.yaml`.
+The photo of an MMX8SA shows a plate of 66 mm where the data sheet's drawing for all 8-port modules says 40.6 mm; the photo is followed. The map's small cards keep the simple drawing.

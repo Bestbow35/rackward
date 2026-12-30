@@ -4,7 +4,7 @@
 // port shows what it is and what is plugged into it.
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Block, PortDTO, Ports, Slot, SuggestionDTO } from "./api";
-import { cage, describe, drawsPoE, ledOffset, panelLines, portState } from "./Faceplate";
+import { cage, describe, drawsPoE, flipped, ledOffset, panelRows, portState } from "./Faceplate";
 import { t, tc, tn } from "./i18n";
 import { frontLook } from "./looks";
 import { sourceName } from "./linkText";
@@ -76,7 +76,7 @@ export function PortPanel({ data, behind, onDevice }: {
 
   // The lines of the real panel (decision 0083), and one cell size for every port: as large as the widest line allows
   // (cages are a bit wider).
-  const lines = panelLines(blocks).map((line) => line.map((x) => x.b));
+  const lines = panelRows(blocks);
   const sum = (line: Block[], f: (b: Block) => number) => line.reduce((n, b) => n + f(b), 0);
   const fits = lines.map((line) => {
     const units = sum(line, (b) => (b.gap ?? 0) + b.cols * (cage(b.type) ? 1.3 : 1));
@@ -114,7 +114,7 @@ export function PortPanel({ data, behind, onDevice }: {
                     const sfp = cage(kind);
                     const st = portState(p);
                     const speed = p?.oper_up ? (p.speed_mbps ?? 0) : 0;
-                    const bottom = b.rows > 1 && s.row % 2 === 1;
+                    const bottom = flipped(b, s);
                     const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
                     const label = b.label && b.ports.length === 1 && s.slot < 1000 ? b.label : s.label;
                     return (

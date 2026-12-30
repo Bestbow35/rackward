@@ -13,9 +13,10 @@ import {
   guestIdShown,
   guestWord,
 } from "./api";
-import { FaceplateView, portState } from "./Faceplate";
+import { ExtraPorts, FaceplateView, portState } from "./Faceplate";
 import { gearName, gearUnits, useGear, withParts, type Gear, type Parts } from "./gear";
 import { GearFace, sideRows } from "./GearFace";
+import { GearPanel } from "./GearPanel";
 import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
 import { BmcCard } from "./BmcCard";
@@ -460,7 +461,14 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 }}
               />
             )}
-            <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
+            {exact?.panel && !ov?.layout ? (
+              <div className="fp gp-front" role="group" aria-label="Front panel">
+                <GearPanel gear={exact} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(720, window.innerWidth - 64)} h={480} selected={selected ?? undefined} onPort={(_, n) => n && select(n === selected ? null : n)} keys />
+                <ExtraPorts extra={fp.extra ?? []} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
+              </div>
+            ) : (
+              <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
+            )}
             <div className="fp-legend small muted">
               <span><i className="sw st-linked" /> device known</span>
               <span><i className="sw st-up" /> up, nothing identified</span>

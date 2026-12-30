@@ -3,7 +3,7 @@
 // cable goes into each. FrontView.tsx draws it.
 import type { Block, Ports } from "./api";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
-import { cage, describe, drawsPoE, panelLines } from "./Faceplate";
+import { cage, describe, drawsPoE, flipped, panelRows } from "./Faceplate";
 import { NODE_W } from "./layout";
 import { frontLook } from "./looks";
 import { panelBlocks } from "./PortPanel";
@@ -61,13 +61,34 @@ function short(b: Block, label: string, extra: boolean): string {
   return number ? (extra && number.length < 4 ? "+" : "") + number : label.slice(0, 4);
 }
 
+/** An upright panel (a switch on a DIN rail) laid on its side, so its ports have the room a card gives them: the top at the
+ *  left, or the bottom when the ports count up from there (decision 0195). */
+function lying(lines: Block[][]): Block[][] {
+  const line = lines[0]!;
+  const high = Math.max(...line.map((b) => b.rows));
+  const across = line.reduce((n, b) => n + b.cols, 0);
+  if (lines.length > 1 || high <= 4 || across >= high) return lines;
+  const numbered = line.flatMap((b) => b.ports).filter((s) => s.index).sort((a, b) => a.number - b.number);
+  const up = line.some((b) => { // in one block, the first number is under the last
+    const own = numbered.filter((s) => b.ports.includes(s) && !s.mgmt_only);
+    return own.length > 1 && own[0]!.row > own[own.length - 1]!.row;
+  });
+  let row = 0;
+  const ports = line.flatMap((b) => {
+    const at = row;
+    row += b.cols;
+    return b.ports.map((s) => ({ ...s, row: at + s.col, col: up ? high - 1 - s.row : s.row }));
+  });
+  return [[{ type: "rj45", rows: across, cols: high, ports }]];
+}
+
 /** Its front, `width` px wide or as wide as it wants to be; null when nobody knows its ports. */
 export function frontOf(data: Ports, width?: number): Front | null {
   const byName = new Map(data.ports.map((p) => [p.name, p]));
   const blocks = panelBlocks(data, byName);
   if (!blocks.length) return null;
   const look = frontLook(data.faceplate?.look);
-  let lines = panelLines(blocks).map((l) => l.map((x) => x.b));
+  let lines = lying(panelRows(blocks));
   // Read a desktop router's single column from left to right on the map.
   // Leave the physical panel untouched for the rack and device views.
   if (data.kind === "router" && look?.desk && lines.length === blocks.length && blocks.every((b) => b.cols === 1)) {
@@ -118,7 +139,7 @@ export function frontOf(data: Ports, width?: number): Front | null {
     const x0 = left + (align === "right" ? free : align === "center" || !rack ? free / 2 : 0);
     for (const { s, b, x, step } of c.at) {
       const live = s.interface ? byName.get(s.interface) : undefined;
-      const flip = b.rows > 1 && s.row % 2 === 1;
+      const flip = flipped(b, s);
       // A block with fewer rows than its line stands in the middle of it.
       const top = y + (s.row + (c.rows - b.rows) / 2) * row;
       ports.push({

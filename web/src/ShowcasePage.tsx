@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { api, HttpError, statsCard, type SharePicture, type ShareLink, type ShowcaseReport, type ShowSize, type ShowSpec } from "./api";
 import { boxOf, hidden, MAX_HEIGHT, paint, settled, shoot, type Box, type Shot } from "./capture";
+import { rails } from "./boxView";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
 import { pageInfo } from "./pages";
@@ -389,7 +390,7 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
                       <option value="racks">The whole tab</option>
                       {rep.racks.map((r) => (
                         <option key={r.id} value={`rack:${r.id}`}>
-                          Only {r.name} ({r.units}{r.form === "box" ? " holes" : "U"})
+                          Only {r.name} ({r.form === "din" ? rails(r.units) : `${r.units}${r.form === "box" ? " holes" : "U"}`})
                         </option>
                       ))}
                     </select>

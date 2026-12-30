@@ -258,8 +258,17 @@ func ciscoOS(descr string) (name, version string) {
 	return name, version
 }
 
+// ciscoMaker is whose name is on the front: a Stratix switch runs Cisco's software and says it is Cisco's, but it is sold
+// and documented as Rockwell Automation's, under numbers that begin with 1783 (decision 0195).
+func ciscoMaker(code string) string {
+	if strings.HasPrefix(code, "1783-") {
+		return "Rockwell Automation"
+	}
+	return "Cisco"
+}
+
 func ciscoDevice(w Walk, d *model.Device, descr string) {
-	d.Vendor = "Cisco" // ENTITY-MIB says "Cisco Systems, Inc." and the like
+	defer func() { d.Vendor = ciscoMaker(d.Model) }() // ENTITY-MIB says "Cisco Systems, Inc." and the like
 	if name, version := ciscoOS(descr); name != "" {
 		d.OS, d.OSVersion = name, cmp.Or(version, d.OSVersion)
 	}
@@ -286,18 +295,36 @@ func ciscoDevice(w Walk, d *model.Device, descr string) {
 
 var (
 	ciscoPort    = regexp.MustCompile(`^([A-Za-z]+)(\d+)/(\d+)/(\d+)$`) // Gi1/0/24: member, module, port
+	ciscoTwoPart = regexp.MustCompile(`^([A-Za-z]+)(\d+)/(\d+)$`)       // Gi1/3 on an industrial switch: module, port
 	ciscoChannel = regexp.MustCompile(`(?i)^(?:Po|Port-channel)\d+$`)
 	ciscoMgmt    = regexp.MustCompile(`^(?:(?:Fa|Gi|Te)0|mgmt\d+)$`)
 )
 
 // ciscoRows makes IF-MIB's rows the ports the switch really has: a small business switch lists every port of every switch
 // that could be stacked with it, and IOS XE every module that fits. It also puts the management port behind the numbered
-// ones, as on the front, and says which rows are port channels.
+// ones, as on the front, and says which rows are port channels. An industrial switch says "not present" of a cage with
+// nothing in it: that port stays, as other ports of its module are there (decision 0195).
 func ciscoRows(w Walk, rows []*ifRow) []*ifRow {
 	known := map[int]bool{} // the ports ENTITY-MIB has
 	for _, v := range w.Column(entAliasMapping) {
 		if s, ok := strings.CutPrefix(v.Str, ifIndexColumn+"."); ok {
 			known[atoi(s)] = true
+		}
+	}
+	gone := func(r *ifRow) bool {
+		n, _ := w[fmt.Sprintf("%s.%d", ifOperStatus, r.index)].Number()
+		return n == 6 // notPresent
+	}
+	module := func(r *ifRow) string { // of Gi1/3: "1"
+		if m := ciscoTwoPart.FindStringSubmatch(r.Name); m != nil && m[1] != "Ap" && r.Kind.IsPhysical() {
+			return m[2]
+		}
+		return ""
+	}
+	here := map[string]bool{} // the modules of an industrial switch that are there
+	for _, r := range rows {
+		if m := module(r); m != "" && !gone(r) {
+			here[m] = true
 		}
 	}
 	threePart, second := false, false
@@ -317,7 +344,7 @@ func ciscoRows(w Walk, rows []*ifRow) []*ifRow {
 	}
 	out := rows[:0]
 	for _, r := range rows {
-		if n, _ := w[fmt.Sprintf("%s.%d", ifOperStatus, r.index)].Number(); n == 6 { // notPresent
+		if gone(r) && !here[module(r)] {
 			continue
 		}
 		if m := ciscoPort.FindStringSubmatch(r.Name); m != nil && m[3] != "0" && whole[m[2]] && !known[r.index] && !r.OperUp {
@@ -326,7 +353,7 @@ func ciscoRows(w Walk, rows []*ifRow) []*ifRow {
 		switch {
 		case ciscoChannel.MatchString(r.Name):
 			r.Kind = model.IfBond
-		case strings.HasPrefix(r.Name, "Ap") && ciscoPort.MatchString(r.Name), strings.HasPrefix(r.Name, "Bl"),
+		case strings.HasPrefix(r.Name, "Ap") && (ciscoPort.MatchString(r.Name) || ciscoTwoPart.MatchString(r.Name)), strings.HasPrefix(r.Name, "Bl"),
 			slices.Contains(append(r.Aliases, r.Name), "Virtual Interface"): // to the apps on the switch, its Bluetooth, a controller's own
 			r.Kind = model.IfVirtual
 		}
@@ -521,8 +548,9 @@ func cdp(snap *collector.Snapshot, w Walk, rows map[int]*ifRow, at func(int) int
 		}
 		seen[cmp.Or(name, mac)] = true
 		platform, _, _ = strings.Cut(platform, " (PID:") // the small business switches add their order number
-		d := model.Device{Key: "cdp:" + cmp.Or(name, mac), Kind: kind, Name: name, Vendor: "Cisco", Status: model.StatusUp, Observed: true, Source: Kind,
-			Model: strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(platform, "cisco "), "Cisco "))}
+		platform = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(platform, "cisco "), "Cisco "))
+		d := model.Device{Key: "cdp:" + cmp.Or(name, mac), Kind: kind, Name: name, Vendor: ciscoMaker(platform), Status: model.StatusUp, Observed: true, Source: Kind,
+			Model: platform}
 		d.OS, d.OSVersion = ciscoOS(text(cdpCacheVersion))
 		if mac != "" {
 			d.MACs = []string{mac}

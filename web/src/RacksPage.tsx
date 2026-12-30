@@ -28,7 +28,7 @@ import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { DeviceForm, Modal } from "./ManualTools";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
-import { BoxFace, RackBack, RackFace, SHELF_PLATE, ShelfThing } from "./RackFace";
+import { BoxFace, DinFace, RackBack, RackFace, SHELF_PLATE, ShelfThing } from "./RackFace";
 import { RackInspector, RackOverview } from "./RackInspector";
 import {
   canShelve, canSwap, copyLabel, deviceFrom, findItems, freeStarts, fullDepth, handPort, interfaceAt, isShelf, knownLink, MAX_ON_SHELF, modelText, nudge, onShelf, originOf, placeAt, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion,
@@ -36,14 +36,14 @@ import {
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
 import { useTouchDrag } from "./useTouchDrag";
-import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearOf, gearPortText, gearPreset, gearUnits, isGear, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
+import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearOf, gearPortText, gearPreset, gearUnits, isGear, isNetwork, sizeOf, sockets, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
 import { GearParts } from "./GearParts";
 import { deviceKindOf, GearPicker, gearLine, isDevice, PickStep, type GearPickerProps } from "./GearPicker";
 import { showing } from "./showing";
 import { categories, fitsWidth, kindForDevice, kindNames, matchPreset, presetById, presetFor, presets, type Preset } from "./hardware";
 import { closeTo, href, navigate, useViewState, type Route } from "./route";
 import { useStream } from "./useStream";
-import { BOX_W, boxDraw, boxHoles, colsFor, DEFAULT_HOLES, edgeOf, edgesFor, fitTo, HOLE_PX, isBox, sameColumn, spot, thirdAt, type Across, type Edge, type Mount } from "./boxView";
+import { BOX_W, boxDraw, boxHoles, colsFor, DEFAULT_HOLES, dinDraw, dinNeeds, edgeOf, edgesFor, fitTo, HOLE_PX, isBox, isDin, MAX_RAILS, oneFaced, RAIL_PX, rails as railCount, sameColumn, spot, thingsOn, thirdAt, type Across, type Edge, type Mount } from "./boxView";
 import { cableHex, colorNames, speedText } from "./cables";
 import { buildWires, CableForm, CableLegend, CableOverlay, ExitTo, exitReady, itemName, portName, RouteBuilder, RouteForm, wireColor, type ColorMode, type Exit, type Wire, type WireEnd } from "./RackCables";
 import { usePanZoom, useZoom, type PanZoom } from "./usePanZoom";
@@ -448,13 +448,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     links,
   };
   const drawCables = cabling || showCables;
-  const boxes = useMemo(() => new Set((racks ?? []).filter(isBox).map((r) => r.id)), [racks]);
+  const boxes = useMemo(() => new Set((racks ?? []).filter(oneFaced).map((r) => r.id)), [racks]);
   // From the rear only cables with an end there are drawn; the other end goes round to the front.
   const seen = useMemo(() => {
     if (face === "front") return wires;
     const on = (e: WireEnd) => {
       const it = allItems.get(e.item);
-      if (it && boxes.has(it.rack_id)) return true; // a box has one face
+      if (it && boxes.has(it.rack_id)) return true; // a box and a wall have one face
       const lv = it?.device_id ? live.get(it.device_id) : undefined;
       return portOn("rear", e, it, it && lookFor(it, it.device_id ? byId.get(it.device_id) : undefined, lv), lv);
     };
@@ -678,7 +678,11 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   };
   const shelfLook = (it: RackItem) => isShelf(it, lookFor(it, it.device_id ? byId.get(it.device_id) : undefined).look);
   /** A thing's size in mm (width, depth, height), when its exact model is known. */
-  const mmOf = (it: { gear?: string; device_id?: string }) => lib.byId.get(it.gear || (it.device_id ? (live.get(it.device_id)?.faceplate?.gear ?? gears.get(it.device_id)) : "") || "")?.mm;
+  const mmOf: MMOf = (it) => {
+    const fp = it.device_id ? live.get(it.device_id)?.faceplate : undefined;
+    return sizeOf(lib.byId.get(it.gear || (it.device_id ? (fp?.gear ?? gears.get(it.device_id)) : "") || ""), fp?.override?.parts ?? it.parts, lib);
+  };
+  const dinOf = (it: RackItem) => onRail(it, mmOf(it), it.device_id ? live.get(it.device_id) : undefined);
   /** What dropping d at a point of a rack's bay would do. */
   const aim = (d: Drag, x: number, y: number, bay: Element, r: Rack): Aim => {
     const box = bay.getBoundingClientRect();
@@ -686,13 +690,19 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const self = d.what === "item" ? d.item.id : 0;
     const own = d.what === "item" && !d.item.shelf_id;
     const boxed = isBox(r);
+    const din = isDin(r);
     const from = d.what === "item" ? racks?.find((x) => x.id === d.item.rack_id) : undefined;
     // In a box it goes to the third it is over, the way up it was.
     const mount: Mount = boxed ? (d.item.mount ?? "") : "";
     const across: Across = boxed && d.item.kind !== "shelf" ? thirdAt((x - box.left) / box.width) : "";
-    const there = r.items.find((it) => it.id !== self && !it.shelf_id && under >= it.position && under < it.position + it.height && (boxed ? sameColumn(it, { across, cols: 1 }) : sideOf(it) === face || fullDepth(it)));
+    const there = r.items.find((it) => it.id !== self && !it.shelf_id && under >= it.position && under < it.position + it.height && (din || (boxed ? sameColumn(it, { across, cols: 1 }) : sideOf(it) === face || fullDepth(it))));
     if (there && shelfLook(there) && canShelve(d.item.kind) && !(own && onShelf(r, self).length)) {
       const on = onShelf(r, there.id).filter((it) => it.id !== self);
+      if (din) {
+        const at = (x - box.left) / (box.width / dinWidth(r, dinOf)); // zoomed
+        const slot = dinDraw(on.map(dinOf), dinWidth(r, dinOf)).filter((p) => p.left + p.width / 2 < at).length;
+        return { rack: r.id, position: there.position, height: 1, ok: on.length < MAX_ON_SHELF, shelf: there, slot };
+      }
       const holds = boxed ? boxDraw(there, mmOf(there)) : { left: 0, width: box.width };
       const scale = boxed ? box.width / BOX_W : 1; // zoomed
       const across = ((x - box.left) / scale - holds.left - holds.width * SHELF_PLATE) / (holds.width * (1 - SHELF_PLATE));
@@ -700,7 +710,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       return { rack: r.id, position: there.position, height: there.height, ok: on.length < MAX_ON_SHELF, shelf: there, slot };
     }
     // Holes and U differ: what comes from elsewhere, or off a shelf, is sized again.
-    const kept = own && from && isBox(from) === boxed;
+    const kept = own && from && (from.form ?? "") === (r.form ?? "");
     const height = boxed
       ? kept ? d.item.height : boxHoles(mmOf(d.item), mount, d.item.kind)
       : d.what === "item" && (d.item.shelf_id || (from && isBox(from))) ? offShelf(d.item) : d.item.height;
@@ -779,9 +789,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     // Only a model somebody typed or the device reports is stored: a drawing's name is in this user's language.
     const reported = node?.model_name || node?.model || "";
     const copy = { ...rest, preset: it.preset || (it.shelf_id && !reported ? "" : lookFor(it, node).id), model: it.model || reported, label: copyLabel(it.label || node?.name || "", new Set([...allItems.values()].map((x) => itemName(x, byId)))) };
-    if (it.shelf_id) return void act(() => api.mount({ ...copy, slot: (it.slot ?? 0) + 1 }), tr("Duplicated on the same shelf."));
+    if (it.shelf_id) return void act(() => api.mount({ ...copy, slot: (it.slot ?? 0) + 1 }), isDin(racks?.find((r) => r.id === it.rack_id) ?? {}) ? tr("Duplicated on the same rail.") : tr("Duplicated on the same shelf."));
     const boxed = boxes.has(it.rack_id); // holes and U differ: a copy stays in its own kind
-    for (const r of (racks ?? []).filter((x) => isBox(x) === boxed).sort((a, b) => Number(b.id === it.rack_id) - Number(a.id === it.rack_id))) {
+    for (const r of (racks ?? []).filter((x) => isBox(x) === boxed && !isDin(x)).sort((a, b) => Number(b.id === it.rack_id) - Number(a.id === it.rack_id))) {
       const at = freeStarts(r, it).sort((a, b) => Math.abs(a - it.position) - Math.abs(b - it.position))[0];
       if (at) return void act(() => api.mount({ ...copy, rack_id: r.id, position: at }), tr("Duplicated in {place}.", { place: `${r.name}, ${spot(r, at, it.height, it)}` }));
     }
@@ -833,13 +843,15 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     return p.look.t === "switch" ? (it.ports || p.ports || 0) + p.look.sfp : p.look.t === "patch" ? it.ports || p.ports || 24 : 0;
   } });
 
-  const rails = racks?.filter((r) => !isBox(r)) ?? [];
+  const rails = racks?.filter((r) => !oneFaced(r)) ?? [];
+  const walls = racks?.filter(isDin) ?? [];
   const cases = racks?.filter(isBox) ?? [];
   const totalUnits = rails.reduce((n, r) => n + r.units, 0);
   const usedU = rails.reduce((n, r) => n + usedUnits(r), 0);
   const counts = [
     rails.length ? `${tn(rails.length, "{n} rack", "{n} racks")} · ${tr("{used} of {total} U used", { used: usedU, total: totalUnits })}` : "",
     cases.length ? `${tn(cases.length, "{n} media box", "{n} media boxes")} · ${tr("{used} of {total} holes used", { used: cases.reduce((n, r) => n + usedUnits(r), 0), total: cases.reduce((n, r) => n + r.units, 0) })}` : "",
+    walls.length ? tr("{rails} with {n} on them", { rails: railCount(walls.reduce((n, r) => n + r.units, 0)), n: walls.reduce((n, r) => n + thingsOn(r), 0) }) : "",
   ].filter(Boolean).join(" · ");
   // Anything that moves a port on screen: the racks, each item's place and look (which can change
   // when its device's model arrives), and the live ports drawn on it.
@@ -865,13 +877,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       r={r}
       byId={byId}
       live={live}
-      U={isBox(r) ? HOLE_PX : U_PX}
-      W={isBox(r) ? BOX_W + RAILS : rackWidth(r.width)}
+      U={isDin(r) ? RAIL_PX : isBox(r) ? HOLE_PX : U_PX}
+      W={isDin(r) ? dinWidth(r, dinOf) + RAILS : isBox(r) ? BOX_W + RAILS : rackWidth(r.width)}
       mmOf={mmOf}
       plugs={plugs}
       locked={cabling}
       viewing={mode === "view"}
-      face={isBox(r) ? "front" : face}
+      dinOf={dinOf}
+      face={oneFaced(r) ? "front" : face}
       tints={tints}
       found={q.trim() && !cabling ? hits : undefined}
       onTouchDrag={mode === "arrange" ? touchDrag : undefined}
@@ -884,7 +897,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       hover={hover?.rack === r.id ? hover : null}
       onEdit={() => setRackForm(r)}
       onItem={(it) => (mode === "view" ? (picked === it.id ? closePicked() : setPicked(it.id)) : setDraft({ id: it.id, init: it }))}
-      onFree={(position, across) => setDraft({ init: { rack_id: r.id, position, side: isBox(r) ? "front" : face, across } })}
+      onFree={(position, across) => setDraft({ init: { rack_id: r.id, position, side: oneFaced(r) ? "front" : face, across } })}
       onDragStart={startDrag}
       onDragEnd={endDrag}
       onOver={(e) => onOver(e, r)}
@@ -1314,7 +1327,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             setRackForm(null);
             await loadRacks();
             if (mode === "view") setMode("arrange"); // the next step is putting hardware in it
-            say(form === "box" ? tr("Media box “{name}” created.", { name }) : tr("Rack “{name}” created.", { name }));
+            say(form === "din" ? tr("“{name}” created with {rails}.", { name, rails: railCount(units) }) : form === "box" ? tr("Media box “{name}” created.", { name }) : tr("Rack “{name}” created.", { name }));
           }}
           onStore={async (name, units, width) => {
             if (rackForm === "new") return;
@@ -1579,14 +1592,28 @@ function Looks({ onDrag, onTouchDrag, onEnd, onPick, q, category, exact }: Looks
   );
 }
 
-function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
+type MMOf = (it: { gear?: string; device_id?: string; parts?: Parts }) => number[] | undefined;
+type OnRail = { mm?: readonly number[]; ports?: number };
+
+/** What the size of a thing on a DIN rail is worked out from. */
+function onRail(it: Pick<RackItem, "ports" | "kind" | "preset" | "height" | "gear" | "parts">, mm?: readonly number[], live?: Ports): OnRail {
+  const p = lookFor(it, undefined, live);
+  return { mm, ports: live?.ports.filter((x) => x.physical).length || (isGear(p) ? sockets(p.faces).filter(isNetwork).length : it.kind === "switch" || it.kind === "router" ? it.ports || p.ports : 0) };
+}
+
+/** How wide a wall with DIN rails is drawn: like a 19″ rack, or as its fullest rail needs. */
+const dinWidth = (r: Rack, of: (it: RackItem) => OnRail) =>
+  Math.max(RACK_W - RAILS, Math.min(1100, ...[Math.max(0, ...r.items.filter((it) => !it.shelf_id).map((rail) => dinNeeds(onShelf(r, rail.id).map(of))))]));
+
+function RackView({ r, byId, live, ups, mmOf, dinOf, U, W, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
   r: Rack;
   mgmtFor: (it: RackItem, p: Preset, node?: TopoNode) => { kind: string; on: boolean; name?: string };
   byId: Map<string, TopoNode>;
   live: Map<string, Ports>;
   U: number; // px per unit, or per hole
   W: number;
-  mmOf: (it: { gear?: string; device_id?: string }) => number[] | undefined;
+  mmOf: MMOf;
+  dinOf: (it: RackItem) => OnRail;
   plugs: Map<number, Map<string, string>>;
   ups: Map<string, PowerMeter>;
   locked: boolean; // cabling mode: the hardware stays put, ports take the clicks
@@ -1613,6 +1640,7 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
   const used = usedUnits(r);
   const rows = Array.from({ length: r.units }, (_, i) => i); // top row first
   const boxed = isBox(r);
+  const din = isDin(r);
   const narrow = !boxed && r.width === 10;
   const bayW = W - RAILS;
   const own = (it: RackItem) => sideOf(it) === face;
@@ -1623,11 +1651,11 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
     // A hole is free while some third of the width is.
     const on = (u: number, across: Across) => r.items.some((it) => !it.shelf_id && sameColumn(it, { across, cols: 1 }) && u >= it.position && u < it.position + it.height);
     for (let u = 1; u <= r.units; u++) if (on(u, "left") && on(u, "") && on(u, "right")) taken.add(u);
-  } else for (const it of r.items) if (!it.shelf_id && (own(it) || fullDepth(it))) for (let u = it.position; u < it.position + it.height; u++) taken.add(u);
+  } else if (!din) for (const it of r.items) if (!it.shelf_id && (own(it) || fullDepth(it))) for (let u = it.position; u < it.position + it.height; u++) taken.add(u);
   const covered = (it: RackItem) => r.items.some((o) => o.id !== it.id && !o.shelf_id && own(o) && o.position < it.position + it.height && it.position < o.position + o.height);
 
   /** One item's box: where it is, what a click, a key and a drag on it do. */
-  const box = (it: RackItem, place: { left?: number; width?: number }, children: ReactNode, extra = "") => {
+  const box = (it: RackItem, place: { left?: number; width?: number; bottom?: number; height?: number }, children: ReactNode, extra = "") => {
     const node = it.device_id ? byId.get(it.device_id) : undefined;
     const st = node ? statusOf(node) : "";
     const trouble = node && troubleOf(node, ups.get(node.id));
@@ -1638,7 +1666,7 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
         key={it.id}
         data-item={it.id}
         // Which side its cables leave by (rackPaths.ts); on or as a shelf, upward.
-        data-edge={boxed ? (it.shelf_id || it.kind === "shelf" ? "top" : edgeOf(it)) : undefined}
+        data-edge={din ? "bottom" : boxed ? (it.shelf_id || it.kind === "shelf" ? "top" : edgeOf(it)) : undefined}
         role={locked ? undefined : "button"}
         tabIndex={locked ? undefined : 0}
         className={`rk-item ${extra} ${st ? `st-${st}` : ""} ${dragging === it.id ? "dragging" : ""} ${locked ? "locked" : ""} ${viewing ? "viewing" : ""} ${picked === it.id ? "picked" : ""} ${found ? (found.includes(it.id) ? "found" : "missed") : ""}`}
@@ -1698,6 +1726,17 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
     );
   };
 
+  /** A DIN rail and what is clipped on it, upright and to scale. */
+  const onDin = (rail: RackItem) => {
+    const on = onShelf(r, rail.id);
+    const at = dinDraw(on.map(dinOf), bayW);
+    const base = (rail.position - 1) * U;
+    return [
+      <span key={rail.id} className="din-rail" style={{ bottom: base + U / 2 }} aria-hidden="true" />,
+      ...on.map((it, i) => box(it, { ...at[i]!, bottom: base + at[i]!.bottom }, <DinFace {...faceProps(it)} widthPx={at[i]!.width} heightPx={at[i]!.height} />, "on-din")),
+    ];
+  };
+
   const edits = useCanEdit();
   /** What is mounted on a media box's backboard: a shelf across it, anything else drawn to scale. */
   const inBox = (it: RackItem) => {
@@ -1708,25 +1747,25 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
   };
 
   return (
-    <section className={`rk ${narrow ? "mini" : ""} ${boxed ? "box" : ""} ${locked ? "locked" : ""}`} data-rack={r.id} style={{ width: W }} aria-label={boxed ? tr("Media box {name}", { name: r.name }) : tr("Rack {name}", { name: r.name })}>
+    <section className={`rk ${narrow ? "mini" : ""} ${boxed ? "box" : ""} ${din ? "din" : ""} ${locked ? "locked" : ""}`} data-rack={r.id} style={{ width: W }} aria-label={din ? tr("DIN rails {name}", { name: r.name }) : boxed ? tr("Media box {name}", { name: r.name }) : tr("Rack {name}", { name: r.name })}>
       <div className="rk-head">
         <h2>{r.name}</h2>
         <span className="muted">
           {narrow ? "10″ · " : ""}
-          {boxed ? tn(r.units, "{n} hole", "{n} holes") : tr("{n}U", { n: r.units })} · {tr("{n} free", { n: r.units - used })}
+          {din ? tr("{rails} · {n} on them", { rails: railCount(r.units), n: thingsOn(r) }) : <>{boxed ? tn(r.units, "{n} hole", "{n} holes") : tr("{n}U", { n: r.units })} · {tr("{n} free", { n: r.units - used })}</>}
         </span>
         <span className="rk-tools">
           {edits && <a className="icon-btn ghost" href={href({ page: "showcase", what: `rack:${r.id}` })} title={tr("A picture of this rack to share (Showcase)")} aria-label={tr("Picture of rack {name}", { name: r.name })}>
             <Icon name="share" size={16} />
           </a>}
           {edits && !locked && (
-            <button className="icon-btn ghost" onClick={onEdit} title={boxed ? tr("Rename, resize or remove this box") : tr("Rename, resize or remove this rack")} aria-label={tr("Edit rack {name}", { name: r.name })}>
+            <button className="icon-btn ghost" onClick={onEdit} title={din ? tr("Rename it, change how many rails it has, or remove it") : boxed ? tr("Rename, resize or remove this box") : tr("Rename, resize or remove this rack")} aria-label={tr("Edit rack {name}", { name: r.name })}>
               <Icon name="edit" size={16} />
             </button>
           )}
         </span>
       </div>
-      <div className="rk-meter" title={boxed ? tr("{used} of {total} holes used", { used, total: r.units }) : tr("{used} of {total} U used", { used, total: r.units })}>
+      <div className="rk-meter" title={din ? tr("{used} of {total} rails used", { used, total: r.units }) : boxed ? tr("{used} of {total} holes used", { used, total: r.units }) : tr("{used} of {total} U used", { used, total: r.units })}>
         <span style={{ width: `${(used / r.units) * 100}%` }} />
       </div>
       <div className="rk-cab" style={{ ["--u" as string]: `${U}px` }}>
@@ -1754,14 +1793,15 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
                     // By mouse or finger, the third clicked; from the keyboard the form picks.
                     const at = e.currentTarget.getBoundingClientRect();
                     onFree(u, boxed && e.detail ? thirdAt((e.clientX - at.left) / at.width) : undefined);
-                  }} aria-label={face === "rear" ? tr("Mount something at {place} of {rack}, rear", { place: spot(r, u, 1), rack: r.name }) : tr("Mount something at {place} of {rack}", { place: spot(r, u, 1), rack: r.name })}>
-                    + {spot(r, u, 1)}
+                  }} aria-label={din ? tr("Clip something on {place} of {rack}", { place: spot(r, u, 1), rack: r.name }) : face === "rear" ? tr("Mount something at {place} of {rack}, rear", { place: spot(r, u, 1), rack: r.name }) : tr("Mount something at {place} of {rack}", { place: spot(r, u, 1), rack: r.name })}>
+                    + {din ? tr("Clip something on {place}", { place: spot(r, u, 1) }) : spot(r, u, 1)}
                   </button>
                 ))}
             {r.items
               .filter((it) => !it.shelf_id)
               .flatMap((it) => {
                 if (boxed) return inBox(it);
+                if (din) return onDin(it);
                 const on = r.items.some((x) => x.shelf_id === it.id);
                 if (own(it)) return [box(it, {}, <RackFace {...faceProps(it)} widthPx={bayW - 2} slim={on} />), ...things(it)];
                 if (fullDepth(it) || (it.kind === "patch" && !covered(it))) return [box(it, {}, on ? <RackFace {...faceProps(it)} widthPx={bayW - 2} slim /> : <RackBack {...faceProps(it)} widthPx={bayW - 2} />), ...things(it)];
@@ -1775,13 +1815,13 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
               })}
             {hover && (
               <div className={`rk-slot ${hover.ok ? "drop-ok" : "drop-bad"}`} style={{ bottom: (hover.position - 1) * U, height: hover.height * U, ...(boxed && !hover.shelf ? { ...boxDraw({ mount: hover.mount, across: hover.across, cols: hover.cols }, undefined), right: "auto" } : {}) }} aria-hidden="true">
-                {hover.ok && (hover.swap || hover.shelf) && <b>{hover.swap ? tr("Swap") : tr("Put on the shelf")}</b>}
+                {hover.ok && (hover.swap || hover.shelf) && <b>{hover.swap ? tr("Swap") : din ? tr("Clip it on {place}", { place: spot(r, hover.position, 1) }) : tr("Put on the shelf")}</b>}
               </div>
             )}
           </div>
-          <div className="rk-nums" aria-hidden="true" title={boxed ? tr("Holes, counted from the bottom") : tr("Counted from the top")}>
+          <div className="rk-nums" aria-hidden="true" title={din ? tr("Rails, counted from the bottom") : boxed ? tr("Holes, counted from the bottom") : tr("Counted from the top")}>
             {rows.map((i) => (
-              <span key={i}>{boxed ? r.units - i : i + 1}</span>
+              <span key={i}>{boxed || din ? r.units - i : i + 1}</span>
             ))}
           </div>
         </div>
@@ -1797,7 +1837,7 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
   maxUnits: number;
   onClose: () => void;
   /** Create the rack (and close). */
-  onSave: (name: string, units: number, width: number, form?: "box") => Promise<void>;
+  onSave: (name: string, units: number, width: number, form?: Rack["form"]) => Promise<void>;
   /** Save an existing rack's change, staying open. */
   onStore: (name: string, units: number, width: number) => Promise<void>;
   onRemove?: () => Promise<void>;
@@ -1805,10 +1845,12 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
   const [name, setName] = useState(rack?.name ?? "");
   const [width, setWidth] = useState<number>(rack?.width ?? 19);
   const [units, setUnits] = useState(rack?.units ?? 12);
-  const [boxed, setBoxed] = useState(!!rack && isBox(rack));
+  const [form, setForm] = useState<Rack["form"]>(rack?.form);
+  const [boxed, din] = [form === "box", form === "din"];
+  const most = din ? MAX_RAILS : maxUnits;
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const top = rack ? Math.max(0, ...rack.items.map((it) => it.position + it.height - 1)) : 0;
+  const top = rack ? Math.max(0, ...rack.items.filter((it) => !isDin(rack) || it.shelf_id).map((it) => it.position + it.height - 1)) : 0;
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
     setErr("");
@@ -1820,68 +1862,74 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
       setBusy(false);
     }
   };
-  const valid = name.trim() !== "" && units >= 1 && units <= maxUnits && units >= top;
+  const valid = name.trim() !== "" && units >= 1 && units <= most && units >= top;
   const saver = useSavedValue({ name: name.trim(), units, width }, (v) => onStore(v.name, v.units, v.width), {
     delay: 800,
     enabled: !!rack,
     valid: () => valid,
   });
-  const draft = useDraft(rack ? null : "rack-new", { name, units, width, boxed }, (d) => (setName(d.name), setUnits(d.units), setWidth(d.width), setBoxed(!!d.boxed)));
-  /** Picking a type: a box starts with a 28" enclosure's holes. */
-  const pickType = (w: number, box: boolean) => {
+  const draft = useDraft(rack ? null : "rack-new", { name, units, width, form }, (d) => (setName(d.name), setUnits(d.units), setWidth(d.width), setForm(d.form)));
+  /** Picking a type: a box starts with a 28" enclosure's holes, a wall with one rail. */
+  const pickType = (w: number, to?: Rack["form"]) => {
     setWidth(w);
-    setBoxed(box);
-    if (rack) return;
-    if (box) setUnits(DEFAULT_HOLES);
-    else if (boxed || (w === 10 && units > 16)) setUnits(w === 10 ? 8 : 12);
+    setForm(to);
+    if (rack || (to && to === form)) return;
+    if (to) setUnits(to === "box" ? DEFAULT_HOLES : 1);
+    else if (form || (w === 10 && units > 16)) setUnits(w === 10 ? 8 : 12);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (rack) void saver.flush().then(() => saver.state !== "error" && onClose());
-    else void run(async () => (await onSave(name.trim(), units, width, boxed ? "box" : undefined), draft.clear()));
+    else void run(async () => (await onSave(name.trim(), units, width, form), draft.clear()));
   };
   const close = () => {
     if (rack) void saver.flush();
     onClose();
   };
   return (
-    <Modal title={rack ? tr("Edit {name}", { name: rack.name }) : boxed ? tr("New media box") : tr("New rack")} onClose={close}>
-      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setName(""), setWidth(19), setUnits(12), setBoxed(false))} />}
+    <Modal title={rack ? tr("Edit {name}", { name: rack.name }) : din ? tr("New DIN rails") : boxed ? tr("New media box") : tr("New rack")} onClose={close}>
+      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setName(""), setWidth(19), setUnits(12), setForm(undefined))} />}
       <form onSubmit={submit}>
         <div className="form-grid">
           <label className="wide">
             {tr("Name")}
-            <input autoFocus value={name} maxLength={80} placeholder={tr("e.g. Main rack, Closet, Desk mini rack")} onChange={(e) => setName(e.target.value)} />
+            <input autoFocus value={name} maxLength={80} placeholder={din ? tr("e.g. Control panel, Workshop wall") : tr("e.g. Main rack, Closet, Desk mini rack")} onChange={(e) => setName(e.target.value)} />
           </label>
           <div className="wide field">
             <span className="field-label">{tr("Type")}</span>
             <span className="choice">
-              <button type="button" aria-pressed={!boxed && width === 19} disabled={!!rack && boxed} onClick={() => pickType(19, false)}>
+              <button type="button" aria-pressed={!form && width === 19} disabled={!!rack && !!form} onClick={() => pickType(19)}>
                 <strong>{tr("19″ rack")}</strong>
                 <small>{tr("Standard server rack or wall cabinet")}</small>
               </button>
-              <button type="button" aria-pressed={!boxed && width === 10} disabled={!!rack && boxed} onClick={() => pickType(10, false)}>
+              <button type="button" aria-pressed={!form && width === 10} disabled={!!rack && !!form} onClick={() => pickType(10)}>
                 <strong>{tr("10″ mini rack")}</strong>
                 <small>{tr("DeskPi RackMate, GeeekPi, Project Mini Rack")}</small>
               </button>
-              <button type="button" aria-pressed={boxed} disabled={!!rack && !boxed} onClick={() => pickType(19, true)}>
+              <button type="button" aria-pressed={boxed} disabled={!!rack && !boxed} onClick={() => pickType(19, "box")}>
                 <strong>{tr("Media box")}</strong>
                 <small>{tr("In-wall structured enclosure with a row of holes")}</small>
+              </button>
+              <button type="button" aria-pressed={din} disabled={!!rack && !din} onClick={() => pickType(19, "din")}>
+                <strong>{tr("DIN rails")}</strong>
+                <small>{tr("On a wall or in a control panel, for industrial switches and the like")}</small>
               </button>
             </span>
           </div>
           <label className="wide">
-            {boxed ? tr("Holes in one column") : tr("Height in rack units (U)")}
+            {din ? tr("Rails, one above the other") : boxed ? tr("Holes in one column") : tr("Height in rack units (U)")}
             <span className="row" style={{ margin: 0 }}>
-              <input type="number" className="num" min={Math.max(1, top)} max={maxUnits} value={units || ""} onChange={(e) => setUnits(Math.floor(Number(e.target.value)) || 0)} aria-label={boxed ? tr("Holes") : tr("Rack units")} />
+              <input type="number" className="num" min={Math.max(1, top)} max={most} value={units || ""} onChange={(e) => setUnits(Math.floor(Number(e.target.value)) || 0)} aria-label={din ? tr("Rails") : boxed ? tr("Holes") : tr("Rack units")} />
               <span className="muted small">
-                {boxed
+                {din
+                  ? `${tr("1 to {max}, counted from the bottom", { max: MAX_RAILS })}${top > 1 ? `. ${tr("A rail can go once nothing is on it, the highest first")}` : ""}`
+                  : boxed
                   ? `${tr("1 to {max} holes, counted from the bottom (a 28″ box has {usual})", { max: maxUnits, usual: DEFAULT_HOLES })}${top > 0 ? ` · ${tr("at least {n}, something is mounted there", { n: top })}` : ""}`
                   : `${tr("1 to {max} U", { max: maxUnits })}${top > 0 ? ` · ${tr("at least {n}U, something is mounted at U{n}", { n: top })}` : ""}`}
               </span>
             </span>
             <span className="presets" role="group" aria-label={tr("Common sizes")}>
-              {(boxed ? [] : sizes[width]!)
+              {(form ? [] : sizes[width]!)
                 .filter((p) => p <= maxUnits)
                 .map((p) => (
                   <button type="button" key={p} aria-pressed={units === p} onClick={() => setUnits(p)} disabled={p < top}>
@@ -1891,7 +1939,7 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
             </span>
           </label>
         </div>
-        <div className="rack-preview" aria-hidden="true">
+        {!form && <div className="rack-preview" aria-hidden="true">
           <span className={`mini ${width === 10 ? "ten" : ""}`}>
             {Array.from({ length: Math.min(Math.max(units, 1), maxUnits) }, (_, i) => (
               <i key={i} />
@@ -1900,7 +1948,7 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
           <span>
             {units > 0 ? tr("{n}U", { n: units }) : "—"} · {tr("about {cm} cm of mounting space", { cm: ((Math.max(units, 0) * 44.45) / 10).toFixed(0) })}
           </span>
-        </div>
+        </div>}
         {err && (
           <p className="error" role="alert">
             {err}
@@ -1914,14 +1962,14 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
               disabled={busy}
               onClick={() => void run(onRemove)}
             >
-              <Icon name="trash" size={15} /> {tr("Remove rack")}
+              <Icon name="trash" size={15} /> {din ? tr("Remove these rails") : tr("Remove rack")}
             </button>
           )}
           <span className="spacer" />
           {rack ? (
             <>
               <SaveStatus state={saver.state} error={saver.error} />
-              {!valid && <span className="warn-text small">{tr("Not saved until it has a name and a height that fits.")}</span>}
+              {!valid && <span className="warn-text small">{din ? tr("Not saved until it has a name and a number of rails that fits.") : tr("Not saved until it has a name and a height that fits.")}</span>}
               <button type="submit" className="primary">
                 {tc("button", "Done")}
               </button>
@@ -1932,7 +1980,7 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
                 {tr("Discard")}
               </button>
               <button type="submit" className="primary" disabled={busy || !valid}>
-                {busy ? tr("Saving…") : tr("Create rack")}
+                {busy ? tr("Saving…") : din ? tr("Create DIN rails") : tr("Create rack")}
               </button>
             </>
           )}
@@ -1962,7 +2010,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
 }) {
   const i = draft.init;
   const [rackId, setRackId] = useState(i.rack_id ?? racks[0]!.id);
-  const [kind, setKind] = useState<RackItemKind>(i.kind ?? "server");
+  const [kind, setKind] = useState<RackItemKind>(i.kind ?? (isDin(racks.find((r) => r.id === i.rack_id) ?? {}) ? "switch" : "server"));
   const [preset, setPreset] = useState(i.preset ?? "");
   const [deviceId, setDeviceId] = useState(i.device_id ?? "");
   const [gearId, setGearId] = useState(i.gear ?? "");
@@ -1988,6 +2036,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
 
   const rack = racks.find((r) => r.id === rackId) ?? racks[0]!;
   const boxed = isBox(rack);
+  const din = isDin(rack);
   const upright: Mount = boxed && kind !== "shelf" ? mount : "";
   const side: Across = boxed && kind !== "shelf" ? across : "";
   const starts = freeStarts(rack, { kind, height, side: boxed ? "front" : mountSide, depth, mount: upright, across: side, cols: boxed ? cols || colsFor(lib.byId.get(gearId)?.mm, upright, kind) : 0 }, draft.id ?? 0);
@@ -1995,7 +2044,8 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
   // Shelves of this rack it could stand on.
   const holdsThings = !!draft.id && rack.items.some((it) => it.shelf_id === draft.id);
   const shelves = holdsThings || !canShelve(kind) ? [] : rack.items.filter((it) => it.id !== draft.id && isShelf(it, lookFor(it, it.device_id ? nodes.find((n) => n.id === it.device_id) : undefined).look));
-  const shelf = shelves.find((it) => it.id === shelfId);
+  // Everything on DIN rails is on one of them: the one asked for, else the lowest.
+  const shelf = shelves.find((it) => it.id === shelfId) ?? (din ? (shelves.find((it) => it.position === i.position) ?? [...shelves].sort((a, b) => a.position - b.position)[0]) : undefined);
   const full = shelf && shelf.id !== i.shelf_id && onShelf(rack, shelf.id).length >= MAX_ON_SHELF;
   // Keep the position valid: prefer the clicked or current slot, else the highest free one.
   useEffect(() => {
@@ -2006,7 +2056,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
 
   const node = deviceId ? nodes.find((n) => n.id === deviceId) : undefined;
   const exact = lib.byId.get(gearId);
-  const mm = lib.byId.get(gearId || live.get(deviceId)?.faceplate?.gear || "")?.mm;
+  const mm = sizeOf(lib.byId.get(gearId || live.get(deviceId)?.faceplate?.gear || ""), gearId ? parts : live.get(deviceId)?.faceplate?.override?.parts, lib);
   // In a box the holes it covers follow from its size: worked out when it is new, or when what it is or how it
   // is turned changes. What was saved, or typed since, stays.
   const sizeKey = `${boxed}/${upright}/${gearId}/${deviceId}${draft.id ? "" : `/${mm?.join("x") ?? ""}/${kind}`}`;
@@ -2120,6 +2170,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
 
   const preview: RackItem = { id: draft.id ?? 0, rack_id: rackId, kind, preset, device_id: deviceId || undefined, label, model, ports, position: 1, height, mount: upright, across: side, cols: input.cols, edge: input.edge };
   const drawn = boxDraw(preview, mm);
+  const clip = dinDraw([onRail({ ...preview, gear: gearId || undefined, parts }, mm, live.get(deviceId))], 1000)[0]!;
   const tall = Math.min(height, 20) * HOLE_PX - 2;
   const title = draft.id ? tr("Edit {name}", { name: label || node?.name || model || p.name }) : node ? tr("Mount {name}", { name: node.name }) : tr("Add hardware");
 
@@ -2127,7 +2178,13 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
     <Modal title={title} onClose={close}>
       {picking && <PickStep rack={rack.width === 10 ? 10 : 19} initial={model} onPick={(g) => pickGear(g)} onBack={() => setPicking(false)} />}
       <form onSubmit={submit} className="item-form" style={picking ? { display: "none" } : undefined}>
-        {boxed && kind !== "shelf" && !shelf ? (
+        {din ? (
+          <div className="item-preview" aria-hidden="true">
+            <span className="rk-item in-box on-din" style={{ height: clip.height, width: clip.width }}>
+              <DinFace item={preview} preset={p} node={node} live={deviceId ? live.get(deviceId) : undefined} widthPx={clip.width} heightPx={clip.height} />
+            </span>
+          </div>
+        ) : boxed && kind !== "shelf" && !shelf ? (
           <div className="item-preview" aria-hidden="true">
             <span className="rk-item in-box" style={{ height: tall, width: drawn.width }}>
               <BoxFace item={preview} preset={p} node={node} live={deviceId ? live.get(deviceId) : undefined} widthPx={drawn.width} heightPx={tall} />
@@ -2276,16 +2333,29 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
             />
           )}
           <label>
-            {boxed ? tr("Media box") : tr("Rack")}
+            {din ? tr("DIN rails") : boxed ? tr("Media box") : tr("Rack")}
             <select value={rackId} onChange={(e) => (setRackId(Number(e.target.value)), setShelfId(0))}>
               {racks.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({isBox(r) ? tn(r.units, "{n} hole", "{n} holes") : `${r.width === 10 ? "10″, " : ""}${tr("{n}U", { n: r.units })}`})
+                  {r.name} ({isDin(r) ? railCount(r.units) : isBox(r) ? tn(r.units, "{n} hole", "{n} holes") : `${r.width === 10 ? "10″, " : ""}${tr("{n}U", { n: r.units })}`})
                 </option>
               ))}
             </select>
           </label>
-          {boxed ? (
+          {din ? (
+            <label>
+              Clipped on
+              <select value={shelf?.id ?? 0} onChange={(e) => setShelfId(Number(e.target.value))} disabled={shelves.length < 2}>
+                {!shelf && <option value={0}>{tr("Nothing: this type doesn't go on a rail")}</option>}
+                {[...shelves].sort((a, b) => b.position - a.position).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {spot(rack, x.position, 1)[0]!.toUpperCase() + spot(rack, x.position, 1).slice(1)}
+                    {x.id === i.shelf_id ? " (where it is now)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : boxed ? (
             <>
               <label>
                 {tr("Rests on")}
@@ -2410,7 +2480,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
             </>
           )}
         </div>
-        {full && <p className="warn-text small">{tr("That shelf holds {n} things already.", { n: MAX_ON_SHELF })}</p>}
+        {full && <p className="warn-text small">{din ? tr("That rail holds {n} things already.", { n: MAX_ON_SHELF }) : tr("That shelf holds {n} things already.", { n: MAX_ON_SHELF })}</p>}
         {boxed && !shelf && !placed && (
           <p className="warn-text small">
             {position < 1 || position + height - 1 > rack.units ? tr("{place} don't fit in {n} holes.", { place: spot(rack, position, height), n: rack.units }) : tr("{place} aren't free.", { place: spot(rack, position, height) })}
@@ -2425,7 +2495,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
         <div className="form-actions">
           {onRemove && (
             <button type="button" className="danger" disabled={busy} onClick={() => void onRemove()}>
-              <Icon name="trash" size={15} /> {tr("Remove from rack")}
+              <Icon name="trash" size={15} /> {din ? tr("Take off the rail") : tr("Remove from rack")}
             </button>
           )}
           <span className="spacer" />
