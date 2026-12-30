@@ -25,6 +25,8 @@ source carries; set it to the new number with the release's section.
 - **MikroTik: Wi-Fi clients on their access point.** With the wifi package (RouterOS 7.13 and later), the registration table puts each client on its access point with its
   band and signal, also before it has an ARP entry. On a CAPsMAN every CAP is an access point; a client goes to its CAP by MAC address, or by an identity only one CAP
   has, and otherwise stays without one instead of a guess. The read-only group needs nothing new. (Contributed by pepo72.)
+- **Set a device's zone from the device itself:** click it on the map and its panel says which zone it is in, such as *Equipment room › Rack 01*. Pick another one, *No zone* or *New zone…* there.
+  If its card stands outside the zone, it moves to a free place in it, and one Undo takes back both. (Contributed by dsmitty166.)
 
 ## v1.34.0 — 2026-12-30
 
