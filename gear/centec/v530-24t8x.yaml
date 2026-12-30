@@ -1,0 +1,19 @@
+brand: Centec
+model: V530-24T8X
+category: network
+kind: switch
+look: white
+u: 1
+mm: [442, 245, 44]
+mount: rack19
+watts: 55
+front:
+  checked: false
+  groups:
+    - {type: console-rj45}
+    - {type: rj45, role: mgmt, label: Mgmt, below: true}
+    - {type: usb-a}
+    - {type: rj45, speed: 1G, count: 24, rows: 2, cluster: 6, start: 1}
+    - {type: sfp+, speed: 10G, count: 8, rows: 2, start: 25}
+source: https://www.ligowave-cn.com/v530-series-layer-3-ethernet-switches/
+seen: page

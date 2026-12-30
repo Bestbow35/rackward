@@ -108,6 +108,10 @@ const (
 	fortiSwitch = ".1.3.6.1.4.1.12356.106"
 	fswTrunks   = ".1.3.6.1.4.1.12356.106.3.1.0" // every trunk with its ports, as one text (fortinet.go)
 
+	// Centec (centec.go): only recognised by these. What its own MIB adds, the standard ones say too.
+	centecEnterprise = ".1.3.6.1.4.1.27975"
+	centecV530       = ".1.3.6.1.4.1.27975.99.5301" // sysObjectID of a V530
+
 	// HOST-RESOURCES-MIB hrStorageTable (index = hrStorageIndex). Read as
 	// health, only from VMware agents (their VMFS / NFS volumes).
 	hrStorageType            = ".1.3.6.1.2.1.25.2.3.1.2"

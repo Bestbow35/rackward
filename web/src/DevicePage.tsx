@@ -14,7 +14,7 @@ import {
   guestWord,
 } from "./api";
 import { FaceplateView, portState } from "./Faceplate";
-import { gearUnits, useGear, withParts, type Gear, type Parts } from "./gear";
+import { gearName, gearUnits, useGear, withParts, type Gear, type Parts } from "./gear";
 import { GearFace, sideRows } from "./GearFace";
 import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
@@ -421,6 +421,10 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                   Model: <strong>{fp.match.name || fp.match.model}</strong>
                   {fp.match.part_number && ` (${fp.match.part_number})`} — matched by {fp.match.by.replace("_", " ")}
                   {fp.match.input && fp.match.by !== "override" ? ` from “${fp.match.input}”` : ""}.
+                </>
+              ) : fp.source === "gear" ? (
+                <>
+                  Model: <strong>{exact ? gearName(exact) : d.model}</strong>.{fp.approximate && " The number and type of its ports are right, but where they sit isn't certain."}
                 </>
               ) : (
                 <>Model “{d.model || d.model_code || "unknown"}” isn't in the catalog: the ports come from the device itself.{edits && " Choose the model to get its real layout."}</>

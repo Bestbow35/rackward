@@ -420,6 +420,7 @@ func sortedKeys[V any](m map[string]V) []string {
 // farPort names the host port only when all matching interfaces agree.
 // Check every interface: several can share a MAC or belong to one bond.
 // A bridge or VLAN with its card's MAC doesn't count: the cable is in the card.
+// Nor does a switch's VLAN, which has the MAC of the switch itself: it is behind every port.
 func (s *state) farPort(host string, macs []string) string {
 	var ports, logical []string
 	for _, i := range s.ifaces[host] {
@@ -428,7 +429,7 @@ func (s *state) farPort(host string, macs []string) string {
 		}
 		if i.Kind.IsPhysical() {
 			ports = append(ports, cmp.Or(i.BondParent, i.Name))
-		} else {
+		} else if i.Kind != model.IfVLAN || s.devs[host].Kind != model.KindSwitch {
 			logical = append(logical, cmp.Or(i.BondParent, i.Name))
 		}
 	}

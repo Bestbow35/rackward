@@ -21,6 +21,7 @@ var recorded = map[string]string{
 	"openwrt/24.10":                    "openwrt",
 	"proxmox/9.2":                      "proxmox",
 	"snmp/apc-smx3000":                 "snmp",
+	"snmp/centec-v530-24t8x-6.0.1":     "snmp",
 	"snmp/edgeos-3.0.1":                "snmp",
 	"snmp/esxi-6.7u3":                  "snmp",
 	"snmp/esxi-8.0u3":                  "snmp",

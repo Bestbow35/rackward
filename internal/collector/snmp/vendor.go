@@ -27,6 +27,7 @@ var enterprises = map[int]string{
 	14823: "Aruba",
 	14988: "MikroTik",
 	25506: "H3C",
+	27975: "Centec",
 	41112: "Ubiquiti",
 }
 
@@ -54,9 +55,10 @@ type quirks struct {
 	sfp        map[int]bool // ifIndex of SFP cages (vendor optical table)
 	swos       bool
 	routeros   bool
-	esxi       bool // VMware ESXi (esxi.go)
-	cisco      bool // cisco.go, ciscowifi.go
-	edgeos     bool // Ubiquiti EdgeRouter (edgeosKind)
+	esxi       bool    // VMware ESXi (esxi.go)
+	cisco      bool    // cisco.go, ciscowifi.go
+	edgeos     bool    // Ubiquiti EdgeRouter (edgeosKind)
+	centec     *centec // a Centec switch (centec.go); nil = not one
 }
 
 func quirksFor(w Walk) quirks {
@@ -81,6 +83,7 @@ func quirksFor(w Walk) quirks {
 	q.esxi = oid == esxiObjectID
 	q.cisco = isCisco(oid)
 	q.edgeos = strings.HasPrefix(descr, "EdgeOS ")
+	q.centec = centecSwitch(w)
 	return q
 }
 
@@ -108,6 +111,10 @@ func (q quirks) device(w Walk, d *model.Device, descr string) {
 	}
 	if q.cisco {
 		ciscoDevice(w, d, descr)
+		return
+	}
+	if q.centec != nil {
+		q.centec.device(d)
 		return
 	}
 	if q.edgeos { // "EdgeOS v3.0.1.<build>.<date>.<time>"; its ENTITY-MIB has another version

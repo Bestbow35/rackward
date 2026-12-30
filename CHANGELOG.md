@@ -6,6 +6,14 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Centec switches (CentecOS) over SNMP** are recognised as switches, with their model, version, serial number and ports. The V530-24T8X has its front panel, marked approximate: a photo of
+  the front helps us check it. If you already have one on the map, it changes at the next scan and keeps its name, place, cables and notes. The switch shows no MAC table over SNMP, so its cables
+  come from its neighbours or are added by hand. (Contributed by dsmitty166.)
+- **No more cable that ends on a switch's VLAN.** When only a switch's own MAC address is known, its port now shows as unknown.
+- **SNMP: model and serial number of more devices,** those that name their one part without saying what it is.
+
 ## v1.32.0 — 2026-12-29
 
 - **"Fine as it is" for a disk, share or anything else under Health,** with a comment if you like. For a backup NAS that is on once a week: its share no longer counts as a problem or alerts,

@@ -263,6 +263,8 @@ func (m *Map) Serial(real string) string {
 var defaultLabel = regexp.MustCompile(`^(?i:port ?\d+|sfp\+? ?\d+|sfp28 ?\d+|qsfp\S* ?\d+|mgmt|eth\d+|ether\d+|sfp-sfpplus\d+|lan ?\d*|wan ?\d*|` +
 	// FortiOS and FortiSwitchOS.
 	`x\d+|ha|modem|fortilink|internal|(?:port\d+|internal)\(primary\)|` +
+	// CentecOS.
+	`eth-\d+-\d+(?:/\d+)?|vlan\d+|` +
 	// EdgeOS (Linux), with or without a VLAN.
 	`(?:lo|(?:switch|itf|imq)\d+)(?:\.\d+)?|` +
 	// Junos, with or without a logical unit.

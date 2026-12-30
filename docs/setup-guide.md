@@ -116,6 +116,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | VMware ESXi over SNMP (§9b) | ESXi 6.7 U3 (mini PC, 4 VMs), ESXi 8.0 U3 (nested under VMware Workstation, 1 VM) | ✅ every step in §9b: v3 user by `esxcli`, VMs with MACs and port groups, hardware, datastores and OSDATA with sizes matching `esxcli storage filesystem list`, a SET ignored (8.0), firewall limited to one address (8.0) (2026-12-02). VMs on the map behind a switch port: not checked (no switch read in that network) |
 | Junos EX over SNMP (§9) | 2× EX2200-C-12P-2G, Junos 12.3R12, non-ELS (v2c), reported by a contributor | ⚠️ two switches shown as two devices, four cables as four links (two LAG members under `ae0`) with the name rule (2026-12-03). The ifStackTable path and the chassis-ID veto (decision 0058) are not yet checked on a live Junos switch |
 | FortiSwitch over FortiLink (§9) | FortiGate 120G (FortiOS 8.0.3), FortiSwitch 124G and 124G-FPOE (FortiSwitchOS 8.0.0), v3 with SHA256 + AES256, recorded by a contributor | ⚠️ the recordings replayed over the network (v2c): trunks with their ports, the FortiGate's cable on both exact ports, a two-cable aggregate as two cables (2026-12-29). Reading live switches with this version is not yet checked |
+| Centec (§9) | V530-24T8X, CentecOS 6.0.1.r1 (v2c), recorded by a contributor | ✅ read live: model, serial, 32 ports with their kinds and state, its LLDP cable from the switch next to it, and an existing "other" device that became a switch with its name, place and cable (2026-12-30). ⚠️ The front panel isn't checked with a photo |
 | Cisco (§9c) | — | ⚠️ no Cisco device in the lab. Recordings of real ones (Catalyst 2960-X, 3560-X, 3850, 9300, CBS350, Nexus 3064, Catalyst 9800, CBW240AC) replayed over the network: model, ports, VLANs, port channels, the MAC table per VLAN, CDP neighbours, access points and clients (2026-12-28). SNMP v3 contexts through net-snmp 5.9.4. Access points without a controller: written from the MIBs (synthetic fixture) |
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
@@ -2105,6 +2106,8 @@ rackward probe sw-edge-01
 - A **Cisco** device is recognised and read further (§9c).
 - **FortiSwitches** managed by a FortiGate (FortiLink): add the FortiGate and each switch. The trunks FortiLink makes by itself show as bonds with their ports. Between two switches with
   more than one cable, each cable shows its port on one side and the trunk on the other: the switches don't say which port goes to which. Add the cables by hand if you want them exact.
+- **Centec** switches (CentecOS) show no MAC table over SNMP. Turn on LLDP on the switches and servers next to it, and read those too: their side is enough for the cable. Without it, a
+  neighbouring switch's MAC table can still place the switch on the map, with its port unknown. Otherwise add the cable by hand.
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
   its port names may differ between them. Read each device with one collector. The exception is an EdgeRouter whose SNMP agent uses v3 or another port (§5g): both.
 
