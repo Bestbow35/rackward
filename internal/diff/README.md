@@ -29,6 +29,7 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   confirmed NAS jack expires while the NAS and switch port remain up, the stale inferred link expires
   quietly (decision 0189).
 - A port in a bond that was worked out from traffic (decision 0185) stays while the cable is up, also when a cycle only names the bond (`stillThere`). It doesn't once the port or the cable was down.
+- A stored MAC-table link counts as seen while its device shares that port with others that cables added by hand join to it (`Result.SharedPorts`).
 - A stored link that names a port of a present one, and at the other end the bond instead of the port in it, is that cable once more: dropped quietly (no `link_down`).
 - A cable known only from a MAC table stays up while its port is up and in the same bond as another cable to the same place that was seen this cycle (`quiet`): a switch
   can learn an address on any port of a bond. An address that goes to another port of the bond is no `link_moved` (`sameTrunk`). It goes down as usual when its port

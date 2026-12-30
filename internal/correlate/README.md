@@ -41,6 +41,8 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 A MAC table entry on a port its device doesn't have (`FDBEntry.NoSuchPort`) makes no link and no suggestion; `Result.NoSuchPorts` lists them.
 When learned MACs identify one host but match several of its ports, the link keeps the host and leaves its port unknown unless all matches belong to the same bond.
 A switch's VLAN interface has the switch's own MAC and is never the end of such a link (decision 0193).
+Several devices on one port that cables added by hand join, such as a door reader behind its hub, make no new link (which one is plugged in isn't said) and no suggestion.
+`Result.SharedPorts` lists them, so that diff keeps a link drawn before.
 Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evidence → `notes`.
 
 ## Manual input and suggestions (M8, decision 0017)

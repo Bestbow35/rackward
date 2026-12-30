@@ -15,6 +15,8 @@ source carries; set it to the new number with the release's section.
 - **Rackward in other languages:** the racks can be translated too, and German has them. Nothing changes for you yet: the
   choice of language stays hidden until the main pages are translated. How to help:
   [docs/translating.md](docs/translating.md).
+- **No false "link down" for a device with another one behind it,** such as a door hub with its reader. When the switch had both on its port, the map lost the cable to the first one. If a cable
+  you added by hand joins the two, the cable to the switch now stays, and Rackward doesn't suggest an unmanaged switch there.
 
 ## v1.34.0 — 2026-12-30
 

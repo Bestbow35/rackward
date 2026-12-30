@@ -137,7 +137,11 @@ func (s *state) links(res *Result) {
 	cands = append(cands, s.aroundTableless(cands, manual, covered)...)
 
 	res.Links = s.accept(cands)
+	res.SharedPorts = s.sharedPorts(manual, covered)
 	res.Suggestions = s.suggestions(covered, res.Links)
+	res.Suggestions = slices.DeleteFunc(res.Suggestions, func(g Suggestion) bool { // no hidden switch: cables by hand say how they share it
+		return slices.ContainsFunc(res.SharedPorts, func(p SharedPort) bool { return p.Port.DeviceID == g.DeviceID && p.Port.Interface == g.Port })
+	})
 }
 
 // onePortAP: an access point with one port. Two of them cabled together would
@@ -218,6 +222,44 @@ func (s *state) behindUnmanaged(manual []cand) []cand {
 						s.name(sw.dev), sw.port, s.name(u.dev), s.name(host), strings.Join(v.known[host], ","))},
 				})
 			}
+		}
+	}
+	return out
+}
+
+// sharedPorts lists the devices of each port whose MAC table holds several, when
+// cables added by hand join them all: a door reader behind its hub, a phone
+// with a PC behind it. A cable by way of another device doesn't count, nor does a
+// port with a MAC nobody knows, or with a switch, router or access point.
+func (s *state) sharedPorts(manual []cand, covered map[end]bool) []SharedPort {
+	var out []SharedPort
+	for _, k := range s.fdbKeys {
+		v := s.fdbViews[k]
+		if k.port == "" || len(v.known) < 2 || v.unknown > 0 || s.coveredPort(covered, k) || s.infraBehind(v) {
+			continue
+		}
+		ids := sortedKeys(v.known)
+		joined := map[string]bool{ids[0]: true}
+		for range ids { // the longest chain there can be
+			for _, c := range manual {
+				if len(v.known[c.a.dev]) > 0 && len(v.known[c.b.dev]) > 0 && (joined[c.a.dev] || joined[c.b.dev]) {
+					joined[c.a.dev], joined[c.b.dev] = true, true
+				}
+			}
+		}
+		if len(joined) != len(ids) {
+			continue
+		}
+		for _, id := range ids {
+			var others []string
+			for _, o := range ids {
+				if o != id {
+					others = append(others, s.name(o))
+				}
+			}
+			out = append(out, SharedPort{Port: model.Endpoint{DeviceID: k.dev, Interface: k.port}, DeviceID: id,
+				Evidence: fmt.Sprintf("MAC table: %s %s holds %s (%s), and %s, cabled to it by hand",
+					s.name(k.dev), k.port, s.name(id), strings.Join(v.known[id], ","), strings.Join(others, ", "))})
 		}
 	}
 	return out
