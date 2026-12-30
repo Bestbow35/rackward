@@ -249,7 +249,8 @@ func (w *wifiRead) finish(snap *collector.Snapshot) {
 	}
 }
 
-// capDevices adds the CAPs this CAPsMAN manages as access points, by key "cap:<base MAC>". A CAP without a usable base MAC gets none: no
+// capDevices adds the CAPs this CAPsMAN manages as access points, by key "cap:<base MAC>". They are observed: what a CAP says as a
+// source of its own wins. A CAP without a usable base MAC gets none: no
 // record could be matched to the CAP's own source. Returns each CAP's key, "" for none.
 func capDevices(snap *collector.Snapshot, caps []RemoteCAP) []string {
 	keys := make([]string, len(caps))
@@ -259,16 +260,16 @@ func capDevices(snap *collector.Snapshot, caps []RemoteCAP) []string {
 			continue
 		}
 		d := model.Device{Key: "cap:" + mac, Kind: model.KindAP, Name: c.Identity, Vendor: "MikroTik", Model: c.Board, Serial: c.Serial,
-			OS: "RouterOS", OSVersion: firstWord(c.Version), MACs: []string{mac}, Status: model.StatusDown, Source: Kind}
+			OS: "RouterOS", OSVersion: firstWord(c.Version), MACs: []string{mac}, Status: model.StatusDown, Observed: true, Source: Kind}
 		if strings.EqualFold(c.State, "ok") {
 			d.Status = model.StatusUp
+		}
+		if slices.ContainsFunc(snap.Devices, func(x model.Device) bool { return x.Key == d.Key }) {
+			continue // listed twice
 		}
 		if ip := capIP(c.Address); ip != "" {
 			d.MgmtIP = ip
 			snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: d.Key, IP: ip, Source: Kind})
-		}
-		if slices.ContainsFunc(snap.Devices, func(x model.Device) bool { return x.Key == d.Key }) {
-			continue // listed twice
 		}
 		keys[i] = d.Key
 		snap.Devices = append(snap.Devices, d)

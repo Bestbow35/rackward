@@ -17,7 +17,7 @@ table: Wi-Fi clients were clients without an access point, and none at all when 
     name, or in a CAP certificate's common name, that is exactly one CAP's `base-mac` or the MAC it connected from. **Then by identity**, only when exactly
     one CAP has it (or that common name). **Otherwise the access point stays unknown**: the client is a client, without an access point, and the source warns.
 - **Each CAP is an access point** of the CAPsMAN's source, `cap:<base-mac>`, with its identity, model, serial, version and base MAC: it merges with the
-  CAP's own source by serial number or MAC. A CAP without a usable base MAC gets no record, and its clients no access point.
+  CAP's own source by serial number or MAC. It is an observed record: what the CAP says about itself wins. A CAP without a usable base MAC gets no record, and its clients no access point.
 - **Not a client:** the row of a station interface, which is the access point the device itself is on. The mode is the interface's own
   `configuration.mode`, else that of its configuration profile (`/interface/wifi/configuration`): REST shows an interface only the profile's name.
 - **Read quietly and kept small:** most RouterOS devices have no wifi package, so a missing menu is no warning. Each file is re-encoded through its wire
