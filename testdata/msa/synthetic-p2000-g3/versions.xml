@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="versions" name="versions" oid="1" format="pairs">
+  <PROPERTY name="sc-cpu-type" type="string" size="16" draw="true" sort="nosort" display-name="sc-cpu-type">Gladden</PROPERTY>
+  <PROPERTY name="bundle-version" type="string" size="16" draw="true" sort="nosort" display-name="bundle-version">TS251P006-02</PROPERTY>
+  <PROPERTY name="mc-fw" type="string" size="16" draw="true" sort="nosort" display-name="mc-fw">L251R023-02</PROPERTY>
+</OBJECT>
+<OBJECT basetype="versions" name="versions" oid="2" format="pairs">
+  <PROPERTY name="bundle-version" type="string" size="16" draw="true" sort="nosort" display-name="bundle-version">TS251P006-02</PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

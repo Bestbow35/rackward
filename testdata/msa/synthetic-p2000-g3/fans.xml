@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="fan" name="fan" oid="1" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">fan_1.1</PROPERTY>
+  <PROPERTY name="name" type="string" size="16" draw="true" sort="nosort" display-name="name">Fan 1</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">Enclosure 1, Left</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">Up</PROPERTY>
+  <PROPERTY name="speed" type="string" size="16" draw="true" sort="nosort" display-name="speed">3810</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="fan" name="fan" oid="2" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">fan_1.2</PROPERTY>
+  <PROPERTY name="name" type="string" size="16" draw="true" sort="nosort" display-name="name">Fan 2</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">Enclosure 1, Right</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">Up</PROPERTY>
+  <PROPERTY name="speed" type="string" size="16" draw="true" sort="nosort" display-name="speed">3750</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

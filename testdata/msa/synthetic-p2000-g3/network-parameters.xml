@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="network-parameters" name="network-parameters" oid="1" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">mgmtport_a</PROPERTY>
+  <PROPERTY name="ip-address" type="string" size="16" draw="true" sort="nosort" display-name="ip-address">10.0.0.41</PROPERTY>
+  <PROPERTY name="gateway" type="string" size="16" draw="true" sort="nosort" display-name="gateway">10.0.0.1</PROPERTY>
+  <PROPERTY name="subnet-mask" type="string" size="16" draw="true" sort="nosort" display-name="subnet-mask">255.255.255.0</PROPERTY>
+  <PROPERTY name="mac-address" type="string" size="16" draw="true" sort="nosort" display-name="mac-address">02:00:00:00:20:0A</PROPERTY>
+  <PROPERTY name="link-speed" type="string" size="16" draw="true" sort="nosort" display-name="link-speed">100mbps</PROPERTY>
+  <PROPERTY name="duplex-mode" type="string" size="16" draw="true" sort="nosort" display-name="duplex-mode">Full</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="network-parameters" name="network-parameters" oid="2" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">mgmtport_b</PROPERTY>
+  <PROPERTY name="ip-address" type="string" size="16" draw="true" sort="nosort" display-name="ip-address">0.0.0.0</PROPERTY>
+  <PROPERTY name="mac-address" type="string" size="16" draw="true" sort="nosort" display-name="mac-address">02:00:00:00:20:0B</PROPERTY>
+  <PROPERTY name="link-speed" type="string" size="16" draw="true" sort="nosort" display-name="link-speed">Unknown</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

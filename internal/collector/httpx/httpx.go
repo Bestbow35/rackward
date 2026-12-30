@@ -61,6 +61,15 @@ type Options struct {
 	// an API that names the call in the query and takes its session in a form,
 	// like UrBackup's "POST /x?a=status ses" (M34).
 	AllowForm []string
+	// OnlyPaths, when set, lists the only paths any request may go to, GET too:
+	// for an API that also makes changes with GET (HP P2000 / MSA, decision
+	// 0197). A "*" matches within one path segment.
+	OnlyPaths []string
+
+	// OldTLS also accepts TLS 1.0 and 1.1 and their ciphers, for devices whose
+	// firmware ended before TLS 1.2 (HP iLO 3, P2000: decision 0197). The best
+	// version both know is still the one used.
+	OldTLS bool
 
 	// Auth decorates every outgoing request (headers, basic auth). Optional.
 	Auth func(*http.Request)
@@ -103,7 +112,19 @@ func TLSConfig(o Options) (*tls.Config, error) {
 	if o.Insecure {
 		tlsCfg.InsecureSkipVerify = true //nolint:gosec // opt-in per collector, logged by New
 	}
+	if o.OldTLS {
+		AllowOldTLS(tlsCfg)
+	}
 	return tlsCfg, nil
+}
+
+// AllowOldTLS lets a TLS setup go down to TLS 1.0 with the ciphers of its time.
+func AllowOldTLS(c *tls.Config) {
+	c.MinVersion = tls.VersionTLS10
+	c.CipherSuites = nil
+	for _, s := range slices.Concat(tls.CipherSuites(), tls.InsecureCipherSuites()) {
+		c.CipherSuites = append(c.CipherSuites, s.ID)
+	}
 }
 
 // New builds a client. TLS verification stays on unless o.Insecure.
@@ -141,7 +162,7 @@ func New(o Options) (*http.Client, error) {
 	if o.Auth != nil {
 		rt = authTransport{next: rt, decorate: o.Auth}
 	}
-	rt = guard{next: rt, allow: o.AllowWrite, rpc: o.AllowRPC, body: o.AllowBody, form: o.AllowForm}
+	rt = guard{next: rt, allow: o.AllowWrite, rpc: o.AllowRPC, body: o.AllowBody, form: o.AllowForm, only: o.OnlyPaths}
 
 	c := &http.Client{
 		Transport: rt,
@@ -175,12 +196,16 @@ type guard struct {
 	rpc   []string
 	body  []string
 	form  []string
+	only  []string
 }
 
 // maxRPCBody caps a JSON-RPC request body the guard reads to check it.
 const maxRPCBody = 1 << 20
 
 func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
+	if len(g.only) > 0 && (r.URL.RawQuery != "" || !allowed(g.only, r.URL.Path)) {
+		return nil, fmt.Errorf("%w: %s to a path that isn't one of the reads", ErrWriteRefused, r.Method)
+	}
 	if r.Method == http.MethodGet || r.Method == http.MethodHead || allowed(g.allow, r.Method+" "+r.URL.Path) {
 		return g.next.RoundTrip(r)
 	}

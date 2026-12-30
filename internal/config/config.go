@@ -284,6 +284,8 @@ type Collectors struct {
 	QNAP     []QNAP     `yaml:"qnap"`
 	// A UniFi NAS (decision 0096).
 	UniFiDrive []UniFiDrive `yaml:"unifi_drive"`
+	MSA        []MSA        `yaml:"msa"`
+	Storwize   []Storwize   `yaml:"storwize"`
 	Docker     []Docker     `yaml:"docker"`
 	// NodeExporter are plain Linux hosts read through Prometheus's node_exporter (decision 0156).
 	NodeExporter []NodeExporter `yaml:"node_exporter"`
@@ -331,6 +333,7 @@ type Collectors struct {
 	NUT       []NUT       `yaml:"nut"`
 	SmartPlug []SmartPlug `yaml:"smartplug"`
 	Redfish   []Redfish   `yaml:"redfish"`
+	ILO       []ILO       `yaml:"ilo"`
 }
 
 // NUT is a Network UPS Tools server (upsd), read with LIST commands only.
@@ -362,6 +365,35 @@ type Redfish struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
+}
+
+// ILO is an HP iLO 3 (ProLiant G7), which has no Redfish, read over its XML
+// interface with an account that may only log in (decision 0197).
+type ILO struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// MSA is an HP P2000 G3 / MSA disk array read over its XML API with a user of
+// the level "monitor" (decision 0197).
+type MSA struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// Storwize is an IBM Storwize read over SSH with a user of the Monitor role
+// (decision 0197).
+type Storwize struct {
+	Name     string `yaml:"name"`
+	Enabled  bool   `yaml:"enabled"`
+	Target   string `yaml:"target"` // host or host:port (default 22)
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+	// HostKey is the fingerprint of the system's SSH key, "SHA256:…". Without
+	// it nothing is read: the error says which key the system shows.
+	HostKey string `yaml:"host_key"`
 }
 
 // PBS is a Proxmox Backup Server read with an API token that has the Audit

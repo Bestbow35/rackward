@@ -94,6 +94,7 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.replaced === "string") out.push(`replaced ${d.replaced}`);
   }
   if (h.kind === "sensor" && d.type === "fan" && typeof d.reading === "number") out.push(`${d.reading} ${typeof d.unit === "string" ? d.unit : "RPM"}`);
+  if (h.kind === "sensor" && d.type === "part" && typeof d.model === "string") out.push(d.model);
   if (h.kind === "psu") {
     if (typeof d.input_w === "number") out.push(`${d.input_w} W in`);
     if (typeof d.capacity_w === "number") out.push(`${d.capacity_w} W`);
@@ -157,7 +158,7 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               </td>
             )}
             <td>
-              <span className="muted small">{kindWord[h.kind] ?? h.kind}</span> <strong className="mono">{h.name}</strong>
+              <span className="muted small">{h.kind === "sensor" && h.detail?.type === "part" ? "Part" : (kindWord[h.kind] ?? h.kind)}</span> <strong className="mono">{h.name}</strong>
             </td>
             <td className="small">
               {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{why(h)}</div>}

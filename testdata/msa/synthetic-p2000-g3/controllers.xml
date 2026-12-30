@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="controllers" name="controllers" oid="1" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">controller_a</PROPERTY>
+  <PROPERTY name="controller-id" type="string" size="16" draw="true" sort="nosort" display-name="controller-id">A</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">Operational</PROPERTY>
+  <PROPERTY name="status-numeric" type="string" size="16" draw="true" sort="nosort" display-name="status-numeric">0</PROPERTY>
+  <PROPERTY name="failed-over" type="string" size="16" draw="true" sort="nosort" display-name="failed-over">No</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="controllers" name="controllers" oid="2" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">controller_b</PROPERTY>
+  <PROPERTY name="controller-id" type="string" size="16" draw="true" sort="nosort" display-name="controller-id">B</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">Down</PROPERTY>
+  <PROPERTY name="status-numeric" type="string" size="16" draw="true" sort="nosort" display-name="status-numeric">1</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">Fault</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">2</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason">The controller is down.</PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

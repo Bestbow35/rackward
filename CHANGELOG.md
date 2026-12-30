@@ -6,6 +6,13 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Three sources for older hardware:** HP iLO 3 (ProLiant G7 servers, which have no Redfish), HP P2000 / MSA disk arrays and IBM
+  Storwize. They show power supplies, fans, temperatures, controllers, every disk and RAID set, with alerts when a part fails; a G7
+  server and a Storwize also what they draw. All read-only, each with its steps under *Sources → Add*. Written from HP's and IBM's
+  manuals and not tried on real ones yet: tell us how yours does.
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a

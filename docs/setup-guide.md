@@ -31,6 +31,8 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 6b. [Synology](#6b-synology)
    - 6c. [UniFi NAS (UNAS)](#6c-unifi-nas-unas)
    - 6d. [QNAP](#6d-qnap)
+   - 6e. [HP P2000 / MSA](#6e-hp-p2000--msa)
+   - 6f. [IBM Storwize](#6f-ibm-storwize)
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
    - 7a. [Linux hosts (node_exporter)](#7a-linux-hosts-node_exporter)
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
@@ -122,6 +124,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | QNAP (§6d) | TS-864eU, QTS 5.2.11 | ⚠️ login works in the app; volumes, thick-only pools and a port trunk checked by replaying the NAS's answers; drives, temperatures, the firmware update and QuTS hero not compared (fixtures are synthetic) |
+| HP iLO 3 (§14g), HP P2000 / MSA (§6e), IBM Storwize (§6f) | — | ⚠️ written from HP's and IBM's manuals and the answers other open-source readers expect (synthetic fixtures), read from stand-ins over the network: an iLO with only TLS 1.0, a P2000 with either login, a Storwize with only old SSH algorithms. No real device yet |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
 | UniFi NAS (§6c, §13) | a UniFi NAS | ✅ checked on a real one (2026-12-26). Still unknown: the lowest role that can read shared drives |
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
@@ -1691,6 +1694,101 @@ collectors:
 ```
 
 **In the app:** Sources → **QNAP** → address, user and password, **Test**, **Save**.
+
+---
+
+## 6e. HP P2000 / MSA
+
+For the HP P2000 G3, and MSA arrays with the same XML API. Everything comes over the array's **management ports**, so it makes
+no difference whether your servers are attached by SAS, FC or iSCSI.
+
+**Rackward reads:** the array, its firmware and both management ports every cycle; every `schedule.health` also the
+controllers, enclosures, vdisks, disks, volumes, power supplies, fans, sensors and host ports. One session per cycle:
+a login, these commands only (`show system`, `network-parameters`, `versions`, `controllers`, `enclosures`, `vdisks`, `disks`,
+`volumes`, `power-supplies`, `fans`, `sensor-status`, `ports`), then a logout. The array makes changes over GET as well, so
+Rackward refuses every other address before it's sent.
+
+### Create read-only access
+In the array's web page: right-click the system → *Configuration → Users → Add New User*. User name `rackward`, level **Monitor**,
+only the **WBI** interface. Or in its command line (SSH or Telnet), which then asks for the password:
+```
+create user interfaces wbi level monitor rackward
+```
+Put the password in `RACKWARD_MSA_PASSWORD`.
+
+### Verify
+```sh
+MSA=https://10.0.0.41
+read -rsp 'Password: ' P; H=$(printf 'rackward_%s' "$P" | md5sum | cut -d' ' -f1); unset P
+curl -sk "$MSA/api/login/$H" | grep -E 'name="(response|return-code)"'      # → return-code 1 and a session key
+```
+Old firmware may need `--tlsv1.0 --ciphers DEFAULT@SECLEVEL=0`. Newer MSAs want `sha256sum` instead of `md5sum`; Rackward tries both.
+
+### Config
+```yaml
+collectors:
+  msa:
+    - name: san-01
+      url: "https://10.0.0.41"   # either controller's management port
+      username: rackward
+      password: ${RACKWARD_MSA_PASSWORD}
+      insecure: true             # the array's self-signed certificate
+```
+**In the app:** Sources → **HP P2000 / MSA disk array** → address, user and password, **Test**, **Save**.
+
+### Notes
+- **Health:** a vdisk that lost a disk is a warning while another may fail (RAID 6), and degraded when none may. A failed disk, a
+  controller that is down and a power supply without input are degraded. A *leftover* disk is a warning: it isn't used.
+- **Fill level:** a vdisk given out completely to volumes is normal, so it isn't shown as full. How full a volume is only the
+  server using it knows.
+- **Old encryption:** Rackward accepts TLS 1.0 and 1.1 from this source. Use a password you use nowhere else.
+
+---
+
+## 6f. IBM Storwize
+
+For the Storwize V3500, V3700, V5000 and V7000 with IBM's own software, over SSH.
+
+**Rackward reads:** the system and its network ports every cycle; every `schedule.health` also enclosures, canisters, power
+supplies, batteries, power and temperature, drives, arrays, pools and volumes. It only ever sends these commands: `lssystem`,
+`lsportip`, `lsenclosure`, `lsenclosurecanister`, `lsenclosurepsu`, `lsenclosurebattery`, `lsenclosurestats`, `lsdrive`,
+`lsarray`, `lsmdiskgrp`, `lsvdisk`.
+
+### Create read-only access
+In its web page: *Access → Users → Create User*, name `rackward`, user group **Monitor**, with a password. Or:
+```sh
+ssh superuser@10.0.0.51
+mkuser -name rackward -usergrp Monitor -password '<password>'
+```
+Put the password in `RACKWARD_STORWIZE_PASSWORD`.
+
+### Verify, and get the SSH key's fingerprint
+```sh
+ssh-keyscan 10.0.0.51 2>/dev/null | ssh-keygen -lf -      # → SHA256:… (one line per key)
+ssh rackward@10.0.0.51 lssystem                           # → id, name, code_level…
+```
+Rackward names the key it was shown when you test without one, and doesn't send the password before the fingerprint matches.
+
+### Config
+```yaml
+collectors:
+  storwize:
+    - name: san-02
+      enabled: true
+      target: "10.0.0.51"        # the management address, port 22
+      username: rackward
+      password: ${RACKWARD_STORWIZE_PASSWORD}
+      host_key: "SHA256:…"
+```
+**In the app:** Sources → **IBM Storwize** → address, user and password, **Test**, copy the fingerprint, **Test**, **Save**.
+
+### Notes
+- **Health:** a degraded or offline RAID array, an offline drive, canister or power supply is degraded; a rebuild, and a
+  battery near the end of its life, is a warning.
+- **Fill level:** a pool counts as filling up only when its volumes were promised more than there is.
+- **Linux or Proxmox on the controllers** instead of IBM's software: add it as a Linux host (§7a) or as Proxmox (§2).
+
+---
 
 ## 7. Linux servers — `lldpd`
 
@@ -3629,6 +3727,7 @@ rest.
 | UPS or PDU with a network card, as an **SNMP device** (§9) | UPS: on mains / on battery, charge, runtime, load, watts (if it measures them), mains volts, self-test, outlet groups. PDU: total watts, energy, each outlet's state and watts | SNMP on the card, a read-only community or v3 user |
 | **NUT** server (`nut`) | every UPS it watches (a UPS on USB to the NAS, the Proxmox host or a Pi), the same figures, and the machines set to shut down on it | upsd listening on the network (port 3493); no account |
 | **Smart plug** (`smartplug`): Shelly Gen1/Gen2+, Tasmota | what the thing plugged into it draws, its energy counter, the relay | its local HTTP API on; its password if it has one |
+| **HP iLO 3** (`ilo`): ProLiant G7 | the same, and its processors, memory and drives | an iLO account without privileges |
 | **Server controller** (`redfish`): iDRAC, iLO, XClarity, Supermicro, ASRock Rack… | what the server draws, its temperatures, fans and power supplies (Health page, with alerts), on / off | a Read Only (iDRAC) / Login-only (iLO) account |
 
 ### UPS or PDU over SNMP
@@ -3696,6 +3795,20 @@ a unique system serial to the one the OS reports. A controller may give the boar
 different value leaves the network match alone. IPMI over LAN isn't read: Redfish replaced it on every controller sold in
 the last decade (iDRAC 7+ with firmware 2.40+, iLO 4 2.30+, Supermicro X10+).
 
+### HP iLO 3 (ProLiant G7)
+An iLO 3 has no Redfish. Rackward reads its older XML interface instead.
+1. In the iLO: *Administration → User Administration → New*. Login name `rackward`, a long password, **no privilege ticked**.
+   Can't log in any more, or your browser refuses the page? Restart the server and press **F8** when it mentions iLO: users
+   can be added there.
+2. Update the iLO 3 to its newest firmware if you can: old versions leave out parts of the health data, and the oldest only
+   speak SSL 3.0, which Rackward doesn't.
+3. Add an **HP iLO 3 (ProLiant G7)** source → **Test** → Save.
+
+Rackward sends two fixed questions to `/ribcl`, both with `MODE="read"`: the server's name, power state, watts and hardware
+description every cycle, and `GET_EMBEDDED_HEALTH` every `schedule.health`. The same address can also power the server off, so any
+other request is refused before it's sent. Each read shows up in the iLO's event log. Rackward accepts TLS 1.0 and 1.1 from this
+source: that encryption is weak, so use a password you use nowhere else.
+
 ### The Power page
 - **What's on each UPS, PDU and plug** is typed in on the page (*Say what's plugged in*): tick devices or rack items,
   and the outlet if you know it. Nothing can discover a power cable. A PDU or plug on a UPS brings what it powers along.
@@ -3728,6 +3841,8 @@ collectors:
     - { name: nut-nas, enabled: true, target: "10.0.0.5" }
   smartplug:
     - { name: plug-desk, enabled: true, url: "http://10.0.0.40", type: auto }
+  ilo:
+    - { name: ilo-g7, enabled: true, url: "https://10.0.0.22", username: rackward, password: "${RACKWARD_ILO_PASSWORD}", insecure: true }
   redfish:
     - { name: idrac-nas, enabled: true, url: "https://10.0.0.21", username: rackward, password: "${RACKWARD_REDFISH_PASSWORD}", insecure: true }
 power:

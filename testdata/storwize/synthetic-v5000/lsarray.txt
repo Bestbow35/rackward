@@ -1,0 +1,3 @@
+mdisk_id,mdisk_name,status,mdisk_grp_id,mdisk_grp_name,capacity,raid_status,raid_level,redundancy,strip_size,tier
+0,mdisk0,online,0,pool-hdd,2400000000000,online,raid5,1,256,enterprise
+1,mdisk1,degraded,1,pool-thin,1200000000000,degraded,raid1,1,256,enterprise
