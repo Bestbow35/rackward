@@ -104,7 +104,7 @@ func TestQuietSourcesOfAUSBPrinter(t *testing.T) {
 			{Device: model.Device{ID: "prn", AttachedID: c.host, Sources: []string{"cups"}}, Present: true},
 			{Device: model.Device{ID: "prn2", AttachedID: c.host, Sources: []string{"cups"}}, Present: true},
 		}}
-		if c.host != "box" { // a source with two machines of its own is never quiet
+		if c.fineOff == "prn" { // the only printer
 			s.Devices = s.Devices[:2]
 		}
 		if got := s.QuietSources()["cups"]; got != c.want {
