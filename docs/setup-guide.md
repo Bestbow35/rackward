@@ -627,10 +627,11 @@ One source reads one site. For another site add a second source with its name; t
 > Verify it and update the table at the top.
 
 **Rackward reads:** identity, model + serial, interfaces, bonds, MAC table, LLDP neighbors,
-IP addresses, the ARP table (clients), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
+IP addresses, the ARP table (clients), Wi-Fi clients and CAPs (wifi package), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
 GET `/rest/system/identity`, `/system/resource`, `/system/routerboard`, `/interface`,
 `/interface/bonding`, `/interface/bridge/host`, `/interface/bridge`, `/interface/bridge/port`,
-`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, plus one
+`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, `/interface/wifi`, `/interface/wifi/registration-table`,
+`/interface/wifi/radio`, `/interface/wifi/capsman/remote-cap`, `/interface/wifi/configuration` (when the wifi package is there), plus one
 read-only command per 802.3ad bond: `POST /rest/interface/bonding/monitor-slaves`
 `{"bond":"<name>","once":""}` (LACP partner data). Rackward's HTTP client refuses every
 other non-GET request.
@@ -667,6 +668,8 @@ $C $R/ip/neighbor               # LLDP neighbors
 $C $R/interface/bonding         # bonds
 $C $R/interface/bridge/vlan     # bridge VLANs: tagged / untagged ports (M16)
 $C $R/interface/bridge/port     # each port's PVID (M16)
+$C $R/interface/wifi/registration-table   # Wi-Fi clients (wifi package)
+$C $R/interface/wifi/capsman/remote-cap   # CAPs (on a CAPsMAN)
 $C -X POST $R/interface/bonding/monitor-slaves \
    -H 'content-type: application/json' -d '{"bond":"<bond>","once":""}'            # LACP partners
 $C -X POST $R/interface/ethernet/monitor \
@@ -697,6 +700,11 @@ collectors:
 (Pi-hole, §13a), that source names them. RouterOS keeps an entry long after its device has left, so one it hasn't just confirmed counts only while the bridge's MAC table has the device too. What is on the
 internet's side is left out: the interfaces in the list `WAN` (`/interface list member`), or without that list the one the default route uses. If your provider's gateway shows up as a client, add that interface
 to the list.
+
+**Wi-Fi (decision 0198):** with the wifi package (RouterOS 7.13 and later), the registration table puts each Wi-Fi client on its access point, with its band
+and signal, also when it has no ARP entry yet. On a CAPsMAN each CAP is an access point, and a client goes to its CAP when the CAP is clear by MAC address, or
+by an identity no other CAP has. Give your CAPs their own identities: two CAPs named `MikroTik` that their MAC addresses don't tell apart leave their clients
+without an access point. The legacy `wireless` package and `/caps-man` aren't read.
 
 **VLANs (M16):** a bridge port's untagged VLAN is its `pvid` (none with `frame-types=admit-only-vlan-tagged`); its
 tagged VLANs are the `/interface/bridge/vlan` rows that list it in `current-tagged` (or `tagged`). A bond's VLANs show

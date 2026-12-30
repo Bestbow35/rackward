@@ -22,6 +22,9 @@ source carries; set it to the new number with the release's section.
   source says so.
 - **No more cable to a device that is on Wi-Fi.** A switch has a Wi-Fi device in its MAC table on the port that leads to its access point. When nothing else was on that port, the map drew a cable
   to it. Such a cable goes away by itself, without a "link down" alert. This needs a source that says who is on Wi-Fi, such as UniFi or Omada.
+- **MikroTik: Wi-Fi clients on their access point.** With the wifi package (RouterOS 7.13 and later), the registration table puts each client on its access point with its
+  band and signal, also before it has an ARP entry. On a CAPsMAN every CAP is an access point; a client goes to its CAP by MAC address, or by an identity only one CAP
+  has, and otherwise stays without one instead of a guess. The read-only group needs nothing new. (Contributed by pepo72.)
 
 ## v1.34.0 — 2026-12-30
 
