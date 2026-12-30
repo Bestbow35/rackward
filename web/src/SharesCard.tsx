@@ -47,7 +47,7 @@ export function SharesCard({ shares, volumes, health }: { shares?: FolderDTO[]; 
                 )}
               </>
             )}
-            <table>
+            <table className="tbl no-stack">
               <thead>
                 <tr>
                   <th>{t("Name")}</th>
