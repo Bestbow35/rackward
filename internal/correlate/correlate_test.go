@@ -727,3 +727,41 @@ func TestManualUnmanagedOnUplink(t *testing.T) {
 	man.CorrelateIDs["dev_sw"] = "sw/s"
 	wantLinks(t, CorrelateWith(snaps, man), "sw-core:Port1-dumb:? manual 100")
 }
+
+// Two unmanaged switches in a row, added by hand: sw-core Port17 → first
+// (Port5), first Port4 → second, and some devices cabled by hand to the one
+// they are on. The router's table holds them all on Port17; only the devices
+// without a cable of their own go behind the first switch.
+func TestManualUnmanagedChain(t *testing.T) {
+	sw := snap("sw", "swos").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port17", "").
+		fdb("s", "Port17", mac(0x43), mac(0x44), mac(0x45))
+	ctl := snap("ctl", "unifi").
+		dev(model.Device{Key: "c3", Kind: model.KindClient, Name: "nas", Observed: true}).port("c3", "", mac(0x43)).
+		dev(model.Device{Key: "c4", Kind: model.KindClient, Name: "tv", Observed: true}).port("c4", "", mac(0x44)).
+		dev(model.Device{Key: "c5", Kind: model.KindClient, Name: "c5", Observed: true}).port("c5", "", mac(0x45))
+	snaps := []*collector.Snapshot{sw.s, ctl.s}
+	before := Correlate(snaps)
+	first := model.Device{ID: "dev_first", Kind: model.KindUnmanaged, Name: "first"}
+	second := model.Device{ID: "dev_second", Kind: model.KindUnmanaged, Name: "second"}
+	ports := []model.Interface{
+		{DeviceID: "dev_first", Name: "Port1", Kind: model.IfRJ45, PortIndex: 1},
+		{DeviceID: "dev_first", Name: "Port4", Kind: model.IfRJ45, PortIndex: 4},
+		{DeviceID: "dev_first", Name: "Port5", Kind: model.IfRJ45, PortIndex: 5},
+	}
+	man := manualSet([]model.Device{first, second}, ports,
+		model.Link{A: model.Endpoint{DeviceID: "dev_sw", Interface: "Port17"}, B: model.Endpoint{DeviceID: "dev_first", Interface: "Port5"}, Source: model.LinkManual},
+		model.Link{A: model.Endpoint{DeviceID: "dev_first", Interface: "Port4"}, B: model.Endpoint{DeviceID: "dev_second"}, Source: model.LinkManual},
+		model.Link{A: model.Endpoint{DeviceID: "dev_first", Interface: "Port1"}, B: model.Endpoint{DeviceID: "dev_c3"}, Source: model.LinkManual},
+		model.Link{A: model.Endpoint{DeviceID: "dev_second"}, B: model.Endpoint{DeviceID: "dev_c4"}, Source: model.LinkManual})
+	man.CorrelateIDs["dev_sw"] = before.Device("sw/s").ID
+	man.CorrelateIDs["dev_c3"] = before.Device("ctl/c3").ID
+	man.CorrelateIDs["dev_c4"] = before.Device("ctl/c4").ID
+	wantLinks(t, CorrelateWith(snaps, man),
+		"sw-core:Port17-first:Port5 manual 100",
+		"first:Port1-nas:? manual 100",
+		"first:Port4-second:? manual 100",
+		"first:?-c5:? fdb 50",
+		"second:?-tv:? manual 100")
+}

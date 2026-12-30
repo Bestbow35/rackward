@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Two unmanaged switches in a row, added by hand,** no longer put every device behind the first one. A device you cabled by hand (to the second switch, or to a port on the first) stays where your
+  cable says, instead of also hanging off the first switch, which drew it twice and showed `1+1`.
+
 ## v1.33.0 — 2026-12-30
 
 - **Zones on the map,** if you want them: draw a room or a rack around devices, give it a name and a color, and put zones inside each other. Moving a zone takes everything in it along, a lock keeps it

@@ -191,8 +191,14 @@ func (s *state) manualLinks() []cand {
 // behindUnmanaged: a switch port cabled by hand to an unmanaged switch U
 // puts every known device in that port's MAC table behind U (fdb, 50; U's
 // port unknown). Not when a known switch is among them: then the port is an
-// uplink, not the unmanaged switch's only way in.
+// uplink, not the unmanaged switch's only way in. A device with a cable of its
+// own added by hand isn't placed again: that cable says where it is (a second
+// unmanaged switch behind the first, or a port on this one).
 func (s *state) behindUnmanaged(manual []cand) []cand {
+	byHand := map[string]bool{}
+	for _, c := range manual {
+		byHand[c.a.dev], byHand[c.b.dev] = true, true
+	}
 	var out []cand
 	for _, c := range manual {
 		for _, pair := range [][2]end{{c.a, c.b}, {c.b, c.a}} {
@@ -203,6 +209,9 @@ func (s *state) behindUnmanaged(manual []cand) []cand {
 				continue
 			}
 			for _, host := range sortedKeys(v.known) {
+				if byHand[host] {
+					continue
+				}
 				out = append(out, cand{
 					a: end{u.dev, ""}, b: end{host, s.farPort(host, v.known[host])}, src: model.LinkFDB, conf: model.ConfFDB,
 					evidence: []string{fmt.Sprintf("MAC table: %s %s (cabled by hand to %s) holds %s (%s)",
