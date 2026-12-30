@@ -30,6 +30,10 @@ func TestAttached(t *testing.T) {
 		{"a host and its container", []*sb{guest(server(snap("a", "docker"), "box", ip), "ct", "box", model.GuestContainer)}, "box", 3},
 		{"a VM without a known host", []*sb{guest(snap("a", "proxmox"), "vm", "", model.GuestVM)}, "", 2},
 		{"two machines", []*sb{server(server(snap("a", "linux"), "one", ip), "two", ip)}, "", 3},
+		{"two sources that disagree", []*sb{
+			server(server(snap("a", "linux"), "one", ip), "two", "10.0.0.6"),
+			snap("b", "cups").dev(model.Device{Key: "usb/X1", Serial: "X1", Name: "printer", Kind: model.KindOther, AttachedIP: "10.0.0.6"}),
+		}, "", 3},
 		{"nobody", []*sb{server(snap("a", "linux"), "box", "10.0.0.4")}, "", 2},
 		{"the printer itself", []*sb{snap("a", "snmp").dev(model.Device{Key: "p", Serial: "X1", Kind: model.KindOther, MgmtIP: ip})}, "", 1},
 		// Kind "arcane" sorts before "cups": the record without the address comes first.
