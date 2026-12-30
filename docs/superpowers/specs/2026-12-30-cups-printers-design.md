@@ -101,7 +101,9 @@ on the map without a line, and the source says why. A loopback `url` can't ident
 - New texts go through `t()`. Dutch, German and French can follow.
 
 ### State, supplies and outages
-- Only for USB printers. Device status: down when CUPS reports `offline-report`, else up. A stopped queue is not down.
+- Only for USB printers. Device status: down when CUPS reports `offline-report`, else unknown: an idle queue
+  says nothing about whether the printer is on. The queue's own state (idle, printing, stopped) is shown beside it.
+  A stopped queue is not down.
 - One health item per printer, of a new kind `printer`: a warning for a stopped queue, a reported error or a supply at or under
   its low level; else ok. Supply levels are in its details, and negative levels mean "not known". It is read at every scan.
 - What goes down with a host includes what is attached to it, with the reason "attached to", also in alert grouping:
@@ -120,7 +122,7 @@ Also: the decoder on cut-off and hostile input, the guard refusing a print job, 
 The documentation is silent on these. A real answer decides them before the fixtures are final:
 - whether the serial is always in a `usb://` address (seen on one real printer, behind a wrapper: `usb://Make/Model?serial=…`);
 - whether CUPS accepts a request addressed by IP without a `ServerAlias`;
-- which reasons it reports when a USB printer is off;
+- which reasons it reports when a USB printer is off (one real queue, behind a wrapper: idle, no alerts);
 - whether `ipp-usb` queues are recognised by `(USB)` or a loopback address.
 
 ## Left to the builder
