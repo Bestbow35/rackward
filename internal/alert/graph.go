@@ -914,11 +914,12 @@ func (g *Graph) Root(key string) Finding {
 	return root
 }
 
-// offOnPurpose: key is something that is off and may be, or runs in it (decisions 0141, 0190).
+// offOnPurpose: key is something that is off and may be, or runs in it (decisions 0141, 0190). A USB device is quiet
+// while its machine is off, not while it is on (so not mayBe).
 func (g *Graph) offOnPurpose(key string) bool {
 	switch {
 	case isDevice(key):
-		return g.off[deviceOf(key)] || g.mayBe[deviceOf(key)]
+		return g.off[deviceOf(key)] || g.mayBe[deviceOf(key)] || g.off[g.attachedTo(deviceOf(key))]
 	case isService(key), isApp(key):
 		return g.off[g.look(key).DeviceID]
 	case isLink(key):

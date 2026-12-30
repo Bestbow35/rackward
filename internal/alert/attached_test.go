@@ -105,3 +105,38 @@ func TestAttachedOneMessage(t *testing.T) {
 		l.wantSent(1, "needs a look: queue is stopped")
 	})
 }
+
+// A machine that may be off takes its printer along quietly, as it does a guest; while it is on, the printer's trouble counts.
+func TestAttachedToAMachineThatMayBeOff(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		host model.Status
+		gone bool
+		want []string
+	}{
+		{name: "off, printer offline", host: model.StatusDown},
+		{name: "off, printer gone", host: model.StatusDown, gone: true},
+		{name: "on, printer offline", host: model.StatusUp, want: []string{"DOWN: printer offline"}},
+		{name: "on, printer gone", host: model.StatusUp, gone: true, want: []string{"DOWN: printer gone"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := newLab(t, Rule{Name: "infra", Kinds: []string{"device_down", "device_gone"}, Notify: []string{"ntfy"}})
+			l.state.Devices = append(l.state.Devices, usbPrinter("printer", "pve-01", l.now))
+			l.save() // known before it goes
+			ev := model.Event{TS: l.now, Kind: model.EventDeviceDown, DeviceID: "printer", Summary: "printer down"}
+			p := &l.state.Devices[len(l.state.Devices)-1]
+			p.Status = model.StatusDown
+			if c.gone {
+				p.Status, p.Present, ev.Kind = model.StatusUnknown, false, model.EventDeviceGone
+			}
+			l.setGuest("pve-01", c.host) // sets the status of any device
+			l.save()
+			if err := l.st.SetFineOff(l.ctx, []string{"pve-01"}, true); err != nil {
+				t.Fatal(err)
+			}
+			l.emit(ev)
+			l.wait(5 * time.Minute)
+			l.wantSent(len(c.want), c.want...)
+		})
+	}
+}

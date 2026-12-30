@@ -217,6 +217,7 @@ func NewLive(tiles []Tile, in LiveInput) *Live {
 	for id := range st.SwitchedOff(l.answers) { // decision 0190
 		l.off[id] = true
 	}
+	l.quietAttached()
 	if in.Media != nil {
 		for i := range in.Media.Apps {
 			a := &in.Media.Apps[i]
@@ -226,6 +227,21 @@ func NewLive(tiles []Tile, in LiveInput) *Live {
 		}
 	}
 	return l
+}
+
+// quietAttached adds the USB devices of machines that are off: they go quiet with them, as in the alerts. One with a
+// cable of its own doesn't depend on the machine.
+func (l *Live) quietAttached() {
+	st := l.in.State
+	cabled := map[string]bool{}
+	for i := range st.Links {
+		cabled[st.Links[i].A.DeviceID], cabled[st.Links[i].B.DeviceID] = true, true
+	}
+	for i := range st.Devices {
+		if d := &st.Devices[i]; l.off[d.AttachedID] && !cabled[d.ID] {
+			l.off[d.ID] = true
+		}
+	}
 }
 
 // tileOf finds a media app's card: its checked service, else its address,
@@ -339,6 +355,9 @@ func (l *Live) Problems() (all []Problem, cards map[string][]Problem) {
 	for i := range l.in.State.Health {
 		h := &l.in.State.Health[i]
 		if h.Status != model.HealthWarning && h.Status != model.HealthDegraded {
+			continue
+		}
+		if h.Kind == model.HealthPrinter && l.off[h.DeviceID] {
 			continue
 		}
 		p := Problem{Key: diff.HealthSubject(h.DeviceID, &h.Health), Level: LevelWarning, Category: healthCategory(h.Kind), Title: upperFirst(health.Label(&h.Health)),

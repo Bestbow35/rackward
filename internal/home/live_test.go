@@ -198,3 +198,30 @@ func TestIncidentCategories(t *testing.T) {
 		}
 	}
 }
+
+// A USB printer of a machine that is off on purpose is quiet with it; one with a cable of its own isn't (nor one whose
+// machine is on).
+func TestUSBPrinterOfAMachineThatIsOff(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		host  model.Status
+		cable bool
+		want  int
+	}{
+		{"off", model.StatusDown, false, 0},
+		{"on", model.StatusUp, false, 1},
+		{"off, printer with its own cable", model.StatusDown, true, 1},
+	} {
+		st := &diff.State{FineOff: map[string]bool{"pc": true}, Devices: []diff.Device{
+			{Device: model.Device{ID: "pc", Status: c.host}, Present: true},
+			{Device: model.Device{ID: "prn", Status: model.StatusDown, AttachedID: "pc"}, Present: true},
+		}, Health: []diff.HealthItem{{Health: model.Health{DeviceID: "prn", Kind: model.HealthPrinter, Name: "prn",
+			Status: model.HealthWarning, Reasons: []string{"offline"}}}}}
+		if c.cable {
+			st.Links = []diff.Link{{Link: model.Link{A: model.Endpoint{DeviceID: "sw"}, B: model.Endpoint{DeviceID: "prn"}}}}
+		}
+		if all, _ := NewLive(nil, LiveInput{State: st}).Problems(); len(all) != c.want {
+			t.Errorf("%s: %d problems, want %d: %+v", c.name, len(all), c.want, all)
+		}
+	}
+}
