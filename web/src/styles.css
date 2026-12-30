@@ -7383,14 +7383,23 @@ h3 .health-sum {
 }
 
 .hw-ports.tiny .pt.rj::before,
-.hw-patch.tiny .pt.rj::before {
+.hw-patch.tiny .pt.rj::before,
+.gf.tiny .pt.rj::before {
   background: #06080b;
 }
-.hw-ports.tiny .pt b {
+.hw-ports.tiny .pt.rj,
+.gf.tiny .pt.rj {
+  background: #9aa3ad;
+  box-shadow: none;
+}
+.hw-ports.tiny .pt b,
+.gf.tiny .pt b {
   display: none;
 }
 .hw-ports.tiny .pt.st-linked::after,
-.hw-ports.tiny .pt.st-up::after {
+.hw-ports.tiny .pt.st-up::after,
+.gf.tiny .pt.st-linked::after,
+.gf.tiny .pt.st-up::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -7399,11 +7408,20 @@ h3 .health-sum {
   background: #3ddc84;
   animation: linkled 3.1s linear infinite var(--bd, 0s);
 }
-.hw-ports.tiny .pt.st-up::after {
+.hw-ports.tiny .pt.st-up::after,
+.gf.tiny .pt.st-up::after {
   background: #f2b13c;
 }
-.hw-ports.tiny .pt.poe::after {
-  background: linear-gradient(90deg, #3ddc84 50%, #ff8a2b 50%);
+.hw-ports.tiny .pt.poe::after,
+.gf.tiny .pt.poe::after {
+  background: linear-gradient(90deg, #3ddc84 50%, #ff9a2b 50%);
+}
+.gf.tiny .pt.rj u {
+  inset: 20% 12% -1px;
+  border-radius: 1px;
+}
+.gf.tiny .pt.rj.flip u {
+  inset: -1px 12% 20%;
 }
 
 

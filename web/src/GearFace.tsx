@@ -53,6 +53,7 @@ export interface GearFaceProps {
 
 export function GearFace(p: GearFaceProps) {
   const { ptw, pt, label } = fitSide(p.side, p.w, p.h);
+  const tiny = ptw < 9 || pt < 7;
   const names = socketMap(p.live).port;
   const portAt = (key: string) => p.live?.ports.find((x) => x.name === names.get(key));
   // Cables are saved with a socket's key or its live port's name; an old one may have the other.
@@ -63,7 +64,7 @@ export function GearFace(p: GearFaceProps) {
   }
   const slotName = (id?: string) => p.gear.slots?.find((s) => s.id === id)?.name;
   return (
-    <span className={`gf ${label === 0 ? "bare" : ""}`} style={{ ["--ptw" as string]: `${ptw}px`, ["--pt" as string]: `${pt}px`, ["--pnf" as string]: `${label}px` }}>
+    <span className={`gf ${tiny ? "tiny" : ""} ${label === 0 ? "bare" : ""}`} style={{ ["--ptw" as string]: `${ptw}px`, ["--pt" as string]: `${pt}px`, ["--pnf" as string]: `${label}px` }}>
       {p.side.lines.map((line, i) => (
         <span key={i} className="gf-line">
           {line.map((b, j) => (
