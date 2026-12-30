@@ -1,0 +1,116 @@
+# CUPS printers, and USB on the map
+
+Status: waiting for approval
+Date: 2026-12-30
+
+## Intent
+Add a CUPS server as a source. Each printer it manages is a device in Rackward, and a USB printer is on the map, joined to the
+machine it is plugged into.
+
+What the user asked: "add cups integration to show printers on cups as devices", "USB printer attached to cups shown on map".
+They picked a separate connection for USB (approach B). They haven't said why they want it beyond that.
+
+```
+ ┌─ srv-01 ───────┐          ┌─ Brother HL-L2350 ────┐
+ │ 10.0.0.5     ● │╌╌ USB ╌╌╌│ Idle · toner 60%    ● │
+ └────────────────┘          └───────────────────────┘
+```
+
+## Goals
+- A USB printer is a device with a name, model, location and state, on the map without anyone adding it by hand.
+- A dashed line marked "USB" joins it to the physical machine. If that machine goes down, the printer is listed as going with it.
+- A network printer Rackward already knows gets the details from CUPS. It never appears twice.
+- Anyone can set the source up from the guide beside the form.
+
+## Non-goals
+- No printing, pausing, cancelling or test pages. No list of jobs: names of documents are private.
+- No USB for UPSes yet. The connection must not be printer-only, so they can follow.
+- No USB connection by hand.
+- No line for a network printer: its cable or Wi-Fi comes from the usual sources.
+
+## Would make it a failure
+- USB counted or exported as a network cable anywhere.
+- A printer twice on the map, or one shown as offline only because CUPS doesn't know.
+
+## Constraints
+- Read-only, through the shared HTTP client. IPP is always a POST, so the guard must allow this one request and nothing else.
+- `Parse` stays pure, `correlate` does no I/O, and collectors report without deciding (CONTRIBUTING.md).
+- No new dependency.
+- CUPS keeps a queue when its printer is unplugged. It may only notice at the next print job.
+
+## Approaches
+| | What | Trade-off |
+|---|---|---|
+| A | A `link` with source `usb` | Reuses drawing and up/down history, but about ten readers of `link` (port export, labels, IPAM, floor plans, metrics, recovery document…) take every link for a network cable. A forgotten exception is silently wrong |
+| **B** | **A connection of its own, one field on the device** | **Shows only where we add it. Needs its own line and a rule for outages. No "cable down" event** |
+| C | A list on the server's card | Smallest, but the printer isn't a device on the map |
+
+B was picked. It follows decision 0136: Wi-Fi is never in `link` and takes no port.
+
+## Design
+
+### Source `cups`
+- Config: `name`, `enabled`, `url` (default port 631), optional `username` / `password`, `insecure`, `ca_file`.
+- One request: IPP `CUPS-Get-Printers` (0x4002) as `POST /`, asking only for the attributes listed below. The body is a constant,
+  allowed byte for byte with `httpx.AllowBody`. Any other IPP request, a print job included, is refused before it leaves.
+- `Fetch` decodes the binary answer into `printers.json` and resolves host names (of the server and of network printers), so
+  `Parse` is pure and fixtures go through the usual scrubber. The decoder is our own small one, with limits on sizes.
+- Attributes: `printer-name`, `printer-info`, `printer-location`, `printer-make-and-model`, `printer-type`, `printer-state`,
+  `printer-state-reasons`, `device-uri`, `marker-names`, `marker-levels`, `marker-low-levels`.
+
+### Which queues become devices
+| `device-uri` | Result |
+|---|---|
+| `usb://…` | A USB printer, attached to the CUPS host |
+| `ipp(s)://` with `(USB)` in its service name, or on a loopback address (the `ipp-usb` driver) | The same |
+| `ipp`, `ipps`, `http`, `https`, `socket`, `lpd` to a host | An observed record with that IP, which merges with the known device by the existing management-IP rule |
+| The same, but the name can't be resolved | Left out, with a warning on the source |
+| Classes, remote or discovered queues, PDF and file printers, anything else | Left out |
+
+- Queues with the same USB serial, or without one the same `device-uri`, are one device. The first queue by name gives the
+  device its name; the others are listed in its details.
+- Name: `printer-info`, else `printer-name`. Kind: `other`. The printer picture already exists and is chosen by name and model.
+
+### Finding the host
+The source reports an observed record for the CUPS server with the address from `url`. It merges with the known machine by
+management IP. If nothing else knows that machine, it is a device of its own and is shown on the map with the printer.
+A loopback `url` can't identify the machine: printers are still added, without a line, and a warning asks for the LAN address.
+
+### Attached to
+- `model.Device` gets `AttachedKey` (in the snapshot) and `AttachedID` (set by `correlate`), beside the guests' parent fields.
+  `ParentID` isn't reused, since some code takes any device with a parent for a guest.
+- `correlate` follows a VM or container to its physical host, with the existing `physical()`.
+- Stored in one new column on `device`, empty by default. While the source doesn't answer, the last value stays.
+- API: `attached` on the topology (device, host, type `usb`) and on both devices' detail.
+
+### On the map and the pages
+- Both ends are on the map, also when nothing else puts them there.
+- A dashed line in a neutral colour, labelled "USB". Not in the cable count, without speed or port numbers.
+- It takes part in the automatic layout, like Wi-Fi does: the printer is placed near its host.
+- The side panel and device page say "USB, on srv-01" for the printer, and list "USB devices" for the host.
+- New texts go through `t()`. Dutch, German and French can follow.
+
+### State, supplies and outages
+- Device status: down when CUPS reports `offline-report`, else up. A stopped queue is not down.
+- One health item per printer, of a new kind `printer`: a warning for a stopped queue, a reported error or a supply at or under
+  its low level; else ok. Supply levels are in its details, and negative levels mean "not known". It is read at every scan.
+- What goes down with a host includes what is attached to it, with the reason "attached to", also in alert grouping:
+  one message for the host, none for its printer.
+
+### Setting it up
+The guide has steps to let only Rackward's address reach CUPS, and how to undo it. It says plainly that CUPS has no
+read-only access by address: an address that may list printers may usually print too. Rackward itself refuses to send that.
+
+### Tests
+Synthetic fixtures at first, marked as such: USB with a serial, two queues on one printer, `ipp-usb`, network, PDF, class.
+Also: the decoder on cut-off and hostile input, the guard refusing a print job, the host in a VM, the printer merging with a
+switch's client, the outage rule, and USB missing from the port export and the cable count. The demo lab gets a USB printer.
+
+## To check on a real CUPS
+The documentation is silent on these. A real answer decides them before the fixtures are final:
+- the exact form of `usb://` addresses and whether the serial is always in them;
+- whether CUPS accepts a request addressed by IP without a `ServerAlias`;
+- which reasons it reports when a USB printer is off.
+
+## Left to the builder
+File layout, names of internal types, exact colours, wording of texts, the numbers of the migration and the decision record.
